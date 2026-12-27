@@ -169,15 +169,22 @@ function awning(node: Node, mats: CastleMats): void {
 
 /** The castellan's corner built. */
 export function castellansTable(yard: Yard): void {
+  for (const _ of tableSteps(yard)) { /* synchronous studio */ }
+}
+
+export function* tableSteps(yard: Yard): Generator<void> {
   const { mats } = yard;
   const here = nook(yard, PLACES.table);
   const desk = here.at('castellan table', 0, DESK.out);
   table(desk, mats, 2.5, 1.05, TOP);
+  yield;
   papers(desk, mats);
   stand(yard, desk);
+  yield;
   const seat = here.at('castellan chair', -0.22, -1.72, 0.34);
   chair(seat, mats, 0, 0, 0);
   registerRest(yard, seat, stand(yard, seat, { one: true }));
+  yield;
   const mat = here.at('castellan carpet', 0, -0.75);
   board(mat, 3.0, 0.014, 2.0, 0, 0, 0, mats.carpet, { front: { u0: 0, u1: 1, v0: 0, v1: 1 }, ease: 0 });
   for (const side of [-1, 1]) for (let k = 0; k < 24; k++) fine(board(mat, 0.07, 0.006, 0.02, side * 1.53, 0.001, ((k + 0.5) / 24 - 0.5) * 1.96, mats.straw,
@@ -186,6 +193,7 @@ export function castellansTable(yard: Yard): void {
   const kept = here.at('castellan chest', -1.35, -1.35, 0.25);
   chest(kept, mats, 0, 0, 0.95, 0);
   stand(yard, kept);
+  yield;
   const plans = here.at('castellan plans', 1.3, -1.25);
   vessel(plans, [[0, 0], [0.17, 0], [0.185, 0.02], [0.17, 0.05], [0.18, 0.22], [0.205, 0.4], [0.19, 0.41], [0.165, 0.22], [0, 0.2]], 0, 0, 0, mats.leather, 16);
   for (let k = 0; k < 6; k++) {
@@ -196,6 +204,7 @@ export function castellansTable(yard: Yard): void {
   }
   rolls(plans, mats, 0.05, 0, 0.42, 3, 0.4);
   stand(yard, plans);
+  yield;
   const cover = here.at('awning', 0, -0.5);
   awning(cover, mats);
   for (const side of [-1, 1]) {
@@ -203,6 +212,7 @@ export function castellansTable(yard: Yard): void {
     here.keepOff(side * 1.8, 0.45, 0.1, 2.2);
   }
   walkedPast(cover);
+  yield;
   const goods = here.at('supplies', -4.6, 1.3, 0.2);
   crate(goods, mats, 0, 0, 0, 0.85);
   crate(goods, mats, 0.95, 0, 0.15, 0.72, 0.3);

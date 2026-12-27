@@ -25,6 +25,7 @@ test('castle batches preserve the same wall for drawing, clipping, climbing and 
   const { value, transfer } = flatten({
     group, stretches: [{ node: wall, frame: { x: 1, z: 2, turn: Math.PI } }],
     stairs: [{ upper: gate, shell: wall }],
+    keep: wall,
     cuts: [{ node: gate, name: 'gate', on: wall, top: 5, outline: [[0, 0], [1, 0], [1, 1]] }],
     solids: [{ geometry, at: new Mat4().makeTranslation(1, 2, 3), name: 'gate', turret: 3 }],
     fountain: { basin: geometry, tiers: geometry.clone().translate(0, 2, 0) },
@@ -51,6 +52,7 @@ test('castle batches preserve the same wall for drawing, clipping, climbing and 
     assert.equal((shadow.material as LitMaterial).side, DoubleSide);
     assert.equal(parent, pieces.stretches[0].node);
     assert.equal(parent, pieces.stairs![0].shell);
+    assert.equal(parent, pieces.keep);
     assert.equal(mesh, pieces.stairs![0].upper);
     assert.equal(parent, pieces.cuts[0].on);
     assert.equal(mesh, pieces.cuts[0].node);

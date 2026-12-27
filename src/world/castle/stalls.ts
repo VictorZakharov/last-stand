@@ -8,12 +8,12 @@ import { arrow } from './arrow';
 import { valance } from './drapery';
 import { apple, cabbage, cheese, ham, loaf, onions } from './food';
 import { board, fine, framed, panel, stud, turned, type Paint } from './joinery';
-import { add, nook, pole, stand, type Yard } from './kit';
+import { add, at, nook, pole, stand, type Yard } from './kit';
 import type { CastleMats } from './mats';
 import { slates, SMALL_SLATE } from './roofing';
 import { cartWheel } from './wheel';
 import { barrel, bucket, coopered, crate, sack } from './stores';
-import { basket, bent, chain, jug, sheetOf, vessel } from './wares';
+import { basket, bent, chain, jug, logs, sheetOf, vessel } from './wares';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 
@@ -358,4 +358,45 @@ export function bowyer(yard: Yard): void {
   }
   for (let k = 0; k < 5; k++) pole(bench, V(-1.42 - k * 0.05, 0, -0.3 + k * 0.03), V(-1.24 + k * 0.012, 1.76, -0.4), 0.02, k % 2 ? m.lime : m.planks, 6);
   stand(yard, bench);
+}
+
+/** The night's wood stacked between stakes. */
+export function woodpile(node: Node, mats: CastleMats): void {
+  const wood = framed(node, 0, 0.08, -0.36);
+  logs(wood, mats, 1.45, 5);
+  for (const z of [-0.2, 0.18]) board(node, 1.6, 0.08, 0.09, 0, 0, z, mats.timber);
+  for (const side of [-1, 1]) for (const z of [-0.2, 0.18]) pole(node, new Vec3(side * 0.8, 0, z), new Vec3(side * 0.84, 0.98, z), 0.032, mats.timber, 7);
+}
+
+/** where stores have been set down till they're wanted: under the terrace and by the gate */
+const SET_DOWN = [[9.8, 2.05, 0.02], [17.4, 1.42, 0.05], [-0.9, 22.0, 2.91]] as const;
+/** where the kitchen's wood is stacked, behind the keep */
+const WOOD = [-25.15, -50.4, 0.98] as const;
+/** Barrels, crates and sacks as a cart left them, no two heaps alike: the barrels in one node, the rest in another. */
+function setDown(casks: Node, goods: Node, mats: CastleMats, nth: number): void {
+  const flip = nth % 2 ? -1 : 1;
+  barrel(casks, mats, -0.98 * flip, 0);
+  barrel(casks, mats, -0.28 * flip, 0.06, 0.94);
+  if (nth !== 1) barrel(casks, mats, -0.66 * flip, 0.62, 0.86);
+  crate(goods, mats, 0.56 * flip, 0, 0.02, 0.66, 0.08 * flip);
+  crate(goods, mats, 0.6 * flip, 0.67, 0.02, 0.44, 0.4 + nth);
+  if (nth !== 2) crate(goods, mats, 1.36 * flip, 0, 0.0, 0.56, -0.15);
+  sack(goods, mats, 0.5 * flip, 0, 0.72, 0.92);
+  sack(goods, mats, 1.08 * flip, 0, 0.68, 1);
+}
+
+export function* supplies(yard: Yard): Generator<void> {
+  const m = yard.mats;
+  for (const [nth, [x, z, turn]] of SET_DOWN.entries()) {
+    const [casks, goods] = ['barrels set down', 'stores set down'].map((name) => at(yard, name, x, z, turn));
+    setDown(casks, goods, m, nth);
+    // (stood round apart: as one, the floor before the barrels was shut)
+    stand(yard, casks);
+    stand(yard, goods);
+    yield;
+  }
+  const wood = at(yard, 'kitchen wood', ...WOOD);
+  woodpile(wood, m);
+  stand(yard, wood);
+  yield;
 }

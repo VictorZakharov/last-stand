@@ -1,3 +1,4 @@
+import { readCtx2d } from '../../core/textures';
 // Canvas painting stays on the page. The scenery worker only needs geometry and material slots.
 import { seeThrough } from '../../core/seeThrough';
 import { CanvasTexture, DoubleSide, LitMaterial, RepeatWrapping, SRGBColorSpace } from '../../engine/api/index.ts';
@@ -15,7 +16,7 @@ export function clippedMaps(): { map: CanvasTexture; normalMap: CanvasTexture } 
     canvas.width = canvas.height = side;
     return canvas;
   });
-  const g = colour.getContext('2d')!, n = relief.getContext('2d')!;
+  const g = readCtx2d(colour), n = readCtx2d(relief);
   fillHedge(g, n);
   const map = new CanvasTexture(colour), normalMap = new CanvasTexture(relief);
   for (const one of [map, normalMap]) {
@@ -33,7 +34,7 @@ function blossomMap(): CanvasTexture {
   const side = 256;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = side;
-  const g = canvas.getContext('2d')!;
+  const g = readCtx2d(canvas);
   const rng = mulberry(5);
   // (few enough that the sky shows between them, the under ones in the upper ones' shade: packed to a solid patch, each
   // card read as a scrap of paper)

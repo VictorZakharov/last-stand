@@ -4,43 +4,23 @@
 import { ARCH } from '../../data/castle';
 import { inFrame } from '../../data/castlePlan';
 import { mulberry, TAU } from '../../util';
-import type { Node } from '../../engine/api/index.ts';
 import { walkedPast } from '../solids';
 import { APPLES, fruitTree } from './fruitTrees';
 import { Planting, type GreenMats } from './greenery';
-import { at, drum, stand, type Yard } from './kit';
+import { at, drum, type Yard } from './kit';
 import { herbBeds } from './kitchenYard';
-import type { CastleMats } from './mats';
 import type { Scenery } from './scenery';
-import { bowyer, dyer, orders, provisions, wagon } from './stalls';
-import { barrel, coopered, crate, sack } from './stores';
+import { bowyer, dyer, orders, provisions, supplies, wagon } from './stalls';
+import { coopered } from './stores';
 import { verges } from './verges';
 import { turfAhead } from './wardGround';
-import { woodpile } from './yard';
 
 /** where the tubs of flowers stand: by the keep's door and its pillars, at the inner gate, the traders' and the board, and either side of the arch */
 const TUBS = [[-5.6, -15], [5.6, -15], [-9.0, -14.7], [9.0, -14.7], [-8.6, 1.75], [-1.4, 1.75], [11.4, 3.5], [0.7, 17.4], [16.2, -14.2], [-11.8, -9.2],
   inFrame(ARCH, -2.55, 0.5), inFrame(ARCH, 2.55, 0.5)] as const;
 
-/** where stores have been set down till they're wanted: under the terrace and by the gate */
-const SET_DOWN = [[9.8, 2.05, 0.02], [17.4, 1.42, 0.05], [-0.9, 22.0, 2.91]] as const;
-/** where the kitchen's wood is stacked, behind the keep */
-const WOOD = [-25.15, -50.4, 0.98] as const;
 /** the orchard's trees, and the two that shade the court (x, z) */
 const ORCHARD = [[27.2, -36.4], [28.2, -41], [24.4, -42.4], [-14.6, -3.5], [15.6, -3.7]] as const;
-
-/** Barrels, crates and sacks as a cart left them, no two heaps alike: the barrels in one node, the rest in another. */
-function setDown(casks: Node, goods: Node, mats: CastleMats, nth: number): void {
-  const flip = nth % 2 ? -1 : 1;
-  barrel(casks, mats, -0.98 * flip, 0);
-  barrel(casks, mats, -0.28 * flip, 0.06, 0.94);
-  if (nth !== 1) barrel(casks, mats, -0.66 * flip, 0.62, 0.86);
-  crate(goods, mats, 0.56 * flip, 0, 0.02, 0.66, 0.08 * flip);
-  crate(goods, mats, 0.6 * flip, 0.67, 0.02, 0.44, 0.4 + nth);
-  if (nth !== 2) crate(goods, mats, 1.36 * flip, 0, 0.0, 0.56, -0.15);
-  sack(goods, mats, 0.5 * flip, 0, 0.72, 0.92);
-  sack(goods, mats, 1.08 * flip, 0, 0.68, 1);
-}
 
 /** Herbs, marigolds and roses in the ward. Draw all the tufts together and the flowers together. */
 export function* dressWard(yard: Yard, green: GreenMats, workers: boolean, scenery?: Scenery): Generator<void | PromiseLike<unknown>, ReturnType<typeof turfAhead>, undefined> {
@@ -57,20 +37,9 @@ export function* dressWard(yard: Yard, green: GreenMats, workers: boolean, scene
     yield;
     bowyer(yard);
     yield;
+    yield* supplies(yard);
   }
   const { mats: m, group } = yard;
-  for (const [nth, [x, z, turn]] of SET_DOWN.entries()) {
-    const [casks, goods] = ['barrels set down', 'stores set down'].map((name) => at(yard, name, x, z, turn));
-    setDown(casks, goods, m, nth);
-    // (stood round apart: as one, the floor before the barrels was shut)
-    stand(yard, casks);
-    stand(yard, goods);
-    yield;
-  }
-  const wood = at(yard, 'kitchen wood', ...WOOD);
-  woodpile(wood, m);
-  stand(yard, wood);
-  yield;
   for (const [k, [x, z]] of ORCHARD.entries()) {
     fruitTree(yard, green, x, z, 31 + k * 17, APPLES);
     yield;
@@ -97,7 +66,7 @@ export function* dressWard(yard: Yard, green: GreenMats, workers: boolean, scene
   const turf = turfAhead(workers, yard.obstacles);
   yield* verges(planting, yard.obstacles);
   yield;
-  herbBeds(yard, planting);
+  yield* herbBeds(yard, planting);
   yield;
   yield* planting.steps(group, green);
   return turf;

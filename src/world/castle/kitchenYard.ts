@@ -109,7 +109,7 @@ function wattle(node: Node, mats: CastleMats, wide: number, deep: number, high: 
 }
 
 /** The herb beds planted: lavender and sage, cabbages and leeks, thyme and marigolds under a wigwam of beans. */
-export function herbBeds(yard: Yard, planting: Planting): void {
+export function* herbBeds(yard: Yard, planting: Planting): Generator<void> {
   const { mats } = yard;
   const { x: gx, z: gz } = PLACES.herbs;
   const rng = mulberry(41);
@@ -142,6 +142,7 @@ export function herbBeds(yard: Yard, planting: Planting): void {
             kind ? 0.075 : 0.05, bloom, rng() * 0.5, rng() * TAU);
         }
       }
+      yield;
       // (what's sown here: a tag on a stick)
       const tag = framed(node, 2.0, 0.2, row * 0.3, Math.PI / 2 - 0.3);
       fine(board(tag, 0.022, 0.2, 0.01, 0, 0, 0, mats.planks, { ease: 0 }));
@@ -169,7 +170,7 @@ export function herbBeds(yard: Yard, planting: Planting): void {
 }
 
 /** The kitchen's yard: the cauldron on its tripod, the bread table and the stores. The herb beds are `herbBeds`. */
-export function kitchen(yard: Yard): void {
+export function* kitchen(yard: Yard): Generator<void> {
   const { mats, group, updaters } = yard;
   const here = nook(yard, PLACES.cauldron);
   const hung = here.at('cauldron', 0, 0);
@@ -179,20 +180,24 @@ export function kitchen(yard: Yard): void {
     at: here.spot(0, 0.05, 0), radius: 0.3, height: 0.26, dish: 0.02, clearance: 0.4,
     light: here.light(COOK_LIGHT, 0, 1.9, -0.5), intensity: COOK_LIGHT.intensity, smoke: 1.1, smokeColour: 0xb8b2aa, embers: 0.8,
   }, updaters);
+  yield;
   const table = here.at('kitchen table', 2.4, 0.4, Math.PI / 2);
   workbench(table, mats, 2.3, 0.95, 0.87, 0);
   prepared(table, mats, 0.87);
   stand(yard, table);
+  yield;
   const stores = nook(yard, PLACES.stores).at('stores', 1.6, 1.2, Math.PI / 2);
   barrel(stores, mats, 0.2, -0.5);
   barrel(stores, mats, 0.35, 0.3, 0.92);
   barrel(stores, mats, -0.4, -0.05, 0.85);
+  yield;
   sack(stores, mats, 0.38, 0, 1.12, 1.1);
   openSack(stores, mats, -0.4, 0, 0.8, 0.9, mats.bread);
   openSack(stores, mats, -0.13, 0, 1.48, 0.85, mats.leaf);
   jug(stores, 0.13, 0.834, -0.56, mats.clay, 2.2, 1.15);
   mug(stores, 0.31, 0.834, -0.42, mats.clay, 0.8);
   // (herbs and onions hung to dry on a line over them)
+  yield;
   for (const side of [-1, 1]) pole(stores, V(0.55, 0, side * 1.25 + 0.3), V(0.55, 2.1, side * 1.25 + 0.3), 0.034, mats.timber, 7);
   fine(bent(stores, [V(0.55, 2.02, -0.95), V(0.55, 1.93, 0.3), V(0.55, 2.02, 1.55)], 0.007, mats.sack, 10, 4));
   for (let k = 0; k < 6; k++) herbs(framed(stores, 0.55, 0, -0.65 + k * 0.38, Math.PI / 2), mats, 0, 1.94 - 0.02 * Math.sin((k / 5) * Math.PI), 0);

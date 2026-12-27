@@ -4,7 +4,7 @@
 import { floats, type Geometry, type LitMaterial, type Node } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { TAU } from '../../util';
-import { glaze } from './glass';
+import { glaze } from './glazing';
 import { board, fine, framed, SECTIONS, trim } from './joinery';
 import type { CastleMats } from './mats';
 import { archLine, moulded, windowCase, type Profile } from './stonework';

@@ -96,6 +96,18 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
     markRoom('castle', 'materials ready');
     yield;
   }
+  reached(0.08);
+  yield;
+  const obstacles: Obstacle[] = [];
+  const updaters: Updater[] = [];
+  const seats: Room['seats'] = [];
+  const yard = { group, mats, obstacles, updaters, seats, floorAt: groundAt };
+  const newels = new Set<Obstacle>();
+  const ward = yield* buildWard(group, mats, obstacles, updaters, reached, (parent) => {
+    // The turrets' newels stand on both floors. Record them before the first yard obstacle.
+    for (const obstacle of obstacles) newels.add(obstacle);
+    return furnishYard({ ...yard, group: parent }, scenery);
+  }, scenery);
   const green = greenMats();
   if (workers) markRoom('castle', 'garden materials ready');
   // Start the grass and flower pipelines before building the garden. Their first use tended
@@ -109,18 +121,6 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
     ahead.readyCountedMaterial(green.petal);
     yield;
   }
-  reached(0.08);
-  yield;
-  const obstacles: Obstacle[] = [];
-  const updaters: Updater[] = [];
-  const seats: Room['seats'] = [];
-  const yard = { group, mats, obstacles, updaters, seats, floorAt: groundAt };
-  const newels = new Set<Obstacle>();
-  const ward = yield* buildWard(group, mats, obstacles, updaters, reached, (parent) => {
-    // The turrets' newels stand on both floors. Record them before the first yard obstacle.
-    for (const obstacle of obstacles) newels.add(obstacle);
-    return furnishYard({ ...yard, group: parent }, scenery);
-  }, scenery);
   const lamps = yield* lightYard(yard, ward);
   reached(0.41);
   yield;
@@ -236,8 +236,8 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
       yield;
     }
     yield* ladder.find(plants);
+    yield* across.prepare();
     plants.visible = true;
-    across.changed();
     markRoom('castle', 'garden planting ready');
   }
   let planting = garden.details && finishGarden(garden.details);
@@ -353,7 +353,7 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
     *seatFolk() {
       try { yield* life.seatFolk(); } finally { if (workers) finishClothes(); }
       yield* ladder.find();
-      across.changed();
+      yield* across.prepare();
     },
   };
 }

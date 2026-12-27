@@ -9,11 +9,10 @@ import type { Obstacle } from '../../types';
 import type { Updater } from '../propKit';
 import { buildClimbs, type Winding } from './climbs';
 import { bareAt, stretch } from './curtain';
-import { leadedGlass } from './glazing';
 import { Planting, type GreenMats } from './greenery';
 import { ground } from './groundwork';
 import { framed } from './joinery';
-import { keepOutside } from './keepOutside';
+import { hangEntrance, keepOutside } from './keepOutside';
 import type { CastleMats } from './mats';
 import type { Cut, Raising, Solid } from './raising';
 import type { Scenery } from './scenery';
@@ -51,7 +50,7 @@ export function* buildWard(group: Node, mats: CastleMats, obstacles: Obstacle[],
   reached(0.2);
   yield;
   const raising: Raising = { group, mats, cuts: [], solids: [], perches: [] };
-  const glass = leadedGlass();
+  const glass = mats.leaded;
   glass.emissive.set(GLASS_LIT);
   // Build the interior while the ring is in flight. Append in the original order so
   // cutaways, sentry perches and equal-distance collision ties stay deterministic.
@@ -67,15 +66,17 @@ export function* buildWard(group: Node, mats: CastleMats, obstacles: Obstacle[],
     inner.perches.push(...pieces.perches);
     obstacles.push(...pieces.obstacles);
     yield;
-    return pieces.stairs;
+    return pieces;
   }
-  const stairs = yield* join('gates');
+  const stairs = (yield* join('gates'))?.stairs;
   const windings = stairs ? stairs.map((nodes, i) => ({ ...nodes, spiral: SPIRALS[i], open: false }))
     : yield* buildClimbs(inner, obstacles);
   yield;
-  yield* join('quarters');
-  const { keep, swing } = yield* keepOutside(inner, glass, updaters);
+  const quarters = yield* join('quarters');
+  const keep = quarters?.keep ?? (yield* keepOutside(inner, glass));
+  const swing = hangEntrance(keep, mats, updaters);
   reached(0.27);
+  yield;
   yield* furnish(inner.group);
   reached(0.33);
   const stretches: Ward['stretches'][number][] = [];

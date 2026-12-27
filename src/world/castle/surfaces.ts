@@ -3,9 +3,10 @@ import { mulberry, TAU } from '../../util';
 
 export type Surface = 'bay' | 'burnish' | 'cabbage' | 'chart' | 'chestnut' | 'firebrick' | 'gravel' | 'grey' | 'oak' | 'pass' | 'pool' | 'rug' | 'sand' | 'straw' | 'valley' | 'weave' | 'wine';
 
-/** The six maps used immediately by castleMats, then the stable and the uniforms. */
+/** The ward's surfaces, including the chart and carpet made together at the castellan's table. */
 export const WARD_PAINT: readonly Surface[] = [
   'oak', 'sand', 'gravel', 'straw', 'firebrick', 'pool', 'bay', 'chestnut', 'grey', 'weave', 'burnish',
+  'chart', 'rug', 'cabbage',
 ];
 
 export const surfaceSize = (kind: Surface): number =>

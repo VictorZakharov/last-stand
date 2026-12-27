@@ -15,6 +15,7 @@ export type Pieces = Omit<Raising, 'mats'> & {
   stretches: Ward['stretches'][number][];
   fountain?: { basin: Geometry; tiers: Geometry };
   casters?: Mesh[];
+  keep?: Node;
   stairs?: { upper: Node; shell: Node }[];
 };
 interface Reply { value?: Batch; cached?: boolean; error?: string }

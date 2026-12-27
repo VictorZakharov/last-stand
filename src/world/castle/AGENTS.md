@@ -94,6 +94,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   wears is begun here before the heads: the keep's floor's, asked for as the keep was built, came 4 s behind them. The
   keep's heads wait for the ward's, as the lab's boot readies every room at once. In play start the keep's
   people near its door so their workers stay off the ward's upload path.
+  Start at most four portrait workers, spacing their first imports by 100 ms. Scenery, clothes and ground
+  are starting too. Refill each slot as soon as a head finishes.
 - `arch.ts` (stood by `ward.ts`): the Wayfarer's Arch stands against the south wall, midway between two buttresses east of the
   gate, never before the gate (from the owner: "portal blocking the gate is not logical"); the open gate shows the slide's rocks and the sky, or it's a black hole. Only
   its timber casts, and its glass and plates are plain: it stands on the village's green too, whose frame has a budget (it
@@ -208,6 +210,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   sun blooms: the white ones are a grey cream. Its plan (`data/castleGarden.ts`) was a square of square beds first ("can we not
   have rectangular regions? it looks boring"): the edge is a smooth line through `EDGE`'s points, shut by a slab a stretch,
   and a bed's keep-off is `bedPieces`, convex pieces, as an outlined solid has to be.
+- `gardenMaps.ts`, `turf.ts`, `glass.ts` use readCtx2d because the engine reads their pixels for upload.
+  With GPU canvases a 165 ms cold gap followed the first garden uploads even with the counted pipeline precompiled.
 - `gardenStone.ts` `fluted` cuts the rotunda's columns and the hall's alike.
 - `gate.ts`: the portcullis comes down into a stone sill. Its bars ended in the air over the cobbles before. The garden gate's
   passage is under 3 m wide: a body brakes only for a wall in front of it (`faceAhead`, `../wall.ts`). Braked by a ray to the
@@ -341,6 +345,9 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `rushMat.ts`: a mat is one plait wound round, its seams dark in its vertices. In squares it read as tiles, in strips as decking.
 - `scenery.worker.ts`, `sceneryData.ts`: start three workers alongside the room chunk on six or more logical cores.
   Walls then garden masonry share one, court, towers, market, mews and woods another, terrain then gates then quarters the third.
+  Pack the keep exterior with quarters and restore its root for the swinging door and banners built on the page.
+  Glazing UVs are pure geometry. Resolve the leaded glass material on the page so the windows still light at dusk.
+  Build the stacked supplies and woodpile with the market, preserving obstacle order.
   Bake indexed shadows and merge static pieces before packing. Keep cutaway ties and ivy anchors, even empty.
   Gates carry the stairs in SPIRALS order. Restore the upper turn separately from its shell, and add newel
   obstacles before yard furniture so both floors can identify them.
@@ -441,6 +448,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   `npm run stalls -- --scenario boot --boot-time --before @tools/stalls/walks/house.js --url "this?house=Highwarden" --variants qualityHigh --view third --scale 1.25`
   records the bar and the phases in `tools/stalls/out/read-1.before.json` (cold) and `read-2.before.json` (return).
 - `wardSight.ts`, `roomSight.ts`, `leftOut.ts`: what no line from the eye reaches is left out, held to the frame drawn whole.
+  Prepare bounds in slices after the ladder updates world matrices, before the first draw and again after planting.
+  Keep the previous list until the new one is ready so the garden can finish during play.
   Merged all round, the woods were in every view: `mergeApart` them by the way they lie. A margin for what stirs pushed
   boxes into the wall and culled nothing: give it to what stirs alone.
 - `wardWays.ts`: what the ward's ground is at a spot. A way's points are moved with what stands by it: the dyer's stall stood in

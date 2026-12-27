@@ -207,8 +207,7 @@ function turret(raising: Raising, up: Node, foot: Node, x: number, z: number, ro
 }
 
 /** The keep. */
-export function* keepOutside(raising: Raising, glass: LitMaterial, updaters: Updater[]):
-  Generator<void, { keep: Node; swing: (open: number) => void }, undefined> {
+export function* keepOutside(raising: Raising, glass: LitMaterial): Generator<void, Node, undefined> {
   const { mats } = raising;
   const { turret: { x: cornerX, z: cornerZ, r } } = KEEP;
   const top = COURT + HIGH;
@@ -265,9 +264,6 @@ export function* keepOutside(raising: Raising, glass: LitMaterial, updaters: Upd
     yield;
   }
   block(up, HALF * 2 + 0.74, 0.46, DEEP * 2 + 0.74, 0, HIGH - 0.462, 0, mats.keep);
-  const front = framed(up, 0, 0, DEEP);
-  const swing = portal(framed(front, 0, FOOT, 0), mats);
-  for (const side of [-1, 1]) banner(front, side * 2.62, 11.7, 0.3, 0.95, 3.0, mats, updaters);
   backStair(raising, up);
   yield;
   for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
@@ -284,5 +280,13 @@ export function* keepOutside(raising: Raising, glass: LitMaterial, updaters: Upd
     meetBox(raising, plinth, 'castle keep pillar', { x: side > 0 ? [1.4, 2.7] : [-2.7, -1.4], y: [0, COURT + FOOT + 4], z: [-0.1, 1.07] }, { aloft: false });
   }
   meetBox(raising, plinth, 'castle keep door', { x: [-1.45, 1.45], y: [0, COURT + FOOT + 4], z: [-0.1, 0.45] }, { aloft: false });
-  return { keep: cut, swing };
+  return cut;
+}
+
+/** Attach moving parts to the same cutaway after static masonry is restored. */
+export function hangEntrance(keep: Node, mats: CastleMats, updaters: Updater[]): (open: number) => void {
+  const front = framed(keep, 0, COURT, DEEP);
+  const swing = portal(framed(front, 0, FOOT, 0), mats);
+  for (const side of [-1, 1]) banner(front, side * 2.62, 11.7, 0.3, 0.95, 3.0, mats, updaters);
+  return swing;
 }

@@ -9,12 +9,14 @@ import { readyFolk } from './folk';
 import { marbleAhead } from './marble';
 import { paintAhead } from './surfaceMaps';
 
-/** how many are made at once: a core or two left to the game, and never so many that a small phone holds them all */
-const atOnce = (): number => Math.min(9, Math.max(2, Math.floor(((navigator.hardwareConcurrency || 4) - 4) / 2)));
+/** Leave room for the scenery, paint, ground and clothes workers that run during the walk. */
+const atOnce = (): number => Math.min(4, Math.max(2, Math.floor(((navigator.hardwareConcurrency || 4) - 4) / 2)));
 
 async function made(ids: readonly (CastleSpeaker | Livery)[]): Promise<void> {
   const left = [...new Set(ids)];
-  const next = async (): Promise<void> => {
+  const next = async (_: unknown, lane: number): Promise<void> => {
+    // Spread the first module loads across the walk. Refill each lane immediately thereafter.
+    if (lane) await new Promise<void>((resolve) => setTimeout(resolve, lane * 100));
     for (let id = left.shift(); id; id = left.shift()) await readyFolk(id);
   };
   await Promise.all(Array.from({ length: atOnce() }, next));

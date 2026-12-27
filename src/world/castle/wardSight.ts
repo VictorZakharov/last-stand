@@ -72,14 +72,17 @@ function thingOf(node: Node): Thing {
 }
 
 /** What stands under `ward` and may be left out: all but its lights, its casters and what's `kept`. */
-function thingsUnder(ward: Node, kept: ReadonlySet<Node>): Thing[] {
+function* thingsUnder(ward: Node, kept: ReadonlySet<Node>): Generator<void, Thing[]> {
   const things: Thing[] = [];
   const visit = (node: Node): void => {
     if (isLight(node) || isCaster(node) || kept.has(node)) return;
     if (node.name === 'castle beasts' || holds(node, isLight)) node.children.forEach(visit);
     else things.push(thingOf(node));
   };
-  ward.children.forEach(visit);
+  for (const [i, child] of ward.children.entries()) {
+    visit(child);
+    if (i % 32 === 31) yield;
+  }
   return things;
 }
 
@@ -134,7 +137,7 @@ export function gardenUploads(garden: Node, later: Mesh[]): Node[] {
 
 /** From now on the frames drawn from the ward, or from the garden, leave out what's hidden in the other, while the ward is
  *  shown and its walls stand whole (`whole`). `kept`: what's never left out. `changed` says more has come to stand there. */
-export function cullAcross(ward: Node, kept: ReadonlySet<Node>, whole: () => boolean): { changed(): void } {
+export function cullAcross(ward: Node, kept: ReadonlySet<Node>, whole: () => boolean): { prepare(): Generator<void> } {
   let things: Thing[] | null = null;
   const put: Node[] = [];
   const showHidden = (): void => {
@@ -165,7 +168,10 @@ export function cullAcross(ward: Node, kept: ReadonlySet<Node>, whole: () => boo
     const inGarden = inside < -WALLS.thick - CLEAR && _eye.x > EASTERN - 4;
     const inWard = inside > CLEAR;
     if (_eye.y > TOP - CLEAR || !(inGarden || inWard)) return showHidden;
-    things ??= thingsUnder(ward, kept);
+    // The studio can draw before seating. In play the ladder has already updated
+    // the matrices and prepared these bounds in slices before the first draw.
+    if (!things) for (const _ of prepare()) { /* synchronous first draw */ }
+    if (!things) return showHidden;
     const moon = G.arena?.moon;
     fall = moon ? fallOf(moon) : null;
     conesFrom(inGarden ? FROM_GARDEN : FROM_WARD, _eye, inGarden);
@@ -173,5 +179,9 @@ export function cullAcross(ward: Node, kept: ReadonlySet<Node>, whole: () => boo
     dropCones();
     return showHidden;
   });
-  return { changed() { things = null; } };
+  function* prepare(): Generator<void> {
+    // Keep the old list live until all of a newly planted garden is ready.
+    things = yield* thingsUnder(ward, kept);
+  }
+  return { prepare };
 }

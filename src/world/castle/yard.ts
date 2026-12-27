@@ -10,7 +10,7 @@ import { mulberry, TAU } from '../../util';
 import { buildFire } from '../fire';
 import { keepApart } from '../rooms';
 import { walkedPast } from '../solids';
-import { castellansTable } from './castellan';
+import { tableSteps } from './castellan';
 import { newOutline, sawnOut } from './eased';
 import { banner, lampPost } from './fittings';
 import { board, fine, framed, frieze, lifted, turned, type Paint } from './joinery';
@@ -25,7 +25,8 @@ import { FORGE, smithy } from './smithy';
 import { stable } from './stable';
 import { bucket } from './stores';
 import { bareX, type Ward } from './ward';
-import { bent, logs, vessel } from './wares';
+import { woodpile } from './stalls';
+import { bent, vessel } from './wares';
 
 /** the fires' light, and the lamps' (a place has ten lights, two casting: arena.ts' `checkLights`) */
 const FIRE_LIGHT = { color: 0xff9a4a, intensity: 26, reach: 13 };
@@ -108,14 +109,6 @@ function watchFire(yard: Yard): void {
   const fallen = here.at('split logs', ...wood);
   splits(fallen, mats);
   walkedPast(fallen);
-}
-
-/** The night's wood stacked between stakes. */
-export function woodpile(node: Node, mats: CastleMats): void {
-  const wood = framed(node, 0, 0.08, -0.36);
-  logs(wood, mats, 1.45, 5);
-  for (const z of [-0.2, 0.18]) board(node, 1.6, 0.08, 0.09, 0, 0, z, mats.timber);
-  for (const side of [-1, 1]) for (const z of [-0.2, 0.18]) pole(node, new Vec3(side * 0.8, 0, z), new Vec3(side * 0.84, 0.98, z), 0.032, mats.timber, 7);
 }
 
 /** The stump it's split on, the axe left in it, chips about it. */
@@ -298,13 +291,13 @@ export function* furnishYard(yard: Yard, scenery?: Scenery): Generator<void | Pr
     smokeColour: 0x3a3634, embers: 2.5, glow: 0.8,
   }, updaters);
   yield;
-  kitchen(yard);
+  yield* kitchen(yard);
   yield;
   const birds = scenery && (yield* scenery('mews', group, mats));
   if (birds) yard.obstacles.push(...birds.obstacles);
   else mews(yard);
   yield;
-  castellansTable(yard);
+  yield* tableSteps(yard);
   yield;
 }
 

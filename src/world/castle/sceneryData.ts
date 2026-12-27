@@ -35,7 +35,7 @@ function describeNode(node: Node, parent: number, shape: (geometry: Geometry) =>
   };
 }
 
-export function flatten({ group, stretches, cuts, solids, perches, obstacles, fountain, stairs }: Pieces) {
+export function flatten({ group, stretches, cuts, solids, perches, obstacles, fountain, stairs, keep }: Pieces) {
   const geometries = new Map<Geometry, number>();
   const shapes: ReturnType<typeof describe>[] = [];
   const shape = (geometry: Geometry) => {
@@ -55,6 +55,7 @@ export function flatten({ group, stretches, cuts, solids, perches, obstacles, fo
   const value = {
     fountain: fountain && { basin: shape(fountain.basin), tiers: shape(fountain.tiers) },
     nodes, shapes, obstacles, perches: perches.map((v) => v.toArray()),
+    keep: keep && ids.get(keep),
     stairs: stairs?.map(({ upper, shell }) => ({ upper: ids.get(upper)!, shell: ids.get(shell)! })),
     cuts: cuts.map(({ node, on, ...cut }) => ({ ...cut, node: ids.get(node)!, on: on && ids.get(on) })),
     stretches: stretches.map(({ node, frame }) => ({ node: ids.get(node)!, frame })),
@@ -140,6 +141,7 @@ export function* restore(batch: Batch, mats: CastleMats,
   for (const caster of casters) caster.userData.noBake = true;
   return {
     casters,
+    keep: batch.keep === undefined ? undefined : nodes[batch.keep],
     stairs: batch.stairs?.map(({ upper, shell }) => ({ upper: nodes[upper], shell: nodes[shell] })),
     group: nodes[0], obstacles: batch.obstacles, perches: batch.perches.map((v) => new Vec3().fromArray(v)),
     fountain: batch.fountain && { basin: shapes[batch.fountain.basin], tiers: shapes[batch.fountain.tiers] },

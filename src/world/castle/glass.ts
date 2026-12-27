@@ -1,6 +1,7 @@
+import { readCtx2d } from '../../core/textures';
 // A shared sheet of leaded lancets. The room determines its emblem. The two halves
 // of the glass take their colour from the same daylight calculation as the rose.
-import { CanvasTexture, floats, SRGBColorSpace, type Geometry } from '../../engine/api/index.ts';
+import { CanvasTexture, LitMaterial, SRGBColorSpace } from '../../engine/api/index.ts';
 import { mulberry, TAU } from '../../util';
 
 const ink = '#272431', honey = '#ffcb59', pearl = '#fff1be';
@@ -16,7 +17,7 @@ export function lancetMap(): CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 768;
   canvas.height = 1536;
-  const ctx = canvas.getContext('2d')!, random = mulberry(1373);
+  const ctx = readCtx2d(canvas), random = mulberry(1373);
   ctx.lineJoin = 'round';
   function panel(fill: string, path: string, weight = 4) {
     const outline = new Path2D(path);
@@ -112,20 +113,8 @@ export function lancetMap(): CanvasTexture {
   return glass;
 }
 
-/** A light's shape glazed with its room's emblem by the `wall` it's in, or with the emblem of a number (`symbols`). */
-export function glaze(shape: Geometry, wall: string | number, x: number, half: number, high: number, upper: boolean): Geometry {
-  const north = wall === 'keep north', south = wall === 'keep south';
-  const westWing = north ? x < 0 : south ? x > 0 : wall === 'keep west';
-  const northWing = north || (!south && (westWing ? x > 0 : x < 0));
-  const hall = (north || south) && Math.abs(x) < 6;
-  const cell = typeof wall === 'number' ? wall : hall ? 0 : (upper ? 5 : 1) + (westWing ? 0 : 1) + (northWing ? 0 : 2);
-  const positions = shape.attributes.position, uv = new Float32Array(positions.count * 2);
-  for (let i = 0; i < positions.count; i++) {
-    const u = 0.5 + 0.484 * positions.getX(i) / half;
-    const v = 0.01 + 0.98 * positions.getY(i) / (high + half);
-    uv[i * 2] = (cell % 3 + u) / 3;
-    uv[i * 2 + 1] = (2 - Math.floor(cell / 3) + v) / 3;
-  }
-  shape.setAttribute('uv', floats(uv, 2));
-  return shape;
+/** The leaded windows' material: its picture is its colour and its glow both, so the leads stand dark against the day. */
+export function leadedGlass(): LitMaterial {
+  const map = lancetMap();
+  return new LitMaterial({ map, emissiveMap: map, color: 0x85796f, roughness: 0.32 });
 }

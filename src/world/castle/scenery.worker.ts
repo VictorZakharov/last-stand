@@ -11,11 +11,12 @@ import { buildClimbs } from './climbs';
 import { gardenGround } from './gardenGround';
 import { terrace } from './gardenTerrace';
 import { ground } from './groundwork';
+import { keepOutside } from './keepOutside';
 import { CELL, onlyLargeCast, type Yard } from './kit';
 import type { CastleMats } from './mats';
 import type { Raising } from './raising';
 import type { Part, Pieces } from './scenery';
-import { bowyer, dyer, orders, provisions, wagon } from './stalls';
+import { bowyer, dyer, orders, provisions, supplies, wagon } from './stalls';
 import { cornerTower } from './towers';
 import type { GreenMats } from './greenery';
 import { mews } from './mews';
@@ -79,6 +80,7 @@ function build(part: Part): Pieces {
   const raising: Raising = { group, mats, cuts: [], solids: [], perches: [] };
   const yard: Yard = { group, mats, obstacles: [], updaters: [], floorAt: groundAt };
   const stretches: Pieces['stretches'] = [];
+  let keep: Node | undefined;
   let stairs: Pieces['stairs'];
   if (part === 'walls') {
     for (let i = 0; i < RING.length; i++) {
@@ -93,7 +95,12 @@ function build(part: Part): Pieces {
     for (const _ of ground(group, mats)) { /* cached with the scenery */ }
   } else if (part === 'gates' || part === 'quarters') {
     for (const _ of wardStone(part, raising)) { /* preserve recipe order */ }
-    if (part === 'gates') {
+    if (part === 'quarters') {
+      const steps = keepOutside(raising, mats.leaded);
+      let step = steps.next();
+      while (!step.done) step = steps.next();
+      keep = step.value;
+    } else {
       const steps = buildClimbs(raising, yard.obstacles);
       let step = steps.next();
       while (!step.done) step = steps.next();
@@ -107,6 +114,7 @@ function build(part: Part): Pieces {
     for (const _ of woods(yard, mats as CastleMats & GreenMats)) { /* no flowers or moving parts */ }
   } else if (part === 'market') {
     for (const make of [wagon, provisions, orders, dyer, bowyer]) make(yard);
+    for (const _ of supplies(yard)) { /* keep collision order */ }
   } else {
     for (const _ of gardenGround(yard)) { /* finish in this worker */ }
     for (const _ of terrace(yard, raising)) { /* chairs still register on the page */ }
@@ -114,7 +122,7 @@ function build(part: Part): Pieces {
   if (yard.updaters.length) throw new Error('Static scenery acquired an updater');
   const { cuts, solids, perches } = raising;
   const fountain = part === 'garden' ? { basin: carvedBasin(), tiers: carvedTiers(true) } : undefined;
-  const pieces = { group, cuts, solids, perches, stretches, stairs, obstacles: yard.obstacles, fountain };
+  const pieces = { group, cuts, solids, perches, stretches, stairs, keep, obstacles: yard.obstacles, fountain };
   settle(pieces);
   return pieces;
 }

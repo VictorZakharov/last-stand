@@ -1,3 +1,4 @@
+import { readCtx2d } from '../../core/textures';
 // The short grass of the ward and the garden's lawn: sheets of blades standing out of the ground, thick where it's green and
 // thinning to nothing where it's trodden, so turf ends in blades and not in a painted edge.
 import { seeThrough } from '../../core/seeThrough';
@@ -17,7 +18,7 @@ const STRIP = { wide: 512, high: 96, blades: 172 };
 function bladesMap(): CanvasTexture {
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [STRIP.wide, STRIP.high];
-  const g = canvas.getContext('2d')!;
+  const g = readCtx2d(canvas);
   const rng = mulberry(77);
   for (let k = 0; k < STRIP.blades; k++) {
     const x = ((k + rng()) / STRIP.blades) * STRIP.wide, high = STRIP.high * (0.4 + 0.48 * rng() ** 1.4);
