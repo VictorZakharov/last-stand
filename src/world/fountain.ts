@@ -80,7 +80,7 @@ export type FountainLight = (day: number) => void;
 /** The fountain at (0, 0) of `scene`, an obstacle round its basin; its water moving by `updaters`. `fine`: its foot
  *  moulded, its jets thrown straight out between the curtains and breaking into drops as they fall (the castle's). */
 export function buildFountain(scene: Node, coping: LitMaterial, obstacles: Obstacle[],
-  updaters: Updater[], fine = false): FountainLight {
+  updaters: Updater[], fine = false, stone?: { basin: Geometry; tiers: Geometry }): FountainLight {
   const g = new Node();
   g.name = 'fountain';
   scene.add(g);
@@ -88,8 +88,8 @@ export function buildFountain(scene: Node, coping: LitMaterial, obstacles: Obsta
   const limestone = seeThrough(coping.clone(), 'prop');
   limestone.vertexColors = true;
   limestone.normalScale.set(0.65, 0.65);
-  const wall = new Mesh(carvedBasin(), limestone);
-  const tiers = new Mesh(carvedTiers(fine), limestone);
+  const wall = new Mesh(stone?.basin ?? carvedBasin(), limestone);
+  const tiers = new Mesh(stone?.tiers ?? carvedTiers(fine), limestone);
   g.add(wall, tiers);
   // the floor under the water, its caustics, and the water
   const inside = r - rim;

@@ -99,6 +99,7 @@ export function* readyRoom(room: Room, moon: DirectionalLight): Generator<undefi
   else if (!done) bakeStaticShadows(room.group, true);
   yield;
   trimShadowCasters(room.group, shadowCameraFor(moon, room.look, room.sun));
+  room.prepareCasters?.();
   yield;
   if (!done) yield* inTurns(mergeRoomSteps(room.group, room.id === 'castle'), room.id === 'castle' ? 2 : MERGE_TURN_MS);
   yield;

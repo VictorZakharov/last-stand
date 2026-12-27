@@ -160,14 +160,17 @@ export class RoomLadder {
       const mesh = node as Mesh;
       if (mesh.isMesh && !known.has(mesh)) fresh.push(mesh);
     });
+    // A company shares hand and uniform shapes. Their local bounds are identical,
+    // but each placement still gets its own world box and distance choice.
+    const measured = new Set<Geometry>();
     for (const [k, mesh] of fresh.entries()) {
-      this.take(mesh);
+      this.take(mesh, measured);
       if (k % FOUND_AT_ONCE === FOUND_AT_ONCE - 1) yield;
     }
   }
 
   /** `mesh` on the ladder, where it has triangles to spare. */
-  private take(mesh: Mesh): void {
+  private take(mesh: Mesh, measured: Set<Geometry>): void {
     if ((mesh as InstancedMesh).isInstancedMesh) {
       const { afar } = mesh.geometry.userData as { afar?: Geometry };
       if (!afar) return;
@@ -183,8 +186,11 @@ export class RoomLadder {
     if (colorWrite === false || !index || index.count / 3 < ROOM_LADDER.least) return;
     const still = mesh.name.includes(' still: ');
     const cards = alphaTest > 0;
-    mesh.geometry.computeBoundingBox();
-    mesh.geometry.computeBoundingSphere();
+    if (!measured.has(mesh.geometry)) {
+      mesh.geometry.computeBoundingBox();
+      mesh.geometry.computeBoundingSphere();
+      measured.add(mesh.geometry);
+    }
     this.meshes.push({
       mesh, whole: mesh.geometry, fewer: [], rung: 0, cards, points: attributes.position.version,
       still: still ? new Box3().copy(mesh.geometry.boundingBox!).applyMatrix4(mesh.matrixWorld) : null,

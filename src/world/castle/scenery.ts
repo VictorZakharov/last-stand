@@ -1,4 +1,4 @@
-import type { Node } from '../../engine/api/index.ts';
+import type { Geometry, Node } from '../../engine/api/index.ts';
 import type { Obstacle } from '../../types';
 import { markRoom } from '../roomMarks';
 import { restore, type Batch } from './sceneryData';
@@ -7,7 +7,11 @@ import type { Raising } from './raising';
 import type { Ward } from './ward';
 
 export type Part = 'walls' | 'towers' | 'market' | 'garden' | 'terrain' | 'gates' | 'quarters';
-export type Pieces = Omit<Raising, 'mats'> & { obstacles: Obstacle[]; stretches: Ward['stretches'][number][] };
+export type Pieces = Omit<Raising, 'mats'> & {
+  obstacles: Obstacle[];
+  stretches: Ward['stretches'][number][];
+  fountain?: { basin: Geometry; tiers: Geometry };
+};
 interface Reply { value?: Batch; cached?: boolean; error?: string }
 
 /** Reuse the loaded geometry code across batches. Each answer is usable immediately. */

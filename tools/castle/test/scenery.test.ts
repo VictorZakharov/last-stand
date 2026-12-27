@@ -19,6 +19,7 @@ test('castle batches preserve the same wall for drawing, clipping, climbing and 
     group, stretches: [{ node: wall, frame: { x: 1, z: 2, turn: Math.PI } }],
     cuts: [{ node: gate, name: 'gate', on: wall, top: 5, outline: [[0, 0], [1, 0], [1, 1]] }],
     solids: [{ geometry, at: new Mat4().makeTranslation(1, 2, 3), name: 'gate' }],
+    fountain: { basin: geometry, tiers: geometry.clone().translate(0, 2, 0) },
     obstacles: [{ x: 1, z: 2, r: 3, h: 4 }], perches: [new Vec3(2, 4, 6)],
   });
   assert.equal(transfer.length, 1);
@@ -35,6 +36,9 @@ test('castle batches preserve the same wall for drawing, clipping, climbing and 
     assert.equal(mesh, pieces.cuts[0].node);
     assert.equal(mesh.material, iron);
     assert.equal(mesh.geometry, pieces.solids[0].geometry);
+    assert.equal(pieces.fountain?.basin, mesh.geometry);
+    assert.equal(pieces.fountain?.tiers.attributes.position.getY(0), 2);
+    assert.equal(pieces.fountain?.tiers.attributes.position.array.buffer, batch.buffer);
     assert.deepEqual([...mesh.geometry.index!.array], [0, 1, 2]);
     const position = mesh.geometry.getAttribute('position')!.array;
     assert.equal(position.buffer, mesh.geometry.index!.array.buffer);

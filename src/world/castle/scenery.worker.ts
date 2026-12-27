@@ -1,9 +1,11 @@
 import { kept, keepAll } from '../../core/kept';
 import { GATE_AT, groundAt, RING } from '../../data/castlePlan';
 import { LitMaterial, Node } from '../../engine/api/index.ts';
+import { carvedBasin, carvedTiers } from '../fountainStone';
 import { flatten, type Batch } from './sceneryData';
 import { stretch } from './curtain';
 import { gardenGround } from './gardenGround';
+import { terrace } from './gardenTerrace';
 import { ground } from './groundwork';
 import type { Yard } from './kit';
 import type { CastleMats } from './mats';
@@ -43,10 +45,12 @@ function build(part: Part): Pieces {
     for (const make of [wagon, provisions, orders, dyer, bowyer]) make(yard);
   } else {
     for (const _ of gardenGround(yard)) { /* finish in this worker */ }
+    for (const _ of terrace(yard, raising)) { /* chairs still register on the page */ }
   }
   if (yard.updaters.length) throw new Error('Static scenery acquired an updater');
   const { cuts, solids, perches } = raising;
-  return { group, cuts, solids, perches, stretches, obstacles: yard.obstacles };
+  const fountain = part === 'garden' ? { basin: carvedBasin(), tiers: carvedTiers(true) } : undefined;
+  return { group, cuts, solids, perches, stretches, obstacles: yard.obstacles, fountain };
 }
 
 self.onmessage = async ({ data: parts }: MessageEvent<Part[]>) => {

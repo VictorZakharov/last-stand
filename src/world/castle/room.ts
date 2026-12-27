@@ -16,6 +16,7 @@ import { showUpper, standAt, standsAloft } from '../ground';
 import { hullOf } from '../hull';
 import type { Updater } from '../propKit';
 import type { BiomeLook } from '../props';
+import { drawnInShadowsOnly } from '../culling';
 import { markRoom, roomBuildShare } from '../roomMarks';
 import { RoomLadder } from '../roomLadder';
 import { keepApart, mergeRoomSteps, type Room } from '../rooms';
@@ -268,6 +269,18 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
   };
   return {
     id: 'castle', group, wall, obstacles, seats,
+    prepareCasters() {
+      if (!workers || painting || !AHEAD.handOver) return;
+      // Baked runs are hidden, so the visible merge never replaces them.
+      // The ordinary upload checks them again and covers a failed early attempt.
+      const runs = group.children.filter(node => (node as Mesh).isMesh && drawnInShadowsOnly(node as Mesh));
+      if (!runs.length) return;
+      markRoom('castle', 'shadow upload begun');
+      painting = AHEAD.handOver(runs, 2).then(
+        () => markRoom('castle', 'shadows uploaded'),
+        () => markRoom('castle', 'shadow upload deferred'),
+      ).finally(() => { painting = undefined; });
+    },
     get painting() { return painting; },
     arrivalUploads(roots) {
       later.length = 0;

@@ -48,6 +48,8 @@ export const ROOMS_AHEAD = { on: true, anywhere: false, letsGo: true, whole: fal
  *  made it wait 30 frames for nothing; one still built on the page builds a section of its house a piece (its bar,
  *  its hearth...: `yield` between them in world/houses/), one a frame as ever, as any piece ends the frame past 4 ms */
 export const WHILE_HELD = { ms: 4, most: Infinity };
+// Spend part of the approach on the detached ward. Direct holds only dispatch workers.
+const WALK_TO_WARD = { ms: 6, most: Infinity };
 /** what's built a frame of a room a partner stands in, behind the lobby (its keeper serves him: the host's game
  *  simulates him) */
 const FOR_PARTNER = { ms: 0, most: 1 };
@@ -226,7 +228,10 @@ function aheadNear(id: RoomId): void {
  *  door is held), and what its life waits on begun in workers of their own (`aheadNear`). From the village's
  *  update. */
 export function roomsNear(at: { x: number; z: number }): void {
-  if (!ROOMS_AHEAD.on) return;
+  // The walk to the arch passes other houses. Their grown heads request a burst
+  // of shaders for people in rooms we won't enter. Explicit destinations still
+  // call aheadNear directly, and cancelling the walk restores proximity work.
+  if (!ROOMS_AHEAD.on || buildingWard()) return;
   // The starting square can have four doors within 12 m. Loading four worker
   // modules and the bust together competed with the first live frames. Keep
   // nearer doors ready, and always honour a door prompt or a walk straight in.
@@ -302,7 +307,7 @@ export function roomWhileHeld(into: RoomId, walking = false): void {
     // Let workers run during a direct press and attach their results under the opening bar.
     if (!walking && roomBuildShare.has(into) && !G.arena.roomIsBuilt(into)) return;
   }
-  const did = stepRoom(into, into === 'castle' && !walking ? { ms: 0, most: 1 } : WHILE_HELD);
+  const did = stepRoom(into, into === 'castle' ? (walking ? WALK_TO_WARD : { ms: 0, most: 1 }) : WHILE_HELD);
   HELD_FRAMES.push({ into, ...did });
 }
 

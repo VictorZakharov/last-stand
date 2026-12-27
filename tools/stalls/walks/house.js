@@ -17,6 +17,7 @@
 // what a second villager is waited for, after the first (from play: "I need to wait for each character's head").
 // `&views=1`: V pressed so often before the first click (1: over the shoulder, where he's looked at from the door).
 // &openMap opens M and clicks as soon as it lies flat. Negative room marks are work during the unfold.
+// &pipelineCallers records WebGPU request stacks during the first walk. Use separate runs for timings.
 // Last come the shaders compiled from the click on, each with how long it took.
 (async () => {
   const asked = new URLSearchParams(location.search);
@@ -136,13 +137,29 @@
     return marks.some((mark) => mark.name === 'room castle: garden planting queued')
       && !marks.some((mark) => mark.name === 'room castle: garden planting ready');
   };
-  nameOf(HOUSE).click();
-  for (let second = 0; second < SECONDS_READ; second++) {
-    await wait(1000);
-    log.push(`${since()} s: ${frames} frames, the longest ${longest.toFixed(0)} ms, loading bar ${shown('#readying')}`);
-    frames = 0;
-    longest = 0;
-    if (!asked.has('seconds') && second >= 11 && barDown !== null && !plantingPending()) break;
+  // Optional caller trace for shader bursts that stall the compositor with very little JS.
+  const gpu = asked.has('pipelineCallers') && globalThis.GPUDevice?.prototype;
+  const create = gpu?.createRenderPipelineAsync;
+  const depth = Error.stackTraceLimit;
+  if (create) gpu.createRenderPipelineAsync = function (descriptor) {
+    try {
+      Error.stackTraceLimit = 55;
+      const stack = new Error().stack?.split('\n').filter(line => line.includes('.js:') && !line.includes('/bulwark-')).slice(0, 26);
+      log.push(since() + ' s: requested ' + descriptor.vertex.entryPoint + ' ' + stack?.join(' '));
+    } finally { Error.stackTraceLimit = depth; }
+    return create.call(this, descriptor);
+  };
+  try {
+    nameOf(HOUSE).click();
+    for (let second = 0; second < SECONDS_READ; second++) {
+      await wait(1000);
+      log.push(`${since()} s: ${frames} frames, the longest ${longest.toFixed(0)} ms, loading bar ${shown('#readying')}`);
+      frames = 0;
+      longest = 0;
+      if (!asked.has('seconds') && second >= 11 && barDown !== null && !plantingPending()) break;
+    }
+  } finally {
+    if (create) gpu.createRenderPipelineAsync = create;
   }
   if (!asked.has('seconds') && plantingPending()) throw new Error('Highwarden planting never finished');
   // (the game's own marks of its rooms' openings, src/world/roomMarks.ts, each from the click)

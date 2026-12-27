@@ -142,11 +142,18 @@ const sliceOf = (id: RoomId): number => id === 'castle' ? 8 : (HOUSES[id].later 
 // the time to enter scale with the cost of drawing the village behind the bar.
 function wardPause(): () => Promise<void> {
   let last = perfClock.now();
+  let watching = false;
   return async () => {
-    if (perfClock.now() - last >= 30) {
+    // Message turns often already let Chrome draw. Wait for a frame only when
+    // none actually ran, including during worker replies and upload fences.
+    if (watching && perfClock.now() - last >= 30) {
       await painted();
       last = perfClock.now();
       return;
+    }
+    if (!watching) {
+      watching = true;
+      requestAnimationFrame(() => { last = perfClock.now(); watching = false; });
     }
     await new Promise<void>((resolve) => {
       const channel = new MessageChannel();
@@ -211,7 +218,13 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
     // The ward can spend several seconds building after the hold. Advance as pieces finish,
     // leaving the last part of the build for the folk. Other rooms keep their timed glide.
     const measured = at === 'castle';
-    const report = (): void => progress(0.55 * (roomBuildShare.get(at) ?? 0), 250);
+    let reported = -1;
+    const report = (): void => {
+      const share = roomBuildShare.get(at) ?? 0;
+      if (share === reported) return;
+      reported = share;
+      progress(0.55 * share, 250);
+    };
     if (measured) report();
     else progress(ROOM_BUILT.share, ROOM_BUILT.glideMs);
     const resume = measured ? wardPause() : painted;

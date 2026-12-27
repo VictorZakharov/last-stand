@@ -24,7 +24,7 @@ function describeNode(node: Node, parent: number, shape: (geometry: Geometry) =>
   };
 }
 
-export function flatten({ group, stretches, cuts, solids, perches, obstacles }: Pieces) {
+export function flatten({ group, stretches, cuts, solids, perches, obstacles, fountain }: Pieces) {
   const geometries = new Map<Geometry, number>();
   const shapes: ReturnType<typeof describe>[] = [];
   const shape = (geometry: Geometry) => {
@@ -42,6 +42,7 @@ export function flatten({ group, stretches, cuts, solids, perches, obstacles }: 
     nodes.push(describeNode(node, node.parent ? ids.get(node.parent)! : -1, shape));
   });
   const value = {
+    fountain: fountain && { basin: shape(fountain.basin), tiers: shape(fountain.tiers) },
     nodes, shapes, obstacles, perches: perches.map((v) => v.toArray()),
     cuts: cuts.map(({ node, on, ...cut }) => ({ ...cut, node: ids.get(node)!, on: on && ids.get(on) })),
     stretches: stretches.map(({ node, frame }) => ({ node: ids.get(node)!, frame })),
@@ -109,6 +110,7 @@ export function* restore(batch: Batch, mats: CastleMats): Generator<void, Pieces
   }
   return {
     group: nodes[0], obstacles: batch.obstacles, perches: batch.perches.map((v) => new Vec3().fromArray(v)),
+    fountain: batch.fountain && { basin: shapes[batch.fountain.basin], tiers: shapes[batch.fountain.tiers] },
     cuts: batch.cuts.map(({ node, on, ...cut }) => ({ ...cut, node: nodes[node], on: on === undefined ? undefined : nodes[on] })),
     stretches: batch.stretches.map(({ node, frame }) => ({ node: nodes[node], frame })),
     solids: batch.solids.map(({ geometry, at, ...solid }) => ({ ...solid, geometry: shapes[geometry], at: new Mat4().fromArray(at) })),

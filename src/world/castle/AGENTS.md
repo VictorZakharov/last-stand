@@ -303,6 +303,9 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `room.ts`, `keepRoom.ts`, `garden.ts`, `yard.ts`: a build is a generator and yields between its pieces, the longest
   under half a second. Keep both upload paths (the walk and the opening) behind the painting promise.
   The ward bakes indexed casters. Clear receiveShadow on their originals too or Bulwark casts them twice.
+  Upload the hidden caster runs after trimming, while visible geometry merges. They stay out of that merge.
+  Keep proximity-only room preparation off during the walk and opening. Passing the tavern asked for
+  Bertram's face and its shaders even though the hero was bound for Highwarden.
   Keep background battle compiles out of the walk and opening (`game/battleShaders.ts`). The two blended
   battle pipelines started 6.83 s after a click and kept a finished ward waiting a further 3.14 s.
   `lab rust --village --room castle --cold` says where an opening's time went, phase by phase.
@@ -322,7 +325,11 @@ match that level of detail here"). What each rule below was learned from is a pi
   in each room, including separate copies of each livery.
 - `rushMat.ts`: a mat is one plait wound round, its seams dark in its vertices. In squares it read as tiles, in strips as decking.
 - `scenery.worker.ts`, `sceneryData.ts`: start three workers alongside the room chunk on six or more logical cores.
-  Walls then garden paving share one, towers then market another, terrain then gates then quarters the third.
+  Walls then garden masonry share one, towers then market another, terrain then gates then quarters the third.
+  The garden batch carries the paving, rotunda, rail, statues, collision slabs and fountain stone.
+  Restore obstacles after the rose arches, in recipe order. Build the seats and moving water on the page.
+  The fountain's carved tiers use the fine recipe. Transfer their shapes separately in the same buffer
+  so the water keeps its live light and materials and the village's plain tiers stay separate.
   Keep `wardStone.ts` independent of the renderer and preserve the order of cuts and perches when attaching each batch.
   Keep each static batch under a fixed key in `core/kept` (worker URL hash).
   Only single-material static meshes with plain metadata belong here. Keep the page recipes for the studio and
