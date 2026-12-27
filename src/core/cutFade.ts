@@ -1,7 +1,7 @@
 // Worker-safe. Build the blended copy after merging the scene, then drive its opacity on the page.
 // A cut part shares geometry with its twin and keeps the original solid materials for the settled view.
 import type { Material, Mesh, Node } from '../engine/api/index.ts';
-import { inLayers } from './inLayers';
+import { GHOSTS, inLayers } from './inLayers';
 
 /** Default share of a part revealed or hidden per second. */
 const FADE_RATE = 2.2;
@@ -106,6 +106,7 @@ export class Fading {
     const whole = this.shown >= 1 && this.solid.length > 0;
     for (const part of this.solid) part.visible = whole;
     this.twin.visible = !whole && this.shown > 0;
+    if (this.twin.visible) GHOSTS.add(this.twin);
     if (this.applied === this.shown) return;
     this.applied = this.shown;
     for (const { material, base } of this.materials) material.opacity = base * this.shown;

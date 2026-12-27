@@ -8,6 +8,7 @@ import { frameRect, initRenderer } from '../../src/core/renderer';
 import { drawRust, RUST } from '../../src/engine';
 import { PLAIN_GRADE, type Grade } from '../../src/engine/globals';
 import { PIPELINES } from '../../src/engine/pipelinesAside';
+import { SHADING_WAITS } from '../../src/engine/shadingWaits';
 import { preloadHands } from '../../src/entities/models/hands';
 import { UPPER } from '../../src/data/castleKeep';
 import { INNER_WATCH } from '../../src/data/castle';
@@ -195,7 +196,8 @@ async function pixels(grade: Grade): Promise<ImageData> {
   for (;;) {
     const unready = PIPELINES.unready;
     drawRust(G.scene, camera, G.time, frame.width, frame.height, G.renderer, grade);
-    if (PIPELINES.unready === unready) break;
+    // (a depth is held back a frame past its shading's pipeline: shot then, a ghost's shading alone drew nothing)
+    if (PIPELINES.unready === unready && SHADING_WAITS.left === 0) break;
     if (performance.now() - began > COMPILE_MS) {
       throw new Error('castle: draws still left out, their pipelines compiling');
     }

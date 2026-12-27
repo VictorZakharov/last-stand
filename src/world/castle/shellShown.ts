@@ -26,8 +26,9 @@ export function byTheHour(glass: readonly { material: LitMaterial; day: Color }[
   return {
     ...ROOM_LOOK, fog: { color: ROOM_LOOK.background, near: 34, far: 70 },
     hemi: { sky: 0xb4b4b8, ground: 0x9a7a60, intensity: Maths.lerp(sky.night, sky.day, day) },
-    // (lit by its fires and candles at any hour: held to a dark night's targets, the hall lost a third of its light to his eyes)
-    eyes: 1,
+    // (lit by its fires and candles at any hour: held to a dark night's targets, the hall lost a third of its light to his eyes.
+    // A little past the shoulder's: the library's windows fill more of his frame through his eyes, and it lost 16% there)
+    eyes: 1.15,
   };
 }
 
