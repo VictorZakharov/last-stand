@@ -6,6 +6,7 @@ import type { RunStyle } from './runs';
 import type { Length, PanelLook, PanelStyle } from '../../engine/ui';
 import type { TextStyle } from '../overlay/paint';
 import { INK } from './theme';
+import { sheetBody } from './sheetBody';
 
 /** A value given as it is, or read as each frame needs it: from the element it's for and the panel round its own (a
  *  class's accent, an item's colour in its inline `--c`, a width shared out of its row's). */
@@ -208,6 +209,11 @@ export function ownKey(element: Element, styled = false, keepClasses?: ReadonlyS
     if (!styled && attribute.name === 'style') continue;
     // CSS-only flags set by kitShown. A modal toggle shouldn't evict matches for every other panel.
     if (element.tagName === 'BODY' && (attribute.name === 'data-kit-modal' || attribute.name === 'data-kit-screen')) continue;
+    if (element.tagName === 'BODY' && attribute.name === 'class') {
+      const classes = sheetBody(attribute.value);
+      if (classes) key += ` class=${classes}`;
+      continue;
+    }
     // (the page's own cursor hidden under a charge's, `ui/chargeMark.ts`; the window's size moving, `ui/scale.ts`)
     if (element.tagName === 'HTML'
       && (attribute.name === 'data-kit-charging' || attribute.name === 'data-kit-resizing')) continue;

@@ -15,7 +15,7 @@ import * as behind from '../../../src/game/behind';
 import * as hall from '../../../src/game/hall';
 import { perfClock } from '../../../src/ui/perfHud';
 import { kitSent } from '../../../src/ui/kit/kitCounts';
-import { SheetTree } from '../../../src/ui/kit/sheet';
+import { SheetTree, treesHolding } from '../../../src/ui/kit/sheet';
 import { lobbyPanel } from '../../../src/ui/lobbyPanels';
 import * as menus from '../../../src/ui/menus';
 import { openHall, toLobby } from './hallMoves';
@@ -163,11 +163,18 @@ async function watchMenu(lab: Lab, immediate: boolean) {
   const drawing = lab.drawing;
   let ms = 0, sent = 0, visits = 0;
   let longest = 0, panel = '';
+  let sheets = 0;
+  const visibility = timeCalls(Element.prototype, 'checkVisibility');
   const lines: string[] = [];
   trees.tick = function () {
     const began = realNow(), start = kitSent();
     tick.call(this);
     const took = realNow() - began;
+    if (this.root.element.id === 'pause' && this.root.element.classList.contains('hidden')
+      && treesHolding(this)) {
+      throw new Error('lab: behind: the closed pause menu held a rewrite across frames');
+    }
+    sheets += took;
     if (took > longest) {
       longest = took;
       const el = this.root.element;
@@ -189,7 +196,9 @@ async function watchMenu(lab: Lab, immediate: boolean) {
     const peak = lastFrameParts().reduce((a, b) => a.ms >= b.ms ? a : b);
     lines.push(`  ${frame} (${lastFrameMs().toFixed(1)} ms, longest part ${peak.name} ${peak.ms.toFixed(1)}): `
       + `${work ? work.calls - last.calls : '?'} menu renders (${writes}), `
-      + `bag sheet ${ms.toFixed(2)} ms, ${sent} changes, slowest sheet ${panel} ${longest.toFixed(1)} ms`);
+      + `bag sheet ${ms.toFixed(2)} ms, ${sent} changes, slowest sheet ${panel} ${longest.toFixed(1)} ms, `
+      + `all sheets ${sheets.toFixed(1)}, visibility ${visibility.lap().toFixed(1)} ms`);
+    sheets = 0;
     longest = 0;
     panel = '';
     last = { ...work };
@@ -219,6 +228,7 @@ async function watchMenu(lab: Lab, immediate: boolean) {
     return { picked, menu: lines, rendered };
   } finally {
     trees.tick = tick;
+    visibility.stop();
     perfClock.now = clock;
     lab.drawing = drawing;
   }

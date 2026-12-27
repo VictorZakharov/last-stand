@@ -87,7 +87,7 @@ export const treesUnfinished = (): boolean => UNFINISHED.size > 0;
 /** the trees holding a rewrite till its new nodes are ready (`sheetHold.ts`) */
 const HOLDING = new Set<SheetTree>();
 /** Whether some tree holds a rewrite (the lab's, before it reads a screen as settled). */
-export const treesHolding = (): boolean => HOLDING.size > 0;
+export const treesHolding = (tree?: SheetTree): boolean => tree ? HOLDING.has(tree) : HOLDING.size > 0;
 
 /**
  * A text field's own layout, a line along a row where its words stand, sent in its box's one style: an element's box
@@ -286,6 +286,13 @@ export class SheetTree implements Forwarded {
    *  while it was closed moved What's new's columns as it next opened). */
   prepareHidden(): void {
     if (!this.root.element.classList.contains('hidden')) return;
+    // Nothing remains on screen to bridge a rewrite. A hold also disables the unseen work
+    // budget, so retire one left by a page that was being replaced as the menu closed.
+    if (this.hold) {
+      release(this.hold);
+      this.hold = null;
+      HOLDING.delete(this);
+    }
     this.panel.paintedUnshown(true);
     if (this.builtOnce) {
       this.preparation = 'ready';
@@ -1151,7 +1158,9 @@ export class SheetTree implements Forwarded {
       // (children shown replaced: held where they stand till the new ones are ready; new ones not shown yet, gone)
       const held = this.hold;
       const shown = node.kids.filter((kid) => !held?.fresh.has(kid));
-      const holding = !this.noHold && shown.length > 0 && canHold(node);
+      // A prepared, closed menu still has layout boxes. Holding its invisible old controls
+      // forced all of the new hero's key diagrams through a single follow pass.
+      const holding = !this.preparation && !this.noHold && shown.length > 0 && canHold(node);
       for (const kid of node.kids) {
         this.uncontrol(kid);
         stopFields(kid);

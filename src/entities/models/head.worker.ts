@@ -3,7 +3,7 @@
 // reads it back in a few ms, where its sculpt held the boot's hero 0.5 s behind the workers.
 import { keepAll, kept, useStore } from '../../core/kept';
 import { setHeroDetail } from './armor';
-import { headShapes, packHeadShapes, specOfKey, type PackedHeads } from './head';
+import { headShapes, packHeadShapes, paintHead, specOfKey, type HeadPaint, type PackedHeads } from './head';
 
 useStore('heads');
 
@@ -11,23 +11,28 @@ const [head, detail] = self.name.split('@');
 /** what it's kept under: the head and its detail (the build is the worker's script, `kept`) */
 const KEY = `head:${self.name}`;
 
-async function makeHead(): Promise<void> {
-  const had = await kept<PackedHeads>(KEY);
+async function makeHead(ask: HeadPaint): Promise<void> {
+  const loading = kept<PackedHeads>(KEY);
+  const { who, ...style } = specOfKey(head);
+  const pixels = paintHead(who, ask);
+  const transfer: Transferable[] = [];
+  if (pixels.eyes) transfer.push(pixels.eyes.data.buffer);
+  if (pixels.throat) transfer.push(pixels.throat.buffer);
+  const had = await loading;
   if (had) {
-    self.postMessage(had);
+    self.postMessage({ packed: had, pixels }, { transfer });
     self.close();
     return;
   }
   setHeroDetail(Number(detail));
-  const { who, ...style } = specOfKey(head);
   headShapes(who, style);
   const { packed, buffers } = packHeadShapes();
   // (sent first, then kept: kept before it was sent, a first visit's head waited 2 s behind the maps' writes to the
   // store. Copied as it's kept, so its buffers go on; the worker ends itself once it's written)
   const keeping = keepAll([[KEY, packed]]);
-  self.postMessage(packed, { transfer: buffers });
+  self.postMessage({ packed, pixels }, { transfer: [...buffers, ...transfer] });
   await keeping;
   self.close();
 }
 
-void makeHead();
+self.onmessage = (event: MessageEvent<HeadPaint>) => { void makeHead(event.data); };

@@ -1,5 +1,10 @@
 # The heroes' heads
 
+- `head.worker.ts` also paints the eyes once per iris and lid shade and the shared neck mask once
+  per page, including when the geometry comes from storage. A mage returning to the village used
+  to paint the first warrior's neck on the main thread during a dais build (11 ms in a profile).
+  The same painters run on demand when a worker is unavailable or a model needs the map sooner.
+
 Part of [`src/entities/models/AGENTS.md`](../../src/entities/models/AGENTS.md), kept here as only work on a hero's head needs it: how `models/face.ts` and `models/head.ts` build the face, the hair, the beard and the neck, the fields a face is tuned by, and how a face is tuned against its reference with the face harness (`tools/facelab`). Read it before changing any of them, and add what you learn to it.
 
 - `models/face.ts`: each hero's head as a signed distance field in millimetres, sculpted from average measurements, with a face shape (`FACES`) and colouring (`LOOKS`) per hero.

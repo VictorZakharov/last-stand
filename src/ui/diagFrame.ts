@@ -5,6 +5,7 @@ import { pressable, standIn } from './kit/press';
 import type { PanelLook } from '../engine/ui';
 import type { TextStyle } from './overlay/paint';
 import { classNameKept } from './domCache';
+import { sheetBody } from './kit/sheetBody';
 import { HUD_INSET } from './hudLook';
 
 /** the overlays' text: `11px/1.35` monospaced, pale green */
@@ -28,7 +29,7 @@ let accentNow = '#e2c07e';
  *  the root's style changes: it holds the scales alone (ui/scale.ts), new every frame of a window's drag, and each
  *  read styled the whole page again in the middle of the kit's frame, 30 ms of a village's on the lent 3060 (#1236). */
 export function accent(): string {
-  const key = classNameKept(document.body);
+  const key = sheetBody(classNameKept(document.body));
   if (key !== accentFor) {
     accentFor = key;
     accentNow = getComputedStyle(document.body).getPropertyValue('--accent').trim() || accentNow;

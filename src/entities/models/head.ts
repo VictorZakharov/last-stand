@@ -156,14 +156,24 @@ function faceMaps(who: FaceId, size?: 'ward') {
   return m;
 }
 
-let eyeTex: Map<string, CanvasTexture> | null = null;
+const eyeTex = new Map<string, CanvasTexture>();
+const eyeKey = (who: FaceId): string => FACES[who].iris.join() + ':' + (LOOKS[who].eyeShade ?? 0);
+const eyesAsked = new Set<string>();
+let throatAsked = false;
+let throatBytes: Uint8Array | undefined;
+
+/** Ask just one head worker for each shared map, independent of hair and mesh detail. */
+export interface HeadPaint { eyes: boolean; throat: boolean }
+export interface HeadPixels { eyes?: ImageData; throat?: Uint8Array }
+export function paintHead(who: FaceId, ask: HeadPaint): HeadPixels {
+  return {
+    eyes: ask.eyes ? eyePixels(FACES[who].iris, LOOKS[who].eyeShade) : undefined,
+    throat: ask.throat ? paintThroat() : undefined,
+  };
+}
 /** An eye seen from the front (planar uvs): sclera, a dark limbal ring, a fibrous iris, the pupil. `shade`: the upper lid's
  *  shadow over its top (the eyes never turn, so it can be painted) and a dimmer white, for a deep-set eye. */
-function eyeMap(iris: [number, number, number], shade = 0): CanvasTexture {
-  eyeTex ??= new Map();
-  const key = iris.join() + ':' + shade;
-  const hit = eyeTex.get(key);
-  if (hit) return hit;
+function eyePixels(iris: [number, number, number], shade = 0): ImageData {
   const S = 128, img = new ImageData(S, S);
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const u = (x + 0.5) / S * 2 - 1, v = 1 - (y + 0.5) / S * 2, r = Math.hypot(u, v), a = Math.atan2(v, u);
@@ -194,7 +204,16 @@ function eyeMap(iris: [number, number, number], shade = 0): CanvasTexture {
     const i = (y * S + x) * 4;
     img.data[i] = clamp(c[0], 0, 1) * 255; img.data[i + 1] = clamp(c[1], 0, 1) * 255; img.data[i + 2] = clamp(c[2], 0, 1) * 255; img.data[i + 3] = 255;
   }
-  const cv = newCanvas(1, 1); cv.width = cv.height = S; cv.getContext('2d')!.putImageData(img, 0, 0);
+  return img;
+}
+
+function eyeMap(who: FaceId, painted?: ImageData): CanvasTexture {
+  const key = eyeKey(who);
+  const hit = eyeTex.get(key);
+  if (hit) return hit;
+  const img = painted ?? eyePixels(FACES[who].iris, LOOKS[who].eyeShade);
+  const cv = newCanvas(img.width, img.height);
+  cv.getContext('2d')!.putImageData(img, 0, 0);
   const t = new CanvasTexture(cv);
   t.colorSpace = SRGBColorSpace; t.anisotropy = 4;
   eyeTex.set(key, t);
@@ -534,12 +553,12 @@ export function preloadHead(spec: HeadSpec, detail: number): Promise<void> {
   if (previous) return previous.promise;
   const state = { ready: false, promise: Promise.resolve() };
   preloaded.set(key, state);
-  state.promise = makeHead(key).then(() => { state.ready = true; });
+  state.promise = makeHead(key, spec.who).then(() => { state.ready = true; });
   return state.promise;
 }
 
 /** The head a worker's name says (`specKey`, then the detail) made by a worker of its own. */
-function makeHead(name: string): Promise<void> {
+function makeHead(name: string, who: FaceId): Promise<void> {
   if (typeof Worker === 'undefined') return Promise.resolve();
   return new Promise<void>((resolve) => {
     let worker: Worker;
@@ -550,14 +569,23 @@ function makeHead(name: string): Promise<void> {
       return;
     }
     // (it ends itself once its head is kept across visits: ended here as it came, nothing was kept)
-    worker.onmessage = (e: MessageEvent<PackedHeads>) => {
-      keepHeadShapes(e.data);
+    worker.onmessage = (e: MessageEvent<{ packed: PackedHeads; pixels: HeadPixels }>) => {
+      const { packed, pixels } = e.data;
+      if (pixels.eyes) eyeMap(who, pixels.eyes);
+      if (pixels.throat && !throatMap) throatBytes = pixels.throat;
+      keepHeadShapes(packed);
       resolve();
     };
     worker.onerror = () => {
       worker.terminate();
       resolve();
     };
+    const key = eyeKey(who);
+    const eyes = !eyeTex.has(key) && !eyesAsked.has(key);
+    const throat = !throatAsked && !throatMap && !!(FACES[who].warriorFeatures || FACES[who].rangerFeatures);
+    eyesAsked.add(key);
+    throatAsked ||= throat;
+    worker.postMessage({ eyes, throat } satisfies HeadPaint);
   });
 }
 
@@ -596,7 +624,7 @@ export function* headSteps(
 
   // --- eyes: glossy balls in the sockets behind the lids, and lashes along the upper lids
   // (a deep-set eye's shine softer: a sharp one on a dark iris reads as a marble)
-  const eyeMat = kit.std({ map: eyeMap(F.iris, LOOKS[who].eyeShade), roughness: F.mageFeatures ? 0.135 : LOOKS[who].eyeShade ? 0.2 : 0.08 });
+  const eyeMat = kit.std({ map: eyeMap(who), roughness: F.mageFeatures ? 0.135 : LOOKS[who].eyeShade ? 0.2 : 0.08 });
   const shaded = !!LOOKS[who].eyeShade, lash = kit.std({ color: shaded ? 0x2e2016 : 0x1c120c, roughness: 0.9, side: DoubleSide });
   const eyes: Mesh[] = [];
   const eg = shapes.eye;
@@ -1575,20 +1603,27 @@ export function hairCard(pts: Vec3[], width: (t: number) => number, centre: Vec3
 // leaves room for both dark and light flecks. DataTexture rows run bottom up.
 const THROAT_BASE = 218;
 let throatMap: DataTexture | undefined;
-function throatPigment() {
-  if (throatMap) return throatMap;
-  const w = 384, h = 128, bytes = new Uint8Array(w * h * 4);
+const THROAT_W = 384, THROAT_H = 128;
+function paintThroat(): Uint8Array {
+  const w = THROAT_W, h = THROAT_H, bytes = new Uint8Array(w * h * 4);
   for (let i = 0; i < w; i++) {
     const a = ((i + 0.5) / w - 0.5) * 2 * Math.PI, c = Math.cos(a), s = neckSeam(c);
+    const x = 58 * Math.sin(a), z = 68 * c - 7;
     for (let j = 0; j < h; j++) {
       const y = j + 0.5 - h, p = 4 * (j * w + i);
-      const grain = throatGrain(58 * Math.sin(a), y, 68 * c - 7) * sm(2, 10, s - y);
+      const grain = throatGrain(x, y, z) * sm(2, 10, s - y);
       const value = Math.round(THROAT_BASE * (1 + grain));
       bytes[p] = bytes[p + 1] = bytes[p + 2] = value;
       bytes[p + 3] = 255;
     }
   }
-  const t = new DataTexture(bytes, w, h, RGBAFormat);
+  return bytes;
+}
+
+function throatPigment() {
+  if (throatMap) return throatMap;
+  const t = new DataTexture(throatBytes ?? paintThroat(), THROAT_W, THROAT_H, RGBAFormat);
+  throatBytes = undefined;
   t.colorSpace = SRGBColorSpace; t.wrapS = RepeatWrapping;
   t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true;
   t.needsUpdate = true;

@@ -11,6 +11,7 @@ import { fightWork } from '../../../src/game/fightAhead';
 import { behindWork } from '../../../src/game/warmup';
 import { goTo } from '../../../src/game/village';
 import { isWarming } from '../../../src/game/warm';
+import { lastFrameMs, lastFrameParts } from '../../../src/perf/frameParts';
 import { lastPerfFrame, observePerfHud, perfClock } from '../../../src/ui/perfHud';
 import { detailOnPage, type Lab } from './lab';
 import { quantile } from './lobbyFrames';
@@ -40,7 +41,9 @@ async function read(lab: Lab) {
   await lab.step(1);
   const timing = lastPerfFrame();
   const stats = RUST.bridge!.stats;
+  const longest = lastFrameParts().reduce((a, b) => a.ms > b.ms ? a : b);
   const row = {
+    frame: lastFrameMs(), longest, stages: timing?.stages,
     update: timing?.upd ?? 0, render: timing?.rnd ?? 0, player: timing?.stages.player ?? 0,
     arena: timing?.stages.arena ?? 0, village: timing?.stages.village ?? 0,
     place: stats.placeMs, write: stats.walkMs, engine: stats.engineMs, draws: stats.draws + stats.shadowDraws,
@@ -68,6 +71,18 @@ function summary(label: string, rows: Row[]): string {
   const means = keys.map(key =>
     `${key} ${(rows.reduce((total, r) => total + r[key], 0) / rows.length).toFixed(2)}`);
   const p95 = quantile(rows.map(r => r.render), 0.95);
+  const frames = rows.map(r => r.frame);
+  const worst = rows.reduce((a, b) => a.frame > b.frame ? a : b);
+  const over = frames.filter(ms => ms >= 20).length;
+  const outliers = rows.filter(r => r.frame >= 20).sort((a, b) => b.frame - a.frame).slice(0, 6);
+  const details = label.startsWith('  ') ? [] : outliers.map(r => {
+    const stages = Object.entries(r.stages ?? {}).filter(([, ms]) => ms >= 3)
+      .map(([key, ms]) => `${key} ${ms.toFixed(1)}`).join(', ');
+    return `    #${rows.indexOf(r) + 1} ${r.frame.toFixed(1)}${r.warming ? ' warming' : ''} `
+      + `(${r.longest.name} ${r.longest.ms.toFixed(1)}, place/write/engine `
+      + [r.place, r.write, r.engine].map(ms => ms.toFixed(1)).join('/')
+      + (stages ? ', ' + stages : '') + (r.piece ? `, ${r.piece} ${r.pieceMs.toFixed(1)}` : '') + ')';
+  });
   const peak = rows.reduce((a, b) => a.queue > b.queue ? a : b);
   const slices = rows.flatMap(r => r.slices).sort((a, b) => b.ms - a.ms);
   const peaks = slices.map(s => `${s.part} ${s.ms.toFixed(2)}`);
@@ -81,6 +96,11 @@ function summary(label: string, rows: Row[]): string {
   return `${label} (${rows.length}): ${means.join(', ')}, render p95 ${p95.toFixed(2)}, `
     + `peak queue ${peak.queue.toFixed(2)} (${peak.piece || 'none'}), warming ${rows.filter(r => r.warming).length}`
     + `, ${rows.reduce((sum, r) => sum + r.steps, 0)} queue steps`
+    + `\n  frame CPU (ms): p95 ${quantile(frames, 0.95).toFixed(2)}, p99 ${quantile(frames, 0.99).toFixed(2)}, `
+    + `${over}/${rows.length} >=20, peak ${worst.frame.toFixed(2)} at #${rows.indexOf(worst) + 1} `
+    + `(${worst.longest.name} ${worst.longest.ms.toFixed(2)}, queue ${worst.queue.toFixed(2)} `
+    + `${worst.piece || 'idle'}, engine ${worst.engine.toFixed(2)})`
+    + (details.length ? '\n' + details.join('\n') : '')
     + (parts.length ? `\n  longest spare steps among frame peaks (ms): ${parts.join(', ')}` : '')
     + (peaks.length ? `\n  ${peaks.length} skill builds, peak step per skill (ms): ${peaks.join(', ')}` : '');
 }

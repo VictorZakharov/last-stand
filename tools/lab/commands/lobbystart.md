@@ -15,6 +15,10 @@ and repeats the walk from the same spot. `--canary` stays at the fountain and mu
 the approach check. Both cases check that standing at the campfire and walking away
 leave the Thornwood cold, then that moving towards it starts its fight preparation.
 
+Each section reports the full CPU frame callback's p95, p99, count at or above 20 ms
+and peak. The peak names its longest part and shows queue and engine time on that same
+frame. These can overlap that part. The wait for the browser's next refresh is outside it.
+
 Times are milliseconds per drawn frame on the browser's clock. The simulation steps at
 60 Hz. The numbers describe CPU time on this machine and include any waits on the driver.
 The first walk also includes first-use costs and unrelated village work. Repeat a measurement

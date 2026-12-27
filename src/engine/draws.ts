@@ -424,9 +424,12 @@ export class Draws {
   /** Whether `mesh` is seen this frame (`seen`), its parent's answer kept for the frame (`shownParents`): a room's
    *  thousands of meshes share a few hundred parents, and each asked walked up to the world. */
   private seenNow(mesh: Mesh, seen: (node: Node) => boolean): boolean {
-    const parent = mesh.parent;
-    if (!parent || !parent.parent) return seen(mesh);
-    if (!mesh.visible) return false;
+    // Merged slots live under a shared holder but draw on the body's node. A new pooled foe is
+    // hidden there. Let its slots take the same paced path as all other hidden meshes, until seen.
+    const body = mesh.userData.drawnOn as Node | undefined;
+    const parent = body ?? mesh.parent;
+    if (!parent || !parent.parent) return seen(body ?? mesh);
+    if (!body && !mesh.visible) return false;
     let shown = this.shownParents.get(parent);
     if (shown === undefined) {
       shown = seen(parent);
@@ -445,6 +448,17 @@ export class Draws {
   /** `entry`'s records written again where what they're written under changed. */
   private write(entry: Entry): void {
     const mesh = entry.mesh;
+    // A merged body can replace hundreds of pieces. No record here can depend on their materials,
+    // geometry or instance sets until a layer, view or casting change queues the mesh again.
+    // Keep the node for bones and explicit draws (recordNow), including the outline mask.
+    if (this.roleOf(mesh) === 'none') {
+      // A camera switch has already invalidated 'under' but can still have live records.
+      if (entry.drawn.length || entry.under.length || entry.ownOn !== NONE) this.dropRecords(entry);
+      if (entry.geometry) this.unlist(entry);
+      this.eachFrame.delete(entry);
+      if ((mesh as InstancedMesh).isInstancedMesh) this.instanced.delete(mesh as InstancedMesh);
+      return;
+    }
     // (a body drawn as one whose root isn't in the shown world yet: defer before listing/stamping/recording —
     // checking only at the end of keepOnNode re-ran list, underOf, recordInto and skinOf for ~168 pooled foe
     // meshes on every single frame, burning ~1.5 ms/frame of CPU even standing still)

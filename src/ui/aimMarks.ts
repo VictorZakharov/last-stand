@@ -12,7 +12,7 @@ import type { TextStyle } from './overlay/paint';
 import type { Length } from '../engine/ui';
 import { uiScales } from './scale';
 import { shownIf } from './kit/shownOnPage';
-import { cachedId } from './domCache';
+import { cachedId, idHas } from './domCache';
 
 /** the crosshair's box and its bars' width, at rest and at full draw (px); its colour so */
 const CROSS = 22;
@@ -134,9 +134,12 @@ const shows = (id: string): boolean => shownIf(cachedId(id));
 
 /** The marks brought up to the page's: each frame, and when the lab reads them as the page stands now. */
 export function followAimMarks(): void {
-  const cross = shows('crosshair');
-  const ring = shows('charge-ring');
-  const hint = shows('look-hint');
+  // _hud.scss hides all three direct children outside practice. Asking Blink about each one
+  // after the hall closes otherwise forces style resolution for the newly revealed village.
+  const aiming = !idHas('hud', 'lobby') || idHas('hud', 'practice');
+  const cross = aiming && shows('crosshair');
+  const ring = aiming && shows('charge-ring');
+  const hint = aiming && shows('look-hint');
   if (!marks && !cross && !ring && !hint) return;
   marks ??= make();
   const m = marks;
