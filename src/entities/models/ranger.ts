@@ -14,7 +14,7 @@ import { SKIRT_TUCK, WRIST_INSIDE, floorUnder, freeHands, onFloor, restHands, sa
 import { tunable } from '../../core/tuning';
 import { buildHumanoid, joint, part, resetPose, reachArm, walkCycle, idle, heroFall, groundFeet, disposeGeometries, ramp, updateJoints } from './rig';
 import { Sculpt, stripRig, lathe } from './shapes';
-import { ovalTube, wristBent, wristOf } from './wrist';
+import { bareRings, forearmRolled, ovalTube, wristOf } from './wrist';
 import { belt, buckle, strap, plate, edgeTube, taperTube, Skirt, SkirtLimbs, armOffThigh, lod, type JointPoint } from './armor';
 import { tunicFront, tunicBack, tunicCutSteps, SetInShoulders, type ArmBlend } from './tunic';
 import { heroHeads, headSteps, headFor, buildNeck, toGroup, handSkin, HEAD_MM, type Head, type HeadSpec } from './head';
@@ -637,16 +637,17 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
       [0.068, -0.058], [0.057, -0.04], [0.064, -0.026], [0.056, 0]], 14), coat, el);
     // One leather surface from the heel of the hand to the brass band. A separate
     // cuff could open under the bracer as the far player turned a chess piece.
-    // Follow each partial turn of the wrist, then flare into a rolled edge.
-    // Above the edge wristBent gives the forearm the whole weight.
-    const bracer = ovalTube([
+    // Follow the turn of the bones along the forearm. Rolling it all at the wrist pinched
+    // the leather into notches where it met the hand on the open map.
+    const rings = bareRings([
       [-0.300, 0.040, 0.020], [-0.288, 0.040, 0.021], [-0.279, 0.039, 0.022],
       [-0.269, 0.038, 0.024], [-0.259, 0.038, 0.026], [-0.251, 0.038, 0.027],
       [-0.249, 0.041, 0.030], [-0.245, 0.041, 0.030], [-0.242, 0.040, 0.030],
       [-0.200, 0.043, 0.035], [-0.160, 0.048, 0.043], [-0.130, 0.055, 0.054],
       [-0.095, 0.058, 0.058],
-    ], 18);
-    S.skinChain(wristBent(bracer, j.P.foreL), hide, el, wrists[hand === j.handL ? 0 : 1].chain);
+    ], j.P.foreL);
+    const bracer = forearmRolled(ovalTube(rings, 18), j.P.foreL);
+    S.skinChain(bracer, hide, el, wrists[hand === j.handL ? 0 : 1].bare());
     S.add(belt(0.059, 0.059, -0.1, 0.012, 0.004), brass, el);
     yield;
   }
