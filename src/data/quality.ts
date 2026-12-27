@@ -132,7 +132,7 @@ const SETTINGS = {
   /** whether the sun's shadow is of what stands still alone, drawn only when that changes (`setSunShadowStill` in
    *  world/props.ts): its pass drew the whole biome again each time; the heroes and foes cast none by it then */
   stillSunShadow: { high: false, medium: false, low: false, verylow: true },
-  /** Resolve subpixel detail across frames on WebGPU, even at screen densities where MSAA falls back to 1x. */
+  /** Resolve subpixel detail across frames on WebGPU and WebGL2, including single-sample scenes. */
   temporalAA: { high: true, medium: false, low: false, verylow: false },
 };
 

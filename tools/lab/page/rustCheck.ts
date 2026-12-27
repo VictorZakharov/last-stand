@@ -121,10 +121,10 @@ function placedRight(where: string): Checked {
 /** The engine drawing with the samples and the sun's shadow map the game's quality level asks for: at its own 4
  *  samples and 2048 whatever the level, a phone at Very low held 35 to 40 frames a second (from play). */
 function quality(bridge: Bridge): Checked {
-  const asked = sceneSamples() >= 4 ? 4 : 1;
+  const asked = RUST.backend === 'webgl2' ? 1 : sceneSamples() >= 4 ? 4 : 1;
   const sun = G.scene.getObjectByProperty('isDirectionalLight', true) as DirectionalLight | undefined;
-  const { samples, shadowSize, bloomShare } = bridge.levels.now();
-  const temporal = RUST.backend === 'webgpu' && QUALITY[qualityLevel()].temporalAA && RUST.tune.temporalAA > 0;
+  const { shadowSize, bloomShare } = bridge.levels.now();
+  const temporal = QUALITY[qualityLevel()].temporalAA && RUST.tune.temporalAA > 0;
   if (bridge.handle.temporal_resolved() !== temporal) {
     return failed(`expected temporal AA ${temporal ? 'on' : 'off'} at ${qualityLevel()} on ${RUST.backend}`);
   }
@@ -133,8 +133,8 @@ function quality(bridge: Bridge): Checked {
   if (bloomShare !== bloomShareNow()) {
     return failed(`the engine's bloom is at ${bloomShare} of the pixels each way, the level's at ${bloomShareNow()}`);
   }
-  const engineSamples = samples >= 4 ? 4 : 1;
-  if (engineSamples !== asked) return failed(`the engine draws ${samples} samples a pixel, the level asks for ${sceneSamples()}`);
+  const samples = bridge.handle.scene_samples();
+  if (samples !== asked) return failed(`${RUST.backend} draws ${samples} samples a pixel, expected ${asked}`);
   // (and at the level's pixels: sized by three's own target, it drew the screen's every pixel at every level)
   const drawn = rustSceneSize();
   const wanted = sceneSize(new Vec2());
@@ -143,7 +143,8 @@ function quality(bridge: Bridge): Checked {
   }
   const map = sun?.shadow.mapSize.x ?? shadowSize;
   if (shadowSize !== map) return failed(`the engine's shadow map is ${shadowSize} a side, the level's ${map}`);
-  return passed(`the engine draws as the quality level asks: ${samples} samples a pixel, a shadow map of ${shadowSize}`);
+  const aa = temporal ? 'TAA on' : 'TAA off';
+  return passed(`${RUST.backend} ${qualityLevel()}: ${samples}x, ${aa}, shadow map ${shadowSize}`);
 }
 
 

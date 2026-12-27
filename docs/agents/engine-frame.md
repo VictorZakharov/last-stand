@@ -2,12 +2,15 @@
 
 Part of [`src/engine/AGENTS.md`](../../src/engine/AGENTS.md). Paths below are relative to `src/engine/` unless given from the repository root.
 
-- **Temporal antialiasing** (`QualityPreset.temporalAA`, `Bridge.draw`). High on WebGPU accumulates
-  reprojected samples before bloom. Both depth variants warm at boot. `rust.temporalAA=0` disables it
+- **Temporal antialiasing** (`QualityPreset.temporalAA`, `Bridge.draw`). High on both backends accumulates
+  reprojected samples before bloom. WebGPU warms both depth variants. WebGL2 draws at 1x even when
+  High requests 4x. Read `scene_samples()` for the actual count. `rust.temporalAA=0` disables TAA
   in a lab command that takes `--tune`. The camera given to gameplay and the grade's UI overlays stay
   unjittered. Test a camera cut with Bulwark's `lab temporal`, the selected preset with `lab rustcheck
   --only quality`, and an actual pan with `lab village --only grassSteadyWalkAbove`. Two history pairs
-  (RGBA16Float light with the frame's alpha, R16Float distance) cost 20 bytes per scene pixel. Velocity
+  cost 20 bytes per scene pixel with RGBA16Float light. WebGL2 packs log distance into RG8 in place of
+  R16Float and uses the scene's colour format (12 bytes total per pixel on RGBA8). Add `--webgl2`
+  to either game check for the fallback. The meadow's WebGL2 density cap is unchanged. Velocity
   is camera-only. Moving geometry relies on neighbourhood clipping and rejection by depth and colour.
   A lab comparison that subtracts two renders of one frozen instant needs the same sample in both
   and no history of the object just hidden. `tools/lab/page/village.ts` lists these comparisons in

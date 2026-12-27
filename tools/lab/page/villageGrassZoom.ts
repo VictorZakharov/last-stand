@@ -14,6 +14,7 @@ import { qualityLevel, useQuality } from '../../../src/core/quality';
 import { ONE_GRASS } from '../../../src/world/meadowOne';
 import { RUST } from '../../../src/engine';
 import { drawFrame, drawNow, type Canvas } from './light';
+import { tileOf } from './ladderLook';
 import { viewBy } from './villageHallCull';
 import { groundUnder, hiddenAround } from './villageGrassRing';
 import { countRead, grassShaded } from './grassCount';
@@ -214,6 +215,9 @@ async function measureWalkShimmer(lab: Lab, zoom: number, bladesShown: boolean) 
   for (let z = WALK_PATCH.z0; z <= WALK_PATCH.z1; z += WALK_PATCH.step) {
     for (let x = WALK_PATCH.x0; x <= WALK_PATCH.x1; x += WALK_PATCH.step) points.push(new Vec3(x, 0.15, z));
   }
+  const bridge = RUST.bridge!;
+  const stamps = new Set<number>();
+  let last: Canvas | undefined;
   const prevPix = new Float32Array(points.length).fill(-1);
   const prevPatch = new Float32Array(points.length).fill(-1);
   let pixDiff = 0, pixSum = 0, patchDiff = 0, patchSum = 0, pairs = 0;
@@ -223,16 +227,18 @@ async function measureWalkShimmer(lab: Lab, zoom: number, bladesShown: boolean) 
     // One render per step. Start each pass with its own history and settle one full jitter cycle,
     // so the first frames with blades never borrow light from the bare meadow.
     lab.drawing = false;
-    const temporal = RUST.backend === 'webgpu' && RUST.tune.temporalAA > 0;
-    if (temporal) {
-      RUST.bridge!.handle.set_temporal_aa(true, true);
-      for (let warm = 0; warm < 9; warm++) drawNow(lab);
-      if (!RUST.bridge!.handle.temporal_resolved()) throw new Error('lab: walk did not resolve temporal AA');
-    }
+    const temporal = RUST.tune.temporalAA > 0;
+    if (temporal) bridge.handle.set_temporal_aa(true, true);
+    for (let warm = 0; warm < 9; warm++) drawNow(lab);
+    if (bridge.handle.temporal_resolved() !== temporal) throw new Error('lab: wrong TAA state on walk');
+    if (bladesShown) bridge.levels.clockTimes();
     for (let f = 0; f < WALK_FRAMES; f++) {
       G.player.place(new Vec3(STAND.x, 0, STAND.z - (f + 1) * WALK_STEP_M), FACING);
       await lab.step(1);
       const frame = drawFrame(lab);
+      if (bladesShown) last = frame;
+      const stamp = bridge.levels.gpuClock().frame;
+      if (stamp) stamps.add(stamp);
       for (let i = 0; i < points.length; i++) {
         proj.copy(points[i]).project(G.camera);
         const fx = (proj.x * 0.5 + 0.5) * frame.width - 0.5;
@@ -254,6 +260,9 @@ async function measureWalkShimmer(lab: Lab, zoom: number, bladesShown: boolean) 
         prevPix[i] = p;
         prevPatch[i] = p3;
       }
+      // Yield after tracking the frame. WebGL timer queries return on the next browser turn.
+      // Give bare ground and grass the same cadence, even without a GPU timer.
+      await window.__labClock.realFrame();
     }
   } finally {
     G.player.walkTo = null;
@@ -262,7 +271,29 @@ async function measureWalkShimmer(lab: Lab, zoom: number, bladesShown: boolean) 
     showBlades(true);
   }
   if (pairs < 200) throw new Error(`lab: village: grassSteadyWalkAbove tracked only ${pairs} world-point pairs`);
-  return { pixel: pixDiff / Math.max(pixSum, 1e-6), patch: patchDiff / Math.max(patchSum, 1e-6), tracked: pairs };
+  // Time only the drawn frames we actually read, excluding the warm-up and bare-ground pass.
+  const times = bladesShown ? bridge.levels.clockTimes().filter(([id]) => stamps.has(id))
+    .map(([, ms]) => ms).sort((a, b) => a - b) : [];
+  const gpu = times.length >= 5 ? `${times[Math.floor(times.length / 2)].toFixed(2)} ms (${times.length})` : 'untimed';
+  return {
+    pixel: pixDiff / Math.max(pixSum, 1e-6),
+    patch: patchDiff / Math.max(patchSum, 1e-6),
+    tracked: pairs, gpu, last,
+  };
+}
+
+/** The sheet scales the whole view down. Keep the same central patch at the scene's own pixels too. */
+function walkDetail(frame: Canvas, name: string) {
+  const width = Math.min(frame.width, 340);
+  const height = Math.min(frame.height, 560);
+  const x = Math.floor((frame.width - width) / 2);
+  const y = Math.floor((frame.height - height) / 2);
+  const pixels = new Float32Array(width * height * 4);
+  for (let row = 0; row < height; row++) {
+    const from = ((y + row) * frame.width + x) * 4;
+    pixels.set(frame.pixels.subarray(from, from + width * 4), row * width * 4);
+  }
+  return tileOf({ pixels, width, height, hdr: frame.hdr }, name);
 }
 
 /** Walk the same route with the bare ground and with the meadow. Report the flicker the blades add. */
@@ -271,6 +302,9 @@ async function grassFlicker(lab: Lab, zoom: number) {
   const shown = await measureWalkShimmer(lab, zoom, true);
   return {
     bare,
+    shown,
+    gpu: shown.gpu,
+    last: shown.last!,
     netPix: Math.max(0, shown.pixel - bare.pixel),
     netPatch: Math.max(0, shown.patch - bare.patch),
   };
@@ -286,6 +320,7 @@ export async function grassSteadyWalkAbove(lab: Lab, canary: boolean): Promise<L
   const lines: string[] = [];
   const problems: string[] = [];
   const temporal = RUST.tune.temporalAA;
+  const moments: Pictured[] = [];
   let shimmered = false;
   try {
     await viewBy(lab, 'top');
@@ -293,17 +328,29 @@ export async function grassSteadyWalkAbove(lab: Lab, canary: boolean): Promise<L
     if (canary) RUST.tune.temporalAA = 0;
     holdGrassSubpixel(canary);
     for (const zoom of WALK_ZOOMS) {
-      const { bare, netPix, netPatch } = await grassFlicker(lab, zoom);
-      if (!canary && RUST.backend === 'webgpu' && temporal > 0) {
-        // The renderer represents a single sample as zero extra MSAA samples.
-        const samples = Math.max(1, RUST.bridge!.levels.now().samples);
+      const { bare, shown, netPix, netPatch, gpu, last } = await grassFlicker(lab, zoom);
+      if (!canary && temporal > 0) {
+        const samples = RUST.bridge!.handle.scene_samples();
         RUST.tune.temporalAA = 0;
         const off = await grassFlicker(lab, zoom);
         RUST.tune.temporalAA = temporal;
         if (RUST.bridge!.handle.temporal_resolved()) throw new Error('lab: baseline walk still used TAA');
         const percent = (n: number) => (n * 100).toFixed(2) + '%';
-        lines.push(`High ${samples}x zoom ${zoom} TAA off to on: 1px ${percent(off.netPix)} to ${percent(netPix)}, `
-          + `3x3 ${percent(off.netPatch)} to ${percent(netPatch)}`);
+        lines.push(`zoom ${zoom} raw 1px change, TAA off to on: bare ${percent(off.bare.pixel)} to ${percent(bare.pixel)}, `
+          + `with grass ${percent(off.shown.pixel)} to ${percent(shown.pixel)}`);
+        lines.push(`${RUST.backend} High ${samples}x zoom ${zoom} TAA off to on: `
+          + `1px ${percent(off.netPix)} to ${percent(netPix)}, 3x3 ${percent(off.netPatch)} to ${percent(netPatch)}`);
+        lines.push(`zoom ${zoom} median whole frame GPU, TAA off to on: ${off.gpu} to ${gpu}`);
+        moments.push({
+          label: `${RUST.backend} High, zoom ${zoom}`,
+          notes: ['Walking, final frame', 'TAA off on the left, on at right', 'Centre detail at full resolution'],
+          tiles: [tileOf(off.last, 'screen'), tileOf(last, 'screen'),
+            walkDetail(off.last, 'TAA off'), walkDetail(last, 'TAA on')],
+        });
+        // Subtracting the bare baseline alone can hide an error affecting the whole screen.
+        if (shown.pixel > off.shown.pixel * 1.1) {
+          problems.push(`TAA increased total 1px shimmer by over 10% at zoom ${zoom}`);
+        }
         if (off.netPix > 0.01 && netPix > 0.9 * off.netPix) {
           problems.push(`TAA did not reduce 1px shimmer by 10% at zoom ${zoom}`);
         }
@@ -328,5 +375,5 @@ export async function grassSteadyWalkAbove(lab: Lab, canary: boolean): Promise<L
     await viewBy(lab, keptView);
   }
   if (canary) return { lines, problems: [], caught: shimmered, moments: [] };
-  return { lines, problems, caught: null, moments: [] };
+  return { lines, problems, caught: null, moments };
 }
