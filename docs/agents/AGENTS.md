@@ -1,5 +1,19 @@
 # `docs/agents`
 
+## Additional topic notes
+
+- [core-light.md](core-light.md) covers lighting, bloom, HDR and shader compilation in `src/core/`.
+- [engine-frame.md](engine-frame.md) covers frame costs, pipeline warm-up, profiling and render targets in `src/engine/`.
+- [hall-heroes.md](hall-heroes.md) covers Hall of Heroes, selecting a hero and warming models, biomes and bosses in `src/game/`.
+- [hero-clothing.md](hero-clothing.md) covers hero gear, dye, fists, wrists, body shape and cloth costs in `src/entities/models/`.
+- [hero-strikes.md](hero-strikes.md) covers keyed attacks, Warrior weapon poses and drinking a draught in `src/entities/models/`.
+- [ui-hud.md](ui-hud.md) covers HUD, decisions, performance panels, scoreboard and status row in `src/ui/`.
+- [ui-items.md](ui-items.md) covers inventory, trade, stash, banking and tooltips in `src/ui/`.
+- [ui-navigation.md](ui-navigation.md) covers cursor, pointer, village map, minimap, quests and screen modules in `src/ui/`.
+- [warrior-attacks.md](warrior-attacks.md) covers Bull Rush, Twin Fangs, Steel Tempest, fists and Thunder Crescent in `src/combat/skills/`.
+
+## Directory notes
+
 Notes on areas too long for their directory's AGENTS.md, each read before changing what it covers; the AGENTS.md it came from says in a line when:
 
 - `src/engine/AGENTS.md`'s: `air.md` (the light in the air: volumetric light and fog), `marks.md` (marks on the ground: decals), `tiled-gpu.md` (a phone's GPU: straight onto an HDR display's screen, the particles and the effects at a quarter of the pixels, pipelines that never cut, the depth drawn first in the scene's own pass, each look's own pipeline), `upscale.md` (a scene at a share of the screen's pixels laid onto it: the cubic, its grain), `clusters.md` (the game's own still meshes drawn as clusters: the village trees' bark).
