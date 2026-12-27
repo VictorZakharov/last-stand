@@ -26,6 +26,7 @@ import { handwork, strokeHorse } from './handwork';
 import type { Horse } from './horse';
 import type { CastleMats } from './mats';
 import { Routine } from './routine';
+import { watchTurn } from './sentry';
 import { NAPKIN } from './serving';
 import { castleBodies, castleHeads, castleTalk } from './talking';
 import { YOKE } from './yoke';
@@ -64,6 +65,7 @@ const between = (from: number, to: number): number => Math.atan2(Math.sin(to - f
 
 /** One of the folk going about their round. */
 class Walker {
+  private readonly watchOffset: number;
   private shift?: Duty;
   private detour: Stop[] = [];
   private asleep = false;
@@ -84,6 +86,7 @@ class Walker {
     const [first] = round;
     this.at = { x: first.at[0], z: first.at[1] };
     this.facing = first.facing;
+    this.watchOffset = start * 3.3;
     // Stagger the guards without skipping a short first stop (the page had already
     // finished serving before the first frame).
     this.done = id === 'guard' && round.length === 1 ? start % first.secs : 0;
@@ -302,9 +305,7 @@ class Walker {
         && lineClear(at.x + dx * 0.33 / near, at.z + dz * 0.33 / near, heroAt.x, heroAt.z, 0, high + FACE, false, !!this.up)) {
         return lookAt.set(heroAt.x, G.player.obj.position.y + FACE, heroAt.z);
       }
-      // A short glance down the approach between long stretches facing forward.
-      const glance = Math.max(0, Math.sin(0.36 * t + at.x + at.z) - 0.78) / 0.22;
-      const angle = facing + 0.25 * glance * glance * Math.cos(0.18 * t + at.x);
+      const angle = facing + watchTurn(t, this.watchOffset);
       return lookAt.set(at.x + Math.sin(angle) * 6, high + 1.56, at.z + Math.cos(angle) * 6);
     }
     if (talked || (near < HERO.looked && !busy)) return lookAt.set(heroAt.x, this.high(heroAt.x, heroAt.z) + FACE, heroAt.z);
