@@ -375,7 +375,7 @@ export async function buildArena(scene: World, renderer: GameScreen) {
   let room: RoomId | null = null;
   /** what's drawn now in the place's stead, or the place */
   const shownGroup = (): Node => (room ? rooms[room]!.group : hallShown ? hallGroup : placeOf(shown).group);
-  const neighbours = neighbourhood();
+  const neighbours = neighbourhood(painted);
   /** Every place's group built, the hall's room and the houses' rooms: what may stand where the player is. */
   const everyPlace = (): Node[] => [
     ...Object.values(places).map((place) => place!.group), hallGroup, ...scenes.map((r) => r.group),
@@ -570,6 +570,7 @@ export async function buildArena(scene: World, renderer: GameScreen) {
     get roomScenes(): readonly Room[] { return scenes; },
     roomBuild,
     buildRoom,
+    readyHousehold: neighbours.readyHousehold,
     holdRoom,
     letGoRoom,
     /** the village as built: its portals' ways out, its chest */

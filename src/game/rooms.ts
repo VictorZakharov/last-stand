@@ -387,11 +387,14 @@ function cannotOpen(id: RoomId, error: unknown): void {
  *  where they are. What the door's hold didn't build of the furniture is built under a bar of its own. */
 function withRoom(id: RoomId, go: () => void): void {
   let entered = false;
+  const household = G.arena.readyHousehold(id);
   const furnished = (): void => {
     if (entered) return;
     entered = true;
     const left = furnitureLeft(id, painted);
-    if (left) void readyingWhile(`Opening ${HOUSES[id].name}`, () => left).then(go);
+    if (left || household) void readyingWhile(`Opening ${HOUSES[id].name}`, async () => {
+      await Promise.all([left, household]);
+    }).then(go);
     else go();
   };
   const coming = roomComing(id, true, furnished);

@@ -102,18 +102,20 @@ export function gardenDress(j: Joints, kit: ReturnType<typeof createKit>, who: k
     legs.add([thigh, new Vec3()], [knee, new Vec3()], 0.12, 0.096);
     legs.add([knee, new Vec3()], [ankle, new Vec3()], 0.096, 0.066);
   }
-  const drape = (dt: number, t: number, speed: number, seat = 0) => {
+  const drape = (dt: number, t: number, speed: number, seat = 0, lift = 0, bedSupport = 0) => {
     legs.place(mesh);
+    skirt.bedFrame = bedSupport ? mesh : undefined;
+    skirt.bedSupport = bedSupport;
     const l = -j.thighL.rotation.x, r = -j.thighR.rotation.x;
     // Use the lap drape only for skirts on a stool. A crouch at the water
     // keeps the full hem loose, and Fenn's short apron stops above his knees.
     const lap = who === 'fenn' ? 0 : seat;
-    const settle = Math.min(1, Math.max(lap, Math.min(l, r) - 0.45));
+    const settle = bedSupport ? seat : Math.min(1, Math.max(lap, Math.min(l, r) - 0.45));
     skirt.update(l, r, Math.min(1, speed), t, dt, legs.list, undefined, settle, 0.14 * lap);
     // Gather the hem at boot level when she squats, including on the river boards.
     if (Math.min(l, r) > 0.45) {
       j.root.getWorldPosition(floor);
-      floor.y += 0.016;
+      floor.y += 0.016 - lift;
       skirt.keepAbove(mesh.worldToLocal(floor).y);
     }
   };

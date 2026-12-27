@@ -35,13 +35,14 @@ export function poseClip(body: Awaited<ReturnType<typeof makeNeighbour>>, i: num
 }
 
 export async function residentStudy(name: string, scene: World, from: string) {
+  if (name === 'beds') return (await import('./rising')).bedStudy(scene, from === 'walk' ? undefined : from);
   if (name === 'workbench') return (await import('./workbench')).workbenchStudy(scene, from);
   if (name === 'grips') return (await import('./residentGrips')).checkGrips(scene);
   if (!Object.hasOwn(PEOPLE, name)) throw new Error('Unknown resident ' + name);
   const id = name as Resident;
   const body = await makeNeighbour(id), { j } = body;
   scene.add(j.root);
-  if (from === 'wake') return (await import('./rising')).morningStudy(scene, body);
+  if (from === 'wake' || from === 'settle') return (await import('./rising')).morningStudy(scene, body, from === 'settle');
   if (from === 'wax' || from === 'clay' || from === 'print' || from === 'linen' || from === 'press') {
     const clay = from === 'clay', printing = from === 'print' || from === 'linen';
     const press = from === 'press';

@@ -7,12 +7,14 @@ import { audioContext } from '../../../src/core/audio';
 import { REMARKS, SAYINGS } from '../../../src/data/neighbourTalk';
 import { showOverlays, showPanels } from '../../../src/core/renderer';
 import { tileOf } from './hallGlow';
+import { builtRoom } from './roomFrame';
 import { Vec3 } from './sceneApi.ts';
 import { HOMES, STREETS, type Home } from '../../../src/data/neighbours';
 import { FARM_HOME, WORKERS } from '../../../src/data/farmLife';
 import { HOUSES } from '../../../src/data/houses';
 import { farmGuestBody } from '../../../src/game/farmRounds';
-import { day, householdStudy, offsets, type Errand } from '../../../src/world/neighbourDay';
+import { bedtime, day, householdStudy, offsets, RISE_AT, SETTLE_AT, type Errand } from '../../../src/world/neighbourDay';
+import { bedAt, RISE } from '../../../src/world/cottageBed';
 import { TAP } from '../../../src/world/fountainTap';
 import { WAX_START, waxTravel } from '../../../src/world/candleBench';
 import { wheelAngle } from '../../../src/world/potterWheel';
@@ -89,7 +91,7 @@ export async function coopHousehold(lab: Lab, opts: { enter?: Scene | typeof FAR
   if (hidden) hidden.visible = false;
   const shown = present().map(n => ({
     id: n.name, action: n.userData.waitingBehind ? 'waiting behind ' + n.userData.waitingBehind : n.userData.chore,
-    prop: n.userData.carried, x: n.position.x, z: n.position.z,
+    prop: n.userData.carried, x: n.position.x, y: n.position.y, z: n.position.z,
   })).sort((a, b) => a.id.localeCompare(b.id));
   if (hidden) hidden.visible = true;
   if (G.arena.room === FARM_HOME) {
@@ -101,9 +103,9 @@ export async function coopHousehold(lab: Lab, opts: { enter?: Scene | typeof FAR
   if (!G.arena.room || G.arena.room === 'tavern') for (const id of WORKERS) {
     const body = farmGuestBody(id);
     if (!body?.root.visible) continue;
-    const { x, z } = body.root.position;
+    const { x, y, z } = body.root.position;
     shown.push({ id: 'worker ' + id, action: body.root.userData.chore, prop: body.cup.mug.visible ? 'cup'
-      : body.root.getObjectByName('river bucket')?.visible ? 'pail' : '', x, z });
+      : body.root.getObjectByName('river bucket')?.visible ? 'pail' : '', x, y, z });
   }
   return { shown, time: householdStudy.time, lead: placeLife.lead, place: placeLife.place, known: placeLife.known };
 }
@@ -119,14 +121,14 @@ function farmBeds() {
     const { x, y, z } = G.arena.shownGroup().worldToLocal(head);
     const side = id === 'marketGardener' ? -1 : 1;
     const onPillow = Math.hypot(x - side * (hx - 0.7), z - (hz - 0.83)) < 0.23 && y > 0.55 && y < 1.03;
-    return [{ id: 'resident ' + id, action: onPillow ? 'sleep' : 'off pillow', prop: '', x, z }];
+    return [{ id: 'resident ' + id, action: onPillow ? 'sleep' : 'off pillow', prop: '', x, y, z }];
   });
 }
 
 type Scene = Home | 'square' | 'queue' | 'tavern';
 export interface Visits {
   rounds?: boolean; plants?: boolean; portraits?: boolean; scenes?: Scene[]; film: boolean; canary: boolean; voices: boolean;
-  take?: [number, number][]; closeup?: boolean;
+  take?: [number, number][]; closeup?: boolean; bedside?: boolean;
 }
 const present = () => G.arena.shownGroup().children.filter(n => n.visible && n.name.startsWith('resident '));
 const find = (name: string) => present().find(n => n.name === 'resident ' + name);
@@ -211,11 +213,11 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
   let caught = false;
   try {
     if (options.voices) lines.push(await voices());
-    for (const scene of options.scenes ?? ['square', 'tavern', ...STREETS]) {
+    for (const scene of options.scenes ?? (options.bedside ? STREETS : ['square', 'tavern', ...STREETS] as Scene[])) {
       const room = part(scene), home = homeOf(scene);
       // Short films can boot cold. Prepare only the set before entering it
       // so a slow shader build cannot consume the entire door timeout.
-      if (options.take && room) await readyEveryRoom([room]);
+      if ((options.take || options.bedside) && room) await readyEveryRoom([room]);
       await goInto(lab, room ?? undefined);
       // enterRoom can finish synchronously. Let arena.update switch placeLife and the navigation
       // grid before reading the first route, or a cottage walk is measured on the square's grid.
@@ -260,8 +262,10 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
       if (options.rounds && house) {
         for (const member of [0, 1]) samples.set(HOMES[home][member] + ' sleep', { t: -1, home, member });
       }
-      const sequence = options.rounds ? [...samples.values()] : (options.film ? filmTimes(scene, options.take) : times).map(t => ({
-        t, home, member: house && t >= 340 && t < 700 ? 1 : 0,
+      const bedside = options.bedside;
+      const samplesAtBed = [0, 10, 20, 30].flatMap(n => [1.4, 2.68, 4.24, 5.7].map(t => n + t)).concat(40);
+      const sequence = options.rounds ? [...samples.values()] : (options.film ? filmTimes(scene, options.take) : bedside ? samplesAtBed : times).map(t => ({
+        t, home, member: bedside ? Number(t >= 20 && t < 40) : house && t >= 340 && t < 700 ? 1 : 0,
       }));
       // Sample every reach and vessel, including both shorter rigs, at the actual tap or bar.
       if (!options.film && !options.rounds && !house) for (const h of STREETS) for (const member of [0, 1]) {
@@ -283,10 +287,13 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
       const actions = new Set<string>();
       let last: Vec3[] | undefined, biggest = 0, when = '';
       for (const { t, home, member } of sequence) {
-        const at = options.rounds ? Math.max(0, t) : house ? (t + 340 - offset) % 340 : t;
-        householdStudy.hour = (options.rounds ? t < 0 : house && t >= 700) ? 2 : 12;
-        holdHour(householdStudy.hour);
         const name = HOMES[home][member];
+        const down = Math.floor(t / 10) % 2 === 1, edge = bedside && t < 40;
+        const at = edge ? (down ? SETTLE_AT : RISE_AT) + t % 10 - 0.5 - offset + member * 170
+          : options.rounds ? Math.max(0, t) : house ? (t + 340 - offset) % 340 : t;
+        householdStudy.hour = bedside ? edge ? (down ? bedtime[name] : 6) + 0.042 : 2
+          : (options.rounds ? t < 0 : house && t >= 700) ? 2 : 12;
+        holdHour(householdStudy.hour);
         const e = day(home, member, at, room, householdStudy.hour);
         if (!e) throw new Error(name + ' missing from ' + scene + ' at ' + t);
         if (!index || !options.film || Math.abs(t - sequence[index - 1].t) > 0.1) {
@@ -295,7 +302,7 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
           placeAt(scene === 'square' ? [3, 5] : [-0.4, 0.97], Math.PI);
           await lab.step(2);
           const clock = window.__labClock, start = clock.realNow();
-          while (!find(name) || (e.partner && !find(e.partner)) || (e.task === 'sleep' && present().length < 2)
+          while (!find(name) || (e.partner && !find(e.partner)) || (!edge && e.task === 'sleep' && present().length < 2)
             || (scene === 'queue' && t < 34 && !find('mara'))) {
             if (clock.realNow() - start > 16000) throw new Error('no visible ' + name + ' in ' + scene);
             await clock.realFrame();
@@ -355,20 +362,18 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
         if (house && present().some(n => !HOMES[home].some(id => n.name === 'resident ' + id))) {
           throw new Error('unexpected guest ' + scene);
         }
-        if (house && e.task === 'sleep') {
+        if (house && !edge && e.task === 'sleep') {
           if (present().length !== 2 || present().some(n => n.userData.chore !== 'sleep')) problems.push('awake in ' + home);
-        }
-        if (house && e.task === 'sleep') {
           const [hx, hz] = HOUSES[home].half;
           for (const [i, id] of HOMES[home].entries()) {
             const sleeper = find(id)?.userData.resident as Neighbour | undefined;
             if (!sleeper) { problems.push(id + ' missing bed'); continue; }
             const p = G.arena.shownGroup().worldToLocal(sleeper.j.head.getWorldPosition(new Vec3()));
-            const side = i && home !== 'pottery' ? 1 : -1;
+            const side = i ? 1 : -1;
             const short = id === 'pip' || id === 'lark';
             const x = side * (hx - (home === 'apiary' ? 1.86 : short ? 0.92 : 0.7));
             const z = (home === 'orchard' ? -1 : 1) * (hz - (home === 'apiary' ? 0.55 : 0.83));
-            const y = home === 'pottery' && i ? 1.785 : 0.715;
+            const y = 0.715;
             lines.push(id + ' pillow ' + [p.x, p.y, p.z].map(n => n.toFixed(2)).join(','));
             if (!sleeper.cover.visible || Math.hypot(p.x - x, p.z - z) > 0.22 || Math.abs(p.y - y) > 0.28)
               problems.push(id + ' off pillow in ' + home);
@@ -424,6 +429,13 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
             if (e.task === 'sleep') centre.addScaledVector(new Vec3(Math.sin(e.facing), 0.75, Math.cos(e.facing)), -root.scale.x);
             const at = root.parent!.localToWorld(centre);
             camera.position.copy(at).add(new Vec3(distance * Math.sin(angle), bar ? 0.36 : e.task === 'sleep' ? 2.7 : 0.86, distance * Math.cos(angle)));
+            if (bedside) {
+              const aisle = bedAt(home, member, RISE);
+              const dx = Math.sin(aisle.facing), dz = Math.cos(aisle.facing);
+              const bias = (member ? -1 : 1) * (home === 'orchard' ? 1 : -1);
+              root.parent!.localToWorld(at.set(aisle.x - dx * 0.44, 0.89, aisle.z - dz * 0.44));
+              camera.position.copy(at).add(new Vec3(2.89 * dx + bias * dz, 0.94, 2.89 * dz - bias * dx));
+            }
             if (options.closeup) {
               if (e.task === 'turnClay') {
                 root.localToWorld(at.set(0, 1.127 / root.scale.x, 0.465));
@@ -448,6 +460,7 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
             camera.updateProjectionMatrix();
             camera.lookAt(at);
             camera.updateMatrixWorld(true);
+            if (bedside) builtRoom(home).cutAway(camera.position, true);
             const { canvas } = countedFrame(lab);
             moments.push({ label, tiles: [tileOf(label, canvas, options.film ? 0.85 : undefined)], notes: [] });
           } finally {
@@ -456,13 +469,14 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
             camera.fov = fov;
             camera.updateProjectionMatrix();
             camera.updateMatrixWorld(true);
+            if (bedside) builtRoom(home).cutAway(camera.position);
           }
         } finally {
           hero.visible = shown;
           showPanels(true);
           showOverlays(true);
         }
-        if (house && (index === 0 || e.task === 'sleep') && !options.film) {
+        if (house && (index === 0 || !edge && e.task === 'sleep') && !options.film) {
           G.player.facing = Math.PI;
           moments.push(await lab.screen(scene + (index ? '-night' : '-room')));
           census(scene + (index ? '-night' : '-room'));
@@ -517,7 +531,7 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
         }
       }
     }
-    if (!options.scenes) {
+    if (!options.scenes && !options.bedside) {
       if (options.rounds) {
         for (const [id, tasks] of chores) for (const task of [...tasks, 'sleep']) {
           if (!pictured.has(id + ' ' + task)) problems.push(id + ' unseen ' + task);

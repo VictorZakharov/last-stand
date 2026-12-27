@@ -433,6 +433,8 @@ const smoothstep = (e0: number, e1: number, x: number) => { const t = Math.min(1
 export class Skirt {
   /** The coat in its posed frame while seated or resting on a bed. */
   bedFrame?: Node;
+  /** Ease into an ordinary seated drape as the legs swing off the mattress. */
+  bedSupport = 1;
   readonly geo = new Geometry();
   private rest: Float32Array;
   private ang: Float32Array;
@@ -599,7 +601,7 @@ export class Skirt {
     if (tuck > 0 && legs && legs.length >= 4) this.overLap(legs[0], legs[2], settle);
     if (legs && legs.length >= 4) this.spansOff(legs, settle > SPANS.sat);
     if (this.bedFrame && settle > .35 && legs && legs.length >= 4) {
-      this.onQuilt(legs, smoothstep(.35, .95, settle), this.bedFrame);
+      this.onQuilt(legs, this.bedSupport * smoothstep(.35, .95, settle), this.bedFrame);
     }
     p.needsUpdate = true;
     vertexNormals(this.geo);

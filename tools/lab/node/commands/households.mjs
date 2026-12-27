@@ -13,6 +13,7 @@ export default {
     film: { kind: 'switch', help: 'picture the full sequence of chores in a place at 20 fps' },
     take: { kind: 'list', usage: 'start,end,...', help: 'film intervals in seconds, e.g. --scenes dyehouse --take 161,166,277,285' },
     closeup: { kind: 'switch', help: 'look across the hoop or workbench in a workshop take' },
+    bedside: { kind: 'switch', help: 'watch each resident get up and go to bed in their own room' },
     rounds: { kind: 'switch', help: 'picture each resident doing their own chores and sleeping' },
     plants: { kind: 'switch', help: 'check the watering and clipping at every workbench, add --film for full motions' },
     portraits: { kind: 'switch', help: 'photograph the residents, shopkeepers and watch at outfit and face distance' },
@@ -31,7 +32,11 @@ export default {
       throw new Error('Give --film one --scenes place and --take pairs in seconds up to 40 seconds total.');
     }
     if (options.closeup && !take) throw new Error('Use --closeup with a workshop --take.');
-    return side.command('households', { take, closeup: !!options.closeup, rounds: !!options.rounds, canary: !!options.canary, scenes: options.scenes, film: !!options.film,
+    if (options.bedside && (options.scenes?.some(s => ['queue', 'square', 'tavern'].includes(s)) || options.rounds ||
+      options.closeup || options.portraits || options.plants || options.film && (!take || take.some(([, b]) => b > 40)))) {
+      throw new Error('Use --bedside with homes only. For a film give --take pairs within 0 to 40 seconds.');
+    }
+    return side.command('households', { take, bedside: !!options.bedside, closeup: !!options.closeup, rounds: !!options.rounds, canary: !!options.canary, scenes: options.scenes, film: !!options.film,
       plants: !!options.plants, portraits: !!options.portraits, voices: !!options.voices });
   },
   finish(results, options, session) {

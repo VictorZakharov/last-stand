@@ -140,6 +140,18 @@ const up = new Vec3(0, 1, 0);
 export const choreSound = guard((task: Task, distance: number, at: number = 0) => {
   const level = Math.max(0, 1 - distance / 6);
   const grain = 0.92 + Math.random() * 0.16;
+  if (task === 'wake' || task === 'settle') {
+    // Two separate cues. The bed frame takes or releases their weight
+    // and linen brushes across the legs as the quilt moves.
+    if (at) {
+      noise({ dur: 0.36, freq: grain * 116, sweep: 61, gain: 0.022 * level, attack: 0.04, q: 3.8 });
+      noise({ dur: 0.54, freq: grain * 247, sweep: task === 'wake' ? 322 : 162, gain: 0.009 * level, attack: 0.11, q: 8.1 });
+    } else {
+      noise({ dur: 1.34, freq: grain * 775, sweep: 410, gain: 0.015 * level, attack: 0.25, q: 0.77 });
+      noise({ dur: 0.76, freq: grain * 1630, sweep: 905, gain: 0.007 * level, attack: 0.17, q: 0.92 });
+    }
+    return;
+  }
   if (task === 'press') {
     // A low wooden groan as the bar bears down, then the jet hits the cup.
     noise({ dur: 0.96, freq: grain * 195, sweep: 112, gain: 0.041 * level, attack: 0.17, q: 5.4 });

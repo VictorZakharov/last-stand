@@ -8,20 +8,29 @@ import type { Resident } from '../data/neighbourTalk';
 import { placeLife } from '../net/placeLife';
 import { walkPath } from './walkPath';
 import { TAP, tapReach } from './fountainTap';
+import { bedAt, progress, RISE, type BedMotion } from './cottageBed';
 
 export type Task = 'walk' | 'fill' | 'carry' | 'check' | 'wipe' | 'scrub' | 'stir' | 'press' | 'sew' |
   'sit' | 'stretch' | 'warm' | 'wave' | 'point' | 'listen' | 'nod' | 'order' | 'toast' | 'drink' | 'rest' |
-  'read' | 'deliver' | 'unload' | 'arrange' | 'draw' | 'water' | 'trim' | 'rollWax' | 'turnClay' | 'layCloth' | 'printCloth' | 'sleep';
+  'read' | 'deliver' | 'unload' | 'arrange' | 'draw' | 'water' | 'trim' | 'rollWax' | 'turnClay' | 'layCloth' | 'printCloth' |
+  'settle' | 'sleep' | 'wake';
 export interface Stop { x: number; z: number; facing: number }
 export interface Errand extends Stop {
   task: Task; at: number; duration: number; speed: number; id: Resident; seat: boolean;
   door?: Crossing; partner?: Resident; focus?: Stop; lift?: number; empty?: boolean; question?: number;
   waitingBehind?: Resident; direction?: number; glance?: number;
+  bed?: BedMotion; bareHead?: boolean; plantByBed?: number;
 }
 type Point = [number, number];
 interface Route { path: Point[]; lengths: number[]; length: number }
 const routes = new Map<string, Route>();
 const DAYS = 340;
+// Walk at an indoor pace and leave a full step to turn into the aisle.
+const BED_WALK = 8;
+export const SETTLE_AT = 339;
+export const RISE_AT = 321 - BED_WALK - RISE;
+const NIGHT_FORK = SETTLE_AT - BED_WALK;
+const TO_DOOR = DAYS - RISE_AT, FROM_FORK = DAYS - NIGHT_FORK;
 export const PLANT_END = 0.732;
 export const offsets = [0, 11, 81, 92];
 // Stand close enough to press the wax or guide the pot with straight wrists.
@@ -126,7 +135,7 @@ function walk(id: Resident, from: Stop, to: Stop, at: number, duration: number, 
     glance: Math.max(-0.54, Math.min(0.54, glance)) * ease(ramp) };
 }
 
-const bedtime = { pip: 20, lark: 20.25, fenn: 21, mara: 21.5, ena: 22, nessa: 22.25, orrin: 22.75, bram: 23.25 };
+export const bedtime = { pip: 20, lark: 20.25, fenn: 21, mara: 21.5, ena: 22, nessa: 22.25, orrin: 22.75, bram: 23.25 };
 
 const sinceBedtime = (id: Resident, hour: number) => ((hour < 6 ? 24 + hour : hour) - bedtime[id]) * 3600;
 
@@ -137,7 +146,7 @@ export function preparedFor(home: Home, time: number, hour: number) {
   for (const member of [0, 1]) {
     const age = time + offsets[family] + member * DAYS / 2;
     const t = age % DAYS;
-    if (t < 161 || t >= 277 || sinceBedtime(HOMES[home][member], hour) >= t + 6 || (hour - 6) * 3600 < t + 24) continue;
+    if (t < 161 || t >= 277 || sinceBedtime(HOMES[home][member], hour) >= t + FROM_FORK || (hour - 6) * 3600 < t + TO_DOOR) continue;
     return outingOf(family, Math.floor(age / DAYS) + member) === 0 ? 8 : 16;
   }
   return 0;
@@ -155,9 +164,9 @@ function fetchWater(family: number, member: number, t: number, hour: number, doo
   if (family === waterRound(family)) {
     const first = HOMES[STREETS[family + 1]][member];
     const lead = offsets[family + 1] - offsets[family];
-    // The earlier caller left the evening fork six seconds before the door,
-    // and passed the morning fork 24 seconds before it.
-    if (sinceBedtime(first, hour) < t + lead + 6 && (hour - 6) * 3600 >= t + lead + 24) {
+    // Do not wait behind someone who took the fork towards bed or
+    // who has not yet got up and walked from their bed to the door.
+    if (sinceBedtime(first, hour) < t + lead + FROM_FORK && (hour - 6) * 3600 >= t + lead + TO_DOOR) {
       ahead = first;
       advance = waterArrival[first] - lead + 1 + fillSeconds + checkSeconds + 1.65;
     }
@@ -179,32 +188,60 @@ export function day(home: Home, member: number, time: number, room: RoomId | nul
   const family = STREETS.indexOf(home), id = HOMES[home][member];
   const age = time + offsets[family] + member * DAYS / 2;
   const t = age % DAYS;
+  const action = appointment(home, member, room, hour, family, id, age, t);
+  if (action && room === home) {
+    // Leave outdoor hats off from waking until going out through the door.
+    const fromRise = (t + DAYS - RISE_AT) % DAYS;
+    const dawn = (hour - 6) * 3600;
+    const headedToBed = t >= 148 && sinceBedtime(id, hour) >= t - NIGHT_FORK;
+    action.bareHead = headedToBed || fromRise < TO_DOOR && dawn >= fromRise && dawn < fromRise + DAYS;
+  }
+  return action;
+}
+
+function appointment(home: Home, member: number, room: RoomId | null, hour: number, family: number,
+  id: Resident, age: number, t: number): Errand | null {
   // Finish the current round. At the last indoor fork head to bed instead of the door.
   // The elapsed time since that fork is shared even with a player arriving mid-walk.
   const since = sinceBedtime(id, hour);
-  const windingDown = (t + DAYS - 334) % DAYS;
+  const windingDown = (t + DAYS - NIGHT_FORK) % DAYS;
   // Waking at 06:00 must not drop a sleeper into the middle of an outing.
   // Rejoin at the next indoor walk towards the hearth, staggered by household.
-  const dawn = (hour - 6) * 3600, waking = (t + DAYS - 316) % DAYS;
-  const morning = dawn >= 0 && dawn < DAYS && dawn >= waking && waking < 5;
+  const dawn = (hour - 6) * 3600, waking = (t + DAYS - RISE_AT) % DAYS;
+  const morning = dawn >= waking && dawn < waking + DAYS && waking < RISE + BED_WALK;
   if (since >= windingDown || (dawn >= 0 && dawn < waking) || morning) {
     if (room !== home) return null;
-    const [hx, hz] = HOUSES[home].half, s = member && home !== 'pottery' ? 1 : -1;
-    const bunk = home === 'pottery' && member;
-    const face = home === 'apiary' ? Math.PI : -s * Math.PI / 2;
-    const pillow = (id === 'pip' || id === 'lark' ? 0.51 : 0.73);
-    const along = PEOPLE[id].scale * 1.61 - pillow;
-    if (morning || (since >= windingDown && since < windingDown + DAYS && windingDown < 5)) {
+    const evening = since >= windingDown && since < windingDown + DAYS && windingDown < BED_WALK + RISE;
+    if (morning && waking >= RISE || evening && windingDown < BED_WALK) {
       const side = home === 'apiary' || home === 'pottery' ? 1 : -1;
-      const approach = home === 'apiary' ? stop(s * (hx - 2.8), hz - 1.54, s * Math.PI / 2)
-        : stop(s * (hx - 1.65), (home === 'orchard' ? -1 : 1) * (hz - 1.79), home === 'orchard' ? Math.PI : 0);
+      const aisle = bedAt(home, member, RISE);
       const hearth = stop(0.89 * side, -0.14, side * 0.39);
-      if (morning) return walk(id, { ...approach, facing: approach.facing + Math.PI }, hearth, waking, 5, 'walk');
-      return walk(id, hearth, approach, windingDown, 5, 'walk');
+      const start = morning ? aisle : hearth, end = morning ? hearth : aisle;
+      const at = morning ? waking - RISE : windingDown;
+      let step: Errand;
+      if (home === 'orchard') {
+        // The beds are behind the hearth stools. Take the open end of the
+        // row before turning in, clear of the seat and the press handle.
+        const corner = stop((member ? 1 : -1) * 2.35, -0.736, 0);
+        corner.facing = Math.atan2(end.x - start.x, end.z - start.z);
+        const split = member ? 3.32 : 3.85;
+        const fork = morning ? split : BED_WALK - split;
+        step = at < fork ? walk(id, start, corner, at, fork, 'walk') : walk(id, corner, end, at - fork, BED_WALK - fork, 'walk');
+      } else step = walk(id, start, end, at, BED_WALK, 'walk');
+      const distanceInTime = morning ? at : BED_WALK - at;
+      // A short final leg into the rear row still needs time for a
+      // half turn. Start pivoting on approach instead of spinning at rest.
+      const pivot = 1.38;
+      if (distanceInTime < pivot) {
+        step.facing = turn(aisle.facing, step.direction!, progress(distanceInTime, 0.02, pivot));
+      }
+      step.plantByBed = 1 - progress(distanceInTime, 0, 0.47);
+      return step;
     }
-    return { id, x: s * (hx - (home === 'apiary' ? 1.86 : 1.43)) + along * Math.sin(face),
-      z: (home === 'orchard' ? 0.83 - hz : hz - (home === 'apiary' ? 1.28 : 0.83)) + along * Math.cos(face),
-      lift: (bunk ? 1.07 : 0) + 0.715, facing: face, task: 'sleep', at: since, duration: 36000, seat: false, speed: 0 };
+    const at = morning ? waking : evening ? windingDown - BED_WALK : 0;
+    const spot = bedAt(home, member, morning ? at : evening ? RISE - at : 0);
+    return { id, ...spot, task: morning ? 'wake' : evening ? 'settle' : 'sleep',
+      at, duration: morning || evening ? RISE : 36000, seat: false, speed: 0 };
   }
   const outing = outingOf(family, Math.floor(age / DAYS) + member);
   const innDay = outing === 0 || outing === 3;

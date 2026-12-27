@@ -140,8 +140,8 @@ function* make(id: Resident) {
 
 export type Neighbour = Awaited<ReturnType<typeof makeNeighbour>>;
 
-export async function makeNeighbour(id: Resident) {
+export async function makeNeighbour(id: Resident, pause = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()))) {
   const spec = PEOPLE[id].spec;
   await Promise.all([readyHead(spec, heroDetail()), readyFace(spec.who), preloadHands()]);
-  return builtInSlices(make(id), () => new Promise<void>(resolve => requestAnimationFrame(() => resolve())), 5);
+  return builtInSlices(make(id), pause, 5);
 }

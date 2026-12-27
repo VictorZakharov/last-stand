@@ -3,6 +3,7 @@
 import { Quat, Vec3, type Node } from '../engine/api/index.ts';
 import { villageStride } from '../entities/models/villageStride';
 import { asleepPose } from '../entities/models/bedtime';
+import { riseFromBed } from './riseFromBed';
 import { fistAxisLocal, fistReach, fistTurn, hold, layOn, pinch, poseHand, roundSeat, wrapRound, type Hand, type Round } from '../entities/models/hands';
 import { idle, reachArm, resetPose } from '../entities/models/rig';
 import { restHands, sitPose } from '../entities/models/sit';
@@ -25,6 +26,7 @@ const rim = new Vec3(), lips = new Vec3(), wrist = new Vec3(), goal = new Vec3()
 const table = { at: new Vec3(0, 0.835, 0), normal: new Vec3(0, 1, 0) };
 const poleL = new Vec3(0.38, -1, -0.27), poleR = new Vec3(-0.38, -1, -0.27);
 const cupPole = new Vec3(-0.48, -1.52, 0.46);
+const standing = new Quat();
 const knuckles = new Vec3();
 const freeHand = new Quat(), shoulder = new Quat(), elbow = new Quat();
 // Palm up, fingers pointing away down the page. This half turn is its own inverse.
@@ -103,12 +105,21 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   root.rotation.y = e.facing;
   for (const item of [pail, rag, cup, spoon, stream, bundle, note, pencil, cover]) item.visible = false;
   body.sewing.work.visible = false;
-  for (const eye of body.head.eyes) eye.visible = task !== 'sleep';
+  const awake = task !== 'sleep' && (!e.bed || e.bed.t > 0.38);
+  for (const eye of body.head.eyes) eye.visible = awake;
   if (body.drape) body.drape.mesh.visible = task !== 'sleep';
-  for (const piece of body.headwear) piece.visible = task !== 'sleep';
+  for (const piece of body.headwear) piece.visible = !e.bareHead && task !== 'sleep' && !e.bed;
+  if (e.bed && task !== 'sleep') {
+    body.pitch = body.lean = body.turn = body.gaze = body.attention = 0;
+    riseFromBed(body, e.bed, dt, time);
+    body.last.copy(root.position);
+    return;
+  }
   if (task === 'sleep') {
     poseHand(body.left, 0.28, 0.12);
     poseHand(body.right, 0.31, 0.12);
+    cover.scale.setScalar(1);
+    cover.rotation.set(0, 0, 0);
     asleepPose(j, cover, time);
     body.last.copy(root.position);
     return;
@@ -566,6 +577,14 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   gait.standOrWalk(gait.stands(speed));
   const direction = e.direction ?? e.facing;
   gait.plant(dt, { x: speed * Math.sin(direction), z: speed * Math.cos(direction) });
+  // End the turning step with both boots under the hips. The walking
+  // solver can otherwise have one knee well forward as the bed takes over.
+  if (e.plantByBed) {
+    j.body.position.lerp(goal.set(0, 0.03, 0), e.plantByBed);
+    for (const joint of [j.body, j.hips, j.thighL, j.thighR, j.kneeL, j.kneeR, j.ankleL, j.ankleR]) {
+      joint.quaternion.slerp(standing, e.plantByBed);
+    }
+  }
   if (crouch) {
     const a = crouch * 1.42, b = crouch * 1.03;
     j.body.position.y -= j.P.thighL * (1 - Math.cos(a)) + j.P.shinL * (1 - Math.cos(b));

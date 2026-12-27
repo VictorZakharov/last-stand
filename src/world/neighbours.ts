@@ -34,7 +34,7 @@ interface Active {
 }
 
 /** Attached to one arena. A party member hears their own nearby greetings without changing anyone's path. */
-export function neighbourhood() {
+export function neighbourhood(pause: () => Promise<void>) {
   const clock = householdClock();
   const planters = new WeakMap<Node, Flowerpot>();
   let plants: Flowerpot | undefined;
@@ -43,17 +43,29 @@ export function neighbourhood() {
   const bodies = new Map<Resident, Neighbour>();
   const previous = new Map<Resident, { task: Task; at: number; distance: number; swing: number }>();
   const active: Active[] = [];
-  let loading = false, scene: Node | undefined;
+  let loading: Promise<void> | undefined, scene: Node | undefined;
   let welcome = false, next = 0, bumpAfter = 0;
   let answer: { body: Neighbour; asks: Resident; index: number; when: number } | undefined;
   let bumped: { body: Neighbour; until: number } | undefined;
   function request(id: Resident) {
-    if (loading) return;
-    loading = true;
-    void makeNeighbour(id).then(body => {
+    if (loading) return loading;
+    loading = makeNeighbour(id, pause).then(body => {
       body.j.root.visible = false;
       bodies.set(id, body);
-    }).finally(() => { loading = false; });
+    }).finally(() => { loading = undefined; });
+    return loading;
+  }
+
+  // A cold guest can arrive while the outdoor queue is halfway through a
+  // different family. Reuse any current build, then give the two residents
+  // priority over the remaining street work. Never build the same rig twice.
+  function readyHousehold(room: RoomId) {
+    const home = STREETS.find(h => h === room);
+    if (!home || HOMES[home].every(id => bodies.has(id))) return null;
+    const family = HOMES[home];
+    return (async () => {
+      for (const id of family) while (!bodies.has(id)) await request(id);
+    })();
   }
 
   function speak() {
@@ -125,7 +137,7 @@ export function neighbourhood() {
   }
 
   const open = new Map<RoomId, number>();
-  return (group: Node | undefined, room: RoomId | null, dt: number, hour: number) => {
+  const update = (group: Node | undefined, room: RoomId | null, dt: number, hour: number) => {
     if (scene !== group) {
       silenceNeighbours();
       previous.clear();
@@ -169,7 +181,7 @@ export function neighbourhood() {
       const root = body.j.root;
       if (e.partner) {
         const peer = day(home, member ? 0 : 1, time, room, hour);
-        if (!peer || peer.task === 'sleep' || !bodies.has(e.partner) || Math.hypot(peer.x - e.x, peer.z - e.z) > 2.4) {
+        if (!peer || peer.bed || !bodies.has(e.partner) || Math.hypot(peer.x - e.x, peer.z - e.z) > 2.4) {
           e.task = 'rest';
           e.partner = undefined;
           e.focus = undefined;
@@ -192,8 +204,17 @@ export function neighbourhood() {
           : body.spoon.visible ? 'spoon' : body.rag.visible ? 'cloth' : '';
       }
       const changed = old?.task !== e.task;
-      if (e.task === 'sleep') {
-        previous.delete(e.id);
+      if (e.bed) {
+        if (e.task === 'sleep') previous.delete(e.id);
+        else {
+          if (old && !changed && distance < 6 && e.at - old.at < 0.25) {
+            const cloth = e.task === 'wake' ? 0.76 : 3.03;
+            const weight = e.task === 'wake' ? 3.88 : 0.94;
+            if (old.at < cloth && e.at >= cloth) choreSound(e.task, distance);
+            if (old.at < weight && e.at >= weight) choreSound(e.task, distance, 1);
+          }
+          previous.set(e.id, { task: e.task, at: e.at, distance, swing: 0 });
+        }
         continue;
       }
       const swing = body.gait.armSwing();
@@ -242,4 +263,5 @@ export function neighbourhood() {
     if (!active.length && previous.size === 0 && hour < 6) welcome = false;
     speak();
   };
+  return Object.assign(update, { readyHousehold });
 }

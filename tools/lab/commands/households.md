@@ -1,5 +1,7 @@
 # households
 
+For the full visit run `lab households --canary --voices` and `lab villagelife --only farm,farmRoutes`. In `cottageBed.ts` the aisle endpoint must meet the walk to the hearth. Keep the walk in sync with `RISE_AT` and `SETTLE_AT` in `neighbourDay.ts`.
+
 Use `--scenes queue --canary --film` to watch Mara fill her pail, Fenn wait and then take her place. The lab checks all eight visitors over a full cycle for double bookings, gaps between bodies and callers skipping their turn. It also checks the rendered stream starts at the single tap. A late guest joins during the wait in `coop --scenarios households`.
 
 Use `--plants --canary` for the worktable flowers. The lab measures the closed hand against the grip, checks the water lands inside the pot and watches both cut stems fall in order. The canary hides the stream. Add `--film` for a 15-second clip per resident under `out/workshop-flowers/film/`, with 8 seconds of watering followed by 7 seconds of pruning. Use `--scenes dyehouse,orchard` to include both children and the tallest adult.
@@ -16,6 +18,10 @@ can decode it and the mouth opens on the audio. This reads the whole cast even o
 `--film --scenes dyehouse --closeup --take 161,166,277,285,447,463` records the preparation, Mara’s short print run and Pip’s four impressions in one boot. Give one or more start and end pairs adding up to 40 seconds at most. The workbench study in the pose studio measures the hands against the linen and handle.
 
 Use `--film --scenes orchard --closeup --take 277,293,447,455` for Orrin at the cider press and Lark’s first two strokes. `node tools/pose/pose.mjs --farm workbench --seconds 0.1 --views front --at 0` checks the wrists **and** the skin at the workbench. Add `--from press`, `--from print` or `--from linen` to focus on one motion. A fist can have the correct centre while a thumb passes through the handle, especially during the release. The study samples every frame of those transitions at 60 Hz.
+
+Use `--bedside --scenes pottery` for both residents sitting up, turning and standing, getting into bed and asleep at night. For a film add `--film --take 0,6,10,16,20,26,30,36`. The four intervals follow the first resident in the morning and evening, then the second in the same order. Each starts half a second before the transition, so the walk and sleeping poses are visible too.
+
+Run `node tools/pose/pose.mjs --farm beds --seconds 0.1 --views front --at 0` to check the moving joints on all eight cottage rigs. It includes the cut between walking and sitting down, and a dawn just before the end of the first round. Use `--farm mara --from wake --seconds 5 --views front,left --film` for an isolated side view, or `--from settle` for bedtime.
 
 `npm run lab -- coop --scenarios households --canary --ping 140 --jitter 24` joins a second player after the lead starts a task. It compares visible people, held objects, chores, clocks and positions on both pages, including an overnight visit.
 

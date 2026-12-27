@@ -64,7 +64,12 @@ function worktop(g: Node, M: Mats, w: number, d: number) {
   for (let i = -1; i <= 1; i++) box(g, w, 0.065, d / 3 - 0.003, 0, 0.77, i * d / 3, M.oak);
 }
 
-// Everything hung over the beds goes with the front wall when the camera cuts it away.
+// The front wall has windows on both sides of the door. Use the solid
+// panel just past each side curtain, clear of its brass finial.
+function displayWall(id: Home, side: number, g: Node) {
+  return onWall(g, id, side < 0 ? 'west' : 'east', side * (HOUSES[id].half[1] - 1.16));
+}
+
 function bedside(id: Home, wall: Node, M: Mats, colours: Material[], side: number) {
   if (id === 'dyehouse') {
     // Dyed swatches, each half a repeat further along in the pattern.
@@ -218,21 +223,8 @@ function tools(id: Home, table: Node, { M, rng }: Build, colours: LitMaterial[],
   }
 }
 
-/** The ladder and guard rail face the aisle. */
-function upperBunk(alcove: Node, M: Mats, colours: Material[], aisle: number) {
-  const loft = piece(alcove, 'upper bunk');
-  loft.position.y = 1.07;
-  bed(loft, M, colours, false);
-  for (const x of [-1.05, 1.05]) for (const z of [-0.48, 0.48]) {
-    box(alcove, 0.093, 1.16, 0.093, x, 0.43, z, M.oak);
-  }
-  for (const x of [0.39, 0.84]) box(alcove, 0.049, 1.78, 0.054, x, 0, aisle * 0.625, M.oak);
-  for (let n = 1; n <= 6; n++) box(alcove, 0.42, 0.045, 0.052, 0.615, n * 0.26, aisle * 0.625, M.panel);
-  box(alcove, 1.41, 0.059, 0.041, -0.34, 1.87, aisle * 0.51, M.oak);
-}
-
-/** The kilnhouse has bunks to leave room for drying clay. The orchard family sleeps at the back,
- *  away from the deliveries. */
+/** Two separate beds leave both potters room to sit up before swinging
+ * their feet into the aisle. Dry the greenware on ventilated wall racks. */
 function quarters(id: Home, side: number, b: Build, colours: Material[], clay: LitMaterial) {
   const { g, M, obstacles, rng } = b;
   const [hx, hz] = HOUSES[id].half;
@@ -241,20 +233,30 @@ function quarters(id: Home, side: number, b: Build, colours: Material[], clay: L
   alcove.rotation.y = side > 0 ? Math.PI : 0;
   const quilt = side > 0 ? colours : [colours[1], colours[0], colours[2]];
   if (id === 'pottery') {
+    bed(alcove, M, quilt, false);
     if (side < 0) {
-      bed(alcove, M, quilt, false);
-      upperBunk(alcove, M, colours, -1);
-    } else {
-      alcove.name = 'drying shelves';
-      worktop(alcove, M, 2.08, 0.92);
-      for (const row of [-1, 1]) for (let n = -2; n <= 2; n++) {
-        const pot = new Mesh((row < 0 ? pitcher : bowl)(rng), clay);
-        pot.position.set(n * 0.36, 0.835, 0.21 * row);
-        alcove.add(pot);
+      const shelves = displayWall(id, side, g);
+      shelves.name = 'drying shelves';
+      for (const x of [-0.98, 0.98]) {
+        box(shelves, 0.058, 1.24, 0.055, x, 1.284, 0.081, M.timber);
+        for (const y of [1.55, 2.12]) {
+          box(shelves, 0.045, 0.28, 0.045, x, y - 0.234, 0.201, M.oak).rotation.x = 0.81;
+        }
       }
-      for (const x of [-0.67, 0, 0.67]) {
-        cushion(alcove, M.leather, x, 0.34, 0, 0.51, 0.283, 0.65);
-        box(alcove, 0.065, 0.29, 0.66, x, 0.194, 0, M.paper);
+      for (const row of [0, 1]) {
+        const y = 1.55 + row * 0.57;
+        for (let i = 0; i < 4; i++) box(shelves, 2.035, 0.036, 0.082, 0, y - 0.036, 0.078 + i * 0.094, M.panel);
+        box(shelves, 2.08, 0.049, 0.033, 0, y - 0.028, 0.412, M.oak);
+        for (let n = -2; n <= 2; n++) {
+          const pot = new Mesh((row ? bowl : pitcher)(rng), clay);
+          pot.position.set(n * 0.36, y, 0.219);
+          shelves.add(pot);
+        }
+      }
+    } else {
+      for (const x of [-0.61, 0, 0.61]) {
+        cushion(alcove, M.leather, x, 0.116, 0, 0.51, 0.192, 0.65);
+        box(alcove, 0.065, 0.199, 0.66, x, 0.016, 0, M.paper);
       }
     }
   } else {
@@ -438,10 +440,11 @@ export function* cottageRoom(id: Home, group: Node) {
   yield;
   for (const side of [-1, 1]) {
     quarters(id, side, b, colours, clay);
-    if (id !== 'pottery' || side > 0) bedside(id, onWall(g, id, 'front', -side * (hx - 1.43)), M, colours, side);
+    if (id !== 'pottery' || side > 0) bedside(id, displayWall(id, side, g), M, colours, side);
     const wall = onWall(g, id, side < 0 ? 'west' : 'east');
     windowHerbs(wall, b, colours, id);
-    for (const end of [-1, 1]) lantern(wall, M, end * 1.41, 2.12, 0, 0, 1);
+    lantern(wall, M, -side * 1.41, 2.12, 0, 0, 1);
+    lantern(onWall(g, id, 'front'), M, side * 1.29, 2.12, 0, 0, 1);
     const cupboard = onWall(g, id, 'back', side * (hx - 1.4));
     cupboard.name = 'pantry';
     box(cupboard, 2.08, 0.084, 0.54, 0, 2.15, 0.284, M.timber);
