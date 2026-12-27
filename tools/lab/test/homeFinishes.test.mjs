@@ -1,15 +1,42 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FINISHES, CUSTOM, finishRGB, swatches } from '../../../src/furniture/data/joinery.ts';
+import { createCanvas, Path2D } from '@napi-rs/canvas';
+import { FINISHES, CUSTOM, finishRGB, isFrame, swatches, tintable } from '../../../src/furniture/data/joinery.ts';
+import { homePicture } from '../../../src/furniture/world/homePictures.ts';
 
-test('the room and sample tray have a colour for every labelled finish', () => {
+test('the room and sample tray have a colour for every labelled material', () => {
   for (const [key, labels] of Object.entries(FINISHES)) {
-    assert.equal(swatches[key].length, labels.length);
     assert.equal(new Set(labels).size, labels.length);
+    if (isFrame(key)) continue;
+    assert.equal(swatches[key].length, labels.length);
     for (const i of labels.keys()) {
       const rgb = finishRGB(key, i);
       assert.ok(Number.isInteger(rgb) && rgb >= 0 && rgb < CUSTOM);
     }
+  }
+});
+
+test('each frame has four distinct canvases and Valley always restores its original', () => {
+  const original = globalThis.Path2D;
+  globalThis.Path2D = Path2D;
+  try {
+    for (const frame of ['tableArt', 'deskArt', 'loftArt']) {
+      assert.ok(isFrame(frame));
+      assert.equal(tintable(frame), false);
+      assert.deepEqual(FINISHES[frame], ['Valley', 'Beacon', 'Citadel', 'Hart']);
+      const canvas = createCanvas(128, 128);
+      const context = canvas.getContext('2d');
+      const draw = index => {
+        homePicture(frame, index)(context, 128, 128);
+        return canvas.toDataURL();
+      };
+      const paintings = FINISHES[frame].map((_, index) => draw(index));
+      assert.equal(new Set(paintings).size, paintings.length);
+      assert.equal(draw(0), paintings[0]);
+    }
+  } finally {
+    if (original === undefined) delete globalThis.Path2D;
+    else globalThis.Path2D = original;
   }
 });
 

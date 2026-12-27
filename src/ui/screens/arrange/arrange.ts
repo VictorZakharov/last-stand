@@ -1,6 +1,8 @@
 // Undo and redo hold immutable drafts. Only Save writes the profile and publishes to guests.
 import { wasPressed } from '../../../core/input';
-import { CATALOGUE, designs, CUSTOM, finishRGB, FINISHES, TABLETOPS, isDesign, type Finish, type Orders } from '../../../furniture/data/joinery';
+import {
+  CATALOGUE, designs, CUSTOM, finishRGB, FINISHES, TABLETOPS, isDesign, isFrame, tintable, type Finish, type Orders,
+} from '../../../furniture/data/joinery';
 import { furnishing, furnitureIds, type FurnitureId, type Layout, type Placement } from '../../../furniture/data/furniture';
 import { inOwnHouseRoom, visiting } from '../../../game/home';
 import { checkDrop, fitsLoft, level, position, problem, settleRug } from '../../../furniture/game/furniture';
@@ -300,6 +302,8 @@ function samples(): void {
   tray.dataset.token = token;
   tray.replaceChildren();
   for (const k of keys) button(k).setAttribute('aria-pressed', String(key === k));
+  finishes().querySelector('.ar-frames')!.classList.toggle('hidden', !isFrame(key));
+  button('pictures').setAttribute('aria-pressed', String(isFrame(key)));
   const choose = (index: number) => {
     if (arranging() && index !== value) {
       commit({ ...layout(), palette: { ...layout().palette, [key]: index } }, null);
@@ -308,12 +312,18 @@ function samples(): void {
   };
   const add = (name: string, index: number, custom = false) => {
     const chip = document.createElement('button'), dot = document.createElement('span');
-    const hex = '#' + finishRGB(key, index).toString(16).padStart(6, '0');
+    const hex = isFrame(key) ? '' : '#' + finishRGB(key, index).toString(16).padStart(6, '0');
     chip.className = 'btn ar-chip';
     chip.setAttribute('aria-label', custom ? name + ' ' + hex : name);
     chip.setAttribute('aria-pressed', String(custom ? value >= CUSTOM : value === index));
-    dot.className = 'ar-swatch';
-    dot.dataset.hex = hex;
+    if (isFrame(key)) {
+      dot.className = 'ar-picture';
+      dot.dataset.frame = key;
+      dot.dataset.choice = String(index);
+    } else {
+      dot.className = 'ar-swatch';
+      dot.dataset.hex = hex;
+    }
     chip.append(dot, Object.assign(document.createElement('span'), { textContent: name }));
     chip.onclick = () => {
       if (!custom) return choose(index);
@@ -324,7 +334,7 @@ function samples(): void {
     };
     tray.append(chip);
   };
-  if (key !== 'stairs') add('Custom colour', value, true);
+  if (tintable(key)) add('Custom colour', value, true);
   FINISHES[key].forEach((name, i) => add(name, i));
 }
 
@@ -610,6 +620,11 @@ screen({
     button('load').onclick = () => planAction('load');
     title().oninput = () => { confirming = ''; };
     title().onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') title().blur(); };
+    button('pictures').onclick = () => {
+      if (drag || placing() || isFrame(surface)) return;
+      surface = upstairs() ? 'loftArt' : 'tableArt';
+      samples();
+    };
     for (const key of keys) button(key).onclick = () => {
       if (drag || placing()) return;
       surface = key;

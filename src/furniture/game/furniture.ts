@@ -1,5 +1,5 @@
 // The editor, save reader and visitor all judge the same floor plan, in metres.
-import { CUSTOM, FINISHES, TABLETOPS, CATALOGUE, birds, isDesign, type Finish } from '../data/joinery';
+import { CUSTOM, FINISHES, TABLETOPS, CATALOGUE, birds, isDesign, tintable, type Finish } from '../data/joinery';
 import { HERO_RADIUS } from '../../data/balance';
 import { furnishing, furnitureIds, STEP_TURN, type FurnitureId, type Layout, type Placement } from '../data/furniture';
 import { HOUSE_OBJECTS, insideOf, inScene, sceneBounds } from '../../data/houses';
@@ -442,7 +442,7 @@ export function readLayout(value: unknown, mode: 'recover' | 'exact' = 'recover'
     for (const key of Object.keys(FINISHES) as Finish[]) {
       const index = palette[key];
       if (index === undefined) continue;
-      const custom = key !== 'stairs' && index >= CUSTOM && index < CUSTOM * 2;
+      const custom = tintable(key) && index >= CUSTOM && index < CUSTOM * 2;
       if (!Number.isInteger(index) || (!custom && !FINISHES[key][index])) return null;
       result.palette[key] = index;
     }
