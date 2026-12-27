@@ -208,7 +208,6 @@ export function life(made: Built<LibraryBuilt>): ReturnType<import('../roomFinis
         // (and what he holds and wears only while he's up: shown for the warm-up's draw, hidden again by his rounds)
         held.visible = openHeld.visible = cloth.visible = true;
         studyShown();
-        for (const m of scholar?.parts ?? []) if (m.name.endsWith(' standing')) m.visible = true;
       };
     },
   };

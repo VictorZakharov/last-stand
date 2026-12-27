@@ -16,7 +16,7 @@ export default {
       kind: 'switch',
       help: 'his neck lifted out of his collar, his neck cut away over it, his skin torn at the nape, his head made small and his hat held up, each to be found (`--cost`: him hidden)',
     },
-    cost: { kind: 'switch', help: 'instead, what each costs: his triangles, his geometry, what he adds to his room\'s frame' },
+    cost: { kind: 'switch', help: 'instead, what each costs, Hollis too: his triangles and his geometry, shown and held, his pose a frame, what he adds to his room\'s frame' },
     chess: { kind: 'switch', help: 'instead, each at his chess board: he blinks there, and his head is drawn as finely as he\'s seen (`--canary`: his head left unstepped)' },
     slow: {
       kind: 'choice', choices: ['late', 'refused'], usage: 'how',

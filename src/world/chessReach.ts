@@ -3,7 +3,7 @@
 import { Node, Quat, Vec3 } from '../engine/api/index.ts';
 import { reachArm } from '../entities/models/rig';
 import { clampWrist } from '../entities/models/anatomy';
-import { poseHand, type Digit, type Hand } from '../entities/models/hands';
+import { poseHand, type Digit, type HandJoints } from '../entities/models/hands';
 import type { Kind } from '../chess/rules';
 import type { SeatSpot } from './seats';
 import { BOARD } from './chessTable';
@@ -14,7 +14,7 @@ const down = new Vec3(0, -1, 0), up = new Vec3(0, 1, 0);
 const tip = (d: Digit) => d.j[2].localToWorld(down.clone().multiplyScalar(d.len[2] - d.r * 0.45));
 
 // Limit the bend first, then keep forearm roll within the hand's natural range.
-function relaxed(elbow: Node, world: Quat, limit: number, hand: Hand) {
+function relaxed(elbow: Node, world: Quat, limit: number, hand: HandJoints) {
   const turn = elbow.getWorldQuaternion(new Quat()).invert().multiply(world);
   const direction = down.clone().applyQuaternion(turn);
   const angle = down.angleTo(direction);
@@ -56,7 +56,7 @@ function pinch(d: Digit, target: Vec3, weight: number, thumb: boolean) {
   base.quaternion.multiply(new Quat().slerp(new Quat().setFromUnitVectors(axis, local.normalize()), weight));
 }
 
-export function chessReach(spot: SeatSpot, hands: readonly Hand[], board: Vec3, npc = false, cross = false) {
+export function chessReach(spot: SeatSpot, hands: readonly HandJoints[], board: Vec3, npc = false, cross = false) {
   const forward = new Vec3(Math.sin(spot.yaw), 0, Math.cos(spot.yaw));
   const left = new Vec3(forward.z, 0, -forward.x);
   const seat = new Vec3(spot.x, 0, spot.z);
@@ -180,7 +180,7 @@ export function chessReach(spot: SeatSpot, hands: readonly Hand[], board: Vec3, 
     if (clearing) gripAt(hand === hands[0] ? hands[1] : hands[0], clearing.at, clearing.time, other, seatWeight);
     gripAt(hand, at, time, k, seatWeight);
   }
-  function gripAt(hand: Hand, at: Vec3, time: number, k: number, seatWeight: number) {
+  function gripAt(hand: HandJoints, at: Vec3, time: number, k: number, seatWeight: number) {
     const close = ease(Math.max(0, (time - 0.8) / 0.2));
     const wrist = hand.vis.parent!, elbow = wrist.parent!, shoulder = elbow.parent!, chest = shoulder.parent!;
     const far = at.clone().sub(seat).dot(forward);

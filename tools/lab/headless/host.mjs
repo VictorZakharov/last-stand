@@ -29,7 +29,9 @@ const noStyles = () => ({
 
 /**
  * The game's modules served to Node: `load('/src/...')` imports one (and what it imports) as the page would, once.
- * @typedef {{ load: (id: string) => Promise<any>, close: () => Promise<void> }} GameHost
+ * `PageWorker`: the page's `Worker`, for what is made in one where the host runs none (`seatFolk` in `stage.mjs`).
+ * @typedef {{ load: (id: string) => Promise<any>, PageWorker: new (...args: any[]) => object,
+ *   close: () => Promise<void> }} GameHost
  */
 
 /**
@@ -52,14 +54,16 @@ export async function gameHost(screen) {
     optimizeDeps: { noDiscovery: true, include: [] },
     plugins: [noStyles(), watchingNothing()],
   });
+  const environment = server.environments.ssr;
+  const PageWorker = webWorkerClass(ROOT, (payload) => environment.hot.handleInvoke(payload));
   if (screen.markup) {
     standInMarkup(await servedPage(server, ROOT));
-    const environment = server.environments.ssr;
-    globalThis.Worker = webWorkerClass(ROOT, (payload) => environment.hot.handleInvoke(payload));
+    globalThis.Worker = PageWorker;
   }
-  const runner = createServerModuleRunner(server.environments.ssr, { hmr: false });
+  const runner = createServerModuleRunner(environment, { hmr: false });
   return {
     load: (id) => runner.import(id),
+    PageWorker,
     close: async () => {
       await runner.close();
       await server.close();

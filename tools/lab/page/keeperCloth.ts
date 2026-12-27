@@ -3,10 +3,11 @@
 // table's, and how much of it the run's camera sees round his hand and arm; the rag's turn in his hand frame to frame
 // (it spun round in his fist as he finished wiping); the broom's bristles against the floor as he sweeps (touching it,
 // never into it) and as he carries it (never into it).
-import { Camera, Mesh, Node, Quat, Raycaster, Vec3 } from './sceneApi.ts';
+import { Camera, Mesh, Node, Quat, Vec3 } from './sceneApi.ts';
 import { G } from '../../../src/state';
 import { BAR, TABLES } from '../../../src/data/tavern';
 import type { Keeper } from '../../../src/entities/models/keeper';
+import { wornPoints } from './drawnClothes';
 
 /** the most the flat rag may stand off or sink into a top (m), and lie past its edge (m) */
 export const CLOTH_OFF_MOST = 0.006, CLOTH_PAST_MOST = 0.005;
@@ -22,6 +23,9 @@ export const BROOM_INTO_MOST = 0.006, BROOM_OFF_MOST = 0.01;
 const PAD = { x: 0.15, z: 0.11 };
 /** how often its seen share is read (frames), and its grid of points */
 const SEEN_EVERY = 10, GRID = [6, 5] as const;
+/** his hands and what he wears are in the way of a line of sight that passes this near a point of them (m), one in
+ *  so many of his clothes' points read: they stand some 2 cm apart so */
+const IN_THE_WAY = 0.012, CLOTHES_EVERY = 3;
 
 /** The worst of something, and where. */
 class Worst {
@@ -56,8 +60,6 @@ export class ClothAndBroom {
   private heldBefore = '';
   private handWas: Quat | null = null;
   private inHandWas: Quat | null = null;
-  private readonly ray = new Raycaster();
-  private readonly v = new Vec3();
 
   read(keeper: Keeper, room: Node, step: string, doing: string, broomSaid = ''): void {
     this.frame++;
@@ -80,7 +82,7 @@ export class ClothAndBroom {
       this.past.see(past, () => `a corner ${(past * 100).toFixed(1)} cm past the ${top.name}'s edge, ${doing}`);
     }
     if (this.frame % SEEN_EVERY) return;
-    const seen = seenShare(pad, keeper, this.ray, this.v);
+    const seen = seenShare(pad, keeper);
     this.seenSum += seen;
     this.seenReads++;
     this.unseen.see(1 - seen, () => `${(seen * 100).toFixed(0)}% of it seen past his hand and arm, ${doing}`);
@@ -172,19 +174,30 @@ function pastEdge(point: Vec3, top: Top): number {
   return Math.max(Math.abs(point.x - top.x) - top.hx!, Math.abs(point.z - top.z) - top.hz!);
 }
 
-/** the share of the rag's grid of points the camera sees, his own parts alone in the way */
-function seenShare(pad: Mesh, keeper: Keeper, ray: Raycaster, v: Vec3): number {
-  const camera = G.camera as Camera, from = camera.getWorldPosition(new Vec3());
+/** his hands' skin and his clothes as they're drawn now, as points (world) */
+function pointsOfHim({ worn }: Keeper): Vec3[] {
+  const hands = ([0, 1] as const).flatMap((arm) =>
+    worn.real!.body.skinOfHand(arm).flatMap(({ bone, at }) => at.map((point) => point.clone().applyMatrix4(bone.matrixWorld))));
+  return [...wornPoints(worn, CLOTHES_EVERY).map(({ at }) => at), ...hands];
+}
+
+/** the share of the rag's grid of points the camera sees, himself alone in the way */
+function seenShare(pad: Mesh, keeper: Keeper): number {
+  const from = (G.camera as Camera).getWorldPosition(new Vec3()), him = pointsOfHim(keeper);
+  const spot = new Vec3(), way = new Vec3(), off = new Vec3();
   let seen = 0, all = 0;
   for (let i = 0; i < GRID[0]; i++) {
     for (let k = 0; k < GRID[1]; k++) {
-      v.set((i / (GRID[0] - 1) - 0.5) * PAD.x * 1.8, 0.002, (k / (GRID[1] - 1) - 0.5) * PAD.z * 1.8);
-      pad.localToWorld(v);
-      const far = from.distanceTo(v);
-      ray.set(from, v.clone().sub(from).normalize());
-      ray.far = far - 0.01;
+      spot.set((i / (GRID[0] - 1) - 0.5) * PAD.x * 1.8, 0.002, (k / (GRID[1] - 1) - 0.5) * PAD.z * 1.8);
+      pad.localToWorld(spot);
+      const far = from.distanceTo(spot);
+      way.copy(spot).sub(from).divideScalar(far);
       all++;
-      if (!ray.intersectObjects(keeper.parts.filter((p) => p.visible), false).length) seen++;
+      const hidden = him.some((point) => {
+        const along = off.copy(point).sub(from).dot(way);
+        return along > 0 && along < far - IN_THE_WAY && off.lengthSq() - along * along < IN_THE_WAY * IN_THE_WAY;
+      });
+      if (!hidden) seen++;
     }
   }
   return seen / all;

@@ -3,8 +3,7 @@
 // a builder paints are the same pixels as in the browser. Nothing here draws the world: the engine does
 // (`engine.mjs`). Put in place before any of the game's modules is loaded (`host.mjs`).
 import { createCanvas, Image, ImageData, Path2D, DOMMatrix, DOMPoint, DOMRect } from '@napi-rs/canvas';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { fileFetch } from './fileFetch.mjs';
 import { UnseenElement, unseenElement } from './unseen.mjs';
 import { seededRandom } from '../node/seededRandom.mjs';
 
@@ -63,19 +62,6 @@ export function paintingCanvas(width = 300, height = 150) {
 
 /** What makes a canvas's WebGPU context, once the engine's host has set one up (`engine.mjs`): none before. */
 export const WEBGPU = { context: null };
-
-/** `fetch` as the page's, reading a file the module asks for by its own address (`file:`: the engine's wasm,
- *  fetched by its glue beside itself) off the disk; anything else as Node fetches it. */
-function fileFetch() {
-  const fetched = globalThis.fetch;
-  return (input, init) => {
-    const url = String(input instanceof Request ? input.url : input);
-    if (!url.startsWith('file:')) return fetched(input, init);
-    const bytes = readFileSync(fileURLToPath(url));
-    const type = url.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream';
-    return Promise.resolve(new Response(bytes, { headers: { 'content-type': type } }));
-  };
-}
 
 /** An element of the tag asked: a canvas that paints, or an unseen one. */
 const element = (tag) => (String(tag).toLowerCase() === 'canvas' ? paintingCanvas() : unseenElement(tag));

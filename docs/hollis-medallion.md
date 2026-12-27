@@ -9,7 +9,7 @@ The film runs for 26 seconds from **Take the medallion**. It ends on the artifac
 ## Character notes
 
 - His face through the scene is the one he always wears (`worn.scene()` in `entities/models/person/worn.ts`), shaped from the recording's sounds. His lids follow his eyes less there (`IN_A_SCENE`): he looks down at the lens, and handed his medallion over with his eyes all but shut. Aim the eyes from the final head pose after joint smoothing. Check the chuckle, eye contact on “Take it” and both pauses with `lab training --gift 10`, and film it with `--film --finest`.
-- `scholarVestments.ts` draws the librarian’s herringbone wool and the woven arches on his cuffs and hem. `coatTails` pairs the seated and standing cuts point for point, including the front seam. The seated mesh supplies UVs in both poses. Check `lab scholar --outfit` for the full silhouette, shirt, pin and seated collar and `lab training --gift 10` for the crown, neckcloth and cuffs during the handoff. Check the profile when changing the stock. Its band and the lapels turn back under the collar together to avoid a gap below the beard as the neck moves. The two halves of the page texture meet at the spine of the brooch. Seat the cover along the slope of the lapel to keep both edges above the velvet.
+- His clothes are his grown body's (`src/entities/models/person/AGENTS.md`). Check `lab training --gift 10` for the crown, neckcloth and cuffs during the handoff. The two halves of the page texture meet at the spine of the brooch. Seat the cover along the slope of the lapel to keep both edges above the velvet.
 
 ## Original voice prompt
 

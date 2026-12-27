@@ -1,43 +1,39 @@
 // Brother Hollis, the library's scholar (world/houses/library.ts seats him at his reading table; data/houses.ts `scholar` is
-// where he's talked to). An elderly librarian in a long ink-blue coat, a pleated stock and a watch chain,
-// with swept-back silver hair, a white moustache, bushy brows and round brass spectacles. Built on the heroes'
-// rig, head and hands. He reads in a loop that never snaps (`SCHOLAR_LOOP` long: every
+// where he's talked to). An elderly librarian in a long ink-blue coat, with swept-back silver hair, a white moustache,
+// bushy brows and round brass spectacles: his head and his body in its clothes are grown for him off the page (person/),
+// and he isn't shown till he has them. His rig and his hands' joints are the heroes' own, which that body follows; the
+// page he turns alone is made here. He reads in a loop that never snaps (`SCHOLAR_LOOP` long: every
 // motion in it is a whole number of turns of it, or a pulse that is still at both its ends): his eyes and head run along
 // each line and down the page, now and then he turns a page, strokes his beard, pushes his spectacles up or leans in to
 // look closer; he breathes all the while. A hero coming near is glanced up at, and while he's talked to he looks up and
 // holds the hero's eye, his reading slowed nearly to a stop.
 import {
-  Attribute, BackSide, CatmullRom3, DoubleSide, floats, FrontSide, Geometry, LitMaterial, Mat4, Material,
-  Maths, Mesh, Node, Quat, Vec2, Vec3,
+  Attribute, BackSide, FrontSide, Geometry, LitMaterial, Mat4, Material, Maths, Mesh, Node, Quat, Vec2, Vec3,
 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { createKit } from '../../core/materials';
-import { cloth as clothMaps, leather as leatherMaps, wool as woolMaps, pbrMaterialMaps } from '../../core/textures';
-import { coatChest, coatSkirt, onCoat } from './person/coat';
-import { edgesLaid, frontAt, type Rows } from './person/laid';
 import { buildHumanoid, reachArm, resetPose, type Joints } from './rig';
 import type { Seat } from './calmLegs';
-import { coatCloth, seatOf } from './coatCloth';
-import type { CoatShape, TrimLies } from './coatDrawn';
+import { seatOf } from './chairSeat';
 import { FolkGait } from './folkGait';
+import type { FootShape } from './ik';
 import { stripRig } from './shapes';
-import { handSkin, toGroup, type SkinTone } from './head';
+import { toGroup } from './head';
 import type { GrownHead } from './person/growing';
 import { headSpot } from './person/headSpot';
 import { Worn, type Staged } from './person/worn';
-import { vestment } from './scholarVestments';
-import { buildHand, bare, layOn, pinch, poseHand, type Board, type Hand } from './hands';
+import { jointsOf, layOn, pinch, poseHand, type Board, type HandJoints } from './hands';
 import { turnedPage, type BookShape } from './book';
 import { built } from './steps';
-import { clamp, damp, lerp, mulberry, smooth } from '../../util';
+import { clamp, damp, lerp, smooth } from '../../util';
 import { tunable } from '../../core/tuning';
 import type { SpeechPose } from '../../audio/hollis/poses';
 
 /** how long his reading loop is (s): the page turns, the beard, the spectacles and the lean all come round in it */
 export const SCHOLAR_LOOP = 64;
-/** the skin of his hands, fair, and where the front of his spectacles is on his head's joint (m), which his head is set by */
-const SKIN: SkinTone = [0.77, 0.575, 0.48];
+/** where the front of his spectacles is on his head's joint (m), which his head is set by */
 const SPECTACLES = new Vec3(0, 0.10937, 0.11149);
+/** how far his feet reach from the rig's ankles (m): the shoes his walk and his rounds were made on */
+const FEET: FootShape = { sole: 0.079909, toe: 0.175, heel: 0.05 };
 /** how long a line takes him to read (s): a whole number of lines in the loop, so it comes round on a line's start */
 const LINE = SCHOLAR_LOOP / 20;
 /** what happens when in the loop (s): a page turned (twice: the book looks the same after two), a pause looking up
@@ -95,18 +91,12 @@ const ON_THIGHS = tunable('scholarOnThighs', {
 /** how much of the rise his sat pose still has a share in (`act.sit` from 1 down to this) */
 const SEAT_BLEND = 0.62;
 /** a harness's planted faults (`lab scholar --canary`): his pose jumped from sat to standing, and not followed; his
- *  cowl's top opened out off his neck, as the old ring stood; his hands laid on his thighs a set way off the bone, his coat unread */
-export const scholarPlant = { noSeatBlend: false, cowlLoose: false, coatUnfelt: false };
+ *  hands laid on his thighs a set way off the bone, his coat unread */
+export const scholarPlant = { noSeatBlend: false, coatUnfelt: false };
 /** how fast his pose follows what it's set to each frame (1/s): on his feet, and sat (his fingers on the page he turns
  *  kept close); how long after he sits it's let go of (s); and the fastest a joint of him turns on his feet (rad/s:
  *  where one hold handed on to another, a hand turned 12 to 37 degrees in a frame). Set straight to it, each new beat
  *  of his rounds began with a jump: from play, "lagged, not smooth continuation" */
-/** how far his forearms' sleeves bunch back toward his elbows at most (m) and tip down from them (rad: hanging a little
- *  off the wrist, not round it), from how raised a forearm (its way's rise, 0 level) and over how much more, and how
- *  quickly they go (per s). Fitted, they only bunch: fallen back 6 cm and tipped 17 degrees as the wide bells did, a
- *  raised forearm came out of the side of its sleeve, from play: "the arm/hand is outside of sleeve". Tipped 5 degrees
- *  over the coat's measured, closer sleeves, the linen inside came out 1 cm through their tops; at 2 it stays 2 mm in) */
-const SLEEVE_FALL = { most: 0.02, tip: 0.035, from: 0, over: 0.25, ease: 6 };
 export const FOLLOW = { up: 14, settle: 0.8, most: Maths.degToRad(450), speeds: Maths.degToRad(15000) };
 /** how long a hand is drawn into a hold begun or changed, from where his pose's follow has it (s: from a pinch to flat fingers his thumb turns near half round, and over half a second it turned 10 degrees a frame) */
 export const HOLD_IN = 0.9;
@@ -198,7 +188,7 @@ export interface Scholar {
   loopAt: number;
   /** his walk's legs, and how many times his feet were set afresh (the lab reads both, as Bertram's) */
   readonly gait: FolkGait;
-  /** his meshes (the lab reads them: his sleeves against the table, his triangles) */
+  /** what is made for him here: the page he turns, front and back (the lab reads it) */
   readonly parts: Mesh[];
   /** the table he reads at, in his frame (`ScholarBook.table`) */
   readonly table: ScholarBook['table'];
@@ -206,7 +196,7 @@ export interface Scholar {
    *  reads the page against the blocks and his fingertips against what they rest on) */
   readonly book: ScholarBook;
   readonly page: Mesh;
-  readonly hands: Hand[];
+  readonly hands: HandJoints[];
   /** how far his right hand has the page he turns in hand now (0 to 1) */
   readonly holding: number;
   /** whether his loop is between its beats (no page being turned, no hand at his face): he gets up only then (from
@@ -227,119 +217,9 @@ const span = (t: number, a: number, b: number, rise: number): number =>
 /** where `t` is between a and b (0 to 1) */
 const along = (t: number, a: number, b: number): number => clamp((t - a) / (b - a), 0, 1);
 
-/** A surface of rows of points (each row the same count, its first and last points the same for a closed one): its
- *  faces wound out when each row runs the way the right hand's fingers curl round the rows' direction (bottom to
- *  top). uv: across each row by its length and down the rows by theirs (m), times `rep`. */
-function rowsSurface(rows: Vec3[][], rep = 1, include?: (column: number, row: number) => boolean): Geometry {
-  const n = rows[0].length, pos: number[] = [], uv: number[] = [], idx: number[] = [];
-  const down = new Array<number>(n).fill(0);
-  rows.forEach((row, j) => {
-    let across = 0;
-    row.forEach((p, i) => {
-      if (i > 0) across += p.distanceTo(row[i - 1]);
-      if (j > 0) down[i] += p.distanceTo(rows[j - 1][i]);
-      pos.push(p.x, p.y, p.z);
-      uv.push(across * rep, down[i] * rep);
-    });
-  });
-  for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i + 1 < n; i++) {
-    if (include && !include(i, j)) continue;
-    const a = j * n + i, b = a + 1, c = a + n, d = c + 1;
-    idx.push(a, b, c, b, d, c);
-  }
-  const g = new Geometry();
-  g.setAttribute('position', floats(pos, 3));
-  g.setAttribute('uv', floats(uv, 2));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
-}
-
-/** a superellipse's point at angle `a` (0 ahead, +x at a quarter turn), `w` across and `d` deep, its sides squared by `p` */
-function oval(a: number, w: number, d: number, p = 2.4): [number, number] {
-  const s = Math.sin(a), c = Math.cos(a);
-  return [w * Math.sign(s) * Math.abs(s) ** (2 / p), d * Math.sign(c) * Math.abs(c) ** (2 / p)];
-}
-
-/** A tube round a curve through `pts` (a cord, a rope), `r` thick. */
-const cord = (pts: Vec3[], r: number, closed = false, segs = 48) =>
-  shapes.tube(new CatmullRom3(pts, closed), segs, r, 6, closed);
-
-/** how a sleeve hangs: the way down from its arm as he rests (in its joint's frame, across the arm), how far it drops
- *  that way along the arm (m), and how far below the arm its cloth may come before it lies flat (m: on the table) */
-interface Hang { down: Vec3; droop: (y: number) => number; floor: (y: number) => number }
-/** a sleeve that hangs round its arm as it's cut, dropped nowhere */
-const HANG_FREE: Hang = { down: V(0, 0, -1), droop: () => 0, floor: () => Infinity };
-/** the sides of a lathe's segments, round */
-const SLEEVE_SIDES = 28;
-/** a sleeve's radius as a share of its round lathe's, at `y` down its joint and round it (`x` across the joint's frame,
- *  `z` ahead: each a share of the way round) */
-type ArmShape = (y: number, x: number, z: number) => number;
-const gauss = (x: number, at: number, wide: number): number => Math.exp(-(((x - at) / wide) ** 2));
-/** how deep the creases at the bend of the elbow are (a share of the radius), how many down it, and where along the
- *  upper sleeve they start (its share from the shoulder) */
-const CREASE = { deep: 0.07, rows: 4, from: 0.72 };
 /**
- * His upper sleeve shaped as the arm in it, the warrior's way (`warrior.ts` `armShape`): `t` down it from the shoulder
- * joint (0) to the elbow (1), `out` toward the outside of the arm and `fore` ahead (cosines): the deltoid's cap over
- * the outside, the biceps ahead and the triceps behind, narrowing above the elbow, the elbow's point behind, and the
- * cloth creased across the inside of the bend. A round tube with even folds read as a sausage, from play: "why his arms
- * are sausages, we fixed that for the warrior".
- */
-function upperArm(t: number, out: number, fore: number): number {
-  const delt = 0.05 * gauss(t, 0.18, 0.16) * Math.max(0, out);
-  const biceps = 0.04 * gauss(t, 0.48, 0.18) * Math.max(0, fore) ** 1.5, triceps = 0.04 * gauss(t, 0.4, 0.2) * Math.max(0, -fore) ** 1.5;
-  const above = -0.02 * gauss(t, 0.82, 0.1) * (0.6 + 0.4 * Math.abs(out)), point = 0.08 * gauss(t, 1, 0.06) * Math.max(0, -fore) ** 2;
-  const crease = -CREASE.deep * Math.max(0, fore) * Math.max(0, Math.sin((t - CREASE.from) / (1 - CREASE.from) * Math.PI * CREASE.rows)) * (t > CREASE.from ? 1 : 0);
-  return 1 + delt + biceps + triceps + above + point + crease;
-}
-/** his upper sleeve's lathe from the elbow (its foot, `y` down its shoulder joint) to over the shoulder (m) */
-const UPPER_SLEEVE = { foot: -0.33, top: 0.02 };
-/** His forearm's sleeve shaped as the arm in it: `t` from the elbow (0) to its cuff (1), `out` and `fore` as
- *  `upperArm`'s: the elbow's point behind, the forearm's muscle swelling over its outside and top below the elbow and
- *  narrowing to the wrist. (A wide bell from the elbow, a cone to 25 cm across, was the rest of the sausage.) */
-function foreArm(t: number, out: number, fore: number): number {
-  const point = 0.1 * gauss(t, 0.05, 0.08) * Math.max(0, -fore) ** 2;
-  const muscle = 0.03 * gauss(t, 0.3, 0.16) * (0.5 + 0.5 * Math.max(0, out));
-  return 1 + point + muscle;
-}
-/** his forearm's sleeve from its cuff to over the elbow ([radius, y down the elbow joint], m): the forearm's swell,
- *  narrowing to the wrist, and turned out a little into a cuff over the undersleeve's */
-/** how far under the arm a forearm's sleeve laid on his table may lie at least (m): its undersleeve's round at the wrist
- *  and its cloth's thickness */
-const UNDER_CLEAR = 0.033;
-const FORE_SLEEVE: [number, number][] = [[0.043, -0.25], [0.0465, -0.247], [0.0475, -0.205], [0.0465, -0.197],
-  [0.0505, -0.186], [0.0525, -0.16], [0.054, -0.13], [0.0555, -0.1], [0.0565, -0.065], [0.056, -0.02],
-  [0.052, 0.015], [0.036, 0.046], [0, 0.058]];
-
-/** A sleeve's piece on a joint (hanging along -y): a lathe through `profile` ([radius, y], bottom to top), folds round
- *  it, dropped by `hang` and laid flat where it would go further down than its floor (a wide bell on a forearm laid on
- *  the table lies along it, spread out at its sides: hung free, it went through the table). Its opening's ring too. */
-function sleeve(profile: [number, number][], hang: Hang, folds: number, seed: number, shape?: ArmShape): { geo: Geometry; rim: Vec3[] } {
-  const rng = mulberry(seed), ph = rng() * 6;
-  const g = shapes.lathe(profile.map(([r, y]) => new Vec2(r, y)), SLEEVE_SIDES);
-  const p = g.attributes.position, side = new Vec3().crossVectors(V(0, 1, 0), hang.down);
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(x, z), r = Math.hypot(x, z);
-    const fold = (1 + folds * Math.sin(a * 5 + ph + y * 9) * clamp(-y / 0.25, 0.25, 1)) * (shape ? shape(y, r > 1e-6 ? x / r : 0, r > 1e-6 ? z / r : 0) : 1);
-    const fx = Math.sin(a) * r * fold, fz = Math.cos(a) * r * fold;
-    // (its depth below the arm and its reach to the side, the way it hangs)
-    let d = fx * hang.down.x + fz * hang.down.z + hang.droop(y), w = fx * side.x + fz * side.z;
-    const floor = hang.floor(y);
-    if (d > floor) { const past = d - floor; d = floor + past * 0.12; w *= 1 + past * 4; }
-    p.setXYZ(i, hang.down.x * d + side.x * w, y, hang.down.z * d + side.z * w);
-  }
-  g.computeVertexNormals();
-  // (the profile's first point is its opening's, a lathe's columns a segment each)
-  const rim: Vec3[] = [];
-  for (let k = 0; k < SLEEVE_SIDES; k++) rim.push(new Vec3().fromBufferAttribute(p, k * profile.length));
-  return { geo: g, rim };
-}
-
-/**
- * Brother Hollis, built on `book`'s table, without his head: it's grown for him off the page (person/), and he isn't
- * shown till he has it. His hands are the heroes': build him once their worker has made them (`preloadHands`), or
- * they're sculpted here on the page.
+ * Brother Hollis, built on `book`'s table, without his head and his body: they're grown for him off the page (person/),
+ * and he isn't shown till he has them.
  */
 /** the book he was first built at (null till he is): his talk's portrait builds another of him on it
  *  (ui/guide/portraits.ts), his look the same as the library's */
@@ -354,34 +234,10 @@ export function buildScholar(book: ScholarBook): Scholar {
  *  0.9 s with the CPU 4 times slower and 2.7 s on a player's laptop, its loading screen still (#838). */
 export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undefined> {
   firstBook ??= book;
-  const kit = createKit(0xffc27a);
-  const tex = (maps: ReturnType<typeof woolMaps>, ns = 1) => {
-    const m = pbrMaterialMaps(maps, 1, ns);
-    return { map: m.map, normalMap: m.normalMap, roughnessMap: m.roughnessMap, normalScale: m.normalScale };
-  };
-  const cloth = (name: Parameters<typeof vestment>[0]) => kit.rim({
-    ...tex(woolMaps(), 0.8), map: vestment(name), roughness: 0.92, side: DoubleSide,
-  }, 0x8695ab, 0.22);
-  const habit = cloth('wool'), cuff = cloth('cuff'), cowl = cloth('collar');
-  const lining = kit.std({ color: 0x1c1f2d, roughness: 1, ...tex(clothMaps(), 0.8), side: DoubleSide });
-  yield;
-  const coat = cloth('coat');
-  const shoe = kit.std({ color: 0x422829, roughness: 0.65, ...tex(leatherMaps(), 1) });
-  const brass = kit.std({ color: 0xd5b677, metalness: 0.62, roughness: 0.39 });
-  const trim = kit.rim({ color: 0x1d2339, roughness: 0.88, ...tex(clothMaps(), 0.85), side: DoubleSide }, 0x71809f, 0.28);
-  yield;
-  // (his undershirt's linen, its sleeves to his wrists inside the habit's bells)
-  const linen = kit.rim({ color: 0xeadfce, roughness: 1, ...tex(clothMaps(), 0.6) }, 0xd8c8a8, 0.25);
-  yield;
-  const stock = kit.std({ map: vestment('stock'), roughness: 0.82, side: DoubleSide });
-  const lapel = cloth('lapel');
-  const garnet = kit.std({ color: 0x982037, roughness: 0.24, metalness: 0.23, side: DoubleSide });
-  const pages = kit.std({ map: vestment('pages'), roughness: 0.43, side: DoubleSide });
-  yield;
-
   // --- the rig, sat: hips on the seat, thighs ahead, shins down to the floor ---
   // (an old scholar's shoulders, where his own were measured: a hero's stood his sleeves 6 cm off his coat's sides)
-  const j: Joints = buildHumanoid({ skin: habit }, { shoulderW: 0.178, shoulderY: 0.31 });
+  // (its stand-in capsules stripped at once, in any material there is)
+  const j: Joints = buildHumanoid({ skin: book.prints[0].material as Material }, { shoulderW: 0.178, shoulderY: 0.31 });
   stripRig(j.root);
   // (each joint named, as a measure names what moved: `lab scholar`)
   for (const [name, o] of Object.entries(j)) if (o instanceof Node && !o.name) o.name = `scholar ${name}`;
@@ -401,14 +257,13 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
 
   const spot = headSpot(j.head, { front: SPECTACLES });
 
-  // --- the hands: the heroes' own, bare and old ---
-  const skin = handSkin(kit, SKIN);
-  skin.color.multiplyScalar(0.95);
-  const handL = buildHand(j.handL, 1, skin, skin, 1, skin), handR = buildHand(j.handR, -1, skin, skin, 1, skin);
-  bare(handL, true); bare(handR, true);
+  // --- his hands: their joints alone, his body's own bent as they are ---
+  const handL = jointsOf(j.handL, 1), handR = jointsOf(j.handR, -1);
+  const worn = new Worn({
+    who: 'hollis', root: j.root, head: j.head, spot, body: { joints: j, hands: [handL, handR], sole: FEET.sole },
+  });
   yield;
 
-  // --- the habit ---
   const parts: Mesh[] = [];
   const add = (geo: Geometry, mat: Material, on: Node, name: string, cast = true) => {
     const m = new Mesh(geo, mat);
@@ -418,17 +273,6 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
     parts.push(m);
     return m;
   };
-  const M = { habit, cuff, cowl, lining, shoe, coat, trim, brass, linen, stock, lapel, garnet, pages };
-  yield* dressBody(j, add, M);
-  yield;
-  const coatMoves = coatTails(j, add, M);
-  /** what of his habit is drawn blended between how it's cut sat and hanging (his sleeves, once dressed) */
-  const morphed: ((up: number) => void)[] = [];
-  const cowlMesh = parts.find((m) => m.name === 'scholar cowl')!;
-  const collar = Float32Array.from(cowlMesh.geometry.attributes.position.array as ArrayLike<number>);
-  const worn = new Worn({ who: 'hollis', root: j.root, chest: j.chest, neck: j.neck, head: j.head, spot, collar,
-    body: { joints: j, hands: [handL, handR], parts, keeps: /page/ } });
-  const cowlFollow = followNeck(j, cowlMesh);
 
   // --- the page he turns: the top page of the half on his right (-x), from the spine to its edge and along the whole
   // depth, shaped as the book is (models/book.ts); hidden but while it's turned, the print under it the same page ---
@@ -522,14 +366,6 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
   const chestLocal = (v: Vec3) => j.chest.worldToLocal(j.root.localToWorld(v));
 
   const act: ScholarAct = { sit: 1, walk: 0, look: null, handL: null, handR: null, reachL: 0, reachR: 0, grip: 0 };
-  /** his habit (its sleeves too, once dressed) as it sits at `sit` 1 and hangs at 0, between them the one morphed
-   *  into the other: what's drawn is the seated pieces, the standing ones their shapes alone (followed by his legs) */
-  const dressAs = (sit: number) => {
-    if (worn.dressed) return;
-    const up = 1 - smooth(clamp(sit, 0, 1));
-    for (const m of morphed) m(up);
-  };
-
   function update(dt: number, heroAt: Vec3 | null, talking: boolean, said = 0): void {
     if (act.sit < 1) {
       if (act.sit > 0) feelCoat(dt);
@@ -537,11 +373,9 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
       follow(dt, scholarPlant.noSeatBlend ? 0 : FOLLOW.up, 0, scholarPlant.noSeatBlend ? Infinity : FOLLOW.most, true);
       plantHands();
       holdAsDrawn(dt);
-      builtClothes(dt, true);
       satFor = 0;
       return;
     }
-    dressAs(1);
     legs();
     j.body.position.set(0, HIPS - P.hipY, 0);
     for (const o of [j.hips, j.spine, j.chest, j.body]) o.rotation.set(0, 0, 0);
@@ -564,46 +398,8 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
           clamp(Math.atan2(aim.x, Math.hypot(aim.y, aim.z)), -0.46, 0.46), 0);
       }
     }
-    builtClothes(dt, false);
-  }
-  /** The clothes he was built with, moved as he moves (`up`: off his chair): never seen once he wears his own body. */
-  function builtClothes(dt: number, up: boolean): void {
-    if (worn.dressed) return;
-    coatMoves(act.sit, dt, act.chair ?? null);
-    cowlFollow();
-    sleevesFall(dt, up);
   }
   let satFor = 0;
-  /** his bells (each with its lining and its cuff's cord) on each forearm, and how far each has fallen back: found
-   *  as he's first posed dressed (his sleeves are made after his pose is) */
-  let bellsOn: { elbow: Node; meshes: Mesh[]; fallen: number }[] | null = null;
-  const forearm = new Vec3(), down = new Vec3(), wristWay = new Vec3(), tipped = new Vec3();
-  const sleeveInv = new Mat4(), hangs = new Quat();
-  /** His wide sleeves fallen back down his forearms as he raises them (toward his elbows, eased): rigid round his
-   *  wrists, a bell's rim and its gold cord stood through the open book he held up to read, a tube across its pages,
-   *  from play ("fingers go through the book"). */
-  function sleevesFall(dt: number, up: boolean): void {
-    if (!bellsOn || bellsOn.some((b) => !b.meshes.length)) {
-      bellsOn = [j.elbowL, j.elbowR].map((elbow) => ({
-        elbow, meshes: parts.filter((m) => m.parent === elbow && /^scholar (bell|lining|trim cuff)( standing)?$/.test(m.name)), fallen: 0,
-      }));
-    }
-    j.root.updateMatrixWorld(true);
-    for (const b of bellsOn) {
-      // (how far his hand is above his elbow: its forearm's way, up)
-      const raised = forearm.set(0, -1, 0).transformDirection(b.elbow.matrixWorld).y;
-      // (only while he's up: sat, they lie on his table, and his hand to his beard tipped them down through it)
-      const want = up ? SLEEVE_FALL.most * smooth(clamp((raised - SLEEVE_FALL.from) / SLEEVE_FALL.over, 0, 1)) : 0;
-      b.fallen = dt > 0 ? damp(b.fallen, want, SLEEVE_FALL.ease, dt) : want;
-      // (its wrist's end tipped toward the floor, in the forearm's frame)
-      const share = b.fallen / SLEEVE_FALL.most, tip = SLEEVE_FALL.tip * share;
-      down.set(0, -1, 0).transformDirection(sleeveInv.copy(b.elbow.matrixWorld).invert());
-      down.y = 0;
-      if (down.lengthSq() > 1e-6) down.normalize();
-      hangs.setFromUnitVectors(wristWay.set(0, -1, 0), tipped.set(0, -Math.cos(tip), 0).addScaledVector(down, Math.sin(tip)));
-      for (const m of b.meshes) { m.position.y = b.fallen; m.quaternion.copy(hangs); }
-    }
-  }
 
   // --- his pose followed: each joint (his fingers' too) turned a share of the way to where this frame set it ---
   const followed: Node[] = [];
@@ -747,7 +543,7 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
 
   let grip = 0;
   /** his legs: the heroes' walk, as every folk figure's (folkGait.ts) */
-  const gait = new FolkGait(j, CALM);
+  const gait = new FolkGait(j, FEET, CALM);
   const handAt = new Vec3(), lookAt = new Vec3(), hang = new Vec3();
   const aimFingers = new Vec3(), aimPalm = new Vec3();
   /**
@@ -771,7 +567,6 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
     nodding += dt;
     glanceAt(dt, heroAt, talking);
     const sit = clamp(act.sit, 0, 1);
-    dressAs(sit);
     resetPose(j);
     // --- the legs, from sat to straight; the body rising over them, leant forward as a man gets up ---
     for (const [thigh, knee, ankle, sd] of [[j.thighL, j.kneeL, j.ankleL, 1], [j.thighR, j.kneeR, j.ankleR, -1]] as const) {
@@ -965,22 +760,18 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
   };
   /** the same as last felt, which that follows: eased once, a fold come under his palm turned his wrist 700°/s at once */
   const clothFelt = { 1: { ...clothUnder[1] }, [-1]: { ...clothUnder[-1] } } as typeof clothUnder;
-  const coatMesh = parts.find((m) => m.name === 'scholar skirt')!;
-  /** Where his coat lies under each hand on his thighs, read as he and it were last drawn, and eased: the one he's seen in
-   *  (the coat he was built with is hidden under his own and stands still: read, it jerked his hands, and with none read
-   *  his left was in his coat to the cuff as he pushed himself up). */
+  /** Where his coat lies under each hand on his thighs, read as he and it were last drawn, and eased (with none read, his
+   *  left was in his coat to the cuff as he pushed himself up). */
   const feelCoat = (dt: number): void => {
-    if (scholarPlant.coatUnfelt) {
+    const coat = worn.real?.body;
+    if (!coat || scholarPlant.coatUnfelt) {
       for (const under of [clothUnder[1], clothUnder[-1]]) Object.assign(under, { off: ON_THIGHS.off, slope: 0 });
       return;
     }
-    const own = worn.real?.body, toCloth = new Mat4();
-    if (!own) toCloth.copy(j.hips.matrixWorld).invert().multiply(j.root.matrixWorld);
-    const points = own ? own.overLap() : coatMesh.geometry.attributes.position.array as Float32Array;
+    const points = coat.overLap();
     for (const sd of [1, -1]) {
       const { hip, down, out, at } = thighLine(sd, act.sit);
-      const from = hip.addScaledVector(V(sd, 0, 0), ON_THIGHS.out).applyMatrix4(toCloth);
-      const along = down.clone().transformDirection(toCloth), off = out.clone().transformDirection(toCloth);
+      const from = hip.addScaledVector(V(sd, 0, 0), ON_THIGHS.out), along = down, off = out;
       const across = new Vec3().crossVectors(along, off), farthest = [0, 0, 0];
       for (let i = 0; i < points.length; i += 3) {
         tmp.set(points[i], points[i + 1], points[i + 2]).sub(from);
@@ -1232,41 +1023,14 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
    *  does anything else, only then */
   let calm = true;
 
-  // (the sleeves' bells shaped as his forearms lie at rest, on the table: down from each, in its own frame)
+  // (posed at his table once, on his feet, and at his table again, his feet set under him)
   loop = 5;
   update(0, null, false);
   yield;
-  const downFrom = (elbow: Node) => {
-    const d = V(0, -1, 0).applyQuaternion(elbow.getWorldQuaternion(new Quat()).invert());
-    d.y = 0;
-    return d.lengthSq() > 1e-4 ? d.normalize() : V(0, 0, -1);
-  };
-  let dressed = parts.length;
-  dressBells(j, add, M, { L: downFrom(j.shoulderL), R: downFrom(j.shoulderR) }, { L: downFrom(j.elbowL), R: downFrom(j.elbowR) });
-  // (the sleeves as they lie on the table, shown while he's sat; his undershirt's sleeves, free of the pose, always)
-  const satSleeves = parts.slice(dressed).filter((m) => m.name !== 'scholar undersleeve');
-  // (and as they hang from his arms at his sides, shown while he's up: named apart, as `lab scholar` reads his sat
-  // sleeves against his table)
   act.sit = 0;
   standing(0, null, false, 0);
-  dressed = parts.length;
-  dressBells(j, add, M, { L: downFrom(j.shoulderL), R: downFrom(j.shoulderR) }, { L: downFrom(j.elbowL), R: downFrom(j.elbowR) }, false);
-  const upSleeves: Mesh[] = [];
-  for (const m of parts.slice(dressed)) {
-    if (m.name === 'scholar undersleeve') {
-      m.removeFromParent();
-      m.geometry.dispose();
-      parts.splice(parts.indexOf(m), 1);
-      continue;
-    }
-    m.name += ' standing';
-    upSleeves.push(m);
-  }
-  // (each sat sleeve's piece morphed into its hanging one: made by the same rings, in the same order)
-  morphed.push(...satSleeves.map((m, i) => morphInto(m, upSleeves[i])));
   act.sit = 1;
   gait.place();
-  dressAs(1);
   yield;
   loop = 7;
   update(0, null, false);
@@ -1290,610 +1054,11 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
       update(dt, heroAt, talking, said);
       // (the chair itself, as he comes down onto it: guessed under him, it was 30 cm ahead of the real one as he backed
       // into it, came up in his coat's tails and threw them past his hip in spikes)
-      if (worn.dressed) worn.satOn = seatOf(act.chair ?? null, j.root.getWorldPosition(tmp));
+      worn.satOn = seatOf(act.chair ?? null, j.root.getWorldPosition(tmp));
       worn.frame(dt);
     },
     get loopAt() { return loop; },
     set loopAt(v: number) { loop = ((v % SCHOLAR_LOOP) + SCHOLAR_LOOP) % SCHOLAR_LOOP; },
     parts,
   };
-}
-
-interface BodyMats {
-  habit: Material; cuff: Material; cowl: Material; lining: Material;
-  shoe: Material; coat: Material; trim: Material; brass: Material; linen: Material;
-  stock: Material; lapel: Material; garnet: Material; pages: Material;
-}
-type Add = (g: Geometry, m: Material, on: Node, name: string, cast?: boolean) => Mesh;
-
-/** A strip's surface (`rowsSurface`'s winding) with uvs of its own: across each row 0 to repeats, down the rows `v0` to `v1`
- *  (a share of one texture several strips take their parts of). */
-function strip(rows: Vec3[][], v0: number, v1: number, repeats = 1): Geometry {
-  const g = rowsSurface(rows), uv = g.attributes.uv, n = rows[0].length;
-  for (let j = 0; j < rows.length; j++) for (let i = 0; i < n; i++) uv.setXY(j * n + i, repeats * i / (n - 1), lerp(v0, v1, j / (rows.length - 1)));
-  return g;
-}
-
-/** his cowl (his chest's frame): its rows up it and points round, how much lower its front falls, how far its top is set
- *  back with his neck, and from where up it follows his neck (a share of the way up it) */
-const COWL = { rows: 14, round: 36, dip: 0.018, back: -0.012, follows: 0.3 };
-/** the hood's bag down his back: where up the cowl its top is (below where the cowl follows his neck: it stays on its
- *  foot), how far down his chest its point comes (m), how far round his back it reaches at its top and at its point
- *  (rad either side), how far it swells out at its fullest, how far off what it lies on its edges are (m), its rows and
- *  columns */
-export const HOOD = { from: 0.2, to: 0.02, wide: 1.25, point: 0.12, deep: 0.05, off: 0.004, rows: 14, round: 16 };
-/** His chest's surface at height `y` (its rows: y, across, deep, folds), as a back the hood lies on: across and deep,
- *  blended into the cowl's foot (`foot`: across, deep, height) above the chest's shoulders. */
-function backAt(rows: readonly [number, number, number, number][], y: number, foot: [number, number, number]): [number, number] {
-  let k = 0;
-  while (k < rows.length - 2 && rows[k + 1][0] < y) k++;
-  const [y0, w0, d0] = rows[k], [y1, w1, d1] = rows[k + 1], u = clamp((y - y0) / (y1 - y0), 0, 1);
-  // (the chest's back pushed out by the cowl's foot over it, where the cowl sits on his shoulders)
-  const up = smooth(clamp((y - (foot[2] - 0.05)) / 0.05, 0, 1));
-  return [lerp(lerp(w0, w1, u), foot[0], up), lerp(lerp(d0, d1, u), foot[1], up)];
-}
-/** The cowl at `t` of the way up it: across, deep, its height (his chest's frame). On his shoulders a hair inside the
- *  habit's own (its edge hidden in it), up and out in a rolled fold, and in over the fold to close round his neck 1.2 cm
- *  off it (his neck 6.6 cm round at its foot, 5.4 at its top, its joint 25 cm up his chest). */
-/** A point of the cowl `t` of the way up it, `a` round it (0 its front): lower in front, where it falls open over the
- *  chest; set back as his neck is; a fold's ripple round it. */
-function cowlPoint(t: number, a: number): Vec3 {
-  const [w, d, y] = cowlAt(t), [x, z] = oval(a, w, d, lerp(2.4, 2, t));
-  const front = Math.max(0, Math.cos(a)) ** 2, ripple = 1 + 0.03 * Math.sin(a * 6 + 0.8) * Math.sin(Math.PI * t);
-  // The collar rolls at the sides and back, but lies flat under the shirt front.
-  const inset = 0.036 * front * smooth(clamp((0.68 - t) / 0.24, 0, 1)) * smooth(clamp(t / 0.38, 0, 1));
-  return V(x * ripple, y - COWL.dip * front * smooth(t), z * ripple - inset + lerp(0, COWL.back, smooth(t)));
-}
-
-function cowlAt(t: number): [number, number, number] {
-  const keys: [number, number, number, number][] = [
-    // t, across, deep, height
-    [0, 0.142, 0.1, 0.214], [0.22, 0.132, 0.112, 0.234], [0.45, 0.116, 0.113, 0.262], [0.66, 0.098, 0.101, 0.288],
-    [0.84, 0.084, 0.086, 0.312], [1, 0.076, 0.073, 0.33],
-  ];
-  let k = 0;
-  while (k < keys.length - 2 && keys[k + 1][0] < t) k++;
-  const [t0, w0, d0, y0] = keys[k], [t1, w1, d1, y1] = keys[k + 1], u = smooth(clamp((t - t0) / (t1 - t0), 0, 1));
-  return [lerp(w0, w1, u), lerp(d0, d1, u), lerp(y0, y1, u)];
-}
-
-/** His cowl's top following his neck: each point from where it hangs on his chest towards where his neck carries it,
- *  by how far up the cowl it is (`COWL.follows` and up), as his neck bows and turns. Rigid on his chest, his neck came out
- *  of it as he bowed over his book. Returns what does it, a frame. */
-function followNeck(j: Joints, cowl: Mesh): () => void {
-  const p = cowl.geometry.attributes.position as Attribute, base = Float32Array.from(p.array as ArrayLike<number>);
-  const top = Math.max(...Array.from({ length: p.count }, (_, v) => base[v * 3 + 1])), foot = Math.min(...Array.from({ length: p.count }, (_, v) => base[v * 3 + 1]));
-  const share = Float32Array.from({ length: p.count }, (_, v) => smooth(clamp(((base[v * 3 + 1] - foot) / (top - foot) - COWL.follows) / (1 - COWL.follows), 0, 1)));
-  j.neck.updateMatrix();
-  const rest = j.neck.matrix.clone().invert(), move = new Mat4(), at = new Vec3(), carried = new Vec3();
-  cowl.frustumCulled = false;
-  return () => {
-    j.neck.updateMatrix();
-    move.multiplyMatrices(j.neck.matrix, rest);
-    const arr = p.array as Float32Array;
-    for (let v = 0; v < p.count; v++) {
-      at.set(base[v * 3], base[v * 3 + 1], base[v * 3 + 2]);
-      if (scholarPlant.cowlLoose) { at.x *= 1 + 0.7 * share[v]; at.z *= 1 + 0.7 * share[v]; }
-      if (share[v] > 0) at.lerp(carried.copy(at).applyMatrix4(move), share[v]);
-      arr[v * 3] = at.x; arr[v * 3 + 1] = at.y; arr[v * 3 + 2] = at.z;
-    }
-    p.needsUpdate = true;
-    cowl.geometry.computeVertexNormals();
-  };
-}
-
-/** his shirt front's cuts, from its foot up: height, its inside edge, its depth, his lapel's width */
-const SHIRT_CUTS: readonly (readonly [number, number, number, number])[] = [
-  [-0.109, 0.005, 0.139, 0.012], [-0.015, 0.027, 0.14, 0.033], [0.074, 0.044, 0.139, 0.044],
-  [0.14, 0.057, 0.133, 0.072], [0.19, 0.07, 0.122, 0.079], [0.199, 0.071, 0.12, 0.044],
-  [0.237, 0.067, 0.112, 0.047], [0.274, 0.048, 0.086, 0.016],
-];
-/** where his shirt front is brought in onto him: how far across and from what height to what (m), read every `step`,
- *  and how far off him it lies */
-const SHIRT_LIES = { across: 0.16, from: 0.07, to: 0.28, step: 0.01, off: 0.004 };
-
-/** How far in a place of his shirt front goes, across and up it, to lie on `under` (his chest and his collar): its cuts
- *  were drawn for a deeper chest than his measured one, and stood 15 to 35 mm off it, a board with daylight beside it. */
-function shirtIn(under: readonly Rows[]): (x: number, y: number) => number {
-  const { across, from, to, step, off } = SHIRT_LIES;
-  const [wide, high] = [Math.round(across / step), Math.round((to - from) / step)];
-  const gaps = Array.from({ length: high + 1 }, (_, up) => Array.from({ length: wide + 1 }, (_, out) => {
-    const [x, y] = [out * step, from + up * step];
-    let cut = 0;
-    while (cut < SHIRT_CUTS.length - 2 && SHIRT_CUTS[cut + 1][0] < y) cut++;
-    const share = clamp((y - SHIRT_CUTS[cut][0]) / (SHIRT_CUTS[cut + 1][0] - SHIRT_CUTS[cut][0]), 0, 1);
-    const [inside, depth, lapel] = [1, 2, 3].map((k) => lerp(SHIRT_CUTS[cut][k], SHIRT_CUTS[cut + 1][k], share));
-    const front = frontAt(under, x, y);
-    if (front === null) return 0;
-    const turned = clamp((x - inside) / lapel, 0, 1);
-    return Math.max(0, depth - 0.28 * lapel * turned * turned - front - off) * smooth(clamp(up / 4, 0, 1));
-  }));
-  const round = (grid: number[][], up: number, out: number, far: number): number[] => {
-    const near: number[] = [];
-    for (let k = -far; k <= far; k++) for (let side = -1; side <= 1; side++) {
-      near.push(grid[clamp(up + k, 0, high)][clamp(Math.abs(out + side), 0, wide)]);
-    }
-    return near;
-  };
-  // (over the highest of what lies round it, then eased: his collar's foot came through the linen as a dark band)
-  const over = gaps.map((row, up) => row.map((_, out) => Math.min(...round(gaps, up, out, 2))));
-  const eased = over.map((row, up) => row.map((_, out) => round(over, up, out, 1).reduce((sum, gap) => sum + gap, 0) / 9));
-  return (x, y) => {
-    const [out, up] = [clamp(Math.abs(x) / step, 0, wide - 1e-6), clamp((y - from) / step, 0, high - 1e-6)];
-    const [k, row] = [Math.floor(out), Math.floor(up)];
-    return lerp(lerp(eased[row][k], eased[row][k + 1], out - k), lerp(eased[row + 1][k], eased[row + 1][k + 1], out - k), up - row);
-  };
-}
-
-/** The open book on his left lapel. Shape both leaves about the gutter
- * in millimetres, then lay the whole brooch on the slope of the facing. */
-function bookPin(j: Joints, add: Add, M: BodyMats, gold: Geometry[], red: Geometry[], inward: number): void {
-  const at = (x: number, y: number, z: number) =>
-    V(0.102 + x * 0.001, 0.144 + y * 0.001, 0.143 - inward + (z - 0.23 * x - 0.19 * y) * 0.001);
-  const leaf = (u: number, v: number, w: number, h: number, lift: number) => {
-    const d = Math.abs(u);
-    return at(w * u, v * h + 4 * Math.sin(d * 2.3) - 3, lift + 3.6 * Math.sin(d * 2.85));
-  };
-  const sheet = (w: number, h: number, lift: number) => [-1, 1].map(v =>
-    Array.from({ length: 21 }, (_, i) => leaf(i / 10 - 1, v, w, h, lift)));
-  const cover = sheet(32, 21, 0), paper = sheet(28, 17, 3.6);
-  // The covers and the edges of the page block have thickness in profile.
-  const base = sheet(28, 17, 0.3);
-  const boards = [rowsSurface(cover)];
-  const beneath = sheet(32, 21, -2);
-  for (const k of [0, 1]) {
-    boards.push(rowsSurface([beneath[k], cover[k]]));
-    gold.push(cord(cover[k], 0.00135, false, 28));
-    gold.push(rowsSurface(k === 0 ? [base[k], paper[k]] : [paper[k], base[k]]));
-  }
-  for (const i of [0, 20]) {
-    boards.push(rowsSurface([[beneath[0][i], beneath[1][i]], [cover[0][i], cover[1][i]]]));
-    gold.push(cord([cover[0][i], cover[1][i]], 0.00135, false, 4));
-    const side = i === 0 ? -1 : 1;
-    const foreEdge = [[base[0][i], base[1][i]], [paper[0][i], paper[1][i]]];
-    gold.push(rowsSurface(side > 0 ? foreEdge : foreEdge.reverse()));
-    for (const v of [-1, 1]) {
-      const corner = cover[v < 0 ? 0 : 1][i];
-      gold.push(shapes.sphere(0.0022, 8, 5).translate(corner.x, corner.y, corner.z));
-    }
-    for (const z of [1, 2.9]) {
-      const line = [-1, 1].map(v => leaf(side, v, 28, 17, z));
-      gold.push(cord(line, 0.0008, false, 4));
-    }
-  }
-  red.push(...boards);
-  const bookmark = [[at(5, -33, 3), at(8, -29, 3), at(12, -32, 3)],
-    [at(4, -21, 6), at(7, -21, 6), at(11, -21, 6)],
-    [at(2, -12, 4), at(5, -12, 4), at(9, -12, 4)]];
-  red.push(rowsSurface(bookmark));
-  add(strip(paper, 0, 1), M.pages, j.chest, 'illuminated book pin', false);
-}
-
-/** His coat on the rig. Fit the sleeves after he rests his elbows on the table. */
-function* dressBody(j: Joints, add: Add, M: BodyMats): Generator<void, void, undefined> {
-  const N = 48, K = 24;
-  /** his trunk's coat as it was measured, `inset` in from it (m), from its waist to a share `top` of the way up it */
-  const trunk = (inset: number, top: number, lift: number, rows: number): Vec3[][] => (
-    Array.from({ length: rows + 1 }, (_, k) => Array.from({ length: N + 1 }, (_, i) => {
-      const round = i <= N / 2 ? (2 * i) / N : (2 * i) / N - 2;
-      const at = coatChest(top * (k / rows), round, new Vec3());
-      const kept = 1 - inset / Math.max(Math.hypot(at.x, at.z), 0.02);
-      return at.set(at.x * kept, at.y + lift, at.z * kept);
-    }))
-  );
-  // --- the chest: from the waist up over the shoulders to the neck ---
-  const chest = trunk(0, 1, 0, K);
-  /** its rows as a back the hood lies on: height, across, deep */
-  const chestRows = chest.map((row): [number, number, number, number] => (
-    [row[N / 2].y, Math.max(...row.map((point) => point.x)), -row[N / 2].z, 0]
-  ));
-  add(strip(chest, 0, 1, 7), M.habit, j.chest, 'chest');
-  /** his cowl's rows, drawn below and lain on by his shirt front and his hood */
-  const collar = Array.from({ length: COWL.rows + 1 }, (_, k) => (
-    Array.from({ length: COWL.round + 1 }, (_, i) => cowlPoint(k / COWL.rows, (i / COWL.round) * Math.PI * 2))
-  ));
-  yield;
-  // --- the waist: from the seat up into the chest's ---
-  // (under the chest's own and the skirt's: what shows between them as he bends)
-  const waist = trunk(0.005, 0.5, 0.225, 8);
-  waist.unshift(waist[0].map((point) => V(point.x * 1.08, point.y - 0.09, point.z * 1.12)));
-  add(strip(waist, 0, 0.4, 7), M.habit, j.spine, 'waist');
-  yield;
-  // A narrow velvet facing runs down each side of a pleated linen stock.
-  // The book pin sits on the left lapel, where it shows above his desk.
-  {
-    const buttons: Geometry[] = [], red: Geometry[] = [], pleats: Geometry[] = [];
-    const lies = shirtIn([chest, collar]);
-    /** a row of the shirt front brought in onto him */
-    const laid = (row: Vec3[]): Vec3[] => row.map((point) => point.setZ(point.z - lies(point.x, point.y)));
-    const stock = SHIRT_CUTS.filter((_, i) => i !== 5).map(([y, x, z]) => {
-      const row: Vec3[] = [];
-      for (let k = -8; k <= 8; k++) {
-        // Curve the shirt around the breast and tuck its edges under the facings.
-        const u = k / 8, crown = y < 0 ? 0.003 : 0.006;
-        row.push(V((x + 0.004) * u, y - 0.005 * (1 - u * u), z - 0.001
-          + (crown + 0.0015 * Math.cos(k * Math.PI)) * (1 - u * u)));
-      }
-      return laid(row);
-    });
-    add(rowsSurface(stock.slice(0, 3), 3), M.cowl, j.chest, 'coat inset');
-    add(strip(stock.slice(2, -1), 0.16, 1), M.stock, j.chest, 'pleated stock');
-    // The knot gathers two panels of linen. Fan out the
-    // pleats lower down and carry the woven border over the relief.
-    const tails: Geometry[] = [];
-    for (const side of [-1, 1]) {
-      const rows: Vec3[][] = [];
-      for (let k = 0; k <= 12; k++) {
-        const t = k / 12, row: Vec3[] = [];
-        for (let i = 0; i <= 24; i++) {
-          const u = i / 24;
-          const x = side * lerp(0.043 * u, 0.017 * u, t);
-          const crease = Math.cos(u * 6 * Math.PI + 0.5 * t);
-          const y = lerp(0.06 + 0.019 * u + 0.002 * crease, 0.162, t);
-          const z = 0.147 + 0.002 * (1 - u) - 0.004 * t + 0.002 * crease + 0.001 * Math.sin(Math.PI * t);
-          row.push(V(x, y, z));
-        }
-        rows.push(laid(side < 0 ? row.reverse() : row));
-      }
-      tails.push(strip(rows, 0, 1));
-    }
-    // Turn the band back into the neckline. Its sides disappear under the lapels.
-    const band: Vec3[][] = [];
-    for (let k = 0; k <= 14; k++) {
-      const row: Vec3[] = [], t = k / 14;
-      for (let i = -18; i <= 18; i++) {
-        const u = i / 18;
-        const y = 0.192 + 0.07 * t + 0.004 * u * u;
-        const depth = 0.137 - 0.025 * t - 0.016 * t * t;
-        row.push(V(u * (0.074 - 0.026 * t * t), y,
-          depth - 0.017 * u * u + 0.0015 * Math.sin(5 * Math.PI * t + u)));
-      }
-      band.push(laid(row));
-    }
-    tails.push(strip(band, 0, 1));
-    add(mergeAll(tails), M.stock, j.chest, 'embroidered linen', false);
-    const knot = add(shapes.sphere(1, 18, 10).scale(0.026, 0.022, 0.011), M.linen, j.chest, 'cravat');
-    const knotIn = lies(0, 0.161);
-    knot.position.set(0, 0.161, 0.144 - knotIn);
-    red.push(shapes.sphere(0.011, 12, 8).scale(0.82, 1, 0.6).translate(0, 0.16, 0.155 - knotIn));
-    for (const [r, z] of [[0.012, 0.155], [0.016, 0.153]]) {
-      buttons.push(shapes.torus(r, 0.0016, 6, 24).scale(0.82, 1, 1).translate(0, 0.16, z - knotIn));
-    }
-    for (let i = 0; i < 12; i++) {
-      const a = i * Math.PI / 6;
-      buttons.push(shapes.sphere(0.0021, 7, 4).translate(0.0115 * Math.cos(a), 0.16 + 0.014 * Math.sin(a), 0.155 - knotIn));
-    }
-    yield;
-    for (let i = 0; i < 3; i++) {
-      buttons.push(shapes.sphere(0.0048, 10, 6).translate(0, 0.04 - 0.041 * i, 0.148 - i * 0.002));
-    }
-    for (const side of [-1, 1]) {
-      const fold = SHIRT_CUTS.map(([y, x, z, w]) => {
-        const row: Vec3[] = [];
-        for (let i = 0; i <= 5; i++) {
-          const u = i / 5;
-          row.push(V(side * (x + w * u), y - 0.007 * u, z + 0.005 + 0.007 * Math.sin(Math.PI * u) - 0.28 * w * u * u));
-        }
-        return laid(row);
-      });
-      if (side < 0) for (const row of fold) row.reverse();
-      const facing = strip(fold, 0, 1), uv = facing.attributes.uv;
-      // Space stitches by distance down the edge, including the lapel notch.
-      const length = [0], edge = side < 0 ? 5 : 0;
-      for (let i = 1; i < fold.length; i++) length.push(length[i - 1] + fold[i][edge].distanceTo(fold[i - 1][edge]));
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, side < 0 ? 1 - uv.getX(i) : uv.getX(i),
-        length[Math.floor(i / fold[0].length)] / length[length.length - 1]);
-      add(facing, M.lapel, j.chest, 'lapel');
-      for (let i = 0; i < 4; i++) {
-        const { x, y, z } = onCoat(side * (0.064 + 0.013 * i), -0.078 + i * 0.053, 0.003, new Vec3());
-        buttons.push(shapes.sphere(0.0092, 14, 7).scale(1, 1, 0.52).translate(x, y, z),
-          shapes.torus(0.0087, 0.0015, 5, 16).translate(x, y, z + 0.002),
-          shapes.torus(0.005, 0.0008, 4, 12).translate(x, y, z + 0.004));
-        red.push(shapes.sphere(0.0034, 8, 5).scale(1, 1, 0.6).translate(x, y, z + 0.0047));
-      }
-      for (const y of [0.174, 0.185, 0.196]) {
-        const z = 0.146 - 0.28 * (y - 0.174);
-        pleats.push(cord(laid([V(0, y - 0.011, z), V(side * 0.034, y + 0.002, z - 0.006),
-          V(side * 0.06, y + 0.012, z - 0.017), V(side * 0.076, y + 0.016, z - 0.035)]), 0.0055, false, 14));
-      }
-    }
-    add(mergeAll(pleats), M.linen, j.chest, 'linen folds', false);
-    yield;
-    bookPin(j, add, M, buttons, red, lies(0.102, 0.144));
-    add(mergeAll(buttons), M.brass, j.chest, 'book pin and buttons', false);
-    add(mergeAll(red), M.garnet, j.chest, 'garnet enamel', false);
-  }
-  yield;
-  // An old watch on a fine chain, from the last button to the welt pocket.
-  {
-    const on = (x: number, y: number, off: number) => onCoat(x, y, off, new Vec3());
-    const path = new CatmullRom3([on(-0.064, -0.078, 0.008), on(-0.076, -0.158, 0.009), on(-0.1, -0.172, 0.009),
-      on(-0.122, -0.146, 0.008)]);
-    const links: Geometry[] = [];
-    for (let i = 0; i <= 40; i++) {
-      const p = path.getPointAt(i / 40);
-      links.push(shapes.torus(0.0034, 0.0009, 4, 8).rotateY(i % 2 ? 0.9 : -0.45).translate(p.x, p.y, p.z));
-    }
-    const seams = [cord([on(0, -0.1, 0.001), on(0, -0.15, 0.001), on(0, -0.198, 0.002)], 0.003, false, 14)];
-    for (const side of [-1, 1]) {
-      seams.push(cord([on(side * 0.07, -0.172, 0), on(side * 0.098, -0.158, 0), on(side * 0.122, -0.14, 0)], 0.0065, false, 20));
-    }
-    add(mergeAll(seams), M.trim, j.chest, 'pocket welts');
-    add(mergeAll(links), M.brass, j.chest, 'watch chain', false);
-  }
-  yield;
-  // --- the cowl: his hood down, one cloth from his shoulders up round his neck, rolled over in a soft fold, closing
-  // on his neck (its top follows it: `followNeck`), its bag lying on his back. A ring of cord standing off his neck with a
-  // trim ring round it, his neck and back showed down inside it, from play: "the Librarian's hoodie is broken" ---
-  {
-    add(strip(collar, 0, 1, 11), M.cowl, j.chest, 'cowl');
-    // (the hood's bag: the cloth swelling out of the cowl's back over his back, its point between his shoulder blades;
-    // its edges on him all round, on the cowl at its top and on his back at its sides and point. A half tube hung off
-    // his back, it stood off his neck and shoulders and showed into it from the side, from play: "Hoodie still does
-    // not connect. Connect it properly")
-    const rows: Vec3[][] = [];
-    const top = cowlAt(HOOD.from);
-    for (let k = 0; k <= HOOD.rows; k++) {
-      const s = k / HOOD.rows, y = lerp(top[2], HOOD.to, s);
-      // (the surface it lies on at this height: the cowl's at its foot, the chest's below it)
-      const [w, d] = y >= top[2] - 1e-6 ? [top[0], top[1]] : backAt(chestRows, y, top);
-      const half = lerp(HOOD.wide, HOOD.point, s ** 0.7), deep = HOOD.deep * Math.sin(Math.PI * s) ** 0.8;
-      const row: Vec3[] = [];
-      for (let i = 0; i <= HOOD.round; i++) {
-        const u = i / HOOD.round, a = Math.PI + lerp(-half, half, u), [x, z] = oval(a, w, d);
-        // (out from the surface, most down its middle, none at its edges; a hair off it, the cloth's own thickness)
-        const out = HOOD.off + deep * Math.sin(Math.PI * u) ** 0.8 * (1 + 0.06 * Math.sin(i * 1.3 + k)), r = Math.hypot(x, z);
-        // (its top on the cowl's own surface there, its ripple and all)
-        row.push(k === 0 ? cowlPoint(HOOD.from, a) : V(x * (1 + out / r), y, z * (1 + out / r)));
-      }
-      rows.push(row);
-    }
-    // (his measured back is no oval: laid on one, the hood's sides stood 1.3 cm off it)
-    edgesLaid(rows, [chest, collar]);
-    add(strip(rows, 1, 0, 4), M.cowl, j.chest, 'hood');
-  }
-  yield;
-  for (const [knee, ankle, s] of [[j.kneeL, j.ankleL, 1], [j.kneeR, j.ankleR, -1]] as const) {
-    const shin = (profile: number[][]) => shapes.lathe(profile.map(([r, y]) => new Vec2(r, y - j.P.shinL)), 22);
-    add(shin([[0.041, -0.032], [0.05, 0.021], [0.056, 0.045], [0.049, 0.067], [0.055, 0.091],
-      [0.058, 0.152], [0.071, 0.228], [0.07, 0.316], [0.067, 0.346]]), M.shoe, knee, 'boot');
-    add(shin([[0.069, 0.283], [0.08, 0.28], [0.08, 0.29], [0.077, 0.34], [0.07, 0.347], [0.059, 0.344]]),
-      M.shoe, knee, 'turned boot top');
-    const foot = add(shoeGeometry(), M.shoe, ankle, 'shoe');
-    foot.position.set(0, -0.069, 0.055);
-    const strap = shapes.cylinder(0.058, 0.057, 0.028, 18).translate(0, 0.032 - j.P.shinL, 0);
-    add(strap, M.shoe, knee, 'ankle strap');
-    const clasp = shapes.torus(0.012, 0.0026, 5, 8).rotateY(s * 0.65).translate(0.036 * s, 0.032 - j.P.shinL, 0.046);
-    add(clasp, M.brass, knee, 'boot buckle', false);
-  }
-}
-
-/** His sleeves: over the upper arms, and the bells from his elbows, wide, lined dark, a gold cord round each opening: each dropped the way down is
- *  from its forearm as he rests (`downL`, `downR`, in each elbow's frame), and laid flat 3.5 cm under it at the wrist,
- *  more towards the elbow: on the table, where they hung free through it. */
-function dressBells(j: Joints, add: Add, M: BodyMats, upper: { L: Vec3; R: Vec3 }, fore: { L: Vec3; R: Vec3 },
-  onTable = true): void {
-  const bell = FORE_SLEEVE;
-  // (the upper sleeves too: laid flat 6 cm under the arm at the elbow, where it rests on the table, free above it)
-  for (const [shoulder, down, s] of [[j.shoulderL, upper.L, 1], [j.shoulderR, upper.R, -1]] as const) {
-    // (standing, hung free: flattened as on the table, the upper sleeves stood out from his shoulders as square pads)
-    const hang: Hang = onTable ? { down, droop: () => 0, floor: (y) => (y > -0.2 ? Infinity : lerp(0.08, 0.044, smooth(clamp((-y - 0.2) / 0.11, 0, 1)))) } : { ...HANG_FREE };
-    // (tapered from the shoulder's cap to over the elbow, shaped round as the arm in it, `upperArm`; its even folds
-    // lessened, as the creases at the bend are its own)
-    const shape: ArmShape = (y, x, z) => upperArm(clamp((UPPER_SLEEVE.top - y) / (UPPER_SLEEVE.top - UPPER_SLEEVE.foot), 0, 1), x * s, z);
-    const profile: [number, number][] = [
-      [0.052, -0.33], [0.055, -0.3], [0.0545, -0.25], [0.054, -0.2], [0.056, -0.15],
-      [0.059, -0.09], [0.0625, -0.04], [0.0625, -0.01], [0.056, 0.014], [0.042, 0.031], [0.022, 0.041], [0, 0.044],
-    ];
-    const arm = sleeve(profile, hang, 0.012, 5 + s, shape).geo;
-    const uv = arm.attributes.uv;
-    for (let k = 0; k < uv.count; k++) uv.setXY(k, 3 * uv.getX(k), uv.getY(k));
-    add(arm, M.habit, shoulder, 'sleeve');
-  }
-  for (const [elbow, down, s] of [[j.elbowL, fore.L, 1], [j.elbowR, fore.R, -1]] as const) {
-    // (laid on the table, its underside kept outside the undersleeve's (`UNDER_CLEAR`): flattened 2 cm under the arm at
-    // the cuff, as the wide bell lay, the linen inside came out through it as a white patch)
-    const hang: Hang = onTable ? { down, droop: (y) => 0.01 * smooth(clamp(-y / 0.25, 0, 1)), floor: (y) => lerp(0.055, UNDER_CLEAR, smooth(clamp(-y / 0.24, 0, 1))) }
-      // (hung free, fitted, it barely drops off the arm: dropped 2 cm at its cuff, as the bell did, the linen inside came
-      // out through its top side)
-      : { down: V(0, 0, -1), droop: (y) => 0.005 * smooth(clamp(-y / 0.25, 0, 1)), floor: () => Infinity };
-    const outer = sleeve(bell, hang, 0.016, 9 + s, (y, x, z) => foreArm(clamp((0.04 - y) / 0.29, 0, 1), x * s, z));
-    const uv = outer.geo.attributes.uv;
-    for (let k = 0; k < uv.count; k++) uv.setXY(k, 3 * uv.getX(k), (bell[k % bell.length][1] + 0.25) / 0.318);
-    add(outer.geo, M.cuff, elbow, 'bell');
-    const inner = bell.map(([r, y]) => [r - 0.008, y + 0.004] as [number, number]).filter(([, y]) => y < -0.06);
-    add(sleeve(inner, { ...hang, floor: (y) => hang.floor(y) - 0.006 }, 0.016, 9 + s).geo, M.lining, elbow, 'lining', false);
-    add(cord(outer.rim, 0.005, true, 56), M.trim, elbow, 'trim cuff', false);
-    // (his undershirt's sleeve down his forearm inside the bell to the wrist, its cuff gathered round it a little over
-    // the hand: the hand alone at the end of an empty bell looked cut off at the wrist, from play: "the wrists are
-    // floating, add arms continuing after wrists")
-    const fore = -j.P.foreL;
-    // (gathered at the wrist to a wrist's round, inside the sleeve's cuff even laid on the table; narrowing over the
-    // elbow with the sleeve over it: 4.7 cm there to its 4.4, the linen showed at the bend as white slits; and slim
-    // half way up, where the sleeve's narrow wrist slides back over it as he raises his arm, `SLEEVE_FALL`)
-    add(sleeve([[0.028, fore - 0.016], [0.031, fore - 0.008], [0.032, fore + 0.004], [0.03, fore + 0.016], [0.031, fore + 0.06],
-      [0.032, -0.17], [0.037, -0.12], [0.042, -0.05], [0.04, -0.005], [0.03, 0.02]], { ...HANG_FREE }, 0.04, 13 + s).geo, M.linen, elbow, 'undersleeve');
-  }
-}
-
-/** A soft leather shoe (its own frame, toe +z, its sole at -0.011): sections from heel to toe, each round over the top
- *  and flat underneath where it stands on its sole, the sole's edge (its welt) a little wider than the upper; its heel
- *  rounded and high at the back, the instep high, falling to a low rounded toe box. A ball flattened underneath, it
- *  showed under his hem as a black pebble, from play: "his little pebble black toes are like spheres". */
-function shoeGeometry(): Geometry {
-  const K = 22, R = 18, rows: Vec3[][] = [], SOLE = -0.011, WELT = -0.005;
-  for (let k = 0; k <= K; k++) {
-    const t = k / K, z = lerp(-0.105, 0.12, t);
-    // (its width: the heel's, widening to the ball of the foot, rounded off at the toe and at the heel)
-    const toe = t > 0.78 ? Math.sqrt(Math.max(0, 1 - ((t - 0.78) / 0.22) ** 2)) : 1;
-    const heel = Math.sqrt(Math.max(0, 1 - Math.max(0, (0.1 - t) / 0.1) ** 2));
-    const w = 0.044 * (0.74 + 0.26 * Math.sin(Math.PI * 0.5 * Math.min(1, t / 0.66))) * toe * heel;
-    // (its top: high at the heel's back and the instep, down to the toe box)
-    const h = (t < 0.34 ? lerp(0.05, 0.062, smooth(t / 0.34)) : lerp(0.062, 0.026, smooth(clamp((t - 0.34) / 0.5, 0, 1)))) * toe * heel;
-    const row: Vec3[] = [];
-    for (let i = 0; i <= R; i++) {
-      const a = (i / R) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
-      // (round over its top; under it flat, the welt's edge out past the upper)
-      const y = s >= 0 ? WELT + (h - WELT) * s ** 0.85 : WELT + (WELT - SOLE) * s;
-      row.push(V(c * w * (s < 0.15 ? 1.08 : 1), (w > 1e-4 ? y : SOLE * 0.5 + h * 0.3), z));
-    }
-    rows.push(row);
-  }
-  return rowsSurface(rows, 4);
-}
-
-/** a line through points, its places as far along as the points are and not by its length: the coat's sat hem and its
- *  hanging one differ in length, and the hem's cord, spaced by it, hung off the cloth as a loop halfway between them */
-class ByPoints extends CatmullRom3 {
-  override getUtoTmapping(along: number): number { return along; }
-}
-
-/** the coat's rings from the waist to the hem, and the points round each */
-const COAT_RINGS = 30, COAT_AROUND = 40;
-/** the coat's trim: the point round it its front's seam runs down, the sides of its cords, and how many places of a cord
- *  lie to a point along the hem and to a ring down the seam */
-const COAT_TRIM = { seam: 10, sides: 6, hem: 3, down: 2 };
-/** where each place along the coat's trim lies on it (`coatTails`'s cords, in their order) */
-function coatTrimLies(): TrimLies {
-  const on: number[] = [];
-  for (let k = 0; k <= COAT_AROUND * COAT_TRIM.hem; k++) on.push(COAT_RINGS, (k / COAT_TRIM.hem) % COAT_AROUND);
-  for (let k = 0; k <= COAT_RINGS * COAT_TRIM.down; k++) on.push(k / COAT_TRIM.down, COAT_TRIM.seam);
-  return { on: Float32Array.from(on), round: COAT_TRIM.sides + 1 };
-}
-
-/** how far down the coat (a share) its rings are bent from his waist over his lap and round his seat, as it's cut
- *  sat */
-const COAT_HINGE = 0.35;
-/** half its width and how far it lies behind him at his waist, cut sat: his jacket's own there, as measured (m) */
-const COAT_WAIST = { aside: 0.142, behind: 0.104 };
-/** The long coat's points as it hangs from his waist, or lies over his lap: its opening over the shins, its folds and
- *  its hem's cut in it unless it's `plain`. The same panels both ways, so each seam stays with the cloth. */
-function coatRows(sitting: boolean, plain: boolean): Vec3[][] {
-  const rows: Vec3[][] = [], K = COAT_RINGS, N = COAT_AROUND;
-  const lap = new CatmullRom3([V(0, 0.02, -0.08), V(0, 0.04, 0.12), V(0, 0.03, 0.36),
-    V(0, -0.02, 0.5), V(0, -0.14, 0.55), V(0, -0.32, 0.565)]);
-  const across = V(1, 0, 0), normal = new Vec3(), centre = new Vec3(), tangent = new Vec3();
-  const overLap = (t: number): void => {
-    lap.getPointAt(t, centre); lap.getTangentAt(t, tangent);
-    normal.crossVectors(tangent, across).normalize();
-  };
-  // (from his waist to his lap: over his belly's fold ahead, down round his seat and under him behind. A tube laid
-  // along his lap from behind him, its open end stood out under his jacket as a pouch)
-  overLap(COAT_HINGE);
-  const ahead = new CatmullRom3([V(0, 0.053, 0.139), V(0, 0.092, 0.163), V(0, 0.112, 0.195),
-    centre.clone().addScaledVector(normal, 0.084)]);
-  const behind = new CatmullRom3([V(0, 0.053, -COAT_WAIST.behind), V(0, -0.008, -0.165), V(0, -0.064, -0.122), V(0, -0.075, -0.02),
-    centre.clone().addScaledVector(normal, -0.113).setY(-0.075)]);
-  const front = new Vec3(), back = new Vec3();
-  for (let k = 0; k <= K; k++) {
-    const t = k / K, row: Vec3[] = [];
-    const hinge = clamp(t / COAT_HINGE, 0, 1);
-    if (sitting) {
-      overLap(t);
-      ahead.getPointAt(hinge, front);
-      behind.getPointAt(hinge, back);
-    }
-    for (let i = 0; i <= N; i++) {
-      const a = Math.PI * (0.5 - 2 * i / N), c = Math.cos(a), s = Math.sin(a);
-      const wave = 0.66 * Math.sin(11 * a + t) + 0.34 * Math.sin(6 * a - t);
-      const fold = plain ? 0 : (0.005 + 0.015 * t) * smooth(clamp(t * 12, 0, 1)) * wave;
-      const cut = plain ? 0 : 0.105 * t ** 6 * Math.max(0, c) ** 52;
-      if (sitting) {
-        const hang = smooth(clamp((t - 0.5) / 0.5, 0, 1));
-        const sag = 0.029 * Math.exp(-((s / 0.2) ** 2)) * Math.max(0, c) * (1 - hang);
-        const p = centre.clone().addScaledVector(across, (0.223 + 0.035 * hang + fold) * s)
-          .addScaledVector(normal, (0.113 + 0.055 * hang + fold) * c - sag);
-        if (t < 0.46) p.y = Math.max(p.y, -0.075);
-        if (hinge < 1) {
-          const [x, z] = oval(a, 1, 1), round = smooth(hinge), way = lerp(z, c, round);
-          const bent = back.clone().lerp(front, (1 + way) / 2);
-          bent.x = lerp(COAT_WAIST.aside, 0.223, round) * lerp(x, s, round) + fold * s;
-          p.lerp(bent, 1 - smooth(clamp(hinge * 2 - 1, 0, 1)));
-        }
-        p.y += cut;
-        row.push(p);
-      } else {
-        // (from his waist's seam, a hair outside the coat over it)
-        const round = Math.atan2(s, c) / Math.PI;
-        const at = coatSkirt(t, round, new Vec3());
-        const out = 1 + 0.002 / Math.max(Math.hypot(at.x, at.z), 0.05);
-        row.push(V(at.x * out, at.y + cut, at.z * out));
-      }
-    }
-    rows.push(row);
-  }
-  return rows;
-}
-
-/** His long coat from the waist down and the cords it's trimmed with, made as they lie sat; what moves them as
- *  cloth. */
-function coatTails(j: Joints, add: Add, M: BodyMats): ReturnType<typeof coatCloth> {
-  const K = COAT_RINGS, N = COAT_AROUND, rows = coatRows(true, false);
-  const flat = (points: Vec3[][]): Float32Array => Float32Array.from(points.flat().flatMap((p) => [p.x, p.y, p.z]));
-  const shape = (sitting: boolean): CoatShape =>
-    ({ cut: flat(coatRows(sitting, false)), plain: flat(coatRows(sitting, true)) });
-  const skirt = add(strip(rows, 1, 0, 11), M.coat, j.hips, 'skirt');
-  const edges = [shapes.tube(new ByPoints(rows[K].slice(0, N), true), N * COAT_TRIM.hem, 0.004, COAT_TRIM.sides, true),
-    shapes.tube(new ByPoints(rows.map(row => row[COAT_TRIM.seam])), K * COAT_TRIM.down, 0.004, COAT_TRIM.sides)];
-  const hem = add(mergeAll(edges), M.trim, j.hips, 'trim hem', false);
-  // (its bounds are those it was made with: hanging, it was culled where it showed)
-  skirt.frustumCulled = hem.frustumCulled = false;
-  return coatCloth(j, skirt, hem, coatTrimLies(), shape(true), shape(false), K + 1, N + 1);
-}
-
-/** `seated` drawn blended into `standing`'s shape (made with the same points in the same order), `standing` never
- *  drawn: its points and normals are the blend's other end. Returns what blends it, `up` of the way (0 as it sits, 1 as
- *  it hangs), its points and normals set again only where `up` or the standing shape changed. Blended on the CPU, as
- *  the renderer's morphs aren't: they're packed once, as first drawn, and a mesh drawn before its morph kept being drawn
- *  without it. */
-function morphInto(seated: Mesh, standing: Mesh): (up: number) => void {
-  const from = seated.geometry, to = standing.geometry;
-  if (from.attributes.position.count !== to.attributes.position.count || from.index?.count !== to.index?.count) {
-    throw new Error(`scholar: ${seated.name} and ${standing.name} aren't made alike, so neither blends into the other`);
-  }
-  const pos = from.attributes.position as Attribute, nor = from.attributes.normal as Attribute;
-  const toPos = to.attributes.position as Attribute, toNor = to.attributes.normal as Attribute;
-  const sat = Float32Array.from(pos.array as ArrayLike<number>), satN = Float32Array.from(nor.array as ArrayLike<number>);
-  // (its bounds those of the one shape: drawn as the other, it was culled where it showed)
-  seated.frustumCulled = false;
-  standing.visible = false;
-  let was = 0, version = toPos.version;
-  return (up) => {
-    if (up === was && (up === 0 || toPos.version === version)) return;
-    was = up;
-    version = toPos.version;
-    const p = pos.array as Float32Array, n = nor.array as Float32Array, tp = toPos.array as Float32Array, tn = toNor.array as Float32Array;
-    for (let i = 0; i < p.length; i++) p[i] = sat[i] + (tp[i] - sat[i]) * up;
-    for (let i = 0; i < n.length; i += 3) {
-      const x = satN[i] + (tn[i] - satN[i]) * up, y = satN[i + 1] + (tn[i + 1] - satN[i + 1]) * up, z = satN[i + 2] + (tn[i + 2] - satN[i + 2]) * up;
-      const l = Math.hypot(x, y, z) || 1;
-      n[i] = x / l; n[i + 1] = y / l; n[i + 2] = z / l;
-    }
-    pos.needsUpdate = true;
-    nor.needsUpdate = true;
-  };
-}
-
-/** Geometries merged into one (their positions, normals, uvs and colours). */
-export function mergeAll(geos: Geometry[]): Geometry {
-  const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [];
-  let base = 0;
-  for (const g of geos) {
-    const p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, c = g.attributes.color;
-    for (let i = 0; i < p.count; i++) {
-      pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(n.getX(i), n.getY(i), n.getZ(i));
-      uv.push(u.getX(i), u.getY(i)); col.push(c ? c.getX(i) : 1, c ? c.getY(i) : 1, c ? c.getZ(i) : 1);
-    }
-    const ix = g.index!;
-    for (let i = 0; i < ix.count; i++) idx.push(ix.getX(i) + base);
-    base += p.count;
-    g.dispose();
-  }
-  const out = new Geometry();
-  out.setAttribute('position', floats(pos, 3));
-  out.setAttribute('normal', floats(nor, 3));
-  out.setAttribute('uv', floats(uv, 2));
-  out.setAttribute('color', floats(col, 3));
-  out.setIndex(idx);
-  return out;
 }

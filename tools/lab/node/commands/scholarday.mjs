@@ -11,8 +11,8 @@ const ROUND_NAMES = [...DEFAULT_ROUNDS, 'grips', 'spots'];
 export default {
   summary: 'Brother Hollis\'s rounds in Node (no browser), each followed every frame by `lab scholar`\'s own '
     + 'measure: no joint and no speed of his jumping as he sits, rises, turns and walks, his hands, his book and his '
-    + 'chair where they should be, his shoes neither in the floor nor dragged along it, his boots under his coat, '
-    + 'its hem and the cord along it hanging as cloth '
+    + 'chair where they should be, his shoes neither in the floor nor dragged along it, a hand always bearing him '
+    + 'as he sits and rises '
     + '(`--rounds browse,keep,restock,tidy,globe,uneven`, some seconds each, all by default; `grips` a book taken at '
     + 'every shelf, `spots` a browse from every shelf, minutes; `--trail` his legs frame by frame round each jump, `--canary` what holds each of these '
     + 'taken away). Confirm with `lab scholar`: his looks, his talk and a hero in his way are read there alone',
@@ -21,12 +21,12 @@ export default {
     rounds: { kind: 'list', usage: 'a,b', choices: ROUND_NAMES, help: 'these rounds alone' },
     legs: {
       kind: 'switch',
-      help: 'his joints, his hips, his feet and his coat alone, the worst of each beat, and what a frame of his takes: '
+      help: 'his joints, his hips and his feet alone, the worst of each beat, and what a frame of his takes: '
         + 'a try in a few seconds (it judges nothing)',
     },
     canary: {
       kind: 'switch',
-      help: 'take away what eases his legs, steps his feet and clears his coat: each fault must be found',
+      help: 'take away what eases his legs, steps his feet and lays his hands: each fault must be found',
     },
     trail: { kind: 'switch', help: 'his legs frame by frame round each jump of a knee or a hip' },
     tune: SETUP_OPTIONS.tune,

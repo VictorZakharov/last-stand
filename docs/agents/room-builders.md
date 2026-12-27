@@ -112,8 +112,7 @@ piece, all its pieces, the longest task, the hold and the worker's times; the me
   prompt (`roomAtDoor`, above). `lab walkup` reads the walk up alone, in seconds a house (its frames by their parts,
   the slowest mesh written or handed over named), and what it found shortens the hold's opening too: Hollis's rounds
   planned by an A* to each shelf (23 ms: one flood fill now, `reachFrom` in `scholarRounds.ts`), Bertram's dress and
-  its cloth (48 ms: a step a piece, `keeper.ts`; the cloth's carry keeps its nearest points without sorting them all,
-  `legCloth.ts`), what a room's folk seat after its meshes were listed (the bust, met by the engine in a frame: listed
+  its cloth (48 ms, gone with the clothes the game built him), what a room's folk seat after its meshes were listed (the bust, met by the engine in a frame: listed
   again, `stale`), and the Homestead's still shadow caster, 627,891 vertices handed to the engine whole (26 to 30 ms
   of one frame): a room's casters are cut into runs of `CASTER_MOST` (`shadowBake.ts`, the village's and the
   battlegrounds' kept whole). On the 4080 the walk up reads as main's (the library 40 frames over to main's 42, the

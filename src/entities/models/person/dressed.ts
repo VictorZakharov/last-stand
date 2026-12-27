@@ -3,14 +3,14 @@
 // and leg is bent between his own joint and where the rig has his hand or foot, so what he holds stays in his hand; what
 // hangs (Bertram's apron, Odo's) is swung by the module's cloth, 240 bones after his joints.
 import {
-  Attribute, Bone, DataTexture, FrontSide, Geometry, LookMaterial, Mat4, Mesh, Node, Quat, Skeleton, SkinnedMesh,
+  Attribute, Bone, DataTexture, FrontSide, Geometry, LookMaterial, Mat4, Node, Quat, Skeleton, SkinnedMesh,
   SRGBColorSpace, Vec3,
 } from '../../../engine/api/index.ts';
 import { rustLook, type RustShader } from '../../../engine/custom';
 import { loadPeople } from '../../../engine/people';
 import { G } from '../../../state';
 import { tunable } from '../../../core/tuning';
-import type { Hand } from '../hands';
+import type { HandJoints } from '../hands';
 import type { Joints } from '../rig';
 import type { GrownBody, GrownBodyPart } from './growing';
 import { handSkin, type SkinOn } from './handSkin';
@@ -19,9 +19,8 @@ import { TWISTS } from './twists';
 import type { Who } from './who';
 import type { SatOn } from './worn';
 
-/** The man he's put on: his rig, his hands as posed, what he's built of till then, and whether a piece is no clothing of
- *  his (what he holds). */
-export interface BodyOnHim { joints: Joints; hands: readonly [Hand, Hand]; parts: readonly Mesh[]; keeps: RegExp }
+/** The man he's put on: his rig, his hands as posed, and how far under the rig's ankles it stands on the floor (m). */
+export interface BodyOnHim { joints: Joints; hands: readonly [HandJoints, HandJoints]; sole: number }
 
 /** each one's head beside the size he was made with, about where it turns on his neck: right for his height, it looked
  *  too big over his shoulders from a talk's 2 m. `dressedHead`: all of them, for trying a size by eye */
@@ -145,7 +144,7 @@ export class DressedBody {
   private readonly hips: number;
   private readonly back: number;
   private readonly at: number;
-  /** how far under his ankles his soles are: his boots' as the rig had them, and his shoes' now (the harness's metres) */
+  /** how much further under his ankles the rig's soles are than his shoes' (the harness's metres) */
   private readonly lift: number;
   private readonly worldWas = new Quat();
   private readonly toPlace = new Mat4();
@@ -190,7 +189,7 @@ export class DressedBody {
     const back = this.bones[this.back];
     this.neckSkeleton = new Skeleton([back, back, this.head], [binds[this.back], binds[this.back], binds[this.at]]);
     this.carried = new Float32Array(16 * names.length);
-    this.lift = this.rest[at('foot.L')].y - this.shod() - this.soles() / this.size;
+    this.lift = this.rest[at('foot.L')].y - this.shod() - him.sole / this.size;
     this.arms = SIDES.map(({ side, s }) => this.limb(['arm', 'forearm', 'hand'], side, s,
       { root: j[`shoulder${side}`], mid: j[`elbow${side}`], end: j[`hand${side}`] }));
     this.legs = SIDES.map(({ side, s }) => this.limb(['thigh', 'shin', 'foot'], side, s,
@@ -241,20 +240,6 @@ export class DressedBody {
     return low;
   }
 
-  /** How far under his ankle the soles of the boots he was built with are (m). */
-  private soles(): number {
-    const { ankleL } = this.him.joints, point = new Vec3();
-    let low = 0;
-    ankleL.traverse((piece) => {
-      const mesh = piece as Mesh;
-      if (!mesh.isMesh) return;
-      const { position } = mesh.geometry.attributes;
-      const toAnkle = ankleL.matrixWorld.clone().invert().multiply(mesh.matrixWorld);
-      for (let at = 0; at < position.count; at++) low = Math.min(low, point.fromBufferAttribute(position, at).applyMatrix4(toAnkle).y);
-    });
-    return -low;
-  }
-
   private limb(parts: [string, string, string], side: string, s: number, game: Limb['game']): Limb {
     const [root, mid, end] = parts.map((name) => this.grown.names.indexOf(`${name}.${side}`));
     const ways = [this.rest[mid].clone().sub(this.rest[root]), this.rest[end].clone().sub(this.rest[mid])];
@@ -275,14 +260,6 @@ export class DressedBody {
       mesh.castShadow = mesh.receiveShadow = true;
       return mesh;
     });
-  }
-
-  /** What he was built with hidden: it's his now. */
-  puton(): void {
-    for (const piece of this.him.parts) if (!this.him.keeps.test(piece.name)) piece.visible = false;
-    for (const { skin, bareSkin, glove, nails } of this.him.hands) {
-      for (const piece of [skin, bareSkin, glove, nails]) if (piece) piece.visible = false;
-    }
   }
 
   /** Where the rig stands now read, which `turnOf` and `placeOf` are told from. */

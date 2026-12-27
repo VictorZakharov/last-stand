@@ -135,12 +135,10 @@ export async function scholarMoments(lab: Lab, outfit = false, only?: string[]):
     s.act.walk = 0;
     s.act.handL = s.act.handR = null;
     for (let i = 0; i < 45; i++) s.update(1 / 60, null, false);
-    // (his clothes are the grown body's once it's on, and what he was built with is hidden then)
-    const clothed = s.worn?.dressed || s.parts.some((part) => part.name === 'scholar skirt' && part.visible);
     if (placeOf(s.head).y - overHim(s, 0).y < 1.4) problems.push('scholar not standing');
-    if (!clothed) problems.push('scholar not in his habit');
+    if (!s.worn.real?.body) problems.push('scholar not in his own body');
     // Turn him in the same pool of light. Moving the camera round him
-    // put his hood in shadow and the globe in the middle of his profile.
+    // put his back in shadow and the globe in the middle of his profile.
     const facing = G.player.facing, turn = s.root.rotation.y;
     const ahead = new Vec3(0, 0, 1).applyQuaternion(s.root.getWorldQuaternion(new Quat()));
     G.player.place(G.player.pos.clone(), Math.atan2(ahead.x, ahead.z));
@@ -163,12 +161,12 @@ export async function scholarMoments(lab: Lab, outfit = false, only?: string[]):
     }
     return { text: 'Brother Hollis standing, head to toe, shirt and lapel close-ups, collar while reading', problems, moments };
   }
-  // (sat at his book: his cowl from behind and above, as a player standing behind him sees it, and from before him; his
+  // (sat at his book: his neck and shoulders from behind and above, as a player standing behind him sees it, and from before him; his
   // table's stack from its spines' side)
   rounds.hold = true;
   s.loopAt = 10;
   await lab.step(1);
-  moments.push(closeHim(lab, s, 'cowl-sat', 'his cowl sat at his book: from behind, above and before him', ['back', 'above', 'front'], overHim(s, 1.05), FAR.belt));
+  moments.push(closeHim(lab, s, 'shoulders-sat', 'his neck and shoulders sat at his book: from behind, above and before him', ['back', 'above', 'front'], overHim(s, 1.05), FAR.belt));
   const stackAt = placeOf(room.group.getObjectByName('scholar desk books')!);
   moments.push(closeHim(lab, s, 'table-books', "the books on his table, from their spines' side", ['front', 'right'], stackAt, FAR.book * 0.75));
   // (his page turn, close: as he takes the page, lifts it, lets it go, and it falls over)

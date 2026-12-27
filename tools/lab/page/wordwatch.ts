@@ -18,7 +18,7 @@ import { G } from '../../../src/state';
 import { putAway, setTraceConsent, traceConsent } from '../../../src/perf/consent';
 import { FAMILIES } from '../../../src/data/wordwatch';
 import { TABLES } from '../../../src/data/tavern';
-import { handCapsules } from '../../../src/entities/models/hands';
+import { handCapsules, type HandJoints } from '../../../src/entities/models/hands';
 import { actor, deal, play, view } from '../../../src/ui/screens/wordwatch/rules';
 import { approach, cells, part, sitDown } from './uiStates/wordwatch';
 import { drawnCanvas } from './pixels';
@@ -324,7 +324,7 @@ export async function watch(lab: Lab, options: { service: boolean; late?: number
       const hands = G.player.model.hands!;
       // A serving arm can cross the resting forearm without either elbow touching a shoulder.
       // Include the whole sleeve and the open hand on both sides of the table.
-      const arms = (j: typeof guest, left: typeof hands.L, right: typeof hands.R) => {
+      const arms = (j: typeof guest, left: HandJoints, right: HandJoints) => {
         const limbs = [left, right].flatMap((hand, i) => {
           const shoulder = i ? j.shoulderR : j.shoulderL, elbow = i ? j.elbowR : j.elbowL;
           const wrist = i ? j.handR : j.handL;

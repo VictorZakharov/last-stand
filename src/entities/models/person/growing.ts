@@ -25,8 +25,8 @@ export interface GrownPart {
 
 export interface GrownHead {
   who: Who; fineness: Fineness; marks: Uint8Array; marksSize: number; parts: GrownPart[]; ms: number;
-  /** his body in its clothes, for those who have one (`BODIES`) */
-  body?: GrownBody;
+  /** his body in its clothes */
+  body: GrownBody;
 }
 /** A part of his body: 2 clothes, 3 shoes, 9 skin; each point's four bones and their weights, and its picture. */
 export interface GrownBodyPart {
@@ -37,11 +37,9 @@ export interface GrownBodyPart {
 export interface GrownBody {
   names: string[]; rest: Float32Array; inverses: Float32Array; cloth: Float32Array; parts: GrownBodyPart[]; ms: number;
 }
-/** Who wears a body and clothes made for him with his head; the others keep the ones the game built them. */
-export const BODIES = new Set<Who>(['bertram', 'hollis', 'odo']);
 
 /** What the worker is asked for. */
-export interface Asked { who: Who; fineness: Fineness; body?: boolean }
+export interface Asked { who: Who; fineness: Fineness }
 
 /** What the worker sends: first the per-group looks he's drawn by (the WGSL of each group's hooks) and the table of how
  *  faces move, then for each it was asked for, him or why not. */
@@ -157,6 +155,6 @@ export function grownHead(who: Who, fineness: Fineness | undefined = finenesses(
   if (!finenesses().includes(fineness)) return Promise.resolve(null);
   const coming = new Promise<GrownHead | null>((done) => { waiting.set(key, done); });
   asked.set(key, coming);
-  kept().postMessage({ who, fineness, body: BODIES.has(who) } satisfies Asked);
+  kept().postMessage({ who, fineness } satisfies Asked);
   return coming;
 }

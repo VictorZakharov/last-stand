@@ -123,10 +123,13 @@ const IN_THE_ROOM: Stand = { label: 'shop-player-room', at: [0.6, 1.8], facing: 
  *  - the packing crates 25 thousand and 1.6 MB (#1463; 55 and 3.8 as they were built), and their own shadows' draws;
  *  - Odo 166 thousand: some 7 more than at #992, his outfit's (#1447).
  *
- *  Raised again for Odo's grown head, body and clothes (#1724, merged without this being run): he is 213 thousand
- *  triangles and 13.6 MB, and the shop 294 draws, 462 thousand triangles, the room 772 thousand and 45.0 MB. The
- *  clothes the game built for him before are among them still, hidden: out, they'd bring it down again. */
-const SHOP_BUDGET = { draws: 390, triangles: 472_000, roomTriangles: 780_000, roomMegabytes: 46 };
+ *  Raised again for Odo's grown head, body and clothes (#1724, merged without this being run): he was 213 thousand
+ *  triangles and 13.6 MB, and the shop 294 draws, 462 thousand triangles, the room 772 thousand and 45.0 MB.
+ *
+ *  The room's brought down with the clothes and hands the game built for him before, which had stayed on him hidden:
+ *  he is 127 thousand triangles and 9.9 MB, and the room 686 thousand and 41.3 MB. What's drawn is as it was, those
+ *  never having been: 294 draws (the held day's curios move them by up to 26) and 462 thousand triangles. */
+const SHOP_BUDGET = { draws: 390, triangles: 472_000, roomTriangles: 694_000, roomMegabytes: 42 };
 
 /** frames a hero stands before a view is counted: held still, he's merged a slice a frame */
 const STILL_FRAMES = 20;

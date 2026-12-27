@@ -1,10 +1,14 @@
-// `lab folkheads --bodies`: each of the village's three men whole, from before, both sides and behind: at his work, on his
-// way to his chess board, stood at it before he sits, and sat at it. From play: "wth is this ?", of Hollis stood by his
-// board, his coat out round his seat like a balloon: every picture of it till then was of him from the front, or sat.
+// `lab folkheads --bodies`: each of the village's three men whole, from before, both sides and behind: at his work, on
+// his way to his chess board, stood at it before he sits, sat at it, and getting up from it. From play: "wth is this ?",
+// of Hollis stood by his board, his coat out round his seat like a balloon: every picture of it till then was of him
+// from the front, or sat.
+// Each is put to one job of his first, so two builds picture the same moment (left to pick, Odo dusted on one side of an
+// A/B and wrote on the other, and Bertram, called off mid wipe, had left his cloth on the bar).
 // Those who wear a body made for them have their soles read too as they walk: on the floor, never in it.
 import { type Node, type SkinnedMesh, Vec3 } from './sceneApi.ts';
 import type { FolkHeadsOptions } from './folkHeads';
 import type { Lab, Pictured, Report } from './lab';
+import type { OdoLife } from '../../../src/entities/models/odoLife';
 import type { DressedBody } from '../../../src/entities/models/person/dressed';
 import type { Who } from '../../../src/entities/models/person/who';
 import type { Worn } from '../../../src/entities/models/person/worn';
@@ -12,6 +16,7 @@ import { enterRoom } from '../../../src/game/rooms';
 import { G } from '../../../src/state';
 import { requestGame } from '../../../src/ui/screens/chess/visit';
 import { endVisit, visiting } from '../../../src/world/chessVisit';
+import type { TavernKeeper } from '../../../src/world/tavernKeeper';
 import { drawNow } from './light';
 import { canvasOf, readOpaque } from './pixels';
 import { builtRoom } from './roomFrame';
@@ -27,6 +32,8 @@ export const FOLK = {
 } as const;
 /** the ways he's looked at, how far round from the way he faces (degrees) */
 const VIEWS = { front: 0, 'his left': 90, behind: 180, 'his right': -90 };
+/** he's getting up once his head has come up this far from where it was as he sat (m), within so many frames */
+const RISING = { by: 0.15, within: 240 };
 /** the camera: how much of him it holds, how far off it stands, how far over his feet it looks (m); a picture's side (px) */
 const CAMERA = { held: 2.1, away: 3.6, up: 0.95, shown: 460 };
 /** as he walks: this fast (m/s) for so many frames, then this many pictures so many frames apart */
@@ -37,6 +44,11 @@ const STOOD = { pace: 0.05, frames: 4 };
 const MOST = 4000;
 /** his lower sole may be this far into the floor, and this far over it (m) */
 const SOLES = { under: 0.012, over: 0.03 };
+
+/** the job each is pictured at, as his day has him begin it; Hollis is found at his desk whenever his room is come into */
+const WORK = { bertram: 'count', odo: 'write' } as const;
+/** how long he may take to come to it, and how long he's left at it before he's pictured (frames) */
+const COMES_IN = 1500, AT_IT = 120;
 
 /** What he is at one moment, from every side. */
 export function pictured(lab: Lab, feet: Vec3, facing: number, label: string): Pictured {
@@ -83,7 +95,24 @@ function lowerSole(shoes: readonly [SkinnedMesh, number][], floor: number): numb
     Math.min(low, mesh.getVertexPosition(at, point).applyMatrix4(mesh.matrixWorld).y)), Infinity) - floor;
 }
 
-/** One of them through his day's four moments. */
+/** Him brought to the job he's pictured at. */
+async function toWork(lab: Lab, who: Who, him: Him): Promise<void> {
+  if (who === 'odo') {
+    const { life } = him as unknown as { life: OdoLife };
+    life.force(WORK.odo);
+    // (what's in his hands is put away first, then he walks to his desk and takes up his quill)
+    await lab.until(() => life.now === WORK.odo && life.doing.quill, COMES_IN, 'odo never came to write at his desk');
+  } else if (who === 'bertram') {
+    const { tavern } = builtRoom('tavern') as unknown as { tavern(): TavernKeeper };
+    const atIt = (): boolean => tavern().doing().job === WORK.bertram && tavern().doing().step !== 'walk';
+    tavern().dropTasks();
+    tavern().setTask(WORK.bertram);
+    await lab.until(atIt, COMES_IN, 'bertram never came to count his bottles');
+  }
+  await lab.step(AT_IT);
+}
+
+/** One of them through his day's five moments. */
 async function follow(lab: Lab, who: Who, him: Him, moments: Pictured[], problems: string[]): Promise<string> {
   const head = him.root.getObjectByName(FOLK[who].head)!, body = him.worn.real?.body ?? null;
   const at = new Vec3(), was = new Vec3(), ahead = new Vec3(), lows: number[] = [];
@@ -121,6 +150,13 @@ async function follow(lab: Lab, who: Who, him: Him, moments: Pictured[], problem
   await lab.until(() => !!visiting()?.seated, MOST, `${who} never sat at his board`);
   await lab.step(60);
   take('sat at his board');
+  const sat = head.getWorldPosition(at).y;
+  // (as the game has him go: told the game is over he gets up and walks home; ended, he's back at his work at once)
+  visiting()!.leave();
+  const risen = (): boolean => head.getWorldPosition(at).y - sat > RISING.by;
+  for (let frame = 0; frame < RISING.within && !risen(); frame++) await lab.step(1);
+  if (risen()) take('getting up');
+  else problems.push(`${who} was never seen getting up from his board`);
   endVisit();
   await lab.step(30);
   if (!lows.length) return `${who} whole, in the body the game built him`;
@@ -140,7 +176,7 @@ export async function folkBodies(lab: Lab, options: FolkHeadsOptions): Promise<R
     await lab.step(30);
     const him = (builtRoom(room) as unknown as Record<string, () => Him>)[of]();
     lines.push(await wearGrown(lab, who, him.worn, problems, true) ?? `${who}: no head is grown here`);
-    await lab.step(30);
+    await toWork(lab, who, him);
     G.player.obj.visible = false;
     try {
       lines.push(await follow(lab, who, him, moments, problems));

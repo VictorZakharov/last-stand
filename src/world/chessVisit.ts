@@ -245,7 +245,7 @@ function visit(id: Villager, side: Colour, mine: boolean) {
       }
     }
     if (!returning && (scholar ? sit === 1 : progress === 1)) reach.update(dt, thinking, worried);
-    if (keeper && sit > 0) keeper.dressSeated();
+    if (keeper && sit > 0) keeper.root.updateMatrixWorld(true);
     else root.updateMatrixWorld(true);
     actor!.worn.satOn = sit > 0.5 ? (settled ??= seatUnder(spot!)) ?? null : null;
     // (its chair is drawn in with him: measured again till he's settled)

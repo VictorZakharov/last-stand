@@ -1,9 +1,8 @@
 // Bertram Tunwell, keeper of the Ember & Oak (world/tavern.ts stands him behind the tavern's bar; data/tavern.ts):
 // an innkeeper of fifty, drawn to read as his own man beside the library's Brother Hollis (brown wool, a long white
 // beard, a cap) and Odo the merchant (saffron and teal, a plumed hat, a dark beard). His head, ruddy with a full ginger
-// beard going grey, is grown for him off the page (person/), and he isn't shown till he has it; a normal build; a cream shirt striped in bottle green, its placket buttoned and its sleeves rolled in cuffs above the
-// elbow; a red neckerchief knotted at the throat; a long apron of oiled leather on straps, stitched round its edges, a
-// pocket on its front; a striped linen towel over his left shoulder; grey-blue trousers and boots.
+// beard going grey, and his body in its clothes are grown for him off the page (person/), and he isn't shown till he has
+// them: his rig and his hands' joints are the heroes' own, which that body follows, and his rag alone is made here.
 // His idle is a loop that never snaps (`KEEP_LOOP` long: every motion a pulse still at both its ends): he breathes,
 // wipes the inside of a mug with a rag, polishes the bar in wide rounds, looks round his room; a hero coming near is
 // looked up at, one talking to him held in his eye. His left fist closes round his mug and his right round his rag
@@ -14,33 +13,26 @@
 // face, mouth, textures. What the hell is happening with his hands": a barrel of a man on the warrior's head, its
 // hair taken off and cards stuck on a bare shell, claws for hands, a fist through his mug.)
 import {
-  Attribute, CanvasTexture, CatmullRom3, DoubleSide, Euler, Geometry, Mat4, Material, Mesh, Node, Quat,
-  RepeatWrapping, SRGBColorSpace, Vec3, mergeGeometries,
+  CanvasTexture, DoubleSide, Euler, Geometry, Mat4, Mesh, Node, Quat, RepeatWrapping, SRGBColorSpace, Vec3,
 } from '../../engine/api/index.ts';
-import * as shapes from '../../engine/api/shapes/index.ts';
 import { createKit } from '../../core/materials';
 import { KEEPER_HEAD_SIZE } from '../../data/tavern';
-import { cloth as clothMaps, oiled as oiledMaps, leather as leatherMaps, wool as woolMaps, pbrMaterialMaps } from '../../core/textures';
+import { cloth as clothMaps, pbrMaterialMaps } from '../../core/textures';
 import { buildHumanoid, reachArm, resetPose, type Joints } from './rig';
-import { type LegIK } from './ik';
+import type { FootShape, LegIK } from './ik';
 import { FolkGait, FOLK_STANCE_HALF } from './folkGait';
 import type { SpeechPose } from '../../audio/hollis/poses';
 import { stripRig } from './shapes';
-import { handSkin, type SkinTone } from './head';
 import type { GrownHead } from './person/growing';
-import { collarOf } from './person/collar';
 import { headSpot } from './person/headSpot';
 import { Worn, type Staged } from './person/worn';
 import { built } from './steps';
-import { buildHand, bare, fistAxisLocal, poseHand, seatHeld, type Hand } from './hands';
+import { fistAxisLocal, jointsOf, poseHand, seatHeld, type HandJoints } from './hands';
 import { BroughtOnto, closeOnCarried, CLOSES, DigitsEased, digitsBetween, shutAt, type Arm } from './keeperCloses';
-import { BARE_FOREARM, bareForearm } from './keeperForearm';
 import { MUG } from './mugDetail';
 import { holdStick, openForStick, readySticks } from './stickGrip';
-import { cord, oval, rowsSurface, sleeve } from './merchant';
-import { foot as bootFoot, sole as bootSole } from './boot';
+import { rowsSurface } from './merchant';
 import { HeldRoll } from './heldRoll';
-import { faceUnder, LegCloth } from './legCloth';
 import { bodyShape, capsuleDepth, type Solid } from './anatomy';
 import { ElbowSwing, HANGING, KEEPER_WRISTS, TURN_STEP, handHangs, comesFlat, easeHand, elbowNear, flatWithin, leanNear, leansFrom, slantFor, turnWithin, wayWithin } from './keeperWrist';
 import { tunable } from '../../core/tuning';
@@ -52,8 +44,10 @@ const HEAD_SIZE = KEEPER_HEAD_SIZE.times;
 /** how far his head's joint is over his neck's (m): shorter, his jaw went into his neckerchief as he looked down */
 const NECK = 0.09;
 
-/** the skin of his hands and forearms, fair and ruddy */
-const SKIN: SkinTone = [0.84, 0.6, 0.52];
+/** how far his feet reach from the rig's ankles (m): the boots his walk and his ways round his room were made on */
+const FEET: FootShape = { sole: 0.07, toe: 0.235, heel: 0.075 };
+/** how much larger his hands' joints stand than a hero's */
+const HAND_SIZE = 1.06;
 
 /** the rag's radius where his fist closes round it bunched (m) */
 const RAG_R = 0.022;
@@ -102,7 +96,7 @@ const PALM_HIGH = 0.03;
 const FIST_BACK = new Vec3(0, -0.085, 0.03);
 /** Where an empty hand of his is as it's carried (world): its middle. By its back, 3 cm out as his palms face each other,
  *  his forearms lay 3 cm nearer his belly. */
-export function restingAt(h: Hand, out: Vec3): Vec3 {
+export function restingAt(h: HandJoints, out: Vec3): Vec3 {
   return h.vis.localToWorld(out.copy(FIST_BACK).setZ(0));
 }
 /** how long the point `hands` reads takes from a grip's place to a flat palm's and back (s) */
@@ -159,15 +153,13 @@ const STANCE_HALF = FOLK_STANCE_HALF;
 export const KEEPER_STANCE_HALF = STANCE_HALF;
 /** how fast his hips come down for a crouch or a reach and back up (m/s) */
 const HIPS_RATE = 0.3;
-/** where his rag hangs tucked in his apron's tie at his right hip while his right hand needs no rag (the hips' frame,
- *  x to his left): in the pocket at his front's left, his right forearm crossed his belly to reach it, `lab tavern` */
-export const RAG_TUCKED = new Vec3(-0.19, -0.05, 0.12);
-/** and in the body made for him: through his belt, higher up, hanging outside his apron down his hip, flat to it and
- *  leaning out as it widens (rad). Where it hung before was inside the leather, a white shard of it showing */
+/** where his rag hangs, and how it's turned, while his right hand needs none (the hips' frame, x to his left; rad): through
+ *  his belt at his right hip, outside his apron, flat to it and leaning out as it widens. Lower and further in, it was
+ *  inside the leather, a white shard of it showing; in the pocket at his front's left, his right forearm crossed his belly
+ *  to reach it, `lab tavern` */
 const TUCKED = {
-  built: { at: RAG_TUCKED, turn: new Quat() },
-  dressed: { at: new Vec3(-0.2, 0.11, 0.05), turn: new Quat().setFromEuler(new Euler(0, Math.PI / 2, -0.24, 'ZYX')) },
-};
+  at: new Vec3(-0.2, 0.11, 0.05), turn: new Quat().setFromEuler(new Euler(0, Math.PI / 2, -0.24, 'ZYX')),
+} as const;
 /** the most his rag turns in his hand in a 60th of a second (rad) */
 const RAG_TURN_MOST = 0.1;
 /** how many times a thing laid to the floor is read and laid again (`HandGoal.floor`) */
@@ -175,10 +167,6 @@ const FLOOR_PASSES = 6;
 /** his body's solids grown by what he wears over them (m: the shirt and the apron's bib on his chest, his belly and
  *  the apron over it), how far off them his arms keep, and the elbow's turns about the shoulder-to-wrist line tried
  *  for an arm clear of him (rad, nearest first) */
-/** where the shirt's chest piece ends below the chest joint (its lowest row, `chestRows`) */
-const CHEST_HEM = -0.1, SHIRT_FOOT = -0.12;
-/** how far before his middle his belt keeps to the apron, and from where behind it goes with his shirt (m, +z ahead) */
-const BELT_BACK = [0.08, -0.06] as const;
 export const BODY_GROWN = { chest: [0.005, 0, 0.03], belly: [0.03, 0, 0.06] } as const;
 /** his hips in his trousers, as drawn: between his belly's solid and his thighs', where none of the heroes' solids is
  *  (anatomy.ts), his left hand came down from a table's edge to hang and went 5 cm through them (`lab tavern`, #1689) */
@@ -190,11 +178,10 @@ export const KEEPER_ARMS = { offBody: true, offHips: true, heldNear: false, roll
 /** (a switch for `lab tavern --canary`: his walk with no lift and his hips not lowered, legs straight, which its knee
  *  check must catch) */
 export const KEEPER_GAIT = { flat: false, cross: false };
-/** (switches for `lab tavern --canary`, how steady his body is drawn: `apronStill`, the apron's skirt left as built
- *  over his legs; `shake`, his carried hand shaken a centimetre either way, frame by frame (Victor's review of #1062);
+/** (switches for `lab tavern --canary`, how steady his body is drawn: `shake`, his carried hand shaken a centimetre either way, frame by frame (Victor's review of #1062);
  *  `snapLean`, his lean and bend eased as a share a frame, as before Kenneth's notes; `coarse`, an arm's share of its
  *  way found to 1/128 alone, `lab keeperday --parts fastscreen --canary`) */
-export const KEEPER_STEADY = { apronStill: false, shake: false, snapLean: false, coarse: false };
+export const KEEPER_STEADY = { shake: false, snapLean: false, coarse: false };
 /** (switches for `lab tavern --canary`: `back`, a fist round a handle seated by a point on its back, the handle beside
  *  it, as before Kenneth's notes; planted with tavernKeeper.ts's `KEEPER_BROOM.lowerFloats`; `ragLoose`, his rag left
  *  where it was in a hand sent somewhere with no hold on it; `seatsDropped`, a tool taken and put away
@@ -215,12 +202,6 @@ const ELBOW_BACK = 0.97, ELBOW_HALVES = 4;
 /** the most an elbow turns about its line in a 60th of a second (rad: an elbow swung a whole try round in a frame
  *  read as a flick, 16 degrees, `lab tavern`) */
 const ELBOW_TURN_MOST = 0.12;
-/** how far his apron's skirt keeps from the middle of his thighs and his shins (m: his trousers' thickness and the
- *  leather's) */
-const APRON_OFF = { thigh: 0.115, shin: 0.085 };
-/** the foot of his trousers' seat (m, his hips' frame) */
-const SEAT_FOOT = -0.1;
-
 /** A held thing laid to the floor: the point `reach` along it on the floor's `level` (world y), kept there or only kept
  *  off it (`touch`), and how far out from under the fist that point is, and which way (`aside`, world, m: it leans that
  *  far at the least, over its `dir`'s way) */
@@ -328,8 +309,6 @@ export interface Keeper {
   root: Node;
   /** his body posed for the frame */
   pose(dt: number, p: KeeperPose): void;
-  /** Fit the shirt and apron to a seated pose supplied by the table. */
-  dressSeated(): void;
   /** a thing put in his hand (`side`), carried by it from now, or taken out of it and left in `to`'s frame where it is */
   carry(side: 'left' | 'right', thing: Node): void;
   drop(thing: Node, to: Node): void;
@@ -353,8 +332,8 @@ export interface Keeper {
   /** where each hand's grip is in the world, the left's and the right's (the lab reads them against their goals) */
   hands(out: [Vec3, Vec3]): void;
   /** his hands as posed, the left and the right (the lab reads their fingers: open or shut) */
-  readonly handBones: readonly [Hand, Hand];
-  /** his meshes (the lab reads them) */
+  readonly handBones: readonly [HandJoints, HandJoints];
+  /** what he holds of his own, his rag (the lab reads it) */
   readonly parts: Mesh[];
   /** the heroes' leg IK that walks him (the lab reads its feet as `lab feet` reads a hero's) */
   readonly legs: LegIK;
@@ -380,51 +359,27 @@ function stripes(ground: string, stripe: string, bands: [number, number][], repe
   return t;
 }
 
-type Add = (g: Geometry, m: Material, on: Node, name: string, cast?: boolean) => Mesh;
-interface Mats {
-  shirt: Material; apron: Material; strap: Material; thread: Material; scarf: Material;
-  towel: Material; brass: Material; bone: Material; trousers: Material;
-  boot: Material; sole: Material;
-}
-
 /**
  * The keeper, built whole (the lab's set-ups): `keeperSteps` at once.
  */
 export const buildKeeper = (): Keeper => built(keeperSteps());
 
 /**
- * The keeper, built a piece at a time (models/steps.ts): his rig, his hands, his clothes, each a step. His hands are the
- * heroes': build him once their worker has made them (`preloadHands`), or they're sculpted here on the page.
+ * The keeper, built a piece at a time (models/steps.ts): his rig, his hands' joints, his rag, each a step.
  */
 export function* keeperSteps(): Generator<void, Keeper, undefined> {
   const kit = createKit(0xffc27a);
-  const tex = (maps: ReturnType<typeof woolMaps>, ns = 1) => {
+  const tex = (maps: ReturnType<typeof clothMaps>, ns = 1) => {
     const m = pbrMaterialMaps(maps, 1, ns);
     return { map: m.map, normalMap: m.normalMap, roughnessMap: m.roughnessMap, normalScale: m.normalScale };
   };
-  // (his palette is a tavern's: cream and bottle green, oiled brown leather, a red scarf; Hollis wears brown and
-  // oxblood, Odo saffron and teal)
-  // (laid once a repeat a unit of u: each part's UVs are set by his body, `STRIPES`)
-  const shirtMap = stripes('#dfd1b0', '#46634b', [[1, 2], [7, 6], [17, 2]], 1);
-  const shirt = kit.rim({ color: 0xffffff, roughness: 1, ...tex(clothMaps(), 0.9), map: shirtMap, side: DoubleSide }, 0xfff0d0, 0.3);
-  const apron = kit.std({ color: 0x885537, roughness: 0.78, ...tex(oiledMaps(), 0.45), side: DoubleSide });
-  const strap = kit.std({ color: 0x53301e, roughness: 0.68, ...tex(leatherMaps(), 0.45), side: DoubleSide });
-  const thread = kit.std({ color: 0xc8b088, roughness: 0.9 });
-  const scarf = kit.rim({ color: 0xad3222, roughness: 0.95, ...tex(clothMaps(), 0.8), side: DoubleSide }, 0xd04030, 0.3);
   const towelMap = stripes('#e8decb', '#9a3a2a', [[6, 3], [11, 2]], 1);
   const towel = kit.rim({ color: 0xffffff, roughness: 1, ...tex(clothMaps(), 1.2), map: towelMap, side: DoubleSide }, 0xfff4e0, 0.25);
-  const brass = kit.std({ color: 0xd7a658, metalness: 0.68, roughness: 0.42 });
-  const bone = kit.std({ color: 0xe6dcc6, roughness: 0.5 });
-  const trousers = kit.std({ color: 0x343c4a, roughness: 1, ...tex(woolMaps(), 1) });
-  // (its leather's grain three times finer: a tile across the whole foot read as a coarse hide)
-  const bootMaps = pbrMaterialMaps(leatherMaps(), 3, 0.6);
-  const boot = kit.std({ color: 0x2a1a10, roughness: 0.6, map: bootMaps.map, normalMap: bootMaps.normalMap, roughnessMap: bootMaps.roughnessMap, normalScale: bootMaps.normalScale });
-  const soleMat = kit.std({ color: 0x17100a, roughness: 0.8 });
 
   // --- the rig: a man of an ordinary build, a little thick at the waist; his legs planted by the leg IK as he walks ---
   // (his neck 2.5 cm shorter than the rig's: "slightly too long neck, just does not look right from some angles,
   // especially when he looks down")
-  const j: Joints = buildHumanoid({ skin: shirt }, { chestW: 0.21, chestD: 0.14, waistW: 0.17, neckL: NECK });
+  const j: Joints = buildHumanoid({ skin: towel }, { chestW: 0.21, chestD: 0.14, waistW: 0.17, neckL: NECK });
   stripRig(j.root);
   for (const [name, o] of Object.entries(j)) if (o instanceof Node && !o.name) o.name = `keeper ${name}`;
   const P = j.P;
@@ -433,45 +388,12 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
   yield;
   const spot = headSpot(j.head, { size: HEAD_SIZE });
 
-  // --- the hands: the heroes' own, bare, his forearms in his own skin ---
-  const skin = handSkin(kit, SKIN);
-  yield;
-  const handL = buildHand(j.handL, 1, skin, skin, 1.06, skin), handR = buildHand(j.handR, -1, skin, skin, 1.06, skin);
-  bare(handL, true); bare(handR, true);
-
-  // --- his clothes ---
-  const parts: Mesh[] = [];
-  const add: Add = (geo, mat, on, name, cast = true) => {
-    const m = new Mesh(geo, mat);
-    m.name = `keeper ${name}`;
-    m.castShadow = cast; m.receiveShadow = true;
-    on.add(m);
-    parts.push(m);
-    return m;
-  };
-  yield;
-  const apronSkirt = dressBody(j, add, { shirt, apron, strap, thread, scarf, towel, brass, bone, trousers, boot, sole: soleMat });
-  // (his collar and his neckerchief are what his grown head's neck is tucked into)
-  const round = parts.filter(({ name }) => name === 'keeper shirt collar' || name === 'keeper neckerchief');
+  // --- his hands: their joints alone, his body's own bent as they are ---
+  const handL = jointsOf(j.handL, 1, HAND_SIZE), handR = jointsOf(j.handR, -1, HAND_SIZE);
   const worn = new Worn({
-    who: 'bertram', root: j.root, chest: j.chest, neck: j.neck, head: j.head, spot,
-    collar: collarOf(round),
-    body: { joints: j, hands: [handL, handR], parts, keeps: /rag/ },
+    who: 'bertram', root: j.root, head: j.head, spot, body: { joints: j, hands: [handL, handR], sole: FEET.sole },
   });
-  // (his dress and its cloth each a step of their own, its pieces carried a step each: in one step they were 48 ms of
-  // the frame he was seated in, near the door as the hero came to it; `lab walkup --houses tavern`)
   yield;
-  // (the apron's skirt pushed out by his thighs and shins as he walks and bends: legCloth.ts)
-  const apronCloth = new LegCloth(apronSkirt.skirt, apronSkirt.cols, j.hips, [
-    { from: j.thighL, to: j.kneeL, r: APRON_OFF.thigh }, { from: j.kneeL, to: j.ankleL, r: APRON_OFF.shin, foot: true },
-    { from: j.thighR, to: j.kneeR, r: APRON_OFF.thigh }, { from: j.kneeR, to: j.ankleR, r: APRON_OFF.shin, foot: true },
-  ], SEAT_FOOT);
-  for (const { piece, on } of apronSkirt.sewn) {
-    apronCloth.carry(piece, on);
-    yield;
-  }
-  // (the chest's whole turn reached where the chest's piece of the shirt ends over the belly's, its lowest row)
-  const layers = apronSkirt.layers.map(mesh => new ShirtTwist(mesh, j.chest, j.chest.position.y + CHEST_HEM));
   // (his body as the heroes' solids (anatomy.ts), grown by his clothes: what his arms keep out of)
   const body = bodyShape(j);
   for (const solid of body.solids) {
@@ -481,20 +403,19 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
   const trunk = body.solids.filter((solid) => ['chest', 'belly', 'neck', 'head'].includes(solid.name));
   const hips = hipsSolid(j), kept = [...trunk.filter((solid) => solid.name === 'chest' || solid.name === 'belly'), hips];
   yield;
-  const rag = add(ragGeometry(), towel, j.handR, 'rag', false);
-  const tuckedNow = () => TUCKED[worn.dressed ? 'dressed' : 'built'];
+  const rag = Object.assign(new Mesh(ragGeometry(), towel), { name: 'keeper rag', receiveShadow: true });
+  j.handR.add(rag);
   const tuckIn = (): void => {
-    rag.position.copy(tuckedNow().at);
-    rag.quaternion.copy(tuckedNow().turn);
+    rag.position.copy(TUCKED.at);
+    rag.quaternion.copy(TUCKED.turn);
   };
   /** the rag's turn in his hand at rest, each frame's own begun from (`easeWrist` turns what a hand holds by the frame's
    *  ease: begun from the last frame's, its turns added up and it spun round in his fist, "the wipe does a bunch of turns
    *  in his hand like 360s", Kenneth's round 4) */
   const ragRest = rag.quaternion.clone(), ragWas = rag.quaternion.clone();
   let ragSeen = false;
-  // (his feet as his boots have them: the sole under the ankle, the toe ahead and the heel behind)
   j.root.updateMatrixWorld(true);
-  const gait = new FolkGait(j);
+  const gait = new FolkGait(j, FEET);
   const legs = gait.legs;
   const legsOf = [
     { thigh: j.thighL, knee: j.kneeL, ankle: j.ankleL, s: 1, at: new Vec3() },
@@ -504,13 +425,6 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
   const ragPlace = new Vec3();
 
   yield;
-  const bared = [[j.shoulderL, j.elbowL, j.handL, handL], [j.shoulderR, j.elbowR, j.handR, handR]] as const;
-  const forearms = bared.map(([shoulder, elbow, hand, drawn]) => {
-    const forearm = bareForearm(shoulder, elbow, hand, drawn, P.foreL, skin);
-    forearm.mesh.name = 'keeper forearm';
-    parts.push(forearm.mesh);
-    return forearm;
-  });
   yield* readySticks(handL, [GRIPS.mug, GRIPS.broom, GRIPS.loose]);
   yield* readySticks(handR, [GRIPS.mug, GRIPS.broom, GRIPS.poker, GRIPS.rag]);
 
@@ -594,7 +508,7 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
   const flatBasis = new Mat4(), flatTurn = new Quat();
   /** A hand turned palm down, its fingers along `way` (world): the hand's own -y down its fingers, -z out of its palm
    *  (a fist closes round a handle on its -z, hands.ts `hold`; taken for +z, the hand lay palm up on the towel) */
-  const layFlat = (h: Hand, way: Vec3) => {
+  const layFlat = (h: HandJoints, way: Vec3) => {
     flatY.copy(way).setY(0).normalize().negate();
     flatX.crossVectors(flatY, BACK_UP);
     flatBasis.makeBasis(flatX, flatY, BACK_UP);
@@ -610,7 +524,7 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
   const brought = arms.map((arm) => new BroughtOnto(arm)), digits = [new DigitsEased(handL), new DigitsEased(handR)];
   const heldAt = new Vec3(), heldAlong = new Vec3(), heldTurn = new Quat();
   const chestLocal = (v: Vec3) => j.chest.worldToLocal(v.clone());
-  const handOf = (left: boolean): Hand => (left ? handL : handR);
+  const handOf = (left: boolean): HandJoints => (left ? handL : handR);
   /** one arm to its goal: a fist seated round what it holds (solved twice, so the grip lands where it's sent), a fist
    *  round a handle, or an open hand, flat */
   /** each arm's last turn of its elbow about the line from its shoulder to its wrist (rad: `keepOffBody`) */
@@ -618,15 +532,15 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
   const foreW = new Vec3(), handleC = new Vec3(), chestTurn = new Quat(), outC = new Vec3(), upC = new Vec3(), roundWay = new Vec3();
   const elbowSwing = new ElbowSwing();
   /** the way his fist closes for `dir` (world), leant to it by `most` degrees at most, his forearm as it's posed now */
-  const wayNear = (h: Hand, dir: Vec3, most: number): Vec3 => {
+  const wayNear = (h: HandJoints, dir: Vec3, most: number): Vec3 => {
     h.vis.parent!.getWorldQuaternion(chestTurn);
     return wayWithin(dir, foreW.set(0, 1, 0).applyQuaternion(chestTurn), most, takenW);
   };
   const takenW = new Vec3();
   /** and the way his bunched rag lies through it */
-  const ragWay = (h: Hand, dir: Vec3): Vec3 => turnWithin(wayNear(h, dir, KEEPER_WRISTS.cloth), chestTurn, h === handL);
+  const ragWay = (h: HandJoints, dir: Vec3): Vec3 => turnWithin(wayNear(h, dir, KEEPER_WRISTS.cloth), chestTurn, h === handL);
   /** how slantwise a hand holds a handle along `dir` (world), its forearm as it's posed now */
-  const slantOn = (h: Hand, dir: Vec3): number => {
+  const slantOn = (h: HandJoints, dir: Vec3): number => {
     h.vis.parent!.getWorldQuaternion(chestTurn);
     return slantFor(leansFrom(handleC.copy(dir).normalize(), foreW.set(0, 1, 0).applyQuaternion(chestTurn)), h.s);
   };
@@ -1118,7 +1032,6 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
     // (the canary's straight legs: his knees locked after the gait has placed them)
     if (KEEPER_GAIT.flat && speed > 0.3) { j.kneeL.quaternion.identity(); j.kneeR.quaternion.identity(); }
     j.root.updateMatrixWorld(true);
-    if (!KEEPER_STEADY.apronStill && !worn.dressed) apronCloth.lay();
     if (ragTucked) tuckIn();
     // --- the body: leaning over his work, the head on what he looks at ---
     j.spine.rotation.x += 0.03 + (bend + lean) * 0.42 + (crouch + knees) * 0.2;
@@ -1160,8 +1073,6 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
         eye.rotation.set(clamp(pitch, -0.35, 0.4), clamp(yaw, -0.45, 0.45), 0, 'YXZ');
       }
     } else for (const e of spot.eyes) e.rotation.set(0.05 - Math.min(0, lookPitch.v) * 0.25 * gaze, 0, 0);
-    // (his shirt's belly turned with his chest's twist from his waist up, so its stripes meet the chest's: shirt twist)
-    if (!worn.dressed) for (const layer of layers) layer.lay();
     j.root.updateMatrixWorld(true);
     // --- the arms: each to its goal, eased there, or swinging with his walk; between the two blended ---
     for (const left of [true, false]) {
@@ -1353,7 +1264,6 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
     }
     ragSeen = rag.parent === j.handR;
     ragWas.copy(rag.quaternion);
-    if (BARE_FOREARM.follows) for (const forearm of forearms) forearm.bend();
     // (everything he holds placed where his hands are now: the leg IK's working leaves world matrices of its own, and
     // read after it his hands stood 13 m under the floor with the mug in them, `lab tavern`)
     j.root.updateMatrixWorld(true);
@@ -1430,12 +1340,12 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
     }
   }
   /** A hand with nothing to do, hanging. */
-  function hang(h: Hand, left: boolean): void {
+  function hang(h: HandJoints, left: boolean): void {
     poseHand(h, HANGING.curl, HANGING.spread, 0, 0, 0);
     h.vis.quaternion.copy(handHangs(left));
   }
   /** `h`'s turn this frame (its `vis`) eased from the last, and whatever its hand holds turned by as much about it. */
-  function easeWrist(h: Hand, i: number, dt: number): void {
+  function easeWrist(h: HandJoints, i: number, dt: number): void {
     const want = wristWant.copy(h.vis.quaternion);
     if (!wristSet[i] || dt <= 0) {
       wristWas[i].copy(want);
@@ -1472,11 +1382,6 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
       pose(dt, how);
       worn.frame(dt);
     },
-    dressSeated() {
-      for (const layer of layers) layer.lay();
-      j.root.updateMatrixWorld(true);
-      apronCloth.lay();
-    },
     carry(side, thing) {
       (side === 'left' ? j.handL : j.handR).attach(thing);
       // (the hand closing on it quickly, a grasp's turn: eased at an open hand's pace, the thing was turned back with it,
@@ -1492,7 +1397,7 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
       if (seating?.thing === thing && !KEEPER_FIST_SEAT.seatsDropped) seating = null;
     },
     rag,
-    get tucksAt() { return tuckedNow().at; },
+    tucksAt: TUCKED.at,
     tuckRag(tucked) {
       if (tucked === ragTucked) return;
       ragTucked = tucked;
@@ -1530,7 +1435,7 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
     },
     ankles: [j.ankleL, j.ankleR],
     joints: j,
-    parts,
+    parts: [rag],
     legs,
     gait,
   };
@@ -1554,313 +1459,6 @@ function ragGeometry(): Geometry {
   return rowsSurface(rows, 4);
 }
 
-/** His clothes on the rig: the striped shirt, its placket buttoned, soft folds at the waist, its collar under a red
- *  neckerchief knotted at the throat; the long oiled-leather apron, a bib on his chest on straps over his shoulders
- *  and a skirt from his waist to below his knees, stitched round its edges, a pocket on its front; a striped linen
- *  towel over his left shoulder; sleeves rolled in a thick cuff above the elbow, bare forearms; trousers and boots. */
-function dressBody(j: Joints, add: Add, M: Mats) {
-  /** what is sewn on the skirt, and the piece it is sewn on where not the leather itself */
-  const sewn: { piece: Mesh; on?: Mesh }[] = [];
-  const layers: Mesh[] = [];
-  let skirt: Mesh;
-  const N = 40;
-  const ring = (y: number, w: number, d: number, fold: number, belly: number, seed: number) => {
-    const row: Vec3[] = [];
-    for (let i = 0; i <= N; i++) {
-      const a = (i / N) * Math.PI * 2;
-      const [x, z] = oval(a, w, d);
-      const f = 1 + fold * (Math.sin(a * 7 + seed) * 0.6 + Math.sin(a * 13 + seed * 2) * 0.4) * (0.6 + 0.4 * Math.cos(a));
-      row.push(new Vec3(x * f, y, z * f + belly * Math.max(0, Math.cos(a)) ** 2));
-    }
-    return row;
-  };
-  type Row = [number, number, number, number, number];
-  // --- the shirt: chest, up over the shoulders to the collar ---
-  const chestRows: Row[] = [
-    [-0.1, 0.205, 0.165, 0.012, 0.04], [0.0, 0.208, 0.16, 0.01, 0.03], [0.08, 0.215, 0.152, 0.008, 0.015],
-    [0.14, 0.222, 0.142, 0.006, 0], [0.185, 0.225, 0.13, 0.004, 0], [0.215, 0.208, 0.115, 0.002, 0],
-    [0.238, 0.16, 0.096, 0, 0], [0.255, 0.105, 0.08, 0, 0], [0.285, 0.062, 0.064, 0, 0],
-  ];
-  // (gathered where it's tucked in at the waist: deeper folds low)
-  const waistRows: Row[] = [
-    [SHIRT_FOOT, 0.2, 0.17, 0.022, 0.03], [-0.06, 0.2, 0.172, 0.018, 0.05], [0.02, 0.198, 0.17, 0.014, 0.06],
-    [0.1, 0.196, 0.165, 0.012, 0.05], [0.2, 0.196, 0.16, 0.01, 0.04],
-  ];
-  // (the chest's hem laid on the belly's own cloth where it overlaps it, its width, depth and folds the belly's there:
-  // a centimetre wider, a stripe at the same angle round him stood a few mm further out below the hem, and seen from
-  // behind or the side each stepped sideways at it, from PC Manager on Victor's review of #704)
-  const hemOnSpine = j.chest.position.y + chestRows[0][0];
-  const hemAt = waistRows.findIndex((r) => r[0] >= hemOnSpine), hemHi = waistRows[Math.max(0, hemAt)];
-  const hemLo = waistRows[Math.max(0, hemAt - 1)], hemT = hemHi === hemLo ? 0 : (hemOnSpine - hemLo[0]) / (hemHi[0] - hemLo[0]);
-  const [, hemW, hemD, hemF, hemB] = hemLo.map((v, k) => lerp(v, hemHi[k], hemT));
-  const chestRings = chestRows.map(([y, w, d, f, b], k) => (k === 0 ? ring(y, hemW, hemD, hemF, hemB, 2.4) : ring(y, w, d, f, b, 1.1)));
-  stripesRound(add(rowsSurface(chestRings, 1.2), M.shirt, j.chest, 'shirt chest'), N + 1);
-  const waist = waistRows.map(([y, w, d, f, b]) => ring(y, w, d, f, b, 2.4));
-  // Tuck the hem into the trousers so the back stays inside them as his spine bends.
-  for (const p of waist[0]) { p.x *= 0.89; p.z *= 0.65; }
-  const belly = add(rowsSurface(waist, 1.2), M.shirt, j.spine, 'shirt belly');
-  stripesRound(belly, N + 1);
-  layers.push(belly);
-  const front = (rows: Row[], y: number) => {
-    const at = rows.findIndex((r) => r[0] >= y), hi = rows[Math.max(0, at)], lo = rows[Math.max(0, at - 1)];
-    const t = hi === lo ? 0 : (y - lo[0]) / (hi[0] - lo[0]);
-    return { w: lerp(lo[1], hi[1], t), d: lerp(lo[2], hi[2], t), b: lerp(lo[4], hi[4], t) };
-  };
-  /** a point on the body's front at (x, y), `lift` off it */
-  const onFront = (rows: Row[], x: number, y: number, lift: number) => {
-    // Invert oval's x = w * sin(a)^(2/2.4), including at the outer edges of the bib.
-    const { w, d, b } = front(rows, y), a = Math.asin(clamp(Math.abs(x) / w, 0, 1) ** 1.2), [, z] = oval(a, w, d);
-    return new Vec3(x, y, z + b * Math.cos(a) ** 2 + lift);
-  };
-  // --- the shirt's placket down his chest above the bib, two bone buttons on it ---
-  {
-    const rows: Vec3[][] = [];
-    for (let k = 0; k <= 4; k++) {
-      const y = lerp(0.2, 0.262, k / 4), row: Vec3[] = [];
-      for (let i = 0; i <= 2; i++) row.push(onFront(chestRows, lerp(-0.012, 0.012, i / 2), y, 0.004));
-      rows.push(row);
-    }
-    stripesByAngle(add(rowsSurface(rows, 3), M.shirt, j.chest, 'shirt placket'));
-    for (const y of [0.21, 0.235]) {
-      add(shapes.cylinder(0.0055, 0.0055, 0.003, 10).rotateX(Math.PI / 2), M.bone, j.chest, 'shirt button', false)
-        .position.copy(onFront(chestRows, 0, y, 0.007));
-    }
-  }
-  // --- the shirt's collar standing up round his neck behind the neckerchief, highest at the back: with none, his
-  // neck showed long and bare from the shirt's neckline to his hair, "slightly too long neck... especially when he
-  // looks down" ---
-  {
-    const rows: Vec3[][] = [];
-    // (outside his neck's base, about 6.6 cm round and set back under his skull: inside it, the collar showed nowhere at
-    // his back, a loose flap at his throat's side)
-    // (its foot on the shirt's shoulders, wider, so no skin shows under it)
-    for (const [y, r, back] of [[0.236, 0.096, 0], [0.265, 0.083, 0.014], [0.293, 0.077, 0.03]] as const) {
-      const row: Vec3[] = [];
-      for (let i = 0; i <= 24; i++) {
-        const a = (i / 24) * Math.PI * 2;
-        // (cut low at his throat, under the knot, standing at the back and sides)
-        const front = Math.max(0, Math.cos(a)) ** 3;
-        row.push(new Vec3(Math.sin(a) * r, y + back * (1 - front) - (y - 0.236) * front, Math.cos(a) * r * (Math.cos(a) < 0 ? 1.15 : 0.95) - 0.005));
-      }
-      rows.push(row);
-    }
-    stripesRound(add(rowsSurface(rows, 2), M.shirt, j.chest, 'shirt collar'), 25);
-  }
-  // The neckerchief wraps over the collar and dips towards the knot. Both tails lie on the shirt's
-  // actual curve, clear of the bib at their tips. A cord round the neck disappeared inside the collar.
-  {
-    const folds: Vec3[][] = [];
-    for (const [height, radius] of [[0.248, 0.101], [0.253, 0.113], [0.267, 0.106], [0.271, 0.096],
-      [0.279, 0.102], [0.291, 0.095], [0.294, 0.077]]) {
-      const row: Vec3[] = [];
-      for (let i = 0; i <= N; i++) {
-        const a = i / N * Math.PI * 2, dip = Math.max(0, Math.cos(a)) ** 4;
-        const r = radius + 0.002 * Math.sin(a * 9 + height * 130);
-        row.push(V(r * Math.sin(a), height + 0.012 - 0.033 * dip + 0.004 * Math.sin(a * 3), r * Math.cos(a)));
-      }
-      folds.push(row);
-    }
-    const cloth = [rowsSurface(folds, 3)];
-    for (const s of [-1, 1]) {
-      const tail: Vec3[][] = [];
-      for (let k = 0; k <= 10; k++) {
-        const t = k / 10, row: Vec3[] = [];
-        for (let i = -4; i <= 4; i++) {
-          const u = i / 4, x = s * (0.012 + t * 0.043) + u * (0.012 + 0.012 * Math.sin(2.6 * t));
-          const y = 0.241 - t * (s > 0 ? 0.066 : 0.09) + s * u * 0.015 * t;
-          row.push(onFront(chestRows, x, y, 0.023 + 0.004 * Math.cos(5 * u + 2 * t)));
-        }
-        tail.push(row);
-      }
-      cloth.push(rowsSurface(tail.reverse(), 3));
-    }
-    cloth.push(shapes.sphere(1, 16, 10).scale(0.03, 0.022, 0.022).rotateZ(-0.28).translate(0, 0.239, 0.115));
-    add(mergeGeometries(cloth), M.scarf, j.chest, 'neckerchief');
-  }
-  // Cut the bib in one piece from the waist to the buckles. Below the chest it follows the shirt's
-  // twist, so leaning across the bar can't open a stripe of shirt between the two pieces of leather.
-  {
-    const pivot = j.chest.position.y, seam = pivot + CHEST_HEM, top = pivot + 0.19;
-    const heights = [-0.027, 0, 0.03, 0.065, 0.1, seam, pivot - 0.05, pivot, pivot + 0.04,
-      pivot + 0.08, pivot + 0.11, pivot + 0.14, top - 0.016, top];
-    const bib = (y: number, u: number, inset = 0, lift = 0) => {
-      const half = lerp(0.193, 0.115, smooth(clamp(y / top, 0, 1))) - inset;
-      const off = 0.013 + lift + 0.002 * Math.cos(u * 7 + y * 27);
-      return y <= seam ? onFront(waistRows, half * u, y, off)
-        : onFront(chestRows, half * u, y - pivot, off).add(j.chest.position);
-    };
-    const panel = heights.map(y => Array.from({ length: 17 }, (_, i) => bib(y, i / 8 - 1)));
-    layers.push(add(rowsSurface(panel, 2), M.apron, j.spine, 'apron bib'));
-    const stitches = [-1, 1].map(s => cord(heights.map(y => bib(y, s, 0.009, 0.002)), 0.0012, false, 40));
-    stitches.push(cord(panel[0].map((_, i) => bib(top - 0.009, i / 8 - 1, 0.009, 0.002)), 0.0012, false, 20));
-    layers.push(add(mergeGeometries(stitches), M.thread, j.spine, 'apron stitching', false));
-
-    // Wide straps cross at his shoulder blades and turn through brass rings at the bib.
-    const straps: Geometry[] = [], fittings: Geometry[] = [];
-    for (const s of [-1, 1]) {
-      const path = [
-        V(s * 0.094, 0.148, 0.162), V(s * 0.094, 0.19, 0.147), V(s * 0.101, 0.223, 0.115),
-        V(s * 0.109, 0.256, 0.073), V(s * 0.112, 0.266, 0.018), V(s * 0.111, 0.26, -0.052),
-        V(s * 0.106, 0.23, -0.091), V(s * 0.084, 0.18, -0.136), V(s * 0.045, 0.12, -0.156),
-        V(0, 0.065, -0.168 - 0.003 * s), V(-s * 0.055, 0, -0.169), V(-s * 0.096, -0.06, -0.157),
-        V(-s * 0.141, -0.14, -0.144), V(-s * 0.164, -0.213, -0.124),
-      ];
-      const curve = new CatmullRom3(path), rows: Vec3[][] = [];
-      for (let i = 0; i <= 38; i++) {
-        const p = curve.getPointAt(i / 38), sign = Math.sign(p.z);
-        rows.push([-1, -0.85, 0, 0.85, 1].map(u => {
-          const x = p.x + u * 0.016, y = p.y + pivot, crown = 0.003 * (1 - u * u);
-          let z = p.z + sign * (crown - p.x * u * 0.032);
-          if (sign < 0 && p.y < 0.22) {
-            const { w, d } = y < seam ? front(waistRows, y) : front(chestRows, p.y);
-            const back = -d * Math.max(0, 1 - (Math.abs(x) / w) ** 2.4) ** (1 / 2.4);
-            z = lerp(z, back - 0.009 - s * 0.003 - crown, smooth(clamp((0.22 - p.y) / 0.05, 0, 1)));
-          }
-          return V(x, y, z);
-        }));
-      }
-      straps.push(rowsSurface(rows, 3));
-      fittings.push(shapes.torus(0.017, 0.0032, 6, 18).rotateX(-0.36).translate(s * 0.094, 0.184, 0.151),
-        shapes.sphere(1, 10, 6).scale(0.006, 0.006, 0.003).translate(s * 0.094, 0.156, 0.164));
-    }
-    layers.push(add(mergeGeometries(straps), M.strap, j.spine, 'apron straps'));
-
-    // A small beaten oak leaf for the Ember & Oak. Fold it down the midrib so the two halves catch
-    // different light and set the stem and lobes on the curve of the leather.
-    const widths = [0, 10, 13, 9, 19, 21, 14, 22, 21, 12, 14, 9, 1];
-    const leaf = widths.map((w, i) => [-1, 0, 1].map(s => {
-      const x = (i - 6) * 0.002 + s * w * 0.001, y = 0.058 + i * 0.006 - s * w * 0.00028;
-      return onFront(chestRows, x, y, s ? 0.018 : 0.024);
-    }));
-    fittings.push(rowsSurface(leaf), cord([onFront(chestRows, -0.019, 0.041, 0.022), leaf[0][1], leaf[10][1]], 0.002, false, 10));
-    add(mergeGeometries(fittings), M.brass, j.chest, 'apron rings, rivets and oak leaf', false);
-  }
-  // --- the apron's skirt: from his waist to below his knees round his front and sides, stitched at its hem, a pocket
-  // on its front, a tie at the back ---
-  {
-    const at = (t: number, i: number) => {
-      const y = lerp(-0.64, 0.06, t), w = lerp(0.24, 0.21, t), d = lerp(0.2, 0.18, t), half = lerp(0.23, 0.19, t);
-      const x = lerp(-half, half, i / 10), a = Math.asin(clamp(x / (w + 0.01), -1, 1)), [, z] = oval(a, w, d);
-      return new Vec3(x, y, z + lerp(0.015, 0.04, t) * Math.cos(a) ** 2 + 0.02 + 0.008 * Math.sin(i * 1.9 + t * 9) * (1 - t));
-    };
-    const lap: Vec3[][] = [];
-    for (let k = 0; k <= 12; k++) {
-      const row: Vec3[] = [];
-      for (let i = 0; i <= 10; i++) row.push(at(k / 12, i));
-      lap.push(row);
-    }
-    skirt = add(rowsSurface(lap, 2), M.apron, j.hips, 'apron skirt');
-    // (each piece sewn on lies on the faces of the one under it, not on the curve those were cut from: up to 4 mm off it
-    // between two points, the thread sank)
-    const onto = (under: Mesh, p: Vec3, over: number) => {
-      const { position } = under.geometry.attributes;
-      const face = faceUnder(position.array, under.geometry.index!.array, p.x, p.y);
-      return p.setZ(face.z + over / Math.max(0.35, face.ahead));
-    };
-    /** a thread through `ends` ([how far up the skirt, how far across it]), sewn on `under` */
-    const thread = (under: Mesh, ends: [number, number][]) => {
-      const points: Vec3[] = [];
-      ends.slice(1).forEach(([t, i], leg) => {
-        for (let k = leg ? 1 : 0; k <= 12; k++) points.push(onto(under, at(lerp(ends[leg][0], t, k / 12), lerp(ends[leg][1], i, k / 12)), 0.001));
-      });
-      return cord(points, 0.0012, false, points.length * 2);
-    };
-    const hemmed = add(thread(skirt, [[0.025, 0], [0.025, 3.3], [0.025, 6.7], [0.025, 10]]), M.thread, j.hips, 'apron hem stitching', false);
-    sewn.push({ piece: hemmed });
-    // (a pocket: a patch of the leather over the skirt, its sides and foot stitched)
-    const under = skirt, pocketRows = [0.45, 6 / 12, 7 / 12, 0.66].map(t => [3, 4, 5, 6, 7].map(i => onto(under, at(t, i), 0.004)));
-    const pocket = add(rowsSurface(pocketRows, 2), M.apron, j.hips, 'apron pocket', false);
-    const seam = thread(pocket, [[0.66, 3.1], [0.46, 3.1], [0.46, 6.9], [0.66, 6.9]]);
-    sewn.push({ piece: pocket }, { piece: add(seam, M.thread, j.hips, 'apron pocket stitching', false), on: pocket });
-    const belt = [-0.033, -0.029, 0.014, 0.018].map((y, i) =>
-      ring(y, 0.216, i === 0 || i === 3 ? 0.18 : 0.185, 0, 0.072, 0));
-    // (its back goes with his shirt as he leans, its front stays on the apron: left behind whole, his shirt came 3 cm
-    // through it at his back and the braces ended in the cloth; taken whole, its front went into his trousers)
-    const tie = add(rowsSurface(belt, 2), M.strap, j.spine, 'apron tie');
-    tie.userData.layBack = BELT_BACK;
-    layers.push(tie);
-  }
-  // --- the towel over his left shoulder: down his chest a hand's length, over the shoulder and down his back, its
-  // cloth folded in long creases along it ---
-  {
-    const path = [
-      V(0.149, -0.028, 0.18), V(0.148, 0.08, 0.16), V(0.142, 0.188, 0.127),
-      V(0.145, 0.253, 0.077), V(0.151, 0.275, 0), V(0.149, 0.248, -0.077),
-      V(0.152, 0.17, -0.122), V(0.145, 0.08, -0.143), V(0.14, -0.055, -0.154),
-    ];
-    const curve = new CatmullRom3(path), rows: Vec3[][] = [];
-    for (let k = 0; k <= 32; k++) {
-      const t = k / 32, p = curve.getPointAt(t), row: Vec3[] = [];
-      const turn = Math.PI * smooth(clamp((t - 0.31) / 0.38, 0, 1));
-      for (let i = 0; i <= 16; i++) {
-        const u = i / 8 - 1, x = 0.051 * u;
-        const fold = 0.008 * Math.sin(10 * u + 2 * t) + 0.003 * Math.sin(17 * u - 3 * t);
-        const rise = 0.013 + fold - x * 0.42;
-        row.push(V(p.x + x, p.y + Math.sin(turn) * rise + x * 0.13, p.z + Math.cos(turn) * rise));
-      }
-      rows.push(row);
-    }
-    // The selvage follows the long folds at a constant distance from the edge.
-    const towel = rowsSurface(rows, 4), uv = towel.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setX(i, (i % 17) / 16);
-    add(towel, M.towel, j.chest, 'towel');
-  }
-  // --- trousers from the hips to the boots ---
-  add(rowsSurface([0, 1, 2, 3, 4].map((k) => ring(lerp(-0.1, 0.08, k / 4), lerp(0.215, 0.2, k / 4), 0.175, 0.012, lerp(0.02, 0.03, k / 4), 5.1)), 1.2),
-    M.trousers, j.hips, 'trouser seat');
-  // (his trousers fall straight over his boots to the instep, their hem flared a little; the boots' shafts ride his
-  // shins inside them and their feet his ankles, so nothing of a boot's top shows. A cylinder on the ankle wider than
-  // the trouser leg, its top open with the leg standing inside it, read "like some logs... not attached to his leg")
-  const shin = j.P.shinL;
-  for (const [thigh, knee, ankle, s] of [[j.thighL, j.kneeL, j.ankleL, 1], [j.thighR, j.kneeR, j.ankleR, -1]] as const) {
-    add(sleeve([[0.08, -j.P.thighL - 0.02], [0.086, -0.3], [0.092, -0.15], [0.098, 0.02]], 0.04, 1 + s), M.trousers, thigh, 'trouser thigh');
-    add(sleeve([[0.067, -shin + 0.022], [0.066, -shin + 0.05], [0.062, -0.32], [0.061, -0.24], [0.064, -0.15], [0.07, 0], [0.078, 0.06]], 0.035, 3 + s),
-      M.trousers, knee, 'trouser');
-    add(sleeve([[0.044, -shin - 0.035], [0.049, -shin - 0.01], [0.052, -shin + 0.04], [0.05, -shin + 0.1], [0.047, -shin + 0.14]], 0.01, 15 + s),
-      M.boot, knee, 'boot shaft');
-    add(bootFoot(), M.boot, ankle, 'boot foot');
-    // (its sole up to the upper's foot and inside its edge: thin and wider than it, a gap between, it read as a
-    // slab the shoe stood on)
-    add(bootSole(-0.012, 0, 1, 0.02), M.sole, ankle, 'boot sole');
-    add(bootSole(-0.014, 0, 0.3, 0.032), M.sole, ankle, 'boot heel');
-  }
-  // --- the sleeves: the shirt's, full, rolled above the elbow in a thick cuff of two turns; his forearms bare below ---
-  for (const [shoulder, s] of [[j.shoulderL, 1], [j.shoulderR, -1]] as const) {
-    // (closed at its top over the shoulder joint: open, the shirt's inside showed there as a hole, "small holes from
-    // the top of his shoulder")
-    const linen = sleeve([[0.062, -0.253], [0.07, -0.232], [0.079, -0.222], [0.081, -0.207],
-      [0.074, -0.193], [0.078, -0.186], [0.083, -0.171], [0.081, -0.155], [0.076, -0.143],
-      [0.081, -0.126], [0.085, -0.085], [0.086, -0.035], [0.083, 0.009], [0.075, 0.04],
-      [0.059, 0.06], [0.034, 0.074], [0.0005, 0.08]], 0.074, 5 + s);
-    // Cut the stripes across the rounded shoulder like a flat sleeve pattern. Angular UVs
-    // drew a six-pointed star where all the stripes came together on top of the shoulder.
-    const pos = linen.attributes.position, uv = linen.attributes.uv;
-    for (let i = 0; i < pos.count; i++) {
-      const y = pos.getY(i), x = pos.getX(i), z = pos.getZ(i);
-      const gathered = Math.exp(-(((y + 0.18) / 0.063) ** 2));
-      pos.setY(i, y + (s * x * 0.16 + z * 0.07) * gathered);
-      uv.setX(i, 0.64 + x * 11 + gathered * 0.06 * Math.sin(45 * y));
-    }
-    linen.computeVertexNormals();
-    add(linen, M.shirt, shoulder, 'sleeve');
-    // The rolled end shows the weft across the sleeve, with a narrow border on the outer turn.
-    const cuff = sleeve([[0.05, -0.279], [0.064, -0.285], [0.072, -0.281], [0.076, -0.27],
-      [0.076, -0.257], [0.071, -0.252], [0.078, -0.247], [0.079, -0.237], [0.077, -0.226],
-      [0.07, -0.219]], 0.035, 7 + s);
-    const roll = cuff.attributes.position;
-    for (let i = 0; i < roll.count; i++) {
-      const y = roll.getY(i);
-      cuff.attributes.uv.setX(i, (y + 0.28) * 13);
-      roll.setY(i, y + 0.075 * s * roll.getX(i));
-    }
-    cuff.computeVertexNormals();
-    add(cuff, M.shirt, shoulder, 'sleeve cuff');
-    // (his bare arm runs on up inside the rolled sleeve, `keeperForearm.ts`: looking up into the cuff from below or
-    // behind, the shirt's inside and the dark past it showed through, Kenneth's round 4)
-  }
-  return { skirt, cols: 11, sewn, layers };
-}
-
 const _solidInv = new Mat4(), _inSolid = new Vec3(), heldUp = new Vec3();
 /** `point` (world) moved out of `solid` grown by `r`, along the line from its middle, if it's inside */
 function outOfSolid(point: Vec3, solid: Solid, r: number): void {
@@ -1872,115 +1470,6 @@ function outOfSolid(point: Vec3, solid: Solid, r: number): void {
   if (k >= 1 || k < 1e-6) return;
   _inSolid.multiplyScalar(1 / k).add(solid.c).applyMatrix4(solid.at.matrixWorld);
   point.copy(_inSolid);
-}
-
-/** His shirt as one cloth (from Victor's review: "why stripes not matching /aligned"): its stripes laid by his body,
- *  never by each part's own UVs. Round his trunk a part's stripes are placed by the angle round him from his front, a
- *  whole number of repeats round, so they meet across every seam between the parts (the chest's, the belly's, the
- *  collar's, the placket's) and close on themselves at his spine. The sleeves use the same spacing across a flat
- *  pattern (about 9 cm a repeat). Laid by each part's own UVs, the stripes broke
- *  at every seam, met in a V down his back and ran at their own spacing on the sleeves. */
-const STRIPES = { round: 14 };
-
-/** a ring-made part (merchant.ts `rowsSurface`, rows of `n` points from his front round, closing on itself): each
- *  point's u by its true angle round him, unwrapped along its ring (by its place in the ring, the rings being ovals of
- *  their own widths, the same place was another angle at his sides, and the stripes stepped there) */
-function stripesRound(mesh: Mesh, n: number): void {
-  const uv = mesh.geometry.attributes.uv as Attribute, pos = mesh.geometry.attributes.position;
-  for (let row = 0; row * n < uv.count; row++) {
-    let was = 0;
-    for (let i = 0; i < n; i++) {
-      const k = row * n + i;
-      let a = Math.atan2(pos.getX(k), pos.getZ(k));
-      // (round from his front: each point a little further round than the last, its last back at his front)
-      while (a < was - Math.PI) a += Math.PI * 2;
-      while (a > was + Math.PI) a -= Math.PI * 2;
-      if (i === n - 1) a = Math.PI * 2 + Math.atan2(pos.getX(k), pos.getZ(k));
-      was = a;
-      uv.setX(k, (a / (Math.PI * 2)) * STRIPES.round);
-    }
-  }
-  uv.needsUpdate = true;
-}
-
-/** a patch on his front (the placket): each point's u by its angle round him, as the rings' */
-function stripesByAngle(mesh: Mesh): void {
-  const uv = mesh.geometry.attributes.uv as Attribute, pos = mesh.geometry.attributes.position;
-  for (let k = 0; k < uv.count; k++) {
-    // (from -half a turn to half: the placket is on his front, where a turn's wrap would cut it)
-    const a = Math.atan2(pos.getX(k), pos.getZ(k));
-    uv.setX(k, (a / (Math.PI * 2)) * STRIPES.round);
-  }
-  uv.needsUpdate = true;
-}
-
-/** the least of his chest's turn since his shirt was last laid that lays it again (its quaternion's parts, summed: some
- *  0.02 degrees, 0.2 mm of cloth): laid at the least stir, its normals were a fifth of his time a frame */
-const SHIRT_STILL = 2e-4;
-
-/** The shirt's belly (on his spine) turned with his chest's twist on it, by none of it at the belly's foot and all of
- *  it at its top, under the chest's piece: the two pieces hang on two joints, and as his chest turned against his hips
- *  (his walk's swing, his looking round) their stripes stepped a stripe apart at the seam between them (Victor: "why
- *  stripes not matching /aligned"). */
-class ShirtTwist {
-  private readonly rest: Float32Array;
-  private readonly shares: Float32Array;
-  private readonly qWas = new Quat(0, 0, 0, 0);
-
-  /** Every layer takes exactly the same turn at the same height on the spine, even a strap
-   *  starting halfway up the shirt. Above the seam each follows the chest rigidly. */
-  constructor(private readonly mesh: Mesh, private readonly chest: Node, seam: number) {
-    this.rest = Float32Array.from(mesh.geometry.attributes.position.array as Float32Array);
-    const count = this.rest.length / 3;
-    const shares = new Float32Array(count);
-    const span = seam - SHIRT_FOOT, behind = mesh.userData.layBack as readonly [number, number] | undefined;
-    for (let i = 0, p = 0; p < count; i += 3, p++) {
-      shares[p] = smooth(clamp((this.rest[i + 1] - SHIRT_FOOT) / span, 0, 1));
-      if (behind) shares[p] *= smooth(clamp((behind[0] - this.rest[i + 2]) / (behind[0] - behind[1]), 0, 1));
-    }
-    this.shares = shares;
-  }
-
-  /** laid for the frame, the chest's turn on the spine as the pose left it, about the chest joint: its twist and its
-   *  lean both (taken by its twist alone, the chest's lean over his walk still stepped the stripes at his sides) */
-  lay(): void {
-    const q = this.chest.quaternion;
-    let qx = q.x, qy = q.y, qz = q.z, qw = q.w;
-    if (Math.abs(qx - this.qWas.x) + Math.abs(qy - this.qWas.y) + Math.abs(qz - this.qWas.z) < SHIRT_STILL) return;
-    this.qWas.set(qx, qy, qz, qw);
-    const pos = this.mesh.geometry.attributes.position as Attribute, arr = pos.array as Float32Array, rest = this.rest;
-    if (qw < 0) { qx = -qx; qy = -qy; qz = -qz; qw = -qw; }
-    const sinHalf = Math.hypot(qx, qy, qz);
-    if (sinHalf < 1e-7) {
-      arr.set(rest);
-      pos.needsUpdate = true;
-      this.mesh.geometry.computeVertexNormals();
-      return;
-    }
-    const halfAngle = Math.atan2(sinHalf, qw);
-    const invSin = 1 / sinHalf;
-    const ax = qx * invSin, ay = qy * invSin, az = qz * invSin;
-    const pivot = this.chest.position;
-    const pivX = pivot.x, pivY = pivot.y, pivZ = pivot.z;
-    const shares = this.shares;
-    let lastShare = -1, rx = 0, ry = 0, rz = 0, rw = 1;
-    for (let i = 0, p = 0; i < arr.length; i += 3, p++) {
-      const share = shares[p];
-      if (share === 0) continue;
-      if (share !== lastShare) {
-        lastShare = share;
-        const a = share * halfAngle, s = Math.sin(a);
-        rx = ax * s; ry = ay * s; rz = az * s; rw = Math.cos(a);
-      }
-      const vx = rest[i] - pivX, vy = rest[i + 1] - pivY, vz = rest[i + 2] - pivZ;
-      const tx = 2 * (ry * vz - rz * vy), ty = 2 * (rz * vx - rx * vz), tz = 2 * (rx * vy - ry * vx);
-      arr[i] = pivX + vx + rw * tx + (ry * tz - rz * ty);
-      arr[i + 1] = pivY + vy + rw * ty + (rz * tx - rx * tz);
-      arr[i + 2] = pivZ + vz + rw * tz + (rx * ty - ry * tx);
-    }
-    pos.needsUpdate = true;
-    this.mesh.geometry.computeVertexNormals();
-  }
 }
 
 /** a hinge joint's bend (rad), from its turn */

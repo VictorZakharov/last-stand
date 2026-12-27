@@ -4,7 +4,7 @@ import { type Node, Quat, Vec3 } from '../engine/api/index.ts';
 import type { SeatSpot } from '../world/seats';
 import type { Knobs } from '../world/seatKit';
 import { reachArm } from './models/rig';
-import { poseHand, type Hand } from './models/hands';
+import { poseHand, type HandJoints } from './models/hands';
 import { clampWrist } from './models/anatomy';
 import { tunable } from '../core/tuning';
 
@@ -111,7 +111,7 @@ function railHold(knobs?: Knobs): readonly number[] {
 /** by which share of his hand's way to the rail his arm follows it whole */
 const RAIL_LED = 0.35;
 const up = new Vec3(0, 1, 0), across = new Vec3(1, 0, 0);
-export function chairHands(s: SeatSpot, u: number, left: Hand, right: Hand) {
+export function chairHands(s: SeatSpot, u: number, left: HandJoints, right: HandJoints) {
   const entry = s.seat.entry;
   if (!entry?.slide) return;
   const side = aisle(s);

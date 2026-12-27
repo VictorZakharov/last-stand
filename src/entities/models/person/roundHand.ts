@@ -2,7 +2,7 @@
 // other lengths from other knuckles, so his thumb went 17 mm into a jar the rig's lay on, and his little finger stood
 // 5 mm off it.
 import { Mat4, type Node, Vec3 } from '../../../engine/api/index.ts';
-import { roundSeat, wrapRound, type Hand, type Round } from '../hands';
+import { roundSeat, wrapRound, type HandJoints, type Round } from '../hands';
 import type { DressedBody } from './dressed';
 
 /** the most a digit is turned at its root, by what steps it's tried (rad), and how near his skin is to lie (m) */
@@ -10,7 +10,7 @@ const TURN = { most: 0.8, step: 0.02, on: 0.0008 };
 
 /** How far each digit of `hand` (its thumb first) turns at its root (rad), past how it wraps round `round`, for the skin
  *  of `body`'s own (`arm`: 0 his left) to lie on it. `hand` is left wrapped so, on its joint `joint`. */
-export function digitsOnRound(body: DressedBody, arm: 0 | 1, hand: Hand, joint: Node, round: Round): number[] {
+export function digitsOnRound(body: DressedBody, arm: 0 | 1, hand: HandJoints, joint: Node, round: Round): number[] {
   wrapRound(hand, round);
   const roots = [hand.thumb, ...hand.f].map(({ j }) => j[0]), wrapped = roots.map(({ rotation }) => rotation.x);
   const seat = roundSeat(hand, round, new Vec3()), k = hand.vis.scale.x, toJoint = new Mat4(), onBone = new Mat4(), point = new Vec3();

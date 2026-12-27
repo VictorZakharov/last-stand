@@ -1,15 +1,14 @@
 // What `lab tavern`, `lab keeperday` and the pose studio read of the keeper's hands round what he holds, off his joints as
-// drawn: how deep a finger goes into the handle, how far a finger or his thumb stands off it, and how far his forearm's
-// skin has parted from his hand's at the wrist. His wrists and his fists' places were read before, and a review of the
-// pictures still found his little finger loose, the broom through the web of his thumb and a step at his wrist (#1750).
-import { Mesh, Vec3, type Node, type SkinnedMesh } from './sceneApi.ts';
-import { PLAIN, wristOf } from '../../../src/entities/models/build';
-import { fistAxisLocal, type Digit, type Hand } from '../../../src/entities/models/hands';
+// drawn: how deep a finger goes into the handle, and how far a finger or his thumb stands off it. His wrists and his fists'
+// places were read before, and a review of the pictures still found his little finger loose and the broom through the web
+// of his thumb (#1750).
+import { Vec3, type Node } from './sceneApi.ts';
+import { fistAxisLocal, type Digit, type HandJoints } from '../../../src/entities/models/hands';
 import type { HandGoal, Keeper, KeeperPose } from '../../../src/entities/models/keeper';
-import { ONE_SKIN, SOLVED_LATE } from './keeperArmSwitches';
+import { SOLVED_LATE } from './keeperArmSwitches';
 
-/** the most of each let (mm): a finger sunk in what it holds, a finger or a thumb off it, the skins apart at his wrist */
-export const GRIP_MOST = { sunk: 3, loose: 6, thumb: 6, parted: 1.5 } as const;
+/** the most of each let (mm): a finger sunk in what it holds, a finger or a thumb off it */
+export const GRIP_MOST = { sunk: 3, loose: 6, thumb: 6 } as const;
 /** and for how long it may be past that, on end (frames): a hand closing on a thing or letting go of it */
 const PAST_FOR = 10;
 /** how near his fist's own axis must be to the handle's for his hand to be round it (m): further, it's on its way */
@@ -21,7 +20,7 @@ const MM = 1000;
 
 type Reading = keyof typeof GRIP_MOST;
 const SAYS: Record<Reading, string> = {
-  sunk: 'deep in what it holds', loose: 'off what it holds', thumb: 'off what it holds', parted: 'apart at the wrist',
+  sunk: 'deep in what it holds', loose: 'off what it holds', thumb: 'off what it holds',
 };
 
 /** A thing in a hand: the line down its middle (`from`, and `way` along it, the world's) and its radius there (m). */
@@ -29,7 +28,7 @@ export interface Handle { from: Vec3; way: Vec3; r: number }
 
 /** The handle a hand is closed round now, or null: nothing held, his hand not there yet, or only his rag in it (a bunched
  *  cloth has no line to go through, and gives). */
-function handleOf(hand: Hand, goal: HandGoal | null, rag: Node): Handle | null {
+function handleOf(hand: HandJoints, goal: HandGoal | null, rag: Node): Handle | null {
   // (nor an open hand still on its way: there's nothing in it yet)
   if (!goal || goal.open || !(goal.held || goal.grip || goal.on)) return null;
   const thing = goal.held ?? goal.on?.thing;
@@ -83,7 +82,7 @@ function segmentsOf(digit: Digit, scale: number): { points: Vec3[]; thick: numbe
 
 /** How `handle` runs through a hand: its slant across the palm, and how far it stands out of the palm's plane, which a fist
  *  is never closed for (degrees). */
-function liesIn(hand: Hand, handle: Handle): string {
+function liesIn(hand: HandJoints, handle: Handle): string {
   const way = handle.way.clone().transformDirection(hand.vis.matrixWorld.clone().invert());
   if (way.x < 0) way.negate();
   const degrees = (rad: number) => (rad * 180 / Math.PI).toFixed(0);
@@ -101,7 +100,7 @@ function stretched({ joints }: Keeper, side: number): string {
 
 /** How near a hand is to where it's sent, whether it carries what's there, how far its little finger is curled, and where he
  *  stands: a fault of one of his rounds alone is found again by them. */
-function standsSo(keeper: Keeper, hand: Hand, goal: HandGoal, r: number): string {
+function standsSo(keeper: Keeper, hand: HandJoints, goal: HandGoal, r: number): string {
   const { position } = keeper.root;
   const short = hand.vis.localToWorld(fistAxisLocal(hand, r, new Vec3())).sub(goal.at);
   const curled = hand.f[3].j.reduce((sum, joint) => sum + 2 * Math.acos(Math.min(1, Math.abs(joint.quaternion.w))), 0);
@@ -112,7 +111,7 @@ function standsSo(keeper: Keeper, hand: Hand, goal: HandGoal, r: number): string
 
 /** What one hand does wrong round `handle` (mm): its deepest finger, its loosest, and its thumb's gap to the handle or to
  *  a finger, and which digit is the `deepest`. A finger curled past a thin handle onto the palm is closed, not loose. */
-export function readHand(hand: Hand, handle: Handle): Omit<Record<Reading, number>, 'parted'> & { deepest: string } {
+export function readHand(hand: HandJoints, handle: Handle): Record<Reading, number> & { deepest: string } {
   const scale = hand.vis.scale.x;
   const fingers = hand.f.map((finger) => segmentsOf(finger, scale));
   const thumb = segmentsOf(hand.thumb, scale);
@@ -141,39 +140,6 @@ export function readHand(hand: Hand, handle: Handle): Omit<Record<Reading, numbe
   return { sunk: sunk * MM, deepest, loose: Math.max(0, loose) * MM, thumb: off * MM };
 }
 
-/** How far his forearm's skin is from his hand's own section where they meet (mm), each as it's drawn. */
-class Rim {
-  private readonly at: number[] = [];
-
-  constructor(private readonly skin: SkinnedMesh, private readonly hand: Hand) {
-    const place = skin.geometry.attributes.position;
-    let lowest = Infinity;
-    const heights = Array.from({ length: place.count }, (_, i) => place.getY(i));
-    // (the ring at the wrist itself: the lowest whose radius is the section's, the heel's below it drawn in)
-    const [half, deep] = wristOf(PLAIN, hand.vis.scale.x);
-    const onSection = (i: number) => Math.abs(Math.hypot(place.getX(i) / half, place.getZ(i) / deep) - 1) < 0.02;
-    heights.forEach((y, i) => { if (onSection(i)) lowest = Math.min(lowest, y); });
-    heights.forEach((y, i) => { if (onSection(i) && y - lowest < 1e-4) this.at.push(i); });
-    if (this.at.length < 8) throw new Error('keeperGrips: no ring of his forearm lies on his hand\'s section');
-  }
-
-  apart(): number {
-    const { skin, hand, at } = this;
-    const [half, deep] = wristOf(PLAIN, hand.vis.scale.x);
-    skin.skeleton!.bones.forEach((bone) => bone.updateWorldMatrix(true, false));
-    hand.vis.updateWorldMatrix(true, false);
-    let most = 0;
-    for (const i of at) {
-      const point = skin.applyBoneTransform(i, new Vec3().fromBufferAttribute(skin.geometry.attributes.position, i));
-      const local = hand.vis.worldToLocal(skin.localToWorld(point)).multiplyScalar(hand.vis.scale.x);
-      const round = Math.atan2(local.x / half, local.z / deep);
-      const own = new Vec3(Math.sin(round) * half, 0, Math.cos(round) * deep);
-      most = Math.max(most, Math.hypot(local.x - own.x, local.z - own.z));
-    }
-    return most * MM;
-  }
-}
-
 /** One reading of a hand through one step of his: the worst of it, and how long it went on past what's let. */
 interface Worst {
   value: number;
@@ -188,23 +154,19 @@ interface Worst {
 /** Both hands round all he holds, kept by hand and step. */
 export class GripsSound {
   readonly steps: Record<Reading, Map<string, Worst>> = {
-    sunk: new Map(), loose: new Map(), thumb: new Map(), parted: new Map(),
+    sunk: new Map(), loose: new Map(), thumb: new Map(),
   };
   /** the frames a hand was round something, so a day that never read one says so */
   round = 0;
-  private rims: Rim[] | null = null;
   private time = 0;
 
   /** One frame of his hands, `time` the game's (s; given, never read off the game's state: that module keeps a channel
    *  open, and `lab:test`'s file on his grips never ended). */
   read(keeper: Keeper, body: KeeperPose, doing: string, time: number): void {
     this.time = time;
-    this.rims ??= ONE_SKIN ? rimsOf(keeper) : [];
     for (const side of [0, 1]) {
       const name = side ? 'right' : 'left';
       const hand = keeper.handBones[side];
-      const rim = this.rims[side];
-      if (rim) this.keep('parted', `${name} forearm, ${doing}`, rim.apart());
       const handle = handleOf(hand, side ? body.right : body.left, keeper.rag);
       if (!handle) continue;
       this.round++;
@@ -259,13 +221,3 @@ export class GripsSound {
 
 const lineOf = (reading: Reading, [key, { value, longest, how }]: [string, Worst]): string =>
   `${key}: ${value.toFixed(1)} mm ${SAYS[reading]}, ${GRIP_MOST[reading]} let (${longest} frames on end${how})`;
-
-/** His two forearms' rings at the wrist, the left first. */
-function rimsOf(keeper: Keeper): Rim[] {
-  const skins: SkinnedMesh[] = [];
-  keeper.root.traverse((node: Node) => {
-    if (node instanceof Mesh && node.name === 'keeper forearm') skins.push(node as SkinnedMesh);
-  });
-  if (skins.length !== 2) throw new Error(`keeperGrips: ${skins.length} bare forearms on him, not 2`);
-  return skins.map((skin, side) => new Rim(skin, keeper.handBones[side]));
-}

@@ -11,6 +11,8 @@ import { FRAME_S, seatFolk, stageRoom } from './stage.mjs';
 const AWAY = [1.6, 2.5];
 /** the most frames he's given to be sat at his table before a round */
 const SITS_IN = 600;
+/** the frames his coat is given to hang before the first round */
+const HANGS_IN = 30;
 /** the frames he's sat reading before a round, to say what they take (`--legs`) */
 const READS = 240;
 /** the most frames a round takes (`--legs`) */
@@ -20,35 +22,27 @@ const ROUND_FRAMES = 6000;
  *  `spots`: a browse from each, his hands and his book against the room's furniture) */
 export const ROUNDS = ['browse', 'keep', 'restock', 'tidy', 'globe', 'uneven'];
 /** the canary's faults, planted in turn, each set over the one before it: his feet left to wait till their places are
- *  30 cm off and then going all the way in 0.1 s, however far, and that put back; his coat's lengths gone over once a
- *  step, too seldom to hold it, and it as fast as it's thrown (`coatCloth.ts`), and his hands held off his thighs, and
- *  those put back; then his legs shown at once where his gait has them, its snaps with them; his feet dragged along by
- *  his pose, no step taken; his soles' height forgotten as he sits (`calmLegs.ts`); his coat not kept off his legs, its
- *  cord let stand off it, and it held out round a seat wider than it's cut */
+ *  30 cm off and then going all the way in 0.1 s, however far, and that put back; his hands held off his thighs, and
+ *  that put back; then his legs shown at once where his gait has them, its snaps with them; his feet dragged along by
+ *  his pose, no step taken; and his soles' height forgotten as he sits (`calmLegs.ts`) */
 const CANARY = [{
   'calmSteps.at': [0.3], 'calmSteps.settles': [0.3], 'calmSteps.time': [0.1],
   'calmSteps.away': [0], 'calmSteps.turns': [0],
 }, {
   'calmSteps.at': [0.05], 'calmSteps.settles': [0.03], 'calmSteps.time': [0.2],
   'calmSteps.away': [0.75], 'calmSteps.turns': [0.25],
-  'coatCloth.turns': [1], 'coatCloth.fastest': [100], 'scholarOnThighs.over': [0.12],
+  'scholarOnThighs.over': [0.12],
 }, {
-  'coatCloth.turns': [8], 'coatCloth.fastest': [2.4], 'scholarOnThighs.over': [0.028],
+  'scholarOnThighs.over': [0.028],
   'scholarCalm.feet': [1000], 'scholarCalm.body': [1000], 'scholarCalm.soft': [0], 'scholarCalm.shoe': [0],
   'calmSteps.at': [0], 'calmSteps.settles': [0], 'calmSteps.time': [0.001],
-  'coatClothBody.knee': [0], 'coatClothBody.shin': [0], 'coatClothDrawn.boot': [0], 'coatClothCord.off': [0.02],
-  'coatClothBody.seat': [0.125],
 }];
 /** what each of them must be found by */
 const FOUND_BY = {
   'a leg snapping': /(thigh|knee|ankle)[LR]/,
   'a foot dragged': /along the floor/,
   'a sole in the floor': /in the floor/,
-  'a boot out of his coat': /out through his coat/,
-  'a coat bulging at his hips': /round his hips/,
-  'a cord off his coat': /hem and the cord/,
   'a hand hung in the air': /neither hand/,
-  'a hem kicked out': /at its hem/,
   'a foot flung': /as it steps/,
 };
 
@@ -65,7 +59,7 @@ async function hisLibrary(tunes, day) {
   const { room, G, api } = await stageRoom(host.load, 'library');
   const { placeLife } = await host.load('/src/net/placeLife.ts');
   placeLife.enter('library');
-  await seatFolk(room);
+  await seatFolk(host, room);
   G.player.place(room.group.localToWorld(new api.Vec3(AWAY[0], 0, AWAY[1])), Math.PI);
   const step = () => {
     G.time += FRAME_S;
@@ -73,6 +67,8 @@ async function hisLibrary(tunes, day) {
     placeLife.step(FRAME_S);
     room.update(FRAME_S, G.time);
   };
+  // (his coat hung before he's read, as it has before a player sees him: read at once, it was through his table)
+  for (let frame = 0; frame < HANGS_IN; frame++) step();
   return { host, step, scholar: room.folk(), rounds: room.rounds() };
 }
 
@@ -134,9 +130,10 @@ export async function scholarDay(options) {
   const measure = await host.load('/tools/lab/page/scholarRounds.ts');
   const { follow, gripsSwept, jumpsOf, lineOf, problemsOf, UNEVEN } = measure;
   const { jointsOf } = await host.load('/tools/lab/page/scholar.ts');
+  const { handOverCoat } = await host.load('/tools/lab/page/scholarPalms.ts');
   const jumps = justLegs ? new BeatJumps(scholar, rounds, jointsOf(scholar)) : null;
   const legs = trail ? new LegTrail(scholar, rounds) : null;
-  const feet = new FeetWatch(scholar, rounds);
+  const feet = new FeetWatch(scholar, rounds, handOverCoat);
   const frameOf = frameLengths(rounds);
   // (what `follow` asks of the lab: a frame stepped)
   const lab = {
@@ -147,6 +144,8 @@ export async function scholarDay(options) {
         legs?.read(frameOf());
       }
     },
+    // (nothing is drawn here: what a reading would picture is said in its line)
+    picture: () => null,
   };
   const problems = [];
   try {

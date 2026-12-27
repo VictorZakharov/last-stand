@@ -38,8 +38,11 @@ export interface FootShape {
   heel: number;
 }
 
-/** each rig's feet as they were first read */
+/** each rig's feet as they were first read, or as they were said to be (`shoe`) */
 const SHOD = new WeakMap<Joints, FootShape[]>();
+/** Both feet of `j` as long and as thick as `foot`, said before anything walks it: a villager's, whose shoes are his
+ *  grown body's and never on the rig. */
+export const shoe = (j: Joints, foot: FootShape): void => { SHOD.set(j, [foot, foot]); };
 
 /** How a foot's sole hangs below its ankle, and how far it reaches ahead of it and behind it (rig units), from the
  *  bounds of the meshes on its ankle and of the skinned vertices the ankle owns. */
@@ -994,8 +997,8 @@ export class LegIK {
     this.fresh = true;
   }
 
-  /** Its feet as they're shod, read once a rig, whoever walks it: a man in the harness's body has the boots he was built
-   *  with hidden, and the walker his way to the chess board makes for him read no foot at all (Odo 16 mm in the floor). */
+  /** Its feet as they're shod, read once a rig, whoever walks it: a villager's rig has no shoe to read, and the walker his
+   *  way to the chess board makes for him read no foot at all (Odo 16 mm in the floor). */
   measureFeet(): FootShape[] {
     const { j } = this;
     if (!this.shape) SHOD.set(j, this.shape = SHOD.get(j) ?? [footShape(j.ankleL, j.root), footShape(j.ankleR, j.root)]);
