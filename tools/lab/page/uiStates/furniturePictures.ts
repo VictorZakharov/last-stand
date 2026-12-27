@@ -10,6 +10,7 @@ import { standAt } from '../decorStand';
 import { action, el, furnitureState, inHome, pictures, squareCrop } from '../furniture/uiFurnitureKit';
 import type { Lab } from '../lab';
 import { builtRoom } from '../roomFrame';
+import type { Steps } from '../uiKit';
 
 const views = [
   { frame: 'tableArt', choice: 'Beacon', eye: [-2.55, 1.76, .1], focus: [-4.55, 1.75, .1] },
@@ -75,7 +76,7 @@ async function gallery(lab: Lab): Promise<void> {
   if (views.some(({ frame }, index) => palette?.[frame] !== index + 1)) throw new Error('Lost a painting on save');
 }
 
-export default furnitureState({
+const STATE: Steps = furnitureState({
   order: 195,
   screen: '1280x840@1',
   run: lab => inHome(lab, () => gallery(lab)),
@@ -88,3 +89,4 @@ export default furnitureState({
     },
   },
 });
+export default STATE;
