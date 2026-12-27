@@ -13,7 +13,7 @@ npm run castle -- motion                             # measure the tools, shield
 npm run castle -- grooming                           # Tobin with both horses, without the rest of the ward
 npm run castle -- grey@2 grey@10 chestnut@33 chestnut@37 --tag visit  # several moments on one boot
 npm run castle -- relief --at 43 --film 20 --hero 0,13  # daylight exchange at the keep door
-npm run castle -- relief --hour 1.9995 --clock --at 0.5 --film 15 --hero 0,13  # night watch at two
+npm run castle -- relief --hour 1.9995 --clock --at 0.5 --film 26 --hero 0,13 --size 640,400 --tag passage  # night watch at two
 npm run castle -- --keep motion                      # the kitchen, sword, linen, pitcher, rounds and floor cut
 npm run castle -- check                              # both walked and looked over for faults (--keep: the keep alone)
 npm run castle -- --keep culls                       # what no doorway shows left out, held to the frame drawn whole

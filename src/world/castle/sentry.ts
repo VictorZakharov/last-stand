@@ -40,6 +40,9 @@ export class DoorWatch {
   private post!: Stop;
   private night = false;
   private readonly door: Stop;
+  private readonly inside: Stop;
+  private crossing?: { guard: Sentry; onward?: Stop; stage: 'opening' | 'walking' | 'closing' };
+  open = 0;
 
   private readonly blue: Sentry;
   private readonly red: Sentry;
@@ -48,16 +51,49 @@ export class DoorWatch {
     this.blue = blue;
     this.red = red;
     this.door = { at: [0, wall + 0.94], facing: Math.PI, deed: 'stand', secs: Infinity };
+    this.inside = { ...this.door, at: [0, wall - 1.65] };
+  }
+
+  /** Keep the entire body and spear behind the swing until both leaves are open.
+   * The walker reports the end of the crossing even when a visitor held him up. */
+  private through(dt: number): void {
+    const crossing = this.crossing!;
+    const { guard, onward } = crossing;
+    if (crossing.stage === 'opening') {
+      this.open = Math.min(1, this.open + dt / 0.9);
+      if (this.open < 1) return;
+      guard.go(onward ? { ...this.door, facing: 0 } : this.inside);
+      crossing.stage = 'walking';
+    } else if (crossing.stage === 'walking') {
+      if (guard.arrived) crossing.stage = 'closing';
+    } else {
+      this.open = Math.max(0, this.open - dt / 1.05);
+      if (this.open > 0) return;
+      if (onward) guard.go(onward);
+      else guard.awake = false;
+      this.crossing = undefined;
+    }
+  }
+
+  private approach(target: Stop, fromInside: boolean): void {
+    if (fromInside) {
+      this.incoming.go({ ...this.inside, facing: 0 });
+      this.crossing = { guard: this.incoming, onward: target, stage: 'opening' };
+    } else this.incoming.go(target);
   }
 
   update(dt: number, blueOn: boolean, redOn: boolean, doorClear: boolean): void {
     const { blue, red, door } = this;
+    if (this.crossing) {
+      this.through(dt);
+      return;
+    }
     if (this.first) {
       this.first = false;
       blue.awake = blueOn;
       red.awake = redOn;
-      if (!blueOn) blue.target = door;
-      if (!redOn) red.target = door;
+      if (!blueOn) blue.target = this.inside;
+      if (!redOn) red.target = this.inside;
       this.elapsed = 105; // first exchange after 45 s of a daytime visit
     }
     this.elapsed += dt;
@@ -78,18 +114,22 @@ export class DoorWatch {
       this.incoming.awake = true;
       const [x, z] = this.outgoing.target.at;
       if (!off && asleep) {
-        asleep.go({ ...this.outgoing.target, at: [-x, z] });
+        this.approach({ ...this.outgoing.target, at: [-x, z] }, true);
         this.phase = 'join';
         return;
       }
       this.night = !!off;
       this.post = this.outgoing.target;
       // Stand near the stair lip, clear of the other man's spear as he passes the pier.
-      this.incoming.go({ ...this.post, at: [Math.sign(x) * 1.04, z + 0.46], facing: Math.sign(x) * 1.83 });
+      this.approach({ ...this.post, at: [Math.sign(x) * 1.04, z + 0.46], facing: Math.sign(x) * 1.83 }, !!asleep);
       this.phase = 'approach';
       return;
     }
     const { incoming, outgoing } = this;
+    if (outgoing.target === door && outgoing.arrived) {
+      this.crossing = { guard: outgoing, stage: 'opening' };
+      return;
+    }
     if (this.phase === 'approach') {
       if (!incoming.arrived) return;
       outgoing.go({ ...outgoing.target, facing: -Math.sign(outgoing.target.at[0]) * 1.31 });
@@ -112,12 +152,10 @@ export class DoorWatch {
       const [x, z] = this.post.at;
       incoming.go(this.post);
       if (!this.night) outgoing.go({ ...this.post, at: [-x, z] });
-      else outgoing.awake = false;
       this.phase = 'settle';
     } else {
       if (this.phase !== 'leave' && !incoming.arrived) return;
       if (!outgoing.arrived) return;
-      if (outgoing.target === door) outgoing.awake = false;
       this.phase = 'posted';
       this.elapsed = 0;
     }

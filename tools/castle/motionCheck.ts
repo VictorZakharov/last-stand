@@ -71,7 +71,7 @@ function watchesShared(out: ReadonlyMap<number, number>, guards: number, faults:
 }
 
 /** Follow the two real bodies, including their collision circles and upright spears. */
-function relief(room: Room, guards: Node[], faults: string[], measured: string[]): void {
+function relief(room: Room, guards: Node[], faults: string[], measured: string[]): Node[] {
   const pair = guards.filter(n => Math.abs(n.position.x) < FRONT.half && n.position.z > FRONT.wall
     && n.position.z < FRONT.edge).sort((a, b) => a.position.x - b.position.x);
   if (pair.length !== 2) throw new Error('Expected two sentries on the keep landing');
@@ -105,6 +105,43 @@ function relief(room: Room, guards: Node[], faults: string[], measured: string[]
     || !(apart > 0.65 && shaft > 0.4 && travel <= STEP && together >= 30)) faults.push('Incomplete or unsafe relief');
   measured.push('Keep relief, minimum separation ' + apart.toFixed(3) + ' m, spear to partner ' + shaft.toFixed(3)
     + ' m, facing each other ' + (together * STEP).toFixed(2) + ' s, largest step ' + travel.toFixed(3) + ' m');
+  return pair;
+}
+
+/** Follow the actual hinges and the two figures. A count of who was present at
+ * the end of a watch used to pass when a whole man appeared outside a shut door. */
+function passage(room: Room, guards: Node[], hour: number, measured: string[]): void {
+  const west = room.group.getObjectByName('keep west hinge')!;
+  const east = room.group.getObjectByName('keep east hinge')!;
+  const z = west.getWorldPosition(new Vec3()).z;
+  const last = guards.map(guard => ({ z: guard.position.z, visible: guard.visible }));
+  let entered = 0;
+  let left = 0;
+  for (let frame = 0; frame < 30 * 30; frame++) {
+    G.time += STEP;
+    room.update(STEP, G.time);
+    const angle = west.rotation.y;
+    if (Math.abs(angle + east.rotation.y) > 1e-5) throw new Error('Unpaired keep doors');
+    if (!guards.some(guard => guard.visible)) throw new Error('Empty keep watch');
+    for (const [index, guard] of guards.entries()) {
+      const previous = last[index];
+      const here = guard.position.z;
+      if (guard.visible !== previous.visible) {
+        if (here > z - 1.4 || angle > 0.001) throw new Error('Sentry vanished in sight');
+      } else if (guard.visible) {
+        if (Math.abs(here - previous.z) > STEP) throw new Error('Sentry jumped on the threshold');
+        if (Math.abs(here - z) < 0.48 && angle < 1.3) throw new Error('Door closed on a sentry');
+        if (here >= z && previous.z < z) entered++;
+        if (here < z && previous.z >= z) left++;
+      }
+      previous.visible = guard.visible;
+      previous.z = here;
+    }
+  }
+  const entry = hour === 18.25 ? 0 : 1;
+  const exit = hour === 11 ? 0 : 1;
+  if (entered !== entry || left !== exit || west.rotation.y !== 0) throw new Error('Missed passage at ' + hour);
+  measured.push('Keep threshold at ' + hour + ', arriving ' + entered + ', leaving ' + left + ', closed clear');
 }
 
 /** Real shifts crossed in a single visit: who's about, who drills, and nobody hidden left to talk to. */
@@ -114,12 +151,14 @@ function shifts(room: Room, inside: boolean, speakers: readonly { id: string }[]
     if (node.name.startsWith('castle ')) everyone.push(node);
   });
   const guards = everyone.filter((node) => node.name === 'castle guard');
-  if (!inside) relief(room, guards, faults, measured);
+  const landing = inside ? null : relief(room, guards, faults, measured);
   const recruits = everyone.filter((node) => node.name === 'castle recruit');
   const out = new Map<number, number>();
   for (const hour of HOURS) {
     holdHour(hour);
-    for (let step = 0; step < 330; step++) {
+    const crossing = landing && (hour === 18.25 || hour === 4 || hour === 11);
+    if (crossing) passage(room, landing, hour, measured);
+    for (let step = crossing ? 120 : 0; step < 330; step++) {
       G.time += 0.25;
       room.update(0.25, G.time);
     }

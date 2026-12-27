@@ -49,10 +49,15 @@ test('the night watch waits for a clear threshold and an actual replacement', ()
   watch.update(1, true, false, true);
   watch.update(60, true, false, true);
   assert.ok(west.awake && east.awake && !west.arrived);
-  for (let i = 0; i < 100; i++) {
+  assert.equal(watch.open, 1);
+  watch.update(10, true, false, true);
+  assert.equal(watch.open, 1);
+  for (let i = 0; i < 240; i++) {
     west.arrived = east.arrived = true;
     watch.update(1 / 30, true, false, true);
   }
   assert.ok(west.awake && !east.awake);
   assert.equal(west.target.at[0], 2.75);
+  assert.equal(watch.open, 0);
+  assert.ok(east.target.at[1] < -1);
 });

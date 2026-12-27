@@ -7,7 +7,7 @@ import { Node, Vec3, type LitMaterial } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import type { Updater } from '../propKit';
 import { railing } from './curtain';
-import { banner } from './fittings';
+import { banner, cage } from './fittings';
 import { leadedWindow } from './glazing';
 import { buttress, chimneyBreast, gallery, oriel, steppedGable, tourelle } from './keepFeatures';
 import { barred, greatWindow, mullioned, twinWindow } from './keepWindows';
@@ -207,7 +207,8 @@ function turret(raising: Raising, up: Node, foot: Node, x: number, z: number, ro
 }
 
 /** The keep. */
-export function* keepOutside(raising: Raising, glass: LitMaterial, updaters: Updater[]): Generator<void, Node, undefined> {
+export function* keepOutside(raising: Raising, glass: LitMaterial, updaters: Updater[]):
+  Generator<void, { keep: Node; swing: (open: number) => void }, undefined> {
   const { mats } = raising;
   const { turret: { x: cornerX, z: cornerZ, r } } = KEEP;
   const top = COURT + HIGH;
@@ -226,7 +227,29 @@ export function* keepOutside(raising: Raising, glass: LitMaterial, updaters: Upd
   slabbed(foot, mats, shapes.plane(HALF * 2, DEEP * 2), 0, FOOT - 0.028, 0);
   frontSteps(raising);
   // --- what's cut away with him behind it ---
-  block(up, HALF * 2, HIGH - FOOT, DEEP * 2, 0, FOOT, 0, mats.keep);
+  // Leave room behind the arch for the open leaves and a spearman. The keep's
+  // playable interior remains a separate place, reached at the usual threshold.
+  const { half, height, depth } = FRONT.passage;
+  block(up, HALF * 2, HIGH - FOOT, DEEP * 2 - depth, 0, FOOT, -depth / 2, mats.keep);
+  const middle = DEEP - depth / 2;
+  for (const side of [-1, 1]) {
+    block(up, HALF - half, height, depth, side * (HALF + half) / 2, FOOT, middle, mats.keep);
+  }
+  block(up, HALF * 2, HIGH - FOOT - height, depth, 0, FOOT + height, middle, mats.keep);
+  board(up, half * 2, 0.04, depth + 0.04, 0, FOOT - 0.04, middle + 0.02, mats.flags, { ease: 0.006, texel: TEXEL });
+  // The door into the hall at the far end of the passage.
+  const hall = framed(up, 0, FOOT, DEEP - depth);
+  for (const side of [-1, 1]) {
+    board(hall, 0.16, 2.68, 0.14, side * 0.98, 0, 0.08, mats.beams);
+    for (let i = 0; i < 5; i++) {
+      board(hall, 0.175, 2.64, 0.07, side * (0.09 + i * 0.18), 0.02, 0.045, mats.planks);
+    }
+    for (const y of [0.38, 1.97]) board(hall, 0.84, 0.095, 0.026, side * 0.47, y, 0.092, mats.iron);
+    put(hall, shapes.torus(0.073, 0.012, 6, 16), mats.iron, side * 0.16, 1.1, 0.1);
+  }
+  board(hall, 2.22, 0.19, 0.21, 0, 2.68, 0.11, mats.beams);
+  board(hall, 0.045, 0.058, 0.36, 0, 2.82, 0.36, mats.iron);
+  cage(hall, mats, 0, 2.42, 0.47);
   yield;
   for (const one of FACES) {
     face(framed(up, Math.sin(one.turn) * one.out, 0, Math.cos(one.turn) * one.out, one.turn), mats, one, glass);
@@ -243,7 +266,7 @@ export function* keepOutside(raising: Raising, glass: LitMaterial, updaters: Upd
   }
   block(up, HALF * 2 + 0.74, 0.46, DEEP * 2 + 0.74, 0, HIGH - 0.462, 0, mats.keep);
   const front = framed(up, 0, 0, DEEP);
-  portal(framed(front, 0, FOOT, 0), mats);
+  const swing = portal(framed(front, 0, FOOT, 0), mats);
   for (const side of [-1, 1]) banner(front, side * 2.62, 11.7, 0.3, 0.95, 3.0, mats, updaters);
   backStair(raising, up);
   yield;
@@ -261,5 +284,5 @@ export function* keepOutside(raising: Raising, glass: LitMaterial, updaters: Upd
     meetBox(raising, plinth, 'castle keep pillar', { x: side > 0 ? [1.4, 2.7] : [-2.7, -1.4], y: [0, COURT + FOOT + 4], z: [-0.1, 1.07] }, { aloft: false });
   }
   meetBox(raising, plinth, 'castle keep door', { x: [-1.45, 1.45], y: [0, COURT + FOOT + 4], z: [-0.1, 0.45] }, { aloft: false });
-  return cut;
+  return { keep: cut, swing };
 }

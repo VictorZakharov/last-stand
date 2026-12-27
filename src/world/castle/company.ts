@@ -37,6 +37,7 @@ export interface Built {
   group: Node;
   mats: CastleMats;
   obstacles: Obstacle[];
+  swing?: (open: number) => void;
   storey?: Node;
   horses?: Horse[];
   dough?: Node;
@@ -453,6 +454,7 @@ export class Company {
       if (!up && this.watch && !(import.meta.env.DEV && this.walkers.some(w => w.sentry && w.body.root.userData.rehearse))) {
         const clear = Math.hypot(heroAt.x, heroAt.z - FRONT.wall - 0.94) > HERO.stops;
         this.watch.update(dt, duty('guard', hour) === 'work', duty('guard', hour, true) === 'work', clear);
+        this.built.swing?.(this.watch.open);
       }
       for (const walker of this.walkers) {
         if ((walker.up > 0) === up) walker.update(dt, t, watched, hour);

@@ -183,6 +183,9 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `glass.ts` and `keepRoom.ts` share an atlas across the stained windows. Keep the day glow at 0.4 so the leading
   survives the bloom. The softer lanterns sit above head height, with reflected light filling the stacks.
 - `glazing.ts`, `glass.ts`: an emblem is picked by its number on the sheet, one a room.
+- `greatDoor.ts`: keep each moving leaf merged under its own hinge. The front wall leaves a recess
+  (`FRONT.passage`) behind the arch. Extend the landing floor through it or a walking guard drops
+  1.6 m as soon as he passes the wall. The ordinary player entrance still leads to the separate hall.
 - `greatStair.ts`: one flight to a landing (the Marshal's seat stands there), a sweep either side of it to the galleries.
   The landing is the lower floor's (`Storey.from` is over it), and the cursor's ray meets it by `Storey.landings`. A sweep's
   line, its steps, its balustrade and what holds a body to it are all read from `onSweep`; the floor's height is
@@ -289,7 +292,8 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `sentry.ts`: the two spearmen on the keep landing trade sides in daylight. The relief stands by the stair lip
   while the other passes behind him. Moving the meeting point towards the pier put the passing spear within
   33 cm of his partner's centre. Advance on arrival, including the turn, so a blocked guard waits. At two
-  the old watch waits for its relief before returning to the door. The rest of the walls keep their own hours.
+  the old watch waits for its relief before returning to the door. Wait for the crossing to finish before
+  closing either leaf and change visibility only behind the closed doors. The walls keep their own hours.
 - `smithTools.ts`, `yoke.ts`, `serving.ts`: a thing held in two hands is solved in the frame it's drawn in: the arms first,
   the hands on it next, what hangs from it last (the pails' ropes stay plumb). `guide`'s palm direction is the way to the
   elbow.

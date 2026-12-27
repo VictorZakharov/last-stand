@@ -191,7 +191,8 @@ export const KEEP = { x: 0, z: -30, half: 18, deep: 14, floor: 1.6, roof: 13.4, 
 /** how high its ground floor and its roof's walk are over the lower ward */
 export const KEEP_FLOOR = COURT + KEEP.floor, KEEP_ROOF = KEEP_FLOOR + KEEP.roof;
 /** Its great door's landing and the steps down from it (z), and half their width. */
-export const FRONT = { half: 3.3, wall: KEEP.z + KEEP.deep, edge: KEEP.z + KEEP.deep + 2.3, going: 0.4 };
+export const FRONT = { half: 3.3, wall: KEEP.z + KEEP.deep, edge: KEEP.z + KEEP.deep + 2.3, going: 0.4,
+  passage: { half: 1.34, depth: 2.6, height: 3.65 } };
 const KEEP_RISERS = Math.round(KEEP.floor / STEP.rise);
 export const FRONT_FOOT = FRONT.edge + (KEEP_RISERS - 1) * FRONT.going;
 /** Its kitchen's door in the west side, a landing before it and steps down along the wall to the north. */
@@ -258,6 +259,7 @@ export function groundAt(x: number, z: number): number {
   if (climb !== null) return climb;
   if (Math.abs(x - STEPS.x) <= STEPS.half + 0.3 && z > STEPS.head - 1 && z < STEPS_FOOT) return down(z - STEPS.head, STEPS.going, COURT);
   if (Math.abs(x - KEEP.x) <= FRONT.half && z >= FRONT.wall && z < FRONT_FOOT) return down(z - FRONT.edge, FRONT.going, KEEP_FLOOR);
+  if (Math.abs(x - KEEP.x) <= FRONT.passage.half && z >= FRONT.wall - FRONT.passage.depth && z < FRONT.wall) return KEEP_FLOOR;
   if (x <= BACK.wall && x >= BACK.wall - BACK.out && z <= BACK.z + BACK.half && z > BACK_FOOT) {
     return down(BACK.z - BACK.half - z, BACK.going, KEEP_FLOOR);
   }

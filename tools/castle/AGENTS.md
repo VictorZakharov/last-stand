@@ -30,6 +30,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   Only the motion check and an explicit `--task` request set `rehearse`. Film the ordinary watch without it.
   The ward then follows the relief. Check the spear shaft against the other body as well as the two roots.
   From straight ahead they briefly look like one guard. Use `--clock` to cross a watch change in a single visit.
+  The passage check samples the hinges and both bodies at 30 Hz for each change of watch. A count
+  at the end of the shift missed guards appearing on the wrong side of a shut door.
 - The page's port is the same from run to run, as the maps the browser keeps are that address's. Beside another run it
   takes the next free one. The port `serve` is asked on is the worktree's own.
 - `check` takes the floor a plant grows from for open (`trodden` in `greenery.ts`): what keeps a body off a rose is its

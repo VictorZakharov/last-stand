@@ -2,6 +2,7 @@
 // clustered piers, the Marshal's arms over the arch.
 import { LitMaterial, Node, Vec2, Vec3, type Geometry } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
+import { keepApart } from '../rooms';
 import { arms } from './arms';
 import { newOutline, sawnOut } from './eased';
 import { cage } from './fittings';
@@ -113,7 +114,7 @@ function pier(node: Node, mats: CastleMats, x: number, z: number): void {
 }
 
 /** The portal: a gabled block of dressed stone out of the wall, the door's moulded arch in it, her arms over that. */
-export function portal(node: Node, mats: CastleMats): void {
+export function portal(node: Node, mats: CastleMats): (open: number) => void {
   const { half, spring } = DOOR;
   const { out, half: wide, eaves, top } = PORTAL;
   const face = framed(node, 0, 0, out);
@@ -158,7 +159,13 @@ export function portal(node: Node, mats: CastleMats): void {
   }
   // --- the door in it, its step, the piers before it and a lantern on each ---
   const hung = framed(face, 0, 0, -0.16);
-  for (const side of [-1, 1]) leaf(hung, mats, side);
+  const hinges = [-1, 1].map(side => {
+    const pivot = framed(hung, side * half, 0, 0);
+    pivot.name = side < 0 ? 'keep west hinge' : 'keep east hinge';
+    leaf(framed(pivot, -side * half, 0, 0), mats, side);
+    keepApart(pivot, true);
+    return pivot;
+  });
   // (a threshold in the doorway, two broad worn steps before it)
   board(face, half * 2 + 0.05, 0.05, out, 0, 0, -out / 2, mats.trim, { ease: 0.012, texel: TEXEL });
   board(face, 3.3, 0.035, 0.95, 0, 0, 0.3, mats.trim, { ease: 0.02, texel: TEXEL });
@@ -168,4 +175,9 @@ export function portal(node: Node, mats: CastleMats): void {
     fine(bent(arm, [V(side * 0.2, 0.1, -0.1), V(side * 0.12, 0.22, 0.02), V(0, 0.3, 0.12), V(-side * 0.02, 0.24, 0.2), V(0, 0.16, 0.18)], 0.014, mats.iron, 12, 6));
     cage(arm, mats, 0, -0.26, 0.18);
   }
+  return open => {
+    const angle = 1.34 * open * open * (3 - 2 * open);
+    hinges[0].rotation.y = angle;
+    hinges[1].rotation.y = -angle;
+  };
 }

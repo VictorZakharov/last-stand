@@ -190,7 +190,8 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
   for (const obstacle of obstacles) if (!newels.has(obstacle)) obstacle.aloft ??= false;
   const cutting = new CutAway(ward.cuts);
   yield;
-  const life = yield* castleLife({ group, mats, obstacles, floorAt: groundAt }, (x, y, z) => cutting.gone(x, y, z), ward.perches);
+  const life = yield* castleLife({ group, mats, obstacles, floorAt: groundAt, swing: ward.swing },
+    (x, y, z) => cutting.gone(x, y, z), ward.perches);
   reached(0.9);
   const later: Mesh[] = [];
   const ladder = new RoomLadder(group);

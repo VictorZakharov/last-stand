@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  ALOFT_FROM, byWall, COURT, fromWalls, groundAt, insideRing, KEEP, KEEP_FLOOR, onWatch, POSTERN, RING, STEPS, STRETCHES,
+  ALOFT_FROM, byWall, COURT, FRONT, fromWalls, groundAt, insideRing, KEEP, KEEP_FLOOR, onWatch, POSTERN, RING, STEPS, STRETCHES,
   walkAt, WALLS, WAYS_UP, type Spot,
 } from '../../../src/data/castlePlan.ts';
 
@@ -68,6 +68,7 @@ test('the courts and the door stand where they should', () => {
   assert.equal(groundAt(0, -5), COURT);
   assert.equal(groundAt(STEPS.x, STEPS.head), COURT);
   assert.equal(groundAt(0, -15), KEEP_FLOOR);
+  for (let step = -20; step <= 10; step++) assert.equal(groundAt(KEEP.x, FRONT.wall + step / 10), KEEP_FLOOR);
   assert.ok(insideRing(...RING[0].map((at) => at * 0.9) as [number, number]));
 });
 

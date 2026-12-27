@@ -35,6 +35,7 @@ export interface Ward {
   windings: readonly Winding[];
   perches: readonly Vec3[];
   keep: Node;
+  swing(open: number): void;
   /** the keep's leaded windows, lit by the hour */
   glass: LitMaterial;
 }
@@ -67,7 +68,7 @@ export function* buildWard(group: Node, mats: CastleMats, obstacles: Obstacle[],
   const windings = yield* buildClimbs(inner, obstacles);
   yield;
   yield* join('quarters');
-  const keep = yield* keepOutside(inner, glass, updaters);
+  const { keep, swing } = yield* keepOutside(inner, glass, updaters);
   reached(0.27);
   yield* furnish(inner.group);
   reached(0.33);
@@ -92,7 +93,7 @@ export function* buildWard(group: Node, mats: CastleMats, obstacles: Obstacle[],
   raising.cuts.push(...inner.cuts);
   raising.solids.push(...inner.solids);
   raising.perches.push(...inner.perches);
-  return { cuts: raising.cuts, solids: raising.solids, perches: raising.perches, stretches, windings, keep, glass };
+  return { cuts: raising.cuts, solids: raising.solids, perches: raising.perches, stretches, windings, keep, swing, glass };
 }
 
 /** where ivy has got up the keep: the face it's on (a turn about y, how far out), its root along that, how high it's grown
