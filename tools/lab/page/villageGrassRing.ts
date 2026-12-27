@@ -134,16 +134,16 @@ function lightAt(canvas: Canvas, i: number): number {
 }
 
 /** Each pixel read's band: its ground's distance from `focus` in bands, or -1 past the horizon or the farthest. */
-function bandsUnder(canvas: Canvas, focus: Vec2): Int16Array {
-  const columns = Math.ceil(canvas.width / STEP);
-  const bands = new Int16Array(columns * Math.ceil(canvas.height / STEP)).fill(-1);
+function bandsUnder(canvas: Canvas, focus: Vec2, stride = STEP): Int16Array {
+  const columns = Math.ceil(canvas.width / stride);
+  const bands = new Int16Array(columns * Math.ceil(canvas.height / stride)).fill(-1);
   const ray = new Ray();
   const ground = new Vec3();
-  for (let y = 0; y < canvas.height; y += STEP) {
-    for (let x = 0; x < canvas.width; x += STEP) {
+  for (let y = 0; y < canvas.height; y += stride) {
+    for (let x = 0; x < canvas.width; x += stride) {
       if (!groundUnder(canvas, x, y, ray, ground)) continue;
       const band = Math.floor(Math.hypot(ground.x - focus.x, ground.z - focus.y) / BAND);
-      if (band < FARTHEST / BAND) bands[(y / STEP) * columns + x / STEP] = band;
+      if (band < FARTHEST / BAND) bands[(y / stride) * columns + x / stride] = band;
     }
   }
   return bands;
@@ -152,10 +152,11 @@ function bandsUnder(canvas: Canvas, focus: Vec2): Int16Array {
 /** A frame's grass summed in its bands (`bands`, a pixel read's each). */
 function bandSums(canvas: Canvas, bands: Int16Array): BandSum[] {
   const sums = Array.from({ length: FARTHEST / BAND }, () => ({ blades: 0, light: 0, pairs: 0, steps: 0 }));
-  const columns = Math.ceil(canvas.width / STEP);
-  for (let y = 0; y < canvas.height; y += STEP) {
-    for (let x = 0; x + STEP < canvas.width; x += STEP) {
-      const band = bands[(y / STEP) * columns + x / STEP];
+  // Keep the two-pixel separation, but read every pair. In a distant band only a few rows
+  // cross the whole metre and sampling every other row made the grain depend on which rows won.
+  for (let y = 0; y < canvas.height; y++) {
+    for (let x = 0; x + STEP < canvas.width; x++) {
+      const band = bands[y * canvas.width + x];
       if (band < 0) continue;
       const i = (y * canvas.width + x) * 4;
       const light = lightAt(canvas, i);
@@ -180,7 +181,7 @@ function grainOf(sum: BandSum): number {
 /** The bands read, each `[from m, its change]`: the grass's grain before the rings moved and after, those showing
  *  too few blades left out. */
 function bandChanges(before: Canvas, after: Canvas, focus: Vec2): [number, BandChange][] {
-  const bands = bandsUnder(before, focus);
+  const bands = bandsUnder(before, focus, 1);
   const was = bandSums(before, bands);
   const is = bandSums(after, bands);
   return was.flatMap((sum, k): [number, BandChange][] => {

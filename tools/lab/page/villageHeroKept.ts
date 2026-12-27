@@ -14,6 +14,10 @@ import type { Lab } from './lab';
 import { G } from '../../../src/state';
 import { HERO_AS_ONE } from '../../../src/entities/models/heroAsOne';
 import { drawFrame, type Canvas } from './light';
+import { VILLAGE_FACING, VILLAGE_SPOT } from './draws';
+import { Vec3 } from './sceneApi.ts';
+import { groundHeight } from '../../../src/world/ground';
+import { heldHour, holdHour } from '../../../src/game/clock';
 import { drawnWhole } from './gpuTurns';
 import * as renderer from '../../../src/core/renderer';
 import { apartPicture } from './heroApart';
@@ -95,7 +99,6 @@ async function wear(lab: Lab, equipped: typeof G.profile.equipped): Promise<void
 
 /** His weapon off and on again: the frame as kept against the frame merged whole, and the slots kept on its way on. */
 export async function heroKeptThroughSwap(lab: Lab, canary: boolean): Promise<LightsChecked> {
-  await viewBy(lab, 'third');
   const equipped = { ...G.profile.equipped };
   const slot = (['weapon', 'offhand', 'chest'] as Slot[]).find((one) => equipped[one]);
   if (!slot) throw new Error('lab: village: the hero wears nothing to swap');
@@ -104,7 +107,16 @@ export async function heroKeptThroughSwap(lab: Lab, canary: boolean): Promise<Li
   // (the sun's map drawn every frame: kept between turns, a frame reads the map of the frame before, his weapon off)
   const turns = RUST.tune.shadowTurns;
   RUST.tune.shadowTurns = 0;
+  const hour = heldHour();
   try {
+    // The chest's wall still displaces the camera after hoardShowsStash. Stand in the square
+    // with sunlight across the paving so a stale shadow slot is visible alongside the hero.
+    holdHour(9);
+    const [x, z] = VILLAGE_SPOT;
+    G.player.walkTo = null;
+    G.player.place(new Vec3(x, groundHeight(x, z), z), VILLAGE_FACING);
+    renderer.faceCamera(VILLAGE_FACING);
+    await viewBy(lab, 'third');
     await wear(lab, equipped);
     await wear(lab, { ...equipped, [slot]: null });
     HERO_AS_ONE.stale = canary ? 1 : 0;
@@ -138,6 +150,7 @@ export async function heroKeptThroughSwap(lab: Lab, canary: boolean): Promise<Li
     if (slotsKept <= made) problems.push(`${line}: most slots must be kept`);
     return { lines: [line], problems, caught: null, moments };
   } finally {
+    holdHour(hour);
     HERO_AS_ONE.stale = stale;
     RUST.tune.shadowTurns = turns;
     HERO_AS_ONE.keep = 1;
