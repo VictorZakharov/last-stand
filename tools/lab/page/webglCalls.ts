@@ -70,18 +70,20 @@ export async function webglCalls(lab: Lab): Promise<Checked[]> {
     return drawFrame(lab).pixels;
   };
   const runs: number[][] = [[], []];
-  const paired: number[] = [];
+  const paired: number[] = [], early: number[] = [];
   const median = (times: number[]): number => quantile(times, 0.5);
-  const batch = async (on: boolean): Promise<number> => {
+  const batch = async (on: boolean) => {
     webglBindings(gl, on);
     const batchTimes: number[] = [];
-    for (let i = 0; i < 8; i++) {
+    // Keep the first frames after switching methods separate from sustained play.
+    for (let i = 0; i < 24; i++) {
       await window.__labClock.realFrame();
       drawNow(lab);
-      if (i > 1) batchTimes.push(bridge.stats.engineMs);
+      batchTimes.push(bridge.stats.engineMs);
     }
-    runs[Number(on)].push(...batchTimes);
-    return median(batchTimes);
+    const settled = batchTimes.slice(8);
+    runs[Number(on)].push(...settled);
+    return { early: median(batchTimes.slice(2, 8)), steady: median(settled) };
   };
   try {
     return await heldStill(async () => {
@@ -96,13 +98,16 @@ export async function webglCalls(lab: Lab): Promise<Checked[]> {
         const on = pair % 2 === 0;
         const first = await batch(on);
         const second = await batch(!on);
-        paired.push(on ? second - first : first - second);
+        const sign = on ? 1 : -1;
+        early.push(sign * (second.early - first.early));
+        paired.push(sign * (second.steady - first.steady));
       }
       const [off, on] = runs.map(median);
       const wins = paired.filter(t => t > 0).length;
       if (!off || !on) checks.push(failed('WebGL bindings: no engine timings'));
       else checks.push(passed(`engine CPU p50 ${off.toFixed(2)} to ${on.toFixed(2)} ms, paired median `
-        + `${median(paired).toFixed(2)} ms saved, faster in ${wins}/${paired.length} pairs`));
+        + `${median(paired).toFixed(2)} ms saved, faster in ${wins}/${paired.length} pairs `
+        + `(frames 3-8 saved ${median(early).toFixed(2)} ms)`));
       return checks;
     });
   } finally {

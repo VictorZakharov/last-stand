@@ -67,10 +67,11 @@ function summary(label: string, rows: Row[]): string {
   const p95 = quantile(rows.map(r => r.render), 0.95);
   const peak = rows.reduce((a, b) => a.queue > b.queue ? a : b);
   const slices = rows.flatMap(r => r.slices).sort((a, b) => b.ms - a.ms);
+  const peaks = slices.map(s => `${s.part} ${s.ms.toFixed(2)}`);
   return `${label} (${rows.length}): ${means.join(', ')}, render p95 ${p95.toFixed(2)}, `
     + `peak queue ${peak.queue.toFixed(2)} (${peak.piece || 'none'}), warming ${rows.filter(r => r.warming).length}`
     + `, ${rows.reduce((sum, r) => sum + r.steps, 0)} queue steps`
-    + (slices.length ? `, ${slices.length} skill builds, longest ${slices[0].part} ${slices[0].ms.toFixed(2)}` : '');
+    + (peaks.length ? `\n  ${peaks.length} skill builds, peak step per skill (ms): ${peaks.join(', ')}` : '');
 }
 
 function reportWalk(label: string, rows: Row[]): string[] {
