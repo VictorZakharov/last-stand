@@ -211,11 +211,11 @@ function tools(id: Home, table: Node, { M, rng }: Build, colours: LitMaterial[],
       }
     }
   } else {
-    drum(table, 0.072, 0.14, 0.11, 0, top, 0, M.iron);
-    drum(table, 0.315, 0.3, 0.049, 0, top + 0.11, 0, M.oak, 32);
+    // The live turntable and its wet pot are one moving assembly. Only
+    // the finished pieces on either side belong in the static room batch.
     for (const n of [-2, -1, 0, 1, 2]) {
       const pot = new Mesh([beaker, tallJug, pitcher, bowl, beaker][n + 2](rng), clay);
-      pot.position.set(n ? Math.sign(n) * (0.25 + Math.abs(n) * 0.32) : 0, top + (n ? 0 : 0.159), n > 0 ? -0.193 : 0);
+      pot.position.set(Math.sign(n) * (0.25 + Math.abs(n) * 0.32), top, n ? (n > 0 ? -0.193 : 0) : -0.31);
       table.add(pot);
     }
   }

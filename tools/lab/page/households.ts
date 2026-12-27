@@ -15,6 +15,7 @@ import { farmGuestBody } from '../../../src/game/farmRounds';
 import { day, householdStudy, offsets, type Errand } from '../../../src/world/neighbourDay';
 import { TAP } from '../../../src/world/fountainTap';
 import { WAX_START, waxTravel } from '../../../src/world/candleBench';
+import { wheelAngle } from '../../../src/world/potterWheel';
 import type { Lab, Pictured, Report } from './lab';
 import { countedFrame } from './villageHallCull';
 import { goInto, placeAt } from './roomsEntered';
@@ -23,7 +24,14 @@ import { placeLife } from '../../../src/net/placeLife';
 import type { Neighbour } from '../../../src/world/neighbourModel';
 import type { Node } from '../../../src/engine/api/index.ts';
 
-function checkWax(group: Node, e: Errand) {
+function checkWorkshop(group: Node, e: Errand) {
+  if (e.task === 'turnClay') {
+    const wheel = group.getObjectByName('throwing wheel');
+    if (!wheel?.visible || !wheel.parent?.visible || Math.abs(wheel.rotation.y - wheelAngle(e.at, e.duration)) > 0.002)
+      throw new Error(e.id + ' lost the wheel at ' + e.at);
+    return;
+  }
+  if (e.task !== 'rollWax') return;
   const candle = group.getObjectByName('rolled beeswax');
   const z = WAX_START - waxTravel(e.at, e.duration);
   if (!candle?.visible || !candle.parent?.visible || Math.abs(candle.position.z - z) > 0.002)
@@ -44,10 +52,11 @@ export async function coopHousehold(lab: Lab, opts: { enter?: Scene | typeof FAR
     householdStudy.seek!(opts.seek);
   }
   const hidden = opts.hide && present()[0];
-  if (G.arena.room === 'apiary') {
+  const room = G.arena.room;
+  if (room === 'apiary' || room === 'pottery') {
     for (const member of [0, 1]) {
-      const e = day('apiary', member, householdStudy.time, 'apiary', householdStudy.hour);
-      if (e?.task === 'rollWax') checkWax(G.arena.shownGroup(), e);
+      const e = day(room, member, householdStudy.time, room, householdStudy.hour);
+      if (e) checkWorkshop(G.arena.shownGroup(), e);
     }
   }
   if (hidden) hidden.visible = false;
@@ -287,7 +296,7 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
             throw new Error(name + ' failed to wait with an empty pail at ' + t);
         }
         actions.add(e.task);
-        if (e.task === 'rollWax') checkWax(root.parent!, e);
+        checkWorkshop(root.parent!, e);
         if (options.rounds) pictured.add(name + ' ' + root.userData.chore);
         if (e.task === 'drink' && e.at > 1.14 && e.at < 2.08) {
           const lip = body.mouth.getWorldPosition(new Vec3());
@@ -389,13 +398,16 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
             const at = root.parent!.localToWorld(centre);
             camera.position.copy(at).add(new Vec3(distance * Math.sin(angle), bar ? 0.36 : e.task === 'sleep' ? 2.7 : 0.86, distance * Math.cos(angle)));
             if (options.closeup) {
-              if (e.task === 'rollWax') {
+              if (e.task === 'turnClay') {
+                root.localToWorld(at.set(0, 1.127 / root.scale.x, 0.465));
+                root.localToWorld(camera.position.set(-1.05, 1.75 / root.scale.x, 1.068));
+              } else if (e.task === 'rollWax') {
                 root.localToWorld(at.set(0, 1.04 / root.scale.x, 0.456));
                 root.localToWorld(camera.position.set(-1.33, 1.73 / root.scale.x, 0.98));
               } else if (e.task === 'sew' && body.sewing.work.visible) {
                 root.localToWorld(at.set(0, 0.49 / root.scale.x + 0.37, 0.34));
                 root.localToWorld(camera.position.set(-0.74, 0.49 / root.scale.x + 0.85, 0.94));
-              } else throw new Error('Expected sewing or candle rolling at ' + t);
+              } else throw new Error('Expected a workshop close-up at ' + t);
             }
             camera.fov = 40;
             camera.updateProjectionMatrix();

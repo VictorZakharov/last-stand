@@ -6,10 +6,10 @@ import { part } from '../../src/entities/models/rig';
 import { PEOPLE } from '../../src/data/neighbours';
 import { BAR } from '../../src/data/tavern';
 import type { Resident } from '../../src/data/neighbourTalk';
-import { WAX_STEP, type Task } from '../../src/world/neighbourDay';
+import { WORK_STEP, type Task } from '../../src/world/neighbourDay';
 import { makeNeighbour } from '../../src/world/neighbourModel';
 import { moveNeighbour } from '../../src/world/neighbourMotion';
-import { candleBench, waxTravel } from '../../src/world/candleBench';
+import { workshop } from '../../src/world/workshop';
 
 export const clips: [Task, number, boolean?][] = [
   ['carry', 1], ['fill', 8], ['check', 3], ['carry', 1],
@@ -42,19 +42,21 @@ export async function residentStudy(name: string, scene: World, from: string) {
   const body = await makeNeighbour(id), { j } = body;
   scene.add(j.root);
   if (from === 'wake') return (await import('./rising')).morningStudy(scene, body);
-  if (from === 'wax') {
-    const bench = candleBench(), focus = new Vec3(0, 0.966, 0.493);
-    bench.root.position.x = 0;
-    bench.root.position.z = -WAX_STEP;
-    bench.root.rotation.y = 0;
-    scene.add(bench.root);
-    part(box(2.16, 0.056, 0.85), new LitMaterial({ color: 0x6b452c }), scene, 0, 0.807, 0.85 - WAX_STEP);
+  if (from === 'wax' || from === 'clay') {
+    const clay = from === 'clay', task = clay ? 'turnClay' : 'rollWax';
+    const bench = workshop(clay ? 'pottery' : 'apiary', scene)!;
+    const focus = new Vec3(0, clay ? 1.094 : 0.966, 0.493);
+    const mount = bench.work.parent!;
+    mount.position.x = 0;
+    mount.position.z = -WORK_STEP;
+    mount.rotation.y = 0;
+    part(box(2.16, 0.056, 0.85), new LitMaterial({ color: 0x6b452c }), scene, 0, 0.807, 0.85 - WORK_STEP);
     return {
-      steps: [{ step: 'rollWax', at: 0 }], focus, read: () => [],
+      steps: [{ step: task, at: 0 }], focus, read: () => [],
       pose(t: number) {
-        bench.roll(waxTravel(t, 8));
-        moveNeighbour(body, { id, task: 'rollWax', at: t, duration: 8, x: 0, z: 0, facing: 0,
-          speed: 0, seat: false }, 1 / 60, t, t === 0);
+        const e = { id, task, at: t, duration: 8, x: 0, z: 0, facing: 0, speed: 0, seat: false } as const;
+        bench.update(e);
+        moveNeighbour(body, e, 1 / 60, t, t === 0);
       },
     };
   }

@@ -5,23 +5,26 @@ import { HOMES, STREETS } from '../data/neighbours';
 import type { Remark, Resident } from '../data/neighbourTalk';
 import type { Node } from '../engine/api/index.ts';
 import { G } from '../state';
-import { day, householdClock, householdStudy, type Task } from './neighbourDay';
+import { day, householdClock, householdStudy, type Errand, type Task } from './neighbourDay';
 import { moveDoors } from './neighbourDoors';
 import { makeNeighbour, type Neighbour } from './neighbourModel';
 import { flowerpot, type Flowerpot } from './neighbourPlants';
 import { moveNeighbour } from './neighbourMotion';
 import { LIFT_HOOP, SEAM } from './embroidery';
-import { candleBench, WAX_BEAT, waxTravel } from './candleBench';
+import { WAX_BEAT } from './candleBench';
+import { THROW_BEAT } from './potterWheel';
+import { workshop, type Workshop } from './workshop';
 
 // First contact, then seconds between strokes. Footsteps follow the actual gait instead.
 const beats: Partial<Record<Task, [number, number?]>> = {
   trim: [2.7, 1.6], water: [2.88, 0.39],
   rollWax: [WAX_BEAT + 0.08, WAX_BEAT],
+  turnClay: [1.02, THROW_BEAT / 2],
   drink: [1.37], fill: [1.96, 0.46], press: [0.449, 1.795], scrub: [0.21, 0.425],
   sew: [LIFT_HOOP + SEAM * 0.14, SEAM], sit: [0.91], stir: [0.449, 1.795], toast: [0.41], wipe: [0.449, 0.898],
 };
 const remarks: Partial<Record<Task, Remark>> = {
-  check: 'water', order: 'order', press: 'work', rollWax: 'work', sit: 'rest',
+  check: 'water', order: 'order', press: 'work', rollWax: 'work', turnClay: 'work', sit: 'rest',
 };
 interface Active {
   body: Neighbour; distance: number; task: Task; at: number; partner?: Resident; changed: boolean;
@@ -33,8 +36,8 @@ export function neighbourhood() {
   const clock = householdClock();
   const planters = new WeakMap<Node, Flowerpot>();
   let plants: Flowerpot | undefined;
-  const candles = new WeakMap<Node, ReturnType<typeof candleBench>>();
-  let wax: ReturnType<typeof candleBench> | undefined;
+  const benches = new WeakMap<Node, Workshop>();
+  let bench: Workshop | undefined;
   const bodies = new Map<Resident, Neighbour>();
   const previous = new Map<Resident, { task: Task; at: number; distance: number; swing: number }>();
   const active: Active[] = [];
@@ -109,6 +112,7 @@ export function neighbourhood() {
         const index = topic === 'water' ? (a.body.id === 'pip' ? [0, 2, 3, 4, 5][visit % 5]
           : a.body.id === 'lark' ? [1, 2, 4][visit % 3] : visit % 6)
           : a.task === 'rollWax' && a.body.id === 'fenn' ? 2 // The chapel candle, away from the hives.
+          : a.task === 'turnClay' ? (a.body.id === 'bram' ? [0, 2, 4] : [1, 3, 4, 5])[a.turn % (a.body.id === 'bram' ? 3 : 4)]
           : topic ? a.turn % (topic === 'rest' ? 4 : 6) : undefined;
         if (remark(a.body, topic ?? 'hello', index) !== undefined) next = G.time + (topic === 'order' ? 5 : 8);
         break;
@@ -130,13 +134,10 @@ export function neighbourhood() {
       const home = STREETS.find(id => id === room);
       welcome = !!home;
       plants = group && planters.get(group);
-      wax = group && candles.get(group);
-      if (group && home === 'apiary' && !wax) {
-        wax = candleBench();
-        group.add(wax.root);
-        candles.set(group, wax);
-      }
+      bench = group && benches.get(group);
       if (group && home && !plants) {
+        bench = workshop(home, group);
+        if (bench) benches.set(group, bench);
         plants = flowerpot(home);
         group.add(plants.root);
         planters.set(group, plants);
@@ -148,12 +149,12 @@ export function neighbourhood() {
     open.clear();
     active.length = 0;
     let tending = false;
-    let travel = 0;
+    let craft: Errand | undefined;
     for (const b of bodies.values()) b.j.root.visible = false;
     for (const home of STREETS) for (let member = 0; member < 2; member++) {
       const e = day(home, member, time, room, hour);
       if (!e) continue;
-      if (e.task === 'rollWax') travel = waxTravel(e.at, e.duration);
+      if (e.task === 'rollWax' || e.task === 'turnClay') craft = e;
       if (e.door) open.set(e.door.house, e.door.open);
       const distance = Math.hypot(e.x - G.player.pos.x, e.z - G.player.pos.z);
       const body = bodies.get(e.id);
@@ -179,7 +180,7 @@ export function neighbourhood() {
         root.userData.resident = body;
         root.userData.carried = tool ? tool.name : body.pail.visible ? (body.water.visible ? 'pail' : 'empty pail') : body.cup.visible ? 'cup'
           : body.bundle.visible ? 'parcel' : body.note.visible ? 'note' : body.sewing.work.visible ? 'hoop'
-          : e.task === 'rollWax' && wax?.candle.visible ? 'beeswax'
+          : e === craft && bench?.work.visible ? bench.work.name
           : body.spoon.visible ? 'spoon' : body.rag.visible ? 'cloth' : '';
       }
       const changed = old?.task !== e.task;
@@ -192,6 +193,7 @@ export function neighbourhood() {
         const beat = beats[e.task];
         if (beat && (e.task !== 'trim' || (e.at >= 2.6 && e.at < 4.55))
           && (e.task !== 'rollWax' || e.at < e.duration - WAX_BEAT)
+          && (e.task !== 'turnClay' || e.at < e.duration - 1)
           && (e.task !== 'sew' || (e.at >= LIFT_HOOP && e.at < e.duration - LIFT_HOOP))
           && (e.task !== 'water' || (e.at >= 2.81 && e.at < 5.42))
           && (e.task !== 'fill' || (e.at >= 1.94 && e.at < 6.05))) {
@@ -208,7 +210,7 @@ export function neighbourhood() {
       previous.set(e.id, { task: e.task, at: e.at, distance, swing });
     }
     if (!tending) plants?.update(time);
-    wax?.roll(travel);
+    bench?.update(craft);
     moveDoors(group, room, open);
     // Get housemates ready before the next threshold crossing. One sliced build at a time.
     if (!loading && !room) {

@@ -13,7 +13,7 @@ export async function neighboursTogether(pair, call, lines, canary, visits) {
   let caught = false;
   for (const [enter, seek, who, task] of [
     ['dyehouse', 314, 'mara', 'point'], ['orchard', 267, 'lark', 'sit'],
-    ['pottery', 188, 'nessa', 'press'], ['apiary', 192, 'fenn', 'sew'],
+    ['pottery', 186, 'nessa', 'turnClay'], ['apiary', 192, 'fenn', 'sew'],
     // First jump the clock while both pages are still in Honeycomb. Then
     // follow across actual thresholds to check a late join during each chore.
     ['apiary', 278, 'fenn', 'rollWax'], ['apiary', 287, 'fenn', 'water'],

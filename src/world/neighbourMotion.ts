@@ -3,7 +3,7 @@
 import { Quat, Vec3, type Node } from '../engine/api/index.ts';
 import { villageStride } from '../entities/models/villageStride';
 import { asleepPose } from '../entities/models/bedtime';
-import { fistAxisLocal, fistReach, hold, layOn, pinch, poseHand, type Hand } from '../entities/models/hands';
+import { fistAxisLocal, fistReach, hold, layOn, pinch, poseHand, wrapRound, type Hand, type Round } from '../entities/models/hands';
 import { idle, reachArm, resetPose } from '../entities/models/rig';
 import { restHands, sitPose } from '../entities/models/sit';
 import { damp } from '../util';
@@ -13,9 +13,10 @@ import { TAP, tapReach } from './fountainTap';
 import { PEOPLE } from '../data/neighbours';
 import { BAR } from '../data/tavern';
 import type { Neighbour } from './neighbourModel';
-import { WAX_STEP, type Errand } from './neighbourDay';
+import { WORK_STEP, type Errand } from './neighbourDay';
 import { LIFT_HOOP, NEEDLE_POINT, SEAM } from './embroidery';
 import { WAX_START, WAX_STROKE, WAX_TOP, waxTravel } from './candleBench';
+import { CLAY_RADIUS, THROW_BEAT, WHEEL_TOP, WHEEL_Z } from './potterWheel';
 
 const left = new Vec3(), right = new Vec3(), wanted = new Vec3(), dir = new Vec3();
 const rim = new Vec3(), lips = new Vec3(), wrist = new Vec3(), goal = new Vec3(), local = new Vec3();
@@ -28,6 +29,11 @@ const freeHand = new Quat(), shoulder = new Quat(), elbow = new Quat();
 const underPage = new Quat().setFromAxisAngle(new Vec3(0, 1, -1).normalize(), Math.PI);
 const needleHold = new Quat().setFromAxisAngle(new Vec3(0, 1, 0), -Math.PI / 2);
 const palmDown = new Quat().setFromAxisAngle(new Vec3(1, 0, 0), -Math.PI / 2);
+// Palms face inwards, thumbs up, fingers forward. The turn of the pot
+// carries the two hands round together as it starts.
+const clayL = new Quat(-0.5, 0.5, -0.5, 0.5), clayR = new Quat(-0.5, -0.5, 0.5, 0.5);
+const clay: Round = { radiusAt: () => clay.r + 0.001, r: CLAY_RADIUS, cy: -0.06, gap: 0.034 };
+const clayTurn = new Quat();
 const underHoop = new Quat().setFromAxisAngle(new Vec3(0, 1, 0), -0.91).multiply(underPage);
 const stitchPalm = new Quat(), stitchPin = new Vec3(), needleAxis = new Vec3(), pinOffset = new Vec3();
 const smooth = (u: number) => { const x = Math.min(1, Math.max(0, u)); return x * x * (3 - 2 * x); };
@@ -193,6 +199,35 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
       look = weight * (cut ? 0.33 : -0.32) * (1 - working) + working * (cut ? 0.11 * Math.sin(t * 1.4) : 0.065);
       break;
     }
+    case 'turnClay': {
+      // Lift close to the apron. Come in from either side, turn the pot
+      // to start the wheel, then compress the wall from the foot to the lip.
+      const ends = Math.min(t, e.duration - t);
+      const stroke = Math.min(Math.max(t - 1.32, 0), Math.max(0, e.duration - 2.64));
+      const lift = (0.5 - 0.5 * Math.cos(stroke * Math.PI * 2 / THROW_BEAT)) * smooth((ends - 0.88) / 0.51);
+      const wind = -0.18 + 0.44 * smooth((t - 0.92) / 0.8) - 0.26 * smooth((t - 1.72) / 0.9);
+      bend = (0.496 - 0.085 * lift) * weight;
+      pitch = (0.241 - lift * 0.039) * weight;
+      twist = 0.39 * wind * weight;
+      look = (-0.41 * wind + slow * 0.026) * weight;
+      clay.r = CLAY_RADIUS / scale;
+      clayTurn.setFromAxisAngle(dir.set(0, 1, 0), wind);
+      wl = smooth(ends / 0.48);
+      wr = smooth((ends - 0.07) / 0.48);
+      for (const hand of [body.left, body.right]) {
+        const k = hand.vis.scale.x, s = hand.s;
+        const start = ends - (s > 0 ? 0 : 0.07);
+        const around = smooth((start - 0.46) / 0.38);
+        const extend = smooth((start - 0.23) / 0.54);
+        const target = s > 0 ? left : right;
+        target.set(s * (clay.r + k * clay.gap), 0, clay.cy * k).applyQuaternion(clayTurn);
+        target.x += s * (1 - around) * 0.146;
+        target.y = (WHEEL_TOP + 0.072 + 0.054 * lift + s * 0.006 + 0.059 * (1 - around)) / scale;
+        target.z += (WHEEL_Z - WORK_STEP) / scale;
+        target.z = 0.123 + (target.z - 0.123) * extend;
+      }
+      break;
+    }
     case 'rollWax': {
       // Bring the heels of both hands down from above the board, roll from
       // the palms to the fingertips and back, then lift off before withdrawing.
@@ -212,7 +247,7 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
         const forward = smooth((start - 0.248) / 0.43);
         (s > 0 ? left : right).set(s * (0.111 + travel * 0.16) / scale,
           WAX_TOP / scale + hand.vis.scale.x * depth + 0.117 * lift,
-          (WAX_START - WAX_STEP - 2 * travel - 0.411 * (1 - forward)) / scale - 0.054 * hand.vis.scale.x);
+          (WAX_START - WORK_STEP - 2 * travel - 0.411 * (1 - forward)) / scale - 0.054 * hand.vis.scale.x);
       }
       break;
     }
@@ -235,17 +270,21 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
       twist = (0.054 * slow - (press ? 0 : 0.072) * returnStroke) * weight;
       look = -weight * (0.13 - (press ? 0 : 0.074 * stroke));
       const level = 0.835 / scale;
-      const pottery = press && (e.id === 'nessa' || e.id === 'bram');
-      const work = pottery ? 0.24 : 0;
-      const plane = level + (press ? work + 0.105 - 0.042 * stroke
+      const plane = level + (press ? 0.105 - 0.042 * stroke
         : 0.053 + 0.012 * (1 - returnStroke));
       if (!mix) right.set(-0.164 + (press ? 0.023 : rub ? 0.061 : 0.143) * stroke,
         plane, (child ? 0.416 : 0.504) + (press ? 0.035 * stroke
           : 0.039 * returnStroke + 0.034 * stroke));
       left.set(0.19 / scale, press ? right.y : level + 0.046, press ? right.z : (child ? 0.346 : 0.438) / scale);
       if (task === 'wipe' && (e.id === 'fenn' || e.id === 'ena')) {
-        right.z = (0.474 - WAX_STEP + 0.021 * returnStroke) / scale;
-        left.z -= WAX_STEP / scale;
+        right.z = (0.474 - WORK_STEP + 0.021 * returnStroke) / scale;
+        left.z -= WORK_STEP / scale;
+      }
+      if (task === 'wipe' && (e.id === 'nessa' || e.id === 'bram')) {
+        // Pick up the wet clay on the clear wood beside the turntable.
+        right.x = (-0.337 + 0.038 * stroke) / scale;
+        right.z = (0.397 + 0.05 * returnStroke) / scale;
+        left.set(0.256 / scale, level + 0.046, 0.361 / scale);
       }
       if (rub) {
         // Scrub the strip between the mixing bowl and the small crock.
@@ -460,12 +499,12 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   if (seat) sitPose(j, sitting, time);
   body.drape?.(dt, time, speed, seat);
   const hauling = task === 'deliver' || task === 'unload';
-  const rolling = task === 'rollWax';
-  if (!hauling && task !== 'sew') reach(body, true, rolling ? left : body.armL.lerp(left, blend), wl, rolling ? 0 : 0.037);
+  const working = task === 'rollWax' || task === 'turnClay';
+  if (!hauling && task !== 'sew') reach(body, true, working ? left : body.armL.lerp(left, blend), wl, working ? 0 : 0.037);
   // The handle solver below owns the entire return to rest. Easing an earlier
   // reach away as well accelerated the hand twice at the end of a drink.
   if (!hauling && task !== 'sew' && task !== 'draw' && task !== 'order' && task !== 'drink' && task !== 'toast' && task !== 'stir')
-    reach(body, false, rolling ? right : body.armR.lerp(right, blend), wr, rolling ? 0 : 0.037);
+    reach(body, false, working ? right : body.armR.lerp(right, blend), wr, working ? 0 : 0.037);
   if (seat) {
     // The folded apron rises above the trouser seam at the top of the thigh.
     const rise = body.drape && e.id !== 'fenn' ? (child ? 0.049 : 0.038) : 0.007;
@@ -486,7 +525,23 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   const fingers = 0.35 - 0.18 * seat - openPalm;
   poseHand(body.left, fingers + (d?.left ? latch : 0), 0.19, leftPoint ? point : 0);
   poseHand(body.right, fingers - 0.27 * wave + (d?.left ? 0 : latch), 0.22, leftPoint ? 0 : point);
-  if (rolling) {
+  if (task === 'turnClay') {
+    for (const hand of [body.left, body.right]) {
+      const w = hand.s > 0 ? wl : wr;
+      // Turn the palms in first, then curl the fingers as the clay arrives.
+      // On the way back let the finger pads relax before lowering the wrists.
+      const contact = smooth((Math.min(t, e.duration - t) - (hand.s > 0 ? 0.45 : 0.52)) / 0.377);
+      poseHand(hand, 0.35 - 0.207 * w, 0.19);
+      fingersAt(hand, contact, true);
+      wrapRound(hand, clay);
+      fingersAt(hand, contact, false);
+      hand.vis.parent!.getWorldQuaternion(shoulder).invert();
+      root.getWorldQuaternion(elbow);
+      hand.vis.quaternion.copy(shoulder).multiply(elbow).multiply(clayTurn).multiply(hand.s > 0 ? clayL : clayR)
+        .slerp(freeHand.identity(), 1 - w);
+    }
+  }
+  if (task === 'rollWax') {
     for (const hand of [body.left, body.right]) {
       const w = hand === body.left ? wl : wr;
       poseHand(hand, 0.35 - 0.342 * w, 0.12);
