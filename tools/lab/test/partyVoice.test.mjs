@@ -41,6 +41,11 @@ function party(t, server = { urls: 'turns:relay.invalid' }) {
     }
   };
   globalThis.MediaStream = class {};
+  const playback = [];
+  globalThis.Audio = class {
+    async play() { playback.push(this); }
+    pause() { this.paused = true; }
+  };
   globalThis.RTCPeerConnection = class {
     iceGatheringState = 'complete';
     constructor(options) { this.options = options; peers.push(this); }
@@ -52,7 +57,7 @@ function party(t, server = { urls: 'turns:relay.invalid' }) {
     getUserMedia: options => new Promise(resolve => requests.push({ options, grant: () => resolve(stream) })),
   } });
   t.after(stopVoice);
-  return { link, track, sent, peers, sources, requests, command: text => voiceCommand(text, link, members) };
+  return { link, track, sent, peers, sources, requests, playback, command: text => voiceCommand(text, link, members) };
 }
 
 test('no TURN ticket means no mic request', async t => {
@@ -104,7 +109,11 @@ test('only current members connect, each mute works independently and hiding end
   assert.equal(p.sent.at(-1)[1].kind, 'offer');
   pc.ontrack({ track: { kind: 'audio' } });
   const remote = p.sources[1];
+  assert.equal(p.playback.length, 1);
+  const [player] = p.playback;
+  assert.ok(player.muted && player.srcObject);
   p.command('/voice mute Pine');
+  assert.ok(player.muted);
   assert.equal(remote.connected.size, 0);
   assert.equal(p.track.enabled, true);
   p.command('/voice mute');
@@ -117,7 +126,39 @@ test('only current members connect, each mute works independently and hiding end
   document.hidden = true;
   document.dispatchEvent(new Event('visibilitychange'));
   assert.ok(pc.closed && p.track.stopped);
+  assert.ok(player.paused);
+  assert.equal(player.srcObject, null);
   assert.equal(p.sent.at(-1)[1].kind, 'off');
+  assert.equal(voiceStatus(), '');
+});
+
+test('denying microphone access leaves no live session and permits retry', async t => {
+  const p = party(t);
+  const capture = navigator.mediaDevices.getUserMedia;
+  navigator.mediaDevices.getUserMedia = async () => { throw new Error('permission denied'); };
+  p.command('/voice on');
+  await tick();
+  assert.equal(voiceStatus(), '');
+  assert.equal(p.link.onVoiceLost, undefined);
+  assert.deepEqual(p.sent, []);
+  navigator.mediaDevices.getUserMedia = capture;
+  p.command('/voice on');
+  await tick();
+  assert.equal(p.requests.length, 1);
+});
+
+test('duplicate joins share the pending capture and pagehide closes it once', async t => {
+  const p = party(t);
+  p.command('/voice on');
+  p.command('/voice on');
+  await tick();
+  assert.equal(p.requests.length, 1);
+  p.requests[0].grant();
+  await tick();
+  window.dispatchEvent(new Event('pagehide'));
+  window.dispatchEvent(new Event('pagehide'));
+  assert.ok(p.track.stopped);
+  assert.deepEqual(p.sent.map(([, message]) => message.kind), ['hello', 'off']);
   assert.equal(voiceStatus(), '');
 });
 

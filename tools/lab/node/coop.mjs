@@ -1047,6 +1047,13 @@ export async function runCoop(side, options) {
       problems.push(...await inspectOrUse(pair, callPage, lines, { canary, pictures }));
       return { text: lines.join('\n'), problems };
     }
+    if (scenarios?.includes('voice')) {
+      if (scenarios.length !== 1 || party !== 2) throw labError('coop: voice runs alone on a pair');
+      const { problems } = await openTogether(pair, { ping, jitter }, lines, false);
+      const { voice } = await import('./coopVoice.mjs');
+      problems.push(...await voice(pair, lines, { canary, pictures }));
+      return { text: lines.join('\n'), problems };
+    }
     if (scenarios?.length === 1 && scenarios[0] === 'chat-keys') {
       // (the chat's Enter as a keyboard sends it, in the lobby: node/coopChatKeys.mjs)
       const { problems } = await openTogether(pair, { ping, jitter }, lines, false);

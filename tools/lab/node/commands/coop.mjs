@@ -31,7 +31,7 @@ export default {
           'throws', 'wave', 'ping',
         'down-touch',
         'chess', 'chess-chair', 'chess-drag',
-        'chat', 'chat-keys', 'afk', 'colours', 'floor-pick', 'ghosts', 'duel', 'duel-damage', 'duel-feint',
+        'chat', 'chat-keys', 'voice', 'afk', 'colours', 'floor-pick', 'ghosts', 'duel', 'duel-damage', 'duel-feint',
           'emotes', 'ends', 'houses', 'castle', 'outline', 'seats',
         'duel-spawns',
         'trade', 'looks', 'wall',

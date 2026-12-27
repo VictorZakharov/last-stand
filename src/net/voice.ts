@@ -3,7 +3,7 @@ import { onMessages } from './messages';
 import { chatNote } from './chat';
 import type { Link } from './transport';
 
-type Call = { pc: RTCPeerConnection; source?: MediaStreamAudioSourceNode; level?: AnalyserNode };
+type Call = { pc: RTCPeerConnection; source?: MediaStreamAudioSourceNode; level?: AnalyserNode; playback?: HTMLAudioElement };
 type Members = ReadonlyMap<string, { tag: string }>;
 interface Voice {
   link: Link;
@@ -54,6 +54,10 @@ function drop(room: Voice, id: string): void {
   if (!call) return;
   room.calls.delete(id);
   call.source?.disconnect();
+  if (call.playback) {
+    call.playback.pause();
+    call.playback.srcObject = null;
+  }
   call.pc.close();
 }
 
@@ -134,7 +138,17 @@ async function signal(room: Voice, id: string, msg: Record<string, unknown>): Pr
   };
   pc.ontrack = ({ track }) => {
     if (!current() || track.kind !== 'audio' || call.source) return;
-    call.source = room.audio.createMediaStreamSource(new MediaStream([track]));
+    const stream = new MediaStream([track]);
+    // Chromium can connect both peers and still feed silence to Web Audio until a media element
+    // pulls the remote track. Keep that element muted so only listen() routes sound to the player.
+    const playback = new Audio();
+    call.playback = playback;
+    playback.muted = true;
+    playback.srcObject = stream;
+    void playback.play().catch(() => {
+      if (current()) chatNote('Voice playback blocked. Use /voice off, then /voice on to retry.');
+    });
+    call.source = room.audio.createMediaStreamSource(stream);
     call.level = meter(call.source);
     listen(room, id, call);
   };
