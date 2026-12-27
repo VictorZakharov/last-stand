@@ -31,6 +31,9 @@ The rules across the game are the [root AGENTS.md](../AGENTS.md).
 
 ## Gotchas
 
+- `sameCode.mjs` compares compiled tools against the merge base with origin/main after minification without mangling. Inspect differences manually when refactoring.
+- `toolsStyle.mjs` lists the offending lines under the given tool path prefixes. `standards/toolsStyle.mjs` counts each rule separately against the previous file, including renames.
+
 - **Installable, offline (PWA):** `public/manifest.webmanifest` plus a build plugin (`scripts/pwa.ts`, production builds only).
   - Install: Chrome and Edge fire `beforeinstallprompt`, and the lobby's Install link opens it. Safari (iOS) and Firefox never fire it, so on phones and tablets the link is always shown (unless already running installed) and opens `#install`, the add-to-home-screen steps for that platform.
   - The plugin renders the PNG app icons from `public/brand/sword.png` in development and at build time. Their bytes go into the cache version because the source is in a subfolder and does not ship in the offline cache. The build writes `dist/sw.js`, which precaches every built file the game loads but the gear sheets and portraits (`assets/gear-`, `portrait-`), the WebGL2 engine (`assets/bulwark-webgl*`) and the music (`.mp3`, `.webm`), each cached as it's first fetched (#856: a chunk left out, a dropped connection stopped the boot at "Failed to fetch dynamically imported module"). A boot that still can't fetch one of its chunks reloads once onto the build the host serves (`reloadForMissingChunk` in `src/ui/pwa.ts`, at most once a minute, its own key so the reload onto a new version (#578) isn't held up by it). `lab pwa` fails a load whose loading screen failed.

@@ -20,7 +20,8 @@ const SAVED = 700;
 
 const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`;
 
-/** The studio kept up till it's stopped, each command sent to it run by `run(studio, words, say)` (whether it failed). */
+/** The studio kept up till it's stopped, each command sent to it run by `run(studio, words, say)`
+ *  (whether it failed). */
 export async function keepStudio(run) {
   const began = performance.now();
   const studio = await openStudio();

@@ -117,7 +117,8 @@ function cpuCanvas() {
 
 /**
  * `Math.random` drawn from one seed (mulberry32), so every page rolls alike: a fresh profile's gear is rolled, and
- * two URLs' heroes in one A/B wore different gear, a different count of draws (WebGPU's draws merged, `drawAsOne`, since taken out).
+ * two URLs' heroes in one A/B wore different gear, a different count of draws (WebGPU's draws
+ *  merged, `drawAsOne`, since taken out).
  */
 function seeded(seed) {
   let state = seed >>> 0;
@@ -378,7 +379,8 @@ function canvasesTold() {
   };
   const drawImage = context.drawImage;
   context.drawImage = function (image, ...args) {
-    const drawn = args.length >= 4 ? args[args.length - 2] * args[args.length - 1] : (image?.width ?? 0) * (image?.height ?? 0);
+    const drawn = args.length >= 4 ? args[args.length - 2] * args[args.length - 1]
+      : (image?.width ?? 0) * (image?.height ?? 0);
     add(this.canvas, 'drawImage', Math.abs(drawn) || 0);
     return drawImage.call(this, image, ...args);
   };

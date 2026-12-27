@@ -30,8 +30,10 @@ const TAKES_TRY = 40;
 /** and how often a hand looked at close up has its bend said (frames) */
 const BENDS_EVERY = 4;
 
+/** Requested tavern task and camera settings. */
 export interface KeeperAsked {
-  /** the task set (`setTask`; `ale` one asked for, `mug` a used one left), the step it's pictured from, and frames into that step */
+  /** the task set (`setTask`; `ale` one asked for, `mug` a used one left), the step it's pictured
+   *  from, and frames into that step */
   task: string;
   from: string;
   after: number;
@@ -55,6 +57,7 @@ export interface KeeperAsked {
   near?: keyof typeof CLOSE_ON;
 }
 
+/** The keeper’s performance of a requested task. */
 export interface KeeperPlayed {
   pictures: Record<string, string[]>;
   /** each step he was at, and when it began (s from the first picture) */
@@ -99,7 +102,8 @@ export async function playKeeper(asked: KeeperAsked): Promise<KeeperPlayed> {
   }
 }
 
-async function played(asked: KeeperAsked, { room, frame, watchOf }: Awaited<ReturnType<typeof tavern>>): Promise<KeeperPlayed> {
+async function played(asked: KeeperAsked,
+  { room, frame, watchOf }: Awaited<ReturnType<typeof tavern>>): Promise<KeeperPlayed> {
   const tv = room.tavern();
   const step = () => {
     G.time += frame;
@@ -132,7 +136,8 @@ async function played(asked: KeeperAsked, { room, frame, watchOf }: Awaited<Retu
   return pictured(asked, room, tv, { frame, step, watch });
 }
 
-/** A talk begun with him: he leaves `task`, comes to the bar and stands there, and as it's over sets out for it again. */
+/** A talk begun with him: he leaves `task`, comes to the bar and stands there, and as it's over
+ *  sets out for it again. */
 async function calledOver(tv: TavernKeeper, task: string, step: () => void): Promise<void> {
   const { keeperTalk } = await load('/src/world/tavernKeeper.ts');
   keeperTalk.talking = true;
@@ -174,7 +179,8 @@ async function orderSat(tv: TavernKeeper, room: Room): Promise<void> {
   if (!tv.orderAtSeat('cider')) throw new Error('his order at the table was refused');
 }
 
-/** What he's called to: one of his tasks, an ale asked for by a hero at the bar (`ale`) or sat (`seat`), or a used mug left before
+/** What he's called to: one of his tasks, an ale asked for by a hero at the bar (`ale`) or sat
+ *  (`seat`), or a used mug left before
  *  one (`mug`), `asked.hero` where along the bar (room m), or on a table (`asked.table`). */
 async function begin(tv: TavernKeeper, room: Room, asked: KeeperAsked): Promise<void> {
   const along = asked.hero ?? -0.4;
@@ -217,10 +223,13 @@ async function pictured(asked: KeeperAsked, room: Room, tv: TavernKeeper,
     }
     step();
     watch.read();
-    if ((asked.near === 'left' || asked.near === 'right') && k % BENDS_EVERY === 0) bends.push(bendOf(tv, keeper, asked.near));
+    if ((asked.near === 'left' || asked.near === 'right') && k % BENDS_EVERY === 0)
+      bends.push(bendOf(tv, keeper, asked.near));
   }
-  const wrong = watch.problems().filter((problem) => !NOTHING_READ.test(problem) && !/his (wrist folded|forearm wrung|grip:)/.test(problem));
-  const through = bends.length ? [`his ${asked.near} wrist, to the palm/to the thumb/turned over, every ${BENDS_EVERY} frames: ${bends.join(' ')}`,
+  const wrong = watch.problems().filter((problem) => !NOTHING_READ.test(problem)
+    && !/his (wrist folded|forearm wrung|grip:)/.test(problem));
+  const through = bends.length ? [`his ${asked.near} wrist, to the palm/to the thumb/turned over,`
+    + ` every ${BENDS_EVERY} frames: ${bends.join(' ')}`,
     watch.choreHands.gripsSaid()] : [];
   return { pictures, steps, read: [...wrong, ...watch.wrists.table(), ...watch.grips.table(), ...through] };
 }

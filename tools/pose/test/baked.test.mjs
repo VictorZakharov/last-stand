@@ -10,7 +10,8 @@ import { readMotion, sumOf } from '../like.mjs';
 for (const file of gameMotions()) {
   const name = basename(file, '.json');
   test(`${name} is baked as it is`, () => {
-    const baked = JSON.parse(readFileSync(new URL(`../../../src/data/sitMotions/${name}.json`, import.meta.url), 'utf8'));
+    const baked = JSON.parse(readFileSync(
+      new URL(`../../../src/data/sitMotions/${name}.json`, import.meta.url), 'utf8'));
     assert.equal(baked.sum, sumOf(readMotion(file)), `npm run pose -- tools/pose/motions/${name}.json --bake`);
     assert.ok(baked.hurry.values.every((times) => times >= 1), 'hurried, he goes slower than he was posed');
   });

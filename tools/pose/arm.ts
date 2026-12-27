@@ -57,6 +57,7 @@ export function setArm(j: Joints, left: boolean, angles: ArmAngles, vis: Quat): 
   wristTurn(over, flexion, radial, left, hand.quaternion).multiply(vis.clone().invert());
 }
 
+/** The joint chain for the selected arm. */
 export const armJoints = (j: Joints, left: boolean): Node[] => (
   left ? [j.shoulderL, j.elbowL, j.handL] : [j.shoulderR, j.elbowR, j.handR]
 );
@@ -86,6 +87,7 @@ export interface Reach {
   depthOf: (points: Vec3[]) => number;
 }
 
+/** Result of solving a reach. */
 export interface Solved {
   angles: ArmAngles;
   /** how far the piece is from its place (m) and off its way (degrees) */
@@ -222,4 +224,5 @@ function descend(cost: (angles: ArmAngles) => number, start: ArmAngles, step: nu
   return { angles, cost: least };
 }
 
+/** Convert a stored coordinate triple to a scene vector. */
 export const vectorOf = (point: Point): Vec3 => new Vec3(...point);

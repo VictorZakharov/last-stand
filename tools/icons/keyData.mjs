@@ -8,6 +8,7 @@ import { CLASSES } from './skills.mjs';
 
 /** the mouse's buttons and the row's keys, in the order they're drawn */
 export const MOUSE_KEYS = ['mouse0', 'mouse2'];
+/** Keyboard labels in skill bar order. */
 export const ROW_KEYS = ['1', '2', '3', '4', 'q'];
 
 /** a skill as the data lists it: its key, impl and name on its first line */

@@ -91,7 +91,10 @@ const FLAGS = {
 /** the name a file gives an API name it already uses for something of its own (the page's `Node`) */
 const ALIASED = { Node: 'SceneNode' };
 /** the import of three's geometry utilities, dropped: the API has them */
-const UTILS_IMPORT = /import \{[^}]*\} from ['"]three\/(?:addons|examples\/jsm)\/utils\/BufferGeometryUtils\.js['"];\n/g;
+const UTILS_IMPORT = new RegExp(
+  "import \\{[^}]*\\} from ['\"]"
+  + "three\\/(?:addons|examples\\/jsm)\\/utils\\/BufferGeometryUtils\\.js['\"];\\n", 'g'
+);
 /** the addons' functions the API keeps by their names */
 const ADDON_NAMES = new Set(['mergeGeometries', 'mergeVertices']);
 /** the name the shapes' functions come in by */

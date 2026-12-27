@@ -1,4 +1,5 @@
-// One speaker's recordings, in a thread of their own (`fit.ts` starts one a speaker): laid along their words with what's
+// One speaker's recordings, in a thread of their own (`fit.ts` starts one a speaker): laid along
+// their words with what's
 // known of every sound so far, and what fell to each sound handed back.
 import { parentPort, workerData } from 'node:worker_threads';
 import { Gathered, addLogs, halfDistance, oddsOf, shapeOf, type Voice } from './bells.ts';

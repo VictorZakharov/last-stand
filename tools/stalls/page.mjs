@@ -85,7 +85,8 @@ export function stopRecording(mark) {
  * Records a boot from the document's start (an init script, run on every load): every animation frame's interval
  * (the loading screen's: a long one is the page held up), the long tasks, and the boot's steps as phases. A step
  * is what the loading screen shows: its label (`ui/loading.ts` `loadingStep`; the page's own, `Loading…`, while
- * the scripts are fetched and run), the loop starting after the last covered draws (`loadingDone`), the logo blown away,
+ * the scripts are fetched and run), the loop starting after the last covered draws (`loadingDone`),
+ *  the logo blown away,
  * and the lobby revealed. Read from the page as it's drawn, a build without marks of its own (production) is timed
  * alike. Marks the trace as `startRecording` does. How the loading screen left: the logo blown away or a plain fade,
  * and the device's marks of a slow exit before the boot (`ui/logoWind.ts`: the slow launches in a row it counts,
@@ -336,7 +337,8 @@ export function portalCardShown() {
   return document.getElementById('btn-start').checkVisibility();
 }
 
-/** Records when the hall of heroes showed after Change hero (`heroesShownAt`, the page's clock): its loading bar's end. */
+/** Records when the hall of heroes showed after Change hero (`heroesShownAt`, the page's clock):
+ *  its loading bar's end. */
 export function heroesShownAt() {
   window.__stalls.heroesShownAt = performance.now();
 }
@@ -480,7 +482,8 @@ export function seededProfile() {
 export function loaded() {
   if (document.readyState === 'loading') return false;
   const loading = document.getElementById('loading');
-  if (loading?.classList.contains('failed')) throw new Error(loading.querySelector('.ld-sub')?.textContent || 'Boot failed');
+  if (loading?.classList.contains('failed'))
+    throw new Error(loading.querySelector('.ld-sub')?.textContent || 'Boot failed');
   return !loading || loading.classList.contains('done');
 }
 

@@ -39,6 +39,7 @@ const STEPS = 60;
 /** how good a film's frames are kept (JPEG) */
 const FRAME_QUALITY = 0.9;
 
+/** Instructions for one studio performance. */
 export interface Asked {
   views: string[];
   /** the moments pictured (s), or a film of so many pictures a second */
@@ -48,6 +49,7 @@ export interface Asked {
   where?: boolean;
 }
 
+/** Results of playing a motion on stage. */
 export interface Played {
   /** each view's pictures in turn, JPEG data URLs */
   pictures: Record<string, string[]>;

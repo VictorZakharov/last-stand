@@ -297,7 +297,8 @@ function bootNotes(visit, options, left, errors, picture) {
   const hero = changesHero(visit, options) ? ['Change hero pressed, not Start'] : [];
   const failed = errors.length ? [`page errors: ${distinctErrors(errors).join(' | ')}`] : [];
   const read = options.read ? [`${options.read} read into ${picture.read}`] : [];
-  const notes = [visit.note, ...auto, ...slowed, ...trips, ...stalled, ...held, ...blinked, ...waited, ...stale, ...leftNote,
+  const notes = [visit.note, ...auto, ...slowed, ...trips, ...stalled,
+    ...held, ...blinked, ...waited, ...stale, ...leftNote,
     ...hero, ...failed, ...read];
   return [...notes, `its end pictured in ${picture.end}`];
 }

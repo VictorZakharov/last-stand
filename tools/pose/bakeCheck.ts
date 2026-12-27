@@ -21,7 +21,9 @@ const BEGUN = 0.4;
 /** how deep a piece may go into him or the seat past what it did as posed (cm) */
 const DEEPER = 3;
 
+/** One prop as observed in a baked pose. */
 export interface SeenPiece { at: Vec3; turn: Quat; body: number; part: string; seat: number; low: number }
+/** Body landmarks and props for comparison with the live pose. */
 export interface Seen { hands: Vec3[]; pieces: SeenPiece[]; chest: PlaceNow; hips: PlaceNow }
 
 function placeNow(node: Node): PlaceNow {
@@ -129,13 +131,15 @@ export async function checkBaked(
   if (told) lines.push(...tellFrames(posed, studio, [worst.handAt, worst.pieceAt]));
   const look = worst.hand > APART || worst.piece > APART || worst.turn > TURNED ? 'LOOK: ' : '';
   lines.push(`  ${look}from the studio's: a hand ${worst.hand.toFixed(1)} cm at ${worst.handAt.toFixed(2)} s, `
-    + `a piece ${worst.piece.toFixed(1)} cm at ${worst.pieceAt.toFixed(2)} s, ${worst.turn.toFixed(1)}° at ${worst.turnAt.toFixed(2)} s`);
+    + `a piece ${worst.piece.toFixed(1)} cm at ${worst.pieceAt.toFixed(2)} s,`
+      + ` ${worst.turn.toFixed(1)}° at ${worst.turnAt.toFixed(2)} s`);
   const { rests: [from, to] } = baked;
   // (what hangs on him goes up and down with his breath)
   const { carriers } = carriedBy(baked, from);
   const moved = posed[to].pieces.map(({ at }, k) => (
     asCarried(at, carriers[k], posed[to], posed[from]).distanceTo(posed[from].pieces[k].at) * 100));
-  if (Math.max(...moved, 0) > 1) lines.push(`  LOOK: a piece ${Math.max(...moved).toFixed(1)} cm from where it was, over his rest`);
+  if (Math.max(...moved, 0) > 1)
+    lines.push(`  LOOK: a piece ${Math.max(...moved).toFixed(1)} cm from where it was, over his rest`);
   const ways: [string, number, Gear][] = [];
   if (!others) return lines;
   const belted = onHisBelt(motion);
@@ -198,7 +202,8 @@ function against(posed: Seen[], motion: Motion, baked: BakedMotion, how: string,
       for (const [what, depth, before] of into) {
         const more = depth - Math.max(0, before);
         const worst = found[`${name} ${what}`];
-        if (depth > DEEPER && more > DEEPER && more > (worst?.more ?? 0)) found[`${name} ${what}`] = { more: depth, at: t };
+        if (depth > DEEPER && more > DEEPER && more > (worst?.more ?? 0))
+          found[`${name} ${what}`] = { more: depth, at: t };
       }
     });
   });
@@ -226,7 +231,8 @@ function tellFrames(posed: Seen[], studio: Drawn[], worst: number[]): string[] {
 
 /** How far each hand and piece is from the studio's at `t`, for one who looks for why (cm). */
 function tellApart(seen: Seen, was: { hands: Vec3[]; pieces: { at: Vec3 }[] }, t: number): string {
-  const off = (a: Vec3, b: Vec3) => a.clone().sub(b).multiplyScalar(100).toArray().map((v) => v.toFixed(1).padStart(6)).join('');
+  const off = (a: Vec3, b: Vec3) => a.clone().sub(b).multiplyScalar(100)
+    .toArray().map((v) => v.toFixed(1).padStart(6)).join('');
   const hands = seen.hands.map((hand, k) => `${'LR'[k]}${off(hand, was.hands[k])}`);
   const pieces = seen.pieces.map(({ at }, k) => `${k}${off(at, was.pieces[k].at)}`);
   return `    ${t.toFixed(2)} ${[...hands, ...pieces].join('  ')}`;

@@ -400,7 +400,8 @@ test('sums up the walk to a portal apart, and catches frames held up on it', () 
   assert.match(text, /before Start: fight in the crypt near 0\.50 s/);
 });
 
-test('times the way from Start to the run by the game\'s steps, with the pipelines compiled since the walk began', () => {
+test('times the way from Start to the run by the game\'s steps, with the pipelines compiled since the walk began',
+  () => {
   const text = bootText({ name: 'a return', notes: [], findings: analyzeBoot(walkedIn(0), trace(), MARK) });
   assert.match(text, /from Start to the run 1\.00 s: crypt built 400 ms from 0\.10 s/);
   assert.match(text, /1 pipelines compiled meanwhile/);
@@ -440,7 +441,8 @@ test('lists the GPU process\'s main thread\'s work in each step apart', () => {
   assert.match(text, /\n {4}the GPU process's main thread's, ms: 120\.0 MainLinkLoadEvent::wait on GPU Process /);
 });
 
-test('lists the main thread\'s waits on the GPU\'s process in each step, and holds the game\'s steps to a budget', () => {
+test('lists the main thread\'s waits on the GPU\'s process in each step, and holds the game\'s steps to a budget',
+  () => {
   const other = { pid: 9, tid: 92 };
   const events = [
     ...trace(),

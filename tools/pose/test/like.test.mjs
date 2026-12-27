@@ -5,7 +5,8 @@ import { over } from '../like.mjs';
 
 const axe = {
   weapon: 'Axe', shield: true, armR: [[0, 'stood']],
-  places: { leans: { grip: [0, 0, 0], points: [0, -1, 0.8], swings: 0.9 }, clear: { grip: [1, 1, 1], points: [0, 1, 0] } },
+  places: { leans: { grip: [0, 0, 0], points: [0, -1, 0.8], swings: 0.9 },
+    clear: { grip: [1, 1, 1], points: [0, 1, 0] } },
   pieces: { weapon: [[0, 'hand']], offhand: [[0, 'hand']] },
 };
 
@@ -18,7 +19,8 @@ test('only what is said changes, a place by its own fields', () => {
 });
 
 test('a null takes a field, a place or a piece out, and the first motion stays as it was', () => {
-  const bare = over(axe, { like: 'axe', shield: null, places: { clear: null, leans: { swings: null } }, pieces: { offhand: null } });
+  const bare = over(axe, { like: 'axe', shield: null,
+    places: { clear: null, leans: { swings: null } }, pieces: { offhand: null } });
   assert.deepEqual(Object.keys(bare.places), ['leans']);
   assert.equal('swings' in bare.places.leans, false);
   assert.deepEqual(Object.keys(bare.pieces), ['weapon']);

@@ -15,7 +15,8 @@ const WAVED = 90;
  *  one hand and of both (N m) */
 const ACROSS = 30;
 const BEARS = { 'one hand': 10, 'both hands': 60 };
-/** how far from his hips the middle of a two-hander's ten kilograms may be (cm; 45 when it weighed 20): further out, his
+/** how far from his hips the middle of a two-hander's ten kilograms may be (cm; 45 when it weighed
+ *  20): further out, his
  *  back bears it */
 const LEVERED = 60;
 /** how high an upper arm may be raised but to reach over his shoulder (degrees from hanging; 90 is level) */

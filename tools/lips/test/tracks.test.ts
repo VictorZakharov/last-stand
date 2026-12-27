@@ -19,7 +19,8 @@ const PUSHED = 0.45;
 const UNHURRIED = 0.08;
 /** the least a line opens his mouth at its widest */
 const OPENS = 0.3;
-/** how long a pause must be to be read at its middle (s: in a shorter one he's drawing breath by then), and how far open
+/** how long a pause must be to be read at its middle (s: in a shorter one he's drawing breath by
+ *  then), and how far open
  *  a mouth may be there */
 const PAUSE = 0.6;
 const AT_REST = 0.02;

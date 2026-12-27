@@ -31,7 +31,8 @@
   };
   /** The key pressed and let go on the page, as the game hears it (the map's M). */
   const tap = (key, code) => {
-    for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { key, code, bubbles: true }));
+    for (const type of ['keydown', 'keyup'])
+      window.dispatchEvent(new KeyboardEvent(type, { key, code, bubbles: true }));
   };
   /** `value` typed into the field, as the browser's input sends it. */
   const typeInto = (field, value) => {

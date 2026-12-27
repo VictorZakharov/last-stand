@@ -41,6 +41,7 @@ const WORLD_BOX = 80;
 /** a sweep over the stash: the mouse moved this often (ms: about a frame), and this long over each item unless the
  *  command says (`--item-ms`; ms, as a person running down a row for one item: the owner's hand is faster) */
 const SWEEP_MOVE_MS = 16;
+/** Time spent on each item during a sweep in milliseconds. */
 export const SWEEP_ITEM_MS = 250;
 /** how long a key is held for a tap, as a person's finger holds it (ms): a press down and up again at once is
  *  shorter than a frame */
@@ -611,6 +612,7 @@ async function resolution(page, ms) {
     + `worst event dispatch delay ${Math.max(0, ...record.keys).toFixed(1)} ms`];
 }
 
+/** Named scenarios available to the trace runner. */
 export const SCENARIOS = {
   fight, lobby, firing, firingPast, status, storm, hover, sweep, heroes, switch: switchHero, pause, choosing, hall,
   walks, latency, openings, resolution, drag, news,

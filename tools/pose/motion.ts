@@ -5,6 +5,7 @@
 import type { Stance } from '../../src/entities/models/stance.ts';
 import { checkTimes, type Key } from './tracks.ts';
 
+/** Three coordinates in scene order. */
 export type Point = [number, number, number];
 
 /** When a piece leaves for a place, and how long it takes there (s) if it isn't as the place says. */
@@ -67,6 +68,7 @@ export interface Place {
  *  reaching with nothing said of the place but the piece's grip and way. */
 export type ArmKey = 'stood' | 'rest' | string | Place;
 
+/** The pose tracks and props of one performance. */
 export interface Motion {
   hero: 'warrior' | 'ranger' | 'mage';
   weapon?: string;

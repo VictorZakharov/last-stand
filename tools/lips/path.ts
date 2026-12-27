@@ -22,6 +22,7 @@ interface Step {
 /** A sound of the path: which, of which of the line's words (-1: a pause or a laugh), and whether it's stressed. */
 export interface PathSound { phone: string; word: number; stressed: boolean }
 
+/** Allowed transitions and end probabilities for one utterance. */
 export interface Path { steps: Step[]; sounds: PathSound[]; ends: { step: number; odds: number }[] }
 
 /** A sound as it was said: from when to when (s). */
@@ -31,10 +32,12 @@ const INDEX = new Map(PHONES.map((phone, at) => [phone, at]));
 
 /** The number a part of a sound is known by. */
 export const stateOf = (phone: string, part: number): number => INDEX.get(phone)! * PARTS + part;
+/** Number of distinct phoneme states. */
 export const STATES = PHONES.length * PARTS;
 
 type Exits = { step: number; odds: number }[];
-const less = (exits: Exits, odds: number): Exits => exits.map(({ step, odds: had }) => ({ step, odds: had + Math.log(odds) }));
+const less = (exits: Exits, odds: number): Exits =>
+  exits.map(({ step, odds: had }) => ({ step, odds: had + Math.log(odds) }));
 
 /** The path of `line`, its words said as `words` has them. */
 export function pathOf(line: Line, words: ReadonlyMap<string, readonly Saying[]>): Path {
@@ -46,7 +49,8 @@ export function pathOf(line: Line, words: ReadonlyMap<string, readonly Saying[]>
     let exits = from;
     const at = sounds.push(sound) - 1;
     for (let part = 0; part < PARTS; part++) {
-      const step = steps.push({ state: stateOf(sound.phone, part), sound: at, stays: Math.log(stays), from: exits }) - 1;
+      const step = steps.push({ state: stateOf(sound.phone, part), sound: at,
+        stays: Math.log(stays), from: exits }) - 1;
       exits = [{ step, odds: Math.log(1 - stays) }];
     }
     return exits;
@@ -67,7 +71,8 @@ export function pathOf(line: Line, words: ReadonlyMap<string, readonly Saying[]>
   return { steps, sounds, ends: exits };
 }
 
-/** A path's steps as rows of numbers, walked thousands of times a second of sound: each step's state and odds of staying,
+/** A path's steps as rows of numbers, walked thousands of times a second of sound: each step's
+ *  state and odds of staying,
  *  and the steps it's come to from (`via`, `passes`), its own from `starts` of it to the next step's. */
 interface Walk { states: Int32Array; stays: Float64Array; starts: Int32Array; via: Int32Array; passes: Float64Array }
 const walks = new WeakMap<Path, Walk>();

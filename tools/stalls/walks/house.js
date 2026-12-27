@@ -4,7 +4,8 @@
 // in, and then a second at a time the frames, the longest gap between two and whether the loading bar shows; last, how
 // long after the click the bar came up and went (the boot's end picture shows him inside). It goes to
 // `out/read-N.before.json`. A house's villager is built as it's first walked into (`folkComing` in
-// `src/game/rooms.ts`, #838): this reads what that entry holds up. Which house: the address's `house` (`?house=Homestead`;
+// `src/game/rooms.ts`, #838): this reads what that entry holds up. Which house: the address's
+// `house` (`?house=Homestead`;
 // the map's name for it, "Odo's Wares" the merchant's), else the library. `&seconds=40` reads on past the 12 it reads
 // otherwise: in the library, till Brother Hollis has put his grown head on (his marks say when it was grown, ready
 // and on, or at which quality he kept his light one; #1724: a preview said to be served never showed him in it).
@@ -72,7 +73,8 @@
   let barDown = null;
   const meet = async ([across, down]) => {
     await wait(MEET_MS.settle);
-    const at = { clientX: across * innerWidth, clientY: down * innerHeight, button: 0, bubbles: true, cancelable: true };
+    const at = { clientX: across * innerWidth, clientY: down * innerHeight,
+      button: 0, bubbles: true, cancelable: true };
     const canvas = document.elementFromPoint(at.clientX, at.clientY);
     for (const type of ['pointermove', 'mousemove', 'pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
       const Kind = type.startsWith('pointer') ? PointerEvent : MouseEvent;

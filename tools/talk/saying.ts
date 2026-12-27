@@ -19,7 +19,8 @@ const RECORDINGS: Record<Voice, (line: string) => Recording> = {
 const SAME = 0.6;
 
 /** A recording as he says it: his mouth and his mood so many seconds in, and the line of his talk it is, if any. */
-export interface Saying { url: string; pose(seconds: number): SpeechPose; mood(seconds: number): Mood; text: string | null }
+export interface Saying { url: string; pose(seconds: number): SpeechPose;
+  mood(seconds: number): Mood; text: string | null }
 
 const wordSet = (text: string): Set<string> => new Set(text.toLowerCase().replace(/’/g, "'").match(/[a-z']+/g));
 
@@ -46,7 +47,8 @@ function lineOf(speaker: string, id: string, spoken: ReadonlySet<string>, hero: 
 }
 
 /** `voice`'s recording `line`, whose script is `spoken`, said by `speaker` to `hero`. */
-export async function sayingOf(voice: Voice, line: string, spoken: string, speaker: string, hero: TalkContext): Promise<Saying> {
+export async function sayingOf(voice: Voice, line: string, spoken: string,
+  speaker: string, hero: TalkContext): Promise<Saying> {
   await loadPeople();
   const recording = RECORDINGS[voice](line);
   const text = lineOf(speaker, line, wordSet(spoken), hero);

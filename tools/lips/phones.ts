@@ -6,6 +6,7 @@ export type Kind = 'vowel' | 'voiced' | 'stop' | 'hiss' | 'breath' | 'silence' |
 
 /** silence between words, and what a direction such as [chuckles] has him do there */
 export const SILENCE = 'SIL';
+/** Label for non-speech noise. */
 export const NOISE = 'NSE';
 
 /** each kind's sounds, and how long one lasts as a rule (s) */
@@ -20,7 +21,8 @@ const KINDS: Record<Kind, { sounds: string; lasts: number }> = {
 };
 
 /** each vowel that glides from one place to another, or a vowel said short */
-const LASTS: Record<string, number> = { AH: 0.06, IH: 0.065, UH: 0.065, AW: 0.15, AY: 0.15, EY: 0.13, OW: 0.14, OY: 0.17 };
+const LASTS: Record<string, number> = { AH: 0.06, IH: 0.065, UH: 0.065,
+  AW: 0.15, AY: 0.15, EY: 0.13, OW: 0.14, OY: 0.17 };
 
 /** Every sound there is, in one order. */
 export const PHONES: readonly string[] = Object.values(KINDS).flatMap(({ sounds }) => sounds.split(' '));

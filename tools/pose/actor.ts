@@ -57,7 +57,9 @@ const SOLVED_WITH = 70;
 const LETS_GO = 0.03;
 /** the hips' pivot over a seat's top, and by the ground (`SEAT` in world/seatKit.ts); his feet ahead of it (m) */
 export const HIP_OVER = 0.11;
+/** Hip and foot placement for a ground pose. */
 export const GROUND = { hip: 0.13, foot: 0.62 };
+/** Foot offset for a seated pose. */
 export const SEATED_FOOT = 0.45;
 
 type Side = 'L' | 'R';
@@ -97,6 +99,7 @@ export interface Spot { at: number[]; points: number[]; chest: number[] }
 
 /** Where his drawn hands (left, right), his pieces, his chest and his hips are at a frame (world). */
 export interface Drawn { hands: Vec3[]; pieces: PlaceNow[]; chest: PlaceNow; hips: PlaceNow }
+/** Position and rotation sampled at the current time. */
 export interface PlaceNow { at: Vec3; turn: Quat }
 
 /** One of his pieces as a frame has it: where (world, seven numbers: a place and a turn), the drawn hand that holds it,
@@ -135,7 +138,8 @@ export interface Read {
   twist: Record<string, { most: number; at: number; stood: number }>;
   /** how high each upper arm was raised from hanging at most (degrees), and when, but over his shoulder */
   raised: Record<string, { most: number; at: number }>;
-  /** how far each fist was turned from what it held at most (degrees), and what a two-hander asked of his hands (N m) */
+  /** how far each fist was turned from what it held at most (degrees), and what a two-hander asked
+   *  of his hands (N m) */
   hold: Record<string, { most: number; at: number }>;
   load: Record<string, { most: number; at: number }>;
   /** each joint that went past its stop: how far (degrees), and when it was worst */
@@ -146,6 +150,7 @@ export interface Read {
   hands: Record<Side, { t: number; at: Way }[]>;
 }
 
+/** A hero posed from the studio’s motion tracks. */
 export class Actor {
   readonly model: Model;
   readonly read: Read = {
@@ -1141,7 +1146,8 @@ export function gearOf(motion: Motion, full: boolean): Gear {
 }
 
 /** An arm's pose with its shoulder said by the way the upper arm goes and its turn about itself (radians), in place:
- *  between two places each stays inside a shoulder's range, where the turn from one to the other went 167° out of it. */
+ *  between two places each stays inside a shoulder's range, where the turn from one to the other
+ *  went 167° out of it. */
 function aimed(pose: ArmPose): void {
   const turn = new Quat().fromArray(pose).normalize();
   const way = DOWN.clone().applyQuaternion(turn);

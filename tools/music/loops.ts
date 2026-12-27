@@ -15,6 +15,7 @@ const POOL = 4;
 /** how long both moments must sound alike after them (s), the shortest loop looked for (s), and how near the piece's
  *  end the later one may be (s: a crossfade from it plays that long) */
 export const WINDOW = 6.0;
+/** Default minimum loop duration in seconds. */
 export const SHORTEST = 30.0;
 const END_ROOM = 5.0;
 /** loops reported apart by at least this much in either moment (s) */

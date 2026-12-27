@@ -9,7 +9,8 @@ import { HemisphereLight, Vec2, Vec3, World, type Node } from '../../src/engine/
 import { particles } from '../../src/fx/particles';
 import { updateLights } from '../../src/fx/lights';
 import { useQuality } from '../../src/core/quality';
-import { frameRect, initRenderer, levelGrade, overFrame, sceneSize, setCloseShare, updateCamera, viewMode } from '../../src/core/renderer';
+import { frameRect, initRenderer, levelGrade, overFrame, sceneSize,
+  setCloseShare, updateCamera, viewMode } from '../../src/core/renderer';
 import type { QualityLevel } from '../../src/data/quality';
 import type { Voice } from '../../src/audio/lips';
 import { rest } from '../../src/audio/hollis/poses';
@@ -91,7 +92,8 @@ const IN_VIEW = 0.8;
  *  upright phone's as it is, and an upright tablet's words leave him half the height) */
 const WHEEL = { notches: 16, settles: 60, larger: 1.25, tall: 0.6, wide: 0.58 };
 const metAt = new Vec3();
-/** how much fuller the room's sky lights it than the staged rig: without the game's bounced light its corners are black */
+/** how much fuller the room's sky lights it than the staged rig: without the game's bounced light
+ *  its corners are black */
 const FULLER = 3.5;
 
 /** A module by its plain address: an import of a name in a variable is given a query by Vite, and the page had a second
@@ -214,7 +216,8 @@ async function settled(): Promise<string[]> {
   return missing;
 }
 
-function pictured(type: 'image/png' | 'image/jpeg', part?: { left: number; top: number; width: number; height: number }): string {
+function pictured(type: 'image/png' | 'image/jpeg',
+  part?: { left: number; top: number; width: number; height: number }): string {
   const { width, height } = frameRect();
   const image = webGpuPixels(part ?? { left: 0, top: 0, width, height });
   for (let k = 3; k < image.data.length; k += 4) image.data[k] = 255;
@@ -236,7 +239,8 @@ function write({ speaker: id, node, hero, focus = 0 }: Scene): void {
   const him = wornBy();
   if (him) him.mood = feelingsOf(lines.join(' '))[0]?.mood ?? 'calm';
   writeLines(screen, lines.map(wordsOf), n.fact ? said(n.fact, hero) : null, n.tally?.(hero) ?? null);
-  const shown = repliesAt(n, hero).map((reply) => ({ reply, heard: !!reply.chat && !!reply.to && hero.heard(reply.to) }));
+  const shown = repliesAt(n, hero).map((reply) => ({ reply,
+    heard: !!reply.chat && !!reply.to && hero.heard(reply.to) }));
   writeReplies(screen, shown, hero);
   lightReply(screen, focus);
 }
@@ -260,9 +264,11 @@ const bodyOf = (): Node => (room.odo?.()?.root ?? room.keeper?.()?.root ?? room.
 
 /** The heads he has, and what the one he wears hangs from. */
 const wornBy = () => (room.odo?.() ?? room.keeper?.() ?? room.folk?.())?.worn;
-const headJoint = (): Node => wornBy()?.real?.root ?? headOf(HOUSE_OBJECTS.find((o) => o.room === G.arena.room && SPEAKERS[o.id])!)!;
+const headJoint = (): Node => wornBy()?.real?.root ??
+  headOf(HOUSE_OBJECTS.find((o) => o.room === G.arena.room && SPEAKERS[o.id])!)!;
 
-/** What's wrong with how his head stands in the picture: cut by the screen's edge, or under the words or the questions. */
+/** What's wrong with how his head stands in the picture: cut by the screen's edge, or under the
+ *  words or the questions. */
 function headFaults(when: string): string[] {
   const head = headOnScreen(headJoint()), found: string[] = [];
   if (!wornBy()?.real) found.push('he has no head on');
@@ -275,7 +281,8 @@ function headFaults(when: string): string[] {
     const box = boxOf(part);
     const across = Math.min(box.right, head.right) - Math.max(box.left, head.left);
     const down = Math.min(box.bottom, head.bottom) - Math.max(box.top, head.top);
-    if (box.width && across > 1 && down > 1) found.push(`"${part.textContent!.trim().slice(0, 24)}" lies over his head ${when}`);
+    if (box.width && across > 1 && down > 1)
+      found.push(`"${part.textContent!.trim().slice(0, 24)}" lies over his head ${when}`);
   }
   return found;
 }
@@ -301,7 +308,8 @@ async function wheelIn(): Promise<string[]> {
   const missing = await settled();
   const after = size(), found = [...missing, ...headFaults('with the wheel in')], nearer = after.tall / before.tall;
   if (nearer < WHEEL.larger && after.tall < WHEEL.tall && after.wide < WHEEL.wide) {
-    found.push(`the wheel brought him ${nearer.toFixed(2)} times nearer, ${(after.tall * 100).toFixed(0)}% of the height over the words`
+    found.push(`the wheel brought him ${nearer.toFixed(2)} times nearer, `
+      + `${(after.tall * 100).toFixed(0)}% of the height over the words`
       + ` and ${(after.wide * 100).toFixed(0)}% of the width`);
   }
   return found;
@@ -374,10 +382,12 @@ function comeBack(id: string): void {
   keeperTalk.toBar = false;
 }
 
-/** What's wrong with how he's met away from his place: he stays there, turned to the camera, his face in the picture. */
+/** What's wrong with how he's met away from his place: he stays there, turned to the camera, his
+ *  face in the picture. */
 function awayFaults(): string[] {
   const found: string[] = [];
-  if (Math.hypot(metAt.x - shotNow().met[0], metAt.z - shotNow().met[2]) < AWAY_BY) found.push('he never left his place');
+  if (Math.hypot(metAt.x - shotNow().met[0], metAt.z - shotNow().met[2]) < AWAY_BY)
+    found.push('he never left his place');
   const at = placeOf(), eye = room.group.worldToLocal(G.talkEye!.clone());
   const moved = Math.hypot(at.x - metAt.x, at.z - metAt.z);
   if (moved > STAYS_WITHIN) found.push(`he went ${moved.toFixed(2)} m off as he was talked to`);
@@ -407,7 +417,8 @@ function faults(touch: boolean): string[] {
     if (out) found.push(`${name} leaves the window`);
   }
   parts.forEach(([name, a], i) => parts.slice(i + 1).forEach(([other, b]) => {
-    const over = Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+    const over = Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1
+      && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
     if (over) found.push(`${name} lies over ${other}`);
   }));
   // (words wider than their box run out of it)
@@ -417,7 +428,8 @@ function faults(touch: boolean): string[] {
       if (boxOf(words).width > box.width + 1) found.push(`"${words.textContent}" is wider than its button`);
     }
   }
-  if (touch) for (const [name, box] of pressed) if (box.height < 32) found.push(`${name} is ${box.height.toFixed(0)} css px tall`);
+  if (touch) for (const [name, box] of pressed) if (box.height < 32)
+    found.push(`${name} is ${box.height.toFixed(0)} css px tall`);
   return found;
 }
 
@@ -448,6 +460,7 @@ async function show(name: string, touch: boolean): Promise<Shown> {
   return { picture, near, faults: found };
 }
 
+/** Captured frames and issues seen during playback. */
 export interface Filmed { pictures: string[]; faults: string[] }
 
 /** The talk opened, the wheel turned in and out, the choice moved along, answered with the second scene and ended, a
@@ -493,11 +506,13 @@ async function film(from: string, to: string): Promise<Filmed> {
   return { pictures, faults: missing };
 }
 
-/** the frames a look is given to come over his face, and how much of the picture round his head is kept (of its size) */
+/** the frames a look is given to come over his face, and how much of the picture round his head is
+ *  kept (of its size) */
 const TAKES_ON = 70;
 const ROUND_HEAD = 0.22;
 
-/** he's waited for this long (frames) to look our way with his eyes open, his head turned from us by no more (its cosine):
+/** he's waited for this long (frames) to look our way with his eyes open, his head turned from us
+ *  by no more (its cosine):
  *  half of Odo's looks were of his hat, as he read his ledger */
 const FACES_US = { most: 900, turned: 0.94, shut: 0.35 };
 
@@ -539,11 +554,13 @@ async function faces(
   return { faces: taken, faults: found };
 }
 
-/** the frames he says a recording in before it and after it, none of them silent for the film's voice, and how much of the
+/** the frames he says a recording in before it and after it, none of them silent for the film's
+ *  voice, and how much of the
  *  picture round his head is kept, for a head that moves as he talks */
 const SAYS = { before: 30, after: 60, round: 0.4 };
 
-/** A recording as he said it: a picture every other frame, how long before its sound begins (s), where that is, the line
+/** A recording as he said it: a picture every other frame, how long before its sound begins (s),
+ *  where that is, the line
  *  of his talk it was taken for, and what a picture lacks. */
 export interface Spoke { pictures: string[]; before: number; url: string; text: string | null; faults: string[] }
 
@@ -553,7 +570,8 @@ async function say(name: string, voice: Voice, line: string, spoken: string): Pr
   await show(name, false);
   const him = wornBy()!, { speaker, hero } = SCENES[name];
   const saying = await sayingOf(voice, line, spoken, speaker, hero);
-  const { duration } = await new OfflineAudioContext(1, 1, 48_000).decodeAudioData(await (await fetch(saying.url)).arrayBuffer());
+  const { duration } = await new OfflineAudioContext(1, 1, 48_000)
+    .decodeAudioData(await (await fetch(saying.url)).arrayBuffer());
   const last = SAYS.before + Math.ceil(duration * 60) + SAYS.after;
   const pictures: string[] = [], faults: string[] = [];
   him.mood = null;
@@ -574,7 +592,8 @@ async function say(name: string, voice: Voice, line: string, spoken: string): Pr
   STAGED.speaker = null;
   return { pictures, before: SAYS.before / 60, url: saying.url, text: saying.text, faults };
 }
-/** how long before his first word he looks as he'll say it, and after the last one still (s: `KEPT` in audio/speech.ts) */
+/** how long before his first word he looks as he'll say it, and after the last one still (s: `KEPT`
+ *  in audio/speech.ts) */
 const MOOD_FIRST = 0.2;
 const MOOD_KEPT = 1.6;
 

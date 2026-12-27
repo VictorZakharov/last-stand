@@ -2,7 +2,9 @@
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+/** Directory of the pose tools. */
 export const HERE = dirname(fileURLToPath(import.meta.url));
+/** Game root used to resolve studio assets. */
 export const ROOT = resolve(HERE, '../..');
 /** everything it writes: strips, films, its server's cache */
 export const OUT = join(HERE, 'out');

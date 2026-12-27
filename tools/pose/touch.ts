@@ -9,7 +9,9 @@ import type { Motion } from './motion.ts';
 const APART = 0.03;
 /** a bench's board (m), and how deep one is, unsaid */
 export const BOARD = 0.08;
+/** Depth of the bench used for contact checks. */
 export const BENCH_DEEP = 0.5;
+/** Height of the seat surface. */
 export const SEAT_TOP = 0.6;
 /** how far a seat goes to either side of him (m) */
 export const SEAT_HALF = 1.1;
@@ -123,7 +125,8 @@ export function depthInBody(points: Vec3[], j: Joints, shape = bodyShape(j)): { 
   return worst;
 }
 
-/** The belt over a hero's waist as it's drawn (mage.ts's `belt`, warrior.ts's strap across his hips): it stands 3 to 5 cm
+/** The belt over a hero's waist as it's drawn (mage.ts's `belt`, warrior.ts's strap across his
+ *  hips): it stands 3 to 5 cm
  *  off his body's own shape, and a wand on its way to its hook sank into it unread. */
 const BELTS = {
   mage: { on: 'spine', y: 0.02, r: [0.167, 0.09, 0.155] },

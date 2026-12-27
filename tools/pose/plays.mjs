@@ -42,7 +42,8 @@ export async function playFile({ page, errors }, file, asked, say = console.log)
   say(`${name}: ${relative(ROOT, written)} in ${seconds(performance.now() - began)} (${times})`);
 }
 
-/** One of the rooms' folk at the task asked for (keeper.ts, merchant.ts, scholar.ts), once for each of the values tried,
+/** One of the rooms' folk at the task asked for (keeper.ts, merchant.ts, scholar.ts), once for each
+ *  of the values tried,
  *  his strip or film written. */
 export async function playFolk(studio, asked, say = console.log) {
   const tries = asked.tries ?? [[]];

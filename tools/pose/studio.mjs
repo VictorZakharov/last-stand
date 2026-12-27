@@ -30,7 +30,8 @@ export async function openStudio() {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.stack ?? String(error)));
   page.on('console', (line) => {
-    if (line.type() === 'error' && !NOT_OURS.test(line.location().url)) errors.push(`${line.text()} (${line.location().url})`);
+    if (line.type() === 'error' && !NOT_OURS.test(line.location().url))
+      errors.push(`${line.text()} (${line.location().url})`);
   });
   page.on('response', (answer) => {
     if (answer.status() >= 400 && !NOT_OURS.test(answer.url())) errors.push(`${answer.status()} ${answer.url()}`);
@@ -59,6 +60,7 @@ export async function reloadPage(studio) {
   await openPage(studio);
 }
 
+/** Release the studio’s browser and server. */
 export async function closeStudio(studio) {
   await studio.browser.close();
   await studio.server.close();

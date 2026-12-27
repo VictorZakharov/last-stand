@@ -66,7 +66,8 @@ function flowOf(samples: readonly Sample[], first: number, last: number): Flow {
   return { from: samples[first].t, to: samples[last].t, waved, jerk, at };
 }
 
-/** how slow a piece is that has all but stopped, as a share of how fast it went before and after; and how fast is moving (m/s) */
+/** how slow a piece is that has all but stopped, as a share of how fast it went before and after;
+ *  and how fast is moving (m/s) */
 const STOPPED = 0.5;
 const MOVING = 0.35;
 
@@ -92,14 +93,17 @@ export function stopsOf(samples: readonly Sample[]): number[] {
   return stops;
 }
 
-/** how much longer than the steps before and after it one step may be (m): a piece's, and a fist's along what it holds */
+/** how much longer than the steps before and after it one step may be (m): a piece's, and a fist's
+ *  along what it holds */
 const HOPS = 0.015;
 const SLIPS = 0.01;
 /** and an empty hand's: it goes faster than what it carries, and by the bend of an arm */
 const LEAPS = 0.06;
 
-/** The moments a piece hops, wherever it is (s): it's in one place, and a frame later in another. A move begun before the
- *  last one ended does it. And the moments his fist does, along it. (One that lands stops at once, and hops nowhere: its
+/** The moments a piece hops, wherever it is (s): it's in one place, and a frame later in another. A
+ *  move begun before the
+ *  last one ended does it. And the moments his fist does, along it. (One that lands stops at once,
+ *  and hops nowhere: its
  *  last step is as long as the one before.) */
 export function hopsOf(samples: readonly Sample[]): { piece: number[]; fist: number[] } {
   const piece = samples.map((sample, k) => (k ? wentFar(samples[k - 1], sample) : 0));

@@ -147,7 +147,8 @@ export function measureText(measure, { links = false } = {}) {
     `  Skia programs linked: ${programs.count}, ${ms(programs.total)} in all, the longest ${ms(programs.longest)}`,
     ...(findings.js?.own.length ? [jsLine('a frame\'s JS, each function\'s own time', findings.js.own)] : []),
     ...(findings.js?.within.length ? [jsLine('and with what it calls', findings.js.within)] : []),
-    ...(findings.js?.under ? [jsLine(`under ${findings.js.under.name}, by what it calls`, findings.js.under.calls)] : []),
+    ...(findings.js?.under ?
+      [jsLine(`under ${findings.js.under.name}, by what it calls`, findings.js.under.calls)] : []),
     ...(findings.phases ?? []).flatMap(phaseLines),
   ];
   if (links) lines.push(...linkLines(findings.built));
@@ -550,7 +551,8 @@ function loadingLines({ loading, listedMs }) {
     ? [`  the loading bar stood still ${Math.round(loading.bar.still)} ms at most, `
       + (loading.bar.back > 0
         ? `went back ${loading.bar.back.toFixed(3)} of its length` : 'never went back in page samples')
-      + (loading.bar.halfway == null ? '' : `, half full at ${Math.round(100 * loading.bar.halfway)}% of the wait from first paint to reveal`)]
+      + (loading.bar.halfway == null ? '' : `, half full at `
+        + `${Math.round(100 * loading.bar.halfway)}% of the wait from first paint to reveal`)]
     : [];
   const glides = loading.glides
     ? [`  loading bar transitions interrupted: ${loading.glides.cancelled} of ${loading.glides.started}`] : [];
@@ -645,7 +647,8 @@ function readyStepsLines({ readySteps, pipelines, startedAt, inRunAt, walkIn }) 
     const from = (step.at - startedAt) / 1000;
     return `${step.name} ${Math.round(step.ms)} ms from ${from.toFixed(2)} s`;
   });
-  const way = `  from Start to the run ${bootSeconds(inRunAt - startedAt)}${steps.length ? `: ${steps.join('; ')}` : ''}`;
+  const way = `  from Start to the run ${bootSeconds(inRunAt - startedAt)}`
+    + `${steps.length ? `: ${steps.join('; ')}` : ''}`;
   const jsLines = readySteps.filter((step) => step.js?.own.length).flatMap((step) => [
     jsLine(`${step.name}'s JS, each function's own time`, step.js.own),
     jsLine(`${step.name}'s JS, each function with what it calls`, step.js.within),

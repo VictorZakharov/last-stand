@@ -421,7 +421,8 @@ test('says the perf overlay\'s GPU time through a phase and a second at a time',
 test('counts the page\'s changes under the loading screen by the moments each element changed in', () => {
   const phases = [{ name: 'Loading…', at: 0 }, { name: 'Readying the hall', at: 100 }];
   const parsed = { at: 50, what: 'childList', where: 'body' };
-  const laidOut = [{ at: 120, what: 'attr class', where: 'div#hud' }, { at: 120, what: 'attr class', where: 'div#hud' }];
+  const laidOut = [{ at: 120, what: 'attr class', where: 'div#hud' },
+    { at: 120, what: 'attr class', where: 'div#hud' }];
   const redraws = [200, 300, 400, 500, 600].map((at) => ({ at, what: 'childList', where: 'div#perf' }));
   const under = underOf([parsed, ...laidOut, ...redraws], phases);
   assert.equal(under.count, 7);

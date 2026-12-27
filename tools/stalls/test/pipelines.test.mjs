@@ -8,7 +8,10 @@ test('a pool shader starts beside the scene but each family shares its first com
   const scene = Promise.withResolvers();
   const pool = Promise.withResolvers();
   const asks = [];
-  const ask = (name, made) => () => { asks.push(name); return made ?? Promise.resolve(); };
+  const ask = (name, made) => () => {
+    asks.push(name);
+    return made ?? Promise.resolve();
+  };
   const first = afterItsFirst(stage, false, ask('scene', scene.promise));
   const second = afterItsFirst(same, false, ask('scene again'));
   const pooled = afterItsFirst(stage, true, ask('pool', pool.promise));

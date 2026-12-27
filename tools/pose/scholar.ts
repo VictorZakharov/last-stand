@@ -19,6 +19,7 @@ const CLOSE_ON: Record<string, { joint: string | null; up: number; far?: number;
   left: { joint: 'handL', up: 0 }, right: { joint: 'handR', up: 0 },
 };
 
+/** Requested library task and staging. */
 export interface ScholarAsked {
   /** the round he's sent on (`browse`, `keep`...), the beat of it that's pictured first, and frames into that beat */
   task: string;
@@ -36,6 +37,7 @@ export interface ScholarAsked {
   uneven?: number;
 }
 
+/** The scholar’s performance and measurements. */
 export interface ScholarPlayed {
   pictures: Record<string, string[]>;
   /** each beat he was at, and when it began (s from the first picture) */

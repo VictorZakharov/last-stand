@@ -30,7 +30,8 @@ function slopeAt(times: readonly number[], values: readonly number[], k: number)
 type Slope = (times: readonly number[], values: readonly number[], k: number) => number;
 
 /** A number's track at `t`: through every key, smooth, at rest at both ends (Fritsch and Carlson's monotone cubic). */
-export function numberAt(times: readonly number[], values: readonly number[], t: number, slope: Slope = slopeAt): number {
+export function numberAt(times: readonly number[], values: readonly number[],
+  t: number, slope: Slope = slopeAt): number {
   const { from, to, share } = between(times, t);
   if (from === to) return values[from];
   const span = times[to] - times[from];

@@ -1,9 +1,11 @@
-// When his fist is on a piece: while it's in his hand, and while he keeps his hand on it as it stands on its point or is
+// When his fist is on a piece: while it's in his hand, and while he keeps his hand on it as it
+// stands on its point or is
 // tipped back (`kept`). And his arm brought to where the piece's grip is, for as long.
 import type { ArmKey, PieceKey, Place } from './motion.ts';
 import type { Key } from './tracks.ts';
 
 type Places = Record<string, Place>;
+/** Interval on the motion timeline. */
 export type Stretch = [from: number, to: number];
 
 /** how long a piece let go takes to drop the last of the way (s) */
@@ -19,7 +21,8 @@ export function takesOf(keys: readonly PieceKey[], places: Places, k: number): n
 
 /** The way `t` is on: every place from where the piece last stood still to where it next does, and when it's at each;
  *  those between are gone `through`. None while it stands. */
-export function wayAt(keys: readonly PieceKey[], places: Places, t: number): { stops: string[]; times: number[] } | null {
+export function wayAt(keys: readonly PieceKey[],
+  places: Places, t: number): { stops: string[]; times: number[] } | null {
   const through = (k: number) => !!places[keys[k]?.[1]]?.through;
   let first = keys.findLastIndex(([at]) => at <= t);
   if (first < 0) return null;

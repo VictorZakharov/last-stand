@@ -7,8 +7,16 @@ import { join, relative } from 'node:path';
 
 /** what each three name is used for: the stages of #973 take them kind by kind */
 const KINDS = {
-  maths: /^(Vector[234]|Matrix[34]|Quaternion|Euler|Color|ColorRepresentation|Box[23]|Sphere|Ray|Plane|Frustum|Line3|Triangle|Spherical|Cylindrical|MathUtils|Curve|CurvePath|CatmullRomCurve3|CubicBezierCurve3|QuadraticBezierCurve3|LineCurve3|Shape|Path|ShapeUtils)$/,
-  scene: /^(Object3D|Group|Mesh|SkinnedMesh|Bone|Skeleton|InstancedMesh|Scene|Points|Line|LineSegments|LineLoop|Sprite|LOD|Layers|Raycaster|Intersection|Camera|PerspectiveCamera|OrthographicCamera|Light|PointLight|DirectionalLight|SpotLight|AmbientLight|HemisphereLight|Fog|FogExp2)$/,
+  maths: new RegExp(
+    "^(Vector[234]|Matrix[34]|Quaternion|Euler|Color|ColorRepresentation|Box[23]|Sphere|Ray|Plane|"
+    + "Frustum|Line3|Triangle|Spherical|Cylindrical|MathUtils|Curve|CurvePath|CatmullRomCurve3|"
+    + "CubicBezierCurve3|QuadraticBezierCurve3|LineCurve3|Shape|Path|ShapeUtils)$"
+  ),
+  scene: new RegExp(
+    "^(Object3D|Group|Mesh|SkinnedMesh|Bone|Skeleton|InstancedMesh|Scene|Points|Line|LineSegments|"
+    + "LineLoop|Sprite|LOD|Layers|Raycaster|Intersection|Camera|PerspectiveCamera|OrthographicCamera|"
+    + "Light|PointLight|DirectionalLight|SpotLight|AmbientLight|HemisphereLight|Fog|FogExp2)$"
+  ),
   geometry: /(Geometry|Attribute)$|^(BufferGeometryUtils|InterleavedBuffer)$/,
   materials: /(Material|Texture)$|^(ShaderChunk|ShaderLib|UniformsLib|UniformsUtils|Source)$/,
   renderers: /(Renderer|RenderTarget|Pass)$|^(WebGLRenderer|PMREMGenerator)$/,

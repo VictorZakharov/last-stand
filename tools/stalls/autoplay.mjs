@@ -1,7 +1,8 @@
 // Whether the loading screen's exit is heard (tools/stalls, `--scenario autoplay`): the game loaded in the installed
 // Chrome under the desktop's autoplay policy (every other scenario starts it with
 // `--autoplay-policy=no-user-gesture-required`, which hides the question; headless, Chrome lets the context run
-// without a gesture even so, so this shows the gust played wherever sound may play, never the block), the ways a player meets the exit one after another in one Chrome: opened fresh, reloaded
+// without a gesture even so, so this shows the gust played wherever sound may play, never the
+// block), the ways a player meets the exit one after another in one Chrome: opened fresh, reloaded
 // untouched, clicked and reloaded, opened again in a new tab. Each visit reports the effects' context's state as the
 // logo starts blowing away, and whether the gust started (#424: from play, "sometimes doesn't play on startup,
 // sometimes it does, I'd say 50/50").

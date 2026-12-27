@@ -50,6 +50,8 @@ The rules across the game are the [root AGENTS.md](../AGENTS.md); each directory
 
 ## Gotchas
 
+- `npm run check:standards` checks changed tools for lines over 120 characters, packed statements and missing export comments. List remaining faults with `node scripts/toolsStyle.mjs tools/` and check formatting edits with `node scripts/sameCode.mjs`.
+
 - **A tool's Vite server watches nothing** (`watchingNothing`, `lab/node/watchingNothing.mjs`, a plugin): `watch: null` in
   a tool's own config is dropped as Vite merges it with `vite.config.ts`'s, and the whole tree was watched, 41 of the 55 s
   the talk's page took to open. A page that needs few packages names itself in `optimizeDeps.entries`, or every HTML

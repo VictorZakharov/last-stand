@@ -59,7 +59,8 @@ export class HoldOn {
     const start = this.joints.map((joint) => joint.quaternion.clone());
     const shape = armOnly(bodyShape(this.body, { [this.left ? 'L' : 'R']: this.drawn }), this.left);
     const before = this.swung;
-    const tries = before === null ? FIRST : SWINGS.map((step) => before + step).filter((swing) => Math.abs(swing) <= ROUND);
+    const tries = before === null ? FIRST : SWINGS.map((step) => before + step)
+      .filter((swing) => Math.abs(swing) <= ROUND);
     let best = { swing: 0, cost: Infinity };
     for (const swing of tries) {
       const change = before === null ? 0 : Math.abs(swing - before);
@@ -116,7 +117,8 @@ function comesRound({ wayOf, along }: Hold): number {
   return Math.max(0, Math.min(1, (ROUND_FROM.none - off) / (ROUND_FROM.none - ROUND_FROM.whole)));
 }
 
-/** His hand turned on its arm, `by` so far, till what goes through his fist goes `along`, or slants as far as it may. */
+/** His hand turned on its arm, `by` so far, till what goes through his fist goes `along`, or slants
+ *  as far as it may. */
 function closeRound(hand: Node, wayOf: () => Vec3, along: Vec3, by: number): void {
   const way = wayOf();
   const off = way.angleTo(along) / RAD;

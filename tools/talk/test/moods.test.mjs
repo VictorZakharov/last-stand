@@ -6,7 +6,8 @@ import { test } from 'node:test';
 import { feelingsOf, moodAt, MOODS, wordsOf } from '../../../src/data/moods.ts';
 
 /** where lines are written */
-const WRITTEN = ['src/audio/bertramSpeech.ts', 'src/core/hollisVoice.ts', 'src/data/talk.ts', 'src/game/hollisVoice.ts'];
+const WRITTEN = ['src/audio/bertramSpeech.ts', 'src/core/hollisVoice.ts',
+  'src/data/talk.ts', 'src/game/hollisVoice.ts'];
 /** a mood's mark, not a template's `${name}` */
 const MARK = /(?<!\$)\{(\w+)\}(\s*)/g;
 
