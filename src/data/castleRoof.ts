@@ -62,7 +62,7 @@ export const ROOF_LEVELS: readonly number[] = [...OPEN_TOPS.map((top) => KEEP_RO
 export const HATCH = { x: -7.4, z: -11.3, half: 0.5, deep: 0.85 };
 const EAST = Math.PI / 2, SOUTH = 0;
 /** where he comes out by it, at the head of its flight, and stands to go down: looking along the walk to the beacon */
-export const ON_ROOF = { x: KEEP.x + HATCH.x, z: KEEP.z + HATCH.z - HATCH.deep - 0.55, facing: EAST, up: true } as const;
+export const ON_ROOF = { x: KEEP.x + HATCH.x, z: KEEP.z + HATCH.z - HATCH.deep - 0.6, facing: EAST, up: true } as const;
 const CALLED = "The watch's stair";
 /** The stair's two ends as they're used: up from the watch room (that place's frame), and down from the roof (the ward's). */
 export const ROOF_DOORS: { readonly up: Omit<VillageObject, 'room'>; readonly down: Omit<VillageObject, 'room'> } = {

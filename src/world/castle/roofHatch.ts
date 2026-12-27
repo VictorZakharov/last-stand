@@ -73,16 +73,21 @@ export function hatch(node: Node, mats: CastleMats): void {
       board(node, wide - 0.006, SHAFT.down + 0.05, 0.045, -half + (k + 0.5) * wide, -SHAFT.down, side * (deep + 0.0225), mats.planks, { ease: 0.006 });
     }
   }
+  // (a second skin outside the boards: the sky pricked through their seams)
+  for (const side of [-1, 1]) {
+    board(node, 0.02, SHAFT.down + 0.04, deep * 2 + 0.12, side * (half + 0.056), -SHAFT.down, 0, mats.timber);
+    board(node, half * 2 + 0.08, SHAFT.down + 0.04, 0.02, 0, -SHAFT.down, side * (deep + 0.056), mats.timber);
+  }
   for (let k = 0; k < 5; k++) board(node, 0.196, 0.04, deep * 2, (k - 2) * 0.2, -SHAFT.down - 0.04, 0, mats.boards, { ease: 0.004 });
   // --- the curb, dressed with lead, a sill at the head of the flight ---
   for (const side of [-1, 1]) {
-    board(node, 0.21, 0.012, deep * 2 + 0.42, side * (half + 0.105), 0.003, 0, mats.lead, { ease: 0.004 });
-    board(node, half * 2, 0.0115, 0.21, 0, 0.003, side * (deep + 0.105), mats.lead, { ease: 0.004 });
+    board(node, 0.16, 0.012, deep * 2 + 0.32, side * (half + 0.08), 0.003, 0, mats.lead, { ease: 0.004 });
+    board(node, half * 2, 0.0115, 0.16, 0, 0.003, side * (deep + 0.08), mats.lead, { ease: 0.004 });
   }
   for (const side of [-1, 1]) board(node, 0.11, CURB.high, deep * 2 + 0.22, side * (half + 0.055), 0.006, 0, mats.timber, { ease: 0.014 });
   board(node, half * 2, CURB.high - 0.004, 0.11, 0, 0.006, deep + 0.055, mats.timber, { ease: 0.014 });
   board(node, half * 2, CURB.sill, 0.11, 0, 0.006, -deep - 0.055, mats.timber, { ease: 0.014 });
-  fine(board(node, half * 2 - 0.03, 0.012, 0.09, 0, CURB.sill + 0.006, -deep - 0.055, mats.iron, { ease: 0.003 }));
+  fine(board(node, half * 2 - 0.03, 0.012, 0.09, 0, CURB.sill + 0.006, -deep - 0.055, mats.boards, { ease: 0.003 }));
   // --- the flight: two strings and a tread every step, from the sill down to the room ---
   const [head, foot] = [V(0, 0, -deep + 0.1), V(0, -SHAFT.down, deep - 0.12)];
   const slope = foot.clone().sub(head);
