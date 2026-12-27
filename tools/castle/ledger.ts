@@ -17,9 +17,35 @@ export function ledger(desk: Node, pen: Node, paper: Node) {
   let miss = 0, missedAt = '', carried = 0, pageLift = 0, start = 0, finish = 0;
   let traced = 0, smooth = 0, traceMiss = 0, smoothMiss = 0, seated = 0, height = 0;
   const middle = desk.getObjectByName('left middle fingertip')!;
+  const last = new Vec3();
+  let carriedPen = 0, step = 0, when = '', examined = 0, absent = 0;
+  const wrist = desk.getObjectByName('right wrist')!;
+  const arm = new Vec3(), base = new Vec3(), plume = new Vec3();
+  let clearance = Infinity, nearest = '';
   function sample() {
     const { action, phase } = desk.userData;
     pen.localToWorld(at.set(0, 0.16, 0));
+    if (!pen.visible) absent++;
+    desk.worldToLocal(edge.copy(at));
+    if (carriedPen && last.distanceTo(edge) > step) {
+      step = last.distanceTo(edge);
+      when = action + ' at ' + phase.toFixed(3);
+    }
+    if (action === 'inspect' && phase > 0.38 && phase < 0.62 && edge.y > 1.42 && edge.z > 0.27) examined++;
+    last.copy(edge);
+    carriedPen++;
+    wrist.getWorldPosition(base);
+    wrist.parent!.getWorldPosition(arm).sub(base);
+    for (const point of [0.14, 0.20, 0.27]) {
+      const curve = point === 0.14 ? 0.012 : point === 0.20 ? 0.028 : 0.052;
+      pen.localToWorld(plume.set(curve, -point, 0)).sub(base);
+      const along = Math.min(1, Math.max(0, plume.dot(arm) / arm.lengthSq()));
+      const distance = plume.addScaledVector(arm, -along).length();
+      if (distance < clearance) {
+        clearance = distance;
+        nearest = action + ' at ' + phase.toFixed(3) + ', ' + point;
+      }
+    }
     if (action === 'write') {
       ray.set(at.addScaledVector(down, -0.1), down);
       const gap = (ray.intersectObject(paper)[0]?.distance ?? Infinity) - 0.1;
@@ -80,6 +106,10 @@ export function ledger(desk: Node, pen: Node, paper: Node) {
     if (carried < 60 || start < 11.53 || finish < 11.2 || finish > 11.27 || pageLift < 1.049 || miss > 0.01) faults.push('Page slipped from left hand');
     measured.push(`Ledger flat ${seated} gap ${height.toFixed(3)}, smooth ${smooth} gap ${smoothMiss.toFixed(3)}, trace ${traced} gap ${traceMiss.toFixed(3)}`);
     if (seated < 50 || height > 0.004 || traced < 120 || smooth < 120 || smoothMiss > 0.007 || traceMiss > 0.007) faults.push('Page not flat against hand or book');
+    measured.push(`Ledger pen hidden ${absent}, nib lifted ${examined}, largest step ${step.toFixed(3)} ${when}`);
+    if (absent || examined < 20 || step > 0.12) faults.push('Quill lost on way to window');
+    measured.push(`Ledger feather clearance ${clearance.toFixed(3)} ${nearest}`);
+    if (!Number.isFinite(clearance) || clearance < 0.077) faults.push('Quill intersects sleeve');
   }
   return { sample, report };
 }

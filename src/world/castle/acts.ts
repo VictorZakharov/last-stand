@@ -340,14 +340,9 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     quill.add(plume);
     feather(plume, mats, [V(-0.02, 0, 0), V(0.09, 0.006, 0), V(0.18, 0.022, 0), V(0.27, 0.052, 0)], 0.017);
     put(quill, shapes.cylinder(0.002, 0.004, 0.20, 6), mats.iron, 0, 0.06, 0);
-    const write = guide(body, hands.R, quill, 0.004);
     const leaf = turningLeaf(body.root, mats, inside ? 0.3 : 0.246, inside ? 0.42 : 0.35, inside);
-    if (id === 'chronicler') return (_t, _speed, _deed, _dt, { action }) => {
-      // Register seats the quill and sheet at the desk. Outside, he inspects the point by the window.
-      leaf.visible = action === 'turnPage';
-      quill.visible = action === 'inspect';
-      if (quill.visible) write(0.25, 0.94, 0.25);
-    };
+    if (id === 'chronicler') return null; // Register handles his pen and leaf for the whole round.
+    const write = guide(body, hands.R, quill, 0.004);
     const scale = body.root.scale.y;
     leaf.position.set(0, 0.933 / scale, 0.64 / scale);
     const pen: Carry = (_t, _speed, deed, _dt, { action, u }) => {

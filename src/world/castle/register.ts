@@ -11,7 +11,7 @@ import type { Routine } from './routine';
 
 const [x, z] = KEEP_PLACES.desk;
 const ease = (t: number) => smooth(clamp(t, 0, 1));
-const up = new Vec3(0, 1, 0), elbow = new Vec3(0.3, 0.22, 1);
+const up = new Vec3(0, 1, 0);
 const radius = 0.004;
 const forward = new Vec3(0, 0, -1);
 
@@ -29,6 +29,10 @@ export class Register {
   }
   private readonly nib = new Vec3();
   private readonly axis = new Vec3();
+  private readonly elbow = new Vec3();
+  private readonly carry = new Vec3(-0.31, 1.095, 0.225);
+  private atDesk = false;
+  private returning = false;
   private readonly wrist = new Vec3();
   private readonly offset = new Vec3();
   private readonly inverse = new Quat();
@@ -40,9 +44,28 @@ export class Register {
   }
 
   reach(body: Body, { action, u }: Routine, doing: Doing): boolean {
-    if (action !== 'write' && action !== 'dip' && action !== 'read' && action !== 'trace'
-      && action !== 'smooth' && action !== 'turnPage') return false;
-    const { nib, axis, wrist, offset } = this;
+    const { nib, axis, wrist, offset, elbow } = this;
+    this.leaf.visible = action === 'turnPage';
+    this.atDesk = action === 'write' || action === 'dip' || action === 'read' || action === 'trace'
+      || action === 'smooth' || action === 'turnPage';
+    if (!this.atDesk) {
+      this.returning = true;
+      // Hold it away from his coat. Roll the point up to the light, then lower it before walking on.
+      const inspect = action === 'inspect' ? ease(u / 0.38) * ease((1 - u) / 0.38) : 0;
+      // Turn across his chest, keeping the plume outboard and the nib in front of his eyes.
+      axis.set(0.25 + 0.69 * Math.sin(inspect * 1.92), -0.87 + 1.95 * inspect,
+        0.5 - 0.58 * inspect).transformDirection(body.root.matrixWorld);
+      elbow.set(-0.3, 0.22, -1).transformDirection(body.root.matrixWorld);
+      doing.right = wrist.copy(this.carry);
+      if (inspect) {
+        wrist.x += (0.092 + 0.042 * Math.sin(TAU * u)) * inspect;
+        wrist.y += 0.282 * inspect;
+        wrist.z += 0.165 * inspect;
+        doing.look = body.root.localToWorld(nib.copy(wrist)).addScaledVector(axis, 0.16);
+      }
+      return true;
+    }
+    elbow.set(0.3, 0.22, 1);
     doing.lean = 0.405;
     doing.turn = 0.08;
     doing.look = nib;
@@ -76,6 +99,12 @@ export class Register {
     fistReach(body.hands.R, axis, elbow, radius, offset);
     wrist.copy(nib).addScaledVector(axis, -0.16 * body.root.scale.y).sub(offset);
     doing.right = body.root.worldToLocal(wrist);
+    if (action === 'write' && this.returning) {
+      const reach = ease(u / 0.082);
+      wrist.lerp(this.carry, 1 - reach).y += 0.074 * Math.sin(Math.PI * reach);
+      if (reach === 1) this.returning = false;
+    }
+    if (action === 'turnPage') wrist.lerp(this.carry, ease((u - 0.8) / 0.2));
     doing.gripped = true;
     return true;
   }
@@ -128,12 +157,13 @@ export class Register {
   }
 
   write(body: Body, { action }: Routine): void {
-    const { axis, pen, inverse } = this;
+    const { axis, pen, inverse, elbow } = this;
     pen.visible = true;
     body.j.handR.getWorldQuaternion(inverse).invert();
     pen.quaternion.setFromUnitVectors(up, axis).premultiply(inverse);
     hold(body.hands.R, axis, radius, elbow);
     seatHeld(body.hands.R, pen, radius);
+    if (!this.atDesk) return;
     if (action === 'turnPage') fingertips(body.hands.L, forward, this.pinching);
     else restOn(body.hands.L, forward, this.surface);
     if (action === 'trace') {

@@ -64,7 +64,7 @@ export const KEEP_FOLK: readonly CastleFolk[] = [
   { id: 'chronicler', name: 'Perrin Ashdown', title: 'Keeper of the Rolls', round: [
     { at: [11.4, 7.3], facing: NORTH, deed: 'ledger', secs: 28 },
     { at: [9.4, 9.6], facing: SOUTH, deed: 'survey', secs: 9 },
-    { at: [9.4, 7.6], facing: EAST, deed: 'stand', secs: 4 },
+    { at: [INSIDE.x - 0.9, 8.23], facing: EAST, deed: 'stand', secs: 4 },
   ] },
   // (upstairs, from the Marshal's linen to the gallery's rail, where she sees who's in the hall)
   { id: 'housekeeper', name: 'Nell Harrow', title: 'Housekeeper', up: UPPER.top, round: [

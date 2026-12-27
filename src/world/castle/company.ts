@@ -335,7 +335,7 @@ class Walker {
     const folding = this.linen?.reach(body, routine, doing, dt);
     doing.gripped = false;
     const baking = this.bread?.reach(body, routine, doing, dt);
-    const writing = this.register?.reach(body, routine, doing);
+    const writing = this.shift === 'work' && this.register?.reach(body, routine, doing);
     this.kettle?.reach(body, routine, doing, dt);
     if (routine.action === 'season') this.kettle?.season(body, routine.u, doing);
     body.pose(dt, t + this.up, doing, true);
