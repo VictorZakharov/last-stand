@@ -1,17 +1,14 @@
 // Odo commissions one of each design per Homestead. The price is paid in carried gear like a curio.
 import { HOME_LOFT, TABLE_SPOTS, CURIO_WORTH, type DecorId } from '../../data/decor.ts';
+import { PICTURES, type Frame } from './gallery.ts';
 
 export const CURIO_DELIVERY_MS = 2 * 60 * 1000;
 export const DELIVERY_MS = 5 * 60 * 1000;
 export const TABLETOPS = ['Bare', 'Field notes', 'Wildflowers', 'Star dial'] as const;
-const pictures = ['Valley', 'Beacon', 'Citadel', 'Hart'];
-export const FRAMES = { tableArt: 19, deskArt: 29, loftArt: 7 };
-export type Frame = keyof typeof FRAMES;
-export const isFrame = (key: string): key is Frame => Object.hasOwn(FRAMES, key);
 export const FINISHES = {
-  tableArt: pictures,
-  deskArt: pictures,
-  loftArt: pictures,
+  tableArt: PICTURES,
+  deskArt: PICTURES,
+  loftArt: PICTURES,
   floor: ['Honey oak', 'Walnut', 'White oak', 'Flagstone', 'Parquet', 'Check stone', 'Smoked oak', 'Birch', 'Rosewood', 'Dark parquet', 'Blue slate', 'Jade tile'],
   walls: ['Limewash', 'Sage', 'Terracotta', 'Slate blue', 'Stone', 'Timber', 'Ivory', 'Sand', 'Greige', 'Ash grey', 'Charcoal', 'Olive', 'Dusty rose', 'Indigo', 'River stone'],
   stairs: ['Oak', 'Turned wood', 'Ironwork', 'Brass rings', 'Twin spindles'],
@@ -19,7 +16,6 @@ export const FINISHES = {
   colour: ['Claret', 'Peacock', 'Fir green', 'Saffron', 'Sapphire', 'Plum', 'Ivory', 'Rose', 'Graphite', 'Mint'],
 };
 export type Finish = keyof typeof FINISHES;
-export const tintable = (key: Finish) => key !== 'stairs' && !isFrame(key);
 // Keep saved preset indices stable. Custom colours occupy a separate 24-bit range.
 export const CUSTOM = 0x1000000;
 export const swatches: Record<Exclude<Finish, Frame>, number[]> = {

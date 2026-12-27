@@ -1,8 +1,9 @@
 // Undo and redo hold immutable drafts. Only Save writes the profile and publishes to guests.
 import { wasPressed } from '../../../core/input';
 import {
-  CATALOGUE, designs, CUSTOM, finishRGB, FINISHES, TABLETOPS, isDesign, isFrame, tintable, type Finish, type Orders,
+  CATALOGUE, designs, CUSTOM, finishRGB, FINISHES, TABLETOPS, isDesign, type Finish, type Orders,
 } from '../../../furniture/data/joinery';
+import { isFrame, tintable } from '../../../furniture/data/gallery';
 import { furnishing, furnitureIds, type FurnitureId, type Layout, type Placement } from '../../../furniture/data/furniture';
 import { inOwnHouseRoom, visiting } from '../../../game/home';
 import { checkDrop, fitsLoft, level, position, problem, settleRug } from '../../../furniture/game/furniture';

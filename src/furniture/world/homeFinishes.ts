@@ -1,7 +1,8 @@
 // The joined room has separate floor, wall and ghost materials in each half. Collect the actual
 // rendered copies once, after room assembly. No new meshes or lamps when cycling through finishes.
 import { ashlar, flagstone, floorboards, limewash, pbrMaterialMaps, wood } from '../../core/textures';
-import { finishRGB, isFrame, type Palette, type Frame } from '../data/joinery';
+import { finishRGB, type Palette } from '../data/joinery';
+import { isFrame, type Frame } from '../data/gallery';
 import { homePicture } from './homePictures';
 import { LitMaterial, Mesh, PointLight } from '../../engine/api/index.ts';
 import { AHEAD } from '../../engine/pipelinesAside';

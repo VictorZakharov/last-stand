@@ -3,7 +3,7 @@ import { homeArt } from '../../homeArt';
 import { SHORT, TOUCH, framed } from '../../controlsSheet';
 import { shelfArt } from './shelf';
 import { homePicture } from '../../../furniture/world/homePictures';
-import type { Frame } from '../../../furniture/data/joinery';
+import type { Frame } from '../../../furniture/data/gallery';
 import { curioPicture } from '../../curioPictureSheet';
 import { safeInsets } from '../../kit/safeArea';
 import type { Painted } from '../../kit/sheet';

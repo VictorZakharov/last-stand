@@ -1,5 +1,5 @@
 // The room builder, Furnish previews and a visitor's living room all paint the same four oils.
-import { FRAMES, type Frame } from '../data/joinery.ts';
+import { FRAMES, type Frame } from '../data/gallery.ts';
 import { mulberry } from '../../util.ts';
 
 type Brush = CanvasRenderingContext2D;

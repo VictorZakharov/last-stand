@@ -6,6 +6,9 @@ The furniture's `lab ui` states' modules (`../uiStates/furniture*.ts` each a sta
 
 Keep module notes alphabetical, one bullet per module with its name in backticks.
 
+- `furniturePictures.ts` checks all three canvases with `lab ui --states furniturePictures --screen 1280x840@1`.
+  Frame ids also name the materials that cross from the worker. Keep Valley at index zero with its seed per wall.
+  Stand upstairs for the bedroom picture so the loft cutaway stays closed. The canary leaves the desk unchanged.
 - `uiFurnitureExhibits.ts`: `lab ui --states furnitureExhibits` (960x960@1): every class's weapons in the glass
   case, the suit on the stand and the rack as a guest's snapshot shows them, each exhibit's box inside the glass;
   its canary scales the case's exhibits by half again.

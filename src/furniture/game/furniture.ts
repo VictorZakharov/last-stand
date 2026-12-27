@@ -1,11 +1,12 @@
 // The editor, save reader and visitor all judge the same floor plan, in metres.
-import { CUSTOM, FINISHES, TABLETOPS, CATALOGUE, birds, isDesign, tintable, type Finish } from '../data/joinery';
+import { CUSTOM, FINISHES, TABLETOPS, CATALOGUE, birds, isDesign, type Finish } from '../data/joinery';
 import { HERO_RADIUS } from '../../data/balance';
 import { furnishing, furnitureIds, STEP_TURN, type FurnitureId, type Layout, type Placement } from '../data/furniture';
 import { HOUSE_OBJECTS, insideOf, inScene, sceneBounds } from '../../data/houses';
 import { HOME_CHEST_BOX, LOFT } from '../../data/houses/home';
 import { HOME_DELIVERY, LEDGER } from '../../data/houses/records';
 import { SPOT_IDS, spotObjectId, type SpotId } from '../../data/decor';
+import { tintable } from '../data/gallery';
 
 export const floor = sceneBounds('home');
 export function position(layout: Layout, id: FurnitureId): Placement {

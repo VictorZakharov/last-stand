@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCanvas, Path2D } from '@napi-rs/canvas';
-import { FINISHES, CUSTOM, finishRGB, isFrame, swatches, tintable } from '../../../src/furniture/data/joinery.ts';
+import { FINISHES, CUSTOM, finishRGB, swatches } from '../../../src/furniture/data/joinery.ts';
+import { isFrame, tintable } from '../../../src/furniture/data/gallery.ts';
 import { homePicture } from '../../../src/furniture/world/homePictures.ts';
 
 test('the room and sample tray have a colour for every labelled material', () => {
