@@ -38,6 +38,8 @@ export const WANTED_SOON = { ms: 4, most: 200 };
 /** the last frame's building: its time (ms), its pieces, the longest piece's time and which it was, by `perfClock`
  *  (a harness's: `lab behind`) */
 export const behindFrame = { ms: 0, pieces: 0, longest: 0, slowest: '' };
+/** Pieces pulled ahead of the queue (including the dais) can run even on a frame with no ordinary queue work. */
+export const priorityWork = { read: null as ((key: string, piece: number, ms: number) => void) | null };
 /** what the building took past `BEHIND.ms` (ms), paid back a frame's `BEHIND.ms` at a time before more is built: a
  *  piece of 10 to 17 ms built every frame held a return's lobby at 58 frames a second for its first 2.5 s, against
  *  main's 129 (`npm run stalls -- --scenario boot`) */
@@ -66,6 +68,12 @@ export function noteFrameRoom(intervalMs: number, workMs: number): void {
 /** This frame's share for the queue (ms): what its fastest frames leave the page's work, `SLACK`'s bounds. */
 export function behindBudget(): number {
   return Math.min(jobs[0]?.soon ? WANTED_SOON.ms : BEHIND.ms, Math.max(SLACK.least, room.fastest - room.work - SLACK.margin));
+}
+
+/** Keep the row progressing even on a busy machine. Reserve headroom for a piece that
+ *  overruns its turn. In particular don't *increase* this allowance after a slow frame. */
+export function daisBudget(share: number): number {
+  return Math.min(share, Math.max(1, 1000 / 60 - room.work - SLACK.margin));
 }
 
 /** `steps` queued as `key` (once: a key queued already is left as it is), `done` given what it builds. */
@@ -140,14 +148,15 @@ export function buildOnly(key: string, budget: { ms: number; most: number }): bo
   for (let pieces = 0; pieces < budget.most; pieces++) {
     if (pieces && perfClock.now() - start >= budget.ms) break;
     if (!headsReady(job.detail)) { void preloadHeads(job.detail); break; }
+    const at = priorityWork.read ? perfClock.now() : 0;
     const next = job.steps.next();
     job.piece++;
     if (next.done) {
       jobs.splice(jobs.indexOf(job), 1);
       job.done(next.value);
-      break;
     }
-    if (next.value) break;
+    priorityWork.read?.(key, job.piece, perfClock.now() - at);
+    if (next.done || next.value) break;
   }
   room.built += perfClock.now() - start;
   return true;

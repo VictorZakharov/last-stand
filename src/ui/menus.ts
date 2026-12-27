@@ -615,7 +615,10 @@ export function openPanels(open: Panels): void {
   focusSlot(null);
   hideTooltip();
   if (open !== 'chest') openStashFilter(false);
-  if (!open) { endDrag(); openBook(false); }
+  if (!open) {
+    if (drag) endDrag();
+    openBook(false);
+  }
   // (a short screen opens on the gear, the stash's or the equipment's)
   if (open && !was) $<HTMLElement>('#lobby-rail [data-lt="gear"]').click();
   syncDiscard();

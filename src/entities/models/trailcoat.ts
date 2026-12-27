@@ -1,12 +1,13 @@
 // Panel cuts and embroidery travel in the existing cloth UVs. A single
 // shared map per cut and motif keeps the thread on the cloth through every skirt fold.
 import { type Geometry, type Texture } from '../../engine/api/index.ts';
-import { textureFromCanvas, oiled, wool } from '../../core/textures';
+import { ctx2d, textureFromCanvas, oiled, wool } from '../../core/textures';
+import { OpenBuild } from './steps';
 import { TAU } from '../../util';
 import { newCanvas } from '../../core/canvasMaker';
 
 type Cut = 'body' | 'tails' | 'quiver';
-const maps = new Map<string, Texture>();
+const maps = new Map<string, OpenBuild<Texture>>();
 
 // Names choose a vocabulary of stitches. Keep this finite even for traded items.
 const cloth = {
@@ -105,12 +106,22 @@ function fern(c: CanvasRenderingContext2D, x: number, y: number, scale: number, 
 }
 
 export function needlework(cut: Cut, finish: Finish = 'fern'): Texture {
-  const key = cut + finish, [field, inset, dart, thread] = cloth[finish];
-  const cached = maps.get(key);
-  if (cached) return cached;
-  const cv = newCanvas(1, 1);
-  const w = cv.width = cut === 'quiver' ? 256 : 512, h = cv.height = 512;
-  const c = cv.getContext('2d')!;
+  return stitches(cut, finish).finish();
+}
+
+/** The same work is shared with a synchronous gear change, even halfway through the grain. */
+export function stitches(cut: Cut, finish: Finish = 'fern'): OpenBuild<Texture> {
+  const key = cut + finish;
+  let build = maps.get(key);
+  if (!build) maps.set(key, build = new OpenBuild(embroider(cut, finish)));
+  return build;
+}
+
+function* embroider(cut: Cut, finish: Finish): Generator<void, Texture, undefined> {
+  const [field, inset, dart, thread] = cloth[finish];
+  const w = cut === 'quiver' ? 256 : 512, h = 512;
+  const cv = newCanvas(w, h);
+  const c = ctx2d(cv);
   c.fillStyle = cut === 'quiver' ? '#64402a' : field;
   c.fillRect(0, 0, w, h);
   const line = (x: number, y: number, a: number, b: number, width = 3) => {
@@ -167,23 +178,23 @@ export function needlework(cut: Cut, finish: Finish = 'fern'): Texture {
     }
     if (cut === 'tails') for (const y of [486, 493, 508]) line(0, y, w, y, y === 493 ? 4 : 2);
   }
-  // Use the same wool grain as the sleeves, even under the embroidery.
+  // Keep a single pattern origin and integer edges. A whole panel's multiply can take
+  // longer than a frame, and the jacket and tails used to share a single turn.
+  yield;
   c.globalCompositeOperation = 'multiply';
   c.globalAlpha = 0.44;
   c.fillStyle = c.createPattern(wool().albedo, 'repeat')!;
-  c.fillRect(0, 0, w, h);
-  const map = textureFromCanvas(cv);
-  maps.set(key, map);
-  return map;
+  for (let y = 0; y < h; y += 64) {
+    c.fillRect(0, y, w, 64);
+    yield;
+  }
+  return textureFromCanvas(cv);
 }
 
 /** Embossed branches and saddle stitch in the curved shoulder's own UVs. */
-export function mantleLeather(): Texture {
-  const cached = maps.get('mantle');
-  if (cached) return cached;
-  const cv = newCanvas(1, 1);
-  cv.width = 512; cv.height = 256;
-  const c = cv.getContext('2d')!;
+function* leather(): Generator<void, Texture, undefined> {
+  const cv = newCanvas(512, 256);
+  const c = ctx2d(cv);
   c.fillStyle = '#674331'; c.fillRect(0, 0, 512, 256);
   c.strokeStyle = '#321d18'; c.lineWidth = 11;
   c.strokeRect(6, 6, 500, 244);
@@ -203,11 +214,15 @@ export function mantleLeather(): Texture {
   }
   c.globalCompositeOperation = 'multiply';
   c.fillStyle = c.createPattern(oiled().albedo, 'repeat')!;
-  c.globalAlpha = 0.55; c.fillRect(0, 0, 512, 256);
-  const map = textureFromCanvas(cv);
-  maps.set('mantle', map);
-  return map;
+  c.globalAlpha = 0.55;
+  for (let y = 0; y < 256; y += 64) {
+    yield;
+    c.fillRect(0, y, 512, 64);
+  }
+  return textureFromCanvas(cv);
 }
+
+export const mantleLeather = new OpenBuild(leather());
 
 /** The cut's two halves meet at the front and rear plackets. */
 export function bodyUV(g: Geometry) {

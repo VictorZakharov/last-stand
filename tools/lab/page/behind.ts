@@ -13,7 +13,7 @@ import { timeCalls } from './timing';
 import { CLASS_IDS } from '../../../src/data/classes/index';
 import * as behind from '../../../src/game/behind';
 import * as hall from '../../../src/game/hall';
-import { perfClock } from '../../../src/ui/perfHud';
+import { lastPerfFrame, observePerfHud, perfClock } from '../../../src/ui/perfHud';
 import { kitSent } from '../../../src/ui/kit/kitCounts';
 import { SheetTree, treesHolding } from '../../../src/ui/kit/sheet';
 import { lobbyPanel } from '../../../src/ui/lobbyPanels';
@@ -33,6 +33,7 @@ import { isReadying } from '../../../src/game/warm';
 /** Options of `lab behind`. */
 export interface BehindOptions {
   pick?: boolean;
+  selection?: boolean;
   /** Plant faults the measure must catch, including a frozen bar while the hall opens in --pick. */
   canary?: boolean;
 }
@@ -155,8 +156,20 @@ async function openingMeshes(lab: Lab, canary: boolean): Promise<{ made: number;
   }
 }
 
+type Choice = 'immediate' | 'selection' | 'stress';
+
+/** Give Chrome a refresh between drawn frames as in cryptWalk. Keep the consecutive-frame stress test too. */
+async function refresh(): Promise<void> {
+  window.__labClock.flow(true);
+  try {
+    await window.__labClock.realFrame();
+  } finally {
+    window.__labClock.flow(false);
+  }
+}
+
 /** Time the bag separately from the rest of the UI, including its first opening after the switch. */
-async function watchMenu(lab: Lab, immediate: boolean) {
+async function watchMenu(lab: Lab, mode: Choice) {
   const trees = SheetTree.prototype as unknown as { tick(this: SheetTree): void };
   const tick = trees.tick;
   const clock = perfClock.now;
@@ -165,6 +178,9 @@ async function watchMenu(lab: Lab, immediate: boolean) {
   let longest = 0, panel = '';
   let sheets = 0;
   const visibility = timeCalls(Element.prototype, 'checkVisibility');
+  const remove = timeCalls(G.scene, 'remove');
+  const player = timeCalls(Player.prototype, 'update');
+  observePerfHud(true);
   const lines: string[] = [];
   trees.tick = function () {
     const began = realNow(), start = kitSent();
@@ -188,16 +204,27 @@ async function watchMenu(lab: Lab, immediate: boolean) {
   perfClock.now = realNow;
   lab.drawing = true;
   let last = { ...menus.menuWork };
+  const choiceFrames: number[] = [];
+  let body = '';
   function record(frame: string) {
     const work = menus.menuWork;
     const writes = work ? (['options', 'gear', 'stats', 'stores', 'skills'] as const).map(k => {
       return `${k} ${(work[k] - last[k]).toFixed(2)}`;
     }).join(', ') : '';
     const peak = lastFrameParts().reduce((a, b) => a.ms >= b.ms ? a : b);
+    const stages = Object.entries(lastPerfFrame()?.stages ?? {}).filter(([, ms]) => ms >= 1)
+      .map(([name, ms]) => `${name} ${ms.toFixed(1)}`).join(', ');
+    const stats = RUST.bridge!.stats;
+    if (body !== document.body.className) {
+      body = document.body.className;
+      lines.push(`    body at ${frame}: ${body}`);
+    }
     lines.push(`  ${frame} (${lastFrameMs().toFixed(1)} ms, longest part ${peak.name} ${peak.ms.toFixed(1)}): `
       + `${work ? work.calls - last.calls : '?'} menu renders (${writes}), `
       + `bag sheet ${ms.toFixed(2)} ms, ${sent} changes, slowest sheet ${panel} ${longest.toFixed(1)} ms, `
-      + `all sheets ${sheets.toFixed(1)}, visibility ${visibility.lap().toFixed(1)} ms`);
+      + `all sheets ${sheets.toFixed(1)}, visibility ${visibility.lap().toFixed(1)} ms\n`
+      + `    stages (ms) ${stages}, scene removal ${remove.lap().toFixed(1)}, player updates ${player.lap().toFixed(1)}, `
+      + 'place/write/engine ' + [stats.placeMs, stats.walkMs, stats.engineMs].map(ms => ms.toFixed(1)).join('/'));
     sheets = 0;
     longest = 0;
     panel = '';
@@ -205,13 +232,27 @@ async function watchMenu(lab: Lab, immediate: boolean) {
     ms = sent = 0;
   }
   try {
+    if (mode === 'selection') {
+      for (let i = -3; i < 0; i++) {
+        await lab.step(1);
+        record(String(i));
+        await refresh();
+      }
+    }
     const picked = await firstDraw(lab);
     const rendered = menus.menuWork && menus.menuWork.calls - last.calls;
     record('pick');
-    for (let i = 1; i <= (immediate ? 0 : 4); i++) {
+    choiceFrames.push(picked.ms);
+    const after = mode === 'selection' ? 12 : mode === 'immediate' ? 0 : 4;
+    for (let i = 1; i <= after; i++) {
+      if (mode === 'selection') await refresh();
       await lab.step(1);
+      choiceFrames.push(lastFrameMs());
       record('+' + i);
     }
+    lines.push(`  Enter through +${after}: ${choiceFrames.filter(ms => ms >= 20).length}/${choiceFrames.length} `
+      + `at least 20 ms, peak ${Math.max(...choiceFrames).toFixed(1)} ms`);
+    if (mode === 'selection') await refresh();
     await lab.step(1, () => ({ keys: ['i'] }));
     record('open bag');
     if (!visits || !menus.panelsOpen() || !lobbyPanel()?.rect() || document.querySelector('#menu.from-hall')
@@ -228,6 +269,9 @@ async function watchMenu(lab: Lab, immediate: boolean) {
     return { picked, menu: lines, rendered };
   } finally {
     trees.tick = tick;
+    observePerfHud(false);
+    remove.stop();
+    player.stop();
     visibility.stop();
     perfClock.now = clock;
     lab.drawing = drawing;
@@ -315,7 +359,7 @@ async function firstDraw(lab: Lab) {
 }
 
 /** The heroes built by the hall's opening and by another hero chosen there (`canary`: the spares let go first). */
-async function builtByChoosing(lab: Lab, canary: boolean, immediate = false) {
+async function builtByChoosing(lab: Lab, canary: boolean, mode: Choice = 'stress') {
   const outgoing = G.player.obj;
   const was = G.player.cls.id;
   const before = Player.built;
@@ -332,7 +376,7 @@ async function builtByChoosing(lab: Lab, canary: boolean, immediate = false) {
   if (canary) hall.dropSpareHeroes();
   const lights = heroLights();
   const compiled = PIPELINES.made;
-  const { picked, menu, rendered } = await watchMenu(lab, immediate);
+  const { picked, menu, rendered } = await watchMenu(lab, mode);
   if (outgoing.parent) throw new Error('lab: behind: the previous hero stayed attached after the swap');
   const choosing = Player.built - chose;
   if (lights.staff.parent !== G.scene || lights.hand.parent !== G.scene) {
@@ -429,9 +473,18 @@ async function hallWait(lab: Lab, canary: boolean): Promise<{ lines: string[]; p
       const passed = cached ? !built && !frames && !missing.length
         : built > 0 && missing.length > 0 && (rises < 2) === canary;
       if (!passed) problems.push(line);
+      if (cached) {
+        const stage = RUST.bridge!.stage;
+        for (const { player } of hall.hallHeroes()) player.obj.traverse(node => {
+          if (node.link !== stage || stage.nodeOf(node.engineId) !== node) {
+            throw new Error(`lab: behind: reopened ${player.cls.id} has a detached node ${node.name}`);
+          }
+        });
+      }
       await lab.step(3);
       await lab.step(1, () => ({ keys: ['e'] }));
-      await lab.step(12);
+      // Reopen while the hidden rig is being released. Every node must be registered again.
+      await lab.step(cached ? 12 : 2);
       if (hall.hallOpen()) throw new Error('lab: behind: E did not leave the hall');
     }
     // A double activation while the first alternate is still a silhouette queues exactly one play.
@@ -477,13 +530,17 @@ async function measureHeroes(lab: Lab, options: BehindOptions): Promise<Report> 
   await lab.step(SETTLE);
   if (G.paused) throw new Error('lab: behind: the lobby stayed paused');
   await lab.useView('third');
-  if (options.pick) {
-    const { picked, menu, rendered } = await builtByChoosing(lab, canary, true);
+  if (options.pick || options.selection) {
+    const { picked, menu, rendered } = await builtByChoosing(lab, canary, options.selection ? 'selection' : 'immediate');
     const choice = `${G.player.cls.id}: ${picked.kept} kept, ${picked.made} made, `
       + `${picked.pieces + picked.merged + picked.shadows} bytes uploaded`;
     const fresh = !!(picked.made || picked.pieces || picked.merged || picked.shadows);
     const problems = fresh === canary ? [] : [choice];
-    if (rendered) problems.push(menu[0]);
+    if (rendered) problems.push(menu.find(line => line.startsWith('  pick '))!);
+    if (options.selection) {
+      if (!canary && !picked.kept) problems.push('no prepared slots kept');
+      return { text: [choice, ...costOfChoice(picked), ...menu].join('\n'), problems };
+    }
     const wait = await hallWait(lab, canary);
     const text = [choice, ...costOfChoice(picked), ...menu, ...wait.lines].join('\n');
     return { text, problems: [...problems, ...wait.problems] };
@@ -535,7 +592,7 @@ async function measureHeroes(lab: Lab, options: BehindOptions): Promise<Report> 
     return { text: [...lines, said].join('\n'), problems: missed.filter(Boolean) };
   }
   const problems = [slow ? lines[0] : '', builtThen ? lines[2] : '', programs ? lines[3] : '',
-    made || !kept ? meshes : '', rendered ? menu[0] : '',
+    made || !kept ? meshes : '', rendered ? menu.find(line => line.startsWith('  pick '))! : '',
     picked.made || !picked.kept ? choice : '',
     picked.pieces || picked.merged || picked.shadows ? uploads : '',
     picked.lists > LISTS_MOST ? rungs : '',

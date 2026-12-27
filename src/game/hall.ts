@@ -23,7 +23,7 @@ import { coarseIndex } from '../entities/models/shadowDetail';
 import { applyShadowDetail, endHallQuality, qualityLevel } from '../core/quality';
 import type { QualityLevel } from '../data/quality';
 import type { Profile } from '../types';
-import { BEHIND, buildLater, buildOnly, finishNow, finishInSlices, queued } from './behind';
+import { buildLater, buildOnly, daisBudget, finishNow, finishInSlices, queued } from './behind';
 import { RowPace } from './rowSlices';
 import { approach, heroShare, isWarm, needShare, want, warmed, warmingRuns, type Progress } from './warm';
 import { headFor, headReady, preloadHeads } from '../entities/models/head';
@@ -34,6 +34,7 @@ import { registerCull } from '../world/culls';
 import { buildableLook, previewLooks, profileLook, readyLook } from './looks';
 import { perfClock } from '../core/perfClock';
 import { AHEAD, PIPELINES } from '../engine/pipelinesAside';
+import { RUST } from '../engine';
 
 /** the way the heroes face (to the camera) */
 const ROW = { facing: 0 };
@@ -207,13 +208,14 @@ export function prepareDais(near: boolean, dt: number): void {
   const id = nextDisplay(near);
   if (!id) return;
   daisPace.waited(dt * 1000, { focused: true, covered: false, booting: false });
+  const ms = daisBudget(daisPace.sliceMs);
   if (daisOwed > 0) {
-    daisOwed -= daisPace.sliceMs;
+    daisOwed -= ms;
     return;
   }
   const from = perfClock.now();
-  displaySlice(id, daisPace.sliceMs);
-  daisOwed = Math.max(0, perfClock.now() - from - daisPace.sliceMs);
+  displaySlice(id, ms);
+  daisOwed = Math.max(0, perfClock.now() - from - ms);
 }
 
 /** the objects of each standing hero whose matrices are held as they are (`holdStill`) */
@@ -303,7 +305,6 @@ export function openHall(focusId: string, step?: () => Promise<void>, eager = fa
   atRest = new WeakSet();
   if (hallOpen()) return;
   // A slot switch or a quick return reuses the same row. heroIn retires any replaced copies.
-  leaving.length = 0;
   // (those standing in the village's hall go to the room's plinths with the rest)
   standDown();
   clearEnemies(); clearProjectiles(); clearEffects(); particles.clear();
@@ -312,6 +313,7 @@ export function openHall(focusId: string, step?: () => Promise<void>, eager = fa
   hidePartners();
   G.arena.showHall(true);
   slots = CLASS_IDS.map(id => ({ id, profile: profileOf(id), progress: 0, playable: !step }));
+  reclaimRow();
   for (const slot of slots) {
     if (step && !(isWarm('heroes') && displayed(slot))) continue;
     standInHall(slot);
@@ -403,8 +405,8 @@ export function standHeroes(on: boolean, dt: number, still = false): void {
 const STAND_POSES: Record<QualityLevel, number> = { high: Infinity, medium: 30, low: 20, verylow: 15 };
 
 /**
- * Whether class `id`'s hall hero is built to stand on his plinth now. One still being built behind the lobby has his
- * own pieces built here, `BEHIND`'s share of each frame whatever paces the queue, his plinth empty for those frames:
+ * Whether class `id`'s hall hero is built to stand on his plinth now. Only prepareDais spends the frame's allowance,
+ * even when the doorway is visible. A second build here also bypassed repayment on the frames after a costly piece:
  * finished at once as the doorway came in sight, the rest of his build was one frame of 47 ms on a 4070 Ti (trace
  * 0BAM-GTXN), 100 to 200 ms on a phone (PFQA-FY0M). He was left to the queue, then finished at once after 5 s: since
  * the queue is paced to a quarter of a millisecond a frame (main.ts), that was every time, a frame of 825 ms in `lab
@@ -424,10 +426,8 @@ function builtToStand(id: string): boolean {
     hero.player.dispose();
     kept.delete(id);
   }
-  if (queueDisplay(id)) return false;
-  // (a build left unqueued, none here after the queue's call, is still made by `heroIn`)
-  if (!buildOnly(`hall ${id}`, BEHIND)) return true;
-  return kept.has(id);
+  queueDisplay(id);
+  return false;
 }
 
 /** the heroes being stood at rest for the dais, a pose a frame (`restedToStand`) */
@@ -659,7 +659,6 @@ function queueDisplay(id: string): boolean {
       return;
     }
     keepHero(id, profile, player).gear = gear;
-    G.scene.remove(player.obj);
   });
   return true;
 }
@@ -693,8 +692,11 @@ export function queueHallBehind(howMany: 'one' | 'all' = 'all'): void {
  *  of that frame, and all in his build's last piece 40 to 60 ms (`lab behind`). */
 function* hallHeroSteps(id: string, profile: Profile, look = buildableLook(id, profileLook(profile))):
   Generator<void, Player, undefined> {
-  const player = yield* Player.inSteps(id, profile.equipped, false, look);
-  G.scene.remove(player.obj);
+  // No frame can draw this rig until it has settled. Entering and leaving the stage here
+  // used to register and release every bone and draw in the same generator turn.
+  const player = yield* Player.inSteps(id, profile.equipped, false, look, true);
+  yield;
+  player.readyFeet();
   yield;
   const i = CLASS_IDS.indexOf(id);
   const at = new Vec3(TERRACE.x + HALL.plinths[i], 0, HALL.plinthZ);
@@ -713,6 +715,8 @@ export function* spareSteps(id: string, profile = profileOf(id), look = buildabl
   Generator<void, Player, undefined> {
   const player = yield* Player.inSteps(id, profile.equipped, true, look, true);
   player.stowed();
+  yield;
+  player.readyFeet();
   yield;
   // Ask for shadow indices before the uploads. Otherwise the worker starts at the last slot and the
   // first draw replaces the new casters' buffers when it finds the simplified indices ready.
@@ -779,6 +783,7 @@ export function dropSpareHeroes(): void {
 
 /** Every hero the hall keeps and every spare let go, as if none had been built: they're queued again (`lab behind`). */
 export function dropHeroesBuilt(): void {
+  releasing = undefined;
   leaving.length = 0;
   standDown();
   for (const hero of kept.values()) {
@@ -810,8 +815,8 @@ function heroIn(id: string, profile: Profile, attach = true): Player {
   if (hero?.gear !== gear || !inItsLook(hero?.player, profile)) {
     if (hero) halos.delete(hero.player);
     hero?.player.dispose();
-    hero = keepHero(id, profile, new Player(id, profile.equipped, false, undefined, buildableLook(id, profileLook(profile))));
-    if (!attach) G.scene.remove(hero.player.obj);
+    hero = keepHero(id, profile, new Player(id, profile.equipped, false, undefined,
+      buildableLook(id, profileLook(profile)), !attach));
     glowingHead(hero.player);
   } else {
     if (attach && !hero.player.obj.parent) G.scene.add(hero.player.obj);
@@ -880,8 +885,37 @@ function glowingHead(player: Player): void {
   });
 }
 
-/** The engine releases a rig node by node. Hide the row immediately, detach one per subsequent frame. */
+/** The engine releases a rig node by node. Even one whole rig can occupy most of a frame. */
 const leaving: Player[] = [];
+let releasing: Generator<void> | undefined;
+
+/** A quick return must never reclaim a partially attached skeleton. Only the last rig can
+ *  be part way through release. The others are intact and can be used in place. */
+function reclaimRow(): void {
+  if (releasing) G.scene.remove(leaving[leaving.length - 1].obj);
+  releasing = undefined;
+  for (const player of leaving) {
+    // A slot still waiting for a pose or a different look must stay offstage through that work.
+    if (!isWarm('heroes') || !displayed(slots.find(slot => slot.id === player.cls.id)!)) {
+      G.scene.remove(player.obj);
+    }
+    player.obj.visible = true;
+  }
+  leaving.length = 0;
+}
+
+function retireRow(): void {
+  const player = leaving[leaving.length - 1];
+  const end = perfClock.now() + 0.65;
+  releasing ??= RUST.bridge?.stage.retireHidden(player.obj);
+  while (releasing && !releasing.next().done) {
+    if (perfClock.now() >= end) return;
+  }
+  releasing = undefined;
+  leaving.pop();
+  G.scene.remove(player.obj);
+  player.obj.visible = true;
+}
 let justClosed = false;
 const retired: (() => void)[] = [];
 
@@ -1070,11 +1104,7 @@ export function updateHall(dt: number): void {
   const release = !closed && retired.shift();
   if (release) release();
   if (!hallOpen()) {
-    if (!closed && !release && leaving.length) {
-      const player = leaving.pop()!;
-      G.scene.remove(player.obj);
-      player.obj.visible = true;
-    }
+    if (!closed && !release && leaving.length) retireRow();
     return;
   }
   hidePartners();

@@ -3,6 +3,7 @@
 // village drawn, each waited for on the GPU and timed by the browser's own clock, with the programs compiled meanwhile.
 // `canary` plants a stall in one frame.
 import type { Lab } from './lab';
+import { browserFrame } from './gpuTurns';
 import { G } from '../../../src/state';
 import { Player } from '../../../src/entities/player';
 import * as hall from '../../../src/game/hall';
@@ -10,6 +11,7 @@ import { holdHour } from '../../../src/game/clock';
 import { openHall, toLobby } from './hallMoves';
 import type { LightsChecked } from './villageLights';
 import { gpuDone } from '../../../src/core/webgpu';
+import { perfClock } from '../../../src/core/perfClock';
 import { PIPELINES } from '../../../src/engine/pipelinesAside';
 
 /** the frames timed from the press, and the frame the canary stalls */
@@ -48,20 +50,27 @@ async function framesFrom(lab: Lab, canary: boolean): Promise<Frames> {
   const before = PIPELINES.made;
   const work: number[] = [];
   const waits: number[] = [];
+  // Use the same clock for pacing hidden work and timing it. A frozen budget drains an
+  // entire queue on the first frame back in the village.
+  const clock = perfClock.now;
+  perfClock.now = realNow;
   lab.drawing = true;
   try {
     for (let frame = 0; frame < FRAMES; frame++) {
       const started = realNow();
-      await lab.step(1, () => ({ keys: frame === 0 ? ['enter'] : [] }));
-      if (canary && frame === CANARY_FRAME) stall(CANARY_STALL);
-      const drawn = realNow();
+      const [drawn] = await lab.step(1, () => ({ keys: frame === 0 ? ['enter'] : [] }), () => {
+        if (canary && frame === CANARY_FRAME) stall(CANARY_STALL);
+        return realNow();
+      });
       work.push(drawn - started);
       // (the frame's draws waited for: what the GPU's process does for it, and what it does for every other page
       // sharing the GPU, as the suite's four sessions do)
       await gpuDone(G.renderer);
       waits.push(realNow() - drawn);
+      await browserFrame();
     }
   } finally {
+    perfClock.now = clock;
     lab.drawing = false;
   }
   return { work, waits, compiled: PIPELINES.made - before };

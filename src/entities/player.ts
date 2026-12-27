@@ -811,6 +811,12 @@ export class Player {
     this.handLight.intensity = 0;
   }
 
+  /** The same bind-space sole, toe and heel bounds the first pose will ask for, once his gear is on. */
+  readyFeet(): void {
+    const legs = this.model.joints?.root.userData.legs as LegIK | undefined;
+    legs?.measureFeet();
+  }
+
   /** Out of the scene, to be brought back whole (`unstowed`): a hero built ahead (`game/hall.ts`). His lights stay: they're
    *  every hero's (`heroLights`), and the scene's count of them every program's. */
   stowed(): void {

@@ -5,7 +5,7 @@ import { RUST, rustSceneSize } from '../../../src/engine';
 import { cameraYaw, cameraZoom, faceCamera, setZoom, viewMode } from '../../../src/core/renderer';
 import { qualityLevel } from '../../../src/core/quality';
 import { PORTAL_AT, PORTAL_NEAR, portalPlace, START_SPOTS, type StartSpot } from '../../../src/data/village';
-import { behindFrame, buildingBehind, queuedBehind } from '../../../src/game/behind';
+import { behindFrame, buildingBehind, priorityWork, queuedBehind } from '../../../src/game/behind';
 import { daisBuilding } from '../../../src/game/hall';
 import { fightWork } from '../../../src/game/fightAhead';
 import { behindWork } from '../../../src/game/warmup';
@@ -38,7 +38,16 @@ async function read(lab: Lab) {
   behindFrame.pieces = 0;
   behindFrame.slowest = '';
   behindFrame.longest = 0;
+  let priority = 0, slowest = '', peak = 0;
+  priorityWork.read = (key, piece, ms) => {
+    priority += ms;
+    if (ms > peak) {
+      slowest = `${key} #${piece}`;
+      peak = ms;
+    }
+  };
   await lab.step(1);
+  priorityWork.read = null;
   const timing = lastPerfFrame();
   const stats = RUST.bridge!.stats;
   const longest = lastFrameParts().reduce((a, b) => a.ms > b.ms ? a : b);
@@ -48,7 +57,7 @@ async function read(lab: Lab) {
     arena: timing?.stages.arena ?? 0, village: timing?.stages.village ?? 0,
     place: stats.placeMs, write: stats.walkMs, engine: stats.engineMs, draws: stats.draws + stats.shadowDraws,
     queue: behindFrame.ms, piece: behindFrame.slowest, warming: isWarming(), close: distance() < PORTAL_NEAR,
-    pieceMs: behindFrame.longest,
+    pieceMs: behindFrame.longest, priority, slowest, peak,
     built: marked(built), steps: behindFrame.pieces, slices: behindWork.slices.splice(0),
   };
   // Let the timers, worker replies and WebGL queries run. Don't include a browser refresh in CPU time.
@@ -66,7 +75,7 @@ type Row = Awaited<ReturnType<typeof read>>;
 function summary(label: string, rows: Row[]): string {
   if (!rows.length) return `${label}: no frames`;
   const keys = [
-    'update', 'player', 'arena', 'village', 'render', 'place', 'write', 'engine', 'draws', 'queue',
+    'update', 'player', 'arena', 'village', 'render', 'place', 'write', 'engine', 'draws', 'queue', 'priority',
   ] as const;
   const means = keys.map(key =>
     `${key} ${(rows.reduce((total, r) => total + r[key], 0) / rows.length).toFixed(2)}`);
@@ -81,7 +90,8 @@ function summary(label: string, rows: Row[]): string {
     return `    #${rows.indexOf(r) + 1} ${r.frame.toFixed(1)}${r.warming ? ' warming' : ''} `
       + `(${r.longest.name} ${r.longest.ms.toFixed(1)}, place/write/engine `
       + [r.place, r.write, r.engine].map(ms => ms.toFixed(1)).join('/')
-      + (stages ? ', ' + stages : '') + (r.piece ? `, ${r.piece} ${r.pieceMs.toFixed(1)}` : '') + ')';
+      + (stages ? ', ' + stages : '') + (r.piece ? `, ${r.piece} ${r.pieceMs.toFixed(1)}` : '')
+      + (r.slowest ? `, priority ${r.priority.toFixed(1)} incl. ${r.slowest} ${r.peak.toFixed(1)}` : '') + ')';
   });
   const peak = rows.reduce((a, b) => a.queue > b.queue ? a : b);
   const slices = rows.flatMap(r => r.slices).sort((a, b) => b.ms - a.ms);
@@ -218,6 +228,7 @@ export async function cryptWalk(lab: Lab, canary: boolean): Promise<LobbyStarted
     lines.push('Thornwood stayed cold until approached from the campfire');
   } finally {
     fightWork.read = null;
+    priorityWork.read = null;
     behindWork.observe = false;
     behindWork.slices.length = 0;
     lab.drawing = drawing;

@@ -460,12 +460,27 @@ function traceFenceOpen(c: CanvasRenderingContext2D, s: number): void {
   for (const run of runsOfFence) run.forEach(([x, z], i) => (i ? c.lineTo(x * s, z * s) : c.moveTo(x * s, z * s)));
 }
 
-/** The village on `c`, its middle at the origin, as `drawing` says. */
-function drawVillage(c: CanvasRenderingContext2D, drawing: Drawing): void {
-  const { s, detail } = drawing;
+/** The village on `c`, its middle at the origin. When night falls, the matching day
+ *  picture already contains everything below the moonlight, columns and lamps. */
+function drawVillage(c: CanvasRenderingContext2D, drawing: Drawing, day?: HTMLCanvasElement | null): void {
+  const { s } = drawing;
   // (far enough round the middle to cover any view of it, m)
   const cover = reach * 3;
   c.lineJoin = c.lineCap = 'round';
+  if (drawing.night && day) {
+    c.save();
+    c.resetTransform();
+    c.drawImage(day, 0, 0);
+    c.restore();
+  } else drawDay(c, drawing, cover);
+  if (!drawing.night) return;
+  dimForNight(c, s, cover);
+  drawHallColumnsByNight(c, s);
+  lightTheNight(c, s);
+}
+
+function drawDay(c: CanvasRenderingContext2D, drawing: Drawing, cover: number): void {
+  const { s, detail } = drawing;
   if (detail) {
     mottleGround(c, s, cover, () => traceFence(c, s));
   } else {
@@ -498,10 +513,6 @@ function drawVillage(c: CanvasRenderingContext2D, drawing: Drawing): void {
   dot(c, s, 0, 0, FOUNTAIN.r * s + RIM_WIDTH, STONE);
   dot(c, s, 0, 0, FOUNTAIN.r * s, WATER);
   if (detail) fountainDetail(c, s, FOUNTAIN.r, RIM_WIDTH);
-  if (!drawing.night) return;
-  dimForNight(c, s, cover);
-  drawHallColumnsByNight(c, s);
-  lightTheNight(c, s);
 }
 
 /**
@@ -693,7 +704,8 @@ function drawClose(c: CanvasRenderingContext2D, width: number, s: number, zoom: 
       const k = px / (side * s);
       own.scale(k, k);
       own.translate((side / 2 - x) * s, (side / 2 - z) * s);
-      drawVillage(own, { s, detail: px / side >= DETAIL_FROM, near: { x, z, r: side * 0.75 }, night: dark });
+      drawVillage(own, { s, detail: px / side >= DETAIL_FROM, near: { x, z, r: side * 0.75 }, night: dark },
+        closes.day.key === key ? closes.day.canvas : null);
     });
   const at = (x - side / 2) * s;
   laidByHour(c, night, drawnAs(closes.day, false), drawnAs(closes.night, true), at, (z - side / 2) * s, side * s);
@@ -706,7 +718,8 @@ const planDetailed = (width: number, px: number): boolean => (px * villageMinima
  *  one kept as detailed where it's of this village and up to twice as large, else drawn at `px`. */
 function planFor(width: number, px: number, dark: boolean): HTMLCanvasElement {
   const detail = planDetailed(width, px);
-  const kept = plans[detail ? 'detailed' : 'small'][dark ? 'night' : 'day'];
+  const pair = plans[detail ? 'detailed' : 'small'];
+  const kept = pair[dark ? 'night' : 'day'];
   const { canvas } = kept;
   const place = `${villageTrees.length}|${lampsKey()}|${width}|`;
   if (canvas && kept.key.startsWith(place) && canvas.width >= px && canvas.width <= px * PLAN_LARGER
@@ -714,11 +727,12 @@ function planFor(width: number, px: number, dark: boolean): HTMLCanvasElement {
   // Detailed plans always have `px >= 810` (`DETAIL_FROM`), so `MOST_PX` (1536) is within `PLAN_LARGER` (2x)
   // and satisfies both the first panel paint (`warmPanelsBoot`) and `readyVillagePlan` in one draw instead of two.
   const builtPx = detail && !MINIMAP_STAMPS.off && MOST_PX <= px * PLAN_LARGER ? Math.max(px, MOST_PX) : px;
-  return keptAs(kept, `${place}${builtPx}`, builtPx, (own) => {
+  const key = `${place}${builtPx}`;
+  return keptAs(kept, key, builtPx, (own) => {
     own.scale(builtPx / width, builtPx / width);
     own.translate(width / 2, width / 2);
     const s = villageMinimapScale(width);
-    drawVillage(own, { s, detail, near: null, night: dark });
+    drawVillage(own, { s, detail, near: null, night: dark }, pair.day.key === key ? pair.day.canvas : null);
   });
 }
 

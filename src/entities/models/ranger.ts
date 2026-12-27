@@ -6,7 +6,7 @@
 // tips forward in the loose fist; then the hand takes the next arrow from the quiver over his right shoulder and nocks
 // it. Between shots he carries the bow in his fist at his side, an arrow nocked, his draw hand free; a fan of arrows is
 // shot with the bow laid over flat, the arrows lying across its top.
-import { DoubleSide, Geometry, LitMaterial, Mat4, Material, Mesh, Node, noteChanged, Quat, Vec3 } from '../../engine/api/index.ts';
+import { DoubleSide, Geometry, LitMaterial, Mat4, Material, Mesh, Node, noteChanged, Quat, type Texture, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { createKit } from '../../core/materials';
 import { leather, oiled, wool as woolMaps, felt as feltMaps, wood, bowWood as bowWoodMaps, pbrMaterialMaps } from '../../core/textures';
@@ -21,7 +21,7 @@ import { heroHeads, headSteps, headFor, buildNeck, toGroup, handSkin, HEAD_MM, t
 import { EYE } from './face';
 import { sameKitMaterial } from './kitTwin';
 import { RARITIES } from '../../data/items';
-import { finishOf, mantleLeather, needlework, bodyUV, tailUV } from './trailcoat';
+import { finishOf, mantleLeather, needlework, stitches, bodyUV, tailUV } from './trailcoat';
 import { sprig, trailGear } from './rangerDress';
 import { buildTrousers } from './trousers';
 import { bare, buildHand, hold, fistOn, fistReach, fistTurn, loosen, poseHand, SLANT, type Hand } from './hands';
@@ -457,8 +457,10 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
   yield;
   // (the coat's hem turned up inside it, a shade darker)
   const coatHem = kit.rim({ color: 0x253b31, roughness: 1, ...pbrMaterialMaps(woolMaps(), 1) }, 0x71835a, 0.25);
-  const panel = (cut: 'body' | 'tails') => kit.rim({ color: 0xffffff, ...pbrMaterialMaps(woolMaps(), 1), map: needlework(cut), roughness: 1 }, 0x71835a, 0.24);
-  const jacket = panel('body'), tails = panel('tails');
+  const panel = (map: Texture) =>
+    kit.rim({ color: 0xffffff, ...pbrMaterialMaps(woolMaps(), 1), map, roughness: 1 }, 0x71835a, 0.24);
+  const jacket = panel(yield* stitches('body').ahead());
+  const tails = panel(yield* stitches('tails').ahead());
   const felt = kit.rim({ color: 0x383934, roughness: 1, ...pbrMaterialMaps(feltMaps(), 1) }, 0x71835a, 0.2);
   const wool = kit.std({ color: 0x656151, roughness: 1, ...pbrMaterialMaps(woolMaps(), 1) });
   const dark = kit.std({ color: 0x292d24, roughness: 1, ...pbrMaterialMaps(woolMaps(), 1) });
@@ -539,7 +541,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
   // Leather follows the deltoid in an arch. Overlapping shorter leaves
   // stand proud of the first, with a narrow rolled edge on the free side.
   const yoke: { meshes: Mesh[]; tier: number }[] = [];
-  const tooled = kit.std({ ...pbrMaterialMaps(oiled(), 1), map: mantleLeather(), roughness: 0.67 });
+  const tooled = kit.std({ ...pbrMaterialMaps(oiled(), 1), map: yield* mantleLeather.ahead(), roughness: 0.67 });
   for (const side of [-1, 1]) for (let k = 0; k < 3; k++) {
     const layer = new Sculpt();
     const cover = (u: number, v: number, p: Vec3) => {
@@ -695,7 +697,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
   // past the bloom's threshold, a ball of light at his shoulder, "arrows still blinding reflection near fire";
   // \`lab village --class ranger --only heroBesideFire\`)
   const vanes = [0x828550, 0xb0a487].map(color => kit.std({ color, roughness: 1, side: DoubleSide }));
-  const tooling = kit.std({ map: needlework('quiver'), roughness: 0.82 });
+  const tooling = kit.std({ map: yield* stitches('quiver').ahead(), roughness: 0.82 });
   const quiver = joint(j.chest, -0.13, 0.04, -0.19); quiver.rotation.z = 0.35; quiver.name = 'quiver';
   // (worn on its strap: it swings there as he sits, no hand moves it; tools/lab `sit` judges it by its jumps alone)
   quiver.userData.wornOnStrap = true;

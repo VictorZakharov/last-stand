@@ -1,7 +1,7 @@
-// Only the HUD and touch mirrors read body.in-hall in CSS. Their visibility is followed
-// separately (shownOnPage), and rotateSheet observes the body and toggles #rotate.on.
-// No sheet selector or theme colour depends on the hall. Keep every other class in order.
+// The HUD and touch mirrors follow in-hall separately (shownOnPage). On a phone the
+// first choice can also set landscape-only. Only rotateSheet needs that change and
+// its own observer toggles #rotate.on. Keep every other class in order.
 export function sheetBody(classes: string): string {
-  if (!classes.includes('in-hall')) return classes;
-  return classes.split(/\s+/).filter(c => c && c !== 'in-hall').join(' ');
+  if (!classes.includes('in-hall') && !classes.includes('landscape-only')) return classes;
+  return classes.split(/\s+/).filter(c => c && c !== 'in-hall' && c !== 'landscape-only').join(' ');
 }

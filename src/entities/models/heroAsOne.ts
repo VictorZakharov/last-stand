@@ -558,6 +558,8 @@ export class HeroAsOne {
 
   /** World-space distance from this hero root to `camPos` (handles nested Hall plinths as well as scene roots). */
   worldDistanceTo(camPos: Vec3): number {
+    // A spare has no screen distance. Still sync visibility to release its old casters.
+    if (!this.obj.parent || !this.obj.visible) return 0;
     return this.obj.getWorldPosition(scratchHeroPos).distanceTo(camPos);
   }
 

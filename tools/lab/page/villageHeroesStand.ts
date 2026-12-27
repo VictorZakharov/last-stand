@@ -7,10 +7,11 @@
 // builds a hero whole in one of the frames, as it was.
 import { Vec3 } from './sceneApi.ts';
 import type { Lab } from './lab';
+import { browserFrame } from './gpuTurns';
 import { G } from '../../../src/state';
 import { Player } from '../../../src/entities/player';
 import * as hall from '../../../src/game/hall';
-import { behindFrame } from '../../../src/game/behind';
+import { behindFrame, priorityWork } from '../../../src/game/behind';
 import { perfClock } from '../../../src/core/perfClock';
 import { lastFrameParts } from '../../../src/perf/frameParts';
 import { CLASS_IDS } from '../../../src/data/classes/index';
@@ -74,20 +75,33 @@ export async function heroesStandInPieces(lab: Lab, canary: boolean): Promise<Li
   const clock = perfClock.now;
   perfClock.now = realNow;
   let slowestParts = '';
+  let piece = '', pieceMs = 0;
+  priorityWork.read = (key, index, ms) => {
+    if (ms > pieceMs) {
+      pieceMs = ms;
+      piece = `${key} #${index}`;
+    }
+  };
   try {
     while (hall.heroesStanding().length < wanted && frames < STOOD_WITHIN) {
+      pieceMs = 0;
+      piece = '';
       const started = realNow();
       if (canary && frames === CANARY_FRAME) buildOneWhole();
-      await lab.step(1);
-      const took = realNow() - started;
+      // Read at the end of the game callback. Lab.step can then wait for a browser refresh on WebGL2.
+      const [took] = await lab.step(1, undefined, () => realNow() - started);
       if (took > longest) {
         longest = took;
-        slowest = behindFrame.slowest;
+        slowest = piece ? `${piece} ${pieceMs.toFixed(1)} ms` : behindFrame.slowest;
         slowestParts = `frame ${frames}: ${partsSaid()}`;
       }
       frames++;
+      // Let the browser present this frame before submitting another. The whole game
+      // callback, including any synchronous build and the canary, is inside the timing.
+      await browserFrame();
     }
   } finally {
+    priorityWork.read = null;
     perfClock.now = clock;
   }
   const stood = hall.heroesStanding().length;
@@ -100,7 +114,7 @@ export async function heroesStandInPieces(lab: Lab, canary: boolean): Promise<Li
   const held = longest > whole * MOST_OF_WHOLE;
   // (a line of its own, the times differing from run to run: an S25 held a frame of 520 ms here, trace AT6X-8WER)
   const timed = `the longest frame ${longest.toFixed(0)} ms, ${stood} stood after ${frames} frames, a hero whole `
-    + `${whole.toFixed(0)} ms`;
+    + `${whole.toFixed(0)} ms (${slowest || 'no piece'}; ${slowestParts})`;
   if (canary) return { lines: [line, timed], problems: [], caught: held, moments: [] };
   const problems: string[] = [];
   if (stood < wanted) problems.push(`${line}: they never stood`);
