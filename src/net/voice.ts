@@ -33,20 +33,45 @@ function speaking(level?: AnalyserNode): boolean {
   return samples.some((v) => Math.abs(v) > 0.05);
 }
 
-/** Read while the chat is visible. The meter stays local, including for remote speakers. */
-export function voiceStatus(): string {
+/** The party bar reads local meters only. A peer id stays distinct even with duplicate display names. */
+export function voiceState() {
   const room = active;
-  if (!room) return '';
-  if (!room.mic) return 'Joining voice…  /voice off';
-  const live = room.mic.getAudioTracks()[0]?.enabled;
-  const names: string[] = [];
-  if (live && speaking(room.level)) names.push('You');
-  for (const [id, call] of room.calls) {
-    if (!room.muted.has(id) && speaking(call.level)) names.push(room.names.get(id) || 'Partner');
+  if (!room) return null;
+  const live = !!room.mic?.getAudioTracks()[0]?.enabled;
+  return {
+    joining: !room.mic, live, talking: live && speaking(room.level),
+    peers: [...room.names].map(([id, tag]) => {
+      const call = room.calls.get(id);
+      const connected = call?.pc.connectionState === 'connected';
+      const muted = room.muted.has(id);
+      return { id, tag, connected, muted, talking: connected && !muted && speaking(call?.level) };
+    }),
+  };
+}
+
+/** A text reading for the lab and assistive technology. */
+export function voiceStatus(): string {
+  const state = voiceState();
+  if (!state) return '';
+  if (state.joining) return 'Joining voice…';
+  const names = state.peers.filter(peer => peer.talking).map(peer => peer.tag);
+  if (state.talking) names.unshift('You');
+  const count = state.peers.filter(peer => peer.connected).length;
+  return `${state.live ? 'Mic on' : 'Mic muted'} · ${names.join(', ') || count + ' connected'}`;
+}
+
+export function muteVoice(muted: boolean, id?: string): void {
+  const room = active;
+  if (!room?.mic) return;
+  if (id === undefined) {
+    room.mic.getAudioTracks()[0].enabled = !muted;
+    return;
   }
-  const mic = live ? 'Mic on' : 'Mic muted';
-  const count = [...room.calls.values()].filter(({ pc }) => pc.connectionState === 'connected').length;
-  return `${mic} · ${names.length ? names.join(', ') : count + ' connected'} · /voice off`;
+  if (!room.names.has(id)) return;
+  if (muted) room.muted.add(id);
+  else room.muted.delete(id);
+  const call = room.calls.get(id);
+  if (call) listen(room, id, call);
 }
 
 function drop(room: Voice, id: string): void {
@@ -200,7 +225,6 @@ async function start(link: Link, members: Members): Promise<void> {
     room.level = meter(room.audio.createMediaStreamSource(mic));
     mic.getAudioTracks()[0].onended = () => { if (active === room) stopVoice(); };
     for (const id of names.keys()) link.send('ctl', { t: 'voice', kind: 'hello' }, id);
-    chatNote('Open mic for this party. /voice mute or /voice off');
   } catch {
     if (active === room) { stopVoice(); chatNote('Could not start voice. Check microphone permission.'); }
   }
@@ -216,14 +240,11 @@ export function voiceCommand(text: string, link: Link | null, members: Members):
     void start(link, members).catch(() => chatNote('Voice unavailable on this device.'));
   } else if (active?.mic && (command === 'mute' || command === 'unmute')) {
     const room = active, muted = command === 'mute';
-    if (!name) active.mic.getAudioTracks()[0].enabled = !muted;
+    if (!name) muteVoice(muted);
     else {
       const id = [...room.names].find(([, tag]) => tag.toLowerCase() === name)?.[0];
       if (!id) { chatNote('No voice partner with that name.'); return true; }
-      if (muted) room.muted.add(id);
-      else room.muted.delete(id);
-      const call = room.calls.get(id);
-      if (call) listen(room, id, call);
+      muteVoice(muted, id);
       chatNote(`${room.names.get(id)} ${muted ? 'muted' : 'unmuted'}.`);
     }
   } else chatNote('/voice on opens your mic to the party. /voice mute or unmute [name]. /voice off leaves.');

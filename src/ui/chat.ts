@@ -14,25 +14,6 @@ import { heroColour } from '../data/heroColours';
 import { isTouch } from './touch';
 import { followClass } from './domCache';
 import { partyVoice } from '../net/session';
-import { voiceStatus } from '../net/voice';
-
-let voiceRow: HTMLElement | undefined;
-let voiceTime = 0;
-
-function showVoice(): void {
-  const at = performance.now();
-  if (at < voiceTime) return;
-  voiceTime = at + 160;
-  const status = voiceStatus();
-  if (status === voiceRow?.textContent && voiceRow?.isConnected) return;
-  voiceRow?.remove();
-  voiceRow = undefined;
-  if (!status) return;
-  voiceRow = document.createElement('div');
-  voiceRow.className = 'chat-line note';
-  voiceRow.textContent = status;
-  log.append(voiceRow);
-}
 
 let root: HTMLElement | null = null;
 let log: HTMLElement;
@@ -132,8 +113,8 @@ function lineCame(line: ChatLine | null): void {
     tag.textContent = ` (${line.tag})`;
     el.append(tag);
   }
-  log.insertBefore(el, voiceRow?.isConnected ? voiceRow : null);
-  while (log.childElementCount > CHAT.keep + (voiceRow?.isConnected ? 1 : 0)) log.firstElementChild!.remove();
+  log.append(el);
+  while (log.childElementCount > CHAT.keep) log.firstElementChild!.remove();
   if (open) log.scrollTop = log.scrollHeight;
   lastActive = now();
   if ((line.by && !line.by.local) || line.who) sfx.chat();
@@ -186,7 +167,6 @@ export function updateChat(allowed: boolean): void {
   make();
   const inRoom = isCoop() || chatAside() !== null;
   const can = inRoom && allowed;
-  if (can) showVoice();
   prompt();
   followClass(root!, 'hidden', !can);
   followClass(root!, 'touch', isTouch());
@@ -201,7 +181,6 @@ export function updateChat(allowed: boolean): void {
   const quiet = now() - lastActive > CHAT.idle;
   if (quiet && open && !field.value.trim()) shut();
   followClass(root!, 'idle', quiet);
-  followClass(root!, 'voice-only', quiet && !!voiceRow && !open);
 }
 
 /** Whether the chat's lines are faded for quiet (tools/lab's co-op judges it). */

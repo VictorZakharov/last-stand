@@ -16,6 +16,7 @@ import { uiScales } from './scale';
 import { input } from '../core/input';
 import { accent } from './diagFrame';
 import { HUD_INSET, HUD_KEY, HUD_ROUND } from './hudLook';
+import { voiceBar } from './voiceBar';
 import { cachedId, hasKept, idOpen } from './domCache';
 import { cornerKept } from './statusRowAt';
 import { statusRowSpan, type RowSpan } from './statusRowPanels';
@@ -100,6 +101,7 @@ function linesOf(text: string, style: RunStyle): Run[] {
 }
 
 interface Chat {
+  voice: ReturnType<typeof voiceBar>;
   touch: boolean; root: Panel; log: Panel; lines: Map<Element, RunLine>; form: Panel; field: Field; send: Panel;
   enter: Panel; opacity: number; fade: { from: number; to: number; at: number; time: number };
 }
@@ -110,6 +112,7 @@ function makeChat(page: HTMLElement, touch: boolean): Chat {
   const root = new Panel(null, { position: 'absolute', direction: 'column', gap: hud(GAP, scaled) }, {}, scaled);
   const log = new Panel(root, { direction: 'column', maxHeight: hud(LOG_MOST, scaled) });
   scrolls(log);
+  const voice = voiceBar(root, page);
   const form = new Panel(root, { direction: 'row', gap: hud(6, scaled) });
   const inputEl = page.querySelector<HTMLTextAreaElement>('.chat-input')!;
   const fieldPanel = new Panel(form, { grow: 1, minWidth: 0, padding: [hud(6, scaled), hud(10, scaled)],
@@ -133,7 +136,7 @@ function makeChat(page: HTMLElement, touch: boolean): Chat {
   standIn(page.querySelector('.chat-log')!, log);
   standIn(page.querySelector('.chat-form')!, form);
   return {
-    touch, root, log, lines: new Map(), form, field, send, enter, opacity: 1,
+    touch, root, log, voice, lines: new Map(), form, field, send, enter, opacity: 1,
     fade: { from: 1, to: 1, at: 0, time: 0 },
   };
 }
@@ -177,8 +180,7 @@ function rowsOf(page: HTMLElement): HTMLElement[] {
 
 function followLines(c: Chat, page: HTMLElement, open: boolean, room: number): void {
   const rows = rowsOf(page);
-  const count = linesIn(rows.map((row) => c.lines.get(row)), room);
-  const shut = hasKept(page, 'voice-only') ? Math.min(1, count) : count;
+  const shut = linesIn(rows.map((row) => c.lines.get(row)), room);
   for (const [row, line] of c.lines) {
     if (row.isConnected) continue;
     line.panel.remove();
@@ -256,6 +258,7 @@ function followChat(): void {
   const touch = input.touchMode;
   if (chat && chat.touch !== touch) {
     chat.field.stop();
+    chat.voice.remove();
     chat.root.remove();
     chat = null;
   }
@@ -288,10 +291,13 @@ function followChat(): void {
     inset: ['auto', 'auto', over, left], maxWidth: most, width: open ? most : 'auto',
   });
   const wasAtFoot = chat.log.scrolled >= scrollRoom(chat.log) - 1;
-  const room = byRow && touch && row.top < innerHeight - up * k ? innerHeight - up * k - row.foot - ROW_CLEAR : Infinity;
+  const voiceHeight = chat.voice.follow(most, touch, k);
+  const ceiling = byRow && touch && row.top < innerHeight - up * k ? row.foot + ROW_CLEAR : 0;
+  const room = innerHeight - (over + voiceHeight) * k - ceiling - (voiceHeight ? GAP * uiScales.hud : 0);
+  chat.log.style({ maxHeight: Math.max(0, Math.min(hud(LOG_MOST, scaled), (room - (open ? 48 : 0)) / k)) });
   followLines(chat, page, open, room);
   chat.log.style({ justify: open ? 'start' : 'end', overflow: open ? 'scroll' : 'hidden' });
-  chat.log.look({ fill: open ? PANEL : CLEAR, opacity: fadeTo(chat, page, hasKept(page, 'idle') && !hasKept(page, 'voice-only')),
+  chat.log.look({ fill: open ? PANEL : CLEAR, opacity: fadeTo(chat, page, hasKept(page, 'idle')),
     hits: open });
   chat.form.show(open);
   if (open && wasAtFoot) scrollTo(chat.log, Infinity);

@@ -80,7 +80,7 @@ async function prepare(page, ice) {
   }, ice);
 }
 
-// Real form submission for each control after the local link has been given its test credential.
+// Exercise the keyboard fallback in the canary.
 async function issue(page, command) {
   await page.evaluate(text => {
     const field = document.querySelector('#chat .chat-input');
@@ -88,6 +88,96 @@ async function issue(page, command) {
     field.value = text;
     field.form.requestSubmit();
   }, command);
+}
+
+// Hit the kit's visible button. A hidden mirror clicked directly would miss a broken layout or hit target.
+async function press(page, key, touch = false) {
+  await page.evaluate(async ({ key, touch }) => {
+    const lab = window.__lab;
+    const { boxOf } = await import('/tools/lab/page/lab.ts');
+    await lab.step(7);
+    lab.drawing = true;
+    try {
+      await lab.step(1);
+      const target = document.querySelector('[data-voice="' + key + '"]:not([hidden])');
+      if (!target) throw new Error('Missing voice control ' + key);
+      const b = boxOf(target);
+      if (!b.width || !b.height || b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight) {
+        throw new Error('Voice button off screen ' + key + ' ' + JSON.stringify(b));
+      }
+      const at = { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+      if (touch) await lab.tap(at);
+      else await lab.click(at);
+    } finally {
+      lab.drawing = false;
+    }
+  }, { key, touch });
+}
+
+// Measure actual engine hit boxes, including the compact phone layout. Restore the partner's screen afterwards.
+async function fitVoice(pair, lines) {
+  const page = pair.guest;
+  const original = await page.evaluate(() => ({ width: innerWidth, height: innerHeight, ratio: devicePixelRatio }));
+  const screens = [
+    [3840, 2160, 1], [1280, 720, 3], [1280, 720, 1], [1366, 768, 1.25], [1024, 700, 1],
+    [720, 545, 1], [628, 545, 1.25], [420, 560, 1],
+    [1180, 820, 2], [820, 1180, 2], [360, 740, 3], [384, 832, 3.75],
+    [751, 298, 3.75], [832, 384, 2.8125], [832, 384, 3.75], [844, 390, 3],
+  ];
+  try {
+    for (const [width, height, ratio] of screens) {
+      const touch = ratio >= 2 && width < 1280;
+      const size = await page.evaluate(async ({ width, height, ratio, touch }) => {
+        const lab = window.__lab;
+        const { boxOf } = await import('/tools/lab/page/lab.ts');
+        await lab.showOn({ width, height, ratio });
+        lab.drawing = true;
+        await lab.step(2);
+        if (touch && !document.body.classList.contains('touch')) {
+          // Use the open world after the layout has moved. The old chat corner may still be under the tap.
+          await lab.tap({ x: innerWidth * 0.53, y: innerHeight * 0.57 });
+          await lab.showOn({ width, height, ratio });
+        }
+        await lab.step(3);
+        if (touch && !document.body.classList.contains('touch')) throw new Error('Voice fit never entered touch mode');
+        const buttons = [...document.querySelectorAll('#chat [data-voice]:not([hidden])')];
+        if (buttons.some(button => button.getAttribute('aria-pressed') === 'true')) {
+          throw new Error('Unexpected mute on resize to ' + width + 'x' + height);
+        }
+        const boxes = buttons.map(boxOf);
+        if (buttons.length !== 3) throw new Error('Expected mic, partner and leave');
+        for (const [i, b] of boxes.entries()) {
+          const bad = b.left < 0 || b.top < 0 || b.right > width || b.bottom > height;
+          const overlaps = boxes.some((r, j) => j !== i && b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top);
+          if (bad || overlaps || Math.min(b.width, b.height) < (touch ? 43 : 1)) {
+            throw new Error('Voice layout ' + width + 'x' + height + ' ' + buttons[i].dataset.voice + ' ' + JSON.stringify(b));
+          }
+        }
+        return Math.round(Math.min(...boxes.map(b => Math.min(b.width, b.height))));
+      }, { width, height, ratio, touch });
+      lines.push('Voice ' + width + 'x' + height + '@' + ratio + (touch ? ' touch' : '') + ' fits, smallest target ' + size + ' px');
+    }
+    await pair.picture('voice-phone');
+    await press(page, 'mic', true);
+    await page.evaluate(() => window.__lab.showOn({ width: 844, height: 390, ratio: 3 }));
+    await pair.run(10);
+    await pair.picture('voice-phone-muted');
+    const muted = await page.evaluate(() => !window.voiceLab.read().enabled);
+    if (!muted) throw new Error('Touch did not mute');
+    await press(page, 'mic', true);
+    if (!await page.evaluate(() => window.voiceLab.read().enabled)) throw new Error('Touch did not unmute');
+    await press(page, 'partner', true);
+    await pair.run(12);
+    if (await page.evaluate(() => window.voiceLab.read().peak > 0.001)) throw new Error('Touch did not mute partner');
+    await press(page, 'partner', true);
+    lines.push('Touch mic and partner controls pressed on the guest.');
+  } finally {
+    await page.evaluate(async screen => {
+      window.__lab.drawing = false;
+      await window.__lab.showOn(screen);
+    }, original);
+    await pair.resync();
+  }
 }
 
 export async function voice(pair, lines, { pictures, canary, holdVoice }) {
@@ -127,17 +217,26 @@ export async function voice(pair, lines, { pictures, canary, holdVoice }) {
     const [ready] = await once(worker, 'message', { signal: AbortSignal.timeout(4000) });
     if (ready !== 'ready') throw new Error('Local TURN did not start');
     await Promise.all(pages.map(page => prepare(page, { urls: 'turn:127.0.0.1:' + port, username: 'lab', credential })));
-    await issue(host, '/voice on');
+    await press(host, 'mic');
     if (!await check('Unconfigured link', (a, b) => !a.calls && !b.calls && !a.status && !b.status)) {
       return ['unconfigured link opened a microphone'];
     }
+    const warned = await host.evaluate(async () => {
+      const { chatLines, clearChat } = await import('/src/net/chat.ts');
+      const seen = chatLines.some(line => line.text.includes('Voice is unavailable'));
+      if (seen) clearChat();
+      return seen;
+    });
+    if (!warned) return ['Join voice did not report the unconfigured relay'];
+    if (pictures) await pair.picture('voice-join');
     await Promise.all(pages.map(page => page.evaluate(() => window.voiceLab.start())));
     if (!await check('Two-way TURN audio', both, 12500)) {
       lines.push(JSON.stringify(await Promise.all(pages.map(page => page.evaluate(() => window.voiceLab.stats())))));
       return ['no two-way audio'];
     }
     await film();
-    await issue(host, canary ? '/voice unmute' : '/voice mute');
+    if (canary) await issue(host, '/voice unmute');
+    else await press(host, 'mic');
     const muted = await check('Mute mic', (a, b) => !a.enabled && audible(a) && quiet(b), canary ? 600 : 3500);
     if (canary) {
       if (muted || !both(...await read())) return ['canary did not prove the microphone was live'];
@@ -146,14 +245,15 @@ export async function voice(pair, lines, { pictures, canary, holdVoice }) {
     }
     if (!muted) return ['mic still audible'];
     await film();
-    await issue(host, '/voice unmute');
+    await press(host, 'mic');
     if (!await check('Unmute mic', both)) return ['mic did not return'];
-    await issue(host, '/voice mute Guest');
+    await press(host, 'partner');
     if (!await check('Mute Guest', (a, b) => quiet(a) && audible(b))) return ['Guest still audible'];
     await film();
-    await issue(host, '/voice unmute Guest');
+    await press(host, 'partner');
     if (!await check('Unmute Guest', both)) return ['Guest did not return'];
     await film();
+    if (pictures) await fitVoice(pair, lines);
     if (holdVoice) {
       // WebRTC runs in wall time, even while the game clock is stopped between steps.
       const started = Date.now();
@@ -172,10 +272,10 @@ export async function voice(pair, lines, { pictures, canary, holdVoice }) {
       lines.push('One minute of two-way audio, both speakers audible in all ' + samples + ' samples.');
     }
     if (!await check('Still connected before leaving', both)) return ['lost audio before leave'];
-    await issue(host, '/voice off');
+    await press(host, 'leave');
     if (!await check('Leave', (a, b) => a.ended && !a.status && !b.ended && quiet(a) && quiet(b))) return ['leave failed'];
     await film();
-    await issue(guest, '/voice off');
+    await press(guest, 'leave', pictures);
     if (!await check('Both stopped', (a, b) => a.ended && b.ended && !b.status)) return ['guest mic still live'];
     return [];
   } finally {

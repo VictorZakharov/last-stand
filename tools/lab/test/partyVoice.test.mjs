@@ -13,7 +13,7 @@ const hooks = registerHooks({
     return next(name, context);
   },
 });
-const { stopVoice, voiceCommand, voiceStatus } = await import('../../../src/net/voice.ts');
+const { muteVoice, stopVoice, voiceCommand, voiceState, voiceStatus } = await import('../../../src/net/voice.ts');
 hooks.deregister();
 
 const tick = () => new Promise(done => setImmediate(done));
@@ -57,7 +57,7 @@ function party(t, server = { urls: 'turns:relay.invalid' }) {
     getUserMedia: options => new Promise(resolve => requests.push({ options, grant: () => resolve(stream) })),
   } });
   t.after(stopVoice);
-  return { link, track, sent, peers, sources, requests, playback, command: text => voiceCommand(text, link, members) };
+  return { link, track, sent, peers, sources, requests, playback, members, command: text => voiceCommand(text, link, members) };
 }
 
 test('no TURN ticket means no mic request', async t => {
@@ -67,6 +67,28 @@ test('no TURN ticket means no mic request', async t => {
   await tick();
   assert.equal(p.requests.length, 0);
   assert.equal(voiceStatus(), '');
+});
+
+test('voice buttons target one peer by id, even when two displayed names match', async t => {
+  const p = party(t);
+  p.members.set('c', { tag: 'Pine' });
+  p.members.set('d', { tag: 'Oak' });
+  assert.equal(voiceState(), null);
+  p.command('/voice on');
+  await tick();
+  assert.ok(voiceState().joining);
+  p.requests[0].grant();
+  await tick();
+  muteVoice(true, 'c');
+  assert.deepEqual(voiceState().peers.map(peer => peer.muted), [false, true, false]);
+  assert.ok(voiceState().live);
+  muteVoice(true);
+  muteVoice(false, 'c');
+  assert.equal(voiceState().live, false);
+  assert.equal(p.track.enabled, false);
+  assert.equal(voiceState().peers.some(peer => peer.muted), false);
+  stopVoice();
+  assert.equal(voiceState(), null);
 });
 
 test('a hidden game cannot open the microphone', async t => {

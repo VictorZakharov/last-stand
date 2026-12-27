@@ -1,1 +1,1 @@
-Type /voice in party chat for mic controls on voice-enabled servers
+Join party voice, mute your mic or silence a teammate from the voice bar
