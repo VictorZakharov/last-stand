@@ -1,10 +1,13 @@
 // Wren's fist, where Needle sits: her body moves it (acts.ts), the bird follows it (birds.ts), and the bird coming in
 // says when it's held up for her.
-import { Vec3, type Node } from '../../engine/api/index.ts';
-import { poseHand } from '../../entities/models/hands';
-import { clamp, damp, smooth } from '../../util';
+import { Node, Quat, Vec3 } from '../../engine/api/index.ts';
+import * as shapes from '../../engine/api/shapes/index.ts';
+import { fistReach, hold, loosen, poseHand } from '../../entities/models/hands';
+import { clamp, damp, smooth, TAU } from '../../util';
 import type { Body, Doing } from './folk';
 import { palm } from './handwork';
+import { add } from './kit';
+import type { CastleMats } from './mats';
 import type { Routine } from './routine';
 
 /** where the glove's top is (m, the ward's), which way Wren faces, whether there's a Wren to hold it yet, how far
@@ -12,12 +15,10 @@ import type { Routine } from './routine';
 export const FIST = { at: new Vec3(), facing: 0, held: false, call: 0, away: false, whistle: 0, feed: 0 };
 
 /** where Wren's left wrist is with a falcon on it, before Wren (m) */
-export const FIST_HELD = new Vec3(0.3, 1.17, 0.27);
+export const FIST_HELD = new Vec3(0.3, 1.17, 0.315);
 
 /** how much of a gesture the bearing arm keeps, and where a gesture's hands start from (routine.ts) */
 const KEPT = 0.22, REST = new Vec3(0.21, 1.04, 0.18);
-/** where the right hand works at the glove and its leash while she's on it, before Wren (m) */
-const CUFF = new Vec3(0.09, 1.1, 0.33);
 const LURE = new Vec3(0.12, 1.46, 0.32);
 const bearing = new Vec3(), giving = new Vec3();
 
@@ -37,7 +38,6 @@ export function falconHeld(doing: Doing, { action, u }: Routine, dt: number): vo
     bearing.lerp(doing.left, 1 - bears);
   }
   doing.left = bearing;
-  if ((action === 'glove' || action === 'knot') && doing.right) doing.right = giving.copy(doing.right).lerp(CUFF, bears * Math.min(1, 4 * Math.sin(Math.PI * u)));
   if (action === 'lure' && doing.right) {
     doing.right = giving.copy(doing.right).lerp(LURE, bears * Math.sin(Math.PI * u) ** 0.6);
   }
@@ -60,7 +60,7 @@ export function offerReward(body: Body, u: number, doing: Doing): void {
   giving.copy(offer).addScaledVector(fingers, REWARD.y * scale).y += REWARD.z * scale;
   doing.right = body.root.worldToLocal(giving).lerp(pouch, 1 - raise);
   doing.right.x -= 0.082 * Math.sin(raise * Math.PI);
-  doing.left = FIST_HELD;
+  doing.left = bearing.set(0.283, 1.163, 0.354);
   doing.gripped = true;
   doing.lean = 0.065;
   doing.turn = 0.07;
@@ -75,4 +75,77 @@ export function showReward(body: Body, morsel: Node): void {
   poseHand(body.hands.R, 0.56 - 0.39 * reach, 0.06);
   palm(body.hands.R, fingers, down, reach);
   morsel.scale.setScalar(ease((u - 0.065) / 0.045) * ease((0.62 - u) / 0.08));
+}
+
+const up = new Vec3(0, 1, 0);
+const LENGTH = 0.124, RADIUS = 0.009;
+
+/** The tether stays on the gauntlet. Swing its short free end about the brass eye under the cuff. */
+export class Jess {
+  private readonly strap = new Node();
+  private readonly axis = new Vec3();
+  private readonly local = new Vec3();
+  private readonly elbow = new Vec3();
+  private readonly offset = new Vec3();
+  private readonly anchor = new Vec3();
+  private readonly wrist = new Vec3();
+  private readonly to = new Vec3();
+  private readonly open = new Quat();
+  private reach = 0;
+  get occupied(): boolean { return this.reach > 0.1; }
+
+  constructor(body: Body, mats: CastleMats) {
+    const { strap } = this;
+    strap.name = 'glove tether';
+    body.root.add(strap);
+    add(strap, shapes.torus(0.014, 0.0036, 6, 14), mats.gold, 0, LENGTH - 0.009, 0);
+    add(strap, shapes.roundedBox(0.018, 0.196, 0.009, 2, 0.003), mats.leather, 0, 0.004, 0);
+    add(strap, shapes.cylinder(0.011, 0.011, 0.012, 9), mats.gold, 0, -0.086, 0);
+    if (import.meta.env.DEV) body.root.userData.tetherHand = body.hands.R;
+  }
+
+  private cuff(body: Body): Vec3 {
+    const at = body.j.elbowL.localToWorld(this.anchor.set(0, -0.201, 0));
+    at.y -= body.root.scale.y * 0.051;
+    return at;
+  }
+
+  prepare(body: Body, { action, u }: Routine, doing: Doing): void {
+    const { axis, elbow, wrist, offset, to } = this;
+    axis.set(0, 1, 0);
+    this.local.copy(axis);
+    this.reach = 0;
+    if (action !== 'glove' && action !== 'knot') return;
+    const phase = Math.min(u, 1 - u);
+    this.reach = ease(phase / 0.235);
+    const wind = action === 'knot';
+    const turn = ease((u - 0.28) / 0.44) * TAU;
+    const pull = Math.sin(turn / 2) ** 2;
+    axis.set(pull * (wind ? 0.85 : 1.39), 1, wind ? 0.35 * Math.sin(turn) : -0.36 * pull);
+    this.local.copy(axis).normalize();
+    axis.transformDirection(body.root.matrixWorld);
+    elbow.set(-1, 0.22, -0.68).transformDirection(body.root.matrixWorld);
+    fistReach(body.hands.R, axis, elbow, RADIUS, offset);
+    to.copy(this.cuff(body)).addScaledVector(axis, -LENGTH * body.root.scale.y);
+    doing.right = body.root.worldToLocal(wrist.copy(to).sub(offset)).lerp(pouch, 1 - this.reach);
+    doing.right.z += 0.073 * Math.sin(Math.PI * this.reach);
+    doing.left = bearing.set(wind ? 0.193 : 0.19, wind ? 1.205 : 1.224, wind ? 0.356 : 0.376);
+    doing.look = to;
+    doing.turn = 0.16;
+    doing.lean = 0.076;
+    doing.gripped = true;
+  }
+
+  fasten(body: Body): void {
+    const { strap, axis } = this;
+    body.root.worldToLocal(strap.position.copy(this.cuff(body)));
+    strap.position.addScaledVector(this.local, -LENGTH);
+    strap.quaternion.setFromUnitVectors(up, this.local);
+    if (!this.reach) return;
+    const hand = body.hands.R;
+    this.open.copy(hand.vis.quaternion);
+    hold(hand, axis, RADIUS, this.elbow);
+    hand.vis.quaternion.slerp(this.open, 1 - this.reach);
+    loosen(hand, 0.78 * (1 - this.reach));
+  }
 }

@@ -2,7 +2,7 @@
 import { CASTLE_FOLK, FALCON_AT } from '../../src/data/castle';
 import { fromWalls, groundAt, KEEP, KEEP_ROOF, RING, TOWER, WALLS } from '../../src/data/castlePlan';
 import { Node, Raycaster, Vec3, World, type Mesh } from '../../src/engine/api/index.ts';
-import { preloadHands } from '../../src/entities/models/hands';
+import { fistOn, preloadHands } from '../../src/entities/models/hands';
 import { holdHour } from '../../src/game/clock';
 import { G } from '../../src/state';
 import { needle } from '../../src/world/castle/birds';
@@ -19,6 +19,9 @@ export function falconry(room: Node) {
   const wren = room.getObjectByName('castle falconer')!;
   const bird = room.getObjectByName('Needle')!;
   const reward = wren.getObjectByName('falcon reward')!;
+  const tether = wren.getObjectByName('glove tether')!;
+  const hand = wren.userData.tetherHand;
+  let pulled = 0, wound = 0, mistake = 0, wrist = 0, awkward = '', furthest = 0, slipping = '';
   const palm = reward.parent!;
   const beak = bird.getObjectByName('falcon head')!;
   const tip = new Vec3(), food = new Vec3(), point = new Vec3(), down = new Vec3(0, -1, 0);
@@ -52,6 +55,23 @@ export function falconry(room: Node) {
   }
   function sample() {
     const { action, phase } = wren.userData;
+    if ((action === 'glove' || action === 'knot') && phase > 0.26 && phase < 0.74) {
+      if (action === 'glove') pulled++;
+      else wound++;
+      const grip = fistOn(hand, tether, 0.009);
+      const miss = Math.hypot(grip.off, grip.along);
+      if (miss > mistake) {
+        mistake = miss;
+        slipping = action + ' ' + phase.toFixed(3);
+      }
+      v.set(0, -1, 0).applyQuaternion(hand.vis.quaternion).applyQuaternion(hand.vis.parent.quaternion);
+      const angle = v.angleTo(down) * 180 / Math.PI;
+      if (angle > wrist) {
+        wrist = angle;
+        awkward = action + ' ' + phase.toFixed(3);
+      }
+      furthest = Math.max(furthest, Math.abs(tether.position.x - wren.worldToLocal(v.copy(FIST.at)).x));
+    }
     if (reward.visible && action !== 'feed') missing++;
     if (action === 'feed' && phase >= 0.41 && phase <= 0.576) {
       if (!reward.visible) missing++;
@@ -80,8 +100,8 @@ export function falconry(room: Node) {
     check('curtain', Math.max(fromWalls(at.x, at.z), at.y - WALLS.top - 1));
     for (const [tx, tz] of RING) check('wall tower', Math.max(Math.hypot(at.x - tx, at.z - tz) - TOWER.r - TOWER.over, at.y - WALLS.top - 6));
     head.localToWorld(face.set(0, 0.095, 0.036));
-    if (at.distanceTo(face) < 0.95 && gap > 0.002) {
-      flyingFrames++;
+    if (at.distanceTo(face) < 0.95 && (gap > 0.002 || frames % 6 === 0)) {
+      if (gap > 0.002) flyingFrames++;
       bird.updateWorldMatrix(true, true);
       for (const part of parts) {
         let parent: Node | null = part;
@@ -121,6 +141,8 @@ export function falconry(room: Node) {
     measured.push(`Needle ${meals} feeding frames, ${missed} off the cuff, max ${worst.toFixed(4)} m at ${when}`);
     measured.push(`Needle face clearance ${nearest.toFixed(4)} at ${near}, ${flyingFrames} frames`);
     measured.push(`Needle flight clearance ${clear.toFixed(3)} m from ${hazard}`);
+    measured.push(`Needle leash ${pulled} pull, ${wound} wind, miss ${mistake.toFixed(4)} at ${slipping}, travel ${furthest.toFixed(3)}, wrist ${wrist.toFixed(1)} at ${awkward}`);
+    if (pulled < 85 || wound < 85 || mistake > 0.008 || wrist > 65 || furthest < 0.075) faults.push('Loose or bent grip on glove strap');
     measured.push(`Needle bill ${pecks} samples, distance ${closest.toFixed(4)} to ${farthest.toFixed(4)}, palm gap ${low.toFixed(4)} to ${high.toFixed(4)}, missing ${missing}, offset ${billMiss.toArray().map(x => x.toFixed(4))}`);
     if (pecks < 10 || farthest > 0.018 || missing || high > 0.003 || low < -0.003) faults.push('Missed the morsel');
     if (clear < 0.65) faults.push('Falcon flew too close to the masonry');

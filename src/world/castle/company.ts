@@ -20,7 +20,7 @@ import { keepApart } from '../rooms';
 import { wayTo } from '../walkPath';
 import { BOW, equip, SPEAR, struck, type Carry } from './acts';
 import { Bread } from './bread';
-import { falconHeld, FIST, offerReward } from './fist';
+import { falconHeld, FIST, Jess, offerReward } from './fist';
 import { folkSteps, type Body, type Doing } from './folk';
 import { GalleryService } from './galleryService';
 import { postOf } from './outfit';
@@ -101,7 +101,7 @@ class Walker {
   constructor(readonly body: Body, private readonly id: CastleSpeaker | Livery, private readonly round: readonly Stop[],
     readonly up: number, private readonly carried: Carry | null, start: number, private readonly built: Built,
     private readonly second: boolean, private readonly tools: Node[], private readonly routine: Routine, private readonly bow: boolean,
-    private readonly orders?: Orders, private readonly gallery?: GalleryService) {
+    private readonly orders?: Orders, private readonly gallery?: GalleryService, private readonly tether?: Jess) {
     const [first] = round;
     if (id === 'housekeeper' && built.linen) this.linen = new Linen(built.linen);
     if (id === 'chronicler') this.register = new Register(body, built.group);
@@ -218,8 +218,8 @@ class Walker {
         [at.x, at.z] = LANDING.at;
       } else if (speaks) FOLK_THERE.add(this.id as CastleSpeaker);
     }
-    const rewarding = this.id === 'falconer' && this.routine.action === 'feed';
-    const handsFull = rewarding || this.linen?.occupied || this.linen?.recovering || this.bread?.occupied || this.kettle?.occupied
+    const hawking = this.tether && (this.routine.action === 'feed' || this.tether.occupied);
+    const handsFull = hawking || this.linen?.occupied || this.linen?.recovering || this.bread?.occupied || this.kettle?.occupied
       || this.register?.occupied || this.orders?.occupied || this.service?.occupied || this.gallery?.occupied;
     if (this.shift !== next && !talked && !this.passage && !handsFull) {
       if (door && this.asleep) {
@@ -295,7 +295,7 @@ class Walker {
       }
     }
     // Stop the task clock. Keep the working hand in place while looking up at the visitor.
-    const holding = talked && (this.orders?.occupied || rewarding);
+    const holding = talked && (this.orders?.occupied || hawking);
     if (talked && !holding) {
       const seenBy = G.talkEye ?? heroAt;
       face = Math.atan2(seenBy.x - at.x, seenBy.z - at.z);
@@ -360,6 +360,7 @@ class Walker {
     if (horse) strokeHorse(horse.head, body, routine, doing);
     const folding = this.linen?.reach(body, routine, doing, dt);
     doing.gripped = false;
+    if (this.shift === 'work') this.tether?.prepare(body, routine, doing);
     if (this.id === 'falconer' && routine.action === 'feed') offerReward(body, routine.u, doing);
     const baking = this.bread?.reach(body, routine, doing, dt);
     const writing = this.shift === 'work' && this.register?.reach(body, routine, doing);
@@ -379,6 +380,7 @@ class Walker {
       this.kettle?.hand(body, routine);
     }
     if (this.shift === 'work') this.carried?.(t, this.speed, deed, dt, routine);
+    if (this.shift === 'work') this.tether?.fasten(body);
     if (writing) this.register!.write(body, routine);
     if (orders) this.orders!.hands(body);
     if (serving) this.service!.hands(body, routine.u);
@@ -487,9 +489,10 @@ export class Company {
     const carried = equip(id, body, this.built.mats, !!this.built.storey, !!up, bow);
     const orders = id === 'castellan' ? new Orders(body, this.built.group) : undefined;
     const gallery = id === 'page' && up ? new GalleryService(body, this.built.storey!) : undefined;
+    const tether = id === 'falconer' ? new Jess(body, this.built.mats) : undefined;
     const tools = mounts.flatMap((node) => node.children).filter((node) => !worn.has(node));
     const walker = new Walker(body, id, round, up, carried, start, this.built, second, tools,
-      new Routine(id, post, !!this.built.storey), bow, orders, gallery);
+      new Routine(id, post, !!this.built.storey), bow, orders, gallery, tether);
     this.joins(body, up ? this.built.storey : undefined);
     this.walkers.push(walker);
     castleBodies.set(id, body.root);
