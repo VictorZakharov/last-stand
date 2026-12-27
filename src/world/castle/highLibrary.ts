@@ -74,7 +74,10 @@ export function library(yard: Yard, shell: FloorShell): void {
       sheetOf(node, mats, nth ? 'chart' : 'letter', nth ? 0.56 : 0.24, nth ? 0.4 : 0.32, nth ? -0.95 : 0.02, 0.792, 0.18, 0.2);
       for (const x of [-0.12, 0.72]) chamberstick(node, mats, x * (nth ? -1 : 1), 0.79, 0, 0.17);
     });
-    for (const side of [-1, 1]) passed(yard, "a reader's chair", side * 0.5 * (nth ? -1 : 1), z + side * 0.95, side > 0 ? 0 : NORTH, (node) => chair(node, mats, 0, 0, NORTH));
+    // (turned on its node and not on it: such a chair is drawn out from its table)
+    for (const side of [-1, 1]) {
+      passed(yard, "a reader's chair", side * 0.5 * (nth ? -1 : 1), z + side * 0.95, side > 0 ? NORTH : 0, (node) => chair(node, mats, 0, 0, 0));
+    }
   }
   // --- the steps and the ladder to the top shelves ---
   stood(yard, 'the steps', west + 1.0, -9.6, EAST, librarySteps);

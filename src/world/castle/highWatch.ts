@@ -131,10 +131,10 @@ export function watchRoom(yard: Yard, shell: FloorShell): void {
   // --- their bows on the wall, shafts by them; their two beds, for who's called at midnight ---
   hungOn(shell.inner.between, 'the bows', east, -8.6, WEST, 0, mats, (node) => bowRack(node, mats, 5, 0.5));
   stood(yard, 'the shafts', east - 0.4, -7.35, 0, (node) => { barrel(node, mats, 0, 0, 0.8); arrowCask(node, mats, 0, 0, 14); }, { one: true });
-  for (const [k, x] of [-15.35, -13.9].entries()) {
+  for (const [k, x] of [-15.43, -13.67].entries()) {
     stood(yard, "the watch's bed", x, south - 1.06, NORTH, (node) => cot(node, mats, k ? 'blue' : 'red', false));
   }
-  stood(yard, "the watch's chest", -12.95, south - 0.36, NORTH, (node) => chest(node, mats, 0, 0, 0.8));
+  stood(yard, "the watch's chest", -12.68, south - 0.36, NORTH, (node) => chest(node, mats, 0, 0, 0.8));
   hungOn(shell.inner.between, 'the horn', -14.6, south, NORTH, 0, mats, (node) => horn(node, mats, 2.1));
   hungOn(shell.inner.between, 'the hours', -9.15, south, NORTH, 0, mats, watchBoard);
   hungOn(shell.inner.between, "the watch's cloaks", -7.6, south, NORTH, 0, mats, (node) => cloakPegs(node, mats, 1.5, 1.9, [mats.leather, mats.blue, null]));

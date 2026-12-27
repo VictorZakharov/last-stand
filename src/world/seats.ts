@@ -6,6 +6,7 @@ import { G } from '../state';
 import { standsAloft } from './ground';
 import {
   chairSeat, fireSeat, lengthSeat, nearOf, SEAT, seatTopAt, stoneSeat, stoolSeat, type Relaxed, type Seat, type SeatSpot,
+  SLEEPER_FOOT,
 } from './seatKit';
 // (what a seat is and how each is made, which a room's builder loads: world/seatKit.ts)
 export {
@@ -104,7 +105,7 @@ export function seatSpot(seat: Seat, px: number, pz: number, radius: number): Se
   if (seat.bed) {
     // Try the nearer long edge first, then the other if that side is against a wall.
     const side = (px - cx) * nx + (pz - cz) * nz < 0 ? -1 : 1;
-    const foot = .46, out = seat.sit + foot;
+    const foot = SLEEPER_FOOT, out = seat.sit + foot;
     const fx = cx + side * nx * out, fz = cz + side * nz * out;
     if (!floorFree(seat, fx, fz, radius)) return null;
     return { seat, x: cx + side * nx * seat.sit, z: cz + side * nz * seat.sit, fx, fz,

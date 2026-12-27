@@ -1,6 +1,16 @@
 // Cold entry through the actual touch control, including the keep's return to the held ward.
 import type { Lab, Report } from '../lab';
 
+/** Where each batch of the ward's still stone came from, as its opening marked it. One built on the page was refused as
+ *  it came from its worker (a material the worker doesn't know, a light, a moving part), and costs the opening its time. */
+function sceneryFrom(): { line: string; onPage: string[] } {
+  const marks = performance.getEntriesByType('mark')
+    .map(({ name }) => name.match(/^room castle: (\w+) (cached|generated|fallback)$/))
+    .filter((mark) => mark !== null);
+  const onPage = marks.filter(([, , how]) => how === 'fallback').map(([, part]) => part);
+  return { line: 'Scenery by workers: ' + (marks.length - onPage.length) + ' of ' + marks.length + ' batches', onPage };
+}
+
 export async function castle(lab: Lab, { canary }: { canary: boolean }): Promise<Report> {
   const { toVillage } = await import('../village');
   const { untilInRealTime } = await import('../villageWaits');
@@ -52,7 +62,8 @@ export async function castle(lab: Lab, { canary }: { canary: boolean }): Promise
     if (near !== id) problems.push('Expected ' + id + ' in reach, got ' + (near ?? 'nothing'));
   }
 
-  async function furniture() {
+  /** Every bed of the place come to, one of each kind lain on, and a chair sat in: `least` of each there must be. */
+  async function furniture(least: { benches: number; beds: number; chairs: number }) {
     const { seatSpot } = await import('../../../../src/world/seats');
     const hero = G.player, sitting = hero.sitting;
     const { breaches, drawnHand, measureBody } = await import('../../../../src/entities/models/anatomy');
@@ -69,17 +80,18 @@ export async function castle(lab: Lab, { canary }: { canary: boolean }): Promise
       return done;
     }
     const benches = G.arena.seats.filter(s => s.outline.some(part => part.root.name === 'hall bench'));
-    if (benches.length !== 4) throw Error('Missing great hall benches');
+    if (benches.length < least.benches) throw Error('Missing great hall benches');
     for (const bench of benches) {
       if (!seatSpot(bench, (bench.ax + bench.bx) / 2, (bench.az + bench.bz) / 2, hero.radius)) {
         throw Error('Blocked hall bench at ' + [bench.ax, bench.az]);
       }
     }
-    lines.push('Four great hall benches reachable');
+    if (benches.length) lines.push(benches.length + ' hall benches reachable');
     const beds = G.arena.seats.filter(s => s.bed);
     const chairs = G.arena.seats.filter(s => s.tap && s.entry);
-    if (beds.length !== 10 || chairs.length < 10) throw Error('Missing Castle seats or beds');
-    // (one of each kind, a rider's and the Marshal's, wherever they stand)
+    if (beds.length < least.beds || chairs.length < least.chairs) {
+      throw Error('Missing Castle seats or beds: ' + beds.length + ' beds, ' + chairs.length + ' chairs');
+    }
     for (const kind of new Set(beds.map(b => b.bed))) {
       const row = beds.filter(b => b.bed === kind);
       const first = row[0];
@@ -119,12 +131,21 @@ export async function castle(lab: Lab, { canary }: { canary: boolean }): Promise
     await lab.step(1, () => ({ keys: ['e'] }));
     await lab.until(() => pose('chair exit', !sitting.under), 340, 'Could not leave the chair');
     lines.push('Minimum hip flexion in degrees ' + [...extension].map(([key, v]) => key + ' ' + v.toFixed(1)).join(', '));
-    lines.push(beds.length + ' accessible beds, lay down on one of each kind and used a chair');
-    await standAt(lab, 0, 8, 0, 'top', 0);
+    lines.push(beds.length + ' accessible beds, lay down on one of each kind and used one of ' + chairs.length + ' chairs');
   }
 
+  /** what the keep's floors hold for him to rest on, at the least */
+  const RESTS: Readonly<Record<string, Parameters<typeof furniture>[0]>> = {
+    // sorted
+    castleHigh: { benches: 0, beds: 3, chairs: 5 },
+    castleKeep: { benches: 4, beds: 10, chairs: 10 },
+  };
+  /** what he has rested on already: the keep is come to twice */
+  const rested = new Set<string>();
+
   for (const [door, room] of [
-    ['castleArch', 'castle'], ['keepDoor', 'castleKeep'], ['castleKeepOut', 'castle'], ['castleOut', null],
+    ['castleArch', 'castle'], ['keepDoor', 'castleKeep'], ['castleStair-first-northeast', 'castleHigh'],
+    ['castleStair-second-northeast', 'castleKeep'], ['castleKeepOut', 'castle'], ['castleOut', null],
   ] as const) {
     await approach(door);
     const use = document.querySelector('#touch-village .tv-use')?.getBoundingClientRect();
@@ -147,26 +168,30 @@ export async function castle(lab: Lab, { canary }: { canary: boolean }): Promise
     const present = new Set<string>(FOLK_THERE);
     if (canary && door === 'castleArch') present.delete('smith');
     const missing = speakers.filter(o => !present.has(o.id)).map(o => o.id);
-    if (!speakers.length || missing.join() !== (canary && door === 'castleArch' ? 'smith' : '')) {
+    if ((!speakers.length && room !== 'castleHigh') || missing.join() !== (canary && door === 'castleArch' ? 'smith' : '')) {
       problems.push(door + ' unexpected missing speakers on arrival: ' + missing.join(', '));
     }
     lines.push('Speakers present ' + (speakers.length - missing.length) + '/' + speakers.length);
     await lab.step(20);
     if (door === 'castleArch') {
+      const { line, onPage } = sceneryFrom();
+      lines.push(line);
+      if (onPage.length) problems.push('Built on the page, refused from the worker: ' + onPage.join(', '));
       const { seatSpot } = await import('../../../../src/world/seats');
       const chair = G.arena.seats.find(s => s.outline.some(part => part.root.name === 'castellan chair'));
       if (!chair) throw Error('Castellan chair missing from ' + G.arena.seats.map(s => s.outline[0]?.root.name));
       if (!seatSpot(chair, chair.ax, chair.az, G.player.radius)) throw Error('Blocked castellan chair');
       lines.push('Castellan chair reachable');
     }
-    if (room === 'castleKeep') {
+    if (RESTS[room] && !rested.has(room)) {
+      rested.add(room);
       // The lab normally suppresses sitting on every hero to keep unrelated scenes still.
       const hero = G.player, couldSit = hero.sits;
       hero.sits = true;
-      try { await furniture(); }
+      try { await furniture(RESTS[room]); }
       finally { hero.sits = couldSit; }
     }
-    if (door !== 'castleKeepOut') for (const speaker of speakers) await approach(speaker.id);
+    if (door === 'castleArch' || door === 'keepDoor') for (const speaker of speakers) await approach(speaker.id);
   }
   return { text: lines.join('\n'), problems };
 }

@@ -1,10 +1,11 @@
 // A seat's height as its builder says it against what's drawn there (`npm run castle -- check`): a body sits by the
 // number, so a chair carved anew with a deeper cushion leaves him in the air over it, or sunk in to his belt. And the spot
-// beside a chair he steps in from: a table stood there since shuts the chair, and he walks up to it and gives up.
+// beside a chair he steps in from, or by either side of a bed: what's stood there since shuts it, and he walks up and
+// gives up (a rider's bed was shut by its own stool, and only the lab found it, by lying on each).
 import { HERO_RADIUS } from '../../src/data/balance';
-import type { Obstacle } from '../../src/types';
-import { groundHeight, upperFloor } from '../../src/world/ground';
-import type { Seat } from '../../src/world/seatKit';
+import { groundHeight, onStorey, upperFloor } from '../../src/world/ground';
+import type { Room } from '../../src/world/rooms';
+import { SLEEPER_FOOT, type Seat } from '../../src/world/seatKit';
 import type { Faces } from './faces';
 
 /** how far a seat's height may be from what's drawn there (m) */
@@ -64,22 +65,34 @@ export function seatCheck(seats: readonly Seat[], faces: Faces, off = 0): { line
   return { lines, felt };
 }
 
-/** Each chair whose way in is shut: where he stands to draw it out, a body `wide` across its middle (a canary's is
- *  wider than any gap) meets something that stands on the same floor. */
-export function entryCheck(seats: readonly Seat[], obstacles: readonly Obstacle[], wide = HERO_RADIUS): string[] {
+/** Where he may stand to rest on `seat`, any one of which will do: where a chair is drawn out to, a bed's two sides. */
+function waysTo(seat: Seat): { x: number; z: number }[] {
+  if (seat.entry) return [seat.entry];
+  if (!seat.bed || !seat.faces) return [];
+  const { x: alongX, z: alongZ } = seat.faces;
+  const out = seat.sit + SLEEPER_FOOT;
+  return [1, -1].map((side) => ({ x: seat.ax + side * alongX * out, z: seat.az + side * alongZ * out }));
+}
+
+/** Each chair and bed whose way in is shut: where he stands to draw the chair out, or by either side of the bed, a body
+ *  `wide` across its middle (a canary's is wider than any gap) meets a wall, or something that stands on the same floor. */
+export function entryCheck({ seats, obstacles, wall }: Pick<Room, 'seats' | 'obstacles' | 'wall'>, wide = HERO_RADIUS): string[] {
   const lines: string[] = [];
   for (const seat of seats) {
-    const { entry } = seat;
-    if (!entry) continue;
     const upstairs = (seat.floor ?? 0) >= (upperFloor()?.from ?? Infinity);
-    for (const obstacle of obstacles) {
-      if (!!obstacle.aloft !== upstairs) continue;
-      const into = obstacle.r + wide - Math.hypot(obstacle.x - entry.x, obstacle.z - entry.z);
-      if (into <= SLID) continue;
-      lines.push(`the chair at ${seat.ax.toFixed(2)}, ${seat.az.toFixed(2)} can't be come to: `
-        + `what stands at ${obstacle.x.toFixed(2)}, ${obstacle.z.toFixed(2)} is ${(into * 100).toFixed(0)} cm in the way`);
-      break;
-    }
+    const shut = waysTo(seat).map(({ x, z }) => {
+      if (onStorey(upstairs, () => wall.roomOut(x, z, wide)) <= 0) return 'a wall is in the way';
+      for (const obstacle of obstacles) {
+        if (!!obstacle.aloft !== upstairs || seat.circles.includes(obstacle)) continue;
+        const into = obstacle.r + wide - Math.hypot(obstacle.x - x, obstacle.z - z);
+        if (into <= (seat.bed ? 0 : SLID)) continue;
+        return `what stands at ${obstacle.x.toFixed(2)}, ${obstacle.z.toFixed(2)} is ${(into * 100).toFixed(0)} cm in the way`;
+      }
+      return '';
+    });
+    if (!shut.length || shut.includes('')) continue;
+    const what = seat.bed ? 'bed' : 'chair';
+    lines.push(`the ${what} at ${seat.ax.toFixed(2)}, ${seat.az.toFixed(2)} can't be come to: ${shut.join('; ')}`);
   }
   return lines;
 }

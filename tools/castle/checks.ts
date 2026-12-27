@@ -616,15 +616,16 @@ function walked(room: Room, parts: readonly Part[], place: PlaceId): Checked {
 function lookedOver(room: Room, parts: Part[], place: PlaceId): Checked {
   const inside = place !== 'ward';
   const { group } = room;
+  const waysShut = (wide?: number): string[] => entryCheck(room, wide);
   const found: Checked = {
     walk: [], floor: [0, 0], blind: [],
     faces: faceCheck(parts), glare: glareCheck(group, parts), cloth: PLACES[place].still ? [] : clothCheck(room, parts),
-    seats: [...seatCheck(room.seats, facesOf(parts)).lines, ...entryCheck(room.seats, room.obstacles)],
+    seats: [...seatCheck(room.seats, facesOf(parts)).lines, ...waysShut()],
   };
   const raised = seatCheck(room.seats, facesOf(parts), 0.06);
   if (!raised.felt || raised.lines.length < raised.felt - found.seats.length) found.blind.push('seats');
-  const drawnOut = room.seats.filter(({ entry }) => entry).length;
-  if (entryCheck(room.seats, room.obstacles, 3).length < drawnOut) found.blind.push('ways in to the seats');
+  const comeTo = room.seats.filter(({ entry, bed }) => entry || bed).length;
+  if (waysShut(3).length < comeTo) found.blind.push('ways in to the seats');
   const wall = inside ? 'west' : 'castle wall 2';
   const big = parts.find(({ name, mesh }) => name.includes(wall) && mesh.geometry.type !== '' && !mesh.name)!;
   const twin = new Mesh(big.mesh.geometry, big.mesh.material);

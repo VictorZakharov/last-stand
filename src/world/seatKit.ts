@@ -7,6 +7,9 @@ import type { Obstacle } from '../types';
 import type { OutlineTarget } from '../ui/overlay/outline';
 import { groundHeight } from './ground';
 
+/** how far off a bed's edge he stands to lie down on it (m) */
+export const SLEEPER_FOOT = 0.46;
+
 /** A seat: the line a body sits along (a stone's a point, both ends the same), how far off that line it sits, the
  *  circles that keep bodies off it and what is drawn of it (its top, where a body sits, is met from above); a fire's
  *  (`ground`) is sat round on the floor, facing it. */

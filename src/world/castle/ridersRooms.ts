@@ -84,7 +84,7 @@ export function ridersRoom(yard: Yard, shell: Shell): void {
 }
 
 /** the riders' beds: five along the south wall, four along the wall to their room beside its door, heads to the wall (x) */
-const COTS = { south: [-15.3, -13.45, -11.6, -9.75, -7.75], north: [-15.4, -13.65, -11.9, -10.15] } as const;
+const COTS = { south: [-15.4, -13.38, -11.6, -9.75, -7.75], north: [-15.43, -13.65, -11.9, -10.15] } as const;
 
 /** The nine beds. */
 export function ridersBeds(yard: Yard, shell: Shell): void {
@@ -94,14 +94,15 @@ export function ridersBeds(yard: Yard, shell: Shell): void {
   const bed = (x: number, wall: number, turn: number): void => {
     const number = k++;
     const out = turn === SOUTH ? 1 : -1;
-    stood(yard, "a rider's bed", x, wall + out * 1.06, turn, (node) => cot(node, mats, number % 2 ? 'red' : 'blue', number % 4 === 1));
+    stood(yard, "a rider's bed", x, wall + out * 1.06, turn, (node) => cot(node, mats, number % 2 ? 'red' : 'blue', number === 1));
     stood(yard, "a rider's trunk", x, wall + out * 2.42, turn, (node) => ridersTrunk(node, mats, number));
     hungOn(shell.above.between, "a rider's shield", x, wall, turn, top, mats, (node) => shield(node, mats, 0, 1.92, 0.04, 0.3, (['star', 'bars', 'quarters'] as const)[number % 3]));
-    // (each one's stool at the head, with what was left on it, and a mat to put his feet down on; none by the door)
+    // (each one's stool at the head, with what was left on it, and a mat to put his feet down on; none by the door; the stool
+    // well over to the next bed: beside its own it stood where he comes to lie down, and the bed was shut)
     const by = x + 0.9;
     if (by > (turn === SOUTH ? -10 : east - 0.5)) return;
     passed(yard, "a rider's mat", by + 0.02, wall + out * 1.25, EAST, (node) => rug(node, mats, 0, 0, 1.15, 0.6, number % 2 ? 'indigo' : 'madder'));
-    stood(yard, "a rider's stool", by, wall + out * 0.32, 0, (node) => {
+    stood(yard, "a rider's stool", x + 1.03, wall + out * 0.26, 0, (node) => {
       stool(node, mats, 0, 0);
       if (number % 3 === 0) bookPile(node, mats, 0, 0.46, 0, 1, number + 2);
       else if (number % 3 === 1) vessel(node, CUP, 0.03, 0.46, 0, mats.steel, 12);
