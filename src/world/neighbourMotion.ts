@@ -116,7 +116,7 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   const wave = task === 'wave' && e.partner && e.focus ? pulse(t, 0.12, 0.71, 1.23, 1.94) : 0;
   const point = task === 'point' && e.partner && e.focus ? pulse(t, 0.24, 0.83, 1.12, 1.79) : 0;
   const filling = task === 'fill' ? pulse(t, 0, 1.64, 6.29, 7.97) : 0;
-  const take = task === 'toast' ? smooth((t - 0.28) / 1.23) : task === 'drink' ? smooth((3.36 - t) / 0.81) : 0;
+  const take = task === 'toast' ? smooth((t - 0.28) / 1.23) : task === 'drink' ? smooth((3.23 - t) / 0.79) : 0;
   const unload = task === 'unload' ? smooth((t - 0.21) / 1.49) : task === 'arrange' ? 1 : 0;
   // Bend the knees before lowering the parcel. Early in a squat the knees
   // travel forward much faster than the hips descend.
@@ -266,8 +266,7 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
       cup.visible = t > 1.9;
       // Catch the keeper's eye, nod once, then reach only as the mug arrives.
       pitch = -0.05 + 0.163 * pulse(t, 0.2, 0.58, 0.69, 1.12);
-      wr = smooth((t - 1.97) / 0.9);
-      right.set(-0.219, BAR.top / scale + 0.07, (child ? 0.345 : 0.46) / scale);
+      wr = smooth((t - 1.9) / 0.68);
       break;
     case 'point': {
       wl = leftPoint ? point : 0;
@@ -291,7 +290,7 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
     case 'toast':
     case 'drink': {
       wl = 0;
-      wr = 1;
+      wr = task === 'toast' ? 1 : smooth((4 - t) / 0.615);
       cup.visible = true;
       right.set(-0.219, BAR.top / scale + 0.07, (child ? 0.345 : 0.46) / scale);
       right.lerp(wanted.set(-0.212, 1.19, child ? 0.26 : 0.331), take);
@@ -408,7 +407,7 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   if (!hauling) reach(body, true, body.armL.lerp(left, blend), wl);
   // The handle solver below owns the entire return to rest. Easing an earlier
   // reach away as well accelerated the hand twice at the end of a drink.
-  if (!hauling && task !== 'draw' && task !== 'drink' && task !== 'toast' && task !== 'stir')
+  if (!hauling && task !== 'draw' && task !== 'order' && task !== 'drink' && task !== 'toast' && task !== 'stir')
     reach(body, false, body.armR.lerp(right, blend), wr);
   if (seat) {
     // The folded apron rises above the trouser seam at the top of the thigh.
@@ -576,10 +575,17 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
     cup.rotation.x = -0.386 * tip - 0.345 * swallow;
     const bar = child ? 0.39 : 0.537;
     rim.set(-0.219, BAR.top / scale + 0.07, bar / scale);
-    // Ease the fingers off the stationary handle first. A hard change from a locked
-    // grip to a half-retracted wrist used to jump the hand across the counter in one frame.
-    const contact = task === 'order' ? smooth((t - 2.53) / 0.47) : task === 'toast' ? 1 : smooth((4 - t) / 0.64);
+    // Come up on the near side, then over the counter. Keep the fingers
+    // above its lip on the way back until the wrist can drop safely.
+    const contact = task === 'order' ? smooth((t - 2.46) / 0.54) : task === 'toast' ? 1 : smooth((3.58 - t) / 0.35);
+    if (contact < 1) {
+      // Follow a path in space from the relaxed wrist. Blending the elbow
+      // first sent a child's hand outward through the front of the bar.
+      root.worldToLocal(j.handR.getWorldPosition(right));
+      right.lerp(goal.set(-0.319, BAR.top / scale + 0.167, (child ? 0.071 : 0.206) / scale), wr);
+    }
     if (!contact) {
+      reach(body, false, right, smooth(wr / 0.14));
       cup.position.copy(rim);
     } else {
       // The contact point is the near lip of the vessel, with the handle to the right of the nose.
@@ -601,7 +607,9 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
       knuckles.set(-0.35 - tip * 0.61, -0.52, -1 + tip * 1.27).transformDirection(root.matrixWorld);
       fingersAt(body.right, contact, true);
       root.localToWorld(wrist.copy(rim)).sub(fistReach(body.right, dir, knuckles, 0.008, wanted));
-      reach(body, false, root.worldToLocal(wrist), contact, 0.012);
+      root.worldToLocal(wrist);
+      if (contact < 1) wrist.lerp(right, 1 - contact);
+      reach(body, false, wrist, 1, 0.012);
       const grasp = grip(body, false, dir, 0.008, rim, 0, knuckles);
       fingersAt(body.right, contact, false);
       cup.position.copy(take ? grasp : rim);

@@ -21,6 +21,9 @@ export async function checkGrips(scene: World) {
     const last = [new Vec3(), new Vec3()], point = new Vec3(), origin = new Vec3();
     let jump = 0, worst = '', pencil = 0, slide = 0, previous = 0, mouth = 0, radius = 0, paper = 0;
     const grips = new Map<string, number>();
+    const digits = [...body.right.f, body.right.thumb];
+    const edge = BAR.x - BAR.half - (j.root.scale.x < 0.8 ? 3.22 : 3.07);
+    let counter = 0, counterAt = '';
     // Time the same animation code separately from setup, drawing and contact checks.
     let elapsed = 0, frames = 0;
     for (const [i, [task, seconds, cut]] of clips.entries()) {
@@ -44,12 +47,19 @@ export async function checkGrips(scene: World) {
           body.left.vis.localToWorld(fistAxisLocal(body.left, 0.017, point));
           gap('pail', point.distanceTo(body.pail.getWorldPosition(origin)));
         }
-        if (task === 'toast' || task === 'drink' && at < 3.36) {
+        if (task === 'order' || task === 'toast' || task === 'drink') {
+          for (const d of digits) for (let n = 0; n <= 3; n++) {
+            const bone = d.j[Math.min(n, 2)];
+            j.root.worldToLocal(bone.localToWorld(point.set(0, n === 3 ? -d.len[2] : 0, 0))).multiplyScalar(j.root.scale.x);
+            const depth = Math.min(point.z - edge, BAR.top - point.y) + d.r * body.right.vis.scale.x * j.root.scale.x;
+            if (depth > counter) { counter = depth; counterAt = task + '@' + at.toFixed(2); }
+          }
+        }
+        if (task === 'toast' || task === 'drink' && at <= 3.23) {
           if (!body.cup.visible) throw new Error(id + ' missing mug');
           body.right.vis.localToWorld(fistAxisLocal(body.right, 0.008, point));
           gap('mug', point.distanceTo(body.cup.getWorldPosition(origin)));
           // Test the outer foot on the counter side as well as the hand.
-          const edge = BAR.x - BAR.half - (j.root.scale.x < 0.8 ? 3.22 : 3.07);
           j.root.worldToLocal(body.cup.localToWorld(point.set(0.108, -0.07, 0.059))).multiplyScalar(j.root.scale.x);
           if (point.z > edge && point.y < BAR.top - 0.001) failures.push(id + ' mug inside counter');
         }
@@ -129,6 +139,7 @@ export async function checkGrips(scene: World) {
     rows.push(id + ' mm ' + [...grips].map(([key, value]) => key + ' ' + metric(value)).join(', ') +
       ', note ' + metric(paper) + ', tip ' + metric(pencil) + ', lip ' + metric(mouth) + ', stir radius ' + metric(radius) +
       ', parcel step ' + metric(slide) + ', wrist ' + metric(jump) + ' ' + worst);
+    if (counter > 0) failures.push(id + ' fingers through counter ' + metric(counter) + ' mm ' + counterAt);
     if (jump > 0.055 || !(paper < 0.003) || pencil > 0.003 || mouth > 0.003 || radius >= 0.114 || slide > 0.025 ||
       [...grips.values()].some(d => !(d < 0.003))) failures.push(id);
     total += frames + 15 * 60;
