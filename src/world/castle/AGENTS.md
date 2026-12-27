@@ -118,6 +118,10 @@ match that level of detail here"). What each rule below was learned from is a pi
   hedge is a mesh with its leaves' picture on it and a fringe of real leaves at its edges. Thin leaves alone read as wire.
   Flowers are in patches of 13 m, each an instanced mesh, so the ward's side of the wall draws none of them. Each kind has
   a shape for afar (`userData.afar`), fewer and wider petals, which the ladder (`roomLadder.ts`) swaps in.
+- `bread.ts` follows the changing ellipsoid under the baker's hands. Only the keep has this bench.
+  Both fists follow the same eased roller. Easing each wrist again in `folk.ts` left them 11 mm behind.
+  Store the pin on the front hooks. On top of the bench it intersected both wrists as the baker kneaded,
+  and at the far edge he couldn't reach it. Finish putting it away before leaving at half past nine.
 - `breadOven.ts`, `kitchenYard.ts`, `forge.ts`, `smithy.ts`, `hearths.ts`: a fire's flames are kept under what's over it
   (`buildFire`'s `clearance`), and its own coals inside its bowl's width. Coals are `coalBed` or `bowlOfCoals`, not
   balls. A flue in the wall's own stone reads as a hole: it's another stone or it's capped. What's smoothed on by hand is one

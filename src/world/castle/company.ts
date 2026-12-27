@@ -197,7 +197,8 @@ class Walker {
         [at.x, at.z] = LANDING.at;
       } else if (speaks) FOLK_THERE.add(this.id as CastleSpeaker);
     }
-    if (this.shift !== next && !talked && !this.passage && !this.linen?.occupied && !this.linen?.recovering) {
+    const handsFull = this.linen?.occupied || this.linen?.recovering || this.bread?.occupied;
+    if (this.shift !== next && !talked && !this.passage && !handsFull) {
       if (door && this.asleep) {
         if (Math.hypot(heroAt.x - LANDING.at[0], heroAt.z - LANDING.at[1]) < HERO.stops) return;
         this.passage = door.admit(LANDING, true);

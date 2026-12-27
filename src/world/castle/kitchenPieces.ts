@@ -13,6 +13,18 @@ import { basket, bent, BOWL, chain, jug, vessel } from './wares';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 
+/** Two iron hooks screwed under the front lip, clear of both grips on the roller. */
+export function rollerHooks(table: Node, mats: CastleMats, at: Vec3): void {
+  for (const side of [-1, 1]) {
+    const x = at.x + side * 0.108;
+    const mount = framed(table, x, at.y, at.z);
+    board(mount, 0.047, 0.014, 0.09, 0, 0.081, 0.121, mats.iron);
+    bent(mount, [V(0, 0.078, 0.12), V(0, 0.055, 0.064), V(0, -0.026, 0.048),
+      V(0, -0.051, 0), V(0, -0.032, -0.044), V(0, -0.009, -0.055)], 0.009, mats.iron, 14, 7);
+    add(mount, shapes.sphere(0.011, 7, 4), mats.copper, 0, -0.009, -0.055);
+  }
+}
+
 /** A working bench: a thick top of five planks clamped at its ends, drawers under it (to +z), turned legs and a slatted shelf. */
 export function workbench(node: Node, mats: CastleMats, wide: number, deep: number, high: number, drawers = 3): void {
   const each = (deep - 0.02) / 5;

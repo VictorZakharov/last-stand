@@ -38,6 +38,8 @@ export interface Doing {
   /** where each wrist is wanted, if anywhere, and how much of the reach is its own pose's (0 to 1) */
   left: Vec3 | null;
   right: Vec3 | null;
+  /** Both hands already follow the same eased handle. Do not ease them a second time. */
+  gripped?: boolean;
   /** where it looks (the ward's frame), if anywhere */
   look: Vec3 | null;
 }
@@ -111,6 +113,7 @@ export function* folkSteps(id: CastleSpeaker | Livery, practiceColour?: number, 
   const worn = fist ? gloved : skin;
   const L = buildHand(j.handL, 1, worn, worn, size, worn), R = buildHand(j.handR, -1, skin, skin, size, skin);
   if (id === 'guard') L.vis.name = 'signal hand';
+  if (id === 'cook' && import.meta.env.DEV) j.root.userData.bakerHands = [L, R];
   if ((id === 'housekeeper' || id === 'cook') && import.meta.env.DEV) {
     for (const [name, finger] of [['left middle', L.f[1]], ['right middle', R.f[1]],
       ['left index', L.f[0]], ['left thumb', L.thumb]] as const) {
@@ -158,9 +161,9 @@ function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boo
   const phase = (j.root.scale.x * 313 + post * 2.4) % TAU;
 
   /** the arm of `side` eased to its wrist at `target` (the body's frame), or back to its own swing */
-  function arm(side: 'L' | 'R', target: Vec3 | null, dt: number): void {
+  function arm(side: 'L' | 'R', target: Vec3 | null, dt: number, gripped?: boolean): void {
     if (target) {
-      if (reach[side] < 0.002) last[side].copy(target);
+      if (gripped || reach[side] < 0.002) last[side].copy(target);
       else last[side].lerp(target, 1 - Math.exp(-dt * 48));
     }
     reach[side] = damp(reach[side], target ? 1 : 0, 9, dt);
@@ -254,8 +257,8 @@ function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boo
       gait.standOrWalk(gait.stands(doing.speed));
       gait.plant(dt, doing.goal);
     }
-    arm('L', doing.left, dt);
-    arm('R', doing.right, dt);
+    arm('L', doing.left, dt, doing.gripped);
+    arm('R', doing.right, dt, doing.gripped);
   }
   return { root: j.root, j, head, hands, gait, pose };
 }

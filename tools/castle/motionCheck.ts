@@ -504,7 +504,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
         pen.localToWorld(point.set(0, 0.16, 0));
         dip = Math.min(dip, point.distanceTo(target.set(11.77, 0.963, 6.69)));
       }
-      if (roller!.visible) {
+      if (action === 'roll' && roller!.visible) {
         rolled++;
         record('roller height', roller!.getWorldPosition(point).y);
       }
@@ -582,7 +582,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
     measured.push('Closest dip to ink ' + dip.toFixed(3) + ' m');
     if (!(dip < 0.012)) faults.push('Missed inkwell');
     if (rolled < 20) faults.push('Roller missing');
-    range('roller height', 0.97, 1.16);
+    range('roller height', 0.739, 1.16, 0.32);
   } else {
     grooming!.check(measured, faults);
     measured.push('Blade above shield plane ' + nearest.toFixed(3) + ' m, ' + atStrike);
@@ -610,6 +610,14 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   if (!inside && contacts.size !== 10) faults.push('Only ' + contacts.size + ' distinct strikes reached a shield');
   measured.push(`${tasks.size} people, ${unique.size} tasks over ${ROUND} s, ${contacts.size} sparring contacts`);
   for (const node of watch) delete node.userData.rehearse;
+  if (inside) {
+    // Catch the baker at closing time while he still has both hands on the roller.
+    for (let n = 0; n < 240 && !(work.userData.action === 'roll' && work.userData.phase > 0.3 && work.userData.phase < 0.6); n++) run(0.25);
+    if (work.userData.action !== 'roll' || roller!.position.y < 1) faults.push('Missed final roll');
+    holdHour(21.51);
+    for (let n = 0; n < 180; n++) run(STEP);
+    if (Math.abs(roller!.position.y - 0.74) > 0.001 || work.userData.action === 'roll') faults.push('Roller abandoned at closing time');
+  }
   shifts(room, inside, speakers, faults, measured);
   return { measured, faults };
 }

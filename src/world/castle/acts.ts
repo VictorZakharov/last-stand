@@ -4,7 +4,7 @@ import type { CastleSpeaker, Deed, Livery } from '../../data/castle';
 import { KEEP_PLACES, SERVING_CUP } from '../../data/castleKeep';
 import { Mat4, mergeGeometries, Mesh, Node, Outline, Quat, Vec3, type Geometry, type Material } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { fistAxisLocal, hold, poseHand, seat, seatHeld, type Hand } from '../../entities/models/hands';
+import { hold, poseHand, seat, seatHeld, type Hand } from '../../entities/models/hands';
 import { updateJoints } from '../../entities/models/rig';
 import { damp, TAU } from '../../util';
 import { turningLeaf } from './bound';
@@ -475,11 +475,9 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     ladle.name = 'cook ladle';
     put(ladle, shapes.cylinder(0.011, 0.013, 0.71, 8), mats.planks, 0, 0.26, 0);
     put(ladle, shapes.sphere(0.05, 12, 8), mats.planks, 0, 0.61, 0).scale.y = 0.6;
-    const rolling = inside ? rollingPin(body, mats) : undefined;
     const stir = guide(body, hands.R, ladle, 0.013);
     let working = 0;
     return (_t, _speed, deed, dt, { action, u }) => {
-      rolling?.(action === 'roll', u);
       const skim = action === 'sample' ? Math.sin(Math.PI * u) : 0;
       ladle.visible = deed === 'stir' || action === 'sample';
       working = damp(working, ladle.visible ? 1 : 0, 9, dt);
@@ -593,33 +591,22 @@ function keyRing(body: Body, mats: CastleMats, gate: boolean): Carry {
 
 // Both thumbs point inwards. Reach and grip use the same axis and palm roll.
 export const ROLLER = {
-  L: V(-1, 0, 0), R: V(1, 0, 0), wrist: V(0, 0.54, -1),
-  grip: 0.015, barrel: 0.042, stroke: (u: number) => 0.078 * Math.sin(u * TAU * 2),
+  L: V(-1, 0, 0), R: V(1, 0, 0),
+  grip: 0.015, barrel: 0.042,
 };
 
-/** A maple roller. Each hand closes around its own end, then the axle is fitted
- *  through the two grips. The barrel turns by the distance rolled on the board. */
-function rollingPin(body: Body, mats: CastleMats) {
+/** The maple roller belongs to the bench, even when the baker leaves the kitchen. */
+export function rollingPin(table: Node, mats: CastleMats, top: number): Node {
   const axle = new Node();
   axle.name = 'rolling pin';
-  body.root.add(axle);
-  const { grip, barrel, wrist } = ROLLER;
+  table.add(axle);
+  const { grip, barrel } = ROLLER;
+  axle.position.set(0, top - 0.18, -0.584);
+  axle.rotation.z = -Math.PI / 2;
   put(axle, shapes.cylinder(grip, grip, 0.51, 10), mats.planks);
   const drum = put(axle, shapes.cylinder(barrel, barrel, 0.304, 16), mats.timber);
+  drum.name = 'maple barrel';
   for (const side of [-1, 1]) put(axle, shapes.cylinder(0.034, 0.034, 0.01, 12), mats.gold, 0, side * 0.153);
   fittings(axle);
-  const left = new Vec3(), right = new Vec3(), axis = V(1, 0, 0), up = V(0, 1, 0);
-  return (rolling: boolean, phase: number) => {
-    axle.visible = rolling;
-    if (!rolling) return;
-    for (const hand of [body.hands.L, body.hands.R]) {
-      hold(hand, hand.s > 0 ? ROLLER.L : ROLLER.R, grip, wrist);
-      const at = hand.s > 0 ? left : right;
-      body.root.worldToLocal(hand.vis.localToWorld(fistAxisLocal(hand, grip, at)));
-    }
-    axis.subVectors(left, right).normalize();
-    axle.position.lerpVectors(left, right, 0.5);
-    axle.quaternion.setFromUnitVectors(up, axis);
-    drum.rotation.y = ROLLER.stroke(phase) / (barrel * body.root.scale.x);
-  };
+  return axle;
 }

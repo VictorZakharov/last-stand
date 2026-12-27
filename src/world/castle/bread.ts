@@ -1,46 +1,78 @@
 // The dough sinks and spreads under load. Set the wrists from the resulting surface.
 import { Vec3, type Node } from '../../engine/api/index.ts';
-import { fistReach } from '../../entities/models/hands';
-import { damp, TAU } from '../../util';
+import { fistReach, hold, loosen } from '../../entities/models/hands';
+import { clamp, damp, smooth, TAU } from '../../util';
 import { doughPress, ROLLER } from './acts';
 import type { Body, Doing } from './folk';
 import { restOn } from './handwork';
 import type { Routine } from './routine';
 
 const contact = () => ({ at: new Vec3(), normal: new Vec3(), forward: new Vec3(), wrist: new Vec3() });
+const ease = (u: number) => smooth(clamp(u, 0, 1));
+const stroke = (u: number) => clamp((u - 0.15) / 0.7, 0, 1);
+const sides = ['L', 'R'] as const;
 
 export class Bread {
   private readonly L = contact();
   private readonly R = contact();
   private readonly centre = new Vec3();
+  private readonly towards = new Vec3();
+  private readonly roller: Node;
+  private readonly barrel: Node;
+  private readonly rest: Vec3;
+  private amount = 0;
 
-  constructor(private readonly dough: Node) {}
+  get occupied(): boolean { return this.amount > 0; }
+
+  constructor(private readonly dough: Node) {
+    this.roller = dough.parent!.getObjectByName('rolling pin')!;
+    this.barrel = this.roller.getObjectByName('maple barrel')!;
+    this.rest = this.roller.position.clone();
+  }
 
   reach(body: Body, { action, elapsed, u }: Routine, doing: Doing, dt: number): boolean {
     const push = action === 'knead' ? doughPress(elapsed)
       : action === 'press' ? Math.min(1, Math.sin(Math.PI * u) * 2)
-      : action === 'roll' ? 0.6 * Math.cos(u * TAU * 2) ** 2 : 0;
+      : action === 'roll' ? 0.6 * Math.sin(stroke(u) * TAU * 2) ** 2 : 0;
     const { dough, centre, L, R } = this;
     const height = damp(dough.scale.y, 0.5 - 0.13 * push, 16, dt);
     const spread = Math.sqrt(0.5 / height);
     dough.scale.set(1.15 * spread, height, 0.95 * spread);
     dough.position.y = 0.92 + height * 0.06;
-    if (action !== 'knead' && action !== 'press' && action !== 'roll') return false;
+    this.amount = action === 'roll' ? 1 : action === 'flour' ? ease((u - 0.8) / 0.18)
+      : action === 'pin' ? ease((0.18 - u) / 0.16) : 0;
+    doing.gripped = this.amount === 1;
+    if (action !== 'knead' && action !== 'press' && !this.amount) return false;
     dough.getWorldPosition(centre);
     doing.look = centre;
-    if (action === 'roll') {
-      const z = ROLLER.stroke(u);
-      const y = height * Math.sqrt(0.17 ** 2 - (z / dough.scale.z) ** 2) + ROLLER.barrel * body.root.scale.x - 0.004;
-      for (const side of ['L', 'R'] as const) {
+    if (this.amount) {
+      const { roller, rest, amount } = this;
+      const rolling = action === 'roll';
+      const step = rolling ? Math.min(u, 1 - u) : 0;
+      const z = -0.073 * Math.cos(stroke(u) * TAU * 2);
+      const y = height * Math.sqrt(0.17 ** 2 - (z / dough.scale.z) ** 2) + ROLLER.barrel - 0.004;
+      // Raise the barrel out of its hooks before bringing it over the edge of the bench.
+      const lift = ease(step / 0.109), over = ease((step - 0.062) / 0.088);
+      this.towards.set(0, 1.4 - 0.86 * lift, -1);
+      roller.position.copy(rest);
+      roller.position.z += (dough.position.z + z - rest.z) * over;
+      roller.position.y += (dough.position.y + y - rest.y + 0.052 * ease((0.15 - step) / 0.064)) * lift;
+      this.barrel.rotation.y = rolling ? (z + 0.073) / ROLLER.barrel : 0;
+      roller.getWorldPosition(centre);
+      for (const side of sides) {
         const pad = this[side];
-        fistReach(body.hands[side], ROLLER[side], ROLLER.wrist, ROLLER.grip, pad.forward);
-        pad.wrist.set((side === 'L' ? 1 : -1) * 0.205 * body.root.scale.x, y, z).add(centre).sub(pad.forward);
+        fistReach(body.hands[side], ROLLER[side], this.towards, ROLLER.grip / body.root.scale.x, pad.forward);
+        pad.wrist.set(side === 'L' ? 0.205 : -0.205, 0, 0).add(centre).sub(pad.forward);
         body.root.worldToLocal(pad.wrist);
+        const from = side === 'L' ? doing.left : doing.right;
+        if (from && amount < 1) pad.wrist.lerp(from, 1 - amount).y += 0.094 * Math.sin(Math.PI * amount);
       }
-      doing.lean = 0.36 + z;
+      doing.turn *= 1 - amount;
+      doing.lean = rolling ? 0.61 - 0.12 * lift + 0.065 * over * (z + 0.073) / 0.146
+        : doing.lean + (0.61 - doing.lean) * amount;
       doing.left = L.wrist;
       doing.right = R.wrist;
-      return false; // The axle closes both fists after the arm solve.
+      return true;
     }
     const press = action === 'press';
     const scale = body.root.scale.x * body.hands.L.vis.scale.x;
@@ -53,7 +85,7 @@ export class Bread {
       pad.at.set(side * x, y, z).add(centre);
       pad.normal.set(side * x / (a * a), y / (b * b), z / (c * c)).normalize();
       pad.forward.set(0, -pad.normal.z, pad.normal.y).normalize();
-      pad.wrist.copy(pad.at).addScaledVector(pad.forward, -0.175 * scale).addScaledVector(pad.normal, 0.042 * scale);
+      pad.wrist.copy(pad.at).addScaledVector(pad.forward, -0.175 * scale).addScaledVector(pad.normal, 0.026 * scale);
       body.root.worldToLocal(pad.wrist);
     }
     doing.lean = 0.26 + 0.11 * push;
@@ -63,6 +95,14 @@ export class Bread {
   }
 
   hands(body: Body): void {
+    if (this.amount) {
+      for (const side of sides) {
+        const hand = body.hands[side];
+        hold(hand, ROLLER[side], ROLLER.grip / body.root.scale.x, this.towards);
+        loosen(hand, 1 - this.amount);
+      }
+      return;
+    }
     restOn(body.hands.L, this.L.forward, this.L);
     restOn(body.hands.R, this.R.forward, this.R);
   }

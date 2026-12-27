@@ -11,6 +11,9 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
 - `blade.ts` clips the blade centre and four long edges to the shield rim. A tip outside the rim says
   nothing about the rest of the blade. Measure the spear foot from the guard's world origin, which
   already includes the gallery height. Subtracting that floor again read a planted spear as 4.5 m low.
+- `bread.ts` measures the middle fingertips and barrel against the moving loaf. Follow the handle through
+  both closed fists on the way up and down and check the resting barrel against the wrists on the walk back.
+  A height range alone passed a roller tilted by fifteen degrees and fingers 86 mm into the dough.
 - `gestures.ts` checks the guard's elbow and seven points down the forearm against a padded chest ellipse.
   Also check mail topology. A 720×450 view hid a missing elbow that showed at 480×300.
 - `grooming.ts` follows both stalls, using the real Company and horse update order. Check the interval after
