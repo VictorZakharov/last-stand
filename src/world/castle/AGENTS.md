@@ -194,9 +194,9 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `galleryService.ts` keeps the jug under the upper floor while the page walks his round. Close the hand
   from above the shelf, lift clear of the newel's cap, then extend the arm. The landing needs the shelf's
   collision on the upper floor only. The server downstairs still carries his own jug and napkin.
-  After the jug goes down he shades his eyes and checks both hall tables. The brow solver already lifts
-  the wrist. Start low and forward, let the arm settle before walking, and listen with a head turn.
-  Raising the hand twice drove it into his face and left a 17 cm jump into the next walk.
+  After the jug goes down he scans for a refill and checks both hall tables. Use a head turn for
+  looking or listening indoors. Leave shading the eyes to the outdoor watch and falconer. A hand
+  held up at the ear until he walked away left a 17 cm jump into the next walk.
 - `garden.ts`, `greenery.ts`, `butterflies.ts`: the royal garden east of the ward, through the postern (from the owner: "we need
   a royal garden, butterflies, gardener etc, make it fancy... yard is fine, just expand the area around the castle"). Its
   flowers are an instanced mesh a kind, its leaves laid into plain ones (`Planting`), its hedges one mesh. A place has ten lights and the ward has

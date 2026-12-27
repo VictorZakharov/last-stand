@@ -8,7 +8,7 @@ export type Action = 'write' | 'dip' | 'read' | 'trace' | 'turnPage' | 'dust' | 
   | 'hammer' | 'tongs' | 'temper' | 'weigh' | 'groom' | 'pat' | 'bridle' | 'feed' | 'brush' | 'whistle' | 'lure'
   | 'glove' | 'falcon' | 'prune' | 'snip' | 'level' | 'clean' | 'knot' | 'polish' | 'sight' | 'test' | 'hone'
   | 'fold' | 'press' | 'smooth' | 'pin' | 'stir' | 'season' | 'sample' | 'fan' | 'knead' | 'roll' | 'flour'
-  | 'serve' | 'wipe' | 'toast' | 'survey' | 'balance' | 'lift' | 'lower' | 'tip' | 'checkRope' | 'rest';
+  | 'serve' | 'wipe' | 'toast' | 'scan' | 'survey' | 'balance' | 'lift' | 'lower' | 'tip' | 'checkRope' | 'rest';
 export type Job = readonly [name: string, action: Action, reach: number, gesture: Gesture, seconds?: number];
 type Schedule = readonly (readonly Job[])[];
 type Role = CastleSpeaker | Exclude<Livery, 'guard' | 'recruit'> | 'baker' | 'valet';
@@ -59,7 +59,7 @@ const chronicler: Schedule = [
     ['Flatten the crease', 'smooth', 0.18, ['lift', 'downR', 'spread', 'press', 'downL']],
     ['Trace a family line', 'trace', -0.14, ['peer', 'left', 'tuck', 'downR', 'right']],
     ['Open a new folio', 'turnPage', 0.17, ['cockR', 'right', 'lift', 'followL', 'press']]],
-  [['Check the window light', 'shade', 0.13, ['rise', 'highL', 'cockL', 'left', 'highR']],
+  [['Check the window light', 'scan', 0.23, ['rise', 'highL', 'cockL', 'left', 'highR']],
     ['Examine the pen nib', 'inspect', -0.12, ['pullR', 'tuck', 'cockR', 'peer', 'cockL']]],
   [['Measure a spine', 'measure', 0.18, ['right', 'close', 'spread', 'left', 'nod']],
     ['Reach for the upper volume', 'shelve', 0.3, ['highL', 'reachL', 'lift', 'pullL', 'downR']]],
@@ -187,11 +187,11 @@ const valet: Schedule = [
   [['Check the riders’ blankets', 'inspect', -0.27, ['downL', 'spread', 'right', 'close', 'nod']],
     ['Dust the long room ledge', 'dust', -0.25, ['left', 'reachR', 'followR', 'pullR', 'nod']],
     ['Count the empty beds', 'point', -0.45, ['right', 'reachR', 'left', 'reachR', 'highR']],
-    ['Inspect the candle line', 'shade', -0.08, ['highR', 'cockL', 'rise', 'right', 'peer']]],
+    ['Inspect the candle line', 'scan', 0.08, ['highR', 'cockL', 'rise', 'right', 'peer']]],
   [['Hail the stair guard', 'wave', -0.35, ['rise', 'highR', 'right', 'followL', 'cockR']],
     ['Hear the hall bell', 'listen', -0.19, ['highL', 'cockR', 'peer', 'nod', 'left']]],
   [['Raise the jug to the hall', 'toast', 0.35, ['pullL', 'lift', 'highL', 'highL', 'bow']],
-    ['Watch for a refill signal', 'shade', -0.19, ['right', 'highR', 'cockR', 'left', 'highL']],
+    ['Watch for a refill signal', 'scan', -0.52, ['right', 'peer', 'cockR', 'left', 'nod']],
     ['Check both tables below', 'survey', -0.23, ['peer', 'left', 'nod', 'right', 'rise']]],
   [['Bow at the landing', 'salute', -0.23, ['tuck', 'bow', 'bow', 'nod', 'rise']]],
 ];

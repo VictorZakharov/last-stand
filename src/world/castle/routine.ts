@@ -133,7 +133,7 @@ export class Routine {
   // The gallery page leaves the jug on its shelf. Let the spare arm hang and
   // finish each greeting before taking the next step down the gallery.
   private gallery(action: Action, doing: Doing): void {
-    if (action === 'toast') return;
+    if (action === 'toast' || action === 'scan') return;
     doing.left = null;
     const u = this.u, lift = smooth(Math.min(u, 1 - u) / 0.31);
     const hand = this.r;
@@ -167,13 +167,6 @@ export class Routine {
       hand.set(-0.32 + 0.055 * Math.sin(TAU * u), 1.328, 0.48);
       this.gaze.set(-1.2, 1.43, 3);
       doing.turn *= 0.52;
-    }
-    if (action === 'shade') {
-      this.brow = lift;
-      // The arm solver blends this low mark to the temple. Keep the elbow
-      // forward through the middle of that arc, without lifting twice.
-      hand.set(-0.29, 1.02, 0.45);
-      this.gaze.y = 1.4;
     }
     hand.lerp(this.l.set(-0.244, 0.99, 0.132), 1 - lift);
     doing.right = hand;
@@ -265,6 +258,14 @@ export class Routine {
         break;
       case 'listen':
         hand.set(a, 1.61, 0.066); doing.turn = -a; doing.lean = 0.12 * arc; this.gaze.set(1.2, 1.56, 3); break;
+      case 'scan':
+        // Indoors, take in the room with a turn of the head. The scribe's
+        // pen hand is still handled by the register on the walk to the window.
+        doing.left = doing.right = null;
+        doing.turn = -0.19 * wave;
+        doing.lean = (a < 0 ? 0.16 : 0.045) * arc;
+        this.gaze.set(-1.9 * Math.sin(TAU * p * 0.85), 1.52 + a * 3, 3);
+        break;
       case 'point': case 'halt': case 'beckon': case 'wave':
         hand.set(a, 1.16 + arc * 0.3, 0.35 + (action === 'halt' ? 0.16 : 0.04) * hold);
         if (action === 'wave') { hand.x += 0.19 * beat; hand.y += 0.14; }
