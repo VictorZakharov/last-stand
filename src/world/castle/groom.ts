@@ -52,6 +52,25 @@ export function beltTools(body: Body, brush: Node, pad: Node, routine: Routine):
   stow(body, pad, true, routine.action === 'brush' ? t : 0);
 }
 
+/** Lift the working face into view and roll it a little to look along both edges. */
+export function inspectBrush(body: Body, phase: number, doing: Doing): void {
+  const roll = Math.sin(phase * Math.PI * 2);
+  const lift = Math.sin(phase * Math.PI);
+  body.root.localToWorld(contact.set(-0.16 + 0.055 * lift, 1.01 + 0.36 * lift, 0.24 + 0.16 * lift));
+  normal.copy(contact).sub(body.j.head.localToWorld(target.set(0, 0.09, 0.085))).normalize();
+  // +Y on the hand runs back towards the elbow. Point the thumb out so the forearm
+  // comes up from below the handle and leaves the brush in view.
+  axis.set(-1, 0.44, 0).transformDirection(body.root.matrixWorld);
+  across.crossVectors(normal, axis).normalize();
+  axis.crossVectors(across, normal);
+  normal.addScaledVector(across, 0.32 * roll).normalize();
+  across.crossVectors(normal, axis);
+  up.copy(across);
+  fistReach(body.hands.R, axis, up, grip, reach);
+  doing.right = body.root.worldToLocal(target.copy(contact).sub(reach));
+  doing.look = contact;
+}
+
 /** Hold the pad flat on the open left palm. Both wrists follow the same work surface. */
 export function padReach(body: Body, phase: number, doing: Doing): void {
   const scale = body.root.scale.x;

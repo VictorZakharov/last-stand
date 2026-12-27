@@ -466,14 +466,12 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     fittings(morsel);
     const pad = put(j.handL, shapes.roundedBox(0.119, 0.132, 0.033, 2, 0.01), mats.leather, 0, -0.084, -0.038);
     pad.name = 'grooming pad';
-    const comb = guide(body, hands.R, brush, 0.016);
     return (_t, _speed, _deed, _dt, routine) => {
       const { action, u } = routine;
       morsel.visible = action === 'feed' && u < 0.74;
       if (morsel.visible) morsel.scale.setScalar(Math.min(1, (0.74 - u) * 5));
       if (action === 'brush') padGrip(hands.L, pad);
-      if (action === 'groom' || action === 'brush') brushGrip(hands.R, brush);
-      else if (action === 'inspect') comb(0.56, 1, -0.2);
+      if (action === 'groom' || action === 'brush' || action === 'inspect') brushGrip(hands.R, brush);
       beltTools(body, brush, pad, routine);
     };
   } else if (id === 'cook') {

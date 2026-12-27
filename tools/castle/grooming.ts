@@ -31,6 +31,9 @@ export class Grooming {
   private readonly brush: Node;
   private readonly pad: Node;
   private readonly cleaning: number[][] = [];
+  private readonly inspection: number[] = [];
+  private clearance = Infinity;
+  private readonly head: Node;
   private readonly oats: Node;
   private readonly visits = new Map<Node, number[][]>();
   private readonly feed: number[] = [];
@@ -65,6 +68,7 @@ export class Grooming {
     this.old = group.getObjectByName('horse Old Pepper')!.getObjectByName('horse head')!;
     this.sorrel = group.getObjectByName('horse Sorrel')!.getObjectByName('horse head')!;
     this.groom = group.getObjectByName('castle stablehand')!;
+    this.head = this.groom.getObjectByName('head pivot')!;
     this.brush = this.groom.getObjectByName('grooming brush')!;
     this.pad = this.groom.getObjectByName('grooming pad')!;
     this.oats = this.groom.getObjectByName('oats')!;
@@ -73,6 +77,13 @@ export class Grooming {
 
   sample(): void {
     const { action, phase } = this.groom.userData;
+    if (action === 'inspect' && phase >= 0.34 && phase <= 0.66) {
+      const eye = this.brush.worldToLocal(this.head.localToWorld(this.point.set(0, 0.09, 0.085)));
+      eye.z -= 0.06;
+      this.inspection.push(eye.normalize().z);
+      const height = this.brush.getWorldPosition(this.point).y;
+      this.clearance = Math.min(this.clearance, height - this.brush.parent!.getWorldPosition(this.point).y);
+    }
     if (action === 'brush' && phase >= 0.18 && phase <= 0.82) {
       if (!this.brush.visible || !this.pad.visible) throw new Error('Missing cleaning tools');
       const middle = this.pad.worldToLocal(this.brush.localToWorld(this.point.set(0, 0, 0.06)));
@@ -100,6 +111,11 @@ export class Grooming {
       && rows.every(z => Math.abs(z + 0.0165) < 0.01));
     measured.push('Leather pad contact ' + contacts.length + '/' + sweep.length + ', sweep ' + width.toFixed(3) + ' m');
     if (sweep.length < 60 || contacts.length !== sweep.length || width < 0.075) faults.push('Brush off pad');
+    const facing = Math.min(...this.inspection);
+    measured.push(`Bristles facing Tobin during inspection, minimum cosine ${facing.toFixed(3)} over ${this.inspection.length} samples`);
+    if (this.inspection.length < 26 || !(facing > 0.8)) faults.push('Inspecting the back of the brush');
+    measured.push(`Brush above wrist by at least ${this.clearance.toFixed(3)} m during inspection`);
+    if (!(this.clearance > 0.015)) faults.push('Wrist over the brush during inspection');
     for (const [head, samples] of this.visits) {
       const name = head === this.old ? 'Old Pepper' : 'Sorrel';
       const gaps = samples.flatMap(row => row.slice(0, 3));
