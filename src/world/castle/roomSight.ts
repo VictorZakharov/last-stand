@@ -68,6 +68,17 @@ function behindGallery(box: Box3, side: -1 | 1, eye: Vec3): boolean {
   return eye.y < UPPER.top ? box.max.y < height - SPARE : box.min.y > height + SPARE;
 }
 
+/** The rooms the camera's frame begins in, over a wall the eye stands close by: its near plane cuts that wall away at the frame's
+ *  edge, and what's behind it shows there. */
+function pastTheWall(plan: FloorPlan, camera: Camera, at: string): string[] {
+  const { elements } = camera.projectionMatrix;
+  const reach = (camera as { near?: number }).near! * Math.hypot(1, 1 / elements[0], 1 / elements[5]);
+  const up = !!plan.through && _eye.y > UPPER.top;
+  return plan.rooms.filter((room) => room.id !== at && (room.up === up || room.id === plan.through) && Math.hypot(
+    Math.max(room.west - _eye.x, 0, _eye.x - room.east), Math.max(room.north - _eye.z, 0, _eye.z - room.south),
+  ) < reach).map(({ id }) => id);
+}
+
 const _eye = new Vec3(), _view = new Mat4(), _frustum = new Frustum(), _opening = new Box3();
 
 /** Whether `camera` has any of `opening` in its view. */
@@ -111,7 +122,7 @@ export function cullRooms(plan: FloorPlan, keep: Node, gathered: readonly Gather
     const at = eyeAt(plan, _eye);
     if (!at) return showHidden;
     _frustum.setFromProjectionMatrix(_view.copy(camera.matrixWorld).invert().premultiply(camera.projectionMatrix));
-    const open = opened();
+    const open = [...opened(), ...pastTheWall(plan, camera, at)];
     for (const part of gathered) {
       if (part.place === at || !part.node.visible || open.includes(part.place) || mayShow(plan, part, at)) continue;
       if (open.some((room) => mayShow(plan, part, room, false))) continue;
