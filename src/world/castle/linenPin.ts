@@ -1,30 +1,11 @@
 // The straight pin at the centre of the cushion. Move it by its head, keeping the point down.
-import { Quat, Vec3, type Node } from '../../engine/api/index.ts';
-import { poseHand, type Digit, type Hand } from '../../entities/models/hands';
+import { Vec3, type Node } from '../../engine/api/index.ts';
+import type { Hand } from '../../entities/models/hands';
 import { clamp, smooth } from '../../util';
-import { palm } from './handwork';
+import { fingertips, grip } from './fingertips';
 
 const ease = (t: number) => smooth(clamp(t, 0, 1));
-const grip = new Vec3(-0.036, -0.104, -0.067);
-const up = new Vec3(0, 1, 0);
-const arc = new Quat(), way = new Vec3(), aim = new Vec3();
-
-// Bend the last two joints equally to span the distance from the root to the head.
-// Swing the bent digit as a whole, retaining the thumb's opposition.
-function gather(digit: Digit, side: number, amount: number): void {
-  const [root, middle, end] = digit.j;
-  const [a, b, c] = digit.len;
-  aim.copy(grip).sub(root.position);
-  aim.y += side * (digit.r + 0.004);
-  const m = b * (a + c), n = (a - c) ** 2 + b * b - aim.lengthSq();
-  const bend = Math.acos(clamp((Math.sqrt(Math.max(0, m * m - 4 * a * c * n)) - m) / (4 * a * c), -1, 1));
-  middle.rotation.x += (bend - middle.rotation.x) * amount;
-  end.rotation.x += (bend - end.rotation.x) * amount;
-  way.set(0, -c, 0).applyQuaternion(end.quaternion).y -= b;
-  way.applyQuaternion(middle.quaternion).y -= a;
-  arc.setFromUnitVectors(way.applyQuaternion(root.quaternion).normalize(), aim.normalize());
-  root.quaternion.slerp(arc.multiply(root.quaternion), amount);
-}
+const way = new Vec3();
 
 export class LinenPin {
   private readonly pin: Node;
@@ -57,10 +38,7 @@ export class LinenPin {
   }
 
   hold(hand: Hand, forward: Vec3): void {
-    poseHand(hand, 0.31 + this.amount * 0.79, 0.13);
-    gather(hand.f[0], -1, this.amount);
-    gather(hand.thumb, 1, this.amount);
-    palm(hand, forward, up, 1);
+    fingertips(hand, forward, this.amount);
     // While clear of the cushion and sheet, follow the actual eased wrist.
     if (this.held) {
       this.pin.parent!.worldToLocal(hand.vis.localToWorld(way.copy(grip))).y -= 0.05;

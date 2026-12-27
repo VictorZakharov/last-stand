@@ -94,7 +94,7 @@ class Walker {
     private readonly second: boolean, private readonly tools: Node[], private readonly routine: Routine, private readonly bow: boolean) {
     const [first] = round;
     if (id === 'housekeeper' && built.linen) this.linen = new Linen(built.linen);
-    if (id === 'cook' && built.dough) this.bread = new Bread(built.dough);
+    if (id === 'cook' && built.dough) this.bread = new Bread(built.dough, built.mats);
     this.at = { x: first.at[0], z: first.at[1] };
     this.facing = first.facing;
     this.watchOffset = start * 3.3;
@@ -328,7 +328,7 @@ class Walker {
     body.pose(dt, t + this.up, doing, true);
     // These jobs already pose both hands in their grip solver every work frame.
     if (folding) this.linen!.hands(body, routine);
-    else if (baking) this.bread!.hands(body);
+    else if (baking) this.bread!.hands(body, routine);
     else if (this.shift !== 'work' || (this.id !== 'carrier' && this.id !== 'gardener')) {
       handwork(body, routine, doing, horse?.head);
     }

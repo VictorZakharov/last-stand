@@ -1,11 +1,16 @@
-import { Vec3, type Node } from '../../src/engine/api/index.ts';
+import { Mat4, Vec3, type InstancedMesh, type Node } from '../../src/engine/api/index.ts';
 import { fistAxisLocal, type Hand } from '../../src/entities/models/hands';
 
 /** Height above the top of the moving ellipsoid. A finger beside the loaf misses too. */
 export function breadWork(baker: Node, dough: Node, roller: Node) {
   const point = new Vec3(), size = new Vec3();
   const tips = ['left', 'right'].map(side => baker.getObjectByName(side + ' middle fingertip')!);
-  const readings = ['knead', 'press', 'roll'].map(action => ({
+  const sieve = dough.parent!.getObjectByName('sieved flour')!;
+  const dust = dough.parent!.getObjectByName('flour dust')! as InstancedMesh;
+  const take = ['left index', 'left thumb'].map(side => baker.getObjectByName(side + ' fingertip')!);
+  let flour = 0, closestFlour = Infinity, falls = 0, fall = 0;
+  const place = new Mat4();
+  const readings = ['knead', 'press', 'roll', 'flour'].map(action => ({
     action, checked: 0, missed: 0, lowest: Infinity, highest: -Infinity,
   }));
   let near = Infinity, far = -Infinity, tilt = 0;
@@ -13,6 +18,23 @@ export function breadWork(baker: Node, dough: Node, roller: Node) {
   let clearance = Infinity, closest = '';
   function sample() {
     const { action, phase } = baker.userData;
+    if (action === 'flour' && phase > 0.2 && phase < 0.28) {
+      let furthest = 0;
+      for (const tip of take) {
+        tip.localToWorld(point.set(0, -tip.userData.length, 0));
+        sieve.localToWorld(size.set(0, 0.082, 0));
+        furthest = Math.max(furthest, point.distanceTo(size));
+      }
+      if (furthest < 0.025) flour++;
+      closestFlour = Math.min(closestFlour, furthest);
+    }
+    if (dust.visible) {
+      if (action !== 'flour' || phase >= 0.8) skipped = true;
+      dust.getMatrixAt(0, place);
+      point.setFromMatrixPosition(place);
+      fall = Math.max(fall, point.y - dough.position.y);
+      if (point.y < dough.position.y + 0.09) falls++;
+    }
     step = Math.max(step, last.distanceTo(roller.position));
     last.copy(roller.position);
     if (!roller.visible) skipped = true;
@@ -37,7 +59,7 @@ export function breadWork(baker: Node, dough: Node, roller: Node) {
       }
     } else skipped = true;
     const reading = readings.find(r => r.action === action);
-    if (!reading || phase < 0.16 || phase > 0.84) return;
+    if (!reading || phase < 0.16 || phase > (action === 'flour' ? 0.79 : 0.84)) return;
     function compare(radius: number) {
       dough.worldToLocal(point);
       const inside = 0.17 ** 2 - point.x ** 2 - point.z ** 2;
@@ -54,6 +76,7 @@ export function breadWork(baker: Node, dough: Node, roller: Node) {
       compare(0.042 * size.setFromMatrixScale(roller.matrixWorld).x);
       tilt = Math.max(tilt, Math.abs(point.set(0, 1, 0).transformDirection(roller.matrixWorld).y));
     } else for (const tip of tips) {
+      if (action === 'flour' && tip === tips[0]) continue;
       tip.localToWorld(point.set(0, -tip.userData.length, 0));
       compare(tip.userData.radius * size.setFromMatrixScale(tip.matrixWorld).x);
     }
@@ -64,6 +87,8 @@ export function breadWork(baker: Node, dough: Node, roller: Node) {
       if (checked < 40 || missed) faults.push('Poor contact with dough during ' + action);
     }
     measured.push(`Bread roller travel ${(far - near).toFixed(3)} m, tilt ${tilt.toFixed(3)}`);
+    measured.push(`Bread sieve ${flour} samples, closest pair ${closestFlour.toFixed(3)} m, fall ${fall.toFixed(3)} m, ${falls} landed`);
+    if (flour < 10 || falls < 20 || fall < 0.25) faults.push('Flour missed');
     measured.push(`Bread grips miss ${error.toFixed(3)} m at ${gapAt.toFixed(3)}, step ${step.toFixed(3)}, parked ${parked}`);
     measured.push(`Bread roller to wrist ${clearance.toFixed(3)} m, ${closest}`);
     if (clearance < 0) faults.push('Wrist through resting roller');

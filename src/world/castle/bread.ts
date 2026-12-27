@@ -3,8 +3,10 @@ import { Vec3, type Node } from '../../engine/api/index.ts';
 import { fistReach, hold, loosen } from '../../entities/models/hands';
 import { clamp, damp, smooth, TAU } from '../../util';
 import { doughPress, ROLLER } from './acts';
+import { Flour } from './flour';
 import type { Body, Doing } from './folk';
 import { restOn } from './handwork';
+import type { CastleMats } from './mats';
 import type { Routine } from './routine';
 
 const contact = () => ({ at: new Vec3(), normal: new Vec3(), forward: new Vec3(), wrist: new Vec3() });
@@ -21,16 +23,20 @@ export class Bread {
   private readonly barrel: Node;
   private readonly rest: Vec3;
   private amount = 0;
+  private readonly flour: Flour;
 
   get occupied(): boolean { return this.amount > 0; }
 
-  constructor(private readonly dough: Node) {
+  constructor(private readonly dough: Node, mats: CastleMats) {
+    this.flour = new Flour(dough, mats);
     this.roller = dough.parent!.getObjectByName('rolling pin')!;
     this.barrel = this.roller.getObjectByName('maple barrel')!;
     this.rest = this.roller.position.clone();
   }
 
-  reach(body: Body, { action, elapsed, u }: Routine, doing: Doing, dt: number): boolean {
+  reach(body: Body, routine: Routine, doing: Doing, dt: number): boolean {
+    const { action, elapsed, u } = routine;
+    this.flour.reach(body, routine, doing);
     const push = action === 'knead' ? doughPress(elapsed)
       : action === 'press' ? Math.min(1, Math.sin(Math.PI * u) * 2)
       : action === 'roll' ? 0.6 * Math.sin(stroke(u) * TAU * 2) ** 2 : 0;
@@ -42,9 +48,9 @@ export class Bread {
     this.amount = action === 'roll' ? 1 : action === 'flour' ? ease((u - 0.8) / 0.18)
       : action === 'pin' ? ease((0.18 - u) / 0.16) : 0;
     doing.gripped = this.amount === 1;
-    if (action !== 'knead' && action !== 'press' && !this.amount) return false;
+    if (action !== 'knead' && action !== 'press' && action !== 'flour' && !this.amount) return false;
     dough.getWorldPosition(centre);
-    doing.look = centre;
+    if (action !== 'flour' || this.amount) doing.look = centre;
     if (this.amount) {
       const { roller, rest, amount } = this;
       const rolling = action === 'roll';
@@ -74,13 +80,14 @@ export class Bread {
       doing.right = R.wrist;
       return true;
     }
-    const press = action === 'press';
+    const press = action === 'press', dust = action === 'flour';
     const scale = body.root.scale.x * body.hands.L.vis.scale.x;
-    const x = press ? 0.067 + 0.052 * Math.sin(Math.PI * u) : 0.075;
-    const z = press ? -0.016 - 0.028 * Math.cos(TAU * u) : -0.059 + 0.079 * push;
+    const x = dust ? 0.138 : press ? 0.067 + 0.052 * Math.sin(Math.PI * u) : 0.075;
+    const z = dust ? -0.039 : press ? -0.016 - 0.028 * Math.cos(TAU * u) : -0.059 + 0.079 * push;
     const { x: a, y: b, z: c } = dough.scale;
     const y = b * Math.sqrt(0.17 ** 2 - (x / a) ** 2 - (z / c) ** 2);
     for (const pad of [L, R]) {
+      if (dust && pad === L) continue;
       const side = pad === L ? 1 : -1;
       pad.at.set(side * x, y, z).add(centre);
       pad.normal.set(side * x / (a * a), y / (b * b), z / (c * c)).normalize();
@@ -88,13 +95,15 @@ export class Bread {
       pad.wrist.copy(pad.at).addScaledVector(pad.forward, -0.175 * scale).addScaledVector(pad.normal, 0.026 * scale);
       body.root.worldToLocal(pad.wrist);
     }
-    doing.lean = 0.26 + 0.11 * push;
-    doing.left = L.wrist;
+    if (!dust) {
+      doing.lean = 0.26 + 0.11 * push;
+      doing.left = L.wrist;
+    }
     doing.right = R.wrist;
     return true;
   }
 
-  hands(body: Body): void {
+  hands(body: Body, routine: Routine): void {
     if (this.amount) {
       for (const side of sides) {
         const hand = body.hands[side];
@@ -103,7 +112,8 @@ export class Bread {
       }
       return;
     }
-    restOn(body.hands.L, this.L.forward, this.L);
+    if (routine.action === 'flour') this.flour.scatter(body, routine);
+    else restOn(body.hands.L, this.L.forward, this.L);
     restOn(body.hands.R, this.R.forward, this.R);
   }
 }

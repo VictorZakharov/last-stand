@@ -3,6 +3,7 @@
 import { Mesh, Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { TAU } from '../../util';
+import { keepApart } from '../rooms';
 import { newOutline, sawnOut } from './eased';
 import { apple, cabbage, ham, herbs, loaf, onions } from './food';
 import { board, fine, framed, frieze, pull, stud, turned } from './joinery';
@@ -62,7 +63,7 @@ export function bakingThings(node: Node, mats: CastleMats, y: number, breadAlone
     -0.14 + Math.sin(k * 2.4) * (k ? 0.085 : 0), k % 2 ? mats.red : mats.leaf, 0.045);
   // Flour sieve with a pegged rim and tensioned wires. Leave the space over
   // the flour clear for the baker's moving pin.
-  const sieve = framed(node, 0.464, y, -0.146, 0.27);
+  const sieve = breadAlone ? framed(node, 0.464, y, -0.146, 0.27) : framed(node, 0.397, y, -0.333, 0.27);
   vessel(sieve, [[0.134, 0], [0.14, 0], [0.143, 0.07], [0.14, 0.078], [0.133, 0.078], [0.134, 0]],
     0, 0, 0, mats.planks, 20);
   for (const dy of [0.012, 0.062]) fine(add(sieve, shapes.torus(0.142, 0.004, 4, 20).rotateX(Math.PI / 2), mats.copper, 0, dy, 0));
@@ -71,7 +72,13 @@ export function bakingThings(node: Node, mats: CastleMats, y: number, breadAlone
     fine(pole(sieve, V(d, 0.018, -end), V(d, 0.018, end), 0.0016, mats.lead, 4));
     fine(pole(sieve, V(-end, 0.021, d), V(end, 0.021, d), 0.0016, mats.lead, 4));
   }
-  fine(add(sieve, shapes.sphere(0.082, 10, 5), mats.canvas, -0.028, 0.027, 0.019)).scale.set(1, 0.24, 0.78);
+  const mound = fine(add(sieve, shapes.sphere(0.082, 10, 5), mats.canvas, -0.028, 0.027, 0.019));
+  mound.scale.set(1, 0.24, 0.78);
+  if (!breadAlone) {
+    mound.position.set(-0.04, 0.027, -0.043);
+    mound.name = 'sieved flour';
+    keepApart(mound);
+  }
   board(node, 0.13, 0.003, 0.09, -0.4, y, -0.32, mats.steel, { ease: 0 }).rotation.y = 0.4;
   fine(board(node, 0.135, 0.022, 0.022, -0.42, y, -0.365, mats.timber)).rotation.y = 0.4;
   vessel(node, [[0, 0], [0.11, 0], [0.125, 0.04], [0.125, 0.16], [0.135, 0.17], [0.12, 0.17], [0.11, 0.12], [0, 0.125]], -0.98, y, -0.27, mats.clay, 16);
