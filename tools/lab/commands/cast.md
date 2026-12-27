@@ -2,6 +2,12 @@
 
 The rest of the commands are in [`COMMANDS.md`](../COMMANDS.md).
 
+After a light-budget failure, the lab also plays the same approach without pressing the skill.
+It reads each failed measure on the cast's worst frame, in the same cell for a local peak.
+This shows when daylight or an approaching foe also crosses the limit (#214). Foes can react
+differently to a cast, so the two readings are a comparison only. All failures still count.
+The glare canary must also put the uncast scene over budget.
+
 - `cast <skill>`: a skill cast as the player casts it, its effect seen frame by frame (`page/cast.ts`; the skill
   named by its key, its behaviour or its name, `--class` for whose; `--gear` and `--weapon` what he holds). The hero
   stands in each biome and view

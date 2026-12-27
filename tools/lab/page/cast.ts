@@ -23,7 +23,7 @@ import { BIOMES, type BiomeId } from '../../../src/data/biomes';
 import { SKILL_KEYS } from '../../../src/loot/loadout';
 import { lateCompiles, programsCompiledInGame } from '../../../src/core/shaders';
 import { standIn } from './light';
-import { cellName, FrameReader, type FrameCells } from './screenCells';
+import { cellName, frameCells, FrameReader, type FrameCells } from './screenCells';
 import { BRIGHTEST_SIXTEENTH, budgetJudged, lightLine, seconds, worstLine, worstOn, type Failed,
   type Judged } from './castBudget';
 import { breakdownNow, sceneKeys } from './budgetSources';
@@ -496,6 +496,43 @@ interface BudgetSources {
   breakdowns: Breakdown[];
 }
 
+/** Replay just the approach through the failing frames (#214). A moving foe can enter a bright
+ *  cell long after the initial sample. This comparison must never excuse a failure or a flash. */
+async function uncast(lab: Lab, options: CastOptions, failed: Failed[], last: number): Promise<string[]> {
+  const scene = await castScene(lab, options);
+  const drawing = lab.drawing;
+  const lines: string[] = [];
+  lab.drawing = true;
+  try {
+    await lab.step(1, () => ({ aim: aimOf(scene) }));
+    const initial = frameCells();
+    for (let index = 0; index <= last; index++) {
+      await lab.step(1, () => pressingAt(scene, false));
+      const hero = lab.player;
+      if (hero.casting || hero.channel || hero.cooldowns.has(scene.def.impl)) {
+        throw new Error('lab: a skill fired in the uncast comparison');
+      }
+      const here = failed.filter(({ worst }) => worst.index === index);
+      if (!here.length) continue;
+      const still = frameCells();
+      for (const { measure, worst } of here) {
+        const read = measure.readAt?.(worst.frame) ?? measure.of;
+        const value = read(still);
+        const already = value > measure.most(initial);
+        lines.push(`      ${seconds(worst.at)} ${measure.name} at the same place without casting: `
+          + `${measure.shown(value)} (cast ${measure.shown(worst.value)}, start ${measure.shown(read(initial))})`
+          + (already ? ' · over budget without casting' : ''));
+        if (options.canary === 'glare' && !already) {
+          throw new Error('lab: the uncast scene missed the planted glare');
+        }
+      }
+    }
+  } finally {
+    lab.drawing = drawing;
+  }
+  return lines;
+}
+
 /**
  * What took the frames past the budget on each of `failed`'s measures: the cast played again to the frame it was
  * worst on, and the measure read there (at that cell, for the brightest sixteenth) with each thing in the scene
@@ -522,6 +559,7 @@ async function budgetSources(lab: Lab, options: CastOptions, failed: Failed[], f
   }, () => {
     keysBefore = sceneKeys();
   });
+  if (options.canary !== 'strobe') lines.push(...await uncast(lab, options, failed, last));
   return { lines, breakdowns };
 }
 
