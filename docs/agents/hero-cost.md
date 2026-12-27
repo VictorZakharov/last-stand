@@ -6,7 +6,9 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md).
 
 **Background work** (`game/hall.ts`, `heroAsOne.ts`). The hall already walks all the meshes, so use
 `AHEAD.turnsOf` on each one. Recursively preparing groups of three could revisit descendants and
-upload several MiB in one queue step. The slot builder can stop between batches of vertices.
+upload several MiB in one queue step. The spare's first `farDetail.update(0)` also uploaded 11
+coarse meshes at once. `prepareClose` spreads the first update's allowance across turns, leaving
+the shared caster queue to live updates. The slot builder can stop between batches of vertices.
 Finish using shared scratch matrices and restore `Math.random` before yielding. A live rebuild
 consumes all steps synchronously. Slot boundaries and draw counts stay the same.
 

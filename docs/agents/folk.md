@@ -2,13 +2,13 @@
 
 From `src/entities/models/AGENTS.md`: the figures built outside `MODELS` (the library's scholar, Odo the merchant, the Strawman's scarecrow). Paths are under `src/entities/models/` unless they're given whole.
 
+- `merchant.ts`, `odoHat.ts`: his watch chain stays on his chest as the belt turns. The red hatband holds a turquoise pin and two plumes. Check the brim over his eyes and both villagers in one light with `lab odo --tasks write`.
+
 - `scarecrow.ts` builds one seeded set of parts. `prepareScarecrow` shares its `OpenBuild` with the cast
   and the aiming glow, so either can finish a partial warm-up immediately. Keep the random sequence
   local across yields. Preparing the whole scarecrow in one call took 19 ms after the Crypt walk.
   `lab rustcheck --only strawmanWarm --class mage --cold` checks that preparation yields and that
   a new cast reuses the five prepared geometries and materials along with the preview outline.
-
-- `merchant.ts`, `odoHat.ts`: his watch chain stays on his chest as the belt turns. The red hatband holds a turquoise pin and two plumes. Check the brim over his eyes and both villagers in one light with `lab odo --tasks write`.
 
 The rules across the game are the [root AGENTS.md](../../AGENTS.md).
 

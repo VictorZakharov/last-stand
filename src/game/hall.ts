@@ -723,7 +723,7 @@ export function* spareSteps(id: string, profile = profileOf(id), look = buildabl
     }
   });
   yield;
-  player.farDetail.update(0);
+  yield* player.farDetail.prepareClose();
   // The bridge records the original pieces too, even when their layer leaves the drawing to the merged meshes.
   yield* handedOver(player.obj);
   yield* mergedSteps(player);

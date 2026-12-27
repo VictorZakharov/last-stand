@@ -12,7 +12,7 @@ import { quantile } from './lobbyFrames';
 async function oneSpare(round: number): Promise<Checked> {
   const clock = window.__labClock;
   const steps = spareSteps('warrior');
-  const rows: { piece: number; ms: number; name: string; bytes: number }[] = [];
+  const rows: { piece: number; ms: number; name: string; bytes: number; count: number }[] = [];
   let first = -1, merged = -1;
   let since = clock.realNow();
   for (;;) {
@@ -30,7 +30,7 @@ async function oneSpare(round: number): Promise<Checked> {
       bytes += mesh.bytes;
     }
     if (bytes) name = `send ${count} (${Math.round(bytes / 1024)} KiB)`;
-    rows.push({ piece, ms, name, bytes });
+    rows.push({ piece, ms, name, bytes, count });
     if (step.done) {
       step.value.dispose();
       break;
@@ -41,6 +41,9 @@ async function oneSpare(round: number): Promise<Checked> {
     }
   }
   if (first <= 0 || merged <= first) return failed('missing individual or merged warrior uploads');
+  // The old three-mesh handoff failed this even on machines where its elapsed time was small.
+  const burst = rows.find(row => row.count > 1);
+  if (burst) return failed(`warrior piece ${burst.piece} uploaded ${burst.count} meshes in one step`);
   const p95 = quantile(rows.map(r => r.ms), 0.95);
   const total = rows.reduce((sum, row) => sum + row.ms, 0);
   const biggest = (from: number, to: number): string => {
