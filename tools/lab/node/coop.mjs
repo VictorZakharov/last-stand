@@ -1107,9 +1107,18 @@ export async function runCoop(side, options) {
     // wave has come in yet.
     const startCanary = canary && !hiddenHost && !scenarios?.includes('hero-fire') && !scenarios?.includes('marks')
       && !scenarios?.includes('colossus');
-    const start = await startTogether(pair, { ping, jitter }, lines, startCanary);
-    const casting = start.free ? 'free casting' : 'a run\'s costs and cooldowns';
-    lines.push(`the guest practising in its lobby as the host started; in the run: ${casting}`);
+    // The slow-join check permits reaching the fighting phase. This check needs the original countdown.
+    const start = hiddenHost ? await openTogether(pair, { ping, jitter }, lines, false)
+      : await startTogether(pair, { ping, jitter }, lines, startCanary);
+    if (hiddenHost) {
+      await pair.host.bringToFront();
+      await callPage(pair.host, 'coopStart');
+      await pair.until((host, guest) => host.mode === 'run' && guest.mode === 'run'
+        && host.phase === 'countdown' && !host.held, START_FRAMES, 'no shared unheld countdown before hiding');
+    } else {
+      const casting = start.free ? 'free casting' : 'a run\'s costs and cooldowns';
+      lines.push(`the guest practising in its lobby as the host started; in the run: ${casting}`);
+    }
     const problems = [...start.problems];
     if (startCanary) {
       const caught = problems.some((problem) => problem.includes(SLOW_GUEST_CANARY));

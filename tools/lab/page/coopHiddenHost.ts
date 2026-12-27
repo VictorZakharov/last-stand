@@ -1,6 +1,6 @@
 // A co-op host advances a wave from the worker's tick while its game frames and page timer are held.
 import { holdBackgroundTicks } from '../../../src/core/backgroundTick';
-import { isHost } from '../../../src/net/role';
+import { fightHost } from '../../../src/net/role';
 import { G } from '../../../src/state';
 import type { Lab } from './lab';
 
@@ -42,9 +42,13 @@ export async function coopHiddenHost(_lab: Lab, { canary }: { canary: boolean })
 }> {
   const run = G.run;
   const clock = window.__labClock;
-  if (!isHost() || G.mode !== 'run' || !run || run.phase !== 'countdown' || run.held || G.paused
-    || document.hidden || clock.mode !== 'manual' || G.enemies.some((foe) => foe.alive)) {
-    throw new Error('lab: hidden-host check needs a visible host at an unheld countdown on the parked clock');
+  const foes = G.enemies.filter(foe => foe.alive).length;
+  if (!fightHost() || G.mode !== 'run' || !run || run.phase !== 'countdown' || run.held || G.paused
+    || document.hidden || clock.mode !== 'manual' || foes) {
+    throw new Error('hidden-host needs a visible fight host at countdown. Got ' + JSON.stringify({
+      host: fightHost(), mode: G.mode, phase: run?.phase, held: run?.held, paused: G.paused,
+      hidden: document.hidden, clock: clock.mode, foes,
+    }));
   }
   const previous = Object.getOwnPropertyDescriptor(document, 'hidden');
   // Let a visible tick align the background clock with the last stepped frame before hiding the host.
