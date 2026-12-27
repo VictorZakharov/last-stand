@@ -190,10 +190,11 @@ laid clear of each other, the walk with it open and its flat sheet drawn by the 
   watch it): his staff hand stayed dark beside a green one, and through his eyes his free hand's rim never breathed.
 - **Why the heroes' hands read as they do holding it** (from play: "ranger hands are the best.... warrior 2nd
   place, and mage hands are the worst"): the ranger's wrist is covered from the glove to the bracer by a leather
-  cuff that bends with it (`wristBent`), in one dark textured leather that hides the sculpt and matches his
+  cuff that rolls along the forearm (`forearmRolled` and `bareRings`), in one dark textured leather that matches his
   sleeve, and nothing on his hands glows. The warrior's wrap stood off his palm where the thumb spreads for the
   sheet, with nothing under it: the world was seen between the strip and the palm ("its seeing through sleeve...
-  biggest issue"). Now his forearm lies under the wrap (`wrapUnder.ts`) and lips close each edge of the strip
+  biggest issue"). A leather lining under the wrap (`wrapUnder.ts`) covers the triangular gaps seen at frame 54
+  of `villageMapHeld` when the turns draw apart. Lips close each edge of the strip
   down onto it over the hand and its first turn (`WRAP_LIP` in `shapes.ts`). The strip drew its outside alone,
   and through his eyes the loop round his hand is seen end on from the knuckles' side: the world showed through
   it, grass in an open box beside the thumb (a review's words); the strip has an inside there now. The mage's hands
@@ -201,7 +202,7 @@ laid clear of each other, the walk with it open and its flat sheet drawn by the 
   bracer is rigid on the forearm: with the wrist bent round the paper, the inked skin between the bracer and his
   glove showed as a torn strip. His gloves now have the ranger's cuff (in the gloves' leather, with the hands item).
   Bare-handed, his hands are turned 160 to 190 degrees on his forearms as he holds the sheet (the palms towards
-  his face), and his forearm took that turn as the ranger's cuff does, within 6 cm of the wrist (`wristBent`): a
+  his face), and his forearm took that turn as the ranger's cuff once did, within 6 cm of the wrist (`wristBent`): a
   third of it where the hand's skin is cut off flat (`WRIST_TOP`), so the hand's rim stood out of a forearm wrung
   half round, and the tube had no ring between the wrist and 7 cm up to follow it (from play: "do you see that
   mage's hands are twisted and disconnected from forearm or not ?"). A bare forearm now rolls along its length as
@@ -274,11 +275,14 @@ laid clear of each other, the walk with it open and its flat sheet drawn by the 
   at rest (the arms' camera sees 22 degrees down), so any turn that drops the head, or the hand, is cut by the
   foot before it reads. Three tries failed, each by a review or a reading: turned at the shoulders alone, "a
   straight vertical rail"; tipped 0.6 rad at the wrists as slowly as the arms fell, two reviews saw no difference
-  on the axes; the elbows opened with the tip, the hands dropped and the axe was gone in 7 frames. As it stands,
+  on the axes; the elbows opened with the tip, the hands dropped and the axe was gone in 7 frames. In #1280
   two reviews pass the one-handed axe (narrowly), split on the greataxe and the bow, and fail the staff (narrowly:
   "tips first, then drops straight", no hand on it in any frame, as at rest); both say every raise is the lowering
   played backwards, and would have each weapon stowed its own way (the bow canted flat, the staff grounded or
-  tucked), which this isn't. A two-hander held in both hands is taken down by the right arm, and the left arm is
+  tucked). Now `mapStow.ts` rolls the bow to the left, tucks the staff on the right and turns a heavy grip less.
+  The cant vanishes at either end. The return slows near rest, with the staff and heavy grip slower throughout.
+  Its speed follows the pose so opening the map again during the return keeps the same grip.
+  A two-hander held in both hands is taken down by the right arm, and the left arm is
   solved to where the lower grip stood on the right hand's frame (`lowerTwoHanded`): each arm turned at its own
   joints, the lower hand slid 10 cm along the haft. That solve is kept out of the arm's memory (`remember:
   false`), or the warrior's own next solve starts from its elbow and falls 2 cm short. The hold is solved from the class's own pose and blended from the lowered arm to it: solved
