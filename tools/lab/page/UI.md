@@ -373,6 +373,10 @@ place, never at the end.
 - `uiStates/chessDrag.ts`: a tap is let go where it was pressed (`PRESSED_AT`, a piece's own height over its square).
   Let go at the board's height it was over 5 px off from the top view, a drag onto its own square, which puts the
   king down again: castling by two taps failed, and the board left open failed the states after it.
+- `uiStates/chessEmotes.ts` plays all six gestures from the same picker with Reaction cam off and on. Think's
+  head must hold still once the hand reaches the chin. Count its first eight samples from the start of the gesture,
+  since the camera travels to the room view before the seated hero starts moving. At 960×540 the lab films Think
+  in both modes, one frame in four.
 - `uiStates/chessWhole.ts`: each chess set met from its room's door, where the game draws it from fewer triangles
   (`src/world/chessFar.ts`), then from the seat, where it must have every one: 0.84 m off, a millimetre is 3 pixels at
   1080p. The tavern's is sat down at with E, the others read by the chess screen's camera. Written when close pictures of

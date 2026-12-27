@@ -1,0 +1,1 @@
+One Reaction cam switch now works for all six chess gestures.

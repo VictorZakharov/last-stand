@@ -1,6 +1,6 @@
-// Test a real piece grip and both camera behaviours. Film one of each at 960×540.
+// Check a real grip and each seated gesture with the camera off and on. Film Think both ways at 960×540.
 import { G } from '../../../../src/state';
-import { Quat, Vec3 } from '../../../../src/engine/api/index.ts';
+import { Quat, Vec3 } from '../sceneApi';
 import { emotePlaying } from '../../../../src/game/emotes';
 import { chessMatch } from '../../../../src/net/chessMatch';
 import { boardWorld, piecesMoving } from '../../../../src/world/chessTable';
@@ -12,6 +12,36 @@ import { closeChess, sitAtBoard } from './chess';
 import { checkGrip, mouse } from './chessReach';
 
 const el = (selector: string) => document.querySelector<HTMLButtonElement>('#chess ' + selector)!;
+
+const GESTURES = ['wave', 'cheer', 'clap', 'think', 'nod', 'shake'];
+
+/** Number keys and release over a button must address the same six choices in a single group. */
+function checkPicker(camera: boolean | null): void {
+  const picker = el('.ch-picker');
+  const groups = picker.querySelectorAll('.ch-gestures');
+  const buttons = Array.from(picker.querySelectorAll<HTMLButtonElement>('.ch-gesture'));
+  if (groups.length !== 1 || buttons.length !== GESTURES.length ||
+      buttons.some((button, index) => button.parentElement !== groups[0] || button.tagName !== 'BUTTON' ||
+        button.dataset.emote !== GESTURES[index])) {
+    throw Error('Expected one group of choices in shortcut order: ' + GESTURES.join(', '));
+  }
+  if (picker.querySelector('.ch-cam-state') ||
+      buttons.some(button => /fixed view|cam (on|off)/i.test(button.textContent ?? ''))) {
+    throw Error('Found a separate camera label on a gesture');
+  }
+  const heading = camera === null ? 'Emotes' : 'Reaction cam';
+  if (el('#ch-preview-title').textContent !== heading) throw Error('Picker heading should be ' + heading);
+  const toggles = picker.querySelectorAll('.ch-reaction-cam');
+  if (toggles.length !== 1 || toggles[0].tagName !== 'BUTTON' ||
+      toggles[0].classList.contains('hidden') !== (camera === null)) {
+    throw Error('The picker should offer one camera switch only when a preview is available');
+  }
+  if (camera !== null && (toggles[0].textContent !== (camera ? 'On' : 'Off') ||
+      toggles[0].getAttribute('aria-pressed') !== String(camera))) {
+    throw Error('Reaction camera should be ' + (camera ? 'on' : 'off'));
+  }
+}
+
 let pictures: Pictured[];
 const STATE: Steps = {
   order: 200,
@@ -42,7 +72,7 @@ const STATE: Steps = {
     };
     await tapX(true);
     const cam = el('.ch-reaction-cam');
-    if (!cam.classList.contains('hidden')) throw new Error('Reduced motion offered a camera move');
+    checkPicker(null);
     await tapX(false);
     await lab.clickOn(el('.ch-min'));
     await lab.step(20);
@@ -79,14 +109,18 @@ const STATE: Steps = {
     await lab.reduceMotion(false);
     const joints = G.player.model.joints!;
     await tapX(true);
-    if (cam.classList.contains('hidden') || cam.getAttribute('aria-pressed') !== 'false') throw Error('Reaction camera must start off');
+    checkPicker(false);
     pictures.push(await lab.screen('chess-cam-off'));
     await tapX(false);
-    const gestures = ['wave', 'cheer', 'clap'];
-    let follow = false;
-    for (const id of [...gestures, ...gestures, 'think', 'nod', 'shake']) {
-      const preview = follow && gestures.includes(id);
-      recording = film && follow && ['clap', 'think'].includes(id);
+    for (const [index, id] of [...GESTURES, ...GESTURES].entries()) {
+      const preview = index >= GESTURES.length;
+      if (index === GESTURES.length) {
+        await tapX(true);
+        await lab.clickOn(cam);
+        checkPicker(true);
+        await tapX(false);
+      }
+      recording = film && id === 'think';
       const seat = G.camera.position.clone(), facing = G.camera.quaternion.clone();
       if (id === 'wave') {
         await lab.step(24, () => ({ keys: ['x'] }));
@@ -101,8 +135,7 @@ const STATE: Steps = {
         await lab.clickOn(button);
         if (!recording) await lab.step(21);
         if (el('.ch-picker').classList.contains('hidden')) throw new Error('Emotes did not open');
-        if (cam.getAttribute('aria-pressed') !== String(follow) ||
-            !el('.ch-reactions [data-emote="think"]')) throw new Error('Missing camera groups');
+        checkPicker(preview);
         for (let i = 0; i < (recording ? 14 : 9); i++) {
           await record();
           await lab.step(4);
@@ -114,8 +147,9 @@ const STATE: Steps = {
         : joints.neck.rotation.x + joints.head.rotation.x;
       let min = Infinity, max = -Infinity;
       const gaze = new Quat(), current = new Quat();
-      let held = 0;
-      for (let i = 0; i < (preview ? 100 : 65); i++) {
+      let playingSamples = 0, held = 0;
+      // Think lasts 3.4 seconds. Allow for both camera glides before checking the return to Seat.
+      for (let i = 0; i < (preview ? 110 : 65); i++) {
         await lab.step(4);
         const gliding = cameraGliding(performance.now());
         if (!preview && (gliding || G.camera.position.distanceTo(seat) > .001 || G.camera.quaternion.angleTo(facing) > .001)) {
@@ -129,11 +163,12 @@ const STATE: Steps = {
         const neck = joints.neck.getWorldPosition(new Vec3());
         if (emotePlaying() === id) {
           // After the hand reaches the chin, check the whole head in world space, including any idle turn.
-          if (id === 'think' && i >= 8) {
+          if (id === 'think' && playingSamples >= 8) {
             joints.head.getWorldQuaternion(current);
             if (held++ === 0) gaze.copy(current);
             if (gaze.angleTo(current) > 0.01) throw new Error('Head moved during Think');
           }
+          playingSamples++;
           min = Math.min(min, angle());
           max = Math.max(max, angle());
         }
@@ -155,20 +190,13 @@ const STATE: Steps = {
             }
           }
           seen = true;
-          pictures.push(await lab.screenNow('chess-' + (follow ? '' : 'still-') + id));
+          pictures.push(await lab.screenNow('chess-' + (preview ? '' : 'still-') + id));
         }
         await record();
       }
       if (id === 'think' && held < 35) throw new Error('Think ended before the sustained hold');
       if (!seen || emotePlaying() || cameraGliding(performance.now()) || !el('[data-view="seat"]').classList.contains('on')) {
         throw new Error('Missed ' + id + ' or Seat return');
-      }
-      if (id === 'clap' && !follow) {
-        await tapX(true);
-        await lab.clickOn(cam);
-        if (cam.getAttribute('aria-pressed') !== 'true') throw Error('Could not enable reaction camera');
-        follow = true;
-        await tapX(false);
       }
     }
     await lab.step(1, () => ({ keys: ['x'] }));
@@ -182,7 +210,7 @@ const STATE: Steps = {
   canary: caught(SCREEN_CANARY),
   async close(lab) {
     await lab.clickOn(el('.ch-reaction-cam'));
-    if (el('.ch-reaction-cam').getAttribute('aria-pressed') !== 'false') throw Error('Could not disable reaction camera');
+    checkPicker(false);
     await lab.clickOn(el('.ch-back'));
     await lab.step(22);
     if (!el('.ch-picker').classList.contains('hidden')) throw new Error('Back did not close reactions');

@@ -16,11 +16,12 @@ export function chessEmotes(handsFree: () => boolean, canPreview: () => boolean,
   let follow = false;
   function showCamera(): void {
     const allowed = canPreview();
-    heading.textContent = allowed ? '1–3 · Reaction cam' : '1–3 · Keep current view';
+    heading.textContent = allowed ? 'Reaction cam' : 'Emotes';
     camera.classList.toggle('hidden', !allowed);
-    camera.classList.toggle('on', follow);
-    camera.setAttribute('aria-pressed', String(follow));
-    camera.textContent = follow ? 'On' : 'Off';
+    const moving = allowed && follow;
+    camera.classList.toggle('on', moving);
+    camera.setAttribute('aria-pressed', String(moving));
+    camera.textContent = moving ? 'On' : 'Off';
   }
   camera.onclick = () => {
     if (!open || !canPreview()) return;
@@ -52,14 +53,16 @@ export function chessEmotes(handsFree: () => boolean, canPreview: () => boolean,
   }
   button.onclick = toggle;
   picker.querySelector<HTMLButtonElement>('.ch-back')!.onclick = toggle;
-  function gesture({ id, name }: EmoteDef, showRoom: boolean) {
+  function gesture({ id, name }: EmoteDef, index: number) {
     const choice = document.createElement('button');
     choice.className = 'ch-gesture';
     choice.dataset.emote = id;
-    choice.innerHTML = emoteIcon(id) + '<span>' + name + '</span>';
+    choice.setAttribute('aria-keyshortcuts', String(index + 1));
+    choice.innerHTML = emoteIcon(id) + '<span>' + name + '</span>'
+      + '<kbd class="ch-key" aria-hidden="true">' + (index + 1) + '</kbd>';
     choice.onclick = () => {
       if (!open || !available()) return;
-      if (showRoom && follow && canPreview()) {
+      if (follow && canPreview()) {
         pending = id;
         preview();
       } else if (!playEmote(id)) return;
@@ -68,11 +71,8 @@ export function chessEmotes(handsFree: () => boolean, canPreview: () => boolean,
     };
     return choice;
   }
-  const gestures = EMOTES.filter(e => e.lasts).map(e => gesture(e, true));
-  const reactions = CHESS_REACTIONS.map(e => gesture(e, false));
-  picker.querySelector('.ch-gestures')!.replaceChildren(...gestures);
-  picker.querySelector('.ch-reactions')!.replaceChildren(...reactions);
-  const choices = [...gestures, ...reactions];
+  const choices = [...EMOTES.filter(e => e.lasts), ...CHESS_REACTIONS].map(gesture);
+  picker.querySelector('.ch-gestures')!.replaceChildren(...choices);
 
   // The picker takes the camera numbers until the chosen key goes up, even on the frame it closes.
   function keys(): boolean {
