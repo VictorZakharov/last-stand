@@ -141,7 +141,7 @@ class Walker {
       if (id === 'guard' && !built.storey && (round === INNER_WATCH.round ||
         (Math.abs(this.at.x) < FRONT.half && this.at.z > FRONT.wall && this.at.z < FRONT.edge))) {
         this.sentry = new Sentry(first);
-        this.treads = new Treads();
+        this.treads = new Treads(body.gait.legs.measureFeet());
       }
       built.obstacles.push(this.post);
     }
@@ -423,7 +423,8 @@ class Walker {
     if (holding) doing.look = G.talkEye ?? this.lookAt.set(heroAt.x, this.high() + FACE, heroAt.z);
     this.kettle?.reach(body, routine, doing, dt);
     if (this.bread && routine.action === 'season') this.kettle?.season(body, routine.u, doing);
-    doing.stair = crossing ? this.treads : undefined;
+    // The last turn onto the landing can outlast the crossing phase.
+    doing.stair = crossing || at.z < FRONT.edge - 0.56 || at.z > FRONT_FOOT + 0.62 ? this.treads : undefined;
     body.pose(dt, t + this.up, doing, true);
     // These jobs already pose both hands in their grip solver every work frame.
     if (folding) this.linen!.hands(body, routine);

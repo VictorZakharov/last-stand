@@ -213,7 +213,8 @@ export async function workshop(names: string[]) {
     await preloadHands();
     return drill(hz);
   }
-  const roles = names.length ? names : workers;
+  const halt = names.length === 1 && names[0] === 'halt';
+  const roles = halt ? ['watch'] : names.length ? names : workers;
   const watch = roles.includes('watch');
   for (const id of roles) if (!workers.includes(id) && id !== 'watch') throw Error('Unknown ward worker ' + id);
   G.scene = new World();
@@ -239,6 +240,9 @@ export async function workshop(names: string[]) {
   const guards = group.children.filter(n => n.name === 'castle guard');
   if (watch && guards.length !== 3) throw Error('Expected the yard sentries');
   const routes = guards.map(n => ({ node: n, movement: transitions(n), start: n.position.clone(), planted: [false, false] }));
+  let stop = 0, waits = 0, raised = 0, samples = 0;
+  const atBoot = new Vec3(), waiting = new Vec3();
+  const seen = new Set<Node>();
   const actors = roles.filter(id => id !== 'watch').map(id => {
     const node = group.getObjectByName('castle ' + id)!;
     node.userData.rehearse = true;
@@ -254,6 +258,29 @@ export async function workshop(names: string[]) {
     for (const guard of routes) {
       guard.movement.sample(G.time);
       const { j, gait } = guard.node.userData.motionRig as Body;
+      const { position } = guard.node;
+      if (halt && !seen.has(guard.node) && !stop &&
+        Math.abs(position.z - (FRONT.edge + 1.45)) < 0.016 && Math.abs(position.x) < FRONT.half) {
+        seen.add(guard.node);
+        waiting.copy(position);
+        stop = Math.round(1.4 * hz);
+        G.player.pos.x = position.x;
+        G.player.pos.z = position.z + (guard.start.z > position.z ? -0.6 : 0.6);
+      }
+      if (stop && seen.has(guard.node) && waiting.distanceTo(position) < 0.1) {
+        if (stop < hz * 0.6) {
+          samples++;
+          for (const ankle of [j.ankleL, j.ankleR]) {
+            ankle.localToWorld(atBoot.set(0, -0.034, 0));
+            raised = Math.max(raised, Math.abs(atBoot.y - groundAt(atBoot.x, atBoot.z)));
+          }
+        }
+        if (!--stop) {
+          waits++;
+          G.player.pos.x = 0;
+          G.player.pos.z = 13;
+        }
+      }
       for (const i of [0, 1]) {
         const f = gait.legs.feet[i], planted = f.state === 'plant';
         if (planted && !guard.planted[i] && f.P.z >= FRONT.edge && f.P.z <= FRONT_FOOT) {
@@ -278,6 +305,10 @@ export async function workshop(names: string[]) {
   if (watch) {
     for (const guard of routes) guard.movement.report(measured, faults);
     if (routes.filter(g => g.start.distanceTo(g.node.position) > 12).length !== 2) faults.push('Missed change of watch');
+    if (halt) {
+      measured.push(`Stair waits ${waits}, settled frames ${samples}, clearance ${raised.toFixed(4)} m`);
+      if (waits !== 2 || samples < hz || raised > 0.012) faults.push('Suspended foot on blocked stair');
+    }
   }
   for (const actor of actors) {
     if (actor.tasks.size < 10) faults.push('Incomplete work for ' + actor.id + ': ' + actor.tasks.size);

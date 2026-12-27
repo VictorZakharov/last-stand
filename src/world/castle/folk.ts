@@ -300,7 +300,7 @@ function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boo
     if (walks) {
       gait.standOrWalk(gait.stands(doing.goal ? Math.hypot(doing.goal.x, doing.goal.z) : doing.speed));
       gait.plant(dt, doing.goal);
-      doing.stair?.place(j, doing.goal);
+      doing.stair?.place(j, doing.goal, dt);
     }
     arm('L', doing.left, dt, doing, walks);
     arm('R', doing.right, dt, doing, walks);

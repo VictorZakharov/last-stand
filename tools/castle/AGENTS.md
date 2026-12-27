@@ -100,6 +100,9 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   A foot solver on the wrong floor may never plant either boot. Follow the rendered sole after easing,
   including the heel and toe, and use the stone step heights at the keep. A test looking just at the
   solver's planted flag missed 21 cm jumps between steps. Run `workshop watch` and `workshop 60hz watch`.
+  `workshop halt` puts the player across each guard's path on the stairs for 1.4 seconds. Check both
+  soles after he settles, then follow his steps all the way to his new post. Vary the rate to change
+  which foot leads on the landing. A guard once kept a boot 25 cm up until the player moved.
   Downstairs, `westcloth` shows the wiping stroke. Cast from both fingertips to the moving fabric and
   check the napkin's vertices against the table edge throughout the reach. The `trencher` view shows
   the first adjustment at 24 seconds and the check at 80 seconds. The dish should stay square after 26.

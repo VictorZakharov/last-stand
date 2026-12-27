@@ -23,6 +23,7 @@ npm run castle -- service                            # both pages, two cups, the
 npm run castle -- workshop gardener                  # wrist, tool and foot motion without building the ward (also carrier, cook, gateSergeant, smith)
 npm run castle -- workshop 60hz drill                # both recruits, ten contacts, both wrists and every blade edge
 npm run castle -- workshop 60hz watch                # the relief alone, both ways on the stone stairs (24hz, 30hz or 60hz)
+npm run castle -- workshop 24hz halt                 # interrupt both guards on the stair and check both feet through the restart
 npm run castle -- stride --at 49 --film 5 --hero 0,13 --size 640,400  # side view on level ground
 npm run castle -- grey@2 grey@10 chestnut@33 chestnut@37 --tag visit  # several moments on one boot
 npm run castle -- exchange --at 43 --film 56 --hero 0,13  # follow the relief from the inner gate to the door and back

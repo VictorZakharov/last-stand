@@ -483,6 +483,8 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `treads.ts` fits the relief's steps to the actual stone edges. Keep the route straight until the foot
   of the flight. The yard grid interpolates between stones, leaving the outgoing guard standing in air.
   Only the day relief crosses the flight. The night watch turns on the landing.
+  When blocked, lower the swinging boot onto its nearest stone before easing back into the stride.
+  Check the actual boot shapes through the turn at each end. The walk may resume on either foot.
 - `volume.ts` uses an upright book from the fourth shelf beneath the east window. `workingVolume` separates
   its existing matrix and colour before batching the row. The index draws it by the recessed paper, then
   the middle finger presses the rounded spine. The quill stays in his right hand throughout the visit.
