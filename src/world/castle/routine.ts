@@ -233,7 +233,12 @@ export class Routine {
       case 'feed': case 'lure':
         l.set(a, 1.18 + arc * 0.195, 0.21 + hold * 0.275); this.gaze.copy(l);
         if (action === 'lure') { r.set(-0.21, 1.34, 0.33); this.gaze.set(wave, 3, 3); } break;
-      case 'brush': case 'glove':
+      case 'brush':
+        l.set(0.135, 1.075 + 0.035 * hold, 0.30);
+        this.gaze.copy(l);
+        doing.lean = 0.1 * hold;
+        break;
+      case 'glove':
         l.set(0.12, 1.28, 0.33); r.set(-0.09 + a * arc, 1.245 + beat * 0.046, 0.264);
         this.gaze.copy(l); break;
       case 'snip': case 'level': case 'clean': {

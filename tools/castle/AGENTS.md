@@ -15,6 +15,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   Also check mail topology. A 720×450 view hid a missing elbow that showed at 480×300.
 - `grooming.ts` follows both stalls, using the real Company and horse update order. Check the interval after
   reaching and before withdrawal. A single minimum distance passed even with the brush facing away from the horse.
+  Between stalls check the end rows as well as the middle in the moving pad's frame. Count the sweep too,
+  so a brush resting on the pad for the whole task cannot pass.
   The isolated visit also tracks one sole vertex per hoof on each horse through a full breath. Check distance
   from the initial point as well as floor height. Scaling the whole horse slid the hooves sideways on the floor.
 - The page hands the room's own floor to `setRelief` as the game does: without it the default dais lifted whoever walked

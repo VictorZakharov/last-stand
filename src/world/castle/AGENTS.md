@@ -193,6 +193,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   stood here first (from the owner: "this is very lame stairs", "like a king's place").
 - `groom.ts` works back from the horse to the wrist with `fistReach`. Keep the brush's handle and the fist on the
   same axis when seating it after the arm moves. `npm run castle -- grooming` measures both stops against the meshes.
+  During cleaning, solve both hands from the pad's face before posing, then seat both props after the elbows bend.
+  The palm's outward direction is local -Z. A fixed pad under the wrist used to turn edge-on through the arm.
 - `handwork.ts` uses the horse head's current transform. `poseHand` squares a hand to its forearm, so a wrist turned
   before it is lost. A hand to the brow keeps its wrist by the temple: over the brow, it hid the face from before. Set
   the wrist before solving the arm, then place the fingers on the tangent to the cheek or blaze. The final grip on a carried object belongs to `acts.ts`.

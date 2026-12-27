@@ -62,6 +62,8 @@ npm run castle -- 0,2.6,11,0,1.9,-8,58               # from a point, to a point,
   `archer` for the gate tower. A named task rehearses a drill, for example `--task "Admit the provisioner" doer`.
   Both `grooming` and the ward's `motion` cast rays through three rows of bristles into the actual head meshes.
   A negative gap measures compressed bristles. They also check the whole middle of the feeding gesture.
+  Between visits they measure how far the bristles sweep across the leather pad and whether both ends touch.
+  See it with `npm run castle -- pad --at 23.8 --film 5 --hero 0,13`.
   `grooming` also checks all twelve hooves stay planted while the horses breathe.
 - `serve` finds the maps made and reads again only what changed, so a picture is seconds. It keeps the tool's own Node
   code (`castle.mjs`, `runs.mjs`, `serve.mjs`) as it started: `stop` it and serve again after changing those.

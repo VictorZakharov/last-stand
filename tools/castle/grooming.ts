@@ -29,6 +29,8 @@ export class Grooming {
   private readonly sorrel: Node;
   private readonly groom: Node;
   private readonly brush: Node;
+  private readonly pad: Node;
+  private readonly cleaning: number[][] = [];
   private readonly oats: Node;
   private readonly visits = new Map<Node, number[][]>();
   private readonly feed: number[] = [];
@@ -39,12 +41,19 @@ export class Grooming {
     this.sorrel = group.getObjectByName('horse Sorrel')!.getObjectByName('horse head')!;
     this.groom = group.getObjectByName('castle stablehand')!;
     this.brush = this.groom.getObjectByName('grooming brush')!;
+    this.pad = this.groom.getObjectByName('grooming pad')!;
     this.oats = this.groom.getObjectByName('oats')!;
     for (const head of [this.old, this.sorrel]) this.visits.set(head, []);
   }
 
   sample(): void {
     const { action, phase } = this.groom.userData;
+    if (action === 'brush' && phase >= 0.18 && phase <= 0.82) {
+      if (!this.brush.visible || !this.pad.visible) throw new Error('Missing cleaning tools');
+      const middle = this.pad.worldToLocal(this.brush.localToWorld(this.point.set(0, 0, 0.06)));
+      const row = (y: number) => this.pad.worldToLocal(this.brush.localToWorld(origin.set(0, y, 0.06))).z;
+      this.cleaning.push([middle.x, middle.y, middle.z, row(-0.05), row(0.05)]);
+    }
     if (action === 'feed' && phase >= 0.24 && phase <= 0.68) {
       const lip = this.sorrel.localToWorld(origin.set(-0.027, -0.357, 0.466));
       const distance = this.oats.getWorldPosition(this.point).distanceTo(lip);
@@ -59,6 +68,12 @@ export class Grooming {
   }
 
   check(measured: string[], faults: string[]): void {
+    const sweep = this.cleaning.map(sample => sample[0]);
+    const width = Math.max(...sweep) - Math.min(...sweep);
+    const contacts = this.cleaning.filter(([x, y, ...rows]) => Math.abs(x) < 0.0595 && Math.abs(y) < 0.016
+      && rows.every(z => Math.abs(z + 0.0165) < 0.01));
+    measured.push('Leather pad contact ' + contacts.length + '/' + sweep.length + ', sweep ' + width.toFixed(3) + ' m');
+    if (sweep.length < 60 || contacts.length !== sweep.length || width < 0.075) faults.push('Brush off pad');
     for (const [head, samples] of this.visits) {
       const name = head === this.old ? 'Old Pepper' : 'Sorrel';
       const gaps = samples.flatMap(row => row.slice(0, 3));

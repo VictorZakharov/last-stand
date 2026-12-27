@@ -41,7 +41,7 @@ const rest = KEYS.still;
 const degrees = Math.PI / 180;
 
 // The centre of a stroke must stay on its workpiece even as the body transfers its weight.
-const fixed = new Set<Action>(['hammer', 'write', 'fold', 'stir', 'polish', 'prune', 'serve', 'knead', 'groom']);
+const fixed = new Set<Action>(['hammer', 'write', 'fold', 'stir', 'polish', 'prune', 'serve', 'knead', 'groom', 'brush']);
 const bench = new Set<Action>(['press', 'roll', 'smooth', 'pin', 'wipe', 'dust', 'snip', 'stamp', 'trace']);
 
 export function perform(marks: Gesture, phase: number, action: Action, doing: Doing): void {

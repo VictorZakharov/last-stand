@@ -95,6 +95,7 @@ export const VIEWS: Record<string, View> = {
   marshal: seen([24.4, -14], [21.6, -34], 2.4, 2, 66),
   mews: at(PLACES.mews, [-3.4, 2.2, 4]),
   over: { from: [22, 34, 40], to: [0, 0, -4], fov: 50 },
+  pad: at(within(PLACES.stable, 3.2, STABLE_DEEP + 2.2, Math.PI), [-0.72, 1.63, 1.17], 1.22, 40),
   postern: at(POSTERN_AT, [-3.4, 2.6, 9], 2.6, 56),
   posternout: at(within(POSTERN_AT, 0, 0, Math.PI), [3.4, 2.6, 10], 2.8, 58),
   ramp: seen([-9, 8.6], [-22, 0.4], 2.4, 1.4, 58),
