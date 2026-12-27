@@ -6,6 +6,10 @@ the wrist on the screen) and the drawing arm, whenever its hand is in the frame,
 the bow wrist's bend, the elbow's largest move in a frame, and that the bow arm's shoulder is out of the frame,
 so no cut-off sleeve shows.
 
+For #145 the check also follows the right elbow through the fetch and reload, including a five-arrow
+shot. It reports the largest step in camera space and fails a step over 20 cm while the hand moves
+5 cm or less. All three states must occur. The canary plants a 40 cm jump on one quiet hand frame.
+
 The moves: looking round, up and down, walking each way, every skill and what follows it, coming back from the
 other views, quick shots, and the bow elbow put on its inner side, where the arm used to stay caught (from play:
 "make it come from left, not from heart"): it must be back on the left within `FREED` frames.

@@ -7,6 +7,7 @@ import type { Armour, Frame, Lab, Pictured, Report } from './lab';
 import { photoLayersOnly } from '../../../src/ui/photoSheet';
 import { viewBy } from './villageHallCull';
 import { standAt } from './villageShots';
+import { DrawReach } from './drawReach.ts';
 
 /** `lab bowarm`'s options. */
 export interface BowArmOptions {
@@ -57,6 +58,7 @@ const SKILLS: [string, Frame][] = [
 /** One arm as the eyes see it. */
 interface ArmSeen {
   elbow: Vec3;
+  wrist: Vec3;
   /** its hand is inside the frame */
   shown: boolean;
   /** how far right of the wrist its forearm runs on the screen (left: negative) */
@@ -93,6 +95,7 @@ function armSeen(shoulder: Node, elbow: Node, hand: Node): ArmSeen {
   const back = at.clone().sub(wrist).setLength(BACK).add(wrist);
   return {
     elbow: at,
+    wrist,
     shown: inFrame(wrist),
     side: back.x / -back.z - wrist.x / -wrist.z,
     shoulderShown: inFrame(inView(shoulder)),
@@ -111,6 +114,8 @@ export async function measureBowArm(lab: Lab, options: BowArmOptions): Promise<R
   const moves: MoveRead[] = [];
   const moments: Pictured[] = [];
   let before: Vec3 | null = null;
+  let previousDraw: ArmSeen | undefined;
+  const reach = new DrawReach(options.canary);
 
   /** `frames` of `name` played with `input`, both arms read after each */
   const play = async (name: string, frames: number, input: (f: number) => Frame = () => ({})): Promise<void> => {
@@ -121,6 +126,16 @@ export async function measureBowArm(lab: Lab, options: BowArmOptions): Promise<R
       lab.player.model.root.updateMatrixWorld(true);
       const bow = armSeen(joints.shoulderL, joints.elbowL, joints.handL);
       const draw = armSeen(joints.shoulderR, joints.elbowR, joints.handR);
+      const cast = lab.player.casting;
+      if (previousDraw && cast?.skill.impl.anim === 'bow' && !cast.skill.impl.channel) {
+        const phase = cast.fired ? 'reload' : cast.t < (cast.nockT ?? 0) ? 'fetch' : null;
+        if (phase) {
+          const hand = draw.wrist.distanceTo(previousDraw.wrist);
+          const elbow = draw.elbow.distanceTo(previousDraw.elbow);
+          reach.step(phase, cast.skill.def.missiles ?? 1, hand, elbow, name, f + 1);
+        }
+      }
+      previousDraw = draw;
       if (bow.side >= 0) read.wrongBow++;
       if (draw.shown && draw.side <= 0) read.wrongDraw++;
       if (bow.shoulderShown) read.shoulder++;
@@ -185,6 +200,7 @@ export async function measureBowArm(lab: Lab, options: BowArmOptions): Promise<R
     await lab.step(30, () => ({ keys: ['w'] }));
     await viewBy(lab, 'first');
     before = null;
+    previousDraw = undefined;
     await play(`back from ${view}`, 40, ahead);
   }
   await lab.step(150, ahead);
@@ -195,6 +211,7 @@ export async function measureBowArm(lab: Lab, options: BowArmOptions): Promise<R
     recall(joints.shoulderL, { ...memory, elbow, roll: 0.6 });
     await lab.step(FREED, ahead);
     before = null;
+    previousDraw = undefined;
     await play(`freed from ${-inward * 100} cm in`, 20, ahead);
   }
   picture('freed from the inner side');
@@ -205,6 +222,8 @@ export async function measureBowArm(lab: Lab, options: BowArmOptions): Promise<R
     + `${m.wrongDraw ? `, drawing arm from the left in ${m.wrongDraw}` : ''}`
     + `${m.shoulder ? `, the shoulder in the frame in ${m.shoulder}` : ''}`);
   const problems: string[] = [];
+  lines.push(reach.summary());
+  problems.push(...reach.problems());
   const wrong = moves.reduce((sum, m) => sum + m.wrongBow, 0);
   if (options.canary) {
     lines.push(`  canary, the elbow held at the chest: ${wrong ? 'caught' : 'missed'} (${wrong} frames)`);
