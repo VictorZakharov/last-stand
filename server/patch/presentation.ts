@@ -15,6 +15,9 @@ function replaceWith(file: string, modules: string[]) {
     swaps.set(path.replaceAll('\\', '/'), resolve(import.meta.dirname, file));
   }
 }
+replaceWith('arenaLooks.ts', [
+  'core/textures', 'data/heroColours', 'engine/looks/noiseTable', 'world/fire', 'world/simpleTrees',
+]);
 replaceWith('crowd.ts', [
   'engine/crowd', 'entities/models/pose/crowd', 'entities/models/swarmBank', 'entities/swarmCoreBridge', 'entities/swarmWasm',
 ]);
@@ -26,7 +29,7 @@ replaceWith('heroLoadout.ts', ['loot/loadout']);
 replaceWith('heroLooks.ts', [
   'core/input', 'entities/floatPose', 'entities/heldMap', 'entities/heroEmote', 'entities/heroLights',
   'entities/heroReading', 'entities/landPose', 'entities/models/armor', 'entities/models/farDetail',
-  'entities/models/head', 'entities/models/heroAsOne', 'entities/poseApart', 'entities/posePace', 'entities/scenePose',
+  'entities/models/head', 'entities/models/heroAsOne', 'entities/partnerChair', 'entities/poseApart', 'entities/posePace', 'entities/scenePose',
   'entities/sitMotion', 'entities/sitMotions', 'entities/sitting',
   'furniture/game/bedRest', 'furniture/game/copperStill', 'furniture/game/recital', 'game/challengeReward',
   'game/drinkChoice', 'game/hollisQuest', 'game/hourglass', 'game/keyTakers', 'loot/earnedSkills', 'net/heroColour',
@@ -41,6 +44,7 @@ replaceWith('skills.ts', ['combat/skills/index']);
 // (all a hero's code reads of the arena's builder is the floor)
 replaceWith('../../src/world/ground.ts', ['world/arena']);
 replaceWith('unplayed.ts', ['combat/boltSwat', 'combat/colossusState', 'combat/skills/colossusActions']);
+replaceWith('yard.ts', ['data/village', 'game/yardBounds']);
 
 // The library exposes every tree through one lookup table. Keep the entries used by either arena, or by the forest's
 // list of trees in a file of its own.

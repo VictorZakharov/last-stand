@@ -13,6 +13,7 @@ import type * as Armor from '../../src/entities/models/armor';
 import type * as FarDetail from '../../src/entities/models/farDetail';
 import type * as Head from '../../src/entities/models/head';
 import type * as AsOne from '../../src/entities/models/heroAsOne';
+import type * as Partner from '../../src/entities/partnerChair';
 import type * as Apart from '../../src/entities/poseApart';
 import type * as Pace from '../../src/entities/posePace';
 import type * as ScenePose from '../../src/entities/scenePose';
@@ -115,6 +116,14 @@ export class Sitting {
   walkGoal(): void { /* he walks to none */ }
   clear(): void { /* he sits on none */ }
   drawChair(): void { /* he draws none */ }
+}
+/** The chess chair a partner draws out: a battleground has none, and its hands, sculpted and all, came with it. */
+export class PartnerChair implements Pick<Partner.PartnerChair, 'at' | 'faces' | 'follow' | 'hold' | 'letGo'> {
+  readonly at = undefined;
+  readonly faces = null;
+  follow(): void { /* no chair is drawn out */ }
+  hold(): undefined { return undefined; }
+  letGo(): void { /* he holds none */ }
 }
 /** What he'd put by as he sat, by motions of 1.3 MB in all: he keeps it. */
 export class SitMotion implements Pick<SitMove.SitMotion,

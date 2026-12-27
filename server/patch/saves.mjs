@@ -68,7 +68,7 @@ export async function longRun(biome) {
 }
 
 /** The waves of `biome` that bring its bosses, each with who comes, till every one has come. */
-function bossWaves(biome) {
+export function bossWaves(biome) {
   const left = new Set(bossesOf(biome)), waves = [];
   for (let wave = WAVES.bossEvery; left.size && wave < 100; wave += WAVES.bossEvery) {
     const { id, twin, guards } = bossOfWave(biome, wave);

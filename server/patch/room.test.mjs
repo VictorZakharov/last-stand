@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, statSync } from 'node:fs';
 import server from './dist/server/room.js';
 import { shareKeys } from './keys.ts';
+import { dropUnnamed } from './unnamed.ts';
 import { fightOf, makeRoom } from './rooms.mjs';
 
 const folder = new URL('./dist/server/', import.meta.url);
@@ -34,6 +35,30 @@ test('shared keys preserve methods, local bindings, optional chains and serializ
   const { run } = await import('data:text/javascript,' + encodeURIComponent(packed));
   assert.deepEqual(run(3), ['{"longFieldName":10,"nestedValue":{"longFieldName":24}}', 10, 10, '.longFieldName']);
   assert.equal(shareKeys('o.onlyUsedOnce()'), 'o.onlyUsedOnce()');
+});
+
+test('Math and whole strings are named once, a tag\'s own text left to it', async () => {
+  const text = 'a string said over and over', times = 6;
+  const source = `export function run(a) {
+    const tag = (parts) => parts.raw.length, said = [];
+    ${('said.push(Math.max(a, 2), Math.hypot(a, 4), `' + text + '`, tag`' + text + '`);').repeat(times)}
+    return typeof\`${text}\`+said.join();
+  }`;
+  const packed = shareKeys(source);
+  assert.equal(packed.split('Math.hypot').length, 2);
+  const [was, is] = await Promise.all([source, packed].map((code) => import('data:text/javascript,' + encodeURIComponent(code))));
+  assert.equal(is.run(3), was.run(3));
+});
+
+test('a method goes only where nothing could name it', () => {
+  const { code, dropped } = dropUnnamed(`class A {
+    called() { return 1; } unnamed() { return this.onlyFromUnnamed(); } onlyFromUnnamed() {}
+    byString() {} inText() {} picked() {} toJSON() {} get read() { return 2; } get unread() { return 3; }
+  }
+  const a = new A(), { picked } = a;
+  a.called(); a['byString'](); a[\`some inText\`.slice(5)](); a.read;`);
+  assert.deepEqual(dropped.sort(), ['onlyFromUnnamed', 'unnamed', 'unread']);
+  for (const kept of ['called()', 'byString()', 'inText()', 'picked()', 'toJSON()', 'get read()']) assert.ok(code.includes(kept), kept);
 });
 
 test('a duel can end without stopping the other room with the same players', async () => {

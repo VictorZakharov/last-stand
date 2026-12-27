@@ -12,6 +12,11 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   server. There is no second AI: fix a brain there. Their pages only show them (`drives` false in net/session.ts), and
   the last human out, hero or mob, takes them along. They take the slots after the human heroes', possess nothing,
   vote Continue and find no loot. The native server refuses a start with `ai`, and there a player's game plays them.
+- `arenaLooks.ts`, `yard.ts` stand in for what only a page draws or the village has: the painted maps, the fires, the
+  trees' simple shapes, the training yard's fence. **A fire's embers and smoke draw from the fight's own random stream**,
+  so `buildFire` here still takes as many numbers a puff (`EMBER_DRAWS`): one fewer parts every fight from the game's,
+  and `native.test.mjs` fails. The rest of `fx/effects.ts` and `riftBolts.ts` (18 KB) stays for that reason: they
+  roll as they draw.
 - `banks.ts` keeps a bank the browser refused to store on the player's own Patch saves, one value for all of them,
   behind `src/loot/keptBanks.ts`. **What persists:** a hero, his gear and records are in this browser's storage, for a
   guest and a signed-in player alike; only a bank waiting to be stored goes on the account, and only a signed-in
@@ -36,6 +41,9 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   build, naming the place. A helper only called is left as it is. A named function handed out by its name
   (`return { animate }`) lasts too: left alone, what it held was out of the save's sight, and a Stag taken up again was
   posed from nothing. Any such function in a body is now a `problem` that refuses the save.
+- `compare.mjs` plays two builds at the same fights, every boss, a crowd and AI parties in both arenas, and fails where
+  one says anything the other doesn't: `node server/patch/compare.mjs <other>/fight.js` (under a minute; `--canary`),
+  for a change that should alter nothing. For the other side, build an older `server/patch` in a folder beside this one.
 - `crowd.ts` keeps JS enemy movement, separation and poses. The native worker has no WASM host and its
   bodyAsOne swap returns no swarm data. Keep the first rig build, even for unpooled foes, for its seeded draws.
 - `display.ts` skips the atlas, health bar art and camera fades. Keep the game's floatText random offsets,
@@ -73,8 +81,10 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   game's modules in this build alone (`replaceWith` in `presentation.ts`), typed as the real ones, so a new export
   fails the typecheck. A skill's rule must not live in a look: Stormcall's landing time and Maelstrom's place are kept
   for that. A skill added to a class's default loadout goes in `skills.ts`, or his start is refused.
-- `keys.ts` shares repeated property names as constants in the minified fight before hashing. Keep the keys
-  themselves intact for computed reads, network messages and recovery. Readable lab profiles skip this pass.
+- `keys.ts` names once what the minified fight says over and over (property names, `Math.max`, whole strings), before
+  hashing, then has the mangler give the names out, the most read the shortest (50 KB, 2026-12-27). Keep the keys
+  themselves intact for computed reads, network messages and recovery. Readable lab profiles skip this pass. Keys of
+  object literals are left: 7 KB, for objects slower to make.
 - `legs.ts`, `pools.ts`, `skulls.ts` stand in for the feet's planting, the effects' draw pools and the Twins' belt
   skulls. The fight reads none of them.
 - `link.ts` adapts a private SDK room to the game's Link. `openPatchLink(window.patch, { max }, hooks)`
@@ -154,6 +164,12 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
 - `../fight/stumps.ts` uses girths and heights measured from the game's eight real sculpts by the Vite config.
   Their own fixed seeds make the sizes independent of the run. Rays and top grids can still ask for the
   original positions. The first such read costs a sculpt, so profile it if a new foe starts making those reads.
+- `unnamed.ts` drops the class methods whose name stands nowhere else in the file (145 of the engine's, 11 KB): a
+  bundler keeps every method of a class it keeps. A method called by a name put together from pieces would be lost, so
+  write such a name whole somewhere.
+- `weigh.ts`: `PATCH_WEIGH=1 npm run patch:server` writes `dist/weights.txt`, each module's bytes, heaviest first, and
+  who imports it. **Read it when the server grows:** one import of something drawn brings its whole chain (a chess
+  chair's hands were 24 KB of finger bones). The server was 819,630 bytes on 2026-12-27, 945 KB before that.
 - `vite.config.ts` reuses the worker swaps, inlines the boss chunks and scopes the fight's globals to one
   factory call. Keep real gameplay in the shared modules. No runtime code generation or Node imports in the output.
 
