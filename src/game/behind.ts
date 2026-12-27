@@ -9,10 +9,13 @@ import { headsReady, preloadHeads } from '../entities/models/head';
 import { builtInSlices, type SliceMs } from '../entities/models/steps';
 import { recorder } from '../perf/recorder';
 
+/** A worker cannot answer until this task ends. Stop this slice even if it has room for more pieces. */
+export type BuildStep = void | Promise<void>;
+
 /** A build in pieces: `steps` builds a piece a `next()`, `done` takes what the last returns. */
 interface Job {
   key: string;
-  steps: Generator<void, unknown, undefined>;
+  steps: Generator<BuildStep, unknown, undefined>;
   done: (built: unknown) => void;
   piece: number;
   detail: number;
@@ -66,7 +69,7 @@ export function behindBudget(): number {
 }
 
 /** `steps` queued as `key` (once: a key queued already is left as it is), `done` given what it builds. */
-export function buildLater<T>(key: string, steps: Generator<void, T, undefined>, done: (built: T) => void): void {
+export function buildLater<T>(key: string, steps: Generator<BuildStep, T, undefined>, done: (built: T) => void): void {
   if (queued(key)) return;
   const detail = heroDetail();
   jobs.push({ key, steps: atHeroDetail(steps, detail), detail, done: done as (built: unknown) => void, piece: 0, soon: false });
@@ -98,7 +101,7 @@ export function wantedSoon(key: string): void {
 /** Whether what's built next is wanted in a few seconds (`wantedSoon`). */
 export const buildingSoon = (): boolean => !!jobs[0]?.soon;
 
-/** `key`'s build finished now, all its pieces left at once: it's wanted. False if it isn't queued. */
+/** `key`'s build finished now, all its pieces left at once. False if absent or still waiting on a worker. */
 export function finishNow(key: string): boolean {
   const i = jobs.findIndex((job) => job.key === key);
   if (i < 0) return false;
@@ -108,6 +111,10 @@ export function finishNow(key: string): boolean {
     if (next.done) {
       job.done(next.value);
       return true;
+    }
+    if (next.value) {
+      jobs.splice(i, 0, job);
+      return false;
     }
   }
 }
@@ -140,6 +147,7 @@ export function buildOnly(key: string, budget: { ms: number; most: number }): bo
       job.done(next.value);
       break;
     }
+    if (next.value) break;
   }
   room.built += perfClock.now() - start;
   return true;
@@ -185,6 +193,7 @@ export function buildBehind(budgetMs = BEHIND.ms, enqueue?: () => void): void {
       behindFrame.slowest = `${job.key}'s piece ${job.piece}`;
     }
     job.piece++;
+    if (!next.done && next.value) break;
   }
   behindFrame.ms = perfClock.now() - start;
   room.built += behindFrame.ms;

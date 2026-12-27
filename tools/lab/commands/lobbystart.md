@@ -1,0 +1,31 @@
+# Measuring a return to the village
+
+Run `npm run lab -- lobbystart` to measure the stationary lobby and check the work behind it.
+Use `--crypt` for the walk from the fountain. For the same walk on WebGPU omit `--webgl2`.
+
+```sh
+npm run lab -- lobbystart --crypt --webgl2 --class mage --boot high --screen 1536x864@1.25
+```
+
+The game chooses the path to a reported endpoint near the Crypt. The original report only
+recorded the endpoint and camera, so this cannot replay the player's exact inputs. The hero
+stands at the fountain for six simulated seconds and walks into preparation range. The lab
+then waits there until the Crypt build, skill submissions and village queue have finished
+and repeats the walk from the same spot. `--canary` stays at the fountain and must fail
+the approach check. Both cases check that standing at the campfire and walking away
+leave the Thornwood cold, then that moving towards it starts its fight preparation.
+
+Times are milliseconds per drawn frame on the browser's clock. The simulation steps at
+60 Hz. The numbers describe CPU time on this machine and include any waits on the driver.
+The first walk also includes first-use costs and unrelated village work. Repeat a measurement
+before assigning a difference to a specific cause.
+
+- Player, arena, village and queue times are part of update. The peak names the longest piece
+  of work in the frame that spent the most time on the queue.
+- Render includes placing objects, writing draw records and calling the engine. The engine
+  span includes submitting work to the graphics driver. Draws include shadows.
+- Warming counts frames with a warm-up in progress. Skill builds measure synchronous
+  construction only, excluding the asynchronous upload. A queue step includes a check
+  for a worker's reply. A pending reply should end the slice immediately.
+- The first and repeat walks each give a breakdown outside and inside the portal's
+  preparation range. A missed approach, unfinished preparation or missing timing fails the run.

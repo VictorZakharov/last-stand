@@ -11,7 +11,7 @@ import { isLazyFoe } from '../entities/bosses';
 import { sculptCome, sculptReady } from '../entities/models/form/sculpts';
 import { kindAhead } from '../entities/models/rigPool';
 import { stumpPreloaded } from '../world/stump';
-import { buildLater, wantedSoon } from './behind';
+import { buildLater, wantedSoon, type BuildStep } from './behind';
 import { biomeReady } from './biomeReady';
 import { handBiomeOver, handSkillsOver } from './warmup';
 import { approach } from './warm';
@@ -30,15 +30,15 @@ function foesFor(id: BiomeId): EnemyId[] {
 }
 
 /** Foe `id`'s kind built, once a worker has sculpted its pieces. */
-function* foeSteps(id: EnemyId): Generator<void, void, undefined> {
-  void sculptReady(id);
-  while (!sculptCome(id)) yield;
+function* foeSteps(id: EnemyId): Generator<BuildStep, void, undefined> {
+  const ready = sculptReady(id);
+  while (!sculptCome(id)) yield ready;
   yield* kindAhead(id, ENEMIES[id].model);
 }
 
 /** All a fight in biome `id` is built of, a piece a step: its own foes, its ground, the other battleground's foes (every
  *  foe is readied before a fight begins). */
-function* fightSteps(id: BiomeId, seed: number): Generator<void, void, undefined> {
+function* fightSteps(id: BiomeId, seed: number): Generator<BuildStep, void, undefined> {
   const foes = foesFor(id), own = BIOMES[id].pool(FIRST_WAVES).length;
   for (const foe of foes.slice(0, own)) yield* foeSteps(foe);
   performance.mark(`fight in the ${id}: its own foes built`);

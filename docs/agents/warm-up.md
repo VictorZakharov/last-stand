@@ -21,6 +21,11 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md).
   5sec to load", "maybe we start loading when player approaches the portal", "but no lags in village from that pls").
   `PORTAL_NEAR` (30 m, `data/village.ts`) before it, some 4 s of his walk: the fight's shaders are asked for, then its
   foes and its battleground are built behind the village in the room its frames leave (`wantedSoon` in `behind.ts`).
+  The campfire spawn is already in Thornwood range. Start the work when he moves towards the portal
+  or selects it, or unconditionally at `PORTAL_AT` (12 m). Starting at rest queued Thornwood even on a
+  walk to the Crypt. `lab lobbystart --crypt --webgl2` checks both approaches and times the repeat walk.
+  A pending sculpt yields its promise to end the slice. Polling the same worker up to 200 times per frame
+  drove the Crypt's piece counter above 60,000 on WebGL2 and 295,000 on WebGPU.
   What isn't done as he presses Start is finished under the bar.
 - **The battle's shaders are asked for behind the lobby from its reveal on, a compile's at a time**
   (`askBattleShadersBehind` in `game/battleShaders.ts`): once the yard's skills are asked for and while fewer than two

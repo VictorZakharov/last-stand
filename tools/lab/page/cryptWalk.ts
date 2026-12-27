@@ -1,0 +1,188 @@
+// A performance report ended on the Crypt road. Replay the endpoint by the game's own path, from the same
+// position before and after the background build. Keep the real pacing of the warm-up between frames.
+import { G } from '../../../src/state';
+import { RUST, rustSceneSize } from '../../../src/engine';
+import { cameraYaw, cameraZoom, faceCamera, setZoom, viewMode } from '../../../src/core/renderer';
+import { qualityLevel } from '../../../src/core/quality';
+import { PORTAL_AT, PORTAL_NEAR, portalPlace, START_SPOTS, type StartSpot } from '../../../src/data/village';
+import { behindFrame, buildingBehind, queuedBehind } from '../../../src/game/behind';
+import { daisBuilding } from '../../../src/game/hall';
+import { behindWork } from '../../../src/game/warmup';
+import { goTo } from '../../../src/game/village';
+import { isWarming } from '../../../src/game/warm';
+import { lastPerfFrame, observePerfHud, perfClock } from '../../../src/ui/perfHud';
+import { detailOnPage, type Lab } from './lab';
+import { quantile } from './lobbyFrames';
+import type { LobbyStarted } from './lobbyStart';
+
+const END = { x: 22.1, z: -16.1 };
+const ZOOM = 0.45;
+const MAX_WALK = 800;
+const MAX_WAIT = 4500;
+const QUIET = 60;
+const near = 'fight in the crypt near';
+const built = 'fight in the crypt built ahead';
+const skills = 'other heroes skills submitted';
+const forest = 'fight in the forest near';
+const portal = portalPlace('crypt');
+const distance = (): number => Math.hypot(G.player.pos.x - portal.x, G.player.pos.z - portal.z);
+const marked = (name: string): boolean => performance.getEntriesByName(name).length > 0;
+const reached = (): boolean => Math.hypot(G.player.pos.x - END.x, G.player.pos.z - END.z) < 0.65;
+const clock = (): number => window.__labClock.realNow();
+
+/** The engine's three CPU spans are inside render. The queue runs inside update. */
+async function read(lab: Lab) {
+  behindFrame.ms = 0;
+  behindFrame.pieces = 0;
+  behindFrame.slowest = '';
+  await lab.step(1);
+  const timing = lastPerfFrame();
+  const stats = RUST.bridge!.stats;
+  const row = {
+    update: timing?.upd ?? 0, render: timing?.rnd ?? 0, player: timing?.stages.player ?? 0,
+    arena: timing?.stages.arena ?? 0, village: timing?.stages.village ?? 0,
+    place: stats.placeMs, write: stats.walkMs, engine: stats.engineMs, draws: stats.draws + stats.shadowDraws,
+    queue: behindFrame.ms, piece: behindFrame.slowest, warming: isWarming(), close: distance() < PORTAL_NEAR,
+    built: marked(built), steps: behindFrame.pieces, slices: behindWork.slices.splice(0),
+  };
+  // Let the timers, worker replies and WebGL queries run. Don't include a browser refresh in CPU time.
+  window.__labClock.flow(true);
+  try {
+    await window.__labClock.realFrame();
+  } finally {
+    window.__labClock.flow(false);
+  }
+  return row;
+}
+
+type Row = Awaited<ReturnType<typeof read>>;
+
+function summary(label: string, rows: Row[]): string {
+  if (!rows.length) return `${label}: no frames`;
+  const keys = [
+    'update', 'player', 'arena', 'village', 'render', 'place', 'write', 'engine', 'draws', 'queue',
+  ] as const;
+  const means = keys.map(key =>
+    `${key} ${(rows.reduce((total, r) => total + r[key], 0) / rows.length).toFixed(2)}`);
+  const p95 = quantile(rows.map(r => r.render), 0.95);
+  const peak = rows.reduce((a, b) => a.queue > b.queue ? a : b);
+  const slices = rows.flatMap(r => r.slices).sort((a, b) => b.ms - a.ms);
+  return `${label} (${rows.length}): ${means.join(', ')}, render p95 ${p95.toFixed(2)}, `
+    + `peak queue ${peak.queue.toFixed(2)} (${peak.piece || 'none'}), warming ${rows.filter(r => r.warming).length}`
+    + `, ${rows.reduce((sum, r) => sum + r.steps, 0)} queue steps`
+    + (slices.length ? `, ${slices.length} skill builds, longest ${slices[0].part} ${slices[0].ms.toFixed(2)}` : '');
+}
+
+function reportWalk(label: string, rows: Row[]): string[] {
+  return [summary(label, rows), summary('  outside', rows.filter(r => !r.close)),
+    summary('  within preparation range', rows.filter(r => r.close))];
+}
+
+function place({ at: [x, z], facing }: StartSpot): void {
+  G.player.walkTo = null;
+  G.player.place(G.player.pos.clone().set(x, 0, z), facing);
+  faceCamera(facing);
+}
+
+/** The campfire is in range even at rest. Only a walk towards the Thornwood should start its build. */
+async function campfire(lab: Lab): Promise<void> {
+  const gate = portalPlace('forest');
+  place(START_SPOTS[1]);
+  const range = (): number => Math.hypot(gate.x - G.player.pos.x, gate.z - G.player.pos.z);
+  const start = range();
+  if (start >= PORTAL_NEAR || start <= PORTAL_AT) throw new Error('lab: campfire no longer in preparation range');
+  for (let i = 0; i < 10; i++) await read(lab);
+  if (marked(forest)) throw new Error('lab: Thornwood started at rest or on the way to the Crypt');
+  goTo(0, 0);
+  for (let i = 0; i < 15; i++) await read(lab);
+  if (range() <= start || marked(forest)) {
+    throw new Error('lab: expected to leave the campfire without preparing Thornwood');
+  }
+  place(START_SPOTS[1]);
+  goTo(gate.x, gate.z);
+  for (let i = 0; i < 60 && !marked(forest); i++) await read(lab);
+  if (!marked(forest) || range() >= start || range() <= PORTAL_AT) {
+    throw new Error('lab: missed the Thornwood approach');
+  }
+}
+
+/** Always leave from the fountain, looking north, whichever spawn the game chose. */
+async function atFountain(lab: Lab, frames: number): Promise<Row[]> {
+  place(START_SPOTS[0]);
+  setZoom(ZOOM);
+  const rows: Row[] = [];
+  for (let i = 0; i < frames; i++) rows.push(await read(lab));
+  if (viewMode() !== 'top' || Math.abs(cameraZoom() - ZOOM) > 0.01 || Math.abs(Math.sin(cameraYaw() / 2)) > 0.01) {
+    throw new Error('lab: wrong view, zoom or camera angle');
+  }
+  if (distance() < PORTAL_NEAR || reached()) throw new Error('lab: already within Crypt preparation range');
+  return rows;
+}
+
+/** A real approach using walkTo. The canary never starts walking. */
+async function walk(lab: Lab, canary: boolean): Promise<Row[]> {
+  if (!canary) goTo(END.x, END.z);
+  const rows: Row[] = [];
+  for (let i = 0; i < (canary ? 30 : MAX_WALK) && !reached(); i++) rows.push(await read(lab));
+  return rows;
+}
+
+/** A return's first and repeat approaches with the browser's clock running during the game's paced warm-ups. */
+export async function cryptWalk(lab: Lab, canary: boolean): Promise<LobbyStarted> {
+  const drawing = lab.drawing, now = perfClock.now;
+  const lines: string[] = [];
+  const problems: string[] = [];
+  behindWork.observe = true;
+  lab.drawing = true;
+  perfClock.now = clock;
+  observePerfHud(true);
+  detailOnPage(false);
+  try {
+    const idle = await atFountain(lab, canary ? 90 : 360);
+    const { width, height } = rustSceneSize();
+    lines.push(`${RUST.backend} ${qualityLevel()} ${width}x${height} ${G.player.cls.id}, `
+      + `zoom ${cameraZoom().toFixed(2)}`);
+    if (marked(near)) throw new Error('lab: the Crypt was already approached before the walk');
+    lines.push(summary('at the fountain', idle));
+    const first = await walk(lab, canary);
+    const arrived = reached() && marked(near) && first.some(r => !r.close) && first.some(r => r.close);
+    if (canary) {
+      if (arrived) problems.push('canary missed the stationary hero');
+      lines.push(`stationary canary ${problems.length ? 'missed' : 'caught'}`);
+    } else if (!arrived) {
+      problems.push(`no approach at ${G.player.pos.x},${G.player.pos.z}, near ${marked(near)}`);
+    } else {
+      lines.push(...reportWalk('first walk', first));
+      const wait: Row[] = [];
+      let quiet = 0;
+      while (wait.length < MAX_WAIT && quiet < QUIET) {
+        wait.push(await read(lab));
+        quiet = marked(built) && marked(skills) && !isWarming() && !buildingBehind() && !daisBuilding() ? quiet + 1 : 0;
+      }
+      const ahead = wait.filter(r => !r.built);
+      if (ahead.length) lines.push(summary('until Crypt built', ahead));
+      lines.push(summary('remaining work', wait.filter(r => r.built)));
+      if (quiet < QUIET) {
+        const jobs = queuedBehind().join(', ');
+        problems.push(`still preparing: built ${marked(built)}, skills ${marked(skills)}, ${jobs}`);
+      } else {
+        await atFountain(lab, 90);
+        const again = await walk(lab, false);
+        if (!reached() || !again.some(r => !r.close) || !again.some(r => r.close)) {
+          problems.push('repeat walk did not reach the same spot');
+        } else lines.push(...reportWalk('repeat walk', again));
+        if (!first.some(r => r.render > 0) || !again.some(r => r.engine > 0)) problems.push('missing CPU timings');
+      }
+    }
+    await campfire(lab);
+    lines.push('Thornwood stayed cold until approached from the campfire');
+  } finally {
+    behindWork.observe = false;
+    behindWork.slices.length = 0;
+    lab.drawing = drawing;
+    perfClock.now = now;
+    observePerfHud(false);
+    detailOnPage(true);
+  }
+  return { text: lines.join('\n'), problems, slow: '' };
+}

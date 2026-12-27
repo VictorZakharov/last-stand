@@ -13,7 +13,7 @@ import {
 } from '../core/seeThrough';
 import { G } from '../state';
 import { RUN } from '../data/balance';
-import { CAMPFIRE, PORTAL_NEAR, VILLAGE_OBJECTS, type VillageObject } from '../data/village';
+import { CAMPFIRE, PORTAL_AT, PORTAL_NEAR, VILLAGE_OBJECTS, type VillageObject } from '../data/village';
 import { inVillageYard } from './yardBounds';
 import { HOUSE_OBJECTS, HOUSES, sameScene } from '../data/houses';
 import { roomAtDoor, roomsNear, roomWhileGoing, roomWhileHeld } from './roomsAhead';
@@ -56,7 +56,7 @@ export interface VillageHooks {
   use(object: VillageObject): void;
   /** the hero walked off from `object`, whose panel or card is open: put it away */
   leave(object: VillageObject): void;
-  /** the hero is within `PORTAL_NEAR` of `portal`, asked each frame (game/fightAhead.ts readies its fight) */
+  /** the hero is approaching `portal` or already at it (game/fightAhead.ts readies its fight once) */
   portalNear(portal: VillageObject): void;
   /** whether the village takes the hero's input now (the lobby up, nothing over it) */
   active(): boolean;
@@ -740,7 +740,13 @@ export function updateVillage(dt = 0): void {
   }
   roomsNear(p.pos);
   for (const portal of PORTALS) {
-    if (Math.hypot(p.pos.x - portal.at[0], p.pos.z - portal.at[1]) < PORTAL_NEAR) hooks.portalNear(portal);
+    // The campfire spawn is already within 30 m of the Thornwood. Leave its fight cold when
+    // standing there or walking away. A portal picked across the village may need a detour.
+    const dx = portal.at[0] - p.pos.x, dz = portal.at[1] - p.pos.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance < PORTAL_NEAR && (distance < PORTAL_AT || going === portal || dx * p.vel.x + dz * p.vel.z > 0)) {
+      hooks.portalNear(portal);
+    }
   }
   syncLabels();
 }

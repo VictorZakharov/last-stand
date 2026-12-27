@@ -23,6 +23,7 @@ import { detailOnPage } from './lab';
 
 /** Options of `lab lobbystart`. */
 export interface LobbyStartOptions {
+  crypt: boolean;
   /** every hero queued behind the lobby built whole, in one piece of one frame: it must be caught */
   canary: boolean;
 }
@@ -163,6 +164,7 @@ function warmedUnasked(work: FrameWork): Need[] {
 
 export async function lobbyStart(lab: Lab, options: LobbyStartOptions): Promise<LobbyStarted> {
   if (G.mode !== 'menu') throw new Error('lab: lobbystart: the fresh page must begin in the lobby');
+  if (options.crypt) return (await import('./cryptWalk')).cryptWalk(lab, options.canary);
   const toDo = leftToDo();
   if (!toDo.length) throw new Error('lab: lobbystart: nothing is left to do behind the lobby (it opens as a return)');
   const work = await measured(lab, options.canary);

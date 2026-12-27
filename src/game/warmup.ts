@@ -236,7 +236,12 @@ function* skillsOf(model: string): Generator<Node[]> {
   const impls = new Set(classes.flatMap((c) => c.skills.map((s) => s.impl)));
   for (const impl of impls) {
     const warm = SKILL_IMPLS[impl]?.warm;
-    if (warm) yield named(`skill: ${impl}`, warm());
+    if (warm) {
+      const start = behindWork.observe ? perfClock.now() : 0;
+      const samples = named(`skill: ${impl}`, warm());
+      if (behindWork.observe) behindWork.slices.push({ need: 'fight', part: impl, ms: perfClock.now() - start });
+      yield samples;
+    }
   }
 }
 /** Submit the village and its shared effects before the menus' first paint. */
@@ -756,7 +761,8 @@ export interface WorkSlice { need: Need; part: string; ms: number }
  * whatever ran then, an await of a worker's reply too, so it names what ran more than it times it: the harness times
  * the page's work between frames itself, waiting for every step `waiting` to have `resumed` and run its slice.
  */
-export const behindWork = { on: false, slices: [] as WorkSlice[], waiting: 0, resumed: 0 };
+// The walk times synchronous skill construction only, leaving pacedBehindStep's waits intact.
+export const behindWork = { on: false, observe: false, slices: [] as WorkSlice[], waiting: 0, resumed: 0 };
 
 /** `need`'s steps timed into `behindWork`: `wrap` a wait, and `part` names what's being warmed. */
 function timedSteps(need: Need): { part: string; wrap: (wait: () => Promise<void>) => () => Promise<void> } {
