@@ -8,7 +8,7 @@ import { holdGrassSubpixel } from '../../../src/world/meadow';
 import type { Lab, Pictured } from './lab';
 import { G } from '../../../src/state';
 import { holdHour } from '../../../src/game/clock';
-import { faceCamera, setZoom, viewMode } from '../../../src/core/renderer';
+import { faceCamera, holdAdaptation, setZoom, viewMode } from '../../../src/core/renderer';
 import { CAMERA } from '../../../src/data/balance';
 import { qualityLevel, useQuality } from '../../../src/core/quality';
 import { ONE_GRASS } from '../../../src/world/meadowOne';
@@ -17,7 +17,8 @@ import { drawFrame, drawNow, type Canvas } from './light';
 import { tileOf } from './ladderLook';
 import { viewBy } from './villageHallCull';
 import { groundUnder, hiddenAround } from './villageGrassRing';
-import { countRead, grassShaded } from './grassCount';
+import { countRead, grassShaded, grassVertices } from './grassCount';
+import { costInTurns, fenced, sure } from './gpuTurns';
 import type { LightsChecked } from './villageLights';
 
 /** open meadow beside the cottages, facing east */
@@ -37,6 +38,8 @@ const ZOOMS: [number, number][] = [[CAMERA.lobbyZoom, 1], [1.0, 1.5], [CAMERA.ma
 const LEAST_LIGHT_SHARE = 0.7;
 /** the most grass vertices High may shade even at max zoom-out (under the 1M-tri frame budget) */
 const MOST_VERTICES = 750_000;
+/** Former WebGL2 limit on High, shared by the paired timings and the moving comparison. */
+const OLD_CAP = 0.25;
 
 /** The share of `DISK_RADIUS` around `STAND` showing grass blades, and its mean blade light, drawn alone on black. */
 function diskGrass(lab: Lab): { cover: number; light: number; pixels: number } {
@@ -84,6 +87,71 @@ function diskGrass(lab: Lab): { cover: number; light: number; pixels: number } {
   return { cover: blades / pixels, light: sumLight / pixels, pixels };
 }
 
+/** WebGL2 has no placement pass to count. It shades every listed vertex, including those on cards
+ *  the vertex shader will reject. Compare the old cap and the shared High setting at the same instant. */
+async function webglDensity(lab: Lab, canary: boolean): Promise<LightsChecked> {
+  const full = ONE_GRASS.leastTufts;
+  const change = (on: boolean): void => { ONE_GRASS.leastTufts = on && !canary ? full : OLD_CAP; };
+  const moments: Pictured[] = [];
+  const lines: string[] = [];
+  const problems: string[] = [];
+  const engine = RUST.bridge!.handle;
+  const draw = (): void => drawNow(lab);
+  const sample = (on: boolean) => {
+    change(on);
+    // Clear the other side's history and cover one jitter cycle before reading the same sample on both sides.
+    engine.set_temporal_aa(true, true);
+    for (let i = 0; i < 9; i++) draw();
+    const frame = drawFrame(lab);
+    if (!engine.temporal_resolved()) throw new Error('lab: WebGL2 density comparison requires High TAA');
+    return { vertices: grassVertices(), frame };
+  };
+  holdAdaptation(true);
+  try {
+    for (const view of [CAMERA.lobbyZoom, 1, CAMERA.maxZoom, 'third', 'first'] as const) {
+      const top = typeof view === 'number';
+      await viewBy(lab, top ? 'top' : view);
+      if (top) setZoom(view);
+      G.player.walkTo = null;
+      G.player.place(STAND, FACING);
+      faceCamera(FACING);
+      await lab.step(SETTLE * 2);
+      const name = top ? `zoom ${view}` : view;
+      const before = sample(false);
+      const after = sample(true);
+      if (!before.vertices || !after.vertices) throw new Error(`lab: no meadow at ${name}`);
+      lines.push(`WebGL2 High ${name}, cap to full: ${before.vertices} to ${after.vertices} grass vertices`);
+      if (view === CAMERA.maxZoom && after.vertices <= before.vertices) {
+        problems.push('WebGL2 High still draws the capped grid at maximum zoom-out');
+      }
+      if (canary) continue;
+      moments.push({
+        label: `WebGL2 High, ${name}`,
+        notes: ['TAA on throughout', 'Old cap at left, full density at right'],
+        tiles: [tileOf(before.frame, 'screen'), tileOf(after.frame, 'screen'),
+          centreDetail(before.frame, 'Old cap'), centreDetail(after.frame, 'Full density')],
+      });
+      const time = G.time;
+      if (fenced()) {
+        lines.push('  GPU timestamps unavailable');
+        continue;
+      }
+      const cost = await costInTurns(change, draw, { rounds: 16, renders: 6 });
+      if (G.time !== time || !engine.temporal_resolved()) throw new Error('lab: scene or TAA changed during timing');
+      if (!cost) throw new Error('lab: no WebGL2 GPU times');
+      lines.push(`  GPU frame ${cost.off.toFixed(2)} to ${cost.on.toFixed(2)} ms, paired difference `
+        + `${cost.takes.toFixed(2)} ± ${cost.error.toFixed(2)} ms (${cost.renders} frames each)`
+        + (sure(cost) ? '' : ', within noise'));
+    }
+  } finally {
+    ONE_GRASS.leastTufts = full;
+    holdAdaptation(false);
+    engine.set_temporal_aa(true, true);
+  }
+  if (canary) return { lines, problems: [], caught: problems.length > 0, moments: [] };
+  return { lines, problems, caught: null, moments };
+}
+
 /** High grass coverage and vertex count across top-down zoom levels. */
 export async function grassStillAcrossZoom(lab: Lab, canary: boolean): Promise<LightsChecked> {
   const keptView = viewMode();
@@ -95,6 +163,7 @@ export async function grassStillAcrossZoom(lab: Lab, canary: boolean): Promise<L
   holdHour(HOUR);
   useQuality('high');
   try {
+    if (RUST.backend === 'webgl2') return await webglDensity(lab, canary);
     await viewBy(lab, 'top');
     G.player.walkTo = null;
     G.player.place(STAND, FACING);
@@ -283,7 +352,7 @@ async function measureWalkShimmer(lab: Lab, zoom: number, bladesShown: boolean) 
 }
 
 /** The sheet scales the whole view down. Keep the same central patch at the scene's own pixels too. */
-function walkDetail(frame: Canvas, name: string) {
+function centreDetail(frame: Canvas, name: string) {
   const width = Math.min(frame.width, 340);
   const height = Math.min(frame.height, 560);
   const x = Math.floor((frame.width - width) / 2);
@@ -320,6 +389,7 @@ export async function grassSteadyWalkAbove(lab: Lab, canary: boolean): Promise<L
   const lines: string[] = [];
   const problems: string[] = [];
   const temporal = RUST.tune.temporalAA;
+  const full = ONE_GRASS.leastTufts;
   const moments: Pictured[] = [];
   let shimmered = false;
   try {
@@ -330,6 +400,12 @@ export async function grassSteadyWalkAbove(lab: Lab, canary: boolean): Promise<L
     for (const zoom of WALK_ZOOMS) {
       const { bare, shown, netPix, netPatch, gpu, last } = await grassFlicker(lab, zoom);
       if (!canary && temporal > 0) {
+        if (RUST.backend === 'webgl2') {
+          ONE_GRASS.leastTufts = OLD_CAP;
+          const capped = await measureWalkShimmer(lab, zoom, true);
+          ONE_GRASS.leastTufts = full;
+          lines.push(`zoom ${zoom} median walking GPU, TAA on, cap to full: ${capped.gpu} to ${gpu}`);
+        }
         const samples = RUST.bridge!.handle.scene_samples();
         RUST.tune.temporalAA = 0;
         const off = await grassFlicker(lab, zoom);
@@ -346,7 +422,7 @@ export async function grassSteadyWalkAbove(lab: Lab, canary: boolean): Promise<L
           label: `${RUST.backend} High, zoom ${zoom}`,
           notes: ['Walking, final frame', 'TAA off on the left, on at right', 'Centre detail at full resolution'],
           tiles: [tileOf(off.last, 'screen'), tileOf(last, 'screen'),
-            walkDetail(off.last, 'TAA off'), walkDetail(last, 'TAA on')],
+            centreDetail(off.last, 'TAA off'), centreDetail(last, 'TAA on')],
         });
         // Subtracting the bare baseline alone can hide an error affecting the whole screen.
         if (shown.pixel > off.shown.pixel * 1.1) {
@@ -368,6 +444,7 @@ export async function grassSteadyWalkAbove(lab: Lab, canary: boolean): Promise<L
       }
     }
   } finally {
+    ONE_GRASS.leastTufts = full;
     RUST.tune.temporalAA = temporal;
     holdGrassSubpixel(false);
     setZoom(CAMERA.lobbyZoom);

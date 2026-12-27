@@ -10,7 +10,7 @@ Part of [`src/engine/AGENTS.md`](../../src/engine/AGENTS.md). Paths below are re
   --only quality`, and an actual pan with `lab village --only grassSteadyWalkAbove`. Two history pairs
   cost 20 bytes per scene pixel with RGBA16Float light. WebGL2 packs log distance into RG8 in place of
   R16Float and uses the scene's colour format (12 bytes total per pixel on RGBA8). Add `--webgl2`
-  to either game check for the fallback. The meadow's WebGL2 density cap is unchanged. Velocity
+  to either game check for the fallback. High uses the same grass density on both backends. Velocity
   is camera-only. Moving geometry relies on neighbourhood clipping and rejection by depth and colour.
   A lab comparison that subtracts two renders of one frozen instant needs the same sample in both
   and no history of the object just hidden. `tools/lab/page/village.ts` lists these comparisons in

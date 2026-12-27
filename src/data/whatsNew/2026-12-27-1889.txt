@@ -1,1 +1,1 @@
-On WebGL2 High, grass and fine edges shimmer less as you move.
+On WebGL2 High, grass stays dense as you zoom out and shimmers less.
