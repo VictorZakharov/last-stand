@@ -13,18 +13,19 @@ import { moveNeighbour } from './neighbourMotion';
 import { LIFT_HOOP, SEAM } from './embroidery';
 import { WAX_BEAT } from './candleBench';
 import { THROW_BEAT } from './potterWheel';
+import { PRESS_AT, STAMP_LIFT, stampPeriod } from './dyeBlock';
 import { workshop, type Workshop } from './workshop';
 
 // First contact, then seconds between strokes. Footsteps follow the actual gait instead.
 const beats: Partial<Record<Task, [number, number?]>> = {
-  trim: [2.7, 1.6], water: [2.88, 0.39],
+  trim: [2.7, 1.6], water: [2.88, 0.39], layCloth: [1.07, 1.56],
   rollWax: [WAX_BEAT + 0.08, WAX_BEAT],
   turnClay: [1.02, THROW_BEAT / 2],
   drink: [1.37], fill: [1.96, 0.46], press: [0.449, 1.795], scrub: [0.21, 0.425],
   sew: [LIFT_HOOP + SEAM * 0.14, SEAM], sit: [0.91], stir: [0.449, 1.795], toast: [0.41], wipe: [0.449, 0.898],
 };
 const remarks: Partial<Record<Task, Remark>> = {
-  check: 'water', order: 'order', press: 'work', rollWax: 'work', turnClay: 'work', sit: 'rest',
+  check: 'water', order: 'order', press: 'work', rollWax: 'work', turnClay: 'work', printCloth: 'work', sit: 'rest',
 };
 interface Active {
   body: Neighbour; distance: number; task: Task; at: number; partner?: Resident; changed: boolean;
@@ -112,6 +113,7 @@ export function neighbourhood() {
         const index = topic === 'water' ? (a.body.id === 'pip' ? [0, 2, 3, 4, 5][visit % 5]
           : a.body.id === 'lark' ? [1, 2, 4][visit % 3] : visit % 6)
           : a.task === 'rollWax' && a.body.id === 'fenn' ? 2 // The chapel candle, away from the hives.
+          : a.task === 'printCloth' ? (a.body.id === 'pip' ? [1, 5] : [1, 2])[a.turn % 2]
           : a.task === 'turnClay' ? (a.body.id === 'bram' ? [0, 2, 4] : [1, 3, 4, 5])[a.turn % (a.body.id === 'bram' ? 3 : 4)]
           : topic ? a.turn % (topic === 'rest' ? 4 : 6) : undefined;
         if (remark(a.body, topic ?? 'hello', index) !== undefined) next = G.time + (topic === 'order' ? 5 : 8);
@@ -154,7 +156,10 @@ export function neighbourhood() {
     for (const home of STREETS) for (let member = 0; member < 2; member++) {
       const e = day(home, member, time, room, hour);
       if (!e) continue;
-      if (e.task === 'rollWax' || e.task === 'turnClay') craft = e;
+      if (e.task === 'rollWax' || e.task === 'turnClay' || e.task === 'printCloth' || e.task === 'layCloth') {
+        craft = e;
+        bench?.update(e, time, hour);
+      }
       if (e.door) open.set(e.door.house, e.door.open);
       const distance = Math.hypot(e.x - G.player.pos.x, e.z - G.player.pos.z);
       const body = bodies.get(e.id);
@@ -171,8 +176,9 @@ export function neighbourhood() {
       if (root.parent !== group) group.add(root);
       root.visible = true;
       const old = previous.get(e.id);
-      const tool = e.task === 'water' || e.task === 'trim' ? plants?.update(time, e, root.scale.x < 0.8) : undefined;
-      if (tool) tending = true;
+      const tool = e.task === 'printCloth' ? bench?.work
+        : e.task === 'water' || e.task === 'trim' ? plants?.update(time, e, root.scale.x < 0.8) : undefined;
+      if (tool && e.task !== 'printCloth') tending = true;
       moveNeighbour(body, e, dt, time, !old, tool);
       if (import.meta.env.DEV) {
         root.userData.chore = e.task;
@@ -191,7 +197,16 @@ export function neighbourhood() {
       const swing = body.gait.armSwing();
       if (distance < 6 && old && !changed) {
         const beat = beats[e.task];
-        if (beat && (e.task !== 'trim' || (e.at >= 2.6 && e.at < 4.55))
+        if (e.task === 'printCloth') {
+          const period = stampPeriod(e.duration);
+          const stroke = (at: number) => (at - STAMP_LIFT) / period;
+          if (e.at > STAMP_LIFT && e.at < e.duration - STAMP_LIFT + 0.1) {
+            for (const strike of [PRESS_AT, 0.997]) {
+              if (stroke(e.at) >= strike && Math.floor(stroke(old.at) - strike) < Math.floor(stroke(e.at) - strike))
+                choreSound(e.task, distance, strike);
+            }
+          }
+        } else if (beat && (e.task !== 'layCloth' || e.at < 3.9) && (e.task !== 'trim' || (e.at >= 2.6 && e.at < 4.55))
           && (e.task !== 'rollWax' || e.at < e.duration - WAX_BEAT)
           && (e.task !== 'turnClay' || e.at < e.duration - 1)
           && (e.task !== 'sew' || (e.at >= LIFT_HOOP && e.at < e.duration - LIFT_HOOP))
@@ -210,7 +225,7 @@ export function neighbourhood() {
       previous.set(e.id, { task: e.task, at: e.at, distance, swing });
     }
     if (!tending) plants?.update(time);
-    bench?.update(craft);
+    if (!craft) bench?.update(undefined, time, hour);
     moveDoors(group, room, open);
     // Get housemates ready before the next threshold crossing. One sliced build at a time.
     if (!loading && !room) {

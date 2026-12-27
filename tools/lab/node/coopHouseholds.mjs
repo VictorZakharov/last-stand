@@ -12,7 +12,10 @@ export async function neighboursTogether(pair, call, lines, canary, visits) {
   });
   let caught = false;
   for (const [enter, seek, who, task] of [
-    ['dyehouse', 314, 'mara', 'point'], ['orchard', 267, 'lark', 'sit'],
+    // Start with the short pointing gesture on a real join. Leave the
+    // longer printing sequence for the in-room clock recovery below.
+    ['dyehouse', 314, 'mara', 'point'], ['dyehouse', 265, 'mara', 'printCloth'],
+    ['orchard', 267, 'lark', 'sit'],
     ['pottery', 186, 'nessa', 'turnClay'], ['apiary', 192, 'fenn', 'sew'],
     // First jump the clock while both pages are still in Honeycomb. Then
     // follow across actual thresholds to check a late join during each chore.

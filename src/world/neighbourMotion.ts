@@ -17,6 +17,7 @@ import { WORK_STEP, type Errand } from './neighbourDay';
 import { LIFT_HOOP, NEEDLE_POINT, SEAM } from './embroidery';
 import { WAX_START, WAX_STROKE, WAX_TOP, waxTravel } from './candleBench';
 import { CLAY_RADIUS, THROW_BEAT, WHEEL_TOP, WHEEL_Z } from './potterWheel';
+import { drawLinen, linenEdge, STAMP_RADIUS } from './dyeBlock';
 
 const left = new Vec3(), right = new Vec3(), wanted = new Vec3(), dir = new Vec3();
 const rim = new Vec3(), lips = new Vec3(), wrist = new Vec3(), goal = new Vec3(), local = new Vec3();
@@ -199,6 +200,50 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
       look = weight * (cut ? 0.33 : -0.32) * (1 - working) + working * (cut ? 0.11 * Math.sin(t * 1.4) : 0.065);
       break;
     }
+    case 'layCloth': {
+      const draw = drawLinen(t), spread = smooth((t - 2.7) / 1.25);
+      const ends = Math.min(t, e.duration - t);
+      const contact = smooth((ends - 0.51) / 0.44);
+      wl = smooth(ends / 0.5);
+      wr = smooth((ends - 0.041) / 0.5);
+      bend = weight * (child ? 0.535 - 0.277 * draw : 0.737 - 0.229 * draw);
+      twist = weight * 0.015 * slow;
+      pitch = weight * ((child ? 0.133 : 0.238) + 0.096 * draw);
+      look = weight * (0.08 + 0.078 * slow);
+      // Draw the near fold in with both hands. Ease the palms out to the
+      // corners, flattening it before picking the fingers up.
+      const edge = linenEdge(t) - (child ? 0.09 : WORK_STEP);
+      const lift = (1 - contact) * 0.116 + 0.009 * (1 - smooth((t - 2.57) / 0.3));
+      for (const s of [1, -1]) {
+        const hand = s > 0 ? body.left : body.right;
+        const x = 0.043 + s * (0.075 + spread * 0.068);
+        const z = edge - 0.051 * scale + 0.041 * spread;
+        (s > 0 ? left : right).set(x / scale, (0.844 + lift + (child ? 0.005 : 0.0066)) / scale + 0.016 * hand.vis.scale.x,
+          (0.046 + (z - 0.046) * smooth((ends - 0.33) / 0.51)) / scale);
+      }
+      break;
+    }
+    case 'printCloth': {
+      if (!tool) break;
+      const ends = Math.min(t, e.duration - t);
+      const ready = smooth((ends - 0.22) / 0.56);
+      // Steady the selvedge with a flat left hand. The shoulder and gaze
+      // follow the print from the ink pad, with a little weight on contact.
+      root.worldToLocal(tool.getWorldPosition(right));
+      const draw = (right.x * scale + 0.239) / 0.274;
+      const pressure = smooth((0.968 - right.y * scale) / 0.027) * draw;
+      wl = smooth(ends / 0.47);
+      wr = smooth((ends - 0.043) / 0.52);
+      left.set(0.182 / scale, (0.844 + (child ? 0.005 : 0.0066)) / scale + 0.016 * body.left.vis.scale.x + 0.097 * (1 - ready),
+        (0.115 + 0.236 * ready) / scale);
+      right.y += 0.124 * (1 - taking);
+      right.z = 0.13 + (right.z - 0.186) * ready;
+      bend = weight * (child ? 0.274 + 0.16 * draw + 0.044 * pressure : 0.51 + 0.037 * draw + 0.054 * pressure);
+      twist = weight * (-0.132 + 0.27 * draw);
+      pitch = weight * (child ? 0.151 : 0.33);
+      look = weight * (-0.29 + 0.38 * draw);
+      break;
+    }
     case 'turnClay': {
       // Lift close to the apron. Come in from either side, turn the pot
       // to start the wheel, then compress the wall from the foot to the lip.
@@ -285,6 +330,11 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
         right.x = (-0.337 + 0.038 * stroke) / scale;
         right.z = (0.397 + 0.05 * returnStroke) / scale;
         left.set(0.256 / scale, level + 0.046, 0.361 / scale);
+      }
+      if (task === 'wipe' && (e.id === 'mara' || e.id === 'pip')) {
+        // Clear the board beside the print, leaving the wet ink alone.
+        right.set((0.006 + 0.07 * stroke) / scale, plane + 0.009, (0.362 + 0.023 * returnStroke) / scale);
+        left.set(0.222 / scale, level + 0.055, 0.35 / scale);
       }
       if (rub) {
         // Scrub the strip between the mixing bowl and the small crock.
@@ -499,7 +549,7 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
   if (seat) sitPose(j, sitting, time);
   body.drape?.(dt, time, speed, seat);
   const hauling = task === 'deliver' || task === 'unload';
-  const working = task === 'rollWax' || task === 'turnClay';
+  const working = task === 'rollWax' || task === 'turnClay' || task === 'printCloth' || task === 'layCloth';
   if (!hauling && task !== 'sew') reach(body, true, working ? left : body.armL.lerp(left, blend), wl, working ? 0 : 0.037);
   // The handle solver below owns the entire return to rest. Easing an earlier
   // reach away as well accelerated the hand twice at the end of a drink.
@@ -541,8 +591,9 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
         .slerp(freeHand.identity(), 1 - w);
     }
   }
-  if (task === 'rollWax') {
+  if (task === 'rollWax' || task === 'printCloth' || task === 'layCloth') {
     for (const hand of [body.left, body.right]) {
+      if (task === 'printCloth' && hand === body.right) continue;
       const w = hand === body.left ? wl : wr;
       poseHand(hand, 0.35 - 0.342 * w, 0.12);
       // Spread the thumbs away from the turning wax. A relaxed thumb
@@ -567,9 +618,9 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
     knuckles.set(0, 0, -1).transformDirection(root.matrixWorld).multiplyScalar(0.064);
     knuckles.add((cut ? j.elbowL : j.elbowR).getWorldPosition(goal)).sub(tool.getWorldPosition(wanted));
     fingersAt(hand, taking, true);
-    const radius = 0.016 / scale;
+    const radius = (task === 'printCloth' ? STAMP_RADIUS : 0.016) / scale;
     root.localToWorld(wrist.copy(rim)).sub(fistReach(hand, dir, knuckles, radius, wanted));
-    reach(body, cut, root.worldToLocal(wrist), taking);
+    reach(body, cut, root.worldToLocal(wrist), taking, task === 'printCloth' ? 0 : 0.037);
     hold(hand, dir, radius, knuckles);
     fingersAt(hand, taking, false);
   }
@@ -640,7 +691,8 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
     rag.visible = true;
     // Stay on the board while the hand is travelling to and from it.
     // A cloth pinned to a retracting wrist slid sideways off the bench.
-    rag.position.set(right.x, 0.835 / scale + 0.0195, right.z + 0.054);
+    const overCloth = task === 'wipe' && (e.id === 'mara' || e.id === 'pip');
+    rag.position.set(right.x, (overCloth ? 0.844 : 0.835) / scale + 0.0195, right.z + 0.054);
     rag.rotation.x = 0;
   }
   if ((task === 'draw' || task === 'arrange') && wl > 0.03) {

@@ -16,6 +16,7 @@ import { day, householdStudy, offsets, type Errand } from '../../../src/world/ne
 import { TAP } from '../../../src/world/fountainTap';
 import { WAX_START, waxTravel } from '../../../src/world/candleBench';
 import { wheelAngle } from '../../../src/world/potterWheel';
+import { PRESS_AT, STAMP_LIFT, linenEdge, stampCount, stampPeriod } from '../../../src/world/dyeBlock';
 import type { Lab, Pictured, Report } from './lab';
 import { countedFrame } from './villageHallCull';
 import { goInto, placeAt } from './roomsEntered';
@@ -25,6 +26,21 @@ import type { Neighbour } from '../../../src/world/neighbourModel';
 import type { Node } from '../../../src/engine/api/index.ts';
 
 function checkWorkshop(group: Node, e: Errand) {
+  if (e.task === 'layCloth' && e.at > 1.2 && e.at < 2.55) {
+    const fold = group.getObjectByName('linen fold');
+    if (!fold?.visible || Math.abs(fold.position.z - linenEdge(e.at)) > 0.002) throw new Error(e.id + ' lost the fold');
+  }
+  if (e.task === 'printCloth') {
+    const block = group.getObjectByName('madder stamp');
+    const cycle = Math.max(0, e.at - STAMP_LIFT) / stampPeriod(e.duration);
+    const made = 4 - stampCount(e.duration) + Math.floor(cycle + (1 - PRESS_AT));
+    if (!block?.visible || !block.parent?.visible) throw new Error(e.id + ' lost the printing block');
+    for (let i = 0; i < 4; i++) {
+      const flower = block.parent.getObjectByName('printed flower ' + i);
+      if (flower?.visible !== (i < made)) throw new Error(e.id + ' wrong impression ' + i + ' at ' + e.at);
+    }
+    return;
+  }
   if (e.task === 'turnClay') {
     const wheel = group.getObjectByName('throwing wheel');
     if (!wheel?.visible || !wheel.parent?.visible || Math.abs(wheel.rotation.y - wheelAngle(e.at, e.duration)) > 0.002)
@@ -53,7 +69,7 @@ export async function coopHousehold(lab: Lab, opts: { enter?: Scene | typeof FAR
   }
   const hidden = opts.hide && present()[0];
   const room = G.arena.room;
-  if (room === 'apiary' || room === 'pottery') {
+  if (room === 'apiary' || room === 'pottery' || room === 'dyehouse') {
     for (const member of [0, 1]) {
       const e = day(room, member, householdStudy.time, room, householdStudy.hour);
       if (e) checkWorkshop(G.arena.shownGroup(), e);
@@ -99,7 +115,7 @@ function farmBeds() {
 type Scene = Home | 'square' | 'queue' | 'tavern';
 export interface Visits {
   rounds?: boolean; plants?: boolean; portraits?: boolean; scenes?: Scene[]; film: boolean; canary: boolean; voices: boolean;
-  take?: [number, number]; closeup?: boolean;
+  take?: [number, number][]; closeup?: boolean;
 }
 const present = () => G.arena.shownGroup().children.filter(n => n.visible && n.name.startsWith('resident '));
 const find = (name: string) => present().find(n => n.name === 'resident ' + name);
@@ -401,6 +417,9 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
               if (e.task === 'turnClay') {
                 root.localToWorld(at.set(0, 1.127 / root.scale.x, 0.465));
                 root.localToWorld(camera.position.set(-1.05, 1.75 / root.scale.x, 1.068));
+              } else if (e.task === 'printCloth' || e.task === 'layCloth') {
+                root.localToWorld(at.set(-0.043, 0.98 / root.scale.x, 0.417));
+                root.localToWorld(camera.position.set(-0.76, 1.85 / root.scale.x, 0.934));
               } else if (e.task === 'rollWax') {
                 root.localToWorld(at.set(0, 1.04 / root.scale.x, 0.456));
                 root.localToWorld(camera.position.set(-1.33, 1.73 / root.scale.x, 0.98));
@@ -490,7 +509,12 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
         lines.push(pictured.size + ' resident and action pairs on screen');
       }
       if (chores.size !== 8) problems.push('expected eight different residents');
-      for (const [id, tasks] of chores) if (tasks.size !== 27) problems.push(id + ' did ' + tasks.size + ' activities');
+      const shared = ['walk', 'fill', 'carry', 'check', 'wipe', 'scrub', 'stir', 'sew', 'sit', 'stretch', 'warm', 'wave',
+        'point', 'listen', 'nod', 'order', 'toast', 'drink', 'rest', 'read', 'deliver', 'unload', 'arrange', 'draw', 'water', 'trim'];
+      const local = { dyehouse: ['layCloth', 'printCloth'], apiary: ['rollWax'], orchard: ['press'], pottery: ['turnClay'] };
+      for (const home of STREETS) for (const id of HOMES[home]) for (const task of [...shared, ...local[home]]) {
+        if (!chores.get(id)?.has(task)) problems.push(id + ' missed ' + task);
+      }
     }
     if (options.canary && !caught) problems.push('missing resident went unnoticed');
     return { text: lines.join('\n'), problems, moments };
@@ -502,8 +526,8 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
   }
 }
 
-function filmTimes(scene: Scene, take?: [number, number]) {
-  const takes = take ? [take] : {
+function filmTimes(scene: Scene, take?: [number, number][]) {
+  const takes = take ?? {
     apiary: [[172, 176], [185, 190], [202, 211], [213, 219], [700, 703]],
     dyehouse: [[148, 159], [321, 329], [337, 340]],
     pottery: [[161, 167], [277, 282], [305, 308]],

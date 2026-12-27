@@ -3,12 +3,13 @@
 import type { Home } from '../data/neighbours';
 import type { Node } from '../engine/api/index.ts';
 import { candleBench, waxTravel } from './candleBench';
+import { dyeBlock } from './dyeBlock';
 import { potterWheel, wheelAngle } from './potterWheel';
 import type { Errand } from './neighbourDay';
 
 export interface Workshop {
   work: Node;
-  update: (errand?: Errand) => void;
+  update: (errand?: Errand, time?: number, hour?: number) => void;
 }
 
 export function workshop(home: Home, group: Node): Workshop | undefined {
@@ -27,5 +28,10 @@ export function workshop(home: Home, group: Node): Workshop | undefined {
       work: head,
       update(e) { head.rotation.y = e?.task === 'turnClay' ? wheelAngle(e.at, e.duration) : 0; },
     };
+  }
+  if (home === 'dyehouse') {
+    const bench = dyeBlock();
+    group.add(bench.root);
+    return bench;
   }
 }

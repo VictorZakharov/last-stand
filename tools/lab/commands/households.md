@@ -11,7 +11,9 @@ Use `--portraits` for the cast photos under `out/village-cast/`. They show live 
 Add `--voices` to fetch every resident line through the game's asset table and check that the browser
 can decode it and the mouth opens on the audio. This reads the whole cast even on a single-room visit.
 
-`npm run lab -- households --canary` checks four rounds through the square, the tavern and all four family homes. Each resident must complete 27 daytime activities and each house must stay occupied. The pictures under `out/households/` sample visible models including both sleepers at 2 am. The lab checks the door leaf, cup contact and pail clearance. The canary hides a resident.
+`npm run lab -- households --canary` checks four rounds through the square, the tavern and all four family homes. Each resident must complete all shared chores and the work of their own cottage. Each house must stay occupied. The pictures under `out/households/` sample visible models including both sleepers at 2 am. The lab checks the door leaf, cup contact and pail clearance. The canary hides a resident.
+
+`--film --scenes dyehouse --closeup --take 161,166,277,285,447,463` records the preparation, Mara’s short print run and Pip’s four impressions in one boot. Give one or more start and end pairs adding up to 40 seconds at most. The workbench study in the pose studio measures the hands against the linen and handle.
 
 `npm run lab -- coop --scenarios households --canary --ping 140 --jitter 24` joins a second player after the lead starts a task. It compares visible people, held objects, chores, clocks and positions on both pages, including an overnight visit.
 

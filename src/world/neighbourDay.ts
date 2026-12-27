@@ -11,7 +11,7 @@ import { TAP, tapReach } from './fountainTap';
 
 export type Task = 'walk' | 'fill' | 'carry' | 'check' | 'wipe' | 'scrub' | 'stir' | 'press' | 'sew' |
   'sit' | 'stretch' | 'warm' | 'wave' | 'point' | 'listen' | 'nod' | 'order' | 'toast' | 'drink' | 'rest' |
-  'read' | 'deliver' | 'unload' | 'arrange' | 'draw' | 'water' | 'trim' | 'rollWax' | 'turnClay' | 'sleep';
+  'read' | 'deliver' | 'unload' | 'arrange' | 'draw' | 'water' | 'trim' | 'rollWax' | 'turnClay' | 'layCloth' | 'printCloth' | 'sleep';
 export interface Stop { x: number; z: number; facing: number }
 export interface Errand extends Stop {
   task: Task; at: number; duration: number; speed: number; id: Resident; seat: boolean;
@@ -129,6 +129,19 @@ function walk(id: Resident, from: Stop, to: Stop, at: number, duration: number, 
 const bedtime = { pip: 20, lark: 20.25, fenn: 21, mara: 21.5, ena: 22, nessa: 22.25, orrin: 22.75, bram: 23.25 };
 
 const sinceBedtime = (id: Resident, hour: number) => ((hour < 6 ? 24 + hour : hour) - bedtime[id]) * 3600;
+
+// The folded sheet stays on the bench between setting it out and printing.
+// Derive it from the same clock even if the room was empty during setup.
+export function unprinted(time: number, hour: number) {
+  const family = STREETS.indexOf('dyehouse');
+  for (const member of [0, 1]) {
+    const age = time + offsets[family] + member * DAYS / 2;
+    const t = age % DAYS;
+    if (t < 161 || t >= 277 || sinceBedtime(HOMES.dyehouse[member], hour) >= t + 6 || (hour - 6) * 3600 < t + 24) continue;
+    return outingOf(family, Math.floor(age / DAYS) + member) === 0 ? 2 : 4;
+  }
+  return 0;
+}
 const waterArrival = { fenn: 27, ena: 28, mara: 32, pip: 31, nessa: 31, bram: 32, orrin: 27, lark: 26 };
 const line = stop(0, 5.12, Math.PI);
 const fillSeconds = 8, checkSeconds = 3;
@@ -260,7 +273,7 @@ export function day(home: Home, member: number, time: number, room: RoomId | nul
   const side = home === 'apiary' || home === 'pottery' ? 1 : -1;
   const door = insideOf(home), hx = HOUSES[home].half[0];
   const child = id === 'lark' || id === 'pip';
-  const stepIn = home === 'apiary' || home === 'pottery' ? WORK_STEP : 0;
+  const stepIn = !child && home !== 'orchard' ? WORK_STEP : 0;
   const bench = stop(side * (hx - (child ? 1.31 : 1.4) + stepIn), 0, side * Math.PI / 2);
   const supper = stop(-side * (hx - (child ? 1.48 : 1.58)), 0, -side * Math.PI / 2);
   const chair = stop(1.56 * side, -1.54, -side * 1.04);
@@ -279,7 +292,7 @@ export function day(home: Home, member: number, time: number, room: RoomId | nul
   if (t < 155) return social(greet, 'wave', 152, 155, talk);
   if (t < 158) return social(greet, 'nod', 155, 158, talk);
   if (t < 161) return go(greet, bench, 158, 161);
-  if (t < 166) return act(bench, 'wipe', 161, 166);
+  if (t < 166) return act(bench, home === 'dyehouse' ? 'layCloth' : 'wipe', 161, 166);
   if (t < 170) return act(bench, 'rest', 166, 170);
   if (t < 173) return go(bench, before, 170, 173);
   if (t < 186) return act(sit(ease(Math.min(1, (t - 173) / 1.15))), 'sit', 173, 186, true);
@@ -302,7 +315,7 @@ export function day(home: Home, member: number, time: number, room: RoomId | nul
     return go(plants, bench, 302, 304);
   }
   if (t < 293) {
-    const craft = home === 'apiary' ? 'rollWax' : home === 'pottery' ? 'turnClay' : 'press';
+    const craft = home === 'apiary' ? 'rollWax' : home === 'pottery' ? 'turnClay' : home === 'dyehouse' ? 'printCloth' : 'press';
     return act(bench, craft, 277, outing === 0 ? 285 : 293);
   }
   if (t < 304) return act(bench, 'wipe', 293, 304);

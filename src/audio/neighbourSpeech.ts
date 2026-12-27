@@ -140,6 +140,16 @@ const up = new Vec3(0, 1, 0);
 export const choreSound = guard((task: Task, distance: number, at: number = 0) => {
   const level = Math.max(0, 1 - distance / 6);
   const grain = 0.92 + Math.random() * 0.16;
+  if (task === 'layCloth') {
+    noise({ dur: 1.19, freq: 1600 * grain, sweep: 750, gain: 0.017 * level, attack: 0.29, q: 0.84 });
+    return;
+  }
+  if (task === 'printCloth') {
+    const cloth = at < 0.5;
+    noise({ dur: cloth ? 0.097 : 0.12, freq: (cloth ? 398 : 650) * grain,
+      sweep: cloth ? 148 : 390, gain: (cloth ? 0.075 : 0.038) * level, attack: 0.006, q: 1.74 });
+    return;
+  }
   if (task === 'turnClay') {
     // Moist clay hisses through the palms over the wooden spindle.
     noise({ dur: 1.31, freq: grain * 520, sweep: 280, gain: 0.021 * level, attack: 0.27, q: 2.4 });
