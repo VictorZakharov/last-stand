@@ -301,9 +301,9 @@ export class Routine {
         l.set(0.12, 1.28, 0.33); r.set(-0.09 + a * arc, 1.245 + beat * 0.046, 0.264);
         this.gaze.copy(l); break;
       case 'snip': case 'level': case 'clean': {
-        const gap = action === 'snip' ? 0.134 + beat * 0.03 : 0.083;
-        l.set(gap + 0.085 * wave, 1.064 + a + 0.056 * arc, action === 'snip' ? 0.451 : 0.26);
-        r.copy(l); r.x -= gap * 2; doing.lean = action === 'snip' ? 0.32 : 0.05;
+        const gap = action === 'snip' ? 0.115 + beat * 0.032 : 0.083;
+        l.set(gap + 0.085 * wave, action === 'snip' ? 0.736 + 0.016 * arc : 1.064 + a + 0.056 * arc, action === 'snip' ? 0.55 : 0.26);
+        r.copy(l); r.x -= gap * 2; doing.lean = action === 'snip' ? 0.97 : 0.05;
         if (action === 'clean') l.z = r.z = 0.27 + 0.092 * beat;
         this.gaze.set(l.x - gap, l.y, l.z + 0.28); break;
       }

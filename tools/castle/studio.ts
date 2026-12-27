@@ -38,6 +38,7 @@ import { ladderCheck } from './ladderCheck';
 import { motionCheck, STEP } from './motionCheck';
 import { pieceCosts, pieceSheet, type Sheet } from './pieces';
 import { KEEP_VIEWS, VIEWS, type View } from './views';
+import { workshop } from './workshop';
 
 /** What the ward is asked to be: its hour, how long its day has run (s), where the hero stands, who he talks to. */
 export interface Asked { hour?: number; clock?: boolean; at?: number; hero?: [number, number]; talk?: string; task?: string }
@@ -409,7 +410,7 @@ async function motion(): Promise<{ measured: string[]; faults: string[] }> {
 }
 
 const castleStudio = {
-  armour, chancery, culls, fewer, grooming, hawking, service, motion, picture, drawnWith, frame, ready, counts, instances, check, pieces, costs,
+  armour, chancery, culls, fewer, grooming, hawking, service, workshop, motion, picture, drawnWith, frame, ready, counts, instances, check, pieces, costs,
   room: () => room, G,
 };
 Object.assign(window, { castleStudio });

@@ -483,7 +483,7 @@ class Walker {
 }
 
 /** The gardener, page and carrier still have their hands full on the way to the next stop. */
-const SHEARS = { left: new Vec3(0.1, 1.04, 0.29), right: new Vec3(-0.1, 1.04, 0.29) };
+const SHEARS = { left: new Vec3(0.083, 1.04, 0.29), right: new Vec3(-0.083, 1.04, 0.29) };
 
 /** Those of the castle's folk who are in one place. */
 export class Company {

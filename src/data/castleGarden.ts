@@ -102,11 +102,11 @@ export const GARDEN_FOLK: readonly CastleFolk[] = [
   { id: 'gardener', name: 'Alder Quince', title: 'Royal Gardener', round: [
     { at: byFountain(1.3, 9.4), facing: EAST, deed: 'prune', secs: 21 },
     { at: byFountain(0.9, 5), facing: SOUTH + 2.4, deed: 'survey', secs: 2 },
-    { at: byFountain(5.3, 1.4), facing: SOUTH + 0.7, deed: 'prune', secs: 15 },
+    { at: byFountain(5.8, 1.42), facing: SOUTH + 0.33, deed: 'prune', secs: 15 },
     { at: byFountain(0.9, -5), facing: WEST, deed: 'survey', secs: 2 },
-    { at: byFountain(-1.2, -9.4), facing: WEST, deed: 'prune', secs: 18 },
+    { at: byFountain(-1.3, -9.4), facing: WEST, deed: 'prune', secs: 18 },
     { at: byFountain(0.9, -5), facing: SOUTH, deed: 'survey', secs: 5 },
-    { at: byFountain(5.3, 1.4), facing: SOUTH + 0.4, deed: 'prune', secs: 9 },
+    { at: byFountain(5.8, 1.42), facing: SOUTH + 0.33, deed: 'prune', secs: 9 },
     { at: byFountain(0.9, 5), facing: EAST, deed: 'survey', secs: 2 },
   ] },
 ];

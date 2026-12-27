@@ -92,7 +92,7 @@ const falconer: Schedule = [
 ];
 
 const gardener: Schedule = [
-  [['Clip the rose tips', 'prune', 0, ['downR', 'reachL', 'close', 'downL', 'spread', 'peer']],
+  [['Clip the rose bed edging', 'prune', 0, ['downR', 'reachL', 'close', 'downL', 'spread', 'peer']],
     ['Trim the lower runners', 'snip', -0.1, ['bow', 'right', 'close', 'left', 'press']]],
   [['Check the first cut', 'level', 0.1, ['rise', 'cockR', 'peer', 'followL', 'nod']]],
   [['Shape the fountain hedge', 'snip', 0.18, ['left', 'lift', 'followR', 'press', 'right']],

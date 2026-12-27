@@ -26,6 +26,7 @@ function readArguments(words) {
     else if (words[k] === 'grooming') asked.grooming = true;
     else if (words[k] === 'hawking') asked.hawking = true;
     else if (words[k] === 'service') asked.service = true;
+    else if (words[k] === 'workshop') asked.workshop = true;
     else if (words[k] === 'culls') asked.culls = true;
     else if (words[k] === 'fewer') asked.fewer = true;
     else if (words[k] === 'instances') asked.instances = true;
@@ -38,7 +39,7 @@ function readArguments(words) {
     else if (words[k].startsWith('--')) throw new Error(`castle: no option "${words[k]}" (README.md)`);
     else asked.views.push(words[k]);
   }
-  const alone = asked.pieces || asked.count || asked.culls;
+  const alone = asked.pieces || asked.count || asked.culls || asked.workshop;
   if (!asked.views.length && !alone) asked.views = asked.keep ? ['top', 'hall'] : ['top', 'arrive', 'over'];
   return asked;
 }

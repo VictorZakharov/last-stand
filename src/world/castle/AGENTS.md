@@ -85,6 +85,9 @@ match that level of detail here"). What each rule below was learned from is a pi
   through the stroke with `npm run castle -- motion` and `npm run castle -- --keep motion`.
   A guard signalling across his body needs room in front of the breastplate. Limit his reach across and
   up separately from its depth in chest space. A length limit alone let the elbow fold through 160°.
+  Alder's shears close on the new shoots above the 42 cm edging. Keep both hands on the same stroke
+  through the cut. Independent wrist offsets separated the handles and rolled his hands over when
+  checking the hinge. Solve the two tilted grips in body space before closing the fingers once.
 - `ahead.ts`: heads start in parallel near the arch or as the map opens. Keep `Company.seating` in the room's own opening
   sequence until all the workers and bodies are done. A 1200 ms deadline used to open the ward with missing
   characters and talk targets on cold visits. The studio and live game now take the same path. A map a place alone

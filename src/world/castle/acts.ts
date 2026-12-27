@@ -3,7 +3,7 @@
 import type { CastleSpeaker, Deed, Livery } from '../../data/castle';
 import { Mat4, mergeGeometries, Mesh, Node, Outline, Quat, Vec3, type Geometry, type Material } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { hold, poseHand, seat, seatHeld, type Hand } from '../../entities/models/hands';
+import { fistAxisLocal, fistTurn, hold, poseHand, seat, seatHeld, type Hand } from '../../entities/models/hands';
 import { updateJoints } from '../../entities/models/rig';
 import { damp } from '../../util';
 import { turningLeaf } from './bound';
@@ -26,7 +26,7 @@ const LIFT = 0.72;
 /** from the shears' pin to where a palm closes on a handle (m) */
 const HANDLE = 0.18;
 /** how far the shears' blades are turned in from their handles' line (rad) */
-const SHEARS_CRANK = 0.42;
+const SHEARS_CRANK = 0.715;
 
 /** how high the wrists are for the fingers to lie on the housekeeper's linen (m) */
 export const LINEN = 0.965;
@@ -95,11 +95,11 @@ export function act(deed: Deed, t: number, doing: Doing, inside = false): void {
     doing.right = right.set(-0.1 + 0.16 * along, 1.09, 0.34);
   } else if (deed === 'prune') {
     // (a snip or two, then along to the next stem)
-    const along = 0.14 * Math.sin(t * 0.55), bite = 0.045 * Math.max(0, Math.sin(t * 6.5)) * Math.min(1, Math.max(0, 4 * Math.sin(t * 1.3) + 1));
-    doing.lean = 0.34;
+    const along = 0.14 * Math.sin(t * 0.55), bite = 0.072 * Math.max(0, Math.sin(t * 6.5)) * Math.min(1, Math.max(0, 4 * Math.sin(t * 1.3) + 1));
+    doing.lean = 0.97;
     doing.turn = along;
-    doing.right = right.set(-0.1 - bite + along, 1.08, 0.47);
-    doing.left = left.set(0.1 + bite + along, 1.08, 0.47);
+    doing.right = right.set(-0.083 - bite + along, 0.744, 0.55);
+    doing.left = left.set(0.083 + bite + along, 0.744, 0.55);
   } else if (deed === 'guard') {
     doing.turn = 0.07 * Math.sin(t * 1.32);
     doing.left = left.set(0.154, 1.1 + 0.009 * Math.sin(t * 2.1), 0.21);
@@ -436,6 +436,7 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
       put(blade, shapes.cylinder(0.018, 0.018, 0.035, 8).rotateX(Math.PI / 2), mats.gold, 0, 0, -0.056);
       // (cranked at the pin, so the blades have closed before the hands meet)
       const steel = new Node();
+      steel.name = 'shears cutting edge';
       steel.rotation.y = -side * SHEARS_CRANK;
       steel.position.y = side * 0.0035;
       blade.add(steel);
@@ -456,28 +457,50 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
       joint.add(palm);
       return palm;
     });
-    const both = [hands.L, hands.R], held = [new Vec3(), new Vec3()], axis = new Vec3();
+    const grips = [hands.L, hands.R].map((hand, i) => ({
+      hand, blade: blades[i], palm: palms[i], wrist: new Vec3(), centre: new Vec3(),
+      thumb: new Vec3(), up: V(-0.68 * hand.s, -0.92, -0.7), slant: -hand.s * 0.56,
+      offset: fistAxisLocal(hand, 0.014, new Vec3()).multiplyScalar(hand.vis.scale.x),
+    }));
     const across = new Vec3(), over = new Vec3(), ahead = new Vec3(), lie = new Mat4();
-    const settle = (): void => {
-      held.forEach((at, i) => body.root.worldToLocal(palms[i].getWorldPosition(at)));
-      across.subVectors(held[0], held[1]);
-      const half = Math.min(HANDLE * 0.9, across.length() / 2), reach = Math.sqrt(HANDLE ** 2 - half ** 2);
-      across.normalize();
-      over.crossVectors(ahead.set(0, 0, 1), across).normalize();
-      ahead.crossVectors(across, over);
-      shears.quaternion.setFromRotationMatrix(lie.makeBasis(across, over, ahead));
-      shears.position.lerpVectors(held[0], held[1], 0.5).addScaledVector(ahead, reach);
-      both.forEach((hand, i) => {
-        const angle = (i ? 1 : -1) * Math.atan2(half, reach);
-        blades[i].rotation.y = angle;
-        axis.set(Math.sin(angle), 0, Math.cos(angle)).applyQuaternion(shears.quaternion).transformDirection(body.root.matrixWorld);
-        // (from over the handle, never by the forearm's own line: near the handle's, that turned the fist over)
-        hold(hand, axis, 0.014, aim.set(i ? -0.25 : 0.25, 0.8, -0.5).transformDirection(body.root.matrixWorld));
-        seatHeld(hand, palms[i], 0.014);
-      });
+    const rotation = new Quat(), at = new Vec3();
+    let tilt = 0.33;
+    return (_t, _speed, _deed, dt, { action }) => {
+      const cutting = action === 'prune' || action === 'snip';
+      tilt = damp(tilt, cutting ? 0.94 : action ? 0 : 0.33, 8, dt);
+      for (const g of grips) {
+        body.root.worldToLocal(g.hand.vis.parent!.getWorldPosition(g.wrist));
+        body.root.worldToLocal(g.palm.getWorldPosition(g.centre));
+      }
+      // The fingers move the handles, whose angle in turn moves the grip.
+      // Solve just the two centres in the body frame, then wrap the fingers once.
+      const [left, right] = grips;
+      for (let pass = 0; pass < 10; pass++) {
+        across.subVectors(left.centre, right.centre);
+        const half = Math.min(HANDLE * 0.9, across.length() / 2), reach = Math.sqrt(HANDLE ** 2 - half ** 2);
+        across.normalize();
+        over.crossVectors(ahead.set(0, -Math.sin(tilt), Math.cos(tilt)), across).normalize();
+        ahead.crossVectors(across, over);
+        shears.quaternion.setFromRotationMatrix(lie.makeBasis(across, over, ahead));
+        shears.position.lerpVectors(left.centre, right.centre, 0.5).addScaledVector(ahead, reach);
+        let error = 0;
+        for (const g of grips) {
+          const angle = -g.hand.s * Math.atan2(half, reach);
+          g.blade.rotation.y = angle;
+          g.thumb.set(Math.sin(angle), 0, Math.cos(angle)).applyQuaternion(shears.quaternion);
+          fistTurn(g.hand, g.thumb, g.up, rotation, g.slant);
+          at.copy(g.offset).applyQuaternion(rotation).add(g.wrist);
+          error = Math.max(error, at.distanceToSquared(g.centre));
+          g.centre.lerp(at, 0.76);
+        }
+        if (error < 0.0003 ** 2) break;
+      }
+      for (const g of grips) {
+        hold(g.hand, g.thumb.transformDirection(body.root.matrixWorld), 0.014,
+          aim.copy(g.up).transformDirection(body.root.matrixWorld), g.slant);
+        seatHeld(g.hand, g.palm, 0.014);
+      }
     };
-    // (the palms turn with the handles and the handles with the palms: twice is settled)
-    return () => { settle(); settle(); };
   } else if (id === 'falconer') {
     const morsel = new Node();
     morsel.name = 'falcon reward';

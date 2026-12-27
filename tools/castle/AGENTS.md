@@ -96,6 +96,10 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   Downstairs, `westcloth` shows the wiping stroke. Cast from both fingertips to the moving fabric and
   check the napkin's vertices against the table edge throughout the reach. The `trencher` view shows
   the first adjustment at 24 seconds and the check at 80 seconds. The dish should stay square after 26.
+- `workshop.ts` runs 150 seconds of individual ward jobs at 30 Hz. Use `workshop gardener` to read the
+  handle centre from each closed hand against its own blade, including on walks and between cuts.
+  The smith needs only the additive pool stepped for the hammer sparks. The full particle update
+  asks for a rendered camera even when the isolated run has none.
 - The page's port is the same from run to run, as the maps the browser keeps are that address's. Beside another run it
   takes the next free one. The port `serve` is asked on is the worktree's own.
 - `check` takes the floor a plant grows from for open (`trodden` in `greenery.ts`): what keeps a body off a rose is its
