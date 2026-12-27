@@ -2,6 +2,7 @@
 
 ## Additional topic notes
 
+- [arena.md](arena.md) covers the village, hall and biome lifecycle and shared drawing code in `src/world/`.
 - [castle-keep.md](castle-keep.md) covers building Highwarden's keep in `src/world/castle/`.
 - [castle-supply.md](castle-supply.md) covers Highwarden's delivery route and stock in `src/world/castle/`.
 - [core-light.md](core-light.md) covers lighting, bloom, HDR and shader compilation in `src/core/`.
