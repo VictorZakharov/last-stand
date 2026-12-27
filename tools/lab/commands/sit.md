@@ -25,6 +25,8 @@ an older commit once pictured nothing for a new seat and passed.
 `--film`: no measures, each seat's sit filmed whole from beside it by one camera, walking up, down, sat and up
 again, an mp4 a seat at the game's own speed in `out/sit/film/` (`page/sitClip.ts`; with `--ab`, `main`'s beside it).
 `--tune sitFilm.round=-0.75` films from his other side (what hangs on his right hip, a pair's second weapon, is out of sight from the usual one).
+`--tune sitFrom.nearer=0.1` has him set off that much nearer the seat, so he comes in on another foot: round a chess
+chair the film says how far a foot trailed behind its hip, and at which picture (`page/footTrails.ts`).
 
 The mage's crystal and rings turn continuously: the held-again check compares their mount and scale, while the
 frame-by-frame motion check still follows the meshes as drawn. Comparing their spin at two times reported a 140°

@@ -248,6 +248,8 @@ const TWIST_RATE = 4.5;
  *  reversal by up to 42 degrees a frame, and the pelvis, turned from it, snapped round 35 degrees in one; the trunk
  *  takes the rest, within its turn, as a person turning round leads with the chest */
 const PELVIS_TURN_MOST = 10;
+/** the time a pose taken up as it stands is given (s, `LegIK.resume`): none at all, and the legs aren't stepped */
+const RESUMES = 1e-4;
 /** how far off the pelvis's line the legs step before it turns towards the way they go (rad): a diagonal is walked
  *  with the hips half turned, as a person does, so going from forwards to backwards along it turns them less */
 const SLACK = 0.35;
@@ -995,6 +997,24 @@ export class LegIK {
   reset(): void {
     this.rust?.reset();
     this.fresh = true;
+  }
+
+  /** The next frame starts from the pose as it stands, its hips not turned by what the body turned since these legs last
+   *  had it: `reset` alone starts afresh once the hips are turned, and a partner whose pose came back from the worker
+   *  (`poseApart.ts`) stood swung 51 degrees round for a frame. Call it with the rig posed where it is now: begun once to
+   *  forget the turn, the rig put back, and begun again to plant each foot where the pose has it. */
+  resume(phase: number): void {
+    const posed = Object.values(this.j).filter((joint): joint is Node => joint instanceof Node)
+      .map((joint) => ({ joint, at: joint.position.clone(), turn: joint.quaternion.clone() }));
+    for (let begun = 0; begun < 2; begun++) {
+      this.reset();
+      this.update(RESUMES, phase, -1);
+      for (const { joint, at, turn } of posed) {
+        joint.position.copy(at);
+        joint.quaternion.copy(turn);
+      }
+      this.j.root.updateMatrixWorld(true);
+    }
   }
 
   /** Its feet as they're shod, read once a rig, whoever walks it: a villager's rig has no shoe to read, and the walker his

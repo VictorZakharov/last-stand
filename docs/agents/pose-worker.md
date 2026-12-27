@@ -24,11 +24,24 @@ thread. Read this before changing how a hero is posed, built or dressed: what th
   as `posePace.ts` skips frames.
 - **Posed on the page instead** when the worker can't: till his mirror's first pose comes back (its build, a second or
   so: `ready`, `warm`; he stood in his bind pose meanwhile), and for a frame that isn't plain: an emote's or the map's
-  hook (`AnimState.over`), a sit by a motion (`AnimState.puts`: its hooks sent over threw in every co-op room), a cutscene, floating, landing, the eyes, and an action of a model that reads the props' tops
+  hook (`AnimState.over`; not a chess chair's, whose hands go over as numbers, `over.chair`: `chairSent` in `entities/chair.ts`), a sit by a motion (`AnimState.puts`: its hooks sent over threw in every co-op room; not his arms' ease with no motion, sent as how long it has lasted, `puts.eases`, where the pose he eases out of is the worker's own, `PoseApart.shows`), a cutscene, floating, landing, the eyes, and an action of a model that reads the props' tops
   (`Model.readsTops`: the warrior's blow lands on a prop's or the wall's top, `world/tops.ts`, which the worker hasn't
   got) within its reach of one (`topsNear` in `world/collision.ts`). Gated on any prop within 3.5 m alone, he was posed
-  on the page almost everywhere in the village. A frame posed on the page leaves the mirror's cloth and legs a frame
-  behind the page's, and the other way back.
+  on the page almost everywhere in the village. A frame posed on the page leaves the mirror's cloth and legs behind
+  the page's, and the other way back: a motion that changes hands halfway sets off on old feet, so send what its hook
+  does as numbers instead, where it will be a frame on if it moves (his pose is shown a frame late). The last pose back is dropped on such a frame (`PoseApart.passed`): kept, it showed for a
+  frame seconds later, as the worker took him back. And each side's legs last had him where they
+  last posed him, seconds ago and facing another way: the first frame of the page's turned his hips by the whole of it
+  (`turnPelvis` runs before the legs start afresh), 51 degrees round, a wrist 38 cm off for one frame, on `main` too.
+  Each side takes his legs up from the pose he's in now (`LegIK.resume`: `passed`, `ApartState.resumes`), so his feet
+  stay where they were as well. No check saw either till `coop --scenarios chess-chair` read how far a hand or foot
+  leaves its path for a single frame.
+  Even taken up so, his body hopped 3 cm up as he put his staff by and as he took it back, the 0.4 s of each ease posed
+  on the page: the new side's hips start undropped and settle over some frames. So the ease isn't handed over at all
+  (`easing` in `models/poseFromState.ts`); the check reads his head's height too (`hopOf`).
+- **What glows is the page's** (`Model.glows`, the mage's hands): a pose sends no colour back, so his glow stood as the
+  page last left it, lit all the while he had hold of a chess chair, and never breathed. The page lights it on every
+  frame of the worker's from the same `AnimState`; a new glow made in `animate` goes there too.
 - **What he wears** is kept on his model's root as it's put on (`keepWorn`, `wornBy`): many modules put gear on him
   (the village leaves him unarmed outside the yard, the study, the Homestead). Built with `Player.gear`, the mirror held
   the ranger's bow where the page's model had none, and every partner's nodes were posed for gear he didn't wear.

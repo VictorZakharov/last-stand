@@ -2,11 +2,12 @@
 // dropped, and his pose sent back. Plain data alone: the AnimState's hooks (`look`, `over`) stay on the page, the
 // look-at's target sent in their place.
 import type { AnimState, Gear } from '../../types';
+import type { ChairSent } from '../chair';
 import type { PackedPose } from './poseMirror';
 
 /** A pose's inputs as plain numbers: his AnimState without its hooks, his place and his root's, the look's target. */
 export interface ApartState {
-  anim: Omit<AnimState, 'look' | 'over'>;
+  anim: Omit<AnimState, 'look' | 'over' | 'puts'>;
   /** where the page's copy of him stands (`Player.obj.position`) */
   at: [number, number, number];
   /** his root's place, turn (and its order) and size under it */
@@ -18,9 +19,15 @@ export interface ApartState {
   far: boolean;
   /** whether the legs set off from standing (`LegIK.setOff`) on the phase given */
   setOff: boolean;
+  /** whether the page posed him since the state before: his mirror's legs take him up from here (`LegIK.resume`) */
+  resumes?: boolean;
   /** the look-at's target, as `Player.lookAtFoe` finds it (null: no look-at) */
   look: { from: [number, number, number]; facing: number; at: [number, number, number] | null; idle: boolean;
     dt: number; reset: boolean } | null;
+  /** the chess chair his hands are on, over his pose (none: his own class's arms) */
+  chair?: ChairSent;
+  /** how long his arms have eased out of the pose he was in (s, `AnimState.puts`), over his class's; none: they don't */
+  eases?: number;
   /** the lab's canary: the number of the pose sent back at this place moved by 0.01 */
   plant?: number;
 }

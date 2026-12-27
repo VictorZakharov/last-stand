@@ -234,6 +234,13 @@ interface Worst extends Into {
   pastAt: string;
 }
 
+/** A part of him that went into a part of the furniture deeper than it may: how deep at most (m), when, and on how many
+ *  frames it was too deep. */
+export interface TooDeep extends Into {
+  at: string;
+  frames: number;
+}
+
 /** A hero followed into the chair of `seat` and out of it. */
 export class InChair {
   private readonly furniture: Furniture;
@@ -287,9 +294,14 @@ export class InChair {
 
   /** What went in deeper than it may, the deepest first. */
   problems(): string[] {
+    return this.tooDeep().map(({ part, into, depth, at, frames }) => (
+      `${part} ${cm(depth)} cm into ${into} (${at}), on ${frames} frames`));
+  }
+
+  /** What went in deeper than it may, the deepest first, each with how deep, when, and on how many frames. */
+  tooDeep(): TooDeep[] {
     return [...this.worst.values()].filter(({ frames }) => frames > 0).sort((a, b) => b.past - a.past)
-      .map(({ part, into, past, pastAt, frames }) => (
-        `${part} ${cm(past)} cm into ${into} (${pastAt}), on ${frames} frames`));
+      .map(({ part, into, past, pastAt, frames }) => ({ part, into, depth: past, at: pastAt, frames }));
   }
 
   /** The canary: he's moved so his right elbow is in the middle of the chair's back, which must read his arm and what's

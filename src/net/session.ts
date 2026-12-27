@@ -1477,6 +1477,9 @@ interface StateMsg {
   sq?: number;
   /** 1 while what he carries isn't drawn, in a high-backed chair (`SitState.hides`) */
   sg?: 1;
+  /** how far he is into a chess chair as he draws it out and in (0..1, `Sitting.chairShare`: his partners' games place
+   *  the chair, his hands and himself by it); none: he moves none */
+  sc?: number;
   /** the warrior's Frenzy stacks (combat/frenzy.ts), for its look on the partners' screens; none: 0 */
   fz?: number;
   /** 1 while the player is away from the game (net/afk.ts): its page hidden or no input for a minute */
@@ -1600,6 +1603,7 @@ export function playSession(dt: number): void {
     if (peer.id === simulator() && !fight.server) playWorld(at, dt);
     if (peer.track.at(at, _pose)) {
       playState(p, peer.smooth.follow(_pose, peer.track, dt, _shown), peer.track.dataAt(at)!);
+      p.remote.chair = peer.track.between(at, chairShare);
       // (where his reports have him at last: shown from here, never on the spawn he was made on)
       if (!peer.placed) {
         peer.placed = true;
@@ -1610,6 +1614,15 @@ export function playSession(dt: number): void {
   }
   // (the server's fight, on its own timeline: it is no player)
   if (fight.server && fightServer.clock.started) playWorld(fightServer.clock.advance(stepNow()), dt);
+}
+
+/** How far into a chess chair he is `share` of the way from one report to the next. A report that says none is his
+ *  sit's start or its end: the end where he's all the way down. None on either: he moves no chair (sat on one and taken
+ *  off it at once, he'd have swept it through its whole way between two reports). */
+function chairShare(before: StateMsg, after: StateMsg, share: number): number {
+  if (before.sc === undefined && after.sc === undefined) return 0;
+  const [from, to] = [before, after].map((m) => m.sc ?? (m.sg === 1 && m.sw === 1 ? 1 : 0));
+  return Math.max(0, Math.min(1, from + (to - from) * share));
 }
 
 function playState(p: Player, pose: Pose, m: StateMsg): void {
@@ -2053,6 +2066,8 @@ export function updateSession(dt: number, raising: number): void {
       sw: r2(sat?.w ?? 0), sh: r2(sat?.hip ?? 0), sf: r2(sat?.foot ?? 0), sb: r2(sat?.before ?? 0), sa: r2(sat?.after ?? 0),
       ...(sat?.motion ? { sm: sat.motion, sq: r2(sat.at ?? 0) } : {}),
       ...(sat?.hides ? { sg: 1 as const } : {}),
+      // (to a thousandth: a hundredth of his way is 5 cm of the chair's)
+      ...(p.sitting.drawingChair ? { sc: Math.round(p.sitting.chairShare * 1000) / 1000 } : {}),
       sr: sat?.recline !== undefined ? r2(sat.recline) : undefined,
       ...(p.frenzy ? { fz: p.frenzy } : {}),
       ...(formLeft(p) > 0 ? { cs: r2(formLeft(p)), ch: r2(p.colossus!.health) } : {}),

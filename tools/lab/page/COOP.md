@@ -12,6 +12,19 @@ place, never at the end.
   moment, a charge read as a copy 6 m off. A mob team's own way out of a fight of AI heroes was missing: the host's
   Leave the run was hidden, the AI hero counted as a partner fighting on (`runsOthersFight`), and the run could
   end only by his fall; it takes him out with it now (`aiHeroesLeave`).
+- `coopChair.ts`: a partner drawing a chess chair out and back (`chess-chair`): each page logs the chair and the hero
+  at it every frame, his wrists and ankles in the chair's own frame, and the two logs are lined up by the way he went
+  (`lagOf` in `node/coopChairJudge.mjs`, unit tested), as his copy runs behind him by the link. A chair moved at each
+  report alone passes every reading but the most it moves in a frame. A hand is compared only where his own holds the
+  moving chair (it goes as the chair does): free, his two hands hang differently on each screen. An old pose shown for
+  one frame passed all of these (seen in the film's stills alone): a hand or foot off its path for a single frame
+  reads it (`flashOf`). His whole body hopping 3 cm passed that too, no hand or foot leaving its path alone: his
+  head's height is held to his own's, frame by frame (`hopOf`). `InChair` reads him and his copy against the chair as
+  they draw it, as `lab sit` does, and his copy is judged beside his own reading (`deeperThanHis`): his own motion is
+  `lab sit`'s to hold. The film's two screens may set off on different feet, one trailing 45 cm and the other 25: his
+  own does either, by where he comes from (`footTrails.ts`). Both logs stay in `out/coop/chess-chair.json`. The pose workers are waited for before each
+  frame (`stepPosed`): stepped a turn at a time, his copy was posed once in 8 frames. Its canary takes the share he
+  sends away from the host's copy, and pushes the chair out once he's gone.
 - `coopHelpers.ts`: the party's pages aren't in its slots' order (a party of four's third page joined in slot 3):
   `coopHelperSlot` says each page's, and the node side reads the raise log by slot. `coopHelperShowsDown` holds a
   fall to every game, the host's word reaching the others a link's delay after his own.

@@ -105,6 +105,10 @@ export class PoseApart {
   private frame = 0;
   private inFlight = 0;
   private latest: ApartReply | null = null;
+  /** whether his pose shown is one the worker sent */
+  private lays = false;
+  /** whether the page has posed him since his mirror last did */
+  private missed = false;
   private broken = false;
   /** let go: kept only till the poses still out come back (the check compares them) */
   private gone = false;
@@ -162,8 +166,18 @@ export class PoseApart {
     if (this.inFlight > 0) return;
     this.frame++;
     this.inFlight++;
-    this.send({ state });
+    this.send({ state: this.resumed(state) });
   }
+
+  /** `state`, its mirror told whether the page has posed him since the last. */
+  private resumed(state: ApartState): ApartState {
+    const { missed } = this;
+    this.missed = false;
+    return missed ? { ...state, resumes: true } : state;
+  }
+
+  /** Whether the pose he's in is his mirror's own too, so one that eases out of it can be the worker's. */
+  get shows(): boolean { return this.lays || !!this.twin; }
 
   /** Whether the worker failed him (his model is posed on the page again). */
   get failedOnce(): boolean { return this.broken; }
@@ -191,6 +205,7 @@ export class PoseApart {
       const began = performance.now();
       if (poseFits(this.parts, this.latest.pose)) {
         layPose(this.parts, this.latest.pose);
+        this.lays = true;
         // (his joints' world matrices made as `animate` ends by making them: his merged body's skin and what reads
         // where a hand or a joint is this frame read them, and laid alone he was drawn standing in his bind pose)
         this.hero.model.root.updateMatrixWorld(true);
@@ -204,7 +219,18 @@ export class PoseApart {
     this.frame++;
     this.inFlight++;
     POSE_APART_CHECK.sent++;
-    this.send({ state });
+    this.send({ state: this.resumed(state) });
+  }
+
+  /** A frame of his posed on the page (an emote's arms), and whether it's the first since the worker's: the page's legs
+   *  last had him where it last posed him (`LegIK.resume`). The last pose back is let go, an old one by the time he's
+   *  the worker's again, when it showed for a frame. */
+  passed(): boolean {
+    const first = this.lays;
+    this.lays = false;
+    this.missed = true;
+    this.latest = null;
+    return first;
   }
 
   /** The check's frame: his twin posed on the page from `state`, the same sent to the worker to compare. */

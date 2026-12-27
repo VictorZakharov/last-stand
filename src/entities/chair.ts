@@ -1,6 +1,6 @@
 // A backed chair is approached from the aisle. One hand leads the rail,
 // then both hands pull on the seat. Run the same motion backwards on exit.
-import { type Node, Quat, Vec3 } from '../engine/api/index.ts';
+import { Node, Quat, Vec3 } from '../engine/api/index.ts';
 import type { SeatSpot } from '../world/seats';
 import type { Knobs } from '../world/seatKit';
 import { reachArm } from './models/rig';
@@ -53,7 +53,10 @@ export function beat(u: number, start: number, end: number) {
   return t * t * (3 - 2 * t);
 }
 
-function aisle(s: SeatSpot) {
+/** What of a chair's spot his hands go by: where he sits, where he stands before it, its slide, its rail. */
+type HeldChair = Pick<SeatSpot, 'x' | 'z' | 'fx' | 'fz' | 'yaw'> & { seat: { entry?: { slide?: Node; rail?: number; knobs?: Knobs } } };
+
+function aisle(s: HeldChair) {
   return Math.sign((s.fx - s.x) * Math.cos(s.yaw) - (s.fz - s.z) * Math.sin(s.yaw));
 }
 
@@ -76,9 +79,15 @@ export function chairPlace(s: SeatSpot, from: { x: number; z: number }, u: numbe
     const back = beat(u, 0, 0.85);
     return { x: from.x + (s.x - from.x) * back, z: from.z + (s.z - from.z) * back, down: beat(u, 0.3, 1), foot: s.foot };
   }
+  const place = roundChair(s, from, u);
+  slide.position.z = -place.out;
+  return place;
+}
+
+/** `chairPlace` for a chess chair, and how far it's drawn out then (`out`, m): it's left where it stands. */
+export function roundChair(s: SeatSpot, from: { x: number; z: number }, u: number): ChairPlace & { out: number } {
   const { out: drawn, beside, follows, corner, inward, stands, steps, draws, walks, sits, tucks } = ROUND_CHAIR;
   const draw = beat(u, draws[0], draws[1]), tuck = beat(u, tucks[0], tucks[1]), out = drawn * (draw - tuck);
-  slide.position.z = -out;
   const side = aisle(s), sin = Math.sin(s.yaw), cos = Math.cos(s.yaw);
   const step = beat(u, steps[0], steps[1]), walk = beat(u, walks[0], walks[1]), down = beat(u, sits[0], sits[1]);
   // (from wherever he stood)
@@ -91,7 +100,7 @@ export function chairPlace(s: SeatSpot, from: { x: number; z: number }, u: numbe
   // (his feet stay where he stood before the seat as he sits back, and come in under him as he draws the chair in)
   const foot = stands * down - (stands - s.foot) * tuck;
   const ahead = hips - out;
-  return { x: s.x + across * cos + ahead * sin, z: s.z - across * sin + ahead * cos, down, foot };
+  return { x: s.x + across * cos + ahead * sin, z: s.z - across * sin + ahead * cos, down, foot, out };
 }
 
 /** Where he is on his way into a chair (`chairPlace`). */
@@ -111,7 +120,7 @@ function railHold(knobs?: Knobs): readonly number[] {
 /** by which share of his hand's way to the rail his arm follows it whole */
 const RAIL_LED = 0.35;
 const up = new Vec3(0, 1, 0), across = new Vec3(1, 0, 0);
-export function chairHands(s: SeatSpot, u: number, left: HandJoints, right: HandJoints) {
+export function chairHands(s: HeldChair, u: number, left: HandJoints, right: HandJoints) {
   const entry = s.seat.entry;
   if (!entry?.slide) return;
   const side = aisle(s);
@@ -162,3 +171,27 @@ export function chairHands(s: SeatSpot, u: number, left: HandJoints, right: Hand
     for (const [bone, was] of own) bone.quaternion.copy(was.slerp(bone.quaternion, k));
   }
 }
+
+/** His hands at a chair as plain numbers (`chairHands`), for a pose made in a worker, which has no room and no chair
+ *  (`poseApart.ts`): `slide` is the world matrix of the part that slides. */
+export interface ChairSent extends Pick<SeatSpot, 'x' | 'z' | 'fx' | 'fz' | 'yaw'> {
+  share: number;
+  rail: number;
+  knobs?: Knobs;
+  slide: number[];
+}
+
+/** `spot`'s chair as it stands now, `share` of the way into it, to be sent. */
+export function chairSent({ x, z, fx, fz, yaw, seat }: SeatSpot, share: number): ChairSent {
+  const { rail, knobs, slide } = seat.entry!;
+  slide!.updateWorldMatrix(true, false);
+  return { x, z, fx, fz, yaw, share, rail: rail!, knobs, slide: slide!.matrixWorld.toArray() };
+}
+
+/** His hands on a chair sent (`chairSent`). */
+export function sentChairHands({ slide, rail, knobs, share, ...place }: ChairSent, hands: { L: HandJoints; R: HandJoints }): void {
+  sentSlide.matrixWorld.fromArray(slide);
+  chairHands({ ...place, seat: { entry: { slide: sentSlide, rail, knobs } } }, share, hands.L, hands.R);
+}
+/** where a sent chair stands */
+const sentSlide = new Node();

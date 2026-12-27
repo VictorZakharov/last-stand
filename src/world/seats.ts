@@ -72,6 +72,8 @@ export function seatTaken(spot: SeatSpot, me: object): boolean {
   return G.players.some((p) => {
     // (not one in another house or the village: `away`)
     if (p === me || p.local || p.away) return false;
+    // (a chess chair he's drawing out, stood 0.7 m beside it)
+    if (p.chair.at === spot.seat) return true;
     const sat = p.remote.sit;
     if (sat.w <= 0 && sat.before <= 0) return false;
     if (spot.seat.ground) return Math.hypot(p.pos.x - spot.x, p.pos.z - spot.z) < TAKEN.round;
