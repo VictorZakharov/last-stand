@@ -834,7 +834,10 @@ function beardTufts(cap: Geometry, lifts: Float32Array, g: HeadGrid, rng: () => 
     if (t.lengthSq() < 0.1) t.copy(down).addScaledVector(nr, 0.6);
     t.normalize();
     // (short: longer ones hung from the beard's edge as drips)
-    const len = (ranger ? 5 + rng() * 5 - 2 * low : 8 + rng() * 7 + 6 * low) * HEAD_MM;
+    // Shorten the lowest tufts as the beard thins. A full-length card there hangs below the painted edge.
+    const taper = clamp((lifts[k] - 3) / 5, 0, 1);
+    const len = (ranger ? (5 + rng() * 5 - 2 * low) * (1 - low * (1 - taper) * 0.65)
+      : 8 + rng() * 7 + 6 * low) * HEAD_MM;
     const w = (7 + rng() * 4) * HEAD_MM, curl = (rng() - 0.5) * 6 * HEAD_MM, pts: Vec3[] = [];
     if (ranger) t.x -= Math.sign(p.x) * (0.16 + 0.3 * low);
     for (let i = 0; i <= 4; i++) {

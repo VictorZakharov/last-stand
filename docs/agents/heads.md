@@ -3,6 +3,7 @@
 Part of [`src/entities/models/AGENTS.md`](../../src/entities/models/AGENTS.md), kept here as only work on a hero's head needs it: how `models/face.ts` and `models/head.ts` build the face, the hair, the beard and the neck, the fields a face is tuned by, and how a face is tuned against its reference with the face harness (`tools/facelab`). Read it before changing any of them, and add what you learn to it.
 
 - `models/face.ts`: each hero's head as a signed distance field in millimetres, sculpted from average measurements, with a face shape (`FACES`) and colouring (`LOOKS`) per hero.
+- `models/face.ts` / `models/head.ts` (#323): `beardAt` sets the boundary for paint, relief and full beard volume. The Ranger's lower edge rises towards the jaw angles and the throat. Shorten sparse low tufts too, since their tips extend below their roots. The Warrior's stubble fades towards the ear below the sideburn. Compare the turned profiles in `lab glance` and the collar in `lab neck`, including the longer Elder beard.
 - `models/face.ts` and `models/head.ts` share `rangerNapeRise` between the painted hairline and the short tufts. Fading only the paint left isolated tips above the collar. Check both profiles and the guest's nape with `npm run lab -- keeperwelcome`.
   - It's meshed by casting rays from inside the skull on a grid densest over the face (`headGrid`).
   - It's painted on the same grid in the loading workers (the `face` recipe in `core/pbr.ts`), so the texture fits a grid of any detail.

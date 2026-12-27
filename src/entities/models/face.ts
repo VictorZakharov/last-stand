@@ -7,7 +7,7 @@
 // (`HeadGrid`); the texture's uvs follow the same grid, so the paint gets the most texels where the
 // features are. Features are blended volumes: skull, forehead, brow ridge, sockets with lids riding on
 // the eyeballs, nose, lips, chin, jaw, cheekbones.
-import { clamp, lerp } from '../../util';
+import { clamp, lerp } from '../../util.ts';
 import type { PBRData } from '../../core/pbr';
 
 /** What makes one face differ from another: sizes in mm, prominences as factors (1 = average). */
@@ -964,7 +964,13 @@ export function beardAt(ax: number, y: number, z: number, F: FaceShape, soft = 1
     b *= 1 - sm(24 + soft, 22, axm) * sm(top - ins + mg * soft, top - ins, yq) * sm(bot + ins - mg * soft, bot + ins, yq) * sm(84, 90, z);
   }
   const back = beardBack(y);
-  let out = b * sm(back - 4, back + 6, z) * sm(F.beardUnder ?? -45, (F.beardUnder ?? -45) + 20, y);
+  // Let the stubble thin out towards the ear and down the neck before it ends. Keep the sideburn narrow.
+  const fade = stubble ? 12 * sm(62, 30, y) : 0;
+  // Follow the jaw up from the chin and turn back under it before the collar. The paint, relief and tuft
+  // roots all use this edge. Each look keeps its own length at the chin.
+  const rise = F.rangerFeatures && F.beardFull ? 9 * sm(4, 46, ax) + 8 * sm(78, 38, z) : 0;
+  const under = (F.beardUnder ?? -45) + rise;
+  let out = b * sm(back - 4, back + 6 + fade, z) * sm(under, under + 20, y);
   if (F.neckW !== undefined && y < 40) {
     // (with a jaw standing out over the neck, below its angle the beard grows on the jaw, not down the neck)
     const mf = F.muzzleFwd ?? 0, yl = y < 114 ? 114 - (114 - y) / F.long : y;
