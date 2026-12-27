@@ -12,6 +12,15 @@ import { closeChess, sitAtBoard } from './chess';
 import { checkGrip, mouse } from './chessReach';
 
 const el = (selector: string) => document.querySelector<HTMLButtonElement>('#chess ' + selector)!;
+
+function checkLabels(state: string): void {
+  for (const id of ['wave', 'cheer', 'clap', 'think', 'nod', 'shake']) {
+    const label = el('[data-emote="' + id + '"] .ch-cam-state');
+    const expected = ['think', 'nod', 'shake'].includes(id) ? 'Fixed view' : state;
+    if (label.textContent !== expected) throw Error(id + ' should say ' + expected);
+  }
+}
+
 let pictures: Pictured[];
 const STATE: Steps = {
   order: 200,
@@ -42,13 +51,6 @@ const STATE: Steps = {
     };
     await tapX(true);
     const cam = el('.ch-reaction-cam');
-    function checkLabels(state: string): void {
-      for (const id of ['wave', 'cheer', 'clap', 'think', 'nod', 'shake']) {
-        const label = el('[data-emote="' + id + '"] .ch-cam-state');
-        const expected = ['think', 'nod', 'shake'].includes(id) ? 'Fixed view' : state;
-        if (label.textContent !== expected) throw Error(id + ' should say ' + expected);
-      }
-    }
     checkLabels('Fixed view');
     if (!cam.classList.contains('hidden')) throw new Error('Reduced motion offered a camera move');
     await tapX(false);
