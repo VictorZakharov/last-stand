@@ -8,7 +8,8 @@
 // came to rest, they stood crossed for half a second and no joint had snapped. (Standing: a villager walking round a
 // corner steps over his other foot, for 27 frames.) The canary swaps the feet.
 import { Quat, Vec3 } from './sceneApi.ts';
-import { setTunes, type Fixture, type Lab, type Report } from './lab';
+import type { Fixture, Lab, Report } from './lab';
+import { setTunes } from './tunes';
 import { G } from '../../../src/state';
 import { groundHeight } from '../../../src/world/ground';
 import { legMovesOf, type LegMove } from './legMoves';

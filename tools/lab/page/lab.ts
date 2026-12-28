@@ -23,9 +23,7 @@ import * as renderer from '../../../src/core/renderer';
 import { updateSeeThrough } from '../../../src/core/seeThrough';
 import { CLASSES } from '../../../src/data/classes';
 import type { Joints } from '../../../src/entities/models/rig';
-import type { ClassDef, Gear, GlowSlot, HeldStyle, RarityId, School } from '../../../src/types';
-import { basesFor } from '../../../src/loot/items';
-import { weaponStyle, type WeaponStyle } from '../../../src/loot/loadout';
+import type { GlowSlot, HeldStyle, RarityId } from '../../../src/types';
 import { Player } from '../../../src/entities/player';
 import { clearProjectiles } from '../../../src/combat/projectiles';
 import { clearEffects } from '../../../src/fx/effects';
@@ -36,12 +34,14 @@ type RunPhaseModule = typeof import('../../../src/world/runPhase');
 import { buildHotbar } from '../../../src/ui/hud';
 import * as culling from '../../../src/world/culling';
 import * as navigation from '../../../src/world/navigation';
+import { gearAs } from './gearHeld';
 import { propsAgain } from './propsAgain';
 import * as said from '../../../src/engine/said';
 import * as aside from '../../../src/engine/pipelinesAside';
 import { loadProfile } from '../../../src/loot/profile';
 import { isReadying, readyingLabel } from '../../../src/game/warm';
 import { pressHeld } from './holdPress';
+import { setTunes } from './tunes';
 import { SIGHT } from '../../../src/core/sight';
 import * as textures from '../../../src/core/textures';
 import * as anatomy from '../../../src/entities/models/anatomy';
@@ -1066,9 +1066,7 @@ export class Lab {
   /** The hero holding his weapons `style`'s way (`weapon` the base in hand), as equipping them from the stash would
    *  show it. */
   private hold(style: HeldStyle, weapon?: string): void {
-    const gear = schooled(style)
-      ? schoolGear(this.player.cls, this.player.gear, style, weapon)
-      : gearFor(this.player.cls, this.player.gear, style, weapon);
+    const gear = gearAs(this.player.cls, this.player.gear, style, weapon);
     this.player.gear = gear;
     // (its loadout and its skills tuned to the style too: set by the gear alone, a two-hander swung at a one-hander's
     // pace; an older commit's hero has none of that)
@@ -1078,7 +1076,7 @@ export class Lab {
     buildHotbar(this.player);
   }
 
-  /** The mage with `offhand` at his hip. */
+  /** The mage with `offhand` at his hip, the warrior with it on his arm. */
   private hang(offhand: string): void {
     const gear = { ...this.player.gear, bases: { ...this.player.gear.bases, offhand } };
     this.player.gear = gear;
@@ -1877,69 +1875,6 @@ function withinWindow(area: Clip, margin = 0): Clip {
 }
 
 /**
- * The gear of a hero of `cls` holding his weapons `style`'s way, his armour as `worn` has it: `base` in hand, or the
- * class's first one-hander (or two-hander), with a shield or a second one-hander (of the same base) as the style
- * says. Throws for a style the class can't hold, or a base that isn't of it.
- */
-/** Whether `style` is a weapon's school, or none held, and not a way of holding weapons. */
-const schooled = (style: HeldStyle): style is School | 'bare' =>
-  style === 'bare' || style === 'arcane' || style === 'fire' || style === 'lightning' || style === 'healing';
-
-/** nothing in either hand: no weapon, no shield */
-const EMPTY_HANDS = { weapon: null, twoHanded: false, shield: false, offWeapon: null } as Gear;
-
-/** What a hero of `cls` wearing `worn` holds with a weapon of `school` in hand (`base`, his first by default), or
- *  with none (`bare`). */
-function schoolGear(cls: ClassDef, worn: Gear, school: School | 'bare', base?: string): Gear {
-  // (a class whose skills go by the gear held has a style of its own for both hands empty)
-  if (!cls.schools && school === 'bare' && weaponStyle(cls, EMPTY_HANDS) === 'bare') return { ...worn, ...EMPTY_HANDS };
-  if (!cls.schools) throw new Error(`lab: --gear ${school}: the ${cls.id}'s weapons have no schools`);
-  const held = school === 'bare' ? null : base ?? basesFor('weapon', cls)[0];
-  return { ...worn, weapon: held, school: school === 'bare' ? null : school };
-}
-
-export function gearFor(cls: ClassDef, worn: Gear, style: WeaponStyle, base?: string): Gear {
-  const { twoHanders, oneHanders } = handedBases(cls);
-  const ofStyle = style === 'twoHanded' ? twoHanders : oneHanders;
-  if (base && !ofStyle.includes(base)) {
-    throw new Error(`lab: --weapon ${base}: not a ${style} weapon of the ${cls.id}'s (${ofStyle.join(', ')})`);
-  }
-  const oneHander = oneHanders[0] ?? null;
-  const weapon = base ?? ofStyle[0] ?? null;
-  const gear: Gear = {
-    ...worn,
-    weapon,
-    twoHanded: style === 'twoHanded',
-    shield: style === 'shield',
-    offWeapon: style === 'dual' ? (base ?? oneHander) : null,
-  };
-  const holdsOff = style !== 'shield' || Boolean(cls.bases?.offhand?.length);
-  const can = weapon !== null && (style !== 'dual' || cls.dualWield) && holdsOff;
-  // (a class of one loadout has no style, whatever it holds: the ranger's bows are two-handers, and `lab weapons
-  // --class ranger` stopped at its first bow)
-  const held = weaponStyle(cls, gear);
-  const holds = held === null || held === style;
-  if (!can || !holds) throw new Error(`lab: --gear ${style}: the ${cls.id} can't hold that`);
-  return gear;
-}
-
-/** A class's weapon bases, its two-handers and the rest. */
-function handedBases(cls: ClassDef): { twoHanders: string[]; oneHanders: string[] } {
-  const twoHanders = cls.twoHanded ?? [];
-  const oneHanders = cls.bases?.weapon?.filter((each) => !twoHanders.includes(each)) ?? [];
-  return { twoHanders, oneHanders };
-}
-
-/** The bases a hero of `cls` holds his weapons `style`'s way with (as `gearFor` gives them): none for a way he can't
- *  hold them. */
-export function basesHeld(cls: ClassDef, style: WeaponStyle): string[] {
-  if (style === 'dual' && !cls.dualWield) return [];
-  if (style === 'shield' && !cls.bases?.offhand?.length) return [];
-  const { twoHanders, oneHanders } = handedBases(cls);
-  return style === 'twoHanded' ? twoHanders : oneHanders;
-}
-
-/**
  * The area of the page the game's camera shows `points` of the world in, `margin` px out from them on every side: a
  * screen picture (`Lab.screen`) of what's round them, the UI over it included.
  */
@@ -2009,29 +1944,6 @@ function holdTheWave(kept: Set<Enemy>): void {
 function holdTheChoice(kept: Set<Enemy>): void {
   holdTheWave(kept);
   if (G.run) G.run.phase = 'cleared';
-}
-
-/** Sets the game's tunable values (`Fixture.tune`; src/core/tuning.ts), each by its path: whole lists first, then
- *  some of a list's numbers (`path[i,j]`, each to its one value) over what's set then. */
-export function setTunes(tunes: Record<string, number[]>): void {
-  const paths = Object.keys(tunes);
-  if (!paths.length) return;
-  if (!window.__tune) throw new Error('lab: --tune: this game has no tunable values');
-  const some = paths.filter((path) => path.endsWith(']'));
-  for (const path of paths.filter((path) => !path.endsWith(']'))) window.__tune(path, tunes[path]);
-  for (const path of some) setSomeOf(path, tunes[path][0]);
-}
-
-/** Some of a tunable list's numbers set to `value` (`path[i,j]`: the list's path and the numbers' places). */
-function setSomeOf(path: string, value: number): void {
-  const [, list, places] = /^(.+)\[([\d,]+)\]$/.exec(path)!;
-  if (!window.__tuned) throw new Error('lab: --tune: this game reads no tunable value back to set some of one');
-  const numbers = [...window.__tuned(list)];
-  for (const place of places.split(',').map(Number)) {
-    if (place >= numbers.length) throw new Error(`lab: --tune: ${list} has ${numbers.length} numbers, no ${place}`);
-    numbers[place] = value;
-  }
-  window.__tune!(list, numbers);
 }
 
 /**

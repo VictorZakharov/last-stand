@@ -1,5 +1,6 @@
 // The page entry point for `lab shownwhole`.
-import { setTunes, type Lab, type Report } from '../lab';
+import type { Lab, Report } from '../lab';
+import { setTunes } from '../tunes';
 import type { ShownWholeOptions } from '../shownWhole';
 
 /** What a player does in the village (the bag, the window, the map, the pause menu), each frame's draws left out

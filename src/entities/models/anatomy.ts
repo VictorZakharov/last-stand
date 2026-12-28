@@ -276,19 +276,19 @@ export function clampAnkle(q: Quat, left: boolean, loaded: boolean, liftOnly = f
 
 /** Holds an ankle's roll (its inversion) within its range, its twist and lift as they are: a planted foot under a
  *  shin leaning out further than an ankle rolls lies on its edge (laid flat, the ankle read 57 degrees as a running
- *  reversal landed a foot under a leg splayed out). True if it changed. */
-export function clampAnkleRoll(q: Quat, left: boolean): boolean {
-  if (!ROM_ON) return false;
+ *  reversal landed a foot under a leg splayed out). How far past its range it was (deg, turned in positive; 0: not). */
+export function clampAnkleRoll(q: Quat, left: boolean): number {
+  if (!ROM_ON) return 0;
   const tw = twistAngle(q, Y, _sw), [x, z] = swingXZ(_sw);
   const inv = (left ? -z : z) * DEG, [i0, i1] = ROM['ankle.inversion'];
   const inv2 = Math.max(i0, Math.min(i1, inv));
-  if (inv2 === inv) return false;
+  if (inv2 === inv) return 0;
   _sv.set(x, 0, (left ? -inv2 : inv2) / DEG);
   const a = _sv.length();
   if (a < 1e-9) _sw.identity();
   else _sw.setFromAxisAngle(_sv.multiplyScalar(1 / a), a);
   q.copy(_sw).multiply(_tq.setFromAxisAngle(Y, tw));
-  return true;
+  return inv - inv2;
 }
 
 const _da = new Vec3(), _db = new Vec3(), _dc = new Vec3(), _dm = new Mat4();

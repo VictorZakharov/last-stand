@@ -24,8 +24,9 @@ import { RARITIES } from '../../data/items';
 import { finishOf, mantleLeather, needlework, stitches, bodyUV, tailUV } from './trailcoat';
 import { sprig, trailGear } from './rangerDress';
 import { buildTrousers } from './trousers';
-import { bare, buildHand, hold, fistOn, fistReach, fistTurn, loosen, poseHand, SLANT, type Hand } from './hands';
+import { bare, buildHand, closeHand, hold, fistOn, fistReach, fistTurn, loosen, poseHand, SLANT, type Hand } from './hands';
 import { LegIK } from './ik';
+import { BOW_RUN, RANGER_LEGS, RUN_FIST, RUN_FORM } from './runForm';
 import { moonLeapPose } from './rangerLeap';
 import { reducedMotion } from '../../core/reducedMotion';
 import { fitArm, recall, remembered, solveArm, type ArmMemory } from './armIK';
@@ -836,6 +837,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
   const limbTip = joint(bow.group);
   const flask = buildFlask(kit); flask.name = 'flask'; j.handR.add(flask);
   const legs = new LegIK(j), root = j.root;
+  legs.runner = RANGER_LEGS;
   // The moving gait keeps 2% of the leg in reserve for a landing. At rest,
   // rise over the supporting foot with a soft knee. Keep both soles planted
   // where the gait put them, including their yaw and pitch.
@@ -1217,7 +1219,10 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     const stowWanted = !a && (st.nocked ?? 1) <= 0 && strung > 0;
     const drawBusy = Boolean(a) || stowT >= 0 || stowWanted || free > 0.01;
     drawPump = damp(drawPump, drawBusy ? 0 : 1, DRAW_PUMP_RATE, dt);
-    walkCycle(j, st.phase, st.move, { run: true, arm: 0.25, stride: 0.5, dir: st.moveDir ?? 1, pump: drawPump, pumpL: 0 });
+    const bowPump = BOW_RUN.pump * drawPump, runs = legs.running * drawPump;
+    walkCycle(j, st.phase, st.move, {
+      form: RUN_FORM, run: true, arm: 0.25, stride: 0.5, dir: st.moveDir ?? 1, pump: drawPump, pumpL: bowPump,
+    });
     const shooting = a?.name === 'bow' && a.draw !== undefined, loosed = shooting && a.loosed !== undefined;
     // what follows a release (0..1), the draw (0..1 of its time) and how far that pulls the string
     const after = loosed ? clamp((a.t - 0.55) / 0.45, 0, 1) : -1, k = shooting ? a.draw! : 0;
@@ -1287,7 +1292,9 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     j.shoulderR.rotation.z -= 0.096 * resting;
     j.shoulderR.rotation.x += 0.11 * resting;
     j.elbowR.rotation.x -= 0.21 * resting;
-    j.handR.rotation.y -= 1.1 * resting;
+    // (and at a run its palm turned in, as a runner's: it faced back, and down as the arm came forward; through his own
+    // eyes, its fingers open there, it stays as it was)
+    j.handR.rotation.y -= 1.1 * Math.max(resting, fp ? 0 : runs);
     j.shoulderL.rotation.z -= 0.068 * resting;
     j.elbowL.rotation.x -= 0.085 * resting;
     hook(handR, 0, 0);
@@ -1308,6 +1315,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
       // (each foot on its own side of the pelvis's middle as the leg IK sees it: across it, it was moved back out and stepped again, over and over)
       if (aim > 0.4) { legs.stance(0, 0.07, 0.2, -1.1); legs.stance(1, -0.07, -0.22, -1.39); }
       else { legs.stance(0, 0.13, 0.06, 0.2); legs.stance(1, -0.13, -0.04, -0.24); }
+      legs.aimHeld = aim;
       legs.update(dt, st.phase, st.dead, legW * (1 - leapOwn), fp ? 0 : 1);
       if (!fp) standTall(smooth(clamp(1 - st.move * 2, 0, 1)) * (1 - aim) * legW * (1 - leapOwn));
       groundFeet(j, 0.07);
@@ -1388,7 +1396,8 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     root.getWorldQuaternion(_q3);
     _a.copy(wristFK).sub(elbowFK).applyQuaternion(_q2.copy(_q3).invert());
     const swing = Math.atan2(_a.z, -_a.y);
-    ready.q.copy(_q3).multiply(_q2.setFromAxisAngle(_x.set(1, 0, 0), (CARRY_REST - swing) * CARRY_FOLLOW)).multiply(carryQ);
+    const topDown = lerp((CARRY_REST - swing) * CARRY_FOLLOW, -BOW_RUN.up - (swing - BOW_RUN.middle) * BOW_RUN.follow, runs);
+    ready.q.copy(_q3).multiply(_q2.setFromAxisAngle(_x.set(1, 0, 0), topDown)).multiply(carryQ);
     _y.set(0, 1, 0).applyQuaternion(ready.q);
     fistReach(handL, _y, _e.copy(elbowFK).sub(wristFK).normalize(), GRIP_R, _c);
     ready.p.copy(wristFK).add(_c).sub(_b.copy(GRIP).multiplyScalar(s).applyQuaternion(ready.q));
@@ -1619,6 +1628,8 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
       if (!fp) { updateJoints(root); fitArm(j, false, undefined, body); }
     }
     hook(handR, hk + (1 - hk) * 0.11 * resting, pinch);
+    // (`runs` is none as soon as the hand is wanted: the hook is its rest as well as its hold on the string)
+    if (!fp) closeHand(handR, RUN_FIST.bends, RUN_FIST.thumb, runs);
     handR.thumb.j[0].rotation.z += handR.s * 0.32 * resting * (1 - hk);
     // (the draught's fist over the hook: the draw hand has let go of the string)
     if (flaskOut > 0.01) holdFlask(handR, flask, flaskOut);

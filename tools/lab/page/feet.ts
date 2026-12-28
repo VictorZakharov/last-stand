@@ -324,7 +324,9 @@ const SLIP_CAUSES: SlipCause[] = ['turn', 'skid', 'short', 'other'];
 const TURN_STILL = 0.003;
 
 /** The cause of a frame's `slip` (m), its spot having moved `spotMove` (m) and turned `turned` (rad). */
-function causeOf(slip: number, spotMove: number, turned: number, foot: LegFoot): SlipCause {
+export function causeOf(
+  slip: number, spotMove: number, turned: number, foot: Pick<LegFoot, 'over' | 'dragged'>,
+): SlipCause {
   if (spotMove >= SPOT_SHARE * slip) return turned > TURN_STILL ? 'turn' : 'skid';
   return foot.over || foot.dragged ? 'short' : 'other';
 }

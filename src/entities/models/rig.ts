@@ -6,6 +6,8 @@ import { clampAnkle, clampAnkleRoll, ROM, ROM_ON } from './anatomy';
 import type { LegIK } from './ik';
 import { groundHeight, reliefNow, upperFloor } from '../../world/ground';
 import { tunable } from '../../core/tuning';
+import { armSwayOf, type ArmSway } from './armSway';
+import type { RunForm } from './runForm';
 
 export function part(geo: Geometry, mat: Material, parent: Node, x = 0, y = 0, z = 0): Mesh {
   const m = new Mesh(geo, mat);
@@ -142,7 +144,11 @@ export interface WalkOpts { stride?: number; knee?: number; arm?: number; /** th
    *  off (0 to 1): his arms drive from the first push, not once he is up to speed */
   drive?: number; setsOff?: number;
   /** the frame's time (s), for arms that swing on from where they were as the feet are planned anew (`steadySwing`) */
-  steadies?: number }
+  steadies?: number;
+  /** a run's form above the hips (`runForm.ts`), for a hero running by it: his arms a chain, his head held steady */
+  form?: RunForm;
+  /** his arms are the model's own to run with: the form moves his trunk and his head alone */
+  ownArms?: boolean }
 export const IK_ON = typeof location === 'undefined' || !/[?&]ik=0/.test(location.search);
 /** What the walk cycle reads from a model's leg IK (`LegIK` in ik.ts): where the feet are in their strides and how
  *  far each thigh points forward. */
@@ -150,11 +156,21 @@ interface WalkingLegs {
   bodyPhase?(phase: number, side?: number): number;
   thighForward?(side: number): number;
   readonly hipsTurn?: number;
+  readonly running?: number;
 }
+/** by its form, an arm swings as far as the thighs swing it at any run, is bent nearly as far at a jog, his body
+ *  rising two thirds as far: shares of a full run's (by the speed's share alone, a hero jogging as he shot had his free
+ *  arm hanging straight) */
+const JOG_SWINGS = 0.9, JOG_BENT = 0.85, JOG_RISES = 0.65;
 /** A thigh pointing `forward` (rad) as the cycle's swing of it (its `sin`, the left's sign), for the arm on its side
  *  to swing against: the cycle swings a thigh `stride` either way, and an arm no further than it swings it (a carried
  *  bow's swing is tuned to that: further, its arrow swept into the coat's hem) */
 const armSwing = (forward: number, stride: number): number => Math.max(-1, Math.min(1, forward / stride));
+/** An arm's share of its swing, `lag` (rad) after its thigh by its run's chain; `otherwise` as far as he doesn't run
+ *  by one. */
+function swungLate(chain: ArmSway | undefined, run: number, lag: number, otherwise: number): number {
+  return chain ? otherwise + (chain.late(lag) - otherwise) * run : otherwise;
+}
 /** A runner's arm (Hinrichs 1987, and the lab's `form`): swung from the shoulder this far either way (rad) about a
  *  middle this far back, bent at the elbow near a right angle, more as it comes forward (the hand rising to the chest)
  *  and less as it goes back past the hip; and the thighs' swing apart at a run that swings it all the way (rad: by a
@@ -189,7 +205,9 @@ export const TRUNK = tunable('trunk', {
 export const runShareOf = (amt: number): number => (IK_ON ? Math.min(1, Math.max(0, (amt - 0.45) / 0.35)) : 0);
 /** What the walk cycle swung each arm by this frame: each forearm's turn back from the middle of its swing (rad, the
  *  shoulder's and the elbow's together), for a model holding what a hand carries steady against it. */
-export interface ArmSwings { forearmL: number; forearmR: number }
+export interface ArmSwings { forearmL: number; forearmR: number;
+  /** the right arm's swing back by its run's form (-1 to 1) */
+  backR?: number }
 /** how fast an arm's share of its swing may change (1/s): a run's own goes at 10 at the most */
 const SWINGS_AT = 14;
 const swungLast = new WeakMap<Joints, number[]>();
@@ -212,15 +230,23 @@ export function walkCycle(j: Joints, cyclePhase: number, amt: number, o: WalkOpt
   const sL = Math.sin(phaseL) * dir, cL = Math.cos(phaseL), sR = Math.sin(phaseR) * dir, cR = Math.cos(phaseR);
   // (each arm against its own thigh as the legs were last placed, by the thighs' swing apart: crouched, both point
   // forward, and that held both arms back)
-  const run = IK_ON && o.run ? runShareOf(amt) : 0;
+  const run = IK_ON && o.run ? (o.form ? legs?.running : undefined) ?? runShareOf(amt) : 0;
+  const armsRun = o.ownArms ? (IK_ON && o.run ? runShareOf(amt) : 0) : run;
   const thighL = legs?.thighForward?.(0), thighR = legs?.thighForward?.(1);
-  const thighs = stride + (RUN_THIGHS - stride) * run;
+  const thighs = stride + (RUN_THIGHS - stride) * armsRun;
   // (setting off, thrown further than the first short steps would swing them, and bent only as they're thrown: both
   // elbows bent at once, both forearms came up together before his first step)
   const setsOff = IK_ON && o.run ? o.setsOff ?? 0 : 0;
   const apart = thighL === undefined || thighR === undefined ? undefined
     : armSwing((thighL - thighR) / 2, thighs * (1 - 0.45 * setsOff));
-  let armSL = apart ?? sL, armSR = apart ?? sR;
+  // (by a run's form the arms are swung by the legs as pendulums are, each joint after the one above it)
+  const form = run > 0 ? o.form : undefined;
+  const armForm = o.ownArms ? undefined : form;
+  const pendulum = o.form && !o.ownArms && apart !== undefined ? armSwayOf(j) : undefined;
+  const swings = armForm ? Math.max(amt, JOG_SWINGS * run) : amt;
+  if (pendulum && form) pendulum.follow(phase, (thighL! - thighR!) / 2 / thighs); else pendulum?.rest(phase, apart!);
+  const chain = form && pendulum;
+  let armSL = swungLate(chain, run, 0, apart ?? sL), armSR = swungLate(chain, run, 0, apart ?? sR);
   let forearmLate = [Math.sin(phaseL - RUN_FOREARM_LAG) * dir, Math.sin(phaseR - RUN_FOREARM_LAG) * dir];
   if (o.steadies) [armSL, armSR, ...forearmLate] = steadySwing(j, o.steadies, [armSL, armSR, ...forearmLate]);
   j.thighL.rotation.x += -sL * stride * amt;
@@ -232,36 +258,46 @@ export function walkCycle(j: Joints, cyclePhase: number, amt: number, o: WalkOpt
   // the arms: a walk's hang nearly straight and swing from the shoulder; a run's pump, bent near a right angle, as far
   // as what each carries lets it (a loaded arm the model poses itself). +x swings an arm back; armSL is the left's
   // share of its swing back, -armSR the right's
-  const armRun = Math.max(run, setsOff * Math.min(1, 0.45 + Math.abs(apart ?? 1))), armAmt = Math.max(amt, 0.8 * setsOff);
+  const armRun = Math.max(armsRun, setsOff * Math.min(1, 0.45 + Math.abs(apart ?? 1))), armAmt = Math.max(amt, 0.8 * setsOff);
   const pumpL = (o.pumpL ?? o.pump ?? 1) * armRun, pumpR = (o.pump ?? 1) * armRun;
-  const thrown = RUN_ARM + DRIVE_ARM * (o.drive ?? 0), backBy = RUN_ARM_BACK + DRIVE_BACK * (o.drive ?? 0);
   // (what an arm doesn't pump of a runner's it swings as at a walk: a carried bow follows its arm's walking swing)
+  const thrown = armForm?.arm ?? RUN_ARM + DRIVE_ARM * (o.drive ?? 0), backBy = armForm?.armBack ?? RUN_ARM_BACK + DRIVE_BACK * (o.drive ?? 0);
+  const thrownAt = armForm ? swings : armAmt, bent = armForm ? Math.max(amt, JOG_BENT * run) : armAmt;
   const swingL = armL * (1 - pumpL) + thrown * pumpL, swingR = arm * (1 - pumpR) + thrown * pumpR;
-  j.shoulderL.rotation.x += (armSL * swingL + backBy * pumpL) * armAmt;
-  j.shoulderR.rotation.x += (-armSR * swingR + backBy * pumpR) * armAmt;
+  j.shoulderL.rotation.x += armSL * (swingL - thrown * pumpL) * armAmt + (armSL * thrown + backBy) * pumpL * thrownAt;
+  j.shoulderR.rotation.x += -armSR * (swingR - thrown * pumpR) * armAmt + (-armSR * thrown + backBy) * pumpR * thrownAt;
   // (and in a little towards the middle as it comes forward, out as it goes back)
-  j.shoulderL.rotation.z += 0.08 * armSL * pumpL * amt;
-  j.shoulderR.rotation.z += 0.08 * armSR * pumpR * amt;
+  const armOut = armForm?.armOut ?? 0;
+  j.shoulderL.rotation.z += (0.08 * armSL + armOut) * pumpL * swings;
+  j.shoulderR.rotation.z += (0.08 * armSR - armOut) * pumpR * swings;
+  if (armForm) {
+    j.shoulderL.rotation.y -= armForm.armIn * (1 - armSL) / 2 * pumpL * swings;
+    j.shoulderR.rotation.y += armForm.armIn * (1 + armSR) / 2 * pumpR * swings;
+  }
   const bendL = o.elbowSwingL ?? o.elbowSwing ?? 1, bendR = o.elbowSwing ?? 1;
   const walkElbowL = 0.25 + Math.max(0, -armSL) * 0.4 * bendL, walkElbowR = 0.25 + Math.max(0, armSR) * 0.4 * bendR;
   // (the forearm a little late, by the cycle's own phase: the thighs' swing apart has none)
-  const lateL = armRun ? forearmLate[0] : armSL;
-  const lateR = armRun ? forearmLate[1] : armSR;
-  const runElbowL = RUN_ELBOW - RUN_ELBOW_SWING * lateL, runElbowR = RUN_ELBOW + RUN_ELBOW_SWING * lateR;
-  j.elbowL.rotation.x += -(walkElbowL + (runElbowL - walkElbowL) * pumpL) * armAmt;
-  j.elbowR.rotation.x += -(walkElbowR + (runElbowR - walkElbowR) * pumpR) * armAmt;
+  const lateL = armForm ? swungLate(chain, run, armForm.elbowLag, armSL) : armRun ? forearmLate[0] : armSL;
+  const lateR = armForm ? swungLate(chain, run, armForm.elbowLag, armSR) : armRun ? forearmLate[1] : armSR;
+  const elbow = armForm?.elbow ?? RUN_ELBOW, elbowSwing = armForm?.elbowSwing ?? RUN_ELBOW_SWING;
+  const runElbowL = elbow - elbowSwing * lateL, runElbowR = elbow + elbowSwing * lateR;
+  j.elbowL.rotation.x += -(walkElbowL * (1 - pumpL) * armAmt + runElbowL * pumpL * bent);
+  j.elbowR.rotation.x += -(walkElbowR * (1 - pumpR) * armAmt + runElbowR * pumpR * bent);
   // (and a pumping arm's free hand flops on its wrist after it, back as the arm comes forward and forward as it goes
   // back; a loaded one's the model holds)
-  const forearmSwing = (RUN_ARM + RUN_ELBOW_SWING) * RUN_HAND_LOOSE * amt;
-  const flopL = (Math.sin(phaseL - RUN_HAND_LAG) - Math.sin(phaseL)) * dir;
-  const flopR = (Math.sin(phaseR - RUN_HAND_LAG) - Math.sin(phaseR)) * dir;
-  j.handL.rotation.x += flopL * forearmSwing * pumpL * (o.looseL ?? 1);
-  j.handR.rotation.x += -flopR * forearmSwing * pumpR * (o.looseR ?? 1);
+  // (by its form: the hand trails the forearm by what it's late, as far as a loose wrist lets it)
+  const forearmSwing = (armForm ? armForm.handFlop / (2 * Math.sin((armForm.handLag - armForm.elbowLag) / 2))
+    : (RUN_ARM + RUN_ELBOW_SWING) * RUN_HAND_LOOSE) * swings;
+  const flopL = armForm ? swungLate(chain, run, armForm.handLag, lateL) - lateL : (Math.sin(phaseL - RUN_HAND_LAG) - Math.sin(phaseL)) * dir;
+  const flopR = armForm ? swungLate(chain, run, armForm.handLag, lateR) - lateR : (Math.sin(phaseR - RUN_HAND_LAG) - Math.sin(phaseR)) * dir;
+  const droop = (armForm?.handDroop ?? 0) * swings;
+  j.handL.rotation.x += (flopL * forearmSwing + droop) * pumpL * (o.looseL ?? 1);
+  j.handR.rotation.x += (-flopR * forearmSwing + droop) * pumpR * (o.looseR ?? 1);
   // a walk is highest as the legs pass (the body vaulting over a straight leg); a run is lowest there (the leg
   // compressing under it) and highest in flight, smoothly at both (by |cos| its top came to a point in the air), and
   // further: a runner's hips rise and fall 6 cm a step (at half a walk's, 4)
-  const walkBob = Math.abs(c) - 0.6, runBob = -0.5 * RUN_BOB * Math.cos(2 * phase);
-  j.body.position.y += (walkBob + (runBob - walkBob) * run) * bob * amt;
+  const walkBob = Math.abs(c) - 0.6, runBob = -0.5 * (form ? form.rise / bob : RUN_BOB) * Math.cos(2 * phase);
+  j.body.position.y += (walkBob + (runBob - walkBob) * run) * bob * (form ? Math.max(amt, JOG_RISES * run) : amt);
   // the body's weight goes over the foot it stands on (the right at phase 0, the left at π, as `LegIK` times its
   // steps), along the pelvis's own side as the gait turns it (a strafe's hips turned to the way it goes), so the two
   // legs read apart from behind and in front; at a walk too (by a run's alone, a walk carried the body straight on
@@ -274,13 +310,25 @@ export function walkCycle(j: Joints, cyclePhase: number, amt: number, o: WalkOpt
   j.body.position.z += -sway * Math.sin(hipsTurn);
   // (the left leg reaches out as `s` rises: its hip comes forward, a turn to the right, and the shoulders turn to the
   // left; at phase 0 the left is in the air, its side of the pelvis the lower)
-  const pelvis = pelvisWalk + (pelvisRun - pelvisWalk) * runs;
-  const shoulders = shouldersWalk + (shouldersRun - shouldersWalk) * runs;
+  const pelvis = pelvisWalk + ((form?.hips ?? pelvisRun) - pelvisWalk) * runs;
+  // (a model's own turn of them, `counter` times a runner's, or his form's where that is further: never one on the other)
+  const shouldersAt = Math.max(form?.shoulders ?? 0, shouldersRun * (o.counter ?? 1));
+  const shoulders = shouldersWalk + (shouldersAt - shouldersWalk) * runs;
   const turn = -s * pelvis * amt;
   j.hips.rotation.y += turn;
-  j.chest.rotation.y += s * (pelvis + shoulders * (1 + ((o.counter ?? 1) - 1) * runs)) * amt;
+  const waist = (form?.waist ?? 0) * runs;
+  if (waist) j.spine.rotation.y += s * (pelvis + shoulders) * amt * waist;
+  j.chest.rotation.y += s * (pelvis + shoulders) * amt * (1 - waist);
   j.hips.rotation.z += -c * drop * amt;
   j.spine.rotation.z += c * drop * dropHeld * amt;
+  // (and at a run the neck and the head turn back what the shoulders turn, and level what tilts: he looks where he
+  // runs. Riding on the chest, the head went 13 degrees from side to side a stride)
+  if (form) {
+    const held = form.headHeld * runs * amt;
+    j.neck.rotation.y -= 0.55 * held * s * shoulders;
+    j.head.rotation.y -= 0.45 * held * s * shoulders;
+    j.neck.rotation.z += held * c * drop * (1 - dropHeld);
+  }
   // (both about the hip it stands on, as a body's pelvis turns and drops over its stance hip: about its middle, that
   // hip went back or forward and up, and the leg under it, at the edge of its reach as a run turned round, fell short
   // of its planted foot: dragged 12% more often over the gait's scenarios. The right hip at phase 0, the left at π,
@@ -290,10 +338,10 @@ export function walkCycle(j: Joints, cyclePhase: number, amt: number, o: WalkOpt
   j.body.position.x += stanceX * turn * Math.sin(hipsTurn);
   j.body.position.z += stanceX * turn * Math.cos(hipsTurn);
   j.body.position.y -= halfHips * drop * Math.abs(c) * amt;
-  return {
-    forearmL: (armSL * swingL + RUN_ELBOW_SWING * lateL * pumpL) * amt,
-    forearmR: (-armSR * swingR - RUN_ELBOW_SWING * lateR * pumpR) * amt,
-  };
+  const forearmL = (armSL * swingL + elbowSwing * lateL * pumpL) * amt;
+  const forearmR = (-armSR * swingR - elbowSwing * lateR * pumpR) * amt;
+  if (!armForm) return { forearmL, forearmR };
+  return { forearmL, forearmR, backR: -armSR * run * amt };
 }
 
 /** Breathing + subtle sway while standing. */
@@ -664,15 +712,21 @@ export function groundFeet(j: Joints, footH: number): void {
       // the target in the hip's parent (hips) space: the same spot, raised to the floor
       _a.y = floor + footH;
       root.localToWorld(_a); thigh.parent!.worldToLocal(_a);
-      _hip.copy(thigh.position);
       const L1 = j.P.thighL, L2 = j.P.shinL;
-      const dy = _a.y - _hip.y, dz = _a.z - _hip.z, d = Math.min(Math.hypot(dy, dz), L1 + L2 - 1e-4);
-      // knee bend from the triangle, then the thigh pitched so the ankle lands on the target (the knee
-      // forward); the thigh's own roll and yaw stay as posed
-      const bend = Math.PI - Math.acos(Math.min(1, Math.max(-1, (L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2))));
-      const toT = Math.atan2(dz, -dy), inner = Math.asin(Math.min(1, L2 * Math.sin(bend) / Math.max(d, 1e-4)));
-      thigh.rotation.x = -(toT + inner);
-      knee.rotation.x = bend;
+      if ((root.userData.legs as LegIK | undefined)?.runner) {
+        // (a runner's leg out to his side reaches it there, its knee the way it was: pitched alone, as below, it left
+        // out how far aside his foot stood, and a lift of 3 mm slid the foot he strafed over 11 cm in a frame)
+        reachArm(thigh, knee, L1, L2, _a, _hip.set(0, 0, 1).applyQuaternion(thigh.quaternion), -1);
+      } else {
+        _hip.copy(thigh.position);
+        const dy = _a.y - _hip.y, dz = _a.z - _hip.z, d = Math.min(Math.hypot(dy, dz), L1 + L2 - 1e-4);
+        // knee bend from the triangle, then the thigh pitched so the ankle lands on the target (the knee
+        // forward); the thigh's own roll and yaw stay as posed
+        const bend = Math.PI - Math.acos(Math.min(1, Math.max(-1, (L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2))));
+        const toT = Math.atan2(dz, -dy), inner = Math.asin(Math.min(1, L2 * Math.sin(bend) / Math.max(d, 1e-4)));
+        thigh.rotation.x = -(toT + inner);
+        knee.rotation.x = bend;
+      }
       root.updateMatrixWorld(true);
     }
     // a foot within a few cm of the floor lies flat on it, turned the way it points (levelled by cancelling the knee's

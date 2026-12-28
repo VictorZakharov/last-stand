@@ -69,6 +69,14 @@ export const SETUP_OPTIONS = {
   },
 };
 
+/** the shield he carries, for the runs' commands (`lab stride`, `lab strides`) */
+export const SHIELD_OPTION = {
+  kind: 'choice',
+  choices: ['Shield', 'Buckler'],
+  usage: 'Shield|Buckler',
+  help: 'the shield the warrior carries (the full-size one by default)',
+};
+
 /** the options every command running on a page takes */
 export const COMMON_OPTIONS = {
   ab: {

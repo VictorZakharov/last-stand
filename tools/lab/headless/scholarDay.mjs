@@ -6,6 +6,7 @@ import { gameHost } from './host.mjs';
 import { startEngine } from './engine.mjs';
 import { BeatJumps, FeetWatch, LegTrail } from './legTrail.mjs';
 import { FRAME_S, seatFolk, stageRoom } from './stage.mjs';
+import { seededRandom } from '../node/seededRandom.mjs';
 
 /** where the hero stands, off the door and clear of his ways (room m) */
 const AWAY = [1.6, 2.5];
@@ -55,10 +56,12 @@ async function hisLibrary(tunes, day) {
   // (before he's built: some of what's tuned is read once, as his legs' solver is)
   await host.load('/src/world/scholarRounds.ts');
   for (const [path, numbers] of Object.entries(tunes)) globalThis.__tune(path, numbers);
-  for (let drawn = 0; drawn < day; drawn++) Math.random();
   const { room, G, api } = await stageRoom(host.load, 'library');
   const { placeLife } = await host.load('/src/net/placeLife.ts');
   placeLife.enter('library');
+  // (from the numbers' start, whatever the modules drew as they loaded: an import more, and he had another day)
+  seededRandom();
+  for (let drawn = 0; drawn < day; drawn++) Math.random();
   await seatFolk(host, room);
   G.player.place(room.group.localToWorld(new api.Vec3(AWAY[0], 0, AWAY[1])), Math.PI);
   const step = () => {

@@ -1,5 +1,6 @@
 // `stops`, which a command's work calls by name on the page (side.command: page/commands/AGENTS.md).
-import { setTunes, type Lab, type Report } from '../lab';
+import type { Lab, Report } from '../lab';
+import { setTunes } from '../tunes';
 import type { StopsOptions } from '../stops';
 
 /**
@@ -11,5 +12,5 @@ export async function stops(lab: Lab, command: StopsOptions & { tune?: Record<st
   setTunes(command.tune ?? {});
   const { stops: stopsRound } = await import('../stops');
   const report = await stopsRound(lab, command);
-  return { text: report.lines.join('\n'), problems: [] };
+  return { text: report.lines.join('\n'), problems: report.problems };
 }

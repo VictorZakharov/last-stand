@@ -157,6 +157,10 @@ export class SitMotion {
   private readonly fists = { L: new Map<Node, Quat>(), R: new Map<Node, Quat>() };
   private shown: Node[] = [];
   private homes: { node: Node; at: Vec3; turn: Quat }[] = [];
+  /** each hand's bend at the wrist onto a shield's grip (`models/shieldGrip.ts`), none for what else it holds: the motions
+   *  were made with that hand straight on from its forearm, and turned with it, the shield turned 14° in a frame */
+  private readonly bent = { L: new Quat(), R: new Quat() };
+  private readonly holdsShield = { L: false, R: false };
   /** the hands' bones as his model left them, under the ease */
   private readonly eased = new Map<Node, Quat>();
   private frame = 0;
@@ -182,12 +186,18 @@ export class SitMotion {
       hands[side].vis.traverse((bone) => { this.began.set(bone, bone.quaternion.clone()); });
       Object.assign(this.swung[side], { frame: 0, was: 0, now: 0, most: 0 });
       this.fists[side].clear();
+      this.holdsShield[side] = false;
       hands[side].vis.traverse((bone) => { this.fists[side].set(bone, bone.quaternion.clone()); });
     }
     this.pieces = held.flatMap(({ node, left, belt }) => {
       const baked = motion.pieces[node.name === 'shield' || (left && held.length > 1) ? 'offhand' : 'weapon'];
       if (!baked) return [];
-      const inHand = within(undone(rigidOf(hands[left ? 'L' : 'R'].vis, _parent)), rigidOf(node, _want), rigid());
+      const { vis } = hands[left ? 'L' : 'R'];
+      if (node.name === 'shield') {
+        this.bent[left ? 'L' : 'R'].copy(vis.quaternion);
+        this.holdsShield[left ? 'L' : 'R'] = true;
+      }
+      const inHand = within(undone(rigidOf(vis, _parent)), rigidOf(node, _want), rigid());
       const drawn: Piece['drawn'] = [];
       node.traverseVisible((part) => {
         drawn.push({ node: part, at: part.position.clone(), turn: part.quaternion.clone() });
@@ -365,6 +375,7 @@ export class SitMotion {
       const now = readTrack(arms[side], 12, this.frame, _values);
       joints.forEach((joint, k) => { joint.quaternion.fromArray(now, k * 4).normalize(); });
       joints[2].quaternion.multiply(_q.copy(hands[side].vis.quaternion).invert());
+      if (this.holdsShield[side]) this.bendOnto(joints[2], hands[side].vis, side, closed);
       for (const joint of joints) this.easeIn(joint, eased);
       if (eased < 1 && this.pair) {
         const away = PAIR_ENTRY.out * Math.sin(Math.PI * eased);
@@ -375,6 +386,14 @@ export class SitMotion {
       if (drunk > 0) joints.forEach((joint, k) => { joint.quaternion.slerp(this.drink.arm[k], drunk); });
     }
     this.opened.clear();
+  }
+
+  /** The hand `drawn` on `wrist` bent onto the shield's grip as far as it's `closed`, no further than a wrist goes. */
+  private bendOnto(wrist: Node, drawn: Node, side: 'L' | 'R', closed: number): void {
+    const bend = new Quat().slerp(this.bent[side], closed);
+    const onForearm = wrist.quaternion.clone().multiply(bend).multiply(drawn.quaternion);
+    clampWrist(onForearm.clone(), side === 'L', onForearm);
+    wrist.quaternion.copy(onForearm.multiply(_q.copy(drawn.quaternion).invert())).normalize();
   }
 
   /** How far each elbow is swung to ease his shoulder, and was as this frame began (degrees). */

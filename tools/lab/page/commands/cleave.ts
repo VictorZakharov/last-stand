@@ -1,4 +1,5 @@
-import { setTunes, type Lab } from '../lab';
+import type { Lab } from '../lab';
+import { setTunes } from '../tunes';
 import type { Take } from '../cleaveShowcase';
 
 /** `lab cleave` in the page: the tunables set, then the take. */

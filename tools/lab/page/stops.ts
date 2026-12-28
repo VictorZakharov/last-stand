@@ -11,6 +11,7 @@ import type { Lab } from './lab';
 import type { LegIK } from '../../../src/entities/models/ik';
 import { ARENA } from '../../../src/data/balance';
 import { groundHeight } from '../../../src/world/ground';
+import { tapsRunning } from './stopTaps';
 
 /** One stop: its name in a report, where the run starts, the keys held and for how many frames, and the point a
  *  drawn one aims at: drawn as it runs, or only from the moment the keys are let go (stopping to shoot). */
@@ -143,9 +144,10 @@ export interface StopsOptions {
   only?: string;
 }
 
-/** What `lab stops` found: its lines. */
+/** What `lab stops` found: its lines, and what no stop may do. */
 export interface StopsReport {
   lines: string[];
+  problems: string[];
 }
 
 /** A step of a foot that landed once the keys were let go: frames from then, where its ankle left and landed, the
@@ -160,6 +162,8 @@ interface StopStep {
   bodyLevel: number;
   /** the level it stood on before it left (NaN: in the air as the keys were let go) */
   fromLevel: number;
+  /** how far the foot turned over the step (rad) */
+  turned: number;
 }
 
 /** What one stop found (frames counted from the keys let go). */
@@ -235,6 +239,7 @@ class StopWatch {
   private leftFrom = [new Vec3(), new Vec3()];
   private leftLevel = [NaN, NaN];
   private levelWas: number[];
+  private yawWas: number[];
   private anklesWere: Vec3[];
   private furthest = [-Infinity, -Infinity];
   private landed = false;
@@ -248,6 +253,7 @@ class StopWatch {
     const way = speed > 1e-3 ? new Vec2(velocity.x / speed, velocity.z / speed) : new Vec2(0, 1);
     this.wasDown = legs.feet.map((foot) => foot.state === 'plant');
     this.levelWas = legs.feet.map((foot) => foot.P.y);
+    this.yawWas = legs.feet.map((foot) => foot.yaw);
     this.anklesWere = this.ankles();
     this.result = {
       run,
@@ -340,11 +346,16 @@ class StopWatch {
       const leftOnce = this.leftAt[side] >= 0;
       const from = leftOnce ? this.leftFrom[side].clone() : this.anklesWere[side].clone();
       const step = { foot: side, left: this.leftAt[side], landed: frame, from, to: ankles[side].clone() };
-      result.steps.push({ ...step, level: foot.P.y, bodyLevel, fromLevel: leftOnce ? this.leftLevel[side] : NaN });
+      const turn = foot.yaw - this.yawWas[side];
+      const turned = Math.atan2(Math.sin(turn), Math.cos(turn));
+      const fromLevel = leftOnce ? this.leftLevel[side] : NaN;
+      result.steps.push({ ...step, level: foot.P.y, bodyLevel, fromLevel, turned });
       result.settledAt = frame;
     }
     this.wasDown[side] = down;
     if (down) this.levelWas[side] = foot.P.y;
+    // (the way it last stood: in the air its yaw is its landing's)
+    if (down) this.yawWas[side] = foot.yaw;
   }
 
   /** The stop as it ended. */
@@ -429,7 +440,8 @@ function describeStop(result: StopResult, seconds: number, trace: boolean): stri
     const left = step.left < 0 ? 'in the air as let go' : `left at ${step.left}`;
     const time = step.left < 0 ? '' : ` (${((step.landed - step.left) * seconds).toFixed(2)} s)`;
     const where = `from ${fromRest(step.from)} to ${fromRest(step.to)} cm from where the body rested`;
-    const went = `${cm(length)} cm, ${cm(along)} along the way`;
+    const turned = `turned ${(step.turned * 180 / Math.PI).toFixed(0)}°`;
+    const went = `${cm(length)} cm, ${cm(along)} along the way, ${turned}`;
     lines.push(`      ${SIDES[step.foot]} ${left}, landed at ${step.landed}${time}: ${went}, ${where}${level}`);
   }
   const back = feetDrawnBack(result).map((side) => `${SIDES[side]} ${cm(result.drawnBack[side])} cm`);
@@ -474,6 +486,7 @@ const STOP_FAULTS = {
   endsOffLevel: (result: StopResult) => result.endsOffLevel[0] || result.endsOffLevel[1],
   bothUp: (result: StopResult) => result.bothUpMost > FLIGHT_ON,
   relevel: (result: StopResult) => stepsOntoAnotherLevel(result).length > 0,
+  taps: (result: StopResult) => tapsRunning(stepsWhenStill(result)) > 1,
 };
 
 /** The stops whose feet were both up once one had landed, but only as long as a run's flight going on into the stop
@@ -515,6 +528,8 @@ function describeScenario(scenario: StopScenario, results: StopResult[], seconds
   lines.push(`  once still, a foot on another level than the body's: ${countOf(results, STOP_FAULTS.offLevel)};`
     + ` ending so: ${countOf(results, STOP_FAULTS.endsOffLevel)}`);
   lines.push(`  once still, a foot stepped from one level onto another: ${countOf(results, STOP_FAULTS.relevel)}`);
+  const taps = countOf(results, STOP_FAULTS.taps);
+  lines.push(`  once still, a foot tapping, put down where it stood twice running or more: ${taps}`);
   const hops = countOf(results, STOP_FAULTS.bothUp);
   lines.push(`  both feet up once one had landed, more than ${FLIGHT_ON} frames running: ${hops};`
     + ` up to ${FLIGHT_ON}, a run's flight going on: ${flightsOn(results)}`);
@@ -534,6 +549,7 @@ export async function stops(lab: Lab, options: StopsOptions): Promise<StopsRepor
   const asked = options.scenarios?.length ? options.scenarios : STOP_SCENARIOS;
   const seconds = window.__labClock.frame / 1000;
   const lines: string[] = [];
+  const problems: string[] = [];
   for (const scenario of SCENARIOS.filter((candidate) => asked.includes(candidate.name))) {
     const results: StopResult[] = [];
     const laid = options.every ? everyFrame(scenario.runs) : scenario.runs;
@@ -541,8 +557,12 @@ export async function stops(lab: Lab, options: StopsOptions): Promise<StopsRepor
     if (!runs.length) continue;
     for (const run of runs) results.push(await runStop(lab, run));
     lines.push(...describeScenario(scenario, results, seconds, options));
+    if (results.some(STOP_FAULTS.taps)) {
+      const taps = countOf(results, STOP_FAULTS.taps);
+      problems.push(`stops: ${scenario.what}: once still, a foot tapping where it stood: ${taps}`);
+    }
   }
   lines.push('a person: stops in a step or two as the body slows, the last foot landing under it or beside the other on'
     + ' the ground it stands on; once still, nothing moves');
-  return { lines };
+  return { lines, problems };
 }

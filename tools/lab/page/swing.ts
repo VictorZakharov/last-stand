@@ -16,7 +16,8 @@
 // its plane turns about. `all` steps every swing the hero's weapons are swung with as he holds them, each turned as
 // the game turns it, so a check reads them all.
 import { Maths, Vec3 } from './sceneApi.ts';
-import { basesHeld, type Lab, type Fixture, type Report } from './lab';
+import type { Lab, Fixture, Report } from './lab';
+import { basesHeld } from './gearHeld';
 import { armsLens } from './inFrame';
 import { triple } from './keyed';
 import { seenAlong, weaponSpan } from './cuts';

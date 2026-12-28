@@ -1,5 +1,6 @@
 // `ui`, which a command's work calls by name on the page (side.command: page/commands/AGENTS.md).
-import { setTunes, type Armour, type Lab, type Report } from '../lab';
+import type { Armour, Lab, Report } from '../lab';
+import { setTunes } from '../tunes';
 import type { UiOptions } from '../ui';
 
 /** What `lab ui` sets before a state: the game's tunable values, and the armour the hero wears (`--wear`). */

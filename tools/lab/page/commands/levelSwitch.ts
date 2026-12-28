@@ -1,5 +1,6 @@
 // The page entry point for `lab levelswitch`.
-import { setTunes, type Lab, type Report } from '../lab';
+import type { Lab, Report } from '../lab';
+import { setTunes } from '../tunes';
 import type { LevelSwitchOptions } from '../levelSwitch';
 
 /** A quality level and a Resolution switched in play, each frame's draws left out counted till it draws whole. */

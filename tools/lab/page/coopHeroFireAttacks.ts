@@ -7,7 +7,7 @@ import { Vec3 } from './sceneApi.ts';
 import { G } from '../../../src/state';
 import { on } from '../../../src/events';
 import { weaponStyle } from '../../../src/loot/loadout';
-import { basesHeld } from './lab';
+import { basesHeld } from './gearHeld';
 import type { Gear, HeldStyle, WeaponStyle } from '../../../src/types';
 import type { Player } from '../../../src/entities/player';
 import type { Enemy } from '../../../src/entities/enemy';

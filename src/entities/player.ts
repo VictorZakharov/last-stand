@@ -2406,7 +2406,8 @@ export class Player {
     // 23 frames, and the foot behind stayed planted as the body sped away from it, 75 cm behind the hips)
     const leg = legLength(this.model);
     const goalSpeed = this.dash ? 0 : Math.hypot(this.goal.x, this.goal.z);
-    const cadence = Math.max(gs * gaitRate(gs, leg), goalSpeed * gaitRate(goalSpeed, leg));
+    const change = legs?.runner;
+    const cadence = Math.max(gs * gaitRate(gs, leg, change), goalSpeed * gaitRate(goalSpeed, leg, change));
     this.phase = this.cycleOn(dt * cadence * pace, backwards ? -1 : 1);
     let action: ActionState | null = null;
     const d = this.dash, dashed: ActionState | null = d ? { name: d.anim ?? 'charge', t: Math.min(1, d.t / (d.dur + d.hold)) } : null;
@@ -2571,10 +2572,11 @@ export class Player {
    *  partner's at his chair, whose place goes round it at no speed: `PosedCopy.pose` tells his mirror's.) */
   private tellLegs(): void {
     const legs = this.model.joints?.root.userData.legs as LegIK | undefined;
+    // (leaning into a curve, but not through his own eyes)
     if (this.local && !this.dash && this.steered) {
       if (this.model.joints) this.model.joints.root.userData.headed = this.goal;
-      legs?.intend(this.turnsBack() ? NO_WAY : this.goal, this.facesWay, this.footing);
-    } else if (this.chair.at) legs?.intend(this.goal, this.facesWay);
+      legs?.intend(this.turnsBack() ? NO_WAY : this.goal, this.facesWay, this.footing, !this.eyes);
+    } else if (this.chair.at) legs?.intend(this.goal, this.facesWay, undefined, !this.eyes);
   }
 
   /** standing still with nothing cast, aimed or held on an aim, and no cutscene posing him: free to glance round
