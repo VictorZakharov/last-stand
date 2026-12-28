@@ -81,6 +81,7 @@ export class DamageMeter {
   private fade = 0;
   private dim = 1;
   private wasIn = false;
+  private painted = false;
 
   /** `inArea`: whether he's where the readout shows; it fades as he crosses, and counts afresh as he comes back. */
   constructor(
@@ -89,7 +90,6 @@ export class DamageMeter {
     private readonly inArea: () => boolean = () => true,
   ) {
     this.label = anchorLabel(ORDER.bar, () => (this.fade > 0 ? getPos() : null), false, true, true);
-    this.paint();
   }
 
   /** The label it paints (tools/lab reads it against the screen). */
@@ -112,6 +112,8 @@ export class DamageMeter {
     this.updated = G.time;
     const inArea = this.inArea();
     if (inArea && !this.wasIn) this.reset();
+    // A hall choice restores the yard's dummies. Their labels have no pixels outside the yard.
+    if (inArea && !this.painted) this.paint();
     this.wasIn = inArea;
     this.fade = Math.max(0, Math.min(1, this.fade + (inArea ? dt : -dt) / METER_FADE.time));
     const target = this.hits > 0 && G.time - this.last > BURST_GAP ? 0.55 : 1, gap = target - this.dim;
@@ -134,6 +136,7 @@ export class DamageMeter {
 
   /** The readout as it stands: the name, and with hits counted the DPS and the burst's total under it. */
   private paint(): void {
+    this.painted = true;
     if (this.hits === 0) {
       const name = measure(this.name, NAME);
       const w = name.w + PAD * 2, h = name.h + PAD * 2;

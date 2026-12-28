@@ -4,7 +4,6 @@ import { Panel } from './kit/panel';
 import { pressable, standIn } from './kit/press';
 import type { PanelLook } from '../engine/ui';
 import type { TextStyle } from './overlay/paint';
-import { classNameKept } from './domCache';
 import { HUD_INSET } from './hudLook';
 
 /** the overlays' text: `11px/1.35` monospaced, pale green */
@@ -22,18 +21,11 @@ export const FRAME_LOOK: PanelLook = {
   ...HUD_INSET, border: FRAME_LINE,
 };
 
-let accentFor = '';
-let accentNow = '#e2c07e';
-/** The page's accent now (`--accent`: a class sets its own), read again only as the body's classes change. Not as
- *  the root's style changes: it holds the scales alone (ui/scale.ts), new every frame of a window's drag, and each
- *  read styled the whole page again in the middle of the kit's frame, 30 ms of a village's on the lent 3060 (#1236). */
+let accentNow: string | undefined;
+/** The theme defines --accent once on :root (_base.scss). Hero colours are separate.
+ *  Asking for computed style after a hall switch flushes layout for the whole page. */
 export function accent(): string {
-  const key = classNameKept(document.body);
-  if (key !== accentFor) {
-    accentFor = key;
-    accentNow = getComputedStyle(document.body).getPropertyValue('--accent').trim() || accentNow;
-  }
-  return accentNow;
+  return accentNow ??= getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#e2c07e';
 }
 
 /** `colour` (`#rgb` or `#rrggbb`) at `alpha`. */

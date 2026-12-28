@@ -77,6 +77,7 @@ export const warmStuck: typeof Spent.warmStuck = () => [];
 export const flight: typeof Wind.flight = shape;
 export const windLight: typeof Wind.windLight = () => glow as ReturnType<typeof Wind.windLight>;
 export const scatter: typeof Wind.scatter = skip;
+export const prepareScarecrow: typeof Scarecrow.prepareScarecrow = function* () { /* no geometry to build */ };
 export const scarecrowOutline: typeof Scarecrow.scarecrowOutline = () => shape;
 export const buildScarecrow: typeof Scarecrow.buildScarecrow = () => {
   const root = new Node(), head = new Node();

@@ -10,6 +10,8 @@ import { Panel, LAYERS, layer, onFrame } from './kit/panel';
 import { shownOnPage } from './kit/shownOnPage';
 import { svgArt } from './kit/svgArt';
 import { crestNow } from './crestBlow';
+import { G } from '../state';
+import { SHORT_OR_UPRIGHT } from './controlsSheet';
 import { scalesFor, uiScales } from './scale';
 
 /** how far the art's shadow reaches past what it's cast by (`drop-shadow(0 2px 6px ...)`: three deviations and the
@@ -172,7 +174,6 @@ export function drawCrest(): void {
   const picture = new Panel(room, { position: 'absolute' }, {}, 'ui');
   picture.show(false);
   const menu = document.getElementById('menu');
-  const heroes = document.getElementById('heroes');
   let placed = '';
   let wasBlowing: boolean | null = null;
   // (steady-state cache: avoids `getComputedStyle` / `checkVisibility` / `getBoundingClientRect` forcing a Blink
@@ -190,30 +191,46 @@ export function drawCrest(): void {
   onFrame(() => {
     if (!prepared) prepared = prepare();
     const state = crestNow().state;
+    // Reusing the two SVG layers still leaves the expensive composite shadow for the atlas flush.
+    // Hold the finished letters across hall visits, releasing their slot at the start of a run.
+    const canvas = art.querySelector('canvas');
+    picture.paintedUnshown(G.mode === 'menu' && !canvas);
     const blowing = state === 'blowing';
     if (blowing !== wasBlowing) {
       ghosts(art, !blowing);
       wasBlowing = blowing;
       steadyKey = '';
     }
-    if (blowing || state === 'gone' || !shownOnPage(art)) {
+    if (blowing || state === 'gone') {
       picture.show(false);
       steadyKey = '';
       return;
     }
-    const canvas = art.querySelector('canvas');
+    // The absolutely positioned crest is independent of the inventory on desktop.
+    // Preserve the settled picture across a hidden menu. Reading checkVisibility
+    // after the bag's writes forced a style pass over the whole page.
+    if (menu?.classList.contains('hidden') || (SHORT_OR_UPRIGHT() && !menu?.classList.contains('stowed'))
+      || document.body.hasAttribute('data-kit-screen') || document.body.classList.contains('gear-between')) {
+      picture.show(false);
+      return;
+    }
     if (canvas) {
       // (a gathered canvas may be replaced by a glow-in animation when removed: keep live for a moment after)
       liveFrames = 90;
     }
     const key = `${state}|${innerWidth}x${innerHeight}@${devicePixelRatio}|${uiScales.ui}|${crest!.className}|`
-      + `${menu?.className ?? ''}|${heroes?.className ?? ''}|${document.body.className}|`
-      + `${letters.metal.style.visibility}|${art.style.opacity}`;
+      + `${document.body.className}|${letters.metal.style.visibility}|${art.className}|${art.style.cssText}`;
     if (key !== steadyKey) {
       steadyKey = '';
       // (a `.blown` transition runs 1.2 s; any class change may start one)
       if (crest!.classList.contains('blown')) liveFrames = Math.max(liveFrames, 120);
     } else if (!canvas && liveFrames <= 0) {
+      picture.show(true);
+      return;
+    }
+    if (!shownOnPage(art)) {
+      picture.show(false);
+      steadyKey = '';
       return;
     }
     if (liveFrames > 0) liveFrames--;
@@ -221,10 +238,7 @@ export function drawCrest(): void {
     const hidden = opacity < 0.01 || !art.checkVisibility({ visibilityProperty: true });
     const shown = hidden ? null : shownOf(art, letters);
     picture.show(!!shown);
-    if (!shown) {
-      if (hidden) steadyKey = key;
-      return;
-    }
+    if (!shown) return;
     const zoom = uiScales.ui;
     const { box } = shown;
     const at = `${box.left},${box.top},${box.width},${box.height},${zoom},${opacity.toFixed(3)}`;

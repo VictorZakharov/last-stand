@@ -2,12 +2,31 @@
 
 Part of [`src/engine/AGENTS.md`](../../src/engine/AGENTS.md). Paths below are relative to `src/engine/` unless given from the repository root.
 
-- **Temporal antialiasing** (`QualityPreset.temporalAA`, `Bridge.draw`). High on WebGPU accumulates
-  reprojected samples before bloom. Both depth variants warm at boot. `rust.temporalAA=0` disables it
+- `draws.ts` checks the actual draw node of a merged slot (`drawnOn`). Its holder stays visible
+  even for a pooled rig under construction. Checking the holder sent the entire rig to WebGL2
+  during one frame on the Crypt road. Pieces with no view or shadow role need no retained records
+  until the view or their layers or casting change. The node stays available for explicit passes
+  such as outlines. Check the whole callback, including writes, with `lab lobbystart --crypt`.
+- **Repeated WebGL2 calls** (`src/engine/pkg/runtime/webglBindings.ts`). Bulwark's GLES backend sets the same mip range,
+  texture, sampler and vertex state across many material changes. The engine owns its context.
+  Cache only state written on that context, forget deleted objects and reset on context restoration.
+  A mip range follows its texture between slots. A sampler belongs to a slot. Attribute flags and
+  divisors belong to a vertex array. Leave uploads and draws alone.
+  `npm run lab -- rustcheck --only webglCalls --webgl2 --class mage --boot high --screen 1536x864@1.25`
+  counts calls below the cache, compares pixels after the same TAA history and times the engine
+  without counters in alternating pairs. The High village sent about 7,000 calls instead of 14,235.
+  Calls saved do not translate directly to CPU time saved. The Wasm boundary is still crossed.
+- **Temporal antialiasing** (`QualityPreset.temporalAA`, `Bridge.draw`). High on both backends accumulates
+  reprojected samples before bloom. WebGPU warms both depth variants. WebGL2 draws at 1x even when
+  High requests 4x. Reports use `drawnSceneSamples()` to read the engine's `scene_samples()`.
+  Keep `sceneSamples()` for setting up the next frame, where 0 requests a single sample.
+  `rust.temporalAA=0` disables TAA
   in a lab command that takes `--tune`. The camera given to gameplay and the grade's UI overlays stay
   unjittered. Test a camera cut with Bulwark's `lab temporal`, the selected preset with `lab rustcheck
   --only quality`, and an actual pan with `lab village --only grassSteadyWalkAbove`. Two history pairs
-  (RGBA16Float light with the frame's alpha, R16Float distance) cost 20 bytes per scene pixel. Velocity
+  cost 20 bytes per scene pixel with RGBA16Float light. WebGL2 packs log distance into RG8 in place of
+  R16Float and uses the scene's colour format (12 bytes total per pixel on RGBA8). Add `--webgl2`
+  to either game check for the fallback. High uses the same grass density on both backends. Velocity
   is camera-only. Moving geometry relies on neighbourhood clipping and rejection by depth and colour.
   A lab comparison that subtracts two renders of one frozen instant needs the same sample in both
   and no history of the object just hidden. `tools/lab/page/village.ts` lists these comparisons in

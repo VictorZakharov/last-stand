@@ -7,6 +7,7 @@
 // aside, and a draw with a stand-in not yet ready is left out (the thing shows a few frames late; nothing waits).
 // Only the engine's device, and only the pipelines of its scene (their labels): its post chain's and its maps' are
 // made as it boots and drawn with at once.
+import { delivery } from './pkg/runtime/delivery';
 import type { Mesh, Node } from './api/index.ts';
 import { afterItsFirst } from './compileOnce';
 import { keptPipeline } from './pipelinesKept';
@@ -15,13 +16,15 @@ import { frameShown } from './leftOutWatch';
 import { probeDepthOnly } from './depthProbe';
 import type { GpuSaid } from './looksPicked';
 import { fault, watchDevice } from './said';
-import type { AsideCount } from './webglAside';
+import type { AsideCount } from './pkg/runtime/webglAside';
 
 /** what the page asks of the engine ahead of a frame, set as the engine boots (`index.ts`): for the game's code
  *  that can't import the engine (core/shaders.ts' warm-ups, a cycle through the renderer) */
 export const AHEAD = {
   /** `objects` and all under them handed to the engine with the pipelines they'll draw with, shown or not */
   prepare: null as ((objects: readonly Node[]) => void) | null,
+  /** One mesh alone, yielding between heavy uploads. The hall already walks the whole hierarchy. */
+  turnsOf: null as ((mesh: Mesh) => Generator<void, void, undefined>) | null,
   /** `prepare`'s work in turns: the GPU's queue waited for every `HAND_OVER_MOST` bytes handed over
    *  (`handOverPaced`) */
   handOver: null as ((objects: readonly Node[], slice?: number, pause?: () => Promise<void>) => Promise<void>) | null,
@@ -145,6 +148,7 @@ async function gpuAnswerMs(): Promise<number> {
 /** Resolves once the engine's device has done the work sent to it so far (at once before the engine has one): the
  *  engine draws the game on a device of its own, which waiting on three's never waited for. */
 export async function engineWorkDone(): Promise<void> {
+  if (delivery.drain) await delivery.drain();
   const queue = (asked as unknown as { queue?: { onSubmittedWorkDone?: () => Promise<void> } } | null)?.queue;
   await queue?.onSubmittedWorkDone?.();
 }

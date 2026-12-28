@@ -93,7 +93,10 @@ export const LOBBY: Sheet = [
     flex: true,
     box: () => ({ position: 'absolute', inset: 0, direction: 'row', alignItems: 'stretch', gap: css(16), padding: 0 }),
   },
-  { at: '#menu.from-hall', box: { display: 'none' } },
+  // Keep the prepared grid laid out for the handoff frame. Collapsing its width to zero
+  // wakes all 40 cells on the first I, even if every item is already in place.
+  { at: '#menu', under: 'hidden', box: { display: 'none' } },
+  { at: '#menu', under: 'from-hall', shut: true, look: { opacity: 0, keepsTexts: true } },
   // (the crest stays on the page: its letters are the loading screen's logo gathered into it, `logoWind.ts`; the card
   // is `villageCardPanel.ts`'s)
   { at: '.menu-crest, #vcard', apart: true },
@@ -102,6 +105,9 @@ export const LOBBY: Sheet = [
   // everything in it: as `#menu.stowed .panel` with `hits: false`, the bag's opening and shutting followed all 92
   // of the lobby's nodes again for these three panels' fade, `npm run lab -- bagopen`)
   { at: '#menu .panel', under: 'stowed', shut: true, look: { opacity: 0 } },
+  // Returning to the hall leaves the bag stowed. Let prepareHidden paint the new hero's
+  // equipment behind the invisible root, just as on a first visit. Keep the loadout shut.
+  { at: '#menu .menu-right', under: 'hidden', shut: false, look: { keepsTexts: true } },
   { at: '#menu .menu-right', under: 'stowed', shift: [24, 0] },
   { at: '#menu #loadout', under: 'stowed', shift: [0, 24] },
   { at: '.menu-center', flex: true,

@@ -36,7 +36,7 @@ import { Wall } from './wall';
 import { fireSeat, whereSat, type Seat } from './seats';
 import { circlesOver, extentOf, seatOver } from './footprint';
 import { valueNoise3 } from '../core/patterns';
-import { growTree, type Grow, type TreeKind } from './ezTrees';
+import { DEAD_TREES, growTree, SMALL_DEAD, type TreeKind } from './ezTrees';
 import { restartsAt, runPhase } from './runPhase';
 
 /** where the wall's parts are made: in the arena's frame */
@@ -47,16 +47,6 @@ const GATES = [0, 1, 2, 3].map((k) => (k / 4) * TAU);
 const gateGap = (a: number) => Math.min(...GATES.map((g) => Math.abs(Math.atan2(Math.sin(a - g), Math.cos(a - g)))));
 /** the small dead trees standing on the floor among the props (`treeSpots`) */
 const SMALL_TREES = { n: 6, near: 8, far: 24, apart: 7 };
-/** the dead trees, grown by ez-tree bare and crooked: those beyond the wall, two kinds in turn, and the small ones in the
- *  play area (their trunks thicker: an arrow at a thin one slips past) */
-const DEAD_TREES: Grow[] = [
-  { preset: 'Oak Medium', seed: 811, sections: [8, 4, 2, 1], segments: [7, 4, 3, 3], leaves: 0.01, gnarl: 0.2, limbs: 1.8 },
-  { preset: 'Ash Medium', seed: 2207, sections: [8, 4, 2, 1], segments: [7, 4, 3, 3], leaves: 0.01, gnarl: 0.2, limbs: 1.8 },
-];
-const SMALL_DEAD: Grow = {
-  preset: 'Oak Medium', seed: 4401, sections: [8, 4, 2, 1], segments: [7, 4, 3, 3], leaves: 0.01, gnarl: 0.2, girth: 3.4,
-  trunk: 2.2, crownStart: 0.7, limbs: 1.8,
-};
 /** a small dead tree's foot as it grows from the earth, in its trunk's radius at the foot: its flare (as wide at the
  *  ground, as high up the trunk) and its roots (how many, how far out, how thick where they leave the trunk) */
 const TREE_FOOT = { flare: 1.7, flareUp: 1.6, roots: 5, reach: [3, 5], girth: 0.55 };
@@ -98,11 +88,20 @@ const DAMP_SPAN = 128;
 function* dampMapSteps(size = 512): Generator<void, DataTexture, undefined> {
   const noise = (freq: number, seed: number) => {
     const n = Math.max(1, Math.round(freq * DAMP_SPAN)), rng = mulberry(seed), lat = Float32Array.from({ length: n * n }, rng);
-    const at = (i: number, j: number) => lat[((j % n) * n) + (i % n)];
-    return (u: number, v: number): number => {
-      const x = u * n, y = v * n, i = Math.floor(x), j = Math.floor(y);
-      let fx = x - i, fy = y - j; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
-      const a = at(i, j) + (at(i + 1, j) - at(i, j)) * fx, b = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * fx;
+    // Both axes sample the same lattice at pixel centres. Keep the original interpolation order
+    // and double precision, but work out the wrap and weights once per coordinate.
+    const cell = new Uint32Array(size), next = new Uint32Array(size), weight = new Float64Array(size);
+    for (let p = 0; p < size; p++) {
+      const at = (p + 0.5) / size * n, i = Math.floor(at), f = at - i;
+      cell[p] = i;
+      next[p] = (i + 1) % n;
+      weight[p] = f * f * (3 - 2 * f);
+    }
+    return (x: number, y: number): number => {
+      const i = cell[x], right = next[x], j = cell[y] * n, below = next[y] * n;
+      const fx = weight[x], fy = weight[y];
+      const a = lat[j + i] + (lat[j + right] - lat[j + i]) * fx;
+      const b = lat[below + i] + (lat[below + right] - lat[below + i]) * fx;
       return a + (b - a) * fy;
     };
   };
@@ -110,12 +109,11 @@ function* dampMapSteps(size = 512): Generator<void, DataTexture, undefined> {
   const big = noise(0.13, 11), fine = noise(0.45, 12), drift = noise(0.05, 13), moss = noise(0.6, 14);
   const data = new Uint8Array(size * size * 4);
   for (let y = 0, k = 0; y < size; y++) {
-    if (y > 0 && (y & 63) === 0) yield;
+    if ((y & 15) === 0) yield;
     for (let x = 0; x < size; x++, k += 4) {
-      const u = (x + 0.5) / size, v = (y + 0.5) / size;
-      data[k] = 255 * smooth(0.52, 0.72, big(u, v) * 0.65 + fine(u, v) * 0.35);
-      data[k + 1] = 255 * drift(u, v);
-      data[k + 2] = 255 * smooth(0.35, 0.7, moss(u, v));
+      data[k] = 255 * smooth(0.52, 0.72, big(x, y) * 0.65 + fine(x, y) * 0.35);
+      data[k + 1] = 255 * drift(x, y);
+      data[k + 2] = 255 * smooth(0.35, 0.7, moss(x, y));
       data[k + 3] = 255;
     }
   }
@@ -184,6 +182,8 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
   const daisMat = new LitMaterial({ ...pbrMaterialMaps(slate(33, 2, 2), 1, 1.2), color: 0xd2cfd1 });
   rustLook(daisMat, inlaidStone(0.5));
   // (the braziers' plinths in honed granite: in slate's strata their steps read as planks)
+  // Extra pauses are for the village's background queue. Keep Patch's simulation steps unchanged.
+  if (!import.meta.env.SSR) yield;
   const graniteMat = new LitMaterial({ ...pbrMaterialMaps(granite(7), 2, 0.8), color: 0xd0d0d8 });
   const walkMat = new LitMaterial({ ...pbrMaterialMaps(marble(33, 5), 1, 1.2), color: 0xb8b8c0 });
   const paving = 0.34;
@@ -195,6 +195,7 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
   // (its vertex colours darken a skull's sockets: `skullGeometry`)
   const boneMat = new LitMaterial({ color: 0x8a8272, roughness: 0.8, vertexColors: true });
   // (grey, weathered: the forest's oak bark, its tiles square on ez-tree's trunks as on the forest's trees)
+  if (!import.meta.env.SSR) yield;
   const deadWood = outsideDim(new LitMaterial({ ...pbrMaterialMaps(bark(), DEAD_BARK, 1.4), color: 0x7a7670 }));
   // (velvet, as sdf-harness's: matte, with a sheen of its own colour at grazing angles; its gold sigil embroidered)
   const cloth = bannerCloth();
@@ -295,7 +296,7 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
   const rodParts: Geometry[] = [];
   const lancet = lancetGeo(0.5, 1.25);
   for (let k = 0; k < 8; k++) {
-    if (k % 2 === 0) yield;
+    if (!import.meta.env.SSR || k % 2 === 0) yield;
     const a = (k / 8) * TAU;
     const side = 2 * WALL_R * Math.tan(Math.PI / 8) + 0.6;
     const isGate = k % 2 === 0;
@@ -345,6 +346,7 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
   const beaconSpots = [[-11, -11], [11, -11], [-11, 11], [11, 11]];
   const beaconFlame = beaconFlameMat(updaters);
   for (const [x, z] of beaconSpots) {
+    if (!import.meta.env.SSR) yield;
     const g = new Node(), u0 = updaters.length;
     scene.add(g);
     buildBeacon(g, x, z, darkStone, iron, beaconFlame, updaters);
@@ -353,6 +355,7 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
   }
   // on stepped plinths in the middle of two opposite solid (non-gate) wall sides
   for (const a of [Math.PI / 4, (5 * Math.PI) / 4]) {
+    if (!import.meta.env.SSR) yield;
     const [x, z] = polar(WALL_R - 2.4, a);
     const g = new Node(), u0 = updaters.length;
     g.name = 'brazier';
@@ -421,6 +424,7 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
   drums.count = di;
   drums.castShadow = drums.receiveShadow = true;
   scene.add(drums);
+  if (!import.meta.env.SSR) yield;
 
   const sarcSpots = [[12.5, 1.05], [12.5, 3.6], [21, 2.2], [21, 5.25]];
   const sarcGeo = buildSarcophagusGeo();
@@ -447,6 +451,7 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
   });
 
   // gravestones: short rows of two or three along the wall, like family plots, all facing inwards
+  if (!import.meta.env.SSR) yield;
   const stoneGeo = buildHeadstoneGeo(), crossGeo = buildCrossGeo();
   const heads = new InstancedMesh(stoneGeo, carved, 24), crosses = new InstancedMesh(crossGeo, carved, 8);
   let hi = 0, ci = 0;
@@ -471,16 +476,19 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
   for (const m of [heads, crosses]) { m.castShadow = m.receiveShadow = true; scene.add(m); }
   // (the Ossuary Cantor's risen graves: its headstones in the same stone, drawn as they are, shrunk away till they rise)
   buildRisenGraves(scene, stoneGeo, carved);
+  if (!import.meta.env.SSR) yield;
 
   // --- Candles: the little pools all draw together, leaving the light slots for the breakable fires. ---
   scene.add(candlePools(candleSpots));
   buildCandles(scene, candleSpots, rng, wax, flameMat, updaters);
+  if (!import.meta.env.SSR) yield;
 
   // --- Weeds along the wall and round the props ------------------------------------------
   const free = (x: number, z: number, pad: number) => Math.max(Math.abs(x), Math.abs(z)) > h + 0.9 && obstacles.every((o) => Math.hypot(x - o.x, z - o.z) > o.r + pad);
   const weeds = new InstancedMesh(buildGrassGeo(rng, [0.02, 0.025, 0.018], [0.09, 0.1, 0.05]), weedMat, 700);
   let wi = 0;
   for (let tries = 0, drawn = 0; drawn < weeds.count && tries < 12000; tries++) {
+    if (!import.meta.env.SSR && tries && tries % 128 === 0) yield;
     const byWall = rng() < 0.55;
     let x: number, z: number;
     // the wall is an octagon: its inner face is furthest out at the corners
@@ -529,7 +537,7 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
   yield;
 
   // --- Beyond the wall: a ruined necropolis and dead trees ----------------------------
-  buildNecropolis(scene, wall, rng, outsideDim(darkStone.clone()), outsideDim(nicheMat.clone()), deadWood);
+  yield* necropolisSteps(scene, wall, rng, outsideDim(darkStone.clone()), outsideDim(nicheMat.clone()), deadWood);
   yield;
 
   // --- Clutter: rubble, bones, grates -------------------------------------------
@@ -935,7 +943,7 @@ function gable(w: number, ht: number, len: number): Geometry {
 
 /** Tombs, chapels and towers standing in the fog beyond the wall, with dark window openings,
  * among dead trees. Mostly outside the shadow camera: only the nearest trees cast. */
-function buildNecropolis(scene: Node, wall: Wall, rng: () => number, stone: Material, niche: Material, wood: Material): void {
+function* necropolisSteps(scene: Node, wall: Wall, rng: () => number, stone: Material, niche: Material, wood: Material): Generator<void> {
   const r = (a: number, b: number) => a + rng() * (b - a);
   const parts: Geometry[] = [], holes: Geometry[] = [];
   const place = (g: Geometry, x: number, z: number, yaw: number) => g.rotateY(yaw).translate(x, 0, z);
@@ -948,7 +956,7 @@ function buildNecropolis(scene: Node, wall: Wall, rng: () => number, stone: Mate
     if (spots.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 11)) continue;
     spots.push([x, z]);
   }
-  spots.forEach(([x, z], i) => {
+  for (const [i, [x, z]] of spots.entries()) {
     const yaw = Math.atan2(x, z), kind = i % 3, g: Geometry[] = [], l: Geometry[] = [];
     if (kind === 0) {
       // bell tower: a tall shaft, a belfry opening, a steep spire with pinnacles
@@ -979,7 +987,8 @@ function buildNecropolis(scene: Node, wall: Wall, rng: () => number, stone: Mate
     // (what an arrow over the wall meets: each tomb a part of its own, its sphere round it alone)
     wall.addGeometry(mergeGeometries(parts.slice(-g.length)), IDENTITY, true, 'beyond');
     for (const p of l) holes.push(place(p.index ? p.toNonIndexed() : p, x, z, yaw));
-  });
+    if (!import.meta.env.SSR && i % 2 === 1) yield;
+  }
   scene.add(new Mesh(mergeGeometries(parts), stone));
   scene.add(new Mesh(mergeGeometries(holes), niche));
 
@@ -988,7 +997,14 @@ function buildNecropolis(scene: Node, wall: Wall, rng: () => number, stone: Mate
   // (grown by ez-tree, a kind or another in turn; the old trees' draws from the stream still drawn: drawn from it,
   // every tree and the clutter placed after it moved)
   for (let i = 0; i < OLD_DEAD_TREE_DRAWS; i++) rng();
-  const kinds = DEAD_TREES.map(growTree), tops = kinds.map(barkTop);
+  // A browser without the boot worker still grows at most one kind per step.
+  const kinds: TreeKind[] = [];
+  for (const recipe of DEAD_TREES) {
+    if (!import.meta.env.SSR) yield;
+    kinds.push(growTree(recipe));
+  }
+  if (!import.meta.env.SSR) yield;
+  const tops = kinds.map(barkTop);
   const trees = kinds.map((k) => new InstancedMesh(k.bark, wood, treeN));
   const used = kinds.map(() => 0);
   const at = new Mat4();

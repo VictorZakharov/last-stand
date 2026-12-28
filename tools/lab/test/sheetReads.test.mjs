@@ -3,6 +3,7 @@
 // element whose toggling follows only the nodes a rule under it matched.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { runnerImport } from 'vite';
 import { Switches, attributesNamed, undrawn } from '../../../src/ui/kit/sheetReads.ts';
 
 /** An element's class list, as much of it as a switch reads. */
@@ -34,6 +35,20 @@ test('a write for a screen reader or the browser\'s tip draws nothing, unless a 
   assert.equal(undrawn('aria-label', named), true);
   assert.equal(undrawn('title', named), true);
   assert.equal(undrawn('aria-expanded', named), false);
+});
+
+test('stowing the bag preserves child matches unless a selector reads aria-hidden', async () => {
+  const { module: { ownKey } } = await runnerImport('./src/ui/kit/sheetRules.ts', {
+    configFile: false, logLevel: 'error',
+  });
+  const panel = { tagName: 'DIV', ...elementWith('panel'), attributes: [{ name: 'class', value: 'panel' }] };
+  const key = (selector) => ownKey(panel, false, new Set(['panel']), attributesNamed([{ at: selector }]));
+  const shown = key('.panel .slot');
+  panel.attributes.push({ name: 'aria-hidden', value: 'true' });
+  assert.equal(key('.panel .slot'), shown);
+  assert.notEqual(key('.panel[aria-hidden] .slot'), shown);
+  panel.attributes.push({ name: 'data-open', value: 'inventory' });
+  assert.notEqual(key('.panel[data-open] .slot'), shown);
 });
 
 test('the flags only the page\'s stylesheet reads draw nothing, so a window resized follows no screen whole', () => {

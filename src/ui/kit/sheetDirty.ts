@@ -13,6 +13,7 @@ import { uiScales } from '../scale';
 import { accent } from '../diagFrame';
 import { kitFrame } from './panel';
 import { countLayoutRead } from './kitCounts';
+import { sheetBody } from './sheetBody';
 
 export type ChangeKind = 'class' | 'attr' | 'children';
 
@@ -159,6 +160,9 @@ function concerned(target: Node, change: Change = ANY): void {
  *  again): nothing any rule reads changed, and told all the same, each such write followed its parent's whole
  *  subtree again. */
 function wroteTheSame(record: MutationRecord): boolean {
+  if (record.target === document.body && record.attributeName === 'class') {
+    return sheetBody(record.oldValue ?? '') === sheetBody(document.body.className);
+  }
   return record.type === 'attributes'
     && (record.target as Element).getAttribute(record.attributeName!) === record.oldValue;
 }

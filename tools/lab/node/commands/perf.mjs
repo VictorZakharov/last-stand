@@ -194,6 +194,7 @@ export default {
         + 'and frames a second it would have there',
     },
     frames: { kind: 'switch', help: 'list every frame: its time, the page\'s work by stage, what it drew' },
+    webgl2: { kind: 'switch', help: 'measure the WebGL2 renderer, including first-hit preparation in the yard' },
     lobby: {
       kind: 'switch',
       help: 'cast in the training yard, facing the middle dummy by default (--at and --facing to change the shot)',

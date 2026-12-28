@@ -11,6 +11,7 @@ import { RECORD, type Core } from './core';
 import { GLOBALS, projectionOf } from './globals';
 import { RUST } from './index';
 import { stillCasters } from './stillCasters';
+import { StillMaps, type StillMap } from './stillMaps';
 import { isStillRoom } from './stillRooms';
 
 /** what's nearer a lamp than this casts nothing (m): `NEAR` in world/lampAtlas.ts, `LAMP_NEAR` in the engine's lit.wgsl */
@@ -53,7 +54,8 @@ export class LampShadows {
   private asked = 0;
   /** the place's own casting lights, each how far its faces are asked for and whether they're drawn, what casts into
    *  them, and those still to draw */
-  private own: { light: PointLight; reach: number; drawn: boolean }[] = [];
+  private maps = new StillMaps<PointLight>();
+  private own: StillMap<PointLight>[] = [];
   private ownCasters: Mesh[] = [];
   private ownWaiting: number[] = [];
   /** how far one of them reaches in the frame's loop, which reads its faces that far (set by the bridge) */
@@ -70,19 +72,6 @@ export class LampShadows {
     this.casters = casters;
     this.asked = Math.min(lamps, LAMPS_MOST);
     this.waiting = Array.from({ length: this.asked }, (_, lamp) => lamp);
-  }
-
-  /** The place's own casting `lights` (the first `OWN_LIGHTS` of them) asked for, of `casters` as they stand: asked
-   *  again whenever what stands still changes (a prop broken, another place shown). One drawn before keeps its
-   *  maps in use until it's drawn again, unless it reaches another distance now: a face's depth is laid out by it. */
-  askOwn(lights: PointLight[], casters: Mesh[]): void {
-    const kept = this.own;
-    this.own = lights.slice(0, OWN_LIGHTS).map((light, at) => {
-      const reach = this.ownReachOf(light), before = kept[at];
-      return { light, reach, drawn: before?.light === light && before.reach === reach && before.drawn };
-    });
-    this.ownCasters = casters;
-    this.ownWaiting = this.own.map((_, at) => at);
   }
 
   /** what the place's own lights were last asked for: the place, its props' state, the lights by their ids */
@@ -109,13 +98,21 @@ export class LampShadows {
     this.ownAsked = asked;
     // (its merged casters only where the plain levels bake the same shadow: hidden by them at High alone, a crypt's
     // brazier would light the stone it stands on at Low and leave it dark at High)
-    this.askOwn(casting, place ? stillCasters(place, isStillRoom(place)) : []);
+    // With no maps to draw, clear the previous place's lights without updating
+    // the entire new place's matrices or collecting casters nobody will read.
+    const merged = !!place && isStillRoom(place);
+    // Static maps already ignore a flame's small animated offset while the place is shown.
+    // Keep the same shadow when coming back to it, even at a different phase of its flicker.
+    const key = `${place?.id}/${rev}/${place?.family}/${merged}`;
+    this.own = this.maps.select(casting.map(light => ({ light, key, reach: this.ownReachOf(light) })), OWN_LIGHTS);
+    this.ownWaiting = this.own.flatMap((map, i) => map.pending ? [i] : []);
+    this.ownCasters = place && this.ownWaiting.length ? stillCasters(place, merged) : [];
   }
 
   /** One of the place's own lights' place among the maps, or -1 while it has none drawn. */
   ownSlot(light: PointLight): number {
-    const at = this.own.findIndex((own) => own.light === light && own.drawn);
-    return at < 0 ? -1 : LAMPS_MOST + MOVER_LAMPS + at;
+    const map = this.own.find((own) => own.light === light && own.drawn);
+    return map ? LAMPS_MOST + MOVER_LAMPS + map.slot : -1;
   }
 
   /** Every lamp's faces to draw again, none read meanwhile: the lamps reach another distance in the frame's loop
@@ -263,8 +260,9 @@ export class LampShadows {
       if (next === undefined || !own) return;
       own.light.getWorldPosition(at);
       if (!(own.reach > LAMP_NEAR)) return;
-      this.faces(record, this.ownCasters, own.reach, LAMPS_MOST + MOVER_LAMPS + next);
+      this.faces(record, this.ownCasters, own.reach, LAMPS_MOST + MOVER_LAMPS + own.slot);
       own.drawn = true;
+      own.pending = false;
       return;
     }
     const place = (1 + lamp * 2) * 4;

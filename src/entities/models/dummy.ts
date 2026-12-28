@@ -92,49 +92,45 @@ function mergeAlike(joint: Node): void {
   }
 }
 
-/** the geometries of the first dummy built, in the order its meshes are met (`shareGeometries`) */
-let sharedGeometries: Geometry[] | null = null;
-
-/**
- * Every dummy's meshes given the first one's geometries, marked as shared, so all of them are drawn in a crowd as the
- * foes are: each material's parts of all the dummies one instanced draw (models/crowd.ts), where they were 29 of the
- * lobby's scene draws a frame and 21 of its shadow's, at about 20 us of JS a draw on WebGPU.
- */
-function shareGeometries(root: Node): void {
-  const meshes: Mesh[] = [];
-  root.traverse((o) => {
-    if ((o as Mesh).isMesh) meshes.push(o as Mesh);
-  });
-  const first = sharedGeometries === null;
-  sharedGeometries ??= meshes.map((mesh) => mesh.geometry);
-  meshes.forEach((mesh, i) => {
-    if (first) {
-      mesh.geometry.userData.shared = true;
-      return;
-    }
-    // (the straw's are made once already)
-    if (mesh.geometry !== sharedGeometries![i]) mesh.geometry.dispose();
-    mesh.geometry = sharedGeometries![i];
-  });
+/** The dummy's four joints, in the order their meshes are built. */
+type Body = { root: Node; sway: Node; head: Node };
+interface Part {
+  geometry: Geometry;
+  material: number;
+  position: Vec3;
+  rotation: Quat;
+  casts: boolean;
 }
 
-export function buildDummy(): Model {
-  const kit = createKit(0xf0c860);
-  const woodMat = kit.std({ ...pbrMaterialMaps(wood(), 1, 1.2), roughness: 1 });
-  const sack = kit.std({ ...pbrMaterialMaps(burlap(), 2, 1.5), roughness: 1 });
-  const straw = kit.std({ color: 0xc9a54e, roughness: 0.8, vertexColors: true });
-  const rope = kit.std({ color: 0x6e5a3a, roughness: 0.9 });
-  const stone = kit.std({ ...pbrMaterialMaps(ashlar(33, 2, 2), 1, 1.2), color: 0x9a9aa2 });
-  const iron = kit.std({ color: 0x2a2a2e, roughness: 0.45, metalness: 0.8 });
-  const paint = kit.std({ color: 0x1a1210, roughness: 0.9 });
-  const rune = kit.glow(0xf0c860, 2.2);
+// The crowd needs identical geometries. Keep the merged parts in joint space instead of making,
+// merging and throwing away another set of shapes every time a hero leaves the hall.
+let shared: Part[][] | undefined;
+
+function body(materials: Material[]): Body {
+  const [woodMat, sack, straw, rope, stone, iron, paint, rune] = materials;
 
   const root = new Node();
+  const sway = joint(root, 0, 0.16, 0);
+  const head = joint(sway, 0, 1.66, 0);
+  const target = joint(sway, 0, 1.03, 0.3);
+  target.rotation.x = -0.12;
+  const joints = [root, sway, head, target];
+  if (shared) {
+    shared.forEach((parts, i) => {
+      for (const p of parts) {
+        const mesh = part(p.geometry, materials[p.material], joints[i]);
+        mesh.position.copy(p.position);
+        mesh.quaternion.copy(p.rotation);
+        mesh.castShadow = p.casts;
+      }
+    });
+    return { root, sway, head };
+  }
+
   // plinth (stays put while the rest wobbles)
   part(shapes.cylinder(0.46, 0.52, 0.16, 20), stone, root, 0, 0.08, 0);
   part(shapes.torus(0.2, 0.025, 6, 18).rotateX(Math.PI / 2), iron, root, 0, 0.17, 0);
 
-  const sway = joint(root, 0, 0.16, 0);
   part(shapes.cylinder(0.06, 0.075, 1.9, 10), woodMat, sway, 0, 0.95, 0);
 
   // body: a bulging sack, tied at both ends
@@ -158,7 +154,6 @@ export function buildDummy(): Model {
   part(spilt.loose, straw, sway).castShadow = false;
 
   // head: a tied sack with painted eyes
-  const head = joint(sway, 0, 1.66, 0);
   part(shapes.sphere(0.19, 16, 12).scale(1, 1.08, 0.95), sack, head, 0, 0, 0);
   part(shapes.torus(0.1, 0.02, 6, 16).rotateX(Math.PI / 2), rope, head, 0, -0.17, 0);
   for (const s of [1, -1]) {
@@ -171,14 +166,37 @@ export function buildDummy(): Model {
   part(spilt.head, straw, head, 0, 0.19, 0).castShadow = false;
 
   // target rune on the chest
-  const target = joint(sway, 0, 1.03, 0.3);
-  target.rotation.x = -0.12;
   for (const [r0, r1] of [[0.13, 0.15], [0.07, 0.085]]) {
     part(shapes.ring(r0, r1, 32), rune, target).castShadow = false;
   }
   part(shapes.circle(0.025, 16), rune, target).castShadow = false;
 
-  for (const joint of [root, sway, head, target]) mergeAlike(joint);
+  shared = joints.map(node => {
+    mergeAlike(node);
+    const parts: Part[] = [];
+    for (const child of node.children) {
+      const mesh = child as Mesh;
+      if (!mesh.isMesh) continue;
+      mesh.geometry.userData.shared = true;
+      parts.push({ geometry: mesh.geometry, material: materials.indexOf(mesh.material as Material),
+        position: mesh.position.clone(), rotation: mesh.quaternion.clone(), casts: mesh.castShadow });
+    }
+    return parts;
+  });
+  return { root, sway, head };
+}
+
+export function buildDummy(): Model {
+  const kit = createKit(0xf0c860);
+  const woodMat = kit.std({ ...pbrMaterialMaps(wood(), 1, 1.2), roughness: 1 });
+  const sack = kit.std({ ...pbrMaterialMaps(burlap(), 2, 1.5), roughness: 1 });
+  const straw = kit.std({ color: 0xc9a54e, roughness: 0.8, vertexColors: true });
+  const rope = kit.std({ color: 0x6e5a3a, roughness: 0.9 });
+  const stone = kit.std({ ...pbrMaterialMaps(ashlar(33, 2, 2), 1, 1.2), color: 0x9a9aa2 });
+  const iron = kit.std({ color: 0x2a2a2e, roughness: 0.45, metalness: 0.8 });
+  const paint = kit.std({ color: 0x1a1210, roughness: 0.9 });
+  const rune = kit.glow(0xf0c860, 2.2);
+  const { root, sway, head } = body([woodMat, sack, straw, rope, stone, iron, paint, rune]);
 
   // Spring wobble around the base; at rest it stands still (a sway of 0.01 rad, 2 cm
   // at its head, moved every part each frame: on WebGPU each moved part's draw is refreshed in full)
@@ -204,7 +222,6 @@ export function buildDummy(): Model {
     head.rotation.set(-lean * 0.6, 0, -tilt * 0.8);
   }
 
-  shareGeometries(root);
   root.userData.crowdKind = 'dummy';
   return { root, kit, animate, impact, head, height: 1.95, dispose() { kit.dispose(); } };
 }

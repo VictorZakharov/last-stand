@@ -1,7 +1,58 @@
 // The hall's other heroes must be built before the loading screen leaves, on slow frames as on quick ones.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { RowPace } from '../../../src/game/rowSlices.ts';
+import { LobbyPace, RowPace } from '../../../src/game/rowSlices.ts';
+
+test('the draw and the plinths spend one deadline with the lobby queue', () => {
+  const pace = new LobbyPace();
+  const room = pace.begin(100, 112);
+  assert.ok(room > 4 && room < 5);
+  assert.equal(pace.remaining(115, false), room - 3);
+  assert.equal(pace.remaining(118, false), 0);
+});
+
+test('WebGL leaves the last piece room even when the plinths and the queue both run', () => {
+  const pace = new LobbyPace();
+  assert.equal(pace.begin(100, 105, true), 4);
+  assert.equal(pace.left(107), 2, 'painting the digits spends the plinths’ time too');
+  assert.equal(pace.left(108.9), 0);
+  assert.equal(pace.remaining(108, false), 1);
+  assert.equal(pace.remaining(109, false), 0);
+  for (let i = 1; i <= 4; i++) assert.equal(pace.begin(100, 112, true), i === 4 ? 1 : 0);
+  assert.equal(pace.left(114), 0, 'one long paint cannot also start the plinths');
+  assert.equal(pace.remaining(113, false), 0);
+});
+
+test('a slow fourth WebGL draw waits for room without starving a consistently busy device', () => {
+  const pace = new LobbyPace();
+  for (let i = 0; i < 4; i++) assert.equal(pace.begin(0, 15, true), 0);
+  assert.equal(pace.begin(0, 10, true), 1);
+  assert.equal(pace.left(11), 0);
+  for (let i = 1; i <= 8; i++) assert.equal(pace.begin(0, 16, true), i === 8 ? 1 : 0);
+  assert.equal(pace.begin(0, 8, true), 1);
+  assert.equal(pace.begin(0, 9.7, true), 0);
+});
+
+test('an overrun reserves no second slice, four busy draws still make progress', () => {
+  const pace = new LobbyPace();
+  for (let i = 1; i <= 8; i++) {
+    const allowed = i % 4 === 0 ? 1 : 0;
+    assert.equal(pace.begin(30, 59), allowed);
+    assert.equal(pace.remaining(59, true), allowed);
+    assert.equal(pace.remaining(60.1, true), 0);
+  }
+  assert.ok(pace.begin(100, 104) > 12);
+  assert.ok(pace.remaining(105, true) < 1.5);
+});
+
+test('the opening protects a high refresh display without starving later work', () => {
+  const pace = new LobbyPace();
+  for (let i = 1; i <= 5; i++) {
+    pace.begin(100, 110);
+    assert.equal(pace.remaining(110, true), i === 4 ? 0.25 : 0);
+  }
+  assert.ok(pace.remaining(110, false) > 6);
+});
 
 const open = { focused: true, covered: false, booting: false };
 const covered = { ...open, covered: true };

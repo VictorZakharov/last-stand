@@ -11,7 +11,7 @@ import { standIn } from './kit/press';
 import { input } from '../core/input';
 import { measure, type TextStyle } from './overlay/paint';
 import { MinimapGpu } from './minimapGpu';
-import { shownOnPage } from './kit/shownOnPage';
+import { lobbyMirrorShown as shows } from './kit/shownOnPage';
 import { childrenKept, hasKept, readKept, wordsKept } from './domCache';
 import { holdLayout } from '../engine/ui';
 import { uiScales } from './scale';
@@ -212,9 +212,6 @@ export function zoomed(style: TextStyle, zoom: number): TextStyle {
   const shadows = style.shadows?.map((s) => ({ ...s, x: s.x * zoom, y: s.y * zoom, blur: s.blur * zoom }));
   return { ...style, size: style.size * zoom, spacing: (style.spacing ?? 0) * zoom, shadows };
 }
-
-/** Whether the page's `el` shows, as its own rules have it (the column's elements are out of sight, not hidden). */
-const shows = (el: Element): boolean => shownOnPage(el);
 
 /** The spoils' list as the page has it: each rarity's count and colour. */
 function chipsOf(list: HTMLElement): { text: string; color: string }[] {

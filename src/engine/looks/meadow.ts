@@ -237,7 +237,7 @@ fn place_hook(instance: u32, list: u32, p: ptr<function, Placed>) -> bool {
   if (one) {
     // (the share of the grass kept this far from the camera, and the blade's rank among it: one in four of a
     // grid's cells is the next grid's too, and theirs are the lowest ranks, so a ring of wider cells holds every
-    // blade still kept where it draws. On High's tufts in top-down view (high >= 7 m, WebGPU leastTufts >= 0.45),
+    // blade still kept where it draws. On High's tufts in top-down view (high >= 7 m, leastTufts >= 0.45),
     // keep 100% of tufts at every distance and zoom so no moving circle sweeps across the meadow and zooming out
     // never thins tufts; in low close views keep 100% through the foreground before thinning far toward the horizon)
     if (tufted > 0.5 && m.c[7].y >= 0.45 && m.c[7].x >= 7.0) {

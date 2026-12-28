@@ -4,6 +4,7 @@
 // lit as the square at noon, its roof black from above, a dark rectangle on a battleground's floor, a skill's own
 // effects not drawn, and the engine stopped for good by a canvas nothing had drawn on.
 import { plantedFaults } from './rustFaults';
+import { settings as traceSettings } from '../../../src/perf/upload';
 import { blankCanvas, lookPaintedLate, lookTakesItsMapAgain, mapPaintedLate, mapWrittenAgain } from './rustMaps';
 import { grassPlacedOnce } from './rustFields';
 import { goneWholeLeftOut } from './rustGone';
@@ -121,10 +122,10 @@ function placedRight(where: string): Checked {
 /** The engine drawing with the samples and the sun's shadow map the game's quality level asks for: at its own 4
  *  samples and 2048 whatever the level, a phone at Very low held 35 to 40 frames a second (from play). */
 function quality(bridge: Bridge): Checked {
-  const asked = sceneSamples() >= 4 ? 4 : 1;
+  const asked = RUST.backend === 'webgl2' ? 1 : sceneSamples() >= 4 ? 4 : 1;
   const sun = G.scene.getObjectByProperty('isDirectionalLight', true) as DirectionalLight | undefined;
-  const { samples, shadowSize, bloomShare } = bridge.levels.now();
-  const temporal = RUST.backend === 'webgpu' && QUALITY[qualityLevel()].temporalAA && RUST.tune.temporalAA > 0;
+  const { shadowSize, bloomShare } = bridge.levels.now();
+  const temporal = QUALITY[qualityLevel()].temporalAA && RUST.tune.temporalAA > 0;
   if (bridge.handle.temporal_resolved() !== temporal) {
     return failed(`expected temporal AA ${temporal ? 'on' : 'off'} at ${qualityLevel()} on ${RUST.backend}`);
   }
@@ -133,8 +134,10 @@ function quality(bridge: Bridge): Checked {
   if (bloomShare !== bloomShareNow()) {
     return failed(`the engine's bloom is at ${bloomShare} of the pixels each way, the level's at ${bloomShareNow()}`);
   }
-  const engineSamples = samples >= 4 ? 4 : 1;
-  if (engineSamples !== asked) return failed(`the engine draws ${samples} samples a pixel, the level asks for ${sceneSamples()}`);
+  const samples = bridge.handle.scene_samples();
+  if (samples !== asked) return failed(`${RUST.backend} draws ${samples} samples a pixel, expected ${asked}`);
+  const reported = traceSettings().msaa;
+  if (reported !== samples) return failed(`the trace reports ${reported} samples, the engine draws ${samples}`);
   // (and at the level's pixels: sized by three's own target, it drew the screen's every pixel at every level)
   const drawn = rustSceneSize();
   const wanted = sceneSize(new Vec2());
@@ -143,7 +146,8 @@ function quality(bridge: Bridge): Checked {
   }
   const map = sun?.shadow.mapSize.x ?? shadowSize;
   if (shadowSize !== map) return failed(`the engine's shadow map is ${shadowSize} a side, the level's ${map}`);
-  return passed(`the engine draws as the quality level asks: ${samples} samples a pixel, a shadow map of ${shadowSize}`);
+  const aa = temporal ? 'TAA on' : 'TAA off';
+  return passed(`${RUST.backend} ${qualityLevel()}: ${samples}x, ${aa}, shadow map ${shadowSize}`);
 }
 
 
@@ -327,6 +331,22 @@ export async function rustCheck(lab: Lab, command: RustCheckCommand): Promise<Re
   await held('playersPage', playersPage);
   try {
     if (bridge) {
+      // The lab's village setup can warm every skill. Test a cold sample before that setup.
+      if (only.includes('strawmanWarm')) {
+        const { strawmanWarm } = await import('./skillWarm');
+        await held('strawmanWarm', strawmanWarm);
+        if (!unknown.size) return report(lab, checks, said);
+      }
+      if (only.includes('spareBuild')) {
+        const { spareBuild } = await import('./spareBuild');
+        await held('spareBuild', spareBuild);
+        if (!unknown.size) return report(lab, checks, said);
+      }
+      if (only.includes('colossusWarm')) {
+        const { colossusWarm } = await import('./colossusWarm');
+        await held('colossusWarm', colossusWarm);
+        if (!unknown.size) return report(lab, checks, said);
+      }
       await standAt(lab, { biome: command.biome, view: 'top', village: true, hour: 12 });
       lab.drawing = true;
       // (it swings round to him over 45 frames, which the first checks of a whole run took up: one run alone paused
@@ -336,6 +356,10 @@ export async function rustCheck(lab: Lab, command: RustCheckCommand): Promise<Re
       await held('placedRight', () => placedRight('the village'));
       await held('shelter', () => shelter(bridge, 'the village', true));
       await held('quality', () => quality(bridge));
+      if (only.includes('webglCalls')) {
+        const { webglCalls } = await import('./webglCalls');
+        await held('webglCalls', () => webglCalls(lab));
+      }
       // (early, from above over the village: read later in the run, after the checks that hold a frame or a look,
       // its card read the grey of the place behind it)
       await held('mapWrittenAgain', () => mapWrittenAgain(lab));

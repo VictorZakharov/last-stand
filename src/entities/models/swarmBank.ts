@@ -11,6 +11,8 @@ import {
   SWARM_MAPS, SWARM_MAX_SLOTS, attachSwarmLook, boundToOne, packedVertex, type SwarmCrust, type SwarmPaletteEntry,
 } from '../../engine/looks/swarm';
 import { G } from '../../state';
+import { rustCalls, rustMemory } from '../../engine/rustCalls';
+import { palette as skinPalette, writeDual } from '../../engine/pkg/runtime/rig';
 import { clearCrowdOutlines, crowdMembers, outlineCrowdInstance, outlineCrowdInstances } from '../../engine/outlined';
 import { groundSlope } from '../../world/ground';
 import { asOneSwarmData } from './bodyAsOne';
@@ -247,21 +249,6 @@ function ensureAuraMesh(need: number): InstancedMesh {
   return next;
 }
 
-/** Converts a rigid transform Mat4 into a normalized Dual Quaternion written at `out[at..at+7]`. */
-function writeDualQuat(m: Mat4, out: Float32Array, at: number): void {
-  m.decompose(_pos, _quat, _scale);
-  const qx = _quat.x, qy = _quat.y, qz = _quat.z, qw = _quat.w;
-  const tx = _pos.x, ty = _pos.y, tz = _pos.z;
-  out[at] = qx;
-  out[at + 1] = qy;
-  out[at + 2] = qz;
-  out[at + 3] = qw;
-  out[at + 4] = 0.5 * (tx * qw + ty * qz - tz * qy);
-  out[at + 5] = 0.5 * (-tx * qz + ty * qw + tz * qx);
-  out[at + 6] = 0.5 * (tx * qy - ty * qx + tz * qw);
-  out[at + 7] = 0.5 * (-tx * qx - ty * qy - tz * qz);
-}
-
 /** Where a slot's uv lies on its maps: the repeat and offset of its colour map (else its alpha or normal map), as the
  *  engine places a material's uv for every map it reads (`out.uv = uv * m.uv.xy + m.uv.zw`, its lit vertex stage),
  *  baked into the swarm's vertices, whose material has none. */
@@ -324,10 +311,8 @@ function swarmMapsOf(materials: readonly LitMaterial[], geometries: readonly Geo
   return { maps, slotMap, slotGlowMap, places, crust };
 }
 
-/** how many vertices are merged a step: a millisecond's or so */
-const MERGED_A_STEP = 4000;
-/** how many of the bank's poses are baked a step */
-const BAKED_A_STEP = 4;
+/** Split the first foe's vertex packing and poses at boundaries the lobby queue can budget. */
+const MERGED_A_STEP = 1024;
 
 /** Merges all scene slots of a foe kind into ONE InstancedGeometry: each slot's own uv on its maps, and in color its
  *  2-bone skin (two bones, the first's weight), its slot index and its own colour (`packedVertex`).
@@ -697,6 +682,14 @@ function* swarmKindSteps(type: string, body: CrowdBody): Generator<void, boolean
   const prevLegs = legs ? legs.active : false;
   if (legs) legs.active = false;
 
+  const wasm = rustCalls(), memory = rustMemory();
+  const inverseRoot = () => {
+    root.updateMatrixWorld(true);
+    return _rootInv.copy(root.matrixWorld).invert().elements;
+  };
+  const pose = wasm && memory
+    ? skinPalette(wasm.SkinPose, memory, root, skeleton.bones, skeleton.boneInverses, inverseRoot)
+    : undefined;
   const bakeFrame = (row: number, t: number, phase: number, move: number, actionName: string | null, actionT: number, dead = -1): void => {
     model.animate({
       t,
@@ -708,57 +701,68 @@ function* swarmKindSteps(type: string, body: CrowdBody): Generator<void, boolean
       dead,
       boss: undefined,
     });
-    root.updateMatrixWorld(true);
-    _rootInv.copy(root.matrixWorld).invert();
     const rowBase = row * boneStride * 8;
-    for (let b = 0; b < boneCount; b++) {
-      _skinMat.multiplyMatrices(_rootInv, skeleton.bones[b].matrixWorld).multiply(skeleton.boneInverses[b]);
-      writeDualQuat(_skinMat, buf, rowBase + b * 8);
+    if (pose) pose.write(buf, rowBase);
+    else {
+      inverseRoot();
+      for (let b = 0; b < boneCount; b++) {
+        _skinMat.multiplyMatrices(_rootInv, skeleton.bones[b].matrixWorld).multiply(skeleton.boneInverses[b]);
+        _skinMat.decompose(_pos, _quat, _scale);
+        writeDual(_quat, _pos, buf, rowBase + b * 8);
+      }
     }
     if (boneStride > boneCount) {
       buf[rowBase + boneCount * 8 + 3] = 1;
     }
   };
 
-  for (let i = 0; i < IDLE_FRAMES; i++) {
-    if (i % BAKED_A_STEP === 0) yield;
-    bakeFrame(IDLE_START + i, (i / IDLE_FRAMES) * 2.5, 0, 0, null, -1);
-  }
-  for (let i = 0; i < WALK_FRAMES; i++) {
-    if (i % BAKED_A_STEP === 0) yield;
-    const frac = i / WALK_FRAMES;
-    bakeFrame(WALK_START + i, frac * 1.2, frac * Math.PI * 2, 1, null, -1);
-  }
-  for (let i = 0; i < ATTACK_FRAMES; i++) {
-    if (i % BAKED_A_STEP === 0) yield;
-    const frac = i / Math.max(1, ATTACK_FRAMES - 1);
-    bakeFrame(ATTACK_START + i, frac * 0.8, 0, 0, 'attack', frac);
-  }
-  for (let i = 0; i < SLAM_FRAMES; i++) {
-    if (i % BAKED_A_STEP === 0) yield;
-    const frac = i / Math.max(1, SLAM_FRAMES - 1);
-    bakeFrame(SLAM_START + i, frac * 1.1, 0, 0, 'slam', frac);
-  }
-  for (let i = 0; i < THROW_FRAMES; i++) {
-    if (i % BAKED_A_STEP === 0) yield;
-    const frac = i / Math.max(1, THROW_FRAMES - 1);
-    bakeFrame(THROW_START + i, frac * 0.9, 0, 0, 'throw', frac);
-  }
-  for (let i = 0; i < DEAD_FRAMES; i++) {
-    if (i % BAKED_A_STEP === 0) yield;
-    const frac = i / Math.max(1, DEAD_FRAMES - 1);
-    bakeFrame(DEAD_START + i, frac * 0.8, 0, 0, null, -1, frac);
+  try {
+    for (let i = 0; i < IDLE_FRAMES; i++) {
+      yield;
+      bakeFrame(IDLE_START + i, (i / IDLE_FRAMES) * 2.5, 0, 0, null, -1);
+    }
+    for (let i = 0; i < WALK_FRAMES; i++) {
+      yield;
+      const frac = i / WALK_FRAMES;
+      bakeFrame(WALK_START + i, frac * 1.2, frac * Math.PI * 2, 1, null, -1);
+    }
+    for (let i = 0; i < ATTACK_FRAMES; i++) {
+      yield;
+      const frac = i / Math.max(1, ATTACK_FRAMES - 1);
+      bakeFrame(ATTACK_START + i, frac * 0.8, 0, 0, 'attack', frac);
+    }
+    for (let i = 0; i < SLAM_FRAMES; i++) {
+      yield;
+      const frac = i / Math.max(1, SLAM_FRAMES - 1);
+      bakeFrame(SLAM_START + i, frac * 1.1, 0, 0, 'slam', frac);
+    }
+    for (let i = 0; i < THROW_FRAMES; i++) {
+      yield;
+      const frac = i / Math.max(1, THROW_FRAMES - 1);
+      bakeFrame(THROW_START + i, frac * 0.9, 0, 0, 'throw', frac);
+    }
+    for (let i = 0; i < DEAD_FRAMES; i++) {
+      yield;
+      const frac = i / Math.max(1, DEAD_FRAMES - 1);
+      bakeFrame(DEAD_START + i, frac * 0.8, 0, 0, null, -1, frac);
+    }
+
+    model.animate({ t: 0, dt: 0, phase: 0, move: 0, action: null, hit: 0, dead: -1 });
+    if (legs) {
+      legs.reset();
+      legs.active = prevLegs;
+    }
+  } finally {
+    pose?.free();
+    if (legs) legs.active = prevLegs;
   }
 
-  model.animate({ t: 0, dt: 0, phase: 0, move: 0, action: null, hit: 0, dead: -1 });
-  if (legs) {
-    legs.reset();
-    legs.active = prevLegs;
-  }
-
+  // A whole palette, including its first texture reads, used to follow the final death poses.
+  yield;
   const palette: SwarmPaletteEntry[] = [];
   const srcMats = meshes.slice(0, slotCount).map((mesh) => mesh.material as LitMaterial);
   const swarmMaps = swarmMapsOf(srcMats, geometries.slice(0, slotCount));
+  yield;
   let paletteReady = true;
   for (let s = 0; s < slotCount; s++) {
     const m = srcMats[s];

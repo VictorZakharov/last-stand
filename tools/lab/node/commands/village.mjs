@@ -55,6 +55,11 @@ export default {
     ...COMMON_OPTIONS,
   },
   check(options) {
+    // Match the ranger used by the budget suite. Inheriting the last hero from lab:serve
+    // changes who stands on the dais, even when the command line is identical.
+    if (!options.only || options.only.split(',').some(part => 'sweepwithinbudgets'.includes(part.toLowerCase()))) {
+      options.class ??= 'ranger';
+    }
     if (options.film && (options.only !== 'fountainWaterFlows' || options.canary || options.pictures === false)) {
       throw labError('village --film needs --only fountainWaterFlows with pictures and no canary');
     }

@@ -23,3 +23,17 @@ test('a failed model piece restores the live detail', () => {
   assert.throws(() => atHeroDetail(model(), 1).next(), /bad piece/);
   assert.equal(heroDetail(), 0.6);
 });
+
+test('a worker wait reaches the queue after restoring the live detail', () => {
+  const wait = Promise.resolve();
+  function* pieces() {
+    yield wait;
+    return heroDetail();
+  }
+  const model = atHeroDetail(pieces(), 1);
+  setHeroDetail(0.35);
+  assert.deepEqual(model.next(), { done: false, value: wait });
+  assert.equal(heroDetail(), 0.35);
+  assert.deepEqual(model.next(), { done: true, value: 1 });
+  assert.equal(heroDetail(), 0.35);
+});

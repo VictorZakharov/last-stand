@@ -5,7 +5,7 @@
 // is gone with three. What's kept here is what both share: a kind's pieces, the kit material each draws with, how a
 // piece casts. The bodies keep their own meshes on a layer the camera doesn't draw (`CROWD_LAYER`, set by
 // `bodyAsOne.ts`), for what reads them: an arrow lodges in them, the outline draws them.
-import { Attribute, LitMaterial, Mat3, Mat4, Material, Mesh, Node, Vec3 } from '../../engine/api/index.ts';
+import { LitMaterial, Material, Mesh, Node, Vec3 } from '../../engine/api/index.ts';
 import type { Model } from '../../types';
 import { drawAsOne, drawnAsOne, farAsOne, kindMergedSteps, leaveAsOne } from './bodyAsOne';
 import { sameKitMaterial } from './kitTwin';
@@ -49,36 +49,7 @@ export function maxScale(o: Node): number {
 /** Whether a piece casts a shadow by the model's own choice (core/quality.ts keeps it in `userData.casts`). */
 export const castsOf = (m: Mesh): boolean => (m.userData.casts as boolean | undefined) ?? m.castShadow;
 
-/**
- * Every point of `from` placed by `m` into `to` from vertex `at`, as `Vector3.applyMatrix4` places each, read off the
- * array: read and written a vector at a time, the crowd's merge took 0.36 s of a boot's warm-up.
- */
-export function placeAll(from: Attribute, m: Mat4,
-  to: Float32Array, at: number): void {
-  const e = m.elements;
-  for (let i = 0, o = at * 3; i < from.count; i++, o += 3) {
-    const x = from.getX(i), y = from.getY(i), z = from.getZ(i);
-    const w = 1 / (e[3] * x + e[7] * y + e[11] * z + e[15]);
-    to[o] = (e[0] * x + e[4] * y + e[8] * z + e[12]) * w;
-    to[o + 1] = (e[1] * x + e[5] * y + e[9] * z + e[13]) * w;
-    to[o + 2] = (e[2] * x + e[6] * y + e[10] * z + e[14]) * w;
-  }
-}
-
-/** Every normal of `from` turned by `m` into `to` from vertex `at` and made a unit long, as `Vector3`'s would be. */
-export function turnAll(from: Attribute, m: Mat3,
-  to: Float32Array, at: number): void {
-  const e = m.elements;
-  for (let i = 0, o = at * 3; i < from.count; i++, o += 3) {
-    const x = from.getX(i), y = from.getY(i), z = from.getZ(i);
-    const nx = e[0] * x + e[3] * y + e[6] * z, ny = e[1] * x + e[4] * y + e[7] * z, nz = e[2] * x + e[5] * y + e[8] * z;
-    const scale = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
-    to[o] = nx * scale;
-    to[o + 1] = ny * scale;
-    to[o + 2] = nz * scale;
-  }
-}
-
+export { placeAll, turnAll } from '../../engine/pkg/runtime/attributes.ts';
 
 /**
  * `body` drawn as one with its kind from now on (`bodyAsOne.ts`), its own meshes put on `CROWD_LAYER`: false when it

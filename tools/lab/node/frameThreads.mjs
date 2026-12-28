@@ -1,0 +1,133 @@
+// A frame can stall anywhere when its thread isn't running. Compare the elapsed
+// step with Chrome's thread clock. Keep the strict gate independent of tracing.
+import { LIMIT } from '../page/callbacks.ts';
+const PREFIX = 'lab-frame/';
+const RENDER = 'bulwark-render/', PRESENT = 'bulwark-present/';
+
+/** Pair only marks from one thread. If Chrome omits thread timestamps, the
+ *  smallest enclosing task bounds the step's CPU time from above. */
+export function threadTimes(marks, tasks, all = false) {
+  const opened = new Map(), rows = [];
+  for (const { name, pid, tid, ts, tts } of marks.sort((a, b) => a.ts - b.ts)) {
+    const [, label, edge] = name.split('/');
+    const id = pid + '/' + tid + '/' + label;
+    if (edge === 'start') {
+      if (opened.has(id)) throw new Error('duplicate Chrome frame ' + label);
+      opened.set(id, { ts, tts });
+      continue;
+    }
+    const start = opened.get(id);
+    if (!start || !(ts > start.ts)) throw new Error('incomplete Chrome frame ' + label);
+    opened.delete(id);
+    const cpu = tts - start.tts;
+    rows.push({ label, pid, tid, from: start.ts, to: ts, elapsed: ts - start.ts,
+      cpu: Number.isFinite(cpu) && cpu >= 0 ? cpu : null });
+  }
+  if (opened.size || !rows.length) throw new Error('missing Chrome frame marks');
+  if (all) return rows;
+  return rows.sort((a, b) => b.elapsed - a.elapsed).slice(0, 10).map(row => {
+    if (row.cpu !== null) return row;
+    const task = tasks.filter(t => t.pid === row.pid && t.tid === row.tid && t.ts <= row.from
+      && t.ts + t.dur >= row.to && Number.isFinite(t.tdur)).sort((a, b) => a.dur - b.dur)[0];
+    return { ...row, bound: task?.tdur };
+  });
+}
+
+const ms = us => (us / 1000).toFixed(1);
+
+/** CPU spent on one image. Add disjoint sections on a thread, then sum across
+ * threads as processor cost, never as latency. Neither wall time nor an upper
+ * bound from a containing task can substitute for a missing thread clock. */
+export function imageWork(marks, measured, worker) {
+  if (!(Number.isInteger(measured) && measured > 0)) throw new Error('missing measured frame count');
+  function section(prefix) {
+    const entries = threadTimes(marks.filter(m => m.name.startsWith(prefix)), [], true);
+    const byLabel = new Map(entries.map(row => [row.label, row]));
+    if (entries.length !== measured || byLabel.size !== measured) throw new Error('incomplete or duplicate ' + prefix);
+    return byLabel;
+  }
+  const steps = section(PREFIX);
+  const renders = worker && section(RENDER), presents = worker && section(PRESENT);
+  const sameThread = (a, b) => a.pid === b.pid && a.tid === b.tid;
+  const rows = [];
+  for (const [label, page] of steps) {
+    const render = worker && renders.get(label), present = worker && presents.get(label);
+    if (worker && (!render || !present || sameThread(page, render) || !sameThread(page, present)
+      || present.from < page.to)) throw new Error('unmatched or overlapping picture ' + label);
+    if (page.cpu === null || (worker && (render.cpu === null || present.cpu === null))) {
+      throw new Error('missing Chrome thread clock for ' + label);
+    }
+    const draw = worker ? render.cpu : 0, accept = worker ? present.cpu : 0;
+    const cpu = page.cpu + draw + accept;
+    if (cpu <= 0) throw new Error('empty Chrome thread time for ' + label);
+    rows.push({ label, cpu, step: page.cpu, draw, accept });
+  }
+  return rows.sort((a, b) => b.cpu - a.cpu);
+}
+
+function reportWork(report, marks, worker) {
+  const rows = imageWork(marks, report.counts?.measured, worker);
+  const missed = rows.filter(row => row.cpu >= LIMIT * 1000);
+  const summary = 'CPU work per image (thread clocks) ' + missed.length + '/' + rows.length
+    + ' at least ' + LIMIT + ' ms, peak ' + (rows[0].cpu / 1000).toFixed(3)
+    + ' ms at ' + rows[0].label + ', p95 ' + ms(rows[Math.floor(rows.length * 0.05)].cpu) + ' ms';
+  const lines = rows.slice(0, 10).map(r => r.label + ' ' + ms(r.cpu) + '='
+    + [r.step, r.draw, r.accept].map(ms).join('+'));
+  report.text += '\n' + summary + '\n  CPU ms = page + render worker + bitmap acceptance: ' + lines.join(', ');
+  if (missed.length) (report.problems ??= []).push(summary);
+}
+
+/** Collect thread timings only in an explicitly traced run. */
+export async function frameThreads(side, enabled, run, marksOnly = false, { work, worker } = {}) {
+  if (!enabled) return run();
+  const session = await side.page.context().newCDPSession(side.page);
+  const marks = [], tasks = [];
+  session.on('Tracing.dataCollected', ({ value }) => {
+    for (const event of value) {
+      if (event.name.startsWith(PREFIX) || (work && (event.name.startsWith(RENDER)
+        || event.name.startsWith(PRESENT)))) marks.push(event);
+      else if (event.name === 'RunTask' && event.dur > 1000) tasks.push(event);
+    }
+  });
+  let report, rows;
+  try {
+    await session.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: {
+      // A long route needs timestamps on its own marks. Collecting every browser task for
+      // the optional upper bound filled 64 MiB and stalled trace delivery for over 30 s.
+      includedCategories: marksOnly ? ['blink.user_timing'] : ['blink.user_timing', 'toplevel'],
+      excludedCategories: ['*'], recordMode: 'recordContinuously',
+      traceBufferSizeInKb: 65536,
+    } });
+    try {
+      report = await run();
+    } finally {
+      let timer;
+      const complete = new Promise((resolve, reject) => {
+        // The full Crypt walk can fill the 64 MiB buffer. Delivering it over CDP under
+        // contention took longer than 10 s even after the page returned its result.
+        timer = setTimeout(() => reject(new Error('Chrome frame trace did not finish')), 30000);
+        session.once('Tracing.tracingComplete', resolve);
+      });
+      try {
+        await Promise.all([session.send('Tracing.end'), complete]);
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    rows = threadTimes(marks.filter(m => m.name.startsWith(PREFIX)), tasks);
+    if (work) reportWork(report, marks, worker);
+  } catch (error) {
+    if (!report) throw error;
+    // A bad trace still fails the command. Never discard the measured callbacks or
+    // the strict failures already returned by the page when the trace is lost.
+    return { ...report, problems: [...(report.problems ?? []), 'Chrome frame trace failed: ' + error.message] };
+  } finally {
+    await session.detach().catch(() => {});
+  }
+  const lines = rows.map(({ label, elapsed, cpu, bound }) => {
+    const work = cpu !== null ? ms(cpu) : bound === undefined ? '?' : '<=' + ms(bound);
+    return label + ' ' + ms(elapsed) + '/' + work;
+  });
+  report.text += '\nChrome step elapsed/thread ms (<= enclosing task, ? unavailable): ' + lines.join(', ');
+  return report;
+}

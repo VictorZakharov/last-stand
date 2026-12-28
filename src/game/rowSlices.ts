@@ -1,6 +1,9 @@
 // How much of the hall's other heroes is built between two frames, by how long the frames take, and whether the
 // loading screen waits for the last of them.
 
+import { FrameSchedule, work } from '../engine/pkg/runtime/schedule.ts';
+import { rustCalls } from '../engine/rustCalls.ts';
+
 /** a slice while the hero in focus is still missing, and the least of one while the engine boots (ms) */
 const LOADING_MS = 8;
 /** the least of a slice once he stands: a fifth of a 144 Hz frame (ms) */
@@ -14,6 +17,27 @@ const EAGER_MOST_MS = 16, EAGER_SHARE = 0.5;
 const QUICK_FRAME_MS = 1000 / 144;
 /** the frames in which it can show that: the first few after the boot are slow on any page */
 const TRIED_FRAMES = 8;
+
+const web = { target: 1000 / 60, reserve: 0, preferred: Infinity, wait: 4 };
+const gl = { target: 20, reserve: 11, preferred: 12, wait: 4 };
+
+/** The game names the target and the reserve for one indivisible piece of a model.
+ * Bulwark enforces the same deadline for the page and the worker. */
+export class LobbyPace {
+  private readonly schedule = new FrameSchedule();
+
+  start(at: number, webgl: boolean) {
+    work.start(at, (webgl ? gl : web).target);
+  }
+
+  begin(start: number, drawn: number, webgl = false): number {
+    return this.schedule.begin(start, drawn, webgl ? gl : web, rustCalls()?.FrameBudget);
+  }
+
+  left(now: number): number { return this.schedule.left(now); }
+
+  remaining(now: number, opening: boolean): number { return this.schedule.remaining(now, opening); }
+}
 
 /** Where a slice of the row is built: what's already up. */
 export interface RowMoment {

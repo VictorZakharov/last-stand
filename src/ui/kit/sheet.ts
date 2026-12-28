@@ -65,9 +65,8 @@ const COVERED_STEPS_MS = 4;
 /** the frames in a row a closed menu may give way in, to a slow frame or to other sheets' work, before it takes a step
  *  all the same: where every frame ran long it gave way for good, and was made whole in the frame it opened in */
 const SKIP_MOST = 3;
-/** a frame past this (ms) gains nothing by a closed menu giving way: it takes a step each such frame, a tenth of it */
-const SLOW_FRAME = 1000 / 60;
-const STEP_SHARE = 0.1;
+// A busy frame needs *less* hidden work. Share a small slice across unseen trees after reveal.
+const UNSEEN_MS = 0.55;
 /** whether a closed menu's elements are all made before any is followed again (`making`, `passedBy`): off is `lab kit`'s
  *  canary `ahead` */
 export const PASSES_MADE = { on: true };
@@ -87,7 +86,7 @@ export const treesUnfinished = (): boolean => UNFINISHED.size > 0;
 /** the trees holding a rewrite till its new nodes are ready (`sheetHold.ts`) */
 const HOLDING = new Set<SheetTree>();
 /** Whether some tree holds a rewrite (the lab's, before it reads a screen as settled). */
-export const treesHolding = (): boolean => HOLDING.size > 0;
+export const treesHolding = (tree?: SheetTree): boolean => tree ? HOLDING.has(tree) : HOLDING.size > 0;
 
 /**
  * A text field's own layout, a line along a row where its words stand, sent in its box's one style: an element's box
@@ -277,6 +276,7 @@ export class SheetTree implements Forwarded {
    *  read their boxes took every step, and what stood below them was left for the frame the menu opened in. */
   private paceRound = 1;
   private paced = false;
+  private changedDuringRound = false;
 
   /** Build a closed menu in steps, keeping its first page painted until opened. The root is laid out unseen
    *  (opacity 0, which takes no hits), so what its first page works out from its boxes is done before it opens: kept
@@ -286,6 +286,13 @@ export class SheetTree implements Forwarded {
    *  while it was closed moved What's new's columns as it next opened). */
   prepareHidden(): void {
     if (!this.root.element.classList.contains('hidden')) return;
+    // Nothing remains on screen to bridge a rewrite. A hold also disables the unseen work
+    // budget, so retire one left by a page that was being replaced as the menu closed.
+    if (this.hold) {
+      release(this.hold);
+      this.hold = null;
+      HOLDING.delete(this);
+    }
     this.panel.paintedUnshown(true);
     if (this.builtOnce) {
       this.preparation = 'ready';
@@ -435,7 +442,7 @@ export class SheetTree implements Forwarded {
   private tick(): void {
     takeMutations();
     const envChanged = environmentChanged();
-    if (!this.dirty && !envChanged) {
+    if (!this.dirty && !this.unfinished && !envChanged) {
       this.followControls();
       return;
     }
@@ -445,33 +452,25 @@ export class SheetTree implements Forwarded {
     const wholeWaits = this.making && (this.whole || envChanged);
     const whole = !wholeWaits && (this.whole || envChanged);
     if (wholeWaits) this.whole = true;
-    const slow = preparing && !PIPELINES.booting && lastFrameMs() > SLOW_FRAME;
-    this.stepMs = preparing && PIPELINES.booting ? COVERED_STEPS_MS
-      : slow ? Math.min(COVERED_STEPS_MS, Math.max(STEPS_MS, lastFrameMs() * STEP_SHARE)) : STEPS_MS;
-    if (preparing && !PIPELINES.booting && !slow && !this.hold && this.unfinished
-      && lastFrameMs() + STEPS_MS > 1000 / 144 && this.skipped < SKIP_MOST) {
+    const classes = this.root.element.classList;
+    const unseen = (!!this.preparation && classes.contains('hidden')) || classes.contains('stowed');
+    const busy = !PIPELINES.booting && unseen && lastFrameMs() + STEPS_MS > 1000 / 144;
+    this.stepMs = preparing && PIPELINES.booting ? COVERED_STEPS_MS : busy ? UNSEEN_MS : STEPS_MS;
+    // Opening always wins. Only defer an already hidden tree, never the change that hides it.
+    const spent = PIPELINES.booting ? sheetTicksRanNow() > 0 && frameElapsedMs() >= 12
+      : unseen && this.unfinished && frameElapsedMs() >= this.stepMs;
+    if (!this.hold && spent && this.skipped < SKIP_MOST) {
       this.skipped++;
-      this.dirty = true;
-      if (whole) this.whole = true;
-      return;
-    }
-    // While the loading screen covers the page (or for hidden/background-preparing sheets), pace dirty sheets across
-    // frames once at least one sheet has run and the frame has spent 6 ms (12 ms while booting) following sheets
-    // (always 0 under a frozen lab clock).
-    const hiddenSheet = this.preparation === 'building' || this.preparation === 'ready'
-      || this.root.element.classList.contains('hidden');
-    const budgetMs = PIPELINES.booting ? 12 : 6;
-    const givenWay = slow || (preparing && !PIPELINES.booting && this.skipped >= SKIP_MOST);
-    if (!this.hold && !givenWay && sheetTicksRanNow() > 0 && frameElapsedMs() >= budgetMs
-      && (PIPELINES.booting || hiddenSheet)) {
-      this.skipped++;
-      this.dirty = true;
+      if (envChanged) this.dirty = true;
       if (whole) this.whole = true;
       markSheetDeferred();
       return;
     }
     this.skipped = 0;
     markSheetTickRan();
+    // Continuing an unfinished pass is independent of invalidation. Remember an
+    // actual change in case it affects a sibling already visited in this round.
+    if (this.unfinished && (this.dirty || envChanged)) this.changedDuringRound = true;
     this.dirty = false;
     this.whole = wholeWaits;
     this.firstFollows = 0;
@@ -491,9 +490,11 @@ export class SheetTree implements Forwarded {
     this.followControls();
     if (!this.unfinished) {
       this.paceRound++;
-      // (what the round passed by may have changed since it was followed)
-      if (this.paced) this.dirty = true;
+      // Repeating solely because the pass spanned frames kept the closed pause
+      // menu visiting the same rows forever, even after a round that sent nothing.
+      if (this.paced && this.changedDuringRound) this.dirty = true;
       this.paced = false;
+      this.changedDuringRound = false;
     }
     if (this.making && !this.unfinished) this.madeAll = true;
     this.making = false;
@@ -508,7 +509,7 @@ export class SheetTree implements Forwarded {
       this.dirty = true;
     }
     const sent = takeUnlaid() || kitSent() !== before;
-    if (this.unfinished || sent) this.dirty = true;
+    if (sent) this.dirty = true;
     if (this.unfinished) UNFINISHED.add(this);
     else UNFINISHED.delete(this);
     // (ready a frame after its words are painted, their sizes laid out: waiting for a frame that sends nothing, a
@@ -646,7 +647,7 @@ export class SheetTree implements Forwarded {
       const hidden = (el as HTMLElement).hidden || el.classList.contains('hidden')
         || (el as HTMLElement).style?.display === 'none';
       if (!hidden) {
-        const kidsKey = `${parentKey}>${ownKey(el, this.ancestorStyled, this.index.ancestorClasses)}`;
+        const kidsKey = this.childKey(el, parentKey);
         if (!node.kidsWith || node.kidsWith.key === kidsKey) {
           const key = `${parentKey}>${ownKey(el, this.styled)}`;
           const rules = this.rulesOf(node, key);
@@ -795,9 +796,13 @@ export class SheetTree implements Forwarded {
       // (its words gone, the line that said them silenced: a text emptied, `.sd-said` as the study's menu opens, kept
       // saying what it last said)
       if (node.line?.text) node.line.set([]);
-      this.followKidsOf(node, style, `${parentKey}>${ownKey(element, this.ancestorStyled, this.index.ancestorClasses)}`);
+      this.followKidsOf(node, style, this.childKey(element, parentKey));
     }
     markNode(node, style.marks);
+  }
+
+  private childKey(element: Element, parentKey: string): string {
+    return `${parentKey}>${ownKey(element, this.ancestorStyled, this.index.ancestorClasses, this.named)}`;
   }
 
   /**
@@ -1151,7 +1156,9 @@ export class SheetTree implements Forwarded {
       // (children shown replaced: held where they stand till the new ones are ready; new ones not shown yet, gone)
       const held = this.hold;
       const shown = node.kids.filter((kid) => !held?.fresh.has(kid));
-      const holding = !this.noHold && shown.length > 0 && canHold(node);
+      // A prepared, closed menu still has layout boxes. Holding its invisible old controls
+      // forced all of the new hero's key diagrams through a single follow pass.
+      const holding = !this.preparation && !this.noHold && shown.length > 0 && canHold(node);
       for (const kid of node.kids) {
         this.uncontrol(kid);
         stopFields(kid);
@@ -1201,8 +1208,11 @@ export class SheetTree implements Forwarded {
    *  advance, so harnesses finish in a single frame. A closed menu still being built makes its next `FIRST_LEAST`
    *  nodes whatever else they take. */
   private paceSpent(): boolean {
+    // First builds already yield three frames out of four when busy. Keep
+    // their minimum progress even under load, unlike a later refresh.
     if (this.making && this.firstFollows < FIRST_LEAST) return false;
-    return this.paceNodes >= FIRST_LEAST && perfClock.now() - this.paceBegan > this.stepMs;
+    const least = this.stepMs < STEPS_MS ? 2 : FIRST_LEAST;
+    return this.paceNodes >= least && perfClock.now() - this.paceBegan > this.stepMs;
   }
 
   /** Defers `node.kids[from..]` to following frames via `followSome`, marking already-followed siblings to re-follow

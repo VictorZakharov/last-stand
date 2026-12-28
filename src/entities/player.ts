@@ -811,6 +811,12 @@ export class Player {
     this.handLight.intensity = 0;
   }
 
+  /** The same bind-space sole, toe and heel bounds the first pose will ask for, once his gear is on. */
+  readyFeet(): void {
+    const legs = this.model.joints?.root.userData.legs as LegIK | undefined;
+    legs?.measureFeet();
+  }
+
   /** Out of the scene, to be brought back whole (`unstowed`): a hero built ahead (`game/hall.ts`). His lights stay: they're
    *  every hero's (`heroLights`), and the scene's count of them every program's. */
   stowed(): void {
@@ -821,10 +827,13 @@ export class Player {
   /** Back in the scene from `stowed`, as if just built in `equipped`. */
   unstowed(equipped: Profile['equipped']): void {
     this.activateLights();
-    G.scene.add(this.obj);
-    this.recomputeStats(equipped);
+    // A settled selection is already registered, hidden. Adding it again removes and
+    // re-enters every bone and piece. reset() makes the root visible below.
+    if (this.obj.parent !== G.scene) G.scene.add(this.obj);
+    // takeSpareHero checked the exact gear and detail. Stats and key bindings can still have changed.
+    this.recomputeStats(equipped, true);
     this.reset();
-    if (this.local) this.setColour(ownColour());
+    if (this.local && this.colour !== ownColour()) this.setColour(ownColour());
     this.heroAsOne.resume();
   }
 
@@ -858,7 +867,7 @@ export class Player {
   }
 
   /** Take the character out of the scene (switching class in the lobby). */
-  dispose(): void {
+  dispose(retire?: (withdraw: () => () => void, root: Node) => void): void {
     this.chair.letGo();
     this.apart?.dispose();
     this.apart = null;
@@ -866,9 +875,29 @@ export class Player {
     this.stopChannel();
     this.ward?.onEnd?.();
     speakingHeroes.get(this.model)?.();
-    this.heroAsOne.dispose();
+    // Withdraw the merged draws before releasing any bones. Restoring the loose
+    // pieces while still linked queues a second set of records just to delete them.
+    if (retire) {
+      this.show(false);
+      this.heroAsOne.park();
+      retire(() => {
+        this.heroAsOne.unpark();
+        const restore = this.heroAsOne.retireHidden();
+        return () => this.releaseModel(restore);
+      }, this.obj);
+    } else {
+      this.heroAsOne.dispose();
+      this.releaseModel();
+    }
+  }
+
+  private releaseModel(restore?: () => void): void {
     // The two local lights belong to the scene, shared with cached heroes. Removing them changes every shader's key.
     G.scene.remove(this.obj);
+    if (restore) {
+      restore();
+      this.heroAsOne.dispose();
+    }
     this.farDetail.dispose();
     this.obj.traverse((o) => { const m = o as SkinnedMesh; if (m.isSkinnedMesh) { m.skeleton.dispose(); (m.material as Material).dispose(); } });   // (skinned meshes own a copy of their material)
     this.model.dispose();
@@ -939,7 +968,7 @@ export class Player {
     return alt ? formed(this, this.known.get(alt) ?? null) : null;
   }
 
-  recomputeStats(equipped: Profile['equipped']): void {
+  recomputeStats(equipped: Profile['equipped'], alreadyWorn = false): void {
     const prevLifePct = this.stats ? this.life / this.stats.maxLife : 1;
     this.equipped = equipped;
     this.stats = computeStats(this.cls.base, this.gearless ? {} : equipped);
@@ -958,8 +987,10 @@ export class Player {
     this.gear = gearOf(this.cls, equipped);
     this.fitToGear();
     this.giantHands = false;
-    this.model.setGear?.(this.drawnGear);
-    this.heroAsOne.invalidate();
+    if (!alreadyWorn) {
+      this.model.setGear?.(this.drawnGear);
+      this.heroAsOne.invalidate();
+    }
     this.life = this.stats.maxLife * prevLifePct;
   }
 
@@ -1116,8 +1147,8 @@ export class Player {
 
   /** what he held as his motions were last asked for (`readySits`) */
   private readiedFor = '';
-  /** The motions he may sit down by asked for as what he holds changes, once he's in play. */
-  private readySits(): void {
+  /** Request the motions for what he holds on focus in the hall, then whenever his gear changes. */
+  readySits(): void {
     const { weapon, offWeapon, shield } = this.gear;
     const held = `${weapon}|${offWeapon}|${shield}`;
     if (held === this.readiedFor || !this.model.hands) return;

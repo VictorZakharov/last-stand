@@ -9,6 +9,8 @@ import { preparePause } from './pauseSheet';
 import { G } from '../state';
 import { holdToConfirm, resetHold } from './holdButton';
 import { trainingPending } from '../game/training';
+import { focusedSpare, hallFocus, hallSlots } from '../game/hall';
+import { prepareBag } from './lobbyPanels';
 import { choosingChallenge, warChallenge, warKnobs, warMode, warTableChosen } from '../game/warTable';
 import { CHALLENGES, isChallenge } from '../data/challenges';
 import { TRIAL, TRIALS, recordClock } from '../data/trials';
@@ -146,7 +148,7 @@ function setControlsHelp(el: Element, html: string, diagrams: boolean): void {
 
 /** Controls help reflects the current key bindings (or the touch controls, when a finger is the input). Pass `scope`
  *  (`#pause` or `#help`) to update only the visible container rather than mutating closed dialogs. */
-export function renderControlsHelp(scope: ParentNode = document): void {
+export function renderControlsHelp(scope: ParentNode = document, player = G.player): void {
   const targets = scope.querySelectorAll('.controls-help');
   if (!targets.length) return;
   if (isTouch()) {
@@ -162,17 +164,17 @@ export function renderControlsHelp(scope: ParentNode = document): void {
     return;
   }
   // each copy (pause menu, How to play) gets its own SVG ids: a hidden copy's gradients don't paint
-  const kb = keyboardDiagram();
+  const kb = keyboardDiagram(player);
   targets.forEach((el) => {
     const inPause = !!el.closest('#pause');
     const heading = (name: string) => inPause ? `<h3 class="pb-diagram">${name}</h3>` : '';
-    setControlsHelp(el, heading('Keyboard') + kb + heading('Mouse') + mouseDiagram(inPause ? 'ms0' : 'ms1'), true);
+    setControlsHelp(el, heading('Keyboard') + kb + heading('Mouse') + mouseDiagram(inPause ? 'ms0' : 'ms1', player), true);
   });
 }
 
 /** What a skill key does, for the diagrams: the skill's icon (an element, and its picture if it has one), name and whether it is held. */
-function skillOn(k: SkillKey): { icon: string; art?: string; color: string; name: string; hold: boolean } | null {
-  const s = G.player.skillAt(k);
+function skillOn(k: SkillKey, player: typeof G.player): { icon: string; art?: string; color: string; name: string; hold: boolean } | null {
+  const s = player.skillAt(k);
   return s ? { icon: skillIconHTML(s.def), art: skillArt(s.def), color: s.def.icon.color, name: s.def.name, hold: !!s.def.channel } : null;
 }
 
@@ -199,7 +201,7 @@ const CONTROL_ICONS = {
  * The left of a keyboard, rows staggered like the real thing: the keys the game uses are lit and
  * show what they do (a skill's icon in its colour, or a word), the rest are dim.
  */
-function keyboardDiagram(): string {
+function keyboardDiagram(player: typeof G.player): string {
   // (`icon` a glyph, `skill` a skill's icon element, `art` its picture: the whole key, the labels over it)
   type Cap = { k: string; w?: number; icon?: string; skill?: string; art?: string; color?: string; cap?: string; tip?: string; hold?: boolean };
   const used: Record<string, Omit<Cap, 'k'>> = {
@@ -229,7 +231,7 @@ function keyboardDiagram(): string {
   }
   for (const k of SKILL_KEYS) {
     if (k.startsWith('mouse')) continue;
-    const sk = skillOn(k);
+    const sk = skillOn(k, player);
     used[k] = sk ? { skill: sk.icon, art: sk.art, color: sk.color, cap: sk.name, tip: sk.name, hold: sk.hold } : { cap: '—', tip: 'No skill bound' };
   }
   // (as far as P and M, in their places, each row on to the diagram's faded edge: from play, I and M set beside Alt
@@ -255,13 +257,13 @@ function keyboardDiagram(): string {
 }
 
 /** A mouse with callouts: each button's skill, the wheel (zoom, drag to turn the camera) and aiming. */
-function mouseDiagram(id: string): string {
+function mouseDiagram(id: string, player: typeof G.player): string {
   const btn = (k: SkillKey, side: string): string => {
-    const sk = skillOn(k);
+    const sk = skillOn(k, player);
     return `<div class="ms-label ${side}" style="--c:${sk?.color ?? 'var(--ink-dim)'}"><span class="ms-what">${side === 'lb' ? 'Left' : 'Right'} click${sk?.hold ? ' <em>hold</em>' : ''}</span>` +
       `<span class="ms-do${sk?.art ? ' art' : ''}">${sk ? `${sk.icon}${sk.name}` : '—'}</span></div>`;
   };
-  const l = skillOn('mouse0')?.color ?? '#555', r = skillOn('mouse2')?.color ?? '#555';
+  const l = skillOn('mouse0', player)?.color ?? '#555', r = skillOn('mouse2', player)?.color ?? '#555';
   // (keyed for the kit: its drawing, made again as a button's colour changes, leaves the callouts' panels as they are)
   return `<div class="ms" data-kit-keyed="" aria-label="Mouse controls">
     <svg viewBox="0 0 460 170" aria-hidden="true">
@@ -296,6 +298,7 @@ export function initMenus(h: MenuHooks): void {
   watchLobbyStowed($('#menu'));
   $('#war-solo').onclick = () => { sfx.click(); hooks.startSolo(); };
   onFrame(fitClosedPause);
+  onFrame(fitClosedBag);
   $('#btn-start').onclick = () => { sfx.click(); hooks.start(); };
   $('#btn-summary').onclick = () => { sfx.click(); hooks.summaryDone(); };
   $('#btn-fall-revive').onclick = () => { sfx.click(); hooks.reviveTraining(); };
@@ -406,8 +409,12 @@ export function initMenus(h: MenuHooks): void {
   }
   // short screens: the rail picks the one panel of the inventory shown
   const menu = $('#menu');
+  // Lay out the first bag the way it opens. Setting these root selectors on the first I
+  // invalidated every settled inventory panel and even prepared the chest we wouldn't draw.
+  menu.dataset.open = 'inventory';
+  menu.dataset.tab = 'gear';
   const pickTab = (t: string) => {
-    menu.dataset.tab = t;
+    if (menu.dataset.tab !== t) menu.dataset.tab = t;
     document.querySelectorAll<HTMLElement>('#lobby-rail [data-lt]').forEach((b) => b.classList.toggle('active', b.dataset.lt === t));
   };
   document.querySelectorAll<HTMLElement>('#lobby-rail [data-lt]').forEach((b) => {
@@ -615,7 +622,10 @@ export function openPanels(open: Panels): void {
   focusSlot(null);
   hideTooltip();
   if (open !== 'chest') openStashFilter(false);
-  if (!open) { endDrag(); openBook(false); }
+  if (!open) {
+    if (drag) endDrag();
+    openBook(false);
+  }
   // (a short screen opens on the gear, the stash's or the equipment's)
   if (open && !was) $<HTMLElement>('#lobby-rail [data-lt="gear"]').click();
   syncDiscard();
@@ -1027,6 +1037,42 @@ function renderWaveOptions(): void {
 
 let lastDollsClass = '';
 
+// Let a stable focus warm the equipment icons, including their first engine layout. A quick
+// flick through classes doesn't need them. The live menu still reads the actual saved items.
+let candidate: typeof G.player | undefined, nextCell = -1;
+// The actual save is read again on Enter. Keep just the focused grid until that first render.
+const preparedCells = new Map<string, StoreCell>();
+function fitClosedBag(): void {
+  if (!G.player) return;
+  // A return to the current class has no spare. Its hidden panel also needs to
+  // keep its layout, including when the player has browsed another class first.
+  const focus = hallSlots()[hallFocus()];
+  const next = focus?.id === G.player.cls.id ? G.player : focusedSpare();
+  if (candidate !== next) {
+    candidate = next;
+    nextCell = -1;
+    if (next) preparedCells.clear();
+    return;
+  }
+  if (!next || nextCell === Infinity || !idHas('menu', 'hidden') || !idOpen('heroes')) return;
+  if (nextCell < 0) {
+    renderOutfit(next.cls, next.equipped);
+    prepareBag();
+    nextCell = 0;
+    return;
+  }
+  const profile = next === G.player ? G.profile : focus?.profile;
+  if (!profile || profile.classId !== next.cls.id) return;
+  // One icon per frame, even for a full bag. Leave the chest alone until the real render.
+  if (nextCell < profile.inventory.length) {
+    const item = profile.inventory[nextCell++];
+    preparedCells.set(item.id, stashCells.get(item) ?? stashCell(item));
+    return;
+  }
+  renderStore('inventory', equippedPower(profile), profile);
+  nextCell = Infinity;
+}
+
 /** Split the page's writes from the kit's follow of them (lab behind). */
 export const menuWork = { calls: 0, options: 0, gear: 0, stats: 0, stores: 0, skills: 0 };
 
@@ -1036,13 +1082,6 @@ export function renderMenu(recompute = true): void {
   const p = G.profile;
   renderStart();
   renderWaveOptions();
-  const cls = CLASSES[p.classId];
-  setText($('.lo-title'), cls.book);
-  if (lastDollsClass !== cls.id) {
-    lastDollsClass = cls.id;
-    document.querySelectorAll<HTMLElement>('#equip .doll').forEach((d) => d.classList.toggle('hidden', d.dataset.class !== cls.id));
-  }
-
   setText($('#btn-saves'), `Save slot ${saveSlot()}`);
   const r = p.records;
   const recordsKey = `${r.bestWave}:${r.bestScore}:${r.runs}:${r.banked}`;
@@ -1057,15 +1096,47 @@ export function renderMenu(recompute = true): void {
   // equipment (each slot's element kept in place; only the slot(s) whose item or lock changed are updated)
   const gear = perfClock.now();
   focusSlot(null);
+  renderOutfit(CLASSES[p.classId], p.equipped);
+
+  // stats
+  const stats = perfClock.now();
+  if (recompute) G.player.recomputeStats(p.equipped);
+  const rows = $('#stats');
+  if (!rows.closest('.tab-page.off')) renderAttributes(rows);
+
+  // the inventory, and the stash (shown at the chest alone; each item in its cell, where the player left it: never
+  // sorted, but the stat filter, while one is set, draws its matches first)
+  const stores = perfClock.now();
+  renderStashFilter();
+  const eqPower = equippedPower(p);
+  for (const store of STORES) renderStore(store, eqPower);
+  preparedCells.clear();
+
+  const skills = perfClock.now();
+  renderLoadoutEditor();
+  menuWork.calls++;
+  menuWork.options += gear - began;
+  menuWork.gear += stats - gear;
+  menuWork.stats += stores - stats;
+  menuWork.stores += skills - stores;
+  menuWork.skills += perfClock.now() - skills;
+}
+
+function renderOutfit(cls: typeof G.player.cls, equipped: typeof G.profile.equipped): void {
+  setText($('.lo-title'), cls.book);
+  if (lastDollsClass !== cls.id) {
+    lastDollsClass = cls.id;
+    document.querySelectorAll<HTMLElement>('#equip .doll').forEach((d) => d.classList.toggle('hidden', d.dataset.class !== cls.id));
+  }
   const eq = $('#equip');
   if (eq.dataset.kitKeyed === undefined) eq.dataset.kitKeyed = '';
-  const main = p.equipped.weapon;
+  const main = equipped.weapon;
   const swaps = !cls.excludeSlots?.includes('offhand');
   for (const slot of SLOTS) {
     let entry = equipSlots.get(slot);
     if (!entry) entry = makeEquipSlot(slot);
     if (entry.el.parentElement !== eq) eq.appendChild(entry.el);
-    const it = p.equipped[slot];
+    const it = equipped[slot];
     // the off-hand of a two-hander: locked, and the tooltip says why
     const locked = slot === 'offhand' && !it && !!main && isTwoHanded(main, cls);
     const placeholderKey = it ? '' : basesFor(slot, cls)[0];
@@ -1115,40 +1186,23 @@ export function renderMenu(recompute = true): void {
     }
     entry.lock?.classList.toggle('hidden', !locked);
   }
+}
 
-  // stats
-  const stats = perfClock.now();
-  if (recompute) G.player.recomputeStats(p.equipped);
-  const rows = $('#stats');
-  if (!rows.closest('.tab-page.off')) renderAttributes(rows);
-
-  // the inventory, and the stash (shown at the chest alone; each item in its cell, where the player left it: never
-  // sorted, but the stat filter, while one is set, draws its matches first)
-  const stores = perfClock.now();
-  renderStashFilter();
-  const eqPower = new Map<Slot, number>();
-  if (p.inventory.length || p.stash.length) {
-    for (const slot of SLOTS) {
-      const eqd = p.equipped[slot];
-      if (eqd) eqPower.set(slot, itemPower(eqd));
-    }
+function equippedPower(p: typeof G.profile): Map<Slot, number> {
+  const power = new Map<Slot, number>();
+  if (!p.inventory.length && !p.stash.length) return power;
+  for (const slot of SLOTS) {
+    const item = p.equipped[slot];
+    if (item) power.set(slot, itemPower(item));
   }
-  for (const store of STORES) renderStore(store, eqPower);
-
-  const skills = perfClock.now();
-  renderLoadoutEditor();
-  menuWork.calls++;
-  menuWork.options += gear - began;
-  menuWork.gear += stats - gear;
-  menuWork.stats += stores - stats;
-  menuWork.stores += skills - stores;
-  menuWork.skills += perfClock.now() - skills;
+  return power;
 }
 
 /** A store's grid: its count, and its cells, each its item or empty (`Profile.cells`: a move or a bank leaves every
  *  other item where it stands); with a stat filter set, its matches first and the empty cells after them. */
-function renderStore(store: StoreId, eqPower: Map<Slot, number>): void {
-  const items = G.profile[store], size = RUN.stores[store];
+function renderStore(store: StoreId, eqPower: Map<Slot, number>, preview?: typeof G.profile): void {
+  const profile = preview ?? G.profile;
+  const items = profile[store], size = RUN.stores[store];
   const asked = exchanging && storeOf(G.profile, exchanging.id) === otherStore(store) ? ' · tap to exchange' : '';
   if (store === 'inventory') $('.stash-head').classList.toggle('exchanging', !!asked);
   setText($(`#${store}-count`), `(${items.length}/${size})${asked}`);
@@ -1158,8 +1212,9 @@ function renderStore(store: StoreId, eqPower: Map<Slot, number>): void {
   const empty = (emptyCells[store] ??= []);
   if (!items.length && grid.firstElementChild === empty[0] && grid.childElementCount === size
     && !grid.querySelector('[data-item]')) return;
-  const inCells = STORE_CELLS.kept && !filterSet();
-  const shown: (Item | null)[] = inCells ? itemsByCell(items, cellsOf(G.profile, store)) : sortStash(items);
+  // Only the live hero owns the active filter. Reconcile his sort order and marks on opening.
+  const inCells = !!preview || (STORE_CELLS.kept && !filterSet());
+  const shown: (Item | null)[] = inCells ? itemsByCell(items, cellsOf(profile, store)) : sortStash(items);
   for (let i = shown.length; i < size; i++) shown.push(null);
   const cells: HTMLElement[] = [];
   shown.forEach((it, at) => {
@@ -1167,10 +1222,10 @@ function renderStore(store: StoreId, eqPower: Map<Slot, number>): void {
       cells.push(empty[at] ??= emptyCell(at));
       return;
     }
-    const d = stashCells.get(it) ?? stashCell(it);
+    const d = stashCells.get(it)?.el ?? preparedCells.get(it.id)?.reuse(it) ?? stashCell(it).el;
     const eqp = eqPower.get(it.slot);
     const names = 'sitem' + (newIds.has(it.id) ? ' new' : '') + (eqp === undefined || itemPower(it) > eqp ? ' up' : '')
-      + (matchesFilter(it) ? '' : ' filtered') + (it === exchanging ? ' exchanging' : '');
+      + (preview || matchesFilter(it) ? '' : ' filtered') + (it === exchanging ? ' exchanging' : '');
     if (d.className !== names) d.className = names;
     cells.push(d);
   });
@@ -1328,7 +1383,11 @@ function itemUnder(target: EventTarget | null): string | null {
  *  items held, an item taken off was a drop of 21 ms and a frame of 26 after it (from play: "FPS drops to 115 from
  *  144, when removing the item from character into inventory"; `lab village --only itemsDragged`). An item is its
  *  own key: taken off and put on, it is the one object in the stash's list or a slot. */
-const stashCells = new WeakMap<Item, HTMLElement>();
+const stashCells = new WeakMap<Item, StoreCell>();
+interface StoreCell {
+  el: HTMLElement;
+  reuse(live: Item): HTMLElement | undefined;
+}
 const emptyCells: Partial<Record<StoreId, HTMLElement[]>> = {};
 
 /** An empty cell of a store, the `at`th of its grid (an item dropped on it goes there). */
@@ -1343,7 +1402,7 @@ function emptyCell(at: number): HTMLElement {
 /** A store item's cell: its icon, its tooltip, and what a click, a right-click and a drag of it do (the store it's in
  *  read as it's used: a cell goes with its item from one store's grid to the other's). Its class names are the
  *  render's, which change with what he wears. */
-function stashCell(it: Item): HTMLElement {
+function stashCell(it: Item): StoreCell {
   const d = document.createElement('div');
   const color = rarityOf(it.rarity).color;
   d.style.setProperty('--c', color);
@@ -1399,8 +1458,22 @@ function stashCell(it: Item): HTMLElement {
     else equip();
   };
   makeDraggable(d, () => ({ from: storeOf(G.profile, it.id) ?? 'inventory', item: it, slot: it.slot }));
-  stashCells.set(it, d);
-  return d;
+  const cell: StoreCell = {
+    el: d,
+    // A fresh load makes new Item objects. Reuse only identical artwork and slot bindings.
+    // All handlers above close over this variable, including the tooltip and drag payload.
+    reuse(live) {
+      if (it.slot !== live.slot || it.base !== live.base || it.rarity !== live.rarity || it.school !== live.school) {
+        return undefined;
+      }
+      stashCells.delete(it);
+      it = live;
+      stashCells.set(it, cell);
+      return d;
+    },
+  };
+  stashCells.set(it, cell);
+  return cell;
 }
 
 /** What a store item's card says at its foot: what a click, a right-click and a drag do with it where it's shown. */
@@ -2063,9 +2136,9 @@ function choosePauseTab(tab: PauseTab): void {
 }
 
 /** Sync only the pause page about to be shown, avoiding hidden-tab DOM mutations and closed-dialog updates on Escape. */
-function syncPauseTab(tab: PauseTab): void {
+function syncPauseTab(tab: PauseTab, player = G.player): void {
   if (tab === 'controls') {
-    renderControlsHelp(cachedId('pause') ?? document);
+    renderControlsHelp(cachedId('pause') ?? document, player);
   } else if (tab === 'settings') {
     refreshColourPickers();
     const blog = $<HTMLInputElement>('#opt-blog'), blogOn = battleLogEnabled();
@@ -2206,18 +2279,19 @@ const writtenFor: unknown[] = [];
  */
 function writePauseAhead(): void {
   if (!G.player) return;
+  const player = focusedSpare() ?? G.player;
   let changed = false;
   const hold = (at: number, value: unknown): void => {
     if (writtenFor[at] === value) return;
     writtenFor[at] = value;
     changed = true;
   };
-  SKILL_KEYS.forEach((key, at) => hold(at, G.player.skillAt(key)?.def));
+  SKILL_KEYS.forEach((key, at) => hold(at, player.skillAt(key)?.def));
   hold(SKILL_KEYS.length, G.mode === 'menu');
   hold(SKILL_KEYS.length + 1, isTouch());
   if (!changed) return;
   const tab = keptPauseTab();
-  syncPauseTab(tab);
+  syncPauseTab(tab, player);
   selectPausePage(tab);
 }
 

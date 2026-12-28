@@ -251,8 +251,8 @@ function nextPow2(n: number): number {
   return size;
 }
 
-/** how many vertices are merged a step: a millisecond's or so */
-const MERGED_A_STEP = 4000;
+/** Keep the weld interruptible even on a foe's first shadow slot. */
+const MERGED_A_STEP = 1024;
 
 /**
  * A slot's pieces merged into one indexed skinned geometry in the kind's bind pose, its vertices in the root's space:
@@ -315,6 +315,8 @@ function* mergeSteps(
     scratchNormalMatrix.getNormalMatrix(place);
     placeAll(g.attributes.position, place, scratchPos, 0);
     turnAll(g.attributes.normal, scratchNormalMatrix, scratchNorm, 0);
+    // Both shared matrices are consumed. Only this generator owns the transformed arrays.
+    if (vCount > MERGED_A_STEP) yield;
 
     const uvs = keepUv ? g.attributes.uv : undefined;
     const cols = colourSize ? g.attributes.color : undefined;
@@ -421,6 +423,7 @@ function* mergeSteps(
   out.setAttribute('skinIndex', new Attribute(skinIndex.slice(0, unique * 4), 4));
   out.setAttribute('skinWeight', new Attribute(skinWeight.slice(0, unique * 4), 4));
   out.setIndex(new Attribute(indices, 1));
+  if (unique > MERGED_A_STEP) yield;
   out.computeBoundingSphere();
   out.userData.shared = true;
   return out;

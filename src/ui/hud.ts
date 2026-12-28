@@ -75,7 +75,7 @@ import { drawMerchant } from './screens/merchant/merchantSheet';
 import { drawVillageMap } from './villageMapSheet';
 import { drawGuide } from './guide/guideSheet';
 import { drawDecision } from './decisionPanel';
-import { drawBottomBar } from './bottomBar';
+import { drawBottomBar, hotbarChanged } from './bottomBar';
 import { barReading } from './barReading';
 import { markAutoPickup } from './autoPickupMark';
 import { challengeRules, trainingLabel, trialOf } from '../game/warTable';
@@ -321,7 +321,9 @@ export function buildHotbar(player: Player): void {
       $('.key', slot.el).textContent = keyShown(def, slot.key);
     }
     if (builtFor === player && !anyDef) return;
+    if (G.mode === 'menu' && builtFor !== player) writeHeroBars(player);
     builtFor = player;
+    hotbarChanged();
     buildTouchSkills();
     return;
   }

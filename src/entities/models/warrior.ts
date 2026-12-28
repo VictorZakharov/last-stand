@@ -1070,7 +1070,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     // (set into its armhole, and shaped as the arm in it: `armShape`)
     // (made, then skinned, each a step of its own: in one with the wrists' joints, a hero's picture held a frame 15 to
     // 20 ms, `lab guide`)
-    const madeSleeve = sets.sleeve(s, { ...SLEEVE, bulge: 0, at: 0.24, cap: lod(10, 6), tube: lod(18, 9), shape: armShape });
+    const madeSleeve = yield* sets.sleeveSteps(s, { ...SLEEVE, bulge: 0, at: 0.24, cap: lod(10, 6), tube: lod(18, 9), shape: armShape });
     yield;
     { const at = sets.restOf(s); S.skinChain(deepen(madeSleeve, at.x, at.y, at.z), cloth, sh, [...sets.chainOf(s), el]); }
     yield;
@@ -1387,10 +1387,15 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
   // 0.13 to 1.47, the axe's bit from its beard's toe at 0.4 to its top at 0.74, the mace's flanges from 0.56 to 0.74,
   // the greataxe's bits from 0.62 to 1.07 with the spike over them, the maul's head round 0.99)
   add('Sword', 1.12, null, 0.024, [0.4, 1.06], (w, g) => sword(w, g, M), { at: 0.115, blade: true });
+  yield;
   add('Axe', 0.74, null, 0.024, [0.4, 0.74], (w, g) => axe(w, g, M), { at: 0.06, blade: false });
+  yield;
   add('Mace', 0.72, null, 0.026, [0.55, 0.74], (w, g) => mace(w, g, M), { at: 0.06, blade: false });
+  yield;
   add('Greatsword', 1.62, -0.24, 0.026, [0.6, 1.47], (w, g) => greatsword(w, g, M));
+  yield;
   add('Greataxe', 1.12, -0.3, 0.028, [0.62, 1.2], (w, g) => greataxe(w, g, M));
+  yield;
   add('Maul', 1.1, -0.28, 0.029, [0.88, 1.12], (w, g) => maul(w, g, M));
   const carry = new SwordCarry(j, grip, M);
   const tip = joint(grip, 0, 1.12, 0);

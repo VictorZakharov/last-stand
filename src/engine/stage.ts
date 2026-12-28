@@ -188,6 +188,25 @@ export class Stage implements StageLink {
   /** `node` and what's under it let go by the engine. */
   private leave(node: Node): void {
     for (const child of node.children) this.leave(child);
+    this.releaseNode(node);
+  }
+
+  /** Retire an inert, hidden rig in small batches, children before parents. The caller owns the
+   *  whole rig until it takes the root out of the scene. On interruption remove the root normally
+   *  before reuse. That releases just the nodes still linked, and entry restores the whole rig. */
+  *retireHidden(root: Node): Generator<void> {
+    if (root.link !== this || root.visible) return;
+    const nodes: Node[] = [];
+    root.traverse(node => nodes.push(node));
+    while (nodes.length > 1) {
+      if (root.link !== this || root.visible) return;
+      const end = Math.max(1, nodes.length - 16);
+      while (nodes.length > end) this.releaseNode(nodes.pop()!);
+      yield;
+    }
+  }
+
+  private releaseNode(node: Node): void {
     const id = node.engineId;
     if (id === NONE) return;
     if (node instanceof Light) this.lights.delete(node);

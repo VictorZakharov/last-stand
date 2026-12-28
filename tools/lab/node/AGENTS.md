@@ -57,6 +57,16 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   joining (`coopOpen`'s `extra`): the lab seeds every page's alike, and two that opened in one step drew one link
   id, the room seating them both in one slot. `relayLoad.mjs` replays a phase's messages through the real relay in
   a process of its own, `ws` taken from `server/relay`'s packages as it runs, so `lab:test` needs none of them.
+- `frameThreads.mjs` keeps the complete frame report even when Chrome fails to send the trace.
+  The timing error still fails the command. On long Crypt walks collect only the frame marks. All browser
+  tasks together overflowed the 64 MiB trace and exceeded 30 s of delivery time. Report a missing thread clock as
+  unknown. Short traces can still use their enclosing task as an upper bound.
+  With `--work`, pair every measured step with the render batch and bitmap acceptance by label.
+  Only thread timestamps count toward the CPU limit. Keep the original wall gates under `--strict`.
+  Place the end mark in the synchronous measurement callback of `lab.step`. On every 30th WebGL
+  frame the promise can resolve after bitmap acceptance. Counting that interval twice is an error.
+  For a renderer-specific run set `LAB_DEFER_FIRST_BOOT=1` on the server to skip the unused default page.
+  Later commands still get the previous configuration booted ahead.
 - `gpuLost.mjs`, `gpuRuns.mjs`, `sampleCost.mjs`: what reads an Apple GPU, which gives no timestamps: each pass and each
   run of the scene's draws sent and waited for alone, and 4 samples' cost with no game booted: [`MAC.md`](../MAC.md).
 - `gpuPassTargets.mjs`: the page script behind `passes --targets`: each render pass a frame begins, by its targets'

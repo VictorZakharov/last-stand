@@ -242,10 +242,9 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   step after a change was worked out from that time: the whole way at once. The curio spot's card, eased out as it
   closes, went in one frame (`lab decor --ease` read its opacity 0 in the close's first frame); from rest a step now
   sets off at the change, the move's first frame where it stood.
-- **A write that changes nothing drawn follows nothing** (`sheetDirty.ts`): an attribute written to the value it
-  had is dropped (`attributeOldValue`), and a write of `aria-*` or `title` passes a tree by unless one of its
-  selectors names the attribute (`attributesNamed`, `undrawn`): the stowed lobby's `aria-hidden` followed its
-  panels for nothing.
+- `sheetDirty.ts` skips unchanged attributes (`attributeOldValue`) and `aria-*` or `title` unless a selector
+  names them (`attributesNamed`, `undrawn`). Otherwise stowing the lobby wakes its panels via `aria-hidden`.
+- `shownOnPage.ts` reads village bar and minimap visibility without layout. Keep `lobbyMirrorShown` in sync with `_hud.scss`, `_quest.scss` and `_heroes.scss`.
 - **A mirror can be put away for the kit alone** (`putAway` in `shownOnPage.ts`, the class `kit-away`: the bottom
   bar off the yard, the minimap's column under the bag): what follows it reads it and all in it as not shown, and
   the page styles nothing again, where hiding it by `display` styled its 63 (31) elements as it went and came.
@@ -513,19 +512,17 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   decor`). A quarter of a view is kept up and down, a whole one across, as far as a turn of the pager goes: `lab ui
   --states pauseNews` holds no line further out painted, and none in view blank in any frame of a glide. Such a text
   is still broken at its width (`wrapFar` in `panel.ts`): its height places what stands in view.
-- **A closed menu being built makes every element before it follows any again** (`making`, `passedBy`), and its upkeep
-  carries on where the frame before left off (`paceRound`): begun from the top each frame, the rows that read their
-  boxes took every step (`lab kit`, "built ahead"). What its first page shows is written while it's closed too
-  (`writePauseAhead` in `menus.ts`).
-- `sheet.ts` exposes `unfinishedLayout` so the hidden What's new tab can wait for a complete pass before
-  marking column breaks. Reading partial rows changed the breaks 15 times after the hero pick. Check
-  `lab heropick --startup` for that work and `lab ui --states pauseNews` for the first open.
-- `sheet.ts` wakes just the root when the closed pause menu finishes its first pass. Only its
-  `inSteps` flag changes. A full refresh repeated the settled controls and dates in the first village
-  frames. Time a return with `lab heropick --returning` and check the first open with `lab ui --states pauseNews`.
+- `sheet.ts` builds a closed menu once (`making`, `lab kit`). Resume at `paceRound` and retry passed rows only
+  on new changes. Otherwise the pause menu repeats forever (`lab bagopen`). See `menus.ts` `writePauseAhead`.
+- `sheet.ts` exposes `unfinishedLayout` so What's new waits for complete rows. Partial rows changed the breaks
+  15 times after choosing a hero (`lab heropick --startup`). The closed pause menu's first pass changes only
+  `inSteps`. Wake just the root to avoid revisiting settled controls and dates in the village. Check with
+  `lab heropick --returning` and `lab ui --states pauseNews`.
 - `sheet.ts`: when a container becomes a line, `sayText` must retire its old children. It skips `followKids`
   entirely. The DEV button kept drawing the flicker test's three removed labels in every later screenshot.
   `lab ui --states coopCreate,coopAiHeroes` checks the removed elements have no drawn box after the rewrite.
+- `sheet.ts` drops rewrite holds in `prepareHidden`. Holding the closed pause menu bypassed its budget for
+  a 67.8 ms pass after choosing a hero. `lab behind` checks for a hold there.
 - `sheetAdopt.ts`: elements written again as they were take the old ones' nodes, their panels drawn on (from
   play, Play together: "bug when creating the room, it flickers a few times", "also when restoring the tab, it
   flickers too"; then "we should have guardrails to prevent this issue by design"). Screens render by writing
@@ -536,6 +533,7 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   is made afresh as before, held while it gets ready (`sheetHold.ts`: the hold can't keep a scrolled panel's).
   `lab ui` holds every state to it (`tools/lab/page/uiStill.ts`: standing still, the tab looked at again, a part
   written again the same, each counting the panels taken away); `KIT_ADOPT` off is its canary.
+- `sheetBody.ts` omits `in-hall` from mutation, ancestry and accent keys. HUD, touch and rotate observe it separately.
 - `sheetHold.ts`: a rewrite is held till its words are painted and its painted pictures made (`awaitedBoxes` in
   `sheetNode.ts`: a bevel, an arrow or a picture sized by its box is made only the follow after the box is laid
   out). Waiting for the words alone, Play together's tabs showed a frame of words with no buttons' bevels, no

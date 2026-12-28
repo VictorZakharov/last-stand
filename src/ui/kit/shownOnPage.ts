@@ -121,6 +121,24 @@ function plainlyHidden(element: Element): boolean {
   return false;
 }
 
+/** The village's two fixed HUD mirrors. Asking Blink on the way out of the hall or into the bag
+ *  flushes the styles of the entire page. Only their own display rules matter here. Runs (including
+ *  spectating) and any other elements keep the general visibility check. */
+export function lobbyMirrorShown(element: Element): boolean {
+  const parent = element.parentElement;
+  const inMap = parent?.id === 'minimap-wrap';
+  const hud = inMap ? parent.parentElement : parent;
+  if (hud?.id !== 'hud' || !hud.classList.contains('lobby') || hud.classList.contains('watching')) {
+    return shownOnPage(element);
+  }
+  if (inMap) {
+    // _hud.scss hides objectives and spoils here. _quest.scss leaves only the tracker indoors.
+    if (element.id === 'spoils' || element.classList.contains('objectives')) return false;
+    if (parent.classList.contains('indoors')) return false;
+  }
+  return !document.body.classList.contains('in-hall') && !isAway(element) && !plainlyHidden(element);
+}
+
 /** Whether `element` shows on the page (`checkVisibility()`), kept till what decides it changes; never while it's
  *  put away (`putAway`). */
 export function shownOnPage(element: Element): boolean {

@@ -11,16 +11,31 @@ import { isLazyFoe } from '../entities/bosses';
 import { sculptCome, sculptReady } from '../entities/models/form/sculpts';
 import { kindAhead } from '../entities/models/rigPool';
 import { stumpPreloaded } from '../world/stump';
-import { buildLater, wantedSoon } from './behind';
+import { buildLater, wantedSoon, type BuildStep } from './behind';
 import { biomeReady } from './biomeReady';
 import { handBiomeOver, handSkillsOver } from './warmup';
 import { approach } from './warm';
+import { perfClock } from '../core/perfClock';
 
 /** the waves whose foes are a battleground's first built (its roster grows with the waves) */
 const FIRST_WAVES = 12;
 
 /** the biomes begun, once each */
 const begun = new Set<BiomeId>();
+
+/** The walk can time actual generator turns without counting frames spent waiting for a sculpt. */
+export const fightWork = { read: null as ((part: string, step: number, ms: number) => void) | null };
+
+function* measured(part: string, steps: Generator<BuildStep, void, undefined>): Generator<BuildStep, void, undefined> {
+  if (!fightWork.read) return yield* steps;
+  for (let i = 0; ; i++) {
+    const at = perfClock.now();
+    const step = steps.next();
+    fightWork.read?.(part, i, perfClock.now() - at);
+    if (step.done) return;
+    yield step.value;
+  }
+}
 
 /** The fight's regular foes, biome `id`'s own first. */
 function foesFor(id: BiomeId): EnemyId[] {
@@ -30,21 +45,21 @@ function foesFor(id: BiomeId): EnemyId[] {
 }
 
 /** Foe `id`'s kind built, once a worker has sculpted its pieces. */
-function* foeSteps(id: EnemyId): Generator<void, void, undefined> {
-  void sculptReady(id);
-  while (!sculptCome(id)) yield;
+function* foeSteps(id: EnemyId): Generator<BuildStep, void, undefined> {
+  const ready = sculptReady(id);
+  while (!sculptCome(id)) yield ready;
   yield* kindAhead(id, ENEMIES[id].model);
 }
 
 /** All a fight in biome `id` is built of, a piece a step: its own foes, its ground, the other battleground's foes (every
  *  foe is readied before a fight begins). */
-function* fightSteps(id: BiomeId, seed: number): Generator<void, void, undefined> {
+function* fightSteps(id: BiomeId, seed: number): Generator<BuildStep, void, undefined> {
   const foes = foesFor(id), own = BIOMES[id].pool(FIRST_WAVES).length;
-  for (const foe of foes.slice(0, own)) yield* foeSteps(foe);
+  for (const foe of foes.slice(0, own)) yield* measured(foe, foeSteps(foe));
   performance.mark(`fight in the ${id}: its own foes built`);
-  yield* G.arena.biomeAhead(id, seed);
+  yield* measured(id, G.arena.biomeAhead(id, seed));
   performance.mark(`fight in the ${id}: its ground built`);
-  for (const foe of foes.slice(own)) yield* foeSteps(foe);
+  for (const foe of foes.slice(own)) yield* measured(foe, foeSteps(foe));
 }
 
 /** The hero is near (`PORTAL_NEAR`) biome `id`'s portal: its fight readied from now on, with the next run's `seed`. */

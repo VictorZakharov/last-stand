@@ -1,5 +1,9 @@
 # `village`
 
+The draw budgets in `sweepWithinBudgets` use the ranger, as in `lab check --commands village`. A command
+including the sweep defaults to that class even after a different hero ran on the same lab server.
+Use `--class` to investigate another lineup on the dais.
+
 One command of the lab in full, moved here from [`COMMANDS.md`](../COMMANDS.md) (which lists every command, and the
 options every command takes) for its size.
 
@@ -252,6 +256,11 @@ Retired on 2026-11-25, with the engine's house rule (#848): `roofsFromAbove`, `g
 read the game's own thinning (its ghosts, the shares it gives a wall, a roof or a column) against nothing thinned; on a
 cover seen from above (a house's walls and roofs, the hall's parts) the engine overwrites those shares, and draws its
 own (inside the hall the roof opens whole), which `lab houserule` checks: 24 of 24 views hold.
+
+`grassStillAcrossZoom` checks High's grass from above. With `--webgl2 --screen 1920x1080@1` it compares
+the former WebGL2 cap and the shared density in all three views. The GPU time is the whole frame.
+Each of 16 rounds draws six frames a side, reversing the order each round. The difference is the median of
+the rounds' differences. The canary caps both sides and must catch the identical grid at maximum zoom-out.
 
 `grassStillFromAbove` (`page/villageGrassRing.ts`, from play: "in top down, grass is visibly redrawing"): the blades alone
 from above, again with the rings' middle moved a stride: no band's light changing past 3% (0.7%). `--canary` thins the

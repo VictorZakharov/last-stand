@@ -71,6 +71,7 @@ const createRig = (type: EnemyId, modelId: string): PooledRig => built(rigSteps(
 /** A rig of `type` built, a piece a step (steps.ts): only a kind's first has more than a few. */
 function* rigSteps(type: EnemyId, modelId: string): Generator<void, PooledRig, undefined> {
   const model = yield* modelSteps(modelId);
+  yield;
   const baseScale = model.root.scale.x || 1;
   const obj = new Node();
   obj.name = `${type}:pool`;
@@ -98,7 +99,9 @@ function* rigSteps(type: EnemyId, modelId: string): Generator<void, PooledRig, u
     casts: true,
     get castsShadow() { return this.casts; },
   };
+  yield;
   yield* mergeAhead(crowdBody);
+  yield;
   joinCrowd(crowdBody);
   readyHulls(model.root);
 

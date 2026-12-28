@@ -9,10 +9,13 @@ import { headsReady, preloadHeads } from '../entities/models/head';
 import { builtInSlices, type SliceMs } from '../entities/models/steps';
 import { recorder } from '../perf/recorder';
 
+/** A worker cannot answer until this task ends. Stop this slice even if it has room for more pieces. */
+export type BuildStep = void | Promise<void>;
+
 /** A build in pieces: `steps` builds a piece a `next()`, `done` takes what the last returns. */
 interface Job {
   key: string;
-  steps: Generator<void, unknown, undefined>;
+  steps: Generator<BuildStep, unknown, undefined>;
   done: (built: unknown) => void;
   piece: number;
   detail: number;
@@ -35,6 +38,8 @@ export const WANTED_SOON = { ms: 4, most: 200 };
 /** the last frame's building: its time (ms), its pieces, the longest piece's time and which it was, by `perfClock`
  *  (a harness's: `lab behind`) */
 export const behindFrame = { ms: 0, pieces: 0, longest: 0, slowest: '' };
+/** Pieces pulled ahead of the queue (including the dais) can run even on a frame with no ordinary queue work. */
+export const priorityWork = { read: null as ((key: string, piece: number, ms: number) => void) | null };
 /** what the building took past `BEHIND.ms` (ms), paid back a frame's `BEHIND.ms` at a time before more is built: a
  *  piece of 10 to 17 ms built every frame held a return's lobby at 58 frames a second for its first 2.5 s, against
  *  main's 129 (`npm run stalls -- --scenario boot`) */
@@ -65,8 +70,14 @@ export function behindBudget(): number {
   return Math.min(jobs[0]?.soon ? WANTED_SOON.ms : BEHIND.ms, Math.max(SLACK.least, room.fastest - room.work - SLACK.margin));
 }
 
+/** Keep the row progressing even on a busy machine. Reserve headroom for a piece that
+ *  overruns its turn. In particular don't *increase* this allowance after a slow frame. */
+export function daisBudget(share: number): number {
+  return Math.min(share, Math.max(1, 1000 / 60 - room.work - SLACK.margin));
+}
+
 /** `steps` queued as `key` (once: a key queued already is left as it is), `done` given what it builds. */
-export function buildLater<T>(key: string, steps: Generator<void, T, undefined>, done: (built: T) => void): void {
+export function buildLater<T>(key: string, steps: Generator<BuildStep, T, undefined>, done: (built: T) => void): void {
   if (queued(key)) return;
   const detail = heroDetail();
   jobs.push({ key, steps: atHeroDetail(steps, detail), detail, done: done as (built: unknown) => void, piece: 0, soon: false });
@@ -98,7 +109,7 @@ export function wantedSoon(key: string): void {
 /** Whether what's built next is wanted in a few seconds (`wantedSoon`). */
 export const buildingSoon = (): boolean => !!jobs[0]?.soon;
 
-/** `key`'s build finished now, all its pieces left at once: it's wanted. False if it isn't queued. */
+/** `key`'s build finished now, all its pieces left at once. False if absent or still waiting on a worker. */
 export function finishNow(key: string): boolean {
   const i = jobs.findIndex((job) => job.key === key);
   if (i < 0) return false;
@@ -108,6 +119,10 @@ export function finishNow(key: string): boolean {
     if (next.done) {
       job.done(next.value);
       return true;
+    }
+    if (next.value) {
+      jobs.splice(i, 0, job);
+      return false;
     }
   }
 }
@@ -133,13 +148,15 @@ export function buildOnly(key: string, budget: { ms: number; most: number }): bo
   for (let pieces = 0; pieces < budget.most; pieces++) {
     if (pieces && perfClock.now() - start >= budget.ms) break;
     if (!headsReady(job.detail)) { void preloadHeads(job.detail); break; }
+    const at = priorityWork.read ? perfClock.now() : 0;
     const next = job.steps.next();
     job.piece++;
     if (next.done) {
       jobs.splice(jobs.indexOf(job), 1);
       job.done(next.value);
-      break;
     }
+    priorityWork.read?.(key, job.piece, perfClock.now() - at);
+    if (next.done || next.value) break;
   }
   room.built += perfClock.now() - start;
   return true;
@@ -185,6 +202,7 @@ export function buildBehind(budgetMs = BEHIND.ms, enqueue?: () => void): void {
       behindFrame.slowest = `${job.key}'s piece ${job.piece}`;
     }
     job.piece++;
+    if (!next.done && next.value) break;
   }
   behindFrame.ms = perfClock.now() - start;
   room.built += behindFrame.ms;

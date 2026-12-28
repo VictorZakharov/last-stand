@@ -1,6 +1,9 @@
 # `bagopen`
 
-`npm run lab -- bagopen [--canary] [--profile=eventFrame]`
+`npm run lab -- bagopen [--webgl2] [--canary] [--profile=eventFrame]`
+
+Use `--webgl2` to check the fallback renderer. This measures an already populated bag.
+For the first I after choosing a different class, run `behind --pick --webgl2`.
 
 The frame the bag (the inventory, I) opens or shuts in, on the village's square and in the training yard, by its
 parts against a quiet frame. What it found, and what is still over the owner's 1 ms, is
@@ -13,10 +16,16 @@ again:
 
 - **the yardstick**: the lobby's panels made `inert` and back, the page's styles and layout timed after each
   (`restyleYardstick` in `page/pageStyles.ts`, the middle of 15): what a restyle of the 500 elements under them costs
-  on this machine now;
+  on this machine now. Each turn gets its own reference before the opposite event is prepared.
+  The report gives the median reference and the median of the paired ratios for opening and closing.
+  The reference and the canary force the offscreen HTML mirrors to
+  style their descendants. With the game's normal `content-visibility: auto`, Chrome can
+  skip every item and report a zero reference. All ordinary turns use the game's styles.
 - **a quiet frame**, with the bag shut and with it open, and what the open bag costs every frame it shows;
-- **the event's time**: the game's writes to the page (`openPanels`), the page's styles and layout after them (asked
+- **the event's time** includes any layout left pending by the preceding steps, measured before input,
+  the game's writes to the page (`openPanels`), the page's styles and layout after them (asked
   for by the measure, so the frame doesn't pay for them), the frame, and the page again after it;
+- **the peak and count at or above 20 ms** across all nine turns, including the first, using each turn's own sum;
 - **the frame's parts** over a quiet frame's (the game's own frame profile);
 - **the page's styles the frame itself asked for**: what the frame wrote to the page inside its update, brought up
   to date for the first to ask after each write, and which function paid (`page/pageAsks.ts`: `checkVisibility` and
@@ -31,23 +40,23 @@ again:
 
 ## What it holds
 
-- The page's styles after the writes are at most 0.6 of the yardstick (`STYLES_SHARE`): a share of a restyle read
-  on the same page at the same moment, so the hold is the same on a loaded PC and a lent one. Plain runs read
-  none of it now (0.0 ms of 0.7 on the lent 4080; 0.3 before the body's `:has()` rules went).
-- The counts stay near what they are (`MOST`): 30 nodes followed (18 as it is), 30 changes sent (11 to 16), 20
-  elements written (13), 2 pictures painted (none), 14 asks of the page's styles.
+- The page's styles and layout after the writes may take at most 0.6 of the yardstick (`STYLES_SHARE`).
+  Writing `inert` on any stowed panel also fails, even when CPU load changes between calibration and input.
+- The ceilings (`MOST`) are 30 nodes followed, 30 changes sent, 20 elements written, 2 pictures painted and 14
+  requests for page styles. A whole inventory traversal also fails, even when spread over several frames.
+  The reference restyle comes after the first open and close so a cold boot measures populated panels.
 
 ## Its canary
 
 `--canary` puts three old ways back (`page/bagOpenCanary.ts`), each of which its own hold must catch:
 
 - the stowed panels made `inert` as the bag shuts and taken off as it opens, as `openPanels` once did
-  (`setPanelsInert`): the styles then read 0.9 to 1.8 of the yardstick, caught at all four events;
-- a class of the page's own written on the lobby's root (`#menu`) that no switch of its sheet reads, as `stowed`
-  was before it became one: the whole tree followed, 74 nodes against 18, caught at all four events (before the
-  switch a whole follow was 118 against 92 as it was, under the ceiling, and no canary of it could be told apart);
-- the minimap's column letting its pictures go while the bag hides it: 10 pictures painted as the bag shuts in the
-  yard, caught there (the square's shut paints one, under the ceiling's two to spare).
+  (`setPanelsInert`). The observer must catch the attribute change at all four events. The report also
+  counts how often the restyle exceeded the time limit.
+- a class written on the lobby root (`#menu`) that no switch reads. The test must catch a whole traversal at all four
+  events, even if a closed panel runs out of time before visiting 30 nodes
+- the minimap and tracker's pictures released while hidden. The canary forces the column to hide even on a
+  desktop with room beside the bag. Repainting must cross the picture ceiling at least once.
 
 ## Reading it
 

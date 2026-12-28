@@ -19,6 +19,7 @@ import { mapsArrived } from '../core/textures';
 import { ENEMIES, type EnemyId } from '../data/enemies';
 import { BIOME_IDS, type BiomeId } from '../data/biomes';
 import { SKILL_IMPLS } from '../combat/skills/index';
+import { builtInSlices } from '../entities/models/steps';
 import { CLASSES } from '../data/classes/index';
 import { BEHIND } from './behind';
 import { perfClock } from '../core/perfClock';
@@ -230,14 +231,28 @@ function spawned(name: string, spawn: () => unknown): void {
   named(name, G.scene.children.filter((o) => !before.has(o)));
 }
 
-/** The samples of the skills `model`'s classes cast (each skill once), named for what uses them. */
-function* skillsOf(model: string): Generator<Node[]> {
+/** The skills with samples that `model`'s classes cast, each skill once. */
+function skillsOf(model: string): string[] {
   const classes = Object.values(CLASSES).filter((c) => c.model === model);
   const impls = new Set(classes.flatMap((c) => c.skills.map((s) => s.impl)));
-  for (const impl of impls) {
-    const warm = SKILL_IMPLS[impl]?.warm;
-    if (warm) yield named(`skill: ${impl}`, warm());
+  return [...impls].filter(impl => SKILL_IMPLS[impl]?.warm);
+}
+
+/** Prepare a skill between frames, measuring the longest uninterrupted part including final assembly. */
+export async function skillSamples(impl: string, pause: () => Promise<void>): Promise<Node[]> {
+  const { warm, prepareWarm } = SKILL_IMPLS[impl];
+  let start = behindWork.observe ? perfClock.now() : 0;
+  let peak = 0;
+  if (prepareWarm) {
+    await builtInSlices(prepareWarm(), async () => {
+      if (behindWork.observe) peak = Math.max(peak, perfClock.now() - start);
+      await pause();
+      if (behindWork.observe) start = perfClock.now();
+    }, behindSlice);
   }
+  const samples = named(`skill: ${impl}`, warm?.() ?? []);
+  if (behindWork.observe) behindWork.slices.push({ need: 'fight', part: impl, ms: Math.max(peak, perfClock.now() - start) });
+  return samples;
 }
 /** Submit the village and its shared effects before the menus' first paint. */
 export async function compileTheLobby(): Promise<void> {
@@ -756,7 +771,8 @@ export interface WorkSlice { need: Need; part: string; ms: number }
  * whatever ran then, an await of a worker's reply too, so it names what ran more than it times it: the harness times
  * the page's work between frames itself, waiting for every step `waiting` to have `resumed` and run its slice.
  */
-export const behindWork = { on: false, slices: [] as WorkSlice[], waiting: 0, resumed: 0 };
+// The walk times synchronous skill construction only, leaving pacedBehindStep's waits intact.
+export const behindWork = { on: false, observe: false, slices: [] as WorkSlice[], waiting: 0, resumed: 0 };
 
 /** `need`'s steps timed into `behindWork`: `wrap` a wait, and `part` names what's being warmed. */
 function timedSteps(need: Need): { part: string; wrap: (wait: () => Promise<void>) => () => Promise<void> } {
@@ -842,7 +858,8 @@ async function yardSkills(models: readonly string[], shared: boolean): Promise<v
   }
   for (const model of models) {
     await pause();
-    for (const samples of skillsOf(model)) {
+    for (const impl of skillsOf(model)) {
+      const samples = await skillSamples(impl, pause);
       await AHEAD.handOver?.(samples);
       await pause();
     }

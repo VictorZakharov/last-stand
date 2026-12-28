@@ -63,7 +63,8 @@ export function paintMap(inRun: boolean, room: RoomId | null, yaw: number, side:
     c.translate(-view.dx * s, -view.dz * s);
     if (inRun) drawArenaOnMinimap(c, REF_W, s, view.zoom);
     else if (room) drawRoomOnMinimap(c, room, REF_W);
-    else drawVillageOnMinimap(c, REF_W, view.zoom, { x: view.dx, z: view.dz });
+    // The GPU map owns the plinth dots separately, like its players and pings.
+    else drawVillageOnMinimap(c, REF_W, view.zoom, { x: view.dx, z: view.dz }, undefined, false);
     c.restore();
   };
 }

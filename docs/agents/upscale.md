@@ -259,5 +259,6 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md).
   couldn't tell the finer read from the scene's own level at the size it looked (a hair darker in the letters'
   strokes, no fault of its own), and judged the sharpening as its bullet above says.
 - **Not done**: edge-directed laying (FSR 1's first pass,
-  twelve reads), which would smooth the stepped slants at 50% at twice the reads; and what a scaled scene's crawl
-  really wants, the frames before it (temporal anti-aliasing), which the engine has none of.
+  twelve reads), which would smooth the stepped slants at 50% at twice the reads.
+  High now resolves temporal anti-aliasing at the scene's own resolution before upscaling
+  ([engine-frame.md](engine-frame.md)). Lower levels still use spatial filtering alone.

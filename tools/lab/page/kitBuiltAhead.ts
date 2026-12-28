@@ -18,10 +18,8 @@ const FRAMES = 100;
 /** how far the clock moves each time it's asked (ms) */
 const CLOCK_STEP = 0.3;
 
-const SHEET: sheets.Sheet = [
-  { at: '#lab-kit-ahead', flex: true, box: { direction: 'column' } },
-  { at: '.reads', box: (element) => ({ minHeight: (drawnFor(element)?.rect()?.h ?? 0) > 0 ? 4 : 3 }) },
-];
+// Longer than the three frames an unfinished sheet can skip when the scene is busy.
+const QUIET = 6;
 
 /** The closed menu built in `room`; what's wrong in `problems`. */
 export async function builtAhead(lab: Lab, room: Panel, canary: boolean, lines: string[],
@@ -43,7 +41,16 @@ export async function builtAhead(lab: Lab, room: Panel, canary: boolean, lines: 
   let at = now();
   let tree: sheets.SheetTree | null = null;
   try {
-    tree = new sheets.SheetTree(menu, SHEET, 'ui', room);
+    let reads = 0;
+    const sheet: sheets.Sheet = [
+      { at: '#lab-kit-ahead', flex: true, box: { direction: 'column' } },
+      { at: '.reads', box: (element) => {
+        reads++;
+        return { minHeight: (drawnFor(element)?.rect()?.h ?? 0) > 0 ? 4 : 3 };
+      } },
+      { at: '.revised', box: { minHeight: 9 } },
+    ];
+    tree = new sheets.SheetTree(menu, sheet, 'ui', room);
     perfClock.now = () => (at += CLOCK_STEP);
     tree.prepareHidden();
     const last = menu.lastElementChild!;
@@ -56,6 +63,23 @@ export async function builtAhead(lab: Lab, room: Panel, canary: boolean, lines: 
     lines.push(`built ahead: ${made} of the closed menu's ${ROWS} rows laid out in ${frames} frames`);
     if (made < ROWS) {
       problems.push(`ahead: ${ROWS - made} of a closed menu's ${ROWS} rows not laid out after ${FRAMES} frames`);
+    } else if (!canary) {
+      // A pass spanning frames used to queue itself again even when nothing changed.
+      let quiet = 0;
+      for (let i = 0; i < 2 * FRAMES && quiet < QUIET; i++) {
+        const before = reads;
+        await lab.step(1);
+        quiet = reads === before && !tree.unfinishedLayout ? quiet + 1 : 0;
+      }
+      if (quiet < QUIET) problems.push('ahead: the closed menu kept following unchanged rows');
+      const first = menu.firstElementChild!;
+      first.classList.add('revised');
+      const before = reads;
+      await lab.step(QUIET);
+      if (reads === before || drawnFor(first)?.styled.minHeight !== 9) {
+        problems.push('ahead: the closed menu missed a changed row');
+      }
+      lines.push(`built ahead: ${quiet} quiet frames, rows read again ${reads - before} times after a change`);
     }
   } finally {
     perfClock.now = now;

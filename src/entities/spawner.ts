@@ -13,10 +13,14 @@ let spawnSink: ((e: Enemy) => void) | null = null;
 export function setSpawnSink(fn: typeof spawnSink): void { spawnSink = fn; }
 
 export function spawnEnemy(type: EnemyId, pos: Vec3, opts: Omit<EnemyOpts, 'pos'> & { staged?: boolean } = {}): Enemy {
-  const e = new Enemy(type, { ...opts, pos });
+  return enterEnemy(new Enemy(type, { ...opts, pos }), pos, opts.staged);
+}
+
+/** Only on entry does a prepared foe join the simulation, announce itself or play its effects. */
+export function enterEnemy(e: Enemy, pos: Vec3, staged = false): Enemy {
   G.enemies.push(e);
   markFoeGridDirty();
-  if (opts.staged) {
+  if (staged) {
     // A scene owns the entrance, including the first pose and the reveal effects.
     e.spawning = 0;
     e.obj.position.y = pos.y;

@@ -8,7 +8,7 @@ import { Vec2 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { qualityBudget, qualityLevel, qualitySetting } from '../core/quality';
 import { QUALITY } from '../data/quality';
-import { sceneRatio, sceneSamples, sceneSize, viewMode } from '../core/renderer';
+import { drawnSceneSamples, sceneRatio, sceneSize, viewMode } from '../core/renderer';
 import { hdrActive } from '../core/hdr';
 import { lateCompiles, shaderErrors } from '../core/shaders';
 import { isCoop } from '../net/role';
@@ -60,7 +60,7 @@ export function settings(): Record<string, number | string | boolean> {
     quality: level,
     setting: qualitySetting(),
     budgetPx: Number.isFinite(qualityBudget()) ? qualityBudget() : 0,
-    msaa: sceneSamples(),
+    msaa: drawnSceneSamples(),
     shadowMap: QUALITY[level].shadowMap,
     scene: `${scene.x}x${scene.y}`,
     sceneRatio: Math.round(sceneRatio() * 100) / 100,

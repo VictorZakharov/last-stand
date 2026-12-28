@@ -9,7 +9,6 @@
 // only the tiles in view and in its band are drawn (on the CPU, as the mesh is about to be drawn by a camera). Blades
 // gather in tufts and patches, bend along an arc, turn a little to the camera seen edge on and sway in the wind.
 // Nothing here changes a program as the camera moves: the tiles, the grids' origins and the count are uniforms.
-import { RUST } from '../engine';
 import { rustLook } from '../engine/custom';
 import { bladeLook, swardLook } from '../engine/looks/meadow';
 import type { LanternPools } from '../engine/looks/lanternPools';
@@ -433,12 +432,8 @@ function oneBandNow(camera: Camera, k: number): { from: number; to: number } {
   // grass but not so dense"; Very low thins as Low did, 8 m and one in 16, Low 11 m and one in 8)
   const thinned = Math.sqrt(spread);
   oneNow.reach = ONE_GRASS.reach / thinned;
-  // (on WebGL2 there is no `cs_place` compute pass to cull blades before vertex shading: with `leastTufts` above 0.25,
-  // `fromLevel(1)` returns Infinity and stretches Ring 1's 0.15 m grid all the way to 85 m — 260k raw instances /
-  // 1.05M unculled triangles running vertex hooks at every corner. Capping `leastTufts` to 0.25 on WebGL2 keeps every
-  // blade within 32 m identical while handing far grass over to coarser rings, cutting ~650k triangles / ~0.6 ms GPU)
-  const leastTufts = RUST.backend === 'webgl2' ? Math.min(ONE_GRASS.leastTufts, 0.25) : ONE_GRASS.leastTufts;
-  oneNow.least = (tuftOf() > 1 ? leastTufts : ONE_GRASS.least) / (thinned * thinned);
+  // Both renderers need the fine grid for High's unthinned top view and the same distant tufts in close views.
+  oneNow.least = (tuftOf() > 1 ? ONE_GRASS.leastTufts : ONE_GRASS.least) / (thinned * thinned);
   return oneBand(k, oneNow.high, oneNow.reach, oneNow.least);
 }
 

@@ -31,6 +31,7 @@ measures skip this count.
   digits and casts the last skill again, which must be caught making them. It pictures the dummies as the casts end
   (`--after 2.5` with the number still over the one struck), for an `--ab` to hold alike. For example,
   `perf splinterBolt --class mage --lobby --require-hit --view third --quality high --frames` times a cold strike.
+  Add `--webgl2` to check that the village's post-draw budget still prepares the digits before the hit.
   A report from play had Void Lance at half the
   lobby's frame rate, which no way of casting it there showed (the GPU 4 to 5 ms with it and without, each of four
   ways; its particles' fill twice the lobby's own, 3 times the scene's pixels) and the report's own casts before and

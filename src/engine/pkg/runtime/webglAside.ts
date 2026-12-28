@@ -11,7 +11,7 @@
 // links them side by side meanwhile. A draw with a program not linked yet is left out of its frame and counted, and
 // the loading screens wait for it, as for WebGPU's; one whose result is kept (made as the engine starts: a map's
 // levels, the lamps' shadows) waits for its program there and then.
-// Pure, no imports: Node runs its unit test on a made-up driver (tools/lab/test/webglAside.test.mjs).
+// Pure, no imports: Node runs its unit test on a made-up driver (a driver stub can hold a link open).
 
 type Gl = WebGL2RenderingContext;
 /** the calls that set a uniform: its place, then its values */

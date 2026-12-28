@@ -61,6 +61,8 @@ export interface FarDetail {
   readonly far: boolean;
   /** the meshes that have a coarse geometry */
   readonly meshes: number;
+  /** A spare's first close view. While focused, keep taking late worker results until interrupted. */
+  prepareClose(focused?: boolean): Generator<void, void, undefined>;
   update(distance: number): void;
   dispose(): void;
 }
@@ -393,9 +395,10 @@ export function farDetail(root: Node | readonly Mesh[], foe = false, whole = fal
   };
 
   /** Some of the coarse geometries still waiting handed over: whether any was. */
-  const handOver = (): boolean => {
+  const handOver = (one = false): boolean => {
     const prepare = farHandOver.prepare;
-    let left = handCastersOver(frameBudget()), any = false;
+    // Only the live update drains the shared caster queue.
+    let left = one ? frameBudget() : handCastersOver(frameBudget()), any = false;
     while (waiting.length && left > 0) {
       const [mesh, fewer] = waiting.shift()!;
       if (handed.has(fewer)) continue;
@@ -410,6 +413,7 @@ export function farDetail(root: Node | readonly Mesh[], foe = false, whole = fal
       countName(FAR_SAID.handedNames, `${farPool.drawnApart?.(mesh) === false ? 'merged away' : 'apart'}: ${standIn.name}`);
       left -= fewer.attributes.position.count;
       any = true;
+      if (one) break;
     }
     budgetLeft = left;
     return any;
@@ -532,6 +536,37 @@ export function farDetail(root: Node | readonly Mesh[], foe = false, whole = fal
   return {
     get far() { return far; },
     get meshes() { return pairs.length; },
+    *prepareClose(focused = false) {
+      if (detailPending()) tickDetail();
+      find();
+      yield;
+      if (focused) {
+        // The hall advances this once per frame. Spend unused budget on one mesh,
+        // also after the initial allowance or a late answer from the simplifier.
+        // A choice can interrupt any yield. update() continues with the same queue.
+        for (;;) {
+          while (waiting.length) {
+            handOver(true);
+            yield;
+          }
+          show(0);
+          if (settled && wasWhole === shadowsWhole()) return;
+          while (found === shadowDetailVersion()) yield;
+          find();
+          yield;
+        }
+      }
+      // Spend at most the first update's allowance across all turns. Later frames may have
+      // their own live uploads, so check their remaining budget again after each pause.
+      let left = frameBudget();
+      while (waiting.length && left > 0) {
+        const before = frameBudget();
+        if (!handOver(true)) break;
+        left -= before - budgetLeft;
+        yield;
+      }
+      show(0);
+    },
     update(distance) {
       // (the Rust engine draws each part on its own: fewer triangles from afar)
       // (only tick simplifier or upload queues when work is actually pending: avoids 300+ DOM/budget checks per frame)

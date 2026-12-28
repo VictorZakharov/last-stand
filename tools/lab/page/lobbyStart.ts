@@ -18,11 +18,16 @@ import { daisBuilding } from '../../../src/game/hall';
 import { behindWork, type WorkSlice } from '../../../src/game/warmup';
 import { perfClock } from '../../../src/ui/perfHud';
 import { queueAllAtOnce } from './behindQueue';
+import { callbacks } from './callbacks';
+import { lastFrameMs } from '../../../src/perf/frameParts';
 import { FrameWork, slowestSlices, type FrameRead } from './lobbyFrames';
 import { detailOnPage } from './lab';
 
 /** Options of `lab lobbystart`. */
 export interface LobbyStartOptions {
+  strict: boolean;
+  threads?: boolean;
+  crypt: boolean;
   /** every hero queued behind the lobby built whole, in one piece of one frame: it must be caught */
   canary: boolean;
 }
@@ -123,10 +128,11 @@ async function oneFrame(lab: Lab): Promise<FrameRead> {
 }
 
 /** The lobby's frames from its reveal until nothing has been left to do behind it for `QUIET_FRAMES`. */
-async function framesFromReveal(lab: Lab): Promise<FrameWork> {
+async function framesFromReveal(lab: Lab, times: number[]): Promise<FrameWork> {
   const work = new FrameWork(FIRST, EARLY);
   for (let quiet = 0; quiet < QUIET_FRAMES && work.frames < MOST_FRAMES;) {
     work.add(await oneFrame(lab));
+    times.push(lastFrameMs());
     quiet = leftToDo().length ? 0 : quiet + 1;
   }
   return work;
@@ -134,7 +140,7 @@ async function framesFromReveal(lab: Lab): Promise<FrameWork> {
 
 /** The measure with everything it changes put back: drawing on, the warm-ups' slices kept, the queue's clock the
  *  browser's; `canary` with every hero queued to be built in one piece. */
-async function measured(lab: Lab, canary: boolean): Promise<FrameWork> {
+async function measured(lab: Lab, canary: boolean, times: number[]): Promise<FrameWork> {
   const drawing = lab.drawing;
   const clock = perfClock.now;
   lab.drawing = true;
@@ -145,7 +151,7 @@ async function measured(lab: Lab, canary: boolean): Promise<FrameWork> {
   perfClock.now = realNow;
   if (canary) queueAllAtOnce();
   try {
-    return await framesFromReveal(lab);
+    return await framesFromReveal(lab, times);
   } finally {
     lab.drawing = drawing;
     detailOnPage(true);
@@ -163,12 +169,18 @@ function warmedUnasked(work: FrameWork): Need[] {
 
 export async function lobbyStart(lab: Lab, options: LobbyStartOptions): Promise<LobbyStarted> {
   if (G.mode !== 'menu') throw new Error('lab: lobbystart: the fresh page must begin in the lobby');
+  if (options.crypt) {
+    const { cryptWalk } = await import('./cryptWalk');
+    return cryptWalk(lab, options.canary, options.strict, !!options.threads);
+  }
   const toDo = leftToDo();
   if (!toDo.length) throw new Error('lab: lobbystart: nothing is left to do behind the lobby (it opens as a return)');
-  const work = await measured(lab, options.canary);
+  const times: number[] = [];
+  const work = await measured(lab, options.canary, times);
   const lines = [`opened again, to do behind the lobby: ${toDo.join(', ')}`, ...work.lines(MOST_MS)];
   lines.push(`the slowest slices: ${slowestSlices(work.slices)}`);
   const problems: string[] = [];
+  lines.push(callbacks('reveal through idle', times, options.strict, problems));
   const left = leftToDo();
   if (left.length) problems.push(`still working behind the lobby after ${work.frames} frames: ${left.join(', ')}`);
   const unasked = warmedUnasked(work);

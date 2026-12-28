@@ -10,6 +10,7 @@ import {
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { burlap, pbrMaterialMaps, wood } from '../../core/textures';
 import { mulberry } from '../../util';
+import { OpenBuild } from './steps';
 
 type RGB = readonly [number, number, number];
 const rgb = (hex: number): RGB => new Color(hex).toArray() as unknown as RGB;
@@ -76,9 +77,10 @@ function straw(rng: () => number, from: Vec3, dir: Vec3, length: number): Geomet
  * leaning out `splay` (rad) the further out each stands (the training dummy's bundle, `dummy.ts`, in thicker stalks
  * of their own colours: this one is seen from the fight's camera).
  */
-function sheaf(rng: () => number, count: number, radius: number, length: [number, number], splay: number): Geometry {
+function* sheaf(rng: () => number, count: number, radius: number, length: [number, number], splay: number): Generator<void, Geometry, undefined> {
   const straws: Geometry[] = [], from = new Vec3(), dir = new Vec3();
   for (let i = 0; i < count; i++) {
+    if (i % 16 === 0) yield;
     const a = rng() * Math.PI * 2, out = Math.sqrt(rng()), lean = splay * out + (rng() - 0.5) * 0.2;
     from.set(Math.cos(a) * radius * out, 0, Math.sin(a) * radius * out);
     dir.set(Math.cos(a) * Math.sin(lean), Math.cos(lean), Math.sin(a) * Math.sin(lean));
@@ -91,10 +93,11 @@ function sheaf(rng: () => number, count: number, radius: number, length: [number
  * A fringe of `count` straws round an ellipse `rx` by `rz` at height `y`, each leaning `lean` (rad) out from straight
  * up (past a quarter turn it hangs), none within `gap` (rad) of its front.
  */
-function fringe(rng: () => number, count: number, y: number, rx: number, rz: number, lean: number, length: [number, number],
-  gap = 0): Geometry {
+function* fringe(rng: () => number, count: number, y: number, rx: number, rz: number, lean: number, length: [number, number],
+  gap = 0): Generator<void, Geometry, undefined> {
   const straws: Geometry[] = [], from = new Vec3(), dir = new Vec3();
   for (let i = 0; i < count; i++) {
+    if (i % 16 === 0) yield;
     const a = gap + (i + rng()) / count * (Math.PI - gap) * 2, l = lean + (rng() - 0.5) * 0.5, round = a + (rng() - 0.5) * 0.5;
     from.set(Math.sin(a) * rx, y + (rng() - 0.5) * 0.03, Math.cos(a) * rz);
     dir.set(Math.sin(round) * Math.sin(l), Math.cos(l), Math.cos(round) * Math.sin(l));
@@ -112,9 +115,10 @@ function brimEdge(a: number): { out: number; y: number } {
 /** The brim's fray: `count` short straws rooted just inside its edge where the edge is at each one's angle, leaning
  *  out past it and a little down. Laid on a flat ring, they hung under the brim where it waved up or was bitten and
  *  poked up through its top where it waved down. */
-function brimFray(rng: () => number, count: number, brim: number): Geometry {
+function* brimFray(rng: () => number, count: number, brim: number): Generator<void, Geometry, undefined> {
   const straws: Geometry[] = [], from = new Vec3(), dir = new Vec3();
   for (let i = 0; i < count; i++) {
+    if (i % 16 === 0) yield;
     const a = -Math.PI + (i + rng()) / count * Math.PI * 2, edge = brimEdge(a), r = brim * edge.out - 0.006;
     const lean = 1.62 + (rng() - 0.5) * 0.3;
     from.set(Math.sin(a) * r, edge.y + 0.001, Math.cos(a) * r);
@@ -167,13 +171,18 @@ interface Parts {
   outline: Geometry;
   woodMat: Material; clothMat: Material; strawMat: Material;
 }
-let parts: Parts | null = null;
+const parts = new OpenBuild(build());
+
+/** A preview or cast can finish these same pieces if the village is still warming the skill. */
+export function* prepareScarecrow(): Generator<void, void, undefined> {
+  yield* parts.ahead();
+}
 
 /** Its pieces merged into one geometry (every piece has a position, a normal, a uv and a colour). */
 const merged = (pieces: Geometry[]): Geometry =>
   mergeGeometries(pieces.map((g) => (g.index ? g.toNonIndexed() : g)));
 
-function build(): Parts {
+function* build(): Generator<void, Parts, undefined> {
   const rng = mulberry(7);
   const woods: Geometry[] = [], cloths: Geometry[] = [], straws: Geometry[] = [];
   const headCloths: Geometry[] = [], headStraws: Geometry[] = [];
@@ -197,6 +206,7 @@ function build(): Parts {
   straws.push(paint(shapes.torus(0.068, 0.013, 5, 12).rotateX(Math.PI / 2 + 0.12).translate(0, 0.37, 0), ROPE, rng, 0.15));
   straws.push(paint(shapes.torus(0.067, 0.013, 5, 12).rotateX(Math.PI / 2 - 0.1).translate(0, 0.4, 0), ROPE, rng, 0.15));
 
+  yield;
   // the coat: stuffed, belted in, its hem torn
   const SEG = 24;
   const coat = COAT_RINGS.map(([y]) => Array.from({ length: SEG + 1 }, (_, i) => coatAt(i % SEG / SEG * TAU, y)));
@@ -204,6 +214,7 @@ function build(): Parts {
   for (let i = 0; i < SEG; i++) hem[i].y += i % 3 === 0 ? -0.04 - 0.07 * rng() : (rng() - 0.3) * 0.07;
   hem[SEG].copy(hem[0]);
   cloths.push(paint(skin(coat, 4, 2.4), COAT, rng, 0.07));
+  yield;
   // its collar: two torn lapels turned out over the chest
   for (const s of [1, -1]) {
     const lapel = [[0.35, 1.47], [1.25, 1.44], [0.9, 1.36], [0.5, 1.37], [0.3, 1.25], [0.12, 1.36]]
@@ -218,7 +229,8 @@ function build(): Parts {
   const PATCH: readonly (readonly [number, number, number, number, number])[] = [
     [0.55, 1.18, 0.5, 0.13, 0.25], [-0.7, 0.86, 0.45, 0.12, -0.2], [2.6, 1.22, 0.55, 0.14, 0.15], [3.9, 0.88, 0.42, 0.11, -0.3],
   ];
-  PATCH.forEach(([a0, y0, wide, tall, skew], n) => {
+  for (const [n, [a0, y0, wide, tall, skew]] of PATCH.entries()) {
+    yield;
     const at = (u: number, v: number, off: number) => coatAt(a0 + (u - 0.5) * wide + (v - 0.5) * skew, y0 + (v - 0.5) * tall, off);
     const rows = [0, 0.5, 1].map((v) => [0, 0.25, 0.5, 0.75, 1].map((u) => at(u, v, 0.007)));
     cloths.push(paint(skin(rows, 0.6, 0.4), PATCHES[n % PATCHES.length], rng, 0.05));
@@ -230,12 +242,14 @@ function build(): Parts {
       stitch.applyQuaternion(_turn.setFromUnitVectors(FORWARD, _dir.set(p.x, 0, p.z).normalize())).translate(p.x, p.y, p.z);
       straws.push(paint(stitch, THREAD, rng, 0));
     }
-  });
+  }
+  yield;
   // buttons down its front (one lost)
   for (const y of [1.27, 1.16, 0.9]) {
     const p = coatAt(0, y, 0.008);
     straws.push(paint(shapes.cylinder(0.02, 0.02, 0.01, 8).rotateX(Math.PI / 2).translate(p.x, p.y, p.z), rgb(0x3a2a1c), rng, 0.1));
   }
+  yield;
   // a rope for a belt, knotted in front with its ends hanging
   const belt = new CatmullRom3(Array.from({ length: 20 }, (_, i) => coatAt(i / 20 * TAU, 1.005 + 0.012 * Math.sin(i / 20 * TAU * 2), 0.012)), true);
   straws.push(paint(shapes.tube(belt, 40, 0.014, 5, true), ROPE, rng, 0.18));
@@ -246,11 +260,13 @@ function build(): Parts {
     straws.push(paint(shapes.tube(end, 6, 0.012, 5), ROPE, rng, 0.18));
   }
 
+  yield;
   // the sleeves along the cross arm, sagging under it, each tied off at the cuff with the straw bursting out past it
   const SLEEVE: readonly (readonly [number, number, number])[] = [
     [0.14, 0.085, 0], [0.26, 0.086, 0.035], [0.38, 0.082, 0.06], [0.47, 0.07, 0.035], [CUFF - 0.006, 0.044, 0], [CUFF + 0.012, 0.047, 0], [0.575, 0.078, 0],
   ];
   for (const s of [1, -1]) {
+    yield;
     const rings = SLEEVE.map(([x, r, sag], j) => Array.from({ length: 13 }, (_, i) => {
       const b = i % 12 / 12 * TAU, fold = 1 + 0.07 * Math.sin(b * 5 + x * 22 + s);
       const torn = j === SLEEVE.length - 1 ? (rng() - 0.5) * 0.03 : 0;
@@ -261,9 +277,10 @@ function build(): Parts {
     straws.push(paint(shapes.torus(0.047, 0.012, 5, 12).rotateY(Math.PI / 2).translate(s * (CUFF + 0.003), ARM_Y, 0), ROPE, rng, 0.15));
     // (a solid heart to the sheaf, so it reads as a bundle from the fight's camera)
     straws.push(paint(shapes.cylinder(0.028, 0.05, 0.15, 8, 1, true).rotateZ(-s * Math.PI / 2).translate(s * (CUFF + 0.085), ARM_Y, 0), rgb(0xa8914e), rng, 0.2));
-    straws.push(sheaf(rng, 110, 0.045, [0.1, 0.24], 0.38).rotateZ(-s * Math.PI / 2).translate(s * (CUFF + 0.01), ARM_Y, 0));
+    straws.push((yield* sheaf(rng, 110, 0.045, [0.1, 0.24], 0.38)).rotateZ(-s * Math.PI / 2).translate(s * (CUFF + 0.01), ARM_Y, 0));
   }
 
+  yield;
   // straw: a sheaf's butt hanging below the hem round the post, loose stalks round it, a ruff of it at the neck and
   // a tuft out of the collar
   const butt = Array.from({ length: 3 }, (_, j) => Array.from({ length: 13 }, (_, i) => {
@@ -271,13 +288,14 @@ function build(): Parts {
     return new Vec3(Math.sin(a) * r, [0.82, 0.68, 0.56][j] + (j === 2 ? 0.05 * Math.sin(a * 4) : 0), Math.cos(a) * r * 0.8);
   }));
   straws.push(paint(skin(butt, 1, 1), rgb(0x9c8647), rng, 0.2));
-  straws.push(fringe(rng, 170, 0.76, 0.24, 0.18, 2.85, [0.12, 0.3]));
+  straws.push(yield* fringe(rng, 170, 0.76, 0.24, 0.18, 2.85, [0.12, 0.3]));
   // (the ruff rooted at the collar's rim and laid out along the shoulders' slope, the tuft rooted in the collar's
   // opening: rooted inside the coat, both came out through its cloth as loose spikes, from play "floating hay pieces
   // around the hat and body")
-  straws.push(fringe(rng, 50, 1.468, 0.078, 0.072, 2.0, [0.04, 0.1]));
-  straws.push(sheaf(rng, 30, 0.03, [0.07, 0.14], 0.7).rotateX(0.95).translate(0, 1.46, 0.055));
+  straws.push(yield* fringe(rng, 50, 1.468, 0.078, 0.072, 2.0, [0.04, 0.1]));
+  straws.push((yield* sheaf(rng, 30, 0.03, [0.07, 0.14], 0.7)).rotateX(0.95).translate(0, 1.46, 0.055));
 
+  yield;
   // the head: a stuffed sack tied at the neck, lumpy, its mouth ragged over the collar
   const sack = shapes.lathe(SACK_PROFILE.map(([r, y]) => new Vec2(r, y)), 18).scale(1, 1, HEAD_DEEP);
   const sp = sack.attributes.position, suv = sack.attributes.uv;
@@ -291,6 +309,7 @@ function build(): Parts {
   sack.computeVertexNormals();
   headCloths.push(paint(sack, SACK, rng, 0.06));
   headStraws.push(paint(shapes.torus(0.066, 0.015, 5, 14).rotateX(Math.PI / 2).translate(0, -0.182, 0), ROPE, rng, 0.15));
+  yield;
   // its face: one eye a button sewn on with a cross, the other only the cross, and a wide stitched smile
   const thread = (g: Geometry, x: number, y: number, roll: number, off?: number) => headStraws.push(paint(onFace(g, x, y, roll, off), THREAD, rng, 0));
   headStraws.push(paint(onFace(shapes.cylinder(0.034, 0.034, 0.012, 10).rotateX(Math.PI / 2), 0.066, 0.005), rgb(0x3a2a1c), rng, 0.08));
@@ -304,9 +323,11 @@ function build(): Parts {
     thread(shapes.box(0.034, 0.013, 0.008), xm, (smile(x0) + smile(x1)) / 2, Math.atan2(smile(x1) - smile(x0), 0.025));
     if (i > 0) thread(shapes.box(0.01, 0.042, 0.008), x0, smile(x0), Math.atan2(smile(x1) - smile(x0), 0.025) * 0.6);
   }
+  yield;
   // straw for hair under the hat
-  headStraws.push(fringe(rng, 70, 0.075, 0.15, 0.14, 2.3, [0.07, 0.15], 1.1));
+  headStraws.push(yield* fringe(rng, 70, 0.075, 0.15, 0.14, 2.3, [0.07, 0.15], 1.1));
 
+  yield;
   // the hat: woven straw, its crown slumped to one side, its brim wavy and frayed, a red band round it; worn nearly level
   const hat: Geometry[] = [], hatStraw: Geometry[] = [];
   const BRIM = 0.34;
@@ -324,25 +345,31 @@ function build(): Parts {
   shape.computeVertexNormals();
   hat.push(paint(shape, HAT, rng, 0.1));
   hat.push(paint(shapes.cylinder(0.162, 0.171, 0.05, 20, 1, true).translate(0, 0.055, 0), BAND, rng, 0.06));
-  hatStraw.push(brimFray(rng, 60, BRIM));
+  hatStraw.push(yield* brimFray(rng, 60, BRIM));
   const worn = new Mat4().makeRotationFromEuler(new Euler(0.13, 0, 0.05)).setPosition(0, 0.125, -0.02);
   for (const g of hat) headCloths.push(g.applyMatrix4(worn));
   for (const g of hatStraw) headStraws.push(g.applyMatrix4(worn));
 
+  yield;
   const clothMat = new LitMaterial({ ...pbrMaterialMaps(burlap(), 1, 1.4), vertexColors: true, roughness: 1, side: DoubleSide });
   // (drawn from both sides as the cloth is, so the two are one program)
+  yield;
   const woodMat = new LitMaterial({ ...pbrMaterialMaps(wood(), [1, 2], 1.2), vertexColors: true, roughness: 1, side: DoubleSide });
   const strawMat = new LitMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
-  const made = {
-    wood: merged(woods), cloth: merged(cloths), straw: merged(straws), headCloth: merged(headCloths), headStraw: merged(headStraws),
-  };
+  yield;
+  const frame = merged(woods), cloth = merged(cloths);
+  yield;
+  const stalks = merged(straws);
+  yield;
+  const made = { wood: frame, cloth, straw: stalks, headCloth: merged(headCloths), headStraw: merged(headStraws) };
+  yield;
   const outline = mergeGeometries([made.wood, made.cloth, made.headCloth.clone().translate(0, HEAD_Y, 0)]);
   return { ...made, outline, woodMat, clothMat, strawMat };
 }
 
 /** The glow of where it would stand: its wood and cloth as one piece (its straws, each a glow, added up to a glare). */
 export function scarecrowOutline(): Geometry {
-  return (parts ??= build()).outline;
+  return parts.finish().outline;
 }
 
 export interface Scarecrow {
@@ -354,7 +381,7 @@ export interface Scarecrow {
 
 /** A scarecrow: new meshes on the geometries and materials every one shares (nothing of it is to be disposed). */
 export function buildScarecrow(): Scarecrow {
-  const p = parts ??= build();
+  const p = parts.finish();
   const root = new Node(), head = new Node();
   root.name = 'strawman';
   head.position.y = HEAD_Y;

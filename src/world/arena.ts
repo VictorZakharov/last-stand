@@ -165,7 +165,7 @@ export async function buildArena(scene: World, renderer: GameScreen) {
     yield;
     at = performance.now();
     yield* bakeStaticShadowsSteps(group);
-    const breakables = castBreakablesAsOne(group);
+    const breakables = yield* castBreakablesAsOne(group);
     yield;
     trimShadowCasters(group, shadowCameraFor(moon, b.look));
     performance.measure(`arena ${id} bake`, { start: at });

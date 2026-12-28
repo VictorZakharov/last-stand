@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
   callsOf, callsProblems, changeProblems, contentsProblems, GROWTH_ALLOWED, PACKAGES, packageFiles, PKG, PKG_WEBGL,
-  sizeOf, sizeProblems, STAMP, STAMP_WEBGL, stampProblems, typesOf, wasmOf, WEBGL_GLUE, webglPackageProblems,
+  rendererStampProblems, sizeOf, sizeProblems, STAMP, STAMP_RUNTIME, STAMP_WEBGL, stampProblems, typesOf, wasmOf,
+  WEBGL_GLUE, webglPackageProblems,
 } from '../engine-pkg.mjs';
 
 const VALID_ID = '0123456789abcdef0123456789abcdef01234567';
@@ -115,4 +116,25 @@ test('a wasm grown past what is allowed fails, raw or gzipped, saying the size t
     assert.match(problems[0], /src\/engine\/pkg\/bulwark_bg\.wasm grew more than 5%/);
   }
   assert.match(sizeProblems(pkg, { raw: 1_234_567, gzip: 456_789 })[0], /raw: 1_234_567, gzip: 456_789/);
+});
+
+test('the runtime can first ship alongside existing binaries but must carry its own stamp', () => {
+  const files = PACKAGES.flatMap(packageFiles);
+  const worker = PKG + 'runtime/render.worker.ts';
+  assert.equal(files.filter(file => file === worker).length, 1);
+  assert.equal(contentsProblems(files.filter(file => file !== worker)).length, 1);
+  assert.equal(contentsProblems([...files, PKG + 'runtime/old.worker.ts']).length, 1);
+  assert.equal(changeProblems([worker]).length, 1);
+  assert.equal(changeProblems([worker, STAMP]).length, 1);
+  assert.deepEqual(changeProblems([worker, STAMP_RUNTIME]), []);
+  assert.equal(changeProblems([`${PKG}bulwark.js`, STAMP_RUNTIME]).length, 1);
+  assert.equal(contentsProblems(files.filter(file => file !== STAMP_RUNTIME)).length, 1);
+});
+
+test('the browser host and both renderers must agree on their Bulwark revision', () => {
+  const other = 'f'.repeat(40);
+  assert.deepEqual(rendererStampProblems(VALID_ID, VALID_ID, VALID_ID + '\n'), []);
+  assert.equal(rendererStampProblems(VALID_ID, VALID_ID, other).length, 1);
+  assert.equal(rendererStampProblems(VALID_ID, other, VALID_ID).length, 1);
+  assert.equal(rendererStampProblems(other, VALID_ID, VALID_ID).length, 1);
 });
