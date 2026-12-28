@@ -16,6 +16,7 @@ import { panelsOpen } from '../../../src/ui/menus';
 import { openHall } from './hallMoves';
 import { timeCalls } from './timing';
 import { callbacks, LIMIT, threadMark } from './callbacks';
+import { workerFrames } from './workerFrames';
 
 const AFTER = 24;
 const BAG = 13;
@@ -105,6 +106,8 @@ export async function handoff(lab: Lab, strict: boolean, canary: boolean, thread
         throw new Error('handoff: outgoing player visible or incomplete row');
       }
       const frames: number[] = [];
+      const worker = workerFrames();
+      if (worker) await worker.ready();
       const place = timeCalls(bridge.stage, 'place'), records = timeCalls(bridge.draws, 'frame');
       const lamps = timeCalls(LampShadows.prototype, 'keepOwn'), faces = timeCalls(LampShadows.prototype, 'step');
       const handle = bridge.handle;
@@ -123,9 +126,11 @@ export async function handoff(lab: Lab, strict: boolean, canary: boolean, thread
           if (i) await refresh();
           const keys = !i ? [mode === 'Back' ? 'e' : 'enter'] : i === BAG || i === BAG + 4 ? ['i'] : [];
           const sent = kitSent(), followed = nodesFollowed();
+          worker?.begin(!!keys.length);
           if (threads) threadMark(mode + '+' + i, 'start');
           await lab.step(1, () => ({ keys }));
           if (threads) threadMark(mode + '+' + i, 'end');
+          if (worker) await worker.end();
           const elapsed = lastFrameMs(), parts = lastFrameParts();
           if (!i && (!bridge.stage.seen(G.player.obj) || !G.player.heroAsOne.merged
             || row.some(root => root.parent && bridge.stage.seen(root))
@@ -153,6 +158,7 @@ export async function handoff(lab: Lab, strict: boolean, canary: boolean, thread
           adds = drops = 0;
         }
       } finally {
+        worker?.stop();
         handle.draw_on_node = add;
         handle.drop_node_drawn = drop;
         place.stop();
@@ -161,6 +167,7 @@ export async function handoff(lab: Lab, strict: boolean, canary: boolean, thread
         faces.stop();
       }
       const report = callbacks(mode, frames, strict, problems);
+      if (worker) lines.push(...worker.report(mode, strict, problems));
       lines.push(report, '  all ms: ' + frames.map(ms).join(' '));
       if (canary) {
         const faults: string[] = [];

@@ -1,0 +1,208 @@
+// The page retains input and synchronous pose queries. There is at most one picture in
+// transit and one waiting. Newer frames can supersede a waiting picture, never its uploads.
+import type { Engine, Front } from '../pkg/bulwark';
+import type { Frame, Result, Reply, Work } from './wire';
+import { writes, type Enqueue, type Message } from './operations.ts';
+import { resources } from './resources.ts';
+import { delivery } from './delivery.ts';
+
+const now = () => window.__labClock?.realNow() ?? performance.now();
+
+export async function threaded(canvas: HTMLCanvasElement, front: Front, memory: WebAssembly.Memory): Promise<Engine> {
+  const viewer = canvas.getContext('bitmaprenderer');
+  if (!viewer) throw new Error('No bitmap renderer');
+  const worker = new Worker(new URL('./render.worker.ts', import.meta.url), { type: 'module' });
+  const inputs = new AbortController();
+  const pending = new Map<number, { done: () => void; reject: (e: Error) => void }>();
+  let barrier = 0;
+  const deferred: number[] = [];
+  let changes: Message[] = [], transfer: ArrayBuffer[] = [], queued = false;
+  let flying: Frame | undefined, next: Frame | undefined;
+  let beforeFrame = 0, beforeBuffers = 0;
+  let last: Result | undefined;
+  let names = '';
+  let unused: ArrayBuffer | undefined;
+  let input: number | undefined;
+  let hidden = false;
+  let clock: number[] = [];
+  let booted = false;
+  const send = (work: Work, buffers: Transferable[] = []) => worker.postMessage(work, buffers);
+
+  function fail(why: string) {
+    const error = new Error(why);
+    for (const waiter of pending.values()) waiter.reject(error);
+    pending.clear();
+    inputs.abort();
+    worker.terminate();
+    delivery.failed = why;
+    delivery.active = false;
+    if (booted) console.error(error);
+  }
+
+  const ready = new Promise<void>((done, reject) => pending.set(0, { done, reject }));
+  const timeout = window.setTimeout(() => fail('WebGL worker did not start'), 30000);
+  worker.onerror = event => fail(event.message || 'render worker failed');
+  worker.onmessageerror = () => fail('invalid render worker message');
+  worker.onmessage = ({ data }: MessageEvent<Reply>) => {
+    if ('error' in data) { fail(data.error); return; }
+    if ('ready' in data || 'barrier' in data) {
+      if ('ready' in data) names = data.names;
+      const id = 'barrier' in data ? data.barrier : 0;
+      pending.get(id)?.done();
+      pending.delete(id);
+      return;
+    }
+    if (!flying || data.serial !== flying.serial) {
+      data.picture.close();
+      fail('render worker replied out of order');
+      return;
+    }
+    const frame = flying;
+    flying = undefined;
+    last = data;
+    if (data.recycle) unused = data.recycle;
+    for (const n of data.clock) clock.push(n);
+    if (clock.length > 3072) clock = clock.slice(-3072);
+    if (canvas.width === frame.width && canvas.height === frame.height) {
+      viewer!.transferFromImageBitmap(data.picture);
+      const at = now();
+      delivery.shown++;
+      delivery.observe?.({ serial: frame.serial, ms: at - frame.started, worker: data.elapsed, uploads: data.uploads,
+        input: frame.input === undefined ? undefined : at - frame.input, bytes: data.recycle?.byteLength ?? 0,
+        temporal: data.temporal, operation: data.operation, longest: data.longest });
+    } else {
+      data.picture.close();
+      delivery.replaced++;
+    }
+    if (next) flush();
+    while (deferred.length && !next) flush(deferred.shift());
+  };
+
+  send({ init: [canvas.width, canvas.height] });
+  try { await ready; } finally { clearTimeout(timeout); }
+  booted = delivery.active = true;
+  delivery.failed = '';
+  delivery.input = () => { input ??= now(); };
+  for (const event of ['keydown', 'pointerdown', 'wheel']) {
+    window.addEventListener(event, delivery.input, { capture: true, passive: true, signal: inputs.signal });
+  }
+
+  function flush(id?: number) {
+    queued = false;
+    if (delivery.failed) return;
+    // A transition or loading barrier orders all preceding work, including the last waiting picture.
+    if (flying && next) {
+      if (id) deferred.push(id);
+      return;
+    }
+    const frame = next;
+    if (!frame && !changes.length && !id) return;
+    if (frame) {
+      flying = frame;
+      next = undefined;
+      // Mutations after submit (especially dropping and reusing a mesh id) belong after this
+      // picture, even when its predecessor took longer than a frame to arrive.
+      const later = changes.length > beforeFrame ? changes.splice(beforeFrame) : [];
+      const buffers = transfer.length > beforeBuffers ? transfer.splice(beforeBuffers) : [];
+      if (frame.data) transfer.push(frame.data.buffer as ArrayBuffer);
+      send({ changes, frame }, transfer);
+      changes = later;
+      transfer = buffers;
+    }
+    if (changes.length || id) {
+      send({ changes, barrier: id }, transfer);
+      changes = [];
+      transfer = [];
+    }
+  }
+
+  function copy(value: unknown): unknown {
+    if (value instanceof Float32Array || value instanceof Uint32Array || value instanceof Uint16Array
+      || value instanceof Uint8Array || value instanceof Float64Array || value instanceof Int32Array) {
+      const clone = value.slice();
+      transfer.push(clone.buffer);
+      return clone;
+    }
+    return Array.isArray(value) ? value.slice() : value;
+  }
+  const enqueue: Enqueue = (op, args, expected) => {
+    changes.push({ op, args: args.map(copy), expected });
+    if (!queued) { queued = true; queueMicrotask(() => flush()); }
+  };
+
+  delivery.drain = async (pictureOnly = false) => {
+    if (delivery.failed) throw new Error(delivery.failed);
+    const id = pictureOnly ? -(++barrier) : ++barrier;
+    const promise = new Promise<void>((done, reject) => pending.set(id, { done, reject }));
+    const timer = window.setTimeout(() => fail('WebGL worker did not complete queued work'), 45000);
+    try { flush(id); await promise; } finally { clearTimeout(timer); pending.delete(id); }
+  };
+
+  function packet(count: number, floats: number, hide: boolean, recycle = false) {
+    const pointer = front.prepare(count, floats, hide);
+    const n = front.prepared_len();
+    const data = recycle && unused && unused.byteLength >= n * 4 && unused.byteLength <= n * 8
+      ? new Float32Array(unused, 0, n) : new Float32Array(n);
+    if (recycle) unused = undefined;
+    data.set(new Float32Array(memory.buffer, pointer, n));
+    return data;
+  }
+
+  function submit(started: number, data?: Float32Array, clear?: Frame['clear']) {
+    if (delivery.failed) throw new Error(delivery.failed);
+    const rows = front.take_panels();
+    if (rows) enqueue('present_panels', [rows]);
+    // A pause can replace a pending scene with an overlay. Keep the pending scene beneath it.
+    beforeFrame = changes.length;
+    beforeBuffers = transfer.length;
+    if (next) delivery.replaced++;
+    next = { serial: ++delivery.sent, started, input: next?.input ?? input,
+      width: canvas.width, height: canvas.height, data: data ?? next?.data, clear: clear ?? next?.clear };
+    input = undefined;
+    flush();
+  }
+
+  const unsupported = (): never => { throw new Error('Synchronous GPU inspection needs the page renderer'); };
+  const free = front.free.bind(front);
+  const empty = new Float32Array(15);
+  return Object.assign(front, writes(enqueue), resources(enqueue), {
+    backend: () => 'webgl2', hdr: () => false, screen_hdr: () => false,
+    hide_nodes(value: boolean) { hidden = value; },
+    bake_lamp_face(layer: number, count: number, floats: number) {
+      enqueue('present_face', [layer, packet(count, floats, true)]);
+    },
+    render(count: number, floats: number, r: number, g: number, b: number) {
+      submit(now(), packet(count, floats, hidden, true), [r, g, b]);
+    },
+    render_over() { submit(now()); },
+    present: unsupported, present_face: unsupported, present_panels: unsupported, paint_pixels: unsupported,
+    stats: () => last?.stats ?? empty,
+    direct_blocks: () => last?.blocks ?? 1, draws_direct: () => false,
+    temporal_resolved: () => last?.temporal ?? false, scene_samples: () => last?.samples ?? 1,
+    asked_in_draw: () => last?.asked ?? new Uint32Array(),
+    low_cells_marked: () => last?.low ?? new Uint32Array(),
+    take_clock_times() { const times = Float64Array.from(clock); clock = []; return times; },
+    particles_alive: (i: number) => last?.alive[i] ?? 0, particles_moved: (i: number) => last?.moved[i] ?? 0,
+    particles_fill: () => last?.fill ?? 0, particles_kept: () => last?.kept ?? 0,
+    particles_whole_fill: () => last?.whole ?? 0,
+    // WebGL has no pooled compute meshes, volume baking, HDR or wind canvas.
+    add_clusters: () => false, add_pulled: () => 0, bake_diffuse: () => false, bake_lights: () => 0,
+    baking: () => false, bake_step: () => false, wind_field: unsupported,
+    // Pipeline readiness is a worker barrier. CPU hits and input remain on Front.
+    set_pipelines_aside() {}, keep: unsupported, kept: () => 0,
+    drawn_records: unsupported, drawn_bones: unsupported, drawn_bodies: unsupported,
+    drawn_by_mesh: unsupported, replay_tape: unsupported, render_replayed: unsupported,
+    pool_held: () => new Float64Array(), pool_drawn: () => new Uint32Array(),
+    take_seen: unsupported, seen_rows: unsupported,
+    breakdown: () => last?.profile?.parts ?? new Float32Array(3),
+    breakdown_by_shader: () => last?.profile?.shaders ?? new Float32Array(),
+    breakdown_names: () => names,
+    free() {
+      delivery.active = false;
+      delivery.input = delivery.drain = null;
+      worker.terminate();
+      inputs.abort();
+      free();
+    },
+  });
+}

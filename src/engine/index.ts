@@ -19,6 +19,7 @@ import { looksBySwitch } from './looksPicked';
 import { hasWebGpu, keptRendererChoice } from '../core/rendererChoice';
 import { deviceSaid, fault, keepWhatsSaid, noteDevice, watchFrame } from './said';
 import { linksAsideOn } from './webglAside';
+import { delivery } from './live/delivery';
 import { webglBindings } from './webglBindings';
 import { uiDidRender } from './ui';
 
@@ -168,12 +169,25 @@ async function bootWebgl2(container: HTMLElement): Promise<{
   canvas?.remove();
   // (a canvas that called getContext('webgpu') is locked to webgpu; create a fresh one for WebGL2)
   canvas = createEngineCanvas(container);
-  const made = canvas;
+  let made = canvas;
   const module = (await import('./pkg-webgl/bulwark-webgl')) as unknown as BulwarkModule;
   const wasm = await module.default();
   rustCallsReady(module, wasm.memory);
   const loadedAt = performance.now();
   noteDevice(`the device: webgl2 (${readWebglRenderer()})`);
+  if (new URLSearchParams(location.search).get('renderWorker') === '1') {
+    const front = new module.Front(made);
+    try {
+      const { threaded } = await import('./live/client');
+      const engine = await threaded(made, front, wasm.memory);
+      return { module, wasm, engine, canvas: made, loadedAt };
+    } catch (error) {
+      front.free();
+      console.warn('WebGL worker unavailable, using page renderer', error);
+      made.remove();
+      made = canvas = createEngineCanvas(container);
+    }
+  }
   const linksAside = linksAsideOn(made, countAside);
   const engine = await module.Engine.create(made, false);
   const gl = made.getContext('webgl2');
@@ -243,6 +257,7 @@ export async function bootRust(container: HTMLElement, hdr: boolean): Promise<{ 
     }
 
     RUST.backend = engine.backend() === 'webgl2' ? 'webgl2' : 'webgpu';
+    delivery.webgl = RUST.backend === 'webgl2';
     // Desktop WebGPU can draw Low with the full shaders' existing lite branch. Pick once before warm-up:
     // swapping shader sets on the first climb to High compiled 59 pipelines in play (#1373). Keep the
     // specialized shaders on touch devices, where they save 1.4–2.7 ms a frame on the S25.

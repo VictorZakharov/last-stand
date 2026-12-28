@@ -21,6 +21,7 @@ async function oneSpare(round: number): Promise<Checked> {
     const start = clock.realNow();
     const step = steps.next();
     const ms = clock.realNow() - start;
+    if (!step.done && step.value) await step.value;
     let name = merged >= 0 ? 'merge' : 'build';
     let bytes = 0, count = 0;
     for (const [key, mesh] of MESHES_ADDED) {

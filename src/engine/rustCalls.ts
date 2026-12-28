@@ -6,7 +6,7 @@ import type * as Bulwark from './pkg/bulwark';
 
 /** The engine's module's free functions, none till it has loaded. */
 export type RustCalls = Pick<typeof Bulwark, 'drape_cloth' | 'Legs' | 'legs_ground' | 'ArmMemory' | 'arm_solve'
-  | 'SightLines' | 'SwarmSimulation' | 'SwarmKept'>;
+  | 'SightLines' | 'SwarmSimulation' | 'SwarmKept' | 'SkinPose' | 'FrameBudget'>;
 
 let calls: RustCalls | null = null;
 let memory: WebAssembly.Memory | null = null;

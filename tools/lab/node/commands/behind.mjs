@@ -14,6 +14,7 @@ export default {
     + 'opened',
   options: {
     webgl2: { kind: 'switch', help: 'build and choose the heroes on the WebGL2 renderer' },
+    worker: { kind: 'switch', help: 'use the WebGL2 render worker and time through bitmap delivery with --isolate' },
     isolate: { kind: 'switch', help: 'compare Back, same hero, a switch and the village scene alone' },
     threads: { kind: 'switch', help: 'with --isolate, trace elapsed and Chrome thread time for the slowest steps' },
     strict: { kind: 'switch', help: 'with --isolate, fail on any complete callback of 20 ms or more' },

@@ -184,7 +184,8 @@ export function bootOf(options) {
     first,
     hdr: Boolean(options.hdr),
     noOpus: Boolean(options['no-opus']),
-    webgl2: Boolean(options.webgl2),
+    webgl2: Boolean(options.webgl2 || options.worker),
+    ...(options.worker ? { renderWorker: true } : {}),
   };
 }
 
@@ -207,7 +208,7 @@ export function bootText(boot) {
   const kind = boot.first ? ', a first visit' : boot.cold ? cold : '';
   const hdr = boot.hdr ? ', in HDR' : '';
   const opus = boot.noOpus ? ', without Opus' : '';
-  return `${at}${kind}${hdr}${opus}${boot.webgl2 ? ', WebGL2' : ''}`;
+  return `${at}${kind}${hdr}${opus}${boot.webgl2 ? boot.renderWorker ? ', WebGL2 worker' : ', WebGL2' : ''}`;
 }
 
 /** The rooms a rooms' boot warms, as its line says them: `the rooms`, or `trials and trialsDeep`. */
@@ -235,6 +236,7 @@ export function inBootTurn(boot) {
 /** Whether two boots are the same. */
 function sameBoot(a, b) {
   if (Boolean(a.webgl2) !== Boolean(b.webgl2)) return false;
+  if (Boolean(a.renderWorker) !== Boolean(b.renderWorker)) return false;
   const alike = a.quality === b.quality && a.cold === b.cold;
   const sameKind = Boolean(a.first) === Boolean(b.first) && Boolean(a.hdr) === Boolean(b.hdr);
   return alike && sameKind && Boolean(a.noOpus) === Boolean(b.noOpus);
@@ -978,7 +980,8 @@ export class Side {
     // started, a cold dev server sending every module on a machine busy with other agents)
     const loading = { timeout: BOOT_TIMEOUT_MS, waitUntil: 'domcontentloaded' };
     // (LAB_QUERY: a switch of the game's own that its address takes, `lightCache=0`, for what a boot alone shows)
-    const asked = [hdr && 'hdr=1', process.env.LAB_QUERY].filter(Boolean).join('&');
+    const asked = [hdr && 'hdr=1', how.renderWorker && 'renderWorker=1', process.env.LAB_QUERY]
+      .filter(Boolean).join('&');
     const address = asked ? `${this.url}?${asked}` : this.url;
     await this.bootBy(page, () => page.goto(address, loading), prefix, cold);
     return page;

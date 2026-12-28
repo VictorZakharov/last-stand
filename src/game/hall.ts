@@ -24,7 +24,7 @@ import { coarseIndex } from '../entities/models/shadowDetail';
 import { applyShadowDetail, endHallQuality, qualityLevel } from '../core/quality';
 import type { QualityLevel } from '../data/quality';
 import type { Profile } from '../types';
-import { buildLater, buildOnly, daisBudget, finishNow, finishInSlices, queued } from './behind';
+import { type BuildStep, buildLater, buildOnly, daisBudget, finishNow, finishInSlices, queued } from './behind';
 import { RowPace } from './rowSlices';
 import { approach, heroShare, isWarm, needShare, want, warmed, warmingRuns, type Progress } from './warm';
 import { headFor, headReady, preloadHeads } from '../entities/models/head';
@@ -704,7 +704,7 @@ export function queueHallBehind(howMany: 'one' | 'all' = 'all'): void {
  *  piece (`restingSteps`), out of the scene: stood there as the doorway first came on screen, his 11 poses took 47 ms
  *  of that frame, and all in his build's last piece 40 to 60 ms (`lab behind`). */
 function* hallHeroSteps(id: string, profile: Profile, look = buildableLook(id, profileLook(profile))):
-  Generator<void, Player, undefined> {
+  Generator<BuildStep, Player, undefined> {
   // No frame can draw this rig until it has settled. Entering and leaving the stage here
   // used to register and release every bone and draw in the same generator turn.
   const player = yield* Player.inSteps(id, profile.equipped, false, look, true);
@@ -725,7 +725,7 @@ function* hallHeroSteps(id: string, profile: Profile, look = buildableLook(id, p
 /** The playable copy has its own geometry. Keep it offstage and prepare its first draw in the same
  *  slices as its build, without posing it or touching the live hero's lights. */
 export function* spareSteps(id: string, profile = profileOf(id), look = buildableLook(id, profileLook(profile))):
-  Generator<void, Player, undefined> {
+  Generator<BuildStep, Player, undefined> {
   const player = yield* Player.inSteps(id, profile.equipped, true, look, true);
   player.stowed();
   yield;
@@ -748,9 +748,10 @@ export function* spareSteps(id: string, profile = profileOf(id), look = buildabl
 }
 
 /** Merged geometry is distinct from the pieces used for still poses. Each slot is checked again at the live draw. */
-function* mergedSteps(player: Player): Generator<void, void, undefined> {
+function* mergedSteps(player: Player): Generator<BuildStep, void, undefined> {
   yield;
   for (const mesh of player.heroAsOne.prepareSlots()) {
+    if (mesh instanceof Promise) { yield mesh; continue; }
     yield;
     if (mesh && AHEAD.turnsOf) yield* AHEAD.turnsOf(mesh);
   }

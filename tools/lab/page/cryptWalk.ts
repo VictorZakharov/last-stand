@@ -13,6 +13,8 @@ import { goTo } from '../../../src/game/village';
 import { isWarming } from '../../../src/game/warm';
 import { lastFrameMs, lastFrameParts } from '../../../src/perf/frameParts';
 import { callbacks, threadMark } from './callbacks';
+import { workerFrames } from './workerFrames';
+import { delivery } from '../../../src/engine/live/delivery';
 import { lastPerfFrame, observePerfHud, perfClock } from '../../../src/ui/perfHud';
 import { detailOnPage, type Lab } from './lab';
 import { quantile } from './lobbyFrames';
@@ -166,7 +168,10 @@ async function atFountain(step: () => Promise<Row>, frames: number): Promise<Row
 
 /** A real approach using walkTo. The canary never starts walking. */
 async function walk(step: () => Promise<Row>, canary: boolean): Promise<Row[]> {
-  if (!canary) goTo(END.x, END.z);
+  if (!canary) {
+    delivery.input?.();
+    goTo(END.x, END.z);
+  }
   const rows: Row[] = [];
   for (let i = 0; i < (canary ? 30 : MAX_WALK) && !reached(); i++) rows.push(await step());
   return rows;
@@ -175,8 +180,11 @@ async function walk(step: () => Promise<Row>, canary: boolean): Promise<Row[]> {
 /** A return's first and repeat approaches with the browser's clock running during the game's paced warm-ups. */
 export async function cryptWalk(lab: Lab, canary: boolean, strict: boolean, threads: boolean): Promise<LobbyStarted> {
   const times: number[] = [];
+  const worker = workerFrames();
   const step = async () => {
+    worker?.begin(false);
     const row = await read(lab, threads ? '#' + (times.length + 1) : undefined);
+    if (worker) await worker.end();
     times.push(row.frame);
     return row;
   };
@@ -191,6 +199,7 @@ export async function cryptWalk(lab: Lab, canary: boolean, strict: boolean, thre
   observePerfHud(true);
   detailOnPage(false);
   try {
+    if (worker) await worker.ready();
     const idle = await atFountain(step, canary ? 90 : 360);
     const { width, height } = rustSceneSize();
     lines.push(`${RUST.backend} ${qualityLevel()} ${width}x${height} ${G.player.cls.id}, `
@@ -235,8 +244,10 @@ export async function cryptWalk(lab: Lab, canary: boolean, strict: boolean, thre
     }
     await campfire(step);
     lines.push(callbacks('entire route', times, strict, problems));
+    if (worker) lines.push(...worker.report('entire route', strict, problems));
     lines.push('Thornwood stayed cold until approached from the campfire');
   } finally {
+    worker?.stop();
     fightWork.read = null;
     priorityWork.read = null;
     behindWork.observe = false;

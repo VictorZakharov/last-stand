@@ -24,6 +24,29 @@ export const ENTRIES = {
     held: true,
     allowed: { 'engine/clusterLevels.ts': 'the levels\' maths, run in this worker: no global of the page' },
   },
+  'src/engine/live/render.worker.ts': {
+    held: true,
+    allowed: {
+      'engine/live/operations.ts': 'typed device operations with no page state',
+      'engine/pkg-webgl/bulwark-webgl.js': 'the worker owns the OffscreenCanvas and creates its own device',
+      'engine/webglAside.ts': 'links shaders on the supplied worker context',
+      'engine/webglBindings.ts': 'caches bindings per worker context',
+    },
+  },
+  'src/engine/live/skin.worker.ts': {
+    held: true,
+    allowed: {
+      'engine/live/skinWork.ts': 'plain typed arrays and a device-free SkinBatch',
+      'engine/pkg/bulwark.js': 'a local module instance for vertex assembly without a canvas',
+    },
+  },
+  'src/engine/live/skinGl.worker.ts': {
+    held: true,
+    allowed: {
+      'engine/live/skinWork.ts': 'plain typed arrays and a device-free SkinBatch',
+      'engine/pkg-webgl/bulwark-webgl.js': 'a local module instance for vertex assembly without a canvas',
+    },
+  },
   // Held since the heroes' builders load nothing of the page (the pose worker's untangling: canvases from
   // core/canvasMaker.ts, kept choices from core/choicesKept.ts, the eyes' maths in entities/eyesFrame.ts).
   'src/entities/models/hands.worker.ts': { held: true, allowed: {} },

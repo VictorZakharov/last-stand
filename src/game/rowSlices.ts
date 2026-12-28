@@ -1,6 +1,8 @@
 // How much of the hall's other heroes is built between two frames, by how long the frames take, and whether the
 // loading screen waits for the last of them.
 
+import { rustCalls } from '../engine/rustCalls.ts';
+
 /** a slice while the hero in focus is still missing, and the least of one while the engine boots (ms) */
 const LOADING_MS = 8;
 /** the least of a slice once he stands: a fifth of a 144 Hz frame (ms) */
@@ -20,6 +22,7 @@ const TRIED_FRAMES = 8;
  *  offer a millisecond every fourth busy frame, deferring a particularly slow draw once.
  *  This also pays down an indivisible piece's debt, so the plinths can't stall indefinitely. */
 export class LobbyPace {
+  private budget?: import('../engine/pkg/bulwark').FrameBudget;
   private busy = 0;
   private opening = 0;
   private deadline = 0;
@@ -28,6 +31,15 @@ export class LobbyPace {
 
   begin(start: number, drawn: number, webgl = false): number {
     this.start = start;
+    const calls = rustCalls();
+    if (calls) {
+      this.budget ??= new calls.FrameBudget();
+      const share = this.budget.begin(start, drawn, webgl ? 20 : 1000 / 60,
+        webgl ? 11 : 0, webgl ? 12 : Infinity, 4);
+      this.progress = this.budget.forced();
+      return share;
+    }
+    // Before Wasm has loaded the same rule keeps the first loading frames responsive.
     // A generator yields only after its next piece. On the WebGL Crypt route a single
     // warrior step took 10.7 ms on top of a 9.7 ms draw. Both queues share this reserve.
     this.deadline = start + (webgl ? 20 - 11 : 1000 / 60);
@@ -45,6 +57,7 @@ export class LobbyPace {
 
   /** Time left for priority work, after any painting for the first hit. */
   left(now: number): number {
+    if (this.budget) return this.budget.left(now);
     const left = this.deadline - now;
     return left < 0.25 ? 0 : left;
   }

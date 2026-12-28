@@ -11,6 +11,8 @@ import {
   SWARM_MAPS, SWARM_MAX_SLOTS, attachSwarmLook, boundToOne, packedVertex, type SwarmCrust, type SwarmPaletteEntry,
 } from '../../engine/looks/swarm';
 import { G } from '../../state';
+import { rustCalls, rustMemory } from '../../engine/rustCalls';
+import { delivery } from '../../engine/live/delivery';
 import { clearCrowdOutlines, crowdMembers, outlineCrowdInstance, outlineCrowdInstances } from '../../engine/outlined';
 import { groundSlope } from '../../world/ground';
 import { asOneSwarmData } from './bodyAsOne';
@@ -695,6 +697,9 @@ function* swarmKindSteps(type: string, body: CrowdBody): Generator<void, boolean
   const prevLegs = legs ? legs.active : false;
   if (legs) legs.active = false;
 
+  const wasm = rustCalls(), memory = rustMemory();
+  const pose = wasm && memory ? new wasm.SkinPose(skeleton.boneInverses.flatMap(m => Array.from(m.elements))) : null;
+
   const bakeFrame = (row: number, t: number, phase: number, move: number, actionName: string | null, actionT: number, dead = -1): void => {
     model.animate({
       t,
@@ -709,7 +714,16 @@ function* swarmKindSteps(type: string, body: CrowdBody): Generator<void, boolean
     root.updateMatrixWorld(true);
     _rootInv.copy(root.matrixWorld).invert();
     const rowBase = row * boneStride * 8;
-    for (let b = 0; b < boneCount; b++) {
+    if (pose && memory) {
+      // Reacquire the views after each yield. Other builds can grow the engine's memory.
+      const at = pose.input();
+      const worlds = new Float64Array(memory.buffer, at, (boneCount + 1) * 16);
+      worlds.set(_rootInv.elements);
+      for (let b = 0; b < boneCount; b++) worlds.set(skeleton.bones[b].matrixWorld.elements, (b + 1) * 16);
+      const packed = pose.evaluate();
+      buf.set(new Float32Array(memory.buffer, packed, boneCount * 8), rowBase);
+      delivery.poses++;
+    } else for (let b = 0; b < boneCount; b++) {
       _skinMat.multiplyMatrices(_rootInv, skeleton.bones[b].matrixWorld).multiply(skeleton.boneInverses[b]);
       writeDualQuat(_skinMat, buf, rowBase + b * 8);
     }
@@ -718,40 +732,45 @@ function* swarmKindSteps(type: string, body: CrowdBody): Generator<void, boolean
     }
   };
 
-  for (let i = 0; i < IDLE_FRAMES; i++) {
-    yield;
-    bakeFrame(IDLE_START + i, (i / IDLE_FRAMES) * 2.5, 0, 0, null, -1);
-  }
-  for (let i = 0; i < WALK_FRAMES; i++) {
-    yield;
-    const frac = i / WALK_FRAMES;
-    bakeFrame(WALK_START + i, frac * 1.2, frac * Math.PI * 2, 1, null, -1);
-  }
-  for (let i = 0; i < ATTACK_FRAMES; i++) {
-    yield;
-    const frac = i / Math.max(1, ATTACK_FRAMES - 1);
-    bakeFrame(ATTACK_START + i, frac * 0.8, 0, 0, 'attack', frac);
-  }
-  for (let i = 0; i < SLAM_FRAMES; i++) {
-    yield;
-    const frac = i / Math.max(1, SLAM_FRAMES - 1);
-    bakeFrame(SLAM_START + i, frac * 1.1, 0, 0, 'slam', frac);
-  }
-  for (let i = 0; i < THROW_FRAMES; i++) {
-    yield;
-    const frac = i / Math.max(1, THROW_FRAMES - 1);
-    bakeFrame(THROW_START + i, frac * 0.9, 0, 0, 'throw', frac);
-  }
-  for (let i = 0; i < DEAD_FRAMES; i++) {
-    yield;
-    const frac = i / Math.max(1, DEAD_FRAMES - 1);
-    bakeFrame(DEAD_START + i, frac * 0.8, 0, 0, null, -1, frac);
-  }
+  try {
+    for (let i = 0; i < IDLE_FRAMES; i++) {
+      yield;
+      bakeFrame(IDLE_START + i, (i / IDLE_FRAMES) * 2.5, 0, 0, null, -1);
+    }
+    for (let i = 0; i < WALK_FRAMES; i++) {
+      yield;
+      const frac = i / WALK_FRAMES;
+      bakeFrame(WALK_START + i, frac * 1.2, frac * Math.PI * 2, 1, null, -1);
+    }
+    for (let i = 0; i < ATTACK_FRAMES; i++) {
+      yield;
+      const frac = i / Math.max(1, ATTACK_FRAMES - 1);
+      bakeFrame(ATTACK_START + i, frac * 0.8, 0, 0, 'attack', frac);
+    }
+    for (let i = 0; i < SLAM_FRAMES; i++) {
+      yield;
+      const frac = i / Math.max(1, SLAM_FRAMES - 1);
+      bakeFrame(SLAM_START + i, frac * 1.1, 0, 0, 'slam', frac);
+    }
+    for (let i = 0; i < THROW_FRAMES; i++) {
+      yield;
+      const frac = i / Math.max(1, THROW_FRAMES - 1);
+      bakeFrame(THROW_START + i, frac * 0.9, 0, 0, 'throw', frac);
+    }
+    for (let i = 0; i < DEAD_FRAMES; i++) {
+      yield;
+      const frac = i / Math.max(1, DEAD_FRAMES - 1);
+      bakeFrame(DEAD_START + i, frac * 0.8, 0, 0, null, -1, frac);
+    }
 
-  model.animate({ t: 0, dt: 0, phase: 0, move: 0, action: null, hit: 0, dead: -1 });
-  if (legs) {
-    legs.reset();
-    legs.active = prevLegs;
+    model.animate({ t: 0, dt: 0, phase: 0, move: 0, action: null, hit: 0, dead: -1 });
+    if (legs) {
+      legs.reset();
+      legs.active = prevLegs;
+    }
+  } finally {
+    pose?.free();
+    if (legs) legs.active = prevLegs;
   }
 
   // A whole palette, including its first texture reads, used to follow the final death poses.

@@ -7,6 +7,7 @@
 // aside, and a draw with a stand-in not yet ready is left out (the thing shows a few frames late; nothing waits).
 // Only the engine's device, and only the pipelines of its scene (their labels): its post chain's and its maps' are
 // made as it boots and drawn with at once.
+import { delivery } from './live/delivery';
 import type { Mesh, Node } from './api/index.ts';
 import { afterItsFirst } from './compileOnce';
 import { keptPipeline } from './pipelinesKept';
@@ -147,6 +148,7 @@ async function gpuAnswerMs(): Promise<number> {
 /** Resolves once the engine's device has done the work sent to it so far (at once before the engine has one): the
  *  engine draws the game on a device of its own, which waiting on three's never waited for. */
 export async function engineWorkDone(): Promise<void> {
+  if (delivery.drain) await delivery.drain();
   const queue = (asked as unknown as { queue?: { onSubmittedWorkDone?: () => Promise<void> } } | null)?.queue;
   await queue?.onSubmittedWorkDone?.();
 }
