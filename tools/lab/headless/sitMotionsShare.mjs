@@ -14,6 +14,10 @@ const INTO = { body: 6, belt: 2, seat: 5, bedding: 7, floor: 3 };
 /** how far a hand or a piece's grip may go in a frame, and an elbow (cm: a blow of his goes 30), and a piece turn
  *  (degrees) */
 const JUMP = { goes: 12, endGoes: 15, lapEndGoes: 20, elbowGoes: 10, ankleGoes: 15, turns: 10, handTurns: 40, lapTurns: 18 };
+/** how many readings either side of a jump are said */
+const ROUND_IT = 5;
+/** how much later in his idle each of `--moments` begins (s: no whole share of his breath or his sway) */
+const MOMENT = 0.37;
 /** what he sits by with no motion: a one-hander laid on his lap */
 const LAP = 'his own sit';
 /** and in a high-backed chair, where none of what he carries is drawn (the owner's: "for high back chair weapons would
@@ -45,7 +49,8 @@ const IN_HAND = 0.3;
  *  passed through the first way as it settled into the second) */
 const BACK = { off: 1, turned: 22, leftTurned: 32 };
 
-const { classId, only, seats: kinds, deal: [mine, among], canary, plan, tries } = JSON.parse(process.argv[2]);
+const { classId, only, seats: kinds, deal: [mine, among], canary, plan, tries, moments = 1 } =
+  JSON.parse(process.argv[2]);
 const host = await gameHost({ width: 1280, height: 720 });
 const { load } = host;
 await paintNothing(load);
@@ -117,23 +122,37 @@ const degrees = (radians) => radians * 180 / Math.PI;
 class Worst {
   found = {};
   said = [];
+  /** every reading of what goes from frame to frame, so its worst is said with those either side of it: one alone
+   *  among small ones is a jump, one at the top of a slope a fast move */
+  each = {};
   /** A fault said whole, read elsewhere. */
   say(fault) {
     this.said.push(fault);
   }
 
   see(what, by, limit, at) {
+    const row = (this.each[what] ??= []);
+    row.push(by);
     if (by <= limit) return;
-    const had = this.found[what];
-    if (!had) this.found[what] = { by, at, frames: 1 };
+    const had = this.found[what], index = row.length - 1;
+    if (!had) this.found[what] = { by, at, index, frames: 1 };
     else {
       had.frames++;
-      if (by > had.by) Object.assign(had, { by, at });
+      if (by > had.by) Object.assign(had, { by, at, index });
     }
   }
+
+  /** The readings either side of a worst one, itself in the middle. */
+  round(what, index) {
+    if (!what.endsWith('goes')) return '';
+    const near = this.each[what].slice(Math.max(0, index - ROUND_IT), index + ROUND_IT + 1);
+    return `, frame by frame ${near.map((by) => by.toFixed(1)).join(' ')}`;
+  }
+
   lines(unit = 'cm') {
-    return [...this.said, ...Object.entries(this.found).map(([what, { by, at, frames }]) => (
-      `${what} ${by.toFixed(0)}${what.endsWith('turned') ? '°' : ` ${unit}`} at ${at} (${frames} frames)`))];
+    return [...this.said, ...Object.entries(this.found).map(([what, { by, at, index, frames }]) => (
+      `${what} ${by.toFixed(0)}${what.endsWith('turned') ? '°' : ` ${unit}`} at ${at} (${frames} frames)`
+        + this.round(what, index)))];
   }
 }
 
@@ -216,8 +235,8 @@ class ComesBack {
   }
 }
 
-/** He sits on a seat of `kind` with `holding`, and up again. */
-async function play(holding, kind, words = '') {
+/** He sits on a seat of `kind` with `holding`, and up again, asked `moment` steps of his idle later than the first. */
+async function play(holding, kind, words = '', moment = 0) {
   const seat = await stageSeat(load, kind);
   const into = kind === 'bed' ? INTO.bedding : INTO.seat;
   const hides = !!SEAT_KINDS[kind].highBacked;
@@ -245,6 +264,7 @@ async function play(holding, kind, words = '') {
   model.root.traverse((node) => { if (node.userData.wornOnStrap) strapped.push({ name: node.name, node }); });
   // (he turns what he holds in his fist as he idles: each moment of it, once he's settled)
   const stood = pieces.map(() => []);
+  for (let t = 0; t < moment * MOMENT; t += STEP) frame();
   for (let t = 0; t < STANDS; t += STEP) {
     frame();
     if (t > STANDS / 2) pieces.forEach(({ node, hand }, k) => stood[k].push(inHand(node, hand)));
@@ -407,13 +427,16 @@ const sets = tries ?? [{ words: '', tunes: {} }];
 /** every value the sets change as the game has it, put back before each */
 const paths = [...new Set(sets.flatMap(({ tunes }) => Object.keys(tunes)))];
 const untuned = paths.map((path) => [path, globalThis.__tuned(path)]);
-const cases = sets.flatMap((set) => asked.flatMap((holding) => kinds.map((kind) => ({ ...set, holding, kind }))));
-for (const { words, tunes, holding, kind } of cases) {
+const begun = Array.from({ length: moments }, (_, moment) => moment);
+const cases = sets.flatMap((set) => asked.flatMap((holding) => kinds.flatMap((kind) => (
+  begun.map((moment) => ({ ...set, holding, kind, moment }))))));
+for (const { words, tunes, holding, kind, moment } of cases) {
   try {
     for (const [path, value] of [...untuned, ...Object.entries(tunes)]) globalThis.__tune(path, value);
     const began = performance.now();
-    const { name: sits, by, lasts: took, notes = [], wrong } = await play(holding, kind, words);
-    const name = [sits, words].filter(Boolean).join(' with ');
+    const { name: sits, by, lasts: took, notes = [], wrong } = await play(holding, kind, words, moment);
+    const later = moment ? `${(moment * MOMENT).toFixed(2)} s later` : '';
+    const name = [sits, words, later].filter(Boolean).join(' with ');
     const lasts = `${took} (read in ${((performance.now() - began) / 1000).toFixed(1)} s)`;
     const line = [`${wrong.length ? 'WRONG' : 'clear'} ${name}: ${by}, ${lasts}`, ...notes].join('\n    ');
     process.send({ line, wrong: wrong.map((each) => `${name}: ${each}`) });

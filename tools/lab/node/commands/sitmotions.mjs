@@ -26,6 +26,10 @@ export default {
       help: 'the same sits once for each set of tunable values (src/core/tuning.ts), the sets split by |, all in one '
         + 'boot: a way or a pose tried a dozen ways in the time of two runs',
     },
+    moments: {
+      kind: 'number', usage: 'n',
+      help: 'each sit begun at n moments of his idle, 0.37 s apart: a jump a frame long shows at some, not at all',
+    },
     canary: { kind: 'switch', help: 'a piece moved off as he gets up: it must be found' },
   },
   async run(options) {

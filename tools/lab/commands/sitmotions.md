@@ -43,6 +43,11 @@ the back, then his right hand's skin in the middle of each knob.
 lists every frame he's in the chair, with how high his hips are and how far his knees bend as he walks (a half-squat shows there). `--tries "roundChair.out=0.4 | roundChair.out=0.36;roundChair.stands=0.42"` runs the
 same sits once for each set of values in one boot, some 10 seconds a sit.
 
+`--moments 12` begins each sit at twelve moments of his idle, 0.37 s apart: he sways and turns what he holds as he stands,
+so a jump a frame long shows at some moments and at others not. A pair's elbow on the bench went 11 cm in the frame a
+whole run came to it and 7 to 9 at every moment of its own. Under a fault of that kind the five readings either side of
+it are said: one that climbs and stops dead is a hand let go of or an arm run out, one frame alone is a snap.
+
 The floor is level and at 0 (`stageSeat` throws if it isn't). It was the arena's own at first, whose dais stands 35 cm
 high in its middle, right where the seats were: he sat 35 cm over every seat and nothing ever met one, or the floor.
 Asked for a holding none has (`--only "Axe and shield"`; it's `Axe+shield`), it throws: it read no sit and passed. The
