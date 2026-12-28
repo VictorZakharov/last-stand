@@ -13,6 +13,7 @@ import { DESK } from '../../src/world/castle/receiving';
 import { atTail, BAY, startOf, unloading } from '../../src/world/castle/unload';
 import { wardRelief } from '../../src/world/castle/wardFloors';
 import { setRelief } from '../../src/world/ground';
+import { pausedGate } from './pausedGate';
 import { bodyProbes } from './porterObstacles';
 import { receivingClearance } from './receivingClearance';
 
@@ -241,6 +242,7 @@ export async function deliveryCheck(hz: number) {
       }
     }
   }
+  pausedGate(group, bearers, step, hz, measured, faults);
   step(dt, 10, -1);
   gateRoom.report(measured, faults);
   measured.push(`Scale desk clearance ${stand.toFixed(4)} m ${closest}`);
