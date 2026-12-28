@@ -5,7 +5,7 @@ import { ARCH, ARCH_FLAGS, CASTLE_FOLK, CASTLE_HANDS, PLACES, SAND_R, type WardS
 import {
   alongLine, BACK, BACK_FOOT, earthAt, FRONT, FRONT_FOOT, fromWalls, GATE, inFrame, KEEP, POSTERN, RAMP, RAMP_GATE, STEPS, STEPS_FOOT, terraceAt, TERRACE_WALL, WAYS_UP, type Frame,
 } from '../../data/castlePlan';
-import { DELIVERY } from './freightRoute';
+import { DELIVERY, SHED } from './freightRoute';
 import { apron, onPaving, way, type Paved } from './paving';
 import { within } from './plots';
 
@@ -55,6 +55,7 @@ const plot = ({ x, z, turn }: Frame, x0: number, x1: number, z0: number, z1: num
 /** what's roofed over or matted, where nothing grows: the smithy, the stable, the barracks, the stores' lean-to, the mews, the
  *  kitchen's table and the castellan's, and the flags under the arch */
 const COVERED = [
+  plot(SHED, -SHED.half - 0.12, SHED.half + 0.12, -SHED.depth - 0.07, 0.2),
   plot(PLACES.smithy, -5.2, 5.2, 0, 6.4), plot(PLACES.stable, -7.4, 7.4, 0, 6.6), plot(PLACES.barracks, -5.8, 5.8, 0, 5), plot(PLACES.stores, -3, 3, 0, 3),
   plot(PLACES.mews, -2.6, 2.6, 0, 3), plot(PLACES.cauldron, -2.4, 2.4, -2.2, 2.8), plot(PLACES.table, -2, 2, -1.6, 1.6),
   plot(ARCH, -ARCH_FLAGS.half - 0.3, ARCH_FLAGS.half + 0.3, -ARCH_FLAGS.back - 0.3, ARCH_FLAGS.out + 0.1),
@@ -120,6 +121,10 @@ export const LEGS: readonly Leg[] = [
   [[-7.6, 5.4], inFrame(PLACES.smithy, 0.4, 7)], [[2.6, 12.6], [12, 9]], [[12, 9], inFrame(PLACES.stable, 0, 7)], [[1, 14], [-8, 16]],
   [[-8, 16], inFrame(PLACES.barracks, 0, 5.6)], [[-22, -18], [-24.6, -30]], [[-24.6, -30], [-20, -46]], [[-20, -46], [-6, -49.6]], [[16, -47], [24, -37]],
   [[24, -37], [26, -24]], [[-25, -4], [-24, -8]],
+  // The drover leads the donkey out of the shed onto the smith's path.
+  [[SHED.x, SHED.z], [-6.52, 7.6]], [[-6.52, 7.6], [-7.2, 5.24]],
+  [[-21.45, -15.55], [-22.3, -17.57]], [[-22.3, -17.57], [-23.94, -17.46]],
+  [[-23.94, -17.46], [-24.64, -15.76]], [[-24.64, -15.76], [-22.56, -12.08]],
 ];
 
 /** The walks never move. Skip a leg when its enclosing box is already farther than the nearest walk. */

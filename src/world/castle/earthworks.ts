@@ -7,7 +7,8 @@ import { COURT, fromWalls, inFrame, insideRing, KEEP, RAMP_GATE, STEPS, terraceA
 import { Attribute, Bezier2Curve3, Geometry, Vec3 } from '../../engine/api/index.ts';
 import { mulberry, TAU } from '../../util';
 import { Laid } from './eased';
-import { DELIVERY, freightAt } from './freightRoute';
+import { DELIVERY } from './freightRoute';
+import { impress, wheelTracks } from './freightRuts';
 import type { CastleMats } from './mats';
 import { eased, floorOf, isBuilt, isCovered, isPaved, LEGS, pavedByOne, SOOTY, turfAt, walkDistance, type Leg } from './wardWays';
 
@@ -133,14 +134,13 @@ function* sheet(tint: (x: number, z: number) => Tint, up: boolean): Generator<vo
 const darker = (tint: Tint, by: number): Tint => [Math.min(1, tint[0] * by), Math.min(1, tint[1] * by), Math.min(1, tint[2] * by)];
 
 /** A wheel's rut along `line`, `side` of its middle, gone where the ground's hard. */
-type RutLine = Pick<Bezier2Curve3, 'getLength' | 'getPointAt' | 'getTangentAt'>;
-function rut(laid: Tinted, line: RutLine, side: number, tint: (x: number, z: number) => Tint, gauge = GAUGE): void {
+function rut(laid: Tinted, line: Bezier2Curve3, side: number, tint: (x: number, z: number) => Tint): void {
   const steps = Math.round(line.getLength() / 0.24);
   let last: number[] | null = null;
   for (let k = 0; k <= steps; k++) {
     const ahead = line.getTangentAt(k / steps), at = line.getPointAt(k / steps);
     const beside = new Vec3(-ahead.z, 0, ahead.x);
-    at.addScaledVector(beside, side * gauge + 0.025 * Math.sin(k * 0.8 + side));
+    at.addScaledVector(beside, side * GAUGE + 0.025 * Math.sin(k * 0.8 + side));
     const deep = Math.min(1, Math.max(0, 0.72 + 0.6 * Math.sin(k * 0.29 + side * 1.4))) * Math.min(1, k / 3, (steps - k) / 3);
     const wide = 0.9 + 0.22 * Math.sin(k * 0.53 + side * 2);
     const row = RUT.map(([out, high, light]) => {
@@ -334,6 +334,9 @@ function* stones(laid: Tinted): Generator<void> {
   }
 }
 
+/** The same splash patches darken both the soil and its wheel marks. */
+export const pressedTracks = () => wheelTracks(WET);
+
 /** The ward's earth, all of it. */
 export interface EarthPiece { geometry: Geometry; material: keyof Pick<CastleMats, 'ground' | 'litter' | 'sand'> }
 export function* earthworks(): Generator<void, EarthPiece[]> {
@@ -344,24 +347,23 @@ export function* earthworks(): Generator<void, EarthPiece[]> {
     for (const side of [-1, 1]) rut(pressed, line, side, tint);
   }
   yield;
-  // The drover backs along the same wheel tracks. Only the wide turn on
-  // the kitchen apron cuts a second pair. Leave the stone ramp unmarked.
-  for (const [start, end] of [[26, DELIVERY.arrives], [DELIVERY.backed + 0.9, DELIVERY.backed + 12]]) {
-    const at = (u: number) => freightAt(start + (end - start) * u);
-    const track: RutLine = {
-      getLength: () => at(1).distance - at(0).distance,
-      getPointAt(u) {
-        const { ax, az } = at(u);
-        return new Vec3(ax, 0, az);
-      },
-      getTangentAt(u) {
-        const { yaw } = at(u);
-        return new Vec3(Math.sin(yaw), 0, Math.cos(yaw));
-      },
-    };
-    for (const side of [-1, 1]) rut(pressed, track, side, tint, DELIVERY.track);
+  // Each lip rises off the same sheet, its normal following the slope
+  // where the tyre pushed mud up. The flattened centre stays under the iron.
+  for (const strip of pressedTracks()) {
+    let last: number[] | undefined;
+    for (const [i, mark] of strip.entries()) {
+      const section = impress(mark, eased(Math.min(i, strip.length - i - 1) / 2));
+      const row = section.map(({ x, y, z, light }, j) => {
+        const a = section[Math.max(0, j - 1)], b = section[Math.min(section.length - 1, j + 1)];
+        const slope = (a.y - b.y) / Math.hypot(a.x - b.x, a.z - b.z);
+        const normal = new Vec3(slope * mark.nx, 1, slope * mark.nz).normalize();
+        return pressed.corner(new Vec3(x, y, z), darker(tint(x, z), light), normal);
+      });
+      if (last) for (let k = 1; k < row.length; k++) pressed.quad(last[k - 1], last[k], row[k], row[k - 1]);
+      last = row;
+    }
+    yield;
   }
-  yield;
   prints(pressed, LEGS, tint);
   yield;
   scuffed(sand);

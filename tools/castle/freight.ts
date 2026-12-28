@@ -1,5 +1,6 @@
 // The loaded run isolated on the real ward relief. Measure the two fists,
 // the leather tug vertices against each shaft, and the mouth at the water.
+import { fromFrame } from '../../src/data/castlePlan';
 import { Node, Vec3, World, type Mesh } from '../../src/engine/api/index.ts';
 import type { Donkey } from '../../src/entities/models/donkey';
 import { TUGS } from '../../src/entities/models/donkeyTack';
@@ -8,13 +9,13 @@ import { G } from '../../src/state';
 import type { Obstacle } from '../../src/types';
 import type { Body } from '../../src/world/castle/folk';
 import { freight, LIP, TUB } from '../../src/world/castle/freight';
-import { fromFrame } from '../../src/data/castlePlan';
-import { SHED } from '../../src/world/castle/freightRoute';
 import { CART } from '../../src/world/castle/freightCart';
+import { SHED } from '../../src/world/castle/freightRoute';
 import { castleMats } from '../../src/world/castle/mats';
 import { wardRelief } from '../../src/world/castle/wardFloors';
 import { groundHeight, setRelief } from '../../src/world/ground';
 import { rollerContact } from './freightRollers';
+import { rutCheck } from './freightRuts';
 import { crossing } from './freightTraffic';
 
 const mm = (v: number) => (v * 1000).toFixed(1) + ' mm';
@@ -78,6 +79,7 @@ export async function freightCheck(hz = 30) {
   const head = donkey.bone('head');
   const tugs = [-1, 1].map(s => loop(donkey, bed, s));
   const wheels = ['near wheel', 'off wheel'].map(name => root.getObjectByName(name)!);
+  const ruts = rutCheck(hz, wheels);
   const v = V(), w = V(), dir = V(), last = V();
   const measured: string[] = [], faults: string[] = [];
   let screened = 0, traversed = 0, cover = Infinity, headroom = Infinity;
@@ -93,6 +95,7 @@ export async function freightCheck(hz = 30) {
       root.updateMatrixWorld(true);
       traffic.step(t, 1 / hz);
       rollers.step(t);
+      ruts.step(i);
       if (t < 10 || t > 392) {
         const closed = t < 0.1 || t > 401.9;
         for (const part of obstacles) {
@@ -177,6 +180,7 @@ export async function freightCheck(hz = 30) {
   if (!(cover > 0.05 && headroom > 0.1 && screened > 25 && traversed > 8 * hz)) faults.push('Shed passage');
   traffic.report(measured, faults);
   rollers.report(measured, faults);
+  ruts.report(measured, faults);
   team.update(1 / hz, 402);
   if (obstacles.some(o => o.moves)) faults.push('Invisible train remains solid');
   if (root.visible) faults.push('Cart left on the ramp');
