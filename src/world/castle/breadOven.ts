@@ -170,15 +170,19 @@ export function ovenOf(oven: Node, mats: CastleMats, ceiling?: number): void {
   // --- the peel, floured, and the rake, their heads on the ground and their shafts leant on the sill ---
   for (const side of [-1, 1]) {
     const x = side * 0.79;
-    pole(oven, V(x, 0.19, 1.08), V(x, 1.594, 0.8), 0.019, mats.planks);
-    fine(add(oven, shapes.torus(0.033, 0.006, 5, 12), mats.iron, x, 1.622, 0.795));
+    // Keep the shaft and head on one lean, the shaft touching the
+    // front of the stone sill and the teeth just biting the ground.
+    const depth = (height: number) => 1.052 - height * 0.2;
+    const bottom = side < 0 ? 0.19 : 0.145;
+    pole(oven, V(x, bottom, depth(bottom)), V(x, 1.594, depth(1.594)), 0.019, mats.planks);
+    fine(add(oven, shapes.torus(0.033, 0.006, 5, 12), mats.iron, x, 1.622, depth(1.622)));
     if (side < 0) {
-      const head = framed(oven, x, 0.02, 1.114);
+      const head = framed(oven, x, 0.001, depth(0.001));
       head.rotation.x = -0.197;
       board(head, 0.29, 0.39, 0.022, 0, 0, 0, mats.planks, { ease: 0.009 });
       fine(add(head, shapes.circle(0.1, 16), mats.crumb, 0, 0.17, 0.0135)).scale.set(1, 1.35, 1);
     } else {
-      const rake = framed(oven, x, 0.16, 1.086);
+      const rake = framed(oven, x, 0.126, depth(0.126));
       rake.rotation.x = -0.197;
       board(rake, 0.27, 0.04, 0.03, 0, 0, 0, mats.iron, { ease: 0.006 });
       for (let k = -2; k <= 2; k++) fine(bent(rake, [V(k * 0.056, 0.01, 0), V(k * 0.056, -0.07, 0.012), V(k * 0.056, -0.135, 0.055)], 0.008, mats.iron, 5, 5));

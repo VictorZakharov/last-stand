@@ -6,7 +6,7 @@ import { GATE, inFrame, type Frame } from '../../data/castlePlan';
 import { Attribute, Geometry, Node, Vec3 } from '../../engine/api/index.ts';
 import { SAND_TILE, sandTint, TILE } from './earthworks';
 import { Laid } from './eased';
-import { PASS_ROAD, TURNING } from './freightRoute';
+import { PASS_ROAD } from './freightRoute';
 import { PASSAGE } from './gate';
 import { hills } from './hills';
 import { land } from './land';
@@ -27,21 +27,16 @@ export function* ground(parent: Node, mats: CastleMats): Generator<void> {
   const flat = (geometry: Geometry, material: Parameters<typeof put>[2], y: number): void => { put(parent, geometry, material, 0, y, 0).castShadow = false; };
 
   COBBLED.forEach((paved, k) => flat(trampled(paved.rows!), mats.cobbles, LAID[k]));
-  // The kitchen turn and the pass are beaten earth. A narrow pair of
-  // wheel bands runs inside a softer, irregular, grassy verge.
-  const roads = [
-    way(1.76, 0.12, [[7, 46.29], ...PASS_ROAD.slice(0, 5).reverse(), [39, 62], [50, 62]]),
-    way(1.32, 0.08, [TURNING[0], ...TURNING.slice(2), [-22.25, -8.1]]),
-  ];
-  roads.forEach((road, i) => {
-    const track = tintedRows(road.rows!, TILE, (x, z, edge) => {
-      const dry = valueNoise3(x * 1.4, 3, z * 1.4, 63);
-      const grooves = Math.exp(-Math.pow((edge - (i ? 0.42 : 0.32)) * 9, 2));
-      const tone = 0.94 + 0.22 * dry - 0.19 * grooves;
-      return [tone, tone * (0.96 + 0.18 * edge), tone * (0.89 - 0.18 * edge)];
-    });
-    flat(track, mats.ground, i ? 1.202 : 0.009);
+  // Only the pass needs its own surface. In the yard the route already
+  // wears the earth and grass, and the actual wheels press both tracks.
+  const road = way(1.76, 0.12, [[7, 46.29], ...PASS_ROAD.slice(0, 5).reverse(), [39, 62], [50, 62]]);
+  const track = tintedRows(road.rows!, TILE, (x, z, edge) => {
+    const dry = valueNoise3(x * 1.4, 3, z * 1.4, 63);
+    const grooves = Math.exp(-Math.pow((edge - 0.32) * 9, 2));
+    const tone = 0.94 + 0.22 * dry - 0.19 * grooves;
+    return [tone, tone * (0.96 + 0.18 * edge), tone * (0.89 - 0.18 * edge)];
   });
+  flat(track, mats.ground, 0.009);
   flat(trampled(PASSAGE_ROWS), mats.cobbles, 0.006);
   flat(tintedRows(SAND.rows!, SAND_TILE, sandTint, floorOf), mats.sand, 0.014);
   // (what's slopped out of the trough: standing in two hollows, the earth dark round them)

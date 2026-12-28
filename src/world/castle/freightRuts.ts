@@ -35,15 +35,15 @@ export function impress(mark: Mark, fade: number) {
   const { x, z, nx, nz, wet } = mark;
   const soil = valueNoise3(x * 1.67, 4.6, z * 1.67, 73);
   const deep = fade * clamp(0.38 + soil * 0.69 + wet * 0.23, 0.17, 1);
-  const trough = 1 - (0.52 + 0.27 * wet) * deep;
+  const trough = 1 - (0.135 + 0.075 * wet) * deep;
   const at = (out: number, y: number, light: number) => ({ x: x + nx * out, z: z + nz * out, y, light });
   const end = (s: number) => {
     const grit = valueNoise3(x * 5, 3.7 + s, z * 5, 74);
     const width = 0.83 + grit * 0.23 + wet * 0.09;
-    const height = (0.006 + grit * 0.006 + wet * 0.008) * deep;
+    const height = (0.002 + grit * 0.0015 + wet * 0.002) * deep;
     return [
-      at(s * (0.032 + grit * 0.008), 0.0037, trough + deep * 0.067),
-      at(s * width * 0.073, 0.003 + height, 1 + (0.09 - wet * 0.22) * deep),
+      at(s * (0.032 + grit * 0.008), 0.0037, trough + deep * 0.04),
+      at(s * width * 0.073, 0.003 + height, 1 + (0.035 - wet * 0.10) * deep),
       at(s * width * 0.133, 0.0026, 1),
     ];
   };
@@ -63,8 +63,13 @@ export function* wheelTracks(water: readonly Water[]) {
         const { ax, az, yaw } = freightAt(t);
         const nx = Math.cos(yaw), nz = -Math.sin(yaw);
         const x = ax + nx * track * side, z = az + nz * track * side;
-        if (bare(x, z) && bare(x + nx * 0.16, z + nz * 0.16) && bare(x - nx * 0.16, z - nz * 0.16)) {
-          strip.push({ t, x, z, wet: moisture(x, z, water), side, nx, nz });
+        // Most of the yard is packed hard. Only a few patches take the
+        // impression of a wheel, and each tyre crosses them independently.
+        const wet = moisture(x, z, water);
+        const soft = wet > 0.32 || Math.hypot(x + 26.6, z + 29.77) < 0.86
+          || Math.hypot(x + 28.93, z + 23.4) < 0.67 || Math.hypot(x + 25.3, z + 16.9) < 0.78;
+        if (soft && bare(x, z) && bare(x + nx * 0.16, z + nz * 0.16) && bare(x - nx * 0.16, z - nz * 0.16)) {
+          strip.push({ t, x, z, wet, side, nx, nz });
         } else {
           if (strip.length > 2) yield strip;
           strip = [];
