@@ -284,8 +284,11 @@ export async function grooming(): Promise<{ measured: string[]; faults: string[]
   const step = 1 / 30;
   let last = '';
   const interrupted = new Set<string>();
+  const right: Hand = groom.userData.groomHands.R;
+  const start = new Vec3(), hand = new Vec3();
+  let elapsed = 0, drift = 0, worst = '';
   for (let frame = 1; frame <= 60 * 30; frame++) {
-    G.time = frame * step;
+    G.time = ++elapsed * step;
     const hero = company.heroPosition();
     for (const horse of horses) horse.update(step, G.time, hero, groom);
     company.update(step, G.time);
@@ -298,16 +301,31 @@ export async function grooming(): Promise<{ measured: string[]; faults: string[]
     // Interrupt in the middle of a stroke and again on the way back to the pouch.
     // The action clock pauses but the visitor and the horses keep moving.
     const { task, action, phase } = groom.userData;
-    if ((action === 'groom' || action === 'brush' || action === 'inspect' || action === 'feed') &&
-      phase > (action === 'feed' || (action === 'groom' && G.time < 10) ? 0.45 : 0.87) && !interrupted.has(task)) {
+    const touch = action === 'pat' || action === 'bridle';
+    const during = touch || action === 'feed' || (action === 'groom' && G.time < 10);
+    if ((during || action === 'groom' || action === 'brush' || action === 'inspect') &&
+      phase > (during ? 0.45 : 0.87) && !interrupted.has(task)) {
+      // The horse can move its head as the groom talks. Follow the palm in the horse's frame.
+      const head = horses.reduce((a, b) => a.root.position.distanceTo(groom.position)
+        < b.root.position.distanceTo(groom.position) ? a : b).head;
+      if (touch) head.worldToLocal(right.vis.localToWorld(start.set(0, -0.09, 0)));
       const previous = castleTalk.with;
       try {
         castleTalk.with = 'stablehand';
         interrupted.add(task);
         for (let i = 0; i < 24; i++) {
+          G.time = ++elapsed * step;
           for (const horse of horses) horse.update(step, G.time, hero, groom, hero);
           company.update(step, G.time);
+          contact.sample();
           carry.sample();
+          if (touch) {
+            const move = head.worldToLocal(right.vis.localToWorld(hand.set(0, -0.09, 0))).distanceTo(start);
+            if (move > drift) {
+              drift = move;
+              worst = task;
+            }
+          }
         }
         if (groom.userData.phase !== phase || groom.userData.task !== task) faults.push('Lost ' + task
           + ' in conversation');
@@ -318,7 +336,9 @@ export async function grooming(): Promise<{ measured: string[]; faults: string[]
     for (const stance of feet) stance.sample();
   }
   contact.check(measured, faults);
-  if (interrupted.size !== 5) faults.push('Missed grooming interruption');
+  measured.push(`Interrupted ${interrupted.size} jobs, palm drift ${drift.toFixed(4)} m ${worst}`);
+  if (interrupted.size !== 9) faults.push('Missed grooming interruption');
+  if (drift > 0.012) faults.push('Lost the horse during conversation');
   carry.check(measured, faults);
   for (const stance of feet) stance.check(measured, faults);
   return { measured, faults };

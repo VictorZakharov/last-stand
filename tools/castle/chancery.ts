@@ -2,7 +2,7 @@
 import { CASTLE_FOLK } from '../../src/data/castle';
 import { groundAt } from '../../src/data/castlePlan';
 import { Node, Raycaster, Vec3, World, type Mesh } from '../../src/engine/api/index.ts';
-import { preloadHands } from '../../src/entities/models/hands';
+import { fistAxisLocal, preloadHands, type Hand } from '../../src/entities/models/hands';
 import { holdHour } from '../../src/game/clock';
 import { G } from '../../src/state';
 import { castellansTable, DESK, POINTER } from '../../src/world/castle/castellan';
@@ -23,6 +23,7 @@ export function paperwork(room: Node) {
   const tripod = writingGrip(isolde, pen);
   const words = writtenWords(room.getObjectByName('ledger ink') as Mesh, pen);
   const seal = room.getObjectByName('signet')!;
+  const right: Hand = isolde.userData.motionRig.hands.R;
   const wax = room.getObjectByName('sealing wax')!;
   const pointer = room.getObjectByName('map pointer')!;
   const pass = room.getObjectByName('pass road')!;
@@ -56,6 +57,7 @@ export function paperwork(room: Node) {
   const ray = new Raycaster(), point = new Vec3(), down = new Vec3(0, -1, 0);
   let strokes = 0, writing = 0, vertical = 0, lift = 0, first = Infinity, second = Infinity;
   let pressing = 0, stamped = 0, gap = Infinity;
+  let held = 0, loose = 0;
   let miss = 0, depth = 0, jump = 0, when = '', parked = 0, visits = 0;
   const tools = [pen, seal].map(tool => ({ tool, previous: new Vec3(), tip: tool === pen ? 0.16 : 0.084 }));
   function above(sheet: Node): number {
@@ -158,6 +160,12 @@ export function paperwork(room: Node) {
         if (pen.visible && Math.abs(height) < 0.003) writing++;
       }
     }
+    if (action === 'stamp' && phase >= 0.08 && phase <= 0.92) {
+      right.vis.localToWorld(fistAxisLocal(right, 0.017, point));
+      seal.localToWorld(center.set(0, -0.022, 0));
+      loose = Math.max(loose, center.distanceTo(point));
+      held++;
+    }
     if (action === 'stamp' && phase > 0.63 && star.visible) marked++;
     if (action === 'stamp' && phase > 0.43 && phase < 0.57) {
       if (star.visible) premature = true;
@@ -186,6 +194,7 @@ export function paperwork(room: Node) {
     measured.push(`Gate returns ${writing}/${strokes} nib gap ${vertical.toFixed(4)} m, lines ${(second
       - first).toFixed(3)} m, lift ${lift.toFixed(3)} m`);
     measured.push(`Seal on orders ${stamped}/${pressing}, above letter ${gap.toFixed(4)} m`);
+    measured.push(`Signet in hand ${held} frames, neck gap ${loose.toFixed(4)} m`);
     measured.push(`Seal off center ${miss.toFixed(4)} m, wax gap ${depth.toFixed(4)} m, max step ${jump.toFixed(
       3)} m ${when}`);
     measured.push(`Quill returned to the ink ${parked}/${visits}`);
@@ -200,6 +209,7 @@ export function paperwork(room: Node) {
     if (strokes < 80 || writing !== strokes || !(second - first > 0.018 && lift > 0.018
       && lift < 0.06)) faults.push('Gate returns off paper');
     if (pressing < 14 || pressing !== stamped) faults.push('Seal missed orders');
+    if (held < 80 || loose > 0.002) faults.push('Loose grip on the signet');
   }
   return { sample, report };
 }
@@ -225,7 +235,14 @@ export async function chancery() {
   const movement = transitions(isolde);
   const measured: string[] = [], faults: string[] = [];
   let last = '';
-  const pauses = new Set(['write', 'stamp', 'trace', 'turnPage']);
+  // Interrupt the reach and release too. Neither prop is off the desk yet at pickup.
+  const pauses = new Map([
+    ['write', [0.036, 0.36]], ['read', [0.308, 0.37]], ['stamp', [0.047, 0.36, 0.945]],
+    ['trace', [0.083, 0.36, 0.958]], ['turnPage', [0.36]],
+  ]);
+  const fingers = ['left', 'right'].map(side => isolde.getObjectByName(side + ' index fingertip')!);
+  const start = new Vec3(), now = new Vec3();
+  let drift = 0, worst = '', visits = 0;
   let elapsed = 0;
   function tick() {
     G.time = ++elapsed / 30;
@@ -240,17 +257,32 @@ export async function chancery() {
       if (last) measured.push(`${G.time.toFixed(2)} s  ${last}`);
     }
     const { action, phase } = isolde.userData;
-    if (phase < 0.36 || !pauses.delete(action)) continue;
+    const times = pauses.get(action);
+    if (!times?.length || phase < times[0]) continue;
+    times.shift();
+    const finger = fingers[action === 'trace' || action === 'turnPage' ? 0 : 1];
+    finger.getWorldPosition(start);
+    visits++;
     const previous = castleTalk.with;
     try {
       castleTalk.with = 'castellan';
-      for (let i = 0; i < 24; i++) tick();
-      if (isolde.userData.phase !== phase) faults.push('Lost place during ' + action);
+      for (let i = 0; i < 24; i++) {
+        tick();
+        const travel = finger.getWorldPosition(now).distanceTo(start);
+        if (travel > drift) {
+          drift = travel;
+          worst = action + '@' + phase.toFixed(3);
+        }
+      }
+      if (isolde.userData.phase !== phase || isolde.userData.action !== action)
+        faults.push('Lost place during ' + action + '@' + phase.toFixed(3));
     } finally {
       castleTalk.with = previous;
     }
   }
-  if (pauses.size) faults.push('Skipped interruption');
+  measured.push(`Desk visits ${visits}, finger drift ${drift.toFixed(4)} m ${worst}`);
+  if ([...pauses.values()].some(times => times.length)) faults.push('Skipped interruption');
+  if (drift > 0.025) faults.push('Lost working hand during conversation');
   work.report(measured, faults);
   movement.report(measured, faults);
   return { measured, faults };

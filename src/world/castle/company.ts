@@ -65,6 +65,7 @@ export type Seating<T = void> = Generator<void | PromiseLike<unknown>, T, undefi
 
 /** how fast they walk (m/s), how quickly they set off and stop, and how quickly they turn (per s) */
 const PACE = { walk: 0.95, ease: 5, turn: 5 };
+const tendingHorse = ({ action }: Routine) => action === 'pat' || action === 'bridle' || action === 'feed';
 /** one of them stands for the hero this far ahead of them, looks up at him from this far, and one who's talked to waits
  *  for him within this (m) */
 const HERO = { stops: 1.05, looked: 5, waits: 2.4 };
@@ -407,8 +408,9 @@ class Walker {
     // Stop the task clock. Keep the working hand in place while looking up at the visitor.
     // Linen has its own lay-down and pickup on interruption. Keep rigid tools in
     // the working pose while the speaker looks up, including a blade mid-stroke.
-    const holding = talked && (handling || this.routine.loaded || this.sword?.occupied || this.orders?.occupied
-      || this.keys?.occupied || hawking || grooming);
+    const desk = this.shift === 'work' && this.orders?.attending;
+    const holding = talked && (handling || this.routine.loaded || this.sword?.occupied || desk
+      || this.keys?.occupied || hawking || grooming || (this.id === 'stablehand' && tendingHorse(this.routine)));
     if (talked && !holding) {
       const seenBy = G.talkEye ?? heroAt;
       face = Math.atan2(seenBy.x - at.x, seenBy.z - at.z);
@@ -499,7 +501,7 @@ class Walker {
     // be 10 cm behind its target on a fast downstroke as the conversation opens.
     doing.strike = routine.action === 'hammer' ? (holding ? 0 : 2.8) : undefined;
     if (doing.shade && this.id === 'falconer' && watched && !talked) doing.look = watched;
-    const tending = routine.action === 'pat' || routine.action === 'bridle' || routine.action === 'feed';
+    const tending = tendingHorse(routine);
     const stall = this.id === 'stablehand' && (tending || routine.action === 'groom')
       ? this.nearestHorse() : undefined;
     const horse = tending ? stall : undefined;

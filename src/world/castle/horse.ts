@@ -296,11 +296,9 @@ function* buildHorse(coat: keyof typeof COATS, seed: number): Generator<void, Ho
       const pet = brushed && (groom.userData.action === 'pat' || groom.userData.action === 'bridle');
       const combed = brushed && groom.userData.action === 'groom';
       const eating = brushed && groom.userData.action === 'feed';
-      // (let go as its groom turned from it to the hero, it looked round at him too, its head across the groom's face: it
-      // looks off to the other side of him till they're done)
-      // Tobin now pauses with his hands in place. Keep the nose under the brush
-      // or over the oats until he lets go, even if someone starts talking to him.
-      const talkedBy = groom && seenFrom && !combed && !eating && Math.abs(aside) < 1.7 && before > 0 && before < 3.2;
+      // Turn away from a visitor only once Tobin has lifted his hand or brush.
+      const talkedBy = groom && seenFrom && !pet && !combed && !eating
+        && Math.abs(aside) < 1.7 && before > 0 && before < 3.2;
       if (!talkedBy) aloof = 0;
       else if (!aloof) aloof = fromFrame(stood, seenFrom.x, seenFrom.z)[0] > aside ? -1 : 1;
       relaxed = damp(relaxed, pet || eating ? 1 : 0, 6, dt);

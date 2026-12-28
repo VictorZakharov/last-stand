@@ -124,6 +124,11 @@ export class Orders {
   private resting = 0;
   private support = 0;
 
+  /** A conversation can catch her reaching or releasing while the tool is still on the table. */
+  get attending(): boolean {
+    return this.writing || this.tracing || this.turning || this.sealGrip > 0;
+  }
+
   constructor(body: Body, ward: Node, mats: CastleMats) {
     this.map = new MapWork(ward);
     this.leaf = new TurningPage(body, new Vec3(x, y, z), 0.25, 0.36, ward, mats, ['Gate clear', 'Watch set']);
