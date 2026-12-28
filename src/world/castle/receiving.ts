@@ -34,6 +34,9 @@ export function* clerkAtScale(base: Node, mats: CastleMats): Seating<{
     for (const d of [-1, 1]) board(stand, 0.072, 0.81, 0.072, s * 0.55, 0, 0.03 + d * 0.15, mats.beams);
     board(stand, 0.07, 0.41, 0.08, 0.36 + 0.076 * s, 0.88, 0.118, mats.timber);
   }
+  // The beam's axle sits in a bearing spanning both uprights. Keep the
+  // rotating arm in front of the bearing, with room for the poise at zero.
+  board(stand, 0.176, 0.096, 0.064, 0.36, 1.062, 0.115, mats.iron);
   const beam = framed(frame, 0.36, 1.11, 0);
   const rod = framed(beam, 0, 0, 0);
   board(rod, 0.87, 0.041, 0.044, -0.21, -0.02, 0, mats.iron);
@@ -49,7 +52,7 @@ export function* clerkAtScale(base: Node, mats: CastleMats): Seating<{
   const L = pole(weight, V(-0.072, 0.07, -0.13), V(0.072, 0.07, -0.13), 0.016, mats.beams);
   L.name = 'scale pin';
   keepApart(L);
-  const tally = framed(frame, -0.457, 0.89, 0);
+  const tally = framed(frame, -0.457, 0.891, 0);
   board(stand, 0.27, 0.006, 0.39, -0.454, 0.885, 0.024, mats.lime);
   board(tally, 0.052, 0.024, 0.054, 0, 0, 0, mats.copper);
   pole(tally, V(0, 0.024, 0), V(0, 0.16, 0), 0.014, mats.copper);
@@ -60,9 +63,9 @@ export function* clerkAtScale(base: Node, mats: CastleMats): Seating<{
     board(stand, k % 3 ? 0.022 : 0.043, 0.002, 0.003, -0.384, 0.891, -0.101 + k * 0.011, mats.iron);
   }
   const rows = GOODS.map((load, i) => {
-    const row = framed(frame, -0.582 + i * 0.014, 0.892, -0.072);
+    const row = framed(frame, -0.582 + i * 0.014, 0.891, -0.072);
     const ink = board(row, 0.008, 0.002, 0.23, 0, 0, 0.115, mats.darkWood);
-    const loss = board(frame, 0.008, 0.002, 0.23, row.position.x, 0.892, 0.043, mats.madder);
+    const loss = board(frame, 0.008, 0.002, 0.23, row.position.x, 0.891, 0.043, mats.madder);
     return { load, ink, loss };
   });
   for (const one of [stand, rod, weight, tally]) mergeRoom(one);
