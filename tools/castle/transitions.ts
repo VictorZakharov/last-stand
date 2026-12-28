@@ -89,7 +89,7 @@ export function transitions(node: Node) {
     last: new Vec3(), standing: false, knee: index ? j.kneeR : j.kneeL, bent: new Quat(),
   }));
   const reach = new Peak(), twist = new Peak(), bend = new Peak(), skid = new Peak(), pace = new Peak();
-  const release = new Peak();
+  const release = new Peak(), signal = new Peak();
   let afterPage = -1, exits = 0;
   // Include the wood trim at the front. A wrist above the top can still
   // drag the fingertips down through it on the first step away.
@@ -159,6 +159,8 @@ export function transitions(node: Node) {
           const travel = at.distanceTo(point) * 1000, rotation = turn.angleTo(q) * degrees;
           reach.add(travel, change, t);
           twist.add(rotation, change, t);
+          if (task === 'wave' || last === 'wave' || task === 'point' || last === 'point')
+            signal.add(travel, change, t);
           if (table && Math.abs(node.position.z - table.z) < 1.6) {
             const side = hand.s > 0 ? 'left ' : 'right ';
             if (t < afterPage || (task === 'turnPage' && node.userData.phase >= 0.88))
@@ -235,6 +237,10 @@ export function transitions(node: Node) {
     },
     report(measured: string[], faults: string[], hz = 30) {
       measured.push(`Hands ${name} step ${reach.text}, turn ${twist.text}, bend ${bend.text}`);
+      if (signal.value && ['castle gateSergeant', 'castle castellan', 'castle cook'].includes(node.name)) {
+        measured.push(`Signal ${name} step ${signal.text}`);
+        if (signal.value * hz > 2850 || twist.value > 45) faults.push('Abrupt signal or wrist turn ' + name);
+      }
       if (exits) {
         measured.push(`Page release ${name} ${exits} turns, peak ${release.text}`);
         measured.push(`Desk edge ${tested} tips, nearest ${clearance.toFixed(4)} m ${fingerAt}`);

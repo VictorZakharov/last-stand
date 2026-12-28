@@ -72,10 +72,10 @@ const cook: Schedule = [
     ['Crumble dried herbs', 'season', 0.24, ['cockL', 'highL', 'close', 'press', 'downR', 'reachL']],
     ['Scrape the kettle edge', 'stir', 1.38, ['downR', 'followR', 'reachR', 'followL', 'tuck']],
     ['Check the steam', 'shade', 0.16, ['peer', 'rise', 'cockL', 'highL', 'right']]],
-  [['Call the mess line', 'call', -0.05, ['right', 'rise', 'highR', 'highL', 'nod']],
-    ['Direct the water carrier', 'point', 0.51, ['left', 'reachL', 'downL', 'cockR']],
-    ['Wave off the crows', 'wave', 0.34, ['tuck', 'highL', 'followR', 'highL', 'spread']],
-    ['Count the waiting bowls', 'inspect', 0.36, ['downR', 'nod', 'left', 'nod', 'downL']]],
+  [['Check the water run', 'scan', -0.05, ['peer', 'left', 'nod']],
+    ['Check the wash trough', 'point', -0.32, ['right', 'downR', 'nod']],
+    ['Watch the pails', 'wave', 0.34, ['rise', 'left', 'nod']],
+    ['Judge the water level', 'inspect', 0.36, ['downR', 'downL', 'nod']]],
 ];
 
 const falconer: Schedule = [

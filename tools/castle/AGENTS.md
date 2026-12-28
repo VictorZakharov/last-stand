@@ -175,6 +175,9 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   Check the three low cuts against the edging and the three raised cuts against the east arch.
   `rosework@37 rosetop@41` show the blade tips and body clearance from the side and above.
   `workshop cook` follows the ladle through stirring, lifting a spoonful and leaving the pot. Check the scoop stays in the broth, its handle stays in the fist and the shaft waits on the rim while the cook walks away. See `stew@1.5 stew@11 stew@17 stew@27`.
+  Add `carrier` to check the pointing finger against the wash trough, the carrier's glance and the
+  quiet pass without a delivery. Use `washcall@31 washcall@33 washcall@72` to see both men together.
+  The turn away from the kettle used to leave the arriving carrier behind the cook's back.
   The smith needs only the additive pool stepped for the hammer sparks. The full particle update
   asks for a rendered camera even when the isolated run has none.
   With `workshop smith`, measure the centre of the striking face against the iron across the toe,

@@ -5,6 +5,7 @@ import { layOn, poseHand, type Hand } from '../../entities/models/hands';
 import { clamp, smooth, TAU } from '../../util';
 import type { Body, Doing } from './folk';
 import { OAT_BED, PALM_DEPTH, remaining, SCOOP } from './oats';
+import { WASH } from './pailWater';
 import type { Routine } from './routine';
 
 const before = new Quat();
@@ -174,20 +175,33 @@ export function handwork(body: Body, routine: Routine, doing: Doing, horse?: Nod
   const weight = clamp(beat * 4, 0, 1);
   for (let k = 0; k < 2; k++) {
     const left = k === 0, hand = left ? body.hands.L : body.hands.R;
-    if (!left && routine.greeting !== undefined) {
+    if (left === (reach >= 0) && routine.greeting !== undefined) {
       // Open toward the guard across the bridge only once the elbow
       // comes under the hand. The fingers lead the last little arc.
       const lift = routine.greeting;
       const open = ease((lift - 0.06) / 0.71);
       poseHand(hand, 0.29 - 0.19 * open, 0.115 + 0.115 * open);
       workDir.set(0.145 * Math.sin(TAU * u * 1.5), 1, 0.14);
-      workNormal.set(0.68, 0, -0.74);
+      if (routine.id === 'page') workNormal.set(0.68, 0, -0.74);
+      else workNormal.set(left ? -0.32 : 0.32, 0, -0.95);
       palm(hand, workDir.transformDirection(body.root.matrixWorld),
         workNormal.transformDirection(body.root.matrixWorld), ease((lift - 0.15) / 0.78));
       easeSignal(hand);
       continue;
     }
     const active = left ? doing.left : doing.right;
+    if (!left && routine.pointing !== undefined) {
+      const lift = ease(routine.pointing / 0.68);
+      poseHand(hand, 0.29 + 0.48 * lift, 0.1);
+      for (const joint of hand.f[0].j) joint.rotation.x *= 1 - lift;
+      // Aim from the actual wrist, after the lean and elbow solve.
+      hand.vis.parent!.getWorldPosition(handAt);
+      workDir.set(WASH.x, body.root.position.y + WASH.top, WASH.z).sub(handAt).normalize();
+      workNormal.set(0, 1, 0).projectOnPlane(workDir).normalize();
+      palm(hand, workDir, workNormal, lift);
+      easeSignal(hand);
+      continue;
+    }
     const main = left === (reach >= 0);
     const point = (action === 'point' && main) || (action === 'trace' && left);
     const fine = action && pinch.has(action) && (action === 'pin' || action === 'knot'

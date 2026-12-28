@@ -13,6 +13,7 @@ import type { Body } from '../../src/world/castle/folk';
 import { EDGING } from '../../src/world/castle/gardenTerrace';
 import { CASTLE_BOOT } from '../../src/world/castle/limbwear';
 import { castleMats } from '../../src/world/castle/mats';
+import { WASH } from '../../src/world/castle/pailWater';
 import { FORGE } from '../../src/world/castle/smithy';
 import { castleTalk } from '../../src/world/castle/talking';
 import { wardRelief } from '../../src/world/castle/wardFloors';
@@ -216,6 +217,59 @@ function shears(node: Node) {
         3)}, angle ${closed.toFixed(3)}–${open.toFixed(3)}`);
       if (!(off < 0.004 && low >= 0.17 && high <= 0.19 && closed >= 0.3 && open <= 1.1 && open - closed > 0.25))
         faults.push('Shears slipped or never cut');
+    },
+  };
+}
+
+// A gesture should lead the carrier to the trough and stop when he is
+// elsewhere. Read the rendered finger and the other man's head, not cues.
+function reception(cook: Node, carrier?: Node) {
+  const { j, hands } = cook.userData.motionRig as Body;
+  const index = hands.R.f[0];
+  const head = (carrier?.userData.motionRig as Body | undefined)?.j.head;
+  const water: Node[] = [];
+  carrier?.traverse(n => { if (n.name === 'bucket water') water.push(n); });
+  const at = new Vec3(), aim = new Vec3(), to = new Vec3();
+  let wave = 0, directed = 0, absent = 0, alone = 0, glance = 0;
+  let miss = 0, eye = 180;
+  let where = '';
+  return {
+    sample() {
+      const { phase, action } = cook.userData;
+      if (action !== 'point' && action !== 'wave' && action !== 'scan') return;
+      const distance = carrier ? carrier.position.distanceTo(cook.position) : Infinity;
+      const forward = cook.worldToLocal(j.handR.getWorldPosition(at)).z;
+      const height = j.handL.getWorldPosition(aim).y - cook.position.y;
+      if (distance > 5.2 || !water.some(w => w.visible)) {
+        absent++;
+        if (height > 1.15 || forward > 0.34) alone++;
+      }
+      if (action === 'scan' && head && distance < 4.5) {
+        head.getWorldPosition(at);
+        aim.set(0, 0, 1).transformDirection(head.matrixWorld);
+        j.head.getWorldPosition(to).sub(at);
+        eye = Math.min(eye, aim.angleTo(to) * 180 / Math.PI);
+        glance++;
+      }
+      if (action === 'wave' && height > 1.25) wave++;
+      if (action === 'point' && phase > 0.42 && phase < 0.58 && forward > 0.41) {
+        index.j[0].getWorldPosition(at);
+        index.j[2].localToWorld(aim.set(0, -index.len[2], 0)).sub(at);
+        to.set(WASH.x, COURT + WASH.top, WASH.z).sub(at);
+        const error = aim.angleTo(to) * 180 / Math.PI;
+        if (error > miss) {
+          miss = error;
+          where = `${G.time.toFixed(2)} s, range ${distance.toFixed(2)}, wrist ${forward.toFixed(2)}`;
+        }
+        directed++;
+      }
+    },
+    report(measured: string[], faults: string[]) {
+      measured.push(`Wash signals point ${directed}, error ${miss.toFixed(1)}°, palm ${wave}, alone ${alone}/${absent}`
+        + (carrier ? `, glance ${glance} nearest ${eye.toFixed(1)}° at ${where}` : ''));
+      if (alone || !absent) faults.push('Cook signalling an empty lane');
+      if (carrier && (!directed || !(miss < 15) || wave < 4 || !glance || !(eye < 27)))
+        faults.push('Missed water delivery signal');
     },
   };
 }
@@ -476,6 +530,7 @@ export async function workshop(names: string[]) {
   const striking = roles.includes('smith') ? forge(group.getObjectByName('castle smith')!) : null;
   const pot = roles.includes('cook') ? campPot(group.getObjectByName('castle cook')!,
     group.getObjectByName('cook ladle')!) : null;
+  const receiving = pot && reception(group.getObjectByName('castle cook')!, group.getObjectByName('castle carrier'));
   const guards = group.children.filter(n => n.name === 'castle guard');
   if (watch && guards.length !== 3) throw Error('Expected the yard sentries');
   const routes = guards.map(n => ({ node: n, movement: transitions(n), start: n.position.clone(),
@@ -499,6 +554,7 @@ export async function workshop(names: string[]) {
     cutting?.sample();
     striking?.sample();
     pot?.sample();
+    receiving?.sample();
     water?.sample();
     if (roles.includes('smith')) particles.glow.update(1 / hz);
     for (const guard of routes) {
@@ -582,12 +638,13 @@ export async function workshop(names: string[]) {
   cutting?.report(measured, faults);
   striking?.report(measured, faults);
   pot?.report(measured, faults);
+  receiving?.report(measured, faults);
   water?.report(measured, faults);
   if (watch) {
     measured.push('Tread contact ' + contacts + ', spear ' + clearance.toFixed(4) + ' at ' + buttAt
       + ', welt ' + welt.toFixed(4) + ' at ' + lowAt + ', air ' + above.toFixed(4));
     if (!contacts || clearance < -0.002 || welt < -0.006 || above > 0.015) faults.push('Missed stair surface');
-    for (const guard of routes) guard.movement.report(measured, faults);
+    for (const guard of routes) guard.movement.report(measured, faults, hz);
     if (routes.filter(g => g.start.distanceTo(g.node.position) > 12).length !== 2) faults.push(
       'Missed change of watch');
     if (halt) {
@@ -604,7 +661,7 @@ export async function workshop(names: string[]) {
         faults.push('Unexpected gate duties ' + [...actor.tasks].join(', '));
       if (!(leftHigh < 1.1 && rightHigh < 1.46 && rightHigh > 1.2)) faults.push('Unnatural arm lift at gate');
     } else if (actor.tasks.size < 10) faults.push('Incomplete work for ' + actor.id + ': ' + actor.tasks.size);
-    actor.movement.report(measured, faults);
+    actor.movement.report(measured, faults, hz);
   }
   return { measured, faults };
 }

@@ -10,6 +10,7 @@ import { act, BLOW, LINEN } from './acts';
 import type { Doing } from './folk';
 import { JOBS, type Action, type Job } from './jobs';
 import { perform, signalPath } from './movement';
+import { WASH } from './pailWater';
 import { NAPKIN } from './serving';
 import { WATCH, type WatchTask } from './watch';
 
@@ -50,8 +51,9 @@ export class Routine {
   brow = 0;
   /** how far a hand is cupped beside the mouth to call (0 to 1) */
   cup = 0;
-  /** The gallery greeting turns the palm as the forearm rises. */
+  /** Open the hand as the forearm rises to signal. */
   greeting?: number;
+  pointing?: number;
   private hail?: boolean;
 
   constructor(readonly id: CastleSpeaker | Livery, post: number, private readonly inside: boolean) {
@@ -69,6 +71,7 @@ export class Routine {
     const hailing = this.hail;
     this.hail = undefined;
     this.greeting = undefined;
+    this.pointing = undefined;
     this.name = '';
     this.action = null;
     this.sign = null;
@@ -183,6 +186,18 @@ export class Routine {
     }
     this.gesture(action, amount, doing);
     perform(marks, this.u, action, doing);
+    if (action === 'wave' && (this.id === 'castellan' || this.id === 'gateSergeant')) {
+      // She signals with her left hand, Joss drills with his right.
+      // Lift from the side only after turning square to the road.
+      const sign = Math.sign(amount);
+      const lift = smooth((Math.min(this.u, 1 - this.u) - 0.055) / 0.285);
+      const hand = sign > 0 ? this.l : this.r;
+      const sweep = 0.082 * Math.sin(TAU * this.u * 1.75);
+      hand.set(sign * (0.304 + 0.07 * lift + sweep * lift), 0.98 + 0.562 * lift,
+        0.12 + 0.164 * lift + 0.105 * Math.sin(Math.PI * lift));
+      if (sign > 0) doing.right = null;
+      this.greeting = lift;
+    }
     if (this.id === 'carrier' && action === 'lift') {
       // Watch the two streams with the head, keeping the shoulders level.
       doing.lean = doing.turn = doing.roll = 0;
@@ -209,6 +224,41 @@ export class Routine {
     if (action === 'snip' || action === 'level' || action === 'clean') return 'prune';
     if (this.id === 'cook' && (action === 'roll' || action === 'press' || action === 'flour' || action === 'pin')) return 'knead';
     return 'stand';
+  }
+
+  /** At the west-facing stop, look along the lane for the full pails.
+   * Save the nod and directions for a carrier actually approaching. */
+  wash(doing: Doing, stop: Stop, carrier: { x: number; z: number } | null): void {
+    const [x, z] = stop.at;
+    const across = carrier ? carrier.z - z : 0, ahead = carrier ? x - carrier.x : 0;
+    const near = carrier ? smooth((5 - Math.hypot(across, ahead)) / 1.25) * smooth((ahead + 0.5) / 1.1) : 0;
+    const arc = Math.sin(Math.PI * this.u);
+    const lift = near * smooth((Math.min(this.u, 1 - this.u) - 0.04) / 0.33);
+    doing.lean = 0;
+    doing.left = doing.right = null;
+    this.gaze.set(WASH.z - z, WASH.top, x - WASH.x);
+    if (this.action === 'scan') {
+      this.gaze.set(3.6, 1.53, 1.8);
+      doing.turn += 0.49 * arc;
+      doing.nod = 0.23 * near * arc;
+    } else if (this.action === 'point') {
+      doing.lean = 0.14 * arc;
+      this.pointing = lift;
+      if (near) doing.right = this.r.set(-0.24 - 0.135 * lift, 0.95 + 0.145 * lift, 0.115 + 0.405 * lift);
+    } else if (this.action === 'wave') {
+      this.gaze.set(0.85, 1.39, 2.8);
+      this.greeting = lift;
+      if (near) doing.left = this.l.set(0.275 + 0.062 * lift, 0.993 + 0.41 * lift,
+        0.11 + 0.215 * lift + 0.08 * Math.sin(Math.PI * lift));
+    } else {
+      doing.lean = 0.245 * arc;
+      this.gaze.x += 0.54 * Math.sin(TAU * this.u);
+    }
+    if (near && (this.action === 'scan' || this.action === 'wave')) {
+      this.gaze.x += (across - this.gaze.x) * near;
+      this.gaze.z += (ahead - this.gaze.z) * near;
+      this.gaze.y = 1.56;
+    }
   }
 
   /** Carry both tools between the anvil and fire. Keep the hot iron forward,

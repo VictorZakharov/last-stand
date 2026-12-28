@@ -125,6 +125,8 @@ export const POSED = { always: false };
 
 /** One of the folk going about their round. */
 class Walker {
+  waterPartner?: Walker;
+  private delivering = false;
   readonly sentry?: Sentry;
   private treads?: Treads;
   private readonly great?: GalleryTreads;
@@ -164,7 +166,7 @@ class Walker {
   private watchRate = 0;
   private unposed = 0;
 
-  constructor(readonly body: Body, private readonly id: CastleSpeaker | Livery, private readonly round: readonly Stop[],
+  constructor(readonly body: Body, readonly id: CastleSpeaker | Livery, private readonly round: readonly Stop[],
     readonly up: number, private readonly carried: Carry | null, start: number, private readonly built: Built,
     private readonly second: boolean, private readonly tools: Node[], private readonly routine: Routine, private readonly bow: boolean,
     private readonly orders?: Orders, private readonly gallery?: GalleryService, private readonly tether?: Jess) {
@@ -359,6 +361,9 @@ class Walker {
     // Let both pails drain, then turn for the rest on the empty return leg.
     const delivering = this.id === 'carrier' && this.shift === 'work' && rest!.carrying &&
       !(this.stop === 3 && !this.walking || this.stop === 0 && this.walking);
+    // The empty return still needs the full lane, but no directions.
+    if (this.id === 'carrier') this.delivering = delivering && this.stop === 2
+      && (this.walking || this.done < this.round[2].secs / 3);
     const handsFull = delivering || grooming || hawking || this.routine.loaded || this.sword?.occupied || this.linen?.occupied
       || this.linen?.recovering || this.bread?.occupied || this.kettle?.occupied
       || this.keys?.occupied || this.register?.occupied || this.orders?.occupied || this.service?.occupied || this.gallery?.occupied;
@@ -571,6 +576,10 @@ class Walker {
     const gateDuty = watching && this.id === 'gateSergeant';
     const deed = routine.pose(stop, this.stop, this.done, busy && (!watching || gateDuty),
       settled && !handling && !talked && !completed && !watching ? stop.deed : 'stand', doing, gateDuty);
+    if (this.id === 'cook' && !this.bread && busy && this.stop === 1) {
+      const carrier = this.waterPartner;
+      routine.wash(doing, stop, carrier?.delivering && carrier.body.root.visible ? carrier.at : null);
+    }
     if (sentry && watching) doing.nod = sentry.nod;
     body.root.userData.task = routine.name;
     body.root.userData.phase = routine.u;
@@ -733,6 +742,15 @@ class Walker {
     const busy = stop && ['hammer', 'ledger', 'groom', 'stir', 'draw', 'fold', 'knead', 'lay', 'polish', 'prune'].includes(stop.deed);
     // (into the talk's camera, as it stands in the hero's place)
     if (talked && G.talkEye) return lookAt.copy(G.talkEye);
+    const cook = this.waterPartner;
+    if (this.id === 'carrier' && this.delivering && this.walking && cook?.body.root.visible
+      && cook.stop === 1 && !cook.walking && cook.shift === 'work') {
+      // Meet his eye on the approach. Look ahead again before turning
+      // between the cook and the trough, without twisting the beam.
+      const dx = cook.at.x - at.x, dz = cook.at.z - at.z;
+      if (dx * dx + dz * dz < 25 && dx * Math.sin(facing) + dz * Math.cos(facing) > 0)
+        return lookAt.set(cook.at.x, high + FACE, cook.at.z);
+    }
     if (this.sentry?.partner) {
       const [x, z] = this.sentry.partner.at;
       return lookAt.set(x, high + FACE, z);
@@ -861,6 +879,12 @@ export class Company {
     for (const [k, { livery, round, up = 0, bow }] of hands.entries()) {
       yield* this.one(livery, round, up, k * 1.7, k, bow);
       yield;
+    }
+    const cook = this.walkers.find(w => w.id === 'cook');
+    const carrier = this.walkers.find(w => w.id === 'carrier');
+    if (cook && carrier) {
+      cook.waterPartner = carrier;
+      carrier.waterPartner = cook;
     }
     const sentries = this.walkers.flatMap(w => w.sentry ?? []);
     const gate = sentries.find(s => s.target === INNER_WATCH.round[0]);

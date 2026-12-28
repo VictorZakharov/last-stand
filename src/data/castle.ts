@@ -232,7 +232,7 @@ export const CASTLE_HANDS: readonly Hand[] = [
   ...ROOF_ARCHERS.map(({ at, up }) => post(at, up, true)),
   { livery: 'cook', round: [
     by(PLACES.cauldron, -0.97, 0, EAST, 'stir', 24),
-    by(PLACES.cauldron, 0.6, 2.8, EAST, 'survey', 7),
+    by(PLACES.cauldron, 0.6, 2.8, WEST, 'survey', 7),
   ] },
   { livery: 'carrier', round: [
     { ...by(PLACES.well, 1.5, 0, WEST, 'draw', 12), via: [WELL_TURN] },
