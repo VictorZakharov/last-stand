@@ -16,6 +16,7 @@ import { FORGE } from '../../src/world/castle/smithy';
 import { castleTalk } from '../../src/world/castle/talking';
 import { wardRelief } from '../../src/world/castle/wardFloors';
 import { setRelief } from '../../src/world/ground';
+import { closing } from './closing';
 import { drill } from './drill';
 import { waterRound } from './pails';
 import { transitions } from './transitions';
@@ -337,7 +338,9 @@ export async function workshop(names: string[]) {
   const stoppedAt = halt ? Number(names[0].slice(4)) || 4 : 0;
   const stopZ = FRONT.edge + (stoppedAt - 1) * FRONT.going + 0.25;
   const duty = names.length === 1 && names[0] === 'gate';
-  const roles = halt ? ['watch'] : duty ? ['gateSergeant'] : names.length ? names : workers;
+  const leaving = names.length === 1 && names[0] === 'closing';
+  const roles = leaving ? ['gardener', 'smith'] : halt ? ['watch'] : duty ? ['gateSergeant']
+    : names.length ? names : workers;
   const watch = roles.includes('watch');
   for (const id of roles) if (!workers.includes(id) && id !== 'watch') throw Error('Unknown ward worker ' + id);
   G.scene = new World();
@@ -356,6 +359,7 @@ export async function workshop(names: string[]) {
     (person === INNER_WATCH || person.round[0].at[1] === FRONT.edge - 0.75));
   const folk = [...CASTLE_FOLK, ...GARDEN_FOLK].filter(person => roles.includes(person.id));
   for (const wait of company.seating(hands, folk)) await wait;
+  if (leaving) return closing(group, company, hz);
   const measured: string[] = [], faults: string[] = [];
   const water = roles.includes('carrier') ? waterRound(group.getObjectByName('castle carrier')!) : null;
   const cutting = roles.includes('gardener') ? shears(group.getObjectByName('castle gardener')!) : null;

@@ -39,6 +39,7 @@ export class Routine {
   reach = 0;
   focus = false;
   onArch = false;
+  putAway = 0;
   tilt = 0;
   sign: WatchTask[1] | null = null;
   palm = 0;
@@ -65,6 +66,7 @@ export class Routine {
     this.sign = null;
     this.focus = false;
     this.onArch = false;
+    this.putAway = 0;
     this.curl = 0.32;
     this.palm = this.brow = this.cup = 0;
     doing.roll = doing.nod = doing.glance = 0;

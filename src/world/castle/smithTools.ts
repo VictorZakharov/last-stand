@@ -10,6 +10,8 @@ import { bent } from './wares';
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 /** the tongs from her fist: where their rivet is and where their jaws close (m) */
 const TONGS = { rivet: 0.3, jaws: 0.43 };
+/** Bearing in the smith's frame, on the anvil and in the fork on the block. */
+export const tongBearing = V(-0.45, -0.67, 0.59).normalize();
 /** the shoe's own size: its iron's middle line and how thick it is (m) */
 const SHOE = { r: 0.062, thick: 0.013 };
 
@@ -31,7 +33,7 @@ function shoe(mats: CastleMats): Node {
 /** Each rein continues through the rivet to the iron. Return the bearing that
  * keeps the shoe level. The whole assembly travels with the left hand. */
 export function tongsOf(grip: Node, mats: CastleMats): Vec3 {
-  const up = V(0, 1, 0), shaft = V(-0.45, -0.67, 0.59).normalize();
+  const up = V(0, 1, 0), shaft = tongBearing;
   const held = shoe(mats);
   held.position.y = TONGS.jaws;
   held.quaternion.setFromUnitVectors(up, shaft).invert()

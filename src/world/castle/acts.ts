@@ -15,6 +15,7 @@ import type { CastleMats } from './mats';
 import type { Routine } from './routine';
 import { NAPKIN, pitcher, PITCHER } from './serving';
 import { tongsOf } from './smithTools';
+import { APRON_PITCH, HANDLE, SHEARS_CRANK, TONG_ELBOW } from './toolRest';
 import { bent, blade, shield as paintedShield } from './wares';
 import { yoke } from './yoke';
 
@@ -23,10 +24,6 @@ const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 export const BLOW = 1.15;
 /** the share of a blow the hammer's lifted over, before it falls */
 const LIFT = 0.65;
-/** from the shears' pin to where a palm closes on a handle (m) */
-const HANDLE = 0.18;
-/** how far the shears' blades are turned in from their handles' line (rad) */
-const SHEARS_CRANK = 0.715;
 
 /** how high the wrists are for the fingers to lie on the housekeeper's linen (m) */
 export const LINEN = 0.965;
@@ -340,19 +337,23 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     const tongs = gripped(j.handL, hands.L, 0.014, 1.0);
     tongs.name = 'smith tongs';
     const shaft = tongsOf(tongs, mats);
-    const elbow = new Vec3();
-    const strike = guide(body, hands.R, hammerGrip, 0.015, elbow, 0.27), pinch = guide(body, hands.L, tongs, 0.014);
+    const elbow = new Vec3(), brace = new Vec3(), local = new Quat();
+    const strike = guide(body, hands.R, hammerGrip, 0.015, elbow, 0.27);
+    const pinch = guide(body, hands.L, tongs, 0.014, brace);
     // Roll the head about the handle by its bearing at impact. At the bottom
     // of the swing the handle is horizontal and the striking face level.
     const flat = new Quat().setFromAxisAngle(V(0, 1, 0), Math.atan(0.35));
     let swing = 1;
-    return (_t, _speed, _deed, dt, { action }) => {
+    return (_t, _speed, _deed, dt, { action, putAway }) => {
       swing = damp(swing, action === 'hammer' ? 1 : 0, 8, dt);
       const h = body.root.worldToLocal(j.handR.getWorldPosition(aim)).y;
       const lift = Math.min(1, Math.max(0, (h - 1.002) / 0.555)) * swing;
       elbow.set(-0.28 - 0.47 * swing + 0.68 * lift, 0.25 + 0.5 * swing - 1.66 * lift, -0.8 + 0.25 * swing);
       strike(-0.25 + 0.6 * swing - 0.86 * lift, -0.732 * (1 - swing) + lift, 1 - 0.9 * lift);
       hammerGrip.quaternion.multiply(flat);
+      // Follow the forearm while working, then turn to meet the grip in its fork.
+      brace.set(0, 1, 0).applyQuaternion(j.handL.getWorldQuaternion(local));
+      brace.applyQuaternion(body.root.getWorldQuaternion(local).invert()).lerp(TONG_ELBOW, putAway);
       pinch(shaft.x, shaft.y, shaft.z);
     };
   } else if (id === 'chronicler' || id === 'castellan') {
@@ -477,9 +478,10 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     const across = new Vec3(), over = new Vec3(), ahead = new Vec3(), lie = new Mat4();
     const rotation = new Quat(), at = new Vec3();
     let tilt = 0.33, raised = 0;
-    return (_t, _speed, _deed, dt, { action, onArch }) => {
+    return (_t, _speed, _deed, dt, { action, onArch, putAway }) => {
       const cutting = action === 'prune' || action === 'snip';
       tilt = damp(tilt, onArch ? 0.06 : cutting ? 0.94 : action ? 0 : 0.33, 8, dt);
+      const pitch = tilt + (APRON_PITCH - tilt) * putAway;
       raised = damp(raised, onArch ? 1 : 0, 8, dt);
       for (const g of grips) {
         body.root.worldToLocal(g.hand.vis.parent!.getWorldPosition(g.wrist));
@@ -500,7 +502,7 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
         across.subVectors(left.centre, right.centre);
         const half = Math.min(HANDLE * 0.9, across.length() / 2), reach = Math.sqrt(HANDLE ** 2 - half ** 2);
         across.normalize();
-        over.crossVectors(ahead.set(0, -Math.sin(tilt), Math.cos(tilt)), across).normalize();
+        over.crossVectors(ahead.set(0, -Math.sin(pitch), Math.cos(pitch)), across).normalize();
         ahead.crossVectors(across, over);
         shears.quaternion.setFromRotationMatrix(lie.makeBasis(across, over, ahead));
         shears.position.lerpVectors(left.centre, right.centre, 0.5).addScaledVector(ahead, reach);

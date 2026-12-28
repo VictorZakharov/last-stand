@@ -22,6 +22,7 @@ import { BOW, equip, SPEAR, struck, type Carry } from './acts';
 import { Bread } from './bread';
 import { falconHeld, FIST, Jess, offerReward } from './fist';
 import { folkSteps, type Body, type Doing } from './folk';
+import { waterWait } from './freightTraffic';
 import { GalleryService } from './galleryService';
 import { ARCHERS_POST, postOf } from './outfit';
 import { brushReach, inspectBrush, padReach, toolReach, usingBrush } from './groom';
@@ -38,6 +39,7 @@ import { DoorWatch, Sentry, watchTurn, type Passage } from './sentry';
 import { HallService, NAPKIN, PITCHER } from './serving';
 import { SwordWork } from './swordWork';
 import { castleBodies, castleHeads, castleTalk } from './talking';
+import { ToolRest } from './toolRest';
 import { Treads } from './treads';
 import { YOKE } from './yoke';
 
@@ -108,6 +110,7 @@ class Walker {
   private readonly register?: Register;
   private readonly sword?: SwordWork;
   private readonly hammer?: Node;
+  private readonly rest?: ToolRest;
   private readonly service?: HallService;
   private detour: (Stop & { backwards?: boolean })[] = [];
   private asleep = false;
@@ -153,6 +156,9 @@ class Walker {
     this.done = id === 'guard' && round.length === 1 ? start % first.secs : 0;
     body.root.position.set(this.at.x, this.high(), this.at.z);
     body.root.rotation.y = this.facing;
+    if (id === 'smith' || id === 'gardener') {
+      this.rest = new ToolRest(body, built.group, built.mats, first, id === 'smith');
+    }
     if (!up && round.length === 1) {
       // Ward guards leave on shift change. Keep their live collision circles, but don't
       // bake a day's attendance into the walking grid and rebuild it on the next watch.
@@ -199,7 +205,10 @@ class Walker {
       FIST.feed = 0;
     }
     // Tobin takes the two belt tools with him. They stay on the hips on the way to supper.
-    if (this.id !== 'stablehand') for (const tool of this.tools) tool.visible = next === 'work';
+    if (this.rest) {
+      if (next !== 'work') this.rest.leave();
+      this.rest.closing = false;
+    } else if (this.id !== 'stablehand') for (const tool of this.tools) tool.visible = next === 'work';
     this.stop = 0;
     this.detour = [];
     // Fixed sentries are relieved at the post.
@@ -242,7 +251,7 @@ class Walker {
   }
 
   update(dt: number, t: number, watched: Vec3 | null, hour: number, watch?: DoorWatch): void {
-    const { doing, at, body } = this;
+    const { doing, at, body, rest } = this;
     const speaks = this.id in FOLK_NOW;
     const talked = castleTalk.with === this.id;
     const { sentry } = this;
@@ -265,7 +274,16 @@ class Walker {
     const handsFull = grooming || hawking || this.routine.loaded || this.sword?.occupied || this.linen?.occupied
       || this.linen?.recovering || this.bread?.occupied || this.kettle?.occupied
       || this.keys?.occupied || this.register?.occupied || this.orders?.occupied || this.service?.occupied || this.gallery?.occupied;
-    if (this.shift !== next && !talked && !this.passage && !handsFull) {
+    const leaving = this.shift === 'work' && next !== 'work' && rest && !rest.packed;
+    if (leaving && !talked && !handsFull && !rest.closing) {
+      // Retrace the smith's short straight walk to the anvil. The gardener
+      // carries his clip on his apron, so he can stop where he is.
+      const place = this.hammer ? this.round[0] : { at: [at.x, at.z] as const, facing: this.facing };
+      this.detour = [{ at: place.at, facing: place.facing, deed: 'stand', secs: Infinity }];
+      this.walking = true;
+      rest.closing = true;
+    }
+    if (!leaving && (this.shift !== next || rest?.closing) && !talked && !this.passage && !handsFull) {
       if (door && this.asleep) {
         if (Math.hypot(heroAt.x - LANDING.at[0], heroAt.z - LANDING.at[1]) < HERO.stops) return;
         this.passage = door.admit(LANDING, true);
@@ -279,6 +297,7 @@ class Walker {
       }
     }
     if (this.asleep) return;
+    const handling = this.shift === 'work' && rest && !rest.carrying;
     const near = Math.hypot(heroAt.x - at.x, heroAt.z - at.z);
     // Wall sentries have a single fixed post. Sample their idle motions at
     // different phases from afar, keeping attendance and close views live.
@@ -364,8 +383,10 @@ class Walker {
     } else {
       this.speed = damp(this.speed, 0, PACE.ease * 2, dt);
       this.goal.x = this.goal.z = 0;
-      if (!talked && !this.linen?.recovering && Math.abs(between(this.facing, face)) < 0.35) this.done += dt;
-      if (this.done >= stop.secs && !talked && this.round.length > 1 && !waits) {
+      if (!talked && !handling && !this.linen?.recovering && Math.abs(between(this.facing, face)) < 0.35) this.done += dt;
+      const giveWay = this.id === 'carrier' && this.shift === 'work' && this.done >= stop.secs &&
+        (stop.deed === 'draw' || stop.deed === 'stand') && waterWait(hour, stop.deed === 'draw');
+      if (this.done >= stop.secs && !talked && this.round.length > 1 && !waits && !giveWay) {
         if (stop.via) for (const at of stop.via) {
           const backwards = stop.deed === 'draw' && at === stop.via[0];
           this.detour.push({ at, deed: 'stand', facing: stop.facing, secs: 0, backwards });
@@ -377,7 +398,7 @@ class Walker {
     // Stop the task clock. Keep the working hand in place while looking up at the visitor.
     // Linen has its own lay-down and pickup on interruption. Keep rigid tools in
     // the working pose while the speaker looks up, including a blade mid-stroke.
-    const holding = talked && (this.routine.loaded || this.sword?.occupied || this.orders?.occupied
+    const holding = talked && (handling || this.routine.loaded || this.sword?.occupied || this.orders?.occupied
       || this.keys?.occupied || hawking || grooming);
     if (talked && !holding) {
       const seenBy = G.talkEye ?? heroAt;
@@ -404,14 +425,14 @@ class Walker {
     const { routine } = this;
     const before = routine.elapsed, previous = routine.name;
     const completed = this.round.length > 1 && this.done >= stop.secs;
-    const busy = !completed && settled && (!talked || !!holding) && this.shift === 'work' && stop === this.round[this.stop];
+    const busy = !handling && !completed && settled && (!talked || !!holding) && this.shift === 'work' && stop === this.round[this.stop];
     // A post is a watch, not a succession of orders to an empty road. The studio can
     // still exercise the individual drills without putting them on a timer in play.
     const watching = (this.id === 'guard' || this.id === 'gateSergeant')
       && !(import.meta.env.DEV && body.root.userData.rehearse);
     const gateDuty = watching && this.id === 'gateSergeant';
     const deed = routine.pose(stop, this.stop, this.done, busy && (!watching || gateDuty),
-      settled && !talked && !completed && !watching ? stop.deed : 'stand', doing, gateDuty);
+      settled && !handling && !talked && !completed && !watching ? stop.deed : 'stand', doing, gateDuty);
     if (sentry && watching) doing.nod = sentry.nod;
     body.root.userData.task = routine.name;
     body.root.userData.phase = routine.u;
@@ -425,7 +446,7 @@ class Walker {
       const rate = POSED.always || distance <= 10 || crossing || this.passage || !eye ? 0
         : !watchInView(body.root.position) ? 8 : distance > 20 ? 20 : 0;
       const tick = Math.floor(t * rate + this.poseOffset);
-      if (rate && !talked && dt > 0 && !body.root.userData.rehearse && previous === routine.name &&
+      if (rate && !talked && !handling && dt > 0 && !body.root.userData.rehearse && previous === routine.name &&
           this.watchRate === rate && this.lastWatchTick === tick) {
         this.unposed += dt;
         if (speaks) this.tellWhere();
@@ -489,6 +510,10 @@ class Walker {
     const lifting = this.shift === 'work' && this.gallery?.reach(body, routine, doing);
     if (this.shift === 'work') this.sword?.reach(body, routine, doing);
     this.keys?.take(body, routine, doing);
+    if (handling) {
+      if (settled && Math.abs(between(this.facing, stop.facing)) < 0.01) rest.reach(doing, routine, talked ? 0 : dt);
+      else if (rest.packed) doing.left = doing.right = null;
+    }
     if (holding) doing.look = G.talkEye ?? this.lookAt.set(heroAt.x, this.high() + FACE, heroAt.z);
     this.kettle?.reach(body, routine, doing, dt);
     if (this.bread && routine.action === 'season') this.kettle?.season(body, routine.u, doing);
@@ -503,7 +528,8 @@ class Walker {
       handwork(body, routine, doing, horse?.head);
       this.kettle?.hand(body, routine);
     }
-    if (this.shift === 'work' || this.id === 'stablehand') this.carried?.(t, this.speed, deed, dt, routine);
+    if (handling && !rest.held) rest.hands();
+    else if (this.shift === 'work' || this.id === 'stablehand') this.carried?.(t, this.speed, deed, dt, routine);
     if (this.hammer && routine.action === 'hammer' && previous === routine.name && struck(before, routine.elapsed))
       this.sparks(this.hammer.localToWorld(this.lookAt.set(0, 0, 0.075)));
     if (this.shift === 'work') this.tether?.fasten(body);
