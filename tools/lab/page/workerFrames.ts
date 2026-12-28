@@ -61,6 +61,7 @@ export class WorkerFrames {
   stop(): void { delivery.observe = null; }
 }
 
+/** Request delivery evidence only on a boot explicitly asking for the WebGL worker. */
 export function workerFrames(): WorkerFrames | undefined {
   return new URLSearchParams(location.search).get('renderWorker') === '1' ? new WorkerFrames() : undefined;
 }
