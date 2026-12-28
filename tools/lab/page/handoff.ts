@@ -126,10 +126,10 @@ export async function handoff(lab: Lab, strict: boolean, canary: boolean, thread
           if (i) await refresh();
           const keys = !i ? [mode === 'Back' ? 'e' : 'enter'] : i === BAG || i === BAG + 4 ? ['i'] : [];
           const sent = kitSent(), followed = nodesFollowed();
-          worker?.begin(!!keys.length);
+          worker?.begin(!!keys.length, threads ? mode + '+' + i : '');
           if (threads) threadMark(mode + '+' + i, 'start');
-          await lab.step(1, () => ({ keys }));
-          if (threads) threadMark(mode + '+' + i, 'end');
+          // The promise may resolve after the bitmap. Close the step before the lab yields.
+          await lab.step(1, () => ({ keys }), threads ? () => threadMark(mode + '+' + i, 'end') : undefined);
           if (worker) await worker.end();
           const elapsed = lastFrameMs(), parts = lastFrameParts();
           if (!i && (!bridge.stage.seen(G.player.obj) || !G.player.heroAsOne.merged
@@ -180,7 +180,7 @@ export async function handoff(lab: Lab, strict: boolean, canary: boolean, thread
       await lab.step(90);
     }
     lines.push('Static light transitions (light@slot, range, place/props/family/merged)', ...changes);
-    return { text: lines.join('\n'), problems };
+    return { text: lines.join('\n'), problems, counts: { measured: (AFTER + 1) * 3 } };
   } finally {
     StillMaps.prototype.select = select;
     perfClock.now = clock;

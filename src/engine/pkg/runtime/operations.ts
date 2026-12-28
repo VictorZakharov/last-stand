@@ -2,6 +2,13 @@
 // through an arbitrary engine property. Arguments are captured before the page reuses its views.
 import type { Engine } from '../bulwark';
 
+/** Mark an optional frame operation on the calling thread without importing page state. */
+export function pictureMark(stage: 'render' | 'present', label: string, edge: 'start' | 'end') {
+  const name = 'bulwark-' + stage + '/' + label + '/' + edge;
+  performance.mark(name);
+  performance.clearMarks(name);
+}
+
 export function operations(device: Engine) {
   return {
     add_custom_material: device.add_custom_material.bind(device),

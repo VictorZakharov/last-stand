@@ -5,6 +5,8 @@ import type { Message } from './operations';
 export interface Frame {
   deadline: number;
   serial: number;
+  trace?: string;
+  began?: number;
   data?: Float32Array;
   clear?: [number, number, number];
   width: number;

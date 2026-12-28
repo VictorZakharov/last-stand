@@ -6,10 +6,10 @@ import { asReturn } from '../asReturn.mjs';
 import { heldToBoth } from '../lobbyTwice.mjs';
 
 /** The page opened again as a return, and its lobby measured. */
-async function lobbyOnce(side, canary, crypt, strict, threads) {
+async function lobbyOnce(side, canary, crypt, strict, threads, options) {
   await asReturn(side);
   const run = () => side.command('lobbyStart', { canary, crypt, strict, threads });
-  return frameThreads(side, threads, run, crypt);
+  return frameThreads(side, threads, run, crypt, options);
 }
 
 /** `lab lobbystart`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
@@ -31,6 +31,7 @@ export default {
     crypt: { kind: 'switch', help: 'walk towards the Crypt twice, before and after preparing its fight' },
     strict: { kind: 'switch', help: 'fail on any full callback of 20 ms or more, including both walks with --crypt' },
     threads: { kind: 'switch', help: 'with --crypt, trace elapsed and Chrome thread time for the slowest steps' },
+    work: { kind: 'switch', help: 'with --crypt, check every image against 20 ms of CPU work, excluding waits' },
     webgl2: { kind: 'switch', help: 'run the walk or lobby on the WebGL2 build' },
     worker: { kind: 'switch', help: 'use the WebGL2 render worker and time through bitmap delivery with --crypt' },
     canary: { kind: 'switch', help: 'every hero queued behind the lobby built whole, in one piece of one frame, '
@@ -41,9 +42,9 @@ export default {
     const canary = Boolean(options.canary);
     const crypt = Boolean(options.crypt);
     const strict = Boolean(options.strict);
-    const threads = Boolean(options.threads);
-    if (threads && !crypt) throw new Error('lobbystart: --threads requires --crypt');
-    const run = () => lobbyOnce(side, canary, crypt, strict, threads);
+    const threads = Boolean(options.threads || options.work);
+    if (threads && !crypt) throw new Error('lobbystart: --threads or --work requires --crypt');
+    const run = () => lobbyOnce(side, canary, crypt, strict, threads, options);
     const first = await run();
     return first.slow ? heldToBoth(first, await run()) : first;
   },

@@ -17,6 +17,7 @@ export default {
     worker: { kind: 'switch', help: 'use the WebGL2 render worker and time through bitmap delivery with --isolate' },
     isolate: { kind: 'switch', help: 'compare Back, same hero, a switch and the village scene alone' },
     threads: { kind: 'switch', help: 'with --isolate, trace elapsed and Chrome thread time for the slowest steps' },
+    work: { kind: 'switch', help: 'with --isolate, check every image against 20 ms of CPU work, excluding waits' },
     strict: { kind: 'switch', help: 'with --isolate, fail on any complete callback of 20 ms or more' },
     pick: { kind: 'switch', help: 'just choose another hero from the warm lobby and open his bag' },
     selection: {
@@ -30,12 +31,13 @@ export default {
   each(side, options) {
     if (options.strict && !options.isolate) throw new Error('behind: --strict requires --isolate');
     if (options.isolate && (options.selection || options.pick)) throw new Error('behind: use --isolate by itself');
-    if (options.threads && !options.isolate) throw new Error('behind: --threads requires --isolate');
-    return frameThreads(side, options.threads, () => side.command('behind', {
-      threads: Boolean(options.threads),
+    const threads = Boolean(options.threads || options.work);
+    if (threads && !options.isolate) throw new Error('behind: --threads or --work requires --isolate');
+    return frameThreads(side, threads, () => side.command('behind', {
+      threads,
       isolate: Boolean(options.isolate), strict: Boolean(options.strict),
       canary: Boolean(options.canary), pick: Boolean(options.pick), selection: Boolean(options.selection),
-    }));
+    }), !!options.work, options);
   },
   textOf: asText,
   problemsOf: problemsIn,

@@ -1,7 +1,7 @@
 // Only this worker owns the WebGL device. All persistent changes are processed in issue order,
 // including uploads during boot when the page may not have a frame to draw yet.
 import init, { Engine } from '../../pkg-webgl/bulwark-webgl';
-import { operations, type Operations, type Message } from './operations';
+import { operations, pictureMark, type Operations, type Message } from './operations';
 import type { Work, Reply, Frame } from './wire';
 import { webglBindings } from './webglBindings';
 import { Preparation } from './preparation';
@@ -109,6 +109,8 @@ async function drain() {
   let at = performance.now();
   while (inbox.length && !failed) {
     const batch = inbox.shift()!;
+    const trace = batch.frame?.trace;
+    if (trace) pictureMark('render', trace, 'start');
     if (batch.frame) prepare.frame(batch.frame.deadline);
     for (const message of batch.changes) {
       if (!prepare.accept(message, measured)) measured(message);
@@ -123,6 +125,7 @@ async function drain() {
     // WebglAside keeps each draw and settles its program on first use. A frame must never
     // wait for other scenes' shaders. Only an explicit readiness barrier needs every link.
     if (batch.frame && !failed) draw(batch.frame);
+    if (trace) pictureMark('render', trace, 'end');
     if (batch.barrier) {
       if (batch.barrier > 0) {
         warm(true);

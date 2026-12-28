@@ -11,6 +11,21 @@ thread. The trace brackets the whole lab step, including a little harness overhe
 An enclosing task gives an upper bound when the marks have no thread clock. A gap
 can include waiting on another thread, the driver or the OS. It still counts in full.
 
+Use `--work` for a separate 20 ms CPU budget on a busy host. It checks every image.
+For example, run `npm run lab -- behind --isolate --webgl2 --worker --work` or
+`npm run lab -- lobbystart --crypt --webgl2 --worker --work`. Chrome must provide
+thread timestamps at both ends of the page step and, with the worker, its frame
+batch and bitmap acceptance on the page. Missing or unmatched data fails the run.
+The sum charges concurrent work on both threads. It excludes time off CPU, the GPU
+queue and independent background jobs. CPU time can still vary with clock speed,
+cache pressure, driver work, garbage collection and tracing overhead.
+
+Compare submitted draws and triangles on the same settings. GPU elapsed queries
+are matched by frame number and can still reflect load from other jobs. The report
+shows how many returned by the final frame. A missing query has no time estimate.
+Use `--work --strict` to require both budgets. A CPU pass alone says nothing
+about delivery meeting the deadline.
+
 ```sh
 npm run lab -- lobbystart --crypt --webgl2 --class mage --boot high --screen 1536x864@1.25
 ```

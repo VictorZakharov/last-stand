@@ -50,8 +50,9 @@ async function read(lab: Lab, label?: string) {
     }
   };
   if (label) threadMark(label, 'start');
-  await lab.step(1);
-  if (label) threadMark(label, 'end');
+  // End in the synchronous measure callback. Every 30th WebGL step yields
+  // to the browser before resolving and can already accept this bitmap.
+  await lab.step(1, undefined, label ? () => threadMark(label, 'end') : undefined);
   priorityWork.read = null;
   const timing = lastPerfFrame();
   const stats = RUST.bridge!.stats;
@@ -111,7 +112,7 @@ function summary(label: string, rows: Row[]): string {
   return `${label} (${rows.length}): ${means.join(', ')}, render p95 ${p95.toFixed(2)}, `
     + `peak queue ${peak.queue.toFixed(2)} (${peak.piece || 'none'}), warming ${rows.filter(r => r.warming).length}`
     + `, ${rows.reduce((sum, r) => sum + r.steps, 0)} queue steps`
-    + `\n  frame CPU (ms): p95 ${quantile(frames, 0.95).toFixed(2)}, p99 ${quantile(frames, 0.99).toFixed(2)}, `
+    + `\n  callback elapsed (ms): p95 ${quantile(frames, 0.95).toFixed(2)}, p99 ${quantile(frames, 0.99).toFixed(2)}, `
     + `${over}/${rows.length} >=20, peak ${worst.frame.toFixed(2)} at #${rows.indexOf(worst) + 1} `
     + `(${worst.longest.name} ${worst.longest.ms.toFixed(2)}, queue ${worst.queue.toFixed(2)} `
     + `${worst.piece || 'idle'}, engine ${worst.engine.toFixed(2)})`
@@ -182,8 +183,9 @@ export async function cryptWalk(lab: Lab, canary: boolean, strict: boolean, thre
   const times: number[] = [];
   const worker = workerFrames();
   const step = async () => {
-    worker?.begin(false);
-    const row = await read(lab, threads ? '#' + (times.length + 1) : undefined);
+    const label = threads ? '#' + (times.length + 1) : undefined;
+    worker?.begin(false, label);
+    const row = await read(lab, label);
     if (worker) await worker.end();
     times.push(row.frame);
     return row;
@@ -257,5 +259,5 @@ export async function cryptWalk(lab: Lab, canary: boolean, strict: boolean, thre
     observePerfHud(false);
     detailOnPage(true);
   }
-  return { text: lines.join('\n'), problems, slow: '' };
+  return { text: lines.join('\n'), problems, counts: { measured: times.length }, slow: '' };
 }

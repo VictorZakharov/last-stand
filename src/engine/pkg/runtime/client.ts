@@ -2,7 +2,7 @@
 // transit and one waiting. Newer frames can supersede a waiting picture, never its uploads.
 import type { Engine, Front } from '../bulwark';
 import type { Frame, Result, Reply, Work } from './wire';
-import { writes, type Enqueue, type Message } from './operations.ts';
+import { writes, pictureMark, type Enqueue, type Message } from './operations.ts';
 import { resources } from './resources.ts';
 import { delivery } from './delivery.ts';
 import { work } from './schedule.ts';
@@ -58,6 +58,7 @@ export async function threaded(canvas: HTMLCanvasElement, front: Front, memory: 
       return;
     }
     const frame = flying;
+    if (frame.trace) pictureMark('present', frame.trace, 'start');
     flying = undefined;
     last = data;
     work.pending = false;
@@ -67,15 +68,16 @@ export async function threaded(canvas: HTMLCanvasElement, front: Front, memory: 
     if (canvas.width === frame.width && canvas.height === frame.height) {
       viewer!.transferFromImageBitmap(data.picture);
       const at = now();
-      work.deliveryMs = at - frame.started;
+      work.deliveryMs = at - (frame.began ?? frame.started);
       delivery.shown++;
       delivery.observe?.({ serial: frame.serial, ms: at - frame.started, worker: data.elapsed, uploads: data.uploads,
         input: frame.input === undefined ? undefined : at - frame.input, bytes: data.recycle?.byteLength ?? 0,
-        temporal: data.temporal, operation: data.operation, longest: data.longest });
+        temporal: data.temporal, operation: data.operation, longest: data.longest, stats: data.stats, clock: data.clock });
     } else {
       data.picture.close();
       delivery.replaced++;
     }
+    if (frame.trace) pictureMark('present', frame.trace, 'end');
     if (next) flush();
     while (deferred.length && !next) flush(deferred.shift());
   };
@@ -153,13 +155,18 @@ export async function threaded(canvas: HTMLCanvasElement, front: Front, memory: 
   function submit(started: number, data?: Float32Array, clear?: Frame['clear']) {
     if (delivery.failed) throw new Error(delivery.failed);
     const rows = front.take_panels();
-    if (rows) enqueue('present_panels', [rows]);
+    // Wasm-bindgen already copied the rows into a fresh buffer owned by the producer.
+    if (rows) {
+      transfer.push(rows.buffer as ArrayBuffer);
+      changes.push({ op: 'present_panels', args: [rows] });
+    }
     // A pause can replace a pending scene with an overlay. Keep the pending scene beneath it.
     beforeFrame = changes.length;
     beforeBuffers = transfer.length;
     if (next) delivery.replaced++;
     work.pending = !!flying;
     next = { deadline: work.deadline, serial: ++delivery.sent, started, input: next?.input ?? input,
+      trace: delivery.trace || undefined, began: work.takeStart(),
       width: canvas.width, height: canvas.height, data: data ?? next?.data, clear: clear ?? next?.clear };
     input = undefined;
     flush();
@@ -172,7 +179,10 @@ export async function threaded(canvas: HTMLCanvasElement, front: Front, memory: 
     backend: () => 'webgl2', hdr: () => false, screen_hdr: () => false,
     hide_nodes(value: boolean) { hidden = value; },
     bake_lamp_face(layer: number, count: number, floats: number) {
-      enqueue('present_face', [layer, packet(count, floats, true)]);
+      const face = packet(count, floats, true);
+      transfer.push(face.buffer as ArrayBuffer);
+      changes.push({ op: 'present_face', args: [layer, face] });
+      if (!queued) { queued = true; queueMicrotask(() => flush()); }
     },
     render(count: number, floats: number, r: number, g: number, b: number) {
       submit(now(), packet(count, floats, hidden, true), [r, g, b]);

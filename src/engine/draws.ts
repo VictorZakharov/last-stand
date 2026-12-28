@@ -295,7 +295,7 @@ export class Draws {
       this.casterLeast = caster;
       // (written again whatever their own inputs: what they're written under is theirs alone, `underOf`)
       for (const [mesh, entry] of this.entries) {
-        entry.under = [];
+        entry.under.length = 0;
         this.pending.add(mesh);
       }
     } else if (caster !== this.casterLeast) {
@@ -307,7 +307,7 @@ export class Draws {
           if (mesh.castShadow || !mesh.receiveShadow || (mesh as SkinnedMesh).isSkinnedMesh) continue;
           const r = radiusOf(mesh);
           if (r >= lo && r < hi) {
-            entry.under = [];
+            entry.under.length = 0;
             this.pending.add(mesh);
           }
         }
@@ -465,7 +465,7 @@ export class Draws {
     const drawnOn = mesh.userData.drawnOn as Node | undefined;
     if (drawnOn && drawnOn.engineId === NONE) {
       if (entry.drawn.length) this.dropRecords(entry);
-      entry.under = [];
+      entry.under.length = 0;
       this.deferOnNode(mesh, drawnOn);
       return;
     }
@@ -474,17 +474,18 @@ export class Draws {
     if (instanced.isInstancedMesh && !this.instanced.has(instanced)) {
       this.instanced.set(instanced, { set: this.geometries.setId(instanced), shown: instanced.count > 0 });
     }
-    if (this.madeEachFrame(mesh)) {
+    if (this.madeEachFrame(entry)) {
       if (entry.drawn.length) this.dropRecords(entry);
       this.eachFrame.add(entry);
       return;
     }
     this.eachFrame.delete(entry);
-    const under = this.underOf(mesh);
-    this.markApart(entry.materials, under);
+    const under = this.underOf(entry);
     if (sameList(under, entry.under)) return;
     this.dropRecords(entry);
-    entry.under = under.slice();
+    // Keep the new key and reuse the old storage for the next comparison.
+    this.under = entry.under;
+    entry.under = under;
     this.scratchCount = 0;
     const solid = this.solid, casters = this.casters, arms = this.arms;
     this.counting = true;
@@ -494,14 +495,6 @@ export class Draws {
     entry.casters = this.casters - casters;
     entry.arms = this.arms - arms;
     this.keepOnNode(entry);
-  }
-
-  /** Each of `materials` whose stamp in `under` (their stamps first, in order) isn't its use's marked `apart`. */
-  private markApart(materials: AnyMaterial[], under: number[]): void {
-    materials.forEach((material, at) => {
-      const use = this.materialUse.get(material);
-      if (use && use.stamp !== under[at]) use.apart = true;
-    });
   }
 
   /** The records in the scratch kept on `entry`'s node. */
@@ -515,7 +508,7 @@ export class Draws {
     // (a body drawn as one: kept on its root's node, culled there by the body's reach, `bodyAsOne.ts`)
     const drawnOn = entry.mesh.userData.drawnOn as Node | undefined;
     if (drawnOn && drawnOn.engineId === NONE) {
-      entry.under = [];
+      entry.under.length = 0;
       this.deferOnNode(entry.mesh, drawnOn);
       return;
     }
@@ -574,7 +567,7 @@ export class Draws {
     entry.drawn.length = 0;
     if (entry.ownOn !== NONE) this.own.release(entry.ownOn);
     entry.ownOn = NONE;
-    entry.under = [];
+    entry.under.length = 0;
     this.solid -= entry.solid;
     this.casters -= entry.casters;
     this.arms -= entry.arms;
@@ -584,10 +577,12 @@ export class Draws {
   /** `entry` listed under the materials and geometry it draws by now, and off those it drew by. */
   private list(entry: Entry): void {
     const mesh = entry.mesh;
-    const materials = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) as AnyMaterial[];
-    if (entry.geometry !== mesh.geometry || !sameItems(entry.materials, materials)) {
+    const current = mesh.material;
+    const same = Array.isArray(current) ? sameItems(entry.materials, current)
+      : entry.materials.length === 1 && entry.materials[0] === current;
+    if (entry.geometry !== mesh.geometry || !same) {
       this.unlist(entry);
-      entry.materials = materials.slice();
+      entry.materials = (Array.isArray(current) ? current.slice() : [current]) as AnyMaterial[];
       entry.geometry = mesh.geometry;
       for (const material of entry.materials) {
         useOf(this.materialUse, material, this.materialStamp(material)).add(mesh);
@@ -608,7 +603,7 @@ export class Draws {
       dropUse(this.geometryUse, entry.geometry, entry.mesh);
       if (!this.geometryUse.has(entry.geometry)) this.geometryWatch.drop(entry.geometry);
     }
-    entry.materials = [];
+    entry.materials.length = 0;
     entry.geometry = null;
   }
 
@@ -620,21 +615,25 @@ export class Draws {
   }
 
   /** Whether `mesh`'s records are made each frame: a look run before its draw, or one listing its own rows. */
-  private madeEachFrame(mesh: Mesh): boolean {
+  private madeEachFrame({ mesh, materials }: Entry): boolean {
     if (mesh.userData.particles || mesh.name === 'dazed stars') return false;
-    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-    return materials.some((material) => {
+    for (const material of materials) {
       const look = lookOf(material);
-      return !!look?.before || !!look?.list;
-    });
+      if (look?.before || look?.list) return true;
+    }
+    return false;
   }
 
   /** What `mesh`'s records are written under now. */
-  private underOf(mesh: Mesh): number[] {
+  private underOf({ mesh, materials }: Entry): number[] {
     const under = this.under;
     under.length = 0;
-    const materials = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) as AnyMaterial[];
-    for (const material of materials) under.push(this.materialStamp(material));
+    for (const material of materials) {
+      const stamp = this.materialStamp(material);
+      const use = this.materialUse.get(material);
+      if (use && use.stamp !== stamp) use.apart = true;
+      under.push(stamp);
+    }
     const look = Array.isArray(mesh.material) ? undefined : lookOf(mesh.material);
     const range = mesh.geometry.drawRange;
     under.push(this.geometries.geometryId(mesh.geometry, look?.position, mesh), range.start, range.count,

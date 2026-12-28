@@ -2,11 +2,18 @@
 import type { FrameBudget } from '../bulwark';
 
 export const work = {
-  deadline: 0, pending: false, deliveryMs: 0,
+  deadline: 0, pending: false, deliveryMs: 0, began: undefined as number | undefined,
   start(at: number, target: number) {
+    this.began = at;
     this.deadline = performance.timeOrigin + at + target;
   },
-  reset() { this.deadline = this.deliveryMs = 0; this.pending = false; },
+  // Only the next submission belongs to this host turn. Standalone draws use their own start.
+  takeStart() {
+    const began = this.began;
+    this.began = undefined;
+    return began;
+  },
+  reset() { this.began = undefined; this.deadline = this.deliveryMs = 0; this.pending = false; },
 };
 
 export type Limits = {

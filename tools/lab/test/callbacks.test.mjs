@@ -1,7 +1,71 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { callbacks } from '../page/callbacks.ts';
-import { frameThreads, threadTimes } from '../node/frameThreads.mjs';
+import { gpuWork } from '../page/workerFrames.ts';
+import { frameThreads, imageWork, threadTimes } from '../node/frameThreads.mjs';
+
+test('GPU counters use the current picture and queries match only stamped measured frames', () => {
+  const picture = (id, ...times) => ({
+    stats: Float32Array.of(97, 3, 0, 0, 800, 999, 0, 0, 200, 0, 0, 0, 0, 0, id),
+    clock: Float64Array.from(times),
+  });
+  const got = gpuWork([picture(6, 4, 999, 0), picture(0), picture(7, 6, 11, 100), picture(8, 6, 11, 100)]);
+  assert.equal(got.draws, 100);
+  assert.equal(got.triangles, 1000);
+  assert.deepEqual([...got.gpu], [[6, 11]]);
+  assert.equal(gpuWork([picture(0)]).gpu.size, 0);
+});
+
+function phase(prefix, label, thread, from, to, us) {
+  const part = { pid: 1, tid: thread };
+  const stem = prefix + '/' + label + '/';
+  return [{ ...part, name: stem + 'start', ts: from, tts: 1000 },
+    { ...part, name: stem + 'end', ts: to, tts: 1000 + us }];
+}
+
+test('CPU work ignores long scheduling gaps and checks the whole trace, including a short wall-time frame', () => {
+  const marks = [];
+  for (let i = 0; i < 13; i++) {
+    const label = '#' + (i + 1), start = i * 1000000;
+    marks.push(...phase('lab-frame', label, 1, start, start + (i === 12 ? 18000 : 200000), i === 12 ? 15000 : 5000),
+      ...phase('bulwark-render', label, 2, start + 16000, start + 210000, 4900),
+      ...phase('bulwark-present', label, 1, start + 500000, start + 505000, 100));
+  }
+  const rows = imageWork(marks.reverse(), 13, true);
+  assert.equal(rows[0].label, '#13');
+  assert.equal(rows[0].cpu, 20000);
+  assert.equal(rows[1].cpu, 10000);
+  assert.equal(imageWork(marks, 13, false)[0].cpu, 15000);
+  assert.throws(() => imageWork(marks, 14, true), /incomplete/);
+  assert.throws(() => imageWork(marks.slice(2), 13, true), /incomplete/);
+  assert.throws(() => imageWork(marks.map(m => ({ ...m, tid: 1 })), 13, true), /unmatched/);
+  const early = marks.map(m => m.name.startsWith('bulwark-present/#1/') ? { ...m, ts: m.ts - 400000 } : m);
+  assert.throws(() => imageWork(early, 13, true), /overlapping/);
+  assert.throws(() => imageWork(marks.map(m => ({ ...m, tts: undefined })), 13, true), /thread clock/);
+});
+
+test('a full CPU budget fails even without a strict elapsed-time gate', async () => {
+  const listeners = {};
+  const session = {
+    on(event, fn) { listeners[event] = fn; },
+    once(event, fn) { listeners[event] = fn; },
+    async send(name) {
+      if (name !== 'Tracing.end') return;
+      listeners['Tracing.dataCollected']({ value: [
+        ...phase('lab-frame', '#1', 1, 0, 120000, 16000),
+        ...phase('bulwark-render', '#1', 2, 100000, 115000, 3900),
+        ...phase('bulwark-present', '#1', 1, 121000, 122000, 100),
+      ] });
+      listeners['Tracing.tracingComplete']();
+    },
+    async detach() {},
+  };
+  const side = { page: { context: () => ({ newCDPSession: async () => session }) } };
+  const run = async () => ({ text: 'latency', counts: { measured: 1 } });
+  const result = await frameThreads(side, true, run, true, { work: true, worker: true });
+  assert.match(result.problems[0], /1\/1 at least 20 ms/);
+  assert.match(result.text, /120.0\/16.0/);
+});
 
 test('a trace error fails the command without erasing the full callback report', async () => {
   let detached = false;

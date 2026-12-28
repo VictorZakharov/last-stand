@@ -2,7 +2,7 @@
 // after the draw. Do not add nested spans or count a wait for browser refresh.
 export const LIMIT = 20;
 
-/** Chrome's user-timing timestamps straddle the step. The gate always uses lastFrameMs. */
+/** Chrome's user-timing timestamps straddle the step. Only --work gates on their thread clocks. */
 export function threadMark(label: string, edge: 'start' | 'end'): void {
   const name = 'lab-frame/' + label + '/' + edge;
   performance.mark(name);
