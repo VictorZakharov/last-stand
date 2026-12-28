@@ -9,6 +9,7 @@ import { bakerBench } from '../../src/world/castle/keepRooms';
 import { bakingThings, cauldron } from '../../src/world/castle/kitchenPieces';
 import { castleMats } from '../../src/world/castle/mats';
 import { breadWork } from './bread';
+import { kitchenPassage } from './porterKitchen';
 import { transitions } from './transitions';
 
 /** Follow the food and both hands through a real round without building the whole keep. */
@@ -28,6 +29,7 @@ export async function kitchen(hz: number) {
   const baker = group.getObjectByName('castle cook')!;
   const bread = breadWork(baker, dough, table.getObjectByName('rolling pin')!);
   const movement = transitions(baker);
+  const passage = await kitchenPassage(baker, mats, hz);
   const sieve = table.getObjectByName('sieved flour')!;
   const crock = table.getObjectByName('reserve crock')!.children[0];
   const pinch = baker.getObjectByName('pinched flour')!;
@@ -54,6 +56,7 @@ export async function kitchen(hz: number) {
     company.update(1 / hz, G.time);
     bread.sample();
     movement.sample(G.time);
+    passage.sample(G.time);
     const [roots, meat, oil, other] = serving;
     if (roots.count !== 20 || meat.count !== 10 || oil.count + other.count !== 5
       || other.visible !== (frame < hz * 45)) portions++;
@@ -121,6 +124,7 @@ export async function kitchen(hz: number) {
   }
   bread.report(measured, faults);
   movement.report(measured, faults);
+  passage.report(measured, faults);
   const drop = (top - low) * 0.082;
   measured.push(`Flour carried ${carry}, cuff ${marked}, early ${dry}, sieve fell ${drop.toFixed(4)} m`);
   measured.push(`Flour in crock ${reserve.toFixed(3)}, full ${full.toFixed(3)}`);

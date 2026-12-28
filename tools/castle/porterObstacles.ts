@@ -10,7 +10,9 @@ import { LOOKS } from '../../src/world/castle/looks';
 import type { Role } from '../../src/world/castle/outfit';
 import { BAY } from '../../src/world/castle/unload';
 
-function points(node: Node) {
+/** Occupied points of a posed figure. The head and swinging limbs can
+ * pass a wall or another body well before their roots meet. */
+export function bodyProbes(node: Node) {
   const { j, hands } = node.userData.motionRig as Body;
   const spot = (joint: Node, name: string, radius: number, x = 0, y = 0, z = 0) =>
     ({ joint, name, radius, local: new Vec3(x, y, z), pos: new Vec3() });
@@ -134,7 +136,7 @@ export async function tailoringCheck(hz: number) {
 
 /** Sample both bearers, including the waiting one, all the way through the exit. */
 export function porterObstacles(crew: Node[]) {
-  const bodies = crew.map(points);
+  const bodies = crew.map(bodyProbes);
   const coats = crew.map(tunic);
   const hem = new Gap();
   let next = -Infinity;
