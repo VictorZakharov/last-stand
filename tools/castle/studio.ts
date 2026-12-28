@@ -405,6 +405,19 @@ function portrayed(body: Node, face: boolean, round: number): View {
  *  and a field of view, joined by commas */
 function viewOf(name: string): View {
   const views = PLACE_VIEWS;
+  if (PLACE === 'keep' && name === 'hallpass') {
+    // Stay beside the pitcher through the turn, then give both leaves room
+    // to swing in frame. Finish looking along the centre of the vestibule.
+    const page = room.group.children.find(n => n.name === 'castle page')!;
+    const { x, z } = page.position;
+    const pull = easeIn(z, 4.5, 10.6);
+    const angle = 1.72 + 1.34 * pull;
+    const distance = 2.36 + 1.32 * pull;
+    return {
+      from: [x + distance * Math.sin(angle), 1.69 + 0.14 * pull, Math.min(z + distance * Math.cos(angle), 7.64)],
+      to: [x * (1 - pull), 1.1 + 0.18 * pull, Math.min(z, 12)], fov: 51,
+    };
+  }
   if (PLACE === 'cellars' && name === 'binrun') {
     const { time } = supplyRound(hourNow());
     const { x, z } = room.group.getObjectByName('provision chest')!.position;

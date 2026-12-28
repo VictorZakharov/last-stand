@@ -7,12 +7,14 @@ import { HALL, INSIDE, UPPER } from '../../data/castleKeep';
 import { KEEP_PLAN, KEEP_ROOMS } from '../../data/castleRooms';
 import { ARCHES, CUT } from '../../data/castleStairs';
 import { Color, LitMaterial, Node } from '../../engine/api/index.ts';
+import * as shapes from '../../engine/api/shapes/index.ts';
 import type { Obstacle } from '../../types';
+import { keepApart } from '../rooms';
 import type { KeepOff } from './balustrade';
 import { leadedGlass, roseWindow } from './glass';
 import { ceilings } from './hallRoof';
 import { innerWalls, put, type InnerNodes, type Solid } from './innerWalls';
-import { board, panel, pull, SECTIONS, strap, trim } from './joinery';
+import { board, framed, panel, pull, SECTIONS, strap, trim } from './joinery';
 import { block } from './kit';
 import type { CastleMats } from './mats';
 import { outerWalls, SIDES, type CornerNode, type Side, type WindowAt } from './outerWalls';
@@ -39,6 +41,8 @@ export interface FloorShell {
 }
 /** The keep's two lower floors' shell. */
 export interface Shell extends FloorShell {
+  /** The ground floor's way out, from shut (0) to both leaves clear (1). */
+  swing: (open: number) => void;
   /** the upper floor with all that stands on it, and its own inner walls over their lowest courses, as `inner` */
   storey: Node;
   above: InnerNodes;
@@ -57,19 +61,65 @@ function floors(group: Node, mats: CastleMats): void {
   slab(wide, INSIDE.z * 2, HALL.half + wide / 2, 0, mats.floor);
 }
 
-/** The way out in the south wall's inner face: the keep's two great leaves, shut, each framed and carved, on straps of iron. */
-function wayOut(face: Node, mats: CastleMats): void {
+/** Between the hall and the outer doors. In the south wall's frame the hall lies towards +z. */
+function vestibule(face: Node, mats: CastleMats): void {
   const { half, spring } = DOOR;
-  put(face, opening(half, spring), mats.planks, 0, 0.02, 0.05);
-  doorCase(face, mats, half, spring);
-  board(face, 0.09, spring + half - 0.03, 0.06, 0, 0.02, 0.08, mats.timber);
+  const depth = 2.9, high = spring + half, thick = INSIDE.thick;
+  block(face, half * 2, 0.2, depth, 0, -0.2, -depth / 2, mats.flags);
+  block(face, half * 2, 0.2, depth - thick, 0, high, -(depth + thick) / 2, mats.plaster);
+  block(face, half * 2, high, 0.2, 0, 0, -depth - 0.1, mats.plaster);
   for (const side of [-1, 1]) {
-    for (const [name, y0, high] of [['lozenge', 0.1, 0.52], ['linen', 0.68, 0.86], ['tracery', 1.6, 0.86]] as const) {
-      for (const column of [0, 1]) panel(face, mats, name, 0.55, high, side * (0.34 + column * 0.57), y0, 0.054, { wide: 0.05 });
+    block(face, 0.2, high, depth - thick, side * (half + 0.1), 0, -(depth + thick) / 2, mats.plaster);
+    const x = side * half / 2;
+    board(face, half - 0.01, 2.65, 0.08, x, 0, -depth + 0.04, mats.planks);
+    board(face, 0.12, 2.65, 0.06, side * 0.07, 0, -depth + 0.11, mats.timber);
+    for (const y of [0.32, 1.17, 2.24]) {
+      board(face, half - 0.15, 0.12, 0.04, x + side * 0.06, y, -depth + 0.1, mats.timber);
+      strap(face, 1, side * (half - 0.02), y + 0.06, -depth + 0.12, -side, mats.iron);
     }
-    for (const y of [0.65, 1.57, 2.49]) strap(face, 1.08, side * (half - 0.02), y, 0.088, -side, mats.iron);
-    pull(face, mats, side * 0.14, 1.2, 0.092, 0.075);
   }
+}
+
+/** A fixed arched head over the two carved leaves. The rectangular leaves can swing through the whole depth of the reveal. */
+function wayOut(face: Node, mats: CastleMats): Shell['swing'] {
+  const { half, spring } = DOOR;
+  const width = 1.175, height = 2.55, front = 0.054;
+  vestibule(face, mats);
+  doorCase(face, mats, half, spring);
+  const head = new shapes.Outline();
+  const angle = Math.asin((height - spring) / half), chord = half * Math.cos(angle);
+  head.moveTo(-chord, height);
+  head.lineTo(chord, height);
+  head.absarc(0, spring, half, angle, Math.PI - angle, false);
+  put(face, shapes.flat(head, 20), mats.planks, 0, 0, front);
+  board(face, 0.09, spring + half - height - 0.01, 0.06, 0, height, front + 0.03, mats.timber);
+  board(face, chord * 2, 0.07, 0.11, 0, height, 0.02, mats.timber);
+  const hinges: Node[] = [];
+  for (const side of [-1, 1]) {
+    board(face, 0.09, height, 0.04, side * (half - 0.04), 0, 0.086, mats.timber);
+    const hinge = framed(face, side * width, 0, front);
+    hinge.name = side > 0 ? 'hall west leaf' : 'hall east leaf';
+    const leaf = framed(hinge, -side * width, 0, -front);
+    board(leaf, width, height - 0.015, 0.04, side * width / 2, 0.01, front - 0.02, mats.planks);
+    board(leaf, 0.043, height - 0.03, 0.06, side * 0.024, 0.02, front + 0.03, mats.timber);
+    for (const [name, y0, high] of [['lozenge', 0.1, 0.52], ['linen', 0.68, 0.86], ['tracery', 1.6, 0.86]] as const) {
+      for (const column of [0, 1]) panel(leaf, mats, name, 0.54, high, side * (0.33 + column * 0.55), y0, front, { wide: 0.05 });
+    }
+    for (const y of [0.65, 1.57, 2.49]) {
+      put(face, shapes.cylinder(0.018, 0.018, 0.1, 8), mats.iron, side * width, y, front);
+      strap(leaf, 1.03, side * width, y, front, -side, mats.iron);
+    }
+    // Lay the backplate over the carving and its 22 mm stile.
+    board(leaf, 0.14, 0.15, 0.012, side * 0.14, 1.125, front + 0.028, mats.iron);
+    pull(leaf, mats, side * 0.14, 1.2, front + 0.034, 0.075);
+    keepApart(hinge, true);
+    hinges.push(hinge);
+  }
+  return open => {
+    const turn = 1.34 * open * open * (3 - 2 * open);
+    hinges[0].rotation.y = turn;
+    hinges[1].rotation.y = -turn;
+  };
 }
 
 /** The windows, of the ground floor and then of the first. The bakery and the guard room are inside rooms and have none. */
@@ -123,10 +173,10 @@ function kitchenDoor(face: Node, mats: CastleMats): void {
 }
 
 /** The outer walls with what's theirs alone: the string course round the kitchen, the two doors and the rose. */
-function* keepsWalls(group: Node, storey: Node, mats: CastleMats, glass: LitMaterial, stained: LitMaterial, solids: Solid[]): Generator<void, Pick<Shell, 'sides' | 'corners'>> {
+function* keepsWalls(group: Node, storey: Node, mats: CastleMats, glass: LitMaterial, stained: LitMaterial, solids: Solid[]): Generator<void, Pick<Shell, 'sides' | 'corners' | 'swing'>> {
   const { x: halfX, thick } = INSIDE;
   const { sides, corners } = yield* outerWalls({
-    group, mats, glass, solids, windows: windowsOf(mats),
+    group, mats, glass, solids, windows: windowsOf(mats), entrance: DOOR,
     bands: [
       { low: 0, high: HALL.sideHigh, floor: 0, arches: ARCHES.ground, under: group, aloft: false },
       { low: HALL.sideHigh, high: HALL.high, floor: UPPER.top, arches: ARCHES.first, under: storey, aloft: true },
@@ -140,10 +190,10 @@ function* keepsWalls(group: Node, storey: Node, mats: CastleMats, glass: LitMate
   yield;
   kitchenDoor(sides.west, mats);
   yield;
-  wayOut(sides.south, mats);
+  const swing = wayOut(sides.south, mats);
   yield;
   rose(sides.south, 6.75, mats, stained);
-  return { sides, corners };
+  return { sides, corners, swing };
 }
 
 /** The nodes of a floor's inner walls: the hall's west and east ones, and what's between the rooms. */
@@ -176,7 +226,7 @@ export function* buildShell(group: Node, mats: CastleMats, obstacles: Obstacle[]
   storey.name = 'keep upper floor';
   group.add(storey);
   yield;
-  const { sides, corners } = yield* keepsWalls(group, storey, mats, clear.material, stained.material, solids);
+  const { sides, corners, swing } = yield* keepsWalls(group, storey, mats, clear.material, stained.material, solids);
   const layers: InnerNodes[] = [];
   for (const up of [false, true]) {
     yield;
@@ -193,7 +243,7 @@ export function* buildShell(group: Node, mats: CastleMats, obstacles: Obstacle[]
   for (const node of [...SIDES.map((side) => sides[side]), ...Object.values(inner), ...Object.values(above), storey, ceiling]) {
     node.userData.mergeApart = true;
   }
-  const shell: Shell = { sides, corners, inner, above, storey, ceiling, glass: [clear, stained], solids, offs };
+  const shell: Shell = { sides, corners, swing, inner, above, storey, ceiling, glass: [clear, stained], solids, offs };
   yield;
   return shell;
 }

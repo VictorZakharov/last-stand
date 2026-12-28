@@ -8,7 +8,7 @@ import * as shapes from '../../engine/api/shapes/index.ts';
 import { boxWithUV } from '../propKit';
 import { windowCurtains } from './curtains';
 import { leadedWindow } from './glazing';
-import { courses, LEFT, put, TEXEL, type Solid } from './innerWalls';
+import { courses, LEFT, pierced, put, TEXEL, type Solid } from './innerWalls';
 import type { Paint } from './joinery';
 import type { CastleMats } from './mats';
 import { turretArch } from './turretStair';
@@ -28,7 +28,11 @@ export interface Band { low: number; high: number; floor: number; arches: readon
  *  upper floor. */
 export interface CornerNode { corner: Corner; node: Node; stump: Node; sides: readonly [Side, Side]; up: boolean }
 
-export interface OuterBuild { group: Node; mats: CastleMats; bands: readonly Band[]; windows: readonly WindowAt[]; glass: LitMaterial; solids: Solid[]; stone?: LitMaterial }
+export interface OuterBuild {
+  group: Node; mats: CastleMats; bands: readonly Band[]; windows: readonly WindowAt[]; glass: LitMaterial; solids: Solid[]; stone?: LitMaterial;
+  /** The hall's south doorway. The hero and camera still stop at the wall and use the existing exit. */
+  entrance?: { half: number; spring: number };
+}
 
 /** Iron bars over a window, stood into its sill and its arch. */
 function bars(wall: Node, mats: CastleMats, x: number, sill: number, half: number, high: number): void {
@@ -44,7 +48,7 @@ const ENDS: Record<Side, readonly [Corner, Corner]> = {
 };
 
 /** The walls, their windows and their corners, the floors one over the other in `bands`. */
-export function* outerWalls({ group, mats, bands, windows, glass, solids, stone = mats.plaster }: OuterBuild): Generator<void, { sides: Record<Side, Node>; corners: CornerNode[] }> {
+export function* outerWalls({ group, mats, bands, windows, glass, solids, entrance, stone = mats.plaster }: OuterBuild): Generator<void, { sides: Record<Side, Node>; corners: CornerNode[] }> {
   const { x: halfX, z: halfZ, thick } = INSIDE;
   const top = bands[bands.length - 1].high;
   const wall = (side: Side, x: number, z: number, turn: number): Node => {
@@ -63,6 +67,12 @@ export function* outerWalls({ group, mats, bands, windows, glass, solids, stone 
       // (a cut corner's arch stands before the wall's end, which goes on a little behind it)
       const [from, to] = ENDS[side].map((corner) => (arches.some((arch) => arch.corner === corner) ? along - CUT + 0.3 : along + past));
       const foot = nth ? low : LEFT.outer;
+      if (!nth && side === 'south' && entrance) {
+        put(left, courses(-from, -entrance.half, low, foot, thick), stone, 0, 0, -thick / 2);
+        put(left, courses(entrance.half, to, low, foot, thick), stone, 0, 0, -thick / 2);
+        put(node, pierced(-from, to, foot, high, thick, [0], low, entrance), stone, 0, 0, -thick / 2);
+        return;
+      }
       if (!nth) put(left, courses(-from, to, low, foot, thick), stone, 0, 0, -thick / 2);
       put(node, courses(-from, to, foot, high, thick), stone, 0, 0, -thick / 2);
     });

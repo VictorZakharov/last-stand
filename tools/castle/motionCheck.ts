@@ -22,6 +22,7 @@ import { SPOUT } from '../../src/world/castle/serving';
 import { clearance } from './blade';
 import { breadWork } from './bread';
 import { Gestures } from './gestures';
+import { hallTraffic } from './hallTraffic';
 import { block, falconry } from './hawking';
 import { Grooming } from './grooming';
 import { ledger } from './ledger';
@@ -391,6 +392,7 @@ function shifts(room: Room, inside: boolean, speakers: readonly { id: CastleSpea
   if (!inside) gardenRoute(measured);
   const guardsOnFoot = inside ? null : guardPasses(room, guards, measured, faults);
   const staff = inside ? null : staffPassage(room, speakers, faults, guardsOnFoot?.check);
+  const hall = inside ? hallTraffic(room) : null;
   const recruits = everyone.filter((node) => node.name === 'castle recruit');
   const out = new Map<number, number>();
   for (const hour of HOURS) {
@@ -400,6 +402,7 @@ function shifts(room: Room, inside: boolean, speakers: readonly { id: CastleSpea
     const began = performance.now();
     room.update(0, G.time);
     staff?.observe(0);
+    hall?.sample(hour);
     const transition = performance.now() - began;
     const crossing = landing && (hour === 18.25 || hour === 4 || hour === 11);
     if (crossing) passage(room, landing, hour, measured, staff!.observe);
@@ -407,6 +410,7 @@ function shifts(room: Room, inside: boolean, speakers: readonly { id: CastleSpea
       G.time += 0.25;
       room.update(0.25, G.time);
       staff?.observe(0.25);
+      hall?.sample(hour);
     }
     if (landing && room.group.getObjectByName('keep west hinge')!.rotation.y !== 0) {
       faults.push('Open door at ' + hour);
@@ -433,6 +437,7 @@ function shifts(room: Room, inside: boolean, speakers: readonly { id: CastleSpea
   watchesShared(out, guards.length, faults);
   guardsOnFoot?.report();
   staff?.check(measured);
+  hall?.report(measured, faults);
   if (staff) simultaneousCurfew(room, speakers, faults, measured);
 }
 

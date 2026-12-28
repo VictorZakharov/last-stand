@@ -26,6 +26,7 @@ import { waterLane, waterWait } from './freightTraffic';
 import { GalleryService } from './galleryService';
 import { ARCHERS_POST, postOf } from './outfit';
 import { brushReach, inspectBrush, padReach, toolReach, usingBrush } from './groom';
+import { HALL_STEP, type HallDoor } from './hallDoor';
 import { handwork, PalmTurn, strokeHorse } from './handwork';
 import type { Horse } from './horse';
 import { Kettle } from './kettle';
@@ -53,6 +54,7 @@ export interface Built {
   mats: CastleMats;
   obstacles: Obstacle[];
   swing?: (open: number) => void;
+  hallDoor?: HallDoor;
   storey?: Node;
   horses?: Horse[];
   dough?: Node;
@@ -215,7 +217,8 @@ class Walker {
   /** Walk off by the keep door or stairs. The Marshal's bed and the missing riders' beds stay empty. */
   private change(next: Duty): void {
     const first = this.shift === undefined, inside = !!this.built.storey;
-    const home = this.up ? [Math.sign(this.round[0].at[0]) * 4.9, -6.5] : inside ? [0, 11.35] : KEEP_DOOR.stand;
+    const home = this.up ? [Math.sign(this.round[0].at[0]) * 4.9, -6.5] : inside ? HALL_STEP.at : KEEP_DOOR.stand;
+    this.built.hallDoor?.cancel(this.at);
     const rack = this.id === 'carrier' && !first && this.rest!.packed;
     const collecting = rack && next === 'work';
     const [x, z] = collecting ? APPROACH.at : next === 'work' ? this.round[0].at
@@ -294,14 +297,19 @@ class Walker {
       [at.x, at.z] = sentry.target.at;
       this.facing = 0;
     }
-    const door = !this.up && this.round.length > 1 ? watch : undefined;
+    const hall = !this.up && this.round.length > 1 ? this.built.hallDoor : undefined;
+    const door = !this.up && this.round.length > 1 ? watch ?? hall : undefined;
+    const landing = hall ? HALL_STEP : LANDING;
     if (this.passage?.finished) {
       this.passage = undefined;
       if (this.shift === 'sleep') {
         this.present(false);
         // Route the next shift from the walkable side, never from inside a solid wall.
-        [at.x, at.z] = LANDING.at;
-      } else if (speaks) FOLK_THERE.add(this.id as CastleSpeaker);
+        [at.x, at.z] = landing.at;
+      } else {
+        hall?.onLanding(at);
+        if (speaks) FOLK_THERE.add(this.id as CastleSpeaker);
+      }
     }
     const hawking = this.tether && (this.routine.action === 'feed' || this.tether.occupied);
     const grooming = this.id === 'stablehand' && (usingBrush(this.routine) || this.routine.action === 'feed');
@@ -334,14 +342,14 @@ class Walker {
     }
     if (!leaving && (this.shift !== next || rest?.closing) && !talked && !this.passage && !handsFull) {
       if (door && this.asleep) {
-        if (Math.hypot(heroAt.x - LANDING.at[0], heroAt.z - LANDING.at[1]) < HERO.stops) return;
-        this.passage = door.admit(LANDING, true);
+        if (Math.hypot(heroAt.x - landing.at[0], heroAt.z - landing.at[1]) < HERO.stops) return;
+        this.passage = door.admit(landing, true);
         if (!this.passage) return;
       }
       this.change(next);
       if (this.passage) {
         [at.x, at.z] = this.passage.target.at;
-        this.facing = 0;
+        this.facing = this.passage.target.facing;
         if (speaks) FOLK_THERE.delete(this.id as CastleSpeaker);
       }
     }
@@ -364,7 +372,8 @@ class Walker {
       dt += this.unposed;
       this.unposed = 0;
     }
-    const waits = speaks && (talked || (!this.passage && this.shift !== 'sleep' && near < HERO.waits));
+    const clearDoor = hall && at.z > 10 && Math.abs(at.x) < 1.2;
+    const waits = speaks && (talked || (!this.passage && this.shift !== 'sleep' && !clearDoor && near < HERO.waits));
     if (sentry?.route) {
       for (const at of sentry.route) this.detour.push({ at, facing: 0, deed: 'stand', secs: 0 });
       sentry.route = undefined;
@@ -378,7 +387,8 @@ class Walker {
       const dx = stop.at[0] - at.x, dz = stop.at[1] - at.z;
       const left = Math.hypot(dx, dz);
       const way = Math.atan2(dx, dz);
-      const blocked = this.blocked(way) || this.yoke?.blocked(heroAt, way);
+      const queued = hall && this.shift === 'sleep' && !this.passage && stop.secs === Infinity && hall.wait(at, left);
+      const blocked = queued || this.blocked(way) || this.yoke?.blocked(heroAt, way);
       if (left < 1e-4) {
         if (this.passage) {
           this.passage.arrived = true;
@@ -390,9 +400,10 @@ class Walker {
         }
         else if (this.shift === 'sleep') {
           if (!talked && !door) { this.present(false); return; }
-          face = Math.PI;
-          if (door && !talked) {
-            this.passage = door.admit({ ...LANDING, facing: face }, false);
+          face = hall ? 0 : Math.PI;
+          if (door && !talked && !queued) {
+            this.passage = door.admit({ ...landing, facing: face }, false);
+            if (this.passage) hall?.cancel(at);
             if (this.passage && speaks) FOLK_THERE.delete(this.id as CastleSpeaker);
           }
         }
@@ -628,6 +639,11 @@ class Walker {
     if (speaks) this.tellWhere();
   }
 
+  /** Hide the part of the crossing outside the hall with the wall around it. */
+  showVestibule(shown: boolean): void {
+    if (!this.up && this.passage) this.body.root.visible = shown || this.at.z < 12;
+  }
+
   /** the horse whose stall he's at */
   private nearestHorse(): Horse | undefined {
     const off = ({ root: { position: { x, z } } }: Horse): number => Math.hypot(x - this.at.x, z - this.at.z);
@@ -716,6 +732,11 @@ export class Company {
 
   constructor(private readonly built: Built) {}
 
+  /** The south wall and the people behind it share a camera cut. */
+  showVestibule(shown: boolean): void {
+    for (const w of this.walkers) w.showVestibule(shown);
+  }
+
   /** one body built and stood in the place, what it carries in its hands */
   private *one(id: CastleSpeaker | Livery, round: readonly Stop[], up: number, start: number, nth = 0, bow = false): Seating {
     const post = postOf(id, round[0].at[0], up, round.length > 1, !!this.built.storey);
@@ -800,8 +821,12 @@ export class Company {
     this.lastStep = t;
     this.lastHour = hour;
     const floor = (up: boolean) => {
-      if (above === up) heroAt.set(G.player.pos.x, 0, G.player.pos.z);
+      if (above === up && !(this.built.hallDoor && G.player.pos.z > 12)) heroAt.set(G.player.pos.x, 0, G.player.pos.z);
       else heroAt.set(0, 0, 1e3);
+      if (!up && this.built.hallDoor) {
+        this.built.hallDoor.update(dt);
+        this.built.swing?.(this.built.hallDoor.open);
+      }
       if (!up && this.watch && !(import.meta.env.DEV && this.walkers.some(w => w.sentry && w.body.root.userData.rehearse))) {
         const clear = Math.hypot(heroAt.x, heroAt.z - FRONT.wall - 0.94) > HERO.stops;
         const patrolling = duty('guard', hour, true) === 'work';

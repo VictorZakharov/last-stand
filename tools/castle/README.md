@@ -8,6 +8,7 @@ npm run castle                                       # the ward from above, from
 npm run castle -- smith carrier recruit              # some of its folk, wherever their round has them
 npm run castle -- castellan-face castellan-side      # close on one of them (also -back)
 npm run castle -- --keep top hall kitchen hound      # the keep's inside
+npm run castle -- --keep hallpass --hour 21.9995 --clock --at 0 --film 22 --hero 0,0 # last cup and curfew
 npm run castle -- --keep topup stairs bridge ridersroom page-up  # its first floor
 npm run castle -- --high top library solar chamber   # its second floor
 npm run castle -- --cellars top vault well gaoler    # its cellars

@@ -6,6 +6,7 @@ import { holdHour } from '../../src/game/clock';
 import { G } from '../../src/state';
 import { Company } from '../../src/world/castle/company';
 import { pitcherShelf, SHELF } from '../../src/world/castle/galleryService';
+import { HallDoor, HALL_STEP } from '../../src/world/castle/hallDoor';
 import { hallTable } from '../../src/world/castle/hallPieces';
 import { castleMats } from '../../src/world/castle/mats';
 import { keepRelief } from '../../src/world/castle/storey';
@@ -363,7 +364,8 @@ export async function service() {
   storey.name = 'keep upper floor';
   group.add(storey);
   pitcherShelf(storey, mats);
-  const company = new Company({ group, storey, mats, obstacles: [] });
+  const hallDoor = new HallDoor();
+  const company = new Company({ group, storey, mats, obstacles: [], hallDoor });
   for (const wait of company.seating(KEEP_HANDS.filter(person => person.livery === 'page'), [])) await wait;
   const page = group.children.find(n => n.name === 'castle page')!;
   const work = hallService(group);
@@ -389,8 +391,13 @@ export async function service() {
   const [left] = page.userData.pageHands;
   const start = new Vec3(), up = new Vec3();
   let bell = false, walking = 0, hidden = 0, grip = 0, tipped = 0;
+  let waited = 0, drift = 0;
   for (let f = 1; f <= 70 * 30; f++) {
     G.time += 1 / 30;
+    // Step into the passage as the doors open. He must hold the jug
+    // steady until there is room, even after the full closing time.
+    if (bell && hallDoor.open > 0.5 && waited < 60) G.player.pos.z = 11.7;
+    else G.player.pos.z = 0;
     company.update(1 / 30, G.time);
     if (!bell && stream.visible) {
       bell = true;
@@ -399,6 +406,10 @@ export async function service() {
     }
     if (!bell) continue;
     if (!page.visible) break;
+    if (G.player.pos.z > 0 && hallDoor.open === 1) {
+      waited++;
+      drift = Math.max(drift, Math.abs(page.position.z - HALL_STEP.at[1]));
+    }
     if (!jug.visible) hidden++;
     if (page.position.distanceTo(start) < 0.12) continue;
     walking++;
@@ -409,5 +420,7 @@ export async function service() {
   }
   measured.push(`Curfew pitcher ${walking} carrying, ${hidden} hidden, ${tipped} tipped, gap ${grip.toFixed(4)} m`);
   if (!bell || walking < 70 || hidden || tipped || grip > 0.009 || page.visible) faults.push('Lost pitcher at curfew');
+  measured.push(`Door held ${waited} frames, drift ${drift.toFixed(4)} m`);
+  if (waited !== 60 || drift > 0.002 || hallDoor.open || page.position.z < 13.99) faults.push('Hall door wait');
   return { measured, faults };
 }

@@ -34,6 +34,8 @@ import { gatherPlacesSteps, tallPiecesSteps } from './roomed';
 import { cullRooms } from './roomSight';
 import { dressWalls } from './roomWalls';
 import { byTheHour, meetWalls, sidesPast } from './shellShown';
+import { HallDoor } from './hallDoor';
+import { hallWatch } from './hallWatch';
 import { fading, shownFrom } from './stairFade';
 import { keepRelief } from './storey';
 import { furnishAbove } from './upperRooms';
@@ -172,7 +174,9 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
   reached(0.85);
   yield;
   pieceIn('keep culling');
-  const company = new Company({ group, mats, obstacles, storey: shell.storey, dough, linen });
+  const company = new Company({ group, mats, obstacles, storey: shell.storey, dough, linen,
+    hallDoor: new HallDoor(), swing: shell.swing });
+  const tend = yield* hallWatch(group, mats, obstacles, shell.sides.south);
 
   const shown: Record<Side, boolean> = { north: true, south: true, west: true, east: true };
   const reveal = fading([shell.storey, ...Object.values(shell.inner), ...Object.values(shell.above)]);
@@ -185,6 +189,7 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
   const showSide = (side: Side, on: boolean): void => {
     shown[side] = on;
     shell.sides[side].visible = on;
+    if (side === 'south') company.showVestibule(on);
   };
   const showRoof = (on: boolean): void => {
     roofed = on;
@@ -216,6 +221,8 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
       // (the Marshal's fire throws its sparks into the air of the whole place: with the upper floor cut away they'd hang there)
       if (storeyed) for (const update of above) update(dt, t);
       hound.update(dt, t, company.update(dt, t));
+      tend(dt, t);
+      if (!shown.south) company.showVestibule(false);
       walls.step(dt);
       ladder.step();
     },

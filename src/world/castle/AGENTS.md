@@ -189,11 +189,11 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `company.ts` takes a stop's optional `via` corners on leaving it. Give the route both ways where needed.
   The expanded records room puts the sorting table across the straight walk back from the east shelf,
   and Bram's old second stop was inside the mending table. Leave tasks and their indices on the stops.
-- `company.ts` uses `data/castleHours.ts` for the watches, supper and sleep. Quartering happens offstage.
-  The nine riders' beds and the Marshal's stay empty. Keep talks, solids, the stablehand's horse and the
-  wall cut in step with attendance. Run both castle studio motion checks through midnight and morning.
-  Use `wayTo` for the route and its validity in one search. Keep the live circles of the ward guards marked
-  `moves`: changing the attendance baked into the walking grid rebuilt it for over 300 ms at a shift change.
+- `company.ts` follows `data/castleHours.ts`. The nine riders' beds and the Marshal's stay empty.
+  Match talks, solids, horse and wall cuts to attendance. Run both studio motion checks overnight.
+  Use `wayTo` once per route. Mark guard circles `moves` to avoid a 300 ms grid rebuild at relief.
+  `hallDoor.ts` keeps the south landing clear. Spawn or hide staff only behind both shut leaves.
+  Keep the player's wall solid. Cut the vestibule and its occupants together.
 - `councilRoom.ts`, `smallRooms.ts`, `ridersRooms.ts`, `householdRooms.ts`, `chapelRoom.ts`, `castellanChamber.ts`,
   `guestRoom.ts`, `musicians.ts`: a room's furnishing is a function of the room's faces in `KEEP_ROOMS`, below on
   `shell.inner`, above on `shell.above`. What moves over the whole place (the sparks of a fire upstairs) runs only while the

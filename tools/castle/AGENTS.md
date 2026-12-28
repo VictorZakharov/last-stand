@@ -60,6 +60,9 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   from the initial point as well as floor height. Scaling the whole horse slid the hooves sideways on the floor.
 - The page hands the room's own floor to `setRelief` as the game does: without it the default dais lifted whoever walked
   over the middle, his knees bent in the air.
+- `hallTraffic.ts` tracks four workers at curfew and dawn, including the camera cut during passage.
+  Test a skipped evening. Two workers could stand on the same spot just inside the hall,
+  even with a single person between the door leaves. `service` also blocks the doorway mid-pour.
 - `hawking.ts` follows Needle for two whistles and a late change of perch on the descent. Check which wing
   is shown before measuring it against Wren's face. A separate clock for the bird left her high above
   an empty glove during feeding. The `peregrine` camera follows both circuits without banking with her.
