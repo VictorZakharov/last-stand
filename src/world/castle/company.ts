@@ -222,7 +222,9 @@ class Walker {
     if (this.rest) {
       if (next !== 'work') this.rest.leave();
       this.rest.closing = false;
-    } else if (this.id !== 'stablehand') for (const tool of this.tools) tool.visible = next === 'work';
+    } else if (this.id !== 'stablehand' && this.id !== 'guard') {
+      for (const tool of this.tools) tool.visible = next === 'work';
+    }
     this.stop = 0;
     this.detour = [];
     // Fixed sentries are relieved at the post.
@@ -411,8 +413,10 @@ class Walker {
         if (turned && !waits && !blocked) wanted = Math.min(pace, approach + left * 2.2);
         else if (waits) face = Math.atan2(heroAt.x - at.x, heroAt.z - at.z);
       }
-      this.speed = damp(this.speed, wanted, PACE.ease, dt);
-      const step = talked || blocked ? 0 : Math.min(this.speed * dt, left);
+      // A visitor can halt this step outright. Let FolkGait settle from the
+      // actual stop rather than driving its cycle with a second, coasting speed.
+      this.speed = talked || blocked ? 0 : damp(this.speed, wanted, PACE.ease, dt);
+      const step = Math.min(this.speed * dt, left);
       if (left > 1e-4) {
         at.x += (dx / left) * step;
         at.z += (dz / left) * step;
@@ -515,7 +519,9 @@ class Walker {
       if (!this.walking && !this.detour.length) FIST.held = true;
       if (FIST.held) falconHeld(doing, routine, dt);
     }
-    if (this.shift === 'work' && this.id === 'guard') {
+    // The ward patrol carries its spear all the way through the keep
+    // doors, including the walk after the bell and the final stair.
+    if (this.id === 'guard') {
       const steps = crossing && at.z > FRONT.edge - 0.55 && at.z < FRONT_FOOT + 0.65;
       const lift = SPEAR.wrist.y + (steps ? 0.265 : 0.105 * this.speed);
       this.spear.y = damp(this.spear.y, lift, 8, dt);
@@ -581,7 +587,9 @@ class Walker {
       this.kettle?.hand(body, routine);
     }
     if (handling && !rest.held) rest.hands();
-    else if (this.shift === 'work' || this.id === 'stablehand') this.carried?.(t, this.speed, deed, dt, routine);
+    else if (this.shift === 'work' || this.id === 'stablehand' || this.id === 'guard') {
+      this.carried?.(t, this.speed, deed, dt, routine);
+    }
     if (this.hammer && routine.action === 'hammer' && previous === routine.name && struck(before, routine.elapsed))
       this.sparks(this.hammer.localToWorld(this.lookAt.set(0, 0, 0.075)));
     if (this.shift === 'work') this.tether?.fasten(body);
@@ -681,6 +689,7 @@ const SHEARS = { left: new Vec3(0.083, 1.04, 0.29), right: new Vec3(-0.083, 1.04
 /** Those of the castle's folk who are in one place. */
 export class Company {
   private readonly walkers: Walker[] = [];
+  private patrol?: Node;
   private watch?: DoorWatch;
   get entrance(): DoorWatch | undefined { return this.watch; }
   private lastStep = -Infinity;
@@ -696,6 +705,7 @@ export class Company {
     const body = yield* folkSteps(id, undefined, bow ? ARCHERS_POST : post);
     body.root.name = `castle ${id}`;
     body.root.userData.post = post;
+    if (!this.built.storey && !up && id === 'guard' && round.length > 1) this.patrol = body.root;
     // (on the walls every other one, so neither watch leaves a side bare; in the keep the bridge's is of the small hours'
     // watch with the west side's, the treasury's of the evening's with the east side's)
     const second = up ? !this.built.storey && nth % 2 === 0 : round.length > 1 || round[0].at[0] > 0;
@@ -776,7 +786,8 @@ export class Company {
       else heroAt.set(0, 0, 1e3);
       if (!up && this.watch && !(import.meta.env.DEV && this.walkers.some(w => w.sentry && w.body.root.userData.rehearse))) {
         const clear = Math.hypot(heroAt.x, heroAt.z - FRONT.wall - 0.94) > HERO.stops;
-        this.watch.update(dt, duty('guard', hour) === 'work', duty('guard', hour, true) === 'work', clear);
+        const patrolling = duty('guard', hour, true) === 'work';
+        this.watch.update(dt, duty('guard', hour) === 'work', patrolling, clear, patrolling || !this.patrol?.visible);
         this.built.swing?.(this.watch.open);
       }
       for (const walker of this.walkers) {

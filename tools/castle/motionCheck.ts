@@ -112,9 +112,30 @@ function relief(room: Room, guards: Node[], faults: string[], measured: string[]
     G.time += 0.25;
     room.update(0.25, G.time);
   }
-  for (let k = 0; k < 68 * 30; k++) {
+  // Put a visitor in the way once on the approach and once halfway up.
+  // The body must settle with the stopped root, then finish the exchange.
+  const hero = G.player.pos, feet = G.player.obj.position;
+  const home = hero.clone(), stood = feet.clone(), held = new Vec3();
+  let pauses = 0, waiting = 0, drift = 0, coast = 0;
+  for (let k = 0; k < 70 * 30; k++) {
+    const at = relief.position;
+    if (!waiting && (pauses === 0 && at.distanceTo(gate) > 1 || pauses === 1 && at.z < FRONT_FOOT - 1.15)) {
+      held.copy(at);
+      hero.set(at.x + 0.91 * Math.sin(relief.rotation.y), 0, at.z + 0.91 * Math.cos(relief.rotation.y));
+      feet.set(hero.x, groundAt(hero.x, hero.z), hero.z);
+      pauses++;
+      waiting = 24;
+    }
     G.time += STEP;
     room.update(STEP, G.time);
+    if (waiting) {
+      drift = Math.max(drift, at.distanceTo(held));
+      if (waiting <= 12) coast = Math.max(coast, relief.userData.motionRig.gait.speed);
+      if (!--waiting) {
+        hero.copy(home);
+        feet.copy(stood);
+      }
+    }
     for (const walk of walks) walk.sample(k * STEP);
     if (relief.position.distanceTo(pair[1].position) < 1.85 &&
         Math.sin(relief.rotation.y) > 0.84 && Math.sin(pair[1].rotation.y) < -0.84) together++;
@@ -143,6 +164,8 @@ function relief(room: Room, guards: Node[], faults: string[], measured: string[]
   }
   for (const walk of walks) walk.report(measured, faults);
   if (obstacle) faults.push('Relief obstructed at ' + obstacle);
+  measured.push(`Visitor stops ${pauses}, root drift ${drift.toFixed(4)} m, gait after 0.4 s ${coast.toFixed(3)} m/s`);
+  if (pauses !== 2 || drift > 0.001 || coast > 0.025) faults.push('Relief walked into a visitor');
   measured.push('Keep spears, floor ' + lowest.toFixed(3) + ' to ' + highest.toFixed(3)
     + ', grip ' + lowGrip.toFixed(3) + ' to ' + highGrip.toFixed(3));
   if (lowest < -0.005 || highGrip - lowGrip > 0.04) faults.push('Spear dragged or slid through fist');
@@ -216,7 +239,8 @@ function gardenRoute(measured: string[]): void {
 
 /** Follow the same staff through curfew and the morning rush, including the
  * time spent waiting for relief. A visibility change is safe only behind shut leaves. */
-function staffPassage(room: Room, speakers: readonly { id: CastleSpeaker }[], faults: string[]) {
+function staffPassage(room: Room, speakers: readonly { id: CastleSpeaker }[], faults: string[],
+  guards?: (dt: number) => void) {
   let rise = 0, samples = 0, sink = 0, high = 0;
   const sole = new Vec3();
   const hinge = room.group.getObjectByName('keep west hinge')!;
@@ -232,6 +256,7 @@ function staffPassage(room: Room, speakers: readonly { id: CastleSpeaker }[], fa
   });
   return {
     observe(dt = STEP) {
+      guards?.(dt);
       for (const person of workers) {
         const { node, visible, last } = person;
         const here = node.position.z;
@@ -306,6 +331,51 @@ function simultaneousCurfew(room: Room, speakers: readonly { id: CastleSpeaker }
   rush.check(measured, false);
 }
 
+/** Track the two walkers outside the landing pair, including the spear's
+ * grip mount. The shaft itself stays visible even if its parent is hidden. */
+function guardPasses(room: Room, guards: Node[], measured: string[], faults: string[]) {
+  const [x, z] = INNER_WATCH.round[0].at;
+  const gate = guards.find(n => Math.hypot(n.position.x - x, n.position.z - z) < 0.01);
+  const patrol = guards.find(n => n.userData.post === 2);
+  if (!gate || !patrol) throw Error('Missing gate or patrol guard');
+  const hinge = room.group.getObjectByName('keep west hinge')!;
+  const door = hinge.getWorldPosition(new Vec3()).z;
+  const rows = [gate, patrol].map(node => ({ node, grip: node.getObjectByName('spear shaft')!.parent!,
+    visible: node.visible, last: node.position.clone(), changes: 0, crossings: 0, armed: 0 }));
+  return {
+    check(dt: number) {
+      for (const row of rows) {
+        const { node, grip, visible, last } = row;
+        const p = node.position;
+        if (node.visible !== visible) {
+          row.changes++;
+          if ((node.visible ? p : last).z > FRONT.wall - 1.58 || hinge.rotation.y > 0.001)
+            throw Error('Guard appeared outside keep at ' + G.time);
+        } else if (visible) {
+          if (Math.hypot(p.x - last.x, p.z - last.z) > dt + 1e-5) throw Error('Guard jumped at ' + G.time);
+          if ((p.z >= door) !== (last.z >= door) && Math.abs(p.x) < FRONT.passage.half) {
+            row.crossings++;
+            if (hinge.rotation.y < 1.3) throw Error('Guard through closed leaf at ' + G.time);
+          }
+        }
+        if (node.visible) {
+          if (!grip.visible) throw Error('Spear disappeared at ' + G.time);
+          if (Math.abs(p.x) < FRONT.half && p.z > FRONT.edge && p.z < FRONT_FOOT) row.armed++;
+        }
+        row.visible = node.visible;
+        last.copy(p);
+      }
+    },
+    report() {
+      for (const row of rows) {
+        const name = row.node === gate ? 'Inner gate' : 'Ward patrol';
+        measured.push(`${name} crossings ${row.crossings}, changes ${row.changes}, armed stair frames ${row.armed}`);
+        if (row.crossings !== 2 || row.changes !== 2 || !row.armed) faults.push(name + ' missing passage');
+      }
+    },
+  };
+}
+
 /** Real shifts crossed in a single visit: who's about, who drills, and nobody hidden left to talk to. */
 function shifts(room: Room, inside: boolean, speakers: readonly { id: CastleSpeaker }[], faults: string[],
   measured: string[]): void {
@@ -319,7 +389,8 @@ function shifts(room: Room, inside: boolean, speakers: readonly { id: CastleSpea
   if (!inside) room.cutAway(G.camera.position, true);
   const landing = inside ? null : relief(room, guards, faults, measured);
   if (!inside) gardenRoute(measured);
-  const staff = inside ? null : staffPassage(room, speakers, faults);
+  const guardsOnFoot = inside ? null : guardPasses(room, guards, measured, faults);
+  const staff = inside ? null : staffPassage(room, speakers, faults, guardsOnFoot?.check);
   const recruits = everyone.filter((node) => node.name === 'castle recruit');
   const out = new Map<number, number>();
   for (const hour of HOURS) {
@@ -360,6 +431,7 @@ function shifts(room: Room, inside: boolean, speakers: readonly { id: CastleSpea
       transition.toFixed(1)} ms`);
   }
   watchesShared(out, guards.length, faults);
+  guardsOnFoot?.report();
   staff?.check(measured);
   if (staff) simultaneousCurfew(room, speakers, faults, measured);
 }

@@ -43,9 +43,10 @@ export class Sentry extends Passage {
  * the new watch takes over the occupied side before the old watch stands down.
  * Only the pause is timed. A visitor can delay either man's walk indefinitely. */
 export class DoorWatch {
-  private phase: 'posted' | 'approach' | 'acknowledge' | 'pass' | 'settle' | 'leave' | 'join' = 'posted';
+  private phase: 'posted' | 'approach' | 'acknowledge' | 'pass' | 'settle' | 'leave' | 'join' | 'gate' = 'posted';
   private elapsed = 0;
   private first = true;
+  private stairsClear = true;
   private incoming!: Sentry;
   private outgoing!: Sentry;
   private post!: Stop;
@@ -76,7 +77,7 @@ export class DoorWatch {
   /** Nobody steps between the two guards during a handoff. Start a morning departure
    * out of sight inside the arch, and finish at the start of the ordinary walking route. */
   admit(landing: Stop, morning: boolean): Passage | undefined {
-    if (this.phase !== 'posted' || this.crossing) return;
+    if (this.phase !== 'posted' || this.crossing || (morning && !this.stairsClear)) return;
     const walker = new Passage(morning ? { ...this.inside, facing: 0 } : landing);
     this.crossing = { walker, onward: morning ? landing : undefined, stage: 'opening' };
     return walker;
@@ -98,7 +99,7 @@ export class DoorWatch {
       this.open = Math.max(0, this.open - dt / 1.05);
       if (this.open > 0) return;
       if (!(walker instanceof Sentry)) walker.finished = true;
-      else if (onward) walker.go(onward);
+      else if (onward) walker.go(onward, this.phase === 'gate' ? [...this.route].reverse() : undefined);
       else walker.awake = false;
       this.crossing = undefined;
     }
@@ -111,11 +112,16 @@ export class DoorWatch {
 
   /** A night handoff comes close to the lip but stays on level stone. */
   usesStairs(who: Sentry): boolean {
+    if (this.phase === 'gate') return who === this.gate;
     return !this.night && ((this.phase === 'approach' && who === this.incoming)
       || (this.phase === 'pass' && who === this.outgoing));
   }
 
-  update(dt: number, blueOn: boolean, redOn: boolean, doorClear: boolean): void {
+  update(dt: number, blueOn: boolean, redOn: boolean, doorClear: boolean, stairsClear = true): void {
+    // A resumed visit can skip straight from midnight to dawn while the
+    // patrol is outside. Let him climb and enter before anyone walks out
+    // onto his landing, including the receiving crew and the relief.
+    this.stairsClear = stairsClear;
     const { blue, red, door } = this;
     if (this.crossing) {
       this.through(dt);
@@ -125,15 +131,36 @@ export class DoorWatch {
       this.first = false;
       blue.awake = blueOn;
       red.awake = redOn;
+      this.gate.awake = blueOn;
+      if (!blueOn) this.gate.target = this.inside;
       if (!blueOn) blue.target = this.inside;
       if (!redOn) red.target = this.inside;
       this.elapsed = 105; // first exchange after 45 s of a daytime visit
     }
     this.elapsed += dt;
+    if (this.phase === 'gate') {
+      if (!this.gate.arrived) return;
+      if (this.gate.target === door) {
+        this.crossing = { walker: this.gate, stage: 'opening' };
+        return;
+      }
+      this.phase = 'posted';
+    }
     if (this.phase === 'posted') {
-      this.gate.awake = blueOn;
       const off = !blueOn ? blue : !redOn ? red : null;
       const asleep = !blue.awake ? blue : !red.awake ? red : null;
+      // Change the landing first. At two the ward patrol is still climbing
+      // this same flight. Let him enter before the gate guard comes down.
+      if (off === asleep && this.gate.awake !== blueOn) {
+        if (blueOn && (!doorClear || !stairsClear)) return;
+        this.phase = 'gate';
+        if (blueOn) {
+          this.gate.awake = true;
+          this.gate.go({ ...this.inside, facing: 0 });
+          this.crossing = { walker: this.gate, onward: this.gatePost, stage: 'opening' };
+        } else this.gate.go(door, this.route);
+        return;
+      }
       if (off === asleep && (off !== null || this.elapsed < 150)) return;
       if (asleep && !doorClear) return;
       if (off && !asleep) {

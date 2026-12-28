@@ -76,8 +76,10 @@ test('the staff and the relief take turns, finishing behind a closed door even a
 });
 
 test('the night watch waits for a clear threshold and an actual replacement', () => {
-  const { west, east, watch } = landing();
+  const { west, east, gate, watch } = landing();
+  const at = gate.target;
   watch.update(0, false, true, true);
+  assert.ok(!gate.awake && gate.target.at[1] < -1);
   watch.update(30, true, false, false);
   assert.ok(!west.awake && east.awake);
   watch.update(1, true, false, true);
@@ -89,10 +91,65 @@ test('the night watch waits for a clear threshold and an actual replacement', ()
   assert.equal(watch.open, 1);
   for (let i = 0; i < 240; i++) {
     west.arrived = east.arrived = true;
-    watch.update(1 / 30, true, false, true);
+    watch.update(1 / 30, true, false, true, false);
+    assert.ok(!gate.awake, 'the returning patrol is still on the stair');
   }
   assert.ok(west.awake && !east.awake);
   assert.equal(west.target.at[0], 2.75);
   assert.equal(watch.open, 0);
   assert.ok(east.target.at[1] < -1);
+  assert.equal(watch.admit(at, true), undefined, 'a clerk cannot step out onto the returning patrol');
+  const patrol = watch.admit(at, false)!;
+  watch.update(1, true, false, true, false);
+  assert.equal(patrol.arrived, false);
+  patrol.arrived = true;
+  watch.update(2, true, false, true, false);
+  assert.ok(patrol.finished);
+  watch.update(1, true, false, true);
+  assert.ok(gate.awake && watch.usesStairs(gate));
+  assert.equal(watch.open, 0);
+  watch.update(1, true, false, true);
+  assert.equal(watch.open, 1);
+  assert.equal(gate.target.at[1], 0.94);
+  watch.update(12, true, false, true);
+  assert.equal(watch.open, 1);
+  gate.arrived = true;
+  watch.update(2, true, false, true);
+  assert.equal(watch.open, 0);
+  assert.equal(gate.target, at);
+  assert.deepEqual(gate.route, [[0, 6], [-4, 11]]);
+  assert.ok(watch.usesStairs(gate));
+  gate.arrived = true;
+  watch.update(1, true, false, true);
+  assert.ok(!watch.usesStairs(gate));
+});
+
+test('at curfew the gate guard walks up after the landing clears and only disappears behind both leaves', () => {
+  const { west, gate, watch } = landing();
+  const at = gate.target;
+  watch.update(0, true, true, true);
+  watch.update(1, false, true, true);
+  assert.equal(gate.target, at);
+  assert.ok(gate.awake && !west.arrived);
+  for (let i = 0; i < 120; i++) {
+    west.arrived = true;
+    watch.update(1 / 30, false, true, true);
+  }
+  assert.ok(!west.awake && gate.awake && !gate.arrived && watch.usesStairs(gate));
+  assert.deepEqual(gate.route, [[-4, 11], [0, 6]]);
+  watch.update(60, false, true, true);
+  assert.equal(watch.open, 0);
+  assert.equal(watch.admit(at, false), undefined);
+  gate.arrived = true;
+  watch.update(1, false, true, true);
+  watch.update(1, false, true, true);
+  assert.equal(watch.open, 1);
+  assert.ok(gate.awake && gate.target.at[1] < -1);
+  gate.arrived = true;
+  watch.update(0.8, false, true, true);
+  assert.ok(gate.awake && watch.open > 0);
+  watch.update(0.3, false, true, true);
+  assert.ok(!gate.awake && watch.open === 0);
+  watch.update(1, false, true, true);
+  assert.ok(watch.admit(at, false));
 });
