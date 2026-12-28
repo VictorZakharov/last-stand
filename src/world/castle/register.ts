@@ -8,6 +8,7 @@ import type { Body, Doing } from './folk';
 import { restOn } from './handwork';
 import { LedgerInk } from './ink';
 import type { CastleMats } from './mats';
+import { PEN_AXIS, PenRest } from './penRest';
 import { Quill } from './quill';
 import type { Routine } from './routine';
 import { Volume } from './volume';
@@ -73,6 +74,7 @@ export class TurningPage {
 }
 
 export class Register {
+  readonly stand: PenRest;
   private readonly pen: Node;
   private readonly leaf: TurningPage;
   private readonly left = new Vec3();
@@ -96,12 +98,18 @@ export class Register {
     const book = room.getObjectByName('riders volume');
     if (book) this.volume = new Volume(book as Mesh);
     this.pen = body.root.getObjectByName('writing quill')!;
+    this.stand = new PenRest(body, room, this.pen, this.carry);
     this.leaf = new TurningPage(body, new Vec3(x, 0.893, z + 0.2), 0.3, 0.42, room, mats, ['Nine rode', 'None back']);
   }
 
   reach(body: Body, { action, u }: Routine, doing: Doing): boolean {
     const { nib, axis, wrist } = this;
     this.leaf.visible = action === 'turnPage';
+    if (!this.stand.carrying) {
+      if (this.stand.held) this.stand.approach(doing);
+      this.returning = true;
+      return false;
+    }
     this.atDesk = action === 'write' || action === 'dip' || action === 'read' || action === 'trace'
       || action === 'smooth' || action === 'turnPage';
     if (!this.atDesk) {
@@ -110,8 +118,8 @@ export class Register {
       // Hold it away from his coat. Roll the point up to the light, then lower it before walking on.
       const inspect = action === 'inspect' ? ease(u / 0.38) * ease((1 - u) / 0.38) : 0;
       // Turn across his chest, keeping the plume outboard and the nib in front of his eyes.
-      axis.set(0.25 + 0.69 * Math.sin(inspect * 1.92), -0.87 + 1.95 * inspect,
-        0.5 - 0.58 * inspect - 0.23 * Math.sin(Math.PI * inspect)).transformDirection(body.root.matrixWorld);
+      axis.set(PEN_AXIS.x + 0.69 * Math.sin(inspect * 1.92), PEN_AXIS.y + 1.95 * inspect,
+        PEN_AXIS.z - 0.58 * inspect - 0.23 * Math.sin(Math.PI * inspect)).transformDirection(body.root.matrixWorld);
       this.quill.carry(body, inspect);
       doing.right = wrist.copy(this.carry);
       if (inspect) {
@@ -128,6 +136,10 @@ export class Register {
     if (action === 'write') {
       this.leaf.ink.write(nib, u);
       axis.set(-0.35, -1, -0.39).normalize();
+      if (this.returning) {
+        this.gaze.copy(PEN_AXIS).transformDirection(body.root.matrixWorld);
+        axis.lerp(this.gaze, 1 - ease(u / 0.082)).normalize();
+      }
     } else if (action === 'dip') {
       // Cross the bronze lip above it, then lower the nib vertically into the ink.
       const cross = ease(u / 0.31), dip = ease((u - 0.33) / 0.13) * ease((0.71 - u) / 0.14);
@@ -151,6 +163,9 @@ export class Register {
     doing.right = body.root.worldToLocal(wrist);
     if (action === 'write' && this.returning) {
       const reach = ease(u / 0.082);
+      // The last step can leave the shoulders still turning. Keep the
+      // walking grip until he has squared up over the page.
+      if (reach < 1) this.quill.carry(body, 0);
       wrist.lerp(this.carry, 1 - reach).y += 0.074 * Math.sin(Math.PI * reach);
       if (reach === 1) this.returning = false;
     }

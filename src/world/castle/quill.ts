@@ -35,15 +35,15 @@ export class Quill {
   }
 
   /** Tilt the hand onto the little-finger edge with the thumb uppermost. */
-  reach(body: Body, nib: Vec3, axis: Vec3, wrist: Vec3): void {
+  reach(body: Body, nib: Vec3, axis: Vec3, wrist: Vec3, along = holdAt): void {
     this.orient();
     const { at, rotation } = this;
     const scale = body.root.scale.y;
-    wrist.copy(nib).addScaledVector(axis, -(0.16 - holdAt) * scale)
+    wrist.copy(nib).addScaledVector(axis, -(0.16 - along) * scale)
       .addScaledVector(at.copy(seat).applyQuaternion(rotation), -scale * body.hands.R.vis.scale.x);
   }
 
-  pose(body: Body, pen: Node | undefined, axis: Vec3, amount: number): void {
+  pose(body: Body, pen: Node | undefined, axis: Vec3, amount: number, along = holdAt): void {
     const hand = body.hands.R;
     const { shaft, pinch, at, inverse, rotation } = this;
     poseHand(hand, 0.57 + 0.22 * amount, 0.12);
@@ -60,7 +60,7 @@ export class Quill {
       .addScaledVector(pinch, hand.f[1].r + radius), amount);
     if (!pen) return;
     pen.quaternion.setFromUnitVectors(up, axis);
-    hand.vis.localToWorld(pen.position.copy(seat)).addScaledVector(axis, -holdAt * body.root.scale.y);
+    hand.vis.localToWorld(pen.position.copy(seat)).addScaledVector(axis, -along * body.root.scale.y);
     if (pen.parent === body.j.handR) {
       pen.parent.worldToLocal(pen.position);
       pen.quaternion.premultiply(pen.parent.getWorldQuaternion(inverse).invert());

@@ -114,7 +114,7 @@ class Walker {
   private readonly register?: Register;
   private readonly sword?: SwordWork;
   private readonly hammer?: Node;
-  private readonly rest?: ToolRest;
+  private readonly rest?: ToolRest | Register['stand'];
   private readonly prints?: ReturnType<typeof wetSteps>;
   private readonly service?: HallService;
   private detour: (Stop & { backwards?: boolean })[] = [];
@@ -142,7 +142,10 @@ class Walker {
     if (id === 'housekeeper' && built.linen) this.linen = new Linen(built.linen);
     if (id === 'gateSergeant' || id === 'castellan' || id === 'housekeeper') this.keys = new BeltCheck(body);
     if (id === 'gateSergeant' || id === 'housekeeper' || id === 'cook') this.palms = [new PalmTurn(), new PalmTurn()];
-    if (id === 'chronicler') this.register = new Register(body, built.group, built.mats);
+    if (id === 'chronicler') {
+      this.register = new Register(body, built.group, built.mats);
+      this.rest = this.register.stand;
+    }
     if (id === 'quartermaster') this.sword = new SwordWork(body);
     if (id === 'smith') this.hammer = body.root.getObjectByName('hammer head')!;
     if (id === 'page' && !up) this.service = new HallService(body, built.group, built.mats);
@@ -303,10 +306,14 @@ class Walker {
       || this.linen?.recovering || this.bread?.occupied || this.kettle?.occupied
       || this.keys?.occupied || this.register?.occupied || this.orders?.occupied || this.service?.occupied || this.gallery?.occupied;
     const leaving = this.shift === 'work' && next !== 'work' && rest && !rest.packed;
-    if (leaving && !talked && !handsFull && !rest.closing) {
+    // Finish the current sheet before supper. From the shelves, follow the
+    // normal way back round the stacks and stop before starting another page.
+    const closingDesk = leaving && this.register && this.stop === 0 && !this.walking;
+    const canPark = !this.register || closingDesk && (!this.done || this.done >= this.round[0].secs);
+    if (leaving && canPark && !talked && !handsFull && !rest.closing) {
       // Return to the bench or anvil. The gardener carries his clip on his
       // apron, so he can stop where he is.
-      const place = this.hammer || this.sword ? this.round[0] : { at: [at.x, at.z] as const, facing: this.facing };
+      const place = this.hammer || this.sword || this.register ? this.round[0] : { at: [at.x, at.z] as const, facing: this.facing };
       this.detour = this.id === 'carrier' ? [APPROACH, RACK]
         : [{ at: place.at, facing: place.facing, deed: 'stand', secs: Infinity }];
       if (this.id === 'carrier' && this.stop === 0) {
@@ -432,7 +439,7 @@ class Walker {
       if (!talked && !handling && !this.linen?.recovering && Math.abs(between(this.facing, face)) < 0.35) this.done += dt;
       const giveWay = this.id === 'carrier' && this.shift === 'work' && this.done >= stop.secs &&
         (stop.deed === 'draw' || stop.deed === 'stand') && waterWait(hour, stop.deed === 'draw');
-      if (this.done >= stop.secs && !talked && this.round.length > 1 && !waits && !giveWay) {
+      if (this.done >= stop.secs && !talked && this.round.length > 1 && !waits && !giveWay && !closingDesk) {
         if (stop.via) for (const at of stop.via) {
           const backwards = stop.deed === 'draw' && at === stop.via[0];
           this.detour.push({ at, deed: 'stand', facing: stop.facing, secs: 0, backwards });
@@ -586,7 +593,7 @@ class Walker {
       handwork(body, routine, doing, horse?.head);
       this.kettle?.hand(body, routine);
     }
-    if (handling && !rest.held) rest.hands();
+    if (handling && (!rest.held || this.register)) rest.hands();
     else if (this.shift === 'work' || this.id === 'stablehand' || this.id === 'guard') {
       this.carried?.(t, this.speed, deed, dt, routine);
     }

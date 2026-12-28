@@ -1,4 +1,6 @@
+import { INSIDE } from '../../src/data/castleKeep';
 import { Raycaster, Vec3, type Mesh, type Node } from '../../src/engine/api/index.ts';
+import type { Body } from '../../src/world/castle/folk';
 import { writingGrip, writtenWords } from './quill';
 
 /** Follow the nib against the page triangles, including a return to the next line. */
@@ -24,6 +26,11 @@ export function ledger(desk: Node, pen: Node, paper: Node, book: Mesh, ink: Mesh
   const { min, max } = book.geometry.boundingBox!;
   let pull = 0, final = 0, through = 0, worst = '';
   const left: Node = desk.userData.motionRig.hands.L.vis;
+  const hand = (desk.userData.motionRig as Body).hands.R;
+  const skin = hand.bareSkin!;
+  // The bookcase uprights project 0.36 m from the east wall (casework.ts).
+  const frontEdge = INSIDE.x - 0.36;
+  let penGap = Infinity, handGap = Infinity;
   const direction = new Vec3(), fore = new Vec3();
   let bend = 0, bentAt = '', extended = 0;
   const front = new Vec3(1, 0, 0);
@@ -38,6 +45,13 @@ export function ledger(desk: Node, pen: Node, paper: Node, book: Mesh, ink: Mesh
     tripod.sample(true);
     words.sample(action, phase);
     if (action === 'measure' || action === 'shelve') {
+      hand.vis.updateWorldMatrix(true, true);
+      const pose = skin.poser();
+      for (let k = 0; k < skin.geometry.attributes.position.count; k++) {
+        handGap = Math.min(handGap, frontEdge - pose(k, at).applyMatrix4(skin.matrixWorld).x);
+      }
+      penGap = Math.min(penGap, frontEdge - pen.localToWorld(at.set(0, 0.16, 0)).x - 0.003,
+        frontEdge - pen.localToWorld(at.set(0.052, -0.27, 0)).x - 0.017);
       left.getWorldPosition(edge);
       direction.copy(down).transformDirection(left.matrixWorld);
       fore.subVectors(edge, left.parent!.parent!.getWorldPosition(base));
@@ -170,6 +184,8 @@ export function ledger(desk: Node, pen: Node, paper: Node, book: Mesh, ink: Mesh
     if (!Number.isFinite(clearance) || clearance < 0.077) faults.push('Quill intersects sleeve');
     measured.push(`Ledger volume travel ${pull.toFixed(3)}, penetration ${through.toFixed(3)} ${worst}`);
     measured.push(`Shelf wrist ${bend.toFixed(1)}° at ${bentAt}, ${extended} reaching`);
+    measured.push(`Shelf clearance, pen ${penGap.toFixed(4)} m, right hand ${handGap.toFixed(4)} m`);
+    if (!(penGap > 0.002 && handGap > 0.002)) faults.push('Writing hand intersects the shelf');
     if (!(bend < 60 && extended > 0)) faults.push('Unnatural wrist at the shelf');
     if (pull < 0.061 || through > 0.002 || Math.abs(final) > 0.001) faults.push('Volume missed the hand or stayed out');
     for (const { action, count, hit, low, high } of contact) {
