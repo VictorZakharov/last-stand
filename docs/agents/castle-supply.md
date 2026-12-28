@@ -37,6 +37,10 @@ clear with `--hero 0,13` unless checking the blocked lane.
   `freightDriver.ts` pays out the loose end of the lead as the head lowers. On the ramp check the
   hoof's horn and the drover's sole against the floor. Measuring the donkey's root missed a downward
   toe curl at landing and a sliding outside hoof at the hairpin.
+- `freightLead.ts` checks both sides of the grip against the moving legs, coat and muzzle.
+  Watch the free end on the long strides and the span under the jaw on the way home.
+  A fixed length and a knot at the ring can still put the rope through a knee or cheek.
+  Sample every vertex near the ring. Coarser sampling missed the closest part of the jaw.
 - `freightShaft.ts` in the studio checks the actual shaft ends, tug skin and moving flank.
   At 355–360 seconds, the inside shoulder passes the flared tip just as the outside hip
   swings towards the opposite pivot. The provision team needs its own 350 mm fit at the

@@ -6,6 +6,7 @@ import { CART_TUGS as TUGS } from '../../src/world/castle/freightStrap';
 import type { HandJoints } from '../../src/entities/models/hands';
 import type { Body } from '../../src/world/castle/folk';
 import { CART } from '../../src/world/castle/freightCart';
+import { leadClearance } from './freightLead';
 
 const mm = (n: number) => (1000 * n).toFixed(2);
 const V = () => new Vec3();
@@ -84,6 +85,7 @@ export function harness(root: Node, bed: Node, donkey: Donkey, driver: Body) {
   const tug = [-1, 1].map(s => surface(donkey, 'leather', new Vec3(TUGS.x, TUGS.y + 0.034, TUGS.z + 0.021 * s)));
   const tips = [-1, 1].map(s => surface(donkey, 'horn', new Vec3(0.15 * s, 1.56, 0.65)));
   const clearance = brushClearance(donkey, bed);
+  const lead = leadClearance(donkey, driver, rope, end, grip);
   let parted = 0, detached = 0, lift = 0, padsOff = 0, ear = Infinity, brush = Infinity;
   let brushAt = 0;
   const a = V(), b = V(), v = V();
@@ -113,6 +115,7 @@ export function harness(root: Node, bed: Node, donkey: Donkey, driver: Body) {
   const free = [end];
   return {
     step(t: number) {
+      lead.step(t);
       top(saddle());
       bottom(tug[0]().lerp(tug[1](), 0.5));
       detached = Math.max(detached, nose().distanceTo(knot.getWorldPosition(b)));
@@ -134,6 +137,7 @@ export function harness(root: Node, bed: Node, donkey: Donkey, driver: Body) {
       }
     },
     report(measured: string[], faults: string[]) {
+      lead.report(measured, faults);
       measured.push(`Keeper stretch ${mm(lift)} mm, joins ${mm(parted)}, pins ${mm(detached)}, pads ${mm(padsOff)}`);
       measured.push(`Ear to lead centres ${mm(ear)} mm, tail to cart ${mm(brush)} mm at ${brushAt.toFixed(2)}`);
       if (!(upper.length === 4 && lower.length === 4 && rope.length === 8

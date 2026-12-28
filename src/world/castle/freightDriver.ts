@@ -41,7 +41,11 @@ function leadSag(from: Vec3, to: Vec3, links: number) {
   const more = span - 0.625;
   const length = 0.665 + (more + Math.hypot(more, 0.07)) / 2;
   const horizontal = (dx * dx + dz * dz) / (links * links);
-  let lo = 0, hi = length / 2;
+  // Let the first span fall clear of the chin ring before the line climbs
+  // to his fist. Leave a hand's width behind his grip even on a tight turn.
+  const fall = 0.95 * Math.hypot(dx, dz);
+  const drop = (dy + fall) / (4 * (1 - 1 / links));
+  let lo = 0, hi = Math.max(length / 2, drop);
   for (let i = 0; i < 11; i++) {
     const sag = (lo + hi) / 2;
     let arc = 0;
@@ -49,7 +53,7 @@ function leadSag(from: Vec3, to: Vec3, links: number) {
       const rise = (dy - 4 * sag * (1 - (2 * k + 1) / links)) / links;
       arc += Math.sqrt(horizontal + rise * rise);
     }
-    if (arc < length) lo = sag;
+    if (arc < length || (sag < drop && arc < 1.01)) lo = sag;
     else hi = sag;
   }
   return (lo + hi) / 2;
@@ -195,7 +199,12 @@ export function freightDriver(root: Node, m: CastleMats, donkey: Donkey, body: B
     const speed = Math.hypot(velocity.x, velocity.z);
     const look = inspect ? donkey.bone('head').getWorldPosition(eye) : null;
     if (busy) donkey.bone('body').localToWorld(eye.set(0.31, 0.12, 0.12));
-    left.set(-0.02 + 0.202 * stop + 0.27 * reverse, 1.056 + 0.045 * stop, 0.3 - 0.065 * reverse);
+    // Keep the free end ahead of the swinging knee. Take the line towards
+    // the donkey on the outside of a turn so it clears the drover's coat.
+    const forward = 1 - stop - reverse;
+    const turn = ease(p.curve * 1.35);
+    left.set(-0.02 + 0.202 * stop + 0.27 * reverse - 0.181 * turn,
+      1.056 + 0.045 * stop + 0.135 * forward, 0.3 - 0.065 * reverse + 0.108 * forward - 0.07 * turn);
     right.set(-0.264, 0.916 + Math.sin(t * 2.1) * 0.009, 0.019 + 0.045 * Math.sin(t * 4.6) * speed);
     body.pose(dt, t, { speed, goal: speed ? velocity : null, left, right, look, gripped: true,
       lean: 0.044 + busy * 0.094, turn: -0.078 * (1 - stop), glance: 0.085 * Math.sin(t * 0.7) });
