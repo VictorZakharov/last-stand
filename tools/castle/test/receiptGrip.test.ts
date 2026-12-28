@@ -94,9 +94,12 @@ test('the merchant and clerk can support the sheet with both finger pads and thu
           }
         }
       }
-      if (!count || gap > 0.003 || bend > 45) faults.push(`${role} pad ${gap.toFixed(4)} at ${when}, wrist ${bend.toFixed(1)}° at ${peak}`);
+      if (!count || gap > 0.003 || bend > 45) {
+        faults.push(`${role} pad ${gap.toFixed(4)} at ${when}, wrist ${bend.toFixed(1)}° at ${peak}`);
+      }
       if (twist > 30) faults.push(`${role} rotated ${twist.toFixed(1)}° at ${fast}`);
-      ctx.diagnostic(`${role} pad ${(gap * 1000).toFixed(2)} mm, wrist ${bend.toFixed(1)}°, turn ${twist.toFixed(1)}° at ${fast.toFixed(2)}`);
+      ctx.diagnostic(`${role} pad ${(gap * 1000).toFixed(2)} mm, wrist ${bend.toFixed(1)}°, `
+        + `turn ${twist.toFixed(1)}° at ${fast.toFixed(2)}`);
     }
     assert.ok(oldTurn > 90, `Missed the old wrist flip at release: ${oldTurn.toFixed(1)}°`);
     assert.deepEqual(faults, []);
