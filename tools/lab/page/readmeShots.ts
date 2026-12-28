@@ -16,7 +16,7 @@ import { CAMPFIRE, START_SPOTS, VILLAGE_OBJECTS } from '../../../src/data/villag
 import { Player } from '../../../src/entities/player';
 import { holdHour } from '../../../src/game/clock';
 import { gainLoot } from '../../../src/game/run';
-import { makeItem } from '../../../src/loot/items';
+import { isTwoHanded, makeItem } from '../../../src/loot/items';
 import { role } from '../../../src/net/role';
 import { session } from '../../../src/net/session';
 import type { Item, RarityId, Slot } from '../../../src/types';
@@ -102,12 +102,14 @@ export async function standInVillage(
   await lab.step(SETTLE);
 }
 
-/** A full set of `cls`'s gear of `rarity`, by slot. */
+/** A full set of `cls`'s gear of `rarity`, by slot: no off-hand beside a two-handed weapon, as the game has it. */
 function gearOf(cls: string, rarity: RarityId): Partial<Record<Slot, Item>> {
   const def = CLASSES[cls];
   const slots = SLOTS.filter((slot) => !def.excludeSlots?.includes(slot));
   const items = slots.map((slot) => [slot, makeItem({ slot, rarity, ilvl: ITEM_LEVEL, cls: def })]);
-  return Object.fromEntries(items);
+  const gear: Partial<Record<Slot, Item>> = Object.fromEntries(items);
+  if (isTwoHanded(gear.weapon, def)) delete gear.offhand;
+  return gear;
 }
 
 /** The party's partners built as a room builds them, each in a slot, tag and colour of its own. */
