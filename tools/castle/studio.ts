@@ -409,17 +409,24 @@ function viewOf(name: string): View {
   }
   if (!INSIDE && name === 'loadrun') {
     const { time } = supplyRound(hourNow());
-    const { x, z } = room.group.getObjectByName('provision ' + loadAt(time))!.position;
+    const load = loadAt(time);
+    const { x, z } = room.group.getObjectByName('provision ' + load)!.position;
     const turn = easeIn(x, -20.9, -19.3);
     const rolls = easeIn(z, -25.54, -28.9);
     const landing = easeIn(z, -30.28, -33.15);
     const bar = easeIn(z, -27.3, -29.4) * easeIn(z, -31.28, -30.16);
-    const swing = -0.55 + 0.51 * turn - 0.86 * rolls + 0.83 * landing;
-    const distance = 3.35 + 0.5 * rolls - 0.96 * landing;
+    // A lone bearer stands directly behind the load. Stay above his far
+    // shoulder at the scale, clear of the raised bar in front of the clerk.
+    const single = load === 'chest' ? 0 : 1;
+    const swing = -0.55 + 0.51 * turn - 0.86 * rolls + (0.83 - 0.43 * single) * landing
+      - single * (0.38 + 0.28 * turn) * (1 - rolls);
+    const distance = 3.35 + 0.5 * rolls - (0.96 + 0.48 * single) * landing;
     return {
-      from: [x + Math.sin(swing) * distance, 3.21 + 1.53 * turn - 0.76 * rolls - 0.94 * landing + 0.73 * bar,
+      from: [x + Math.sin(swing) * distance,
+        3.21 + 1.53 * turn - 0.76 * rolls + (1.37 * single - 0.94) * landing + 0.73 * bar
+          + single * (1 - rolls) * (1 - turn) * 0.57,
         z + Math.cos(swing) * distance],
-      to: [x, 2.1 + 0.08 * rolls, z], fov: 43,
+      to: [x, 2.1 + 0.08 * rolls, z], fov: 43 + 14 * single * landing,
     };
   }
   if (name === 'watertrip' && !INSIDE) {
