@@ -19,7 +19,7 @@ import { keepCut } from './keepCut';
 import { keepRoof } from './keepRoof';
 import type { CastleMats } from './mats';
 import { boxed, cuttable, kept, meetBox, meetDrum, ringWall, rounded, slabbed, type Cut, type Raising } from './raising';
-import { openedAtHatch } from './roofHatch';
+import { topMoved } from './roofHatch';
 import { meetRoof, roofWalk } from './roofWalk';
 import { spout } from './spout';
 import { archLine, moulded } from './stonework';
@@ -194,15 +194,15 @@ function backStair(raising: Raising, up: Node): void {
   for (const side of [-1, 1]) board(door, 0.28, spring, 0.2, side * (wide + 0.12), 0, 0.03, mats.trim, { ease: 0.025, texel: TEXEL });
 }
 
-/** how much is left of the keep's slates, and of the pale stone among them, as they're seen through alone (cutaway.ts): in the sun
- *  the stacks stood near solid over the loft at the slates' own */
-const LEFT = { slates: 0.65, stacks: 0.18 };
+/** how much is left of the keep's slates, and of the pale stone among them, as they're seen through alone (cutaway.ts): the rafters
+ *  under them and the stacks' feet stay (keepRoof.ts), or what was left read as a deck with crates on it */
+const LEFT = { slates: 0.4, stacks: 0 };
 
 /** Something of the keep's that stands over its roof's walk: a part of its own, left out while it hides whoever is up there, and
  *  with the keep. */
-function risen(raising: Raising, keep: Node, name: string, outline: Cut['outline'], high: number, left?: number): Node {
+function risen(raising: Raising, keep: Node, name: string, outline: Cut['outline'], high: number, { left, goes }: Pick<Cut, 'left' | 'goes'> = {}): Node {
   const node = cuttable(raising, name, KEEP_AT, outline, KEEP_ROOF + high);
-  Object.assign(raising.cuts[raising.cuts.length - 1], { on: keep, left });
+  Object.assign(raising.cuts[raising.cuts.length - 1], { on: keep, left, goes });
   return framed(node, 0, COURT, 0);
 }
 
@@ -272,12 +272,15 @@ export function* keepOutside(raising: Raising, glass: LitMaterial, obstacles: Ob
   // Leave room behind the arch for the open leaves and a spearman. The keep's
   // playable interior remains a separate place, reached at the usual threshold.
   const { half, height, depth } = FRONT.passage;
-  openedAtHatch(block(up, HALF * 2, HIGH - FOOT, DEEP * 2 - depth, 0, FOOT, -depth / 2, mats.keep));
+  // (its walk, and all that lies or stands on it, goes when the keep does, never by itself: a ghost of its paving lay over the
+  //  yard's grass as more paving, where the walls, their parapet and the towers alone say what it is)
+  const walk = framed(risen(raising, cut, 'castle keep walk', boxed(-0.1, 0.1, -0.1, 0.1), -1000, { goes: true }), 0, HIGH, 0);
+  topMoved(block(up, HALF * 2, HIGH - FOOT, DEEP * 2 - depth, 0, FOOT, -depth / 2, mats.keep), walk, HIGH);
   const middle = DEEP - depth / 2;
   for (const side of [-1, 1]) {
     block(up, HALF - half, height, depth, side * (HALF + half) / 2, FOOT, middle, mats.keep);
   }
-  block(up, HALF * 2, HIGH - FOOT - height, depth, 0, FOOT + height, middle, mats.keep);
+  topMoved(block(up, HALF * 2, HIGH - FOOT - height, depth, 0, FOOT + height, middle, mats.keep), walk, HIGH);
   board(up, half * 2, 0.04, depth + 0.04, 0, FOOT - 0.04, middle + 0.02, mats.flags, { ease: 0.006, texel: TEXEL });
   // The door into the hall at the far end of the passage.
   const hall = framed(up, 0, FOOT, DEEP - depth);
@@ -306,7 +309,7 @@ export function* keepOutside(raising: Raising, glass: LitMaterial, obstacles: Ob
     }
     yield;
   }
-  openedAtHatch(block(up, HALF * 2 + 0.74, 0.46, DEEP * 2 + 0.74, 0, HIGH - 0.462, 0, mats.keep));
+  topMoved(block(up, HALF * 2 + 0.74, 0.46, DEEP * 2 + 0.74, 0, HIGH - 0.462, 0, mats.keep), walk, HIGH);
   // --- the front's middle: a gable between two turrets, over the walk ---
   const middleWide = MIDDLE.turret + 1.1;
   const gable = framed(risen(raising, cut, 'castle keep gable', boxed(-middleWide, middleWide, DEEP - 0.9, DEEP + 1.1), 5.5), 0, 0, DEEP);
@@ -319,12 +322,11 @@ export function* keepOutside(raising: Raising, glass: LitMaterial, obstacles: Ob
   yield;
   for (const sx of [-1, 1] as const) for (const sz of [-1, 1] as const) turret(raising, cut, up, foot, sx, sz);
   yield;
-  const walk = framed(up, 0, HIGH, 0);
   const [slates, stacks] = (['slates', 'stacks'] as const).map((part) =>
-    framed(risen(raising, cut, `castle keep ${part}`, boxed(-13.1, 13.1, -6.4, 10.8), 9.5, LEFT[part]), 0, HIGH, 0));
+    framed(risen(raising, cut, `castle keep ${part}`, boxed(-13.1, 13.1, -6.4, 10.8), 9.5, { left: LEFT[part], goes: true }), 0, HIGH, 0));
   keepRoof(walk, slates, stacks, mats, glass);
   yield;
-  roofWalk(raising, walk, slates, obstacles);
+  roofWalk(raising, walk, stacks, obstacles);
   meetRoof(raising);
   // --- what's met of it, on the ground and from the walls: its walls, the door shut in its portal, the portal's piers ---
   meetBox(raising, KEEP_AT, 'castle keep', { x: [-HALF - 0.36, HALF + 0.36], y: [0, top + 1.2], z: [-DEEP - 0.36, DEEP + 0.02] }, { aloft: false });

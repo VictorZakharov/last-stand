@@ -17,7 +17,7 @@ import { foldShade, inFolds, shadedIn } from './drapery';
 import { chair, chest, press, roundTable, settle, stool, table } from './furniture';
 import { tapestry } from './hangings';
 import { breast, fireplace } from './keepFire';
-import { board, fine, framed, turned } from './joinery';
+import { board, fine, framed, frieze, turned } from './joinery';
 import type { FloorShell } from './keep';
 import { add, pole, type Yard } from './kit';
 import type { CastleMats } from './mats';
@@ -121,6 +121,11 @@ export function wardrobeRoom(yard: Yard, shell: FloorShell): void {
   const { mats } = yard;
   const { west, east, north, south } = HIGH_ROOMS.wardrobe;
   for (const x of [0.8, 2.8, 4.8]) stood(yard, 'her presses', x, north, SOUTH, (node) => press(node, mats, 1.85, 2.4));
+  // (the gaps between them filled, or a strip of lit wall stood up in each)
+  for (const x of [1.8, 3.8]) stood(yard, "the presses' pilaster", x, north, SOUTH, (node) => {
+    board(node, 0.26, 2.33, 0.42, 0, 0, 0.21, mats.timber);
+    frieze(node, mats, 'vine', 1.5, 0.1, 0, 1.25, 0.42).rotation.z = Math.PI / 2;
+  });
   passed(yard, 'the long carpet', 2.85, 8.2, 0, (node) => rug(node, mats, 0, 0, 4.6, 2.3, 'indigo'));
   // --- her parade harness and what she wore to the hall, on their stands ---
   stood(yard, 'her parade harness', east - 0.62, 5.35, WEST + 0.25, (node) => paradeHarness(node, mats), { one: true });
@@ -145,7 +150,7 @@ export function wardrobeRoom(yard: Yard, shell: FloorShell): void {
   hungOn(shell.inner.between, 'her cloaks', west, 10.35, EAST, 0, mats, (node) => cloakPegs(node, mats, 1.8, 1.92, [mats.blue, mats.crimson, null, mats.leather]));
   stood(yard, 'her saddle chest', west + 0.45, 10.4, EAST, (node) => chest(node, mats, 0, 0, 1.2));
   stood(yard, 'the hat shelf', east, 10.6, WEST, (node) => rack(node, mats, 1.7, 0.44, [0.12, 0.62, 1.12, 1.62], (y, shelf) => {
-    if (shelf === 0) for (const x of [-0.5, 0.02, 0.52]) boots(node, { ...mats }, x, 0.22, 0.3);
+    if (shelf === 0) for (const x of [-0.5, 0.02, 0.52]) boots(framed(node, 0, y, 0), mats, x, 0.2, 0.3);
     else if (shelf === 3) for (const [k, x] of [-0.48, 0.05, 0.54].entries()) hat(framed(node, x, 0, 0.24), mats, [mats.blue, mats.madder, mats.leather][k], y);
     else for (let k = 0; k < 3; k++) foldedUp(node, mats, (['blue', 'linen', 'red'] as const)[(k + shelf) % 3], 0.4, 0.32, 0.13, 3, (k - 1) * 0.52, y, 0.23, 0);
   }));
@@ -244,7 +249,7 @@ export function bathRoom(yard: Yard, shell: FloorShell): void {
       board(node, 0.05, 0.05, 0.42, side * 0.52, 0, 0, mats.timber);
     }
     pole(node, V(-0.55, 0.96, 0), V(0.55, 0.96, 0), 0.018, mats.timber, 8);
-    overARail(node, mats.woollen, 0.96, 0, 0.02, { wide: 0.8, front: 0.66, back: 0.5, folds: 4, deep: 0.034, seed: 9, patch: HUNG_LINEN });
+    overARail(node, mats.hungLinen, 0.96, 0, 0.02, { wide: 0.8, front: 0.66, back: 0.5, folds: 4, deep: 0.05, limp: 0.04, seed: 9, shaded: true, patch: HUNG_LINEN });
   });
   stood(yard, 'the towels', west, 9.75, EAST, (node) => rack(node, mats, 1.7, 0.44, [0.3, 0.8, 1.3], (y, shelf) => {
     for (let k = 0; k < 3; k++) foldedUp(node, mats, 'linen', 0.42, 0.32, 0.16 + ((k + shelf) % 2) * 0.06, 4, (k - 1) * 0.5, y, 0.23, 0);

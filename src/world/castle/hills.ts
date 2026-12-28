@@ -59,9 +59,15 @@ function slope(ridge: Ridge): Geometry {
       const high = row === ROWS ? rise(ridge, 1, way) * 0.7 : rise(ridge, share, way);
       const at = new Vec3(LAND.x + Math.sin(way) * out, high, LAND.z + Math.cos(way) * out);
       const bare = Math.min(1, Math.max(0, (high / ridge.high - 0.62) * 3 + (valueNoise3(at.x * 0.12, high * 0.2, at.z * 0.12, ridge.seed + 8) - 0.5) * 2));
-      const field = 0.82 + 0.4 * valueNoise3(at.x * 0.05, 2.5, at.z * 0.05, ridge.seed + 9);
-      tone.copy(meadow).multiplyScalar(field).lerp(rock, bare).lerp(woods, wooded(ridge, share, way) * (1 - bare * 0.7));
-      tone.multiplyScalar((0.86 + 0.28 * valueNoise3(at.x * 0.3, 1.1, at.z * 0.3, ridge.seed + 10)) * Math.min(1.3, Math.max(0.5, 1 - 0.34 * hollow(share, way))));
+      const field = 0.84 + 0.26 * valueNoise3(at.x * 0.05, 2.5, at.z * 0.05, ridge.seed + 9);
+      const grown = wooded(ridge, share, way) * (1 - bare * 0.7);
+      // (the crowns of a wood, a crag's ledges: smooth, the ridges were folds of satin)
+      const crowns = valueNoise3(at.x * 0.8, high * 0.8, at.z * 0.8, ridge.seed + 11) - 0.45;
+      const broken = grown + bare * 0.8;
+      if (row && row < ROWS) at.y += crowns * broken * 3.4 * (ridge.crest / 132);
+      tone.copy(meadow).multiplyScalar(field).lerp(rock, bare).lerp(woods, grown);
+      tone.multiplyScalar((0.86 + 0.28 * valueNoise3(at.x * 0.3, 1.1, at.z * 0.3, ridge.seed + 10)) * (1 + crowns * broken * 1.1)
+        * Math.min(1.12, Math.max(0.5, 1 - 0.34 * hollow(share, way))));
       tints.push(tone.r, tone.g, tone.b);
       return laid.corner(at, new Vec3(0, 1, 0), 0, 0);
     });
@@ -74,8 +80,8 @@ function slope(ridge: Ridge): Geometry {
   return made;
 }
 
-/** The firs standing in a ridge's woods, in stands of two to seven: one alone on the crest stood up out of the haze like a
- *  spike, and all in threes they read as one stamp. Each is dark at its foot and pale at its tip, paler to the sun: through
+/** The firs standing in a ridge's woods, in stands of five to thirteen, their feet in the crowns round them: one alone on the
+ *  crest stood up out of the haze like a spike, a few apart hung over the hill, and all in threes they read as one stamp. Each is dark at its foot and pale at its tip, paler to the sun: through
  *  the haze its faces' own light is lost, and it was a flat shape on the hill. */
 function firs(ridge: Ridge): Geometry {
   const rng = mulberry(ridge.seed);
@@ -85,11 +91,11 @@ function firs(ridge: Ridge): Geometry {
     const [way, share] = [rng() * TAU, 0.12 + 0.88 * Math.sqrt(rng())];
     if (wooded(ridge, share, way) < 0.7) continue;
     const out = ridge.foot + (ridge.crest - ridge.foot) * share;
-    const [count, wide] = [2 + Math.floor(rng() * 6), 1.6 + rng() * 3.4];
+    const [count, wide] = [5 + Math.floor(rng() * 9), 1.1 + rng() * 1.3];
     for (let nth = 0; nth < count; nth++) {
-      const high = (0.8 + rng() * rng() * 2) * (ridge.crest / 100);
+      const high = (1.5 + rng() * rng() * 2.4) * (ridge.crest / 100);
       const round = way + (((nth + rng() * 0.8) / count - 0.5) * wide * count * 0.5) / out;
-      const up = Math.min(1, Math.max(0.04, share + ((rng() - 0.5) * wide * 1.6) / (ridge.crest - ridge.foot)));
+      const up = Math.min(1, Math.max(0.04, share + ((rng() - 0.5) * wide * 4) / (ridge.crest - ridge.foot)));
       const far = ridge.foot + (ridge.crest - ridge.foot) * up;
       const tree = shapes.cone(high * (0.2 + rng() * 0.08), high, 5, 1, true).toNonIndexed();
       const { position, normal } = tree.attributes;
@@ -100,7 +106,7 @@ function firs(ridge: Ridge): Geometry {
         return [tone.r, tone.g, tone.b];
       });
       tree.setAttribute('color', new Attribute(new Float32Array(tones.flat()), 3));
-      tree.translate(LAND.x + Math.sin(round) * far, rise(ridge, up, round) + high * 0.42, LAND.z + Math.cos(round) * far);
+      tree.translate(LAND.x + Math.sin(round) * far, rise(ridge, up, round) + high * 0.36, LAND.z + Math.cos(round) * far);
       trees.push(tree);
     }
   }

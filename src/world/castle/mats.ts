@@ -69,6 +69,7 @@ export const DYES = { blue: LIVERY, canvas: 0xd9cba8, leather: 0x6e4a30, madder:
  *  it's pitted, and by a fire's light a column of it looked holed. */
 export function castleMats(inside = false) {
   let windows: LitMaterial | undefined;
+  let hungOut: LitMaterial | undefined;
   let stallSigns: LitMaterial | undefined;
   // (close-grained cabinet wood: in the wood map's hard latewood lines every board was striped like corduroy)
   const cabinet = { ...pbrMaterialMaps(turnery(), [2, 0.8], 0.8), roughness: 0.95, userData: { grained: true } };
@@ -91,6 +92,8 @@ export function castleMats(inside = false) {
     get painted() { return sheetMat(PAPER_SHEET, { rough: 0.75 }); },
     /** the beds' blankets and the linen (`woollens.ts`) */
     get woollen() { return sheetMat(WOOLLEN_SHEET, { rough: 1, back: true }); },
+    /** the same sheet's linen hung out, its folds' shade in its vertices */
+    get hungLinen() { return hungOut ??= free(new LitMaterial({ map: sheetTexture(WOOLLEN_SHEET), roughness: 1, side: DoubleSide, vertexColors: true })); },
     /** two woven landscapes, a written page, two charts and two carpets */
     get pass() { return surfaceMat('pass'); },
     /** the Marshal's stag (`workedStag.ts`) */
@@ -99,8 +102,8 @@ export function castleMats(inside = false) {
     get chart() { return surfaceMat('chart'); },
     get carpet() { return surfaceMat('rug'); },
     get wine() { return surfaceMat('wine'); },
-    wall: new LitMaterial({ ...courses(1), color: 0xb0aa9e }),
-    keep: new LitMaterial({ ...courses(1.1), color: 0xc6bba7 }),
+    wall: new LitMaterial({ ...courses(1), color: 0xb0aa9e, userData: { bulk: true } }),
+    keep: new LitMaterial({ ...courses(1.1), color: 0xc6bba7, userData: { bulk: true } }),
     trim: new LitMaterial({ ...pbrMaterialMaps(limestone(11), 1, inside ? 0.6 : 1), color: toned('limestone', inside ? 0xb3a78f : 0xaaa08c) }),
     /** the trim's stone darkening as it's cut in, by its vertices */
     recess: new LitMaterial({ ...pbrMaterialMaps(limestone(11), 1, 1), color: toned('limestone', 0xaaa08c), vertexColors: true }),
@@ -110,7 +113,7 @@ export function castleMats(inside = false) {
     fluted: new LitMaterial({ map: marbleMap(), color: 0xd4c6ac, roughness: 0.5, vertexColors: true }),
     /** blue marble, set in a floor of the pale */
     bluestone: new LitMaterial({ map: marbleMap(), color: 0x2c4877, roughness: 0.55 }),
-    slate: new LitMaterial({ ...pbrMaterialMaps(slate(33, 2, 2), 1, 1.3), color: toned('slate', 0x474e5b) }),
+    slate: new LitMaterial({ ...pbrMaterialMaps(slate(33, 2, 2), 1, 1.3), color: toned('slate', 0x474e5b), userData: { bulk: true } }),
     cobbles: new LitMaterial({ ...pbrMaterialMaps(cobblestone(), 1, 2), color: toned('cobbles', 0x857d72), vertexColors: true }),
     earth: new LitMaterial({ ...trodden, map: quietEarth(trodden.map), color: toned('soil', 0x7f6a4c) }),
     /** the ward's own earth, tinted by what happens on it, and what's dropped on it (`earthworks.ts`); standing water */
@@ -150,7 +153,8 @@ export function castleMats(inside = false) {
     folds: free(new LitMaterial({ ...pbrMaterialMaps(cloth(), 2, 0.8), color: 0xffffff, vertexColors: true })),
     /** a looking glass: its own pale depth, a sheen across it, in its vertices (`comforts.ts` `mirror`) */
     glass: free(new LitMaterial({ color: 0xffffff, roughness: 0.4, vertexColors: true })),
-    boards: free(new LitMaterial({ ...pbrMaterialMaps(boards(), 1, 0.8), color: toned('boards', 0x7d6040) })),
+    /** what slates are nailed to; no ghost of a roof shows it (cutaway.ts) */
+    boards: free(new LitMaterial({ ...pbrMaterialMaps(boards(), 1, 0.8), color: toned('boards', 0x7d6040), userData: { under: true } })),
     /** a ceiling's boards, as the floors' are: in the plank map's broad grain they read as corrugated iron */
     ceiling: new LitMaterial({ ...planked, map: quietBoards(planked.map), color: toned('floorboards', 0x6f5136), roughness: 1 }),
     bark: free(new LitMaterial({ ...pbrMaterialMaps(bark(), [1, 1], 1), color: new Color(1.9, 1.75, 1.6), roughness: 1 })),

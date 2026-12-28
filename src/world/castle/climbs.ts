@@ -3,7 +3,7 @@
 import {
   byWall, FLIGHT, FLIGHTS, flightLong, SPIRALS, spiralHeight, STEP, TURRET, WALLS, type Flight, type Frame, type Spiral,
 } from '../../data/castlePlan';
-import { Node, Vec3, type Geometry } from '../../engine/api/index.ts';
+import { Attribute, Node, Vec3, type Geometry } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import type { Obstacle } from '../../types';
 import { TAU } from '../../util';
@@ -28,9 +28,20 @@ const MET = 14;
  *  he's on the stair and seen from outside himself. */
 export interface Winding { spiral: Spiral; upper: Node; shell: Node; open: boolean }
 
-/** One step of a spiral, a wedge from the newel to the shell, its top at y. */
-function wedge(from: number, to: number, y: number, thick: number): Geometry {
-  return ringWall(TURRET.newel - 0.03, TURRET.room + 0.04, y - thick, y, from, to);
+/** One step of a spiral, a wedge from the newel to the shell, its top at y: `light` of its stone's colour, darker under the next one's
+ *  riser and down its faces. In one tone the flight was a pale dish from above, with him stood on a sundial. */
+function wedge(from: number, to: number, y: number, thick: number, light: number): Geometry {
+  const made = ringWall(TURRET.newel - 0.03, TURRET.room + 0.04, y - thick, y, from, to);
+  const { position, normal } = made.attributes;
+  const colours = new Float32Array(position.count * 3);
+  for (let k = 0; k < position.count; k++) {
+    const way = Math.atan2(position.getX(k), position.getZ(k));
+    const on = ((way - from) % TAU + TAU) % TAU / (to - from);
+    const shade = normal.getY(k) > 0.9 ? 1 - 0.5 * Math.min(1, Math.max(0, on)) ** 2 : 0.5;
+    colours.fill(light * shade, k * 3, k * 3 + 3);
+  }
+  made.setAttribute('color', new Attribute(colours, 3));
+  return made;
 }
 
 /** A door's case in the drum's face at `way` round, its sill at y. */
@@ -102,9 +113,12 @@ function winding(raising: Raising, spiral: Spiral, obstacles: Obstacle[]): Windi
   for (let k = 0; k < steps - 1; k++) {
     const [from, to] = [landing + k * going, landing + (k + 1) * going];
     const y = foot + STEP.rise * (k + 1);
-    put(k < parted ? base : upper, wedge(from - 0.05, to, y + (k % 2) * 0.001, Math.min(STEP.rise + 0.09, y)), mats.trim, 0, 0, 0);
+    // (the first turn solid to the ground: from above, the yard's grass showed under it)
+    put(k < parted ? base : upper, wedge(from - 0.05, to, y + (k % 2) * 0.001, k < parted ? y : Math.min(STEP.rise + 0.09, y), 0.72 + 0.4 * (k / steps) + (k % 2) * 0.06),
+      mats.recess, 0, 0, 0);
   }
-  put(upper, wedge(HEAD - landing, HEAD + landing, walk + 0.002, 0.24), mats.trim, 0, 0, 0);
+  put(base, wedge(-landing, landing, foot + 0.012, 0.012, 0.62), mats.recess, 0, 0, 0);
+  put(upper, wedge(HEAD - landing, HEAD + landing, walk + 0.002, 0.24, 1.1), mats.recess, 0, 0, 0);
   // (a rope down the shell for the hand, seen through with it: left by itself, it hung in the air across whoever climbed)
   {
     const [from, to] = [0.5, HEAD - landing];

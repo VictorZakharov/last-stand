@@ -140,15 +140,16 @@ function fringe(node: Node, mats: CastleMats, wide: number, long: number, rng: (
       k * 0.01 + at.x, k * 0.08));
     ends.triangle(corners[0], corners[1], corners[2], out);
   };
-  for (let k = 0; k < wide / 0.028; k++) {
+  // (each no wider than a reed: at two centimetres they were shards stuck in the eave)
+  for (let k = 0; k < wide / 0.018; k++) {
     const x = (rng() - 0.5) * wide;
-    const high = rng() * REED.thick * 1.05, far = 0.05 + rng() ** 2 * 0.13;
-    straw(V(x, high, long - 0.02), V(x + (rng() - 0.5) * 0.06, high - 0.03 - far * 0.75, long + far), V(0.006 + rng() * 0.006, 0, 0), V(0, 0.3, 1));
+    const high = rng() * REED.thick * 1.05, far = 0.03 + rng() ** 2 * 0.1;
+    straw(V(x, high, long - 0.02), V(x + (rng() - 0.5) * 0.06, high - 0.03 - far * 0.75, long + far), V(0.0022 + rng() * 0.0022, 0, 0), V(0, 0.3, 1));
   }
   for (const side of [-1, 1]) {
     for (let k = 0; k < long / 0.05; k++) {
       const z = rng() * long, high = REED.thick * (0.35 + rng() * 0.75), far = 0.03 + rng() ** 2 * 0.09;
-      straw(V((side * wide) / 2 - side * 0.02, high, z), V((side * wide) / 2 + side * far, high - far * 0.5, z + 0.05 + rng() * 0.07), V(0, 0, 0.008), V(side, 0.4, 0));
+      straw(V((side * wide) / 2 - side * 0.02, high, z), V((side * wide) / 2 + side * far, high - far * 0.5, z + 0.05 + rng() * 0.07), V(0, 0, 0.0035), V(side, 0.4, 0));
     }
   }
   ends.build(node, mats, false);

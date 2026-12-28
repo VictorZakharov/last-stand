@@ -383,6 +383,7 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
       // (near him the camera keeps clear of the walls by itself)
       if (close) cutting.whole(ward.windings.filter(({ open }) => open).map(({ shell }) => shell));
       else cutting.look(eye, him);
+      life.showGuards(!close && himAt().y < KEEP_ROOF - 1);
       showUpper(close || standsAloft() || !cutting.now().length);
     },
     camera: wall,

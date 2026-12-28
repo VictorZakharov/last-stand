@@ -6,7 +6,7 @@ import type { SeeThrough } from '../../core/seeThroughMarks';
 
 /** how much of it is left at its faintest, about him, and at its strongest, away from him; and how far from him (m) the one
  *  begins to turn into the other, and has */
-const OPENED = { about: 0.08, away: 0.6, from: 3, to: 10 };
+const OPENED = { about: 0.015, away: 0.34, from: 7, to: 17 };
 
 /** The share the engine thins a kind like this by for `left` of it to be left: it takes the nearest layer for three, each
  *  thinned by its cube (Bulwark's `see_kept`). */

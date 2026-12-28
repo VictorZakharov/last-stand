@@ -32,18 +32,20 @@ function gable(node: Node, mats: CastleMats, side: number): void {
   turned(wall, 'finial', 0.2, 0.7, 0, eaves + rise + 0.6, -0.02, mats.trim, 10);
 }
 
-/** A dormer in the front slope at x: its cheeks, its small gable slated, a leaded light in its face. */
+/** A dormer in the front slope at x: its cheeks hung in slate, its small gable slated, a leaded light in its face. */
 function dormer(node: Node, mats: CastleMats, x: number, glass: LitMaterial): void {
   const { deep, eaves, rise } = SLATED;
   const one = framed(node, x, eaves, deep - 1.5);
   const back = (y: number): number => (y / rise) * deep;
   block(one, 1.9, 2.0, 0.24, 0, 0.4, 0, mats.keep);
-  for (const side of [-1, 1]) block(one, 0.16, 1.985, back(2.4) - 0.6, side * 0.866, 0.405, -(back(2.4) - 0.6) / 2, mats.planks);
+  for (const side of [-1, 1]) block(one, 0.16, 1.985, back(2.4) - 0.6, side * 0.866, 0.405, -(back(2.4) - 0.6) / 2, mats.slate);
   leadedWindow(framed(one, 0, 0, 0.12), mats, 0, 1.52, 0.34, 0.74, glass, 8);
   // (dressed down over the slates before it, and up its foot)
   const apron = framed(one, 0, (rise * (1.5 - 0.13)) / deep + 0.1, 0.13);
   apron.rotation.x = Math.atan2(rise, deep);
   board(apron, 2.06, 0.022, 0.34, 0, 0.055, 0.17, mats.lead, { ease: 0.006 });
+  // (its sheets' rolled seams: whole, it was a grey plank)
+  for (const seam of [-0.68, 0, 0.68]) fine(board(apron, 0.035, 0.022, 0.335, seam, 0.076, 0.17, mats.lead, { ease: 0.01 }));
   board(one, 1.98, 0.2, 0.02, 0, (rise * 1.5) / deep, 0.128, mats.lead, { ease: 0.005 });
   const long = 3.4;
   for (const side of [-1, 1]) {
@@ -61,10 +63,15 @@ function dormer(node: Node, mats: CastleMats, x: number, glass: LitMaterial): vo
   turned(one, 'finial', 0.09, 0.4, 0, 3.28, 0.2, mats.iron, 8);
 }
 
-/** A stack of chimneys at (x, z), its pots a row. */
-function stack(node: Node, mats: CastleMats, x: number, z: number, high: number, pots: number): void {
+/** how high a stack's foot is, which stays as the rest of it is seen through (m) */
+const STUB = 2.3;
+/** A stack of chimneys at (x, z), its pots a row; its foot under `foot`, dark in its flues where it's cut. */
+function stack(node: Node, foot: Node, mats: CastleMats, x: number, z: number, high: number, pots: number): void {
   const one = framed(node, x, 0, z);
   const wide = pots * 0.62 + 0.3;
+  const stub = framed(foot, x, 0, z);
+  block(stub, wide - 0.02, STUB, 0.98, 0, 0, 0, mats.wall);
+  for (let k = 0; k < pots; k++) board(stub, 0.36, 0.012, 0.5, (k - (pots - 1) / 2) * 0.62, STUB, 0, mats.dark, { ease: 0 });
   block(one, wide, high, 1.0, 0, 0, 0, mats.wall);
   for (const [y, by] of [[high - 0.9, 0.16], [high, 0.3]]) board(one, wide + by, 0.16, 1.0 + by, 0, y, 0, mats.trim, { ease: 0.04, texel: TEXEL });
   for (let k = 0; k < pots; k++) {
@@ -102,6 +109,18 @@ function attic(node: Node, mats: CastleMats): void {
   for (const side of [-1, 1]) board(node, long - 0.6, 0.12, 0.18, 0, 0.23, side * across * 0.2, mats.timber, { ease: 0.02 });
 }
 
+/** The rafters, a pair at each tie, the ridge they meet at and a purlin under each slope: under the slates, and all that's seen of
+ *  the roof's shape as they're seen through. `slope(turn)`: a frame on the back or the front one, z down it. */
+function rafters(slope: (turn: number) => Node, mats: CastleMats, long: number): void {
+  const span = SLATED.half * 2 - 1.9;
+  for (const turn of [0, Math.PI]) {
+    const side = slope(turn);
+    for (let k = 0; k < 9; k++) board(side, 0.15, 0.2, long - 0.75, (k / 8 - 0.5) * span, -0.36, (long - 0.75) / 2, mats.timber, { ease: 0.02 });
+    board(side, span + 0.3, 0.16, 0.2, 0, -0.52, long * 0.5, mats.timber, { ease: 0.02 });
+    board(side, span + 0.3, 0.26, 0.1, 0, -0.42, 0.06, mats.timber, { ease: 0.02 });
+  }
+}
+
 /** The roof, all of it: its walk's flags and the beacon under `parent`, the slates under `over`, the
  *  gables and stacks among them under `among`. */
 export function keepRoof(parent: Node, over: Node, among: Node, mats: CastleMats, glass: LitMaterial): void {
@@ -112,9 +131,16 @@ export function keepRoof(parent: Node, over: Node, among: Node, mats: CastleMats
   block(framed(parent, 0, 0, z), half * 2, eaves, deep * 2 - 0.3, 0, 0, 0, mats.keep);
   attic(framed(parent, 0, eaves, z), mats);
   const pitch = Math.atan2(rise, deep), long = Math.hypot(rise, deep) + 0.45;
+  const under = framed(parent, 0, 0, z);
+  rafters((turn) => {
+    const slope = framed(framed(under, 0, eaves + rise + 0.1, 0, turn), 0, 0, 0);
+    slope.rotation.x = pitch;
+    return slope;
+  }, mats, long);
   for (const turn of [0, Math.PI]) {
     const side = framed(node, 0, eaves + rise + 0.1, 0, turn);
-    trim(framed(node, 0, 0, 0, turn), SECTIONS.cornice, half * 2 - 0.7, 0.08, 0.14, 0.2, 0, eaves - 0.02, deep - 0.15, mats.trim);
+    // (tucked in under the slates' foot: at the walls' own top it came up through them, a pale strip along the roof)
+    trim(framed(under, 0, 0, 0, turn), SECTIONS.cornice, half * 2 - 0.7, 0.08, 0.14, 0.2, 0, eaves - 0.36, deep - 0.15, mats.trim);
     const slope = framed(side, 0, 0, 0);
     slope.rotation.x = pitch;
     board(slope, half * 2 - 0.5, 0.1, long, 0, -0.13, long / 2, mats.boards, { ease: 0 });
@@ -126,6 +152,6 @@ export function keepRoof(parent: Node, over: Node, among: Node, mats: CastleMats
   const pale = framed(among, 0, 0, z);
   for (const side of [-1, 1]) gable(pale, mats, side);
   for (const x of [-7.6, 0, 7.6]) dormer(node, mats, x, glass);
-  for (const [x, at, high, pots] of [[-5.2, -3.4, 7.8, 3], [5.6, -3.4, 7.8, 2], [-14.6, -4.4, 4.6, 2]]) stack(pale, mats, x, at, high, pots);
+  for (const [x, at, high, pots] of [[-5.2, -3.4, 7.8, 3], [5.6, -3.4, 7.8, 2], [-14.6, -4.4, 4.6, 2]]) stack(pale, under, mats, x, at, high, pots);
   beacon(parent, mats, BEACON);
 }

@@ -73,8 +73,9 @@ function slatesLeft(node: Node, mats: CastleMats): void {
   fine(board(node, 0.036, 0.045, 0.15, 0.93, 0.108, 0.02, mats.iron, { ease: 0.006 }));
 }
 
-/** All that stands on the roof's walk, under `node`, and what a body meets of it; what lies on the slates goes with them. */
-export function roofWalk(raising: Raising, node: Node, slates: Node, obstacles: Obstacle[]): void {
+/** All that stands on the roof's walk, and what a body meets of it: under `node`, gone whole with the keep (a lantern was left in the
+ *  air over the yard), but for the ladder on the slates, which goes with the `stacks`. */
+export function roofWalk(raising: Raising, node: Node, stacks: Node, obstacles: Obstacle[]): void {
   const { mats, group } = raising;
   const stood = (name: string, x: number, z: number, turn: number, build: (one: Node) => void, how: Standing = {}): void => {
     const one = framed(node, x, 0, z, turn);
@@ -110,7 +111,7 @@ export function roofWalk(raising: Raising, node: Node, slates: Node, obstacles: 
   stool(seat, mats, 0, 0);
   walkedPast(seat, group);
   // --- the slater's ---
-  slatersWork(slates, mats);
+  slatersWork(stacks, mats);
   stood('slates', 9.9, EAVES.north - 0.42, 0, (one) => slatesLeft(one, mats));
   stood("the slater's bucket", 11.3, EAVES.north - 0.34, 0, (one) => { bucket(one, mats, 0, 0, 0); }, { one: true });
   // --- arrows for the archers, by where each stands ---

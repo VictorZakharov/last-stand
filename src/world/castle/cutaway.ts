@@ -4,7 +4,7 @@
 // ghost of its nearest face, as the village's houses are, never taken away: cut to its foot, the keep was a paved floor in a
 // field, a lean-to a bare patch and a turret's stair hung in the air (from the owner: "this roof should be thinned according to
 // our village rules, but it just disappears", "we need better indication that its a keep").
-import type { Mesh, Node, Vec3 } from '../../engine/api/index.ts';
+import type { Material, Mesh, Node, Vec3 } from '../../engine/api/index.ts';
 import { cutFadesHeld, fadeTwin, Fading } from '../../core/cutFade';
 import { openRoundHim, opensRoundHim } from './openedRound';
 import type { Cut } from './raising';
@@ -59,6 +59,12 @@ class Thinned {
     const twin = fadeTwin(this.node);
     twin.visible = false;
     if (this.opens) opensRoundHim(twin);
+    // (the boards under slates: in the gaps of a ghost they're orange bars. Of what opens round him the walls and slates alone are left:
+    //  its pale courses, sills and window frames lay over the yard as kerbs)
+    twin.traverse((node) => {
+      const told = ((node as Mesh).material as Material | undefined)?.userData;
+      if (told && (told.under || (this.opens && !told.bulk))) node.visible = false;
+    });
     this.fade = new Fading([this.node], twin);
     this.fade.thinnedElsewhere = this.opens === 'itself';
     this.turn(this.out);
@@ -137,8 +143,8 @@ export class CutAway {
   constructor(cuts: readonly Cut[], others: readonly Node[] = []) {
     const of = new Map(others.map((node) => [node, new Thinned(node)]));
     const opened = new Set(cuts.filter(({ opens }) => opens).map(({ node }) => node));
-    for (const { node, left, on } of cuts) {
-      of.set(node, new Thinned(node, left, opened.has(node) ? 'itself' : on && opened.has(on) ? 'with' : null));
+    for (const { node, left, on, goes } of cuts) {
+      of.set(node, new Thinned(node, left, opened.has(node) ? 'itself' : on && opened.has(on) && !goes ? 'with' : null));
     }
     this.parts = [...of.values()];
     this.walls = cuts.map((cut) => ({ cut, planes: planesOf(cut), part: of.get(cut.node)!, on: cut.on ? of.get(cut.on) ?? null : null }));
@@ -175,7 +181,7 @@ export class CutAway {
       }
       // (gone with what it stands on, it's as faint as that, till it's whole again)
       const own = cut.left ?? LEFT;
-      part.leave(!part.withIt ? own : part.opens ? WITH_IT : Math.min(on!.leaves, own));
+      part.leave(!part.withIt ? own : cut.goes ? 0 : part.opens ? WITH_IT : Math.min(on!.leaves, own));
       changed = part.ask(hides) || changed;
     }
     return changed;

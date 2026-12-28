@@ -17,8 +17,8 @@ export const STUMP = 0.45;
 export interface Solid { geometry: Geometry; at: Mat4; name: string; aloft?: boolean; line?: boolean; turret?: number }
 
 /** A part seen through while it hides him: its outline from above (convex), how high it stands, what it stands on, with which
- *  it goes, and how much of it is left then (cutaway.ts' `LEFT`). */
-export interface Cut { name: string; node: Node; outline: readonly Spot[]; top: number; on?: Node; left?: number; opens?: boolean }
+ *  it goes, and how much of it is left then (cutaway.ts' `LEFT`); `goes`: nothing, once what it stands on is seen through. */
+export interface Cut { name: string; node: Node; outline: readonly Spot[]; top: number; on?: Node; left?: number; opens?: boolean; goes?: boolean }
 
 /** The walls as they're raised under `group`; `perches`: spots on their merlons, for the ravens. */
 export interface Raising { group: Node; mats: CastleMats; cuts: Cut[]; solids: Solid[]; perches: Vec3[] }

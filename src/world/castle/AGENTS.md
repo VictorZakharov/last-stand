@@ -298,7 +298,7 @@ match that level of detail here"). What each rule below was learned from is a pi
   at a table is turned on its node, never on it (`chair(node, mats, 0, 0, 0)`), or he can't draw it out. A bed someone sleeps
   in is `kept`, and isn't offered him: the maids', the pages', the castellan's.
 - `hills.ts`, `land.ts`: what's seen over the walls and the balustrade, pictured from the garden's edge, the gate and the
-  roof. A ridge has edged spurs, its gullies dark in its vertices: in smooth waves it was dunes.
+  roof. A ridge has edged spurs, its gullies dark in its vertices, and crowns lumped over its woods: smooth, it was dunes, then satin.
 - `ink.ts` cuts each letter into millimetre strokes on the seven facets of the right page. The same sequence drives the nib and the ink mesh’s draw range. Keep the ink out of the static merge. Lift between strokes, keep completed words through a conversation, and clear the range only once the moving sheet covers them. `papers.ts` reserves two blank lines on the working ledgers alone.
 - `greatStair.ts`, `innerCut.ts`, `innerWalls.ts`, `keep.ts`, `keepCut.ts`, `keepLamps.ts`, `keepOutside.ts`, `overhead.ts`,
   `roofFlags.ts`, `roomSight.ts`, `roseGlass.ts`, `rugPainting.ts`, `stairFade.ts`, `storey.ts`: the keep's shell, its stair

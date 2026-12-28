@@ -303,7 +303,7 @@ export function maidsRoom(yard: Yard, shell: FloorShell): void {
     for (const side of [-1, 1]) pole(airer, V(side, 3.0, z), V(side, HIGH_CEILING, 0), 0.005, mats.sack, 4);
   }
   for (const [x, z, wide, long, seed] of [[-0.55, -0.24, 0.8, 0.6, 4], [0.5, -0.24, 0.66, 0.5, 7], [0.1, 0.24, 1.2, 0.7, 2]] as const) {
-    overARail(framed(airer, x, 0, 0), mats.woollen, 3.0, z, 0.018, { wide, front: long, back: long * 0.86, folds: 4, deep: 0.04, seed, patch: HUNG_LINEN });
+    overARail(framed(airer, x, 0, 0), mats.hungLinen, 3.0, z, 0.018, { wide, front: long, back: long * 0.8, folds: Math.round(wide * 4), deep: 0.1, limp: 0.07, seed, shaded: true, patch: HUNG_LINEN });
   }
   stood(yard, 'candelabrum', west + 0.5, 6.9, 0.4, candelabrum, { one: true });
 }

@@ -130,11 +130,14 @@ export function foldedUp(node: Node, mats: CastleMats, cloth: Woven, wide: numbe
 
 /** a point along a cloth's way over what it's laid on: where, which way is out, and how freely it hangs there (0 to 1) */
 interface Way { y: number; z: number; outY: number; outZ: number; hangs: number }
-/** how a cloth's laid along its way: `wide`, in `folds`, `deep` where it hangs free, its picture down it; its back shown */
-interface Lie { wide: number; folds: number; deep: number; seed: number; patch: Patch; lined?: boolean; proud?: number }
+/** how a cloth's laid along its way: `wide`, in `folds`, `deep` where it hangs free, its picture down it; its back shown; `limp`:
+ *  its hem falls unevenly, by up to so much (m) */
+interface Lie { wide: number; folds: number; deep: number; seed: number; patch: Patch; lined?: boolean; proud?: number; limp?: number;
+  /** each corner's place in its fold as it's laid, from the hollow (0) to the back (1) */
+  backs?: number[] }
 
 /** A cloth along a way, its x across it. */
-function laidAlong(way: readonly Way[], { wide, folds, deep, seed, patch, lined, proud: stands = 0 }: Lie): Laid {
+function laidAlong(way: readonly Way[], { wide, folds, deep, seed, patch, lined, proud: stands = 0, limp = 0, backs }: Lie): Laid {
   const laid = new Laid();
   const across = Math.max(12, folds * 6);
   let run = 0, before: number[] = [];
@@ -146,12 +149,15 @@ function laidAlong(way: readonly Way[], { wide, folds, deep, seed, patch, lined,
     const line = Array.from({ length: across + 1 }, (_, k) => {
       const at = (k / across) * 2 - 1;
       const phase = (at + 0.06 * Math.sin(at * 5 + seed)) * folds * Math.PI;
-      const fold = deep * hangs * (0.62 + 0.38 * Math.sin(phase + 0.7 * Math.sin(seed + at * 3)));
+      const back = Math.sin(phase + 0.7 * Math.sin(seed + at * 3));
+      const fold = deep * hangs * (0.62 + 0.38 * back);
+      backs?.push(1 - hangs * (1 - back) / 2);
       const crease = 0.006 * (0.2 + 0.8 * hangs) * valueNoise3(at * 4 + seed, y * 9, z * 9 + seed, 8);
       // (drawn in a little where it falls in folds, and never into what it lies on)
       const x = at * (wide / 2) * (1 - 0.05 * hangs) + 0.012 * hangs * Math.cos(phase);
       const proud = fold + crease + stands - (lined ? 0.005 : 0);
-      return laid.corner(V(x, y, z).addScaledVector(out, proud), lined ? out.clone().negate() : out,
+      const drop = limp * hangs * hangs * (0.55 * Math.sin(at * 2.3 + seed * 1.7) + 0.3 * back + 0.5 * Math.abs(at) ** 3);
+      return laid.corner(V(x, y - drop, z).addScaledVector(out, proud), lined ? out.clone().negate() : out,
         patch.u0 + (patch.u1 - patch.u0) * (k / across), patch.v1 + (patch.v0 - patch.v1) * share);
     });
     if (row) for (let k = 1; k <= across; k++) laid.quad(before[k - 1], before[k], line[k], line[k - 1], lined ? out.clone().negate() : out);
@@ -185,32 +191,34 @@ export const PLAIN_LINEN: Patch = {
   v0: HUNG_LINEN.v0 + (HUNG_LINEN.v1 - HUNG_LINEN.v0) * 0.24, v1: HUNG_LINEN.v0 + (HUNG_LINEN.v1 - HUNG_LINEN.v0) * 0.76,
 };
 
-/** how a cloth's thrown over a rail: how wide, how far down before it and behind it, its folds */
-export interface Thrown { shaded?: boolean; wide: number; front: number; back: number; folds?: number; deep?: number; seed?: number; patch?: Patch; lining?: Paint; hem?: Paint }
+/** how a cloth's thrown over a rail: how wide, how far down before it and behind it, its folds, how unevenly its hem falls (m) */
+export interface Thrown { shaded?: boolean; limp?: number; wide: number; front: number; back: number; folds?: number; deep?: number; seed?: number; patch?: Patch; lining?: Paint; hem?: Paint }
 
-/** A hung cloth's folds darkened where they turn aside: in the shade, where a normal says nothing, they'd be flat. */
-function shadeFolds(made: Geometry): void {
+/** A hung cloth's folds darkened where they turn aside and in their hollows: in the shade, where a normal says nothing, they'd be
+ *  flat. */
+function shadeFolds(made: Geometry, backs: readonly number[]): void {
   const { normal } = made.attributes;
   const colours = new Float32Array(normal.count * 3);
-  for (let k = 0; k < normal.count; k++) colours.fill(1.06 - 0.72 * Math.abs(normal.getX(k)), k * 3, k * 3 + 3);
+  for (let k = 0; k < normal.count; k++) colours.fill(1.12 - 0.42 * Math.abs(normal.getX(k)) - 0.46 * (1 - backs[k]), k * 3, k * 3 + 3);
   made.setAttribute('color', new Attribute(colours, 3));
 }
 
 /** A cloth over a rail along x at (y, z), `r` round. */
 export function overARail(node: Node, material: Paint, y: number, z: number, r: number, thrown: Thrown): Mesh {
-  const { wide, front, back, folds = 5, deep = 0.04, seed = 1, lining, hem } = thrown;
+  const { wide, front, back, folds = 5, deep = 0.04, seed = 1, lining, hem, limp } = thrown;
   const patch = thrown.patch ?? { u0: 0, u1: wide * 1.4, v0: 0, v1: (front + back) * 1.4 };
   const hung = framed(node, 0, 0, z);
   const way = overRail(y, r, front, back);
   const cloth = (lined: boolean, of: Paint): Mesh => {
-    const made = laidAlong(way, { wide, folds, deep, seed, patch, lined }).geometry();
+    const backs: number[] = [];
+    const made = laidAlong(way, { wide, folds, deep, seed, patch, lined, limp, backs }).geometry();
     made.computeVertexNormals();
-    if (thrown.shaded) shadeFolds(made);
+    if (thrown.shaded) shadeFolds(made, backs);
     return add(hung, made, of);
   };
   if (lining) fine(cloth(true, lining));
   for (const strip of hem ? [way.slice(0, 3), way.slice(-3)] : []) {
-    const trimmed = laidAlong(strip, { wide: wide + 0.012, folds, deep, seed, patch: { u0: 0, u1: wide * 2, v0: 0, v1: 0.3 }, proud: 0.013 }).geometry();
+    const trimmed = laidAlong(strip, { wide: wide + 0.012, folds, deep, seed, patch: { u0: 0, u1: wide * 2, v0: 0, v1: 0.3 }, proud: 0.013, limp }).geometry();
     trimmed.computeVertexNormals();
     fine(add(hung, trimmed, hem!));
   }

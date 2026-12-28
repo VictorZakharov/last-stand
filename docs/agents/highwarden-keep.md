@@ -5,8 +5,10 @@ Notes of [`src/world/castle`](../../src/world/castle/AGENTS.md), a bullet a modu
 - `castleRoof.ts` (`data/`), `roofWalk.ts`, `keepRoof.ts`: the roof is a walk all round the slates, not a deck: the slates are
   leaned on, never climbed. What stands over the parapet (gable, slates, roofed turrets) is a cut of its own (`risen`,
   `keepOutside.ts`), so the walk under his feet stays while they go. The beacon there is laid and never lit: the watch-fire
-  in the court is the one kept for her. Seen from above the slates go, and the loft's boards and ties lie under them
-  (`attic`): its wall's bare top read as an unfinished platform. All of it is built in the scenery's worker with the
+  in the court is the one kept for her. Seen from above the slates go to a ghost, and under them stand the loft's
+  boards, its rafters (`rafters`) and each chimney's foot (`STUB`): boards alone read as a floor left bare. The walk, all that's on
+  it and the slates go whole when the keep does (`Cut.goes`): the ghost of its paving lay over the court's grass as more paving. Its
+  watch isn't stood while he's below and looked down on (`showGuards`, `life.ts`): hidden as the keep opened, they went at a stroke. The course under the slates' foot is tucked in below them: at the wall's top it came up through. All of it is built in the scenery's worker with the
   keep's outside: nothing there may burn, wave or shine by a light of its own.
 - `greatStair.ts`: one flight to a landing (the Marshal's seat stands there), a sweep either side of it to the galleries.
   The landing is the lower floor's (`Storey.from` is over it), and the cursor's ray meets it by `Storey.landings`. A sweep's
@@ -45,9 +47,10 @@ Notes of [`src/world/castle`](../../src/world/castle/AGENTS.md), a bullet a modu
   window a storey, and something built out of each long wall (turrets on corbels, an oriel, a gallery, a chimney's breast).
   One lancet seven across and three up read as a stamp (from the owner: "need to make facade more interesting and less
   repetitive"). A window sits where the plan has one: the bakery and the guard room have none.
-- `openedRound.ts` (`Cut.opens`): the keep's ghost from above, a tenth of it left about him and over half away from him, by a
+- `openedRound.ts` (`Cut.opens`): the keep's ghost from above, next to none of it left within 7 m of him and a third past 17, by a
   see-through kind of its own. Thinned alike all over it was a veil at a third and nothing at a sixth: one share can't show both
-  him and a building. What stands on it goes with it. Picture it with `npm run castle -- --him topkeepfront`: without a figure
+  him and a building. Its walls, parapet and towers alone are left (`bulk`, `mats.ts`), never its floors:
+  its pale courses, sills and window frames lay over the yard as kerbs. Picture it with `npm run castle -- --him topkeepfront`: without a figure
   in it the view can't be judged.
 - `overhead.ts`: what a piece carries over itself (a canopy, a bookcase's top and back, a stove's pipe) leaves with the ceiling:
   from above a bed was a blank board.
@@ -56,9 +59,10 @@ Notes of [`src/world/castle`](../../src/world/castle/AGENTS.md), a bullet a modu
   candles is `beams`: a polished board there was a white streak.
 - `roofFlags.ts`: the roof walk's slabs lie in bays between stone bands, each bay's picture begun elsewhere and turned from the next's, the
   weather in its vertices. As one sheet the picture came round forty times in a look from above. The hatch's opening is cut out of
-  each piece as it's laid (`roundHatch`); `openedAtHatch` is for the shell under it.
+  each piece as it's laid (`roundHatch`); `topMoved` opens the shell's own top under them, and lays it with the walk.
 - `roofHatch.ts` (`HATCH`, `data/castleRoof.ts`): the watch's stair at the roof is an opening with a flight going down it. Three
   boards over a black sheet read as no stairs at all. Its flight is gentler than the look down it from above, or its risers hide it.
+  Its rails are thin iron and its shaft dark: railed in braced oak it was a cart's bed.
 - `roomSight.ts`: from the hall only the rooms its doorways show are drawn. It's closed only while the walls stand solid: seen
   from above, every room is drawn. A room the camera's near plane reaches into, half a metre past a wall it stands by, is seen too.
   `npm run castle -- --keep culls` (`--high`, `--cellars`) compares it with the frame drawn whole.

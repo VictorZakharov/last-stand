@@ -98,9 +98,9 @@ export function pigeonholes(node: Node, mats: CastleMats, { from, to, y }: Shelf
   for (let k = 1; k < cells; k++) board(node, 0.012, high - 0.004, deep - 0.004, centre - wide / 2 + k * each, y, middle, mats.beams, { ease: 0.003 });
   for (let row = 0; row < 2; row++) {
     for (let k = 0; k < cells; k++) {
-      if (rng() < 0.1) continue;
+      if (rng() < 0.2) continue;
       const [left, floor] = [centre - wide / 2 + k * each, y + row * (high / 2 + 0.007)];
-      const count = 3 + Math.floor(rng() * 3);
+      const count = 2 + Math.floor(rng() * 4);
       for (let one = 0; one < count; one++) {
         const upper = one > 2;
         // (as thick as the hole takes, and tan: thin and white they were a row of specks from across the room)
@@ -108,7 +108,7 @@ export function pigeonholes(node: Node, mats: CastleMats, { from, to, y }: Shelf
         const x = left + each * (upper ? 0.34 + (one - 3) * 0.32 : 0.18 + one * 0.31);
         const roll = framed(node, x, floor + r + (upper ? r * 1.7 : 0), middle + 0.02 + rng() * 0.03, (rng() - 0.5) * 0.06);
         fine(add(roll, shapes.cylinder(r, r, deep - 0.03, 12, 1, true).rotateX(Math.PI / 2), mats.sack));
-        fine(add(roll, shapes.ring(r * 0.3, r, 12), one % 3 === 1 ? mats.sack : mats.canvas, 0, 0, deep / 2 - 0.015));
+        fine(add(roll, shapes.ring(r * 0.3, r, 12), one % 3 === 1 ? mats.canvas : mats.sack, 0, 0, deep / 2 - 0.015));
         if (rng() > 0.4) continue;
         // (its seal on a ribbon, hanging over the shelf's edge)
         const drop = 0.05 + rng() * 0.035;

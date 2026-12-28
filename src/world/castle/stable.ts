@@ -66,10 +66,10 @@ function endWall(node: Node, mats: CastleMats, wide: number, under: (x: number) 
 /** A heap of loose straw or hay `wide` by `deep` and `high`, ragged at its edge, stalks stuck out of it. */
 function heap(node: Node, mats: CastleMats, wide: number, deep: number, high: number, x: number, y0: number, z: number, seed: number): Mesh {
   const rng = mulberry(seed);
-  const [rings, round] = [9, 30];
+  const [rings, round] = [9, 40];
   const laid = new Laid();
   const up = V(0, 1, 0);
-  const thrown = Array.from({ length: round }, () => 0.86 + rng() * 0.26);
+  const thrown = Array.from({ length: round }, () => 0.8 + rng() * 0.36);
   // (each eased by the two beside it, or its edge is a row of points)
   const lumps = thrown.map((out, k) => (thrown[(k + round - 1) % round] + out * 2 + thrown[(k + 1) % round]) / 4);
   /** the wisps it's thrown up in, 0 to 1, longer down the heap than round it */
@@ -97,6 +97,14 @@ function heap(node: Node, mats: CastleMats, wide: number, deep: number, high: nu
     const [px, pz] = [(Math.sin(angle) * r * wide) / 2, (Math.cos(angle) * r * deep) / 2];
     const y = y0 + high * (Math.cos(r * Math.PI) * 0.5 + 0.5) * 0.95;
     fine(pole(node, V(x + px, y - 0.01, z + pz), V(x + px + (rng() - 0.5) * 0.24, y + 0.03 + rng() * 0.09, z + pz + (rng() - 0.5) * 0.24), 0.0045, mats.hay, 3));
+  }
+  // (and what's trodden out from it, lying flat round its edge: without it the heap ended in a line, a mat cut to a shape)
+  for (let k = 0; k < Math.round((wide + deep) * 22); k++) {
+    const [angle, r] = [rng() * TAU, 0.9 + rng() * rng() * 0.3];
+    const [px, pz] = [(Math.sin(angle) * r * wide) / 2, (Math.cos(angle) * r * deep) / 2];
+    const [lies, half] = [angle + (rng() - 0.5) * 2.6, 0.07 + rng() * 0.09];
+    const y = y0 + 0.012 + rng() * 0.02;
+    fine(pole(node, V(x + px - Math.sin(lies) * half, y, z + pz - Math.cos(lies) * half), V(x + px + Math.sin(lies) * half, y + 0.004, z + pz + Math.cos(lies) * half), 0.005, mats.hay, 3));
   }
   return mound;
 }
@@ -310,10 +318,16 @@ export function stable(yard: Yard): void {
   const under = (pz: number): number => EAVES.high + EAVES.rise / 2 + 0.13 - (pz - deep / 2 - 0.2) * slope - 0.066 * Math.hypot(1, slope);
   for (const side of [-1, 1]) {
     const end = side * (wide / 2 + 0.12);
+    // (its ledges and a brace on the inside: bare, it was one blank sheet across the last stall)
+    const inside = end + (side > 0 ? -0.024 : 0.059);
+    for (const y of [0.42, 1.3, 2.05]) board(node, 0.045, 0.15, deep - 0.4, inside, y, deep / 2 - 0.05, mats.timber, { ease: 0.012 });
+    const reach = deep - 0.62, brace = framed(node, inside, 0.93, deep / 2 - 0.05);
+    brace.rotation.x = -Math.atan2(0.62, reach);
+    board(brace, 0.034, 0.13, Math.hypot(0.62, reach), 0, -0.065, 0, mats.timber, { ease: 0.01 });
     const boards = 14;
     for (let k = 0; k < boards; k++) {
       const pz = 0.12 + ((k + 0.5) / boards) * (deep - 0.35);
-      const half = (deep - 0.35) / boards / 2 - 0.003;
+      const half = (deep - 0.35) / boards / 2 - 0.006;
       const sawn = newOutline();
       sawn.moveTo(-half, 0.03);
       sawn.lineTo(half, 0.03);

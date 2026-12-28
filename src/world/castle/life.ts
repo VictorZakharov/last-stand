@@ -4,7 +4,7 @@ import { perfClock } from '../../core/perfClock';
 import { CASTLE_FOLK, CASTLE_HANDS } from '../../data/castle';
 import { GARDEN_FOLK } from '../../data/castleGarden';
 import { duty } from '../../data/castleHours';
-import { KEEP } from '../../data/castlePlan';
+import { KEEP, KEEP_ROOF } from '../../data/castlePlan';
 import { Node, type Vec3 } from '../../engine/api/index.ts';
 import { hourNow } from '../../game/clock';
 import { G } from '../../state';
@@ -23,10 +23,14 @@ import { castleBodies, castleHeads, castleTalk } from './talking';
 /** What the ward's day gives the room. */
 export interface CastleLife {
   update(dt: number, t: number): void;
+  /** who's on duty up on the walls and the roof shown, the roof's not from `over` it */
+  showGuards(over?: boolean): void;
   seatFolk(whole?: boolean): Seating;
 }
 
-/** The life of the ward built into `group`. (Whoever's on a wall seen through stays: a guard on its ghost says what it is.) */
+/** The life of the ward built into `group`. (Whoever's on a wall seen through stays: a guard on its ghost says what it is. On the
+ *  keep's roof he isn't stood while it's looked down through at all: there's nothing left of it to stand on, and he went and
+ *  came at a stroke with it.) */
 export function* castleLife(built: Built, perches: readonly Vec3[]): Generator<void, CastleLife> {
   const beasts = new Node();
   beasts.name = 'castle beasts';
@@ -36,9 +40,13 @@ export function* castleLife(built: Built, perches: readonly Vec3[]): Generator<v
   keepApart(beasts);
   const company = new Company({ ...built, horses });
   let sparring: Sparring | null = null;
-  const showGuards = (): void => {
+  let fromOver = false;
+  const showGuards = (over = fromOver): void => {
+    fromOver = over;
     const hour = hourNow();
-    for (const { body: { root }, second } of company.raised) root.visible = duty('guard', hour, second) === 'work';
+    for (const { body: { root }, second } of company.raised) {
+      root.visible = duty('guard', hour, second) === 'work' && !(fromOver && root.position.y > KEEP_ROOF - 0.5);
+    }
   };
 
   function* seatFolk(): Seating {
@@ -67,6 +75,7 @@ export function* castleLife(built: Built, perches: readonly Vec3[]): Generator<v
 
   return {
     seatFolk,
+    showGuards,
     update(dt, t) {
       const hero = company.heroPosition();
       // Also warm the door on approaches without speculative room builds.

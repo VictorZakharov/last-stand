@@ -41,6 +41,8 @@ const near = ([x, z]: readonly [number, number], off: [number, number, number], 
 
 /** The game's top view of the ward, him at (x, z) on the ground there, or on the walls. */
 const over = (x: number, z: number, zoom: number, floor = groundAt(x, z)): View => top(x, z, zoom, floor, floor > 3);
+/** On the lower turn of the east turret's stair, across from its door. */
+const CLIMB = within(SPIRALS[1].at, -1.1, -0.9);
 /** The same with the camera turned right round, looking south. */
 function turnedOver(x: number, z: number, zoom: number): View {
   const view = over(x, z, zoom);
@@ -151,7 +153,7 @@ export const VIEWS: Record<string, View> = {
   table: at(PLACES.table, [3.6, 2.6, 3.6]),
   top: over(-4, 9, 1),
   topbarracks: over(-12, 21.4, 1),
-  topclimb: over(24, -10, 1, 3.8),
+  topclimb: over(CLIMB.x, CLIMB.z, 1),
   topcourt: over(-3, -5, 1),
   topfar: over(0, 6, 1.15),
   topgarden: over(GARDEN.x, GARDEN.z + 1, 1),
