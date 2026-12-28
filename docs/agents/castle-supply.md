@@ -16,7 +16,7 @@ clear with `--hero 0,13` unless checking the blocked lane.
 | Two bearers take the chest and set it on the scale | 51–84 | `loadrun` |
 | The watch lifts and lowers the bar | 70–94 | `gatebar` |
 | First cellar receipt | 100–120 | `--cellars binrun` |
-| The grain seam gives way over the bowl | 141–147 | `weighpan` |
+| The second porter slides a catch pan under the frayed seam | 139–149 | `catchtray`, `weighpan` |
 | The oil is checked and a rejected basket goes back | 237–300 | `loadrun` |
 | The driver backs the team out, turns and goes home | 330–402 | `cartwalk` |
 | First kitchen lift and transfer to the pantry | 466–485 | `--keep kitchenrun` |
@@ -26,6 +26,8 @@ clear with `--hero 0,13` unless checking the blocked lane.
 - `bayQueue.ts` owns the delay at the bar. Only the yard samples occupancy. Read `supplyRound` from
   the other rooms and the water crossing. A visitor can arrive after the bar begins to descend.
   The watch brakes at that angle, still gripping the crank. Recover lost time between loads.
+  An overdue round can cross the next half hour or the closing bell. Finish its last handover
+  before starting the next round. A new morning starts a fresh book.
 - `dayBook.ts` accounts in kitchen measures. At every point opening stock plus shipments equals
   loss, transit, stored, kitchen and cooked stock together. The oldest lot leaves first. A rejected
   basket never adds to stock. The reserve arrives separately from the west store. The kitchen takes
@@ -40,6 +42,14 @@ clear with `--hero 0,13` unless checking the blocked lane.
   and hoist each move only when their passage is clear. In `porterGrip.ts` measure finger closure,
   the shaft axis and wrist angle as well as the centre of the fist. A correct centre can hide a
   twisted wrist.
+- `freightCrossing.ts` gives the carrier already on the road time to finish crossing with both
+  pails. A passer-by can hold him up for longer than an entire scheduled crossing. The team brakes
+  before the straight crossing or the turn and starts again from rest. Waiting at the well or
+  trough alone does not cover a stop halfway along the lane.
+- `receiving.ts` keeps the catch pan on the scale. The arm holds a cranked handle until the last
+  grain settles. Keep the spill between the two gate holds and delay the side shutter until the
+  bearer clears it. The full weight stays on the scale while the clerk records the shortage.
+  A slack seam identifies the short sack on the shelf and at the kitchen lift.
 - `cellarDelivery.ts` and `cellarDeliveryLift.ts` stage the two ends of a transfer. Check the bottom
   brace against the guides, backboard and pallet throughout travel. A closed door hid a 22 mm
   overlap and the upper braces entered their guides by 30 mm.

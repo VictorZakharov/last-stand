@@ -32,6 +32,10 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   Check the scale's two sliding grips together. The old far stop took the hand 13 cm off the receipt slide.
   `loadrun` follows the parcel. Use `--clock --hour 10` to get both a split sack and refused oil.
   The men start with the chest at second 57, the other loads follow at one minute intervals.
+  At second 139 `catchtray` shows the second man closing his hand over the catch pan handle.
+  Check both the grains in flight and the growing pile against the pan's taper. The old pile
+  crossed the inside by 16 mm on the first frame. Keep the torn seam when changing rooms.
+  An early shutter caught the withdrawing hand by 52 mm. Check the return through the gate too.
   `delivery 60hz cellar` follows the actual cellar and kitchen porters. Check `binrun` from
   second 100 and `kitchenrun` from 466. Sample both sides of the shutter and the tray beneath
   the cargo. Read both palms against the actual handles throughout each lift.
