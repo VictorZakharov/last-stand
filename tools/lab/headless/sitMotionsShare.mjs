@@ -172,7 +172,7 @@ class Worst {
 
   lines(unit = 'cm') {
     return [...this.said, ...Object.entries(this.found).map(([what, { by, at, index, frames }]) => (
-      `${what} ${by.toFixed(1)}${what.endsWith('turned') ? '°' : ` ${unit}`} at ${at} (${frames} frames)`
+      `${what} ${by.toFixed(1)}${/(turned|degrees)$/.test(what) ? '°' : ` ${unit}`} at ${at} (${frames} frames)`
         + this.round(what, index)))];
   }
 }
@@ -299,9 +299,24 @@ async function play(holding, kind, words = '', stands = STANDS) {
   model.root.traverse((node) => { if (node.userData.wornOnStrap) strapped.push({ name: node.name, node }); });
   // (he turns what he holds in his fist as he idles: each moment of it, once he's settled)
   const stood = pieces.map(() => []);
+  const worst = new Worst();
+  const pair = holding.gear.weapon === 'Sword' && holding.gear.offWeapon === 'Sword';
+  const wrists = (when) => {
+    const drawn = measureBody(joints, { L: hands.L.vis, R: hands.R.vis });
+    for (const { name, by } of breaches(drawn, 1)) {
+      if (name.startsWith('wrist')) worst.see(`${name} past its range, degrees`, by, 1, when);
+    }
+  };
   for (let t = 0; t < stands; t += STEP) {
     frame();
+    if (pair) wrists(`idle ${t.toFixed(2)} s`);
     if (t > STANDS / 2) pieces.forEach(({ node, hand }, k) => stood[k].push(inHand(node, hand)));
+  }
+  // Both tips were already through the floor as he stepped up. On the first seated frame
+  // the lift put them back on the floor, throwing his elbows out by 16 cm.
+  if (pair) for (const { name, node, points } of pieces) {
+    const low = Math.min(...points.map((point) => point.clone().applyMatrix4(node.matrixWorld).y));
+    worst.see(`${name} into the floor at rest`, -low * 100, INTO.floor, 'idle');
   }
   const shape = bodyShape(joints, { L: hands.L.vis, R: hands.R.vis });
   const belt = beltShape(joints, hangs ? classId : '');
@@ -309,7 +324,7 @@ async function play(holding, kind, words = '', stands = STANDS) {
   if (!spot) return { name: `${holding.name} on the ${kind}`, wrong: ['no spot on it'], by: 'none' };
   hero.sitting.takeSeat(hero, spot);
   if (!Number.isFinite(spot.x + spot.z + spot.hip + spot.foot)) throw new Error(`the ${kind}'s spot is no place`);
-  const worst = new Worst(), last = new Map(), inSeat = [];
+  const last = new Map(), inSeat = [];
   const took = {};
   let by = hides ? UNSEEN : LAP, at = 'walking', since = 0, sat = 0, frames = 0;
   const inChair = hides ? new InChair(model, seat) : null, steps = [];
@@ -342,8 +357,14 @@ async function play(holding, kind, words = '', stands = STANDS) {
       }
       last.set(name, now);
     }
-    for (const { name, node, points } of carried) {
+    const approaching = pair && at === 'walking' && !unseen;
+    if (approaching) wrists(when);
+    for (const { name, node, points } of approaching ? pieces : carried) {
       const ends = points.map((point) => point.clone().applyMatrix4(node.matrixWorld)), were = last.get(points);
+      if (approaching) {
+        const low = Math.min(...ends.map(({ y }) => y));
+        worst.see(`${name} into the floor on approach`, -low * 100, INTO.floor, when);
+      }
       if (were && at !== 'walking') {
         const most = Math.max(...ends.map((end, k) => end.distanceTo(were[k])));
         worst.see(`${name}'s far end goes`, most * 100, by === LAP ? JUMP.lapEndGoes : JUMP.endGoes, when);
@@ -424,6 +445,7 @@ async function play(holding, kind, words = '', stands = STANDS) {
   const comesBack = hides ? new ComesBack([...pieces, ...strapped], hero.obj, worst) : null;
   for (let t = 0; t < STANDS; t += STEP) {
     frame();
+    if (pair) wrists(`standing again ${t.toFixed(2)} s`);
     comesBack?.read(t);
     pieces.forEach(({ node, hand }, k) => {
       const now = inHand(node, hand);

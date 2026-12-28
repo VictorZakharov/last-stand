@@ -2041,6 +2041,21 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     return true;
   }
 
+  /** The low pair as he steps up to sit. His knees sink on the last step, still low once he stops.
+   *  Bring each whole arm up just enough to keep its sword above the plane of his feet. Left under
+   *  it, the point had to come back up in a frame as he sat and his elbow went 16 cm. */
+  function clearPoint(shoulder: Node, sword: Weapon, floor: number): void {
+    sword.group.updateWorldMatrix(true, false);
+    const at = _gs1.set(0, sword.edge[1], 0).applyMatrix4(sword.group.matrixWorld);
+    if (at.y >= floor) return;
+    const sh = shoulder.getWorldPosition(_gs2);
+    const dx = at.x - sh.x, dz = at.z - sh.z, out = Math.hypot(dx, dz), up = at.y - sh.y;
+    if (out < 1e-3) return;
+    const turn = Math.asin(clamp((floor - sh.y) / Math.hypot(out, up), -1, 1)) - Math.atan2(up, out);
+    _gs3.set(-dz / out, 0, dx / out).applyQuaternion(shoulder.parent!.getWorldQuaternion(_gsq).invert());
+    shoulder.quaternion.premultiply(_gsq.setFromAxisAngle(_gs3, turn));
+  }
+
   /** The tip the skills read (trail, cast point): the left weapon's during a left-hand swing. */
   function tipOn(left: boolean): void {
     const at = left && offHeld ? gripL : grip;
@@ -5235,7 +5250,10 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
       if (!fp) legs.captureArms();
       _legW[0] = 1 - ownL; _legW[1] = 1 - ownR;
       // the feet: side-on, the left forward and the right back and turned out; fighting, the left steps further in
-      const F = pickKeyed && pickK < 0.74 ? PICK_FEET : feet ?? restFeet(t - fightT < 1.6 ? FIGHT_FEET : REST_FEET);
+      // Stagger his feet as he steps in beside a chair. In the narrow idle his
+      // left boot caught up 18 cm in one frame and the thigh met the cushion.
+      const F = st.chairStep ? REST_FEET : pickKeyed && pickK < 0.74 ? PICK_FEET
+        : feet ?? restFeet(t - fightT < 1.6 ? FIGHT_FEET : REST_FEET);
       // Shorten the base progressively. Switching both foot goals on
       // one frame could pull the support foot under the turning hips.
       const gather = Math.max(smooth(ramp(pivotLoad, 0, 0.65)), step?.weight ?? 0);
@@ -5270,7 +5288,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
         openKnee(j.thighR, j.kneeR, j.ankleR, -1, body.legs);
       }
       // (never the charge's own strides: so fast that each read as a jump, and a thigh was held 0.6 rad off its stride)
-      legEase.update(j, dt, !fp && (lone || chainedLast) && t - cutT < 1 && a?.under?.name !== 'charge');
+      const recover = (lone || chainedLast) && t - cutT < 1 && a?.under?.name !== 'charge';
+      legEase.update(j, dt, !fp && (!!st.chairStep || recover));
       // (eased between two poses an ankle bent past what either asks)
       if (!fp && lone && ROM_ON) {
         clampAnkle(j.ankleL.quaternion, true, true, true);
@@ -6079,8 +6098,17 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
       drawnInView(eyesR, grip, chained);
     }
 
-    // the mail skirt swings with the legs, draped over them and the hands; the tassets on each side ride their own thigh
     st.puts?.body(a?.name === 'drink' ? 'L' : undefined);
+    if (twinSwords && !a && !st.sit && !sheathed && !st.over && st.dead < 0) {
+      // Apply the grip to the arm as drawn. Easing out of the seat after the
+      // grip gave both wrists another 6 degrees of bend as he stood up.
+      wristInGrip(false, gripTurn(handR, grip, _vr, slantR));
+      wristInGrip(true, gripTurn(handL, gripL, _vl, slantL));
+      const floor = root.getWorldPosition(_gs3).y + 0.035;
+      clearPoint(j.shoulderR, held!, floor);
+      clearPoint(j.shoulderL, offHeld!, floor);
+    }
+    // the mail skirt swings with the legs, draped over them and the hands; the tassets on each side ride their own thigh
     st.over?.legs?.();
     const fL = -j.thighL.rotation.x, fR = -j.thighR.rotation.x;
     // (the cloth round each armhole part of the way with its arm, as posed)

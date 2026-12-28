@@ -2680,6 +2680,7 @@ export class Player {
         look: (weight) => this.lookAtFoe(owed, dead, idle, weight),
         // (gone through his sit's motion on his feet, or drawing his chair, he isn't sat yet)
         sit: (seat?.motion || seat?.hides) && seat.w <= 0 ? null : seat,
+        chairStep: this.local ? this.sitting.drawingChair && !this.sitting.seat?.tap : !!this.chair.at && !this.chair.at.tap,
         chessQuiet: this.chessQuiet,
         watches: !!this.chessHolds?.(),
         puts: this.sitsWith(seat, owed),

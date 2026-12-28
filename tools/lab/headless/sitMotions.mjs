@@ -54,7 +54,10 @@ export async function sitMotions({ class: classId, only, seats, canary, plan, tr
   if (unknown.length) {
     throw new Error(`sitmotions: no seat ${unknown.join(', ')} (${Object.keys(SEAT_KINDS).join(', ')})`);
   }
-  const ofClass = SHARES.filter((share) => !classId || share.classId === classId);
+  // A single holding needs a single hero. A second worker spent its whole boot sitting nobody.
+  const ofClass = classId === 'warrior' && only?.length === 1 && only[0].includes('+') && !(moments > 1)
+    ? [{ classId, deal: [0, 1] }]
+    : SHARES.filter((share) => !classId || share.classId === classId);
   const shares = moments > 1 ? ofClass.flatMap(dealtAgain) : ofClass;
   const asked = { only, seats: kinds, canary, plan, tries, moments, most };
   const reads = await Promise.all(shares.map((share) => readShare({ ...share, ...asked })));

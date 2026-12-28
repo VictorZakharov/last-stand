@@ -661,6 +661,13 @@ export class Sitting {
    *  between `from` and `to` (frames). */
   private paceOf([from, to]: readonly [number, number]): number {
     const at = this.state.at! * FRAMES;
+    // The low idle has both points hanging by his ankles. Give him time to lift them
+    // before sweeping one across his belt or over his shoulder, then rejoin the track.
+    const by = this.motion!.from;
+    if (by === 'back-pair' || by === 'belt-swordSword') {
+      const lift = ramp(at / FRAMES, 0.5, 0.85);
+      if (lift < 1) return 0.54 + 0.46 * lift * lift * (3 - 2 * lift);
+    }
     if (!this.seat?.entry?.slide || at < from || at > to) return 1;
     return (to - from) / FRAMES / SIT.chair;
   }

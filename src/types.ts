@@ -746,6 +746,8 @@ export interface AnimState {
   stunned?: number;
   /** Remaining weight of a cancelled enemy attack. */
   attackWeight?: number;
+  /** Stepping round a chess chair while drawing it out or in. */
+  chairStep?: boolean;
   /** what is posed over the class's own arms and hands this frame, called once they are posed and before what follows them
    *  (the wrists, the sleeves): the map held in both hands through the eyes (entities/heldMap.ts) */
   over?: (() => void) & { legs?: (stride?: number) => void; /** the same as plain numbers, where a worker can pose it

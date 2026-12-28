@@ -32,6 +32,12 @@ reach of a revive E raises him instead), he walks there at a walk, round what st
   `lab sitmotions` reads what's left off the floor, by every seat, for every weapon; its canary leaves them where posed.
 - **An armchair has motions of its own** (`chair-*`, `isArmchair`): what he leans goes against the fronts of its arms, held out before them until it's past. By the bed's motions an axe's handle went 7 cm through the arm on the way down and up.
 - **What he lays by follows the ground under each of its ends** (`clearOf` in `sitMotion.ts`), and what he has let go of is put back after his hand settles on his leg (`keptPlace.ts`, `putBack`): the hand it hangs from moves then, and dragged the bow 4 cm into the ground.
+- **The Warrior comes to his seat with both sword points clear** (`clearPoint` in `warrior.ts`). His knees still sink
+  after he stops. Lifting the pair only as the motion began threw an elbow out 16 cm in one frame. Each arm now turns
+  from its shoulder as the fist reaches the wrist's limit, and the pair swings outside his thighs as he sits.
+  `lab sitmotions --class warrior --only Sword+Sword --most "floor on approach,elbow R goes,ankle L goes"` follows
+  the points and wrists through the turn. While drawing a chess chair the Warrior staggers his feet (`chairStep`)
+  and eases a boot catching up (`LegEase`). Check both chesschair and homechair, where he starts further out.
 - **What's in his hand is eased off the ground, never held off it till it's clear** (`liftedOff`, `SHIES` in `sitMotion.ts`): his
   two swords are longer than the axe and mace the pair's motion was posed with, so their tips would go into the ground as they
   swing up from the bench and his hand is held 20 cm higher. Let go of as the tip came clear, it dropped 5 cm a frame and stopped
