@@ -103,8 +103,10 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
 - `match.js` is one fight of the room's: its seats, setup, recovery, messages and leavers. It holds nothing of the
   other fight and no SDK handle. `groups.test.mjs` plays two groups in one room, each beside the same fight alone in a
   room, in either order, through a restart, a third group, leavers and a ruined save.
-- `pack.ts` packs a save's rows in one string, each long number and name once. A crowd's rows took 315 KB as JSON,
-  164 KB packed, and room.memory has 512 KB, written out every second.
+- `pack.ts` packs a save's rows in one string, each long number and name once. Room memory has 512 KB for two
+  fights and is written every second. Single-number lists usually refer to a row or an arena object. Encode the
+  next row with one tag, keeping the reader and writer in sync across gaps and repeated links. A link can also
+  be an ordinary list. Always rebuild it as a fresh list and keep the old list tags readable (`pack.test.mjs`).
 - `played.mjs` plays a scripted fight (four heroes with every kind of blow, falls, votes, two mob players) and plays
   on from any of its saves beside it, comparing all that is said and the whole state. `saves.mjs` has the cases by
   arena: a crowd, a hero leaving, every boss the arena has (a new one is met by itself), and a room of 90 s taken up
