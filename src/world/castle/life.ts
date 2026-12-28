@@ -23,6 +23,7 @@ import { castleBodies, castleHeads, castleTalk } from './talking';
 
 /** What the ward's day gives the room. */
 export interface CastleLife {
+  firstStances(): Generator<void>;
   update(dt: number, t: number): void;
   /** who's on duty up on the walls and the roof shown, the roof's not from `over` it */
   showGuards(over?: boolean): void;
@@ -78,6 +79,7 @@ export function* castleLife(built: Built, perches: readonly Vec3[]): Generator<v
   let nearKeep = false;
 
   return {
+    *firstStances() { yield* company.firstStances(birds.needle); },
     seatFolk,
     showGuards,
     update(dt, t) {

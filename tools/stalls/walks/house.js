@@ -192,6 +192,12 @@
     if (shownAt) {
       report('entry', clicked, shownAt);
       if (last >= shownAt + 2000) report('arrival', shownAt, shownAt + 2000);
+      // A room can start drawing under the full bar. Retain the original
+      // arrival measurement as well as the frames after the bar disappears.
+      if (barDown !== null) {
+        const ready = Math.max(shownAt, clicked + barDown * 1000);
+        if (last >= ready + 2000) report('after bar', ready, ready + 2000);
+      }
       // A control for missed frames after the same view has finished planting.
       if (last >= shownAt + 4000 && !plantingPending() && houseSettled()) report('settled', last - 2000, last);
     }

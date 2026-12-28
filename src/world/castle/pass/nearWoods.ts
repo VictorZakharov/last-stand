@@ -30,8 +30,8 @@ function stand(mesh: InstancedMesh, trees: readonly Stood[], tone?: (tree: Stood
 }
 
 /** The near trees planted under `parent`, a kind at a time. */
-export function* nearWoods(parent: Node): Generator<void> {
-  const trees = yield* nearTrees();
+export function* nearWoods(parent: Node, prepared?: Stood[]): Generator<void> {
+  const trees = prepared ?? (yield* nearTrees());
   yield;
   const leaves = asLeaves(new LitMaterial({
     map: leafClusterTexture(), alphaTest: 0.5, side: DoubleSide, roughness: 0.8, vertexColors: true,

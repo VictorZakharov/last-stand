@@ -6,6 +6,7 @@ import { ARCHER, LOOKS, type Look } from './looks';
 export type Role = CastleSpeaker | Livery;
 export type Outfit = Look & { porter?: boolean; yoked?: boolean };
 export const PRACTICE = [0x2c5278, 0x912f2b] as const;
+export const HALL_WATCH_POST = 3;
 export const PORTER_POST = { ward: 2, cellar: 3, kitchen: 4 } as const;
 export const SUPPLY_POST = 3;
 

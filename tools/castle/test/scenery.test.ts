@@ -30,6 +30,11 @@ test('castle batches preserve the same wall for drawing, clipping, climbing and 
     cuts: [{ node: gate, name: 'gate', on: wall, top: 5, outline: [[0, 0], [1, 0], [1, 1]] }],
     solids: [{ geometry, at: new Mat4().makeTranslation(1, 2, 3), name: 'gate', turret: 3 }],
     fountain: { basin: geometry, tiers: geometry.clone().translate(0, 2, 0) },
+    land: {
+      trees: [{ x: 10, y: 4, z: 75, turn: 1, high: 6, fir: true, kind: 1, tone: 0.25 }],
+      rocks: [{ mine: [{ x: 5, y: -2, z: 48, wide: 1, high: 2, deep: 1, turn: 0, tip: 0.1 }],
+        coarse: geometry, fine: geometry.clone().translate(0, 0, 3) }],
+    },
     obstacles: [{ x: 1, z: 2, r: 3, h: 4 }], perches: [new Vec3(2, 4, 6)],
   });
   assert.equal(transfer.length, 1);
@@ -65,6 +70,11 @@ test('castle batches preserve the same wall for drawing, clipping, climbing and 
     assert.equal(pieces.fountain?.basin, mesh.geometry);
     assert.equal(pieces.fountain?.tiers.attributes.position.getY(0), 2);
     assert.equal(pieces.fountain?.tiers.attributes.position.array.buffer, batch.buffer);
+    assert.deepEqual(pieces.land?.trees, kept.land?.trees);
+    assert.deepEqual(pieces.land?.rocks[0].mine, kept.land?.rocks[0].mine);
+    assert.equal(pieces.land?.rocks[0].coarse, mesh.geometry);
+    assert.equal(pieces.land?.rocks[0].fine.attributes.position.getZ(0), 3);
+    assert.equal(pieces.land?.rocks[0].fine.attributes.position.array.buffer, batch.buffer);
     assert.deepEqual([...mesh.geometry.index!.array], [0, 1, 2]);
     const position = mesh.geometry.getAttribute('position')!.array;
     assert.equal(position.buffer, mesh.geometry.index!.array.buffer);

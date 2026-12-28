@@ -1933,7 +1933,7 @@ export const levelGrade = (): Grade => ({
   ...PLAIN_GRADE, samples: sceneSamples(), lite: liteLevel, bare: bareLevel, casterLeast, airCells, bloomShare,
 });
 
-export function render(): void {
+export function render(backdrop = false): void {
   const renderBegan = perfClock.now();
   // a change the resize event missed: fit, and tell the rest of the page (UI scale...) too
   if (fitViewport()) window.dispatchEvent(new Event('resize'));
@@ -1991,7 +1991,11 @@ export function render(): void {
   framePart('render: the texts sent');
   // (a paused solo game's frame that changed in nothing is left as drawn: core/stillFrame.ts;
   // skip expensive JSON.stringify(graded) + matrix joins on unpaused frames where frameStill always draws whole)
-  const drawn = apart || frameShot.take ? 'whole' : frameStill(G.paused ? frameKey(pixels, graded) : '', G.paused);
+  // A solo loading bar holds its backdrop even while simulation time advances.
+  // Key the retained picture separately so both edges and resizes draw in full.
+  const key = backdrop ? `opening:${pixels.width}x${pixels.height}:${frame.width}x${frame.height}`
+    : G.paused ? frameKey(pixels, graded) : '';
+  const drawn = apart || frameShot.take ? 'whole' : frameStill(key, G.paused || backdrop);
   if (drawn === 'kept') {
     framePart('render: kept as drawn');
     RUST.renderMs = perfClock.now() - renderBegan;

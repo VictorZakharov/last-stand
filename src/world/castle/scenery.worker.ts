@@ -26,6 +26,9 @@ import { training } from './sand';
 import { smithy } from './smithy';
 import { stable } from './stable';
 import { farWoods } from './pass/farWoods';
+import { nearTrees } from './pass/planted';
+import { outcrops } from './pass/rocks';
+import { keepIvy, wallIvy } from './ward';
 import { wardStone } from './wardStone';
 
 // Only geometry crosses. Use a stable token for each material, including lazy getters.
@@ -69,6 +72,12 @@ function settle(pieces: Pieces): void {
   if (!import.meta.env.DEV) prune(group);
 }
 
+function finish<T>(steps: Generator<void, T>): T {
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
 function build(part: Part): Pieces {
   const group = new Node();
   const mats = new Proxy({} as CastleMats, {
@@ -83,15 +92,16 @@ function build(part: Part): Pieces {
   // (the garden is lifted onto the court whole: told the ward's heights too, its pavilion and statues stood in the air)
   const yard: Yard = { group, mats, obstacles: [], updaters: [], floorAt: part === 'garden' ? undefined : groundAt };
   const stretches: Pieces['stretches'] = [];
+  // Ivy only asks for the tuft material. Give it the same token and face
+  // direction as the page. restore() binds the actual leaf texture.
+  const green = { tuft: new LitMaterial({ userData: { slot: 'tuft' }, side: DoubleSide }) } as GreenMats;
   let keep: Node | undefined;
   let stairs: Pieces['stairs'];
   if (part === 'walls') {
     for (let i = 0; i < RING.length; i++) {
-      const steps = stretch(raising, i);
-      let step = steps.next();
-      while (!step.done) step = steps.next();
-      stretches.push(step.value);
+      stretches.push(finish(stretch(raising, i)));
     }
+    for (const _ of wallIvy(stretches, green)) { /* same parents as the local build */ }
   } else if (part === 'towers') {
     for (let i = 0; i < RING.length; i++) if (i !== GATE_AT) cornerTower(raising, i);
   } else if (part === 'terrain') {
@@ -99,15 +109,10 @@ function build(part: Part): Pieces {
   } else if (part === 'gates' || part === 'quarters') {
     for (const _ of wardStone(part, raising)) { /* preserve recipe order */ }
     if (part === 'quarters') {
-      const steps = keepOutside(raising, mats.leaded, yard.obstacles);
-      let step = steps.next();
-      while (!step.done) step = steps.next();
-      keep = step.value;
+      keep = finish(keepOutside(raising, mats.leaded, yard.obstacles));
+      for (const _ of keepIvy(keep, green)) { /* the same seed on every visit */ }
     } else {
-      const steps = buildClimbs(raising, yard.obstacles);
-      let step = steps.next();
-      while (!step.done) step = steps.next();
-      stairs = step.value.map(({ upper, shell }) => ({ upper, shell }));
+      stairs = finish(buildClimbs(raising, yard.obstacles)).map(({ upper, shell }) => ({ upper, shell }));
     }
   } else if (part === 'court') {
     for (const make of [watchFire, well, smithy, stable, training]) make(yard);
@@ -126,7 +131,8 @@ function build(part: Part): Pieces {
   if (yard.updaters.length) throw new Error('Static scenery acquired an updater');
   const { cuts, solids, perches } = raising;
   const fountain = part === 'garden' ? { basin: carvedBasin(), tiers: carvedTiers(true) } : undefined;
-  const pieces = { group, cuts, solids, perches, stretches, stairs, keep, obstacles: yard.obstacles, fountain };
+  const land = part === 'woods' ? { rocks: finish(outcrops()), trees: finish(nearTrees()) } : undefined;
+  const pieces = { group, cuts, solids, perches, stretches, stairs, keep, obstacles: yard.obstacles, fountain, land };
   settle(pieces);
   return pieces;
 }
@@ -136,7 +142,8 @@ self.onmessage = async ({ data: parts }: MessageEvent<Part[]>) => {
   // building the next part, but keep the worker alive until both writes settle.
   const writes: Promise<void>[] = [];
   const jobs = parts.map((part) => {
-    const key = 'highwarden:' + part;
+    const version = part === 'woods' ? ':land' : part === 'walls' || part === 'quarters' ? ':ivy' : '';
+    const key = 'highwarden:' + part + version;
     return { part, key, read: kept<Batch>(key).catch(() => undefined) };
   });
   for (const { part, key, read } of jobs) {

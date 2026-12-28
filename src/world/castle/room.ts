@@ -14,6 +14,7 @@ import { Maths, Mesh, Node, PointLight, Vec3 } from '../../engine/api/index.ts';
 import { hourNow } from '../../game/clock';
 import { G } from '../../state';
 import type { Obstacle } from '../../types';
+import { painted } from '../arena';
 import { showUpper, standAt, standsAloft } from '../ground';
 import { hullOf } from '../hull';
 import type { Updater } from '../propKit';
@@ -43,7 +44,7 @@ import { dressWard } from './provisions';
 import { roofMet } from './roofing';
 import { FORGE, SMITHY_ROOF } from './smithy';
 import { STABLE_ROOF } from './stable';
-import { buildWard, climbing } from './ward';
+import { buildWard } from './ward';
 import { marbleAhead } from './marble';
 import { paintAhead } from './surfaceMaps';
 import { plantTurf } from './turf';
@@ -119,7 +120,10 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
   const newels = new Set<Obstacle>();
   const indoors = workers && navigator.hardwareConcurrency >= 6 &&
     !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-  const ward = yield* buildWard(group, mats, obstacles, updaters, reached, (parent) => {
+  const green = greenMats();
+  if (workers) markRoom('castle', 'garden materials ready');
+  yield;
+  const ward = yield* buildWard(group, mats, green, obstacles, updaters, reached, (parent) => {
     // Earth and turf load the same worker module. Let the first start alone,
     // then sow while the yard is furnished, before its footprints are needed.
     if (workers) startTurf();
@@ -130,12 +134,21 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
   }, scenery);
   // Keep the indoor chunk off the yard's critical path.
   if (indoors) void import('./keepRoom').then(module => module.indoorAhead()).catch(() => undefined);
-  const green = greenMats();
-  if (workers) markRoom('castle', 'garden materials ready');
   // Start the grass and flower pipelines before building the garden. Their first use tended
   // to come after the entire room was merged and handed over.
   const ahead = workers && RUST.bridge?.ahead;
   if (ahead) {
+    // Worker-baked shadows and separate land tiles keep their geometry through
+    // the final merge. Give the upload an explicit pause, otherwise the engine
+    // switches from 1 to 25 ms turns as soon as the opening bar comes up.
+    const fixed = group.children.filter(node => node.userData.bakedCaster ||
+      (!painting && node.name === 'land' && node.userData.mergeApart));
+    if (fixed.length && AHEAD.handOver) {
+      void AHEAD.handOver(fixed, 2, painted).then(
+        () => markRoom('castle', 'early geometry uploaded'),
+        () => markRoom('castle', 'early geometry deferred'),
+      );
+    }
     ahead.readyRigidMaterial(green.turf);
     yield;
     ahead.readyRigidMaterial(green.tuft);
@@ -168,7 +181,6 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
       yield;
     }
   }
-  yield* climbing(ward, green);
   yield;
   // (merged apart from the ward: the wall between hides either from the other, wardSight.ts)
   const grounds = new Node();
@@ -353,6 +365,7 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
   };
   return {
     id: 'castle', group, wall, obstacles, seats,
+    firstStances: life.firstStances,
     prepareCasters() {
       if (!workers || painting || !AHEAD.handOver) return;
       // Baked runs are hidden, so the visible merge never replaces them.
@@ -360,7 +373,7 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
       const runs = group.children.filter(node => (node as Mesh).isMesh && drawnInShadowsOnly(node as Mesh));
       if (!runs.length) return;
       markRoom('castle', 'shadow upload begun');
-      painting = AHEAD.handOver(runs, 2).then(
+      painting = AHEAD.handOver(runs, 3, painted).then(
         () => markRoom('castle', 'shadows uploaded'),
         () => markRoom('castle', 'shadow upload deferred'),
       ).finally(() => { painting = undefined; });

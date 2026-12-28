@@ -217,7 +217,7 @@ export const castleBarUp = (): boolean => castleBar;
  * over here with the rest: met first by the engine's walk of the scene in play, it compiled as the hero walked the
  * village (`lab tutorial`).
  */
-function roomComing(id: RoomId, bar = true): Promise<void> | null {
+function roomComing(id: RoomId, bar = true, enterWhileFull?: () => void): Promise<void> | null {
   const at = sceneOf(id);
   if (roomReady(at)) return null;
   let coming = readying.get(at);
@@ -261,11 +261,11 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
       if (scenery) await AHEAD.handOver?.(destination.arrivalUploads?.([...scenery]) ?? [...scenery], WARD_SLICE_MS, resume);
       if (scenery) timed('scenery uploaded');
     };
-    // Start the independent keep queue during the ward's upload. Leave the
-    // active room's seating and uploads first in line on every turn.
-    if (at === 'castle') prepareKeep();
     const seating = sayingStep(SAYS.folk, async () => { for (const room of roomsOfScene(at)) await seatFolk(room, resume); });
     await Promise.all([seating.then(() => timed('folk seated')), upload()]);
+    // Indoor workers already have the decor, chess and portraits in flight.
+    // Let the page start on it once the two outdoor queues no longer compete.
+    if (at === 'castle') prepareKeep();
     progress(ROOM_COMPILED.from);
     if (scenery) await AHEAD.handOver?.(group.children.filter((child) => !scenery.has(child)), WARD_SLICE_MS, resume);
     // The keep seats people under the upper storey as well as the root.
@@ -304,7 +304,20 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
     await working;
     if (!ROOM_BAR.reports) return;
     progress(1, ROOM_FULL.glideMs);
-    await wait(ROOM_FULL.held);
+    const full = wait(ROOM_FULL.held);
+    // Spend the existing full-bar interval on the first real poses, cull and
+    // draw. Keep both the scene switch and bar dismissal on the timeline.
+    if (at === 'castle' && enterWhileFull && !isCoop() && !G.paused) {
+      enterWhileFull();
+      if (G.arena.room === at) {
+        const poses = G.arena.roomOf(at).firstStances?.();
+        if (poses) await builtInSlices(poses, castlePause(), WARD_SLICE_MS);
+        timed('first stances');
+        castleBar = false;
+        await painted();
+      }
+    }
+    await full;
     timed('bar held full');
   };
   // (the bar up only for an opening that goes on past ROOM_BAR_AFTER)
@@ -371,12 +384,15 @@ function cannotOpen(id: RoomId, error: unknown): void {
 /** `go` once house `id`'s scene is ready to show (`roomComing`) and the Homestead's owned furniture built: at once
  *  where they are. What the door's hold didn't build of the furniture is built under a bar of its own. */
 function withRoom(id: RoomId, go: () => void): void {
+  let entered = false;
   const furnished = (): void => {
+    if (entered) return;
+    entered = true;
     const left = furnitureLeft(id, painted);
     if (left) void readyingWhile(`Opening ${HOUSES[id].name}`, () => left).then(go);
     else go();
   };
-  const coming = roomComing(id);
+  const coming = roomComing(id, true, furnished);
   if (coming) void coming.then(furnished, (error: unknown) => cannotOpen(id, error));
   else furnished();
 }

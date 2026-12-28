@@ -871,6 +871,37 @@ export class Company {
   get entrance(): DoorWatch | undefined { return this.watch; }
   private lastStep = -Infinity;
   private lastHour = -Infinity;
+
+  /** Solve cold stances separately, after the ward floor and camera are in
+   *  place. Never carry a temporary floor or a borrowed vector across a yield. */
+  *firstStances(watched: Vec3 | null): Generator<void> {
+    if (this.built.storey || this.lastStep !== -Infinity) return;
+    const hour = hourNow(), above = standsAloft();
+    this.wardView();
+    this.updateWatch(0, hour, above);
+    for (const up of [false, true]) for (const walker of this.walkers) {
+      if (up !== walker.above) continue;
+      if (G.arena.room !== 'castle' || this.lastStep !== -Infinity) return;
+      if (above === up) heroAt.set(G.player.pos.x, 0, G.player.pos.z);
+      else heroAt.set(0, 0, 1e3);
+      onStorey(up, () => walker.update(0, G.time, watched, hour, this.watch));
+      yield;
+    }
+  }
+
+  private wardView(): void {
+    if (G.camera) {
+      watchView.setFromProjectionMatrix(watchMatrix.copy(G.camera.matrixWorld).invert().premultiply(G.camera.projectionMatrix));
+    }
+  }
+
+  private updateWatch(dt: number, hour: number, above: boolean): void {
+    if (!this.watch || (import.meta.env.DEV && this.walkers.some(w => w.sentry && w.body.root.userData.rehearse))) return;
+    const clear = above || Math.hypot(G.player.pos.x, G.player.pos.z - FRONT.wall - 0.94) > HERO.stops;
+    const patrolling = duty('guard', hour, true) === 'work';
+    this.watch.update(dt, duty('guard', hour) === 'work', patrolling, clear, patrolling || !this.patrol?.visible);
+    this.built.swing?.(this.watch.open);
+  }
   /** those up on the walls (data/castle.ts `Hand.up`) */
   readonly raised: Raised[] = [];
 
@@ -977,12 +1008,7 @@ export class Company {
         this.built.hallDoor.update(dt);
         this.built.swing?.(this.built.hallDoor.open);
       }
-      if (!up && this.watch && !(import.meta.env.DEV && this.walkers.some(w => w.sentry && w.body.root.userData.rehearse))) {
-        const clear = Math.hypot(heroAt.x, heroAt.z - FRONT.wall - 0.94) > HERO.stops;
-        const patrolling = duty('guard', hour, true) === 'work';
-        this.watch.update(dt, duty('guard', hour) === 'work', patrolling, clear, patrolling || !this.patrol?.visible);
-        this.built.swing?.(this.watch.open);
-      }
+      if (!up) this.updateWatch(dt, hour, above);
       for (const walker of this.walkers) {
         if (walker.above === up) walker.update(dt, t, watched, hour, this.watch);
       }
@@ -1000,9 +1026,7 @@ export class Company {
       floor(above);
     } else {
       // The ward's upper sentries never leave their posts. Only the yard has walkers.
-      if (G.camera) {
-        watchView.setFromProjectionMatrix(watchMatrix.copy(G.camera.matrixWorld).invert().premultiply(G.camera.projectionMatrix));
-      }
+      this.wardView();
       onStorey(false, () => floor(false));
       onStorey(true, () => floor(true));
     }

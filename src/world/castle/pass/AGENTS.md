@@ -14,7 +14,7 @@ roads, and that one of them is shut, in sight from the walls.
   the bars are up, and the walls and towers over it. So nothing here stops a body, and a thing across the valley is its shape and its big stones.
 - **One height, asked by all**: `landHigh` (`lie.ts`). The ground's sheet, the trees, the walls, the bridge and the
   grass stand on it. A number typed for a height goes stale with the first change of the land's shape.
-- **Plain numbers and plain geometry**: `noise`, `lines`, `lie`, `cover`, `sheet`, `planted`, `farWoods`, `water` and
+- **Plain numbers and plain geometry**: `noise`, `lines`, `lie`, `cover`, `sheet`, `planted`, `farWoods`, `rocks`, `water` and
   `wayside` run in the scenery's workers (`../scenery.worker.ts`), so they import no look, no `mats.ts` and nothing that
   reaches the page. `npm run check:worker-imports` holds it. A look a worker's piece wears is a getter on `mats`.
 - **What grows is asked of `cover.ts`** (`onLand`, `woodsAt`, `meadowAt`, `scrubAt`), and all of it keeps off the garden and the
@@ -62,6 +62,8 @@ roads, and that one of them is shut, in sight from the walls.
   the trees when every clump of theirs is hidden or out of the view (`strewnPastWalls(meshes)`). From below the walls' tops what's
   hidden climbs with how far off it is.
   Only for what casts nothing. `npm run castle -- culls` stands on every stretch of the walk; `beyondRing.test.ts` holds the sum.
+- `rocks.ts`: build both resolutions and the placements with the woods worker. Keep the shape order
+  and seeds shared with the studio. `crags.ts` binds the material and registers the clusters on the page.
 - `scrub.ts`: a bush is a lumped dome with sprays standing out of it. Of cards alone it was a heap of big leaves, and the
   ground showed through it. Its cards are laid from both sides: with `DoubleSide` every other one was black.
   Test the view through the gate once per patch. Keep the same seeded draws for every candidate in both passes.

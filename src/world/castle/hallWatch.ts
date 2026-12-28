@@ -6,7 +6,7 @@ import { type Node, Quat, Vec3 } from '../../engine/api/index.ts';
 import { reachArm } from '../../entities/models/rig';
 import type { Obstacle } from '../../types';
 import { clamp, smooth } from '../../util';
-import { keepApart, mergeRoom } from '../rooms';
+import { keepApart, mergeRoomSteps } from '../rooms';
 import type { Seating } from './company';
 import { folkSteps, type Doing } from './folk';
 import { type HallDoor, TAKE_HANDLE, TURN_TO_POST } from './hallDoor';
@@ -14,6 +14,7 @@ import { board, fine, framed, stud } from './joinery';
 import { pole } from './kit';
 import { CASTLE_BOOT } from './limbwear';
 import type { CastleMats } from './mats';
+import { HALL_WATCH_POST } from './outfit';
 import { HANDLE_RADIUS } from './porterCargo';
 import { porterContact } from './porterContact';
 import { porterGrip } from './porterGrip';
@@ -24,7 +25,7 @@ const pin = 0.184;
 const V = (x: number, y: number, z: number) => new Vec3(x, y, z);
 
 /** The same throw, pin and leather sleeve as the receiving watch, turned to face south. */
-function windingPost(parent: Node, mats: CastleMats) {
+function* windingPost(parent: Node, mats: CastleMats) {
   const frame = framed(parent, x, 0, z, -Math.PI / 2);
   const post = framed(frame, 0, 0, 0);
   board(post, 0.309, 0.118, 0.27, 0, 0, 0, mats.trim, { ease: 0.014 });
@@ -38,7 +39,7 @@ function windingPost(parent: Node, mats: CastleMats) {
   // A rigid backstay carries the upper bearing independently of the rotating shaft.
   board(post, 0.029, lintel - level - 0.16, 0.078, 0.077, level + 0.09, 0, mats.iron);
   fine(pole(post, V(0, level, 0.09), V(0, level, 0.19), 0.046, mats.copper, 12));
-  mergeRoom(post);
+  yield* mergeRoomSteps(post, true);
   const spindle = framed(frame, 0, level, 0);
   spindle.name = 'hall spindle';
   const rise = lintel - level;
@@ -47,7 +48,7 @@ function windingPost(parent: Node, mats: CastleMats) {
   for (const y of [0.13, rise - 0.143]) {
     fine(pole(spindle, V(0, y, 0), V(0, y + 0.038, 0), 0.048, mats.copper, 12));
   }
-  mergeRoom(spindle);
+  yield* mergeRoomSteps(spindle, true);
   const arm = framed(frame, 0, level, 0);
   const parts = framed(arm, 0, 0, 0);
   const lever = board(parts, Math.SQRT2 * pin + 0.052, 0.048, 0.039,
@@ -56,7 +57,7 @@ function windingPost(parent: Node, mats: CastleMats) {
   stud(parts, 0, 0, 0.199, 0.026, mats.copper);
   fine(pole(parts, V(-pin, pin, 0.176), V(-pin, pin, 0.218), 0.018, mats.iron));
   fine(pole(parts, V(-pin, pin, 0.347), V(-pin, pin, 0.363), 0.023, mats.copper));
-  mergeRoom(parts);
+  yield* mergeRoomSteps(parts, true);
   const grip = fine(pole(arm, V(-pin, pin, 0.348), V(-pin, pin, 0.217), HANDLE_RADIUS, mats.leather, 12));
   grip.name = 'hall crank';
   keepApart(frame);
@@ -65,7 +66,7 @@ function windingPost(parent: Node, mats: CastleMats) {
 
 /** Enclosed gears drive the two top hinge pins in opposite directions.
  * Everything that spans the passage belongs to the south wall. */
-function overhead(south: Node, mats: CastleMats, west: Node, east: Node) {
+function* overhead(south: Node, mats: CastleMats, west: Node, east: Node) {
   const frame = framed(south, -x, lintel, INSIDE.z - z, Math.PI);
   const cases = framed(frame, 0, 0, 0);
   for (const leaf of [west, east]) {
@@ -78,7 +79,7 @@ function overhead(south: Node, mats: CastleMats, west: Node, east: Node) {
     fine(pole(cases, V(at, -0.193, back), V(at, -0.077, back), 0.026, mats.iron));
     stud(cases, at, 0, -0.074, 0.028, mats.copper).rotation.y = Math.PI;
   }
-  mergeRoom(cases);
+  yield* mergeRoomSteps(cases, true);
   const shaft = framed(frame, 0, 0, 0);
   shaft.name = 'hall cross shaft';
   const length = -east.position.x - x;
@@ -87,7 +88,7 @@ function overhead(south: Node, mats: CastleMats, west: Node, east: Node) {
   for (const at of [-west.position.x - x + 0.1, length - 0.145]) {
     fine(pole(shaft, V(at, 0, 0), V(at + 0.045, 0, 0), 0.042, mats.copper, 12));
   }
-  mergeRoom(shaft);
+  yield* mergeRoomSteps(shaft, true);
   keepApart(frame);
   return shaft;
 }
@@ -98,11 +99,12 @@ export function* hallWatch(parent: Node, mats: CastleMats, obstacles: Obstacle[]
   south: Node, door: HallDoor): Seating<(dt: number, t: number) => void> {
   const west = south.getObjectByName('hall west leaf')!;
   const east = south.getObjectByName('hall east leaf')!;
-  const { spindle, arm, grip } = windingPost(parent, mats);
+  const { spindle, arm, grip } = yield* windingPost(parent, mats);
   yield;
-  const shaft = overhead(south, mats, west, east);
+  const shaft = yield* overhead(south, mats, west, east);
   yield;
-  const body = yield* folkSteps('guard', undefined, 3);
+  const body = yield* folkSteps('guard', undefined, HALL_WATCH_POST);
+  yield;
   body.root.name = 'hall door watch';
   const foot = body.root.position.set(x - 0.5, 0, z - 0.638);
   keepApart(body.root);
