@@ -11,6 +11,7 @@ import { porterContact } from './porterContact';
 import { porterFooting } from './porterFooting';
 import { porterGrip, type Contact } from './porterGrip';
 import { porterMill } from './porterMill';
+import { visitorAngle } from './sentry';
 import { Treads } from './treads';
 
 export { CASK_RADIUS, type Load } from './porterCargo';
@@ -30,6 +31,8 @@ export interface PorterMark {
   /** A bearer can take his end early and check his partner is ready. */
   grip?: number;
   ready?: number;
+  /** Free to follow the other servant while waiting against the wall. */
+  watching?: boolean;
   mill?: { grip: number; angle: number };
 }
 
@@ -144,7 +147,10 @@ function bearer(body: Body, index: number, mill?: ReturnType<typeof porterMill>)
     // A short look to one side during long waits. Let the ordinary gaze
     // damping bring the head back as soon as the next job starts.
     waiting = reset || grip || doing.speed > 0.025 ? 0 : waiting + dt;
-    if (waiting > 2) {
+    const other = mark?.watching ? job.crew?.[1 - index] : undefined;
+    const follow = other && !other.absent && !grip
+      ? visitorAngle(other.x - x, other.z - z, other.floor - floor, yaw) : null;
+    if (waiting > 2 && follow === null) {
       const watch = (waiting - 2) / (index ? 13.3 : 15.7);
       const glance = (watch % 1) * 12 - (index ? 4 : 1);
       const attention = smooth(clamp(glance * 1.4, 0, 1)) * smooth(clamp(2.16 - glance, 0, 1));
@@ -163,6 +169,11 @@ function bearer(body: Body, index: number, mill?: ReturnType<typeof porterMill>)
     else if (grip && pan) doing.look = eyes.set(job.x, job.y + 0.105, job.z - 0.14);
     else if (grip && !lift) doing.look = eyes.set(job.x, job.y + 0.32, job.z);
     else if (grip && job.blocked) doing.look = eyes.set(job.x, floor + 1.48, job.z);
+    else if (follow !== null) {
+      // Watch his partner's face. Leave the feet planted and let the
+      // normal eye and neck damping release the glance as he passes.
+      doing.look = eyes.set(x + 5 * Math.sin(follow), floor + 1.56, z + 5 * Math.cos(follow));
+    }
     else doing.look = null;
     if (!mark?.stairs) stairs = undefined;
     doing.stair = mark?.stairs ? (stairs ??= new Treads(body.gait.legs.measureFeet())) : undefined;

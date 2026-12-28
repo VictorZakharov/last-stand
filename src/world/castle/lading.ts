@@ -115,6 +115,7 @@ function marks(job: ReturnType<typeof unloading>, i: number): PorterMark {
   if (a.load === 'basket' && i) mark = follow(u, reserve,
     [67, 68, { ...reserve, yaw: south }], [68, 73, { ...rest[1], yaw: south }], [73, 74, rest[1]]);
   const place: PorterMark = { ...mark, floor: COURT };
+  if (mark === reserve) place.watching = true;
   if (a.load === 'chest') {
     if (!i && u < 1.1) place.grip = easeIn(u, -1.04, 0.08);
     if (i && u > 24.25) place.grip = easeIn(u, 25.94, 24.76);

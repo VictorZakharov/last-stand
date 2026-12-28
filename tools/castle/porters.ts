@@ -77,6 +77,7 @@ function checkLoad(pair: Porters, load: Load, hz: number, measured: string[], fa
   });
   const patch = new Mat4(), sole = new Vec3();
   let contact = 0, airborne = 0, missing = 0;
+  let firstLook = -Infinity, lastLook = Infinity, maxLook = 0;
   const obstacles = porterObstacles(pair.crew);
   const wheel = wheelCheck(people);
   const object = pair.cargo[load];
@@ -103,6 +104,13 @@ function checkLoad(pair: Porters, load: Load, hz: number, measured: string[], fa
     G.time = startOf(load) + t;
     const job = lading(unloading(refused ? 2 : 0, G.time));
     pair.pose(1 / hz, G.time, job);
+    if (load === 'sack' && t >= 2 && t < 16.65) {
+      const { j } = pair.crew[1].userData.motionRig as Body;
+      const yaw = (j.neck.rotation.y + j.head.rotation.y) * degrees;
+      if (t < 10) firstLook = Math.max(firstLook, yaw);
+      if (t > 14) lastLook = Math.min(lastLook, yaw);
+      maxLook = Math.max(maxLook, Math.abs(yaw));
+    }
     if (load === 'chest' && job.grip < 1 && t >= 0 && t < 26) {
       const first = t < 1.1;
       const which = first ? 0 : 1;
@@ -187,6 +195,10 @@ function checkLoad(pair: Porters, load: Load, hz: number, measured: string[], fa
     }
   }
   const role = 'Porters ' + load + (refused ? ' refused' : '');
+  if (load === 'sack') {
+    measured.push(`At the wall, watched from ${firstLook.toFixed(1)} to ${lastLook.toFixed(1)} degrees`);
+    if (!(firstLook > 46 && lastLook < -20 && maxLook < 52)) faults.push('Missed the passing bearer');
+  }
   measured.push(`${role} clear ${raised.toFixed(3)}, walk ${low.toFixed(3)}–${high.toFixed(3)} m, `
     + (count === 2 ? `lead ${lead}, release ${release}` : `pivot ${pivot.toFixed(3)}, sweep ${sweep.toFixed(3)}`));
   if (!(raised - high > 0.16 && high - low > 0.012 && high < 0.72)) faults.push(role + ' held too high or stiff');

@@ -55,8 +55,10 @@ export function carryAt(load: Goods, u: number, returning = false) {
   const lift = easeIn(u, 1.16, 2.52) * easeIn(u, 24.15, 22.75);
   const off = stride(u, 2.6, 4.4);
   const across = chest ? stride(u, 4.49, 7.1) : returning ? stride(u, 4.49, 7.65) : stride(u, 5.2, 8.18);
-  const along = stride(u, chest ? 7.14 : 8.35, 14.95);
-  const round = easeIn(u, 14.98, 17.15);
+  // Once past the wheel, walk diagonally into the opening. The old path
+  // finished the walk and then moved the whole load sideways for 2 s.
+  const along = stride(u, chest ? 7.14 : returning ? 8.35 : 7.73, chest || returning ? 14.95 : 17.1);
+  const round = chest ? easeIn(u, 14.98, 17.15) : easeIn(along, 0.2, 1);
   const enter = stride(u, 18.45, 22.6);
   // Walk beyond the foot of the kitchen stair before turning in line.
   // The rear bearer's boot swings almost a metre farther south than the box.
@@ -64,13 +66,20 @@ export function carryAt(load: Goods, u: number, returning = false) {
   // A solo bearer steps back from the tail and pivots on his boots.
   // Turn the load about his waist instead of orbiting a stationary sack.
   const arm = chest || returning ? 0 : 0.399;
+  const heading = laneAngle(along);
   const yaw = chest ? EAST * (easeIn(u, 6.43, 8.98) - round)
-    : NORTH - EAST * (easeIn(u, 4.24, 5.91) - easeIn(u, 6.96, 8.66));
+    : NORTH + heading - EAST * (easeIn(u, 4.24, 5.91) - easeIn(u, 6.96, 8.66));
   const x = change(dock + deck.x, aisle, across) + clear + (BAY.x - aisle) * round + arm * Math.sin(yaw);
   const corner = chest ? turn : turn - 0.13 - arm * 0.42;
   const z = change(rear, corner, off) + (-30.27 - corner) * along
     + (BAY.z + 30.27 + (chest ? 0 : 0.38)) * enter + arm * (1 + Math.cos(yaw));
   return { load, x, z, yaw, lift, grip, blocked: u >= 17.15 && u < 18.45, walk: 0, floor: COURT, roll: deck.roll };
+}
+
+// Tangent of the eased lateral movement along the last four metres.
+function laneAngle(along: number) {
+  const f = clamp((along - 0.2) / 0.8, 0, 1);
+  return Math.atan2((aisle - BAY.x) * 6 * f * (1 - f), 0.8 * 4.9);
 }
 
 /** Allow for the second man coming back from the catch pan, or for a
@@ -93,6 +102,7 @@ export function unloading(index: number, t: number) {
   // the lane. Complete the turn to face the rollers before setting down.
   if (returning) {
     action.yaw = NORTH * easeIn(phase, 14.95, 17.15)
+      + laneAngle(stride(phase, 8.35, 14.95))
       - EAST * (easeIn(phase, 8.43, 7.08) + easeIn(phase, 5.46, 4.26));
     action.blocked = false;
   }

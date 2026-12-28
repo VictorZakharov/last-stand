@@ -42,6 +42,25 @@ test('load grips, stops for the barrier and comes down before the men let go', (
   }
 });
 
+test('a solo bearer lines up with the gate on the walk, without a sideways step', () => {
+  for (const load of ['sack', 'barrel', 'basket'] as const) {
+    const at = (t: number) => unloading(0, startOf(load) + t).action;
+    let previous = at(9), crossing = 0;
+    for (let i = 9 * 60 + 1; i <= 18 * 60; i++) {
+      const next = at(i / 60);
+      const dx = next.x - previous.x, dz = next.z - previous.z;
+      if (Math.abs(dx) > 0.0001) {
+        assert.ok(dz < -Math.abs(dx), load + ' stepped sideways at ' + i / 60);
+        if (next.yaw > Math.PI + 0.05 && dx < 0) crossing++;
+      }
+      previous = next;
+    }
+    assert.ok(crossing > 120);
+    assert.equal(previous.x, BAY.x);
+    assert.equal(previous.yaw, Math.PI);
+  }
+});
+
 test('the bearer turns after clearing the gate and walks forwards with refused oil', () => {
   const at = (phase: number) => unloading(8, startOf('basket') + 55.35 - phase).action;
   let last = at(25), steps = 0;
