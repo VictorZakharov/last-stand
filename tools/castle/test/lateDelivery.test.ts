@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BayQueue, supplyRound } from '../../../src/world/castle/bayQueue.ts';
-import { COOK, FIRST, ROUND, roundAt, RUNS } from '../../../src/world/castle/dayBook.ts';
+import {
+  COOK, dayBook, FIRST, GOODS, pantryAt, pickupAt, RECEIPT, ROUND, roundAt, RUNS, TRANSFER,
+} from '../../../src/world/castle/dayBook.ts';
 import { mealAt } from '../../../src/world/castle/kitchenIssue.ts';
 import { closingAt, startOf, unloading } from '../../../src/world/castle/unload.ts';
 
@@ -20,6 +22,27 @@ test('a skipped frame cannot push the chest or descending bar through a waiting 
     near(line.sample(60, false), 60);
     near(line.sample(80, true), 80);
   }
+});
+
+test('a visitor who stays after the bar shuts still holds the next load on a long frame', () => {
+  for (const goods of ['sack', 'barrel', 'basket'] as const) {
+    supplyRound(FIRST);
+    const start = startOf(goods);
+    supplyRound(hour(8, start - 19), true);
+    const late = hour(8, COOK + 1);
+    near(supplyRound(late, true).time, start + 18.4);
+    assert.equal(mealAt(late).index, 7);
+  }
+});
+
+test('remaining at the gate between consignments holds the next chest, not the previous meal', () => {
+  supplyRound(FIRST);
+  supplyRound(hour(8, 350), true);
+  const late = hour(9, COOK + 1);
+  const next = supplyRound(late, true);
+  assert.equal(next.index, 9);
+  near(next.time, stop);
+  assert.equal(mealAt(late).index, 8);
 });
 
 test('the train brakes at the crossing and cannot jump through the carrier on a long frame', () => {
@@ -80,6 +103,25 @@ test('a persistent obstruction cannot erase intervening consignments', () => {
   assert.deepEqual(supplyRound(10.5), roundAt(10.5));
 });
 
+test('all 24 delayed consignments issue and cook exactly once across room visits', () => {
+  // A prolonged blockage leaves every team waiting behind the one before it.
+  // The last finishes after midnight, with time to spare before morning.
+  const at = obstruct(0, 17 * 3600);
+  const marks = GOODS.flatMap(load => [RECEIPT[load].weigh, RECEIPT[load].store + TRANSFER.rack,
+    pickupAt(load), pantryAt(load)]).sort((a, b) => a - b);
+  for (let i = 0; i < RUNS; i++) {
+    for (const t of [...marks, COOK - 0.001, COOK]) {
+      const visit = at(i * (COOK + 2) + t) % 24;
+      const phase = supplyRound(visit);
+      assert.equal(phase.index, i);
+      assert.deepEqual(dayBook(phase.index, phase.time), dayBook(i, t));
+      assert.equal(mealAt(visit).index, t < COOK ? (i || RUNS) - 1 : i);
+      assert.deepEqual(supplyRound(visit, false), phase);
+    }
+  }
+  assert.equal(supplyRound(at(RUNS * (COOK + 2)) % 24).open, false);
+});
+
 test('the last basket can land after the yard closes without starting a night shift', () => {
   const at = obstruct(RUNS - 1, 1337);
   const last = supplyRound(18);
@@ -89,4 +131,15 @@ test('the last basket can land after the yard closes without starting a night sh
   assert.equal(mealAt(at(COOK + 0.1)).index, RUNS - 1);
   assert.equal(supplyRound(at(COOK + 4)).open, false);
   assert.deepEqual(supplyRound(FIRST), roundAt(FIRST));
+});
+
+test('a late final requisition survives midnight, then dawn opens a fresh book', () => {
+  const at = obstruct(RUNS - 1, 6.5 * 3600 - 60);
+  const midnight = supplyRound(0);
+  assert.equal(midnight.index, RUNS - 1);
+  near(midnight.time, stop + 60);
+  assert.equal(mealAt(at(COOK - 0.001) % 24).index, RUNS - 2);
+  assert.equal(mealAt(at(COOK) % 24).index, RUNS - 1);
+  assert.equal(supplyRound(at(COOK + 2) % 24).open, false);
+  assert.deepEqual(supplyRound(FIRST, false), roundAt(FIRST));
 });

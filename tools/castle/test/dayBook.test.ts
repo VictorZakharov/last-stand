@@ -1,13 +1,25 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  COOK, dayBook, draw, GOODS, ISSUE, manifest, pantryAt, pickupAt, RECEIPT, ROUND, roundAt, RUNS, SENT, TRANSFER,
+  COOK, dayBook, draw, FIRST, GOODS, ISSUE, manifest, pantryAt, pickupAt, RECEIPT, ROUND, roundAt, RUNS, SENT, TRANSFER,
 } from '../../../src/world/castle/dayBook.ts';
 
 test('daily schedule includes the final run, closes overnight and reopens at six', () => {
   assert.deepEqual(roundAt(6), { index: 0, time: 0, open: true });
   assert.deepEqual(roundAt(17.5), { index: 23, time: 0, open: true });
   for (const h of [18, 23.999, 0, 5.99]) assert.equal(roundAt(h).open, false);
+});
+
+test('visiting at each transfer mark shows exactly the stock at that mark', () => {
+  for (let i = 0; i < RUNS; i++) for (const goods of GOODS) {
+    const { weigh, store } = RECEIPT[goods];
+    for (const mark of [weigh, store + TRANSFER.rack, pickupAt(goods), pantryAt(goods), COOK]) {
+      for (const t of [mark - 0.001, mark, mark + 0.001]) {
+        const { index, time } = roundAt(FIRST + (i * ROUND + t) / 3600);
+        assert.deepEqual(dayBook(index, time)[goods], dayBook(i, t)[goods], `${i} ${goods} at ${t}s`);
+      }
+    }
+  }
 });
 
 test('account for every measure through weighing, cellar receipt, kitchen issue and cooking', () => {

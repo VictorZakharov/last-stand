@@ -17,15 +17,20 @@ export const ISSUE = 450;
 /** The cellar replays the same carry backwards when issuing a load.
  * Times are measured from the start of that load's kitchen call. */
 export const TRANSFER = { spacing: 20, trolley: 10.4, rack: 7.73, raised: 19, shut: 13 };
+// Fractional hours and delays can put a transfer just before its own mark.
+// Keep all rooms on the same microsecond clock, including at the closing bell.
+export const clockSeconds = (s: number) => Math.round(s * 1e6) / 1e6;
 export const callAt = (goods: Goods) => ISSUE + GOODS.indexOf(goods) * TRANSFER.spacing;
-export const pickupAt = (goods: Goods) => callAt(goods) + TRANSFER.trolley - TRANSFER.rack;
+export const pickupAt = (goods: Goods) => clockSeconds(callAt(goods) + TRANSFER.trolley - TRANSFER.rack);
 export const pantryAt = (goods: Goods) => callAt(goods) + TRANSFER.raised + TRANSFER.shut;
 export const COOK = pantryAt('basket') + 1;
 
 export function roundAt(hour: number) {
-  const seconds = ((hour + 24 - FIRST) % 24) * 3600;
+  const day = 24 * 3600;
+  const sinceDawn = clockSeconds((hour - FIRST) * 3600);
+  const seconds = (sinceDawn % day + day) % day;
   const index = Math.floor(seconds / ROUND);
-  return { index, time: seconds % ROUND, open: index < RUNS };
+  return { index, time: clockSeconds(seconds % ROUND), open: index < RUNS };
 }
 
 /** The store mark is the arrival of the loaded trolley, before the carry to the rack. */

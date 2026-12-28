@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { supplyRound } from '../../../src/world/castle/bayQueue.ts';
 import { COOK, dayBook, FIRST, ISSUE, ROUND, RUNS } from '../../../src/world/castle/dayBook.ts';
 import { mealAt } from '../../../src/world/castle/kitchenIssue.ts';
 
@@ -10,7 +11,10 @@ test('the kitchen never uses goods still coming from the cellar', () => {
     for (const t of [0, ISSUE, COOK - 0.01]) assert.equal(mealAt(hour(t)).index, previous - 1);
     const meal = mealAt(hour(COOK));
     assert.equal(meal.index, index);
-    const before = dayBook(index, COOK - 1), after = dayBook(index, COOK);
+    const before = dayBook(index, COOK - 1);
+    const served = supplyRound(hour(COOK), false);
+    const after = dayBook(served.index, served.time);
+    assert.deepEqual(mealAt(hour(COOK)), meal);
     assert.equal(meal.crock * after.sack.opening, after.sack.stored);
     for (const [vessel, ingredient] of [
       ['chest', 'roots'], ['sack', 'flour'], ['barrel', 'meat'], ['basket', 'oil'],

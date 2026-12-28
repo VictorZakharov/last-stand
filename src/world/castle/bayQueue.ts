@@ -1,7 +1,7 @@
 // Right of way at the portcullis. Accumulate only the time a visitor
 // actually blocks a passage. Recover it while the crew waits for its next
 // job, never by accelerating the carried load or jumping to the new mark.
-import { COOK, manifest, ROUND, roundAt, RUNS } from './dayBook.ts';
+import { clockSeconds, COOK, GOODS, manifest, ROUND, roundAt, RUNS } from './dayBook.ts';
 import { closingAt, startOf, loadAt } from './unload.ts';
 
 type Brake = (shown: number, dt: number) => number;
@@ -14,6 +14,10 @@ export class BayQueue {
   /** Unrecovered time to add to the last kitchen handover. */
   get delay(): number {
     return this.last - this.shown;
+  }
+
+  get waiting(): boolean {
+    return this.occupied;
   }
 
   /** Other rooms can read a delayed round without stepping the crew. */
@@ -44,15 +48,21 @@ export class BayQueue {
     // Hold at a planted stance on either side. A visitor can enter behind
     // the load as well, including just before the watch lowers the bar.
     if (blocked) {
-      const back = load === 'basket' && rejected;
-      const lower = closingAt(back, load);
-      // A visitor can still walk under the far end after the first few
-      // degrees of travel. Brake at this exact angle, with the crank held.
-      if (phase >= lower.start && phase < lower.end) return this.shown;
-      const stops = load === 'sack' ? [18.4, 25.5, 30.55, lower.start] : [18.4, back ? 30 : 25.5, lower.start];
-      for (const mark of stops) {
-        const wait = start + mark;
-        if (this.shown <= wait && this.shown + dt >= wait) return this.shown = wait;
+      // A long frame can span several loads. Check the first crossing
+      // ahead, even when the previous bar has already shut.
+      for (const goods of GOODS) {
+        const at = startOf(goods);
+        if (at > this.shown + dt) break;
+        const back = goods === 'basket' && rejected;
+        const lower = closingAt(back, goods);
+        if (this.shown >= at + lower.end) continue;
+        // A visitor can still walk under the far end during lowering.
+        if (this.shown >= at + lower.start) return this.shown;
+        const stops = goods === 'sack' ? [18.4, 25.5, 30.55, lower.start] : [18.4, back ? 30 : 25.5, lower.start];
+        for (const mark of stops) {
+          const wait = at + mark;
+          if (this.shown <= wait && this.shown + dt >= wait) return this.shown = wait;
+        }
       }
     }
     let next = this.shown + dt;
@@ -83,15 +93,22 @@ export function supplyRound(hour: number, blocked?: boolean, brake?: Brake) {
   let index = active?.index ?? at.index;
   let start = active?.start ?? index * ROUND;
   let queue = active?.queue;
+  const held = blocked && queue?.waiting;
   while (index < RUNS) {
-    const elapsed = now - start;
-    const clear = start + (queue?.delay ?? 0) + CLEAR;
+    const elapsed = clockSeconds(now - start);
+    const clear = clockSeconds(start + (queue?.delay ?? 0) + CLEAR);
     let time = elapsed;
     if (blocked === undefined) time = queue?.projected(elapsed) ?? elapsed;
     else {
-      queue ??= new BayQueue();
+      if (!queue) {
+        queue = new BayQueue();
+        // Carry a known obstruction across the bell. A first visit still
+        // seeks directly to the current part of the run.
+        if (held) queue.sample(0, true);
+      }
       time = queue.sample(elapsed, blocked, manifest(index, 'basket').rejected, brake);
     }
+    time = clockSeconds(time);
     if (index === at.index || time < CLEAR) {
       if (queue && blocked !== undefined && active?.queue !== queue) active = { index, start, queue };
       return { index, time, open: true };

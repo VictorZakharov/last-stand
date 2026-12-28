@@ -21,7 +21,7 @@ const batches: Meal[] = [];
 /** The last cooked batch carries the kitchen through the night and dawn. */
 export function mealAt(hour: number): Meal {
   const { index, time } = supplyRound(hour);
-  const ready = index - (time + 1e-7 < COOK ? 1 : 0);
+  const ready = index - (time < COOK ? 1 : 0);
   const serving = ready < 0 || ready >= RUNS ? RUNS - 1 : ready;
   return batches[serving] ??= batch(serving);
 }
