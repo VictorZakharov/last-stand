@@ -91,6 +91,7 @@ npm run castle -- instances                          # each set of instances: ho
 npm run castle -- serve                              # keep the page's server and browser up; stop ends them
 npm run castle -- sand --film 6 --at 9               # six seconds of it, as an mp4, from its ninth second
 npm run castle -- stride exchange --at 49 --film 5   # two angles of exactly the same five seconds
+npm run castle -- shaftturn --hour 10.0975 --clock --at 1 --film 12 --hero 0,13  # shaft to flank on departure
 npm run castle -- arrive --hour 21                   # by night
 npm run castle -- 0,2.6,11,0,1.9,-8,58               # from a point, to a point, a field of view
 ```

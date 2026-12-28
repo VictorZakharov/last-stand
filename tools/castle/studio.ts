@@ -415,6 +415,13 @@ function viewOf(name: string): View {
       to: [-13.8 + (x + 13.8) * follow, 0.99, -2.32 + (z + 2.32) * follow], fov: 55,
     };
   }
+  if (!INSIDE && name === 'shaftturn') {
+    // Keep north fixed as the shoulders swing past both shafts. Follow the
+    // saddle rather than the bob of the head or a point on the spinning rim.
+    const { x, z } = freightAt(supplyRound(hourNow()).time);
+    const y = groundAt(x, z);
+    return { from: [x + 0.84, y + 3.21, z + 0.47], to: [x, y + 0.69, z], fov: 48 };
+  }
   if (!INSIDE && name === 'cartwalk') {
     // Leave the lens outside the shed while the door is moving. Follow the
     // centre of the team, without spinning with the cart on the hairpin.
