@@ -13,7 +13,7 @@ import { bookPile, openBook } from './bound';
 import { rack } from './casework';
 import { washing } from './chamberPieces';
 import { boots, cloakPegs } from './clothing';
-import { wallShelf } from './comforts';
+import { mirror, wallShelf } from './comforts';
 import { banner } from './fittings';
 import { cheese, crock, loaf } from './food';
 import { chair, chest, cot, press, roundTable, settle, stool, table } from './furniture';
@@ -205,7 +205,7 @@ function pressing(node: Node, mats: CastleMats): void {
 
 /** A round glass on the wall in a turned frame. */
 function wallGlass(node: Node, mats: CastleMats, y: number): void {
-  fine(add(node, shapes.circle(0.15, 26), mats.steel, 0, y, 0.022));
+  mirror(node, mats, shapes.ring(0, 0.15, 26, 7), 0, y, 0.022);
   add(node, shapes.torus(0.158, 0.02, 7, 28), mats.timber, 0, y, 0.02);
   fine(add(node, shapes.torus(0.143, 0.006, 5, 28), mats.gold, 0, y, 0.028));
 }
@@ -236,7 +236,10 @@ export function maidsRoom(yard: Yard, shell: FloorShell): void {
   });
   // --- what's to be pressed, in the light of the south window, and what's to be mended ---
   stood(yard, 'the pressing table', -10.2, 9.5, 0, (node) => pressing(node, mats));
-  stood(yard, 'the irons', -8.45, 9.55, 0.2, (node) => {
+  stood(yard, 'the irons', -8.45, 9.55, 0.2, (slabbed) => {
+    // (on a slab let into the boards: a stove with fire in it stands on no wood)
+    board(slabbed, 0.86, 0.04, 0.86, 0, 0, 0, mats.rubble, { ease: 0.012 });
+    const node = framed(slabbed, 0, 0.04, 0);
     drum(node, 0.19, 0.22, 0.5, 0, 0.1, 0, mats.cast, 16);
     for (let k = 0; k < 3; k++) drum(node, 0.022, 0.028, 0.12, Math.cos(k * 2.1) * 0.15, 0, Math.sin(k * 2.1) * 0.15, mats.iron, 7);
     fine(add(node, shapes.torus(0.195, 0.012, 5, 20).rotateX(Math.PI / 2), mats.iron, 0, 0.6, 0));
@@ -255,9 +258,9 @@ export function maidsRoom(yard: Yard, shell: FloorShell): void {
     const back = framed(node, 0, 0, 0, 1.35);
     const pipe = overhead(back);
     bent(back, [V(0, 0.44, 0.18), V(0, 0.45, 0.27), V(0, 0.52, 0.32), V(0, 0.66, 0.32), V(0, 1.0, 0.32)], 0.05, mats.cast, 12, 12);
-    drum(pipe, 0.05, 0.05, HIGH_CEILING - 1.0, 0, 1.0, 0.32, mats.cast, 12);
+    drum(pipe, 0.05, 0.05, HIGH_CEILING - 1.04, 0, 1.0, 0.32, mats.cast, 12);
     for (const y of [1.0, 2.1]) drum(pipe, 0.058, 0.058, 0.035, 0, y, 0.32, mats.iron, 12);
-    drum(pipe, 0.12, 0.1, 0.03, 0, HIGH_CEILING - 0.032, 0.32, mats.iron, 16);
+    drum(pipe, 0.12, 0.1, 0.03, 0, HIGH_CEILING - 0.072, 0.32, mats.iron, 16);
   }, { one: true });
   passed(yard, "the maids' rug", -10.2, 7.35, 0, (node) => rug(node, mats, 0, 0, 3.4, 1.7, 'madder'));
   // --- on it, where they sit of an evening: their round table, the wool that's to be spun ---
@@ -292,7 +295,8 @@ export function maidsRoom(yard: Yard, shell: FloorShell): void {
   stood(yard, 'linen shelves', -12.4, south, NORTH, (node) => rack(node, mats, 1.9, 0.46, [0.34, 0.86, 1.38], (y, shelf) => {
     for (let k = 0; k < 4; k++) foldedUp(node, mats, shelf ? 'linen' : k % 2 ? 'red' : 'blue', 0.38, 0.34, 0.1 + ((k + shelf) % 3) * 0.045, 3, (k - 1.5) * 0.45, y, 0.24, 0);
   }));
-  const airer = framed(shell.ceiling, -13.3, 0, 9.7);
+  // (over the stove's warmth, end on to the door: before the stair it hung across its arch)
+  const airer = framed(shell.ceiling, -8.75, 0, 7.75, EAST);
   airer.name = 'the airer';
   for (const z of [-0.24, 0.24]) {
     pole(airer, V(-1.1, 3.0, z), V(1.1, 3.0, z), 0.016, mats.planks, 8);

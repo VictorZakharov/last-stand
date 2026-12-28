@@ -1,7 +1,7 @@
 // What the castle's people take off and put down: a glove, a pair of boots, a cloak on its stand or its peg.
 import { Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { gathered } from './drapery';
+import { gathered, inFolds } from './drapery';
 import { Laid, newOutline, sawnOut } from './eased';
 import { workedCloth } from './hangings';
 import { board, fine, framed, raked, type Paint } from './joinery';
@@ -55,9 +55,11 @@ export function boots(node: Node, mats: CastleMats, x: number, z: number, high =
 
 /** A cloak hung by its collar from (x, y, z), `high` of it, clasped at the neck and falling in folds. */
 export function cloak(node: Node, mats: CastleMats, material: Paint, x: number, y: number, z: number, high: number, r = 0.2, flat = 0.55): void {
-  // (its shoulders fall out from the collar at once, and it hangs flat: drawn in at its head it was a shut umbrella)
-  const wide = (down: number): number => 0.34 + 0.66 * Math.min(1, down * 5) ** 0.5 + 0.12 * down;
-  gathered(node, material, x, y - high, z, high, (down) => r * wide(down), { folds: 7, deep: 0.2, flat: flat * 0.82, rows: 11 });
+  // (its shoulders fall out from the collar at once and it opens all the way to its hem: drawn in at its head it was a shut
+  // umbrella, and as wide at the shoulder as at the hem a painted board)
+  const wide = (down: number): number => 0.36 + 0.42 * Math.min(1, down * 4.5) ** 0.6 + 0.46 * down;
+  const { material: laidIn, dye } = inFolds(mats, material);
+  gathered(node, laidIn, x, y - high, z, high, (down) => r * wide(down), { folds: 8, deep: 0.24, flat: flat * 0.82, rows: 12, dye });
   const collar = add(node, shapes.torus(r * 0.36, r * 0.13, 6, 14).rotateX(Math.PI / 2), mats.leather, x, y - 0.01, z);
   collar.scale.set(1, 1, flat * 1.5);
   fine(add(node, shapes.sphere(0.017, 8, 6), mats.gold, x, y - 0.04, z + r * 0.5 * flat));

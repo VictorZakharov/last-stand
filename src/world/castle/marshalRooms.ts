@@ -3,7 +3,7 @@
 // on its stand; and her bath, the water carried up every seventh day all the same.
 // (The frame is highWatch.ts'.)
 import { HIGH_CEILING, HIGH_ROOMS } from '../../data/castleHigh';
-import { Vec3, type LitMaterial, type Node } from '../../engine/api/index.ts';
+import { Color, Vec3, type LitMaterial, type Node } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { TAU } from '../../util';
 import { brazier } from './armouryPieces';
@@ -13,6 +13,7 @@ import { greatBed, letters, washing, windowSeat } from './chamberPieces';
 import { boots, cloakPegs, hat } from './clothing';
 import { bathCanopy, dressingBench, longGlass } from './comforts';
 import { arras } from './curtains';
+import { foldShade, inFolds, shadedIn } from './drapery';
 import { chair, chest, press, roundTable, settle, stool, table } from './furniture';
 import { tapestry } from './hangings';
 import { breast, fireplace } from './keepFire';
@@ -35,7 +36,7 @@ const EAST = Math.PI / 2, WEST = -Math.PI / 2, NORTH = Math.PI, SOUTH = 0;
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 /** her hearth along the east wall (z), how wide it is, and her bed's middle (x) (m) */
 export const HER_HEARTH = { z: 6.85, wide: 1.5 };
-const BED = 11.7;
+const BED = 11.1;
 
 /** Her bedchamber. */
 export function bedchamber(yard: Yard, shell: FloorShell): void {
@@ -87,7 +88,7 @@ function gown(node: Node, mats: CastleMats, cloth: LitMaterial, trimmed: LitMate
   pole(node, V(0, 0.08, 0), V(0, 1.52, 0), 0.022, mats.timber, 8);
   turned(node, 'finial', 0.045, 0.16, 0, 1.5, 0, mats.gold, 10);
   const line: [number, number][] = [[0.37, 0.1], [0.345, 0.3], [0.29, 0.6], [0.215, 0.86], [0.145, 1.02], [0.15, 1.1], [0.175, 1.24], [0.18, 1.33], [0.13, 1.41], [0.06, 1.45]];
-  const skirt = shapes.lathe(line.map(([r, y]) => ({ x: r, y })) as never, 40);
+  const skirt = shapes.lathe(line.map(([r, y]) => ({ x: r, y })) as never, 66);
   const { position } = skirt.attributes;
   for (let k = 0; k < position.count; k++) {
     const [x, y, z] = [position.getX(k), position.getY(k), position.getZ(k)];
@@ -98,7 +99,13 @@ function gown(node: Node, mats: CastleMats, cloth: LitMaterial, trimmed: LitMate
     position.setXYZ(k, x * fold, y, z * fold * flat);
   }
   skirt.computeVertexNormals();
-  add(node, skirt, cloth);
+  const { material, dye = new Color(0xffffff) } = inFolds(mats, cloth);
+  skirt.setAttribute('color', shadedIn(dye, Array.from({ length: position.count }, (_, k) => {
+    const [x, y, z] = [position.getX(k), position.getY(k), position.getZ(k)];
+    const angle = Math.atan2(z, x);
+    return y > 1.02 ? 0.94 : foldShade(Math.cos(angle * 11 + Math.sin(angle * 3)), Math.min(1, (1.02 - y) * 1.6));
+  })));
+  add(node, skirt, material);
   const girdle = fine(add(node, shapes.torus(0.15, 0.014, 6, 30).rotateX(Math.PI / 2), trimmed, 0, 1.03, 0));
   girdle.scale.z = 0.72;
   for (const side of [-1, 1]) {
@@ -113,7 +120,7 @@ function gown(node: Node, mats: CastleMats, cloth: LitMaterial, trimmed: LitMate
 export function wardrobeRoom(yard: Yard, shell: FloorShell): void {
   const { mats } = yard;
   const { west, east, north, south } = HIGH_ROOMS.wardrobe;
-  for (const x of [0.75, 2.85, 4.95]) stood(yard, 'her presses', x, north, SOUTH, (node) => press(node, mats, 1.85, 2.4));
+  for (const x of [0.8, 2.8, 4.8]) stood(yard, 'her presses', x, north, SOUTH, (node) => press(node, mats, 1.85, 2.4));
   passed(yard, 'the long carpet', 2.85, 8.2, 0, (node) => rug(node, mats, 0, 0, 4.6, 2.3, 'indigo'));
   // --- her parade harness and what she wore to the hall, on their stands ---
   stood(yard, 'her parade harness', east - 0.62, 5.35, WEST + 0.25, (node) => paradeHarness(node, mats), { one: true });
@@ -165,6 +172,12 @@ function tub(node: Node, mats: CastleMats): void {
     { staves: 26, hoops: [0.1, 0.34, 0.58], broad: 0.045, wood: mats.planks, iron: mats.gold, thick: 0.03 });
   // (no lower than its staves are lined, or the floor showed between)
   add(bath, shapes.circle(half * 0.95, 34).rotateX(-Math.PI / 2), mats.pool, 0, high - 0.09, 0);
+  // (the roses' petals strewn on it: bare, it was a flat blue lid)
+  for (let k = 0; k < 15; k++) {
+    const [angle, out] = [k * 2.4, half * 0.82 * Math.sqrt((k + 0.6) / 15)];
+    const petal = fine(add(bath, shapes.sphere(0.03, 8, 5).scale(0.75, 0.2, 1.05), k % 3 ? mats.crimson : mats.page, Math.cos(angle) * out, high - 0.086, Math.sin(angle) * out));
+    petal.rotation.set(0.12 * Math.sin(k * 3), k * 1.7, 0.1);
+  }
   // (its linen, hung over the rim in shallow scallops)
   const lining = shapes.cylinder(half + 0.02, half + 0.035, 0.17, 72, 1, true);
   const { position } = lining.attributes;

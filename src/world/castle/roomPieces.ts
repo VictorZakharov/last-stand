@@ -4,15 +4,16 @@ import { Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry, TAU } from '../../util';
 import { bookPile } from './bound';
+import { pleatedPanel } from './drapery';
 import { table } from './furniture';
-import { board, boss, crest, fine, framed, frieze, padded, raked, relief, stud, turned, type Paint } from './joinery';
+import { board, boss, crest, fine, framed, frieze, raked, relief, stud, turned, type Paint } from './joinery';
 import { add, pole } from './kit';
 import type { CastleMats } from './mats';
 import { bent, candle, jug, vessel } from './wares';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 
-/** A folding screen of three leaves, each framed in walnut, damask over traceried panels, hinged in brass. */
+/** A folding screen of three leaves, each framed in walnut, pleated velvet over traceried panels, hinged in brass. */
 export function foldingScreen(node: Node, mats: CastleMats, cloth: Paint): void {
   const [wide, high] = [0.62, 1.72];
   // (each leaf from the last one's edge, folded the other way)
@@ -31,7 +32,10 @@ export function foldingScreen(node: Node, mats: CastleMats, cloth: Paint): void 
     for (const face of [1, -1]) {
       const out = face > 0 ? 0 : Math.PI;
       relief(leaf, mats, 'tracery', wide - 0.12, 0.46, 0, 0.42, face * 0.0078, { turn: out });
-      padded(leaf, wide - 0.13, high - 0.82, 0, 0.72 + (high - 0.78) / 2, face * 0.012, cloth, out);
+      // (pleated behind a gilt fillet: quilted, its two dark panels had nothing on them)
+      pleatedPanel(leaf, mats, cloth, wide - 0.13, high - 0.82, 0, 0.74, face * 0.0125, out);
+      for (const y of [0.735, high - 0.085]) fine(board(leaf, wide - 0.13, 0.012, 0.006, 0, y, face * 0.017, mats.gold, { ease: 0.002 }));
+      boss(leaf, mats, 'star', 0.075, 0, 0.72 + (high - 0.78) / 2, face * 0.0185, { turn: out });
     }
     crest(leaf, wide - 0.1, 0.13, 0.026, 0, high + 0.0, 0, mats.timber);
     boss(leaf, mats, 'rosette', 0.036, 0, high + 0.045, 0.0145);

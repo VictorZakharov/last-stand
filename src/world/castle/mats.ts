@@ -62,6 +62,9 @@ function sheetMat(sheet: Sheet, look: { rough: number; back?: boolean }): LitMat
 const HALF_WIDE = [0.5, 1] as const;
 const courses = (relief: number) => pbrMaterialMaps(castleStone('courses'), HALF_WIDE, relief);
 
+/** the cloths that hang in folds: each one's dye, laid in the vertices with the shade between its folds (`drapery.ts`) */
+export const DYES = { blue: LIVERY, canvas: 0xd9cba8, leather: 0x6e4a30, madder: 0xa2402f, velvet: 0x3c5c92, crimson: 0x9c2b33 } as const;
+
 /** The castle's materials: the ward's, or the keep's within (`inside`), whose dressed stone is smooth: out in the weather
  *  it's pitted, and by a fire's light a column of it looked holed. */
 export function castleMats(inside = false) {
@@ -75,7 +78,7 @@ export function castleMats(inside = false) {
   const carved = pbrMaterialMaps(carving(), 1, 1);
   const lime = pbrMaterialMaps(limewash(), 1, 0.7);
   const trodden = pbrMaterialMaps(soil(), 1, 0.9);
-  let velvet: LitMaterial | undefined, crimson: LitMaterial | undefined;
+  let velvet: LitMaterial | undefined, crimson: LitMaterial | undefined, pile: LitMaterial | undefined;
   const dyed = (color: number) => free(new LitMaterial({ map: surface('velvet'), color, roughness: 0.9 }));
   const planked = pbrMaterialMaps(floorboards(), 0.36, 0.38);
   return {
@@ -137,8 +140,13 @@ export function castleMats(inside = false) {
     carvedStone: free(new LitMaterial({ map: stoneShading(carved.map), normalMap: carved.normalMap, normalScale: carved.normalScale, color: 0xe6d9bf,
       roughness: 0.85 })),
     /** damask in the Marshal's blue and in red */
-    get velvet() { return velvet ??= dyed(0x3c5c92); },
-    get crimson() { return crimson ??= dyed(0x9c2b33); },
+    get velvet() { return velvet ??= dyed(DYES.velvet); },
+    get crimson() { return crimson ??= dyed(DYES.crimson); },
+    /** velvet and plain cloth hung in folds, their dye and the shade between the folds in the vertices (`DYES`) */
+    get velvetFolds() { return pile ??= free(new LitMaterial({ map: surface('velvet'), color: 0xffffff, roughness: 0.9, vertexColors: true })); },
+    folds: free(new LitMaterial({ ...pbrMaterialMaps(cloth(), 2, 0.8), color: 0xffffff, vertexColors: true })),
+    /** a looking glass: its own pale depth, a sheen across it, in its vertices (`comforts.ts` `mirror`) */
+    glass: free(new LitMaterial({ color: 0xffffff, roughness: 0.4, vertexColors: true })),
     boards: free(new LitMaterial({ ...pbrMaterialMaps(boards(), 1, 0.8), color: toned('boards', 0x7d6040) })),
     /** a ceiling's boards, as the floors' are: in the plank map's broad grain they read as corrugated iron */
     ceiling: new LitMaterial({ ...planked, map: quietBoards(planked.map), color: toned('floorboards', 0x6f5136), roughness: 1 }),

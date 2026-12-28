@@ -144,7 +144,7 @@ export function bookcase(node: Node, mats: CastleMats, wide: number, low: number
   const [deep, head] = [0.36, low + (count - 1) * step + 0.05];
   // (its back and all over its top shelf go with the ceiling: from above its books are what's seen of it)
   const over = overhead(node);
-  board(over, wide, head - 0.02, 0.02, 0, 0.02, 0.012, mats.timber);
+  board(over, wide, head - 0.02, 0.02, 0, 0.02, 0.012, mats.beams);
   for (let k = 0; k < count - 1; k++) {
     board(node, wide - 0.06, 0.05, deep - 0.03, 0, low + k * step, deep / 2 - 0.012, mats.beams);
     fine(frieze(node, mats, 'braid', wide - 0.1, 0.034, 0, low + k * step + 0.025, deep - 0.027));
@@ -153,7 +153,7 @@ export function bookcase(node: Node, mats: CastleMats, wide: number, low: number
   for (let k = 0; k <= bays; k++) {
     const end = k === 0 || k === bays;
     const x = (k / bays - 0.5) * wide;
-    board(node, end ? 0.07 : 0.05, head, end ? deep : deep - 0.02, x, 0, deep / 2, mats.timber);
+    board(node, end ? 0.07 : 0.05, head, end ? deep : deep - 0.02, x, 0, deep / 2, mats.beams);
     if (!end) continue;
     const pilaster = frieze(node, mats, 'vine', head - 0.36, 0.062, x, head / 2 + 0.02, deep, {});
     pilaster.rotation.z = HALF_PI;

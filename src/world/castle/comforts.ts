@@ -1,6 +1,6 @@
 // What makes the keep's plainer rooms lived in: a shelf on a wall, the Marshal's long glass and the bench before it, and
 // the curtained canopy over her bath. A thing on a wall has the wall's face at z = 0, the room to +z.
-import type { Node } from '../../engine/api/index.ts';
+import { Attribute, type Geometry, type Node } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { newOutline, sawnOut } from './eased';
 import { curtain, valance } from './drapery';
@@ -31,6 +31,21 @@ export function wallShelf(node: Node, mats: CastleMats, wide: number, y: number,
   fills(framed(node, 0, y, SHELF.off));
 }
 
+/** `shape` as a looking glass, its face to +z: deep and pale, two sheens slanting over it. Nothing here mirrors a room, and
+ *  polished steel's own cloudy picture read as grey sky. */
+export function mirror(node: Node, mats: CastleMats, shape: Geometry, x: number, y: number, z: number): void {
+  const { position } = shape.attributes;
+  const colours = new Float32Array(position.count * 3);
+  for (let k = 0; k < position.count; k++) {
+    const slant = position.getX(k) + position.getY(k) * 0.55;
+    const sheen = Math.exp(-(((slant - 0.08) / 0.07) ** 2)) + 0.55 * Math.exp(-(((slant + 0.12) / 0.03) ** 2));
+    const pale = 0.2 + 0.05 * position.getY(k) + 0.2 * sheen;
+    colours.set([pale * 0.88, pale * 0.97, pale * 1.06], k * 3);
+  }
+  shape.setAttribute('color', new Attribute(colours, 3));
+  fine(add(node, shape, mats.glass, x, y, z)).name = 'looking glass';
+}
+
 /** A glass as tall as she is, hung between two turned posts so it tips, its face to +z. */
 export function longGlass(node: Node, mats: CastleMats): void {
   const [half, high] = [0.4, 1.5];
@@ -49,7 +64,7 @@ export function longGlass(node: Node, mats: CastleMats): void {
   for (const side of [-1, 1]) board(glass, 0.05, high - 0.02, 0.04, side * (wide / 2 - 0.025), low, 0, mats.timber, { ease: 0.012 });
   for (const y of [low, low + high - 0.07]) board(glass, wide - 0.1, 0.05, 0.036, 0, y, 0, mats.timber, { ease: 0.01 });
   board(glass, wide - 0.08, high - 0.1, 0.012, 0, low + 0.03, -0.006, mats.planks, { ease: 0 });
-  fine(board(glass, wide - 0.1, high - 0.12, 0.006, 0, low + 0.04, 0.003, mats.steel, { ease: 0 }));
+  mirror(glass, mats, shapes.plane(wide - 0.1, high - 0.12, 18, 40), 0, low + 0.04 + (high - 0.12) / 2, 0.0075);
   crest(glass, wide - 0.04, 0.12, 0.03, 0, low + high - 0.02, 0, mats.timber);
 }
 
@@ -67,7 +82,8 @@ export function dressingBench(node: Node, mats: CastleMats, wide: number, cover:
 }
 
 /** A canopy over a bath, under a ceiling `node` is on: a frame `wide` by `deep`, its valance `drop` under the ceiling, and a
- *  curtain at each corner drawn back and tied, down to `foot` under the ceiling. Hung from its ring alone it was a lampshade. */
+ *  curtain at each corner of its back (-z) drawn back and tied, down to `foot` under the ceiling: at all four, one always hung
+ *  before whoever looked at the bath. Hung from its ring alone it was a lampshade. */
 export function bathCanopy(node: Node, mats: CastleMats, wide: number, deep: number, drop: number, foot: number, cloth: Paint): void {
   for (const side of [-1, 1]) {
     board(node, wide, 0.07, 0.06, 0, -drop - 0.07, side * (deep / 2 - 0.03), mats.timber, { ease: 0.012 });
@@ -76,7 +92,7 @@ export function bathCanopy(node: Node, mats: CastleMats, wide: number, deep: num
     valance(node, mats, cloth, deep, 0.24, side * (wide / 2 + 0.012), -drop - 0.03, 0, side * Math.PI / 2);
     for (const end of [-1, 1]) {
       const [x, z] = [side * (wide / 2 - 0.08), end * (deep / 2 - 0.08)];
-      curtain(node, mats, cloth, x, -foot, z, foot - drop - 0.06, 0.1);
+      if (end < 0) curtain(node, mats, cloth, x, -foot, z, foot - drop - 0.06, 0.1);
       board(node, 0.05, drop, 0.05, side * (wide / 2 - 0.03), -drop, end * (deep / 2 - 0.03), mats.timber, { ease: 0.01 });
       turned(node, 'finial', 0.035, 0.1, side * (wide / 2 - 0.03), -drop - 0.17, end * (deep / 2 - 0.03), mats.gold, 9);
     }

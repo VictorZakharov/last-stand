@@ -8,13 +8,14 @@ import { shelfOfBooks, shelveAsOne, shelvingOf } from '../books';
 import { bookPile, openBook } from './bound';
 import { bookBays, bookcase, ladder } from './casework';
 import { windowSeat } from './chamberPieces';
-import { chair, lectern, roundTable, table } from './furniture';
+import { chair, lectern, roundTable, stool, table } from './furniture';
 import { candleRing } from './hallPieces';
-import { board, frieze, relief } from './joinery';
+import { board, framed, frieze, relief } from './joinery';
 import type { FloorShell } from './keep';
 import type { Yard } from './kit';
 import { passed, stood } from './place';
 import { deedBoxes, pigeonholes } from './records';
+import { besideAReader, readingPress } from './readingPress';
 import { rug } from './rugs';
 import { chartChest, librarySteps } from './starWork';
 import { basket, candelabrum, chamberstick, globe, mug, rolls, sheetOf } from './wares';
@@ -56,9 +57,9 @@ export function library(yard: Yard, shell: FloorShell): void {
       });
     }, { h: 2.6 });
   });
-  shelveAsOne(group, shelving);
-  for (const x of [-1.98, 1.98]) stood(yard, "the cases' pilaster", x, south, NORTH, (node) => {
-    board(node, 0.2, 2.5, 0.28, 0, 0, 0.14, mats.timber);
+  // (as wide as the gap it fills: narrower, a strip of bright wall stood up either side of it)
+  for (const [x, z, turn, wide] of [[-1.98, south, NORTH, 0.44], [1.98, south, NORTH, 0.44], [east, -2.585, WEST, 0.32]] as const) stood(yard, "the cases' pilaster", x, z, turn, (node) => {
+    board(node, wide, 2.5, 0.28, 0, 0, 0.14, mats.timber);
     relief(node, mats, 'tracery', 0.15, 0.5, 0, 1.9, 0.28);
     frieze(node, mats, 'vine', 1.2, 0.12, 0, 0.9, 0.28).rotation.z = Math.PI / 2;
   });
@@ -78,6 +79,24 @@ export function library(yard: Yard, shell: FloorShell): void {
     for (const side of [-1, 1]) {
       passed(yard, "a reader's chair", side * 0.5 * (nth ? -1 : 1), z + side * 0.95, side > 0 ? NORTH : 0, (node) => chair(node, mats, 0, 0, 0));
     }
+  }
+  // --- between the tables a press to read at from either side, its best books on chains ---
+  stood(yard, 'the reading press', 0, -5.05, 0, (node) => {
+    readingPress(node, mats, 2.1, (turn, from, to, y, space) => {
+      // (its books are laid with the cases', in the room's own frame)
+      const side = framed(group, 0, 0, -5.05, turn);
+      shelfOfBooks(group, { oak: mats.planks }, shelving, side, from, to, y, space, rng);
+    });
+  });
+  shelveAsOne(group, shelving);
+  // --- and by the cases of the south wall, two chairs across a rug ---
+  passed(yard, "the south readers' rug", 3.4, 0.3, 0, (node) => rug(node, mats, 0, 0, 2.6, 1.7, 'indigo'));
+  stood(yard, "the south readers' table", 3.4, 0.3, 0, (node) => {
+    roundTable(node, mats, 0.4, 0.66);
+    besideAReader(node, mats, 0.66, 77);
+  }, { one: true });
+  for (const side of [-1, 1]) {
+    passed(yard, "a reader's chair", 3.4 + side * 0.96, 0.3, side > 0 ? WEST : EAST, (node) => chair(node, mats, 0, 0, 0, mats.crimson));
   }
   // --- by the cases: two chairs drawn up to one candle, and across from them the charts that go with the shelves ---
   passed(yard, "the readers' rug", -3.45, -5.75, 0, (node) => rug(node, mats, 0, 0, 2.4, 1.7, 'madder'));
@@ -103,7 +122,9 @@ export function library(yard: Yard, shell: FloorShell): void {
   for (const x of [-3.7, 0, 3.7]) stood(yard, 'window seat', x, north, SOUTH, (node) => windowSeat(node, mats, x ? mats.velvet : mats.crimson));
   stood(yard, 'the globe', -1.85, north + 0.65, 0, globe, { one: true });
   stood(yard, 'the lectern', 1.85, north + 0.75, 0, lectern, { one: true });
-  stood(yard, 'the map table', -3.7, 1.0 - 1.35, 0, (node) => {
+  passed(yard, "the map table's rug", -3.7, -0.35, 0, (node) => rug(node, mats, 0, 0, 2.2, 1.7, 'madder'));
+  for (const [x, z] of [[-4.5, -0.1], [-3.35, -1.15]] as const) passed(yard, "a reader's stool", x, z, 0, (node) => stool(node, mats, 0, 0));
+  stood(yard, 'the map table', -3.7, -0.35, 0, (node) => {
     roundTable(node, mats, 0.62);
     sheetOf(node, mats, 'chart', 0.86, 0.6, 0, 0.78, 0, 0.35);
     rolls(node, mats, 0.1, 0.785, -0.42, 4, 0.34);

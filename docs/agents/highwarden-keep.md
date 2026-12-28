@@ -17,6 +17,11 @@ Notes of [`src/world/castle`](../../src/world/castle/AGENTS.md), a bullet a modu
   So does a column told to (`hidesNobody`, the cellars' vaults): the camera stood inside one and saw two bright rings.
   `lab castlecamera --keep`, `--high` and `--cellars` look from every room and doorway (252, 140 and 172 views), and the
   canary holds the walls still.
+- `drapery.ts` (`inFolds`, `foldShade`, `DYES` in `mats.ts`): cloth in folds is laid in one of two white materials, its dye and the shade
+  of its hollows in its vertices: every colour of cloak, curtain and gown is two draws a room. Undarkened a cloak was a flat board. The
+  dye is told by the material's name, as the worker's materials have no colour. A leaf stretched in pleats is `pleatedPanel`.
+- `comforts.ts` (`mirror`): a looking glass is deep and pale with two sheens slanting over it, in its vertices. Polished steel's own
+  picture read as clouds.
 - `innerWalls.ts`, `outerWalls.ts`, `turretStair.ts`, `shellShown.ts`, `roomCeilings.ts`: any floor's shell, off its plan. A
   corner's arch belongs to the two outer walls it stands across, and is left out with either.
 - `keep.ts`: a wall inside a room is added with its hull's planes (`hullOf`), or it shuts the floor behind it: a wall's
@@ -41,6 +46,9 @@ Notes of [`src/world/castle`](../../src/world/castle/AGENTS.md), a bullet a modu
   in it the view can't be judged.
 - `overhead.ts`: what a piece carries over itself (a canopy, a bookcase's top and back, a stove's pipe) leaves with the ceiling:
   from above a bed was a blank board.
+- `readingPress.ts`, `highLibrary.ts`: the library's middle is a press to read at from either side, its books in the cases' own mesh
+  (`shelveAsOne` comes after the last book). What fills the gap between two cases is as wide as the gap, and what's under the rings of
+  candles is `beams`: a polished board there was a white streak.
 - `roofHatch.ts` (`HATCH`, `data/castleRoof.ts`): the watch's stair at the roof is an opening with a flight going down it. Three
   boards over a black sheet read as no stairs at all. Its flight is gentler than the look down it from above, or its risers hide it.
 - `roomSight.ts`: from the hall only the rooms its doorways show are drawn. It's closed only while the walls stand solid: seen

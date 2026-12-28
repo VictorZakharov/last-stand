@@ -93,8 +93,9 @@ export function pigeonholes(node: Node, mats: CastleMats, { from, to, y }: Shelf
   const centre = (from + to) / 2 + 0.012;
   const cells = Math.max(3, Math.round(wide / 0.26));
   const each = wide / cells;
-  board(node, wide, 0.014, deep, centre, y + high / 2 - 0.007, middle, mats.planks, { ease: 0.003 });
-  for (let k = 1; k < cells; k++) board(node, 0.012, high - 0.004, deep - 0.004, centre - wide / 2 + k * each, y, middle, mats.planks, { ease: 0.003 });
+  // (dull: under the rings of candles a polished one was a white streak along the shelf)
+  board(node, wide, 0.014, deep, centre, y + high / 2 - 0.007, middle, mats.beams, { ease: 0.003 });
+  for (let k = 1; k < cells; k++) board(node, 0.012, high - 0.004, deep - 0.004, centre - wide / 2 + k * each, y, middle, mats.beams, { ease: 0.003 });
   for (let row = 0; row < 2; row++) {
     for (let k = 0; k < cells; k++) {
       if (rng() < 0.1) continue;
