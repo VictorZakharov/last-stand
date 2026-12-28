@@ -54,10 +54,21 @@ clear with `--hero 0,13` unless checking the blocked lane.
   brace against the guides, backboard and pallet throughout travel. A closed door hid a 22 mm
   overlap and the upper braces entered their guides by 30 mm.
 
+## The end of a shift
+
+`closedFor` measures time after the later of 18:00 and the last delayed handover. At that point
+the kitchen team takes the turret stair. The cellar team follows 54 seconds later. At 06:00 they
+reverse that order. `indoorShift.ts` keeps both feet on the winding steps past the arch.
+
+In the ward, `yardShift.ts` requests a passage through the same doors as the watch. Begin a film
+just before the bell so the crew is still at work when the room opens. At 05:56 the clerk comes
+out first. The inside porter needs to pass the other one's post before it fills. Always preserve
+this order when waiting behind the sentries. Hold the first cart until everyone is back.
+
 ## Checks
 
 Run `npm run castle:test` for clock boundaries, inventory, delays and routes. In the shared studio
-run `npm run castle -- freight`, `porters`, `delivery` and `delivery cellar`. Add `60hz` for the
+run `npm run castle -- freight`, `porters`, `delivery`, `delivery cellar` and `yardshift`. Add `60hz` for the
 second sampling rate. `porters attachments` alone tests contact on tags, wax, slings and rolling
 hoops before merging the meshes. It deliberately detaches a tag from each vessel. Review the
 full motion in the cameras above after changes to timings, grips, shutters or geometry.

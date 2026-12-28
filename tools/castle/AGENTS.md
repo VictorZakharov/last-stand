@@ -151,6 +151,10 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   With `workshop smith`, measure the centre of the striking face against the iron across the toe,
   then follow the jaws and the shoe to the coals. A head at the right height can still strike with
   its corner. Check `anvilface` for contact, `anvil` for the whole swing and `anvilwalk` for the carry.
+- `yardShift.ts` follows the receiving crew on the same visit through closing and the next dawn.
+  Include the watch in the run. It can delay all three walkers past their scheduled starts.
+  Check both the crossing and the return to the exact working post. An earlier queue passed
+  all six crossings but left two people waiting forever on the way back to the scales.
 - The page's port is the same from run to run, as the maps the browser keeps are that address's. Beside another run it
   takes the next free one. The port `serve` is asked on is the worktree's own.
 - `check` takes the floor a plant grows from for open (`trodden` in `greenery.ts`): what keeps a body off a rose is its

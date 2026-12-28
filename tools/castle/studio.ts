@@ -36,6 +36,7 @@ import { hawking } from './hawking';
 import { service } from './service';
 import { ladderCheck } from './ladderCheck';
 import { motionCheck, STEP } from './motionCheck';
+import { yardShiftCheck } from './yardShift';
 import { holdCutFades } from '../../src/core/cutFade';
 import { updateSeeThrough } from '../../src/core/seeThrough';
 import { pieceCosts, pieceSheet, type Sheet } from './pieces';
@@ -446,6 +447,12 @@ function viewOf(name: string): View {
       to: [x - 0.18 * (1 - road) + 0.45 * wash, y + 0.93, z - 0.24 * wash], fov: 42,
     };
   }
+  if (name === 'staffside' && !INSIDE) {
+    // Stay inside the stone rail. A straight side view separates both boots
+    // from the far edge of the dress as it clears the next riser.
+    const { x, y, z } = room.group.getObjectByName('castle castellan')!.position;
+    return { from: [x + 2.61, y + 0.91, z + 0.44], to: [x, y + 0.75, z], fov: 47 };
+  }
   if (name === 'treads' && exchange.length === 3) {
     const { x, y, z } = exchange.reduce((a, b) => a.position.z > b.position.z ? a : b).position;
     return { from: [x - 3.45, y + 1.36, z + 0.75], to: [x, y + 0.92, z], fov: 41 };
@@ -533,6 +540,10 @@ async function motion(): Promise<{ measured: string[]; faults: string[] }> {
 }
 
 const castleStudio = {
+  async yardshift(names: string[]) {
+    await ready({ at: 0.6, hero: [0, 13] });
+    return yardShiftCheck(room, names.includes('60hz') ? 60 : 30);
+  },
   armour, chancery, culls, fewer, grooming, hawking, service, workshop, motion, picture, drawnWith, frame, ready,
   porters: (names: string[]) => portersCheck(names.includes('60hz') ? 60 : 30,
     names.includes('tailoring'), names.includes('attachments')),

@@ -9,6 +9,7 @@ type Mark = Pick<PorterMark, 'x' | 'z' | 'yaw'>;
 const south = 0, east = Math.PI / 2, north = Math.PI, west = -east;
 const reserve: Mark = { x: -18.79, z: -29.14, yaw: west };
 const rest: Mark[] = [{ x: -19.72, z: -24.95, yaw: west }, { x: -18.83, z: -25.24, yaw: west }];
+export const YARD_POSTS = rest.map(mark => ({ ...mark, floor: COURT }));
 
 function follow(t: number, a: Mark, ...legs: [number, number, Mark][]): Mark {
   for (const [from, to, b] of legs) {

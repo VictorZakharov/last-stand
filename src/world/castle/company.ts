@@ -682,6 +682,7 @@ const SHEARS = { left: new Vec3(0.083, 1.04, 0.29), right: new Vec3(-0.083, 1.04
 export class Company {
   private readonly walkers: Walker[] = [];
   private watch?: DoorWatch;
+  get entrance(): DoorWatch | undefined { return this.watch; }
   private lastStep = -Infinity;
   private lastHour = -Infinity;
   /** those up on the walls (data/castle.ts `Hand.up`) */

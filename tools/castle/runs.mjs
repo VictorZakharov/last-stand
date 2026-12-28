@@ -170,9 +170,9 @@ async function pictures(run) {
   const { page, errors } = await pageAt(run, isolated ? '&check=1' : query, asked.size);
   await lowerProcesses(browser);
   const { views, hour, at, hero, talk, task, him } = asked;
-  if (isolated || asked.motion || asked.culls || asked.fewer) {
+  if (isolated || asked.motion || asked.culls || asked.fewer || asked.yardshift) {
     const mode = ['armour', 'chancery', 'grooming', 'hawking', 'service', 'workshop', 'porters', 'freight',
-      'delivery', 'motion', 'culls', 'fewer'].find((name) => asked[name]);
+      'delivery', 'motion', 'yardshift', 'culls', 'fewer'].find((name) => asked[name]);
     const result = await page.evaluate(([mode, names, state]) => (
       mode === 'motion' ? window.castleStudio.motion() : window.castleStudio[mode](names, state)
     ), [mode, views, { hour, at }]).catch((error) => {
