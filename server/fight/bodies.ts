@@ -10,8 +10,6 @@ type Edit = { start: number; end: number; text: string };
 
 /** What hangs a joint or reads one, so a call of it is never dropped. */
 const JOINTS = new Set(['joint', 'stripRig', 'buildHumanoid']);
-/** What only the engine's crowd shader or a frame on screen reads. */
-const DRAWN = new Set(['foePose', 'glowLook']);
 /** A method on something made outside that leaves it as it was. */
 const READS = new Set([
   'at', 'clone', 'concat', 'distanceTo', 'dot', 'entries', 'filter', 'flatMap', 'getX', 'getY', 'getZ', 'includes',
@@ -208,8 +206,10 @@ class Pass {
       if (node.type === 'BlockStatement' && !node.body.length && BLOCKS.has(up.at(-1)!.type) && up.at(-1)!.type === 'BlockStatement') {
         this.drop(node);
       }
-      if (node.type === 'CallExpression' && DRAWN.has(node.callee.name)) {
-        this.drop(node, 'undefined');
+      // Standalone combat and the rendered crowd share the pose program. Only
+      // its material and particle callback can be removed from a server body.
+      if (node.type === 'CallExpression' && node.callee.name === 'glowLook') {
+        this.drop(node, '() => {}');
         return false;
       }
     });
