@@ -123,6 +123,74 @@ test('basket recovery waits for the reserve transfer and keeps a separate delay 
   near(yard(ISSUE + crossing), ISSUE);
 });
 
+test('the same basket wait gives the same kitchen clock even when the return is skipped', () => {
+  for (const [index, wait] of [[8, 10], [9, 10], [8, ROUND + 20]]) {
+    for (const route of ['watch', 'skip', 'stores', 'forecast']) {
+      const mark = startOf('basket') + (manifest(index, 'basket').rejected ? 30 : 25.5);
+      const owed = Math.max(0, wait - 18);
+      const at = (s: number) => hour(index, s + wait);
+      supplyRound(FIRST);
+      // Enter just before the stop. Only the part spent standing counts.
+      supplyRound(hour(index, mark - 0.2), true);
+      near(supplyRound(at(mark), true).time, mark);
+      near(supplyRound(at(310), false).time, 310);
+      if (route === 'watch') {
+        near(supplyRound(at(311), false).time, 311);
+        near(supplyRound(at(311.25), false).time, 311.25);
+      }
+      if (route !== 'forecast') near(supplyRound(at(330), route === 'stores' ? 'indoors' : false).time, 330);
+      for (const t of [ISSUE, pantryAt('basket'), COOK - 0.01, COOK]) {
+        const now = hour(index, t + owed);
+        const round = supplyRound(now, route === 'forecast' ? undefined : 'indoors');
+        assert.deepEqual(round, { index, time: t, open: true }, route);
+        assert.equal(mealAt(now).index, t < COOK ? index - 1 : index);
+      }
+      if (wait > ROUND) {
+        const next = hour(index, COOK + 3 + owed);
+        assert.deepEqual(supplyRound(next, false), { index: index + 1, time: 1, open: true }, route);
+      }
+    }
+  }
+});
+
+test('separate entry and lowering holds share one basket break', () => {
+  for (const rejected of [false, true]) {
+    const queue = new BayQueue();
+    const entry = startOf('basket') + 18.4;
+    const lowering = startOf('basket') + closingAt(rejected, 'basket').start + 0.35;
+    queue.sample(entry, true, rejected);
+    near(queue.sample(entry + 6, true, rejected), entry);
+    near(queue.sample(lowering + 6, false, rejected), lowering);
+    near(queue.sample(lowering + 6, true, rejected), lowering);
+    near(queue.sample(lowering + 20, true, rejected), lowering);
+    near(queue.delay, 2);
+    near(queue.projected(ISSUE + 2), ISSUE);
+    near(queue.sample(COOK + 2, 'indoors'), COOK);
+  }
+});
+
+test('a skipped basket break leaves the dawn and water delays on the kitchen clock', () => {
+  for (const watch of [false, true]) {
+    const queue = new BayQueue(), lane = new WaterCrossing();
+    const yard = (t: number) => queue.sample(t, false, true, lane.brake);
+    near(queue.sample(7, false, false, 'awaitCrew'), 0);
+    near(yard(274), 267);
+    near(queue.sample(274, true, true), 267);
+    near(queue.sample(284, true, true), 267);
+    near(yard(327), 310);
+    if (watch) {
+      near(yard(328), 311);
+      near(yard(328.25), 311.25);
+    }
+    near(yard(361), 344);
+    lane.observe(-24.18, -17.68, true);
+    near(yard(366), 344);
+    near(queue.delay, 12);
+    near(queue.sample(ISSUE + 12, 'indoors'), ISSUE);
+    near(queue.sample(COOK + 12, 'indoors'), COOK);
+  }
+});
+
 test('moving indoors before the cart returns preserves the meal and next delayed departure', () => {
   const wait = ROUND + 20;
   const at = (t: number) => hour(8, t + wait);

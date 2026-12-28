@@ -1,8 +1,7 @@
 // Right of way at the portcullis. Accumulate only the time a visitor
 // actually blocks a passage. Recover it while the crew waits for its next
 // job, never by accelerating the carried load or jumping to the new mark.
-import { clockSeconds, COOK, GOODS, ISSUE, manifest, ROUND, roundAt, RUNS } from './dayBook.ts';
-import { DELIVERY } from './freightRoute.ts';
+import { clockSeconds, COOK, GOODS, ISSUE, manifest, ROUND, roundAt, RUNS, type Goods } from './dayBook.ts';
 import { closingAt, startOf, loadAt } from './unload.ts';
 
 type Brake = 'awaitCrew' | {
@@ -22,6 +21,14 @@ export class BayQueue {
   private indoors = false;
   private seen = 0;
   private gateDelay = 0;
+
+  /** Record only the time actually held at the basket gate. A room
+   * change can skip the entire wait between unloading and backing out.
+   * Earlier delays and a later water crossing keep their own clocks. */
+  private hold(load: Goods, until: number, stop: number): number {
+    if (load === 'basket') this.gateDelay = Math.min(18, this.gateDelay + (until - stop));
+    return this.shown = stop;
+  }
 
   /** Spend the porter break once, whether seen from the yard or the stores. */
   private afterRest(time: number): number {
@@ -96,23 +103,17 @@ export class BayQueue {
         const lower = closingAt(back, goods);
         if (this.shown >= at + lower.end) continue;
         // A visitor can still walk under the far end during lowering.
-        if (this.shown >= at + lower.start) return this.shown;
+        if (this.shown >= at + lower.start) return this.hold(goods, this.shown + dt, this.shown);
         const stops = goods === 'sack' ? [18.4, 25.5, 30.55, lower.start] : [18.4, back ? 30 : 25.5, lower.start];
         for (const mark of stops) {
           const wait = at + mark;
-          if (this.shown <= wait && this.shown + dt >= wait) return this.shown = wait;
+          if (this.shown <= wait && this.shown + dt >= wait) return this.hold(goods, this.shown + dt, wait);
         }
       }
     }
     let next = this.shown + dt;
     if (phase >= 41 && phase < 53 && load !== 'basket') {
       next = Math.max(next, Math.min(start + 53, now, next + 0.35 * dt));
-    }
-    // The porters are home but the drover still has to check the harness,
-    // turn and lead the cart away. Save the gate delay before the return
-    // crossing so the water carrier's own wait stays on the kitchen clock.
-    if (load === 'basket' && phase >= 74 && this.shown < DELIVERY.leaves) {
-      this.gateDelay = Math.min(18, Math.max(0, now - next));
     }
     next = this.afterRest(next);
     if (this.shown > COOK + 60) next = now;
