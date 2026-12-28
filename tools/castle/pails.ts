@@ -39,6 +39,9 @@ export function waterRound(actor: Node) {
   const rising = [0, 0], previous = [0.016, 0.016];
   const origins = [new Vec3(), new Vec3()];
   let drift = 0, levelError = 0;
+  // Bound the outer corners of the coping in courtFixtures.well and the pins in stores.bucket.
+  const stone = Math.hypot(0.85 + 0.4 / 2, 0.57 / 2), pail = 0.173;
+  let clearance = Infinity, leaving = 0, returning = 0;
   function sample() {
     for (const fist of fists) {
       beam.worldToLocal(fist.getWorldPosition(at));
@@ -47,6 +50,19 @@ export function waterRound(actor: Node) {
     poses++;
     pails.forEach((water, i) => {
       const jet = jets[i], bucket = water.parent!;
+      // Both ends of the tilted cylinder sweep past the stone, even when the root clears it.
+      for (const y of [0, 0.285]) {
+        bucket.localToWorld(centre.set(0, y, 0));
+        const radius = Math.hypot(centre.x - PLACES.well.x, centre.z - PLACES.well.z);
+        clearance = Math.min(clearance, radius - stone - pail);
+      }
+      if (i === 0 && actor.userData.action !== 'lift') {
+        const away = actor.position.x - PLACES.well.x;
+        if (away > 1.55 && away < 2.4 && Math.abs(actor.position.z - PLACES.well.z) < 0.75) {
+          if (water.position.y > 0.2) leaving++;
+          else returning++;
+        }
+      }
       if (actor.userData.action === 'lift' && jet.visible) {
         bucket.getWorldPosition(centre);
         if (!origins[i].lengthSq()) origins[i].copy(centre);
@@ -103,6 +119,8 @@ export function waterRound(actor: Node) {
   }
   function report(measured: string[], faults: string[]) {
     measured.push('Yoke grip ' + miss.toFixed(4) + ' over ' + poses);
+    measured.push('Pail clearance ' + clearance.toFixed(3) + ' m, out ' + leaving + ', back ' + returning);
+    if (!(clearance > 0.03) || !leaving || !returning) faults.push('Pails must clear the well in both directions');
     measured.push('Pail drift ' + drift.toFixed(4) + ' m, fill error ' + levelError.toFixed(4) + ' m');
     if (drift > 0.003 || levelError > 0.001 || rising[0] !== rising[1]) faults.push('Uneven fill or moving pails');
     measured.push('Yoke fills ' + rising + ' source ' + source.toFixed(3) + ' rim ' + outer.toFixed(3)

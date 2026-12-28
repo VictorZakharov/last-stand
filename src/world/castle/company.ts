@@ -109,7 +109,7 @@ class Walker {
   private readonly sword?: SwordWork;
   private readonly hammer?: Node;
   private readonly service?: HallService;
-  private detour: Stop[] = [];
+  private detour: (Stop & { backwards?: boolean })[] = [];
   private asleep = false;
   private post?: Obstacle;
   private stop = 0;
@@ -335,14 +335,18 @@ class Walker {
         }
         this.done = 0;
       } else {
-        face = way;
+        // Step back from the pipes before swinging the yoke round. The gait and obstacle
+        // checks still need the direction of travel, even when it is behind his shoulders.
+        const backing = stop === this.detour[0] && this.detour[0].backwards;
+        face = backing ? stop.facing : way;
         // (turned towards it first, then off; slowing into the stop; held while the hero's in the way or by them)
-        const turned = Math.abs(between(this.facing, way)) < 0.7;
+        const turned = Math.abs(between(this.facing, face)) < 0.7;
         const steps = crossing && at.z > FRONT.edge - 0.64 && at.z < FRONT_FOOT + 0.58;
         // Maintain a walking pace through intermediate corners. Slow down
         // for a turn onto the stair, without coming to a stop on the paving.
         const approach = this.treads && !sentry && !stop.secs ? 0.46 : 0.12;
-        if (turned && !waits && !blocked) wanted = Math.min(steps && sentry ? 0.74 : PACE.walk, approach + left * 2.2);
+        const pace = backing ? 0.62 : steps && sentry ? 0.74 : PACE.walk;
+        if (turned && !waits && !blocked) wanted = Math.min(pace, approach + left * 2.2);
         else if (waits) face = Math.atan2(heroAt.x - at.x, heroAt.z - at.z);
       }
       this.speed = damp(this.speed, wanted, PACE.ease, dt);
@@ -361,7 +365,10 @@ class Walker {
       this.goal.x = this.goal.z = 0;
       if (!talked && !this.linen?.recovering && Math.abs(between(this.facing, face)) < 0.35) this.done += dt;
       if (this.done >= stop.secs && !talked && this.round.length > 1 && !waits) {
-        if (stop.via) for (const at of stop.via) this.detour.push({ at, deed: 'stand', facing: 0, secs: 0 });
+        if (stop.via) for (const at of stop.via) {
+          const backwards = stop.deed === 'draw' && at === stop.via[0];
+          this.detour.push({ at, deed: 'stand', facing: stop.facing, secs: 0, backwards });
+        }
         this.stop = (this.stop + 1) % this.round.length;
         this.walking = true;
       }

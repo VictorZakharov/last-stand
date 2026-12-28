@@ -206,6 +206,8 @@ const LOOKOUTS: readonly Frame[] = RING.flatMap(([x, z], nth) => {
 export const INNER_WATCH = post(standing(-9.4, -0.9));
 /** The carrier stands here to tip both pails over the cook's trough. */
 export const WATER_STOP = by(PLACES.cauldron, -2.1, 1.8, EAST + 0.6, 'stand', 8);
+// Turn outside the sweep of a hanging pail, then come straight in to the pipes.
+const WELL_TURN: WardSpot = [PLACES.well.x + 2.25, PLACES.well.z];
 
 export const CASTLE_HANDS: readonly Hand[] = [
   // the keep's door, the inner gate and the ramp's
@@ -233,10 +235,10 @@ export const CASTLE_HANDS: readonly Hand[] = [
     by(PLACES.cauldron, 0.6, 2.8, EAST, 'survey', 7),
   ] },
   { livery: 'carrier', round: [
-    by(PLACES.well, 1.5, 0, WEST, 'draw', 12),
+    { ...by(PLACES.well, 1.5, 0, WEST, 'draw', 12), via: [WELL_TURN] },
     { at: [-22.3, -14.6], facing: EAST, deed: 'survey', secs: 4 },
     WATER_STOP,
-    { at: [-22.3, -14.6], facing: SOUTH, deed: 'survey', secs: 4 },
+    { at: [-22.3, -14.6], facing: SOUTH, deed: 'survey', secs: 4, via: [WELL_TURN] },
   ] },
 ];
 
