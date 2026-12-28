@@ -10,9 +10,20 @@
  * @property {Record<string, string>} allowed the page's modules it may reach, by path under `src`, each with why
  */
 
+/** The modules that name something of the page and are any entry's to load, by path under `src`, each with why: they ask
+ *  for it only where there is some, and do without it elsewhere. Never one that needs the page to work. */
+export const WITHOUT_A_PAGE = Object.freeze({
+  'core/betaFeatures.ts': 'the player\'s choices, none where there\'s no storage: a worker is told its page\'s (`setBetas`)',
+});
+
 /** Each entry's policy, by its path from the repository's root. */
 // (in alphabetical order, held by its test: check:sorted reads one-line entries alone)
 export const ENTRIES = {
+  // Held: the castle's rocks cut into clusters off the page.
+  'src/engine/clusterLevels.worker.ts': {
+    held: true,
+    allowed: { 'engine/clusterLevels.ts': 'the levels\' maths, run in this worker: no global of the page' },
+  },
   // Held since the heroes' builders load nothing of the page (the pose worker's untangling: canvases from
   // core/canvasMaker.ts, kept choices from core/choicesKept.ts, the eyes' maths in entities/eyesFrame.ts).
   'src/entities/models/hands.worker.ts': { held: true, allowed: {} },
@@ -66,13 +77,6 @@ export const ENTRIES = {
       'ui/sculpt/light.ts': 'the sculpts\' kit, pure maths: no global of the page',
       'ui/sculpt/relief.ts': 'the sculpts\' kit, pure maths: no global of the page',
       'ui/sculpt/sweep.ts': 'the sculpts\' kit, pure maths: no global of the page',
-    },
-  },
-  // Held as the head's worker: the Marble Bust's stone is carved on the heroes' own head (`head.ts`).
-  'src/world/bustStone.worker.ts': {
-    held: true,
-    allowed: {
-      'engine/rustCalls.ts': 'the engine\'s free functions, none till its module is loaded: a worker loads its own',
     },
   },
   // Held: the chair field's room (PR 1537's demonstration); its light the village's, from world/villageLook.ts, not

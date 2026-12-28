@@ -10,6 +10,7 @@
 !tsconfig.json
 !src/
 !public/
+!scripts/castleFiles.ts
 !scripts/ezTree.ts
 !scripts/kept.ts
 !scripts/landing.ts

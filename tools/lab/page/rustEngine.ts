@@ -1,7 +1,7 @@
 // `lab rust`: the Rust engine's frame (`src/engine`, Bulwark) where the hero stands, pictured and timed: the walk of
 // the scene and the engine's own work by the browser's clock, the GPU's time by the engine's timestamps, its draw
 // calls, objects and triangles, what it couldn't draw by its kind, and its boot.
-import type { Fixture, Lab, Report } from './lab';
+import { detailOnPage, type Fixture, type Lab, type Report } from './lab';
 import { BIOMES, type BiomeId } from '../../../src/data/biomes';
 import { faceCamera, type ViewMode } from '../../../src/core/renderer';
 import { outlinedLook } from '../../../src/ui/overlay/outline';
@@ -10,7 +10,9 @@ import { G } from '../../../src/state';
 import { perfClock } from '../../../src/core/perfClock';
 import { RUST } from '../../../src/engine';
 import type { FrameStats } from '../../../src/engine/bridge';
+import { inAndOut } from './changeOfPlace';
 import { canvasSaid, plainCanvasSaid } from './rustCanvas';
+import { settleBeforeTiming } from './perfSettled';
 import { partsSaid } from './rustParts';
 import { RustSamples, timingRange } from './rustSamples';
 import { blendedSaid } from './rustBlended';
@@ -22,19 +24,22 @@ import { skyLightLines, turnToSkyLight } from './skyLight';
 import { foesAt } from './death';
 import { crowdPlaces } from './crowd';
 import { Vec3 } from './sceneApi.ts';
+import { aloftAt, groundHeight, setAloft } from '../../../src/world/ground';
 import { setQuality } from '../../../src/core/quality';
 import type { QualityLevel } from '../../../src/data/quality';
 import { bindKnown, pressing, skillNamed } from './cast';
 import type { Frame } from './lab';
-import { enterRoom, leaveRoom, roomHere } from '../../../src/game/rooms';
 import { TAPE } from '../../../src/engine/tape';
 import { tapeReplayed, type TapeReplayed } from './tapeReplayed';
 import type { RoomId } from '../../../src/data/houses';
 
+/** Options passed to the engine measurement on the page. */
 export interface RustCommand {
   biome: BiomeId;
   view: ViewMode;
   at?: [number, number];
+  /** how high the floor he stands on is, where the room has one over another (m) */
+  floor?: number;
   frames: number;
   /** foes stood before the hero (not in the village) */
   foes: number;
@@ -59,6 +64,8 @@ export interface RustCommand {
   skylight: boolean;
   /** the scene's materials listed by their kind and what they ask of a renderer */
   census: boolean;
+  /** with `room`, what's thinned for where he stands made by the game's worker first, and timed */
+  detailWorker?: boolean;
   /** the frame's GPU time by its parts, as the engine times them within one frame */
   parts?: boolean;
   /** the blended meshes shown listed by how they're drawn and what they are */
@@ -126,17 +133,40 @@ async function gpuOver(lab: Lab, frames: number): Promise<string> {
   }
 }
 
-/** The hero stood where the command asks, its foes before him. */
 /** the frames the view is given to settle after the camera is turned */
 const TURN_FRAMES = 30;
 
-async function stand(lab: Lab, command: RustCommand): Promise<string> {
-  for (const [path, values] of Object.entries(command.tune)) window.__tune?.(path, values);
-  await standAt(lab, command);
-  if (command.turned !== undefined) {
-    faceCamera((command.turned * Math.PI) / 180 - Math.PI);
+/** The camera turned as the command asks, and the view given time to settle. */
+async function turnedAs(lab: Lab, { turned }: RustCommand): Promise<void> {
+  if (turned === undefined) return;
+  faceCamera((turned * Math.PI) / 180 - Math.PI);
+  await lab.step(TURN_FRAMES);
+}
+
+/** The hero in a room, where the command stands him in it: at its door unless it says. */
+async function standInRoom(lab: Lab, command: RustCommand, problems: string[]): Promise<string> {
+  const said = await inAndOut(lab, command.room as RoomId, problems);
+  if (command.at) {
+    const [x, z] = command.at;
+    setAloft(aloftAt(command.floor ?? 0));
+    G.player.place(new Vec3(x, groundHeight(x, z), z), G.player.facing);
     await lab.step(TURN_FRAMES);
+    const { pos } = G.player;
+    const off = Math.hypot(pos.x - x, pos.z - z);
+    if (off > 0.5) problems.push(`he was stood at ${x},${z} and is ${off.toFixed(
+      1)} m from it: something's in the way`);
   }
+  await turnedAs(lab, command);
+  return `the ${command.room}'s room${command.at ? ` at ${command.at.join(',')}` : ''} (${said})`;
+}
+
+/** The hero stood where the command asks, its foes before him. */
+
+async function stand(lab: Lab, command: RustCommand, problems: string[]): Promise<string> {
+  for (const [path, values] of Object.entries(command.tune)) window.__tune?.(path, values);
+  // (with a room, where he stands and how he's turned are the room's)
+  await standAt(lab, command.room ? { ...command, at: undefined } : command);
+  if (!command.room) await turnedAs(lab, command);
   lab.wield({ wear: command.wear, rarity: command.rarity });
   levelsBefore = command.levels.length && RUST.bridge ? await gpuOver(lab, LEVEL_FRAMES) : undefined;
   for (const level of command.levels) {
@@ -158,7 +188,7 @@ async function stand(lab: Lab, command: RustCommand): Promise<string> {
     boss.dazed = 999;
   }
   if (command.heroes) return heroSelectionSaid();
-  if (command.room) return `the ${command.room}'s room (${await inAndOut(lab, command.room as RoomId)})`;
+  if (command.room) return standInRoom(lab, command, problems);
   return command.village ? 'the village' : `${G.arena.biome}${command.foes ? `, ${command.foes} foes` : ''}`;
 }
 
@@ -182,66 +212,22 @@ function castHeld(command: RustCommand): ((frame: number) => Frame) | undefined 
   };
 }
 
-/** The longest of the next `frames` frames, by the browser's clock (ms). */
-async function longestFrame(lab: Lab, frames: number): Promise<number> {
-  const clock = (window as unknown as { __labClock: { realNow: () => number } }).__labClock;
-  let longest = 0;
-  for (let frame = 0; frame < frames; frame++) {
-    const began = clock.realNow();
-    await lab.step(1);
-    longest = Math.max(longest, clock.realNow() - began);
-  }
-  return longest;
-}
-
-/** Frames stepped until the hero is in `room` (the game's own wait for its rooms, at most a minute): how long it
- *  took by the browser's clock (ms; 0 if he was in already). */
-async function untilInside(lab: Lab, room: RoomId): Promise<number> {
-  const clock = (window as unknown as { __labClock: { realNow: () => number; realFrame: () => Promise<void> } }).__labClock;
-  const began = clock.realNow();
-  if (roomHere() === room) return 0;
-  while (roomHere() !== room && clock.realNow() - began < 60000) {
-    await lab.step(1);
-    await clock.realFrame();
-  }
-  return clock.realNow() - began;
-}
-
-/** The hero gone into `room`, out again and in once more, drawn each time: the longest frame of each change of
- *  place (a first visit hands the room over; a way out or a second visit should hand over nothing). He's left
- *  inside. From play: each took 20 s. */
-async function inAndOut(lab: Lab, room: RoomId): Promise<string> {
-  const drawing = lab.drawing;
-  lab.drawing = true;
-  const times: string[] = [];
-  try {
-    enterRoom(room);
-    times.push(`in ${(await longestFrame(lab, 5)).toFixed(0)} ms`);
-    // (on a page booted --cold the rooms aren't ready: the game shows its bar and goes in when they are)
-    const waited = await untilInside(lab, room);
-    if (waited > 0) times.push(`after ${(waited / 1000).toFixed(1)} s under the game's Opening bar`);
-    leaveRoom();
-    times.push(`out ${(await longestFrame(lab, 5)).toFixed(0)} ms`);
-    enterRoom(room);
-    times.push(`in again ${(await longestFrame(lab, 5)).toFixed(0)} ms`);
-  } finally {
-    lab.drawing = drawing;
-  }
-  return `the longest frame going ${times.join(', ')}`;
-}
-
 /** How many of `kept` (each frame's count of frames in a row that kept the sun's shadow map) drew it. */
 function shadowFrames(kept: number[]): string {
   return `${kept.filter((frames) => frames === 0).length} of ${kept.length}`;
 }
 
+/** Read the engine frame and return any faults with the measurements. */
 export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report> {
   const bridge = RUST.bridge;
   if (!bridge) {
     const why = RUST.failed || 'not booted';
     return { text: `the Rust engine isn't running: ${why}`, problems: ['the Rust engine is not running'], moments: [] };
   }
-  const where = await stand(lab, command);
+  const problems: string[] = [];
+  // (his way in and out timed as a player's page has it: made on the page, each frame waited for all its rungs asked)
+  if (command.detailWorker) detailOnPage(false);
+  const where = await stand(lab, command, problems);
   const bodies = bodiesSaid(G.scene);
   if (command.nobody) hideBodies(G.scene);
   const sky = command.skylight ? await turnToSkyLight(lab) : undefined;
@@ -267,6 +253,10 @@ export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report
     said.push(parts.map(String).join(' '));
     consoleError(...parts);
   };
+  // (a great place's pieces thinned for where he stands first: made on the page while timed, 20 ms of each frame
+  // was that)
+  const thinned = command.room ? await settleBeforeTiming(lab, command.detailWorker) : undefined;
+  problems.push(...thinned?.problems ?? []);
   try {
     // (what's first met here is handed over before the frames timed)
     await lab.step(hold ? CAST_LEAD : 10, hold);
@@ -309,22 +299,26 @@ export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report
     `  CPU whole frame: ${timingRange(frames)}, the game's update and the lab's step `
       + `${(median(frames) - median(renders)).toFixed(2)} of it`,
     `  ${of('records')} records, ${of('culled')} things out of view, ${of('objects')} objects drawn `
-      + `in ${of('draws')} draw calls (+${of('shadowDraws')} for the sun's shadow), ${of('triangles')} triangles (+${of('shadowTriangles')})`,
+      + `in ${of('draws')} draw calls (+${of('shadowDraws')} for the sun's shadow), ${of(
+        'triangles')} triangles (+${of('shadowTriangles')})`,
     `  ${of('lowDraws')} draws at a quarter of the scene's pixels, laid over it`,
     `  fields placed ahead of their draws: ${of('fieldKept')} instances kept of ${of('fieldCounted')} counted `
       + '(none: placed at every vertex)',
     `  the sun's shadow drawn in ${shadowFrames(read.get('shadowsKept')!)} frames timed, kept as it was in the rest`,
     `  point lights left out of a ground cell they reach: ${leftOut} (one bit per frame light, up to 32)`,
     `  held: ${held.meshes} meshes, ${held.textures} maps, ${held.materials} materials, ${held.sets} instance sets; `
-      + `handed over while timed: ${handedOver.meshes} meshes, ${handedOver.textures} maps, ${handedOver.materials} materials`,
+      + `handed over while timed: ${handedOver.meshes} meshes, ${handedOver.textures} maps, ${
+        handedOver.materials} materials`,
     `  not drawn (a frame): ${skipped.join(', ') || 'nothing'}`,
     `  pipelines: ${RUST.pipelines.made} made, ${RUST.pipelines.made - madeBefore} of them while timed `
       + `(each compiled aside, its draws left out till it's ready)`,
-    `  the engine's boot: the module ${boot.wasmMs.toFixed(0)} ms, the device and pipelines ${boot.deviceMs.toFixed(0)} ms, `
+    `  the engine's boot: the module ${boot.wasmMs.toFixed(0)} ms, the device and pipelines ${
+      boot.deviceMs.toFixed(0)} ms, `
       + `its first frame ${boot.firstFrameMs.toFixed(0)} ms`,
   ];
   const told = bridge.levels.now();
-  lines.push(`  the level as the engine was told it: ${told.samples} samples a pixel, the sun's map ${told.shadowSize}, `
+  lines.push(`  the level as the engine was told it: ${told.samples} samples a pixel, the sun's map ${
+    told.shadowSize}, `
     + `the bloom at ${told.bloomShare} of the scene's pixels`);
   lines.push(overLine());
   if (levelsBefore !== undefined) {
@@ -335,9 +329,13 @@ export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report
   const own = `${lamps.own} of the place's own lights'`;
   lines.push(`  the lamps' shadows: ${lamps.drawn} lamps' drawn and ${own}, ${lamps.waiting} waiting`);
   const cache = bridge.lightCacheNow();
-  lines.push(`  the light cache: ${cache.lamps} lamps and ${cache.own} of the scene's own lights in ${cache.cells} cells of ${cache.cell.toFixed(2)} m, `
-    + `${(cache.cells * 16 / 1e6).toFixed(1)} MB on the GPU; baked ${cache.bakes} times, the last ${cache.ms.toFixed(0)} ms on the page; read ${cache.open.toFixed(2)} bright in the open, `
+  lines.push(`  the light cache: ${cache.lamps} lamps and ${cache.own} of the scene's own lights in ${
+    cache.cells} cells of ${cache.cell.toFixed(2)} m, `
+    + `${(cache.cells * 16
+      / 1e6).toFixed(1)} MB on the GPU; baked ${cache.bakes} times, the last ${cache.ms.toFixed(
+        0)} ms on the page; read ${cache.open.toFixed(2)} bright in the open, `
     + `${cache.sheltered.toFixed(2)} under the shelter`);
+  if (thinned) lines.push(`  before them: ${thinned.line}`);
   if (command.census) {
     lines.push(...census(G.scene, G.camera), ...heaviest(G.scene, G.camera), ...byPlace(lab, G.scene));
   }
@@ -345,11 +343,11 @@ export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report
   if (command.parts && samples.times.length) lines.push(...await partsSaid(median(samples.times)));
   else if (command.parts) lines.push('  the frame by its parts: no timestamps from the timed scene');
   if (command.census) lines.push('  the frame\'s point lights:', ...bridge.pointLines().map((line) => `    ${line}`));
-  lines.push(`  the hero at ${G.player.pos.x.toFixed(1)}, ${G.player.pos.z.toFixed(1)}; the camera's layers ${G.camera.layers.mask}`);
+  lines.push(`  the hero at ${G.player.pos.x.toFixed(1)}, ${G.player.pos.z.toFixed(1)}; the camera's layers ${
+    G.camera.layers.mask}`);
   // (in full: two boots of one commit a hair apart here draw a High frame's fine detail apart, and an A/B's
   // pictures differ with no change behind them; this line says so before the pictures are read)
   lines.push(`  the moment: the game's clock ${G.time} s, the camera at ${G.camera.position.toArray().join(', ')}`);
-  const problems: string[] = [];
   lines.push(`  ${bodies}${command.nobody ? ' (all hidden for these frames)' : ''}`);
   // (what reaches the canvas, read in the task that draws it: a tree from before has the engine's `said` too)
   const reached = canvasSaid(canvas);
@@ -367,7 +365,8 @@ export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report
   // (a cell lit by fewer lights than the one beside it shows as a square on the ground that follows the hero)
   if (leftOut > 0) problems.push(`${leftOut} times a point light was left out of a ground cell it reaches`);
   // (a skill's own look left out: from play, "no mage visual effects on spells when casting them")
-  if (command.cast && skipped.length) problems.push(`${command.cast} cast: not drawn by the engine: ${skipped.join(', ')}`);
+  if (command.cast
+    && skipped.length) problems.push(`${command.cast} cast: not drawn by the engine: ${skipped.join(', ')}`);
   for (const line of new Set(said)) problems.push(`said while drawing: ${line.slice(0, 1500)}`);
   return { text: lines.join('\n'), problems, moments: [pictured] };
 }

@@ -117,6 +117,12 @@ all three, learned over days in the Trials (#1518 and after):
   zoomed in the tunnel showed its arch whole and the chamber undarkened ("this is top down, and this is top down,
   but zoomed, why are they different?"). What must follow the camera itself (a lid over a wall's top, shown only
   to an eye over it: the tunnel's caps) reads `G.camera` on its own. `lab trialzoom --same` holds it.
+- **A fade's ghost is drawn after the flames behind it** (`GHOSTS` in `core/inLayers.ts`, `askGhostsLast` in
+  `engine/seeKinds.ts`). A layer writes its depth before what blends is drawn, so with Highwarden's keep a ghost before
+  it the watch-fire was coals alone. The engine draws the layers' ghosts last while a kind is a cover opened whole, and
+  knows a ghost by its kind leaving less than all of it: every such stand-in is of the last kind (`GHOST_SLOT`), opened
+  by a hundredth while one is shown, its look its material's own. A still of one waits a frame past its pipelines
+  (`SHADING_WAITS.left`), or the ghost isn't in it. `npm run castle -- topkeepfront toproof` pictures both.
 - **A blended stand-in for a solid thing is drawn its nearest layer alone** (`inLayers` in `core/inLayers.ts`,
   the engine's `ONE_LAYER` as the hall's roof has it, `flagsOf` in `engine/seeKinds.ts`; worker-safe, kept by
   a clone): a ghost of rock, a fade's blended copy of a part. Blended whole, each face along the eye's line is laid

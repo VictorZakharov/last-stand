@@ -8,7 +8,7 @@ import { pwa } from '../../../scripts/pwa.ts';
 test('portraits are excluded from install downloads and cached only after a successful request', async () => {
   const emitted = [];
   const plugin = pwa();
-  plugin.configResolved({ base: './', publicDir: resolve('public') });
+  plugin.configResolved({ base: './', publicDir: resolve('public'), root: resolve('.') });
   await plugin.generateBundle.call({ emitFile: (file) => emitted.push(file) }, {}, {
     'index.html': { type: 'asset', fileName: 'index.html', source: '<html>game</html>' },
     'assets/portrait-mage-01-hash.webp': { type: 'asset', fileName: 'assets/portrait-mage-01-hash.webp' },

@@ -16,7 +16,7 @@ import { perfClock } from '../core/perfClock';
 import { faceAt, pastWall } from './edge';
 import { WALL_R } from './propKit';
 import { entersHull, hullOf } from './hull';
-import { entersOutline, outlineOf, pushOff, type Outline } from './outline';
+import { entersOutline, facesBefore, outlineOf, pushOff, type FaceMet, type Outline } from './outline';
 import { standsAloft } from './ground';
 import { wallShape, type PlaceId } from '../data/biomes';
 
@@ -166,6 +166,7 @@ export class Wall {
   private furthest = 0;
   /** the nearest the line a body is kept inside of, or an outline, comes to the middle (m) */
   private least = Infinity;
+  private innerRadius = 0;
   private casts = 0;
 
   /** `outTo`: how far out a body may go at most (m), where it bounds a floor wider than its place's own (the chair
@@ -297,6 +298,8 @@ export class Wall {
     }
     this.furthest = maxReach;
     this.least = Math.min(nearest, ...this.limit);
+    // Even the chord joining two adjacent bins lies outside this circle.
+    this.innerRadius = Math.min(...this.limit) * Math.cos(Math.PI / BINS) - 1e-3;
   }
 
   /** `part` into `bins`, the slices its sphere crosses. */
@@ -528,14 +531,13 @@ export class Wall {
   }
 
   /** Braking distance straight out from the middle (m). At an arena rim both shoulders look for the wall too.
-   *  In a building a shoulder can already touch an open door beside him. Brake for what's ahead of his centre
-   *  and let keepIn slide his full circle along the door. */
+   *  Where the layout is free, only the line that bounds it: what's built stands any way round there (`faceAhead`). */
   roomOut(x: number, z: number, radius: number): number {
     const r = Math.hypot(x, z);
     if (r < 1e-6) return Infinity;
     const ux = x / r, uz = z / r;
     let room = this.limitAt(x, z) - radius - r;
-    const sides = wallShape(this.biome) === 'free' ? 0 : 1;
+    if (this.isFree) return room;
     const span = Math.ceil((Math.asin(Math.min(1, radius / Math.max(r, radius))) / TAU) * BINS) + 1;
     const middle = binOf(Math.atan2(z, x));
     const stamp = ++this.casts, up = standsAloft();
@@ -544,13 +546,37 @@ export class Wall {
         if (part.seen === stamp) continue;
         part.seen = stamp;
         if (part.aloft !== undefined && part.aloft !== up) continue;
-        for (let side = -sides; side <= sides; side++) {
+        for (let side = -1; side <= 1; side++) {
           const sx = x - uz * radius * side, sz = z + ux * radius * side;
           room = Math.min(room, entersOutline(part.outline!, sx, sz, ux, uz) - radius);
         }
       }
     }
     return room;
+  }
+
+  /** What's built about a layout of its own (the village, the castle), not a rim round an arena. */
+  private get isFree(): boolean { return wallShape(this.biome) === 'free'; }
+
+  /** The first face a body of `radius` going along (ux, uz) meets within `reach` of it, in `met`; false where nothing's
+   *  before it, or the wall is an arena's rim (`roomOut`). Read out from the middle as a rim is, the side of the castle's
+   *  garden gate stood before whoever walked through it: he was braked and turned aside all the way, his legs thrown. */
+  faceAhead(x: number, z: number, ux: number, uz: number, radius: number, reach: number, met: FaceMet): boolean {
+    if (!this.isFree) return false;
+    const r = Math.hypot(x, z);
+    const span = Math.min(BINS / 2, Math.ceil((Math.asin(Math.min(1, (radius + reach) / Math.max(r, radius + reach))) / TAU) * BINS) + 1);
+    const middle = binOf(Math.atan2(z, x));
+    const stamp = ++this.casts, up = standsAloft();
+    met.along = reach;
+    for (let k = -span; k < span; k++) {
+      for (const part of this.outlined[(middle + k + BINS) % BINS]) {
+        if (part.seen === stamp) continue;
+        part.seen = stamp;
+        if (part.aloft !== undefined && part.aloft !== up) continue;
+        facesBefore(part.outline!, x, z, ux, uz, radius, met);
+      }
+    }
+    return met.along < reach;
   }
 
   /** How far out the line a body is kept inside of is towards (x, z) (m), between the slices' points. */
@@ -564,6 +590,39 @@ export class Wall {
   private stretchAt(x: number, z: number): number {
     const k = Math.floor((((Math.atan2(z, x) % TAU) + TAU) % TAU) / TAU * BINS - 0.5);
     return (k + BINS) % BINS;
+  }
+
+  /** Mark cells certainly clear of the boundary and every outline. The planner
+   *  still asks standsIn for the cells left undecided and stamps obstacles last. */
+  clearInterior(open: Uint8Array, n: number, cell: number, pad: number, up: boolean, undecided: number): void {
+    const half = n * cell / 2;
+    const radius = this.innerRadius - pad;
+    if (radius <= 0) return;
+    for (let j = 1; j < n - 1; j++) {
+      const z = (j + 0.5) * cell - half;
+      if (Math.abs(z) >= radius) continue;
+      const width = Math.sqrt(radius * radius - z * z);
+      const start = Math.max(1, Math.ceil((half - width) / cell - 0.5));
+      open.fill(1, j * n + start, (j + 1) * n - start);
+    }
+    for (const part of this.parts) {
+      if (!part.outline || (part.aloft !== undefined && part.aloft !== up)) continue;
+      const { points } = part.outline;
+      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+      for (let i = 0; i < points.length; i += 2) {
+        x0 = Math.min(x0, points[i]);
+        x1 = Math.max(x1, points[i]);
+        z0 = Math.min(z0, points[i + 1]);
+        z1 = Math.max(z1, points[i + 1]);
+      }
+      const start = Math.max(1, Math.floor((x0 - pad + half) / cell));
+      const end = Math.min(n - 1, Math.ceil((x1 + pad + half) / cell));
+      if (end <= start) continue;
+      const bottom = Math.min(n - 1, Math.ceil((z1 + pad + half) / cell));
+      for (let j = Math.max(1, Math.floor((z0 - pad + half) / cell)); j < bottom; j++) {
+        open.fill(undecided, j * n + start, j * n + end);
+      }
+    }
   }
 
   /** Whether `pos` is past the line: on the outer side of the stretch its angle falls in (the floor seen from the

@@ -59,7 +59,14 @@ const ADAPT = { top: [0.35, 0.11], lobby: [0.45, 0.13], third: [1.2, 0.26], firs
  * views look at the sky, which needs their targets as they are.)
  */
 let adaptScale = 1;
-export function setAdaptScale(k: number): void { adaptScale = k; }
+/** How far the targets through the eyes are the third person's (1: the same; over it, past them), which daylight leaves alone. The eyes' own are for a
+ *  dark night's effects close up: by day the sky and pale stone alone are over them, and all of a castle in the sun was
+ *  pressed into one grey (from the owner: "some issue with color in 1st person, 3rd okay"). */
+let eyesByDay = 0;
+export function setAdaptScale(k: number, eyes = 0): void {
+  adaptScale = k;
+  eyesByDay = eyes;
+}
 /** `?adapt=0` holds the adaptation off (a studio render measured against a picture: its colours mustn't follow how
  *  much of the frame is dark hair) */
 const NO_ADAPT = typeof location !== 'undefined' && /[?&]adapt=0/.test(location.search);
@@ -1934,7 +1941,8 @@ export function render(): void {
   const frame = frameRect();
   fitBloodMask(frame.width, frame.height, grade.uniforms.uLow.value > 0);
   // the adaptation targets glide with the view
-  const target = (v: ViewMode, i: 0 | 1): number => v !== 'top' ? ADAPT[v][i]
+  const target = (v: ViewMode, i: 0 | 1): number => v === 'first' ? ADAPT.first[i] + (ADAPT.third[i] - ADAPT.first[i]) * eyesByDay
+    : v === 'third' ? ADAPT.third[i]
     : (ADAPT.lobby[i] + (ADAPT.top[i] - ADAPT.lobby[i]) * clamp((rig.zoom - CAMERA.lobbyZoom) / (1 - CAMERA.lobbyZoom), 0, 1)) * (i === 1 ? adaptScale : 1);
   const e = ease(rig.blend), u = grade.uniforms;
   u.uSmall.value = target(rig.fromView, 0) + (target(rig.view, 0) - target(rig.fromView, 0)) * e;

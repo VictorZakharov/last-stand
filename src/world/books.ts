@@ -4,7 +4,7 @@
 // canvases and each book's colour its own, put on a wall's shelving and drawn as an instanced mesh of covers for each
 // spine and one of pages; a shelf of them standing, some leaning on the last, a stack laid flat, a jar.
 import {
-  Attribute, Color, Euler, Geometry, InstancedMesh, LitMaterial, Mat4, Material, mergeGeometries, Mesh, Node, Quat, Vec2,
+  Attribute, Color, Euler, Geometry, InstancedMesh, LitMaterial, Mat3, Mat4, Material, mergeGeometries, Mesh, Node, Quat, Vec2,
   Vec3,
 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
@@ -153,7 +153,7 @@ export function lieBook(shelving: Shelving, frame: Node, x: number, y: number, z
 
 /** A shelf's books from `from` to `to` along it (the case's frame, its shelf's top at `y`, `space` m clear over it):
  *  rows standing, now and then one leaning on the last, a stack laid flat, a gap, or a jar. */
-export function shelfOfBooks(g: Node, M: Mats, shelving: Shelving, frame: Node, from: number, to: number,
+export function shelfOfBooks(g: Node, M: Pick<Mats, 'oak'>, shelving: Shelving, frame: Node, from: number, to: number,
   y: number, space: number, rng: () => number): void {
   let at = from;
   while (at < to - 0.05) {
@@ -198,10 +198,14 @@ export function shelfOfBooks(g: Node, M: Mats, shelving: Shelving, frame: Node, 
  *  the pages' paper (the rooms' `paper`, world/rooms.ts) */
 const ATLAS = { paper: 16, colour: '#e8d8b0' };
 let atlasMaterial: LitMaterial | null = null;
-function atlasOf(): LitMaterial {
+function* atlasOf(): Generator<void, LitMaterial> {
   if (atlasMaterial) return atlasMaterial;
   const { w, h } = SPINE_PX, c = canvasOf(w * SPINES + ATLAS.paper, h), cx = ctx2d(c);
-  for (let d = 0; d < SPINES; d++) cx.drawImage(spineCanvas(d, 300 + d), d * w, 0);
+  for (let d = 0; d < SPINES; d++) {
+    cx.drawImage(spineCanvas(d, 300 + d), d * w, 0);
+    yield;
+    if (atlasMaterial) return atlasMaterial;
+  }
   cx.fillStyle = ATLAS.colour;
   cx.fillRect(w * SPINES, 0, ATLAS.paper, h);
   atlasMaterial = new LitMaterial({ map: textureFromCanvas(c), vertexColors: true, roughness: 0.8 });
@@ -216,24 +220,63 @@ function atlasOf(): LitMaterial {
  *  265 draws from over the shoulder, from Kenneth's "better book models (same as Hollis's library)"); as one mesh,
  *  one. Hollis's shelves keep `shelve`, as he takes a book off them. */
 export function shelveAsOne(g: Node, shelving: Shelving): Mesh | null {
-  const { cover, pages } = bookModel(), cells = SPINES * SPINE_PX.w + ATLAS.paper;
-  const parts: Geometry[] = [];
-  const white = new Color(1, 1, 1);
-  const laid = (shape: Geometry, m: Mat4, colour: Color, uv: (u: number, v: number) => [number, number]) => {
-    const part = shape.clone().applyMatrix4(m), uvs = part.attributes.uv, n = uvs.count;
-    for (let i = 0; i < n; i++) uvs.setXY(i, ...uv(uvs.getX(i), uvs.getY(i)));
-    const rgb = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) rgb.set([colour.r, colour.g, colour.b], i * 3);
-    part.setAttribute('color', new Attribute(rgb, 3));
-    parts.push(part);
-  };
+  const steps = shelveAsOneSteps(g, shelving);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+
+/** Write the unindexed book model straight into the final wall. Cloning
+ *  two geometries per book left hundreds of arrays for a single last merge. */
+export function* shelfGeometry(shelving: Shelving): Generator<void, Geometry | null> {
+  const count = shelving.reduce((n, row) => n + row.matrices.length, 0);
+  if (!count) return null;
+  const { cover, whole } = bookModel();
+  const vertices = whole.attributes.position.count, covered = cover.attributes.position.count;
+  const positions = new Float32Array(count * vertices * 3);
+  const normals = new Float32Array(positions.length);
+  const colours = new Float32Array(positions.length);
+  const uv = new Float32Array(count * vertices * 2);
+  const source = whole.attributes;
+  const cells = SPINES * SPINE_PX.w + ATLAS.paper;
   const paperU = (SPINES * SPINE_PX.w + ATLAS.paper / 2) / cells;
-  shelving.forEach(({ matrices, colours }, design) => matrices.forEach((m, i) => {
-    laid(cover, m, colours[i], (u, v) => [(design * SPINE_PX.w + u * SPINE_PX.w) / cells, v]);
-    laid(pages, m, white, () => [paperU, 0.5]);
-  }));
-  if (!parts.length) return null;
-  const mesh = new Mesh(mergeGeometries(parts)!, atlasOf());
+  const vector = new Vec3(), normal = new Mat3();
+  let book = 0;
+  for (const [design, row] of shelving.entries()) {
+    if (!row.matrices.length) continue;
+    const texture = new Float32Array(vertices * 2);
+    for (let v = 0; v < vertices; v++) {
+      texture[2 * v] = v < covered ? (design * SPINE_PX.w + source.uv.getX(v) * SPINE_PX.w) / cells : paperU;
+      texture[2 * v + 1] = v < covered ? source.uv.getY(v) : 0.5;
+    }
+    for (let i = 0; i < row.matrices.length; i++, book++) {
+      if (book && book % 8 === 0) yield;
+      const matrix = row.matrices[i], colour = row.colours[i];
+      normal.getNormalMatrix(matrix);
+      uv.set(texture, book * vertices * 2);
+      for (let v = 0, at = book * vertices * 3; v < vertices; v++, at += 3) {
+        vector.fromBufferAttribute(source.position, v).applyMatrix4(matrix).toArray(positions, at);
+        vector.fromBufferAttribute(source.normal, v).applyNormalMatrix(normal).toArray(normals, at);
+        colours[at] = v < covered ? colour.r : 1;
+        colours[at + 1] = v < covered ? colour.g : 1;
+        colours[at + 2] = v < covered ? colour.b : 1;
+      }
+    }
+  }
+  const shelf = new Geometry();
+  shelf.setAttribute('position', new Attribute(positions, 3));
+  shelf.setAttribute('normal', new Attribute(normals, 3));
+  shelf.setAttribute('uv', new Attribute(uv, 2));
+  shelf.setAttribute('color', new Attribute(colours, 3));
+  return shelf;
+}
+
+export function* shelveAsOneSteps(g: Node, shelving: Shelving): Generator<void, Mesh | null> {
+  const shelf = yield* shelfGeometry(shelving);
+  if (!shelf) return null;
+  yield;
+  const mesh = new Mesh(shelf, yield* atlasOf());
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.name = 'books as one';
   g.add(mesh);

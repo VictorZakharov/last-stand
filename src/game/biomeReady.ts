@@ -6,6 +6,7 @@ import { G } from '../state';
 import { BIOME_IDS, type BiomeId } from '../data/biomes';
 import { PORTAL_AT, VILLAGE_OBJECTS } from '../data/village';
 import { readyStep } from './readyingSteps';
+import { buildingWard } from './roomsAhead';
 import { SAYS } from './readyingWords';
 import { biomeWarm, fightFoesBuilt, handBiomeOver, warmBiome } from './warmup';
 import { isWarm, needShare, readyingWhile, want, warmed, type Progress } from './warm';
@@ -43,7 +44,8 @@ function atPortal(): boolean {
 }
 // (no fight draws the village: left out of the engine's walk of the scene as one is readied, and through it, and as he
 // comes to a portal: a house's layers asked for as he stood there were compiling at the press, 1.7 s of a return's bar)
-AHEAD.passedOver = () => (readying.size || G.mode === 'run' || atPortal() ? G.arena.villagePlaces : null);
+// Late village wall pipelines otherwise join the ward's wait just before it opens.
+AHEAD.passedOver = () => (readying.size || G.mode === 'run' || buildingWard() || atPortal() ? G.arena.villagePlaces : null);
 
 /**
  * Biome `id` built, its pipelines asked for, and the fight's warm-up with it where it's still cold, `progress` told how

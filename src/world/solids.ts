@@ -225,13 +225,16 @@ function hullFromFlat(xs: Float64Array, zs: Float64Array, n: number): FloorPoint
   let kept = 0;
   if (n > 32) {
     // Exact Akl-Toussaint heuristic: points strictly inside the quad of the 4 axis extremes cannot lie on the hull.
+    // Walk ties around the box. Picking the bottom left corner for both
+    // minima (and top right for both maxima) collapsed the quad to a line
+    // on square furniture and sent every vertex of the contents to sort.
     let iMinX = 0, iMaxX = 0, iMinZ = 0, iMaxZ = 0;
     for (let i = 1; i < n; i++) {
       const x = xs[i], z = zs[i];
       if (x < xs[iMinX] || (x === xs[iMinX] && z < zs[iMinX])) iMinX = i;
       if (x > xs[iMaxX] || (x === xs[iMaxX] && z > zs[iMaxX])) iMaxX = i;
-      if (z < zs[iMinZ] || (z === zs[iMinZ] && x < xs[iMinZ])) iMinZ = i;
-      if (z > zs[iMaxZ] || (z === zs[iMaxZ] && x > xs[iMaxZ])) iMaxZ = i;
+      if (z < zs[iMinZ] || (z === zs[iMinZ] && x > xs[iMinZ])) iMinZ = i;
+      if (z > zs[iMaxZ] || (z === zs[iMaxZ] && x < xs[iMaxZ])) iMaxZ = i;
     }
     const ax = xs[iMinX], az = zs[iMinX], bx = xs[iMinZ], bz = zs[iMinZ];
     const cx = xs[iMaxX], cz = zs[iMaxX], dx = xs[iMaxZ], dz = zs[iMaxZ];

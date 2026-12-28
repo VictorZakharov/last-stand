@@ -1,22 +1,23 @@
-import { HOUSES, type RoomId } from '../data/houses';
+import type { RoomId } from '../data/houses';
 import { mulberry } from '../util';
+import type { VoiceSpace } from './voiceSpace';
 
 // The first returns cross the room once. A short, diffuse tail follows them, with a longer
 // decay under higher beams. Keep its energy independent of the device's sample rate.
-function reflections(ctx: BaseAudioContext, room: RoomId): AudioBuffer {
-  const { half: [x, z], high } = HOUSES[room];
-  const rate = ctx.sampleRate, decay = 0.16 + 0.001 * (4 * x * z * high);
+function reflections(ctx: BaseAudioContext, { across, along, high, decay }: VoiceSpace): AudioBuffer {
+  const rate = ctx.sampleRate;
   const impulse = ctx.createBuffer(2, Math.ceil(rate * decay), rate);
   const random = mulberry(Math.round(1000 * decay));
   for (let ear = 0; ear < 2; ear++) {
     const samples = impulse.getChannelData(ear);
     const tap = (metres: number, gain: number) => {
-      samples[Math.round(rate * metres / 343)] += gain;
+      const at = Math.round(rate * metres / 343);
+      if (at < samples.length) samples[at] += gain;
     };
     tap(high + 0.35 * ear, 0.36);
-    tap(2 * z + 0.9 * ear, 0.32);
-    tap(2 * x - 0.55 * ear, 0.28);
-    const start = Math.round(rate * (x + z) / 343);
+    tap(along + 0.9 * ear, 0.32);
+    tap(across - 0.55 * ear, 0.28);
+    const start = Math.round(rate * (across + along) / 2 / 343);
     const scale = 3.5 / Math.sqrt(samples.length);
     for (let i = start; i < samples.length; i++) {
       samples[i] += (2 * random() - 1) * scale * Math.exp(-6.9 * (i - start) / samples.length);
@@ -36,7 +37,8 @@ export class VoiceRoom {
   private lastPan = 0;
   private lastRear = 0;
 
-  constructor(readonly room: RoomId, output: AudioNode) {
+  /** `space`: what it rings in, none out of doors. */
+  constructor(readonly room: RoomId, readonly space: VoiceSpace | null, output: AudioNode) {
     const ctx = output.context;
     this.input = ctx.createGain();
     this.input.channelCount = 1;
@@ -47,12 +49,13 @@ export class VoiceRoom {
     this.stereo = ctx.createStereoPanner();
     this.input.connect(this.tone).connect(this.direct).connect(this.stereo).connect(output);
 
+    this.wet = ctx.createGain();
+    if (!space) return;
     const walls = ctx.createBiquadFilter(), echo = ctx.createConvolver();
     walls.frequency.value = 4200;
     walls.Q.value = -3;
     echo.normalize = false;
-    echo.buffer = reflections(ctx, room);
-    this.wet = ctx.createGain();
+    echo.buffer = reflections(ctx, space);
     this.input.connect(walls).connect(echo).connect(this.wet).connect(output);
   }
 
@@ -79,7 +82,7 @@ export class VoiceRoom {
     set(this.direct.gain, Math.SQRT2 * level);
     set(this.tone.frequency, (3000 + 12000 * level) / (1 + 1.6 * rear));
     // The room's sound drops more slowly than the direct voice.
-    set(this.wet.gain, 0.18 * Math.sqrt(level));
+    set(this.wet.gain, (this.space?.wet ?? 0) * Math.sqrt(level));
   }
 
   disconnect(): void {

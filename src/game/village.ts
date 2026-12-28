@@ -18,11 +18,11 @@ import { inVillageYard } from './yardBounds';
 import { HOUSE_OBJECTS, HOUSES, sameScene } from '../data/houses';
 import { roomAtDoor, roomsNear, roomWhileGoing, roomWhileHeld } from './roomsAhead';
 import { parchmentObjects, parchmentShown } from './hollisQuest';
-import { input, isDown, overPanels, spendPress, wasPressed, cylinder } from '../core/input';
+import { input, isDown, overPanels, spendPress, upperAlong, wasPressed, cylinder } from '../core/input';
 import { cameraStaged, setLens, viewMode, viewShare } from '../core/renderer';
 import { aloftAt, groundHeight, onStorey } from '../world/ground';
 import { dialogOpen } from '../ui/dialogs';
-import { anchorLabel, promptArt, textArt } from '../ui/floaters';
+import { anchorLabel, holdPrompt, promptArt, textArt } from '../ui/floaters';
 import { ORDER, type Label } from '../ui/overlay/layer';
 import { OUTLINE } from '../ui/overlay/paint';
 import { altCursorAt, altCursorOn, pointOf } from '../ui/altCursor';
@@ -108,7 +108,7 @@ const here = (o: VillageObject): boolean => sameScene(o.room ?? null, G.arena?.r
 let near: VillageObject | null = null, pointed: VillageObject | null = null, going: VillageObject | null = null;
 let opened: VillageObject | null = null;
 /** each object's name over it, and what it last said */
-const labels = new Map<string, { label: Label; says: string }>();
+const labels = new Map<string, { label: Label; says: string; fill?: (share: number) => void }>();
 
 /** how long E, or the touch Use button, is held at a house's door to go through it (s): a press alone, meant for
  *  the notice board beside the house of records, took him in (from play, "hold E to enter, so we dont enter by
@@ -120,8 +120,7 @@ let holdToUse = HOLD_TO_USE;
 export function setHoldToUse(seconds: number): void {
   holdToUse = seconds;
 }
-/** the steps the prompt's fill is painted in (painted again only as it passes one: ui/overlay) */
-const HOLD_STEPS = 24;
+
 /** Whether `o` is used by holding (a house's door, in or out), not a press. */
 export const usedByHolding = (o: VillageObject): boolean =>
   (o.use === 'enter' && !offersHomes(o)) || o.use === 'leave';
@@ -237,13 +236,14 @@ const floorAt = (o: VillageObject): number => o.floor ?? groundHeight(o.at[0], o
 /** Whether `o`'s name shows: the hero is near it or walking to it, or the pointer is on it. On touch the Use button
  *  names the one near, and its name over it stood under the button in the screen's corner. */
 const named = (o: VillageObject): boolean => {
+  // Every anchored label asks this each frame, including those in other rooms.
+  if (o !== near && o !== pointed && o !== going) return false;
   if (!hooks.active() || opened === o || !here(o)) return false;
   // Invited players and games started through dialogue never set the board as 'opened'.
   if (o.use === 'chess' && hooks.shows(o)) return false;
   // (a lost parchment names itself only while its hunt shows it: unstarted or taken, it's not there)
   if (o.use === 'parchment' && !parchmentShown(o.id)) return false;
-  if (o === near) return !input.touchMode;
-  return o === pointed || o === going;
+  return o !== near || !input.touchMode;
 };
 
 /** whether the chest stands open and the chronicle's candle lit for the hero (`wakeByHero`) */
@@ -356,6 +356,7 @@ function behindDoor(o: VillageObject, x: number, z: number): boolean {
  *  door is seen. */
 function objectAlong(r: Ray): VillageObject | null {
   const close = viewMode() !== 'top';
+  const deck = upperAlong(r);
   let best: VillageObject | null = null, bestT = Infinity;
   for (const o of OBJECTS) {
     if (!here(o)) continue;
@@ -370,6 +371,8 @@ function objectAlong(r: Ray): VillageObject | null {
     if (r.origin.y < y1 && Math.hypot(r.origin.x - o.at[0], r.origin.z - o.at[1]) < rad) continue;
     if (close && behindDoor(o, r.origin.x, r.origin.z)) continue;
     const t = cylinder(r, o.at[0], o.at[1], rad, y0, y1);
+    // (nothing is picked through the floor over it)
+    if (t > deck && !aloftAt(y0)) continue;
     if (t < bestT) { best = o; bestT = t; }
   }
   return best;
@@ -530,13 +533,13 @@ function bindPointer(): void {
       : alt ? objectAt(at.clientX, at.clientY) : over(e);
     if ((!o || o.use === 'wordwatch') && (alt || e.target === canvas && viewMode() === 'top') && hooks.active() && !dialogOpen()
       && !G.menuOpen && !overPanels.at(at.clientX, at.clientY) && !pointClaimed(at.clientX, at.clientY)
-      && !dropNameAt(at.clientX, at.clientY) && G.arena.seats.some(s => s.wordwatch !== undefined || s.piano || s.bed)) {
+      && !dropNameAt(at.clientX, at.clientY) && G.arena.seats.some(s => s.wordwatch !== undefined || s.piano || s.bed || s.tap)) {
       ndc.set(at.clientX * 2 / innerWidth - 1, 1 - at.clientY * 2 / innerHeight);
       ray.setFromCamera(ndc, G.camera);
       const hit = seatPointed(ray.ray, G.arena.seats, G.player.pos, SIT_REACH);
       if (hit && (hit.seat.wordwatch !== undefined
         ? G.player.sitting.playAt(G.player, hit.seat)
-        : !o && G.player.sitting.useAt(G.player, hit.seat))) {
+        : !o && G.player.sitting.useAt(G.player, hit.seat, hit.x, hit.z))) {
         e.preventDefault();
         e.stopPropagation();
         return;
@@ -678,7 +681,11 @@ export function updateVillage(dt = 0): void {
   // (a door a click or a tap holds is the one near once he's in its reach, over another nearer or looked at: the
   // notice board stands beside the house of records' door)
   const clicked = clickedDoor && here(clickedDoor) && distanceTo(clickedDoor) < clickedDoor.reach ? clickedDoor : null;
-  near = p.sitting.takesKey || keyTaken() ? null : clicked ?? (cameraStaged() ? near : nearest());
+  // A passing speaker can become nearer during the hold. Keep the door
+  // selected while still pressing it in reach, just as for a direct click.
+  const holdingKeep = heldOn?.into === 'castleKeep' && (isDown('e') || touchHeld) &&
+    here(heldOn) && distanceTo(heldOn) < heldOn.reach ? heldOn : null;
+  near = p.sitting.takesKey || keyTaken() ? null : clicked ?? holdingKeep ?? (cameraStaged() ? near : nearest());
   // (what it opened put away by its own button: E opens it again where he stands, as he hadn't walked off it, "when I
   // press got it, I cannot press E again until I move away")
   if (opened && !hooks.shows(opened)) opened = null;
@@ -715,6 +722,12 @@ export function updateVillage(dt = 0): void {
   if (viewMode() !== 'top') {
     const cursor = altCursorAt();
     pointed = cursor && !overPanels.at(cursor.x, cursor.y) ? objectAt(cursor.x, cursor.y) : null;
+  }
+  // Indoor coordinates are local. In Highwarden the path to the keep
+  // crosses the village portal's coordinates, starting a whole fight build.
+  if (G.arena.room) {
+    syncLabels();
+    return;
   }
   // (the other heroes readied as he reaches the hall's terrace/doorway (`HALL_SEEN`), where the warm-up behind the
   // lobby hasn't yet, so simply crossing the middle of the square toward a portal or house doesn't trigger hero warming)
@@ -1593,28 +1606,31 @@ function syncLabels(): void {
     let says: string;
     let verb = '';
     let holds = false;
-    let fill = -1;
     if (o === near) {
       // (a house's door says which house: from play, "the prompt should say the house's name")
       verb = o.use === 'enter' && !o.verbOnly ? `${o.verb}: ${o.name}` : o.verb;
       holds = usedByHolding(o);
-      fill = holds ? Math.round((heldOn === o ? holdShare() : 0) * HOLD_STEPS) / HOLD_STEPS : -1;
-      says = `${verb}|${fill}`;
+      says = `${verb}|${holds}`;
     } else {
       says = o.name;
     }
-    if (says === l.says) continue;
-    l.says = says;
-    const look = { face: 'display', size: 14, weight: 700, spacing: 0.5 } as const;
-    l.label.show(o === near ? promptArt('E', verb, { ...look, color: '#ffe7b0' }, holds ? fill : undefined)
-      : textArt(says, { ...look, color: '#e8dcc8', shadows: OUTLINE }));
+    if (says !== l.says) {
+      l.says = says;
+      const look = { face: 'display', size: 14, weight: 700, spacing: 0.5 } as const;
+      const prompt = { ...look, color: '#ffe7b0' };
+      l.fill = holds ? holdPrompt(l.label, 'E', verb, prompt) : undefined;
+      if (!holds) l.label.show(o === near ? promptArt('E', verb, prompt)
+        : textArt(says, { ...look, color: '#e8dcc8', shadows: OUTLINE }));
+    }
+    l.fill?.(heldOn === o ? holdShare() : 0);
   }
 }
 
 /** What `o`'s name over it says now, and whether it shows (the lab: a house's door names its house). */
-export function labelSays(o: VillageObject): { says: string; shown: boolean } {
+export function labelSays(o: VillageObject): { says: string; shown: boolean; fill: number } {
   const l = labels.get(o.id)!;
-  return { says: l.says.split('|')[0], shown: l.label.shown };
+  const strip = l.label.composed?.quads[1];
+  return { says: l.says.split('|')[0], shown: l.label.shown, fill: strip ? strip.w / strip.source.size.w : 0 };
 }
 
 /** The object `o`'s screen point of its name (the lab). */

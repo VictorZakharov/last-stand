@@ -119,6 +119,29 @@ const CORONET = { n: 8, foot: [10.3, 65.7], tip: 11.7, valley: 67.6, point: 71.2
  *  they are at the middle and at their ends, how far their ends bow out, how thick it is and its edges' round (mm) */
 const CROSS = { y: 86.4, up: 7.5, down: 8.6, side: 7, back: 5.6, waist: 1.45, end: 3.05, bow: 0.55, thick: 3.5, ease: 0.55 } as const;
 
+// The cut, ambient shading and wear are identical for every piece of a
+// kind and finish. Keep the unplaced geometry and vary the grain per copy.
+const turnings = new Map<Patina, Map<Kind, [Geometry, Geometry]>>();
+function blanks(k: Kind, patina: Patina, grain: GrainAt): [Geometry, Geometry] {
+  let kinds = turnings.get(patina);
+  if (!kinds) turnings.set(patina, kinds = new Map());
+  let pair = kinds.get(k);
+  if (!pair) {
+    const R = BODY[k].cuts[2][0][0], sides = ROUND[k], origin = { u: 0, v: 0 };
+    pair = [
+      turnedWood(BODY[k], sides, origin, patina, k === 'b' ? MITRE.cuts : k === 'n' ? HORSE_STANDS : []),
+      turnedWood(new Turning(R - 1.7, 3).bead(R - 1.7, 3.75, 0.62, 3), sides, origin, patina),
+    ];
+    kinds.set(k, pair);
+  }
+  const copy = (template: Geometry): Geometry => {
+    const geo = template.clone(), uv = geo.getAttribute('uv');
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) + grain.u, uv.getY(i) + grain.v);
+    return geo;
+  };
+  return [copy(pair[0]), copy(pair[1])];
+}
+
 /** how many pieces have been made: each turned from its own place in the grain, so no two of a kind match */
 let made = 0;
 
@@ -143,9 +166,10 @@ export function chessPiece(k: Kind, white: boolean, enamel?: { body: LitMaterial
   const grain: GrainAt = { u: (made * 0.618034) % 1, v: (made * 0.414214) % 1 };
   made++;
   const R = BODY[k].cuts[2][0][0], sides = ROUND[k];
-  part(at, turnedWood(BODY[k], sides, grain, patina, k === 'b' ? MITRE.cuts : k === 'n' ? HORSE_STANDS : []), mat);
+  const [base, bead] = blanks(k, patina, grain);
+  part(at, base, mat);
   // A hairline of brass let into the step over the plinth.
-  part(at, turnedWood(new Turning(R - 1.7, 3).bead(R - 1.7, 3.75, 0.62, 3), sides, grain, patina), trim);
+  part(at, bead, trim);
   if (stone && k !== 'p') for (const side of [-1, 1]) {
     part(at, shapes.sphere(0.0025, 8, 5).scale(1, 1, 0.65), stone, [0, 0.0042, side * (R - 1.2) / 1000]);
   }

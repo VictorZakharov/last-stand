@@ -29,6 +29,11 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   when they ran out: on a busy PC Bertram's and Hollis's rooms came out black, Odo missing from his shop, with "no
   faults". `--canary` holds every pipeline back (`PIPELINES.hold`) and must be told so: run it after a change to the
   wait.
+- The one talked to must be drawn (`isShown`): Highwarden's housekeeper, met up the keep's stairs, was pictured from a hero
+  whose feet the page had left on the ground, so the room left her floor out and her with it, and her head, measured where it
+  would be, passed with "no faults". A hero is stood by `standBy`, on the floor of whoever he meets.
+- A page that crashes says which step it was at (`talk step: `). "While loading its modules" is this PC short of room for
+  another browser, not the room: run it again when it's quieter.
 - Nothing is played for `--say`: the page's clock is the tool's, so his mouth is asked for by the frame and the voice is
   laid under the film after. The game is told who speaks (`STAGED` in `src/audio/speech.ts`), or he'd look away from the
   hero as he does between lines.

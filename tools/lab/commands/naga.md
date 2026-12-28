@@ -9,6 +9,7 @@ blades' module was refused at every level, the village drawn without its grass, 
 ```bash
 npm run lab -- naga                       # the boot's modules: none may be refused
 npm run lab -- naga --ab=<commit>         # beside another build: cf64e59 reads the report's own refusal
+npm run lab -- naga --rooms castle,castleKeep  # and what those places alone wear, gone into in turn
 npm run lab -- naga --canary              # the canary's refusal counted as the page's: must fail
 ```
 

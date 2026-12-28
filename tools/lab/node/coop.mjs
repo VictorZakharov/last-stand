@@ -14,6 +14,7 @@ import { judgeScenario } from './coopJudge.mjs';
 import { stagCanaryLines } from './coopStag.mjs';
 import { touchReviveCanaryLines } from './coopTouchRevive.mjs';
 import { firstRunsEnd, floorInHall, lobbyTurns, watchedRun } from './coopEnd.mjs';
+import { castleTogether } from './coopCastle.mjs';
 import { partnerInHouse } from './coopHouses.mjs';
 import { partnerDrawsChair } from './coopChair.mjs';
 import { chessTogether } from './coopChess.mjs';
@@ -898,6 +899,7 @@ export async function runCoop(side, options) {
     throw labError('coop: duel-damage runs alone, on a pair');
   }
   if (scenarios?.includes('outline') && scenarios.length !== 1) throw labError('coop: outline runs alone');
+  if (scenarios?.includes('castle') && scenarios.length !== 1) throw labError('coop: castle runs alone');
   if (scenarios?.includes('houses') && scenarios.length !== 1) throw labError('coop: houses runs alone');
   if (scenarios?.includes('emotes') && scenarios.length !== 1) throw labError('coop: emotes runs alone');
   if (scenarios?.some(s => s === 'chess' || s === 'chess-drag') && scenarios.length !== 1)
@@ -1079,6 +1081,11 @@ export async function runCoop(side, options) {
       const { problems } = await openTogether(pair, { ping, jitter }, lines, false);
       const film = options.film ? (side.name === 'this tree' ? '' : 'main-') : null;
       problems.push(...await partnerDrawsChair(pair, callPage, lines, { canary, film }));
+      return { text: lines.join('\n'), problems };
+    }
+    if (scenarios?.[0] === 'castle') {
+      const { problems } = await openTogether(pair, { ping, jitter }, lines, false);
+      problems.push(...await castleTogether(pair, callPage, lines, { canary, pictures }));
       return { text: lines.join('\n'), problems };
     }
     if (scenarios?.length === 1 && scenarios[0] === 'houses') {

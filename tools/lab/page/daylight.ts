@@ -22,7 +22,7 @@ type Daylight = typeof NOON;
 // The village before the daylight lift. Keep the reference independent of the game's tuning.
 const BEFORE: Daylight = {
   fog: 0xb4cce0, sky: [0.16, 0.38, 0.78], hemi: 0xd8e8ff, ground: 0x4a5a28, hemiI: 1.45,
-  light: 0xfff4e2, lightI: 4, env: 0.75, adapt: 2.3,
+  light: 0xfff4e2, lightI: 4, env: 0.75, adapt: 2.3, eyes: 1,
 };
 
 // Only these pictures vary the palette. Nothing here is shipped with the game.

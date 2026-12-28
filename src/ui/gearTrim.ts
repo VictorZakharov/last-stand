@@ -181,6 +181,7 @@ export function storeTitle(_: Element, w: number, h: number): Painted {
 // A shallow enamel inset. Drawn in a fixed box so the crest stays round
 // even where the stats column stretches across the whole screen.
 const seals: Record<string, [string, string]> = {
+  'Beta features': ['#7d5a2c', 'M-2 -7H2V-5H1.2V-1.4L5 4.6Q5.6 7 3.4 7H-3.4Q-5.6 7 -5 4.6L-1.2 -1.4V-5H-2ZM-1.4 1L-3.2 4H3.2L1.4 1Z'],
   Gameplay: ['#aa5b21', 'M0 -7L2 -5L5 -5L5 -2L7 0L5 2V5H2L0 7L-2 5H-5V2L-7 0L-5 -2V-5H-2ZM0 -3A3 3 0 1 0 0 3A3 3 0 1 0 0 -3'],
   Volume: ['#976023', 'M-6 -2H-3L1 -6V6L-3 2H-6ZM3 -4Q7 0 3 4L4 5Q9 0 4 -5Z'],
   Display: ['#9d5e28', 'M-6 -5H6V3H-6ZM-5 -4V2H5V-4ZM-1 3H1V5H4V6H-4V5H-1Z'],

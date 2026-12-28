@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import type { Plugin } from 'vite';
+import { castleFiles, type BuiltFiles } from './castleFiles.ts';
 import { kept, madeBy } from './kept.ts';
 import { PREVIEW_GONE_SOURCE } from './previewGone.ts';
 
@@ -22,6 +23,8 @@ const MUSIC = /\.(webm|mp3)$/;
 // the people grown from files (src/entities/models/person/people/) and the module that grows them: asked for as the hero
 // nears one's house, kept from then on
 const HEADS = /\/people\.(base|face)-[^/]*\.bin$|\.(person|dress)-[^/]*\.bin$|\/people_bg-[^/]*\.wasm$/;
+// the castle's folder, whose workers' files are its own
+const CASTLE = 'src/world/castle';
 const TOUCH_ICON = 'sword-180.png';
 const ICONS: [file: string, size: number][] = [[TOUCH_ICON, 180], ['sword-192.png', 192], ['sword-512.png', 512]];
 
@@ -52,10 +55,11 @@ async function drawAppIcon(source: Buffer, size: number): Promise<Buffer> {
 export function pwa(): Plugin {
   let base = './';
   let publicDir = 'public';   // (the config's, not the working directory's: the lab builds other commits' trees)
+  let root = '.';
   return {
     name: 'last-stand-pwa',
     enforce: 'post',   // after Vite has emitted index.html, so the build hash covers it
-    configResolved(config) { base = config.base; publicDir = config.publicDir; },
+    configResolved(config) { base = config.base; publicDir = config.publicDir; root = config.root; },
     configureServer(server) {
       for (const [file, size] of ICONS) {
         server.middlewares.use('/' + file, async (_req, res, next) => {
@@ -77,6 +81,8 @@ export function pwa(): Plugin {
       }
       // A directory (e.g. the preview-only chair field) returns a 404 and aborts the whole cache.addAll.
       const publicFiles = readdirSync(publicDir, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name);
+      const workers = readdirSync(join(root, CASTLE)).filter((name) => name.endsWith('.worker.ts')).map((name) => name.slice(0, -'.ts'.length));
+      const castle = castleFiles(bundle as BuiltFiles, workers);
       const files = [...new Set([...Object.keys(bundle), ...ICONS.map(([f]) => f), ...publicFiles])]
         // (three's WebGPU build among them: the engine draws on WebGPU alone, and left out as a renderer no player
         // chose, a page of an older build asked for its chunk where no cache held it and the host had it no more,
@@ -87,7 +93,7 @@ export function pwa(): Plugin {
         // The gallery and the social card (share.jpg) are never needed to play.
         .filter((f) => !f.endsWith('.map') && !f.endsWith('.jpg') && !f.includes('-thumb-') && f !== NOT_FOUND && f !== VERSION
           && !f.startsWith('assets/gear-') && !f.startsWith('assets/portrait-') && !f.startsWith('assets/foe-') && !f.startsWith('assets/bulwark-webgl') && !MUSIC.test(f)
-          && !HEADS.test(f)).sort();
+          && !HEADS.test(f) && !castle.includes(f)).sort();
       hash.update(files.join('\n'));
       for (const name of publicFiles) {
         if (files.includes(name)) hash.update(readFileSync(join(publicDir, name)));
@@ -97,12 +103,12 @@ export function pwa(): Plugin {
         if (html && 'source' in html) hash.update(html.source);
       }
       const version = hash.digest('hex').slice(0, 12);
-      this.emitFile({ type: 'asset', fileName: 'sw.js', source: serviceWorker(version, files) });
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source: serviceWorker(version, files, castle) });
     },
   };
 }
 
-function serviceWorker(version: string, files: string[]): string {
+function serviceWorker(version: string, files: string[], castle: string[]): string {
   return `// Last Stand service worker, generated at build time by scripts/pwa.ts.
 // Everything the game needs is precached at install, so it runs offline. The page itself comes from
 // the network when it can (a plain reload shows a new deploy), the hashed files from the cache.
@@ -118,6 +124,8 @@ const CACHE = OWN + '${version}';
 const LEGACY = /^last-stand-[0-9a-f]{12}$/;
 const FONTS = 'last-stand-fonts';
 const FILES = ${JSON.stringify(['./', ...files.map((f) => `./${f}`)])};
+// the castle's own (scripts/castleFiles.ts): fetched as he first goes there, kept from then on
+const CASTLE = new Set(${JSON.stringify(castle)});
 const PAGE_WAIT = 4000;   // ms before a slow network gives way to the cached page
 
 self.addEventListener('install', (e) => {
@@ -187,7 +195,7 @@ async function file(req) {
   // but remain available offline once requested on a device that needs them (the music: once heard).
   const pathname = new URL(req.url).pathname;
   const onDemand = pathname.includes('/assets/gear-') || pathname.includes('/assets/portrait-') || pathname.includes('/assets/foe-') || pathname.includes('/assets/bulwark-webgl')
-    || ${MUSIC}.test(pathname) || ${HEADS}.test(pathname);
+    || ${MUSIC}.test(pathname) || ${HEADS}.test(pathname) || CASTLE.has(pathname.slice(SCOPE.length));
   if (response.ok && onDemand) {
     const cache = await caches.open(CACHE);
     await cache.put(req, response.clone());

@@ -42,6 +42,8 @@ export interface BiomeLook {
   envIntensity: number;
   /** how much brighter the biome's ordinary scenes are than the crypt's: scales the top view's large adaptation target (default 1) */
   adapt?: number;
+  /** how far the light through the eyes is held as over the shoulder: 1 as there, 0 a dark night's targets (`setAdaptScale`; default 0) */
+  eyes?: number;
 }
 
 /**

@@ -9,8 +9,9 @@
 import { G } from '../state';
 import { perfClock } from '../core/perfClock.ts';
 import type { Obstacle } from '../types';
+import type { Room } from './rooms';
 import { MARGIN, lineClear } from './navigation';
-import { aloftAt, onStorey, standsAloft, upperFloor } from './ground';
+import { aloftAt, groundHeight, onStorey, standsAloft, upperFloor } from './ground';
 
 /** a cell of the grid (m), and of a small place's (a house's room, or a wall no further than `SMALL` m from its
  *  middle; the Homestead's two rooms as one scene reach 11.7 m from theirs): at half a metre a cell, a gap a body passes with the margin to spare (1.4 m between two pieces of furniture)
@@ -30,6 +31,8 @@ const STANDS = 0.01;
 
 /** A grid of where a body of `radius` can stand, for the place's wall and obstacles as they were when it was made. */
 interface StandGrid {
+  wardWall?: Room['wall'];
+  approach?: { from: number; to: number; cells: number[] };
   obstacles: Obstacle[];
   standing: string;
   radius: number;
@@ -106,19 +109,30 @@ function current(g: StandGrid | undefined | null, radius: number, up: boolean): 
   return !!g && g.obstacles === obstacles && g.standing === standingOf(obstacles) && g.radius === radius && g.up === up;
 }
 
+// A large ward uses the same quarter-metre cells as a cottage. Test its walls
+// only where the search goes. Keep the border shut and stamp obstacles first.
+const UNTESTED = 3;
+const lazyWalls = () => G.arena.room === 'castle' || G.arena.room === 'castleKeep';
+
 /** A grid for the place shown now, a body of `radius` and its floor `up`, its rows still to make (`closer`: a room's
  *  second look, `CLOSER`).
  *  Static obstacle discs are stamped once into `open` as `2` via each obstacle's cell bounding box (~2k cell checks
  *  instead of scanning every obstacle at every cell of the ~62k-cell grid). */
-function newGrid(radius: number, up: boolean, closer = false): StandGrid {
-  const obstacles = G.arena.obstacles;
-  const most = G.arena.wall.most;
-  const cell = closer ? CLOSER.cell : G.arena.room || most < SMALL.most ? SMALL.cell : CELL;
-  const margin = closer ? CLOSER.margin : G.arena.room ? ROOM_MARGIN : MARGIN;
+function newGrid(radius: number, up: boolean, closer = false, ward?: Room): StandGrid {
+  const { obstacles, wall } = ward ?? G.arena;
+  const room = ward ?? G.arena.room;
+  const most = wall.most;
+  const cell = closer ? CLOSER.cell : room || most < SMALL.most ? SMALL.cell : CELL;
+  const margin = closer ? CLOSER.margin : room ? ROOM_MARGIN : MARGIN;
   const n = Math.ceil((2 * most) / cell) + 2;
   const half = (n * cell) / 2;
   const open = new Uint8Array(n * n);
+  const lazy = !!ward || lazyWalls();
   const pad = radius + margin;
+  if (lazy) {
+    for (let j = 1; j < n - 1; j++) open.fill(UNTESTED, j * n + 1, (j + 1) * n - 1);
+    wall.clearInterior(open, n, cell, pad, up, UNTESTED);
+  }
   for (let o = 0; o < obstacles.length; o++) {
     const ob = obstacles[o];
     if (ob.h < 0.3 || ob.moves || (ob.aloft !== undefined && ob.aloft !== up)) continue;
@@ -134,11 +148,26 @@ function newGrid(radius: number, up: boolean, closer = false): StandGrid {
       const row = j * n;
       for (let i = i0; i <= i1; i++) {
         const dx = (i + 0.5) * cell - half - ob.x;
-        if (dx * dx + dz2 < rr2) open[row + i] = 2;
+        if (dx * dx + dz2 < rr2) open[row + i] = lazy ? 0 : 2;
       }
     }
   }
-  return { obstacles, standing: standingOf(obstacles), radius, cell, margin, up, n, half, open };
+  return { wardWall: ward?.wall, obstacles, standing: standingOf(obstacles), radius, cell, margin, up, n, half, open };
+}
+
+/** Stamp static obstacles after seating, while the ward's pipelines finish.
+ *  gridFor still validates the layout and tests uncertain cells on demand. */
+export function prepareWardWalks(ward: Room, radius: number, arch: { x: number; z: number }, door: { x: number; z: number }): void {
+  const grid = newGrid(radius, false, false, ward);
+  placeGrids(ward.obstacles).down = grid;
+  // The arch and keep are fixed. Warm this crossing while pipelines compile,
+  // including the wall tests that other walks through the courtyard share.
+  // Leave start clearance, smoothing and the final exact point to the live walk.
+  const from = cellAt(grid, arch.z) * grid.n + cellAt(grid, arch.x);
+  const to = nearestOpen(grid, cellAt(grid, door.x), cellAt(grid, door.z));
+  if (to < 0 || !cellOpen(grid, from) || seesAlong(grid, from, to)) return;
+  const cells = shortest(grid, from, to);
+  if (cells) grid.approach = { from, to, cells };
 }
 
 /** Remaining cells of `making`'s grid made (up to `budgetMs` if finite; all if Infinity); whether it's done. */
@@ -186,7 +215,7 @@ function gridFor(radius: number, up = false, closer = false): StandGrid {
   if (current(made, radius, up)) return made;
   const begun = !closer && making && current(making.grid, radius, up);
   const m = begun ? making! : { grid: newGrid(radius, up, closer), row: 1, col: 1 };
-  makeRows(m);
+  if (!lazyWalls()) makeRows(m);
   if (making === m) making = null;
   slot[key] = m.grid;
   return m.grid;
@@ -194,6 +223,14 @@ function gridFor(radius: number, up = false, closer = false): StandGrid {
 
 const cellAt = (g: StandGrid, v: number): number => Math.min(g.n - 2, Math.max(1, Math.floor((v + g.half) / g.cell)));
 const middleOf = (g: StandGrid, i: number): number => (i + 0.5) * g.cell - g.half;
+
+function cellOpen(g: StandGrid, c: number): boolean {
+  if (g.open[c] === UNTESTED) {
+    const x = middleOf(g, c % g.n), z = middleOf(g, Math.floor(c / g.n));
+    g.open[c] = onStorey(g.up, () => (g.wardWall ?? G.arena.wall).standsIn(x, z, g.radius + g.margin, STANDS)) ? 1 : 0;
+  }
+  return g.open[c] === 1;
+}
 
 /** how many cells round a spot are looked at for an open one: 4, a metre in a room, and as far on its closer grid */
 const cellsNear = (g: StandGrid): number => g.cell < SMALL.cell ? Math.round((4 * SMALL.cell) / g.cell) : 4;
@@ -205,7 +242,7 @@ function openNear(g: StandGrid, i: number, j: number): number[] {
   for (let dj = -near; dj <= near; dj++) {
     for (let di = -near; di <= near; di++) {
       const c = (j + dj) * g.n + (i + di);
-      if (c >= 0 && c < g.open.length && g.open[c]) found.push([c, di * di + dj * dj]);
+      if (c >= 0 && c < g.open.length && cellOpen(g, c)) found.push([c, di * di + dj * dj]);
     }
   }
   return found.sort((a, b) => a[1] - b[1]).map(([c]) => c);
@@ -248,6 +285,7 @@ function wayFrom(g: StandGrid, x: number, z: number, to: number, radius: number)
     if (noWay?.[from]) continue;
     if (!stepsTo(g, x, z, from, radius)) continue;
     if (seesAlong(g, from, to)) return [from, to];
+    if (g.approach?.from === from && g.approach.to === to) return g.approach.cells;
     noWay ??= new Uint8Array(g.open.length);
     const cells = shortest(g, from, to, noWay);
     if (cells) return cells;
@@ -257,13 +295,14 @@ function wayFrom(g: StandGrid, x: number, z: number, to: number, radius: number)
 
 /** The open cell nearest (i, j) within a few cells, or -1. */
 function nearestOpen(g: StandGrid, i: number, j: number): number {
+  if (cellOpen(g, j * g.n + i)) return j * g.n + i;
   let best = -1;
   let bestD = Infinity;
   const near = cellsNear(g);
   for (let dj = -near; dj <= near; dj++) {
     for (let di = -near; di <= near; di++) {
       const c = (j + dj) * g.n + (i + di);
-      if (c < 0 || c >= g.open.length || !g.open[c]) continue;
+      if (c < 0 || c >= g.open.length || !cellOpen(g, c)) continue;
       const d = di * di + dj * dj;
       if (d < bestD) {
         bestD = d;
@@ -275,13 +314,17 @@ function nearestOpen(g: StandGrid, i: number, j: number): number {
 }
 
 /** Whether every cell along the line from cell a to cell b is open (a body walks it straight). */
-function seesAlong(g: StandGrid, a: number, b: number): boolean {
+function seesAlong(g: StandGrid, a: number, b: number, checkCorners = false): boolean {
   const ax = a % g.n, az = Math.floor(a / g.n), bx = b % g.n, bz = Math.floor(b / g.n);
   const steps = Math.ceil(Math.hypot(bx - ax, bz - az) * 2);
-  for (let k = 1; k < steps; k++) {
+  let x = ax, z = az;
+  for (let k = 1; k <= steps; k++) {
     const t = k / steps;
-    const c = Math.round(az + (bz - az) * t) * g.n + Math.round(ax + (bx - ax) * t);
-    if (!g.open[c]) return false;
+    const nx = Math.round(ax + (bx - ax) * t), nz = Math.round(az + (bz - az) * t);
+    if (!cellOpen(g, nz * g.n + nx)) return false;
+    if (checkCorners && nx !== x && nz !== z && (!cellOpen(g, nz * g.n + x) || !cellOpen(g, z * g.n + nx))) return false;
+    x = nx;
+    z = nz;
   }
   return true;
 }
@@ -312,6 +355,15 @@ function shortest(g: StandGrid, from: number, to: number, reached?: Uint8Array):
   }
   const stamp = astarRun;
   const tx = to % n, tz = (to / n) | 0;
+  // On the large castle grids use the exact unobstructed eight-way cost.
+  // The Euclidean estimate explores a wide strip even for a clear diagonal.
+  const castle = !!g.wardWall || lazyWalls();
+  const remaining = (dx: number, dz: number): number => {
+    if (!castle) return Math.hypot(dx, dz);
+    dx = Math.abs(dx);
+    dz = Math.abs(dz);
+    return Math.max(dx, dz) + (Math.SQRT2 - 1) * Math.min(dx, dz);
+  };
   let heapSize = 0;
   const push = (cell: number, f: number): void => {
     if (heapSize >= heapCell.length) {
@@ -336,8 +388,7 @@ function shortest(g: StandGrid, from: number, to: number, reached?: Uint8Array):
   astarStamp[from] = stamp;
   astarCost[from] = 0;
   astarCame[from] = -1;
-  push(from, Math.hypot((from % n) - tx, ((from / n) | 0) - tz));
-  const open = g.open;
+  push(from, remaining((from % n) - tx, ((from / n) | 0) - tz));
   while (heapSize > 0) {
     const c = heapCell[0];
     const f = heapF[0];
@@ -361,19 +412,21 @@ function shortest(g: StandGrid, from: number, to: number, reached?: Uint8Array):
     }
     const gCur = astarCost[c];
     const cx = c % n, cz = (c / n) | 0;
-    if (f > gCur + Math.hypot(cx - tx, cz - tz) + 1e-4) continue;
+    if (f > gCur + remaining(cx - tx, cz - tz) + 1e-4) continue;
     if (c === to) break;
     for (let k = 0; k < 8; k++) {
       const ax = ACROSS[k], az = ALONG[k];
       const next = c + ax + az * n;
-      if (!open[next]) continue;
-      if (k >= 4 && (!open[c + ax] || !open[c + az * n])) continue;
+      if (!cellOpen(g, next)) continue;
+      if (k >= 4 && (!cellOpen(g, c + ax) || !cellOpen(g, c + az * n))) continue;
       const v = gCur + (k < 4 ? 1 : Math.SQRT2);
-      if (astarStamp[next] === stamp && v >= astarCost[next]) continue;
+      // Compare at the same precision as the cache. A rounded-up diagonal
+      // otherwise requeues an identical path through each of its neighbours.
+      if (astarStamp[next] === stamp && (castle ? Math.fround(v) : v) >= astarCost[next]) continue;
       astarStamp[next] = stamp;
       astarCost[next] = v;
       astarCame[next] = c;
-      push(next, v + Math.hypot(cx + ax - tx, cz + az - tz));
+      push(next, v + remaining(cx + ax - tx, cz + az - tz));
     }
   }
   if (astarStamp[to] !== stamp) {
@@ -398,6 +451,7 @@ const nextWalkFrame = (fn: () => void): void => {
  *  walk's first call, it held the first map click up 240 ms, and in the boot's task it was 120 to 176 ms of a return's
  *  loading. A walk asked for before it's done makes the rest at once. */
 export function prepareWalks(radius: number): void {
+  if (lazyWalls()) return;
   // (asked every frame the village shows: once its grid's made or being made, nothing to do)
   const obstacles = G.arena.obstacles, up = standsAloft(), key = up ? 'up' : 'down';
   const slot = placeGrids(obstacles);
@@ -436,16 +490,121 @@ export function walkPath(x: number, z: number, tx: number, tz: number, radius: n
 interface Way { points: [number, number][]; found: boolean }
 
 /** `walkPath`'s way, over the stair where the spot is on the other floor. */
-function wayTo(x: number, z: number, tx: number, tz: number, radius: number, toFloor: number): Way {
+export function wayTo(x: number, z: number, tx: number, tz: number, radius: number, toFloor: number): Way {
   const storey = upperFloor(), up = standsAloft(), toUp = aloftAt(toFloor);
-  if (!storey || up === toUp) return wayOver(x, z, tx, tz, radius, up);
-  // (to the stair's end on this floor, along it to its other, and on over that floor's grid)
-  const stair = up ? [...storey.stair].reverse() : storey.stair, [ax, az] = stair[0], [bx, bz] = stair[stair.length - 1];
-  const before = wayOver(x, z, ax, az, radius, up), after = wayOver(bx, bz, tx, tz, radius, toUp);
-  return {
-    points: [...before.points, ...stair.slice(1).map(([sx, sz]): [number, number] => [sx, sz]), ...after.points],
-    found: before.found && after.found,
-  };
+  if (!storey) return wayOver(x, z, tx, tz, radius, up);
+  const ways = [storey.stair, ...(storey.others ?? [])];
+  const from = STAIR_CANARY.fromItsEnd ? null : stairUnder(climbsOf(storey, ways), x, z, up !== toUp);
+  if (from) return wayOffStair(from, tx, tz, radius, toFloor, toUp);
+  if (up === toUp) return wayOver(x, z, tx, tz, radius, up);
+  // (to the stair's end on this floor, along it to its other, and on over that floor's grid; of two, by the one that's
+  // the shorter way)
+  let best: Way | null = null;
+  let least = Infinity;
+  for (const one of ways) {
+    const stair = up ? [...one].reverse() : one, [ax, az] = stair[0], [bx, bz] = stair[stair.length - 1];
+    const before = wayOver(x, z, ax, az, radius, up), after = wayOver(bx, bz, tx, tz, radius, toUp);
+    const way: Way = {
+      points: [...before.points, ...stair.slice(1).map(([sx, sz]): [number, number] => [sx, sz]), ...after.points],
+      found: before.found && after.found,
+    };
+    const length = longOf(x, z, way.points);
+    if (best && (best.found && !way.found || best.found === way.found && length >= least)) continue;
+    best = way;
+    least = length;
+  }
+  return best!;
+}
+
+/** a canary's: a way begun on a stair goes by its end first, as every one did */
+export const STAIR_CANARY = { fromItsEnd: false };
+/** how far off a stair's line, and off its height there, a body is still on it, how far off it before its doorway (m), and the
+ *  share of the way in from its end past which he's through the door */
+const ON_STAIR = { off: 0.75, over: 0.55, door: 0.3, through: 0.6 };
+/** nearer a stair's foot or head than this in height (m), a body stands on the floor there */
+const OFF_STAIR = 0.3;
+
+/** A stair's way with the height of each of its points: a spiral's lie over one another. */
+type Climb = readonly (readonly [number, number, number])[];
+const climbs = new WeakMap<object, Climb[]>();
+
+/** `ways`' points with their heights: each the lower of the two floors' there that isn't under the point before. */
+function climbsOf(storey: object, ways: readonly (readonly (readonly [number, number])[])[]): Climb[] {
+  const kept = climbs.get(storey);
+  if (kept) return kept;
+  const made = ways.map((way) => {
+    let last = -Infinity;
+    return way.map(([x, z]): readonly [number, number, number] => {
+      const [low, high] = [false, true].map((up) => onStorey(up, () => groundHeight(x, z)));
+      last = low > last - 0.1 ? low : high;
+      return [x, z, last];
+    });
+  });
+  climbs.set(storey, made);
+  return made;
+}
+
+/** Where on a stair a body is: between its `next` point and the one before, `off` the line between them. */
+interface OnStair { climb: Climb; next: number; off: number }
+
+/** Where on `climb` (x, z) at a height of `y` is, between its foot and its head, within `off` of its line; or null.
+ *  `crossing`: a body on its way to the other floor, who's on it from its doorway: sent back to before the door by each new
+ *  aim given in its first steps, he never got up it with the button held. */
+function placeOn(climb: Climb, x: number, z: number, y: number, off: number = ON_STAIR.off, crossing = false): OnStair | null {
+  const byAnEnd = y < climb[0][2] + OFF_STAIR || y > climb[climb.length - 1][2] - OFF_STAIR;
+  if (byAnEnd && !crossing) return null;
+  let found: OnStair | null = null;
+  for (let next = 1; next < climb.length; next++) {
+    const [fromX, fromZ, low] = climb[next - 1], [toX, toZ, high] = climb[next];
+    if (y < Math.min(low, high) - ON_STAIR.over || y > Math.max(low, high) + ON_STAIR.over) continue;
+    const [dx, dz] = [toX - fromX, toZ - fromZ];
+    const long = dx * dx + dz * dz;
+    const share = long > 1e-6 ? Math.min(1, Math.max(0, ((x - fromX) * dx + (z - fromZ) * dz) / long)) : 0;
+    const away = Math.hypot(x - fromX - dx * share, z - fromZ - dz * share);
+    // (rounding the corner at a flight's head he's on it all the same: taken for off it, he was sent back to its end by
+    // each new aim and turned there for good, the button held)
+    const turning = (next > 1 && Math.hypot(x - fromX, z - fromZ) < ON_STAIR.off)
+      || (next < climb.length - 1 && Math.hypot(x - toX, z - toZ) < ON_STAIR.off);
+    const inward = next === 1 ? share : next === climb.length - 1 ? 1 - share : 1;
+    const inDoor = byAnEnd && !turning && inward < ON_STAIR.through;
+    if (away >= off || (inDoor && away > ON_STAIR.door)) continue;
+    off = away;
+    found = { climb, next, off };
+  }
+  return found;
+}
+
+/** The nearest of `climbs` a body at (x, z), on the floor he stands on, is on (`crossing`: on his way to the other); or none. */
+function stairUnder(climbs: readonly Climb[], x: number, z: number, crossing: boolean): OnStair | null {
+  const y = groundHeight(x, z);
+  return climbs.reduce<OnStair | null>((found, climb) => placeOn(climb, x, z, y, found?.off, crossing) ?? found, null);
+}
+
+/** The way from a spot on a stair: along what's left of it to the end that's on the spot's floor, and on from there; to
+ *  another spot on it, along it alone. Found from its foot or its head as a way from the floor is, each new aim on a
+ *  spiral sent him back to where it began, and with the button held he went round in it for good. */
+function wayOffStair({ climb, next }: OnStair, tx: number, tz: number, radius: number, toFloor: number, toUp: boolean): Way {
+  const to = placeOn(climb, tx, tz, toFloor);
+  const flat = (points: Climb): [number, number][] => points.map(([x, z]) => [x, z]);
+  if (to) {
+    const between = to.next >= next ? climb.slice(next, to.next) : [...climb.slice(to.next, next)].reverse();
+    return { points: [...flat(between), [tx, tz]], found: true };
+  }
+  const left = toUp ? climb.slice(next) : [...climb.slice(0, next)].reverse();
+  const [endX, endZ] = left[left.length - 1];
+  const after = wayOver(endX, endZ, tx, tz, radius, toUp);
+  return { points: [...flat(left), ...after.points], found: after.found };
+}
+
+/** How long a way through `points` from (x, z) is (m). */
+function longOf(x: number, z: number, points: readonly [number, number][]): number {
+  let length = 0;
+  for (const [toX, toZ] of points) {
+    length += Math.hypot(toX - x, toZ - z);
+    x = toX;
+    z = toZ;
+  }
+  return length;
 }
 
 /** The way over floor `up`'s grid alone from (x, z) to (tx, tz) (`walkPath`'s); in a room, one it finds none on is
@@ -459,6 +618,14 @@ function wayOver(x: number, z: number, tx: number, tz: number, radius: number, u
 /** The way over grid `g` from (x, z) to (tx, tz), or the spot alone, straight at it. */
 function wayOn(g: StandGrid, x: number, z: number, tx: number, tz: number, radius: number): Way {
   const to = nearestOpen(g, cellAt(g, tx), cellAt(g, tz));
+  if (to >= 0 && lazyWalls()) {
+    // A straight segment through open cells would be the final result of
+    // smoothing. Require the same diagonal clearances as the search too.
+    const start = cellAt(g, z) * g.n + cellAt(g, x);
+    if (cellOpen(g, start) && stepsTo(g, x, z, start, radius) && seesAlong(g, start, to, true)) {
+      return { points: [[tx, tz]], found: true };
+    }
+  }
   const cells = to < 0 ? null : wayFrom(g, x, z, to, radius);
   if (!cells) return { points: [[tx, tz]], found: false };
   // (from where he stands to the first cell, unless he's in it or sees the spot itself)
@@ -498,13 +665,5 @@ export function reaches(x: number, z: number, tx: number, tz: number, radius: nu
 export function walkLength(x: number, z: number, tx: number, tz: number, radius: number, toFloor = 0): number {
   const { points, found } = wayTo(x, z, tx, tz, radius, toFloor);
   if (!found && !WAY_CANARY.straight) return Infinity;
-  let length = 0;
-  let fromX = x;
-  let fromZ = z;
-  for (const [toX, toZ] of points) {
-    length += Math.hypot(toX - fromX, toZ - fromZ);
-    fromX = toX;
-    fromZ = toZ;
-  }
-  return length;
+  return longOf(x, z, points);
 }

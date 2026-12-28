@@ -1,5 +1,10 @@
 # `tools/stalls`
 
+- `walks/house.js` counts gaps of 20 ms or more from the unrounded animation timestamps.
+  With `house=Highwarden&openMap=1&batches=10`, entry includes the walk and the bar. Arrival is the
+  first two seconds inside. Settled samples the last two seconds after planting finishes. Compare that
+  control with entry on the same run, especially when other builds are sharing the machine.
+
 - `--scenario hall --variants qualityHigh --view third --scale 1.25 --seconds 8 --listed 40 --js`
   walks to the dais via the village map and chooses a different hero. Use the shared map walk and
   tab helper for the engine-drawn controls. A browser click on the mirrored map label timed out

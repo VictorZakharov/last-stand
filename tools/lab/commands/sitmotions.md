@@ -50,6 +50,8 @@ limit is 10), and the whole run, which reads each sit from one moment, failed or
 fault a whole run alone shows is looked for so: that seat, two dozen moments, its reading at its most. A fix is judged
 by as many: a chess chair's walk ending a little later read 13 cm at most from 7 moments, and 17 from the one in 14
 where a foot was hurried down otherwise.
+For a jump, the report includes the five frames on either side of the peak. Those readings distinguish a single
+snap from the fastest part of a smooth movement.
 
 The floor is level and at 0 (`stageSeat` throws if it isn't). It was the arena's own at first, whose dais stands 35 cm
 high in its middle, right where the seats were: he sat 35 cm over every seat and nothing ever met one, or the floor.

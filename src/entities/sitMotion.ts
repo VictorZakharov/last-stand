@@ -8,6 +8,7 @@
 import { Mat4, Mesh, Node, Quat, Vec3 } from '../engine/api/index.ts';
 import type { AnimState } from '../types';
 import { clamp, smooth } from '../util.ts';
+import { tunable } from '../core/tuning.ts';
 import { readTrack, type BakedMotion, type BakedPiece, type Track } from './bakedMotion.ts';
 import { clampWrist, shoulderExcess } from './models/anatomy.ts';
 import { turnHook } from './models/beltHook.ts';
@@ -35,6 +36,10 @@ export const FRAMES = 60;
 const posedFeet = ({ from }: BakedMotion): number => (from.startsWith('fire-') ? 0.62 : 0.45);
 /** how long his pose takes to come out of the motion once he's up, and into it (s) */
 const EASES = 0.4;
+/** A low pair starts beside his hips. Sweep outside his thighs as the points rise. */
+const PAIR_ENTRY = tunable('sitPairEntry', { time: 0.6, out: 0.27 });
+const PAIR_ROOM = tunable('sitPairRoom', { bed: 0.085, lift: 0.08, fire: 0.06 });
+const OUT = new Vec3(0, 0, 1);
 /** the share of that after which what he carries is drawn in them: later, he stood with his fists round nothing, sooner
  *  a staff swung up from behind him. A two-hander, held at both ends, still swung 43 degrees where a sword turned 15 */
 const NEARLY = { oneHanded: 0.75, twoHanded: 0.95 };
@@ -49,6 +54,11 @@ const NEAR_FLOOR = 0.12;
 /** how long before it stands on the ground, and after, its foot is on its way there (frames): put there as it landed, a
  *  shield fell 10 cm in one on a lower log */
 const LANDING = 24;
+/** a canary's: what leans is left at the height it was posed at, as it was */
+export const FLOOR_CANARY = { asPosed: false };
+/** how near the ground what's in his hand begins to be lifted off it (m): lifted only once in it, a long sword swung up
+ *  from where it leaned let his hand drop 20 cm and stop dead as its tip came clear, and his elbow went 10 cm in a frame */
+const SHIES = 0.1;
 /** how much nearer the seat than posed a piece may lean (m): on a low log its place was so far behind him that his
  *  shoulder was 27° past its range, where a gap of some cm behind the piece isn't seen */
 const LEANS_BACK = 0.04;
@@ -356,6 +366,10 @@ export class SitMotion {
       joints.forEach((joint, k) => { joint.quaternion.fromArray(now, k * 4).normalize(); });
       joints[2].quaternion.multiply(_q.copy(hands[side].vis.quaternion).invert());
       for (const joint of joints) this.easeIn(joint, eased);
+      if (eased < 1 && this.pair) {
+        const away = PAIR_ENTRY.out * Math.sin(Math.PI * eased);
+        joints[0].quaternion.premultiply(_q.setFromAxisAngle(OUT, side === 'L' ? away : -away));
+      }
       // (laid on his leg all the while, the tavern's mug never came to his lips)
       const drunk = this.drinking(side);
       if (drunk > 0) joints.forEach((joint, k) => { joint.quaternion.slerp(this.drink.arm[k], drunk); });
@@ -380,7 +394,11 @@ export class SitMotion {
   }
 
   /** How far he is from how he stood as he began into the motion's own pose. */
-  private easedIn(): number { return smooth(clamp(this.frame / FRAMES / EASES, 0, 1)); }
+  private easedIn(): number { return smooth(clamp(this.frame / FRAMES / (this.pair ? PAIR_ENTRY.time : EASES), 0, 1)); }
+
+  private get pair(): boolean {
+    return !!this.motion?.from.endsWith('-pair') || this.motion?.from === 'belt-swordSword';
+  }
 
   /** `node` still on its way from where it was as he began. */
   private easeIn(node: Node, eased: number): void {
@@ -431,7 +449,9 @@ export class SitMotion {
     let kept = Math.max(onFloor, onChest) * gripped;
     if (onFloor * gripped > 0 && !baked.leans) this.withinReach(piece, j, drawn, onFloor * gripped);
     // (on a lower seat his hand comes lower than it was posed: what it holds stays out of the ground, and he with it)
-    const up = this.holdUp(piece, -clearOf(piece.ends, _want, on), gripped);
+    const shies = SHIES * (1 - Math.max(onFloor, onChest)) * this.easedIn();
+    const under = liftedOff(-clearOf(piece.ends, _want, on), shies);
+    const up = this.holdUp(piece, under, gripped);
     if (up > 0) {
       _want.at.y += up;
       kept = gripped;
@@ -503,14 +523,19 @@ export class SitMotion {
     const off = this.offItsPlace(piece, _other);
     const byFeet = on.feet - posedFeet(this.motion!);
     if (baked.leans) piece.ahead ??= this.leansAhead(piece, on);
+    // Leave the bedside clear where he swings his legs onto the quilt.
+    if (this.motion!.from === 'bed-pair') _other.at.x += (piece.left ? 1 : -1) * PAIR_ROOM.bed * (1 - off);
     _other.at.z += byFeet * off + (baked.leans ? piece.ahead! * (1 - off) : 0);
     rigidOf(j.root, _parent);
     _parent.at.addScaledVector(_p.set(0, 0, 1).applyQuaternion(_parent.turn), -on.ahead).setY(on.floor);
     within(_parent, _other, _other);
     const low = clearOf(ends, _other, on);
     const till = Math.min(...baked.lands.map(([from, to]) => Math.max(from - this.frame, this.frame - to, 0)));
+    const lands = low < NEAR_FLOOR && till < LANDING ? smooth(1 - till / LANDING) : 0;
+    // (what leans comes all the way down as it nears its place, however short: posed with a long staff, a mage's rod
+    // was left upright in the air beside his bed, its foot 68 cm off the boards)
     if (low < 0) _other.at.y -= low;
-    else if (low < NEAR_FLOOR && till < LANDING) _other.at.y -= low * smooth(1 - till / LANDING);
+    else _other.at.y -= low * Math.max(lands, baked.leans && !FLOOR_CANARY.asPosed ? 1 - off : 0);
   }
 
   /** What he keeps hold of tipped on its end with him as he gets up or sits (`_other`): it stands where it does by his
@@ -610,7 +635,12 @@ export class SitMotion {
       const on = readTrack(rests.on, 1, this.frame, _values)[0] * (1 - this.drinking(side));
       if (on <= 0.01) continue;
       const thigh = rigidOf(side === 'L' ? j.thighL : j.thighR, _want);
-      this.bringHand(j, hands[side].vis, side === 'L', thigh, placeAt(rests.hand, this.frame, _grip), on, false);
+      const grip = placeAt(rests.hand, this.frame, _grip);
+      // On the ground the bigger Warrior rests on the raised knee. On a stool he
+      // lifts the hand away from his thigh before reaching back for the weapon.
+      if (this.motion!.from === 'fire-pair') thigh.at.y += PAIR_ROOM.fire + PAIR_ROOM.lift * (1 - on);
+      if (this.motion!.from === 'back-pair') thigh.at.y += PAIR_ROOM.lift * (1 - on) * 4;
+      this.bringHand(j, hands[side].vis, side === 'L', thigh, grip, on, false);
     }
   }
 
@@ -690,6 +720,11 @@ function clearOf(ends: readonly Vec3[], place: Rigid, { floor, ground }: SitPlac
   }
   return low;
 }
+
+/** How far up what is `deep` in the ground is lifted out of it, begun `shies` over it so it's eased into and out of. */
+const liftedOff = (deep: number, shies: number): number => (
+  Math.abs(deep) < shies ? (deep + shies) ** 2 / (4 * shies) : Math.max(0, deep)
+);
 
 /** The lowest of `ends` itself, so. */
 function lowestOf(ends: readonly Vec3[], place: Rigid): Vec3 {

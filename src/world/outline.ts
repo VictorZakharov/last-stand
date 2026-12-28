@@ -123,6 +123,38 @@ export function pushOff(outline: Outline, pos: { x: number; z: number }, radius:
   pos.z = cz + ((pos.z - cz) / best) * radius;
 }
 
+/** the face of an outline a body meets: how far along its way, how far off the face it is, and which way that faces */
+export interface FaceMet { along: number; off: number; nx: number; nz: number }
+
+/** The face of `outline` a body of `radius` at (x, z) going along (ux, uz) comes to, in `met` where it's nearer along his
+ *  way than what's there; past it or beside it, nothing. */
+export function facesBefore(outline: Outline, x: number, z: number, ux: number, uz: number, radius: number, met: FaceMet): void {
+  const { points, normals } = outline;
+  let enters = -Infinity, leaves = Infinity, face = -1, faceOff = 0;
+  for (let i = 0; i < points.length / 2; i++) {
+    const nx = normals[i * 2], nz = normals[i * 2 + 1];
+    const off = (x - points[i * 2]) * nx + (z - points[i * 2 + 1]) * nz - radius;
+    const toward = ux * nx + uz * nz;
+    if (Math.abs(toward) < 1e-9) {
+      if (off > 0) return;
+      continue;
+    }
+    const t = -off / toward;
+    if (toward > 0) leaves = Math.min(leaves, t);
+    else if (t > enters) {
+      enters = t;
+      face = i;
+      faceOff = off;
+    }
+    if (enters > leaves) return;
+  }
+  if (face < 0 || leaves < 0 || enters < -radius || enters >= met.along) return;
+  met.along = enters;
+  met.off = faceOff;
+  met.nx = normals[face * 2];
+  met.nz = normals[face * 2 + 1];
+}
+
 /** How far along the floor's ray from (x, z) along (ux, uz) it enters `outline` (m; 0 from inside), or Infinity. */
 export function entersOutline(outline: Outline, x: number, z: number, ux: number, uz: number): number {
   const { points, normals } = outline;

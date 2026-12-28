@@ -1,6 +1,6 @@
 // The game's kinds of see-through as the engine holds them (`SeeKind` in its common.wgsl): what's dissolved where it
 // hides the hero, each kind's numbers written to the frame's globals as the game has them (core/seeThrough.ts).
-import { Material, NormalBlending, Vec4, noteChanged } from './api/index.ts';
+import { Material, NormalBlending, Vec4, noteChanged, type Node } from './api/index.ts';
 import { BLEND_GONE, SIGHT_CONE, coverRuleNow, type SeeThrough } from '../core/seeThrough';
 import { SIGHT, nearDoorAt, seesInAt, seesIntoRoom } from '../core/sight';
 import { HALL, TERRACE } from '../data/village';
@@ -10,7 +10,7 @@ import { ROOMS } from './ahead';
 import { PIPELINES } from './pipelinesAside';
 import { G } from '../state';
 import { isLettered } from '../core/lettered';
-import { liesInLayers } from '../core/inLayers';
+import { GHOSTS, liesInLayers } from '../core/inLayers';
 
 /** a cover's `room.x` saying its floor is the floors' map's (Bulwark's `FLOOR_FROM_MAP` is -2e5: under it) */
 const FLOOR_FROM_MAP = -3e5;
@@ -44,6 +44,10 @@ const COVER = 5;
 /** and of one whose share left is its alpha, blended (`rust.houseSmooth`) */
 const COVER_SMOOTH = 6;
 
+/** The last kind's place, kept for the blended stand-ins of solid things (`liesInLayers`): how little of them it takes
+ *  (under what shows), and a floor over everything, so its rule finds none. */
+const GHOST_SLOT = SEE_KINDS_MOST - 1, GHOST_TAKES = 0.01, NO_FLOOR = 1e6;
+
 /** How far `see`'s cone of his sight is on (`uSeeSight` in core/seeThrough.ts): its own, or the hall's. */
 const sightOf = (see: SeeThrough): number => (see.sight ? (see.sightOn ?? SIGHT_CONE.on).value : 0);
 
@@ -52,6 +56,12 @@ const sightOf = (see: SeeThrough): number => (see.sight ? (see.sightOn ?? SIGHT_
  *  kinds were past 32, and the rooms' walls' ghosts, given none, stood whole. */
 const kindAt = (slot: number): number =>
   (slot < 32 ? GLOBALS.seeKinds + slot * SEE_KIND_FLOATS : GLOBALS.seeMore + (slot - 32) * SEE_KIND_FLOATS);
+
+/** Whether `node` and all it stands in are shown. */
+function isShown(node: Node): boolean {
+  for (let above: Node | null = node; above; above = above.parent) if (!above.visible) return false;
+  return true;
+}
 
 export class SeeKinds {
   private kinds: SeeThrough[] = [];
@@ -65,10 +75,16 @@ export class SeeKinds {
     if (!see || !TUNE.see) return 0;
     let slot = this.kinds.indexOf(see);
     if (slot < 0) {
-      if (this.kinds.length === SEE_KINDS_MOST) { this.core.skip('see-through kind past 64'); return 0; }
+      if (this.kinds.length === GHOST_SLOT) { this.core.skip('see-through kind past 63'); return 0; }
       slot = this.kinds.push(see) - 1;
     }
     return slot + 1;
+  }
+
+  /** `material`'s kind: its own, or `fades`' where it has none (its look's), or the ghosts' if it's a layer of one. */
+  kindFor(material: Seen, fades?: SeeThrough): number {
+    const see = (material.seeThrough as SeeThrough | undefined) ?? fades;
+    return !see && TUNE.see && TUNE.oneLayer > 0 && liesInLayers(material) ? GHOST_SLOT + 1 : this.kindOf(see);
   }
 
   /** Before the frame takes its changes, check the shared inputs of `flagsOf` once per kind.
@@ -107,6 +123,7 @@ export class SeeKinds {
     const now = performance.now();
     const passed = Math.min(0.1, Math.max(0, (now - this.wrote) / 1000));
     this.wrote = now;
+    this.askGhostsLast();
     for (let slot = 0; slot < this.kinds.length; slot++) {
       const see = this.kinds[slot], at = kindAt(slot);
       const cover = rule > 0 && !!see.cover;
@@ -194,6 +211,17 @@ export class SeeKinds {
       // (`rust.see` off: nothing of any kind thinned; `rust.housesWhole`: nothing of a house's, a harness's frame)
       if (!TUNE.see || (TUNE.housesWhole && see.cover)) { g[at + 2] = 0; g[at + 6] = 0; g[at + 10] = 0; g[at + 18] = 0; }
     }
+  }
+
+  /** The layers' ghosts drawn last of all while a part is one (`GHOSTS`): the engine draws them so while any kind is a
+   *  cover opened whole (`covers_apart` in its draw.rs), and takes for a ghost what its kind leaves less than all of. So
+   *  every such layer is of one kind, a cover opened by next to nothing: how faint it is stays its material's own. */
+  private askGhostsLast(): void {
+    for (const ghost of GHOSTS) if (!isShown(ghost)) GHOSTS.delete(ghost);
+    const g = this.core.globals, at = kindAt(GHOST_SLOT);
+    g[at + 4] = NO_FLOOR;
+    g[at + 11] = COVER_SMOOTH;
+    g[at + 19] = GHOSTS.size > 0 ? GHOST_TAKES : 0;
   }
 
   /** How far the houses' rule is on this frame, 0 to 1 (`rust.houseRule`): from above, with the fog of what he can't

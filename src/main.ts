@@ -71,6 +71,7 @@ import { openGuide, closeGuide, guideOpen, type GuideSection } from './ui/guide/
 import { portrait, stepPortraits } from './ui/guide/portraits';
 import { gearOpenBetweenWaves, setGearBetweenWaves, toggleGearBetweenWaves, updateGearBetweenWaves } from './game/gearBetweenWaves';
 import { curiosWaiting } from './ui/curioPicture';
+import { renderBetaOptions } from './ui/betaOptions';
 import { initMenus, showMenu, showSummary, hideSummary, showPause, menuStowed, lobbyPractice, barInBag, selectedWave, trainingSelected, selectTraining, selectedTrainingOpts, lobbyViewShift, renderMenu, renderVolumeOptions, markNew, clearOverlays, openPanels, panelsOpen, showHelp, helpOpen, hideHelp, changeHero as askForHeroes, type Panels } from './ui/menus';
 import { initVillageCard, showVillageCard, villageCardOf } from './ui/villageCard';
 import { initPvp, renderPvp } from './ui/pvpMenu';
@@ -89,8 +90,8 @@ import { updateDuelHud, showDuelResult, hideDuelResult } from './ui/duelHud';
 import { showMerchant } from './ui/screens/merchant/merchant';
 import { pr1349Start } from './loot/pr1349Stash'; // PR 1349's test stash: to remove, unbind these lines only
 import { HOUSES, HOUSE_OBJECTS } from './data/houses';
-import { backToWarTable, clearPendingRoom, enterPendingRoom, enterRoom, everyRoomReady, leaveRoom, onRoomChange, readyEveryRoom, roomHere, updateRooms, writeHome, writeRecords } from './game/rooms';
-import { updateRoomsAhead } from './game/roomsAhead';
+import { backToWarTable, castleBarUp, clearPendingRoom, enterPendingRoom, enterRoom, everyRoomReady, leaveRoom, onRoomChange, readyEveryRoom, roomHere, updateRooms, writeHome, writeRecords } from './game/rooms';
+import { beginKeepFrame, buildingWard, updateRoomsAhead } from './game/roomsAhead';
 import { inOwnHouseRoom } from './game/home';
 import { arrangeHome, arrangeKeys, arranging } from './ui/screens/arrange/arrange';
 import { closeHomestead, homesteadOpen, showHomestead } from './ui/screens/homestead/homestead';
@@ -146,11 +147,12 @@ import { initItemIcons } from './ui/itemIcons';
 import { initTraceConsent } from './perf/consent';
 import { startHeartbeat } from './stats/heartbeat';
 import { recorder } from './perf/recorder';
-import { framePart, framePartsBegin, framePartsEnd, lastFrameMs, noteSlowFramesWith } from './perf/frameParts';
+import { framePart, framePartsBegin, framePartsEnd, lastFrameMs, lastFrameParts, noteSlowFramesWith } from './perf/frameParts';
 import { markPassesWith } from './core/renderer';
 import { traceNow } from './perf/upload';
 import { initBugReport, openBugReport, closeBugReport, bugReportOpen, bugReportAfterRender } from './ui/bugReport';
 import { initPerfHud, perfBeginFrame, perfEndFrame, perfSplit, perfLap, perfClock } from './ui/perfHud';
+import { wardWork } from './world/roomMarks';
 import { initNetHud } from './ui/netHud';
 import { drawBattleLog, initBattleLog } from './ui/battleLog';
 import { initAltCursor, updateAltCursor } from './ui/altCursor';
@@ -282,7 +284,17 @@ async function boot() {
   compileBodyMaterials();
   // (a slow frame's mark names the render's pass that held it: perf/frameParts.ts)
   markPassesWith(framePart);
-  noteSlowFramesWith(() => renderer.info.programs?.length ?? 0, warmingNote);
+  noteSlowFramesWith(() => renderer.info.programs?.length ?? 0, () => {
+    const warm = warmingNote();
+    // Read the bridge's existing timers only on a slow callback that drew the
+    // world. A paused frame can otherwise report the last live frame's costs.
+    const stats = RUST.bridge?.stats;
+    if (!stats || stats.still || !lastFrameParts().some(part => part.name === 'render: drawn (Rust)')) return warm;
+    const { placeMs, walkMs, engineMs, newMeshes, movedMeshes, newTextures } = stats;
+    const draw = `Rust ms place ${Math.round(placeMs)}, records ${Math.round(walkMs)}, engine ${Math.round(engineMs)}, `
+      + `new meshes ${newMeshes}, moved ${movedMeshes}, new textures ${newTextures}`;
+    return warm ? draw + '; ' + warm : draw;
+  });
   let keyboardTarget = '';
   let lastDelayedKey = -Infinity;
   recorder.recordingBoundary = starting => {
@@ -833,7 +845,7 @@ villageUse('enter', {
   use(o) {
     clearForUse();
     if (offersHomes(o)) showHomestead('door');
-    else if (o.into) enterRoom(o.into);
+    else if (o.into) enterRoom(o.into, '', o.comes);
   },
   shows: () => false,
 });
@@ -1407,6 +1419,7 @@ function reloadHeroInPlace(id: string): void {
 function settingsCameDown(): void {
   readVolumesAgain();
   renderVolumeOptions();
+  renderBetaOptions();
   readPortraitsAgain();
   if (G.player.colour !== ownColour()) G.player.setColour(ownColour());
 }
@@ -1749,6 +1762,9 @@ function queueLobbyWork(): void {
 // The doorway has its own priority path in prepareDais.
 let skippedBuilds = 0;
 function buildInSpareTime(): void {
+  // Even a high-priority approach to a battle portal is speculative once
+  // the hero is going through the arch. Resume outside the ward and keep.
+  if (buildingWard() || G.arena.room === 'castleKeep') return buildBehind(0);
   let budget = behindBudget();
   if (G.time < 10) {
     const room = 1000 / 144 - lastFrameMs() - 0.5;
@@ -1791,7 +1807,7 @@ function update(dt: number, draw = true): void {
   updateBiomeIntro(fightCovered() ? 0 : dt);
   updateVillage(dt);
   updateRooms();
-  updateRoomsAhead();
+  updateRoomsAhead(villageMapOpen());
   updateTrial(dt);
   stepPr1286Go(dt); // PR 1286's test shortcut
   stepChairField(dt); // the chair field's way in, and back past its tape (a chunk of its own, fetched when wanted)
@@ -1853,6 +1869,7 @@ function update(dt: number, draw = true): void {
   // co-op pings: Left Shift held and let go, a long press on the minimap (in a run, or the lobby's practice)
   updatePingInput(dt, G.mode === 'run' ? !G.menuOpen : menuStowed() && !savesOpen() && !hallOpen() && !G.menuOpen);
   perfLap('enemies');
+  const beforeScreens = import.meta.env.DEV && G.arena.room === 'castle' ? perfClock.now() : 0;
   updateSession(dt, G.player.raising);
   // (a Versus fight: possession and the foes waited for are ruled by the game that simulates it, whoever plays there)
   versusTick();
@@ -1874,6 +1891,7 @@ function update(dt: number, draw = true): void {
       updateHud();
     }
     updateScoreboard(dt);
+    const beforeView = beforeScreens ? perfClock.now() : 0;
     // (top-down only: a close view shifted off its middle would leave the crosshair off the aim)
     const vs = chessShift() ?? (heroSelectOpen() ? heroSelectShift() : view === 'top' ? lobbyViewShift() : { x: 0, y: 0 });
     setViewShift(vs.x, vs.y, heroSelectOpen());
@@ -1897,10 +1915,17 @@ function update(dt: number, draw = true): void {
     // (the weapons' trails in each hero's own space, the arms placed in the view first)
     updateSwingTrails();
     G.arena.setHour(hourNow());
+    if (beforeScreens) {
+      wardWork.screens = beforeView - beforeScreens;
+      wardWork.camera = perfClock.now() - beforeView;
+    }
   }
 
   beforeFlights();
-  G.arena.update(dt, G.time, draw); perfLap('arena');
+  // Keep the courtyard still under the keep's loading bar. The arena continues
+  // its simulation, and co-op continues updating both players' surroundings.
+  const coveredWard = G.arena.room === 'castle' && castleBarUp() && !isCoop();
+  G.arena.update(dt, G.time, draw && !coveredWard); perfLap('arena');
   if (draw) updateFlights();
   updateEffects(dt); perfLap('effects');
   updateLights(dt); perfLap('lights');
@@ -2009,6 +2034,9 @@ function refreshCovered(): void {
   stepGame(0, true);
 }
 
+// Only the dimmed village behind the castle loading bar can reuse a frame. The bar, input,
+// co-op and simulation continue on every callback. Resume full draws as soon as it goes.
+let lastBackdrop = -Infinity;
 function frame(timestamp: number, prepareOnExit: boolean): void {
   framePartsBegin();
   recordInputDelivery();
@@ -2029,6 +2057,7 @@ function frame(timestamp: number, prepareOnExit: boolean): void {
   updateMusic(dt, talkMusic(musicWanted()));
   framePart('music');
   const t0 = perfClock.now();
+  beginKeepFrame(t0);
   // (the developer mode's time: frozen, slowed, a step)
   const simDt = dev ? dev.simDt(dt) : dt;
   if (!leaving && !G.paused && revealed && simDt > 0) {
@@ -2076,10 +2105,13 @@ function frame(timestamp: number, prepareOnExit: boolean): void {
   framePart('guide, overlays');
   const t1 = perfClock.now();
   // (its first frames shown watched for a draw left out, which the boot's notes say)
-  if (revealed) revealDrawn(render);
-  else render();
-  // (counted till the GPU says it's done with it: the recorder's frames ahead, perf/gpuAhead.ts)
-  frameSent((engineDevice() as { queue?: Parameters<typeof frameSent>[0] } | null)?.queue);
+  if (!revealed || !castleBarUp() || timestamp - lastBackdrop >= 1000 / 30) {
+    lastBackdrop = timestamp;
+    if (revealed) revealDrawn(render);
+    else render();
+    // (counted till the GPU says it's done with it: the recorder's frames ahead, perf/gpuAhead.ts)
+    frameSent((engineDevice() as { queue?: Parameters<typeof frameSent>[0] } | null)?.queue);
+  }
   framePart('render');
   bugReportAfterRender();
   perfSplit(t1 - t0, perfClock.now() - t1);

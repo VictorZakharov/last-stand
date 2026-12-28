@@ -16,11 +16,14 @@
 // `&then=Ember %26 Oak;Odo's Wares`: those houses walked into after it, one after another, each left by its door first:
 // what a second villager is waited for, after the first (from play: "I need to wait for each character's head").
 // `&views=1`: V pressed so often before the first click (1: over the shoulder, where he's looked at from the door).
+// &openMap opens M and clicks as soon as it lies flat. Negative room marks are work during the unfold.
+// &batches=10 requires ten different worker results, with no local recipe fallback.
+// &pipelineCallers records WebGPU request stacks during the first walk. Use separate runs for timings.
 // Last come the shaders compiled from the click on, each with how long it took.
 (async () => {
   const asked = new URLSearchParams(location.search);
   const HOUSE = asked.get('house') ?? 'Library';
-  const SECONDS_READ = Number(asked.get('seconds') ?? 12);
+  const SECONDS_READ = Number(asked.get('seconds') ?? (HOUSE === 'Highwarden' ? 30 : 12));
   const MEET = asked.get('meet')?.split('x').map(Number);
   const CLOSER = Number(asked.get('closer') ?? 0);
   const VIEWS = Number(asked.get('views') ?? 0);
@@ -47,25 +50,38 @@
 
   document.querySelector('.tr-skip')?.click();
   await wait(250);
-  const nameOf = (house) => document.querySelector(`.vm-name[aria-label="${house}: go in"]`);
+  const nameOf = (house) => document.querySelector(`.vm-name[aria-label="${house}: go in"]`)
+    ?? [...document.querySelectorAll('.vm-name[data-use="enter"]')].find((item) => item.textContent === house);
   const unnamed = [HOUSE, ...THEN].find((house) => !nameOf(house));
-  if (unnamed) return [`the map names no house "${unnamed}"`];
+  if (unnamed) return [`the map names no house "${unnamed}" (a beta's is there once it's switched on: castleOn)`];
 
   for (let press = 0; press < VIEWS; press++) {
     await holdKey('v', POLL_MS);
     await wait(MEET_MS.settle);
   }
 
+  const unfolding = performance.now();
+  if (asked.has('openMap')) {
+    await holdKey('m', POLL_MS);
+    while (!document.querySelector('#vmap.open.flat')) {
+      if (performance.now() - unfolding > 10000) throw new Error('Village map never opened');
+      await wait(POLL_MS);
+    }
+    log.push('Map unfolded in ' + ((performance.now() - unfolding) / 1000).toFixed(2) + ' s');
+  }
+
   let frames = 0;
   let longest = 0;
   let last = performance.now();
+  const gaps = [];
   const onFrame = (now) => {
+    if (now > last) gaps.push({ end: now, ms: now - last });
     frames++;
     longest = Math.max(longest, now - last);
     last = now;
-    requestAnimationFrame(onFrame);
+    frameId = requestAnimationFrame(onFrame);
   };
-  requestAnimationFrame(onFrame);
+  let frameId = requestAnimationFrame(onFrame);
 
   let clicked = performance.now();
   const since = () => ((performance.now() - clicked) / 1000).toFixed(2);
@@ -113,18 +129,76 @@
       void meet(MEET);
     }
   }, POLL_MS);
-  nameOf(HOUSE).click();
-  for (let second = 0; second < SECONDS_READ; second++) {
-    await wait(1000);
-    log.push(`${since()} s: ${frames} frames, the longest ${longest.toFixed(0)} ms, loading bar ${shown('#readying')}`);
-    frames = 0;
-    longest = 0;
+  // Attribute long frames without enabling a full Chrome trace. A long gap with
+  // little script time needs a different fix from one spent in a builder.
+  const slow = [];
+  const observer = globalThis.PerformanceObserver?.supportedEntryTypes?.includes('long-animation-frame')
+    ? new PerformanceObserver((list) => slow.push(...list.getEntries())) : null;
+  observer?.observe({ type: 'long-animation-frame' });
+  const plantingPending = () => {
+    const marks = performance.getEntriesByType('mark').filter((mark) => mark.startTime >= clicked);
+    return marks.some((mark) => mark.name === 'room castle: garden planting queued')
+      && !marks.some((mark) => mark.name === 'room castle: garden planting ready');
+  };
+  // Optional caller trace for shader bursts that stall the compositor with very little JS.
+  const gpu = asked.has('pipelineCallers') && globalThis.GPUDevice?.prototype;
+  const create = gpu?.createRenderPipelineAsync;
+  const depth = Error.stackTraceLimit;
+  if (create) gpu.createRenderPipelineAsync = function (descriptor) {
+    try {
+      Error.stackTraceLimit = 55;
+      const stack = new Error().stack?.split('\n').filter(line => line.includes('.js:')
+        && !line.includes('/bulwark-')).slice(0, 26);
+      log.push(since() + ' s: requested ' + descriptor.vertex.entryPoint + ' ' + stack?.join(' '));
+    } finally { Error.stackTraceLimit = depth; }
+    return create.call(this, descriptor);
+  };
+  try {
+    nameOf(HOUSE).click();
+    for (let second = 0; second < SECONDS_READ; second++) {
+      await wait(1000);
+      log.push(`${since()} s: ${frames} frames, the longest ${longest.toFixed(0)} ms, loading bar ${shown(
+        '#readying')}`);
+      frames = 0;
+      longest = 0;
+      if (!asked.has('seconds') && second >= 11 && barDown !== null && !plantingPending() && houseSettled()) break;
+    }
+  } finally {
+    if (create) gpu.createRenderPipelineAsync = create;
   }
+  function houseSettled() {
+    const marks = performance.getEntriesByType('mark').filter(m => m.startTime > clicked);
+    return marks.every(m => {
+      if (/^room .*: shown$/.test(m.name)) return last >= m.startTime + 4000;
+      if (m.name === 'room castle: garden planting ready') return last >= m.startTime + 2000;
+      return true;
+    });
+  }
+  if (!asked.has('seconds') && plantingPending()) throw new Error('Highwarden planting never finished');
   // (the game's own marks of its rooms' openings, src/world/roomMarks.ts, each from the click)
   const said = (house) => {
+    // Count by frame end, independent of which side of the transition the one-second poll lands on.
+    const report = (phase, start, end) => {
+      const times = gaps.filter(g => g.end > start && g.end <= end).map(g => g.ms).sort((a, b) => a - b);
+      if (!times.length) return;
+      const p95 = times[Math.ceil(times.length * 0.95) - 1];
+      log.push(`${house} ${phase}: ${(end
+        - start).toFixed(0)} ms, ${times.length} frames, p95 ${p95.toFixed(0)} ms, max ${times.at(-1).toFixed(
+          0)} ms, >100 ms ${times.filter(t => t > 100).length}, >=20 ms ${times.filter(t => t >= 20).length}`);
+    };
+    const shownAt = performance.getEntriesByType('mark')
+      .find(m => m.startTime > clicked && /^room .*: shown$/.test(m.name))?.startTime;
+    if (barUp !== null && barDown !== null) report('bar', clicked + barUp * 1000, clicked + barDown * 1000);
+    if (shownAt) {
+      report('entry', clicked, shownAt);
+      if (last >= shownAt + 2000) report('arrival', shownAt, shownAt + 2000);
+      // A control for missed frames after the same view has finished planting.
+      if (last >= shownAt + 4000 && !plantingPending() && houseSettled()) report('settled', last - 2000, last);
+    }
     log.push(`${house}'s loading bar: up at ${barUp ?? 'never'} s, down at ${barDown ?? 'never'} s after the click`);
     for (const mark of performance.getEntriesByType('mark')) {
-      if (!mark.name.startsWith('room ') || mark.startTime < clicked) continue;
+      const start = asked.has('openMap') && house === HOUSE ? unfolding : clicked;
+      if (!mark.name.startsWith('room ') || mark.startTime < start) continue;
       log.push(`${((mark.startTime - clicked) / 1000).toFixed(2)} s: ${mark.name}`);
     }
   };
@@ -143,6 +217,15 @@
     said(house);
   }
   clearInterval(watch);
+  cancelAnimationFrame(frameId);
+  observer?.disconnect();
+  for (const frame of slow.sort((a, b) => b.duration - a.duration).slice(0, 8)) {
+    const scripts = frame.scripts.slice().sort((a, b) => b.duration - a.duration).slice(0, 3).map((s) =>
+      `${s.duration.toFixed(0)} ms ${s.invoker} ${s.sourceFunctionName} ${s.sourceURL.split('/').pop()}@${
+        s.sourceCharPosition}`);
+    log.push(`${((frame.startTime - first)
+      / 1000).toFixed(2)} s: long frame ${frame.duration.toFixed(0)} ms, ${scripts.join(', ') || 'no long script'}`);
+  }
   clicked = first;
   // (what was compiled meanwhile and took a while, src/engine/pipelinesAside.ts: a thing isn't drawn before it's done)
   for (const { name: made, startTime, duration } of performance.getEntriesByType('measure')) {
@@ -154,6 +237,16 @@
     if (!mark.startsWith('people ')) continue;
     const parts = detail ? Object.entries(detail).map(([what, ms]) => `${what} ${ms.toFixed(0)} ms`).join(', ') : '';
     log.push(`${((startTime - clicked) / 1000).toFixed(2)} s: ${mark}${parts && ', '}${parts}`);
+  }
+  if (HOUSE === 'Highwarden' && !log.some((line) => line.includes('room castle: compiled'))) {
+    throw new Error(`Highwarden never finished opening: ${log.join(', ')}`);
+  }
+  if (HOUSE === 'Highwarden' && asked.has('batches')) {
+    const results = log.map(line => line.match(/room castle: (\w+) (cached|generated|fallback)$/)).filter(Boolean);
+    if (new Set(results.map(m => m[1])).size !== Number(asked.get('batches'))
+      || results.some(m => m[2] === 'fallback')) {
+      throw new Error('Unexpected castle batches: ' + results.map(m => m[0]).join(', '));
+    }
   }
   return log;
 })()

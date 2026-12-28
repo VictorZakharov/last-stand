@@ -41,7 +41,7 @@ const BEFORE_GATE = 2;
 const SETTLE = 60;
 
 /** A spawn's fields read here. */
-interface Spawned { x: number; z: number; size?: number; vy?: number }
+interface Spawned { x: number; z: number; size?: number; vy?: number; color: { r: number; b: number } }
 
 /** A shader's uniforms, by name. */
 type Uniforms = Record<string, Uniform | undefined>;
@@ -119,8 +119,10 @@ export async function firesWhereTheyStand(lab: Lab, canary: boolean): Promise<Li
   let astray = 0;
   const places: string[] = [];
   pool.spawn = (spawned: Parameters<typeof own>[0]) => {
-    const { x, z, size = 1, vy = 0 } = spawned as Spawned;
-    if (size <= EMBER_SIZE && vy >= EMBER_RISE && Math.hypot(x, z) < PORTALS_FROM) {
+    const { x, z, size = 1, vy = 0, color } = spawned as Spawned;
+    // (an ember is warm: the Wayfarer's Arch throws blue motes as small and as fast)
+    const warm = color.r > color.b;
+    if (warm && size <= EMBER_SIZE && vy >= EMBER_RISE && Math.hypot(x, z) < PORTALS_FROM) {
       embers++;
       const placed = x + (canary ? THROWN : 0);
       const near = at.some((fire) => Math.hypot(fire.x - placed, fire.z - z) < NEAR_FIRE);

@@ -55,8 +55,14 @@ export class StaticHost {
   countFrom() {
     this.countedFrom = Date.now();
     this.requests = 0;
+    this.paths = new Set();
     this.lastRequest = null;
     this.workerAskedAt = null;
+  }
+
+  /** Which of `files` (paths in the build) it was asked for since `countFrom`. */
+  askedOf(files) {
+    return files.filter((file) => this.paths.has(this.base + file));
   }
 
   /** How many files it was asked for since `countFrom`, and the last with how long after: how far an install got. */
@@ -143,6 +149,7 @@ export class StaticHost {
 
   answer(request, response) {
     this.requests += 1;
+    this.paths.add(new URL(request.url, 'http://host').pathname);
     if (request.url.endsWith('/sw.js')) this.workerAskedAt ??= Date.now();
     this.lastRequest = { url: request.url, at: Date.now() };
     if (this.status !== null) {

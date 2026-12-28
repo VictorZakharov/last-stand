@@ -3,6 +3,7 @@
 // README.md says how.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
@@ -17,6 +18,8 @@ const ROOT = resolve(HERE, '../..');
 const OUT = join(HERE, 'out');
 /** how long the page may take to come up (ms) */
 const MOST = 90_000;
+/** and the page to open: its modules are read one by one, and on a busy PC they took over a minute and a half (ms) */
+const OPENS = 240_000;
 /** how many screens are pictured side by side */
 const AT_ONCE = 2;
 /** the screens the UI is held to (src/ui/AGENTS.md): css px, the device's ratio, whether it's touched */
@@ -35,17 +38,21 @@ const LEVELS = ['high', 'medium', 'low', 'verylow'];
 /** the talks shown, each in its room (what each holds: `scenes.ts`) */
 const SCENES = {
   bertram: 'tavern', shift: 'tavern', 'bertram-away': 'tavern', hollis: 'library', 'hollis-away': 'library',
+  castellan: 'castle', falconer: 'castle', gardener: 'castle', gateSergeant: 'castle', smith: 'castle',
+    stablehand: 'castle',
+  chronicler: 'castleKeep', housekeeper: 'castleKeep', quartermaster: 'castleKeep',
   hunt: 'library', medallion: 'library', odo: 'merchant', 'odo-away': 'merchant',
 };
 
 function readArguments(words) {
   const asked = {
-    scenes: [], screens: Object.keys(SCREENS), film: false, canary: false,
+    scenes: [], screens: Object.keys(SCREENS), film: false, canary: false, rounds: false,
       faces: null, sound: null, say: null, level: 'high', share: 1,
   };
   for (let k = 0; k < words.length; k++) {
     if (words[k] === '--film') asked.film = true;
     else if (words[k] === '--canary') asked.canary = true;
+    else if (words[k] === '--rounds') asked.rounds = true;
     else if (words[k] === '--faces') asked.faces = (words[k + 1]?.startsWith('-') ?? true) ? [] : words[++k].split(',');
     else if (words[k] === '--sound') asked.sound = words[++k];
     else if (words[k] === '--say') asked.say = recordingsOf(words[++k]);
@@ -75,6 +82,9 @@ function sayFaults(faults) {
   return faults.length;
 }
 
+/** what the page logs each step of its boot after (stage.ts' `STEP`) */
+const STEP = 'talk step: ';
+
 /** The stage's page at `screen` in `room`, booted, and what went wrong on it; `held`, its pipelines held back. */
 async function openStage(browser, address, screen, room, held = false) {
   const { width, height, ratio, touch } = SCREENS[screen];
@@ -82,15 +92,65 @@ async function openStage(browser, address, screen, room, held = false) {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.stack ?? String(error)));
   page.on('console', (line) => { if (line.type() === 'error') errors.push(line.text()); });
+  let step = 'loading its modules';
+  page.on('console', (line) => { if (line.text().startsWith(STEP)) step = line.text().slice(STEP.length); });
   // (a module that doesn't load says so at once: waited out, it took the whole time to say nothing)
   const broken = new Promise((_, fail) => { page.once('pageerror', fail); });
   broken.catch(() => {});
   const look = `level=${asked.level}&share=${asked.share}`;
-  await page.goto(`${address}tools/talk/stage.html?room=${room}&${look}${held ? '&held' : ''}`, { timeout: MOST });
+  await page.goto(`${address}tools/talk/stage.html?room=${room}&${look}${held ? '&held' : ''}`, { timeout: OPENS })
+    .catch((error) => { throw new Error([`${error.message}\nwhile ${step}`, ...errors].join('\n')); });
   await Promise.race([page.waitForFunction(() => window.talkStage, null, { timeout: MOST }), broken])
     .catch((error) => { throw new Error([error.message, ...errors].join('\n')); });
-  await page.evaluate(() => window.talkStage.booted);
+  await inTime(page, errors, page.evaluate(() => window.talkStage.booted));
   return { page, errors };
+}
+
+/** `work` on `page` waited for no longer than `most`: past it, what the page was at and what it logged is the fault
+ *  (waited for with no end, a room whose folk never came took a whole run's time to say nothing). */
+async function inTime(page, errors, work, most = MOST) {
+  let timer;
+  const late = new Promise((_, fail) => {
+    timer = setTimeout(async () => {
+      const at = await Promise.race([page.evaluate(() => window.talkStage.step()), delay(3000,
+        'a step it never ends')]);
+      fail(new Error([`the page was still ${at} after ${most / 1000} s`, ...errors].join('\n')));
+    }, most);
+  });
+  try {
+    return await Promise.race([work, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** The groom met on his round with his horse left to look round at the hero: a check that lets it pass is at fault. */
+async function roundCanary(browser, address) {
+  const { page, errors } = await openStage(browser, address, 'desktop', SCENES.stablehand);
+  const work = page.evaluate(() => window.talkStage.onRound('stablehand', true));
+  const met = await inTime(page, errors, work, 2 * MOST);
+  await page.close();
+  const caught = met.faults.filter((fault) => fault.includes('horse') || fault.includes('beasts')).length;
+  console.log(`canary: ${met.talks} talks, the horse before his face in ${caught}: ${met.faults[0]
+    ?? 'nothing found'}`);
+  return sayFaults(caught ? [] : ['the horse across his face went by']);
+}
+
+/** Highwarden's `scenes` each met all along their round, nothing pictured; how many faults were found. */
+async function metOnRounds(browser, address, scenes) {
+  const rooms = [...new Set(scenes.map((name) => SCENES[name]))];
+  const counts = await Promise.all(rooms.map(async (room) => {
+    const { page, errors } = await openStage(browser, address, 'desktop', room);
+    let faults = 0;
+    for (const scene of scenes.filter((name) => SCENES[name] === room)) {
+      const met = await inTime(page, errors, page.evaluate((id) => window.talkStage.onRound(id), scene), 2 * MOST);
+      console.log(`${scene}: ${met.talks} talks along the round, the longest ${met.longest.toFixed(0)} ms to begin`);
+      faults += sayFaults([...met.faults, ...errors.splice(0), ...(met.talks ? [] : ['nobody could be talked to'])]);
+    }
+    await page.close();
+    return faults;
+  }));
+  return counts.reduce((sum, count) => sum + count, 0);
 }
 
 /** `scenes` with those met away from their places last: sent off first, Hollis was waited for some 60 s of the day. */
@@ -104,8 +164,9 @@ async function pictureAt(browser, address, { screen, room, scenes }) {
   const { page, errors } = await openStage(browser, address, screen, room);
   let faults = 0;
   for (const scene of scenes) {
-    const shown = await page.evaluate(([name, touch]) => window.talkStage.show(name, touch),
-      [scene, SCREENS[screen].touch]);
+    const showing = page.evaluate(([name, touch]) => window.talkStage.show(name, touch), [scene,
+      SCREENS[screen].touch]);
+    const shown = await inTime(page, errors, showing, 2 * MOST);
     const name = `${scene}-${screen}${asLevel()}`;
     const file = join(OUT, `${name}.png`);
     writeFileSync(file, bytesOf(shown.picture));
@@ -199,6 +260,12 @@ async function canary(browser, address) {
   await page.evaluate(() => window.talkStage.release());
   const released = await picture('released');
   if (released.length) wrong.push('a picture with every pipeline made is said to be at fault');
+  const misframed = await page.evaluate(() => window.talkStage.misframed());
+  console.log(`the camera at his legs: ${misframed.join('; ') || 'nothing found'}`);
+  if (!misframed.length) wrong.push('a talk with the camera at his legs passed as well framed');
+  const unseen = await page.evaluate(() => window.talkStage.unseen());
+  console.log(`the one talked to hidden: ${unseen.join('; ') || 'nothing found'}`);
+  if (!unseen.length) wrong.push('a talk with nobody drawn in it passed');
   await page.close();
   return sayFaults(wrong);
 }
@@ -220,12 +287,16 @@ const address = server.resolvedUrls.local[0];
 let faults = 0;
 try {
   await lowerProcesses(browser);
-  if (asked.canary) faults = await canary(browser, address);
+  if (asked.canary && asked.rounds) faults = await roundCanary(browser, address);
+  else if (asked.canary) faults = await canary(browser, address);
   else if (asked.faces) {
     faults = await pictureFaces(browser, address,
       asked.scenes.length ? asked.scenes : ['bertram', 'odo', 'hollis'], asked.faces);
   } else if (asked.say) faults = await saidAll(browser, address, asked.say);
-  else if (asked.film) faults = await filmed(browser, address, asked.screens[0], asked.scenes);
+  else if (asked.rounds) {
+    const roaming = Object.keys(SCENES).filter((name) => ['castle', 'castleKeep'].includes(SCENES[name]));
+    faults = await metOnRounds(browser, address, asked.scenes.length ? asked.scenes : roaming);
+  } else if (asked.film) faults = await filmed(browser, address, asked.screens[0], asked.scenes);
   else {
     const scenes = asked.scenes.length ? asked.scenes : Object.keys(SCENES);
     const rooms = [...new Set(scenes.map((name) => SCENES[name]))];

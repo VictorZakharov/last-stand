@@ -9,6 +9,7 @@
 import { Ray, Vec3 } from '../engine/api/index.ts';
 import { chairFacing, chairHands, chairPlace, ROUND_CHAIR } from './chair';
 import type { Hand } from './models/hands';
+import type { Joints } from './models/rig';
 import type { SitHands, SitState, SitTurn } from '../types';
 import { G } from '../state';
 import { chairGoesTo } from './partnerChair';
@@ -66,6 +67,12 @@ export const SIT = {
   fieldOff: 0.4,
   /** how near the spot he goes the rest of the way straight but round the seat (m) */
   lastStraight: 1,
+  /** how near the spot of a room's bench he takes the last step straight to it, round nothing (m): the spot is clear, and
+   *  steered round what stands by it he came to rest a hand short and gave it up */
+  lastStep: 0.35,
+  /** how far out before a long seat he comes round to first (m), the furthest of these that's open floor: with a
+   *  brazier there he stood against it, never come */
+  before: [0.5, 0.3, 0.15],
   /** how fast he turns his back to the seat (1/s), as fast as a person turns at most (rad/s), and how long it may take
    *  (s). (Eased alone, he spun about at up to 21 rad/s, a snap, and the axe in his hand went 42 cm in a frame) */
   turn: 7, turnFastest: 5, turnMost: 1.2,
@@ -145,8 +152,8 @@ export class Sitting {
   get chairShare(): number { return this.drawingChair ? this.u : 0; }
   /** Whether `seat`'s chair is his to move here: drawn by him, or sat on. */
   holdsChair(seat: Seat): boolean { return this.seat === seat && (this.drawingChair || this.sat); }
-  drawChair(hands: { L: Hand; R: Hand }): void {
-    if (this.spot) chairHands(this.spot, this.u, hands.L, hands.R, this.size);
+  drawChair(hands: { L: Hand; R: Hand }, joints?: Joints): void {
+    if (this.spot) chairHands(this.spot, this.u, hands.L, hands.R, this.size, joints);
   }
 
   /** A game takes the same route and seat as E on its chair. */
@@ -255,9 +262,9 @@ export class Sitting {
   get performing(): boolean { return this.pianist && this.phase === 'sat'; }
   finishPiece(): void { if (this.performing) this.phase = 'up'; }
 
-  useAt(me: Sitter, seat: Seat): boolean {
-    if (this.under || !(seat.piano || seat.bed) || this.asked > 0) return false;
-    return this.requestSeat(me, seat, seatSpotAt(seat, seat.ax, seat.az, me.pos, me.radius));
+  useAt(me: Sitter, seat: Seat, x = seat.ax, z = seat.az): boolean {
+    if (this.under || !(seat.piano || seat.bed || seat.tap) || this.asked > 0) return false;
+    return this.requestSeat(me, seat, seatSpotAt(seat, x, z, me.pos, me.radius), x, z);
   }
 
   playAt(me: Sitter, seat: Seat): boolean {
@@ -265,11 +272,11 @@ export class Sitting {
     return this.requestSeat(me, seat, seatSpot(seat, me.pos.x, me.pos.z, me.radius));
   }
 
-  private requestSeat(me: Sitter, seat: Seat, spot: SeatSpot | null): boolean {
+  private requestSeat(me: Sitter, seat: Seat, spot: SeatSpot | null, x = seat.ax, z = seat.az): boolean {
     if (!spot || seatTaken(spot, me)) return false;
     this.asked = SIT.asked;
     this.askedSeat = seat;
-    this.askedAt.set(seat.ax, 0, seat.az);
+    this.askedAt.set(x, 0, z);
     return true;
   }
 
@@ -443,16 +450,21 @@ export class Sitting {
     // by the steering, which bent him back round another prop, he stood still 2 m off the spot, 7 of 231 starts round
     // the crypt's columns; round the other props by the way foes find theirs, then steered round what's left near)
     const seat = s.seat.circles;
-    // A movable stool has a fixed walk target even though it has no walk obstacle.
+    // Beds and movable stools have a fixed walk target, including the final short step.
     // Follow the floor planner to that point. Local steering also sees props on the floor below.
     while (this.approach.length) {
       const [x, z] = this.approach[0];
-      if ((s.seat.stool && this.approach.length === 1) || Math.hypot(x - me.pos.x, z - me.pos.z) > 0.16) {
+      if (((s.seat.stool || (s.seat.tap && s.seat.bed)) && this.approach.length === 1) || Math.hypot(x - me.pos.x, z - me.pos.z) > 0.16) {
         this.towards.set(x, 0, z);
         goal.set(x - me.pos.x, 0, z - me.pos.z).normalize().multiplyScalar(v);
         return;
       }
       this.approach.shift();
+    }
+    if (s.seat.tap && d < SIT.lastStep) {
+      this.towards.set(s.fx, 0, s.fz);
+      goal.set(s.fx - me.pos.x, 0, s.fz - me.pos.z).normalize().multiplyScalar(v);
+      return;
     }
     wayTo(me, s.fx, s.fz, seat, nearOf(s.seat), _to);
     this.towards.set(_to.x, 0, _to.z);
@@ -490,22 +502,25 @@ export class Sitting {
       const via = s.seat.entry.via;
       if (via) {
         this.approach = lineClear(me.pos.x, me.pos.z, s.fx, s.fz, me.radius, -Infinity, false, false)
-          ? [] : walkPath(me.pos.x, me.pos.z, via[0], via[1], me.radius);
+          ? [] : walkPath(me.pos.x, me.pos.z, via[0], via[1], me.radius, s.seat.floor);
         this.approach.push([s.fx, s.fz]);
-      } else this.approach = walkPath(me.pos.x, me.pos.z, s.fx, s.fz, me.radius);
+      } else this.approach = walkPath(me.pos.x, me.pos.z, s.fx, s.fz, me.radius, s.seat.floor);
     }
     this.phase = 'walk';
     // Behind a long backrest the local tangent can wedge him between two adjacent
     // circles. Walk the village's route to the open floor in front, then step in to sit.
     const { seat, fx, fz } = s;
     const front = seat.faces;
+    const out = seat.piano ? -0.6 : front ? SIT.before.find((off) =>
+      floorFree(seat, fx + front.x * off, fz + front.z * off, me.radius)) ?? 0 : 0;
     if (seat.bed || seat.stool) {
-      this.approach = walkPath(me.pos.x, me.pos.z, fx, fz, me.radius, seat.floor);
+      this.approach = seat.tap && seat.bed && Math.hypot(me.pos.x - fx, me.pos.z - fz) < 0.65
+        ? [[fx, fz]] : walkPath(me.pos.x, me.pos.z, fx, fz, me.radius, seat.floor);
     }
     else if (!seat.entry) this.approach = front && (seat.piano || seat.ax !== seat.bx || seat.az !== seat.bz)
       && (Math.hypot(me.pos.x - fx, me.pos.z - fz) > 1.5
         || (me.pos.x - fx) * front.x + (me.pos.z - fz) * front.z < 0)
-      ? walkPath(me.pos.x, me.pos.z, fx + front.x * (seat.piano ? -.6 : .5), fz + front.z * (seat.piano ? -.6 : .5), me.radius)
+      ? walkPath(me.pos.x, me.pos.z, fx + front.x * out, fz + front.z * out, me.radius, seat.floor)
       : [];
     this.best = Infinity;
     this.noNearer = 0;
@@ -592,7 +607,7 @@ export class Sitting {
     // swept through the log behind him)
     const st = this.state, hands = this.handsOf(me);
     if (st.before < 1) st.before = hands.before > 0 ? Math.min(1, st.before + dt / hands.before) : 1;
-    else if (this.u < 1) this.u = Math.min(1, this.u + dt / (this.seat?.entry?.slide ? ROUND_CHAIR.takes[0] : hands.down ?? SIT.down));
+    else if (this.u < 1) this.u = Math.min(1, this.u + dt / (this.seat?.entry?.slide ? this.seat.tap ? 2.35 : ROUND_CHAIR.takes[0] : hands.down ?? SIT.down));
     else st.after = hands.after > 0 ? Math.min(1, st.after + dt / hands.after) : 1;
     if (st.after >= 1) this.phase = 'sat';
     this.place(me, dt);
@@ -646,6 +661,13 @@ export class Sitting {
    *  between `from` and `to` (frames). */
   private paceOf([from, to]: readonly [number, number]): number {
     const at = this.state.at! * FRAMES;
+    // The low idle has both points hanging by his ankles. Give him time to lift them
+    // before sweeping one across his belt or over his shoulder, then rejoin the track.
+    const by = this.motion!.from;
+    if (by === 'back-pair' || by === 'belt-swordSword') {
+      const lift = ramp(at / FRAMES, 0.5, 0.85);
+      if (lift < 1) return 0.54 + 0.46 * lift * lift * (3 - 2 * lift);
+    }
     if (!this.seat?.entry?.slide || at < from || at > to) return 1;
     return (to - from) / FRAMES / SIT.chair;
   }
@@ -686,7 +708,7 @@ export class Sitting {
     const st = this.state, hands = this.handsOf(me), [before, after] = SIT.handsUp;
     if (st.after > 0) st.after = hands.after > 0 ? Math.max(0, st.after - dt / (hands.after * after)) : 0;
     else {
-      if (this.u > 0) this.u = Math.max(0, this.u - dt / (this.seat?.entry?.slide ? ROUND_CHAIR.takes[1] : hands.up ?? SIT.up));
+      if (this.u > 0) this.u = Math.max(0, this.u - dt / (this.seat?.entry?.slide ? this.seat.tap ? 2.1 : ROUND_CHAIR.takes[1] : hands.up ?? SIT.up));
       const least = this.holdHands ?? 0;
       if (hands.last ? this.u <= 0 : this.u < SIT.handsFrom) st.before = hands.before > 0 ? Math.max(least, st.before - dt / (hands.before * before)) : 0;
     }

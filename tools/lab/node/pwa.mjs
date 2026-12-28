@@ -9,7 +9,8 @@
 // had unintended side effects".) Then the next deploy met as #578 met it: its page slower than the worker waits (4 s),
 // so the worker serves this tree's cached page, and the page, the player not having touched it, must reload onto the
 // next build by itself (from play: "reloading or reopening the game does not always load the latest version").
-// Last, the previews taken down (pwaGone.mjs). `--part next|gone` runs one of these two alone, on the builds it needs.
+// Then the previews taken down (pwaGone.mjs), and the castle, a beta to switch on, fetched only once it's wanted
+// (pwaCastle.mjs). `--part next|gone|castle` runs one of these three alone, on the builds it needs.
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launchBrowser } from './browser.mjs';
@@ -17,6 +18,7 @@ import { exportCommit } from './commits.mjs';
 import { describeError } from './errors.mjs';
 import { OUT, REPO } from './paths.mjs';
 import { buildTree } from './pwaBuilds.mjs';
+import { castleCanaryCaught, castleLater } from './pwaCastle.mjs';
 import { goneCanaryCaught, previewsGone } from './pwaGone.mjs';
 import { bootProgress, POLL, sleep, waitForWorker } from './pwaPage.mjs';
 import { StaticHost } from './staticHost.mjs';
@@ -25,6 +27,8 @@ import { StaticHost } from './staticHost.mjs';
 const PWA_DIR = join(OUT, 'pwa');
 /** the page of a preview taken down, as the lab met it */
 const GONE_PICTURE = join(PWA_DIR, 'gone.png');
+/** the menu's switch for the castle, and his arch with no connection */
+const CASTLE_PICTURES = join(PWA_DIR, 'castle');
 /** the path the builds are served under, as Pages serves production */
 const BASE = '/last-stand/';
 /** the game's fonts, which a page that lost its font stylesheet shows the system's in place of */
@@ -493,7 +497,7 @@ async function buildForPart(part) {
   return { now, next: buildOf('the next deploy', nextDir) };
 }
 
-/** One part alone (`--part`): the next deploy, or the previews taken down. */
+/** One part alone (`--part`): the next deploy, the previews taken down, or the castle. */
 async function onePart(part, canary) {
   const started = Date.now();
   const builds = await buildForPart(part);
@@ -502,11 +506,15 @@ async function onePart(part, canary) {
     const { lines, problems } = await nextDeploy(builds, canary);
     return { lines: ['the next deploy (#578):', ...lines], problems, caught: [nextCanaryCaught(problems)] };
   }
+  if (part === 'castle') {
+    const { lines, problems } = await castleLater(builds.now, CASTLE_PICTURES, canary);
+    return { lines: ['the castle, a beta:', ...lines], problems, caught: castleCanaryCaught(problems) };
+  }
   const { lines, problems } = await previewsGone(builds.now, GONE_PICTURE, canary);
   return { lines: ['previews taken down:', ...lines], problems, caught: goneCanaryCaught(problems) };
 }
 
-/** Every part: the loads and the installed app, the next deploy, the previews taken down. */
+/** Every part: the loads and the installed app, the next deploy, the previews taken down, the castle. */
 async function everyPart(from, canary) {
   const started = Date.now();
   const builds = await buildAll(from);
@@ -517,14 +525,19 @@ async function everyPart(from, canary) {
   const next = await nextDeploy(builds, canary);
   console.log(`checking the previews taken down (${seconds(started)})`);
   const gone = await previewsGone(builds.now, GONE_PICTURE, canary);
+  console.log(`checking the castle (${seconds(started)})`);
+  const castle = await castleLater(builds.now, CASTLE_PICTURES, canary);
   const lines = [
     `from ${builds.old.name} to this tree:`, ...loads.lines,
     'the next deploy (#578):', ...next.lines,
     'previews taken down:', ...gone.lines,
+    'the castle, a beta:', ...castle.lines,
   ];
   const deployed = [...loads.problems, ...next.problems];
-  const caught = [...loadsCanaryCaught(deployed), ...goneCanaryCaught(gone.problems)];
-  return { lines, problems: [...deployed, ...gone.problems], caught };
+  const caught = [
+    ...loadsCanaryCaught(deployed), ...goneCanaryCaught(gone.problems), ...castleCanaryCaught(castle.problems),
+  ];
+  return { lines, problems: [...deployed, ...gone.problems, ...castle.problems], caught };
 }
 
 /** `lab pwa`: prints the loads and their problems; returns the exit code. */

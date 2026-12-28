@@ -10,14 +10,16 @@
 import { G } from '../state';
 import { houseDoor, HOUSES, ROOM_IDS, roomsOfScene, sameScene, sceneOf, type RoomId } from '../data/houses';
 import { BackSide, LitMaterial, Mesh, plane, type Node } from '../engine/api/index.ts';
-import { AHEAD } from '../engine/pipelinesAside';
+import { AHEAD, PIPELINES } from '../engine/pipelinesAside';
 import { placeLife } from '../net/placeLife';
+import { betaOn, offered } from '../core/betaFeatures';
 import { partnersInHouses } from '../net/session';
 import { lettered } from '../core/lettered';
 import { perfClock } from '../core/perfClock';
 import { seeThrough } from '../core/seeThrough';
 import { beginApart, letGoApart, readyRoomWorker } from '../world/roomWorker';
 import { beginAhead } from '../world/roomFinish';
+import { roomBuildShare } from '../world/roomMarks';
 import { letFurnitureGo } from '../furniture/game/furnitureAhead';
 
 /**
@@ -38,15 +40,17 @@ export function roomSamples(): Node[] {
 }
 
 /** A harness's switches (`lab ui --states roomsAhead --canary`): a hold that builds nothing (`on` off, all left for
- *  the bar), rooms built wherever he stands (`anywhere`, as at boot before), none let go (`letsGo` off), and what the
- *  hold left built whole in one task under the bar (`whole`). */
-export const ROOMS_AHEAD = { on: true, anywhere: false, letsGo: true, whole: false };
+ *  the bar), rooms built wherever he stands (`anywhere`, as at boot before), none let go (`letsGo` off), a place let go
+ *  though its door is held (`keepsHeld` off), and what the hold left built whole in one task under the bar (`whole`). */
+export const ROOMS_AHEAD = { on: true, anywhere: false, letsGo: true, keepsHeld: true, whole: false };
 
 /** what a held door builds a frame (ms by `perfClock`, pieces): pieces till 4 ms have gone, of a 144 Hz frame's 6.9.
  *  A room built in its worker comes to the page in slices of 3 ms or so (#1506, roomPack/unpack.ts), a frame each
  *  made it wait 30 frames for nothing; one still built on the page builds a section of its house a piece (its bar,
  *  its hearth...: `yield` between them in world/houses/), one a frame as ever, as any piece ends the frame past 4 ms */
 export const WHILE_HELD = { ms: 4, most: Infinity };
+// Spend part of the approach on the detached ward. Direct holds only dispatch workers.
+const WALK_TO_WARD = { ms: 4, most: Infinity };
 /** what's built a frame of a room a partner stands in, behind the lobby (its keeper serves him: the host's game
  *  simulates him) */
 const FOR_PARTNER = { ms: 0, most: 1 };
@@ -59,7 +63,14 @@ export const LET_GO_FAR = 10;
 
 /** each scene's meshes (by its scene's room, `sceneOf`) and how many of them were handed over since it was held;
  *  `stale` once its folk have seated something, listed again (`listed`) at the next hand-over */
-const handing = new Map<RoomId, { meshes: Mesh[]; handed: number; listed: Set<Mesh>; stale: boolean }>();
+interface Handing {
+  meshes: Mesh[];
+  handed: number;
+  listed: Set<Mesh>;
+  stale: boolean;
+  listing?: Node[];
+}
+const handing = new Map<RoomId, Handing>();
 /** the scenes made ready since they were last held: built, handed over, their folk seated and pipelines compiled
  *  (game/rooms.ts `roomComing`) */
 const ready = new Set<RoomId>();
@@ -69,6 +80,18 @@ let pinned = false;
 const opening = new Set<RoomId>();
 /** the scene of the house he walks to now to go in (`roomWhileGoing`), never let go meanwhile */
 let goingInto: RoomId | null = null;
+/** the scene whose door he holds, till the frame's letting go has passed it over (`roomWhileHeld`). Only the village's doors
+ *  hold a place by his being near (`nearDoors`): on Highwarden's stairs each frame of a hold handed the whole place over and the
+ *  same frame let it go, 2.9 GB of a place of 45 MB, and the hold's time was lost (`lab castlestairs`) */
+let heldInto: RoomId | null = null;
+
+/** Keep optional battle compilation out of the castle's build and upload. Holding E may
+ *  have no walk, and a cancelled hold must let compilation resume on its own. */
+let castleHeldUntil = 0;
+let keepHeldUntil = 0;
+export const buildingWard = (): boolean => opening.has('castle') || opening.has('castleKeep') ||
+  G.arena?.room === 'castle' ||
+  (!ready.has('castle') && (goingInto === 'castle' || perfClock.now() < castleHeldUntil));
 
 /** a generator seating a room's folk (`Room.seatFolk`) */
 type FolkSteps = Generator<void | PromiseLike<unknown>, void, undefined>;
@@ -83,7 +106,7 @@ function seatingOf(id: RoomId): Seating | null {
   if (had) return had;
   const room = G.arena.rooms[id];
   if (!room?.seatFolk) return null;
-  const seating: Seating = { steps: room.seatFolk(), waiting: null, done: false };
+  const seating: Seating = { steps: room.seatFolk(pinned), waiting: null, done: false };
   seatings.set(id, seating);
   return seating;
 }
@@ -131,6 +154,7 @@ export function* folkOf(id: RoomId): FolkSteps {
 export const HELD_FRAMES: { into: RoomId; built: number; handed: number }[] = [];
 /** House `id`'s scene's meshes handed to the engine for `ms` more: whether all of them are. */
 function handSome(at: RoomId, ms: number): boolean {
+  const from = perfClock.now();
   const room = G.arena.rooms[at];
   if (!room) return false;
   let state = handing.get(at);
@@ -140,18 +164,28 @@ function handSome(at: RoomId, ms: number): boolean {
   }
   // (and what was seated since it was listed: the Homestead's bust, seated after its room was listed, was 16 meshes,
   // 5 materials and a map met by the engine in one frame, 26 to 28 ms of its records on the 4080, `lab walkup`)
-  if (state.stale) {
-    const listed = state.listed;
-    const meshes = state.meshes;
-    room.group.traverse((part) => {
-      if ((part as Mesh).isMesh && !listed.has(part as Mesh)) {
-        listed.add(part as Mesh);
-        meshes.push(part as Mesh);
-      }
-    });
+  if (!state.listing && state.stale && (!state.meshes.length || at !== 'castleKeep' || seatings.get(at)?.done)) {
+    const roots = room.arrivalUploads?.([...room.group.children]) ?? [room.group];
+    state.listing = roots.slice().reverse();
+    // Seating may attach more meshes during the walk. Mark the listing
+    // current at its start so a later addition still triggers a final pass.
     state.stale = false;
   }
-  const from = perfClock.now();
+  if (state.listing) {
+    const stack = state.listing;
+    let count = 0;
+    while (stack.length) {
+      const part = stack.pop()!;
+      if ((part as Mesh).isMesh && !state.listed.has(part as Mesh)) {
+        state.listed.add(part as Mesh);
+        state.meshes.push(part as Mesh);
+      }
+      for (let i = part.children.length - 1; i >= 0; i--) stack.push(part.children[i]);
+      if (++count % 128 === 0 && at === 'castleKeep' && perfClock.now() - from >= ms) return false;
+    }
+    state.listing = undefined;
+    if (state.stale && seatings.get(at)?.done) return false;
+  }
   while (state.handed < state.meshes.length && perfClock.now() - from < ms) {
     AHEAD.prepare?.([state.meshes[state.handed]]);
     state.handed++;
@@ -164,8 +198,8 @@ function handSome(at: RoomId, ms: number): boolean {
  *  (`shared`: a house loaded near its door, in what a frame leaves): the pieces built and meshes handed this call. */
 function stepRoom(id: RoomId, budget: { ms: number; most: number }): StepDone {
   const at = sceneOf(id);
-  const build = G.arena.roomBuild(at);
   const from = perfClock.now();
+  const build = G.arena.roomBuild(at);
   if (build) {
     const before = build.pieces;
     build.step(budget);
@@ -177,13 +211,16 @@ function stepRoom(id: RoomId, budget: { ms: number; most: number }): StepDone {
   const before = handing.get(at)?.handed ?? 0;
   // (its folk seated beside the hand-over, each its share of the frame: seated once all was handed over, the
   // library's Hollis was 0.23 to 0.38 s and the Homestead's hand-over 0.15 s past a door's hold, under its bar: #1522)
-  const ms = Math.max(HANDING_MS, budget.ms);
-  handSome(at, ms);
+  const ms = at === 'castleKeep' && budget.ms > 0 ? budget.ms : Math.max(HANDING_MS, budget.ms);
+  const sharing = at === 'castleKeep' && !seatings.get(at)?.done;
+  if (!G.arena.rooms[at]?.painting) handSome(at, sharing ? ms / 2 : ms);
   const handed = perfClock.now();
   let seated = false;
-  for (const room of roomsOfScene(at)) seated = seatSome(room, ms) || seated;
+  const seatMs = at === 'castleKeep' ? Math.max(0, ms - (handed - held)) : ms;
+  if (seatMs > 0) for (const room of roomsOfScene(at)) seated = seatSome(room, seatMs) || seated;
   const state = handing.get(at);
   if (seated && state) state.stale = true;
+  if (at === 'castleKeep') rememberKeepReady();
   const parts = { build: 0, hold: held - from, hand: handed - held, seat: perfClock.now() - handed };
   return { built: 0, handed: (handing.get(at)?.handed ?? 0) - before, parts };
 }
@@ -218,11 +255,20 @@ function aheadNear(id: RoomId): void {
  *  door is held), and what its life waits on begun in workers of their own (`aheadNear`). From the village's
  *  update. */
 export function roomsNear(at: { x: number; z: number }): void {
-  if (!ROOMS_AHEAD.on) return;
+  // The walk to the arch passes other houses. Their grown heads request a burst
+  // of shaders for people in rooms we won't enter. Explicit destinations still
+  // call aheadNear directly, and cancelling the walk restores proximity work.
+  if (!ROOMS_AHEAD.on || buildingWard()) return;
   // The starting square can have four doors within 12 m. Loading four worker
   // modules and the bust together competed with the first live frames. Keep
   // nearer doors ready, and always honour a door prompt or a walk straight in.
   for (const id of ROOM_IDS) {
+    if (!offered(HOUSES[id])) continue;
+    const { ahead } = HOUSES[id];
+    if (ahead && !AHEAD_BEGUN.has(sceneOf(id))) {
+      const way = houseDoor(id);
+      if (Math.hypot(at.x - way.x, at.z - way.z) < ahead) aheadNear(sceneOf(id));
+    }
     // (nor a house built only as it's first needed, `later`: the chair field's way in is on the square, and standing
     // by it fetched its game, a chunk of its own: game/chairFieldStep.ts)
     if (HOUSES[id].from || HOUSES[id].within || HOUSES[id].later) continue;
@@ -274,16 +320,30 @@ export function roomWhileGoing(into: RoomId | null): void {
   goingInto = into ? sceneOf(into) : null;
   if (into) {
     aheadNear(sceneOf(into));
-    roomWhileHeld(into);
+    roomWhileHeld(into, true);
   }
 }
 
 /** A frame of a hold on the door into `into`: its house's scene's next pieces built, or its meshes handed over. */
-export function roomWhileHeld(into: RoomId): void {
+export function roomWhileHeld(into: RoomId, walking = false): void {
   // (how things stand in there asked of a partner inside: his Odo is seen at once where he is)
   placeLife.askAhead(sceneOf(into));
+  heldInto = ROOMS_AHEAD.keepsHeld ? sceneOf(into) : null;
   if (!ROOMS_AHEAD.on || ready.has(sceneOf(into))) return;
-  const did = stepRoom(into, WHILE_HELD);
+  // A keyboard walk, map click and hold can all point at the keep. Only one
+  // queue should drive its builder, and it should run outside the input tick.
+  if (into === 'castleKeep' && G.arena.room === 'castle' && !opening.size && !document.hidden) {
+    if (!walking) keepHeldUntil = perfClock.now() + 100;
+    prepareKeep();
+    return;
+  }
+  if (into === 'castle') {
+    castleHeldUntil = perfClock.now() + 200;
+    // A single scenery batch can take far longer than the hold's frame budget.
+    // Let workers run during a direct press and attach their results under the opening bar.
+    if (!walking && roomBuildShare.has(into) && !G.arena.roomIsBuilt(into)) return;
+  }
+  const did = stepRoom(into, into === 'castle' ? (walking ? WALK_TO_WARD : { ms: 0, most: 1 }) : WHILE_HELD);
   HELD_FRAMES.push({ into, ...did });
 }
 
@@ -299,11 +359,35 @@ export async function finishRoom(id: RoomId, pause: () => Promise<void>, sliceMs
 export const roomReady = (id: RoomId): boolean => ready.has(sceneOf(id)) && G.arena.roomHeld(id);
 /** Whether every mesh of house `id`'s scene was handed to the engine since it was last held. */
 export function roomHanded(id: RoomId): boolean {
+  if (id === 'castleKeep' && !seatings.get(id)?.done) return false;
   const state = handing.get(sceneOf(id));
-  return !!state && state.handed >= state.meshes.length;
+  return !!state && !state.listing && !state.stale && state.handed >= state.meshes.length;
+}
+
+/** Once both floors and their people have been uploaded and all outstanding
+ *  pipelines have finished, later background requests don't belong to this door. */
+function rememberKeepReady(): void {
+  if (!PIPELINES.compiling && roomHanded('castleKeep') && G.arena.roomHeld('castleKeep')) {
+    roomMadeReady('castleKeep');
+  }
+}
+
+/** Resume the ward walk's upload. The second listing picks up people seated
+ *  under either floor, without submitting scenery a second time. */
+export async function uploadKeep(pause: () => Promise<void>, ms: number): Promise<void> {
+  const state = handing.get('castleKeep');
+  if (state) state.stale = true;
+  // Share the opening bar's budget only while both queues have work. When
+  // the walk has already seated everyone, uploads get the full slice from
+  // their first turn. Keep the second listing for any late additions.
+  while (!handSome('castleKeep', seatings.get('castleKeep')?.done ? ms : ms / 2)) await pause();
 }
 /** House `id`'s scene made ready (`roomComing`). */
-export function roomMadeReady(id: RoomId): void { ready.add(sceneOf(id)); }
+export function roomMadeReady(id: RoomId): void {
+  const at = sceneOf(id);
+  ready.add(at);
+  if (at === 'castleKeep') roomBuildShare.set(at, 1);
+}
 /** House `id`'s scene opening under its bar (`on`), or no longer: never let go meanwhile. */
 export function roomOpening(id: RoomId, on: boolean): void {
   if (on) opening.add(sceneOf(id));
@@ -313,6 +397,11 @@ export function roomOpening(id: RoomId, on: boolean): void {
 /** For the lab's boot, which readies every room and reads them anywhere (`on`), or a harness's walk of letting go
  *  (off): every built room kept, never let go. */
 export function pinRooms(on: boolean): void { pinned = on; }
+/** The rooms the lab's boot readies (`readyEveryRoom`): all but Highwarden's ward and keep, a place of their own beyond
+ *  the arch that few measures go to. Built with the rest they added 13 to 16 s to each boot of some 55 on the lent 4080,
+ *  and a measure that goes in has them built first (`builtFirst`, tools/lab/page/roomsEntered.ts). */
+export const LAB_READIES: readonly RoomId[] = ROOM_IDS.filter((id) => !id.startsWith('castle'));
+
 /** Whether every built room is kept (`pinRooms`). */
 export const roomsPinned = (): boolean => pinned;
 
@@ -330,18 +419,124 @@ function nearDoors(at: RoomId): boolean {
   });
 }
 
+/** the place he came from by one of its stairs, while he's where it brought him (`cameByStair`) */
+let cameFrom: RoomId | null = null;
+/** He's gone from `from` by a stair into another place (null: by any other way). The stair is there to go back by, and what he
+ *  left is no more than was held a moment ago: let go, the keep's upper rooms were handed over again each time he came down
+ *  off its roof. */
+export function cameByStair(from: RoomId | null): void { cameFrom = from; }
+
 /** Whether house `at`'s scene must stay held: shown, opening, a partner in it, a room reached from it shown (the
  *  stone chamber while he's in the Guardian's Deep), he near one of its doors, or a harness keeps it. */
 function keptHeld(at: RoomId, partners: readonly RoomId[]): boolean {
   const here = G.arena.room;
-  if (pinned || opening.has(at) || goingInto === at || sameScene(here, at) || nearDoors(at)) return true;
-  if (here && HOUSES[here].from && sameScene(HOUSES[here].from!, at)) return true;
+  if (here === 'castle' && at === 'castleKeep') return true;
+  if (at === 'castleKeep' && opening.has('castle')) return true;
+  if (pinned || opening.has(at) || goingInto === at || heldInto === at || sameScene(here, at) || nearDoors(at)) return true;
+  // (and what it's reached from: the ward and the keep both, from the keep's second floor and its cellars; the same of
+  // the place his stair brought him from, or the keep was handed over again as he came down off its roof)
+  const reached = (room: RoomId | undefined | null): boolean => !!room && (sameScene(room, at) || reached(HOUSES[room].from));
+  if (here && (reached(HOUSES[here].from) || reached(cameFrom))) return true;
   return partners.some((room) => sameScene(room, at));
 }
 
+let mapWasOpen = false;
+let keepIdle = false;
+/** Lab counters for work in message tasks between game ticks. */
+export const keepWork = { build: 0, hand: 0, seat: 0, slices: 0 };
+let keepDeadline = 0;
+let resumeKeep: (() => void) | undefined;
+
+/** Share one deadline across the game tick and all the message tasks that
+ *  follow it. Leave room for the last indivisible piece and the next paint. */
+export function beginKeepFrame(start: number): void {
+  keepDeadline = start + 15;
+  resumeKeep?.();
+}
+
+/** Spare browser time between courtyard frames, including when the GPU
+ *  limits the frame rate. Never queue work behind a press or another room. */
+export function prepareKeep(): void {
+  if (keepIdle || !ROOMS_AHEAD.on || document.hidden) return;
+  if (opening.has('castle') && (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+  keepIdle = true;
+  // A GPU-bound walk can go several turns without a frame. Keep making
+  // progress between frames, yielding to input after each slice.
+  const arena = G.arena;
+  // Keep work moving during the approach, but leave gaps between speculative
+  // slices while exploring the outer ward. A chain of posted tasks can keep
+  // the main thread busy even when each individual task is short.
+  const channel = new MessageChannel();
+  const door = HOUSES.castleKeep.back!;
+  let lastSlice = -Infinity;
+  const post = () => channel.port2.postMessage(0);
+  // If the GPU is behind, a frame can take several turns to arrive.
+  // Also make progress if the game loop is suspended under a loading bar.
+  const afterFrame = () => {
+    const timeout = setTimeout(wake, 20);
+    function wake() {
+      clearTimeout(timeout);
+      resumeKeep = undefined;
+      post();
+    }
+    resumeKeep = wake;
+  };
+  channel.port1.onmessage = () => {
+    const arriving = opening.size === 1 && opening.has('castle');
+    if (G.arena !== arena || (arriving ? arena.roomIsBuilt('castleKeep') : arena.room !== 'castle' || opening.size > 0) ||
+        ready.has('castleKeep') || roomHanded('castleKeep') || document.hidden || !ROOMS_AHEAD.on) {
+      channel.port1.close();
+      channel.port2.close();
+      keepIdle = false;
+      return;
+    }
+    const hero = G.player.pos;
+    const now = perfClock.now();
+    const holding = now < keepHeldUntil;
+    const exploring = !arriving && !holding && goingInto !== 'castleKeep' &&
+      Math.hypot(hero.x - door.x, hero.z - door.z) > 30;
+    const left = keepDeadline - now;
+    if (!arriving && !holding && left < 0.5 && now - lastSlice < 12) {
+      afterFrame();
+      return;
+    }
+    const ms = arriving || exploring ? 1 : 2;
+    const did = stepRoom('castleKeep', { ms, most: 64 });
+    lastSlice = perfClock.now();
+    if (import.meta.env.DEV) {
+      keepWork.build += did.parts.build;
+      keepWork.hand += did.parts.hold + did.parts.hand;
+      keepWork.seat += did.parts.seat;
+      keepWork.slices++;
+    }
+    if (arriving) setTimeout(post, 4);
+    else if (!holding && lastSlice >= keepDeadline - (exploring ? 4 : 0.5)) afterFrame();
+    else if (did.built || did.handed) post();
+    else setTimeout(post, 4);
+  };
+  channel.port2.postMessage(0);
+}
+
 /** A frame of the houses' rooms: a partner's room built behind the lobby, and each room not kept (`keptHeld`) let go. */
-export function updateRoomsAhead(): void {
+export function updateRoomsAhead(mapOpen = false): void {
+  // Overlap the map unfolding with Highwarden's off-page work. Leave smaller
+  // devices and data-saving connections on the normal approach trigger.
+  if (mapOpen && !mapWasOpen && betaOn('castle') && ROOMS_AHEAD.on && !ready.has('castle') && navigator.hardwareConcurrency >= 6 &&
+      !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) {
+    // Keep the arch trigger independent in case this speculative batch expires.
+    beginAhead('castle');
+  }
+  mapWasOpen = mapOpen;
   const partners = partnersInHouses().map((inside) => inside.room);
+  if (G.arena.room === 'castle' && !ready.has('castleKeep')) rememberKeepReady();
+  // The ward has no village door proximity trigger. Use the walk from the arch,
+  // including keyboard movement, sharing the same build as click-to-walk and E.
+  if (G.arena.room === 'castle' && ROOMS_AHEAD.on && !opening.size &&
+      goingInto !== 'castleKeep' && heldInto !== 'castleKeep' && !partners.includes('castleKeep') &&
+      !ready.has('castleKeep') && !roomHanded('castleKeep') &&
+      !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) {
+    prepareKeep();
+  }
   for (const room of partners) {
     stepRoom(room, FOR_PARTNER);
   }
@@ -359,4 +554,5 @@ export function updateRoomsAhead(): void {
     handing.delete(at);
     ready.delete(at);
   }
+  heldInto = null;
 }

@@ -251,9 +251,9 @@ export async function doors(lab: Lab, only: string, canary: boolean, evenly = fa
   const reads: Read[] = [];
   const moments: Pictured[] = [];
   // (a room within another, the Homestead's living room, has no door of its own: its doorway inside looks into the
-  // other room, whose fires were read as slivers down a leaf; the chair field, data/houses/chairs.ts, has no way in
-  // at all but the address)
-  const withDoors = ROOM_IDS.filter((id) => !roomWithin(id) && id !== 'chairs');
+  // other room, whose fires were read as slivers down a leaf; the chair field's way, the ruins' crack, shut till
+  // Hollis's quest, and the castle's arch are no doors of a cottage's, `House.door`)
+  const withDoors = ROOM_IDS.filter((id) => HOUSES[id].door && !roomWithin(id));
   const ids = withDoors.filter((id) => id.includes(only)).slice(0, canary ? 1 : undefined);
   if (!ids.length) throw new Error(`lab: doors: no house's id holds "${only}"`);
   await standAt(lab, { biome: G.arena.biome, view: 'third', village: true, hour: 12 });

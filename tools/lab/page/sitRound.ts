@@ -5,16 +5,20 @@
 // spot he walks to, never let close enough to it).
 import { G } from '../../../src/state';
 import { SIT } from '../../../src/entities/sitting';
-import { seatSpot, seatSpotAt, type Seat, type SeatSpot } from '../../../src/world/seats';
+import { outlinedLook } from '../../../src/ui/overlay/outline';
+import { seatSpot, seatSpotAt, SIT_REACH, type Seat, type SeatSpot } from '../../../src/world/seats';
 import type { Fixture, Lab, Report } from './lab';
+import type { Node } from './sceneApi.ts';
 import { clearOfProps, satWhole, seatLit, seatMiddle, showPlace, standAt, within, type SeatCase } from './sit';
+import { undrawn } from './unposed';
 
 const RATE = 60;
-/** the ways round a seat he's set off from, and how far off its middle (m) */
+/** the ways round a seat he's set off from */
 const WAYS = 12;
-const OFFS = [1.8, 4, 8, 11];
-/** how far inside a seat's own reach he's set off from it (m) */
+/** how far off its middle (m), the last this far inside the reach it's outlined from: from 4, 8 and 11 m, out of
+ *  the reach a seat has now, nothing was outlined and every start failed */
 const BESIDE_INSIDE = 0.1;
+const OFFS = [1.4, 1.8, SIT_REACH - BESIDE_INSIDE];
 /** how long he has to have sat by (s), and how often his way there is noted for a start he didn't sit from (frames) */
 const SAT_BY = 15;
 const PATH_EVERY = 30;
@@ -38,8 +42,10 @@ interface Tried {
   said: string;
 }
 
-/** Every seat of each kind asked, from all round it. */
-export async function sitRound(lab: Lab, cases: readonly SeatCase[], fixture: Fixture): Promise<Report> {
+/** Every seat of each kind asked, from all round it (`canary`: past flames that count as solid, a log must be lost). */
+export async function sitRound(lab: Lab, cases: readonly SeatCase[], fixture: Fixture, canary: boolean)
+  : Promise<Report> {
+  if (canary) return solidFlames(lab, cases[0], fixture);
   const text: string[] = [`the ${lab.player.cls.id} sat by E from all round each seat`];
   const problems: string[] = [];
   for (const c of cases) {
@@ -53,7 +59,8 @@ export async function sitRound(lab: Lab, cases: readonly SeatCase[], fixture: Fi
     for (const [i, seat] of seats.entries()) {
       for (let way = 0; way < WAYS; way++) {
         for (const off of offsOf(seat)) {
-          const result = await tryFrom(lab, c, seat, way, off, fixture);
+          // (nothing is read off a frame: drawn, the three logs' 71 starts took over eight minutes)
+          const result = await undrawn(() => tryFrom(lab, c, seat, way, off, fixture));
           if (result) tried.push({ seat: i, way, off, ...result });
         }
       }
@@ -67,6 +74,37 @@ export async function sitRound(lab: Lab, cases: readonly SeatCase[], fixture: Fi
     }
   }
   return { text: text.join('\n'), problems, moments: [] };
+}
+
+/** The fires' flames made solid to the cursor again: a log seen past the campfire's must go unoffered from somewhere
+ *  round it. Nobody is sat, only pointed for. */
+async function solidFlames(lab: Lab, c: SeatCase, fixture: Fixture): Promise<Report> {
+  await showPlace(lab, c, fixture);
+  const flames: Node[] = [];
+  for (const { root } of G.arena.seats.flatMap((seat) => seat.outline)) {
+    root.traverse((node) => {
+      if (node.userData.fireFlames) flames.push(node);
+    });
+  }
+  const picked = c.pick(G.arena.seats);
+  const seats = G.arena.seats.filter((seat) => kindOf(seat) === kindOf(picked));
+  for (const node of flames) node.userData.fireFlames = false;
+  let unlit = 0, starts = 0;
+  try {
+    for (const seat of seats) {
+      for (let way = 0; way < WAYS; way++) {
+        const lit = await undrawn(() => pointedFrom(lab, c, seat, way, OFFS[0], fixture));
+        if (lit === null) continue;
+        starts++;
+        if (!lit) unlit++;
+      }
+    }
+  } finally {
+    for (const node of flames) node.userData.fireFlames = true;
+  }
+  const said = `canary, ${flames.length} fires' flames solid: ${unlit} of ${starts} starts not offered a ${c.name}`;
+  const problems = unlit ? [] : [`sit --round: the canary (${c.name} past solid flames) was missed`];
+  return { text: `${said}, ${unlit ? 'caught' : 'MISSED'}`, problems, moments: [] };
 }
 
 /** How far off its middle he's set off for a seat (m): a seat sat on from beside it alone (`Seat.reach`) just
@@ -89,26 +127,39 @@ function kindOf(seat: Seat | undefined): string {
  *  sits him on its far side, and he has to go round it. */
 async function tryFrom(lab: Lab, c: SeatCase, seat: Seat, way: number, off: number, fixture: Fixture)
   : Promise<{ sat: boolean; said: string } | null> {
+  const lit = await pointedFrom(lab, c, seat, way, off, fixture);
+  if (lit === null) return null;
+  if (!lit) return { sat: false, said: `never outlined, ${outlinedInstead()}` };
+  const { player } = lab;
+  const farSide = !seatSpot(seat, player.pos.x, player.pos.z, player.radius);
+  await lab.step(1, () => ({ keys: ['e'] }));
+  // (as long as the game holds the press, `SIT.asked`: outlined at once, E came as he settled from the set-up, before
+  // he was free to sit)
+  const going = await within(lab, () => player.sitting.walking || player.sitting.placed, Math.round(SIT.asked * RATE));
+  if (!going) return { sat: false, said: 'E set him off to nothing' };
+  const result = await followed(lab);
+  return farSide ? { ...result, said: `${result.said}, his own side taken` } : result;
+}
+
+/** Set off so and the seat pointed at: whether it's outlined, or null where he can't stand or it has no spot. */
+async function pointedFrom(lab: Lab, c: SeatCase, seat: Seat, way: number, off: number, fixture: Fixture)
+  : Promise<boolean | null> {
   const mx = (seat.ax + seat.bx) / 2, mz = (seat.az + seat.bz) / 2;
   const angle = way / WAYS * Math.PI * 2;
   const x = mx + Math.sin(angle) * off, z = mz + Math.cos(angle) * off;
   if (!clearOfProps(x, z)) return null;
   await standAt(lab, c, fixture, [x, z], Math.atan2(mx - x, mz - z));
   const { player } = lab;
-  const spot = seatSpotAt(seat, mx, mz, player.pos, player.radius);
-  if (!spot) return null;
-  const farSide = !seatSpot(seat, x, z, player.radius);
+  if (!seatSpotAt(seat, mx, mz, player.pos, player.radius)) return null;
   player.sits = true;
   lab.aim = seatMiddle(seat);
-  const lit = await within(lab, () => seatLit(seat), Math.round((SIT.look + 0.5) * RATE));
-  if (!lit) return { sat: false, said: 'never outlined' };
-  await lab.step(1, () => ({ keys: ['e'] }));
-  // (as long as the game holds the press, `SIT.asked`: outlined at once, E came as he settled from the set-up, before he
-  // was free to sit)
-  const going = await within(lab, () => player.sitting.walking || player.sitting.placed, Math.round(SIT.asked * RATE));
-  if (!going) return { sat: false, said: 'E set him off to nothing' };
-  const result = await followed(lab);
-  return farSide ? { ...result, said: `${result.said}, his own side taken` } : result;
+  return within(lab, () => seatLit(seat), Math.round((SIT.look + 0.5) * RATE));
+}
+
+/** What the mouse is over in the seat's place. */
+function outlinedInstead(): string {
+  const look = outlinedLook();
+  return look ? `${look.root.name || 'something unnamed'} was` : 'nor anything else';
 }
 
 /** Where he was walking to sit, last seen. */

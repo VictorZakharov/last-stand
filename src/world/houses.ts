@@ -81,6 +81,9 @@ export const PIECES_NAMED: string[] = [];
 /** the most pieces' times kept */
 const PIECES_KEPT = 4096;
 
+/** how long a build that failed as he walked by is left before it may be begun again (ms) */
+const TRIED_AGAIN_MS = 3000;
+
 /** a build's own pieces: one built, and what it waits on */
 interface Pieces {
   /** One piece built, unless one waits: whether one was. */
@@ -99,11 +102,20 @@ let midway: Pieces | null = null;
 export function stepsOf<T>(steps: BuildSteps<T>, ended: () => void): RoomBuild {
   let done = false, pieces = 0;
   let waiting: PromiseLike<unknown> | null = null;
+  /** what it waited on never came (a builder's chunk no network or an older build's page could fetch) */
+  let failed: { error: unknown } | null = null;
+  let over = false;
+  /** Over with, once: built, or failed and to be begun anew by whoever wants it next. */
+  const end = (): void => {
+    if (over) return;
+    over = true;
+    ended();
+  };
   const own: Pieces = {
     get waiting() { return waiting; },
     get done() { return done; },
     piece() {
-      if (done || waiting) return false;
+      if (done || waiting || failed) return false;
       midway = own;
       const from = perfClock.now();
       const began = PIECE.now;
@@ -118,13 +130,20 @@ export function stepsOf<T>(steps: BuildSteps<T>, ended: () => void): RoomBuild {
       if (next.done) {
         done = true;
         midway = null;
-        ended();
+        end();
         return true;
       }
       if (next.value) {
         const wait = next.value;
         waiting = wait;
-        void Promise.resolve(wait).then(() => { if (waiting === wait) waiting = null; });
+        void Promise.resolve(wait).then(() => { if (waiting === wait) waiting = null; }, (error: unknown) => {
+          // (no longer the build midway: left so, every other house's door waited on what never comes)
+          failed = { error };
+          waiting = null;
+          if (midway === own) midway = null;
+          // (kept a moment, or a hero standing at the door asked for it again every frame)
+          setTimeout(end, TRIED_AGAIN_MS);
+        });
       }
       return true;
     },
@@ -147,9 +166,13 @@ export function stepsOf<T>(steps: BuildSteps<T>, ended: () => void): RoomBuild {
       Object.assign(timed, { waitedMs: 0, waits: 0, builtMs: 0, pausedMs: 0, pauses: 0, each: [] });
       let since = perfClock.now();
       while (!done) {
+        if (failed) {
+          end();
+          throw failed.error;
+        }
         const building = next();
         if (building.waiting) {
-          await building.waiting;
+          await Promise.resolve(building.waiting).catch(() => {});
           timed.waitedMs += perfClock.now() - since;
           timed.each.push(perfClock.now() - since);
           timed.waits++;

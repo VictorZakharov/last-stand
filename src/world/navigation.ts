@@ -14,6 +14,7 @@
 import { G } from '../state';
 import type { Obstacle } from '../types';
 import { state as propState, TRAMPLES_FROM } from './destructible';
+import { standsAloft } from './ground';
 
 /** cell size (m), diagonal step (float32, matching `Float32Array` costs), and how often a field follows the player (s) */
 const CELL = 0.5, DIAG_W = Math.fround(Math.SQRT2 * CELL), REFRESH = 0.2;
@@ -500,7 +501,8 @@ function flowGradient(g: Grid, f: Field): void {
 export function navTarget(x: number, z: number, r: number, tx: number, tz: number, slot: number, out: { x: number; z: number }): boolean {
   out.x = tx; out.z = tz;
   const through = r >= TRAMPLES_FROM;
-  if (lineClear(x, z, tx, tz, r + MARGIN, -Infinity, through)) return true;
+  // (what stands on the other floor of two is in nobody's way)
+  if (lineClear(x, z, tx, tz, r + MARGIN, -Infinity, through, standsAloft())) return true;
   const g = getGrid(), f = getField(g, r, tx, tz, slot), cost = f.cost;
 
   let c = cellOf(g, x, z);
@@ -553,13 +555,14 @@ export function propAcross(ax: number, az: number, bx: number, bz: number, radiu
 export function steerClear(x: number, z: number, r: number, ux: number, uz: number, reach: number, out: { x: number; z: number },
   skip?: (o: Obstacle, ahead: number) => boolean): void {
   let last: Obstacle | null = null;
-  const through = r >= TRAMPLES_FROM;
+  const through = r >= TRAMPLES_FROM, up = standsAloft();
   for (let pass = 0; pass < 3; pass++) {
     let hit: Obstacle | null = null, hitT = Infinity, hitR = 0;
     const obs = G.arena.obstacles;
     for (let i = 0; i < obs.length; i++) {
       const o = obs[i];
       if (o === last || (through && o.prop)) continue;   // already on its tangent; a big foe's to break
+      if (o.aloft !== undefined && o.aloft !== up) continue;   // on the floor over him, or under
       const R = o.r + r + MARGIN;
       const lim = reach + R;
       const ox = o.x - x;
@@ -582,9 +585,10 @@ export function steerClear(x: number, z: number, r: number, ux: number, uz: numb
     const c = Math.cos(a), sn = Math.sin(a), bx = ox / d, bz = oz / d;
     ux = bx * c - bz * sn; uz = bx * sn + bz * c;
   }
-  // the wall: no pushing on into it
+  // the wall: no pushing on into it. (Past what bounds the floor that way he's in another room of a place of several, the
+  // castle's keep: its hall's wall behind him held him back from every seat that faced it, "he approaches but does not sit".)
   const rr = Math.hypot(x, z), edge = G.arena.wall.reachAt(x, z) - r;
-  if (rr > edge - 2 && rr > 1e-3) {
+  if (rr > edge - 2 && rr < edge + r && rr > 1e-3) {
     const nx = x / rr, nz = z / rr, outward = ux * nx + uz * nz;
     if (outward > 0) {
       const k = Math.min(1, (rr - (edge - 2)) / 2) * outward;

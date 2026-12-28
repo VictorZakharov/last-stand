@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
-import { ENTRIES, policyOf } from '../workerImports/entries.mjs';
+import { ENTRIES, policyOf, WITHOUT_A_PAGE } from '../workerImports/entries.mjs';
 import { crossingLine, fails, judge, summary } from '../workerImports/gate.mjs';
 import { entriesIn, globbed, moduleReader, resolveImport, walk } from '../workerImports/graph.mjs';
 import { blanked, domNamesIn, globsOf, importsOf, typeOnly } from '../workerImports/source.mjs';
@@ -168,6 +168,16 @@ test('gate: an entry not held only warns; an allowed module passes, and one no l
   assert.deepEqual(verdict.stale, ['ui/gone.ts']);
   assert.equal(fails({ ...verdict, held: true, page: [] }), true);
   assert.match(summary([verdict], { modules: 12, page: 4 }), /`ui\/gone\.ts` is allowed but no longer reached/);
+});
+
+test('gate: a module that does without the page is any worker\'s; what it loads is still held', () => {
+  const [free] = Object.keys(WITHOUT_A_PAGE);
+  const policy = { held: true, allowed: {} };
+  const reached = (path) => ({ path, reasons: ['localStorage'], imports: [] });
+  const entry = (imports) => ({ path: 'world/oven.worker.ts', reasons: [], imports });
+  assert.equal(fails(judge('src/world/oven.worker.ts', [entry([free]), reached(free)], policy)), false);
+  const other = 'core/cookies.ts';
+  assert.equal(fails(judge('src/world/oven.worker.ts', [entry([other]), reached(other)], policy)), true);
 });
 
 test('entries: the houses\' builders and every worker, never a test; the policy names real paths, sorted', () => {

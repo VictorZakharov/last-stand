@@ -8,7 +8,7 @@ import { talkFilmed } from './talkCam';
 import { Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { CAMERA } from '../data/balance';
-import { ENTER_IN, HOUSE_OBJECTS, HOUSES, insideOf, outsideOf, roomOfScene, roomsOfScene, ROOM_IDS, sameScene, sceneOf, TROPHIES, type RoomId } from '../data/houses';
+import { ENTER_IN, HOUSE_OBJECTS, HOUSES, insideOf, outsideOf, roomOfScene, roomsOfScene, sameScene, sceneOf, TROPHIES, type RoomId } from '../data/houses';
 import { circletOnShow } from '../world/trophies/circlet';
 import { medallionOnShow } from '../world/trophies/medallion';
 import { BIOMES, BIOME_IDS, bossesOf, rungBoss } from '../data/biomes';
@@ -20,12 +20,14 @@ import { saveSlot } from '../loot/saveSlots';
 import { faceCamera, holdZoom, setZoom, settleCamera, topEyeFarthest, updateCamera, viewMode } from '../core/renderer';
 import { HERO_RADIUS } from '../entities/player';
 import { resolveWorld } from '../world/collision';
-import { groundHeight, upperSeen } from '../world/ground';
+import { groundHeight, setAloft, upperSeen } from '../world/ground';
 import { particles, col } from '../fx/particles';
 import { clearEffects } from '../fx/effects';
 import { releaseFlashes } from '../fx/lights';
 import { clearProjectiles } from '../combat/projectiles';
+import { isCoop } from '../net/role';
 import { clearFloaters, floatText } from '../ui/floaters';
+import { isMissingChunk, reloadForMissingChunk } from '../ui/pwa';
 import { emit } from '../events';
 import { rand } from '../util';
 import { chronicleForDisplay, favouriteSkill } from './chronicle';
@@ -33,6 +35,7 @@ import { invitations, visitHome, visitedHome } from './home';
 import { ownExhibits } from '../furniture/game/displayGear';
 import { updateDisplays } from '../furniture/world/displayCopies';
 import { loftInView } from '../world/homeLoftLive';
+import { prepareWardWalks } from '../world/walkPath';
 import { furnitureNode, showDeckPieces, showFurniture } from '../furniture/world/furniture';
 import { arrangementOf, furnitureOf, turnsOf } from '../loot/decor';
 import { support } from '../furniture/game/furniture';
@@ -45,9 +48,9 @@ import { builtInSlices } from '../entities/models/steps';
 import { painted } from '../world/arena';
 import { AHEAD, pipelinesReady } from '../engine/pipelinesAside';
 import { perfClock } from '../core/perfClock';
-import { markRoom } from '../world/roomMarks';
+import { markRoom, roomBuildShare } from '../world/roomMarks';
 import type { Board, RecordsShown } from '../world/rooms';
-import { finishRoom, folkOf, pinRooms, roomHanded, roomMadeReady, roomOpening, roomReady } from './roomsAhead';
+import { cameByStair, finishRoom, folkOf, LAB_READIES, pinRooms, prepareKeep, roomHanded, roomMadeReady, roomOpening, roomReady, uploadKeep } from './roomsAhead';
 import type { Profile } from '../types';
 import { trialFoe } from './trialState';
 
@@ -103,10 +106,15 @@ export const ROOM_ZOOM = { least: 0.24, most: 0.36 };
  *  but thats for the user to zoom out for") */
 export const ROOM_BOOM = 1.6;
 
+/** a spot a door leads to: `up` on its place's upper floor */
+interface Landing { x: number; z: number; facing: number; up?: true }
+
 /** The hero put at `at`, facing `facing`, the camera behind him there at once. */
-export function placeHero(at: { x: number; z: number; facing: number }): void {
+export function placeHero(at: Landing): void {
   const p = G.player;
   p.walkTo = null;
+  // (the floor he's on is known by his height, which is read from the floor he's put on)
+  setAloft(!!at.up);
   p.place(new Vec3(at.x, groundHeight(at.x, at.z), at.z), at.facing);
   faceCamera(at.facing);
   // (there at once: gliding from the other place, the camera swept through the room's walls)
@@ -130,6 +138,50 @@ let pendingJoin: { id: RoomId; slot: number; still: () => boolean } | null = nul
  *  a piece (a section of a house, game/roomsAhead.ts `WHILE_HELD`) a slice at least. As the hold's own: at 16 the
  *  Homestead's door, let go before its build was done, held frames of 20 to 30 ms (#1506; 6.9 is a 144 Hz frame) */
 const ROOM_SLICE_MS = 4;
+/** and of a place built on the page itself (`House.later`: no worker makes any of it), its bar up the while: nothing
+ *  moves in a held frame but the bar, so six times the slice takes a sixth of the frames (from the owner, of
+ *  Highwarden: "its a bit slow to load from village"), as its hand-over's slices are (engine/ahead.ts). At 12 the keep's
+ *  2.6 s of work was some 7 s of frames painted between, `lab rust --village --room castleKeep --cold` */
+const PLACE_SLICE_MS = 25;
+// In the ward, scenery uploads run alongside character building. Leave room in a frame for both.
+const WARD_SLICE_MS = 5;
+// Once everyone is seated, uploads can use both queues' combined allowance.
+const KEEP_SLICE_MS = 2 * WARD_SLICE_MS;
+const inCastle = (id: RoomId): boolean => id === 'castle' || id === 'castleKeep';
+function sliceOf(id: RoomId): number {
+  if (id === 'castle') return WARD_SLICE_MS;
+  if (id === 'castleKeep') return KEEP_SLICE_MS;
+  return HOUSES[id].later ? PLACE_SLICE_MS : ROOM_SLICE_MS;
+}
+
+// Let short pieces resume between paints. A full frame between every piece makes
+// the time to enter scale with the cost of drawing the village behind the bar.
+function castlePause(): () => Promise<void> {
+  let last = perfClock.now();
+  let watching = false;
+  return async () => {
+    // Message turns often already let Chrome draw. Wait for a frame only when
+    // none actually ran, including during worker replies and upload fences.
+    if (watching && perfClock.now() - last >= 12) {
+      await painted();
+      last = perfClock.now();
+      return;
+    }
+    if (!watching) {
+      watching = true;
+      requestAnimationFrame(() => { last = perfClock.now(); watching = false; });
+    }
+    await new Promise<void>((resolve) => {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = () => {
+        channel.port1.close();
+        channel.port2.close();
+        resolve();
+      };
+      channel.port2.postMessage(null);
+    });
+  };
+}
 /** the longest the bar waits for a room's pipelines (ms), as a warm-up's wait (core/shaders.ts) */
 const ROOM_PIPELINES_MOST = 15000;
 /** what a harness holds (`lab housebar --canary`): false keeps a house from telling the bar how far it is */
@@ -151,6 +203,8 @@ export const OPENING_TIMED: Partial<Record<RoomId, { phase: string; at: number }
  *  readied now (by each scene's room, `sceneOf`) */
 const seated = new Set<RoomId>();
 const readying = new Map<RoomId, Promise<void>>();
+let castleBar = false;
+export const castleBarUp = (): boolean => castleBar;
 
 /**
  * House `id`'s scene readied to show, null where it is: its room built (game/roomsAhead.ts builds it as his hold on its
@@ -177,27 +231,67 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
   };
   markRoom(at, 'its bar asked for');
   const build = async (progress: Progress): Promise<void> => {
-    roomOpening(at, true);
-    try {
-      progress(ROOM_BUILT.share, ROOM_BUILT.glideMs);
-      await sayingStep(SAYS.room, () => finishRoom(at, painted, ROOM_SLICE_MS));
-      timed('built');
-      await sayingStep(SAYS.folk, async () => { for (const room of roomsOfScene(at)) await seatFolk(room); });
-      timed('folk seated');
-      progress(ROOM_COMPILED.from);
-      await AHEAD.handOver?.([G.arena.roomOf(at).group]);
-      timed('handed over');
-      await compiled(progress);
-      timed('compiled');
-      roomMadeReady(at);
-    } finally {
-      roomOpening(at, false);
+    // The ward and keep can spend several seconds building after the hold. Advance as pieces finish,
+    // leaving the last part of the build for the folk. Other rooms keep their timed glide.
+    const measured = inCastle(at);
+    let reported = -1;
+    const report = (): void => {
+      const share = roomBuildShare.get(at) ?? 0;
+      if (share === reported) return;
+      reported = share;
+      progress(0.55 * share, 250);
+    };
+    if (measured) report();
+    else progress(ROOM_BUILT.share, ROOM_BUILT.glideMs);
+    const resume = measured ? castlePause() : painted;
+    const pause = measured ? () => { report(); return resume(); } : painted;
+    await sayingStep(SAYS.room, () => finishRoom(at, pause, sliceOf(at)));
+    timed('built');
+    if (measured) progress(ROOM_BUILT.share, 900);
+    // The ward's people join as new children. Upload the finished scenery while their bodies are
+    // assembled, then send just the additions. Ordinary houses can also add to existing subtrees.
+    const destination = G.arena.roomOf(at);
+    const { group, painting } = destination;
+    const scenery = at === 'castle' && AHEAD.handOver ? new Set(group.children) : null;
+    const upload = async () => {
+      if (painting) await painting;
+      // Resume the walk's listing alongside seating. List again after both
+      // queues finish for people added under existing storeys.
+      if (at === 'castleKeep' && !roomHanded(at)) await uploadKeep(resume, KEEP_SLICE_MS);
+      if (scenery) await AHEAD.handOver?.(destination.arrivalUploads?.([...scenery]) ?? [...scenery], WARD_SLICE_MS, resume);
+      if (scenery) timed('scenery uploaded');
+    };
+    // Start the independent keep queue during the ward's upload. Leave the
+    // active room's seating and uploads first in line on every turn.
+    if (at === 'castle') prepareKeep();
+    const seating = sayingStep(SAYS.folk, async () => { for (const room of roomsOfScene(at)) await seatFolk(room, resume); });
+    await Promise.all([seating.then(() => timed('folk seated')), upload()]);
+    progress(ROOM_COMPILED.from);
+    if (scenery) await AHEAD.handOver?.(group.children.filter((child) => !scenery.has(child)), WARD_SLICE_MS, resume);
+    // The keep seats people under the upper storey as well as the root.
+    // Send both floors together after seating, yielding between upload slices.
+    else if (at === 'castleKeep') {
+      await uploadKeep(resume, KEEP_SLICE_MS);
     }
+    else await AHEAD.handOver?.([group]);
+    timed('handed over');
+    // Both static scenery and the people now have their final positions.
+    if (at === 'castle') {
+      prepareWardWalks(destination, HERO_RADIUS, insideOf('castle'), HOUSES.castleKeep.back!);
+    }
+    await compiled(progress);
+    timed('compiled');
+    roomMadeReady(at);
   };
+  // (held till its bar is down and he's in it, `withRoom`: no door of the village's is near the castle's rooms to hold
+  // them by, and held only as it was readied, the ward and the keep were let go in the moment their full bar showed,
+  // and all 45 MB of the keep handed over again in the first frame of it, `lab rust --room castleKeep`)
+  roomOpening(at, true);
   // (its work begun at once, the bar told how far it is once it's up: the last share told before is told it then)
-  const told: { to: Progress | null; share: number } = { to: null, share: 0 };
+  const told: { to: Progress | null; share: number; glideMs?: number } = { to: null, share: 0 };
   const working = build((share, glideMs) => {
     told.share = share;
+    told.glideMs = glideMs;
     told.to?.(share, glideMs);
   });
   // (under the bar, shown full for a moment before the room: gone the moment its work was done, a short wait's bar was
@@ -205,7 +299,7 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
   const shown = async (progress: Progress): Promise<void> => {
     if (ROOM_BAR.reports) {
       told.to = progress;
-      progress(told.share);
+      progress(told.share, inCastle(at) ? told.glideMs : undefined);
     }
     await working;
     if (!ROOM_BAR.reports) return;
@@ -217,10 +311,17 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
   const barLater = async (): Promise<void> => {
     const inTime = await Promise.race([working.then(() => true), wait(ROOM_BAR_AFTER).then(() => false)]);
     if (inTime) timed('ready with no bar');
-    else await readyingWhile(`Opening ${HOUSES[id].name}`, shown);
+    else {
+      if (inCastle(at)) castleBar = true;
+      try { await readyingWhile(`Opening ${HOUSES[id].name}`, shown); }
+      finally { if (inCastle(at)) castleBar = false; }
+    }
   };
   const barred = bar && !(G.arena.roomIsBuilt(at) && roomHanded(at) && seatedAll(at));
-  coming = (barred ? barLater() : working).finally(() => readying.delete(at));
+  coming = (barred ? barLater() : working).finally(() => {
+    readying.delete(at);
+    roomOpening(at, false);
+  });
   readying.set(at, coming);
   return coming;
 }
@@ -233,13 +334,13 @@ export const roomOpeningNow = (): boolean => readying.size > 0;
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Room `id`'s folk seated, the first time its scene is readied (its room built: they stand in it). */
-async function seatFolk(id: RoomId): Promise<void> {
+async function seatFolk(id: RoomId, pause: () => Promise<void>): Promise<void> {
   const room = G.arena.roomOf(id);
   if (!room.seatFolk || seated.has(id)) return;
   // (a house of two rooms is one scene, which both its rooms name: its folk are its rooms' own, seated once)
   seated.add(id);
   // (what a walk or a hold began of its seating taken up: game/roomsAhead.ts)
-  await builtInSlices(folkOf(id), painted, ROOM_SLICE_MS);
+  await builtInSlices(folkOf(id), pause, sceneOf(id) === 'castleKeep' ? WARD_SLICE_MS : sliceOf(id));
 }
 
 /** Whether every room of house `id`'s scene that has folk has them seated. */
@@ -253,6 +354,20 @@ async function compiled(progress: Progress): Promise<void> {
     pipelinesReady(ROOM_PIPELINES_MOST, (share) => progress(from + (to - from) * share)));
 }
 
+/** House `id` couldn't be readied: said over him where he stands. Its builder may be a chunk of an older build than the
+ *  host serves now (a page left open across a deploy): the page is loaded anew then, but never offline, nor in a party,
+ *  which a reload would leave. */
+function cannotOpen(id: RoomId, error: unknown): void {
+  const missing = isMissingChunk(error);
+  // (an error on the console is offered to him as a fault of the game's to report: a lost connection is none)
+  const say = missing ? console.warn : console.error;
+  say(`${HOUSES[id].name} couldn't be opened:`, error);
+  if (missing && navigator.onLine && !isCoop() && reloadForMissingChunk(error)) return;
+  const { x, z } = G.player.pos;
+  const why = missing ? "can't be reached: check your connection" : "can't be opened just now";
+  floatText(x, 2.6, z, `${HOUSES[id].name} ${why}`, 'info', '#e8c27a');
+}
+
 /** `go` once house `id`'s scene is ready to show (`roomComing`) and the Homestead's owned furniture built: at once
  *  where they are. What the door's hold didn't build of the furniture is built under a bar of its own. */
 function withRoom(id: RoomId, go: () => void): void {
@@ -262,35 +377,36 @@ function withRoom(id: RoomId, go: () => void): void {
     else go();
   };
   const coming = roomComing(id);
-  if (coming) void coming.then(furnished);
+  if (coming) void coming.then(furnished, (error: unknown) => cannotOpen(id, error));
   else furnished();
 }
 
 /** Every house's room built and readied, its folk seated, no bar, and every room kept (the lab's boot, which readies
  *  everything at once: its commands walk in and read a room or a villager in the same task, from anywhere; a room
- *  built only as it's first needed, the Guardian's Deep, among them: `lab houses` walks into every room); `only`
- *  those rooms alone (a lab check that reads one house's room and nothing of the others'). */
-export function readyEveryRoom(only: readonly RoomId[] = ROOM_IDS): Promise<void> {
+ *  built only as it's first needed, the Guardian's Deep, among them: `lab houses` walks into every room), but
+ *  Highwarden's two (`LAB_READIES`); `only` those rooms alone (a lab check that reads one house's room and nothing of
+ *  the others'). */
+export function readyEveryRoom(only: readonly RoomId[] = LAB_READIES): Promise<void> {
   pinRooms(true);
   const scenes = [...new Set(only.map(sceneOf))];
   return Promise.all(scenes.map((id) => roomComing(id, false))).then(() => undefined);
 }
 
 /** Whether every house's room is ready (the lab's boot waits for it with every need). */
-export const everyRoomReady = (only: readonly RoomId[] = ROOM_IDS): boolean => only.every(roomReady);
+export const everyRoomReady = (only: readonly RoomId[] = LAB_READIES): boolean => only.every(roomReady);
 /** `readyEveryRoom` and `everyRoomReady` by their old names, which the lab's page code calls on main's side of an
  *  A/B too (tools/lab/page/pipelinesFolk.ts) */
 export const seatEveryFolk = readyEveryRoom;
 export const everyFolkSeated = everyRoomReady;
 
 /** Put the hero inside room `id` immediately (`rooms` must already be warm), in by its door from the village (a room
- *  within another's, by the doorway from that one: a partner joining him there, a harness). `slot`: party slot (0 for
- *  solo entry). */
-function goIntoRoom(id: RoomId, slot = 0): void {
+ *  within another's, by the doorway from that one: a partner joining him there, a harness), or where the door he took
+ *  leads (`comes`). `slot`: party slot (0 for solo entry). */
+function goIntoRoom(id: RoomId, slot = 0, comes?: Landing): void {
   if (G.mode !== 'menu' || roomHere() === id) return;
   markRoom(sceneOf(id), 'shown');
   const from = roomHere();
-  const at = insideOf(id);
+  const at: Landing = comes ? { ...comes } : insideOf(id);
   // (already in its house: only stood in that room of it, as the scene stands)
   if (sameScene(roomHere(), id)) {
     placeHero(at);
@@ -298,6 +414,7 @@ function goIntoRoom(id: RoomId, slot = 0): void {
     return;
   }
   leaveTheVillageBehind();
+  cameByStair(comes ? from : null);
   G.arena.showRoom(id);
   showFoes(false);
   // (what each of its rooms shows written as he comes into the house: its rooms are one scene, seen through the doorway)
@@ -323,7 +440,7 @@ function goIntoRoom(id: RoomId, slot = 0): void {
   placeHero(at);
   // (the dust where he came in by, the door's inside or the way he came down: a doorway has none)
   const by = HOUSES[id].out?.at;
-  if (!HOUSES[id].within) doorPuff(by?.[0] ?? 0, by?.[1] ?? at.z + ENTER_IN - 0.4);
+  if (!HOUSES[id].within && !comes) doorPuff(by?.[0] ?? 0, by?.[1] ?? at.z + ENTER_IN - 0.4);
   told(roomHere());
   emit('roomEntered', id, from);
 }
@@ -373,14 +490,14 @@ const askedNow = (): AskedFrom => ({ room: roomHere(), x: G.player.pos.x, z: G.p
 const stillAsked = (asked: AskedFrom): boolean => G.mode === 'menu' && roomHere() === asked.room
   && Math.hypot(G.player.pos.x - asked.x, G.player.pos.z - asked.z) <= ASKED_MOVED_MOST;
 
-const enterWarm = whenWarm<[RoomId, string, AskedFrom]>(['rooms'], (id, owner, asked): void => {
+const enterWarm = whenWarm<[RoomId, string, AskedFrom, Landing?]>(['rooms'], (id, owner, asked, comes): void => {
   pendingJoin = null;
   if (!stillAsked(asked)) return;
   withRoom(id, () => {
     if (!stillAsked(asked)) return;
     if (owner && (id !== 'records' || !invitations.has(owner) || roomHere() || G.mode !== 'menu')) return;
     if (!roomHere()) visitHome(owner);
-    goIntoRoom(id, owner ? invitations.get(owner)!.entry : 0);
+    goIntoRoom(id, owner ? invitations.get(owner)!.entry : 0, comes);
   });
 }, (id: RoomId) => `Opening ${HOUSES[id].name}`);
 
@@ -405,13 +522,13 @@ export const backToWarTable = whenWarm(['rooms'], (slot: number): void => {
 
 /** The hero into house `id`'s room (its programs warmed first, under the loading bar if they aren't yet); a way in
  *  still shut (`lockRoom`) says so over him, and nothing opens. */
-export function enterRoom(id: RoomId, owner = ''): void {
+export function enterRoom(id: RoomId, owner = '', comes?: Landing): void {
   const shut = locks[id]?.();
   if (shut) {
     if (shut !== LOCK_HANDLED) floatText(G.player.pos.x, 2.6, G.player.pos.z, shut, 'info', '#e8c27a');
     return;
   }
-  enterWarm(id, owner, askedNow());
+  enterWarm(id, owner, askedNow(), comes);
 }
 
 const enterJoined = whenWarm(['rooms'], (id: RoomId, slot: number, still: () => boolean): void => {
@@ -464,6 +581,18 @@ export function leaveRoom(quiet = false, giveBackZoom = !quiet): void {
   // (a room reached from another goes back into it by its way out, as its owner has it: never out to the village)
   const back = HOUSES[id].from ? backs[id] : undefined;
   if (back && !quiet) { back(); return; }
+  const { from, back: outAt } = HOUSES[id];
+  if (from && outAt && !quiet) {
+    // (that room was kept while he was in this one, `keptHeld` in roomsAhead.ts: shown at once)
+    withRoom(from, () => {
+      if (roomHere() !== id) return;
+      goIntoRoom(from);
+      // (by a stair between the keep's floors, as by its others: the ward's keep door lets the keep go as he walks off)
+      if (HOUSES[from].from) cameByStair(id);
+      placeHero(outAt);
+    });
+    return;
+  }
   visitHome('');
   G.arena.showRoom(null);
   emit('roomLeft', id, quiet);

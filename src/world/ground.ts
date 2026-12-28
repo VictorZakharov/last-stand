@@ -45,6 +45,11 @@ export interface Storey {
   from: number;
   top: number;
   stair: readonly (readonly [number, number])[];
+  /** the ways of its other stairs, where it has more than the one (the keep's two) */
+  others?: readonly (readonly (readonly [number, number])[])[];
+  /** the heights of its stairs' landings and of what else is level under its `top` (a castle's courts, its walls' walk),
+   *  highest first, met by the cursor's ray as the floors are */
+  landings?: readonly number[];
 }
 
 /** the biome's relief, if it has one (the arena sets it as it switches biome) */
@@ -55,7 +60,7 @@ let aloft = false;
 let upperView: Relief | null = null;
 /** how many times the relief was set, so a copy of it (the engine's) knows when to take it again */
 let reliefSets = 0;
-function bakeReliefSlopes(r: Relief): void {
+export function bakeReliefSlopes(r: Relief): void {
   const { heights, n, cell } = r;
   const slopeX = new Float32Array(n * n);
   const slopeZ = new Float32Array(n * n);

@@ -381,6 +381,8 @@ function restartEmitters(): void {
 }
 /** the most presses of V a view takes (it cycles top-down, over the shoulder, through the eyes) */
 const VIEW_PRESSES = 3;
+/** the most frames a view is given to settle once it's the one asked for */
+const VIEW_SETTLES = 60;
 
 /** The way the close views' camera turns (rad) to look along `ahead`: about the upright (0 looks to -z), and down. */
 function turnOf(ahead: Vec3): { yaw: number; down: number } {
@@ -1176,7 +1178,8 @@ export class Lab {
         await this.step(2);
       }
       // (in the view already, still gliding into it: from the hero selection screen's shot, as it closed)
-      if (!renderer.viewSettled()) await this.step(2);
+      // (or into the place, out of a house's room: two frames weren't enough there)
+      for (let frame = 0; frame < VIEW_SETTLES && !renderer.viewSettled(); frame += 2) await this.step(2);
     } finally {
       camera.switchTime = glide;
     }

@@ -11,7 +11,7 @@ import { G } from '../../../src/state';
 import { enterRoom, leaveRoom } from '../../../src/game/rooms';
 import { faceCamera, lookBy, settleCamera } from '../../../src/core/renderer';
 import { CAMERA } from '../../../src/data/balance';
-import { HOUSES, ROOM_IDS, roomAt, type RoomId } from '../../../src/data/houses';
+import { HOUSES, roomAt, type RoomId } from '../../../src/data/houses';
 import { DOOR_FRAMES, stand, viewAs } from './houses';
 import { ghostOf } from '../../../src/world/roomGhosts';
 import { builtRoom } from './roomFrame';
@@ -64,7 +64,8 @@ function facesOf(mesh: Mesh, wall: Node): Face[] {
     // the player sees across a wall)
     if (normal.z <= 0 || Math.abs(normal.x) + Math.abs(normal.y) > SAME * normal.z) continue;
     if (p.some((q) => Math.abs(q.z) > ON_FACE)) continue;
-    const own = tint ? at.map((v) => [tint.getX(v), tint.getY(v), tint.getZ(v)].map((c) => c.toFixed(3)).join(',')) : [];
+    const own = tint ? at.map((v) => [tint.getX(v), tint.getY(v),
+      tint.getZ(v)].map((c) => c.toFixed(3)).join(',')) : [];
     faces.push({
       map: planeOf(p, at.map((v) => [uv.getX(v), uv.getY(v)])),
       colour: `${material.color.getHexString()}${own.length ? ` x ${[...new Set(own)].join('/')}` : ''}`,
@@ -77,7 +78,10 @@ function facesOf(mesh: Mesh, wall: Node): Face[] {
 
 /** How far two maps differ: their scales' most, and their offsets' but for whole tiles. */
 function apart(a: number[], b: number[]): number {
-  const offset = (k: number): number => { const d = Math.abs(a[k] - b[k]) % 1; return Math.min(d, 1 - d); };
+  const offset = (k: number): number => {
+    const d = Math.abs(a[k] - b[k]) % 1;
+    return Math.min(d, 1 - d);
+  };
   return Math.max(...[0, 1, 3, 4].map((k) => Math.abs(a[k] - b[k])), offset(2), offset(5));
 }
 
@@ -94,9 +98,11 @@ function roomPlaster(id: RoomId, canary: boolean): RoomPlaster {
   for (const name of WALLS) {
     const wall = room.getObjectByName(`${name} wall`);
     // (a commit before the walls were named, an A/B's other side: read where they stand, its plaster unnamed)
-    if (!wall) return { line: `plaster: the ${id}'s walls aren't named: unread`, problems: canary ? [`plaster: canary: the ${id}'s walls unread`] : [] };
+    if (!wall) return { line: `plaster: the ${id}'s walls aren't named: unread`, problems: canary
+      ? [`plaster: canary: the ${id}'s walls unread`] : [] };
     const meshes: Mesh[] = [];
-    wall.traverse((o) => { if ((o as Mesh).isMesh && (o as Mesh).material && ((o as Mesh).material as Material).name === PLASTER) meshes.push(o as Mesh); });
+    wall.traverse((o) => { if ((o as Mesh).isMesh && (o as Mesh).material
+      && ((o as Mesh).material as Material).name === PLASTER) meshes.push(o as Mesh); });
     const faces = meshes.flatMap((mesh) => facesOf(mesh, wall));
     if (!faces.length) throw new Error(`lab: houses: the ${id}'s ${name} wall has no plaster facing in to read`);
     if (canary && name === 'front') {
@@ -105,20 +111,30 @@ function roomPlaster(id: RoomId, canary: boolean): RoomPlaster {
     }
     const off = faces.map((face) => apart(face.map, faces[0].map));
     const seams = off.filter((d) => d > SAME).length;
-    for (const face of faces) { colours.add(face.colour); materials.add(face.material); }
-    parts.push(`${name} ${faces.length} faces, ${seams} off its plane${seams ? ` (by up to ${Math.max(...off).toFixed(3)})` : ''}`);
-    if (seams && !canary) problems.push(`plaster: the ${id}'s ${name} wall starts its texture again on ${seams} of its ${faces.length} faces (by up to ${Math.max(...off).toFixed(3)})`);
-    if (canary && name === 'front' && !seams) problems.push(`plaster: canary: the ${id}'s front wall's slid face went unseen`);
+    for (const face of faces) {
+      colours.add(face.colour);
+      materials.add(face.material);
+    }
+    parts.push(`${name} ${faces.length} faces, ${seams} off its plane${seams
+      ? ` (by up to ${Math.max(...off).toFixed(3)})` : ''}`);
+    if (seams && !canary) problems.push(`plaster: the ${id}'s ${name} wall starts its texture again on ${
+      seams} of its ${faces.length} faces (by up to ${Math.max(...off).toFixed(3)})`);
+    if (canary && name === 'front'
+      && !seams) problems.push(`plaster: canary: the ${id}'s front wall's slid face went unseen`);
   }
   const tints = `${colours.size} colour(s) (${[...colours].join('; ')}), ${materials.size} material(s)`;
-  if (!canary && (colours.size > 1 || materials.size > 1)) problems.push(`plaster: the ${id}'s walls are not one plaster: ${tints}`);
+  if (!canary && (colours.size > 1
+    || materials.size > 1)) problems.push(`plaster: the ${id}'s walls are not one plaster: ${tints}`);
   if (canary && colours.size < 2) problems.push(`plaster: canary: the ${id}'s tinted face went unseen`);
-  return { line: `plaster: the ${id}'s walls: ${parts.join('; ')}; ${tints}${canary ? ' (canary: one face slid, one tinted)' : ''}`, problems };
+  return { line: `plaster: the ${id}'s walls: ${parts.join('; ')}; ${tints}${canary
+    ? ' (canary: one face slid, one tinted)' : ''}`, problems };
 }
 
-/** Every room's walls read for seams and tints (`canary`: a slid face and a tinted one planted in each, all caught). */
-export function plasterSeams(canary: boolean): { lines: string[]; problems: string[]; caught: boolean } {
-  const read = ROOM_IDS.filter((id) => !HOUSES[id].way).map((id) => roomPlaster(id, canary));
+/** The walls of each of `ids` read for seams and tints (`canary`: a slid face and a tinted one planted in each, all
+ *  caught). */
+export function plasterSeams(ids: readonly RoomId[],
+  canary: boolean): { lines: string[]; problems: string[]; caught: boolean } {
+  const read = ids.map((id) => roomPlaster(id, canary));
   const lines = read.map((r) => r.line);
   const problems = read.flatMap((r) => r.problems);
   if (!canary) return { lines, problems, caught: false };

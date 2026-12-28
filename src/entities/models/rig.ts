@@ -4,7 +4,7 @@ import { Box3, Euler, Geometry, Mat4, Material, Mesh, Node, Quat, Vec3 } from '.
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { clampAnkle, clampAnkleRoll, ROM, ROM_ON } from './anatomy';
 import type { LegIK } from './ik';
-import { groundHeight, reliefNow } from '../../world/ground';
+import { groundHeight, reliefNow, upperFloor } from '../../world/ground';
 import { tunable } from '../../core/tuning';
 
 export function part(geo: Geometry, mat: Material, parent: Node, x = 0, y = 0, z = 0): Mesh {
@@ -58,45 +58,46 @@ export interface Joints {
 
 /**
  * Build a humanoid. `M` maps body parts to materials (missing entries fall back
- * to `skin`). `overrides` tweak the default proportions.
+ * to `skin`). `overrides` tweak the default proportions. For a body dressed entirely
+ * in its own meshes, `bare` skips the temporary primitives normally removed by stripRig.
  */
-export function buildHumanoid(M: Partial<Record<BodyPart, Material>> & { skin: Material }, overrides: Partial<Proportions> = {}): Joints {
+export function buildHumanoid(M: Partial<Record<BodyPart, Material>> & { skin: Material }, overrides: Partial<Proportions> = {}, bare = false): Joints {
   const P: Proportions = { ...DEFAULT_PROPORTIONS, ...overrides };
   const mat = (k: BodyPart) => M[k] ?? M.skin;
   const root = new Node();
   const body = joint(root);
   const hips = joint(body, 0, P.hipY, 0);
-  part(shapes.sphere(1, 16, 12).scale(P.hipW * 0.95, 0.12, P.chestD * 0.95), mat('legs'), hips, 0, 0.02, 0);
+  if (!bare) part(shapes.sphere(1, 16, 12).scale(P.hipW * 0.95, 0.12, P.chestD * 0.95), mat('legs'), hips, 0, 0.02, 0);
 
   const leg = (s: number) => {
     const thigh = joint(hips, s * P.hipW * 0.55, -0.02, 0);
-    part(capsule(P.thighR, P.thighL), mat('legs'), thigh, 0, -P.thighL / 2, 0);
+    if (!bare) part(capsule(P.thighR, P.thighL), mat('legs'), thigh, 0, -P.thighL / 2, 0);
     const knee = joint(thigh, 0, -P.thighL, 0);
-    part(capsule(P.shinR, P.shinL), mat('legs'), knee, 0, -P.shinL / 2, 0);
+    if (!bare) part(capsule(P.shinR, P.shinL), mat('legs'), knee, 0, -P.shinL / 2, 0);
     const ankle = joint(knee, 0, -P.shinL, 0);
-    part(shapes.box(P.shinR * 1.9, P.shinR * 1.2, P.shinR * 4.2), mat('feet'), ankle, 0, -P.shinR * 0.5, P.shinR * 1.1);
+    if (!bare) part(shapes.box(P.shinR * 1.9, P.shinR * 1.2, P.shinR * 4.2), mat('feet'), ankle, 0, -P.shinR * 0.5, P.shinR * 1.1);
     return { thigh, knee, ankle };
   };
   const legL = leg(1), legR = leg(-1);
 
   const spine = joint(hips, 0, 0.06, 0);
-  part(shapes.sphere(1, 16, 12).scale(P.waistW, P.torsoL * 0.35, P.chestD * 0.9), mat('torso'), spine, 0, P.torsoL * 0.2, 0);
+  if (!bare) part(shapes.sphere(1, 16, 12).scale(P.waistW, P.torsoL * 0.35, P.chestD * 0.9), mat('torso'), spine, 0, P.torsoL * 0.2, 0);
   const chest = joint(spine, 0, P.torsoL * 0.45, 0);
-  const chestMesh = part(shapes.sphere(1, 20, 14).scale(P.chestW, P.torsoL * 0.42, P.chestD), mat('torso'), chest, 0, P.torsoL * 0.12, 0);
+  const chestMesh = bare ? new Mesh(new Geometry(), M.skin) : part(shapes.sphere(1, 20, 14).scale(P.chestW, P.torsoL * 0.42, P.chestD), mat('torso'), chest, 0, P.torsoL * 0.12, 0);
   const neck = joint(chest, 0, P.torsoL * 0.5, 0);
-  part(capsule(P.headR * 0.42, P.neckL + 0.06), mat('skin'), neck, 0, P.neckL * 0.4, 0);
+  if (!bare) part(capsule(P.headR * 0.42, P.neckL + 0.06), mat('skin'), neck, 0, P.neckL * 0.4, 0);
   const head = joint(neck, 0, P.neckL, 0);
 
   const arm = (s: number) => {
     const shoulder = joint(chest, s * P.shoulderW, P.torsoL * P.shoulderY, 0);
     // (where it sits with the shoulder girdle at rest: the girdle slides it, anatomy.ts `girdlePlace`)
     shoulder.userData.rest = shoulder.position.clone();
-    part(shapes.sphere(P.upperR * 1.35, 12, 10), mat('arms'), shoulder);
-    part(capsule(P.upperR, P.upperL), mat('arms'), shoulder, 0, -P.upperL / 2, 0);
+    if (!bare) part(shapes.sphere(P.upperR * 1.35, 12, 10), mat('arms'), shoulder);
+    if (!bare) part(capsule(P.upperR, P.upperL), mat('arms'), shoulder, 0, -P.upperL / 2, 0);
     const elbow = joint(shoulder, 0, -P.upperL, 0);
-    part(capsule(P.foreR, P.foreL), mat('arms'), elbow, 0, -P.foreL / 2, 0);
+    if (!bare) part(capsule(P.foreR, P.foreL), mat('arms'), elbow, 0, -P.foreL / 2, 0);
     const hand = joint(elbow, 0, -P.foreL, 0);
-    part(shapes.sphere(P.handR, 10, 8).scale(0.9, 1.25, 0.65), mat('hands'), hand, 0, -P.handR * 0.9, 0);
+    if (!bare) part(shapes.sphere(P.handR, 10, 8).scale(0.9, 1.25, 0.65), mat('hands'), hand, 0, -P.handR * 0.9, 0);
     return { shoulder, elbow, hand };
   };
   const armL = arm(1), armR = arm(-1);
@@ -650,6 +651,7 @@ export function groundFeet(j: Joints, footH: number): void {
   root.updateMatrixWorld(true);
   // The village and interiors have their own relief, without the arena's dais.
   const legs = IK_ON && reliefNow()?.dais === false ? root.userData.legs as LegIK | undefined : undefined;
+  const landings = legs && ROM_ON && upperFloor()?.landings?.length;
   for (const [thigh, knee, ankle] of [[j.thighL, j.kneeL, j.ankleL], [j.thighR, j.kneeR, j.ankleR]] as const) {
     if (legs) shortenStep(j, thigh, knee, ankle, footH, legs);
     // the floor under the foot, in the root's frame (the dais's step stands above the floor round it: measured from the
@@ -697,6 +699,21 @@ export function groundFeet(j: Joints, footH: number): void {
         thigh.updateWorldMatrix(false, true);
         ankle.quaternion.copy(knee.getWorldQuaternion(_k).invert().multiply(_fw));
         clampAnkle(ankle.quaternion, left, true, true);
+      }
+    }
+    // Crossing the courts a late frame can carry the pelvis past the supporting
+    // leg in one tick, even on the flat. After the toe solve, roll off that foot:
+    // as the thigh comes forward, fold the shin back to keep the toe under it.
+    if (landings) {
+      const d = _pole.copy(DOWN).applyQuaternion(thigh.quaternion);
+      const excess = HIP_BACK + 0.001 - Math.atan2(d.z, -d.y);
+      if (excess > -0.035) {
+        // Ease into the limit over two degrees either side.
+        const release = excess >= 0.035 ? excess : (excess + 0.035) ** 2 / 0.14;
+        thigh.quaternion.premultiply(_q0.setFromAxisAngle(X_AXIS, -release));
+        knee.rotation.x = Math.min(ROM['knee.flexion'][1] * Math.PI / 180,
+          knee.rotation.x + release * (1 + j.P.thighL / j.P.shinL));
+        thigh.updateWorldMatrix(false, true);
       }
     }
   }

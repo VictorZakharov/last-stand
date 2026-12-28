@@ -2,6 +2,8 @@
 // worker can make them (core/pbr.worker.ts) while the loading screen stays live. `core/textures.ts`
 // turns them into canvases and textures.
 import { makeFbm, mulberry, clamp, smooth } from '../util';
+import { CARVING, carvingSurface } from './carving';
+import { CASTLE_STONE, castleStoneSurface, type Laying } from './castleStone';
 import { charcoalSurface } from './charcoal';
 import { needlesSurface, rootWoodSurface } from './rootWood';
 import { shaleSurface } from './shale';
@@ -20,15 +22,16 @@ export interface PBRData { size: number; height?: number; albedo: Uint8ClampedAr
 // Builds albedo / normal / roughness maps from per-pixel callbacks. The roughness map's red channel (which no material
 // reads: roughness is green) keeps the height, 0 at the map's lowest point and 1 at its highest, for the floors'
 // relief (core/parallax.ts).
-function buildPBR(size: number, sampler: PBRSampler, normalStrength = 2.5): PBRData {
-  const n = size * size;
+// (`tall`: its height where it isn't square.)
+function buildPBR(size: number, sampler: PBRSampler, normalStrength = 2.5, tall = size): PBRData {
+  const n = size * tall;
   const height = new Float32Array(n);
   const albedo = new Uint8ClampedArray(n * 4);
   const rough = new Uint8ClampedArray(n * 4);
   const out: PBRSample = { h: 0, r: 0, g: 0, b: 0, rough: 0.8 };
-  for (let y = 0; y < size; y++) {
+  for (let y = 0; y < tall; y++) {
     for (let x = 0; x < size; x++) {
-      sampler(x / size, y / size, out);
+      sampler(x / size, y / tall, out);
       const i = y * size + x;
       height[i] = out.h;
       albedo[i * 4] = out.r * 255; albedo[i * 4 + 1] = out.g * 255; albedo[i * 4 + 2] = out.b * 255; albedo[i * 4 + 3] = 255;
@@ -37,9 +40,9 @@ function buildPBR(size: number, sampler: PBRSampler, normalStrength = 2.5): PBRD
     }
   }
   const normal = new Uint8ClampedArray(n * 4);
-  for (let y = 0; y < size; y++) {
+  for (let y = 0; y < tall; y++) {
     for (let x = 0; x < size; x++) {
-      const xl = (x - 1 + size) % size, xr = (x + 1) % size, yu = (y - 1 + size) % size, yd = (y + 1) % size;
+      const xl = (x - 1 + size) % size, xr = (x + 1) % size, yu = (y - 1 + tall) % tall, yd = (y + 1) % tall;
       const dx = (height[y * size + xr] - height[y * size + xl]) * normalStrength;
       const dy = (height[yd * size + x] - height[yu * size + x]) * normalStrength;
       const len = Math.hypot(dx, dy, 1);
@@ -54,7 +57,7 @@ function buildPBR(size: number, sampler: PBRSampler, normalStrength = 2.5): PBRD
   for (let i = 0; i < n; i++) { low = Math.min(low, height[i]); high = Math.max(high, height[i]); }
   const span = high - low || 1;
   for (let i = 0; i < n; i++) rough[i * 4] = (height[i] - low) / span * 255;
-  return { size, albedo, normal, rough };
+  return tall === size ? { size, albedo, normal, rough } : { size, height: tall, albedo, normal, rough };
 }
 
 // Jittered-grid Voronoi, tileable. Returns F1, F2 (in cell units) and cell id.
@@ -1126,6 +1129,8 @@ function lavaCrust(): PBRData {
   }, 3.4);
 }
 
+const carving = (): PBRData => buildPBR(CARVING.wide, carvingSurface(), 3.2, CARVING.tall);
+const castleStone = (laying: Laying): PBRData => buildPBR(CASTLE_STONE.wide, castleStoneSurface(laying), 1.5, CASTLE_STONE.tall);
 const charcoal = (): PBRData => buildPBR(512, charcoalSurface(), 2.6);
 const rootWood = (): PBRData => buildPBR(256, rootWoodSurface(makeVoronoi(163, 6)), 3);
 const needles = (): PBRData => buildPBR(256, needlesSurface(), 4);
@@ -1133,7 +1138,7 @@ const shale = (): PBRData => buildPBR(512, shaleSurface(), 2.2);
 const driedHide = (): PBRData => buildPBR(512, driedHideSurface(), 2.4);
 
 /** Every recipe, by name; its arguments are part of what it makes. */
-export const RECIPES = { herringbone, lavaCrust, charcoal, shale, driedHide, cobblestone, ashlar, flagstone, marble, slate, rock, granite, limestone, moss, grunge, wood, rootWood, needles, boards, floorboards, limewash, hammered, burlap, forestFloor, soil, bark, leather, oiled, skin, wool, felt, mail, cloth, steel, fur, bowWood, turnery, face: faceData };
+export const RECIPES = { herringbone, lavaCrust, carving, castleStone, charcoal, shale, driedHide, cobblestone, ashlar, flagstone, marble, slate, rock, granite, limestone, moss, grunge, wood, rootWood, needles, boards, floorboards, limewash, hammered, burlap, forestFloor, soil, bark, leather, oiled, skin, wool, felt, mail, cloth, steel, fur, bowWood, turnery, face: faceData };
 export type RecipeName = keyof typeof RECIPES;
 export type RecipeArgs<N extends RecipeName> = Parameters<(typeof RECIPES)[N]>;
 export const recipeKey = (name: RecipeName, args: readonly unknown[]): string => `${name}(${args.join(',')})`;

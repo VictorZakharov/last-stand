@@ -221,7 +221,11 @@ export async function decodeClip(bytes: ArrayBuffer): Promise<AudioBuffer | null
 
 /** How a clip plays: its level (1 as recorded), its rate (pitch and pace together), the stretch it loops (s, its
  *  file's own: it starts there), its fade in (s), its share sent to the hall, and how long after now it starts (s). */
-export interface ClipPlay { gain?: number; rate?: number; loop?: [number, number]; fadeIn?: number; wet?: number; delay?: number }
+export interface ClipPlay {
+  gain?: number; rate?: number; loop?: [number, number]; fadeIn?: number; wet?: number; delay?: number;
+  /** Follow the game world's pause fade, as synthesized voices do. */
+  combat?: boolean;
+}
 /** A clip playing: when it starts by the context's clock (s), and `end`, its fade out over `fade` s, stopped after. */
 export interface ClipPlaying { at: number; end(fade: number): void }
 
@@ -233,7 +237,7 @@ export function playClip(buffer: AudioBuffer, o: ClipPlay = {}): ClipPlaying | n
   const t = c.currentTime + (o.delay ?? 0), gain = o.gain ?? 1, rate = o.rate ?? 1;
   const out = c.createGain();
   if (o.fadeIn) { out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(gain, t + o.fadeIn); } else out.gain.value = gain;
-  out.connect(master);
+  out.connect(o.combat ? combatOutput() : master);
   const send = c.createGain(); send.gain.value = o.wet ?? 0.2;
   out.connect(send).connect(space());
   const src = c.createBufferSource(); src.buffer = buffer; src.playbackRate.value = rate;

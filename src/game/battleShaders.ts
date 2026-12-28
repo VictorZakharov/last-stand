@@ -11,6 +11,7 @@ import { RUST } from '../engine';
 import { RUST_SHADERS, rustLook, type RustShader } from '../engine/custom';
 import { PIPELINES } from '../engine/pipelinesAside';
 import { behindTheLobby } from '../core/shaders';
+import { buildingWard } from './roomsAhead';
 
 /** What a browser compiles whole: a module's shading for each way of laying it down, and again for a draw of the pool's
  *  (its vertices read by a layout of its own). */
@@ -86,7 +87,9 @@ export function askBattleShaders(): void {
  */
 export async function askBattleShadersBehind(): Promise<void> {
   while (left.length) {
-    if (PIPELINES.compiling < BEHIND_MOST) left.shift()!.forEach(ask);
+    // pipelinesReady waits for all outstanding requests. Starting the battle's blended
+    // pair during a ward upload added 3.14 s to the door. An explicit fight still drains left.
+    if (PIPELINES.compiling < BEHIND_MOST && !buildingWard()) left.shift()!.forEach(ask);
     await new Promise((next) => { requestAnimationFrame(next); });
   }
   performance.mark('battle shaders asked');

@@ -324,7 +324,8 @@ const SHEET: Sheet = [
   { at: '.pb-opts .opt-inline', flex: true, hits: true, box: { direction: 'row', alignItems: 'center', gap: 8 },
     text: { size: 13, color: INK } },
   { at: '.pb-opts .seg-row', box: { direction: 'row', alignItems: 'center', gap: 10 } },
-  { at: '.pb-opts .seg-row .btn', box: { padding: [3, 10] }, text: { size: 13 } },
+  { at: '.pb-opts :is(.seg-row .btn, #btn-beta-reload)', box: { padding: [3, 10] }, text: { size: 13 } },
+  { at: '#btn-beta-reload', when: TOUCH, box: () => ({ minHeight: 36 / uiScales.ui }) },
   // The picker is lifted above both columns. The palette and the rows
   // below it keep the same positions even as the wheel opens.
   { at: '#hero-colour-settings .cc-wheel', lift: true, hits: true, box: (el) => {
@@ -350,6 +351,7 @@ const SHEET: Sheet = [
   { at: '.pb-opts .pb-heading', when: SHORT, box: { padding: 0 }, paint: () => null,
     text: { size: 13, spacing: 0 } },
   { at: 'div.pb-heading', when: SHORT, box: { display: 'none' } },
+  { at: '.opt-buttons + div.pb-heading', when: () => !SHORT(), box: () => ({ margin: [roomy() ? 22 : 12, 0, 0, 0] }) },
   { at: '.pb-opts .opt-levels', box: () => ({ gap: SHORT() ? 4 : roomy() ? 16 : 12 }) },
   { at: '.pb-opts .seg button', when: roomy, box: { padding: [6, 12] } },
   // Separate the label and the reading so the latter never wraps against

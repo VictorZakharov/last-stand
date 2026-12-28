@@ -1,7 +1,7 @@
 // Worker-safe. Build the blended copy after merging the scene, then drive its opacity on the page.
 // A cut part shares geometry with its twin and keeps the original solid materials for the settled view.
 import type { Material, Mesh, Node } from '../engine/api/index.ts';
-import { inLayers } from './inLayers';
+import { GHOSTS, inLayers } from './inLayers';
 
 /** Default share of a part revealed or hidden per second. */
 const FADE_RATE = 2.2;
@@ -13,6 +13,9 @@ let atOnce = false;
 export function holdCutFades(held: boolean): void {
   atOnce = held;
 }
+
+/** Whether a harness has every part shown or cut at once. */
+export const cutFadesHeld = (): boolean => atOnce;
 
 /** A material's blended copy for a twin, its own opacity at full in `userData.fadeBase`. */
 function fadingCopy(material: Material): Material {
@@ -72,6 +75,8 @@ export class Fading {
   wanted = 1;
   private materials: ReturnType<typeof fadingMaterials>;
   private applied = -1;
+  /** its share isn't its materials' opacity: something else thins them by it (the castle's keep, opened round him) */
+  thinnedElsewhere = false;
 
   constructor(private readonly solid: readonly Node[], readonly twin: Node, private readonly rate = FADE_RATE) {
     this.materials = fadingMaterials(twin);
@@ -103,7 +108,8 @@ export class Fading {
     const whole = this.shown >= 1 && this.solid.length > 0;
     for (const part of this.solid) part.visible = whole;
     this.twin.visible = !whole && this.shown > 0;
-    if (this.applied === this.shown) return;
+    if (this.twin.visible) GHOSTS.add(this.twin);
+    if (this.applied === this.shown || this.thinnedElsewhere) return;
     this.applied = this.shown;
     for (const { material, base } of this.materials) material.opacity = base * this.shown;
   }

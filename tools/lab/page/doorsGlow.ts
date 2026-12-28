@@ -110,7 +110,7 @@ async function readSide(lab: Lab, id: RoomId, side: 'outside' | 'inside', canary
 export async function doorsGlow(lab: Lab, only: string, canary: boolean): Promise<GlowRead> {
   const read: GlowRead = { lines: [], problems: [], moments: [], caught: null };
   const unlit: boolean[] = [];
-  const ids = ROOM_IDS.filter((id) => id.includes(only)).slice(0, canary ? 1 : undefined);
+  const ids = ROOM_IDS.filter((id) => HOUSES[id].door && id.includes(only)).slice(0, canary ? 1 : undefined);
   if (!ids.length) throw new Error(`lab: doors: no house's id holds "${only}"`);
   await standAt(lab, { biome: G.arena.biome, view: 'third', village: true, hour: 12 });
   const crest = document.querySelector<HTMLElement>('.menu-crest');

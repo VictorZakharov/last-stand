@@ -27,7 +27,19 @@ async function serveBuild(root, outDir, { named = false, exported = null } = {})
     configFile: join(root, 'vite.config.ts'),
     configLoader: 'runner',
     logLevel: 'warn',
-    ...(exported ? { plugins: [exportedTreePaths(root, exported)] } : {}),
+    ...(exported ? { plugins: [exportedTreePaths(root, exported), {
+      // Vite builds workers with a separate plugin list. Resolve the shared
+      // ez-tree package against this commit's Bulwark adapters there too.
+      name: 'stalls-exported-worker-paths',
+      config(config) {
+        const previous = config.worker?.plugins;
+        config.worker ??= {};
+        config.worker.plugins = () => [
+          exportedTreePaths(root, exported),
+          ...(typeof previous === 'function' ? previous() : previous ?? []),
+        ];
+      },
+    }] } : {}),
   };
   await build({ ...tree, build: { outDir: distDir, emptyOutDir: true, ...naming } });
   const server = await preview({

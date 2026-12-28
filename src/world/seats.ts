@@ -3,9 +3,10 @@
 // prop is no seat.
 import { Hit, Ray, Raycaster, Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
-import { standsAloft } from './ground';
+import { aloftAt, standsAloft } from './ground';
 import {
   chairSeat, fireSeat, lengthSeat, nearOf, SEAT, seatTopAt, stoneSeat, stoolSeat, type Relaxed, type Seat, type SeatSpot,
+  SLEEPER_FOOT,
 } from './seatKit';
 // (what a seat is and how each is made, which a room's builder loads: world/seatKit.ts)
 export {
@@ -19,9 +20,13 @@ export interface Pointed { seat: Seat; x: number; y: number; z: number }
 
 const _pointer = new Raycaster(), _met: Hit[] = [];
 const pointedNow: Pointed = { seat: null as unknown as Seat, x: 0, y: 0, z: 0 };
+/** how much further off than all that's solid a fire's flames count as met (m) */
+const BEHIND_ALL = 1e6;
 
 /** The seat of `seats` that `ray` (the cursor's) meets first, where it meets it within `reach` (m) of `from` (and
- *  `from` within the seat's own `Seat.reach` of its circles, where it has one), or none. Read again by the next call. */
+ *  `from` within the seat's own `Seat.reach` of its circles, where it has one), or none. A fire's flames are met last:
+ *  they're drawn in a box of mostly air 2.6 m tall, and a log seen past it was never offered. Read again by the next
+ *  call. */
 export function seatPointed(ray: Ray, seats: readonly Seat[], from: Vec3, reach: number): Pointed | null {
   _pointer.ray.copy(ray);
   let nearest = Infinity;
@@ -33,10 +38,13 @@ export function seatPointed(ray: Ray, seats: readonly Seat[], from: Vec3, reach:
     for (const target of seat.outline) {
       _met.length = 0;
       _pointer.intersectObject(target.root, true, _met);
-      const hit = _met.find((each) => target.instance === undefined || each.instanceId === target.instance);
-      if (!hit || hit.distance >= nearest) continue;
+      const ofSeat = (each: Hit) => target.instance === undefined || each.instanceId === target.instance;
+      const hit = _met.find((each) => ofSeat(each) && !each.object.userData.fireFlames) ?? _met.find(ofSeat);
+      if (!hit) continue;
+      const away = hit.distance + (hit.object.userData.fireFlames ? BEHIND_ALL : 0);
+      if (away >= nearest) continue;
       if (Math.hypot(hit.point.x - from.x, hit.point.z - from.z) > reach) continue;
-      nearest = hit.distance;
+      nearest = away;
       pointedNow.seat = seat;
       pointedNow.x = hit.point.x;
       pointedNow.y = hit.point.y;
@@ -72,20 +80,30 @@ export function seatTaken(spot: SeatSpot, me: object): boolean {
   return G.players.some((p) => {
     // (not one in another house or the village: `away`)
     if (p === me || p.local || p.away) return false;
+    if (G.arena.room === 'castleKeep' && spot.seat.floor !== undefined && aloftAt(spot.seat.floor) !== !!p.remote.upper) return false;
     // (a chess chair he's drawing out, stood 0.7 m beside it)
     if (p.chair.at === spot.seat) return true;
     const sat = p.remote.sit;
     if (sat.w <= 0 && sat.before <= 0) return false;
     if (spot.seat.ground) return Math.hypot(p.pos.x - spot.x, p.pos.z - spot.z) < TAKEN.round;
+    // A long tap-to-sit bench has room for several people. Only reserve
+    // the occupied stretch, so another player can sit at the far end.
+    if (spot.seat.tap && (spot.seat.ax !== spot.seat.bx || spot.seat.az !== spot.seat.bz)) {
+      return Math.hypot(p.pos.x - spot.x, p.pos.z - spot.z) < TAKEN.round;
+    }
     const { cx, cz } = nearestOn(spot.seat, p.pos.x, p.pos.z);
     return Math.hypot(p.pos.x - cx, p.pos.z - cz) < spot.seat.sit + Math.abs(spot.foot) + TAKEN.past;
   });
 }
 
-/** Whether the seat's prop still stands. */
+/** Whether the seat's prop still stands, and on the floor he's on (Highwarden's garden is 1.2 m up and no upper floor: taken
+ *  for one, its benches were never offered him). */
 export function seatStands(s: Seat): boolean {
-  return (s.floor === undefined || (s.floor > 0) === standsAloft()) && !s.circles.some((o) => o.prop?.broken);
+  return (s.floor === undefined || aloftAt(s.floor) === standsAloft()) && !s.circles.some((o) => o.prop?.broken);
 }
+
+/** how far a room's wall may put him off where he'd stand to sit and he's there still (m) */
+const WALL_GIVES = 0.08;
 
 /** how much further from a seat than his own depth he stands to sit (m), the first there's room for */
 const STANDS_OFF = [0.06, 0.02];
@@ -98,7 +116,7 @@ export function seatSpot(seat: Seat, px: number, pz: number, radius: number): Se
   if (seat.bed) {
     // Try the nearer long edge first, then the other if that side is against a wall.
     const side = (px - cx) * nx + (pz - cz) * nz < 0 ? -1 : 1;
-    const foot = .46, out = seat.sit + foot;
+    const foot = SLEEPER_FOOT, out = seat.sit + foot;
     const fx = cx + side * nx * out, fz = cz + side * nz * out;
     if (!floorFree(seat, fx, fz, radius)) return null;
     return { seat, x: cx + side * nx * seat.sit, z: cz + side * nz * seat.sit, fx, fz,
@@ -216,6 +234,9 @@ export function seatNear(seats: readonly Seat[], x: number, z: number, reach: nu
 /** Whether a hero of `radius` stands clear at (`x`, `z`) of every prop but the seat, and of the wall. */
 export function floorFree(s: Seat, x: number, z: number, radius: number): boolean {
   if (G.arena.wall.roomOut(x, z, radius) <= 0) return false;
+  // (nor in a wall between two rooms: a rider's bed against the gallery's wall was offered from the gallery, and he went
+  // to stand inside it)
+  if (G.arena.room && !G.arena.wall.standsIn(x, z, radius, WALL_GIVES)) return false;
   return G.arena.obstacles.every((o) => (o.aloft !== undefined && o.aloft !== standsAloft())
     || s.circles.includes(o) || o.prop?.broken || Math.hypot(x - o.x, z - o.z) >= o.r + radius);
 }

@@ -38,7 +38,7 @@ function mergeKey(mesh: Mesh): string {
  * (`bakeStaticShadows`, run first).
  */
 /** `mergeStill` in time-sliced steps (~16 ms per slice) so village boot doesn't stall ~160 ms on static merging. */
-export function* mergeStillSteps(root: Node): Generator<void, void, undefined> {
+export function* mergeStillSteps(root: Node, fine = false): Generator<void, void, undefined> {
   root.updateMatrixWorld(true);
   // (what thins by its own middle keeps it through the merge: merged, each column stood at the origin, and thinned
   // nowhere, core/seeThrough.ts `keepMiddle`)
@@ -46,18 +46,25 @@ export function* mergeStillSteps(root: Node): Generator<void, void, undefined> {
     const mesh = object as Mesh;
     if (mesh.isMesh && thinsByMiddle(mesh.material)) keepMiddle(mesh);
   });
-  yield* mergeUnderSteps(root, false);
+  if (fine) yield;
+  yield* mergeUnderSteps(root, false, fine);
   // (a part merged apart, its still meshes merged among themselves with a sphere of their own, so they're culled with
   // it: merged into the village's, the Trials' ruins behind the hall, 117 thousand triangles, were drawn from every
   // stand that saw any of the village's ashlar or coping)
   const apart: Node[] = [];
   root.traverse((object) => { if (object !== root && object.userData.mergeApart && !object.userData.stillDone) apart.push(object); });
-  for (const part of apart) yield* mergeUnderSteps(part, false);
+  for (const part of apart) {
+    if (fine) yield;
+    yield* mergeUnderSteps(part, false, fine);
+  }
   // (what's kept out of that merge, a part with materials of its own that's shown and hidden as one, is merged
   // within itself: the hall's roof and front wall were some 100 draws of their rafters, slates and courses)
   const within: Node[] = [];
   root.traverse((object) => { if (object.userData.mergeWithin && !object.userData.stillDone) within.push(object); });
-  for (const part of within) yield* mergeUnderSteps(part, true);
+  for (const part of within) {
+    if (fine) yield;
+    yield* mergeUnderSteps(part, true, fine);
+  }
 }
 
 export function mergeStill(root: Node): void {
@@ -284,10 +291,10 @@ function smallCellsJoined(groups: Map<string, Mesh[]>, least: number): Map<strin
 }
 
 /** The mergeable meshes under `root` drawn as one a material, yielding between groups past ~16 ms. */
-function* mergeUnderSteps(root: Node, kept: boolean): Generator<void, void, undefined> {
+function* mergeUnderSteps(root: Node, kept: boolean, fine: boolean): Generator<void, void, undefined> {
   const fromWorld = root.matrixWorld.clone().invert(), toRoot = new Mat4();
   const groups = new Map<string, Mesh[]>();
-  root.traverse((object) => {
+  const collect = (object: Node): void => {
     const mesh = object as Mesh;
     if (!mergeable(mesh, kept) || (kept && !mesh.userData.noMerge)) return;
     // (a part merged within itself takes its own meshes alone, never those of another such part within it: the house
@@ -299,12 +306,25 @@ function* mergeUnderSteps(root: Node, kept: boolean): Generator<void, void, unde
     const key = `${mergeKey(mesh)}|${placeOf(mesh, root.userData)}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(mesh);
-  });
+  };
+  if (fine) {
+    // Preserve traversal and material order. The outer room scheduler shares its
+    // clock across sections, even when each is too small to hit the inner timer.
+    const stack = [root];
+    let count = 0;
+    while (stack.length) {
+      const node = stack.pop()!;
+      collect(node);
+      for (let i = node.children.length - 1; i >= 0; i--) stack.push(node.children[i]);
+      if (++count % 256 === 0) yield;
+    }
+    yield;
+  } else root.traverse(collect);
   let sliceBegan = perfClock.now();
   const least: number | undefined = root.userData.mergeCellLeast;
   for (const [key, meshes] of least ? smallCellsJoined(groups, least) : groups) {
     if (meshes.length < 2) continue;
-    if (perfClock.now() - sliceBegan >= 16) {
+    if (perfClock.now() - sliceBegan >= (fine ? 2 : 16)) {
       yield;
       sliceBegan = perfClock.now();
     }

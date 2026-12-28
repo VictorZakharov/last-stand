@@ -28,7 +28,7 @@ export default {
     },
     moments: {
       kind: 'number', usage: 'n',
-      help: 'each sit begun at n moments of his idle (one by default): a fault some of them alone show',
+      help: 'each sit begun at n moments of his idle, 0.37 s apart (one by default)',
     },
     most: {
       kind: 'list', usage: '"elbow R goes","ankle L goes"',

@@ -1,7 +1,7 @@
 // Pigment, woven patterns and prints used on the joiner's models. All runs use the same seed.
 import { LitMaterial, RepeatWrapping } from '../../../engine/api/index.ts';
-import { canvasOf, ctx2d, textureFromCanvas } from '../../../core/textures';
-import { damask, folio, medallion, spray, veins } from './joineryMotifs';
+import { canvasOf, readCtx2d, textureFromCanvas } from '../../../core/textures';
+import { damask, folio, medallion, spray, textileGrain, veins } from './joineryMotifs';
 import { copperwork, sailcloth, seaChart, tapestry } from './joineryPrints';
 
 type Print = 'woven' | 'chart' | 'sail' | 'enamel' | 'brocade' | 'map' | 'clock' | 'compass' | 'landscape' | 'plaid' | 'porcelain' | 'plate' | 'silk' | 'inlay' | 'score' | 'letter' | 'leaf';
@@ -255,7 +255,8 @@ export function textile(kind: Print | 'velvet' | 'feather' | 'hide' | 'silver') 
   // on the GPU, finer than a print a metre across is ever seen)
   const units = kind === 'map' ? 1536 : kind === 'chart' ? 1024 : 512;
   const side = units > 512 ? units / 2 : units;
-  const canvas = canvasOf(side, kind === 'map' ? side / 2 : side), c = ctx2d(canvas);
+  // Grain reads every pixel back. Avoid waiting for the village's GPU work on the way into Highwarden.
+  const canvas = canvasOf(side, kind === 'map' ? side / 2 : side), c = readCtx2d(canvas);
   c.scale(side / units, side / units);
   if (kind === 'woven') tapestry(c);
   else if (kind === 'chart') seaChart(c);
@@ -324,14 +325,7 @@ export function textile(kind: Print | 'velvet' | 'feather' | 'hide' | 'silver') 
     c.fillRect(0, 0, 512, 512);
   } else tartan(c);
   const image = c.getImageData(0, 0, side, canvas.height);
-  let seed = 173;
-  for (let i = 0; i < image.data.length; i += 4) {
-    seed = Math.imul(1664525, seed) + 1013904223 | 0;
-    const x = (i >> 2) % side, y = Math.floor(i / (side * 4));
-    const depth = kind === 'hide' ? 46 : kind === 'velvet' ? 31 : 14;
-    const grain = (seed >>> 24) * depth / 255 + ((x + y * 2) % 4 === 0 ? depth * .36 : 0);
-    for (let j = i; j < i + 3; j++) image.data[j] -= grain;
-  }
+  textileGrain(image, kind === 'hide' ? 46 : kind === 'velvet' ? 31 : 14);
   c.putImageData(image, 0, 0);
   const map = textureFromCanvas(canvas, true);
   if (kind === 'velvet') map.wrapS = map.wrapT = RepeatWrapping;

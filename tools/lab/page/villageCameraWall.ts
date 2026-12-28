@@ -66,6 +66,8 @@ const TURNS = [{ name: 'backed', by: 0 }, { name: 'along', by: Math.PI / 2 }];
 
 /** What came of the spots. */
 export interface Read {
+  /** whether the wall of this name isn't drawn now */
+  isGone(name: string): boolean;
   behind: number;
   behindAt: string[];
   spots: number;
@@ -182,7 +184,9 @@ function lookDown(down: number): void {
 }
 
 /** What came of no spots yet. */
-export const noSpotsRead = (): Read => ({
+/** Nothing read yet; `isGone` says which walls of the place aren't drawn, by name: he's seen through those. */
+export const noSpotsRead = (isGone: Read['isGone'] = () => false): Read => ({
+  isGone,
   behind: 0, behindAt: [], spots: 0, cutting: 0, headOut: 0, headHidden: 0, unsteady: [], moments: [],
 });
 
@@ -207,7 +211,8 @@ export async function readSpot(lab: Lab, read: Read, at: Vec3, facing: number, l
   head.y += HEAD - CHEST;
   // (hidden when neither shows: a column's edge across his chest with his head and shoulder in view hides nothing)
   const eye = G.camera.position.clone().lerp(head, EYE_OFF / Math.max(boomOf(head), EYE_OFF));
-  const hidden = G.arena.wall.cast(chest, eye, hit, foliage) && G.arena.wall.cast(head, eye, hit, foliage);
+  const behind = (from: Vec3): boolean => G.arena.wall.cast(from, eye, hit, foliage) && !read.isGone(hit.name);
+  const hidden = behind(chest) && behind(head);
   if (hidden) {
     read.behind++;
     const met = hit.point.toArray().map((value) => value.toFixed(2)).join();

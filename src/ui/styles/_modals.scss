@@ -159,7 +159,7 @@ body.touch #item-sheet .dc-buttons .btn { min-height: calc(32px / var(--ui, 1));
 /* a choice beside its name, among the overlays' switches: a row no taller than theirs */
 .pb-opts .seg-row { flex-direction: row; align-items: center; gap: 10px; }
 .pb-opts .seg-row .seg button { padding-block: 3px; }
-.pb-opts .seg-row .btn { padding: 3px 10px; font-size: 13px; }
+.pb-opts :is(.seg-row .btn, #btn-beta-reload) { padding: 3px 10px; font-size: 13px; }
 /* levels (HDR's, the volumes): a slider each, its name before it and its value after */
 .opt-levels { display: flex; flex-direction: column; gap: 4px; width: 100%; }
 /* the profiler (ui/profileTab.ts): its button, a note saying how far it is or what it found, the costliest parts */

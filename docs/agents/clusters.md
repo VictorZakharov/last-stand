@@ -8,6 +8,8 @@ instance on the GPU). Read this before drawing another mesh so, or changing `src
 
 - **Asked for by the mesh's maker**: `drawAsClusters(mesh)` on an instanced mesh whose instances stand still (the
   village trees' bark, `src/world/village.ts`).
+- **A finer shape of its own**: `drawAsClusters(mesh, finest)` makes the levels from `finest`, and the mesh keeps its own
+  coarse geometry for its shadows and for WebGL2 (Highwarden's rocks, `src/world/castle/pass/crags.ts`).
 - **Made on the page as the engine first draws it** (`clusterLevels.ts`, meshoptimizer's simplifier and
   clusterizer):
   - levels simplified from the mesh itself, each kept only where it has at most 85% of the last one's triangles;

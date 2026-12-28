@@ -23,6 +23,8 @@ function swappedSettings(levels, names) {
 
 /** the places of the village `light` stands the hero in: out of doors, and each house's room */
 const VILLAGE_PLACES = ['outdoors', 'library', 'merchant', 'records', 'tavern'];
+/** Highwarden's, stood in only when they're named: each is built for it */
+const CASTLE_PLACES = ['castle', 'castleCellars', 'castleHigh', 'castleKeep'];
 
 /** The scenarios `light` draws: each biome's (`lightScenarios`), and the village's at each hour and place, in each
  *  view and facing (the top view at the first facing alone). */
@@ -38,8 +40,9 @@ function scenariosOf(options) {
       for (const view of options.views) {
         const facings = view === 'top' ? options.facings.slice(0, 1) : options.facings;
         for (const facing of facings) {
-          const village = { hour, room };
-          scenarios.push({ biome: 'crypt', view, facing: Number(facing), zoom: options.zoom, village, tune });
+          const village = { hour, room, floor: options.floor };
+          const at = room ? options.at : undefined;
+          scenarios.push({ biome: 'crypt', view, facing: Number(facing), zoom: options.zoom, at, village, tune });
         }
       }
     }
@@ -87,7 +90,7 @@ export default {
     places: {
       kind: 'list',
       usage: 'a,b',
-      choices: VILLAGE_PLACES,
+      choices: [...VILLAGE_PLACES, ...CASTLE_PLACES],
       default: VILLAGE_PLACES.join(','),
       help: 'with the village: where he stands, out of doors (the square) or in a house\'s room',
     },
@@ -106,6 +109,12 @@ export default {
     },
     pictures: { kind: 'switch', help: 'picture each frame too (=false: the numbers alone)' },
     at: { kind: 'pair', usage: 'x,z', help: 'where the hero stands (-6.5,3.5: by a standing stone\'s rune)' },
+    floor: { kind: 'number', usage: 'm', help: 'with --at in a place of several floors, how high his is (16.2)' },
+    eye: {
+      kind: 'switch',
+      help: 'each frame drawn again with the eye\'s adaptation held off: it takes 15% of an ordinary frame\'s '
+        + 'light at most, in every view (--canary: the eyes\' targets a night\'s, which by day must take more)',
+    },
     zoom: { kind: 'number', usage: 'n', help: 'the top-down view\'s zoom (0.4: zoomed in; the game\'s own if none)' },
     levels: {
       kind: 'list',
@@ -180,13 +189,13 @@ export default {
       const weighs = Boolean(options.shade) && amongTrees(scenario) && !weighed.has(sunOf(scenario));
       if (weighs) weighed.add(sunOf(scenario));
       const shade = weighs ? { canary: Boolean(options.canary) } : undefined;
-      const canary = Boolean(options.canary) && reports.length === 0;
+      const canary = Boolean(options.canary) && (reports.length === 0 || Boolean(options.eye));
       const hdr = options.hdr ? { paper: options.paper ?? 1, peak: options.peak ?? 3 } : undefined;
       const settings = lightSettings(options);
       const walk = options.walk ?? 0;
       const reached = Boolean(options.reached);
       const pictures = options.pictures !== false;
-      const command = { scenario, pictures, canary, hdr, settings, walk, reached, shade };
+      const command = { scenario, pictures, canary, hdr, settings, walk, reached, shade, eye: Boolean(options.eye) };
       reports.push(await side.command('light', command));
     }
     return {

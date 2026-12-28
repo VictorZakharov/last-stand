@@ -29,6 +29,7 @@ npm run stalls -- --scenario sweep --stash 60 --view top --window 1536x695 --sec
 npm run stalls -- --scenario sweep --stash 60 --item-ms 100 --seconds 8 --rounds 3  # the owner's pace, fast
 npm run stalls -- --scenario hover --stash 60 --listed 40   # every frame of 40 ms+ listed with what was busy
 npm run stalls -- --scenario heroes --seconds 20 --listed 50  # the hero screen opened and left three times
+npm run stalls -- --scenario house --url "this?house=Highwarden" --variants qualityHigh --view third --scale 1.25 --js --perf  # trace the walk and entry, including construction
 npm run stalls -- --scenario boot --cold-return --warm-behind --before @tools/stalls/walks/house.js --url "this?house=Homestead"  # a house walked into, its opening's phases
 npm run stalls -- --scenario boot --cold-return --warm-behind --before @tools/stalls/walks/house.js --url "this?seconds=16&meet=0.313x0.39"  # the library walked into, and Brother Hollis talked to
 npm run stalls -- --scenario boot --cold-return --warm-behind --before @tools/stalls/walks/house.js --url "this?seconds=8&views=1&then=Ember %26 Oak;Odo's Wares"  # three houses walked into in turn: how long after each door opens its villager's grown head is on

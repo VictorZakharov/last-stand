@@ -7,6 +7,9 @@ import type { Obstacle } from '../types';
 import type { OutlineTarget } from '../ui/overlay/outline';
 import { groundHeight } from './ground';
 
+/** how far off a bed's edge he stands to lie down on it (m) */
+export const SLEEPER_FOOT = 0.46;
+
 /** A seat: the line a body sits along (a stone's a point, both ends the same), how far off that line it sits, the
  *  circles that keep bodies off it and what is drawn of it (its top, where a body sits, is met from above); a fire's
  *  (`ground`) is sat round on the floor, facing it. */
@@ -18,12 +21,17 @@ export interface Seat {
   /** what's outlined as the cursor points at it, and what the cursor's ray meets of it (`seatPointed`) */
   outline: OutlineTarget[];
   ground?: boolean;
+  /** Can be used directly by tapping or clicking the seat. */
+  tap?: boolean;
   /** Pull the stool out to play. Its cushion is still under the keyboard at approach. */
   piano?: boolean;
   /** Height of a padded seat above its floor and the usable span between bolsters. */
   cushion?: { height: number; left: number; right: number };
   /** Quilt height above the floor. The headboard is at local +X. */
   bed?: number;
+  /** a bed's: how far its long side stands out from its line (m), for the gear he leans on it (its circles' own reach unless
+   *  given: a row of small circles round a narrow bed says nothing of its side, and a wand leaned there hung over his shins) */
+  side?: number;
   /** A movable stool belongs to its own floor, even directly above another seat. */
   floor?: number;
   /** Index of a permanent Wordwatch chair. Extra chairs are assigned at the table. */

@@ -11,10 +11,12 @@ npm run talk -- --faces                                # each man's face in ever
 npm run talk -- bertram --faces --sound aa              # the same, his mouth held on a sound (aa, uw, m): do his teeth look like teeth?
 npm run talk -- --say hollis/quest,bertram/self3       # a recording said to the camera: an mp4 with his voice, a sheet of his mouth sound by sound
 npm run talk -- hollis --screens upright --level verylow # as a phone at Very low has it (--share 0: at the level's own pixels)
-npm run talk -- --canary                                # its check that a picture is whole, checked (some 20 s)
+npm run talk -- stablehand smith --rounds               # Highwarden's, met all along their rounds and from every side: does anything cross the face?
+npm run talk -- --canary                                # its checks, checked (some 20 s; --rounds --canary: the rounds')
 ```
 
 The talks (`scenes.ts`): `bertram`, `shift`, `hollis`, `hunt`, `medallion`, `odo`, and
+Highwarden's by their ids (`castellan`, `smith`, `gardener`...), and
 each of the three met off at his work, `bertram-away`, `hollis-away`, `odo-away`. The screens: `desktop`, `small`,
 `phone`, `upright`, `tablet`, `tablet-upright`. The pictures go to `out/` (`<talk>-<screen>.png`, `<talk>-<screen>-near.png` with the wheel turned all the way in,
 `<talk>-<screen>.mp4`).
@@ -23,7 +25,9 @@ Each picture is checked: every part inside the window and none over another, wor
 touch each button a finger's height; what he offers is shown, the hero isn't in the picture, and one met off at his
 work stays there, turned to the camera. His whole head, the one grown for him, is in from the screen's edges with no
 words over it, at rest and with the wheel in, which brings him nearer. A picture is taken, and each of a film's, once
-nothing of it is missing: one still short of something after a minute is a fault that names it. A fault is said as
+nothing of it is missing: one still short of something after a minute is a fault that names it. Nothing of the room may stand between the camera and his face. `--rounds` watches
+that for 3 s of each talk, nothing pictured, and says how long the longest took to begin. A page that comes no further says
+what it was still at. A fault is said as
 `FAILED` and the command exits 1.
 
 A mood is what a line of his is marked with (`{worried}The wind tore…`, `src/data/moods.ts`). A new one is an entry of

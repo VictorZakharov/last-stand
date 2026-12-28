@@ -53,6 +53,8 @@ const GROUPS: Record<RecipeName, string> = {
   hammered: 'metal',
   bark: 'wood',
   bowWood: 'wood',
+  carving: 'wood',
+  castleStone: 'stone',
   turnery: 'wood',
   herringbone: 'cloth',
   burlap: 'cloth',

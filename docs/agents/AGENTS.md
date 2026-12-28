@@ -2,6 +2,8 @@
 
 ## Additional topic notes
 
+- [castle-keep.md](castle-keep.md) covers building Highwarden's keep in `src/world/castle/`.
+- [castle-supply.md](castle-supply.md) covers Highwarden's delivery route and stock in `src/world/castle/`.
 - [core-light.md](core-light.md) covers lighting, bloom, HDR and shader compilation in `src/core/`.
 - [engine-frame.md](engine-frame.md) covers frame costs, pipeline warm-up, profiling and render targets in `src/engine/`.
 - [hall-heroes.md](hall-heroes.md) covers Hall of Heroes, selecting a hero and warming models, biomes and bosses in `src/game/`.

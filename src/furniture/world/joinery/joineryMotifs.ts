@@ -1,5 +1,17 @@
 // Repeated motifs for the joiner's linen, glazes and veneers. One repeat fits a 512-square tile.
-type Pen = CanvasRenderingContext2D;
+type Pen = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+
+export function textileGrain(image: ImageData, depth: number): void {
+  const side = image.width;
+  let seed = 173;
+  for (let i = 0; i < image.data.length; i += 4) {
+    seed = Math.imul(1664525, seed) + 1013904223 | 0;
+    const x = (i >> 2) % side, y = Math.floor(i / (side * 4));
+    const grain = (seed >>> 24) * depth / 255 + ((x + y * 2) % 4 === 0 ? depth * .36 : 0);
+    for (let j = i; j < i + 3; j++) image.data[j] -= grain;
+  }
+}
+
 const tau = 2 * Math.PI;
 const blade = 'M0 0 Q-17 -20 0 -47 Q16 -17 0 0 M0 -3 L-1 -22 L1 -37 Z';
 

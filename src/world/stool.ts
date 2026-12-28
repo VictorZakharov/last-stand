@@ -60,7 +60,7 @@ export function joinParts(group: Node, kept: readonly Node[],
 
 /** The woods a seat is made of, the rooms' woods tinted: its seat's honey oak and its frame's ruddy stain (a stool's,
  *  a bench's, a chair's). */
-export function seatWoods(M: Mats): { seat: LitMaterial; frame: LitMaterial } {
+export function seatWoods(M: Pick<Mats, 'oak' | 'timber'>): { seat: LitMaterial; frame: LitMaterial } {
   return { seat: woodTint(M.oak, SEAT_TONE), frame: woodTint(M.timber, LEG_TONE) };
 }
 

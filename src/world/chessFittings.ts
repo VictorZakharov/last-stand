@@ -54,15 +54,16 @@ function atlas() {
 }
 
 function engravings(files: number, cell: number, end: number, half: number) {
-  const inset = .012, flat = .01715;
+  const inset = .012, flat = .0178;
   const f = new Facets();
   for (let side = 0; side < 4; side++) {
     const c = Math.cos(side * Math.PI / 2), s = Math.sin(side * Math.PI / 2);
     const stamp = (x: number, z: number, slot: number, r: number, px: number) => {
       const point = (a: number, b: number) => {
-        const u = x + r * a, v = z + r * b;
+        // Crop the empty top and bottom of the atlas cell before turning the corners.
+        const u = x + r * a, v = z + r * b * .45;
         return f.corner([c*u - s*v, flat, s*u + c*v], [0, 1, 0],
-          [(slot + a * px) / 1536, 1 - (64 + 128 * side + b * px) / 512]);
+          [(slot + a * px) / 1536, 1 - (64 + 128 * side + b * px * .45) / 512]);
       };
       f.quad(point(-1,-1), point(1,-1), point(1,1), point(-1,1), [0,1,0]);
     };
@@ -103,12 +104,12 @@ function binding(g: Node, end: number, half: number) {
   };
   edge(23, .4, 25.2, 1.5, antique);
   edge(25.2, 1.5, 25.2, 3.1, brass);
-  edge(25.2, 3.1, 24.4, 4.2, antique);
-  edge(24.4, 4.2, 24.4, 6, recess);
-  edge(24.4, 6, 23.8, 6.5, brass);
-  edge(23.8, 11, 24.7, 11.6, antique);
-  edge(24.7, 11.6, 24.7, 12.6, brass);
-  edge(24.7, 12.6, 23.8, 13.2, antique);
+  edge(25.2, 3.1, 24.95, 4.2, antique);
+  edge(24.95, 4.2, 24.95, 6, recess);
+  edge(24.95, 6, 23.8, 6.5, brass);
+  edge(23.8, 11, 25.05, 11.6, antique);
+  edge(25.05, 11.6, 25.05, 12.6, brass);
+  edge(25.05, 12.6, 23.8, 13.2, antique);
 }
 
 // Concentric courses of scalloped metal. The flutes rise toward their
@@ -134,8 +135,8 @@ function casting(g: Node, x: number, z: number, fan: boolean, sx = 1, sz = 1) {
   };
   // The narrowest radius must enclose the diagonal of the lower bead.
   const size = fan ? 35 : 14.65;
-  course(0, 17.6, size*.85, 17.6, recess);
-  course(size*.85, 17.6, size*.92, 18.4, brass);
+  course(0, 17.85, size*.85, 17.85, recess);
+  course(size*.85, 17.85, size*.92, 18.4, brass);
   course(size*.92, 18.4, size, 17, antique);
   course(size, 17, size, 15, antique);
   course(size, 15, size*1.025, 14.5, brass);

@@ -61,8 +61,17 @@ const SAID_FROM_MS = 50;
 /** The longer steps done since `from` (the page's clock), each with how long it took, as a mark says them: `fight built
  *  520 ms, crypt built 410 ms`. */
 export function readyStepsSince(from: number): string {
-  return performance.getEntriesByType('measure')
+  const steps = performance.getEntriesByType('measure')
     .filter((entry) => entry.name.startsWith(NAMED) && entry.startTime >= from && entry.duration >= SAID_FROM_MS)
-    .map((entry) => `${entry.name.slice(NAMED.length)} ${Math.round(entry.duration)} ms`)
-    .join(', ');
+    .map((entry) => `${entry.name.slice(NAMED.length)} ${Math.round(entry.duration)} ms`);
+  // The door hold can start a build before the bar. Record only the milestones reached under it,
+  // relative to when it appeared, so concurrent work is never counted twice.
+  const prefix = 'room castle: ';
+  for (const entry of performance.getEntriesByType('mark')) {
+    if (entry.startTime < from || !entry.name.startsWith(prefix)) continue;
+    const phase = entry.name.slice(prefix.length);
+    if (phase.endsWith('%')) continue;
+    steps.push(`${phase} +${Math.round(entry.startTime - from)} ms`);
+  }
+  return steps.join(', ');
 }

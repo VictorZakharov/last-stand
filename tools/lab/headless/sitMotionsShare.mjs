@@ -16,14 +16,18 @@ const MOMENTS_APART = 0.37;
 const INTO = { body: 6, belt: 2, seat: 5, bedding: 7, floor: 3 };
 /** how far a hand or a piece's grip may go in a frame, and an elbow (cm: a blow of his goes 30), and a piece turn
  *  (degrees) */
-const JUMP = { goes: 12, endGoes: 15, lapEndGoes: 20, elbowGoes: 10, ankleGoes: 15, turns: 10, handTurns: 40, lapTurns: 18 };
+const JUMP = { goes: 12, endGoes: 15, lapEndGoes: 20, elbowGoes: 10, ankleGoes: 15, turns: 10, handTurns: 40,
+  lapTurns: 18 };
+/** how many readings either side of a jump are said */
+const ROUND_IT = 5;
 /** what he sits by with no motion: a one-hander laid on his lap */
 const LAP = 'his own sit';
 /** and in a high-backed chair, where none of what he carries is drawn (the owner's: "for high back chair weapons would
  *  just disappear") */
 const UNSEEN = 'nothing in his hands';
 /** up from one: how long it may stay out of sight as his arms go back to how he carries it (s), and how far it may
- *  still turn once it's drawn (degrees: drawn at once, a staff swung up through 90 from behind him; a two-hander settles
+ *  still turn once it's drawn (degrees: drawn at once, a staff swung up through 90 from behind him; a two-hander
+  * settles
  *  12 to 13 as his other hand takes its handle, a one-hander 1), in how long (s) */
 const COMES_BACK = { within: 0.5, turns: 20, over: 0.4 };
 /** on a stool where his hands are needed a short weapon hangs on his belt: how far the point it hangs by may be from
@@ -41,6 +45,10 @@ const IN_LEG = 5.6;
 const IN_TRUNK = 5;
 /** how far past its range a joint may be (degrees) */
 const PAST = 8;
+/** how far off the floor what he has stood there may be left, him sat (cm): a mage's rod, shorter than the staff
+ * its motion
+ *  was posed with, was left upright in the air beside his bed */
+const OFF_FLOOR = 4;
 /** how near his hand a piece is while he has hold of it, or reaches for it and falls short (m) */
 const IN_HAND = 0.3;
 /** how far from his fist a piece may be once he's up again (cm, degrees): a one-hander is held one of two ways, 13
@@ -64,6 +72,8 @@ const { armsInLegs } = await load('/tools/lab/page/armsInLegs.ts');
 const { armsInBody } = await load('/tools/lab/page/armsIn.ts');
 const { InChair } = await load('/tools/lab/page/inChair.ts');
 const { motionNamed } = await load('/src/entities/sitMotions.ts');
+const { FLOOR_CANARY } = await load('/src/entities/sitMotion.ts');
+FLOOR_CANARY.asPosed = !!canary;
 const { seatSpotAt } = await load('/src/world/seats.ts');
 const { beltShape, depthInBody, depthInSolids, pointsOver } = await load('/tools/pose/touch.ts');
 G.scene = new Node();
@@ -124,6 +134,9 @@ class Worst {
   said = [];
   /** each reading `--most` names at its most, whether or not it's over its limit */
   highest = {};
+  /** every reading of what goes from frame to frame, so its worst is said with those either side of it: one alone
+   *  among small ones is a jump, one at the top of a slope a fast move */
+  each = {};
   /** A fault said whole, read elsewhere. */
   say(fault) {
     this.said.push(fault);
@@ -133,12 +146,14 @@ class Worst {
     if (asksMost?.some((words) => what.includes(words)) && !(by <= this.highest[what]?.by)) {
       this.highest[what] = { by, at, limit };
     }
+    const row = (this.each[what] ??= []);
+    row.push(by);
     if (by <= limit) return;
-    const had = this.found[what];
-    if (!had) this.found[what] = { by, at, frames: 1 };
+    const had = this.found[what], index = row.length - 1;
+    if (!had) this.found[what] = { by, at, index, frames: 1 };
     else {
       had.frames++;
-      if (by > had.by) Object.assign(had, { by, at });
+      if (by > had.by) Object.assign(had, { by, at, index });
     }
   }
   /** What `--most` asks for, a line. */
@@ -148,9 +163,17 @@ class Worst {
     return each.length ? `at most: ${each.join(', ')}` : '';
   }
 
+  /** The readings either side of a worst one, itself in the middle. */
+  round(what, index) {
+    if (!what.endsWith('goes')) return '';
+    const near = this.each[what].slice(Math.max(0, index - ROUND_IT), index + ROUND_IT + 1);
+    return `, frame by frame ${near.map((by) => by.toFixed(1)).join(' ')}`;
+  }
+
   lines(unit = 'cm') {
-    return [...this.said, ...Object.entries(this.found).map(([what, { by, at, frames }]) => (
-      `${what} ${by.toFixed(1)}${what.endsWith('turned') ? '°' : ` ${unit}`} at ${at} (${frames} frames)`))];
+    return [...this.said, ...Object.entries(this.found).map(([what, { by, at, index, frames }]) => (
+      `${what} ${by.toFixed(1)}${/(turned|degrees)$/.test(what) ? '°' : ` ${unit}`} at ${at} (${frames} frames)`
+        + this.round(what, index)))];
   }
 }
 
@@ -189,6 +212,20 @@ function offHook({ node, belt }) {
   const way = new Vec3(0, 1, 0).applyQuaternion(turn);
   const off = at.addScaledVector(way, belt.at).sub(placeOf(belt.ring).at);
   return { off: off.length() * 100, drawn: isDrawn(belt.ring) };
+}
+
+/** What motion `by` stands on the floor as he sits and he has let go of, and how high each is off it (m). */
+function stoodOnFloor(pieces, by) {
+  const posed = motionNamed(by)?.pieces ?? {};
+  const stood = [];
+  for (const { name, node, left, hand, points } of pieces) {
+    const world = points.map((point) => point.clone().applyMatrix4(node.matrixWorld));
+    const fist = placeOf(hand).at;
+    const onFloor = posed[name === 'shield' || (left && pieces.length > 1) ? 'offhand' : 'weapon']?.floor;
+    if (!onFloor || world.some((point) => point.distanceTo(fist) < IN_HAND)) continue;
+    stood.push({ name, height: Math.min(...world.map(({ y }) => y)) });
+  }
+  return stood;
 }
 
 /** The canary: a piece put off by a hand's length, or drawn where none is. */
@@ -262,9 +299,24 @@ async function play(holding, kind, words = '', stands = STANDS) {
   model.root.traverse((node) => { if (node.userData.wornOnStrap) strapped.push({ name: node.name, node }); });
   // (he turns what he holds in his fist as he idles: each moment of it, once he's settled)
   const stood = pieces.map(() => []);
+  const worst = new Worst();
+  const pair = holding.gear.weapon === 'Sword' && holding.gear.offWeapon === 'Sword';
+  const wrists = (when) => {
+    const drawn = measureBody(joints, { L: hands.L.vis, R: hands.R.vis });
+    for (const { name, by } of breaches(drawn, 1)) {
+      if (name.startsWith('wrist')) worst.see(`${name} past its range, degrees`, by, 1, when);
+    }
+  };
   for (let t = 0; t < stands; t += STEP) {
     frame();
+    if (pair) wrists(`idle ${t.toFixed(2)} s`);
     if (t > STANDS / 2) pieces.forEach(({ node, hand }, k) => stood[k].push(inHand(node, hand)));
+  }
+  // Both tips were already through the floor as he stepped up. On the first seated frame
+  // the lift put them back on the floor, throwing his elbows out by 16 cm.
+  if (pair) for (const { name, node, points } of pieces) {
+    const low = Math.min(...points.map((point) => point.clone().applyMatrix4(node.matrixWorld).y));
+    worst.see(`${name} into the floor at rest`, -low * 100, INTO.floor, 'idle');
   }
   const shape = bodyShape(joints, { L: hands.L.vis, R: hands.R.vis });
   const belt = beltShape(joints, hangs ? classId : '');
@@ -272,7 +324,7 @@ async function play(holding, kind, words = '', stands = STANDS) {
   if (!spot) return { name: `${holding.name} on the ${kind}`, wrong: ['no spot on it'], by: 'none' };
   hero.sitting.takeSeat(hero, spot);
   if (!Number.isFinite(spot.x + spot.z + spot.hip + spot.foot)) throw new Error(`the ${kind}'s spot is no place`);
-  const worst = new Worst(), last = new Map(), inSeat = [];
+  const last = new Map(), inSeat = [];
   const took = {};
   let by = hides ? UNSEEN : LAP, at = 'walking', since = 0, sat = 0, frames = 0;
   const inChair = hides ? new InChair(model, seat) : null, steps = [];
@@ -292,7 +344,8 @@ async function play(holding, kind, words = '', stands = STANDS) {
     }
     const carried = hides ? [] : pieces;
     const moving = [['hand L', hands.L.vis], ['hand R', hands.R.vis], ['elbow L', joints.elbowL],
-      ['elbow R', joints.elbowR], ['ankle L', joints.ankleL], ['ankle R', joints.ankleR], ...carried.map(({ name, node }) => [name, node])];
+      ['elbow R', joints.elbowR], ['ankle L', joints.ankleL], ['ankle R', joints.ankleR], ...carried.map(({ name,
+        node }) => [name, node])];
     for (const [name, node] of moving) {
       const now = placeOf(node), was = last.get(name);
       if (was && begun) {
@@ -304,8 +357,14 @@ async function play(holding, kind, words = '', stands = STANDS) {
       }
       last.set(name, now);
     }
-    for (const { name, node, points } of carried) {
+    const approaching = pair && at === 'walking' && !unseen;
+    if (approaching) wrists(when);
+    for (const { name, node, points } of approaching ? pieces : carried) {
       const ends = points.map((point) => point.clone().applyMatrix4(node.matrixWorld)), were = last.get(points);
+      if (approaching) {
+        const low = Math.min(...ends.map(({ y }) => y));
+        worst.see(`${name} into the floor on approach`, -low * 100, INTO.floor, when);
+      }
       if (were && at !== 'walking') {
         const most = Math.max(...ends.map((end, k) => end.distanceTo(were[k])));
         worst.see(`${name}'s far end goes`, most * 100, by === LAP ? JUMP.lapEndGoes : JUMP.endGoes, when);
@@ -367,6 +426,9 @@ async function play(holding, kind, words = '', stands = STANDS) {
   until('down', () => hero.sitting.phase === 'sat');
   until('sat', () => (sat += STEP) > SITS);
   missed = !!inChair && !inChair.caught();
+  for (const { name, height } of hides ? [] : stoodOnFloor(pieces, by)) {
+    worst.see(`${name} left off the floor`, height * 100, OFF_FLOOR, 'sat');
+  }
   hero.sitting.stand();
   // (hurried, as a key or a foe gets him up: what's flung then is flung only then)
   hero.sitting.hurries = true;
@@ -383,6 +445,7 @@ async function play(holding, kind, words = '', stands = STANDS) {
   const comesBack = hides ? new ComesBack([...pieces, ...strapped], hero.obj, worst) : null;
   for (let t = 0; t < STANDS; t += STEP) {
     frame();
+    if (pair) wrists(`standing again ${t.toFixed(2)} s`);
     comesBack?.read(t);
     pieces.forEach(({ node, hand }, k) => {
       const now = inHand(node, hand);

@@ -26,8 +26,27 @@ reach of a revive E raises him instead), he walks there at a walk, round what st
 - **A thigh raised high lifts his robe from afar** (`thighRaised` in `models/armor.ts`, `RAISED_HIGH`): the skirt's rows took the leg only once it was near, and a mage's thigh came 4 cm through his on every seat.
 - `legAngles` (`models/sit.ts`): a foot past the legs' reach hangs and swings, as over a ledge. The library's armchair had them so by a few centimetres, brushing the floor, and sliding 8 cm. A seat's `near` sets how far ahead of it his feet stand: keep them in reach.
 - **What leans goes by the seat's front as drawn** (`frontOf` in `sitMotions.ts`, rays down through the seat), at each height of the piece, and only as it nears the seat (`offItsPlace`). Taken for a round log half as thick as it's high, gear leaned 9 cm into the campfire's, which lies sunk in the ground; moved by it all the way down, an axe let down before a bed brought his forearm 11 cm into his chest. It comes at most 4 cm nearer than posed (`LEANS_BACK`), or his shoulder goes 27° past its range.
+- **What leans comes down to the floor, whatever the seat's height** (`floorPlace` in `sitMotion.ts`): the motions were posed by the
+  Homestead's bed, and by the castle's lower ones a staff and a wand hung in the air by as much (from the owner: "why lying down on
+  bed leaves a wand hanging in mid air"). A scepter and a wand (`isShortStaff`) go head down by `bed-one`, as a mace does.
+  `lab sitmotions` reads what's left off the floor, by every seat, for every weapon; its canary leaves them where posed.
 - **An armchair has motions of its own** (`chair-*`, `isArmchair`): what he leans goes against the fronts of its arms, held out before them until it's past. By the bed's motions an axe's handle went 7 cm through the arm on the way down and up.
 - **What he lays by follows the ground under each of its ends** (`clearOf` in `sitMotion.ts`), and what he has let go of is put back after his hand settles on his leg (`keptPlace.ts`, `putBack`): the hand it hangs from moves then, and dragged the bow 4 cm into the ground.
+- **The Warrior comes to his seat with both sword points clear** (`clearPoint` in `warrior.ts`). His knees still sink
+  after he stops. Lifting the pair only as the motion began threw an elbow out 16 cm in one frame. Each arm now turns
+  from its shoulder as the fist reaches the wrist's limit, and the pair swings outside his thighs as he sits.
+  `lab sitmotions --class warrior --only Sword+Sword --most "floor on approach,elbow R goes,ankle L goes"` follows
+  the points and wrists through the turn. While drawing a chess chair the Warrior staggers his feet (`chairStep`)
+  and eases a boot catching up (`LegEase`). Check both chesschair and homechair, where he starts further out.
+- **What's in his hand is eased off the ground, never held off it till it's clear** (`liftedOff`, `SHIES` in `sitMotion.ts`): his
+  two swords are longer than the axe and mace the pair's motion was posed with, so their tips would go into the ground as they
+  swing up from the bench and his hand is held 20 cm higher. Let go of as the tip came clear, it dropped 5 cm a frame and stopped
+  dead with his arm straight, his elbow going 7 to 11 cm in the last frame. The lift begins 10 cm over the ground now and goes
+  the same way (under 5 cm at every moment). `lab sitmotions --moments 6` finds such a jump, which one start may miss.
+- **A fire's flames are met last by the mouse** (`seatPointed` in `world/seats.ts`): they are drawn in a box of mostly air 2.6 m
+  tall, and from one side of the campfire the ray from above entered it before it reached the log behind, so the fire was what
+  was pointed at. The fire is Play together's and never sat by, so nothing was offered. `lab sit --round --seats bench`, its
+  `--canary` the flames solid again.
 - **The arm he drinks with is his drink's** (`leaveToDrink` in `sitMotion.ts`, told by his model as `puts.body(side)`): the motion laid both hands on his legs over it, and the tavern's mug stayed 74 cm from his lips. Run `lab tavern` for every hero after a change to a seat, a spot or a motion: `lab sit` drinks nothing.
 - **An elbow swung to ease a shoulder keeps to its side and turns at a rate** (`easeShoulder`, `SWINGS_BY`): searched afresh each frame, it jumped 38 cm from one side to the other.
 - **A hand held up to keep a piece out of the ground is let down over a few frames** (`holdUp` in `sitMotion.ts`, `LETS_DOWN`). His arm is nearly straight there, where a little of its reach is a lot of its bend: two swords taken up off the bench, a tip 6 cm in the ground had bent his elbow out by 11, and all of it went in the frame the tip came clear (`lab sitmotions`'s `log-pair`, `--moments 12 --most "elbow R goes"`).
@@ -35,3 +54,9 @@ reach of a revive E raises him instead), he walks there at a walk, round what st
 - **A piece is put on the ground over 24 frames** (`LANDING`): on a lower log all at once, a shield fell 10 cm in one.
 - **He sits further from a fire for what he carries** (`Player.sitsBack`): 0.8 m with a two-hander, whose blade reached the ring of stones, and 0.35 with one-handers, which he held into the flames as he got up.
 - **In a hurry he gets up 1.8 times as fast at most, no faster at any moment than flings what he carries** (`BakedMotion.hurry`, read off the studio by `hurryOf` in `tools/pose/bake.ts`: no piece's end past 10 cm a frame), **and a two-hander off the ground at 1.1** (`SIT.heaves`): at the whole hurry a sword went over his shoulder 20 cm a frame, and 10 kg at 11 m/s. It costs him 0.1 to 0.3 s.
+
+## Which objects offer a seat
+
+- `seats.ts`: what an idle hero sits on (`Biome.seats`: the forest's logs along their middles and its stones of a seat's height at their rims, the crypt's fallen columns and drums, the floor round the bonfires and braziers, facing them, `fireSeat`; the village's three logs round its campfire, drawn as one instanced mesh so the one pointed at is outlined alone; the campfire's own fire
+  is never sat on, its floor left to Play together at any distance (`fireLeftToItsObject` in `game/village.ts`,
+  #902), its logs seating him instead; the houses' furniture, `Room.seats` in `rooms.ts`: the tavern's stools (`stoolSeat`, a circle of its own none of the room's obstacles) and long benches (not its bar stools: at 0.72 m his feet reach the floor only with his legs near straight, as a man stood), the records' stool, the library's armchair (`chairSeat`: sat facing its way alone, `Seat.faces`, and come nearer its circle than `SEAT.near`, `Seat.near`, as that circle is round its arms and back; pointed at, outlined and sat in from beside it alone, `Seat.reach`, where every other seat is from 12 m, `SIT.reach`: from Kenneth, its "E Sit" showed from the rug 1.5 to 2 m off; `lab sit --reach`), never a chair the folk sit in; a broken prop is none; a partner sits on one, it's none, `seatTaken`), a seat's spot nearest a hero on his side of it (its top met from above as drawn) and where he stands to sit, clear of the other props and the wall; where a sat body is, which the biomes keep their plants off (`whereSat`: a plant left out still draws its random numbers, or every prop placed after it would move).

@@ -15,6 +15,7 @@
 // page closed meanwhile never sent it (from play, Kenneth's: "opened on PC at home, then closed. After on same account
 // opened on laptop, none was saved").
 import { CLASSES, CLASS_IDS } from '../data/classes/index';
+import { BETA_FEATURES, betaEntry } from '../core/betaFeatures';
 import { readCookie, writeCookie } from '../core/cookies';
 import * as api from './cloudApi';
 import {
@@ -38,6 +39,8 @@ const SHARED_ENTRIES: { name: string; cookie: boolean; none?: boolean }[] = [
   { name: 'last-stand.name.v1', cookie: false },
   { name: 'last-stand.colour.v1', cookie: false, none: true },
   { name: 'last-stand-volume', cookie: true },
+  // (tried on one device, there on every one: from the owner, "it will be saved for their account")
+  ...BETA_FEATURES.map((feature) => ({ name: betaEntry(feature), cookie: false })),
   ...CLASS_IDS.map((id) => ({ name: `last-stand.portrait.${id}.v1`, cookie: false, none: true })),
   // (slot 1's lists of what it has seen once, joined with the cloud's copy as they come down, never taken over by it:
   // a scene seen on any device is seen on every one, slotData.ts `SEEN_LISTS`)

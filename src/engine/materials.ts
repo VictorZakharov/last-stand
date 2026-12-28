@@ -196,7 +196,7 @@ export class Materials {
     p[10] = material.normalScale?.x ?? 1;
     // (what the game dissolves where it hides the hero: core/seeThrough.ts marks it)
     // (or what its look fades with: a flame over a brazier, a gate's membrane)
-    p[11] = this.seeKinds.kindOf((material.seeThrough as SeeThrough | undefined) ?? look?.fades);
+    p[11] = this.seeKinds.kindFor(material, look?.fades);
     const placed = map ?? material.alphaMap ?? material.normalMap ?? null;
     p[12] = placed ? placed.repeat.x : 1; p[13] = placed ? placed.repeat.y : 1;
     p[14] = placed ? placed.offset.x : 0; p[15] = placed ? placed.offset.y : 0;
@@ -416,7 +416,7 @@ export class Materials {
    */
   private stillPlain(material: AnyMaterial, entry: MaterialEntry): boolean {
     if (!TUNE.still || !entry.id || entry.version !== material.version || !entry.textures) return false;
-    if (entry.kind !== this.seeKinds.kindOf(material.seeThrough as SeeThrough | undefined)) return false;
+    if (entry.kind !== this.seeKinds.kindFor(material)) return false;
     let stamp = 0;
     for (const texture of entry.textures) stamp += mapStamp(texture);
     return stamp === entry.texturesAt;
@@ -459,7 +459,7 @@ export class Materials {
     for (let i = 0; i < 7; i++) stamp += mapStamp(textures[i]);
     entry.version = material.version;
     entry.texturesAt = stamp;
-    entry.kind = this.seeKinds.kindOf(material.seeThrough as SeeThrough | undefined);
+    entry.kind = this.seeKinds.kindFor(material);
   }
 
   /** The page's shaders' names by the ids the engine gave them (a breakdown's rows: perf/gpuParts.ts). */
