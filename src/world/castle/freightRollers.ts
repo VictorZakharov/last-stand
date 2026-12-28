@@ -6,6 +6,7 @@ import { cylinder } from '../../engine/api/shapes/index.ts';
 import { clamp } from '../../util';
 import { mergeRoom } from '../rooms';
 import { board, framed } from './joinery';
+import { pole } from './kit';
 import type { CastleMats } from './mats';
 import { atTail, easeIn } from './unload';
 
@@ -38,6 +39,7 @@ export function rollerWays(bed: Node, m: CastleMats, floor: number) {
   const stops = framed(bed, 0, 0, 0);
   const brake = framed(bed, 0, 0, 0);
   const upper = (pivot + low) / 2, lower = (pivot + high) / 2;
+  const pin = lower - high - 0.0008;
   for (const x of [-end.x, end.x]) {
     for (const edge of [x - 0.17, x + 0.17]) {
       // A long bearing strip on each side takes the ends of the rollers.
@@ -52,14 +54,22 @@ export function rollerWays(bed: Node, m: CastleMats, floor: number) {
         board(follower, 0.013, 0.048, 0.021, edge, -0.069, lower - z, m.iron);
       }
     }
-    // A lip behind each parcel keeps the basket in place if sent back.
-    board(follower, 0.294, 0.055, 0.014, x, -0.018, lower - high - 0.006, m.iron);
+    // The pivots sit between the last roller and the tail trim. The plates
+    // lie flat under the chest skids until the frame comes up.
+    pole(follower, new Vec3(x - 0.174, -0.009, pin), new Vec3(x + 0.174, -0.009, pin), 0.0042, m.iron);
     board(stops, 0.158, 0.078, 0.012, x, -0.008, -(back.z + 3.5 * pitch), m.iron);
   }
   board(brake, 0.151, 0.071, 0.012, -end.x, -0.01, -(back.z - 5.5 * pitch), m.iron);
   mergeRoom(frame);
   mergeRoom(follower);
   mergeRoom(stops);
+  const chock = (x: number, length: number, name: string) => {
+    const leaf = framed(follower, x, -0.009, pin);
+    board(leaf, 0.294, length, 0.007, 0, 0, 0, m.iron, { ease: 0.0005 }).name = name;
+    return leaf;
+  };
+  const cask = chock(end.x, 0.0693, 'cask stop');
+  const parcel = chock(-end.x, 0.055, 'parcel stop');
   const mat = new Mat4(), q = new Quat(), p = new Vec3(), size = new Vec3(1, 1, 1);
   let previous = NaN;
   return (time: number) => {
@@ -70,6 +80,10 @@ export function rollerWays(bed: Node, m: CastleMats, floor: number) {
     const raised = easeIn(at, 59.85, 61.5);
     follower.position.set(0, floor + raised * (up(lower) - floor), -lower);
     follower.rotation.x = -Math.atan(slope * raised);
+    // The cask bears on both hoops. The short plate tips further forward
+    // when the second brake releases the narrower bottle basket.
+    cask.rotation.x = -Math.PI / 2 * (1 - raised) + 0.745 * raised;
+    parcel.rotation.x = -Math.PI / 2 * (1 - raised) + 0.217 * raised + 0.168 * easeIn(at, 120, 121);
     stops.position.y = up(back.z + 3.5 * pitch) - 0.086 * easeIn(at, 61.5, 62);
     brake.position.y = up(back.z - 5.5 * pitch) - 0.082 * easeIn(at, 120, 121);
     const sack = atTail('sack', at), basket = atTail('basket', at);

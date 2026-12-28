@@ -17,6 +17,7 @@ import { groundHeight, setRelief } from '../../src/world/ground';
 import { freightGait } from './freightGait';
 import { rollerContact } from './freightRollers';
 import { rutCheck } from './freightRuts';
+import { endStops } from './freightStops';
 import { crossing, interruption } from './freightTraffic';
 import { shedYard } from './freightYard';
 
@@ -71,6 +72,7 @@ export async function freightCheck(hz = 30) {
   const traffic = await crossing(mats, obstacles);
   const { root, bed } = team;
   const rollers = rollerContact(bed);
+  const stops = endStops(bed, mats);
   const { donkey, driver } = root.userData.draft as { donkey: Donkey; driver: Body };
   const realYard = shedYard(mats, obstacles, driver, hz);
   const gait = freightGait(driver, donkey, hz);
@@ -101,6 +103,7 @@ export async function freightCheck(hz = 30) {
       realYard.step(t);
       gait.step(t, i === from * hz);
       rollers.step(t);
+      stops.step(t);
       ruts.step(i);
       if (t < 10 || t > 392) {
         const closed = t < 0.1 || t > 401.9;
@@ -188,6 +191,7 @@ export async function freightCheck(hz = 30) {
   realYard.report(measured, faults);
   gait.report(measured, faults);
   rollers.report(measured, faults);
+  stops.report(measured, faults);
   ruts.report(measured, faults);
   await interruption(mats, obstacles, team, hz, measured, faults);
   team.update(1 / hz, 402);
