@@ -1,7 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { callbacks } from '../page/callbacks.ts';
-import { threadTimes } from '../node/frameThreads.mjs';
+import { frameThreads, threadTimes } from '../node/frameThreads.mjs';
+
+test('a trace error fails the command without erasing the full callback report', async () => {
+  let detached = false;
+  const session = {
+    on() {}, once() {},
+    async send(name) { if (name === 'Tracing.end') throw new Error('trace interrupted'); },
+    async detach() { detached = true; },
+  };
+  const side = { page: { context: () => ({ newCDPSession: async () => session }) } };
+  const report = { text: 'all callback times', problems: ['1/25 at least 20 ms'] };
+  const result = await frameThreads(side, true, async () => report);
+  assert.equal(result.text, report.text);
+  assert.deepEqual(result.problems, ['1/25 at least 20 ms', 'Chrome frame trace failed: trace interrupted']);
+  assert.equal(detached, true);
+});
 
 test('Chrome step time excludes other threads and never uses wall time as a CPU estimate', () => {
   const marks = [

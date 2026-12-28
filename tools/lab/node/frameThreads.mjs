@@ -42,7 +42,7 @@ export async function frameThreads(side, enabled, run) {
       else if (event.name === 'RunTask' && event.dur > 1000) tasks.push(event);
     }
   });
-  let report;
+  let report, rows;
   try {
     await session.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: {
       includedCategories: ['blink.user_timing', 'toplevel'], recordMode: 'recordContinuously',
@@ -53,7 +53,9 @@ export async function frameThreads(side, enabled, run) {
     } finally {
       let timer;
       const complete = new Promise((resolve, reject) => {
-        timer = setTimeout(() => reject(new Error('Chrome frame trace did not finish')), 10000);
+        // The full Crypt walk can fill the 64 MiB buffer. Delivering it over CDP under
+        // contention took longer than 10 s even after the page returned its result.
+        timer = setTimeout(() => reject(new Error('Chrome frame trace did not finish')), 30000);
         session.once('Tracing.tracingComplete', resolve);
       });
       try {
@@ -62,10 +64,15 @@ export async function frameThreads(side, enabled, run) {
         clearTimeout(timer);
       }
     }
+    rows = threadTimes(marks, tasks);
+  } catch (error) {
+    if (!report) throw error;
+    // A bad trace still fails the command. Never discard the measured callbacks or
+    // the strict failures already returned by the page when the trace is lost.
+    return { ...report, problems: [...(report.problems ?? []), 'Chrome frame trace failed: ' + error.message] };
   } finally {
     await session.detach().catch(() => {});
   }
-  const rows = threadTimes(marks, tasks);
   const lines = rows.map(({ label, elapsed, cpu, bound }) => {
     const work = cpu !== null ? ms(cpu) : bound === undefined ? '?' : '<=' + ms(bound);
     return label + ' ' + ms(elapsed) + '/' + work;
