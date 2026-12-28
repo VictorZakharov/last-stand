@@ -314,7 +314,7 @@ export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report
     `  fields placed ahead of their draws: ${of('fieldKept')} instances kept of ${of('fieldCounted')} counted `
       + '(none: placed at every vertex)',
     `  the sun's shadow drawn in ${shadowFrames(read.get('shadowsKept')!)} frames timed, kept as it was in the rest`,
-    `  point lights left out of a ground cell they reach: ${leftOut} (a cell holds 16)`,
+    `  point lights left out of a ground cell they reach: ${leftOut} (one bit per frame light, up to 32)`,
     `  held: ${held.meshes} meshes, ${held.textures} maps, ${held.materials} materials, ${held.sets} instance sets; `
       + `handed over while timed: ${handedOver.meshes} meshes, ${handedOver.textures} maps, ${handedOver.materials} materials`,
     `  not drawn (a frame): ${skipped.join(', ') || 'nothing'}`,

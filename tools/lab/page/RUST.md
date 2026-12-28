@@ -23,6 +23,10 @@ in its alphabetical place, never at the end.
   rule (`covered by hallWest 11 of 11`): each house kind drawn as played is hidden in turn, and a block counts as
   that kind's where its cover left falls by 0.3. The marked picture said where, and the first guess at what
   stood there, from the slates' look, was a cottage's roof: it was the hall's west wall (#1518's finding).
+- `rustEngine.ts`: exercise all the street lamps and the scene's other lights together at midnight with
+  `lab rust --village --at=-4.75,-4.1 --turned 62 --hour 0 --zoom 0.45 --boot high --class mage --tune rust.lightCache=0`.
+  Bulwark's old 16-entry lists dropped four light assignments. The 32-bit grid must miss none. The normal
+  cached view alone missed none even before the fix.
 - `rustFlames.ts`, `rustStill.ts`: a check of the doorways' cull or the flames stands him in the hall turned to its
   door (`inHallLookingOut`, `lab village`'s stand): before its dais, his back to the door, the camera looks out of no
   doorway and into none, and from above no flame is in view, so both read nothing whatever the switch (405,428

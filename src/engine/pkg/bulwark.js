@@ -586,6 +586,16 @@ export class Engine {
         return ret;
     }
     /**
+     * A dedicated worker owns the surface and GPU. Input remains with the original page element.
+     * @param {OffscreenCanvas} canvas
+     * @param {boolean} hdr
+     * @returns {Promise<Engine>}
+     */
+    static create_offscreen(canvas, hdr) {
+        const ret = wasm.engine_create_offscreen(canvas, hdr);
+        return ret;
+    }
+    /**
      * A body running `program` on `nodes` (its rig's joints, the root first), each as `joints` has it (14 numbers:
      * place, angles, their order, quaternion, size), its parents in the rig (-1 the root's), its named joints in the
      * rig's `Named` order, its legs' lengths and whether it walks: its id, or why it can't run.
@@ -1456,6 +1466,24 @@ export class Engine {
         wasm.engine_overlay_rows(this.__wbg_ptr, ptr0, len0, val2, val3);
     }
     /**
+     * @param {Uint8Array | number[]} bytes
+     * @param {number} w
+     * @param {number} h
+     * @param {number} x
+     * @param {number} y
+     * @returns {boolean}
+     */
+    paint_pixels(bytes, w, h, x, y) {
+        const val2 = +w;
+        const val3 = +h;
+        const val4 = +x;
+        const val5 = +y;
+        const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.engine_paint_pixels(this.__wbg_ptr, ptr0, len0, val2, val3, val4, val5);
+        return ret !== 0;
+    }
+    /**
      * How many of pool `which`'s particles were alive a frame or two ago (the GPU's count).
      * @param {number} which
      * @returns {number}
@@ -1622,7 +1650,7 @@ export class Engine {
         return ret >>> 0;
     }
     /**
-     * Compile both temporal resolves before play, even on a level with no history.
+     * Compile the backend's temporal resolves before play, even on a level with no history.
      */
     prepare_temporal_aa() {
         wasm.engine_prepare_temporal_aa(this.__wbg_ptr);
@@ -1633,6 +1661,60 @@ export class Engine {
      */
     prepare_wind() {
         wasm.engine_prepare_wind(this.__wbg_ptr);
+    }
+    /**
+     * @param {Float32Array | number[]} packet
+     * @param {number} red
+     * @param {number} green
+     * @param {number} blue
+     */
+    present(packet, red, green, blue) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const val2 = +red;
+            const val3 = +green;
+            const val4 = +blue;
+            const ptr0 = passArrayF32ToWasm0(packet, wasm.__wbindgen_export);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.engine_present(retptr, this.__wbg_ptr, ptr0, len0, val2, val3, val4);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            if (r1) {
+                throw takeFromExternrefTable0(r0);
+            }
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * A shadow face has its own globals and records, which the next face overwrites.
+     * @param {number} layer
+     * @param {Float32Array | number[]} packet
+     */
+    present_face(layer, packet) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const val2 = +layer;
+            const ptr0 = passArrayF32ToWasm0(packet, wasm.__wbindgen_export);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.engine_present_face(retptr, this.__wbg_ptr, val2, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            if (r1) {
+                throw takeFromExternrefTable0(r0);
+            }
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * Panel rows were laid out on the page, where hits and scrolls are resolved.
+     * @param {Float32Array | number[]} rows
+     */
+    present_panels(rows) {
+        const ptr0 = passArrayF32ToWasm0(rows, wasm.__wbindgen_export);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.engine_present_panels(this.__wbg_ptr, ptr0, len0);
     }
     /**
      * A material's pipeline for a kind of mesh made ahead of its first draw.
@@ -1786,6 +1868,13 @@ export class Engine {
         }
     }
     /**
+     * Apply a live producer's id to the immediately following device allocation.
+     * @param {number} id
+     */
+    reserve_upload(id) {
+        wasm.engine_reserve_upload(this.__wbg_ptr, id);
+    }
+    /**
      * The canvas drawn onto at `width` by `height`, its own pixels: the grade scales the scene up to it, and the
      * outline, the labels and the panels are drawn at it (`resize_scene` is the scene's size).
      * @param {number} width
@@ -1813,6 +1902,14 @@ export class Engine {
      */
     resize_scene(width, height) {
         wasm.engine_resize_scene(this.__wbg_ptr, width, height);
+    }
+    /**
+     * Actual samples per pixel, including WebGL2's limit of one.
+     * @returns {number}
+     */
+    scene_samples() {
+        const ret = wasm.engine_scene_samples(this.__wbg_ptr);
+        return ret >>> 0;
     }
     /**
      * Whether the canvas is configured in extended range now (a harness's, and a profile's note).
@@ -2795,6 +2892,1005 @@ export class Engine {
 if (Symbol.dispose) Engine.prototype[Symbol.dispose] = Engine.prototype.free;
 
 /**
+ * A deadline shared by all producers of background work. Change the reserve only between
+ * frames. The admission test includes the last indivisible operation, even when several
+ * clients consume the same allowance. Never promise preemption of synchronous work.
+ */
+export class FrameBudget {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        FrameBudgetFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_framebudget_free(ptr, 0);
+    }
+    /**
+     * Times in ms. After several busy draws lend one small turn on a cheaper frame.
+     * If even the cheapest draw is too long, bounded progress is explicit and measurable.
+     * @param {number} start
+     * @param {number} now
+     * @param {number} target
+     * @param {number} reserve
+     * @param {number} preferred
+     * @param {number} wait
+     * @returns {number}
+     */
+    begin(start, now, target, reserve, preferred, wait) {
+        const ret = wasm.framebudget_begin(this.__wbg_ptr, start, now, target, reserve, preferred, wait);
+        return ret;
+    }
+    constructor() {
+        const ret = wasm.framebudget_create();
+        this.__wbg_ptr = ret;
+        FrameBudgetFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+    /**
+     * @returns {boolean}
+     */
+    forced() {
+        const ret = wasm.framebudget_forced(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * @param {number} now
+     * @returns {number}
+     */
+    left(now) {
+        const ret = wasm.framebudget_left(this.__wbg_ptr, now);
+        return ret;
+    }
+}
+if (Symbol.dispose) FrameBudget.prototype[Symbol.dispose] = FrameBudget.prototype.free;
+
+export class Front {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        FrontFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_front_free(ptr, 0);
+    }
+    /**
+     * A node under `parent` (`u32::MAX`: under nothing), for what moves (nodes.rs): its place, turn and size
+     * written by the page into `node_locals`, ten floats a node by its id, and whether it's shown into `node_shown`.
+     * @param {number} parent
+     * @returns {number}
+     */
+    add_node(parent) {
+        const ret = wasm.front_add_node(this.__wbg_ptr, parent);
+        return ret >>> 0;
+    }
+    /**
+     * A skin whose bones follow the nodes `joints`, each bound with its inverse in `inverses`, 16 floats a bone.
+     * @param {Uint32Array | number[]} joints
+     * @param {Float32Array | number[]} inverses
+     * @returns {number}
+     */
+    add_skin(joints, inverses) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArray32ToWasm0(joints, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArrayF32ToWasm0(inverses, wasm.__wbindgen_export);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 4, 4); }
+            throw e;
+        }
+        const ret = wasm.front_add_skin(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+        return ret >>> 0;
+    }
+    /**
+     * @param {number} floats
+     * @returns {number}
+     */
+    bones(floats) {
+        const ret = wasm.front_bones(this.__wbg_ptr, floats);
+        return ret >>> 0;
+    }
+    /**
+     * A body running `program` on `nodes` (its rig's joints, the root first), each as `joints` has it (14 numbers:
+     * place, angles, their order, quaternion, size), its parents in the rig (-1 the root's), its named joints in the
+     * rig's `Named` order, its legs' lengths and whether it walks: its id, or why it can't run.
+     * @param {number} program
+     * @param {Uint32Array | number[]} nodes
+     * @param {Int32Array | number[]} parents
+     * @param {Uint32Array | number[]} named
+     * @param {number} thigh
+     * @param {number} shin
+     * @param {boolean} walks
+     * @param {Float64Array | number[]} joints
+     * @returns {number}
+     */
+    crowd_add(program, nodes, parents, named, thigh, shin, walks, joints) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const val5 = +program;
+            const val6 = +thigh;
+            const val7 = +shin;
+            const val8 = +walks;
+            let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
+            try {
+                ptr0 = passArray32ToWasm0(nodes, wasm.__wbindgen_export);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = passArray32ToWasm0(parents, wasm.__wbindgen_export);
+                len1 = WASM_VECTOR_LEN;
+                ptr2 = passArray32ToWasm0(named, wasm.__wbindgen_export);
+                len2 = WASM_VECTOR_LEN;
+                ptr3 = passArrayF64ToWasm0(joints, wasm.__wbindgen_export);
+                len3 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr3) { wasm.__wbindgen_export3(ptr3, len3 * 8, 8); }
+                if (ptr2) { wasm.__wbindgen_export3(ptr2, len2 * 4, 4); }
+                if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+                if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 4, 4); }
+                throw e;
+            }
+            wasm.front_crowd_add(retptr, this.__wbg_ptr, val5, ptr0, len0, ptr1, len1, ptr2, len2, val6, val7, val8, ptr3, len3);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+            if (r2) {
+                throw takeFromExternrefTable0(r1);
+            }
+            return r0 >>> 0;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * A body the crowd draws itself as `form`, on no nodes: a rig of `parents.len()` joints, the rest as
+     * `crowd_add`'s. Its id, or why it can't run.
+     * @param {number} program
+     * @param {number} form
+     * @param {Int32Array | number[]} parents
+     * @param {Uint32Array | number[]} named
+     * @param {number} thigh
+     * @param {number} shin
+     * @param {boolean} walks
+     * @param {Float64Array | number[]} joints
+     * @returns {number}
+     */
+    crowd_add_drawn(program, form, parents, named, thigh, shin, walks, joints) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const val4 = +program;
+            const val5 = +form;
+            const val6 = +thigh;
+            const val7 = +shin;
+            const val8 = +walks;
+            let ptr0, len0, ptr1, len1, ptr2, len2;
+            try {
+                ptr0 = passArray32ToWasm0(parents, wasm.__wbindgen_export);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = passArray32ToWasm0(named, wasm.__wbindgen_export);
+                len1 = WASM_VECTOR_LEN;
+                ptr2 = passArrayF64ToWasm0(joints, wasm.__wbindgen_export);
+                len2 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr2) { wasm.__wbindgen_export3(ptr2, len2 * 8, 8); }
+                if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+                if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 4, 4); }
+                throw e;
+            }
+            wasm.front_crowd_add_drawn(retptr, this.__wbg_ptr, val4, val5, ptr0, len0, ptr1, len1, val6, val7, val8, ptr2, len2);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+            if (r2) {
+                throw takeFromExternrefTable0(r1);
+            }
+            return r0 >>> 0;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * A crowd begun again, empty, each body reading `inputs` inputs and writing `outputs` outputs.
+     * @param {number} inputs
+     * @param {number} outputs
+     */
+    crowd_begin(inputs, outputs) {
+        wasm.front_crowd_begin(this.__wbg_ptr, inputs, outputs);
+    }
+    /**
+     * How fast a body's legs step against its cycle (1 with no legs).
+     * @param {number} body
+     * @returns {number}
+     */
+    crowd_cadence(body) {
+        const ret = wasm.front_crowd_cadence(this.__wbg_ptr, body);
+        return ret;
+    }
+    /**
+     * What the last frame drew of the crowd's own bodies: their records, their bones' floats, and how many bodies
+     * were out of view.
+     * @returns {Float32Array}
+     */
+    crowd_drawn() {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.front_crowd_drawn(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var v1 = getArrayF32FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export3(r0, r1 * 4, 4);
+            return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * A body let go.
+     * @param {number} body
+     */
+    crowd_drop(body) {
+        wasm.front_crowd_drop(this.__wbg_ptr, body);
+    }
+    /**
+     * Where the page writes each body's flags, a byte a body (1 posed this frame, 2 its legs on). Adding a body may
+     * move it.
+     * @returns {number}
+     */
+    crowd_flags() {
+        const ret = wasm.front_crowd_flags(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * A form of drawn bodies reaching `reach` from their roots, its skinned pieces on `joints`' bones (each a joint
+     * of the rig), bound with `inverses` (16 floats a bone): its id.
+     * @param {number} reach
+     * @param {Uint32Array | number[]} joints
+     * @param {Float32Array | number[]} inverses
+     * @returns {number}
+     */
+    crowd_form(reach, joints, inverses) {
+        const val3 = +reach;
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArray32ToWasm0(joints, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArrayF32ToWasm0(inverses, wasm.__wbindgen_export);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 4, 4); }
+            throw e;
+        }
+        const ret = wasm.front_crowd_form(this.__wbg_ptr, val3, ptr0, len0, ptr1, len1);
+        return ret >>> 0;
+    }
+    /**
+     * A form cut to its first `pieces` pieces.
+     * @param {number} form
+     * @param {number} pieces
+     */
+    crowd_form_cut(form, pieces) {
+        wasm.front_crowd_form_cut(this.__wbg_ptr, form, pieces);
+    }
+    /**
+     * Piece `at` of a form set (one past its last: added): its record as the page writes one, its record from afar
+     * (empty: none), the joint it's placed by (below 0: on the form's bones), its matrix after it (16 floats), and
+     * the output its glow follows (below 0: none) with the value its light was made with. False where it can't be.
+     * @param {number} form
+     * @param {number} at
+     * @param {Float32Array | number[]} record
+     * @param {Float32Array | number[]} far
+     * @param {number} joint
+     * @param {Float32Array | number[]} offset
+     * @param {number} glow
+     * @param {number} made
+     * @returns {boolean}
+     */
+    crowd_form_piece(form, at, record, far, joint, offset, glow, made) {
+        const val4 = +form;
+        const val5 = +at;
+        const val6 = +joint;
+        const val7 = +glow;
+        const val8 = +made;
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passArrayF32ToWasm0(record, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArrayF32ToWasm0(far, wasm.__wbindgen_export);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passArrayF32ToWasm0(offset, wasm.__wbindgen_export);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_export3(ptr2, len2 * 4, 4); }
+            if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 4, 4); }
+            throw e;
+        }
+        const ret = wasm.front_crowd_form_piece(this.__wbg_ptr, val4, val5, ptr0, len0, ptr1, len1, val6, ptr2, len2, val7, val8);
+        return ret !== 0;
+    }
+    /**
+     * Where the page writes each body's inputs, the crowd's count a body by its id. Adding a body may move it.
+     * @returns {number}
+     */
+    crowd_inputs() {
+        const ret = wasm.front_crowd_inputs(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * A drawn body's joint in the world as it's posed now, 16 numbers column by column (empty: no such joint).
+     * @param {number} body
+     * @param {number} joint
+     * @returns {Float64Array}
+     */
+    crowd_joint_world(body, joint) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.front_crowd_joint_world(retptr, this.__wbg_ptr, body, joint);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var v1 = getArrayF64FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export3(r0, r1 * 8, 8);
+            return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * A drawn body's joints as it's posed now, ten floats a joint in its rig's order (the root's its row): where
+     * they are, until the next ask. How many joints (0: no such body) is `crowd_joints_read`.
+     * @param {number} body
+     * @returns {number}
+     */
+    crowd_joints_of(body) {
+        const ret = wasm.front_crowd_joints_of(this.__wbg_ptr, body);
+        return ret >>> 0;
+    }
+    /**
+     * How many floats the last `crowd_joints_of` gave.
+     * @returns {number}
+     */
+    crowd_joints_read() {
+        const ret = wasm.front_crowd_joints_read(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * Whether a body's walk cycle may set off now: none while its legs walk, or with no legs (`crowd_set_off` would
+     * give its phase back as it is).
+     * @param {number} body
+     * @returns {boolean}
+     */
+    crowd_may_set_off(body) {
+        const ret = wasm.front_crowd_may_set_off(this.__wbg_ptr, body);
+        return ret !== 0;
+    }
+    /**
+     * A body on nodes taken off them and drawn by the crowd as `form` again. False where it can't be.
+     * @param {number} body
+     * @param {number} form
+     * @returns {boolean}
+     */
+    crowd_off_nodes(body, form) {
+        const ret = wasm.front_crowd_off_nodes(this.__wbg_ptr, body, form);
+        return ret !== 0;
+    }
+    /**
+     * A drawn body put onto `nodes` (one a joint, in its rig's order), its pose's state kept: posed onto them and
+     * drawn by them from now on. False where it can't be.
+     * @param {number} body
+     * @param {Uint32Array | number[]} nodes
+     * @returns {boolean}
+     */
+    crowd_onto_nodes(body, nodes) {
+        const val2 = +body;
+        const ptr0 = passArray32ToWasm0(nodes, wasm.__wbindgen_export);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.front_crowd_onto_nodes(this.__wbg_ptr, val2, ptr0, len0);
+        return ret !== 0;
+    }
+    /**
+     * Where each body's outputs are, as its last pose wrote them. Adding a body may move it.
+     * @returns {number}
+     */
+    crowd_outputs() {
+        const ret = wasm.front_crowd_outputs(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * Where the page writes each drawn body's own numbers (`plan::OWN_FLOATS` a body by its id), handed to its
+     * every record. Adding a body may move it.
+     * @returns {number}
+     */
+    crowd_own() {
+        const ret = wasm.front_crowd_own(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * A pose program from its numbers (three an instruction), checked: its id, or why it's refused.
+     * @param {Float64Array | number[]} numbers
+     * @returns {number}
+     */
+    crowd_program(numbers) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const ptr0 = passArrayF64ToWasm0(numbers, wasm.__wbindgen_export);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.front_crowd_program(retptr, this.__wbg_ptr, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+            if (r2) {
+                throw takeFromExternrefTable0(r1);
+            }
+            return r0 >>> 0;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * Where the page writes each drawn body's root in the world, ten floats a body by its id (its place, its turn
+     * as a quaternion, its size). Adding a body may move it.
+     * @returns {number}
+     */
+    crowd_roots() {
+        const ret = wasm.front_crowd_roots(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * A body's walk cycle setting off from standing, its root at `root_world` (16 numbers): the phase it starts at.
+     * @param {number} body
+     * @param {number} phase
+     * @param {Float64Array | number[]} root_world
+     * @returns {number}
+     */
+    crowd_set_off(body, phase, root_world) {
+        const val2 = +body;
+        const val3 = +phase;
+        const ptr0 = passArrayF64ToWasm0(root_world, wasm.__wbindgen_export);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.front_crowd_set_off(this.__wbg_ptr, val2, val3, ptr0, len0);
+        return ret;
+    }
+    /**
+     * A drawn body's walk cycle setting off from standing, its root where its row has it: the phase it starts at.
+     * @param {number} body
+     * @param {number} phase
+     * @returns {number}
+     */
+    crowd_set_off_drawn(body, phase) {
+        const ret = wasm.front_crowd_set_off_drawn(this.__wbg_ptr, body, phase);
+        return ret;
+    }
+    /**
+     * A body's feet's shapes (sole, toe, heel, the left then the right).
+     * @param {number} body
+     * @param {Float64Array | number[]} numbers
+     */
+    crowd_shape(body, numbers) {
+        const val2 = +body;
+        const ptr0 = passArrayF64ToWasm0(numbers, wasm.__wbindgen_export);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.front_crowd_shape(this.__wbg_ptr, val2, ptr0, len0);
+    }
+    /**
+     * Where the page writes each drawn body's shown byte (1 drawn, 2 its casters too, 4 from afar). Adding a body
+     * may move it.
+     * @returns {number}
+     */
+    crowd_shown() {
+        const ret = wasm.front_crowd_shown(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * A record drawn on a node every frame it's seen: `record` as the page writes one, its matrix the node's after
+     * `offset` (16 floats) where `placed`, else `offset` alone; on `skin`'s bones (`u32::MAX`: none); culled by a
+     * sphere `reach` round the node (0: not here).
+     * @param {number} node
+     * @param {Float32Array | number[]} record
+     * @param {Float32Array | number[]} offset
+     * @param {boolean} placed
+     * @param {number} skin
+     * @param {number} reach
+     * @returns {number}
+     */
+    draw_on_node(node, record, offset, placed, skin, reach) {
+        const val3 = +node;
+        const val4 = +placed;
+        const val5 = +skin;
+        const val6 = +reach;
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArrayF32ToWasm0(record, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArrayF32ToWasm0(offset, wasm.__wbindgen_export);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 4, 4); }
+            throw e;
+        }
+        const ret = wasm.front_draw_on_node(this.__wbg_ptr, val3, ptr0, len0, ptr1, len1, val4, val5, val6);
+        return ret >>> 0;
+    }
+    /**
+     * A node let go.
+     * @param {number} id
+     */
+    drop_node(id) {
+        wasm.front_drop_node(this.__wbg_ptr, id);
+    }
+    /**
+     * A record drawn on a node let go.
+     * @param {number} id
+     */
+    drop_node_drawn(id) {
+        wasm.front_drop_node_drawn(this.__wbg_ptr, id);
+    }
+    /**
+     * A skin let go.
+     * @param {number} id
+     */
+    drop_skin(id) {
+        wasm.front_drop_skin(this.__wbg_ptr, id);
+    }
+    /**
+     * @returns {number}
+     */
+    global_width() {
+        const ret = wasm.front_global_width(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {number}
+     */
+    globals() {
+        const ret = wasm.front_globals(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @param {HTMLCanvasElement} canvas
+     */
+    constructor(canvas) {
+        const ret = wasm.front_new(canvas);
+        this.__wbg_ptr = ret;
+        FrontFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+    /**
+     * Where the page writes each record drawn on a node's glow (`plan::GLOW`: its light times one and this), a float
+     * a record by its id. Drawing a record may move it.
+     * @returns {number}
+     */
+    node_drawn_glows() {
+        const ret = wasm.front_node_drawn_glows(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * Where the page writes the nodes' numbers, ten floats a node by its id. Adding a node may move it.
+     * @returns {number}
+     */
+    node_locals() {
+        const ret = wasm.front_node_locals(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * Where every node's matrix under its parent is, 16 floats a node by its id, as last placed.
+     * @returns {number}
+     */
+    node_matrices() {
+        const ret = wasm.front_node_matrices(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * Where the page writes each node's own numbers, 8 floats a node by its id, handed to every record drawn on it
+     * (`plan::OWN`). Adding a node may move it.
+     * @returns {number}
+     */
+    node_own() {
+        const ret = wasm.front_node_own(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * Where the page writes whether each node is shown, a byte a node by its id. Adding a node may move it.
+     * @returns {number}
+     */
+    node_shown() {
+        const ret = wasm.front_node_shown(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * Where every node's matrix is, 16 floats a node by its id, as last placed. Adding a node may move it.
+     * @returns {number}
+     */
+    node_worlds() {
+        const ret = wasm.front_node_worlds(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * What the last frame drew of the nodes: their records, their bones' floats, how many were out of view, and
+     * how many nodes are held.
+     * @returns {Float32Array}
+     */
+    nodes_drawn() {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.front_nodes_drawn(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var v1 = getArrayF32FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export3(r0, r1 * 4, 4);
+            return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * @param {number} node
+     * @param {number} style
+     */
+    outline_node(node, style) {
+        wasm.front_outline_node(this.__wbg_ptr, node, style);
+    }
+    /**
+     * Every node's matrix made now, ahead of the frame, for the page to read back (`node_worlds`).
+     */
+    place_nodes() {
+        wasm.front_place_nodes(this.__wbg_ptr);
+    }
+    /**
+     * Every flagged body posed onto its nodes, from its root as the page wrote it: how many were posed.
+     * @returns {number}
+     */
+    pose_crowd() {
+        const ret = wasm.front_pose_crowd(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @param {number} records
+     * @param {number} floats
+     * @param {boolean} hidden
+     * @returns {number}
+     */
+    prepare(records, floats, hidden) {
+        const ret = wasm.front_prepare(this.__wbg_ptr, records, floats, hidden);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {number}
+     */
+    prepared_len() {
+        const ret = wasm.front_prepared_len(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {number}
+     */
+    record_width() {
+        const ret = wasm.front_record_width(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @param {number} count
+     * @returns {number}
+     */
+    records(count) {
+        const ret = wasm.front_records(this.__wbg_ptr, count);
+        return ret >>> 0;
+    }
+    /**
+     * A record drawn on a node given other flags.
+     * @param {number} id
+     * @param {number} flags
+     */
+    set_node_drawn_flags(id, flags) {
+        wasm.front_set_node_drawn_flags(this.__wbg_ptr, id, flags);
+    }
+    /**
+     * A node moved under another.
+     * @param {number} id
+     * @param {number} parent
+     */
+    set_node_parent(id, parent) {
+        wasm.front_set_node_parent(this.__wbg_ptr, id, parent);
+    }
+    /**
+     * @returns {Float32Array | undefined}
+     */
+    take_panels() {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.front_take_panels(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            let v1;
+            if (r0 !== 0) {
+                v1 = getArrayF32FromWasm0(r0, r1).slice();
+                wasm.__wbindgen_export3(r0, r1 * 4, 4);
+            }
+            return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * A panel's picture `width` by `height` of the UI's pixels (a negative width: none).
+     * @param {number} id
+     * @param {number} width
+     * @param {number} height
+     */
+    ui_content(id, width, height) {
+        wasm.front_ui_content(this.__wbg_ptr, id, width, height);
+    }
+    /**
+     * The cursor the panels ask for at `x`, `y` (the UI's pixels): a split's handle's (1 up and down, 2 left and
+     * right), or none (0).
+     * @param {number} x
+     * @param {number} y
+     * @returns {number}
+     */
+    ui_cursor(x, y) {
+        const ret = wasm.front_ui_cursor(this.__wbg_ptr, x, y);
+        return ret >>> 0;
+    }
+    /**
+     * Faults planted for a harness's canary (`ui/scroll.rs`'s `Faults`; 0: none).
+     * @param {number} faults
+     */
+    ui_faults(faults) {
+        wasm.front_ui_faults(this.__wbg_ptr, faults);
+    }
+    /**
+     * Whether the last finger's press dragged a scroller: its lift presses nothing.
+     * @returns {boolean}
+     */
+    ui_finger_dragged() {
+        const ret = wasm.front_ui_finger_dragged(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * The handle of the split being dragged, or -1.
+     * @returns {number}
+     */
+    ui_held_handle() {
+        const ret = wasm.front_ui_held_handle(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * The topmost panel that takes the pointer at `x`, `y` (the UI's pixels), or -1.
+     * @param {number} x
+     * @param {number} y
+     * @returns {number}
+     */
+    ui_hit(x, y) {
+        const ret = wasm.front_ui_hit(this.__wbg_ptr, x, y);
+        return ret;
+    }
+    /**
+     * What a press holds: a thumb or a handle (1), a finger scrolling (2), or nothing (0).
+     * @returns {number}
+     */
+    ui_holding() {
+        const ret = wasm.front_ui_holding(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * A page's event told to the panels: the browser's own pointer events (down, move, up, cancel), the wheel, the
+     * mouse leaving the page and the window's blur, each as the page captures it, before its own handlers. A bar's
+     * press, a handle's drag and the wheel over a scroller are the engine's (taken: no handler of the page's hears
+     * them, `taken::TAKEN`); a finger's drag on a scroller says so (`taken::FINGER_DRAGGED`).
+     * @param {Event} event
+     * @returns {number}
+     */
+    ui_input(event) {
+        const ret = wasm.front_ui_input(this.__wbg_ptr, event);
+        return ret >>> 0;
+    }
+    /**
+     * A panel made with the page's id `id` inside `parent` (-1: the screen), before its child `before` (-1: at
+     * its end), laid out by `style` (`ui/style.rs`'s numbers) and painted by `look` (`ui/look.rs`'s).
+     * @param {number} id
+     * @param {number} parent
+     * @param {number} before
+     * @param {Float32Array | number[]} style
+     * @param {Float32Array | number[]} look
+     */
+    ui_make(id, parent, before, style, look) {
+        const val3 = +id;
+        const val4 = +parent;
+        const val5 = +before;
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArrayF32ToWasm0(style, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArrayF32ToWasm0(look, wasm.__wbindgen_export);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 4, 4); }
+            throw e;
+        }
+        wasm.front_ui_make(this.__wbg_ptr, val3, val4, val5, ptr0, len0, ptr1, len1);
+    }
+    /**
+     * A panel moved before its sibling `before` (under 0: to its parent's end).
+     * @param {number} id
+     * @param {number} before
+     */
+    ui_move(id, before) {
+        wasm.front_ui_move(this.__wbg_ptr, id, before);
+    }
+    /**
+     * A panel's box as last laid out (x, y, width, height in the UI's pixels); empty if it isn't shown.
+     * @param {number} id
+     * @returns {Float32Array}
+     */
+    ui_rect(id) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.front_ui_rect(retptr, this.__wbg_ptr, id);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var v1 = getArrayF32FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export3(r0, r1 * 4, 4);
+            return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * @param {number} id
+     * @param {Float32Array | number[]} look
+     */
+    ui_relook(id, look) {
+        const val2 = +id;
+        const ptr0 = passArrayF32ToWasm0(look, wasm.__wbindgen_export);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.front_ui_relook(this.__wbg_ptr, val2, ptr0, len0);
+    }
+    /**
+     * A panel taken away, with all inside it.
+     * @param {number} id
+     */
+    ui_remove(id) {
+        wasm.front_ui_remove(this.__wbg_ptr, id);
+    }
+    /**
+     * @param {number} id
+     * @param {Float32Array | number[]} style
+     */
+    ui_restyle(id, style) {
+        const val2 = +id;
+        const ptr0 = passArrayF32ToWasm0(style, wasm.__wbindgen_export);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.front_ui_restyle(this.__wbg_ptr, val2, ptr0, len0);
+    }
+    /**
+     * How many rows the panels' pass draws.
+     * @returns {number}
+     */
+    ui_rows() {
+        const ret = wasm.front_ui_rows(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * The panels' screen: `width` by `height` of the UI's pixels, `scale` of the screen's pixels each.
+     * @param {number} width
+     * @param {number} height
+     * @param {number} scale
+     */
+    ui_screen(width, height, scale) {
+        wasm.front_ui_screen(this.__wbg_ptr, width, height, scale);
+    }
+    /**
+     * A scroller's bar as last painted, for a harness: its track's left, top, width and height, its thumb's top and
+     * length (the UI's pixels), whether it shows and is lit; empty where it has none.
+     * @param {number} id
+     * @returns {Float32Array}
+     */
+    ui_scroll_bar(id) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.front_ui_scroll_bar(retptr, this.__wbg_ptr, id);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var v1 = getArrayF32FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export3(r0, r1 * 4, 4);
+            return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * A scroller scrolled to `to` (the UI's pixels), held within its room as last laid out, gliding there where
+     * `glides`, its look does and the player didn't ask for reduced motion.
+     * @param {number} id
+     * @param {number} to
+     * @param {boolean} glides
+     */
+    ui_scroll_to(id, to, glides) {
+        wasm.front_ui_scroll_to(this.__wbg_ptr, id, to, glides);
+    }
+    /**
+     * How far a scroller stands scrolled, where its glide is going and how far it can scroll (the UI's pixels);
+     * empty where it's none.
+     * @param {number} id
+     * @returns {Float32Array}
+     */
+    ui_scrolled(id) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.front_ui_scrolled(retptr, this.__wbg_ptr, id);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var v1 = getArrayF32FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export3(r0, r1 * 4, 4);
+            return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * The panes `first` and `second` sharing their room by the handle `handle`, one over the other (`across`: side
+     * by side), each keeping `least_first` and `least_second` of it (the UI's pixels), the first `share` of both as
+     * it's first made.
+     * @param {number} handle
+     * @param {number} first
+     * @param {number} second
+     * @param {boolean} across
+     * @param {number} least_first
+     * @param {number} least_second
+     * @param {number} share
+     */
+    ui_split(handle, first, second, across, least_first, least_second, share) {
+        wasm.front_ui_split(this.__wbg_ptr, handle, first, second, across, least_first, least_second, share);
+    }
+    /**
+     * A split's share moved by `by` (a key's step), each pane keeping its least.
+     * @param {number} handle
+     * @param {number} by
+     */
+    ui_split_by(handle, by) {
+        wasm.front_ui_split_by(this.__wbg_ptr, handle, by);
+    }
+    /**
+     * A split's share (-1: none is made).
+     * @param {number} handle
+     * @returns {number}
+     */
+    ui_split_share(handle) {
+        const ret = wasm.front_ui_split_share(this.__wbg_ptr, handle);
+        return ret;
+    }
+    /**
+     * Whether a scroller moved or a bar showed, hid or lit since last asked: the page's frame is drawn again.
+     * @returns {boolean}
+     */
+    ui_take_changed() {
+        const ret = wasm.front_ui_take_changed(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * The split by `handle` taken away, its panes' own styles given back.
+     * @param {number} handle
+     */
+    ui_unsplit(handle) {
+        wasm.front_ui_unsplit(this.__wbg_ptr, handle);
+    }
+    /**
+     * The panels' glides stepped and the panels laid out now, if anything changed (the frame does it too): so a box
+     * is read as it will be drawn.
+     */
+    ui_update() {
+        wasm.front_ui_update(this.__wbg_ptr);
+    }
+}
+if (Symbol.dispose) Front.prototype[Symbol.dispose] = Front.prototype.free;
+
+/**
  * One body's leg IK and its rig.
  */
 export class Legs {
@@ -3055,6 +4151,274 @@ export class SightLines {
     }
 }
 if (Symbol.dispose) SightLines.prototype[Symbol.dispose] = SightLines.prototype.free;
+
+export class SkinBatch {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        SkinBatchFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_skinbatch_free(ptr, 0);
+    }
+    /**
+     * Transform is a 4x4 placement, 3x3 inverse transpose, uv scale/offset, optional rgb multiplier.
+     * A nonnegative joint binds a rigid part. Otherwise remap the four influences per vertex.
+     * @param {Float64Array | number[]} transform
+     * @param {number} joint
+     * @param {Int32Array | number[]} map
+     * @param {Float32Array | number[]} p
+     * @param {Float32Array | number[]} n
+     * @param {Float32Array | number[]} uv
+     * @param {Float32Array | number[]} color
+     * @param {Uint16Array | number[]} joints
+     * @param {Float32Array | number[]} weights
+     * @returns {boolean}
+     */
+    append(transform, joint, map, p, n, uv, color, joints, weights) {
+        const val9 = +joint;
+        let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, ptr7, len7;
+        try {
+            ptr0 = passArrayF64ToWasm0(transform, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArray32ToWasm0(map, wasm.__wbindgen_export);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passArrayF32ToWasm0(p, wasm.__wbindgen_export);
+            len2 = WASM_VECTOR_LEN;
+            ptr3 = passArrayF32ToWasm0(n, wasm.__wbindgen_export);
+            len3 = WASM_VECTOR_LEN;
+            ptr4 = passArrayF32ToWasm0(uv, wasm.__wbindgen_export);
+            len4 = WASM_VECTOR_LEN;
+            ptr5 = passArrayF32ToWasm0(color, wasm.__wbindgen_export);
+            len5 = WASM_VECTOR_LEN;
+            ptr6 = passArray16ToWasm0(joints, wasm.__wbindgen_export);
+            len6 = WASM_VECTOR_LEN;
+            ptr7 = passArrayF32ToWasm0(weights, wasm.__wbindgen_export);
+            len7 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr7) { wasm.__wbindgen_export3(ptr7, len7 * 4, 4); }
+            if (ptr6) { wasm.__wbindgen_export3(ptr6, len6 * 2, 2); }
+            if (ptr5) { wasm.__wbindgen_export3(ptr5, len5 * 4, 4); }
+            if (ptr4) { wasm.__wbindgen_export3(ptr4, len4 * 4, 4); }
+            if (ptr3) { wasm.__wbindgen_export3(ptr3, len3 * 4, 4); }
+            if (ptr2) { wasm.__wbindgen_export3(ptr2, len2 * 4, 4); }
+            if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 8, 8); }
+            throw e;
+        }
+        const ret = wasm.skinbatch_append(this.__wbg_ptr, ptr0, len0, val9, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, ptr7, len7);
+        return ret !== 0;
+    }
+    /**
+     * Same centre as the axis-aligned box of the stored f32 vertices. Measure the
+     * farthest vertex in f64 before returning the streams to their owner.
+     * @returns {Float64Array}
+     */
+    bounds() {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.skinbatch_bounds(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var v1 = getArrayF64FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export3(r0, r1 * 8, 8);
+            return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * @returns {Float32Array}
+     */
+    colors() {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.skinbatch_colors(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var v1 = getArrayF32FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export3(r0, r1 * 4, 4);
+            return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * @param {number} count
+     * @param {number} channels
+     */
+    constructor(count, channels) {
+        const ret = wasm.skinbatch_create(count, channels);
+        this.__wbg_ptr = ret;
+        SkinBatchFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+    /**
+     * @returns {Uint16Array}
+     */
+    indices() {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.skinbatch_indices(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var v1 = getArrayU16FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export3(r0, r1 * 2, 2);
+            return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * @returns {Float32Array}
+     */
+    normals() {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.skinbatch_normals(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var v1 = getArrayF32FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export3(r0, r1 * 4, 4);
+            return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * @returns {Float32Array}
+     */
+    positions() {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.skinbatch_positions(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var v1 = getArrayF32FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export3(r0, r1 * 4, 4);
+            return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * @returns {Float32Array}
+     */
+    uvs() {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.skinbatch_uvs(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var v1 = getArrayF32FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export3(r0, r1 * 4, 4);
+            return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * @returns {Float32Array}
+     */
+    weights() {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.skinbatch_weights(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var v1 = getArrayF32FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export3(r0, r1 * 4, 4);
+            return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+}
+if (Symbol.dispose) SkinBatch.prototype[Symbol.dispose] = SkinBatch.prototype.free;
+
+/**
+ * An entire pose in one pass. Reuse the inverse bind transforms for every frame of a clip.
+ */
+export class SkinPose {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        SkinPoseFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_skinpose_free(ptr, 0);
+    }
+    /**
+     * @param {Float64Array | number[]} inverses
+     */
+    constructor(inverses) {
+        const ptr0 = passArrayF64ToWasm0(inverses, wasm.__wbindgen_export);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.skinpose_create(ptr0, len0);
+        this.__wbg_ptr = ret;
+        SkinPoseFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+    /**
+     * Return the palette in place, eight f32 per joint (real quaternion, dual quaternion).
+     * @returns {number}
+     */
+    evaluate() {
+        const ret = wasm.skinpose_evaluate(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * Evaluate each ancestor once, including non-joint nodes, in the source's f64 order.
+     * @returns {number}
+     */
+    evaluate_locals() {
+        const ret = wasm.skinpose_evaluate_locals(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * Node zero is the supplied root. Intermediates need no palette entry. Validate the
+     * entire topology before changing a running rig. Parents precede their children.
+     * @param {Uint32Array | number[]} parents
+     * @param {Uint32Array | number[]} joints
+     * @returns {boolean}
+     */
+    hierarchy(parents, joints) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArray32ToWasm0(parents, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArray32ToWasm0(joints, wasm.__wbindgen_export);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 4, 4); }
+            throw e;
+        }
+        const ret = wasm.skinpose_hierarchy(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+        return ret !== 0;
+    }
+    /**
+     * Root inverse, followed by the current world transforms, column major.
+     * @returns {number}
+     */
+    input() {
+        const ret = wasm.skinpose_input(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * One root world matrix, then local position, quaternion and scale per node.
+     * @returns {number}
+     */
+    locals() {
+        const ret = wasm.skinpose_locals(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+}
+if (Symbol.dispose) SkinPose.prototype[Symbol.dispose] = SkinPose.prototype.free;
 
 export class SwarmKept {
     __destroy_into_raw() {
@@ -4576,7 +5940,7 @@ function __wbg_get_imports() {
                     const a = state0.a;
                     state0.a = 0;
                     try {
-                        return __wasm_bindgen_func_elem_3157(a, state0.b, arg0, arg1);
+                        return __wasm_bindgen_func_elem_3308(a, state0.b, arg0, arg1);
                     } finally {
                         state0.a = a;
                     }
@@ -5383,28 +6747,28 @@ function __wbg_get_imports() {
             arg0.writeTexture(arg1, getArrayU8FromWasm0(arg2, arg3), arg4, arg5);
         }, arguments); },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 146, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_3132);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 149, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_3283);
             return ret;
         },
         __wbindgen_generic_0000000000000002: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("GPUDevice")], shim_idx: 84, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_1632);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("GPUDevice")], shim_idx: 87, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_1783);
             return ret;
         },
         __wbindgen_generic_0000000000000003: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("GPUUncapturedErrorEvent")], shim_idx: 86, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_1629);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("GPUUncapturedErrorEvent")], shim_idx: 89, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_1780);
             return ret;
         },
         __wbindgen_generic_0000000000000004: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("any")], shim_idx: 84, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_1632_352);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("any")], shim_idx: 87, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_1783_455);
             return ret;
         },
         __wbindgen_generic_0000000000000005: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("undefined")], shim_idx: 84, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_1632_353);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("undefined")], shim_idx: 87, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_1783_456);
             return ret;
         },
         __wbindgen_generic_0000000000000006: function(arg0) {
@@ -5437,18 +6801,18 @@ function __wbg_get_imports() {
     };
 }
 
-function __wasm_bindgen_func_elem_1629(arg0, arg1, arg2) {
-    wasm.__wasm_bindgen_func_elem_1629(arg0, arg1, arg2);
+function __wasm_bindgen_func_elem_1780(arg0, arg1, arg2) {
+    wasm.__wasm_bindgen_func_elem_1780(arg0, arg1, arg2);
 }
 
-function __wasm_bindgen_func_elem_3157(arg0, arg1, arg2, arg3) {
-    wasm.__wasm_bindgen_func_elem_3157(arg0, arg1, arg2, arg3);
+function __wasm_bindgen_func_elem_3308(arg0, arg1, arg2, arg3) {
+    wasm.__wasm_bindgen_func_elem_3308(arg0, arg1, arg2, arg3);
 }
 
-function __wasm_bindgen_func_elem_3132(arg0, arg1, arg2) {
+function __wasm_bindgen_func_elem_3283(arg0, arg1, arg2) {
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
-        wasm.__wasm_bindgen_func_elem_3132(retptr, arg0, arg1, arg2);
+        wasm.__wasm_bindgen_func_elem_3283(retptr, arg0, arg1, arg2);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         if (r1) {
@@ -5459,10 +6823,10 @@ function __wasm_bindgen_func_elem_3132(arg0, arg1, arg2) {
     }
 }
 
-function __wasm_bindgen_func_elem_1632(arg0, arg1, arg2) {
+function __wasm_bindgen_func_elem_1783(arg0, arg1, arg2) {
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
-        wasm.__wasm_bindgen_func_elem_1632(retptr, arg0, arg1, arg2);
+        wasm.__wasm_bindgen_func_elem_1783(retptr, arg0, arg1, arg2);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         if (r1) {
@@ -5473,10 +6837,10 @@ function __wasm_bindgen_func_elem_1632(arg0, arg1, arg2) {
     }
 }
 
-function __wasm_bindgen_func_elem_1632_352(arg0, arg1, arg2) {
+function __wasm_bindgen_func_elem_1783_455(arg0, arg1, arg2) {
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
-        wasm.__wasm_bindgen_func_elem_1632_352(retptr, arg0, arg1, arg2);
+        wasm.__wasm_bindgen_func_elem_1783_455(retptr, arg0, arg1, arg2);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         if (r1) {
@@ -5487,10 +6851,10 @@ function __wasm_bindgen_func_elem_1632_352(arg0, arg1, arg2) {
     }
 }
 
-function __wasm_bindgen_func_elem_1632_353(arg0, arg1, arg2) {
+function __wasm_bindgen_func_elem_1783_456(arg0, arg1, arg2) {
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
-        wasm.__wasm_bindgen_func_elem_1632_353(retptr, arg0, arg1, arg2);
+        wasm.__wasm_bindgen_func_elem_1783_456(retptr, arg0, arg1, arg2);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         if (r1) {
@@ -5590,12 +6954,24 @@ const ArmMemoryFinalization = (typeof FinalizationRegistry === 'undefined')
 const EngineFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_engine_free(ptr, 1));
+const FrameBudgetFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_framebudget_free(ptr, 1));
+const FrontFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_front_free(ptr, 1));
 const LegsFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_legs_free(ptr, 1));
 const SightLinesFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_sightlines_free(ptr, 1));
+const SkinBatchFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_skinbatch_free(ptr, 1));
+const SkinPoseFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_skinpose_free(ptr, 1));
 const SwarmKeptFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_swarmkept_free(ptr, 1));
@@ -5698,6 +7074,11 @@ function getArrayJsValueViewFromWasm0(ptr, len) {
         result.push(wasm.__wbindgen_externrefs.get(mem.getUint32(i, true)));
     }
     return result;
+}
+
+function getArrayU16FromWasm0(ptr, len) {
+    ptr = ptr >>> 0;
+    return getUint16ArrayMemory0().subarray(ptr / 2, ptr / 2 + len);
 }
 
 function getArrayU32FromWasm0(ptr, len) {
