@@ -244,6 +244,7 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   sets off at the change, the move's first frame where it stood.
 - `sheetDirty.ts` skips unchanged attributes (`attributeOldValue`) and `aria-*` or `title` unless a selector
   names them (`attributesNamed`, `undrawn`). Otherwise stowing the lobby wakes its panels via `aria-hidden`.
+- `shownOnPage.ts` reads village bar and minimap visibility without layout. Keep `lobbyMirrorShown` in sync with `_hud.scss`, `_quest.scss` and `_heroes.scss`.
 - **A mirror can be put away for the kit alone** (`putAway` in `shownOnPage.ts`, the class `kit-away`: the bottom
   bar off the yard, the minimap's column under the bag): what follows it reads it and all in it as not shown, and
   the page styles nothing again, where hiding it by `display` styled its 63 (31) elements as it went and came.

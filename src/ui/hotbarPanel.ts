@@ -481,6 +481,14 @@ function followSlot(slot: DrawnSlot): void {
   }
 }
 
+/** Update one kept, hidden slot. A rebuilt tray or an early reveal always takes the full path. */
+export function warmHiddenSlot(bar: Hotbar, index: number): boolean {
+  const slot = bar.slots[index];
+  if (!slot || !slot.page.isConnected) return false;
+  followSlot(slot);
+  return true;
+}
+
 /** The skill bar brought up to the page's `#hotbar`: its slots made again where the page's were, each followed. */
 export function followHotbar(bar: Hotbar, page: HTMLElement, clasp: number): void {
   const read = slotsOf(page);

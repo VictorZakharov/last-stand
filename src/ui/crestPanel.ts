@@ -10,6 +10,7 @@ import { Panel, LAYERS, layer, onFrame } from './kit/panel';
 import { shownOnPage } from './kit/shownOnPage';
 import { svgArt } from './kit/svgArt';
 import { crestNow } from './crestBlow';
+import { G } from '../state';
 import { SHORT_OR_UPRIGHT } from './controlsSheet';
 import { scalesFor, uiScales } from './scale';
 
@@ -190,6 +191,10 @@ export function drawCrest(): void {
   onFrame(() => {
     if (!prepared) prepared = prepare();
     const state = crestNow().state;
+    // Reusing the two SVG layers still leaves the expensive composite shadow for the atlas flush.
+    // Hold the finished letters across hall visits, releasing their slot at the start of a run.
+    const canvas = art.querySelector('canvas');
+    picture.paintedUnshown(G.mode === 'menu' && !canvas);
     const blowing = state === 'blowing';
     if (blowing !== wasBlowing) {
       ghosts(art, !blowing);
@@ -209,7 +214,6 @@ export function drawCrest(): void {
       picture.show(false);
       return;
     }
-    const canvas = art.querySelector('canvas');
     if (canvas) {
       // (a gathered canvas may be replaced by a glow-in animation when removed: keep live for a moment after)
       liveFrames = 90;

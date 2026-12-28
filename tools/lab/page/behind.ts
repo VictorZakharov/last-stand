@@ -15,7 +15,7 @@ import { YARD_DUMMIES } from '../../../src/data/village';
 import * as behind from '../../../src/game/behind';
 import * as hall from '../../../src/game/hall';
 import { lastPerfFrame, observePerfHud, perfClock } from '../../../src/ui/perfHud';
-import { kitSent, nodesFollowed, nodesMatched, panelsRemoved } from '../../../src/ui/kit/kitCounts';
+import { frameProbe, kitSent, nodesFollowed, nodesMatched, panelsRemoved } from '../../../src/ui/kit/kitCounts';
 import { SheetTree, treesHolding } from '../../../src/ui/kit/sheet';
 import { Label } from '../../../src/ui/overlay/layer';
 import { lobbyPanel } from '../../../src/ui/lobbyPanels';
@@ -244,6 +244,11 @@ async function watchMenu(lab: Lab, mode: Choice) {
   lab.drawing = true;
   let last = { ...menus.menuWork };
   const choiceFrames: number[] = [];
+  const prior = frameProbe.measure;
+  const followers = new Map<() => void, number>();
+  frameProbe.measure = (tick, ms) => {
+    if (ms >= 0.5) followers.set(tick, ms);
+  };
   let body = '';
   function record(frame: string) {
     const work = menus.menuWork;
@@ -274,6 +279,12 @@ async function watchMenu(lab: Lab, mode: Choice) {
       lines.push(`    visibility checks (ms) ${checks.join(', ') || '-'}, ${pictures} pictures in `
         + `${painting.toFixed(1)} ms (${artwork.join(', ') || '-'})`);
     }
+    const parts = lastFrameParts().filter(p => p.ms >= 0.5).map(p => p.name + ' ' + p.ms.toFixed(1));
+    lines.push('    frame parts (ms) ' + parts.join(', '));
+    for (const [tick, ms] of followers) {
+      lines.push('    follower ' + ms.toFixed(1) + ' ms ' + String(tick).replace(/\s+/g, ' ').slice(0, 100));
+    }
+    followers.clear();
     costs.clear();
     checks.length = 0;
     visibility = painting = pictures = 0;
@@ -330,6 +341,7 @@ async function watchMenu(lab: Lab, mode: Choice) {
     if (menus.panelsOpen()) throw new Error('lab: behind: the bag stayed open');
     return { picked, menu: lines, rendered };
   } finally {
+    frameProbe.measure = prior;
     trees.tick = tick;
     observePerfHud(false);
     remove.stop();

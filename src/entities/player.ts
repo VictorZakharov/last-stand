@@ -867,7 +867,7 @@ export class Player {
   }
 
   /** Take the character out of the scene (switching class in the lobby). */
-  dispose(retire?: (release: () => void, root: Node) => void): void {
+  dispose(retire?: (withdraw: () => () => void, root: Node) => void): void {
     this.chair.letGo();
     this.apart?.dispose();
     this.apart = null;
@@ -879,8 +879,12 @@ export class Player {
     // pieces while still linked queues a second set of records just to delete them.
     if (retire) {
       this.show(false);
-      const restore = this.heroAsOne.retireHidden();
-      retire(() => this.releaseModel(restore), this.obj);
+      this.heroAsOne.park();
+      retire(() => {
+        this.heroAsOne.unpark();
+        const restore = this.heroAsOne.retireHidden();
+        return () => this.releaseModel(restore);
+      }, this.obj);
     } else {
       this.heroAsOne.dispose();
       this.releaseModel();

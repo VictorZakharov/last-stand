@@ -948,7 +948,8 @@ function retireRow(): void {
   player.obj.visible = true;
 }
 let justClosed = false;
-const retired: { release: () => void; nodes?: Generator<void> }[] = [];
+const retired: { withdraw: () => () => void; release?: () => void; nodes?: Generator<void> }[] = [];
+let busyDraws = 0;
 
 // A new practice session needs fresh meters and bodies. Construct one at a time behind the hall.
 // Hidden, outside G.enemies, they can neither be targeted nor tick before the village returns.
@@ -969,19 +970,37 @@ export function spawnDummies(): void {
 }
 
 /** Only the swap at the cut back to the village overlaps a full change of scene. */
-export function retireAfterHall(release: () => void, root: Node): void {
-  if (justClosed) retired.push({ release, nodes: RUST.bridge?.stage.retireHidden(root) });
-  else release();
+export function retireAfterHall(withdraw: () => () => void, root: Node): void {
+  if (justClosed) retired.push({ withdraw, nodes: RUST.bridge?.stage.retireHidden(root) });
+  else withdraw()();
 }
 
 function retirePlayable(): void {
-  const { nodes, release } = retired[0];
+  const entry = retired[0];
+  const { nodes } = entry;
   const end = perfClock.now() + 0.65;
+  if (!entry.release) {
+    entry.release = entry.withdraw();
+    if (perfClock.now() >= end) return;
+  }
   while (nodes && !nodes.next().done) {
     if (perfClock.now() >= end) return;
   }
   retired.shift();
-  release();
+  entry.release();
+}
+
+/** Only spend time removing a hidden rig once the real cost of this draw is known. A quick
+ *  reopen can reclaim the row, never the old playable body. Still make progress under load. */
+export function retireHallAfterDraw(elapsed: number): void {
+  if (!retired.length && !leaving.length) {
+    busyDraws = 0;
+    return;
+  }
+  if (elapsed >= 15 && ++busyDraws < 4) return;
+  busyDraws = 0;
+  if (retired.length) retirePlayable();
+  else retireRow();
 }
 
 // Revisit the focused spare after the simplifier has had time to answer. Never hold a choice for it.
@@ -1183,16 +1202,11 @@ let hallPoseTurn = 0;
 /** The hall's frame: each hero stepped, the one in focus showing off when due, the lights on him, the camera's
  *  drift. */
 export function updateHall(dt: number): void {
-  const closed = justClosed;
   justClosed = false;
-  // A quick reopen can reclaim the plinths, never the previous playable body's resources.
-  const release = !closed && retired.length > 0;
-  if (release) retirePlayable();
   if (!hallOpen()) {
     // closeHall precedes the choice. Leave the rig in place through that call, then
     // release an unchosen one (Back, a different hero, or a changed profile).
     if (registered) registerSpare();
-    if (!closed && !release && leaving.length) retireRow();
     return;
   }
   hidePartners();

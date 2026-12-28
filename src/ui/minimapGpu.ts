@@ -12,7 +12,7 @@ import { Label } from './overlay/layer';
 import { TALLEST_SLOT, atlasReady, atlasSide } from './overlay/atlas';
 import { uiScales } from './scale';
 import { MINIMAP_METRES, VILLAGE_ARROW } from './minimapHooks';
-import { heroesStandingKey, villageMinimapScale } from './villageMinimap';
+import { plinthMarks, villageMinimapScale } from './villageMinimap';
 import { askRoomShot, roomFrame, roomMapKey, roomMapped } from './roomMinimap';
 import { paintMap, paintRim, REF_W } from './minimapBackdrop';
 import { glidedAcross, MINIMAP_VIEW, MINIMAP_ZOOM, zoomGliding } from './minimapZoom';
@@ -248,7 +248,7 @@ export class MinimapGpu {
     const baseKey = (inRun
       ? `mm-r|${G.arena.biome}|${G.arena.portals.length}|${props.rev}|${side.toFixed(2)}`
       : room ? `mm-h|${room}|${roomMapKey(room)}|${side.toFixed(2)}`
-      : `mm-v|${villageTrees.length}|${minimapNight()}|${lampsKey()}|${heroesStandingKey()}|${side.toFixed(2)}`);
+      : `mm-v|${villageTrees.length}|${minimapNight()}|${lampsKey()}|${side.toFixed(2)}`);
     const margin = zoom > 1 ? MAP_MARGIN * inner : 0;
     const toPanel = inner / REF_W;
     const nowMs = performance.now();
@@ -557,6 +557,16 @@ export class MinimapGpu {
 
     // Village house-partner indicators (under pings & players).
     if (!inRun) {
+      // Changing hero moves the empty plinth, leaving the entire painted village intact.
+      for (const mark of plinthMarks) {
+        if (mark.id === G.profile.classId) continue;
+        const mx = (mark.x - this.middleX) * S, mz = (mark.z - this.middleZ) * S;
+        const x = half + (mx * cos - mz * sin) * toPanel;
+        const y = half + (mx * sin + mz * cos) * toPanel;
+        const r = mark.radius * toPanel;
+        if (x < -r || x > 2 * half + r || y < -r || y > 2 * half + r) continue;
+        this.placeMark(used++, x, y, r, 0, mark.fill, 'transparent', 1, false);
+      }
       const houses = partnersByHouse();
       for (const id of houses.keys()) {
         const door = houseDoor(id);

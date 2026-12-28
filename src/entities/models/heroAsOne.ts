@@ -316,7 +316,7 @@ interface MergedGeometry {
 }
 
 /** Vertices between stops in a large scene or shadow slot. No extra draw or cut through a triangle. */
-const MERGE_TURN = 4096;
+const MERGE_TURN = 1024;
 
 /** Merges a hero slot's rigid and skinned parts into one indexed skinned `Geometry` in hero-root space, returning the
  *  base geometry plus per-part offsets for fast LOD/shadow index rebuilding over the exact same vertex buffers. */
@@ -416,6 +416,8 @@ function* mergeHeroSlotIndexed(
   out.setAttribute('skinWeight', new Attribute(skinWeight, 4));
   const idx = buildMergedIndex(partMeta, count, mode, alphaTest);
   if (idx) out.setIndex(idx);
+  // The index and the two bounds passes can each spend the entire remaining slice.
+  if (count > MERGE_TURN) yield;
   out.computeBoundingSphere();
   return { geometry: out, parts: partMeta, totalVertices: count };
 }

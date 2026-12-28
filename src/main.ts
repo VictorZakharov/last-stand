@@ -126,7 +126,7 @@ import { enterPhoto, initPhoto, photoAllowed, photoFrame, photoKeys, photoOn } f
 import { landscapeOnly } from './ui/landscape';
 import { initHeroSelect, openHeroSelect, closeHeroSelect, heroSelectOpen, heroSelectKeys, heroSelectShift, heroSelectSlotSwitched, placeChoice } from './ui/heroSelect';
 import { buildDaisAfterDraw, daisBuilding, hallHeroes, hallOpen, hallReady, prepareDaisBehind, queueHallBehind, slowRowStood, takeSpareHero,
-  retireAfterHall, spawnDummies, updateHall } from './game/hall';
+  retireAfterHall, retireHallAfterDraw, spawnDummies, updateHall } from './game/hall';
 import { queueFurnitureAhead } from './furniture/game/furnitureAhead';
 import { behindBudget, buildBehind, buildingSoon, noteFrameRoom } from './game/behind';
 import { LobbyPace } from './game/rowSlices';
@@ -2118,6 +2118,7 @@ function frame(timestamp: number, prepareOnExit: boolean): void {
   framePart('render');
   bugReportAfterRender();
   const drawn = perfClock.now();
+  retireHallAfterDraw(drawn - began);
   if (revealed && G.mode === 'menu' && !hallOpen()) {
     perfLap();
     buildInSpareTime(began);

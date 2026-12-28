@@ -17,7 +17,7 @@ const TRIED_FRAMES = 8;
 
 /** One deadline shared by both lobby builders, after input, simulation and drawing. A refresh
  *  missed by the renderer never buys extra time for the queue. On persistently slower devices,
- *  allow a single millisecond every fourth busy frame (the queue's 0.25 ms minimum on average).
+ *  offer a millisecond every fourth busy frame, deferring a particularly slow draw once.
  *  This also pays down an indivisible piece's debt, so the plinths can't stall indefinitely. */
 export class LobbyPace {
   private busy = 0;
@@ -28,13 +28,14 @@ export class LobbyPace {
 
   begin(start: number, drawn: number, webgl = false): number {
     this.start = start;
-    // A generator yields only after its next piece. On the WebGL Crypt route individual
-    // pieces took 8.2–8.9 ms. Starting one just before 16.7 ms could cost a 25 ms frame.
-    // Leave 9 ms for that last piece in the 20 ms budget, shared by both builders.
-    this.deadline = start + (webgl ? 20 - 9 : 1000 / 60);
+    // A generator yields only after its next piece. On the WebGL Crypt route a single
+    // warrior step took 10.7 ms on top of a 9.7 ms draw. Both queues share this reserve.
+    this.deadline = start + (webgl ? 20 - 11 : 1000 / 60);
     const busy = this.deadline - drawn < 0.25;
     this.busy = busy ? this.busy + 1 : 0;
-    this.progress = this.busy >= 4;
+    // A forced turn on a 15 ms draw was enough to miss even for a smaller piece.
+    // Prefer the next short draw, but cap the wait for devices that never see one.
+    this.progress = this.busy >= 4 && (!webgl || drawn - start <= 12 || this.busy >= 8);
     if (this.progress) {
       this.busy = 0;
       this.deadline = drawn + 1;

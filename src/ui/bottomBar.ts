@@ -20,10 +20,10 @@ import { input } from '../core/input';
 import { barFitIs, uiScales } from './scale';
 import { holdLayout } from '../engine/ui';
 import {
-  HOTBAR_HEIGHT, followHotbar, groundsShown, hotbarWidth, makeHotbar, slotsOnGround, type Hotbar,
+  HOTBAR_HEIGHT, followHotbar, groundsShown, hotbarWidth, makeHotbar, slotsOnGround, warmHiddenSlot, type Hotbar,
 } from './hotbarPanel';
 import { FRENZY_BLEED, frenzyKey, frenzyOf, frenzySize, paintFrenzy } from './frenzyPips';
-import { shownOnPage } from './kit/shownOnPage';
+import { lobbyMirrorShown } from './kit/shownOnPage';
 import { cachedId, idHas } from './domCache';
 import { ORB_FOOT } from './barPieces.ts';
 import { piecesAhead } from './barPiecesAhead';
@@ -214,7 +214,7 @@ function followFrenzy(panel: Panel, art: Panel, page: HTMLElement | null): numbe
 
 /** Whether the page shows its bottom bar now (the run's, the lobby's practice: not the lobby's, nor watching). */
 function pageShows(page: HTMLElement): boolean {
-  return shownOnPage(page);
+  return lobbyMirrorShown(page);
 }
 
 /** whether the bar was shown as last followed */
@@ -223,6 +223,16 @@ let wasShown = false;
 /** how often the bar out of sight is brought up to the page's (frames): what changed meanwhile (a skill bound, a
  *  value) is painted before it shows, a few pictures a frame */
 const HIDDEN_EVERY = 20;
+let changedAt: number | undefined;
+let nextSlot = 0;
+
+/** A different hero needs different pictures. Give the first village draw priority, then warm
+ *  the bar even when the next periodic hidden refresh is still twenty frames away. */
+export function hotbarChanged(): void {
+  changedAt = kitFrame();
+  nextSlot = 0;
+}
+
 function follow(): void {
   const page = cachedId('bottombar');
   if (!page) return;
@@ -264,8 +274,12 @@ function follow(): void {
   wasShown = shows;
   if (!shows) {
     barTopIs(null);
-    if (kitFrame() % HIDDEN_EVERY !== 0) return;
+    if (changedAt !== undefined) {
+      if (kitFrame() <= changedAt + 1) return;
+      if (d.hotbar && warmHiddenSlot(d.hotbar, nextSlot++)) return;
+    } else if (kitFrame() % HIDDEN_EVERY !== 0) return;
   }
+  changedAt = undefined;
   if (d.touch) {
     // (beside the top left buttons, 10 px in and 54 px a button there, 12 px down: css px, the bar's own scale aside)
     const k = uiScales.touch || 1;

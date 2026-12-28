@@ -324,10 +324,8 @@ function swarmMapsOf(materials: readonly LitMaterial[], geometries: readonly Geo
   return { maps, slotMap, slotGlowMap, places, crust };
 }
 
-/** how many vertices are merged a step: a millisecond's or so */
-const MERGED_A_STEP = 4000;
-/** how many of the bank's poses are baked a step */
-const BAKED_A_STEP = 4;
+/** Split the first foe's vertex packing and poses at boundaries the lobby queue can budget. */
+const MERGED_A_STEP = 1024;
 
 /** Merges all scene slots of a foe kind into ONE InstancedGeometry: each slot's own uv on its maps, and in color its
  *  2-bone skin (two bones, the first's weight), its slot index and its own colour (`packedVertex`).
@@ -721,31 +719,31 @@ function* swarmKindSteps(type: string, body: CrowdBody): Generator<void, boolean
   };
 
   for (let i = 0; i < IDLE_FRAMES; i++) {
-    if (i % BAKED_A_STEP === 0) yield;
+    yield;
     bakeFrame(IDLE_START + i, (i / IDLE_FRAMES) * 2.5, 0, 0, null, -1);
   }
   for (let i = 0; i < WALK_FRAMES; i++) {
-    if (i % BAKED_A_STEP === 0) yield;
+    yield;
     const frac = i / WALK_FRAMES;
     bakeFrame(WALK_START + i, frac * 1.2, frac * Math.PI * 2, 1, null, -1);
   }
   for (let i = 0; i < ATTACK_FRAMES; i++) {
-    if (i % BAKED_A_STEP === 0) yield;
+    yield;
     const frac = i / Math.max(1, ATTACK_FRAMES - 1);
     bakeFrame(ATTACK_START + i, frac * 0.8, 0, 0, 'attack', frac);
   }
   for (let i = 0; i < SLAM_FRAMES; i++) {
-    if (i % BAKED_A_STEP === 0) yield;
+    yield;
     const frac = i / Math.max(1, SLAM_FRAMES - 1);
     bakeFrame(SLAM_START + i, frac * 1.1, 0, 0, 'slam', frac);
   }
   for (let i = 0; i < THROW_FRAMES; i++) {
-    if (i % BAKED_A_STEP === 0) yield;
+    yield;
     const frac = i / Math.max(1, THROW_FRAMES - 1);
     bakeFrame(THROW_START + i, frac * 0.9, 0, 0, 'throw', frac);
   }
   for (let i = 0; i < DEAD_FRAMES; i++) {
-    if (i % BAKED_A_STEP === 0) yield;
+    yield;
     const frac = i / Math.max(1, DEAD_FRAMES - 1);
     bakeFrame(DEAD_START + i, frac * 0.8, 0, 0, null, -1, frac);
   }
@@ -756,9 +754,12 @@ function* swarmKindSteps(type: string, body: CrowdBody): Generator<void, boolean
     legs.active = prevLegs;
   }
 
+  // A whole palette, including its first texture reads, used to follow the final death poses.
+  yield;
   const palette: SwarmPaletteEntry[] = [];
   const srcMats = meshes.slice(0, slotCount).map((mesh) => mesh.material as LitMaterial);
   const swarmMaps = swarmMapsOf(srcMats, geometries.slice(0, slotCount));
+  yield;
   let paletteReady = true;
   for (let s = 0; s < slotCount; s++) {
     const m = srcMats[s];

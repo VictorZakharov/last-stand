@@ -68,6 +68,9 @@ export function onFrame(tick: () => void): () => void {
  *  --cost`). */
 export const frameTicks = (): ReadonlySet<() => void> => everyFrame;
 
+/** Time each follower in place for the lab. Wrapping callbacks in the set would break their stop functions. */
+export const frameProbe: { measure?: (tick: () => void, ms: number) => void } = {};
+
 let frameBegan = 0;
 let sheetTicksRan = 0;
 let sheetsDeferred = false;
@@ -91,7 +94,16 @@ export function beginFrame(): void {
   sheetsDeferred = false;
   // (what the game wrote this frame, seen by the followers' kept reads, `readKept`)
   takeKeptWrites();
-  for (const tick of everyFrame) tick();
+  const measure = frameProbe.measure;
+  if (!measure) {
+    for (const tick of everyFrame) tick();
+    return;
+  }
+  for (const tick of everyFrame) {
+    const start = perfClock.now();
+    tick();
+    measure(tick, perfClock.now() - start);
+  }
 }
 
 /** the texts painted in a frame at most, the rest in the frames after (a big screen's shown over a few): Skia defers

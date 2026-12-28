@@ -534,24 +534,23 @@ export function drawVillagePlan(c: CanvasRenderingContext2D, metre: number): voi
   paving = kept;
 }
 
-/** The plinths a hero stands on: each class's but the lobby's own, which he's walking (`standHeroes` in game/hall.ts,
- *  a plinth a class, in `CLASS_IDS`' order). The class is in the minimap's backdrop's key (`minimapGpu.ts`). */
-export function heroesStandingKey(): string {
-  return G.profile.classId;
-}
+/** One minimap mark per plinth. Both renderers omit the class the player is walking. */
+export const plinthMarks = HALL.plinths.map((x, i) => ({
+  id: CLASS_IDS[i], x: TERRACE.x + x, z: HALL.plinthZ, radius: USED_DOT, fill: USED,
+}));
 
 /** What's used and the portals, each a dot its own size however much closer than the whole village `zoom` draws it
  *  (in the kept picture, zoomed in they grew with it). The hall's dais is a dot on each plinth a hero stands on, not
  *  one at its middle, and none on the empty one (from the owner: "can we show dots for where each hero stands, on
  *  minimap ? instead of 1 dot in the center", "dots should only show for actual heroes, empty spot should not be a
  *  dot"). */
-function drawDots(c: CanvasRenderingContext2D, s: number, zoom: number): void {
+function drawDots(c: CanvasRenderingContext2D, s: number, zoom: number, plinths: boolean): void {
   for (const object of VILLAGE_OBJECTS) {
     if (object.biome) continue;
     if (object.use === 'heroes') {
-      HALL.plinths.forEach((x, i) => {
-        if (CLASS_IDS[i] !== G.profile.classId) dot(c, s, TERRACE.x + x, HALL.plinthZ, USED_DOT / zoom, USED);
-      });
+      if (plinths) for (const mark of plinthMarks) {
+        if (mark.id !== G.profile.classId) dot(c, s, mark.x, mark.z, mark.radius / zoom, mark.fill);
+      }
       continue;
     }
     dot(c, s, object.at[0], object.at[1], USED_DOT / zoom, USED);
@@ -765,7 +764,7 @@ interface Middle { x: number; z: number }
 /** The village drawn on a minimap `width` px across, turned as the caller has turned `c` round its middle, `zoom`
  *  times closer than the whole of it (its marks their own size), round `middle` (m). */
 export function drawVillageOnMinimap(c: CanvasRenderingContext2D, width: number, zoom = 1,
-  middle: Middle = { x: 0, z: 0 }, night = minimapNight()): void {
+  middle: Middle = { x: 0, z: 0 }, night = minimapNight(), plinths = true): void {
   const s = villageMinimapScale(width);
   const wanted = sharpWanted(c, width);
   if (atMostPixels(wanted)) {
@@ -775,6 +774,6 @@ export function drawVillageOnMinimap(c: CanvasRenderingContext2D, width: number,
     laidByHour(c, night, () => planFor(width, px, false), () => planFor(width, px, true),
       -width / 2, -width / 2, width);
   }
-  drawDots(c, s, zoom);
+  drawDots(c, s, zoom, plinths);
   drawHouses(c, s, zoom);
 }
