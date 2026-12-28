@@ -6,7 +6,8 @@ import { writes, type Enqueue, type Message } from './operations.ts';
 import { resources } from './resources.ts';
 import { delivery } from './delivery.ts';
 
-const now = () => window.__labClock?.realNow() ?? performance.now();
+const now = () =>
+  (globalThis as { __labClock?: { realNow(): number } }).__labClock?.realNow() ?? performance.now();
 
 export async function threaded(canvas: HTMLCanvasElement, front: Front, memory: WebAssembly.Memory): Promise<Engine> {
   const viewer = canvas.getContext('bitmaprenderer');
