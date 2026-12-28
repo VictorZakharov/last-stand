@@ -94,6 +94,8 @@ export function* freight(parent: Node, mats: CastleMats, obstacles?: Obstacle[])
   if (import.meta.env.DEV) root.userData.draft = { donkey, driver };
 
   function update(dt: number, t: number): void {
+    // Keep the cart's pitch and the donkey's stride on a camera refresh.
+    if (dt === 0 && t === previous && root.visible) return;
     lift(t);
     if (t < 0 || t >= DELIVERY.gone) {
       if (root.visible) {

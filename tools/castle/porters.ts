@@ -202,6 +202,31 @@ function checkIdle(pair: Porters, hz: number, measured: string[], faults: string
     faults.push('Idle porter moved or missed glance');
 }
 
+/** A cutaway or a second camera can ask for the same instant between
+ * updates. That cannot replant the boots or lose the current stride. */
+function cameraStep(pair: Porters, hz: number, measured: string[], faults: string[]) {
+  const rigs = pair.crew.map(node => node.userData.motionRig as Body);
+  const boots = rigs.flatMap(({ j }) => [j.ankleL, j.ankleR]);
+  const marks = boots.map(() => new Vec3()), point = new Vec3();
+  let repeats = 0, jump = 0, travel = 0;
+  pair.pose(0, 0, null);
+  for (let k = 0; k <= 4 * hz; k++) {
+    const t = startOf('chest') + 9 + k / hz;
+    const job = lading(unloading(8, t));
+    const prev = pair.crew[0].position.z;
+    pair.pose(1 / hz, t, job);
+    if (k === 0) continue;
+    travel += Math.abs(pair.crew[0].position.z - prev);
+    boots.forEach((boot, i) => boot.getWorldPosition(marks[i]));
+    const before = rigs.map(({ gait }) => gait.placings);
+    pair.pose(0, t, job);
+    rigs.forEach(({ gait }, i) => { repeats += gait.placings - before[i]; });
+    boots.forEach((boot, i) => { jump = Math.max(jump, boot.getWorldPosition(point).distanceTo(marks[i])); });
+  }
+  measured.push(`Second camera stride ${travel.toFixed(2)} m, replanted ${repeats}, jump ${jump.toFixed(4)} m`);
+  if (travel < 2 || repeats || jump > 0.0001) faults.push('Repeated pose changed the walk');
+}
+
 /** Exercise every grip from the cart to the receiver, including a blocked walk. */
 export async function portersCheck(hz: number, tailoring = false, attachments = false) {
   G.scene = new World();
@@ -230,6 +255,7 @@ export async function portersCheck(hz: number, tailoring = false, attachments = 
     checkLoad(next.value, load, hz, measured, faults);
   }
   checkLoad(next.value, 'basket', hz, measured, faults, true);
+  cameraStep(next.value, hz, measured, faults);
   await checkBayWatch(mats, hz, measured, faults);
   return { measured, faults };
 }

@@ -83,6 +83,9 @@ export async function freightCheck(hz = 30) {
   const tub = yard.getObjectByName('donkey tub')!;
   const door = yard.getObjectByName('shed bottom rail')!;
   const head = donkey.bone('head');
+  const tracked = [head, grip, j.ankleL, j.ankleR, bed, keeper];
+  const reference = tracked.map(() => V());
+  let replay = 0, shots = 0;
   const tugs = [-1, 1].map(s => loop(donkey, bed, s));
   const wheels = ['near wheel', 'off wheel'].map(name => root.getObjectByName(name)!);
   const ruts = rutCheck(hz, wheels);
@@ -98,6 +101,14 @@ export async function freightCheck(hz = 30) {
     for (let i = from * hz; i < end * hz; i++) {
       const t = i / hz;
       team.update(1 / hz, t);
+      if (i % 10 === 0) {
+        tracked.forEach((node, k) => node.getWorldPosition(reference[k]));
+        team.update(0, t);
+        for (const [k, node] of tracked.entries()) {
+          replay = Math.max(replay, node.getWorldPosition(v).distanceTo(reference[k]));
+          shots++;
+        }
+      }
       root.updateMatrixWorld(true);
       traffic.step(t, 1 / hz);
       realYard.step(t);
@@ -180,6 +191,8 @@ export async function freightCheck(hz = 30) {
   measured.push(`Lip ${drinks} frames, ${missed} misses, air ${mm(high)}, depth ${mm(wet)}, offset ${mm(drift)}`);
   measured.push(`Tug offset ${mm(shaft)} at ${shaftAt.toFixed(2)}, tyre ${mm(air)} at ${wheelAt.toFixed(2)}`);
   measured.push(`Halter speed ${fastest.toFixed(2)} m/s at ${when.toFixed(2)}`);
+  measured.push(`Camera redraw ${shots} samples, drift ${mm(replay)}`);
+  if (!shots || replay > 1e-5) faults.push('Repeat draw shifted the supply train');
   if (!(frames >= 160 * hz && checked >= 4 * hz && drinks >= 6 * hz)) faults.push('Short supply run');
   if (!(gap < 0.002 && loose < 0.002 && strap < 0.004 && minCurl > 0.5)) faults.push('Missed harness grip');
   if (!(bent < 0.75 && fastest < 2.7)) faults.push('Abrupt movement of drover or halter');

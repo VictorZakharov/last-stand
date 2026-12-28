@@ -81,6 +81,7 @@ function bearer(body: Body, index: number) {
   const goal = { x: 0, z: 0 };
   const doing: Doing = { left: null, right: null, speed: 0, goal, lean: 0, turn: 0, look: null };
   let placed = false;
+  let lastPose = -Infinity;
   let waiting = 0;
   function pose(dt: number, t: number, job: Portage | null, goods: Freight | null): void {
     const mark = job?.crew?.[index];
@@ -100,6 +101,11 @@ function bearer(body: Body, index: number) {
     // The outer carrier travels farther round a turn. Feed the velocity of
     // his own boots to the same planted gait that walks Odo and Bertram.
     const dx = x - root.position.x, dz = z - root.position.z;
+    // A camera cut can ask the room to redraw this same instant. Replanting
+    // here erased the village gait after every step in recorded walks.
+    if (dt === 0 && placed && t === lastPose && !dx && !dz && yaw === root.rotation.y && floor === root.position.y)
+      return;
+    lastPose = t;
     const reset = !placed || dt <= 0 || Math.hypot(dx, dz) > dt * 3;
     const travel = job.blocked ? 0 : mark?.walk ?? (grips ? job.walk : 0);
     if (reset) {
