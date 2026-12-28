@@ -1,7 +1,8 @@
 // Right of way at the portcullis. Accumulate only the time a visitor
 // actually blocks a passage. Recover it while the crew waits for its next
 // job, never by accelerating the carried load or jumping to the new mark.
-import { clockSeconds, COOK, GOODS, manifest, ROUND, roundAt, RUNS } from './dayBook.ts';
+import { clockSeconds, COOK, GOODS, ISSUE, manifest, ROUND, roundAt, RUNS } from './dayBook.ts';
+import { DELIVERY } from './freightRoute.ts';
 import { closingAt, startOf, loadAt } from './unload.ts';
 
 type Brake = 'awaitCrew' | {
@@ -10,16 +11,27 @@ type Brake = 'awaitCrew' | {
 };
 type Visit = boolean | 'indoors';
 
+// Between the last reserve porter reaching home (ISSUE - 24.15) and
+// the first kitchen call's approach (ISSUE - 5.45), all three rooms are idle.
+const REST = ISSUE - 24;
+
 export class BayQueue {
   private last = -1;
   private shown = -1;
   private occupied = false;
   private indoors = false;
   private seen = 0;
+  private gateDelay = 0;
+
+  /** Spend the porter break once, whether seen from the yard or the stores. */
+  private afterRest(time: number): number {
+    return this.shown < REST && time >= REST ? time + this.gateDelay : time;
+  }
 
   /** Unrecovered time to add to the last kitchen handover. */
   get delay(): number {
-    return this.last - this.shown;
+    const pending = this.shown < REST ? this.gateDelay : 0;
+    return Math.max(0, this.last - this.shown - pending);
   }
 
   get waiting(): boolean {
@@ -33,7 +45,7 @@ export class BayQueue {
   /** Other rooms can read a delayed round without stepping the crew. */
   projected(now: number, indoor = true): number {
     if (this.shown < 0 || now < this.last) return now;
-    const result = this.shown + (now - this.last);
+    const result = this.afterRest(this.shown + (now - this.last));
     if (result > COOK + 60) return now;
     return indoor ? Math.max(this.seen, result) : result;
   }
@@ -51,7 +63,7 @@ export class BayQueue {
     // on re-entry. Keep the indoor crew at least as far along as last seen.
     const returning = this.indoors;
     this.indoors = visit === 'indoors';
-    if (elapsed < 0) this.seen = 0;
+    if (elapsed < 0) this.seen = this.gateDelay = 0;
     if (this.indoors) return this.shown = this.seen = projected;
     // The yard was already occupied overnight. A tab can wake up well
     // past dawn with the crew still indoors. Charge the wait to this
@@ -96,7 +108,13 @@ export class BayQueue {
     if (phase >= 41 && phase < 53 && load !== 'basket') {
       next = Math.max(next, Math.min(start + 53, now, next + 0.35 * dt));
     }
-    if (load === 'basket' && phase >= 74 && phase < 92) next = Math.max(next, Math.min(start + 92, now));
+    // The porters are home but the drover still has to check the harness,
+    // turn and lead the cart away. Save the gate delay before the return
+    // crossing so the water carrier's own wait stays on the kitchen clock.
+    if (load === 'basket' && phase >= 74 && this.shown < DELIVERY.leaves) {
+      this.gateDelay = Math.min(18, Math.max(0, now - next));
+    }
+    next = this.afterRest(next);
     if (this.shown > COOK + 60) next = now;
     return this.shown = Math.min(next, now);
   }

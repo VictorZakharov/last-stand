@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BayQueue, closedFor, returningToYard, supplyRound } from '../../../src/world/castle/bayQueue.ts';
 import {
-  COOK, dayBook, FIRST, GOODS, pantryAt, pickupAt, RECEIPT, ROUND, roundAt, RUNS, TRANSFER,
+  COOK, dayBook, FIRST, GOODS, ISSUE, manifest, pantryAt, pickupAt, RECEIPT, ROUND, roundAt, RUNS, TRANSFER,
 } from '../../../src/world/castle/dayBook.ts';
 import { WaterCrossing } from '../../../src/world/castle/freightCrossing.ts';
+import { DELIVERY } from '../../../src/world/castle/freightRoute.ts';
 import { mealAt } from '../../../src/world/castle/kitchenIssue.ts';
 import { closingAt, startOf, unloading } from '../../../src/world/castle/unload.ts';
 
@@ -71,6 +72,72 @@ test('a visitor who stays after the bar shuts still holds the next load on a lon
     near(supplyRound(late, true).time, start + 18.4);
     assert.equal(mealAt(late).index, 7);
   }
+});
+
+test('a late basket cannot skip the drover checking the harness or backing out of the bay', () => {
+  for (const [index, wait] of [[8, 10], [9, 10], [8, ROUND + 20], [RUNS - 1, 6.5 * 3600]]) {
+    const at = (t: number) => hour(index, t) % 24;
+    const mark = startOf('basket') + (manifest(index, 'basket').rejected ? 30 : 25.5);
+    supplyRound(FIRST);
+    near(supplyRound(at(mark), true).time, mark);
+    near(supplyRound(at(mark + wait), true).time, mark);
+    // The final porter is home at 311. The drover still takes the strap
+    // at 319, turns at 328.15 and walks the cart back through the shed.
+    const hz = 30;
+    for (let frame = 310 * hz; frame <= DELIVERY.gone * hz; frame++) {
+      const t = frame / hz;
+      const yard = supplyRound(at(t + wait), false);
+      assert.equal(yard.index, index);
+      near(yard.time, t);
+    }
+    const owed = Math.max(0, wait - 18);
+    for (let t = DELIVERY.gone + wait + 0.25; t < ISSUE + owed; t += 0.25) supplyRound(at(t), false);
+    for (const t of [ISSUE, pickupAt('basket'), pantryAt('basket'), COOK - 0.01, COOK]) {
+      const visit = at(t + owed);
+      const room = supplyRound(visit, 'indoors');
+      assert.equal(room.index, index);
+      near(room.time, t);
+      assert.deepEqual(dayBook(index, room.time), dayBook(index, t));
+      assert.equal(mealAt(visit).index, t < COOK ? index - 1 : index);
+    }
+  }
+});
+
+test('basket recovery waits for the reserve transfer and keeps a separate delay on the water crossing', () => {
+  const queue = new BayQueue(), lane = new WaterCrossing();
+  const yard = (t: number) => queue.sample(t, false, true, lane.brake);
+  const mark = startOf('basket') + 30;
+  queue.sample(mark, true, true);
+  queue.sample(mark + 10, true, true);
+  near(yard(321), 311);
+  near(yard(321.25), 311.25);
+  near(yard(354), 344);
+  lane.observe(-24.18, -17.68, true);
+  near(yard(361), 344);
+  lane.observe(-24.18, -17.68, false);
+  for (let i = 1; i <= 8; i++) yard(361 + i / 4);
+  const crossing = queue.delay;
+  assert.ok(crossing >= 7);
+  for (let t = DELIVERY.gone; t <= ISSUE - 24.25; t += 0.25) near(yard(t + crossing + 10), t);
+  near(yard(ISSUE - 24 + crossing + 10), ISSUE - 14);
+  near(yard(ISSUE + crossing), ISSUE);
+});
+
+test('moving indoors before the cart returns preserves the meal and next delayed departure', () => {
+  const wait = ROUND + 20;
+  const at = (t: number) => hour(8, t + wait);
+  supplyRound(FIRST);
+  supplyRound(hour(8, 267), true);
+  near(supplyRound(at(267), true).time, 267);
+  near(supplyRound(at(311), false).time, 311);
+  near(supplyRound(at(311.25), false).time, 311.25);
+  near(supplyRound(at(331), 'indoors').time, 331);
+  near(supplyRound(at(415)).time, 415);
+  assert.equal(mealAt(at(COOK - 18 - 0.01)).index, 7);
+  assert.equal(mealAt(at(COOK - 18)).index, 8);
+  const next = at(COOK - 18 + 3);
+  assert.deepEqual(supplyRound(next), { index: 9, time: 1, open: true });
+  assert.deepEqual(supplyRound(next, 'indoors'), { index: 9, time: 1, open: true });
 });
 
 test('remaining at the gate between consignments holds the next chest, not the previous meal', () => {
