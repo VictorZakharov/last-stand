@@ -682,6 +682,8 @@ const SHEARS = { left: new Vec3(0.083, 1.04, 0.29), right: new Vec3(-0.083, 1.04
 export class Company {
   private readonly walkers: Walker[] = [];
   private watch?: DoorWatch;
+  private lastStep = -Infinity;
+  private lastHour = -Infinity;
   /** those up on the walls (data/castle.ts `Hand.up`) */
   readonly raised: Raised[] = [];
 
@@ -709,6 +711,7 @@ export class Company {
       new Routine(id, post, !!this.built.storey), bow, orders, gallery, tether);
     this.joins(body, up ? this.built.storey : undefined);
     this.walkers.push(walker);
+    this.lastStep = -Infinity;
     castleBodies.set(id, body.root);
     castleHeads.set(id, body.j.head);
     if (up) this.raised.push({ body, second });
@@ -759,6 +762,14 @@ export class Company {
     // (on the floor over theirs he's nowhere near them)
     const above = standsAloft();
     const hour = hourNow();
+    // A second view still needs the hero on this floor. Keep the solved stance:
+    // rewriting the base pose at zero dt loses the planted leg and hip offsets.
+    // A change of hour can start a shift even with simulation time held.
+    if (dt === 0 && t === this.lastStep && hour === this.lastHour) {
+      return this.built.storey || above ? heroAt.set(G.player.pos.x, 0, G.player.pos.z) : heroAt.set(0, 0, 1e3);
+    }
+    this.lastStep = t;
+    this.lastHour = hour;
     const floor = (up: boolean) => {
       if (above === up) heroAt.set(G.player.pos.x, 0, G.player.pos.z);
       else heroAt.set(0, 0, 1e3);

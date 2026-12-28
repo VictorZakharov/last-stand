@@ -380,6 +380,45 @@ function gateVisits(node: Node, hz: number) {
   };
 }
 
+// A second camera sees the same moment. Even a tiny time step here would mask
+// a reset of the planted foot, so replay each recorded instant at exactly zero.
+function redraws(company: Company, group: Node, hz: number) {
+  const measured: string[] = [], faults: string[] = [];
+  const subjects = group.children.filter(n => n.userData.motionRig).map(n => {
+    const { j } = n.userData.motionRig as Body;
+    const parts = [j.ankleL, j.ankleR, j.handL, j.handR, j.head];
+    return { n, parts, before: parts.map(() => new Vec3()), peaks: parts.map(() => 0),
+      at: n.position.clone(), travel: 0, changes: 0, poses: 0 };
+  });
+  const now = new Vec3();
+  for (let frame = 1; frame <= 85 * hz; frame++) {
+    G.time = frame / hz;
+    company.update(1 / hz, G.time);
+    for (const actor of subjects) {
+      actor.travel += actor.at.distanceTo(actor.n.position);
+      actor.at.copy(actor.n.position);
+      actor.parts.forEach((p, i) => p.getWorldPosition(actor.before[i]));
+    }
+    company.update(0, G.time);
+    for (const actor of subjects) {
+      if (!actor.n.visible) continue;
+      actor.poses++;
+      actor.parts.forEach((p, i) => {
+        const delta = p.getWorldPosition(now).distanceTo(actor.before[i]);
+        actor.peaks[i] = Math.max(actor.peaks[i], delta);
+        if (!(delta < 0.0001)) actor.changes++;
+      });
+    }
+  }
+  for (const a of subjects) {
+    measured.push(`${a.n.name} ${a.poses} redraws over ${a.travel.toFixed(1)}m, ${a.changes} changes, `
+      + `boots, hands, head (mm) ${a.peaks.map(m => (m * 1000).toFixed(2)).join(' ')}`);
+    if (a.changes || a.poses < hz) faults.push(a.n.name + ' changed pose without a step of time');
+  }
+  if (subjects.filter(a => a.travel > 5).length < 3) faults.push('Missing the two sentries or water run');
+  return { measured, faults };
+}
+
 /** Run selected workers at the requested frame rate without scenery. */
 export async function workshop(names: string[]) {
   const hz = Number(names[0]?.match(/^(24|30|60)hz$/)?.[1]) || 30;
@@ -398,7 +437,9 @@ export async function workshop(names: string[]) {
   const baking = names.length === 1 && names[0] === 'kitchen';
   const writing = names.length === 1 && names[0] === 'ledger';
   const leaving = names.length === 1 && names[0] === 'closing';
-  const roles = baking || writing ? [] : leaving ? ['gardener', 'smith'] : halt ? ['watch'] : duty ? ['gateSergeant']
+  const repeat = names.length === 1 && names[0] === 'redraw';
+  const roles = repeat ? ['watch', 'carrier'] : baking || writing ? [] : leaving ? ['gardener', 'smith']
+    : halt ? ['watch'] : duty ? ['gateSergeant']
     : names.length ? names : workers;
   const watch = roles.includes('watch');
   for (const id of roles) if (!workers.includes(id) && id !== 'watch') throw Error('Unknown ward worker ' + id);
@@ -423,6 +464,7 @@ export async function workshop(names: string[]) {
     (person === INNER_WATCH || person.round[0].at[1] === FRONT.edge - 0.75));
   const folk = [...CASTLE_FOLK, ...GARDEN_FOLK].filter(person => roles.includes(person.id));
   for (const wait of company.seating(hands, folk)) await wait;
+  if (repeat) return redraws(company, group, hz);
   if (leaving) return closing(group, company, hz);
   const measured: string[] = [], faults: string[] = [];
   const water = roles.includes('carrier') ? waterRound(group.getObjectByName('castle carrier')!) : null;

@@ -213,6 +213,7 @@ export const VIEWS: Record<string, View> = {
   weighpan: { from: [-20.46, 2.62, -33.48], to: [-19.85, 2.02, -33.03], fov: 40 },
   west: seen([-4, 14], [-24, 8], 3.6, 1.6, 62),
   yard: seen([5.4, 19], [-6, 0], 2.4, 5, 70),
+  yokerack: { from: [-23.96, 2.82, -10.81], to: [-26.1, 2.37, -12.35], fov: 48 },
 };
 
 /** The keep's inside. */

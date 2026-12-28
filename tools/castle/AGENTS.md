@@ -117,7 +117,12 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   Run `workshop break` and `workshop 60hz break`. Track the same objects after the workers leave and on their
   return. Check the elbows too. A perfect grip concealed a 15 cm jump as the hands opened over the forks.
   See `--keep blade@49.2 --hour 18.4883 --clock --hero 0,0` and
-  `-23.96,2.82,-10.81,-26.1,2.37,-12.35,48@69 --hour 17.4979166667 --clock --hero 0,13`.
+  `yokerack@69 --hour 17.4979166667 --clock --hero 0,13`.
+- `studio.ts` sets the camera after the simulation step. A second view at zero elapsed time still
+  updates cutaways and the floor under the hero. Keep the planted feet, wrists and head in the
+  same place. `workshop redraw` compares both views during the watch change and the water run.
+  A second base pose without the leg solver moved a hand by 79 mm. Count moving actors too.
+  For freight check the driver and both porters separately, including during a pivot with the chest.
 - `transitions.ts` checks the whole round at 30 Hz, including unlabelled walks and task changes.
   Measure wrist travel in the root frame and toe movement in the world. Count steps as well as slips.
   A foot solver on the wrong floor may never plant either boot. Follow the rendered sole after easing,
