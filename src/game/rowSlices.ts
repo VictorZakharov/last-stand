@@ -42,10 +42,16 @@ export class LobbyPace {
     return this.deadline - drawn;
   }
 
+  /** Time left for priority work, after any painting for the first hit. */
+  left(now: number): number {
+    const left = this.deadline - now;
+    return left < 0.25 ? 0 : left;
+  }
+
   /** Time left after the plinths. In the first seconds leave a fast display room to present. */
   remaining(now: number, opening: boolean): number {
-    const left = this.deadline - now;
-    if (left < 0.25) return 0;
+    const left = this.left(now);
+    if (!left) return 0;
     if (!opening || this.progress) {
       this.opening = 0;
       return left;

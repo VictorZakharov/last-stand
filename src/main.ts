@@ -1757,8 +1757,16 @@ function queueLobbyWork(): void {
 // The doorway has its own priority path in prepareDais.
 const lobbyPace = new LobbyPace();
 let lobbyWork = false;
+let numbersAfterDraw = false;
 function buildInSpareTime(start: number): void {
-  buildDaisAfterDraw(lobbyPace.begin(start, perfClock.now(), RUST.backend === 'webgl2'));
+  let room = lobbyPace.begin(start, perfClock.now(), RUST.backend === 'webgl2');
+  // A digit strip can take several ms to paint. Give it first claim on the same
+  // deadline as the row, then charge its actual cost before starting another piece.
+  if (numbersAfterDraw && room > 0) {
+    readyNumbers();
+    room = lobbyPace.left(perfClock.now());
+  }
+  buildDaisAfterDraw(room);
   if (!lobbyWork) return;
   // Even a high-priority approach to a battle portal is speculative once
   // the hero is going through the arch. Resume outside the ward and keep.
@@ -1923,7 +1931,10 @@ function update(dt: number, draw = true): void {
   if (draw) {
     updateFloaters(dt, !handOverOn() && !idOpen('talk'));
     // (his blows' numbers painted in the lobby, before the first hit asks for them)
-    if (G.mode === 'menu') readyNumbers();
+    if (G.mode === 'menu') {
+      numbersAfterDraw = RUST.backend === 'webgl2' && revealed && !hallOpen();
+      if (!numbersAfterDraw) readyNumbers();
+    }
     perfLap('floaters');
     // the crosshair bold while a drawn shot is held at full draw, swelling into it once (its arrowhead glints then too)
     followClass(crosshair, 'full', G.player.drawnFull);
@@ -2029,6 +2040,7 @@ let lastBackdrop = -Infinity;
 function frame(timestamp: number, prepareOnExit: boolean): void {
   const began = perfClock.now();
   lobbyWork = false;
+  numbersAfterDraw = false;
   framePartsBegin();
   recordInputDelivery();
 

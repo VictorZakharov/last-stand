@@ -14,9 +14,12 @@ test('the draw and the plinths spend one deadline with the lobby queue', () => {
 test('WebGL leaves the last piece room even when the plinths and the queue both run', () => {
   const pace = new LobbyPace();
   assert.equal(pace.begin(100, 107, true), 4);
+  assert.equal(pace.left(109), 2, 'painting the digits spends the plinths’ time too');
+  assert.equal(pace.left(110.9), 0);
   assert.equal(pace.remaining(110, false), 1);
   assert.equal(pace.remaining(111, false), 0);
   for (let i = 1; i <= 4; i++) assert.equal(pace.begin(100, 112, true), i === 4 ? 1 : 0);
+  assert.equal(pace.left(114), 0, 'one long paint cannot also start the plinths');
   assert.equal(pace.remaining(113, false), 0);
 });
 
