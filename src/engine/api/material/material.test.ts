@@ -116,6 +116,17 @@ test('the parameters object: a vector copied, a map shared, an unknown key left 
   assert.equal((m as unknown as Record<string, unknown>).nothing, undefined);
 });
 
+test('drawing both sides only shares their lighting normal when requested', () => {
+  const sheet = new LitMaterial({ side: DoubleSide });
+  const tuft = new LitMaterial({ side: DoubleSide, litBothSides: true });
+  assert.equal(sheet.litBothSides, false);
+  assert.equal(tuft.clone().litBothSides, true);
+  const version = tuft.version;
+  tuft.litBothSides = false;
+  assert.equal(tuft.version, version + 1);
+  assert.equal(tuft.side, DoubleSide);
+});
+
 test('a clone has everything, its colours its own and its maps shared', () => {
   const map = new DataTexture(new Uint8Array(4));
   const m = new LitMaterial({ color: 0x336699, map, roughness: 0.3, blending: AdditiveBlending, side: BackSide });

@@ -133,6 +133,10 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
 - `meadow.ts`: both the hard mask and its blurred copy need `readCtx2d`. The engine reads the blurred one back
   for `bakeSwardMap` and `maskWithSolids`. Waiting behind Chrome's GPU work there held the loading screen for
   562 ms on one first visit and 16.7 s on another (`npm run stalls -- --scenario boot --js`).
+  Keep `litBothSides` on the meadow's double-sided cards. Bulwark tests direct lamps against the face normal
+  saved before the grass shader sets its upward normal. Flipping that face on the back darkened whole tufts by
+  the notice board. Compare `lab rust --village --hour 0 --at=-4.75,-4.1 --turned 62 --zoom 0.45 --boot high`
+  with the lamps alone (`--tune "rust.lightCache=0;rust.ownPoints=0"`). The baked light masks much of the fault.
 - `navigation.ts`: a field's heap holds each entry's cost as it was pushed (`heapCost`), and an entry whose cell has
   got cheaper since is passed over as it pops (#1243). Ordered by `cost[cell]`, which a later relaxation lowers in
   place, the heap's order broke: cells popped early, were expanded at a cost not yet final and expanded again, never

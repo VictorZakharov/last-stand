@@ -100,7 +100,8 @@ Data the engine reads, nothing compiled on the page.
 - `LitMaterial` (three's `MeshStandardMaterial` and `MeshPhysicalMaterial`): `color`, `map`, `roughness`,
   `metalness`, `roughnessMap`, `metalnessMap`, `normalMap`, `normalScale`, `bumpMap`, `bumpScale`, `emissive`,
   `emissiveIntensity`, `emissiveMap`, `alphaMap`, `flatShading`, `clearcoat`, `clearcoatRoughness`, `sheen`,
-  `sheenColor`, `sheenRoughness`, `sheenColorMap`, `envMapIntensity`, `vertexColors`.
+  `sheenColor`, `sheenRoughness`, `sheenColorMap`, `envMapIntensity`, `vertexColors`. On a double-sided card,
+  `litBothSides` keeps the front's lighting normal on the back (off by default).
 - `UnlitMaterial` (three's `MeshBasicMaterial`): `color`, `map`, `alphaMap`, `vertexColors`, `fog`.
 - `LookMaterial` (three's `ShaderMaterial`): `uniforms` (`{ name: { value } }`, as the looks read them), `defines`,
   drawn by its look (`rustLook`) alone.
