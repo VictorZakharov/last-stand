@@ -2,6 +2,8 @@
 // columns and from corbels in the walls. A tunnel's arch is half an ellipse, so bays of any width come to one crown, and
 // each side of a bay is open to its full height in its middle, where the doorways are.
 import { BAYS, COLUMNS, VAULTS } from '../../data/castleCellars';
+import { INSIDE } from '../../data/castleKeep';
+import { ARCHES, ARCHWAY, signsOf } from '../../data/castleStairs';
 import { Geometry, Node, Vec2, Vec3, type LitMaterial } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { Laid } from './eased';
@@ -20,13 +22,22 @@ const GROIN: Profile = [[0.03, -0.09], [-0.05, -0.09], [-0.075, -0.05], [-0.13, 
 const BETWEEN: Profile = [[0.03, -0.19], [-0.07, -0.19], [-0.07, -0.13], [-0.14, -0.1], [-0.14, 0.1], [-0.07, 0.13], [-0.07, 0.19], [0.03, 0.19]];
 const COLUMN = { r: 0.31, base: 0.3, capital: 0.4 };
 
+// The square corners at the two stairs are open passages. Spring the
+// three ribs off the head of the diagonal arch instead of suspending a
+// corbel in its middle. The opposite ends still meet their own brackets.
+const stairs = ARCHES.cellars.map(({ corner }) => signsOf(corner));
+function springAt(x: number, z: number): number {
+  return stairs.some(({ sx, sz }) => Math.hypot(x - sx * INSIDE.x, z - sz * INSIDE.z) < 0.001)
+    ? ARCHWAY.spring + ARCHWAY.half + 0.12 : VAULTS.spring;
+}
+
 /** the tunnel's height and its way in, at `turn` round its arch (0 to π) over a half width */
-function tunnel(turn: number, half: number): { t: number; y: number; across: number; down: number } {
-  const rise = VAULTS.crown - VAULTS.spring;
+function tunnel(turn: number, half: number, spring: number): { t: number; y: number; across: number; down: number } {
+  const rise = VAULTS.crown - spring;
   const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
   const [nx, ny] = [cos / half, sin / rise];
   const long = Math.hypot(nx, ny);
-  return { t: cos, y: VAULTS.spring + sin * rise, across: -nx / long, down: -ny / long };
+  return { t: cos, y: spring + sin * rise, across: -nx / long, down: -ny / long };
 }
 
 /** A bay's four webs, seen from under: each lies along its own tunnel from the groins out to its side of the bay. */
@@ -35,9 +46,11 @@ function webs(west: number, east: number, north: number, south: number): Geometr
   const middle = [(west + east) / 2, (north + south) / 2], halves = [(east - west) / 2, (south - north) / 2];
   for (const along of [0, 1]) for (const side of [-1, 1]) {
     const across = 1 - along;
-    let before: [number, number] | null = null, run = 0;
+    let before: [number, number] | null = null, run = 0, lastY = 0;
+    const end = (sign: number) => springAt(middle[0] + (along ? sign : side) * halves[0], middle[1] + (along ? side : sign) * halves[1]);
+    const start = end(1), finish = end(-1);
     for (let k = 0; k <= ROUND; k++) {
-      const { t, y, across: outward, down } = tunnel((Math.PI * k) / ROUND, halves[across]);
+      const { t, y, across: outward, down } = tunnel((Math.PI * k) / ROUND, halves[across], k < ROUND / 2 ? start : finish);
       const way = along ? new Vec3(outward, down, 0) : new Vec3(0, down, outward);
       const at = (reach: number): Vec3 => {
         const spot = [0, 0];
@@ -45,7 +58,8 @@ function webs(west: number, east: number, north: number, south: number): Geometr
         spot[across] = middle[across] + t * halves[across];
         return new Vec3(spot[0], y, spot[1]);
       };
-      if (k) run += Math.hypot((t - Math.cos((Math.PI * (k - 1)) / ROUND)) * halves[across], y - tunnel((Math.PI * (k - 1)) / ROUND, halves[across]).y);
+      if (k) run += Math.hypot((t - Math.cos((Math.PI * (k - 1)) / ROUND)) * halves[across], y - lastY);
+      lastY = y;
       const corners = [Math.abs(t), 1].map((reach) => laid.corner(at(reach), way, reach * halves[along] * TEXEL * 1.6, run * TEXEL * 1.6)) as [number, number];
       if (before) laid.quad(before[0], before[1], corners[1], corners[0], way);
       before = corners;
@@ -57,12 +71,23 @@ function webs(west: number, east: number, north: number, south: number): Geometr
 /** A rib along an arch `half` wide, its middle at (x, z), turned `turn`. */
 function rib(node: Node, mats: CastleMats, half: number, profile: Profile, x: number, z: number, turn: number, wide = 1): void {
   const cut = profile.map(([off, side]) => [off, side * wide] as const);
-  add(framed(node, x, 0, z, turn), moulded(archLine(half, VAULTS.spring, VAULTS.crown - VAULTS.spring), cut, 16), mats.trim);
+  const end = (sign: number) => {
+    const spring = springAt(x + sign * half * Math.cos(turn), z - sign * half * Math.sin(turn));
+    return archLine(half, spring, VAULTS.crown - spring);
+  };
+  const start = end(-1), finish = end(1);
+  add(framed(node, x, 0, z, turn), moulded(t => t < 0.5 ? start(t) : finish(t), cut, 16), mats.trim);
 }
 
 /** The vaults over every room, and the corbels they spring from in the walls. */
 export function stoneVaults(ceiling: Node, mats: CastleMats, stone: LitMaterial): void {
   const isColumn = (x: number, z: number): boolean => COLUMNS.some(([cx, cz]) => cx === x && cz === z);
+  // The square corner lies 19 cm behind the jamb. Seat the rib ends
+  // on a stone bonded into the back of the arch, above its crown.
+  for (const { sx, sz } of stairs) {
+    const seat = framed(ceiling, sx * INSIDE.x, 0, sz * INSIDE.z, Math.atan2(-sx, -sz));
+    put(seat, shapes.box(0.68, 0.24, 0.6), mats.trim, 0, ARCHWAY.spring + ARCHWAY.half + 0.13, 0.015);
+  }
   for (const { x: xs, z: zs } of Object.values(BAYS)) {
     for (let i = 0; i + 1 < xs.length; i++) for (let j = 0; j + 1 < zs.length; j++) {
       const [west, east, north, south] = [xs[i], xs[i + 1], zs[j], zs[j + 1]];
@@ -81,7 +106,9 @@ export function stoneVaults(ceiling: Node, mats: CastleMats, stone: LitMaterial)
       if (j + 2 === zs.length) rib(ceiling, mats, halfX, BETWEEN, x, south, 0, broad(i, true));
       if (i + 2 === xs.length) rib(ceiling, mats, halfZ, BETWEEN, east, z, Math.PI / 2, broad(j, true));
     }
-    for (const x of xs) for (const z of zs) if (!isColumn(x, z)) corbel(framed(ceiling, x, 0, z), mats, 0, VAULTS.spring + 0.04, 0.24, 0.46);
+    for (const x of xs) for (const z of zs) if (!isColumn(x, z) && springAt(x, z) === VAULTS.spring) {
+      corbel(framed(ceiling, x, 0, z), mats, 0, VAULTS.spring + 0.04, 0.24, 0.46);
+    }
   }
 }
 
