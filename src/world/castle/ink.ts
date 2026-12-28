@@ -105,7 +105,10 @@ export class LedgerInk {
     row(lines[0], width, 0.083, this.marks, laid);
     this.second = this.marks.length;
     row(lines[1], width, 0.109, this.marks, laid);
-    const ink = this.ink = add(room, laid.geometry(), mats.dark);
+    // Each group of six vertices is one stroke in writing order. Keep the
+    // ink non-indexed so RoomLadder cannot swap in a simplified index and
+    // discard the live draw range while the reader approaches the desk.
+    const ink = this.ink = add(room, laid.geometry().toNonIndexed(), mats.dark);
     ink.name = 'ledger ink';
     const { position } = ink.geometry.attributes;
     this.heights = Float32Array.from({ length: position.count }, (_, i) => position.getY(i));

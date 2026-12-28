@@ -11,13 +11,16 @@ export function writtenWords(ink: Mesh, pen: Node) {
   let worst = '';
   const { geometry } = ink;
   const { position } = geometry.attributes;
+  if (geometry.index || position.count % 6) throw Error('Ink strokes must retain their ordered triangles');
   return {
     sample(action: string, phase: number) {
       const { count } = geometry.drawRange;
+      if (ink.geometry !== geometry || count > position.count || count % 6) bad++;
       if (count > previous) {
         if (action !== 'write' || !ink.visible || !pen.visible) bad++;
-        const i = count / 6 * 4 - 2;
-        ink.localToWorld(end.set(position.getX(i), position.getY(i), position.getZ(i)));
+        // The last two vertices of the first triangle straddle the new stroke end.
+        end.fromBufferAttribute(position, count - 5).lerp(point.fromBufferAttribute(position, count - 4), 0.5);
+        ink.localToWorld(end);
         pen.localToWorld(point.set(0, 0.16, 0));
         if (gap < point.distanceTo(end)) {
           gap = point.distanceTo(end);
@@ -31,7 +34,7 @@ export function writtenWords(ink: Mesh, pen: Node) {
         if (ink.visible && ink.rotation.z > 0) turned++;
         else bad++;
       }
-      if (count && count === position.count / 4 * 6 && action !== 'write' && action !== 'turnPage') {
+      if (count && count === position.count && action !== 'write' && action !== 'turnPage') {
         if (ink.visible) full++;
         else bad++;
       }
