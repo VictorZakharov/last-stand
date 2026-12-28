@@ -58,7 +58,7 @@ export function act(deed: Deed, t: number, doing: Doing, inside = false): void {
     doing.turn = -0.12 * call;
     // Keep the hand beside the pouch between calls. Switching out of the
     // arm swing halfway through a short call whipped the wrist up to the face.
-    doing.right = right.set(-0.205 + 0.165 * call, 1.01 + 0.5 * call, 0.183 + 0.047 * call);
+    doing.right = right.set(-0.266 + 0.226 * call, 1.025 + 0.485 * call, 0.156 + 0.074 * call);
   } else if (deed === 'stir') {
     const round = t * 1.7;
     doing.lean = 0.22 + 0.04 * Math.sin(round);

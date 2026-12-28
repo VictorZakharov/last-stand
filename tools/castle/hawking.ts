@@ -40,6 +40,14 @@ export function falconry(room: Node) {
   const ray = new Raycaster();
   const billMiss = new Vec3();
   const skin = palm.children.filter(n => (n as Mesh).isMesh && n.visible);
+  let under = Infinity, over = -Infinity, detached = 0, portion = 0;
+  let worstAt = '';
+  let start = '';
+  const bag = wren.getObjectByName('game bag')!;
+  let carrying = false, found = 0, edge = Infinity, bendFeed = 0;
+  let rimAt = '', bent = '';
+  let depth = 0, into = '', gathered = 0, touched = false;
+  const location = (p: Vec3) => p.toArray().map(a => a.toFixed(4)).join(',');
   let closest = Infinity, farthest = 0, pecks = 0, missing = 0, low = Infinity, high = -Infinity;
   beak.traverse(node => {
     if (!(node as Mesh).isMesh) return;
@@ -111,6 +119,65 @@ export function falconry(room: Node) {
       furthest = Math.max(furthest, Math.abs(tether.position.x - wren.worldToLocal(v.copy(FIST.at)).x));
     }
     if (reward.visible && action !== 'feed') missing++;
+    if (reward.visible) {
+      if (!carrying) {
+        const seat = bag.worldToLocal(reward.getWorldPosition(point));
+        start = location(seat);
+        if (Math.abs(seat.x) < 0.035 && Math.abs(seat.z) < 0.044 && seat.y < -0.015 && seat.y > -0.11) found++;
+        else missing++;
+      }
+      // Follow the back of the morsel along the hand normal, even while
+      // the hand is still turning over or the bird takes the last bite.
+      palm.updateWorldMatrix(true, true);
+      const towards = point.set(0, 0, 1).transformDirection(palm.matrixWorld);
+      reward.localToWorld(food.set(0, 0, 0.0115));
+      ray.set(food.addScaledVector(towards, -0.045), towards);
+      const gap = (ray.intersectObjects(skin)[0]?.distance ?? Infinity) - 0.045;
+      if (gap > over) worstAt = phase.toFixed(3);
+      under = Math.min(under, gap);
+      over = Math.max(over, gap);
+      if (gap > 0.003 || gap < -0.003) detached++;
+      portion++;
+    }
+    if (action !== 'feed') touched = false;
+    if (action === 'feed') {
+      const angle = down.angleTo(point.copy(down).applyQuaternion(palm.quaternion)) * 180 / Math.PI;
+      if (angle > bendFeed) bent = phase.toFixed(3);
+      bendFeed = Math.max(angle, bendFeed);
+    }
+    if (bag.getWorldPosition(food).distanceTo(palm.getWorldPosition(point)) < 0.312) {
+      palm.updateWorldMatrix(true, true);
+      const mesh = hand.bareSkin;
+      const pose = mesh.poser();
+      const distance = (p: Vec3, radius: number, part: string) => {
+        bag.worldToLocal(p);
+        const x = Math.abs(p.x), z = Math.abs(p.z);
+        if (x < 0.055 && z < 0.054 && !radius) {
+          if (p.y < depth) {
+            depth = p.y;
+            into = location(p) + ' ' + part + ' at ' + phase.toFixed(3);
+          }
+          if (p.y <= -0.073) touched = true;
+        }
+        const side = Math.max(Math.abs(x - 0.068) - 0.006, z - 0.072, p.y, -0.142 - p.y);
+        const end = Math.max(Math.abs(z - 0.066) - 0.006, x - 0.065, p.y + (p.z > 0 ? 0.035 : 0), -0.142 - p.y);
+        const dx = Math.abs(x - 0.018) - 0.0095, dz = Math.abs(p.z + 0.086) - 0.0175;
+        const dy = Math.abs(p.y - 0.057) - 0.096;
+        const straps = radius ? Math.hypot(Math.max(0, dx), Math.max(0, dy), Math.max(0, dz)) : Math.max(dx, dy, dz);
+        const base = Math.max(x - 0.074, z - 0.072, p.y + 0.134, -0.15 - p.y);
+        const gap = Math.min(side, end, base, straps) - radius;
+        if (gap < edge) {
+          edge = gap;
+          rimAt = part + ' ' + action + ' at ' + phase.toFixed(3) + ' ' + location(p);
+        }
+      };
+      for (let i = 0; i < mesh.geometry.attributes.position.count; i++)
+        distance(pose(i, point).applyMatrix4(mesh.matrixWorld), 0, 'hand');
+      for (let i = 0; i < 4; i++)
+        distance(palm.parent!.localToWorld(point.set(0, 0.026 + i * 0.017, 0)), 0.052, 'cuff');
+    }
+    if (reward.visible && !carrying && touched) gathered++;
+    carrying = reward.visible;
     if (action === 'feed' && phase >= 0.41 && phase <= 0.576) {
       if (!reward.visible) missing++;
       reward.getWorldPosition(food);
@@ -183,6 +250,15 @@ export function falconry(room: Node) {
     air = above > 2;
   }
   function report(measured: string[], faults: string[]) {
+    measured.push('Reward contact ' + portion + ', unsupported ' + detached + ', gap ' + under.toFixed(4)
+      + ' to ' + over.toFixed(4) + ' at ' + worstAt + ', pickup ' + start);
+    if (!portion || detached) faults.push('Reward off the hand');
+    measured.push('Reward bag ' + found + ' pickups, nearest ' + edge.toFixed(4) + ' ' + rimAt
+      + ', bend ' + bendFeed.toFixed(2) + ' at ' + bent);
+    measured.push('Reward reach ' + into + ', touched before pickup ' + gathered);
+    if (gathered !== found || depth < -0.078) faults.push('Fingers missed the food or went through it');
+    if (!found || !Number.isFinite(edge) || edge < 0 || bendFeed > 65)
+      faults.push('Missed or clipped the game bag or bent wrist');
     measured.push(`Needle ${flights} flights, high ${height.toFixed(2)}, largest step ${jump.toFixed(3)} m, ${
       lead}/${turns} false climbs`);
     measured.push(`Needle ${meals} feeding frames, ${missed} off the cuff, max ${worst.toFixed(4)} m at ${when}`);
@@ -213,7 +289,9 @@ export function falconry(room: Node) {
 }
 
 /** Exercise the falconer without building the ward. */
-export async function hawking() {
+export async function hawking(names: string[] = []) {
+  const hz = names.includes('60hz') ? 60 : 30;
+  const dt = 1 / hz;
   G.scene = new World();
   G.player = { pos: { x: 0, z: 13 }, obj: { position: { y: 0 } } } as unknown as typeof G.player;
   G.arena = { place: 'studio', room: 'castle' } as unknown as typeof G.arena;
@@ -233,10 +311,10 @@ export async function hawking() {
     const work = falconry(group);
     const movement = transitions(wren);
     let last = '', gap = 0, paused = false;
-    for (let frame = 0; frame < (hour === 10 ? 90 : 42) * 30; frame++) {
-      G.time = (frame + 1) / 30;
-      company.update(1 / 30, G.time, falcon.at);
-      falcon.update(G.time, 1 / 30);
+    for (let frame = 0; frame < (hour === 10 ? 90 : 42) * hz; frame++) {
+      G.time = (frame + 1) / hz;
+      company.update(dt, G.time, falcon.at);
+      falcon.update(G.time, dt);
       if (hour === 1) {
         gap = Math.max(gap, falcon.at.distanceTo(block));
         continue;
@@ -248,9 +326,9 @@ export async function hawking() {
         const previous = castleTalk.with, { phase } = wren.userData;
         try {
           castleTalk.with = 'falconer';
-          for (let i = 0; i < 24; i++) {
-            company.update(1 / 30, G.time, falcon.at);
-            falcon.update(G.time, 1 / 30);
+          for (let i = 0; i < 0.8 * hz; i++) {
+            company.update(dt, G.time, falcon.at);
+            falcon.update(G.time, dt);
             work.sample();
           }
           if (wren.userData.phase !== phase) faults.push('Lost feeding gesture during conversation');
@@ -272,10 +350,10 @@ export async function hawking() {
       let interrupted = false, resumed = false, landed = false, again = false;
       try {
         let recall = 0;
-        for (let frame = 0; frame < 70 * 30; frame++) {
-          G.time += 1 / 30;
-          company.update(1 / 30, G.time, falcon.at);
-          falcon.update(G.time, 1 / 30);
+        for (let frame = 0; frame < 70 * hz; frame++) {
+          G.time += dt;
+          company.update(dt, G.time, falcon.at);
+          falcon.update(G.time, dt);
           if (!interrupted && FIST.whistle > 0.38 && FIST.away) {
             castleTalk.with = 'falconer';
             interrupted = true;
@@ -287,7 +365,7 @@ export async function hawking() {
           }
           if (landed && FIST.whistle > 0.45) resumed = true;
           if (landed && FIST.away) again = true;
-          if (resumed && wren.userData.action === 'falcon' && ++recall === 60) break;
+          if (resumed && wren.userData.action === 'falcon' && ++recall === 2 * hz) break;
         }
       } finally {
         castleTalk.with = previous;
@@ -298,15 +376,15 @@ export async function hawking() {
       // Wren leaves just as Needle makes the last approach to the glove.
       let jumped = 0;
       const last = falcon.at.clone();
-      for (let frame = 0; frame < 32 * 30; frame++) {
-        if (frame === 26 * 30) {
+      for (let frame = 0; frame < 32 * hz; frame++) {
+        if (frame === 26 * hz) {
           if (!(falcon.at.y > block.y + 1 && FIST.held)) faults.push('Missed the descent at supper');
           // The full ward checks the shift itself. Withdraw the glove at the difficult instant here.
           FIST.held = false;
         }
-        G.time += 1 / 30;
-        if (frame < 26 * 30) company.update(1 / 30, G.time, falcon.at);
-        falcon.update(G.time, 1 / 30);
+        G.time += dt;
+        if (frame < 26 * hz) company.update(dt, G.time, falcon.at);
+        falcon.update(G.time, dt);
         jumped = Math.max(jumped, falcon.at.distanceTo(last));
         last.copy(falcon.at);
       }

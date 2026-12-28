@@ -134,6 +134,7 @@ match that level of detail here"). What each rule below was learned from is a pi
   minds one on its walk. Its hop, its flight and its way back are `SHY`'s. `lab castlebirds` walks him up to each.
 - `birds.ts`, `plumage.ts`: a folded wing and a spread one are two meshes and one is shown at a time. `fist.ts` is where Needle
   sits (`falconHeld`): her feet follow the glove, never the other way.
+  Keep the thumb above the low front lip of Wren's bag. Check the cuff at the straps too (`hawking 60hz`).
   Yield between birds. Building the falcon and four ravens together took 70 ms in a cold trace.
   Pose Wren first, then update Needle. The whistle releases her for two circuits, narrow over the east
   lane until she clears the turret. Wren collects her on returning to the mews. If supper starts during

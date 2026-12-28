@@ -53,20 +53,32 @@ export function falconHeld(doing: Doing, { action, u }: Routine, dt: number): vo
 
 const ease = (n: number) => smooth(clamp(n, 0, 1));
 const offer = new Vec3(), fingers = new Vec3(), down = new Vec3(0, -1, 0);
-const pouch = new Vec3(-0.205, 1.01, 0.183);
+const pouch = new Vec3(-0.266, 1.025, 0.156);
+const scoop = new Vec3(), outside = new Vec3();
+// The mouth of the game bag, relative to the belt. Reach in before turning the palm up.
+const GAME_BAG = new Vec3(0, 0.912, 0.235);
+const reachIn = new Vec3();
 export const TO_HAND = -1.19;
 export const REWARD = new Vec3(0, -0.102, -0.017);
 
 /** The bird bows to the level of the open palm. Bring it up under the bill before the peck. */
 export function offerReward(body: Body, u: number, doing: Doing): void {
   FIST.feed = u;
-  const raise = ease((u - 0.11) / 0.295) * ease((0.946 - u) / 0.252);
+  const raise = ease((u - 0.203) / 0.202) * ease((0.946 - u) / 0.252);
   const yaw = body.root.rotation.y + TO_HAND;
   const scale = body.root.scale.x * body.hands.R.vis.scale.x;
   offer.set(Math.sin(yaw) * 0.217, 0.197, Math.cos(yaw) * 0.217).add(FIST.at);
   fingers.set(0.95, 0, 0.312).transformDirection(body.root.matrixWorld);
   giving.copy(offer).addScaledVector(fingers, REWARD.y * scale).y += REWARD.z * scale;
-  doing.right = body.root.worldToLocal(giving).lerp(pouch, 1 - raise);
+  const dip = ease((u - 0.071) / 0.066) * ease((0.226 - u) / 0.069);
+  scoop.copy(GAME_BAG);
+  scoop.x -= 0.062;
+  scoop.z -= 0.023;
+  scoop.y += 0.185 - body.j.P.hipY - 0.128 * dip;
+  body.root.worldToLocal(body.j.hips.localToWorld(scoop));
+  scoop.lerp(pouch, 1 - ease(u / 0.092) * ease((0.6 - u) / 0.18));
+  scoop.y += 0.065 * Math.sin(Math.PI * ease(u / 0.092));
+  doing.right = body.root.worldToLocal(giving).lerp(scoop, 1 - raise);
   doing.right.x -= 0.082 * Math.sin(raise * Math.PI);
   doing.left = bearing.set(0.283, 1.163, 0.354);
   doing.gripped = true;
@@ -77,12 +89,19 @@ export function offerReward(body: Body, u: number, doing: Doing): void {
 
 export function showReward(body: Body, morsel: Node): void {
   const u = FIST.feed;
-  morsel.visible = u > 0.065 && u < 0.62;
+  morsel.visible = u > 0.136 && u < 0.62;
   if (!u) return;
-  const reach = ease((u - 0.06) / 0.25) * ease((0.94 - u) / 0.22);
-  poseHand(body.hands.R, 0.56 - 0.39 * reach, 0.06);
+  const reach = ease((u - 0.178) / 0.172) * ease((0.94 - u) / 0.22);
+  const dip = ease(u / 0.078) * ease((0.427 - u) / 0.045);
+  poseHand(body.hands.R, 0.32 + 0.18 * ease((u - 0.111) / 0.046) - 0.33 * reach, 0.06);
+  outside.set(-0.91, -0.416, 0).transformDirection(body.root.matrixWorld);
+  reachIn.set(0.416, -0.91, 0.227).transformDirection(body.root.matrixWorld);
+  palm(body.hands.R, reachIn, outside, dip);
   palm(body.hands.R, fingers, down, reach);
-  morsel.scale.setScalar(ease((u - 0.065) / 0.045) * ease((0.62 - u) / 0.08));
+  const bite = ease((u - 0.136) / 0.021) * ease((0.62 - u) / 0.08);
+  morsel.scale.setScalar(bite);
+  // Needle takes the top first. Keep the underside against Wren's palm.
+  morsel.position.z = REWARD.z + 0.0115 * (1 - bite);
 }
 
 const up = new Vec3(0, 1, 0);
@@ -108,6 +127,26 @@ export class Jess {
   get occupied(): boolean { return this.reach > 0.1; }
 
   constructor(body: Body, mats: CastleMats) {
+    const bag = new Node();
+    bag.name = 'game bag';
+    body.j.hips.add(bag);
+    bag.position.copy(GAME_BAG);
+    bag.position.y -= body.j.P.hipY;
+    const leather = (x: number, y: number, z: number, w: number, h: number, d: number) =>
+      add(bag, shapes.roundedBox(w, h, d, 2, 0.005), mats.leather, x, y, z);
+    leather(0, -0.142, 0, 0.148, 0.016, 0.144);
+    // A stack of cut strips. The index dips to the top layer before the hand cups.
+    add(bag, shapes.roundedBox(0.117, 0.04, 0.109, 2, 0.008), mats.crimson, 0, -0.114, 0);
+    for (let i = -1; i <= 1; i++)
+      add(bag, shapes.roundedBox(0.11, 0.019, 0.035, 2, 0.005), mats.crimson, 0, -0.0845, 0.036 * i);
+    for (const side of [-1, 1]) {
+      leather(0.068 * side, -0.071, 0, 0.012, 0.142, 0.144);
+      // A scooped front keeps the thumb over the lip as the fingers close.
+      const height = side > 0 ? 0.107 : 0.142;
+      leather(0, height / 2 - 0.142, 0.066 * side, 0.13, height, 0.012);
+      leather(0.018 * side, 0.057, -0.086, 0.019, 0.192, 0.035);
+      add(bag, shapes.sphere(0.006, 8, 5), mats.gold, 0.033 * side, -0.055, 0.072);
+    }
     if (body.head) toGroup(-6, 62, body.head.midZ(52) + 2, this.lip);
     const { strap } = this;
     strap.name = 'glove tether';
@@ -172,7 +211,7 @@ export class Jess {
     to.copy(this.cuff(body)).addScaledVector(axis, -LENGTH * body.root.scale.y);
     doing.right = body.root.worldToLocal(wrist.copy(to).sub(offset)).lerp(pouch, 1 - this.reach);
     doing.right.z += 0.073 * Math.sin(Math.PI * this.reach);
-    doing.left = bearing.set(wind ? 0.193 : 0.19, wind ? 1.205 : 1.224, wind ? 0.356 : 0.376);
+    doing.left = bearing.set(wind ? 0.193 : 0.19, wind ? 1.245 : 1.224, wind ? 0.384 : 0.376);
     doing.look = to;
     doing.turn = 0.16;
     doing.lean = 0.076;

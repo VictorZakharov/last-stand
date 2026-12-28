@@ -41,6 +41,7 @@ npm run castle -- grooming                           # Tobin with both horses, w
 npm run castle -- grooming 60hz                      # fingers and cuffs at the bin, grain on the palm
 npm run castle -- chestnutfeed --at 30.68 --film 6.4 --hero 0,13 --tag oats
 npm run castle -- hawking                            # Wren, both flights, a change of perch and night at the mews
+npm run castle -- hawking 60hz                       # bag rim and straps, palm contact from pickup to peck
 npm run castle -- peregrine --at 11 --film 20 --hero 0,13  # follow Needle off the glove and back
 npm run castle -- service                            # both pages, two cups, the return visit and the gallery shelf
 npm run castle -- workshop gardener                  # wrist, tool and foot motion without building the ward (also carrier, cook, gateSergeant, smith)

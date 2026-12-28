@@ -130,7 +130,7 @@ export const VIEWS: Record<string, View> = {
   mewsblock: at(FALCON_AT, [-0.55, 1.48, 1.24], 1.26, 39),
   needle: at(within(PLACES.mews, -4, 5.6, -0.6), [0.89, 1.64, 1.48], 1.37, 38),
   needlewide: at(within(PLACES.mews, -4.8, 6.3, -0.88), [1.24, 2.16, 3.82], 1.5, 49),
-  offering: at(within(PLACES.mews, -5.6, 7, -Math.PI / 2 + 0.5), [-0.58, 1.58, 1.6], 1.38, 36),
+  offering: at(within(PLACES.mews, -5.6, 7, -Math.PI / 2 + 0.5), [-0.58, 1.58, 1.6], 1.285, 40),
   whistle: at(within(PLACES.mews, -4, 5.6, -0.6), [-0.62, 1.68, 1.03], 1.493, 36),
   orders: at(within(PLACES.table, 0.34, 0.23), [1.13, 1.65, -1.1], 1.16, 43),
   over: { from: [22, 34, 40], to: [0, 0, -4], fov: 50 },
