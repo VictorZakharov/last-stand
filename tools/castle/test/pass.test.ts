@@ -7,6 +7,7 @@ import { meadowAt, onLand } from '../../../src/world/castle/pass/cover.ts';
 import { EDGE, LAND, landHigh, northRoad, passRoad, roadBy, stream } from '../../../src/world/castle/pass/lie.ts';
 import { DELIVERY, freightAt } from '../../../src/world/castle/freightRoute.ts';
 import { within } from '../../../src/world/castle/plots.ts';
+import { ridgeCover } from '../ridge.ts';
 
 const spots: (readonly [number, number])[] = [];
 for (let x = -50; x <= 90; x += 0.75) for (let z = -72; z <= 58; z += 0.75) spots.push([x, z] as const);
@@ -52,15 +53,15 @@ test("the merchant's cart comes out from behind the ridge, seen from nowhere as 
   for (const [name, x, high, z] of EYES) {
     // (its load's top, on its axle and a donkey's length before it)
     for (const [toX, toZ] of [[begins.ax, begins.az], [begins.x, begins.z]]) {
-      let hidden = -Infinity;
-      for (let share = 0.15; share < 0.98; share += 0.01) {
-        const over = high + (2.2 - high) * share;
-        hidden = Math.max(hidden, landHigh(x + (toX - x) * share, z + (toZ - z) * share) - over);
-      }
+      const hidden = ridgeCover(x, high, z, toX, 2.2, toZ);
       const line = `the line from ${name} to ${toX.toFixed(1)}, ${toZ.toFixed(1)}`;
       assert.ok(hidden > 0.25, `the land stands ${hidden.toFixed(2)} m over ${line}`);
     }
   }
+});
+
+test('the gate watch can see the load once it clears the ridge', () => {
+  assert.ok(ridgeCover(7, 9, 26, 7, 2.2, 49) < 0);
 });
 
 test("the road is level under the cart's wheels past the bridge", () => {

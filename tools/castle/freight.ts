@@ -11,7 +11,6 @@ import { freight, LIP, TUB } from '../../src/world/castle/freight';
 import { CART } from '../../src/world/castle/freightCart';
 import { DELIVERY } from '../../src/world/castle/freightRoute';
 import { grille } from '../../src/world/castle/gate';
-import { landHigh } from '../../src/world/castle/pass/lie';
 import { castleMats } from '../../src/world/castle/mats';
 import { wardRelief } from '../../src/world/castle/wardFloors';
 import { groundHeight, setRelief } from '../../src/world/ground';
@@ -24,6 +23,7 @@ import { shaftLoop } from './freightShaft';
 import { endStops } from './freightStops';
 import { crossing, interruption } from './freightTraffic';
 import { gateYard } from './freightYard';
+import { ridgeCover } from './ridge';
 
 const mm = (v: number) => (v * 1000).toFixed(1) + ' mm';
 const V = () => new Vec3();
@@ -101,9 +101,7 @@ export async function freightCheck(hz = 30) {
           const z = part.z - door.position.z;
           if (closed) {
             screened++;
-            const u = (51 - GATE.z) / (part.z - GATE.z);
-            const hill = landHigh(GATE.x + u * (part.x - GATE.x), 51);
-            cover = Math.min(cover, hill - (9 * (1 - u) + u * part.h));
+            cover = Math.min(cover, ridgeCover(GATE.x, 9, GATE.z, part.x, part.h, part.z));
           }
           if (Math.abs(z) < part.r + 0.115) {
             traversed++;
