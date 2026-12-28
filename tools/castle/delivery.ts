@@ -1,7 +1,7 @@
 // Run the actual supply train, carriers, scale and gate in one room. Use
 // world-space readings through attachment changes, including rejected jars.
 import { COURT } from '../../src/data/castlePlan';
-import { type InstancedMesh, Mat4, Node, Quat, Vec3, World } from '../../src/engine/api/index.ts';
+import { type InstancedMesh, Mat4, type Mesh, Node, Quat, Vec3, World } from '../../src/engine/api/index.ts';
 import { preloadHands } from '../../src/entities/models/hands';
 import { G } from '../../src/state';
 import type { Obstacle } from '../../src/types';
@@ -42,7 +42,10 @@ export async function deliveryCheck(hz: number) {
   const cracked = bearers.cargo.basket.getObjectByName('broken wax seal')!;
   const intact = bearers.cargo.basket.getObjectByName('wax seal')!;
   const dish = hoist.platform.getObjectByName('spill bowl')!;
-  const grain = dish.getObjectByName('caught grain')!;
+  const grain = dish.getObjectByName('caught grain') as Mesh;
+  const pile = grain.geometry.attributes.position;
+  const seam = bearers.cargo.sack.getObjectByName('split grain seam')!;
+  let edges = 0, outside = 0, torn = 0;
   const stream = bearers.cargo.sack.getObjectByName('spilling grain') as InstancedMesh;
   const people = bearers.crew.map(bodyProbes);
   const gateRoom = receivingClearance(group, bearers.crew);
@@ -75,6 +78,16 @@ export async function deliveryCheck(hz: number) {
           if (hoist.platform.visible) faults.push('Bowl appeared on an exposed lift');
           changed++;
         }
+        if (dish.visible && grain.visible && hoist.platform.visible) {
+          for (let k = 0; k < pile.count; k++) {
+            const y = pile.getY(k) * grain.scale.y + grain.position.y;
+            const radius = Math.hypot(pile.getX(k) * grain.scale.x, pile.getZ(k) * grain.scale.z);
+            const inside = 0.057 + 0.03 * (y - 0.014) / 0.064;
+            outside = Math.max(outside, radius - inside, 0.014 - y, y - 0.078);
+            edges++;
+          }
+        }
+        if (load === 'sack' && u > 29.6 && u < 34 && seam.visible && seam.scale.x > 0.25) torn++;
         if (stream.visible) {
           if (!dish.visible || !hoist.platform.visible) lost++;
           const level = grain.position.y + 0.023 * grain.scale.y;
@@ -209,6 +222,9 @@ export async function deliveryCheck(hz: number) {
   if (!raised || !shut || collisions || bearers.crew.some(n => !n.visible)) faults.push('Receiving lane collision');
   measured.push(`Spill bowl ${spills} landings, ${spilled} missed, surface gap ${error.toFixed(5)} m`);
   if (spills < hz * 3 || spilled || changed !== 2 || error > 0.0011) faults.push('Grain missed the catch bowl');
+  measured.push(`Grain ${edges} edges, outside ${outside.toFixed(5)} m, split ${torn} frames`);
+  if (edges < 100 || outside > 0.0001) faults.push('Pile crossed the inside of the bowl');
+  if (torn < hz * 4) faults.push('Tear vanished above the lift');
   if (fullWeight < 2.6 * hz) faults.push('Grain in the bowl left the scale reading');
   measured.push(`Pan ${clamped} held, missed ${missed}, travel ${motion.toFixed(4)}, gap ${panGap.toFixed(5)} m, `
     + `wrist ${panWrist.toFixed(1)}°, elbow ${panElbow.toFixed(1)}°, canary ${slipped}`);

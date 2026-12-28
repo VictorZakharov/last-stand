@@ -188,7 +188,10 @@ export function receiving(parent: Node, mats: CastleMats) {
     catches.visible = action.load === 'chest' && u >= 47 || action.load === 'sack' && u < 47;
     catches.position.x = job.panX;
     grain.visible = caught > 0;
-    grain.scale.y = caught;
+    // A small mound spreads out as it grows. The whole top ring at the
+    // very first grain would project through the tapered wall of the pan.
+    const spread = Math.sqrt(caught);
+    grain.scale.set(spread, caught, spread);
     grain.position.y = 0.014 + 0.023 * caught;
   };
   return { base, move, platform, shutter, handle };

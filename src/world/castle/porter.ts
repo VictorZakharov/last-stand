@@ -47,7 +47,8 @@ export interface Portage {
   /** Turn the body of the cask about the horizontal pin in its bail (radians). */
   roll?: number;
   brokenSeal?: boolean;
-  /** Open seam and grain trickle, from closed to fully open. */
+  /** A tear leaves a slack fold even after the loose grain runs out. */
+  split?: boolean;
   damage?: number;
   spillAge?: number;
   /** Surface of the catch bowl in the room. */
@@ -177,8 +178,9 @@ export function* porters(parent: Node, mats: CastleMats, station: keyof typeof P
       }
       basket.seal!(!!job?.brokenSeal);
       const damage = job?.load === 'sack' ? clamp(job.damage ?? 0, 0, 1) : 0;
-      sack.seam!.visible = damage > 0;
-      sack.seam!.scale.x = damage;
+      const opening = Math.max(damage, job?.split ? 0.38 : 0);
+      sack.seam!.visible = opening > 0;
+      sack.seam!.scale.x = opening;
       spill.show(job?.spillAge ?? 0, damage, job?.spillY == null ? 0 : job.spillY - job.y);
       for (const person of carriers) person.pose(dt, t, job, active);
     },

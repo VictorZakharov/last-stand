@@ -9,7 +9,7 @@ import { supplyRound } from './bayQueue';
 import { LIFT, SERVE, serviceAt } from './cellarDeliveryService';
 import { tackle } from './cellarDeliveryTackle';
 import type { Seating } from './company';
-import { GOODS, TRANSFER } from './dayBook';
+import { GOODS, manifest, TRANSFER } from './dayBook';
 import { staffBlock } from './freightTraffic';
 import { board, framed, stud } from './joinery';
 import { add, pole } from './kit';
@@ -115,9 +115,10 @@ export function* kitchenLift(parent: Node, mats: CastleMats, obstacles: Obstacle
   const team = yield* porters(parent, mats, 'kitchen');
   const men = team.crew.map(() => staffBlock(obstacles, 0.263, 1.8));
   const carried = staffBlock(obstacles, 0.28, 1.36);
-  function step(dt: number, time: number) {
+  function step(dt: number, time: number, index: number) {
     const at = serviceAt(time);
     const { job, active } = at;
+    job.split = manifest(index, 'sack').split;
     lift.step(at.shutter, at.y, at.offer);
     pantry.step(at.door, LIFT.top, at.receive);
     team.pose(dt, time, job);
@@ -136,8 +137,8 @@ export function* kitchenDelivery(parent: Node, mats: CastleMats, obstacles: Obst
   Seating<(dt: number, t: number) => void> {
   const lift = yield* kitchenLift(parent, mats, obstacles);
   const update = (dt: number) => {
-    const { time, open } = supplyRound(hourNow());
-    lift.step(dt, open ? time : -1);
+    const { time, open, index } = supplyRound(hourNow());
+    lift.step(dt, open ? time : -1, index);
   };
   update(0);
   return update;

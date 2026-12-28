@@ -8,7 +8,7 @@ import { supplyRound } from './bayQueue';
 import { channel, racks } from './cellarDeliveryKit';
 import { BINS, carryInside, HOME, putAway, RAIL, runAt } from './cellarDeliveryPath';
 import type { Seating } from './company';
-import { callAt, dayBook, GOODS, ISSUE, pickupAt, RUNS, TRANSFER } from './dayBook';
+import { callAt, dayBook, GOODS, ISSUE, manifest, pickupAt, RUNS, TRANSFER } from './dayBook';
 import { staffBlock } from './freightTraffic';
 import { framed } from './joinery';
 import type { CastleMats } from './mats';
@@ -55,6 +55,7 @@ export function* larderRun(parent: Node, mats: CastleMats, obstacles: Obstacle[]
     }
     const run = runAt(index, time);
     const job = run ? carryInside(run) : idle;
+    job.split = manifest(index, 'sack').split;
     phase(index, time);
     pallet(run?.u ?? -5);
     team.pose(dt, time, job);

@@ -182,7 +182,14 @@ export async function cellarDeliveryCheck(hz = 30) {
     pallet, RAIL.from, RAIL.z);
   const cellar = observe(room.team, stops, hz);
   const measured: string[] = [], faults: string[] = [];
-  let counted = 0, wrong = 0;
+  let counted = 0, wrong = 0, tears = 0, intact = 0;
+  function checkSeam(team: Porters) {
+    const sack = team.cargo.sack;
+    const fold = sack.getObjectByName('split grain seam')!;
+    if (sack.getObjectByName('spilling grain')!.visible) faults.push('Grain leaking inside');
+    if (fold.visible && fold.scale.x > 0.25 && fold.scale.x < 0.6) tears++;
+    if (!fold.visible) intact++;
+  }
   const deck = new Vec3();
   const phases = GOODS.map(load => ({ t: putAway(0, load), index: 0 }));
   phases.push({ t: putAway(2, 'basket'), index: 2 });
@@ -217,6 +224,14 @@ export async function cellarDeliveryCheck(hz = 30) {
   }
   room.step(0, 2, 300);
   if (room.team.cargo.basket.visible) faults.push('refused oil entered the cellar');
+  checkSeam(room.team);
+  // Seek on receipt, on the shelf and again when taking down the very same
+  // sack. Only a delivery with a split seam should still show a puckered fold.
+  for (const t of [167, 300, ISSUE + 25]) {
+    room.step(0, 8, t);
+    if (!room.team.cargo.sack.visible) faults.push('Missing split sack');
+    checkSeam(room.team);
+  }
   room.step(0, 2, ISSUE);
   const expected = dayBook(2, ISSUE);
   for (const load of GOODS) {
@@ -228,7 +243,14 @@ export async function cellarDeliveryCheck(hz = 30) {
   shutter.report(measured, faults);
   const walls: Obstacle[] = [];
   const upper = await open(kitchenLift(new Node(), mats, walls));
-  upper.step(0, ISSUE + 14);
+  for (const index of [8, 9]) {
+    upper.step(0, ISSUE + 42, index);
+    if (!upper.team.cargo.sack.visible) faults.push('Missing pantry sack');
+    checkSeam(upper.team);
+  }
+  measured.push(`Sacking ${tears} torn, ${intact} intact`);
+  if (tears !== 4 || intact !== 2) faults.push('Sack changed on transfer');
+  upper.step(0, ISSUE + 14, 0);
   const kitchen = observe(upper.team, walls, hz, true);
   const lift = shutterCheck('lift', upper.lift.shutter.parent!.parent!, upper.lift.shutter,
     upper.lift.tray, LIFT.x, LIFT.z);
@@ -236,7 +258,7 @@ export async function cellarDeliveryCheck(hz = 30) {
     upper.pantry.tray, SERVE.x, LIFT.z, -1);
   for (let i = 15 * hz; i <= 96 * hz; i++) {
     G.time = ISSUE + i / hz;
-    const { active, t, job } = upper.step(1 / hz, G.time);
+    const { active, t, job } = upper.step(1 / hz, G.time, 0);
     lift.sample(upper.team.cargo[job.load]);
     pantry.sample(upper.team.cargo[job.load]);
     const cupboard = t < 5 ? upper.lift : upper.pantry;
