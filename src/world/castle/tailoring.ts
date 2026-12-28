@@ -229,7 +229,8 @@ export function dressTrunk(dress: Dress, j: Joints, look: Outfit, id: CastleSpea
   dress.add(trunk([[waist - 0.028, girth + 0.004, deep + 0.004, 0], [waist - 0.026, girth + 0.01, deep + 0.01, 0],
     [waist + 0.024, girth + 0.01, deep + 0.01, 0], [waist + 0.028, girth + 0.002, deep + 0.002, 0]]), look.belt, at, 'cloth', follow);
   dress.add(shapes.torus(0.024, 0.006, 6, 14).translate(0, waist, deep + 0.014), 0xb08d45, at, 'metal', follow);
-  dress.add(shapes.roundedBox(0.09, 0.1, 0.05, 2, 0.02).translate(-girth * 0.86, waist - 0.075, deep * 0.62), look.belt, at,
+  const pouchSide = id === 'gateSergeant' ? 1 : -1;
+  dress.add(shapes.roundedBox(0.09, 0.1, 0.05, 2, 0.02).translate(pouchSide * girth * 0.86, waist - 0.075, deep * 0.62), look.belt, at,
     'cloth', follow);
   const thread = look.helm || look.tunic === LIVERY || look.cloak ? 0xd4aa58 : 0xb4926c;
   // Bind the collar and waist to the same bones as the cloth under them.
@@ -379,7 +380,7 @@ export function dressTrunk(dress: Dress, j: Joints, look: Outfit, id: CastleSpea
     if (lined) binding(seam.map(p => V(p.x * 0.85, p.y, p.z + 0.003)), 0xd5bb82, 0.003);
   }
   // Satchel with a shaped flap and a button. The roll and the keeper's keys sit on opposite hips.
-  const bagX = -girth * 0.89, bagZ = deep * 0.68;
+  const bagX = pouchSide * girth * 0.89, bagZ = deep * 0.68;
   dress.add(shapes.roundedBox(0.112, 0.086, 0.052, 1, 0.015).translate(bagX, 0.991, bagZ), look.belt, at, 'cloth', follow);
   dress.add(shapes.sphere(1, 10, 6).scale(0.056, 0.031, 0.014).translate(bagX, 1.011, bagZ + 0.025),
     0x82502e, at, 'cloth', follow);
@@ -399,12 +400,13 @@ export function dressTrunk(dress: Dress, j: Joints, look: Outfit, id: CastleSpea
   const px = girth * 0.86, pz = deep * 0.69;
   const fitting = (piece: Geometry, colour: number, metal = false) =>
     dress.add(piece.translate(px, 1.034, pz), colour, at, metal ? 'metal' : 'cloth', follow);
-  fitting(shapes.box(0.04, 0.075, 0.038), look.belt);
-  fitting(shapes.torus(0.021, 0.005, 5, 12).translate(0, -0.023, 0.024), 0xce9c53, true);
-  if (id === 'housekeeper' || id === 'gateSergeant' || id === 'castellan') {
-    // The ring lifts off this leather loop for inspection (acts.ts keyRing).
-    fitting(shapes.torus(0.012, 0.0025, 5, 9).rotateY(Math.PI / 2).translate(0, -0.048, 0.022), thread, true);
-  } else if (id === 'chronicler' || id === 'page' || id === 'gardener') {
+  // Key wearers have a rigid hook on the same hip as the moving ring (acts.ts).
+  const carriesKeys = id === 'housekeeper' || id === 'gateSergeant' || id === 'castellan';
+  if (!carriesKeys) {
+    fitting(shapes.box(0.04, 0.075, 0.038), look.belt);
+    fitting(shapes.torus(0.021, 0.005, 5, 12).translate(0, -0.023, 0.024), 0xce9c53, true);
+  }
+  if (id === 'chronicler' || id === 'page' || id === 'gardener') {
     // Waxed leather slip with feather pens or freshly cut sprigs.
     fitting(shapes.cylinder(0.048, 0.039, 0.146, 10).translate(0, -0.084, 0.03), 0x6e4029);
     for (const y of [-0.024, -0.143]) fitting(shapes.cylinder(0.049, 0.049, 0.011, 10).translate(0, y, 0.03), 0xbe9659, true);
@@ -433,7 +435,7 @@ export function dressTrunk(dress: Dress, j: Joints, look: Outfit, id: CastleSpea
           sign * 0.054), thread, at, 'metal', follow);
       }
     }
-  } else {
+  } else if (!carriesKeys) {
     for (let k = 0; k < 4; k++) {
       fitting(shapes.torus(0.058, 0.007, 5, 16).scale(0.74, 1.2, 1).translate(0, -0.087, 0.02 + 0.01 * k),
         id === 'falconer' ? 0x9e552a : 0xbf995c);

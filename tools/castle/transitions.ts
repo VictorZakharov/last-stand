@@ -1,6 +1,6 @@
 // Read the posed wrists and boot soles in motion, including the unlabelled walk
 // between tasks. A middle-of-action pose alone missed a 62 cm step at the brush.
-import { Quat, Vec3, type Node } from '../../src/engine/api/index.ts';
+import { Quat, Raycaster, Vec3, type Node } from '../../src/engine/api/index.ts';
 import type { Body } from '../../src/world/castle/folk';
 import { grip } from '../../src/world/castle/fingertips';
 import { aloftAt, groundHeight, onStorey } from '../../src/world/ground';
@@ -20,6 +20,48 @@ class Peak {
   get text() { return this.value.toFixed(1) + ' ' + this.when; }
 }
 
+// At rest, measure both metal contacts across the actual hole in the ring.
+// The fingers used to return to exactly the right spot with no hook there.
+function keySeat(ring: Node, hand: Body['hands']['R']) {
+  const hook = ring.parent!.getObjectByName('key hook');
+  if (!hook) throw Error('Missing key hook');
+  const ray = new Raycaster(), origin = new Vec3(), axis = new Vec3(), at = new Vec3();
+  let checked = 0, gap = 0, fingers = Infinity, seated = false;
+  return {
+    sample(moved: number) {
+      const resting = moved < 0.0001;
+      if (resting && !seated) {
+        ring.updateWorldMatrix(true, true);
+        hook.updateWorldMatrix(true, true);
+        ring.getWorldPosition(origin);
+        for (const x of [-0.019, 0.019]) {
+          axis.set(x, 0.0175, 0).transformDirection(ring.matrixWorld);
+          ray.set(origin, axis);
+          const inside = ray.intersectObject(ring)[0]?.distance ?? Infinity;
+          ray.set(at.copy(origin).addScaledVector(axis, 0.05), axis.negate());
+          const stud = ray.intersectObject(hook)[0]?.distance ?? Infinity;
+          gap = Math.max(gap, Math.abs(0.05 - inside - stud));
+        }
+        checked++;
+      }
+      seated = resting;
+      if (!ring.visible || !hook.visible) gap = Infinity;
+      if (moved > 0.12) return;
+      for (const finger of [hand.thumb, hand.f[0]]) {
+        hook.worldToLocal(finger.j[2].localToWorld(at.set(0, -finger.len[2], 0)));
+        const side = Math.abs(at.x) - 0.019, high = at.y - 0.0175;
+        const depth = Math.max(0, at.z - 0.012, -0.041 - at.z);
+        fingers = Math.min(fingers, Math.hypot(side, high, depth) - 0.0068 - finger.r * hand.vis.scale.x);
+      }
+    },
+    report(name: string, measured: string[], faults: string[]) {
+      measured.push(`Key hook ${name} seated ${checked}, gap ${gap.toFixed(4)} m, pad clearance ${fingers.toFixed(
+        4)} m`);
+      if (!checked || !(gap < 0.001) || fingers < -0.001) faults.push('Key hook contact ' + name);
+    },
+  };
+}
+
 /** Track tool contact, foot support and joint motion between actions. */
 export function transitions(node: Node) {
   const { j, hands, gait } = node.userData.motionRig as Pick<Body, 'j' | 'hands' | 'gait'>;
@@ -27,7 +69,8 @@ export function transitions(node: Node) {
   const belt = ['warded keys', 'gate token'].flatMap((part, index) => {
     const item = j.hips.getObjectByName(part);
     if (!item) return [];
-    return [{ item, hand: item.position.x < 0 ? hands.R : hands.L, edge: index ? 0.016 : 0.035,
+    const hand = item.position.x < 0 ? hands.R : hands.L;
+    return [{ item, hand, edge: index ? 0.016 : 0.035, seat: index ? undefined : keySeat(item, hand),
       base: item.position.clone(),
       last: item.position.clone(), gap: 0, step: 0, checked: 0, lift: 0, away: 0, finger: 0, loose: 0, at: '' }];
   });
@@ -54,6 +97,7 @@ export function transitions(node: Node) {
       for (const key of belt) {
         const { hand, item, base } = key;
         const moved = item.position.distanceTo(base);
+        key.seat?.sample(moved);
         key.step = Math.max(key.step, key.last.distanceTo(item.position));
         key.last.copy(item.position);
         if (task !== 'inspect') key.away = Math.max(key.away, moved);
@@ -154,6 +198,7 @@ export function transitions(node: Node) {
       measured.push(`Hands ${name} step ${reach.text}, turn ${twist.text}, bend ${bend.text}`);
       for (const key of belt) {
         const { item, gap, lift, step, checked, away } = key;
+        key.seat?.report(name, measured, faults);
         if (!checked && frames < 1500) continue;
         measured.push(`Belt ${name} ${item.name} ${checked} frames, gap ${gap.toFixed(4)} m, step ${step.toFixed(
           3)}, lift ${lift.toFixed(3)}, away ${away.toFixed(3)}`);

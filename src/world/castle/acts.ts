@@ -572,6 +572,20 @@ function keyRing(body: Body, mats: CastleMats, gate: boolean): null {
     put(keys, shapes.box(0.015, 0.012, 0.005).translate(0.005, -0.099, 0).rotateZ(a), mats.gold);
   }
   fittings(keys);
+  // Two studs cradle the upper arc, leaving the crown of the ring free
+  // for the finger and thumb. Their heads catch it as the wearer walks.
+  const hook = new Node();
+  hook.name = 'key hook';
+  hook.position.copy(keys.position);
+  j.hips.add(hook);
+  put(hook, shapes.roundedBox(0.068, 0.081, 0.026, 1, 0.006), mats.leather, 0, 0.047, -0.049);
+  put(hook, shapes.roundedBox(0.078, 0.035, 0.031, 1, 0.005), mats.leather, gate ? 0.02 : -0.02, 0.066, -0.059);
+  for (const x of [-0.019, 0.019]) {
+    put(hook, shapes.cylinder(0.0057, 0.0057, 0.053, 10).rotateX(Math.PI / 2), mats.gold, x, 0.0175, -0.0145);
+    put(hook, shapes.sphere(0.0068, 10, 6), mats.gold, x, 0.0175, 0.012);
+    put(hook, shapes.sphere(0.005, 8, 5), mats.gold, x, 0.066, -0.036);
+  }
+  fittings(hook);
   if (gate) {
     const token = put(j.hips, shapes.cylinder(0.025, 0.025, 0.006, 10).rotateX(Math.PI / 2),
       mats.gold, -0.088, 1.002 - j.P.hipY, 0.194);
