@@ -10,9 +10,20 @@
  * @property {Record<string, string>} allowed the page's modules it may reach, by path under `src`, each with why
  */
 
+/** The modules that name something of the page and are any entry's to load, by path under `src`, each with why: they ask
+ *  for it only where there is some, and do without it elsewhere. Never one that needs the page to work. */
+export const WITHOUT_A_PAGE = Object.freeze({
+  'core/betaFeatures.ts': 'the player\'s choices, none where there\'s no storage: a worker is told its page\'s (`setBetas`)',
+});
+
 /** Each entry's policy, by its path from the repository's root. */
 // (in alphabetical order, held by its test: check:sorted reads one-line entries alone)
 export const ENTRIES = {
+  // Held: the castle's rocks cut into clusters off the page.
+  'src/engine/clusterLevels.worker.ts': {
+    held: true,
+    allowed: { 'engine/clusterLevels.ts': 'the levels\' maths, run in this worker: no global of the page' },
+  },
   // Held since the heroes' builders load nothing of the page (the pose worker's untangling: canvases from
   // core/canvasMaker.ts, kept choices from core/choicesKept.ts, the eyes' maths in entities/eyesFrame.ts).
   'src/entities/models/hands.worker.ts': { held: true, allowed: {} },

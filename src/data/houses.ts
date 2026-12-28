@@ -3,6 +3,7 @@
 // house of records hangs for the bosses beaten. A room is a small place of its own, shown in the village's stead as the hall of heroes' room is: the
 // village is the heaviest place to draw, and a house seen open from it would add its inside to every frame there.
 // A room's frame: x across it, z from its back wall (-) to its door (+), its middle at the origin, its floor at 0.
+import type { BetaFeature } from '../core/betaFeatures';
 import { FOE_ENTRIES, type EnemyId } from './enemies';
 import { COTTAGES, type VillageObject } from './village';
 import { TROPHY_PLACES } from './houses/records';
@@ -62,6 +63,9 @@ export interface House {
   /** where it's `later`: how near its way in the hero comes (m) before what it waits on is begun off the page all the
    *  same (`beginAhead` in world/roomFinish.ts), its room still built only as he goes in */
   ahead?: number;
+  /** the beta feature it's part of (core/betaFeatures.ts `offered`): while that's off nothing of it is begun, no
+   *  partner in it is marked and no guest follows him in. Its id stays in `ROOM_IDS`, which is on the wire */
+  beta?: BetaFeature;
   /** its own music, played alone inside (`DOOR` in data/music.ts): the village's paused at the door and resumed from
    *  the same spot on the way out */
   music?: TrackId;

@@ -81,6 +81,14 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#sound-and-camer
   `lab coop --scenarios hidden-host` simulates the hidden flag and holds both animation frames and the page timer.
   It lets the worker run on real time, waits for a wave and a foe on the host, then checks the guest receives the wave.
   Its canary holds the worker too, while keeping the ordinary co-op startup so the host begins at a live countdown.
+- `betaFeatures.ts`: what's merged before it's done, off in production till the player switches it on in the pause menu,
+  on in dev builds and every PR's preview (from the owner: "we need to keep the portal to castle only in PRs", "castle
+  will be on by default on all PR branches"). A house, a place or a village object says which it's of (`beta`), and the
+  tables leave it out (`offered`), so nothing downstream asks. What isn't in a table asks `betaOn`: the arch's trodden
+  ground and its keep-off (`world/villageMaskData.ts`, `world/villagePlan.ts`), or a player without it had a bare patch on
+  the green. The player's choice is read as the module loads, never set by one of `main.ts`'s first imports: a build's
+  chunks load the tables before those, and the arch stood in dev and in no build. A worker is told (`setBetas`), and in Node (the
+  tests, the headless fight) every beta is off. `tools/castle/test/beta.test.ts`, `lab pwa --part castle`.
 - `flight.ts`: a staged shot's eased flight (`Shot.ease` in `renderer.ts`, the curio spots'), a film's crane (from
   the owner: "more cinematic and less jarring", "motion should be smoooth like a movie"). Seven numbers (the camera's
   place, its look as a yaw, a pitch and how far off the point looked at stands, its view's width) on a quintic

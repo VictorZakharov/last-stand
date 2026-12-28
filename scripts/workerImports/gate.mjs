@@ -1,6 +1,8 @@
 // The worker-imports gate's judgement and report: for each entry, which of the modules it loads are the page's,
 // where its graph first crosses into the page, and whether that fails it (its policy, `entries.mjs`).
 
+import { WITHOUT_A_PAGE } from './entries.mjs';
+
 /** @typedef {import('./graph.mjs').Reached} Reached */
 /** @typedef {import('./entries.mjs').Policy} Policy */
 
@@ -9,7 +11,8 @@
  * @property {string} entry the entry, from the repository's root
  * @property {boolean} held whether its findings fail the gate
  * @property {number} modules how many modules it loads, itself among them
- * @property {Reached[]} page the modules it loads that are the page's, its policy's allowed ones left out
+ * @property {Reached[]} page the modules it loads that are the page's, its policy's allowed ones and those any entry
+ * may load (`WITHOUT_A_PAGE`) left out
  * @property {Reached[]} crossings of those, the ones the entry reaches through no other page module: where its
  * graph first enters the page, the places to untangle (each with its chain through modules that aren't the page's)
  * @property {string[]} stale allowed modules it no longer reaches (the list only shrinks)
@@ -26,7 +29,8 @@
 export function judge(entry, reached, policy) {
   const loaded = reached.slice(1);
   const allowed = new Set(Object.keys(policy.allowed));
-  const page = loaded.filter((module) => module.reasons.length > 0 && !allowed.has(module.path));
+  const free = (path) => allowed.has(path) || Object.hasOwn(WITHOUT_A_PAGE, path);
+  const page = loaded.filter((module) => module.reasons.length > 0 && !free(module.path));
   const crossings = crossingsOf(reached, new Set(page.map((module) => module.path)));
   const reachedPaths = new Set(loaded.map((module) => module.path));
   const stale = [...allowed].filter((path) => !reachedPaths.has(path));

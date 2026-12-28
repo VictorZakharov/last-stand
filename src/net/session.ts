@@ -8,7 +8,8 @@
 import { awayToSay, heardFrom } from './afk';
 import { bankReceipt, cloudCredit, cloudTouched } from '../loot/cloud';
 import { readingHeard, readingSaid } from './reading';
-import { ROOM_IDS, sceneOf, type RoomId } from '../data/houses';
+import { offered } from '../core/betaFeatures';
+import { HOUSES, ROOM_IDS, sceneOf, type RoomId } from '../data/houses';
 import { G } from '../state';
 import { standsAloft } from '../world/ground';
 import { COOP } from '../data/balance';
@@ -1842,7 +1843,8 @@ export function partnersInHouses(): { player: Player; room: RoomId }[] {
   for (const peer of session.peers.values()) {
     if (!peer.player || peer.inRun || !peer.room || inOwnHouse(peer.room)) continue;
     const room = ROOM_IDS[peer.room - 1];
-    if (room) inside.push({ player: peer.player, room });
+    // (a partner in a place this player hasn't switched on is somewhere he can't see: no mark for it, nothing built)
+    if (room && offered(HOUSES[room])) inside.push({ player: peer.player, room });
   }
   return inside;
 }

@@ -12,6 +12,7 @@ import { houseDoor, HOUSES, ROOM_IDS, roomsOfScene, sameScene, sceneOf, type Roo
 import { BackSide, LitMaterial, Mesh, plane, type Node } from '../engine/api/index.ts';
 import { AHEAD, PIPELINES } from '../engine/pipelinesAside';
 import { placeLife } from '../net/placeLife';
+import { betaOn, offered } from '../core/betaFeatures';
 import { partnersInHouses } from '../net/session';
 import { lettered } from '../core/lettered';
 import { perfClock } from '../core/perfClock';
@@ -262,6 +263,7 @@ export function roomsNear(at: { x: number; z: number }): void {
   // modules and the bust together competed with the first live frames. Keep
   // nearer doors ready, and always honour a door prompt or a walk straight in.
   for (const id of ROOM_IDS) {
+    if (!offered(HOUSES[id])) continue;
     const { ahead } = HOUSES[id];
     if (ahead && !AHEAD_BEGUN.has(sceneOf(id))) {
       const way = houseDoor(id);
@@ -519,7 +521,7 @@ export function prepareKeep(): void {
 export function updateRoomsAhead(mapOpen = false): void {
   // Overlap the map unfolding with Highwarden's off-page work. Leave smaller
   // devices and data-saving connections on the normal approach trigger.
-  if (mapOpen && !mapWasOpen && ROOMS_AHEAD.on && !ready.has('castle') && navigator.hardwareConcurrency >= 6 &&
+  if (mapOpen && !mapWasOpen && betaOn('castle') && ROOMS_AHEAD.on && !ready.has('castle') && navigator.hardwareConcurrency >= 6 &&
       !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) {
     // Keep the arch trigger independent in case this speculative batch expires.
     beginAhead('castle');

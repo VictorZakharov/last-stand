@@ -81,6 +81,7 @@ import { setTraceConsent, traceConsent, type TraceConsent } from '../perf/consen
 import { playStats, setPlayStats } from '../stats/heartbeat';
 import { initProfileTab } from './profileTab';
 import { initRecordingTab } from './recordingTab';
+import { initBetaOptions, renderBetaOptions } from './betaOptions';
 import { initRendererTab } from './rendererTab';
 import { recorder } from '../perf/recorder';
 import { fullScreenChosen, leaveFullScreen } from './autoFullScreen';
@@ -356,6 +357,7 @@ export function initMenus(h: MenuHooks): void {
     b.onclick = () => { sfx.click(); setGearGlow(b.dataset.g === 'on'); renderGearGlowOptions(); };
   });
   renderGearGlowOptions();
+  initBetaOptions();
   for (const key of ['bloomShare', 'grassSpread', 'floorPlants', 'simpleTrees', 'particles', 'lampShadows', 'airCells'] as const) {
     document.querySelectorAll<HTMLElement>(`#opt-adv-${key} button`).forEach((b) => {
       b.onclick = () => { sfx.click(); setAdvanced(key, advancedValue(b.dataset.v ?? '') as never); renderAdvancedOptions(); };
@@ -2070,6 +2072,7 @@ function syncPauseTab(tab: PauseTab): void {
     if (blog.checked !== blogOn) blog.checked = blogOn;
     renderGearGlowOptions();
     renderFloorTagsOptions();
+    renderBetaOptions();
     renderPartyOutlineOptions();
     renderShakeOptions();
     renderHdrOptions();

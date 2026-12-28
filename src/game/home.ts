@@ -1,6 +1,7 @@
 // The Homestead's two rooms share a scene. Invitations belong to the current
 // party's peer ids, never to a reusable slot, a name tag or a saved profile.
-import { ROOM_IDS, type RoomId } from '../data/houses';
+import { offered } from '../core/betaFeatures';
+import { HOUSES, ROOM_IDS, type RoomId } from '../data/houses';
 import type { Arrangement, Turns } from '../loot/decor';
 import type { RecordsShown } from '../world/rooms';
 import type { Player } from '../entities/player';
@@ -25,8 +26,10 @@ const ALONE_INDICES = ALONE_ROOMS.map((id) => ROOM_IDS.indexOf(id) + 1);
 /** Whether a room said by number (as `StateMsg.rm` says it) is one each player is in alone (`ALONE_ROOMS`). */
 export const aloneIn = (room: number | undefined): boolean => room !== undefined && ALONE_INDICES.includes(room);
 
-/** The room a joining guest follows the host into: none for a room the host is in alone (his house, the cave). */
-export const followedInto = (room: RoomId | null): RoomId | null => (room && ALONE_ROOMS.includes(room) ? null : room);
+/** The room a joining guest follows the host into: none for a room the host is in alone (his house, the cave), or for
+ *  one of a beta feature this player hasn't on (the castle: he waits in the village). */
+export const followedInto = (room: RoomId | null): RoomId | null =>
+  (room && (ALONE_ROOMS.includes(room) || !offered(HOUSES[room])) ? null : room);
 
 /** Whether room `room` is one of the player's house's (the tutorial's tracker stays up in both). */
 export const inOwnHouseRoom = (room: RoomId): boolean => OWN_ROOMS.includes(room);

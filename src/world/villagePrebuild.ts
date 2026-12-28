@@ -5,6 +5,7 @@
 //   - `ruinsBuild.worker.ts`: runs concurrently with all of `villageSteps` and is yielded right before `places/ruins.ts`.
 import type { Texture } from '../engine/api/index.ts';
 import { mapOfRecipe, seedBannerCloth } from '../core/textures';
+import { betasOn } from '../core/betaFeatures';
 import { pictureKept } from '../core/keptPictures';
 import { CAMPFIRE } from '../data/village';
 import { CLASSES, CLASS_IDS } from '../data/classes/index';
@@ -89,7 +90,7 @@ export function preloadVillageAssets(): void {
     finishProps(null);
     worker.terminate();
   };
-  const ask: VillagePrebuildAsk = { banners: bootBannerSpecs() };
+  const ask: VillagePrebuildAsk = { banners: bootBannerSpecs(), betas: betasOn() };
   worker.postMessage(ask);
 
   groundInFlight = rawGround.then(async (msg) => {

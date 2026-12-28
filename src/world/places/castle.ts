@@ -1,10 +1,14 @@
 // The Wayfarer's Arch on the village's green, the temporary way up to Highwarden (data/castle.ts `VILLAGE_ARCH`, its
 // object data/places/castle.ts; built with the village's other places by world/places.ts). It brings no point light:
 // the village has as many as a place may (arena.ts' `checkLights`), so its glass and its swirl shine by themselves.
+import type { BetaFeature } from '../../core/betaFeatures';
 import { VILLAGE_ARCH } from '../../data/castle';
 import { archObstacles, buildArch } from '../castle/arch';
 import { keepApart } from '../rooms';
 import type { PlaceKit } from '../placeKit';
+
+/** Built only where the castle may be tried (world/places.ts). */
+export const beta: BetaFeature = 'castle';
 
 /** The arch built on the green. */
 export function build({ scene, M, obstacles, updaters }: PlaceKit): void {

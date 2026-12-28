@@ -12,7 +12,7 @@ declare module '../houses' {
 }
 
 export const HOUSE: House = {
-  id: 'castleCellars', name: CELLARS_NAME, half: [INSIDE.x, INSIDE.z], high: CELLARS_HIGH,
+  id: 'castleCellars', beta: 'castle', name: CELLARS_NAME, half: [INSIDE.x, INSIDE.z], high: CELLARS_HIGH,
   zoom: { least: 0.24, most: 0.72, start: 0.5 },
   from: 'castleKeep', later: true, ...stairOut('cellars', 'southwest'),
   objects: () => stairDoors('cellars', 'southwest'),

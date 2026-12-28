@@ -13,5 +13,5 @@ const BEFORE = 1.2;
 export const place = (): VillageObject => ({
   id: 'castleArch', use: 'enter', into: 'castle', at: [x, z], reach: 2.2,
   stand: [x + Math.sin(facing) * BEFORE, z + Math.cos(facing) * BEFORE],
-  label: 2.0, tall: 2.9, name: CASTLE_NAME, verb: 'Enter',
+  label: 2.0, tall: 2.9, name: CASTLE_NAME, verb: 'Enter', beta: 'castle',
 });

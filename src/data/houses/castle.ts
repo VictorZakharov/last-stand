@@ -17,7 +17,7 @@ const [across, down] = [RING.map(([x]) => x), RING.map(([, z]) => z)];
 const PLAN = { x0: Math.min(...across) - 4, x1: GARDEN.x1 + 1, z0: Math.min(...down) - 4, z1: Math.max(...down) + 7 };
 
 export const HOUSE: House = {
-  id: 'castle', name: CASTLE_NAME, half: [Math.max(-PLAN.x0, PLAN.x1), Math.max(-PLAN.z0, PLAN.z1)], high: 30,
+  id: 'castle', beta: 'castle', name: CASTLE_NAME, half: [Math.max(-PLAN.x0, PLAN.x1), Math.max(-PLAN.z0, PLAN.z1)], high: 30,
   bounds: PLAN,
   // (a ward, not a room: from close by to most of it seen at once)
   zoom: { least: 0.3, most: 1.15, start: 0.72 },

@@ -25,6 +25,10 @@ const CHUNK_RELOADED_KEY = 'last-stand.chunk-reloaded-at';
 /** what a browser's failed `import()` says: Chrome's and Edge's, Safari's, Firefox's */
 const MISSING_CHUNK = /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i;
 
+/** Whether `err` is a chunk an `import()` couldn't fetch: no connection, or a build the host serves no more. */
+export const isMissingChunk = (err: unknown): boolean =>
+  MISSING_CHUNK.test(err instanceof Error ? err.message : String(err));
+
 /**
  * A chunk of this page's build its `import()` couldn't fetch (`err`): the page reloaded by itself onto the build the
  * host serves now, at most once a minute (never a loop); whether it did. A page of an older build (left open across
@@ -32,8 +36,7 @@ const MISSING_CHUNK = /Failed to fetch dynamically imported module|Importing a m
  * stopped on the error (#856).
  */
 export function reloadForMissingChunk(err: unknown): boolean {
-  const said = err instanceof Error ? err.message : String(err);
-  if (!MISSING_CHUNK.test(said)) return false;
+  if (!isMissingChunk(err)) return false;
   try {
     const last = Number(sessionStorage.getItem(CHUNK_RELOADED_KEY)) || 0;
     if (Date.now() - last < RELOAD_APART_MS) return false;

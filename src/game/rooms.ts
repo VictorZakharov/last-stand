@@ -25,7 +25,9 @@ import { particles, col } from '../fx/particles';
 import { clearEffects } from '../fx/effects';
 import { releaseFlashes } from '../fx/lights';
 import { clearProjectiles } from '../combat/projectiles';
+import { isCoop } from '../net/role';
 import { clearFloaters, floatText } from '../ui/floaters';
+import { isMissingChunk, reloadForMissingChunk } from '../ui/pwa';
 import { emit } from '../events';
 import { rand } from '../util';
 import { chronicleForDisplay, favouriteSkill } from './chronicle';
@@ -352,6 +354,20 @@ async function compiled(progress: Progress): Promise<void> {
     pipelinesReady(ROOM_PIPELINES_MOST, (share) => progress(from + (to - from) * share)));
 }
 
+/** House `id` couldn't be readied: said over him where he stands. Its builder may be a chunk of an older build than the
+ *  host serves now (a page left open across a deploy): the page is loaded anew then, but never offline, nor in a party,
+ *  which a reload would leave. */
+function cannotOpen(id: RoomId, error: unknown): void {
+  const missing = isMissingChunk(error);
+  // (an error on the console is offered to him as a fault of the game's to report: a lost connection is none)
+  const say = missing ? console.warn : console.error;
+  say(`${HOUSES[id].name} couldn't be opened:`, error);
+  if (missing && navigator.onLine && !isCoop() && reloadForMissingChunk(error)) return;
+  const { x, z } = G.player.pos;
+  const why = missing ? "can't be reached: check your connection" : "can't be opened just now";
+  floatText(x, 2.6, z, `${HOUSES[id].name} ${why}`, 'info', '#e8c27a');
+}
+
 /** `go` once house `id`'s scene is ready to show (`roomComing`) and the Homestead's owned furniture built: at once
  *  where they are. What the door's hold didn't build of the furniture is built under a bar of its own. */
 function withRoom(id: RoomId, go: () => void): void {
@@ -361,7 +377,7 @@ function withRoom(id: RoomId, go: () => void): void {
     else go();
   };
   const coming = roomComing(id);
-  if (coming) void coming.then(furnished);
+  if (coming) void coming.then(furnished, (error: unknown) => cannotOpen(id, error));
   else furnished();
 }
 
