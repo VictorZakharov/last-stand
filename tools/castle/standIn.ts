@@ -1,5 +1,5 @@
-// Who stands where the hero would (`--him`): a figure of a man's size and no more, so a view from above shows whether what's seen
-// through leaves him to be seen. The hero himself is the game's, which the studio never boots.
+// Who stands where the hero would (`--him`): a figure of a man's size and no more, so a view from above shows whether what's
+// seen through leaves him to be seen. The hero himself is the game's, which the studio never boots.
 import { LitMaterial, Mesh, Node } from '../../src/engine/api/index.ts';
 import * as shapes from '../../src/engine/api/shapes/index.ts';
 

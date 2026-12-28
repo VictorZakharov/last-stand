@@ -341,8 +341,8 @@ async function picture(names: string[], asked: Asked = {}): Promise<Record<strin
   return pictures;
 }
 
-/** the views asked for that there are none of: the others are pictured all the same, as a page takes half a minute to put
- *  up */
+/** the views asked for that there are none of: the others are pictured all the same, as a page takes half a minute
+ *  to put up */
 const unknown: string[] = [];
 /** what the engine drew for each view pictured */
 const frames: Record<string, { draws: number; triangles: number; shadowTriangles: number }> = {};
