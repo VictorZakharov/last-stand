@@ -1,8 +1,12 @@
-# The tavern's room
+# The Ember & Oak
+
+The two-storey exterior (`tavernHouse.ts`) uses the tavern's existing cottage, path and door. `tavernYard.ts` and the village mask worker share the layout in `src/data/tavernYard.ts` so the ground under the tables and barrels stays clear without importing the renderer in the worker. Check the approach and windows with `npm run lab -- houselook --houses tavern --views front,eyes --hours 11,0`.
 
 From `src/world/AGENTS.md`, moved as that file passed 60k characters: the tavern's room as it's dressed and kept (`tavernBar.ts`, `tavernDressing.ts`, `bottleLabels.ts`, `tavernKeeper.ts`, `tavernNav.ts`): its counter, the bottles behind it and their labels, the keeper's work at the bar and his ways round the room. The room's build, its sign and its shelf's pottery are `village-rooms.md`'s, the keeper's body, his mugs and his day `folk.md`'s; its measures are `npm run lab -- tavern` ([`tools/lab/commands/tavern.md`](../../tools/lab/commands/tavern.md)). Paths are under `src/world/` unless they're given whole.
 
 The rules across the game are the [root AGENTS.md](../../AGENTS.md).
+
+- `candleKit.ts` and `candleFlames.ts` shape the tavern’s flames as three layers in one mesh. Keep them on the same bend at each height so the bright centre never leaves the amber edge. All candles in a room must use the same flame shape because `gather` reads only the first. On the table and mantel the wax runs share the body’s surface. Keep the foot round inside the socket and the table light steady. `lab dressing --candles --ab` follows the chess candle for six seconds. `--canary` freezes the tip reading.
 
 ## Notes by module
 
@@ -111,7 +115,7 @@ for 24 frames): read that before a guess.
   at most, on each eighth frame of every `lab keeperday` part. The checks by his joints passed while his apron went 17 cm into the back counter. A hand's
   way frame by frame is `lab keeperday --parts <part> --trail left` (or `right`), and his boots' is `--trail feet` (#1689).
 - `keeperEdge.ts`: at the tables the same reading found his boots 11 cm in the west wall and his apron 10 in the benches:
-  the long table stands 12 cm further off that wall (`LONG_TABLE_X`) (#1689).
+  the long table now stands east of the stair (`LONG_TABLE`) (#1689).
 - `keeperEdge.ts`: a part of his day broken off is chance: each run times it a little differently, so one pass isn't a
   proof. His second boot landing beside one still turning on its ball (`STEP_BESIDE`) passed three rounds and failed the
   next, and wider it swung his knee into the counter, so he eases back off that as he turns (`offCounter`) (#1689).
@@ -410,6 +414,20 @@ for 24 frames): read that before a guess.
 - `tavernKeeper.ts`: what he costs a frame is his own body's cloth first (`lab folkheads --cost`), then the way ahead of
   him (`TavernNav.sees`, every step of the line each frame), then his arms' passes. `sees` asks `roomier`, a yes or no by
   squared distances, never `room`'s whole distance to everything (#1689).
+- `tavernLodgings.ts`, `tavernLoft.ts`, `tavernLoftLive.ts`: the lodgers' floor over the whole room (`TAVERN_LOFT`, data/houses/tavern.ts): a stair up the west wall, a corridor from the west window to the east
+  one, five rooms off it, each with a window where the house has one outside (Victor's review of #1692: "I think we need a full second floor here. Nobody would build a tavern's second floor to add 1/4 of a
+  floor"). It's the Homestead's loft lent its parts (`homeLoft.ts`): a change there is checked in both (`lab loft`, `lab tavernloft`). What stands on the ground floor says `floor: 0`, or its prompt shows upstairs.
+  - The room has ten lights, whatever its floors: seven of the lower one's go up with the hero (`LAMPS`, `userData.upstairs`), down on one floor and up on the other in half a second. The lamps drawn upstairs have none.
+  - Seen from below with the eye over it, it fades and is left out of the frame; up there its walls and beds open round him as a room's furniture does, its boards and rugs never (`TAVERN_DECK`).
+  - The floor over it lowers what hung from the hall's ceiling: the chandelier's light is under its wheel, the bar's lanterns and herbs under the joists, the sign on the chimney's breast.
+  - A partner says which floor he's on (`StateMsg ku`, protocol `castle-storeys-2`): by the hero's own floor alone, one upstairs was drawn standing on the ground floor. From under it he's hidden with the floor.
+  - The supper table (`LONG_TABLE`, data/tavern.ts) has a bench on its open side alone, and the post under the beam stands by the hearth. It's 1.02 m off the stair: 80 cm let the keeper by and stuck a hero, who needs 0.9 (from play, Kenneth's: "having trouble sometimes going through here"). It's 72 cm across, since moved out at 84 the keeper's round with his broom brushed a stool and his apron went into the bench. The stair narrowed for him instead, no hero got up it. Move any of them and run `lab keeperday` for `tasks`, `tables`, `ways` and `starts` (each takes a minute or two: side by side) and `lab tavernloft --parts walks`.
+  - Names and prompts: an object is named and offered only on the hero's own floor (`here` in game/village.ts), so Bertram's name no longer shows upstairs. `lab tavernloft --parts labels` points at each of the hall's things from upstairs, and from the hall, where each must be named.
+  - Its beds are lain on as the furniture's are (`Seat.bed`), its stools and window seat sat on: `lab tavernloft --parts seats` uses every one, and reads him lain against the bed as drawn (`page/lainOnBed.ts`: head in the pillow, crown off the headboard, legs on the cover). A bed under 2.05 m has his crown in its headboard, a thick blanket at its foot his calves, and the wide front window's curtain, full length, hung through a pillow. A stool with its back to its room's one light leaves him black: he faces it, or the light goes over his table (`LAMPS`).
+  - Its props are modelled in `tavernBedding.ts`, `tavernBooks.ts`, `tavernCloth.ts`, `tavernFlora.ts`, `tavernFood.ts`, `tavernThings.ts` and `tavernWear.ts` on `tavernSculpt.ts`'s skins. **A skin wound the wrong way is invisible in the game**, its back culled, and looks right in any sketch that draws both sides: `lab roomsketch tavern --eyes ...` draws a back in magenta and fails on it.
+  - The lodgers' furniture hangs under one node (`TAVERN_ROOMS`), left out while the hero and the eye are both downstairs.
+  - `lab roomsketch tavern --faults lodgers` finds what hangs in the air and what lies in one plane upstairs, `--doors` what a door would swing into. A new prop up there runs both. (Kenneth's: "Fix floating thingy", "flickering issue with object overlap", "door goes through lantern".)
+  - Keep the barrels clear of the stair. Leave 1.35 m from the foot to the front wall for the turn around the newel. With only 1 m, both the walk from the door to the landing and the one round the supper table stopped beside the rail. Check both with `lab tavernloft --parts walks`.
 - `tavernNav.ts`: a straight stretch of his way keeps `PULLED_ROOM` (15 cm) from everything wherever the floor gives it,
   its ends left out (`ENDS_LEFT`), and the cells' path where it doesn't (a narrow way): pulled straight between cells
   that barely saw each other, his way grazed a stool, and his steering cut the corner into its keep-out, which shoved

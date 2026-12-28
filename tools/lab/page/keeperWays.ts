@@ -66,10 +66,11 @@ function openRound(fits: (x: number, z: number) => boolean, a: Point, b: Point, 
   return false;
 }
 
-/** the stools (the room's seats and the bar's) and the tables, as circles */
+/** the stools (the room's seats and the bar's) and the tables, as circles: his own floor's, no lodger's upstairs */
 export function furniture(seats: readonly Seat[]): Circle[] {
   const out: Circle[] = [];
   for (const seat of seats) {
+    if (seat.circles.some((c) => c.aloft)) continue;
     for (const { x, z, r } of seat.circles) out.push({ x, z, r, name: `a seat at ${x.toFixed(1)}, ${z.toFixed(1)}` });
   }
   for (const z of BAR_STOOLS) out.push({ x: BAR_STOOL_X, z, r: 0.17, name: `the bar stool at ${z}` });

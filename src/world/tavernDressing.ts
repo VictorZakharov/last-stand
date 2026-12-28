@@ -329,7 +329,7 @@ export function mantel(g: Node, M: Mats, x: number, top: number, z: number): voi
       const dish = new Mesh(candleDish(), M.iron);
       dish.position.set(x + at, top, z);
       g.add(dish);
-      candle(g, M, x + at, top + 0.006, z, 0.13 + rng() * 0.06);
+      candle(g, M, x + at, top + 0.006, z, 0.13 + rng() * 0.06, undefined, true);
     }
     else {
       const jug = new Mesh(thing === 'pitcher' ? pitcher(rng) : tallJug(rng), CLAY);

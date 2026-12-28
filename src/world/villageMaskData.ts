@@ -13,6 +13,7 @@ import type { BiomeId } from '../data/biomes';
 import { PARCHMENTS } from '../data/quests/hollis';
 import { alongPath, BACK_PATHS, RUINS_BARE, stairHole } from '../data/sunkenTrials';
 import { SIGNPOSTS } from '../data/signposts';
+import { inVillage, TAVERN_COTTAGE, TAVERN_WORN } from '../data/tavernYard';
 import { TAU } from '../util';
 import {
   builtAt, COTTAGE, footpathOf, fromGap, groveTrees, insidePalisade, inWay, palisadeCurve, palisadePolygon, PODIUM,
@@ -121,6 +122,12 @@ export function buildVillageMeadowMask(trees: readonly TreeSpot[]): MeadowMask {
   mask.clearRect(X - HALL.half - 0.6, HALL.wall - HALL.half + HALL.inHalf - 0.6, X + HALL.half + 0.6, TERRACE.back);
   mask.clearRect(X - TERRACE.stairHalf - 0.3, TERRACE.front, X + TERRACE.stairHalf + 0.3, TERRACE.stairFoot + 0.4);
   wearYard(mask);
+  for (const [x, z, radius] of TAVERN_WORN) {
+    const [wx, wz] = inVillage(COTTAGES[TAVERN_COTTAGE], x, z);
+    mask.clearCircle(wx, wz, radius + 0.75, 0.6);
+    mask.clearCircle(wx, wz, radius + 0.35, 0.4);
+    mask.clearCircle(wx, wz, radius, 0.08);
+  }
   for (const c of COTTAGES) {
     const w = (COTTAGE.w / 2 + 0.5) * c.size, d = (COTTAGE.d / 2 + 0.5) * c.size;
     mask.clearRect(c.x - w, c.z - d, c.x + w, c.z + d, 0, c.facing);

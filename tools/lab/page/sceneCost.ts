@@ -24,6 +24,9 @@ import { drawnWhole } from './gpuTurns';
 import { frameParts, materialsOf, seeThrough, shownPart, shownWhere, type ScenePart } from '../../../src/perf/sceneParts';
 import { inVillage, VILLAGE_SPOT } from './draws';
 import { holdHour } from '../../../src/game/clock';
+import { enterRoom } from '../../../src/game/rooms';
+import type { RoomId } from '../../../src/data/houses';
+import { stand } from './houses';
 
 export interface SceneCostOptions {
   /** a biome, or the lobby's village */
@@ -31,6 +34,8 @@ export interface SceneCostOptions {
   /** in the village, where he stands (the square by default) and the way he faces (the hall by default) */
   at?: [number, number];
   facing?: number;
+  /** in the village, the house he's in (`at` and `facing` are its room's then; by its door, as he comes in, without) */
+  inside?: RoomId;
   /** in the village, the hour it's lit for */
   hour?: number;
   /** in the village, `--tune`'s values, set before the set-up (`meadowOrder.order=1`) */
@@ -351,12 +356,21 @@ function atFullPixels(level: QualityLevel): string {
     + 'settings';
 }
 
-/** The hero in the village where `command` stands him, at its hour, in its view, settled. */
+/** the frames a house's room has to open in */
+const ROOM_OPENS = 600;
+
+/** The hero in the village where `command` stands him, or in its house, at its hour, in its view, settled. */
 async function standInVillage(lab: Lab, command: SceneCostOptions): Promise<void> {
   const facing = command.facing ?? Math.PI;
   await lab.setup({ view: command.view, facing, tune: command.tune });
   if (command.hour !== undefined) holdHour(command.hour);
-  await inVillage(lab, command.at ?? VILLAGE_SPOT, facing);
+  const { inside } = command;
+  await inVillage(lab, inside ? VILLAGE_SPOT : command.at ?? VILLAGE_SPOT, facing);
+  if (inside) {
+    enterRoom(inside);
+    await lab.until(() => G.arena.room === inside, ROOM_OPENS, `scenecost: the ${inside} never opened`);
+    if (command.at) await stand(lab, command.at, facing);
+  }
   await lab.step(VILLAGE_SETTLE);
 }
 

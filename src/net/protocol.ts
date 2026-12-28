@@ -69,6 +69,7 @@ const PARTS = [
   'stag-1:the Stag of Ash lane, run, fire, gore, crash, antler gore, stamp, kick, breath, burning wood, toss and embers, enemy fx (entities/bosses/stag.ts)',
   'sword-carry-1: StateMsg sd shows a lone Sword drawing or returning to the belt (net/session.ts)',
   'tavern-1: the tavern\'s keeper and mugs, ctl tv (the host\'s ledger and keeper) and tv? (a guest\'s asks) (world/tavernKeeper.ts)',
+  'tavern-loft-1: partners use the upstairs beds and seats and the new table positions (data/tavern.ts)',
   'tavern-table-1: seated mug orders, serving hand and cup actions in tv and tv? (world/tavernKeeper.ts)',
   'tavern-talk-2: a guest\'s talk with the keeper while it\'s up, tv? a stay, which has him stay for it, and his welcome, a talk, which calls him to the bar (world/tavernKeeper.ts)',
   'trade-furniture-1: tro can carry stored furniture designs alongside gear (net/trade.ts)',
