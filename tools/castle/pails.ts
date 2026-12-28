@@ -1,7 +1,8 @@
 // Follow the carrier's hands and both pails in the isolated workshop and the ward.
 import { PLACES } from '../../src/data/castle';
 import { COURT, fromFrame } from '../../src/data/castlePlan';
-import { type Mesh, type Node, Vec3 } from '../../src/engine/api/index.ts';
+import { type InstancedMesh, Mat4, type Mesh, type Node, Vec3 } from '../../src/engine/api/index.ts';
+import type { Body } from '../../src/world/castle/folk';
 import { SPOUT, WASH } from '../../src/world/castle/pailWater';
 
 // Read the middle of a drawn ring, excluding its duplicated seam.
@@ -31,6 +32,11 @@ export function waterRound(actor: Node) {
   if (!beam || fists.length !== 2 || pails.length !== 2 || jets.length !== 2 || spills.length !== 2
     || grips.length !== 2) throw Error('Incomplete yoke');
   const at = new Vec3();
+  const prints = actor.parent!.getObjectByName('wet bootprints') as InstancedMesh;
+  const { j, gait } = actor.userData.motionRig as Body;
+  const soles = gait.legs.measureFeet();
+  const step = new Mat4(), foot = new Vec3();
+  let marks = 0, washed = 0, printError = 0, seen = 0;
   let rim = 0, target = 0, low = Infinity, turn = 0, falsePour = 0;
   const reaches = [0, 0], pours = [0, 0];
   let miss = 0, poses = 0;
@@ -43,6 +49,19 @@ export function waterRound(actor: Node) {
   const stone = Math.hypot(0.85 + 0.4 / 2, 0.57 / 2), pail = 0.173;
   let clearance = Infinity, leaving = 0, returning = 0;
   function sample() {
+    if (!prints.visible && seen) washed++;
+    if (!prints.visible || prints.count < seen) seen = 0;
+    while (prints.visible && seen < prints.count) {
+      prints.getMatrixAt(seen, step);
+      const [x, z] = [step.elements[12], step.elements[14]];
+      const nearest = Math.min(...[j.ankleL, j.ankleR].map((ankle, i) => {
+        ankle.localToWorld(foot.set(0, -soles[i].sole, seen % 2 ? -0.029 : 0.115));
+        return Math.hypot(foot.x - x, foot.z - z);
+      }));
+      printError = Math.max(printError, nearest);
+      marks++;
+      seen++;
+    }
     for (const fist of fists) {
       beam.worldToLocal(fist.getWorldPosition(at));
       miss = Math.max(miss, at.distanceTo(grips[at.x > 0 ? 1 : 0].position));
@@ -118,6 +137,8 @@ export function waterRound(actor: Node) {
     });
   }
   function report(measured: string[], faults: string[]) {
+    measured.push('Wet steps ' + marks / 2 + ', dried ' + washed + ', offset ' + printError.toFixed(4) + ' m');
+    if (marks < 8 || !washed || printError > 0.002) faults.push('Wet footprints missed the boots or failed to dry');
     measured.push('Yoke grip ' + miss.toFixed(4) + ' over ' + poses);
     measured.push('Pail clearance ' + clearance.toFixed(3) + ' m, out ' + leaving + ', back ' + returning);
     if (!(clearance > 0.03) || !leaving || !returning) faults.push('Pails must clear the well in both directions');

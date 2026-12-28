@@ -41,6 +41,7 @@ import { HallService, NAPKIN, PITCHER } from './serving';
 import { SwordWork } from './swordWork';
 import { castleBodies, castleHeads, castleTalk } from './talking';
 import { ToolRest } from './toolRest';
+import { wetSteps } from './wetSteps';
 import { Treads } from './treads';
 import { YOKE } from './yoke';
 
@@ -112,6 +113,7 @@ class Walker {
   private readonly sword?: SwordWork;
   private readonly hammer?: Node;
   private readonly rest?: ToolRest;
+  private readonly prints?: ReturnType<typeof wetSteps>;
   private readonly service?: HallService;
   private detour: (Stop & { backwards?: boolean })[] = [];
   private asleep = false;
@@ -134,6 +136,7 @@ class Walker {
     private readonly second: boolean, private readonly tools: Node[], private readonly routine: Routine, private readonly bow: boolean,
     private readonly orders?: Orders, private readonly gallery?: GalleryService, private readonly tether?: Jess) {
     const [first] = round;
+    if (id === 'carrier') this.prints = wetSteps(body, built.group);
     if (id === 'housekeeper' && built.linen) this.linen = new Linen(built.linen);
     if (id === 'gateSergeant' || id === 'castellan' || id === 'housekeeper') this.keys = new BeltCheck(body);
     if (id === 'gateSergeant' || id === 'housekeeper' || id === 'cook') this.palms = [new PalmTurn(), new PalmTurn()];
@@ -527,6 +530,7 @@ class Walker {
     doing.stair = crossing || (sentry && (at.z < FRONT.edge - 0.56 || at.z > FRONT_FOOT + 0.62))
       ? this.treads : undefined;
     body.pose(dt, t + this.up, doing, true);
+    this.prints?.(dt, routine.action === 'lift');
     // These jobs already pose both hands in their grip solver every work frame.
     if (folding) this.linen!.hands(body, routine);
     else if (baking) this.bread!.hands(body, routine);
