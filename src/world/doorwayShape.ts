@@ -40,5 +40,6 @@ export interface Doorway {
 }
 
 /** An opening in a building's wall other than its doorway: the middle of its foot in the wall's outer face, the way
- *  out through it (level, of unit length), how far either side of its middle it reaches and how high (m). */
-export interface Opening { sill: Vec3; out: Vec3; half: number; high: number }
+ *  out through it (level, of unit length), how far either side of its middle it reaches and how high (m), and the
+ *  wall's thickness there, where what it hides of a view from aside is reckoned with. */
+export interface Opening { sill: Vec3; out: Vec3; half: number; high: number; thick?: number }

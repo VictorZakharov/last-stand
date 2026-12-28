@@ -343,11 +343,16 @@ export async function detailMade(lab: Lab): Promise<void> {
   const waiting = (): boolean => !!detail.detailPending?.()
     || ROOM_LADDER?.ladderSettled?.(G.arena.shownGroup()) === false;
   await lab.step(2);
-  for (let tries = 0; tries < DETAIL_TRIES && waiting(); tries++) {
+  let left = waiting();
+  for (let tries = 0; tries < DETAIL_TRIES && left; tries++) {
     detail.makeWaitingNow?.();
     await lab.step(2);
+    left = waiting();
   }
-  if (waiting()) throw new Error('lab: fewer triangles never came');
+  if (!left) return;
+  const { x, y, z } = G.player.pos;
+  throw new Error(`lab: fewer triangles never came (he's at ${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)}; `
+    + `${qualityLevel()}, ${viewMode()})`);
 }
 
 /** What each cull alone changes of the frame as it stands, and what drawing it twice does with none held. */

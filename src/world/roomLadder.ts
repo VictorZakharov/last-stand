@@ -141,11 +141,16 @@ export class RoomLadder {
     }
   }
 
-  /** Every mesh looked at once: whether each is on the rung it wants. */
+  /** Every mesh looked at once: whether each is on the rung it wants. A rung asked for in one turn can be made at the
+   *  next one's start and be handed over a round later: asked only at the end, that read as settled. */
   settled(): boolean {
     const before = this.handed;
-    for (let turn = 0; turn < ROOM_LADDER.turns; turn++) this.step();
-    return !detailPending() && this.handed === before;
+    let asked = false;
+    for (let turn = 0; turn < ROOM_LADDER.turns; turn++) {
+      this.step();
+      asked ||= detailPending();
+    }
+    return !asked && this.handed === before;
   }
 
   /** Every mesh drawn whole again, its rungs let go: a place let go of lets go of what its meshes hold. */

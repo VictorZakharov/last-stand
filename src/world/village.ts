@@ -1313,12 +1313,13 @@ export function hallSills(): { x: number; y: number; deep: number; wide: number;
 
 /** The hall's windows as openings its doorway's cull sees through (`Opening` in `doorways.ts`): each one's foot in
  *  its wall's outer face, the way out, its half width and its height. */
-export function hallWindows(): { sill: Vec3; out: Vec3; half: number; high: number }[] {
+export function hallWindows(): { sill: Vec3; out: Vec3; half: number; high: number; thick: number }[] {
   return [-1, 1].flatMap((s) => windowsAlong().map((z) => ({
     sill: new Vec3(TERRACE.x + s * HALL.half, TERRACE.high + WINDOWS.sill, z),
     out: new Vec3(s, 0, 0),
     half: WINDOWS.wide / 2,
     high: WINDOWS.high,
+    thick: HALL.half - HALL.inHalf,
   })));
 }
 

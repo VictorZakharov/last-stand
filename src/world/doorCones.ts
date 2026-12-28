@@ -19,8 +19,10 @@ let conesSet = 0;
 /** whether a harness has every opening show nothing (its canary: all that may be left out is) */
 let shut = false;
 
-const _middle = new Vec3(), _across = new Vec3(), _fromSill = new Vec3(), _boxCorner = new Vec3();
-const _corners = Array.from({ length: 4 }, () => new Vec3());
+const _middle = new Vec3(), _across = new Vec3(), _fromSill = new Vec3(), _boxCorner = new Vec3(), _foot = new Vec3();
+const fourPoints = (): Vec3[] => Array.from({ length: 4 }, () => new Vec3());
+/** an opening's corners in its wall's outer face and its inner one, and the middle of the edge each side goes by */
+const _corners = fourPoints(), _inner = fourPoints(), _edges = fourPoints();
 
 /** For a harness (tools/lab): every opening shut (`on`), or as they are. */
 export function shutOpenings(on: boolean): void {
@@ -41,35 +43,59 @@ export function fromSill(door: Opening, eye: Vec3): Vec3 {
   return offset.set(along, offset.y, out);
 }
 
-/** The next cone's sides set from `eye` through `door`'s edges, each facing the opening's middle (`inward`: the eye
- *  outside, the cone opening into the building). */
-function coneFrom(door: Opening, eye: Vec3, inward = false): void {
-  if (conesSet === cones.length) cones.push(Array.from({ length: 4 }, () => new Plane()));
-  const sides = cones[conesSet++];
+/** The corners of `door`'s opening `within` metres into its wall from the outer face, into `corners` (round it: bottom
+ *  one side, top that side, top the other, bottom the other), its middle into `_middle`. */
+function cornersOf(door: Opening, within: number, corners: Vec3[]): void {
   const across = _across.set(-door.out.z, 0, door.out.x).multiplyScalar(door.half + DOOR_MARGIN);
   const low = door.sill.y - DOOR_MARGIN, top = door.sill.y + door.high + DOOR_MARGIN;
-  // (round the doorway: bottom one side, top that side, top the other, bottom the other)
-  _corners[0].copy(door.sill).sub(across).setY(low);
-  _corners[1].copy(door.sill).sub(across).setY(top);
-  _corners[2].copy(door.sill).add(across).setY(top);
-  _corners[3].copy(door.sill).add(across).setY(low);
-  // (the opening's own middle: a metre past it, a doorway seen from well aside had that point outside its cone, a side was
-  // turned about, and a larder in plain sight through it was left out)
-  _middle.copy(door.sill).setY(door.sill.y + door.high / 2);
+  const foot = _foot.copy(door.sill).addScaledVector(door.out, -within);
+  corners[0].copy(foot).sub(across).setY(low);
+  corners[1].copy(foot).sub(across).setY(top);
+  corners[2].copy(foot).add(across).setY(top);
+  corners[3].copy(foot).add(across).setY(low);
+  // (the opening's own middle: a metre past it, a doorway seen from well aside had that point outside its cone, a side
+  // was turned about, and a larder in plain sight through it was left out)
+  _middle.copy(foot).setY(door.sill.y + door.high / 2);
+}
+
+/** `sides[k]` set from `eye` through the `k`-th edge of `corners`, facing `_middle`, and that edge's middle kept. */
+function sideFrom(sides: Cone, k: number, corners: Vec3[], eye: Vec3): void {
+  const from = corners[k], to = corners[(k + 1) % 4];
+  const side = sides[k].setFromCoplanarPoints(eye, from, to);
+  if (side.distanceToPoint(_middle) < 0) side.negate();
+  _edges[k].copy(from).add(to).multiplyScalar(0.5);
+}
+
+/**
+ * The next cone's sides set from `eye` through `door`'s edges, each facing the opening's middle. An opening through a
+ * thick wall (`thick`) is seen through both its faces: each side goes by whichever face's edge comes further into the
+ * view, and where the two leave nothing between them there's no cone. By the outer face alone the hall's windows, from
+ * well along its wall, had the meadow and the cottages past them drawn, 58,000 triangles of a frame, not a pixel of it
+ * seen past the wall's own thickness.
+ */
+function coneFrom(door: Opening, eye: Vec3): void {
+  if (conesSet === cones.length) cones.push(Array.from({ length: 4 }, () => new Plane()));
+  const sides = cones[conesSet++];
+  cornersOf(door, 0, _corners);
+  for (let k = 0; k < 4; k++) sideFrom(sides, k, _corners, eye);
+  // (an eye in the wall itself, or on its face, is told by the outer face alone)
+  if (!door.thick || Math.abs(fromSill(door, eye).z + door.thick / 2) < door.thick / 2 + DOORWAY_SPARE) return;
+  cornersOf(door, door.thick, _inner);
   for (let k = 0; k < 4; k++) {
-    const side = sides[k].setFromCoplanarPoints(eye, _corners[k], _corners[(k + 1) % 4]);
-    if (side.distanceToPoint(_middle) < 0) side.negate();
+    _boxCorner.copy(_inner[k]).add(_inner[(k + 1) % 4]).multiplyScalar(0.5);
+    if (sides[k].distanceToPoint(_boxCorner) > 0) sideFrom(sides, k, _inner, eye);
   }
+  if (sides.some((side, k) => side.distanceToPoint(_edges[(k + 2) % 4]) <= 0)) conesSet--;
 }
 
 /** The cones set from `eye` through `door`'s doorway and each window it sees out through (inside) or in through
- *  (outside, before it: `inward`). */
+ *  (outside, before it: `inward`, the cones opening into the building). */
 export function conesFrom(door: Opening & Pick<Doorway, 'windows'>, eye: Vec3, inward: boolean): void {
   conesSet = 0;
-  coneFrom(door, eye, inward);
+  coneFrom(door, eye);
   for (const window of door.windows ?? []) {
     const out = fromSill(window, eye).z;
-    if (inward ? out > DOORWAY_SPARE : out < -DOORWAY_SPARE) coneFrom(window, eye, inward);
+    if (inward ? out > DOORWAY_SPARE : out < -DOORWAY_SPARE) coneFrom(window, eye);
   }
 }
 
