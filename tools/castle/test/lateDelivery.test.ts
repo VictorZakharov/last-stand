@@ -11,6 +11,30 @@ const hour = (index: number, time: number) => FIRST + (index * ROUND + time) / 3
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, a + ' vs ' + b);
 const stop = startOf('chest') + 18.4;
 
+test('resuming before the dawn crew has arrived keeps the first cart at the shed', () => {
+  const at = (s: number) => hour(0, s);
+  const resume = 77;
+  assert.equal(supplyRound(at(-300), false).open, false);
+  // A visitor who was already here at night still sees the walk to work.
+  for (const t of [resume, resume + 0.1, resume + 90]) {
+    const waiting = supplyRound(at(t), false, 'awaitCrew');
+    assert.deepEqual(waiting, roundAt(FIRST));
+    assert.deepEqual(supplyRound(at(t)), waiting);
+    assert.equal(mealAt(at(t)).index, RUNS - 1);
+  }
+  const ready = resume + 90;
+  near(supplyRound(at(ready + 0.05), false).time, 0.05);
+  // The indoor shifts and pantry must follow the delayed departure too.
+  for (const t of [54, RECEIPT.chest.store, pantryAt('basket'), COOK]) {
+    const now = at(ready + t);
+    near(supplyRound(now).time, t);
+    assert.equal(mealAt(now).index, t < COOK ? RUNS - 1 : 0);
+  }
+  // A new visit instead joins the delivery where it already is.
+  supplyRound(at(-300), false);
+  assert.deepEqual(supplyRound(at(resume), false), roundAt(at(resume)));
+});
+
 test('a skipped frame cannot push the chest or descending bar through a waiting visitor', () => {
   for (const t of [stop, startOf('chest') + closingAt(false, 'chest').start + 0.35]) {
     const line = new BayQueue();

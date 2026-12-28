@@ -4,7 +4,7 @@
 import { clockSeconds, COOK, GOODS, manifest, ROUND, roundAt, RUNS } from './dayBook.ts';
 import { closingAt, startOf, loadAt } from './unload.ts';
 
-type Brake = (shown: number, dt: number) => number;
+type Brake = 'awaitCrew' | ((shown: number, dt: number) => number);
 
 export class BayQueue {
   private last = -1;
@@ -33,6 +33,10 @@ export class BayQueue {
     const held = this.occupied && blocked;
     this.occupied = blocked;
     this.last = now;
+    // The yard was already occupied overnight. A tab can wake up well
+    // past dawn with the crew still indoors. Charge the wait to this
+    // consignment, including the first sample, before seeking on arrival.
+    if (brake === 'awaitCrew') return this.shown = elapsed < 0 ? 0 : Math.max(0, this.shown);
     // Seek on arrival. If the person never left, a long frame must still
     // stop at the first occupied crossing, even halfway through lowering.
     if (this.shown < 0 || elapsed < 0) return this.shown = projected;

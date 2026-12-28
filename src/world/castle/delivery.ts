@@ -106,10 +106,8 @@ export function* receivingDay(built: Built, door?: DoorWatch): Seating<Receiving
     clock = hour;
     const { x, z } = G.player.pos;
     const blocked = Math.abs(x - BAY.x) < 1.54 && Math.abs(z - BAY.bar + 0.36) < 1.16;
-    const round = supplyRound(hour, blocked, shift && !shift.ready ? holdCart : waterBrake);
+    const round = supplyRound(hour, blocked, shift && !shift.ready ? 'awaitCrew' : waterBrake);
     const marks = shift?.update(dt, hour, closedFor(round));
     step(dt, round.index, round.open && !marks ? round.time : -1, G.time, marks, shift?.moving);
   };
 }
-
-const holdCart = () => 0;

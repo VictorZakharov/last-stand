@@ -4,7 +4,9 @@ import { COURT, FRONT, FRONT_FOOT, groundAt, KEEP_FLOOR, STEP } from '../../src/
 import { Vec3, type Node } from '../../src/engine/api/index.ts';
 import { heldHour, holdHour } from '../../src/game/clock';
 import { G } from '../../src/state';
+import { supplyRound } from '../../src/world/castle/bayQueue';
 import type { Body } from '../../src/world/castle/folk';
+import { freightAt } from '../../src/world/castle/freightRoute';
 import { CASTLE_BOOT } from '../../src/world/castle/limbwear';
 import type { Room } from '../../src/world/rooms';
 
@@ -33,8 +35,9 @@ function worker(node: Node, i: number) {
   };
 }
 
-/** The last bell, the next dawn, and both handovers to the ordinary delivery clock. */
-export function yardShiftCheck(room: Room, hz: number) {
+/** The last bell, the next dawn, and both handovers to the ordinary delivery clock.
+ * Run a suspended tab at 30 Hz and the uninterrupted 05:56 watch at 60 Hz. */
+export function yardShiftCheck(room: Room, hz: number, resume = hz === 30) {
   const measured: string[] = [], faults: string[] = [];
   const find = (name: string) => {
     const node = room.group.getObjectByName(name);
@@ -42,6 +45,7 @@ export function yardShiftCheck(room: Room, hz: number) {
     return node;
   };
   const nodes = ['provision porter 0', 'provision porter 1', 'supply clerk'].map(find);
+  const train = find('supply train');
   const neighbours: Node[] = [];
   room.group.traverse(n => {
     if (n.userData.motionRig && !nodes.includes(n)) neighbours.push(n);
@@ -64,9 +68,12 @@ export function yardShiftCheck(room: Room, hz: number) {
   }
 
   function walk(out: boolean) {
-    const name = out ? '05:56' : '18:00';
-    const bell = out ? 6 * 3600 - 240 : 18 * 3600;
-    update((bell - 1) / 3600);
+    // A suspended tab resumes with the host clock already in the first
+    // loaded carry. The train must stay in the shed until all three arrive.
+    const jump = out && resume;
+    const name = jump ? '05:55 to 06:01:17' : out ? '05:56' : '18:00';
+    const bell = out ? 6 * 3600 + (jump ? 77 : -240) : 18 * 3600;
+    update(jump ? 5 + 55 / 60 : (bell - 1) / 3600);
     const crew = nodes.map(worker);
     if (crew.some(w => w.shown === out)) faults.push(name + ' wrong crew before bell');
     // The upper ramparts and moving discs (including the three walkers'
@@ -74,10 +81,11 @@ export function yardShiftCheck(room: Room, hz: number) {
     const fixed = room.obstacles.filter(o => !o.moves && !o.aloft && o.h >= 0.15 && o.r > 0);
     const pair = worst(true), obstacle = worst(true), opening = worst(true), staff = worst(true);
     const travel = worst(), rise = worst(), sink = worst(), air = worst();
-    let doorFault = '', wall = '', changed = '', steps = 0, frames = 0;
+    let doorFault = '', wall = '', changed = '', steps = 0, frames = 0, departure = -1;
     for (let frame = 1; frame <= 181 * hz; frame++) {
-      const t = frame / hz - 1;
-      update((bell + t) / 3600, dt);
+      const t = jump ? (frame - 1) / hz : frame / hz - 1;
+      const hour = (bell + t) / 3600;
+      update(hour, dt);
       const angle = hinges[0].rotation.y;
       if (Math.abs(angle + hinges[1].rotation.y) > 1e-5 && !doorFault) doorFault = 'hinges at ' + t.toFixed(2);
       for (const [i, person] of crew.entries()) {
@@ -144,9 +152,20 @@ export function yardShiftCheck(room: Room, hz: number) {
         air.see(low, who, t, p);
       }
       frames++;
+      if (jump && train.visible && departure < 0) {
+        departure = t;
+        const start = freightAt(0), p: Vec3 = train.userData.draft.donkey.root.position;
+        const phase = supplyRound(hour).time;
+        measured.push('First departure +' + t.toFixed(2) + 's at ' + spot(p) + ', clock ' + phase.toFixed(3));
+        if (phase !== 0 || Math.hypot(p.x - start.x, p.z - start.z) > 0.001 ||
+            crew.some(w => !w.shown || w.node.position.distanceTo(posts[w.who]) > 0.015))
+          faults.push(name + ' train left before the crew or skipped its approach');
+      }
+      if (jump && departure < 0) continue;
       if (angle === 0 && crew.every(w => w.crossings && w.shown === out
           && (!out || w.node.position.distanceTo(posts[w.who]) < 0.015))) break;
     }
+    if (jump && departure < 0) faults.push(name + ' train never departed');
     const crossings = crew.map(w => w.who + ' ' + w.passed.toFixed(1) + 's/' + w.stones.size + ' treads');
     measured.push(name + ' ' + frames + ' frames, ' + crossings.join(', '),
       'Door opening ' + opening.show() + ' rad, closest workers ' + pair.show() + ' m',
@@ -177,7 +196,7 @@ export function yardShiftCheck(room: Room, hz: number) {
     walk(false);
     attendance(0, false);
     walk(true);
-    attendance(6, true);
+    if (!resume) attendance(6, true);
   } finally {
     holdHour(initial);
   }
