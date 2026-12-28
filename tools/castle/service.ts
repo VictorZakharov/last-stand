@@ -1,6 +1,6 @@
 // Follow both ends of the stream, using the actual drawn spout and the liquid in each cup.
 import { KEEP_HANDS, KEEP_PLACES, SERVING_CUP } from '../../src/data/castleKeep';
-import { Node, Raycaster, Vec3, World, type Mesh } from '../../src/engine/api/index.ts';
+import { Node, Quat, Raycaster, Vec3, World, type Mesh } from '../../src/engine/api/index.ts';
 import { fistOn, preloadHands } from '../../src/entities/models/hands';
 import { holdHour } from '../../src/game/clock';
 import { G } from '../../src/state';
@@ -149,7 +149,7 @@ export function hallService(room: Node) {
     if (clearance < 0.008 || !Number.isFinite(clearance)) faults.push('Pitcher through cup');
     if (leak) faults.push('Flow during walk or with the spout up');
   }
-  return { sample, report };
+  return { sample, report, spout };
 }
 
 function tableWork(room: Node, page: Node) {
@@ -384,12 +384,25 @@ export async function service() {
   }
   work.report(measured, faults);
   for (const p of pages) p.report(measured, faults);
-  // Ring curfew during a fresh pour. Check the entire visible walk, including
-  // the first step after he takes the weight of the full pitcher again.
-  for (const side of ['west', 'east']) group.getObjectByName(side + ' cup')!.position.y = SERVING_CUP.level - 0.045;
+  // The next visit finds a full cup. Ring curfew mid-inspection too:
+  // even without a stream he has to turn the spout back before leaving.
+  const cups = ['west', 'east'].map(side => group.getObjectByName(side + ' cup')!);
+  for (const cup of cups) cup.position.y = SERVING_CUP.level - 0.045;
+  for (const full of [false, true]) {
+    holdHour(10);
+    curfew(company, hallDoor, page, cups, full, work.spout, measured, faults);
+  }
+  return { measured, faults };
+}
+
+function curfew(company: Company, hallDoor: HallDoor, page: Node, cups: Node[], full: boolean,
+  spout: Vec3, measured: string[], faults: string[]) {
   const jug = page.getObjectByName('serving pitcher')!, stream = page.getObjectByName('pouring water')!;
   const [left] = page.userData.pageHands;
   const start = new Vec3(), up = new Vec3();
+  const rotation = new Quat(), before = new Quat(), lip = new Vec3(), last = new Vec3();
+  const visit = full ? 'full cup' : 'fresh pour';
+  let turn = 0, step = 0, returned = 0;
   let bell = false, walking = 0, hidden = 0, grip = 0, tipped = 0;
   let waited = 0, drift = 0;
   for (let f = 1; f <= 70 * 30; f++) {
@@ -399,28 +412,47 @@ export async function service() {
     if (bell && hallDoor.open > 0.5 && waited < 60) G.player.pos.z = 11.7;
     else G.player.pos.z = 0;
     company.update(1 / 30, G.time);
-    if (!bell && stream.visible) {
+    if (!bell) {
+      const { action, phase } = page.userData;
+      if (!page.visible || action !== 'serve') continue;
+      const checking = !stream.visible && phase >= 0.45 && phase < 0.55 &&
+        cups[Number(page.position.x > 0)].position.y >= SERVING_CUP.level - 0.001;
+      if (full ? !checking : !stream.visible) continue;
       bell = true;
       holdHour(22);
       start.copy(page.position);
+      jug.getWorldQuaternion(before);
+      jug.localToWorld(last.copy(spout));
     }
-    if (!bell) continue;
     if (!page.visible) break;
     if (G.player.pos.z > 0 && hallDoor.open === 1) {
       waited++;
       drift = Math.max(drift, Math.abs(page.position.z - HALL_STEP.at[1]));
     }
     if (!jug.visible) hidden++;
-    if (page.position.distanceTo(start) < 0.12) continue;
-    walking++;
+    // Measure from the bell itself. A perfect grip during the walk can
+    // conceal a quarter turn of the whole pitcher on the final serving frame.
+    jug.getWorldQuaternion(rotation);
+    jug.localToWorld(lip.copy(spout));
+    turn = Math.max(turn, before.angleTo(rotation));
+    step = Math.max(step, last.distanceTo(lip));
+    before.copy(rotation);
+    last.copy(lip);
+    if (page.userData.action === 'serve') returned = page.userData.phase;
     const hand = fistOn(left, jug, 0.013);
     grip = Math.max(grip, hand.off, Math.abs(hand.along), hand.across);
+    if (page.position.distanceTo(start) < 0.12) continue;
+    walking++;
     up.set(0, 1, 0).transformDirection(jug.matrixWorld);
     if (stream.visible || up.y < 0.98) tipped++;
   }
-  measured.push(`Curfew pitcher ${walking} carrying, ${hidden} hidden, ${tipped} tipped, gap ${grip.toFixed(4)} m`);
+  measured.push(`Curfew ${visit} ${walking} carrying, ${hidden} hidden, ${tipped} tipped, gap ${grip.toFixed(4)} m`);
+  measured.push(`Pitcher return ${returned.toFixed(3)}, turn ${(turn * 180 / Math.PI).toFixed(1)}°, lip ${
+    step.toFixed(4)} m`);
+  const cup = cups[Number(start.x > 0)];
+  if (returned < 0.95 || turn > 0.24 || step > 0.095 || Math.abs(cup.position.y - SERVING_CUP.level) > 0.001)
+    faults.push('Interrupted pitcher return during ' + visit);
   if (!bell || walking < 70 || hidden || tipped || grip > 0.009 || page.visible) faults.push('Lost pitcher at curfew');
   measured.push(`Door held ${waited} frames, drift ${drift.toFixed(4)} m`);
   if (waited !== 60 || drift > 0.002 || hallDoor.open || page.position.z < 13.99) faults.push('Hall door wait');
-  return { measured, faults };
 }

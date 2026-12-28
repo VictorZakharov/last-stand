@@ -137,7 +137,9 @@ export class HallService {
     const { axis, aim, offset, grip, rotate } = this;
     const out = ease(u / 0.21) * ease((1 - u) / 0.21);
     const tilt = (this.filling ? 1.235 : 0.22) * ease((u - 0.14) / 0.2) * ease((0.86 - u) / 0.2);
-    this.occupied = this.filling && u < 0.82;
+    // The lip still points across the handle after the stream stops. Finish
+    // turning it back to the walking grip, even when checking a full cup.
+    this.occupied = out > 0.01;
     this.cup.getWorldPosition(aim);
     doing.look = aim;
     doing.lean = 0.08 + out * (this.filling ? 0.245 : 0.16);
