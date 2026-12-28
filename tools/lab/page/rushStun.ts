@@ -11,7 +11,7 @@
 // that he moved and cast again once free; with no stun, that he cast in the charge's hold. The canary plants a fault
 // for each: the big pack's stun cut short, the elite pack's most lifted out of reach, and the boss carried as met.
 import { Vec3 } from './sceneApi.ts';
-import { screenArea, type Lab, type Pictured } from './lab';
+import { screenArea, type Frame, type Lab, type Pictured } from './lab';
 import type { Enemy } from '../../../src/entities/enemy';
 import type { HeldStyle, PushDef, RamDef } from '../../../src/types';
 import { G } from '../../../src/state';
@@ -256,16 +256,20 @@ async function ramThrough(lab: Lab, options: RushOptions, pack: Pack, canary: bo
   // (the crosshair of the close views onto the aim first, as the player would)
   await lab.step(10, () => ({ aim, sight: aim }));
   const most = Math.round((STOP_WITHIN + ram.most + AFTER) / frame);
+  // (aimed while its key is held, and cast as it's let go: the first frame followed)
+  await lab.step(1, () => ({ ...pressing(charge.key, aim, true), sight: aim }));
+  // (by the game's clock: a picture steps the game on, and by the loop's turns a pictured pack's stun read short)
+  const begun = G.time + frame;
   for (let index = 0; index < most; index++) {
-    // (the charge pressed, then from its stop W and the basic attack held every frame: held as it ran, a cleave
+    // (the charge let go, then from its stop W and the basic attack held every frame: held as it ran, a cleave
     // killed a foe a hair from death before the charge met it)
-    const input = index === 0 ? { ...pressing(charge.key, aim, true), sight: aim } : { aim };
+    const input: Frame = index === 0 ? { aim, sight: aim } : { aim };
     if (done.stoppedAt >= 0) {
       const attacking = pressing(attack.key, aim, true);
       Object.assign(input, attacking, { keys: [...(attacking.keys ?? []), 'w'] });
     }
     await lab.step(1, () => input);
-    const now = index * frame;
+    const now = G.time - begun;
     const reached = loadOf(push, borne(ram, touched.carried), done.damagePct) >= push.most;
     if (reached && !mostAt) mostAt = hero.pos.clone();
     if (boss && struck.has(boss) && plant === 'carried' && !done.planted) {

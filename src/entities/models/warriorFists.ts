@@ -18,7 +18,7 @@ import { Quat, Vec3 } from '../../engine/api/index.ts';
 import { reachArm, ramp, type Joints } from './rig';
 import { curve, type Keys } from './motion';
 import { fromEyes, fromScreen } from '../eyesFrame';
-import { lerp, smooth } from '../../util';
+import { clamp, lerp, smooth } from '../../util';
 import { POUNCE } from '../../data/balance';
 import { tunable } from '../../core/tuning';
 
@@ -376,6 +376,23 @@ export function fistStance(j: Joints, w: number): void {
  * A punch at `k` of its cast: the lead hand's jab (`lead`) or the rear hand's cross, over the guard. `still`: how far
  * he stands; `shielded`: a shield on the left arm, which keeps its own pose (every punch is then the right hand's).
  */
+/** the hand's length from its wrist to its palm's middle, and how far ahead of his eyes it has hold (m) */
+const PALM = 0.09, HOLDS_AHEAD = 0.66, WRIST_UNDER = 0.42;
+/** The lead hand `w` of the way from the pose's own to its hold on a foe (`grips`). */
+export function fistHold(j: Joints, grips: { at: Vec3; seen?: readonly [number, number] }, w: number): void {
+  if (grips.seen) {
+    // (the shoulder goes with the reach, and the wrist is under what the hand holds: at it, the forearm hid the whole foe)
+    j.shoulderL.position.z += 0.16 * w;
+    place(j, true, onScreen(j, [grips.seen[0] - 0.06, grips.seen[1] - WRIST_UNDER, HOLDS_AHEAD], _far), w, true, 0);
+    return;
+  }
+  j.root.updateMatrixWorld(true);
+  j.body.worldToLocal(_far.copy(grips.at));
+  j.body.worldToLocal(j.shoulderL.getWorldPosition(_sh));
+  const far = _far.sub(_sh).length();
+  place(j, true, _far.setLength(Math.min((j.P.upperL + j.P.foreL) * 0.97, Math.max(0.2, far - PALM))).add(_sh), w, false, 0.4);
+}
+
 export function fistPunch(
   j: Joints, k: number, lead: boolean, still: number, t: number, eyes: boolean, shielded = false, charge = 0, boltY?: number,
 ): void {
@@ -458,10 +475,113 @@ export function fistPunch(
 /** Rampage: the flurry at `beat` (the blows thrown so far and the share of the next): each blow a punch, the lead
  *  hand's and the rear's in turn, thrown over his walk (the legs his own). */
 export function fistRampage(j: Joints, beat: number, still: number, t: number, eyes: boolean): void {
+  if (!eyes) { flurry(j, beat, still, t); return; }
   const n = Math.floor(beat), k = beat - n;
   // (a blow's own time, a fifth of a second at its own pace: the same keys as a punch's cast)
   fistPunch(j, k, n % 2 === 0, still * 0.6, t, eyes);
-  if (!eyes) j.spine.rotation.x += 0.06;
+}
+
+/**
+ * Rampage from outside: a boxer's combination over and over, a beat a punch: the jab, the overhand right, the lead
+ * hook, the rear uppercut. Each lands halfway through its beat, starts from the jaw and comes back to it, the other fist kept there, and
+ * the trunk turned by one is what loads the next. (Straight punches alone went unseen from behind him, his back before
+ * them; wide swings weren't boxing, the owner's word on the first rough clip;
+ * and a cross, his biggest blow, was the one his back hid: an overhand comes over his shoulder.)
+ */
+const COMBO_BEATS = 4;
+/** the trunk over the four beats: its turn (1 to his left, as a right hand's blow turns it), the slip of his head and
+ *  weight to his left, and how far he's down in his knees */
+const COMBO = {
+  turn: [[0, 0.2], [0.55, -0.4], [1.6, 0.75], [2.16, 0.7], [2.78, -0.75], [3.6, 0.7], [4, 0.2]] as Keys,
+  slip: [[0, 0.1], [0.5, -1.2], [1.55, 1.2], [2.1, 1], [2.62, -0.5], [3.15, -1.1], [3.6, 0.6], [4, 0.2]] as Keys,
+  down: [[0, 0.3], [0.5, 0.5], [1.15, 0], [1.58, 1.3], [2.1, 1], [2.58, 0.6], [3.12, 1.4], [3.62, -0.5], [4, 0.3]] as Keys,
+};
+const COMBO_BODY = tunable('comboBody', { 
+  hips: 0.52, spine: 0.34, chest: 0.4, roll: 0.24, across: 0.08, sunk: 0.1, down: 0.09, lean: 0.24, chin: 0.16, shrug: 0.035,
+  /** his weight sent after each blow, and its shoulder (m) */
+  drive: 0.2, shoulder: 0.1, into: 0.16, ahead: 0.05, follows: 0.5,
+});
+/** the furthest his head turns on his shoulders (rad) */
+const NECK = 1.15;
+/** how much of him goes into each of the four: a quick jab, then the heavy three */
+const WEIGHT = [0.95, 1.3, 1.1, 1];
+/** the weight behind each blow: gathered back, thrown in as it lands, held on it */
+const DRIVE: Keys = [[-0.5, 0], [-0.26, -0.15], [0.02, 1], [0.2, 0.9], [0.5, 0]];
+/** a straight's way out and back, 1 at the arm's full stretch, landing at 0 (beats) */
+const STRAIGHT: Keys = [[-0.5, 0], [-0.24, 0.04], [-0.02, 1], [0.17, 1], [0.5, 0]];
+/** a bent blow's places, landing at 0: out to its own side, up and ahead of between the shoulders (m), and how much of it
+ *  is on (the rest the guard's) */
+const HOOK_WAY = {
+  on: [[-0.66, 0], [-0.34, 1], [0.2, 1], [0.58, 0]] as Keys,
+  aside: [[-0.36, 0.42], [-0.16, 0.46], [0, 0.16], [0.2, -0.16]] as Keys,
+  up: [[-0.36, -0.08], [-0.16, -0.08], [0, -0.08], [0.2, -0.06]] as Keys,
+  ahead: [[-0.36, 0.34], [-0.16, 0.46], [0, 0.56], [0.2, 0.48]] as Keys,
+};
+/** the overhand right: drawn up by the ear, over the top and down onto him, his chest following it */
+const OVER_WAY = {
+  on: [[-0.62, 0], [-0.32, 1], [0.2, 1], [0.56, 0]] as Keys,
+  aside: [[-0.32, 0.36], [-0.14, 0.42], [0, 0.34], [0.2, 0.26]] as Keys,
+  up: [[-0.32, 0.12], [-0.14, 0.34], [0, 0.2], [0.24, 0.16]] as Keys,
+  ahead: [[-0.32, 0.16], [-0.14, 0.36], [0, 0.64], [0.2, 0.54]] as Keys,
+};
+const UPPER_WAY = {
+  on: [[-0.66, 0], [-0.34, 1], [0.2, 1], [0.58, 0]] as Keys,
+  aside: [[-0.34, 0.3], [0, 0.3], [0.2, 0.34]] as Keys,
+  up: [[-0.34, -0.42], [-0.15, -0.34], [0, 0.14], [0.2, 0.4]] as Keys,
+  ahead: [[-0.34, 0.04], [-0.15, 0.36], [0, 0.56], [0.2, 0.46]] as Keys,
+};
+
+function flurry(j: Joints, beat: number, still: number, t: number): void {
+  const B = COMBO_BODY, w = ramp(beat, 0, 0.3), at = (keys: Keys, late = 0): number =>
+    curve(keys, (((beat - late) % COMBO_BEATS) + COMBO_BEATS) % COMBO_BEATS) * w;
+  fistStance(j, 1);
+  // (the hips lead, the chest after them; his eyes stay on the foe)
+  const hips = B.hips * at(COMBO.turn, -0.06) * (0.5 + 0.5 * still);
+  const trunk = B.spine * at(COMBO.turn) + B.chest * at(COMBO.turn, 0.04);
+  const slip = at(COMBO.slip), down = at(COMBO.down);
+  j.hips.rotation.y += hips; j.spine.rotation.y += B.spine * at(COMBO.turn); j.chest.rotation.y += B.chest * at(COMBO.turn, 0.04);
+  // (no further round than a neck goes: his eyes do the rest)
+  j.neck.rotation.y = clamp(j.neck.rotation.y - 0.92 * (hips + trunk), -NECK, NECK);
+  j.spine.rotation.z -= B.roll * slip; j.neck.rotation.z += 0.5 * B.roll * slip;
+  j.spine.rotation.x += B.lean * (0.6 + 0.6 * down) * w; j.neck.rotation.x += (B.chin - 0.6 * B.lean) * w;
+  j.body.position.x += B.across * slip; j.body.position.y -= B.sunk * w + B.down * down;
+  j.shoulderL.position.y += B.shrug * w; j.shoulderR.position.y += B.shrug * w;
+  // (his weight behind whichever lands: each beat has one, at its half)
+  const driven = curve(DRIVE, (beat % 1) - 0.5) * w * WEIGHT[Math.floor(beat) % COMBO_BEATS], thrown = Math.max(0, driven);
+  j.body.position.z += B.ahead * w + B.drive * driven;
+  j.spine.rotation.x += B.into * thrown; j.neck.rotation.x -= 0.6 * B.into * thrown;
+  (Math.floor(beat) % 2 === 0 ? j.shoulderL : j.shoulderR).position.z += B.shoulder * thrown;
+  fistGuard(j, 1, t, false);
+  // (each fist goes round with its shoulder, by half: kept where it was, his arm was drawn across him past what a shoulder does)
+  const round = B.follows * (hips + trunk), sin = Math.sin(round), cos = Math.cos(round);
+  for (const left of [true, false]) {
+    guardAt(j, left, false, 0, 0, _far);
+    const x = _far.x - _mid.x, z = _far.z - _mid.z;
+    place(j, left, _far.set(_mid.x + x * cos + z * sin, _far.y, _mid.z + z * cos - x * sin), 1);
+  }
+  for (const left of [true, false]) {
+    // (his left has the even beats: the jab, then the hook; his right the odd: the overhand, then the uppercut)
+    const own = beat - (left ? 0.5 : 1.5), blow = Math.max(0, Math.round(own / 2)), u = own - blow * 2;
+    const straight = blow % 2 === 0;
+    if (straight && left) {
+      const out = curve(STRAIGHT, u);
+      punchAt(j, left, false, _far);
+      // (landed a little to its own side of the middle, clear of his head from behind)
+      _far.x += 0.3;
+      place(j, left, _far, out, false, 0.35 * smooth(out));
+      lineTo(left ? fistLine.L : fistLine.R, sided(LINE.punch, left), smooth(out));
+      continue;
+    }
+    const way = left ? HOOK_WAY : straight ? OVER_WAY : UPPER_WAY, on = curve(way.on, u), side = left ? 1 : -1;
+    if (on <= 0) continue;
+    between(j, _mid);
+    _far.set(_mid.x + side * curve(way.aside, u), _mid.y + curve(way.up, u), _mid.z + curve(way.ahead, u));
+    // (a hook's elbow comes up level with its fist, the forearm flat, and an overhand's behind it; an uppercut's stays
+    // down under it)
+    place(j, left, _far, on, false, left ? 1.15 * on : straight ? 0.45 * on : 0);
+    if (left) lineTo(fistLine.L, [0, 1, 0], on);
+    else if (straight) lineTo(fistLine.R, LINE.punch, on);
+  }
 }
 
 /** Pounce's leap through the eyes: where each fist is on the screen (across towards its own side, up, metres ahead)
@@ -476,7 +596,7 @@ const POUNCE_ARMS = tunable('pounceArms', {
 });
 /** from outside, the body through the leap: its pitch forward (rad) launched, gathered and coming down, how far he
  *  sinks into the landing (m) and leans over it (rad) */
-const POUNCE_BODY = tunable('pounceBody', { launch: 0.3, tuck: 0.12, fall: 0.42, sink: 0.22, lean: 0.2 });
+const POUNCE_BODY = tunable('pounceBody', { launch: 0.3, tuck: 0.12, fall: 0.42, sink: 0.34, lean: 0.34 });
 
 /** Pounce's shares of its pose: the leap's, and the share `s` seconds after the landing (`POUNCE` in data/balance.ts) */
 const pounceShares = () => {
@@ -502,7 +622,7 @@ export function fistPounce(j: Joints, k: number, t: number, eyes: boolean): numb
   const tuck = ramp(p, 0.3, 0.5) * (1 - ramp(p, 0.72, 0.92));
   const fall = ramp(p, 0.7, 0.88) * (1 - ramp(k, s.landed(0.01), s.landed(0.05)));
   const air = Math.max(crouch, launch, tuck, fall);
-  const low = ramp(k, s.landed(-0.03), s.landed(0.025)) * (1 - ramp(k, s.landed(0.05), s.landed(0.15)));
+  const low = ramp(k, s.landed(-0.03), s.landed(0.025)) * (1 - ramp(k, s.landed(0.09), s.landed(0.16)));
   // (the two-sided strike: swung out wide over the fall's first half, in from both sides as he lands, held on it
   // a moment, and let go to the guard)
   const wide = ramp(p, 0.58, 0.8), strike = ramp(p, 0.82, 1);
@@ -521,10 +641,10 @@ export function fistPounce(j: Joints, k: number, t: number, eyes: boolean): numb
     j.neck.rotation.x += -0.25 * crouch - 0.25 * launch - 0.25 * tuck - 0.25 * fall;
     // (crouched, both knees bent deep; launched, the lead knee driven up and the rear leg pushing off long behind;
     // tucked, both knees drawn up under him; coming down, the legs reaching for the floor)
-    j.thighL.rotation.x += -0.75 * crouch - 1.2 * launch - 1.5 * tuck - 0.7 * fall;
-    j.kneeL.rotation.x += 1.3 * crouch + 1.2 * launch + 1.9 * tuck + 0.7 * fall + 0.35 * low;
-    j.thighR.rotation.x += -0.5 * crouch + 0.35 * launch - 1.2 * tuck - 0.4 * fall;
-    j.kneeR.rotation.x += 1.1 * crouch + 0.3 * launch + 1.9 * tuck + 0.8 * fall + 0.35 * low;
+    j.thighL.rotation.x += -0.75 * crouch - 1.2 * launch - 1.5 * tuck - 0.7 * fall - 0.25 * low;
+    j.kneeL.rotation.x += 1.3 * crouch + 1.2 * launch + 1.9 * tuck + 0.7 * fall + 0.55 * low;
+    j.thighR.rotation.x += -0.5 * crouch + 0.35 * launch - 1.2 * tuck - 0.4 * fall - 0.25 * low;
+    j.kneeR.rotation.x += 1.1 * crouch + 0.3 * launch + 1.9 * tuck + 0.8 * fall + 0.55 * low;
   }
   fistGuard(j, 1, t, eyes);
   const arms = Math.max(air, held);

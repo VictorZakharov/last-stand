@@ -22,6 +22,7 @@ import { drawFrame, type Canvas } from './light';
 import { foesAt } from './death';
 import { acrossTheStep, starfallStrikes, type HeldSkill, type Shown } from './heldArea';
 import { bossRounds } from './heldBoss';
+import { dashReader, dashRounds, isDash } from './heldDashes';
 import { cameraAhead } from './onScreen';
 import {
   canaryCaught, describeHeld, heldProblems, holdingKey, holdThroughCooldown, meshReader, type PreviewReader,
@@ -70,6 +71,9 @@ const READERS: Record<string, PreviewReader> = {
   strawman: meshReader('strawman-preview-spot'),
   hedgeward: meshReader('hedgeward-preview'),
   quarryMark: outlineReader,
+  pounce: dashReader,
+  bloodrush: dashReader,
+  bullRush: dashReader,
 };
 
 /** The hero's skills held to aim, in his bar's order. */
@@ -165,6 +169,8 @@ async function heldReady(lab: Lab, skill: HeldSkill, view: ViewMode, options: He
   if (skill.impl === 'quarryMark') outlineChecks(lab, dummy, lines, say, false);
   const moments = options.pictures ? [await lab.screen(`${skill.name}: held ready (${view})`)] : [];
   if (skill.impl === 'quarryMark' && options.canary) outlineChecks(lab, dummy, lines, say, true);
+  // (a picture turns the pointer's aim aside for a frame: held on till it's back on the dummy)
+  await lab.step(2, () => holdingKey(skill.key, aim));
   await lab.step(1, () => ({ aim }));
   const cast = castStarted(skill.impl);
   lines.push(`  let go: ${cast ? 'cast' : 'nothing cast'}`);
@@ -314,6 +320,8 @@ function compilesSince(before: number, lines: string[], problems: string[]): voi
  * problem for each check failed and each canary missed.
  */
 export async function held(lab: Lab, options: HeldOptions): Promise<Report> {
+  // (the skills on his bar are those of the gear he's set up with)
+  await lab.setup(options.fixture);
   const skills = heldSkills();
   if (!skills.length) throw new Error(`lab: held: the ${G.player.cls.id} has no skill held to aim`);
   if (skills.some((skill) => !READERS[skill.impl])) {
@@ -333,6 +341,7 @@ export async function held(lab: Lab, options: HeldOptions): Promise<Report> {
       ...(skill.impl === 'quarryMark' ? bossRounds(lab, skill, views, options) : []),
       async () => [await heldOnCooldown(lab, skill, options)],
       () => areaRounds(lab, skill, options),
+      ...(isDash(skill.impl) ? dashRounds(lab, options.fixture, skill, options.canary) : []),
     ];
     for (const run of runs) {
       for (const round of await countingCompiles(run)) {

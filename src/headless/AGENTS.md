@@ -43,7 +43,8 @@ anything here. The rules across the game are the [root AGENTS.md](../../AGENTS.m
   each game moves and judges its own hero, so what the fight would do to his life or body is his game's, and the copy
   takes it and leaves it. What a host rules of a partner it rules here too: his fall as his game reports it
   (`die`, which tells the run), his going down, bleeding out and being raised. Only what the fight's modules read or
-  call of a hero (his class too, for the loot rolled for him).
+  call of a hero (his class too, for the loot rolled for him). It is cast to `Player` unchecked, so a new method the fight calls
+  of a hero (`Player.pushOff`, in `world/collision.ts`) typechecks and throws here: add it, and run `npm run fight:test`.
 - `swap/core/webgpu.ts`: `core/webgpu.ts` with nothing drawn: no place's point lights handed to an engine, no
   pipelines made, and `gpuDone` waits for nothing.
 - `page.ts`: the little of a page the fight's modules read as they load (an address, a window's size, storage in

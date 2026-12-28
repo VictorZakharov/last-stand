@@ -9,14 +9,19 @@ import { CARRY } from '../data/balance';
 import { GRAVITY, type Field } from './ragdoll';
 import { blastCorpses } from './corpse';
 import type { XZ } from '../types';
+import { ownShare } from './models/fallPose';
 import type { Player } from './player';
 
 /** A foe carried before a charge: by whom, the charge's way (along the ground, its length 1), until when by the clock
  *  (`G.time`), and the dash it rides as its game plays it (none seen yet: by the clock alone). */
 export interface Carry {
   by: Player; way: XZ; until: number; dash: Player['dash'];
-  move?: 'grip' | 'quake';
+  /** a throw of its own, no charge: from a giant's fist, off his quake, up off an upswing, along with a cut across, or out from
+   *  where he came down on them */
+  move?: 'grip' | 'quake' | 'lift' | 'sweep' | 'blast';
   grip?: { from: XZ; start: number; lift: number };
+  /** when it was swept up (`G.time`) */
+  since: number;
 }
 
 /** Whether `carry`'s charge still runs: its hero's dash until it stops, as this game plays it (a partner's copy of him
@@ -38,7 +43,7 @@ export interface Toss { y: number; vy: number; vx: number; vz: number; t: number
  *  where it is across it. */
 export function placeBefore(pos: XZ, radius: number, carry: Carry): void {
   const { by, way } = carry;
-  if (carry.move === 'quake') return;
+  if (carry.move && carry.move !== 'grip') return;
   if (carry.grip) {
     const g = carry.grip;
     const t = Math.min(1, (G.time - g.start) / (carry.until - g.start));
@@ -60,6 +65,16 @@ export function placeBefore(pos: XZ, radius: number, carry: Carry): void {
   const across = dx * way.z - dz * way.x;
   pos.x = by.pos.x + way.x * along + way.z * across;
   pos.z = by.pos.z + way.z * along - way.x * across;
+}
+
+/** How high a charge has scooped the foe `id` of `radius` at `pos` off its feet (m): the one straight before him the most, clear
+ *  of his shoulder and his shield's rim, which hid it from behind and from his own eyes, those out to his sides less. */
+export function hoistOf(pos: XZ, radius: number, carry: Carry, id: number): number {
+  if (carry.move) return carry.grip?.lift ?? 0;
+  const { by, way } = carry, t = Math.min(1, (G.time - carry.since) / CARRY.scoops);
+  const out = Math.min(1, Math.abs((pos.x - by.pos.x) * way.z - (pos.z - by.pos.z) * way.x) / (by.radius + radius));
+  const high = CARRY.hoists * (1 - CARRY.wings * out) * (1 + 0.2 * ownShare(id, 5));
+  return (1 - (1 - t) ** 2) * (high + CARRY.bobs * Math.sin(G.time * CARRY.beat + id * 2.4));
 }
 
 /** A foe as a charge carries it: where it is, its size, and its carry. */
@@ -98,16 +113,36 @@ export function touchesAny(foe: Riding, riding: readonly Riding[], slack: number
 
 /** The throw on ahead that a foe of `radius` at `pos` gets as `carry`'s charge stops (m/s): along the way, fanned
  *  out by where across it the foe rode, and up. */
-export function throwOf(pos: XZ, radius: number, carry: Carry): { vx: number; vz: number; vy: number } {
+export function throwOf(pos: XZ, radius: number, carry: Carry, id = 0): { vx: number; vz: number; vy: number } {
   const { by, way } = carry;
+  const across = (pos.x - by.pos.x) * way.z - (pos.z - by.pos.z) * way.x;
+  // (each out to the side it stood on, and a little its own way and height: thrown alike, a group went up in a level row
+  // and came down in a heap)
+  if (carry.move === 'lift') {
+    const aside = Math.max(-1, Math.min(1, across)) * 1.3 + ownShare(id, 2) * 0.3, on = 2.4 + ownShare(id, 3) * 0.5;
+    return { vx: way.x * on + way.z * aside, vz: way.z * on - way.x * aside, vy: 6.4 + ownShare(id, 4) * 0.9 };
+  }
+  // (along the way the weapon goes, and out from him: knocked over where they stood, they sank down as it passed)
+  if (carry.move === 'sweep') {
+    const x = pos.x - by.pos.x, z = pos.z - by.pos.z, off = Math.max(0.1, Math.hypot(x, z));
+    // (each its own way and height: thrown alike, they went up in a row and came down in one)
+    const on = 6.8 + ownShare(id, 3) * 1.4, out = 0.5 + ownShare(id, 2) * 0.5;
+    return { vx: way.x * on + (x / off) * out, vz: way.z * on + (z / off) * out, vy: 5.6 + ownShare(id, 4) };
+  }
+  // (low and out: a blow's knockdown, not a flight)
+  if (carry.move === 'blast') {
+    const on = 5.2 + ownShare(id, 3) * 1.3, aside = ownShare(id, 2) * 1.1;
+    return { vx: way.x * on + way.z * aside, vz: way.z * on - way.x * aside, vy: 3.9 + ownShare(id, 4) * 0.9 };
+  }
   if (carry.move) {
     const speed = carry.move === 'grip' ? 13 : 8;
     return { vx: way.x * speed, vz: way.z * speed, vy: carry.move === 'grip' ? 5 : 6 };
   }
-  const across = (pos.x - by.pos.x) * way.z - (pos.z - by.pos.z) * way.x;
   const fan = Math.max(-1, Math.min(1, across / (by.radius + radius))) * CARRY.fan;
   const x = way.x + way.z * fan, z = way.z - way.x * fan, len = Math.hypot(x, z);
-  return { vx: (x / len) * CARRY.throw, vz: (z / len) * CARRY.throw, vy: CARRY.lift };
+  // (each its own speed and height: alike, three went up in a level row)
+  const fast = CARRY.throw * (1 + 0.18 * ownShare(id, 2));
+  return { vx: (x / len) * fast, vz: (z / len) * fast, vy: CARRY.lift + 1.1 * ownShare(id, 3) };
 }
 
 /** A co-op guest's copy its own hero's charge threw is held where it landed until the host's reports have it within

@@ -115,7 +115,8 @@ function withoutParticles(draw: () => void): void {
  * frame). The engine alone draws the game: three's renderer, drawn into and read by `readPixels` before, has no
  * drawing buffer of its own now, and every command that pictured in the studio stopped at its first picture.
  */
-async function drawnTile(scene: World, camera: PerspectiveCamera, shape = TILE_SHAPE): Promise<ImageData> {
+async function drawnTile(scene: World, camera: PerspectiveCamera, shape = TILE_SHAPE,
+  grade = STUDIO_GRADE, lit = false): Promise<ImageData> {
   const frame = frameRect();
   const height = frame.height;
   const width = Math.round(height * shape);
@@ -125,13 +126,13 @@ async function drawnTile(scene: World, camera: PerspectiveCamera, shape = TILE_S
   const began = window.__labClock.realNow();
   for (;;) {
     const unready = PIPELINES.unready;
-    withoutParticles(() => {
+    (lit ? (draw: () => void) => draw() : withoutParticles)(() => {
       // Clear the retained HUD just as sceneApart does. Otherwise the wave banner
       // and skill bar also enter the empty frame used to measure the backdrop.
       overFrame.labels(false);
       overFrame.hidePanels();
       const host = G.renderer;
-      drawRust(scene, camera, G.time, frame.width, frame.height, host, STUDIO_GRADE);
+      drawRust(scene, camera, G.time, frame.width, frame.height, host, grade);
     });
     // (a draw whose pipeline was still compiling is left out of the frame: the studio's lights and backdrop ask for
     // pipelines of their own, compiled aside on the browser's time, and its first picture lacked 11 of its draws)
@@ -216,14 +217,15 @@ export async function backdropDrawn(): Promise<{ colour: number[]; slack: number
 }
 
 /** `scene` drawn from `camera` as `shoot` draws it, read back as a tile, rows from the top (any scene: a mask's,
- *  a look's), its width `shape` of its height. */
+ *  a look's), its width `shape` of its height, a hero's `arms` over it by a camera of their own; `lit`, with the
+ *  game's particles and bloom. */
 export async function studioPicture(lab: Lab, scene: World, camera: PerspectiveCamera,
-  shape = TILE_SHAPE): Promise<ImageData> {
+  shape = TILE_SHAPE, arms: PerspectiveCamera | null = null, lit = false): Promise<ImageData> {
   const drawing = lab.drawing;
   lab.drawing = true;
   try {
     if (scene.userData.lightWithCamera) lightFrom(scene, camera);
-    return await drawnTile(scene, camera, shape);
+    return await drawnTile(scene, camera, shape, { ...lit ? PLAIN_GRADE : STUDIO_GRADE, arms }, lit);
   } finally {
     lab.drawing = drawing;
   }

@@ -72,6 +72,13 @@ test('his body hopping up for a frame is a problem', () => {
   assert.ok(problems.some((each) => /hopped 2\.9 cm in a frame at frame 290/.test(each)), problems.join('; '));
 });
 
+test('his copy bending a frame later than he does is no hop', () => {
+  const bent = (log, from) => log.map((frame, index) => (
+    { ...frame, head: frame.head - 0.027 * Math.min(4, Math.max(0, index - from)) }));
+  const { problems } = judgeChair(bent(own, 268), bent(shown, 268 + LAG + 1), 1000 / 60);
+  assert.deepEqual(problems.filter((each) => /hopped/.test(each)), []);
+});
+
 test('his hand left glowing on his partner\'s screen is a problem', () => {
   const { problems } = judgeChair(own, shown.map((frame) => ({ ...frame, lit: true })), 1000 / 60);
   assert.ok(problems.some((each) => /glowed on one screen alone for 2\d\d frames/.test(each)), problems.join('; '));

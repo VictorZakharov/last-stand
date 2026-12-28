@@ -25,12 +25,13 @@ export default {
     scenarios: {
       kind: 'list',
       usage: 'a,b',
-      choices: ['sets', 'casts', 'bonus', 'stun'],
+      choices: ['sets', 'casts', 'bonus', 'stun', 'through'],
       help: 'the parts (all by default): sets (the sets of foes the charge is cast through), casts (the skills '
         + 'cast with it, those the weapons held allow), bonus (its blows with a shield and a lone one-hander, '
         + 'each within the damage its data gives it held that way, #398) and stun (packs rammed, #397 and #560: a '
         + 'big one, an elite one, a huge one and a boss, the load carried and how far it went, the stun at the '
-        + 'stop for the time its weight gives, no move or cast meanwhile; a small one and a killed one stun nothing)',
+        + 'stop for the time its weight gives, no move or cast meanwhile; a small one and a killed one stun nothing), '
+        + 'and through (Bloodrush bare-handed at a line of foes, a boss and a dummy: out behind each, none pushed on)',
     },
     dummies: {
       kind: 'switch',

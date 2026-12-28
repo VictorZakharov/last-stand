@@ -5,6 +5,7 @@ import { BodyForm, type Brush } from '../../form/bodyForm';
 import { smoothed, strand } from '../../form/strand';
 import { emberParts, eyeball } from '../../form/eyes';
 import { lid, socket, type EyeSeat } from '../../form/sockets';
+import type { FoeFace } from '../../foeFace';
 import type { Joints } from '../../rig';
 import { ellipsoid } from '../../sdf';
 import { INSIDE, PALE_STONE, STONE } from './tones';
@@ -16,7 +17,7 @@ export const eye = (): Geometry => eyeball({
 }).rotateY(0.16).translate(...EYE.at);
 
 /** The head but its jaw. */
-export function headOf(form: BodyForm, j: Joints): void {
+export function headOf(form: BodyForm, j: Joints, { brows: [left, right] }: FoeFace): void {
   const b = form.on(j.head, STONE);
   b.hide(ellipsoid(0, 0.092, 0.015, 0.145, 0.124, 0.135), 0.03);
   // the muzzle, and a flat nose, its bridge pressed in under the brow
@@ -24,6 +25,10 @@ export function headOf(form: BodyForm, j: Joints): void {
   b.hide(strand([[0, 0.092, 0.158], [0, 0.064, 0.186]], [0.02, 0.026]), 0.014);
   b.in(PALE_STONE).hide(ellipsoid(0, 0.052, 0.198, 0.036, 0.021, 0.028), 0.01);
   form.pair(j.head, j.head, (side) => faceSide(side), STONE);
+  // the brow: a rock as wide as half the face, its inner end low, on its own joint
+  form.pair(left, right, (side) => {
+    side.placed([0, 0, 0], [0.1, 0.42, 0.23]).hide(ellipsoid(0, 0, 0, 0.073, 0.032, 0.05), 0.006);
+  }, PALE_STONE);
 }
 
 /** Its left side of the face. */
@@ -44,8 +49,7 @@ function faceSide(b: Brush): void {
   socket(b, EYE, { wide: [1.65, 1.35], folds: [], inside: INSIDE, lie: () => 0 });
   lid(b, EYE, { edge: (round) => -0.8 - 0.05 * round, over: -1, tone: PALE_STONE, thick: 0.0082, rows: 2 });
   lid(b, EYE, { edge: (round) => 0.72 + 0.24 * round, over: 1, tone: STONE, thick: 0.0085, rows: 2 });
-  // the brow: a rock as wide as half the face, its inner end low, and another over it
-  b.in(PALE_STONE).placed([0.073, 0.129, 0.143], [0.1, 0.42, 0.23]).hide(ellipsoid(0, 0, 0, 0.073, 0.032, 0.05), 0.006);
+  // (another rock over the brow, the skull's own)
   b.in(STONE).placed([0.066, 0.171, 0.102], [-0.35, 0.3, 0.1]).hide(ellipsoid(0, 0, 0, 0.068, 0.031, 0.052), 0.007);
 }
 

@@ -1,5 +1,7 @@
-// Power Strike: a second and a half of gathering strength around the weapon, then a crushing overhead blow.
+// Power Strike: over a second (`BRACE.peak`) of gathering strength around the weapon, then a crushing overhead blow.
 import { warBurst, warCharge, warLight } from '../../fx/warriorLight';
+import { groundSamples } from '../../fx/strikeGround';
+import { thrustSamples } from '../../fx/thrustLane';
 import { Vec3 } from '../../engine/api/index.ts';
 import { addEffect, glowRing, groundFlash, crackDecal } from '../../fx/effects';
 import { scorchMark } from '../../fx/marks';
@@ -8,6 +10,7 @@ import { flash } from '../../fx/lights';
 import { addShake } from '../../core/renderer';
 import { sfx } from '../../core/audio';
 import { rand } from '../../util';
+import { POWER } from '../../data/powerStrike';
 import { sweep } from './cleave';
 import type { InstantSkill, Needs } from './types';
 import { blastCorpses } from '../../entities/corpse';
@@ -38,10 +41,13 @@ function reachBefore(p: Vec3, dir: Vec3): number {
   return LANDS;
 }
 
+/** what each way of letting it go is called on its tooltip */
+const WAYS = [['overhead', 'overhead'], ['poke', 'poke'], ['upswing', 'under'], ['side cut', 'right']] as const;
+
 const skill: InstantSkill = {
   anim: 'chop',
-  warm: () => [warLight('gather'), warLight('quake')],
-  hits: (def) => [{ per: 'foe', base: (def as Def).damage, type: 'physical' }],
+  warm: () => [warLight('gather'), warLight('quake'), ...groundSamples(), ...thrustSamples()],
+  hits: (def) => WAYS.map(([per, strike]) => ({ per, base: (def as Def).damage * POWER.share[strike], type: 'physical' })),
   charging(player, rawDef, k, dt) {
     const def = rawDef as Def;
     const c = player.casting;

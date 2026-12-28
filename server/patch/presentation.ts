@@ -28,17 +28,21 @@ replaceWith('foeBodies.ts', ['headless/swap/entities/models/hulls', 'headless/sw
 replaceWith('heroLoadout.ts', ['loot/loadout']);
 replaceWith('heroLooks.ts', [
   'core/input', 'entities/floatPose', 'entities/heldMap', 'entities/heroEmote', 'entities/heroLights',
-  'entities/heroReading', 'entities/landPose', 'entities/models/armor', 'entities/models/farDetail',
-  'entities/models/head', 'entities/models/heroAsOne', 'entities/partnerChair', 'entities/poseApart', 'entities/posePace', 'entities/scenePose',
-  'entities/sitMotion', 'entities/sitMotions', 'entities/sitting',
+  'entities/heroReading', 'entities/landPose', 'entities/models/armor', 'entities/models/beltHook', 'entities/models/chainEyes',
+  'entities/models/farDetail',
+  'entities/models/head', 'entities/models/heroAsOne', 'entities/poseApart', 'entities/posePace', 'entities/scenePose',
+  'entities/partnerChair', 'entities/sitMotion', 'entities/sitMotions', 'entities/sitting',
   'furniture/game/bedRest', 'furniture/game/copperStill', 'furniture/game/recital', 'game/challengeReward',
   'game/drinkChoice', 'game/hollisQuest', 'game/hourglass', 'game/keyTakers', 'loot/earnedSkills', 'net/heroColour',
   'perf/recorder', 'ui/dialogs', 'ui/kit/motion', 'world/walkPath', 'world/wordwatchSeats',
 ]);
 replaceWith('skillLooks.ts', [
-  'core/eyesEffects', 'core/sounds/snarebloom', 'entities/models/scarecrow', 'fx/aimLaser', 'fx/castMarker',
-  'fx/cinder', 'fx/firestorm', 'fx/floorPatch', 'fx/glintMotes', 'fx/mageSeals', 'fx/mageStreams', 'fx/rangerWind',
-  'fx/stormArc', 'fx/stormCharge', 'fx/stuckArrows', 'fx/warriorLight', 'ui/overlay/outline',
+  'core/eyesEffects', 'core/sounds/snarebloom', 'data/heroColours',
+  'engine/looks/noiseTable', 'entities/models/scarecrow', 'fx/aimLaser', 'fx/castMarker',
+  'fx/brokenFloor', 'fx/chargeBreaks', 'fx/chargeEyes', 'fx/cinder', 'fx/cutSweep', 'fx/firestorm', 'fx/floorPatch', 'fx/glintMotes',
+  'fx/heavedFloor', 'fx/mageSeals', 'fx/mageStreams', 'fx/pounceBreaks', 'fx/propRock', 'fx/rangerWind', 'fx/roar', 'fx/stormArc', 'fx/stormCharge',
+  'fx/stormReach', 'fx/stormWave', 'fx/strikeGround', 'fx/strikeMark', 'fx/stuckArrows', 'fx/thrustLane',
+  'fx/warriorLight', 'fx/wound', 'fx/wrathBreaks', 'ui/overlay/outline',
 ]);
 replaceWith('skills.ts', ['combat/skills/index']);
 // (all a hero's code reads of the arena's builder is the floor)

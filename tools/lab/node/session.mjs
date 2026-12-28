@@ -11,6 +11,7 @@ import { launchBrowser, useLocalTemp } from './browser.mjs';
 import { COMMANDS, pageKind, qualityOf } from './commands.mjs';
 import { exportCommit } from './commits.mjs';
 import { describeDifferences } from './compare.mjs';
+import { DEVICES, errorsOfItsOwn } from './devices.mjs';
 import { labError } from './errors.mjs';
 import { OUT, REPO } from './paths.mjs';
 import { priorityNow } from './priority.mjs';
@@ -246,7 +247,12 @@ export class LabSession {
         layersOf.set(turn, layers);
         notes.push(`${turn.name}: ${summarizeLayers(layers)}`);
       }
-      const { errors, warnings } = await side.drainMessages();
+      const { errors: raised, warnings } = await side.drainMessages();
+      const { own: errors, ofPixels } = errorsOfItsOwn(raised, DEVICES[options.device]);
+      if (ofPixels.length) {
+        const said = 'the labels\' atlas filled at the pixels the device is played at here, not its own';
+        sideNotes.push(`${turn.name}: ${said}`);
+      }
       if (errors.length) {
         sideNotes.push(`${turn.name}: PAGE ERRORS\n  ${errors.slice(0, MESSAGES_SHOWN).join('\n  ')}`);
         sideProblems.push(`${turn.name}: ${errors.length} errors in the page`);
@@ -367,7 +373,8 @@ export class LabSession {
   async bootNext() {
     await this.keepBrowser();
     await this.otherSide?.closePage();
-    const heroClass = this.repoSide.heroClass ?? DEFAULT_CLASS;
+    // (a server just started has had no command yet: the hero its session works on, LAB_CLASS, or it boots twice)
+    const heroClass = this.repoSide.heroClass ?? process.env.LAB_CLASS ?? DEFAULT_CLASS;
     const how = this.repoSide.bootedAs ?? LAB_BOOT;
     const started = Date.now();
     if (!(await this.repoSide.ready(heroClass, how))) return null;

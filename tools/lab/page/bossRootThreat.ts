@@ -45,7 +45,7 @@ const MOVES: Move[] = ['stand', 'straight', 'strafe', 'zigzag'];
 interface Landed { share: number; hits: number; did: string }
 
 /** The touch stick pushed to walk the hero along world way (x, z), as the screen turns it. */
-function stickToward(x: number, z: number): [number, number] {
+export function stickToward(x: number, z: number): [number, number] {
   const yaw = cameraYaw(), cy = Math.cos(yaw), sy = Math.sin(yaw), length = Math.hypot(x, z) || 1;
   return [(x * cy - z * sy) / length, (x * sy + z * cy) / length];
 }

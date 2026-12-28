@@ -36,6 +36,13 @@ export function writeKit(kit: KitNumbers | null, into: Float32Array, at: number)
   into[at + 5] = edge.g;
   into[at + 6] = edge.b;
   into[at + 7] = kit.uShine.value;
+  if (woundShown(kit)) kit.uWound.value.toArray(into, at + 4);
+}
+
+/** Whether a thing shows its wound (fx/wound.ts): it is told in the place of the dissolve's edge and the shine, which a
+ *  body that isn't dissolving, holds no blade to the eye and isn't cloaked has no use for. */
+function woundShown(kit: KitNumbers): boolean {
+  return kit.uWound.value.w !== 0 && kit.uDissolve.value === 0 && kit.uShine.value === 0;
 }
 
 /** What writes a thing's own numbers at `at` of `into`: its kit's, or its look's (`RustLook.own`). */
@@ -162,7 +169,7 @@ export class OwnNumbers {
         const char = kit.uChar.value;
         const hit = kit.uHit.value;
         const shine = kit.uShine.value;
-        if (dissolve === 0 && frozen === 0 && char === 0 && hit === 0 && shine === 0) {
+        if (dissolve === 0 && frozen === 0 && char === 0 && hit === 0 && shine === 0 && kit.uWound.value.w === 0) {
           if (wasZero[i]) continue;
           view[at] = 0;
           view[at + 1] = 0;
@@ -185,6 +192,7 @@ export class OwnNumbers {
         view[at + 5] = edge.g;
         view[at + 6] = edge.b;
         view[at + 7] = shine;
+        if (woundShown(kit)) kit.uWound.value.toArray(view, at + 4);
       } else {
         customs[i]!(view, at);
       }

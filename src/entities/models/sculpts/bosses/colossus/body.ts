@@ -14,6 +14,7 @@ import { noise3 } from '../../../shapes';
 import { ellipsoid } from '../../../sdf';
 import type { Field } from '../../../surfaceNets';
 import { giantOf } from '../../brute/body';
+import type { FoeFace } from '../../../foeFace';
 import { headOf } from './head';
 import { HOLLOW, LIT_CRACK, LIT_STONE, NAIL, PALE_STONE, STONE } from './tones';
 
@@ -133,8 +134,8 @@ export interface LaidSeam { line: Vec3Tuple[]; r: number; about: Vec3Tuple }
 export type LaidSeams = Map<keyof typeof SEAMS, LaidSeam[]>;
 
 /** Its body whole, and where its cracks lie. */
-export function colossusForm(j: Joints, bones: Node[]): { form: BodyForm; seams: LaidSeams } {
-  const form = giantOf(j, bones, { stone: STONE, pale: PALE_STONE, nail: NAIL, head: headOf, hand, leg: legOf, trueSize: true });
+export function colossusForm(j: Joints, bones: Node[], face: FoeFace): { form: BodyForm; seams: LaidSeams } {
+  const form = giantOf(j, bones, face, { stone: STONE, pale: PALE_STONE, nail: NAIL, head: headOf, hand, leg: legOf, trueSize: true });
   Object.assign(form, rockOf(j));
   // (its waist as wide over its belt's height, for the belt to lie close)
   form.on(j.spine, STONE).hide(ellipsoid(0, 0, 0, 0.324, 0.17, 0.224), 0.02);

@@ -79,6 +79,8 @@ const FOES_WAVE = 3;
 const FOE_KINDS = 2;
 /** a held skill's key held this long before it's let go, and a channel's (s) */
 const AIM_HOLD = 0.4;
+/** ...and one gathered in another's held strike, past its gathering: the press begins that strike first (s) */
+const GATHERED = 0.6;
 const CHANNEL_HOLD = 3;
 /** the effect looked at past the skill's own time: its cast, its duration and its fading (s) */
 const AFTER = 1;
@@ -139,7 +141,8 @@ function notBound(wanted: string): never {
   throw new Error(`lab: cast: the ${G.player.cls.id} has no skill ${wanted}: ${known}`);
 }
 
-/** A skill the hero knows but hasn't on a key (one a saved loadout left off its key) put on its own key, as the player would bind it in the lobby. */
+/** A skill the hero knows but hasn't on a key (one a saved loadout left off its key) put on its own key, as the player
+ * would bind it in the lobby. */
 export function bindKnown(wanted: string): void {
   const hero = G.player;
   const name = wanted.toLowerCase();
@@ -164,7 +167,8 @@ export function earnTrialSkill(impl: string): void {
 /** The frame's input holding `key` over `aim` (nothing held when `held` is false). */
 export function pressing(key: SkillKey, aim: Vec3, held: boolean): Frame {
   if (!held) return { aim };
-  if (key === 'mouse0') return { m0: true, aim };
+  // (a skill another gathers into has no key of its own: Power Strike is Rending Cleave's, held)
+  if (key === 'mouse0' || G.player.skillAt(key)?.def.charged) return { m0: true, aim };
   if (key === 'mouse2') return { m2: true, aim };
   return { keys: [key], aim };
 }
@@ -187,6 +191,7 @@ export function holdingAll(keys: SkillKey[], aim: Vec3): Frame {
  */
 export function holdFor(def: SkillDef): number {
   if (def.channel) return CHANNEL_HOLD;
+  if (def.charged) return (def.castTime ?? 0) + GATHERED;
   if (def.draw) return (G.player.cls.quiver?.fetch ?? 0) + def.draw + AIM_HOLD;
   if (def.aimed) return AIM_HOLD;
   return 0;
@@ -297,7 +302,7 @@ async function castScene(lab: Lab, options: CastOptions): Promise<CastScene> {
   if (options.foes && !impl.channel && impl.canCast) {
     // (judged at the game's own aim, as its press will be: the close views aim by the crosshair, not by the lab's
     // aim ahead, and Pounce, ready by that aim, was pressed with the crosshair on no foe)
-    const ready = () => impl.canCast?.(hero, def, input.ground) ?? true;
+    const ready = () => (impl.canCast?.(hero, def, input.ground) ?? true) === true;
     // (a frame first with the aim ahead, so the game's aim is the press's: judged on the aim the set-up left,
     // Hedgeward wasn't ready, and the wait for a foe raised it into the foes walking in)
     await lab.step(1, () => ({ aim }));
@@ -307,6 +312,7 @@ async function castScene(lab: Lab, options: CastOptions): Promise<CastScene> {
     foe = ready() ? foeAimedAt(input.ground) : undefined;
     if (foe) await lab.step(1, () => onFoe(foe, aim, view));
     if (!ready()) foe = await untilCastable(lab, ready, def, aim, view, input.ground.clone());
+    if (def.aimed) standStill(AIM_HOLD);
   }
   withFrenzy(options.frenzy);
   return { key, def, aim, foe, view };
@@ -340,7 +346,13 @@ function withFrenzy(stacks: number | undefined): void {
   G.player.frenzyAt = G.time;
 }
 
-/** the foe a skill that needs one is aimed at: the nearest at least this far off (m). One stood against him, over
+/** Every foe kept where it stands for the `seconds` the key of an aimed skill is held: walking on at him meanwhile,
+ *  they were nearer than Pounce leaps from (`POUNCE.near`) as it was let go, and nothing was cast. */
+function standStill(seconds: number): void {
+  for (const foe of G.enemies) foe.rooted = Math.max(foe.rooted, seconds + 0.1);
+}
+
+/** the foe a skill that needs one is aimed at: the nearest whose body is at least this far off (m). One stood against him, over
  *  the shoulder the crosshair turned onto it passed beside its body and Pounce had no target */
 const FOE_LEAST = 3;
 
@@ -348,7 +360,7 @@ const FOE_LEAST = 3;
 const AIMED_NEAR = 2.5;
 
 /** The frame's input with the aim (`aim` moved with it) and the close views' crosshair on `foe`, where there's one. */
-function onFoe(foe: Enemy | undefined, aim: Vec3, view: ViewMode): Frame {
+export function onFoe(foe: Enemy | undefined, aim: Vec3, view: ViewMode): Frame {
   if (foe) aim.set(foe.pos.x, 0, foe.pos.z);
   return { aim, sight: sightOn(foe, view) };
 }
@@ -357,7 +369,7 @@ function onFoe(foe: Enemy | undefined, aim: Vec3, view: ViewMode): Frame {
  *  it's at least `FOE_LEAST` off: nearer, over the shoulder the crosshair turned onto it passes beside it. */
 function foeAimedAt(point: Vec3): Enemy | undefined {
   const hero = G.player.pos;
-  const fromHero = (foe: Enemy) => Math.hypot(foe.pos.x - hero.x, foe.pos.z - hero.z);
+  const fromHero = (foe: Enemy) => Math.hypot(foe.pos.x - hero.x, foe.pos.z - hero.z) - foe.radius;
   const fromAim = (foe: Enemy) => Math.hypot(foe.pos.x - point.x, foe.pos.z - point.z) - foe.radius;
   const onBody = G.player.aimFoe;
   const aimed = (foe: Enemy) => foe === onBody || fromAim(foe) < AIMED_NEAR;
@@ -368,7 +380,7 @@ function foeAimedAt(point: Vec3): Enemy | undefined {
 /** The living, risen foe nearest the hero at least `FOE_LEAST` off, if any. */
 function nearestFoe(): Enemy | undefined {
   const hero = G.player.pos;
-  const off = (foe: Enemy) => Math.hypot(foe.pos.x - hero.x, foe.pos.z - hero.z);
+  const off = (foe: Enemy) => Math.hypot(foe.pos.x - hero.x, foe.pos.z - hero.z) - foe.radius;
   const standing = G.enemies.filter((foe) => foe.alive && foe.spawning <= 0 && off(foe) >= FOE_LEAST);
   return standing.sort((a, b) => off(a) - off(b))[0];
 }
@@ -384,7 +396,8 @@ export function gearFor(skill: string): HeldStyle | undefined {
   if (!def) return undefined;
   if (def.school) return def.school;
   if (def.needs === 'bare' || def.needs === 'fist') return 'bare';
-  if (def.needs === 'shield' || def.needs === 'twoHanded' || def.needs === 'dual') return def.needs;
+  const { needs } = def;
+  if (needs === 'shield' || needs === 'twoHanded' || needs === 'dual' || needs === 'oneHanded') return needs;
   return undefined;
 }
 
@@ -561,7 +574,7 @@ export async function cast(lab: Lab, options: CastOptions): Promise<Report> {
       await lab.step(1, () => pressingAt(scene, frame < holdFrames));
       reader.take();
       if (frame === whatFrame && options.what) met.push(...metAt(options.what));
-      cast ||= hero.cooldowns.has(def.impl) || Boolean(hero.casting) || Boolean(hero.channel);
+      cast ||= hero.cooldowns.has(def.impl) || Boolean(hero.casting) || Boolean(hero.channel) || Boolean(hero.dash);
       if (!cast && !refused && hero.refused) refused = refusal(hero.refused);
       const time = pictureFrames.get(frame);
       if (options.pictures && time !== undefined) {

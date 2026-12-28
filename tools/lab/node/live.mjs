@@ -16,6 +16,7 @@ import { labError } from './errors.mjs';
 import { LiveLog, describeStep, pictureName } from './liveLog.mjs';
 import { OUT, REPO } from './paths.mjs';
 import { Side } from './side.mjs';
+import { MotionStage, stageOptions } from './motionStage.mjs';
 import { pictureUrl } from './pictureFile.mjs';
 import { writeSheet } from './sheetImage.mjs';
 
@@ -26,6 +27,7 @@ const LOG_FILE = join(LIVE_DIR, 'steps.json');
 const DEFAULT_CLASS = 'warrior';
 /** the options each step takes besides what follows it (the set-up's for `start`) */
 const STEP_OPTIONS = {
+  stage: ['views'],
   start: ['class', 'view', 'at', 'facing', 'nocked', 'gear', 'weapon', 'wear', 'rarity', 'screen'],
   picture: ['views', 'look', 'focus', 'on', 'distance', 'over', 'strength', 'crop', 'canary'],
   mocap: ['views', 'look', 'focus', 'distance'],
@@ -119,6 +121,7 @@ export class LiveSession {
   /** the server's session: its side of this tree serves the live page too */
   constructor(session) {
     this.session = session;
+    this.stage = new MotionStage();
     this.log = new LiveLog(LOG_FILE);
     this.browser = null;
     this.side = null;
@@ -135,6 +138,7 @@ export class LiveSession {
     const [step, ...words] = options._;
     if (step === 'log') return { text: this.log.describe().join('\n'), problems: [] };
     if (step === 'stop') return this.stop();
+    if (step === 'stage') return this.stage.run(this.session, version, stageOptions(words, options.views));
     if (step === 'start') return this.start(options, version);
     const notes = await this.keep(version);
     const { text, problems = [] } = await this.step(step, words, options);
@@ -339,6 +343,7 @@ export class LiveSession {
 
   /** Closes the page and its browser (the steps are kept, for a server started again). */
   async close() {
+    await this.stage.close();
     await this.side?.closePage();
     await this.browser?.close().catch(() => {});
     this.side = null;

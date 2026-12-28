@@ -7,6 +7,7 @@ import type { Legs } from '../../engine/pkg/bulwark';
 import { rustCalls } from '../../engine/rustCalls';
 import { tunable } from '../../core/tuning';
 import { GROUND_EDGES, GROUND_LEVELS, reliefNow, reliefStamp } from '../../world/ground';
+import type { Footing } from '../movement';
 import type { Joints } from './rig';
 
 /** Whether a body's leg IK is the engine's (read as each body's IK is made). */
@@ -193,8 +194,8 @@ export class RustLegs {
       || taken[at + 9] !== state[was + 9] || taken[at + 10] !== state[was + 10];
   }
 
-  intend(x: number, z: number, facesWay: boolean): void {
-    this.legs.intend(x, z, facesWay);
+  intend(x: number, z: number, facesWay: boolean, { push, brake }: Footing): void {
+    this.legs.intend(x, z, facesWay, push, brake);
   }
 
   stance(i: number, x: number | null, z: number, yaw: number): void {

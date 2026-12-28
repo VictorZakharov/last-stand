@@ -254,6 +254,12 @@ function blinkFault(foe: Enemy, from: XZ, to: XZ, hero: XZ, reach: readonly [num
   return null;
 }
 
+/** Whether the share of `tries` evaded, from in front, is off the chance it should be. */
+function outsideShare(side: Side, tries: Try[]): boolean {
+  const share = tries.filter((each) => each.evade).length / tries.length;
+  return side === 'front' && (share < EVADED_SHARE[0] || share > EVADED_SHARE[1]);
+}
+
 /** A side's tries summed up, and what's wrong with them. */
 function judge(name: string, side: Side, tries: Try[], foe: Enemy): { line: string; problems: string[] } {
   const ev = foe.def.evade as EvadeDef;
@@ -261,11 +267,10 @@ function judge(name: string, side: Side, tries: Try[], foe: Enemy): { line: stri
   const missed = tries.filter((each) => !each.evade && each.hitsBefore === 0);
   const struckAfter = evaded.filter((each) => each.hitsAfter > 0);
   const faults = evaded.map((each) => each.evade?.fault).filter((fault): fault is string => !!fault);
-  const share = evaded.length / tries.length;
   const line = `${name}, ${side}: evaded ${evaded.length} of ${tries.length}, `
     + `struck after evading ${struckAfter.length}, missed without evading ${missed.length}`;
   const problems: string[] = [];
-  if (side === 'front' && (share < EVADED_SHARE[0] || share > EVADED_SHARE[1])) {
+  if (outsideShare(side, tries)) {
     problems.push(`${name}: evaded ${evaded.length} of ${tries.length} from in front (${ev.chance} a try)`);
   }
   if (side !== 'front' && evaded.length) problems.push(`${name}: evaded ${evaded.length} from ${side}`);
@@ -321,6 +326,9 @@ async function measureAttack(lab: Lab, options: EvadeOptions, wanted: string): P
       const tries: Try[] = [];
       for (let i = 0; i < count; i++) tries.push(await tryOnce(lab, target, skill, side, start));
       const name = `${skill.def.name} at the ${target.foe.def.name}`;
+      // (a fair half falls outside the share one time in twenty over 30 tries, and in 700 000 over 90: tried on first)
+      const more = outsideShare(side, tries) ? count * 2 : 0;
+      for (let i = 0; i < more; i++) tries.push(await tryOnce(lab, target, skill, side, start));
       const judged = judge(name, side, tries, target.foe);
       lines.push(judged.line, ...judged.problems.map((problem) => `  ! ${problem}`));
       if (options.trace) lines.push(...tries.map(traceLine));

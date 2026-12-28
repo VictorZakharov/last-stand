@@ -100,7 +100,7 @@ const cm = (metres: number): string => (metres * 100).toFixed(1);
 
 /** The lobby's hero's weapon (as `--gear` and `--weapon` set it) in his profile, which the hall dresses him from: a
  *  two-hander with nothing in the other hand. */
-function holdInProfile(): void {
+export function holdInProfile(): void {
   const base = G.player.gear.weapon;
   const equipped = { ...G.profile.equipped };
   if (base) equipped.weapon = { ...makeItem({ slot: 'weapon', cls: G.player.cls }), base, name: base };

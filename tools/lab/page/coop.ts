@@ -92,6 +92,14 @@ export { coopHeroFireRooted, coopHeroFireSnare } from './coopHeroFireVines';
 export {
   coopColossusHits, coopColossusHusk, coopColossusHuskHere, coopColossusReady, coopColossusSeen, coopColossusStep,
 } from './coopColossus';
+export { coopStumbleHusk, coopStumbleSeen, coopStumbleThrow } from './coopStumble';
+export { coopDuelFeintBegin, coopDuelFeintSeen, coopDuelArm } from './coopDuelFeint';
+import { feintInput } from './coopDuelFeint';
+export {
+  coopTurnaboutArm, coopTurnaboutBegin, coopTurnaboutHusks, coopTurnaboutRisen, coopTurnaboutSeen, coopTurnaboutThrow,
+  coopTurnaboutThrown,
+} from './coopTurnabout';
+import { turnaboutInput } from './coopTurnabout';
 export { coopMarksReady, coopMarksSeen } from './coopMarks';
 export {
   coopHeroFireDeal, coopHeroFireFramed, coopHeroFireHead, coopHeroFireHold, coopHeroFireShare, coopHeroFireTaken,
@@ -629,14 +637,10 @@ function rushAhead(ahead: number): XZ {
   return [RUSH_FROM[0] + Math.sin(RUSH_WAY) * ahead, RUSH_FROM[1] + Math.cos(RUSH_WAY) * ahead];
 }
 
-/** how far Power Strike's charge-up is from its blow as the guest in `strike` casts Bull Rush over it (s): about
- *  the charge's brace and half its run, so the blow lands in the run (as the lab's `rush` casts them) */
-const STRIKE_LEAD = 0.35;
-
-/** The guest in `strike`: it charges a Power Strike on its spot, and as the strike is `STRIKE_LEAD` from its blow
- *  casts Bull Rush over it along its way, its cooldowns and energy made ready first. */
+/** The guest in `strike`: it holds a strike on its spot till it's a Power Strike, casts Bull Rush over it along its way
+ *  and lets it go in the charge, which it lands at the end of. Its cooldowns and energy are made ready first. */
 function strikeInput(frame: number): Frame {
-  const strike = keyOf('powerStrike');
+  const strike = keyOf('cleave');
   const rush = keyOf('bullRush');
   const [x, z] = rushAhead(RUSH_AHEAD);
   const aim = new Vec3(x, 0, z);
@@ -647,9 +651,9 @@ function strikeInput(frame: number): Frame {
     hero.energy = hero.stats.maxEnergy;
     return { keys: [strike], aim };
   }
-  const cast = hero.casting;
-  const due = cast?.skill.def.impl === 'powerStrike' && cast.fireAt - cast.t <= STRIKE_LEAD;
-  return due && hero.cooldownLeft('bullRush') <= 0 ? { keys: [rush], aim } : { aim };
+  if (frame < RUSH_AT || hero.cooldownLeft('bullRush') > 0) return { aim };
+  // (cast as its key is let go: held a few frames at a time till it has been)
+  return { keys: hero.casting?.brace?.peak && frame % 8 < 4 ? [strike, rush] : [strike], aim };
 }
 
 /** The guest in `rush`: it charges along its way once, its cooldown and energy made ready first. */
@@ -1039,9 +1043,9 @@ const SCENARIOS: Record<string, Scenario> = {
     guestInput: (frame) => pingInput('guest', frame),
   },
   strike: {
-    about: 'the guest, a warrior, charges a Power Strike and casts Bull Rush over it through three dazed foes, the '
-      + 'strike landing in the charge, the host standing off',
-    frames: 300,
+    about: 'the guest, a warrior, holds a Power Strike and casts Bull Rush over it through three dazed foes, the '
+      + 'strike let go in the charge and landing at its end, the host standing off',
+    frames: 360,
     host: [-4, 22],
     guest: RUSH_FROM,
     foes: [
@@ -1049,8 +1053,8 @@ const SCENARIOS: Record<string, Scenario> = {
       { type: 'thornling', at: rushAhead(4.5), dazed: true },
       { type: 'mossback', at: rushAhead(6.5), dazed: true },
     ],
-    skill: 'powerStrike',
-    pictures: [RUSH_AT + 85, RUSH_AT + 100],
+    skill: 'cleave',
+    pictures: [RUSH_AT + 130, RUSH_AT + 145],
     hostInput: () => ({}),
     guestInput: strikeInput,
   },
@@ -1664,6 +1668,10 @@ export async function coopFrames(lab: Lab, turn: CoopTurn): Promise<CoopTurnResu
   const inputOf = (frame: number): Frame => {
     const end = endInput();
     if (end) return end;
+    const feint = feintInput();
+    if (feint) return feint;
+    const turned = turnaboutInput();
+    if (turned) return turned;
     const duel = duelInput(play.frame + frame);
     if (duel) return duel;
     const lobby = lobbyCastInput(play.frame + frame);

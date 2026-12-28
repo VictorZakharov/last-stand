@@ -81,6 +81,7 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   game's modules in this build alone (`replaceWith` in `presentation.ts`), typed as the real ones, so a new export
   fails the typecheck. A skill's rule must not live in a look: Stormcall's landing time and Maelstrom's place are kept
   for that. A skill added to a class's default loadout goes in `skills.ts`, or his start is refused.
+  A new look not swapped out is simulated and saved with the fight, and weighed in the upload.
 - `keys.ts` names once what the minified fight says over and over (property names, `Math.max`, whole strings), before
   hashing, then has the mangler give the names out, the most read the shortest (50 KB, 2026-12-27). Keep the keys
   themselves intact for computed reads, network messages and recovery. Readable lab profiles skip this pass. Keys of

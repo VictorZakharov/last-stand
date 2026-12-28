@@ -10,7 +10,7 @@ import { addShake } from '../core/renderer';
 import { sfx } from '../core/audio';
 import { FRENZY } from '../data/balance';
 import { emptyHanded } from '../loot/loadoutFit';
-import { heatOf } from './skills/savageFists';
+import { heatOf } from './fistMark';
 import type { Projectile } from './projectiles';
 import type { Enemy } from '../entities/enemy';
 import type { Player } from '../entities/player';

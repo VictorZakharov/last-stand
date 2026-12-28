@@ -11,6 +11,8 @@ import { computeStats } from '../loot/items';
 import { legalGear } from '../loot/legal';
 import type { ClassDef, Profile } from '../types';
 import type { Player, PlayerOut } from '../entities/player';
+import { pushMost, rushTime } from '../entities/parting';
+import { G } from '../state';
 
 /** A partner's copy, placed by his game's reports (`local` false). */
 export class HeroCopy {
@@ -39,6 +41,8 @@ export class HeroCopy {
   readonly cls: ClassDef;
   /** till when his hits are held to Colossus Form's slams' bound: his reports' seconds left of it (`StateReport.cs`) */
   slamsUntil = 0;
+  /** when his last Bloodrush, which goes through the foes' bodies, ends or ended (game time) */
+  private partedAt = -Infinity;
   /** (his game's: told by its reports, read here only as the run heals the party between waves; his damage's, from his
    *  gear as the host told it, cut down to legal: what his hits are held to, combat/hitMost.ts) */
   readonly stats = { maxLife: 1, armor: 0, resist: 0, damagePct: NaN, arcanePct: NaN, elementalPct: NaN, critDmg: NaN };
@@ -87,6 +91,18 @@ export class HeroCopy {
     this.deadT = -1;
     this.revive = 0;
   }
+
+  /** A skill his game says he cast (its `fire` action): Bloodrush alone is the fight's to know, as it goes through foes. */
+  cast(impl: string | undefined): void {
+    const rush = impl === 'bloodrush' && this.cls.skills.find((s) => s.impl === impl);
+    if (rush) this.partedAt = G.time + rushTime(rush);
+  }
+
+  /** His dash stopped short (its `halt`). */
+  halt(): void { this.partedAt = Math.min(this.partedAt, G.time); }
+
+  /** `Player.pushOff`, by what his game told. */
+  pushOff(dt: number): number { return pushMost(G.time - this.partedAt, dt); }
 
   /** (his game's: his stats, a blow or a hold on him, what he casts) */
   recomputeStats(): void {}

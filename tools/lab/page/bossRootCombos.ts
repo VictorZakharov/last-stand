@@ -8,7 +8,8 @@
 // - each led aim: led along his way (a lead aimed where he stands is "not leading"), and with him running on and led
 //   whole, aimed within its burst of where he really was as it landed (his track, frame by frame);
 // - a branch at him running on: it strikes him; running and stopping as it leaves her hand: it misses;
-// - a pair at him running on: its second strikes him; turning back as it leaves her hand: both miss;
+// - a pair at him running on: its second strikes him; turning back at a slant as it leaves her hand:
+//   both miss (straight back is read alone: it takes him over the spot she marked);
 // - her rain (phase 2) at him running on, and zigzagging: what lands, its branches `rain.every` apart (no flash
 //   faster than 1.5 a second);
 // - each hero's dodge window: a branch's flight against the time his run takes him out of its ring.
@@ -26,7 +27,7 @@ import { CAMERA } from '../../../src/data/balance';
 import { setZoom } from '../../../src/core/renderer';
 import { fixed, type BossOptions } from './boss';
 import { holdHerAfter, nextIs, rootmother, standClear } from './bossRootmother';
-import { Steer, type Move } from './bossRootThreat';
+import { Steer, stickToward, type Move } from './bossRootThreat';
 
 const B = ROOTMOTHER.branch;
 /** frames a second, and the most frames a case is followed for */
@@ -42,11 +43,21 @@ const FLASH_APART = 0.65;
 /** the least pace a lead is judged at (m/s): below it his way is no way */
 const LEAD_PACE = 2;
 
-/** What the hero does as the volley's first branch leaves her hand: runs on, stops, or turns back the way he came. */
-type Answer = 'on' | 'stop' | 'back';
+/** What the hero does as the volley's first branch leaves her hand: runs on, stops, turns straight back the way he
+ *  came, or turns back at a slant, away from her and off the spot he stood on, which she has marked. */
+type Answer = 'on' | 'stop' | 'back' | 'slant';
+/** how far a turn at a slant leans away from her, as a share of the way back */
+const SLANT = 0.8;
 
-/** One case's reading: the aims she took, the branches thrown, the hits landed on him (game time). */
-interface Case { aims: Aim[]; hits: number[]; landed: number[]; track: { t: number; x: number; z: number }[] }
+/** One case's reading: the aims she took, the branches thrown, how far off him each came down (`off`, m), the
+ *  hits landed on him (game time). */
+interface Case {
+  aims: Aim[];
+  hits: number[];
+  landed: number[];
+  off: number[];
+  track: { t: number; x: number; z: number }[];
+}
 
 /** Her volley `attack` at the hero running round her (`move`), her life at `life`, the hero answering as asked. */
 async function volleyCase(lab: Lab, options: BossOptions, attack: Attack, life: number, move: Move,
@@ -78,7 +89,13 @@ async function volleyCase(lab: Lab, options: BossOptions, attack: Attack, life: 
     const going = steer.frame();
     if (!released || answer === 'on') return going;
     if (answer === 'stop') return { stick: [0, 0] };
-    back ??= [-(going.stick?.[0] ?? 0), -(going.stick?.[1] ?? 0)];
+    if (!back) {
+      const away = stickToward(hero.pos.x - boss.pos.x, hero.pos.z - boss.pos.z);
+      const lean = answer === 'slant' ? SLANT : 0;
+      const x = away[0] * lean - (going.stick?.[0] ?? 0), y = away[1] * lean - (going.stick?.[1] ?? 0);
+      const long = Math.hypot(x, y) || 1;
+      back = [x / long, y / long];
+    }
     return { stick: back };
   };
   // (her first throw a second in: his pace read over his run)
@@ -93,7 +110,12 @@ async function volleyCase(lab: Lab, options: BossOptions, attack: Attack, life: 
   }
   const aims = AIMS.slice(aimsFrom ? AIMS.indexOf(aimsFrom) + 1 : 0).filter((aim) => aim.name === attack);
   const thrown = BRANCHES.slice(thrownFrom ? BRANCHES.indexOf(thrownFrom) + 1 : 0);
-  return { aims, hits, landed: thrown.flatMap((b) => (b.landed ? [b.landed.t] : [])), track };
+  const off = thrown.flatMap((b) => {
+    const { landed } = b;
+    const at = landed && track.find((step) => step.t >= landed.t);
+    return landed && at ? [Math.hypot(at.x - landed.x, at.z - landed.z)] : [];
+  });
+  return { aims, hits, landed: thrown.flatMap((b) => (b.landed ? [b.landed.t] : [])), off, track };
 }
 
 /** How far an aim was led from where he stood (m), and whether it went his way (the cosine off his pace). */
@@ -134,8 +156,10 @@ function judge(name: string, c: Case, struck: 'some' | 'none' | 'any', lines: st
   const landed = [...c.landed].sort((a, b) => a - b);
   let closest = Infinity;
   for (let i = 1; i < landed.length; i++) closest = Math.min(closest, landed[i] - landed[i - 1]);
+  const down = c.off.map((off) => fixed(off, 1)).join(', ');
+  const apart = landed.length > 1 ? `; landing ${fixed(closest, 2)} s apart at the closest` : '';
   lines.push(`${what}: ${c.aims.length} thrown at him going ${fixed(pace, 1)} m/s, each led ${leads.join(', ')}; `
-    + `struck him ${c.hits.length} time(s)${landed.length > 1 ? `; landing ${fixed(closest, 2)} s apart at the closest` : ''}`);
+    + `struck him ${c.hits.length} time(s), down ${down} m off him${apart}`);
   if (!c.aims.length) problems.push(`${what}: she threw nothing`);
   if (struck === 'some' && !c.hits.length) problems.push(`${what}: it never struck him`);
   if (struck === 'none' && c.hits.length) problems.push(`${what}: it struck him ${c.hits.length} time(s)`);
@@ -177,7 +201,11 @@ export async function combos(lab: Lab, options: BossOptions, lines: string[], pr
     const pair = await volleyCase(lab, options, 'pair', 1, 'strafe', 'on');
     judge('a pair, him running on', pair, 'some', lines, problems, true);
     const turn = await volleyCase(lab, options, 'pair', 1, 'strafe', 'back');
-    judge('a pair, him turning back as it leaves her hand', turn, 'none', lines, problems);
+    // (straight back takes him over the spot he stood on: a light hero is past it as her first lands there, the Warrior,
+    // whose weight takes him longer to turn, may still be on it. The way out is off the mark)
+    judge('a pair, him turning straight back as it leaves her hand', turn, 'any', lines, problems);
+    const slant = await volleyCase(lab, options, 'pair', 1, 'strafe', 'slant');
+    judge('a pair, him turning back at a slant as it leaves her hand', slant, 'none', lines, problems);
     const rain = await volleyCase(lab, options, 'rain', 0.45, 'strafe', 'on');
     judge('her rain, him running on', rain, 'some', lines, problems, true);
     rainApart('her rain', rain, problems);

@@ -41,4 +41,4 @@ export const COLOSSUS = {
 
 /** The skills whose blows become slams under the form (each impl's): his weapon's and his fists' strikes. A channel
  *  among them (Steel Tempest, Rampage) reaches and hits harder but sends no rings. */
-export const SLAMS: readonly string[] = ['cleave', 'crescent', 'powerStrike', 'rampage', 'savageFists', 'tempest', 'twinFangs', 'wrath'];
+export const SLAMS: readonly string[] = ['cleave', 'crescent', 'rampage', 'savageFists', 'tempest', 'twinFangs', 'wrath'];

@@ -7,6 +7,7 @@ import { Panel, onFrame } from './kit/panel';
 import { standIn } from './kit/press';
 import { along, easeOut, keyframed, now, reducedMotion } from './kit/motion';
 import { chargeRing } from './chargeMark';
+import { drawStrikeMark } from './strikeMark';
 import type { TextStyle } from './overlay/paint';
 import type { Length } from '../engine/ui';
 import { uiScales } from './scale';
@@ -173,4 +174,5 @@ export function finishBeat(): void {
 export function drawAimMarks(): void {
   for (const id of ['crosshair', 'charge-ring', 'look-hint']) cachedId(id)?.classList.toggle('kit-mirror', true);
   onFrame(followAimMarks);
+  drawStrikeMark();
 }

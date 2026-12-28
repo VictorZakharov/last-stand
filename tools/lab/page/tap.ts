@@ -18,6 +18,7 @@ import { G } from '../../../src/state';
 import { input } from '../../../src/core/input';
 import { SKILL_KEYS } from '../../../src/loot/loadout';
 import { outlinedLook } from '../../../src/ui/overlay/outline';
+import * as dashPreview from '../../../src/combat/skills/dashPreview';
 import { hideTooltip } from '../../../src/ui/tooltip';
 import { inObstacle } from '../../../src/world/collision';
 import { element, showTouchControls, slide } from './touchStick';
@@ -173,6 +174,12 @@ function outlinedSpot(): Vec3 | null {
   return look ? flat(look.root.getWorldPosition(new Vec3())) : null;
 }
 
+/** Where the way a charge or a leap is shown to go ends, or null while none is shown. */
+function dashEnd(): Vec3 | null {
+  const end = dashPreview.DASHED?.at;
+  return end ? new Vec3(end.x, 0, end.z) : null;
+}
+
 /** where each held skill's preview shows, by its `impl` */
 const SPOTS: Record<string, () => Vec3 | null> = {
   blink: meshSpot('blink-preview'),
@@ -180,7 +187,14 @@ const SPOTS: Record<string, () => Vec3 | null> = {
   strawman: meshSpot('strawman-preview-spot'),
   hedgeward: meshSpot('hedgeward-preview'),
   quarryMark: outlinedSpot,
+  pounce: dashEnd,
+  bloodrush: dashEnd,
+  bullRush: dashEnd,
 };
+/** the held skills whose preview is a way he'd go, as far as he'd get: held to the cast's way, not to its spot */
+const WAYS_SHOWN = new Set(['pounce', 'bloodrush', 'bullRush']);
+/** how far off the drag's way such a way may end (deg): a prop he grazes turns him aside, and the preview shows it */
+const TURNED = 12;
 /** the held skills whose preview is the foe they'd strike, outlined */
 const OUTLINING = new Set(['quarryMark']);
 
@@ -587,18 +601,24 @@ function stopFaults(skill: Aimed, stop: Stop): string[] {
       faults.push(`outlined a foe ${metres(stop.foeMiss ?? Infinity)} from the one the drag points at`);
     }
   } else if (stop.off === null) faults.push('the preview at his feet');
-  else if (stop.off > WAY_SLACK) faults.push(`the preview ${degrees(stop.off)} off the drag's way`);
+  else if (stop.off > (WAYS_SHOWN.has(skill.impl) ? TURNED : WAY_SLACK)) {
+    faults.push(`the preview ${degrees(stop.off)} off the drag's way`);
+  }
   return faults;
 }
 
 /** What's wrong with a drag's cast against the preview `last` showed, and the stick and the hero after it. */
-function castFaults(drag: Dragged, last: Stop | undefined): string[] {
+function castFaults(skill: Aimed, drag: Dragged, last: Stop | undefined): string[] {
   const faults: string[] = [];
   if (!drag.cast) faults.push('never cast as the finger lifted');
   else if (!last?.spot) faults.push('cast with no preview to cast at');
   else {
     const miss = drag.cast.at.distanceTo(last.spot);
-    if (miss > SPOT_SLACK) faults.push(`cast ${metres(miss)} from where the preview last showed`);
+    if (WAYS_SHOWN.has(skill.impl)) {
+      const way = wayTo(drag.cast.from, drag.cast.at);
+      const off = way && last.off !== null ? degreesOff(way, last.way) : Infinity;
+      if (off > WAY_SLACK) faults.push(`cast ${degrees(off)} off the way the preview last showed`);
+    } else if (miss > SPOT_SLACK) faults.push(`cast ${metres(miss)} from where the preview last showed`);
   }
   if (drag.push < HELD_PUSH) faults.push(`the move stick let go with it (pushed ${drag.push.toFixed(2)})`);
   if (drag.speed < WALKING) faults.push(`the hero stopped walking (${drag.speed.toFixed(2)} m/s)`);
@@ -676,13 +696,13 @@ async function skillRounds(lab: Lab, options: TapOptions, skill: Aimed, checks: 
   });
   const last = drag.stops[drag.stops.length - 1];
   checks.lines.push(castLine(drag, last));
-  for (const fault of castFaults(drag, last)) say(`dragged: ${fault}`);
+  for (const fault of castFaults(skill, drag, last)) say(`dragged: ${fault}`);
   if (!options.canary) return;
   if (drag.stale) {
     canary(checks, `${skill.name}'s last stop read before a frame showed it`, stopFaults(skill, drag.stale));
   }
   const before = drag.stops[drag.stops.length - 2];
-  canary(checks, `${skill.name}'s cast held against the stop before's preview`, castFaults(drag, before));
+  canary(checks, `${skill.name}'s cast held against the stop before's preview`, castFaults(skill, drag, before));
   canary(checks, `the plain aim ring read as shown beside ${skill.name}'s preview`,
     stopFaults(skill, { ...drag.stops[0], ring: true }));
 }

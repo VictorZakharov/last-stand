@@ -1,7 +1,7 @@
 // Circle-vs-world collision: static obstacles and the arena's wall as it's drawn (`world/wall.ts`).
 import { Geometry, Mat4, Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
-import { FOE_SPACE } from '../data/balance';
+import { FOE_SPACE, SWORD_ROOM } from '../data/balance';
 import { foeGridMaxRadius, queryFoeBox, separateFoeGrid, trackFoeGridStep } from './foeGrid';
 import { wasmSeparatedThisTick } from '../entities/swarmWasm';
 import { groundHeight, standsAloft } from './ground';
@@ -240,12 +240,12 @@ export function inObstacle(pos: { x: number; z: number }, radius: number): boole
  * not at all. Yielding the whole overlap as the small foes do, a boss was walked across the arena by a hero pressing
  * into it; giving 1.5% of it, it still crept 0.2 m in 3 s.
  */
-function holdOffBoss(boss: Enemy, p: Player): void {
+function holdOffBoss(boss: Enemy, p: Player, most: number): void {
   if (!p.active || !p.local) return;
   const dx = boss.pos.x - p.pos.x, dz = boss.pos.z - p.pos.z;
   const min = boss.radius + p.radius, d2 = dx * dx + dz * dz;
   if (d2 >= min * min || d2 <= 1e-6) return;
-  const d = Math.sqrt(d2), over = min - d, ux = dx / d, uz = dz / d;
+  const d = Math.sqrt(d2), over = Math.min(most, min - d), ux = dx / d, uz = dz / d;
   p.pos.x -= ux * over;
   p.pos.z -= uz * over;
   resolveWorld(p.pos, p.radius);
@@ -270,6 +270,8 @@ const placedHere = (e: Enemy): boolean => e.carried !== null || e.ownFor >= 0;
  *  from where the host threw it; kept off each other alone, one ran into a copy not yet met and was shoved out of
  *  it 73 cm in a frame as it was met). */
 const _playerNearFoes: Enemy[] = [];
+/** How much further than their bodies a hero's lone Sword keeps foes from him (m). */
+const roomOf = (p: Player): number => (p.weaponStyle === 'oneHanded' && p.gear.weapon === 'Sword' ? SWORD_ROOM : 0);
 
 export function separateEnemies(ownOnly = false): void {
   const list = G.enemies;
@@ -290,6 +292,10 @@ export function separateEnemies(ownOnly = false): void {
   const reachPad = Math.max(3.5, foeGridMaxRadius() + 1.5);
   for (const p of G.players) {
     if (!p.active) continue;
+    // (a dash through the crowd's bodies pushes none on before it and is stopped by none: Bloodrush, from the owner, "should go
+    // through enemies, thats its point")
+    const most = p.pushOff(G.dt);
+    if (most <= 0) continue;
     const reach = p.radius + reachPad;
     queryFoeBox(p.pos.x - reach, p.pos.z - reach, p.pos.x + reach, p.pos.z + reach, _playerNearFoes);
     for (let i = 0; i < _playerNearFoes.length; i++) {
@@ -300,15 +306,15 @@ export function separateEnemies(ownOnly = false): void {
       // (in a house's room the lobby's foes stand in the village's frame, unseen: none meets the hero there)
       if (G.arena.room && !trialFoe(a)) continue;
       if (a.boss && !a.carried) {
-        holdOffBoss(a, p);
+        holdOffBoss(a, p, most);
         continue;
       }
       if (!moves(a)) continue;
       const dx = a.pos.x - p.pos.x, dz = a.pos.z - p.pos.z;
-      const min = a.radius + p.radius;
+      const min = a.radius + p.radius + (a.def.dummy || a.rooted > 0 || a.carried ? 0 : roomOf(p));
       const d2 = dx * dx + dz * dz;
       if (d2 < min * min && d2 > 1e-6) {
-        const d = Math.sqrt(d2);
+        const d = Math.sqrt(d2), off = Math.min(min, d + most);
         if (a.carried) {
           // (carried before a charge: kept clear before its hero, where the foes it rides with pushed it)
           const ox = a.pos.x, oz = a.pos.z;
@@ -318,13 +324,13 @@ export function separateEnemies(ownOnly = false): void {
           // training dummies are planted, and a rooted foe held: the player slides around them (a partner is moved by
           // its own game)
           if (!p.local) continue;
-          p.pos.x = a.pos.x - (dx / d) * min;
-          p.pos.z = a.pos.z - (dz / d) * min;
+          p.pos.x = a.pos.x - (dx / d) * off;
+          p.pos.z = a.pos.z - (dz / d) * off;
         } else {
           // enemies yield the overlap so the player isn't shoved around
           const ox = a.pos.x, oz = a.pos.z;
-          a.pos.x = p.pos.x + (dx / d) * min;
-          a.pos.z = p.pos.z + (dz / d) * min;
+          a.pos.x = p.pos.x + (dx / d) * off;
+          a.pos.z = p.pos.z + (dz / d) * off;
           trackFoeGridStep(ox, oz, a.pos.x, a.pos.z, list);
         }
       }

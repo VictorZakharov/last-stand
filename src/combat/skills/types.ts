@@ -41,13 +41,26 @@ interface SkillBase {
 export interface InstantSkill extends SkillBase {
   channel?: false;
   /** `power`: how far a drawn shot (`SkillDef.draw`) was drawn when it was loosed (0..1, 1 for any other cast) */
-  cast(player: Player, def: SkillDef, target: Vec3, power: number): void;
+  cast(player: Player, def: SkillDef, target: Vec3, power: number, form?: number): void;
+  /** Select a combo's cut as the press is accepted, before the hero turns toward a new target. */
+  form?(player: Player, def: SkillDef, target: Vec3): { form: number; run: number; turn: number; motion?: import('../cleaveMotion').CleaveMove };
+  /** Steer the normal stride into an attack, or into the next one during a linked recovery. */
+  pursue?(player: Player, def: SkillDef, goal: Vec3, continuing: boolean): void;
   /** every frame of the cast before it lands; k: 0..1 of the cast time (a drawn shot: how far it is drawn) */
   charging?(player: Player, def: SkillDef, k: number, dt: number): void;
+  /** Each step before it lands: whether it is held in its wind-up, its clock stopped. */
+  brace?(player: Player, def: SkillDef, dt: number): boolean;
+  /** Each frame of the player's own cast once it has fired, till it's over: what the button does meanwhile is the next one's. */
+  over?(player: Player): void;
+  /** A confirmed contact can fire early. Otherwise fireAt consumes the attempt. */
+  strike?(player: Player): boolean;
+  /** Follow a fired stroke or its partner replay after posing, without another cost or fire message. */
+  followThrough?(player: Player): void;
   /** a shot's angle above level (rad) at `power` for `target`, which the pose aims the arrow along */
   pitch?(player: Player, def: SkillDef, power: number, target: Vec3): number;
   /** whether there is anything to cast it at (a mark needs a foe): if not, the press does nothing and costs nothing */
-  canCast?(player: Player, def: SkillDef, target: Vec3): boolean;
+  /** (a word says why not, instead of 'No target') */
+  canCast?(player: Player, def: SkillDef, target: Vec3): boolean | string;
   /** `SkillDef.aimed`: every frame its key is held, where it would land for `target`, shown on its own player's screen
    *  alone (`null`: let go or given up, shown no more) */
   aim?(player: Player, def: SkillDef, target: Vec3 | null, dt: number): void;

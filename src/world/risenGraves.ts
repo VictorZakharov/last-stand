@@ -84,6 +84,7 @@ export function raiseGrave(x: number, z: number, yaw: number, lean: number, tell
   const prop = raiseProp([{ x, z, r: g.radius, h: g.top }], g.life, 0x8a8478, {
     // (broken: it goes from the pool at once, the prop's rubble flying)
     hide: () => forget(grave),
+    turn: () => undefined,
     show: () => undefined,
     raycast: (ray, hits) => { rayOn(grave).raycast(ray, hits); },
     surfaces: (visit) => visit(rayOn(grave)),

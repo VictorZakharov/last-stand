@@ -2,7 +2,7 @@
 // pixels, its own size in css px kept, so the page lays out as it does there.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEVICES, readTimes, screenPlaying } from '../node/devices.mjs';
+import { DEVICES, errorsOfItsOwn, readTimes, screenPlaying } from '../node/devices.mjs';
 
 /** Pixels a screen draws: its css size times its ratio, each way. */
 const pixelsOf = (screen) => screen.width * screen.ratio * screen.height * screen.ratio;
@@ -32,6 +32,14 @@ test('a device drawn in part keeps its pixel ratio, and the time read makes up t
     assert.ok(Math.abs(times - device.drawn) / device.drawn < 0.01, `${name}: ${times} times its pixels`);
     assert.ok(Math.abs(times * readTimes(device) - device.gpu) / device.gpu < 0.01, name);
   }
+});
+
+test('an atlas filled only by the pixels a device is played at is no error of its own', () => {
+  const full = 'lab: overlay: the label atlas is full (8192 px, 68% of it shown now, 94x745 wanted)';
+  const other = 'TypeError: hero is null';
+  assert.deepEqual(errorsOfItsOwn([full, other], DEVICES.phone), { own: [other], ofPixels: [full] });
+  assert.deepEqual(errorsOfItsOwn([full, other], undefined), { own: [full, other], ofPixels: [] });
+  for (const [name, device] of inPart) assert.deepEqual(errorsOfItsOwn([full], device).own, [full], name);
 });
 
 test('every device fits the 4070 Ti\'s largest drawing buffer (16384 a side)', () => {

@@ -120,6 +120,8 @@ export interface Sitter {
   readonly pos: Vec3;
   facing: number;
   readonly radius: number;
+  /** how many times a hero's usual size he stands: a big man draws a chess chair further out (`chair.ts`) */
+  readonly size: number;
   /** his co-op slot: the field he finds his way to a seat by is his own (`world/navigation.ts`) */
   readonly slot: number;
   /** how long his hands take before he goes down and once he's sat, on a seat or the floor (`Model.sitHands`) */
@@ -134,6 +136,8 @@ export interface Sitter {
 }
 
 export class Sitting {
+  /** the sitter's, as he was last placed (`Sitter.size`) */
+  private size = 1;
   guided = false;
   get seat(): Seat | undefined { return this.spot?.seat; }
   get drawingChair(): boolean { return !!this.seat?.entry?.slide && this.u > 0 && this.u < 1; }
@@ -142,7 +146,7 @@ export class Sitting {
   /** Whether `seat`'s chair is his to move here: drawn by him, or sat on. */
   holdsChair(seat: Seat): boolean { return this.seat === seat && (this.drawingChair || this.sat); }
   drawChair(hands: { L: Hand; R: Hand }): void {
-    if (this.spot) chairHands(this.spot, this.u, hands.L, hands.R);
+    if (this.spot) chairHands(this.spot, this.u, hands.L, hands.R, this.size);
   }
 
   /** A game takes the same route and seat as E on its chair. */
@@ -714,7 +718,7 @@ export class Sitting {
     const s = this.spot!, w = smooth(this.u);
     this.state.recline = s.seat.bed ? 0 : undefined;
     if (s.seat.entry) {
-      const { x, z, down, foot } = chairPlace(s, this.from, this.u);
+      const { x, z, down, foot } = chairPlace(s, this.from, this.u, this.size = me.size);
       me.pos.x = x;
       me.pos.z = z;
       me.facing = turnedTo(me.facing, chairFacing(s, this.u), dt);

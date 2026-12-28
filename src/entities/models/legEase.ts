@@ -1,0 +1,50 @@
+// A leg that would jump goes there over a few frames. A lunge's back foot stands on its toes, and as its step began the
+// ankle was put down flat under it: the shin turned 25 degrees in a frame, in every recovery of the Sword's.
+import { Quat } from '../../engine/api';
+import { smooth } from '../../util';
+import type { Joints } from './rig';
+
+/** a turn of a joint this much past the last frame's is a jump (rad), and how long it takes to go (s) */
+const JUMPS = 0.12, OVER = 0.075;
+const LEGS = [['thighL', 'kneeL', 'ankleL'], ['thighR', 'kneeR', 'ankleR']] as const;
+
+/** its joints as drawn and as solved last, how far each turned as solved, and what of a jump is still to go */
+interface Leg { last: Quat[]; solved: Quat[]; turned: number[]; off: Quat[]; left: number }
+
+export class LegEase {
+  private readonly legs: Leg[] = LEGS.map(() => ({
+    last: [new Quat(), new Quat(), new Quat()], solved: [new Quat(), new Quat(), new Quat()], turned: [0, 0, 0], off: [new Quat(), new Quat(), new Quat()], left: 0,
+  }));
+  private kept = false;
+  private readonly rest = new Quat();
+  private readonly turn = new Quat();
+
+  /** The legs as solved this frame, a jump of theirs eased if `eases` (one on its way goes on). */
+  update(j: Joints, dt: number, eases: boolean): void {
+    LEGS.forEach((names, side) => {
+      const leg = this.legs[side], joints = names.map(name => j[name].quaternion);
+      // (the thigh by its way in the body, not on the hips: they turn over a planted foot)
+      joints[0].premultiply(j.hips.quaternion);
+      const turned = joints.map((joint, i) => joint.angleTo(leg.solved[i]));
+      leg.left = Math.max(0, leg.left - dt / OVER);
+      // (from what was drawn, so a jump while another is on its way goes on from there)
+      if (eases && this.kept && turned.some((angle, i) => angle > leg.turned[i] + JUMPS)) {
+        leg.left = 1;
+        // (it goes on as fast as it was going: stopped where it was, frame after frame as a step set off, it was left
+        // behind by the body and then leapt after it)
+        const share = Math.min(...turned.map((angle, i) => angle > 1e-4 ? Math.min(1, (leg.turned[i] + JUMPS / 2) / angle) : 1));
+        joints.forEach((joint, i) => leg.off[i].copy(joint).invert().premultiply(this.turn.copy(leg.last[i]).slerp(joint, share)));
+      }
+      joints.forEach((joint, i) => {
+        leg.turned[i] = turned[i];
+        leg.solved[i].copy(joint);
+        if (leg.left > 0) joint.premultiply(this.turn.copy(this.rest).slerp(leg.off[i], smooth(leg.left)));
+        leg.last[i].copy(joint);
+      });
+      joints[0].premultiply(this.turn.copy(j.hips.quaternion).invert());
+    });
+    this.kept = true;
+  }
+
+  reset(): void { this.kept = false; }
+}

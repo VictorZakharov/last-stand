@@ -18,6 +18,7 @@ import type { Fixture, Lab, Report } from './lab';
 import type { DerivedStats, HeldStyle, SkillDef, StyleTuning } from '../../../src/types';
 import { G } from '../../../src/state';
 import { RAMPAGE } from '../../../src/data/balance';
+import { skillHits } from '../../../src/ui/skillDamage';
 import { skillTooltip } from '../../../src/ui/tooltip';
 import { holdFor, type BoundSkill } from './cast';
 import { castAt, type Cast, type Hit, type Planting } from './hits';
@@ -272,6 +273,12 @@ interface StyleFigure {
   wanted: number;
 }
 
+/** The base of the first kind of hit `def` states, by the weapon held where it's tuned for one (a chain's first cut
+ *  is a share of its damage, and of another size with a great weapon). */
+function firstBase(def: SkillDef): number {
+  return skillHits(def, null)[0]?.base ?? def.damage ?? 0;
+}
+
 /** Each skill whose damage a style tunes, its figure held that way against the one-hander's times that tuning's
  *  share of its own damage: the figures as lines, and those off as problems. */
 function styleFigures(figures: Map<HeldStyle, Map<string, number>>): Found {
@@ -284,7 +291,7 @@ function styleFigures(figures: Map<HeldStyle, Map<string, number>>): Found {
     for (const [style, tuning] of Object.entries(def.styles ?? {}) as [HeldStyle, StyleTuning][]) {
       const figure = figures.get(style)?.get(def.name);
       if (!tuning.damage || !def.damage || base === undefined || figure === undefined) continue;
-      const share = tuning.damage / def.damage;
+      const share = firstBase({ ...def, ...tuning } as SkillDef) / firstBase(def);
       compared.push({ name: def.name, style, figure, share, wanted: base * share });
     }
   }

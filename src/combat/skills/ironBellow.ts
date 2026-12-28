@@ -1,6 +1,7 @@
 // Iron Bellow: a war cry that hurls back nearby foes and raises three spectral shields that circle
 // the warrior as a damage-absorbing ward; each blow they soak flares them, and they shatter at the end.
-import { warBurst, warLight } from '../../fx/warriorLight';
+import { roarOut, roarSamples } from '../../fx/roar';
+import { throwAside } from '../powerStrike';
 import {
   AdditiveBlending, Color, DoubleSide, LookMaterial, Mesh, Node, Outline, UnlitMaterial, Vec3,
 } from '../../engine/api/index.ts';
@@ -9,9 +10,10 @@ import { nearGlow } from '../../core/materials';
 import { effectLook, num, rgb, effectShader } from '../../engine/effects';
 import { G } from '../../state';
 import { hitEnemy } from '../damage';
-import { addEffect, glowRing, groundFlash, crackDecal } from '../../fx/effects';
-import { particles, col, burst, smokePuff } from '../../fx/particles';
+import { addEffect } from '../../fx/effects';
+import { particles, col, burst } from '../../fx/particles';
 import { flash } from '../../fx/lights';
+import { rockNear } from '../../fx/propRock';
 import { addShake } from '../../core/renderer';
 import { sfx } from '../../core/audio';
 import { rand } from '../../util';
@@ -86,7 +88,7 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   let facet = abs(p.x) + 0.42 * abs(p.y);
   let filigree = 1.0 - smoothstep(0.0, 0.012, abs(facet - 0.218));
   let lines = 0.67 + 0.23 * sin(facet * 42.0 + time * 1.7) + 0.88 * filigree;
-  let i = (0.12 + edge * 0.35 + scan * 0.35) * lines + flash * 0.35;
+  let i = (0.2 + edge * 0.6 + scan * 0.45) * lines + flash * 0.35;
   (*s).base = vec4f(mix(color, vec3f(1.0), flash * 0.3) * i * fade * fx_near(in.depth), i * fade);
   (*s).fog = 0.0;
   return true;
@@ -97,7 +99,7 @@ function shieldMaterials() {
   const m = (c: number, k: number) => nearGlow(new UnlitMaterial({
     color: new Color(c).multiplyScalar(k), transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, side: DoubleSide,
   }));
-  return { face: faceMaterial(), rim: m(0xffe2a0, 0.9), emblem: m(0xfff0c8, 1.2) };
+  return { face: faceMaterial(), rim: m(0xffd68a, 2), emblem: m(0xffe6b0, 2) };
 }
 
 function buildShield(mats: ReturnType<typeof shieldMaterials>): Node {
@@ -113,29 +115,27 @@ const skill: InstantSkill = {
   anim: 'buff',
   // (its cry strikes as a blow does, whatever its own tags)
   hits: (def) => [{ per: 'foe', base: (def as Def).damage, type: 'physical', tags: ['physical'] }],
-  warm: () => [warLight('sun'), buildShield(shieldMaterials()), new Mesh(haloGeo, nearGlow(new UnlitMaterial({ transparent: true, blending: AdditiveBlending, depthWrite: false })))],
+  warm: () => [...roarSamples(), buildShield(shieldMaterials()), new Mesh(haloGeo, nearGlow(new UnlitMaterial({ transparent: true, blending: AdditiveBlending, depthWrite: false })))],
   cast(player, rawDef) {
     const def = rawDef as Def;
     const c = player.pos.clone();
-    // Cast the same sun as the shield under the ward. One pressure front at the actual reach.
-    warBurst('sun', c, GOLD, def.radius, player.facing);
-    glowRing(c, { color: GOLD, intensity: 1.55, from: 0.4, to: def.radius, life: 0.5 });
-    groundFlash(c, { color: GOLD, intensity: 1, radius: def.radius * 0.8, life: 0.35 });
-    crackDecal(c, { size: 2.2, color: GOLD, intensity: 0.6, life: 1.4 });
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2;
-      smokePuff({ x: c.x + Math.cos(a) * 1.2, y: 0, z: c.z + Math.sin(a) * 1.2 }, { count: 1, color: 0x2a241c, alpha: 0.45, size: 0.8, sizeEnd: 2.2, life: 0.9, speed: 0.4 });
-    }
-    flash({ color: GOLD, intensity: 12, distance: 10, life: 0.4, pos: player.eyes ? player.lightAhead(new Vec3()) : { x: c.x, y: 2, z: c.z } });
-    addShake(0.3);
+    roarOut(c, def.radius, player.eyes);
+    // (up off the broken floor: at the height of his head, it set his hair alight)
+    flash({ color: GOLD, intensity: 9, distance: 10, life: 0.4, pos: player.eyes ? player.lightAhead(new Vec3()) : { x: c.x, y: groundHeight(c.x, c.z) + 0.35, z: c.z } });
+    if (player.local) addShake(0.5);
     sfx.bellow();
     hurtPropsIn(player, c.x, c.z, def.radius, PROP_DAMAGE.burst);
+    rockNear(c, def.radius + 1.5);
     const foes: Enemy[] = [];
     queryFoeRadius(c.x, c.z, def.radius, foes);
     for (let i = 0; i < foes.length; i++) {
       const e = foes[i];
       if (e.alive && Math.hypot(e.pos.x - c.x, e.pos.z - c.z) < def.radius + e.radius) {
         hitEnemy(e, def.damage, { by: player, skill: def, tags: ['physical'], type: 'physical', knock: def.knock, from: c, blow: { lift: 0.25, force: 1.1 } });
+        e.struckAt = G.time;
+        // (hurled back, as it says: knocked, they slid a metre on their feet and walked on)
+        const x = e.pos.x - c.x, z = e.pos.z - c.z, far = Math.hypot(x, z) || 1;
+        if (e.alive) throwAside(player, e, { x: x / far, z: z / far });
       }
     }
     // (the roar rolls the bodies lying round him away)

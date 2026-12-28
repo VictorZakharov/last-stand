@@ -7,7 +7,7 @@
 // A prop raised in the fight (the ranger's Hedgeward: `raiseProp`) is one like any other, worn by the same hits; and
 // every breakable prop is worn by the foes' blows that land on it (`hurtPropsNear`), and broken outright by a big foe
 // walking into it (`trampleProps`: from the owner, "Big enemies should break it by simply walking over it").
-import { Hit, InstancedMesh, Mat4, Mesh, Node, PointLight, Points, Raycaster, Vec3 } from '../engine/api/index.ts';
+import { Hit, InstancedMesh, Mat4, Mesh, Node, PointLight, Points, Quat, Raycaster, Vec3 } from '../engine/api/index.ts';
 import type { Obstacle } from '../types';
 import type { Updater } from './props';
 import { PropSquares } from './propSquares';
@@ -41,6 +41,8 @@ export interface Prop {
   raycast(ray: Raycaster, hits: Hit[]): void;
   /** each mesh it draws, its world matrix up to date (its top's shape, `propTopAt`) */
   surfaces(visit: (mesh: Mesh) => void): void;
+  /** what it draws moved by `by` (the world's own space) from where it stands, or put back (null): `fx/propRock.ts` */
+  turn(by: Mat4 | null): void;
   chipT: number;
   /** game time of the last damage, and its health bar while it shows */
   hurtT: number;
@@ -86,6 +88,26 @@ const _p = new Vec3();
 export type PropLook = {
   hide(): void; show(): void; raycast(ray: Raycaster, hits: Hit[]): void;
   surfaces(visit: (mesh: Mesh) => void): void;
+  turn(by: Mat4 | null): void;
+};
+/** `Prop.turn` for whole nodes: each moved from the place it's kept at while it's turned */
+const turnAll = (nodes: Node[]) => {
+  let stood: { place: Vec3; way: Quat; world: Mat4; into: Mat4 }[] | null = null;
+  const at = new Mat4(), size = new Vec3();
+  return (by: Mat4 | null): void => {
+    if (!by && !stood) return;
+    stood ??= nodes.map((node) => {
+      node.updateWorldMatrix(true, false);
+      const into = node.parent ? node.parent.matrixWorld.clone().invert() : new Mat4();
+      return { place: node.position.clone(), way: node.quaternion.clone(), world: node.matrixWorld.clone(), into };
+    });
+    nodes.forEach((node, i) => {
+      const { place, way, world, into } = stood![i];
+      if (by) at.multiplyMatrices(by, world).premultiply(into).decompose(node.position, node.quaternion, size);
+      else { node.position.copy(place); node.quaternion.copy(way); }
+    });
+    if (!by) stood = null;
+  };
 };
 /** the meshes' surfaces a ray meets (not a glow's points) */
 const castAll = (objs: Node[]) => (ray: Raycaster, hits: Hit[]): void => {
@@ -105,6 +127,14 @@ export function instanceLook(mesh: InstancedMesh, i: number): PropLook {
   const gone = new Mat4().makeScale(1e-4, 1e-4, 1e-4).setPosition(_p.setFromMatrixPosition(m));
   const set = (to: Mat4): void => { mesh.setMatrixAt(i, to); mesh.instanceMatrix.needsUpdate = true; };
   // (a ray against this instance alone: its geometry where the instance stands)
+  const moved = new Mat4(), into = new Mat4();
+  let away = false;
+  const turn = (by: Mat4 | null): void => {
+    if (away) return;
+    if (!by) { set(m); return; }
+    mesh.updateWorldMatrix(true, false);
+    set(moved.multiplyMatrices(by, mesh.matrixWorld).premultiply(into.copy(mesh.matrixWorld).invert()).multiply(m));
+  };
   const one = new Mesh(mesh.geometry, mesh.material);
   one.matrixAutoUpdate = false;
   const placed = (): Mesh => {
@@ -113,12 +143,12 @@ export function instanceLook(mesh: InstancedMesh, i: number): PropLook {
     return one;
   };
   const raycast = (ray: Raycaster, hits: Hit[]): void => placed().raycast(ray, hits);
-  return { hide: () => set(gone), show: () => set(m), raycast, surfaces: (visit) => visit(placed()) };
+  return { hide: () => { away = true; set(gone); }, show: () => { away = false; set(m); }, turn, raycast, surfaces: (visit) => visit(placed()) };
 }
 /** hide / show for plain meshes (they're kept out of the shadow bake, so they cast for themselves) */
 export function meshLook(...meshes: Node[]): PropLook {
   for (const m of meshes) m.userData.noBake = true;
-  return { hide: () => meshes.forEach((m) => { m.visible = false; }), show: () => meshes.forEach((m) => { m.visible = true; }), raycast: castAll(meshes), surfaces: surfacesOf(meshes) };
+  return { hide: () => meshes.forEach((m) => { m.visible = false; }), show: () => meshes.forEach((m) => { m.visible = true; }), raycast: castAll(meshes), surfaces: surfacesOf(meshes), turn: turnAll(meshes) };
 }
 
 const centre = (p: Prop, out: Vec3): Vec3 => {
@@ -294,6 +324,7 @@ export function groupLook(group: Node, updaters: Updater[], from: number): PropL
     show() { gone = false; for (const o of shown) o.visible = true; for (const [l, v] of lights) l.intensity = v; },
     raycast: castAll(shown.filter((o) => (o as Mesh).isMesh)),
     surfaces: surfacesOf(shown.filter((o) => (o as Mesh).isMesh)),
+    turn: turnAll([group]),
   };
 }
 

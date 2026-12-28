@@ -13,9 +13,11 @@ import { smoothed, strand } from '../../../form/strand';
 import type { Joints } from '../../../rig';
 import { ellipsoid, slab } from '../../../sdf';
 import { lathe, taperTube } from '../../../shapes';
+import { EYE_AT } from './rig';
+import type { FoeFace } from '../../../foeFace';
 import { HORN, INSIDE, LASH, NOSE, PALE_STONE, STONE, TUSK } from './tones';
 
-const EYE: EyeSeat = { at: [0.064, 0.09, 0.143], r: 0.0315, turn: [0, 0.14, 0] };
+const EYE: EyeSeat = { at: EYE_AT, r: 0.0315, turn: [0, 0.14, 0] };
 
 export const eye = (): Geometry => eyeball({
   r: EYE.r, iris: 0.62, pupil: 0.3, slit: 1.1, parts: eyeParts([0.5, 0.1, 0.95], 0.8, [0.17, 0.08, 0.3]), glint: 0.22,
@@ -25,25 +27,28 @@ export const eye = (): Geometry => eyeball({
  *  line lower at its inner end, and its upper lid straighter: a stern look */
 const across = (round: number): number => Math.min(1, Math.abs(round) / 1.02);
 const corners = (round: number): number => 0.01 + 0.19 * round;
-/** Its left eye's lids, and the line its lips meet in. */
-export const lids = (): Geometry => together([
-  ...lidShell(EYE, {
+/** Its left eye's upper lid, on a joint at the eye's middle that shuts it, and its lower one. */
+export const upperLid = (): Geometry => together(
+  lidShell(EYE, {
     edge: (round) => corners(round) + (0.27 + 0.06 * round) * (1 - across(round) ** 3),
     over: 1, tone: PALE_STONE, thick: 0.0075,
     line: { r: 0.0021, tone: LASH, reach: 0.98 },
   }),
-  ...lidShell(EYE, {
+).translate(-EYE_AT[0], -EYE_AT[1], -EYE_AT[2]);
+export const lowerLid = (): Geometry => together(
+  lidShell(EYE, {
     edge: (round) => corners(round) - 0.38 * (1 - across(round) ** 2.2), over: -1, tone: STONE, thick: 0.0065,
     line: { r: 0.0012, tone: LASH, reach: 0.98 },
   }),
-]);
+);
+/** The line its lips meet in. */
 export function mouth(): Geometry {
   const line = smoothed([[0, -0.0065, 0.197], [0.05, -0.009, 0.187], [0.088, -0.021, 0.16], [0.112, -0.037, 0.128]], 3);
   return tinted(taperTube(line.map((at) => new Vec3(...at)), (t) => 0.006 * (1 - 0.45 * t), line.length, 6), LASH);
 }
 
 /** The head but its jaw. */
-export function headOf(form: BodyForm, j: Joints): void {
+export function headOf(form: BodyForm, j: Joints, { brows: [left, right] }: FoeFace): void {
   const b = form.on(j.head, STONE);
   b.hide(ellipsoid(0, 0.112, 0.005, 0.158, 0.146, 0.145), 0.03);
   // the muzzle, and the bridge of the nose pressed in under the brow
@@ -53,6 +58,10 @@ export function headOf(form: BodyForm, j: Joints): void {
   // (its forehead a slope back from its brow)
   b.in(STONE).hide(ellipsoid(0, 0.19, 0.075, 0.14, 0.05, 0.075), 0.03);
   form.pair(j.head, j.head, (side) => faceSide(side), STONE);
+  // the brow: a slab as wide as half the face, its inner end low, on its own joint
+  form.pair(left, right, (side) => {
+    side.placed([0, 0, 0], [-0.1, 0.36, 0.27]).hide(slab(0.027, -0.027, 0.08, 0.082, 0.042, 0.034, 0.3, 0.013), 0.006);
+  }, PALE_STONE);
 }
 
 /** Its left side of the face. */
@@ -75,9 +84,7 @@ function faceSide(b: Brush): void {
     [0.004, 0.0065]), 0.006);
   // the eye's socket, no wider than its lids fill
   socket(b, EYE, { wide: [1.32, 1.14], folds: [], inside: INSIDE, lie: () => 0 });
-  // the brow: a slab as wide as half the face, its inner end low, and the boss a horn grows from
-  b.in(PALE_STONE).placed([0.079, 0.147, 0.143], [-0.1, 0.36, 0.27])
-    .hide(slab(0.027, -0.027, 0.08, 0.082, 0.042, 0.034, 0.3, 0.013), 0.006);
+  // the boss a horn grows from
   b.in(STONE).hide(ellipsoid(0.142, 0.128, 0.018, 0.045, 0.062, 0.064), 0.02);
 }
 

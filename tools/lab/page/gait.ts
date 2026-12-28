@@ -55,6 +55,9 @@ const TAP_UP = 12;
 /** where the level walks start (open ground: from 14, 17 the walk ran into a prop and the circles into another), and
  *  the point a drawn one aims at (along +z) */
 const LEVEL: [number, number] = [14, 14];
+/** where the walk that runs, turns round and stops starts: from `LEVEL` it ran up to the wall, and was read slowing for
+ *  it and sliding along it as he turned */
+const OPEN: [number, number] = [-12, -8.5];
 const LEVEL_AIM: [number, number] = [14, 40];
 /** where a long run starts: along z -8.5 past the dais's side (the floor's clearest lane: along z 14 a prop stood in
  *  it), or the nearest lane beside it clear of every prop (`setUpClear`); `d` runs +x with the camera at `YAW`, the
@@ -90,7 +93,7 @@ const SCENARIOS: GaitScenario[] = [
   {
     name: 'walk',
     what: 'level ground, nothing drawn: standing, off at a run, turned round, and stopped',
-    start: LEVEL,
+    start: OPEN,
     aim: null,
     legs: [legOf([], false, STAND_FRAMES), legOf(['d'], false, 60), legOf(['a'], false, 60), legOf([], false, 45)],
     film: 'left',

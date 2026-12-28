@@ -43,6 +43,7 @@ measures skip this count.
   start to its end, its waits for the page's commands with it; on a desktop the scene pass's GPU time often matches
   the render's CPU time, as the GPU waits on it, so a triangle cut shows smaller there than on a phone whose GPU sets
   the pace.
+  (The labels' atlas filled at the pixels a device is played at is a note, no error: `errorsOfItsOwn`, `node/devices.mjs`.)
   `--device phone|phone-hot|laptop|mac` plays a device players reported a slow game on (`node/devices.mjs`), at the frame
   rate it had: no browser slows its GPU and the shared PC's GPU isn't clocked down, so its GPU is played by this one
   drawing its screen (in css px, as its reports give it) at more pixels, the factor set so the GPU's time here reads

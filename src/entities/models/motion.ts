@@ -36,6 +36,10 @@ const JOINTS = ['body', 'hips', 'spine', 'chest', 'neck', 'head', 'shoulderL', '
 const ARMS = ['shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'handL', 'handR'] as const;
 const LEGS: readonly string[] = ['thighL', 'thighR', 'kneeL', 'kneeR', 'ankleL', 'ankleR'];
 
+/** how long a pose that goes on through a fade does (s), and its turn this frame */
+const GOES_ON = 0.06;
+const _on = new Quat();
+
 /**
  * A crossfade over the cuts between poses: each frame `apply` is given the new pose and whether it cut from
  * the last one (an action began, restarted or ended); after a cut the pose shown eases from the one shown
@@ -53,20 +57,37 @@ export class PoseFade {
   private readonly fromP = new Vec3();
   private w = 0;
   private dur = 0.2;
+  /** the pose shown the frame before, how long that frame was, and how far the pose faded from still goes on as it was turning
+   *  (in frames of it; 0: it stands still) */
+  private readonly earlier: Quat[];
+  private readonly turns: Quat[];
+  private step = 0;
+  private goesOn = false;
+  private gone = 0;
   private primed = false;
 
-  constructor(private readonly j: Joints) {
+  // (a field of its own: Node runs this file as it is in the lab's tests, and takes no field from a parameter)
+  private readonly j: Joints;
+
+  constructor(j: Joints) {
+    this.j = j;
     this.js = JOINTS.map((k) => j[k]);
     this.legs = JOINTS.map((k) => LEGS.includes(k));
     this.shown = this.js.map(() => new Quat());
     this.from = this.js.map(() => new Quat());
+    this.earlier = this.js.map(() => new Quat());
+    this.turns = this.js.map(() => new Quat());
   }
 
   /** start a fade from the pose shown last frame (a cut), over `dur` seconds; `legs` false leaves the legs out of it,
    *  a cut between two moves run on the same legs (Bull Rush's charge, and a skill cast as it runs: faded from the
-   *  stride frozen at the cut, a foot lagged 45 cm behind the charge's own) */
-  cut(dur = 0.2, legs = true): void {
+   *  stride frozen at the cut, a foot lagged 45 cm behind the charge's own). `goesOn`: the old pose goes on a moment as it
+   *  was turning (out of a cut still followed through, he stopped dead and set off again) */
+  cut(dur = 0.2, legs = true, goesOn = false): void {
     if (!this.primed) return;
+    this.goesOn = goesOn && this.step > 0;
+    this.gone = 0;
+    if (this.goesOn) for (let i = 0; i < this.js.length; i++) this.turns[i].copy(this.earlier[i]).invert().premultiply(this.shown[i]);
     for (let i = 0; i < this.js.length; i++) this.from[i].copy(this.shown[i]);
     this.fromP.copy(this.shownP);
     this.w = 1; this.dur = dur; this.legsKept = !legs;
@@ -78,12 +99,25 @@ export class PoseFade {
       this.w = Math.max(0, this.w - dt / this.dur);
       // (eased: it leaves the old pose gently and settles into the new one)
       const e = this.w * this.w * (3 - 2 * this.w);
+      if (this.goesOn) this.turnOn(dt);
       for (let i = 0; i < js.length; i++) if (!(this.legsKept && this.legs[i])) js[i].quaternion.slerp(this.from[i], e);
       this.j.body.position.lerp(this.fromP, e);
     }
-    for (let i = 0; i < js.length; i++) this.shown[i].copy(js[i].quaternion);
+    for (let i = 0; i < js.length; i++) {
+      this.earlier[i].copy(this.shown[i]);
+      this.shown[i].copy(js[i].quaternion);
+    }
+    this.step = this.primed ? dt : 0;
     this.shownP.copy(this.j.body.position);
     this.primed = true;
+  }
+
+  /** The pose faded from turned on as it was turning, less and less, over some `GOES_ON` seconds. (Its legs stand: the feet are
+   *  planted.) */
+  private turnOn(dt: number): void {
+    this.gone += dt;
+    const frames = GOES_ON * (Math.exp(-(this.gone - dt) / GOES_ON) - Math.exp(-this.gone / GOES_ON)) / this.step;
+    for (let i = 0; i < this.js.length; i++) if (!this.legs[i]) this.from[i].premultiply(_on.identity().slerp(this.turns[i], frames));
   }
 
   /** how much of the pose shown is still the old one (eased, 0 once the fade is over): read after `apply` */

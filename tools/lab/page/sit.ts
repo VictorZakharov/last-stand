@@ -156,7 +156,7 @@ const SETTLED = 1.5;
  *  clothes over them, a hand resting on a thigh). From play: "ranger hands clipping through legs, in sitting pose near
  *  fire", "bow clipping through body in log sitting"; from review, a maul's haft through his hip sitting down. It was
  *  3 cm: his hands rest on his knees now, his forearms on his thighs, as deep as `lab sitmotions` allows them) */
-const INTO_BODY = 0.05;
+export const INTO_BODY = 0.05;
 /** how long an arm may be at the ends of its joints' ranges, in them still (frames): a two-hander is let down and
  *  lifted off his shoulder with a palm turned right over, for half a second each way */
 const PINNED_MOST = 60;

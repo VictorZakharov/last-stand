@@ -78,7 +78,9 @@ function traceLine(lab: Lab, frame: number, legs: LegIK, speed: number, motions:
   const going = speed > 0.05 ? degreesOf(Math.atan2(velocity.x, velocity.z)) : '-';
   const facing = degreesOf(lab.player.facing);
   const pelvis = degreesOf(legs.pelvisYaw);
-  const way = `faces ${facing.padStart(4)} goes ${going.padStart(4)} at ${speed.toFixed(2)}`;
+  const { x, z } = lab.player.pos;
+  const spot = `(${x.toFixed(2)}, ${z.toFixed(2)})`;
+  const way = `${spot} faces ${facing.padStart(4)} goes ${going.padStart(4)} at ${speed.toFixed(2)}`;
   const body = `${way} pelvis ${pelvis.padStart(4)}`;
   const cycle = cycleOf(legs);
   const phase = cycle ? (((cycle.phase / (2 * Math.PI)) % 1) + 1) % 1 : NaN;

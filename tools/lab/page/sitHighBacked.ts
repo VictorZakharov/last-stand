@@ -5,11 +5,12 @@
 // On the tavern's stool (`chessstool`) what he carries is drawn on every frame, and he has no chair to draw.
 import { G } from '../../../src/state';
 import type { Seat } from '../../../src/world/seats';
+import { armsInLegs, armsInLegsCanary } from './armsInLegs';
 import { cm, follow, skirtsOf } from './coat';
 import { InChair } from './inChair';
 import type { Lab, Pictured } from './lab';
 import { Vec3 } from './sceneApi.ts';
-import { satWhole } from './sit';
+import { INTO_BODY, satWhole } from './sit';
 import { GearSeen, isHighBacked } from './sitHung';
 
 const RATE = 60;
@@ -70,6 +71,7 @@ export async function sitHighBacked(
    *  first ones */
   const settling = { nears: false, since: -1, most: 0 };
   const pieces = new PiecesSeen(lab);
+  const arms = new ArmsSeen(lab);
   const inChair = hasBack ? new InChair(lab.model, seat) : null;
   /** how far the chair was drawn out at most (m) */
   let drawnOut = 0;
@@ -79,6 +81,7 @@ export async function sitHighBacked(
       seen.observe(`${what} ${(took / RATE).toFixed(2)} s`);
       drawnOut = Math.max(drawnOut, -(seat.entry?.slide?.position.z ?? 0));
       if (sitting.drawingChair) inChair?.observe(`${what} ${(took / RATE).toFixed(2)} s`, sitting.pose?.w ?? 0);
+      if (sitting.pose) arms.observe(`${what} ${(took / RATE).toFixed(2)} s`);
       if (isUp) pieces.observe();
       const settled = isUp && settling.since >= SETTLES;
       const jerked = Math.max(0, ...clothes.map((cloth) => follow(cloth, took, settled, listing, lab.model.joints!)));
@@ -99,6 +102,7 @@ export async function sitHighBacked(
   if (pictured) out.moments.push(lab.picture(`${name}: sat`, ['front', 'left', 'back', 'right'], []));
   if (!await until('drawn in', OPENS_BY, () => sitting.sat && sitting.seat === seat)) return void wrong('he never sat');
   const caught = GearSeen.caught(lab, seen);
+  const armsCaught = armsInLegsCanary(lab.joints).startsWith('caught');
   const chairCaught = !inChair || inChair.caught();
   if (!await until('sat', OPENS_BY, boardOpen)) return void wrong('the board never opened');
   await until('sat at the board', SITS, never);
@@ -132,6 +136,11 @@ export async function sitHighBacked(
     if (most > CLOTH_JERK) wrong(`his ${cloth} jerked ${cm(most)} cm in a frame once he was up (${worstAt})`);
   }
   if (!caught) wrong('the canary (a piece he carries drawn in the chair) was missed');
+  out.text.push(`    his arms in his legs: ${arms.summary()}`);
+  if (listing) out.text.push(...arms.listed.map((line) => `      ${line}`));
+  if (arms.deepest > INTO_BODY) wrong(`his arms in his legs: ${arms.summary()}`);
+  if (!arms.read) wrong('his arms were never read against his legs');
+  if (!armsCaught) wrong('the canary (a hand put in the middle of his thigh) was missed');
   out.text.push(`    drawn in pieces on ${pieces.apart} frames as it came back to him`);
   if (!pieces.everWhole) wrong('he was never drawn as one once up: his pieces can\'t be read');
   if (pieces.apart) wrong(`he was drawn in pieces on ${pieces.apart} frames as what he carries came back to him`);
@@ -161,6 +170,36 @@ function standsBehind(seat: Seat, out: number): string[] {
   const inWall = kept.distanceTo(drawn);
   if (inWall > IN_WALL) found.push(`the chair at ${placeOf(own)} is drawn out ${cm(inWall)} cm into the wall`);
   return found;
+}
+
+/** His forearms and hands against his thighs and shins on every frame of the sit: what he carries isn't drawn in the
+ *  chair and his arms go from its sides to his lap, where nothing read them (the Warrior's right hand went through his
+ *  thigh as he sat). */
+class ArmsSeen {
+  deepest = 0;
+  read = 0;
+  /** every frame past `INTO_BODY`, in words */
+  readonly listed: string[] = [];
+  private worst = '';
+
+  constructor(private readonly lab: Lab) {}
+
+  observe(at: string): void {
+    this.read++;
+    const down = ((this.lab.player.sitting.pose?.w ?? 0) * 100).toFixed(0);
+    for (const { side, limb, leg, depth } of armsInLegs(this.lab.joints)) {
+      const arm = `${side === 'L' ? 'left' : 'right'} ${limb}`;
+      const said = `his ${arm} ${cm(depth)} cm into his ${leg} (${at}, ${down}% down)`;
+      if (depth > INTO_BODY) this.listed.push(said);
+      if (depth <= this.deepest) continue;
+      this.deepest = depth;
+      this.worst = said;
+    }
+  }
+
+  summary(): string {
+    return `${this.worst || 'clear of them'}, past ${cm(INTO_BODY)} cm on ${this.listed.length} of ${this.read} frames`;
+  }
 }
 
 /** The frames his merged body (`models/heroAsOne.ts`) is taken apart on once he's up: every piece of him drawn on its

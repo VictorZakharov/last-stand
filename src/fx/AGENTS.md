@@ -14,11 +14,17 @@ An effect's material is wrapped in `nearGlow()` and its light held to the budget
 
 ## Notes by module
 
+- `brokenFloor.ts`, `cutSweep.ts`, `sweepLook.ts`: the Warrior's side Power Strike, its fire and the ground under it: [`docs/agents/warrior-kit.md`](../../docs/agents/warrior-kit.md), A side strike goes round.
+- `chargeBreaks.ts`, `chargeEyes.ts`, `heavedFloor.ts`, `propRock.ts`, `roar.ts`, `stormReach.ts`, `stormWave.ts`: what the Warrior's Bull Rush, Wrath, Iron Bellow and
+  Thunder Crescent do to the floor and the place: [`docs/agents/warrior-kit.md`](../../docs/agents/warrior-kit.md).
+- `pounceBreaks.ts`: the floor under the Berserker's Pounce: [`docs/agents/warrior-kit.md`](../../docs/agents/warrior-kit.md).
 - `rubble.ts`: a piece shrunk to nothing is written as a plain zero scale (`makeScale(0, 0, 0)`), never composed with a scale of 0 (#1225): a rotation times 0 leaves signed zeros in all nine of the matrix's turn (checked: 200 of 200 random turns), the likely way the engine read the vanishing piece as a mirrored instance and asked for a cull-front pipeline in play, in whichever cast came as the first piece of a broken prop's rubble vanished (`lab cast`'s "shaders compiled after loading" on Bull Rush, Glacial Nova, Iron Bellow, Steel Tempest). Held by `lab cast` and `lab compiles` on a GPU.
 - `stormArc.ts` draws the leader and its forks in one mesh, then the return stroke, crown and ground arcs in another. Each link to another foe takes one mesh. Keep the tap free of floor flashes. The arrival callback uses the original travel distance before raising the visual endpoint to the floor. Check the held crystal and impact with `lab staffs --class mage` and the brightness with `lab cast stormcall --class mage --gear lightning`.
 - `stormCharge.ts` uses three moving layers in one six-triangle mesh. Check it at full draw with `lab staffs --class mage`. Use `lab.screenNow` while holding a cast. The usual `lab.screen` advances the simulation without mouse input, which previously pictured the release flash in place of the charge.
 - `swingTrail.ts` and `aimLaser.ts` hand their shaders numbers of their own as the vertex's **colour** (four whole floats), never as its normal: the engine packs a normal to a unit's length in four bytes (Bulwark 5366fa9). As normals, every swung weapon's trail went out (2 pixels lit of 47,000) and the bow's aim line was drawn at half its width; `lab trail` and `lab aimline` hold them.
+- `trailLook.ts`: the swung weapon's trail as drawn, torn with age behind a hot edge. Tie its white to its strength: tied to heat alone, a faint trail through his eyes was a pale glassy streak. [`docs/agents/warrior-strikes.md`](../../docs/agents/warrior-strikes.md).
 - `warriorLight.ts` shares a ridged mesh per shape. The sun matches the shield, ground bursts use the landing point, and a charge follows the active cast. Keep contact glints bounded even when one sweep hits a crowd. Check the cast with the right equipment in `lab cast` and its release with `lab heard`.
+- `wrench.ts`: what flies off a foe Turnabout twists round: glints thrown the way it's turned, dust off its feet, one soft ring.
 
 ## Gotchas
 

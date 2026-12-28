@@ -22,6 +22,7 @@ import tempest from './tempest';
 import bullRush from './bullRush';
 import raiseShield from './raiseShield';
 import powerStrike from './powerStrike';
+import turnabout from './turnabout';
 import twinFangs from './twinFangs';
 import ironBellow from './ironBellow';
 import savageFists from './savageFists';
@@ -44,7 +45,7 @@ import type { SkillImpl } from './types';
 
 export const SKILL_IMPLS: Record<string, SkillImpl> = {
   splinterBolt, cinderburst, stormcall, lifethread, starfall, voidLance, glacialNova, maelstrom, hollowStar, blink, potion, ale, bitter: ale, cider: ale,
-  cleave, crescent, raiseShield, tempest, bullRush, powerStrike, ironBellow, twinFangs,
+  cleave, crescent, raiseShield, tempest, bullRush, powerStrike, ironBellow, turnabout, twinFangs,
   savageFists, pounce, rampage, bloodrush, wrath, unchained, colossusForm,
   nockShot: bowShot, fanShot: bowShot, piercingShot, arrowRain, crimsonFlight, moonleap, quarryMark, strawman, hedgeward, snarebloom,
 };

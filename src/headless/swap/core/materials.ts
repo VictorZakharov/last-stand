@@ -36,6 +36,7 @@ export const createKit: typeof Real.createKit = (edgeColor = 0x66ffcc) => {
     uHit: { value: 0 },
     uEdge: { value: new Color(edgeColor).multiplyScalar(3) },
     uShine: { value: 0 },
+    uWound: { value: new Vec4() },
   };
   const material = sharedFor(u);
   const mats: Material[] = [material];
