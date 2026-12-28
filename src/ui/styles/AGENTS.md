@@ -6,6 +6,8 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
 
 ## Gotchas
 
+- `_lobby.scss` leaves the decorative item and portrait SVGs inside the lobby's kit mirrors out of browser layout. Keep the markup for the kit and its fallback. Restyling those copies on the first I after Enter was charged to the crest's visibility read (`lab behind --pick`). Verify the kit's actual tiles and swaps with `lab ui --states stores --class ranger` and `lab draglift`.
+
 - The save slots Account dropdown (`_saves.scss` `.sc-menu`) grows as sign-in methods and copy actions are added. Cap its height against the zoomed viewport and let its buttons scroll without shrinking, or the last account actions fall below a landscape phone's screen.
 
 - Hero-colour swatches are 40 actual css pixels on touch: divide their CSS dimensions by `--ui`, since their modal is zoomed. The twelve-colour Settings picker spans both grid columns. Short touch-screen co-op dialogs use the available viewport width to keep the palette and Host/Join in view; check `coopTouch` and `pauseSettings` in the lab.

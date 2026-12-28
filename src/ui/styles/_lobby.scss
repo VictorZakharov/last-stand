@@ -12,6 +12,10 @@
 .menu-right { align-self: stretch; }
 .menu-center { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; }
 #menu .panel { pointer-events: auto; }
+// The kit reads these pictures directly (stashSheet.ts, svgArt.ts). Keep the
+// SVG markup for the fallback, but skip browser layout of the duplicate art
+// as the hall gives way to the village. Leave the actual controls alone.
+#menu .kit-mirror svg:is(.item-icon, .doll)[aria-hidden="true"] { display: none; }
 /* the side panel wears the ornamented frame of the full-screen menus (see .pause-box; the village's card, drawn by
    the engine, ui/villageCardPanel.ts, too) */
 .menu-right { @include frame(var(--frame), 0 10px 40px rgba(0,0,0,.8)); }
