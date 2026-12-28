@@ -28,6 +28,8 @@ export interface LitFields {
   emissiveMap: Texture | null;
   /** shaded by its faces' own normals */
   flatShading: boolean;
+  /** Keep the front's lighting normal on the back of a double-sided card. */
+  litBothSides: boolean;
   /** a clear coat's strength, 0 to 1 */
   clearcoat: number;
   /** the clear coat's roughness */
@@ -54,7 +56,8 @@ export type LitParameters = TintedParameters & Partial<LitFields> & {
 /** three's defaults for MeshStandardMaterial, and for MeshPhysicalMaterial's fields past it */
 const LIT_DEFAULTS: LitFields = {
   roughness: 1, metalness: 0, roughnessMap: null, metalnessMap: null, normalMap: null, bumpMap: null, bumpScale: 1,
-  emissiveIntensity: 1, emissiveMap: null, flatShading: false, clearcoat: 0, clearcoatRoughness: 0, sheen: 0,
+  emissiveIntensity: 1, emissiveMap: null, flatShading: false, litBothSides: false,
+  clearcoat: 0, clearcoatRoughness: 0, sheen: 0,
   sheenRoughness: 1, sheenColorMap: null, envMapIntensity: 1, specularIntensity: 1,
 };
 const LIT_NAMES = Object.keys(LIT_DEFAULTS);

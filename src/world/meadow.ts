@@ -329,7 +329,9 @@ function bladeMaterial(u: RingUniforms, combed: boolean, ring: string): LitMater
   // (combed grass cuts fine blades out of cards: alphaTest 1.5 opts into Bulwark's analytical 4x MSAA sample-mask
   // coverage (`cut_mask` with `cut > 1`), mapping pre-integrated blade coverage straight to 0..4 samples without
   // `fwidth` resharpening—and falling back cleanly to `alpha >= 0.5` at 1 sample)
-  const m = new LitMaterial({ roughness: 0.85, side: DoubleSide, alphaTest: combed ? 1.5 : 0 });
+  // The lamp test also uses the face normal captured before the grass shader sets its
+  // upward normal. Flipping that first normal on the back left entire tufts in darkness.
+  const m = new LitMaterial({ roughness: 0.85, side: DoubleSide, litBothSides: true, alphaTest: combed ? 1.5 : 0 });
   // (a material of its own: sharing the first's, a ring drew with that ring's uniforms, its tiles listed for that
   // ring's view, whole tiles of the lawn bare)
   m.name = `meadow blades ${ring}`;
