@@ -2,7 +2,9 @@
 import { Mat4, Vec3, type InstancedMesh, type Mesh, type Node } from '../../src/engine/api/index.ts';
 import { holdCutFades } from '../../src/core/cutFade';
 import { fistAxisLocal } from '../../src/entities/models/hands';
-import { ANVIL_AT, CASTLE_FOLK, CASTLE_HANDS, FOLK_THERE, INNER_WATCH, PLACES, type CastleSpeaker, type Stop } from '../../src/data/castle';
+import {
+  ANVIL_AT, CASTLE_FOLK, CASTLE_HANDS, FOLK_THERE, INNER_WATCH, PLACES, type CastleSpeaker, type Stop,
+} from '../../src/data/castle';
 import { GARDEN_FOLK } from '../../src/data/castleGarden';
 import { duty, supperSpot } from '../../src/data/castleHours';
 import { COURT, FRONT, FRONT_FOOT, fromFrame, groundAt, POSTERN, POSTERN_AT, within } from '../../src/data/castlePlan';
@@ -275,16 +277,19 @@ function staffPassage(room: Room, speakers: readonly { id: CastleSpeaker }[], fa
       } while (ticks < 600 && (hinge.rotation.y !== 0 ||
         workers.some(w => duty(w.id, hour) === 'sleep' && w.node.visible)));
       const outside = workers.filter(w => duty(w.id, hour) === 'sleep' && w.node.visible);
-      if (outside.length || hinge.rotation.y !== 0) faults.push('Stalled curfew at ' + hour + ' ' + outside.map(w => w.id));
+      if (outside.length || hinge.rotation.y !== 0)
+        faults.push('Stalled curfew at ' + hour + ' ' + outside.map(w => w.id));
       const inside = workers.filter(w => !w.node.visible);
       if (inside.some(w => duty(w.id, hour) !== 'sleep')) faults.push('Worker left early at ' + hour);
       measured.push('Curfew ' + hour + ', ' + inside.length + ' inside after ' + ticks / 4 + ' s');
     },
     check(measured: string[], morning = true) {
       for (const person of workers) {
-        if (person.out !== Number(morning) || person.back !== 1) faults.push('Missed staff passage ' + person.node.name);
+        if (person.out !== Number(morning) || person.back !== 1)
+          faults.push('Missed staff passage ' + person.node.name);
       }
-      measured.push(workers.length + (morning ? ' workers through the doors once in each direction' : ' simultaneous arrivals admitted'));
+      measured.push(workers.length + (morning
+        ? ' workers through the doors once in each direction' : ' simultaneous arrivals admitted'));
       measured.push(`Staff stair frames ${samples}, rise ${rise.toFixed(3)} m/s, sink ${sink.toFixed(
         3)} m, air ${high.toFixed(3)} m`);
       if (!samples || rise > 0.5 || sink > 0.015 || high > 0.02) faults.push('Uneven staff stair contact');
@@ -294,7 +299,8 @@ function staffPassage(room: Room, speakers: readonly { id: CastleSpeaker }[], fa
 
 /** A clock seek can send the entire staff to bed at once, including the
  * carrier partway through a round. Follow every step while the queue clears. */
-function simultaneousCurfew(room: Room, speakers: readonly { id: CastleSpeaker }[], faults: string[], measured: string[]) {
+function simultaneousCurfew(room: Room, speakers: readonly { id: CastleSpeaker }[], faults: string[],
+  measured: string[]) {
   const rush = staffPassage(room, speakers, faults);
   rush.curfew(0, measured);
   rush.check(measured, false);
