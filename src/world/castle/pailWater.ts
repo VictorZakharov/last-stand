@@ -2,7 +2,7 @@
 // are static. Brace the yoke under the taps until both streams have stopped.
 import { PLACES, WATER_STOP } from '../../data/castle';
 import { COURT, within } from '../../data/castlePlan';
-import { type Mesh, type Node, type Quat, Vec3 } from '../../engine/api/index.ts';
+import { Attribute, type Mesh, type Node, type Quat, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { clamp, smooth } from '../../util';
 import { add } from './kit';
@@ -86,12 +86,15 @@ function jet(root: Node, mats: CastleMats, name: string, radius: number) {
   mesh.visible = mesh.castShadow = false;
   const { position } = mesh.geometry.attributes;
   const original = position.array.slice();
+  const light = new Attribute(new Float32Array(position.count * 3), 3);
+  mesh.geometry.setAttribute('color', light);
   const ring = add(root, shapes.torus(1, 0.036, 5, 20).rotateX(Math.PI / 2), mats.waterGlints);
   ring.castShadow = ring.visible = false;
   ring.name = name + ' ripple';
   const beads = Array.from({ length: 5 }, () => {
     const bead = add(root, shapes.sphere(0.005, 5, 4), mats.waterGlints);
     bead.castShadow = bead.visible = false;
+    bead.name = name + ' spray';
     return bead;
   });
   return (from: Vec3, to: Vec3, front: number, tail: number, elapsed: number) => {
@@ -99,22 +102,26 @@ function jet(root: Node, mats: CastleMats, name: string, radius: number) {
     ring.visible = mesh.visible && front === 1;
     if (ring.visible) {
       const u = elapsed - Math.floor(elapsed), r = 0.012 + radius * u;
-      ring.position.copy(to).y += 0.002;
-      ring.scale.set(r, Math.max(0.001, Math.sin(Math.PI * u) * (1 - tail) * 0.16), r);
+      // The crest grows from the surface and sinks back under it before
+      // restarting at the impact point, even when the tap shuts mid-cycle.
+      const crest = Math.sin(Math.PI * u) * (1 - tail);
+      ring.position.copy(to).y += 0.002 * crest - 0.0025;
+      ring.scale.set(r, 0.06 + 0.072 * crest, r);
     }
     // Low ballistic splashes around the impact point, with a staggered return.
     for (let k = 0; k < beads.length; k++) {
       const bead = beads[k];
-      bead.visible = ring.visible;
+      const flight = elapsed - 0.18 * k;
+      bead.visible = ring.visible && flight >= 0;
       if (!bead.visible) continue;
-      const flight = elapsed + 0.37 * k, t = flight - Math.floor(flight);
+      const t = flight - Math.floor(flight);
       const angle = 2.4 * k + 1.73 * Math.floor(flight);
       const r = 0.013 + radius * 0.69 * t;
       bead.position.copy(to);
       bead.position.x += r * Math.sin(angle);
       bead.position.z += r * Math.cos(angle);
       bead.position.y += (0.11 + 0.014 * k) * t * (1 - t);
-      bead.scale.setScalar((1 - tail) * Math.sin(Math.PI * t));
+      bead.scale.setScalar(Math.max(0.001, (1 - tail) * Math.sin(Math.PI * t)));
       bead.scale.y *= 1 + Math.abs(1 - 2 * t);
     }
     if (!mesh.visible) return;
@@ -127,12 +134,18 @@ function jet(root: Node, mats: CastleMats, name: string, radius: number) {
       // Narrow as the water accelerates. Small moving changes in radius carry
       // highlights down the stream without steering it from side to side.
       const swell = 1 + 0.073 * Math.sin(u * 19 - elapsed * 4) + 0.046 * Math.sin(u * 31 - elapsed * 7);
+      // Broken reflections of bright sky and dark cobbles follow the fall.
+      // The two copies of the seam get the same tone, even on the tail.
+      const a = Math.atan2(original[i * 3], original[i * 3 + 2]);
+      const shine = Math.pow(Math.abs(Math.sin(a + 0.34 * Math.sin(u * 13 - elapsed * 3))), 10);
+      const tone = 0.22 + shine * (1.9 + 0.78 * Math.sin(u * 21 - elapsed * 5));
+      light.array.fill(tone, i * 3, i * 3 + 3);
       const r = swell * original[i * 3 + 2] / Math.hypot(run, dy);
       position.array[i * 3] = swell * original[i * 3];
       position.array[i * 3 + 1] = -drop * u * (0.28 + 0.72 * u) + r * run;
       position.array[i * 3 + 2] = run * u + r * dy;
     }
-    position.needsUpdate = true;
+    light.needsUpdate = position.needsUpdate = true;
     mesh.geometry.computeVertexNormals();
   };
 }

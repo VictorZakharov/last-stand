@@ -23,7 +23,10 @@ export function waterRound(actor: Node) {
   const beam = actor.getObjectByName('yoke beam')!;
   const fists: Node[] = [], pails: Node[] = [], jets: Mesh[] = [];
   const spills: Mesh[] = [], grips: Node[] = [];
+  const spray: Node[] = [], wash: Node[] = [];
   actor.traverse(n => {
+    if (n.name === 'well stream spray') spray.push(n);
+    if (n.name === 'bucket stream spray') wash.push(n);
     if (n.name === 'bucket stream') spills.push(n as Mesh);
     if (n.name === 'sliding grip') grips.push(n);
     if (n.name === 'yoke fist') fists.push(n);
@@ -31,7 +34,7 @@ export function waterRound(actor: Node) {
     if (n.name === 'well stream') jets.push(n as Mesh);
   });
   if (!beam || fists.length !== 2 || pails.length !== 2 || jets.length !== 2 || spills.length !== 2
-    || grips.length !== 2) throw Error('Incomplete yoke');
+    || grips.length !== 2 || spray.length !== 10 || wash.length !== 10) throw Error('Incomplete yoke');
   const at = new Vec3();
   const cords = pailCords(beam, pails);
   const prints = actor.parent!.getObjectByName('wet bootprints') as InstancedMesh;
@@ -47,6 +50,7 @@ export function waterRound(actor: Node) {
   const rising = [0, 0], previous = [0.016, 0.016];
   const origins = [new Vec3(), new Vec3()];
   let drift = 0, levelError = 0;
+  let droplets = 0, splashes = 0, spare = Infinity, early = 0;
   // Bound the outer corners of the coping in courtFixtures.well and the pins in stores.bucket.
   const stone = Math.hypot(0.85 + 0.4 / 2, 0.57 / 2), pail = 0.173;
   let clearance = Infinity, leaving = 0, returning = 0;
@@ -70,6 +74,22 @@ export function waterRound(actor: Node) {
       miss = Math.max(miss, at.distanceTo(grips[at.x > 0 ? 1 : 0].position));
     }
     poses++;
+    // A bead can start only once its own stream has arrived. Check the
+    // drawn centres against the staves and the inside of the trough.
+    for (const [i, bead] of spray.entries()) if (bead.visible) {
+      const k = Math.floor(i / 5);
+      if (!jets[k].visible || actor.userData.phase < 0.15) early++;
+      pails[k].parent!.worldToLocal(bead.getWorldPosition(at));
+      spare = Math.min(spare, 0.11 + 0.12 * at.y - Math.hypot(at.x, at.z) - 0.005);
+      droplets++;
+    }
+    for (const [i, bead] of wash.entries()) if (bead.visible) {
+      if (!spills[Math.floor(i / 5)].visible || actor.userData.phase < 0.333) early++;
+      bead.getWorldPosition(at);
+      const [x, z] = fromFrame(WASH, at.x, at.z);
+      spare = Math.min(spare, WASH.half - Math.abs(x) - 0.005, WASH.depth - Math.abs(z) - 0.005);
+      splashes++;
+    }
     pails.forEach((water, i) => {
       const jet = jets[i], bucket = water.parent!;
       // Both ends of the tilted cylinder sweep past the stone, even when the root clears it.
@@ -141,6 +161,8 @@ export function waterRound(actor: Node) {
   }
   function report(measured: string[], faults: string[]) {
     cords.report(measured, faults);
+    measured.push(`Spray in pails ${droplets} and wash ${splashes}, clearance ${spare.toFixed(3)} m, early ${early}`);
+    if (early || !droplets || !splashes || !(spare > 0)) faults.push('Spray crossed timber or missed impact');
     measured.push('Wet steps ' + marks / 2 + ', dried ' + washed + ', offset ' + printError.toFixed(4) + ' m');
     if (marks < 8 || !washed || printError > 0.002) faults.push('Wet footprints missed the boots or failed to dry');
     measured.push('Yoke grip ' + miss.toFixed(4) + ' over ' + poses);

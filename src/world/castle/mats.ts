@@ -228,8 +228,9 @@ export function castleMats(inside = false) {
     leaf: free(new LitMaterial({ color: 0x4d7a35, roughness: 0.85, side: DoubleSide })),
     red: free(new LitMaterial({ color: 0xb3341f, roughness: 0.6 })),
     water: new LitMaterial({ color: 0x26383c, roughness: 0.08, metalness: 0.2 }),
-    fallingWater: new LitMaterial({ color: 0x9dcfdf, roughness: 0.12, metalness: 0.18,
-      transparent: true, opacity: 0.59, depthWrite: false, side: DoubleSide }),
+    // One optical surface. Drawing the far wall too made the jets nearly opaque.
+    fallingWater: new LitMaterial({ color: 0x8badbc, roughness: 0.08, metalness: 0.33,
+      vertexColors: true, transparent: true, opacity: 0.36, depthWrite: false }),
     waterGlints: new LitMaterial({ color: 0xe5f8ff, roughness: 0.07, transparent: true, opacity: 0.77, depthWrite: false }),
     /** water standing in something round or square, looked down on: its whole picture to a face */
     pool: new LitMaterial({ map: surface('pool'), roughness: 0.34, metalness: 0.05 }),
