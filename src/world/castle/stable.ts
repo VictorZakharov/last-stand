@@ -11,6 +11,7 @@ import { cage } from './fittings';
 import { board, fine, framed, stud, strap } from './joinery';
 import { add, nook, pole, stand, type Yard } from './kit';
 import type { CastleMats } from './mats';
+import { oatsAtDoor } from './oats';
 import { EAVES, leanTo } from './roofing';
 import { bridle, saddle } from './saddlery';
 import { Signs } from './signs';
@@ -283,6 +284,8 @@ export function stable(yard: Yard): void {
   const deep = STABLE_DEEP;
   const wide = STALLS.length * STALL_WIDE;
   const node = here.at('stable', 0, 0);
+  oatsAtDoor(node, mats);
+  here.keepOff(1.09, deep + 0.134, 0.164, 1.07);
   leanTo(node, mats, ...STABLE_ROOF, 'thatch', STALLS.length + 1);
   const signs = new Signs(STALLS.map(({ name }) => name), mats.stallSigns);
   // (its frame: the wall at z = 0, its front at +deep; along x, the stalls)

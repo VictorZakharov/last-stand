@@ -92,6 +92,7 @@ export const VIEWS: Record<string, View> = {
   catchtray: { from: [-20.30, 2.81, -33.45], to: [-19.48, 2.24, -33.08], fov: 74 },
   chestnut: at(within(PLACES.stable, 1.4, STABLE_DEEP + 0.36), [1.37, 1.77, 0.37], 1.54, 39),
   chestnutbelt: at(within(PLACES.stable, 1.4, STABLE_DEEP + 0.44), [1.62, 1.41, -0.31], 1.3, 43),
+  chestnutfeed: at(within(PLACES.stable, 1.22, STABLE_DEEP + 0.39), [-1.28, 1.79, 0.37], 1.32, 45),
   court: seen([12, -5], [-14, -13], 2.6, 2.6, 66),
   draught: { from: [-19.3, 2.68, -30.15], to: [-21.03, 2.03, -28.15], fov: 51 },
   flatbed: { from: [-21.6, 3.68, -24.04], to: [-20.85, 2.15, -26.2], fov: 45 },

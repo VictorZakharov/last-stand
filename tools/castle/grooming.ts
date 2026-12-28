@@ -1,5 +1,5 @@
 // A full visit to both horses, using the same rig, brush, animation clock and head meshes as the ward.
-import { CASTLE_FOLK } from '../../src/data/castle';
+import { CASTLE_FOLK, PLACES } from '../../src/data/castle';
 import { groundAt } from '../../src/data/castlePlan';
 import { Node, Quat, Raycaster, Vec3, World, type Mesh } from '../../src/engine/api/index.ts';
 import { fistOn, preloadHands, type Hand } from '../../src/entities/models/hands';
@@ -8,6 +8,7 @@ import { G } from '../../src/state';
 import { Company } from '../../src/world/castle/company';
 import { buildHorses } from '../../src/world/castle/horse';
 import { castleMats } from '../../src/world/castle/mats';
+import { OAT_BED } from '../../src/world/castle/oats';
 import { castleTalk } from '../../src/world/castle/talking';
 import { wardRelief } from '../../src/world/castle/wardFloors';
 import { setRelief } from '../../src/world/ground';
@@ -38,11 +39,21 @@ export class Grooming {
   private readonly oats: Node;
   private readonly visits = new Map<Node, number[][]>();
   private readonly feed: number[] = [];
+  private picked = false;
+  private pickup = -Infinity;
+  private seated = 0;
+  private handful = 0;
+  private highest = -Infinity;
+  private margin = Infinity;
+  private rimAt = '';
+  private handDepth = 0;
+  private grainGap = 0;
+  private grainAt = 0;
   private readonly cradle: number[] = [];
   private supportUp = 1;
   private readonly point = new Vec3();
 
-  /** Track each tool across the task boundaries at 30 Hz, ignoring the wearer's gait. */
+  /** Track each tool across the task boundaries, ignoring the wearer's gait. */
   carry() {
     const { hips, hipY, L, R } = this.groom.userData.groomHands as { hips: Node; hipY: number; L: Hand; R: Hand };
     const tools = [this.brush, this.pad].map(tool => ({
@@ -136,6 +147,31 @@ export class Grooming {
     for (const head of [this.old, this.sorrel]) this.visits.set(head, []);
   }
 
+  private bin(hand: Hand, phase: number) {
+    const skin = hand.bareSkin!;
+    hand.vis.updateWorldMatrix(true, true);
+    const pose = skin.poser();
+    const cos = Math.cos(PLACES.stable.turn), sin = Math.sin(PLACES.stable.turn);
+    const distance = (p: Vec3, radius: number, part: string) => {
+      p.sub(OAT_BED);
+      const ahead = p.x * sin + p.z * cos;
+      const x = Math.abs(p.x * cos - p.z * sin), z = Math.abs(ahead);
+      const side = Math.max(Math.abs(x - 0.134) - 0.0085, z - 0.128, p.y - 0.039, -0.103 - p.y);
+      const rim = Math.max(Math.abs(z - 0.119) - 0.0085, x - 0.125, p.y - (ahead > 0 ? -0.054 : 0.013), -0.103 - p.y);
+      const floor = Math.max(x - 0.143, z - 0.128, p.y + 0.103, -0.125 - p.y);
+      const gap = Math.min(side, rim, floor) - radius;
+      if (gap < this.margin) {
+        this.margin = gap;
+        this.rimAt = part + ' at ' + phase.toFixed(3) + ' ' + [x, p.y, z].map(v => v.toFixed(3));
+      }
+    };
+    for (let i = 0; i < skin.geometry.attributes.position.count; i++)
+      distance(pose(i, this.point).applyMatrix4(skin.matrixWorld), 0, 'finger');
+    const joint = hand.vis.parent!;
+    for (let k = 0; k < 4; k++)
+      distance(joint.localToWorld(this.point.set(0, 0.026 + k * 0.017, 0)), 0.052, 'cuff');
+  }
+
   sample(): void {
     const { action, phase } = this.groom.userData;
     if (action === 'inspect' && phase >= 0.34 && phase <= 0.66) {
@@ -151,9 +187,34 @@ export class Grooming {
       const row = (y: number) => this.pad.worldToLocal(this.brush.localToWorld(origin.set(0, y, 0.06))).z;
       this.cleaning.push([middle.x, middle.y, middle.z, row(-0.05), row(0.05)]);
     }
+    const left = this.groom.userData.groomHands.L as Hand;
+    const right = this.groom.userData.groomHands.R as Hand;
+    for (const hand of [left, right]) {
+      if (hand.vis.getWorldPosition(this.point).distanceTo(OAT_BED) < 0.42) this.bin(hand, phase);
+    }
+    if (this.oats.visible) {
+      const at = this.oats.getWorldPosition(this.point);
+      if (!this.picked) {
+        this.pickup = Math.max(this.pickup, at.distanceTo(OAT_BED));
+        this.highest = Math.max(this.highest, at.y - OAT_BED.y);
+      }
+      const palm = this.oats.parent!.worldToLocal(at);
+      this.seated = Math.max(this.seated, palm.distanceTo(origin.set(0, -0.09, -0.0105)));
+      left.vis.updateWorldMatrix(true, true);
+      left.vis.localToWorld(origin.set(0, -0.09, -0.09));
+      ray.set(origin, direction.set(0, 0, 1).transformDirection(left.vis.matrixWorld));
+      const depth = ray.intersectObject(left.bareSkin!)[0]?.distance ?? Infinity;
+      this.handDepth = Math.max(this.handDepth, origin.distanceTo(this.oats.getWorldPosition(this.point)) - depth);
+      if (depth - origin.distanceTo(this.point) > this.grainGap) {
+        this.grainGap = depth - origin.distanceTo(this.point);
+        this.grainAt = phase;
+      }
+      this.handful++;
+    }
+    this.picked = this.oats.visible;
     if (action === 'feed' && phase >= 0.24 && phase <= 0.68) {
       const lip = this.sorrel.localToWorld(origin.set(-0.027, -0.357, 0.466));
-      const distance = this.oats.getWorldPosition(this.point).distanceTo(lip);
+      const distance = this.oats.localToWorld(this.point.set(0, 0, -0.031)).distanceTo(lip);
       this.feed.push(this.oats.visible ? distance : Infinity);
     }
     // Measure from the end of the draw to the start of the matching return to the belt.
@@ -210,6 +271,14 @@ export class Grooming {
         || gaps.some(value => !(value > -0.027 && value < 0.025))) faults.push('Brush off ' + name);
     }
     measured.push(`Feed held for ${this.feed.length} samples, largest gap ${Math.max(...this.feed).toFixed(3)} m`);
+    measured.push('Oats from bin ' + this.pickup.toFixed(4) + ' m, height ' + this.highest.toFixed(4) +
+      ' m, palm ' + this.seated.toFixed(4) + ' over ' + this.handful);
+    measured.push('Bin margin ' + this.margin.toFixed(4) + ' ' + this.rimAt + ', grain gap ' +
+      this.grainGap.toFixed(4) + '@' + this.grainAt.toFixed(3) + ', depth ' + this.handDepth.toFixed(4));
+    if (!Number.isFinite(this.margin) || this.margin < 0 || this.grainGap > 0.002 || this.handDepth > 0.003)
+      faults.push('Oat bin clearance');
+    if (!(this.pickup >= 0 && this.pickup < 0.055) || this.highest > 0 || this.seated > 0.001 || this.handful < 64)
+      faults.push('Unsupported oats');
     if (this.feed.length < 55 || !(Math.max(...this.feed) < 0.015)) faults.push('Oats left the lip');
   }
 }
@@ -265,7 +334,7 @@ function footing(root: Node) {
 }
 
 /** The stablehand alone with the horses. No renderer, room, other workers or fire. */
-export async function grooming(): Promise<{ measured: string[]; faults: string[] }> {
+export async function grooming(names: string[] = []): Promise<{ measured: string[]; faults: string[] }> {
   G.scene = new World();
   G.player = { pos: { x: 0, z: 13 }, obj: { position: { y: 0 } } } as unknown as typeof G.player;
   G.arena = { place: 'studio', room: 'castle' } as unknown as typeof G.arena;
@@ -281,13 +350,14 @@ export async function grooming(): Promise<{ measured: string[]; faults: string[]
   const contact = new Grooming(group);
   const carry = contact.carry();
   const measured: string[] = [], faults: string[] = [];
-  const step = 1 / 30;
+  const hz = names.includes('60hz') ? 60 : 30;
+  const step = 1 / hz;
   let last = '';
   const interrupted = new Set<string>();
   const right: Hand = groom.userData.groomHands.R;
   const start = new Vec3(), hand = new Vec3();
   let elapsed = 0, drift = 0, worst = '';
-  for (let frame = 1; frame <= 60 * 30; frame++) {
+  for (let frame = 1; frame <= 60 * hz; frame++) {
     G.time = ++elapsed * step;
     const hero = company.heroPosition();
     for (const horse of horses) horse.update(step, G.time, hero, groom);
@@ -313,7 +383,7 @@ export async function grooming(): Promise<{ measured: string[]; faults: string[]
       try {
         castleTalk.with = 'stablehand';
         interrupted.add(task);
-        for (let i = 0; i < 24; i++) {
+        for (let i = 0; i < 0.8 * hz; i++) {
           G.time = ++elapsed * step;
           for (const horse of horses) horse.update(step, G.time, hero, groom, hero);
           company.update(step, G.time);

@@ -49,11 +49,13 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   reaching and before withdrawal. A single minimum distance passed even with the brush facing away from the horse.
   Between stalls check the end rows as well as the middle in the moving pad's frame. Count the sweep too,
   so a brush resting on the pad for the whole task cannot pass.
-  The 60 s isolated round measures both tools at 30 Hz right through inspection. Measure travel in the
+  The 60 s isolated round measures both tools at 30 Hz or 60 Hz right through inspection. Measure travel in the
   stablehand's frame. With the tools hidden between jobs the brush jumped 0.755 m going from oats to grooming.
   A limit on travel alone still allowed a 165 mm miss at release. Check support against the moving hip
   or the posed hand, count actual returns, and interrupt each task. The `greybelt` and `chestnutbelt`
   views include the hand opening after release. Cast to both the horse and the palm under its chin.
+  Check `chestnutfeed@31.75` at the dip. Measure the skinned fingers and the sleeve against the bin.
+  The shaft of the forearm cleared the near rim even when the full cuff entered it by 53 mm.
   The isolated visit also tracks one sole vertex per hoof on each horse through a full breath. Check distance
   from the initial point as well as floor height. Scaling the whole horse slid the hooves sideways on the floor.
 - The page hands the room's own floor to `setRelief` as the game does: without it the default dais lifted whoever walked

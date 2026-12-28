@@ -366,6 +366,8 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `mats.ts`: a material that wants a picture of its own is a getter, so the picture is painted as something first wears it.
   A material nothing wears goes, and its picture in `surfaces.ts` with it. Only what a place wears is made for it: maps
   made on the page for a place that never wore them were once the longest step of the ward's opening (1.65 s).
+- `oats.ts` sets the grain level at Sorrel's half door. Shrink the oats from their contact with the
+  palm. The centre of a shrinking heap left it hanging under the muzzle.
 - `orders.ts` keeps Isolde's quill and signet in the ward so both stay on the desk when she leaves.
   Seat the working tool in her right fist after posing. Pause the task when spoken to and keep her
   facing the desk while her eyes and head turn. The wax takes the Marshal's star on the upstroke.

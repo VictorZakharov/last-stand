@@ -12,6 +12,7 @@ import { bearsFalcon, FIST, FIST_HELD, REWARD, showReward } from './fist';
 import type { Body, Doing } from './folk';
 import { beltTools } from './groom';
 import type { CastleMats } from './mats';
+import { PALM_DEPTH, remaining, SCOOP } from './oats';
 import type { Routine } from './routine';
 import { NAPKIN, pitcher, PITCHER } from './serving';
 import { tongsOf } from './smithTools';
@@ -428,21 +429,21 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     fittings(brush);
     const morsel = new Node();
     hands.L.vis.add(morsel);
-    morsel.position.set(0, -0.09, -0.041);
+    morsel.position.set(0, -0.09, -PALM_DEPTH);
     morsel.name = 'oats';
-    put(morsel, shapes.sphere(1, 9, 6).scale(0.029, 0.034, 0.017), mats.straw, 0, 0, 0.007);
+    put(morsel, shapes.sphere(1, 9, 6).scale(0.029, 0.034, 0.017), mats.straw, 0, 0, -0.016);
     for (let i = 0; i < 16; i++) {
       const a = i * 2.4, r = Math.sqrt(i / 16);
       const grain = shapes.sphere(1, 5, 3).scale(0.004, 0.008, 0.004).rotateZ(a);
-      put(morsel, grain, mats.straw, 0.026 * r * Math.sin(a), 0.031 * r * Math.cos(a), -0.01 + 0.012 * r * r);
+      put(morsel, grain, mats.straw, 0.026 * r * Math.sin(a), 0.031 * r * Math.cos(a), -0.031 + 0.012 * r * r);
     }
     fittings(morsel);
     const pad = put(j.handL, shapes.roundedBox(0.119, 0.132, 0.033, 2, 0.01), mats.leather, 0, -0.084, -0.038);
     pad.name = 'grooming pad';
     return (_t, _speed, _deed, _dt, routine) => {
       const { action, u } = routine;
-      morsel.visible = action === 'feed' && u < 0.74;
-      if (morsel.visible) morsel.scale.setScalar(Math.min(1, (0.74 - u) * 5));
+      morsel.visible = action === 'feed' && u >= SCOOP && u < 0.74;
+      if (morsel.visible) morsel.scale.setScalar(remaining(u));
       beltTools(body, brush, pad, routine);
     };
   } else if (id === 'gardener') {

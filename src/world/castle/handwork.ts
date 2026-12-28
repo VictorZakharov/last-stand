@@ -2,8 +2,9 @@
 // run down -Y. The tool solver in acts.ts has the last word on occupied hands.
 import { Mat4, Quat, Vec3, type Node } from '../../engine/api/index.ts';
 import { layOn, poseHand, type Hand } from '../../entities/models/hands';
-import { clamp, TAU } from '../../util';
+import { clamp, smooth, TAU } from '../../util';
 import type { Body, Doing } from './folk';
+import { OAT_BED, PALM_DEPTH, remaining, SCOOP } from './oats';
 import type { Routine } from './routine';
 
 const before = new Quat();
@@ -35,6 +36,8 @@ const x = new Vec3(), y = new Vec3(), z = new Vec3();
 const rest = new Vec3(0.19, 1.04, 0.23);
 const pad = { at: new Vec3(), normal: new Vec3() };
 const along = new Vec3(), wrist = new Vec3(), handAt = new Vec3();
+const scoop = new Vec3();
+const ease = (t: number) => smooth(clamp(t, 0, 1));
 const flat = new Set(['knead', 'roll', 'press', 'smooth', 'fold', 'wipe', 'dust', 'flour', 'warm', 'level']);
 const pinch = new Set(['turnPage', 'knot', 'whistle', 'pin', 'season', 'snip', 'bridle', 'sample']);
 
@@ -77,18 +80,27 @@ function easeSignal(hand: Hand): void {
 export function strokeHorse(head: Node, body: Body, routine: Routine, doing: Doing): void {
   const rub = routine.action === 'bridle', p = routine.u;
   if (routine.action === 'feed') {
-    // Bring the flat left palm up under Sorrel's lower lip as he bows to it.
+    // Dip below the grain, clear the near edge of the bin, then turn
+    // toward Sorrel. Keep the diminishing heap on the flat of the palm.
+    const dip = ease((p - 0.064) / 0.044);
+    const lift = ease((p - SCOOP) / 0.064);
+    const offer = ease((p - SCOOP - 0.02) / 0.106);
+    const finish = ease((1 - p) / 0.19);
     head.localToWorld(pad.at.set(-0.027, -0.357, 0.466));
-    along.set(0, 0, 1).transformDirection(body.root.matrixWorld);
-    pad.normal.set(0, -1, 0);
+    const tilt = 0.51 * dip * (1 - lift);
+    along.set(0, -Math.sin(tilt), Math.cos(tilt)).transformDirection(body.root.matrixWorld);
+    pad.normal.set(0, -Math.cos(tilt), -Math.sin(tilt)).transformDirection(body.root.matrixWorld);
     const scale = body.root.scale.x * body.hands.L.vis.scale.x;
-    wrist.copy(pad.at).addScaledVector(along, -0.09 * scale);
-    wrist.y -= 0.041 * scale;
-    const offer = Math.min(1, Math.sin(Math.PI * p) * 2.8);
-    doing.left = body.root.worldToLocal(wrist).lerp(rest, 1 - offer);
-    doing.lean = 0.32 * offer;
-    doing.turn = -0.13 * offer;
-    doing.look = pad.at;
+    scoop.copy(OAT_BED);
+    scoop.y += 0.142 * (1 - dip) + 0.124 * lift - 0.027;
+    wrist.copy(scoop).lerp(pad.at, offer).addScaledVector(along, -0.09 * scale);
+    wrist.addScaledVector(pad.normal, scale * (PALM_DEPTH + 0.025 * offer * remaining(p)));
+    doing.left = body.root.worldToLocal(wrist).lerp(rest, 1 - finish);
+    wrist.lerp(handAt.set(0.3, 1.04, 0.153), 1 - ease((p - 0.031) / 0.057));
+    doing.right = handAt.set(-0.316, 0.912, 0.105);
+    doing.lean = (0.37 - 0.05 * offer) * finish;
+    doing.turn = -0.13 * offer * finish;
+    doing.look = scoop.lerp(pad.at, offer);
     return;
   }
   const wave = 0.5 - 0.5 * Math.cos(TAU * p * (rub ? 3 : 2));
@@ -212,7 +224,9 @@ export function handwork(body: Body, routine: Routine, doing: Doing, horse?: Nod
     if (!action || !active) continue;
     if (horse && left && action === 'feed') {
       // Open palm upward as the oats approach the muzzle, unwind on the way down.
-      palm(hand, along, pad.normal, Math.min(1, beat * 2.8));
+      const cup = ease((u - 0.046) / 0.06) * (1 - ease((u - SCOOP) / 0.098));
+      poseHand(hand, 0.12 + cup * 0.56, 0.16);
+      palm(hand, along, pad.normal, ease(u / 0.08) * ease((1 - u) / 0.16));
       continue;
     }
     if (horse && !left && action !== 'feed') {
