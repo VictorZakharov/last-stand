@@ -36,6 +36,7 @@ import { hawking } from './hawking';
 import { service } from './service';
 import { ladderCheck } from './ladderCheck';
 import { motionCheck, STEP } from './motionCheck';
+import { galleryRoute } from './galleryRoute';
 import { yardShiftCheck } from './yardShift';
 import { holdCutFades } from '../../src/core/cutFade';
 import { updateSeeThrough } from '../../src/core/seeThrough';
@@ -405,6 +406,19 @@ function portrayed(body: Node, face: boolean, round: number): View {
  *  and a field of view, joined by commas */
 function viewOf(name: string): View {
   const views = PLACE_VIEWS;
+  if (PLACE === 'keep' && (name === 'greatflight' || name === 'greatpage')) {
+    const actor = name === 'greatflight' ? room.group.getObjectByName('castle housekeeper')!
+      : room.group.getObjectByName('keep upper floor')!.getObjectByName('castle page')
+        ?? room.group.children.find(n => n.name === 'castle page' && !n.getObjectByName('serving pitcher'))!;
+    const { x, y, z } = actor.position;
+    // Turn with the stair, then look back along the carpet from the hall.
+    const bend = easeIn(-x, 0.1, 4.85);
+    const far = 1.4 + 1.3 * bend;
+    return {
+      from: [x + far, y + 1.5 + 0.76 * bend + 4 * bend * (1 - bend), z + 2.65 - bend * 2.5],
+      to: [x, y + 0.95, z], fov: 52, stands: y, up: y > 2.65,
+    };
+  }
   if (PLACE === 'keep' && name === 'hallpass') {
     // Stay beside the pitcher through the turn, then give both leaves room
     // to swing in frame. Finish looking along the centre of the vestibule.
@@ -584,6 +598,10 @@ async function motion(names: string[] = []): Promise<{ measured: string[]; fault
   await ready({ at: 0.6 });
   // (in play whoever is far off is posed ten times a second, which reads here as feet sliding)
   POSED.always = true;
+  if (names.includes('gallery')) {
+    if (PLACE !== 'keep') throw Error('Gallery checks need --keep');
+    return galleryRoute(room, names.includes('60hz') ? 60 : 30);
+  }
   return motionCheck({ room, inside: INSIDE, run }, names.includes('shifts'));
 }
 

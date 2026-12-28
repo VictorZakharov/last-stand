@@ -60,7 +60,11 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   from the initial point as well as floor height. Scaling the whole horse slid the hooves sideways on the floor.
 - The page hands the room's own floor to `setRelief` as the game does: without it the default dais lifted whoever walked
   over the middle, his knees bent in the air.
-- `hallTraffic.ts` tracks four workers at curfew and dawn, including the camera cut during passage.
+- `galleryRoute.ts` follows Nell and the upper page through the hall, with a visitor on each flight.
+  Run `--keep motion gallery` at 30 and 60 Hz. Use the drawn marble, carpet, rods, boot edges and hem.
+  The navigation grid misses the projecting noses. The hero's clearance sent Nell around the east sweep
+  even with the west stair as her destination. Check both sides of the chimney and the pitcher shelf.
+- `hallTraffic.ts` tracks six workers at curfew and dawn, including the camera cut during passage.
   Test a skipped evening. Two workers could stand on the same spot just inside the hall,
   even with a single person between the door leaves. `service` also blocks the doorway mid-pour.
 - `hawking.ts` follows Needle for two whistles and a late change of perch on the descent. Check which wing
@@ -105,6 +109,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   The first garden search includes a cold grid. Compare the shift ticks separately.
 - `pails.ts` samples the rings of the drawn jets. Compare the first ring with the spout or lip while it flows, then follow the tail in free fall. The old test saw two streams even when both landed on bare ground. Run `workshop carrier` and the full ward `motion`. In `wetsteps` compare each new pair of marks with the ball and heel, then wait for the apron to dry.
   Check the return with empty buckets too. A clear route for the feet still let the inside pail swing through the stone.
+  Check the spray against the staves and trough, including the first impact. A second transparent face made
+  the jet milky over light stone. Compare `pailrim@6.8` against `washside@35.5` in direct light.
 - `quill.ts` checks newly exposed edges against the live nib at both desks, including the dry return, retention after writing and the moving sheet. Initialise from the current draw range because the keep pre-roll ends partway through a word. `returns@2 returns@10` and `--keep riders@1.3 riders@6.4` read over the writers’ shoulders.
 - `rounds.ts` checks each keep work route against the circles on its own floor, including the way home.
   The player can walk every metre of a room while a worker cuts through a table. Verify the actual visit

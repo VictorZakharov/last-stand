@@ -968,6 +968,10 @@ export function motionCheck({ room, inside, run }: Day, shiftsOnly = false): { m
   if (!inside && contacts.size !== 10) faults.push('Only ' + contacts.size + ' distinct strikes reached a shield');
   measured.push(`${tasks.size} people, ${unique.size} tasks over ${ROUND} s, ${contacts.size} sparring contacts`);
   room.group.traverse(node => { if (node.userData.motionRig) delete node.userData.rehearse; });
+  // Count a complete evening and dawn from the daytime roster. Jumping
+  // to the baker's closing hour first starts Nell down the stairs, then
+  // rewinds the clock mid-descent and counts a second trip through the hall.
+  shifts(room, inside, speakers, faults, measured);
   if (inside) {
     // Catch the baker at closing time while he still has both hands on the roller.
     for (let n = 0; n < 240 && !(work.userData.action === 'roll' && work.userData.phase > 0.3
@@ -978,6 +982,5 @@ export function motionCheck({ room, inside, run }: Day, shiftsOnly = false): { m
     if (Math.abs(roller!.position.y - 0.74) > 0.001
       || work.userData.action === 'roll') faults.push('Roller abandoned at closing time');
   }
-  shifts(room, inside, speakers, faults, measured);
   return { measured, faults };
 }

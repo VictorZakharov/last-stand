@@ -39,6 +39,34 @@ test('a visitor blocking the first arrival keeps the next worker outside', () =>
   assert.ok(door.admit(HALL_STEP, true));
 });
 
+test('the page can finish at the shelf and get back through the west passage before Nell descends', () => {
+  const door = new HallDoor();
+  const page = { x: -4.7, z: -4.5 }, nell = { x: -4.86, z: 4.68 };
+  assert.equal(door.west(page, true), false);
+  for (const z of [0, 3.4, 3.4, 0, -4.5]) {
+    page.z = z;
+    assert.equal(door.west(nell, true), true);
+    assert.equal(door.west(page, true), false);
+  }
+  page.x = -6.6;
+  assert.equal(door.west(page, true), false);
+  assert.equal(door.west(nell, true), false);
+  page.x = -6.5;
+  assert.equal(door.west(page, true), true);
+  nell.z = -5.88;
+  assert.equal(door.west(nell, true), false);
+  assert.equal(door.west(page, true), false);
+});
+
+test('the front of a six person line must move before a follower steps forward', () => {
+  const door = new HallDoor(), people = Array.from({ length: 6 }, () => ({}));
+  assert.ok(!door.wait(people[0], 0.71, 0.25));
+  for (let i = 1; i < people.length; i++) assert.ok(door.wait(people[i], 0.71 + i * 0.95, 0.25));
+  assert.ok(!door.wait(people[0], 0.32, 0.25));
+  assert.ok(!door.wait(people[1], 1.66, 0.25));
+  assert.ok(door.wait(people[2], 2.61, 0.25));
+});
+
 test('the next worker waits clear of the landing and can change shifts in line', () => {
   const door = new HallDoor(), first = {}, second = {}, last = {};
   assert.ok(!door.wait(first, 1));
@@ -46,6 +74,8 @@ test('the next worker waits clear of the landing and can change shifts in line',
   assert.ok(!door.wait(last, 2.1));
   assert.ok(door.wait(last, 1.7));
   door.cancel(second);
+  assert.ok(door.wait(last, 1.7));
+  assert.ok(!door.wait(first, 0.75));
   assert.ok(!door.wait(last, 1.7));
   assert.equal(door.admit(HALL_STEP, true), undefined);
   door.cancel(first);

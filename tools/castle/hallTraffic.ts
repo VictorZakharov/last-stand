@@ -9,8 +9,9 @@ export function hallTraffic(room: Room) {
   const leaf = (side: string) => room.group.getObjectByName('hall ' + side + ' leaf')!;
   const west = leaf('west'), east = leaf('east');
   const watch = hallWatchCheck(room, west, east);
-  const workers = staff.map(id => {
-    const body = room.group.children.find(n => n.name === 'castle ' + id)!;
+  const upper = room.group.getObjectByName('keep upper floor')!;
+  const workers = [...staff.map(id => room.group.children.find(n => n.name === 'castle ' + id)!),
+    upper.getObjectByName('castle page')!, upper.getObjectByName('castle housekeeper')!].map(body => {
     return { body, here: body.visible, last: body.position.clone(), changes: 0, crossings: 0 };
   });
   let first = '', samples = 0, peak = 0, nearest = Infinity, cut = 0;
@@ -46,7 +47,7 @@ export function hallTraffic(room: Room) {
         if (!body.visible) fail('Hidden after showing the wall');
         cut++;
       }
-      if (body.visible && z > 9 && Math.abs(x) < 2) {
+      if (body.visible && (z > 9 && Math.abs(x) < 2 || z < -5 && Math.abs(x) < 5.1)) {
         for (const other of workers) if (other !== row && other.body.visible) {
           const gap = body.position.distanceTo(other.body.position);
           if (gap < nearest) {

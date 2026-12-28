@@ -9,6 +9,10 @@ npm run castle -- smith carrier recruit              # some of its folk, whereve
 npm run castle -- castellan-face castellan-side      # close on one of them (also -back)
 npm run castle -- --keep top hall kitchen hound      # the keep's inside
 npm run castle -- --keep hallpass --hour 21.9995 --clock --at 0 --film 22 --hero 0,0 # last cup and curfew
+npm run castle -- --keep greatflight --hour 20.9995 --clock --at 26 --film 23 --hero 0,13 # Nell on the great stair
+npm run castle -- --keep motion gallery 60hz         # heel, toe, skirt and a visitor on each flight
+npm run castle -- --keep motion shifts               # all six workers through the staffed hall doors
+npm run castle -- motion shifts                      # simultaneous curfew and dawn with a blocked front stair
 npm run castle -- --keep topup stairs bridge ridersroom page-up  # its first floor
 npm run castle -- --high top library solar chamber   # its second floor
 npm run castle -- --cellars top vault well gaoler    # its cellars

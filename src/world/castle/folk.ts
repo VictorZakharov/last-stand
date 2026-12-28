@@ -30,7 +30,7 @@ export interface Doing {
   /** the speed it's walked at (m/s), and the velocity it's taken to in its parent's frame */
   speed: number;
   goal: { x: number; z: number } | null;
-  stair?: Treads;
+  stair?: Pick<Treads, 'place'> & { gather?: number; uphill?: number };
   /** Drop into a bent-knee stance on the practice ground. */
   sink?: number;
   lean: number;
@@ -183,17 +183,22 @@ function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boo
   const last = { L: V(0, 0, 0), R: V(0, 0, 0) };
   const brow = new Vec3(), elbowOut = new Vec3();
   let lean = 0, turn = 0, roll = 0, nod = 0, glance = 0;
+  let balance = 0;
   const phase = (j.root.scale.x * 313 + post * 2.4) % TAU;
 
-  function gatherFold(fold: Node, knee: Node, gather: number) {
+  function gatherFold(fold: Node, knee: Node, gather: number, climbing: number) {
     fold.quaternion.identity();
     fold.position.set(0, 0, 0);
+    fold.scale.x = 1 - 0.2 * gather;
     if (!gather) return;
     const inverse = knee.getWorldQuaternion(kept).invert();
-    fold.position.y = gather * 0.176;
+    fold.position.y = gather * (0.176 + 0.02 * climbing);
     fold.position.applyQuaternion(inverse);
     // The skirt cannot follow the trailing shin all the way to horizontal.
     fold.quaternion.slerp(inverse.multiply(j.root.quaternion), 0.64 * gather);
+    // The knee only lifts the leading edge. Drop the fabric on the calf
+    // instead of raising the whole skirt in a rigid horizontal circle.
+    if (climbing) fold.rotateX(-0.225 * climbing * gather);
   }
 
   /** the arm of `side` eased to its wrist at `target` (the body's frame), or back to its own swing */
@@ -320,13 +325,27 @@ function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boo
       // still hang free. Gather over the approach, release on the landing.
       const z = j.root.position.z;
       const near = Math.min(z - FRONT.edge, FRONT_FOOT - z);
-      const gather = doing.stair ? smooth(-0.86, -0.36, near) : 0;
-      const slope = Math.cos(j.root.rotation.y);
+      const gather = doing.stair?.gather ?? (doing.stair ? smooth(-0.86, -0.36, near) : 0);
+      const slope = doing.stair?.uphill ?? Math.cos(j.root.rotation.y);
       hem.front.position.y = gather * (0.74 - 0.53 * slope);
-      hem.train.position.y = gather * (0.60 + 0.24 * slope);
+      const climbing = Math.max(0, -(doing.stair?.uphill ?? 0));
+      hem.train.position.y = gather * (0.60 + 0.24 * slope - 0.28 * climbing);
       hem.train.position.z = -0.09 * gather;
-      gatherFold(hem.leftFold, j.kneeL, gather);
-      gatherFold(hem.rightFold, j.kneeR, gather);
+      // The keep's brass rods sit proud of the runner. Carry the apron
+      // with the rising knees on the steep flight, including mid-step waits.
+      gatherFold(hem.leftFold, j.kneeL, gather, climbing);
+      gatherFold(hem.rightFold, j.kneeR, gather, climbing);
+      // Keep the swing at the shoulders, but bring the forearms ahead of
+      // the lifted skirt for balance, including a pause on a narrow tread.
+      balance = damp(balance, doing.stair?.uphill !== undefined ? 1 : 0, 9, dt);
+      for (const side of [1, -1]) {
+        const shoulder = side > 0 ? j.shoulderL : j.shoulderR;
+        const elbow = side > 0 ? j.elbowL : j.elbowR;
+        shoulder.rotation.z += side * 0.39 * balance;
+        shoulder.rotation.x *= 1 - 0.34 * balance;
+        elbow.rotation.x += (-0.41 - 0.42 * elbow.rotation.x) * balance;
+        elbow.rotation.z += side * 0.12 * balance;
+      }
     }
     arm('L', doing.left, dt, doing, walks);
     arm('R', doing.right, dt, doing, walks);

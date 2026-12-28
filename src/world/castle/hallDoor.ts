@@ -11,18 +11,39 @@ export class HallDoor {
   private crossing?: { walker: Passage; to: Stop; walking: boolean };
   private arrived?: { x: number; z: number };
   private readonly line: object[] = [];
+  private readonly remaining = new Map<object, number>();
+  private gallery?: object;
   open = 0;
+
+  /** The chimney and the pitcher shelf leave one body width. Finish
+   * the trip to the musicians' rail and back before Nell comes through,
+   * or let her pass while the page waits at the riders' room. */
+  west(who: { x: number; z: number }, crossing: boolean): boolean {
+    const inside = crossing && who.x > -6.55 && who.x < -3.37 && who.z > -5.85 && who.z < 4.85;
+    if (!inside) {
+      if (this.gallery === who) this.gallery = undefined;
+      return false;
+    }
+    this.gallery ??= who;
+    return this.gallery !== who;
+  }
 
   /** Keep a place in line on a skipped evening, including when the
    * first worker has stopped to let the hero past. */
-  wait(who: object, distance: number): boolean {
-    if (distance > 3.6) return false;
+  wait(who: object, distance: number, dt = 0): boolean {
+    if (distance > 6.8) return false;
     if (!this.line.includes(who)) this.line.push(who);
-    const ahead = this.line.indexOf(who) + Number(!!this.crossing || !!this.arrived);
-    return ahead > 0 && distance <= ahead * 0.94;
+    this.remaining.set(who, distance);
+    const i = this.line.indexOf(who);
+    const ahead = i + Number(!!this.crossing || !!this.arrived);
+    // On release the first worker needs a few strides to reach the
+    // threshold. Keep the next one back until that gap really opens.
+    const previous = i ? this.remaining.get(this.line[i - 1])! : 0;
+    return ahead > 0 && distance <= Math.max(ahead * 0.94, previous + 0.76) + dt;
   }
 
   cancel(who: object): void {
+    this.remaining.delete(who);
     if (who === this.arrived) this.arrived = undefined;
     const spot = this.line.indexOf(who);
     if (spot !== -1) this.line.splice(spot, 1);

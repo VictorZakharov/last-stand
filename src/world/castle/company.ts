@@ -14,7 +14,7 @@ import { hourNow } from '../../game/clock';
 import { G } from '../../state';
 import type { Obstacle } from '../../types';
 import { clamp, damp, rand } from '../../util';
-import { groundHeight, onStorey, setAloft, standsAloft } from '../ground';
+import { groundHeight, onStorey, setAloft, standsAloft, upperFloor } from '../ground';
 import { lineClear } from '../navigation';
 import { keepApart } from '../rooms';
 import { wayTo } from '../walkPath';
@@ -24,6 +24,8 @@ import { falconHeld, FIST, Jess, offerReward } from './fist';
 import { folkSteps, type Body, type Doing } from './folk';
 import { waterLane, waterWait } from './freightTraffic';
 import { GalleryService } from './galleryService';
+import { GalleryTreads } from './galleryTreads';
+import { FOOT, LANDING as HALF_LANDING } from './sweepLine';
 import { ARCHERS_POST, postOf } from './outfit';
 import { brushReach, inspectBrush, padReach, toolReach, usingBrush } from './groom';
 import { HALL_STEP, type HallDoor } from './hallDoor';
@@ -98,6 +100,21 @@ const heroStands = new Vec3();
 /** the way from `from` to `to`, wrapped (rad) */
 const between = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
+/** Both jobs are on the west gallery. Use its sweep in both directions
+ * even when the grid estimates a shorter path across the musicians' rail. */
+function westWay(x: number, z: number, tx: number, tz: number, floor: number) {
+  const upper = upperFloor();
+  if (!upper || standsAloft() === !!floor) return wayTo(x, z, tx, tz, HERO_RADIUS, floor);
+  const flight = floor ? upper.stair : [...upper.stair].reverse();
+  const [ax, az] = flight[0], [bx, bz] = flight[flight.length - 1];
+  // Their shoulders fit between the west rail and the chimney. The
+  // armed hero's wider grid routed Nell around the far side of the hall.
+  const shoulders = 0.32;
+  const before = wayTo(x, z, ax, az, floor ? HERO_RADIUS : shoulders, floor ? 0 : upper.top);
+  const after = onStorey(!!floor, () => wayTo(bx, bz, tx, tz, floor ? shoulders : HERO_RADIUS, floor));
+  return { found: before.found && after.found, points: [...before.points, ...flight.slice(1), ...after.points] };
+}
+
 /** Whether everybody is posed at every step, however far off: `npm run castle -- motion` follows them all from one camera. */
 export const POSED = { always: false };
 
@@ -105,6 +122,10 @@ export const POSED = { always: false };
 class Walker {
   readonly sentry?: Sentry;
   private treads?: Treads;
+  private readonly great?: GalleryTreads;
+  private changingFloors = false;
+  private level: number;
+  above: boolean;
   private readonly watchOffset: number;
   private readonly poseOffset: number;
   private readonly spear = SPEAR.wrist.clone();
@@ -143,6 +164,9 @@ class Walker {
     private readonly second: boolean, private readonly tools: Node[], private readonly routine: Routine, private readonly bow: boolean,
     private readonly orders?: Orders, private readonly gallery?: GalleryService, private readonly tether?: Jess) {
     const [first] = round;
+    this.level = up;
+    this.above = up > 0;
+    if (up && built.storey && round.length > 1) this.great = new GalleryTreads(body.gait.legs.measureFeet());
     if (id === 'carrier') {
       this.prints = wetSteps(body, built.group);
       this.yoke = yokeTraffic(body.root, built.obstacles);
@@ -195,7 +219,13 @@ class Walker {
   }
 
   /** how high what they stand on is, or the ground at another spot (m) */
-  private high(x = this.at.x, z = this.at.z): number { return this.up || (this.built.floorAt?.(x, z) ?? 0); }
+  private high(x = this.at.x, z = this.at.z): number { return this.level || (this.built.floorAt?.(x, z) ?? 0); }
+
+  /** Snapshot the floor before either group of walkers advances. An actor
+   * changing floors during the first pass must not take a second step. */
+  chooseFloor(): void {
+    if (this.great) this.above = this.level >= HALF_LANDING + 0.5;
+  }
 
   /** A hand off duty leaves neither a talk target nor an invisible solid at their post. */
   private present(here: boolean): void {
@@ -218,7 +248,7 @@ class Walker {
   /** Walk off by the keep door or stairs. The Marshal's bed and the missing riders' beds stay empty. */
   private change(next: Duty): void {
     const first = this.shift === undefined, inside = !!this.built.storey;
-    const home = this.up ? [Math.sign(this.round[0].at[0]) * 4.9, -6.5] : inside ? HALL_STEP.at : KEEP_DOOR.stand;
+    const home = inside ? HALL_STEP.at : KEEP_DOOR.stand;
     this.built.hallDoor?.cancel(this.at);
     const rack = this.id === 'carrier' && !first && this.rest!.packed;
     const collecting = rack && next === 'work';
@@ -244,18 +274,21 @@ class Walker {
     if (this.round.length === 1 || first) {
       this.present(next !== 'sleep');
       if (this.round.length === 1 || next === 'work') return;
+      if (this.great) this.level = 0;
       this.at.x = x;
       this.at.z = z;
       this.facing = facing;
     } else {
       this.present(true);
+      this.changingFloors = !!this.great;
       const { x: ax, z: az } = this.at;
       const entering = !inside && !this.up && next === 'sleep';
       const leaving = !!this.passage && !inside;
       const [fx, fz] = STAIR_FOOT.at;
       const fromRack = rack && Math.hypot(ax - RACK.at[0], az - RACK.at[1]) < 0.01;
       const [sx, sz] = fromRack ? APPROACH.at : leaving ? [fx, fz] : [ax, az];
-      const route = wayTo(sx, sz, entering ? fx : x, entering ? fz : z, HERO_RADIUS, this.up);
+      const route = this.great ? westWay(sx, sz, x, z, next === 'work' ? this.up : 0)
+        : wayTo(sx, sz, entering ? fx : x, entering ? fz : z, HERO_RADIUS, this.up);
       if (route.found) {
         if (entering || leaving) this.treads ??= new Treads(this.body.gait.legs.measureFeet());
         if (leaving) this.detour.push(STAIR_FOOT);
@@ -298,20 +331,21 @@ class Walker {
       [at.x, at.z] = sentry.target.at;
       this.facing = 0;
     }
-    const hall = !this.up && this.round.length > 1 ? this.built.hallDoor : undefined;
-    const door = !this.up && this.round.length > 1 ? watch ?? hall : undefined;
+    const hall = this.round.length > 1 ? this.built.hallDoor : undefined;
+    const door = this.round.length > 1 ? watch ?? hall : undefined;
     const landing = hall ? HALL_STEP : LANDING;
     if (this.passage?.finished) {
       this.passage = undefined;
       if (this.shift === 'sleep') {
         watch?.stairs.clear(at);
+        this.changingFloors = false;
         this.present(false);
         // Route the next shift from the walkable side, never from inside a solid wall.
         [at.x, at.z] = landing.at;
       } else {
         watch?.stairs.descend(at);
         hall?.onLanding(at);
-        if (speaks) FOLK_THERE.add(this.id as CastleSpeaker);
+        if (speaks && !this.great) FOLK_THERE.add(this.id as CastleSpeaker);
       }
     }
     const hawking = this.tether && (this.routine.action === 'feed' || this.tether.occupied);
@@ -344,7 +378,7 @@ class Walker {
       rest.closing = true;
     }
     if (!leaving && (this.shift !== next || rest?.closing) && !talked && !this.passage && !handsFull
-        && !watch?.stairs.has(at)) {
+        && !this.changingFloors && !watch?.stairs.has(at)) {
       if (door && this.asleep) {
         if (Math.hypot(heroAt.x - landing.at[0], heroAt.z - landing.at[1]) < HERO.stops) return;
         this.passage = door.admit(landing, true);
@@ -377,7 +411,9 @@ class Walker {
       this.unposed = 0;
     }
     const clearDoor = hall && at.z > 10 && Math.abs(at.x) < 1.2;
-    const waits = speaks && (talked || (!this.passage && this.shift !== 'sleep' && !clearDoor && near < HERO.waits));
+    const travelling = this.changingFloors;
+    const yielding = this.great && hall?.west(at, travelling || !!this.gallery);
+    const waits = speaks && (talked || (!travelling && !this.passage && this.shift !== 'sleep' && !clearDoor && near < HERO.waits));
     if (sentry?.route) {
       for (const at of sentry.route) this.detour.push({ at, facing: 0, deed: 'stand', secs: 0 });
       sentry.route = undefined;
@@ -391,10 +427,10 @@ class Walker {
       const dx = stop.at[0] - at.x, dz = stop.at[1] - at.z;
       const left = Math.hypot(dx, dz);
       const way = Math.atan2(dx, dz);
-      const queued = !this.passage && (hall && this.shift === 'sleep' && stop.secs === Infinity && hall.wait(at, left)
+      const queued = !this.passage && (hall && this.shift === 'sleep' && stop.secs === Infinity && hall.wait(at, left, dt)
         || watch && (stop === STAIR_FOOT || this.shift === 'sleep' && stop.secs === Infinity)
           && watch.stairs.wait(at, stop === STAIR_FOOT, watch.changing, dt));
-      const blocked = queued || this.blocked(way) || this.yoke?.blocked(heroAt, way);
+      const blocked = yielding || queued || this.blocked(way) || this.yoke?.blocked(heroAt, way);
       if (left < 1e-4) {
         if (this.passage) {
           this.passage.arrived = true;
@@ -416,6 +452,7 @@ class Walker {
         }
         else {
           this.walking = false;
+          this.changingFloors = false;
           this.speed = 0;
           at.x = stop.at[0];
           at.z = stop.at[1];
@@ -426,6 +463,7 @@ class Walker {
         // checks still need the direction of travel, even when it is behind his shoulders.
         const backing = stop === this.detour[0] && this.detour[0].backwards;
         face = backing ? stop.facing : way;
+        if (travelling && this.great) face = this.great.bearing(at.x, at.z, face);
         // In the narrow stacks start turning the shoulders and hips a step
         // before the corner. Leave the route past the desk unchanged.
         if (this.register && !this.passage && !stop.secs && this.shift === 'work' && left < 0.46) {
@@ -439,8 +477,9 @@ class Walker {
         const steps = crossing && at.z > FRONT.edge - 0.64 && at.z < FRONT_FOOT + 0.58;
         // Maintain a walking pace through intermediate corners. Slow down
         // for a turn onto the stair, without coming to a stop on the paving.
-        const approach = this.treads && !sentry && !stop.secs ? 0.46 : 0.12;
-        const pace = backing ? 0.62 : steps && sentry ? 0.74 : PACE.walk;
+        const approach = (this.treads || this.great) && !sentry && !stop.secs ? 0.46 : 0.12;
+        const nearStair = travelling && at.z < FOOT + 1.1;
+        const pace = backing ? 0.62 : nearStair ? 0.72 : steps && sentry ? 0.74 : PACE.walk;
         if (turned && !waits && !blocked) wanted = Math.min(pace, approach + left * 2.2);
         else if (waits) face = Math.atan2(heroAt.x - at.x, heroAt.z - at.z);
       }
@@ -490,6 +529,18 @@ class Walker {
     }
     // Carry the hips along the pitch of the stair. The shared leg solver
     // plants each boot on a tread while the body travels between them.
+    const great = travelling && at.z <= FOOT + 1.42 && at.x >= -5.9 ? this.great : undefined;
+    if (this.great) {
+      if (great) this.level = great.height(at.x, at.z);
+      // The stair stays visible when the gallery is cut away. Only bodies
+      // actually on the upper deck belong to its visibility group.
+      const parent = this.level === this.up ? this.built.storey! : this.built.group;
+      if (body.root.parent !== parent) parent.add(body.root);
+      if (speaks) {
+        if (this.level === this.up && !great && this.shift === 'work') FOLK_THERE.add(this.id as CastleSpeaker);
+        else FOLK_THERE.delete(this.id as CastleSpeaker);
+      }
+    }
     const y = crossing && at.z > FRONT.edge - 0.6 && at.z < FRONT_FOOT + 0.6
       ? clamp(KEEP_FLOOR - STEP.rise * ((at.z - FRONT.edge) / FRONT.going + 0.5), COURT, KEEP_FLOOR)
       : this.high();
@@ -610,7 +661,7 @@ class Walker {
     if (this.bread && routine.action === 'season') this.kettle?.season(body, routine.u, doing);
     // The last turn onto the landing can outlast the crossing phase.
     doing.stair = crossing || (sentry && (at.z < FRONT.edge - 0.56 || at.z > FRONT_FOOT + 0.62))
-      ? this.treads : undefined;
+      ? this.treads : great;
     body.pose(dt, t + this.up, doing, true);
     this.prints?.(dt, routine.action === 'lift');
     // These jobs already pose both hands in their grip solver every work frame.
@@ -648,7 +699,7 @@ class Walker {
 
   /** Hide the part of the crossing outside the hall with the wall around it. */
   showVestibule(shown: boolean): void {
-    if (!this.up && this.passage) this.body.root.visible = shown || this.at.z < 12;
+    if (this.passage) this.body.root.visible = shown || this.at.z < 12;
   }
 
   /** the horse whose stall he's at */
@@ -841,12 +892,13 @@ export class Company {
         this.built.swing?.(this.watch.open);
       }
       for (const walker of this.walkers) {
-        if ((walker.up > 0) === up) walker.update(dt, t, watched, hour, this.watch);
+        if (walker.above === up) walker.update(dt, t, watched, hour, this.watch);
       }
     };
     // The keep stacks two sets of walking routes at different heights. A temporary
     // onStorey lookup doesn't update the floor cached by the engine's leg solver.
     if (this.built.storey) {
+      for (const walker of this.walkers) walker.chooseFloor();
       try {
         setAloft(!above);
         floor(!above);
