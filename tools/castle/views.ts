@@ -208,6 +208,7 @@ export const VIEWS: Record<string, View> = {
   well: at(PLACES.well, [3.4, 2.4, 3.4]),
   wetsteps: { from: [-21.84, 3.47, -8.11], to: [-23.41, 1.37, -10.01], fov: 49 },
   weighing: { from: [-20.93, 2.95, -32.02], to: [-21.66, 2.36, -33.1], fov: 46 },
+  weighpan: { from: [-20.46, 2.62, -33.48], to: [-19.85, 2.02, -33.03], fov: 40 },
   west: seen([-4, 14], [-24, 8], 3.6, 1.6, 62),
   yard: seen([5.4, 19], [-6, 0], 2.4, 5, 70),
 };

@@ -32,6 +32,9 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   Check the scale's two sliding grips together. The old far stop took the hand 13 cm off the receipt slide.
   `loadrun` follows the parcel. Use `--clock --hour 10` to get both a split sack and refused oil.
   The men start with the chest at second 57, the other loads follow at one minute intervals.
+  `delivery 60hz cellar` follows the actual cellar and kitchen porters. Check `binrun` from
+  second 100 and `kitchenrun` from 466. Sample both sides of the shutter and the tray beneath
+  the cargo. Read both palms against the actual handles throughout each lift.
 - `drill.ts` runs both practice fighters alone through two rounds. `workshop drill` checks wrist bend, rate of roll, hilt contact and blade clearance. Use `workshop 24hz drill` and `workshop 60hz drill` on either side of the studio rate.
 - `freight.ts` reads the vertices of the two actual tug loops and checks against the shafts as they change
   angle. A reading at the bone alone missed 28 mm on the return turn. Also check the lead, strap keeper,
@@ -89,7 +92,7 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   Follow all six speakers as well. On the large ward a worker outside the path grid jumped to supper before
   the door test even began. Check the garden route crosses the postern and the bodies move at walking speed.
   The first garden search includes a cold grid. Compare the shift ticks separately.
-- `pails.ts` samples the rings of the drawn jets. Compare the first ring with the spout or lip while it flows, then follow the tail in free fall. The old test saw two streams even when both landed on bare ground. Run `workshop carrier` and the full ward `motion`.
+- `pails.ts` samples the rings of the drawn jets. Compare the first ring with the spout or lip while it flows, then follow the tail in free fall. The old test saw two streams even when both landed on bare ground. Run `workshop carrier` and the full ward `motion`. In `wetsteps` compare each new pair of marks with the ball and heel, then wait for the apron to dry.
   Check the return with empty buckets too. A clear route for the feet still let the inside pail swing through the stone.
 - `quill.ts` checks newly exposed edges against the live nib at both desks, including the dry return, retention after writing and the moving sheet. Initialise from the current draw range because the keep pre-roll ends partway through a word. `returns@2 returns@10` and `--keep riders@1.3 riders@6.4` read over the writers’ shoulders.
 - `rounds.ts` checks each keep work route against the circles on its own floor, including the way home.

@@ -377,6 +377,16 @@ function portrayed(body: Node, face: boolean, round: number): View {
  *  and a field of view, joined by commas */
 function viewOf(name: string): View {
   const views = PLACE_VIEWS;
+  if (PLACE === 'cellars' && name === 'binrun') {
+    const { time } = roundAt(hourNow());
+    const { x, z } = room.group.getObjectByName('provision chest')!.position;
+    const carried = easeIn(z, -2.32, 1.29) * easeIn(time, 102, 104);
+    const follow = easeIn(time, 99, 104) * easeIn(time, 460, 457);
+    return {
+      from: [-12.6 + 1.45 * carried, 2.83, 1.38 + 0.73 * carried],
+      to: [-13.8 + (x + 13.8) * follow, 0.99, -2.32 + (z + 2.32) * follow], fov: 55,
+    };
+  }
   if (!INSIDE && name === 'loadrun') {
     const { time } = roundAt(hourNow());
     const { x, z } = room.group.getObjectByName('provision ' + loadAt(time))!.position;

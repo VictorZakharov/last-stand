@@ -207,6 +207,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   is the moving frame until pickup. The irons rise under the skids only after the chest lifts. The men
   turn past the last kitchen tread and clear the keep's plinth, which projects 45 cm beyond the wall.
   The hoist closes after both men let go. Check `freight`, `porters` and `delivery` at 30 and 60 Hz.
+  Use `supplyRound` for the yard, cellar, kitchen and water crossing. A delayed gate affects all four.
+  Only the yard samples the obstruction. Check `delivery 60hz cellar` for both indoor transfers.
 - `dress.ts`, `tailoring.ts`, `limbwear.ts`, `headwear.ts`, `looks.ts`: one skinned mesh a material a body. Who wears what is
   data in `looks.ts`. The archers go light (`Look.light`: a quilted jack, leather bracers, a coif), plate is the gates' and the
   walls' (from the owner: "archers on towers are unlikely to wear heavy body armor, logically").

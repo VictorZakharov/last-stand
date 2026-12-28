@@ -14,9 +14,14 @@ npm run castle -- --cellars top vault well gaoler    # its cellars
 npm run castle -- rooftop roofturret roofbeacon      # its roof, walked on
 npm run castle -- motion                             # measure the tools, shield contacts and full patrols
 npm run castle -- delivery 30hz                      # cart, receiving crew, clerks and cellar hoist
+npm run castle -- delivery 60hz cellar               # both lifts, shelf handoffs and the walk past the racks
 npm run castle -- freight 60hz                       # leather, hooves, cart, rollers and the water crossing
 npm run castle -- porters 60hz                       # both sets of grips, lid, wheels, stair, gate, feet and elbows
+npm run castle -- porters 30hz tailoring             # hem clearance on the walking cast
 npm run castle -- loadrun --at 56 --film 28 --hour 10 --clock --hero 0,13 # the two-person lift
+npm run castle -- --cellars binrun --hour 10 --clock --at 100 --film 20 # chest to cellar
+npm run castle -- --keep kitchenrun --clock --hour 10.129166667 --at 1 --film 19 # same chest to pantry
+npm run castle -- workshop 30hz kitchen              # dough, cuffs, palm beside face and stew
 npm run castle -- workshop 30hz closing              # put away the hot tools and shears, recover them at dawn
 npm run castle -- armour                             # Bram alone through the three passes, fittings and walk
 npm run castle -- chancery                           # Isolde at her desk, interrupted at four different tasks
@@ -116,4 +121,6 @@ npm run castle -- 0,2.6,11,0,1.9,-8,58               # from a point, to a point,
   stay planted while the horses breathe.
 - `serve` finds the maps made and reads again only what changed, so a picture is seconds. It keeps the tool's own Node
   code (`castle.mjs`, `runs.mjs`, `serve.mjs`) as it started: `stop` it and serve again after changing those.
+  Shared runs print the active job and the number ahead every 15 seconds. A queued command starts
+  timing its own work only when it gets the browser.
 - It ends with the counts: triangles by what they're of, meshes, lights (ten, two of them casting) and obstacles.

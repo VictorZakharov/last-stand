@@ -3,6 +3,8 @@
 // own spends most of a minute coming up on a busy machine.
 import { createServer as createHttp } from 'node:http';
 import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { Readable } from 'node:stream';
 import { createServer } from 'vite';
 import { launchBrowser, takeKeptContext } from '../lab/node/browser.mjs';
 import { OUT, ROOT, runOnce } from './runs.mjs';
@@ -38,6 +40,7 @@ async function bodyOf(request) {
 export async function serve(readArguments) {
   const up = await broughtUp(true);
   let last = Promise.resolve();
+  const queue = [];
   const asks = createHttp(async (request, response) => {
     if (request.url === '/stop') {
       response.end('stopping');
@@ -48,7 +51,17 @@ export async function serve(readArguments) {
     }
     const words = JSON.parse(await bodyOf(request));
     const say = (line) => response.write(`${line}\n`);
+    const job = { view: words[0] || 'ward', start: 0 };
+    queue.push(job);
+    const status = () => {
+      const first = queue[0];
+      const seconds = Math.floor((Date.now() - first.start) / 1000);
+      say(`castle: ${first.view} running ${seconds}s, ${queue.indexOf(job)} ahead`);
+    };
+    if (queue.length > 1) status();
+    const report = setInterval(status, 15000);
     last = last.then(async () => {
+      job.start = Date.now();
       let clean = false;
       try {
         clean = await runOnce({ asked: readArguments(words), ...up, say });
@@ -56,6 +69,8 @@ export async function serve(readArguments) {
         say(error.message);
         for (const page of up.context.pages()) await page.close();
       }
+      clearInterval(report);
+      queue.shift();
       response.end(`${clean ? 'CLEAN' : 'FAULTY'}`);
     });
   });
@@ -68,9 +83,12 @@ export async function forwarded(words, say) {
   const asked = { method: 'POST', body: JSON.stringify(words) };
   const answer = await fetch(`http://127.0.0.1:${ASK_PORT}/run`, asked).catch(() => null);
   if (!answer) return null;
-  const lines = (await answer.text()).split('\n');
-  const verdict = lines.pop();
-  for (const line of lines) say(line);
+  const lines = createInterface({ input: Readable.fromWeb(answer.body), crlfDelay: Infinity });
+  let verdict;
+  for await (const line of lines) {
+    if (line === 'CLEAN' || line === 'FAULTY') verdict = line;
+    else say(line);
+  }
   return verdict === 'CLEAN';
 }
 
