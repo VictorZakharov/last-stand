@@ -73,12 +73,15 @@ function cupboard(parent: Node, mats: CastleMats, obstacles: Obstacle[], west: b
       board(runner, 0.548, 0.016, 0.054, 0, -0.11 + i * 0.016, s * 0.447, i % 2 ? mats.iron : mats.cast);
     }
     if (!west) {
-      board(cradle, 0.066, 0.61, 0.064, 0, -0.72, s * 0.45, mats.timber);
+      const foot = 0.088 - LIFT.top;
+      board(cradle, 0.066, -0.11 - foot, 0.064, 0, foot, s * 0.45, mats.timber);
       continue;
     }
     pole(node, V(-0.308, 1.386, s * 0.486), V(0.308, 1.386, s * 0.486), 0.028, mats.timber);
     for (const side of [-1, 1]) {
-      board(cradle, 0.028, 0.048, 0.078, side * 0.23, -0.11, s * 0.475, mats.iron);
+      // Step out at the fixed runner, then rise clear of both sliding rails.
+      board(cradle, 0.028, 0.016, 0.066, side * 0.23, -0.11, s * 0.472, mats.iron);
+      board(cradle, 0.028, 0.034, 0.028, side * 0.23, -0.094, s * 0.492, mats.iron);
       const cord = add(node, cylinder(0.009, 0.009, 1, 6), mats.sack, side * 0.23, 1, s * 0.492);
       cord.name = 'kitchen lift line';
       keepApart(cord);
@@ -104,7 +107,7 @@ function cupboard(parent: Node, mats: CastleMats, obstacles: Obstacle[], west: b
     point.x = x + (reach - x) * extension;
     stop(point, extension > 0.2);
   }
-  return { step, tray, shutter, lines };
+  return { step, tray, shutter, lines, runners };
 }
 
 /** Hand the whole unbroken load from the raised tray into the pantry. */

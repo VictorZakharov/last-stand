@@ -151,29 +151,34 @@ export function receiving(parent: Node, mats: CastleMats) {
   catches.name = 'spill bowl';
   for (const s of [-1, 1]) {
     board(side, 0.11, 2.62, 0.13, 0.545 * s, 0, -0.5, mats.beams);
-    board(shutter, 0.046, 1.55, 1.01, 0.56 * s, 0, 0.034, mats.darkWood);
+    // Stop the sliding wings ahead of the fixed posts. Keep their bands
+    // behind the front slats so only the flat heads pass the sill.
+    board(shutter, 0.046, 1.55, 0.968, 0.56 * s, 0, 0.069, mats.darkWood);
     for (const h of [0.08, 0.78, 1.47]) {
-      board(shutter, 0.055, 0.058, 1.05, 0.56 * s, h, 0.034, mats.iron);
+      board(shutter, 0.055, 0.058, 0.982, 0.56 * s, h, 0.066, mats.iron);
       if (s > 0) board(side, 1.18, 0.064, 0.057, 0, h, -0.532, mats.iron);
     }
     board(side, 0.075, 0.14, 1.15, 0.55 * s, 2.46, 0, mats.beams);
-    board(shutter, 0.063, 1.46, 0.023, 0.43 * s, 0.065, 0.569, mats.iron);
-    for (let k = 0; k < 8; k++) stud(shutter, s * 0.43, k * 0.2 + 0.091, 0.585, 0.009, mats.copper);
-    board(platform, 0.055, 0.081, 0.95, 0.34 * s, -0.133, 0, mats.beams);
-    pole(winch, V(0.385 * s, 0, 0), V(0.51 * s, 0, 0), 0.123, mats.timber, 16);
+    board(shutter, 0.063, 1.46, 0.009, 0.43 * s, 0.065, 0.565, mats.iron);
+    for (let k = 0; k < 8; k++) stud(shutter, s * 0.43, k * 0.2 + 0.091, 0.569, 0.006, mats.copper);
+    board(platform, 0.055, 0.081, 0.95, 0.34 * s, -0.133, 0.017, mats.beams);
+    // Leave a smooth winding surface between the cheeks and keep the
+    // drum clear of the posts. Only the through axle enters the bearings.
+    pole(winch, V(0.385 * s, 0, 0), V(0.475 * s, 0, 0), 0.123, mats.timber, 24);
     for (let k = 0; k < 4; k++) {
-      board(winch, 0.14, 0.026, 0.26, 0.45 * s, -0.013, 0, mats.iron).rotation.x = k * Math.PI / 4;
+      board(winch, 0.014, 0.026, 0.26, 0.476 * s, -0.013, 0, mats.iron).rotation.x = k * Math.PI / 4;
     }
   }
-  board(side, 1.18, 2.36, 0.046, 0, 0, -0.49, mats.darkWood);
+  board(side, 1.18, 2.265, 0.046, 0, 0, -0.49, mats.darkWood);
   board(side, 1.21, 0.091, 1.16, 0, 2.59, 0, mats.planks);
-  board(side, 1.17, 0.26, 0.04, 0, 0, 0.57, mats.beams);
+  board(side, 1.17, 0.26, 0.015, 0, 0, 0.585, mats.iron);
   pole(winch, V(-0.655, 0, 0), V(0.655, 0, 0), 0.058, mats.iron, 12);
   for (let k = 0; k < 8; k++) {
     board(platform, 0.12, 0.055, 0.98, (k - 3.5) * 0.12, -0.055, 0.04, mats.planks);
-    board(shutter, 1.13, 0.19, 0.046, 0, 0.195 * k, 0.54, mats.planks);
+    // Even the widest rolling hoop projects to z=0.54 when seated.
+    board(shutter, 1.13, 0.19, 0.014, 0, 0.195 * k, 0.555, mats.planks);
   }
-  const ropes = [-1, 1].map(s => drum(base, 0.014, 0.014, 1, s * 0.451, 0, -0.317, mats.sack));
+  const ropes = [-1, 1].map(s => drum(base, 0.014, 0.014, 1, s * 0.451, 0, -0.304, mats.sack));
   // The cellar sends up a shallow metal bowl with the empty grain tray.
   vessel(catches, [[0, 0], [0.064, 0], [0.091, 0.073], [0.087, 0.078], [0.057, 0.014], [0, 0.014]],
     0, 0, 0, mats.pewter, 16);
@@ -201,7 +206,7 @@ export function receiving(parent: Node, mats: CastleMats) {
       rope.scale.y = 2.41 - platform.position.y;
       rope.position.y = 2.41 - rope.scale.y / 2;
     }
-    winch.rotation.x = stroke * 2.88 / 0.123;
+    winch.rotation.x = (BAY.floor - platform.position.y) / 0.123;
     catches.visible = action.load === 'chest' && u >= 47 || action.load === 'sack' && u < 47;
     catches.position.x = job.panX;
     grain.visible = caught > 0;
@@ -211,5 +216,5 @@ export function receiving(parent: Node, mats: CastleMats) {
     grain.scale.set(spread, caught, spread);
     grain.position.y = 0.014 + 0.023 * caught;
   };
-  return { base, move, platform, shutter, handle };
+  return { base, move, platform, shutter, handle, winch, ropes, side };
 }

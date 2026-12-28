@@ -16,6 +16,7 @@ import { setRelief } from '../../src/world/ground';
 import { pausedGate } from './pausedGate';
 import { bodyProbes } from './porterObstacles';
 import { receivingClearance } from './receivingClearance';
+import { receivingHoist } from './receivingHoist';
 
 /** Take a short delivery and a sound one past the same clerk and scales. */
 export async function deliveryCheck(hz: number) {
@@ -54,6 +55,7 @@ export async function deliveryCheck(hz: number) {
   const stream = bearers.cargo.sack.getObjectByName('spilling grain') as InstancedMesh;
   const people = bearers.crew.map(bodyProbes);
   const gateRoom = receivingClearance(group, bearers.crew);
+  const cage = receivingHoist(hoist);
   let stand = Infinity, closest = '';
   const drop = new Mat4();
   let spills = 0, spilled = 0, changed = 0, error = 0;
@@ -133,6 +135,7 @@ export async function deliveryCheck(hz: number) {
         }
         if (cracked.visible !== (index === 8) || cracked.visible === intact.visible) lost++;
         const { action, rejected, phase, down, gate, catchGrip } = unloading(index, t);
+        if (u === (rejected ? 28 : 34)) cage.sample(node, load, rejected);
         if (load === 'sack' && u > 21 && u < 36) {
           const moved = Math.abs(dish.position.x - priorX);
           motion += moved;
@@ -245,6 +248,7 @@ export async function deliveryCheck(hz: number) {
   pausedGate(group, bearers, step, hz, measured, faults);
   step(dt, 10, -1);
   gateRoom.report(measured, faults);
+  cage.report(measured, faults);
   measured.push(`Scale desk clearance ${stand.toFixed(4)} m ${closest}`);
   if (!(stand >= 0 && Number.isFinite(stand))) faults.push('Bearer clipped the scale desk');
   measured.push(`Receiving bar ${raised} clear, ${shut} closed, ${collisions} mismatches`);

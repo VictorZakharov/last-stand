@@ -13,6 +13,7 @@ import type { Body } from '../../src/world/castle/folk';
 import { castleMats } from '../../src/world/castle/mats';
 import type { Portage, Porters } from '../../src/world/castle/porter';
 import { setRelief } from '../../src/world/ground';
+import { drawerCords, palletBearings, pantryBearings, parcelSeat } from './cellarDeliveryBearings';
 import { shiftCheck } from './indoorShift';
 import { shutterCheck } from './shutters';
 import { transitions } from './transitions';
@@ -179,6 +180,8 @@ export async function cellarDeliveryCheck(hz = 30) {
   const stops: Obstacle[] = [];
   const room = await open(larderRun(new Node(), mats, stops));
   const pallet = room.station.getObjectByName('larder pallet')!;
+  const tracks = palletBearings(room.station, pallet);
+  const seats = parcelSeat();
   const shutter = shutterCheck('cellar', room.station, room.station.getObjectByName('stores shutter')!,
     pallet, RAIL.from, RAIL.z);
   const cellar = observe(room.team, stops, hz);
@@ -205,6 +208,7 @@ export async function cellarDeliveryCheck(hz = 30) {
       G.time = t + i / hz;
       const run = room.step(i === -5 * hz ? 0 : 1 / hz, index, G.time);
       shutter.sample(run && room.team.cargo[run.load]);
+      if (run?.load === 'chest' && run.u <= 6 && i % 3 === 0) tracks.sample();
       if (!run) {
         cellar.stride();
         continue;
@@ -220,6 +224,11 @@ export async function cellarDeliveryCheck(hz = 30) {
       }
       if (run.u < 4) pallet.getWorldPosition(deck);
       else deck.set(rack.x, RAIL.high, rack.z);
+      if (i % (hz / 5) === 0 && (run.u <= 1 || run.u >= 8)) {
+        const item = room.team.cargo[run.load];
+        if (run.u <= 1) seats.sample('trolley', run.load, item, pallet);
+        else seats.sample('rack', run.load, item, room.station);
+      }
       cellar.sample(carryInside(run), deck);
     }
   }
@@ -241,6 +250,7 @@ export async function cellarDeliveryCheck(hz = 30) {
   measured.push('Racks ' + counted + ' readings, ' + wrong + ' wrong');
   if (!counted || wrong) faults.push('Tally changed away from rack');
   cellar.report('Cellar', 60, measured, faults);
+  tracks.report(measured, faults);
   shutter.report(measured, faults);
   const walls: Obstacle[] = [];
   const upper = await open(kitchenLift(new Node(), mats, walls));
@@ -252,6 +262,8 @@ export async function cellarDeliveryCheck(hz = 30) {
   measured.push(`Sacking ${tears} torn, ${intact} intact`);
   if (tears !== 4 || intact !== 2) faults.push('Sack changed on transfer');
   upper.step(0, ISSUE + 14, 0);
+  pantryBearings(upper.lift.runners, upper.pantry.runners, measured, faults);
+  const cords = [upper.lift, upper.pantry].map(shelf => drawerCords(shelf.runners));
   const kitchen = observe(upper.team, walls, hz, true);
   const lift = shutterCheck('lift', upper.lift.shutter.parent!.parent!, upper.lift.shutter,
     upper.lift.tray, LIFT.x, LIFT.z);
@@ -260,16 +272,22 @@ export async function cellarDeliveryCheck(hz = 30) {
   for (let i = 15 * hz; i <= 96 * hz; i++) {
     G.time = ISSUE + i / hz;
     const { active, t, job } = upper.step(1 / hz, G.time, 0);
+    if (active && job.load === 'chest' && i % 3 === 0) for (const line of cords) line.sample();
     lift.sample(upper.team.cargo[job.load]);
     pantry.sample(upper.team.cargo[job.load]);
     const cupboard = t < 5 ? upper.lift : upper.pantry;
     cupboard.tray.getWorldPosition(deck);
+    if (active && t < 13 && !job.lift && i % (hz / 5) === 0)
+      seats.sample(t < 5 ? 'lift' : 'pantry', job.load, upper.team.cargo[job.load], cupboard.tray);
     kitchen.sample(job, deck, active && t < 13);
     if (active && t >= 13 && upper.pantry.shutter.position.y > 0.72) faults.push('open pantry');
   }
   kitchen.report('Kitchen', 24, measured, faults);
   lift.report(measured, faults);
   pantry.report(measured, faults);
+  cords[0].report('Lift', measured, faults);
+  cords[1].report('Pantry', measured, faults);
+  seats.report(measured, faults);
   shiftCheck(room.team, stops, false, hz, (dt, t, leaving) => {
     if (leaving) room.step(dt, 24, t, t, t);
     else room.step(dt, 0, t, -1, t);

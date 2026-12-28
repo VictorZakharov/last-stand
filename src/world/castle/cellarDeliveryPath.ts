@@ -25,8 +25,8 @@ export function walk(t: number, from: number, to: number): number {
   return u < 0.5 ? s / (1 - ramp) : 1 - s / (1 - ramp);
 }
 
-/** A small counterweighted turntable at the right-angle bend carries the
- * pallet sideways. Its orientation stays fixed, its wheels change tracks. */
+/** The pallet slides broadside off the iron bed at the right-angle bend.
+ * Its skids stay square while the direction of travel changes. */
 export function palletAt(u: number) {
   const t = u < 1 ? u : 2.04 - u;
   const along = walk(t, -3.49, -1.46), across = walk(t, -1.42, 0);

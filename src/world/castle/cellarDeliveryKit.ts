@@ -48,8 +48,8 @@ export function hatch(parent: Node, m: CastleMats, x: number, z: number, high: n
   return door;
 }
 
-/** A sliding pallet on two paths of the same height. The transverse
- * carrier under the pallet is captive in the T slot of the fixed table. */
+/** Two flat skids slide along the first pair of rails. The iron bed at
+ * the corner carries both until their ends engage the transverse rails. */
 export function channel(parent: Node, m: CastleMats, obstacles: Obstacle[]) {
   const { from, x, z, high, stop } = RAIL;
   const door = hatch(parent, m, from, z, high);
@@ -57,16 +57,21 @@ export function channel(parent: Node, m: CastleMats, obstacles: Obstacle[]) {
   table.name = 'larder transfer';
   const right = stop - z;
   const surface = high - 0.067;
-  board(table, 1.99, 0.092, 0.54, -0.488, surface - 0.102, 0, m.timber);
+  const skid = 0.116, corner = 0.447, lip = 0.151;
+  const back = from - x - 0.44;
+  board(table, 0.507 - back, 0.092, 0.54, (back + 0.507) / 2, surface - 0.102, 0, m.timber);
+  board(table, 2 * corner, 0.01, 2 * lip, 0, surface - 0.01, 0, m.iron, { ease: 0.001 });
   // Recess the end a hand's breadth for bent knees. The moving load
   // overhangs only the pickup edge, with both runners still on the rails.
   board(table, 1.02, 0.092, right - 0.12, 0, surface - 0.102, right / 2 + 0.208, m.timber);
   for (const s of [-1, 1]) {
+    board(table, 0.082, surface - 0.096, 0.082, back + 0.11, 0, s * 0.19, m.timber);
     for (const front of [-0.19, right + 0.09]) {
       board(table, 0.082, surface - 0.096, 0.082, s * 0.416, 0, front, m.timber);
     }
-    board(table, 2.42, 0.013, 0.037, -0.714, surface - 0.01, s * 0.104, m.iron);
-    board(table, 0.037, 0.013, right - 0.076, s * 0.408, surface - 0.01, right / 2 + 0.17, m.iron);
+    board(table, -corner - back, 0.01, 0.037, (back - corner) / 2, surface - 0.01, s * skid, m.iron, { ease: 0.001 });
+    const end = right + 0.138;
+    board(table, 0.037, 0.01, end - lip, s * 0.397, surface - 0.01, (end + lip) / 2, m.iron, { ease: 0.001 });
   }
   for (const [a, b, r] of [[from, z, 0.49], [from + 0.68, z, 0.35],
     [x - 0.25, z, 0.355], [x + 0.25, z, 0.355], [x - 0.25, stop, 0.305], [x + 0.25, stop, 0.305]]) {
@@ -74,10 +79,12 @@ export function channel(parent: Node, m: CastleMats, obstacles: Obstacle[]) {
   }
   const sled = framed(parent, from, high, z);
   sled.name = 'larder pallet';
-  for (let k = 0; k < 4; k++) board(sled, 0.9, 0.057, 0.121, 0, -0.057, (k - 1.5) * 0.124, m.planks);
+  // A full board beneath the axle. With an even number the hoops
+  // straddled two bevels, suspended above the gap between the planks.
+  for (let k = -2; k <= 2; k++) board(sled, 0.9, 0.057, 0.096, 0, -0.057, k * 0.099, m.planks, { ease: 0.002 });
   for (const s of [-1, 1]) {
     board(sled, 0.024, 0.066, 0.49, s * 0.434, -0.062, 0, m.iron);
-    board(sled, 0.83, 0.012, 0.053, 0, -0.067, s * 0.184, m.cast);
+    board(sled, 0.83, 0.012, 0.053, 0, -0.067, s * skid, m.cast);
   }
   moving(sled);
   return (t: number) => {

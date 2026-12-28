@@ -1,5 +1,5 @@
-// A take-up drum shared by the two drawer cords. Its smaller spool raises
-// the return weight as the shelf slides out, then draws the runners home.
+// The cradle carries the two drawer cords. A separate, smaller spool
+// raises the return weight as the shelf slides out.
 import { Node, Vec3 } from '../../engine/api/index.ts';
 import { cylinder, torus } from '../../engine/api/shapes/index.ts';
 import { keepApart, mergeRoom } from '../rooms';
@@ -24,7 +24,7 @@ export function tackle(node: Node, tray: Node, mats: CastleMats) {
     part.rotation.x = Math.PI * i / 4;
     board(part, 0.021, 0.016, radius * 2, 0, -0.008, 0, mats.timber);
   }
-  pole(wheel, V(-0.042, 0, 0), V(0.068, 0, 0), drum, mats.iron);
+  pole(wheel, V(-0.042, 0, 0), V(0.068, 0, 0), drum - 0.005, mats.iron, 16);
   for (const x of [0.025, 0.068]) {
     pole(wheel, V(x, 0, 0), V(x + 0.007, 0, 0), 0.039, mats.copper);
   }
@@ -32,14 +32,25 @@ export function tackle(node: Node, tray: Node, mats: CastleMats) {
   for (const y of [-0.01, -0.083]) pole(weight, V(0, y, 0), V(0, y - 0.009, 0), 0.04, mats.copper);
   const rope = add(node, cylinder(0.006, 0.006, 1, 6), mats.sack, 0.533, 0, -drum);
   keepApart(rope);
+  // Keep the inner ends on a spindle spanning the two fixed runners.
+  // It travels vertically with the cradle. Ending the cords at the
+  // outer sheaves left both cleats disconnected on the way up.
+  const cradle = tray.parent!, feed = -0.21;
+  pole(cradle, V(feed, -0.105, -0.44), V(feed, -0.105, 0.44), 0.009, mats.timber, 12);
   const pulls = [-1, 1].map(s => {
     const z = s * 0.31;
-    // Step down the bracket behind the sheave for the passing shutter lip.
+    // The passing shutter lip clears the low bracket. The axle stands
+    // between two cheeks with room for the guide to turn on it.
     board(node, 0.158, 0.029, 0.054, 0.478, 0.645, z, mats.iron);
-    board(node, 0.074, 0.036, 0.054, 0.52, 0.674, z, mats.iron);
-    pole(node, V(0.531, 0.702, z - 0.021), V(0.531, 0.702, z + 0.021), 0.03, mats.beams);
+    for (const e of [-1, 1]) {
+      board(node, 0.074, 0.036, 0.007, 0.52, 0.674, z + 0.025 * e, mats.iron);
+      pole(cradle, V(feed, -0.105, z + 0.018 * e), V(feed, -0.105, z + 0.024 * e), 0.013, mats.copper);
+    }
+    pole(node, V(0.531, 0.702, z - 0.032), V(0.531, 0.702, z + 0.032), 0.006, mats.copper);
+    pole(node, V(0.531, 0.702, z - 0.019), V(0.531, 0.702, z + 0.019), 0.028, mats.beams, 16);
     board(tray, 0.035, 0.048, 0.046, 0.218, -0.094, z, mats.iron);
-    const line = add(node, cylinder(0.006, 0.006, 1, 6).rotateZ(Math.PI / 2), mats.sack, 0, 0.736, z);
+    const line = add(cradle, cylinder(0.006, 0.006, 1, 8).rotateZ(Math.PI / 2), mats.sack, 0, -0.09, z);
+    line.name = 'shelf draw cord';
     keepApart(line);
     return line;
   });
@@ -52,11 +63,10 @@ export function tackle(node: Node, tray: Node, mats: CastleMats) {
     weight.position.y = 0.132 + wheel.rotation.x * drum;
     rope.scale.y = high - weight.position.y + 0.01;
     rope.position.y = high - rope.scale.y / 2;
-    const reach = extension + 0.218 - 0.531;
+    const reach = extension + 0.218 - feed;
     for (const line of pulls) {
-      line.visible = reach > 0;
-      line.position.x = 0.531 + reach / 2;
-      line.scale.x = Math.max(0.001, reach);
+      line.position.x = feed + reach / 2;
+      line.scale.x = reach;
     }
   };
 }

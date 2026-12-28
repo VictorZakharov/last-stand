@@ -53,6 +53,13 @@ clear with `--hero 0,13` unless checking the blocked lane.
 - `cellarDelivery.ts` and `cellarDeliveryLift.ts` stage the two ends of a transfer. Check the bottom
   brace against the guides, backboard and pallet throughout travel. A closed door hid a 22 mm
   overlap and the upper braces entered their guides by 30 mm.
+  Check the ends of the two shelf cords against the tray and the moving spindle through
+  retraction. Each used to disappear for the last 313 mm. Check each cask tyre against
+  the wood directly beneath the axle. A centre seam between bevels left a 6 mm gap.
+  `delivery 60hz cellar` checks both sides of all four parcels on four different supports.
+- `receivingHoist.ts` in the studio reads the actual shutter, winch, rope and load surfaces.
+  Check the cask's projecting hoops as well as the platform. The old shutter cut 23 mm
+  into the cask, even with both bearers clear of the gate.
 
 ## The end of a shift
 
