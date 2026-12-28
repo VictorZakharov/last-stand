@@ -144,6 +144,9 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   A second base pose without the leg solver moved a hand by 79 mm. Count moving actors too.
   For freight check the driver and both porters separately, including during a pivot with the chest.
 - `transitions.ts` checks the whole round at 30 Hz, including unlabelled walks and task changes.
+  For both writers, check all ten fingertips against the desk and front moulding through the next
+  approach. Starting at the book missed hands swinging through the wood on the return from the aisle.
+  The last 12% of the page turn is for lifting the wrists away. Measure the first steps after it too.
   Measure wrist travel in the root frame and toe movement in the world. Count steps as well as slips.
   A foot solver on the wrong floor may never plant either boot. Follow the rendered sole after easing,
   including the heel and toe, and use the stone step heights at the keep. A test looking just at the

@@ -5,6 +5,9 @@ import type { Body } from '../../src/world/castle/folk';
 import { grip } from '../../src/world/castle/fingertips';
 import { aloftAt, groundHeight, onStorey } from '../../src/world/ground';
 import { FRONT, FRONT_FOOT, groundAt } from '../../src/data/castlePlan';
+import { PLACES } from '../../src/data/castle';
+import { KEEP_PLACES } from '../../src/data/castleKeep';
+import { DESK } from '../../src/world/castle/castellan';
 
 const point = new Vec3(), turn = new Quat(), down = new Vec3(0, -1, 0);
 const degrees = 180 / Math.PI;
@@ -27,8 +30,9 @@ function keySeat(ring: Node, hand: Body['hands']['R']) {
   if (!hook) throw Error('Missing key hook');
   const ray = new Raycaster(), origin = new Vec3(), axis = new Vec3(), at = new Vec3();
   let checked = 0, gap = 0, fingers = Infinity, seated = false;
+  let nearest = '';
   return {
-    sample(moved: number) {
+    sample(moved: number, task: string, time: number) {
       const resting = moved < 0.0001;
       if (resting && !seated) {
         ring.updateWorldMatrix(true, true);
@@ -51,12 +55,16 @@ function keySeat(ring: Node, hand: Body['hands']['R']) {
         hook.worldToLocal(finger.j[2].localToWorld(at.set(0, -finger.len[2], 0)));
         const side = Math.abs(at.x) - 0.019, high = at.y - 0.0175;
         const depth = Math.max(0, at.z - 0.012, -0.041 - at.z);
-        fingers = Math.min(fingers, Math.hypot(side, high, depth) - 0.0068 - finger.r * hand.vis.scale.x);
+        const space = Math.hypot(side, high, depth) - 0.0068 - finger.r * hand.vis.scale.x;
+        if (space < fingers) {
+          fingers = space;
+          nearest = (finger === hand.thumb ? 'thumb ' : 'index ') + task + '@' + time.toFixed(3);
+        }
       }
     },
     report(name: string, measured: string[], faults: string[]) {
       measured.push(`Key hook ${name} seated ${checked}, gap ${gap.toFixed(4)} m, pad clearance ${fingers.toFixed(
-        4)} m`);
+        4)} m ${nearest}`);
       if (!checked || !(gap < 0.001) || fingers < -0.001) faults.push('Key hook contact ' + name);
     },
   };
@@ -81,6 +89,17 @@ export function transitions(node: Node) {
     last: new Vec3(), standing: false, knee: index ? j.kneeR : j.kneeL, bent: new Quat(),
   }));
   const reach = new Peak(), twist = new Peak(), bend = new Peak(), skid = new Peak(), pace = new Peak();
+  const release = new Peak();
+  let afterPage = -1, exits = 0;
+  // Include the wood trim at the front. A wrist above the top can still
+  // drag the fingertips down through it on the first step away.
+  const [dx, dz] = KEEP_PLACES.desk;
+  const table = node.name === 'castle chronicler'
+    ? { x: dx, z: dz, y: 0.89, half: 1, depth: 0.475 }
+    : node.name !== 'castle castellan' ? undefined
+    : { x: PLACES.table.x, z: PLACES.table.z + DESK.out, half: 1.25, depth: 0.525,
+      y: groundAt(PLACES.table.x, PLACES.table.z) + DESK.top };
+  let clearance = Infinity, fingerAt = '', tested = 0;
   const flex = new Peak(), rise = new Peak(), high = new Peak(), sink = new Peak();
   let lastY = 0, airborne = 0, walking = 0;
   const breaks = new Map<string, string>();
@@ -97,7 +116,7 @@ export function transitions(node: Node) {
       for (const key of belt) {
         const { hand, item, base } = key;
         const moved = item.position.distanceTo(base);
-        key.seat?.sample(moved);
+        key.seat?.sample(moved, task, t);
         key.step = Math.max(key.step, key.last.distanceTo(item.position));
         key.last.copy(item.position);
         if (task !== 'inspect') key.away = Math.max(key.away, moved);
@@ -126,6 +145,10 @@ export function transitions(node: Node) {
         key.checked++;
       }
       const change = last === task ? task : last + '→' + task;
+      if (last === 'turnPage' && task !== last) {
+        afterPage = t + 0.4;
+        exits++;
+      }
       if (last) distance += previous.distanceTo(node.position);
       previous.copy(node.position);
       for (const { hand, at, q } of wrists) {
@@ -136,6 +159,22 @@ export function transitions(node: Node) {
           const travel = at.distanceTo(point) * 1000, rotation = turn.angleTo(q) * degrees;
           reach.add(travel, change, t);
           twist.add(rotation, change, t);
+          if (table && Math.abs(node.position.z - table.z) < 1.6) {
+            const side = hand.s > 0 ? 'left ' : 'right ';
+            if (t < afterPage || (task === 'turnPage' && node.userData.phase >= 0.88))
+              release.add(rotation, side + change, t);
+            for (const finger of [...hand.f, hand.thumb]) {
+              finger.j[2].localToWorld(touch.set(0, -finger.len[2], 0));
+              const gap = Math.max(Math.abs(touch.x - table.x) - table.half,
+                Math.abs(touch.z - table.z) - table.depth, touch.y - table.y)
+                - finger.r * hand.vis.scale.x * node.scale.x;
+              tested++;
+              if (gap < clearance) {
+                clearance = gap;
+                fingerAt = side + change + '@' + t.toFixed(3) + ' at ' + touch.toArray().map(n => n.toFixed(3));
+              }
+            }
+          }
           if ((travel > 95 || rotation > 48) && !breaks.has(change))
             breaks.set(change, (hand === hands.L ? 'L' : 'R') + Math.round(travel) + 'mm/'
               + Math.round(rotation) + '°');
@@ -196,6 +235,12 @@ export function transitions(node: Node) {
     },
     report(measured: string[], faults: string[], hz = 30) {
       measured.push(`Hands ${name} step ${reach.text}, turn ${twist.text}, bend ${bend.text}`);
+      if (exits) {
+        measured.push(`Page release ${name} ${exits} turns, peak ${release.text}`);
+        measured.push(`Desk edge ${tested} tips, nearest ${clearance.toFixed(4)} m ${fingerAt}`);
+        if (!tested || !(clearance >= -0.001)) faults.push('Fingers through desk ' + name);
+        if (release.value * hz > 750) faults.push('Abrupt hand after page turn ' + name);
+      }
       for (const key of belt) {
         const { item, gap, lift, step, checked, away } = key;
         key.seat?.report(name, measured, faults);

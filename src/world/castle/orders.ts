@@ -8,7 +8,7 @@ import { keepApart } from '../rooms';
 import { swell } from './bound';
 import { DESK, passRoad, POINTER } from './castellan';
 import type { Body, Doing } from './folk';
-import { restOn } from './handwork';
+import { palm, restOn } from './handwork';
 import { Quill } from './quill';
 import type { CastleMats } from './mats';
 import { TurningPage } from './register';
@@ -77,6 +77,9 @@ class MapWork {
   hands(body: Body): void {
     const { pointer, aim, elbow, curl, open } = this;
     const hand = body.hands.L;
+    // Approach from the flat palm that was supporting the seal. The
+    // generic pointing pose aims the index down through the register.
+    if (curl < 1) palm(hand, forward, up, 1);
     open.copy(hand.vis.quaternion);
     hold(hand, this.across, POINTER.radius, elbow);
     if (curl < 1) {
@@ -167,6 +170,8 @@ export class Orders {
     const scale = body.root.scale.y * body.hands.L.vis.scale.x;
     this.left.copy(this.surface.at).y += 0.043 * scale;
     this.left.z += 0.104 * scale;
+    // Turn the palm above the book before lowering it to support the first line.
+    this.left.y += 0.078 * (1 - this.support);
     doing.gripped = true;
     this.resting = 0;
     if (this.tracing || this.turning) {
@@ -178,9 +183,9 @@ export class Orders {
         wrist.lerp(this.release.copy(this.seal.position).sub(offset), 1 - this.resting);
         wrist.y += (0.085 + SEAL_NECK * this.seal.scale.y) * (1 - this.resting) + 0.082 * Math.sin(Math.PI * this.resting);
       }
-      doing.right = body.root.worldToLocal(wrist);
     }
     if (this.tracing) {
+      doing.right = body.root.worldToLocal(wrist);
       this.tool = undefined;
       this.occupied = this.map.reach(body, u, this.left, doing);
       return true;
@@ -189,6 +194,9 @@ export class Orders {
       this.tool = undefined;
       gaze.copy(this.surface.at);
       this.leaf.move(body, u, this.left, gaze, doing);
+      this.leaf.withdraw(body, wrist, -1);
+      doing.right = body.root.worldToLocal(wrist);
+      this.resting = ease((1 - u) / 0.12);
       this.occupied = this.leaf.occupied;
       doing.left = body.root.worldToLocal(this.left);
       return true;

@@ -97,6 +97,10 @@ function watchInView({ x, y, z }: Vec3): boolean {
 
 /** where he truly stands, for the beasts: `heroAt` is moved off by each floor's folk in turn */
 const heroStands = new Vec3();
+// Lift the free forearm before turning in to the desk. Otherwise the
+// first writing frame sweeps the fingertips through the front moulding.
+// Keep the thumb outside the two brass studs on Isolde's left hip.
+const aboveDesk = new Vec3(0.332, 1.09, 0.11), aboveSeal = new Vec3(-0.29, 1.08, 0.11);
 
 /** the way from `from` to `to`, wrapped (rad) */
 const between = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -174,7 +178,8 @@ class Walker {
     }
     if (id === 'housekeeper' && built.linen) this.linen = new Linen(built.linen);
     if (id === 'gateSergeant' || id === 'castellan' || id === 'housekeeper') this.keys = new BeltCheck(body);
-    if (id === 'gateSergeant' || id === 'housekeeper' || id === 'cook') this.palms = [new PalmTurn(), new PalmTurn()];
+    if (id === 'gateSergeant' || id === 'housekeeper' || id === 'cook' || id === 'castellan' || id === 'chronicler')
+      this.palms = [new PalmTurn(), new PalmTurn()];
     if (id === 'chronicler') {
       this.register = new Register(body, built.group, built.mats);
       this.rest = this.register.stand;
@@ -642,6 +647,11 @@ class Walker {
     const baking = this.bread?.reach(body, routine, doing, dt);
     const writing = this.shift === 'work' && this.register?.reach(body, routine, doing);
     const orders = this.shift === 'work' && this.orders?.reach(body, routine, doing);
+    if ((this.orders || this.register) && this.shift === 'work' && !handling && !busy && !completed
+        && stop === this.round[0] && Math.hypot(stop.at[0] - at.x, stop.at[1] - at.z) < 0.49) {
+      doing.left = aboveDesk;
+      if (this.orders) doing.right = aboveSeal;
+    }
     const serving = this.shift === 'work' && this.service?.reach(body, routine, doing);
     const lifting = this.shift === 'work' && this.gallery?.reach(body, routine, doing);
     this.keys?.take(body, routine, doing);
@@ -689,7 +699,14 @@ class Walker {
       else this.sword.belt(body);
     }
     this.keys?.fasten(body);
-    if (this.palms) {
+    if (this.palms && (this.register || this.orders)) {
+      // Record the exact page pose while touching paper. As the hands
+      // lift off, roll them back into their swing over several frames.
+      // Perrin still carries his quill in the other hand along the aisle.
+      const released = !routine.action && !handling && !doing.gripped;
+      this.palms[0].follow(body.hands.L, released ? dt : 0, released);
+      if (!this.register) this.palms[1].follow(body.hands.R, released ? dt : 0, released);
+    } else if (this.palms) {
       const free = !doing.gripped && (this.id === 'gateSergeant' || routine.action === 'call');
       this.palms[0].follow(body.hands.L, dt, free);
       this.palms[1].follow(body.hands.R, dt, free);

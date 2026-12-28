@@ -49,7 +49,8 @@ export async function manuscript(hz: number) {
     movement.sample(G.time);
     work.sample();
   }
-  for (let frame = 0; frame < 60 * hz; frame++) {
+  // Continue through the next approach to the desk after the bookcase.
+  for (let frame = 0; frame < 70 * hz; frame++) {
     tick();
     const { action, phase } = clerk.userData;
     if (phase < 0.41 || !interruptions.delete(action)) continue;

@@ -68,7 +68,9 @@ export function paperwork(room: Node) {
     const { action, phase } = isolde.userData;
     tripod.sample(action === 'write' && phase >= 0.048 || action === 'read' && phase <= 0.32);
     words.sample(action, phase);
-    if ((action === 'trace' && phase > 0.23) || action === 'turnPage') {
+    // Support the sheet through the final pinch. The last 12% is the
+    // withdrawal over the edge, measured on all ten fingers in transitions.
+    if ((action === 'trace' && phase > 0.23) || (action === 'turnPage' && phase <= 0.88)) {
       support.localToWorld(point.set(0, -support.userData.length, 0));
       const height = point.y - support.userData.radius * size.setFromMatrixScale(support.matrixWorld).x - ink.y + 0.05;
       const error = Math.max(Math.abs(height), point.z - (ink.z - DESK.ink[1] + 0.525));
@@ -250,7 +252,7 @@ export async function chancery() {
     work.sample();
     movement.sample(G.time);
   }
-  for (let frame = 1; frame <= 26 * 30; frame++) {
+  for (let frame = 1; frame <= 27 * 30; frame++) {
     tick();
     if (isolde.userData.task !== last) {
       last = isolde.userData.task;
@@ -284,6 +286,16 @@ export async function chancery() {
   if ([...pauses.values()].some(times => times.length)) faults.push('Skipped interruption');
   if (drift > 0.025) faults.push('Lost working hand during conversation');
   work.report(measured, faults);
+  // Her first frame starts already at the table. Walk the round and
+  // measure the next approach too, with both hands coming out of swing.
+  let returned = 0;
+  for (let i = 0; i < 65 * 30 && returned < 45; i++) {
+    G.time = ++elapsed / 30;
+    company.update(1 / 30, G.time);
+    movement.sample(G.time);
+    if (isolde.userData.action === 'write') returned++;
+  }
+  if (returned !== 45) faults.push('Missing the return to the desk');
   movement.report(measured, faults);
   return { measured, faults };
 }

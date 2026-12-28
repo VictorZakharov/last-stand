@@ -1,6 +1,6 @@
 // Perrin copies two rows of names in the riders' register before re-inking the quill.
 import { KEEP_PLACES } from '../../data/castleKeep';
-import { Vec3, type Mesh, type Node } from '../../engine/api/index.ts';
+import { Quat, Vec3, type Mesh, type Node } from '../../engine/api/index.ts';
 import { clamp, smooth, TAU } from '../../util';
 import { swell } from './bound';
 import { fingertips, grip } from './fingertips';
@@ -16,6 +16,7 @@ import { Volume } from './volume';
 const [x, z] = KEEP_PLACES.desk;
 const ease = (t: number) => smooth(clamp(t, 0, 1));
 const forward = new Vec3(0, 0, -1);
+const loose = new Quat();
 const contact = (u: number) => ease(Math.min(u, 1 - u) / 0.12);
 
 /** A flexible right leaf on a spread facing south, with the left thumb and finger following its near edge. */
@@ -25,6 +26,7 @@ export class TurningPage {
   private readonly target = new Vec3();
   private previous = -1;
   private pinching = 0;
+  private withdrawal = 0;
 
   constructor(body: Body, private readonly spine: Vec3, private readonly width: number, private readonly depth: number,
     room: Node, mats: CastleMats, lines: readonly [string, string]) {
@@ -38,6 +40,16 @@ export class TurningPage {
 
   hands(body: Body): void {
     fingertips(body.hands.L, forward, this.pinching);
+    body.hands.L.vis.quaternion.slerp(loose, this.withdrawal);
+  }
+
+  // Raise the fingertips before pulling the wrist back past the front
+  // moulding. Leave both arms close to their swing on the first step.
+  withdraw(body: Body, wrist: Vec3, side: number): void {
+    if (!this.withdrawal) return;
+    this.target.set(side * 0.29, 1.045, 0.112);
+    body.root.localToWorld(this.target);
+    wrist.lerp(this.target, this.withdrawal).y += 0.082 * Math.sin(Math.PI * this.withdrawal);
   }
 
   move(body: Body, u: number, left: Vec3, gaze: Vec3, doing: Doing): void {
@@ -48,6 +60,7 @@ export class TurningPage {
     const hold = ease(u / 0.215) * ease((1 - u) / 0.215);
     const turn = ease((u - 0.23) / 0.54);
     this.pinching = ease((u - 0.12) / 0.095) * ease((0.88 - u) / 0.095);
+    this.withdrawal = ease((u - 0.88) / 0.12);
     body.root.worldToLocal(leaf.position.set(this.spine.x, this.spine.y + 0.008, this.spine.z));
     leaf.rotation.z = (1 - turn) * Math.PI;
     // Flatten through vertical and reverse the curvature on the other side.
@@ -68,6 +81,7 @@ export class TurningPage {
     leaf.localToWorld(gaze.set(this.width / 2, bend * (swell(0.5) - swell(0)), -this.depth / 2));
     this.target.set(grip.x, -grip.z, -grip.y).multiplyScalar(scale).add(gaze);
     left.lerp(this.target, hold).y += 0.086 * Math.sin(Math.PI * hold);
+    this.withdraw(body, left, 1);
     doing.turn = 0.08 - 0.44 * hold * (1 - turn);
     doing.lean += 0.088 * hold;
   }
