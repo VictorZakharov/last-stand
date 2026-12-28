@@ -16,7 +16,7 @@ export class LinenPin {
   private amount = 0;
   private held = 0;
 
-  get inHand(): boolean { return this.held > 0.5; }
+  get engaged(): boolean { return this.amount > 0; }
 
   constructor(private readonly table: Node) {
     const pin = this.pin = table.getObjectByName('linen pin')!;
@@ -37,12 +37,14 @@ export class LinenPin {
     return reaching * (1 - across);
   }
 
-  hold(hand: Hand, forward: Vec3): void {
+  hold(hand: Hand, forward: Vec3, recovering: boolean): void {
     fingertips(hand, forward, this.amount);
-    // While clear of the cushion and sheet, follow the actual eased wrist.
-    if (this.held) {
+    // During a conversation the pin must stay either entirely in her fingers
+    // or where she left it. Blend only at the table when the wrist is back.
+    const held = recovering ? Math.round(this.held) : this.held;
+    if (held) {
       this.pin.parent!.worldToLocal(hand.vis.localToWorld(way.copy(grip))).y -= 0.05;
-      this.pin.position.lerp(way, this.held);
+      this.pin.position.lerp(way, held);
     }
   }
 }

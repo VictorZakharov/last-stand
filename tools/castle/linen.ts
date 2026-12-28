@@ -47,15 +47,22 @@ export function followLinen(linen: Node, nell: Node, named: (name: string, paren
   let lifting = 0, touching = 0, pressed = 0, flat = 0, gap = 0;
   let tableClearance = Infinity;
   let closest = '';
-  let speaking = 0;
   let folding = 0;
+  const lastHead = pin.localToWorld(new Vec3(0, 0.05, 0));
+  let stepMax = 0, stepAt = '';
 
   function sample() {
     passing.sample();
     const job = nell.userData.action, phase = nell.userData.phase;
     const angle = linen.rotation.z;
+    pin.localToWorld(point.set(0, 0.05, 0));
+    const moved = lastHead.distanceTo(point);
+    lastHead.copy(point);
+    if (moved > stepMax) {
+      stepMax = moved;
+      stepAt = (job || 'talk') + ' at ' + phase.toFixed(3);
+    }
     if (job === 'fold' || job === 'pin') {
-      pin.localToWorld(point.set(0, 0.05, 0));
       if (job === 'pin' && phase > 0.9) {
         pinned++;
         const at = linen.worldToLocal(target.copy(point));
@@ -113,7 +120,14 @@ export function followLinen(linen: Node, nell: Node, named: (name: string, paren
     }
   }
 
-  let pausedAt = 0, resumed = false;
+  // Stop just before pickup, in flight and just before release. The last
+  // two samples repeat that test on the much shorter return to the cushion.
+  const calls = [
+    ['pin', 0.22, false], ['pin', 0.46, true], ['pin', 0.73, true],
+    ['fold', 0.059, false], ['fold', 0.222, true],
+  ] as const;
+  const seated = new Vec3();
+  let pausedAt = 0, call = 0, speaking = 0;
   function interrupt(run: (seconds: number) => void, step: number) {
     if (!folding && nell.userData.action === 'fold' && linen.rotation.z > 1.1 && linen.rotation.z < 1.5) folding = 30;
     if (folding > 0) {
@@ -130,12 +144,17 @@ export function followLinen(linen: Node, nell: Node, named: (name: string, paren
       }
       return;
     }
-    if (!speaking && nell.userData.action === 'pin' && nell.userData.phase >= 0.46) pausedAt = nell.userData.phase;
+    const next = calls[call];
+    if (!speaking && next && nell.userData.action === next[0] && nell.userData.phase >= next[1]) {
+      pausedAt = nell.userData.phase;
+      seated.copy(lastHead);
+    }
     if (!pausedAt || speaking >= 30) {
       run(step);
-      if (speaking && !resumed && nell.userData.action === 'pin') {
-        resumed = true;
+      if (speaking && nell.userData.action === next[0]) {
         if (Math.abs(nell.userData.phase - pausedAt) > 0.02) incorrect.add('Pinning skipped after talk');
+        call++;
+        pausedAt = speaking = 0;
       }
       return;
     }
@@ -145,6 +164,10 @@ export function followLinen(linen: Node, nell: Node, named: (name: string, paren
       run(step);
       speaking++;
       pin.localToWorld(point.set(0, 0.05, 0));
+      if (!next[2]) {
+        if (seated.distanceTo(point) > 0.001) incorrect.add('Linen pin moved before pickup');
+        return;
+      }
       for (const finger of gripping) {
         const { length } = finger.userData;
         if (finger.localToWorld(target.set(0, -length,
@@ -159,7 +182,9 @@ export function followLinen(linen: Node, nell: Node, named: (name: string, paren
     passing.report(measured, faults);
     faults.push(...incorrect);
     if (folding !== -1) faults.push('Missed conversation while folding');
-    if (!resumed) faults.push('Pinning failed to resume');
+    if (call !== calls.length) faults.push('Pinning failed to resume');
+    measured.push(`Linen pin ${call} interruptions, largest step ${stepMax.toFixed(4)} m, ${stepAt}`);
+    if (stepMax > 0.085) faults.push('Linen pin jumped at handoff');
     measured.push(`Linen edge ${touching}/${lifting}, pressing ${flat}/${pressed}, largest gap ${gap.toFixed(3)} m`);
     if (lifting < 35 || touching !== lifting || pressed < 100 || flat !== pressed) faults.push('Hand off linen');
     measured.push('Linen table clearance ' + tableClearance.toFixed(3) + ' m, ' + closest);

@@ -31,7 +31,7 @@ export class Linen {
 
   get occupied(): boolean {
     const angle = this.fold.rotation.z;
-    return this.pin.inHand || (angle > 0.01 && angle < Math.PI - 0.01);
+    return this.pin.engaged || (angle > 0.01 && angle < Math.PI - 0.01);
   }
 
   constructor(fold: Node) {
@@ -45,13 +45,17 @@ export class Linen {
     // as she turns to face them. The work clock waits for her to face the table again.
     this.paused = !action && (this.occupied || this.recovering);
     if (this.paused) {
-      if (!this.pin.inHand) {
+      if (!this.pinning) {
         this.laid = fold.rotation.z < Math.PI / 2 ? 0 : Math.PI;
         fold.rotation.z = damp(fold.rotation.z, this.laid, 12, dt);
         this.pickup = 1.42;
         return false;
       }
+      // The clock must wait for the wrist on either side of the transfer.
+      // Resuming one frame before pickup used to pull the pin to her hip.
+      this.pickup = 0.6;
       doing.left = left.set(0.21, 1.19, 0.3);
+      doing.right = right.set(-0.22, 1.1, 0.23);
       this.forward.set(0, 0, 1).transformDirection(body.root.matrixWorld);
       return true;
     }
@@ -68,7 +72,7 @@ export class Linen {
     if (action === 'fold') {
       fold.rotation.z = this.start + (0.31 - this.start) * ease((u - 0.09) / 0.23)
         + (Math.PI - 0.31) * ease((u - 0.36) / 0.4);
-      if (this.recovering) {
+      if (this.recovering && !this.pinning) {
         // Give the arm time to come back from rest before lifting the hem again.
         this.pickup = Math.max(0, this.pickup - dt);
         fold.rotation.z += (this.laid - fold.rotation.z) * ease(this.pickup / 0.92);
@@ -86,6 +90,7 @@ export class Linen {
     left.set(0.104 - width, face - 0.041 * scale, seat + depth);
     right.set(0.205 + width, face - 0.041 * scale, seat + depth);
     if (this.pinning) {
+      this.pickup = Math.max(0, this.pickup - dt);
       fold.localToWorld(left);
       fold.parent!.worldToLocal(left);
       const reach = this.pin.reach(returning ? 1 - phase / 0.32 : u, left, scale);
@@ -133,7 +138,7 @@ export class Linen {
   hands(body: Body, { action }: Routine): void {
     const { L, R } = body.hands;
     const { pad, forward, progress: u } = this;
-    if (this.pinning) this.pin.hold(L, forward);
+    if (this.pinning) this.pin.hold(L, forward, this.recovering);
     else if (action === 'fold' && u < 0.78) {
       pinch(L, 0.041, 0.013, 0.066);
       palm(L, forward, pad.normal, 1);
