@@ -19,7 +19,7 @@ const LOW = 0.4, UNDER = 0.3;
 type Height = (along: number) => number;
 
 /** A sweeping flight's round wall panelled, `side` of the hall. */
-export function sweepPanels(node: Node, mats: CastleMats, side: number): void {
+export function* sweepPanels(node: Node, mats: CastleMats, side: number): Generator<void> {
   const flip = new Vec3(side, 1, 1);
   const inward = onSweep(TURN / 2, 0).sub(onSweep(TURN / 2, 1)).multiply(flip);
   /** A band on the wall from `from` to `to` along it, standing `out` of it. */
@@ -45,6 +45,7 @@ export function sweepPanels(node: Node, mats: CastleMats, side: number): void {
   const pitch = (LONG - STILE.wide) / PANELS;
   for (let k = 0; k <= PANELS; k++) band(k * pitch, k * pitch + STILE.wide, () => LOW + STILE.wide, (along) => rail(along) - STILE.wide, STILE.out - 0.002);
   for (let k = 0; k < PANELS; k++) {
+    yield;
     const [from, to] = [k * pitch + STILE.wide, (k + 1) * pitch];
     const [foot, head] = [LOW + STILE.wide, (along: number): number => rail(along) - STILE.wide];
     // (a bead round its inside)

@@ -21,7 +21,9 @@ self.onmessage = ({ data }: MessageEvent<'board' | 'marble' | 'floors' | 'paint'
     return;
   }
   if (data === 'decor') {
+    self.postMessage('loading decor');
     void import('./decorWorker').then(({ collectDecor }) => {
+      self.postMessage('making decor');
       collectDecor(({ value, transfer }) => self.postMessage(value, { transfer }));
       self.postMessage('done');
     }).catch(error => {

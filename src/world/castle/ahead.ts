@@ -35,7 +35,10 @@ export function wardAhead(): Promise<void> {
   void marbleAhead();
   void paintAhead();
   if (!ward) {
-    ward = made([...CASTLE_HANDS.map(({ livery }) => livery), ...[...CASTLE_FOLK, ...GARDEN_FOLK].map(({ id }) => id)]);
+    // The receiving crew also wear two portraits shared with the keep.
+    // Avoid waiting for the indoor queue after the driver is seated.
+    ward = made([...CASTLE_HANDS.map(({ livery }) => livery), ...[...CASTLE_FOLK, ...GARDEN_FOLK].map(({ id }) => id),
+      'quartermaster', 'chronicler']);
     void ward.catch(() => { ward = null; });
   }
   return ward;

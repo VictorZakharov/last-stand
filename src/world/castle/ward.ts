@@ -44,7 +44,7 @@ export const bareX = (nth: number, share: number): number => (
   STRETCHES[nth] / 2 - bareAt(nth, share, LEANT.filter(([on]) => on === nth).map(([, from, to]) => [from, to])));
 
 /** Highwarden's walls and ground built under `group`. */
-export function* buildWard(group: Node, mats: CastleMats, obstacles: Obstacle[], updaters: Updater[], reached: (share: number) => void,
+export function* buildWard(group: Node, mats: CastleMats, green: GreenMats, obstacles: Obstacle[], updaters: Updater[], reached: (share: number) => void,
   furnish: (parent: Node) => Generator<void | PromiseLike<unknown>>, scenery?: Scenery): Generator<void | PromiseLike<unknown>, Ward, undefined> {
   if (!scenery || !(yield* scenery('terrain', group, mats))) yield* ground(group, mats);
   reached(0.2);
@@ -56,7 +56,7 @@ export function* buildWard(group: Node, mats: CastleMats, obstacles: Obstacle[],
   // cutaways, sentry perches and equal-distance collision ties stay deterministic.
   const inner: Raising = { group: new Node(), mats, cuts: [], solids: [], perches: [] };
   function* join(part: 'gates' | 'quarters') {
-    const pieces = scenery && (yield* scenery(part, inner.group, mats));
+    const pieces = scenery && (yield* scenery(part, inner.group, mats, green));
     if (!pieces) {
       yield* wardStone(part, inner);
       return undefined;
@@ -74,6 +74,7 @@ export function* buildWard(group: Node, mats: CastleMats, obstacles: Obstacle[],
   yield;
   const quarters = yield* join('quarters');
   const keep = quarters?.keep ?? (yield* keepOutside(inner, glass, obstacles));
+  if (!quarters?.keep) yield* keepIvy(keep, green);
   yield;
   const swing = yield* hangEntrance(keep, mats, updaters);
   reached(0.27);
@@ -82,7 +83,7 @@ export function* buildWard(group: Node, mats: CastleMats, obstacles: Obstacle[],
   reached(0.33);
   const stretches: Ward['stretches'][number][] = [];
   for (const part of ['walls', 'towers'] as const) {
-    const pieces = scenery && (yield* scenery(part, group, mats));
+    const pieces = scenery && (yield* scenery(part, group, mats, green));
     if (pieces) {
       raising.cuts.push(...pieces.cuts);
       raising.solids.push(...pieces.solids);
@@ -90,6 +91,7 @@ export function* buildWard(group: Node, mats: CastleMats, obstacles: Obstacle[],
       stretches.push(...pieces.stretches);
     } else if (part === 'walls') {
       for (let nth = 0; nth < RING.length; nth++) stretches.push(yield* stretch(raising, nth));
+      yield* wallIvy(stretches, green);
     } else {
       for (let nth = 0; nth < RING.length; nth++) {
         if (nth !== GATE_AT) cornerTower(raising, nth);
@@ -111,8 +113,8 @@ const ON_KEEP: readonly (readonly [turn: number, out: number, x: number, high: n
   [Math.PI, KEEP.deep, -10.6, 5.2, 1.5], [Math.PI, KEEP.deep, 11.0, 4.4, 1.3], [-Math.PI / 2, KEEP.half, -9.6, 4.8, 1.3],
 ];
 
-/** Ivy on the walls' inner faces, each growth on its own stretch's node so it goes with it, and up the keep. */
-export function* climbing({ stretches, keep }: Ward, green: GreenMats): Generator<void> {
+/** Ivy on the keep, made with the stone so the page only attaches the finished stretches. */
+export function* keepIvy(keep: Node, green: GreenMats): Generator<void> {
   for (const [k, [turn, out, x, high, wide]] of ON_KEEP.entries()) {
     const planting = new Planting(k * 13 + 71);
     // (rooted before the plinth, laid back over its top onto the wall; its older growth low and broad, and one shoot aside)
@@ -123,6 +125,10 @@ export function* climbing({ stretches, keep }: Ward, green: GreenMats): Generato
     yield* planting.steps(framed(keep, Math.sin(turn) * out, COURT, Math.cos(turn) * out, turn), green);
     yield;
   }
+}
+
+/** Each growth belongs to its own wall, so it goes with it in cutaway views. */
+export function* wallIvy(stretches: Ward['stretches'], green: GreenMats): Generator<void> {
   const growths: readonly (readonly [nth: number, share: number, high: number, wide: number])[] = [
     [0, 0.5, 4.4, 1.4], [1, 0.2, 3.9, 1.3], [2, 0.86, 3.4, 1.1], [3, 0.9, 3.6, 1.1], [5, 0.2, 4.0, 1.3], [6, 0.85, 4.6, 1.5], [7, 0.5, 4.2, 1.4], [8, 0.4, 3.4, 1.2],
     [9, 0.8, 4.5, 1.3],

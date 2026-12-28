@@ -164,7 +164,10 @@ function handSome(at: RoomId, ms: number): boolean {
   }
   // (and what was seated since it was listed: the Homestead's bust, seated after its room was listed, was 16 meshes,
   // 5 materials and a map met by the engine in one frame, 26 to 28 ms of its records on the 4080, `lab walkup`)
-  if (!state.listing && state.stale && (!state.meshes.length || at !== 'castleKeep' || seatings.get(at)?.done)) {
+  // The castle adds dozens of bodies. List the scenery once, then collect
+  // additions after seating instead of walking every subtree for each body.
+  const castle = at === 'castle' || at === 'castleKeep';
+  if (!state.listing && state.stale && (!state.meshes.length || !castle || seatings.get(at)?.done)) {
     const roots = room.arrivalUploads?.([...room.group.children]) ?? [room.group];
     state.listing = roots.slice().reverse();
     // Seating may attach more meshes during the walk. Mark the listing
@@ -181,7 +184,7 @@ function handSome(at: RoomId, ms: number): boolean {
         state.meshes.push(part as Mesh);
       }
       for (let i = part.children.length - 1; i >= 0; i--) stack.push(part.children[i]);
-      if (++count % 128 === 0 && at === 'castleKeep' && perfClock.now() - from >= ms) return false;
+      if (++count % 128 === 0 && castle && perfClock.now() - from >= ms) return false;
     }
     state.listing = undefined;
     if (state.stale && seatings.get(at)?.done) return false;
@@ -442,6 +445,7 @@ function keptHeld(at: RoomId, partners: readonly RoomId[]): boolean {
 
 let mapWasOpen = false;
 let keepIdle = false;
+let wardEntry = -Infinity;
 /** Lab counters for work in message tasks between game ticks. */
 export const keepWork = { build: 0, hand: 0, seat: 0, slices: 0 };
 let keepDeadline = 0;
@@ -496,11 +500,17 @@ export function prepareKeep(): void {
     const exploring = !arriving && !holding && goingInto !== 'castleKeep' &&
       Math.hypot(hero.x - door.x, hero.z - door.z) > 30;
     const left = keepDeadline - now;
-    if (!arriving && !holding && left < 0.5 && now - lastSlice < 12) {
+    // Give the first outdoor frames the entire budget. On exploration
+    // frames that already ran long, don't start another indoor piece.
+    const settling = arriving && arena.room === 'castle' || exploring && now - wardEntry < 350;
+    // Two refreshes at 144 Hz are only 13.9 ms. Leave several ms for an
+    // indivisible part, and let a slow device make progress at a lower rate.
+    const busy = exploring ? left < 6 && now - lastSlice < 100 : left < 2 && now - lastSlice < 32;
+    if (settling || (!arriving && !holding && busy)) {
       afterFrame();
       return;
     }
-    const ms = arriving || exploring ? 1 : 2;
+    const ms = arriving || exploring || (!holding && left < 4) ? 1 : 2;
     const did = stepRoom('castleKeep', { ms, most: 64 });
     lastSlice = perfClock.now();
     if (import.meta.env.DEV) {
@@ -510,7 +520,7 @@ export function prepareKeep(): void {
       keepWork.slices++;
     }
     if (arriving) setTimeout(post, 4);
-    else if (!holding && lastSlice >= keepDeadline - (exploring ? 4 : 0.5)) afterFrame();
+    else if (!holding && (exploring || lastSlice >= keepDeadline - 2)) afterFrame();
     else if (did.built || did.handed) post();
     else setTimeout(post, 4);
   };
@@ -519,6 +529,8 @@ export function prepareKeep(): void {
 
 /** A frame of the houses' rooms: a partner's room built behind the lobby, and each room not kept (`keptHeld`) let go. */
 export function updateRoomsAhead(mapOpen = false): void {
+  if (G.arena.room !== 'castle') wardEntry = -Infinity;
+  else if (wardEntry === -Infinity) wardEntry = perfClock.now();
   // Overlap the map unfolding with Highwarden's off-page work. Leave smaller
   // devices and data-saving connections on the normal approach trigger.
   if (mapOpen && !mapWasOpen && betaOn('castle') && ROOMS_AHEAD.on && !ready.has('castle') && navigator.hardwareConcurrency >= 6 &&

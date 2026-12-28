@@ -109,6 +109,9 @@ match that level of detail here"). What each rule below was learned from is a pi
   people near its door so their workers stay off the ward's upload path.
   Start at most four portrait workers, spacing their first imports by 100 ms. Scenery, clothes and ground
   are starting too. Refill each slot as soon as a head finishes.
+  Include the receiving crew even when their portraits also serve the keep. Queue the cart's
+  own harness with the scenery. Waiting to request it until the driver stood added 2.96 s on
+  a cold visit. Check the time between driver seated and cart harness joined.
 - `arch.ts` (stood by `ward.ts`): the Wayfarer's Arch stands against the south wall, midway between two buttresses east of the
   gate, never before the gate (from the owner: "portal blocking the gate is not logical"); the open gate shows the road and the valley, or it's a black hole. Only
   its timber casts, and its glass and plates are plain: it stands on the village's green too, whose frame has a budget (it
@@ -125,6 +128,10 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `arrival.ts`: on six or more logical cores share one floor and scenery batch between the village map,
   the arch and the builder. Drop unclaimed batches after 30 s. Only the builder attaches a scene. The
   map skips speculative work with Save-Data. Never start the castle in the village boot.
+  Check the builder's first three joins before queueing another batch. Terrain, gates and quarters
+  in a single worker left the other two finishing things the page wouldn't need for seconds.
+  The walls and quarters own their ivy, including the local fallback. Change the affected cache
+  keys when moving geometry into a worker or earlier visits will lose it.
 - `balustrade.ts`, `sweepLine.ts`, `stairPanels.ts`: a rail is carried along a line, up a flight or round a sweep. A pier at a
   flight's end stands over its rail and is wider than its coping, or the rail pokes out of it.
 - `barracks.ts`: the watch's quarters, a lean-to on the south wall. Its roof meets the wall under the walk's string course.
@@ -173,6 +180,8 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `comforts.ts`: what fills a plain room: a wall's shelf, the long glass, the bath's canopy. A wall bare for more than two metres reads as
   unfinished (the pages' two were). What's added to a room's middle leaves a body's way past: `check` after each.
 - `company.ts` staggers idle samples for fixed wall guards outside 14 m of both hero and camera.
+  On first solo entry, spread their initial poses under the bar after placing the hero. A pose
+  needs the correct floor and camera. Never leave a temporary storey selected across a yield.
   Guards on the wall use 12 Hz in view and 4 Hz outside the padded view.
   In the yard, keep routes, duties and speaker locations current. Sample distant limbs at
   20 Hz beyond 20 m in view, 8 Hz beyond 10 m outside it. Measure from both hero and camera.
@@ -307,6 +316,9 @@ match that level of detail here"). What each rule below was learned from is a pi
   `roofFlags.ts`, `roomSight.ts`, `roseGlass.ts`, `rugPainting.ts`, `stairFade.ts`, `storey.ts`: the keep's shell, its stair
   and upper floor, what goes for the camera, its lamps, its outside: read
   [`docs/agents/highwarden-keep.md`](../../../docs/agents/highwarden-keep.md) before changing one.
+  Group the inner walls a few pieces at a time while the keep builds during the walk. Both
+  floors in one turn took about 20 ms. Yield between stair panels and each hanging lantern.
+  Mark the lamps separately or their construction time gets charged to the archive furniture.
 - `keepRoom.ts` uploads scenery while seating folk. Read [building the keep](../../../docs/agents/castle-keep.md)
   before changing its build order, lighting or performance checks.
 - `keepRooms.ts`: a place takes ten lights, two of them casting (`arena.ts`' check), so the candles are lit pieces and one
@@ -394,6 +406,10 @@ match that level of detail here"). What each rule below was learned from is a pi
   The first view can already draw the full meshes. Leave optional planting and uploads for subsequent frames.
   Let scenery uploads and seating share the same paint deadline in `game/rooms.ts`. Otherwise a 25 ms
   upload slice can run alongside the seating slice before a paint.
+  Check `lab castle --entry --cold --view third` at the landing as well as on the walk.
+  Use distance to the postern on both axes. A check on x alone started 4 ms of planting
+  every frame at the arch. Keep the wall work off the keep steps. Check `lab castlegarden`
+  on the direct walk from the arch so the beds still come in before he sees them.
 - `roomGroups.ts`: what stands away from a room's walls. Keep a doorway's 1.2 m clear and the folk's stops in
   `data/castleKeep.ts` too: `check` names what shuts either.
 - `routine.ts` divides each worker's stop among the actions in `jobs.ts`. Each watch in `watch.ts` belongs to
@@ -406,7 +422,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   Build the stores and bread oven before the mews in both paths. Use coals.ts for logs in workers, as
   keepFire.ts imports the live fire. The six bunches of herbs alone once took 26 ms on the page.
   The court starts with the watch fire and well. Leave the flame, smoke and light on the page.
-  Walls then garden masonry share one, court, towers, market, mews and woods another, terrain then gates then quarters the third.
+  Terrain then woods share one worker, gates then walls and garden masonry another, quarters then court, towers, market and mews the third.
+  Pass a pause to early uploads as well as a slice. The engine otherwise gives them 25 ms when a loading bar opens.
   Pack the keep exterior with quarters and restore its root for the swinging door and banners built on the page.
   Glazing UVs are pure geometry. Resolve the leaded glass material on the page so the windows still light at dusk.
   Build the stacked supplies and woodpile with the market, preserving obstacle order.

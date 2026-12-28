@@ -220,15 +220,14 @@ export function* buildGarden(yard: Yard, ward: Ward, green = greenMats(), scener
     yield* fruitTree(yard, green, ...byFountain(east, south), 71 + k * 13, BLOSSOMING);
     yield;
   }
-  if (!scenery || !(yield* scenery('woods', group, mats, green))) {
-    yield* farWoods(yard.group, mats);
-  }
+  const woods = scenery && (yield* scenery('woods', group, mats, green));
+  if (!woods) yield* farWoods(yard.group, mats);
   yield* paintTrees();
   const wood = piece(group, 'near woods');
   // (the garden is lifted onto the court: the land lies by the ward's own zero)
   wood.position.y = -COURT;
-  yield* nearWoods(wood);
-  yield* crags(wood);
+  yield* nearWoods(wood, woods?.land?.trees);
+  yield* crags(wood, woods?.land?.rocks);
   const [grass, bushes] = [grasses(wood), scrub(wood)];
   yield* grass.shown();
   yield* bushes.shown();

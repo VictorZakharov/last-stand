@@ -6,6 +6,8 @@ import { markRoom } from '../roomMarks';
 import type { GreenMats } from './gardenMaps';
 import { restore, type Batch } from './sceneryData';
 import type { CastleMats } from './mats';
+import type { Stood } from './pass/planted';
+import type { Outcrop } from './pass/rocks';
 import type { Raising } from './raising';
 import type { Ward } from './ward';
 
@@ -14,6 +16,7 @@ export type Pieces = Omit<Raising, 'mats'> & {
   obstacles: Obstacle[];
   stretches: Ward['stretches'][number][];
   fountain?: { basin: Geometry; tiers: Geometry };
+  land?: { rocks: Outcrop[]; trees: Stood[] };
   casters?: Mesh[];
   keep?: Node;
   stairs?: { upper: Node; shell: Node }[];
@@ -64,7 +67,9 @@ export function startScenery(): Scenery {
     finish.delete(part);
     markRoom('castle', part + ' received');
   };
-  const batches: Part[][] = [['terrain', 'gates', 'quarters'], ['walls', 'garden'], ['court', 'towers', 'market', 'mews', 'woods']];
+  // The builder joins terrain, gates and quarters first, in that order.
+  // Give each a worker. The woods are large but aren't joined until the garden.
+  const batches: Part[][] = [['terrain', 'woods'], ['gates', 'walls', 'garden'], ['quarters', 'court', 'towers', 'market', 'mews']];
   for (const parts of batches) {
     for (const part of parts) pending.set(part, new Promise<void>((resolve) => finish.set(part, resolve)));
     request(parts, answer);

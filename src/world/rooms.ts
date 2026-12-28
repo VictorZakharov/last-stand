@@ -129,6 +129,8 @@ export interface Room {
    *  (models/steps.ts), a frame painted between slices: built whole at the boot, each was one task of seconds on a
    *  player's laptop (#838) */
   seatFolk?(whole?: boolean): Generator<void | PromiseLike<unknown>, void, undefined>;
+  /** After placing the hero on the real floor, before the first solo draw. */
+  firstStances?(): Generator<void>;
   /** A room can finish its geometry and seat folk while its textures are painting. Upload only once ready. */
   readonly painting?: Promise<void>;
   /** Shadow-only meshes are final before the visible parts merge. */

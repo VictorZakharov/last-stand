@@ -71,7 +71,7 @@ const EASE = 0.22, PUT = 2;
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 
 /** The lanterns on their poles from the rooms' joists, cut away with them. */
-function hang(shell: Shell, mats: CastleMats): void {
+function* hang(shell: Shell, mats: CastleMats): Generator<void> {
   for (const id of Object.keys(HUNG) as Lit[]) {
     const room = KEEP_ROOMS[id];
     const [x, z] = HUNG[id].at;
@@ -79,17 +79,20 @@ function hang(shell: Shell, mats: CastleMats): void {
     const foot = floorOf(room) + (room.up ? LANTERN.above : LANTERN.below);
     cage(from, mats, x, foot, z);
     pole(from, V(x, foot + 0.3, z), V(x, ceilingOf(room), z), 0.012, mats.iron, 5);
+    yield;
   }
   const { z, out, lantern, crown, aside } = LOWER_END;
   for (const side of [-1, 1]) {
     cage(shell.storey, mats, side * out, lantern, z);
     pole(shell.storey, V(side * out, lantern + 0.3, z), V(side * out, UPPER.top - 0.2, z), 0.012, mats.iron, 5);
+    yield;
   }
   for (const side of [-1, 1]) {
     const node = new Node();
     node.position.set(side * aside, crown, z);
     shell.ceiling.add(node);
     candleCrown(node, mats, HALL.high - crown);
+    yield;
   }
 }
 
@@ -113,8 +116,12 @@ export class KeepLamps {
   private readonly last = V(0, 0, 0);
 
   /** `lower`: the light over the hall's lower end, and what it burns at */
-  constructor(yard: Yard, shell: Shell, private readonly lower: PointLight, private readonly bright: number) {
-    hang(shell, yard.mats);
+  static *build(yard: Yard, shell: Shell, lower: PointLight, bright: number): Generator<void, KeepLamps> {
+    yield* hang(shell, yard.mats);
+    return new KeepLamps(yard, lower, bright);
+  }
+
+  private constructor(yard: Yard, private readonly lower: PointLight, private readonly bright: number) {
     this.lights = this.rooms.map(() => light(yard, LAMP, 0, LANTERN.light, 0));
     for (const slot of this.lights.keys()) this.stand(slot);
   }

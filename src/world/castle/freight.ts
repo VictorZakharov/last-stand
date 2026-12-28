@@ -6,6 +6,7 @@ import { circle, torus } from '../../engine/api/shapes/index.ts';
 import { donkeySteps, type Donkey } from '../../entities/models/donkey';
 import { NECK, onHead } from '../../entities/models/donkeyForm';
 import { askDonkey } from '../../entities/models/donkeyParts';
+import { markRoom } from '../roomMarks';
 import { G } from '../../state';
 import type { Obstacle } from '../../types';
 import { clamp, smooth } from '../../util';
@@ -89,7 +90,9 @@ export function* freight(parent: Node, mats: CastleMats, obstacles?: Obstacle[])
   Generator<void | PromiseLike<unknown>, Freight, undefined> {
   const waiting = askDonkey(CART_TUGS.x);
   const driver = yield* folkSteps('stablehand', undefined, SUPPLY_POST);
+  markRoom('castle', 'driver seated');
   yield waiting;
+  markRoom('castle', 'cart harness joined');
   const donkey = yield* donkeySteps(CART_TUGS.x);
   const dress = yield* merchantLooks(driver, donkey);
   const root = new Node();

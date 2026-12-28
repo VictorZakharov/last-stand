@@ -2,7 +2,10 @@
 
 - `walks/house.js` counts gaps of 20 ms or more from the unrounded animation timestamps.
   With `house=Highwarden&openMap=1&batches=10`, entry includes the walk and the bar. Arrival is the
-  first two seconds inside. Settled samples the last two seconds after planting finishes. Compare that
+  first two seconds from the scene switch, including any draw under the full bar. After bar starts
+  at the later of the switch and observed bar dismissal. Check both, the first draw and the bar maximum.
+  Use `--untraced` on both sides for wall time. Use a separate traced run to attribute a pause.
+  Settled samples the last two seconds after planting finishes. Compare that
   control with entry on the same run, especially when other builds are sharing the machine.
 
 - `--scenario hall --variants qualityHigh --view third --scale 1.25 --seconds 8 --listed 40 --js`

@@ -12,7 +12,7 @@ import { pastWalls } from '../pastWalls';
 import { scrubAt } from './cover';
 import { LAND, landHigh } from './lie';
 import { noiseAt } from './noise';
-import { gateShows, pieceAt, type Pieces } from './sowing';
+import { gateShows, pieceAt } from './sowing';
 
 type Tone = readonly [red: number, green: number, blue: number];
 /** a bush: how high its dome is to its width, its cards and how wide each is (its width 1), its leaves' colour at its foot and its
@@ -131,34 +131,38 @@ function grown({ rise, cards, card, foot, crown, flower, flowers }: Bush, seed: 
 export function scrub(parent: Node): { shown(): Generator<void>; rest(): Generator<void> } {
   const sprays = asLeaves(new LitMaterial({ map: sprayTexture(), alphaTest: 0.45, roughness: 0.92, vertexColors: true }));
   const shapes = BUSHES.map((bush, kind) => grown(bush, 811 + kind));
+  // The view through the gate depends on the patch, not on each of
+  // the 9,409 candidate spots in both passes.
+  const visible = Array.from({ length: PATCHES }, (_, patch) => gateShows(patch, PATCHES));
   return {
-    shown: () => plant(parent, sprays, shapes, (patch) => gateShows(patch, PATCHES)),
-    rest: () => plant(parent, sprays, shapes, (patch) => !gateShows(patch, PATCHES)),
+    shown: () => plant(parent, sprays, shapes, visible),
+    rest: () => plant(parent, sprays, shapes, visible.map(shown => !shown)),
   };
 }
 
-function* plant(parent: Node, sprays: LitMaterial, shapes: readonly Geometry[], isWanted: Pieces): Generator<void> {
+function* plant(parent: Node, sprays: LitMaterial, shapes: readonly Geometry[], wanted: readonly boolean[]): Generator<void> {
   const rng = mulberry(7127);
-  const stands: { x: number; z: number; turn: number; wide: number; tone: number }[][] = BUSHES.map(() => []);
+  type Shrub = { x: number; z: number; turn: number; wide: number; tone: number };
+  const stands = BUSHES.map(() => Array.from({ length: PATCHES }, (): Shrub[] => []));
   const half = Math.ceil(REACH / APART);
   for (let row = -half; row <= half; row++) {
     if (row % 8 === 0) yield;
     for (let column = -half; column <= half; column++) {
       const [dx, dz, turn, size, tone, chance, pick] = [rng(), rng(), rng(), rng(), rng(), rng(), rng()];
       const [x, z] = [LAND.x + (column + dx) * APART, LAND.z + (row + dz) * APART];
-      if (!isWanted(pieceAt(x, z, PATCHES)) || chance > scrubAt(x, z)) continue;
+      const patch = pieceAt(x, z, PATCHES);
+      if (!wanted[patch] || chance > scrubAt(x, z)) continue;
       // (each sort keeps to drifts of its own, with a few strays)
       const sort = noiseAt(x * 0.035, z * 0.035, 87) + (pick - 0.5) * 0.45;
       const kind = sort > 0.12 ? 0 : sort > -0.16 ? 1 : 2;
-      stands[kind].push({ x, z, turn: turn * TAU, wide: [1.05, 0.7, 0.85][kind] + size ** 2 * [1.35, 0.8, 0.9][kind], tone });
+      stands[kind][patch].push({ x, z, turn: turn * TAU, wide: [1.05, 0.7, 0.85][kind] + size ** 2 * [1.35, 0.8, 0.9][kind], tone });
     }
   }
   const tint = new Color();
   for (const [kind, shape] of shapes.entries()) {
-    yield;
-    for (let patch = 0; patch < PATCHES; patch++) {
-      const mine = stands[kind].filter(({ x, z }) => pieceAt(x, z, PATCHES) === patch);
+    for (const [patch, mine] of stands[kind].entries()) {
       if (!mine.length) continue;
+      yield;
       // (a plain level draws the first of them alone: dealt over the whole patch, not a side of it at a time)
       const dealt = mulberry(7200 + kind * PATCHES + patch);
       for (let k = mine.length - 1; k > 0; k--) {

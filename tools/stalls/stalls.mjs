@@ -33,7 +33,7 @@ import { startTrace, TraceLost } from './trace.mjs';
 import { within } from './within.mjs';
 import { liveCss, partsOf, VARIANTS } from './variants.mjs';
 import { stepClock } from './steps.mjs';
-import { goTo, WALKS_QUERY } from './villageWalks.mjs';
+import { castleOn, goTo, WALKS_QUERY } from './villageWalks.mjs';
 
 const REPO = resolve(import.meta.dirname, '../..');
 const OUT = join(REPO, 'tools/stalls/out');
@@ -78,6 +78,9 @@ async function openGame(context, url, options) {
   const cookies = Object.entries(cookiesFor(options)).map(([name, value]) => ({ name, value, url }));
   await context.addCookies(cookies);
   const page = await context.newPage();
+  if (options.scenario === 'house' && new URL(url).searchParams.get('house') === 'Highwarden') {
+    await page.addInitScript(castleOn);
+  }
   const errors = [];
   page.on('pageerror', (error) => errors.push(String(error)));
   await slowCpu(page, options.cpuSlowdown);
@@ -178,13 +181,15 @@ async function readOff(page, expression, picture) {
  *  showed, and a picture of the screen at its end (`picture`). */
 async function playTraced(browser, page, options, picture, clock = stepClock(options.scenario)) {
   const { js, angle, dawn, passes, paints } = options;
-  const trace = await startTrace(browser, { js, angle, dawn, passes, paints });
+  const trace = options.scenario === 'house' && options.untraced ? null
+    : await startTrace(browser, { js, angle, dawn, passes, paints });
   await page.evaluate(startRecording, MARK);
   const notes = await SCENARIOS[options.scenario](page, options.seconds * 1000, { ...options, picture });
   clock.lap(`the ${options.scenario} played`);
   const record = await page.evaluate(stopRecording, MARK);
-  const events = await trace.stop();
-  clock.lap('the trace taken');
+  const events = trace ? await trace.stop() : [];
+  if (trace) clock.lap('the trace taken');
+  else notes.push('untraced, page timings only');
   const before = options.before ? await page.evaluate(options.before) : undefined;
   if (before !== undefined) notes.push(`--before gave ${JSON.stringify(before)}`);
   await page.screenshot({ path: picture });

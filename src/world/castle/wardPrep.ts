@@ -42,9 +42,12 @@ export async function prepare<K extends keyof Prepared>(job: K, receive?: (batch
       arm();
       let batches = 0;
       running.onerror = running.onmessageerror = () => { note('error'); resolve(null); };
-      type Progress = 'loading board' | 'carving board' | 'packing board';
+      type Progress = 'loading board' | 'carving board' | 'packing board' | 'loading decor' | 'making decor';
       running.onmessage = ({ data }: MessageEvent<Prepared[K] | Batch | Progress | null>) => {
-        if (data === 'loading board' || data === 'carving board' || data === 'packing board') {
+        // A cold import can use most of the idle timeout before the first
+        // furnishing is ready. The door still only takes completed batches.
+        if (data === 'loading board' || data === 'carving board' || data === 'packing board' ||
+            data === 'loading decor' || data === 'making decor') {
           note(data);
           arm();
           return;

@@ -222,7 +222,7 @@ function* sweep(node: Node, mats: CastleMats, side: number): Generator<void> {
   band(0.045, () => 0.34, () => 0.4);
   band(0.05, (along) => sweepEdge(along) - 0.3, (along) => sweepEdge(along) - 0.22);
   yield;
-  sweepPanels(node, mats, side);
+  yield* sweepPanels(node, mats, side);
   yield;
   const count = Math.round(LONG / RAIL.gap);
   for (let k = 0; k < count; k++) {
@@ -308,6 +308,7 @@ export function* greatStair(yard: Yard): Generator<void, KeepOff[]> {
     vessel(fire, [[0.08, 0], [0.05, 0.08], [0.2, 0.2], [0.28, 0.32], [0.255, 0.31], [0.16, 0.22], [0, 0.21]], 0, LANDING + 1.65, 0, mats.gold, 28);
     // (chased: gadroons up from its foot, a rolled lip and a row of bosses under it)
     for (let k = 0; k < 20; k++) {
+      if (k % 5 === 0) yield;
       const round = (k / 20) * TAU, [out, along] = [Math.sin(round), Math.cos(round)];
       const rib = [[0.075, 0.105], [0.142, 0.15], [0.196, 0.2]].map(([r, y]) => new Vec3(out * r, LANDING + 1.65 + y, along * r));
       fine(bent(fire, rib, 0.0125, mats.gold, 6, 6));
@@ -316,6 +317,7 @@ export function* greatStair(yard: Yard): Generator<void, KeepOff[]> {
     for (const [r, y, thick] of [[0.274, 0.318, 0.011], [0.215, 0.218, 0.006], [0.054, 0.082, 0.009]]) {
       fine(add(fire, shapes.torus(r, thick, 7, 40).rotateX(Math.PI / 2), mats.gold, 0, LANDING + 1.65 + y, 0));
     }
+    yield;
     bowlOfCoals(fire, mats, 0.198, LANDING + 1.935, side < 0 ? 5 : 9);
     yield;
     walkedPast(fire);

@@ -12,7 +12,9 @@ function sceneryFrom(): { line: string; onPage: string[] } {
   return { line: 'Scenery by workers: ' + (marks.length - onPage.length) + ' of ' + marks.length + ' batches', onPage };
 }
 
-interface CastleOptions { canary: boolean; entry?: boolean; key?: boolean; furnitureOnly?: boolean }
+interface CastleOptions {
+  canary: boolean; entry?: boolean; key?: boolean; furnitureOnly?: boolean; view?: 'top' | 'third' | 'first';
+}
 
 /** Take the player through the ward or check the furniture on both floors. */
 export async function castle(lab: Lab, options: CastleOptions): Promise<Report> {
@@ -36,7 +38,7 @@ export async function castle(lab: Lab, options: CastleOptions): Promise<Report> 
   }
 }
 
-async function route(lab: Lab, { canary, entry, key, furnitureOnly }: CastleOptions): Promise<Report> {
+async function route(lab: Lab, { canary, entry, key, furnitureOnly, view }: CastleOptions): Promise<Report> {
   const { lastPerfFrame } = await import('../../../../src/ui/perfHud');
   const { toVillage } = await import('../village');
   const { untilInRealTime } = await import('../villageWaits');
@@ -51,6 +53,7 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly }: CastleOpti
   const problems: string[] = [];
   const { holdHour } = await import('../../../../src/game/clock');
   await toVillage(lab);
+  if (view) await lab.useView(view);
   holdHour(11); // All shifts on duty. The studio also exercises supper and both night watches.
   /** what the keep's floors hold for him to rest on, at the least */
   const RESTS: Readonly<Record<string, Parameters<typeof furniture>[0]>> = {
@@ -383,6 +386,30 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly }: CastleOpti
     } else await lab.step(58);
     if (at) await lab.touchUp();
     if (!await untilInRealTime(lab, arrived, 3000)) throw new Error('Could not enter through ' + door);
+    if (door === 'castleArch') {
+      const prefix = 'room castle: ';
+      const marks = performance.getEntriesByType('mark').filter(m => m.name.startsWith(prefix));
+      const opening = marks.find(m => m.name === prefix + 'its bar asked for');
+      if (!prebuilt && !opening) problems.push('Missing ward opening time');
+      const start = opening?.startTime ?? held;
+      lines.push('Ward from bar request (ms) ' + marks.map(m => m.name.slice(prefix.length) + ' '
+        + Math.round(m.startTime - start)).join(', '));
+      // These used to be twenty unmeasured steps before the walk. At the
+      // landing the garden can be closer in x than it is along the road.
+      const { x, z } = G.player.pos;
+      let last = browser.realNow();
+      for (let i = 0; i < 20; i++) {
+        last = await liveStep(last);
+        for (const [name, time] of Object.entries(wardWork)) {
+          if (!buckets.has(name)) buckets.set(name, []);
+          buckets.get(name)!.push(time);
+        }
+      }
+      lines.push('Landing at ' + x.toFixed(1) + ',' + z.toFixed(1) + ' mean ms ' +
+        [...buckets].map(([name, values]) => name + ' ' +
+          (values.reduce((a, b) => a + b, 0) / values.length).toFixed(1)).join(', '));
+      reportFrames('Landing');
+    }
     if (door === 'keepDoor') {
       await lab.step(1);
       lines.push('Keep from press through first frame (ms) ' + Math.round(window.__labClock.realNow() - held));
@@ -443,7 +470,7 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly }: CastleOpti
     }
     lines.push('Speakers present ' + (speakers.length - missing.length) + '/' + speakers.length);
     if (entry && door === 'keepDoor') break;
-    await lab.step(20);
+    if (door !== 'castleArch') await lab.step(20);
     if (door === 'castleArch') {
       const { line, onPage } = sceneryFrom();
       lines.push(line);

@@ -95,8 +95,8 @@ const HELP = {
   stay: ['', 'boot: the return stays in its lobby, Start never pressed and nothing waited for: `--read`\'s walk runs '
     + 'right after the reveal and `--seconds`, traced, as a player presses something soon after the lobby shows, '
     + 'before anything has warmed behind it (`walks/coopRoom.js`: trace X9G1-EVEH, a room opened 8.6 s in)'],
-  untraced: ['', 'boot: no browser trace: the frames and the game\'s own measures alone, sooner done and with nothing '
-    + 'recording on the CPU as they\'re timed (what held a frame up isn\'t said)'],
+  untraced: ['', 'For boot or house, measure frames without Chrome tracing. This reduces CPU overhead but omits '
+    + 'the trace events that explain a slow frame.'],
   'walk-in': ['', 'boot: each visit that fights walks to its battleground\'s portal (`--biome`) and presses Start as '
     + 'its card shows, as a player does: the frames of the walk summed up apart, what the fight\'s readying behind the '
     + 'village costs them (with `--cold-return` the return alone: its first visit leaves without a fight)'],

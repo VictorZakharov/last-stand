@@ -153,7 +153,7 @@ import { markPassesWith } from './core/renderer';
 import { traceNow } from './perf/upload';
 import { initBugReport, openBugReport, closeBugReport, bugReportOpen, bugReportAfterRender } from './ui/bugReport';
 import { initPerfHud, perfBeginFrame, perfEndFrame, perfSplit, perfLap, perfClock } from './ui/perfHud';
-import { wardWork } from './world/roomMarks';
+import { markRoom, wardWork } from './world/roomMarks';
 import { initNetHud } from './ui/netHud';
 import { drawBattleLog, initBattleLog } from './ui/battleLog';
 import { initAltCursor, updateAltCursor } from './ui/altCursor';
@@ -1779,8 +1779,8 @@ function buildInSpareTime(start: number): void {
 }
 
 // perfLap() marks the end of each stage for the performance report's breakdown.
-// `draw` is false during non-rendered co-op catch-up ticks (`stepBetweenFrames`, `backgroundStep`, intermediate
-// `stepTo` steps) so simulation, input and network keep up without running expensive 3D posing or DOM updates.
+// Skip posing and view updates on co-op catch-up ticks and reused solo loading backdrops.
+// Simulation, input and the network still advance on these ticks.
 function update(dt: number, draw = true): void {
   perfLap();
   updateInputRay();
@@ -1959,7 +1959,7 @@ function backgroundStep(): void {
 }
 everyTickEvenHidden(backgroundStep);
 
-/** One step of the game, `dt` s long (`draw` false on non-rendered co-op catch-up ticks). */
+/** One step of the game, `dt` s long (`draw` false on non-rendered ticks). */
 function stepGame(dt: number, draw = true): void {
   if (patchBuild && G.mode === 'run' && waitingForFight()) return;
   G.dt = dt;
@@ -2037,9 +2037,9 @@ function refreshCovered(): void {
   stepGame(0, true);
 }
 
-// Only the dimmed village behind the castle loading bar can reuse a frame. The bar, input,
-// co-op and simulation continue on every callback. Resume full draws as soon as it goes.
-let lastBackdrop = -Infinity;
+// Present the moving bar over a retained solo view, just as for the pause menu.
+const drawBackdrop = () => render(true);
+let wardDrawn = false;
 function frame(timestamp: number, prepareOnExit: boolean): void {
   const began = perfClock.now();
   lobbyPace.start(began, RUST.backend === 'webgl2');
@@ -2064,9 +2064,10 @@ function frame(timestamp: number, prepareOnExit: boolean): void {
   updateMusic(dt, talkMusic(musicWanted()));
   framePart('music');
   const t0 = perfClock.now();
-  beginKeepFrame(t0);
+  beginKeepFrame(began);
   // (the developer mode's time: frozen, slowed, a step)
   const simDt = dev ? dev.simDt(dt) : dt;
+  const backdrop = revealed && castleBarUp() && G.mode === 'menu' && !isCoop() && !G.paused && !photoOn();
   if (!leaving && !G.paused && revealed && simDt > 0) {
     // (the loading's frames aren't the device's: a loading bar or a program compiled at a draw holds Auto; during
     // background warm-ups Auto still withholds step-downs but allows GPU-timed upward startup jumps within `< 1 s`)
@@ -2088,7 +2089,7 @@ function frame(timestamp: number, prepareOnExit: boolean): void {
     const now = performance.now();
     if (simDt === dt && frameCatchesUp(now, isCoop())) {
       if (!stepTo(now, (sDt, last) => stepGame(sDt, last))) stepGame(0, true);
-    } else stepGame(simDt, true);
+    } else stepGame(simDt, !backdrop);
   } else if (!revealed && prepareOnExit && !isWarming()) {
     refreshCovered();
   }
@@ -2112,13 +2113,10 @@ function frame(timestamp: number, prepareOnExit: boolean): void {
   framePart('guide, overlays');
   const t1 = perfClock.now();
   // (its first frames shown watched for a draw left out, which the boot's notes say)
-  if (!revealed || !castleBarUp() || timestamp - lastBackdrop >= 1000 / 30) {
-    lastBackdrop = timestamp;
-    if (revealed) revealDrawn(render);
-    else render();
-    // (counted till the GPU says it's done with it: the recorder's frames ahead, perf/gpuAhead.ts)
-    frameSent((engineDevice() as { queue?: Parameters<typeof frameSent>[0] } | null)?.queue);
-  }
+  if (revealed) revealDrawn(backdrop ? drawBackdrop : render);
+  else render();
+  // (counted till the GPU says it's done with it: the recorder's frames ahead, perf/gpuAhead.ts)
+  frameSent((engineDevice() as { queue?: Parameters<typeof frameSent>[0] } | null)?.queue);
   framePart('render');
   bugReportAfterRender();
   const drawn = perfClock.now();
@@ -2135,6 +2133,13 @@ function frame(timestamp: number, prepareOnExit: boolean): void {
   endInputFrame();
   perfEndFrame();
   framePartsEnd();
+  // Keep the cost of the first full frame visible even when the bar covers it.
+  if (G.arena?.room !== 'castle') wardDrawn = false;
+  else if (!backdrop && !wardDrawn) {
+    wardDrawn = true;
+    const parts = lastFrameParts().filter(part => part.ms >= 1).map(part => part.name + ' ' + Math.round(part.ms));
+    markRoom('castle', 'first draw ' + Math.round(perfClock.now() - began) + ' ms (' + parts.join(', ') + ')');
+  }
 }
 
 boot().catch((e) => {
