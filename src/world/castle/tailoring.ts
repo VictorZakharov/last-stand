@@ -1,7 +1,7 @@
 // What the castle's people wear on their trunks: the tunic or gown, its pleats, its trimmings, an apron, a cloak, and what
 // hangs from the belt. (looks.ts says who wears what; dress.ts makes one mesh of it.)
 import type { CastleSpeaker, Livery } from '../../data/castle';
-import { floats, Vec3, type Geometry } from '../../engine/api/index.ts';
+import { floats, Geometry, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { oval, rowsSurface } from '../../entities/models/rowSurface';
 import type { Joints } from '../../entities/models/rig';
@@ -56,7 +56,7 @@ function anglesOf(from: number, to: number, pleated: boolean): number[] {
 const CLOAK = { open: 1.75 };
 
 /** A closed surface through a garment's rows, or as much of it round as from one angle to another (rad, 0 ahead). */
-function trunk(rows: Rows, drape?: Drape, from = 0, to = TAU, apron?: Outfit['over']): Geometry {
+function trunk(rows: Rows, drape?: Drape, from = 0, to = TAU, cover?: { wide: number; hem: number }): Geometry {
   const angles = anglesOf(from, to, !!drape);
   const made = rowsSurface(rows.map(([y, w, d, front]) => angles.map((angle) => {
     const [x, z] = clothAt(angle, y, w, d, drape);
@@ -68,12 +68,12 @@ function trunk(rows: Rows, drape?: Drape, from = 0, to = TAU, apron?: Outfit['ov
     return V(x, y + lift, z + front * toe ** 2);
   })));
   if (to - from >= TAU - 0.001) closeSeam(made, angles.length);
-  if (apron) {
+  if (cover) {
     // Leave the skirt under the seams but omit its hidden centre. At a
     // distance the two surfaces lose different pleats and cross one another.
     const hidden = (vertex: number) => {
       const angle = angles[vertex % angles.length], y = rows[Math.floor(vertex / angles.length)][0];
-      return y >= apron.hem + 0.02 && y <= 0.95 && Math.min(angle, TAU - angle) < apron.wide - 0.1;
+      return y >= cover.hem + 0.02 && y <= 0.95 && Math.min(angle, TAU - angle) < cover.wide - 0.1;
     };
     const faces = made.index!.array, visible: number[] = [];
     for (let i = 0; i < faces.length; i += 3) {
@@ -87,6 +87,50 @@ function trunk(rows: Rows, drape?: Drape, from = 0, to = TAU, apron?: Outfit['ov
     made.setAttribute(FOLD_SHADE, floats(new Float32Array(shade), 1));
   }
   return made;
+}
+
+/** Sew the diamonds into the first fold above the hem. Each has its centre
+ * on a panel vertex and its four corners along the actual sloping edges.
+ * A flat row of boxes hung in mid-air when a long hem rose over the toe. */
+function lozenges(panel: Geometry, across: number): Geometry[] {
+  const { position, normal } = panel.attributes;
+  const points = Array.from({ length: position.count }, (_, i) => new Vec3().fromBufferAttribute(position, i));
+  const shade = Array.from(panel.attributes[FOLD_SHADE].array);
+  const faces = Array.from(panel.index!.array);
+  // Split both triangles on the edge. A corner with no matching vertex on
+  // the cloth can lift off it as the weight transfers from one leg to the other.
+  function stitch(a: number, b: number) {
+    const t = 0.015 / points[a].distanceTo(points[b]);
+    if (t >= 0.96) return points[b];
+    const cut = points.length;
+    points.push(points[a].clone().lerp(points[b], t));
+    shade.push(lerp(shade[a], shade[b], t));
+    for (let i = 0; i < faces.length; i += 3) {
+      for (let k = 0; k < 3; k++) {
+        const from = faces[i + k], to = faces[i + (k + 1) % 3];
+        if (!(from === a && to === b || from === b && to === a)) continue;
+        faces.push(cut, to, faces[i + (k + 2) % 3]);
+        faces[i + (k + 1) % 3] = cut;
+        break;
+      }
+    }
+    return points[cut];
+  }
+  const studs = [-2, -1, 0, 1, 2].map(i => {
+    const centre = across + Math.round((1 + i / 3) * (across - 1) / 2);
+    const pin = points[centre];
+    const top = new Vec3().fromBufferAttribute(normal, centre).multiplyScalar(0.004).add(pin);
+    const corners = [1, across, -1, -across].map(offset => stitch(centre, centre + offset));
+    const stone = new Geometry().setFromPoints([pin, top, ...corners]);
+    stone.setIndex([1, 2, 3, 1, 3, 4, 1, 4, 5, 1, 5, 2, 0, 3, 2, 0, 4, 3, 0, 5, 4, 0, 2, 5]);
+    stone.computeVertexNormals();
+    return stone;
+  });
+  panel.deleteAttribute('position').deleteAttribute('normal').deleteAttribute('uv');
+  panel.setFromPoints(points).setIndex(faces);
+  panel.setAttribute(FOLD_SHADE, floats(shade, 1));
+  panel.computeVertexNormals();
+  return studs;
 }
 
 /** The two edges of a garment closed round are lit as one: each took its own faces' light, a line down its front. */
@@ -170,7 +214,11 @@ export function dressTrunk(dress: Dress, j: Joints, look: Outfit, id: CastleSpea
   ];
   const at = j.root;
   const drape: Drape = { deep: hem < 0.35 ? 0.062 : 0.05, top: hips + 0.03, foot: hem };
-  dress.add(trunk(body, drape, 0, TAU, gown ? look.over : undefined), look.tunic, at, 'cloth', follow);
+  const armed = inPlate(look);
+  const wide = armed ? 0.57 : gown ? 0.87 : 0.47;
+  const panelled = !look.over && !carrier;
+  const cover = panelled ? { wide, hem } : gown ? look.over : undefined;
+  dress.add(trunk(body, drape, 0, TAU, cover), look.tunic, at, 'cloth', follow);
   // (the belt, its buckle, a pouch at the hip)
   const girth = 0.176 * b * narrow + 0.008, deep = 0.134 * b + 0.008;
   dress.add(trunk([[waist - 0.028, girth + 0.004, deep + 0.004, 0], [waist - 0.026, girth + 0.01, deep + 0.01, 0],
@@ -244,7 +292,6 @@ export function dressTrunk(dress: Dress, j: Joints, look: Outfit, id: CastleSpea
       }), 0x1d3149, 0.0042);
     }
   }
-  const armed = inPlate(look);
   const lined = id === 'castellan' || id === 'chronicler' || id === 'page';
   // The shoulder mantle flares over the seam. Raised cords and fitted plates use the
   // same blended chest weights as the doublet, including at the bottom of a stroke.
@@ -305,21 +352,17 @@ export function dressTrunk(dress: Dress, j: Joints, look: Outfit, id: CastleSpea
     }
   }
   const panel = body.filter(([y]) => y <= hips);
-  if (!look.over && !carrier) {
+  if (panelled) {
     const outer = panel.map(([y, w, d]) => [y, w + 0.009, d + 0.012, 0] as const);
-    const wide = armed ? 0.57 : gown ? 0.87 : 0.47;
-    dress.add(trunk(outer, drape, -wide, wide), lined ? 0x344f71 : look.tunic, at, 'cloth', follow);
-    for (const side of [-1, 1]) {
-      binding(outer.map(([y, w, d]) => {
-        const [x, z] = clothAt(wide * side, y, w, d, drape);
-        return V(x, y, z + 0.004);
-      }), thread);
+    const front = trunk(outer, drape, -wide, wide);
+    const { position } = front.attributes;
+    const across = position.count / outer.length;
+    const studs = lozenges(front, across);
+    dress.add(front, lined ? 0x344f71 : look.tunic, at, 'cloth', follow);
+    for (const offset of [0, across - 1]) {
+      binding(outer.map((_, row) => new Vec3().fromBufferAttribute(position, row * across + offset)), thread);
     }
-    for (let i = -2; i <= 2; i++) {
-      const [x, z] = clothAt(i * wide / 3, hy + 0.077, hw + 0.011, hd + 0.018, drape);
-      dress.add(shapes.box(0.022, 0.022, 0.005).rotateZ(Math.PI / 4).translate(x, hy + 0.077, z),
-        thread, at, 'cloth', follow);
-    }
+    for (const stud of studs) dress.add(stud, thread, at, 'cloth', follow);
   }
   for (const sign of [-1, 1]) {
     const seam = body.filter(([y]) => y >= 1.14 && y < 1.49).map(([y, w, d, rise]) => {

@@ -9,6 +9,7 @@ import { DELIVERY } from '../../src/world/castle/freightRoute';
 import { LOOKS } from '../../src/world/castle/looks';
 import type { Role } from '../../src/world/castle/outfit';
 import { BAY } from '../../src/world/castle/unload';
+import { panelTrim } from './panelTrim';
 
 /** Occupied points of a posed figure. The head and swinging limbs can
  * pass a wall or another body well before their roots meet. */
@@ -58,6 +59,11 @@ function tunic(node: Node, index: number | string) {
   const { j } = node.userData.motionRig as Body;
   const mesh = node.getObjectByName('castle cloth') as SkinnedMesh;
   const { position } = mesh.geometry.attributes;
+  const weights = mesh.geometry.attributes.skinWeight;
+  for (let i = 0; i < weights.count; i++) {
+    const sum = weights.getX(i) + weights.getY(i) + weights.getZ(i) + weights.getW(i);
+    if (!(Math.abs(sum - 1) < 1e-6)) throw Error(`${index} cloth ${i} skin weights sum to ${sum}`);
+  }
   const point = new Vec3(), lower = new Vec3();
   let count = 0;
   while (count < position.count && position.getY(count) < 0.95) count++;
@@ -111,6 +117,7 @@ export async function tailoringCheck(hz: number) {
       next = steps.next();
     }
     const body = next.value;
+    const trim = panelTrim(body, id);
     const cloth = tunic(body.root, id), gap = new Gap();
     const goal = { x: 0, z: 0 };
     const dt = 1 / hz;
@@ -127,7 +134,9 @@ export async function tailoringCheck(hz: number) {
       body.root.position.z += goal.z * dt;
       body.pose(dt, t, { speed, goal, left: null, right: null, look: null, lean: 0, turn: 0 });
       cloth(t, gap);
+      trim?.sample();
     }
+    trim?.report(hz, measured, faults);
     measured.push('Tunic ' + gap.label);
     if (!(gap.value >= 0 && Number.isFinite(gap.value))) faults.push(id + ' exposed leg');
   }

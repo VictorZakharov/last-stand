@@ -118,7 +118,9 @@ export class Dress {
       }
       let k = 0;
       weights(point, (follow, share) => {
-        if (share <= 0.001 || k > 3) return;
+        // Dropping even one part in a thousand moves the skinned point by
+        // 3 cm at the keep. All four weights together must still total one.
+        if (share <= 0 || k > 3) return;
         bones[i * 4 + k] = this.boneOf(follow);
         shares[i * 4 + k++] = share;
       });

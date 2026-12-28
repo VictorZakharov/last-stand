@@ -1,0 +1,91 @@
+// Follow the studs and their own fabric edges through a stride and a flight of stairs.
+import { COURT, FRONT, FRONT_FOOT, KEEP_FLOOR, STEP } from '../../src/data/castlePlan';
+import { Vec3, type SkinnedMesh } from '../../src/engine/api/index.ts';
+import type { Body } from '../../src/world/castle/folk';
+import { outfit, type Role } from '../../src/world/castle/outfit';
+import { Treads } from '../../src/world/castle/treads';
+
+interface Stitch { stud: number; cloth: number }
+
+// Each stud begins at an existing panel vertex, with its peak 4 mm above
+// it. Find the supporting edges among the actual rendered triangles. This
+// also catches trim sewn into a hidden or discarded part of the garment.
+function stitches(mesh: SkinnedMesh): Stitch[] {
+  const { position } = mesh.geometry.attributes;
+  const faces = mesh.geometry.index!.array;
+  const rest = (at: number) => new Vec3().fromBufferAttribute(position, at);
+  const matches: Stitch[] = [];
+  for (let i = 0; i + 5 < position.count; i++) {
+    if (position.getY(i) > 0.9 || position.getZ(i) < 0.1) continue;
+    const centre = rest(i);
+    if (Math.abs(centre.distanceTo(rest(i + 1)) - 0.004) > 1e-6) continue;
+    let cloth = i - 1;
+    while (cloth >= 0 && centre.distanceToSquared(rest(cloth)) > 1e-12) cloth--;
+    if (cloth < 0) continue;
+    const edges = new Set<number>();
+    for (let k = 0; k < faces.length; k += 3) {
+      if (faces[k] >= i || faces[k + 1] >= i || faces[k + 2] >= i) continue;
+      if (faces[k] !== cloth && faces[k + 1] !== cloth && faces[k + 2] !== cloth) continue;
+      edges.add(faces[k]).add(faces[k + 1]).add(faces[k + 2]);
+    }
+    edges.delete(cloth);
+    matches.push({ stud: i, cloth });
+    for (let stud = i + 2; stud <= i + 5; stud++) {
+      const corner = rest(stud);
+      for (const end of edges) {
+        if (corner.distanceTo(rest(end)) > 1e-6) continue;
+        matches.push({ stud, cloth: end });
+        break;
+      }
+    }
+    i += 5;
+  }
+  return matches;
+}
+
+function steps(body: Body, hz: number, sample: () => void) {
+  const dt = 1 / hz, speed = 0.84;
+  for (const sign of [-1, 1]) {
+    const goal = { x: 0, z: sign * speed };
+    const stair = new Treads(body.gait.legs.measureFeet());
+    const start = sign > 0 ? FRONT.edge - 0.9 : FRONT_FOOT + 0.9;
+    body.gait.place();
+    body.root.rotation.y = sign > 0 ? 0 : Math.PI;
+    for (let time = 0; time * speed < FRONT_FOOT - FRONT.edge + 1.8; time += dt) {
+      const z = start + goal.z * time;
+      const y = KEEP_FLOOR - STEP.rise * ((z - FRONT.edge) / FRONT.going + 0.5);
+      body.root.position.set(0, Math.max(COURT, Math.min(KEEP_FLOOR, y)), z);
+      body.pose(dt, time, { goal, speed, stair, left: null, right: null, look: null, lean: 0, turn: 0 });
+      body.root.updateMatrixWorld(true);
+      sample();
+    }
+  }
+}
+
+/** Measure the five anchors and all twenty corners, including on Isolde's
+ * route from the keep. An unsewn row of boxed studs fails the count. */
+export function panelTrim(body: Body, id: Role) {
+  const look = outfit(id);
+  if (look.over || look.porter || id === 'carrier') return;
+  const mesh = body.root.getObjectByName('castle cloth') as SkinnedMesh;
+  const points = stitches(mesh);
+  const a = new Vec3(), pin = new Vec3();
+  let gap = 0, frames = 0;
+  function sample() {
+    const pose = mesh.poser();
+    for (const { stud, cloth } of points) {
+      gap = Math.max(gap, pose(cloth, a).distanceTo(pose(stud, pin)));
+    }
+    frames++;
+  }
+  return {
+    sample,
+    report(hz: number, measured: string[], faults: string[]) {
+      const level = frames;
+      if (id === 'castellan' || id === 'guard') steps(body, hz, sample);
+      const stamp = `${points.length} stitches, ${frames - level} stair frames`;
+      measured.push(`${id} trim ${stamp}, ${gap.toFixed(5)}m`);
+      if (points.length !== 25 || !(gap < 0.0001)) faults.push(id + ' loose hem trim');
+    },
+  };
+}
