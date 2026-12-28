@@ -171,7 +171,8 @@ export async function deliveryCheck(hz: number) {
   measured.push(`Clerk ${count} contacts, gap ${hand.toFixed(5)} m ${when}, canary ${canary}`);
   measured.push(`Vessels ${fastest.toFixed(3)} m/s ${reason}, turn ${twist.toFixed(2)} rad/s, lost ${lost}`);
   if (seated < hz * 12 || drift > 0.0005 || deck > 0.0005) faults.push('Unsupported cargo');
-  measured.push(`Clerk elbow ${bent.toFixed(1)}°, wrist ${angled.toFixed(1)}°, skew ${skew.toFixed(4)}, curl ${curl.toFixed(2)}`);
+  measured.push(`Clerk elbow ${bent.toFixed(1)}°, wrist ${angled.toFixed(1)}°, `
+    + `skew ${skew.toFixed(4)}, curl ${curl.toFixed(2)}`);
   if (!(bent < 142 && angled < 45 && skew < 0.01 && curl > 0.55)) faults.push('Scale grip or wrist');
   if (hand > 0.003 || !canary || count < 60 * hz) faults.push('Scale hand missed the slide');
   if (lost || fastest > 1.3 || twist > 2.5) faults.push('Cargo discontinuity');

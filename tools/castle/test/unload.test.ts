@@ -82,6 +82,24 @@ test('a visitor in the doorway delays the load, then the men take up the same st
   }
 });
 
+test('the watch brakes the bar if a visitor steps under it after closing begins', () => {
+  for (const [index, mark] of [[8, 39], [9, 31.3]]) for (const hz of [24, 30, 60]) {
+    const queue = new BayQueue();
+    const start = startOf('basket') + mark + 0.35;
+    const height = unloading(index, queue.sample(start, false)).gate;
+    assert.ok(height > 0.7 && height < 1);
+    for (let i = 1; i <= hz; i++) {
+      const held = queue.sample(start + i / hz, true, index === 8);
+      assert.equal(unloading(index, held).gate, height);
+      assert.equal(unloading(index, held).crank, 1);
+    }
+    for (let i = 1; i <= 2 * hz; i++) {
+      const released = queue.sample(start + 1 + i / hz, false, index === 8);
+      assert.ok(Math.abs(released - start - i / hz) < 1e-6);
+    }
+  }
+});
+
 test('the watch holds the bar for a late visitor and the cellar inherits the delay', () => {
   for (const [round, mark] of [[8, 39], [9, 31.3]]) {
     const queue = new BayQueue();

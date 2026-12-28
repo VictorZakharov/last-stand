@@ -2,7 +2,7 @@
 // actually blocks a passage. Recover it while the crew waits for its next
 // job, never by accelerating the carried load or jumping to the new mark.
 import { COOK, manifest, roundAt } from './dayBook.ts';
-import { startOf, loadAt } from './unload.ts';
+import { closingAt, startOf, loadAt } from './unload.ts';
 
 export class BayQueue {
   private last = -1;
@@ -28,7 +28,11 @@ export class BayQueue {
     // the load as well, including just before the watch lowers the bar.
     if (blocked) {
       const back = load === 'basket' && rejected;
-      for (const mark of [18.4, back ? 30 : 25.5, back ? 39 : 31.3]) {
+      const lower = closingAt(back);
+      // A visitor can still walk under the far end after the first few
+      // degrees of travel. Brake at this exact angle, with the crank held.
+      if (phase >= lower.start && phase < lower.end) return this.shown;
+      for (const mark of [18.4, back ? 30 : 25.5, lower.start]) {
         const wait = start + mark;
         if (this.shown <= wait && this.shown + dt >= wait) return this.shown = wait;
       }

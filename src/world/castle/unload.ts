@@ -67,6 +67,11 @@ export function carryAt(load: Goods, u: number) {
   return { load, x, z, yaw, lift, grip, blocked: u >= 17.15 && u < 18.45, walk: 0, floor: COURT, roll: deck.roll };
 }
 
+/** The guard holds the bar longer to let the rejected load pass twice. */
+export function closingAt(rejected: boolean) {
+  return rejected ? { start: 39, end: 41 } : { start: 31.3, end: 32.7 };
+}
+
 /** A broken seal stays with its shipment. The bearer brings it back out
  * through the same gate onto the empty cart instead of sending it below. */
 export function unloading(index: number, t: number) {
@@ -83,8 +88,8 @@ export function unloading(index: number, t: number) {
       - EAST * (easeIn(phase, 8.43, 7.08) + easeIn(phase, 5.46, 4.26));
     action.blocked = false;
   }
-  const gate = Math.min(easeIn(u, 16.85, 18.25), easeIn(u, rejected ? 41 : 32.7, rejected ? 39 : 31.3));
-  const seated = rejected ? 41 : 32.7;
+  const { start: lower, end: seated } = closingAt(rejected);
+  const gate = Math.min(easeIn(u, 16.85, 18.25), easeIn(u, seated, lower));
   const crank = easeIn(u, 13.8, 16.69) * easeIn(u, seated + 3.1, seated + 0.14);
   const down = rejected ? 0 : easeIn(u, 34, 47);
   const up = easeIn(u, 48, 58);
