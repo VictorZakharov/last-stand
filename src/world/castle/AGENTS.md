@@ -201,7 +201,7 @@ match that level of detail here"). What each rule below was learned from is a pi
   between the eye and him thins alone, to a ghost of its nearest face as the village's houses do (`core/cutFade.ts`), never
   away (from the owner: "this roof should be thinned according to our village rules, but it just disappears"). It's held
   thin a moment after it's clear, or it came and went as he turned. The studio holds the fades whole (`holdCutFades`). How much is left
-  is each part's own (`Cut.left`): the keep, over half the view, was a veil at a tower's 0.3, and the slates at it were no roof. Where two
+  is each part's own (`Cut.left`); the keep, over half the view, opens round him instead (`openedRound.ts`). Where two
   stretches meet each is mitred to the corner's half angle: butted, a wedge of sky stood between them.
 - `dress.ts`, `tailoring.ts`, `limbwear.ts`, `headwear.ts`, `looks.ts`: one skinned mesh a material a body. Who wears what is
   data in `looks.ts`. The archers go light (`Look.light`: a quilted jack, leather bracers, a coif), plate is the gates' and the

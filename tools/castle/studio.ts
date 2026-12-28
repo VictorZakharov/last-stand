@@ -37,14 +37,16 @@ import { service } from './service';
 import { ladderCheck } from './ladderCheck';
 import { motionCheck, STEP } from './motionCheck';
 import { holdCutFades } from '../../src/core/cutFade';
+import { updateSeeThrough } from '../../src/core/seeThrough';
 import { pieceCosts, pieceSheet, type Sheet } from './pieces';
 import { PLACES, type PlaceId } from './places';
 import type { View } from './views';
+import { standIn } from './standIn';
 import { workshop } from './workshop';
 
 /** What the ward is asked to be: its hour, how long its day has run (s), where the hero stands, who he talks to. */
 export interface Asked { hour?: number; clock?: boolean; at?: number; hero?: [number,
-  number]; talk?: string; task?: string }
+  number]; talk?: string; task?: string; him?: boolean }
 
 /** the eye's adaptation the game's top view and close views are graded by (core/renderer.ts `ADAPT`) */
 const GRADES = { top: { small: 0.35, large: 0.11 }, close: { small: 1.2, large: 0.26 } };
@@ -69,6 +71,8 @@ const PHOTOGRAPHED = ['bark', 'cobblestone'] as const;
 let room: Room;
 /** whether where the hero stands was asked for */
 let placed = false;
+/** the figure that stands for him (`--him`), once it's asked for */
+let himself: Node | null = null;
 const marks: Record<string, number> = {};
 
 /** The engine up, and what the place asks of the game. */
@@ -162,6 +166,10 @@ function aimed(view: View): Grade {
     const { pos } = G.player;
     G.player.obj.position.set(pos.x, view.stands ?? groundAt(pos.x, pos.z), pos.z);
   }
+  // (what opens round him is told where he is as the game's camera tells it, nothing else dissolved)
+  const { x: hisX, y: hisY, z: hisZ } = G.player.obj.position;
+  updateSeeThrough(hisX, hisY + 1.2, hisZ, 0, 0, hisY);
+  himself?.position.copy(G.player.obj.position);
   room.update(0, G.time);
   // (what's seen through as it's left once it has faded: a still has no frames for it to ease over)
   holdCutFades(true);
@@ -251,8 +259,10 @@ let ran = 0;
 const exchange: Node[] = [];
 
 /** The ward made ready as `asked`. */
-async function ready({ hour = 10, at = 2, hero, talk, task }: Asked): Promise<void> {
+async function ready({ hour = 10, at = 2, hero, talk, task, him = false }: Asked): Promise<void> {
   await booted;
+  if (him && !himself) G.scene.add(himself = standIn());
+  if (himself) himself.visible = him;
   holdHour(hour);
   if (!INSIDE && !ran && !exchange.length) {
     const [x, z] = INNER_WATCH.round[0].at;

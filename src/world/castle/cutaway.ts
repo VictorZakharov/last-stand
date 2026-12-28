@@ -6,12 +6,15 @@
 // our village rules, but it just disappears", "we need better indication that its a keep").
 import type { Mesh, Node, Vec3 } from '../../engine/api/index.ts';
 import { cutFadesHeld, fadeTwin, Fading } from '../../core/cutFade';
+import { openRoundHim, opensRoundHim } from './openedRound';
 import type { Cut } from './raising';
 
 /** How much of a part is left as it's seen through, if it doesn't say (`Cut.left`; the village's houses leave about a third). The
- *  keep, as wide as the court behind it, says less: at a third it hung over the yard as a veil. Its slates, all there is of
- *  the roof, say more: at a third they read as gone. */
+ *  slates of the keep's roof, all there is of it, say more: at a third they read as gone. */
 const LEFT = 0.3;
+/** and of what's gone with something opened round him, which thins it with itself (`openedRound.ts`): all but whole, so it's
+ *  still drawn as a ghost */
+const WITH_IT = 0.999;
 
 /** how far each side of him the sight is kept clear, more for what's cut already, and how high the lines to him end (m) */
 const CLEAR = { shown: 1.1, cut: 1.7, high: 1.1 };
@@ -31,22 +34,33 @@ class Thinned {
   private waited = 0;
   private fade: Fading | null = null;
 
-  constructor(readonly node: Node, private left = LEFT) {}
+  /** it went with what it stands on, not by itself */
+  withIt = false;
+
+  /** `opens`: round him, not alike all over, and what stands on it with it: 'itself', or 'with' it. */
+  constructor(readonly node: Node, private left = LEFT, readonly opens: 'itself' | 'with' | null = null) {}
 
   /** How much of it is left while it's seen through. */
   leave(left: number): void {
     if (left === this.left) return;
     this.left = left;
     if (this.out) this.fade?.want(left);
-    this.fade?.show();
+    this.show();
   }
   get leaves(): number { return this.left; }
+
+  private show(): void {
+    this.fade?.show();
+    if (this.fade && this.opens === 'itself') openRoundHim((1 - this.fade.shown) / (1 - this.left));
+  }
 
   /** Its blended meshes made, once its own are merged; their root. */
   prepare(): Node {
     const twin = fadeTwin(this.node);
     twin.visible = false;
+    if (this.opens) opensRoundHim(twin);
     this.fade = new Fading([this.node], twin);
+    this.fade.thinnedElsewhere = this.opens === 'itself';
     this.turn(this.out);
     return twin;
   }
@@ -64,14 +78,14 @@ class Thinned {
     this.out = this.inWay = out;
     this.waited = 0;
     this.fade?.want(out ? this.left : 1);
-    this.fade?.show();
+    this.show();
     return changed;
   }
 
   ease(dt: number): void {
     if (this.inWay !== this.out) this.waited += dt;
     this.fade?.step(dt);
-    this.fade?.show();
+    this.show();
   }
 }
 
@@ -122,7 +136,10 @@ export class CutAway {
   /** `cuts`: by where he stands; `others`: by what's asked of them (`thin`). */
   constructor(cuts: readonly Cut[], others: readonly Node[] = []) {
     const of = new Map(others.map((node) => [node, new Thinned(node)]));
-    for (const { node, left } of cuts) of.set(node, new Thinned(node, left));
+    const opened = new Set(cuts.filter(({ opens }) => opens).map(({ node }) => node));
+    for (const { node, left, on } of cuts) {
+      of.set(node, new Thinned(node, left, opened.has(node) ? 'itself' : on && opened.has(on) ? 'with' : null));
+    }
     this.parts = [...of.values()];
     this.walls = cuts.map((cut) => ({ cut, planes: planesOf(cut), part: of.get(cut.node)!, on: cut.on ? of.get(cut.on) ?? null : null }));
   }
@@ -148,14 +165,17 @@ export class CutAway {
     let changed = false;
     for (const { cut, planes, part, on } of this.walls) {
       let hides = !!on?.out;
-      // (gone with what it stands on, it's as faint as that)
-      part.leave(on?.out ? Math.min(on.leaves, cut.left ?? LEFT) : cut.left ?? LEFT);
+      if (hides) part.withIt = true;
       if (!hides && !(cut.top - him.y < STOOD_ON && inside(planes, him.x, him.z, 0.6))) {
         const wide = part.out ? CLEAR.cut : CLEAR.shown;
         for (const side of [0, -1, 1]) {
           hides ||= crosses(planes, cut.top, him.x - (dz / long) * side * wide, him.y + (side ? 0.5 : CLEAR.high), him.z + (dx / long) * side * wide, eye);
         }
+        if (hides) part.withIt = false;
       }
+      // (gone with what it stands on, it's as faint as that, till it's whole again)
+      const own = cut.left ?? LEFT;
+      part.leave(!part.withIt ? own : part.opens ? WITH_IT : Math.min(on!.leaves, own));
       changed = part.ask(hides) || changed;
     }
     return changed;

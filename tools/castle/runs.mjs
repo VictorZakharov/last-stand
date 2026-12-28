@@ -161,7 +161,7 @@ async function pictures(run) {
   const isolated = asked.armour || asked.chancery || asked.grooming || asked.hawking || asked.service || asked.workshop;
   const { page, errors } = await pageAt(run, isolated ? '&check=1' : query, asked.size);
   await lowerProcesses(browser);
-  const { views, hour, at, hero, talk, task } = asked;
+  const { views, hour, at, hero, talk, task, him } = asked;
   if (isolated || asked.motion || asked.culls || asked.fewer) {
     const mode = ['armour', 'chancery', 'grooming', 'hawking', 'service', 'workshop', 'motion', 'culls',
       'fewer'].find((name) => asked[name]);
@@ -180,7 +180,7 @@ async function pictures(run) {
   }
   const tag = asked.tag || (asked.place === 'ward' ? '' : asked.place);
   const taken = await page.evaluate(([names, state]) => window.castleStudio.picture(names, state),
-    [views, { hour, at, hero, talk, task,
+    [views, { hour, at, hero, talk, task, him,
       clock: asked.clock }]).catch((error) => { throw new Error([error.message, ...errors].join('\n')); });
   const nameOf = (view) => {
     // (a view of one's own by its numbers, so two runs side by side never write over each other's)

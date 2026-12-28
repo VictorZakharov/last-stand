@@ -35,6 +35,10 @@ Notes of [`src/world/castle`](../../src/world/castle/AGENTS.md), a bullet a modu
   window a storey, and something built out of each long wall (turrets on corbels, an oriel, a gallery, a chimney's breast).
   One lancet seven across and three up read as a stamp (from the owner: "need to make facade more interesting and less
   repetitive"). A window sits where the plan has one: the bakery and the guard room have none.
+- `openedRound.ts` (`Cut.opens`): the keep's ghost from above, a tenth of it left about him and over half away from him, by a
+  see-through kind of its own. Thinned alike all over it was a veil at a third and nothing at a sixth: one share can't show both
+  him and a building. What stands on it goes with it. Picture it with `npm run castle -- --him topkeepfront`: without a figure
+  in it the view can't be judged.
 - `overhead.ts`: what a piece carries over itself (a canopy, a bookcase's top and back, a stove's pipe) leaves with the ceiling:
   from above a bed was a blank board.
 - `roofHatch.ts` (`HATCH`, `data/castleRoof.ts`): the watch's stair at the roof is an opening with a flight going down it. Three

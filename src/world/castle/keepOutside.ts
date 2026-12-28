@@ -194,9 +194,9 @@ function backStair(raising: Raising, up: Node): void {
   for (const side of [-1, 1]) board(door, 0.28, spring, 0.2, side * (wide + 0.12), 0, 0.03, mats.trim, { ease: 0.025, texel: TEXEL });
 }
 
-/** how much is left of the keep, and of its slates and the pale stone among them alone, as they're seen through (cutaway.ts):
- *  in the sun the stacks stood near solid over the loft at the slates' own */
-const LEFT = { keep: 0.16, slates: 0.65, stacks: 0.18 };
+/** how much is left of the keep's slates, and of the pale stone among them, as they're seen through alone (cutaway.ts): in the sun
+ *  the stacks stood near solid over the loft at the slates' own */
+const LEFT = { slates: 0.65, stacks: 0.18 };
 
 /** Something of the keep's that stands over its roof's walk: a part of its own, left out while it hides whoever is up there, and
  *  with the keep. */
@@ -253,7 +253,7 @@ export function* keepOutside(raising: Raising, glass: LitMaterial, obstacles: Ob
   const top = COURT + HIGH;
   // (as high as its parapet, so it stays while he's on its roof: what stands over that goes alone, `risen`)
   const cut = cuttable(raising, 'castle keep', KEEP_AT, boxed(-cornerX - r, cornerX + r, -cornerZ - r, cornerZ + r), top + 1.3);
-  raising.cuts[raising.cuts.length - 1].left = LEFT.keep;
+  raising.cuts[raising.cuts.length - 1].opens = true;
   const up = framed(cut, 0, COURT, 0);
   const foot = framed(kept(raising, 'castle keep foot', KEEP_AT), 0, COURT, 0);
   // --- its foot, which stays: the splayed plinth and the ground floor's flags over it ---

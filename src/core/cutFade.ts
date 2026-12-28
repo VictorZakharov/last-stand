@@ -75,6 +75,8 @@ export class Fading {
   wanted = 1;
   private materials: ReturnType<typeof fadingMaterials>;
   private applied = -1;
+  /** its share isn't its materials' opacity: something else thins them by it (the castle's keep, opened round him) */
+  thinnedElsewhere = false;
 
   constructor(private readonly solid: readonly Node[], readonly twin: Node, private readonly rate = FADE_RATE) {
     this.materials = fadingMaterials(twin);
@@ -107,7 +109,7 @@ export class Fading {
     for (const part of this.solid) part.visible = whole;
     this.twin.visible = !whole && this.shown > 0;
     if (this.twin.visible) GHOSTS.add(this.twin);
-    if (this.applied === this.shown) return;
+    if (this.applied === this.shown || this.thinnedElsewhere) return;
     this.applied = this.shown;
     for (const { material, base } of this.materials) material.opacity = base * this.shown;
   }

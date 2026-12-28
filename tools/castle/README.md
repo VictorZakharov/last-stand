@@ -66,6 +66,7 @@ npm run castle -- arrive --hour 21                   # by night
 npm run castle -- 0,2.6,11,0,1.9,-8,58               # from a point, to a point, a field of view
 ```
 
+- `--him` stands a plain figure of a man's size where the hero would be, to see whether what's seen through leaves him in sight.
 - `--empty` pictures the place with nobody in it, in a third of the time. `--at <s>` how far into its day, `--hero <x,z>` where the hero stands (who looks up at him), `--talk <id>` one of them
   talked to, `--task <name>` a `doer` view at that job, `--size <w,h>`, `--tag <name>` put after each file's name (`keep` for the keep).
 - What takes its colours from a photo waits for it (`PHOTOGRAPHED`, `studio.ts`): without the cobbles' the studio drew grey stones no

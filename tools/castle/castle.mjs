@@ -26,6 +26,7 @@ function readArguments(words) {
     else if (words[k] === '--clock') asked.clock = true;
     else if (PLACES.includes(words[k].slice(2))) asked.place = words[k].slice(2);
     else if (words[k] === '--empty') asked.empty = true;
+    else if (words[k] === '--him') asked.him = true;
     else if (words[k] === 'motion') asked.motion = true;
     else if (words[k] === 'armour') asked.armour = true;
     else if (words[k] === 'chancery') asked.chancery = true;
