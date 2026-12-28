@@ -606,7 +606,7 @@ export function* buildForestSteps(scene: Node): Generator<void, Biome, undefined
     obstacles.push({ x, z, r: young.trunkFoot * ht + 0.1, h: ht, mark: { shape: 'tree', size: ht * 0.42 } });
     // (an arrow goes into the bark; the leaves let it through)
     const bark = instanceLook(sapBark, i), leaves = instanceLook(sapLeaves, i);
-    const look = { hide() { bark.hide(); leaves.hide(); }, show() { bark.show(); leaves.show(); }, raycast: bark.raycast, surfaces: bark.surfaces };
+    const look = { hide() { bark.hide(); leaves.hide(); }, show() { bark.show(); leaves.show(); }, raycast: bark.raycast, surfaces: bark.surfaces, turn(by: Mat4 | null) { bark.turn(by); leaves.turn(by); } };
     breakable.add(obstacles.length - 1, 10, 0x4a3520, look, 'wood');
   });
   for (const m of asTree(sapBark, sapLeaves)) { m.castShadow = m.receiveShadow = true; scene.add(m); }

@@ -16,9 +16,9 @@ problems: a foe never met, one met and left standing, one carried more than 2 cm
 his middle or level with his body, a living foe left unthrown, and an elite or a boss thrown. On main every foe
 it met ended 0.8 to 5.4 m behind him. Then skills are cast with the charge (`page/rushCasts.ts`), each on a fresh
 set-up, two living foes dazed on its line (`--dummies`: the lobby's training dummies, planted, the first stopping
-the charge), the aim carried along ahead of the hero as a still mouse is: the charge alone, a Power Strike charged
-and the charge cast over it 0.35 s from its blow, a cleave and Twin Fangs pressed as the charge runs, a Power Strike
-pressed as it runs and at its stop, and the charge cast 0.4 s into Steel Tempest and into the shield raised, their
+the charge), the aim carried along ahead of the hero as a still mouse is: the charge alone, a strike held
+till it's a Power Strike with the charge cast over it and the strike let go in it (it lands as the charge ends), a
+cleave and Twin Fangs pressed as the charge runs, a cleave pressed at its stop, and the charge cast 0.4 s into Steel Tempest and into the shield raised, their
 keys held on until it's over; a combo the weapons held don't allow is left out (`check` runs the casts with a
 shield and with two weapons). Each is followed: whether each skill was cast as it was pressed, when the one looked
 at landed against the charge's run and what it struck, what the charge's own blows struck (the foes struck as its
@@ -64,6 +64,10 @@ frame and a half off, a move over 1 cm or a cast while staggered, no cast in a s
 after it. With `--pictures` the big pack and the boss are pictured as the player sees them round the hero and close
 from his left as the charge stops and at three moments of the stagger. The canary cuts the big pack's stagger short,
 lifts the elite pack's most out of reach and carries the boss as it's met.
+
+`--scenarios through` (`page/rushThrough.ts`) is Bloodrush, bare-handed, at a line of common foes, a foe where he stops, a boss and a
+dummy: he must go his whole range, strike each and come out behind it, push none over 1.2 m on, and no body may move over
+20 cm in a frame once he has stopped. Its canary lets bodies stop him again.
 
 The skills cast with the charge (`casts`) hold it to its range as slowed by all the foes on its line (#397), and the
 sets hold a boss to standing its ground: struck, never carried, shoved or thrown.

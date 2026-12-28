@@ -91,7 +91,7 @@ test('each skill through the eyes on each weapon its way of holding them takes, 
   assert.deepEqual(crescent.map((job) => job.options.canary), [true, false, false]);
   const fangs = jobs.filter((job) => job.options._[0] === 'twinFangs');
   assert.equal(fangs.every((job) => job.options.gear === 'dual'), true);
-  const strike = jobs.find((job) => job.name === 'eyes-warrior-oneHanded-Sword-powerStrike');
+  const strike = jobs.find((job) => job.name === 'eyes-warrior-oneHanded-Sword-bullRush');
   assert.equal(strike.options.film, false);
   assert.equal(strike.options.times, undefined);
 });
@@ -100,8 +100,8 @@ test('each skill cast through the eyes for its light, on each way\'s first weapo
   const jobs = jobsOf({ commands: ['cast'], classes: ['warrior', 'mage'] });
   assert.equal(jobs.length, castParts().length);
   assert.ok(jobs.every((job) => job.heroClass === 'warrior'));
-  const strike = jobs.find((job) => job.name === 'cast-warrior-dual-powerStrike');
-  assert.deepEqual(strike.options._, ['powerStrike']);
+  const strike = jobs.find((job) => job.name === 'cast-warrior-dual-bullRush');
+  assert.deepEqual(strike.options._, ['bullRush']);
   assert.equal(strike.options.weapon, 'Sword');
   assert.deepEqual(strike.options.views, ['first']);
   assert.deepEqual(strike.options.biomes, ['crypt', 'forest']);
@@ -161,10 +161,13 @@ test('a shard a run of the checks in their order, about as long as the others, t
   assert.throws(() => inShard(checks, 'x'));
 });
 
-test('the charge\'s sets apart from the skills cast with it, those cast with a shield and with two weapons', () => {
+test('the charge\'s sets apart from the skills cast with it, with a shield, two weapons and bare hands', () => {
   const jobs = jobsOf({ commands: ['rush'], classes: ['warrior', 'mage'] });
-  assert.deepEqual(names(jobs), ['rush-warrior-sets', 'rush-warrior-shield-casts', 'rush-warrior-dual-casts']);
-  const [sets, shield, dual] = jobs;
+  assert.deepEqual(names(jobs), [
+    'rush-warrior-sets', 'rush-warrior-shield-casts', 'rush-warrior-dual-casts', 'rush-warrior-bloodrush',
+  ]);
+  const [sets, shield, dual, bare] = jobs;
+  assert.deepEqual(bare.options.scenarios, ['through']);
   assert.deepEqual(sets.options.scenarios, ['sets', 'bonus']);
   assert.equal(sets.options.gear, undefined);
   assert.deepEqual(shield.options.scenarios, ['casts']);

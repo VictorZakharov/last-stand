@@ -3,13 +3,14 @@
 // that ring, and dust kicked up where it strikes; let go, the whirl runs down and fades rather than vanishing. All of
 // it is lit steadily (nothing pulses with the strikes): the trails overlap round the circle, so a patch of the screen
 // the whirl turns past keeps about the same light.
-import { warBurst } from '../../fx/warriorLight';
-import { Node } from '../../engine/api/index.ts';
+import { Node, Vec3 } from '../../engine/api/index.ts';
 import { G } from '../../state';
 import { hitEnemy } from '../damage';
 import { sfx } from '../../core/audio';
 import { slashMesh } from './slash';
-import { heftOf, sparks } from './cleave';
+import { heftOf } from './cleave';
+import { markBlade } from '../bladeMark';
+import type { Player } from '../../entities/player';
 import { hurtPropsIn, PROP_DAMAGE } from '../../world/destructible';
 import type { ChannelSkill, Needs } from './types';
 import { swingOn, swingWay } from '../fling';
@@ -34,10 +35,15 @@ interface TempestState {
   turn: number; posed: number;
   /** the spin's speed last frame (rad/s), which the wind-down runs down from; wind streaks owed to the next frame */
   speed: number; gust: number;
+  /** how far round he was as each foe was last struck (rad), and when a bite was last heard (`t`) */
+  struck: Map<Enemy, number>; heard: number;
 }
 
-/** how far round it turns between strikes (rad: a strike each 0.2 s at 15 rad/s) */
-const TICK_TURN = 3;
+/** how far round it turns between strikes on a foe (rad: a strike each 0.21 s at 15 rad/s): half a turn, each foe struck as
+ *  the whirl's edge comes by it, one after another round him (all at once, whatever stood in the circle flinched together) */
+const TICK_TURN = Math.PI;
+/** a foe the edge missed by its own steps is struck once this much of a turn is owed; the bites are heard this far apart (s) */
+const OWED = TICK_TURN * 1.15, HEARD = 0.12;
 /** how long the spin takes to come up to its speed from standing (s), as a body speeds up into a turn (started at its
  *  speed, the body's turn faded in from the stance over the pose's fade, and turned 1.7 times as fast as the spin for
  *  its first tenth of a second: lab eyes) */
@@ -80,6 +86,30 @@ function rim(cx: number, cz: number, h: number, r: number): { x: number; z: numb
   return { x: cx + s * r, z: cz + c * r, tx: c, tz: -s };
 }
 
+/** The foes the whirl's edge came by this step, `head` its blade's heading and `turned` how far it went: each struck its share. */
+function strikePassed(player: Player, def: Def, st: TempestState, head: number, turned: number): void {
+  const p = player.pos, share = TICK_TURN / def.spin;
+  let hits = 0;
+  queryFoeRadius(p.x, p.z, def.radius, _tempestFoes);
+  for (const e of _tempestFoes) {
+    const x = e.pos.x - p.x, z = e.pos.z - p.z;
+    if (!e.alive || Math.hypot(x, z) > def.radius + e.radius) continue;
+    const at = Math.atan2(x, z), last = st.struck.get(e), since = last === undefined ? 0 : st.turn - last;
+    const past = (((head - at) % TICK_TURN) + TICK_TURN) % TICK_TURN;
+    if (since < OWED && (past >= turned || (last !== undefined && since < TICK_TURN / 2))) continue;
+    st.struck.set(e, st.turn);
+    const dealt = hitEnemy(e, def.damage * share, { by: player, skill: def, tags: def.tags, type: 'physical', knock: 0.8, from: p, blow: { dir: swingWay(p, e.pos, 1, SWIRL, 1), lift: 0.3, on: swingOn(p, e.pos, 1, e.radius) } });
+    // (a pair's other blade by turns)
+    const hand = player.gear.offWeapon && Math.cos(head - at) < 0 ? 1 : 0;
+    markBlade(player, e, { way: new Vec3(Math.cos(at), 0.12, -Math.sin(at)), hand, colour: hand ? 0x9fdcff : 0xffcd90, size: 0.75, dealt });
+    hits++;
+  }
+  _tempestFoes.length = 0;
+  if (!hits || st.t - st.heard < HEARD) return;
+  st.heard = st.t;
+  sfx.tempestBite(heftOf(player));
+}
+
 const skill: ChannelSkill<TempestState> = {
   anim: 'spin',
   // (each strike its share of the damage a second at the skill's own pace, struck the quicker for cast speed)
@@ -114,7 +144,7 @@ const skill: ChannelSkill<TempestState> = {
     G.scene.add(group, ring);
     // (its sound one held voice going round with the blades, not a whoosh a turn: those came 5 times a second)
     const turns = (rawDef as Def).spin * (1 + player.stats.castSpeed / 100) / (Math.PI * 2);
-    return { group, ring, arcs, tick: 0, t: 0, turn: 0, posed: NaN, speed: 0, gust: 0, quiet: sfx.tempest(turns, heftOf(player)) };
+    return { group, ring, arcs, tick: 0, t: 0, turn: 0, posed: NaN, speed: 0, gust: 0, struck: new Map(), heard: -1, quiet: sfx.tempest(turns, heftOf(player)) };
   },
 
   pose(player, _def, st, action) {
@@ -153,12 +183,11 @@ const skill: ChannelSkill<TempestState> = {
       });
     }
 
+    strikePassed(player, def, st, head, turned);
     st.tick += turned;
     if (st.tick < TICK_TURN) return;
     st.tick -= TICK_TURN;
-    // (each strike its share of the damage a second at the skill's own pace: quicker for cast speed, as a cast is)
     const share = TICK_TURN / def.spin;
-    let hits = 0;
     hurtPropsIn(player, p.x, p.z, def.radius, PROP_DAMAGE.zone * share);
     // (the blades spin as a heading turns to the left: what they kill goes round with them and out, and the bodies
     // lying in their reach are batted on round)
@@ -171,17 +200,6 @@ const skill: ChannelSkill<TempestState> = {
         life: rand(0.5, 0.8), size: rand(0.5, 0.8), sizeEnd: rand(1.2, 1.6), color: col(0x6a6050), alpha: 0.22, drag: 2.5,
       });
     }
-    queryFoeRadius(p.x, p.z, def.radius, _tempestFoes);
-    for (let i = 0; i < _tempestFoes.length; i++) {
-      const e = _tempestFoes[i];
-      if (!e.alive || Math.hypot(e.pos.x - p.x, e.pos.z - p.z) > def.radius + e.radius) continue;
-      hitEnemy(e, def.damage * share, { by: player, skill: def, tags: def.tags, type: 'physical', knock: 0.8, from: p, blow: { dir: swingWay(p, e.pos, 1, SWIRL, 1), lift: 0.3, on: swingOn(p, e.pos, 1, e.radius) } });
-      warBurst('steel', e.pos, 0xffcd90, 0.6, head, e.height * 0.55);
-      sparks(e.pos.x, e.height * 0.55, e.pos.z, 0xffe0b0, 4);
-      hits++;
-    }
-    _tempestFoes.length = 0;
-    if (hits) sfx.tempestBite(heftOf(player));
   },
 
   stop(_player, _def, st) {

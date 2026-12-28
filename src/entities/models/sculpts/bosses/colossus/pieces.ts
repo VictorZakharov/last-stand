@@ -10,7 +10,7 @@ import type { Field } from '../../../surfaceNets';
 import { BELT, colossusForm, rockOf, seamJoints } from './body';
 import * as growth from './crystals';
 import * as gear from './gear';
-import { eye, gum, horns, jawForm, lids, mouth, tusks } from './head';
+import { eye, gum, horns, jawForm, lowerLid, mouth, tusks, upperLid } from './head';
 import { colossusRig, type ColossusRig } from './rig';
 import { LIGHT } from './tones';
 
@@ -20,11 +20,11 @@ export const sculpt = (rig: ColossusRig = colossusRig(new Material())): Pieces =
 /** the angle two of its rock's faces meet by for the ridge between them to be an edge (rad) */
 const CREASE = 0.3;
 
-function colossusPieces({ j, jaw, chains, orbiters }: ColossusRig): Pieces {
+function colossusPieces({ j, jaw, face, chains, orbiters }: ColossusRig): Pieces {
   const trunk = [j.hips, j.spine, j.chest, j.neck];
   const arms = [[j.shoulderL, j.elbowL], [j.shoulderR, j.elbowR]];
   const legs = [[j.thighL, j.kneeL, j.ankleL], [j.thighR, j.kneeR, j.ankleR]];
-  const bones = [...trunk, j.head, ...arms.flat(), j.handL, j.handR, ...legs.flat()];
+  const bones = [...trunk, j.head, ...arms.flat(), j.handL, j.handR, ...legs.flat(), ...face.brows];
   const [hips, spine, chest, head, shoulder, hand, thigh, jawAt] = atRest(
     j.root, j.hips, j.spine, j.chest, j.head, j.shoulderL, j.handL, j.thighL, jaw,
   );
@@ -39,7 +39,7 @@ function colossusPieces({ j, jaw, chains, orbiters }: ColossusRig): Pieces {
       side, 0.0098, 2700, 0.0022)],
   ]));
   let made: ReturnType<typeof colossusForm> | null = null;
-  const body = (): ReturnType<typeof colossusForm> => (made ??= colossusForm(j, bones));
+  const body = (): ReturnType<typeof colossusForm> => (made ??= colossusForm(j, bones, face));
   const on = (material: string, node: Node, make: () => Geometry): Pieces[string] => ({ in: material, on: node, make });
   /** a strap's joint by its height: the hips, the spine or the chest */
   const hung = (y: number): [number, number][] => {
@@ -71,7 +71,7 @@ function colossusPieces({ j, jaw, chains, orbiters }: ColossusRig): Pieces {
   return {
     ...netPieces('stone', bones, () => body().form, {
       trunk: net(trunk, [-0.62, 0.6, -0.46], [0.62, 1.78, 0.46], 1, 0.0135, 7800, 0.0026), ...limbs,
-      head: net([j.head], [-0.26, head.y - 0.14, head.z - 0.22], [0.26, head.y + 0.32, head.z + 0.28],
+      head: net([j.head, ...face.brows], [-0.26, head.y - 0.14, head.z - 0.22], [0.26, head.y + 0.32, head.z + 0.28],
         1, 0.0072, 5400, 0.0013),
     }),
     ...netPieces('stone', [jaw], () => jawForm(j, jaw, rockOf(j)), {
@@ -81,7 +81,8 @@ function colossusPieces({ j, jaw, chains, orbiters }: ColossusRig): Pieces {
     horns: on('horn', j.head, horns),
     tusks: on('horn', jaw, tusks),
     gums: { in: 'stone', on: jaw, twin: jaw, make: gum },
-    lids: { in: 'stone', on: j.head, twin: j.head, make: lids },
+    upperLid: { in: 'stone', on: face.lids![0], twin: face.lids![1], make: upperLid },
+    lowerLid: { in: 'stone', on: j.head, twin: j.head, make: lowerLid },
     mouth: { in: 'stone', on: j.head, twin: j.head, make: mouth },
     eyes: { in: 'eye', on: j.head, twin: j.head, make: eye },
     crown: on('crystal', j.head, growth.crown),

@@ -1,0 +1,2 @@
+{ "hero": "warrior", "weapon": "Greataxe", "twoHanded": true, "seconds": 7.6, "places": {},
+  "strikes": [[0.2, "right", 0.8, 0.25], [2.1, "left", 0.8], [4.0, "overhead", 0.8, 0.25], [5.9, "low", 0.8]] }

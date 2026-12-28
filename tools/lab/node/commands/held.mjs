@@ -14,7 +14,9 @@ export default {
     + 'short of energy, red and counting down until a release would cast; Quarry Mark\'s red outline round the foe '
     + 'it would mark, over the shoulder and through the eyes too, its pixels near the foe and none away from it. A '
     + 'preview missing, in the wrong look or off its countdown, a release casting when it mustn\'t or not when it '
-    + 'must, and an outline off its foe are problems: tools/lab/out/held (--class ranger, mage)',
+    + 'must, and an outline off its foe are problems: tools/lab/out/held (--class ranger, mage; '
+    + 'warrior, bare-handed and with a weapon: what each leap and charge marks must be what it strikes, and Pounce\'s '
+    + 'distances)',
   options: {
     pictures: { kind: 'switch', help: 'picture each preview, ready and on its cooldown (=false: the numbers alone)' },
     canary: {

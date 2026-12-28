@@ -224,11 +224,15 @@ function placed(seat: Seat, m: StateReport): void {
   copy.away = seat.seen && m.run !== 1;
 }
 
-/** A hero's actions: his fall alone is the fight's (his game judged the blow). */
-function acted(seat: Seat, actions: { t?: string }[]): void {
+/** A hero's actions: his fall (his game judged the blow), and a dash of his through the foes, which then pushes none. */
+function acted(seat: Seat, actions: { t?: string; s?: string }[]): void {
   if (!Array.isArray(actions)) return;
   if (G.run?.duel && G.run.duel.phase !== 'fight') return;
-  for (const a of actions) if (a?.t === 'died') seat.copy.die();
+  for (const a of actions) {
+    if (a?.t === 'died') seat.copy.die();
+    else if (a?.t === 'fire') seat.copy.cast(a.s);
+    else if (a?.t === 'halt') seat.copy.halt();
+  }
 }
 
 function controlled(seat: Seat, m: Record<string, unknown>, from: string): void {

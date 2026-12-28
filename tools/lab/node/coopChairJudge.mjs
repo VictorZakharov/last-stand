@@ -81,12 +81,16 @@ function arrives(log) {
 
 /** The most his copy's head goes up or down in a frame past what his own does then (m), and which frame: his body
  * hopping 3 cm as the page took him from the worker, which no hand or foot on the chair or the floor said. From when
- * he stands at the chair: each game walks him there by a cycle of its own. */
+ * he stands at the chair: each game walks him there by a cycle of its own. His own's is taken from the frame before to
+ * the frame after: the link's delay is no whole number of frames, and as he bends into his first step, 2.7 cm a frame,
+ * his copy bending a frame later read as a hop of 2.5. */
 function hopOf(own, shown, lag) {
   let worst = { off: 0, frame: 0 };
   const rise = (log, index) => log[index].head - log[index - 1].head;
-  for (let index = arrives(own) + SETTLES; index < own.length && shown[index + lag]; index++) {
-    const off = Math.abs(rise(shown, index + lag) - rise(own, index));
+  for (let index = arrives(own) + SETTLES; index < own.length - 1 && shown[index + lag]; index++) {
+    const his = [index - 1, index, index + 1].map((at) => rise(own, at));
+    const copys = rise(shown, index + lag);
+    const off = Math.max(copys - Math.max(...his), Math.min(...his) - copys, 0);
     if (off > worst.off) worst = { off, frame: index + lag };
   }
   return worst;

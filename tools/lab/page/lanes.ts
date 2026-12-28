@@ -76,3 +76,35 @@ export function clearLane(near: [number, number], facing: number, size: LaneSize
   }
   return { at: near, facing };
 }
+
+/** The clear lane with the most props standing within `reach` (m) either side of it: what a skill does to the place it
+ *  goes through is seen only where there's something of the place beside it. */
+export function laneAmong(size: LaneSize, reach: number): Lane {
+  const most = Math.floor(G.arena.radius / GRID) * GRID;
+  let best: Lane | null = null;
+  let stood = -1;
+  for (let x = -most; x <= most; x += GRID) {
+    for (let z = -most; z <= most; z += GRID) {
+      for (let turn = 0; turn < 360; turn += 2 * FACING_STEP) {
+        const lane: Lane = { at: [x, z], facing: (turn * Math.PI) / 180 };
+        if (!laneClear(lane.at, lane.facing, size)) continue;
+        const beside = propsBeside(lane, size.long, reach);
+        if (beside <= stood) continue;
+        best = lane;
+        stood = beside;
+      }
+    }
+  }
+  if (!best) throw new Error('lab: no clear lane in this arena');
+  return best;
+}
+
+/** How many props stand within `reach` (m) either side of `lane`. */
+function propsBeside({ at, facing }: Lane, long: number, reach: number): number {
+  const { forward, left } = waysOf(facing);
+  return G.arena.obstacles.filter((prop) => {
+    const off = new Vec3(prop.x - at[0], 0, prop.z - at[1]);
+    const along = off.dot(forward);
+    return along > 0 && along < long && Math.abs(off.dot(left)) < reach + prop.r;
+  }).length;
+}

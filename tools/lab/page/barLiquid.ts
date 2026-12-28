@@ -95,7 +95,7 @@ export async function measureLiquid(lab: Lab, options: { film: boolean; canary: 
         lab.wield({ gear: 'oneHanded' });
         let frame = 0;
         const advance = async (count: number, press = false) => {
-          const input = press ? () => ({ keys: ['3'] }) : undefined;
+          const input = press ? () => ({ keys: ['mouse0' as const] }) : undefined;
           if (!options.film) return lab.step(count, input);
           for (let i = 0; i < count; i++) {
             await lab.step(1, input);
@@ -107,14 +107,14 @@ export async function measureLiquid(lab: Lab, options: { film: boolean; canary: 
         await advance(12);
         await advance(6, true);
         moments.push(await lab.screenNow('strikeStart', [], clip));
-        await advance(16);
-        if (hero.casting?.skill.def.impl !== 'powerStrike' || !document.querySelector('#hotbar .slot.active')) {
-          problems.push('no active Power Strike');
+        await advance(16, true);
+        if (hero.casting?.skill.def.impl !== 'cleave' || !document.querySelector('#hotbar .slot.active')) {
+          problems.push('no active held strike');
         }
         if (hero.skillAt('mouse2')) problems.push('expected an empty right-click socket');
         moments.push(await lab.screenNow('strike', [], clip));
         for (let i = 0; i < 120 && hero.casting; i++) await advance(1);
-        if (hero.casting) problems.push('Power Strike did not finish');
+        if (hero.casting) problems.push('the strike did not finish');
         await advance(9);
         moments.push(await lab.screenNow('strikeFading', [], clip));
         await advance(15);

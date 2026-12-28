@@ -23,6 +23,8 @@ export class PartnerChair {
   /** the chair he's at by his own game's word, whether or not it's shown moved by him here */
   private spot: SeatSpot | null = null;
   private share = 0;
+  /** how many times the usual size he is (`Player.size`) */
+  private size = 1;
   /** how far on his share went this frame */
   private step = 0;
   /** where he stood as he began to draw it out, his way's first steps from there and its last back to it, and whose
@@ -45,15 +47,15 @@ export class PartnerChair {
   hold(hands?: { L: Hand; R: Hand }): AnimState['over'] {
     const { spot, share } = this;
     if (!spot || !hands) return undefined;
-    return Object.assign(() => chairHands(spot, share, hands.L, hands.R), { chair: this.sent(spot) });
+    return Object.assign(() => chairHands(spot, share, hands.L, hands.R, this.size), { chair: this.sent(spot) });
   }
 
   /** The chair for the worker's pose, which is shown a frame on: where it will be from him by then (sent as it is now,
    *  his hand trailed the rail by a frame of its way, 3 cm). */
   private sent(spot: SeatSpot): ChairSent {
     const next = Math.max(0, Math.min(1, this.share + this.step));
-    const [now, then] = [this.share, next].map((share) => roundChair(spot, this.stood, share));
-    const chair = chairSent(spot, next);
+    const [now, then] = [this.share, next].map((share) => roundChair(spot, this.stood, share, this.size));
+    const chair = chairSent(spot, next, this.size);
     const back = then.out - now.out;
     chair.slide[12] -= Math.sin(spot.yaw) * back + then.x - now.x;
     chair.slide[14] -= Math.cos(spot.yaw) * back + then.z - now.z;
@@ -64,6 +66,7 @@ export class PartnerChair {
    *  his feet by the same share, so he's on it and round it as on his own game. */
   follow(partner: Player, dt: number): void {
     const { remote } = partner;
+    this.size = partner.size;
     const drawing = remote.chair > 0 && remote.chair < 1 && !partner.away && partner.alive;
     const spot = drawing ? this.still() ?? chairOf(partner) : null;
     const was = this.spot;
@@ -75,7 +78,7 @@ export class PartnerChair {
     this.share = remote.chair;
     // (every step of it by his share: his reports say no speed as he's placed by his sit, and between them he'd go in
     // twenty small jerks a second, his feet setting off round the chair in another stride than on his own game)
-    const way = roundChair(spot, this.stood, this.share);
+    const way = roundChair(spot, this.stood, this.share, this.size);
     remote.x = way.x;
     remote.z = way.z;
     remote.vx = 0;
@@ -129,7 +132,7 @@ function chairOf(partner: Player): SeatSpot | null {
   for (const seat of G.arena.seats) {
     const spot = seat.entry?.slide ? seatSpot(seat, x, z, partner.radius) : null;
     if (!spot) continue;
-    const way = roundChair(spot, begins(spot), chair);
+    const way = roundChair(spot, begins(spot), chair, partner.size);
     const off = Math.hypot(way.x - x, way.z - z);
     if (off >= least) continue;
     least = off;

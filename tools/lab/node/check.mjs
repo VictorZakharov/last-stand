@@ -115,8 +115,8 @@ export const EYES_ROWS = {
  * check said so (#252)
  */
 export const EYES_SKILLS = {
-  powerStrike: null, bullRush: null, tempest: null, ironBellow: null, potion: null,
-  crescent: ['twoHanded'], twinFangs: ['dual'], raiseShield: ['shield'],
+  bullRush: null, tempest: null, ironBellow: null, potion: null,
+  crescent: ['twoHanded'], twinFangs: ['dual'], turnabout: ['oneHanded'], raiseShield: ['shield'],
 };
 /**
  * Bull Rush's parts in a check, a job each: the sets of foes it sweeps up (its blows with a shield and without beside
@@ -128,6 +128,7 @@ export const RUSH_PARTS = [
   { part: 'sets', options: { scenarios: ['sets', 'bonus'] } },
   { part: 'shield-casts', options: { scenarios: ['casts'], gear: 'shield' } },
   { part: 'dual-casts', options: { scenarios: ['casts'], gear: 'dual' } },
+  { part: 'bloodrush', options: { scenarios: ['through'] } },
 ];
 /**
  * the commands a check runs only when `--commands` names them, and the heroes each is for: the village's checks, the
@@ -194,7 +195,7 @@ export function eyesParts() {
 }
 
 /**
- * The warrior's skills cast through the eyes for their light, a part each (`dual-powerStrike`): the basic attack and
+ * The warrior's skills cast through the eyes for their light, a part each (`dual-bullRush`): the basic attack and
  * `EYES_SKILLS`, by the ways of holding them, each on its way's first weapon, the frame's light and its flashes as
  * the player sees them. With the swings alone checked, a dual wielder's Power Strike flashed three times a second
  * where the left hand swept down, the ground glowed and the blade came back glinting, and Bull Rush stood the camera

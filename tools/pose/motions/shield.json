@@ -1,0 +1,2 @@
+{ "hero": "warrior", "weapon": "Sword", "shield": true, "seconds": 5, "places": {},
+  "block": [[0.6, 1.4]], "strikes": [[1.8, "low", 0.8], [3.4, "right", 0.8]] }

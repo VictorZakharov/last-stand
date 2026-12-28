@@ -10,6 +10,7 @@ import { freeCamOn, freeCamSpeed } from '../../../src/dev/freeCam';
 import { markedShown, type Mark } from '../../../src/dev/marked';
 import { panelParts, togetherPart } from '../../../src/dev/panelParts';
 import { materialsOf } from '../../../src/perf/sceneParts';
+import { fineTuned } from './fineTune';
 import { touchMode } from './uiTouch';
 import { showPause, pauseTab } from '../../../src/ui/menus';
 import { perfHudStats, perfHudSize } from '../../../src/ui/perfHud';
@@ -160,6 +161,15 @@ export async function devMode(lab: Lab, options: { canary: boolean }): Promise<R
   check(OVER[OVER_KEY] !== draw, 'World labels did nothing outside flight');
   await action('labels');
   check(OVER[OVER_KEY] === draw, 'World labels did not restore their draw');
+  const settled = async (): Promise<void> => { await lab.step(KIT_SETTLE); };
+  const fine = await fineTuned(settled, false);
+  problems.push(...fine.problems);
+  lines.push(`Fine tune: ${fine.dials} dials moved and put back`);
+  if (options.canary) {
+    check((await fineTuned(settled, true)).problems.length > 0, 'canary: sliders that move nothing were not detected');
+  }
+  moments.push(await lab.screen('dev-fine-tune', [], '#dev-panel .dv-dials'));
+  element<HTMLSelectElement>('#dev-panel [data-tune=group]').closest('details')!.open = false;
   // Trees, Leaves and Grass: out of what's drawn everywhere at once, held through a biome change, no program made.
   const programs = (): number => PIPELINES.made;
   const markedCosts: string[] = [];
@@ -459,10 +469,13 @@ export async function devMode(lab: Lab, options: { canary: boolean }): Promise<R
   time.frozen = false; await lab.step(90);
   check(G.enemies.every((foe) => roster.has(foe.type)), 'a pending gate spawn used the old biome');
   lines.push('immediate lobby/mid-run biome swap: standing, queued and pending enemies checked; progress preserved');
-  const health = G.player.life;
+  // (told not to fight back: they do unless the ghost's card says otherwise, `trainingFoesLive`)
+  const health = G.player.life, asked = G.run!.topts;
   G.player.guardUntil = 0;
+  G.run!.topts = { ...asked!, harm: false };
   hurtPlayer(G.player, 1e6);
-  check(G.player.life === health, 'training enemies could hurt the hero');
+  check(G.player.life === health, 'training enemies told not to fight back could hurt the hero');
+  G.run!.topts = asked;
   const source = G.enemies.find((foe) => foe.alive && !foe.def.dummy)!;
   const oldRole = role.current, training = G.run!.training;
   role.current = 'host';

@@ -1,6 +1,6 @@
 // One shared mesh per shape. The middle ridge catches the light, the two
 // sides fall away at different rates. No extra lights or shader variants.
-import { floats, Geometry, Mesh, type Vec3 } from '../engine/api/index.ts';
+import { floats, Geometry, Mesh, Vec3, type Node } from '../engine/api/index.ts';
 import { additive } from '../core/materials';
 import type { Player } from '../entities/player';
 import { G } from '../state';
@@ -8,7 +8,7 @@ import { mulberry, TAU } from '../util';
 import { groundHeight } from '../world/ground';
 import { addEffect } from './effects';
 
-type Shape = 'sun' | 'quake' | 'rush' | 'claw' | 'fist' | 'steel' | 'gather' | 'rage';
+type Shape = 'sun' | 'quake' | 'rush' | 'steel' | 'gather' | 'rage';
 const forms = new Map<Shape, Geometry>();
 function forge(shape: Shape): Geometry {
   const old = forms.get(shape);
@@ -50,16 +50,16 @@ function forge(shape: Shape): Geometry {
       });
     }
   } else {
-    const air = shape === 'steel' || shape === 'fist';
+    const air = shape === 'steel';
     const wide = shape === 'quake';
     const count = wide ? 26 : air ? 12 : 9;
     for (let i = 0; i < count; i++) {
-      const a = wide || air ? (i + random() * 0.63) * TAU / count : (i - 4) * (shape === 'claw' ? 0.135 : 0.275);
+      const a = wide || air ? (i + random() * 0.63) * TAU / count : (i - 4) * 0.275;
       const len = 0.47 + random() * 0.53, bend = (random() - 0.5) * 0.34;
       const rise = air ? random() * 1.65 - 0.72 : 0.07 + random() ** 3 * 0.5;
       strip(6, t => {
-        const arc = Math.sin(t * Math.PI), w = (shape === 'claw' ? 0.086 : 0.056) * (1 - t);
-        return [a + bend * t + (shape === 'claw' ? 0.47 * t : 0),
+        const arc = Math.sin(t * Math.PI), w = 0.056 * (1 - t);
+        return [a + bend * t,
           0.065 + t * len, (air ? t : arc * 0.8 + t * 0.2) * rise, w, w * 0.42, 3.1 * (1 - t * t)];
       });
     }
@@ -85,7 +85,9 @@ export function warLight(shape: Shape, tint = 0xffffff) {
 // Bound concurrent contact flashes even if a sweep finds an entire wave.
 let contacts = 0;
 type Point = Pick<Vec3, 'x' | 'z'>;
-export function warBurst(shape: Exclude<Shape, 'gather'>, at: Point, tint: number, size: number, heading = 0, height?: number) {
+/** A burst of light from `at`, thrown on along `heading`, `across` its share of its width and height (a line's, little). */
+export function warBurst(shape: Exclude<Shape, 'gather'>, at: Point, tint: number, size: number, heading = 0, height?: number, on?: Node,
+  across = 1) {
   const touch = height !== undefined;
   if (touch && contacts >= 6) return;
   if (touch) contacts++;
@@ -93,14 +95,20 @@ export function warBurst(shape: Exclude<Shape, 'gather'>, at: Point, tint: numbe
   mesh.position.set(at.x, height ?? groundHeight(at.x, at.z) + 0.055, at.z);
   mesh.rotation.y = heading;
   G.scene.add(mesh);
-  const life = touch ? 0.19 : shape === 'sun' ? 1.12 : shape === 'rage' ? 0.81 : 0.53;
+  // (a blow's mark goes with the body it's on: left where it landed, it hung in the air beside a foe knocked away)
+  const from = on?.getWorldPosition(new Vec3()), now = new Vec3();
+  const life = touch ? 0.14 : shape === 'sun' ? 1.12 : shape === 'rage' ? 0.81 : 0.53;
   let elapsed = 0;
   const effect = addEffect({
     update(dt: number) {
       elapsed += dt;
       const t = Math.min(1, elapsed / life), push = 1 - (1 - t) ** 4;
       const r = size * (0.19 + 0.81 * push);
-      mesh.scale.set(r, shape === 'rage' ? size * push : r, r);
+      if (on && from && height !== undefined) {
+        on.getWorldPosition(now).sub(from);
+        mesh.position.set(at.x + now.x, height + now.y, at.z + now.z);
+      }
+      mesh.scale.set(r * across, shape === 'rage' ? size * push : r * across, r);
       if (shape === 'rage') mesh.rotation.y = heading + t * 1.64;
       mesh.material.opacity = shape === 'sun' ? 0.76 * push * (1 - t * t)
         : (touch ? 0.61 : 0.94) * (1 - t) * (0.52 + 0.48 * push);
@@ -115,9 +123,8 @@ export function warBurst(shape: Exclude<Shape, 'gather'>, at: Point, tint: numbe
   effect.update(0);
 }
 
-/** A single vortex winds tight on the raised hand or the ground under the
- * stance. Follow the actual cast clock, including interruption and haste. */
-export function warCharge(player: Player, tint: number, stance = false) {
+/** A single vortex winds tight on the raised hand. Follow the actual cast clock, including interruption and haste. */
+export function warCharge(player: Player, tint: number) {
   const cast = player.casting;
   if (!cast) return;
   const mesh = warLight('gather', tint);
@@ -126,13 +133,10 @@ export function warCharge(player: Player, tint: number, stance = false) {
     update() {
       if (player.casting !== cast || cast.fired) return false;
       const k = Math.min(1, cast.t / Math.max(0.001, cast.fireAt));
-      const at = stance ? player.pos : player.castPoint;
-      mesh.position.copy(at);
-      const r = stance ? 2.3 - k : 0.72 - 0.5 * k;
-      if (stance) mesh.position.y = groundHeight(at.x, at.z) + 0.41 * r;
+      mesh.position.copy(player.castPoint);
       mesh.rotation.y = -k * (3 + k * 4);
-      mesh.scale.setScalar(r);
-      mesh.material.opacity = (player.eyes && !stance ? 0.24 : 0.6) * k;
+      mesh.scale.setScalar(0.72 - 0.5 * k);
+      mesh.material.opacity = (player.eyes ? 0.24 : 0.6) * k;
       return true;
     },
     dispose() { G.scene.remove(mesh); mesh.material.dispose(); },

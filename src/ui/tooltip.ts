@@ -376,6 +376,8 @@ export function skillTooltip(raw: SkillDef, ofHero = true): () => TooltipContent
       html += `<div class="tt-foot">Needs a shield.${alts.length ? ` Without one this key uses ${alts.join(', or ')}.` : ''}</div>`;
     } else if (def.needs === 'dual') {
       html += `<div class="tt-foot">Needs a weapon in each hand.</div>`;
+    } else if (def.needs === 'oneHanded') {
+      html += `<div class="tt-foot">Needs a one-handed weapon and your other hand empty.</div>`;
     } else if (def.needs === 'twoHanded') {
       const sh = alt(def.fallback?.shield), one = alt(def.fallback?.oneHanded);
       const alts = [sh && `${sh} with a shield`, one && `${one} with a one-handed weapon`].filter(Boolean);

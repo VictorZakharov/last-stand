@@ -102,9 +102,9 @@ test('a Power Strike landed in the charge cast over it is judged on each screen,
     shown: f >= 20 && f < 45 && shownAsCharge(f) ? 'charge' : 'chop',
     under: f >= 20 && f < 45,
     dashing: f >= 20 && f < 45,
-    casting: f < 36 ? 'powerStrike' : null,
+    casting: f < 36 ? 'cleave' : null,
     charging: f < builtTo,
-    landed: [f === 20 ? 'bullRush' : null, f === 30 ? 'powerStrike' : null].filter(Boolean),
+    landed: [f === 20 ? 'bullRush' : null, f === 30 ? 'cleave' : null].filter(Boolean),
   });
   const frames = (acts) => Array.from({ length: 60 }, (_, f) => sample({ acts: acts(f) }));
   const guest = frames((f) => ({ self: act(f, () => false, 30), partner: null }));

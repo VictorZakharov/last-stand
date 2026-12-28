@@ -132,6 +132,7 @@ function resetRigState(rig: PooledRig): void {
   u.uChar.value = 0;
   u.uHit.value = 0;
   u.uEdge.value.copy(rig.baseEdge);
+  u.uWound.value.set(0, 0, 0, 0);
 }
 
 /** the kinds' first builds under way, each stepped ahead of its need (`kindAhead`) */

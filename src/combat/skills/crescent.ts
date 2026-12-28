@@ -5,7 +5,12 @@ import { Node, Vec3 } from '../../engine/api/index.ts';
 import { G } from '../../state';
 import { hitEnemy } from '../damage';
 import { evades } from '../../entities/evade';
-import { addEffect, lightning, groundFlash, shockwave, crackDecal } from '../../fx/effects';
+import { addEffect, lightning } from '../../fx/effects';
+import { jet } from '../../fx/brokenFloor';
+import { dustWall } from '../../fx/heavedFloor';
+import { rentSmoulders, stormReach } from '../../fx/stormReach';
+import { stormRent, stormSamples, stormWall } from '../../fx/stormWave';
+import { throwAside } from '../powerStrike';
 import { particles, col, burst } from '../../fx/particles';
 import { flash, release } from '../../fx/lights';
 import { sfx } from '../../core/audio';
@@ -31,16 +36,27 @@ const TILT = -0.55, LOW = 0.4;
  *  about where it lands seen from outside (models/warrior.ts `holdAtFloor`) */
 const BITE_AHEAD = 2;
 /** its light's strength at its edge */
-const LIGHT = 6;
+const LIGHT = 24;
 
-const _v = new Vec3(), _w = new Vec3();
+const _v = new Vec3();
 /** casts whose swing is already heard */
 const swung = new WeakSet<object>();
+
+/** How far the rent runs along `way` of the `most` it might: not out of the arena, nor past the yard's fence. */
+function laneOf(from: Vec3, way: Vec3, most: number): number {
+  let far = 0;
+  while (far < most) {
+    const x = from.x + way.x * (far + 0.5), z = from.z + way.z * (far + 0.5);
+    if (Math.hypot(x, z) > G.arena.radius + 0.5 || (yardBinds() && yardClearance(x, z) < 0)) break;
+    far += 0.5;
+  }
+  return far;
+}
 
 const skill: InstantSkill = {
   anim: 'smite',
   hits: (def) => [{ per: 'foe', base: (def as Def).damage, type: 'lightning' }],
-  warm: () => [warLight('steel'), slashMesh(ARC, 0.45, 0xffffff, true).mesh],
+  warm: () => [warLight('steel'), slashMesh(ARC, 0.45, 0xffffff, true).mesh, ...stormSamples()],
   charging(player) {
     const c = player.casting;
     if (c && !swung.has(c)) { swung.add(c); sfx.crescentSwing(c.fireAt - c.t); }
@@ -53,11 +69,14 @@ const skill: InstantSkill = {
     // (cast as the blade bites the ground: where its tip is, from outside)
     const bite = player.eyes ? player.pos.clone().addScaledVector(dir, BITE_AHEAD) : player.castPoint;
     bite.y = groundHeight(bite.x, bite.z);
-    groundFlash(bite, { color: def.color, intensity: 1.4, radius: 1.6, life: 0.3 });
-    shockwave(bite, { color: def.color, intensity: 1.6, from: 0.2, to: 1.8, life: 0.3 });
-    crackDecal(bite, { size: 1.8, color: 0x9cc0ff, intensity: 1.5, life: 2 });
+    // (torn from just ahead of his boots: the blade came down in it, and the wave sets off there)
+    const far = laneOf(player.pos, dir, def.range + def.width * 0.8);
+    stormRent({ x: player.pos.x + dir.x * 0.9, z: player.pos.z + dir.z * 0.9 }, dir, { far: Math.max(1, far - 0.9), half: def.width * 0.85, speed: def.speed, eyes: player.eyes });
+    rentSmoulders({ x: player.pos.x + dir.x * 0.9, z: player.pos.z + dir.z * 0.9 }, dir, Math.max(1, far - 0.9), def.speed);
+    dustWall(bite, 2.2, 14);
+    for (let i = 0; i < 3; i++) jet(bite.x, bite.z, { x: rand(-1, 1), z: rand(-1, 1) }, 1.2, 'storm');
     sparks(bite.x, bite.y + 0.05, bite.z, 0xcfe4ff, 14);
-    addShake(0.3);
+    if (player.local) addShake(0.5);
     sfx.crescent();
 
     // a glowing body and a thin white-hot edge
@@ -70,10 +89,10 @@ const skill: InstantSkill = {
     const pos = player.pos.clone().addScaledVector(dir, 0.6);
     group.position.set(pos.x, groundHeight(pos.x, pos.z) + LOW, pos.z);
     G.scene.add(group);
-    const light = flash({ color: def.color, intensity: LIGHT, distance: 7, life: 1, hold: 99, follow: () => new Vec3(pos.x + dir.x * R, 1.2, pos.z + dir.z * R) });
+    const light = flash({ color: def.color, intensity: LIGHT, distance: 12, life: 1, hold: 99, follow: () => new Vec3(pos.x + dir.x * R * 0.6, groundHeight(pos.x, pos.z) + 0.45, pos.z + dir.z * R * 0.6) });
     const hit = new Set<Enemy>(), struck = new Set<Prop>(), swept = new Set<object>();
     const life = def.range / def.speed;
-    let t = 0, crackle = 0, trail = 0;
+    let t = 0, trail = 0;
 
     /** A world point on the crescent's edge, `u` from -1 (right tip) to 1 (left tip). */
     const edgePoint = (u: number, out: Vec3) => {
@@ -81,6 +100,7 @@ const skill: InstantSkill = {
       return layers[0].mesh.localToWorld(out.set(Math.sin(h), 0, Math.cos(h)));
     };
 
+    const wall = stormWall(dir, edgePoint), reach = stormReach(dir);
     addEffect({
       update(dt) {
         t += dt;
@@ -94,6 +114,7 @@ const skill: InstantSkill = {
           const clear = yardClearance(fx0, fz0);
           if (clear <= -YARD_FADE) {
             layers[0].mat.uniforms.uFade.value = layers[1].mat.uniforms.uFade.value = 0;
+            wall.run(dt, 0);
             return false;
           }
           yardFade = clear >= 0 ? 1 : (clear + YARD_FADE) / YARD_FADE;
@@ -103,15 +124,12 @@ const skill: InstantSkill = {
         }
         const fade = Math.min(1, t / 0.08) * Math.min(1, (life - t) / 0.2) * yardFade;
         const flicker = 0.94 + 0.06 * Math.sin(t * 16);
-        layers[0].mat.uniforms.uFade.value = fade * 0.16 * flicker;
-        layers[1].mat.uniforms.uFade.value = fade * 0.2 * flicker;
+        layers[0].mat.uniforms.uFade.value = fade * 0.5 * flicker;
+        layers[1].mat.uniforms.uFade.value = fade * 0.85 * flicker;
+        wall.run(dt, fade * (player.eyes ? 0.6 : 1));
 
-        // arcs of lightning jump along the edge, sparks shower off it
-        if ((crackle -= dt) <= 0) {
-          crackle = 0.035;
-          const u = rand(-1, 0.6);
-          lightning(edgePoint(u, _v).clone(), edgePoint(u + rand(0.25, 0.5), _w).clone(), { color: 0x9cc0ff, intensity: 1.4, width: 0.04, life: 0.07, segments: 6, jag: 0.25, branches: 0 });
-        }
+        if (yardFade >= 1 && fade > 0.3) reach.pass(dt, edgePoint(0, _v));
+        // sparks shower off its edge
         for (let i = 0; i < 2; i++) {
           edgePoint(rand(-1, 1), _v);
           particles.glow.spawn({
@@ -119,8 +137,7 @@ const skill: InstantSkill = {
             life: rand(0.15, 0.4), size: rand(0.05, 0.12), sizeEnd: 0, color: col(0xa8c8ff, 1.5), colorEnd: col(0x3050ff, 0.4), gravity: 6, drag: 2,
           });
         }
-        // a scorched, glowing wake on the ground
-        if ((trail -= dt) <= 0) { trail = 0.07; groundFlash({ x: pos.x + dir.x * R * 0.7, z: pos.z + dir.z * R * 0.7 }, { color: def.color, intensity: 0.35, radius: R * 0.7, life: 0.25 }); }
+        if ((trail -= dt) <= 0) { trail = 0.06; dustWall({ x: pos.x + dir.x * R * 0.5, z: pos.z + dir.z * R * 0.5 }, 1.3, 3, 2.6, facing); }
 
         const fx = pos.x + dir.x * R * 0.8, fz = pos.z + dir.z * R * 0.8;
         hurtPropsIn(player, fx, fz, R * 0.85, PROP_DAMAGE.swing, struck);
@@ -136,6 +153,7 @@ const skill: InstantSkill = {
           if (evades(e, player, { kind: 'wave', x: pos.x, z: pos.z, way: dir, half: R })) continue;
           hitEnemy(e, def.damage, { by: player, skill: def, tags: def.tags, type: 'lightning', knock: 1.5, from: pos,
             flight: dir, blow: { dir, lift: 0.25 } });
+          e.struckAt = G.time;
           // (a body it killed is thrown by its blow, not swept on again)
           if (e.corpse) swept.add(e.corpse);
           const at = new Vec3(e.pos.x, e.height * 0.6, e.pos.z);
@@ -143,11 +161,16 @@ const skill: InstantSkill = {
           burst(at, { count: 12, color: 0xcfe4ff, speed: 5, life: 0.35, size: 0.2 });
           warBurst('steel', at, 0x92cdff, 1.4, facing, at.y);
           sfx.crescentArc();
+          // (blasted off its feet, on and out to the side of the rent it stood on)
+          if (e.alive) {
+            const side = Math.sign((e.pos.x - pos.x) * dir.z - (e.pos.z - pos.z) * dir.x) || 1;
+            throwAside(player, e, { x: dir.x * 0.75 + side * dir.z * 0.66, z: dir.z * 0.75 - side * dir.x * 0.66 });
+          }
         }
         _crescentFoes.length = 0;
         return t < life && Math.hypot(fx, fz) < G.arena.radius + 0.5;
       },
-      dispose() { G.scene.remove(group); for (const l of layers) l.dispose(); release(light); },
+      dispose() { wall.dispose(); G.scene.remove(group); for (const l of layers) l.dispose(); release(light); },
     });
   },
 };

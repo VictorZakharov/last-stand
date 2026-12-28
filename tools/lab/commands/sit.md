@@ -47,7 +47,9 @@ is drawn on none of the frames he's in one and on all the others, but half a sec
 `page/sitHighBacked.ts` alone, as the board opens the moment he's sat and closing it gets him up: a step or an attack
 never reaches him there, and he's looked at through his own eyes meanwhile; once he's up his clothes are followed as his gear comes back, no point of them over 12 cm off its way in a frame for the half second after he lets go of the chair (the mage's robe 7.3 to 10.7 on main, 1.2 to 6.6 now), 5 cm after; and his merged body stays whole, `PiecesSeen`; as he draws the chair on his feet that's said alone, up to 23 cm on main; and how deep he goes into the chair's back, its
 seat and the table is read every frame of his way in and out, with a canary (`page/inChair.ts`, `commands/sitmotions.md`;
-`--frames` lists each), and whether the chair, drawn out, stands in anything behind it), each room gone into as its door
+`--frames` lists each); his forearms and hands against his thighs and shins, 5 cm at most, on every frame too, with a
+canary (`ArmsSeen`: read by nothing there before, his right hand went 8 cm into his thigh between the seat's side and his
+lap for 11 frames, and the check passed); and whether the chair, drawn out, stands in anything behind it), each room gone into as its door
 takes him in (`intoRoom`), the run set up and left for it each case and the hero put off each seat
 there, `showPlace` and `standAt` (nearer than 3 m where a room has no clear floor that far off); the set-up's `--gear`,
 `--weapon` and `--tune` reach it) he's set up 3 m off it on clear floor, facing it, and left idle (the lab's set-ups

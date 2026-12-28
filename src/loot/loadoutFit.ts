@@ -22,9 +22,10 @@ export const schoolHeld = (cls: ClassDef, weapon: { school?: School } | undefine
   (cls.schools && weapon ? weapon.school ?? cls.schools.roll[0] : null);
 
 /** A skill as it is with the weapons held `style`'s way: its own tuning, with that style's over it. */
-export function forStyle(def: SkillDef, style: HeldStyle | null): SkillDef {
+export function forStyle(def: SkillDef, style: HeldStyle | null, weapon?: string | null): SkillDef {
   const tuned = style ? def.styles?.[style] : undefined;
-  return tuned ? { ...def, ...tuned } : def;
+  const base = weapon ? def.weapons?.[weapon] : undefined;
+  return tuned || base ? { ...def, ...tuned, ...base } : def;
 }
 
 /** Whether the gear held allows a skill (some need a shield, a two-handed weapon or two weapons). */
@@ -34,6 +35,7 @@ export function usableWith(def: SkillDef, gear: Gear): boolean {
   if (def.needs === 'armed') return !emptyHanded(gear);
   if (def.needs === 'weapon') return !!gear.weapon;
   if (def.needs === 'fist') return !gear.weapon;
+  if (def.needs === 'oneHanded') return !!gear.weapon && !gear.twoHanded && !gear.shield && !gear.offWeapon;
   return def.needs === 'shield' ? gear.shield : def.needs === 'twoHanded' ? gear.twoHanded : def.needs === 'dual' ? !!gear.offWeapon : true;
 }
 
@@ -75,8 +77,10 @@ export function fit(cls: ClassDef, l: Loadout, gear: Gear): Loadout {
  *  whose skill the gear held didn't allow was saved empty with the style's next binding, so a warrior's sword and
  *  shield came back with no attack after a two-hander. */
 export function keepAttack(cls: ClassDef, l: Loadout, gear: Gear): Loadout {
-  if (l.mouse0 !== null) return l;
-  const attack = defaultLoadout(cls, gear).mouse0;
-  if (attack && !SKILL_KEYS.some((k) => l[k] === attack)) l.mouse0 = attack;
+  const own = defaultLoadout(cls, gear);
+  // (and a lone one-hander's free hand on the right one: every bar saved before it had a skill has that key empty)
+  for (const key of weaponStyle(cls, gear) === 'oneHanded' ? ['mouse0', 'mouse2'] as const : ['mouse0'] as const) {
+    if (l[key] === null && own[key] && !SKILL_KEYS.some((k) => l[k] === own[key])) l[key] = own[key];
+  }
   return l;
 }

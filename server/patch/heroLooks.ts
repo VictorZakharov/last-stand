@@ -10,6 +10,8 @@ import type * as Lights from '../../src/entities/heroLights';
 import type * as Reading from '../../src/entities/heroReading';
 import type * as LandPose from '../../src/entities/landPose';
 import type * as Armor from '../../src/entities/models/armor';
+import type * as Belt from '../../src/entities/models/beltHook';
+import type * as Eyes from '../../src/entities/models/chainEyes';
 import type * as FarDetail from '../../src/entities/models/farDetail';
 import type * as Head from '../../src/entities/models/head';
 import type * as AsOne from '../../src/entities/models/heroAsOne';
@@ -43,6 +45,9 @@ export const headFor: typeof Head.headFor = () => ({ who: 'warden' as Head.HeadS
 export const headOfPreset: typeof Head.headOfPreset = skip;
 export const presetOfHead: typeof Head.presetOfHead = () => '';
 export const setDrapeAfar: typeof Armor.setDrapeAfar = skip;
+export const turnHook: typeof Belt.turnHook = skip;
+/** Where a cut's weapon is seen through his own eyes: no hero here is looked through. */
+export const headSeen: typeof Eyes.headSeen = none;
 export const farDetail: typeof FarDetail.farDetail = () => ({ far: true, meshes: 0, update: skip, dispose: skip });
 
 /** His meshes drawn as one: he has none. */
@@ -145,7 +150,7 @@ export const wordwatchTop: typeof Stools.wordwatchTop = skip;
 
 // --- his player's page ------------------------------------------------------------------------------------------
 export const input = {
-  aim: null, foe: null, move: null, touchMode: false, pressed: new Set<string>(), keys: new Set<string>(),
+  aim: null, foe: null, move: null, touchMode: false, mouse: { x: 0, y: 0 }, look: { x: 0, y: 0 }, pressed: new Set<string>(), keys: new Set<string>(),
 } as unknown as typeof Input.input;
 export const isDown: typeof Input.isDown = no;
 export const wasPressed: typeof Input.wasPressed = no;

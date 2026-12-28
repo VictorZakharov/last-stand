@@ -103,8 +103,15 @@ test('the host and every player hero gone, the AI heroes fight on for the mobs t
   await play(game, 300);
   assert.deepEqual(snapshot(game).p.map(([slot]) => slot), [1, 2, 3]);
   assert.ok(heard(game, 'aie').length && heard(game, 'vsy').length);
-  // (Bo's foe is let go as he leaves, and the last one out ends it)
-  const mine = heard(game, 'vsy').at(-1).id;
+  // (Bo's foe is let go as he leaves, and the last one out ends it: one of his that still stands, as the heroes may
+  // have felled his last just before)
+  const his = () => {
+    const { id } = heard(game, 'vsy').at(-1);
+    return heard(game, 'vsx').some((gone) => gone.id === id) ? undefined : id;
+  };
+  for (let i = 0; i < 600 && his() === undefined; i++) await play(game, 1);
+  const mine = his();
+  assert.ok(mine !== undefined, 'he drives a foe');
   game.sent.length = 0;
   game.handlers.leave(game.room, game.room.players.shift());
   await game.step(2);

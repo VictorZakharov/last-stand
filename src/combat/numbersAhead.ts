@@ -28,12 +28,12 @@ let listedFor = '';
 const isType = (tag: string): tag is DamageType => tag in NUMBER_COLORS;
 
 /** Every number this hero can show, the likeliest first: his blows' and their crits' by his skills' damage, a
- *  headshot's (an arrow's or a fist's: physical), what he takes and what he's healed. */
+ *  headshot's (an arrow's or a fist's: physical) and a backstab's, what he takes and what he's healed. */
 function looksOf(skills: readonly { tags: string[] }[]): Look[] {
   const types = new Set(skills.flatMap((skill) => skill.tags).filter(isType));
   const colors = new Set([...types].map((type) => NUMBER_COLORS[type]));
   const blows = [...colors].flatMap((color): Look[] => [['dmg', color], ['crit', color]]);
-  const heads: Look[] = types.has('physical') ? [['head', NUMBER_COLORS.physical]] : [];
+  const heads: Look[] = types.has('physical') ? [['head', NUMBER_COLORS.physical], ['back', NUMBER_COLORS.physical]] : [];
   return [...blows, ...heads, ['player', FLOAT_COLOR.taken], ['heal', FLOAT_COLOR.healed]];
 }
 

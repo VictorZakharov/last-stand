@@ -159,7 +159,7 @@ and shared out as its choice shows, so `--fought 30 --after 2` is a player's fir
   like combos, and they should even try to predict your path"): her volleys at the hero 14 m off running round her
   (the touch stick, as a player steers him), each aim she took read against where he really was as it landed (his
   track frame by frame): a branch at him running on (it strikes him), stopping as it leaves her hand (it misses), a
-  pair at him running on (its second strikes him) and turning back (both miss), her rain running on and zigzagging
+  pair at him running on (its second strikes him) and turning back at a slant (both miss), her rain running on and zigzagging
   (its landings at least 0.65 s apart: the flash rule), her fan; each led aim along his way (a lead aimed where he
   stands is "not leading"), and each hero's dodge window (a branch's flight, its ring shown so long, against the time
   his run takes him out of its ring). Its canary takes her lead away: every aim not leading, the runner unstruck.

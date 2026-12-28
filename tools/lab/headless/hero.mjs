@@ -33,8 +33,9 @@ export async function buildHero(load, classId) {
   G.profile = loadProfile(classId);
   const hero = new Player(classId, G.profile.equipped);
   // (`Player.update` sets it each frame: a model posed with no update stood a tenth too big, and what was fitted to it
-  // missed by a hand in play)
-  hero.model.root.scale.setScalar(1);
+  // missed by a hand in play. A class that stands at the size it's built at is left at it, as in play: set to 1, the
+  // Warrior was read a tenth too small, and by the others' numbers at a chair)
+  if (!hero.cls.builtSize) hero.model.root.scale.setScalar(1);
   if (!G.arena) setRelief(LEVEL);
   G.player = hero;
   G.players = [hero];

@@ -12,6 +12,7 @@ import { platesOf } from '../../form/plates';
 import type { Joints } from '../../rig';
 import { noise3 } from '../../shapes';
 import { ellipsoid } from '../../sdf';
+import type { FoeFace } from '../../foeFace';
 import { headOf } from './head';
 import { NAIL, PALE_STONE, STONE } from './tones';
 
@@ -47,7 +48,7 @@ export interface GiantLook {
   stone: Tone;
   pale: Tone;
   nail: Tone;
-  head: (form: BodyForm, j: Joints) => void;
+  head: (form: BodyForm, j: Joints, face: FoeFace) => void;
   hand: (b: Brush) => void;
   /** its legs, where they aren't the Brute's */
   leg?: (form: BodyForm, side: 1 | -1, joints: [thigh: Node, knee: Node, ankle: Node]) => void;
@@ -61,8 +62,8 @@ const BRUTE: GiantLook = {
 };
 
 /** Its body, whole. */
-export function bruteForm(j: Joints, bones: Node[]): BodyForm {
-  const form = giantOf(j, bones, BRUTE);
+export function bruteForm(j: Joints, bones: Node[], face: FoeFace): BodyForm {
+  const form = giantOf(j, bones, face, BRUTE);
   const [wrist, head] = atRest(j.root, j.handL, j.head);
   form.lumps = (x, y, z) => {
     // (its hands and its face finer than its bulk)
@@ -79,7 +80,7 @@ export function bruteForm(j: Joints, bones: Node[]): BodyForm {
 }
 
 /** A giant's bulk on the Brute's rig, smooth: a barrel chest, short pillars of legs, forearms as thick as its thighs. */
-export function giantOf(j: Joints, bones: Node[], { stone, pale, nail, head, hand: handOf, leg, trueSize = false }: GiantLook): BodyForm {
+export function giantOf(j: Joints, bones: Node[], face: FoeFace, { stone, pale, nail, head, hand: handOf, leg, trueSize = false }: GiantLook): BodyForm {
   const form = new BodyForm(j.root, bones);
   Object.assign(form, { size: 1.6, trueSize });
   form.bendSoftly(j.hips, j.spine, j.chest);
@@ -97,7 +98,7 @@ export function giantOf(j: Joints, bones: Node[], { stone, pale, nail, head, han
     b.hide(strand([[0.1, 0.35, -0.03], [0.35, 0.27, -0.03]], [0.14, 0.125]), 0.05);
   }, stone);
   form.on(j.neck, stone).hide(strand([[0, -0.06, -0.12], [0, 0.05, 0.0]], [0.15, 0.115]), 0.05);
-  head(form, j);
+  head(form, j, face);
   for (const side of [1, -1] as const) {
     const [shoulder, elbow, hand] = side > 0 ? [j.shoulderL, j.elbowL, j.handL] : [j.shoulderR, j.elbowR, j.handR];
     const [thigh, knee, ankle] = side > 0 ? [j.thighL, j.kneeL, j.ankleL] : [j.thighR, j.kneeR, j.ankleR];

@@ -16,6 +16,9 @@ export const FALL_STYLES: FallStyle[] = ['plain', 'frozen', 'shock', 'burn'];
 export interface Blow {
   /** the way it drives along the ground (its length doesn't count); away from where it came from when not given */
   dir?: XZ;
+  /** the way the body struck rocks under it, where it isn't driven off that way: a strong cut from the side shoves it straight
+   *  back, out of reach, and it still reels the way the weapon goes */
+  rocks?: XZ;
   /** how much of its drive goes up (down, below 0), a share of its drive along the ground */
   lift?: number;
   /** its weight: the speed it throws what it kills at, as a multiple */

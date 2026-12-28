@@ -5,6 +5,7 @@
 // engine places them (`Stage.place`). Each posed joint is taken back into its node as the engine wrote it (no write
 // back to the engine: `Node.takeLocal`), for what the page reads of a body (an arrow's hit, a bolt's tip, the outline,
 // a ragdoll's start): a frame behind the drawing, as a pose made in the game's update was. Knows no kind of body.
+import { CROWD_SYNC } from '../entities/models/crowdSync';
 import type { Engine, InitOutput } from './pkg/bulwark';
 import { NONE, type Node } from './api/index.ts';
 
@@ -291,6 +292,7 @@ export function engineCrowd(inputs: number, outputs: number): Crowd | null {
 export function syncCrowdUnder(root: Node): void {
   made?.syncUnder(root);
 }
+CROWD_SYNC.under = syncCrowdUnder;
 
 /** Pull any stale WASM-posed crowd joints for the body owning `node` (walking up from a limb/joint to `model.root`). */
 export function syncCrowdFor(node: Node): void {

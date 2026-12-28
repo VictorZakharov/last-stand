@@ -11,7 +11,8 @@ const FORWARD = new Vec3(0, 0, 1);
 const red = new LitMaterial({ vertexColors: true, side: DoubleSide, emissive: 0xf92619, emissiveIntensity: 1.6 });
 let ribbon: ReturnType<typeof textureFromCanvas> | undefined;
 
-function glow() {
+/** The ribbon's light: white-hot down its middle, blood red to its edges, going out along it. */
+export function crimsonGlow() {
   if (ribbon) return ribbon;
   const c = canvasOf(128), ctx = ctx2d(c);
   const g = ctx.createLinearGradient(0, 0, 0, c.height);
@@ -33,7 +34,7 @@ function glow() {
 }
 
 export function crimsonSamples() {
-  const strip = lightStrip('crimson-wake', 2, 1, true, glow());
+  const strip = lightStrip('crimson-wake', 2, 1, true, crimsonGlow());
   strip.mesh.visible = true;
   return [new Mesh(arrowGeometry(), red), strip.mesh];
 }
@@ -45,7 +46,7 @@ export function crimsonArrow(origin: Vec3) {
   shaft.position.copy(origin);
   const calm = reducedMotion();
   const path = Array.from({ length: calm ? 19 : 63 }, () => origin.clone());
-  const trail = lightStrip('crimson-wake', path.length, 1, true, glow());
+  const trail = lightStrip('crimson-wake', path.length, 1, true, crimsonGlow());
   G.scene.add(shaft, trail.mesh);
   let fade = 0;
   return {

@@ -4,8 +4,8 @@ import { Vec3 } from '../../engine/api/index.ts';
 import { schedule } from '../../core/timers';
 import { addShake } from '../../core/renderer';
 import { sfx } from '../../core/audio';
-import { sparks, sweep } from './cleave';
-import { warBurst } from '../../fx/warriorLight';
+import { sweep } from './cleave';
+import { markBlade } from '../bladeMark';
 import type { InstantSkill, Needs } from './types';
 import type { Player } from '../../entities/player';
 import { FANGS } from '../../data/balance';
@@ -29,9 +29,10 @@ function strike(player: Player, def: Def, i: number): void {
   const tint = i ? 0xffc681 : 0x96ddff;
   if (sweep(player, def, facing, {
     knock: 1.2, swing: s, lift: 0.12,
-    mark(e) {
-      warBurst('steel', e.pos, tint, 0.76 + i * 0.19, facing + s * 0.85, e.height * 0.55);
-      sparks(e.pos.x, e.height * 0.55, e.pos.z, tint, 8);
+    // (down across it from its own side, as the blade goes; the two cross on a foe that takes both)
+    mark(e, _share, dealt) {
+      const way = new Vec3(s * Math.cos(facing), -0.75, -s * Math.sin(facing));
+      markBlade(player, e, { way, hand: i, colour: tint, size: 1.05 + i * 0.1, dealt });
     },
   })) { sfx.fangBite(i); addShake(0.1 + i * 0.05); }
 }

@@ -1,24 +1,41 @@
 // What a hero's skills look and sound like, with nothing to draw or hear, for the AI heroes the server plays. A skill
 // makes its look, moves it and lets it go as it does in the game. What of a look a skill waits on or reads is kept: the
 // time Stormcall's lightning takes to land, and where Maelstrom's storm stands.
-import { Geometry, Mesh, Node, UnlitMaterial, Vec3, type World } from '../../src/engine/api/index.ts';
+import { DataTexture, Geometry, Mesh, Node, UnlitMaterial, Vec3, type World } from '../../src/engine/api/index.ts';
 import { groundHeight } from '../../src/world/ground';
 import type * as Snare from '../../src/core/sounds/snarebloom';
 import type * as Eyes from '../../src/core/eyesEffects';
 import type * as Scarecrow from '../../src/entities/models/scarecrow';
 import type * as Laser from '../../src/fx/aimLaser';
 import type * as Marker from '../../src/fx/castMarker';
+import type * as Broken from '../../src/fx/brokenFloor';
+import type * as Rush from '../../src/fx/chargeBreaks';
+import type * as RushEyes from '../../src/fx/chargeEyes';
 import type * as Cinder from '../../src/fx/cinder';
 import type * as Fire from '../../src/fx/firestorm';
 import type * as Patch from '../../src/fx/floorPatch';
 import type * as Glints from '../../src/fx/glintMotes';
+import type * as Heaved from '../../src/fx/heavedFloor';
 import type * as Seals from '../../src/fx/mageSeals';
 import type * as Streams from '../../src/fx/mageStreams';
+import type * as Pounce from '../../src/fx/pounceBreaks';
+import type * as Rock from '../../src/fx/propRock';
 import type * as Wind from '../../src/fx/rangerWind';
 import type * as Bow from '../../src/entities/models/bow';
+import type * as Roar from '../../src/fx/roar';
+import type * as Reach from '../../src/fx/stormReach';
+import type * as Wave from '../../src/fx/stormWave';
+import type * as Wrath from '../../src/fx/wrathBreaks';
 import type * as Arc from '../../src/fx/stormArc';
 import type * as Spent from '../../src/fx/stuckArrows';
 import type * as Charge from '../../src/fx/stormCharge';
+import type * as Floor from '../../src/fx/strikeGround';
+import type * as Marks from '../../src/fx/strikeMark';
+import type * as Sweeps from '../../src/fx/cutSweep';
+import type * as Lanes from '../../src/fx/thrustLane';
+import type * as Wounds from '../../src/fx/wound';
+import type * as Colours from '../../src/data/heroColours';
+import type * as Noise from '../../src/engine/looks/noiseTable';
 import type * as War from '../../src/fx/warriorLight';
 import type * as Outlines from '../../src/ui/overlay/outline';
 import { addEffect } from '../../src/fx/effects';
@@ -113,6 +130,12 @@ export const stormArc: typeof Arc.stormArc = (from, target, _power, _eyes, onArr
 };
 export const stormImpact: typeof Arc.stormImpact = skip;
 export const stormLink: typeof Arc.stormLink = skip;
+/** What a hero's own colour tints: his skills' light. */
+export const heroColour: typeof Colours.heroColour = () => null;
+/** The grounds' noise, read by their shaders alone. */
+const noNoise = new DataTexture(new Uint8Array(4), 1, 1);
+export const noiseTable: typeof Noise.noiseTable = () => noNoise;
+export const noiseWgsl: typeof Noise.noiseWgsl = () => '';
 export const stormCharge: typeof Charge.stormCharge = () => ({
   mesh: mesh() as ReturnType<typeof Charge.stormCharge>['mesh'], update: skip, dispose: skip,
 });
@@ -121,3 +144,50 @@ export const stormCharge: typeof Charge.stormCharge = () => ({
 export const warBurst: typeof War.warBurst = skip;
 export const warCharge: typeof War.warCharge = skip;
 export const warLight: typeof War.warLight = () => mesh() as ReturnType<typeof War.warLight>;
+/** A strike's ground as shown before it lands and burnt after: none is laid out, as only these looks read it. */
+const bareGround = () => ({}) as Floor.Ground;
+export const laneGround: typeof Floor.laneGround = bareGround;
+export const roundGround: typeof Floor.roundGround = bareGround;
+export const sweepGround: typeof Floor.sweepGround = bareGround;
+export const wedgeGround: typeof Floor.wedgeGround = bareGround;
+export const showGround: typeof Floor.showGround = skip;
+export const groundSamples: typeof Floor.groundSamples = () => [];
+export const runLane: typeof Lanes.runLane = skip;
+export const burstThrough: typeof Lanes.burstThrough = skip;
+export const thrustSamples: typeof Lanes.thrustSamples = () => [];
+export const sweepCut: typeof Sweeps.sweepCut = skip;
+export const jet: typeof Broken.jet = skip;
+export const dustWall: typeof Heaved.dustWall = skip;
+export const bootBreaks: typeof Rush.bootBreaks = skip;
+export const stopBreaks: typeof Rush.stopBreaks = skip;
+export const chargeFurrow: typeof Rush.chargeFurrow = () => skip;
+export const heelDust: typeof Rush.heelDust = skip;
+export const ramBurst: typeof Rush.ramBurst = skip;
+export const chargeWake: typeof Rush.chargeWake = skip;
+export const chargeSamples: typeof Rush.chargeSamples = () => [];
+export const chargeView: typeof RushEyes.chargeView = skip;
+export const rushPastEyes: typeof RushEyes.rushPastEyes = skip;
+export const shieldCrash: typeof RushEyes.shieldCrash = skip;
+export const airPast: typeof RushEyes.airPast = skip;
+export const airStreaks: typeof RushEyes.airStreaks = () => new Mesh(new Geometry(), new UnlitMaterial());
+export const rockProp: typeof Rock.rockProp = skip;
+export const rockNear: typeof Rock.rockNear = skip;
+export const roarOut: typeof Roar.roarOut = skip;
+export const roarSamples: typeof Roar.roarSamples = () => [];
+export const stormRent: typeof Wave.stormRent = skip;
+export const stormWall: typeof Wave.stormWall = () => ({ run: skip, dispose: skip });
+export const stormSamples: typeof Wave.stormSamples = () => [];
+export const stormReach: typeof Reach.stormReach = () => ({ pass: skip });
+export const rentSmoulders: typeof Reach.rentSmoulders = skip;
+export const rageRises: typeof Wrath.rageRises = skip;
+export const floorBreaks: typeof Wrath.floorBreaks = skip;
+export const blownOut: typeof Wrath.blownOut = skip;
+export const wrathSamples: typeof Wrath.wrathSamples = () => [];
+export const springBreaks: typeof Pounce.springBreaks = skip;
+export const fistsBurn: typeof Pounce.fistsBurn = skip;
+export const landingBreaks: typeof Pounce.landingBreaks = skip;
+export const strikeMark: typeof Marks.strikeMark = skip;
+export const groundStruck: typeof Marks.groundStruck = skip;
+export const strikeMarkSamples: typeof Marks.strikeMarkSamples = () => [];
+export const woundedPart: typeof Wounds.woundedPart = (joints) => joints.chest;
+export const openWound: typeof Wounds.openWound = skip;

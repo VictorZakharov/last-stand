@@ -15,11 +15,11 @@ export const sculpt = (rig: BruteRig = bruteRig(new Material())): Pieces => brut
 /** how far ahead of the chest its heart stands (m) */
 const HEART = 0.247;
 
-function brutePieces({ j, jaw, chains }: BruteRig): Pieces {
+function brutePieces({ j, jaw, face, chains }: BruteRig): Pieces {
   const trunk = [j.hips, j.spine, j.chest, j.neck];
   const arms = [[j.shoulderL, j.elbowL], [j.shoulderR, j.elbowR]];
   const legs = [[j.thighL, j.kneeL, j.ankleL], [j.thighR, j.kneeR, j.ankleR]];
-  const bones = [...trunk, j.head, ...arms.flat(), j.handL, j.handR, ...legs.flat()];
+  const bones = [...trunk, j.head, ...arms.flat(), j.handL, j.handR, ...legs.flat(), ...face.brows];
   const [spine, head, shoulder, elbow, hand, thigh, jawAt] = atRest(j.root, j.spine, j.head, j.shoulderL, j.elbowL, j.handL, j.thighL, jaw);
   const net = (on: Node[], low: Vec3Tuple, high: Vec3Tuple, side: 1 | -1, cell: number, triangles: number, error = 0.0028): FormNet => (
     { on, box: boxOf(low, high, side), net: { cell, triangles, error } }
@@ -39,12 +39,12 @@ function brutePieces({ j, jaw, chains }: BruteRig): Pieces {
     };
   };
   let made: BodyForm | null = null;
-  const body = (): BodyForm => (made ??= bruteForm(j, bones));
+  const body = (): BodyForm => (made ??= bruteForm(j, bones, face));
   const on = (material: string, node: Node, make: () => Geometry): Pieces[string] => ({ in: material, on: node, make });
   return {
     ...netPieces('stone', bones, body, {
       ...nets(),
-      head: net([j.head], [-0.24, head.y - 0.14, head.z - 0.2], [0.24, head.y + 0.28, head.z + 0.28], 1, 0.0078, 2100, 0.0034),
+      head: net([j.head, ...face.brows], [-0.24, head.y - 0.14, head.z - 0.2], [0.24, head.y + 0.28, head.z + 0.28], 1, 0.0078, 2100, 0.0034),
     }),
     ...netPieces('stone', [jaw], () => Object.assign(jawForm(j, jaw, (x, y, z) => rocky(x, y, z, 0.45)), { mapped: fissured }), {
       jaw: net([jaw], [-0.24, jawAt.y - 0.2, jawAt.z - 0.16], [0.24, jawAt.y + 0.1, jawAt.z + 0.28], 1, 0.0085, 1000, 0.003),

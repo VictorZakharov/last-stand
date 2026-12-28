@@ -836,6 +836,7 @@ function bothLook(a: PropLook, b: PropLook): PropLook {
     show: () => { a.show(); b.show(); },
     raycast: (ray, hits) => { a.raycast(ray, hits); b.raycast(ray, hits); },
     surfaces: (visit) => { a.surfaces(visit); b.surfaces(visit); },
+    turn: (by) => { a.turn(by); b.turn(by); },
   };
 }
 

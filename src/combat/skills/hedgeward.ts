@@ -327,6 +327,7 @@ function raise(player: Player, def: Def, at: Placement): void {
   const prop = raiseProp(circlesAlong(at.ax, at.az, at.bx, at.bz, HALF, top), def.wall.life, WOOD, {
     hide: () => end(true),
     show: () => undefined,
+    turn: () => undefined,
     raycast: (ray, hits) => raycastWall(wall.root, solid, ray, hits),
     surfaces: (visit) => {
       wall.root.updateWorldMatrix(true, true);

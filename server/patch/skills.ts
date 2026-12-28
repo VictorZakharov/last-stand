@@ -24,6 +24,7 @@ import starfall from '../../src/combat/skills/starfall';
 import stormcall from '../../src/combat/skills/stormcall';
 import strawman from '../../src/combat/skills/strawman';
 import tempest from '../../src/combat/skills/tempest';
+import turnabout from '../../src/combat/skills/turnabout';
 import twinFangs from '../../src/combat/skills/twinFangs';
 import voidLance from '../../src/combat/skills/voidLance';
 
@@ -33,7 +34,7 @@ const absent: SkillImpl = { anim: null, cast(_hero, def) { throw new Error(`Patc
 const PLAYED: Record<string, SkillImpl> = {
   arrowRain, blink, bullRush, cinderburst, cleave, crescent, fanShot: bowShot, glacialNova, ironBellow, lifethread,
   maelstrom, nockShot: bowShot, piercingShot, potion, powerStrike, raiseShield, snarebloom, splinterBolt, starfall,
-  stormcall, strawman, tempest, twinFangs, voidLance,
+  stormcall, strawman, tempest, turnabout, twinFangs, voidLance,
 };
 
 export const SKILL_IMPLS: typeof Registry.SKILL_IMPLS = Object.fromEntries(

@@ -4,18 +4,16 @@
 // Frenzy every third blow was a two-fisted hammer, taken out: from play, "lets remove two handed strike under
 // freenzy, it makes no sense, practically".)
 // With a shield and no weapon the free hand punches alone (its style's tuning, lighter, and no Frenzy).
-import { warBurst, warLight } from '../../fx/warriorLight';
 import { Vec3 } from '../../engine/api/index.ts';
 import { G } from '../../state';
-import { particles, col } from '../../fx/particles';
 import { addShake, liftView, rollView, viewMode } from '../../core/renderer';
 import { sfx } from '../../core/audio';
-import { rand } from '../../util';
 import { CLEAN_HIT, FRENZY, PUNCH_CHARGE, PUNCH_DRIVE, PUNCH_WIDE } from '../../data/balance';
 import { schedule } from '../../core/timers';
 import { dazeEnemy } from '../damage';
 import { strikesBody, type Struck } from '../strikes';
 import type { SkillDef } from '../../types';
+import { fistDriven, fistFells, fistMark } from '../fistMark';
 import { gainFrenzy } from '../frenzy';
 import { sweep } from './cleave';
 import type { InstantSkill, Needs } from './types';
@@ -95,13 +93,6 @@ export function punchDrive(player: Player, facing: number): { step: number; swip
   return { step: PUNCH_DRIVE.step * share(ahead), swipe: PUNCH_DRIVE.swipe * share(with_) };
 }
 
-/** The colour of what flies off a blow at `frenzy` stacks: dust and sweat, hotter, then embers. */
-export function heatOf(frenzy: number): number {
-  return frenzy >= FRENZY.cap ? 0xff5a2a : frenzy >= FRENZY.slam ? 0xffa060 : 0xd8c8b0;
-}
-
-/** Where a fist lands on a foe: a puff of dust and sweat knocked off it (a blade's sparks are steel's), embers with
- *  the Frenzy hot. */
 /** A punch's share of its damage on a foe whose edge is `gap` m from his middle: its clean hit's (`CLEAN_HIT`) at
  *  the end of the arm's reach, else whole. */
 export const cleanHit = (gap: number): number => (gap >= CLEAN_HIT.from && gap <= CLEAN_HIT.to ? 1 + CLEAN_HIT.bonus : 1);
@@ -118,25 +109,12 @@ export function punchSharp(drive: { step: number; swipe: number }): (gap: number
   return (gap) => edge + (cleanHit(gap) > 1 ? C.clean : 0);
 }
 
-export function fistMark(e: Enemy, frenzy = 0, n = 5, heading = G.time * 5, power = 1): void {
-  const hot = heatOf(frenzy);
-  warBurst('fist', e.pos, hot, (0.42 + 0.035 * Math.min(n, 15)) * Math.min(1.5, power), heading, e.height * 0.6);
-  for (let i = 0; i < n; i++) {
-    const a = Math.random() * Math.PI * 2, s = rand(1, 3.5);
-    particles.glow.spawn({
-      x: e.pos.x, y: e.height * 0.6, z: e.pos.z, vx: Math.cos(a) * s, vy: rand(0.5, 2.5), vz: Math.sin(a) * s,
-      life: rand(0.15, 0.3), size: rand(0.05, 0.1), sizeEnd: 0, color: col(hot, 1.1), colorEnd: col(0x5a4a3a, 0.2),
-      gravity: 9, drag: 3,
-    });
-  }
-}
-
 /** a clean punch charged to the full, over a plain click's */
 const CHARGED = (1 + CLEAN_HIT.bonus) * PUNCH_CHARGE.full;
 
 const skill: InstantSkill = {
   anim: 'punch',
-  warm: () => [warLight('fist')],
+
   hits: (def) => [
     { per: 'foe', base: (def as Def).damage, type: 'physical' },
     { per: 'clean hit', base: (def as Def).damage * (1 + CLEAN_HIT.bonus), type: 'physical', note: 'at arm\'s length' },
@@ -279,18 +257,22 @@ function land(player: Player, def: Def, charge: number): void {
     const wx = dir.x + Math.cos(facing) * across, wz = dir.z - Math.sin(facing) * across, wl = Math.hypot(wx, wz) || 1;
     const way = { x: wx / wl, z: wz / wl };
     const edge = punchSharp(drive);
-    // (and by its charge, a modifier of its own over those; charged to the full it dazes what it hits)
+    // (and by its charge, a modifier of its own over those; charged to the full it dazes what it hits and knocks it down)
     const hits = sweep(player, def, facing, {
       knock: def.knock * (1 + charge), blow: { dir: way, lift: 0.2 + 0.2 * charge, force: driven * (1 + charge) },
       scale: (gap) => cleanHit(gap) * driven * charged,
       sharp: (gap, e) => (toHead(e) ? 100 : edge(gap)),
       meets: (e) => meetsBody(player, def, e),
       mark: (e, k) => {
-        fistMark(e, heat, Math.round(5 * (k > 1 ? 2 : 1) * (1 + charge)));
-        if (full && !e.boss && !e.hero) dazeEnemy(e, PUNCH_CHARGE.stun, player);
+        fistMark(player, e, heat, (k > 1 ? 1.25 : 1) * (1 + 0.9 * charge), isJab(player) ? -0.15 : 0.15);
+        if (full && !e.boss && !e.hero) {
+          dazeEnemy(e, PUNCH_CHARGE.stun, player);
+          fistFells(player, e, way);
+        }
       },
     });
     if (!hits) return;
+    if (full) fistDriven(player, way);
     // (heavier as the Frenzy rises, a grunt now and then with a blow at high Frenzy)
     const hot = heat / FRENZY.cap;
     sfx.punchLand(-(player.model.swing ?? 1), hot);

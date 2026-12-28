@@ -96,15 +96,15 @@ async function checkBrokenGuard({ lab, hero, check, view }: ViewCase): Promise<v
 
 function checkFailedCasts(scenario: ViewCase): void {
   const { hero, check, view } = scenario;
-  // A failed Power Strike must leave the current channel and its visual ward alone.
-  const power = hero.known.get('powerStrike')!;
+  // A failed Iron Bellow must leave the current channel and its visual ward alone.
+  const bellow = hero.known.get('ironBellow')!;
   const original = hero.channel;
-  hero.cooldowns.set('powerStrike', 5);
-  check(!hero.tryCast(power, '3') && hero.channel === original, `${view}: cooldown failure dropped the guard`);
-  hero.cooldowns.delete('powerStrike');
+  hero.cooldowns.set('ironBellow', 5);
+  check(!hero.tryCast(bellow, '4') && hero.channel === original, `${view}: cooldown failure dropped the guard`);
+  hero.cooldowns.delete('ironBellow');
   const energy = hero.energy;
   hero.energy = 0;
-  check(!hero.tryCast(power, '3') && hero.channel === original, `${view}: energy failure dropped the guard`);
+  check(!hero.tryCast(bellow, '4') && hero.channel === original, `${view}: energy failure dropped the guard`);
   hero.energy = energy;
 }
 

@@ -18,11 +18,12 @@ import { clearFacing, clearLane, waysOf, type LaneSize } from './lanes';
 import { castsWithRush } from './rushCasts';
 import { bonusOf } from './rushBonus';
 import { stunsOf } from './rushStun';
+import { throughOf } from './rushThrough';
 
 /** The parts `lab rush` can run: the sets of foes the charge is cast through, the skills cast with it, its blows
  *  with a shield and without (#398), and the packs it's rammed through: what it carries and the stun it leaves him
- *  in (`rushStun.ts`, #397, #560). */
-export const RUSH_SCENARIOS = ['sets', 'casts', 'bonus', 'stun'] as const;
+ *  in (`rushStun.ts`, #397, #560), and Bloodrush, which goes through what it meets (`rushThrough.ts`). */
+export const RUSH_SCENARIOS = ['sets', 'casts', 'bonus', 'stun', 'through'] as const;
 export type RushScenario = typeof RUSH_SCENARIOS[number];
 
 export interface RushOptions {
@@ -52,15 +53,16 @@ interface FoeSet {
   foes: Placed[];
 }
 
-/** the sets: each in the charge's reach (it meets what comes within 1.1 m of its middle and the foe's own size) */
+/** the sets: each in the charge's reach (it meets what comes within 1.1 m of its middle and the foe's own size:
+ *  1.4 m for a husk, 0.3 m round) */
 const SETS: FoeSet[] = [
   { name: 'on its line', foes: [{ ahead: 2.5, across: 0 }, { ahead: 4.5, across: 0.3 }, { ahead: 6.5, across: -0.3 }] },
-  { name: 'at its sides', foes: [{ ahead: 3, across: 1.2 }, { ahead: 5, across: -1.4 }] },
+  { name: 'at its sides', foes: [{ ahead: 3, across: 1.2 }, { ahead: 5, across: -1.3 }] },
   { name: 'killed on its line', foes: [{ ahead: 3, across: 0, dies: true }, { ahead: 5.5, across: 0.4, dies: true }] },
   // (killed off its line, a body lay outside what carries the fallen on, and the charge ran on past it)
   {
     name: 'killed at its sides',
-    foes: [{ ahead: 3, across: 1.2, dies: true }, { ahead: 5, across: -1.4, dies: true }],
+    foes: [{ ahead: 3, across: 1.2, dies: true }, { ahead: 5, across: -1.3, dies: true }],
   },
   { name: 'an elite and a boss', foes: [{ ahead: 3, across: 0, elite: true }, { ahead: 6, across: 0.2, boss: true }] },
 ];
@@ -251,10 +253,12 @@ export async function castThrough(lab: Lab, options: RushOptions, set: FoeSet, p
   let stillFor = 0;
   // (the crosshair of the close views turned onto the aim first, as the player would: a charge goes the way it says)
   await lab.step(SETTLE, () => ({ aim, sight: aim }));
+  // (aimed while its key is held, and cast as it's let go: the first frame followed)
+  await lab.step(1, () => ({ ...pressing(skill.key, aim, true), sight: aim }));
   for (let frame = 0; frame < MOST_FRAMES; frame++) {
     const carried = followed.map((one) => Boolean(one.foe.carried));
     const sight = frame === 0 ? aim : undefined;
-    await lab.step(1, () => ({ ...pressing(skill.key, aim, frame === 0), sight }));
+    await lab.step(1, () => ({ aim, sight }));
     followed.forEach((one, i) => follow(one, frame, carried[i]));
     if (plan.canary && !planted) planted = plantBehind(followed, forward);
     if (plan.pictures && !riding && nearStop()) {
@@ -425,6 +429,12 @@ export async function rush(lab: Lab, options: RushOptions): Promise<Report> {
     moments.push(...stuns.moments);
     problems.push(...stuns.problems);
     canary.push(...stuns.canary);
+  }
+  if (asked.includes('through')) {
+    const through = await throughOf(lab, options);
+    lines.push(...through.lines);
+    problems.push(...through.problems);
+    canary.push(...through.canary);
   }
   return { text: lines.join('\n'), problems: options.canary ? canary : problems, moments };
 }

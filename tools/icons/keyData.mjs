@@ -6,6 +6,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CLASSES } from './skills.mjs';
 
+/** The skills cast by holding the attack: on the bar with no key of their own. */
+export const BY_ATTACK = new Set(['powerStrike']);
+
 /** the mouse's buttons and the row's keys, in the order they're drawn */
 export const MOUSE_KEYS = ['mouse0', 'mouse2'];
 /** Keyboard labels in skill bar order. */
@@ -53,10 +56,11 @@ export const NOTES = {
   cleave: 'A wide sweep that restores Energy',
   raiseShield: 'Block every blow from the front',
   crescent: 'Lightning torn along the ground',
+  turnabout: 'Seize a foe and turn its back to you',
   twinFangs: 'Lunge and strike with both blades',
   tempest: 'Spin, shredding all around you',
   bullRush: 'Charge, sweeping foes along',
-  powerStrike: 'Wind up a crushing overhead blow',
+  powerStrike: 'Hold left click: a crushing blow',
   ironBellow: 'Hurl foes back and gain a ward',
   savageFists: 'Quick punches that build Frenzy',
   pounce: 'Leap onto a foe and pin it',

@@ -182,6 +182,27 @@ test('64-player Versus gives one mob player control at a time and never a hero s
   assert.equal(turn('vsx').to.includes('m1'), false);
 });
 
+test('a hero goes through a foe as he casts Bloodrush, and pushes it off him otherwise', () => {
+  const apart = (cast) => {
+    start({ party: [['host', 0, 'warrior']] });
+    ctl('host', 'inrun');
+    const place = (x, z) => peer.hear('pl', { x, z, run: 1 }, 'host');
+    const foes = () => sent.findLast(row => row.ch === 'w' && row.data.s).data.s.e;
+    place(0, 0);
+    step(200);
+    // (the one that comes from the arena's near end, alone: ids run on from one fight to the next)
+    const [id, x, z] = foes().reduce((least, row) => (row[2] < least[2] ? row : least));
+    place(x, z + 0.2);
+    if (cast) peer.hear('ev', { a: [{ t: 'fire', s: 'bloodrush' }] }, 'host');
+    step(3);
+    const [, toX, toZ] = foes().find(row => row[0] === id);
+    return Math.hypot(toX - x, toZ - z - 0.2);
+  };
+  const stood = apart(false), dashed = apart(true);
+  assert.ok(stood > 0.7, `standing, only ${stood} m apart`);
+  assert.ok(dashed < stood - 0.3, `${dashed} m apart in the dash, ${stood} m standing`);
+});
+
 test('the 30 Hz worker sends 20 world snapshots per second', () => {
   start({ party: [hero, ['guest', 1, 'ranger']] });
   step(30);
