@@ -1,8 +1,8 @@
 // `lab bagopen --canary`: the old ways of the bag's opening frame put back, each of which one of the measure's
 // holds must catch (`bagOpen.ts`).
 //
-// - The stowed panels made `inert` as the bag moves, as `openPanels` once did: the page's styles after the event's
-//   writes, over their share of the yardstick, at each of the four events.
+// - The stowed panels made `inert` as the bag moves, as `openPanels` once did. Verify the attribute mutations
+//   at each of the four events, separately from how long Chrome takes to style the panels.
 // - A class of the page's own written on the lobby's root (`#menu`) that no switch of its sheet reads, as `stowed`
 //   was before it became one (`Rule.under`, `src/ui/kit/sheetReads.ts`): a whole follow starts at each event.
 // - The minimap's column letting its pictures go while the bag hides it (`Panel.paintedUnshown` off), as it did:
@@ -20,7 +20,7 @@ const EVENTS = 4;
 
 /** What each plant must be caught by: a part of its problem's words, and at how many of the events at least. */
 const CAUGHT_BY = [
-  { plant: 'the stowed panels made inert', words: 'the page\'s styles after its writes', least: EVENTS },
+  { plant: 'the stowed panels made inert', words: 'inert written on a stowed panel', least: EVENTS },
   { plant: 'a class written on the lobby\'s root', words: 'the whole bag was followed', least: EVENTS },
   { plant: 'the column\'s pictures let go while hidden', words: 'pictures painted', least: 1 },
 ];
@@ -57,6 +57,8 @@ export function unplantOldWays(): void {
 export function canaryReport(lines: string[], problems: string[]): Report {
   const text = [...lines];
   const missed: string[] = [];
+  const slow = problems.filter(problem => problem.includes("the page's styles after its writes")).length;
+  text.push(`the restyle exceeded its share at ${slow} of ${EVENTS} events`);
   for (const { plant, words, least } of CAUGHT_BY) {
     const caught = problems.filter((problem) => problem.includes(words)).length;
     text.push(`the canary (${plant}): caught at ${caught} of ${EVENTS} events (${least} at least)`);

@@ -5,7 +5,7 @@
 // element's style, so it styles the 500 elements under them again, which is what the bag's opening must not do.
 
 /** the panels `openPanels` made inert (`ui/lobbyStowed.ts`'s `UNSEEN`) */
-const PANELS = '#menu .panel:not(#lobby-rail):not(#vcard)';
+export const STOWED_PANELS = '#menu .panel:not(#lobby-rail):not(#vcard)';
 /** the yardstick's turns, the middle of them taken */
 const TURNS = 15;
 
@@ -27,7 +27,7 @@ export function layoutTimed(): number {
 
 /** The lobby's panels that `openPanels` once made inert. */
 function panels(): HTMLElement[] {
-  return [...document.querySelectorAll<HTMLElement>(PANELS)];
+  return [...document.querySelectorAll<HTMLElement>(STOWED_PANELS)];
 }
 
 /** The lobby's panels made inert or not, as `openPanels` did: the canary's plant, and the yardstick's write. */

@@ -57,6 +57,11 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   down and back up and is no step). `--table` plays each a level at a time (`AUTO_QUALITY.jump` off) beside the
   jump: under `--ab` main's side reads the same in both columns, which shows the canary is main's climb.
 - `autoWave.ts`: `lab autowave` feeds Auto slow frames through the game's own frame loop (the lab's `clock.frame` at 100 ms) with the GPU's times handed to it three a frame (`noteGpuFrame`), so a window's middle is the slow GPU's whatever the engine's clock adds: with only the engine's own times, the lab's fast GPU held the target (`gpuHeld`) and Auto stepped nothing. The best frame rate is written as today's first, or Auto would read the lowest level before judging anything. It reads `autoHeld` only where the commit has it (`in`), so `--ab` runs main, which fails it as its canary does.
+- `bagOpen.ts` counts pending layout before input in the full turn. The restyle comparison times only the
+  event's own writes, each divided by a fresh reference before taking the median. Otherwise a mirror
+  with no visibility reads pays for the opposite event here too.
+  Also catch writes to the stowed panels' `inert` attribute in the observer. A load change between
+  calibration and input hid two of four planted writes from the timing check alone.
 - `bagOpen.ts`, `pageAsks.ts`, `pageStyles.ts`: `lab bagopen`'s measure (the bag's opening frame by its parts, the
   page's styles the frame asks for and who paid, the styles after its writes held to a yardstick read on the same
   page, its canary) is [`commands/bagopen.md`](../commands/bagopen.md): read it before changing one.

@@ -22,7 +22,7 @@ import { noPaints, paintsIn, sizesSaid, type FramePaints } from './framePaints';
 import type { Lab, Report } from './lab';
 import { asksIn, noAsks, paidSaid, type PageAsks } from './pageAsks';
 import { canaryReport, keepColumnPictures, plantOldWays, unplantOldWays } from './bagOpenCanary';
-import { layoutTimed, restyleYardstick, styleAllBagItems, stylesTimed } from './pageStyles';
+import { layoutTimed, restyleYardstick, STOWED_PANELS, styleAllBagItems, stylesTimed } from './pageStyles';
 import { againSaid, writesAgain, type WriteAgain } from './pageWrites';
 import { describe } from './uiKit';
 import { closeVillageHud, openVillageHud, standOnTheSquare } from './uiVillageHud';
@@ -63,6 +63,8 @@ const realNow = (): number => window.__labClock.realNow();
 
 /** One turn of an event, or of a quiet frame: its times (ms, the browser's clock) and its counts. */
 interface Turn {
+  /** Styles and layout still pending from the preceding simulated frames. */
+  priorMs: number;
   /** the game's own writes to its page (`openPanels`) */
   writeMs: number;
   /** the page's styles, then its layout, brought up to date after those writes */
@@ -157,6 +159,10 @@ async function framesAfter(lab: Lab): Promise<void> {
 
 /** One turn: `event` run (nothing, for a quiet frame), the frame after it and the `AFTER` frames after that. */
 async function turnOf(lab: Lab, event: (() => void) | null): Promise<Turn> {
+  // lab.step(AFTER) can advance several frames within one browser task. With no visibility
+  // read in the HUD, Chrome still owes layout for the *opposite* event at this point.
+  // Measure it before touching the bag, and retain it in the total and the 20 ms count.
+  const priorMs = stylesTimed() + layoutTimed();
   const records: MutationRecord[] = [];
   const watch = new MutationObserver((seen) => { records.push(...seen); });
   const all = { subtree: true, attributes: true, attributeOldValue: true, childList: true, characterData: true };
@@ -176,7 +182,7 @@ async function turnOf(lab: Lab, event: (() => void) | null): Promise<Turn> {
   watch.disconnect();
   const after = await countsIn(() => framesAfter(lab));
   const written = writtenIn(records);
-  return { writeMs, stylesMs, layoutMs, parts, frameMs, afterMs, written, records, frame, after };
+  return { priorMs, writeMs, stylesMs, layoutMs, parts, frameMs, afterMs, written, records, frame, after };
 }
 
 /** The middle one of `values`. */
@@ -191,6 +197,7 @@ function middleOf(turns: Turn[]): Omit<Turn, 'written' | 'records' | 'again' | '
   const parts = new Map<string, number>();
   for (const name of names) parts.set(name, middle(turns.map((turn) => turn.parts.get(name) ?? 0)));
   return {
+    priorMs: middle(turns.map((turn) => turn.priorMs)),
     writeMs: middle(turns.map((turn) => turn.writeMs)),
     stylesMs: middle(turns.map((turn) => turn.stylesMs)),
     layoutMs: middle(turns.map((turn) => turn.layoutMs)),
@@ -202,7 +209,7 @@ function middleOf(turns: Turn[]): Omit<Turn, 'written' | 'records' | 'again' | '
 
 /** A turn's whole time: the writes, the page brought up to date before and after the frame, the frame. */
 const wholeMs = (turn: Omit<Turn, 'written' | 'records' | 'again' | 'frame' | 'after'>): number => {
-  return turn.writeMs + turn.stylesMs + turn.layoutMs + turn.frameMs + turn.afterMs;
+  return turn.priorMs + turn.writeMs + turn.stylesMs + turn.layoutMs + turn.frameMs + turn.afterMs;
 };
 
 const ms = (value: number): string => value.toFixed(1);
@@ -235,6 +242,7 @@ function eventLines(name: string, turns: Turn[], quiet: Turn[], quietOpen: Turn[
   const costs = turns.map(wholeMs);
   const peak = turns[costs.indexOf(Math.max(...costs))];
   const slowest = [...peak.parts, ['writes', peak.writeMs] as const,
+    ['pending layout before input', peak.priorMs] as const,
     ['styles and layout', peak.stylesMs + peak.layoutMs + peak.afterMs] as const]
     .sort((a, b) => b[1] - a[1]).slice(0, 4).map(([part, time]) => `${part} ${ms(time)}`);
   const parts = [...now.parts]
@@ -248,7 +256,8 @@ function eventLines(name: string, turns: Turn[], quiet: Turn[], quietOpen: Turn[
   return [
     `${name}: ${ms(wholeMs(now))} ms against a quiet frame's ${ms(wholeMs(still))} (${ms(over)} over it, `
       + `${ms(overOpen)} over one with the bag open): `
-      + `its writes ${ms(now.writeMs)}, the page's styles ${ms(now.stylesMs)} and layout ${ms(now.layoutMs)} after `
+      + `pending layout before input ${ms(now.priorMs)}, its writes ${ms(now.writeMs)}, `
+      + `the page's styles ${ms(now.stylesMs)} and layout ${ms(now.layoutMs)} after `
       + `them, the frame ${ms(now.frameMs)} (a quiet one ${ms(still.frameMs)}), the page again after it `
       + `${ms(now.afterMs)}`,
     `${name}: ${costs.filter(t => t >= 20).length}/${costs.length} at least 20 ms, `
@@ -268,17 +277,23 @@ function eventLines(name: string, turns: Turn[], quiet: Turn[], quietOpen: Turn[
 /** The canary's plant: called as the bag is opened (`open`) or shut, after `openPanels`. */
 type Plant = (open: boolean) => void;
 
-/** The turns of `event` and of its undoing in turns, the first of each (cold) left out of the middle. */
-async function turnsOf(lab: Lab, open: boolean, plant: Plant | null): Promise<Turn[]> {
-  const turns: Turn[] = [];
+/** A full restyle timed beside each event, outside its frame and its observer. */
+type EventTurn = Turn & { referenceMs: number };
+const share = (turn: EventTurn): number => (turn.stylesMs + turn.layoutMs) / turn.referenceMs;
+
+/** Each turn includes the first input. Restore the reference before even preparing the opposite event. */
+async function turnsOf(lab: Lab, open: boolean, plant: Plant | null): Promise<EventTurn[]> {
+  const turns: EventTurn[] = [];
   for (let turn = 0; turn < TURNS; turn++) {
+    const referenceMs = restyleYardstick();
     openPanels(open ? null : 'inventory');
     plant?.(!open);
     await lab.step(AFTER);
-    turns.push(await turnOf(lab, () => {
+    const reading = await turnOf(lab, () => {
       openPanels(open ? 'inventory' : null);
       plant?.(open);
-    }));
+    });
+    turns.push({ ...reading, referenceMs });
   }
   // (each write alone, as the event left the page; then frames for the game's observers to settle)
   const last = turns[turns.length - 1];
@@ -338,13 +353,21 @@ function openLine(place: string, quiet: Turn[], quietOpen: Turn[]): string {
     + `(every frame it shows: ${parts.join(', ') || 'no part apart'})`;
 }
 
-/** Whether the page's styles and layout after `turns`' writes took over their share of `yardstick`, in words. */
-function stylesOver(name: string, turns: Turn[], yardstick: number): string[] {
-  const now = middleOf(turns);
-  const took = now.stylesMs + now.layoutMs;
-  if (took <= STYLES_SHARE * yardstick) return [];
-  return [`${name}: the page's styles after its writes took ${ms(took)} ms, ${(took / yardstick).toFixed(2)} of what `
-    + `styling the panels' elements again does (${ms(yardstick)} ms), ${STYLES_SHARE} at most`];
+/** Compare each event with its own reference before taking the median. */
+function stylesOver(name: string, turns: EventTurn[]): string[] {
+  const ratio = middle(turns.map(share));
+  const problems: string[] = [];
+  // A change in CPU load between calibration and input can hide the old write in the ratio.
+  // Check the actual DOM mutations independently, including a one-off write on the first turn.
+  if (turns.some(turn => [...turn.written].some(([element, attrs]) =>
+    attrs.has('inert') && element.matches(STOWED_PANELS)))) {
+    problems.push(`${name}: inert written on a stowed panel`);
+  }
+  if (ratio > STYLES_SHARE) {
+    problems.push(`${name}: the page's styles after its writes took ${ratio.toFixed(2)} of the paired restyle, `
+      + `${STYLES_SHARE} at most`);
+  }
+  return problems;
 }
 
 /** A place's lines, and what of its events is over the most. */
@@ -356,18 +379,19 @@ async function placeRead(lab: Lab, place: string, plant: Plant | null): Promise<
   // either the quiet reference or a full restyle. The first opening is timed in behind.
   const quietOpen = await quietOpenTurns(lab);
   const quiet = await quietTurns(lab);
-  const yardstick = restyleYardstick();
   const opened = await turnsOf(lab, true, plant);
   const shut = await turnsOf(lab, false, plant);
+  const reference = (turns: EventTurn[]) => `${ms(middle(turns.map(turn => turn.referenceMs)))} ms, `
+    + `event share ${middle(turns.map(share)).toFixed(2)}`;
   const lines = [
-    `${place}, the yardstick: the lobby's panels' elements styled again take ${ms(yardstick)} ms`,
+    `${place}, the yardstick: opening ${reference(opened)}, closing ${reference(shut)}`,
     openLine(place, quiet, quietOpen),
     ...eventLines(`the bag opened ${place}`, opened, quiet, quietOpen),
     ...eventLines(`the bag shut ${place}`, shut, quiet, quietOpen),
   ];
   const problems = [
-    ...stylesOver(`the bag opened ${place}`, opened, yardstick),
-    ...stylesOver(`the bag shut ${place}`, shut, yardstick),
+    ...stylesOver(`the bag opened ${place}`, opened),
+    ...stylesOver(`the bag shut ${place}`, shut),
     ...overMost(`the bag opened ${place}`, opened[opened.length - 1]),
     ...overMost(`the bag shut ${place}`, shut[shut.length - 1]),
   ];
