@@ -8,8 +8,11 @@ import { folkSteps, type Doing } from './folk';
 import { board, framed, stud } from './joinery';
 import { drum, pole } from './kit';
 import type { CastleMats } from './mats';
+import { SUPPLY_POST } from './outfit';
+import type { PorterMark } from './porter';
 import { HANDLE_RADIUS } from './porterCargo';
 import { porterGrip, type Contact } from './porterGrip';
+import { Treads } from './treads';
 import { receiptRule } from './scaleTally';
 import { BAY, easeIn, type unloading } from './unload';
 import { vessel } from './wares';
@@ -25,7 +28,7 @@ export const CLERK = { x: DESK.x - 0.485, z: DESK.z + 0.155 };
 /** The left hand balances the beam. The other moves the tally down
  * the ruled board, keeping the rejected oil out of the accepted column. */
 export function* clerkAtScale(base: Node, mats: CastleMats): Seating<{
-  update(dt: number, t: number, index: number, job: Unloading): void;
+  update(dt: number, t: number, index: number, job: Unloading, mark?: PorterMark): void;
   contacts(out: Contact[]): void;
 }> {
   const frame = framed(base, DESK.x - BAY.x, 0, DESK.z - BAY.z, Math.PI / 2);
@@ -66,7 +69,8 @@ export function* clerkAtScale(base: Node, mats: CastleMats): Seating<{
   const R = rule.grip;
   for (const one of [stand, rod, weight]) mergeRoom(one);
   yield;
-  const body = yield* folkSteps('chronicler', undefined, 3);
+  const body = yield* folkSteps('chronicler', undefined, SUPPLY_POST);
+  body.head?.setHair([0.49, 0.46, 0.43]);
   body.root.name = 'supply clerk';
   body.root.position.set(CLERK.x, COURT, CLERK.z);
   body.root.rotation.y = Math.PI / 2;
@@ -76,9 +80,11 @@ export function* clerkAtScale(base: Node, mats: CastleMats): Seating<{
   const pins = { L, R };
   const gaze = new Vec3(), dial = new Vec3(), road = V(BAY.x, COURT + 1, BAY.bar + 1);
   const doing: Doing = { left: null, right: null, goal: null, speed: 0, lean: 0, turn: 0, look: gaze };
+  const goal = { x: 0, z: 0 };
+  let stairs: Treads | undefined;
   return {
     contacts: out => grip.read(out),
-    update(dt, t, index, job) {
+    update(dt, t, index, job, mark) {
       const { u, action, scale } = job;
       // The bowl stays on the pan. The receipt shows the short ration
       // while the beam still weighs the whole load.
@@ -88,6 +94,35 @@ export function* clerkAtScale(base: Node, mats: CastleMats): Seating<{
       beam.rotation.z = -0.085 * kg / mass.chest * (scale - read);
       plunger.rotation.z = -beam.rotation.z;
       rule.update(index, job);
+      const root = body.root;
+      if (mark?.absent) {
+        root.visible = false;
+        return;
+      }
+      if (mark) {
+        if (!root.visible) body.gait.place();
+        goal.x = root.visible && dt ? (mark.x - root.position.x) / dt : 0;
+        goal.z = root.visible && dt ? (mark.z - root.position.z) / dt : 0;
+        root.visible = true;
+        root.position.set(mark.x, mark.floor, mark.z);
+        root.rotation.y = mark.yaw;
+        if (!mark.stairs) stairs = undefined;
+        doing.stair = mark.stairs ? (stairs ??= new Treads(body.gait.legs.measureFeet())) : undefined;
+        doing.goal = goal;
+        doing.speed = Math.hypot(goal.x, goal.z);
+        doing.look = null;
+        doing.lean = doing.turn = 0;
+        body.pose(dt, t, doing);
+        grip.pose(undefined, 0, 0, false);
+        return;
+      }
+      root.visible = true;
+      root.position.set(CLERK.x, COURT, CLERK.z);
+      root.rotation.y = Math.PI / 2;
+      doing.goal = null;
+      doing.stair = undefined;
+      doing.speed = 0;
+      doing.look = gaze;
       const grab = easeIn(u, 24, 25.32) * easeIn(u, 33.36, 32.07);
       const ledger = easeIn(u, 27.4, 28.05) * easeIn(u, 31.2, 30.15);
       L.getWorldPosition(gaze).lerp(R.getWorldPosition(dial), ledger).lerp(road, 1 - grab);

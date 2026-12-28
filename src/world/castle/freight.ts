@@ -19,6 +19,7 @@ import { trainObstacles } from './freightTraffic';
 import { framed } from './joinery';
 import { add } from './kit';
 import type { CastleMats } from './mats';
+import { SUPPLY_POST } from './outfit';
 import { coopered } from './stores';
 
 export interface Freight {
@@ -74,7 +75,8 @@ function watering(parent: Node, mats: CastleMats, donkey: Donkey) {
 export function* freight(parent: Node, mats: CastleMats, obstacles?: Obstacle[]):
   Generator<void | PromiseLike<unknown>, Freight, undefined> {
   const waiting = askDonkey();
-  const driver = yield* folkSteps('stablehand');
+  const driver = yield* folkSteps('stablehand', undefined, SUPPLY_POST);
+  driver.head?.setHair([0.22, 0.15, 0.12]);
   yield waiting;
   const donkey = yield* donkeySteps();
   const root = new Node();

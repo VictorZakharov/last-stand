@@ -9,6 +9,7 @@ import { DELIVERY } from '../../src/world/castle/freightRoute';
 import { LOOKS } from '../../src/world/castle/looks';
 import type { Role } from '../../src/world/castle/outfit';
 import { BAY } from '../../src/world/castle/unload';
+import { headFit, otherHats } from './headFit';
 import { panelTrim } from './panelTrim';
 
 /** Occupied points of a posed figure. The head and swinging limbs can
@@ -117,6 +118,7 @@ export async function tailoringCheck(hz: number) {
       next = steps.next();
     }
     const body = next.value;
+    headFit(body, id, measured, faults);
     const trim = panelTrim(body, id);
     const cloth = tunic(body.root, id), gap = new Gap();
     const goal = { x: 0, z: 0 };
@@ -140,6 +142,7 @@ export async function tailoringCheck(hz: number) {
     measured.push('Tunic ' + gap.label);
     if (!(gap.value >= 0 && Number.isFinite(gap.value))) faults.push(id + ' exposed leg');
   }
+  await otherHats(measured, faults);
   return { measured, faults };
 }
 

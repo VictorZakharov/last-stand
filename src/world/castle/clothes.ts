@@ -7,7 +7,7 @@ import { markRoom } from '../roomMarks';
 import type { Order } from './clothes.worker';
 import type { Cut } from './dress';
 import { DARK, LOOKS } from './looks';
-import { ARCHERS_POST, postOf, PRACTICE, type Role } from './outfit';
+import { ARCHERS_POST, PORTER_POST, postOf, PRACTICE, type Role, SUPPLY_POST } from './outfit';
 
 const keyOf = (id: Role, post: number, colour?: number) => `${id}/${post}/${colour ?? 0}`;
 const ready = new Map<string, Cut>();
@@ -40,6 +40,13 @@ export function cutClothes(keep = false): void {
   }
   for (const { id, round, up = 0 } of keep ? KEEP_FOLK : [...CASTLE_FOLK, ...GARDEN_FOLK]) {
     order(id, postOf(id, round[0].at[0], up, round.length > 1, keep));
+  }
+  if (!keep) {
+    order('stablehand', SUPPLY_POST);
+    order('chronicler', SUPPLY_POST);
+  }
+  for (const id of ['carrier', 'quartermaster'] as const) {
+    order(id, keep ? PORTER_POST.kitchen : PORTER_POST.ward);
   }
   try {
     worker = new Worker(new URL('./clothes.worker.ts', import.meta.url), { type: 'module' });

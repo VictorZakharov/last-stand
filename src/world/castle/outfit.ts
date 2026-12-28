@@ -6,6 +6,7 @@ export type Role = CastleSpeaker | Livery;
 export type Outfit = Look & { porter?: boolean; yoked?: boolean };
 export const PRACTICE = [0x2c5278, 0x912f2b] as const;
 export const PORTER_POST = { ward: 2, cellar: 3, kitchen: 4 } as const;
+export const SUPPLY_POST = 3;
 
 export function postOf(id: Role, x: number, up: number, moving: boolean, keep: boolean): number {
   return id === 'guard' ? (keep ? (up ? 7 : x < 0 ? 5 : 6) : up ? (x < 0 ? 3 : 4)
@@ -27,6 +28,18 @@ export function outfit(id: Role, practiceColour?: number, post = 0): Outfit {
     look.belt = post % 2 ? 0x583525 : 0x352d29;
   }
   if (post && id === 'page') look.sleeve = 0xb89b63;
+  if (post === SUPPLY_POST && id === 'stablehand') {
+    // Keep the drover's collar away from the lead as he turns to back the cart.
+    look.tunic = 0x405670;
+    look.sleeve = 0xaa906e;
+    look.hose = 0x473934;
+    look.hat = { kind: 'hood', colour: 0x873e2c };
+  }
+  if (post === SUPPLY_POST && id === 'chronicler') {
+    look.tunic = 0x245049;
+    look.sleeve = 0x394947;
+    look.hat = { kind: 'cap', colour: 0xa25b31 };
+  }
   if (id === 'carrier' && !post) look.yoked = true;
   // Both porters wear the same short coat. Leave the apron and knife in
   // the store and keep the sleeves down against splinters from the bars.
