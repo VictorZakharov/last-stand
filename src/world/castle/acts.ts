@@ -224,9 +224,17 @@ function longbow(body: Body, mats: CastleMats): Node {
   const { high } = BOW;
   const at = (share: number): Vec3 => V(0, 0.03 + share * high, 0.17 * (1 - (share * 2 - 1) ** 2) - 0.17);
   bent(node, Array.from({ length: 11 }, (_, k) => at(k / 10)), 0.0165, mats.planks, 26, 7);
-  for (const share of [0, 1]) bent(node, [at(share), V(0, share ? high + 0.09 : -0.03, -0.155)], 0.012, mats.leather, 3, 6);
+  const horn = bent(node, [at(0), V(0, -0.03, -0.155)], 0.012, mats.leather, 3, 6);
+  bent(node, [at(1), V(0, high + 0.09, -0.155)], 0.012, mats.leather, 3, 6);
   bent(node, [at(0), at(1)], 0.0028, mats.sack, 1, 4);
   put(node, shapes.cylinder(0.022, 0.022, 0.13, 9), mats.leather, 0, 0.03 + high / 2, 0);
+  // The shaft origin sits on the stone. The angled horn extends below
+  // its centreline, so seat the lowest edge of the actual ferrule there.
+  const points = horn.geometry.attributes.position;
+  let low = Infinity;
+  for (let i = 0; i < points.count; i++) low = Math.min(low, points.getY(i));
+  for (const part of node.children) part.position.y -= low;
+  if (import.meta.env.DEV) node.userData.longbow = true;
   fittings(node);
   return grip;
 }

@@ -394,6 +394,21 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   });
   const fixed = watch.filter(node => node.name === 'castle guard' && node.userData.post !== 2)
     .map(node => ({ node, resting: named('left wrist', node), at: node.position.clone() }));
+  const bows = watch.flatMap(node => {
+    const shaft = node.getObjectByName('spear shaft');
+    if (!shaft?.userData.longbow) return [];
+    const tips: { mesh: Mesh; point: Vec3 }[] = [];
+    shaft.traverse(part => {
+      const mesh = part as Mesh;
+      if (!mesh.isMesh) return;
+      const p = mesh.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        if (p.getY(i) + mesh.position.y < 0.05)
+          tips.push({ mesh, point: new Vec3(p.getX(i), p.getY(i), p.getZ(i)) });
+      }
+    });
+    return [{ node, tips }];
+  });
   let raised = 0, moved = 0;
   const ladle = named('cook ladle');
   const salt = inside ? named('hearth salt') : null;
@@ -453,6 +468,11 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
     }
     // (a guard's body is at its own floor's height, and a bow's end stands by his foot as a spear's)
     record('spear foot', spear.getWorldPosition(new Vec3()).y - guard.position.y);
+    if (frame % 10 === 0) for (const { node, tips } of bows) {
+      let low = Infinity;
+      for (const { mesh, point } of tips) low = Math.min(low, mesh.localToWorld(wristAt.copy(point)).y);
+      record('bow horn', low - node.position.y);
+    }
     if (inside) {
       if (bram!.userData.phase > 0.14) {
         const polish = polished!.worldToLocal(cloth!.getWorldPosition(new Vec3()));
@@ -518,6 +538,7 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
     if (!values.length || !within) faults.push('Out of range or still: ' + name);
   }
   range('spear foot', -0.005, 0.005);
+  if (!inside) range('bow horn', -0.001, 0.001);
   measured.push(fixed.length + ' fixed posts, maximum wrist height ' + raised.toFixed(3) + ' m, shift '
     + moved.toFixed(3) + ' m');
   if (!(raised > 0.75 && raised < 0.98 && moved < 0.001)) faults.push('Guard left the resting stance');
