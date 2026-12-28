@@ -204,9 +204,8 @@ async function pictures(run) {
   if (isolated || asked.motion || asked.culls || asked.fewer || asked.yardshift) {
     const mode = ['armour', 'chancery', 'grooming', 'hawking', 'service', 'workshop', 'porters', 'freight',
       'delivery', 'motion', 'yardshift', 'culls', 'fewer'].find((name) => asked[name]);
-    const result = await page.evaluate(([mode, names, state]) => (
-      mode === 'motion' ? window.castleStudio.motion() : window.castleStudio[mode](names, state)
-    ), [mode, views, { hour, at }]).catch((error) => {
+    const result = await page.evaluate(([mode, names, state]) => window.castleStudio[mode](names, state),
+      [mode, views, { hour, at }]).catch((error) => {
       throw new Error([error.message, ...errors].join('\n'));
     });
     for (const line of result.measured) say(line);

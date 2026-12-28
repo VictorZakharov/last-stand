@@ -45,6 +45,7 @@ import { ToolRest } from './toolRest';
 import { APPROACH, FORK, RACK } from './toolStations';
 import { wetSteps } from './wetSteps';
 import { Treads } from './treads';
+import { FOOT_Z } from './wardQueue';
 import { YOKE } from './yoke';
 import { yokeTraffic } from './yokeTraffic';
 
@@ -77,7 +78,7 @@ const HERO = { stops: 1.05, looked: 5, waits: 2.4 };
 const FACE = 1.6;
 const LANDING: Stop = { at: KEEP_DOOR.stand, facing: 0, deed: 'stand', secs: Infinity };
 // Finish the turn on level paving so each boot can land squarely on a tread.
-const STAIR_FOOT: Stop = { at: [0, FRONT_FOOT + 0.86], facing: 0, deed: 'stand', secs: 0 };
+const STAIR_FOOT: Stop = { at: [0, FOOT_Z], facing: 0, deed: 'stand', secs: 0 };
 const SPARK = { from: new Color(0xffd890), to: new Color(0xff5a10) };
 
 /** the hero's place in theirs, on the floor (told by `Company.update`) */
@@ -303,10 +304,12 @@ class Walker {
     if (this.passage?.finished) {
       this.passage = undefined;
       if (this.shift === 'sleep') {
+        watch?.stairs.clear(at);
         this.present(false);
         // Route the next shift from the walkable side, never from inside a solid wall.
         [at.x, at.z] = landing.at;
       } else {
+        watch?.stairs.descend(at);
         hall?.onLanding(at);
         if (speaks) FOLK_THERE.add(this.id as CastleSpeaker);
       }
@@ -340,7 +343,8 @@ class Walker {
       this.walking = true;
       rest.closing = true;
     }
-    if (!leaving && (this.shift !== next || rest?.closing) && !talked && !this.passage && !handsFull) {
+    if (!leaving && (this.shift !== next || rest?.closing) && !talked && !this.passage && !handsFull
+        && !watch?.stairs.has(at)) {
       if (door && this.asleep) {
         if (Math.hypot(heroAt.x - landing.at[0], heroAt.z - landing.at[1]) < HERO.stops) return;
         this.passage = door.admit(landing, true);
@@ -387,13 +391,16 @@ class Walker {
       const dx = stop.at[0] - at.x, dz = stop.at[1] - at.z;
       const left = Math.hypot(dx, dz);
       const way = Math.atan2(dx, dz);
-      const queued = hall && this.shift === 'sleep' && !this.passage && stop.secs === Infinity && hall.wait(at, left);
+      const queued = !this.passage && (hall && this.shift === 'sleep' && stop.secs === Infinity && hall.wait(at, left)
+        || watch && (stop === STAIR_FOOT || this.shift === 'sleep' && stop.secs === Infinity)
+          && watch.stairs.wait(at, stop === STAIR_FOOT, watch.changing, dt));
       const blocked = queued || this.blocked(way) || this.yoke?.blocked(heroAt, way);
       if (left < 1e-4) {
         if (this.passage) {
           this.passage.arrived = true;
           this.speed = 0;
         } else if (this.detour.length && !stop.secs) {
+          if (stop === STAIR_FOOT && this.shift !== 'sleep') watch?.stairs.clear(at);
           this.detour.shift();
           const [x, z] = (this.detour[0] ?? sentry?.target ?? this.round[this.stop]).at;
           face = Math.atan2(x - at.x, z - at.z);

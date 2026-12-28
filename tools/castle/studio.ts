@@ -580,11 +580,11 @@ async function counts(): Promise<Record<string, number>> {
 }
 
 /** Its tools and its walkers followed (motionCheck.ts). */
-async function motion(): Promise<{ measured: string[]; faults: string[] }> {
+async function motion(names: string[] = []): Promise<{ measured: string[]; faults: string[] }> {
   await ready({ at: 0.6 });
   // (in play whoever is far off is posed ten times a second, which reads here as feet sliding)
   POSED.always = true;
-  return motionCheck({ room, inside: INSIDE, run });
+  return motionCheck({ room, inside: INSIDE, run }, names.includes('shifts'));
 }
 
 const castleStudio = {

@@ -9,8 +9,9 @@ import { onStorey } from '../ground';
 import { wayTo } from '../walkPath';
 import type { PorterMark } from './porter';
 import type { DoorWatch, Passage } from './sentry';
+import { FOOT_Z } from './wardQueue';
 
-const foot: WardSpot = [0, FRONT_FOOT + 0.86];
+const foot: WardSpot = [0, FOOT_Z];
 const landing: Stop = { at: KEEP_DOOR.stand, facing: 0, deed: 'stand', secs: Infinity };
 const turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const crossing = (z: number) => z < FRONT_FOOT + 0.66 && z > FRONT.edge - 0.62;
@@ -76,10 +77,12 @@ class Walker {
     if (this.passage?.finished) {
       this.passage = undefined;
       if (leaving) {
+        door.stairs.clear(at);
         at.absent = true;
         this.state = 'away';
         return;
       }
+      door.stairs.descend(at);
       this.leg--;
     }
     const path = this.path!;
@@ -87,15 +90,23 @@ class Walker {
     const dx = target[0] - at.x, dz = target[1] - at.z;
     const left = Math.hypot(dx, dz);
     const final = leaving ? this.leg === path.length - 1 : this.leg === 0;
+    const byFoot = this.leg === path.length - 2;
+    const queued = !this.passage && (byFoot || leaving && final) &&
+      door.stairs.wait(at, byFoot, door.changing, dt);
     const facing = leaving ? Math.PI : this.post.yaw;
     const direction = left > 0.0001 ? Math.atan2(dx, dz) : final ? facing : at.yaw;
     const angle = turn(direction - at.yaw);
     at.yaw += clamp(damp(0, angle, 7, dt), -2.8 * dt, 2.8 * dt);
     if (left < 0.0001) {
       if (this.passage) this.passage.arrived = true;
-      else if (!final) this.leg += leaving ? 1 : -1;
+      else if (!final) {
+        if (byFoot && !leaving) door.stairs.clear(at);
+        this.leg += leaving ? 1 : -1;
+      }
       else if (Math.abs(angle) < 0.01) {
-        if (leaving) this.passage = door.admit({ ...landing, facing }, false);
+        if (leaving) {
+          if (!queued) this.passage = door.admit({ ...landing, facing }, false);
+        }
         else {
           this.state = 'here';
           Object.assign(at, this.post);
@@ -107,7 +118,7 @@ class Walker {
     const near = (p: { x: number; z: number }, clearance: number) =>
       Math.hypot(p.x - at.x, p.z - at.z) < clearance &&
       (p.x - at.x) * dx + (p.z - at.z) * dz > 0.1 * left;
-    const blocked = near(hero, 1.03) || others.some(w => w !== this && !w.mark.absent && near(w.mark, 0.88));
+    const blocked = queued || near(hero, 1.03) || others.some(w => w !== this && !w.mark.absent && near(w.mark, 0.88));
     const onFlight = Math.abs(at.x) < 0.1 && crossing(at.z);
     const wanted = Math.abs(angle) < 0.62 && !blocked ?
       Math.min(onFlight ? 0.8 : 0.95, (final || this.passage ? 0.13 : 0.41) + 2.4 * left) : 0;

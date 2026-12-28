@@ -1,4 +1,5 @@
 import type { Stop, WardSpot } from '../../data/castle';
+import { WardQueue } from './wardQueue.ts';
 
 /** A quiet watch. Check one side, hold it briefly, then come back more slowly.
  * Stagger both the start and the interval so neighbours don't scan in unison. */
@@ -55,6 +56,8 @@ export class DoorWatch {
   private readonly inside: Stop;
   private crossing?: { walker: Passage; onward?: Stop; stage: 'opening' | 'walking' | 'closing' };
   open = 0;
+  readonly stairs = new WardQueue();
+  get changing() { return this.phase !== 'posted'; }
 
   private readonly gatePost: Stop;
   private relieveEast = true;
@@ -77,7 +80,7 @@ export class DoorWatch {
   /** Nobody steps between the two guards during a handoff. Start a morning departure
    * out of sight inside the arch, and finish at the start of the ordinary walking route. */
   admit(landing: Stop, morning: boolean): Passage | undefined {
-    if (this.phase !== 'posted' || this.crossing || (morning && !this.stairsClear)) return;
+    if (this.changing || this.crossing || (morning && (!this.stairsClear || !this.stairs.freeToLeave))) return;
     const walker = new Passage(morning ? { ...this.inside, facing: 0 } : landing);
     this.crossing = { walker, onward: morning ? landing : undefined, stage: 'opening' };
     return walker;
@@ -147,6 +150,7 @@ export class DoorWatch {
       this.phase = 'posted';
     }
     if (this.phase === 'posted') {
+      if (this.stairs.busy) return;
       const off = !blueOn ? blue : !redOn ? red : null;
       const asleep = !blue.awake ? blue : !red.awake ? red : null;
       // Change the landing first. At two the ward patrol is still climbing

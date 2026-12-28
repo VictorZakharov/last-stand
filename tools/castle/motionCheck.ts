@@ -30,6 +30,7 @@ import { followLinen } from './linen';
 import { freeSpace, visits } from './rounds';
 import { waterRound } from './pails';
 import { transitions } from './transitions';
+import { wardQueue } from './wardQueue';
 
 /** the day's step (s) */
 export const STEP = 1 / 30;
@@ -256,6 +257,7 @@ function staffPassage(room: Room, speakers: readonly { id: CastleSpeaker }[], fa
     return { id, node, feet, visible: node.visible, last: node.position.clone(), out: 0, back: 0 };
   });
   return {
+    get allOut() { return workers.every(w => w.out === 1); },
     observe(dt = STEP) {
       guards?.(dt);
       for (const person of workers) {
@@ -323,13 +325,39 @@ function staffPassage(room: Room, speakers: readonly { id: CastleSpeaker }[], fa
   };
 }
 
+/** The receiving crew can be last out after a clock jump. Wait for the
+ * entire flight, not just a shut door between two admissions. */
+function morning(room: Room, staff: ReturnType<typeof staffPassage>, seconds: number,
+  measured: string[], faults: string[]) {
+  const hinge = room.group.getObjectByName('keep west hinge')!;
+  const crew = ['provision porter 0', 'provision porter 1', 'supply clerk']
+    .map(name => room.group.getObjectByName(name)!);
+  const clear = () => staff.allOut && !hinge.rotation.y && crew.every(n => n.visible &&
+    (Math.abs(n.position.x) > 1.2 || n.position.z > FRONT_FOOT));
+  while (!clear() && seconds < 128) {
+    G.time += 0.25;
+    room.update(0.25, G.time);
+    staff.observe(0.25);
+    seconds += 0.25;
+  }
+  if (!clear()) faults.push('Morning crew held on the flight');
+  measured.push('Morning queue clear after ' + seconds + ' s');
+}
+
 /** A clock seek can send the entire staff to bed at once, including the
  * carrier partway through a round. Follow every step while the queue clears. */
 function simultaneousCurfew(room: Room, speakers: readonly { id: CastleSpeaker }[], faults: string[],
-  measured: string[]) {
-  const rush = staffPassage(room, speakers, faults);
-  rush.curfew(0, measured);
-  rush.check(measured, false);
+  measured: string[], returnTrip = false) {
+  const queue = wardQueue(room);
+  const rush = staffPassage(room, speakers, faults, queue.observe);
+  try { rush.curfew(0, measured); }
+  finally { queue.restore(); }
+  queue.check(measured, faults);
+  if (returnTrip) {
+    holdHour(11);
+    morning(room, rush, 0, measured, faults);
+  }
+  rush.check(measured, returnTrip);
 }
 
 /** Track the two walkers outside the landing pair, including the spear's
@@ -412,6 +440,7 @@ function shifts(room: Room, inside: boolean, speakers: readonly { id: CastleSpea
       staff?.observe(0.25);
       hall?.sample(hour);
     }
+    if (staff && hour === 11) morning(room, staff, 82.5, measured, faults);
     if (landing && room.group.getObjectByName('keep west hinge')!.rotation.y !== 0) {
       faults.push('Open door at ' + hour);
       for (const { id } of speakers) {
@@ -442,9 +471,15 @@ function shifts(room: Room, inside: boolean, speakers: readonly { id: CastleSpea
 }
 
 /** Follow actual tools through several cycles. The wall and floor checks run without any folk. */
-export function motionCheck({ room, inside, run }: Day): { measured: string[]; faults: string[] } {
+export function motionCheck({ room, inside, run }: Day, shiftsOnly = false): { measured: string[]; faults: string[] } {
   const measured: string[] = [];
   const faults: string[] = [];
+  const speakers = inside ? KEEP_FOLK : [...CASTLE_FOLK, ...GARDEN_FOLK];
+  if (shiftsOnly) {
+    if (inside) shifts(room, inside, speakers, faults, measured);
+    else simultaneousCurfew(room, speakers, faults, measured, true);
+    return { measured, faults };
+  }
   function named(name: string, parent = room.group): Node {
     const found = parent.getObjectByName(name);
     if (!found) throw new Error('Missing ' + name);
@@ -663,7 +698,6 @@ export function motionCheck({ room, inside, run }: Day): { measured: string[]; f
   }
   // Play an entire round, including departures and the walk back. Each copy of a livery
   // is a separate walker, including the guards on the wall and both pages.
-  const speakers = inside ? KEEP_FOLK : [...CASTLE_FOLK, ...GARDEN_FOLK];
   const hands = inside ? KEEP_HANDS : CASTLE_HANDS;
   const walkers: { node: Node; round: ReturnType<typeof visits>; last: Vec3 }[] = [];
   const assigned = new Set<Node>();
