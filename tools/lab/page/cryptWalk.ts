@@ -14,7 +14,7 @@ import { isWarming } from '../../../src/game/warm';
 import { lastFrameMs, lastFrameParts } from '../../../src/perf/frameParts';
 import { callbacks, threadMark } from './callbacks';
 import { workerFrames } from './workerFrames';
-import { delivery } from '../../../src/engine/live/delivery';
+import { delivery } from '../../../src/engine/pkg/runtime/delivery';
 import { lastPerfFrame, observePerfHud, perfClock } from '../../../src/ui/perfHud';
 import { detailOnPage, type Lab } from './lab';
 import { quantile } from './lobbyFrames';

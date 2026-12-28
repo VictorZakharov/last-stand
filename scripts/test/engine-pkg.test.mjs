@@ -116,3 +116,13 @@ test('a wasm grown past what is allowed fails, raw or gzipped, saying the size t
   }
   assert.match(sizeProblems(pkg, { raw: 1_234_567, gzip: 456_789 })[0], /raw: 1_234_567, gzip: 456_789/);
 });
+
+test('the runtime ships exactly once and shares the paired build stamp', () => {
+  const files = PACKAGES.flatMap(packageFiles);
+  const worker = PKG + 'runtime/render.worker.ts';
+  assert.equal(files.filter(file => file === worker).length, 1);
+  assert.equal(contentsProblems(files.filter(file => file !== worker)).length, 1);
+  assert.equal(contentsProblems([...files, PKG + 'runtime/old.worker.ts']).length, 1);
+  assert.equal(changeProblems([worker]).length, 1);
+  assert.deepEqual(changeProblems([worker, STAMP]), []);
+});

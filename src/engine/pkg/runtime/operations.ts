@@ -1,6 +1,6 @@
 // Typed device operations shared by the producer and the WebGL worker. No function dispatch
 // through an arbitrary engine property. Arguments are captured before the page reuses its views.
-import type { Engine } from '../pkg/bulwark';
+import type { Engine } from '../bulwark';
 
 export function operations(device: Engine) {
   return {

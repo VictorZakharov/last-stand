@@ -8,18 +8,21 @@
 // reading local space (`shade`), transparent parts, and first-person / `StillAsOne` states remain untouched.
 import {
   AttachedBindMode, Attribute, Bone, Color, DetachedBindMode, Geometry, InstancedMesh, LitMaterial, LookMaterial,
-  Mat3, Mat4, Material, Mesh, Node, RepeatWrapping, Side, Skeleton, SkinnedMesh, StaticDrawUsage, Texture, Vec2, Vec3,
+  Mat3, Mat4, Material, Mesh, Node, RepeatWrapping, Side, Skeleton, SkinnedMesh, Sphere, StaticDrawUsage, Texture, Vec2, Vec3,
   Vec4,
 } from '../../engine/api/index.ts';
 import { G } from '../../state';
-import { delivery } from '../../engine/live/delivery';
-import { assemble, canAssemble, type SkinPart, type Streams } from '../../engine/live/skin';
+import { geometry as assembleNow } from '../../engine/pkg/runtime/geometry';
+import { mergeTriangles } from '../../engine/pkg/runtime/triangles';
+import { rustCalls } from '../../engine/rustCalls';
+import { delivery } from '../../engine/pkg/runtime/delivery';
+import { assemble, canAssemble, type SkinPart, type Streams } from '../../engine/pkg/runtime/skin';
 import { CROWD_LAYER, WORLD_LAYER } from '../../core/layers';
 import { sameLooks, type KitLooks } from '../../core/materials';
 import { tunable } from '../../core/tuning';
 import { mulberry } from '../../util';
 import type { Model } from '../../types';
-import { placeAll, turnAll } from './crowd';
+import { appendAttributes, streams as skinStreams } from '../../engine/pkg/runtime/attributes';
 import { shadowOnlyMaterial } from './bodyAsOne';
 import { farDetailOn, farPool } from './farDetail';
 import { wholeGeometryOf } from './wholeGeometry';
@@ -259,11 +262,10 @@ function buildMergedIndex(
   alphaTest: number,
   shadowRung = 0,
 ): Attribute | null {
-  let totalIndices = 0;
   let anySimplified = false;
   const sources: (ArrayLike<number> | null)[] = new Array(parts.length);
   for (let n = 0; n < parts.length; n++) {
-    const { wholeGeo, vCount } = parts[n];
+    const { wholeGeo } = parts[n];
     let src: ArrayLike<number> | null = null;
     if (typeof mode === 'number') {
       const simplified = pieceRung(wholeGeo, mode, alphaTest > 0);
@@ -278,37 +280,10 @@ function buildMergedIndex(
       src = wholeGeo.index?.array ?? null;
     }
     sources[n] = src;
-    totalIndices += src ? src.length : vCount;
   }
   if (typeof mode === 'number' && !anySimplified) return null;
 
-  const out = totalVertices <= 65535 ? new Uint16Array(totalIndices) : new Uint32Array(totalIndices);
-  let at = 0;
-  for (let n = 0; n < parts.length; n++) {
-    const { baseVertex, vCount, mirrored } = parts[n];
-    const src = sources[n];
-    if (src) {
-      const len = src.length;
-      if (mirrored) {
-        for (let i = 0; i + 2 < len; i += 3) {
-          out[at++] = baseVertex + src[i];
-          out[at++] = baseVertex + src[i + 2];
-          out[at++] = baseVertex + src[i + 1];
-        }
-      } else {
-        for (let i = 0; i < len; i++) out[at++] = baseVertex + src[i];
-      }
-    } else if (mirrored) {
-      for (let i = 0; i + 2 < vCount; i += 3) {
-        out[at++] = baseVertex + i;
-        out[at++] = baseVertex + i + 2;
-        out[at++] = baseVertex + i + 1;
-      }
-    } else {
-      for (let i = 0; i < vCount; i++) out[at++] = baseVertex + i;
-    }
-  }
-  return new Attribute(out, 1);
+  return new Attribute(mergeTriangles(parts, sources, totalVertices), 1);
 }
 
 interface MergedGeometry {
@@ -320,10 +295,12 @@ interface MergedGeometry {
 /** Vertices between stops in a large scene or shadow slot. No extra draw or cut through a triangle. */
 const MERGE_TURN = 1024;
 
-// Only for offstage builds. Keep the local path for immediate equipment changes and
-// attributes whose encoding cannot cross the worker boundary losslessly.
+// One Bulwark kernel assembles an immediate gear change or a background build.
+// Keep a local fallback for boot and attributes whose encoding can't be handed over losslessly.
 function* preparedSkin(list: HeroPart[], rootInv: Mat4, count: number, channels: number, bake: boolean,
-  meta: SlotPart[]): Generator<void | Promise<void>, Streams | undefined, undefined> {
+  meta: SlotPart[], mode: 'whole' | 'shadow', background: boolean): Generator<void | Promise<void>, Streams | undefined, undefined> {
+  const wasm = rustCalls();
+  if (!wasm) return;
   const parts: SkinPart[] = [];
   let baseVertex = 0;
   for (const part of list) {
@@ -343,14 +320,17 @@ function* preparedSkin(list: HeroPart[], rootInv: Mat4, count: number, channels:
     const mirrored = !skin && place.determinant() < 0;
     const matrix = [...place.elements, ...scratchNormal.getNormalMatrix(place).elements, uvRx, uvRy, uvOx, uvOy];
     if (bake) matrix.push(color.r, color.g, color.b);
-    parts.push({ place: matrix, joint, map: boneMap, position: a.position.array, normal: a.normal.array,
+    const vCount = a.position.count;
+    const triangles = mode === 'shadow' && !shadowsWhole() ? coarseIndex(wholeGeo) : null;
+    parts.push({ baseVertex, vCount, mirrored, triangles: triangles ?? wholeGeo.index?.array,
+      place: matrix, joint, map: boneMap, position: a.position.array, normal: a.normal.array,
       uv: a.uv?.array as Float32Array | undefined, color: c?.array as Float32Array | undefined,
       joints: indices?.array as Uint16Array | undefined, weights: weights?.array as Float32Array | undefined });
-    const vCount = a.position.count;
     meta.push({ mesh, wholeGeo, baseVertex, vCount, mirrored, ...bonesOf(part) });
     baseVertex += vCount;
     if (parts.length % 32 === 0) yield;
   }
+  if (!background || count < MERGE_TURN || !canAssemble()) return assembleNow(wasm.SkinBatch, parts, count, channels);
   let waiting = true, result: Streams | undefined;
   const ready = assemble(parts, count, channels, delivery.webgl).then(streams => {
     result = streams;
@@ -375,8 +355,7 @@ function* mergeHeroSlotIndexed(
   for (let n = 0; n < list.length; n++) count += list[n].wholeGeo.attributes.position.count;
   const colourSize = bakeColor ? 3 : keepExistingColors ? (list[0].wholeGeo.attributes.color?.itemSize ?? 0) : 0;
   const partMeta: SlotPart[] = [];
-  const merged = background && count >= MERGE_TURN && canAssemble()
-    ? yield* preparedSkin(list, rootInv, count, colourSize, bakeColor, partMeta) : undefined;
+  const merged = yield* preparedSkin(list, rootInv, count, colourSize, bakeColor, partMeta, mode, background);
   if (!merged) partMeta.length = 0;
   const { position, normal, uv, colour, skinIndex, skinWeight } = merged
     ?? (yield* localSkin(list, rootInv, count, colourSize, bakeColor, partMeta));
@@ -389,22 +368,22 @@ function* mergeHeroSlotIndexed(
   if (colourSize && colour) out.setAttribute('color', new Attribute(colour, colourSize));
   out.setAttribute('skinIndex', new Attribute(skinIndex, 4));
   out.setAttribute('skinWeight', new Attribute(skinWeight, 4));
-  const idx = buildMergedIndex(partMeta, count, mode, alphaTest);
-  if (idx) out.setIndex(idx);
-  // The index and the two bounds passes can each spend the entire remaining slice.
-  if (count > MERGE_TURN) yield;
-  out.computeBoundingSphere();
+  if (merged) {
+    out.setIndex(new Attribute(merged.triangles, 1));
+    const [x, y, z, radius] = merged.bounds;
+    out.boundingSphere = new Sphere(new Vec3(x, y, z), radius);
+  } else {
+    const idx = buildMergedIndex(partMeta, count, mode, alphaTest);
+    if (idx) out.setIndex(idx);
+    if (count > MERGE_TURN) yield;
+    out.computeBoundingSphere();
+  }
   return { geometry: out, parts: partMeta, totalVertices: count };
 }
 
 function* localSkin(list: HeroPart[], rootInv: Mat4, count: number, colourSize: number,
   bakeColor: boolean, partMeta: SlotPart[]) {
-  const position = new Float32Array(count * 3);
-  const normal = new Float32Array(count * 3);
-  const uv = new Float32Array(count * 2);
-  const colour = colourSize ? new Float32Array(count * colourSize) : null;
-  const skinIndex = new Uint16Array(count * 4);
-  const skinWeight = new Float32Array(count * 4);
+  const out = skinStreams(count, colourSize);
   let at = 0;
   let since = 0;
 
@@ -421,58 +400,13 @@ function* localSkin(list: HeroPart[], rootInv: Mat4, count: number, colourSize: 
     const mirrored = !skin && place.determinant() < 0;
     partMeta.push({ mesh, wholeGeo, baseVertex: at, vCount, mirrored, ...bonesOf(part) });
 
-    scratchNormal.getNormalMatrix(place);
-    placeAll(wholeGeo.attributes.position, place, position, at);
-    turnAll(wholeGeo.attributes.normal, scratchNormal, normal, at);
-    // The shared scratch matrices above must be consumed before letting another build run.
-    if (vCount > MERGE_TURN) yield;
-
-    const uvs = wholeGeo.attributes.uv;
-    const srcColor = wholeGeo.attributes.color;
-    const srcSkinIdx = skin ? wholeGeo.attributes.skinIndex : null;
-    const srcSkinW = skin ? wholeGeo.attributes.skinWeight : null;
-    const cr = color.r, cg = color.g, cb = color.b;
-
-    for (let i = 0; i < vCount; i++, at++) {
-      if (i && i % MERGE_TURN === 0) yield;
-      if (uvs) {
-        uv[at * 2] = uvs.getX(i) * uvRx + uvOx;
-        uv[at * 2 + 1] = uvs.getY(i) * uvRy + uvOy;
-      }
-      if (colour) {
-        if (bakeColor) {
-          if (hasVertexColor && srcColor) {
-            colour[at * 3] = srcColor.getX(i) * cr;
-            colour[at * 3 + 1] = srcColor.getY(i) * cg;
-            colour[at * 3 + 2] = srcColor.getZ(i) * cb;
-          } else {
-            colour[at * 3] = cr;
-            colour[at * 3 + 1] = cg;
-            colour[at * 3 + 2] = cb;
-          }
-        } else if (srcColor) {
-          for (let c = 0; c < colourSize; c++) colour[at * colourSize + c] = srcColor.getComponent(i, c);
-        }
-      }
-      if (srcSkinIdx && srcSkinW && boneMap) {
-        for (let j = 0; j < 4; j++) {
-          const w = srcSkinW.getComponent(i, j);
-          skinIndex[at * 4 + j] = w > 0 ? boneMap[srcSkinIdx.getComponent(i, j)] : 0;
-          skinWeight[at * 4 + j] = w;
-        }
-      } else {
-        skinIndex[at * 4] = joint;
-        skinIndex[at * 4 + 1] = 0;
-        skinIndex[at * 4 + 2] = 0;
-        skinIndex[at * 4 + 3] = 0;
-        skinWeight[at * 4] = 1;
-        skinWeight[at * 4 + 1] = 0;
-        skinWeight[at * 4 + 2] = 0;
-        skinWeight[at * 4 + 3] = 0;
-      }
-    }
+    const { position, normal, uv, color: vertexColor, skinIndex, skinWeight } = wholeGeo.attributes;
+    yield* appendAttributes(out, at, { position, normal, uv, color: vertexColor, skinIndex, skinWeight },
+      place, scratchNormal.getNormalMatrix(place), colourSize, bakeColor ? [color.r, color.g, color.b] : null,
+      !bakeColor || hasVertexColor, joint, boneMap, uvRx, uvRy, uvOx, uvOy, MERGE_TURN);
+    at += vCount;
   }
-  return { position, normal, uv, colour, skinIndex, skinWeight };
+  return out;
 }
 
 /** Creates a far-LOD `Geometry` sharing all vertex attributes with `whole` under a coarser index attribute. */

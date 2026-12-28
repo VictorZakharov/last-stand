@@ -137,7 +137,9 @@ export async function serve(port, stamp) {
     (message) => message && log(message),
     (error) => log(`booting the next page failed: ${describeError(error)}`),
   );
-  bootNext();
+  // A specialised first command would discard the default page. Keep the next
+  // preboot after each request so repetitions still start on a fresh, ready page.
+  if (process.env.LAB_DEFER_FIRST_BOOT !== '1') bootNext();
   session.repoSide.onStale = (file) => changes.seen(relative(REPO, file).split(sep).join('/'), bootNext);
 
   let stopping = false;

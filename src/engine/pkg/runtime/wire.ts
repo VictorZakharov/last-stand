@@ -3,6 +3,7 @@
 import type { Message } from './operations';
 
 export interface Frame {
+  deadline: number;
   serial: number;
   data?: Float32Array;
   clear?: [number, number, number];

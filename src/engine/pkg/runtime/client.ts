@@ -1,15 +1,13 @@
 // The page retains input and synchronous pose queries. There is at most one picture in
 // transit and one waiting. Newer frames can supersede a waiting picture, never its uploads.
-import type { Engine, Front } from '../pkg/bulwark';
+import type { Engine, Front } from '../bulwark';
 import type { Frame, Result, Reply, Work } from './wire';
 import { writes, type Enqueue, type Message } from './operations.ts';
 import { resources } from './resources.ts';
 import { delivery } from './delivery.ts';
+import { work } from './schedule.ts';
 
-const now = () =>
-  (globalThis as { __labClock?: { realNow(): number } }).__labClock?.realNow() ?? performance.now();
-
-export async function threaded(canvas: HTMLCanvasElement, front: Front, memory: WebAssembly.Memory): Promise<Engine> {
+export async function threaded(canvas: HTMLCanvasElement, front: Front, memory: WebAssembly.Memory, now = () => performance.now()): Promise<Engine> {
   const viewer = canvas.getContext('bitmaprenderer');
   if (!viewer) throw new Error('No bitmap renderer');
   const worker = new Worker(new URL('./render.worker.ts', import.meta.url), { type: 'module' });
@@ -35,6 +33,7 @@ export async function threaded(canvas: HTMLCanvasElement, front: Front, memory: 
     pending.clear();
     inputs.abort();
     worker.terminate();
+    work.reset();
     delivery.failed = why;
     delivery.active = false;
     if (booted) console.error(error);
@@ -61,12 +60,14 @@ export async function threaded(canvas: HTMLCanvasElement, front: Front, memory: 
     const frame = flying;
     flying = undefined;
     last = data;
+    work.pending = false;
     if (data.recycle) unused = data.recycle;
     for (const n of data.clock) clock.push(n);
     if (clock.length > 3072) clock = clock.slice(-3072);
     if (canvas.width === frame.width && canvas.height === frame.height) {
       viewer!.transferFromImageBitmap(data.picture);
       const at = now();
+      work.deliveryMs = at - frame.started;
       delivery.shown++;
       delivery.observe?.({ serial: frame.serial, ms: at - frame.started, worker: data.elapsed, uploads: data.uploads,
         input: frame.input === undefined ? undefined : at - frame.input, bytes: data.recycle?.byteLength ?? 0,
@@ -157,7 +158,8 @@ export async function threaded(canvas: HTMLCanvasElement, front: Front, memory: 
     beforeFrame = changes.length;
     beforeBuffers = transfer.length;
     if (next) delivery.replaced++;
-    next = { serial: ++delivery.sent, started, input: next?.input ?? input,
+    work.pending = !!flying;
+    next = { deadline: work.deadline, serial: ++delivery.sent, started, input: next?.input ?? input,
       width: canvas.width, height: canvas.height, data: data ?? next?.data, clear: clear ?? next?.clear };
     input = undefined;
     flush();
@@ -176,7 +178,7 @@ export async function threaded(canvas: HTMLCanvasElement, front: Front, memory: 
       submit(now(), packet(count, floats, hidden, true), [r, g, b]);
     },
     render_over() { submit(now()); },
-    present: unsupported, present_face: unsupported, present_panels: unsupported, paint_pixels: unsupported,
+    reserve_upload: unsupported, present: unsupported, present_face: unsupported, present_panels: unsupported, paint_pixels: unsupported,
     stats: () => last?.stats ?? empty,
     direct_blocks: () => last?.blocks ?? 1, draws_direct: () => false,
     temporal_resolved: () => last?.temporal ?? false, scene_samples: () => last?.samples ?? 1,
@@ -199,8 +201,11 @@ export async function threaded(canvas: HTMLCanvasElement, front: Front, memory: 
     breakdown_by_shader: () => last?.profile?.shaders ?? new Float32Array(),
     breakdown_names: () => names,
     free() {
+      work.reset();
       delivery.active = false;
       delivery.input = delivery.drain = null;
+      for (const waiter of pending.values()) waiter.reject(new Error('renderer closed'));
+      pending.clear();
       worker.terminate();
       inputs.abort();
       free();

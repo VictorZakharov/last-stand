@@ -1,6 +1,7 @@
 // How much of the hall's other heroes is built between two frames, by how long the frames take, and whether the
 // loading screen waits for the last of them.
 
+import { FrameSchedule, work } from '../engine/pkg/runtime/schedule.ts';
 import { rustCalls } from '../engine/rustCalls.ts';
 
 /** a slice while the hero in focus is still missing, and the least of one while the engine boots (ms) */
@@ -17,64 +18,25 @@ const QUICK_FRAME_MS = 1000 / 144;
 /** the frames in which it can show that: the first few after the boot are slow on any page */
 const TRIED_FRAMES = 8;
 
-/** One deadline shared by both lobby builders, after input, simulation and drawing. A refresh
- *  missed by the renderer never buys extra time for the queue. On persistently slower devices,
- *  offer a millisecond every fourth busy frame, deferring a particularly slow draw once.
- *  This also pays down an indivisible piece's debt, so the plinths can't stall indefinitely. */
+const web = { target: 1000 / 60, reserve: 0, preferred: Infinity, wait: 4 };
+const gl = { target: 20, reserve: 11, preferred: 12, wait: 4 };
+
+/** The game names the target and the reserve for one indivisible piece of a model.
+ * Bulwark enforces the same deadline for the page and the worker. */
 export class LobbyPace {
-  private budget?: import('../engine/pkg/bulwark').FrameBudget;
-  private busy = 0;
-  private opening = 0;
-  private deadline = 0;
-  private start = 0;
-  private progress = false;
+  private readonly schedule = new FrameSchedule();
+
+  start(at: number, webgl: boolean) {
+    work.start(at, (webgl ? gl : web).target);
+  }
 
   begin(start: number, drawn: number, webgl = false): number {
-    this.start = start;
-    const calls = rustCalls();
-    if (calls) {
-      this.budget ??= new calls.FrameBudget();
-      const share = this.budget.begin(start, drawn, webgl ? 20 : 1000 / 60,
-        webgl ? 11 : 0, webgl ? 12 : Infinity, 4);
-      this.progress = this.budget.forced();
-      return share;
-    }
-    // Before Wasm has loaded the same rule keeps the first loading frames responsive.
-    // A generator yields only after its next piece. On the WebGL Crypt route a single
-    // warrior step took 10.7 ms on top of a 9.7 ms draw. Both queues share this reserve.
-    this.deadline = start + (webgl ? 20 - 11 : 1000 / 60);
-    const busy = this.deadline - drawn < 0.25;
-    this.busy = busy ? this.busy + 1 : 0;
-    // A forced turn on a 15 ms draw was enough to miss even for a smaller piece.
-    // Prefer the next short draw, but cap the wait for devices that never see one.
-    this.progress = this.busy >= 4 && (!webgl || drawn - start <= 12 || this.busy >= 8);
-    if (this.progress) {
-      this.busy = 0;
-      this.deadline = drawn + 1;
-    } else if (busy) this.deadline = drawn;
-    return this.deadline - drawn;
+    return this.schedule.begin(start, drawn, webgl ? gl : web, rustCalls()?.FrameBudget);
   }
 
-  /** Time left for priority work, after any painting for the first hit. */
-  left(now: number): number {
-    if (this.budget) return this.budget.left(now);
-    const left = this.deadline - now;
-    return left < 0.25 ? 0 : left;
-  }
+  left(now: number): number { return this.schedule.left(now); }
 
-  /** Time left after the plinths. In the first seconds leave a fast display room to present. */
-  remaining(now: number, opening: boolean): number {
-    const left = this.left(now);
-    if (!left) return 0;
-    if (!opening || this.progress) {
-      this.opening = 0;
-      return left;
-    }
-    const fast = this.start + 1000 / 144 - 0.5 - now;
-    if (fast < 0.25 && ++this.opening < 4) return 0;
-    this.opening = 0;
-    return Math.min(left, Math.max(0.25, fast));
-  }
+  remaining(now: number, opening: boolean): number { return this.schedule.remaining(now, opening); }
 }
 
 /** Where a slice of the row is built: what's already up. */

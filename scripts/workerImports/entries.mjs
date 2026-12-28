@@ -24,26 +24,31 @@ export const ENTRIES = {
     held: true,
     allowed: { 'engine/clusterLevels.ts': 'the levels\' maths, run in this worker: no global of the page' },
   },
-  'src/engine/live/render.worker.ts': {
+  'src/engine/pkg/runtime/render.worker.ts': {
     held: true,
     allowed: {
-      'engine/live/operations.ts': 'typed device operations with no page state',
+      'engine/pkg/runtime/preparation.ts': 'deadline and shader hints local to the device',
+      'engine/pkg/runtime/operations.ts': 'typed device operations with no page state',
       'engine/pkg-webgl/bulwark-webgl.js': 'the worker owns the OffscreenCanvas and creates its own device',
-      'engine/webglAside.ts': 'links shaders on the supplied worker context',
-      'engine/webglBindings.ts': 'caches bindings per worker context',
+      'engine/pkg/runtime/webglAside.ts': 'links shaders on the supplied worker context',
+      'engine/pkg/runtime/webglBindings.ts': 'caches bindings per worker context',
     },
   },
-  'src/engine/live/skin.worker.ts': {
+  'src/engine/pkg/runtime/skin.worker.ts': {
     held: true,
     allowed: {
-      'engine/live/skinWork.ts': 'plain typed arrays and a device-free SkinBatch',
+      'engine/pkg/runtime/geometry.ts': 'assembles typed buffers with the supplied Wasm module',
+      'engine/pkg/runtime/triangles.ts': 'index assembly without scene or page state',
+      'engine/pkg/runtime/skinWork.ts': 'plain typed arrays and a device-free SkinBatch',
       'engine/pkg/bulwark.js': 'a local module instance for vertex assembly without a canvas',
     },
   },
-  'src/engine/live/skinGl.worker.ts': {
+  'src/engine/pkg/runtime/skinGl.worker.ts': {
     held: true,
     allowed: {
-      'engine/live/skinWork.ts': 'plain typed arrays and a device-free SkinBatch',
+      'engine/pkg/runtime/geometry.ts': 'assembles typed buffers with the supplied Wasm module',
+      'engine/pkg/runtime/triangles.ts': 'index assembly without scene or page state',
+      'engine/pkg/runtime/skinWork.ts': 'plain typed arrays and a device-free SkinBatch',
       'engine/pkg-webgl/bulwark-webgl.js': 'a local module instance for vertex assembly without a canvas',
     },
   },

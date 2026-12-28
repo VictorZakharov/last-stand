@@ -3,7 +3,7 @@
 import { engineCanvas, RUST } from '../../../src/engine';
 import { perfClock } from '../../../src/core/perfClock';
 import type { Lab } from './lab';
-import { webglBindings } from '../../../src/engine/webglBindings';
+import { webglBindings } from '../../../src/engine/pkg/runtime/webglBindings';
 import { drawFrame, drawNow } from './light';
 import { quantile } from './lobbyFrames';
 import { type Checked, failed, heldStill, passed } from './rustPixels';

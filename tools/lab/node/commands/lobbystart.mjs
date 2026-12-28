@@ -8,7 +8,8 @@ import { heldToBoth } from '../lobbyTwice.mjs';
 /** The page opened again as a return, and its lobby measured. */
 async function lobbyOnce(side, canary, crypt, strict, threads) {
   await asReturn(side);
-  return frameThreads(side, threads, () => side.command('lobbyStart', { canary, crypt, strict, threads }));
+  const run = () => side.command('lobbyStart', { canary, crypt, strict, threads });
+  return frameThreads(side, threads, run, crypt);
 }
 
 /** `lab lobbystart`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */

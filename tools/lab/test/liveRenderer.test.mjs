@@ -2,11 +2,11 @@
 // and recycles one mesh id. Its old draw must never see the new mesh, even with an upload barrier.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resources } from '../../../src/engine/live/resources.ts';
-import { threaded } from '../../../src/engine/live/client.ts';
-import { delivery } from '../../../src/engine/live/delivery.ts';
+import { resources } from '../../../src/engine/pkg/runtime/resources.ts';
+import { threaded } from '../../../src/engine/pkg/runtime/client.ts';
+import { delivery } from '../../../src/engine/pkg/runtime/delivery.ts';
 
-test('persistent uploads reserve the lowest free id and verify the device agrees', () => {
+test('persistent uploads assign reusable ids before the device receives uploads', () => {
   const messages = [];
   const ids = resources((op, args, expected) => messages.push({ op, args, expected }));
   const make = () => ids.add_mesh(new Float32Array(9));

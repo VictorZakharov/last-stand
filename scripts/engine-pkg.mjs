@@ -55,9 +55,17 @@ export function changeProblems(changed, packages = PACKAGES) {
   return problems;
 }
 
-/** The files a build's folder holds: wasm-bindgen's four under the build's name, and its stamp. */
+// The paired build ships the browser host once. Keep this list exact so a stale worker
+// or a missing dependency fails the same check as mismatched generated bindings.
+const RUNTIME = [
+  'attributes', 'client', 'delivery', 'geometry', 'operations', 'preparation', 'render.worker', 'resources',
+  'rig', 'schedule', 'skin', 'skin.worker', 'skinGl.worker', 'skinWork', 'triangles', 'webglAside', 'webglBindings', 'wire',
+].map((name) => `runtime/${name}.ts`);
+
+/** Generated bindings, companion files and the build stamp for one package. */
 export function packageFiles({ dir, name }) {
   const built = [`${name}.js`, `${name}.d.ts`, `${name}_bg.wasm`, `${name}_bg.wasm.d.ts`];
+  if (dir === PKG) built.push(...RUNTIME);
   return [...built, 'BUILT_FROM'].map((file) => dir + file);
 }
 
@@ -73,7 +81,7 @@ export function contentsProblems(listed, packages = PACKAGES) {
       problems.push(`${file} isn't one of ${pkg.dir}'s files: its build is named ${pkg.name} (wasm-bindgen --out-name)`);
     }
     for (const file of wanted.filter((file) => !held.includes(file))) {
-      problems.push(`${file} is missing: ${pkg.dir} holds wasm-bindgen's four files named ${pkg.name} and its stamp`);
+      problems.push(`${file} is missing: build ${pkg.name} must include each generated file and its stamp`);
     }
   }
   return problems;

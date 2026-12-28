@@ -2,7 +2,7 @@
 // and a VAO's attributes must never be assumed on the next VAO.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { webglBindings } from '../../../src/engine/webglBindings.ts';
+import { webglBindings } from '../../../src/engine/pkg/runtime/webglBindings.ts';
 
 /** A driver recording every operation it actually receives. */
 function driver() {

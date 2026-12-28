@@ -1,10 +1,11 @@
 // Only this worker owns the WebGL device. All persistent changes are processed in issue order,
 // including uploads during boot when the page may not have a frame to draw yet.
-import init, { Engine } from '../pkg-webgl/bulwark-webgl';
+import init, { Engine } from '../../pkg-webgl/bulwark-webgl';
 import { operations, type Operations, type Message } from './operations';
 import type { Work, Reply, Frame } from './wire';
-import { webglBindings } from '../webglBindings';
-import { WebglAside } from '../webglAside';
+import { webglBindings } from './webglBindings';
+import { Preparation } from './preparation';
+import { WebglAside } from './webglAside';
 
 const reply = (message: Reply, transfers: Transferable[] = []) => self.postMessage(message, { transfer: transfers });
 let surface: OffscreenCanvas;
@@ -52,6 +53,10 @@ function change({ op, args, expected }: Message) {
   }
   if (op === 'set_breakdown') profile = Boolean(args[0]);
   const apply = device[op] as (...values: unknown[]) => unknown;
+  if (typeof expected === 'number' && (op === 'add_mesh' || op === 'add_mesh_sharing' ||
+      op === 'add_texture' || op === 'add_material' || op === 'add_custom_material' || op === 'add_volume')) {
+    engine.reserve_upload(expected);
+  }
   const result = apply(...args);
   if (expected !== undefined && result !== expected) {
     throw new Error(`Bulwark ${op} returned ${String(result)}, expected ${expected}`);
@@ -80,19 +85,35 @@ const inbox: Exclude<Work, { init: unknown }>[] = [];
 let running = false;
 const breathe = () => new Promise<void>(resolve => setTimeout(resolve, 0));
 
+const prepare = new Preparation();
+const absolute = () => performance.timeOrigin + performance.now();
+let wake: ReturnType<typeof setTimeout> | undefined;
+
+function measured(message: Message) {
+  const start = performance.now();
+  change(message);
+  const duration = performance.now() - start;
+  if (duration > longest) { longest = duration; operation = message.op; }
+}
+
+function warm(force = false) {
+  const at = performance.now();
+  prepare.run(measured, absolute, force);
+  uploads += performance.now() - at;
+}
+
 async function drain() {
   if (running || failed) return;
   running = true;
+  if (wake !== undefined) { clearTimeout(wake); wake = undefined; }
   let at = performance.now();
   while (inbox.length && !failed) {
     const batch = inbox.shift()!;
+    if (batch.frame) prepare.frame(batch.frame.deadline);
     for (const message of batch.changes) {
-      const start = performance.now();
-      change(message);
-      const duration = performance.now() - start;
-      if (duration > longest) { longest = duration; operation = message.op; }
+      if (!prepare.accept(message, measured)) measured(message);
       // Yield after a slice of large uploads, never reorder dependencies or present a partial frame.
-      if (!batch.frame && !batch.barrier && performance.now() - at >= 4) {
+      if (!batch.frame && !batch.barrier && !inbox.length && prepare.yieldUploads(performance.now() - at, absolute())) {
         uploads += performance.now() - at;
         await breathe();
         at = performance.now();
@@ -104,11 +125,16 @@ async function drain() {
     if (batch.frame && !failed) draw(batch.frame);
     if (batch.barrier) {
       if (batch.barrier > 0) {
+        warm(true);
         while (programs.left && !failed) await new Promise<void>(resolve => setTimeout(resolve, 4));
       }
       reply({ barrier: batch.barrier });
     }
     at = performance.now();
+  }
+  if (!failed && prepare.size) {
+    warm();
+    if (prepare.size) wake = setTimeout(() => void drain().catch(fail), 8);
   }
   running = false;
 }

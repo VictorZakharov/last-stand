@@ -18,9 +18,9 @@ import { readWebglRenderer, withAdapterFallback } from './adapterProbe';
 import { looksBySwitch } from './looksPicked';
 import { hasWebGpu, keptRendererChoice } from '../core/rendererChoice';
 import { deviceSaid, fault, keepWhatsSaid, noteDevice, watchFrame } from './said';
-import { linksAsideOn } from './webglAside';
-import { delivery } from './live/delivery';
-import { webglBindings } from './webglBindings';
+import { linksAsideOn } from './pkg/runtime/webglAside';
+import { delivery } from './pkg/runtime/delivery';
+import { webglBindings } from './pkg/runtime/webglBindings';
 import { uiDidRender } from './ui';
 
 /** the frames drawn since the loading screen left */
@@ -178,8 +178,8 @@ async function bootWebgl2(container: HTMLElement): Promise<{
   if (new URLSearchParams(location.search).get('renderWorker') === '1') {
     const front = new module.Front(made);
     try {
-      const { threaded } = await import('./live/client');
-      const engine = await threaded(made, front, wasm.memory);
+      const { threaded } = await import('./pkg/runtime/client');
+      const engine = await threaded(made, front, wasm.memory, () => perfClock.now());
       return { module, wasm, engine, canvas: made, loadedAt };
     } catch (error) {
       front.free();

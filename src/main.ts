@@ -2039,6 +2039,7 @@ function refreshCovered(): void {
 let lastBackdrop = -Infinity;
 function frame(timestamp: number, prepareOnExit: boolean): void {
   const began = perfClock.now();
+  lobbyPace.start(began, RUST.backend === 'webgl2');
   lobbyWork = false;
   numbersAfterDraw = false;
   framePartsBegin();

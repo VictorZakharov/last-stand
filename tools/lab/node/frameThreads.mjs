@@ -32,7 +32,7 @@ export function threadTimes(marks, tasks) {
 const ms = us => (us / 1000).toFixed(1);
 
 /** Collect thread timings only in an explicitly traced run. */
-export async function frameThreads(side, enabled, run) {
+export async function frameThreads(side, enabled, run, marksOnly = false) {
   if (!enabled) return run();
   const session = await side.page.context().newCDPSession(side.page);
   const marks = [], tasks = [];
@@ -45,7 +45,10 @@ export async function frameThreads(side, enabled, run) {
   let report, rows;
   try {
     await session.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: {
-      includedCategories: ['blink.user_timing', 'toplevel'], recordMode: 'recordContinuously',
+      // A long route needs timestamps on its own marks. Collecting every browser task for
+      // the optional upper bound filled 64 MiB and stalled trace delivery for over 30 s.
+      includedCategories: marksOnly ? ['blink.user_timing'] : ['blink.user_timing', 'toplevel'],
+      excludedCategories: ['*'], recordMode: 'recordContinuously',
       traceBufferSizeInKb: 65536,
     } });
     try {

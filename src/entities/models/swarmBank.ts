@@ -12,7 +12,7 @@ import {
 } from '../../engine/looks/swarm';
 import { G } from '../../state';
 import { rustCalls, rustMemory } from '../../engine/rustCalls';
-import { delivery } from '../../engine/live/delivery';
+import { palette as skinPalette, writeDual } from '../../engine/pkg/runtime/rig';
 import { clearCrowdOutlines, crowdMembers, outlineCrowdInstance, outlineCrowdInstances } from '../../engine/outlined';
 import { groundSlope } from '../../world/ground';
 import { asOneSwarmData } from './bodyAsOne';
@@ -247,21 +247,6 @@ function ensureAuraMesh(need: number): InstancedMesh {
   auraCapacity = nextCap;
   holderOf().add(next);
   return next;
-}
-
-/** Converts a rigid transform Mat4 into a normalized Dual Quaternion written at `out[at..at+7]`. */
-function writeDualQuat(m: Mat4, out: Float32Array, at: number): void {
-  m.decompose(_pos, _quat, _scale);
-  const qx = _quat.x, qy = _quat.y, qz = _quat.z, qw = _quat.w;
-  const tx = _pos.x, ty = _pos.y, tz = _pos.z;
-  out[at] = qx;
-  out[at + 1] = qy;
-  out[at + 2] = qz;
-  out[at + 3] = qw;
-  out[at + 4] = 0.5 * (tx * qw + ty * qz - tz * qy);
-  out[at + 5] = 0.5 * (-tx * qz + ty * qw + tz * qx);
-  out[at + 6] = 0.5 * (tx * qy - ty * qx + tz * qw);
-  out[at + 7] = 0.5 * (-tx * qx - ty * qy - tz * qz);
 }
 
 /** Where a slot's uv lies on its maps: the repeat and offset of its colour map (else its alpha or normal map), as the
@@ -698,8 +683,13 @@ function* swarmKindSteps(type: string, body: CrowdBody): Generator<void, boolean
   if (legs) legs.active = false;
 
   const wasm = rustCalls(), memory = rustMemory();
-  const pose = wasm && memory ? new wasm.SkinPose(skeleton.boneInverses.flatMap(m => Array.from(m.elements))) : null;
-
+  const inverseRoot = () => {
+    root.updateMatrixWorld(true);
+    return _rootInv.copy(root.matrixWorld).invert().elements;
+  };
+  const pose = wasm && memory
+    ? skinPalette(wasm.SkinPose, memory, root, skeleton.bones, skeleton.boneInverses, inverseRoot)
+    : undefined;
   const bakeFrame = (row: number, t: number, phase: number, move: number, actionName: string | null, actionT: number, dead = -1): void => {
     model.animate({
       t,
@@ -711,21 +701,15 @@ function* swarmKindSteps(type: string, body: CrowdBody): Generator<void, boolean
       dead,
       boss: undefined,
     });
-    root.updateMatrixWorld(true);
-    _rootInv.copy(root.matrixWorld).invert();
     const rowBase = row * boneStride * 8;
-    if (pose && memory) {
-      // Reacquire the views after each yield. Other builds can grow the engine's memory.
-      const at = pose.input();
-      const worlds = new Float64Array(memory.buffer, at, (boneCount + 1) * 16);
-      worlds.set(_rootInv.elements);
-      for (let b = 0; b < boneCount; b++) worlds.set(skeleton.bones[b].matrixWorld.elements, (b + 1) * 16);
-      const packed = pose.evaluate();
-      buf.set(new Float32Array(memory.buffer, packed, boneCount * 8), rowBase);
-      delivery.poses++;
-    } else for (let b = 0; b < boneCount; b++) {
-      _skinMat.multiplyMatrices(_rootInv, skeleton.bones[b].matrixWorld).multiply(skeleton.boneInverses[b]);
-      writeDualQuat(_skinMat, buf, rowBase + b * 8);
+    if (pose) pose.write(buf, rowBase);
+    else {
+      inverseRoot();
+      for (let b = 0; b < boneCount; b++) {
+        _skinMat.multiplyMatrices(_rootInv, skeleton.bones[b].matrixWorld).multiply(skeleton.boneInverses[b]);
+        _skinMat.decompose(_pos, _quat, _scale);
+        writeDual(_quat, _pos, buf, rowBase + b * 8);
+      }
     }
     if (boneStride > boneCount) {
       buf[rowBase + boneCount * 8 + 3] = 1;

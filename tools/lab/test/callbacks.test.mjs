@@ -18,6 +18,31 @@ test('a trace error fails the command without erasing the full callback report',
   assert.equal(detached, true);
 });
 
+test('a long trace requests marks alone and keeps exact CPU time', async () => {
+  const listeners = {};
+  let config;
+  const session = {
+    on(event, fn) { listeners[event] = fn; },
+    once(event, fn) { listeners[event] = fn; },
+    async send(name, args) {
+      if (name === 'Tracing.start') config = args.traceConfig;
+      else {
+        listeners['Tracing.dataCollected']({ value: [
+          { name: 'lab-frame/#1/start', pid: 1, tid: 1, ts: 1000, tts: 2000 },
+          { name: 'lab-frame/#1/end', pid: 1, tid: 1, ts: 32000, tts: 7000 },
+        ] });
+        listeners['Tracing.tracingComplete']();
+      }
+    },
+    async detach() {},
+  };
+  const side = { page: { context: () => ({ newCDPSession: async () => session }) } };
+  const result = await frameThreads(side, true, async () => ({ text: 'route' }), true);
+  assert.deepEqual(config.includedCategories, ['blink.user_timing']);
+  assert.deepEqual(config.excludedCategories, ['*']);
+  assert.ok(result.text.includes('#1 31.0/5.0'));
+});
+
 test('Chrome step time excludes other threads and never uses wall time as a CPU estimate', () => {
   const marks = [
     { pid: 1, tid: 2, name: 'lab-frame/#1/start', ts: 2000, tts: 100 },

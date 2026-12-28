@@ -1,4 +1,4 @@
-import { delivery, type Delivered } from '../../../src/engine/live/delivery';
+import { delivery, type Delivered } from '../../../src/engine/pkg/runtime/delivery';
 import { callbacks } from './callbacks';
 
 const now = () => window.__labClock.realNow();
@@ -54,6 +54,7 @@ export class WorkerFrames {
       ...(inputs.length ? [callbacks(label + ' input to bitmap', inputs, strict, problems)] : []),
       '  worker draw peak ' + peak('worker') + ' ms, uploads ' + peak('uploads') + ' ms, handoff '
         + peak('ms') + ' ms, replaced ' + lost + ', skin merges ' + delivery.rigJobs + ', palettes ' + delivery.poses
+        + ', hierarchies ' + delivery.hierarchies
         + ', temporal resolves ' + this.images.filter(image => image.temporal).length,
       '  longest resource operation ' + slow.operation + ' ' + slow.longest.toFixed(2) + ' ms'];
   }

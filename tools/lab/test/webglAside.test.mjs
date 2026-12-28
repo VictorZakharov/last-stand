@@ -1,10 +1,9 @@
-// WebGL2's programs linked aside (src/engine/webglAside.ts), on a made-up driver whose links finish when told to: the
-// engine is answered at once and never waits, what it set meanwhile is on the program once it has linked, a draw with
-// one still linking is left out, and one refused is said with the driver's own words.
+// The driver stub controls when WebGL programs finish linking. Check deferred uniforms,
+// skipped draws and the original driver error for a failed link.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setTimeout as wait } from 'node:timers/promises';
-import { WebglAside, linksAsideOn } from '../../../src/engine/webglAside.ts';
+import { WebglAside, linksAsideOn } from '../../../src/engine/pkg/runtime/webglAside.ts';
 
 const COMPILE_STATUS = 1;
 const LINK_STATUS = 2;

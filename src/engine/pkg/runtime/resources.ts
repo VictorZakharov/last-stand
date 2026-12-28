@@ -1,23 +1,22 @@
-// Device resources are allocated in issue order. Reserve the lowest free id locally and
-// verify the real id at the worker before processing a dependent operation.
-import type { Engine } from '../pkg/bulwark';
+// One allocator on the producer. The device installs directly at the supplied id.
+// Releases are ordered with respect to every frame. Reuse an id in constant time.
+import type { Engine } from '../bulwark';
 import type { Enqueue } from './operations';
 
 class Slots {
   private readonly sizes: number[] = [0];
-  private next = 1;
+  private readonly free: number[] = [];
 
   take(size = 1): number {
-    const id = this.next;
+    const id = this.free.pop() ?? this.sizes.length;
     this.sizes[id] = size;
-    do { this.next++; } while (this.sizes[this.next]);
     return id;
   }
-  size(id: number): number { return this.sizes[id] ?? 0; }
+  size(id: number): number { return Math.max(0, this.sizes[id] ?? 0); }
   drop(id: number): void {
-    if (!this.size(id)) return;
-    this.sizes[id] = 0;
-    this.next = Math.min(this.next, id);
+    if (!id || this.sizes[id] === undefined || this.sizes[id] < 0) return;
+    this.sizes[id] = -1;
+    this.free.push(id);
   }
 }
 

@@ -1,5 +1,4 @@
 import { delivery } from './delivery';
-import { rustCalls } from '../rustCalls';
 
 export interface SkinPart {
   place: number[];
@@ -11,6 +10,10 @@ export interface SkinPart {
   color?: Float32Array;
   joints?: Uint16Array;
   weights?: Float32Array;
+  triangles?: ArrayLike<number>;
+  mirrored: boolean;
+  vCount: number;
+  baseVertex: number;
 }
 export interface Batch { id: number; count: number; channels: number; parts: SkinPart[]; webgl: boolean }
 export interface Streams {
@@ -20,6 +23,8 @@ export interface Streams {
   colour: Float32Array;
   skinIndex: Uint16Array;
   skinWeight: Float32Array;
+  triangles: Uint16Array | Uint32Array;
+  bounds: Float64Array;
 }
 
 let worker: Worker | undefined;
@@ -36,7 +41,7 @@ function stop(reason: string) {
 }
 
 export function canAssemble(): boolean {
-  return !disabled && typeof Worker !== 'undefined' && !!rustCalls();
+  return !disabled && typeof Worker !== 'undefined';
 }
 
 // Never transfer a source buffer. It may still belong to a visible mesh or a second shadow batch.
