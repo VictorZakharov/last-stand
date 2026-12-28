@@ -316,6 +316,7 @@ async function picture(names: string[], asked: Asked = {}): Promise<Record<strin
   // A close-up must not bring the hero to the camera and keep a worker waiting between timed shots.
   if (timed) placed = true;
   const pictures: Record<string, string> = {};
+  unknown.length = 0;
   for (const name of names) {
     const [view, seconds] = name.split('@');
     if (timed) {
@@ -327,12 +328,22 @@ async function picture(names: string[], asked: Asked = {}): Promise<Record<strin
       run(steps * STEP);
       ran = at;
     }
-    pictures[name] = await drawn(viewOf(view));
+    let from: View;
+    try {
+      from = viewOf(view);
+    } catch (error) {
+      unknown.push((error as Error).message);
+      continue;
+    }
+    pictures[name] = await drawn(from);
     frames[name] = { ...RUST.bridge!.stats };
   }
   return pictures;
 }
 
+/** the views asked for that there are none of: the others are pictured all the same, as a page takes half a minute to put
+ *  up */
+const unknown: string[] = [];
 /** what the engine drew for each view pictured */
 const frames: Record<string, { draws: number; triangles: number; shadowTriangles: number }> = {};
 /** What each view pictured was drawn with, in a line. */
@@ -448,7 +459,7 @@ async function motion(): Promise<{ measured: string[]; faults: string[] }> {
 
 const castleStudio = {
   armour, chancery, culls, fewer, grooming, hawking, service, workshop, motion, picture, drawnWith, frame, ready,
-    counts, instances, check, pieces, costs,
+    counts, instances, check, pieces, costs, unknown,
   room: () => room, G,
 };
 Object.assign(window, { castleStudio });

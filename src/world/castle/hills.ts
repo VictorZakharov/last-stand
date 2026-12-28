@@ -15,7 +15,7 @@ const RIDGES: readonly Ridge[] = [
   { foot: 92, crest: 132, high: 19, around: 340, woods: 0x35502c, meadow: 0x7f9a4c, rock: 0x8d8b7c, firs: 1500, fir: 0x2c4628, seed: 41 },
   { foot: 146, crest: 196, high: 48, around: 340, woods: 0x34493b, meadow: 0x6f8a5c, rock: 0x9b9c98, firs: 1100, fir: 0x2d4136, seed: 52 },
 ];
-const ROWS = 19;
+const ROWS = 25;
 /** the way the sun mostly stands over the land, for the firs' lit side */
 const SUNWARD = { x: 0.6, z: 0.8 };
 
@@ -24,7 +24,9 @@ function rise({ high, foot, crest, seed }: Ridge, share: number, way: number): n
   const [x, z] = [Math.sin(way) * crest, Math.cos(way) * crest];
   const top = 0.42 + 0.62 * valueNoise3(x * 0.021, 1.7, z * 0.021, seed) + 0.2 * (valueNoise3(x * 0.07, 4.2, z * 0.07, seed + 1) - 0.5);
   const slope = share ** 1.35 * (0.72 + 0.28 * share);
-  const folds = (valueNoise3(x * 0.085, share * 2.2, z * 0.085, seed + 2) - 0.5) * 0.42 * Math.sin(Math.PI * share);
+  // (spurs with an edge to them and gullies between, a smaller lot riding on the greater: smooth waves alone read as dunes)
+  const spur = (scale: number, up: number, nth: number): number => 1 - Math.abs(valueNoise3(x * scale, share * up, z * scale, seed + nth) * 2 - 1) * 2;
+  const folds = (spur(0.075, 1.6, 2) * 0.17 + spur(0.19, 3.4, 3) * 0.06) * Math.sin(Math.PI * Math.min(1, share * 1.04)) ** 0.8;
   // (its foot runs down to the land's own height there, into the valley under the crag)
   const low = landHigh(LAND.x + Math.sin(way) * foot, LAND.z + Math.cos(way) * foot);
   return high * (top * slope + folds) - 0.4 * (1 - share) + Math.min(0, low) * (1 - share) ** 1.6;
@@ -44,6 +46,11 @@ function slope(ridge: Ridge): Geometry {
   const [woods, meadow, rock] = [ridge.woods, ridge.meadow, ridge.rock].map((colour) => new Color(colour));
   const tone = new Color();
   let before: number[] = [];
+  // (how far a spot lies under what's round it: a gully's floor is dark, a spur's edge catches the light)
+  const hollow = (share: number, way: number): number => {
+    const reach = 5.5 / ridge.crest;
+    return ((rise(ridge, share, way - reach) + rise(ridge, share, way + reach)) / 2 - rise(ridge, share, way)) / (ridge.high * 0.06);
+  };
   for (let row = 0; row <= ROWS; row++) {
     const share = Math.min(1, row / (ROWS - 1));
     const line = Array.from({ length: ridge.around + 1 }, (_, k) => {
@@ -54,7 +61,7 @@ function slope(ridge: Ridge): Geometry {
       const bare = Math.min(1, Math.max(0, (high / ridge.high - 0.62) * 3 + (valueNoise3(at.x * 0.12, high * 0.2, at.z * 0.12, ridge.seed + 8) - 0.5) * 2));
       const field = 0.82 + 0.4 * valueNoise3(at.x * 0.05, 2.5, at.z * 0.05, ridge.seed + 9);
       tone.copy(meadow).multiplyScalar(field).lerp(rock, bare).lerp(woods, wooded(ridge, share, way) * (1 - bare * 0.7));
-      tone.multiplyScalar(0.86 + 0.28 * valueNoise3(at.x * 0.3, 1.1, at.z * 0.3, ridge.seed + 10));
+      tone.multiplyScalar((0.86 + 0.28 * valueNoise3(at.x * 0.3, 1.1, at.z * 0.3, ridge.seed + 10)) * Math.min(1.3, Math.max(0.5, 1 - 0.34 * hollow(share, way))));
       tints.push(tone.r, tone.g, tone.b);
       return laid.corner(at, new Vec3(0, 1, 0), 0, 0);
     });

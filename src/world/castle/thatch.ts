@@ -10,8 +10,11 @@ import type { CastleMats } from './mats';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 
-/** how thick thatch lies; how long a course of it shows; how wide a hank of it is, and how long a stretch of one is laid (m) */
-const REED = { thick: 0.17, shows: 0.62, hank: 0.115, stretch: 0.155 };
+/** how thick thatch lies; how long a course of it shows, and how far its tail stands off the next; how wide a hank of it is (m) */
+const REED = { thick: 0.17, shows: 0.62, lip: 0.085, hank: 0.115 };
+/** where down a course its corners are: two close by its tail, so it ends in a lip with its shade under it. Spaced evenly, every
+ *  course rounded off into the next, and across the yard the roof was a quilt */
+const DOWN = [0.03, 0.3, 0.68, 0.97] as const;
 /** the straw's own tone in the weather, its ridge's sedge, and moss */
 const TONES = { straw: [0.5, 0.45, 0.375], sedge: [0.37, 0.3, 0.215], moss: [0.27, 0.36, 0.17], rot: [0.31, 0.29, 0.25],
   fresh: [0.66, 0.57, 0.38] } as const;
@@ -45,7 +48,13 @@ const blend = (from: Tone, to: Tone, share: number): Tone => [0, 1, 2].map((k) =
 export function thatch(node: Node, mats: CastleMats, wide: number, long: number, seed = 8): void {
   // (the eave's tuck and the cut ends draw from a stream of their own, or every loose straw moves for them, two onto one plane)
   const rng = mulberry(seed), more = mulberry(seed + 9);
-  const [columns, rows] = [Math.round(wide / REED.hank), Math.round(long / REED.stretch)];
+  const columns = Math.round(wide / REED.hank), rows = Math.ceil((long + 0.1) / REED.shows) * DOWN.length;
+  /** how far down the coat a hank's corner is, its own tails ragged by `rag`; none past either end, nor two in one place */
+  const downAt = (row: number, rag: number): number => {
+    if (row === rows) return long - 0.05;
+    const along = (Math.floor(row / DOWN.length) + DOWN[row % DOWN.length]) * REED.shows - rag;
+    return Math.min(long - 0.05 - (rows - row) * 0.003, Math.max(row * 0.003, along));
+  };
   const hanks = Array.from({ length: columns + 1 }, () => ({ rag: (rng() - 0.5) * 0.15, tone: 0.72 + rng() * 0.5, high: (rng() - 0.5) * 0.022 }));
   const coat = new Combed();
   /** the coat's top a share of the way across and `down` it, and how light it is there */
@@ -53,7 +62,7 @@ export function thatch(node: Node, mats: CastleMats, wide: number, long: number,
     const { rag, tone, high } = hanks[k];
     const along = (down + rag) / REED.shows, within = along - Math.floor(along);
     const swell = Math.sin(k * 0.21 + down * 1.3) * 0.012 + Math.sin(k * 0.057 - down * 0.7) * 0.02;
-    return { high: REED.thick + high + swell + 0.075 * within ** 1.6, shade: tone * (within < 0.3 ? 0.3 + within * 2.35 : 1.02 + (within - 0.3) * 0.14) };
+    return { high: REED.thick + high + swell + REED.lip * within ** 1.4, shade: tone * (within < 0.3 ? 0.3 + within * 2.35 : 1.02 + (within - 0.3) * 0.14) };
   };
   let before: number[] = [];
   /** each hank's own line, from the head over the eave to its lowest straw */
@@ -63,7 +72,7 @@ export function thatch(node: Node, mats: CastleMats, wide: number, long: number,
     const line: number[] = [];
     const spots: Vec3[] = [];
     for (let row = 0; row <= rows; row++) {
-      const down = (row / rows) * (long - 0.05);
+      const down = downAt(row, hanks[k].rag);
       const { high, shade } = top(k, down);
       const patch = valueNoise3(x * 0.55, 3.1, down * 0.5, seed) * 2.2 - 1.05 - (down / long) * 0.5;
       // (where rain has run down it and rotted it grey, and where a stretch has been laid new)
@@ -75,13 +84,15 @@ export function thatch(node: Node, mats: CastleMats, wide: number, long: number,
       spots.push(V(x, high, down));
       line.push(coat.corner(spots[row], tone, shade * (0.93 + rng() * 0.14), x * 1.5 + aside * 0.9, down * 0.8 + along * 0.8));
     }
-    // (the eave, cut thick: rounded over, back in under, darker as it goes, and tucked up to the boards)
+    // (the eave, cut thick: rounded over, back in under, darker as it goes, and tucked up to the boards. Its picture runs on
+    // from the coat's: begun anew, all of it was pressed into the edge, a pale smear the roof's length)
     const lip = top(k, long).high;
+    const [aside, runsOn] = [valueNoise3(x * 0.7, 5.5, spots[rows].z * 0.6, seed + 3) * 0.9, spots[rows].z * 0.8 + valueNoise3(x * 0.9, 6.5, spots[rows].z * 0.4, seed + 4) * 0.8];
     for (const [y, z, shade, v, draw] of [[lip - 0.03, long + 0.01, 0.9, 0.05, rng()], [lip * 0.4, long + 0.02, 0.72, 0.16, rng()],
       [-0.12, long - 0.05, 0.42, 0.32, rng()], [-0.07, long - 0.18, 0.3, 0.46, more()]]) {
       const spot = V(x, y, z + (draw - 0.5) * 0.02);
       spots.push(spot);
-      line.push(coat.corner(spot, TONES.straw, hanks[k].tone * shade, x * 0.9, long * 0.55 + v));
+      line.push(coat.corner(spot, TONES.straw, hanks[k].tone * shade, x * 1.5 + aside, runsOn + v));
     }
     for (let step = 1; k && step < line.length; step++) {
       const out = step === line.length - 1 ? V(0, -1, 0) : step > rows ? V(0, 0.1, 1) : V(0, 1, 0);

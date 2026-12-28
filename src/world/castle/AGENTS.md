@@ -302,7 +302,8 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `highRooms.ts`, `highWatch.ts`, `marshalRooms.ts`, `highLibrary.ts`, `starRoom.ts`, `solarRoom.ts`: the second floor. A chair
   at a table is turned on its node, never on it (`chair(node, mats, 0, 0, 0)`), or he can't draw it out. A bed someone sleeps
   in is `kept`, and isn't offered him: the maids', the pages', the castellan's.
-- `hills.ts`, `land.ts`: what's seen over the walls and the balustrade, pictured from the garden's edge and the gate.
+- `hills.ts`, `land.ts`: what's seen over the walls and the balustrade, pictured from the garden's edge, the gate and the
+  roof. A ridge has edged spurs, its gullies dark in its vertices: in smooth waves it was dunes.
 - `ink.ts` cuts each letter into millimetre strokes on the seven facets of the right page. The same sequence drives the nib and the ink mesh’s draw range. Keep the ink out of the static merge. Lift between strokes, keep completed words through a conversation, and clear the range only once the moving sheet covers them. `papers.ts` reserves two blank lines on the working ledgers alone.
 - `innerCut.ts`, `innerWalls.ts`, `keep.ts`, `keepCut.ts`, `keepLamps.ts`, `keepOutside.ts`, `overhead.ts`, `roomSight.ts`,
   `roseGlass.ts`, `rugPainting.ts`: the keep's shell, what goes for the camera, its lamps, its outside: read
@@ -489,7 +490,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   during the reveal. The actors, seats and chess pieces keep their positions.
 - `stalls.ts`, `roofing.ts`, `thatch.ts`: an awning's cloth, a slate and a coat of straw each lap the one below, as a step
   does the next: met edge to edge, a line of light shows through. A slate's
-  thickness is seen at the eave. A piece added to the thatch draws from its own stream (`more`): a moved straw can lie on another.
+  thickness is seen at the eave. Thatch courses end in a lip (`DOWN`), or it's a quilt.
+  A piece added to the thatch draws from its own stream (`more`): a moved straw can lie on another.
 - `stoneVaults.ts`, `cellarRooms.ts`, `cellarStores.ts`, `cellarWorks.ts`: the cellars. A vault springs from columns and corbels,
   and each side of a bay is open to its full height in its middle, where the doorways are. The cells hold nobody: a bed for
   whoever the ale has beaten, onions, brooms. Friendly, not a dungeon. No window anywhere: the lanterns are all its light.

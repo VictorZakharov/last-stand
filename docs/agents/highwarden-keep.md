@@ -49,6 +49,9 @@ Notes of [`src/world/castle`](../../src/world/castle/AGENTS.md), a bullet a modu
 - `readingPress.ts`, `highLibrary.ts`: the library's middle is a press to read at from either side, its books in the cases' own mesh
   (`shelveAsOne` comes after the last book). What fills the gap between two cases is as wide as the gap, and what's under the rings of
   candles is `beams`: a polished board there was a white streak.
+- `roofFlags.ts`: the roof walk's slabs lie in bays between stone bands, each bay's picture begun elsewhere and turned from the next's, the
+  weather in its vertices. As one sheet the picture came round forty times in a look from above. The hatch's opening is cut out of
+  each piece as it's laid (`roundHatch`); `openedAtHatch` is for the shell under it.
 - `roofHatch.ts` (`HATCH`, `data/castleRoof.ts`): the watch's stair at the roof is an opening with a flight going down it. Three
   boards over a black sheet read as no stairs at all. Its flight is gentler than the look down it from above, or its risers hide it.
 - `roomSight.ts`: from the hall only the rooms its doorways show are drawn. It's closed only while the walls stand solid: seen

@@ -79,6 +79,7 @@ export function castleMats(inside = false) {
   const lime = pbrMaterialMaps(limewash(), 1, 0.7);
   const trodden = pbrMaterialMaps(soil(), 1, 0.9);
   let velvet: LitMaterial | undefined, crimson: LitMaterial | undefined, pile: LitMaterial | undefined;
+  let roofFlags: LitMaterial | undefined;
   const dyed = (color: number) => free(new LitMaterial({ map: surface('velvet'), color, roughness: 0.9 }));
   const planked = pbrMaterialMaps(floorboards(), 0.36, 0.38);
   return {
@@ -126,6 +127,8 @@ export function castleMats(inside = false) {
     gravel: new LitMaterial({ ...pbrMaterialMaps(soil(), 1, 0.5), map: surface('gravel'), color: 0xd6c9ac, vertexColors: true }),
     /** great slabs: the towers' tops and the keep's floors, with boards in the rooms off its hall */
     flags: new LitMaterial({ ...pbrMaterialMaps(castleStone('slabs'), HALF_WIDE, 0.8), color: 0x8e8375 }),
+    /** the same laid on the keep's roof, the weather in its vertices (`roofFlags.ts`) */
+    get roofFlags() { return roofFlags ??= new LitMaterial({ ...pbrMaterialMaps(castleStone('slabs'), HALF_WIDE, 0.8), color: 0x8e8375, vertexColors: true }); },
     floor: new LitMaterial({ ...planked, map: quietBoards(planked.map), color: toned('floorboards', 0x6b4a2e) }),
     /** the keep's inner walls, dressed stone, and the rooms' over their panelling, limewashed */
     plaster: new LitMaterial({ ...courses(0.7), color: 0xddd1b7 }),
@@ -161,7 +164,8 @@ export function castleMats(inside = false) {
     iron: free(new LitMaterial({ ...pbrMaterialMaps(hammered(), 1, 1), color: 0x5b5d63, metalness: 0.75, roughness: 0.55 })),
     /** cast iron black from the fire */
     cast: free(new LitMaterial({ ...pbrMaterialMaps(granite(7), 2, 0.6), color: 0x3a3734, metalness: 0.15, roughness: 0.8 })),
-    steel: free(new LitMaterial({ ...pbrMaterialMaps(steel(), 1, 0.5), color: 0xc6ccd4, metalness: 0.85, roughness: 0.35 })),
+    // (duller indoors: nearly all mirror, with only the dark of a room to show, a suit by the stair was a black shape)
+    steel: free(new LitMaterial({ ...pbrMaterialMaps(steel(), 1, 0.5), color: 0xc6ccd4, metalness: inside ? 0.55 : 0.85, roughness: inside ? 0.42 : 0.35 })),
     /** riveted mail, and a winter cloak's fur */
     mail: free(new LitMaterial({ ...pbrMaterialMaps(mail(), 3, 1), color: 0xb4bac2, metalness: 0.3, roughness: 0.8, side: DoubleSide })),
     fur: free(new LitMaterial({ ...pbrMaterialMaps(fur(), 2, 1), color: 0xd8ccb4, roughness: 0.95 })),

@@ -200,13 +200,15 @@ async function pictures(run) {
       say(relative(ROOT, file));
     }
   }
+  const unknown = await page.evaluate(() => window.castleStudio.unknown);
+  for (const line of unknown) say(`FAULT ${line}`);
   if (asked.instances) for (const line of await page.evaluate(() => window.castleStudio.instances())) say(line);
   const counts = await page.evaluate(() => window.castleStudio.counts());
   const said = Object.entries(counts).map(([name, value]) => `${name} ${Math.round(value).toLocaleString('en')}`);
   say(said.join(', '));
   for (const error of errors) say(`ERROR ${error}`);
   await page.close();
-  return !errors.length;
+  return !errors.length && !unknown.length;
 }
 
 /** One run, as asked; true when nothing was at fault. */

@@ -1,6 +1,5 @@
 // The keep's roof within its walk: two slopes of slates between crow-stepped gables, dormers in the front one, three stacks of
 // chimneys, and the beacon behind it that's lit when the road is lost. (Its frame: the walk's flags at y = 0.)
-import { KEEP } from '../../data/castlePlan';
 import { SLATED } from '../../data/castleRoof';
 import { Node, Vec3, type LitMaterial } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
@@ -9,8 +8,7 @@ import { Laid } from './eased';
 import { board, fine, framed, SECTIONS, trim, turned } from './joinery';
 import { leadedWindow } from './glazing';
 import type { CastleMats } from './mats';
-import { slabbed } from './raising';
-import { openedAtHatch } from './roofHatch';
+import { roofFlags } from './roofFlags';
 import { slates } from './roofing';
 import { block, drumStones, put, TEXEL } from './wallwork';
 import { bent, logs, vessel } from './wares';
@@ -108,7 +106,7 @@ function attic(node: Node, mats: CastleMats): void {
  *  gables and stacks among them under `among`. */
 export function keepRoof(parent: Node, over: Node, among: Node, mats: CastleMats, glass: LitMaterial): void {
   const { half, deep, eaves, rise, z } = SLATED;
-  openedAtHatch(slabbed(parent, mats, shapes.plane(KEEP.half * 2 + 0.6, KEEP.deep * 2 + 0.6), 0, 0.002, 0));
+  roofFlags(parent, mats);
   const node = framed(over, 0, 0, z);
   // (its walls stay on the walk when the slates are left out from above: he sees what he walks round)
   block(framed(parent, 0, 0, z), half * 2, eaves, deep * 2 - 0.3, 0, 0, 0, mats.keep);

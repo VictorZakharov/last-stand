@@ -95,7 +95,7 @@ npm run castle -- 0,2.6,11,0,1.9,-8,58               # from a point, to a point,
   sit at the riders' board and play the six reactions in a practice match.
 - `npm run lab -- castlestairs` takes every stair and door between the four places both ways and pictures where he comes out.
 - The views' names are in `views.ts`, `highViews.ts` and `cellarViews.ts`: a place's, a speaker's (`-face`, `-side`, `-back`) or six numbers, a point, a point
-  and a field of view. Each says what it drew. The pictures and films are in `out/`.
+  and a field of view. Each says what it drew. A name there's no view of is a fault, said at the end: the others are pictured. The pictures and films are in `out/`.
 - For a sequence of stills give each view an absolute time in seconds after `@`, in ascending order, up to 240 s.
   The hour stays fixed unless you give `--clock`, which advances the hour by elapsed scene time even during films.
   Timed views keep the hero in place between cameras. Use `--at` for films. The close views `grey` and `chestnut`

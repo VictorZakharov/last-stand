@@ -15,7 +15,7 @@ import { lute } from './lute';
 import type { CastleMats } from './mats';
 import { hungOn, passed, stood } from './place';
 import { warDrum } from './roomPieces';
-import { roundRug, rug, runnerRug } from './rugs';
+import { roundRug, rug } from './rugs';
 import { harp } from './solarPieces';
 import { musicStand } from './solarWork';
 import { suit } from './suits';
@@ -86,8 +86,6 @@ function organ(node: Node, mats: CastleMats): void {
 export function* musicians(yard: Yard): Generator<void> {
   const { mats } = yard;
   passed(yard, "the musicians' carpet", 0, 8.5, 0, (node) => roundRug(node, mats, 2.1, 'madder'));
-  // (and a runner along the rail, from gallery to gallery: the way there was bare boards the room's width)
-  passed(yard, "the rail's runner", 0, 5.15, EAST, (node) => runnerRug(node, mats, 0, -3.55, 3.55, 1.25));
   stood(yard, 'the organ', -2.35, 8.9, 2.1, organ);
   yield;
   passed(yard, "the organist's stool", -1.65, 8.49, 0, (node) => stool(node, mats, 0, 0, 0.5));

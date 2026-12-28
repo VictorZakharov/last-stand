@@ -6,9 +6,10 @@
 import { BACK, FRONT, KEEP } from '../../data/castlePlan';
 import { DOORWAY, INSIDE } from '../../data/castleKeep';
 import { INNER_WALLS, KEEP_ROOMS, type InnerWall, type KeepRoomId } from '../../data/castleRooms';
-import { Node, type Material } from '../../engine/api/index.ts';
+import { Node, Vec3, type Material } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { TAU } from '../../util';
+import { mulberry, TAU } from '../../util';
+import { Laid } from './eased';
 import { keepCutRooms } from './keepCutRooms';
 import type { CastleMats } from './mats';
 import { ringWall } from './raising';
@@ -92,10 +93,24 @@ export function keepCut(foot: Node, mats: CastleMats, floor: number): void {
   cut.traverse((node) => { node.castShadow = false; });
 }
 
-/** Boards laid flat under `parent`, their picture to the metre. */
+/** how wide a board is, and how long at the least and the most (m) */
+const BOARD = { wide: 0.26, least: 1.7, most: 3.4 };
+/** Boards laid flat under `parent`, each a piece of the picture of its own: as one sheet, one knot stood in rows over a room. */
 function laid(parent: Node, material: Material, x: number, y: number, z: number, wide: number, long: number): void {
-  const flat = shapes.plane(wide, long).rotateX(-Math.PI / 2);
-  const { position, uv } = flat.attributes;
-  for (let k = 0; k < position.count; k++) uv.setXY(k, (position.getX(k) + x) * TEXEL, (position.getZ(k) + z) * TEXEL);
-  put(parent, flat, material, x, y, z);
+  const rng = mulberry(Math.round(977 + x * 13 + z * 7));
+  const boards = new Laid();
+  const up = new Vec3(0, 1, 0);
+  const rows = Math.round(long / BOARD.wide), each = long / rows;
+  for (let row = 0; row < rows; row++) {
+    const [near, far] = [row * each - long / 2 + 0.006, (row + 1) * each - long / 2 - 0.006];
+    for (let from = -wide / 2 - rng() * BOARD.least; from < wide / 2;) {
+      const to = from + BOARD.least + rng() * (BOARD.most - BOARD.least);
+      const [begins, ends] = [Math.max(from + 0.006, -wide / 2), Math.min(to - 0.006, wide / 2)];
+      const [aside, along] = [rng(), rng()];
+      const corner = (px: number, pz: number): number => boards.corner(new Vec3(px, 0, pz), up, px * TEXEL + along, pz * TEXEL + aside);
+      if (ends - begins > 0.05) boards.quad(corner(begins, near), corner(ends, near), corner(ends, far), corner(begins, far), up);
+      from = to;
+    }
+  }
+  put(parent, boards.geometry(), material, x, y, z);
 }

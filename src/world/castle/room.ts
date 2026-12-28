@@ -54,7 +54,7 @@ import { cullAcross, gardenUploads } from './wardSight';
 import { furnishYard, LAMP, lightYard } from './yard';
 
 /** how far off the air hides what's seen from its walls (m): the farther ridge's crest is at 196 */
-const CLEAR_TO = 260;
+const CLEAR_TO = 380;
 /** the way back's light: its glass's blue */
 const ARCH_LIGHT = { color: 0x6fa0ff, intensity: 7, reach: 6 };
 /** the lit windows' and lanterns' glow by day and by night */
