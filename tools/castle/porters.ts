@@ -14,6 +14,7 @@ import { startOf, unloading } from '../../src/world/castle/unload';
 import { wardRelief } from '../../src/world/castle/wardFloors';
 import { setRelief } from '../../src/world/ground';
 import { checkBayWatch } from './bayWatch';
+import { porterAttachments } from './porterAttachments';
 import { porterObstacles, tailoringCheck } from './porterObstacles';
 import { transitions } from './transitions';
 
@@ -174,8 +175,13 @@ function checkIdle(pair: Porters, hz: number, measured: string[], faults: string
 }
 
 /** Exercise every grip from the cart to the receiver, including a blocked walk. */
-export async function portersCheck(hz: number, tailoring = false) {
+export async function portersCheck(hz: number, tailoring = false, attachments = false) {
   G.scene = new World();
+  const measured: string[] = [], faults: string[] = [];
+  if (attachments) {
+    porterAttachments(castleMats(), measured, faults);
+    return { measured, faults };
+  }
   const relief = wardRelief();
   let floor = relief.next();
   while (!floor.done) floor = relief.next();
@@ -183,13 +189,13 @@ export async function portersCheck(hz: number, tailoring = false) {
   await preloadHands();
   if (tailoring) return tailoringCheck(hz);
   const mats = castleMats();
+  porterAttachments(mats, measured, faults);
   const steps = porters(new Node(), mats);
   let next = steps.next();
   while (!next.done) {
     await next.value;
     next = steps.next();
   }
-  const measured: string[] = [], faults: string[] = [];
   checkIdle(next.value, hz, measured, faults);
   for (const load of ['chest', 'sack', 'basket', 'barrel'] as const) {
     checkLoad(next.value, load, hz, measured, faults);

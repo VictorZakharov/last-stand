@@ -19,6 +19,7 @@ function gap() {
   };
 }
 
+/** Follow the crank, beam and the three people in the lane through both swings. */
 export function receivingClearance(group: Node, crew: Node[]) {
   const arm = group.getObjectByName('receiving barrier')!;
   const pivot = new Mat4(), local = new Vec3();

@@ -16,6 +16,8 @@ npm run castle -- motion                             # measure the tools, shield
 npm run castle -- delivery 30hz                      # cart, receiving crew, clerks and cellar hoist
 npm run castle -- delivery 60hz cellar               # both lifts, shelf handoffs and the walk past the racks
 npm run castle -- freight 60hz                       # leather, hooves, cart, rollers and the water crossing
+npm run castle -- porters attachments                # tag fasteners, seals, slings and the rolling radius alone
+npm run castle -- cartwalk --at 0 --film 52 --hour 10 --clock --hero 0,13 # follow the delivery from the shed
 npm run castle -- porters 60hz                       # both sets of grips, lid, wheels, stair, gate, feet and elbows
 npm run castle -- porters 30hz tailoring             # hem clearance on the walking cast
 npm run castle -- loadrun --at 56 --film 28 --hour 10 --clock --hero 0,13 # the two-person lift

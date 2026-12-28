@@ -47,7 +47,8 @@ import { portersCheck } from './porters';
 import { freightCheck } from './freight';
 import { deliveryCheck } from './delivery';
 import { cellarDeliveryCheck } from './cellarDelivery';
-import { roundAt } from '../../src/world/castle/dayBook';
+import { supplyRound } from '../../src/world/castle/bayQueue';
+import { freightAt, SHED } from '../../src/world/castle/freightRoute';
 import { easeIn, loadAt } from '../../src/world/castle/unload';
 
 /** What the ward is asked to be: its hour, how long its day has run (s), where the hero stands, who he talks to. */
@@ -378,7 +379,7 @@ function portrayed(body: Node, face: boolean, round: number): View {
 function viewOf(name: string): View {
   const views = PLACE_VIEWS;
   if (PLACE === 'cellars' && name === 'binrun') {
-    const { time } = roundAt(hourNow());
+    const { time } = supplyRound(hourNow());
     const { x, z } = room.group.getObjectByName('provision chest')!.position;
     const carried = easeIn(z, -2.32, 1.29) * easeIn(time, 102, 104);
     const follow = easeIn(time, 99, 104) * easeIn(time, 460, 457);
@@ -387,16 +388,36 @@ function viewOf(name: string): View {
       to: [-13.8 + (x + 13.8) * follow, 0.99, -2.32 + (z + 2.32) * follow], fov: 55,
     };
   }
+  if (!INSIDE && name === 'cartwalk') {
+    // Leave the lens outside the shed while the door is moving. Follow the
+    // centre of the team, without spinning with the cart on the hairpin.
+    const { time } = supplyRound(hourNow());
+    const { x, z, ax, az } = freightAt(time);
+    const mx = 0.58 * x + 0.42 * ax, mz = 0.58 * z + 0.42 * az;
+    const start = easeIn(mz, 10.7, 7.45), lane = easeIn(mx, -7, -13);
+    const north = easeIn(mz, -1.4, -5.7), west = easeIn(mz, -5.7, -14.3);
+    const overlook = easeIn(mx, -18, -22) * easeIn(mz, -5, -1.3);
+    const tx = SHED.x + (mx - SHED.x) * start, tz = SHED.z + (mz - SHED.z) * start;
+    const y = groundAt(tx, tz);
+    const angle = -2.43 + 2.53 * easeIn(mz, 10.5, 4.7) + 1.08 * north - 2.38 * west;
+    const radius = 5.8 - 1.13 * west;
+    return {
+      from: [tx + radius * Math.sin(angle), y + 2.16 + 2.45 * lane + 0.35 * west + 1.48 * overlook,
+        tz + radius * Math.cos(angle)],
+      to: [tx, y + 0.96, tz], fov: 46,
+    };
+  }
   if (!INSIDE && name === 'loadrun') {
-    const { time } = roundAt(hourNow());
+    const { time } = supplyRound(hourNow());
     const { x, z } = room.group.getObjectByName('provision ' + loadAt(time))!.position;
     const turn = easeIn(x, -20.9, -19.3);
     const rolls = easeIn(z, -25.54, -28.9);
     const landing = easeIn(z, -30.28, -33.15);
+    const bar = easeIn(z, -27.3, -29.4) * easeIn(z, -31.28, -30.16);
     const swing = -0.55 + 0.51 * turn - 0.86 * rolls + 0.83 * landing;
     const distance = 3.35 + 0.5 * rolls - 0.96 * landing;
     return {
-      from: [x + Math.sin(swing) * distance, 3.21 + 1.53 * turn - 0.76 * rolls - 0.94 * landing,
+      from: [x + Math.sin(swing) * distance, 3.21 + 1.53 * turn - 0.76 * rolls - 0.94 * landing + 0.73 * bar,
         z + Math.cos(swing) * distance],
       to: [x, 2.1 + 0.08 * rolls, z], fov: 43,
     };
@@ -506,7 +527,8 @@ async function motion(): Promise<{ measured: string[]; faults: string[] }> {
 
 const castleStudio = {
   armour, chancery, culls, fewer, grooming, hawking, service, workshop, motion, picture, drawnWith, frame, ready,
-  porters: (names: string[]) => portersCheck(names.includes('60hz') ? 60 : 30, names.includes('tailoring')),
+  porters: (names: string[]) => portersCheck(names.includes('60hz') ? 60 : 30,
+    names.includes('tailoring'), names.includes('attachments')),
   freight: (names: string[]) => freightCheck(names.includes('60hz') ? 60 : 30),
   delivery: (names: string[]) => (names.includes('cellar') ? cellarDeliveryCheck : deliveryCheck)(
     names.includes('60hz') ? 60 : 30),
