@@ -42,7 +42,13 @@ export async function prepare<K extends keyof Prepared>(job: K, receive?: (batch
       arm();
       let batches = 0;
       running.onerror = running.onmessageerror = () => { note('error'); resolve(null); };
-      running.onmessage = ({ data }: MessageEvent<Prepared[K] | Batch | null>) => {
+      type Progress = 'loading board' | 'carving board' | 'packing board';
+      running.onmessage = ({ data }: MessageEvent<Prepared[K] | Batch | Progress | null>) => {
+        if (data === 'loading board' || data === 'carving board' || data === 'packing board') {
+          note(data);
+          arm();
+          return;
+        }
         if (data && typeof data === 'object' && 'nodes' in data) {
           if (++batches === 1) note('first batch');
           arm();

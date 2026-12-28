@@ -20,7 +20,9 @@ export function boardKit() {
 
 export async function packBoard(): Promise<void> {
   mapsAsRecipes();
-  const { value, transfer } = await pack(boardKit(), canvas => {
+  const kit = boardKit();
+  self.postMessage('packing board');
+  const { value, transfer } = await pack(kit, canvas => {
     const kept = keptOnPage(canvas);
     return mapRecipeOf(canvas) ?? (kept ? { kept } : null);
   });

@@ -8,7 +8,13 @@ import { wardRelief } from './wardFloors';
 
 self.onmessage = ({ data }: MessageEvent<'board' | 'marble' | 'floors' | 'paint' | 'knight' | 'decor'>) => {
   if (data === 'board') {
-    void import('./boardWorker').then(({ packBoard }) => packBoard()).catch(error => {
+    // A cold visit may spend most of a timeout loading the worker and
+    // its recipes. Report actual progress, as the decor batches do.
+    self.postMessage('loading board');
+    void import('./boardWorker').then(({ packBoard }) => {
+      self.postMessage('carving board');
+      return packBoard();
+    }).catch(error => {
       console.warn('Highwarden board worker:', error);
       self.postMessage(null);
     });
