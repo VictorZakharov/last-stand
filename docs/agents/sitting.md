@@ -27,6 +27,15 @@ reach of a revive E raises him instead), he walks there at a walk, round what st
 - **What leans goes by the seat's front as drawn** (`frontOf` in `sitMotions.ts`, rays down through the seat), at each height of the piece, and only as it nears the seat (`offItsPlace`). Taken for a round log half as thick as it's high, gear leaned 9 cm into the campfire's, which lies sunk in the ground; moved by it all the way down, an axe let down before a bed brought his forearm 11 cm into his chest. It comes at most 4 cm nearer than posed (`LEANS_BACK`), or his shoulder goes 27° past its range.
 - **An armchair has motions of its own** (`chair-*`, `isArmchair`): what he leans goes against the fronts of its arms, held out before them until it's past. By the bed's motions an axe's handle went 7 cm through the arm on the way down and up.
 - **What he lays by follows the ground under each of its ends** (`clearOf` in `sitMotion.ts`), and what he has let go of is put back after his hand settles on his leg (`keptPlace.ts`, `putBack`): the hand it hangs from moves then, and dragged the bow 4 cm into the ground.
+- **What's in his hand is eased off the ground, never held off it till it's clear** (`liftedOff`, `SHIES` in `sitMotion.ts`): his
+  two swords are longer than the axe and mace the pair's motion was posed with, so their tips would go into the ground as they
+  swing up from the bench and his hand is held 20 cm higher. Let go of as the tip came clear, it dropped 5 cm a frame and stopped
+  dead with his arm straight, his elbow going 7 to 11 cm in the last frame. The lift begins 10 cm over the ground now and goes
+  the same way (under 5 cm at every moment). `lab sitmotions --moments 6` finds such a jump, which one start may miss.
+- **A fire's flames are met last by the mouse** (`seatPointed` in `world/seats.ts`): they are drawn in a box of mostly air 2.6 m
+  tall, and from one side of the campfire the ray from above entered it before it reached the log behind, so the fire was what
+  was pointed at. The fire is Play together's and never sat by, so nothing was offered. `lab sit --round --seats bench`, its
+  `--canary` the flames solid again.
 - **The arm he drinks with is his drink's** (`leaveToDrink` in `sitMotion.ts`, told by his model as `puts.body(side)`): the motion laid both hands on his legs over it, and the tavern's mug stayed 74 cm from his lips. Run `lab tavern` for every hero after a change to a seat, a spot or a motion: `lab sit` drinks nothing.
 - **An elbow swung to ease a shoulder keeps to its side and turns at a rate** (`easeShoulder`, `SWINGS_BY`): searched afresh each frame, it jumped 38 cm from one side to the other.
 - **His reach is never held under what was posed** (`bringHand`): a cap at 94% of the arm pulled a straighter posed arm in, and a maul's forearm went 8 cm into his chest.
