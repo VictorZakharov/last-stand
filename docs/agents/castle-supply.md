@@ -29,6 +29,16 @@ clear with `--hero 0,13` unless checking the blocked lane.
 
 - `caravanRound` shows the approaching train before the bell while `supplyRound` keeps
   the previous delivery's accounts. A delayed shipment keeps its own timetable.
+- `freightOrigins.ts` chooses the face, clothes, donkey and source on the waybill together.
+  Use the round index even in the approach before the bell. At 07:30, 09:30 and 11:30
+  Ironbridge brings swords, a shield and bracers. The lid fittings follow the chest down
+  the lift. The service tunnel takes it to the armoury off camera. The clerk records its
+  lot separately. Three deliveries of twenty measures of roots cover four meals of fifteen.
+  On the fourth round a chest from the reserve comes to the larder at second 378.
+- `inspectionBoard.ts` uses the underside of the writing board for the fingers and its
+  upper face for the thumbs. Leave space between the feet for the hand to withdraw.
+  Test both the position and the wrist angle. Fingertips touching the board once passed
+  with an 83° bend at pickup. Use `-22.45,2.7,-27.76,-21.8,2.45,-27.68,46` at second 56.6.
 - `gate.ts` builds the slot and sill separately from the moving gate. `land.ts` uses the same
   vault as the gate passage for the stone bridge. Keep the road level across both abutments.
   The raised gate waits for a visitor on the bridge to return before lowering its spikes.
