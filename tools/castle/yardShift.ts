@@ -165,7 +165,8 @@ export function yardShiftCheck(room: Room, hz: number) {
     for (const w of crew) {
       if (w.changed !== 1 || w.crossings !== 1 || w.shown !== out || w.stones.size !== count
           || (out && w.node.position.distanceTo(posts[w.who]) > 0.015))
-        faults.push(name + ' ' + w.who + ' incomplete ' + w.changed + '/' + w.crossings + ' at ' + spot(w.node.position));
+        faults.push(name + ' ' + w.who + ' incomplete ' + w.changed + '/' + w.crossings +
+          ' at ' + spot(w.node.position));
     }
   }
 
