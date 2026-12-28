@@ -5,6 +5,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { bulwarkTrees, treeAliases } from './scripts/ezTree.ts';
 import { kept, KEEPS, madeBy } from './scripts/kept.ts';
 import { landingArt, landingSkills } from './scripts/landing.ts';
+import { panelCss } from './src/engine/pkg/runtime/panelSheet.ts';
+import { artifact, inProgress, trials, SMALL_VIEW } from './src/ui/panelStyles.ts';
 import { pwa } from './scripts/pwa.ts';
 
 // The loading scene and gesture handler must both work before the first network-loaded module.
@@ -44,7 +46,7 @@ const screensHtml = (): string => screenFiles((name) => name.endsWith('.html'))
 /** Every screen's stylesheet, `@use`d where the stylesheets' index asks (each found from its folder). */
 const screensScss = (): string => screenFiles((name) => name.startsWith('_') && name.endsWith('.scss'))
   .map((file) => `@use '../screens/${file.replace(/\/_/, '/').replace(/\.scss$/, '')}';`)
-  .join('\n');
+  .join('\n') + '\n' + panelCss([...artifact, ...inProgress, ...trials], SMALL_VIEW, 'var(--ui, 1)');
 
 /** The stylesheets' index with every screen's styles where its `// screens` line stands. */
 const screenStyles = (): Plugin => ({

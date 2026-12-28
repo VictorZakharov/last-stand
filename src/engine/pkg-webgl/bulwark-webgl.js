@@ -575,6 +575,23 @@ export class Engine {
         }
     }
     /**
+     * Solid draws, reused draws, discarded draws, object bytes, bone bytes.
+     * @returns {Uint32Array}
+     */
+    command_counts() {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.engine_command_counts(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var v1 = getArrayU32FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export3(r0, r1 * 4, 4);
+            return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
      * The engine drawing to `canvas`, at the canvas's own size; with `hdr`, the canvas made in extended range where
      * the browser can make one (`hdr()` says whether it did).
      * @param {HTMLCanvasElement} canvas
@@ -2259,6 +2276,13 @@ export class Engine {
         const ptr0 = passArrayF32ToWasm0(faces, wasm.__wbindgen_export);
         const len0 = WASM_VECTOR_LEN;
         wasm.engine_set_mover_faces(this.__wbg_ptr, ptr0, len0);
+    }
+    /**
+     * Compare persistent opaque ranges with the fixed-offset cache in the lab.
+     * @param {boolean} enabled
+     */
+    set_moving_reuse(enabled) {
+        wasm.engine_set_moving_reuse(this.__wbg_ptr, enabled);
     }
     /**
      * A record drawn on a node given other flags.
@@ -6196,7 +6220,7 @@ function __wbg_get_imports() {
                     const a = state0.a;
                     state0.a = 0;
                     try {
-                        return __wasm_bindgen_func_elem_7202(a, state0.b, arg0, arg1);
+                        return __wasm_bindgen_func_elem_7207(a, state0.b, arg0, arg1);
                     } finally {
                         state0.a = a;
                     }
@@ -6614,7 +6638,7 @@ function __wbg_get_imports() {
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
             // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 2023, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_7174);
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_7179);
             return ret;
         },
         __wbindgen_generic_0000000000000002: function(arg0) {
@@ -6677,14 +6701,14 @@ function __wbg_get_imports() {
     };
 }
 
-function __wasm_bindgen_func_elem_7202(arg0, arg1, arg2, arg3) {
-    wasm.__wasm_bindgen_func_elem_7202(arg0, arg1, arg2, arg3);
+function __wasm_bindgen_func_elem_7207(arg0, arg1, arg2, arg3) {
+    wasm.__wasm_bindgen_func_elem_7207(arg0, arg1, arg2, arg3);
 }
 
-function __wasm_bindgen_func_elem_7174(arg0, arg1, arg2) {
+function __wasm_bindgen_func_elem_7179(arg0, arg1, arg2) {
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
-        wasm.__wasm_bindgen_func_elem_7174(retptr, arg0, arg1, arg2);
+        wasm.__wasm_bindgen_func_elem_7179(retptr, arg0, arg1, arg2);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         if (r1) {

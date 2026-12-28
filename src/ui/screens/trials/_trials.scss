@@ -1,42 +1,8 @@
-// The Waking Stone's card. The kit paints the chamber runes behind the icon in trialSeal.ts.
-@use 'theme' as *;
-
-.tr-box { width: 564px; max-width: calc(100vw / var(--ui, 1) - 24px); display: flex; flex-direction: column;
-  align-items: center; gap: 7px; padding: 22px 24px; text-align: center; border-color: #987d51;
-  border-radius: 16px; background: radial-gradient(ellipse at top, #14354a, #090e16); }
-.tr-kicker { font: 700 13px/1.2 $font-display; letter-spacing: 2px; text-transform: uppercase; color: #8fe4ff; }
-.tr-name { font: 900 25px/1.2 $font-display; color: #ffe0a3; }
-.tr-who { font-size: 16px; line-height: 1.3; color: var(--ink); }
-.tr-vault { display: flex; align-self: stretch; justify-content: center; align-items: center; height: 122px; }
-.tr-art, .tr-icon { width: 92px; height: 92px; background-size: cover; border-radius: 50%; }
-.tr-earn { font: 700 17px/1.2 $font-display; color: #97f1e4; }
-.tr-says { font-size: 15px; line-height: 1.3; color: #cfdfeb; }
-.tr-record { display: flex; align-self: stretch; align-items: center; gap: 12px; margin-top: 12px;
-  color: #a7dcea; font-size: 13px; line-height: 1.25; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
-.tr-rule { flex-grow: 1; height: 1px; background: #47616c; }
-.tr-roster { display: flex; align-self: stretch; gap: 6px; }
-.tr-slot { display: flex; flex-direction: column; align-items: center; flex: 1; min-width: 0; gap: 3px;
-  font-size: 14px; line-height: 1.2; color: #cfdfeb; }
-.tr-crest { display: flex; align-self: stretch; align-items: center; justify-content: center; height: 68px; }
-.tr-icon { width: 50px; height: 50px; }
-.tr-class { font: 700 16px/1.2 $font-display; color: #ffe0a3; }
-.tr-slot.current .tr-class { color: #9bebff; }
-.tr-result { font-size: 13px; color: #a0b5c5; }
-.tr-slot .won { color: #9fffe8; }
-.tr-shut { margin-top: 2px; padding: 6px 10px; border: 1px solid rgba(111, 216, 255, .4); border-radius: 3px;
-  font-size: 13px; line-height: 1.35; color: #cfefff; background: rgba(20, 40, 52, .6); }
-.tr-buttons { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
-.tr-buttons .btn { min-width: 140px; border-radius: 6px; }
-.tr-buttons .tr-begin { min-width: 230px; background: linear-gradient(#88602a, #472d10); }
-.tr-buttons .tr-leave { background: linear-gradient(#263643, #111c27); border-color: #567181; }
-body.touch .tr-buttons .btn { min-height: calc(44px / var(--ui, 1)); }
-@media (max-height: 520px) {
-  .tr-box { gap: 3px; padding: 9px 18px; }
-  .tr-name { font-size: 22px; }
-  .tr-vault { height: 74px; }
-  .tr-art { width: 56px; height: 56px; }
-  .tr-record { margin-top: 4px; }
-  .tr-slot { gap: 1px; }
-  .tr-crest { height: 44px; }
-  .tr-icon { width: 32px; height: 32px; }
-}
+// The page's decorations. The engine paints the runes in trialSeal.ts.
+// Both take their layout and text from panelStyles.ts.
+.tr-box { text-align: center; border-color: #987d51; border-radius: 16px;
+  background: radial-gradient(ellipse at top, #14354a, #090e16); }
+.tr-art, .tr-icon { background-size: cover; border-radius: 50%; }
+.tr-buttons { flex-wrap: wrap; }
+.tr-buttons .btn { border-radius: 6px; }
+.tr-buttons .tr-leave { border-color: #567181; }

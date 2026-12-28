@@ -3,14 +3,9 @@
 // within a phone's window, its two buttons side by side while they fit and one under the other where they don't.
 @use 'theme' as *;
 
-#in-progress .ip-box { width: 500px; max-width: calc(94vw / var(--ui, 1)); gap: 10px; }
-#in-progress .ip-what { font-size: 17px; color: var(--ink); line-height: 1.4; }
-#in-progress .ip-then { font-size: 14px; color: var(--ink-dim); line-height: 1.4; }
-#in-progress .ip-buttons { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 4px; }
-#in-progress .ip-buttons .btn { flex: 1 1 170px; max-width: 240px; white-space: nowrap; }
+// Layout and text come from panelStyles.ts.
+#in-progress .ip-buttons .btn { white-space: nowrap; }
 #in-progress .ip-watch.hidden { display: none; }
-// (a finger's height whatever the UI's scale: the box is zoomed)
-body.touch #in-progress .ip-buttons .btn { min-height: calc(44px / var(--ui, 1)); }
 // Match in progress · Spectate: a small button under the room's badge while the party's run goes on (placed there by
 // its module, its middle under the badge's), in the village prompts' look; a finger's height on touch, its key hidden.
 #watch-run { position: fixed; top: 64px; left: 50%; translate: -50% 0; z-index: 30; display: flex; align-items: center;
@@ -25,5 +20,3 @@ body.touch #in-progress .ip-buttons .btn { min-height: calc(44px / var(--ui, 1))
   border-radius: 2px; color: var(--accent); }
 body.touch #watch-run { height: max(44px, #{ui(30px)}); }
 body.touch #watch-run .k { display: none; }
-// (a phone held sideways: the title smaller, so the box stays well inside 390 px)
-@media (max-height: 520px) { #in-progress .ip-box { padding: 14px 18px; gap: 6px; } #in-progress .sm-title { font-size: 24px; } }

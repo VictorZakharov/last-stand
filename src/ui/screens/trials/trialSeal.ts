@@ -1,7 +1,6 @@
 // The Waking Stone's seal behind the skill, repeated when the hero earns it. The kit caches the
 // painting by size. Draw the runes from the chamber's carvings so both sides of the trial speak the same script.
 import { RUNE_SHAPES } from '../../../world/trials/runes';
-import { SHORT } from '../../controlsSheet';
 import { binding, BRASS_BUTTONS } from '../../coopArt';
 import type { Sheet } from '../../kit/sheet';
 
@@ -76,6 +75,5 @@ function seal(_: Element, w: number, h: number) {
 export const TRIAL_SEAL: Sheet = [
   { ...binding, look: { ...binding.look, fill: ['#14354a', '#090e16'] } },
   ...BRASS_BUTTONS,
-  { at: '.tr-vault', flex: true, box: () => ({ alignSelf: 'stretch', alignItems: 'center', justify: 'center',
-    height: SHORT() ? 74 : 122 }), paint: seal },
+  { at: '.tr-vault', paint: seal },
 ];

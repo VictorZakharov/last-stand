@@ -28,13 +28,12 @@ loading for now"). `lab ui`'s `page paints` line fails any other element of the 
 The PR checks hold what a script can of it with no browser (`npm run check:kit`, `scripts/AGENTS.md`): a panel new
 to the page's markup that no module drawing with the kit names, an element a module puts on the page unlisted, a
 screen with no state of `lab ui`.
-- **A screen of many elements is a typed style sheet** (`sheet.ts`, `SheetTree`): its SCSS ported rule for rule,
-  each rule keyed by its own selector (matched by the page's `Element.matches`, so `:disabled`, `:has()` and
-  attributes mean what they meant), the cascade the sheet's order. Text is inherited as CSS inherits it; an element
-  of words or inline elements alone is a line of runs, unless a rule says it's laid out as flex (`flex`: CSS's flex
-  and grid make their children boxes). A grid is ported as wrapping rows, its columns' widths given (the ledger's
-  `boardWidth`). The shared controls are `ui/controlsSheet.ts`. Each frame's style is whole: a field no rule gives
-  now is taken back (`whole`), or a card hidden once stayed hidden, as a style keeps the fields it isn't given.
+- `sheet.ts` matches selectors with `Element.matches` in sheet order. Text inherits. Inline children form
+  one line of runs unless `flex` makes boxes. Grids use wrapping rows with explicit widths. Reset missing
+  fields each frame (`whole`) or a once hidden card stays hidden. Shared controls live in `controlsSheet.ts`.
+  For the artifact, Game in progress and Trials cards, edit `ui/panelStyles.ts` once. Bulwark emits page CSS
+  in Vite and kit rules in `mirrored.ts`. Keep custom painting in each screen. Check all three with
+  `lab ui --states artifact,inProgress,trials` at both heights.
 - **A transition's step after a rest counts a frame's time at most** (`STEP_MOST` in `sheetParts.ts`): an element is
   stepped only while it moves, so the time since its last step is its rest's, and counted whole every change after
   the first came at once (from play, a dragged item's slide: "animates first time only and then doesn't"). The lab

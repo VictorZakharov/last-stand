@@ -4,11 +4,13 @@
 // look (its key hidden on touch, a finger's height there). Both are `inProgress.ts`'s markup, written and listened
 // to there as before; the button's place is the page's (its `top` and `left`, the middle it's centred on). Sizes
 // are px of the lobby's scale.
-import { CONTROLS, SHORT, TOUCH } from '../../controlsSheet';
+import { CONTROLS, TOUCH } from '../../controlsSheet';
 import { accent } from '../../diagFrame';
 import { HELP_TEXT } from '../../helpTextSheet';
 import { DIALOG_ART } from '../../dialogArt';
-import { drawModal, finger, windowShare } from '../../modalSheet';
+import { mirrored } from '../../kit/mirrored';
+import { inProgress } from '../../panelStyles';
+import { drawModal, finger } from '../../modalSheet';
 import { FRAME, INK, INK_DIM } from '../../kit/theme';
 import { Panel, layer } from '../../kit/panel';
 import { SheetTree, type Sheet } from '../../kit/sheet';
@@ -23,15 +25,7 @@ const BUTTON_LAYER = 30;
 const POPUP: Sheet = [
   ...HELP_TEXT,
   ...DIALOG_ART,
-  { at: '#in-progress .ip-box', box: () => ({ width: Math.min(500, windowShare(0.94).w), gap: SHORT() ? 6 : 10,
-    padding: SHORT() ? [14, 18] : [22, 26] }) },
-  { at: '#in-progress .sm-title', when: SHORT, text: { size: 24 } },
-  { at: '#in-progress .ip-what', text: { size: 17, line: 1.4, color: INK, align: 'center' } },
-  { at: '#in-progress .ip-then', text: { size: 14, line: 1.4, color: INK_DIM, align: 'center' } },
-  { at: '#in-progress .ip-buttons', flex: true, box: { direction: 'row', wrap: true, gap: 10, justify: 'center',
-    margin: [4, 0, 0, 0] } },
-  { at: '#in-progress .ip-buttons .btn', box: () => ({ grow: 1, shrink: 1, basis: 170, maxWidth: 240,
-    minHeight: TOUCH() ? finger(44) : undefined }) },
+  ...mirrored(inProgress),
 ];
 
 /** Where the button stands (px of the lobby's scale): its top the page's, its middle on the page's `left`. */

@@ -30,7 +30,11 @@ function sameVertices(entry: GeometryEntry, others: readonly unknown[], vertexVe
 
 /** Whether meshes share their vertices in the engine (`--tune meshesShared.on=0`: each handed its own, as before). */
 const MESHES_SHARED = tunable('meshesShared', { on: 1 });
-interface SetEntry { id: number; version: number; count: number }
+interface SetEntry {
+  id: number; count: number;
+  matrices: Attribute; matrixVersion: number;
+  tints: Attribute | null; tintVersion: number;
+}
 const scratchMatrix = new Mat4();
 const IDENTITY = new Mat4();
 const EMPTY_FLOATS = new Float32Array(0), EMPTY_SHORTS = new Uint16Array(0), EMPTY_INDICES = new Uint32Array(0);
@@ -186,9 +190,10 @@ export class Geometries {
   /** An instanced mesh's set of matrices and tints in the engine, sent again as their versions or its count move. */
   setId(mesh: InstancedMesh): number {
     const core = this.core, matrices = mesh.instanceMatrix, tints = mesh.instanceColor;
-    const version = matrices.version + (tints?.version ?? 0) * 65536;
+    const matrixVersion = matrices.version, tintVersion = tints?.version ?? 0;
     const entry = this.sets.get(mesh);
-    if (entry && entry.version === version && entry.count === mesh.count) return entry.id;
+    if (entry && entry.matrices === matrices && entry.matrixVersion === matrixVersion
+      && entry.tints === tints && entry.tintVersion === tintVersion && entry.count === mesh.count) return entry.id;
     let colours = EMPTY_FLOATS;
     if (tints) {
       const need = mesh.count * 4;
@@ -202,7 +207,7 @@ export class Geometries {
     const placed = (matrices.array as Float32Array).subarray(0, mesh.count * 16);
     const id = core.engine.set_instances(entry?.id ?? 0, placed, colours);
     if (!entry) core.held.sets++;
-    this.sets.set(mesh, { id, version, count: mesh.count });
+    this.sets.set(mesh, { id, matrices, matrixVersion, tints, tintVersion, count: mesh.count });
     core.freshViews();
     return id;
   }

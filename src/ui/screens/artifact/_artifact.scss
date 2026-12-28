@@ -1,21 +1,8 @@
 // An artifact found (ui/screens/artifact): a card in the middle over the room, in the modals' frame, gold for a reward.
 // The box is zoomed by the UI's scale (`_modals.scss`); its button a finger's height on touch.
 @use 'theme' as *;
-
-.af-box { width: 420px; display: flex; flex-direction: column; align-items: center; gap: 8px;
-  border-color: rgba(255, 200, 90, .9); }
-.af-kicker { font: 700 13px/1.2 $font-display; letter-spacing: .16em; text-transform: uppercase; color: #ffc85a; }
-.af-art { width: 240px; height: 144px; }
-.af-name { font: 900 24px/1.15 $font-display; color: var(--accent); }
-.af-does { font-size: 15px; line-height: 1.4; color: var(--ink); }
-.af-where { font-size: 13px; line-height: 1.4; font-style: italic; color: var(--ink-dim); }
-.af-quest { margin-top: 4px; font: 600 12px/1.3 $font-body; letter-spacing: .06em; text-transform: uppercase; color: #9fe6a0; }
-.af-ok { margin-top: 6px; min-width: 160px; }
-body.touch .af-ok { min-height: calc(44px / var(--ui, 1)); }
-@media (max-height: 520px) {
-  .af-box { gap: 4px; padding-top: 12px; padding-bottom: 12px; }
-  .af-art { width: 160px; height: 96px; }
-}
+// The card's layout and text come from panelStyles.ts.
+.af-box { border-color: rgba(255, 200, 90, .9); }
 
 // Keep the centre clear for the vault and the stones, including on short landscape phones.
 #hollis-scene {

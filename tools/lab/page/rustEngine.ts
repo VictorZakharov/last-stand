@@ -14,6 +14,7 @@ import { inAndOut } from './changeOfPlace';
 import { canvasSaid, plainCanvasSaid } from './rustCanvas';
 import { settleBeforeTiming } from './perfSettled';
 import { partsSaid } from './rustParts';
+import { MotionCounts } from './rustMotion';
 import { RustSamples, timingRange } from './rustSamples';
 import { blendedSaid } from './rustBlended';
 import { bodiesSaid, hideBodies } from './rustBodies';
@@ -41,6 +42,8 @@ export interface RustCommand {
   /** how high the floor he stands on is, where the room has one over another (m) */
   floor?: number;
   frames: number;
+  motion?: boolean;
+  fixed?: boolean;
   /** foes stood before the hero (not in the village) */
   foes: number;
   village: boolean;
@@ -232,6 +235,8 @@ export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report
   if (command.nobody) hideBodies(G.scene);
   const sky = command.skylight ? await turnToSkyLight(lab) : undefined;
   const hold = castHeld(command);
+  let motion: MotionCounts | undefined;
+  if (command.motion && bridge.handle.backend() === 'webgl2') throw new Error('rust --motion needs WebGPU');
   /** what a frame timed left undrawn, by its kind: the most of any frame */
   const undrawn = new Map<string, number>();
   const clock = (window as unknown as { __labClock: { realNow: () => number } }).__labClock;
@@ -258,16 +263,19 @@ export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report
   const thinned = command.room ? await settleBeforeTiming(lab, command.detailWorker) : undefined;
   problems.push(...thinned?.problems ?? []);
   try {
+    if (command.motion) bridge.handle.set_moving_reuse(!command.fixed);
     // (what's first met here is handed over before the frames timed)
     await lab.step(hold ? CAST_LEAD : 10, hold);
     await pipelinesCompiled(lab);
     madeBefore = RUST.pipelines.made;
+    if (command.motion) motion = new MotionCounts(command.frames, !!command.fixed);
     for (let frame = 0; frame < command.frames; frame++) {
       const before = bridge.levels.gpuClock().frame;
       const began = clock.realNow();
-      await lab.step(1, hold);
+      await lab.step(1, motion ? () => motion!.input(frame) : hold);
       for (const [kind, count] of bridge.skipped) undrawn.set(kind, Math.max(undrawn.get(kind) ?? 0, count));
       frames.push(clock.realNow() - began);
+      motion?.read(bridge);
       samples.drew(before, bridge.levels.gpuClock().frame, bridge.stats);
       // (the browser let go: the engine's timestamps come back on its own time, and a step never yields)
       await window.__labClock.realFrame();
@@ -280,6 +288,8 @@ export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report
     }
     await samples.finish(bridge.levels, () => window.__labClock.realFrame());
   } finally {
+    motion?.restore();
+    if (command.motion) bridge.handle.set_moving_reuse(true);
     perfClock.now = pageClock;
     lab.drawing = drawing;
     console.error = consoleError;
@@ -296,6 +306,7 @@ export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report
     `  CPU render: ${timingRange(renders)} (matrices ${of('placeMs').toFixed(2)} ms, `
       + `scene walk ${of('walkMs').toFixed(2)} ms, engine ${of('engineMs').toFixed(2)} ms)`,
     ...samples.lines(),
+    ...(motion?.lines(problems) ?? []),
     `  CPU whole frame: ${timingRange(frames)}, the game's update and the lab's step `
       + `${(median(frames) - median(renders)).toFixed(2)} of it`,
     `  ${of('records')} records, ${of('culled')} things out of view, ${of('objects')} objects drawn `

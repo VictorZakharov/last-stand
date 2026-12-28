@@ -1,18 +1,5 @@
-// Which of the materials or geometries in use the frame looks at (#973): those that changed, not every one. Each
-// notes itself as its version moves (`takeChanged`, the API's), and so do its parts (a material's textures, a
-// geometry's attributes), which can be shared: a part that changed has its owners looked at. What follows something
-// that moves no version (a look's numbers follow the game's own uniforms) is polled, looked at every frame. Asking
-// every material and geometry in use every frame (every biome's, all in the world from the boot) was a fifth of a
-// slowed CPU's frame at wave 36 (`lab perf --wave 36 --throttle 4 --profile=frame`), where three's walk asked only
-// what it drew.
-//
-// What a note could miss (a field the game sets that moves no version) is found within `SWEEP_FRAMES` frames all the
-// same: a share of everything in use is looked at each frame, so no frame pays for them all at once.
-import { TUNE } from './globals';
-
-/** the frames everything in use is looked at over, whatever changed */
-const SWEEP_FRAMES = 60;
-
+// Track dependencies of live resources. A change can affect both a resource and any
+// number of owners of that resource. No background scan of unchanged resources.
 /** What a watch needs to know of what it watches. */
 export interface WatchRules<Owner, Part> {
   /** whether it's looked at every frame, whatever changed */
@@ -34,30 +21,30 @@ export class UseWatch<Owner extends object, Part extends object> {
   /** each part's owners in use, and each owner's parts as it was last tracked */
   private readonly owners = new Map<Part, Set<Owner>>();
   private readonly parts = new Map<Owner, Part[]>();
-  /** what's in use as a list, and how far this round of the sweep has reached in it */
-  private sweep: Owner[] = [];
-  private sweepAt = 0;
-  private sweepDirty = true;
   /** everything looked at on the next frame (the engine's own were forgotten) */
   private all = true;
   private readonly visiting = new Set<Owner>();
 
-  constructor(private readonly rules: WatchRules<Owner, Part>) {}
+  private readonly rules: WatchRules<Owner, Part>;
+
+  constructor(rules: WatchRules<Owner, Part>) { this.rules = rules; }
+
+  /** Number of owners represented, for comparing visits with a full scan. */
+  get size(): number { return this.inUse.size; }
 
   /** `owner` in use from now on. */
   add(owner: Owner): void {
     if (this.inUse.has(owner)) return;
     this.inUse.add(owner);
-    this.sweepDirty = true;
     this.track(owner);
   }
 
   /** `owner` no longer in use. */
   drop(owner: Owner): void {
     if (!this.inUse.delete(owner)) return;
-    this.sweepDirty = true;
     this.polled.delete(owner);
     this.transient.delete(owner);
+    this.visiting.delete(owner);
     this.untrack(owner);
   }
 
@@ -71,12 +58,12 @@ export class UseWatch<Owner extends object, Part extends object> {
     this.all = true;
   }
 
-  /** What the frame looks at, given what `changed` since the last: what changed, what's polled, and the sweep's
-   *  share. Read it before the next call, which empties it. */
-  toVisit(changed: ReadonlySet<object>): ReadonlySet<Owner> {
+  /** Read before the next call. Even a full refresh must rebind changed owners' parts. */
+  toVisit(changed: ReadonlySet<object>, force = false): ReadonlySet<Owner> {
     const visiting = this.visiting;
     visiting.clear();
-    if (this.all || !TUNE.still) {
+    for (const what of changed) this.changed(what, visiting);
+    if (this.all || force) {
       this.all = false;
       for (const owner of this.inUse) visiting.add(owner);
       return visiting;
@@ -89,8 +76,6 @@ export class UseWatch<Owner extends object, Part extends object> {
         if (!check || !check(owner)) this.transient.delete(owner);
       }
     }
-    for (const what of changed) this.changed(what, visiting);
-    this.sweepShare(visiting);
     return visiting;
   }
 
@@ -104,22 +89,6 @@ export class UseWatch<Owner extends object, Part extends object> {
     }
     const owners = this.owners.get(what as Part);
     if (owners) for (const user of owners) visiting.add(user);
-  }
-
-  /** The next share of everything in use added to `into`, a round of it every `SWEEP_FRAMES` frames. */
-  private sweepShare(into: Set<Owner>): void {
-    if (this.sweepAt >= this.sweep.length) {
-      if (this.sweepDirty) {
-        this.sweep = [...this.inUse];
-        this.sweepDirty = false;
-      }
-      this.sweepAt = 0;
-    }
-    const end = Math.min(this.sweep.length, this.sweepAt + Math.ceil(this.sweep.length / SWEEP_FRAMES));
-    for (; this.sweepAt < end; this.sweepAt++) {
-      const owner = this.sweep[this.sweepAt];
-      if (this.inUse.has(owner)) into.add(owner);
-    }
   }
 
   /** `owner`'s parts and whether it's polled, as it stands now (skips untrack/re-add when parts are identical). */
