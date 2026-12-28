@@ -67,11 +67,11 @@ function marks(job: ReturnType<typeof unloading>, i: number): PorterMark {
 
 /** One continuous solve. The platform starts to descend only after release. */
 export function lading(job: ReturnType<typeof unloading>): Portage {
-  const { action: a, rejected, surface, damage, down, phase } = job;
+  const { action: a, brokenSeal, surface, damage, down, phase } = job;
   const seat = surface - 2.88 * down;
   const y = COURT + seat + (carryHeight[a.load] - seat) * a.lift;
   const slope = phase < 12 && (a.load === 'sack' || a.load === 'basket');
   const pitch = slope ? -Math.atan(0.06) * easeIn(a.lift, 0.08, 0) : 0;
-  return { ...a, y, pitch, damage, spillY: COURT + BAY.floor + 0.025, rejected: rejected && job.u >= 24.92,
+  return { ...a, y, pitch, damage, spillY: COURT + BAY.floor + 0.025, brokenSeal,
     overWheel: a.load === 'chest' && phase < 12, crew: [marks(job, 0), marks(job, 1)] };
 }

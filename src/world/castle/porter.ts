@@ -42,7 +42,7 @@ export interface Portage {
   pitch?: number;
   /** Turn the body of the cask about the horizontal pin in its bail (radians). */
   roll?: number;
-  rejected?: boolean;
+  brokenSeal?: boolean;
   /** Open seam and grain trickle, from closed to fully open. */
   damage?: number;
   /** Surface of the catch bowl in the room. */
@@ -150,9 +150,9 @@ export function* porters(parent: Node, mats: CastleMats): Generator<void | Promi
       if (active && job) {
         active.root.position.set(job.x, job.y, job.z);
         active.root.rotation.set(job.pitch ?? 0, job.yaw, 0, 'YXZ');
-        active.rejected.visible = !!job.rejected;
         if (active.roll) active.roll.rotation.x = job.roll ?? 0;
       }
+      basket.seal!(!!job?.brokenSeal);
       const damage = job?.load === 'sack' ? clamp(job.damage ?? 0, 0, 1) : 0;
       sack.seam!.visible = damage > 0;
       sack.seam!.scale.x = damage;

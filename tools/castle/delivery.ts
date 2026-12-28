@@ -33,6 +33,8 @@ export async function deliveryCheck(hz: number) {
   const base = obstacles.length;
   const poise = group.getObjectByName('scale poise')!;
   const pin = group.getObjectByName('scale pin')!;
+  const cracked = bearers.cargo.basket.getObjectByName('broken wax seal')!;
+  const intact = bearers.cargo.basket.getObjectByName('wax seal')!;
   const p = new Vec3(), grips: Contact[] = [];
   let drift = 0, twist = 0, hand = 0, count = 0, seated = 0, deck = 0, fastest = 0;
   let canary = false, when = '', lost = 0, reason = '';
@@ -48,6 +50,7 @@ export async function deliveryCheck(hz: number) {
         const u = i / hz, t = start + u;
         G.time = t;
         step(dt, index, t);
+        if (cracked.visible !== (index === 8) || cracked.visible === intact.visible) lost++;
         const { action, rejected, phase, down } = unloading(index, t);
         if (u < 0 || u > 55.35) {
           train.bed.worldToLocal(node.getWorldPosition(p));

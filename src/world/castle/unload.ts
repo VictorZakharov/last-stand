@@ -76,6 +76,13 @@ export function unloading(index: number, t: number) {
   const returning = rejected && u > 30;
   const phase = returning ? 55.35 - u : u;
   const action = carryAt(load, phase);
+  // Back out through the narrow gate, turn on the apron and face down
+  // the lane. Complete the turn to face the rollers before setting down.
+  if (returning) {
+    action.yaw = NORTH * easeIn(phase, 14.95, 17.15)
+      - EAST * (easeIn(phase, 8.43, 7.08) + easeIn(phase, 5.46, 4.26));
+    action.blocked = false;
+  }
   const gate = Math.min(easeIn(u, 16.85, 18.25), easeIn(u, rejected ? 41 : 32.7, rejected ? 39 : 31.3));
   const down = rejected ? 0 : easeIn(u, 34, 47);
   const up = easeIn(u, 48, 58);
@@ -83,5 +90,6 @@ export function unloading(index: number, t: number) {
   const scale = weighing * easeIn(u, 34, 31);
   const surface = phase < 12 ? atTail(load, t).y : BAY.floor - 0.012 * scale;
   const damage = split ? easeIn(u, 24.9, 25.5) * easeIn(u, 28.7, 28.15) : 0;
-  return { action, u, phase, gate, surface, rejected, returning, split, damage, scale, down, up };
+  const brokenSeal = manifest(index, 'basket').rejected;
+  return { action, u, phase, gate, surface, rejected, returning, split, damage, scale, down, up, brokenSeal };
 }

@@ -41,6 +41,24 @@ test('load grips, stops for the barrier and comes down before the men let go', (
   }
 });
 
+test('the bearer turns after clearing the gate and walks forwards with refused oil', () => {
+  const at = (phase: number) => unloading(8, startOf('basket') + 55.35 - phase).action;
+  let last = at(25), steps = 0;
+  for (let i = 1; i <= 25 * 60; i++) {
+    const phase = 25 - i / 60;
+    const a = at(phase);
+    assert.ok(Math.abs(a.yaw - last.yaw) * 60 < 2.3);
+    if (phase < 14.95 && phase > 4.5) {
+      const forward = Math.sin(a.yaw) * (a.x - last.x) + Math.cos(a.yaw) * (a.z - last.z);
+      assert.ok(forward >= -1e-6);
+      if (forward > 0.01) steps++;
+    }
+    last = a;
+  }
+  assert.ok(steps > 300);
+  assert.equal(Math.cos(last.yaw), -1);
+});
+
 test('a visitor in the doorway delays the load, then the men take up the same stride', () => {
   for (const hz of [24, 30, 60]) {
     const queue = new BayQueue();

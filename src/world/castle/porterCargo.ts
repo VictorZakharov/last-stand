@@ -22,7 +22,7 @@ export interface Grips { L: Node; R: Node }
 export interface Freight {
   root: Node;
   handles: Grips[];
-  rejected: Node;
+  seal?: (broken: boolean) => void;
   roll?: Node;
   seam?: Node;
 }
@@ -77,7 +77,7 @@ function chest(root: Node, parts: Node, mats: CastleMats): Grips[] {
   });
 }
 
-function basket(parts: Node, mats: CastleMats): void {
+function basket(root: Node, parts: Node, mats: CastleMats) {
   // Willow stakes under a woven rim and four stoppered bottles bedded in straw.
   const side: [number, number][] = [[0, 0], [0.125, 0]];
   for (let i = 0; i < 9; i++) side.push([0.128 + i * 0.003 + (i % 2) * 0.004, 0.008 + i * 0.015]);
@@ -91,18 +91,41 @@ function basket(parts: Node, mats: CastleMats): void {
     fine(pole(stake, V(0, 0.004, 0.126), V(0, 0.132, 0.154), 0.0046, mats.withy, 5));
   }
   drum(frame, 0.146, 0.122, 0.085, 0, 0.025, 0, mats.withy);
+  // The damage travels with the jar, even on the approach. Only the clerk's
+  // ledger changes at inspection. No new tag appears on an untouched vessel.
+  const whole = framed(root, 0.053, 0.024, 0.05);
+  const cracked = framed(root, 0.053, 0.024, 0.05);
+  whole.name = 'wax seal';
+  cracked.name = 'broken wax seal';
+  cracked.visible = false;
   for (const x of sides) for (const z of sides) {
     const jar = framed(parts, x * 0.053, 0.024, z * 0.05);
     vessel(jar, [[0, 0], [0.036, 0], [0.048, 0.048], [0.047, 0.114], [0.042, 0.128],
       [0.019, 0.154], [0.02, 0.17], [0.026, 0.177], [0.018, 0.18], [0, 0.171]],
     0, 0, 0, x * z > 0 ? mats.glazed : mats.clay, 12);
     drum(jar, 0.016, 0.014, 0.02, 0, 0.17, 0, mats.timber, 8);
-    fine(add(jar, shapes.torus(0.02, 0.004, 5, 10).rotateX(Math.PI / 2), mats.madder, 0, 0.164));
+    const wax = x === 1 && z === 1 ? whole : jar;
+    fine(add(wax, shapes.torus(0.021, 0.004, 5, 12).rotateX(Math.PI / 2), mats.madder, 0, 0.164));
+    drum(wax, 0.02, 0.019, 0.008, 0, 0.189, 0, mats.red, 10);
+    for (const s of sides) {
+      bent(wax, [V(0, 0.193, s * 0.012), V(0, 0.182, s * 0.026), V(0, 0.164, s * 0.021)], 0.003, mats.red);
+    }
   }
+  fine(add(cracked, shapes.torus(0.021, 0.004, 5, 12, TAU * 0.71).rotateX(Math.PI / 2),
+    mats.madder, 0, 0.164));
+  bent(cracked, [V(0, 0.164, -0.021), V(0, 0.183, -0.026), V(0, 0.192, -0.008)], 0.003, mats.red);
+  bent(cracked, [V(-0.02, 0.164, 0), V(-0.024, 0.154, 0.019), V(-0.023, 0.137, 0.03)], 0.003, mats.red);
+  stud(cracked, -0.023, 0.138, 0.03, 0.009, mats.red);
+  mergeRoom(whole);
+  mergeRoom(cracked);
   for (const s of sides) for (const e of sides) {
     bent(parts, [V(s * 0.135, 0.114, e * 0.067), V(s * 0.157, 0.19, e * 0.06),
       V(s * 0.153, 0.338, 0.021)], 0.007, mats.withy);
   }
+  return (broken: boolean) => {
+    whole.visible = !broken;
+    cracked.visible = broken;
+  };
 }
 
 function sack(root: Node, parts: Node, mats: CastleMats): Node {
@@ -161,21 +184,13 @@ function cask(root: Node, parts: Node, mats: CastleMats): Node {
   return axle;
 }
 
-function tally(root: Node, parts: Node, mats: CastleMats, load: Load): Node {
-  // A pinned wooden tally, scored with a red cross on refusal.
+function tally(parts: Node, mats: CastleMats, load: Load): void {
   const [x, y, z] = { chest: [-0.125, 0.17, 0.21], sack: [-0.067, 0.112, 0.124],
     basket: [0, 0.083, 0.132], barrel: [0.146, 0.206, 0.012] }[load];
   const yaw = load === 'sack' ? -0.52 : load === 'barrel' ? Math.PI / 2 : 0;
   const tag = framed(parts, x, y, z, yaw);
   board(tag, 0.064, 0.078, 0.009, 0, -0.039, 0, mats.lime, { ease: 0.003 });
   stud(tag, 0, 0.028, 0.005, 0.004, mats.iron);
-  const mark = framed(root, x, y, z, yaw);
-  mark.name = 'refused ' + load;
-  for (const s of sides) {
-    board(mark, 0.008, 0.058, 0.003, 0, -0.034, 0.006 + 0.0015 * s, mats.red).rotation.z = s * 0.8;
-  }
-  mark.visible = false;
-  return mark;
 }
 
 /** The bottom centre stays at the origin across handover, set-down and storage. */
@@ -184,19 +199,20 @@ export function freight(parent: Node, mats: CastleMats, load: Load): Freight {
   root.name = 'provision ' + load;
   const parts = framed(root, 0, 0, 0);
   let roll: Node | undefined, seam: Node | undefined;
+  let seal: Freight['seal'];
   let handles: Grips[];
   if (load === 'chest') handles = chest(root, parts, mats);
   else {
     if (load === 'sack') seam = sack(root, parts, mats);
     if (load === 'barrel') roll = cask(root, parts, mats);
-    if (load === 'basket') basket(parts, mats);
+    if (load === 'basket') seal = basket(root, parts, mats);
     const [span, height] = { basket: [0.164, 0.338], sack: [0.141, 0.388], barrel: [0.156, 0.43] }[load];
     handles = [handle(framed(root, 0, height, 0), framed(parts, 0, height, 0), mats, span, 0.041)];
   }
-  const rejected = tally(root, parts, mats, load);
+  tally(parts, mats, load);
   mergeRoom(parts);
   keepApart(root);
-  return { root, handles, rejected, roll, seam };
+  return { root, handles, roll, seam, seal };
 }
 
 /** A thin spill from the tear. The caller supplies the height of the catch bowl
