@@ -135,6 +135,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   which foot leads on the landing. A guard once kept a boot 25 cm up until the player moved.
   Use `halt1` through `halt7` for other stones. Check the single worst skid as well as the share
   of affected frames. A 36 mm slide on the top landing lasted one frame in 4,400 at 24 Hz.
+  `Tread contact` samples both corners at each station on the welt and the bottom of the spear.
+  A planted ankle alone does not clear the next riser when the foot turns.
   Downstairs, `westcloth` shows the wiping stroke. Cast from both fingertips to the moving fabric and
   measure the whole trip from the sleeve and back. A 77 mm jump per frame passed the tabletop test
   alone. The cloth contacts the planks between CLOTH_DOWN and 1 - CLOTH_DOWN. The plate has its own timing.

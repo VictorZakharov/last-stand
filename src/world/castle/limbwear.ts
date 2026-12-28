@@ -191,7 +191,7 @@ const BOOT = [[-0.079, 0.012, 0.03], [-0.072, 0.032, 0.05], [-0.05, 0.042, 0.075
   [0.145, 0.047, 0.041], [0.172, 0.034, 0.034], [0.186, 0.012, 0.022]] as const;
 
 /** Both boots have this profile, including on figures dressed in the worker. */
-export const CASTLE_BOOT = { sole: 0.034, heel: -BOOT[0][0], toe: BOOT[BOOT.length - 1][0] };
+export const CASTLE_BOOT = { sole: 0.034, heel: -BOOT[0][0], toe: BOOT[BOOT.length - 1][0], profile: BOOT };
 
 /** Its sole and its heel, a welt's width outside it. */
 function sole(): Geometry {

@@ -11,6 +11,7 @@ import { G } from '../../src/state';
 import { Company } from '../../src/world/castle/company';
 import type { Body } from '../../src/world/castle/folk';
 import { EDGING } from '../../src/world/castle/gardenTerrace';
+import { CASTLE_BOOT } from '../../src/world/castle/limbwear';
 import { castleMats } from '../../src/world/castle/mats';
 import { FORGE } from '../../src/world/castle/smithy';
 import { castleTalk } from '../../src/world/castle/talking';
@@ -478,7 +479,9 @@ export async function workshop(names: string[]) {
   const guards = group.children.filter(n => n.name === 'castle guard');
   if (watch && guards.length !== 3) throw Error('Expected the yard sentries');
   const routes = guards.map(n => ({ node: n, movement: transitions(n), start: n.position.clone(),
-    planted: [false, false] }));
+    spear: n.getObjectByName('spear shaft')!, planted: [false, false] }));
+  const stone = new Vec3();
+  let contacts = 0, clearance = Infinity, buttAt = '', welt = Infinity, lowAt = '', above = 0;
   let stop = 0, waits = 0, raised = 0, samples = 0;
   const atBoot = new Vec3(), waiting = new Vec3();
   const seen = new Set<Node>();
@@ -502,6 +505,33 @@ export async function workshop(names: string[]) {
       guard.movement.sample(G.time);
       const { j, gait } = guard.node.userData.motionRig as Body;
       const { position } = guard.node;
+      if (Math.abs(position.x) < FRONT.half && position.z > FRONT.edge - 0.55 && position.z < FRONT_FOOT + 0.62) {
+        // A boot at an angle can have one corner in the next riser even when its centre clears.
+        contacts++;
+        for (const side of [-1, 1]) {
+          guard.spear.localToWorld(stone.set(0, 0, side * 0.019));
+          const gap = stone.y - groundAt(stone.x, stone.z);
+          if (gap < clearance) {
+            clearance = gap;
+            buttAt = G.time.toFixed(3) + ' at z ' + stone.z.toFixed(4);
+          }
+        }
+        let foot = Infinity;
+        for (const ankle of [j.ankleL, j.ankleR]) {
+          ankle.updateWorldMatrix(true, false);
+          for (const [z, w] of CASTLE_BOOT.profile) for (const side of [-1, 1]) {
+            stone.set(side * (w + 0.004) * 0.97, -CASTLE_BOOT.sole, 0.055 + (z - 0.055) * 0.97);
+            stone.applyMatrix4(ankle.matrixWorld);
+            const gap = stone.y - groundAt(stone.x, stone.z);
+            if (gap < welt) {
+              welt = gap;
+              lowAt = G.time.toFixed(3) + ' at z ' + stone.z.toFixed(4) + ' boot ' + z;
+            }
+            foot = Math.min(foot, gap);
+          }
+        }
+        above = Math.max(above, foot);
+      }
       if (halt && !seen.has(guard.node) && !stop &&
         Math.abs(position.z - stopZ) < 0.016 && Math.abs(position.x) < FRONT.half) {
         seen.add(guard.node);
@@ -554,6 +584,9 @@ export async function workshop(names: string[]) {
   pot?.report(measured, faults);
   water?.report(measured, faults);
   if (watch) {
+    measured.push('Tread contact ' + contacts + ', spear ' + clearance.toFixed(4) + ' at ' + buttAt
+      + ', welt ' + welt.toFixed(4) + ' at ' + lowAt + ', air ' + above.toFixed(4));
+    if (!contacts || clearance < -0.002 || welt < -0.006 || above > 0.015) faults.push('Missed stair surface');
     for (const guard of routes) guard.movement.report(measured, faults);
     if (routes.filter(g => g.start.distanceTo(g.node.position) > 12).length !== 2) faults.push(
       'Missed change of watch');
