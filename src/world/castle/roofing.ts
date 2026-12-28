@@ -44,16 +44,21 @@ function slateAt(laid: Laid, [a, b, c, d]: readonly [Vec3, Vec3, Vec3, Vec3], up
   edge(a, d, across.negate(), [thick, drop]);
 }
 
+/** A share of a roof's slates, where it's laid in two: which (its courses counted down from the ridge), and whether what's under
+ *  them all goes with it. */
+export interface Share { which: (row: number, k: number, rows: number, count: number) => boolean; under: boolean }
+
 /** Slates over a roof `wide` by `long`, each a little out of true, every other course half a slate along. */
-export function slates(node: Node, mats: CastleMats, wide: number, long: number, seed = 5, slate = SLATE): Mesh {
-  const laid = new Laid();
+export function slates(node: Node, mats: CastleMats, wide: number, long: number, seed = 5, slate = SLATE,
+  share?: Share): Mesh {
+  const [laid, aside] = [new Laid(), new Laid()];
   const rng = mulberry(seed);
   const rows = Math.round(long / slate.shows), count = Math.round(wide / slate.wide);
   const [shows, broad] = [long / rows, wide / count];
   const up = V(0, 1, 0);
   // (slate under them all: through their joints the boards showed as bright chips)
   const under = [[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([side, down]) => laid.corner(V(side * (wide / 2 - 0.02), 0.013, down * (long - 0.02)), up, 0.6 + side * 0.01, 0.75 + down * 0.01));
-  laid.quad(under[0], under[1], under[2], under[3], up);
+  if (!share || share.under) laid.quad(under[0], under[1], under[2], under[3], up);
   for (let row = 0; row < rows; row++) {
     for (let k = row % 2 ? -1 : 0; k < count; k++) {
       // (each course's ends a little in from the last's: where they lap, their edges were one plane)
@@ -63,7 +68,8 @@ export function slates(node: Node, mats: CastleMats, wide: number, long: number,
       if (right - left < 0.05) continue;
       const [head, tail] = [row * shows - 0.02, (row + 1) * shows + 0.035 + (rng() - 0.5) * 0.024];
       const lift = 0.05 + rng() * 0.008;
-      slateAt(laid, [V(left, 0.018, head), V(right, 0.018, head), V(right, lift, tail), V(left, lift, tail)], up, rng, lift - 0.022);
+      // (one left out is laid aside, so every other lies as it did)
+      slateAt(!share || share.which(row, k, rows, count) ? laid : aside, [V(left, 0.018, head), V(right, 0.018, head), V(right, lift, tail), V(left, lift, tail)], up, rng, lift - 0.022);
     }
   }
   return add(node, laid.geometry(), mats.slate);

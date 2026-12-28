@@ -3,7 +3,7 @@
 // on its stand; and her bath, the water carried up every seventh day all the same.
 // (The frame is highWatch.ts'.)
 import { HIGH_CEILING, HIGH_ROOMS } from '../../data/castleHigh';
-import { Color, Vec3, type LitMaterial, type Node } from '../../engine/api/index.ts';
+import { Vec3, type Node } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { TAU } from '../../util';
 import { brazier } from './armouryPieces';
@@ -13,7 +13,6 @@ import { greatBed, letters, washing, windowSeat } from './chamberPieces';
 import { boots, cloakPegs, hat } from './clothing';
 import { bathCanopy, dressingBench, longGlass } from './comforts';
 import { arras } from './curtains';
-import { foldShade, inFolds, shadedIn } from './drapery';
 import { chair, chest, press, roundTable, settle, stool, table } from './furniture';
 import { tapestry } from './hangings';
 import { breast, fireplace } from './keepFire';
@@ -28,6 +27,7 @@ import { rug } from './rugs';
 import { rushMat } from './rushMat';
 import { bucket, coopered } from './stores';
 import { paradeHarness } from './suits';
+import { gown } from './gowns';
 import { cloakRail, dressingTable } from './wardrobe';
 import { basket, candelabrum, casket, chamberstick, CUP, FLASK, jug, vessel } from './wares';
 import { foldedUp, HUNG_LINEN, overARail } from './woollens';
@@ -82,40 +82,6 @@ export function bedchamber(yard: Yard, shell: FloorShell): void {
   stood(yard, 'candelabrum', 13.95, north + 0.55, 0.5, candelabrum, { one: true });
 }
 
-/** A gown on its own stand: a turned post, a yoke for the shoulders, a full skirt to the floor, a girdle. */
-function gown(node: Node, mats: CastleMats, cloth: LitMaterial, trimmed: LitMaterial): void {
-  vessel(node, [[0, 0], [0.2, 0], [0.205, 0.03], [0.09, 0.06], [0.035, 0.1], [0, 0.1]], 0, 0, 0, mats.timber, 16);
-  pole(node, V(0, 0.08, 0), V(0, 1.52, 0), 0.022, mats.timber, 8);
-  turned(node, 'finial', 0.045, 0.16, 0, 1.5, 0, mats.gold, 10);
-  const line: [number, number][] = [[0.37, 0.1], [0.345, 0.3], [0.29, 0.6], [0.215, 0.86], [0.145, 1.02], [0.15, 1.1], [0.175, 1.24], [0.18, 1.33], [0.13, 1.41], [0.06, 1.45]];
-  const skirt = shapes.lathe(line.map(([r, y]) => ({ x: r, y })) as never, 66);
-  const { position } = skirt.attributes;
-  for (let k = 0; k < position.count; k++) {
-    const [x, y, z] = [position.getX(k), position.getY(k), position.getZ(k)];
-    const angle = Math.atan2(z, x);
-    // (gathered at the waist, its folds opening to the hem; flat front to back over the shoulders)
-    const fold = 1 + 0.085 * Math.max(0, 1 - y / 1.0) * Math.cos(angle * 11 + Math.sin(angle * 3));
-    const flat = y > 1.02 ? 0.68 : 0.68 + 0.26 * (1 - y / 1.02);
-    position.setXYZ(k, x * fold, y, z * fold * flat);
-  }
-  skirt.computeVertexNormals();
-  const { material, dye = new Color(0xffffff) } = inFolds(mats, cloth);
-  skirt.setAttribute('color', shadedIn(dye, Array.from({ length: position.count }, (_, k) => {
-    const [x, y, z] = [position.getX(k), position.getY(k), position.getZ(k)];
-    const angle = Math.atan2(z, x);
-    return y > 1.02 ? 0.94 : foldShade(Math.cos(angle * 11 + Math.sin(angle * 3)), Math.min(1, (1.02 - y) * 1.6));
-  })));
-  add(node, skirt, material);
-  const girdle = fine(add(node, shapes.torus(0.15, 0.014, 6, 30).rotateX(Math.PI / 2), trimmed, 0, 1.03, 0));
-  girdle.scale.z = 0.72;
-  for (const side of [-1, 1]) {
-    const sleeve = framed(node, side * 0.17, 1.3, 0);
-    sleeve.rotation.z = side * 0.2;
-    add(sleeve, shapes.cylinder(0.055, 0.115, 0.6, 14, 1, true), cloth, side * 0.03, -0.29, 0).scale.z = 0.66;
-    fine(add(sleeve, shapes.torus(0.115, 0.011, 5, 18).rotateX(Math.PI / 2), trimmed, side * 0.03, -0.585, 0)).scale.z = 0.66;
-  }
-}
-
 /** Her wardrobe. */
 export function wardrobeRoom(yard: Yard, shell: FloorShell): void {
   const { mats } = yard;
@@ -129,8 +95,8 @@ export function wardrobeRoom(yard: Yard, shell: FloorShell): void {
   passed(yard, 'the long carpet', 2.85, 8.2, 0, (node) => rug(node, mats, 0, 0, 4.6, 2.3, 'indigo'));
   // --- her parade harness and what she wore to the hall, on their stands ---
   stood(yard, 'her parade harness', east - 0.62, 5.35, WEST + 0.25, (node) => paradeHarness(node, mats), { one: true });
-  stood(yard, 'the blue gown', west + 0.62, 5.0, EAST, (node) => gown(node, mats, mats.velvet, mats.gold), { one: true });
-  stood(yard, 'the red gown', west + 0.62, 6.15, EAST - 0.2, (node) => gown(node, mats, mats.crimson, mats.gold), { one: true });
+  stood(yard, 'the blue gown', west + 0.62, 5.0, EAST, (node) => gown(node, mats, mats.velvet, 5), { one: true });
+  stood(yard, 'the red gown', west + 0.62, 6.15, EAST - 0.2, (node) => gown(node, mats, mats.crimson, 9), { one: true });
   // --- the table her clothes are kept at: a cloak across it, thread and shears, her hats over it ---
   stood(yard, 'the mending table', 2.9, south - 0.52, NORTH, (node) => {
     table(node, mats, 2.1, 0.78, 0.8);
@@ -143,7 +109,7 @@ export function wardrobeRoom(yard: Yard, shell: FloorShell): void {
     }
     chamberstick(node, mats, 0.88, 0.8, -0.2, 0.13);
   });
-  // --- in the middle of it all: her long glass, a bench before it ---
+  // --- in the middle of it all: her long glass, a bench before it (what's seen in it is herGlass.ts': move both) ---
   stood(yard, 'her long glass', 4.35, 8.75, WEST + 0.35, (node) => longGlass(node, mats), { one: true });
   stood(yard, 'her dressing bench', 2.35, 8.1, EAST, (node) => dressingBench(node, mats, 1.25, mats.crimson));
   passed(yard, "the mender's stool", 2.75, south - 1.3, 0, (node) => stool(node, mats, 0, 0));

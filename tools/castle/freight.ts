@@ -11,7 +11,7 @@ import { freight, LIP, TUB } from '../../src/world/castle/freight';
 import { CART } from '../../src/world/castle/freightCart';
 import { DELIVERY } from '../../src/world/castle/freightRoute';
 import { grille } from '../../src/world/castle/gate';
-import { landHigh } from '../../src/world/castle/land';
+import { landHigh } from '../../src/world/castle/pass/lie';
 import { castleMats } from '../../src/world/castle/mats';
 import { wardRelief } from '../../src/world/castle/wardFloors';
 import { groundHeight, setRelief } from '../../src/world/ground';

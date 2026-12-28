@@ -46,7 +46,7 @@ export function mirror(node: Node, mats: CastleMats, shape: Geometry, x: number,
   fine(add(node, shape, mats.glass, x, y, z)).name = 'looking glass';
 }
 
-/** A glass as tall as she is, hung between two turned posts so it tips, its face to +z. */
+/** A glass as tall as she is, hung between two turned posts so it tips, its face to +z, her wardrobe seen in it. */
 export function longGlass(node: Node, mats: CastleMats): void {
   const [half, high] = [0.4, 1.5];
   for (const side of [-1, 1]) {
@@ -64,7 +64,7 @@ export function longGlass(node: Node, mats: CastleMats): void {
   for (const side of [-1, 1]) board(glass, 0.05, high - 0.02, 0.04, side * (wide / 2 - 0.025), low, 0, mats.timber, { ease: 0.012 });
   for (const y of [low, low + high - 0.07]) board(glass, wide - 0.1, 0.05, 0.036, 0, y, 0, mats.timber, { ease: 0.01 });
   board(glass, wide - 0.08, high - 0.1, 0.012, 0, low + 0.03, -0.006, mats.planks, { ease: 0 });
-  mirror(glass, mats, shapes.plane(wide - 0.1, high - 0.12, 18, 40), 0, low + 0.04 + (high - 0.12) / 2, 0.0075);
+  fine(add(glass, shapes.plane(wide - 0.1, high - 0.12), mats.herGlass, 0, low + 0.04 + (high - 0.12) / 2, 0.0075)).name = 'looking glass';
   crest(glass, wide - 0.04, 0.12, 0.03, 0, low + high - 0.02, 0, mats.timber);
 }
 

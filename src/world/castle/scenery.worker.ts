@@ -25,7 +25,7 @@ import { mews } from './mews';
 import { training } from './sand';
 import { smithy } from './smithy';
 import { stable } from './stable';
-import { woods } from './woods';
+import { farWoods } from './pass/farWoods';
 import { wardStone } from './wardStone';
 
 // Only geometry crosses. Use a stable token for each material, including lazy getters.
@@ -80,7 +80,8 @@ function build(part: Part): Pieces {
     },
   });
   const raising: Raising = { group, mats, cuts: [], solids: [], perches: [] };
-  const yard: Yard = { group, mats, obstacles: [], updaters: [], floorAt: groundAt };
+  // (the garden is lifted onto the court whole: told the ward's heights too, its pavilion and statues stood in the air)
+  const yard: Yard = { group, mats, obstacles: [], updaters: [], floorAt: part === 'garden' ? undefined : groundAt };
   const stretches: Pieces['stretches'] = [];
   let keep: Node | undefined;
   let stairs: Pieces['stairs'];
@@ -114,7 +115,7 @@ function build(part: Part): Pieces {
     for (const _ of kitchenStores(yard)) { /* static stores and oven */ }
     mews(yard);
   } else if (part === 'woods') {
-    for (const _ of woods(yard, mats as CastleMats & GreenMats)) { /* no flowers or moving parts */ }
+    for (const _ of farWoods(yard.group, mats as CastleMats)) { /* cards alone, painted on the page */ }
   } else if (part === 'market') {
     for (const make of [wagon, provisions, orders, dyer, bowyer]) make(yard);
     for (const _ of supplies(yard)) { /* keep collision order */ }

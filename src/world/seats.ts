@@ -3,7 +3,7 @@
 // prop is no seat.
 import { Hit, Ray, Raycaster, Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
-import { standsAloft } from './ground';
+import { aloftAt, standsAloft } from './ground';
 import {
   chairSeat, fireSeat, lengthSeat, nearOf, SEAT, seatTopAt, stoneSeat, stoolSeat, type Relaxed, type Seat, type SeatSpot,
   SLEEPER_FOOT,
@@ -80,7 +80,7 @@ export function seatTaken(spot: SeatSpot, me: object): boolean {
   return G.players.some((p) => {
     // (not one in another house or the village: `away`)
     if (p === me || p.local || p.away) return false;
-    if (G.arena.room === 'castleKeep' && spot.seat.floor !== undefined && (spot.seat.floor > 0) !== !!p.remote.upper) return false;
+    if (G.arena.room === 'castleKeep' && spot.seat.floor !== undefined && aloftAt(spot.seat.floor) !== !!p.remote.upper) return false;
     // (a chess chair he's drawing out, stood 0.7 m beside it)
     if (p.chair.at === spot.seat) return true;
     const sat = p.remote.sit;
@@ -96,9 +96,10 @@ export function seatTaken(spot: SeatSpot, me: object): boolean {
   });
 }
 
-/** Whether the seat's prop still stands. */
+/** Whether the seat's prop still stands, and on the floor he's on (Highwarden's garden is 1.2 m up and no upper floor: taken
+ *  for one, its benches were never offered him). */
 export function seatStands(s: Seat): boolean {
-  return (s.floor === undefined || (s.floor > 0) === standsAloft()) && !s.circles.some((o) => o.prop?.broken);
+  return (s.floor === undefined || aloftAt(s.floor) === standsAloft()) && !s.circles.some((o) => o.prop?.broken);
 }
 
 /** how far a room's wall may put him off where he'd stand to sit and he's there still (m) */

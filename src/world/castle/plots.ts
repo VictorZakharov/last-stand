@@ -1,7 +1,7 @@
 // Highwarden's ground asked about, a blade of grass at a time (some 100,000 times as the place opens): whether a spot is
 // inside an outline and how far in, and whether something stands on it. Every outline's sides and every circle are kept as
 // plain numbers: asked of the lists themselves they were 3 s of the ward's opening.
-import type { Obstacle } from '../../types';
+import type { Obstacle } from '../../types.ts';
 
 /** a line over the ground, its spots in turn; shut, its last spot leads to its first */
 export type Line = readonly (readonly [number, number])[];

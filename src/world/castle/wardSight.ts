@@ -18,7 +18,7 @@ import { fallOf, withShadow, type ShadowFall } from '../shadowFall';
 import { leftOut } from './leftOut';
 
 /** how high the walls hide what's past them, under the gaps of their battlements (m) */
-const TOP = WALLS.walk + 0.4;
+export const TOP = WALLS.walk + 0.4;
 /** how far east their outer face reaches at the most (m) */
 const EASTERN = Math.max(...RING.map(([x]) => x)) + WALLS.thick / 2 + 0.3;
 /** how near a wall's faces the eye may be before all is drawn (m) */
@@ -38,7 +38,8 @@ const waysThrough = (inGarden: boolean): Opening & { windows: Opening[] } => ({
   sill: new Vec3(POSTERN_AT.x, 0, POSTERN_AT.z).addScaledVector(OUT, inGarden ? POSTERN.deep : -POSTERN.deep), out: OUT,
   half: POSTERN.way + EASED, high: COURT + POSTERN.spring + POSTERN.way + EASED, windows: [GATE],
 });
-const FROM_WARD = waysThrough(false), FROM_GARDEN = waysThrough(true);
+export const FROM_WARD = waysThrough(false);
+const FROM_GARDEN = waysThrough(true);
 
 /** Something that may be left out: its box in the world, read anew each frame where it moves (`reach` round its root), and
  *  what it's made of, asked about in turn where it isn't hidden whole. */

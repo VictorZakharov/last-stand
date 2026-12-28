@@ -73,6 +73,28 @@ export function fromWalls(x: number, z: number): number {
   return nearest - WALLS.thick / 2;
 }
 
+/** A stretch of ground: its least and greatest corner. */
+export interface Ground { min: { x: number; z: number }; max: { x: number; z: number } }
+
+/** How many times as far from `eye` the ground in `box` is as the walls' outer faces are where the ways there leave them (over
+ *  1 outside them): no spot of it less than `least`, none more than `most`. The eye may be out past a wall itself (the camera
+ *  behind him on its walk): both Infinity where some way never comes in. */
+export function beyondRing(eye: { x: number; z: number }, { min, max }: Ground): { least: number; most: number } {
+  const [x, z, wide, deep] = [(min.x + max.x) / 2, (min.z + max.z) / 2, (max.x - min.x) / 2, (max.z - min.z) / 2];
+  let [least, most, comesIn] = [0, 0, Infinity];
+  for (let nth = 0; nth < RUNS.length; nth++) {
+    const here = offset(nth, eye.x, eye.z) + WALLS.thick / 2, there = offset(nth, x, z) + WALLS.thick / 2;
+    const reach = Math.abs(RUNS[nth].dz) * wide + Math.abs(RUNS[nth].dx) * deep;
+    if (here > 0) {
+      least = Math.max(least, 1 - (there + reach) / here);
+      most = Math.max(most, 1 - (there - reach) / here);
+    } else if (there - reach <= 0) return NEVER_IN;
+    else comesIn = Math.min(comesIn, 1 - (there - reach) / here);
+  }
+  return most < comesIn ? { least, most } : NEVER_IN;
+}
+const NEVER_IN = { least: Infinity, most: Infinity };
+
 /** The perpendicular component alone, without allocating a pair for every wall at each sample. */
 function offset(nth: number, x: number, z: number): number {
   const { dx, dz } = RUNS[nth];

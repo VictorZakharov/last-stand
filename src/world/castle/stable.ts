@@ -17,6 +17,7 @@ import { bridle, saddle } from './saddlery';
 import { Signs } from './signs';
 import { cartWheel, shoe } from './smithy';
 import { bucket } from './stores';
+import { strawBed } from './strawBed';
 import { TEXEL } from './wallwork';
 import { bent, vessel } from './wares';
 
@@ -178,7 +179,7 @@ function partition(node: Node, mats: CastleMats, x: number, deep: number): void 
 
 /** A stall's inside from its middle at x: its straw, its manger with the hay over it, a ring and a pail. */
 function stallWithin(node: Node, mats: CastleMats, x: number, deep: number, k: number): void {
-  heap(node, mats, STALL_WIDE - 0.3, deep - 0.7, 0.2, x, 0, deep / 2 - 0.1, 300 + k);
+  strawBed(node, mats, x, deep, 300 + k);
   const rack = framed(node, x - 0.78, 0, 0);
   // (the manger: a trough of boards on four legs, those by the wall going up to bear the rack)
   for (const [z, lean] of [[0.12, 0], [0.5, 0.22]] as const) {

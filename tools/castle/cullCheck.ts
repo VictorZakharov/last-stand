@@ -1,7 +1,9 @@
 // `npm run castle -- culls`: the ward's frames with what its walls hide left out, or the keep's with what no doorway
 // shows, held to the same frames drawn whole.
 import { UPPER } from '../../src/data/castleKeep';
-import { COURT, fromWalls, groundAt, POSTERN_AT, within } from '../../src/data/castlePlan';
+import {
+  byWall, COURT, fromWalls, groundAt, POSTERN_AT, STRETCHES, WALLS, within,
+} from '../../src/data/castlePlan';
 import { RUST } from '../../src/engine';
 import { ROOF_LEVELS, upperAt } from '../../src/data/castleRoof';
 import { leftOut } from '../../src/world/castle/leftOut';
@@ -59,7 +61,7 @@ export async function cullCheck(names: string[], place: PlaceId, { look, viewOf,
     whole += all.triangles;
     if (names.length) {
       const triangles = `${cut.triangles} of ${all.triangles} triangles`;
-      measured.push(`${name}: ${cut.draws} of ${all.draws} draws, ${triangles}`);
+      measured.push(`${name}: ${cut.draws} of ${all.draws} draws, ${triangles}, without ${out}`);
     }
     if (wrong <= CULL_PIXELS) continue;
     faults.push(`${wrong} pixels differ from ${name}, without ${out}`);
@@ -100,6 +102,8 @@ export function framesApart(one: Uint8ClampedArray, other: Uint8ClampedArray, mo
 
 /** how near a wall of the keep they stand (m) */
 const OFF_WALLS = 0.6;
+/** how far behind him the camera hangs on the walls' walk (m) */
+const BEHIND = 2.4;
 /** where they stand, clear of the stone under the stair (m) */
 const STANDS = {
   x: [-14.6, -12.4, -10, -7.9, -3, 0, 3, 7.9, 10, 12.4, 14.6],
@@ -143,7 +147,25 @@ function wardStands(): { name: string; view: View }[] {
       }
     }
   }
-  return [...stands, ...roofStands()];
+  return [...stands, ...walkStands(), ...roofStands()];
+}
+
+/** Stands on the walls' walk, one a stretch, each looking over the ward and out over the land, and over the ward
+ *  again from behind him, where the camera hangs out past the wall. */
+function walkStands(): { name: string; view: View }[] {
+  return STRETCHES.flatMap((long, nth) => [
+    { facing: 0, back: 0, says: 'in' },
+    { facing: Math.PI, back: 0, says: 'out' },
+    { facing: 0, back: BEHIND, says: 'in, from behind him' },
+  ].map(({ facing, back, says }) => {
+    const { x: atX, z: atZ, turn } = byWall(nth, long * 0.5, 0.2);
+    const way = turn + facing + 0.4 * ((nth % 3) - 1);
+    const [x, z] = [atX - Math.sin(turn) * back, atZ - Math.cos(turn) * back];
+    const eye = WALLS.walk + 1.9;
+    const to: View['to'] = [x + Math.sin(way) * 4, eye - 0.5, z + Math.cos(way) * 4];
+    const name = `the walk's stretch ${nth}, facing ${says}`;
+    return { name, view: { from: [x, eye, z], to, fov: 62, up: true } };
+  }));
 }
 
 /** Stands on the keep's roof, the eye behind him, each facing four ways: out over the walls, and along and across its

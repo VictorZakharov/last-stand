@@ -1,8 +1,8 @@
 // Highwarden's royal garden (world/castle/garden.ts builds it): a walled terrace east of the ring, reached from the Marshal's
 // own court by a barred way under a tower of the east wall (`POSTERN`, data/castlePlan.ts). The Marshal's mother laid it
 // out; Alder Quince has kept it since, with one rose planted for each season the Marshal's been away. In the ward's frame.
-import type { CastleFolk, WardSpot } from './castle';
-import { POSTERN_AT, WALLS } from './castlePlan';
+import type { CastleFolk, WardSpot } from './castle.ts';
+import { POSTERN_AT, WALLS } from './castlePlan.ts';
 
 /** the garden's middle, the fountain's: the way to it from the postern runs straight */
 const [MIDDLE_X, MIDDLE_Z] = [47.6, -19.8];
@@ -41,6 +41,8 @@ const EDGE = {
 export const hedgeLine = (each: number): WardSpot[] => smoothLine(EDGE.hedge, each);
 export const HEDGE_LINE = hedgeLine(5);
 export const RAIL_LINE = smoothLine(EDGE.rail, 2);
+/** the garden's whole outline, hedge and balustrade, in the ward's own metres: the rail alone is half of it */
+export const GARDEN_LINE: readonly WardSpot[] = [...HEDGE_LINE, ...RAIL_LINE.slice(1)].map(([east, south]) => byFountain(east, south));
 
 /** the ring walk's inner and outer edge, round the beds (m from the fountain) */
 export const RING = { from: 10.9, to: 12.5 };

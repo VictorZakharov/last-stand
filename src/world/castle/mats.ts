@@ -8,8 +8,11 @@ import {
 } from '../../core/textures';
 import { STALLS } from '../../data/castle';
 import { leadedGlass } from './glass';
+import { herGlass } from './herGlass';
 import { paintSigns } from './signs';
 import { Color, DoubleSide, LitMaterial, UnlitMaterial, type Material } from '../../engine/api/index.ts';
+import { highland, tarnWater } from './pass/highland';
+import { treeSheet } from './pass/treePictures';
 import { quietBoards, quietEarth, quietLime, stoneShading } from './mapsRedrawn';
 import { marbleMap } from './marble';
 import { PAPER_SHEET } from './papers';
@@ -66,6 +69,9 @@ const courses = (relief: number) => pbrMaterialMaps(castleStone('courses'), HALF
  *  it's pitted, and by a fire's light a column of it looked holed. */
 export function castleMats(inside = false) {
   let windows: LitMaterial | undefined;
+  let farwoods: LitMaterial | undefined;
+  let weathered: LitMaterial | undefined;
+  let mirror: LitMaterial | undefined;
   let hungOut: LitMaterial | undefined;
   let stallSigns: LitMaterial | undefined;
   // (close-grained cabinet wood: in the wood map's hard latewood lines every board was striped like corduroy)
@@ -115,15 +121,21 @@ export function castleMats(inside = false) {
     earth: new LitMaterial({ ...trodden, map: quietEarth(trodden.map), color: toned('soil', 0x7f6a4c) }),
     /** the ward's own earth, tinted by what happens on it, and what's dropped on it (`earthworks.ts`); standing water */
     ground: new LitMaterial({ ...trodden, map: quietEarth(trodden.map), color: toned('soil', 0x9a7f5a), vertexColors: true }),
-    ridges: new LitMaterial({ color: 0xffffff, vertexColors: true, roughness: 1 }),
     litter: new LitMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.95 }),
     puddle: new LitMaterial({ vertexColors: true, roughness: 0.3 }),
     /** the earth where it's wet */
     damp: new LitMaterial({ ...trodden, color: toned('soil', 0x67543a), roughness: 0.7 }),
     sand: new LitMaterial({ ...pbrMaterialMaps(soil(), 1, 0.35), map: surface('sand'), color: 0xd8c8a6, vertexColors: true }),
-    /** the land outside, in every green (`land.ts`) */
-    pasture: new LitMaterial({ ...pbrMaterialMaps(soil(), 1, 0.8), map: quietEarth(trodden.map), color: toned('soil', 0x74904a), vertexColors: true }),
-    lawn: new LitMaterial({ ...pbrMaterialMaps(soil(), 1, 0.7), color: toned('soil', 0x6b9140) }),
+    /** the pass's ground, painted by its look from what each corner tells it (`pass/sheet.ts`) */
+    get highland() { return highland(); },
+    /** the Marshal's long glass, her wardrobe seen in it */
+    get herGlass() { return mirror ??= herGlass(); },
+    get tarn() { return tarnWater(); },
+    /** oak that has stood out in the weather, silvered (its picture is red, so its colour isn't) */
+    get weathered() { return weathered ??= free(new LitMaterial({ ...oak, color: 0x727470 })); },
+    /** the woods up its mountains, a picture a tree (`pass/farWoods.ts`) */
+    get farwoods() { return farwoods ??= new LitMaterial({ map: treeSheet(), alphaTest: 0.4, vertexColors: true, roughness: 1 }); },
+    lawn: new LitMaterial({ ...pbrMaterialMaps(soil(), 1, 0.7), color: toned('soil', 0x4f7030) }),
     gravel: new LitMaterial({ ...pbrMaterialMaps(soil(), 1, 0.5), map: surface('gravel'), color: 0xd6c9ac, vertexColors: true }),
     /** great slabs: the towers' tops and the keep's floors, with boards in the rooms off its hall */
     flags: new LitMaterial({ ...pbrMaterialMaps(castleStone('slabs'), HALF_WIDE, 0.8), color: 0x8e8375 }),
@@ -155,6 +167,8 @@ export function castleMats(inside = false) {
     /** a ceiling's boards, as the floors' are: in the plank map's broad grain they read as corrugated iron */
     ceiling: new LitMaterial({ ...planked, map: quietBoards(planked.map), color: toned('floorboards', 0x6f5136), roughness: 1 }),
     bark: free(new LitMaterial({ ...pbrMaterialMaps(bark(), [1, 1], 1), color: new Color(1.9, 1.75, 1.6), roughness: 1 })),
+    /** a cherry's bark, paler and redder: a tree in flower's boughs in the dark one read as holes through its petals */
+    cherry: free(new LitMaterial({ ...pbrMaterialMaps(bark(), [1, 1], 0.8), color: new Color(3.9, 2.9, 2.5), roughness: 1 })),
     /** straw combed one way: a roof's, weathered, and what the horses eat and lie on */
     thatch: free(new LitMaterial({ map: surface('straw'), color: 0xffffff, vertexColors: true, roughness: 1, side: DoubleSide })),
     get hay() { return surfaceMat('straw'); },

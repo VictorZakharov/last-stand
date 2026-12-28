@@ -110,7 +110,7 @@ match that level of detail here"). What each rule below was learned from is a pi
   Start at most four portrait workers, spacing their first imports by 100 ms. Scenery, clothes and ground
   are starting too. Refill each slot as soon as a head finishes.
 - `arch.ts` (stood by `ward.ts`): the Wayfarer's Arch stands against the south wall, midway between two buttresses east of the
-  gate, never before the gate (from the owner: "portal blocking the gate is not logical"); the open gate shows the slide's rocks and the sky, or it's a black hole. Only
+  gate, never before the gate (from the owner: "portal blocking the gate is not logical"); the open gate shows the road and the valley, or it's a black hole. Only
   its timber casts, and its glass and plates are plain: it stands on the village's green too, whose frame has a budget (it
   costs the square 7 draws and 2,000 to 4,000 triangles).
 - `archLanding.ts`: the flags the arch stands on, square to its wall, with the path run up to their sill. On the bare earth, the
@@ -302,8 +302,6 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `highRooms.ts`, `highWatch.ts`, `marshalRooms.ts`, `highLibrary.ts`, `starRoom.ts`, `solarRoom.ts`: the second floor. A chair
   at a table is turned on its node, never on it (`chair(node, mats, 0, 0, 0)`), or he can't draw it out. A bed someone sleeps
   in is `kept`, and isn't offered him: the maids', the pages', the castellan's.
-- `hills.ts`, `land.ts`: what's seen over the walls and the balustrade, pictured from the garden's edge, the gate and the
-  roof. A ridge has edged spurs, its gullies dark in its vertices, and crowns lumped over its woods: smooth, it was dunes, then satin.
 - `ink.ts` cuts each letter into millimetre strokes on the seven facets of the right page. The same sequence drives the nib and the ink mesh’s draw range. Keep the ink out of the static merge. Lift between strokes, keep completed words through a conversation, and clear the range only once the moving sheet covers them. `papers.ts` reserves two blank lines on the working ledgers alone.
 - `greatStair.ts`, `innerCut.ts`, `innerWalls.ts`, `keep.ts`, `keepCut.ts`, `keepLamps.ts`, `keepOutside.ts`, `overhead.ts`,
   `roofFlags.ts`, `roomSight.ts`, `roseGlass.ts`, `rugPainting.ts`, `stairFade.ts`, `storey.ts`: the keep's shell, its stair
@@ -319,6 +317,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   reached the soup. The right hand comes back to the belt when the other reaches for salt.
 - `keys.ts`: Nell and Isolde pinch left, Joss right. Rotate about the pinch from hook to return.
   Inspect one item per stop, free arm down. `PalmTurn` eases wrist rolls across tasks.
+- `land.ts`, `pass/`: the ditch's bridge and what grows at the walls' feet. The land beyond, its roads, woods and mountains,
+  is [`pass/`](pass/AGENTS.md)'s.
 - `lighter.ts`: a hand is sculpted for a hero's own eyes, 12,500 triangles; the folk's are thinned to about a fifth, once,
   and shared (the ward went from 1,017,000 triangles to 728,000, the keep from 555,000 to 427,000).
 - `linen.ts` takes the hands to the turning hem in the linen passage. Leave the near edge hanging over the rim

@@ -28,7 +28,7 @@ import { FloorWall } from './floorWall';
 import { stoneAhead } from './ahead';
 import { archObstacles, buildArch } from './arch';
 import { forgeMet } from './forge';
-import { buildGarden } from './garden';
+import { buildGarden, type Garden } from './garden';
 import { greenMats } from './gardenMaps';
 import { castingSteps, CELL } from './kit';
 import { CutAway } from './cutaway';
@@ -51,6 +51,8 @@ import { decorAhead } from './wardPrep';
 import type { Scenery } from './scenery';
 import { AHEAD } from '../../engine/pipelinesAside';
 import { perfClock } from '../../core/perfClock';
+import { landLooks } from './pass/highland';
+import { cullPastWalls } from './pastWalls';
 import { cullAcross, gardenUploads } from './wardSight';
 import { furnishYard, LAMP, lightYard } from './yard';
 
@@ -70,6 +72,9 @@ const BOUND = Math.hypot(GARDEN.x1 + 3, GARDEN.z1 + 3);
 const SUN = { x: 14, z: -14, reach: 56 };
 /** how many of the ward's lamps' lights go with him to the garden, or up onto the keep's roof */
 const LIT_THERE = 4;
+/** the garden's small plants: how far before its gate they're begun and seen (m), and how long they take to come up (s); and
+ *  how far up from the court he is once he's climbing the walls (m) */
+const GROWN = { begun: 24, seen: 6, takes: 0.8, climbed: 0.5 };
 
 /** Highwarden built into `group`. */
 export function* buildCastle(group: Node, workers = false, floors?: Promise<Room['relief'] | null>, scenery?: Scenery): Generator<void | PromiseLike<unknown>, Room, undefined> {
@@ -92,6 +97,11 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
   if (workers) {
     markRoom('castle', 'materials ready');
     yield;
+    // (asked for as the land was hung, the door waited on them)
+    for (const look of landLooks()) {
+      RUST.bridge?.ahead.readyRigidMaterial(look());
+      yield;
+    }
   }
   reached(0.08);
   yield;
@@ -225,6 +235,7 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
   const ladder = new RoomLadder(group);
   const walls = new Set<Node>([...ward.cuts.map(({ node }) => node), sky.mesh]);
   const across = cullAcross(group, walls, () => !cutting.now().length);
+  cullPastWalls(group, () => !cutting.now().length);
 
   /** What the walls, the towers and the keep are seen through as: their pipelines asked for here, before any is. */
   function* ghosts(): Generator<void> {
@@ -255,10 +266,43 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
     yield* ladder.find(plants);
     yield* across.prepare();
     plants.visible = true;
+    // (come in whole before his eyes, every bed blinked: near the gate they come up out of the ground instead)
+    if ((G.player?.pos.x ?? -Infinity) > POSTERN_AT.x - GROWN.seen && viewMode() !== 'top') growing = { plants, share: 0 };
     markRoom('castle', 'garden planting ready');
   }
+  /** The open ground's plants the walls hide from the yard, sown in play: each uploaded unseen, all of them shown at once. */
+  function* finishLand({ wood, sow }: NonNullable<Garden['land']>): Generator<void> {
+    const known = new Set(wood.children), fresh: Node[] = [];
+    const take = (): void => {
+      for (const child of wood.children) if (!known.has(child)) {
+        known.add(child);
+        fresh.push(child);
+        child.visible = false;
+      }
+    };
+    for (const _ of sow) { take(); yield; }
+    take();
+    for (const patch of fresh) {
+      yield* castingSteps(patch);
+      AHEAD.prepare?.([patch as Mesh]);
+      yield;
+    }
+    yield* ladder.find(wood);
+    yield* across.prepare();
+    for (const patch of fresh) patch.visible = true;
+    markRoom('castle', 'land planting ready');
+  }
+  let growing: { plants: Node; share: number } | null = null;
+  const grow = (dt: number): void => {
+    if (!growing) return;
+    growing.share = Math.min(1, growing.share + dt / GROWN.takes);
+    const left = 1 - growing.share;
+    growing.plants.scale.y = Math.max(0.01, 1 - left * left * left);
+    growing.plants.updateMatrixWorld(true);
+    if (growing.share === 1) growing = null;
+  };
   let firstView = true;
-  let planting = garden.details && finishGarden(garden.details);
+  let planting = garden.details && finishGarden(garden.details), sowing = garden.land && finishLand(garden.land);
   if (planting) markRoom('castle', 'garden planting queued');
   yield;
 
@@ -340,21 +384,26 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
         wardWork.otherLife = perfClock.now() - living - wardWork.company;
       }
       lightGarden();
-      const nearGarden = G.player && G.player.pos.x > POSTERN_AT.x - 10;
+      const nearGarden = G.player && G.player.pos.x > POSTERN_AT.x - GROWN.begun;
+      // (on a stair up to the walls, where he sees over them)
+      const climbing = himAt().y > COURT + GROWN.climbed;
       const buildingKeep = !nearGarden && (roomBuildShare.get('castleKeep') ?? 1) < 1;
       // The doorway stays busy past construction while its people and meshes
       // are uploaded. Keep distant planting behind that work too. The postern
       // approach and the overhead view still get their details immediately.
-      const deferGarden = buildingKeep && viewMode() !== 'top';
+      const deferGarden = buildingKeep && !climbing && viewMode() !== 'top';
       // A single planting step can overrun. Do not give each subsequent
       // queue a fresh allowance when the earlier work used up the frame.
       const plants = perfClock.now();
-      const plantUntil = plants + (nearGarden ? 4 : 0.7);
-      if (planting && !deferGarden) {
-        do {
-          if (planting.next().done) { planting = undefined; break; }
-        } while (perfClock.now() < plantUntil);
+      // (come out on the keep's roof before it's all in, he sees the most of it there: in as he's shown)
+      const plantUntil = plants + (himAt().y > KEEP_ROOF - 1 ? 10 : nearGarden || climbing ? 4 : 0.7);
+      while ((planting || sowing) && !deferGarden) {
+        if (sowing && (climbing || !planting)) {
+          if (sowing.next().done) sowing = undefined;
+        } else if (planting?.next().done) planting = undefined;
+        if (perfClock.now() >= plantUntil) break;
       }
+      grow(dt);
       garden.butterflies?.update(dt, t, G.player?.pos ?? NOWHERE);
       const detail = import.meta.env.DEV ? perfClock.now() : 0;
       const detailUntil = plantUntil + 1;

@@ -25,7 +25,14 @@ import { greenMats } from './gardenMaps';
 import { Planting } from './greenery';
 import { at, type Yard } from './kit';
 import { BLOSSOMING, fruitTree } from './fruitTrees';
-import { outskirts, woods } from './woods';
+import { COURT } from '../../data/castlePlan';
+import { crags } from './pass/crags';
+import { farWoods } from './pass/farWoods';
+import { grasses } from './pass/grasses';
+import { scrub } from './pass/scrub';
+import { nearWoods } from './pass/nearWoods';
+import { paintTrees } from './pass/treePictures';
+import { outskirts } from './woods';
 import { depthIn, within } from './plots';
 import { BLUSH, bush, climbers, ROSE, roseArch, standardRose } from './roses';
 import type { Ward } from './ward';
@@ -46,6 +53,8 @@ export interface Garden {
   hour(day: number): void;
   readonly butterflies?: Butterflies;
   details?: Generator<void, Node>;
+  /** what grows out on the open ground where the walls hide it from the yard, still to be sown under `wood` */
+  land?: { wood: Node; sow: Generator<void> };
 }
 
 const mid = { x: GARDEN.x, z: GARDEN.z };
@@ -120,12 +129,14 @@ function* hedgeLeaves(planting: Planting): Generator<void> {
     for (let k = 1; k < line.length; k++) {
       const [ax, az] = line[k - 1], [bx, bz] = line[k];
       const long = Math.hypot(bx - ax, bz - az);
-      for (let at = left; at < long; at += step) {
-        left = at + step - long;
+      let at = left;
+      for (; at < long; at += step) {
         const by = off + (rng() - 0.5) * size * 0.5;
         const [x, z] = byFountain(ax + ((bx - ax) * at + (bz - az) * by) / long, az + ((bz - az) * at - (bx - ax) * by) / long);
         planting.tuft(x, high + (rng() - 0.6) * size * 0.35, z, size * (0.7 + rng() * 0.5), rng() < 0.7 ? DARK_LEAF : LEAF);
       }
+      // (past a stretch shorter than a step too: kept from the last one long enough, the low hedges went bare for good)
+      left = at - long;
     }
   };
   along(HEDGE_LINE, TALL.high, 0.08, 0.2, 0.34);
@@ -210,8 +221,23 @@ export function* buildGarden(yard: Yard, ward: Ward, green = greenMats(), scener
     yield;
   }
   if (!scenery || !(yield* scenery('woods', group, mats, green))) {
-    yield* woods(yard, green);
+    yield* farWoods(yard.group, mats);
   }
+  yield* paintTrees();
+  const wood = piece(group, 'near woods');
+  // (the garden is lifted onto the court: the land lies by the ward's own zero)
+  wood.position.y = -COURT;
+  yield* nearWoods(wood);
+  yield* crags(wood);
+  const [grass, bushes] = [grasses(wood), scrub(wood)];
+  yield* grass.shown();
+  yield* bushes.shown();
+  /** the rest of the open ground's plants, which the walls hide from the yard */
+  function* sow(): Generator<void> {
+    yield* grass.rest();
+    yield* bushes.rest();
+  }
+  if (!progressive) yield* sow();
   yield* outskirts(yard, green);
   if (scenery) markRoom('castle', 'garden woods ready');
   yield;
@@ -249,6 +275,7 @@ export function* buildGarden(yard: Yard, ward: Ward, green = greenMats(), scener
   return {
     lanterns,
     details: progressive ? grow(new Node()) : undefined,
+    land: progressive ? { wood, sow: sow() } : undefined,
     get butterflies() { return butterflies; },
     hour(day) {
       light(day);

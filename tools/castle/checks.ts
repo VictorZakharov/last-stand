@@ -23,7 +23,7 @@ import { SOLID_BAND } from '../../src/world/solids';
 import { insideSolid, SEEN_AREA, sharedPlanes, type Faces } from './faces';
 import { PLACES, type PlaceId } from './places';
 import { postCheck } from './postCheck';
-import { entryCheck, seatCheck, sentCheck } from './seatCheck';
+import { entryCheck, isUpstairs, seatCheck, sentCheck } from './seatCheck';
 import { walkOver, type Ground } from './walk';
 import type { FloorPoint } from '../lab/page/floorCells';
 
@@ -629,7 +629,7 @@ function startIn(place: PlaceId, floor: number): FloorPoint {
   const { ways } = PLACES[place];
   const lower = place === 'keep' ? [0, 10.9] : ways?.[0] ?? KEEP_DOOR.stand;
   const upper = place === 'keep' ? [0, 4] : floor > WALLS.top ? ROOF_UP[0] : WALLS_UP[0];
-  const [x, z] = floor > 0 ? upper : lower;
+  const [x, z] = isUpstairs(floor) ? upper : lower;
   return { x, z };
 }
 

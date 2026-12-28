@@ -411,7 +411,11 @@ function runWorker(orders: MapOrders, workers: Worker[], painted?: () => void): 
       if (!kept) painted?.();
     };
     // a worker that fails leaves what it took on to the page
-    w.onerror = () => { w.terminate(); resolve(); };
+    w.onerror = (event) => {
+      console.warn('maps: a worker failed, what it left is painted on the page', orders.jobs.length, event.message, event.filename);
+      w.terminate();
+      resolve();
+    };
   });
 }
 

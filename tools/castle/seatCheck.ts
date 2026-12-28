@@ -95,12 +95,15 @@ function standsBefore(seat: Seat, wide: number): FloorPoint[] {
   return stands;
 }
 
+/** Whether a `floor` (m) is the place's upper one: the garden lies 1.2 m up, and is the ground all the same. */
+export const isUpstairs = (floor = 0): boolean => floor >= (upperFloor()?.from ?? Infinity);
+
 /** Each seat the game wouldn't sit him on: nowhere before it a body `wide` stands clear, or no way there from `start`,
  *  a spot of open floor on the seat's own floor. */
 export function sentCheck(seats: readonly Seat[], start: (seat: Seat) => FloorPoint, wide = HERO_RADIUS): string[] {
   const lines: string[] = [];
   for (const seat of seats) {
-    setAloft((seat.floor ?? 0) > 0);
+    setAloft(isUpstairs(seat.floor));
     const stands = standsBefore(seat, wide);
     const from = start(seat);
     if (stands.some(({ x, z }) => walkLength(from.x, from.z, x, z, wide, seat.floor ?? 0) < Infinity)) continue;
@@ -127,7 +130,7 @@ export function entryCheck(
 ): string[] {
   const lines: string[] = [];
   for (const seat of seats) {
-    const upstairs = (seat.floor ?? 0) >= (upperFloor()?.from ?? Infinity);
+    const upstairs = isUpstairs(seat.floor);
     const shut = waysTo(seat).map(({ x, z }) => {
       if (onStorey(upstairs, () => wall.roomOut(x, z, wide)) <= 0) return 'a wall is in the way';
       for (const obstacle of obstacles) {

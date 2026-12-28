@@ -7,6 +7,7 @@ import { TAU } from '../../util';
 import { Laid } from './eased';
 import { board, fine, framed, SECTIONS, trim, turned } from './joinery';
 import { leadedWindow } from './glazing';
+import { loft, rafters } from './loft';
 import type { CastleMats } from './mats';
 import { roofFlags } from './roofFlags';
 import { slates } from './roofing';
@@ -96,30 +97,12 @@ function beacon(node: Node, mats: CastleMats, z: number): void {
   for (const turn of [0, Math.PI / 2]) logs(framed(one, 0, 1.4 + turn * 0.28, 0, turn), mats, 1.05, 3);
 }
 
-/** The loft's floor inside its walls, y at their top: boards, the ties across them and a plate along either eave. It's what's seen from
- *  above as the slates are left out. */
-function attic(node: Node, mats: CastleMats): void {
-  const { half, deep } = SLATED;
-  const [long, across] = [half * 2 - 1.1, deep * 2 - 1.5];
-  const boards = 19, wide = across / boards;
-  for (let k = 0; k < boards; k++) board(node, long, 0.03 - (k % 3) * 0.004, wide - 0.012, 0, 0, (k + 0.5) * wide - across / 2, mats.planks, { ease: 0.004 });
-  for (const side of [-1, 1]) board(node, long, 0.14, 0.24, 0, 0.03, side * (across / 2 - 0.3), mats.timber, { ease: 0.02 });
-  const ties = 9;
-  for (let k = 0; k < ties; k++) board(node, 0.22, 0.2, across - 0.9, (k / (ties - 1) - 0.5) * (long - 0.8), 0.03, 0, mats.timber, { ease: 0.02 });
-  for (const side of [-1, 1]) board(node, long - 0.6, 0.12, 0.18, 0, 0.23, side * across * 0.2, mats.timber, { ease: 0.02 });
-}
-
-/** The rafters, a pair at each tie, the ridge they meet at and a purlin under each slope: under the slates, and all that's seen of
- *  the roof's shape as they're seen through. `slope(turn)`: a frame on the back or the front one, z down it. */
-function rafters(slope: (turn: number) => Node, mats: CastleMats, long: number): void {
-  const span = SLATED.half * 2 - 1.9;
-  for (const turn of [0, Math.PI]) {
-    const side = slope(turn);
-    for (let k = 0; k < 9; k++) board(side, 0.15, 0.2, long - 0.75, (k / 8 - 0.5) * span, -0.36, (long - 0.75) / 2, mats.timber, { ease: 0.02 });
-    board(side, span + 0.3, 0.16, 0.2, 0, -0.52, long * 0.5, mats.timber, { ease: 0.02 });
-    board(side, span + 0.3, 0.26, 0.1, 0, -0.42, 0.06, mats.timber, { ease: 0.02 });
-  }
-}
+/** Whether a slate stays as the rest are left out: the lowest course whole, the two over it broken, and a ragged edge up either end.
+ *  With none, the opened loft was a crate with no lid: what it had been the roof of couldn't be told. */
+const stays = (row: number, k: number, rows: number, count: number): boolean => {
+  const up = rows - 1 - row, inward = Math.min(k, count - 1 - k), chance = Math.abs(Math.sin(row * 12.9898 + k * 78.233) * 43758.5453) % 1;
+  return up === 0 || (up === 1 && chance < 0.66) || (up === 2 && chance < 0.24) || inward < 1 || (inward < 2 && chance < 0.5);
+};
 
 /** The roof, all of it: its walk's flags and the beacon under `parent`, the slates under `over`, the
  *  gables and stacks among them under `among`. */
@@ -129,7 +112,7 @@ export function keepRoof(parent: Node, over: Node, among: Node, mats: CastleMats
   const node = framed(over, 0, 0, z);
   // (its walls stay on the walk when the slates are left out from above: he sees what he walks round)
   block(framed(parent, 0, 0, z), half * 2, eaves, deep * 2 - 0.3, 0, 0, 0, mats.keep);
-  attic(framed(parent, 0, eaves, z), mats);
+  loft(framed(parent, 0, eaves, z), mats);
   const pitch = Math.atan2(rise, deep), long = Math.hypot(rise, deep) + 0.45;
   const under = framed(parent, 0, 0, z);
   rafters((turn) => {
@@ -144,7 +127,10 @@ export function keepRoof(parent: Node, over: Node, among: Node, mats: CastleMats
     const slope = framed(side, 0, 0, 0);
     slope.rotation.x = pitch;
     board(slope, half * 2 - 0.5, 0.1, long, 0, -0.13, long / 2, mats.boards, { ease: 0 });
-    slates(slope, mats, half * 2 - 0.55, long, turn ? 21 : 20, BROAD);
+    slates(slope, mats, half * 2 - 0.55, long, turn ? 21 : 20, BROAD, { which: (...at) => !stays(...at), under: true });
+    const edge = framed(framed(under, 0, eaves + rise + 0.1, 0, turn), 0, 0, 0);
+    edge.rotation.x = pitch;
+    slates(edge, mats, half * 2 - 0.55, long, turn ? 21 : 20, BROAD, { which: stays, under: false });
   }
   // (the lead along its ridge)
   const ridge = put(node, shapes.cylinder(0.16, 0.16, half * 2 - 0.5, 10).rotateZ(Math.PI / 2), mats.lead, 0, eaves + rise + 0.13, 0);

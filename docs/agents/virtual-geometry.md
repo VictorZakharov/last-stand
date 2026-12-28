@@ -67,3 +67,7 @@ chair field, its room or the engine's clustered path. Paths are from the repo ro
   finer one the camera drew); a quarter of a texel left none (Bulwark ffe2968).
 - The room's sun first stood where the noon look's position put it, 1.8 km off, past its box's depth: no shadow.
   A sun's position in a look isn't a unit direction.
+- **A mesh named past the boot is drawn as it was till its clusters' pipelines have come** (`askAhead` in `engine/clustered.ts`).
+  The engine asks for them only as it first draws a cut, and `ready_material_pooled` asks for another's, so the castle's rocks
+  were missing for 2 s after its doors opened. A frame cuts one copy of it a hundred kilometres under the world, and its own
+  rows are put back in the next: what's cut casts the sun's shadow too, so asked for where it stands it would shade the village.

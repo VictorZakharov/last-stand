@@ -1,17 +1,18 @@
 // The castle's ground laid: the ward's trodden earth (earthworks.ts), the cobbled ways between their kerbs and the recruits' sand
-// (wardWays.ts), on the lower ward and on the court over it, and the hill it all stands on (land.ts, hills.ts).
+// (wardWays.ts), on the lower ward and on the court over it, and the land it all stands in (pass/, land.ts).
 import { valueNoise3 } from '../../core/patterns';
 import { PLACES } from '../../data/castle';
 import { GATE, inFrame, type Frame } from '../../data/castlePlan';
 import { Attribute, Geometry, Node, Vec3 } from '../../engine/api/index.ts';
 import { SAND_TILE, sandTint, TILE } from './earthworks';
 import { Laid } from './eased';
-import { PASS_ROAD } from './freightRoute';
 import { PASSAGE } from './gate';
-import { hills } from './hills';
-import { land } from './land';
+import { foot } from './land';
 import type { CastleMats } from './mats';
-import { apron, kerbs, onPaving, tintedRows, way, type Paved, type Row } from './paving';
+import { sheet } from './pass/sheet';
+import { water } from './pass/water';
+import { wayside } from './pass/wayside';
+import { apron, kerbs, onPaving, tintedRows, type Paved, type Row } from './paving';
 import { put } from './wallwork';
 import { COBBLED, floorOf, isBuilt, isSanded, LAID, SAND } from './wardWays';
 
@@ -27,16 +28,7 @@ export function* ground(parent: Node, mats: CastleMats): Generator<void> {
   const flat = (geometry: Geometry, material: Parameters<typeof put>[2], y: number): void => { put(parent, geometry, material, 0, y, 0).castShadow = false; };
 
   COBBLED.forEach((paved, k) => flat(trampled(paved.rows!), mats.cobbles, LAID[k]));
-  // Only the pass needs its own surface. In the yard the route already
-  // wears the earth and grass, and the actual wheels press both tracks.
-  const road = way(1.76, 0.12, [[7, 46.29], ...PASS_ROAD.slice(0, 5).reverse(), [39, 62], [50, 62]]);
-  const track = tintedRows(road.rows!, TILE, (x, z, edge) => {
-    const dry = valueNoise3(x * 1.4, 3, z * 1.4, 63);
-    const grooves = Math.exp(-Math.pow((edge - 0.32) * 9, 2));
-    const tone = 0.94 + 0.22 * dry - 0.19 * grooves;
-    return [tone, tone * (0.96 + 0.18 * edge), tone * (0.89 - 0.18 * edge)];
-  });
-  flat(track, mats.ground, 0.009);
+  // (the road past the bridge is the land's own, `pass/`; in the yard the route's wear and the wheels' own tracks are the road)
   flat(trampled(PASSAGE_ROWS), mats.cobbles, 0.006);
   flat(tintedRows(SAND.rows!, SAND_TILE, sandTint, floorOf), mats.sand, 0.014);
   // (what's slopped out of the trough: standing in two hollows, the earth dark round them)
@@ -47,9 +39,12 @@ export function* ground(parent: Node, mats: CastleMats): Generator<void> {
   }
   kerbs(parent, mats, COBBLED, 203, floorOf, (x, z) => isBuilt(x, z, 0) || isSanded(x, z));
   yield;
-  land(parent, mats);
+  yield* sheet(parent, mats);
   yield;
-  yield* hills(parent, mats.ridges);
+  water(parent, mats);
+  yield;
+  foot(parent, mats);
+  yield* wayside(parent, mats);
 }
 
 /** a puddle's colour where the mud shows through at its edge, and where the sky lies on it */

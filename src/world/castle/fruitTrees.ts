@@ -40,12 +40,13 @@ export function* fruitTree(yard: Yard, green: GreenMats, x: number, z: number, s
   const { mats, obstacles } = yard;
   const rng = mulberry(seed);
   const trunk = at(yard, name, x, z);
+  const bark = fruit ? mats.bark : mats.cherry;
   const fork = V(0.12 * (rng() - 0.5), 1.5, 0.12 * (rng() - 0.5));
-  add(trunk, shapes.lathe([[0.34, 0], [0.24, 0.08], [0.19, 0.3], [0.155, 0.9], [0.14, 1.35], [0.15, 1.58]].map(([r, y]) => new Vec2(r, y)), 11), mats.bark, 0, 0, 0);
+  add(trunk, shapes.lathe([[0.34, 0], [0.24, 0.08], [0.19, 0.3], [0.155, 0.9], [0.14, 1.35], [0.15, 1.58]].map(([r, y]) => new Vec2(r, y)), 11), bark, 0, 0, 0);
   for (let k = 0; k < 5; k++) {
     const way = (TAU * k) / 5 + rng() * 0.5;
     bent(trunk, [V(Math.sin(way) * 0.1, 0.24, Math.cos(way) * 0.1), V(Math.sin(way) * 0.26, 0.09, Math.cos(way) * 0.26), V(Math.sin(way) * 0.5, -0.03,
-      Math.cos(way) * 0.5)], 0.06, mats.bark, 6, 6);
+      Math.cos(way) * 0.5)], 0.06, bark, 6, 6);
   }
   const crowns: [Vec3, number][] = [];
   for (let k = 0; k < 13; k++) {
@@ -54,11 +55,10 @@ export function* fruitTree(yard: Yard, green: GreenMats, x: number, z: number, s
     const out = (0.75 + rng() * 0.95) * (1.08 - tier * 0.2), up = 2.35 + tier * 0.4 + rng() * 0.35;
     const tip = V(Math.sin(way) * out, up, Math.cos(way) * out);
     const mid = fork.clone().lerp(tip, 0.45).add(V(Math.sin(way + 1) * 0.12, -0.08, Math.cos(way + 1) * 0.12));
-    // (a tree in flower's boughs in a paler bark: through its petals the dark one read as holes)
-    bent(trunk, [fork.clone().add(V(0, -0.1, 0)), mid, tip], 0.058, fruit ? mats.bark : mats.timber, 7, 6);
+    bent(trunk, [fork.clone().add(V(0, -0.1, 0)), mid, tip], 0.058, bark, 7, 6);
     for (const turn of [-0.7, 0.8]) {
       const twig = tip.clone().add(V(Math.sin(way + turn) * 0.5, 0.3, Math.cos(way + turn) * 0.5));
-      fine(pole(trunk, mid, twig, 0.02, fruit ? mats.bark : mats.timber, 5));
+      fine(pole(trunk, mid, twig, 0.02, bark, 5));
     }
     crowns.push([tip, 0.5 + rng() * 0.26]);
   }

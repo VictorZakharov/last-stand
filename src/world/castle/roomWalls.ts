@@ -80,7 +80,7 @@ function bare(face: Face, gaps: readonly Gap[]): [number, number][] {
 }
 
 /** Limewash on a wall up to `high`, open at its doorways. */
-function limewashed(node: Node, mats: CastleMats, from: number, to: number, high: number, doors: readonly number[]): Mesh {
+function limewashed(node: Node, mats: CastleMats, from: number, to: number, high: number, doors: readonly number[], wall: number): Mesh {
   const { half, spring } = DOORWAY;
   // (from a wall's lowest courses up: over an inner one's, that's all that is on its node)
   const low = 0.005;
@@ -101,7 +101,15 @@ function limewashed(node: Node, mats: CastleMats, from: number, to: number, high
   outline.lineTo(from, high);
   const face = shapes.flat(outline);
   const { uv } = face.attributes;
-  for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * 0.4, uv.getY(k) * 0.4);
+  // (its picture turned and slid by the wall it's on: laid level on all of them, the same fissure stood at one height every
+  //  2.5 m along a wall, and at the same spot of the next)
+  const lot = Math.sin(from * 12.9898 + to * 78.233 + wall * 37.719) * 43758.5453, share = lot - Math.floor(lot);
+  const [turn, scale] = [0.42 + share * 0.7 + (share > 0.5 ? Math.PI / 2 : 0), 0.35 + 0.07 * ((share * 7) % 1)];
+  const [cos, sin] = [Math.cos(turn) * scale, Math.sin(turn) * scale];
+  for (let k = 0; k < uv.count; k++) {
+    const [x, y] = [uv.getX(k), uv.getY(k)];
+    uv.setXY(k, x * cos - y * sin + share * 5.3, x * sin + y * cos + share * 3.7);
+  }
   return fine(add(node, face, mats.limewash, 0, 0, WASH));
 }
 
@@ -158,7 +166,7 @@ export function dressRoom({ plan, up, sides, inner, stump, floor, high, arches }
     hungOn(hung, 'limewash', x, z, turn, floor, mats, (node) => {
       const at = doors.map((door) => alongOf(face, door));
       const [[from, to]] = bare(face, cuts);
-      if (panel && panel !== 'plain') limewashed(node, mats, from, to, high, at);
+      if (panel && panel !== 'plain') limewashed(node, mats, from, to, high, at, x * 1.7 + z);
       if (plate || (panel && panel !== 'plain')) wallPlate(node, mats, from, to, high - 0.22 - (lies ? LOWER : 0), plate);
       for (const door of at) {
         const way = new Node();

@@ -2,6 +2,7 @@
 // the shafts and gives each tyre its own travel through the bends.
 import { COURT, GATE, RAMP, type Spot } from '../../data/castlePlan.ts';
 import { clamp, smooth } from '../../util.ts';
+import { PASS_ROAD, SILL } from './wayIn.ts';
 
 export const DELIVERY = {
   begins: -54, inspection: -21, admitted: -10, arrives: 51, leaves: 330, gone: 425,
@@ -11,12 +12,7 @@ const DRAW = 1.6;
 export const TUB = { x: DELIVERY.x + 0.47, z: DELIVERY.z - 0.76, high: 0.38, water: 0.339, radius: 0.201 };
 const { begins, inspection, admitted, arrives, leaves, gone, x, z } = DELIVERY;
 const [below, elbow, bend, top] = RAMP.line;
-const sill: Spot = [GATE.x, 33.2];
-/** From behind the spur to the bridge, clear of its rails before turning. */
-export const PASS_ROAD: Spot[] = [
-  [25.1, 62], [21, 62], [15, 61], [9, 56], [7, 50], [7, 44], [7, 37], sill,
-];
-const lower: Spot[] = [sill, [7, 28], [7, 22], [6.65, 17.5], [3.2, 12.5], [0, 9.5],
+const lower: Spot[] = [SILL, [7, 28], [7, 22], [6.65, 17.5], [3.2, 12.5], [0, 9.5],
   [-4.9, 6.95], [-8.28, 4.48], below, [-15.4, 2.675], elbow, bend, top, [-23.9, -4.4], [-22.25, -8.1]];
 const bay: Spot = [x, z + DRAW];
 const approach: Spot[] = [...lower, [-21.58, -11], [-21.72, -15.7], [-21.58, -18.5],
