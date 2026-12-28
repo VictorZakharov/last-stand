@@ -1,0 +1,1 @@
+var e=new Map;function t(e,t){typeof performance<`u`&&performance.mark&&performance.mark(`room ${e}: ${t}`)}export{e as n,t};

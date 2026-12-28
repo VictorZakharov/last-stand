@@ -1,0 +1,1 @@
+import{B as e,p as t}from"./pose-qcPaCr0z.js";import{nt as n}from"./play-C6KyK9nu.js";var r=t(`colossus`);e({colossus:()=>n(`colossus`)});export{r as ready};
