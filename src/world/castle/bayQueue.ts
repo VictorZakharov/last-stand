@@ -80,6 +80,14 @@ export class BayQueue {
 const CLEAR = COOK + 2;
 let active: { index: number; start: number; queue: BayQueue } | undefined;
 let previous = -1;
+const BELL = RUNS * ROUND;
+let lastClear = BELL;
+
+/** Seconds since the final handover or the evening bell, whichever was later.
+ * The crew stays at work until then, even if the queue crosses midnight. */
+export function closedFor(round: ReturnType<typeof supplyRound>): number {
+  return round.open ? -1 : Math.max(0, clockSeconds(round.index * ROUND + round.time - lastClear));
+}
 
 /** Only the yard samples occupancy. Other rooms project the same delivery
  * forward, even if the half hour (or the closing bell) passed at the gate. */
@@ -87,7 +95,10 @@ export function supplyRound(hour: number, blocked?: boolean, brake?: Brake) {
   const at = roundAt(hour);
   const now = at.index * ROUND + at.time;
   // A backward seek or the start of another supply day.
-  if (now < previous) active = undefined;
+  if (now < previous) {
+    active = undefined;
+    lastClear = BELL;
+  }
   previous = now;
   if (!active && (!at.open || blocked === undefined)) return at;
   let index = active?.index ?? at.index;
@@ -117,6 +128,7 @@ export function supplyRound(hour: number, blocked?: boolean, brake?: Brake) {
     start = Math.max(index * ROUND, clear);
     queue = undefined;
   }
+  lastClear = start;
   if (blocked !== undefined) active = undefined;
   return at;
 }

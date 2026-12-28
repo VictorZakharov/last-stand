@@ -10,6 +10,7 @@ import { freight, GrainSpill, type Freight, type Load } from './porterCargo';
 import { porterContact } from './porterContact';
 import { porterFooting } from './porterFooting';
 import { porterGrip, type Contact } from './porterGrip';
+import { Treads } from './treads';
 
 export { CASK_RADIUS, type Load } from './porterCargo';
 
@@ -23,6 +24,8 @@ export interface PorterMark {
   yaw: number;
   floor: number;
   walk?: number;
+  absent?: boolean;
+  stairs?: boolean;
 }
 
 /** The base of a load in room coordinates, and the progress of the handover.
@@ -60,7 +63,8 @@ export interface Portage {
 export interface Porters {
   cargo: Record<Load, Node>;
   crew: Node[];
-  pose(dt: number, t: number, job: Portage | null): void;
+  /** Adjust a boot to the passage's treads before placing the contact shadows. */
+  pose(dt: number, t: number, job: Portage | null, after?: (i: number, body: Body) => void): void;
   contacts(): Contact[];
 }
 
@@ -80,6 +84,7 @@ function bearer(body: Body, index: number) {
   const eyes = new Vec3();
   const goal = { x: 0, z: 0 };
   const doing: Doing = { left: null, right: null, speed: 0, goal, lean: 0, turn: 0, look: null };
+  let stairs: Treads | undefined;
   let placed = false;
   let lastPose = -Infinity;
   let waiting = 0;
@@ -87,7 +92,7 @@ function bearer(body: Body, index: number) {
     const mark = job?.crew?.[index];
     const pan = index === 1 ? job?.catcher : undefined;
     const grips = pan ? { L: pan.handle } : goods?.handles[index];
-    if (!job || (!mark && !grips)) {
+    if (!job || mark?.absent || (!mark && !grips)) {
       root.visible = false;
       placed = false;
       return;
@@ -141,11 +146,14 @@ function bearer(body: Body, index: number) {
     else if (grip && !lift) doing.look = eyes.set(job.x, job.y + 0.32, job.z);
     else if (grip && job.blocked) doing.look = eyes.set(job.x, floor + 1.48, job.z);
     else doing.look = null;
+    if (!mark?.stairs) stairs = undefined;
+    doing.stair = mark?.stairs ? (stairs ??= new Treads(body.gait.legs.measureFeet())) : undefined;
+    root.userData.householdStair = !!mark?.stairs;
     body.pose(dt, t, doing);
-    footing(dt, reset);
+    if (!doing.stair) footing(dt, reset);
     hands.pose(grip ? grips : undefined, grip, lift, !!job.overWheel);
   }
-  return { root, ankles: [body.j.ankleL, body.j.ankleR], pose, read: hands.read };
+  return { body, root, ankles: [body.j.ankleL, body.j.ankleR], pose, read: hands.read };
 }
 
 /** Build the four consignments and both bearers in the room's opening slices. */
@@ -177,7 +185,7 @@ export function* porters(parent: Node, mats: CastleMats, station: keyof typeof P
   return {
     cargo: { chest: chest.root, sack: sack.root, basket: basket.root, barrel: barrel.root },
     crew: carriers.map(person => person.root),
-    pose(dt, t, job) {
+    pose(dt, t, job, after) {
       const active = job ? goods[job.load] : null;
       if (active && job) {
         active.root.position.set(job.x, job.y, job.z);
@@ -190,7 +198,11 @@ export function* porters(parent: Node, mats: CastleMats, station: keyof typeof P
       sack.seam!.visible = opening > 0;
       sack.seam!.scale.x = opening;
       spill.show(job?.spillAge ?? 0, damage, job?.spillY == null ? 0 : job.spillY - job.y);
-      for (const person of carriers) person.pose(dt, t, job, active);
+      for (let i = 0; i < carriers.length; i++) {
+        const person = carriers[i];
+        person.pose(dt, t, job, active);
+        if (after && person.root.visible) after(i, person.body);
+      }
       contacts();
     },
     contacts() {

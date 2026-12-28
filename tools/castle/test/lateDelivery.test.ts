@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BayQueue, supplyRound } from '../../../src/world/castle/bayQueue.ts';
+import { BayQueue, closedFor, supplyRound } from '../../../src/world/castle/bayQueue.ts';
 import {
   COOK, dayBook, FIRST, GOODS, pantryAt, pickupAt, RECEIPT, ROUND, roundAt, RUNS, TRANSFER,
 } from '../../../src/world/castle/dayBook.ts';
@@ -142,4 +142,18 @@ test('a late final requisition survives midnight, then dawn opens a fresh book',
   assert.equal(mealAt(at(COOK) % 24).index, RUNS - 1);
   assert.equal(supplyRound(at(COOK + 2) % 24).open, false);
   assert.deepEqual(supplyRound(FIRST, false), roundAt(FIRST));
+});
+
+test('the departing crews keep the same clock at sunset and after a late final handover', () => {
+  near(closedFor(supplyRound(17.999)), -1);
+  near(closedFor(supplyRound(18)), 0);
+  near(closedFor(supplyRound(0.5)), 6.5 * 3600);
+  const at = obstruct(RUNS - 1, 6.5 * 3600 - 60);
+  const visit = (s: number) => at(COOK + 2 + s) % 24;
+  near(closedFor(supplyRound(visit(-0.001))), -1);
+  near(closedFor(supplyRound(visit(0))), 0);
+  near(closedFor(supplyRound(visit(3), false)), 3);
+  near(closedFor(supplyRound(visit(12.25))), 12.25);
+  near(closedFor(supplyRound(FIRST)), -1);
+  near(closedFor(supplyRound(18.25)), 900);
 });

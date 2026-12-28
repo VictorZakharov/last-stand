@@ -5,12 +5,13 @@ import { cylinder, torus } from '../../engine/api/shapes/index.ts';
 import { hourNow } from '../../game/clock';
 import type { Obstacle } from '../../types';
 import { keepApart, mergeRoom } from '../rooms';
-import { supplyRound } from './bayQueue';
+import { closedFor, supplyRound } from './bayQueue';
 import { LIFT, SERVE, serviceAt } from './cellarDeliveryService';
 import { tackle } from './cellarDeliveryTackle';
 import type { Seating } from './company';
 import { GOODS, manifest, TRANSFER } from './dayBook';
 import { staffBlock } from './freightTraffic';
+import { indoorShift } from './indoorShift';
 import { board, framed, stud } from './joinery';
 import { add, pole } from './kit';
 import type { CastleMats } from './mats';
@@ -113,19 +114,20 @@ export function* kitchenLift(parent: Node, mats: CastleMats, obstacles: Obstacle
   const pantry = cupboard(parent, mats, obstacles, false);
   yield;
   const team = yield* porters(parent, mats, 'kitchen');
+  const pose = indoorShift(parent, team, 'kitchen', serviceAt(-1).job.crew!);
   const men = team.crew.map(() => staffBlock(obstacles, 0.263, 1.8));
   const carried = staffBlock(obstacles, 0.28, 1.36);
-  function step(dt: number, time: number, index: number) {
+  function step(dt: number, time: number, index: number, closed?: number, clock = time) {
     const at = serviceAt(time);
     const { job, active } = at;
     job.split = manifest(index, 'sack').split;
     lift.step(at.shutter, at.y, at.offer);
     pantry.step(at.door, LIFT.top, at.receive);
-    team.pose(dt, time, job);
+    pose(dt, clock, job, index, time, closed);
     for (const load of GOODS) {
       team.cargo[load].visible = active && job.load === load && at.t < TRANSFER.shut;
     }
-    for (const [i, person] of team.crew.entries()) men[i](person.position);
+    for (const [i, person] of team.crew.entries()) men[i](person.position, person.visible && !person.userData.householdStair);
     carried(team.cargo[job.load].position, job.lift > 0.01);
     return at;
   }
@@ -136,10 +138,10 @@ export function* kitchenLift(parent: Node, mats: CastleMats, obstacles: Obstacle
 export function* kitchenDelivery(parent: Node, mats: CastleMats, obstacles: Obstacle[]):
   Seating<(dt: number, t: number) => void> {
   const lift = yield* kitchenLift(parent, mats, obstacles);
-  const update = (dt: number) => {
-    const { time, open, index } = supplyRound(hourNow());
-    lift.step(dt, open ? time : -1, index);
+  const update = (dt: number, t: number) => {
+    const round = supplyRound(hourNow());
+    lift.step(dt, round.open ? round.time : -1, round.index, closedFor(round), t);
   };
-  update(0);
+  update(0, 0);
   return update;
 }

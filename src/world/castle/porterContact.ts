@@ -30,7 +30,9 @@ export function porterContact(parent: Node, pair: Boots[], outside: boolean) {
     parent.updateWorldMatrix(true, false);
     local.copy(parent.matrixWorld).invert();
     for (const { root, ankles } of pair) {
-      if (!root.visible) continue;
+      // On the turret stairs the two boots land on different treads.
+      // Never project a horizontal patch across the gap between them.
+      if (!root.visible || root.userData.householdStair) continue;
       const floor = root.position.y;
       for (const ankle of ankles) {
         ankle.updateWorldMatrix(true, false);

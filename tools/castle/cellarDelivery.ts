@@ -13,6 +13,7 @@ import type { Body } from '../../src/world/castle/folk';
 import { castleMats } from '../../src/world/castle/mats';
 import type { Portage, Porters } from '../../src/world/castle/porter';
 import { setRelief } from '../../src/world/ground';
+import { shiftCheck } from './indoorShift';
 import { shutterCheck } from './shutters';
 import { transitions } from './transitions';
 
@@ -269,5 +270,13 @@ export async function cellarDeliveryCheck(hz = 30) {
   kitchen.report('Kitchen', 24, measured, faults);
   lift.report(measured, faults);
   pantry.report(measured, faults);
+  shiftCheck(room.team, stops, false, hz, (dt, t, leaving) => {
+    if (leaving) room.step(dt, 24, t, t, t);
+    else room.step(dt, 0, t, -1, t);
+  }, measured, faults);
+  shiftCheck(upper.team, walls, true, hz, (dt, t, leaving) => {
+    if (leaving) upper.step(dt, -1, 24, t, t);
+    else upper.step(dt, t, 0, -1, t);
+  }, measured, faults);
   return { measured, faults };
 }
