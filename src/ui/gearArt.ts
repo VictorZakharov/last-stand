@@ -36,13 +36,34 @@ const tiles = [
 ];
 const offsets = new Map(tiles.map(({ base }, i) => [base, i]));
 const portraits = ['mage', 'warrior', 'ranger'];
-const sheets = new Map<string, HTMLImageElement>();
+type Sheet = HTMLImageElement | ImageBitmap;
+// Absent until requested, null while decoding, false on failure (draw the item's SVG).
+const sheets = new Map<string, Sheet | null | false>();
 const cutouts = new Map<string, HTMLCanvasElement>();
+
+// An <img> can be complete while the first draw of its canvas cutout still has to
+// decode the full WebP. Decode the sheet from bytes before making any of its tiles.
+async function decodeSheet(url: string): Promise<void> {
+  try {
+    if (typeof createImageBitmap === 'function') {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('missing gear sheet');
+      sheets.set(url, await createImageBitmap(await response.blob()));
+    } else {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      sheets.set(url, image);
+    }
+  } catch {
+    sheets.set(url, false);
+  }
+}
 
 /** The lab checks the actual decoded item sheets, including those opened during warm-up. */
 export function loadedItemSheets(): string[] {
   return Object.entries({ mage, ranger, warrior, shared })
-    .filter(([, url]) => sheets.get(url)?.naturalWidth).map(([name]) => name);
+    .filter(([, url]) => sheets.get(url)).map(([name]) => name);
 }
 
 export function gearTag(item: Item): string {
@@ -81,15 +102,13 @@ export function gearArt(svg: SVGSVGElement, wait: (loading: Promise<void>) => vo
   const ready = cutouts.get(key);
   if (ready) return { key, image: ready };
   const url = portrait ? heroes : tiles[i].url;
-  let sheet = sheets.get(url);
-  if (!sheet) {
-    sheet = new Image();
-    sheets.set(url, sheet);
-    sheet.src = url;
-    wait(sheet.decode().catch(() => {}));
+  const sheet = sheets.get(url);
+  if (sheet === undefined) {
+    sheets.set(url, null);
+    wait(decodeSheet(url));
   }
-  if (!sheet.complete) return { key, image: null };
-  if (!sheet.naturalWidth) return;
+  if (sheet === false) return;
+  if (!sheet) return { key, image: null };
   const tile = document.createElement('canvas');
   const w = tile.width = portrait ? 384 : 144;
   const h = tile.height = portrait ? 576 : 144;

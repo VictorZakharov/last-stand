@@ -16,6 +16,7 @@ Read the relevant notes before changing these areas.
 
 - `behind` changes detail, goes Back and reopens. Check frame budgets and no head misses on the page (canary finishes missing jobs synchronously). Give workers real time in idle polling and `hallMoves.openHall`. `--pick` drops spares at fixed detail and checks first-frame input and rising silhouette fills, then a cached repeat.
 - `behind --selection` draws three frames in the hall, Enter, twelve village frames and the first bag, yielding to the browser between frames. `--pick` covers the immediate bag and interrupts rig retirement with a cached reopen. Keep the full `behind` stress run too. `lobbystart --crypt` lists priority pieces separately because the dais can be building while the regular queue is idle.
+- `behind` measures actual label paints, browser visibility reads and scene transforms on the choice and first I. Read the times inside their enclosing stages. A long visibility read includes layout from earlier DOM writes.
 - `behind` checks the chosen hero's carried items and equipped gear on the first I. Its bag counts come from the lobby sheet alone. Compare visits, matches, removals and unfinished work alongside times on a busy machine. Use `--cold` on both sides to skip unrelated warm-ups.
 
 - `cloud` opens the save slots as the village has them (`cloudAtChronicle` in `cloud.ts`): the Save slot button is on the chronicle's card, so the hero is stood at the chronicle with its card open first. Clicked where the village hides it, `cloud` and `cloud --google` stopped at their first step.

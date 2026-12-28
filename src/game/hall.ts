@@ -778,6 +778,7 @@ export function takeSpareHero(id: string, profile: Profile): Player | null {
   const spare = spares.get(id);
   if (!spare) return null;
   spares.delete(id);
+  if (registered === spare.player) registered = undefined;
   if (spare.gear !== gearOf(profile) || !inItsLook(spare.player, profile)) {
     spare.player.dispose();
     return null;
@@ -790,6 +791,7 @@ export function takeSpareHero(id: string, profile: Profile): Player | null {
 
 /** Every spare let go, as if none had been built (`lab behind --canary`). */
 export function dropSpareHeroes(): void {
+  registerSpare();
   for (const spare of spares.values()) spare.player.dispose();
   spares.clear();
 }
@@ -797,6 +799,7 @@ export function dropSpareHeroes(): void {
 /** Every hero the hall keeps and every spare let go, as if none had been built: they're queued again (`lab behind`). */
 export function dropHeroesBuilt(): void {
   releasing = undefined;
+  for (const { restore } of leaving) restore();
   leaving.length = 0;
   standDown();
   for (const hero of kept.values()) {
@@ -899,26 +902,27 @@ function glowingHead(player: Player): void {
 }
 
 /** The engine releases a rig node by node. Even one whole rig can occupy most of a frame. */
-const leaving: Player[] = [];
+const leaving: { player: Player; restore: () => void }[] = [];
 let releasing: Generator<void> | undefined;
 
 /** A quick return must never reclaim a partially attached skeleton. Only the last rig can
  *  be part way through release. The others are intact and can be used in place. */
 function reclaimRow(): void {
-  if (releasing) G.scene.remove(leaving[leaving.length - 1].obj);
+  if (releasing) G.scene.remove(leaving[leaving.length - 1].player.obj);
   releasing = undefined;
-  for (const player of leaving) {
+  for (const { player, restore } of leaving) {
     // A slot still waiting for a pose or a different look must stay offstage through that work.
     if (!isWarm('heroes') || !displayed(slots.find(slot => slot.id === player.cls.id)!)) {
       G.scene.remove(player.obj);
     }
+    restore();
     player.obj.visible = true;
   }
   leaving.length = 0;
 }
 
 function retireRow(): void {
-  const player = leaving[leaving.length - 1];
+  const { player, restore } = leaving[leaving.length - 1];
   const end = perfClock.now() + 0.65;
   releasing ??= RUST.bridge?.stage.retireHidden(player.obj);
   while (releasing && !releasing.next().done) {
@@ -927,6 +931,7 @@ function retireRow(): void {
   releasing = undefined;
   leaving.pop();
   G.scene.remove(player.obj);
+  restore();
   player.obj.visible = true;
 }
 let justClosed = false;
@@ -969,6 +974,19 @@ function retirePlayable(): void {
 // Revisit the focused spare after the simplifier has had time to answer. Never hold a choice for it.
 let previewSpare: Player | undefined;
 let previewSteps: Generator<void> | undefined;
+// Keep at most one spare registered with the bridge. The body stays hidden and
+// paused, outside G.players, until takeSpareHero checks the actual save on Enter.
+let registered: Player | undefined;
+
+function registerSpare(next?: Player): void {
+  if (next === registered) return;
+  if (registered) G.scene.remove(registered.obj);
+  registered = next;
+  if (next) {
+    next.obj.visible = false;
+    G.scene.add(next.obj);
+  }
+}
 
 /** The likely next controls diagram can be prepared while the player is deciding. */
 export const focusedSpare = (): Player | undefined => previewSpare;
@@ -985,7 +1003,7 @@ export function closeHall(): void {
   for (const h of heroes) endShowcase(h);
   for (const h of heroes) {
     h.player.obj.visible = false;
-    leaving.push(h.player);
+    leaving.push({ player: h.player, restore: h.player.heroAsOne.retireHidden() });
   }
   justClosed = true;
   previewSpare = undefined;
@@ -1152,6 +1170,9 @@ export function updateHall(dt: number): void {
   const release = !closed && retired.length > 0;
   if (release) retirePlayable();
   if (!hallOpen()) {
+    // closeHall precedes the choice. Leave the rig in place through that call, then
+    // release an unchosen one (Back, a different hero, or a changed profile).
+    if (registered) registerSpare();
     if (!closed && !release && leaving.length) retireRow();
     return;
   }
@@ -1166,9 +1187,13 @@ export function updateHall(dt: number): void {
   const spare = focused && slots[focus].playable ? spares.get(focused.id)?.player : undefined;
   if (spare !== previewSpare) {
     previewSpare = spare;
-    previewSteps = spare?.farDetail.prepareClose();
+    previewSteps = spare?.farDetail.prepareClose(true);
     spare?.readySits();
-  } else if (previewSteps?.next().done) previewSteps = undefined;
+  } else if (registered !== spare) {
+    registerSpare(spare);
+  } else if (previewSteps) {
+    if (previewSteps.next().done) previewSteps = undefined;
+  }
   const maxRate = STAND_POSES[qualityLevel()];
   const paced = dragged === null && Number.isFinite(maxRate);
   const cam = G.camera;

@@ -53,8 +53,6 @@ export interface MergedPiece {
   layers: number;
   casts: boolean;
   material: Material;
-  /** whether it's left unplaced while merged */
-  unplaced: boolean;
 }
 
 /** the size of what stands for a piece taken out (never 0: a zero scale's inverse is NaN) */
@@ -89,12 +87,8 @@ export function putBackInSlot(slot: SlotSkin): void {
   slot.mesh.redraw();
 }
 
-/** `piece` on the layer it had, and placed, as before it was merged. */
-export function restorePiece({ mesh, layers, unplaced }: MergedPiece): void {
-  if (unplaced) {
-    delete mesh.userData.unplaced;
-    mesh.matrixWorldNeedsUpdate = true;
-  }
+/** Put the piece on its original layer. It stayed attached to its joint throughout. */
+export function restorePiece({ mesh, layers }: MergedPiece): void {
   // Only restore if the piece is still on CROWD_LAYER (avoid clobbering HIDDEN_LAYER/ARMS_LAYER set by viewArms).
   if (mesh.layers.mask === 1 << CROWD_LAYER) mesh.layers.mask = layers;
 }

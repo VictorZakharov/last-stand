@@ -17,11 +17,14 @@ import * as hall from '../../../src/game/hall';
 import { lastPerfFrame, observePerfHud, perfClock } from '../../../src/ui/perfHud';
 import { kitSent, nodesFollowed, nodesMatched, panelsRemoved } from '../../../src/ui/kit/kitCounts';
 import { SheetTree, treesHolding } from '../../../src/ui/kit/sheet';
+import { Label } from '../../../src/ui/overlay/layer';
 import { lobbyPanel } from '../../../src/ui/lobbyPanels';
 import * as menus from '../../../src/ui/menus';
 import { openHall, toLobby } from './hallMoves';
 import { headsMadeHere, headsMadeHereSince } from '../../../src/entities/models/head';
 import { setQuality } from '../../../src/core/quality';
+import { CROWD_LAYER } from '../../../src/core/layers';
+import { LampShadows } from '../../../src/engine/lampShadows';
 import { portraitPieces, startPortraits } from '../../../src/ui/guide/portraits';
 import { BuildingWait, queueAllAtOnce } from './behindQueue';
 import { HANDED, PIPELINES } from '../../../src/engine/pipelinesAside';
@@ -179,9 +182,33 @@ async function watchMenu(lab: Lab, mode: Choice) {
   let followed = 0, matched = 0, removed = 0, unfinished = false;
   let longest = 0, panel = '';
   let sheets = 0;
-  const visibility = timeCalls(Element.prototype, 'checkVisibility');
+  const check = Element.prototype.checkVisibility, paint = Label.prototype.paint;
+  let visibility = 0, painting = 0, pictures = 0;
+  const costs = new Map<string, number>();
+  const checks: string[] = [];
+  Element.prototype.checkVisibility = function (options) {
+    const start = realNow();
+    const shown = check.call(this, options);
+    const took = realNow() - start;
+    visibility += took;
+    if (took >= 0.5) checks.push(`${this.id || this.classList[0] || this.tagName} ${took.toFixed(1)}`);
+    return shown;
+  };
+  Label.prototype.paint = function (ratio) {
+    const start = realNow();
+    const result = paint.call(this, ratio);
+    const took = realNow() - start;
+    painting += took;
+    pictures++;
+    const key = (this.about || this.sizedBy).slice(0, 40).replace(/[\x00-\x1f]/g, ' ');
+    costs.set(key, (costs.get(key) ?? 0) + took);
+    return result;
+  };
   const remove = timeCalls(G.scene, 'remove');
   const player = timeCalls(Player.prototype, 'update');
+  const bridge = RUST.bridge!;
+  const place = timeCalls(bridge.stage, 'place'), draws = timeCalls(bridge.draws, 'frame');
+  const bodies = timeCalls(bridge.bodies, 'sync');
   observePerfHud(true);
   const lines: string[] = [];
   trees.tick = function () {
@@ -231,11 +258,22 @@ async function watchMenu(lab: Lab, mode: Choice) {
     lines.push(`  ${frame} (${lastFrameMs().toFixed(1)} ms, longest part ${peak.name} ${peak.ms.toFixed(1)}): `
       + `${work ? work.calls - last.calls : '?'} menu renders (${writes}), `
       + `bag sheet ${ms.toFixed(2)} ms, ${sent} changes, slowest sheet ${panel} ${longest.toFixed(1)} ms, `
-      + `all sheets ${sheets.toFixed(1)}, visibility ${visibility.lap().toFixed(1)} ms\n`
+      + `all sheets ${sheets.toFixed(1)}, visibility ${visibility.toFixed(1)} ms\n`
       + `    bag nodes ${followed} followed, ${matched} matched, ${removed} removed, `
       + `${unfinished ? 'unfinished' : 'complete'}\n`
       + `    stages (ms) ${stages}, scene removal ${remove.lap().toFixed(1)}, player updates ${player.lap().toFixed(1)}, `
       + 'place/write/engine ' + [stats.placeMs, stats.walkMs, stats.engineMs].map(ms => ms.toFixed(1)).join('/'));
+    lines.push(`    inside bridge (ms) place ${place.lap().toFixed(1)} (${bridge.stage.count.written} locals), `
+      + `records ${draws.lap().toFixed(1)}, bodies ${bodies.lap().toFixed(1)}`);
+    const artwork = [...costs].sort((a, b) => b[1] - a[1]).slice(0, 5)
+      .map(([key, cost]) => `${key} ${cost.toFixed(1)}`);
+    if (pictures || checks.length) {
+      lines.push(`    visibility checks (ms) ${checks.join(', ') || '-'}, ${pictures} pictures in `
+        + `${painting.toFixed(1)} ms (${artwork.join(', ') || '-'})`);
+    }
+    costs.clear();
+    checks.length = 0;
+    visibility = painting = pictures = 0;
     sheets = 0;
     longest = 0;
     panel = '';
@@ -293,7 +331,11 @@ async function watchMenu(lab: Lab, mode: Choice) {
     observePerfHud(false);
     remove.stop();
     player.stop();
-    visibility.stop();
+    place.stop();
+    draws.stop();
+    bodies.stop();
+    Element.prototype.checkVisibility = check;
+    Label.prototype.paint = paint;
     perfClock.now = clock;
     lab.drawing = drawing;
   }
@@ -353,6 +395,8 @@ async function firstDraw(lab: Lab) {
     place: timeCalls(Player.prototype, 'place'),
     pose: timeCalls(Player.prototype, 'pose'),
     merge: timeCalls(HeroAsOne.prototype, 'sync'),
+    lamps: timeCalls(LampShadows.prototype, 'keepOwn'),
+    movers: timeCalls(LampShadows.prototype, 'moved'),
   };
   try {
     const before = HANDED.bytes;
@@ -396,11 +440,21 @@ async function builtByChoosing(lab: Lab, canary: boolean, mode: Choice = 'stress
     await lab.step(SETTLE);
   }
   const chose = Player.built;
+  const row = hall.hallHeroes().map(hero => hero.player);
+  const spare = hall.focusedSpare?.();
+  const registered = spare?.obj.parent === G.scene;
+  if (registered && (spare.obj.visible || G.players.includes(spare))) {
+    throw new Error('lab: behind: spare active before choosing it');
+  }
   if (canary) hall.dropSpareHeroes();
   const lights = heroLights();
   const compiled = PIPELINES.made;
   if (G.enemies.some(e => e.def.dummy)) throw new Error('lab: behind: a dummy was active inside the hall');
   const { picked, menu, rendered } = await watchMenu(lab, mode);
+  if (registered && !canary && (spare !== G.player || !spare.obj.visible || spare.obj.parent !== G.scene)) {
+    throw new Error('lab: behind: the registered spare did not become the visible hero');
+  }
+  menu.push(`  playable rig registered before Enter: ${registered ? 'yes' : 'no'}`);
   const yard = G.enemies.filter(e => e.def.dummy);
   if (yard.length !== YARD_DUMMIES.length || yard.some(e => !e.obj.visible || e.obj.parent !== G.scene || !e.meter)) {
     throw new Error('lab: behind: missing training dummy or meter after the swap');
@@ -411,6 +465,12 @@ async function builtByChoosing(lab: Lab, canary: boolean, mode: Choice = 'stress
   }
   await lab.step(SETTLE);
   if (outgoing.parent) throw new Error('lab: behind: the previous hero stayed attached after the swap');
+  for (const display of row) {
+    if (heroCastersOf(display.obj).length) throw new Error('lab: behind: the hidden row still casts shadows');
+    display.model.root.traverse(piece => {
+      if (piece.layers.mask === 1 << CROWD_LAYER) throw new Error('lab: behind: a retired piece stayed merged');
+    });
+  }
   if (hall.hallOpen()) throw new Error('lab: behind: Enter never chose a hero');
   if (G.player.cls.id !== CLASS_IDS[target]) throw new Error('lab: behind: the wrong hero was chosen');
   const drawing = lab.drawing;

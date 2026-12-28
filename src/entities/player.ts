@@ -827,7 +827,9 @@ export class Player {
   /** Back in the scene from `stowed`, as if just built in `equipped`. */
   unstowed(equipped: Profile['equipped']): void {
     this.activateLights();
-    G.scene.add(this.obj);
+    // A settled selection is already registered, hidden. Adding it again removes and
+    // re-enters every bone and piece. reset() makes the root visible below.
+    if (this.obj.parent !== G.scene) G.scene.add(this.obj);
     // takeSpareHero checked the exact gear and detail. Stats and key bindings can still have changed.
     this.recomputeStats(equipped, true);
     this.reset();

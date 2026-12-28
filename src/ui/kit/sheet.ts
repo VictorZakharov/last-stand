@@ -276,6 +276,7 @@ export class SheetTree implements Forwarded {
    *  read their boxes took every step, and what stood below them was left for the frame the menu opened in. */
   private paceRound = 1;
   private paced = false;
+  private changedDuringRound = false;
 
   /** Build a closed menu in steps, keeping its first page painted until opened. The root is laid out unseen
    *  (opacity 0, which takes no hits), so what its first page works out from its boxes is done before it opens: kept
@@ -441,7 +442,7 @@ export class SheetTree implements Forwarded {
   private tick(): void {
     takeMutations();
     const envChanged = environmentChanged();
-    if (!this.dirty && !envChanged) {
+    if (!this.dirty && !this.unfinished && !envChanged) {
       this.followControls();
       return;
     }
@@ -460,13 +461,16 @@ export class SheetTree implements Forwarded {
       : unseen && this.unfinished && frameElapsedMs() >= this.stepMs;
     if (!this.hold && spent && this.skipped < SKIP_MOST) {
       this.skipped++;
-      this.dirty = true;
+      if (envChanged) this.dirty = true;
       if (whole) this.whole = true;
       markSheetDeferred();
       return;
     }
     this.skipped = 0;
     markSheetTickRan();
+    // Continuing an unfinished pass is independent of invalidation. Remember an
+    // actual change in case it affects a sibling already visited in this round.
+    if (this.unfinished && (this.dirty || envChanged)) this.changedDuringRound = true;
     this.dirty = false;
     this.whole = wholeWaits;
     this.firstFollows = 0;
@@ -486,9 +490,11 @@ export class SheetTree implements Forwarded {
     this.followControls();
     if (!this.unfinished) {
       this.paceRound++;
-      // (what the round passed by may have changed since it was followed)
-      if (this.paced) this.dirty = true;
+      // Repeating solely because the pass spanned frames kept the closed pause
+      // menu visiting the same rows forever, even after a round that sent nothing.
+      if (this.paced && this.changedDuringRound) this.dirty = true;
       this.paced = false;
+      this.changedDuringRound = false;
     }
     if (this.making && !this.unfinished) this.madeAll = true;
     this.making = false;
@@ -503,7 +509,7 @@ export class SheetTree implements Forwarded {
       this.dirty = true;
     }
     const sent = takeUnlaid() || kitSent() !== before;
-    if (this.unfinished || sent) this.dirty = true;
+    if (sent) this.dirty = true;
     if (this.unfinished) UNFINISHED.add(this);
     else UNFINISHED.delete(this);
     // (ready a frame after its words are painted, their sizes laid out: waiting for a frame that sends nothing, a
@@ -1202,8 +1208,10 @@ export class SheetTree implements Forwarded {
    *  advance, so harnesses finish in a single frame. A closed menu still being built makes its next `FIRST_LEAST`
    *  nodes whatever else they take. */
   private paceSpent(): boolean {
+    // First builds already yield three frames out of four when busy. Keep
+    // their minimum progress even under load, unlike a later refresh.
+    if (this.making && this.firstFollows < FIRST_LEAST) return false;
     const least = this.stepMs < STEPS_MS ? 2 : FIRST_LEAST;
-    if (this.making && this.firstFollows < least) return false;
     return this.paceNodes >= least && perfClock.now() - this.paceBegan > this.stepMs;
   }
 

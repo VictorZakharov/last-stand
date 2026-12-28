@@ -88,6 +88,7 @@ interface Turn {
 /** A frame's counts. */
 interface Counts {
   followed: number;
+  bySheet?: Map<string, number>;
   wholeBag?: boolean;
   boxesRead: number;
   sent: number;
@@ -107,6 +108,9 @@ async function countsIn(run: () => Promise<void>): Promise<Counts> {
   const followOwn = trees.followOwn;
   trees.followOwn = function countedFollow(this: SheetTree, ...asked: unknown[]): unknown {
     counts.followed++;
+    const sheet = this.root.element.id || this.root.element.tagName;
+    const visited = counts.bySheet ??= new Map();
+    visited.set(sheet, (visited.get(sheet) ?? 0) + 1);
     // A closed panel can now spread a whole pass over many frames and stay under the
     // single-frame count. Catch a full inventory traversal when it starts, too.
     if (asked[0] === this.root && this.root.element.id === 'menu' && !(this as unknown as { some: boolean }).some) {
@@ -208,7 +212,8 @@ function countsSaid(counts: Counts): string {
   const { followed, boxesRead, sent, paints, asked } = counts;
   const pixels = Math.round(paints.pixels / 1000);
   const sizes = paints.pictures ? `: ${sizesSaid(paints)}` : '';
-  return `${followed} nodes followed, ${boxesRead} boxes read, ${sent} changes sent, `
+  const sheets = [...counts.bySheet ?? []].map(([name, n]) => `${name} ${n}`).join(', ');
+  return `${followed} nodes followed (${sheets}), ${boxesRead} boxes read, ${sent} changes sent, `
     + `${paints.pictures} pictures painted (${pixels} thousand pixels${sizes}), `
     + `the page's styles asked ${asked.asks} times`;
 }
@@ -228,6 +233,10 @@ function eventLines(name: string, turns: Turn[], quiet: Turn[], quietOpen: Turn[
   const over = wholeMs(now) - wholeMs(still);
   const overOpen = wholeMs(now) - wholeMs(middleOf(quietOpen));
   const costs = turns.map(wholeMs);
+  const peak = turns[costs.indexOf(Math.max(...costs))];
+  const slowest = [...peak.parts, ['writes', peak.writeMs] as const,
+    ['styles and layout', peak.stylesMs + peak.layoutMs + peak.afterMs] as const]
+    .sort((a, b) => b[1] - a[1]).slice(0, 4).map(([part, time]) => `${part} ${ms(time)}`);
   const parts = [...now.parts]
     .map(([part, time]) => ({ part, time, more: time - (still.parts.get(part) ?? 0) }))
     .filter((row) => Math.abs(row.more) >= 0.05)
@@ -244,6 +253,7 @@ function eventLines(name: string, turns: Turn[], quiet: Turn[], quietOpen: Turn[
       + `${ms(now.afterMs)}`,
     `${name}: ${costs.filter(t => t >= 20).length}/${costs.length} at least 20 ms, `
       + `peak ${ms(Math.max(...costs))} ms including the first turn`,
+    `${name}: longest turn's parts (ms) ${slowest.join(', ')}`,
     `${name}: the frame's parts over a quiet frame's (ms, not the same twice): ${parts.join(', ') || 'none'}`,
     `${name}: of the frame, the page's styles as its panels asked for them ${ms(askMs)} ms (a quiet frame's `
       + `${ms(stillAskMs)}): what the frame itself wrote to the page, brought up to date for the first to ask `

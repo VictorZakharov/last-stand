@@ -857,10 +857,25 @@ export class HeroAsOne {
    *  rebuild nothing to keep, and every slot was merged anew. */
   private setAside(): void {
     if (!this.built) return;
-    castersByRoot.delete(this.obj);
+    this.withdrawSlots();
     this.restorePieces();
+  }
+
+  private withdrawSlots(): void {
+    castersByRoot.delete(this.obj);
     for (const slot of this.slots) slot.mesh.removeFromParent();
     this.built = false;
+  }
+
+  /** A hidden hall rig about to leave the stage. Withdraw its slots now, but
+   *  restore the pieces only after their draw records are gone, or before a
+   *  quick return reclaims the rig. No hidden replacement records to write. */
+  retireHidden(): () => void {
+    if (this.obj.visible) throw new Error('cannot retire a visible hero');
+    const pieces = this.mergedPieces;
+    this.mergedPieces = [];
+    if (this.built) this.withdrawSlots();
+    return () => { for (const piece of pieces) restorePiece(piece); };
   }
 
   private clear(): void {
@@ -961,7 +976,6 @@ export class HeroAsOne {
       const litColor = part.color;
       pieces.push({
         mesh, key: pieceKey(sk, signature), layers: mesh.layers.mask, casts: mesh.castShadow, material: mat,
-        unplaced: !!mesh.userData.sculpted && !skinned.isSkinnedMesh,
       });
 
       let bucket = sceneBuckets.get(sk.key);
@@ -1129,10 +1143,9 @@ export class HeroAsOne {
       slot.mesh.userData.reach = slot.mesh.castShadow ? shadowReach : sceneReach;
     }
 
-    for (const { mesh, unplaced } of pieces) {
-      mesh.layers.set(CROWD_LAYER);
-      if (unplaced) mesh.userData.unplaced = true;
-    }
+    // The stage still tracks these nodes under their joints. Only their draw layer
+    // changes. Restoring it must not queue hundreds of unchanged local transforms.
+    for (const { mesh } of pieces) mesh.layers.set(CROWD_LAYER);
     this.gone ??= madeAside(() => goneNode(this.obj));
 
     const holder = holderOf();

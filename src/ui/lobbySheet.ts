@@ -105,6 +105,9 @@ export const LOBBY: Sheet = [
   // everything in it: as `#menu.stowed .panel` with `hits: false`, the bag's opening and shutting followed all 92
   // of the lobby's nodes again for these three panels' fade, `npm run lab -- bagopen`)
   { at: '#menu .panel', under: 'stowed', shut: true, look: { opacity: 0 } },
+  // Returning to the hall leaves the bag stowed. Let prepareHidden paint the new hero's
+  // equipment behind the invisible root, just as on a first visit. Keep the loadout shut.
+  { at: '#menu .menu-right', under: 'hidden', shut: false, look: { keepsTexts: true } },
   { at: '#menu .menu-right', under: 'stowed', shift: [24, 0] },
   { at: '#menu #loadout', under: 'stowed', shift: [0, 24] },
   { at: '.menu-center', flex: true,

@@ -166,6 +166,7 @@ export function brassButton(element: Element, w: number, h: number): Painted {
 export function storeTitle(_: Element, w: number, h: number): Painted {
   return {
     key: 'inventory-heading',
+    shared: true,
     paint(c) {
       c.save();
       c.translate(15, (h - 6) / 2 + 6);

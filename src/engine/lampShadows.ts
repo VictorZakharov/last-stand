@@ -109,7 +109,9 @@ export class LampShadows {
     this.ownAsked = asked;
     // (its merged casters only where the plain levels bake the same shadow: hidden by them at High alone, a crypt's
     // brazier would light the stone it stands on at Low and leave it dark at High)
-    this.askOwn(casting, place ? stillCasters(place, isStillRoom(place)) : []);
+    // With no maps to draw, clear the previous place's lights without updating
+    // the entire new place's matrices or collecting casters nobody will read.
+    this.askOwn(casting, place && casting.length ? stillCasters(place, isStillRoom(place)) : []);
   }
 
   /** One of the place's own lights' place among the maps, or -1 while it has none drawn. */

@@ -61,8 +61,8 @@ export interface FarDetail {
   readonly far: boolean;
   /** the meshes that have a coarse geometry */
   readonly meshes: number;
-  /** A fresh offstage hero's first close view, pausing between coarse meshes. */
-  prepareClose(): Generator<void, void, undefined>;
+  /** A spare's first close view. While focused, keep taking late worker results until interrupted. */
+  prepareClose(focused?: boolean): Generator<void, void, undefined>;
   update(distance: number): void;
   dispose(): void;
 }
@@ -536,10 +536,26 @@ export function farDetail(root: Node | readonly Mesh[], foe = false, whole = fal
   return {
     get far() { return far; },
     get meshes() { return pairs.length; },
-    *prepareClose() {
+    *prepareClose(focused = false) {
       if (detailPending()) tickDetail();
       find();
       yield;
+      if (focused) {
+        // The hall advances this once per frame. Spend unused budget on one mesh,
+        // also after the initial allowance or a late answer from the simplifier.
+        // A choice can interrupt any yield. update() continues with the same queue.
+        for (;;) {
+          while (waiting.length) {
+            handOver(true);
+            yield;
+          }
+          show(0);
+          if (settled && wasWhole === shadowsWhole()) return;
+          while (found === shadowDetailVersion()) yield;
+          find();
+          yield;
+        }
+      }
       // Spend at most the first update's allowance across all turns. Later frames may have
       // their own live uploads, so check their remaining budget again after each pause.
       let left = frameBudget();
