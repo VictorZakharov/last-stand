@@ -273,11 +273,6 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `greatDoor.ts`: keep each moving leaf merged under its own hinge. The front wall leaves a recess
   (`FRONT.passage`) behind the arch. Extend the landing floor through it or a walking guard drops
   1.6 m as soon as he passes the wall. The ordinary player entrance still leads to the separate hall.
-- `greatStair.ts`: one flight to a landing (the Marshal's seat stands there), a sweep either side of it to the galleries.
-  The landing is the lower floor's (`Storey.from` is over it), and the cursor's ray meets it by `Storey.landings`. A sweep's
-  line, its steps, its balustrade and what holds a body to it are all read from `onSweep`; the floor's height is
-  `stairHeight`'s, which the relief is baked from: change `SWEEP` and all of them follow. Two straight flights by the door
-  stood here first (from the owner: "this is very lame stairs", "like a king's place").
 - `groom.ts` works back from the horse to the wrist with `fistReach`. Keep the brush's handle and the fist on the
   same axis when seating it after the arm moves. `npm run castle -- grooming` measures both stops against the meshes.
   During cleaning, solve both hands from the pad's face before posing, then seat both props after the elbows bend.
@@ -305,8 +300,9 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `hills.ts`, `land.ts`: what's seen over the walls and the balustrade, pictured from the garden's edge, the gate and the
   roof. A ridge has edged spurs, its gullies dark in its vertices: in smooth waves it was dunes.
 - `ink.ts` cuts each letter into millimetre strokes on the seven facets of the right page. The same sequence drives the nib and the ink mesh’s draw range. Keep the ink out of the static merge. Lift between strokes, keep completed words through a conversation, and clear the range only once the moving sheet covers them. `papers.ts` reserves two blank lines on the working ledgers alone.
-- `innerCut.ts`, `innerWalls.ts`, `keep.ts`, `keepCut.ts`, `keepLamps.ts`, `keepOutside.ts`, `overhead.ts`, `roomSight.ts`,
-  `roseGlass.ts`, `rugPainting.ts`: the keep's shell, what goes for the camera, its lamps, its outside: read
+- `greatStair.ts`, `innerCut.ts`, `innerWalls.ts`, `keep.ts`, `keepCut.ts`, `keepLamps.ts`, `keepOutside.ts`, `overhead.ts`,
+  `roofFlags.ts`, `roomSight.ts`, `roseGlass.ts`, `rugPainting.ts`, `stairFade.ts`, `storey.ts`: the keep's shell, its stair
+  and upper floor, what goes for the camera, its lamps, its outside: read
   [`docs/agents/highwarden-keep.md`](../../../docs/agents/highwarden-keep.md) before changing one.
 - `keepRoom.ts` uploads scenery while seating folk. Rescan both floors for additions under the storey.
   `decorWorker.ts` builds wall finishes, archive shelves, chapel fittings, furniture and hearths.
@@ -486,8 +482,6 @@ match that level of detail here"). What each rule below was learned from is a pi
   wrist 175 degrees while every strike still met its mark. Keep the guard in the blade's cutting plane.
 - `sprinkle.ts` stops lateral motion on landing. Letting salt travel for the whole gesture took it
   423 mm from the centre of a pot with a 285 mm opening radius.
-- `stairFade.ts` reveals the gallery through the landing independently of the collision floor. Swap materials only
-  during the reveal. The actors, seats and chess pieces keep their positions.
 - `stalls.ts`, `roofing.ts`, `thatch.ts`: an awning's cloth, a slate and a coat of straw each lap the one below, as a step
   does the next: met edge to edge, a line of light shows through. A slate's
   thickness is seen at the eave. Thatch courses end in a lip (`DOWN`), or it's a quilt.
@@ -495,10 +489,6 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `stoneVaults.ts`, `cellarRooms.ts`, `cellarStores.ts`, `cellarWorks.ts`: the cellars. A vault springs from columns and corbels,
   and each side of a bay is open to its full height in its middle, where the doorways are. The cells hold nobody: a bed for
   whoever the ale has beaten, onions, brooms. Friendly, not a dungeon. No window anywhere: the lanterns are all its light.
-- `storey.ts`: the upper floor (`UPPER`), its galleries and its bridge; the stair up to them is `greatStair.ts`'. The room tells the ground which
-  floor he's on each frame (`standAt`), or the walls and obstacles are the other floor's; an obstacle or a wall says
-  whose it is by `aloft`. From above, the upper floor is left out while he's under it, and `showUpper` says so to the
-  cursor.
 - `suits.ts`, `warden.ts`: one harness in two stuffs: the wardens' marble and the suits' steel (`inSteel` swaps the materials).
 - `stonework.ts`, `wallwork.ts`, `towers.ts`: a moulding is run along an `archLine`, a wall's stones are one size
   whichever way it's long.

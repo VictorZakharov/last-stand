@@ -8,6 +8,11 @@ Notes of [`src/world/castle`](../../src/world/castle/AGENTS.md), a bullet a modu
   in the court is the one kept for her. Seen from above the slates go, and the loft's boards and ties lie under them
   (`attic`): its wall's bare top read as an unfinished platform. All of it is built in the scenery's worker with the
   keep's outside: nothing there may burn, wave or shine by a light of its own.
+- `greatStair.ts`: one flight to a landing (the Marshal's seat stands there), a sweep either side of it to the galleries.
+  The landing is the lower floor's (`Storey.from` is over it), and the cursor's ray meets it by `Storey.landings`. A sweep's
+  line, its steps, its balustrade and what holds a body to it are all read from `onSweep`; the floor's height is
+  `stairHeight`'s, which the relief is baked from: change `SWEEP` and all of them follow. Two straight flights by the door
+  stood here first (from the owner: "this is very lame stairs", "like a king's place").
 - `innerCut.ts`: over the shoulder, the inner wall between the camera and him fades away over its lowest courses, with what
   hangs on it, and a tall piece against a wall with it (`tallPieces`, `roomed.ts`). The camera never stops at these walls: the
   rooms are 4.5 m across, less than the boom at most turns, and it would come in at every one (from the owner, of the
@@ -61,3 +66,9 @@ Notes of [`src/world/castle`](../../src/world/castle/AGENTS.md), a bullet a modu
   of stone it read as a painted shield.
 - `rugPainting.ts`, `rugs.ts`: a runner is woven of panels dealt in turn, never one over and over (from the owner: "we need a
   less repeating carpet pattern").
+- `stairFade.ts` reveals the gallery through the landing independently of the collision floor. Swap materials only
+  during the reveal. The actors, seats and chess pieces keep their positions.
+- `storey.ts`: the upper floor (`UPPER`), its galleries and its bridge; the stair up to them is `greatStair.ts`'. The room tells the ground which
+  floor he's on each frame (`standAt`), or the walls and obstacles are the other floor's; an obstacle or a wall says
+  whose it is by `aloft`. From above, the upper floor is left out while he's under it, and `showUpper` says so to the
+  cursor.
