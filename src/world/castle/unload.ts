@@ -6,6 +6,8 @@ import { GOODS, manifest, RECEIPT, type Goods } from './dayBook.ts';
 import { DELIVERY } from './freightRoute.ts';
 
 export const BAY = { x: -19.86, z: -33.26, bar: -31.65, floor: 0.66 };
+/** Opening in the court and the two strokes of the receiving lift (m). */
+export const PIT = { side: 0.61, back: 0.69, front: 0.61, drop: 2.88, tunnel: 1.58 };
 const NORTH = Math.PI, EAST = NORTH / 2;
 const { x: dock, z: nose } = DELIVERY;
 const aisle = -19.47;
@@ -46,24 +48,28 @@ export function loadAt(t: number): Goods {
 /** Place the two men on opposite ends before lifting. The one going
  * backwards leads through the narrow lane. Turn again on the apron so the
  * men pass either side of the scale, never over the weighing platform. */
-export function carryAt(load: Goods, u: number) {
+export function carryAt(load: Goods, u: number, returning = false) {
   const chest = load === 'chest';
   const deck = atTail(load, u + startOf(load));
   const grip = easeIn(u, 0, 1.1) * easeIn(u, 25.35, 24.25);
   const lift = easeIn(u, 1.16, 2.52) * easeIn(u, 24.15, 22.75);
   const off = stride(u, 2.6, 4.4);
-  const across = stride(u, 4.49, chest ? 7.1 : 7.65);
+  const across = chest ? stride(u, 4.49, 7.1) : returning ? stride(u, 4.49, 7.65) : stride(u, 5.2, 8.18);
   const along = stride(u, chest ? 7.14 : 8.35, 14.95);
   const round = easeIn(u, 14.98, 17.15);
   const enter = stride(u, 18.45, 22.6);
   // Walk beyond the foot of the kitchen stair before turning in line.
   // The rear bearer's boot swings almost a metre farther south than the box.
   const clear = chest ? -0.23 * across * easeIn(u, 10.8, 8.62) : 0;
-  const x = change(dock + deck.x, aisle, across) + clear + (BAY.x - aisle) * round;
-  const corner = chest ? turn : turn - 0.13;
-  const z = change(rear, corner, off) + (-30.27 - corner) * along + (BAY.z + 30.27 + (chest ? 0 : 0.38)) * enter;
+  // A solo bearer steps back from the tail and pivots on his boots.
+  // Turn the load about his waist instead of orbiting a stationary sack.
+  const arm = chest || returning ? 0 : 0.399;
   const yaw = chest ? EAST * (easeIn(u, 6.43, 8.98) - round)
-    : NORTH - EAST * (easeIn(u, 4.26, 5.46) - easeIn(u, 7.08, 8.43));
+    : NORTH - EAST * (easeIn(u, 4.24, 5.91) - easeIn(u, 6.96, 8.66));
+  const x = change(dock + deck.x, aisle, across) + clear + (BAY.x - aisle) * round + arm * Math.sin(yaw);
+  const corner = chest ? turn : turn - 0.13 - arm * 0.42;
+  const z = change(rear, corner, off) + (-30.27 - corner) * along
+    + (BAY.z + 30.27 + (chest ? 0 : 0.38)) * enter + arm * (1 + Math.cos(yaw));
   return { load, x, z, yaw, lift, grip, blocked: u >= 17.15 && u < 18.45, walk: 0, floor: COURT, roll: deck.roll };
 }
 
@@ -82,7 +88,7 @@ export function unloading(index: number, t: number) {
   const { split, rejected } = manifest(index, load);
   const returning = rejected && u > 30;
   const phase = returning ? 55.35 - u : u;
-  const action = carryAt(load, phase);
+  const action = carryAt(load, phase, returning);
   // Back out through the narrow gate, turn on the apron and face down
   // the lane. Complete the turn to face the rollers before setting down.
   if (returning) {
@@ -93,7 +99,10 @@ export function unloading(index: number, t: number) {
   const { start: lower, end: seated } = closingAt(rejected, load);
   const gate = Math.min(easeIn(u, 16.85, 18.25), easeIn(u, seated, lower));
   const crank = easeIn(u, 13.8, 16.69) * easeIn(u, seated + 3.1, seated + 0.14);
-  const down = rejected ? 0 : easeIn(u, 34, 47);
+  // Land before turning east. The pallet clears the well before the
+  // same load appears through the larder hatch (u=43.5).
+  const down = rejected ? 0 : easeIn(u, 34, 39.6);
+  const slide = rejected ? 0 : PIT.tunnel * easeIn(u, 39.8, 42.8) * easeIn(u, 47.8, 45);
   const up = easeIn(u, 48, 58);
   const weighing = easeIn(phase, 23.85, 24.22);
   const scale = weighing * easeIn(u, 34, 31);
@@ -110,5 +119,5 @@ export function unloading(index: number, t: number) {
   const panX = 0.105 * (load === 'sack' ? easeIn(u, 25.4, 24.4) : 1);
   const brokenSeal = manifest(index, 'basket').rejected;
   return { action, u, phase, gate, crank, surface, rejected, returning, split, damage, scale, down, up, brokenSeal,
-    caught, spillAge, catchGrip, panX };
+    caught, spillAge, catchGrip, panX, slide };
 }

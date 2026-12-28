@@ -35,9 +35,10 @@ export class Quill {
   }
 
   /** Tilt the hand onto the little-finger edge with the thumb uppermost. */
-  reach(body: Body, nib: Vec3, axis: Vec3, wrist: Vec3, along = holdAt): void {
+  reach(body: Body, nib: Vec3, axis: Vec3, wrist: Vec3, along = holdAt, turn = 0): void {
     this.orient();
     const { at, rotation } = this;
+    if (turn) rotation.premultiply(this.inverse.setFromAxisAngle(up, turn));
     const scale = body.root.scale.y;
     wrist.copy(nib).addScaledVector(axis, -(0.16 - along) * scale)
       .addScaledVector(at.copy(seat).applyQuaternion(rotation), -scale * body.hands.R.vis.scale.x);

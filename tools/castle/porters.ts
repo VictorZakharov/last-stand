@@ -6,16 +6,17 @@ import { preloadHands } from '../../src/entities/models/hands';
 import { G } from '../../src/state';
 import type { Body } from '../../src/world/castle/folk';
 import { CART } from '../../src/world/castle/freightCart';
-import { DELIVERY } from '../../src/world/castle/freightRoute';
-import { lading } from '../../src/world/castle/lading';
+import { DELIVERY, droverAt, freightAt } from '../../src/world/castle/freightRoute';
+import { lading, YARD_POSTS, YARD_WORK_END } from '../../src/world/castle/lading';
 import { castleMats } from '../../src/world/castle/mats';
 import { porters, type Load, type Porters } from '../../src/world/castle/porter';
+import { MILL_REACH } from '../../src/world/castle/porterMill';
 import { startOf, unloading } from '../../src/world/castle/unload';
 import { wardRelief } from '../../src/world/castle/wardFloors';
 import { setRelief } from '../../src/world/ground';
 import { checkBayWatch } from './bayWatch';
 import { porterAttachments } from './porterAttachments';
-import { porterObstacles, tailoringCheck } from './porterObstacles';
+import { bodyProbes, porterObstacles, tailoringCheck } from './porterObstacles';
 import { porterSupport, supportCanary } from './porterSupport';
 import { transitions } from './transitions';
 
@@ -80,6 +81,8 @@ function checkLoad(pair: Porters, load: Load, hz: number, measured: string[], fa
   const wheel = wheelCheck(people);
   const object = pair.cargo[load];
   const anchor = new Vec3();
+  const hip = new Vec3(), parcel = new Vec3();
+  let lead = 0, release = 0, raised = 0, high = 0, low = Infinity, pivot = 0, sweep = 0;
   const last = people.flatMap(node => {
     const { hands } = node.userData.motionRig as Body;
     return [hands.L, hands.R].map(hand => ({ hand, node, at: new Vec3(), angle: new Quat() }));
@@ -100,6 +103,30 @@ function checkLoad(pair: Porters, load: Load, hz: number, measured: string[], fa
     G.time = startOf(load) + t;
     const job = lading(unloading(refused ? 2 : 0, G.time));
     pair.pose(1 / hz, G.time, job);
+    if (load === 'chest' && job.grip < 1 && t >= 0 && t < 26) {
+      const first = t < 1.1;
+      const which = first ? 0 : 1;
+      if (job.crew![which].grip === 1) {
+        const contacts = pair.contacts();
+        const holding = first ? contacts.slice(0, 2) : contacts.slice(-2);
+        if (holding.length === 2 && holding.every(c => c.curl > 0.55 && Math.hypot(c.off, c.along) < 0.003)) {
+          if (first) lead++;
+          else release++;
+        }
+      }
+    }
+    if (t >= 2.5 && t <= 4) raised = Math.max(raised, object.position.y - COURT);
+    if (t <= 4.24) {
+      hip.copy(people[0].position);
+      parcel.copy(object.position);
+    } else if (t < 5.91) {
+      pivot = Math.max(pivot, hip.distanceTo(people[0].position));
+      sweep = Math.max(sweep, Math.hypot(object.position.x - parcel.x, object.position.z - parcel.z));
+    }
+    if (t > 9 && t < 14) {
+      low = Math.min(low, object.position.y - COURT);
+      high = Math.max(high, object.position.y - COURT);
+    }
     if (!shadows.visible || shadows.count < 2) missing++;
     for (let k = 0; k < shadows.count; k++) {
       shadows.getMatrixAt(k, patch);
@@ -160,6 +187,11 @@ function checkLoad(pair: Porters, load: Load, hz: number, measured: string[], fa
     }
   }
   const role = 'Porters ' + load + (refused ? ' refused' : '');
+  measured.push(`${role} clear ${raised.toFixed(3)}, walk ${low.toFixed(3)}–${high.toFixed(3)} m, `
+    + (count === 2 ? `lead ${lead}, release ${release}` : `pivot ${pivot.toFixed(3)}, sweep ${sweep.toFixed(3)}`));
+  if (!(raised - high > 0.16 && high - low > 0.012 && high < 0.72)) faults.push(role + ' held too high or stiff');
+  if (count === 2 ? lead < hz * 0.9 || release < hz * 0.4 : pivot > 0.35 || sweep < 0.5)
+    faults.push(role + ' missing handover or pivot');
   measured.push(role + ' contact shadows ' + contact + ', detached ' + airborne + ', missing ' + missing);
   if (!contact || airborne || missing) faults.push(role + ' contact shadow');
   measured.push(`${role} ${held} clamped, ${still} waiting, grip ${gap.toFixed(4)} m at ${worst}, `
@@ -200,6 +232,86 @@ function checkIdle(pair: Porters, hz: number, measured: string[], faults: string
   measured.push('Idle glances ' + watch.map(m => m.glance.toFixed(1) + '° at ' + m.when.toFixed(1)).join(', '));
   if (moved > 0.001 || watch.some(m => m.glance < 10 || m.glance > 24) || Math.abs(watch[0].when - watch[1].when) < 1)
     faults.push('Idle porter moved or missed glance');
+}
+
+// Check both hands, the crank and the actual approach. A man must be
+// back at the same bench before the next round or the closing walk.
+function milling(pair: Porters, hz: number, measured: string[], faults: string[]) {
+  const full = pair.crew.map((node, i) => ({
+    node, last: node.position.clone(), steps: 0, sweep: 0, start: new Vec3(), end: new Vec3(),
+    crank: node.parent!.getObjectByName('kitchen quern ' + i)!.getObjectByName('quern crank')!,
+    probes: bodyProbes(node),
+  }));
+  let bench = Infinity, where = '';
+  let gap = 0, held = 0, turn = 0, pairGap = Infinity, cart = Infinity, speed = 0, wrong = 0;
+  const check = [[0, DELIVERY.arrives - 2], [DELIVERY.leaves - 1, YARD_WORK_END + 1]];
+  for (const [from, to] of check) {
+    pair.pose(0, 0, null);
+    for (let i = 0; i <= hz * (to - from); i++) {
+      const t = from + i / hz;
+      const job = lading(unloading(0, t));
+      pair.pose(1 / hz, t, job);
+      const team = freightAt(t), man = droverAt(t, team);
+      const grips = pair.contacts();
+      let hand = 0;
+      for (const [index, member] of full.entries()) {
+        const { node, crank, last } = member;
+        const mark = job.crew![index];
+        const { x, z } = node.position;
+        if (i) speed = Math.max(speed, node.position.distanceTo(last) * hz);
+        if (Math.hypot(x - YARD_POSTS[index].x, z - YARD_POSTS[index].z) >= 3) member.steps++;
+        if (t < 8 || t >= YARD_WORK_END) {
+          if (Math.hypot(x - YARD_POSTS[index].x, z - YARD_POSTS[index].z) > 0.001) wrong++;
+        }
+        last.copy(node.position);
+        for (const probe of member.probes) {
+          const p = probe.joint.localToWorld(probe.pos.copy(probe.local));
+          for (const mill of YARD_POSTS) {
+            const x = Math.abs(p.x - mill.x), z = Math.abs(p.z - mill.z + MILL_REACH), y = p.y - COURT;
+            // The men stand with their toes under the table. Probe the
+            // underside, aprons, legs and central stretcher separately.
+            const board = (w: number, h: number, d: number, u: number, v: number, a: number) =>
+              Math.hypot(Math.max(0, Math.abs(x - u) - w / 2), Math.max(0, Math.abs(y - v) - h / 2),
+                Math.max(0, Math.abs(z - a) - d / 2));
+            const off = Math.min(board(0.97, 0.062, 0.6, 0, 0.779, 0),
+              board(0.084, 0.75, 0.084, 0.41, 0.375, 0.215), board(0.9, 0.078, 0.055, 0, 0.714, 0.211),
+              board(0.8, 0.08, 0.06, 0, 0.214, 0), board(0.066, 0.096, 0.466, 0.41, 0.198, 0)) - probe.radius;
+            if (off < bench) {
+              bench = off;
+              where = index + ' ' + probe.name + '@' + t.toFixed(3);
+            }
+          }
+        }
+        cart = Math.min(cart, Math.hypot(x - team.ax, z - team.az) - 1, Math.hypot(x - team.x, z - team.z) - 0.83,
+          Math.hypot(x - man.x, z - man.z) - 0.66);
+        const amount = mark.mill?.grip ?? 0;
+        if (amount < 1) {
+          hand += Number(amount > 0) + Number(amount > 0.16);
+          continue;
+        }
+        if (!member.sweep) crank.getWorldPosition(member.start);
+        member.sweep = Math.max(member.sweep, crank.getWorldPosition(member.end).distanceTo(member.start), 1e-6);
+        for (let k = 0; k < 2; k++) {
+          const c = grips[hand++];
+          if (!c || c.curl < 0.55 || c.across > 0.01) {
+            wrong++;
+            continue;
+          }
+          gap = Math.max(gap, Math.hypot(c.off, c.along));
+          turn = Math.max(turn, c.wrist * degrees);
+          held++;
+        }
+      }
+      pairGap = Math.min(pairGap, pair.crew[0].position.distanceTo(pair.crew[1].position));
+    }
+  }
+  measured.push(`Mills ${held} samples, wrong ${wrong}, gap ${gap.toFixed(5)}, wrist ${turn.toFixed(1)}°, `
+    + `crew ${pairGap.toFixed(3)}, cart ${cart.toFixed(3)} m, speed ${speed.toFixed(2)} m/s`);
+  measured.push(`Table margin ${bench.toFixed(3)} m at ${where}`);
+  if (!(bench >= 0)) faults.push('Miller hit table');
+  if (full.some(p => p.sweep < 0.24 || p.steps < 10 * hz) || held < 50 * hz || wrong || gap > 0.003 || turn > 45)
+    faults.push('Quern grip or stroke');
+  if (pairGap < 0.72 || cart < 0 || speed > 1.6) faults.push('Servants crossing the lane');
 }
 
 /** A cutaway or a second camera can ask for the same instant between
@@ -250,6 +362,7 @@ export async function portersCheck(hz: number, tailoring = false, attachments = 
     next = steps.next();
   }
   checkIdle(next.value, hz, measured, faults);
+  milling(next.value, hz, measured, faults);
   supportCanary(next.value.crew[0], hz);
   for (const load of ['chest', 'sack', 'basket', 'barrel'] as const) {
     checkLoad(next.value, load, hz, measured, faults);

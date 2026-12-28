@@ -10,6 +10,7 @@ import { Laid } from './eased';
 import { DELIVERY } from './freightRoute';
 import { impress, wheelTracks } from './freightRuts';
 import type { CastleMats } from './mats';
+import { BAY, PIT } from './unload';
 import { eased, floorOf, isBuilt, isCovered, isPaved, LEGS, pavedByOne, SOOTY, turfAt, walkDistance, type Leg } from './wardWays';
 
 type Tint = readonly [number, number, number];
@@ -120,6 +121,11 @@ function* sheet(tint: (x: number, z: number) => Tint, up: boolean): Generator<vo
     if (row % 4 === 0) yield;
     for (let column = 0; column < across; column++) {
       const first = row * (across + 1) + column;
+      // Leave whole cells out under the lift. The cut edges run beneath
+      // the stone apron, including the two rear counterweight pockets.
+      const { x, z } = spots[first];
+      if (up && x < BAY.x + PIT.side && x + CELL > BAY.x - PIT.side
+        && z < BAY.z + PIT.front && z + CELL > BAY.z - PIT.back) continue;
       const four = [first, first + 1, first + across + 2, first + across + 1];
       if (four.every((k) => spots[k].past) || four.every((k) => unseen(spots[k])) || pavedByOne(four.map((k) => spots[k]))) continue;
       const [a, b, c, d] = four.map(cornerOf);

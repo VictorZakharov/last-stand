@@ -22,6 +22,8 @@ import { BOW, equip, SPEAR, struck, type Carry } from './acts';
 import { Bread } from './bread';
 import { falconHeld, FIST, Jess, offerReward } from './fist';
 import { folkSteps, type Body, type Doing } from './folk';
+import { caravanRound } from './bayQueue';
+import { passingLoad } from './passWatch';
 import { waterLane, waterWait } from './freightTraffic';
 import { GalleryService } from './galleryService';
 import { GalleryTreads } from './galleryTreads';
@@ -650,7 +652,7 @@ class Walker {
     if (horse) strokeHorse(horse.head, body, routine, doing);
     const folding = this.linen?.reach(body, routine, doing, dt);
     doing.gripped = false;
-    if (this.id === 'stablehand') toolReach(body, routine, doing);
+    if (this.id === 'stablehand') toolReach(body, routine, doing, stall?.head, stop.secs - this.done);
     this.tether?.prepare(body, routine, doing);
     if (this.id === 'falconer' && routine.action === 'feed') offerReward(body, routine.u, doing);
     const baking = this.bread?.reach(body, routine, doing, dt);
@@ -682,6 +684,16 @@ class Walker {
     // The last turn onto the landing can outlast the crossing phase.
     doing.stair = crossing || (sentry && (at.z < FRONT.edge - 0.56 || at.z > FRONT_FOOT + 0.62))
       ? this.treads : great;
+    if (watching && !talked && !holding && this.built.horses && !this.walking) {
+      const trip = caravanRound(hourNow());
+      if (trip.open) {
+        const watchingCart = passingLoad(trip.time, body, this.lookAt);
+        if (watchingCart) {
+          doing.look = watchingCart;
+          doing.glance = 0;
+        }
+      }
+    }
     body.pose(dt, t + this.up, doing, true);
     this.prints?.(dt, routine.action === 'lift');
     // These jobs already pose both hands in their grip solver every work frame.

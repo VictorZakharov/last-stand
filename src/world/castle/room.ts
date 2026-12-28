@@ -34,6 +34,7 @@ import { castingSteps, CELL } from './kit';
 import { CutAway } from './cutaway';
 import { archLanding, LANDING_HIGH } from './archLanding';
 import { cutClothes, finishClothes } from './clothes';
+import { grille } from './gate';
 import { castleLife } from './life';
 import { castleMats } from './mats';
 import { dressWard } from './provisions';
@@ -193,9 +194,11 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
   const wall = new FloorWall(BOUND, BOUND);
   // (each stood round by its outline: there's floor on both sides of the walls)
   // The cache carries only the turret's corner. Bind its live cutaway state here.
+  const bars = grille(group, mats);
+  keepApart(bars, true);
   const passages = new Map(ward.windings.map(w => [w.spiral.nth, () => w.open]));
   for (const { geometry, at, name, aloft, line, turret } of ward.solids) {
-    const passes = turret === undefined ? undefined : passages.get(turret);
+    const passes = name === 'portcullis' ? () => bars.position.y > 2.02 : turret === undefined ? undefined : passages.get(turret);
     yield;
     const hull = hullOf(geometry);
     wall.addGeometry(hull.geometry, at, false, line ? 'keep' : 'wall', hull.planes, name, aloft, passes);

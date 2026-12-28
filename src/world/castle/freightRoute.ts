@@ -1,32 +1,37 @@
-// A schedule can be joined at any instant. Lay out where the *axle* goes,
-// then read the tongue's position and each wheel's travel directly from that
-// curve. Reversing follows exactly the same wheel tracks past the turret.
-import { COURT, fromFrame, inFrame, RAMP, type Spot } from '../../data/castlePlan.ts';
+// The axle follows one road in both directions. Its tangent positions
+// the shafts and gives each tyre its own travel through the bends.
+import { COURT, GATE, RAMP, type Spot } from '../../data/castlePlan.ts';
 import { clamp, smooth } from '../../util.ts';
 
-/** Seconds after the loaded donkey sets off from the lower ward. */
-export const DELIVERY = { arrives: 51, leaves: 330, backed: 353, gone: 402, x: -20.85, z: -27.8, track: 0.565 };
+export const DELIVERY = {
+  begins: -54, inspection: -21, admitted: -10, arrives: 51, leaves: 330, gone: 425,
+  x: -20.85, z: -27.8, track: 0.565,
+};
 const DRAW = 1.6;
-const LANE = -21.45;
-const TURN = -15.55;
-const { arrives, leaves, backed, gone, x, z } = DELIVERY;
+const { begins, inspection, admitted, arrives, leaves, gone, x, z } = DELIVERY;
 const [below, elbow, bend, top] = RAMP.line;
-/** The shutter is at z=0. Stop nearer the shutter when driving back in
- * so the team fits inside in either direction, clear of the rear wall. */
-export const SHED = { x: -5.21, z: 9.54, turn: Math.atan2(-0.8, -0.6), depth: 4.93, half: 1.045 };
-const bay = (z: number) => inFrame(SHED, 0, z);
-const lower: Spot[] = [bay(-1), bay(0.45), [-6.56, 7.88], [-7.13, 5.35], [-8.54, 4.02],
-  below, [-15.4, 2.675], elbow, bend, top, [-23.9, -4.4]];
-const approach: Spot[] = [bay(-3.86), ...lower, [-22.25, -8.1], [LANE, -11], [LANE, -13.5]];
-const reverse: Spot[] = [[LANE, TURN], [LANE, -18.55], [x, -21.1], [x, -24.4], [x, z + DRAW]];
-const exit: Spot[] = [[LANE, TURN], [LANE, -16.9], [-22.35, -17.85], [-23.7, -17.85],
-  [-24.8, -16.8], [-24.8, -15.4], [-23.7, -13.6], [-22.3, -11.7], [-22.25, -8.1], ...lower.slice().reverse(), bay(-1.62)];
+const sill: Spot = [GATE.x, 33.2];
+/** From behind the spur to the bridge, clear of its rails before turning. */
+export const PASS_ROAD: Spot[] = [
+  [25.1, 62], [21, 62], [15, 61], [9, 56], [7, 50], [7, 44], [7, 37], sill,
+];
+const lower: Spot[] = [sill, [7, 28], [7, 22], [6.65, 17.5], [3.2, 12.5], [0, 9.5],
+  [-4.9, 6.95], [-8.28, 4.48], below, [-15.4, 2.675], elbow, bend, top, [-23.9, -4.4], [-22.25, -8.1]];
+const bay: Spot = [x, z + DRAW];
+const approach: Spot[] = [...lower, [-21.58, -11], [-21.72, -15.7], [-21.58, -18.5],
+  [x, -21.1], [x, -24.4], bay];
+// Turn around the outside of the cook's fire. A straight lead-in with
+// zero curvature keeps the shafts level as the first hoof lifts.
+export const TURNING: Spot[] = [bay, [x, -26.78], [x, -27.37], [-21.18, -28.24], [-22.45, -29.57],
+  [-24.65, -29.85], [-27.35, -29.76], [-29.25, -28.36], [-29.38, -25.8],
+  [-29.2, -21.2], [-28.2, -18.4], [-25.8, -17], [-23.18, -15.2], [-22.05, -12.6]];
+const exit: Spot[] = [...TURNING, ...lower.slice().reverse(), ...PASS_ROAD.slice(0, -1).reverse()];
 
 function route(points: Spot[], facing: number) {
   const beyond = (end: Spot, inner: Spot): Spot => [2 * end[0] - inner[0], 2 * end[1] - inner[1]];
   const n = points.length;
   const path = [beyond(points[0], points[1]), ...points, beyond(points[n - 1], points[n - 2])];
-  const line: { x: number; z: number; d: number; yaw: number }[] = [];
+  const line: { x: number; z: number; d: number; yaw: number; cost: number; drag: number }[] = [];
   let distance = 0;
   // Uniform cubic spline. A continuous rate of steering matters most when the
   // driver is standing well ahead of the axle on the outside of the bend.
@@ -42,32 +47,46 @@ function route(points: Spot[], facing: number) {
       const previous = line[line.length - 1];
       if (previous) distance += Math.hypot(x - previous.x, z - previous.z);
       facing += Math.atan2(Math.sin(way - facing), Math.cos(way - facing));
-      line.push({ x, z, d: distance, yaw: facing });
+      line.push({ x, z, d: distance, yaw: facing, cost: 0, drag: 1 });
     }
   }
+  // Slow down through the gate and turns. The drover has to cover the
+  // outside arc while checking on the axle behind him.
+  const last = line.length - 1;
+  for (let k = 0; k <= last; k++) {
+    const a = line[Math.max(0, k - 21)], b = line[Math.min(last, k + 21)];
+    const p = line[k], previous = line[k - 1];
+    const c = line[Math.max(0, k - 5)], d = line[Math.min(last, k + 5)];
+    const change = line[Math.min(k + 1, last)], prior = line[Math.max(0, k - 1)];
+    const turn = Math.max(Math.abs(b.yaw - a.yaw) / (b.d - a.d), Math.abs(d.yaw - c.yaw) / (d.d - c.d),
+      Math.abs(change.yaw - prior.yaw) / (change.d - prior.d));
+    const narrow = Math.min(8 - Math.abs(p.z - 26), 2.4 - Math.abs(p.x - GATE.x));
+    p.drag = Math.hypot(1, 1.9 * turn) + 0.08 * smooth(clamp(narrow / 2, 0, 1));
+    if (k) p.cost = previous.cost + (p.d - previous.d) * (p.drag + previous.drag) / 2;
+  }
   return {
-    length: distance,
+    cost: line[last].cost, length: distance,
     at(travel: number) {
       let lo = 0, hi = line.length - 1;
       while (hi > lo + 1) {
         const k = (hi + lo) >> 1;
-        if (line[k].d > travel) hi = k;
+        if (line[k].cost > travel) hi = k;
         else lo = k;
       }
-      const a = line[lo], b = line[hi], u = clamp((travel - a.d) / (b.d - a.d), 0, 1);
+      const a = line[lo], b = line[hi], u = clamp((travel - a.cost) / (b.cost - a.cost), 0, 1);
       const yaw = a.yaw + (b.yaw - a.yaw) * u;
       const x = a.x + (b.x - a.x) * u, z = a.z + (b.z - a.z) * u;
       const start = line[Math.max(0, lo - 5)], end = line[Math.min(line.length - 1, hi + 5)];
       const curve = (end.yaw - start.yaw) / (end.d - start.d);
-      return { x: x + DRAW * Math.sin(yaw), z: z + DRAW * Math.cos(yaw), yaw, curve, ax: x, az: z };
+      const d = a.d + (b.d - a.d) * u, drag = a.drag + (b.drag - a.drag) * u;
+      return { d, drag, x: x + DRAW * Math.sin(yaw), z: z + DRAW * Math.cos(yaw), yaw, curve, ax: x, az: z };
     },
   };
 }
 
-const inwards = route([...approach, ...reverse], Math.PI * 1.5);
+const pass = route(PASS_ROAD, Math.PI);
+const inwards = route(approach, Math.PI);
 const outwards = route(exit, Math.PI);
-const backs = route(reverse, Math.PI).length;
-const startTurn = inwards.length - backs;
 
 /** The first and last seconds ease in and out. Integrating that speed gives
  * distance, without creeping during the long wait at the kitchen. */
@@ -79,45 +98,49 @@ function progress(t: number, duration: number, metres: number) {
   return { distance: rate * travelled, speed: u ? rate * smooth(u) : 0 };
 }
 
-/** Current animal position, axle, heading and signed distance rolled. */
+/** Every leg has positive wheel travel, including the turn at the kitchen. */
 export function freightAt(time: number) {
-  const returning = time >= backed, backwards = !returning && time >= leaves;
-  const run = returning ? progress(time - backed, gone - backed, outwards.length)
-    : backwards ? progress(time - leaves, backed - leaves, -backs)
-      : progress(time, arrives, inwards.length);
-  const distance = run.distance + (returning ? startTurn : backwards ? inwards.length : 0);
-  const here = returning ? outwards.at(run.distance) : inwards.at(distance);
-  return { ...here, speed: run.speed, distance };
+  const outside = time < admitted, returning = time > leaves;
+  const way = outside ? pass : returning ? outwards : inwards;
+  const from = outside ? begins : returning ? leaves : admitted;
+  const until = outside ? inspection : returning ? gone : arrives;
+  const run = progress(time - from, until - from, way.cost);
+  const { d, drag, ...here } = way.at(run.distance);
+  const distance = d + (outside ? 0 : pass.length) + (returning ? inwards.length : 0);
+  return { ...here, speed: run.speed / drag, distance };
 }
 
 const riseFactor = (Math.hypot(RAMP.level, COURT) - RAMP.level) / COURT;
 
 /** Signed travel at the tyre. Count the ramp's extra length once going
- * up and again coming down. Reversing happens entirely on level ground. */
+ * up and again coming down. */
 export function wheelTravel(distance: number, yaw: number, side: number, height: number, t: number): number {
-  const climbed = t < backed ? height : 2 * COURT - height;
+  const climbed = t < leaves ? height : 2 * COURT - height;
   return distance - side * DELIVERY.track * (yaw - Math.PI) + climbed * riseFactor;
 }
 
 const ease = (n: number) => smooth(clamp(n, 0, 1));
 
-/** Roll the canvas clear before either the nose or a wheel crosses the sill. */
-export function openShed(t: number) {
-  return t < arrives ? ease(t / 1.14) * ease((8.1 - t) / 1.8)
-    : ease((t - gone + 9) / 1.8) * ease((gone - t) / 1.09);
+/** Wait for the merchant's explanation before giving the sign. On
+ * departure read the axle, including delays at the water crossing. */
+export function openGate(t: number) {
+  if (t < leaves) return ease((t - admitted + 3.25) / 2.85) * ease((-t - 0.3) / 2.5);
+  const { az } = freightAt(t);
+  return ease((az - 19) / 5) * ease((36 - az) / 3);
 }
 
-/** The near cheek on the walk. Turn in to the shoulder while waiting,
- * then walk facing back along the shafts to ask the animal to back up. */
+/** Face the clerk during both exchanges, keeping the left hand on
+ * the halter. Away from the stop follow the tangent at the feet. */
 export function droverAt(t: number, p = freightAt(t)) {
   const stop = ease((t - arrives + 0.4) / 1.8) * ease((leaves - t) / 1.8);
-  const reverse = ease((t - leaves + 1.85) / 1.85) * ease((backed - t + 0.6) / 1.6);
-  const side = 0.56 + stop * 0.158, forward = 0.58 - stop * 0.235 + reverse * 0.35;
+  const paper = ease((t - 52) / 2) * ease((62 - t) / 2) + ease((t - 305) / 2) * ease((315 - t) / 2);
+  const side = 0.56 + stop * 0.158, forward = 0.58 - stop * 0.235;
   const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
   const x = p.x + side * c + forward * s, z = p.z - side * s + forward * c;
   const turn = Math.atan2(2.18 * p.curve, 1 - p.curve * side);
-  const yaw = p.yaw - 1.57 * stop - 2.69 * reverse + turn * (1 - reverse);
-  return { x, z, yaw, stop, reverse };
+  const explain = ease((t - inspection + 0.32) / 1.4) * ease((admitted - t) / 1.52);
+  const yaw = p.yaw - 1.57 * stop - 1.372 * paper + turn - 0.83 * explain;
+  return { x, z, yaw, stop, paper, explain };
 }
 
 let laneSamples: Spot[] | undefined;
@@ -125,12 +148,10 @@ let laneSamples: Spot[] | undefined;
 /** Keep the pecking grounds outside the occupied lane, even when the team
  * is out of sight. A hop or a return from the walls outlasts a frame. */
 export function clearOfTeam(x: number, z: number): boolean {
-  if (x > 1 || z > 16 || z < -32) return true;
-  const [across, out] = fromFrame(SHED, x, z);
-  if (Math.abs(across) < SHED.half + 1 && out < 0.9 && out > -SHED.depth - 0.9) return false;
+  if (x > 10 || z > 36 || z < -33) return true;
   if (!laneSamples) {
     laneSamples = [];
-    for (const [from, to] of [[0, arrives], [backed, gone]]) {
+    for (const [from, to] of [[admitted, arrives], [leaves, gone]]) {
       for (let t = from; t <= to; t += 0.5) {
         const p = freightAt(t), man = droverAt(t, p);
         laneSamples.push([p.ax, p.az], [p.x, p.z], [man.x, man.z]);

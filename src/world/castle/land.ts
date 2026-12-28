@@ -7,6 +7,7 @@ import { alongLine, byWall, COURT, fromWalls, insideRing, POSTERN_AT, RING, STRE
 import { Attribute, Vec3, type Node } from '../../engine/api/index.ts';
 import { mulberry, TAU } from '../../util';
 import { boulderGeo } from '../rockGeo';
+import { PASS_ROAD } from './freightRoute';
 import { Laid } from './eased';
 import type { Planting } from './greenery';
 import type { CastleMats } from './mats';
@@ -17,13 +18,13 @@ import { block, put, TEXEL } from './wallwork';
 /** the middle of the castle's land, the ring and its garden (m): the hills stand round it */
 export const LAND = { x: 13, z: -14 };
 /** the rounds of the land's sheet, from its middle out (m), and how many corners each has */
-const ROUNDS = [16, 22, 27, 31, 34, 37, 40, 43, 46, 49, 52, 55, 58, 61, 64, 68, 72, 77, 83, 90, 98, 110, 130, 175, 420], AROUND = 168;
+const ROUNDS = [16, 22, 27, 31, 34, 37, 40, 43, 46, 49, 52, 55, 58, 61, 64, 66, 68, 70, 72, 74, 76, 78, 80, 83, 90, 98, 110, 130, 175, 420], AROUND = 240;
 /** how far out the land is level, for what stands on it, and how far on from there it's rolling in full (m) */
 const LEVEL = 50, ROLLS = 26;
 /** the ditch's middle line, how far each side of it its banks go, and how deep it's dug (m) */
 const DITCH = { line: [[-33, 23], [-16, 31.6], [-2, 38], [7, 39.6], [16, 38], [27, 31], [38, 14], [50, 6], [61, 2.6], [74, -10]] as readonly Spot[], half: 5.2, deep: 3.4 };
 /** the road over it, out from the gate and down the pass */
-const ROAD: readonly Spot[] = [[7, 27], [7, 44], [10, 53], [20, 66], [26, 88], [20, 120]];
+const ROAD: readonly Spot[] = [[7, 27], ...PASS_ROAD.slice().reverse(), [53, 62], [70, 92]];
 /** the level ground on top of the crag: past its edge it falls away, on the north and on the west */
 const TOP: readonly Spot[] = [[-41, -8], [-42.5, -41], [-31, -60], [-12, -63], [8, -64], [30, -60.5], [40, -49], [54, -44.5], [66, -37], [90, -36], [200, -60], [200, 200],
   [-60, 200], [-40, 60], [-31.5, 29], [-38, 12]];
@@ -44,8 +45,11 @@ export function landHigh(x: number, z: number): number {
   const roll = share * ((valueNoise3(x * 0.045, 2.2, z * 0.045, 21) - 0.42) * 6 + (valueNoise3(x * 0.13, 5.1, z * 0.13, 22) - 0.5) * 1.3);
   const { off } = alongLine(DITCH.line, x, z);
   const dug = off < DITCH.half ? DITCH.deep * eased(1.25 - (1.25 * off) / DITCH.half) : 0;
-  const onRoad = 1 - eased((alongLine(ROAD, x, z).off - 1.8) / 2.4);
-  return level + roll * (1 - onRoad * 0.6) - dug - fallen(x, z) * FALL.deep;
+  const offRoad = alongLine(ROAD, x, z).off;
+  const onRoad = 1 - eased((offRoad - 3.7) / 2.5);
+  // An unbroken ridge screens the far bend from the battlements.
+  const spur = 10 * eased((19 - Math.hypot(x - 25, (z - 50) * 1.26)) / 12);
+  return level + (roll + spur) * (1 - onRoad) + onRoad * 0.03 - dug - fallen(x, z) * FALL.deep;
 }
 
 /** Whether there's land a wood can stand on at a spot: off the road and the ditch, clear of the walls and the garden. */
@@ -125,13 +129,13 @@ function crag(parent: Node, mats: CastleMats): void {
 
 /** The bridge over the ditch before the gate: two stone piers, its beams and its planks, a rail each side. */
 function bridge(parent: Node, mats: CastleMats): void {
-  const node = framed(parent, 7, 0, 38.8);
-  const [half, long] = [2.1, 10.4];
+  const node = framed(parent, 7, 0, 39.6);
+  const [half, long] = [2.1, 13.8];
   for (const side of [-1, 1]) {
     block(node, half * 2 + 0.6, 4.2, 1.3, 0, -4.36, side * 2.2, mats.wall);
     for (const x of [-1.6, 0, 1.6]) if (side > 0) board(node, 0.26, 0.3, long, x, -0.36, 0, mats.timber);
     const rail = framed(node, side * (half - 0.05), 0, 0, Math.PI / 2);
-    for (let k = 0; k < 6; k++) board(rail, 0.13, 1.06, 0.13, (k / 5 - 0.5) * (long - 0.3), 0, 0, mats.timber, { ease: 0.014 });
+    for (let k = 0; k < 8; k++) board(rail, 0.13, 1.06, 0.13, (k / 7 - 0.5) * (long - 0.3), 0, 0, mats.timber, { ease: 0.014 });
     for (const y of [0.55, 0.98]) board(rail, long - 0.2, 0.09, 0.07, 0, y, 0, mats.timber);
   }
   const planks = Math.round(long / 0.34);

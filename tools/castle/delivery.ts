@@ -7,12 +7,14 @@ import { G } from '../../src/state';
 import type { Obstacle } from '../../src/types';
 import { GOODS, manifest, SENT } from '../../src/world/castle/dayBook';
 import { provisioners } from '../../src/world/castle/delivery';
+import { DELIVERY } from '../../src/world/castle/freightRoute';
 import { castleMats } from '../../src/world/castle/mats';
 import type { Contact } from '../../src/world/castle/porterGrip';
 import { DESK } from '../../src/world/castle/receiving';
-import { atTail, BAY, startOf, unloading } from '../../src/world/castle/unload';
+import { atTail, BAY, PIT, startOf, unloading } from '../../src/world/castle/unload';
 import { wardRelief } from '../../src/world/castle/wardFloors';
 import { setRelief } from '../../src/world/ground';
+import { inspection } from './inspection';
 import { pausedGate } from './pausedGate';
 import { bodyProbes } from './porterObstacles';
 import { receivingClearance } from './receivingClearance';
@@ -67,13 +69,18 @@ export async function deliveryCheck(hz: number) {
   let canary = false, when = '', lost = 0, reason = '';
   let bent = 0, angled = 0, skew = 0, curl = Infinity;
   const dt = 1 / hz;
+  const bill = inspection(group, hz);
+  for (let i = 51 * hz; i < 56 * hz; i++) {
+    step(dt, 8, i / hz);
+    bill.sample(i / hz);
+  }
   for (const index of [8, 9]) {
     for (const load of GOODS) {
       if (index === 9 && load !== 'basket') continue;
       const start = startOf(load);
       const last = new Vec3(), lastQ = new Quat();
       const node = bearers.cargo[load];
-      const scan = index === 8 && load !== 'barrel' ? 60 : 41;
+      const scan = index === 8 && load === 'basket' ? 60 : 59;
       const selected = counters[GOODS.indexOf(load)];
       function engaged() {
         selected.worldToLocal(selector.localToWorld(tip.set(0, -0.0115, 0)));
@@ -86,6 +93,7 @@ export async function deliveryCheck(hz: number) {
         const priorX = dish.position.x;
         const previous = selected.position.z;
         step(dt, index, t);
+        if (index === 8) bill.sample(t);
         if (u > 20 && u < 30 && Math.abs(selected.position.z - previous) > 1e-8) {
           advances++;
           if (!engaged()) detached++;
@@ -105,7 +113,8 @@ export async function deliveryCheck(hz: number) {
         }
         if (u > 10 && u < 43) gateRoom.sample(t);
         if (index === 8 && before !== dish.visible) {
-          if (hoist.platform.visible) faults.push('Bowl appeared on an exposed lift');
+          if (hoist.sled.position.x < PIT.tunnel || hoist.platform.position.y > -2)
+            faults.push('Bowl appeared on an exposed lift');
           changed++;
         }
         if (dish.visible && grain.visible && hoist.platform.visible) {
@@ -134,8 +143,9 @@ export async function deliveryCheck(hz: number) {
           }
         }
         if (cracked.visible !== (index === 8) || cracked.visible === intact.visible) lost++;
-        const { action, rejected, phase, down, gate, catchGrip } = unloading(index, t);
+        const { action, rejected, phase, gate, catchGrip } = unloading(index, t);
         if (u === (rejected ? 28 : 34)) cage.sample(node, load, rejected);
+        if (u >= 34 && u <= 58 && i % 6 === 0) cage.travel(node, u, rejected);
         if (load === 'sack' && u > 21 && u < 36) {
           const moved = Math.abs(dish.position.x - priorX);
           motion += moved;
@@ -201,11 +211,13 @@ export async function deliveryCheck(hz: number) {
         }
         last.copy(node.position);
         lastQ.copy(node.quaternion);
-        if (!node.visible && (down < 0.3 || rejected)) lost++;
-        if (phase >= 24.2 && down < 0.23) {
+        if (node.visible !== (u < 43 || rejected)) lost++;
+        // Negative lead-in frames still describe the preceding load's return.
+        if (u >= 0 && phase >= 24.2 && (rejected || u < 43)) {
           seated++;
           const y = COURT + hoist.platform.position.y;
           drift = Math.max(drift, Math.abs(node.position.y - y));
+          if (!rejected) drift = Math.max(drift, Math.abs(node.position.x - BAY.x - hoist.sled.position.x));
         }
         if (u > 25.33 && u < 32.06) {
           grips.length = 0;
@@ -245,8 +257,13 @@ export async function deliveryCheck(hz: number) {
       }
     }
   }
+  for (let i = 297 * hz; i < 316 * hz; i++) {
+    step(dt, 8, i / hz);
+    bill.sample(i / hz);
+  }
+  bill.report(measured, faults);
   pausedGate(group, bearers, step, hz, measured, faults);
-  step(dt, 10, -1);
+  step(dt, 10, DELIVERY.gone);
   gateRoom.report(measured, faults);
   cage.report(measured, faults);
   measured.push(`Scale desk clearance ${stand.toFixed(4)} m ${closest}`);

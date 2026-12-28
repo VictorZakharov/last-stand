@@ -1,5 +1,5 @@
 // Pressure marks from the actual iron tyres. The lower road and the turn
-// at the wash trough are swept only once. Backing up follows the same line.
+// at the wash trough are swept only once. The kitchen loop leaves its own pair of marks.
 import { valueNoise3 } from '../../core/patterns';
 import { clamp } from '../../util';
 import { DELIVERY, freightAt } from './freightRoute';
@@ -53,8 +53,8 @@ export function impress(mark: Mark, fade: number) {
 /** Separate strips wherever either lip would run onto the pavement or
  * inside a building. Sampling actual axle yaw also covers the tight turn. */
 export function* wheelTracks(water: readonly Water[]) {
-  const { arrives, backed, track } = DELIVERY;
-  for (const [start, end] of [[0, arrives], [backed + 1.12, backed + 12.6]]) {
+  const { arrives, leaves, track } = DELIVERY;
+  for (const [start, end] of [[0, arrives], [leaves, leaves + 24]]) {
     for (const side of [-1, 1]) {
       let strip: Mark[] = [];
       const steps = Math.ceil((end - start) / 0.174);

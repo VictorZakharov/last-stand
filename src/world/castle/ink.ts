@@ -12,23 +12,42 @@ import type { CastleMats } from './mats';
 // (across, down), baseline 8. Each new stroke starts with the pen lifted.
 type Glyph = readonly (readonly number[])[];
 const letters: Record<string, Glyph> = {
+  0: [[2,0, 4,0, 5,2, 5,6, 4,8, 2,8, 1,6, 1,2, 2,0]],
+  1: [[0,2, 2,0, 2,8], [0,8, 4,8]],
+  2: [[0,2, 1,0, 4,0, 5,2, 4,4, 0,8, 5,8]],
+  3: [[0,1, 2,0, 4,0, 5,2, 4,4, 2,4, 4,4, 5,6, 4,8, 1,8, 0,7]],
+  4: [[4,8, 4,0, 0,5, 6,5]],
+  6: [[5,1, 4,0, 2,0, 0,3, 0,7, 1,8, 4,8, 5,6, 4,4, 1,4, 0,6]],
+  7: [[0,0, 5,0, 1,8]],
+  8: [[2,4, 0,2, 1,0, 4,0, 5,2, 3,4, 0,6, 1,8, 4,8, 5,6, 2,4]],
+  9: [[5,3, 4,0, 1,0, 0,2, 1,4, 4,4, 5,2, 5,6, 3,8, 0,8]],
+  B: [[0,8, 0,0, 4,0, 6,2, 4,4, 0,4, 4,4, 6,6, 4,8, 0,8]],
+  F: [[0,8, 0,0, 6,0], [0,4, 5,4]],
   G: [[7,2, 6,0, 3,0, 1,2, 0,5, 1,7, 3,8, 6,7, 6,5, 4,5, 7,5]],
   N: [[0,8, 0,0, 6,8, 6,0]],
+  O: [[4,0, 2,0, 0,2, 0,6, 2,8, 4,8, 6,6, 6,2, 4,0]],
+  R: [[0,8, 0,0, 4,0, 6,2, 4,4, 0,4], [2,4, 6,8]],
+  S: [[6,1, 4,0, 1,0, 0,2, 1,3, 5,5, 6,6, 5,8, 1,8, 0,7]],
   W: [[0,0, 2,8, 5,2, 7,8, 9,0]],
   a: [[5,4, 4,3, 2,3, 0,5, 0,7, 1,8, 3,8, 5,5, 5,3, 5,8, 6,8]],
   b: [[0,0, 0,8, 0,5, 2,3, 4,3, 5,4, 5,6, 3,8, 1,8, 0,7]],
   c: [[5,4, 4,3, 2,3, 0,5, 0,7, 1,8, 3,8, 5,7]],
   d: [[5,4, 4,3, 2,3, 0,5, 0,7, 1,8, 3,8, 5,6, 5,0, 5,8, 6,8]],
   e: [[0,6, 4,5, 5,4, 4,3, 2,3, 0,5, 0,7, 1,8, 3,8, 5,7]],
+  f: [[0,10, 2,1, 3,0, 5,0], [0,3, 4,3]],
+  g: [[5,4, 4,3, 2,3, 0,5, 0,7, 2,8, 4,7, 5,5, 5,3, 5,10, 3,11, 1,10]],
   h: [[0,0, 0,8, 0,5, 2,3, 4,3, 5,4, 5,8, 6,8]],
   i: [[0,3, 0,8, 1,8], [0,0, 0,0.6]],
   k: [[0,0, 0,8], [5,3, 0,6, 2,5, 5,8]],
   l: [[0,0, 0,7, 1,8, 2,8]],
+  m: [[0,3, 0,8, 0,5, 2,3, 4,4, 4,8, 4,5, 6,3, 8,4, 8,8, 9,8]],
   n: [[0,3, 0,8, 0,5, 2,3, 4,3, 5,4, 5,8, 6,8]],
   o: [[3,3, 1,4, 0,6, 1,8, 3,8, 5,6, 5,4, 3,3]],
   r: [[0,3, 0,8, 0,5, 2,3, 4,3]],
   s: [[5,4, 4,3, 1,3, 0,4, 1,5, 4,6, 5,7, 4,8, 1,8, 0,7]],
   t: [[2,1, 2,7, 3,8, 5,7], [0,3, 4,3]],
+  u: [[0,3, 0,7, 1,8, 3,8, 5,6, 5,3, 5,8, 6,8]],
+  w: [[0,3, 1,8, 4,4, 6,8, 8,3]],
 };
 
 // Match the seven flat facets of openBook rather than drawing through
@@ -40,11 +59,11 @@ function page(x: number): number {
 
 const up = new Vec3(0, 1, 0);
 const ease = (t: number) => smooth(clamp(t, 0, 1));
-interface Mark { x: number; z: number; lift: number; count: number }
+export interface Mark { x: number; z: number; lift: number; count: number }
 
 /** Lay down tapered strokes in order, one short segment per millimetre.
  * Travel between strokes uses the same samples without adding triangles. */
-function row(text: string, width: number, down: number, marks: Mark[], laid: Laid): void {
+export function row(text: string, width: number, down: number, marks: Mark[], laid: Laid, flat = false): void {
   const path: { x: number; z: number; start: boolean }[] = [];
   let cursor = 0;
   for (const letter of text) {
@@ -63,7 +82,7 @@ function row(text: string, width: number, down: number, marks: Mark[], laid: Lai
   const unit = width * 0.52 / cursor;
   const tip = new Vec3();
   const corner = (x: number, z: number) =>
-    laid.corner(tip.set(x, page(x / width) - swell(0), z), up, 0, 0);
+    laid.corner(tip.set(x, flat ? 0 : page(x / width) - swell(0), z), up, 0, 0);
   let lastX = 0, lastZ = 0;
   for (const p of path) {
     const x = width * 0.22 + p.x * unit, z = down + (p.z - 7) * 0.0021;

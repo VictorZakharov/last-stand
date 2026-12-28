@@ -22,7 +22,7 @@ test('the stop lines and all unreserved road leave the entire water trip clear',
   let near = Infinity, when = 0, conflict = Infinity;
   for (let i = 0; i <= 402 * 20; i++) {
     const t = i / 20, clear = gap(t);
-    if (t > 26 && t < 42 || t > 344 && t < 374) {
+    if (t > 26 && t < 46 || t > 344 && t < 374) {
       conflict = Math.min(conflict, clear);
       continue;
     }
@@ -74,7 +74,7 @@ test('a long frame cannot take the train straight through a stalled carrier', ()
 });
 
 test('rejoining the ward never places the team on a parked yoke or undoes an indoor visit', () => {
-  for (const [stop, clear] of [[26, 42], [344, 374]]) {
+  for (const [stop, clear] of [[26, 46], [344, 374]]) {
     let conflict = false;
     for (let t = stop; t <= clear; t += 0.25) {
       const queue = new BayQueue(), lane = new WaterCrossing();

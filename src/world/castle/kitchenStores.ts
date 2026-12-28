@@ -43,7 +43,7 @@ function prepared(node: Node, mats: CastleMats, top: number): void {
 
 export function* kitchenStores(yard: Yard): Generator<void> {
   const { mats } = yard;
-  const table = nook(yard, PLACES.cauldron).at('kitchen table', 2.4, 0.4, Math.PI / 2);
+  const table = nook(yard, PLACES.cauldron).at('kitchen table', 1.89, 0.4, Math.PI / 2);
   workbench(table, mats, 2.3, 0.95, 0.87, 0);
   yield;
   prepared(table, mats, 0.87);

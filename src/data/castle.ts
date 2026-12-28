@@ -51,7 +51,7 @@ export const PLACES = {
   well: standing(-25.6, -9.4),
   /** the kitchen's cauldron, its oven, the store against the wall and the herb beds */
   cauldron: standing(-24.6, -23.6),
-  oven: standing(-22.6, -29.4),
+  oven: standing(-24.35, -32.88),
   stores: against(1, 12.4),
   herbs: standing(-26.6, -35.4),
   /** the wagon that brings what they can't grow, by the head of the carts' ramp */

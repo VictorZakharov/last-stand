@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { KEEP, RAMP, alongLine, fromFrame, groundAt, inFrame } from '../../../src/data/castlePlan.ts';
+import { KEEP, RAMP, alongLine, GATE, groundAt } from '../../../src/data/castlePlan.ts';
 import {
-  clearOfTeam, DELIVERY, droverAt, freightAt, openShed, SHED, wheelTravel,
+  clearOfTeam, DELIVERY, droverAt, freightAt, openGate, wheelTravel,
 } from '../../../src/world/castle/freightRoute.ts';
 
 test('the train parks square, with no travel or steering until the unloading is over', () => {
@@ -14,11 +14,11 @@ test('the train parks square, with no travel or steering until the unloading is 
   for (const t of [57, 120, 200, 329.99, 330]) assert.deepEqual(freightAt(t), at);
 });
 
-test('the cart backs along its own tracks, turns under control and keeps its axle square', () => {
+test('the cart only travels forwards, turns under control and keeps its axle square', () => {
   const hz = 60;
   let fastest = 0, sideways = 0, first = 0, spinning = 0, at = 0;
-  let last = freightAt(0);
-  for (let i = 1; i <= DELIVERY.gone * hz; i++) {
+  let last = freightAt(DELIVERY.begins);
+  for (let i = DELIVERY.begins * hz + 1; i <= DELIVERY.gone * hz; i++) {
     const now = freightAt(i / hz);
     const x = now.ax - last.ax, z = now.az - last.az, yaw = (now.yaw + last.yaw) / 2;
     const pace = Math.hypot(now.x - last.x, now.z - last.z) * hz;
@@ -29,6 +29,7 @@ test('the cart backs along its own tracks, turns under control and keeps its axl
     spinning = Math.max(spinning, Math.abs(now.yaw - last.yaw) * hz);
     sideways = Math.max(sideways, Math.abs(x * Math.cos(yaw) - z * Math.sin(yaw)) * hz);
     first = Math.max(first, Math.abs(now.distance - last.distance - x * Math.sin(yaw) - z * Math.cos(yaw)) * hz);
+    assert.ok(now.distance >= last.distance - 1e-8, 'travel went backwards at ' + i / hz);
     last = now;
   }
   assert.ok(fastest < 1.5, `donkey pace ${fastest} at ${at}`);
@@ -37,7 +38,7 @@ test('the cart backs along its own tracks, turns under control and keeps its axl
   assert.ok(first < 0.002, `rolling error ${first}`);
 });
 
-test('both rims cover the slope on arrival and departure and turn backwards on the return track', () => {
+test('both rims cover the slope on arrival and departure even when turning around', () => {
   for (const side of [-1, 1]) {
     // Read the same bilinear grade as the two wheels. Taking raw plan
     // heights would introduce a vertical kerb where ramp segments meet.
@@ -53,15 +54,14 @@ test('both rims cover the slope on arrival and departure and turn backwards on t
       const y = height(x, z);
       return { x, y, z, travel: wheelTravel(p.distance, p.yaw, side, y, t) };
     };
-    const { arrives, leaves, backed, gone } = DELIVERY;
-    for (const [from, to] of [[0, arrives], [leaves, backed], [backed, gone]]) {
+    const { begins, arrives, leaves, gone } = DELIVERY;
+    for (const [from, to] of [[begins, arrives], [leaves, gone]]) {
       let prev = rim(from), error = 0, peak = 0;
-      const reverse = from === leaves;
       for (let i = from * 60 + 1; i <= to * 60; i++) {
         const next = rim(i / 60);
         const path = Math.hypot(next.x - prev.x, next.y - prev.y, next.z - prev.z);
         const rolled = next.travel - prev.travel;
-        error += (reverse ? -rolled : rolled) - path;
+        error += rolled - path;
         peak = Math.max(peak, Math.abs(error));
         prev = next;
       }
@@ -81,7 +81,7 @@ test('the wheels, hub caps and handler clear the turret foot and kitchen table b
     const check = (part: string, side: number, ahead: number, size: number) => {
       const x = van.x + side * c + ahead * s, z = van.z - side * s + ahead * c;
       const turret = Math.hypot(x - (KEEP.x - across), z - (KEEP.z + along)) - (r + 0.36);
-      const table = Math.hypot(Math.max(0, Math.abs(x + 22.2) - 0.475), Math.max(0, Math.abs(z + 23.2) - 1.15));
+      const table = Math.hypot(Math.max(0, Math.abs(x + 22.71) - 0.475), Math.max(0, Math.abs(z + 23.2) - 1.15));
       const ramp = alongLine(RAMP.line, x, z);
       const kerb = ramp.along > 0 && ramp.along < 10.2 ? RAMP.half - 0.14 - ramp.off : Infinity;
       const clear = Math.min(turret, table, kerb) - size;
@@ -99,75 +99,37 @@ test('the wheels, hub caps and handler clear the turret foot and kitchen table b
     check('driver', dx * c - dz * s, dx * s + dz * c, 0.24);
     assert.ok(Math.abs(groundAt(van.x, van.z) - groundAt(van.ax, van.az)) < 0.2, `off ramp at ${t}`);
   }
-  assert.ok(gap > 0.01, `${worst} clearance ${gap} m`);
+  assert.ok(gap > 0.12, `${worst} clearance ${gap} m`);
 });
 
-test('the shed screens the whole team at both boundaries and opens clear of their passage', () => {
-  const hz = 60;
-  let near = Infinity, worst = '', crosses = 0;
-  for (let i = -12 * hz; i <= 12 * hz; i++) {
-    const t = i < 0 ? DELIVERY.gone + i / hz : i / hz;
-    const p = freightAt(t);
-    const driver = droverAt(t, p);
-    const test = (part: string, x: number, z: number, radius: number) => {
-      const [across, out] = fromFrame(SHED, x, z);
-      const back = out + SHED.depth;
-      const post = SHED.half - Math.abs(across);
-      const side = out < 0 ? post : Math.hypot(post, out);
-      const edge = openShed(t) < 1 ? Math.abs(out) - 0.08 : Infinity;
-      const sand = Math.hypot(x + 12.2, z - 10) - 4.78;
-      const gap = Math.min(side, back, edge, sand) - radius;
-      if (gap < near) {
-        near = gap;
-        worst = part + ' at ' + t.toFixed(2);
-      }
-      if (Math.abs(out) < radius) crosses++;
-      if (i === 0 || i === -1) assert.ok(out + radius < -0.12, part + ' outside at handoff');
-    };
-    test('driver', driver.x, driver.z, 0.28);
-    for (const along of [0.88, 0.42, 0, -0.42]) {
-      const x = p.x + Math.sin(p.yaw) * along, z = p.z + Math.cos(p.yaw) * along;
-      test('donkey', x, z, along > 0.5 ? 0.27 : 0.41);
+test('the grille waits for the inspection and clears both ends of the train on both trips', () => {
+  let entered = 0, left = 0;
+  for (let i = DELIVERY.begins * 30; i <= DELIVERY.gone * 30; i++) {
+    const t = i / 30, p = freightAt(t);
+    if (t >= DELIVERY.inspection && t <= DELIVERY.admitted) {
+      assert.equal(p.speed, 0);
+      assert.ok(p.z > GATE.z + GATE.deep);
     }
-    for (const side of [-1, 1]) {
-      for (const k of [-0.55, 0, 0.55]) {
-        const x = p.ax + Math.sin(p.yaw) * k + Math.cos(p.yaw) * side * 0.546;
-        const z = p.az + Math.cos(p.yaw) * k - Math.sin(p.yaw) * side * 0.546;
-        test('cart', x, z, 0.154);
-      }
+    if (t >= DELIVERY.inspection && t <= DELIVERY.inspection + 7) assert.equal(openGate(t), 0);
+    if (Math.abs(p.az - 28.85) > 5) continue;
+    for (const distance of [-0.8, 0, 1.6, 2.72]) {
+      if (Math.abs(p.az + distance * Math.cos(p.yaw) - 28.85) > 0.8) continue;
+      assert.equal(openGate(t), 1, 'gate not fully open at ' + t);
+      if (t < 0) entered++;
+      else left++;
     }
   }
-  assert.ok(near > 0.02, worst + ' at ' + near + ' m');
-  assert.ok(crosses > 200);
-  for (const t of [-1, 0, 57, 330, DELIVERY.gone]) assert.equal(openShed(t), 0);
+  assert.ok(entered > 90 && left > 90);
 });
 
-test('the shed footprint clears the road, bowyer and training circle', () => {
-  const bowyer = { x: -4.2, z: 14.8, turn: 0.55 + Math.PI / 2 };
-  const road: [number, number][] = [[-5, 5.2], [-3.9, 6.9], [1.4, 10.6], [6.2, 17]];
-  let gap = Infinity, where = '';
-  for (let i = -11; i <= 11; i++) {
-    for (let j = 0; j <= 50; j++) {
-      const [x, z] = inFrame(SHED, i / 10, -j / 10);
-      const [a, b] = fromFrame(bowyer, x, z);
-      const bench = Math.hypot(Math.max(Math.abs(a) - 1.3, 0), Math.max(Math.abs(b) - 0.55, 0));
-      const d = Math.min(bench, Math.hypot(x + 12.2, z - 10) - 4.78, alongLine(road, x, z).off - 1.6);
-      if (d < gap) {
-        gap = d;
-        where = [x, z].join(',');
-      }
-    }
-  }
-  assert.ok(gap > 0.1, where + ' clearance ' + gap);
-});
-
-test('a raven cannot start, land or hop under the shed or onto the route', () => {
-  assert.equal(clearOfTeam(-3.6, 10.4), false);
+test('a raven cannot start, land or hop onto the route', () => {
+  assert.equal(clearOfTeam(7, 19), false);
   assert.equal(clearOfTeam(-1.5, 4.5), true);
   for (const [start, end] of [[0, DELIVERY.arrives], [DELIVERY.leaves, DELIVERY.gone]]) {
     for (let i = start * 10; i <= end * 10; i++) {
       const t = i / 10;
       const p = freightAt(t);
+      if (p.z > 32) continue;
       const drover = droverAt(t, p);
       assert.equal(clearOfTeam(drover.x, drover.z), false);
       for (const side of [-1, 1]) {

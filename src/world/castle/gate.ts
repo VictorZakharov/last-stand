@@ -1,13 +1,10 @@
 // The gatehouse at the ring's south corner, a deep block with a drum either side outside: the ribbed passage under her arms,
-// the portcullis down in its grooves at its far end, a roof that's stood on, and the hillside come down against it. And the
+// the portcullis down in its grooves at its far end, a roof that's stood on, and the bridge beyond. And the
 // tower over the barred way to the Marshal's garden, the walk going over both.
 import { COURT, GATE, GATE_AT, POSTERN, POSTERN_AT, RING, WALLS, type Frame } from '../../data/castlePlan';
 import { Node, Vec3, type Geometry } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { mulberry, TAU } from '../../util';
-import { boulderGeo } from '../rockGeo';
 import { arms } from './arms';
-import { Laid } from './eased';
 import { cage } from './fittings';
 import { board, fine, framed, frieze, SECTIONS, trim, turned } from './joinery';
 import type { CastleMats } from './mats';
@@ -15,7 +12,7 @@ import { boxed, cuttable, kept, meetBox, meetDrum, slabbed, STUMP, type Raising 
 import { archLine, moulded, MOULDED } from './stonework';
 import { crown, drumTo } from './towers';
 import { battlement, block, corbelTable, drumStones, loop, MERLON, put, surround, TEXEL, vaulted } from './wallwork';
-import { bent, chain, shield } from './wares';
+import { chain, shield } from './wares';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 
@@ -48,11 +45,20 @@ function passage(wide: number, deep: number, { half, spring } = PASSAGE): Geomet
 function portcullis(parent: Node, mats: CastleMats, z: number): void {
   const { half, spring } = PASSAGE;
   const node = framed(parent, 0, 0, z);
-  const headAt = (x: number): number => spring + Math.sqrt(Math.max(0.05, half ** 2 - x * x));
   const pitch = 0.43;
   // (the sill its points come down into, a socket for each)
   board(node, half * 2 - 0.1, 0.03, 0.3, 0, 0, 0, mats.trim, { ease: 0.008 });
   for (let k = -4; k <= 4; k++) fine(board(node, 0.13, 0.004, 0.13, k * pitch, 0.029, 0, mats.dark, { ease: 0 }));
+  guides(node, half, spring, mats);
+}
+
+/** Only the grille travels. Its sockets, ribs and chains stay in the stone. */
+export function grille(parent: Node, mats: CastleMats): Node {
+  const node = framed(parent, GATE.x, 0, HOUSE.z - BARS, Math.PI);
+  node.name = 'main gate bars';
+  const { half, spring } = PASSAGE;
+  const pitch = 0.43;
+  const headAt = (x: number): number => spring + Math.sqrt(Math.max(0.05, half ** 2 - x * x));
   for (let k = -4; k <= 4; k++) {
     const x = k * pitch;
     // (up through its slot in the vault)
@@ -69,6 +75,12 @@ function portcullis(parent: Node, mats: CastleMats, z: number): void {
       fine(put(node, shapes.cone(0.036, 0.035, 4).rotateX(Math.PI / 2).rotateZ(Math.PI / 4), mats.iron, k * pitch, y + 0.043, 0.094));
     }
   }
+  return node;
+}
+
+function guides(node: Node, half: number, spring: number, mats: CastleMats) {
+  const pitch = 0.43;
+  const headAt = (x: number): number => spring + Math.sqrt(Math.max(0.05, half ** 2 - x * x));
   // (the slot it's drawn up into, dark between two ribs, and the chains it hangs by)
   put(node, moulded(archLine(half - 0.004, spring), [[0, -0.12], [0, 0.12]], 24), mats.dark, 0, 0, 0).castShadow = false;
   for (const z of [-0.18, 0.18]) put(node, moulded(archLine(half - 0.085, spring), [[0.09, -0.065], [0.015, -0.065], [0, -0.05], [0, 0.05], [0.015, 0.065],
@@ -172,6 +184,7 @@ export function gatehouse(raising: Raising): Node {
   }
   meetBox(raising, HOUSE, name, { x: [-half, half], y: [top - 0.3, floor], z: [-LONG, 0] }, { aloft: false });
   meetBox(raising, HOUSE, 'portcullis', { x: [-half, half], y: [0, top], z: [BARS - 0.12, BARS + 0.12] }, { aloft: false });
+  meetBox(raising, HOUSE, 'end of the ward', { x: [-half, half], y: [0, top], z: [-LONG - 0.3, -LONG - 0.2] }, { aloft: false });
   return parent;
 }
 
@@ -218,69 +231,4 @@ export function posternTower(raising: Raising): Node {
   }
   meetBox(raising, POSTERN_AT, name, { x: [-half, half], y: [COURT + crownAt - 0.25, floor], z: [-deep, deep] }, { aloft: false });
   return node;
-}
-
-/** A wedge of the hillside come down against the gate from outside, seen through the portcullis and over it (its frame: the
- *  gatehouse's outer face at z = -1.7, outside to -z). */
-export function slide(parent: Node, mats: CastleMats): void {
-  const rng = mulberry(19);
-  // (the hillside itself, furrowed where it ran, which the boulders lie on)
-  const [cx, cz] = [0.6, -9.5], [rx, ry, rz] = [9.5, 6.1, 7.3];
-  // (as loose stuff comes to rest, at one slope from its crown to its foot)
-  const heightAt = (x: number, z: number): number => {
-    const out = Math.hypot((x - cx) / rx, (z - cz) / rz);
-    return out < 1 ? (ry * (1.044 - Math.sqrt(out * out + 0.09))) / 0.744 : 0;
-  };
-  const [across, down] = [30, 18];
-  const spot = (i: number, j: number): Vec3 => {
-    const angle = ((i / across) * 1.24 - 0.12) * Math.PI, out = j / down;
-    const [px, pz] = [cx + Math.cos(angle) * rx * out, cz + Math.sin(angle) * rz * out];
-    const furrow = Math.sin(px * 2.3 + Math.sin(pz * 0.9) * 1.4) * 0.16 + Math.sin(px * 5.1 + pz * 1.7) * 0.07 + Math.sin(pz * 3.3 - px) * 0.08;
-    return V(px, Math.max(-0.05, heightAt(px, pz)) + furrow * Math.min(1, (1 - out) * 6), pz);
-  };
-  const corner = (into: Laid, i: number, j: number): number => {
-    const at = spot(i, j);
-    // (by how far down it, not across the ground: on its steep face a map laid flat was drawn out in streaks)
-    return into.corner(at, V(0, 1, 0), at.x * 0.42, (at.z - at.y * 1.3) * 0.42);
-  };
-  for (const [bare, material] of [[true, mats.earth], [false, mats.lawn]] as const) {
-    const side = new Laid();
-    for (let i = 1; i <= across; i++) {
-      for (let j = 1; j <= down; j++) {
-        const round = [[i - 1, j - 1], [i, j - 1], [i, j], [i - 1, j]] as const;
-        const middle = spot(i - 0.5, j - 0.5);
-        const scar = middle.z > cz + 0.6 && Math.abs(middle.x - cx) < 2.6 + (middle.z - cz) * 0.36 + Math.sin(middle.z * 4) * 0.4
-          // (and all along its foot, where it ran out over the turf)
-          || (middle.z > cz + 2 && middle.y < 1.1 + Math.sin(middle.x * 1.7) * 0.3);
-        if (scar !== bare) continue;
-        const [a, b, c, d] = round.map(([p, q]) => corner(side, p, q));
-        side.quad(a, b, c, d, V(0, 1, 0.3));
-      }
-    }
-    const bank = side.geometry();
-    bank.computeVertexNormals();
-    put(parent, bank, material, 0, 0, 0);
-  }
-  // (each rock split and worn, sunk by a third in the earth: the great ones high on it, the small run out to the gate)
-  for (let k = 0; k < 170; k++) {
-    const back = rng(), size = 0.14 + back * back * 0.9 + rng() * 0.34;
-    const [rockX, rockZ] = [(rng() - 0.5) * (4.6 + back * 10), -2.7 - back * 5.6];
-    const rock = put(parent, boulderGeo(700 + k, size, size > 0.6 ? 2 : 1), mats.rubble, rockX, Math.max(0, heightAt(rockX, rockZ)) + size * 0.16,
-      rockZ + size * 0.2, rng() * TAU);
-    rock.scale.set(1, 0.7 + rng() * 0.4, 0.85 + rng() * 0.3);
-  }
-  // (a pine it brought down, its roots in the air, and broken boughs)
-  const pine = framed(parent, -1.5, 1.75, -4.0, 0.5);
-  pine.rotation.z = 0.34;
-  put(pine, shapes.cylinder(0.13, 0.24, 5.2, 9).rotateZ(Math.PI / 2), mats.bark, 1.2, 0, 0);
-  for (let k = 0; k < 9; k++) {
-    const angle = (TAU * k) / 9;
-    fine(bent(pine, [new Vec3(3.6, 0, 0), new Vec3(3.95, Math.sin(angle) * 0.3, Math.cos(angle) * 0.3), new Vec3(3.9, Math.sin(angle + 0.3) * 0.75,
-      Math.cos(angle + 0.3) * 0.75)], 0.05, mats.bark, 7, 5));
-  }
-  for (let k = 0; k < 8; k++) {
-    const angle = k * 2.4;
-    fine(bent(pine, [new Vec3(-0.9 + k * 0.42, 0, 0), new Vec3(-1.15 + k * 0.42, Math.sin(angle) * 0.4, Math.cos(angle) * 0.4),
-      new Vec3(-1.55 + k * 0.42, Math.sin(angle) * 0.75, Math.cos(angle) * 0.75)], 0.03, mats.bark, 5, 5));
-  }
 }

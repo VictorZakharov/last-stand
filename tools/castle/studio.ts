@@ -50,8 +50,8 @@ import { portersCheck } from './porters';
 import { freightCheck } from './freight';
 import { deliveryCheck } from './delivery';
 import { cellarDeliveryCheck } from './cellarDelivery';
-import { supplyRound } from '../../src/world/castle/bayQueue';
-import { freightAt, SHED } from '../../src/world/castle/freightRoute';
+import { caravanRound } from '../../src/world/castle/bayQueue';
+import { freightAt } from '../../src/world/castle/freightRoute';
 import { easeIn, loadAt } from '../../src/world/castle/unload';
 
 /** What the ward is asked to be: its hour, how long its day has run (s), where the hero stands, who he talks to. */
@@ -434,7 +434,7 @@ function viewOf(name: string): View {
     };
   }
   if (PLACE === 'cellars' && name === 'binrun') {
-    const { time } = supplyRound(hourNow());
+    const { time } = caravanRound(hourNow());
     const { x, z } = room.group.getObjectByName('provision chest')!.position;
     const carried = easeIn(z, -2.32, 1.29) * easeIn(time, 102, 104);
     const follow = easeIn(time, 99, 104) * easeIn(time, 460, 457);
@@ -446,20 +446,19 @@ function viewOf(name: string): View {
   if (!INSIDE && name === 'shaftturn') {
     // Keep north fixed as the shoulders swing past both shafts. Follow the
     // saddle rather than the bob of the head or a point on the spinning rim.
-    const { x, z } = freightAt(supplyRound(hourNow()).time);
+    const { x, z } = freightAt(caravanRound(hourNow()).time);
     const y = groundAt(x, z);
     return { from: [x + 0.84, y + 3.21, z + 0.47], to: [x, y + 0.69, z], fov: 48 };
   }
   if (!INSIDE && name === 'cartwalk') {
-    // Leave the lens outside the shed while the door is moving. Follow the
     // centre of the team, without spinning with the cart on the hairpin.
-    const { time } = supplyRound(hourNow());
+    const { time } = caravanRound(hourNow());
     const { x, z, ax, az } = freightAt(time);
     const mx = 0.58 * x + 0.42 * ax, mz = 0.58 * z + 0.42 * az;
-    const start = easeIn(mz, 10.7, 7.45), lane = easeIn(mx, -7, -13);
+    const lane = easeIn(mx, -7, -13);
     const north = easeIn(mz, -1.4, -5.7), west = easeIn(mz, -5.7, -14.3);
     const overlook = easeIn(mx, -18, -22) * easeIn(mz, -5, -1.3);
-    const tx = SHED.x + (mx - SHED.x) * start, tz = SHED.z + (mz - SHED.z) * start;
+    const tx = mx, tz = mz;
     const y = groundAt(tx, tz);
     const angle = -2.43 + 2.53 * easeIn(mz, 10.5, 4.7) + 1.08 * north - 2.38 * west;
     const radius = 5.8 - 1.13 * west;
@@ -470,7 +469,7 @@ function viewOf(name: string): View {
     };
   }
   if (!INSIDE && name === 'loadrun') {
-    const { time } = supplyRound(hourNow());
+    const { time } = caravanRound(hourNow());
     const load = loadAt(time);
     const { x, z } = room.group.getObjectByName('provision ' + load)!.position;
     const turn = easeIn(x, -20.9, -19.3);

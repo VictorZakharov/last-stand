@@ -1,7 +1,7 @@
 // Highwarden's supply run. The village donkey and its harness are the ones
 // from Odo's sword run (#1706). The route, bodywork and keeper are the ward's.
 import { COURT } from '../../data/castlePlan';
-import { Node, Vec3 } from '../../engine/api/index.ts';
+import { Node, Quat, Vec3 } from '../../engine/api/index.ts';
 import { circle, torus } from '../../engine/api/shapes/index.ts';
 import { donkeySteps, type Donkey } from '../../entities/models/donkey';
 import { NECK, onHead } from '../../entities/models/donkeyForm';
@@ -10,37 +10,37 @@ import type { Obstacle } from '../../types';
 import { clamp, smooth } from '../../util';
 import { groundHeight } from '../ground';
 import { keepApart } from '../rooms';
-import { folkSteps } from './folk';
+import { folkSteps, type Body } from './folk';
 import { CART, freightCart } from './freightCart';
 import { freightDriver } from './freightDriver';
-import { DELIVERY, freightAt } from './freightRoute';
-import { freightShed } from './freightShed';
+import { DELIVERY, freightAt, openGate } from './freightRoute';
 import { CART_TUGS } from './freightStrap';
 import { trainObstacles } from './freightTraffic';
 import { framed } from './joinery';
 import { add } from './kit';
 import type { CastleMats } from './mats';
 import { SUPPLY_POST } from './outfit';
+import { passWatch } from './passWatch';
 import { coopered } from './stores';
 
 export interface Freight {
   root: Node;
+  driver: Body;
   bed: Node;
-  /** Time in seconds since leaving the lower ward. Arrive at 51, unloading
-   * from 57, leave at 330, clear of the ramp at 402. Negative when off duty. */
+  /** Seconds relative to the bell. The approach begins a minute earlier. */
   update(dt: number, time: number): void;
 }
 
 /** The centre of the lips, in the actual head bone's frame. */
 export const LIP = new Vec3(...onHead(0, 0.337, 0.0745)).sub(new Vec3(...NECK[2]));
-export const TUB = { x: DELIVERY.x, z: DELIVERY.z - 0.98, high: 0.38, water: 0.339, radius: 0.293 };
+export const TUB = { x: DELIVERY.x + 0.47, z: DELIVERY.z - 0.76, high: 0.38, water: 0.339, radius: 0.201 };
 
 function watering(parent: Node, mats: CastleMats, donkey: Donkey) {
   const tub = framed(parent, TUB.x, COURT, TUB.z);
   tub.name = 'donkey tub';
-  coopered(tub, mats, [[0.244, 0], [0.272, 0.19], [TUB.radius, TUB.high]], 0, 0, 0,
+  coopered(tub, mats, [[0.164, 0], [0.19, 0.19], [TUB.radius, TUB.high]], 0, 0, 0,
     { hoops: [0.054, 0.299], broad: 0.031, wood: mats.planks, iron: mats.iron, staves: 18, thick: 0.018 });
-  add(tub, circle(0.272, 24).rotateX(-Math.PI / 2), mats.pool, 0, TUB.water, 0).name = 'donkey water';
+  add(tub, circle(0.181, 24).rotateX(-Math.PI / 2), mats.pool, 0, TUB.water, 0).name = 'donkey water';
   const waves = [0, 0.5].map(() => {
     const wave = add(tub, torus(1, 0.024, 5, 28).rotateX(Math.PI / 2), mats.pool);
     wave.visible = false;
@@ -48,16 +48,24 @@ function watering(parent: Node, mats: CastleMats, donkey: Donkey) {
     return wave;
   });
   const head = donkey.bone('head'), neck = donkey.bone('neck');
+  const swivel = new Quat(), pitch = new Vec3(1, 0, 0), up = new Vec3(0, 1, 0);
   const mouth = new Vec3(), pivot = new Vec3();
   return (t: number, drink: number) => {
+    // Turn at the withers to drink on the far side. The tub is outside
+    // the path of the forefeet when the driver starts the turn home.
+    if (drink > 0) {
+      neck.quaternion.premultiply(swivel.setFromAxisAngle(up, -0.865 * drink));
+      neck.updateWorldMatrix(true, true);
+    }
     const weight = smooth(clamp((drink - 0.9) * 10, 0, 1));
     // The neck, not a moving tub, takes up the last few millimetres of each
     // swallow. Keep the lips just through the surface and the nostrils dry.
     if (weight) {
       head.localToWorld(mouth.copy(LIP));
       const dy = mouth.y - (COURT + TUB.water - 0.008 + Math.sin(t * 7.2) * 0.003);
-      const arm = Math.max(0.2, neck.getWorldPosition(pivot).z - mouth.z);
-      neck.rotation.x += weight * clamp(dy / arm, -0.06, 0.06);
+      neck.getWorldPosition(pivot);
+      const arm = Math.max(0.2, Math.hypot(pivot.x - mouth.x, pivot.z - mouth.z));
+      neck.quaternion.multiply(swivel.setFromAxisAngle(pitch, weight * clamp(dy / arm, -0.09, 0.09)));
       neck.updateWorldMatrix(true, true);
       tub.worldToLocal(head.localToWorld(mouth.copy(LIP)));
     }
@@ -65,7 +73,7 @@ function watering(parent: Node, mats: CastleMats, donkey: Donkey) {
       wave.visible = !!weight && mouth.y < TUB.water;
       if (!wave.visible) return;
       const u = (t * 0.92 + k * 0.5) % 1;
-      const radius = 0.053 + 0.146 * u;
+      const radius = 0.025 + 0.093 * u;
       wave.scale.set(radius, 0.11 * Math.sin(u * Math.PI), radius);
       wave.position.set(mouth.x, TUB.water - 0.0006, mouth.z);
     });
@@ -90,27 +98,29 @@ export function* freight(parent: Node, mats: CastleMats, obstacles?: Obstacle[])
   const water = watering(parent, mats, donkey);
   const tail = ['tail', 'tailMid', 'tailTip'].map(name => donkey.bone(name));
   yield;
-  const lift = freightShed(parent, mats, obstacles);
+  const watch = passWatch(parent, yield* folkSteps('guard', undefined, 4));
+  const bars = parent.getObjectByName('main gate bars');
   const occupy = obstacles && trainObstacles(obstacles, donkey.root, driver.root, cart.bed);
   keepApart(root);
   root.visible = false;
-  let previous = -1;
+  let previous = -Infinity;
   if (import.meta.env.DEV) root.userData.draft = { donkey, driver };
 
   function update(dt: number, t: number): void {
     // Keep the cart's pitch and the donkey's stride on a camera refresh.
     if (dt === 0 && t === previous && root.visible) return;
-    lift(t);
-    if (t < 0 || t >= DELIVERY.gone) {
+    watch(dt, t);
+    if (bars) bars.position.y = openGate(t) * 2.64;
+    if (t < DELIVERY.begins || t >= DELIVERY.gone) {
       if (root.visible) {
         water(0, 0);
         occupy?.(false);
       }
       root.visible = false;
-      previous = -1;
+      previous = -Infinity;
       return;
     }
-    const fresh = previous < 0 || t < previous || Math.abs(t - previous) > 0.3;
+    const fresh = previous < DELIVERY.begins || t < previous || Math.abs(t - previous) > 0.3;
     // Read actual travel, including a yield to a water carrier. A stopped
     // team can still breathe and set its remaining raised hoof down.
     const rate = fresh ? 1 : dt > 0 ? clamp((t - previous) / dt, 0, 1) : 0;
@@ -156,5 +166,5 @@ export function* freight(parent: Node, mats: CastleMats, obstacles?: Obstacle[])
     lead(t, dt, p, fresh);
     occupy?.(true);
   }
-  return { root, bed: cart.bed, update };
+  return { root, bed: cart.bed, driver, update };
 }

@@ -8,6 +8,7 @@ import { clamp, damp } from '../../util';
 import { onStorey } from '../ground';
 import { wayTo } from '../walkPath';
 import type { PorterMark } from './porter';
+import { MILL_POSTS } from './porterMill';
 import type { DoorWatch, Passage } from './sentry';
 import { FOOT_Z } from './wardQueue';
 
@@ -22,6 +23,9 @@ function route(post: PorterMark): WardSpot[] {
   return onStorey(false, () => {
     const result: WardSpot[] = [[post.x, post.z]];
     const via: WardSpot[] = [[-12, -13.4], [-6.3, -12.8], foot];
+    // Leave the querns by the paved lane. The shortcut past the cook
+    // runs straight through the water carrier's trip to the trough.
+    if (MILL_POSTS.includes(post)) via.unshift([post.x, -25.05], [-20.76, -25.05], [-20.76, -14.4]);
     for (const [x, z] of via) {
       const [u, v] = result[result.length - 1];
       const path = wayTo(u, v, x, z, HERO_RADIUS, 0);

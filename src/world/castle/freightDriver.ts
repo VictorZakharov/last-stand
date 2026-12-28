@@ -12,10 +12,12 @@ import { droverAt, type freightAt } from './freightRoute';
 import { CART_TUGS as TUGS, keeperArc, keeperEnd, saddlePoint } from './freightStrap';
 import { add } from './kit';
 import { CASTLE_BOOT } from './limbwear';
+import { beat, WATCHMAN } from './passWatch';
 import type { CastleMats } from './mats';
 
 const ease = (n: number) => smooth(clamp(n, 0, 1));
 const UP = new Vec3(0, 1, 0);
+export const LEAD_LENGTH = 1.29;
 const LEAD = 0.011, KEEPER = 0.013;
 const V = () => new Vec3();
 
@@ -71,12 +73,12 @@ function rein(root: Node, m: CastleMats, donkey: Donkey, body: Body) {
   finish.name = 'lead stopper';
   const hand = body.hands.L;
   const axis = V(), wrist = V(), palm = V(), front = V(), back = V(), from = V(), to = V();
-  return (t: number, stop: number, reverse: number) => {
+  return (t: number, stop: number, paper: number) => {
     // Pick the axis across the forearm, not across the world. The rope can
     // follow his wrist around the corner without forcing it sideways.
     const { j } = body;
     j.elbowL.getWorldPosition(wrist).sub(j.handL.getWorldPosition(palm)).normalize();
-    axis.set(-0.92 + 0.8 * stop + 1.04 * reverse, 0.37 + 0.55 * (stop + reverse), 0.12)
+    axis.set(-0.92 + 0.8 * stop + 0.46 * paper, 0.37 + 0.55 * stop, 0.12)
       .transformDirection(body.root.matrixWorld);
     axis.addScaledVector(wrist, -axis.dot(wrist)).normalize();
     hold(hand, axis, LEAD / body.root.scale.x, wrist);
@@ -89,7 +91,7 @@ function rein(root: Node, m: CastleMats, donkey: Donkey, body: Body) {
     root.worldToLocal(head.localToWorld(knot.position.copy(donkey.lead)));
     from.copy(knot.position);
     const sag = leadSag(from, front, spans.length);
-    let slack = 1.24 - 0.116;
+    let slack = LEAD_LENGTH - 0.116;
     spans.forEach((span, k) => {
       const u = (k + 1) / spans.length;
       to.copy(knot.position).lerp(front, u);
@@ -186,7 +188,7 @@ export function freightDriver(root: Node, m: CastleMats, donkey: Donkey, body: B
   driver.name = 'provisions drover';
   root.add(driver);
   return (t: number, dt: number, p: ReturnType<typeof freightAt>, fresh: boolean) => {
-    const { x, z, yaw, stop, reverse } = droverAt(t, p);
+    const { x, z, yaw, stop, paper, explain } = droverAt(t, p);
     if (fresh) body.gait.place();
     const last = driver.position;
     velocity.x = fresh || !dt ? 0 : (x - last.x) / dt;
@@ -197,17 +199,35 @@ export function freightDriver(root: Node, m: CastleMats, donkey: Donkey, body: B
     const busy = ease(Math.min(phase, 4.8 - phase) / 1.15);
     const inspect = stop > 0.5 && (busy > 0 || Math.sin(t * 0.42) > -0.32);
     const speed = Math.hypot(velocity.x, velocity.z);
-    const look = inspect ? donkey.bone('head').getWorldPosition(eye) : null;
+    const point = beat(t, -18.6, -15.5, 0.82);
+    const reply = beat(t, -15.45, -13.85);
+    const checkBack = beat(t, -9.3, -6.4) + beat(t, 15.6, 18.8) + beat(t, 27, 30)
+      + beat(t, 43.7, 46.1) + beat(t, 332.9, 335.4) + beat(t, 356, 359.8) + beat(t, 387, 390);
+    const admire = beat(t, 2.1, 5.6) + beat(t, 10, 13.2) + beat(t, 31.6, 34.5)
+      + beat(t, 368.2, 371.6) + beat(t, 377.7, 381.3);
+    let look = paper ? eye.set(-22.17, driver.position.y + 1.58, -27.18) : inspect ? donkey.bone('head').getWorldPosition(eye) : null;
+    if (explain) look = eye.set(WATCHMAN.x, 1.62 - 0.46 * point, WATCHMAN.z + 2.6 * point);
     if (busy) donkey.bone('body').localToWorld(eye.set(0.31, 0.12, 0.12));
     // Keep the free end ahead of the swinging knee. Take the line towards
     // the donkey on the outside of a turn so it clears the drover's coat.
-    const forward = 1 - stop - reverse;
+    const forward = 1 - stop;
     const turn = ease(p.curve * 1.35);
-    left.set(-0.02 + 0.202 * stop + 0.27 * reverse - 0.181 * turn,
-      1.056 + 0.045 * stop + 0.135 * forward, 0.3 - 0.065 * reverse + 0.108 * forward - 0.07 * turn);
-    right.set(-0.264, 0.916 + Math.sin(t * 2.1) * 0.009, 0.019 + 0.045 * Math.sin(t * 4.6) * speed);
+    left.set(-0.02 + 0.202 * stop + 0.123 * paper - 0.181 * turn,
+      1.056 + 0.045 * stop + 0.135 * forward, 0.3 - 0.223 * paper + 0.108 * forward - 0.07 * turn);
+    const satchel = ease((58 - t) / 3) + ease((t - 309) / 3);
+    right.set(-0.264 - 0.076 * satchel, 0.916 + Math.sin(t * 2.1) * 0.009, 0.019 + 0.045 * Math.sin(t * 4.6) * speed);
+    const drink = beat(t, 52, 61, 1.65) + beat(t, 157, 166, 1.65);
+    // Pay out the lead from the palm as the muzzle reaches to the far side.
+    left.x += 0.19 * explain + 0.123 * drink * paper;
+    left.z += 0.12 * drink * (1 - paper);
+    left.z -= 0.17 * explain;
+    right.x -= point * 0.28 - reply * 0.11;
+    right.y += point * 0.36 + reply * 0.27;
+    right.z += point * 0.09 + reply * 0.36;
     body.pose(dt, t, { speed, goal: speed ? velocity : null, left, right, look, gripped: true,
-      lean: 0.044 + busy * 0.094, turn: -0.078 * (1 - stop), glance: 0.085 * Math.sin(t * 0.7) });
+      lean: 0.044 + busy * 0.094, turn: -0.078 * (1 - stop) - 0.38 * checkBack + 0.16 * admire - 0.19 * point,
+      nod: 0.14 * checkBack - 0.2 * admire + 0.09 * beat(t, -13.6, -12.7, 0.4),
+      glance: 0.052 * Math.sin(t * 0.7) - 0.96 * checkBack + 0.58 * admire });
     // When the next foot lands downhill the eased leg can still be
     // settling as his other heel rises. Let his weight follow it down.
     if (speed > 0) {
@@ -220,7 +240,12 @@ export function freightDriver(root: Node, m: CastleMats, donkey: Donkey, body: B
       }
       body.j.body.position.y -= (Math.max(0, floor - 0.007) + Math.min(0, floor)) / driver.scale.y;
     }
-    lead(t, stop, reverse);
+    lead(t, stop, paper);
     check(phase);
+    if (point || reply) {
+      const hand = body.hands.R;
+      poseHand(hand, 0.36 - 0.22 * reply + 0.08 * point, 0.085);
+      for (const bone of hand.f[0].j) bone.rotation.x *= 1 - point;
+    }
   };
 }

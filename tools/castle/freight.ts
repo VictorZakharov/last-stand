@@ -1,6 +1,6 @@
 // The loaded run isolated on the real ward relief. Measure the two fists,
 // the leather tug vertices against each shaft, and the mouth at the water.
-import { fromFrame } from '../../src/data/castlePlan';
+import { GATE } from '../../src/data/castlePlan';
 import { Node, Vec3, World } from '../../src/engine/api/index.ts';
 import type { Donkey } from '../../src/entities/models/donkey';
 import { fistOn, preloadHands } from '../../src/entities/models/hands';
@@ -9,7 +9,9 @@ import type { Obstacle } from '../../src/types';
 import type { Body } from '../../src/world/castle/folk';
 import { freight, LIP, TUB } from '../../src/world/castle/freight';
 import { CART } from '../../src/world/castle/freightCart';
-import { SHED } from '../../src/world/castle/freightRoute';
+import { DELIVERY } from '../../src/world/castle/freightRoute';
+import { grille } from '../../src/world/castle/gate';
+import { landHigh } from '../../src/world/castle/land';
 import { castleMats } from '../../src/world/castle/mats';
 import { wardRelief } from '../../src/world/castle/wardFloors';
 import { groundHeight, setRelief } from '../../src/world/ground';
@@ -20,7 +22,7 @@ import { rutCheck } from './freightRuts';
 import { shaftLoop } from './freightShaft';
 import { endStops } from './freightStops';
 import { crossing, interruption } from './freightTraffic';
-import { shedYard } from './freightYard';
+import { gateYard } from './freightYard';
 
 const mm = (v: number) => (v * 1000).toFixed(1) + ' mm';
 const V = () => new Vec3();
@@ -35,6 +37,7 @@ export async function freightCheck(hz = 30) {
   await preloadHands();
   const yard = new Node();
   const mats = castleMats(), obstacles: Obstacle[] = [];
+  const door = grille(yard, mats);
   const build = freight(yard, mats, obstacles);
   let step = build.next();
   while (!step.done) {
@@ -47,7 +50,7 @@ export async function freightCheck(hz = 30) {
   const rollers = rollerContact(bed);
   const stops = endStops(bed, mats);
   const { donkey, driver } = root.userData.draft as { donkey: Donkey; driver: Body };
-  const realYard = shedYard(mats, obstacles, driver, hz);
+  const realYard = gateYard(mats, obstacles, driver, hz);
   const gait = freightGait(driver, donkey, hz);
   const tack = harness(root, bed, donkey, driver);
   const { hands, j } = driver;
@@ -55,7 +58,6 @@ export async function freightCheck(hz = 30) {
   const grip = root.getObjectByName('drover grip')!;
   const keeper = root.getObjectByName('rolled keeper')!;
   const tub = yard.getObjectByName('donkey tub')!;
-  const door = yard.getObjectByName('shed bottom rail')!;
   const head = donkey.bone('head');
   const tracked = [head, grip, j.ankleL, j.ankleR, bed, keeper];
   const reference = tracked.map(() => V());
@@ -70,7 +72,7 @@ export async function freightCheck(hz = 30) {
   let missed = 0, loose = 0, strap = 0, gap = 0, wet = 0, drift = 0, high = 0;
   let bent = 0, fastest = 0, when = 0, worst = 0, minCurl = Infinity;
   let air = 0, wheelAt = 0, shaft = 0, shaftAt = 0;
-  const limits = [[0, 72], [117, 126], [155, 168], [317, 402]] as const;
+  const limits = [[DELIVERY.begins, 72], [117, 126], [155, 168], [317, DELIVERY.gone]] as const;
   for (const [from, end] of limits) {
     for (let i = from * hz; i < end * hz; i++) {
       const t = i / hz;
@@ -91,14 +93,16 @@ export async function freightCheck(hz = 30) {
       rollers.step(t);
       stops.step(t);
       ruts.step(i);
-      if (t < 10 || t > 392) {
-        const closed = t < 0.1 || t > 401.9;
+      if (t < 10 || t > 378) {
+        const closed = t < DELIVERY.begins + 0.12 || t > DELIVERY.gone - 0.12;
         for (const part of obstacles) {
           if (!part.moves) continue;
-          const [x, z] = fromFrame(SHED, part.x, part.z);
+          const z = part.z - door.position.z;
           if (closed) {
             screened++;
-            cover = Math.min(cover, Math.min(-z, z + SHED.depth, SHED.half - Math.abs(x)) - part.r);
+            const u = (51 - GATE.z) / (part.z - GATE.z);
+            const hill = landHigh(GATE.x + u * (part.x - GATE.x), 51);
+            cover = Math.min(cover, hill - (9 * (1 - u) + u * part.h));
           }
           if (Math.abs(z) < part.r + 0.115) {
             traversed++;
@@ -173,8 +177,8 @@ export async function freightCheck(hz = 30) {
   if (!(bent < 0.75 && fastest < 2.7)) faults.push('Abrupt movement of drover or halter');
   if (!(shaft < 0.009 && air < 0.025)) faults.push('Dragged wheel or detached shaft');
   if (missed || !Number.isFinite(wet + drift)) faults.push('Muzzle missed water');
-  measured.push(`Shed ${screened} concealed, ${traversed} crossings, cover ${mm(cover)}, clearance ${mm(headroom)}`);
-  if (!(cover > 0.05 && headroom > 0.1 && screened > 25 && traversed > 8 * hz)) faults.push('Shed passage');
+  measured.push(`Main gate ${screened} concealed, ${traversed} crossings, cover ${mm(cover)}, clearance ${mm(headroom)}`);
+  if (!(cover > 0.05 && headroom > 0.1 && screened > 25 && traversed > 8 * hz)) faults.push('Main gate passage');
   traffic.report(measured, faults);
   realYard.report(measured, faults);
   gait.report(measured, faults);
@@ -184,7 +188,7 @@ export async function freightCheck(hz = 30) {
   stops.report(measured, faults);
   ruts.report(measured, faults);
   await interruption(mats, obstacles, team, hz, measured, faults);
-  team.update(1 / hz, 402);
+  team.update(1 / hz, DELIVERY.gone);
   if (obstacles.some(o => o.moves)) faults.push('Invisible train remains solid');
   if (root.visible) faults.push('Cart left on the ramp');
   team.update(1 / hz, 57);

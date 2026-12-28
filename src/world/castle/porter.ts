@@ -10,6 +10,7 @@ import { freight, GrainSpill, type Freight, type Load } from './porterCargo';
 import { porterContact } from './porterContact';
 import { porterFooting } from './porterFooting';
 import { porterGrip, type Contact } from './porterGrip';
+import { porterMill } from './porterMill';
 import { Treads } from './treads';
 
 export { CASK_RADIUS, type Load } from './porterCargo';
@@ -26,6 +27,10 @@ export interface PorterMark {
   walk?: number;
   absent?: boolean;
   stairs?: boolean;
+  /** A bearer can take his end early and check his partner is ready. */
+  grip?: number;
+  ready?: number;
+  mill?: { grip: number; angle: number };
 }
 
 /** The base of a load in room coordinates, and the progress of the handover.
@@ -48,6 +53,8 @@ export interface Portage {
   overWheel?: boolean;
   /** Slope of the loading rails, about the local transverse axis (radians). */
   pitch?: number;
+  /** A little difference in the height of the two men's hands. */
+  bank?: number;
   /** Turn the body of the cask about the horizontal pin in its bail (radians). */
   roll?: number;
   brokenSeal?: boolean;
@@ -77,7 +84,7 @@ export function porterMark(load: Load, x: number, z: number, yaw: number, index:
   return { x: x + side * c * 0.92 - back * s, z: z - side * s * 0.92 - back * c, yaw: yaw - side * Math.PI / 2 };
 }
 
-function bearer(body: Body, index: number) {
+function bearer(body: Body, index: number, mill?: ReturnType<typeof porterMill>) {
   const { root } = body;
   const hands = porterGrip(body);
   const footing = porterFooting(body);
@@ -90,8 +97,10 @@ function bearer(body: Body, index: number) {
   let waiting = 0;
   function pose(dt: number, t: number, job: Portage | null, goods: Freight | null): void {
     const mark = job?.crew?.[index];
+    const work = mark?.mill;
+    if (mill) mill.wheel.rotation.y = work?.angle ?? 0;
     const pan = index === 1 ? job?.catcher : undefined;
-    const grips = pan ? { L: pan.handle } : goods?.handles[index];
+    const grips = work ? mill?.handles : pan ? { L: pan.handle } : goods?.handles[index];
     if (!job || mark?.absent || (!mark && !grips)) {
       root.visible = false;
       placed = false;
@@ -99,8 +108,8 @@ function bearer(body: Body, index: number) {
     }
     const { x, z, yaw } = mark ?? porterMark(job.load, job.x, job.z, job.yaw, index);
     const floor = mark?.floor ?? job.floor ?? 0;
-    const grip = grips ? clamp(pan?.grip ?? job.grip, 0, 1) : 0;
-    const lift = pan ? 0 : clamp(job.lift, 0, 1);
+    const grip = grips ? clamp(work?.grip ?? pan?.grip ?? mark?.grip ?? job.grip, 0, 1) : 0;
+    const lift = work || pan ? 0 : clamp(job.lift, 0, 1);
     const bending = smooth(clamp(grip / 0.68, 0, 1)) * (1 - lift);
     const burden = lift * grip;
     // The outer carrier travels farther round a turn. Feed the velocity of
@@ -142,7 +151,16 @@ function bearer(body: Body, index: number) {
       doing.glance += (Math.floor(watch + index) % 2 ? -0.31 : 0.26) * attention;
       doing.nod += 0.058 * attention;
     }
-    if (grip && pan) doing.look = eyes.set(job.x, job.y + 0.105, job.z - 0.14);
+    if (work && grip) {
+      doing.lean = (0.221 - 0.063 * Math.cos(work.angle)) * bending;
+      doing.turn = -0.074 * Math.sin(work.angle) * grip;
+      doing.look = eyes.set(x + 0.2, floor + 1, z - 0.49);
+    }
+    else if (mark?.ready) {
+      doing.look = eyes.set(job.x, job.y + 0.32 + 0.65 * mark.ready, job.z);
+      doing.nod += 0.11 * mark.ready;
+    }
+    else if (grip && pan) doing.look = eyes.set(job.x, job.y + 0.105, job.z - 0.14);
     else if (grip && !lift) doing.look = eyes.set(job.x, job.y + 0.32, job.z);
     else if (grip && job.blocked) doing.look = eyes.set(job.x, floor + 1.48, job.z);
     else doing.look = null;
@@ -151,7 +169,7 @@ function bearer(body: Body, index: number) {
     root.userData.householdStair = !!mark?.stairs;
     body.pose(dt, t, doing);
     if (!doing.stair) footing(dt, reset);
-    hands.pose(grip ? grips : undefined, grip, lift, !!job.overWheel);
+    hands.pose(grip ? grips : undefined, grip, lift, !work && !!job.overWheel, !!work);
   }
   return { body, root, ankles: [body.j.ankleL, body.j.ankleR], pose, read: hands.read };
 }
@@ -178,7 +196,8 @@ export function* porters(parent: Node, mats: CastleMats, station: keyof typeof P
     body.root.visible = false;
     keepApart(body.root);
     parent.add(body.root);
-    carriers.push(bearer(body, carriers.length));
+    const mill = station === 'ward' ? porterMill(parent, mats, carriers.length) : undefined;
+    carriers.push(bearer(body, carriers.length, mill));
     yield;
   }
   const contacts = porterContact(parent, carriers, station === 'ward');
@@ -189,7 +208,7 @@ export function* porters(parent: Node, mats: CastleMats, station: keyof typeof P
       const active = job ? goods[job.load] : null;
       if (active && job) {
         active.root.position.set(job.x, job.y, job.z);
-        active.root.rotation.set(job.pitch ?? 0, job.yaw, 0, 'YXZ');
+        active.root.rotation.set(job.pitch ?? 0, job.yaw, job.bank ?? 0, 'YXZ');
         if (active.roll) active.roll.rotation.x = job.roll ?? 0;
       }
       basket.seal!(!!job?.brokenSeal);

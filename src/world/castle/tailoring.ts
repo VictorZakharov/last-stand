@@ -304,7 +304,7 @@ export function dressTrunk(dress: Dress, j: Joints, look: Outfit, id: CastleSpea
   const facing = armed ? 0x334459 : look.light ? 0x6b4a2e : id === 'cook' ? look.hat!.colour : id === 'gardener' ? 0x345142
     : id === 'smith' ? 0x883a25 : id === 'stablehand' ? 0x45573b : id === 'chronicler' ? 0x663841
     : id === 'castellan' ? 0x762a3c : id === 'page' ? 0x894132 : id === 'housekeeper' ? 0x33485b
-    : id === 'falconer' ? 0x35402d : id === 'quartermaster' ? 0x743920 : 0x474d3b;
+    : id === 'falconer' ? 0x35402d : id === 'quartermaster' && !look.porter ? 0x743920 : 0x474d3b;
   const field = armed ? 'metal' : 'cloth';
   const edging = armed || lined ? 0xe5b65c : look.over ? 0xb68a52 : 0xd2b990;
   const mantle = [

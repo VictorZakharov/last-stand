@@ -29,40 +29,44 @@ export function outfit(id: Role, practiceColour?: number, post = 0): Outfit {
   }
   if (post && id === 'page') look.sleeve = 0xb89b63;
   if (post === SUPPLY_POST && id === 'stablehand') {
-    // Keep the drover's collar away from the lead as he turns to back the cart.
-    look.tunic = 0x405670;
-    look.sleeve = 0xaa906e;
-    look.hose = 0x473934;
-    look.hat = { kind: 'hood', colour: 0x873e2c };
+    // The valley merchant wears madder wool and a dark travelling hood.
+    look.tunic = 0x943f26;
+    look.sleeve = 0x754127;
+    look.hose = 0x484033;
+    look.belt = 0x3c2518;
+    look.boots = 0x4b2e20;
+    look.hat = { kind: 'hood', colour: 0x304939 };
   }
   if (post === SUPPLY_POST && id === 'chronicler') {
-    look.tunic = 0x245049;
-    look.sleeve = 0x394947;
+    // Match the collar to the coat. A working hem clears the knees on
+    // the walk between the scales, the mill and the driver.
+    look.tunic = 0x663841;
+    look.sleeve = 0x59343b;
+    look.hem = 0.584;
+    look.flare = 0.041;
     look.hat = { kind: 'cap', colour: 0xa25b31 };
   }
   if (id === 'carrier' && !post) look.yoked = true;
   // Both porters wear the same short coat. Leave the apron and knife in
   // the store and keep the sleeves down against splinters from the bars.
   if (post >= PORTER_POST.ward && (id === 'carrier' || id === 'quartermaster')) {
-    const first = id === 'carrier';
     look.porter = true;
-    look.tunic = look.sleeve = first ? 0x355958 : 0x804734;
+    // The same household blue and linen sleeves as the hall servants.
+    const { tunic, sleeve, hose, boots, belt } = LOOKS.page;
+    Object.assign(look, { tunic, sleeve, hose, boots, belt });
     look.hem = 0.645;
     look.flare = 0.04;
     look.rolled = false;
     look.over = undefined;
     if (post === PORTER_POST.cellar) {
       // Dark working sleeves and a woollen hood rolled at the collar.
-      look.tunic = first ? 0x965823 : 0x3d4c67;
-      look.sleeve = first ? 0x513932 : 0x636657;
-      look.hat = first ? { kind: 'hood', colour: 0x582e25 } : { kind: 'kerchief', colour: 0x764034 };
-      look.hose = first ? 0x433624 : 0x342d29;
+      look.sleeve = 0x636657;
+      look.hat = { kind: 'hood', colour: 0x582e25 };
+      look.hose = 0x433624;
     } else if (post === PORTER_POST.kitchen) {
       // Clean linen next to the food. Both keep their hair tied back.
-      look.tunic = first ? 0x505f3a : 0x813e3a;
-      look.sleeve = first ? 0xd3b997 : 0xbdaa8a;
-      look.hat = first ? { kind: 'kerchief', colour: 0x9b7844 } : { kind: 'cap', colour: 0xc0aa86 };
-      look.belt = first ? 0x583b27 : 0x423128;
+      look.sleeve = 0xd3b997;
+      look.hat = { kind: 'kerchief', colour: 0x9b7844 };
     }
   }
   if (post && id === 'cook') {

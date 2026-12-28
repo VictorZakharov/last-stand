@@ -2,7 +2,7 @@
 // approach and the entire turning circle on the return. Give the first
 // walker through the whole crossing, including the pause at the corner.
 const stops = [26, 344] as const;
-const clears = [42, 374] as const;
+const clears = [46, 374] as const;
 
 /** Reserve enough time for an uninterrupted round before each stop line.
  * A full yoke turns on the apron before coming clear of the cart. */

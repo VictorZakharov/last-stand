@@ -2,6 +2,7 @@
 // actually blocks a passage. Recover it while the crew waits for its next
 // job, never by accelerating the carried load or jumping to the new mark.
 import { clockSeconds, COOK, GOODS, ISSUE, manifest, ROUND, roundAt, RUNS, type Goods } from './dayBook.ts';
+import { DELIVERY } from './freightRoute.ts';
 import { closingAt, startOf, loadAt } from './unload.ts';
 
 type Brake = 'awaitCrew' | {
@@ -183,4 +184,14 @@ export function supplyRound(hour: number, visit?: Visit, brake?: Brake) {
   lastClear = start;
   if (visit !== undefined) active = undefined;
   return at;
+}
+
+/** Only the ward can see the next delivery on the pass. Preserve the
+ * previous day's accounts until the bell and never preempt a delayed run. */
+export function caravanRound(hour: number, visit?: Visit, brake?: Brake) {
+  const live = supplyRound(hour, visit, brake);
+  if (live.time < ROUND + DELIVERY.begins) return live;
+  const index = (live.index + 1) % (86400 / ROUND);
+  if (index >= RUNS || live.index !== roundAt(hour).index) return live;
+  return { index, time: clockSeconds(live.time - ROUND), open: true };
 }

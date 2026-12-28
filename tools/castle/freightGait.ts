@@ -2,6 +2,7 @@
 // donkey's four IK targets says nothing about where a bent leg can reach.
 import { Quat, Vec3 } from '../../src/engine/api/index.ts';
 import type { Donkey } from '../../src/entities/models/donkey';
+import { LEAD_LENGTH } from '../../src/world/castle/freightDriver';
 import type { Body } from '../../src/world/castle/folk';
 import { CASTLE_BOOT } from '../../src/world/castle/limbwear';
 import { groundHeight } from '../../src/world/ground';
@@ -104,7 +105,7 @@ export function freightGait(driver: Body, donkey: Donkey, hz: number) {
       hooves.frame(t);
       // Each cylinder extends a millimetre at each end to cover the join.
       const reach = spans.reduce((n, part) => n + part.scale.y - 0.002, 0);
-      stretch.add(Math.abs(reach - 1.24), t);
+      stretch.add(Math.abs(reach - LEAD_LENGTH), t);
       paid = Math.min(paid, end.scale.y - 0.002);
       tail = Math.max(tail, end.scale.y - 0.002);
       for (const leg of donkey.legs) if (leg.step > 0.97) {

@@ -5,9 +5,10 @@ import { ARCH, ARCH_FLAGS, CASTLE_FOLK, CASTLE_HANDS, PLACES, SAND_R, type WardS
 import {
   alongLine, BACK, BACK_FOOT, earthAt, FRONT, FRONT_FOOT, fromWalls, GATE, inFrame, KEEP, POSTERN, RAMP, RAMP_GATE, STEPS, STEPS_FOOT, terraceAt, TERRACE_WALL, WAYS_UP, type Frame,
 } from '../../data/castlePlan';
-import { DELIVERY, SHED } from './freightRoute';
+import { DELIVERY, TURNING } from './freightRoute';
 import { apron, onPaving, way, type Paved } from './paving';
 import { within } from './plots';
+import { BAY } from './unload';
 
 const spotOf = ({ x, z }: Frame): WardSpot => [x, z];
 
@@ -18,7 +19,7 @@ const FEET: readonly WardSpot[] = WAYS_UP.map(([[x, z]]) => [x, z]);
  *  aprons, the way round by the well to the kitchens, the one to the garden's gate, those to the sand and the arch, and the
  *  carts' up to their ramp and on from it. */
 export const COBBLED: readonly Paved[] = [
-  way(1.6, 0.14, [[7, 22.6], [6.2, 17], [1.4, 10.6], [-3.9, 6.9], [-5, 5.2], [-5, 3.9], [-5, STEPS_FOOT - 0.1]], { to: STEPS.half + 0.05 }),
+  way(1.92, 0.1, [[7, 22.6], [6.2, 17], [1.4, 10.6], [-3.9, 6.9], [-5, 5.2], [-5, 3.9], [-5, STEPS_FOOT - 0.1]], { to: STEPS.half + 0.05 }),
   way(1.7, 0.14, [[-5, STEPS.head - 0.6], [-5, STEPS.head - 1.7], [-5, STEPS.head - 2.7], [-3.6, -4.9], [-0.6, -6.9], [0, FRONT_FOOT + 0.05]], { from: STEPS.half + 0.05 }),
   apron(4.1, 0.22, 5, ...spotOf(PLACES.fire)),
   apron(2.6, 0.2, 9, ...spotOf(PLACES.well)),
@@ -28,9 +29,9 @@ export const COBBLED: readonly Paved[] = [
   way(0.95, 0.12, [inFrame(ARCH, 0, ARCH_FLAGS.out - 0.05), inFrame(ARCH, 0, 3.1), [15.7, 14.95], [14.1, 14.5], [11.4, 14.65], [6.6, 15.6]], { from: 1.35 }),
   way(0.8, 0.12, [[-6.4, 4.9], [-7.1, 6.5], [-8.2, 8.2]]),
   // (round to the kitchen's steps, between its porch and the cook's table; from the ramp's foot to the way, and on from its head)
-  way(0.72, 0.1, [[-21.3, -17.9], [-20.8, -20.4], [-20.7, -23.4], [-20.2, -24.8], [-19.2, -25.3]], { from: 1.15 }),
-  way(1.3, 0.12, [[RAMP.line[0][0] - 0.5, RAMP.line[0][1] + 0.05], [-7.6, 3.9], [-4.6, 5.6]], { from: RAMP.half + 0.25 }),
-  way(1.3, 0.12, [[-24.15, -1.0], [-24, -4.2], [-22.2, -8.6]], { from: RAMP_GATE.half }),
+  way(1.04, 0.06, [[-21.8, -10.1], [-21.72, -15.7], [-21.58, -18.5], [-20.85, -21.1], [-20.85, -26.2]]),
+  way(1.7, 0.09, [[RAMP.line[0][0] - 0.5, RAMP.line[0][1] + 0.05], [-7.6, 3.9], [-4.6, 5.6]], { from: RAMP.half + 0.25 }),
+  way(1.6, 0.08, [[-24.15, -1.0], [-24, -4.2], [-22.2, -8.6]], { from: RAMP_GATE.half }),
   // (where two meet at the foot of the steps, and at the ramp's head; and what's stepped off onto: the kitchen's steps', the
   // timber steps' and the turrets')
   apron(2.2, 0.12, 2, -6.7, 4.9),
@@ -55,7 +56,6 @@ const plot = ({ x, z, turn }: Frame, x0: number, x1: number, z0: number, z1: num
 /** what's roofed over or matted, where nothing grows: the smithy, the stable, the barracks, the stores' lean-to, the mews, the
  *  kitchen's table and the castellan's, and the flags under the arch */
 const COVERED = [
-  plot(SHED, -SHED.half - 0.12, SHED.half + 0.12, -SHED.depth - 0.07, 0.2),
   plot(PLACES.smithy, -5.2, 5.2, 0, 6.4), plot(PLACES.stable, -7.4, 7.4, 0, 6.6), plot(PLACES.barracks, -5.8, 5.8, 0, 5), plot(PLACES.stores, -3, 3, 0, 3),
   plot(PLACES.mews, -2.6, 2.6, 0, 3), plot(PLACES.cauldron, -2.4, 2.4, -2.2, 2.8), plot(PLACES.table, -2, 2, -1.6, 1.6),
   plot(ARCH, -ARCH_FLAGS.half - 0.3, ARCH_FLAGS.half + 0.3, -ARCH_FLAGS.back - 0.3, ARCH_FLAGS.out + 0.1),
@@ -73,6 +73,7 @@ export function isCovered(x: number, z: number, past = 0): boolean {
 
 /** Whether a wall, a stair or a building stands on the ground at a spot, so nothing's laid on it. */
 export function isBuilt(x: number, z: number, past = 0.1): boolean {
+  if (Math.abs(x - BAY.x) < 1 + past && Math.abs(z - BAY.z) < 1 + past) return true;
   if (fromWalls(x, z) < past - 0.1) return true;
   if (Math.abs(x - KEEP.x) < KEEP.half + 0.5 + past && Math.abs(z - KEEP.z) < KEEP.deep + 0.5 + past) return true;
   if (KEEP_CORNERS.some(([cx, cz]) => Math.hypot(x - cx, z - cz) < KEEP.turret.r + 0.4 + past)) return true;
@@ -121,10 +122,7 @@ export const LEGS: readonly Leg[] = [
   [[-7.6, 5.4], inFrame(PLACES.smithy, 0.4, 7)], [[2.6, 12.6], [12, 9]], [[12, 9], inFrame(PLACES.stable, 0, 7)], [[1, 14], [-8, 16]],
   [[-8, 16], inFrame(PLACES.barracks, 0, 5.6)], [[-22, -18], [-24.6, -30]], [[-24.6, -30], [-20, -46]], [[-20, -46], [-6, -49.6]], [[16, -47], [24, -37]],
   [[24, -37], [26, -24]], [[-25, -4], [-24, -8]],
-  // The drover leads the donkey out of the shed onto the smith's path.
-  [[SHED.x, SHED.z], [-6.52, 7.6]], [[-6.52, 7.6], [-7.2, 5.24]],
-  [[-21.45, -15.55], [-22.3, -17.57]], [[-22.3, -17.57], [-23.94, -17.46]],
-  [[-23.94, -17.46], [-24.64, -15.76]], [[-24.64, -15.76], [-22.56, -12.08]],
+  ...TURNING.slice(1).map((end, k): Leg => [TURNING[k], end]),
 ];
 
 /** The walks never move. Skip a leg when its enclosing box is already farther than the nearest walk. */

@@ -57,7 +57,7 @@ export async function crossing(mats: CastleMats, obstacles: Obstacle[]) {
           }
         }
       }
-      if (t > 38.7 && t < 42) {
+      if (t > 41 && t < 45) {
         player.x = Math.min(player.x + dt, -20);
         const before = player.x;
         resolveProps(player, HERO_RADIUS);

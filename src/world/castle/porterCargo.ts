@@ -173,7 +173,7 @@ function sack(root: Node, parts: Node, mats: CastleMats): Node {
       V(x, 0.149, 0.134), V(x, 0.19, 0.115), V(x, 0.225, 0.086), V(x, 0.254, 0.029)],
     0.0025, mats.straw, 16).name = 'stitched seam';
   }
-  const seam = add(root, shapes.sphere(1, 8, 5).scale(0.013, 0.026, 0.005), mats.darkWood, 0, 0.115, 0.139);
+  const seam = add(root, shapes.sphere(1, 8, 5).scale(0.023, 0.035, 0.006), mats.darkWood, 0, 0.115, 0.139);
   seam.rotation.x = -0.13;
   seam.name = 'split grain seam';
   seam.visible = false;
@@ -270,7 +270,7 @@ export class GrainSpill {
   private readonly m = new Mat4();
 
   constructor(sack: Node, mats: CastleMats) {
-    const grains = this.grains = new InstancedMesh(shapes.sphere(1, 5, 3), mats.crumb, 28);
+    const grains = this.grains = new InstancedMesh(shapes.sphere(1, 5, 3), mats.page, 63);
     grains.name = 'spilling grain';
     grains.frustumCulled = false;
     grains.visible = false;
@@ -291,10 +291,11 @@ export class GrainSpill {
       const cycle = elapsed < 0 ? 0 : elapsed % 0.2;
       const age = Math.min(flight, cycle);
       const settle = elapsed < 0 ? 0 : clamp(1 - (cycle - flight) / 0.039, 0, 1);
-      const r = amount * settle * (0.002 + (i % 5) * 0.00055);
-      point.set(0.023 * Math.sin(i * 3.5) * (flight ? age / flight : 0), 0.115 - 4.905 * age * age,
+      const r = amount * settle * (0.0032 + (i % 5) * 0.00074);
+      const spread = 0.011 * amount + 0.018 * (flight ? age / flight : 0);
+      point.set(spread * Math.sin(i * 3.5), 0.115 - 4.905 * age * age,
         0.141 + (0.088 + 0.02 * Math.sin(7 * i)) * (flight ? age / flight : 0));
-      size.set(r, r, r * 1.4);
+      size.set(r, Math.min(r, 0.003 + (flight - age) * 0.4), r * 1.4);
       grains.setMatrixAt(i, m.compose(point, q, size));
     }
     grains.instanceMatrix.needsUpdate = true;

@@ -1,26 +1,15 @@
 // Verify the actual floor the ground worker lays under the tyres, and
-// clearance between the new shed, the paved ways and everyone's rounds.
+// clearance between the road and everyone's rounds.
 import { CASTLE_FOLK, CASTLE_HANDS } from '../../src/data/castle';
-import { inFrame } from '../../src/data/castlePlan';
 import { type Node, Vec3 } from '../../src/engine/api/index.ts';
 import { pressedTracks } from '../../src/world/castle/earthworks';
-import { SHED } from '../../src/world/castle/freightRoute';
 import { impress } from '../../src/world/castle/freightRuts';
-import { isBuilt, isPaved, legAway, turfAt, type Leg } from '../../src/world/castle/wardWays';
+import { isBuilt, isPaved, legAway, type Leg } from '../../src/world/castle/wardWays';
 
 function roads() {
   const routes: Leg[] = [...CASTLE_FOLK, ...CASTLE_HANDS].filter(p => !p.up).flatMap(({ round }) =>
     round.map(({ at }, i): Leg => [at, round[(i + 1) % round.length].at]));
-  let distance = Infinity, paved = 0, green = 0;
-  for (let i = -11; i <= 11; i++) {
-    for (let j = 0; j <= 50; j++) {
-      const [x, z] = inFrame(SHED, i / 10, -j / 10);
-      if (isPaved(x, z)) paved++;
-      if (turfAt(x, z) > 0) green++;
-      for (const leg of routes) distance = Math.min(distance, legAway(x, z, leg));
-    }
-  }
-  return { distance, paved, green, routes };
+  return { routes };
 }
 
 /** Compare pressed centres to the actual wheel transforms in the film,
@@ -42,7 +31,7 @@ export function rutCheck(hz: number, wheels: Node[]) {
     const damp = impress({ ...spot, wet: 1 }, 1);
     if (damp[3].light < dry[3].light && damp[1].y > dry[1].y) contrast++;
     if (spot.wet > 0.05) wet++;
-    if (spot.t > 350) apron++;
+    if (spot.t > 330) apron++;
     if (spot.z > 0) lower++;
     for (const point of impress(spot, 1)) {
       if (isPaved(point.x, point.z) || isBuilt(point.x, point.z)) hard++;
@@ -58,7 +47,7 @@ export function rutCheck(hz: number, wheels: Node[]) {
         read++;
       }
       for (let i = 0; i < wheels.length; i++) wheels[i].getWorldPosition(previous[i]);
-      if (tick < 13 * hz || tick > 389 * hz) {
+      if (tick < 15 * hz || tick > 373 * hz) {
         for (const wheel of wheels) {
           wheel.getWorldPosition(at);
           for (const leg of lines.routes) traffic = Math.min(traffic, legAway(at.x, at.z, leg));
@@ -68,11 +57,10 @@ export function rutCheck(hz: number, wheels: Node[]) {
     report(measured: string[], faults: string[]) {
       measured.push(`Tracks ${read} centres, ${lower} lower, ${apron} turn, ${wet} damp, ${hard} hard, `
         + `peak offset ${(peak * 1000).toFixed(2)} mm`);
-      measured.push(`Shed footprint ${lines.paved} paved, ${lines.green} grass, `
-        + `rounds ${lines.distance.toFixed(2)} m from shed, ${traffic.toFixed(2)} m from wheels`);
-      if (read !== spots.length || !lower || !apron || peak > 0.003) faults.push('Wheel alignment');
+      measured.push(`Lower ward rounds ${traffic.toFixed(2)} m from wheels`);
+      if (read !== spots.length || !apron || peak > 0.003) faults.push('Wheel alignment');
       if (hard || !wet || contrast !== read) faults.push('Wheel marks on unsuitable ground');
-      if (lines.paved || lines.green || lines.distance < 0.8 || traffic < 1) faults.push('Shed route blocked');
+      if (traffic < 1) faults.push('Gate route blocked');
     },
   };
 }
