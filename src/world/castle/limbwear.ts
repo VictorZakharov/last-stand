@@ -5,12 +5,13 @@ import { rowsSurface } from '../../entities/models/rowSurface';
 import type { Joints } from '../../entities/models/rig';
 import { clamp, lerp, TAU } from '../../util';
 import type { Dress, Weights } from './dress';
-import { DARK, inPlate, MAIL, PLATE, type Look } from './looks';
+import { DARK, inPlate, MAIL, PLATE } from './looks';
 import { LIVERY } from './livery';
+import type { Outfit } from './outfit';
 import { smooth, V } from './tailoring';
 
 /** The sleeves, the hose and the boots, each limb one piece bent at its middle joint. */
-export function dressLimbs(dress: Dress, j: Joints, look: Look, skin: number): void {
+export function dressLimbs(dress: Dress, j: Joints, look: Outfit, skin: number): void {
   const { P } = j;
   const bent = (upper: Node, lower: Node, knee: number, from: number): Weights => (at, by) => {
     const share = smooth(knee + 0.05, knee - 0.05, at.y - from);
@@ -25,7 +26,7 @@ export function dressLimbs(dress: Dress, j: Joints, look: Look, skin: number): v
     const weights = bent(shoulder, elbow, -P.upperL, top);
     const wrist = -P.upperL - P.foreL + 0.012;
     // (rolled, it ends over the elbow: under it, the bend turned its mouth out of the arm, an empty tube)
-    const cuff = look.rolled ? -P.upperL + 0.062 : wrist;
+    const cuff = look.rolled ? -P.upperL + (look.yoked ? 0.103 : 0.062) : wrist;
     const r = (y: number): number => slim * lerp(0.07, 0.045, clamp(y / wrist, 0, 1) ** 0.8);
     if (look.sleeve === MAIL) {
       // A single tapered tube is almost straight at rest. At a coarser level of detail the
@@ -51,7 +52,22 @@ export function dressLimbs(dress: Dress, j: Joints, look: Look, skin: number): v
       const sleeve = [0, 0.2, 0.42, 0.56, 0.72, 0.88, 1].map((k) => [lerp(cuff, -0.02, k), r(lerp(cuff, -0.02, k)) + 0.006] as const);
       dress.add(tube([[cuff, 0.03], ...sleeve, [0.03, 0.058 * slim], [0.055, 0.03], [0.06, 0]]), look.sleeve, shoulder, 'cloth', weights);
     }
-    if (look.rolled) {
+    if (look.rolled && look.yoked) {
+      // The carrier spends most of the day at full flexion. Keep the folded
+      // cuff high on his upper arm, with its inside tapered away from the wrist.
+      dress.add(tube([[cuff - 0.012, 0.042], [cuff - 0.011, 0.057], [cuff - 0.005, 0.066],
+        [cuff + 0.004, 0.069], [cuff + 0.013, 0.066], [cuff + 0.021, 0.07], [cuff + 0.03, 0.065],
+        [cuff + 0.034, 0.058]]), look.sleeve, shoulder);
+      // Carry the outer elbow around on the same surface as the forearm.
+      // A ball over a collapsing weighted tube left a circular seam on the skin.
+      dress.add(tube([[-0.036, 0], [-0.028, 0.026], [-0.014, 0.037], [0, 0.04],
+        [0.036, 0.044], [0.074, 0.05], [0.127, 0.052]]).translate(0, -P.upperL, 0),
+      skin, shoulder, 'skin');
+      dress.add(tube([[-P.foreL + 0.002, 0.027], [-P.foreL + 0.068, 0.033], [-0.13, 0.043],
+        [-0.092, 0.0465], [-0.053, 0.045], [-0.02, 0.041], [0, 0.04], [0.012, 0.038],
+        [0.023, 0.032], [0.032, 0.023], [0.038, 0.013], [0.04, 0]]),
+      skin, elbow, 'skin');
+    } else if (look.rolled) {
       for (const [y, out] of [[0, 0.002], [0.02, 0.0045]]) {
         dress.add(shapes.torus(r(cuff) + out, 0.013, 8, 20).rotateX(Math.PI / 2).translate(0, cuff + y, 0), look.sleeve, shoulder, 'cloth', weights);
       }

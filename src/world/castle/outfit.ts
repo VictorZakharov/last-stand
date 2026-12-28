@@ -3,7 +3,7 @@ import type { Proportions } from '../../entities/models/rig';
 import { ARCHER, LOOKS, type Look } from './looks';
 
 export type Role = CastleSpeaker | Livery;
-export type Outfit = Look & { porter?: boolean };
+export type Outfit = Look & { porter?: boolean; yoked?: boolean };
 export const PRACTICE = [0x2c5278, 0x912f2b] as const;
 export const PORTER_POST = { ward: 2, cellar: 3, kitchen: 4 } as const;
 
@@ -27,6 +27,7 @@ export function outfit(id: Role, practiceColour?: number, post = 0): Outfit {
     look.belt = post % 2 ? 0x583525 : 0x352d29;
   }
   if (post && id === 'page') look.sleeve = 0xb89b63;
+  if (id === 'carrier' && !post) look.yoked = true;
   // Both porters wear the same short coat. Leave the apron and knife in
   // the store and keep the sleeves down against splinters from the bars.
   if (post >= PORTER_POST.ward && (id === 'carrier' || id === 'quartermaster')) {

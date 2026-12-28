@@ -2,9 +2,9 @@
 import { Mat4, Vec3, type InstancedMesh, type Mesh, type Node } from '../../src/engine/api/index.ts';
 import { holdCutFades } from '../../src/core/cutFade';
 import { fistAxisLocal } from '../../src/entities/models/hands';
-import { ANVIL_AT, CASTLE_FOLK, CASTLE_HANDS, FOLK_THERE, INNER_WATCH, PLACES, type Stop } from '../../src/data/castle';
+import { ANVIL_AT, CASTLE_FOLK, CASTLE_HANDS, FOLK_THERE, INNER_WATCH, PLACES, type CastleSpeaker, type Stop } from '../../src/data/castle';
 import { GARDEN_FOLK } from '../../src/data/castleGarden';
-import { supperSpot } from '../../src/data/castleHours';
+import { duty, supperSpot } from '../../src/data/castleHours';
 import { COURT, FRONT, FRONT_FOOT, fromFrame, groundAt, POSTERN, POSTERN_AT, within } from '../../src/data/castlePlan';
 import { INSIDE, KEEP_FOLK, KEEP_HANDS, KEEP_PLACES, SERVING_CUP, UPPER } from '../../src/data/castleKeep';
 import { holdHour } from '../../src/game/clock';
@@ -212,22 +212,25 @@ function gardenRoute(measured: string[]): void {
   throw new Error('Gardener missed the postern');
 }
 
-/** Follow the same six speakers through curfew and the morning rush, including the
+/** Follow the same staff through curfew and the morning rush, including the
  * time spent waiting for relief. A visibility change is safe only behind shut leaves. */
-function staffPassage(room: Room, speakers: readonly { id: string }[], faults: string[]) {
+function staffPassage(room: Room, speakers: readonly { id: CastleSpeaker }[], faults: string[]) {
   let rise = 0, samples = 0, sink = 0, high = 0;
   const sole = new Vec3();
   const hinge = room.group.getObjectByName('keep west hinge')!;
   const z = hinge.getWorldPosition(new Vec3()).z;
-  const staff = speakers.map(({ id }) => {
+  // Include the unvoiced yard cook and the carrier. The carrier still has
+  // to park his empty beam and pass through the door on his own feet.
+  const staff = [...speakers, { id: 'carrier' }, { id: 'cook' }] as const;
+  const workers = staff.map(({ id }) => {
     const node = room.group.getObjectByName('castle ' + id)!;
     const { ankleL, ankleR } = node.userData.motionRig.j;
     const feet = [ankleL, ankleR];
-    return { node, feet, visible: node.visible, last: node.position.clone(), out: 0, back: 0 };
+    return { id, node, feet, visible: node.visible, last: node.position.clone(), out: 0, back: 0 };
   });
   return {
     observe(dt = STEP) {
-      for (const person of staff) {
+      for (const person of workers) {
         const { node, visible, last } = person;
         const here = node.position.z;
         if (node.visible !== visible) {
@@ -259,11 +262,29 @@ function staffPassage(room: Room, speakers: readonly { id: string }[], faults: s
         person.last.copy(node.position);
       }
     },
-    check(measured: string[]) {
-      for (const person of staff) {
-        if (person.out !== 1 || person.back !== 1) faults.push('Missed staff passage ' + person.node.name);
+    /** Run until the last arrival has cleared the door and it has shut.
+     * The cap catches a stalled queue. It never advances the in-game door. */
+    curfew(hour: number, measured: string[]) {
+      holdHour(hour);
+      let ticks = 0;
+      do {
+        G.time += 0.25;
+        room.update(0.25, G.time);
+        this.observe(0.25);
+        ticks++;
+      } while (ticks < 600 && (hinge.rotation.y !== 0 ||
+        workers.some(w => duty(w.id, hour) === 'sleep' && w.node.visible)));
+      const outside = workers.filter(w => duty(w.id, hour) === 'sleep' && w.node.visible);
+      if (outside.length || hinge.rotation.y !== 0) faults.push('Stalled curfew at ' + hour + ' ' + outside.map(w => w.id));
+      const inside = workers.filter(w => !w.node.visible);
+      if (inside.some(w => duty(w.id, hour) !== 'sleep')) faults.push('Worker left early at ' + hour);
+      measured.push('Curfew ' + hour + ', ' + inside.length + ' inside after ' + ticks / 4 + ' s');
+    },
+    check(measured: string[], morning = true) {
+      for (const person of workers) {
+        if (person.out !== Number(morning) || person.back !== 1) faults.push('Missed staff passage ' + person.node.name);
       }
-      measured.push(staff.length + ' workers through the doors once in each direction');
+      measured.push(workers.length + (morning ? ' workers through the doors once in each direction' : ' simultaneous arrivals admitted'));
       measured.push(`Staff stair frames ${samples}, rise ${rise.toFixed(3)} m/s, sink ${sink.toFixed(
         3)} m, air ${high.toFixed(3)} m`);
       if (!samples || rise > 0.5 || sink > 0.015 || high > 0.02) faults.push('Uneven staff stair contact');
@@ -271,8 +292,16 @@ function staffPassage(room: Room, speakers: readonly { id: string }[], faults: s
   };
 }
 
+/** A clock seek can send the entire staff to bed at once, including the
+ * carrier partway through a round. Follow every step while the queue clears. */
+function simultaneousCurfew(room: Room, speakers: readonly { id: CastleSpeaker }[], faults: string[], measured: string[]) {
+  const rush = staffPassage(room, speakers, faults);
+  rush.curfew(0, measured);
+  rush.check(measured, false);
+}
+
 /** Real shifts crossed in a single visit: who's about, who drills, and nobody hidden left to talk to. */
-function shifts(room: Room, inside: boolean, speakers: readonly { id: string }[], faults: string[],
+function shifts(room: Room, inside: boolean, speakers: readonly { id: CastleSpeaker }[], faults: string[],
   measured: string[]): void {
   const everyone: Node[] = [];
   room.group.traverse((node) => {
@@ -288,6 +317,8 @@ function shifts(room: Room, inside: boolean, speakers: readonly { id: string }[]
   const recruits = everyone.filter((node) => node.name === 'castle recruit');
   const out = new Map<number, number>();
   for (const hour of HOURS) {
+    // Follow the scheduled departures before the midnight attendance check.
+    if (staff && !hour) for (const bed of [20, 20.25, 20.5, 20.75, 21, 21.5, 23, 23.75]) staff.curfew(bed, measured);
     holdHour(hour);
     const began = performance.now();
     room.update(0, G.time);
@@ -324,6 +355,7 @@ function shifts(room: Room, inside: boolean, speakers: readonly { id: string }[]
   }
   watchesShared(out, guards.length, faults);
   staff?.check(measured);
+  if (staff) simultaneousCurfew(room, speakers, faults, measured);
 }
 
 /** Follow actual tools through several cycles. The wall and floor checks run without any folk. */

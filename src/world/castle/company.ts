@@ -41,6 +41,7 @@ import { HallService, NAPKIN, PITCHER } from './serving';
 import { SwordWork } from './swordWork';
 import { castleBodies, castleHeads, castleTalk } from './talking';
 import { ToolRest } from './toolRest';
+import { APPROACH, FORK, RACK } from './toolStations';
 import { wetSteps } from './wetSteps';
 import { Treads } from './treads';
 import { YOKE } from './yoke';
@@ -161,8 +162,13 @@ class Walker {
     this.done = id === 'guard' && round.length === 1 ? start % first.secs : 0;
     body.root.position.set(this.at.x, this.high(), this.at.z);
     body.root.rotation.y = this.facing;
-    if (id === 'smith' || id === 'gardener') {
-      this.rest = new ToolRest(body, built.group, built.mats, first, id === 'smith');
+    if (id === 'smith' || id === 'gardener' || id === 'quartermaster' || id === 'carrier') {
+      this.rest = new ToolRest(body, built.group, built.mats, first, id);
+      if (id === 'carrier') {
+        for (const side of [-1, 1]) built.obstacles.push({
+          x: RACK.at[0] + FORK.post, z: RACK.at[1] + side * FORK.side, r: 0.19, h: FORK.y, aloft: false,
+        });
+      }
     }
     if (!up && round.length === 1) {
       // Ward guards leave on shift change. Keep their live collision circles, but don't
@@ -201,7 +207,10 @@ class Walker {
   private change(next: Duty): void {
     const first = this.shift === undefined, inside = !!this.built.storey;
     const home = this.up ? [Math.sign(this.round[0].at[0]) * 4.9, -6.5] : inside ? [0, 11.35] : KEEP_DOOR.stand;
-    const [x, z] = next === 'work' ? this.round[0].at : next === 'supper' ? supperSpot(this.id)! : home;
+    const rack = this.id === 'carrier' && !first && this.rest!.packed;
+    const collecting = rack && next === 'work';
+    const [x, z] = collecting ? APPROACH.at : next === 'work' ? this.round[0].at
+      : next === 'supper' ? supperSpot(this.id)! : home;
     const facing = inside ? Math.sign(x) * Math.PI / 2 : Math.atan2(PLACES.fire.x - x, PLACES.fire.z - z);
     this.shift = next;
     if (this.id === 'falconer') {
@@ -229,10 +238,13 @@ class Walker {
       const entering = !inside && !this.up && next === 'sleep';
       const leaving = !!this.passage && !inside;
       const [fx, fz] = STAIR_FOOT.at;
-      const route = wayTo(leaving ? fx : ax, leaving ? fz : az, entering ? fx : x, entering ? fz : z, HERO_RADIUS, this.up);
+      const fromRack = rack && Math.hypot(ax - RACK.at[0], az - RACK.at[1]) < 0.01;
+      const [sx, sz] = fromRack ? APPROACH.at : leaving ? [fx, fz] : [ax, az];
+      const route = wayTo(sx, sz, entering ? fx : x, entering ? fz : z, HERO_RADIUS, this.up);
       if (route.found) {
         if (entering || leaving) this.treads ??= new Treads(this.body.gait.legs.measureFeet());
         if (leaving) this.detour.push(STAIR_FOOT);
+        if (fromRack) this.detour.push(APPROACH);
         for (const at of route.points.slice(0, -1)) {
           this.detour.push({ at, facing: 0, deed: 'stand', secs: 0 });
         }
@@ -243,6 +255,7 @@ class Walker {
         this.at.x = x;
         this.at.z = z;
       }
+      if (collecting) this.detour.push(APPROACH, RACK);
       this.walking = true;
       this.done = 0;
     }
@@ -281,15 +294,26 @@ class Walker {
     }
     const hawking = this.tether && (this.routine.action === 'feed' || this.tether.occupied);
     const grooming = this.id === 'stablehand' && (usingBrush(this.routine) || this.routine.action === 'feed');
-    const handsFull = grooming || hawking || this.routine.loaded || this.sword?.occupied || this.linen?.occupied
+    // Let both pails drain, then turn for the rest on the empty return leg.
+    const delivering = this.id === 'carrier' && this.shift === 'work' && rest!.carrying &&
+      !(this.stop === 3 && !this.walking || this.stop === 0 && this.walking);
+    const handsFull = delivering || grooming || hawking || this.routine.loaded || this.sword?.occupied || this.linen?.occupied
       || this.linen?.recovering || this.bread?.occupied || this.kettle?.occupied
       || this.keys?.occupied || this.register?.occupied || this.orders?.occupied || this.service?.occupied || this.gallery?.occupied;
     const leaving = this.shift === 'work' && next !== 'work' && rest && !rest.packed;
     if (leaving && !talked && !handsFull && !rest.closing) {
-      // Retrace the smith's short straight walk to the anvil. The gardener
-      // carries his clip on his apron, so he can stop where he is.
-      const place = this.hammer ? this.round[0] : { at: [at.x, at.z] as const, facing: this.facing };
-      this.detour = [{ at: place.at, facing: place.facing, deed: 'stand', secs: Infinity }];
+      // Return to the bench or anvil. The gardener carries his clip on his
+      // apron, so he can stop where he is.
+      const place = this.hammer || this.sword ? this.round[0] : { at: [at.x, at.z] as const, facing: this.facing };
+      this.detour = this.id === 'carrier' ? [APPROACH, RACK]
+        : [{ at: place.at, facing: place.facing, deed: 'stand', secs: Infinity }];
+      if (this.id === 'carrier' && this.stop === 0) {
+        // If recalled just as he approaches the pipes, reverse the last
+        // few steps before turning so neither pail sweeps through the well.
+        const well = this.round[0], turn = well.via![0];
+        if (at.x < turn[0] && Math.abs(at.z - turn[1]) < 0.01)
+          this.detour.unshift({ at: turn, facing: well.facing, deed: 'stand', secs: 0, backwards: true });
+      }
       this.walking = true;
       rest.closing = true;
     }
@@ -528,12 +552,19 @@ class Walker {
     const orders = this.shift === 'work' && this.orders?.reach(body, routine, doing);
     const serving = this.shift === 'work' && this.service?.reach(body, routine, doing);
     const lifting = this.shift === 'work' && this.gallery?.reach(body, routine, doing);
-    if (this.shift === 'work') this.sword?.reach(body, routine, doing);
     this.keys?.take(body, routine, doing);
     if (handling) {
-      if (settled && Math.abs(between(this.facing, stop.facing)) < 0.01) rest.reach(doing, routine, talked ? 0 : dt);
+      if (settled && Math.abs(between(this.facing, stop.facing)) < 0.01) {
+        rest.reach(doing, routine, talked ? 0 : dt);
+        if (stop === RACK && rest.carrying) {
+          // Walk clear of the forks before turning towards the pipes.
+          this.detour = [APPROACH, { ...APPROACH, at: this.round[0].via![0] }];
+          this.walking = true;
+        }
+      }
       else if (rest.packed) doing.left = doing.right = null;
     }
+    if (this.sword && rest!.held) this.sword.reach(body, routine, doing);
     if (holding) doing.look = G.talkEye ?? this.lookAt.set(heroAt.x, this.high() + FACE, heroAt.z);
     this.kettle?.reach(body, routine, doing, dt);
     if (this.bread && routine.action === 'season') this.kettle?.season(body, routine.u, doing);
@@ -559,7 +590,10 @@ class Walker {
     if (serving) this.service!.hands(body, routine.u);
     this.service?.linen(!!serving);
     if (lifting) this.gallery!.hands(body);
-    if (this.shift === 'work') this.sword?.hands(body);
+    if (this.sword) {
+      if (rest!.held) this.sword.hands(body);
+      else this.sword.belt(body);
+    }
     this.keys?.fasten(body);
     if (this.palms) {
       const free = !doing.gripped && (this.id === 'gateSergeant' || routine.action === 'call');
@@ -663,7 +697,8 @@ export class Company {
     // watch with the west side's, the treasury's of the evening's with the east side's)
     const second = up ? !this.built.storey && nth % 2 === 0 : round.length > 1 || round[0].at[0] > 0;
     // Tools added by equip stay at work when their owners leave for supper or bed.
-    const mounts = [body.j.hips, body.j.handL, body.j.handR, body.hands.L.vis, body.hands.R.vis, body.j.chest, body.root];
+    // Keys, tokens and their leather keepers stay on the belt throughout the walk.
+    const mounts = [body.j.handL, body.j.handR, body.hands.L.vis, body.hands.R.vis, body.j.chest, body.root];
     const worn = new Set(mounts.flatMap((node) => node.children));
     const carried = equip(id, body, this.built.mats, !!this.built.storey, !!up, bow);
     const orders = id === 'castellan' ? new Orders(body, this.built.group, this.built.mats) : undefined;

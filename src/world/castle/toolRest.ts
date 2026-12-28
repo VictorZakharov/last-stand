@@ -6,10 +6,11 @@ import { fistAxisLocal, fistTurn, hold, poseHand, type Hand } from '../../entiti
 import { clamp, smooth } from '../../util';
 import { keepApart } from '../rooms';
 import type { Body, Doing } from './folk';
-import { pole } from './kit';
+import { block, pole } from './kit';
 import type { CastleMats } from './mats';
 import type { Routine } from './routine';
 import { tongBearing } from './smithTools';
+import { FORK, PAD, RACK } from './toolStations';
 import { bent } from './wares';
 
 const ease = (v: number) => smooth(clamp(v, 0, 1));
@@ -60,7 +61,8 @@ export class ToolRest {
   private progress = 0;
   closing = false;
 
-  constructor(private readonly body: Body, group: Node, mats: CastleMats, first: Stop, smith: boolean) {
+  constructor(private readonly body: Body, group: Node, mats: CastleMats, first: Stop,
+    private readonly job: 'smith' | 'gardener' | 'carrier' | 'quartermaster') {
     const { root, hands, j } = body;
     const slot = (parent: Node, at: Vec3, angle: Quat) => {
       const anchor = new Node();
@@ -74,7 +76,40 @@ export class ToolRest {
       this.holds.push({ hand, tool, mount: tool.parent!, resting, point, direction, elbow, slant, radius,
         wrist: new Vec3() });
     };
-    if (smith) {
+    if (job === 'carrier') {
+      const stand = slot(group, V(RACK.at[0], root.position.y, RACK.at[1]), new Quat().setFromAxisAngle(up, RACK.facing));
+      stand.name = 'shoulder yoke rest';
+      keepApart(stand);
+      const { side, post, back, y } = FORK;
+      const seat = slot(stand, V(0, y, back), new Quat());
+      const beam = root.getObjectByName('yoke beam')!;
+      block(stand, 2 * side + 0.08, 0.075, 0.07, 0, 0.2, post, mats.timber);
+      for (const palm of [hands.L, hands.R]) {
+        const x = palm.s * side;
+        block(stand, 0.085, y + 0.02, 0.085, x, 0, post, mats.timber);
+        block(stand, 0.152, 0.086, 0.41, x, 0, post, mats.planks);
+        block(stand, 0.094, 0.07, 0.094, x, y - 0.088, post, mats.iron);
+        bent(stand, [V(x, y - 0.046, post), V(x, y - 0.046, back - 0.067), V(x, y + 0.013, back - 0.048),
+          V(x, y - 0.036, back - 0.027), V(x, y - 0.036, back + 0.027), V(x, y + 0.003, back + 0.048)],
+        0.012, mats.iron);
+        pole(stand, V(x, y - 0.26, post), V(x, y - 0.046, back - 0.072), 0.014, mats.iron);
+        hand(palm, beam, seat, V(palm.s * 0.42, 0, 0), V(palm.s, 0, 0), V(0, -0.85, 0.5), 0, 0.028);
+      }
+    } else if (job === 'quartermaster') {
+      const stand = slot(group, root.position.clone(), new Quat().setFromAxisAngle(up, first.facing));
+      stand.name = 'blade rest';
+      stand.scale.copy(root.scale);
+      keepApart(stand);
+      const seat = slot(stand, V(PAD.x, PAD.y, PAD.z), new Quat().setFromAxisAngle(up, Math.PI / 2)
+        .multiply(new Quat().setFromAxisAngle(across, -Math.PI / 2)));
+      const floor = 0.92 / root.scale.x;
+      // One saddle close behind the crossguard supports the heavier hilt.
+      for (const x of [-0.39, 0.081]) {
+        block(stand, 0.063, PAD.y - floor - 0.02, 0.105, x, floor, PAD.z, mats.timber);
+        block(stand, 0.069, 0.014, 0.11, x, PAD.y - 0.02, PAD.z, mats.leather);
+      }
+      hand(hands.L, root.getObjectByName('polished sword')!, seat, new Vec3(), up, V(0.31, -0.35, -1), 0, 0.014);
+    } else if (job === 'smith') {
       const stand = slot(group, root.position.clone(), new Quat().setFromAxisAngle(up, first.facing));
       stand.scale.copy(root.scale);
       keepApart(stand);
@@ -131,17 +166,25 @@ export class ToolRest {
   /** Reach for both handles before removing them. Reverse the path on leaving. */
   reach(doing: Doing, routine: Routine, dt: number): void {
     const { root } = this.body;
-    const t = this.progress = clamp(this.progress + (this.closing ? 1 : -1) * dt / 2.1, 0, 1);
+    const blade = this.job === 'quartermaster', beam = this.job === 'carrier';
+    const t = this.progress = clamp(this.progress + (this.closing ? 1 : -1) * dt / (blade || beam ? 3.6 : 2.1), 0, 1);
     this.mount();
     const lay = ease((t - 0.19) / 0.37);
     routine.putAway = lay;
-    const clear = ease((t - 0.68) / 0.15);
+    const clear = ease((t - 0.68) / (beam ? 0.102 : 0.15));
     doing.gripped = true;
-    doing.lean = (this.shears ? 0.06 : 0.23) * lay * (1 - clear);
+    doing.lean = (beam ? 0 : blade ? 0.404 : this.shears ? 0.06 : 0.23) * lay * (1 - clear);
     if (t < 0.86) {
       doing.look = root.localToWorld(this.gaze.set(this.shears ? 0 : 0.12, 0.96, this.shears ? 0.3 : 0.54));
       doing.nod = (this.shears ? 0.24 : 0.08) * lay * (1 - clear);
+      if (beam) {
+        doing.look = root.localToWorld(this.gaze.set(0.69, 1.39, 0.2));
+        doing.nod = 0;
+      }
     }
+    // Bram's own solver brings the blade in. Track the carrier's wrists even
+    // while the final grip correction at the beam is still active.
+    if (this.held && blade) return;
     root.getWorldQuaternion(inverse).invert();
     for (const { hand, wrist, resting, direction, point, elbow, radius, slant } of this.holds) {
       resting.updateWorldMatrix(true, false);
@@ -149,13 +192,18 @@ export class ToolRest {
       offset.copy(direction).transformDirection(resting.matrixWorld).applyQuaternion(inverse);
       fistTurn(hand, offset, elbow, turn, slant);
       fistAxisLocal(hand, radius, offset).multiplyScalar(hand.vis.scale.x).applyQuaternion(turn);
-      const carrying = hand.s > 0 ? doing.left! : doing.right!;
-      wrist.copy(hook).sub(offset).lerp(carrying, 1 - lay);
+      const carrying = hand.s > 0 ? doing.left : doing.right;
+      wrist.copy(hook).sub(offset);
+      if (carrying) wrist.lerp(carrying, 1 - lay);
       wrist.y += 0.097 * Math.sin(Math.PI * lay) + clear * 0.083;
       wrist.x += clear * 0.089 * hand.s;
-      wrist.z += clear * (this.shears ? 0.113 : -0.077);
-      if (hand.s > 0) doing.left = t > 0.855 ? null : wrist;
-      else doing.right = t > 0.855 ? null : wrist;
+      wrist.z += clear * (beam ? 0.32 : this.shears ? 0.113 : -0.077);
+      // Lead with the elbow, then drop the open hand from shoulder height
+      // before blending to a free arm swing.
+      if (beam) wrist.lerp(hook.set(0.347 * hand.s, 1.033, 0.17), ease((t - 0.755) / 0.14));
+      const target = t > (beam ? 0.966 : 0.855) ? null : wrist;
+      if (hand.s > 0) doing.left = target;
+      else doing.right = target;
     }
   }
 

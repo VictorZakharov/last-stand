@@ -58,7 +58,12 @@ test('a transferred guard uniform and helm match the locally skinned mesh', asyn
     type DressKit = typeof import('../../../src/world/castle/dress.ts');
     const { Dress } = await vite.ssrLoadModule('/src/world/castle/dress.ts') as DressKit;
     const load = (name: string) => vite.ssrLoadModule('/src/world/castle/' + name + '.ts');
-    const { outfit, proportions, ARCHERS_POST } = await load('outfit');
+    const { outfit, proportions, ARCHERS_POST, PORTER_POST } = await load('outfit');
+    assert.ok(outfit('carrier').yoked);
+    for (const post of Object.values(PORTER_POST)) {
+      const coat = outfit('carrier', undefined, post);
+      assert.ok(coat.porter && !coat.yoked && !coat.rolled);
+    }
     const { dressTrunk } = await load('tailoring');
     const { dressLimbs } = await load('limbwear');
     const { dressHelm } = await load('headwear');

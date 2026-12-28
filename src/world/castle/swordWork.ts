@@ -6,6 +6,7 @@ import type { Body, Doing } from './folk';
 import { palm, restOn } from './handwork';
 import { riderPeg, RIDERS } from './ridersPlaces';
 import type { Routine } from './routine';
+import { PAD } from './toolStations';
 
 const ease = (u: number) => smooth(clamp(u, 0, 1));
 const side = new Vec3(0.32, 1.158, 0.178);
@@ -92,6 +93,18 @@ export class SwordWork {
     // Lead the lift with the point, clear of the advancing knee before the hilt comes in.
     direction.z += 0.079 * Math.sin(Math.PI * ready);
     direction.normalize();
+    // Lift the point clear of his knee before bringing the blade over the bench.
+    // Set the flat onto both pads together, reversing this arc on his return.
+    const lay = routine.putAway;
+    if (lay) {
+      const lift = ease(lay / 0.65), lower = ease((lay - 0.57) / 0.43);
+      hilt.set(0.34, 1.268, 0.377).lerp(side, 1 - lift)
+        .lerp(gaze.set(PAD.x, PAD.y, PAD.z), lower);
+      direction.set(-1, 0, 0).lerp(low, 1 - lift);
+      direction.z += 0.24 * Math.sin(Math.PI * lift);
+      direction.normalize();
+      doing.gripped = true;
+    }
     this.across.set(0, 1, 0).cross(direction).normalize().negate();
     normal.crossVectors(this.across, direction).normalize();
     forward.copy(this.across).negate();
@@ -142,6 +155,14 @@ export class SwordWork {
     doing.left = body.root.worldToLocal(left);
   }
 
+  belt(body: Body): void {
+    const { cloth } = this;
+    cloth.position.copy(belt).y -= body.j.P.hipY;
+    body.root.worldToLocal(body.j.hips.localToWorld(cloth.position));
+    body.root.getWorldQuaternion(this.inverse).invert();
+    body.j.hips.getWorldQuaternion(cloth.quaternion).premultiply(this.inverse);
+  }
+
   hands(body: Body): void {
     const { sword, cloth, direction, elbow, inverse, rotation, normal, forward, taken, pad } = this;
     body.j.handL.getWorldQuaternion(inverse).invert();
@@ -149,10 +170,7 @@ export class SwordWork {
     hold(body.hands.L, direction, grip, elbow);
     seatHeld(body.hands.L, sword, grip);
     // Return the fold to the leather belt before taking his hand away.
-    cloth.position.copy(belt).y -= body.j.P.hipY;
-    body.root.worldToLocal(body.j.hips.localToWorld(cloth.position));
-    body.root.getWorldQuaternion(inverse).invert();
-    body.j.hips.getWorldQuaternion(cloth.quaternion).premultiply(inverse);
+    this.belt(body);
     if (this.pointing) {
       const hand = body.hands.R, index = hand.f[0].j;
       poseHand(hand, 0.81, 0.11);

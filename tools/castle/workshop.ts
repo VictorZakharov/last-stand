@@ -21,6 +21,7 @@ import { drill } from './drill';
 import { kitchen } from './kitchen';
 import { manuscript } from './manuscript';
 import { waterRound } from './pails';
+import { shiftGear } from './shiftGear';
 import { transitions } from './transitions';
 
 const workers = ['carrier', 'cook', 'gardener', 'gateSergeant', 'smith'];
@@ -383,6 +384,7 @@ function gateVisits(node: Node, hz: number) {
 export async function workshop(names: string[]) {
   const hz = Number(names[0]?.match(/^(24|30|60)hz$/)?.[1]) || 30;
   if (names[0] === hz + 'hz') names = names.slice(1);
+  if (names.length === 1 && names[0] === 'break') return shiftGear(hz);
   if (names.length === 1 && names[0] === 'drill') {
     G.scene = new World();
     holdHour(10);

@@ -113,6 +113,11 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   check and the moments before the right fingertips support the pitcher in the clearance check.
   Upstairs, `bridgecup` faces the page and `bridgerail` shows his left hand from the side. Follow the foot
   back to the shelf. Check clearance as the fingers open too, when they used to pass through the edge.
+- `shiftGear.ts` calls supper mid-inspection, at the brazier and halfway through filling the buckets.
+  Run `workshop break` and `workshop 60hz break`. Track the same objects after the workers leave and on their
+  return. Check the elbows too. A perfect grip concealed a 15 cm jump as the hands opened over the forks.
+  See `--keep blade@49.2 --hour 18.4883 --clock --hero 0,0` and
+  `-23.96,2.82,-10.81,-26.1,2.37,-12.35,48@69 --hour 17.4979166667 --clock --hero 0,13`.
 - `transitions.ts` checks the whole round at 30 Hz, including unlabelled walks and task changes.
   Measure wrist travel in the root frame and toe movement in the world. Count steps as well as slips.
   A foot solver on the wrong floor may never plant either boot. Follow the rendered sole after easing,

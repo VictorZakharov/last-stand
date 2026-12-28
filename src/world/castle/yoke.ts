@@ -11,6 +11,7 @@ import { add } from './kit';
 import type { CastleMats } from './mats';
 import { drawWater, emptyWater, filled, pailSurface, pourAngle } from './pailWater';
 import { bucket } from './stores';
+import { FORK } from './toolStations';
 
 /** where the carrier's wrists go for his fists to be about it (they're brought onto it once it's where it goes: `yoke`) */
 export const YOKE = { left: new Vec3(0.42, 1.48, 0.03), right: new Vec3(-0.42, 1.48, 0.03) };
@@ -85,7 +86,10 @@ export function yoke(body: Body, mats: CastleMats): Carry {
     pins.name = 'pail pins';
     const pail = bucket(pins, mats, 0, -0.285, 0, bail);
     const water = pail.getObjectByName('bucket water') as Mesh;
-    return { rope, pins, surface: pailSurface(water), side, line: pullLine(beam, mats, side, pail), full: 0, grip: 0,
+    // A visit after dark finds the pails already empty on the rack.
+    water.visible = false;
+    const line = pullLine(beam, mats, side, pail);
+    return { rope, pins, surface: pailSurface(water), side, line, full: 0, grip: line(0),
       spill: emptyWater(body.root, mats, side, pail), fill: drawWater(body.root, mats, side, water) };
   });
   const across = new Vec3(), grip = new Vec3(), under = new Vec3(), wrist = new Vec3();
@@ -115,6 +119,18 @@ export function yoke(body: Body, mats: CastleMats): Carry {
       j.chest.getWorldQuaternion(upright).invert().multiply(body.root.getWorldQuaternion(swung));
       beam.quaternion.slerp(upright, brace);
     }
+    // Back between the forks, lift clear of their lips, then ease down onto
+    // the iron before the hands open. Cancel breathing as the stand takes over.
+    const lay = routine.putAway;
+    if (lay) {
+      const levelled = smooth(clamp(lay * 3, 0, 1));
+      const z = BEAM.back + (FORK.back - BEAM.back) * smooth(clamp((lay - 0.25) * 2, 0, 1));
+      const y = FORK.y + 0.09 * Math.sin(Math.PI * lay);
+      j.chest.worldToLocal(body.root.localToWorld(steady.set(0, y, z)));
+      beam.position.lerp(steady, levelled);
+      j.chest.getWorldQuaternion(upright).invert().multiply(body.root.getWorldQuaternion(swung));
+      beam.quaternion.slerp(upright, levelled);
+    }
     beam.updateWorldMatrix(true, false);
     // (what the back and the beam are turned by undone, but for the way he faces: the ropes hang by their own weight)
     beam.getWorldQuaternion(level).invert().multiply(body.root.getWorldQuaternion(swung));
@@ -122,7 +138,7 @@ export function yoke(body: Body, mats: CastleMats): Carry {
       const { rope, pins, side } = entry;
       const phase = routine.action === 'tip' && routine.reach === side ? routine.u : 0;
       const angle = pourAngle(phase);
-      const wide = (1 - brace) * (0.03 + 0.06 * Math.min(1, speed)) * Math.max(0, 1 - 4 * angle);
+      const wide = (1 - lay) * (1 - brace) * (0.03 + 0.06 * Math.min(1, speed)) * Math.max(0, 1 - 4 * angle);
       swing.rotation.set(Math.sin(t * 4.1 + k) * wide, 0, Math.sin(t * 2.9 + k * 2) * wide * 0.6);
       rope.quaternion.copy(level).multiply(swing.quaternion);
       pins.rotation.x = angle;
@@ -144,6 +160,9 @@ export function yoke(body: Body, mats: CastleMats): Carry {
       const joint = hand.vis.parent!;
       const x = pails[hand.s > 0 ? 1 : 0].grip;
       beam.localToWorld(wrist.set(x, 0, 0)).sub(palm.getWorldPosition(grip)).add(joint.getWorldPosition(grip));
+      // Ease back to the open-hand elbow bearing as the forks take the weight.
+      // A hard switch here moved the elbow 15 cm with a perfectly still fist.
+      pole.set(hand.s * (0.38 + 0.17 * lay), -1, 0.52 - 0.97 * lay);
       reachArm(shoulder, elbow, j.P.upperL, j.P.foreL, j.chest.worldToLocal(wrist), pole, 1, 0.06);
       shoulder.updateWorldMatrix(false, true);
       close();

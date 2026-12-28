@@ -515,6 +515,7 @@ match that level of detail here"). What each rule below was learned from is a pi
   `castleBodies`, his face's height taken from `castleHeads` (`headOf`): from the floor's, one on the court or the walk was
   framed at his legs. They look into `G.talkEye`. `npm run talk -- gardener smith chronicler` pictures them.
 - `terrace.ts`: the wall between the courts, the steps and the carts' ramp. What stands by its foot keeps off the ramp's gate.
+- `toolRest.ts` parks Bram's blade and the empty yoke. Check both transfers in `workshop break`. Belt gear stays on the hips.
 - `towers.ts`: an open tower is stood on, from the steps on the walk outside it; a roofed one (`ROOFED`) is walked round.
 - `treads.ts` fits the relief's steps to the actual stone edges. Keep the route straight until the foot
   of the flight. The yard grid interpolates between stones, leaving the outgoing guard standing in air.
