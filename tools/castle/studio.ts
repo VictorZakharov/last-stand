@@ -501,8 +501,14 @@ function viewOf(name: string): View {
   }
   if (!INSIDE && name === 'loadrun') {
     const { time } = caravanRound(hourNow());
-    const load = loadAt(time);
-    const { x, z } = room.group.getObjectByName('provision ' + load)!.position;
+    // Between loads the previous crate has already left the ward. On a
+    // cold seek its hidden mesh is at the world origin. Frame the next
+    // piece on the cart, or the cart itself once the last load has gone.
+    const current = loadAt(time);
+    const load = room.group.getObjectByName('provision ' + current)!.visible ? current : loadAt(time + 60);
+    const item = room.group.getObjectByName('provision ' + load)!;
+    if (!item.visible) return viewOf('cartwalk');
+    const { x, z } = item.position;
     const turn = easeIn(x, -20.9, -19.3);
     const rolls = easeIn(z, -25.54, -28.9);
     const landing = easeIn(z, -30.28, -33.15);
@@ -510,12 +516,12 @@ function viewOf(name: string): View {
     // A lone bearer stands directly behind the load. Stay above his far
     // shoulder at the scale, clear of the raised bar in front of the clerk.
     const single = load === 'chest' ? 0 : 1;
-    const swing = -0.55 + 0.51 * turn - 0.86 * rolls + (0.83 - 0.43 * single) * landing
+    const swing = -0.55 + 0.51 * turn - 0.86 * rolls + (0.83 - 0.82 * single) * landing
       - single * (0.38 + 0.28 * turn) * (1 - rolls);
     const distance = 3.35 + 0.5 * rolls - (0.96 + 0.48 * single) * landing;
     return {
       from: [x + Math.sin(swing) * distance,
-        3.21 + 1.53 * turn - 0.76 * rolls + (1.37 * single - 0.94) * landing + 0.73 * bar
+        3.21 + 1.53 * turn - 0.76 * rolls + (1.71 * single - 0.94) * landing + 0.73 * bar
           + single * (1 - rolls) * (1 - turn) * 0.57,
         z + Math.cos(swing) * distance],
       to: [x, 2.1 + 0.08 * rolls, z], fov: 43 + 14 * single * landing,
