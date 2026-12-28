@@ -28,6 +28,9 @@ const up = new Vec3(0, 1, 0), forward = new Vec3(0, 0, -1);
 const SEAL_NECK = 0.022, SEAL_RADIUS = 0.017;
 const towardsElbow = new Vec3(-0.48, 0.3, 1);
 const grip = spot([POINTER.x, POINTER.z], POINTER.y);
+// Take the wand diagonally across the palm. At the far bend the
+// shaft points almost along her forearm, well past a square grip.
+const slant = 0.34;
 const end = grip.clone();
 end.x -= POINTER.length;
 
@@ -64,7 +67,7 @@ class MapWork {
     aim.subVectors(tip, pivot).normalize();
     pivot.copy(tip).addScaledVector(aim, -POINTER.length);
     // Thumb towards the handle end, with the palm over the rod.
-    fistReach(body.hands.L, this.across.copy(aim).negate(), elbow, POINTER.radius, shift);
+    fistReach(body.hands.L, this.across.copy(aim).negate(), elbow, POINTER.radius, shift, slant);
     left.lerp(pivot.sub(shift), catchUp).y += 0.095 * Math.sin(Math.PI * catchUp);
     doing.left = body.root.worldToLocal(left);
     doing.look = tip;
@@ -81,7 +84,7 @@ class MapWork {
     // generic pointing pose aims the index down through the register.
     if (curl < 1) palm(hand, forward, up, 1);
     open.copy(hand.vis.quaternion);
-    hold(hand, this.across, POINTER.radius, elbow);
+    hold(hand, this.across, POINTER.radius, elbow, slant);
     if (curl < 1) {
       hand.vis.quaternion.slerp(open, 1 - curl);
       loosen(hand, 0.72 * (1 - curl));

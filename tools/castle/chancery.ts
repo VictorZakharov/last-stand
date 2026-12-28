@@ -2,7 +2,7 @@
 import { CASTLE_FOLK } from '../../src/data/castle';
 import { groundAt } from '../../src/data/castlePlan';
 import { Node, Raycaster, Vec3, World, type Mesh } from '../../src/engine/api/index.ts';
-import { fistAxisLocal, preloadHands, type Hand } from '../../src/entities/models/hands';
+import { fistAxisLocal, fistOn, preloadHands, type Hand } from '../../src/entities/models/hands';
 import { holdHour } from '../../src/game/clock';
 import { G } from '../../src/state';
 import { castellansTable, DESK, POINTER } from '../../src/world/castle/castellan';
@@ -26,6 +26,10 @@ export function paperwork(room: Node) {
   const right: Hand = isolde.userData.motionRig.hands.R;
   const wax = room.getObjectByName('sealing wax')!;
   const pointer = room.getObjectByName('map pointer')!;
+  const left: Hand = isolde.userData.motionRig.hands.L;
+  const fingertips = [right.thumb, ...right.f, left.thumb, ...left.f];
+  let checked = 0, clearance = Infinity, closest = '';
+  let grasped = 0, handleGap = 0, bend = 0, curl = Infinity, tilt = 0;
   const pass = room.getObjectByName('pass road')!;
   let following = 0, hits = 0, nearest = Infinity, farthest = -Infinity, off = 0, where = '';
   let from = Infinity, to = -Infinity, floor = Infinity, rest = 0;
@@ -68,6 +72,27 @@ export function paperwork(room: Node) {
     const { action, phase } = isolde.userData;
     tripod.sample(action === 'write' && phase >= 0.048 || action === 'read' && phase <= 0.32);
     words.sample(action, phase);
+    // The signet and the turning leaf are on opposite sides of the
+    // inkwell. Sample the pads and the knuckles passing the parked pen.
+    if (action === 'stamp' || action === 'turnPage' || action === 'trace') {
+      for (const [i, finger] of fingertips.entries()) {
+        for (let joint = 0; joint <= 3; joint++) {
+          const bone = finger.j[Math.min(joint, 2)];
+          pen.worldToLocal(bone.localToWorld(point.set(0, joint < 3 ? 0 : -finger.len[2], 0)));
+          const r = finger.r * size.setFromMatrixScale(bone.matrixWorld).x / pen.scale.x;
+          const end = Math.max(0, point.y - 0.16, -0.04 - point.y);
+          // Bound the feather too, including its 52 mm curve and 17 mm half width.
+          const feather = Math.max(0, point.y - 0.02, -0.27 - point.y);
+          const gap = Math.min(Math.hypot(point.x, point.z, end) - 0.004,
+            Math.hypot(point.x, point.z, feather) - 0.069) - r;
+          checked++;
+          if (gap < clearance) {
+            clearance = gap;
+            closest = `${action}@${phase.toFixed(3)} finger ${i} joint ${joint}`;
+          }
+        }
+      }
+    }
     // Support the sheet through the final pinch. The last 12% is the
     // withdrawal over the edge, measured on all ten fingers in transitions.
     if ((action === 'trace' && phase > 0.23) || (action === 'turnPage' && phase <= 0.88)) {
@@ -88,6 +113,15 @@ export function paperwork(room: Node) {
     lastTip.copy(point);
     lastHandle.copy(handle);
     if (action === 'trace') {
+      if (phase >= 0.11 && phase <= 0.89) {
+        const grip = fistOn(left, pointer, POINTER.radius);
+        handleGap = Math.max(handleGap, Math.hypot(grip.off, grip.along));
+        curl = Math.min(curl, grip.curl);
+        tilt = Math.max(tilt, grip.across);
+        const axis = delta.copy(down).applyQuaternion(left.vis.quaternion).applyQuaternion(left.vis.parent!.quaternion);
+        bend = Math.max(bend, axis.angleTo(down) * 180 / Math.PI);
+        grasped++;
+      }
       shaft.subVectors(point, handle).normalize();
       for (const center of weights) {
         delta.subVectors(center, handle);
@@ -185,6 +219,12 @@ export function paperwork(room: Node) {
   function report(measured: string[], faults: string[]) {
     tripod.report(measured, faults);
     words.report(measured, faults);
+    measured.push(`Inkwell clearance ${checked} samples, ${clearance.toFixed(4)} m ${closest}`);
+    if (!checked || !(clearance >= -0.001)) faults.push('Fingers through parked quill');
+    measured.push(`Map grip ${grasped}, bend ${bend.toFixed(1)}, gap ${handleGap.toFixed(4)} m, curl ${
+      curl.toFixed(2)}, slant ${tilt.toFixed(2)} rad`);
+    if (grasped < 90 || !(bend < 65 && handleGap < 0.002 && curl > 0.5 && tilt < 0.45))
+      faults.push('Map pointer grip or wrist');
     measured.push(`Pass road ${hits}/${following}, gap ${nearest.toFixed(4)} to ${farthest.toFixed(4)} at ${
       where}, span ${(to - from).toFixed(3)}, floor ${floor.toFixed(4)}, rest ${rest.toFixed(4)}`);
     measured.push(`Map weights clearance ${clear.toFixed(3)}, support ${knuckle.toFixed(4)} ${
