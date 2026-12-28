@@ -1779,8 +1779,8 @@ function buildInSpareTime(start: number): void {
 }
 
 // perfLap() marks the end of each stage for the performance report's breakdown.
-// `draw` is false during non-rendered co-op catch-up ticks (`stepBetweenFrames`, `backgroundStep`, intermediate
-// `stepTo` steps) so simulation, input and network keep up without running expensive 3D posing or DOM updates.
+// Skip posing and view updates on co-op catch-up ticks and reused solo loading backdrops.
+// Simulation, input and the network still advance on these ticks.
 function update(dt: number, draw = true): void {
   perfLap();
   updateInputRay();
@@ -1959,7 +1959,7 @@ function backgroundStep(): void {
 }
 everyTickEvenHidden(backgroundStep);
 
-/** One step of the game, `dt` s long (`draw` false on non-rendered co-op catch-up ticks). */
+/** One step of the game, `dt` s long (`draw` false on non-rendered ticks). */
 function stepGame(dt: number, draw = true): void {
   if (patchBuild && G.mode === 'run' && waitingForFight()) return;
   G.dt = dt;
@@ -2067,6 +2067,9 @@ function frame(timestamp: number, prepareOnExit: boolean): void {
   beginKeepFrame(t0);
   // (the developer mode's time: frozen, slowed, a step)
   const simDt = dev ? dev.simDt(dt) : dt;
+  // Decide before posing. The loading bar glides independently, while the
+  // village behind it needs a new pose only when we actually draw it.
+  const redraw = !revealed || !castleBarUp() || timestamp - lastBackdrop >= 1000 / 30;
   if (!leaving && !G.paused && revealed && simDt > 0) {
     // (the loading's frames aren't the device's: a loading bar or a program compiled at a draw holds Auto; during
     // background warm-ups Auto still withholds step-downs but allows GPU-timed upward startup jumps within `< 1 s`)
@@ -2088,7 +2091,7 @@ function frame(timestamp: number, prepareOnExit: boolean): void {
     const now = performance.now();
     if (simDt === dt && frameCatchesUp(now, isCoop())) {
       if (!stepTo(now, (sDt, last) => stepGame(sDt, last))) stepGame(0, true);
-    } else stepGame(simDt, true);
+    } else stepGame(simDt, redraw || isCoop());
   } else if (!revealed && prepareOnExit && !isWarming()) {
     refreshCovered();
   }
@@ -2112,7 +2115,7 @@ function frame(timestamp: number, prepareOnExit: boolean): void {
   framePart('guide, overlays');
   const t1 = perfClock.now();
   // (its first frames shown watched for a draw left out, which the boot's notes say)
-  if (!revealed || !castleBarUp() || timestamp - lastBackdrop >= 1000 / 30) {
+  if (redraw) {
     lastBackdrop = timestamp;
     if (revealed) revealDrawn(render);
     else render();

@@ -5,10 +5,11 @@
 // the whole ward. Assembled on the page from worker batches and live pieces.
 import { PLACES, WAY_BACK } from '../../data/castle';
 import { GARDEN } from '../../data/castleGarden';
-import { COURT, groundAt, KEEP_ROOF, POSTERN_AT, TURRET, within } from '../../data/castlePlan';
+import { COURT, FRONT, FRONT_FOOT, groundAt, KEEP, KEEP_ROOF, POSTERN_AT, TURRET, within } from '../../data/castlePlan';
 import { ROOF_LANTERNS } from '../../data/castleRoof';
 import { viewMode } from '../../core/renderer';
 import { RUST } from '../../engine';
+import { askDonkey } from '../../entities/models/donkeyParts';
 import { Maths, Mesh, Node, PointLight, Vec3 } from '../../engine/api/index.ts';
 import { hourNow } from '../../game/clock';
 import { G } from '../../state';
@@ -28,6 +29,7 @@ import { FloorWall } from './floorWall';
 import { stoneAhead } from './ahead';
 import { archObstacles, buildArch } from './arch';
 import { forgeMet } from './forge';
+import { CART_TUGS } from './freightStrap';
 import { buildGarden, type Garden } from './garden';
 import { greenMats } from './gardenMaps';
 import { castingSteps, CELL } from './kit';
@@ -84,7 +86,12 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
     if (workers) markRoom('castle', `scenery ${Math.round(share * 100)}%`);
   };
   reached(0);
-  if (workers) cutClothes();
+  if (workers) {
+    cutClothes();
+    // The wider harness has its own worker and cache key. Start it with the
+    // scenery so freight can join the same request instead of waiting at the door.
+    void askDonkey(CART_TUGS.x).then(() => markRoom('castle', 'cart harness prepared'));
+  }
   const earth = earthAhead(workers);
   let painting: Promise<void> | undefined;
   if (workers) painting = Promise.all([stoneAhead(), marbleAhead(), paintAhead()]).then(() => {
@@ -384,14 +391,21 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
         wardWork.otherLife = perfClock.now() - living - wardWork.company;
       }
       lightGarden();
-      const nearGarden = G.player && G.player.pos.x > POSTERN_AT.x - GROWN.begun;
-      // (on a stair up to the walls, where he sees over them)
-      const climbing = himAt().y > COURT + GROWN.climbed;
+      // The arch is well south of the postern, but almost as far east.
+      // Keep the full planting budget once through the gate, even at the far end.
+      const pos = G.player?.pos;
+      const nearGarden = pos && (pos.x >= POSTERN_AT.x ||
+        Math.hypot(pos.x - POSTERN_AT.x, pos.z - POSTERN_AT.z) < GROWN.begun);
+      // The keep steps also rise above the court. They lead indoors, with
+      // no view over the walls. Keep the landing budget for the door there.
+      const onSteps = pos && Math.abs(pos.x - KEEP.x) <= FRONT.half && pos.z <= FRONT_FOOT &&
+        pos.z >= FRONT.wall - FRONT.passage.depth && himAt().y < KEEP_ROOF - 1;
+      const climbing = !onSteps && himAt().y > COURT + GROWN.climbed;
       const buildingKeep = !nearGarden && (roomBuildShare.get('castleKeep') ?? 1) < 1;
       // The doorway stays busy past construction while its people and meshes
       // are uploaded. Keep distant planting behind that work too. The postern
       // approach and the overhead view still get their details immediately.
-      const deferGarden = buildingKeep && !climbing && viewMode() !== 'top';
+      const deferGarden = (firstView || buildingKeep) && !nearGarden && !climbing && viewMode() !== 'top';
       // A single planting step can overrun. Do not give each subsequent
       // queue a fresh allowance when the earlier work used up the frame.
       const plants = perfClock.now();

@@ -64,6 +64,7 @@ roads, and that one of them is shut, in sight from the walls.
   Only for what casts nothing. `npm run castle -- culls` stands on every stretch of the walk; `beyondRing.test.ts` holds the sum.
 - `scrub.ts`: a bush is a lumped dome with sprays standing out of it. Of cards alone it was a heap of big leaves, and the
   ground showed through it. Its cards are laid from both sides: with `DoubleSide` every other one was black.
+  Test the view through the gate once per patch. Keep the same seeded draws for every candidate in both passes.
 - `sheet.ts`: as many squares round at the walls as at the edge, so each covers about as much of the picture.
 - `sowing.ts`: a planting is sown in pieces round the ring, and `gateShows` says which the yard can see.
 - `water.ts`: the sheet is a little wider than its bed and the banks come up through it, so no edge of it shows.

@@ -109,6 +109,9 @@ match that level of detail here"). What each rule below was learned from is a pi
   people near its door so their workers stay off the ward's upload path.
   Start at most four portrait workers, spacing their first imports by 100 ms. Scenery, clothes and ground
   are starting too. Refill each slot as soon as a head finishes.
+  Include the receiving crew even when their portraits also serve the keep. Queue the cart's
+  own harness with the scenery. Waiting to request it until the driver stood added 2.96 s on
+  a cold visit. Check the time between driver seated and cart harness joined.
 - `arch.ts` (stood by `ward.ts`): the Wayfarer's Arch stands against the south wall, midway between two buttresses east of the
   gate, never before the gate (from the owner: "portal blocking the gate is not logical"); the open gate shows the road and the valley, or it's a black hole. Only
   its timber casts, and its glass and plates are plain: it stands on the village's green too, whose frame has a budget (it
@@ -394,6 +397,10 @@ match that level of detail here"). What each rule below was learned from is a pi
   The first view can already draw the full meshes. Leave optional planting and uploads for subsequent frames.
   Let scenery uploads and seating share the same paint deadline in `game/rooms.ts`. Otherwise a 25 ms
   upload slice can run alongside the seating slice before a paint.
+  Check `lab castle --entry --cold --view third` at the landing as well as on the walk.
+  Use distance to the postern on both axes. A check on x alone started 4 ms of planting
+  every frame at the arch. Keep the wall work off the keep steps. Check `lab castlegarden`
+  on the direct walk from the arch so the beds still come in before he sees them.
 - `roomGroups.ts`: what stands away from a room's walls. Keep a doorway's 1.2 m clear and the folk's stops in
   `data/castleKeep.ts` too: `check` names what shuts either.
 - `routine.ts` divides each worker's stop among the actions in `jobs.ts`. Each watch in `watch.ts` belongs to

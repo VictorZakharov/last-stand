@@ -4,6 +4,14 @@ Run `npm run lab -- castle --cold --screen 844x390@3 --boot low@518400` to check
 landscape phone viewport. Check the E prompt and touch hold at the arch, walk straight from arrival
 to the keep and hold immediately. The full route checks furniture, stairs and the speakers on the way back.
 Use `--entry` to stop after checking the speakers inside the keep. Add `--key` to hold E at the keep.
+Match the camera in the report with `--view third`, `first` or `top` (default). The overhead
+camera plants the garden before entry. For example, run
+`npm run lab -- castle --entry --key --cold --class mage --view third --boot high --screen 1536x864@1.25`.
+Ward times start when the final hold asks for the bar. Negative times include work during
+the cancelled hold. Compare with the release build's `stalls --scenario house` route for load time.
+Landing measures the first 20 frames standing at the arch, before the timed walk.
+Check planting and detail here even if the walk looks good. After changing when the garden
+starts, run `npm run lab -- castlegarden --view third --cold` to check the direct route too.
 The first gap includes browser delivery of touch or KeyE, also timed separately.
 Keep E down in the frame input until the matching browser keyup.
 The wall, hall, stair and furnishing counts show how many placements used worker geometry.

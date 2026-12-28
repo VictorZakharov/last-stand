@@ -33,7 +33,7 @@ import { startTrace, TraceLost } from './trace.mjs';
 import { within } from './within.mjs';
 import { liveCss, partsOf, VARIANTS } from './variants.mjs';
 import { stepClock } from './steps.mjs';
-import { goTo, WALKS_QUERY } from './villageWalks.mjs';
+import { castleOn, goTo, WALKS_QUERY } from './villageWalks.mjs';
 
 const REPO = resolve(import.meta.dirname, '../..');
 const OUT = join(REPO, 'tools/stalls/out');
@@ -78,6 +78,9 @@ async function openGame(context, url, options) {
   const cookies = Object.entries(cookiesFor(options)).map(([name, value]) => ({ name, value, url }));
   await context.addCookies(cookies);
   const page = await context.newPage();
+  if (options.scenario === 'house' && new URL(url).searchParams.get('house') === 'Highwarden') {
+    await page.addInitScript(castleOn);
+  }
   const errors = [];
   page.on('pageerror', (error) => errors.push(String(error)));
   await slowCpu(page, options.cpuSlowdown);

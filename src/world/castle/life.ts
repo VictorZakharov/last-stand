@@ -68,6 +68,7 @@ export function* castleLife(built: Built, perches: readonly Vec3[]): Generator<v
     sparring = new Sparring(pair, weapons);
     const speakers = [...CASTLE_FOLK, ...GARDEN_FOLK];
     yield* company.seating(CASTLE_HANDS, speakers);
+    markRoom('castle', 'company seated');
     deliver = yield* receivingDay(built, company.entrance);
     const present = speakers.filter(({ id }) => castleBodies.get(id)?.parent === built.group && castleHeads.get(id)?.children.length);
     markRoom('castle', `speakers present ${present.length}/${speakers.length}`);
