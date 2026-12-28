@@ -18,6 +18,8 @@ export const PKG_PEOPLE = 'src/engine/pkg-people/';
 /** the files that name the Bulwark commit each build was made from */
 export const STAMP = `${PKG}BUILT_FROM`;
 export const STAMP_WEBGL = `${PKG_WEBGL}BUILT_FROM`;
+const RUNTIME_DIR = `${PKG}runtime/`;
+export const STAMP_RUNTIME = `${RUNTIME_DIR}BUILT_FROM`;
 export const STAMP_PEOPLE = `${PKG_PEOPLE}BUILT_FROM`;
 export const WEBGL_GLUE = `${PKG_WEBGL}bulwark-webgl.js`;
 /** each build's folder, stamp and the name wasm-bindgen gives its files (`--out-name`), and its wasm's size as last
@@ -43,11 +45,19 @@ export function stampProblems(text, stamp = STAMP) {
   return [`${stamp} must hold the Bulwark commit's full id (40 hex digits), not "${id}"`];
 }
 
+/** The browser host may arrive after the binaries. All three must come from the same revision. */
+export function rendererStampProblems(webgpu, webgl, runtime) {
+  if (webgpu.trim() === webgl.trim() && webgpu.trim() === runtime.trim()) return [];
+  return [`${STAMP}, ${STAMP_WEBGL} and ${STAMP_RUNTIME} must name the same Bulwark commit`];
+}
+
 /** What's wrong with a branch's changed files: a build changed without its stamp. */
 export function changeProblems(changed, packages = PACKAGES) {
   const problems = [];
-  for (const { dir, stamp } of packages) {
-    const built = changed.filter((file) => file.startsWith(dir) && file !== stamp);
+  const builds = [...packages, { dir: RUNTIME_DIR, stamp: STAMP_RUNTIME }];
+  for (const { dir, stamp } of builds) {
+    const built = changed.filter((file) => file.startsWith(dir) && file !== stamp
+      && (dir !== PKG || !file.startsWith(RUNTIME_DIR)));
     if (built.length === 0 || changed.includes(stamp)) continue;
     const named = built.join(', ');
     problems.push(`the engine's build changed (${named}) but ${stamp} didn't: write the Bulwark commit it was built from`);
@@ -65,7 +75,7 @@ const RUNTIME = [
 /** Generated bindings, companion files and the build stamp for one package. */
 export function packageFiles({ dir, name }) {
   const built = [`${name}.js`, `${name}.d.ts`, `${name}_bg.wasm`, `${name}_bg.wasm.d.ts`];
-  if (dir === PKG) built.push(...RUNTIME);
+  if (dir === PKG) built.push(...RUNTIME, 'runtime/BUILT_FROM');
   return [...built, 'BUILT_FROM'].map((file) => dir + file);
 }
 
@@ -178,6 +188,8 @@ function main() {
   const sizes = new Map(PACKAGES.map((pkg) => [pkg, sizeOf(readFileSync(wasmOf(pkg)))]));
   const problems = [
     ...PACKAGES.flatMap(({ stamp }) => stampProblems(readFileSync(stamp, 'utf8'), stamp)),
+    ...rendererStampProblems(readFileSync(STAMP, 'utf8'), readFileSync(STAMP_WEBGL, 'utf8'),
+      readFileSync(STAMP_RUNTIME, 'utf8')),
     ...webglPackageProblems(readFileSync(WEBGL_GLUE, 'utf8')),
     // (the engine's two builds: the people module is another thing)
     ...callsProblems(...PACKAGES.slice(0, 2).map((pkg) => readFileSync(typesOf(pkg), 'utf8'))),
