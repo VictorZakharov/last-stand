@@ -240,18 +240,26 @@ const pictured = (image: ImageData): string => canvasOf(image).toDataURL('image/
 async function pixels(grade: Grade): Promise<ImageData> {
   const camera = G.camera as PerspectiveCamera;
   const frame = frameRect();
+  // Mesh selection and GPU compilation are separate waits. A cold camera
+  // must not consume the shader deadline before the first draw.
+  const selecting = performance.now();
+  while (!ladderSettled(room?.group)) {
+    if (performance.now() - selecting > COMPILE_MS) throw new Error('castle: mesh selection did not settle');
+    await new Promise((done) => setTimeout(done, 4));
+  }
   const began = performance.now();
-  // (what's far off drawn from as few triangles as the game would)
-  while (!ladderSettled(room?.group)) await new Promise((done) => setTimeout(done, 4));
   for (;;) {
     const unready = PIPELINES.unready;
     drawRust(G.scene, camera, G.time, frame.width, frame.height, G.renderer, grade);
     // (a depth is held back a frame past its shading's pipeline: shot then, a ghost's shading alone drew nothing)
     if (PIPELINES.unready === unready && SHADING_WAITS.left === 0) break;
     if (performance.now() - began > COMPILE_MS) {
-      throw new Error('castle: draws still left out, their pipelines compiling');
+      throw new Error(`castle: ${PIPELINES.unready - unready} draws left out, `
+        + `${PIPELINES.compiling} pipelines compiling, ${SHADING_WAITS.left} waiting on shading`);
     }
-    await new Promise((done) => setTimeout(done, 8));
+    // As at game entry, give the GPU time to compile before resubmitting
+    // the whole scene. The simulation clock is stationary during this wait.
+    await new Promise((done) => setTimeout(done, PIPELINES.compiling ? 50 : 8));
   }
   const image = webGpuPixels({ left: 0, top: 0, width: frame.width, height: frame.height });
   for (let k = 3; k < image.data.length; k += 4) image.data[k] = 255;
@@ -479,8 +487,11 @@ function viewOf(name: string): View {
     // below its arch until the rear axle has cleared the stonework.
     const gate = easeIn(mz, 16.5, 22) * easeIn(mz, 40, 33);
     const outside = easeIn(mz, 32, 41);
+    // Follow the empty cart from inside the turn. The west parapet and
+    // its timber rail would otherwise come between the lens and the team.
+    const yard = west * easeIn(mx, -22.5, -28.5);
     const angle = -2.43 + 2.53 * easeIn(mz, 10.5, 4.7) + 1.08 * north - 2.38 * west
-      + (-Math.PI - 0.14 + 2.43) * gate - 0.12 * outside;
+      + (-Math.PI - 0.14 + 2.43) * gate - 0.12 * outside + 1.72 * yard;
     const radius = 5.8 - 1.13 * west;
     return {
       from: [tx + radius * Math.sin(angle), y + 2.16 + 2.45 * lane + 0.35 * west + 1.48 * overlook + outside,
