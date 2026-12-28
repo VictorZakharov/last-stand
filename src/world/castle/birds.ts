@@ -6,6 +6,7 @@ import { Euler, Quat, Vec3, type Node } from '../../engine/api/index.ts';
 import { clamp, damp, lerp, mulberry, TAU } from '../../util';
 import { stands } from '../walkPath';
 import { FIST, TO_HAND } from './fist';
+import { clearOfTeam } from './freightRoute';
 import { birdSteps, PEREGRINE, RAVEN, type Bird } from './plumage';
 import { isBuilt } from './wardWays';
 
@@ -191,7 +192,7 @@ export function needle(parent: Node, bird = studioFalcon()): { update(t: number,
 }
 
 /** where the ravens come down to peck, and where on the walls each goes */
-const PECKS: readonly WardSpot[] = [[-3.4, -4.2], [5.4, -4.4], [-14, -6.2], [7.4, 9.2], [-3.6, 10.4], [16.4, -11.6], [3.2, 13.4]];
+const PECKS: readonly WardSpot[] = [[-3.4, -4.2], [5.4, -4.4], [-14, -6.2], [7.4, 9.2], [-1.5, 4.5], [16.4, -11.6], [3.2, 13.4]];
 /** he's hopped away from within this far of him, and flown from within this; how far over or under one he's nowhere near
  *  it, and how clear of him the merlon it goes to is (m) */
 const SHY = { hops: 3.6, flies: 2.1, level: 2.4, clear: 7 };
@@ -199,7 +200,8 @@ const SHY = { hops: 3.6, flies: 2.1, level: 2.4, clear: 7 };
 export const RAVENS_CANARY = { blind: false };
 /** how long a flight takes and how long one stays up on the wall (s) */
 const WALLED = 9;
-const pecking = (x: number, z: number) => fromWalls(x, z) > 1.8 && !isBuilt(x, z, 0.4) && stands(x, z, 0.22, false);
+const pecking = (x: number, z: number) => fromWalls(x, z) > 1.8 && !isBuilt(x, z, 0.4) &&
+  clearOfTeam(x, z) && stands(x, z, 0.22, false);
 
 /** A raven of the ward's. */
 function raven(parent: Node, bird: Bird, seed: number, perches: readonly Vec3[], taken: Vec3[]): (dt: number, t: number, hero: Hero) => void {

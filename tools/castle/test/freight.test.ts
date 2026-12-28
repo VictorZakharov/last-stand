@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { KEEP, RAMP, alongLine, fromFrame, groundAt, inFrame } from '../../../src/data/castlePlan.ts';
-import { DELIVERY, droverAt, freightAt, openShed, SHED } from '../../../src/world/castle/freightRoute.ts';
+import { clearOfTeam, DELIVERY, droverAt, freightAt, openShed, SHED } from '../../../src/world/castle/freightRoute.ts';
 
 test('the train parks square, with no travel or steering until the unloading is over', () => {
   const at = freightAt(DELIVERY.arrives);
@@ -124,4 +124,21 @@ test('the shed footprint clears the road, bowyer and training circle', () => {
     }
   }
   assert.ok(gap > 0.1, where + ' clearance ' + gap);
+});
+
+test('a raven cannot start, land or hop under the shed or onto the route', () => {
+  assert.equal(clearOfTeam(-3.6, 10.4), false);
+  assert.equal(clearOfTeam(-1.5, 4.5), true);
+  for (const [start, end] of [[0, DELIVERY.arrives], [DELIVERY.leaves, DELIVERY.gone]]) {
+    for (let i = start * 10; i <= end * 10; i++) {
+      const t = i / 10;
+      const p = freightAt(t);
+      const drover = droverAt(t, p);
+      assert.equal(clearOfTeam(drover.x, drover.z), false);
+      for (const side of [-1, 1]) {
+        const wheel = DELIVERY.track * side;
+        assert.equal(clearOfTeam(p.ax + Math.cos(p.yaw) * wheel, p.az - Math.sin(p.yaw) * wheel), false);
+      }
+    }
+  }
 });

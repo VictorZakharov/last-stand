@@ -1,6 +1,6 @@
 import { HERO_RADIUS } from '../../src/data/balance';
 import { CASTLE_HANDS } from '../../src/data/castle';
-import { groundAt } from '../../src/data/castlePlan';
+import { groundAt, insideRing } from '../../src/data/castlePlan';
 import { Node, Vec3 } from '../../src/engine/api/index.ts';
 import { holdHour } from '../../src/game/clock';
 import { G } from '../../src/state';
@@ -15,7 +15,7 @@ export async function crossing(mats: CastleMats, obstacles: Obstacle[]) {
   const group = new Node(), v = new Vec3();
   holdHour(10);
   G.player = { pos: { x: 0, z: 13 }, obj: { position: { y: 0 } } } as unknown as typeof G.player;
-  G.arena = { place: 'studio', room: 'castle', obstacles } as unknown as typeof G.arena;
+  G.arena = { place: 'studio', room: 'castle', obstacles, wall: { standsIn: insideRing } } as unknown as typeof G.arena;
   const company = new Company({ group, mats, obstacles: [], floorAt: groundAt });
   for (const wait of company.seating(CASTLE_HANDS.filter(h => h.livery === 'carrier'), [])) await wait;
   const man = group.getObjectByName('castle carrier')!;

@@ -17,6 +17,7 @@ import { groundHeight, setRelief } from '../../src/world/ground';
 import { rollerContact } from './freightRollers';
 import { rutCheck } from './freightRuts';
 import { crossing } from './freightTraffic';
+import { shedYard } from './freightYard';
 
 const mm = (v: number) => (v * 1000).toFixed(1) + ' mm';
 const V = () => new Vec3();
@@ -70,6 +71,7 @@ export async function freightCheck(hz = 30) {
   const { root, bed } = team;
   const rollers = rollerContact(bed);
   const { donkey, driver } = root.userData.draft as { donkey: Donkey; driver: Body };
+  const realYard = shedYard(mats, obstacles, driver, hz);
   const { hands, j } = driver;
   const knot = root.getObjectByName('halter knot')!;
   const grip = root.getObjectByName('drover grip')!;
@@ -94,6 +96,7 @@ export async function freightCheck(hz = 30) {
       team.update(1 / hz, t);
       root.updateMatrixWorld(true);
       traffic.step(t, 1 / hz);
+      realYard.step(t);
       rollers.step(t);
       ruts.step(i);
       if (t < 10 || t > 392) {
@@ -179,6 +182,7 @@ export async function freightCheck(hz = 30) {
   measured.push(`Shed ${screened} concealed, ${traversed} crossings, cover ${mm(cover)}, clearance ${mm(headroom)}`);
   if (!(cover > 0.05 && headroom > 0.1 && screened > 25 && traversed > 8 * hz)) faults.push('Shed passage');
   traffic.report(measured, faults);
+  realYard.report(measured, faults);
   rollers.report(measured, faults);
   ruts.report(measured, faults);
   team.update(1 / hz, 402);

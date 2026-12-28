@@ -1,7 +1,7 @@
 // A schedule can be joined at any instant. Lay out where the *axle* goes,
 // then read the tongue's position and each wheel's travel directly from that
 // curve. Reversing follows exactly the same wheel tracks past the turret.
-import { inFrame, RAMP, type Spot } from '../../data/castlePlan.ts';
+import { fromFrame, inFrame, RAMP, type Spot } from '../../data/castlePlan.ts';
 import { clamp, smooth } from '../../util.ts';
 
 /** Seconds after the loaded donkey sets off from the lower ward. */
@@ -109,4 +109,27 @@ export function droverAt(t: number, p = freightAt(t)) {
   const turn = Math.atan2(2.18 * p.curve, 1 - p.curve * side);
   const yaw = p.yaw - 1.57 * stop - 2.69 * reverse + turn * (1 - reverse);
   return { x, z, yaw, stop, reverse };
+}
+
+let laneSamples: Spot[] | undefined;
+
+/** Keep the pecking grounds outside the occupied lane, even when the team
+ * is out of sight. A hop or a return from the walls outlasts a frame. */
+export function clearOfTeam(x: number, z: number): boolean {
+  if (x > 1 || z > 16 || z < -32) return true;
+  const [across, out] = fromFrame(SHED, x, z);
+  if (Math.abs(across) < SHED.half + 1 && out < 0.9 && out > -SHED.depth - 0.9) return false;
+  if (!laneSamples) {
+    laneSamples = [];
+    for (const [from, to] of [[0, arrives], [backed, gone]]) {
+      for (let t = from; t <= to; t += 0.5) {
+        const p = freightAt(t), man = droverAt(t, p);
+        laneSamples.push([p.ax, p.az], [p.x, p.z], [man.x, man.z]);
+      }
+    }
+  }
+  for (const [a, b] of laneSamples) {
+    if ((x - a) ** 2 + (z - b) ** 2 < 1.41 ** 2) return false;
+  }
+  return true;
 }

@@ -156,7 +156,9 @@ export function training(yard: Yard): void {
   const tub = arms.at('wasters', -1.5, 1.7);
   wasters(tub, mats);
   stand(yard, tub);
-  const rest = here.at('recruits bench', 5.9, 0.4, -Math.PI / 2);
+  // Turn the recruits' seat with the kerb. Its north end and the bucket
+  // both stay out of the drover's lane when he comes through the shutter.
+  const rest = here.at('recruits bench', 5.72, 1.82, -Math.PI / 2 - 0.27);
   bench(rest, mats, 1.7);
   bucket(rest, mats, 1.1, 0, 0.05);
   stud(rest, 0, 0.46, 0.176, 0.008, mats.iron);
