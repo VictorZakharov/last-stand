@@ -16,6 +16,7 @@ import { setRelief } from '../../src/world/ground';
 import { checkBayWatch } from './bayWatch';
 import { porterAttachments } from './porterAttachments';
 import { porterObstacles, tailoringCheck } from './porterObstacles';
+import { porterSupport, supportCanary } from './porterSupport';
 import { transitions } from './transitions';
 
 const degrees = 180 / Math.PI;
@@ -67,6 +68,7 @@ function checkLoad(pair: Porters, load: Load, hz: number, measured: string[], fa
   const count = load === 'chest' ? 2 : 1;
   const people = pair.crew.slice(0, count);
   const tracks = people.map(transitions);
+  const feet = pair.crew.map(node => porterSupport(node, hz));
   const obstacles = porterObstacles(pair.crew);
   const wheel = wheelCheck(people);
   const object = pair.cargo[load];
@@ -90,6 +92,7 @@ function checkLoad(pair: Porters, load: Load, hz: number, measured: string[], fa
     G.time = startOf(load) + t;
     const job = lading(unloading(refused ? 2 : 0, G.time));
     pair.pose(1 / hz, G.time, job);
+    for (const foot of feet) foot.sample(t);
     obstacles.sample(t);
     tracks.forEach(track => track.sample(t));
     if (t <= 12 || t >= 43) tyre = wheel();
@@ -145,7 +148,9 @@ function checkLoad(pair: Porters, load: Load, hz: number, measured: string[], fa
   if (!(bend < 142 && maxWrist < 45 && flex < 2.8 && swing < 1120)) faults.push(role + ' arm motion');
   if (tyre.gap < 0) faults.push(role + ' wheel interference');
   obstacles.report(role, measured, faults);
-  for (const track of tracks) track.report(measured, faults);
+  for (const track of tracks) track.report(measured, faults, hz);
+  feet.forEach((foot, index) => foot.report(role + ' ' + index, measured, faults,
+    !index || load === 'chest' || load === 'basket', load === 'chest' ? !!index : !index));
 }
 
 /** Both men wait for the cart without shuffling or turning in unison. */
@@ -197,6 +202,7 @@ export async function portersCheck(hz: number, tailoring = false, attachments = 
     next = steps.next();
   }
   checkIdle(next.value, hz, measured, faults);
+  supportCanary(next.value.crew[0], hz);
   for (const load of ['chest', 'sack', 'basket', 'barrel'] as const) {
     checkLoad(next.value, load, hz, measured, faults);
   }

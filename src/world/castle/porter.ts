@@ -7,6 +7,7 @@ import { folkSteps, type Body, type Doing } from './folk';
 import type { CastleMats } from './mats';
 import { PORTER_POST } from './outfit';
 import { freight, GrainSpill, type Freight, type Load } from './porterCargo';
+import { porterFooting } from './porterFooting';
 import { porterGrip, type Contact } from './porterGrip';
 
 export { CASK_RADIUS, type Load } from './porterCargo';
@@ -71,6 +72,7 @@ export function porterMark(load: Load, x: number, z: number, yaw: number, index:
 function bearer(body: Body, index: number) {
   const { root } = body;
   const hands = porterGrip(body);
+  const footing = porterFooting(body);
   const eyes = new Vec3();
   const goal = { x: 0, z: 0 };
   const doing: Doing = { left: null, right: null, speed: 0, goal, lean: 0, turn: 0, look: null };
@@ -128,6 +130,7 @@ function bearer(body: Body, index: number) {
     else if (grip && job.blocked) doing.look = eyes.set(job.x, floor + 1.48, job.z);
     else doing.look = null;
     body.pose(dt, t, doing);
+    footing(dt, reset);
     hands.pose(grip ? grips : undefined, grip, lift, !!job.overWheel);
   }
   return { root, pose, read: hands.read };
