@@ -12,6 +12,7 @@ export const CELLAR_VIEWS: Readonly<Record<string, View>> = {
   aleback: from([-15.2, 1.9, 10.6], [-9.2, 0.9, 4.6]),
   cellmiddle: from([10.0, 1.7, -1.35], [15.8, 0.9, -1.35]),
   cellnorth: from([10.0, 1.7, -4.35], [15.8, 0.7, -4.35]),
+  cellshift: from([-13.58, 1.71, 10.52], [-15.6, 0.89, 11.26], 62),
   cellsouth: from([10.0, 1.7, 1.65], [15.8, 0.8, 1.65]),
   consignment: from([-10.2, 2.3, 1], [-13.8, 1, -1], 57),
   floor: { from: [0, 33, 9], to: [0, 0, 0.4], fov: 50 },

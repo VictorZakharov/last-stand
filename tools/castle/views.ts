@@ -275,6 +275,7 @@ export const KEEP_VIEWS: Record<string, View> = {
   kitchencall: { from: [-11.48, 1.61, 4.8], to: [-13.35, 1.23, 5.29], fov: 40 },
   kitchenlift: { from: [-13.1, 1.25, 3.22], to: [-15.5, 0.93, 3.59], fov: 51 },
   kitchenrun: { from: [-13.3, 2.68, 6.58], to: [-13.05, .94, 3.59], fov: 60 },
+  kitchenshift: { from: [-14.67, 1.69, 8.26], to: [-14.95, 0.94, 10.88], fov: 58 },
   landing: { from: [-1.2, 4.1, -9.9], to: [5, 3.9, -9.4], fov: 70, stands: LANDING },
   ledger: { from: [12.24, 1.82, 5.99], to: [11.44, 1.1, 6.89], fov: 42 },
   riders: { from: [11.517, 1.95, 6.815], to: [11.55, 0.95, 6.69], fov: 19 },
