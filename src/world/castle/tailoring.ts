@@ -7,7 +7,8 @@ import { oval, rowsSurface } from '../../entities/models/rowSurface';
 import type { Joints } from '../../entities/models/rig';
 import { clamp, lerp, TAU } from '../../util';
 import { FOLD_SHADE, type Dress, type Weights } from './dress';
-import { DARK, inPlate, LINEN, type Look } from './looks';
+import { DARK, inPlate, LINEN } from './looks';
+import type { Outfit } from './outfit';
 import { LIVERY } from './livery';
 
 export const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
@@ -87,8 +88,9 @@ function closeSeam(made: Geometry, across: number): void {
 
 /** The trunk's clothes: the skirt from its hem to the belt, following the legs as they swing, and the tunic up to the
  *  neck, bending with the back. */
-export function dressTrunk(dress: Dress, j: Joints, look: Look, id: CastleSpeaker | Livery): void {
+export function dressTrunk(dress: Dress, j: Joints, look: Outfit, id: CastleSpeaker | Livery): void {
   const { broad: b, hem, flare, woman } = look;
+  const carrier = id === 'carrier' || look.porter;
   const hips = 0.95, waist = 1.07;
   const bust = woman ? 0.034 : 0.006, narrow = woman ? 0.88 : 1;
   const gown = hem < 0.35;
@@ -96,7 +98,7 @@ export function dressTrunk(dress: Dress, j: Joints, look: Look, id: CastleSpeake
    * the knee and give most of the weight back to the hips at the hem. Never bind a point to more
    * than four bones, including the apron, braid and cloak that move with the same folds. */
   const follow: Weights = (at, by) => {
-    if (id === 'carrier' && at.y < 0.92) {
+    if (carrier && at.y < 0.92) {
       // The front rides over a bent knee. The side fold follows the nearer thigh and
       // fades to nothing at the centre seam. Let the back trail from the hips.
       const front = smooth(-0.08, 0.12, at.z);
@@ -280,7 +282,7 @@ export function dressTrunk(dress: Dress, j: Joints, look: Look, id: CastleSpeake
     }
   }
   const panel = body.filter(([y]) => y <= hips);
-  if (!look.over && id !== 'carrier') {
+  if (!look.over && !carrier) {
     const outer = panel.map(([y, w, d]) => [y, w + 0.009, d + 0.012, 0] as const);
     const wide = armed ? 0.57 : gown ? 0.87 : 0.47;
     dress.add(trunk(outer, drape, -wide, wide), lined ? 0x344f71 : look.tunic, at, 'cloth', follow);
@@ -311,7 +313,7 @@ export function dressTrunk(dress: Dress, j: Joints, look: Look, id: CastleSpeake
   dress.add(shapes.sphere(1, 10, 6).scale(0.056, 0.031, 0.014).translate(bagX, 1.011, bagZ + 0.025),
     0x82502e, at, 'cloth', follow);
   dress.add(shapes.sphere(0.009, 7, 4).translate(bagX, 1.004, bagZ + 0.038), thread, at, 'metal', follow);
-  if (id === 'chronicler' || id === 'gardener' || id === 'falconer' || id === 'carrier' || id === 'stablehand') {
+  if (id === 'chronicler' || id === 'gardener' || id === 'falconer' || carrier || id === 'stablehand') {
     const sling = body.filter(([y]) => y >= 1 && y < 1.47).map(([y, w, d, rise]) => {
       const a = (y - 1.254) * 4.4;
       const [x, z] = oval(a, w + 0.01, d + 0.011, 2.3);
@@ -341,7 +343,7 @@ export function dressTrunk(dress: Dress, j: Joints, look: Look, id: CastleSpeake
       fitting(shapes.sphere(1, 6, 5).scale(0.015, 0.062, 0.005).translate(0, 0.103, 0).rotateZ(a)
         .translate(i * 0.016, 0, 0.035), id === 'gardener' ? 0x849046 : i ? 0xbd915d : 0xebe0bf);
     }
-  } else if (id === 'smith' || id === 'quartermaster' || id === 'cook') {
+  } else if (id === 'smith' || (id === 'quartermaster' && !look.porter) || id === 'cook') {
     // A welted sheath and a carved handle.
     fitting(shapes.roundedBox(0.066, 0.202, 0.044, 1, 0.015).translate(0, -0.105, 0.026), DARK);
     fitting(shapes.box(0.082, 0.013, 0.044).translate(0, 0, 0.027), 0xba935b, true);

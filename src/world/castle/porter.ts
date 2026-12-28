@@ -1,0 +1,168 @@
+// The provisioners' load is the common frame for both bodies. It never
+// changes parent as the fingers close, the pair lift and the bars settle.
+import { type Node, Vec3 } from '../../engine/api/index.ts';
+import { clamp, smooth } from '../../util';
+import { keepApart } from '../rooms';
+import { folkSteps, type Body, type Doing } from './folk';
+import type { CastleMats } from './mats';
+import { freight, GrainSpill, type Freight, type Load } from './porterCargo';
+import { porterGrip, type Contact } from './porterGrip';
+
+export { CASK_RADIUS, type Load } from './porterCargo';
+
+/** Height of the bottom of the load above the bearers' floor on a level walk. */
+export const carryHeight: Record<Load, number> = { chest: 0.935, basket: 0.895, barrel: 0.895, sack: 0.875 };
+
+/** Where a porter stands in the room, independent of what he is carrying. */
+export interface PorterMark {
+  x: number;
+  z: number;
+  yaw: number;
+  floor: number;
+  walk?: number;
+}
+
+/** The base of a load in room coordinates, and the progress of the handover.
+ * Grip goes 0 to 1 before lift. Let the load settle before releasing it. */
+export interface Portage {
+  load: Load;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  lift: number;
+  grip: number;
+  walk: number;
+  blocked: boolean;
+  floor?: number;
+  crew?: readonly PorterMark[];
+  /** Lift hands before extending over the tyres at the cart. */
+  overWheel?: boolean;
+  /** Slope of the loading rails, about the local transverse axis (radians). */
+  pitch?: number;
+  /** Turn the body of the cask about the horizontal pin in its bail (radians). */
+  roll?: number;
+  rejected?: boolean;
+  /** Open seam and grain trickle, from closed to fully open. */
+  damage?: number;
+  /** Surface of the catch bowl in the room. */
+  spillY?: number;
+}
+
+/** The same physical props stay on the deck, the scale or a shelf between tasks. */
+export interface Porters {
+  cargo: Record<Load, Node>;
+  crew: Node[];
+  pose(dt: number, t: number, job: Portage | null): void;
+  contacts(): Contact[];
+}
+
+/** Stand outside the hubs at each end of the chest. One man takes a smaller
+ * parcel from behind. His free approach can use this same spot as a destination. */
+export function porterMark(load: Load, x: number, z: number, yaw: number, index: number) {
+  const side = load === 'chest' ? (index ? 1 : -1) : 0;
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  const back = side ? 0 : 0.545;
+  return { x: x + side * c * 0.92 - back * s, z: z - side * s * 0.92 - back * c, yaw: yaw - side * Math.PI / 2 };
+}
+
+function bearer(body: Body, index: number) {
+  const { root } = body;
+  const hands = porterGrip(body);
+  const eyes = new Vec3();
+  const goal = { x: 0, z: 0 };
+  const doing: Doing = { left: null, right: null, speed: 0, goal, lean: 0, turn: 0, look: null };
+  let placed = false;
+  function pose(dt: number, t: number, job: Portage | null, goods: Freight | null): void {
+    const mark = job?.crew?.[index];
+    const grips = goods?.handles[index];
+    if (!job || (!mark && !grips)) {
+      root.visible = false;
+      placed = false;
+      return;
+    }
+    const { x, z, yaw } = mark ?? porterMark(job.load, job.x, job.z, job.yaw, index);
+    const floor = mark?.floor ?? job.floor ?? 0;
+    const grip = grips ? clamp(job.grip, 0, 1) : 0;
+    const lift = clamp(job.lift, 0, 1);
+    const bending = smooth(clamp(grip / 0.68, 0, 1)) * (1 - lift);
+    const burden = lift * grip;
+    // The outer carrier travels farther round a turn. Feed the velocity of
+    // his own boots to the same planted gait that walks Odo and Bertram.
+    const dx = x - root.position.x, dz = z - root.position.z;
+    const reset = !placed || dt <= 0 || Math.hypot(dx, dz) > dt * 3;
+    const travel = job.blocked ? 0 : mark?.walk ?? (grips ? job.walk : 0);
+    if (reset) {
+      body.gait.place();
+      goal.x = travel * Math.sin(yaw);
+      goal.z = travel * Math.cos(yaw);
+    } else {
+      goal.x = dx / dt;
+      goal.z = dz / dt;
+    }
+    doing.speed = Math.hypot(goal.x, goal.z);
+    root.visible = true;
+    root.position.set(x, floor, z);
+    root.rotation.y = yaw;
+    placed = true;
+    const sideways = clamp((goal.x * Math.cos(yaw) - goal.z * Math.sin(yaw)) * 1.6, -1, 1);
+    doing.lean = 0.29 * bending + 0.038 * burden;
+    doing.turn = sideways * 0.067 * burden;
+    doing.glance = sideways * 0.72 * burden;
+    doing.roll = 0.009 * Math.sin(t * 2.1 + index) * burden;
+    doing.nod = -0.035 * burden + 0.015 * grip * Math.sin(t * 2.4 + index);
+    if (grip && !lift) doing.look = eyes.set(job.x, job.y + 0.32, job.z);
+    else if (grip && job.blocked) doing.look = eyes.set(job.x, floor + 1.48, job.z);
+    else doing.look = null;
+    body.pose(dt, t, doing);
+    hands.pose(grip ? grips : undefined, grip, lift, !!job.overWheel);
+  }
+  return { root, pose, read: hands.read };
+}
+
+/** Build the four consignments and both bearers in the room's opening slices. */
+export function* porters(parent: Node, mats: CastleMats): Generator<void | PromiseLike<unknown>, Porters, undefined> {
+  const chest = freight(parent, mats, 'chest');
+  yield;
+  const sack = freight(parent, mats, 'sack');
+  const spill = new GrainSpill(sack.root, mats);
+  yield;
+  const basket = freight(parent, mats, 'basket');
+  yield;
+  const barrel = freight(parent, mats, 'barrel');
+  yield;
+  const goods = { chest, sack, basket, barrel };
+  const carriers: ReturnType<typeof bearer>[] = [];
+  for (const id of ['carrier', 'quartermaster'] as const) {
+    const body = yield* folkSteps(id, undefined, 2);
+    body.root.name = 'provision porter ' + carriers.length;
+    body.root.visible = false;
+    keepApart(body.root);
+    parent.add(body.root);
+    carriers.push(bearer(body, carriers.length));
+    yield;
+  }
+  return {
+    cargo: { chest: chest.root, sack: sack.root, basket: basket.root, barrel: barrel.root },
+    crew: carriers.map(person => person.root),
+    pose(dt, t, job) {
+      const active = job ? goods[job.load] : null;
+      if (active && job) {
+        active.root.position.set(job.x, job.y, job.z);
+        active.root.rotation.set(job.pitch ?? 0, job.yaw, 0, 'YXZ');
+        active.rejected.visible = !!job.rejected;
+        if (active.roll) active.roll.rotation.x = job.roll ?? 0;
+      }
+      const damage = job?.load === 'sack' ? clamp(job.damage ?? 0, 0, 1) : 0;
+      sack.seam!.visible = damage > 0;
+      sack.seam!.scale.x = damage;
+      spill.show(t, damage, job?.spillY == null ? 0 : job.spillY - job.y);
+      for (const person of carriers) person.pose(dt, t, job, active);
+    },
+    contacts() {
+      const results: Contact[] = [];
+      for (const person of carriers) if (person.root.visible) person.read(results);
+      return results;
+    },
+  };
+}

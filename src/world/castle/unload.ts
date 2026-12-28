@@ -5,10 +5,10 @@ import { clamp, smooth } from '../../util.ts';
 import { GOODS, manifest, RECEIPT, type Goods } from './dayBook.ts';
 import { DELIVERY } from './freightRoute.ts';
 
-export const BAY = { x: -19.52, z: -33.26, bar: -31.65, floor: 0.66 };
+export const BAY = { x: -19.86, z: -33.26, bar: -31.65, floor: 0.66 };
 const NORTH = Math.PI, EAST = NORTH / 2;
 const { x: dock, z: nose } = DELIVERY;
-const aisle = -19.25;
+const aisle = -19.47;
 const rear = nose + 1.982;
 const turn = -25.07;
 export const easeIn = (at: number, start: number, end: number) => smooth(clamp((at - start) / (end - start), 0, 1));
@@ -58,10 +58,11 @@ export function carryAt(load: Goods, u: number) {
   const enter = stride(u, 18.45, 22.6);
   // Walk beyond the foot of the kitchen stair before turning in line.
   // The rear bearer's boot swings almost a metre farther south than the box.
-  const clear = chest ? 0.16 * across * easeIn(u, 11.1, 9.2) : 0;
+  const clear = chest ? -0.23 * across * easeIn(u, 10.8, 8.62) : 0;
   const x = change(dock + deck.x, aisle, across) + clear + (BAY.x - aisle) * round;
-  const z = change(rear, turn, off) + (-30.27 - turn) * along + (BAY.z + 30.27 + (chest ? 0 : 0.35)) * enter;
-  const yaw = chest ? EAST * (easeIn(u, 7.21, 9.8) - round)
+  const corner = chest ? turn : turn - 0.13;
+  const z = change(rear, corner, off) + (-30.27 - corner) * along + (BAY.z + 30.27 + (chest ? 0 : 0.38)) * enter;
+  const yaw = chest ? EAST * (easeIn(u, 6.43, 8.98) - round)
     : NORTH - EAST * (easeIn(u, 4.26, 5.46) - easeIn(u, 7.08, 8.43));
   return { load, x, z, yaw, lift, grip, blocked: u >= 17.15 && u < 18.45, walk: 0, floor: COURT, roll: deck.roll };
 }

@@ -29,7 +29,7 @@ test('load grips, stops for the barrier and comes down before the men let go', (
         if (damage) assert.equal(a.lift, 0);
         if (phase > 25.9 && phase < 26.2) {
           assert.equal(a.x, BAY.x);
-          assert.ok(Math.abs(a.z - BAY.z - (load === 'chest' ? 0 : 0.35)) < 0.0001);
+          assert.ok(Math.abs(a.z - BAY.z - (load === 'chest' ? 0 : 0.38)) < 0.0001);
           assert.equal(a.grip, 0);
           seated++;
         }

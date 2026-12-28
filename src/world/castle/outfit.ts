@@ -3,6 +3,7 @@ import type { Proportions } from '../../entities/models/rig';
 import { ARCHER, LOOKS, type Look } from './looks';
 
 export type Role = CastleSpeaker | Livery;
+export type Outfit = Look & { porter?: boolean };
 export const PRACTICE = [0x2c5278, 0x912f2b] as const;
 
 export function postOf(id: Role, x: number, up: number, moving: boolean, keep: boolean): number {
@@ -13,8 +14,8 @@ export function postOf(id: Role, x: number, up: number, moving: boolean, keep: b
 /** the clothes of a guard with a bow, past the eight posts' */
 export const ARCHERS_POST = 8;
 
-export function outfit(id: Role, practiceColour?: number, post = 0): Look {
-  const look: Look = { ...LOOKS[id] };
+export function outfit(id: Role, practiceColour?: number, post = 0): Outfit {
+  const look: Outfit = { ...LOOKS[id] };
   if (practiceColour) {
     look.tunic = look.sleeve = practiceColour;
     look.helm = { plate: 0x788693, plume: practiceColour };
@@ -25,6 +26,16 @@ export function outfit(id: Role, practiceColour?: number, post = 0): Look {
     look.belt = post % 2 ? 0x583525 : 0x352d29;
   }
   if (post && id === 'page') look.sleeve = 0xb89b63;
+  // Both porters wear the same short coat. Leave the apron and knife in
+  // the store and keep the sleeves down against splinters from the bars.
+  if (post === 2 && (id === 'carrier' || id === 'quartermaster')) {
+    look.porter = true;
+    look.tunic = look.sleeve = id === 'carrier' ? 0x355958 : 0x804734;
+    look.hem = 0.645;
+    look.flare = 0.025;
+    look.rolled = false;
+    look.over = undefined;
+  }
   if (post && id === 'cook') {
     look.tunic = look.sleeve = 0x465948;
     look.hat = { kind: 'kerchief', colour: 0x9b553b };
