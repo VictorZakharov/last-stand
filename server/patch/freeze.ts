@@ -146,6 +146,9 @@ const placesOf = (node: Node) => [node.position, node.quaternion, node.rotation,
 /** `model` named, just built as `kind`. */
 export function nameBody(kind: string, model: Model): Model {
   const body: Body = { kind, parts: [], nodes: [], kept: [] };
+  // The compiled program belongs to the kind. Numbering it on the first body
+  // would shift all later part numbers when that body died before the save.
+  const program = model.pose?.compiled;
   const waiting: unknown[] = [model];
   const name = (thing: Thing): number => {
     partOf.set(thing, [model, body.parts.length]);
@@ -153,8 +156,16 @@ export function nameBody(kind: string, model: Model): Model {
   };
   while (waiting.length) {
     const thing = waiting.pop();
-    if (!isThing(thing) || partOf.has(thing) || numberOf.has(thing)) continue;
+    if (thing === program || !isThing(thing) || partOf.has(thing) || numberOf.has(thing)) continue;
     const at = name(thing);
+    if (thing === model.pose?.script) {
+      // The interpreter clears its operand stack and locals before each run.
+      // Follow the persistent slots and rig references as usual.
+      for (const [key, value] of Object.entries(thing)) {
+        if (key !== 'stack' && key !== 'locals') waiting.push(value);
+      }
+      continue;
+    }
     if (thing instanceof Node) {
       placesOf(thing).forEach(name);
       body.nodes.push({ node: thing, was: placed(thing) });
