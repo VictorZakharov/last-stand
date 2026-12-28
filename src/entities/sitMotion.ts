@@ -59,6 +59,10 @@ const SWINGS = 60;
 /** how fast it's swung (degrees a frame of the motion): sought anew each frame, the best way round changed from one side to
  *  the other between two of them, and his elbow went 38 cm */
 const SWINGS_BY = 7;
+/** the share of how far his hand is held up, to keep a piece out of the ground, still left a frame of the motion after
+ *  it's clear, and what is let go at once (m): his arm nearly straight, a sword's tip 6 cm in the ground bent his elbow
+ *  out by 11, and all of it went in the frame the tip came clear */
+const LETS_DOWN = { left: 0.75, least: 0.0005 };
 /** a piece his hand has this high up stands on its end, and tips with him (m) */
 const TIPS = 0.5;
 /** the middle of a fist, from the hand's joint (the hand's own frame) */
@@ -82,6 +86,8 @@ interface Piece {
   rests?: Rigid;
   /** how much further ahead it leans here than on the seat it was posed on (m), once it's known */
   ahead: number | null;
+  /** how far it's held up out of the ground now, and was as this frame of the motion began (m) */
+  heldUp: { frame: number; was: number; now: number };
   /** its hook on his belt, a short weapon's */
   belt?: Held['belt'];
   baked: BakedPiece;
@@ -176,7 +182,8 @@ export class SitMotion {
       node.traverseVisible((part) => {
         drawn.push({ node: part, at: part.position.clone(), turn: part.quaternion.clone() });
       });
-      return [{ node, left: !!left, inHand, drawn, ...shapeOf(node), ahead: null, belt, baked }];
+      const heldUp = { frame: 0, was: 0, now: 0 };
+      return [{ node, left: !!left, inHand, drawn, ...shapeOf(node), ahead: null, heldUp, belt, baked }];
     });
     if (motion.both) this.closeAsRight(hands);
   }
@@ -424,9 +431,9 @@ export class SitMotion {
     let kept = Math.max(onFloor, onChest) * gripped;
     if (onFloor * gripped > 0 && !baked.leans) this.withinReach(piece, j, drawn, onFloor * gripped);
     // (on a lower seat his hand comes lower than it was posed: what it holds stays out of the ground, and he with it)
-    const under = -clearOf(piece.ends, _want, on);
-    if (under > 0) {
-      _want.at.y += under;
+    const up = this.holdUp(piece, -clearOf(piece.ends, _want, on), gripped);
+    if (up > 0) {
+      _want.at.y += up;
       kept = gripped;
     }
     if (kept > 0.01) this.bringHand(j, drawn, left, _want, _grip, kept);
@@ -439,6 +446,20 @@ export class SitMotion {
     if (gripped < 0.01 && onFloor + onChest > 0.99) {
       this.kept.keep(node, onChest > onFloor ? (baked.belt ? j.hips : j.chest) : null);
     }
+  }
+
+  /** How far `piece` is held up, `under` the ground by so much: all of that at once, and let down over a few frames
+   *  while his hand has it. */
+  private holdUp({ heldUp }: Piece, under: number, gripped: number): number {
+    // (his arms are posed twice a frame: the second from where the first began)
+    if (this.frame !== heldUp.frame) {
+      const since = Math.abs(this.frame - heldUp.frame);
+      const left = heldUp.now * LETS_DOWN.left ** since;
+      heldUp.was = left > LETS_DOWN.least ? left : 0;
+      heldUp.frame = this.frame;
+    }
+    heldUp.now = Math.max(under, heldUp.was * gripped, 0);
+    return heldUp.now;
   }
 
   /** What hangs on his belt (`_other`) moved from the hook it was posed in to his own, `hook`: his is a little wider of him

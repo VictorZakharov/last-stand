@@ -11,6 +11,14 @@ const SHARES = [
   { classId: 'mage', deal: [0, 1] }, { classId: 'ranger', deal: [0, 1] },
 ];
 
+/** into how many each share is dealt again with `--moments`, a few cases sat many times over */
+const DEALT_AGAIN = 2;
+
+/** A share's cases dealt among `DEALT_AGAIN` processes. */
+const dealtAgain = ({ classId, deal: [mine, among] }) => Array.from({ length: DEALT_AGAIN }, (_, part) => (
+  { classId, deal: [mine + part * among, among * DEALT_AGAIN] }
+));
+
 /** One process's cases, each line said as it's read. */
 function readShare(asked) {
   return new Promise((resolve, reject) => {
@@ -40,14 +48,15 @@ function readShare(asked) {
 }
 
 /** Every case asked for: how many were read, and what's wrong. */
-export async function sitMotions({ class: classId, only, seats, canary, plan, tries }) {
+export async function sitMotions({ class: classId, only, seats, canary, plan, tries, moments, most }) {
   const kinds = seats ?? Object.keys(SEAT_KINDS);
   const unknown = kinds.filter((kind) => !SEAT_KINDS[kind]);
   if (unknown.length) {
     throw new Error(`sitmotions: no seat ${unknown.join(', ')} (${Object.keys(SEAT_KINDS).join(', ')})`);
   }
-  const shares = SHARES.filter((share) => !classId || share.classId === classId);
-  const asked = { only, seats: kinds, canary, plan, tries };
+  const ofClass = SHARES.filter((share) => !classId || share.classId === classId);
+  const shares = moments > 1 ? ofClass.flatMap(dealtAgain) : ofClass;
+  const asked = { only, seats: kinds, canary, plan, tries, moments, most };
   const reads = await Promise.all(shares.map((share) => readShare({ ...share, ...asked })));
   const read = reads.reduce((sum, share) => sum + share.read, 0);
   // (a weapon's name spelt another way read none, and passed)

@@ -26,6 +26,15 @@ export default {
       help: 'the same sits once for each set of tunable values (src/core/tuning.ts), the sets split by |, all in one '
         + 'boot: a way or a pose tried a dozen ways in the time of two runs',
     },
+    moments: {
+      kind: 'number', usage: 'n',
+      help: 'each sit begun at n moments of his idle (one by default): a fault some of them alone show',
+    },
+    most: {
+      kind: 'list', usage: '"elbow R goes","ankle L goes"',
+      help: 'the readings with any of these words said at their most in each sit, over their limit or not: how near it '
+        + 'the sits that pass come',
+    },
     canary: { kind: 'switch', help: 'a piece moved off as he gets up: it must be found' },
   },
   async run(options) {

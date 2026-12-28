@@ -76,7 +76,9 @@ What the lab gives a probe (`page/lab.ts`):
   banner at other moments of its fade; one a command holds paused is left as it is, and so is one a scroll drives,
   at rest while its scroll is: ended, the stash's fade was held hidden over the row it fades, `onTheClock`); taken
   through the DevTools protocol at the screen's own pixels (Playwright's screenshot put the page back on the screen
-  Playwright had given it, and on a `--screen` every picture after the first showed 1920x1080);
+  Playwright had given it, and on a `--screen` every picture after the first showed 1920x1080). It steps frames with
+  nothing held till the UI's pictures have loaded: a moment with a button held is `lab.screenNow`'s (same arguments),
+  which draws it as it stands;
 - `timeCalls(owner, method)` (`page/timing.ts`): every call of a method timed by the browser's own clock (the page's
   `performance.now` is the lab's, which stands still within a frame), for a cost: its calls, total, median and 90th
   percentile. The timer ticks in 0.1 ms, so take a frame's mean over many, and compare sides within one A/B (the
