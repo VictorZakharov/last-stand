@@ -54,23 +54,38 @@ export class Grooming {
   private readonly point = new Vec3();
 
   /** Track each tool across the task boundaries, ignoring the wearer's gait. */
-  carry() {
+  carry(hz: number) {
     const { hips, hipY, L, R } = this.groom.userData.groomHands as { hips: Node; hipY: number; L: Hand; R: Hand };
     const tools = [this.brush, this.pad].map(tool => ({
       tool, last: new Vec3(), lastTurn: new Quat(), lastWrist: new Vec3(), held: false, returns: 0,
+      palm: new Quat(), twist: 0, when: '',
     }));
     const belt = new Vec3(), down = new Vec3(0, -1, 0), wrist = new Vec3(), turn = new Quat();
     let slip = 0, loose = '', roll = 0, rollAt = '', jump = 0, jumpAt = '', bend = 0, bentAt = '';
     let release = 0, releaseAt = '';
     let unsupported = 0;
     let frames = 0, hidden = 0, step = 0, where = '';
+    let cleaning = false, draw = 0, putBack = 0;
     return {
       sample: () => {
+        const { action, phase } = this.groom.userData;
+        const wiping = action === 'brush';
+        if (wiping && phase < 0.05) draw++;
+        if (wiping && phase > 0.95) putBack++;
         for (const state of tools) {
           const { tool, last, lastTurn, lastWrist } = state;
           const pad = tool === this.pad;
           const hand = pad ? L : R;
           const label = tool.name + ' at ' + G.time.toFixed(2);
+          // The tools are stationary while he rolls each palm onto its grip.
+          // Include the very first and last frames of the transition to walking.
+          hand.vis.getWorldQuaternion(turn);
+          const twist = state.palm.angleTo(turn) * 180 / Math.PI;
+          if (frames && (cleaning || wiping) && twist > state.twist) {
+            state.twist = twist;
+            state.when = label + ' ' + (action || 'walk') + '@' + phase.toFixed(3);
+          }
+          state.palm.copy(turn);
           if (!tool.visible) hidden++;
           const hook = hips.worldToLocal(tool.getWorldPosition(belt));
           const fromHook = hook.distanceTo(origin.set(pad ? 0.146 : -0.151, 0.974 - hipY, pad ? 0.151 : 0.184));
@@ -120,6 +135,7 @@ export class Grooming {
           }
           last.copy(at);
         }
+        cleaning = wiping;
         frames++;
       },
       check: (measured: string[], faults: string[]) => {
@@ -129,6 +145,11 @@ export class Grooming {
           releaseAt}, returns ${tools.map(t => t.returns)}`);
         measured.push(`Groom wrist step ${jump.toFixed(4)} ${jumpAt}, bend ${bend.toFixed(1)} ${
           bentAt}, tool rotation ${roll.toFixed(1)} ${rollAt}`);
+        for (const state of tools) {
+          measured.push(`Groom palm turn ${state.twist.toFixed(1)}° ${state.when}, belt frames ${draw}/${putBack}`);
+          if (!draw || !putBack || !(state.twist > 0 && state.twist * hz < 900))
+            faults.push('Fast palm turn at ' + state.when);
+        }
         if (hidden || unsupported || step > 0.085 || roll > 25 || slip > 0.005 || release > 0.012 ||
           tools[0].returns !== 4 || tools[1].returns !== 1) faults.push('Lost the tool on the way to or from the belt');
         if (jump > 0.105 || bend > 70) faults.push('Jerky or bent grooming wrist');
@@ -348,9 +369,9 @@ export async function grooming(names: string[] = []): Promise<{ measured: string
   for (const wait of company.seating([], CASTLE_FOLK.filter(person => person.id === 'stablehand'))) await wait;
   const groom = group.getObjectByName('castle stablehand')!;
   const contact = new Grooming(group);
-  const carry = contact.carry();
-  const measured: string[] = [], faults: string[] = [];
   const hz = names.includes('60hz') ? 60 : 30;
+  const carry = contact.carry(hz);
+  const measured: string[] = [], faults: string[] = [];
   const step = 1 / hz;
   let last = '';
   const interrupted = new Set<string>();

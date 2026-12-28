@@ -51,7 +51,7 @@ export function toolReach(body: Body, routine: Routine, doing: Doing): void {
   const lift = ease((t - 0.27) / 0.73);
   const arc = Math.sin(Math.PI * lift);
   const scale = body.root.scale.y;
-  const retreat = 1 - ease(t / 0.21);
+  const retreat = 1 - ease(t / (routine.action === 'brush' ? 0.26 : 0.21));
   rotation.setFromRotationMatrix(frame.makeBasis(across, axis, inward.copy(normal).negate()));
   // Start the arc out in front of the pouch, clear of the tunic and the horse's lower jaw.
   body.root.localToWorld(draw.copy(doing.right)).add(reach);
@@ -112,6 +112,9 @@ export function beltTools(body: Body, brush: Node, pad: Node, routine: Routine):
   if (t <= 0.27 || routine.action !== 'brush') hang(body, pad, true);
   if (!t) return;
   const close = ease((t - 0.07) / 0.19);
+  // The pad pass has the shortest draw. Turn both palms throughout the
+  // reach to the belt, finishing just before either tool leaves its hook.
+  const turn = ease(t / (routine.action === 'brush' ? 0.26 : 0.17));
   const hand = body.hands.R;
   if (supporting) {
     poseHand(body.hands.L, 0.23, 0.17);
@@ -128,7 +131,7 @@ export function beltTools(body: Body, brush: Node, pad: Node, routine: Routine):
     brush.quaternion.copy(inverse).multiply(brushTurn);
     seatHeld(hand, brush, grip);
   } else if (close < 1) {
-    hand.vis.quaternion.slerp(open, 1 - ease(t / 0.17));
+    hand.vis.quaternion.slerp(open, 1 - turn);
     let k = 0;
     for (const digit of [...hand.f, hand.thumb]) for (const j of digit.j) j.quaternion.slerp(loose[k++], 1 - close);
   }
@@ -137,7 +140,7 @@ export function beltTools(body: Body, brush: Node, pad: Node, routine: Routine):
     open.copy(left.vis.quaternion);
     poseHand(left, 0.12, 0.13);
     left.vis.parent!.getWorldQuaternion(inverse).invert();
-    left.vis.quaternion.copy(inverse).multiply(padTurn).slerp(open, 1 - ease(t / 0.19));
+    left.vis.quaternion.copy(inverse).multiply(padTurn).slerp(open, 1 - turn);
     if (t > 0.27) {
       pad.quaternion.copy(left.vis.quaternion);
       pad.position.copy(padOffset).applyQuaternion(pad.quaternion);
