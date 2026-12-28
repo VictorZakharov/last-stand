@@ -36,6 +36,8 @@ export class SwordWork {
   private wiping = false;
   private testing = 0;
   private pointing = 0;
+  /** Finish bringing the blade to his side before leaving the bench for a change of shift. */
+  occupied = false;
 
   constructor(body: Body) {
     this.sword = body.root.getObjectByName('polished sword')!;
@@ -70,6 +72,7 @@ export class SwordWork {
     const high = inspect ? ease(held / 0.27) : 0;
     const ready = action === 'polish' ? ease(u / 0.13) : action === 'hone' && reach < 0.2
       ? ease((1 - u) / 0.13) : bench ? 1 : inspect || action === 'test' ? ease(held / 0.26) : 0;
+    this.occupied = ready > 0 || this.taken > 0;
     // Support the hilt close to the ribs. Let the weight of the blade lower its
     // point towards the bench and lift it only to sight down the edge.
     hilt.set(0.285, 1.27, 0.446);

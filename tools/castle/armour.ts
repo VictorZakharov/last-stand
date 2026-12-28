@@ -8,6 +8,7 @@ import { Company } from '../../src/world/castle/company';
 import { castleMats } from '../../src/world/castle/mats';
 import { riderPeg, RIDERS } from '../../src/world/castle/ridersPlaces';
 import { keepRelief } from '../../src/world/castle/storey';
+import { castleTalk } from '../../src/world/castle/talking';
 import { setRelief } from '../../src/world/ground';
 import { transitions } from './transitions';
 
@@ -177,9 +178,14 @@ export async function armour() {
   const work = swordWork(bram);
   const movement = transitions(bram);
   const measured: string[] = [], faults: string[] = [];
+  const paused = new Set<string>();
+  const cloth = bram.getObjectByName('oiling cloth')!;
+  const blade = bram.getObjectByName('polished sword')!;
+  const here = new Vec3(), there = new Vec3(), point = new Vec3();
+  let shift = 0, extra = 0;
   let last = '';
   for (let frame = 1; frame <= 66 * 30; frame++) {
-    G.time = frame / 30;
+    G.time = (frame + extra) / 30;
     company.update(1 / 30, G.time);
     if (bram.userData.task !== last) {
       last = bram.userData.task;
@@ -187,7 +193,31 @@ export async function armour() {
     }
     work.sample();
     movement.sample(G.time);
+    const { task, phase, action } = bram.userData;
+    if (phase > 0.43 && (action === 'polish' || action === 'hone' || action === 'sight') && !paused.has(task)) {
+      paused.add(task);
+      const previous = castleTalk.with;
+      cloth.getWorldPosition(here);
+      blade.localToWorld(there.set(0, 0.82, 0));
+      try {
+        castleTalk.with = 'quartermaster';
+        for (let tick = 0; tick < 18; tick++) {
+          G.time = (frame + ++extra) / 30;
+          company.update(1 / 30, G.time);
+          shift = Math.max(shift, here.distanceTo(cloth.getWorldPosition(point)),
+            there.distanceTo(blade.localToWorld(point.set(0, 0.82, 0))));
+          if (bram.userData.task !== task || bram.userData.phase !== phase) {
+            faults.push('Lost grip during ' + task);
+            break;
+          }
+        }
+      } finally {
+        castleTalk.with = previous;
+      }
+    }
   }
+  measured.push('Bram conversations ' + paused.size + ', cloth or point shift ' + shift.toFixed(3) + ' m');
+  if (paused.size !== 5 || shift > 0.025) faults.push('Interrupted sword work moved or missed');
   work.report(measured, faults);
   movement.report(measured, faults);
   return { measured, faults };

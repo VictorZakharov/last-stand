@@ -53,6 +53,12 @@ export class Routine {
     else if (id !== 'recruit') this.jobs = JOBS[id === 'page' && post ? 'valet' : id === 'cook' && !post ? 'baker' : id];
   }
 
+  /** Keep the cutting edge and the hot shoe on their work when a visitor speaks.
+   * The gap between stops is safe to leave the job, even if a tool is still carried. */
+  get loaded(): boolean {
+    return this.action !== null && (this.id === 'gardener' || this.id === 'smith');
+  }
+
   pose(stop: Stop, index: number, time: number, active: boolean, base: Deed, doing: Doing, duty = false): Deed {
     this.name = '';
     this.action = null;

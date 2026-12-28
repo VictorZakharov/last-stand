@@ -262,7 +262,8 @@ class Walker {
     }
     const hawking = this.tether && (this.routine.action === 'feed' || this.tether.occupied);
     const grooming = this.id === 'stablehand' && (usingBrush(this.routine) || this.routine.action === 'feed');
-    const handsFull = grooming || hawking || this.linen?.occupied || this.linen?.recovering || this.bread?.occupied || this.kettle?.occupied
+    const handsFull = grooming || hawking || this.routine.loaded || this.sword?.occupied || this.linen?.occupied
+      || this.linen?.recovering || this.bread?.occupied || this.kettle?.occupied
       || this.keys?.occupied || this.register?.occupied || this.orders?.occupied || this.service?.occupied || this.gallery?.occupied;
     if (this.shift !== next && !talked && !this.passage && !handsFull) {
       if (door && this.asleep) {
@@ -374,7 +375,10 @@ class Walker {
       }
     }
     // Stop the task clock. Keep the working hand in place while looking up at the visitor.
-    const holding = talked && (this.orders?.occupied || this.keys?.occupied || hawking || grooming);
+    // Linen has its own lay-down and pickup on interruption. Keep rigid tools in
+    // the working pose while the speaker looks up, including a blade mid-stroke.
+    const holding = talked && (this.routine.loaded || this.sword?.occupied || this.orders?.occupied
+      || this.keys?.occupied || hawking || grooming);
     if (talked && !holding) {
       const seenBy = G.talkEye ?? heroAt;
       face = Math.atan2(seenBy.x - at.x, seenBy.z - at.z);
