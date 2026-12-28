@@ -1,14 +1,16 @@
 // The drover keeps the lead in one fist even when the donkey stops. His
 // other hand tests the leather keeper from the terret to the near shaft.
-import { Node, Quat, Vec3 } from '../../engine/api/index.ts';
+import { Node, Quat, Vec3, type SkinnedMesh } from '../../engine/api/index.ts';
 import { cylinder, sphere } from '../../engine/api/shapes/index.ts';
-import type { Donkey } from '../../entities/models/donkey';
+import { jointAt, type Donkey } from '../../entities/models/donkey';
+import { TUGS } from '../../entities/models/donkeyTack';
 import { fistAxisLocal, fistReach, hold, poseHand } from '../../entities/models/hands';
 import { reachArm } from '../../entities/models/rig';
 import { clamp, smooth } from '../../util';
 import { groundHeight } from '../ground';
 import type { Body } from './folk';
 import { droverAt, type freightAt } from './freightRoute';
+import { keeperArc, keeperEnd, saddlePoint } from './freightStrap';
 import { add } from './kit';
 import { CASTLE_BOOT } from './limbwear';
 import type { CastleMats } from './mats';
@@ -23,9 +25,9 @@ function segment(root: Node, m: CastleMats, r: number, leather = true) {
   const along = V();
   return {
     part,
-    join(a: Vec3, b: Vec3) {
+    join(a: Vec3, b: Vec3, overlap = 0.002) {
       part.position.copy(a).lerp(b, 0.5);
-      part.scale.y = along.subVectors(b, a).length() + 0.002;
+      part.scale.y = along.subVectors(b, a).length() + overlap;
       part.quaternion.setFromUnitVectors(UP, along.normalize());
     },
   };
@@ -63,6 +65,7 @@ function rein(root: Node, m: CastleMats, donkey: Donkey, body: Body) {
   const knot = add(root, sphere(0.018, 8, 5), m.sack);
   knot.name = 'halter knot';
   const finish = add(root, sphere(0.015, 8, 5), m.sack);
+  finish.name = 'lead stopper';
   const hand = body.hands.L;
   const axis = V(), wrist = V(), palm = V(), front = V(), back = V(), from = V(), to = V();
   return (t: number, stop: number, reverse: number) => {
@@ -98,11 +101,34 @@ function rein(root: Node, m: CastleMats, donkey: Donkey, body: Body) {
   };
 }
 
+// Both straps take their length from a full pull. The top bows back
+// behind his knuckles and the bottom drapes ahead of the shaft.
+function strap(root: Node, m: CastleMats, donkey: Donkey, front: boolean) {
+  const origin = new Vec3(...jointAt('body'));
+  const bind = front ? new Vec3(TUGS.x, TUGS.y + 0.032, TUGS.z) : donkey.hook.clone().add(origin);
+  const mesh = donkey.root.getObjectByName(front ? 'donkey leather' : 'donkey steel') as SkinnedMesh;
+  const anchor = saddlePoint(mesh, bind);
+  const full = keeperEnd(V(), front, 1).add(origin);
+  // His last few millimetres go into taking up the shoulder's movement.
+  const shape = keeperArc(bind.distanceTo(full) + 0.006);
+  const links = Array.from({ length: 4 }, () => segment(root, m, 0.009));
+  for (const { part } of links) part.name = front ? 'keeper to tug' : 'keeper to ring';
+  const way = V(), tip = V();
+  return (bar: Vec3) => {
+    if (front) way.set(0.85, 0, 0.8);
+    else way.set(0, -0.2, -1);
+    way.transformDirection(donkey.bone('body').matrixWorld);
+    const points = shape(bar, root.worldToLocal(anchor(tip)), way);
+    for (let i = 0; i < links.length; i++) links[i].join(points[i], points[i + 1], 0.005);
+  };
+}
+
 function keeper(root: Node, m: CastleMats, donkey: Donkey, body: Body) {
-  const top = segment(root, m, 0.009), bar = segment(root, m, KEEPER), low = segment(root, m, 0.009);
+  const top = strap(root, m, donkey, false), low = strap(root, m, donkey, true);
+  const bar = segment(root, m, KEEPER);
   bar.part.name = 'rolled keeper';
   const { j } = body, hand = body.hands.R;
-  const axis = V(), up = V(), target = V(), off = V(), wrist = V(), a = V(), b = V(), at = V();
+  const axis = V(), up = V(), target = V(), off = V(), wrist = V(), a = V(), b = V();
   const pole = new Vec3(-0.32, -1, -0.35);
   const digits = [...hand.f, hand.thumb].flatMap(f => f.j.map(bone => ({ bone, loose: new Quat() })));
   const idle = new Quat(), lower = new Quat(), upper = new Quat();
@@ -112,12 +138,11 @@ function keeper(root: Node, m: CastleMats, donkey: Donkey, body: Body) {
     const live = Math.min(phase, 4.8 - phase);
     const reach = ease(live / 0.95), close = ease((live - 0.94) / 0.3);
     const pull = ease((live - 1.32) / 0.65) * (0.86 - 0.14 * Math.cos(phase * 7));
-    const x = 0.332 + 0.041 * pull;
-    pose(a.set(x, 0.14 + 0.029 * pull, 0.044));
-    pose(b.set(x, 0.14 + 0.029 * pull, 0.196));
+    pose(keeperEnd(a, false, pull));
+    pose(keeperEnd(b, true, pull));
     bar.join(a, b);
-    top.join(pose(at.copy(donkey.hook)), a);
-    low.join(b, pose(at.set(0.312, -0.084, 0.12)));
+    top(a);
+    low(b);
     if (!reach) {
       poseHand(hand, 0.36, 0.085);
       return;

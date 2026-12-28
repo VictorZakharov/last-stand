@@ -15,6 +15,7 @@ import { castleMats } from '../../src/world/castle/mats';
 import { wardRelief } from '../../src/world/castle/wardFloors';
 import { groundHeight, setRelief } from '../../src/world/ground';
 import { freightGait } from './freightGait';
+import { harness } from './freightHarness';
 import { rollerContact } from './freightRollers';
 import { rutCheck } from './freightRuts';
 import { endStops } from './freightStops';
@@ -76,6 +77,7 @@ export async function freightCheck(hz = 30) {
   const { donkey, driver } = root.userData.draft as { donkey: Donkey; driver: Body };
   const realYard = shedYard(mats, obstacles, driver, hz);
   const gait = freightGait(driver, donkey, hz);
+  const tack = harness(root, bed, donkey, driver);
   const { hands, j } = driver;
   const knot = root.getObjectByName('halter knot')!;
   const grip = root.getObjectByName('drover grip')!;
@@ -113,6 +115,7 @@ export async function freightCheck(hz = 30) {
       traffic.step(t, 1 / hz);
       realYard.step(t);
       gait.step(t, i === from * hz);
+      tack.step(t);
       rollers.step(t);
       stops.step(t);
       ruts.step(i);
@@ -203,6 +206,7 @@ export async function freightCheck(hz = 30) {
   traffic.report(measured, faults);
   realYard.report(measured, faults);
   gait.report(measured, faults);
+  tack.report(measured, faults);
   rollers.report(measured, faults);
   stops.report(measured, faults);
   ruts.report(measured, faults);

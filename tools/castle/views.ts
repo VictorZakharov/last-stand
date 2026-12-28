@@ -110,6 +110,8 @@ export const VIEWS: Record<string, View> = {
   gatebar: { from: [-23, 4.04, -28], to: [-19.52, 2.24, -31.4], fov: 45 },
   grey: at(within(PLACES.stable, -1.4, STABLE_DEEP + 0.36), [1.37, 1.77, 0.37], 1.54, 39),
   greybelt: at(within(PLACES.stable, -1.4, STABLE_DEEP + 0.44), [1.62, 1.41, -0.31], 1.3, 43),
+  harness: { from: [-22.26, 3.16, -27.16], to: [-21.21, 2.24, -27.96], fov: 36 },
+  harnessover: { from: [-21.7, 3.51, -27.63], to: [-21.22, 2.22, -27.9], fov: 39 },
   ink: at(within(PLACES.table, 0.49, 0.16), [0.59, 1.72, -0.48], 1.01, 39),
   keyhook: at({ x: -2, z: -8.4, turn: Math.PI / 2 + 0.4 }, [0.7, 1.56, 1.42], 1.27, 39),
   gatekeys: at({ x: 8.6, z: 13.4, turn: Math.PI + 0.4 }, [-0.88, 1.57, 1.68], 1.28, 42),

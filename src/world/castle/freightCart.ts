@@ -11,6 +11,7 @@ import { bent } from './wares';
 import { cartWheel } from './wheel';
 import { rollerWays } from './freightRollers';
 import { DELIVERY } from './freightRoute';
+import { saddlePoint } from './freightStrap';
 
 /** Axle, bed and draft in the animal's frame, +z forward, in metres. */
 export const CART = {
@@ -66,20 +67,10 @@ function shaft(bed: Node, donkey: Donkey, m: CastleMats, side: number) {
   // all have the weights at its hanger (donkeyTack). Follow those weights
   // at the centre of the eye, including when it backs round a corner.
   const leather = donkey.root.getObjectByName('donkey leather') as SkinnedMesh;
-  const point = leather.geometry.attributes.position;
   const eye = V(side * TUGS.x, TUGS.y, TUGS.z);
-  const top = eye.clone().add(V(0, 0.027, 0.021));
-  let vertex = 0, nearest = Infinity;
-  for (let k = 0; k < point.count; k++) {
-    const dist = through.fromBufferAttribute(point, k).distanceToSquared(top);
-    if (dist < nearest) {
-      vertex = k;
-      nearest = dist;
-    }
-  }
+  const centre = saddlePoint(leather, eye, eye.clone().add(V(0, 0.027, 0.021)));
   return () => {
-    leather.localToWorld(leather.applyBoneTransform(vertex, through.copy(eye)));
-    bed.worldToLocal(through).sub(pivot);
+    bed.worldToLocal(centre(through)).sub(pivot);
     const length = through.length() + 0.294;
     through.normalize();
     rod.quaternion.setFromUnitVectors(axis, through);

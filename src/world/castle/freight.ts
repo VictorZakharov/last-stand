@@ -85,6 +85,7 @@ export function* freight(parent: Node, mats: CastleMats, obstacles?: Obstacle[])
   yield;
   const lead = freightDriver(root, mats, donkey, driver);
   const water = watering(parent, mats, donkey);
+  const tail = ['tail', 'tailMid', 'tailTip'].map(name => donkey.bone(name));
   yield;
   const lift = freightShed(parent, mats, obstacles);
   const occupy = obstacles && trainObstacles(obstacles, donkey.root, driver.root, cart.bed);
@@ -136,6 +137,13 @@ export function* freight(parent: Node, mats: CastleMats, obstacles?: Obstacle[])
     const speed = rate * p.speed * Math.hypot(1, curve * CART.axle);
     donkey.pose(fresh && drink ? 3 : dt,
       { speed, bend: bend * 0.55, led: Math.min(1, Math.abs(speed) * 2), graze: 0.635 * drink, look: null });
+    // The hitched donkey has less room to swat flies. Keep the small
+    // flicks and the lag at the tip but ease out of a big swish before
+    // the tuft reaches a shaft, especially on the inside of a bend.
+    const limit = 0.27 - 0.12 * Math.abs(bend);
+    for (const bone of tail) bone.rotation.z = limit * Math.tanh(bone.rotation.z / limit);
+    tail[0].rotation.x = 0.19 * Math.tanh(tail[0].rotation.x / 0.19);
+    tail[0].updateWorldMatrix(false, true);
     water(t, drink);
     // The bed stays level at the stop so the parcels sit on it throughout
     // unloading. The two shaft ends still flex separately with each breath.
