@@ -49,6 +49,7 @@ export async function deliveryCheck(hz: number) {
   let stand = Infinity, closest = '';
   const drop = new Mat4();
   let spills = 0, spilled = 0, changed = 0, error = 0;
+  let fullWeight = 0;
   const p = new Vec3(), grips: Contact[] = [];
   let drift = 0, twist = 0, hand = 0, count = 0, seated = 0, deck = 0, fastest = 0;
   let canary = false, when = '', lost = 0, reason = '';
@@ -154,6 +155,8 @@ export async function deliveryCheck(hz: number) {
             pin.position.y -= 0.095;
           }
           if (u > 27.9 && u < 29.5 && poise.position.x >= -0.16) lost++;
+          if (load === 'sack' && u >= 27.6 && u <= 30.3 && Math.abs(poise.position.x + 0.268) < 1e-6)
+            fullWeight++;
         }
         if (action.lift > 0 && i % 4 === 0) {
           const contacts = bearers.contacts();
@@ -171,6 +174,7 @@ export async function deliveryCheck(hz: number) {
   if (!raised || !shut || collisions || bearers.crew.some(n => !n.visible)) faults.push('Receiving lane collision');
   measured.push(`Spill bowl ${spills} landings, ${spilled} missed, surface gap ${error.toFixed(5)} m`);
   if (spills < hz * 3 || spilled || changed !== 2 || error > 0.0011) faults.push('Grain missed the catch bowl');
+  if (fullWeight < 2.6 * hz) faults.push('Grain in the bowl left the scale reading');
   measured.push(`Bearing ${seated} samples, platform ${drift.toFixed(5)}, deck ${deck.toFixed(5)} m`);
   measured.push(`Clerk ${count} contacts, gap ${hand.toFixed(5)} m ${when}, canary ${canary}`);
   measured.push(`Vessels ${fastest.toFixed(3)} m/s ${reason}, turn ${twist.toFixed(2)} rad/s, lost ${lost}`);

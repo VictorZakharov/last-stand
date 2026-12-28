@@ -82,6 +82,29 @@ test('a visitor in the doorway delays the load, then the men take up the same st
   }
 });
 
+test('waiting for the exit cannot suspend grain in midair', () => {
+  const start = startOf('sack');
+  for (const hz of [24, 30, 60]) {
+    const queue = new BayQueue();
+    let last = 0, flowing = 0, waiting = 0;
+    for (let frame = 0; frame < 14 * hz; frame++) {
+      const t = 23 + frame / hz;
+      const shown = queue.sample(start + t, t >= 25 && t < 28);
+      const { damage } = unloading(0, shown);
+      if (shown === last) {
+        assert.equal(damage, 0);
+        waiting++;
+      }
+      if (damage > 0) {
+        assert.ok(Math.abs(shown - last - 1 / hz) < 1e-6);
+        flowing++;
+      }
+      last = shown;
+    }
+    assert.ok(waiting >= 2 * hz && flowing >= 3 * hz);
+  }
+});
+
 test('the watch brakes the bar if a visitor steps under it after closing begins', () => {
   for (const [index, mark] of [[8, 39], [9, 31.3]]) for (const hz of [24, 30, 60]) {
     const queue = new BayQueue();

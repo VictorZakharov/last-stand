@@ -83,8 +83,10 @@ export function* clerkAtScale(base: Node, mats: CastleMats): Seating<{
   return {
     contacts: out => grip.read(out),
     update(dt, t, index, job) {
-      const { u, action, scale, split, rejected } = job;
-      const kg = mass[action.load] - (split ? easeIn(u, 25, 28) * 2 : 0);
+      const { u, action, scale, rejected } = job;
+      // The bowl stays on the pan. The red tally records the spoiled
+      // measure separately while the beam still weighs the whole load.
+      const kg = mass[action.load];
       const read = easeIn(u, 25.4, 27.6) * easeIn(u, 32, 30.3);
       weight.position.x = -0.086 - 0.014 * kg * read;
       beam.rotation.z = -0.085 * (scale - read);

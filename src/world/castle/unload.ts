@@ -96,9 +96,13 @@ export function unloading(index: number, t: number) {
   const weighing = easeIn(phase, 23.85, 24.22);
   const scale = weighing * easeIn(u, 34, 31);
   const surface = phase < 12 ? atTail(load, t).y : BAY.floor - 0.012 * scale;
-  const damage = split ? easeIn(u, 24.9, 25.5) * easeIn(u, 28.7, 28.15) : 0;
+  // Break the seam after the exit hold. A visitor can keep the bearers
+  // waiting with the sack at rest, but never stop a falling grain.
+  const spillAge = u - 25.64;
+  const damage = split ? easeIn(spillAge, 0, 0.51) * easeIn(spillAge, 3.53, 2.98) : 0;
   // The first grains fall about a tenth of a metre before the pile rises.
-  const caught = split ? easeIn(u, 25.045, 28.72) : 0;
+  const caught = split ? easeIn(spillAge, 0.145, 3.55) : 0;
   const brokenSeal = manifest(index, 'basket').rejected;
-  return { action, u, phase, gate, crank, surface, rejected, returning, split, damage, scale, down, up, brokenSeal, caught };
+  return { action, u, phase, gate, crank, surface, rejected, returning, split, damage, scale, down, up, brokenSeal,
+    caught, spillAge };
 }
