@@ -7,6 +7,7 @@ import { COURT, fromWalls, inFrame, insideRing, KEEP, RAMP_GATE, STEPS, terraceA
 import { Attribute, Bezier2Curve3, Geometry, Vec3 } from '../../engine/api/index.ts';
 import { mulberry, TAU } from '../../util';
 import { Laid } from './eased';
+import { DELIVERY, freightAt } from './freightRoute';
 import type { CastleMats } from './mats';
 import { eased, floorOf, isBuilt, isCovered, isPaved, LEGS, pavedByOne, SOOTY, turfAt, walkDistance, type Leg } from './wardWays';
 
@@ -22,6 +23,7 @@ const SHEET = [-34.4, 34.4, -56.8, 25.6] as const;
 export const TILE = 2;
 /** where it's wet: by the well, the trough and its puddle, where the smith quenches and where the kitchen throws its water */
 const WET: readonly (readonly [number, number, number])[] = [
+  [DELIVERY.x, DELIVERY.z - 0.98, 0.84],
   [PLACES.well.x, PLACES.well.z, 3.1], [...inFrame(PLACES.stable, -4.8, 6.4), 1.7], [...inFrame(PLACES.smithy, -2.6, 4.5), 1.0],
   [...inFrame(PLACES.cauldron, 1.8, -1.6), 1.3], [...inFrame(PLACES.oven, 1.6, 1.4), 1.0],
 ];
@@ -131,13 +133,14 @@ function* sheet(tint: (x: number, z: number) => Tint, up: boolean): Generator<vo
 const darker = (tint: Tint, by: number): Tint => [Math.min(1, tint[0] * by), Math.min(1, tint[1] * by), Math.min(1, tint[2] * by)];
 
 /** A wheel's rut along `line`, `side` of its middle, gone where the ground's hard. */
-function rut(laid: Tinted, line: Bezier2Curve3, side: number, tint: (x: number, z: number) => Tint): void {
+type RutLine = Pick<Bezier2Curve3, 'getLength' | 'getPointAt' | 'getTangentAt'>;
+function rut(laid: Tinted, line: RutLine, side: number, tint: (x: number, z: number) => Tint, gauge = GAUGE): void {
   const steps = Math.round(line.getLength() / 0.24);
   let last: number[] | null = null;
   for (let k = 0; k <= steps; k++) {
     const ahead = line.getTangentAt(k / steps), at = line.getPointAt(k / steps);
     const beside = new Vec3(-ahead.z, 0, ahead.x);
-    at.addScaledVector(beside, side * GAUGE + 0.025 * Math.sin(k * 0.8 + side));
+    at.addScaledVector(beside, side * gauge + 0.025 * Math.sin(k * 0.8 + side));
     const deep = Math.min(1, Math.max(0, 0.72 + 0.6 * Math.sin(k * 0.29 + side * 1.4))) * Math.min(1, k / 3, (steps - k) / 3);
     const wide = 0.9 + 0.22 * Math.sin(k * 0.53 + side * 2);
     const row = RUT.map(([out, high, light]) => {
@@ -339,6 +342,24 @@ export function* earthworks(): Generator<void, EarthPiece[]> {
   for (const [from, by, to] of DRIVEN) {
     const line = new Bezier2Curve3(new Vec3(from[0], 0, from[1]), new Vec3(by[0], 0, by[1]), new Vec3(to[0], 0, to[1]));
     for (const side of [-1, 1]) rut(pressed, line, side, tint);
+  }
+  yield;
+  // The drover backs along the same wheel tracks. Only the wide turn on
+  // the kitchen apron cuts a second pair. Leave the stone ramp unmarked.
+  for (const [start, end] of [[26, DELIVERY.arrives], [DELIVERY.backed + 0.9, DELIVERY.backed + 12]]) {
+    const at = (u: number) => freightAt(start + (end - start) * u);
+    const track: RutLine = {
+      getLength: () => at(1).distance - at(0).distance,
+      getPointAt(u) {
+        const { ax, az } = at(u);
+        return new Vec3(ax, 0, az);
+      },
+      getTangentAt(u) {
+        const { yaw } = at(u);
+        return new Vec3(Math.sin(yaw), 0, Math.cos(yaw));
+      },
+    };
+    for (const side of [-1, 1]) rut(pressed, track, side, tint, DELIVERY.track);
   }
   yield;
   prints(pressed, LEGS, tint);

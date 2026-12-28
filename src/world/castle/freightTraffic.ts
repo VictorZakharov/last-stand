@@ -1,0 +1,54 @@
+import type { Node } from '../../engine/api/index.ts';
+import type { Obstacle } from '../../types';
+import { roundAt } from './dayBook';
+
+/** Keep a full yoke at the pipes or the wash trough if its next trip would
+ * cross a delivery. A pail is already nearly a metre out from the walker.
+ * Reserve the approach as well as the crossing so anyone already on the way
+ * can finish. The train backs along the lane before swinging past the well. */
+export function waterWait(hour: number, well: boolean): boolean {
+  const { time, open } = roundAt(hour);
+  if (!open) return false;
+  const lead = well ? 15 : 20;
+  const clear = well ? 1 : 5;
+  return (time >= 29 - lead && time < 39 - clear) || (time >= 346 - lead && time < 373 - clear);
+}
+
+/** Walkers meet the actual moving train. Leave the lane open to navigation
+ * and remove every collision volume while the train is off duty. */
+export function trainObstacles(obstacles: Obstacle[], donkey: Node, driver: Node, bed: Node) {
+  const parts: { node: Node; x: number; z: number; body: Obstacle }[] = [];
+  function add(node: Node, x: number, z: number, r: number, h: number) {
+    const body: Obstacle = { x: 0, z: 0, r, h, moves: true, aloft: false };
+    parts.push({ node, x, z, body });
+  }
+  add(driver, 0, 0, 0.27, 1.8);
+  add(donkey, 0, 0.7, 0.245, 1.48);
+  add(donkey, 0, 0.2, 0.36, 1.2);
+  add(donkey, 0, -0.34, 0.38, 1.14);
+  for (const side of [-1, 1]) {
+    add(bed, side * 0.3, -0.84, 0.18, 0.72);
+    add(bed, side * 0.256, -1.245, 0.315, 1.14);
+    add(bed, side * 0.39, -1.6, 0.306, 1.2);
+    add(bed, side * 0.256, -1.935, 0.315, 1.14);
+  }
+  let live = false;
+  return (visible: boolean) => {
+    if (live !== visible) {
+      for (const { body } of parts) {
+        if (visible) obstacles.push(body);
+        else {
+          const i = obstacles.indexOf(body);
+          if (i >= 0) obstacles.splice(i, 1);
+        }
+      }
+      live = visible;
+    }
+    if (!visible) return;
+    for (const { node, x, z, body } of parts) {
+      const e = node.matrixWorld.elements;
+      body.x = e[12] + e[0] * x + e[8] * z;
+      body.z = e[14] + e[2] * x + e[10] * z;
+    }
+  };
+}

@@ -1,0 +1,86 @@
+// A common clock for the flatbed, the gate and the scale. These are marks
+// on the paving. A load stays in one frame from the last roller to the hoist.
+import { COURT } from '../../data/castlePlan.ts';
+import { clamp, smooth } from '../../util.ts';
+import { GOODS, manifest, RECEIPT, type Goods } from './dayBook.ts';
+import { DELIVERY } from './freightRoute.ts';
+
+export const BAY = { x: -19.52, z: -33.26, bar: -31.65, floor: 0.66 };
+const NORTH = Math.PI, EAST = NORTH / 2;
+const { x: dock, z: nose } = DELIVERY;
+const aisle = -19.25;
+const rear = nose + 1.982;
+const turn = -25.07;
+export const easeIn = (at: number, start: number, end: number) => smooth(clamp((at - start) / (end - start), 0, 1));
+const change = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/** Ramped start and stop with a steady walking speed through the middle. */
+function stride(t: number, start: number, end: number) {
+  const duration = end - start;
+  const u = clamp(t - start, 0, duration);
+  const a = Math.min(0.48, duration * 0.4);
+  const near = Math.min(u, duration - u) / a;
+  const eased = near < 1 ? a * near ** 3 * (1 - near * 0.5) : Math.min(u, duration - u) - a / 2;
+  return u < duration / 2 ? eased / (duration - a) : 1 - eased / (duration - a);
+}
+
+/** Two narrow, inclined roller ways. A stop at the tail keeps the next load
+ * in place until it is lifted. The basket rides behind the sack. */
+export function atTail(load: Goods, t: number) {
+  const start = load === 'basket' ? 1.145 : 1.55;
+  const roll = load === 'chest' ? 1 : stride(t, load === 'basket' ? 121 : 62, load === 'basket' ? 124 : 64);
+  const along = change(start, 1.982, roll);
+  const height = load === 'chest' ? 0.655 : 0.683 + (1.982 - along) * 0.06;
+  const side = load === 'chest' ? 0 : load === 'barrel' ? 0.196 : -0.196;
+  return { x: side, y: height, z: along, roll: load === 'barrel' ? -(along - start) / 0.16 : 0 };
+}
+
+export function startOf(load: Goods) {
+  return RECEIPT[load].weigh - 26;
+}
+
+export function loadAt(t: number): Goods {
+  return GOODS[clamp(Math.floor((t - startOf('chest')) / 60), 0, 3)];
+}
+
+/** Place the two men on opposite ends before lifting. The one going
+ * backwards leads through the narrow lane. Turn again on the apron so the
+ * men pass either side of the scale, never over the weighing platform. */
+export function carryAt(load: Goods, u: number) {
+  const chest = load === 'chest';
+  const deck = atTail(load, u + startOf(load));
+  const grip = easeIn(u, 0, 1.1) * easeIn(u, 25.35, 24.25);
+  const lift = easeIn(u, 1.16, 2.52) * easeIn(u, 24.15, 22.75);
+  const off = stride(u, 2.6, 4.4);
+  const across = stride(u, 4.49, chest ? 7.1 : 7.65);
+  const along = stride(u, chest ? 7.14 : 8.35, 14.95);
+  const round = easeIn(u, 14.98, 17.15);
+  const enter = stride(u, 18.45, 22.6);
+  // Walk beyond the foot of the kitchen stair before turning in line.
+  // The rear bearer's boot swings almost a metre farther south than the box.
+  const clear = chest ? 0.16 * across * easeIn(u, 11.1, 9.2) : 0;
+  const x = change(dock + deck.x, aisle, across) + clear + (BAY.x - aisle) * round;
+  const z = change(rear, turn, off) + (-30.27 - turn) * along + (BAY.z + 30.27 + (chest ? 0 : 0.35)) * enter;
+  const yaw = chest ? EAST * (easeIn(u, 7.21, 9.8) - round)
+    : NORTH - EAST * (easeIn(u, 4.26, 5.46) - easeIn(u, 7.08, 8.43));
+  return { load, x, z, yaw, lift, grip, blocked: u >= 17.15 && u < 18.45, walk: 0, floor: COURT, roll: deck.roll };
+}
+
+/** A broken seal stays with its shipment. The bearer brings it back out
+ * through the same gate onto the empty cart instead of sending it below. */
+export function unloading(index: number, t: number) {
+  const load = loadAt(t);
+  const u = t - startOf(load);
+  const { split, rejected } = manifest(index, load);
+  const returning = rejected && u > 30;
+  const phase = returning ? 55.35 - u : u;
+  const action = carryAt(load, phase);
+  const gate = Math.min(easeIn(u, 16.85, 18.25), easeIn(u, rejected ? 41 : 32.7, rejected ? 39 : 31.3));
+  const down = rejected ? 0 : easeIn(u, 34, 47);
+  const up = easeIn(u, 48, 58);
+  const weighing = easeIn(phase, 23.85, 24.22);
+  const scale = weighing * easeIn(u, 34, 31);
+  const surface = phase < 12 ? atTail(load, t).y : BAY.floor - 0.012 * scale;
+  const damage = split ? easeIn(u, 24.9, 25.5) * easeIn(u, 28.7, 28.15) : 0;
+  return { action, u, phase, gate, surface, rejected, returning, split, damage, scale, down, up };
+}

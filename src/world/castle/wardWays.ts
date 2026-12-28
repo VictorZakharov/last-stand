@@ -5,6 +5,7 @@ import { ARCH, ARCH_FLAGS, CASTLE_FOLK, CASTLE_HANDS, PLACES, SAND_R, type WardS
 import {
   alongLine, BACK, BACK_FOOT, earthAt, FRONT, FRONT_FOOT, fromWalls, GATE, inFrame, KEEP, POSTERN, RAMP, RAMP_GATE, STEPS, STEPS_FOOT, terraceAt, TERRACE_WALL, WAYS_UP, type Frame,
 } from '../../data/castlePlan';
+import { DELIVERY } from './freightRoute';
 import { apron, onPaving, way, type Paved } from './paving';
 import { within } from './plots';
 
@@ -106,6 +107,12 @@ export const SOOTY: readonly (readonly [number, number, number])[] = [
 
 /** The legs of every round walked in the ward, from a stop to the next, and the ways everyone takes. */
 export const LEGS: readonly Leg[] = [
+  // Two tracks continue off the paving to the kitchen. The boots of the
+  // drover and the pair lifting the chest keep their edges clear too.
+  ...[-1, 1].map((side): Leg => {
+    const x = DELIVERY.x + side * DELIVERY.track;
+    return [[x, -24.2], [x, DELIVERY.z - 0.95]];
+  }),
   ...[...CASTLE_FOLK, ...CASTLE_HANDS.filter((hand) => !hand.up)].flatMap(({ round }) => round.flatMap(({ at }, k): Leg[] => {
     const next = round[(k + 1) % round.length].at;
     return round.length > 1 && Math.hypot(next[0] - at[0], next[1] - at[1]) > 1 ? [[at, next]] : [];
