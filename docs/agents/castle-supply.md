@@ -1,0 +1,53 @@
+# Highwarden deliveries
+
+Paths here are relative to `src/world/castle/`. Measurements and camera names are in `tools/castle/`.
+
+## Follow a shipment
+
+Use the host hour and advance it with `--clock` for deliveries. The room's elapsed time alone drives
+the household routines. The first cart leaves at 06:00, then every half hour through 17:30. At 10:00
+both the split sack and the broken seal are present. At 10:30 all four loads arrive intact. The studio
+can start close to a late event by adding elapsed seconds divided by 3600 to `--hour`. Keep the hero
+clear with `--hero 0,13` unless checking the blocked lane.
+
+| Event | Seconds into the round | Studio view |
+| --- | --- | --- |
+| Arrival from the lower ward | 0–51 | `cartwalk` |
+| Two bearers take the chest and set it on the scale | 51–84 | `loadrun` |
+| The watch lifts and lowers the bar | 70–94 | `gatebar` |
+| First cellar receipt | 100–120 | `--cellars binrun` |
+| The grain seam gives way over the bowl | 141–147 | `weighpan` |
+| The oil is checked and a rejected basket goes back | 237–300 | `loadrun` |
+| The driver backs the team out, turns and goes home | 330–402 | `cartwalk` |
+| First kitchen lift and transfer to the pantry | 466–485 | `--keep kitchenrun` |
+
+## Where the load is
+
+- `bayQueue.ts` owns the delay at the bar. Only the yard samples occupancy. Read `supplyRound` from
+  the other rooms and the water crossing. A visitor can arrive after the bar begins to descend.
+  The watch brakes at that angle, still gripping the crank. Recover lost time between loads.
+- `dayBook.ts` accounts in kitchen measures. At every point opening stock plus shipments equals
+  loss, transit, stored, kitchen and cooked stock together. The oldest lot leaves first. A rejected
+  basket never adds to stock. The reserve arrives separately from the west store. The kitchen takes
+  its oil from there when the seal fails. Shelf counters follow contact with the rack. Book stock in
+  the kitchen only once its shutter closes. The flour crock refills over four deliveries.
+- `freightRoute.ts` follows the axle. Turn the wheels by the distance each side travels.
+  `freightDriver.ts` pays out the loose end of the lead as the head lowers. On the ramp check the
+  hoof's horn and the drover's sole against the floor. Measuring the donkey's root missed a downward
+  toe curl at landing and a sliding outside hoof at the hairpin.
+- `delivery.ts` uses the flatbed's moving frame up to pickup. Raise the stops only once the skids
+  clear them. The last kitchen tread and the keep plinth project into the bearer’s turn. The gate
+  and hoist each move only when their passage is clear. In `porterGrip.ts` measure finger closure,
+  the shaft axis and wrist angle as well as the centre of the fist. A correct centre can hide a
+  twisted wrist.
+- `cellarDelivery.ts` and `cellarDeliveryLift.ts` stage the two ends of a transfer. Check the bottom
+  brace against the guides, backboard and pallet throughout travel. A closed door hid a 22 mm
+  overlap and the upper braces entered their guides by 30 mm.
+
+## Checks
+
+Run `npm run castle:test` for clock boundaries, inventory, delays and routes. In the shared studio
+run `npm run castle -- freight`, `porters`, `delivery` and `delivery cellar`. Add `60hz` for the
+second sampling rate. `porters attachments` alone tests contact on tags, wax, slings and rolling
+hoops before merging the meshes. It deliberately detaches a tag from each vessel. Review the
+full motion in the cameras above after changes to timings, grips, shutters or geometry.
