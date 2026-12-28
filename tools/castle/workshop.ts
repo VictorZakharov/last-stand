@@ -325,6 +325,41 @@ function visitors(actors: { id: string; node: Node }[], hz: number) {
   };
 }
 
+// Catch Joss closing his fingers on the metal, studying it, and opening them at the hook.
+function gateVisits(node: Node, hz: number) {
+  const visits = new Map<string, number>();
+  const eye = new Vec3(), times = [0.14, 0.46, 0.86];
+  let lost = 0, ticks = 0;
+  return {
+    update(company: Company) {
+      const { task, phase } = node.userData;
+      const next = visits.get(task) ?? 0;
+      if (!ticks && task && phase >= times[next]) {
+        visits.set(task, next + 1);
+        ticks = Math.round(0.6 * hz);
+        node.localToWorld(eye.set(-1.1, 1.64, 1.3));
+      }
+      if (!ticks) return company.update(1 / hz, G.time);
+      const previous = castleTalk.with, camera = G.talkEye;
+      try {
+        castleTalk.with = 'gateSergeant';
+        G.talkEye = eye;
+        company.update(1 / hz, G.time);
+        if (node.userData.task !== task || node.userData.phase !== phase) lost++;
+        ticks--;
+      } finally {
+        castleTalk.with = previous;
+        G.talkEye = camera;
+      }
+    },
+    report(measured: string[], errors: string[]) {
+      measured.push(`Gate interruptions ${[...visits.values()]}, lost ${lost} frames`);
+      if (lost || visits.size !== 2 || [...visits.values()].some(n => n !== times.length))
+        errors.push('Interrupted belt inspection');
+    },
+  };
+}
+
 /** Run selected workers at the requested frame rate without scenery. */
 export async function workshop(names: string[]) {
   const hz = Number(names[0]?.match(/^(24|30|60)hz$/)?.[1]) || 30;
@@ -387,7 +422,7 @@ export async function workshop(names: string[]) {
   });
   let leftHigh = 0, rightHigh = 0;
   const wrist = new Vec3();
-  const talks = visitors(actors, hz);
+  const talks = duty ? gateVisits(actors[0].node, hz) : visitors(actors, hz);
   for (let frame = 1; frame <= (actors.length ? 150 : 110) * hz; frame++) {
     G.time = frame / hz;
     talks.update(company);

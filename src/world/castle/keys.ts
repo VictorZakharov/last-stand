@@ -2,7 +2,7 @@
 // before lifting and settle it back against the hook before opening the hand.
 import { Quat, Vec3, type Node } from '../../engine/api/index.ts';
 import { clamp, smooth } from '../../util';
-import { fingertips, grip } from './fingertips';
+import { fingertips, grip, touchShaft } from './fingertips';
 import type { Body, Doing } from './folk';
 import type { Routine } from './routine';
 
@@ -91,10 +91,21 @@ export class BeltCheck {
     hand.vis.quaternion.slerp(this.before, 1 - this.reach);
     if (!this.pinch) return;
     const object = this.coin ? this.token! : this.ring;
+    if (this.token) object.rotation.x = this.tilt;
+    if (this.coin) {
+      // The ring has a round section, but the brass has two flat faces. Roll
+      // the pads with the coin so its rim cannot cut into a fingertip.
+      const axis = this.direction.set(0, 0, 1).applyQuaternion(object.getWorldQuaternion(this.before));
+      axis.applyQuaternion(hand.vis.getWorldQuaternion(this.before).invert());
+      const half = 0.003 / hand.vis.scale.x;
+      const center = this.at.set(grip.x * hand.s, grip.y, grip.z);
+      touchShaft(hand.thumb, this.offset.copy(center).addScaledVector(axis, -hand.thumb.r - half), this.pinch);
+      touchShaft(hand.f[0], this.offset.copy(center).addScaledVector(axis, hand.f[0].r + half), this.pinch);
+    }
+    if (this.pinch < 1) return;
     hand.vis.localToWorld(this.at.set(grip.x * hand.s, grip.y, grip.z));
     body.j.hips.worldToLocal(this.at);
-    if (this.token) object.rotation.x = this.tilt;
-    this.at.sub(this.offset.set(0, this.coin ? 0.016 : 0.035, 0).applyQuaternion(object.quaternion));
-    object.position.lerp(this.at, this.pinch);
+    this.offset.set(0, this.coin ? 0.016 : 0.035, 0).applyQuaternion(object.quaternion);
+    object.position.copy(this.at).sub(this.offset);
   }
 }

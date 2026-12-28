@@ -29,7 +29,7 @@ export function transitions(node: Node) {
     if (!item) return [];
     return [{ item, hand: item.position.x < 0 ? hands.R : hands.L, edge: index ? 0.016 : 0.035,
       base: item.position.clone(),
-      last: item.position.clone(), gap: 0, step: 0, checked: 0, lift: 0, away: 0 }];
+      last: item.position.clone(), gap: 0, step: 0, checked: 0, lift: 0, away: 0, finger: 0, loose: 0, at: '' }];
   });
   const touch = new Vec3();
   const wrists = [hands.L, hands.R].map(hand => ({ hand, at: new Vec3(), q: new Quat() }));
@@ -57,11 +57,28 @@ export function transitions(node: Node) {
         key.step = Math.max(key.step, key.last.distanceTo(item.position));
         key.last.copy(item.position);
         if (task !== 'inspect') key.away = Math.max(key.away, moved);
+        const { phase } = node.userData;
+        if (Math.min(phase, 1 - phase) < 0.18) key.loose = Math.max(key.loose, moved);
         if (moved < 0.006) continue;
         key.lift = Math.max(key.lift, moved);
         hand.vis.localToWorld(touch.set(grip.x * hand.s, grip.y, grip.z));
         item.localToWorld(point.set(0, key.edge, 0));
         key.gap = Math.max(key.gap, point.distanceTo(touch));
+        // Follow the actual pads. A perfectly centred grip can still drive a finger
+        // through the brass as the face tilts up for inspection.
+        const token = item.name === 'gate token';
+        for (const finger of [hand.thumb, hand.f[0]]) {
+          item.worldToLocal(finger.j[2].localToWorld(point.set(0, -finger.len[2], 0)));
+          const radial = Math.hypot(point.x, point.y);
+          const side = finger === hand.thumb ? -1 : 1;
+          const distance = token ? side * point.z - 0.003 : Math.hypot(radial - 0.035, point.z) - 0.004;
+          const error = Math.max(Math.abs(distance - finger.r * hand.vis.scale.x),
+            token ? radial - 0.023 : -side * point.z);
+          if (error > key.finger) {
+            key.finger = error;
+            key.at = (side > 0 ? 'index' : 'thumb') + '@' + phase.toFixed(3);
+          }
+        }
         key.checked++;
       }
       const change = last === task ? task : last + '→' + task;
@@ -140,8 +157,11 @@ export function transitions(node: Node) {
         if (!checked && frames < 1500) continue;
         measured.push(`Belt ${name} ${item.name} ${checked} frames, gap ${gap.toFixed(4)} m, step ${step.toFixed(
           3)}, lift ${lift.toFixed(3)}, away ${away.toFixed(3)}`);
+        measured.push(`Pads ${item.name} gap ${key.finger.toFixed(4)} m ${key.at}, unclasped ${
+          key.loose.toFixed(4)} m`);
         if (checked < 12 || gap > 0.006 || step > 0.06 || lift < 0.23
-          || away > 0.001) faults.push('Belt contact ' + name + ' ' + item.name);
+          || away > 0.001 || key.finger > 0.002 || key.loose > 0.001)
+          faults.push('Belt contact ' + name + ' ' + item.name);
       }
       if (breaks.size) measured.push('Changes ' + name + ' ' + [...breaks].map(([k, v]) => k + ' ' + v).join(', '));
       if (bends.size) measured.push('Bends ' + name + ' ' + [...bends.values()].map(b => b.text).join(', '));
