@@ -2,7 +2,7 @@
 // goes back loaded to the kitchen lift. Replay the carry from the other end,
 // but turn the unladen crew into the direction of their walk each time.
 import { clamp, smooth } from '../../util';
-import { GOODS, ISSUE, manifest, RECEIPT, type Goods } from './dayBook';
+import { callAt, GOODS, ISSUE, manifest, RECEIPT, TRANSFER, type Goods } from './dayBook';
 import { carryHeight, porterMark, type Portage, type PorterMark } from './porter';
 
 export const RAIL = { from: -15.48, x: -13.8, z: -3.10, stop: -2.32, high: 0.69 };
@@ -76,12 +76,12 @@ export function putAway(index: number, load: Goods) {
 
 /** Four possible entries and four calls for stores per half hour. */
 export function runAt(index: number, time: number): Run | undefined {
-  for (const [k, load] of GOODS.entries()) {
+  for (const load of GOODS) {
     const received = time - putAway(index, load);
     if (received >= -4 && received <= 15.85) {
       return { load, u: received, out: false };
     }
-    const sent = ISSUE + k * 20 + 10.4 - time;
+    const sent = callAt(load) + TRANSFER.trolley - time;
     if (sent >= -4 && sent <= 15.85) return { load, u: sent, out: true };
   }
 }
@@ -91,7 +91,7 @@ export function runAt(index: number, time: number): Run | undefined {
 export function carryInside({ load, u, out }: Run): Portage {
   const bin = BINS[load], chest = load === 'chest';
   const reach = eased(u, 0, 1) * eased(u, 8.8, 7.8);
-  const lift = eased(u, 1.06, 2.04) * eased(u, 7.73, 6.72);
+  const lift = eased(u, 1.06, 2.04) * eased(u, TRANSFER.rack, 6.72);
   const tray = palletAt(u);
   // Walk the bearer's own line and swing the load around him. Pivoting
   // around the sack added a metre per second to his outside foot on turns.

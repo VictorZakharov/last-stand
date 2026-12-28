@@ -8,7 +8,7 @@ import { supplyRound } from './bayQueue';
 import { channel, racks } from './cellarDeliveryKit';
 import { BINS, carryInside, HOME, putAway, RAIL, runAt } from './cellarDeliveryPath';
 import type { Seating } from './company';
-import { dayBook, GOODS, ISSUE, RUNS } from './dayBook';
+import { callAt, dayBook, GOODS, ISSUE, pickupAt, RUNS, TRANSFER } from './dayBook';
 import { staffBlock } from './freightTraffic';
 import { framed } from './joinery';
 import type { CastleMats } from './mats';
@@ -31,16 +31,20 @@ export function* larderRun(parent: Node, mats: CastleMats, obstacles: Obstacle[]
   const tallies = new Map<string, ReturnType<typeof dayBook>>();
   let last = '';
   const phase = (index: number, time: number) => {
-    const key = index + '/' + GOODS.filter(load => time >= putAway(index, load) + 7.73).length + '/' + (time >= ISSUE);
+    let changes = 0;
+    for (const load of GOODS) {
+      if (time >= putAway(index, load) + TRANSFER.rack) changes++;
+      if (time >= pickupAt(load)) changes++;
+    }
+    const key = index + '/' + changes;
     if (key === last) return;
     last = key;
     let stock = tallies.get(key);
     if (!stock) {
-      stock = dayBook(index, time < ISSUE ? Math.max(0, time - 7.73) : time);
+      stock = dayBook(index, time);
       tallies.set(key, stock);
     }
     for (const load of GOODS) count(load, stock[load].stored);
-    if (import.meta.env.DEV) station.userData.stock = stock;
   };
 
   function step(dt: number, index: number, time: number) {
@@ -54,9 +58,9 @@ export function* larderRun(parent: Node, mats: CastleMats, obstacles: Obstacle[]
     phase(index, time);
     pallet(run?.u ?? -5);
     team.pose(dt, time, job);
-    for (const [k, load] of GOODS.entries()) {
+    for (const load of GOODS) {
       const piece = team.cargo[load];
-      const present = time >= putAway(index, load) - 4 && time <= ISSUE + k * 20 + 14.4;
+      const present = run?.load === load || (time >= putAway(index, load) && time < callAt(load));
       piece.visible = present;
       if (!present || run?.load === load) continue;
       const { x, z } = BINS[load];

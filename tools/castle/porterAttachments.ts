@@ -25,7 +25,8 @@ function pierces(from: Part, into: Part) {
     if (length < 1e-8) continue;
     ray.direction.multiplyScalar(1 / length);
     for (const face of into.faces) {
-      if (ray.intersectTriangle(face[0], face[1], face[2], false, hit) && hit.distanceTo(a) <= length + 1e-6) return true;
+      if (ray.intersectTriangle(face[0], face[1], face[2], false, hit)
+        && hit.distanceTo(a) <= length + 1e-6) return true;
     }
   }
   return false;

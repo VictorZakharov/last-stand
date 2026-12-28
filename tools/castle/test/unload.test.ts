@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BayQueue, supplyRound } from '../../../src/world/castle/bayQueue.ts';
 import { mealAt } from '../../../src/world/castle/kitchenIssue.ts';
-import { GOODS } from '../../../src/world/castle/dayBook.ts';
+import { COOK, GOODS } from '../../../src/world/castle/dayBook.ts';
 import { DELIVERY } from '../../../src/world/castle/freightRoute.ts';
 import { BAY, startOf, unloading } from '../../../src/world/castle/unload.ts';
 
@@ -117,8 +117,8 @@ test('the watch holds the bar for a late visitor and the cellar inherits the del
   for (let t = 18; t < 42; t += 0.25) supplyRound(hour(start + t), true);
   const delayed = supplyRound(hour(104));
   assert.ok(delayed.time < 83);
-  assert.equal(mealAt(hour(541)).index, 7);
-  assert.equal(mealAt(hour(565)).index, 8);
+  assert.equal(mealAt(hour(COOK + 1)).index, 7);
+  assert.equal(mealAt(hour(COOK + 25)).index, 8);
   assert.ok(Math.abs(supplyRound(hour(660)).time - 660) < 1e-6);
   assert.equal(supplyRound(10.5).time, 0);
 });

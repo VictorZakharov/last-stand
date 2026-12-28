@@ -9,7 +9,7 @@ import { supplyRound } from './bayQueue';
 import { LIFT, SERVE, serviceAt } from './cellarDeliveryService';
 import { tackle } from './cellarDeliveryTackle';
 import type { Seating } from './company';
-import { GOODS } from './dayBook';
+import { GOODS, TRANSFER } from './dayBook';
 import { staffBlock } from './freightTraffic';
 import { board, framed, stud } from './joinery';
 import { add, pole } from './kit';
@@ -40,7 +40,7 @@ function chase(node: Node, mats: CastleMats) {
     board(front, 0.051, 0.63, 0.022, side * 0.412, 0.078, 0.03, mats.iron);
     for (let k = 0; k < 4; k++) stud(front, side * 0.412, 0.157 + k * 0.16, 0.041, 0.013, mats.copper);
   }
-  const shutter = framed(front, 0, 0.716, 0.068);
+  const shutter = framed(front, 0, 0.716, 0.081);
   shutter.name = 'kitchen lift shutter';
   for (let k = 0; k < 5; k++) board(shutter, 1.091, 0.143, 0.032, 0, k * 0.147, 0, mats.planks);
   for (const s of [-1, 1]) board(shutter, 0.044, 0.664, 0.017, s * 0.375, 0.01, 0.025, mats.iron);
@@ -122,7 +122,7 @@ export function* kitchenLift(parent: Node, mats: CastleMats, obstacles: Obstacle
     pantry.step(at.door, LIFT.top, at.receive);
     team.pose(dt, time, job);
     for (const load of GOODS) {
-      team.cargo[load].visible = active && job.load === load && at.t < 13;
+      team.cargo[load].visible = active && job.load === load && at.t < TRANSFER.shut;
     }
     for (const [i, person] of team.crew.entries()) men[i](person.position);
     carried(team.cargo[job.load].position, job.lift > 0.01);

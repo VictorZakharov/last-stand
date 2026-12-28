@@ -34,7 +34,9 @@ export function tackle(node: Node, tray: Node, mats: CastleMats) {
   keepApart(rope);
   const pulls = [-1, 1].map(s => {
     const z = s * 0.31;
-    board(node, 0.158, 0.065, 0.054, 0.478, 0.645, z, mats.iron);
+    // Step down the bracket behind the sheave for the passing shutter lip.
+    board(node, 0.158, 0.029, 0.054, 0.478, 0.645, z, mats.iron);
+    board(node, 0.074, 0.036, 0.054, 0.52, 0.674, z, mats.iron);
     pole(node, V(0.531, 0.702, z - 0.021), V(0.531, 0.702, z + 0.021), 0.03, mats.beams);
     board(tray, 0.035, 0.048, 0.046, 0.218, -0.094, z, mats.iron);
     const line = add(node, cylinder(0.006, 0.006, 1, 6).rotateZ(Math.PI / 2), mats.sack, 0, 0.736, z);

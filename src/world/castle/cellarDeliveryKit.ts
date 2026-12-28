@@ -36,7 +36,8 @@ export function hatch(parent: Node, m: CastleMats, x: number, z: number, high: n
     }
   }
   board(frame, 0.055, high - 0.105, 0.63, 0.435, 0, 0, m.timber);
-  const door = framed(frame, 0.498, high, 0);
+  // The lower lip passes outside the lintel on its way up.
+  const door = framed(frame, 0.51, high, 0);
   door.name = 'stores shutter';
   for (let k = 0; k < 5; k++) board(door, 0.032, 0.13, 0.696, 0, k * 0.132, 0, m.planks);
   for (const side of [-1, 1]) board(door, 0.014, 0.646, 0.038, 0.022, 0, side * 0.254, m.iron);
@@ -73,9 +74,9 @@ export function channel(parent: Node, m: CastleMats, obstacles: Obstacle[]) {
   }
   const sled = framed(parent, from, high, z);
   sled.name = 'larder pallet';
-  for (let k = 0; k < 4; k++) board(sled, 0.96, 0.057, 0.121, 0, -0.057, (k - 1.5) * 0.124, m.planks);
+  for (let k = 0; k < 4; k++) board(sled, 0.9, 0.057, 0.121, 0, -0.057, (k - 1.5) * 0.124, m.planks);
   for (const s of [-1, 1]) {
-    board(sled, 0.024, 0.066, 0.49, s * 0.464, -0.062, 0, m.iron);
+    board(sled, 0.024, 0.066, 0.49, s * 0.434, -0.062, 0, m.iron);
     board(sled, 0.83, 0.012, 0.053, 0, -0.067, s * 0.184, m.cast);
   }
   moving(sled);

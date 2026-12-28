@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  COOK, dayBook, draw, GOODS, ISSUE, RECEIPT, ROUND, roundAt, RUNS, SENT,
+  COOK, dayBook, draw, GOODS, ISSUE, manifest, pantryAt, pickupAt, RECEIPT, ROUND, roundAt, RUNS, SENT, TRANSFER,
 } from '../../../src/world/castle/dayBook.ts';
 
 test('daily schedule includes the final run, closes overnight and reopens at six', () => {
@@ -13,15 +13,19 @@ test('daily schedule includes the final run, closes overnight and reopens at six
 test('account for every measure through weighing, cellar receipt, kitchen issue and cooking', () => {
   for (let i = 0; i < RUNS; i++) for (const goods of GOODS) {
     const { weigh, store } = RECEIPT[goods];
-    for (const t of [0, weigh - 0.01, weigh, store - 0.01, store, ISSUE - 1, ISSUE, COOK - 1, COOK, ROUND - 1]) {
+    const rack = store + TRANSFER.rack, pickup = pickupAt(goods), pantry = pantryAt(goods);
+    const amount = dayBook(i, pantry)[goods].kitchen;
+    assert.ok(amount > 0 && pantry < COOK);
+    for (const t of [0, weigh - 0.01, weigh, store, rack - 0.01, rack, ISSUE, pickup - 0.01, pickup,
+      pantry - 0.01, pantry, COOK - 0.01, COOK, ROUND - 1]) {
       const b = dayBook(i, t)[goods];
       assert.equal(b.sent, (i + 1) * SENT[goods]);
       assert.equal(b.sent + b.opening, b.lost + b.inTransit + b.stored + b.kitchen + b.cooked);
       assert.equal(b.short, 0);
-      assert.equal(b.kitchen > 0, t >= ISSUE && t < COOK);
-      assert.equal(b.lots.some(l => l.round === i && l.amount > 0) && t < store, false);
-      if (t < weigh) assert.equal(b.inTransit, SENT[goods]);
-      if (t >= store) assert.equal(b.inTransit, 0);
+      assert.equal(b.kitchen, t >= pantry && t < COOK ? amount : 0);
+      if (t < rack) assert.ok(!b.lots.some(l => l.round === i));
+      const inbound = t < weigh ? SENT[goods] : t < rack ? manifest(i, goods).received : 0;
+      assert.equal(b.inTransit, t >= pickup && t < pantry ? amount : inbound);
     }
   }
   const closed = dayBook(RUNS, 0);

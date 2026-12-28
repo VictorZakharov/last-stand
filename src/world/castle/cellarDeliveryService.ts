@@ -2,7 +2,7 @@
 // broadside between them. The lighter loads need only the cook's assistant.
 import { carryHeight, porterMark, type Portage } from './porter';
 import { eased, walk } from './cellarDeliveryPath';
-import { GOODS, ISSUE } from './dayBook';
+import { GOODS, ISSUE, TRANSFER } from './dayBook';
 
 /** The west cupboard stands between the open sack and the hearth. */
 export const LIFT = { x: -15.535, z: 3.59, top: 0.826, bottom: 0.208, reach: -14.42 };
@@ -18,8 +18,8 @@ const home = [
 /** Time relative to the fully raised tray. Enough of the previous load
  * has cleared the hatch before the winding gear hoists the next one. */
 export function serviceAt(time: number) {
-  const u = time - ISSUE - 19;
-  const index = Math.floor((u + 3.2) / 20), phase = u - index * 20;
+  const u = time - ISSUE - TRANSFER.raised;
+  const index = Math.floor((u + 3.2) / TRANSFER.spacing), phase = u - index * TRANSFER.spacing;
   const active = index >= 0 && index < GOODS.length && phase < 15.5;
   const t = active ? phase : -4;
   const load = active ? GOODS[index] : 'chest';

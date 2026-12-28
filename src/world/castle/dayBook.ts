@@ -14,7 +14,13 @@ export const SENT: Count = { chest: 20, sack: 24, barrel: 10, basket: 6 };
 const ORDER: Count = { chest: 20, sack: 23, barrel: 10, basket: 5 };
 const RESERVE: Count = { chest: 3, sack: 4, barrel: 2, basket: 4 };
 export const ISSUE = 450;
-export const COOK = 540;
+/** The cellar replays the same carry backwards when issuing a load.
+ * Times are measured from the start of that load's kitchen call. */
+export const TRANSFER = { spacing: 20, trolley: 10.4, rack: 7.73, raised: 19, shut: 13 };
+export const callAt = (goods: Goods) => ISSUE + GOODS.indexOf(goods) * TRANSFER.spacing;
+export const pickupAt = (goods: Goods) => callAt(goods) + TRANSFER.trolley - TRANSFER.rack;
+export const pantryAt = (goods: Goods) => callAt(goods) + TRANSFER.raised + TRANSFER.shut;
+export const COOK = pantryAt('basket') + 1;
 
 export function roundAt(hour: number) {
   const seconds = ((hour + 24 - FIRST) % 24) * 3600;
@@ -22,7 +28,7 @@ export function roundAt(hour: number) {
   return { index, time: seconds % ROUND, open: index < RUNS };
 }
 
-/** A consignment is weighed before loss is booked and stored only once it reaches the cellar. */
+/** The store mark is the arrival of the loaded trolley, before the carry to the rack. */
 export const RECEIPT = {
   chest: { weigh: 83, store: 104 },
   sack: { weigh: 143, store: 164 },
@@ -54,18 +60,20 @@ export function draw(lots: Lot[], wanted: number): number {
 function account(goods: Goods, index: number, time: number) {
   const lots: Lot[] = [{ round: -1, amount: RESERVE[goods] }];
   const { weigh, store } = RECEIPT[goods];
+  const pickup = pickupAt(goods), pantry = pantryAt(goods);
   let sent = 0, lost = 0, inTransit = 0, kitchen = 0, cooked = 0, short = 0;
   for (let n = 0; n <= index && n < RUNS; n++) {
     const t = n === index ? time : ROUND;
     const { received, loss } = manifest(n, goods);
     sent += SENT[goods];
     if (t >= weigh) lost += loss;
-    if (t < store) inTransit += t < weigh ? SENT[goods] : received;
+    if (t < store + TRANSFER.rack) inTransit += t < weigh ? SENT[goods] : received;
     else if (received) lots.push({ round: n, amount: received });
-    if (t < ISSUE) continue;
+    if (t < pickup) continue;
     const issued = draw(lots, ORDER[goods]);
     short += ORDER[goods] - issued;
-    if (t < COOK) kitchen += issued;
+    if (t < pantry) inTransit += issued;
+    else if (t < COOK) kitchen += issued;
     else cooked += issued;
   }
   const stored = lots.reduce((total, lot) => total + lot.amount, 0);

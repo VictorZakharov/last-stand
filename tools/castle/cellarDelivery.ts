@@ -1,17 +1,19 @@
 // Replay each handover on its real rig and compare the cargo to the handholds,
 // the sliding pallets and the stationary racks. Include both directions.
-import { Node, Vec3, World } from '../../src/engine/api/index.ts';
+import { type InstancedMesh, Mat4, Node, Vec3, World } from '../../src/engine/api/index.ts';
 import { preloadHands } from '../../src/entities/models/hands';
 import { G } from '../../src/state';
 import type { Obstacle } from '../../src/types';
 import { larderRun } from '../../src/world/castle/cellarDelivery';
 import { kitchenLift } from '../../src/world/castle/cellarDeliveryLift';
 import { BINS, carryInside, putAway, RAIL } from '../../src/world/castle/cellarDeliveryPath';
-import { dayBook, GOODS, ISSUE } from '../../src/world/castle/dayBook';
+import { LIFT, SERVE } from '../../src/world/castle/cellarDeliveryService';
+import { COOK, dayBook, GOODS, ISSUE, type Goods } from '../../src/world/castle/dayBook';
 import type { Body } from '../../src/world/castle/folk';
 import { castleMats } from '../../src/world/castle/mats';
 import type { Portage, Porters } from '../../src/world/castle/porter';
 import { setRelief } from '../../src/world/ground';
+import { shutterCheck } from './shutters';
 import { transitions } from './transitions';
 
 async function open<T>(build: Generator<void | PromiseLike<unknown>, T, undefined>) {
@@ -153,6 +155,19 @@ function observe(team: Porters, stops: Obstacle[], hz: number, kitchen = false) 
   return { sample, report, reset, stride };
 }
 
+/** Read the actual counter positions. A brass bead on the right of the
+ * 85 mm gap is a spent measure, including when both rows are in use. */
+function tally(station: Node, load: Goods) {
+  const beads = station.getObjectByName('larder tally ' + load) as InstancedMesh;
+  const matrix = new Mat4(), point = new Vec3();
+  let count = 0;
+  for (let i = 0; i < beads.count; i++) {
+    beads.getMatrixAt(i, matrix);
+    if (point.setFromMatrixPosition(matrix).x < -0.16 + i % 16 * 0.021) count++;
+  }
+  return count;
+}
+
 /** Four receipts, a rejected load replaced from reserve, four issues and
  * all four kitchen deliveries. Seek each receipt independently. */
 export async function cellarDeliveryCheck(hz = 30) {
@@ -163,8 +178,11 @@ export async function cellarDeliveryCheck(hz = 30) {
   const stops: Obstacle[] = [];
   const room = await open(larderRun(new Node(), mats, stops));
   const pallet = room.station.getObjectByName('larder pallet')!;
+  const shutter = shutterCheck('cellar', room.station, room.station.getObjectByName('stores shutter')!,
+    pallet, RAIL.from, RAIL.z);
   const cellar = observe(room.team, stops, hz);
   const measured: string[] = [], faults: string[] = [];
+  let counted = 0, wrong = 0;
   const deck = new Vec3();
   const phases = GOODS.map(load => ({ t: putAway(0, load), index: 0 }));
   phases.push({ t: putAway(2, 'basket'), index: 2 });
@@ -172,16 +190,26 @@ export async function cellarDeliveryCheck(hz = 30) {
   // put a bearer in a standing pose during his previous return walk.
   phases.push({ t: ISSUE - 1, index: 0 });
   for (const { t, index } of phases) {
+    const opening = dayBook(index, 0), stocked = dayBook(index, ISSUE), closing = dayBook(index, COOK);
     cellar.reset();
     const until = t === ISSUE - 1 ? 76 : 16;
     for (let i = -5 * hz; i <= until * hz; i++) {
       G.time = t + i / hz;
       const run = room.step(i === -5 * hz ? 0 : 1 / hz, index, G.time);
+      shutter.sample(run && room.team.cargo[run.load]);
       if (!run) {
         cellar.stride();
         continue;
       }
       const rack = BINS[run.load];
+      // Compare with the actual height above the rack on both sides of
+      // touchdown, allowing the exact frame of contact to fall either way.
+      if (run.u > 6 && run.u < 9 && Math.abs(run.u - 7.73) > 0.01) {
+        const up = room.team.cargo[run.load].position.y > RAIL.high + 1e-6;
+        const expected = up ? (run.out ? closing : opening) : stocked;
+        if (tally(room.station, run.load) !== expected[run.load].stored) wrong++;
+        counted++;
+      }
       if (run.u < 4) pallet.getWorldPosition(deck);
       else deck.set(rack.x, RAIL.high, rack.z);
       cellar.sample(carryInside(run), deck);
@@ -191,22 +219,33 @@ export async function cellarDeliveryCheck(hz = 30) {
   if (room.team.cargo.basket.visible) faults.push('refused oil entered the cellar');
   room.step(0, 2, ISSUE);
   const expected = dayBook(2, ISSUE);
-  const stock = room.station.userData.stock as typeof expected;
   for (const load of GOODS) {
-    if (stock[load].stored !== expected[load].stored) faults.push(load + ' count');
+    if (tally(room.station, load) !== expected[load].stored) faults.push(load + ' count');
   }
+  measured.push('Racks ' + counted + ' readings, ' + wrong + ' wrong');
+  if (!counted || wrong) faults.push('Tally changed away from rack');
   cellar.report('Cellar', 60, measured, faults);
+  shutter.report(measured, faults);
   const walls: Obstacle[] = [];
   const upper = await open(kitchenLift(new Node(), mats, walls));
+  upper.step(0, ISSUE + 14);
   const kitchen = observe(upper.team, walls, hz, true);
+  const lift = shutterCheck('lift', upper.lift.shutter.parent!.parent!, upper.lift.shutter,
+    upper.lift.tray, LIFT.x, LIFT.z);
+  const pantry = shutterCheck('pantry', upper.pantry.shutter.parent!.parent!, upper.pantry.shutter,
+    upper.pantry.tray, SERVE.x, LIFT.z, -1);
   for (let i = 15 * hz; i <= 96 * hz; i++) {
     G.time = ISSUE + i / hz;
     const { active, t, job } = upper.step(1 / hz, G.time);
+    lift.sample(upper.team.cargo[job.load]);
+    pantry.sample(upper.team.cargo[job.load]);
     const cupboard = t < 5 ? upper.lift : upper.pantry;
     cupboard.tray.getWorldPosition(deck);
     kitchen.sample(job, deck, active && t < 13);
     if (active && t >= 13 && upper.pantry.shutter.position.y > 0.72) faults.push('open pantry');
   }
   kitchen.report('Kitchen', 24, measured, faults);
+  lift.report(measured, faults);
+  pantry.report(measured, faults);
   return { measured, faults };
 }

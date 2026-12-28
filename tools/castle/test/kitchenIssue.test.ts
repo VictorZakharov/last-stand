@@ -11,6 +11,7 @@ test('the kitchen never uses goods still coming from the cellar', () => {
     const meal = mealAt(hour(COOK));
     assert.equal(meal.index, index);
     const before = dayBook(index, COOK - 1), after = dayBook(index, COOK);
+    assert.equal(meal.crock * after.sack.opening, after.sack.stored);
     for (const [vessel, ingredient] of [
       ['chest', 'roots'], ['sack', 'flour'], ['barrel', 'meat'], ['basket', 'oil'],
     ] as const) assert.equal(meal[ingredient], after[vessel].cooked - before[vessel].cooked);
@@ -24,7 +25,7 @@ test('a torn sack and rejected oil come out of reserve, including on a repeat vi
   assert.equal(mealAt(hour + 1).reserveOil, 5);
   assert.equal(mealAt(hour + 0.5).reserveOil, 0);
   assert.equal(mealAt(hour + 0.5).reserveFlour, 0);
-  assert.equal(mealAt(hour + 0.5).crock, 1);
+  assert.deepEqual([0, 1, 2, 3].map(i => mealAt(hour + i * 0.5).crock), [0.25, 0.5, 0.75, 1]);
   assert.equal(mealAt(hour + 1).oil, 5);
   for (const h of [18, 0, 5, 6]) assert.equal(mealAt(h).index, RUNS - 1);
 });

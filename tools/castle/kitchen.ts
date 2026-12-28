@@ -48,7 +48,7 @@ export async function kitchen(hz: number) {
   let portions = 0, samples = 0, apart = 0, clearance = Infinity, outer = 0;
   let rim = Infinity, parked = 0, rest = 0, held = 0, error = 0, shaft = Infinity, when = '';
   const measured: string[] = [], faults: string[] = [];
-  let top = 0, low = Infinity, carry = 0, marked = 0, dry = 0, full = 0, reserve = 0;
+  let top = 0, low = Infinity, carry = 0, marked = 0, dry = 0, refilled = 0, reserve = 0;
   for (let frame = 0; frame <= hz * 96; frame++) {
     G.time = frame / hz;
     // Batch eight has both a torn sack and rejected oil. Batch nine is sound.
@@ -115,7 +115,7 @@ export async function kitchen(hz: number) {
       }
     }
     if (frame === hz * 40) reserve = crock.scale.y;
-    if (frame === hz * 54) full = crock.scale.y;
+    if (frame === hz * 54) refilled = crock.scale.y;
     top = Math.max(top, sieve.scale.y);
     low = Math.min(low, sieve.scale.y);
     if (pinch.visible && baker.userData.phase > 0.28 && baker.userData.phase < 0.46) carry++;
@@ -127,7 +127,7 @@ export async function kitchen(hz: number) {
   passage.report(measured, faults);
   const drop = (top - low) * 0.082;
   measured.push(`Flour carried ${carry}, cuff ${marked}, early ${dry}, sieve fell ${drop.toFixed(4)} m`);
-  measured.push(`Flour in crock ${reserve.toFixed(3)}, full ${full.toFixed(3)}`);
+  measured.push(`Flour in crock ${reserve.toFixed(3)}, after one delivery ${refilled.toFixed(3)}`);
   measured.push(`Call ${calling}, peak ${speed.toFixed(3)} m/s, wrist height ${mouth.toFixed(3)}, `
     + `palm inward ${inward.toFixed(3)}, beside face ${beside.toFixed(3)}`);
   if (!calling || speed > 2.25 || facing < 0.95 || mouth < 1.49 || inward < 0.75 || beside < 0.075) {
@@ -141,6 +141,7 @@ export async function kitchen(hz: number) {
   if (portions || !samples || apart > 0.002 || clearance < 0 || outer > 0.267) {
     faults.push('Stew missing or ladle collision');
   }
-  if (!carry || !marked || dry || drop < 0.005 || reserve >= full) faults.push('Missing the flour');
+  if (!carry || !marked || dry || drop < 0.005) faults.push('Missing the flour');
+  if (Math.abs(reserve - 0.08) > 0.001 || Math.abs(refilled - 0.16) > 0.001) faults.push('Flour reserve');
   return { measured, faults };
 }
