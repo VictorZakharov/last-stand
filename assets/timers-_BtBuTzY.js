@@ -1,0 +1,1 @@
+var e=[];function t(t,n){e.push({t,fn:n})}function n(t){let n=[];for(let r=e.length-1;r>=0;r--){let i=e[r];i.t-=t,i.t<=0&&(e.splice(r,1),n.push(i))}for(let e of n)e.fn()}function r(){e.length=0}export{t as n,n as r,r as t};

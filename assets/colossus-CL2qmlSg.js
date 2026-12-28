@@ -1,1 +1,0 @@
-import{H as e,y as t}from"./pose-IGEUin27.js";import{rt as n}from"./play-D-ZiQk3s.js";var r=t(`colossus`);e({colossus:()=>n(`colossus`)});export{r as ready};
