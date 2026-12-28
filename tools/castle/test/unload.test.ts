@@ -105,6 +105,38 @@ test('waiting for the exit cannot suspend grain in midair', () => {
   }
 });
 
+test('the pan stays in hand until the last grain lands and the gate stays up for the second man', () => {
+  const start = startOf('sack');
+  for (const hz of [24, 30, 60]) {
+    const queue = new BayQueue();
+    let prev = unloading(8, start + 21), moving = 0, held = 0;
+    for (let frame = 0; frame <= 21 * hz; frame++) {
+      const u = 21 + frame / hz;
+      const now = unloading(8, queue.sample(start + u, u > 28 && u < 34));
+      if (now.panX !== prev.panX) {
+        assert.equal(now.catchGrip, 1);
+        assert.equal(now.action.lift, 0);
+        assert.ok(now.panX < prev.panX && (prev.panX - now.panX) * hz < 0.16);
+        moving++;
+      }
+      if (now.damage) {
+        assert.equal(now.panX, 0);
+        assert.equal(now.catchGrip, 1);
+      }
+      if (u > 31 && u < 34) {
+        assert.equal(now.u, prev.u);
+        assert.equal(now.catchGrip, 0);
+        assert.equal(now.caught, 1);
+        held++;
+      }
+      if (now.u < 35.15) assert.equal(now.gate, 1);
+      prev = now;
+    }
+    assert.equal(prev.gate, 0);
+    assert.ok(moving >= hz - 1 && held > 2 * hz);
+  }
+});
+
 test('the watch brakes the bar if a visitor steps under it after closing begins', () => {
   for (const [index, mark] of [[8, 39], [9, 31.3]]) for (const hz of [24, 30, 60]) {
     const queue = new BayQueue();

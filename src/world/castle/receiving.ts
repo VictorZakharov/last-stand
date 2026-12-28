@@ -9,6 +9,7 @@ import { folkSteps, type Doing } from './folk';
 import { board, framed, stud } from './joinery';
 import { drum, pole } from './kit';
 import type { CastleMats } from './mats';
+import { HANDLE_RADIUS } from './porterCargo';
 import { porterGrip, type Contact } from './porterGrip';
 import { BAY, easeIn, type unloading } from './unload';
 import { vessel } from './wares';
@@ -159,6 +160,12 @@ export function receiving(parent: Node, mats: CastleMats) {
   // The cellar sends up a shallow metal bowl with the empty grain tray.
   vessel(catches, [[0, 0], [0.064, 0], [0.091, 0.073], [0.087, 0.078], [0.057, 0.014], [0, 0.014]],
     0, 0, 0, mats.pewter, 16);
+  // A short cranked handle lets the palm clear the pan and sack.
+  // Keep the return on the far end so it cannot bisect the fist.
+  pole(catches, V(0.083, 0.058, 0), V(0.34, 0.058, -0.09), 0.011, mats.iron);
+  pole(catches, V(0.34, 0.058, -0.09), V(0.34, 0.285, -0.09), 0.011, mats.iron);
+  const handle = pole(catches, V(0.34, 0.285, -0.098), V(0.34, 0.285, 0.098), HANDLE_RADIUS, mats.beams);
+  handle.name = 'spill handle';
   const grain = drum(catches, 0.073, 0.054, 0.046, 0, 0.014, 0, mats.crumb);
   grain.name = 'caught grain';
   platform.position.y = BAY.floor;
@@ -167,7 +174,9 @@ export function receiving(parent: Node, mats: CastleMats) {
   const move = (job: Unloading) => {
     const { u, scale, rejected, down, up, action, caught } = job;
     const stroke = rejected ? 0 : down - up;
-    const cover = rejected ? 0 : easeIn(u, 31.5, 33.5) * easeIn(u, 60, 58);
+    // On grain runs the other man passes the side panel as he steps out.
+    const cover = rejected ? 0 : (action.load === 'sack' ? easeIn(u, 32.82, 33.99) : easeIn(u, 31.5, 33.5))
+      * easeIn(u, 60, 58);
     shutter.position.y = -1.28 + 1.28 * cover;
     platform.position.y = BAY.floor - 0.012 * scale - 2.88 * stroke;
     platform.visible = platform.position.y > -0.26;
@@ -177,9 +186,10 @@ export function receiving(parent: Node, mats: CastleMats) {
     }
     winch.rotation.x = stroke * 2.88 / 0.123;
     catches.visible = action.load === 'chest' && u >= 47 || action.load === 'sack' && u < 47;
+    catches.position.x = job.panX;
     grain.visible = caught > 0;
     grain.scale.y = caught;
     grain.position.y = 0.014 + 0.023 * caught;
   };
-  return { base, move, platform, shutter };
+  return { base, move, platform, shutter, handle };
 }

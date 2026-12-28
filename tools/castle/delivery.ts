@@ -50,6 +50,8 @@ export async function deliveryCheck(hz: number) {
   const drop = new Mat4();
   let spills = 0, spilled = 0, changed = 0, error = 0;
   let fullWeight = 0;
+  let clamped = 0, motion = 0, missed = 0, panGap = 0, panWrist = 0, panElbow = 0, slipped = false;
+  let panel = Infinity, where = '';
   const p = new Vec3(), grips: Contact[] = [];
   let drift = 0, twist = 0, hand = 0, count = 0, seated = 0, deck = 0, fastest = 0;
   let canary = false, when = '', lost = 0, reason = '';
@@ -66,6 +68,7 @@ export async function deliveryCheck(hz: number) {
         const u = i / hz, t = start + u;
         G.time = t;
         const before = dish.visible;
+        const priorX = dish.position.x;
         step(dt, index, t);
         if (u > 10 && u < 43) gateRoom.sample(t);
         if (index === 8 && before !== dish.visible) {
@@ -88,7 +91,36 @@ export async function deliveryCheck(hz: number) {
           }
         }
         if (cracked.visible !== (index === 8) || cracked.visible === intact.visible) lost++;
-        const { action, rejected, phase, down, gate } = unloading(index, t);
+        const { action, rejected, phase, down, gate, catchGrip } = unloading(index, t);
+        if (load === 'sack' && u > 21 && u < 36) {
+          const moved = Math.abs(dish.position.x - priorX);
+          motion += moved;
+          if (moved || stream.visible || catchGrip === 1) {
+            const contact = bearers.contacts().at(-1);
+            if (catchGrip !== 1 || !contact || contact.curl <= 0.55 || contact.across > 0.01) missed++;
+            else {
+              clamped++;
+              panGap = Math.max(panGap, Math.hypot(contact.off, contact.along));
+              panWrist = Math.max(panWrist, contact.wrist * 180 / Math.PI);
+              panElbow = Math.max(panElbow, contact.bend * 180 / Math.PI);
+              if (!slipped && moved) {
+                hoist.handle.position.y += 0.09;
+                const check = bearers.contacts().at(-1)!;
+                slipped = Math.hypot(check.off, check.along) > 0.075;
+                hoist.handle.position.y -= 0.09;
+              }
+            }
+          }
+          for (const probe of people[1]) {
+            hoist.shutter.worldToLocal(probe.joint.localToWorld(p.copy(probe.local)));
+            const gap = Math.hypot(Math.max(0, Math.abs(p.x - 0.56) - 0.028),
+              Math.max(0, Math.abs(p.z - 0.034) - 0.525), Math.max(0, -p.y, p.y - 1.55)) - probe.radius;
+            if (gap < panel) {
+              panel = gap;
+              where = probe.name + '@' + t.toFixed(3);
+            }
+          }
+        }
         if (action.z < BAY.bar) for (const probes of people) {
           for (const { joint, local, pos, radius, name } of probes) {
             joint.localToWorld(pos.copy(local));
@@ -160,8 +192,11 @@ export async function deliveryCheck(hz: number) {
         }
         if (action.lift > 0 && i % 4 === 0) {
           const contacts = bearers.contacts();
-          if (contacts.length !== (load === 'chest' ? 4 : 2)) lost++;
-          for (const c of contacts) if (Math.hypot(c.off, c.along) > 0.004) lost++;
+          // The second man can already be reaching for the pan as the
+          // first man lowers his sack. Only the first two hands carry it.
+          const required = load === 'chest' ? 4 : 2;
+          if (contacts.length !== required + Number(catchGrip > 0)) lost++;
+          for (const c of contacts.slice(0, required)) if (Math.hypot(c.off, c.along) > 0.004) lost++;
         }
       }
     }
@@ -175,6 +210,12 @@ export async function deliveryCheck(hz: number) {
   measured.push(`Spill bowl ${spills} landings, ${spilled} missed, surface gap ${error.toFixed(5)} m`);
   if (spills < hz * 3 || spilled || changed !== 2 || error > 0.0011) faults.push('Grain missed the catch bowl');
   if (fullWeight < 2.6 * hz) faults.push('Grain in the bowl left the scale reading');
+  measured.push(`Pan ${clamped} held, missed ${missed}, travel ${motion.toFixed(4)}, gap ${panGap.toFixed(5)} m, `
+    + `wrist ${panWrist.toFixed(1)}°, elbow ${panElbow.toFixed(1)}°, canary ${slipped}`);
+  measured.push(`Pan worker to shutter ${panel.toFixed(4)} m ${where}`);
+  if (!(panel > 0 && Number.isFinite(panel))) faults.push('Pan worker through shutter');
+  if (!slipped || missed || clamped < 5 * hz || Math.abs(motion - 0.105) > 1e-4 ||
+      !(panGap < 0.003 && panWrist < 45 && panElbow < 142)) faults.push('Pan moved outside the grip');
   measured.push(`Bearing ${seated} samples, platform ${drift.toFixed(5)}, deck ${deck.toFixed(5)} m`);
   measured.push(`Clerk ${count} contacts, gap ${hand.toFixed(5)} m ${when}, canary ${canary}`);
   measured.push(`Vessels ${fastest.toFixed(3)} m/s ${reason}, turn ${twist.toFixed(2)} rad/s, lost ${lost}`);

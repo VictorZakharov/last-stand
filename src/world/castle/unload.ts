@@ -67,8 +67,10 @@ export function carryAt(load: Goods, u: number) {
   return { load, x, z, yaw, lift, grip, blocked: u >= 17.15 && u < 18.45, walk: 0, floor: COURT, roll: deck.roll };
 }
 
-/** The guard holds the bar longer to let the rejected load pass twice. */
-export function closingAt(rejected: boolean) {
+/** Allow for the second man coming back from the catch pan, or for a
+ * rejected shipment making a second, loaded pass. */
+export function closingAt(rejected: boolean, load: Goods) {
+  if (load === 'sack') return { start: 35.4, end: 36.8 };
   return rejected ? { start: 39, end: 41 } : { start: 31.3, end: 32.7 };
 }
 
@@ -88,7 +90,7 @@ export function unloading(index: number, t: number) {
       - EAST * (easeIn(phase, 8.43, 7.08) + easeIn(phase, 5.46, 4.26));
     action.blocked = false;
   }
-  const { start: lower, end: seated } = closingAt(rejected);
+  const { start: lower, end: seated } = closingAt(rejected, load);
   const gate = Math.min(easeIn(u, 16.85, 18.25), easeIn(u, seated, lower));
   const crank = easeIn(u, 13.8, 16.69) * easeIn(u, seated + 3.1, seated + 0.14);
   const down = rejected ? 0 : easeIn(u, 34, 47);
@@ -102,7 +104,11 @@ export function unloading(index: number, t: number) {
   const damage = split ? easeIn(spillAge, 0, 0.51) * easeIn(spillAge, 3.53, 2.98) : 0;
   // The first grains fall about a tenth of a metre before the pile rises.
   const caught = split ? easeIn(spillAge, 0.145, 3.55) : 0;
+  // Check the stitching on every sack. The second man sets the catch pan
+  // before the inspection and holds it still until the last grains settle.
+  const catchGrip = load === 'sack' ? easeIn(u, 23.09, 24.32) * easeIn(u, 30.5, 29.38) : 0;
+  const panX = 0.105 * (load === 'sack' ? easeIn(u, 25.4, 24.4) : 1);
   const brokenSeal = manifest(index, 'basket').rejected;
   return { action, u, phase, gate, crank, surface, rejected, returning, split, damage, scale, down, up, brokenSeal,
-    caught, spillAge };
+    caught, spillAge, catchGrip, panX };
 }

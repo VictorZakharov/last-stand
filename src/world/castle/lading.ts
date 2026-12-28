@@ -3,7 +3,7 @@
 import { COURT } from '../../data/castlePlan';
 import { GOODS, type Goods } from './dayBook';
 import { carryHeight, porterMark, type Portage, type PorterMark } from './porter';
-import { carryAt, easeIn, unloading } from './unload';
+import { BAY, carryAt, easeIn, unloading } from './unload';
 
 type Mark = Pick<PorterMark, 'x' | 'z' | 'yaw'>;
 const south = 0, east = Math.PI / 2, north = Math.PI, west = -east;
@@ -51,11 +51,23 @@ function returning(t: number, i: number, spot: Mark, load: Goods): Mark {
   return approach(GOODS[GOODS.indexOf(load) + 1], t - 60, i);
 }
 
+/** Come through on the open side of the bar. Turn to face the pan before
+ * taking its grip, then follow the bearer out when the weighing is done. */
+function attendPan(u: number): Mark {
+  const gate = { x: BAY.x + 0.815, z: -30.23, yaw: north };
+  const pan = { x: BAY.x + 0.855, z: BAY.z - 0.04, yaw: west };
+  return follow(u, reserve, [16.7, 18.35, gate],
+    [18.45, 22.1, { ...pan, yaw: north }], [22.1, 23.05, pan],
+    [30.6, 31.6, { ...pan, yaw: south }], [31.6, 35.14, { ...gate, yaw: south }],
+    [35.14, 36.85, reserve]);
+}
+
 function marks(job: ReturnType<typeof unloading>, i: number): PorterMark {
   const { action: a, u, rejected, phase } = job;
   const at = porterMark(a.load, a.x, a.z, a.yaw, i);
   let mark = at;
-  if (a.load !== 'chest' && i) mark = reserve;
+  if (a.load === 'sack' && i) mark = attendPan(u);
+  else if (a.load !== 'chest' && i) mark = reserve;
   else if (u < 0) mark = approach(a.load, u, i);
   else if (rejected && phase < 0) {
     const back = { ...at, z: rest[0].z };

@@ -38,6 +38,8 @@ export interface Portage {
   blocked: boolean;
   floor?: number;
   crew?: readonly PorterMark[];
+  /** The second bearer steers the catch pan on the scale. */
+  catcher?: { handle: Node; grip: number };
   /** Lift hands before extending over the tyres at the cart. */
   overWheel?: boolean;
   /** Slope of the loading rails, about the local transverse axis (radians). */
@@ -80,7 +82,8 @@ function bearer(body: Body, index: number) {
   let waiting = 0;
   function pose(dt: number, t: number, job: Portage | null, goods: Freight | null): void {
     const mark = job?.crew?.[index];
-    const grips = goods?.handles[index];
+    const pan = index === 1 ? job?.catcher : undefined;
+    const grips = pan ? { L: pan.handle } : goods?.handles[index];
     if (!job || (!mark && !grips)) {
       root.visible = false;
       placed = false;
@@ -88,8 +91,8 @@ function bearer(body: Body, index: number) {
     }
     const { x, z, yaw } = mark ?? porterMark(job.load, job.x, job.z, job.yaw, index);
     const floor = mark?.floor ?? job.floor ?? 0;
-    const grip = grips ? clamp(job.grip, 0, 1) : 0;
-    const lift = clamp(job.lift, 0, 1);
+    const grip = grips ? clamp(pan?.grip ?? job.grip, 0, 1) : 0;
+    const lift = pan ? 0 : clamp(job.lift, 0, 1);
     const bending = smooth(clamp(grip / 0.68, 0, 1)) * (1 - lift);
     const burden = lift * grip;
     // The outer carrier travels farther round a turn. Feed the velocity of
@@ -111,7 +114,7 @@ function bearer(body: Body, index: number) {
     root.rotation.y = yaw;
     placed = true;
     const sideways = clamp((goal.x * Math.cos(yaw) - goal.z * Math.sin(yaw)) * 1.6, -1, 1);
-    doing.lean = 0.29 * bending + 0.038 * burden;
+    doing.lean = (pan ? 0.24 : 0.29) * bending + 0.038 * burden;
     doing.turn = sideways * 0.067 * burden;
     doing.glance = sideways * 0.72 * burden;
     doing.roll = 0.009 * Math.sin(t * 2.1 + index) * burden;
@@ -126,7 +129,8 @@ function bearer(body: Body, index: number) {
       doing.glance += (Math.floor(watch + index) % 2 ? -0.31 : 0.26) * attention;
       doing.nod += 0.058 * attention;
     }
-    if (grip && !lift) doing.look = eyes.set(job.x, job.y + 0.32, job.z);
+    if (grip && pan) doing.look = eyes.set(job.x, job.y + 0.105, job.z - 0.14);
+    else if (grip && !lift) doing.look = eyes.set(job.x, job.y + 0.32, job.z);
     else if (grip && job.blocked) doing.look = eyes.set(job.x, floor + 1.48, job.z);
     else doing.look = null;
     body.pose(dt, t, doing);

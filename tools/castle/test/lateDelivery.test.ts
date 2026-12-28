@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { BayQueue, supplyRound } from '../../../src/world/castle/bayQueue.ts';
+import { COOK, FIRST, ROUND, roundAt, RUNS } from '../../../src/world/castle/dayBook.ts';
+import { mealAt } from '../../../src/world/castle/kitchenIssue.ts';
+import { closingAt, startOf, unloading } from '../../../src/world/castle/unload.ts';
+
+const hour = (index: number, time: number) => FIRST + (index * ROUND + time) / 3600;
+const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, a + ' vs ' + b);
+const stop = startOf('chest') + 18.4;
+
+test('a skipped frame cannot push the chest or descending bar through a waiting visitor', () => {
+  for (const t of [stop, startOf('chest') + closingAt(false, 'chest').start + 0.35]) {
+    const line = new BayQueue();
+    const before = unloading(0, line.sample(t, true));
+    const after = unloading(0, line.sample(t + 2.1, true));
+    assert.equal(after.u, before.u);
+    assert.equal(after.gate, before.gate);
+    near(line.sample(t + 2.2, false), t + 0.1);
+    near(line.sample(60, false), 60);
+    near(line.sample(80, true), 80);
+  }
+});
+
+test('the train brakes at the crossing and cannot jump through the carrier on a long frame', () => {
+  for (const second of [30, 345]) {
+    const at = (offset: number) => hour(8, second + offset);
+    supplyRound(FIRST);
+    const steps: number[][] = [];
+    const brake = (shown: number, dt: number) => {
+      steps.push([shown, dt]);
+      return 0.5;
+    };
+    near(supplyRound(at(0), false, brake).time, second);
+    near(supplyRound(at(0.2), false, brake).time, second + 0.1);
+    near(supplyRound(at(2.2), false, brake).time, second + 0.1);
+    near(supplyRound(at(2.2)).time, second + 0.1);
+    near(supplyRound(at(2.4), false, () => 1).time, second + 0.3);
+    assert.equal(steps.length, 2);
+    near(steps[1][0], second + 0.1);
+    near(steps[1][1], 2);
+  }
+});
+
+// Enter before the bearers arrive. They stop between frames, before the game
+// spends several minutes at the gate. Change rooms just after walking away.
+function obstruct(index: number, until: number) {
+  const at = (seconds: number) => hour(index, seconds);
+  supplyRound(FIRST);
+  supplyRound(at(75), true);
+  near(supplyRound(at(75.5), true).time, stop);
+  const still = supplyRound(at(until), true);
+  assert.equal(still.index, index);
+  near(still.time, stop);
+  near(supplyRound(at(until + 0.25), false).time, stop + 0.25);
+  return (phase: number) => at(until + phase - stop);
+}
+
+test('a late kitchen lift crosses the half hour, then the next team starts at the shed', () => {
+  const at = obstruct(8, 1337);
+  const before = supplyRound(hour(8, ROUND - 0.05));
+  const after = supplyRound(hour(9, 0.05));
+  assert.equal(before.index, 8);
+  assert.equal(after.index, 8);
+  near(after.time - before.time, 0.1);
+  assert.equal(mealAt(at(COOK - 0.1)).index, 7);
+  assert.equal(mealAt(at(COOK + 0.1)).index, 8);
+  const next = supplyRound(at(COOK + 3), false);
+  assert.equal(next.index, 9);
+  assert.ok(next.time >= 0 && next.time <= 3);
+  near(supplyRound(at(COOK + 4)).time, next.time + 1);
+  assert.deepEqual(supplyRound(11), roundAt(11));
+});
+
+test('a persistent obstruction cannot erase intervening consignments', () => {
+  const at = obstruct(8, ROUND * 2);
+  assert.equal(supplyRound(at(COOK - 1)).index, 8);
+  assert.equal(supplyRound(at(COOK + 5)).index, 9);
+  assert.equal(supplyRound(at(2 * COOK + 10)).index, 10);
+  assert.deepEqual(supplyRound(10.5), roundAt(10.5));
+});
+
+test('the last basket can land after the yard closes without starting a night shift', () => {
+  const at = obstruct(RUNS - 1, 1337);
+  const last = supplyRound(18);
+  assert.equal(last.index, RUNS - 1);
+  assert.equal(last.open, true);
+  assert.equal(mealAt(at(COOK - 0.1)).index, RUNS - 2);
+  assert.equal(mealAt(at(COOK + 0.1)).index, RUNS - 1);
+  assert.equal(supplyRound(at(COOK + 4)).open, false);
+  assert.deepEqual(supplyRound(FIRST), roundAt(FIRST));
+});

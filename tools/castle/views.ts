@@ -89,6 +89,7 @@ export const VIEWS: Record<string, View> = {
   birdhigh: { from: [2, 118, -14], to: [2, 0, -15], fov: 48 },
   brush: at(within(PLACES.stable, 1.4, STABLE_DEEP + 2.5), [-0.81, 1.47, 1.54], 1.24, 42),
   butterflies: near(byFountain(5.6, 5.8), [-2.3, COURT + 1.0, -2.1], COURT + 0.75, 52),
+  catchtray: { from: [-20.30, 2.81, -33.45], to: [-19.48, 2.24, -33.08], fov: 74 },
   chestnut: at(within(PLACES.stable, 1.4, STABLE_DEEP + 0.36), [1.37, 1.77, 0.37], 1.54, 39),
   chestnutbelt: at(within(PLACES.stable, 1.4, STABLE_DEEP + 0.44), [1.62, 1.41, -0.31], 1.3, 43),
   court: seen([12, -5], [-14, -13], 2.6, 2.6, 66),

@@ -1,12 +1,20 @@
 // Right of way at the portcullis. Accumulate only the time a visitor
 // actually blocks a passage. Recover it while the crew waits for its next
 // job, never by accelerating the carried load or jumping to the new mark.
-import { COOK, manifest, roundAt } from './dayBook.ts';
+import { COOK, manifest, ROUND, roundAt, RUNS } from './dayBook.ts';
 import { closingAt, startOf, loadAt } from './unload.ts';
+
+type Brake = (shown: number, dt: number) => number;
 
 export class BayQueue {
   private last = -1;
   private shown = -1;
+  private occupied = false;
+
+  /** Unrecovered time to add to the last kitchen handover. */
+  get delay(): number {
+    return this.last - this.shown;
+  }
 
   /** Other rooms can read a delayed round without stepping the crew. */
   projected(now: number): number {
@@ -15,12 +23,21 @@ export class BayQueue {
     return result > COOK + 60 ? now : result;
   }
 
-  sample(now: number, blocked: boolean, rejected = false): number {
-    const dt = now - this.last;
+  sample(now: number, blocked: boolean, rejected = false, brake?: Brake): number {
+    const elapsed = now - this.last;
     const projected = this.projected(now);
+    const held = this.occupied && blocked;
+    this.occupied = blocked;
     this.last = now;
-    // A new visit or an explicit time jump (including studio replay).
-    if (this.shown < 0 || dt < 0 || dt > 0.75) return this.shown = projected;
+    // Seek on arrival. If the person never left, a long frame must still
+    // stop at the first occupied crossing, even halfway through lowering.
+    if (this.shown < 0 || elapsed < 0) return this.shown = projected;
+    const rate = brake && elapsed > 0 ? brake(this.shown, elapsed) : 1;
+    if (elapsed > 0.75) {
+      if (rate < 1) return this.shown;
+      if (!held) return this.shown = projected;
+    }
+    const dt = elapsed * rate;
     const load = loadAt(this.shown);
     const start = startOf(load);
     const phase = this.shown - start;
@@ -28,11 +45,12 @@ export class BayQueue {
     // the load as well, including just before the watch lowers the bar.
     if (blocked) {
       const back = load === 'basket' && rejected;
-      const lower = closingAt(back);
+      const lower = closingAt(back, load);
       // A visitor can still walk under the far end after the first few
       // degrees of travel. Brake at this exact angle, with the crank held.
       if (phase >= lower.start && phase < lower.end) return this.shown;
-      for (const mark of [18.4, back ? 30 : 25.5, lower.start]) {
+      const stops = load === 'sack' ? [18.4, 25.5, 30.55, lower.start] : [18.4, back ? 30 : 25.5, lower.start];
+      for (const mark of stops) {
         const wait = start + mark;
         if (this.shown <= wait && this.shown + dt >= wait) return this.shown = wait;
       }
@@ -47,16 +65,41 @@ export class BayQueue {
   }
 }
 
-/** Keep the delay for this visit when stepping into the cellar or kitchen.
- * Only the yard decides whether the visitor is actually under the bar. */
-let queue = new BayQueue(), round = -1;
-export function supplyRound(hour: number, blocked?: boolean) {
+// The last two seconds let the pantry crew clear the cupboard. Late teams
+// can use the idle part of a half hour, never the previous team's carry.
+const CLEAR = COOK + 2;
+let active: { index: number; start: number; queue: BayQueue } | undefined;
+let previous = -1;
+
+/** Only the yard samples occupancy. Other rooms project the same delivery
+ * forward, even if the half hour (or the closing bell) passed at the gate. */
+export function supplyRound(hour: number, blocked?: boolean, brake?: Brake) {
   const at = roundAt(hour);
-  if (round !== at.index) {
-    round = at.index;
-    queue = new BayQueue();
+  const now = at.index * ROUND + at.time;
+  // A backward seek or the start of another supply day.
+  if (now < previous) active = undefined;
+  previous = now;
+  if (!active && (!at.open || blocked === undefined)) return at;
+  let index = active?.index ?? at.index;
+  let start = active?.start ?? index * ROUND;
+  let queue = active?.queue;
+  while (index < RUNS) {
+    const elapsed = now - start;
+    const clear = start + (queue?.delay ?? 0) + CLEAR;
+    let time = elapsed;
+    if (blocked === undefined) time = queue?.projected(elapsed) ?? elapsed;
+    else {
+      queue ??= new BayQueue();
+      time = queue.sample(elapsed, blocked, manifest(index, 'basket').rejected, brake);
+    }
+    if (index === at.index || time < CLEAR) {
+      if (queue && blocked !== undefined && active?.queue !== queue) active = { index, start, queue };
+      return { index, time, open: true };
+    }
+    index++;
+    start = Math.max(index * ROUND, clear);
+    queue = undefined;
   }
-  if (at.open) at.time = blocked === undefined ? queue.projected(at.time)
-    : queue.sample(at.time, blocked, manifest(at.index, 'basket').rejected);
+  if (blocked !== undefined) active = undefined;
   return at;
 }

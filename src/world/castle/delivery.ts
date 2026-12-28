@@ -69,6 +69,7 @@ export function* provisioners({ group, mats, obstacles }: Pick<Built, 'group' | 
     clerk.update(dt, clock, index, job);
     const onCart = rejected && u > 55.35;
     const delivery = lading(job);
+    if (job.catchGrip) delivery.catcher = { handle: hoist.handle, grip: job.catchGrip };
     bearers.pose(dt, clock, delivery);
     for (const [i, block] of crew.entries()) block(bearers.crew[i].position);
     carried(a, visible && a.lift > 0);
