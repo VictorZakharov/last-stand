@@ -9,6 +9,9 @@ import { paintNothing } from './unpainted.mjs';
 const STEP = 1 / 60;
 /** how long he stands before he's asked, is left sat, and may take over the walk, a way down or a way up (s) */
 const STANDS = 3, SITS = 1.2, MOST = 14;
+/** how much longer he stands for each further moment of his idle he sits from (`--moments`, s): no share of his idle's
+ *  own beats, so each finds him elsewhere in them */
+const MOMENTS_APART = 0.37;
 /** how deep what he carries may go into him, the seat, a bed's soft bedding and the floor (cm) */
 const INTO = { body: 6, belt: 2, seat: 5, bedding: 7, floor: 3 };
 /** how far a hand or a piece's grip may go in a frame, and an elbow (cm: a blow of his goes 30), and a piece turn
@@ -45,7 +48,9 @@ const IN_HAND = 0.3;
  *  passed through the first way as it settled into the second) */
 const BACK = { off: 1, turned: 22, leftTurned: 32 };
 
-const { classId, only, seats: kinds, deal: [mine, among], canary, plan, tries } = JSON.parse(process.argv[2]);
+const {
+  classId, only, seats: kinds, deal: [mine, among], canary, plan, tries, moments = 1, most: asksMost,
+} = JSON.parse(process.argv[2]);
 const host = await gameHost({ width: 1280, height: 720 });
 const { load } = host;
 await paintNothing(load);
@@ -117,12 +122,17 @@ const degrees = (radians) => radians * 180 / Math.PI;
 class Worst {
   found = {};
   said = [];
+  /** each reading `--most` names at its most, whether or not it's over its limit */
+  highest = {};
   /** A fault said whole, read elsewhere. */
   say(fault) {
     this.said.push(fault);
   }
 
   see(what, by, limit, at) {
+    if (asksMost?.some((words) => what.includes(words)) && !(by <= this.highest[what]?.by)) {
+      this.highest[what] = { by, at, limit };
+    }
     if (by <= limit) return;
     const had = this.found[what];
     if (!had) this.found[what] = { by, at, frames: 1 };
@@ -131,9 +141,16 @@ class Worst {
       if (by > had.by) Object.assign(had, { by, at });
     }
   }
+  /** What `--most` asks for, a line. */
+  highestLine() {
+    const each = Object.entries(this.highest).map(([what, { by, at, limit }]) => (
+      `${what} ${by.toFixed(1)} of ${limit} at ${at}`));
+    return each.length ? `at most: ${each.join(', ')}` : '';
+  }
+
   lines(unit = 'cm') {
     return [...this.said, ...Object.entries(this.found).map(([what, { by, at, frames }]) => (
-      `${what} ${by.toFixed(0)}${what.endsWith('turned') ? '°' : ` ${unit}`} at ${at} (${frames} frames)`))];
+      `${what} ${by.toFixed(1)}${what.endsWith('turned') ? '°' : ` ${unit}`} at ${at} (${frames} frames)`))];
   }
 }
 
@@ -216,8 +233,8 @@ class ComesBack {
   }
 }
 
-/** He sits on a seat of `kind` with `holding`, and up again. */
-async function play(holding, kind, words = '') {
+/** He sits on a seat of `kind` with `holding` once he has stood `stands` s, and up again. */
+async function play(holding, kind, words = '', stands = STANDS) {
   const seat = await stageSeat(load, kind);
   const into = kind === 'bed' ? INTO.bedding : INTO.seat;
   const hides = !!SEAT_KINDS[kind].highBacked;
@@ -245,7 +262,7 @@ async function play(holding, kind, words = '') {
   model.root.traverse((node) => { if (node.userData.wornOnStrap) strapped.push({ name: node.name, node }); });
   // (he turns what he holds in his fist as he idles: each moment of it, once he's settled)
   const stood = pieces.map(() => []);
-  for (let t = 0; t < STANDS; t += STEP) {
+  for (let t = 0; t < stands; t += STEP) {
     frame();
     if (t > STANDS / 2) pieces.forEach(({ node, hand }, k) => stood[k].push(inHand(node, hand)));
   }
@@ -384,7 +401,8 @@ async function play(holding, kind, words = '') {
   // (drawn by the process that asked: no canvas is painted here)
   if (plan && hides) process.send({ plan: { name: `${classId} ${holding.name} ${words}`.trim(), steps } });
   const lasts = `down ${(took.down ?? 0).toFixed(1)} s, up ${(took.up ?? 0).toFixed(1)} s`;
-  const notes = [inChair?.summary(), ...(plan ? inChair?.listed ?? [] : [])].filter(Boolean);
+  const listed = plan ? inChair?.listed ?? [] : [];
+  const notes = [inChair?.summary(), worst.highestLine(), ...listed].filter(Boolean);
   const wrong = worst.lines();
   for (const said of canary && hangs ? ['into his belt', 'off its hook'] : []) {
     if (!wrong.some((line) => line.includes(said))) throw new Error(`the canary (${holding.name} ${said}) was missed`);
@@ -401,19 +419,26 @@ async function fetchMotions() {
 
 await fetchMotions();
 const named = ({ name }) => !only || only.some((each) => name.toLowerCase().includes(each.toLowerCase()));
-const asked = holdings().filter(named).filter((_, k) => k % among === mine);
+/** each holding at each moment asked for, dealt among the processes */
+const asked = holdings().filter(named).flatMap((holding) => (
+  Array.from({ length: moments }, (_, moment) => ({ holding, moment }))
+)).filter((_, k) => k % among === mine);
 /** each set of values asked for (`--tries`), or the game's own alone */
 const sets = tries ?? [{ words: '', tunes: {} }];
 /** every value the sets change as the game has it, put back before each */
 const paths = [...new Set(sets.flatMap(({ tunes }) => Object.keys(tunes)))];
 const untuned = paths.map((path) => [path, globalThis.__tuned(path)]);
-const cases = sets.flatMap((set) => asked.flatMap((holding) => kinds.map((kind) => ({ ...set, holding, kind }))));
-for (const { words, tunes, holding, kind } of cases) {
+const cases = sets.flatMap((set) => asked.flatMap((each) => (
+  kinds.map((kind) => ({ ...set, ...each, kind }))
+)));
+for (const { words, tunes, holding, moment, kind } of cases) {
   try {
     for (const [path, value] of [...untuned, ...Object.entries(tunes)]) globalThis.__tune(path, value);
     const began = performance.now();
-    const { name: sits, by, lasts: took, notes = [], wrong } = await play(holding, kind, words);
-    const name = [sits, words].filter(Boolean).join(' with ');
+    const stands = STANDS + moment * MOMENTS_APART;
+    const { name: sits, by, lasts: took, notes = [], wrong } = await play(holding, kind, words, stands);
+    const from = moments > 1 ? ` from moment ${moment}` : '';
+    const name = [sits + from, words].filter(Boolean).join(' with ');
     const lasts = `${took} (read in ${((performance.now() - began) / 1000).toFixed(1)} s)`;
     const line = [`${wrong.length ? 'WRONG' : 'clear'} ${name}: ${by}, ${lasts}`, ...notes].join('\n    ');
     process.send({ line, wrong: wrong.map((each) => `${name}: ${each}`) });

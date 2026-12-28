@@ -43,6 +43,14 @@ the back, then his right hand's skin in the middle of each knob.
 lists every frame he's in the chair, with how high his hips are and how far his knees bend as he walks (a half-squat shows there). `--tries "roundChair.out=0.4 | roundChair.out=0.36;roundChair.stands=0.42"` runs the
 same sits once for each set of values in one boot, some 10 seconds a sit.
 
+`--moments n` sits him from n moments of his idle, 0.37 s apart, and `--most "elbow R goes","ankle L goes"` says those
+readings at their most in every sit, over their limit or not. What he sits from (his idle, the step he comes to rest
+on) moves a reading by half its size: with two swords on the bench his right elbow went 5 to 11 cm in a frame (the
+limit is 10), and the whole run, which reads each sit from one moment, failed or passed by what was sat on before it. A
+fault a whole run alone shows is looked for so: that seat, two dozen moments, its reading at its most. A fix is judged
+by as many: a chess chair's walk ending a little later read 13 cm at most from 7 moments, and 17 from the one in 14
+where a foot was hurried down otherwise.
+
 The floor is level and at 0 (`stageSeat` throws if it isn't). It was the arena's own at first, whose dais stands 35 cm
 high in its middle, right where the seats were: he sat 35 cm over every seat and nothing ever met one, or the floor.
 Asked for a holding none has (`--only "Axe and shield"`; it's `Axe+shield`), it throws: it read no sit and passed. The

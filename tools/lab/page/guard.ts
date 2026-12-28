@@ -15,6 +15,13 @@ export interface GuardOptions {
 const blocking = (hero: Player): boolean => Boolean(hero.channel?.skill.def.block);
 const shieldHeld = () => ({ m2: true });
 
+/** the two blows the raised shield is tried with, as shares of the most it holds: one within it, one past it */
+const WITHIN = 2 / 3;
+const PAST = 1.5;
+
+/** The most of one blow his raised shield holds, as the game works it out: nothing with it lowered. */
+const heldBy = (hero: Player): number => hero.stats.blockAmount * (hero.channel?.skill.def.block ?? 0);
+
 type Check = (condition: boolean, message: string) => void;
 type GuardView = 'third' | 'first';
 
@@ -38,27 +45,53 @@ async function checkAttackWindow(scenario: ViewCase): Promise<void> {
   const { lab, hero, check, moments, view } = scenario;
   await lab.step(20, shieldHeld);
   check(blocking(hero), `${view}: shield was never raised`);
-  moments.push(await lab.screen(`${view}-guard`));
-  check(hurtPlayer(hero, 40) === 0, `${view}: raised guard did not block the frontal control hit`);
+  // (drawn as it stands: `screen` steps frames of its own with no button held, and the shield was down for the blow)
+  moments.push(await lab.screenNow(`${view}-guard`));
+  const blow = heldBy(hero) * WITHIN;
+  checkHeldBlow(scenario, 'raised guard', blow);
 
   await lab.step(1, () => ({ m0: true, m2: true }));
   check(hero.casting?.skill.def.impl === 'cleave', `${view}: attack could not begin while blocking`);
   check(!blocking(hero), `${view}: raised block remained active during the swing`);
-  check(hurtPlayer(hero, 40) === 40, `${view}: swing did not expose the hero to a frontal hit`);
+  check(hurtPlayer(hero, blow) === blow, `${view}: swing did not expose the hero to a frontal hit`);
   let protectedSwingFrames = 0;
   const watchSwing = (): void => {
     if (hero.casting && blocking(hero)) protectedSwingFrames++;
   };
   await lab.step(7, shieldHeld, watchSwing);
-  moments.push(await lab.screen(`${view}-swing-shield-down`));
+  moments.push(await lab.screenNow(`${view}-swing-shield-down`));
   for (let frame = 0; frame < 120 && hero.casting; frame++) await lab.step(1, shieldHeld, watchSwing);
   check(!hero.casting, `${view}: swing never finished`);
   check(blocking(hero), `${view}: shield did not return in the update that ended the attack`);
   await lab.step(15, shieldHeld);
   check(protectedSwingFrames === 0, `${view}: shield protected an unfinished swing`);
-  moments.push(await lab.screen(`${view}-guard-returned`));
+  moments.push(await lab.screenNow(`${view}-guard-returned`));
   hero.guardUntil = 0;
-  check(hurtPlayer(hero, 40) === 0, `${view}: resumed guard did not block`);
+  checkHeldBlow(scenario, 'resumed guard', blow);
+}
+
+/** A blow the raised shield holds: none of it reaches him, and the shield stays up. */
+function checkHeldBlow({ hero, check, view }: ViewCase, guard: string, blow: number): void {
+  const holds = heldBy(hero);
+  const taken = hurtPlayer(hero, blow);
+  const said = `${taken.toFixed(1)} of ${blow.toFixed(1)} taken, the shield holding ${holds.toFixed(1)}`;
+  check(holds > 0 && taken === 0, `${view}: ${guard} did not block the frontal hit (${said})`);
+  check(blocking(hero), `${view}: ${guard} fell to a blow it holds`);
+}
+
+/** A blow past what the raised shield holds: the rest reaches him and his guard breaks, until he has recovered. */
+async function checkBrokenGuard({ lab, hero, check, view }: ViewCase): Promise<void> {
+  const holds = heldBy(hero);
+  const past = holds * (PAST - 1);
+  const taken = hurtPlayer(hero, holds * PAST);
+  check(holds > 0 && Math.abs(taken - past) < 0.01,
+    `${view}: a blow past the shield let ${taken.toFixed(1)} through, not ${past.toFixed(1)}`);
+  check(!blocking(hero) && hero.guardBroken > G.time, `${view}: a blow past the shield did not break the guard`);
+  await lab.step(2, shieldHeld);
+  check(!blocking(hero), `${view}: a broken guard was raised again at once`);
+  hero.guardBroken = 0;
+  await lab.step(1, shieldHeld);
+  check(blocking(hero), `${view}: the guard never came back once he had recovered`);
 }
 
 function checkFailedCasts(scenario: ViewCase): void {
@@ -139,6 +172,7 @@ async function checkView(lab: Lab, view: GuardView, check: Check, moments: Pictu
   hero.guardUntil = 0;
   const scenario = { lab, hero, view, check, moments };
   await checkAttackWindow(scenario);
+  await checkBrokenGuard(scenario);
   checkFailedCasts(scenario);
   await checkGuardRecovery(scenario);
   await checkReleasedBlock(scenario);
@@ -223,8 +257,8 @@ export async function guard(lab: Lab, options: GuardOptions): Promise<Report> {
   }
   await checkTouch(lab, check, moments);
   return {
-    text: 'third/first person: attack window, immediate guard return, release, failed casts and channel isolation; '
-      + 'two touch fingers: hold, attack, resume and release checked',
+    text: 'third/first person: blows the shield holds and one past it, attack window, immediate guard return, release, '
+      + 'failed casts and channel isolation; two touch fingers: hold, attack, resume and release checked',
     problems,
     moments,
   };

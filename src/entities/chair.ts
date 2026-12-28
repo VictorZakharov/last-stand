@@ -19,8 +19,8 @@ const ROUND_LEGS = tunable('chairHands', { out: 0.12, up: 0.08 });
  * Places are in the drawn-out chair's own frame, from where he sits: across to the side he comes from, ahead to the table (m).
  */
 export const ROUND_CHAIR = tunable('roundChair', {
-  /** how long he takes down, and up (s) */
-  takes: [3, 2.65],
+  /** how long he takes down, and up (s): up in 2.65, a foot he hurried down as he stopped went 15 cm in a frame */
+  takes: [3, 2.8],
   /** how far the chair is drawn out (m): room for him to step in between its seat and the table, his heels lifting
    *  behind him (at 0.33 a heel went 8 cm into the seat) */
   out: 0.48,
