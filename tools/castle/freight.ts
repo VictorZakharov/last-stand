@@ -17,6 +17,7 @@ import { wardRelief } from '../../src/world/castle/wardFloors';
 import { groundHeight, setRelief } from '../../src/world/ground';
 import { freightGait } from './freightGait';
 import { harness } from './freightHarness';
+import { checkMerchants } from './freightMerchants';
 import { rollerContact } from './freightRollers';
 import { rutCheck } from './freightRuts';
 import { shaftLoop } from './freightShaft';
@@ -193,5 +194,6 @@ export async function freightCheck(hz = 30) {
   if (root.visible) faults.push('Cart left on the ramp');
   team.update(1 / hz, 57);
   if (!root.visible) faults.push('Cart missing after clock reset');
+  checkMerchants(team, 57, measured, faults);
   return { measured, faults };
 }

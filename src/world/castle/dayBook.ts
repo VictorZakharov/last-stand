@@ -1,6 +1,8 @@
 // Highwarden's day book. A round is shared by the yard, the cellar and the
 // kitchen. Read it from the host's clock so changing rooms, seeking a film or
 // loading the castle halfway through supper neither loses nor duplicates a load.
+import { MERCHANTS, merchantFor } from './freightOrigins.ts';
+
 export const ROUND = 1800;
 export const FIRST = 6;
 export const RUNS = 24;
@@ -11,8 +13,8 @@ type Count = Record<Goods, number>;
 /** Per vessel, in kitchen measures of roots, flour, salted meat and cooking oil. */
 export const SENT: Count = { chest: 20, sack: 24, barrel: 10, basket: 6 };
 /** Each kitchen requisition. Oil and flour have a working reserve against short deliveries. */
-const ORDER: Count = { chest: 20, sack: 23, barrel: 10, basket: 5 };
-const RESERVE: Count = { chest: 3, sack: 4, barrel: 2, basket: 4 };
+const ORDER: Count = { chest: 15, sack: 23, barrel: 10, basket: 5 };
+const RESERVE: Count = { chest: 2, sack: 4, barrel: 2, basket: 4 };
 export const ISSUE = 450;
 /** The cellar replays the same carry backwards when issuing a load.
  * Times are measured from the start of that load's kitchen call. */
@@ -41,11 +43,31 @@ export const RECEIPT = {
   basket: { weigh: 263, store: 284 },
 };
 
+// Three root chests supply four meals. The fourth chest goes to the armoury
+// at the foot of the lift, before the larder trolley takes the west branch.
+export const KITS = ['Swords', 'Shield', 'Bracers'] as const;
+export function armouryLoad(index: number) {
+  if (!merchantFor(index).armoury) return;
+  return KITS[Math.floor(index / MERCHANTS.length) % KITS.length];
+}
+
+/** The steward numbers each kind of kit separately as it clears the shaft. */
+export function armouryStock(index: number, time: number) {
+  const stock = { Swords: 0, Shield: 0, Bracers: 0 };
+  for (let n = 0; n <= index && n < RUNS; n++) {
+    const kit = armouryLoad(n);
+    if (kit && (n < index || time >= RECEIPT.chest.store)) stock[kit]++;
+  }
+  return stock;
+}
+
 export function manifest(index: number, goods: Goods) {
   const split = goods === 'sack' && index % 4 === 0;
   const rejected = goods === 'basket' && index % 6 === 2;
   const loss = rejected ? SENT[goods] : split ? 4 : 0;
-  return { split, rejected, loss, received: SENT[goods] - loss };
+  const kit = goods === 'chest' ? armouryLoad(index) : undefined;
+  const sent = kit ? 0 : SENT[goods];
+  return { split, rejected, loss, kit, sent, received: sent - loss };
 }
 
 export interface Lot { round: number; amount: number }
@@ -69,10 +91,10 @@ function account(goods: Goods, index: number, time: number) {
   let sent = 0, lost = 0, inTransit = 0, kitchen = 0, cooked = 0, short = 0;
   for (let n = 0; n <= index && n < RUNS; n++) {
     const t = n === index ? time : ROUND;
-    const { received, loss } = manifest(n, goods);
-    sent += SENT[goods];
+    const { received, loss, sent: shipped } = manifest(n, goods);
+    sent += shipped;
     if (t >= weigh) lost += loss;
-    if (t < store + TRANSFER.rack) inTransit += t < weigh ? SENT[goods] : received;
+    if (t < store + TRANSFER.rack) inTransit += t < weigh ? shipped : received;
     else if (received) lots.push({ round: n, amount: received });
     if (t < pickup) continue;
     const issued = draw(lots, ORDER[goods]);

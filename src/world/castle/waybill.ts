@@ -8,6 +8,7 @@ import { feather } from './clothing';
 import { Laid } from './eased';
 import type { Body, Doing } from './folk';
 import { type Mark, row } from './ink';
+import { RUNS } from './dayBook';
 import { docket, SESSIONS, WRITING } from './inspection';
 import { board, framed } from './joinery';
 import { add, drum } from './kit';
@@ -110,7 +111,7 @@ export function waybill(ward: Node, mats: CastleMats, tablet: Node, body: Body) 
   const pen = stationery(ward, mats, tablet, body);
   const quill = new Quill();
   const point = new Vec3(), scratch = new Vec3(), wrist = new Vec3(), axis = new Vec3();
-  const samples = [0, 1, 2].map(docket);
+  const samples = Array.from({ length: RUNS }, (_, i) => docket(i));
   const lines = samples[0].map((_, i) => [...new Set(samples.map(words => words[i]))]
     .filter(Boolean).map(text => entry(tablet, mats, text, i)));
   let index = -1;

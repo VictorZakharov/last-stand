@@ -1,5 +1,6 @@
 import type { CastleSpeaker, Livery } from '../../data/castle';
 import type { Proportions } from '../../entities/models/rig';
+import { MERCHANTS } from './freightOrigins';
 import { ARCHER, LOOKS, type Look } from './looks';
 
 export type Role = CastleSpeaker | Livery;
@@ -29,13 +30,12 @@ export function outfit(id: Role, practiceColour?: number, post = 0): Outfit {
   }
   if (post && id === 'page') look.sleeve = 0xb89b63;
   if (post === SUPPLY_POST && id === 'stablehand') {
-    // The valley merchant wears madder wool and a dark travelling hood.
-    look.tunic = 0x943f26;
-    look.sleeve = 0x754127;
-    look.hose = 0x484033;
+    // The travelling clothes are cut in the first merchant's colours.
+    const { tunic, sleeve, hose, hood } = MERCHANTS[0];
+    Object.assign(look, { tunic, sleeve, hose });
     look.belt = 0x3c2518;
     look.boots = 0x4b2e20;
-    look.hat = { kind: 'hood', colour: 0x304939 };
+    look.hat = { kind: 'hood', colour: hood };
   }
   if (post === SUPPLY_POST && id === 'chronicler') {
     // Match the collar to the coat. A working hem clears the knees on

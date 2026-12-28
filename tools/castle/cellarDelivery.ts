@@ -198,6 +198,7 @@ export async function cellarDeliveryCheck(hz = 30) {
   const deck = new Vec3();
   const phases = GOODS.map(load => ({ t: putAway(0, load), index: 0 }));
   phases.push({ t: putAway(2, 'basket'), index: 2 });
+  phases.push({ t: putAway(3, 'chest'), index: 3 });
   // The four calls run back-to-back. Resetting the feet at each one would
   // put a bearer in a standing pose during his previous return walk.
   phases.push({ t: ISSUE - 1, index: 0 });

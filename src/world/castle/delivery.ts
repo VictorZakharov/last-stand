@@ -5,6 +5,7 @@ import { COURT } from '../../data/castlePlan';
 import { Quat, Vec3 } from '../../engine/api/index.ts';
 import { hourNow } from '../../game/clock';
 import { G } from '../../state';
+import { armouryFreight } from './armouryFreight';
 import { caravanRound, closedFor, returningToYard } from './bayQueue';
 import { barStops, bayWatch, EAST_POST, WEST_POST } from './bayWatch';
 import type { Built, Seating } from './company';
@@ -26,6 +27,7 @@ import { YardShift } from './yardShift';
 export function* provisioners({ group, mats, obstacles }: Pick<Built, 'group' | 'mats' | 'obstacles'>) {
   const train = yield* freight(group, mats, obstacles);
   const bearers = yield* porters(group, mats);
+  const fitChest = armouryFreight(bearers.cargo.chest, mats);
   const watch = yield* bayWatch(group, mats);
   const hoist = receiving(group, mats);
   const clerk = yield* clerkAtScale(hoist.base, mats, train.driver);
@@ -71,7 +73,8 @@ export function* provisioners({ group, mats, obstacles }: Pick<Built, 'group' | 
       dt = asleep;
     }
     asleep = 0;
-    train.update(dt, time);
+    train.update(dt, time, index);
+    fitChest(index);
     const { action: a, u, rejected } = job;
     watch.update(dt, clock, job.gate, job.crank);
     bar(job.gate);

@@ -54,8 +54,8 @@ export function receiptRule(frame: Node, stand: Node, mats: CastleMats) {
     pin.position.y = 0.0115 - 0.0104 * latch;
     for (let i = 0; i < rows.length; i++) {
       const load = GOODS[i];
-      const { rejected, received } = manifest(index, load);
-      const stroke = rejected ? -0.042 : travel * received / SENT[load];
+      const { rejected, received, kit } = manifest(index, load);
+      const stroke = rejected ? -0.042 : kit ? travel : travel * received / SENT[load];
       const progress = i === current ? advance : Number(i < current);
       rows[i].position.z = home + stroke * progress * retained;
       if (i === current) lever.position.z = home + stroke * advance * easeIn(u, 32, 30.4);

@@ -103,7 +103,7 @@ export async function kitchen(hz: number) {
     movement.sample(G.time);
     passage.sample(G.time);
     const [roots, meat, oil, other] = serving;
-    if (roots.count !== 20 || meat.count !== 10 || oil.count + other.count !== 5
+    if (roots.count !== 15 || meat.count !== 10 || oil.count + other.count !== 5
       || other.visible !== (frame < hz * 45)) portions++;
     const { action, phase } = baker.userData;
     baker.worldToLocal(right.vis.parent!.getWorldPosition(wrist));

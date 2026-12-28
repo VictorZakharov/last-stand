@@ -56,7 +56,7 @@ export interface Doing {
 export interface Body {
   readonly root: Node;
   readonly j: Joints;
-  readonly head: Head | null;
+  head: Head | null;
   readonly hands: { L: Hand; R: Hand };
   readonly gait: FolkGait;
   /** posed for a step; `walks` false stands them where there's no floor of the ward's (the wall-walk) */
@@ -92,6 +92,21 @@ const headDetail = new Map<CastleSpeaker | Livery, number>();
 const preparations = new Map<CastleSpeaker | Livery, Promise<void>>();
 const prepared = new Set<CastleSpeaker | Livery>();
 
+/** A ward portrait bound to the existing neck and head joints. A visiting
+ * merchant can change with the round without building another body. */
+export function* folkPortrait(j: Joints, kit: ReturnType<typeof createKit>, id: CastleSpeaker | Livery) {
+  if (!prepared.has(id)) yield readyFolk(id);
+  const spec = LOOKS[id].head!;
+  const head = yield* atHeroDetail(headSteps(j.head, kit, spec.who, spec, 'ward'), headDetail.get(id)!);
+  const next = j.neck.children.length;
+  buildNeck(j.neck, kit, spec.who, j.P.neckL, j.head);
+  // The neck is drawn whole however far off he is, as it bends with his head.
+  const neck = j.neck.children[next];
+  lighten(neck);
+  yield;
+  return { head, neck };
+}
+
 /** One of the castle's folk built by `id` (a speaker's, or a livery), a piece a step: their head's made by the workers
  *  first. */
 export function* folkSteps(id: CastleSpeaker | Livery, practiceColour?: number, post = 0): Generator<void | PromiseLike<unknown>, Body, undefined> {
@@ -110,14 +125,7 @@ export function* folkSteps(id: CastleSpeaker | Livery, practiceColour?: number, 
     j.ankleL.name = 'bearing ankle';
   }
   j.head.name = 'head pivot';
-  let head: Head | null = null;
-  if (look.head) {
-    head = yield* atHeroDetail(headSteps(j.head, kit, look.head.who, look.head, 'ward'), headDetail.get(id)!);
-    buildNeck(j.neck, kit, look.head.who, j.P.neckL, j.head);
-    // (drawn whole however far off he is, as it bends with his head: a hero's 2,048 triangles each)
-    j.root.traverse((part) => { if (part.name === 'neck') lighten(part); });
-    yield;
-  }
+  const head = look.head ? (yield* folkPortrait(j, kit, id)).head : null;
   const gloved = kit.std({ color: 0x4a2f1b, roughness: 0.6 });
   const skin = look.head ? handSkin(kit, look.head.who) : gloved;
   const size = look.woman ? 0.94 : 1.05;
@@ -269,9 +277,9 @@ function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boo
     }
     gaze.turn = damp(gaze.turn, toTurn, 5, dt);
     gaze.pitch = damp(gaze.pitch, toPitch, 5, dt);
-    if (head) {
+    if (body.head) {
       // The eyes lead a turn, then settle forward as the head catches up.
-      for (const eye of head.eyes) {
+      for (const eye of body.head.eyes) {
         eye.rotation.y = clamp(toTurn - gaze.turn, -0.21, 0.21);
         eye.rotation.x = clamp(toPitch - gaze.pitch, -0.13, 0.13);
       }
@@ -359,5 +367,6 @@ function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boo
     arm('R', doing.right, dt, doing, walks);
     firstPose = false;
   }
-  return { root: j.root, j, head, hands, gait, pose };
+  const body: Body = { root: j.root, j, head, hands, gait, pose };
+  return body;
 }

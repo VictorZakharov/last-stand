@@ -31,12 +31,13 @@ test('account for every measure through weighing, cellar receipt, kitchen issue 
     for (const t of [0, weigh - 0.01, weigh, store, rack - 0.01, rack, ISSUE, pickup - 0.01, pickup,
       pantry - 0.01, pantry, COOK - 0.01, COOK, ROUND - 1]) {
       const b = dayBook(i, t)[goods];
-      assert.equal(b.sent, (i + 1) * SENT[goods]);
+      const diverted = goods === 'chest' ? Math.floor((i + 1) / 4) : 0;
+      assert.equal(b.sent, (i + 1 - diverted) * SENT[goods]);
       assert.equal(b.sent + b.opening, b.lost + b.inTransit + b.stored + b.kitchen + b.cooked);
       assert.equal(b.short, 0);
       assert.equal(b.kitchen, t >= pantry && t < COOK ? amount : 0);
       if (t < rack) assert.ok(!b.lots.some(l => l.round === i));
-      const inbound = t < weigh ? SENT[goods] : t < rack ? manifest(i, goods).received : 0;
+      const inbound = t < weigh ? manifest(i, goods).sent : t < rack ? manifest(i, goods).received : 0;
       assert.equal(b.inTransit, t >= pickup && t < pantry ? amount : inbound);
     }
   }

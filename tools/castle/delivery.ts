@@ -74,9 +74,10 @@ export async function deliveryCheck(hz: number) {
     step(dt, 8, i / hz);
     bill.sample(i / hz);
   }
-  for (const index of [8, 9]) {
+  for (const index of [8, 9, 3, 7, 11]) {
     for (const load of GOODS) {
       if (index === 9 && load !== 'basket') continue;
+      if (index % 4 === 3 && load !== 'chest') continue;
       const start = startOf(load);
       const last = new Vec3(), lastQ = new Quat();
       const node = bearers.cargo[load];
@@ -93,6 +94,13 @@ export async function deliveryCheck(hz: number) {
         const priorX = dish.position.x;
         const previous = selected.position.z;
         step(dt, index, t);
+        if (load === 'chest' && i % hz === 0 && u < 42) {
+          const expected = manifest(index, load).kit;
+          const fitted = node.children.filter(c => c.visible && c.name.startsWith('Ironbridge '));
+          if (fitted.length !== Number(!!expected) || (expected && fitted[0].name !== 'Ironbridge ' + expected)) {
+            faults.push('Chest disagrees with docket at ' + t);
+          }
+        }
         if (index === 8) bill.sample(t);
         if (u > 20 && u < 30 && Math.abs(selected.position.z - previous) > 1e-8) {
           advances++;
@@ -105,8 +113,9 @@ export async function deliveryCheck(hz: number) {
         }
         if (u > 29.6 && u < 30.6) {
           for (const [i, row] of counters.entries()) {
-            const item = GOODS[i], { received, rejected } = manifest(index, item);
-            const expected = i > GOODS.indexOf(load) ? 0 : rejected ? -0.042 : 0.132 * received / SENT[item];
+            const item = GOODS[i], { received, rejected, kit } = manifest(index, item);
+            const stroke = rejected ? -0.042 : 0.132 * (kit ? 1 : received / SENT[item]);
+            const expected = i > GOODS.indexOf(load) ? 0 : stroke;
             if (Math.abs(row.position.z + 0.101 - expected) > 1e-5) wrong++;
             records++;
           }

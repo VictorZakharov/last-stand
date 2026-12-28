@@ -1,6 +1,7 @@
 // All marks use the delayed supply clock. A late arrival must get its own
 // docket back before the next one comes up the lane.
-import { manifest, RECEIPT, type Goods } from './dayBook.ts';
+import { armouryLoad, armouryStock, manifest, RECEIPT, type Goods } from './dayBook.ts';
+import { merchantFor } from './freightOrigins.ts';
 import { BAY, easeIn } from './unload.ts';
 
 export const MASS = { chest: 24, sack: 13, barrel: 17, basket: 9 };
@@ -16,17 +17,19 @@ type Mark = typeof home;
 
 /** One line per weighing, plus discrepancy notes in the margin. */
 export function docket(index: number) {
-  const source = ['North farm', 'West mill', 'Green hill'][index % 3];
+  const source = merchantFor(index).town;
   const entry = (load: Goods, what: string) => what + ' ' + MASS[load] + ' kg';
   const grain = manifest(index, 'sack');
+  const kit = armouryLoad(index);
+  const accepted = kit ? kit + ' lot ' + armouryStock(index, RECEIPT.basket.weigh)[kit] : 'Good order';
   return [
     'From ' + source,
-    entry('chest', 'Roots'),
+    entry('chest', kit ?? 'Roots'),
     entry('sack', 'Flour'),
     grain.split ? 'torn  lost ' + grain.loss : '',
     entry('barrel', 'Salt meat'),
     entry('basket', 'Oil'),
-    manifest(index, 'basket').rejected ? 'Refused  broken seal' : 'Good order',
+    manifest(index, 'basket').rejected ? 'Refused  broken seal' : accepted,
   ];
 }
 

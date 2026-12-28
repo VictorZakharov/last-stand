@@ -71,7 +71,9 @@ export interface Run {
 /** A rejected consignment never reaches the larder. The adjoining west
  * store instead sends its own reserve out just before the kitchen call. */
 export function putAway(index: number, load: Goods) {
-  return manifest(index, load).rejected ? ISSUE - 40 : RECEIPT[load].store;
+  const { kit, rejected } = manifest(index, load);
+  // Bring the kitchen's share from reserve once the goods lift is free.
+  return kit ? ISSUE - 72 : rejected ? ISSUE - 40 : RECEIPT[load].store;
 }
 
 /** Four possible entries and four calls for stores per half hour. */

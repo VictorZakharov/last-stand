@@ -14,6 +14,8 @@ import { keepApart } from '../rooms';
 import { folkSteps, type Body } from './folk';
 import { CART, freightCart } from './freightCart';
 import { freightDriver } from './freightDriver';
+import { merchantLooks } from './freightMerchant';
+import { merchantFor } from './freightOrigins';
 import { DELIVERY, freightAt, gateHeight, TUB } from './freightRoute';
 import { CART_TUGS } from './freightStrap';
 import { trainObstacles } from './freightTraffic';
@@ -30,7 +32,7 @@ export interface Freight {
   driver: Body;
   bed: Node;
   /** Seconds relative to the bell. The approach begins a minute earlier. */
-  update(dt: number, time: number): void;
+  update(dt: number, time: number, index?: number): void;
 }
 
 /** The centre of the lips, in the actual head bone's frame. */
@@ -87,9 +89,9 @@ export function* freight(parent: Node, mats: CastleMats, obstacles?: Obstacle[])
   Generator<void | PromiseLike<unknown>, Freight, undefined> {
   const waiting = askDonkey(CART_TUGS.x);
   const driver = yield* folkSteps('stablehand', undefined, SUPPLY_POST);
-  driver.head?.setHair([0.22, 0.15, 0.12]);
   yield waiting;
   const donkey = yield* donkeySteps(CART_TUGS.x);
+  const dress = yield* merchantLooks(driver, donkey);
   const root = new Node();
   root.name = 'supply train';
   parent.add(root);
@@ -109,7 +111,12 @@ export function* freight(parent: Node, mats: CastleMats, obstacles?: Obstacle[])
   let previous = -Infinity;
   if (import.meta.env.DEV) root.userData.draft = { donkey, driver };
 
-  function update(dt: number, t: number): void {
+  function update(dt: number, t: number, index = 0): void {
+    const merchant = merchantFor(index);
+    if (root.userData.merchant !== merchant) {
+      dress(merchant);
+      root.userData.merchant = merchant;
+    }
     // Keep the cart's pitch and the donkey's stride on a camera refresh.
     if (dt === 0 && t === previous && root.visible) return;
     watch(dt, t);

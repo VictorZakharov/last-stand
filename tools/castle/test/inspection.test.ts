@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { GOODS, manifest, RECEIPT, RUNS } from '../../../src/world/castle/dayBook.ts';
+import { armouryStock, GOODS, manifest, RECEIPT, RUNS } from '../../../src/world/castle/dayBook.ts';
 import {
   CLERK, docket, handover, inspectorAt, MASS, SESSIONS, WRITING,
 } from '../../../src/world/castle/inspection.ts';
@@ -14,8 +14,29 @@ test('every docket agrees with the balance and the cellar', () => {
     }
     const { split, loss } = manifest(i, 'sack');
     assert.equal(lines[3], split ? 'torn  lost ' + loss : '');
-    assert.equal(lines[6], manifest(i, 'basket').rejected ? 'Refused  broken seal' : 'Good order');
+    if (i % 4 !== 3) assert.equal(lines[6], manifest(i, 'basket').rejected ? 'Refused  broken seal' : 'Good order');
   }
+});
+
+test('each Ironbridge load travels on the docket and bypasses the kitchen', () => {
+  const kits = ['Swords', 'Shield', 'Bracers', 'Swords', 'Shield', 'Bracers'];
+  for (let i = 0; i < RUNS; i++) {
+    const arms = i % 4 === 3;
+    const receipt = manifest(i, 'chest');
+    assert.equal(receipt.kit, arms ? kits.shift() : undefined);
+    assert.equal(receipt.received, arms ? 0 : 20);
+    const lines = docket(i);
+    assert.equal(lines[0] === 'From Ironbridge', arms);
+    assert.ok(lines[1].startsWith(receipt.kit ?? 'Roots'));
+    if (receipt.kit) {
+      const lot = i < 12 ? 1 : 2;
+      assert.equal(lines[6], receipt.kit + ' lot ' + lot);
+      assert.equal(armouryStock(i, 103.999)[receipt.kit], lot - 1);
+      assert.equal(armouryStock(i, 104)[receipt.kit], lot);
+    }
+  }
+  assert.equal(kits.length, 0);
+  assert.deepEqual(armouryStock(RUNS, 0), { Swords: 2, Shield: 2, Bracers: 2 });
 });
 
 test('the clerk can only let go on the desk or when the merchant has both fingers wrapped', () => {
