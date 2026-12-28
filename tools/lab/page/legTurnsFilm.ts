@@ -2,7 +2,8 @@
 // own speed, the two beside each other in one picture, a clip a move (node/sceneFilm.mjs), so a change to how the
 // leg IK takes a leg back from the pose is judged moving. Nothing is measured here; with `--ab` the other side's
 // clips stand beside this one's by their names.
-import { setTunes, type CaptureOptions, type Fixture, type Lab, type Pictured, type ViewName } from './lab';
+import type { CaptureOptions, Fixture, Lab, Pictured, ViewName } from './lab';
+import { setTunes } from './tunes';
 import { showOverlays, showPanels } from '../../../src/core/renderer';
 import type { LegBody } from './legShares';
 import { follow, movesAsked } from './legTurns';

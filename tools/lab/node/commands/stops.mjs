@@ -6,7 +6,8 @@ import { SETUP_OPTIONS, COMMON_OPTIONS } from '../optionKit.mjs';
 export default {
   summary: 'the hero coming to a stop from a run as a person stops (runs let go at different points of a stride, on '
     + 'level ground, drawn and by the dais\'s edges: the steps once still, a foot put out and drawn back, steps back, '
-    + 'a foot on another level than the body\'s or stepped onto one once still, `--trace`, `--only`)',
+    + 'a foot on another level than the body\'s or stepped onto one once still, a foot tapping where it stands, '
+    + '`--trace`, `--only`)',
   help: 'the hero coming to a stop from a run, judged as a person stops: the steps once still, a foot put out and '
     + 'drawn back, a step back, a foot off the body\'s level, on level ground and by the dais\'s edge',
   options: {

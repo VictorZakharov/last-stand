@@ -499,9 +499,10 @@ export class Skirt {
   /** `fL`, `fR`: how far forward each thigh swings (radians); `move` 0..1; `t`, `dt` in seconds; `legs` and `hands`, the
    *  limbs it keeps clear of from inside and from outside (the skirt's own space); `settle`, how far it's eased to where
    *  it's draped instead of put there (0 to 1: sat, `satBy`); `tuck`, how far its back swings in under him (rad: sat on
-   *  the floor, he sits on it). The optional trail angles lift the back of a long coat over each heel. */
+   *  the floor, he sits on it). The optional trail angles lift the back of a long coat over each heel, the lead angles
+   *  its front over each knee, the side angles its side over a leg stepped out wide. */
   update(fL: number, fR: number, move: number, t: number, dt: number, legs?: SkirtBody[], hands?: SkirtBody[], settle = 0,
-    tuck = 0, trailL = 0, trailR = 0, leadL = 0, leadR = 0): void {
+    tuck = 0, trailL = 0, trailR = 0, leadL = 0, leadR = 0, sideL = 0, sideR = 0): void {
     const o = this.o, depth = o.depth ?? 0.85, stride = o.push ?? 0.8, push = lerp(stride, Math.min(stride, SAT_CLOTH.push), settle), flare = o.flare ?? 1;
     const p = this.geo.attributes.position as Attribute, R = this.rest;
     if (this.rests(fL, fR, move, dt, legs, hands)) {
@@ -544,8 +545,12 @@ export class Skirt {
       // The forward knee can overtake the front just as the heel can
       // overtake the back. Start the contact solve on the outside of both.
       const left = cz < 0 ? trailL : leadL, right = cz < 0 ? trailR : leadR;
-      const trail = left || right ? smoothstep(0.35, 0.94, Math.abs(cz))
+      const fore = left || right ? smoothstep(0.35, 0.94, Math.abs(cz))
         * Math.max(left * smoothstep(-0.8, 0.08, sx), right * smoothstep(-0.8, 0.08, -sx)) : 0;
+      // (and a leg stepped out wide to drive him the other way overtakes the side: begun inside it, the cloth was pulled
+      // up through his thigh to the hip and his whole leg stood out of the robe)
+      const side = sx > 0 ? sideL : sideR;
+      const trail = side > 0 ? Math.max(fore, side * smoothstep(0.35, 0.94, Math.abs(sx))) : fore;
       const th = trail > 0 ? Math.max(this.theta[i], trail) : this.theta[i], c = Math.cos(th), s = Math.sin(th);
       for (let j = i; j < R.length / 3; j += this.cols) {
         const y = R[j * 3 + 1], r0 = o.r0, dr = this.flareAt[j];
@@ -987,8 +992,12 @@ const DRAPE = tunable('drape', { passes: 3, far: 1 });
 /** a thigh's forward lean (the sine of it) one pass from afar can't lay the cloth over: raised to a seat, it stood 4 cm
  *  through a robe */
 const RAISED_HIGH = 0.6;
-const thighRaised = (legs: SkirtBody[]): boolean => legs.length >= 4
-  && [legs[0], legs[2]].some((thigh) => (thigh.b.z - thigh.a.z) / thigh.a.distanceTo(thigh.b) > RAISED_HIGH);
+/** and its lean out to its side: strafing, his thigh stood 5 cm through the coat from above */
+const RAISED_WIDE = 0.35;
+const thighRaised = (legs: SkirtBody[]): boolean => legs.length >= 4 && [legs[0], legs[2]].some((thigh) => {
+  const long = thigh.a.distanceTo(thigh.b);
+  return thigh.b.z - thigh.a.z > RAISED_HIGH * long || Math.abs(thigh.b.x) - Math.abs(thigh.a.x) > RAISED_WIDE * long;
+});
 /** a thigh's forward lean (the sine of it) from which the cloth's lines are put off it, in how many rounds, how far into
  *  the drape's gap a line may dip (m), the columns at his back it leaves alone (the cosine of their angle) but for his seat,
  *  that much of the thigh from the hip */

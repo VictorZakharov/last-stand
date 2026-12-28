@@ -1,15 +1,16 @@
-// How a running body carries itself: thrown forward as it sets off, leant into a turn, sat back as it brakes, and
-// rocking once upright again as it stops. The leg IK leans the whole body by its speed (`LegIK.leanIntoMotion`); this is
-// the trunk answering each change of speed. Without it he turned round from a run bolt upright, on legs doing it all.
+// How a running body carries itself: thrown forward as it sets off, sat back as it brakes, and rocking once upright
+// again as it stops. The leg IK leans the whole body by its speed and into a turn (`LegIK.leanIntoMotion`: leant there
+// by his trunk as well, he swung 23 degrees from side to side as he swerved); this is the trunk answering each change
+// of speed. Without it he turned round from a run bolt upright, on legs doing it all.
 import { Vec3 } from '../../engine/api/index.ts';
 import { tunable } from '../../core/tuning';
 import type { Joints } from './rig';
 
 const GRAVITY = 9.81;
 /** a trunk's share of the lean that would balance the push outright */
-const AHEAD = 0.5, ASIDE = 0.42;
-/** the most it leans: into a push, back in a stop, into a turn (rad) */
-const MOST_AHEAD = 0.32, MOST_BACK = 0.36, MOST_ASIDE = 0.24;
+const AHEAD = 0.5;
+/** the most it leans: into a push, and back in a stop (rad) */
+const MOST_AHEAD = 0.32, MOST_BACK = 0.36;
 /** how quickly it gets there (rad/s) and how little it is damped: under 1 it goes a little past and comes back */
 const QUICK = 21, DAMPED = 0.6;
 /** the speed he sits all the way back at (m/s), less the slower he goes: kept to the end of a stop, he stood leaning
@@ -24,7 +25,7 @@ const DIPS_AT = 7;
 const THROWN = 3.2, THROWN_TILL = 5;
 /** how quickly the push is read (1/s): the game's own changes of speed come and go in a frame */
 const READ = 30;
-/** all of it (0: none), and the hips' share of the lean ahead and to the side: little, as a pelvis tipped
+/** all of it (0: none), and the hips' share of the lean ahead: little, as a pelvis tipped
  *  with it took the planted leg short of its foot, which slid 72 cm over a round of reversals (20 with these). He doesn't sink
  *  into a turn: 5 cm of it had his feet skid as he strafed. Braking, his hips stay back (`sits`) and sink (`sinks`)
  *  over the foot thrown out ahead, and setting off he dips over the one he pushes from (`dips`, m), his hips thrown out
@@ -32,7 +33,7 @@ const READ = 30;
  *  the leg he pushed from never straightened. Out of a brace he's thrown that much less far (`round`, the share taken off): his
  *  feet are still under him, and he hung out ahead of both. And his chest carries on over the foot that stops him (`folds`, rad)
  *  as his hips sit back: held upright, he was let down on a lift */
-const CARRIAGE = tunable('carriage', { on: 1, hipsAhead: 0, hipsAside: 0.3, sits: 0.22, sinks: 0.11, dips: 0.22, leads: 0.32, tips: 0.68, folds: 0.85, round: 0.4 });
+const CARRIAGE = tunable('carriage', { on: 1, hipsAhead: 0, sits: 0.22, sinks: 0.11, dips: 0.22, leads: 0.32, tips: 0.68, folds: 0.85, round: 0.4 });
 /** braking hard, his arms go this far out to his sides, the right on ahead of him and the left back, wide of his scabbard (`case`), bent this much more (rad); how quickly, and how
  *  little damped (slower and looser than his trunk: they settle after it) */
 const ARMS_OUT = tunable('armsOut', { out: 0.18, case: 0.42, on: -0.7, back: 0.24, bent: 0.85 });
@@ -114,7 +115,6 @@ export class Carriage {
   /** how far round his head is ahead of him (rad, to his left) */
   private round = 0;
   private readonly pitch = new Sprung();
-  private readonly roll = new Sprung();
 
   /** how far his left hand has the scabbard (0 to 1) */
   get clasps(): number { return this.clasp * this.clasp * (3 - 2 * this.clasp); }
@@ -145,7 +145,6 @@ export class Carriage {
       this.begun = true;
       this.vx = this.vz = this.pushX = this.pushZ = 0;
       this.pitch.still();
-      this.roll.still();
       this.braced.still();
       this.bracedRight.still();
       this.driven.still();
@@ -160,7 +159,7 @@ export class Carriage {
     this.vx = vx;
     this.vz = vz;
     const s = way.x, c = way.z;
-    const ahead = this.pushX * s + this.pushZ * c, left = this.pushX * c - this.pushZ * s;
+    const ahead = this.pushX * s + this.pushZ * c;
     // (in steps no longer than a 60th: a slow frame's one step threw the spring past where it was going)
     this.speed = Math.hypot(vx, vz);
     const back = MOST_BACK * Math.min(1, this.speed / BRAKES_AT);
@@ -176,7 +175,6 @@ export class Carriage {
       this.folded.to(within(against / DIPS_AT, 0, 1) * Math.max(0, 1 - this.speed / BOWS_TILL), dt / steps);
       this.sunk.to(within(against / DIPS_AT, 0, 1), dt / steps);
       this.dipped.to(Math.min(1, Math.hypot(this.pushX, this.pushZ) / DIPS_AT) * Math.max(0, 1 - this.speed / DIPS_TILL), dt / steps);
-      this.roll.to(within(Math.atan(left / GRAVITY) * ASIDE, -MOST_ASIDE, MOST_ASIDE), dt / steps);
     }
     if (against / DIPS_AT > CLASPS.from) this.claspFor = CLASPS.for;
     else this.claspFor -= dt;
@@ -196,7 +194,7 @@ export class Carriage {
   }
 
   private lean(j: Joints, weight: number, cased: boolean): void {
-    const pitch = this.pitch.at * weight * CARRIAGE.on, roll = this.roll.at * weight * CARRIAGE.on;
+    const pitch = this.pitch.at * weight * CARRIAGE.on;
     const braked = Math.min(1, Math.max(0, -pitch) / MOST_BACK);
     const setsOff = Math.max(0, this.driven.at) * weight * CARRIAGE.on * (1 - CARRIAGE.round * this.bracedLately);
     j.body.position.z += CARRIAGE.leads * setsOff - CARRIAGE.sits * braked;
@@ -229,10 +227,5 @@ export class Carriage {
     j.chest.rotation.y += round * LEADS_ROUND.chest;
     j.neck.rotation.y += round * LEADS_ROUND.neck;
     j.head.rotation.y += round * LEADS_ROUND.head;
-    j.body.rotation.z -= roll * CARRIAGE.hipsAside;
-    j.spine.rotation.z -= roll * 0.22;
-    j.chest.rotation.z -= roll * 0.18;
-    j.neck.rotation.z += roll * 0.35;
-    j.head.rotation.z += roll * 0.25;
   }
 }

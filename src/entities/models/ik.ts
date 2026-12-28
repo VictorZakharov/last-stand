@@ -22,6 +22,7 @@ import { ROM, ROM_ON, clampAnkle, clampAnkleRoll, twistAngle } from './anatomy';
 import { curve, type Keys } from './motion';
 import { Glance } from './glance';
 import { predictMotion, QUICK, stepVelocity, timeToSlow, type Flat, type Footing } from '../movement';
+import type { RunLegs } from './runForm';
 import { RustLegs } from './rustLegs';
 
 /** `?ik=0` keeps the walk cycle's own legs and its old gait, for A/B comparison */
@@ -228,8 +229,15 @@ const HEEL_MOST = 1.15;
 /** how far a planted foot's heel lifts past what the ankle's bend needs (rad: the pitch moves the ankle, and the
  *  shin with it) */
 const HEEL_SPARE = 0.02;
-/** how many times a planted foot's pitch is set again for its ankle's bend */
-const HEEL_PASSES = 3;
+/** how many times a planted foot's pitch is set again for its ankle's bend (at three, a foot under a warrior sunk low as he
+ *  stopped was still bent 2 degrees past, and leapt 32 cm as it was let go for it) */
+const HEEL_PASSES = 6;
+/** how many times a runner's planted leg is solved again for the edge its foot is tipped onto, and how far off the sole's
+ *  middle that edge is (a share of the foot's length) */
+const EDGE_PASSES = 2, SOLE_HALF = 0.17;
+/** how long after it lands a foot tipped onto its edge takes to rise onto it (s): the 2 cm it rises straightened his
+ *  knee 18 degrees in the frame it came down */
+const EDGE_RISES = 0.07;
 /** how far the chest may turn on the pelvis (rad, a little inside the trunk's range) */
 const TRUNK = (ROM['spine.rotation'][1] - 3) * Math.PI / 180;
 /** how long the legs go backwards along the pelvis's line after a reversal before it turns round to the new way (s) */
@@ -237,6 +245,9 @@ const BACK_HOLD = 0.7;
 /** choosing whether the legs walk forwards or backwards along the pelvis: what a radian of the pelvis's turn costs
  *  against a radian of the legs going off its line, and how much better the other way must be to switch */
 const TURN_COST = 0.4, HYST = 0.15;
+/** and what running backwards costs a runner besides (rad off its line): a person runs so only with his way well behind
+ *  him (the mage, aiming square to his way, ran backwards, his hips turned the long way round over a planted foot) */
+const RUNS_BACK_COST = 0.35;
 /** how quickly that choice follows the pose's own twist of the chest on the hips (1/s): the range the pelvis may turn
  *  in moves with it, and by each frame's, an attack's blows twisting the chest one way and the other turned the legs
  *  from walking forwards to backwards and back along a strafe every few blows, the pelvis swinging 130 degrees each
@@ -272,6 +283,8 @@ const LATE_SHARE = 0.5;
 const EARLY = -1;
 /** the shortest a stride takes (s): about half a sprinter's swing */
 const SWING_LEAST = 0.2;
+/** the shortest swing of a runner's whose window the cycle has left behind (s: a sprinter's takes about 0.3) */
+const RUN_SWING_LEAST = 0.3;
 /** the longest a stride takes (s): a slow walk's swing. A stride goes on with the cycle, and at least at the pace
  *  that has it land in the time planned as it left (followed alone, the cycle stalled as the body slowed through a
  *  reversal, and a foot hung in the air a whole second, twice its swing, as if the body were hung from a string) */
@@ -298,6 +311,27 @@ const STALL_PACE = 0.5;
 /** how quickly a moving stride's landing follows the game's goal for the body (1/s, `easedOff`): at once, every turn
  *  of the keys moved the landings, and going round in circles the ankles jerked a sixth more often */
 const GOAL_FOLLOW = 10;
+/** how far a runner's foot may be turned into the curve as it lands (rad) */
+const LAND_TURN = 0.4;
+/** the push aside from which a runner's foot lands out from under him to give it, and over how much more it does so
+ *  wholly (m/s²) */
+const PLANT_FROM = 3;
+const PLANT_OVER = 5;
+/** how quickly a foot in the air goes over to where it has to land to push (1/s) */
+const PLANT_EASE = 18;
+/** the share of his way a runner has still to turn from which his steps quicken, over how much more they do so wholly,
+ *  and how soon (1/s) */
+const QUICK_FROM = 0.1;
+const QUICK_OVER = 0.8;
+const QUICK_RATE = 15;
+/** a new way he has under this share of its speed along is a change of way, which his steps quicken for, and for this
+ *  long after (s; the keys' next diagonal is a curve he leans into: quickened for it too, running round by the keys took
+ *  4.6 steps a second against 3.6) */
+/** a push that would lean him this share of his most counts as turning that way: less is a hand's shake on the mouse */
+const SIDE_FROM = 0.7;
+const CUT_ALONG = 0.3, CUT_LASTS = 0.35;
+/** the share of a lean his head takes back on his aim */
+const AIM_HEAD = 0.85;
 /** how long the other foot is in the air before a planted one may leave the ground too (s): both leaving together
  *  is a hop (a run's feet leave half a cycle apart) */
 const HOP_GAP = 0.1;
@@ -305,6 +339,20 @@ const HOP_GAP = 0.1;
  *  legs together, a gallop (a run's feet leave half a cycle apart; let go after `HOP_GAP` alone, a foot the body had
  *  left behind or a turn had left across the pelvis went 5 or 6 frames after the other, at every set-off and turn) */
 const GALLOP_GAP = 0.3;
+/** a runner's leg about to run out of length in this long (s) has the other foot hurry down, in a swing this short (s),
+ *  and goes once that is this far through it */
+const CATCH_IN = 0.1, CATCH_SWING = 0.2, CATCHES = 0.75;
+/** how long a runner is off both his feet between his steps at most (s) */
+const FLIGHT = 0.2;
+/** a foot he has driven himself aside off this hard or harder (`cuts`) goes sooner once its leg has run out: as the other
+ *  lands within this long (s), or his own run's time off both feet where that is longer */
+const CUTTING = 0.2, CATCH_AIR = 0.12;
+/** how far through a step taken standing a runner's foot lands from as he sets off, the other foot going first */
+const STEP_ALL_BUT_DOWN = 0.6;
+/** a runner's foot whose leg has run out goes this much before its turn at most, the other still on its way (s) */
+const DUE_SOON = 0.05;
+/** how far through its window a runner's foot come down in it is no more taken up again in it (a share of it) */
+const LATE_IN_WINDOW = 0.85;
 /** how long a foot is down before the body leaving it may send it on its stride (s): sooner than a foot out of reach
  *  re-steps on its own (0.04 s, in `tendPlantedFoot`), or that extra step comes first and the same foot leaves twice
  *  running (5 times in the warrior's walk across the steps, at each reversal) */
@@ -376,6 +424,18 @@ const RUN_SWING_THIGH_JOG: Keys = [[0, -22], [0.1, -24], [0.4, 0], [0.72, 30], [
 const RUN_SWING_KNEE_JOG: Keys = [[0, 18], [0.2, 50], [0.45, 92], [0.7, 70], [0.88, 25], [1, 18]];
 const RUN_SWING_THIGH_FAST: Keys = [[0, -27], [0.08, -29], [0.35, 0], [0.65, 42], [0.82, 50], [1, 28]];
 const RUN_SWING_KNEE_FAST: Keys = [[0, 22], [0.2, 70], [0.42, 120], [0.65, 95], [0.85, 40], [0.95, 22], [1, 20]];
+/** how far into a runner's stance his knee is bent the most under him, and starts to straighten (a share of it) */
+const RUN_LOADED = 0.45;
+/** how much sooner than that his knee's bend is held to what his weight has given it (a share of the stance) */
+const RUN_LOADS = 0.15;
+/** how much further than a push off's a runner's heel goes up as the body leaves the foot behind sooner than it can
+ *  leave the ground (rad): held at the push's, the leg behind him locked straight for a frame as he sped up */
+const RUN_HEEL_SPARE = 0.25;
+/** the share of a swing by which a runner's knee is back along his hips' way, and from which it turns over the way his
+ *  foot will land */
+const KNEE_LEAVES = 0.4, KNEE_LANDS = 0.5;
+/** how long the arms take to come up into a run's form, or down out of it (s) */
+const RUN_ARMS_EASE = 0.35;
 const RUN_SWING_JOG = 3.5, RUN_SWING_FAST = 6.5;
 const DEG = Math.PI / 180;
 
@@ -423,17 +483,22 @@ function pelvisTurnFor(off: number): number {
  *  moves at 2.8 to 3.2, and jogging there, more than a third of the time in the air with his legs dangling under a
  *  body that glided on, he read as hung from a string: an archer moving with a shot drawn walks, in long steps. */
 const WALK_TOP = 3.4, RUN_FROM = 4.6;
+/** The speeds a body changes from a walk to a run between (m/s at a man's size). */
+export interface Changeover { walkTop: number; runFrom: number }
+const EVERY_WALKER: Changeover = { walkTop: WALK_TOP, runFrom: RUN_FROM };
 /** a walk's step at most (leg lengths): its stance must take the body over that ground within the legs' reach */
 const WALK_STEP = 0.9;
 /** the share of the cycle a walk's foot is on the ground: a stroll's, and at its fastest (both feet down a while) */
 const STROLL_DUTY = 0.62, FAST_WALK_DUTY = 0.53;
 /** how high a walk lifts a foot in the air at most (m at a man's scale: its toes just clear the ground) */
 const WALK_LIFT = 0.06;
+/** and a hero whose feet skim it as he aims (`RunLegs.aimsLow`) */
+const AIMING_LIFT = 0.08;
 
 /** How far the gait at `speed` (m/s) has changed from a walk to a run, for legs `leg` long (0..1). */
-function runShare(speed: number, leg: number): number {
+function runShare(speed: number, leg: number, change = EVERY_WALKER): number {
   const asAMan = speed * 0.9 / Math.max(0.1, leg);
-  return smooth((asAMan - WALK_TOP) / (RUN_FROM - WALK_TOP));
+  return smooth((asAMan - change.walkTop) / (change.runFrom - change.walkTop));
 }
 
 /** A runner's steps a second, and each foot's time on the ground (s), by speed (m/s at a man's size): Dorn, Schache and
@@ -458,27 +523,28 @@ function tableAt(table: readonly (readonly [number, number])[], x: number): numb
 /** How far a half stride (one foot's step) is at `speed` (m/s) for legs `leg` long (world m): walks take short steps,
  *  runs long ones at a runner's cadence, and a walk's no longer than its stance can reach; the walk cycle's phase then
  *  advances π per step (`gaitRate`). */
-export function stepLength(speed: number, leg: number): number {
+export function stepLength(speed: number, leg: number, change = EVERY_WALKER): number {
   // (a walk's own: by the runner's cadence, a walk at 1.4 m/s took 2.65 steps a second, a walker's 1.9)
   const walkStep = speed / (1.7 + 0.32 * speed) * (leg / 0.9);
   const walk = Math.min(WALK_STEP * leg, Math.max(0.3 * leg, walkStep));
   const runStep = speed / tableAt(RUN_CADENCE, speed * 0.9 / Math.max(0.1, leg));
   const run = Math.min(RUN_STEP_MOST * leg, Math.max(0.3 * leg, runStep));
-  return walk + (run - walk) * runShare(speed, leg);
+  return walk + (run - walk) * runShare(speed, leg, change);
 }
 
 /** The share of the cycle a foot is on the ground at `speed` (m/s) for legs `leg` long, as the gait would have it
  *  (the legs' reach may make it less): a walk's above a half, a run's down to a third. */
-function dutyAt(speed: number, leg: number): number {
-  const walkK = Math.min(1, Math.max(0, (speed * 0.9 / Math.max(0.1, leg) - 1.5) / (WALK_TOP - 1.5)));
+function dutyAt(speed: number, leg: number, change = EVERY_WALKER): number {
+  const walkK = Math.min(1, Math.max(0, (speed * 0.9 / Math.max(0.1, leg) - 1.5) / (change.walkTop - 1.5)));
   const walk = STROLL_DUTY + (FAST_WALK_DUTY - STROLL_DUTY) * walkK;
   const asAMan = speed * 0.9 / Math.max(0.1, leg);
   const run = Math.min(0.62, tableAt(RUN_CONTACT, asAMan) * tableAt(RUN_CADENCE, asAMan) / 2);
-  return walk + (run - walk) * runShare(speed, leg);
+  return walk + (run - walk) * runShare(speed, leg, change);
 }
 
 /** the walk cycle's phase change per metre travelled at `speed`: a half cycle (π) per step */
-export const gaitRate = (speed: number, leg: number): number => IK ? Math.PI / stepLength(speed, leg) : 2.1;
+export const gaitRate = (speed: number, leg: number, change?: Changeover | null): number =>
+  (IK ? Math.PI / stepLength(speed, leg, change ?? EVERY_WALKER) : 2.1);
 
 /** a model's leg length in world metres (its thigh and shin at the root's scale), 0.9 for one with no skeleton */
 export function legLength(m: { joints?: Joints; root: Node }): number {
@@ -509,6 +575,8 @@ class Foot {
   fromRest = false;
   /** how far ahead of its hip (along the way it travels) the foot was when its swing began */
   rel0 = 0;
+  /** how high its hip was as it left (m) */
+  hipLeft = 0;
   /** the ankle's target this frame, in the world */
   pos = new Vec3();
   pitch = 0;
@@ -516,6 +584,12 @@ class Foot {
    *  step eases from them, so stopping mid-stride never snaps */
   shown = 0;
   pitch0 = 0;
+  /** the pitch shown the frame before, and how fast its heel was going up as it left the ground (rad/s, a runner's) */
+  shownBefore = 0;
+  pitchRate = 0;
+  /** which way its knee points from the hips' way (rad), as last solved and as its stride began */
+  kneeYaw = 0;
+  kneeYaw0 = 0;
   /** how far its shin leaned back from straight down along the foot's heading as the leg was last solved (rad), and
    *  how much of a change in it this frame's pitch follows */
   shinBack = 0;
@@ -526,9 +600,12 @@ class Foot {
   swung = 0;
   clear = 0;
   /** the way it points as last shown (rad, world), and how far it is tipped toe down (rad: in the air within the
-   *  ankle's range, it hangs from the shin, which tips it further than its pitch) */
+   *  ankle's range, it hangs from the shin, which tips it further than its pitch), and how far that turned a frame */
   shownYaw = 0;
   tip = 0;
+  tipTurned = 0;
+  /** how far from its hip it stood as his weight came onto it (the leg's length, m; a runner's) */
+  loadedReach = 0;
   /** how far along its stride its landing is moved to keep its toes off a riser (m), and which way, kept for the
    *  stride (0 until it needs one) */
   landShift = 0;
@@ -537,6 +614,10 @@ class Foot {
    *  to where it will stand as the body stops), and its stroke's share of the body's speed (less as it stops) */
   landOff = 0;
   strokeK = 1;
+  /** how far from the way the pelvis faces it is to land turned, into the curve a runner's on (rad) */
+  landTurn = 0;
+  /** how far to his left it is to land from where it would in a steady run, to push him aside (m) */
+  outside = 0;
   /** the leg as the pose had it, for the blend, and how far the solver turns each joint of it from there (in the
    *  joint's own frame), as it's shown while the leg is part the pose's (`overPose`) */
   fk = { thigh: new Quat(), knee: new Quat(), ankle: new Quat() };
@@ -584,8 +665,18 @@ class Foot {
   leftFor = '';
   /** planted, but further from its hip than even its toes reach, or its hip past its extension: it must go */
   dragged = false;
+  /** a runner's: how soon his leg runs out of length on it (s, `legLeftFor`) */
+  legLeft = Infinity;
+  /** planted, a runner's: he has driven himself aside off it (`CUTTING`) */
+  drove = false;
+  /** in the air, a runner's: how soon it lands at the pace it goes (s) */
+  landsIn = Infinity;
+  /** and where it was from its hip the frame before (the hips' own frame) */
+  readonly fromHip = new Vec3();
   /** planted, its leg solved past a range a stance would take it (`pastInStance`; dragged too) */
   pastRange = false;
+  /** planted and dragged by more than its ankle's bend: its leg run out, or its hip past its range */
+  skids = false;
   /** planted, its hip would be past its range by the next frame (`noteHip`): it leaves before its window */
   hipPast = false;
   /** planted, how its thigh stood last frame, forward of the pelvis and out to its side (rad; NaN: it wasn't) */
@@ -595,6 +686,12 @@ class Foot {
   fold = 0;
   /** down while the body stood: its next stride is the first of a walk */
   fromStand = false;
+  /** in the air on a runner's first step off from standing (`RunLegs.setsOff`) */
+  first = false;
+  /** a runner's come down before its cycle had it, both feet up: it stays for the rest of this window */
+  broughtDown = false;
+  /** in the air, a runner's: aimed anew in this window, or just past it */
+  aimedAnew = false;
 }
 
 /** A leg's joints, hip down. */
@@ -629,6 +726,12 @@ class GaitFrame {
   /** the pelvis's side axis (towards +x when it faces +z) and its middle, in the world */
   readonly pelvisSide = new Vec3();
   readonly pelvisAt = new Vec3();
+  /** how far leaning into a curve takes his hips aside of where his feet carry him (m, in the world): `pelvisAt` and
+   *  `hip` are where they'd be without it, for his legs lean with him and his feet land out from under them; and how
+   *  high his hips are over where he leans from */
+  readonly leant = new Vec3();
+  leantHigh = 1;
+  leantFrom = 0;
   /** the ground speed (smoothed) and the way the body travels (a unit vector, or none) */
   speed = 0;
   readonly travel = new Vec3();
@@ -646,12 +749,14 @@ class GaitFrame {
   legSide = 1;
 }
 
+const _goalIn = new Vec3();
 const _rootAt = new Vec3(), _rootScale = new Vec3(), _facing = new Vec3();
 const _runSwing = new Vec2(), _runLeft = new Vec2(), _runLands = new Vec2();
 const _runNow = new Vec2();
 const _velocity = new Vec3(), _spot = new Vec3(), _ankleAt = new Vec3();
 const _point = new Vec3(), _target = new Vec3(), _toFoot = new Vec3();
 const _airAt = new Vec3(), _peelAt = new Vec3(), _candidate = new Vec3();
+const _hipNext = new Vec3(), _legGone = new Vec3(), _legTo = new Vec3(), _peelFrom = new Vec3(), _footAt = new Vec3();
 const _hipsForward = new Vec3();
 const _hipsAt = new Vec3(), _hipsScale = new Vec3(), _hipsTurn = new Quat();
 const _hipsInverse = new Mat4();
@@ -659,10 +764,13 @@ const _q = new Quat(), _q2 = new Quat(), _handTurn = new Quat(), _solved = new Q
 const _pole = new Vec3(), _e = new Euler(), _thighDown = new Vec3();
 const _leavesAt = new Vec3(), _hipAt = new Vec3();
 const _hipForward = new Vec3(0, 0, 1), _toes = new Vec3(), _ankleHeld = new Quat();
+const _edge = new Vec3(), _edgeAt = new Vec3(), _edgeNow = new Vec3(), _edgeOff = new Vec3(), _ankleRolled = new Quat();
 const _shinTurn = new Quat(), _shinDown = new Vec3(), _trackAhead = new Vec3();
 const _heelUp = new Vec3(), _landWas = new Vec3(), _drift = new Vec3();
 const _kneeAt = new Vec3(), _restSpot = new Vec3(), _braking = new Vec3();
 const _rest = new Vec3(), _local = new Vec3(), _rootInverse = new Mat4();
+const _half = new Vec3(), _side = new Vec3();
+const _above = new Quat(), _tip = new Quat(), _tipAxis = new Vec3();
 const _predicted = { at: { x: 0, z: 0 } as Flat, v: { x: 0, z: 0 } as Flat };
 const _stepped: Flat = { x: 0, z: 0 }, _slowedAt: Flat = { x: 0, z: 0 };
 /** the prediction's frame (s), the furthest it looks ahead for a stop (s), and the speed a body has come to rest at */
@@ -731,18 +839,44 @@ export class LegIK {
   /** how many times its own pace the walk cycle moves on for the way the body goes off the legs' line, and for a
    *  planted foot's reach (`cadence`) */
   private acrossK = 1;
+  /** how hard a runner drives himself aside, off one way and onto another (0 to 1, eased): his steps quicken with it
+   *  (`RunLegs.quickens`) */
+  private cuts = 0;
+  /** how much longer he is in such a change of way (s, `CUT_LASTS`) */
+  private cutFor = 0;
   private hurryK = 1;
   /** the body's lean into its motion (forward, sideways), damped */
   private leanX = 0;
   private leanZ = 0;
+  /** how far a runner leans into the curve he runs (rad, + to his right), how fast that changes, and what of it shows */
+  private curveLean = 0;
+  private curveLeanRate = 0;
+  private curveLeans = 0;
+  /** the lean he is taking up (`curveLean` follows it) */
+  private curveLeanTo = 0;
+  /** the side he turned to last (1 his left, -1 his right), how long ago he took to it, and how long he had kept to the
+   *  other before that (s) */
+  private turnsTo = 0;
+  private turnsFor = 0;
+  private turnedFor = Infinity;
   /** the body's velocity this frame, from its move (m/s) */
   private readonly vNow = new Vec3();
   /** the velocity the game eases the body towards and how quickly (`intend`), and whether it said so this frame */
   private readonly goal = new Vec3();
   /** the body turns to face the way it goes (`intend`): it walks forwards through a turn round, never backpedals */
   private facesWay = false;
+  /** how far a hero is attacking on the move, his facing held on his aim (0 to 1, eased) */
+  private aiming = 0;
+  /** how far his pose holds an aim (0 to 1), set by his model: all that says so of a partner's hero, whose keys aren't
+   *  known here (`intend`) */
+  aimHeld = 0;
+  /** whether he leans into what turns him: whichever way he faces, but through his own eyes, which stay level */
+  private leansToTurn = false;
   /** the goal as the landings follow it (`GOAL_FOLLOW`) */
   private readonly goalSeen = new Vec3();
+  /** the way of the goal, and how fast it keeps turning (rad/s, smoothed): the curve a runner is steered round */
+  private goalWay = NaN;
+  private goalTurn = 0;
   private goalSaid = false;
   /** how hard the body's feet push and brake it, as the game moves it */
   private footing = QUICK;
@@ -779,7 +913,7 @@ export class LegIK {
   private w = 0;
   /** the engine's port of all of this doing its work (`rustLegs.ts`), where the engine has loaded: each call is
    *  handed to it, and the feet read back from it for what the game reads of them */
-  private readonly rust: RustLegs | null;
+  private rust: RustLegs | null;
 
   constructor(private readonly j: Joints) {
     this.legs = [
@@ -798,7 +932,7 @@ export class LegIK {
    * comes to rest (read from the body's own slowing, a co-op copy's, it is known only a few frames later: the last
    * stride landed where the body would have been at speed, 40 to 60 cm past where it stopped).
    */
-  intend(goal: Vec3, facesWay = false, footing: Footing = QUICK): void {
+  intend(goal: Vec3, facesWay = false, footing: Footing = QUICK, leans = facesWay): void {
     if (this.rust) {
       this.rust.intend(goal.x, goal.z, facesWay, footing);
       return;
@@ -807,6 +941,7 @@ export class LegIK {
     this.goalSaid = true;
     this.footing = footing;
     this.facesWay = facesWay;
+    this.leansToTurn = leans;
   }
 
   /** whether the body is moving as the gait sees it (read by the lab) */
@@ -860,12 +995,22 @@ export class LegIK {
     // (and a foot already in the air, a standing step, is that first stride: set off from the other's, the cycle sent
     // the planted foot up two frames after the step left, both in the air, a hop as he set off round a circle)
     const stepping = this.feet.findIndex((foot) => foot.state === 'timed');
-    const first = stepping >= 0 ? stepping : this.footBehind();
+    // (a runner's all but down lands, and the other goes: turning onto his aim as he set off, the foot he had just put
+    // down went again two frames later for what was left of its window)
+    const landing = this.runner && stepping >= 0 && this.feet[stepping].t > STEP_ALL_BUT_DOWN;
+    const stepped = landing ? 1 - stepping : stepping;
+    const first = stepped >= 0 ? stepped : this.footBehind();
     const half = first === null ? Math.round(phase / Math.PI) : this.nearestHalf(phase, first);
-    const off = half * Math.PI - phase;
+    const off = half * Math.PI - phase + (this.runsOff() ? this.runner!.setsOffOn * TAU : 0);
     // (the cycle read as not having moved for it: its rate would read the jump as a pace, or a backpedal)
     this.lastPhase += off;
     return phase + off;
+  }
+
+  /** Whether a runner standing is about to run off, any way but backwards. */
+  private runsOff(): boolean {
+    const goal = this.goal, ahead = Math.sin(this.lastYaw) * goal.x + Math.cos(this.lastYaw) * goal.z;
+    return this.runner !== null && Math.hypot(goal.x, goal.z) > this.runner.runFrom && (ahead > -0.5 || this.facesWay);
   }
 
   /** The foot further behind its hip along the way the game sends the body (`intend`), or null with no way yet. */
@@ -1049,6 +1194,7 @@ export class LegIK {
     this.intended = this.goalSaid;
     this.goalSaid = false;
     this.goalSeen.lerp(this.intended ? this.goal : this.vNow, 1 - Math.exp(-GOAL_FOLLOW * Math.max(dt, 0)));
+    if (this.runner) this.followGoalTurn(dt);
     if (!this.restingAt(_rest)) this.stopFrom = 0;
     else if (this.stopFrom === 0) this.stopFrom = Math.max(this.sp, 1e-3);
     if (dead >= 0 || !this.active) return this.letGo();
@@ -1130,11 +1276,35 @@ export class LegIK {
    */
   get cadence(): number {
     if (!IK) return 1;
-    return this.tempo * (this.rust ? this.rust.cadence : this.moving ? this.acrossK : 1);
+    return this.tempo * (this.rust ? this.rust.cadence : this.moving ? this.acrossK * (1 + (this.runner?.quickens ?? 0) * this.cuts) : 1);
   }
+
+  /** How far the way he runs leans him to a side (rad), whatever his pose does besides: a strike throws its own weight. */
+  get leansAside(): number { return this.leanZ + this.curveLeans; }
 
   /** A model's shorter or longer steps at the same ground speed, applied before the next stride. */
   tempo = 1;
+  /** how far his gait is a run now (0 to 1), for the body over the legs (`walkCycle`) */
+  running = 0;
+  /** the share his arms are on their way through, at an even pace (`running`, eased at both ends) */
+  private ran = 0;
+  /** How far the gait at `speed` is a run, by this body's own changeover. */
+  private runsAt(speed: number, leg: number): number {
+    return runShare(speed, leg, this.runner ?? EVERY_WALKER);
+  }
+
+  /** a runner's push off and low hips, for a body that runs as a man does (`RUN_LEGS`); none, as every walker was */
+  get runner(): RunLegs | null {
+    return this.runs;
+  }
+
+  // (TODO: the engine's port hasn't these yet: a body that asks for them is stepped by the script)
+  set runner(form: RunLegs | null) {
+    this.runs = form;
+    this.rust = form ? null : this.rust;
+  }
+
+  private runs: RunLegs | null = null;
 
   /** The feet as the engine left them, for what the game and the lab read of them (`feet`): their state, place,
    *  turn, stance, a stride's landing and progress and the lab's notes; and the frame's plan the lab reads. */
@@ -1212,7 +1382,8 @@ export class LegIK {
     const line = g.pelvisYaw + (this.backing ? Math.PI : 0);
     const off = turnBetween(line, Math.atan2(g.travel.x, g.travel.z));
     const along = Math.hypot(Math.cos(off), Math.sin(off) / ACROSS);
-    this.acrossK = damp(this.acrossK, this.moving ? along : 1, ACROSS_RATE, g.dt);
+    const back = 1 + ((this.runner?.backPace ?? 1) - 1) * this.runsBack(g);
+    this.acrossK = damp(this.acrossK, this.moving ? along * back : 1, ACROSS_RATE, g.dt);
   }
 
   /** How far forward each thigh points from straight down, in the hips' frame, as solved this frame (rad). */
@@ -1260,8 +1431,8 @@ export class LegIK {
   /** Leaning into the motion, like a body falling forward onto its feet, and back against a stop's braking from a
    *  run (`PUSH_LEAN`): the whole body tips about the ground under it, the head stays level. (By its speed alone, a
    *  body stopping from a run stayed leaning forward 10 degrees until it had stopped, over feet braking it ahead of it,
-   *  and only then came upright. Leant into every push, strafing drawn each reversal threw the trunk forward and back
-   *  and dragged a planted foot.) */
+   *  and only then came upright. Leant so into every push, strafing drawn each reversal threw the trunk forward and
+   *  back and dragged a planted foot: a runner alone leans into one, by a share of it, `pushLean`.) */
   private leanIntoMotion(g: GaitFrame, lean: number): void {
     const j = this.j, v = this.v;
     const forwardX = Math.sin(this.lastYaw), forwardZ = Math.cos(this.lastYaw);
@@ -1271,22 +1442,109 @@ export class LegIK {
     // a third of it 7 frames late; as much as the stop was from a run's speed, read as it began: by the speed smoothed
     // slowly, a short sprint read as a walk)
     const stopping = this.restingAt(_rest);
-    const braking = stopping ? this.brakingNow(_braking) : _braking.set(0, 0, 0);
+    const pushed = stopping || (this.runner !== null && this.moving && this.intended);
+    const braking = pushed ? this.brakingNow(_braking) : _braking.set(0, 0, 0);
     // (and as much as there is momentum left to lean against: by the game's easing a body all but stopped still slows
     // at several m/s², and it stood leant back 7 degrees as it came to rest)
-    const running = runShare(this.stopFrom, g.legReach) * smooth(this.vNow.length() / BRAKE_SPEED);
-    const pushAhead = Math.atan((forwardX * braking.x + forwardZ * braking.z) / GRAVITY) * PUSH_LEAN * running;
+    const running = this.runsAt(this.stopFrom, g.legReach) * smooth(this.vNow.length() / BRAKE_SPEED);
+    const share = stopping || !this.runner ? PUSH_LEAN * running : this.runner.pushLean;
+    const push = Math.atan((forwardX * braking.x + forwardZ * braking.z) / GRAVITY) * share;
+    // (but not back into a push backwards: he backs away from what he faces upright, pushing off the foot before him.
+    // Tipped back into it, he looked about to fall over his heels)
+    const pushAhead = this.runner && !stopping && ahead < 0 ? Math.max(0, push) : push;
     const k = LEAN * lean * this.w;
     const forward = ahead * k + pushAhead * lean * this.w;
     // (and stood still, upright again quickly, as a body that has stopped stands: eased back at a moving body's rate,
     // it still leant back 2 degrees half a second after the stop, and a shot drawn then wheeling round to shoot behind
     // brought the bow arm through the string)
     this.leanX = damp(this.leanX, Math.max(-0.12, Math.min(0.3, forward)), this.moving ? 6 : 12, g.dt);
-    this.leanZ = damp(this.leanZ, Math.max(-0.12, Math.min(0.12, -aside * k)), 6, g.dt);
+    // (a runner going sideways on his aim leans for what turns him, `leanIntoCurve`, and little for his speed: nothing
+    // pushes a body that goes on as it was, and leant 5 degrees all the way it was still leaning so as he had to brake)
+    const sideways = -aside * k * (this.runner?.asideLeans ?? 1);
+    this.leanZ = damp(this.leanZ, Math.max(-0.12, Math.min(0.12, sideways)), 6, g.dt);
     j.body.rotation.x += this.leanX;
     j.body.rotation.z += this.leanZ;
     j.neck.rotation.x -= this.leanX * 0.5;
     j.head.rotation.x -= this.leanX * 0.3;
+    if (this.runner) {
+      const aims = this.intended ? Number(!this.facesWay) : this.aimHeld;
+      this.aiming = damp(this.aiming, aims, 10, g.dt);
+      this.leanIntoCurve(g, this.runner, stopping, lean);
+    }
+  }
+
+  /** A runner leans into a curve with all of him, from his feet, as far as balances the push that turns him (`curveMost`
+   *  at most: the game turns him harder than a body could), his head kept near level. (Upright, his legs alone went out
+   *  sideways under a trunk that never tipped: running in an S he looked to pick his way round something on the road) */
+  private leanIntoCurve(g: GaitFrame, form: RunLegs, stopping: boolean, lean: number): void {
+    // (by the way his player steers him, known before he turns; another's hero by the curve he's seen to go)
+    const steered = this.intended && this.leansToTurn && this.moving && !stopping;
+    const push = steered ? this.brakingNow(_braking) : null;
+    const left = push ? push.x * Math.cos(this.lastYaw) - push.z * Math.sin(this.lastYaw)
+      : this.intended ? 0 : this.curve * this.sp * this.sp;
+    // (how much of his way he has still to turn: twice his speed as he sets off back, none once he goes as he means to)
+    const going = steered ? Math.hypot(this.goal.x, this.goal.z) : 0;
+    // (by the speed he goes at, the square of it, as a turn's lean is: strafing at half a run's speed he leant as far as
+    // at a full run, his trunk some 15 degrees over)
+    const share = Math.min(1, (steered ? going : this.sp) / form.curveSpeed);
+    const most = Math.max(1e-3, form.curveMost * share * share);
+    const balanced = -most * Math.tanh(Math.atan(left / GRAVITY) / most);
+    const wanted = this.facesWay || !this.intended ? balanced * this.keptUp(-balanced / most, form, g.dt) : balanced;
+    const toTurn = going > 0.5 ? Math.hypot(this.goal.x - this.vNow.x, this.goal.z - this.vNow.z) / going : 0;
+    const along = going > 0.5 ? (this.goal.x * this.vNow.x + this.goal.z * this.vNow.z) / (going * going) : 1;
+    // (only out of a way he was going: setting off, his second step came down a third sooner than his first)
+    const goes = this.cutFor > 0 || Math.hypot(this.vNow.x, this.vNow.z) > going / 2;
+    this.cutFor = along < CUT_ALONG && goes ? CUT_LASTS : Math.max(0, this.cutFor - g.dt);
+    const turns = this.cutFor > 0 ? smooth((toTurn - QUICK_FROM) / QUICK_OVER) * Math.abs(wanted) / most : 0;
+    this.cuts = damp(this.cuts, turns, QUICK_RATE, g.dt);
+    this.curveLeanTo = wanted;
+    // (gathered and let go smoothly: a key pressed turns the push on at once)
+    const dt = Math.min(g.dt, 0.05), rate = form.curveRate;
+    this.curveLeanRate += (rate * rate * (wanted - this.curveLean) - 2 * rate * this.curveLeanRate) * dt;
+    this.curveLean += this.curveLeanRate * dt;
+    this.curveLeans = this.curveLean * lean * this.w;
+    this.j.body.rotation.z += this.curveLeans;
+    if (this.facesWay || !this.intended) {
+      this.j.neck.rotation.z -= this.curveLeans * 0.5;
+      this.j.head.rotation.z -= this.curveLeans * 0.35;
+    } else {
+      this.keepAimLevel(form);
+    }
+  }
+
+  /** The share of a curve's lean he takes, turned `to` a side now (the share of his most, his left over 0): all of it in a
+   *  turn he keeps to, and little swerving from side to side. A body tips over in some third of a second and as slowly
+   *  back, so a runner who swerves quicker keeps it over the middle and his legs go from side to side under it. */
+  private keptUp(to: number, form: RunLegs, dt: number): number {
+    this.turnsFor += dt;
+    const side = Math.abs(to) > SIDE_FROM ? Math.sign(to) : 0;
+    if (side && side !== this.turnsTo) {
+      this.turnedFor = this.turnsTo ? this.turnsFor : Infinity;
+      this.turnsTo = side;
+      this.turnsFor = 0;
+    }
+    const kept = Math.max(this.turnedFor, this.turnsFor);
+    return form.swerves + (1 - form.swerves) * smooth((kept - form.swervesFrom) / form.swervesOver);
+  }
+
+  /** On his aim, his trunk leans less than his legs and his head hardly at all, whichever way his chest is turned to
+   *  shoot: his legs drive out from under a body that goes on fighting. */
+  private keepAimLevel(form: RunLegs): void {
+    const { hips, spine, chest, neck, head } = this.j;
+    const back = -this.curveLeans;
+    // (about the way he faces, in each joint's own frame: an archer's chest is side on to it)
+    _above.copy(hips.quaternion);
+    this.tipAbout(spine, back * form.trunkStays);
+    _above.multiply(spine.quaternion).multiply(chest.quaternion);
+    this.tipAbout(neck, back * (AIM_HEAD - form.trunkStays) * 0.6);
+    _above.multiply(neck.quaternion);
+    this.tipAbout(head, back * (AIM_HEAD - form.trunkStays) * 0.4);
+  }
+
+  /** Turns `joint` by `angle` (rad) about the way the body faces, `_above` the turns from the body down to it. */
+  private tipAbout(joint: Node, angle: number): void {
+    _tipAxis.set(0, 0, 1).applyQuaternion(_tip.copy(_above).invert());
+    joint.quaternion.premultiply(_tip.setFromAxisAngle(_tipAxis, angle));
   }
 
   /** A body that travels sideways to where it faces (aiming, casting) turns its pelvis and legs towards the way it
@@ -1368,7 +1626,7 @@ export class LegIK {
     // (each way's cost: how far the legs go off the pelvis's line, and how far the pelvis has to turn to get there)
     const offForwards = Math.abs(rel - forwards), offBackwards = Math.abs(back - backwards);
     const costForwards = offForwards + TURN_COST * Math.abs(forwards - now);
-    const costBackwards = offBackwards + TURN_COST * Math.abs(backwards - now);
+    const costBackwards = offBackwards + TURN_COST * Math.abs(backwards - now) + (this.runner ? RUNS_BACK_COST : 0);
     // (a body turning to face the way it goes is only a moment from it: walked backwards as it turned round from a
     // run, the legs turned round twice in 13 frames, and a foot just down went again, out of turn)
     if (this.facesWay && this.intended) {
@@ -1394,6 +1652,10 @@ export class LegIK {
     j.body.updateWorldMatrix(false, false);
     j.hips.updateWorldMatrix(false, false);
     g.pelvisAt.setFromMatrixPosition(j.hips.matrixWorld);
+    g.leantHigh = Math.max(0.1, g.pelvisAt.y - j.body.matrixWorld.elements[13]);
+    const aside = -Math.tan(this.curveLeans) * g.leantHigh;
+    g.leant.set(Math.cos(g.facing) * aside, 0, -Math.sin(g.facing) * aside);
+    g.pelvisAt.sub(g.leant);
   }
 
   /** The body's own velocity and the cycle's rate, smoothed, and the gait's timing from them. */
@@ -1435,15 +1697,21 @@ export class LegIK {
     // the share of the cycle on the ground: less as the speed rises (a run has both feet in the air a while), so the
     // stance's travel stays within the legs' reach
     const firstCycle = TAU / Math.max(this.rate, 0.5);
-    const stance = WALK_STANCE + (STANCE - WALK_STANCE) * runShare(speed, g.legReach);
+    const runStance = this.asRunner(STANCE, (run) => AHEAD + run.behind);
+    const stance = WALK_STANCE + (runStance - WALK_STANCE) * this.runsAt(speed, g.legReach);
     const reachDuty = Math.max(0.2, stance * g.legReach / Math.max(0.1, speed * firstCycle));
-    g.duty = Math.min(dutyAt(speed, g.legReach), reachDuty);
+    g.duty = Math.min(dutyAt(speed, g.legReach, this.runner ?? EVERY_WALKER), reachDuty);
+    // (taken up and let go over a third of a second: his legs change over in two or three frames as he sets off or
+    // stops, and with them his arms went from hanging to a runner's bend, the elbow turning 77 degrees in a frame)
+    const ran = this.moving ? this.runsAt(speed, g.legReach) : 0, most = g.dt / RUN_ARMS_EASE;
+    this.ran += Math.max(-most, Math.min(most, ran - this.ran));
+    this.running = smooth(this.ran);
     g.halfSwing = (1 - g.duty) / 2;
     g.cycle = TAU / Math.max(this.rate, 0.5);
     // at a run a planted foot creeps on with the body a little (SLIP of its speed), so the stance keeps to a range the
     // legs can take without the splits
     g.slip = SLIP * smooth((speed - 2) / 3.5);
-    const ahead = WALK_AHEAD + (AHEAD - WALK_AHEAD) * runShare(speed, g.legReach);
+    const ahead = WALK_AHEAD + (AHEAD - WALK_AHEAD) * this.runsAt(speed, g.legReach);
     g.landAhead = Math.min(speed * g.duty * g.cycle * 0.5 * (1 - g.slip), ahead * g.legReach);
   }
 
@@ -1475,13 +1743,15 @@ export class LegIK {
     f.fk.ankle.copy(leg.ankle.quaternion);
     const own = this.followPose(g, f, i, legW);
     // (the hip joint, and which side of the pelvis's middle this leg is)
-    g.hip.copy(leg.thigh.position).applyMatrix4(this.j.hips.matrixWorld);
+    g.hip.copy(leg.thigh.position).applyMatrix4(this.j.hips.matrixWorld).sub(g.leant);
     const across = (g.hip.x - g.pelvisAt.x) * g.pelvisSide.x + (g.hip.z - g.pelvisAt.z) * g.pelvisSide.z;
     g.legSide = Math.sign(across) || (i === 0 ? 1 : -1);
     if (this.moving && !own) {
       // (a foot re-stepping does not take the other one's swing with it, or both leave the ground at once and the body
       // drops between them; at a walk the other waits)
-      if (f.state !== 'timed' && this.restingAt(_rest)) this.walkFoot(g, f, i);
+      const resting = this.restingAt(_rest);
+      if (this.runner && f.state === 'timed' && !f.fast && !resting) this.stepOnInto(g, f, i);
+      if (f.state !== 'timed' && resting) this.walkFoot(g, f, i);
       else if (f.state !== 'timed') this.lockedFoot(g, f, i);
     } else if (f.state === 'swing') {
       this.finishStoppedStride(g, f, i);
@@ -1613,6 +1883,23 @@ export class LegIK {
       // (but not the frame it came down: a reversal of the cycle can bring its window back at once)
       const early = !inWindow && this.leavesAtHipsEnd(g, f, i);
       if (!(inWindow || early) || f.stance < STRIDE_AFTER) return;
+      // (a runner's that came down in this window, late in it, stays: gone again, it was up a frame or three, and the
+      // other foot left with it)
+      const downIn = f.stance < Math.max(0, where) * 2 * g.halfSwing * g.cycle;
+      const stays = (where > LATE_IN_WINDOW || f.broughtDown) && !f.hipPast;
+      // (nor does one go again with the other only just gone: changing direction every third of a second, both left
+      // within a frame of each other, a hop; or about to go: hurried down as he changed sides, it was up again two
+      // frames on, and the other a frame after it. But not once its own leg has run out: stopping, his cycle slows and
+      // the other's turn never comes, and it skidded 6 cm waiting for it)
+      const other = this.feet[1 - i], otherDue = this.dueIn(g, other);
+      const otherGoes = other.state === 'plant' && otherDue > 0 && otherDue < HOP_GAP && f.legLeft > g.dt && !f.hipPast;
+      if (this.runner && inWindow && downIn && (stays || otherGoes || this.justLeft(g, f, other))) return;
+      // (nor right after the other stepped on its own, landed out of his reach as he turned round at a walk: both were up
+      // together, a hop)
+      const otherStepped = other.state === 'timed' && other.air < HOP_GAP && f.legLeft > g.dt && !f.hipPast;
+      if (this.runner && inWindow && otherStepped) return;
+      // (and his second waits for the first to land: both were up at once as he set off, on neither foot)
+      if (this.feet[1 - i].first && this.feet[1 - i].state === 'swing') return;
       this.beginStride(g, f, where, early);
       f.tw0 = early ? this.toNextWindow(g, where) : Math.max(0, Math.min(0.9, where));
       f.leftFor = early ? 'dragged' : 'its window';
@@ -1623,8 +1910,35 @@ export class LegIK {
       this.reaimStride(g, f, i);
       const toCome = !inWindow && f.tw0 < 0;
       f.tw0 = toCome ? this.toNextWindow(g, where) : Math.max(0, Math.min(0.9, where));
+      f.aimedAnew = !toCome;
     }
-    f.t = Math.min(1, Math.max(f.t, this.throughWindow(g, f, inWindow, where)));
+    // (a runner's no faster than a foot swings: the cycle turned round under him, the stride's window was behind it and
+    // the foot came down in a frame, his knee turning 48 degrees. But one all but down as his way turned lands in the
+    // time it had left: given a whole swing again, the other foot left before it was down, and both swung together from
+    // then on, up 22 frames and landing at once, one of them dragged 35 cm)
+    const through = f.first ? f.t + g.dt / this.runner!.setsOff : this.throughWindow(g, f, inWindow, where);
+    const pace = Math.max(1 / RUN_SWING_LEAST, f.aimedAnew ? f.pace : 0);
+    const quickest = this.runner && !inWindow && !f.first ? f.t + g.dt * pace : 1;
+    const went = f.t;
+    f.t = Math.min(1, Math.max(f.t, Math.min(through, quickest)));
+    // (and one the leg he stands on is about to run out for hurries down, if it would come late at the pace it goes: a
+    // reversal stops the cycle and the swing with it)
+    const other = this.feet[1 - i], lands = (1 - f.t) / Math.max(1e-3, (f.t - went) / g.dt);
+    // (sooner as he drives himself aside: with a flight of 0.2 s let by, and the other held till this was three quarters
+    // on, the foot that drove him the other way at a strafe slid 5 frames on its toes, its knee straight, up to 6 cm)
+    f.landsIn = lands;
+    const late = other.drove ? other.legLeft + this.airLet(g) : CATCH_IN + FLIGHT;
+    if (this.runner && other.state === 'plant' && other.legLeft <= CATCH_IN && lands > late) {
+      f.t = Math.min(1, Math.max(f.t, went + g.dt / CATCH_SWING));
+      f.landsIn = Math.min(lands, (1 - f.t) * CATCH_SWING);
+    }
+    // (and one all but down as the cycle turned round comes down once the other has gone: it waited for its window to
+    // come back to where it was, 5 to 8 frames held out with nothing under him, his feet a metre apart)
+    const waits = f.t <= went && f.t > CATCHES;
+    if (this.runner && waits && !f.first && other.state !== 'plant') {
+      f.t = Math.min(1, went + g.dt / RUN_SWING_LEAST);
+      f.broughtDown = true;
+    }
     if (f.t >= 1) {
       this.land(f, this.landingYaw(g, f));
       return;
@@ -1638,7 +1952,22 @@ export class LegIK {
    *  left it behind (waiting for the cycle, a hip stood 15 degrees past its range), the other foot not just gone. */
   private leavesAtHipsEnd(g: GaitFrame, f: Foot, i: number): boolean {
     const other = this.feet[1 - i];
-    return f.hipPast && other.state !== 'timed' && !this.justLeft(g, f, other);
+    // (a runner's too with its leg run out of length: backing up out of a run ahead, the foot in front of him stayed
+    // down till the cycle came round, his knee locked straight, and slid the last 4 to 7 cm. But never with the other
+    // still on its way, which hurries down for it: let go then, he hung off both feet for a third of a second)
+    const allButDown = f.drove ? other.landsIn <= this.airLet(g) : other.t > CATCHES;
+    const caught = other.state === 'plant' || (other.state === 'swing' && allButDown);
+    // (or with its own turn a frame or three off: turned square off his way he lands less far ahead of himself, and the
+    // foot left behind waited its last frame out, his knee locked, and slid 6 cm in it)
+    const outOfLeg = this.runner !== null && f.legLeft <= g.dt && (caught || this.dueIn(g, f) < DUE_SOON);
+    return (f.hipPast || outOfLeg) && other.state !== 'timed' && !this.justLeft(g, f, other, outOfLeg && f.drove);
+  }
+
+  /** How long a runner may be off both feet as the leg he drove himself aside off leaves (s): as long as between the
+   *  steps of the run he is in, left as early as a foot may (held to a jog's, a run's legs hurried at every step, 34 cm
+   *  in a frame against 23). */
+  private airLet(g: GaitFrame): number {
+    return Math.max(CATCH_AIR, (2 * g.halfSwing - 0.5) * g.cycle + DUE_SOON);
   }
 
   /** How far through its stride a foot is that left at `tw0` of its window (under 0: before it), now at `where`. */
@@ -1651,13 +1980,15 @@ export class LegIK {
   }
 
   /** Whether `other` left the ground too lately for planted foot `f` to go too (`HOP_GAP`, `GALLOP_GAP`). */
-  private justLeft(g: GaitFrame, f: Foot, other: Foot): boolean {
+  private justLeft(g: GaitFrame, f: Foot, other: Foot, drivenOff = false): boolean {
     // (dragged at a run, only the hop's gap: waiting out the gallop's, a foot left behind by a run's reversal skidded on
     // with the body up to a metre, or held, its hip went 28 degrees past its extension)
-    const running = runShare(g.speed, g.legReach) > 0.5;
+    // (at any speed for the foot he drove himself aside off, its leg run out: he is all but still as he changes sides,
+    // and it skidded 5 frames on its toes. The other is on its way down by then, no gallop)
+    const running = this.runsAt(g.speed, g.legReach) > 0.5;
     // (a leg at its hip's end waits the gallop's too: let go after the hop's, a sharp turn galloped, 34 strides of the
     // gait check against 7, for a degree of his hip's range on a frame here and there)
-    const gap = f.dragged && running ? HOP_GAP : Math.max(HOP_GAP, GALLOP_GAP * g.cycle);
+    const gap = drivenOff || (f.dragged && running) ? HOP_GAP : Math.max(HOP_GAP, GALLOP_GAP * g.cycle);
     return other.state !== 'plant' && other.air < gap;
   }
 
@@ -1669,6 +2000,11 @@ export class LegIK {
    *  nail. */
   private toNextWindow(g: GaitFrame, where: number): number {
     return where > 1 ? where - 1 / (2 * g.halfSwing) : where;
+  }
+
+  /** How long it is till foot `f`'s next window opens (s; under 0 in one). */
+  private dueIn(g: GaitFrame, f: Foot): number {
+    return -this.toNextWindow(g, f.window) * 2 * g.halfSwing * g.cycle;
   }
 
   /** Whether the body is leaving a planted foot behind: out of reach, across the pelvis's middle, or further from its
@@ -1699,8 +2035,13 @@ export class LegIK {
     f.yawA = f.yaw;
     f.carry = 0;
     f.pitch0 = f.shown;
+    f.pitchRate = this.runner ? Math.max(0, f.shown - f.shownBefore) / g.dt : 0;
+    f.kneeYaw0 = f.kneeYaw;
+    f.hipLeft = g.hip.y;
     f.rel0 = (f.pos.x - g.hip.x) * travel.x + (f.pos.z - g.hip.z) * travel.z;
     f.t = 0;
+    f.broughtDown = false;
+    f.aimedAnew = false;
     // (a run's stride begun late in its window lands at its end, keeping the rhythm's flight; a walk's takes a whole
     // swing, landing late by as much, and the walk's time on both feet takes the lateness back over the next steps:
     // squeezed into what was left of its window by waiting for the other foot to land, it landed short, the body
@@ -1718,6 +2059,9 @@ export class LegIK {
     // apart and left again so, both legs swinging together through the first three strides, a gallop)
     const other = this.feet[this.feet[0] === f ? 1 : 0];
     if (f.fromStand && other.state === 'plant') f.pace = Math.max(f.pace, 1 / FIRST_STRIDE);
+    // (and only where the cycle was set for it, past the middle of its swing: begun at its window's start, as he turned
+    // onto his aim setting off, it was down long before the window closed and went again two frames later, a hop)
+    f.first = f.fromStand && other.fromStand && progress > 0.5 && this.runsOff();
     f.fromStand = false;
     f.over = false;
     f.riserSide = 0;
@@ -1781,6 +2125,7 @@ export class LegIK {
     f.carry = Math.max(0, f.pos.y - ground - this.shape![i].sole * g.scale);
     f.A.set(f.pos.x, ground, f.pos.z);
     f.pitch0 = f.shown;
+    f.pitchRate = 0;
     const turned = f.dir.dot(g.travel) < 0 ? this.runningShare(g) : 0;
     const least = REAIM_LEAST + (SWING_LEAST - REAIM_LEAST) * turned;
     f.span = Math.max(0.7 * g.halfSwing, f.span * (1 - f.t), least / g.cycle);
@@ -1790,6 +2135,24 @@ export class LegIK {
     f.dir.copy(g.travel);
     f.rel0 = NaN;
     f.riserSide = 0;
+  }
+
+  /** A runner's standing step still in the air as he sets off is his first stride, on from where the foot is (put down
+   *  where he stood first, it went again two frames later for what was left of its swing, three or four frames). */
+  private stepOnInto(g: GaitFrame, f: Foot, i: number): void {
+    const u = legU(g.phase, i), where = (u - (0.5 - g.halfSwing)) / (2 * g.halfSwing);
+    if (where < 0 || where > LATE_IN_WINDOW) return;
+    f.state = 'swing';
+    f.t = 0;
+    f.tw0 = where;
+    f.span = 2 * g.halfSwing * (1 - where);
+    f.pace = 1 / Math.max(SWING_LEAST, f.span * g.cycle);
+    f.yawA = f.shownYaw;
+    f.kneeYaw0 = f.kneeYaw;
+    f.hipLeft = g.hip.y;
+    f.fromStand = f.fromRest = false;
+    f.leftFor = 'its window';
+    this.reaimStride(g, f, i);
   }
 
   /** It stopped mid-stride: the step is finished in time from where the foot is now, landing under the hip. */
@@ -1814,6 +2177,7 @@ export class LegIK {
   private tendPlantedFoot(g: GaitFrame, f: Foot, i: number, own: boolean): void {
     const other = this.feet[1 - i], reach = g.legReach;
     f.stance += g.dt;
+    f.drove = this.cuts > CUTTING || (f.drove && f.stance > g.dt);
     // (stood a while: slowed through a reversal, a body stands for a frame or two)
     if (!this.moving && this.standK > STOOD) f.fromStand = true;
     if (this.moving && g.slip > 0) {
@@ -1823,7 +2187,9 @@ export class LegIK {
     // (a leg dragged while the other has only just left is held from going with it, a gallop, and its foot skids on
     // with the body meanwhile, as a foot caught behind a sudden turn does: held where it was, the hip went up to 28
     // degrees past its extension for a third of a second)
-    if (this.moving && f.dragged && this.justLeft(g, f, other)) {
+    // (not one bent too far at the ankle alone: that lifts its heel where it stands. Skidding, it bent no less, and a
+    // foot under a warrior sunk low as he turned back went 21 cm along with him)
+    if (this.moving && f.skids && this.justLeft(g, f, other)) {
       f.P.x += this.gv.x * g.dt;
       f.P.z += this.gv.z * g.dt;
     }
@@ -1833,6 +2199,9 @@ export class LegIK {
     const footYaw = g.pelvisYaw + (this.moving ? 0 : f.syaw + f.splitTurn), off = turnBetween(f.yaw, footYaw);
     if (Math.abs(off) > YAW_MAX) this.turnOnBall(f, i, footYaw - Math.sign(off) * YAW_MAX, g.scale);
     const spot = this.spotFor(g, f, i, footYaw);
+    // (a runner's standing foot measured from where a step would put it, out from under him: stopped across the pelvis,
+    // the spot it kept there was nearer the middle than any foot lands, and it stepped to where it stood five times over)
+    if (this.runner && !this.moving) this.keepToSide(spot);
     const turnedOff = !this.moving && f.stand ? 0.15 * reach * Math.abs(turnBetween(f.yaw, footYaw)) : 0;
     const dev = Math.hypot(f.P.x - spot.x, f.P.z - spot.z) + turnedOff;
     // (a foot the pelvis has turned past, onto the other leg's side, steps back to its own: the legs never stay
@@ -1950,7 +2319,8 @@ export class LegIK {
     // sole's clearance: a run's pointed toes lift the ankle over it, so half again as high as a jog's drove the thigh
     // up to 70 degrees in the swing, a runner's 41)
     const runLift = Math.min(0.2, Math.max(0.05, 0.04 + 0.03 * speed));
-    const height = (WALK_LIFT + (runLift - WALK_LIFT) * runShare(speed, g.legReach)) * sc;
+    const jogLift = runLift + (Math.min(runLift, AIMING_LIFT) - runLift) * this.skims();
+    const height = (WALK_LIFT + (jogLift - WALK_LIFT) * this.runsAt(speed, g.legReach)) * sc;
     const rise = Math.sin(Math.PI * Math.pow(Math.min(1, f.t), 1 - 0.2 * run));
     // (a standing step's gently off the ground and onto it: up at a stride's full speed in its first frame, 2 cm, it
     // bent the straight leg it stood on 16 to 34 degrees at the knee in that frame, and as much in its last)
@@ -1958,7 +2328,10 @@ export class LegIK {
     // (a run's heel comes up behind the hips before the leg comes through, as a runner's does: `RUN_SWING_*`)
     const runner = f.state === 'swing' ? this.runnersShare(g, f) : 0;
     if (runner > 0) this.runnersSwing(g, f, _runSwing);
-    const lift = runner > 0 ? lifted + (_runSwing.y - lifted) * runner : lifted;
+    // (a runner's foot goes up with his hips: swung over the ground's line alone, the leg was pulled straight as they
+    // rose, six frames before it landed, and hung there)
+    const hipUp = this.runner && runner > 0 ? this.hipRisen(g, f, e, i) : 0;
+    const lift = runner > 0 ? lifted + (_runSwing.y + hipUp - lifted) * runner : lifted;
     f.pos.set(f.A.x + (f.B.x - f.A.x) * e, 0, f.A.z + (f.B.z - f.A.z) * e);
     if (f.state === 'swing' && speed > 0.5) this.swingInHipFrame(g, f, runner);
     // (back out to its own side over the first half of its swing: at once, a foot leaving from across the pelvis's
@@ -1969,24 +2342,47 @@ export class LegIK {
     if (f.state === 'swing') this.keepToSide(f.pos, Math.sin(Math.PI * f.t), SWING_GAP);
     const groundA = f.A.y, groundB = this.under(i, f.B.x, f.B.z, landYaw, sc);
     // (the sole's line under the ankle, its lowest point on the swing's way)
-    const tilt = this.tilt(shape, f.pitch) * sc;
+    // (a runner's way through the air is his ankle's own: the tilt he left with alone, gone as he lands. Raised by its
+    // pitch all through, his foot came down late and the knee opened 21 degrees a frame, a runner's 13)
+    const pitched = this.tilt(shape, f.pitch) * sc;
+    const leftBy = this.runner && runner > 0 ? this.tilt(shape, f.pitch0) * sc * (1 - f.t) : pitched;
+    const tilt = pitched + (leftBy - pitched) * runner;
     f.swung = groundA + (groundB - groundA) * e + lift + f.carry * (1 - e) + tilt;
     f.pos.y = f.swung + shape.sole * sc;
+    // (leaning into a curve, a lifted foot comes in with the leg: over the ground's line alone, it was out to the side of
+    // the leg it hangs from, and the knee pushed the robe out)
+    const high = (f.pos.y - g.leantFrom) / g.leantHigh * smooth(f.t / 0.3) * (1 - smooth((f.t - 0.75) / 0.25));
+    f.pos.x += g.leant.x * high;
+    f.pos.z += g.leant.z * high;
     // toe down as it leaves, up as it lands (but a standing step's flat, as it stands: come down on its heel, the foot
     // was flat a frame later, the ankle turning 11 degrees and the knee 14 in that frame)
     const heelFirst = standingStep(f) ? 0 : smooth((f.t - 0.7) / 0.3);
     f.pitch = 0.32 * (1 - smooth(f.t * 2.5)) - 0.2 * heelFirst;
+    // (running backwards, near level and onto its toes, as it is put down: hung from the shin, his toes were under the
+    // floor and his thigh lifted over them to 57 degrees; landed flat, the ankle went up 8 cm in a frame)
+    const back = f.state === 'swing' ? this.runsBack(g) : 0;
+    f.pitch += (this.stanceRoll() * smooth((f.t - 0.5) / 0.5) - f.pitch) * back;
     // (a run's pointed from its shin, as a runner's: its sole's line clears the ground by the pitch it is shown with;
     // posed from the shin after its swing was placed, the toes went into the floor in its first frame up, and the
     // floor's own levelling twisted the ankle 14 degrees past its range)
-    const pointed = runShare(speed, g.legReach) * (1 - smooth((f.t - RUN_TOE_HOLD) / (RUN_TOE_LEVEL - RUN_TOE_HOLD)));
+    // (a hero strafing keeps it near level: pointed from a shin already back, it lifted its ankle to clear its own toes,
+    // which took the shin further back and the toes with it, to 33 cm: his shin level behind the leg he stood on)
+    const pointed = (this.runner ? 1 - this.goesAcross(g) : 1) * (1 - this.skims()) * this.runsAt(speed, g.legReach) * (1 - back)
+      * (1 - smooth((f.t - RUN_TOE_HOLD) / (RUN_TOE_LEVEL - RUN_TOE_HOLD)));
+    const pointedBy = this.atPace(g, 'pointedJogs', 'pointed');
     if (pointed > 0) {
-      const fromShin = f.shinBack + RUN_TOE_OFF * (1 - smooth(f.t / RUN_TOE_SQUARE));
+      const points = this.asRunner(RUN_TOE_OFF * (1 - smooth(f.t / RUN_TOE_SQUARE)), (run) =>
+        this.atPace(g, 'pointJogs', 'point') * (1 - smooth((f.t - pointedBy) / (run.square - pointedBy))));
+      const fromShin = f.shinBack + points;
       f.pitch += (fromShin - f.pitch) * pointed;
     }
     // (from the pitch the foot had as it left: a heel already peeled up carries on into the swing)
-    const left = smooth(f.t * 3);
+    const left = this.asRunner(smooth(f.t * 3), () => smooth(pointed > 0 ? f.t / pointedBy : f.t * 3));
     f.pitch = f.pitch0 + (f.pitch - f.pitch0) * left;
+    // (and a runner's still goes up at the rate it left with, slowing into the swing: stopped dead as his toes left the
+    // ground, the ankle's push of 20 degrees a frame ended in one)
+    const since = f.t / f.pace + g.dt, carriesOn = 1 - since / (pointedBy / f.pace + g.dt);
+    if (f.state === 'swing' && carriesOn > 0) f.pitch += f.pitchRate * since * carriesOn * carriesOn;
     // (the shin as the leg is solved this frame, not as it was: a knee folding up behind turns it 10 degrees a frame)
     f.shinShare = pointed * left;
     f.stance = 0;
@@ -2005,20 +2401,33 @@ export class LegIK {
     const looked = Math.min(way, CLEAR_AHEAD * sc);
     const standing = standingStep(f), lands = standing ? STANDING_LANDS : CLEAR_LANDS;
     const landing = smooth((f.t - lands) / (1 - lands));
-    const margin = (standing ? STANDING_CLEAR : 1) * CLEAR * sc * smooth(f.t / 0.25) * (1 - landing);
-    const across = Math.cos(f.tip) * sc, down = Math.sin(f.tip) * sc;
+    // (a runner's toes skim the ground, read as they will be tipped this frame and from his ankle as it is, not from a
+    // flat sole's height over it: held 11 cm too high under the hip with his toes hanging, his foot dropped at once as
+    // they came up, and his knee snapped from 85 degrees to 37 in two frames)
+    const runs = this.runner && f.state === 'swing' ? this.runnersShare(g, f) + this.runsBack(g) : 0;
+    const clears = CLEAR + ((this.runner?.clears ?? CLEAR) - CLEAR) * runs;
+    const margin = (standing ? STANDING_CLEAR : 1) * clears * sc * smooth(f.t / 0.25) * (1 - landing);
+    const tip = f.tip + f.tipTurned * runs;
+    const across = Math.cos(tip) * sc, down = Math.sin(tip) * sc;
+    const sole = shape.sole * sc * (1 - Math.cos(tip)) * runs;
     let lowest = -Infinity;
     for (let k = 0; k <= CLEAR_STEPS; k++) {
       const ahead = looked * k / CLEAR_STEPS, s = way > 1e-6 ? ahead / way : 0;
       const x = f.pos.x + toX * s, z = f.pos.z + toZ * s;
       for (const along of [-shape.heel, 0, 0.5 * shape.toe, shape.toe]) {
         const ground = groundHeight(x + Math.sin(yaw) * along * across, z + Math.cos(yaw) * along * across);
-        lowest = Math.max(lowest, ground + margin + along * down - ahead * CLEAR_SLOPE);
+        lowest = Math.max(lowest, ground + margin + along * down - sole - ahead * CLEAR_SLOPE);
       }
     }
     if (landing > 0) lowest += (this.under(i, f.pos.x, f.pos.z, landYaw, sc) - lowest) * landing;
     const need = Math.max(0, lowest - swung);
-    f.clear = need >= f.clear || landing > 0 ? need : damp(f.clear, need, CLEAR_DOWN, g.dt);
+    if (this.runner && need < f.clear) {
+      // (what a runner's foot is still held up by goes over the landing: let go of whole as it began, his foot dropped
+      // 5 cm in a frame as he turned back)
+      f.clear = need + (damp(f.clear, need, CLEAR_DOWN, g.dt) - need) * (1 - landing);
+    } else {
+      f.clear = need >= f.clear || landing > 0 ? need : damp(f.clear, need, CLEAR_DOWN, g.dt);
+    }
     return f.clear;
   }
 
@@ -2068,6 +2477,7 @@ export class LegIK {
   /** Where a foot in the air will land: under where its hip will be by then, a half stance ahead (standing, on its
    *  stance's spot), on its own side of the pelvis's middle and, standing, off any edge. */
   private aimLanding(g: GaitFrame, f: Foot, i: number, landYaw: number): void {
+    f.landTurn = 0;
     // (a phase that has all but stopped, turning round, would put the landing metres off)
     const left = f.state === 'swing' ? (1 - f.t) * (1 - g.duty) * g.cycle : (1 - f.t) * f.dur;
     const remain = Math.min(0.6, left);
@@ -2109,7 +2519,8 @@ export class LegIK {
       if (settle > 0) this.settleSideways(f.B, g.travel, settle);
     }
     if (this.moving && !resting) this.drawToTrack(g, f.B);
-    this.keepToSide(f.B, 1, resting ? EDGE_GAP : GAP + this.bracedOut());
+    const backs = (this.runner?.backApart ?? 0) * this.runsBack(g);
+    this.keepToSide(f.B, 1, resting ? EDGE_GAP : Math.max(GAP + this.bracedOut(), backs));
     if (this.moving) f.landShift = damp(f.landShift, this.offRiser(g, f, i, landYaw), 20, g.dt);
     // (a stopping body's stride lands on its landing, as far from the hip as that is now, not as far ahead of where
     // the hip will be: the hips come back over the body as its lean comes off, and the foot aimed by them landed 15 to
@@ -2130,18 +2541,77 @@ export class LegIK {
    * turn came round.) Within the legs' reach ahead (`AHEAD`, a walk's `WALK_AHEAD`).
    */
   private neutralPoint(g: GaitFrame, f: Foot, landIn: number): void {
-    predictMotion(this.vNow, this.goalSeen, landIn, _predicted, this.footing);
+    predictMotion(this.vNow, this.goalIn(landIn), landIn, _predicted, this.footing);
     const landX = _predicted.at.x, landZ = _predicted.at.z;
-    predictMotion(this.vNow, this.goalSeen, landIn + g.duty * g.cycle, _predicted, this.footing);
+    const leaveIn = landIn + g.duty * g.cycle;
+    predictMotion(this.vNow, this.goalIn(leaveIn), leaveIn, _predicted, this.footing);
     let halfX = (_predicted.at.x - landX) / 2, halfZ = (_predicted.at.z - landZ) / 2;
     const half = Math.hypot(halfX, halfZ);
-    const most = (WALK_AHEAD + (AHEAD - WALK_AHEAD) * runShare(g.speed, g.legReach)) * g.legReach;
+    // (a runner's foot lands pointing the way he'll go over it: pointed the way he faced as it landed, he turned on it
+    // through a curve till his ankle ran out, and it slid)
+    const turns = this.runner && this.facesWay && half > 0.05 ? turnBetween(g.facing, Math.atan2(halfX, halfZ)) : 0;
+    f.landTurn = Math.max(-LAND_TURN, Math.min(LAND_TURN, turns));
+    const most = (WALK_AHEAD + (AHEAD - WALK_AHEAD) * this.runsAt(g.speed, g.legReach)
+      + ((this.runner?.backLands ?? AHEAD) - AHEAD) * this.runsBack(g)) * g.legReach;
     if (half > most) {
       halfX *= most / half;
       halfZ *= most / half;
     }
+    // (a runner's first off from standing under him, for the push: half its stance's ground ahead, it braked him)
+    const ahead = f.first ? this.runner!.setsOffAhead * g.legReach : half;
+    if (half > ahead) {
+      halfX *= ahead / half;
+      halfZ *= ahead / half;
+    }
+    if (this.runner) {
+      _half.set(halfX, 0, halfZ);
+      const outside = this.plantOutside(g, this.runner, landIn, _half);
+      // (eased there from where the foot was going: a key pressed moves its landing by 30 cm)
+      f.outside = f.t > 0 ? damp(f.outside, outside, PLANT_EASE, g.dt) : outside;
+      halfX += _side.x * f.outside;
+      halfZ += _side.z * f.outside;
+    }
     f.B.set(g.hip.x + landX + halfX, 0, g.hip.z + landZ + halfZ);
     this.neutralAhead = halfX * f.dir.x + halfZ * f.dir.z;
+  }
+
+  /**
+   * How far to his left a runner's landing (`half` past where his hip will be) is moved out from under him where his
+   * foot has to push him aside: his hips, leaning into the push, stay to the side it pushes them from the moment it is
+   * down, wherever they still drift before they turn. (In the middle of the ground his hips cover over it, as for a
+   * steady run, the foot that turned a strafe came down 10 to 25 cm on the side he was going to, where no foot can push
+   * him there from: his body slid from side to side over legs that had nothing to do with it.)
+   *
+   * `_side` is his left then. By the keys as they are, not as the landings follow them (`goalSeen`): who turns knows which way.
+   */
+  private plantOutside(g: GaitFrame, form: RunLegs, landIn: number, half: Vec3): number {
+    predictMotion(this.vNow, this.goal, landIn, _predicted, this.footing);
+    const { x, z } = _predicted.v;
+    // (his side as he'll face by then: running, the way he goes)
+    const turned = this.facesWay && Math.hypot(x, z) > 1;
+    const faces = turned ? Math.atan2(x, z) : g.facing;
+    const side = _side.set(Math.cos(faces), 0, -Math.sin(faces));
+    const lands = x * side.x + z * side.z;
+    stepVelocity(_predicted.v, this.goal, PREDICT_DT, this.footing);
+    const push = (_predicted.v.x * side.x + _predicted.v.z * side.z - lands) / PREDICT_DT;
+    const hard = smooth((Math.abs(push) - PLANT_FROM) / PLANT_OVER);
+    if (!hard) return 0;
+    const way = Math.sign(push);
+    // (how long he still drifts against the push, and how far)
+    const against = Math.max(0, -lands * way);
+    const turnsIn = against / Math.abs(push);
+    const drifts = (against * turnsIn) / 2;
+    const hips = Math.min(this.leantIn(g, form, landIn) * way, this.leantIn(g, form, landIn + turnsIn) * way - drifts);
+    const past = half.dot(side) * way - (hips - form.plants * g.legReach);
+    return -Math.max(0, past) * hard * way;
+  }
+
+  /** How far to his left his lean will have taken his hips in `time` (s), as it goes on towards the lean he is taking
+   *  up. */
+  private leantIn(g: GaitFrame, form: RunLegs, time: number): number {
+    const rate = form.curveRate, off = this.curveLean - this.curveLeanTo;
+    const lean = this.curveLeanTo + (off + (this.curveLeanRate + rate * off) * time) * Math.exp(-rate * time);
+    return -Math.tan(lean) * g.leantHigh;
   }
 
   /** Moves a moving stride's landing `out` by where the body will be in `time` (s) as the game eases its velocity
@@ -2205,7 +2675,7 @@ export class LegIK {
   private stopLandIn(g: GaitFrame): number {
     if (!this.restingAt(_rest)) return 0;
     const speed = Math.hypot(this.vNow.x, this.vNow.z);
-    const landBy = Math.max(STAND_SPEED, STOP_LAND * this.stopFrom * runShare(this.stopFrom, g.legReach));
+    const landBy = Math.max(STAND_SPEED, STOP_LAND * this.stopFrom * this.runsAt(this.stopFrom, g.legReach));
     if (speed <= landBy) return 0;
     return timeToSlow(this.vNow, this.goal, landBy, PREDICT_MOST, _slowedAt, this.footing);
   }
@@ -2296,7 +2766,26 @@ export class LegIK {
   /** The way a foot in the air lands turned: along the pelvis moving, as its stance turns it out standing, and as it
    *  will stand once a stopping body rests (landed along the pelvis, a stop's last foot stepped 3 cm to turn out). */
   private landingYaw(g: GaitFrame, f: Foot): number {
-    return g.pelvisYaw + (this.moving && !this.restingAt(_rest) ? 0 : f.syaw);
+    return g.pelvisYaw + (this.moving && !this.restingAt(_rest) ? f.landTurn : f.syaw);
+  }
+
+  /** How fast a runner's goal keeps turning: the mouse swung as he runs, not a key pressed, which turns it at once. */
+  private followGoalTurn(dt: number): void {
+    const going = this.intended && this.facesWay && this.goal.lengthSq() > 1;
+    const way = going ? Math.atan2(this.goal.x, this.goal.z) : NaN;
+    const turned = going && !Number.isNaN(this.goalWay) ? turnBetween(this.goalWay, way) : 0;
+    const rate = dt > 0 && Math.abs(turned) < CURVE_FLIP ? turned / dt : 0;
+    this.goalTurn = damp(this.goalTurn, rate, GOAL_FOLLOW, Math.max(dt, 0));
+    this.goalWay = way;
+  }
+
+  /** The goal a prediction `time` s on goes by: as seen, turned on by what it lags and by its mean turn over that time
+   *  (a third of it, for where the body gets to: the later turns move it less). */
+  private goalIn(time: number): Vec3 {
+    const turn = this.goalTurn * (time / 3 + 1 / GOAL_FOLLOW);
+    if (!turn) return this.goalSeen;
+    const { x, z } = this.goalSeen, sin = Math.sin(turn), cos = Math.cos(turn);
+    return _goalIn.set(x * cos + z * sin, 0, z * cos - x * sin);
   }
 
   /** How far a standing foot may be from its spot before it steps there (a share of the leg's reach). */
@@ -2337,7 +2826,7 @@ export class LegIK {
     const swingTime = (1 - g.duty) * g.cycle, stroke = -(1 - g.slip) * g.speed * swingTime * f.strokeK;
     const s1 = f.t, s2 = s1 * s1, s3 = s2 * s1;
     const leaves = (2 * s3 - 3 * s2 + 1) * f.rel0;
-    const strokeOut = STROKE_OUT + (RUN_STROKE_OUT - STROKE_OUT) * runShare(g.speed, g.legReach);
+    const strokeOut = STROKE_OUT + (RUN_STROKE_OUT - STROKE_OUT) * this.runsAt(g.speed, g.legReach);
     const outStroke = (s3 - 2 * s2 + s1) * strokeOut * stroke;
     // (where its landing is aimed: half a stance ahead at speed, as a stopping body will stand; landing half a stance
     // ahead of the hip whatever the body did, a stopping body's last stride landed 35 to 40 cm past where it rested)
@@ -2354,24 +2843,95 @@ export class LegIK {
    *  pelvis faces (backing up or strafing, a heel kicked up behind the hips would be ahead of them or out to the side)
    *  and it is not a stopping body's stride (`strokeK`: a braking step comes down at once). */
   private runnersShare(g: GaitFrame, f: Foot): number {
+    return this.runsAt(g.speed, g.legReach) * this.facingWay(g) * f.strokeK * (1 - this.skims());
+  }
+
+  /** How far his feet skim the ground now (`RunLegs.aimsLow`). */
+  private skims(): number {
+    return this.runner ? this.runner.aimsLow * this.aiming : 0;
+  }
+
+  /** How far the body goes the way its pelvis faces (1; 0 across it or back). */
+  private facingWay(g: GaitFrame): number {
     const pelvisAhead = Math.sin(g.pelvisYaw) * g.travel.x + Math.cos(g.pelvisYaw) * g.travel.z;
-    const along = smooth((pelvisAhead - TRACK_FACING) / (1 - TRACK_FACING));
-    return runShare(g.speed, g.legReach) * along * f.strokeK;
+    return smooth((pelvisAhead - TRACK_FACING) / (1 - TRACK_FACING));
+  }
+
+  /** How far the body goes across the way its pelvis faces (1; 0 the way it faces, or straight back). */
+  private goesAcross(g: GaitFrame): number {
+    const pelvisAhead = Math.sin(g.pelvisYaw) * g.travel.x + Math.cos(g.pelvisYaw) * g.travel.z;
+    return 1 - smooth((Math.abs(pelvisAhead) - TRACK_FACING) / (1 - TRACK_FACING));
+  }
+
+  /** A runner's number between a jog's and a fast run's, by his pace (0 for any other body). */
+  private atPace(g: GaitFrame, jogs: keyof RunLegs, fast: keyof RunLegs): number {
+    const run = this.runner;
+    return run ? run[jogs] + (run[fast] - run[jogs]) * this.howFast(g) : 0;
+  }
+
+  /** How far a runner (`runner`) is running backwards, away from the way his pelvis faces (0 to 1). */
+  private runsBack(g: GaitFrame): number {
+    if (!this.runner || !this.moving) return 0;
+    const pelvisAhead = Math.sin(g.pelvisYaw) * g.travel.x + Math.cos(g.pelvisYaw) * g.travel.z;
+    return this.runsAt(g.speed, g.legReach) * smooth((-pelvisAhead - TRACK_FACING) / (1 - TRACK_FACING));
+  }
+
+  /** A run's number: `runners` for a body that runs as a man does (`runner`) and goes the way it faces, `others` for
+   *  any other. (Pushed off so going back too, the foot before him went up on its toes with its knee locked straight.) */
+  private asRunner(others: number, runners: (run: RunLegs) => number): number {
+    return this.runner ? others + (runners(this.runner) - others) * this.facingWay(this.frame) : others;
+  }
+
+  /** How far the hip is up from where it was as the foot left, but for the ground's own rise (m), let go of over the end
+   *  of the swing. */
+  private hipRisen(g: GaitFrame, f: Foot, along: number, i: number): number {
+    const lands = this.under(i, f.B.x, f.B.z, g.pelvisYaw, g.scale);
+    const risen = g.hip.y - f.hipLeft - (lands - f.A.y) * along;
+    return Math.max(0, risen) * (1 - smooth((f.t - 0.8) / 0.2));
   }
 
   /** Where a runner's ankle is `f.t` through a swing, at this body's lengths (`out`): along the stride's way from the
    *  hip (m), its ends moved onto where the foot left and where it lands, and how high over the line between its
    *  heights as it left and as it lands (m). */
   private runnersSwing(g: GaitFrame, f: Foot, out: Vec2): void {
-    const asAMan = g.speed * 0.9 / Math.max(0.1, g.legReach);
-    const fast = Math.min(1, Math.max(0, (asAMan - RUN_SWING_JOG) / (RUN_SWING_FAST - RUN_SWING_JOG)));
+    const fast = this.howFast(g);
     const s = Math.min(1, Math.max(0, f.t));
     const left = this.runnersAnkle(g, fast, 0, _runLeft);
     const lands = this.runnersAnkle(g, fast, 1, _runLands);
     const now = this.runnersAnkle(g, fast, s, _runNow);
     const landsAt = f.landOff + f.landShift;
+    if (this.runner) {
+      this.turnedOntoEnds(f.rel0, landsAt, s, this.runner.joins, out);
+      return;
+    }
+    // (joined over the whole swing, a foot that left 15 cm further behind held its thigh back at its range's end for six
+    // frames, where a runner's drives forward)
     out.x = now.x + (f.rel0 - left.x) * (1 - s) + (landsAt - lands.x) * s;
     out.y = now.y - (left.y + (lands.y - left.y) * s);
+  }
+
+  /** How far a run is from a jog (0) to a fast one (1), by the speed at a man's size. */
+  private howFast(g: GaitFrame): number {
+    const asAMan = g.speed * 0.9 / Math.max(0.1, g.legReach);
+    return Math.min(1, Math.max(0, (asAMan - RUN_SWING_JOG) / (RUN_SWING_FAST - RUN_SWING_JOG)));
+  }
+
+  /** A runner's swing (`_runLeft`, `_runNow`, `_runLands`) turned about his hip, so it sets off `from` and lands `to`
+   *  (along his way, m) with his knee bent as the swing has it: moved along the ground instead, the leg was out of
+   *  reach a fifth of the swing before it landed, and its knee snapped straight. He is on the swing's own way by
+   *  `joins` of it (joined over the whole swing, a foot that left 15 cm further behind held its thigh back at its
+   *  range's end for six frames, where a runner's drives forward). */
+  private turnedOntoEnds(from: number, to: number, s: number, joins: number, out: Vec2): void {
+    const onto = (at: Vec2, x: number): number => {
+      const length = Math.hypot(at.x, at.y), most = 0.95 * length;
+      return Math.asin(Math.max(-most, Math.min(most, x)) / length) - Math.atan2(at.x, -at.y);
+    };
+    const first = onto(_runLeft, from), last = onto(_runLands, to);
+    const height = (at: Vec2, turn: number): number => at.y * Math.cos(turn) + at.x * Math.sin(turn);
+    const turn = first * (1 - smooth(s / joins)) + last * s;
+    const leaves = height(_runLeft, first), lands = height(_runLands, last);
+    out.x = _runNow.x * Math.cos(turn) - _runNow.y * Math.sin(turn);
+    out.y = height(_runNow, turn) - (leaves + (lands - leaves) * s);
   }
 
   /** A runner's ankle `s` through a swing, from the hip in the leg's own plane (`out`: along the way forward, and up;
@@ -2432,7 +2992,7 @@ export class LegIK {
    *  out, as far as the body goes the way it faces (sideways, a person's feet aren't in a line: drawn in strafing
    *  with a shot drawn, a foot landed by the middle was across it once the pelvis turned, and went again early). */
   private drawToTrack(g: GaitFrame, q: Vec3): void {
-    const track = (WALK_TRACK + (RUN_TRACK - WALK_TRACK) * runShare(g.speed, g.legReach) + this.bracedOut()) * g.scale;
+    const track = (WALK_TRACK + (RUN_TRACK - WALK_TRACK) * this.runsAt(g.speed, g.legReach) + this.bracedOut()) * g.scale;
     const ahead = _trackAhead.set(0, 0, 1).transformDirection(g.rootMatrix);
     const facing = Math.max(0, ahead.x * g.travel.x + ahead.z * g.travel.z);
     const over = (this.lateral(q) - track) * smooth((facing - TRACK_FACING) / (1 - TRACK_FACING));
@@ -2518,7 +3078,7 @@ export class LegIK {
   private runningShare(g: GaitFrame): number {
     const getting = this.intended ? Math.hypot(this.goal.x, this.goal.z) : 0;
     const speed = this.restingAt(_rest) ? Math.max(g.speed, this.stopFrom) : Math.max(g.speed, getting);
-    return runShare(speed, g.legReach);
+    return this.runsAt(speed, g.legReach);
   }
 
   /** How far behind its hip (along the ground, m) a planted foot is reached at a run's push off, its heel up as far as
@@ -2564,7 +3124,12 @@ export class LegIK {
       const airborne = this.feet[i].state === 'swing' && this.moving ? this.runnersShare(g, this.feet[i]) : 0;
       if (d > lmax) need = Math.max(need, (1 - airborne) * (d - lmax) / Math.max(0.35, -dy / d));
     }
-    need = Math.max(need, this.plannedDrop(g));
+    // (a runner's hips are held low all through instead, his knee giving under him: sunk for the push off's reach, they
+    // were lowest in the air)
+    const runs = this.runner && this.moving ? this.runsAt(g.speed, g.legReach) : 0;
+    const planned = this.plannedDrop(g) * (1 - runs * this.facingWay(g));
+    const sinks = this.atPace(g, 'sinkJogs', 'sink');
+    need = Math.max(need, planned, sinks * g.legReach * runs);
     this.dropWanted = need;
     const dropped = damp(this.drop, Math.min(need, 0.2 * g.legReach + RISE), need > this.drop ? 30 : 9, g.dt);
     // (no quicker than a body sinks: a foot far out of reach as a run reversed sank the hips 5 cm in a frame; and from
@@ -2655,9 +3220,17 @@ export class LegIK {
       rel = turnBetween(hipsYaw, yawNow);
     }
     let kneeYaw = this.standK * (i === 0 ? Math.max(-0.1, Math.min(0.9, rel)) : Math.max(-0.9, Math.min(0.1, rel)));
+    const overFoot = (foot: number): number =>
+      Math.max(-HIP_TURN, Math.min(HIP_TURN, Math.max(foot - KNEE_FOOT, Math.min(foot + KNEE_FOOT, kneeYaw))));
+    // (a runner's knee comes round over the way the foot will lie before it lands, and back after it has left: turned
+    // there as it landed and let go as it left, his thigh twisted 18 degrees in a frame at every step he shot on)
+    if (ROM_ON && this.runner && f.state === 'swing') {
+      const leaves = 1 - smooth(f.t / KNEE_LEAVES), lands = smooth((f.t - KNEE_LANDS) / (1 - KNEE_LANDS));
+      const landing = overFoot(turnBetween(hipsYaw, landYaw));
+      kneeYaw += (f.kneeYaw0 - kneeYaw) * leaves + (landing - kneeYaw) * lands;
+    }
     if (ROM_ON && f.state === 'plant') {
-      const withinAnkle = Math.max(rel - KNEE_FOOT, Math.min(rel + KNEE_FOOT, kneeYaw));
-      kneeYaw = Math.max(-HIP_TURN, Math.min(HIP_TURN, withinAnkle));
+      kneeYaw = overFoot(rel);
     } else if (ROM_ON) {
       // (a foot in the air turns no further from the hips than the hip and the ankle let it: as the body wheeled round
       // onto a shot behind it, a stepping foot kept the way it left the ground and the hip turned 56 degrees, 11 past
@@ -2667,12 +3240,14 @@ export class LegIK {
       const lim = Math.min(kneeYaw + KNEE_FOOT, Math.max(kneeYaw - KNEE_FOOT, rel)) - rel;
       if (lim) yawNow += lim;
     }
+    f.kneeYaw = kneeYaw;
     _pole.set(Math.sin(kneeYaw) + (i === 0 ? 0.12 : -0.12), 0, Math.cos(kneeYaw));
     reachArm(thigh, knee, g.thigh, g.shin, target, _pole, -1);
     if (ROM_ON && f.state !== 'plant') this.holdHip(g, f, i, target);
     const shinBack = this.shinBack(this.legs[i], yawNow);
     if (f.state === 'swing') f.pitch += (shinBack - f.shinBack) * f.shinShare;
     f.shinBack = shinBack;
+    f.shownBefore = f.shown;
     f.shown = f.pitch;
     f.shownYaw = yawNow;
     this.levelAnkle(f, this.legs[i], yawNow);
@@ -2691,8 +3266,11 @@ export class LegIK {
     // ankle under a knee bent back, and twisted 100 degrees against it. A planted foot stays as it lies, but on its
     // edge under a shin leaning out further than the ankle rolls: turned on the floor its contact slid)
     if (f.state !== 'plant') clampAnkle(ankle.quaternion, i === 0, false);
+    else if (this.runner && ROM_ON && this.shape) this.standOnEdge(g, f, i);
     else clampAnkleRoll(ankle.quaternion, i === 0);
-    f.tip = this.tipOf(this.legs[i]);
+    const tipped = this.tipOf(this.legs[i]);
+    f.tipTurned = tipped - f.tip;
+    f.tip = tipped;
     if (f.state === 'plant') {
       this.noteHip(f, i);
       this.noteDragged(f, i, g.scale);
@@ -2783,11 +3361,12 @@ export class LegIK {
   private noteDragged(f: Foot, i: number, sc: number): void {
     const leg = this.legs[i];
     f.pastRange = ROM_ON && this.pastInStance(i);
+    f.skids = f.dragged || (ROM_ON && this.hipPastRange(i));
     if (f.pastRange) f.dragged = true;
     leg.thigh.updateWorldMatrix(false, true);
     const ankle = leg.ankle.getWorldPosition(_ankleAt);
     if (ankle.distanceTo(f.pos) <= DRAG_SLACK * sc) return;
-    f.dragged = true;
+    f.dragged = f.skids = true;
     f.pos.copy(ankle);
   }
 
@@ -2799,6 +3378,48 @@ export class LegIK {
     // degrees past)
     for (let pass = 0; pass < HEEL_PASSES; pass++) {
       if (!this.pitchWithinAnkle(g, f, i)) return;
+    }
+  }
+
+  /** A runner's planted foot under a shin leaning out further than the ankle rolls tips onto its edge, and that edge
+   *  stays where the sole lay: the ankle goes up and over round it, the leg solved again for it. (Tipped about the
+   *  ankle instead, the edge slid out from under him by 1 to 2 cm a frame as he drove himself aside off it, up to 8 cm
+   *  in a stance.) One that comes down tipped stands on the edge where it came down. */
+  private standOnEdge(g: GaitFrame, f: Foot, i: number): void {
+    const leg = this.legs[i], ankle = leg.ankle, shape = this.shape![i], left = i === 0;
+    let edgeAt: Vec3 | null = null;
+    for (let pass = 0; pass <= EDGE_PASSES; pass++) {
+      _ankleHeld.copy(ankle.quaternion);
+      const past = clampAnkleRoll(ankle.quaternion, left);
+      if (!past && !edgeAt) return;
+      if (!edgeAt) {
+        const half = SOLE_HALF * (shape.toe + shape.heel), inner = past > 0 === left;
+        _edge.set(inner ? -half : half, -shape.sole, f.shown < 0 ? -shape.heel : shape.toe);
+        _ankleRolled.copy(ankle.quaternion);
+        ankle.quaternion.copy(_ankleHeld);
+        leg.thigh.updateWorldMatrix(false, true);
+        edgeAt = _edgeAt.copy(_edge).applyMatrix4(ankle.matrixWorld);
+        ankle.quaternion.copy(_ankleRolled);
+      }
+      if (pass === EDGE_PASSES) return;
+      leg.thigh.updateWorldMatrix(false, true);
+      _edgeOff.copy(edgeAt).sub(_edgeNow.copy(_edge).applyMatrix4(ankle.matrixWorld));
+      if (pass === 0) {
+        const sinks = _edgeOff.y * (1 - smooth(f.stance / EDGE_RISES));
+        edgeAt.y -= sinks;
+        _edgeOff.y -= sinks;
+      }
+      if (f.stance === 0) {
+        f.P.x -= _edgeOff.x;
+        f.P.z -= _edgeOff.z;
+        edgeAt.x -= _edgeOff.x;
+        edgeAt.z -= _edgeOff.z;
+        _edgeOff.x = _edgeOff.z = 0;
+      }
+      f.pos.add(_edgeOff);
+      const target = _target.copy(f.pos).applyMatrix4(_hipsInverse);
+      reachArm(leg.thigh, leg.knee, g.thigh, g.shin, target, _pole, -1);
+      this.levelAnkle(f, leg, f.shownYaw);
     }
   }
 
@@ -2872,10 +3493,15 @@ export class LegIK {
    *  opening out (a foot a reversal left out wide as the pelvis turned opened the warrior's hip 8 to 12 degrees past
    *  its range), or the ankle's bend either way. */
   private pastInStance(i: number): boolean {
-    const out = this.hipOut(i);
-    if (this.hipFlexion(i) < HIP_BACK || out < HIP_IN || out > HIP_OUT) return true;
+    if (this.hipPastRange(i)) return true;
     _ankleHeld.copy(this.legs[i].ankle.quaternion);
     return clampAnkle(_ankleHeld, i === 0, true, true);
+  }
+
+  /** Whether a leg's hip, as solved now, is past its extension, or its turn across the body or out to its side. */
+  private hipPastRange(i: number): boolean {
+    const out = this.hipOut(i);
+    return this.hipFlexion(i) < HIP_BACK || out < HIP_IN || out > HIP_OUT;
   }
 
   /** The hip's abduction as the leg is solved now (rad: out to its side; across the body, under 0). */
@@ -2910,19 +3536,27 @@ export class LegIK {
     const thigh = this.legs[i].thigh, hipsMatrix = this.j.hips.matrixWorld;
     const target = _target.copy(f.pos).applyMatrix4(_hipsInverse);
     _toFoot.copy(target).sub(thigh.position);
-    const reach = _toFoot.length(), full = g.thigh + g.shin, rmax = 0.99 * full, soft = 0.93 * full;
+    const full = g.thigh + g.shin, rmax = 0.99 * full, soft = 0.93 * full;
+    let reach = _toFoot.length();
     f.dragged = false;
+    if (this.runner) f.legLeft = this.legLeftFor(g, f, i, _toFoot, rmax);
     if (f.state !== 'plant' && reach > soft) {
       const r = soft + (rmax - soft) * Math.tanh((reach - soft) / (rmax - soft));
       target.copy(thigh.position).addScaledVector(_toFoot, r / reach);
       f.pos.copy(target).applyMatrix4(hipsMatrix);
-    } else if (reach > rmax && f.state === 'plant' && this.peel(f, i, thigh.position, rmax, g.scale)) {
+    } else if (f.state === 'plant' && this.lifted(g, f, i, reach, rmax)) {
       // (a foot the body runs on from rises onto its toes as it pushes off, still down, and goes once its heel is as
       // high as a push lifts it: taken up as soon as its heel lifted, a runner's foot left with the leg still bent
       // under the hips, two thirds of the way through its stance)
       f.over = !this.pushingOff(g, f, i);
       target.copy(f.pos).applyMatrix4(_hipsInverse);
     } else if (reach > rmax) {
+      // (a runner's from where its raised heel has it: from where the foot lay flat, 20 cm further off, a foot left
+      // behind as he turned back was dragged 24 cm in the frame it left the ground)
+      if (this.runner && f.state === 'plant') {
+        _toFoot.copy(f.pos).applyMatrix4(_hipsInverse).sub(thigh.position);
+        reach = Math.max(rmax, _toFoot.length());
+      }
       target.copy(thigh.position).addScaledVector(_toFoot, rmax / reach).applyMatrix4(hipsMatrix);
       if (f.state === 'plant') f.over = true;
       f.pos.x = target.x;
@@ -2930,6 +3564,36 @@ export class LegIK {
       target.copy(f.pos).applyMatrix4(_hipsInverse);
     }
     return target;
+  }
+
+  /** How soon a runner's planted foot, `toFoot` from its hip, is out of his leg's reach however high its heel, the body
+   *  going on as it does (s: a frame, `CATCH_IN`, or never): he takes it up the frame before (once out of reach it had
+   *  slid a frame, 3.6 cm), and a foot in the air hurries down for it. */
+  private legLeftFor(g: GaitFrame, f: Foot, i: number, toFoot: Vec3, rmax: number): number {
+    const gone = _legGone.copy(toFoot).sub(f.fromHip);
+    f.fromHip.copy(toFoot);
+    if (f.state !== 'plant' || f.stance <= STRIDE_AFTER) return Infinity;
+    const pitch = f.pitch, at = _footAt.copy(f.pos);
+    let left = Infinity;
+    for (const soon of [g.dt, CATCH_IN]) {
+      _hipNext.copy(this.legs[i].thigh.position).addScaledVector(gone, -soon / g.dt);
+      const out = _legTo.copy(at).applyMatrix4(_hipsInverse).distanceTo(_hipNext) > rmax
+        && !this.peel(f, i, _hipNext, rmax, g.scale);
+      f.pitch = pitch;
+      f.pos.copy(at);
+      if (!out) continue;
+      left = soon;
+      break;
+    }
+    return left;
+  }
+
+  /** Whether a planted foot `reach` from its hip has risen onto its toes to stay within its leg's reach (`rmax`) or, a
+   *  runner's, within his knee's bend over the stance: its heel as high as a push lifts it where that bend asks more. */
+  private lifted(g: GaitFrame, f: Foot, i: number, reach: number, rmax: number): boolean {
+    const held = this.heldReach(g, f, i, reach, rmax), hip = this.legs[i].thigh.position;
+    if (reach <= held) return false;
+    return this.peel(f, i, hip, held, g.scale, rmax);
   }
 
   /** How far a leg's shin leans back from straight down along a heading `yaw` (rad: the pitch, heel up, of a foot
@@ -2950,21 +3614,40 @@ export class LegIK {
   }
 
   /** A planted foot out of the leg's reach `rmax` from the hip (`hip`, the hips' own frame) lifts its heel, pivoting on
-   *  its toes, as far as it must (up to ~65 deg): its ankle's target and pitch are set; false if even that won't do. */
-  private peel(f: Foot, i: number, hip: Vec3, rmax: number, sc: number): boolean {
-    const shape = this.shape![i], level = f.P.y;
-    for (let pitch = Math.max(0, f.pitch); pitch <= 1.15; pitch += 0.05) {
-      const r = this.roll(shape, pitch) * sc;
-      const x = f.P.x + Math.sin(f.yaw) * r, z = f.P.z + Math.cos(f.yaw) * r;
-      const y = level + shape.sole * sc + this.tilt(shape, pitch) * sc;
-      _peelAt.set(x, y, z).applyMatrix4(_hipsInverse);
-      if (_peelAt.distanceTo(hip) <= rmax) {
-        f.pitch = pitch;
-        f.pos.set(x, y, z);
+   *  its toes, as far as it must (up to ~65 deg): its ankle's target and pitch are set; false if even that won't do.
+   *  Where the heel's most leaves it over `rmax` and within `most`, it stays at its most. */
+  private peel(f: Foot, i: number, hip: Vec3, rmax: number, sc: number, most = rmax): boolean {
+    const top = this.asRunner(1.15, (run) => run.push + RUN_HEEL_SPARE);
+    const lay = f.pitch, at = _peelFrom.copy(f.pos);
+    let from = Math.max(0, f.pitch), was = this.peeledTo(f, i, hip, from, sc), nearest = from, near = was;
+    for (let pitch = from; pitch <= top; pitch += 0.05) {
+      const far = this.peeledTo(f, i, hip, pitch, sc);
+      if (far < near) { nearest = pitch; near = far; }
+      if (far <= rmax) {
+        // (a runner's heel to where it is just within reach: up a step of 3 degrees at a time, it rose in jerks)
+        const share = this.runner && was > far ? (was - rmax) / (was - far) : 1;
+        this.peeledTo(f, i, hip, from + (pitch - from) * share, sc);
         return true;
       }
+      from = pitch;
+      was = far;
     }
+    // (a runner's at the lift that brings it nearest: on a foot still turned across his way, as he turns back, the heel
+    // lifts it sideways, further out of reach)
+    if (this.runner) return this.peeledTo(f, i, hip, nearest, sc) <= most && most > rmax;
+    f.pitch = lay;
+    f.pos.copy(at);
     return false;
+  }
+
+  /** Puts a planted foot's ankle and pitch where its heel is up by `pitch`, its toes where they stand; returns how far
+   *  that is from the hip (`hip`, the hips' own frame). */
+  private peeledTo(f: Foot, i: number, hip: Vec3, pitch: number, sc: number): number {
+    const shape = this.shape![i], r = this.roll(shape, pitch) * sc;
+    const y = f.P.y + shape.sole * sc + this.tilt(shape, pitch) * sc;
+    f.pitch = pitch;
+    f.pos.set(f.P.x + Math.sin(f.yaw) * r, y, f.P.z + Math.cos(f.yaw) * r);
+    return _peelAt.copy(f.pos).applyMatrix4(_hipsInverse).distanceTo(hip);
   }
 
   // --- the foot and the ground -------------------------------------------------------------------------------------
@@ -2983,23 +3666,50 @@ export class LegIK {
 
   /** How far a planted foot is pitched up onto its toes as it pushes off (rad): further at a run. */
   private pushPitch(): number {
-    return 0.35 + 0.6 * smooth((this.sp - 2) / 3.5);
+    return 0.35 + (this.asRunner(0.95, (run) => run.push) - 0.35) * smooth((this.sp - 2) / 3.5);
   }
 
   /** How far a planted foot rolls up onto its toes over its stance's end of its own (rad): the rest of a push off's
    *  heel lift is the leg's reach (`peel`), so the knee straightens as the heel rises (rolled up to the whole push
    *  of its own, the knee was bent 50 degrees as the foot left). */
   private stanceRoll(): number {
-    return 0.35 + 0.25 * smooth((this.sp - 2) / 3.5);
+    // (a runner's none: his heel rises as his knee straightens, `heldReach`)
+    return 0.35 + (this.asRunner(0.6, () => 0) - 0.35) * smooth((this.sp - 2) / 3.5);
+  }
+
+  /** How far leg `i` is into its stance by the walk cycle's phase (0 as it lands, 1 as it leaves, over 1 in the air). */
+  private intoStance(i: number, phase: number, halfSwing: number): number {
+    const into = (((legU(phase, i) - (0.5 + halfSwing)) % 1) + 1) % 1;
+    return into / Math.max(0.05, 1 - 2 * halfSwing);
+  }
+
+  /** How far from its hip a runner's planted foot is let go before its heel rises (the leg's length, m), `most` for
+   *  any other body: his knee straightens from its bend under his weight to its bend as he leaves the ground. (With the
+   *  heel rolled up on a clock of its own, the knee bent 30 degrees more in two frames and straightened again.) */
+  private heldReach(g: GaitFrame, f: Foot, i: number, reach: number, most: number): number {
+    const run = this.runner;
+    const sp = run && this.moving ? this.intoStance(i, g.phase, g.halfSwing) : 0;
+    if (!run || sp < RUN_LOADED - RUN_LOADS) {
+      f.loadedReach = reach;
+      return most;
+    }
+    // (from the bend his weight has given it, no deeper than a run's: speeding up he stands straighter, and held to a
+    // run's bend all at once his heel went up 15 degrees and the knee bent 22 in a frame)
+    const cos = (f.loadedReach ** 2 - g.thigh * g.thigh - g.shin * g.shin) / (2 * g.thigh * g.shin);
+    const loaded = Math.max(run.leaves, Math.min(run.loaded, Math.acos(Math.max(-1, Math.min(1, cos)))));
+    const bend = loaded + (run.leaves - loaded) * Math.max(0, Math.min(1, (sp - RUN_LOADED) / (1 - RUN_LOADED)));
+    const length = Math.sqrt(g.thigh * g.thigh + g.shin * g.shin + 2 * g.thigh * g.shin * Math.cos(bend));
+    return most + (Math.min(most, length) - most) * this.runsAt(g.speed, g.legReach) * this.facingWay(g);
   }
 
   /** A planted foot's pitch over the stance, moving: heel down at the landing, toe pushing off at its end (the walk
    *  cycle's own phase). */
   private stancePitch(i: number, phase: number, halfSwing: number): number {
     if (!this.moving) return 0;
-    const u = legU(phase, i);
-    const intoStance = (((u - (0.5 + halfSwing)) % 1) + 1) % 1;
-    const sp = intoStance / Math.max(0.05, 1 - 2 * halfSwing);
+    // (the leg a runner sets off from drives him on straight till his first step lands: rolled up by the cycle, whose
+    // window opens before that, its knee bent 47 degrees and straightened again in a frame)
+    if (this.feet[1 - i].first) return 0;
+    const sp = this.intoStance(i, phase, halfSwing);
     const at = 0.75 - 0.15 * smooth((this.sp - 2) / 3.5);
     if (sp > at && sp < 1) return this.stanceRoll() * smooth((sp - at) / (1 - at));
     if (sp < 0.15) return -0.2 * (1 - smooth(sp / 0.15));
@@ -3082,6 +3792,7 @@ export class LegIK {
     const r = shape ? this.roll(shape, f.pitch) * sc : 0;
     f.state = 'plant';
     f.air = 0;
+    f.first = false;
     f.fold = 0;
     f.P.set(f.pos.x - Math.sin(yaw) * r, 0, f.pos.z - Math.cos(yaw) * r);
     f.P.y = this.under(i, f.P.x, f.P.z, yaw, sc);
@@ -3112,6 +3823,13 @@ export class LegIK {
     }
     this.last.set(g.rootX, 0, g.rootZ);
     this.leanX = this.leanZ = 0;
+    this.curveLean = this.curveLeanRate = this.curveLeans = this.curveLeanTo = 0;
+    this.turnsTo = this.turnsFor = 0;
+    this.turnedFor = Infinity;
+    this.cuts = 0;
+    this.cutFor = 0;
+    this.goalWay = NaN;
+    this.goalTurn = 0;
     this.v.set(0, 0, 0);
     this.gv.set(0, 0, 0);
     this.sp = 0;

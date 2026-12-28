@@ -19,7 +19,7 @@ import type { SkirtBody } from './armor';
 import { heroHeads, headSteps, headFor, buildNeck, toGroup, handSkin, type HeadSpec } from './head';
 import { EYE } from './face';
 import { mageHand, prepareHandMaps, wristRelief, wristSkin } from './mageHand';
-import { buildHand, poseHand, strainHand, hold, seat, gripTurn, bare, handCapsules, glowOutline, SLANT, armSkin, fistReach, fistTurn, fistOn, loosen, seatHeld } from './hands';
+import { buildHand, closeHand, poseHand, strainHand, hold, seat, gripTurn, bare, handCapsules, glowOutline, SLANT, armSkin, fistReach, fistTurn, fistOn, loosen, seatHeld } from './hands';
 import { clamp, lerp, damp, TAU, mulberry, smooth } from '../../util';
 import type { BellCloth } from './sleeve';
 import { LegIK } from './ik';
@@ -48,6 +48,7 @@ import { SCHOOLS } from '../../data/schools';
 import type { ActionState, AnimState, Gear, Model } from '../../types';
 import { built, type ModelSteps } from './steps';
 import { tunable } from '../../core/tuning';
+import { RUN_FIST, RUN_FORM, RUN_LEGS, STAFF_RUN } from './runForm';
 import { newCanvas } from '../../core/canvasMaker';
 import { groundHeight } from '../../world/ground';
 
@@ -819,6 +820,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   tunicSkirt.position.y = 0.03; tunicSkirt.castShadow = tunicSkirt.receiveShadow = true;
   j.hips.add(tunicSkirt);
   const legs = new LegIK(j);
+  legs.runner = RUN_LEGS;
   let facing = 0, wheel = 0;
   /** how far his head wanders as he stands or sits idle (0 to 1): none as he watches a chess piece in his hand */
   let wanders = 1;
@@ -846,7 +848,15 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   // the fold on the tangent from the back of the belt to the heel.
   const trail = (foot: Vec3) => clamp(Math.atan2(-foot.z / 0.84 - 0.065, Math.max(0.25, -foot.y - 0.082)), 0, 1.24);
   const lead = (knee: Vec3) => clamp(Math.atan2(knee.z / 0.84 - 0.062, Math.max(0.2, -knee.y - 0.04)), 0, 1.12);
-  let trailL = 0, trailR = 0, leadL = 0, leadR = 0;
+  // (a leg out to his side, `out` 1 for the left: its knee and the shin at the hem, whichever stands further out)
+  const wide = (knee: Vec3, foot: Vec3, out: number) => {
+    const at = (x: number, y: number) => Math.atan2(x * out - 0.1, Math.max(0.2, -y - 0.04));
+    // (past the leg's middle line alone, half its width in from its side: the drape lays it out onto the leg from there.
+    // Begun outside the leg it never touched it, and the coat stood out as a bell, no thigh or knee showing under it)
+    const outside = Math.max(at(knee.x, knee.y), at((knee.x + foot.x) / 2, (knee.y + foot.y) / 2));
+    return clamp(outside - 0.2, 0, 1.12);
+  };
+  let trailL = 0, trailR = 0, leadL = 0, leadR = 0, sideL = 0, sideR = 0;
   // (each hand as capsules from its own joints, with a little over for the cloth's flat triangles between its points)
   const segsL = handCapsules(handL), HAND_GAP = 0.012;
   for (const [a, b, r] of [...segsL, ...handCapsules(handR)]) handBodies.add(a, b, r + HAND_GAP);
@@ -1275,6 +1285,8 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   let wasGathered = false;
   /** how far the staff is slid up through the fist, and how far it's wanted */
   let staffSlide = 0, staffSlideWant = 0;
+  /** how far the staff is held to its angle at a run (`STAFF_RUN`) */
+  let staffHeld = 0;
   /** staff shots: how far the staff is lowered at the target (0..1), and when the last shot was */
   let aim = 0, aimV = 0, aimedAt = -9, aimOffset = 0;
   /** how long after a shot the staff stays down */
@@ -1443,20 +1455,33 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     // the staff swung from upright to level behind him at every stride)
     // (its elbow held as it comes forward: bent more there, as a walk's is, it cancelled the shoulder's swing and the staff
     // bobbed 25 cm up and down at each stride)
-    const staffSwing = 0.35 * (1 - 0.45 * runShareOf(move)), staffElbow = 1 - runShareOf(move);
+    // (at a run it swings with him, near half a free arm's: held like a rail, one side of him ran and the other stood.
+    // The elbow and then the wrist take the swing back, so the staff goes forward and back with him and stays upright)
+    // (a jog's too, slowed to shoot: his free arm and his hand run then, the staff's is the shot's)
+    const jogs = legs.running, runs = jogs * (1 - aim);
+    const staffRuns = fp ? STAFF_RUN.armSeen : STAFF_RUN.arm;
+    const staffSwing = 0.35 + (staffRuns - 0.35) * runs, staffElbow = 1 - runs;
     // (with no staff both arms swing and pump as the free one does)
-    walkCycle(j, st.phase, move, { stride: 0.5, knee: 0.95, arm: armed ? staffSwing : 0.35, armL: 0.35, bob: ROBE_STEP.bob, dir, run: true, pump: armed ? 0 : 1, pumpL: 1, elbowSwing: armed ? staffElbow : 1, elbowSwingL: 1 });
+    const swung = walkCycle(j, st.phase, move, { form: RUN_FORM, stride: 0.5, knee: 0.95, arm: armed ? staffSwing : 0.35, armL: 0.35, bob: ROBE_STEP.bob, dir, run: true, pump: armed ? 0 : 1, pumpL: 1, elbowSwing: armed ? staffElbow : 1, elbowSwingL: 1 });
     // (and at a run bent further, the staff carried higher: hanging as at a walk, its foot met the ground behind him at
     // the back of each swing)
-    const staffRun = fp ? 0 : runShareOf(move);
-    if (armed) { j.shoulderR.rotation.x += -0.35 - 0.1 * staffRun; j.shoulderR.rotation.z += -0.12; j.elbowR.rotation.x += -0.55 - 0.45 * staffRun; }
+    const staffRun = fp ? 0 : runs;
+    if (armed && !fp && swung.backR !== undefined) {
+      const { arm, level, back } = STAFF_RUN;
+      j.shoulderR.rotation.x += back * runs;
+      j.elbowR.rotation.x -= arm * level * swung.backR;
+    }
+    if (armed) { j.shoulderR.rotation.x += -0.35 - 0.1 * staffRun; j.shoulderR.rotation.z += -0.12; j.elbowR.rotation.x += -0.55 - STAFF_RUN.bend * staffRun; }
     // (the trunk a little forward over the stride, the head held up against it: the leg IK leans the whole body into the
     // speed, and at 0.12 more the trunk leant 16 degrees at a run, a runner's 11, the face to the ground)
     j.spine.rotation.x += move * 0.06 * dir; j.neck.rotation.x -= move * 0.06 * dir;
     j.body.rotation.z += (st.lean || 0) * 0.12;
 
     // hands at rest: the free one loosely curled and breathing, the other gripping the staff
-    poseHand(handL, 0.45 + Math.sin(t * 1.3) * 0.06, 0.12);
+    // (and curled further at a run, as a runner's: open and straight, it went before him like a blade)
+    const breathing = Math.sin(t * 1.3) * 0.06;
+    poseHand(handL, 0.45 + breathing, 0.12);
+    if (!fp) closeHand(handL, RUN_FIST.bends, RUN_FIST.thumb, jogs);
     if (!armed) poseHand(handR, 0.45 + Math.sin(t * 1.3 + 1.7) * 0.06, 0.12);
     lightHands(st);
     const raw = st.action;
@@ -1820,6 +1845,18 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
         j.handR.quaternion.premultiply(_vr.setFromAxisAngle(_hd, (school === 'healing' ? 0.99 : 0.74 + 0.2 * charged) * aim));
         j.handR.updateMatrixWorld(true);
       }
+      // (at a run the staff keeps one angle in the world while the arm works under it: carried along by the hand, it
+      // rocked fore and aft and out to the side at every stride, the brightest thing on screen)
+      staffHeld = damp(staffHeld, carry > 0 ? staffRun * (1 - aim) : 0, 14, dt);
+      if (gripped && !st.sit && staffHeld > 0.001) {
+        const { lean, out, steady } = STAFF_RUN, ahead = Math.sin(yaw), across = Math.cos(yaw);
+        const line = _hd.set(ahead * lean - across * out, 1, across * lean + ahead * out).normalize();
+        line.applyQuaternion(j.handR.getWorldQuaternion(_vr).invert());
+        _fw.copy(UP).applyQuaternion(staff.quaternion);
+        _vr.setFromUnitVectors(_fw, line).slerp(noTurn, 1 - staffHeld * steady);
+        j.handR.quaternion.multiply(_vr);
+        j.handR.updateMatrixWorld(true);
+      }
       // Offer the shaft's target direction to the solver before fitting the
       // grip. The elbow and forearm can then share the turn with the wrist.
       if (gripped && !st.sit && school !== 'healing' && aim > 0.001 && (!a || a.name === 'point')) {
@@ -1858,6 +1895,12 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
       trailR = Math.max(trailR * drop, move * trail(legBodies.list[3].b));
       leadL = Math.max(leadL * drop, move * lead(legBodies.list[0].b));
       leadR = Math.max(leadR * drop, move * lead(legBodies.list[2].b));
+      // (however slowly he moves: he steps out widest as he changes sides, his speed passing through nothing)
+      const stands = 1 - satBy(st.sit);
+      // (and it falls back as cloth does, a hem's 30 cm in a quarter of a second: with the leg, the coat shut in a tenth)
+      const falls = dt > 0 && !st.sit ? Math.exp(-dt * 9) : 0;
+      sideL = Math.max(sideL * falls, stands * wide(legBodies.list[0].b, legBodies.list[1].b, 1));
+      sideR = Math.max(sideR * falls, stands * wide(legBodies.list[2].b, legBodies.list[3].b, -1));
       over.bedFrame = st.sit?.recline !== undefined ? skirts[0] : undefined;
       // (sat with nothing in them, his hands alone: a forearm carried over his lap by a glance dragged the robe with it)
       // (and what he carries put by, not his hands either: they rest over the cloth on his knees, and as one drifted
@@ -1870,7 +1913,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
       const touching = !sat ? (right > 0 ? handBodies.list : leftBodies) : st.puts ? NO_BODIES : bare;
       over.update(fL, fR, move, t + 0.4, dt, legBodies.list, touching, satBy(st.sit),
         st.sit && onFloor(st.sit) ? satBy(st.sit) * SKIRT_TUCK : 0,
-        trailL, trailR, leadL, leadR);
+        trailL, trailR, leadL, leadR, sideL, sideR);
       // (sat low, the robe's hem lies on the floor)
       if (st.sit && !st.sit.recline) over.keepAbove(floorUnder(skirts[0]));
     }

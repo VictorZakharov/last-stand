@@ -649,6 +649,17 @@ export function clench(h: HandJoints, bends: readonly number[], thumb: number): 
   if (thumb > 0) thumbAcross(h, thumb, 0);
 }
 
+const _fingers = Array.from({ length: 15 }, () => new Quat()), _closed = new Quat();
+/** The hand closed `share` of the way from how it is posed to the fist `clench` makes of `bends` and `thumb`. */
+export function closeHand(h: HandJoints, bends: readonly number[], thumb: number, share: number): void {
+  if (share <= 0) return;
+  const joints = [...h.f.flatMap((finger) => finger.j), ...h.thumb.j];
+  joints.forEach((joint, i) => _fingers[i].copy(joint.quaternion));
+  clench(h, bends, thumb);
+  // (the fist's turn taken aside first: blended into itself, the hand stayed open at any share short of the whole)
+  if (share < 1) joints.forEach((joint, i) => joint.quaternion.slerpQuaternions(_fingers[i], _closed.copy(joint.quaternion), share));
+}
+
 // Keep the index and middle striking face square to the forearm. The old 117 degree fold left a ring under it.
 const STRIKE_BEND = Maths.degToRad(96);
 /** A fighter's fist (`HandBuild.fist`), tunable (`tools/handref` fits it to a real fist): `strike` its knuckle joints'

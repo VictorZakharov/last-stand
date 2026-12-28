@@ -1,5 +1,6 @@
 // A planted foot on the landing says nothing about the legs on the intervening steps.
-import { setTunes, type Lab, type Pictured, type Report } from './lab';
+import type { Lab, Pictured, Report } from './lab';
+import { setTunes } from './tunes';
 import { Vec3 } from './sceneApi.ts';
 import { stand, viewAs } from './houses';
 import { toVillage } from './village';

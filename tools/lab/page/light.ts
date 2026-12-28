@@ -16,7 +16,8 @@
 // A level with no light in the air (Very low's: `airCells` 0, src/engine/air.ts) is held to the first drawn again
 // without it: its scene is drawn straight onto the screen, with no frame of light to lay the air over, and the
 // air's light is the one thing it goes without by design (from the owner: "Very low goes without").
-import { setTunes, type Lab, type Pictured, type Report } from './lab';
+import type { Lab, Pictured, Report } from './lab';
+import { setTunes } from './tunes';
 import { G } from '../../../src/state';
 import * as renderer from '../../../src/core/renderer';
 import { CAMERA } from '../../../src/data/balance';

@@ -15,13 +15,17 @@
 // Its canary (`straightCanary`) runs the judgement over made-up runs: one held straight with a sway of half a degree
 // must pass; one turning 10 degrees over its frames, and one going the other way, must each be caught.
 import type { Fixture, Lab } from './lab';
+import { ARENA } from '../../../src/data/balance';
 import { G } from '../../../src/state';
+import { groundHeight } from '../../../src/world/ground';
 
 /** how far every obstacle stays off a straight run's line (m, past its own radius) */
 const CLEARANCE = 1.5;
 /** how far beside the asked line a lane is looked for (m), and the step between the lanes tried */
 const LANE_MOST = 6;
 const LANE_STEP = 0.5;
+/** ground this near the floor's height is level (m) */
+const LEVEL_WITHIN = 0.02;
 /** a lane runs this much further than the run is expected to go (m) */
 const LANE_SPARE = 2;
 
@@ -44,17 +48,38 @@ export function clearLane(x: number, z: number, way: number, metres: number): [n
   return null;
 }
 
+/** The nearest place to `[x, z]` from which `path` (metres from where it starts, x and z) keeps to level ground inside
+ *  the walls, every obstacle `CLEARANCE` off, or null. */
+export function clearGround(x: number, z: number, path: [number, number][]): [number, number] | null {
+  const free = (at: [number, number]): boolean => path.every(([dx, dz]) => {
+    const [px, pz] = [at[0] + dx, at[1] + dz];
+    return Math.hypot(px, pz) < ARENA.radius - CLEARANCE && Math.abs(groundHeight(px, pz)) < LEVEL_WITHIN
+      && G.arena.obstacles.every((obstacle) => Math.hypot(px - obstacle.x, pz - obstacle.z) - obstacle.r >= CLEARANCE);
+  });
+  const reach = ARENA.radius;
+  const places: [number, number][] = [];
+  for (let px = -reach; px <= reach; px += LANE_STEP) {
+    for (let pz = -reach; pz <= reach; pz += LANE_STEP) places.push([Number(px.toFixed(2)), Number(pz.toFixed(2))]);
+  }
+  const far = ([px, pz]: [number, number]): number => Math.hypot(px - x, pz - z);
+  return [[x, z] as [number, number], ...places.sort((a, b) => far(a) - far(b))].find(free) ?? null;
+}
+
 /**
  * The run set up as `fixture` says, facing `way`, on a lane clear of every obstacle for `seconds` at the hero's speed:
  * at `fixture.at` if that one is, else on the nearest clear one beside it (the run's props are its own, known once it
- * has begun, so it is set up a second time there). Returns where it starts.
+ * has begun, so it is set up a second time there). A run along no straight line says its `path` (`clearGround`), and is
+ * set up where that is clear. Returns where it starts.
  */
-export async function setUpClear(lab: Lab, fixture: Fixture, way: number, seconds: number): Promise<[number, number]> {
+export async function setUpClear(
+  lab: Lab, fixture: Fixture, way: number, seconds: number, path?: [number, number][],
+): Promise<[number, number]> {
   let at = fixture.at ?? [0, 0];
   for (let tries = 0; tries < 3; tries++) {
     await lab.setup({ ...fixture, at, facing: way });
     const metres = seconds * lab.player.stats.moveSpeed + LANE_SPARE;
-    const lane = clearLane(at[0], at[1], way, metres);
+    const lane = path ? clearGround(at[0], at[1], path) : clearLane(at[0], at[1], way, metres);
+    if (!lane && path) throw new Error('lab: no ground in the arena is clear for the run\'s path');
     if (!lane) throw new Error(`lab: no lane within ${LANE_MOST} m of ${at.join(', ')} is ${metres.toFixed(1)} m clear`);
     if (lane[0] === at[0] && lane[1] === at[1]) return at;
     at = lane;

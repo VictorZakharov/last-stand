@@ -5,7 +5,7 @@ import { REPO } from '../paths.mjs';
 import { writeSheet } from '../sheetImage.mjs';
 import { filmWritten } from '../sceneFilm.mjs';
 import { fixtureFrom, sheetNotes, picturePairs, textWithPictureFiles } from '../commandKit.mjs';
-import { LOOK_OPTION, SETUP_OPTIONS, COMMON_OPTIONS } from '../optionKit.mjs';
+import { LOOK_OPTION, SETUP_OPTIONS, SHIELD_OPTION, COMMON_OPTIONS } from '../optionKit.mjs';
 
 /** `lab sheet`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
@@ -32,6 +32,7 @@ export default {
       default: '0.3,0.55,0.8',
       help: 'the cast state\'s moments, as shares of its cast',
     },
+    offhand: SHIELD_OPTION,
     ...SETUP_OPTIONS,
     ...COMMON_OPTIONS,
   },
@@ -39,7 +40,7 @@ export default {
     return side.command('sheet', {
       states: options.staffs ? ['staffs'] : options.film ? ['stride'] : options.states,
       views: options.staffs || options.film ? ['right'] : options.views,
-      fixture: fixtureFrom(options),
+      fixture: { ...fixtureFrom(options), offhand: options.offhand },
       focus: options.focus,
       look: options.look,
       skill: options.skill,

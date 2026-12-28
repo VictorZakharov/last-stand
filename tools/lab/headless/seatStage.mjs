@@ -24,6 +24,17 @@ export const SEAT_KINDS = {
 const FLOOR = 4;
 /** how far off the wall is (m) */
 const FAR = 30;
+/** An arena's wall with none of it near: what the game asks of `Wall` (world/wall.ts), held by `seatStage.test.mjs`. */
+export const FAR_WALL = {
+  near: FAR,
+  most: FAR,
+  reachAt: () => FAR,
+  roomOut: () => FAR,
+  keepIn: () => undefined,
+  standsIn: () => true,
+  faceAhead: () => false,
+  cast: () => false,
+};
 /** how far apart a long seat's circles stand (m) */
 const CIRCLES_APART = 0.3;
 
@@ -110,15 +121,10 @@ export async function stageSeat(load, kind) {
   if (groundHeight(0, 0) !== 0) throw new Error(`the seats' floor is ${groundHeight(0, 0)} m high`);
   const seat = seatOf(api, shapes, seats, kind);
   const { room = null } = SEAT_KINDS[kind];
-  // (no wall near: `Wall` in world/wall.ts)
-  const wall = {
-    near: FAR, most: FAR, reachAt: () => FAR, roomOut: () => FAR, keepIn: () => undefined, standsIn: () => true,
-    cast: () => false,
-  };
   G.arena = {
     room, roomOf: () => null, place: 'village', hallShown: false, rooms: {},
     obstacles: [...seat.circles], seats: [seat],
-    wall, props: [], propsRev: 0,
+    wall: FAR_WALL, props: [], propsRev: 0,
   };
   G.enemies = [];
   return seat;
