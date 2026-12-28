@@ -179,7 +179,10 @@ export function transitions(node: Node) {
           && (reach.value > 110 || twist.value > 45 || bend.value > 76)) faults.push('Wrist jump or bend for ' + name);
       if (distance > 5 && (!planted || steps < 3)) faults.push('No steps for ' + name);
       if (distance > 5 && (slipping > planted * 0.01 || skid.value > 15)) faults.push('Sliding feet for ' + name);
-      const support = node.name === 'castle guard' && distance > 12 ? 15 : 35;
+      // Perrin's outside boot used to leave the floor for eleven frames
+      // as he turned back from the bookcase at 60 Hz.
+      const precise = node.name === 'castle guard' || node.name === 'castle chronicler';
+      const support = precise && distance > 12 ? 15 : 35;
       // A swinging toe can move at 6 m/s. Keep planted feet measured in absolute millimetres.
       if (walking && (high.value > support || sink.value > 12 || flex.value > 26 || pace.value * hz > 6000))
         faults.push('Lost support or abrupt stride for ' + name);

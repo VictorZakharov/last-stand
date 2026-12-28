@@ -369,6 +369,14 @@ class Walker {
         // checks still need the direction of travel, even when it is behind his shoulders.
         const backing = stop === this.detour[0] && this.detour[0].backwards;
         face = backing ? stop.facing : way;
+        // In the narrow stacks start turning the shoulders and hips a step
+        // before the corner. Leave the route past the desk unchanged.
+        if (this.register && !this.passage && !stop.secs && this.shift === 'work' && left < 0.46) {
+          const [x, z] = (this.detour[1] ?? this.round[this.stop]).at;
+          const after = Math.atan2(x - stop.at[0], z - stop.at[1]);
+          const lead = 1 - left / 0.46;
+          face += clamp(between(way, after) * 0.55, -0.62, 0.62) * lead * lead * (3 - 2 * lead);
+        }
         // (turned towards it first, then off; slowing into the stop; held while the hero's in the way or by them)
         const turned = Math.abs(between(this.facing, face)) < 0.7;
         const steps = crossing && at.z > FRONT.edge - 0.64 && at.z < FRONT_FOOT + 0.58;
