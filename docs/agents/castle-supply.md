@@ -37,6 +37,12 @@ clear with `--hero 0,13` unless checking the blocked lane.
   `freightDriver.ts` pays out the loose end of the lead as the head lowers. On the ramp check the
   hoof's horn and the drover's sole against the floor. Measuring the donkey's root missed a downward
   toe curl at landing and a sliding outside hoof at the hairpin.
+- `freightShaft.ts` in the studio checks the actual shaft ends, tug skin and moving flank.
+  At 355–360 seconds, the inside shoulder passes the flared tip just as the outside hip
+  swings towards the opposite pivot. The provision team needs its own 350 mm fit at the
+  girth. The village keeps 312 mm. Key both caches by the fit and check the drover's leg
+  again after moving a shaft outboard. The wheels also travel farther on the slope than
+  the flat route length suggests.
 - `delivery.ts` uses the flatbed's moving frame up to pickup. Raise the stops only once the skids
   clear them. The last kitchen tread and the keep plinth project into the bearer’s turn. The gate
   and hoist each move only when their passage is clear. In `porterGrip.ts` measure finger closure,

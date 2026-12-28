@@ -362,8 +362,8 @@ export class Donkey {
   }
 }
 
-export function* donkeySteps(): Generator<void, Donkey, undefined> {
-  const parts = yield* donkeyMade();
+export function* donkeySteps(tugX?: number): Generator<void, Donkey, undefined> {
+  const parts = yield* donkeyMade(tugX);
   yield;
   return new Donkey(parts);
 }

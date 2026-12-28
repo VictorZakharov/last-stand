@@ -2,7 +2,7 @@
 // right total length can still part at either fist or miss its ring.
 import { Line3, Vec3, type Mesh, type Node } from '../../src/engine/api/index.ts';
 import { jointAt, type Donkey } from '../../src/entities/models/donkey';
-import { TUGS } from '../../src/entities/models/donkeyTack';
+import { CART_TUGS as TUGS } from '../../src/world/castle/freightStrap';
 import type { HandJoints } from '../../src/entities/models/hands';
 import type { Body } from '../../src/world/castle/folk';
 import { CART } from '../../src/world/castle/freightCart';
@@ -54,7 +54,7 @@ function brushClearance(donkey: Donkey, bed: Node) {
     [-0.05, 0, 0.05].map(x => surface(donkey, 'hair', new Vec3(x, y, -0.78))));
   const lines = [-1, 1].flatMap(s => {
     const a = new Vec3(s * 0.43, 0.553, -0.96), b = new Vec3(s * 0.408, 0.606, -0.68);
-    const c = new Vec3(s * 0.37, 0.655, -0.36);
+    const c = new Vec3(s * CART.hinge, 0.655, -0.36);
     return [new Line3(a, b), new Line3(b, c)];
   });
   const point = V();

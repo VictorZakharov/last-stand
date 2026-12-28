@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { KEEP, RAMP, alongLine, fromFrame, groundAt, inFrame } from '../../../src/data/castlePlan.ts';
-import { clearOfTeam, DELIVERY, droverAt, freightAt, openShed, SHED } from '../../../src/world/castle/freightRoute.ts';
+import {
+  clearOfTeam, DELIVERY, droverAt, freightAt, openShed, SHED, wheelTravel,
+} from '../../../src/world/castle/freightRoute.ts';
 
 test('the train parks square, with no travel or steering until the unloading is over', () => {
   const at = freightAt(DELIVERY.arrives);
@@ -33,6 +35,39 @@ test('the cart backs along its own tracks, turns under control and keeps its axl
   assert.ok(spinning < 0.85, `turn rate ${spinning}`);
   assert.ok(sideways < 0.025, `axle drift ${sideways}`);
   assert.ok(first < 0.002, `rolling error ${first}`);
+});
+
+test('both rims cover the slope on arrival and departure and turn backwards on the return track', () => {
+  for (const side of [-1, 1]) {
+    // Read the same bilinear grade as the two wheels. Taking raw plan
+    // heights would introduce a vertical kerb where ramp segments meet.
+    const height = (x: number, z: number) => {
+      const a = Math.floor(8 * x) / 8, b = Math.floor(8 * z) / 8;
+      const row = (k: number) => groundAt(a, k) * (1 - 8 * (x - a)) + groundAt(a + 0.125, k) * 8 * (x - a);
+      return row(b) * (1 - 8 * (z - b)) + row(b + 0.125) * 8 * (z - b);
+    };
+    const rim = (t: number) => {
+      const p = freightAt(t);
+      const x = p.ax + side * DELIVERY.track * Math.cos(p.yaw);
+      const z = p.az - side * DELIVERY.track * Math.sin(p.yaw);
+      const y = height(x, z);
+      return { x, y, z, travel: wheelTravel(p.distance, p.yaw, side, y, t) };
+    };
+    const { arrives, leaves, backed, gone } = DELIVERY;
+    for (const [from, to] of [[0, arrives], [leaves, backed], [backed, gone]]) {
+      let prev = rim(from), error = 0, peak = 0;
+      const reverse = from === leaves;
+      for (let i = from * 60 + 1; i <= to * 60; i++) {
+        const next = rim(i / 60);
+        const path = Math.hypot(next.x - prev.x, next.y - prev.y, next.z - prev.z);
+        const rolled = next.travel - prev.travel;
+        error += (reverse ? -rolled : rolled) - path;
+        peak = Math.max(peak, Math.abs(error));
+        prev = next;
+      }
+      assert.ok(peak < 0.015, `side ${side} at ${from}–${to}s slipped ${peak} m`);
+    }
+  }
 });
 
 test('the wheels, hub caps and handler clear the turret foot and kitchen table both ways', () => {

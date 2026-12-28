@@ -3,14 +3,13 @@
 import { Node, Quat, Vec3, type SkinnedMesh } from '../../engine/api/index.ts';
 import { cylinder, sphere } from '../../engine/api/shapes/index.ts';
 import { jointAt, type Donkey } from '../../entities/models/donkey';
-import { TUGS } from '../../entities/models/donkeyTack';
 import { fistAxisLocal, fistReach, hold, poseHand } from '../../entities/models/hands';
 import { reachArm } from '../../entities/models/rig';
 import { clamp, smooth } from '../../util';
 import { groundHeight } from '../ground';
 import type { Body } from './folk';
 import { droverAt, type freightAt } from './freightRoute';
-import { keeperArc, keeperEnd, saddlePoint } from './freightStrap';
+import { CART_TUGS as TUGS, keeperArc, keeperEnd, saddlePoint } from './freightStrap';
 import { add } from './kit';
 import { CASTLE_BOOT } from './limbwear';
 import type { CastleMats } from './mats';

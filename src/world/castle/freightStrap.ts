@@ -1,6 +1,10 @@
 // The drover tests a rolled leather keeper. His fist lifts its middle,
 // taking up slack on either side without stretching either end.
 import { Vec3, type SkinnedMesh } from '../../engine/api/index.ts';
+import { tugFit } from '../../entities/models/donkeyHitch.ts';
+
+// Let the outside foreleg pass the heavier cart's splayed iron ends.
+export const CART_TUGS = tugFit(0.35);
 
 /** Follow a point on a fitting by the skin weights of a vertex on that
  * fitting. The hanger, eye and ring each have uniform weights of their own. */
@@ -20,7 +24,7 @@ export function saddlePoint(mesh: SkinnedMesh, at: Vec3, sample = at) {
 
 
 export function keeperEnd(at: Vec3, front: boolean, pull: number): Vec3 {
-  return at.set(0.332 + 0.041 * pull, 0.14 + 0.029 * pull, front ? 0.196 : 0.044);
+  return at.set(CART_TUGS.x + 0.02 + 0.041 * pull, 0.14 + 0.029 * pull, front ? 0.196 : 0.044);
 }
 
 /** Four equal lengths of leather tracing an arc. The two inner pieces

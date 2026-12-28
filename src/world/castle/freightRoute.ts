@@ -1,7 +1,7 @@
 // A schedule can be joined at any instant. Lay out where the *axle* goes,
 // then read the tongue's position and each wheel's travel directly from that
 // curve. Reversing follows exactly the same wheel tracks past the turret.
-import { fromFrame, inFrame, RAMP, type Spot } from '../../data/castlePlan.ts';
+import { COURT, fromFrame, inFrame, RAMP, type Spot } from '../../data/castlePlan.ts';
 import { clamp, smooth } from '../../util.ts';
 
 /** Seconds after the loaded donkey sets off from the lower ward. */
@@ -88,6 +88,15 @@ export function freightAt(time: number) {
   const distance = run.distance + (returning ? startTurn : backwards ? inwards.length : 0);
   const here = returning ? outwards.at(run.distance) : inwards.at(distance);
   return { ...here, speed: run.speed, distance };
+}
+
+const riseFactor = (Math.hypot(RAMP.level, COURT) - RAMP.level) / COURT;
+
+/** Signed travel at the tyre. Count the ramp's extra length once going
+ * up and again coming down. Reversing happens entirely on level ground. */
+export function wheelTravel(distance: number, yaw: number, side: number, height: number, t: number): number {
+  const climbed = t < backed ? height : 2 * COURT - height;
+  return distance - side * DELIVERY.track * (yaw - Math.PI) + climbed * riseFactor;
 }
 
 const ease = (n: number) => smooth(clamp(n, 0, 1));

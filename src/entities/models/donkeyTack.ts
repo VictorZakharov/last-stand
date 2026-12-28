@@ -5,12 +5,14 @@
 import { Color, Geometry, Vec3 } from '../../engine/api/index.ts';
 import * as solids from '../../engine/api/shapes/index.ts';
 import { joint, Laid, onHead, type DonkeyForm } from './donkeyForm';
+import { tugFit } from './donkeyHitch';
 
 const LEATHER = 0x44190f, EDGE = 0x240d08, PAD = 0x35140f, STEEL = 0x70767c, THREAD = 0xa88b62;
 /** where the shafts run through the saddle's loops: off its middle, and how high, and the girth's z (m) */
-export const TUGS = { x: 0.312, y: 0.72, z: 0.12 };
+export const TUGS = tugFit();
 
-export function* tackSteps(form: DonkeyForm): Generator<void, { leather: Geometry; steel: Geometry; lead: Vec3; hook: Vec3 }, undefined> {
+export function* tackSteps(form: DonkeyForm, tugX = TUGS.x):
+  Generator<void, { leather: Geometry; steel: Geometry; lead: Vec3; hook: Vec3 }, undefined> {
   const leather = new Laid(form), steel = new Laid(form), c = new Color();
   const lay = (into: Laid, g: Geometry, at: Vec3, turn: (p: Vec3) => Vec3, tint: number, by: Vec3, on: number | null = null): void => {
     const base = into.count, p = g.attributes.position, n = g.attributes.normal;
@@ -96,7 +98,7 @@ export function* tackSteps(form: DonkeyForm): Generator<void, { leather: Geometr
   yield;
   // the loops its shafts lie in, hung off the saddle either side
   for (const s of [-1, 1]) {
-    const hang = form.out(V(0, 0.86, z), V(s, 0.12, 0).normalize()), at = V(s * TUGS.x, TUGS.y, z), rows: Vec3[][] = [], tone = new Color(LEATHER);
+    const hang = form.out(V(0, 0.86, z), V(s, 0.12, 0).normalize()), at = V(s * tugX, TUGS.y, z), rows: Vec3[][] = [], tone = new Color(LEATHER);
     for (let i = 0; i <= 18; i++) {
       const a = i / 18 * Math.PI * 2;
       const way = V(Math.sin(a), Math.cos(a), 0);

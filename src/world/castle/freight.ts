@@ -15,6 +15,7 @@ import { CART, freightCart } from './freightCart';
 import { freightDriver } from './freightDriver';
 import { DELIVERY, freightAt } from './freightRoute';
 import { freightShed } from './freightShed';
+import { CART_TUGS } from './freightStrap';
 import { trainObstacles } from './freightTraffic';
 import { framed } from './joinery';
 import { add } from './kit';
@@ -74,11 +75,11 @@ function watering(parent: Node, mats: CastleMats, donkey: Donkey) {
 /** A loaded approach, quiet stand at the drinking tub and empty return. */
 export function* freight(parent: Node, mats: CastleMats, obstacles?: Obstacle[]):
   Generator<void | PromiseLike<unknown>, Freight, undefined> {
-  const waiting = askDonkey();
+  const waiting = askDonkey(CART_TUGS.x);
   const driver = yield* folkSteps('stablehand', undefined, SUPPLY_POST);
   driver.head?.setHair([0.22, 0.15, 0.12]);
   yield waiting;
-  const donkey = yield* donkeySteps();
+  const donkey = yield* donkeySteps(CART_TUGS.x);
   const root = new Node();
   root.name = 'supply train';
   parent.add(root);

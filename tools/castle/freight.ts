@@ -1,9 +1,8 @@
 // The loaded run isolated on the real ward relief. Measure the two fists,
 // the leather tug vertices against each shaft, and the mouth at the water.
 import { fromFrame } from '../../src/data/castlePlan';
-import { Node, Vec3, World, type Mesh } from '../../src/engine/api/index.ts';
+import { Node, Vec3, World } from '../../src/engine/api/index.ts';
 import type { Donkey } from '../../src/entities/models/donkey';
-import { TUGS } from '../../src/entities/models/donkeyTack';
 import { fistOn, preloadHands } from '../../src/entities/models/hands';
 import { G } from '../../src/state';
 import type { Obstacle } from '../../src/types';
@@ -18,40 +17,13 @@ import { freightGait } from './freightGait';
 import { harness } from './freightHarness';
 import { rollerContact } from './freightRollers';
 import { rutCheck } from './freightRuts';
+import { shaftLoop } from './freightShaft';
 import { endStops } from './freightStops';
 import { crossing, interruption } from './freightTraffic';
 import { shedYard } from './freightYard';
 
 const mm = (v: number) => (v * 1000).toFixed(1) + ' mm';
 const V = () => new Vec3();
-
-/** A pair of opposite inner edges of the real leather loop. A test of the
- * saddle bone alone would fail to notice a misweighted strap. */
-function loop(donkey: Donkey, bed: Node, side: number) {
-  const mesh = donkey.root.getObjectByName('donkey leather') as Mesh;
-  const shaft = bed.getObjectByName(side > 0 ? 'near shaft' : 'off shaft')!;
-  const p = mesh.geometry.attributes.position;
-  const indices = [-1, 1].flatMap(s => [-1, 1].map(z => {
-    let found = -1, best = 0.001;
-    for (let k = 0; k < p.count; k++) {
-      const error = Math.hypot(p.getX(k) - TUGS.x * side,
-        p.getY(k) - (TUGS.y + 0.027 * s), p.getZ(k) - (TUGS.z + 0.021 * z));
-      if (error < best) {
-        found = k;
-        best = error;
-      }
-    }
-    return found;
-  }));
-  if (indices.includes(-1)) throw Error('Missing inner edge of leather tug');
-  const v = V(), centre = V();
-  return () => {
-    centre.set(0, 0, 0);
-    for (const i of indices) centre.add(mesh.getVertexPosition(i, v));
-    shaft.worldToLocal(mesh.localToWorld(centre.multiplyScalar(0.25)));
-    return Math.hypot(centre.x, centre.z);
-  };
-}
 
 /** Film-rate contact through the approach, drink, two inspections and exit. */
 export async function freightCheck(hz = 30) {
@@ -88,7 +60,7 @@ export async function freightCheck(hz = 30) {
   const tracked = [head, grip, j.ankleL, j.ankleR, bed, keeper];
   const reference = tracked.map(() => V());
   let replay = 0, shots = 0;
-  const tugs = [-1, 1].map(s => loop(donkey, bed, s));
+  const tugs = [-1, 1].map(s => shaftLoop(donkey, bed, driver, s));
   const wheels = ['near wheel', 'off wheel'].map(name => root.getObjectByName(name)!);
   const ruts = rutCheck(hz, wheels);
   const v = V(), w = V(), dir = V(), last = V();
@@ -164,7 +136,7 @@ export async function freightCheck(hz = 30) {
         }
       }
       for (const tug of tugs) {
-        const miss = tug();
+        const miss = tug.step(t);
         if (miss > shaft) {
           shaft = miss;
           shaftAt = t;
@@ -207,6 +179,7 @@ export async function freightCheck(hz = 30) {
   realYard.report(measured, faults);
   gait.report(measured, faults);
   tack.report(measured, faults);
+  for (const tug of tugs) tug.report(measured, faults);
   rollers.report(measured, faults);
   stops.report(measured, faults);
   ruts.report(measured, faults);
