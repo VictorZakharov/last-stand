@@ -125,3 +125,11 @@ export function handover(t: number) {
   const rest = easeIn(land, 68.69, 69.54);
   return { merchant, clerk, offer, walk, rest };
 }
+
+/** Cross the two grips and the clerk's response once on the delayed clock. */
+export function receiptCue(last: number, t: number, brokenSeal: boolean) {
+  if (t <= last || t - last > 0.25) return null;
+  if (last < 56.53 && t >= 56.53 || last < 309.82 && t >= 309.82) return 'paper';
+  if (last < 306 && t >= 306) return brokenSeal ? 'shake' : 'nod';
+  return null;
+}

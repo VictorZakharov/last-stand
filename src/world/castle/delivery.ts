@@ -16,6 +16,7 @@ import { millVisit, WRITING } from './inspection';
 import { lading, YARD_POSTS, YARD_WORK_END } from './lading';
 import { porters, type PorterMark } from './porter';
 import { addMillStops } from './porterMill';
+import { receiptSounds } from './receiptSounds';
 import { CLERK, clerkAtScale, DESK, receiving } from './receiving';
 import type { DoorWatch } from './sentry';
 import { atTail, BAY, startOf, unloading } from './unload';
@@ -57,6 +58,7 @@ export function* provisioners({ group, mats, obstacles }: Pick<Built, 'group' | 
   }
 
   let asleep = 0;
+  const rustle = receiptSounds();
   function step(dt: number, index: number, time: number, clock = time, marks?: PorterMark[], moving = false) {
     const visible = time >= DELIVERY.begins && time < DELIVERY.gone;
     const job = unloading(index, time);
@@ -75,6 +77,7 @@ export function* provisioners({ group, mats, obstacles }: Pick<Built, 'group' | 
     bar(job.gate);
     hoist.move(job);
     clerk.update(dt, clock, index, job, time, marks?.[2]);
+    rustle(time, job.brokenSeal, clerk.root.position);
     scribe(clerk.root.position, clerk.root.visible);
     const onCart = rejected && u > 55.35;
     delivery.x += job.slide;
