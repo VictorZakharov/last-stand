@@ -14,6 +14,7 @@ import { folkSteps } from './folk';
 import { CART, freightCart } from './freightCart';
 import { freightDriver } from './freightDriver';
 import { DELIVERY, freightAt } from './freightRoute';
+import { freightShed } from './freightShed';
 import { trainObstacles } from './freightTraffic';
 import { framed } from './joinery';
 import { add } from './kit';
@@ -84,6 +85,8 @@ export function* freight(parent: Node, mats: CastleMats, obstacles?: Obstacle[])
   yield;
   const lead = freightDriver(root, mats, donkey, driver);
   const water = watering(parent, mats, donkey);
+  yield;
+  const lift = freightShed(parent, mats, obstacles);
   const occupy = obstacles && trainObstacles(obstacles, donkey.root, driver.root, cart.bed);
   keepApart(root);
   root.visible = false;
@@ -91,6 +94,7 @@ export function* freight(parent: Node, mats: CastleMats, obstacles?: Obstacle[])
   if (import.meta.env.DEV) root.userData.draft = { donkey, driver };
 
   function update(dt: number, t: number): void {
+    lift(t);
     if (t < 0 || t >= DELIVERY.gone) {
       if (root.visible) {
         water(0, 0);

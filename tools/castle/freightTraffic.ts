@@ -57,9 +57,10 @@ export async function crossing(mats: CastleMats, obstacles: Obstacle[]) {
     },
     report(measured: string[], faults: string[]) {
       measured.push(`Carrier ${trips} crossings, ${waiting} held frames, ${near.toFixed(3)} m clearance, ${close}`);
-      measured.push(`Player blocked for ${blocked} steps, ${obstacles.length} moving obstacles`);
+      const moving = obstacles.filter(o => o.moves).length;
+      measured.push(`Player blocked for ${blocked} steps, ${moving} moving obstacles`);
       if (!(pails.length === 2 && trips >= 1 && near > 0.025 && waiting)) faults.push('Pail route obstructed by team');
-      if (!blocked || obstacles.length < 5) faults.push('Player passed through cart');
+      if (!blocked || moving < 5) faults.push('Player passed through cart');
     },
   };
 }

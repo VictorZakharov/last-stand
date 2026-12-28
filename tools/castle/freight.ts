@@ -8,6 +8,8 @@ import { G } from '../../src/state';
 import type { Obstacle } from '../../src/types';
 import type { Body } from '../../src/world/castle/folk';
 import { freight, LIP, TUB } from '../../src/world/castle/freight';
+import { fromFrame } from '../../src/data/castlePlan';
+import { SHED } from '../../src/world/castle/freightRoute';
 import { CART } from '../../src/world/castle/freightCart';
 import { castleMats } from '../../src/world/castle/mats';
 import { wardRelief } from '../../src/world/castle/wardFloors';
@@ -72,11 +74,13 @@ export async function freightCheck(hz = 30) {
   const grip = root.getObjectByName('drover grip')!;
   const keeper = root.getObjectByName('rolled keeper')!;
   const tub = yard.getObjectByName('donkey tub')!;
+  const door = yard.getObjectByName('shed bottom rail')!;
   const head = donkey.bone('head');
   const tugs = [-1, 1].map(s => loop(donkey, bed, s));
   const wheels = ['near wheel', 'off wheel'].map(name => root.getObjectByName(name)!);
   const v = V(), w = V(), dir = V(), last = V();
   const measured: string[] = [], faults: string[] = [];
+  let screened = 0, traversed = 0, cover = Infinity, headroom = Infinity;
   let frames = 0, drinks = 0, checked = 0;
   let missed = 0, loose = 0, strap = 0, gap = 0, wet = 0, drift = 0, high = 0;
   let bent = 0, fastest = 0, when = 0, worst = 0, minCurl = Infinity;
@@ -89,6 +93,21 @@ export async function freightCheck(hz = 30) {
       root.updateMatrixWorld(true);
       traffic.step(t, 1 / hz);
       rollers.step(t);
+      if (t < 10 || t > 392) {
+        const closed = t < 0.1 || t > 401.9;
+        for (const part of obstacles) {
+          if (!part.moves) continue;
+          const [x, z] = fromFrame(SHED, part.x, part.z);
+          if (closed) {
+            screened++;
+            cover = Math.min(cover, Math.min(-z, z + SHED.depth, SHED.half - Math.abs(x)) - part.r);
+          }
+          if (Math.abs(z) < part.r + 0.115) {
+            traversed++;
+            headroom = Math.min(headroom, door.position.y - part.h - 0.04);
+          }
+        }
+      }
       frames++;
       head.localToWorld(v.copy(donkey.lead));
       loose = Math.max(loose, v.distanceTo(knot.getWorldPosition(w)));
@@ -154,10 +173,12 @@ export async function freightCheck(hz = 30) {
   if (!(bent < 0.75 && fastest < 2.7)) faults.push('Abrupt movement of drover or halter');
   if (!(shaft < 0.009 && air < 0.025)) faults.push('Dragged wheel or detached shaft');
   if (missed || !Number.isFinite(wet + drift)) faults.push('Muzzle missed water');
+  measured.push(`Shed ${screened} concealed, ${traversed} crossings, cover ${mm(cover)}, clearance ${mm(headroom)}`);
+  if (!(cover > 0.05 && headroom > 0.1 && screened > 25 && traversed > 8 * hz)) faults.push('Shed passage');
   traffic.report(measured, faults);
   rollers.report(measured, faults);
   team.update(1 / hz, 402);
-  if (obstacles.length) faults.push('Invisible train remains solid');
+  if (obstacles.some(o => o.moves)) faults.push('Invisible train remains solid');
   if (root.visible) faults.push('Cart left on the ramp');
   team.update(1 / hz, 57);
   if (!root.visible) faults.push('Cart missing after clock reset');

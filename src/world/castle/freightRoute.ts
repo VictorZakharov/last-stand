@@ -1,21 +1,26 @@
 // A schedule can be joined at any instant. Lay out where the *axle* goes,
 // then read the tongue's position and each wheel's travel directly from that
 // curve. Reversing follows exactly the same wheel tracks past the turret.
-import { RAMP, type Spot } from '../../data/castlePlan.ts';
+import { inFrame, RAMP, type Spot } from '../../data/castlePlan.ts';
 import { clamp, smooth } from '../../util.ts';
 
 /** Seconds after the loaded donkey sets off from the lower ward. */
-export const DELIVERY = { arrives: 51, leaves: 330, backed: 355, gone: 402, x: -20.85, z: -27.8, track: 0.565 };
+export const DELIVERY = { arrives: 51, leaves: 330, backed: 353, gone: 402, x: -20.85, z: -27.8, track: 0.565 };
 const DRAW = 1.6;
 const LANE = -21.45;
 const TURN = -15.55;
 const { arrives, leaves, backed, gone, x, z } = DELIVERY;
 const [below, elbow, bend, top] = RAMP.line;
-const lower: Spot[] = [[-3.8, 6], [-7.3, 4.1], below, [-15.4, 2.675], elbow, bend, top, [-23.9, -4.4]];
-const approach: Spot[] = [...lower, [-22.25, -8.1], [LANE, -11], [LANE, -13.5]];
+/** The shutter is at z=0. Stop nearer the shutter when driving back in
+ * so the team fits inside in either direction, clear of the rear wall. */
+export const SHED = { x: -5.21, z: 9.54, turn: Math.atan2(-0.8, -0.6), depth: 4.93, half: 1.045 };
+const bay = (z: number) => inFrame(SHED, 0, z);
+const lower: Spot[] = [bay(-1), bay(0.45), [-6.56, 7.88], [-7.13, 5.35], [-8.54, 4.02],
+  below, [-15.4, 2.675], elbow, bend, top, [-23.9, -4.4]];
+const approach: Spot[] = [bay(-3.86), ...lower, [-22.25, -8.1], [LANE, -11], [LANE, -13.5]];
 const reverse: Spot[] = [[LANE, TURN], [LANE, -18.55], [x, -21.1], [x, -24.4], [x, z + DRAW]];
 const exit: Spot[] = [[LANE, TURN], [LANE, -16.9], [-22.35, -17.85], [-23.7, -17.85],
-  [-24.8, -16.8], [-24.8, -15.4], [-23.7, -13.6], [-22.3, -11.7], [-22.25, -8.1], ...lower.slice().reverse()];
+  [-24.8, -16.8], [-24.8, -15.4], [-23.7, -13.6], [-22.3, -11.7], [-22.25, -8.1], ...lower.slice().reverse(), bay(-1.62)];
 
 function route(points: Spot[], facing: number) {
   const beyond = (end: Spot, inner: Spot): Spot => [2 * end[0] - inner[0], 2 * end[1] - inner[1]];
@@ -86,6 +91,12 @@ export function freightAt(time: number) {
 }
 
 const ease = (n: number) => smooth(clamp(n, 0, 1));
+
+/** Roll the canvas clear before either the nose or a wheel crosses the sill. */
+export function openShed(t: number) {
+  return t < arrives ? ease(t / 1.14) * ease((8.1 - t) / 1.8)
+    : ease((t - gone + 9) / 1.8) * ease((gone - t) / 1.09);
+}
 
 /** The near cheek on the walk. Turn in to the shoulder while waiting,
  * then walk facing back along the shafts to ask the animal to back up. */

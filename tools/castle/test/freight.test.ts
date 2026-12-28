@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { KEEP, RAMP, alongLine, groundAt } from '../../../src/data/castlePlan.ts';
-import { DELIVERY, droverAt, freightAt } from '../../../src/world/castle/freightRoute.ts';
+import { KEEP, RAMP, alongLine, fromFrame, groundAt, inFrame } from '../../../src/data/castlePlan.ts';
+import { DELIVERY, droverAt, freightAt, openShed, SHED } from '../../../src/world/castle/freightRoute.ts';
 
 test('the train parks square, with no travel or steering until the unloading is over', () => {
   const at = freightAt(DELIVERY.arrives);
@@ -65,4 +65,63 @@ test('the wheels, hub caps and handler clear the turret foot and kitchen table b
     assert.ok(Math.abs(groundAt(van.x, van.z) - groundAt(van.ax, van.az)) < 0.2, `off ramp at ${t}`);
   }
   assert.ok(gap > 0.01, `${worst} clearance ${gap} m`);
+});
+
+test('the shed screens the whole team at both boundaries and opens clear of their passage', () => {
+  const hz = 60;
+  let near = Infinity, worst = '', crosses = 0;
+  for (let i = -12 * hz; i <= 12 * hz; i++) {
+    const t = i < 0 ? DELIVERY.gone + i / hz : i / hz;
+    const p = freightAt(t);
+    const driver = droverAt(t, p);
+    const test = (part: string, x: number, z: number, radius: number) => {
+      const [across, out] = fromFrame(SHED, x, z);
+      const back = out + SHED.depth;
+      const post = SHED.half - Math.abs(across);
+      const side = out < 0 ? post : Math.hypot(post, out);
+      const edge = openShed(t) < 1 ? Math.abs(out) - 0.08 : Infinity;
+      const sand = Math.hypot(x + 12.2, z - 10) - 4.78;
+      const gap = Math.min(side, back, edge, sand) - radius;
+      if (gap < near) {
+        near = gap;
+        worst = part + ' at ' + t.toFixed(2);
+      }
+      if (Math.abs(out) < radius) crosses++;
+      if (i === 0 || i === -1) assert.ok(out + radius < -0.12, part + ' outside at handoff');
+    };
+    test('driver', driver.x, driver.z, 0.28);
+    for (const along of [0.88, 0.42, 0, -0.42]) {
+      const x = p.x + Math.sin(p.yaw) * along, z = p.z + Math.cos(p.yaw) * along;
+      test('donkey', x, z, along > 0.5 ? 0.27 : 0.41);
+    }
+    for (const side of [-1, 1]) {
+      for (const k of [-0.55, 0, 0.55]) {
+        const x = p.ax + Math.sin(p.yaw) * k + Math.cos(p.yaw) * side * 0.546;
+        const z = p.az + Math.cos(p.yaw) * k - Math.sin(p.yaw) * side * 0.546;
+        test('cart', x, z, 0.154);
+      }
+    }
+  }
+  assert.ok(near > 0.02, worst + ' at ' + near + ' m');
+  assert.ok(crosses > 200);
+  for (const t of [-1, 0, 57, 330, DELIVERY.gone]) assert.equal(openShed(t), 0);
+});
+
+test('the shed footprint clears the road, bowyer and training circle', () => {
+  const bowyer = { x: -4.2, z: 14.8, turn: 0.55 + Math.PI / 2 };
+  const road: [number, number][] = [[-5, 5.2], [-3.9, 6.9], [1.4, 10.6], [6.2, 17]];
+  let gap = Infinity, where = '';
+  for (let i = -11; i <= 11; i++) {
+    for (let j = 0; j <= 50; j++) {
+      const [x, z] = inFrame(SHED, i / 10, -j / 10);
+      const [a, b] = fromFrame(bowyer, x, z);
+      const bench = Math.hypot(Math.max(Math.abs(a) - 1.3, 0), Math.max(Math.abs(b) - 0.55, 0));
+      const d = Math.min(bench, Math.hypot(x + 12.2, z - 10) - 4.78, alongLine(road, x, z).off - 1.6);
+      if (d < gap) {
+        gap = d;
+        where = [x, z].join(',');
+      }
+    }
+  }
+  assert.ok(gap > 0.1, where + ' clearance ' + gap);
 });
