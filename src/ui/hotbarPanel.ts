@@ -11,6 +11,7 @@
 // skill's tooltip (`tips` in kit/press.ts).
 import type { PanelStyle } from '../engine/ui';
 import { G } from '../state';
+import type { SkillDef, SkillKey } from '../types';
 import { on } from '../events';
 import { Panel } from './kit/panel';
 import { now, reducedMotion } from './kit/motion';
@@ -317,8 +318,8 @@ const REFLECTIONS: Record<string, string> = {
 };
 
 /** The skill's reflected light in the rail and spellbook. */
-export function skillAccent(impl?: string): string {
-  return (impl && (REFLECTIONS[impl] ?? G.player?.cls.skills.find(s => s.impl === impl)?.icon.color)) || '#efb45e';
+export function skillAccent(impl?: string, cls = G.player?.cls): string {
+  return (impl && (REFLECTIONS[impl] ?? cls?.skills.find(s => s.impl === impl)?.icon.color)) || '#efb45e';
 }
 
 const NOTHING = (): void => undefined;
@@ -326,8 +327,35 @@ const NOTHING = (): void => undefined;
 let warmKey = '';
 let warmIdx = 0;
 
-/** Pre-warms at most one un-cached skill icon of the current class per frame into `labelPool`, so even the very first
- *  weapon-style or staff-school switch in the chest hits the atlas with 0 repaints and 0 uploads. */
+/** A missing picture can arrive later. Keep the live slot's normal fallback in that case. */
+function warmFace(def: SkillDef, nomana: boolean, ratio: number): boolean | null {
+  const art = skillArt(def);
+  const image = art ? artLoaded(art, NOTHING) : null;
+  if (art && !image) return null;
+  const face: SlotFace = art
+    ? { art, nomana, active: false, busy: false }
+    : { glyph: def.icon.glyph, color: def.icon.color, nomana, active: false, busy: false };
+  const key = `P|bar|${FACE}x${FACE}|${faceKey(face, !!image)}`;
+  return warmPooledLabel(key, 'bar', {
+    w: FACE, h: FACE, paint: (c, scale) => paintFace(c, face, image, scale),
+  }, ratio);
+}
+
+const trimKey = (hue: string, active: boolean, empty: boolean) => `skill-trim-${hue}-${active}-${empty}`;
+
+/** Paint only into the bounded label pool. Back and a late change of loadout keep their own live slots. */
+export function warmHallSkill(player: typeof G.player, key: SkillKey): void {
+  const def = player.skillAt(key)?.def;
+  if (!def) return;
+  const ratio = G.renderer.getPixelRatio() * uiScales.hud;
+  const hue = skillAccent(def.impl, player.cls);
+  warmPooledLabel(`P|bar|68x${BEVEL}|${trimKey(hue, false, false)}`, 'bar', {
+    w: 68, h: BEVEL, paint: skillTrim(hue, false, false),
+  }, ratio);
+  warmFace(def, false, ratio);
+}
+
+/** Pre-warm up to two uncached icons for weapon-style or staff-school switches in the chest. */
 function warmOneSkillFace(): void {
   const player = G.player;
   const cls = player?.cls;
@@ -343,19 +371,11 @@ function warmOneSkillFace(): void {
   let warmed = 0;
   while (warmIdx < skills.length && warmed < 2) {
     const def = skills[warmIdx];
-    const art = skillArt(def);
-    const image = art ? artLoaded(art, NOTHING) : null;
-    if (art && !image) return;
-    warmIdx++;
     const nomana = player.energy < (def.channel ? def.cost * 0.2 : def.cost);
-    const face: SlotFace = art
-      ? { art, nomana, active: false, busy: false }
-      : { glyph: def.icon.glyph, color: def.icon.color, nomana, active: false, busy: false };
-    const fk = faceKey(face, !!image);
-    const poolKey = `P|bar|${FACE}x${FACE}|${fk}`;
-    if (warmPooledLabel(poolKey, 'bar', { w: FACE, h: FACE, paint: (c, scale) => paintFace(c, face, image, scale) }, paintRatio)) {
-      warmed++;
-    }
+    const painted = warmFace(def, nomana, paintRatio);
+    if (painted === null) return;
+    warmIdx++;
+    if (painted) warmed++;
   }
 }
 
@@ -448,7 +468,7 @@ function followSlot(slot: DrawnSlot): void {
     const empty = !face.art && !face.glyph;
     const light = skillAccent(impl);
     const hue = empty ? '#78542a' : light;
-    slot.cast.picture(`skill-trim-${hue}-${face.active}-${empty}`, 68, BEVEL, skillTrim(hue, face.active, empty), true);
+    slot.cast.picture(trimKey(hue, face.active, empty), 68, BEVEL, skillTrim(hue, face.active, empty), true);
     slot.flare.picture(`cast-light-${light}`, 68, BEVEL, castLight(light), true);
     slot.lastIconEl = icon;
     slot.lastIconClass = iconClass;

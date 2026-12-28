@@ -589,10 +589,11 @@ export class HeroAsOne {
   /** Bulwark draws every slot on the body's node, including shadows. Keep its records
    *  behind that visibility bit while another room is shown. A stowed copy can also
    *  enter already merged. Its first live pose must still pass stillPrepared. */
-  park(): void {
+  park(previewRung = 0): void {
     if (this.obj.visible) throw new Error('cannot park a visible hero');
     this.parked = true;
     if (!this.built && this.paused && this.prepared && HERO_AS_ONE.on && HERO_AS_ONE.keep) {
+      this.rung = previewRung;
       this.wearSlots(this.slots, this.prepared);
     }
   }
@@ -600,12 +601,21 @@ export class HeroAsOne {
   /** Withdraw slots before releasing any bone. An unchosen spare can be parked again. */
   unpark(): void {
     this.parked = false;
-    if (this.paused) this.setAside();
+    if (this.paused) {
+      this.rung = 0;
+      this.setAside();
+    }
   }
 
   /** Re-enables merging on the next `sync`. */
   resume(): void {
     if (!this.paused) return;
+    // A parked spare has never had a live view. Start its hysteresis at full detail
+    // and check both lists even if the actual camera wants rung zero and its own caster.
+    if (this.parked) {
+      this.rung = 0;
+      this.sun = -1;
+    }
     this.paused = false;
     this.deferFrames = 0;
     this.dirty = true;

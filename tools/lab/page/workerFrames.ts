@@ -70,8 +70,13 @@ export class WorkerFrames {
     const slow = this.images.reduce((a, b) => a.longest >= b.longest ? a : b);
     const { draws, triangles, gpu } = gpuWork(this.images);
     if (!(draws > 0 && triangles > 0)) problems.push(label + ' missing draw counters');
+    const first = this.images[0];
     return [callbacks(label + ' through bitmap delivery', this.elapsed, strict, problems),
       ...(inputs.length ? [callbacks(label + ' input to bitmap', inputs, strict, problems)] : []),
+      '  first bitmap ' + this.elapsed[0].toFixed(2) + ' ms, worker draw ' + first.worker.toFixed(2)
+        + ' ms, uploads ' + first.uploads.toFixed(2) + ' ms, handoff '
+        + first.ms.toFixed(2) + ' ms, draws ' + (first.stats[0] + first.stats[1])
+        + ', triangles ' + (first.stats[4] + first.stats[8]),
       '  worker draw peak ' + peak('worker') + ' ms, uploads ' + peak('uploads') + ' ms, handoff '
         + peak('ms') + ' ms, replaced ' + lost + ', skin merges ' + delivery.rigJobs + ', palettes ' + delivery.poses
         + ', hierarchies ' + delivery.hierarchies

@@ -35,6 +35,7 @@ import { saveSlot } from '../loot/saveSlots';
 import { openSaves } from './saves';
 import { bindTooltip, hideTooltip, itemTooltip } from './tooltip';
 import { rarityChips } from './hud';
+import { warmHallSkill } from './hotbarPanel';
 import { bankGroups, grouped, groupTooltip, groupWords } from './bankGroups';
 import { BANK_TITLE } from './bankArt';
 import { photoAllowed } from './photo';
@@ -1039,7 +1040,7 @@ let lastDollsClass = '';
 
 // Let a stable focus warm the equipment icons, including their first engine layout. A quick
 // flick through classes doesn't need them. The live menu still reads the actual saved items.
-let candidate: typeof G.player | undefined, nextCell = -1;
+let candidate: typeof G.player | undefined, nextCell = -1, nextSkill = 0;
 // The actual save is read again on Enter. Keep just the focused grid until that first render.
 const preparedCells = new Map<string, StoreCell>();
 function fitClosedBag(): void {
@@ -1051,10 +1052,16 @@ function fitClosedBag(): void {
   if (candidate !== next) {
     candidate = next;
     nextCell = -1;
+    nextSkill = 0;
     if (next) preparedCells.clear();
     return;
   }
-  if (!next || nextCell === Infinity || !idHas('menu', 'hidden') || !idOpen('heroes')) return;
+  if (!next || !idHas('menu', 'hidden') || !idOpen('heroes')) return;
+  if (nextCell === Infinity) {
+    // One bound skill per hidden frame, after the bag has had its turn.
+    if (next !== G.player && nextSkill < SKILL_KEYS.length && !isTouch()) warmHallSkill(next, SKILL_KEYS[nextSkill++]);
+    return;
+  }
   if (nextCell < 0) {
     renderOutfit(next.cls, next.equipped);
     prepareBag();

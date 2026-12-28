@@ -11,6 +11,7 @@ import { lastFrameMs, lastFrameParts } from '../../../src/perf/frameParts';
 import { RUST } from '../../../src/engine';
 import { timeCalls } from './timing';
 import { CLASS_IDS } from '../../../src/data/classes/index';
+import { SKILL_KEYS } from '../../../src/loot/loadout';
 import { YARD_DUMMIES } from '../../../src/data/village';
 import * as behind from '../../../src/game/behind';
 import * as hall from '../../../src/game/hall';
@@ -327,6 +328,11 @@ async function watchMenu(lab: Lab, mode: Choice) {
       const label = document.querySelector(`#equip [data-slot="${slot}"]`)?.getAttribute('aria-label');
       if (item && !label?.endsWith(item.name)) throw new Error(`lab: behind: stale gear in ${slot}`);
     }
+    const bar = document.querySelectorAll<HTMLElement>('#hotbar > .slot');
+    if (bar.length !== SKILL_KEYS.length || SKILL_KEYS.some((key, at) =>
+      bar[at].dataset.impl !== G.player.skillAt(key)?.def.impl)) {
+      throw new Error('lab: behind: the first bag shows the wrong skill bar');
+    }
     const items = new Map(G.profile.inventory.map(item => [item.id, item.slot]));
     for (const cell of document.querySelectorAll<HTMLElement>('#inventory [data-item]')) {
       const id = cell.dataset.item!;
@@ -357,7 +363,7 @@ async function watchMenu(lab: Lab, mode: Choice) {
 }
 
 /** the most of the triangle lists the chosen hero's first draw may send (bytes): the ladder of detail picks each
- *  slot's list by his size on the screen, so the ones for where he stands come as he's drawn (0.31 MiB) */
+ *  slot's list by his size on the screen. A changed view can still need other lists (0.31 MiB). */
 const LISTS_MOST = 0.5 * MIB;
 
 /** Draw the choice itself. A prepared Player can still merge and upload his whole body on this frame. */
@@ -475,6 +481,10 @@ async function builtByChoosing(lab: Lab, canary: boolean, mode: Choice = 'stress
   const registered = spare?.obj.parent === G.scene;
   if (registered && (spare.obj.visible || G.players.includes(spare))) {
     throw new Error('lab: behind: spare active before choosing it');
+  }
+  if (registered && !canary && spare.heroAsOne.drawnAsOne
+    && spare.heroAsOne.rungNow !== G.player.heroAsOne.rungNow) {
+    throw new Error('lab: behind: the hidden spare missed the village detail level');
   }
   if (canary) hall.dropSpareHeroes();
   const lights = heroLights();
@@ -655,7 +665,7 @@ async function measureHeroes(lab: Lab, options: BehindOptions): Promise<Report> 
   if (options.pick || options.selection) {
     const { picked, menu, rendered } = await builtByChoosing(lab, canary, options.selection ? 'selection' : 'immediate');
     const choice = `${G.player.cls.id}: ${picked.kept} kept, ${picked.made} made, `
-      + `${picked.pieces + picked.merged + picked.shadows} bytes uploaded`;
+      + `${picked.pieces + picked.merged + picked.shadows} bytes of geometry excluding shared index lists`;
     const fresh = !!(picked.made || picked.pieces || picked.merged || picked.shadows);
     const problems = fresh === canary ? [] : [choice];
     if (rendered) problems.push(menu.find(line => line.startsWith('  pick '))!);
@@ -729,5 +739,6 @@ function costOfChoice(picked: Awaited<ReturnType<typeof firstDraw>>): string[] {
     `  Enter frame ${picked.ms.toFixed(1)} ms, by part (ms): ${picked.parts}`,
     `  calls inside it (ms, may overlap): ${picked.calls}`,
     `  inside render (ms): ${picked.render}`,
+    `  additional merged index uploads on Enter: ${picked.lists} bytes`,
   ];
 }
