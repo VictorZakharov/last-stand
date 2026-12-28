@@ -10,6 +10,7 @@ import { add } from './kit';
 import type { CastleMats } from './mats';
 import type { Routine } from './routine';
 import { Sprinkle } from './sprinkle';
+import { Stew } from './stew';
 import { vessel } from './wares';
 
 const up = new Vec3(0, 1, 0);
@@ -21,6 +22,7 @@ const ease = (t: number) => smooth(clamp(t, 0, 1));
 const length = 0.61, handle = 0.013;
 
 export class Kettle {
+  readonly stew?: Stew;
   private readonly roots?: Node;
   private readonly salt?: Node;
   private readonly grains?: Sprinkle;
@@ -52,6 +54,7 @@ export class Kettle {
     scoop.position.y = length;
     vessel(scoop, [[0, 0], [0.032, 0.005], [0.049, 0.023], [0.055, 0.041], [0.048, 0.041],
       [0.041, 0.026], [0.025, 0.013], [0, 0.011]], 0, -0.022, 0, mats.planks, 14);
+    if (!camp) this.stew = new Stew(this.roots!, scoop, mats);
     keepApart(ladle);
     this.position(0, 0, false);
   }
@@ -73,7 +76,7 @@ export class Kettle {
       this.roots!.getWorldPosition(at);
       at.x += 0.024 + 0.105 * Math.cos(turn) * work;
       at.z += -0.084 + (0.084 - 0.128 * Math.sin(turn)) * work;
-      at.y += -0.041 + (skim ? 0.037 : 0.009 * Math.sin(turn)) * work;
+      at.y += -0.041 + (skim ? 0.05 : 0.009 * Math.sin(turn)) * work;
       axis.set(1 - 0.31 * work, 0.523 + 0.222 * work, -0.21).normalize();
     }
     ladle.position.copy(at).addScaledVector(axis, length);
@@ -91,8 +94,12 @@ export class Kettle {
     if (active) doing.left = apron;
     this.seasoning = action === 'season' && !!this.grains;
     if (!this.seasoning) this.grains?.clear();
-    if (!active && !this.grip) return;
+    if (!active && !this.grip) {
+      if (this.swirl > 0.001) this.stew?.stir(0, false, dt);
+      return;
+    }
     this.position(work, u, action === 'sample');
+    this.stew?.stir(work, action === 'sample', dt);
     this.grip = ease(step / 0.13);
     if (!active) return;
     const { wrist, axis } = this;

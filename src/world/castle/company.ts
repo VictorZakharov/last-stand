@@ -30,6 +30,7 @@ import { handwork, PalmTurn, strokeHorse } from './handwork';
 import type { Horse } from './horse';
 import { Kettle } from './kettle';
 import { BeltCheck } from './keys';
+import { mealAt } from './kitchenIssue';
 import { Linen } from './linen';
 import type { CastleMats } from './mats';
 import { Orders } from './orders';
@@ -141,7 +142,7 @@ class Walker {
     if (id === 'smith') this.hammer = body.root.getObjectByName('hammer head')!;
     if (id === 'page' && !up) this.service = new HallService(body, built.group, built.mats);
     if (id === 'cook' && built.dough) {
-      this.bread = new Bread(built.dough, built.mats);
+      this.bread = new Bread(built.dough, built.mats, body);
       this.kettle = new Kettle(built.group, built.mats);
     } else if (id === 'cook') {
       const { x, z } = PLACES.cauldron;
@@ -252,6 +253,11 @@ class Walker {
 
   update(dt: number, t: number, watched: Vec3 | null, hour: number, watch?: DoorWatch): void {
     const { doing, at, body, rest } = this;
+    if (this.bread) {
+      const meal = mealAt(hour);
+      this.bread.flour.supply(meal, dt);
+      this.kettle!.stew!.supply(meal);
+    }
     const speaks = this.id in FOLK_NOW;
     const talked = castleTalk.with === this.id;
     const { sentry } = this;

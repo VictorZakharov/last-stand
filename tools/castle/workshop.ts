@@ -18,6 +18,7 @@ import { wardRelief } from '../../src/world/castle/wardFloors';
 import { setRelief } from '../../src/world/ground';
 import { closing } from './closing';
 import { drill } from './drill';
+import { kitchen } from './kitchen';
 import { waterRound } from './pails';
 import { transitions } from './transitions';
 
@@ -338,8 +339,9 @@ export async function workshop(names: string[]) {
   const stoppedAt = halt ? Number(names[0].slice(4)) || 4 : 0;
   const stopZ = FRONT.edge + (stoppedAt - 1) * FRONT.going + 0.25;
   const duty = names.length === 1 && names[0] === 'gate';
+  const baking = names.length === 1 && names[0] === 'kitchen';
   const leaving = names.length === 1 && names[0] === 'closing';
-  const roles = leaving ? ['gardener', 'smith'] : halt ? ['watch'] : duty ? ['gateSergeant']
+  const roles = baking ? [] : leaving ? ['gardener', 'smith'] : halt ? ['watch'] : duty ? ['gateSergeant']
     : names.length ? names : workers;
   const watch = roles.includes('watch');
   for (const id of roles) if (!workers.includes(id) && id !== 'watch') throw Error('Unknown ward worker ' + id);
@@ -348,6 +350,11 @@ export async function workshop(names: string[]) {
   G.player = { pos: { x: 0, z: 13 }, obj: { position: { y: 0 } } } as unknown as typeof G.player;
   G.arena = { place: 'studio', room: 'castle' } as unknown as typeof G.arena;
   holdHour(10);
+  if (baking) {
+    setRelief(null);
+    await preloadHands();
+    return kitchen(hz);
+  }
   const floor = wardRelief();
   let step = floor.next();
   while (!step.done) step = floor.next();

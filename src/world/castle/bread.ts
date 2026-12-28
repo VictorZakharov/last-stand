@@ -24,13 +24,13 @@ export class Bread {
   private readonly barrel: Node;
   private readonly rest: Vec3;
   private amount = 0;
-  private readonly flour: Flour;
+  readonly flour: Flour;
   private readonly seam: Seam;
 
   get occupied(): boolean { return this.amount > 0; }
 
-  constructor(private readonly dough: Node, mats: CastleMats) {
-    this.flour = new Flour(dough, mats);
+  constructor(private readonly dough: Node, mats: CastleMats, body: Body) {
+    this.flour = new Flour(dough, mats, body);
     this.seam = new Seam(dough as Mesh);
     this.roller = dough.parent!.getObjectByName('rolling pin')!;
     this.barrel = this.roller.getObjectByName('maple barrel')!;

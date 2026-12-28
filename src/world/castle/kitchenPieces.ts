@@ -46,10 +46,11 @@ export function bakingThings(node: Node, mats: CastleMats, y: number, breadAlone
     fine(pole(sieve, V(d, 0.018, -end), V(d, 0.018, end), 0.0016, mats.lead, 4));
     fine(pole(sieve, V(-end, 0.021, d), V(end, 0.021, d), 0.0016, mats.lead, 4));
   }
-  const mound = fine(add(sieve, shapes.sphere(0.082, 10, 5), mats.canvas, -0.028, 0.027, 0.019));
+  const heap = breadAlone ? shapes.sphere(0.082, 10, 5) : shapes.sphere(0.082, 16, 7, 0, TAU, 0, Math.PI / 2);
+  const mound = fine(add(sieve, heap, mats.canvas, -0.028, 0.027, 0.019));
   mound.scale.set(1, 0.24, 0.78);
   if (!breadAlone) {
-    mound.position.set(-0.04, 0.027, -0.043);
+    mound.position.set(-0.04, 0.022, -0.043);
     mound.name = 'sieved flour';
     keepApart(mound);
   }
@@ -64,6 +65,10 @@ export function bakingThings(node: Node, mats: CastleMats, y: number, breadAlone
     0, 0, 0, mats.planks, 11);
   fine(pole(scoop, V(0, 0.023, 0.028), V(0, 0.029, 0.228), 0.01, mats.timber));
   fine(add(scoop, shapes.torus(0.015, 0.004, 4, 9).rotateX(Math.PI / 2), mats.timber, 0, 0.029, 0.237));
+  if (!breadAlone) {
+    flour.name = 'reserve crock';
+    keepApart(flour);
+  }
   jug(node, -0.68, y, -0.32, mats.clay, 0.8);
   fine(add(node, shapes.circle(0.264, 22).rotateX(-Math.PI / 2), mats.canvas, 0.02, y + 0.002, -0.245));
   basket(node, mats, -0.75, 0.205, 0.0, mats.bread, 0.95);
@@ -82,13 +87,7 @@ export function cauldron(node: Node, mats: CastleMats, z: number): void {
   fine(vessel(node, [[0.297, 0], [0.24, 0.006], [0, 0.01]], 0, 0.975, z, mats.clay, 20));
   const roots = framed(node, 0, 0.984, z);
   roots.name = 'stew vegetables';
-  for (let k = 0; k < 17; k++) {
-    const angle = k * 2.4, out = Math.sqrt((k + 0.5) / 17) * 0.25;
-    const bit = fine(add(roots, shapes.sphere(0.022 + (k % 3) * 0.006, 7, 5), [mats.ochre, mats.cheese, mats.leaf, mats.crumb][k % 4], Math.cos(angle) * out, 0,
-      Math.sin(angle) * out));
-    bit.scale.y = 0.45;
-  }
-  keepApart(roots, true);
+  keepApart(roots);
   // A salt cup in an iron cradle off the near leg, clear of the hot rim.
   const cup = framed(node, -0.415, 0.965, z + 0.325);
   bent(cup, [V(0.235, -0.405, -0.22), V(0.09, -0.27, -0.07), V(0, -0.09, 0), V(0, 0, 0)], 0.014, mats.iron, 14, 7);

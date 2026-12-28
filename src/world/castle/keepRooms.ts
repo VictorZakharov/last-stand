@@ -21,6 +21,7 @@ import type { Shell } from './keep';
 import { KeepLamps } from './keepLamps';
 import { add, at, light, type Yard } from './kit';
 import { bakingThings, cauldron, hangingRail, rollerHooks, workbench } from './kitchenPieces';
+import type { CastleMats } from './mats';
 import { archiveCases, archiveFurniture } from './records';
 import { runnerRug } from './rugs';
 import { barrel, bucket, sack } from './stores';
@@ -89,6 +90,18 @@ function* hall(yard: Yard, shell: Shell): Generator<void> {
   }
 }
 
+/** The moving pieces on the bench, also used for rehearsing a single meal. */
+export function bakerBench(table: Node, mats: CastleMats): Node {
+  const roller = rollingPin(table, mats, 0.92);
+  rollerHooks(table, mats, roller.position);
+  keepApart(roller);
+  const dough = add(table, shapes.sphere(0.17, 40, 32), mats.canvas, 0, 0.95, -0.27);
+  dough.name = 'dough';
+  keepApart(dough);
+  dough.scale.set(1.15, 0.5, 0.95);
+  return dough;
+}
+
 /** The kitchen: its hearth and its pot, the table the bread's made on, the dresser, the stores. */
 function* kitchen(yard: Yard, shell: Shell): Generator<void, Node> {
   const { mats, group } = yard;
@@ -105,13 +118,7 @@ function* kitchen(yard: Yard, shell: Shell): Generator<void, Node> {
   yield;
   bakingThings(table, mats, 0.92);
   yield;
-  const roller = rollingPin(table, mats, 0.92);
-  rollerHooks(table, mats, roller.position);
-  keepApart(roller);
-  const dough = add(table, shapes.sphere(0.17, 40, 32), mats.canvas, 0, 0.95, -0.27);
-  dough.name = 'dough';
-  keepApart(dough);
-  dough.scale.set(1.15, 0.5, 0.95);
+  const dough = bakerBench(table, mats);
   yield;
   standing(table, group, yard.obstacles);
   yield;

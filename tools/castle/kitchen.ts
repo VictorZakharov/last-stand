@@ -1,0 +1,119 @@
+import { KEEP_HANDS, KEEP_PLACES } from '../../src/data/castleKeep';
+import { Mat4, Node, Vec3, type InstancedMesh } from '../../src/engine/api/index.ts';
+import { fistAxisLocal } from '../../src/entities/models/hands';
+import { holdHour } from '../../src/game/clock';
+import { G } from '../../src/state';
+import { Company } from '../../src/world/castle/company';
+import { OVEN_HEARTH } from '../../src/world/castle/hearths';
+import { bakerBench } from '../../src/world/castle/keepRooms';
+import { bakingThings, cauldron } from '../../src/world/castle/kitchenPieces';
+import { castleMats } from '../../src/world/castle/mats';
+import { breadWork } from './bread';
+import { transitions } from './transitions';
+
+/** Follow the food and both hands through a real round without building the whole keep. */
+export async function kitchen(hz: number) {
+  const group = new Node(), table = new Node(), hearth = new Node(), storey = new Node();
+  const mats = castleMats();
+  const [x, z] = KEEP_PLACES.kitchenTable;
+  table.position.set(x, 0, z);
+  hearth.position.set(OVEN_HEARTH[1], 0, OVEN_HEARTH[2]);
+  hearth.rotation.y = OVEN_HEARTH[3];
+  group.add(table, hearth, storey);
+  bakingThings(table, mats, 0.92);
+  const dough = bakerBench(table, mats);
+  cauldron(hearth, mats, 0.95);
+  const company = new Company({ group, storey, dough, mats, obstacles: [] });
+  for (const wait of company.seating(KEEP_HANDS.filter(h => h.livery === 'cook'), [])) await wait;
+  const baker = group.getObjectByName('castle cook')!;
+  const bread = breadWork(baker, dough, table.getObjectByName('rolling pin')!);
+  const movement = transitions(baker);
+  const sieve = table.getObjectByName('sieved flour')!;
+  const crock = table.getObjectByName('reserve crock')!.children[0];
+  const pinch = baker.getObjectByName('pinched flour')!;
+  const marks = baker.getObjectByName('floured cuff')! as InstancedMesh;
+  const serving = ['cut roots', 'salt pork', 'new oil', 'reserve oil']
+    .map(name => hearth.getObjectByName(name)! as InstancedMesh);
+  const broth = group.getObjectByName('ladle broth')!;
+  const ladle = group.getObjectByName('cook ladle')!, pot = hearth.getObjectByName('stew vegetables')!;
+  const right = baker.userData.bakerHands[1];
+  const bowl = new Vec3(), grip = new Vec3(), handle = new Vec3(), last = new Vec3();
+  const point = new Vec3(), matrix = new Mat4();
+  let portions = 0, samples = 0, apart = 0, clearance = Infinity, outer = 0;
+  let rim = Infinity, parked = 0, rest = 0, held = 0, error = 0, shaft = Infinity, when = '';
+  const measured: string[] = [], faults: string[] = [];
+  let top = 0, low = Infinity, carry = 0, marked = 0, dry = 0, full = 0, reserve = 0;
+  for (let frame = 0; frame <= hz * 96; frame++) {
+    G.time = frame / hz;
+    // Batch eight has both a torn sack and rejected oil. Batch nine is sound.
+    holdHour(frame < hz * 45 ? 10.2 : 10.7);
+    company.update(1 / hz, G.time);
+    bread.sample();
+    movement.sample(G.time);
+    const [roots, meat, oil, other] = serving;
+    if (roots.count !== 20 || meat.count !== 10 || oil.count + other.count !== 5
+      || other.visible !== (frame < hz * 45)) portions++;
+    const { action, phase } = baker.userData;
+    const active = (action === 'sample' || action === 'stir') && phase > 0.14 && phase < 0.86;
+    const sample = action === 'sample' && phase > 0.24 && phase < 0.76;
+    if (sample) samples++;
+    broth.parent!.getWorldPosition(bowl);
+    ladle.getWorldPosition(grip);
+    if (active || (frame > 0 && grip.distanceTo(last) > 1e-6)) {
+      held++;
+      right.vis.localToWorld(fistAxisLocal(right, 0.013 / baker.scale.x, point));
+      error = Math.max(error, point.distanceTo(grip));
+    }
+    last.copy(grip);
+    pot.worldToLocal(bowl);
+    pot.worldToLocal(grip);
+    handle.subVectors(grip, bowl).normalize();
+    point.copy(bowl).addScaledVector(handle, (0.084 - bowl.y) / handle.y);
+    const gap = 0.325 - Math.hypot(point.x, point.z) - 0.013 / handle.y;
+    rim = Math.min(rim, gap);
+    if (!active) {
+      parked++;
+      rest = Math.max(rest, gap);
+    }
+    for (const mesh of serving) for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, matrix);
+      point.setFromMatrixPosition(matrix);
+      outer = Math.max(outer, Math.hypot(point.x, point.z));
+      point.sub(bowl);
+      if (sample) {
+        const distance = Math.hypot(point.x, point.z);
+        if (mesh === roots && !i) apart = Math.max(apart, Math.max(0, distance - 0.018), Math.abs(point.y - 0.011));
+        else clearance = Math.min(clearance, distance - 0.055 - 0.027);
+      }
+      // The shaft ends 35 mm short of the centre inside the spoon.
+      point.addScaledVector(handle, -Math.max(0.035, point.dot(handle)));
+      const away = point.length() - 0.013 - (mesh === meat ? 0.026 : 0.022);
+      if (away < shaft) {
+        shaft = away;
+        when = mesh.name + ' at ' + G.time.toFixed(2);
+      }
+    }
+    if (frame === hz * 40) reserve = crock.scale.y;
+    if (frame === hz * 54) full = crock.scale.y;
+    top = Math.max(top, sieve.scale.y);
+    low = Math.min(low, sieve.scale.y);
+    if (pinch.visible && baker.userData.phase > 0.28 && baker.userData.phase < 0.46) carry++;
+    if (marks.visible) marked++;
+    if (G.time < 4 && marks.visible) dry++;
+  }
+  bread.report(measured, faults);
+  movement.report(measured, faults);
+  const drop = (top - low) * 0.082;
+  measured.push(`Flour carried ${carry}, cuff ${marked}, early ${dry}, sieve fell ${drop.toFixed(4)} m`);
+  measured.push(`Flour in crock ${reserve.toFixed(3)}, full ${full.toFixed(3)}`);
+  measured.push(`Meals incorrect ${portions}, sampled ${samples}, root error ${apart.toFixed(4)}, clearance `
+    + clearance.toFixed(4) + ', outer radius ' + outer.toFixed(4));
+  measured.push(`Ladle gripped ${held}, error ${error.toFixed(4)}, parked ${parked}, rim ${rim.toFixed(4)} to `
+    + `${rest.toFixed(4)}, shaft clearance ${shaft.toFixed(4)} ${when}`);
+  if (!held || !parked || error > 0.012 || rim < 0 || rest > 0.004 || shaft < 0) faults.push('Ladle contact');
+  if (portions || !samples || apart > 0.002 || clearance < 0 || outer > 0.267) {
+    faults.push('Stew missing or ladle collision');
+  }
+  if (!carry || !marked || dry || drop < 0.005 || reserve >= full) faults.push('Missing the flour');
+  return { measured, faults };
+}
