@@ -2,7 +2,9 @@
 // During supper and on the walk home the shift, not the workbench, owns both hands.
 import type { CastleSpeaker, Deed, Livery, Stop } from '../../data/castle';
 import { ARCH_WORK } from '../../data/castleGarden';
+import { duty as shiftAt } from '../../data/castleHours';
 import { Vec3 } from '../../engine/api/index.ts';
+import { hourNow } from '../../game/clock';
 import { clamp, TAU } from '../../util';
 import { act, BLOW, LINEN } from './acts';
 import type { Doing } from './folk';
@@ -48,6 +50,9 @@ export class Routine {
   brow = 0;
   /** how far a hand is cupped beside the mouth to call (0 to 1) */
   cup = 0;
+  /** The gallery greeting turns the palm as the forearm rises. */
+  greeting?: number;
+  private hail?: boolean;
 
   constructor(readonly id: CastleSpeaker | Livery, post: number, private readonly inside: boolean) {
     if (id === 'guard') this.sentry = WATCH[post];
@@ -61,6 +66,9 @@ export class Routine {
   }
 
   pose(stop: Stop, index: number, time: number, active: boolean, base: Deed, doing: Doing, duty = false): Deed {
+    const hailing = this.hail;
+    this.hail = undefined;
+    this.greeting = undefined;
     this.name = '';
     this.action = null;
     this.sign = null;
@@ -115,8 +123,15 @@ export class Routine {
       n++;
       this.duration = list[n][4] ?? (stop.secs - start) / (list.length - n);
     }
-    const [name, action, amount, marks] = list[n];
-    this.name = name;
+    const [name, task, amount, marks] = list[n];
+    let action = task;
+    if (this.jobs === JOBS.valet && task === 'wave') {
+      // Keep a greeting already underway. The bridge watch leaves at
+      // six, four hours before the page, so don't start one after that.
+      this.hail = hailing ?? (shiftAt('guard', hourNow()) === 'work');
+      if (!this.hail) action = 'survey';
+    }
+    this.name = action === task ? name : 'Look down into the hall';
     this.action = action;
     this.elapsed = phase - start;
     this.u = this.elapsed / this.duration;
@@ -225,7 +240,8 @@ export class Routine {
   private gallery(action: Action, doing: Doing): void {
     if (action === 'toast' || action === 'scan') return;
     doing.left = null;
-    const u = this.u, lift = smooth(Math.min(u, 1 - u) / 0.31);
+    const u = this.u, elapsed = Math.min(u, 1 - u);
+    const lift = action === 'wave' ? smooth((elapsed - 0.058) / 0.31) : smooth(elapsed / 0.31);
     const hand = this.r;
     if (action === 'survey') {
       // Lean over the gallery, with both arms free to settle before walking.
@@ -243,7 +259,8 @@ export class Routine {
       return;
     }
     if (action === 'wave') {
-      hand.set(-0.38 + 0.066 * Math.sin(TAU * u * 1.5), 1.53, 0.31);
+      this.greeting = lift;
+      hand.set(-0.38 + 0.056 * Math.sin(TAU * u * 1.5), 1.51, 0.316);
       this.gaze.set(-8.5, 1.55, 6.4);
       doing.turn -= 0.28 * lift;
     }
@@ -259,6 +276,7 @@ export class Routine {
       doing.turn *= 0.52;
     }
     hand.lerp(this.l.set(-0.244, 0.99, 0.132), 1 - lift);
+    if (action === 'wave') hand.z += 0.082 * Math.sin(Math.PI * lift);
     doing.right = hand;
   }
 

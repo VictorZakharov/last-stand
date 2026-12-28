@@ -5,6 +5,7 @@ import { fistOn, preloadHands } from '../../src/entities/models/hands';
 import { holdHour } from '../../src/game/clock';
 import { G } from '../../src/state';
 import { Company } from '../../src/world/castle/company';
+import type { Body } from '../../src/world/castle/folk';
 import { pitcherShelf, SHELF } from '../../src/world/castle/galleryService';
 import { HallDoor, HALL_STEP } from '../../src/world/castle/hallDoor';
 import { hallTable } from '../../src/world/castle/hallPieces';
@@ -264,9 +265,75 @@ function tableWork(room: Node, page: Node) {
   return { sample, report };
 }
 
+// Keep sampling as the greeting gives way to listening. Solving a palm
+// before its forearm has risen used to rotate the wrist 40° in one tick.
+function greeting(page: Node) {
+  const { j, hands } = page.userData.motionRig as Body;
+  const guard = KEEP_HANDS.find(h => h.livery === 'guard' && h.up)!;
+  const [x, z] = guard.round[0].at;
+  const target = new Vec3(x, guard.up! + 1.52, z);
+  const point = new Vec3(), other = new Vec3(), now = new Quat(), down = new Vec3(0, -1, 0);
+  const arms = [hands.L, hands.R].map(hand => ({
+    hand, before: new Quat(), spot: new Vec3(), speed: 0, step: 0, bend: 0, when: '',
+  }));
+  let ticks = 0, tail = 0, waves = 0, aimed = 0, nearest = Infinity;
+  function sample() {
+    const wave = page.userData.action === 'wave', phase = Number(page.userData.phase);
+    if (wave) {
+      tail = 12;
+      waves++;
+    }
+    for (const arm of arms) {
+      const hand = arm.hand.vis, wrist = hand.parent!;
+      hand.getWorldQuaternion(now);
+      page.worldToLocal(wrist.getWorldPosition(point));
+      if (tail && ticks) {
+        const angle = arm.before.angleTo(now) * 180 / Math.PI;
+        if (angle > arm.speed) {
+          arm.speed = angle;
+          arm.when = page.userData.action + '@' + phase.toFixed(3);
+        }
+        arm.step = Math.max(arm.step, arm.spot.distanceTo(point));
+        other.copy(down).applyQuaternion(hand.quaternion).applyQuaternion(wrist.quaternion);
+        arm.bend = Math.max(arm.bend, other.angleTo(down) * 180 / Math.PI);
+      }
+      arm.before.copy(now);
+      arm.spot.copy(point);
+      if (!wave || arm.hand !== hands.R) continue;
+      if (phase > 0.39 && phase < 0.61) {
+        const facing = point.set(0, 0, -1).applyQuaternion(now);
+        const direction = other.copy(target).sub(hand.getWorldPosition(new Vec3())).normalize();
+        if (facing.dot(direction) > 0.88 && arm.spot.y > 1.42) aimed++;
+      }
+      // Check the sleeve against the chest in its turning frame.
+      const { chestW, chestD, torsoL, foreR } = j.P;
+      for (let k = 0; k <= 6; k++) {
+        wrist.parent!.localToWorld(point.copy(wrist.position).multiplyScalar(k / 6));
+        j.chest.worldToLocal(point);
+        const distance = Math.hypot(point.x / (chestW + foreR), (point.y - 0.12 * torsoL) / (0.42 * torsoL + foreR),
+          point.z / (chestD + foreR));
+        nearest = Math.min(nearest, (distance - 1) * (chestD + foreR));
+      }
+    }
+    ticks++;
+    if (!wave && tail) tail--;
+  }
+  function report(measured: string[], faults: string[]) {
+    measured.push(`Gallery wave ${waves} frames, ${aimed} toward guard, sleeve ${nearest.toFixed(3)} m`);
+    if (waves < 55 || aimed < waves * 0.15 || !(nearest > 0)) faults.push('Gallery signal direction or sleeve');
+    for (const [i, arm] of arms.entries()) {
+      measured.push(`Greeting ${i ? 'R' : 'L'} step ${(1000 * arm.step).toFixed(1)} mm, bend ${arm.bend.toFixed(1)}°, `
+        + `turn ${arm.speed.toFixed(1)}° ${arm.when}`);
+      if (!(arm.step < 0.07 && arm.bend < 60 && arm.speed < 24)) faults.push('Gallery greeting wrist ' + i);
+    }
+  }
+  return { sample, report };
+}
+
 function upperService(room: Node) {
   const gallery = room.getObjectByName('keep upper floor')!;
   const page = gallery.getObjectByName('castle page')!;
+  const signal = greeting(page);
   const jug = gallery.getObjectByName('gallery pitcher')!;
   const [left, right] = page.userData.pageHands;
   const head = page.getObjectByName('head pivot')!;
@@ -286,6 +353,7 @@ function upperService(room: Node) {
   });
   if (foot.y > -0.11) throw Error('Missing gallery pitcher foot');
   function sample() {
+    signal.sample();
     const raising = page.userData.action === 'toast';
     const phase = Number(page.userData.phase);
     if (page.userData.action === 'scan' && phase > 0.25 && phase < 0.8) {
@@ -331,6 +399,7 @@ function upperService(room: Node) {
     }
   }
   function report(measured: string[], faults: string[]) {
+    signal.report(measured, faults);
     measured.push(`Service scan ${scans} frames, hands below ${high.toFixed(3)}, head sweep ${(turn
       - low).toFixed(3)}`);
     if (scans < 63 || high > 1.2 || turn
@@ -369,12 +438,26 @@ export async function service() {
   for (const wait of company.seating(KEEP_HANDS.filter(person => person.livery === 'page'), [])) await wait;
   const page = group.children.find(n => n.name === 'castle page')!;
   const work = hallService(group);
-  const pages = [page, storey.getObjectByName('castle page')!].map(transitions);
+  const valet = storey.getObjectByName('castle page')!;
+  const pages = [page, valet].map(transitions);
   const measured: string[] = [], faults: string[] = [];
   let last = '';
+  let ringing = false, finish = 0, quiet = 0;
   for (let frame = 1; frame <= 83 * 30; frame++) {
     G.time = frame / 30;
     company.update(1 / 30, G.time);
+    // The bridge watch leaves halfway through a greeting. Finish this
+    // arc. On the next visit the same stretch of rail has no listener.
+    const { action, phase } = valet.userData;
+    if (!ringing && action === 'wave' && phase >= 0.5) {
+      holdHour(18);
+      ringing = true;
+    }
+    if (ringing && action === 'wave') {
+      if (phase < 0.5) faults.push('Waved to an empty post');
+      finish++;
+    }
+    if (ringing && action === 'survey' && Math.abs(valet.position.z + 4.5) < 0.05) quiet++;
     if (page.userData.task !== last) {
       last = page.userData.task;
       if (last) measured.push(`${G.time.toFixed(2)} s  ${last}`);
@@ -383,6 +466,8 @@ export async function service() {
     for (const p of pages) p.sample(G.time);
   }
   work.report(measured, faults);
+  measured.push(`After six, ${finish} frames finishing a wave, ${quiet} at the empty post`);
+  if (finish < 27 || finish > 31 || quiet < 56) faults.push('Missed the change of gallery watch');
   for (const p of pages) p.report(measured, faults);
   // The next visit finds a full cup. Ring curfew mid-inspection too:
   // even without a stream he has to turn the spout back before leaving.

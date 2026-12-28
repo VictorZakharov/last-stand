@@ -174,6 +174,19 @@ export function handwork(body: Body, routine: Routine, doing: Doing, horse?: Nod
   const weight = clamp(beat * 4, 0, 1);
   for (let k = 0; k < 2; k++) {
     const left = k === 0, hand = left ? body.hands.L : body.hands.R;
+    if (!left && routine.greeting !== undefined) {
+      // Open toward the guard across the bridge only once the elbow
+      // comes under the hand. The fingers lead the last little arc.
+      const lift = routine.greeting;
+      const open = ease((lift - 0.06) / 0.71);
+      poseHand(hand, 0.29 - 0.19 * open, 0.115 + 0.115 * open);
+      workDir.set(0.145 * Math.sin(TAU * u * 1.5), 1, 0.14);
+      workNormal.set(0.68, 0, -0.74);
+      palm(hand, workDir.transformDirection(body.root.matrixWorld),
+        workNormal.transformDirection(body.root.matrixWorld), ease((lift - 0.15) / 0.78));
+      easeSignal(hand);
+      continue;
+    }
     const active = left ? doing.left : doing.right;
     const main = left === (reach >= 0);
     const point = (action === 'point' && main) || (action === 'trace' && left);
