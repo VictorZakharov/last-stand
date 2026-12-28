@@ -165,13 +165,14 @@ async function pictures(run) {
   const { asked, browser, say } = run;
   if (asked.film && asked.views.some(name => name.includes('@'))) throw new Error('Film with --at');
   const query = `${placed(asked.place)}${asked.empty ? '&empty=1' : ''}`;
-  const isolated = asked.armour || asked.chancery || asked.grooming || asked.hawking || asked.service || asked.workshop;
+  const isolated = asked.armour || asked.chancery || asked.grooming || asked.hawking || asked.service
+    || asked.workshop || asked.porters || asked.freight || asked.delivery;
   const { page, errors } = await pageAt(run, isolated ? '&check=1' : query, asked.size);
   await lowerProcesses(browser);
   const { views, hour, at, hero, talk, task, him } = asked;
   if (isolated || asked.motion || asked.culls || asked.fewer) {
-    const mode = ['armour', 'chancery', 'grooming', 'hawking', 'service', 'workshop', 'motion', 'culls',
-      'fewer'].find((name) => asked[name]);
+    const mode = ['armour', 'chancery', 'grooming', 'hawking', 'service', 'workshop', 'porters', 'freight',
+      'delivery', 'motion', 'culls', 'fewer'].find((name) => asked[name]);
     const result = await page.evaluate(([mode, names, state]) => (
       mode === 'motion' ? window.castleStudio.motion() : window.castleStudio[mode](names, state)
     ), [mode, views, { hour, at }]).catch((error) => {

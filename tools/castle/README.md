@@ -13,6 +13,11 @@ npm run castle -- --high top library solar chamber   # its second floor
 npm run castle -- --cellars top vault well gaoler    # its cellars
 npm run castle -- rooftop roofturret roofbeacon      # its roof, walked on
 npm run castle -- motion                             # measure the tools, shield contacts and full patrols
+npm run castle -- delivery 30hz                      # cart, receiving crew, clerks and cellar hoist
+npm run castle -- freight 60hz                       # leather, hooves, cart, rollers and the water crossing
+npm run castle -- porters 60hz                       # both sets of grips, lid, wheels, stair, gate, feet and elbows
+npm run castle -- loadrun --at 56 --film 28 --hour 10 --clock --hero 0,13 # the two-person lift
+npm run castle -- workshop 30hz closing              # put away the hot tools and shears, recover them at dawn
 npm run castle -- armour                             # Bram alone through the three passes, fittings and walk
 npm run castle -- chancery                           # Isolde at her desk, interrupted at four different tasks
 npm run castle -- passroad --at 17 --film 5 --hero 0,13 # tracing the northern road from the map side

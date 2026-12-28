@@ -34,6 +34,9 @@ function readArguments(words) {
     else if (words[k] === 'hawking') asked.hawking = true;
     else if (words[k] === 'service') asked.service = true;
     else if (words[k] === 'workshop') asked.workshop = true;
+    else if (words[k] === 'porters') asked.porters = true;
+    else if (words[k] === 'freight') asked.freight = true;
+    else if (words[k] === 'delivery') asked.delivery = true;
     else if (words[k] === 'culls') asked.culls = true;
     else if (words[k] === 'fewer') asked.fewer = true;
     else if (words[k] === 'instances') asked.instances = true;
@@ -50,7 +53,8 @@ function readArguments(words) {
   if (asked.motion && !['ward', 'keep'].includes(asked.place)) {
     throw new Error(`castle: nobody works in --${asked.place}: motion is the ward's and --keep's`);
   }
-  const alone = asked.pieces || asked.count || asked.culls || asked.workshop;
+  const alone = asked.pieces || asked.count || asked.culls || asked.workshop
+    || asked.freight || asked.delivery || asked.porters;
   if (!asked.views.length && !alone) asked.views = FIRST_VIEWS[asked.place];
   return asked;
 }

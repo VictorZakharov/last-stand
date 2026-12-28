@@ -203,6 +203,10 @@ match that level of detail here"). What each rule below was learned from is a pi
   thin a moment after it's clear, or it came and went as he turned. The studio holds the fades whole (`holdCutFades`). How much is left
   is each part's own (`Cut.left`); the keep, over half the view, opens round him instead (`openedRound.ts`). Where two
   stretches meet each is mitred to the corner's half angle: butted, a wedge of sky stood between them.
+- `delivery.ts`: `dayBook.ts` follows the host clock. Carry the same receipt into each room. The flatbed
+  is the moving frame until pickup. The irons rise under the skids only after the chest lifts. The men
+  turn past the last kitchen tread and clear the keep's plinth, which projects 45 cm beyond the wall.
+  The hoist closes after both men let go. Check `freight`, `porters` and `delivery` at 30 and 60 Hz.
 - `dress.ts`, `tailoring.ts`, `limbwear.ts`, `headwear.ts`, `looks.ts`: one skinned mesh a material a body. Who wears what is
   data in `looks.ts`. The archers go light (`Look.light`: a quilted jack, leather bracers, a coif), plate is the gates' and the
   walls' (from the owner: "archers on towers are unlikely to wear heavy body armor, logically").

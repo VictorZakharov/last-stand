@@ -43,6 +43,11 @@ import { PLACES, type PlaceId } from './places';
 import type { View } from './views';
 import { standIn } from './standIn';
 import { workshop } from './workshop';
+import { portersCheck } from './porters';
+import { freightCheck } from './freight';
+import { deliveryCheck } from './delivery';
+import { roundAt } from '../../src/world/castle/dayBook';
+import { easeIn, loadAt } from '../../src/world/castle/unload';
 
 /** What the ward is asked to be: its hour, how long its day has run (s), where the hero stands, who he talks to. */
 export interface Asked { hour?: number; clock?: boolean; at?: number; hero?: [number,
@@ -371,6 +376,20 @@ function portrayed(body: Node, face: boolean, round: number): View {
  *  and a field of view, joined by commas */
 function viewOf(name: string): View {
   const views = PLACE_VIEWS;
+  if (!INSIDE && name === 'loadrun') {
+    const { time } = roundAt(hourNow());
+    const { x, z } = room.group.getObjectByName('provision ' + loadAt(time))!.position;
+    const turn = easeIn(x, -20.9, -19.3);
+    const rolls = easeIn(z, -25.54, -28.9);
+    const landing = easeIn(z, -30.28, -33.15);
+    const swing = -0.55 + 0.51 * turn - 0.86 * rolls + 0.83 * landing;
+    const distance = 3.35 + 0.5 * rolls - 0.96 * landing;
+    return {
+      from: [x + Math.sin(swing) * distance, 3.21 + 1.53 * turn - 0.76 * rolls - 0.94 * landing,
+        z + Math.cos(swing) * distance],
+      to: [x, 2.1 + 0.08 * rolls, z], fov: 43,
+    };
+  }
   if (name === 'watertrip' && !INSIDE) {
     // Follow the load without turning with his shoulders. Show the well from the side,
     // then swing round the walking line to see both streams land in the trough.
@@ -476,6 +495,9 @@ async function motion(): Promise<{ measured: string[]; faults: string[] }> {
 
 const castleStudio = {
   armour, chancery, culls, fewer, grooming, hawking, service, workshop, motion, picture, drawnWith, frame, ready,
+  porters: (names: string[]) => portersCheck(names.includes('60hz') ? 60 : 30),
+  freight: (names: string[]) => freightCheck(names.includes('60hz') ? 60 : 30),
+  delivery: (names: string[]) => deliveryCheck(names.includes('60hz') ? 60 : 30),
     counts, instances, check, pieces, costs, unknown,
   room: () => room, G,
 };

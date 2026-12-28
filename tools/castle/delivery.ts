@@ -1,0 +1,111 @@
+// Run the actual supply train, carriers, scale and gate in one room. Use
+// world-space readings through attachment changes, including rejected jars.
+import { COURT } from '../../src/data/castlePlan';
+import { Node, Quat, Vec3, World } from '../../src/engine/api/index.ts';
+import { preloadHands } from '../../src/entities/models/hands';
+import { G } from '../../src/state';
+import type { Obstacle } from '../../src/types';
+import { GOODS } from '../../src/world/castle/dayBook';
+import { provisioners } from '../../src/world/castle/delivery';
+import { castleMats } from '../../src/world/castle/mats';
+import type { Contact } from '../../src/world/castle/porterGrip';
+import { atTail, startOf, unloading } from '../../src/world/castle/unload';
+import { wardRelief } from '../../src/world/castle/wardFloors';
+import { setRelief } from '../../src/world/ground';
+
+/** Take a short delivery and a sound one past the same clerk and scales. */
+export async function deliveryCheck(hz: number) {
+  G.scene = new World();
+  const floor = wardRelief();
+  let at = floor.next();
+  while (!at.done) at = floor.next();
+  setRelief(at.value);
+  await preloadHands();
+  const group = new Node(), obstacles: Obstacle[] = [];
+  const building = provisioners({ group, mats: castleMats(), obstacles });
+  let built = building.next();
+  while (!built.done) {
+    await built.value;
+    built = building.next();
+  }
+  const { step, train, bearers, hoist, clerk } = built.value;
+  const faults: string[] = [], measured: string[] = [];
+  const base = obstacles.length;
+  const poise = group.getObjectByName('scale poise')!;
+  const pin = group.getObjectByName('scale pin')!;
+  const p = new Vec3(), grips: Contact[] = [];
+  let drift = 0, twist = 0, hand = 0, count = 0, seated = 0, deck = 0, fastest = 0;
+  let canary = false, when = '', lost = 0, reason = '';
+  const dt = 1 / hz;
+  for (const index of [8, 9]) {
+    for (const load of GOODS) {
+      if (index === 9 && load !== 'basket') continue;
+      const start = startOf(load);
+      const last = new Vec3(), lastQ = new Quat();
+      const node = bearers.cargo[load];
+      const scan = index === 8 && load === 'basket' ? 60 : 41;
+      for (let i = -hz; i < scan * hz; i++) {
+        const u = i / hz, t = start + u;
+        G.time = t;
+        step(dt, index, t);
+        const { action, rejected, phase, down } = unloading(index, t);
+        if (u < 0 || u > 55.35) {
+          train.bed.worldToLocal(node.getWorldPosition(p));
+          const here = atTail(load, t);
+          deck = Math.max(deck, Math.hypot(p.x + here.x, p.y - here.y, p.z + here.z));
+        }
+        if (node.visible && i > -hz) {
+          const speed = node.position.distanceTo(last) / dt;
+          if (speed > fastest) {
+            fastest = speed;
+            reason = load + '@' + t;
+          }
+          twist = Math.max(twist, node.quaternion.angleTo(lastQ) / dt);
+        }
+        last.copy(node.position);
+        lastQ.copy(node.quaternion);
+        if (!node.visible && (down < 0.3 || rejected)) lost++;
+        if (phase >= 24.2 && down < 0.23) {
+          seated++;
+          const y = COURT + hoist.platform.position.y;
+          drift = Math.max(drift, Math.abs(node.position.y - y));
+        }
+        if (u > 25.33 && u < 32.06) {
+          grips.length = 0;
+          clerk.contacts(grips);
+          if (grips.length !== 2) lost++;
+          for (const contact of grips) {
+            const err = Math.hypot(contact.off, contact.along);
+            if (err > hand) {
+              hand = err;
+              when = load + '@' + t.toFixed(3);
+            }
+            count++;
+          }
+          if (!canary && u > 27.8) {
+            pin.position.y += 0.095;
+            grips.length = 0;
+            clerk.contacts(grips);
+            canary = grips.some(g => Math.hypot(g.off, g.along) > 0.075);
+            pin.position.y -= 0.095;
+          }
+          if (u > 27.9 && u < 29.5 && poise.position.x >= -0.16) lost++;
+        }
+        if (action.lift > 0 && i % 4 === 0) {
+          const contacts = bearers.contacts();
+          if (contacts.length !== (load === 'chest' ? 4 : 2)) lost++;
+          for (const c of contacts) if (Math.hypot(c.off, c.along) > 0.004) lost++;
+        }
+      }
+    }
+  }
+  step(dt, 10, -1);
+  measured.push(`Bearing ${seated} samples, platform ${drift.toFixed(5)}, deck ${deck.toFixed(5)} m`);
+  measured.push(`Clerk ${count} contacts, gap ${hand.toFixed(5)} m ${when}, canary ${canary}`);
+  measured.push(`Vessels ${fastest.toFixed(3)} m/s ${reason}, turn ${twist.toFixed(2)} rad/s, lost ${lost}`);
+  if (seated < hz * 12 || drift > 0.0005 || deck > 0.0005) faults.push('Unsupported cargo');
+  if (hand > 0.003 || !canary || count < 60 * hz) faults.push('Scale hand missed the slide');
+  if (lost || fastest > 1.3 || twist > 2.5) faults.push('Cargo discontinuity');
+  if (obstacles.length !== base || train.root.visible) faults.push('Team failed to clear the yard');
+  return { measured, faults };
+}

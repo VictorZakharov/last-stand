@@ -28,7 +28,14 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   the next pickup after a walk is measured. Use `orders` for the reach and `ink` for the near details.
   `passroad` sees over the chart. Test the tip against the ink and the shaft against all four weights,
   including both ends of the lift. Keep the other hand on the edge through the turn of the duty sheet.
+- `delivery.ts` follows the load in the actual bed, out onto the scale and back for a refused basket.
+  Check the scale's two sliding grips together. The old far stop took the hand 13 cm off the receipt slide.
+  `loadrun` follows the parcel. Use `--clock --hour 10` to get both a split sack and refused oil.
+  The men start with the chest at second 57, the other loads follow at one minute intervals.
 - `drill.ts` runs both practice fighters alone through two rounds. `workshop drill` checks wrist bend, rate of roll, hilt contact and blade clearance. Use `workshop 24hz drill` and `workshop 60hz drill` on either side of the studio rate.
+- `freight.ts` reads the vertices of the two actual tug loops and checks against the shafts as they change
+  angle. A reading at the bone alone missed 28 mm on the return turn. Also check the lead, strap keeper,
+  water level under the muzzle and both wheels. Use `draught` as the donkey drinks at second 54.
 - `gestures.ts` checks the guard's elbow and seven points down the forearm against a padded chest ellipse.
   Also check mail topology. A 720×450 view hid a missing elbow that showed at 480×300.
 - `grooming.ts` follows both stalls, using the real Company and horse update order. Check the interval after

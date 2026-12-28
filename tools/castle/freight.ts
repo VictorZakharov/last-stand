@@ -144,7 +144,7 @@ export async function freightCheck(hz = 30) {
       }
     }
   }
-  measured.push(`Lead ${frames} frames, knot ${mm(loose)}, left fist ${mm(gap)}, keeper ${checked} frames ${mm(strap)}`);
+  measured.push(`Lead ${frames} frames, knot ${mm(loose)}, fist ${mm(gap)}, keeper ${checked} frames ${mm(strap)}`);
   measured.push(`Wrist ${(bent * 180 / Math.PI).toFixed(1)}° at ${worst.toFixed(2)}, curl ${minCurl.toFixed(2)}`);
   measured.push(`Lip ${drinks} frames, ${missed} misses, air ${mm(high)}, depth ${mm(wet)}, offset ${mm(drift)}`);
   measured.push(`Tug offset ${mm(shaft)} at ${shaftAt.toFixed(2)}, tyre ${mm(air)} at ${wheelAt.toFixed(2)}`);

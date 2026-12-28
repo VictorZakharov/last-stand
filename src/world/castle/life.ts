@@ -14,6 +14,7 @@ import { practiceArms } from './acts';
 import { keepAhead, wardAhead } from './ahead';
 import { buildBirds } from './birds';
 import { Company, type Built, type Seating } from './company';
+import { receivingDay, type ReceivingDay } from './delivery';
 import { folkSteps, type Body } from './folk';
 import { buildHorses } from './horse';
 import { PRACTICE } from './outfit';
@@ -40,6 +41,7 @@ export function* castleLife(built: Built, perches: readonly Vec3[]): Generator<v
   keepApart(beasts);
   const company = new Company({ ...built, horses });
   let sparring: Sparring | null = null;
+  let deliver: ReceivingDay | undefined;
   let fromOver = false;
   const showGuards = (over = fromOver): void => {
     fromOver = over;
@@ -66,6 +68,7 @@ export function* castleLife(built: Built, perches: readonly Vec3[]): Generator<v
     sparring = new Sparring(pair, weapons);
     const speakers = [...CASTLE_FOLK, ...GARDEN_FOLK];
     yield* company.seating(CASTLE_HANDS, speakers);
+    deliver = yield* receivingDay(built);
     const present = speakers.filter(({ id }) => castleBodies.get(id)?.parent === built.group && castleHeads.get(id)?.children.length);
     markRoom('castle', `speakers present ${present.length}/${speakers.length}`);
     showGuards();
@@ -96,6 +99,7 @@ export function* castleLife(built: Built, perches: readonly Vec3[]): Generator<v
       birds.update(dt, t, hero);
       showGuards();
       sparring?.update(dt, t);
+      deliver?.(dt);
     },
   };
 }
