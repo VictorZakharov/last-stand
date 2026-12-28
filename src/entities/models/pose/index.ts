@@ -7,7 +7,7 @@ import { tunable } from '../../../core/tuning';
 import type { LegIK } from '../ik';
 import type { Joints } from '../rig';
 import { lookAt } from './humanoid';
-import { POSE_INPUTS, actionConstants } from './inputs';
+import { POSE_INPUTS, actionConstants, writePoseInputs } from './inputs';
 import { ScriptPose } from './run';
 import { compilePose, type CompiledPose } from './script';
 
@@ -40,15 +40,30 @@ interface Glowing {
  * wave 36's foes, the render 11.3 ms with them still and 20.7 pulsing).
  */
 export function glowLook(pose: FoePose, glows: Readonly<Record<string, Glowing | null>>,
-  more?: (st: AnimState) => void): (st: AnimState, outputs: Float64Array) => void {
+  more?: (st: AnimState) => void): (st: AnimState, outputs: Float64Array, standalone?: boolean) => void {
   const byOutput = pose.compiled.outputs.map((name) => glows[name] ?? null);
   const madeWith = byOutput.map((glow) => glow?.emissiveIntensity ?? 0);
-  return (st, outputs) => {
-    for (let i = 0; FOE_GLOWS.on && i < byOutput.length; i++) {
+  return (st, outputs, standalone = false) => {
+    for (let i = 0; i < byOutput.length; i++) {
       const glow = byOutput[i];
-      if (glow && madeWith[i] > 0) glow.glowScale = outputs[i] / madeWith[i];
+      if (!glow) continue;
+      // A standalone pose sets the base light, including the rest pose read by the
+      // swarm palette and pooled rigs. Crowd updates scale it on the draw record.
+      if (standalone) glow.emissiveIntensity = outputs[i];
+      else if (FOE_GLOWS.on && madeWith[i] > 0) glow.glowScale = outputs[i] / madeWith[i];
     }
     more?.(st);
+  };
+}
+
+/** Standalone rigs use the same program. Enemy applies its own target look afterwards.
+ *  Baking runs a private player without these live effects. */
+export function animatePose(pose: FoePose, look: ReturnType<typeof glowLook>): (st: AnimState) => void {
+  const inputs = new Float64Array(POSE_INPUTS.length);
+  return (st) => {
+    writePoseInputs(st, inputs);
+    pose.script.run(inputs, pose.outputs);
+    look(st, pose.outputs, true);
   };
 }
 

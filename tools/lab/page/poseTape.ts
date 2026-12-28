@@ -3,7 +3,7 @@
 // its walk makes to its legs' `setOff`), with every node it may move before and after for its first call and the last
 // frames, and each body's pose program (`models/pose/`), for Bulwark's pose programs (`motion::program`) to replay
 // with no browser (`cargo run --profile harness --bin poses -- <tape>`): there each body's program is run frame after
-// frame on its own rig and legs, as the engine's crowd runs it, and held to the hand-written pose's nodes where the
+// frame on its own rig and legs, as the engine's crowd runs it, and held to the page's nodes where the
 // tape has them. The first stage of the crowd in the engine (Bulwark's docs/crowd.md: posing in script and writing
 // every joint was 24 of 40 ms at ten times wave 36's foes).
 import { G } from '../../../src/state';
@@ -39,7 +39,7 @@ export interface PoseTapeReport extends Report {
 }
 
 /** the tape's first eight bytes (its format's name and version) */
-const MAGIC = 'POSES3\0\0';
+const MAGIC = 'POSES4\0\0';
 const WAVE = 36;
 const FRAMES = 120;
 /** how far the canary moves each whole call's second node's place's x (the first, the root, is the game's) */
@@ -55,6 +55,8 @@ const ORDERS = ['XYZ', 'YXZ', 'ZXY', 'ZYX', 'YZX', 'XZY'];
  *  parts by their index among them, its shoulders' rest, its thigh's and shin's lengths and its legs, if it has
  *  them. */
 interface Rig {
+  /** Physical solver identity across loans. A reset plants the feet again but preserves their phase. */
+  solver: number;
   kind: string;
   nodes: Node[];
   parents: number[];
@@ -121,7 +123,7 @@ function rigOf(foe: Enemy): Rig {
   const proportions = model.joints?.P;
   const legs = (model.joints?.root.userData.legs as LegIK | undefined) ?? null;
   return {
-    kind: foe.type, nodes, parents, named, parts, shoulderRests,
+    solver: -1, kind: foe.type, nodes, parents, named, parts, shoulderRests,
     thigh: proportions?.thighL ?? 0, shin: proportions?.shinL ?? 0, legs, program: programOn(model, nodes),
   };
 }
@@ -142,7 +144,7 @@ class Recorder {
   readonly calls: Call[] = [];
   /** whether the frames now are written whole */
   whole = false;
-  private readonly rigOfModel = new WeakMap<Model, number>();
+  private readonly original = new WeakMap<Model, Model['animate']>();
   private readonly rigOfLegs = new WeakMap<LegIK, number>();
   private readonly rigOfRoot = new WeakMap<Node, number>();
   /** each body's pose made this frame, its look's inputs and its nodes after still to write (`LookAt.update`) */
@@ -158,9 +160,20 @@ class Recorder {
     this.undo.push(() => {
       CROWD_POSES.on = crowdWas;
     });
+    // A pooled enemy may still expose the shared template on entry to animate.
+    // Record the actual rig from its very first pose, including its first look,
+    // and start a fresh lifetime every time it leaves the pool.
+    const ensure = Enemy.prototype.ensureRig;
+    Enemy.prototype.ensureRig = function (this: Enemy, ...args: Parameters<Enemy['ensureRig']>): boolean {
+      const had = this.hasRig;
+      const ready = ensure.apply(this, args);
+      if (ready && !had && this.model.joints) recorder.wrap(this);
+      return ready;
+    };
+    this.undo.push(() => { Enemy.prototype.ensureRig = ensure; });
     const animate = Enemy.prototype.animate;
     Enemy.prototype.animate = function (this: Enemy, ...args: Parameters<Enemy['animate']>): void {
-      if (this.model.joints && !recorder.rigOfModel.has(this.model)) recorder.wrap(this);
+      if (this.hasRig && this.model.joints && !recorder.original.has(this.model)) recorder.wrap(this);
       animate.apply(this, args);
     };
     this.undo.push(() => {
@@ -206,11 +219,13 @@ class Recorder {
     const model = foe.model;
     const rig = this.rigs.length;
     const made = rigOf(foe);
+    const last = made.legs && this.rigOfLegs.get(made.legs);
+    made.solver = last == null ? rig : this.rigs[last].solver;
     this.rigs.push(made);
-    this.rigOfModel.set(model, rig);
     this.rigOfRoot.set(made.nodes[0], rig);
     if (made.legs) this.rigOfLegs.set(made.legs, rig);
-    const animate = model.animate;
+    const animate = this.original.get(model) ?? model.animate;
+    this.original.set(model, animate);
     const recorder = this;
     let first = true;
     model.animate = function (given: AnimState): void {
@@ -260,6 +275,7 @@ function writeText(writer: TapeWriter, text: string): void {
 /** A rig as the tape lays it (see `tapeOf`). */
 function writeRig(writer: TapeWriter, rig: Rig): void {
   writeText(writer, rig.kind);
+  writer.u32(rig.solver);
   writer.u32(rig.nodes.length);
   for (const parent of rig.parents) writer.i32(parent);
   for (const index of rig.named) writer.i32(index);
@@ -294,7 +310,8 @@ function writePose(writer: TapeWriter, call: PoseCall): void {
 
 /**
  * The tape: `MAGIC`; the floor (legTape.ts' `writeGround`); the inputs a pose reads (their count, u32); the rigs
- * (each: its kind (a text: a u32 length and its bytes), its nodes' count, each node's parent as i32, its named joints
+ * (each: its kind (a text: a u32 length and its bytes), its solver's index (u32), its nodes' count,
+ * each node's parent as i32, its named joints
  * (i32, -1 none), its parts (their count, each its name and its nodes' count and indices, u32), its shoulders' rests
  * (for each, 1 or 0 and x, y, z, f64), its thigh and shin (f64), 1 if it has legs (u32), 1 and its feet's shapes (6
  * f64) or 0, and its program's numbers' count (u32, 0 none) and its numbers (f64)); then the events in the order made
@@ -336,7 +353,9 @@ function summaryOf(recorder: Recorder): string {
   const programs = recorder.rigs.filter((rig) => rig.program).length;
   const aimed = recorder.calls.filter((call) => call.event === POSE && call.inputs[14] === 1).length;
   const actions = actionNames(recorder.calls).join(', ') || 'none';
-  return `${poses} poses on ${recorder.rigs.length} bodies (${kinds}), ${whole} written whole, `
+  const reused = recorder.rigs.filter((r, i) => r.solver !== i).length;
+  return `${poses} poses on ${recorder.rigs.length} bodies (${kinds}), ${reused} repeat loans, `
+    + `${whole} written whole, `
     + `${setOffs} setOffs, ${aimed} looking at a target; up to ${most} nodes a body, ${programs} with a pose program; `
     + `actions: ${actions}`;
 }

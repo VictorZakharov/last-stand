@@ -80,6 +80,12 @@ export const ENTRIES = {
       'engine/rustCalls.ts': 'the engine\'s free functions, from the copy it loads',
     },
   },
+  'src/entities/models/simplify.worker.ts': {
+    held: true,
+    allowed: {
+      'engine/pkg/runtime/detail.ts': 'typed mesh arrays and the simplifier supplied by this worker',
+    },
+  },
   'src/ui/barSculpt.worker.ts': {
     held: true,
     allowed: {

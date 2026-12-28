@@ -46,6 +46,7 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   for a change that should alter nothing. For the other side, build an older `server/patch` in a folder beside this one.
 - `crowd.ts` keeps JS enemy movement, separation and poses. The native worker has no WASM host and its
   bodyAsOne swap returns no swarm data. Keep the first rig build, even for unpooled foes, for its seeded draws.
+  `isSwarmCoreFrameActive` stays false here. `chooseCoreFlow` requires Wasm and must never run in a Patch room.
 - `display.ts` skips the atlas, health bar art and camera fades. Keep the game's floatText random offsets,
   dummy meter presence and the material flags the arena wall reads. Check collision before adding a blended
   fade kind to a battleground.
@@ -65,7 +66,9 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
 - `freeze.ts` writes the live fight down as rows and makes it again. The arena is built from the start command on
   both sides, so its objects are only numbered (`nameArena`), and a save holds what changed in them, what the fight
   made since, and each foe's body by its kind and its moved joints. Two rooms of one start must hold the same things
-  in the same order: nothing may load in its own time (`skulls.ts` replaces a sculpt that did, `load` in room.js
+  in the same order. Keep a kind's shared compiled pose outside the body's part numbers. Save the interpreter's
+  persistent slots, leaving its temporary stack and locals to the next evaluation. Including them took a 52-foe
+  Crypt fight over 200 KB. Nothing may load in its own time (`skulls.ts` replaces a sculpt that did, `load` in room.js
   waits for a boss's code first). What it can't write (a promise, an object of a class it can't make) is a `problem`,
   and the save is refused: `saves.mjs` fails on any. Weak maps and sets are read by asking them of everything saved.
   `FIGHT_READABLE=1` keeps the names, and `nameOf` says what a number is.

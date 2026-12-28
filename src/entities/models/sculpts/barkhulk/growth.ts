@@ -45,7 +45,6 @@ function lobed(long: number, halves: number[], tone: Tone, curl: number, fold = 
   leaf.setAttribute('color', new Attribute(new Float32Array(colours), 3));
   leaf.setAttribute('uv', new Attribute(new Float32Array(halves.length * 6), 2));
   leaf.setIndex(index);
-  leaf.computeVertexNormals();
   return leaf;
 }
 
@@ -65,7 +64,9 @@ export function boughs(lines: { points: Vec3Tuple[]; r: number; leaves: number }
       const at = end.clone().addScaledVector(along, -0.075 * (i / leaves) * (leaves > 3 ? 1.6 : 1));
       const way = along.clone().add(new Vec3((random() - 0.5) * 1.9, (random() - 0.25) * 0.9, (random() - 0.5) * 1.9));
       const long = size + random() * 0.04;
-      grown.leaves.push(stood(lobed(long, halves, LEAVES[Math.floor(random() * 4)], 0.1 + random() * 0.3), at.toArray() as Vec3Tuple, way.toArray() as Vec3Tuple, random() * 6));
+      const leaf = lobed(long, halves, LEAVES[Math.floor(random() * 4)], 0.1 + random() * 0.3);
+      leaf.computeVertexNormals();
+      grown.leaves.push(stood(leaf, at.toArray() as Vec3Tuple, way.toArray() as Vec3Tuple, random() * 6));
     }
   }
   return grown;
@@ -172,8 +173,10 @@ export function ivyLeaf(at: Vec3, turn: number, long: number, random: () => numb
   const out = new Vec3(Math.sin(turn), 0, Math.cos(turn));
   const leaf = lobed(long, IVY_LEAF, IVY[Math.floor(random() * 3)], 0.3, 0.6);
   // (hanging, its face out, each turned its own way: laid alike they took the light as one flat green shape)
-  placed(leaf, [0, 0, 0], [Math.PI - 0.2 - random() * 0.75, (random() - 0.5) * 1.1, (random() - 0.5) * 1.7]).rotateY(Math.PI);
-  return leaf.scale(1, 1, -1).rotateY(turn).translate(...at.addScaledVector(out, 0.012).toArray() as Vec3Tuple);
+  placed(leaf, [0, 0, 0], [Math.PI - 0.2 - random() * 0.75, (random() - 0.5) * 1.1, (random() - 0.5) * 1.7]).scale(-1, 1, 1);
+  // Reflect before computing normals. Their direction follows the triangles after the mirror.
+  leaf.computeVertexNormals();
+  return leaf.rotateY(turn).translate(...at.addScaledVector(out, 0.012).toArray() as Vec3Tuple);
 }
 
 export function ivy(): Geometry {

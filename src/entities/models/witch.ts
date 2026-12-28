@@ -4,22 +4,21 @@ import { Color, DoubleSide, Node, Vec2, Vec3 } from '../../engine/api/index.ts';
 import { syncCrowdUnder } from '../../engine/crowd';
 import { createKit } from '../../core/materials';
 import { grunge, herringbone, pbrMaterialMaps } from '../../core/textures';
-import { resetPose, idle, ramp } from './rig';
 import { Sculpt, stripRig } from './shapes';
-import { WOOL } from './form/cloth';
 import { glowRamp } from './form/eyes';
 import { sculptSteps } from './form/lay';
 import { built, type ModelSteps } from './steps';
 import { witchRig } from './sculpts/witch/rig';
 import type { AnimState, Model } from '../../types';
 import { particles, col } from '../../fx/particles';
-import { foePose, glowLook, jointsByName } from './pose';
+import { WOOL } from './form/cloth';
+import { animatePose, foePose, glowLook, jointsByName } from './pose';
 import * as script from './pose/humanoid';
 import { mulberry } from '../../util';
 
 let wispSeed = 101;
 
-/** Her pose as pose script (`pose/script.ts`), line for line her `animate`'s (`ribbon0`... her ribbons). */
+/** Her pose program (`ribbon0`... her ribbons). */
 function witchPose(j: Parameters<typeof script.resetPose>[0], ribbons: number): string {
   const ribbonLines: string[] = [];
   for (let i = 0; i < ribbons; i++) {
@@ -111,48 +110,6 @@ export function* witchSteps(): ModelSteps {
   let acc = 0;
   const wp = new Vec3();
 
-  function animate(st: AnimState): void {
-    const { t } = st;
-    resetPose(j);
-    idle(j, t, 1);
-    j.body.position.y = 0.25 + Math.sin(t * 2.2) * 0.08;
-    j.body.rotation.x = st.move * 0.3;
-    skirt.rotation.x = -st.move * 0.35 + Math.sin(t * 3) * 0.04;
-    skirt.rotation.z = Math.sin(t * 2.5) * 0.05;
-    ribbons.forEach((r, i) => { r.rotation.x = 0.25 + st.move * 0.6 + Math.sin(t * 2.6 + i * 1.3) * 0.15; r.rotation.z = Math.sin(t * 1.9 + i) * 0.12; });
-    j.neck.rotation.x += -0.1; j.head.rotation.z = Math.sin(t * 0.8) * 0.08;
-    // hands cradle the orb
-    j.shoulderL.rotation.x += -0.9; j.shoulderR.rotation.x += -0.9;
-    j.shoulderL.rotation.z += -0.35; j.shoulderR.rotation.z += 0.35;
-    j.elbowL.rotation.x += -0.8; j.elbowR.rotation.x += -0.8;
-    let glow = 1;
-    const a = st.action;
-    if (a && a.name === 'attack') {
-      const h = a.hit ?? 0.5, w = ramp(a.t, 0, h) * (1 - ramp(a.t, h, Math.min(1, h + 0.3)));
-      j.shoulderL.rotation.x += -0.8 * w; j.shoulderR.rotation.x += -0.8 * w;
-      j.elbowL.rotation.x += 0.6 * w; j.elbowR.rotation.x += 0.6 * w;
-      j.spine.rotation.x += -0.2 * w;
-      orbJ.position.z = 0.38 + w * 0.25;
-      glow = 1 + w * 1.5;
-    } else orbJ.position.z = 0.38;
-    orbCore.scale.setScalar(glow * 0.8 + Math.sin(t * 8) * 0.05);
-    orbMat.emissiveIntensity = 2 * glow;
-    ringA.rotation.set(t * 1.3, t * 0.7, 0);
-    ringB.rotation.set(-t * 0.6, 0, t * 1.1);
-    hem.emissiveIntensity = 1.6 + Math.sin(t * 2) * 0.4;
-    if (st.hit > 0) j.spine.rotation.x += -0.4 * st.hit;
-    if (st.dead >= 0) { j.body.position.y *= 1 - st.dead; j.body.rotation.x = st.dead * 0.8; }
-    if ((st.felled ?? -1) >= 0) {
-      // (she floats: knocked out of the air onto the ground, she drifts up off it again)
-      const down = ramp(st.felled!, 0, 0.4) * (1 - ramp(st.felled!, 1.3, 2.3)), drop = down * down * (3 - 2 * down);
-      j.body.position.y -= 0.2 * drop;
-      j.body.rotation.x = j.body.rotation.x * (1 - drop) - Math.min(1, st.felledWay ?? 1) * 1.35 * drop;
-      j.shoulderL.rotation.z += 0.9 * drop;
-      j.shoulderR.rotation.z -= 0.9 * drop;
-    }
-    wisps(st);
-  }
-
   const wispRng = mulberry(wispSeed++);
   /** wisps trailing from the hem */
   function wisps(st: AnimState): void {
@@ -173,5 +130,5 @@ export function* witchSteps(): ModelSteps {
   ribbons.forEach((ribbon, i) => { named[`ribbon${i}`] = ribbon; });
   const pose = foePose(witchPose(j, ribbons.length), named, null, ['attack']);
   const look = glowLook(pose, { orb: orbMat, hem }, wisps);
-  return { root, kit, joints: j, poseParts, pose, look, animate, tip: orbJ, height: 2.1, dispose() { kit.dispose(); } };
+  return { root, kit, joints: j, poseParts, pose, look, animate: animatePose(pose, look), tip: orbJ, height: 2.1, dispose() { kit.dispose(); } };
 }

@@ -4472,6 +4472,15 @@ export class SwarmKept {
         return ret >>> 0;
     }
     /**
+     * @param {number} key
+     * @param {number} n
+     * @param {number} cell
+     * @param {number} half
+     */
+    ensure_field(key, n, cell, half) {
+        wasm.swarmkept_ensure_field(this.__wbg_ptr, key, n, cell, half);
+    }
+    /**
      * @param {number} n
      * @param {number} cell
      * @param {number} half
@@ -4499,6 +4508,30 @@ export class SwarmKept {
     featured_count() {
         const ret = wasm.swarmkept_featured_count(this.__wbg_ptr);
         return ret >>> 0;
+    }
+    /**
+     * @param {number} key
+     * @returns {number}
+     */
+    field_dx(key) {
+        const ret = wasm.swarmkept_field_dx(this.__wbg_ptr, key);
+        return ret >>> 0;
+    }
+    /**
+     * @param {number} key
+     * @returns {number}
+     */
+    field_dz(key) {
+        const ret = wasm.swarmkept_field_dz(this.__wbg_ptr, key);
+        return ret >>> 0;
+    }
+    /**
+     * @param {number} key
+     * @param {number} x
+     * @param {number} z
+     */
+    field_target(key, x, z) {
+        wasm.swarmkept_field_target(this.__wbg_ptr, key, x, z);
     }
     /**
      * The slot freed by moving the last into it: the moved slot's id, 0 if it was the last.
@@ -4631,6 +4664,13 @@ export class SwarmKept {
      */
     ptr_featured_ids() {
         const ret = wasm.swarmkept_ptr_featured_ids(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {number}
+     */
+    ptr_field_id() {
+        const ret = wasm.swarmkept_ptr_field_id(this.__wbg_ptr);
         return ret >>> 0;
     }
     /**
@@ -6156,7 +6196,7 @@ function __wbg_get_imports() {
                     const a = state0.a;
                     state0.a = 0;
                     try {
-                        return __wasm_bindgen_func_elem_7138(a, state0.b, arg0, arg1);
+                        return __wasm_bindgen_func_elem_7202(a, state0.b, arg0, arg1);
                     } finally {
                         state0.a = a;
                     }
@@ -6573,8 +6613,8 @@ function __wbg_get_imports() {
             return ret;
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 1999, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_7110);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 2023, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_7174);
             return ret;
         },
         __wbindgen_generic_0000000000000002: function(arg0) {
@@ -6637,14 +6677,14 @@ function __wbg_get_imports() {
     };
 }
 
-function __wasm_bindgen_func_elem_7138(arg0, arg1, arg2, arg3) {
-    wasm.__wasm_bindgen_func_elem_7138(arg0, arg1, arg2, arg3);
+function __wasm_bindgen_func_elem_7202(arg0, arg1, arg2, arg3) {
+    wasm.__wasm_bindgen_func_elem_7202(arg0, arg1, arg2, arg3);
 }
 
-function __wasm_bindgen_func_elem_7110(arg0, arg1, arg2) {
+function __wasm_bindgen_func_elem_7174(arg0, arg1, arg2) {
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
-        wasm.__wasm_bindgen_func_elem_7110(retptr, arg0, arg1, arg2);
+        wasm.__wasm_bindgen_func_elem_7174(retptr, arg0, arg1, arg2);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         if (r1) {

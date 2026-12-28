@@ -12,3 +12,5 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
 - A burst of saves is pictured once, 0.9 s after the last: shorter, an edit script's half-applied files were pictured.
 - The picture is of the foe drawn whole. Past the nearest 16 a kind is drawn by its copies, whose look is another
   (`src/engine/looks/swarm.ts`): look at both.
+
+- `scriptApart.ts` checks falls on the skeleton against the independent keyframes. A chain or cloth follows the pose in a later step. Compare those in `lab posetape` with Bulwark's `poses`. A fall outside the tolerance fails the studio command after it saves the pictures.

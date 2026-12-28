@@ -1,21 +1,19 @@
 // Barkhide Hulk (and the Elder Thornheart boss variant): a giant of living wood, on one rig and moving alike. The Hulk's
 // pieces are sculpts/barkhulk/pieces.ts, the Thornheart's sculpts/bosses/thornheart/pieces.ts; here are their materials
 // and how both move.
-import { fallPose } from './fallPose';
 import { Color, DoubleSide, LitMaterial, Material, Vec2, type Node } from '../../engine/api/index.ts';
 import { createKit } from '../../core/materials';
 import { bark, bowWood, pbrMaterialMaps, veins } from '../../core/textures';
-import { resetPose, walkCycle, idle, deathFall, ramp } from './rig';
 import { LegIK } from './ik';
 import { glowRamp } from './form/eyes';
 import { sculptSteps } from './form/lay';
 import { built, type ModelSteps } from './steps';
-import { foePose, glowLook, jointsByName } from './pose';
+import { animatePose, foePose, glowLook, jointsByName } from './pose';
 import * as script from './pose/humanoid';
 import { barkhulkRig, type BarkhulkRig } from './sculpts/barkhulk/rig';
 import { thornheartRig } from './sculpts/bosses/thornheart/rig';
 import { Sculpt, stripRig } from './shapes';
-import type { AnimState, Model } from '../../types';
+import type { Model } from '../../types';
 
 type Variant = 'barkhulk' | 'thornheart';
 const VARIANTS: Record<Variant, { sap: number; scale: number; glow: number }> = {
@@ -23,7 +21,7 @@ const VARIANTS: Record<Variant, { sap: number; scale: number; glow: number }> = 
   thornheart: { sap: 0xb8ff30, scale: 2.35, glow: 0.8 },
 };
 
-/** Its pose as pose script (`pose/script.ts`), line for line its `animate`'s: `glow` its variant's, its heart and
+/** Its pose program: `glow` its variant's, its heart and
  *  its ring of `orbiters` where it has them. */
 function treantPose(j: Parameters<typeof script.resetPose>[0], glow: number, heart: boolean, orbiters: number | null):
 string {
@@ -167,66 +165,6 @@ export function* treantSteps(variant: Variant = 'barkhulk'): ModelSteps {
   root.scale.setScalar(C.scale);
 
   const legs = new LegIK(j);
-  function animate(st: AnimState): void {
-    const { t } = st;
-    resetPose(j);
-    idle(j, t * 0.6, 1 - st.move);
-    walkCycle(j, st.phase, st.move, { stride: 0.42, knee: 0.7, arm: 0.3, bob: 0.08 });
-    // a slow, creaking sway
-    j.spine.rotation.x += 0.2; j.neck.rotation.x += -0.25;
-    j.spine.rotation.z += Math.sin(t * 0.9) * 0.04;
-    j.shoulderL.rotation.z += 0.3; j.shoulderR.rotation.z += -0.3;
-    j.elbowL.rotation.x += -0.3; j.elbowR.rotation.x += -0.3;
-    j.body.rotation.z += Math.sin(st.phase) * 0.05 * st.move;
-
-    const a = st.action;
-    if (a) {
-      const k = a.t;
-      if (a.name === 'slam' || a.name === 'attack') {
-        const h = a.hit ?? 0.55, up = ramp(k, 0, h - 0.12) * (1 - ramp(k, h - 0.1, h));
-        const down = ramp(k, h - 0.1, h) * (1 - ramp(k, h + 0.08, 1));
-        j.shoulderL.rotation.x += -2.9 * up - 0.9 * down; j.shoulderR.rotation.x += -2.9 * up - 0.9 * down;
-        j.elbowL.rotation.x += -0.5 * up; j.elbowR.rotation.x += -0.5 * up;
-        j.spine.rotation.x += -0.35 * up + 0.7 * down;
-        j.body.position.y += -0.12 * down;
-        j.kneeL.rotation.x += 0.5 * down; j.kneeR.rotation.x += 0.5 * down;
-        j.thighL.rotation.x += -0.4 * down; j.thighR.rotation.x += -0.4 * down;
-      } else if (a.name === 'throw') {
-        // the right arm raised and driven down into the floor before it on `hit`, sending the vine out along it
-        const h = a.hit ?? 0.55, up = ramp(k, 0, h - 0.1) * (1 - ramp(k, h - 0.1, h));
-        const down = ramp(k, h - 0.1, h) * (1 - ramp(k, h + 0.2, 1));
-        j.shoulderR.rotation.x += -2.6 * up - 0.7 * down; j.elbowR.rotation.x += -0.6 * up;
-        j.shoulderR.rotation.z += 0.3 * down;
-        j.spine.rotation.x += -0.25 * up + 0.75 * down; j.spine.rotation.y += 0.2 * up - 0.2 * down;
-        j.body.position.y += -0.1 * down;
-        j.kneeL.rotation.x += 0.4 * down; j.kneeR.rotation.x += 0.4 * down;
-        j.thighL.rotation.x += -0.35 * down; j.thighR.rotation.x += -0.35 * down;
-      } else if (a.name === 'cast') {
-        // flings seeds from both arms
-        const w = Math.sin(k * Math.PI);
-        j.shoulderR.rotation.x += -1.5 * w; j.shoulderL.rotation.x += -1.5 * w;
-        j.shoulderR.rotation.z += -0.5 * w; j.shoulderL.rotation.z += 0.5 * w;
-        j.neck.rotation.x += -0.3 * w;
-      } else if (a.name === 'roar') {
-        const w = Math.sin(k * Math.PI);
-        j.shoulderL.rotation.z += 1.3 * w; j.shoulderR.rotation.z += -1.3 * w;
-        j.spine.rotation.x += -0.5 * w; j.neck.rotation.x += -0.5 * w;
-      }
-    }
-    if (st.hit > 0) j.spine.rotation.x += -0.15 * st.hit;
-    if (st.dead >= 0) { deathFall(j, st.dead, 1); legs.reset(); }
-    else if ((st.felled ?? -1) >= 0) { fallPose(j, st.felled!, st.felledWay ?? 1); legs.reset(); } else legs.update(st.dt, st.phase, st.dead);
-    sap.emissiveIntensity = 2.2 * C.glow * (0.85 + Math.sin(t * 1.4) * 0.15);
-    if (heart && heartMat) {
-      const beat = Math.max(0, Math.sin(t * 3.2)) ** 4;
-      heart.scale.setScalar(1 + beat * 0.14);
-      heartMat.emissiveIntensity = 3.5 * C.glow * (1 + beat * 0.5);
-    }
-    if (orbitRing) {
-      orbitRing.rotation.y = -t * 0.8;
-      orbiters.forEach((o, i) => { o.rotation.z = Math.PI / 2 + Math.sin(t * 2 + i) * 0.2; o.position.y = Math.sin(t * 2 + i) * 0.12; });
-    }
-  }
 
   const named: Record<string, Node> = { ...jointsByName(j) };
   if (heart) named.heart = heart;
@@ -236,5 +174,5 @@ export function* treantSteps(variant: Variant = 'barkhulk'): ModelSteps {
   const text = treantPose(j, C.glow, hasHeart, orbitRing ? orbiters.length : null);
   const pose = foePose(text, named, legs, ['attack', 'slam', 'throw', 'cast', 'roar']);
   const look = glowLook(pose, { sap, heart: heartMat });
-  return { root, kit, joints: j, pose, look, animate, height: 2.6, dispose() { kit.dispose(); } };
+  return { root, kit, joints: j, pose, look, animate: animatePose(pose, look), height: 2.6, dispose() { kit.dispose(); } };
 }

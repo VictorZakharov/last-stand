@@ -29,3 +29,17 @@ export function mergeTriangles(parts: readonly IndexPart[], sources: readonly (A
   }
   return out;
 }
+
+/** A detail level over mixed indexed and unindexed parts. Fall back per part, and
+ *  let the caller share the whole index when no part has a cheaper one. */
+export function detailTriangles<P extends IndexPart>(parts: readonly P[], count: number,
+    whole: (part: P) => ArrayLike<number> | null,
+    reduced: ((part: P) => ArrayLike<number> | null | undefined) | null, requireReduction = false) {
+  let changed = false;
+  const sources = parts.map(part => {
+    const fewer = reduced?.(part);
+    if (fewer) changed = true;
+    return fewer ?? whole(part);
+  });
+  return requireReduction && !changed ? null : mergeTriangles(parts, sources, count);
+}

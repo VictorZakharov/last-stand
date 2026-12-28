@@ -80,8 +80,7 @@ export interface FoeWalk {
 }
 
 /**
- * `walkCycle(j, phase, amt, o)` as a walking foe calls it: its legs' IK on (where `?ik=0` turns it off, a foe has no
- * program: `IK_ON` false, `poseProgramOn` says), the run's share 0 (no foe passes `run`) and every other option at its
+ * `walkCycle(j, phase, amt, o)` as a walking foe calls it: with IK or the unaided arm swing, the run's share 0 (no foe passes `run`) and every other option at its
  * default. Each line is the walk cycle's, with its run's terms kept, so it rounds as it does.
  */
 export function walkCycle(cyclePhase: string, amt: string, o: FoeWalk = {}): string {
@@ -107,8 +106,8 @@ export function walkCycle(cyclePhase: string, amt: string, o: FoeWalk = {}): str
     let walk_thighR = thighForward(1)
     let walk_thighs = ${stride} + (${num(RUN_THIGHS)} - ${stride}) * walk_run
     let walk_apart = max(-1, min(1, ((walk_thighL - walk_thighR) / 2) / walk_thighs))
-    let walk_armSL = walk_apart
-    let walk_armSR = walk_apart
+    let walk_armSL = ${IK_ON ? 'walk_apart' : 'walk_sL'}
+    let walk_armSR = ${IK_ON ? 'walk_apart' : 'walk_sR'}
     thighL.rx += -walk_sL * ${stride} * walk_amt
     thighR.rx += walk_sR * ${stride} * walk_amt
     kneeL.rx += (max(0, walk_cL * 1) * ${knee} + 0.08) * walk_amt
@@ -197,5 +196,5 @@ export function lookAt(): string {
     }`;
 }
 
-/** Whether a foe's pose may be a program: the leg IK on (`?ik=0` keeps the hand-written walk's own legs). */
+/** Whether a foe's pose may be a program: the native crowd runs with IK enabled. */
 export const poseProgramOn = IK_ON;

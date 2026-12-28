@@ -569,6 +569,17 @@ function patchPasses(): void {
   patched = true;
   const pass = (globalThis as unknown as { GPURenderPassEncoder?: { prototype: Pass } }).GPURenderPassEncoder?.prototype;
   if (!pass) return;
+  patchDraws(pass);
+  // Bulwark records only pipelines reported ready through SHADING_WAITS.
+  // Their handles are still StandIns, including those compiled before the first draw.
+  const bundle = (globalThis as unknown as {
+    GPURenderBundleEncoder?: { prototype: Pass };
+  }).GPURenderBundleEncoder?.prototype;
+  if (bundle) patchDraws(bundle);
+  patchComputePasses();
+}
+
+function patchDraws(pass: Pass): void {
   const { setPipeline, draw, drawIndexed, drawIndirect, drawIndexedIndirect } = pass;
   pass.setPipeline = function (this: Pass, pipeline: object): void {
     if (pipeline instanceof StandIn) {
@@ -598,7 +609,6 @@ function patchPasses(): void {
   pass.drawIndexedIndirect = function (this: Pass, buffer: object, offset: number): void {
     if (!this.waits) drawIndexedIndirect.call(this, buffer, offset);
   };
-  patchComputePasses();
 }
 
 /** A compute pass's dispatches left out while the pipeline set last is a stand-in not yet ready (`COMPUTE_BOOTING`):

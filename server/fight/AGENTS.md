@@ -8,7 +8,8 @@ it beside the relay. The rules across the game are the [root AGENTS.md](../../AG
 the servers' [`server/AGENTS.md`](../AGENTS.md).
 
 - `bodies.ts`: the server's build takes each foe's drawn surface out of its model as it is compiled, its joints, poses
-  and seeded draws kept. A boss's sculpting was a step of 363 ms as the Ossuary Twins came and 63 with the
+  and seeded draws kept. `animatePose` needs `foePose` on both server builds. Only `glowLook` becomes a no-op.
+  A boss's sculpting was a step of 363 ms as the Ossuary Twins came and 63 with the
   Thornheart, which every game of the room waited through: 16 to 41 and 20 to 29 now, and a room's fight keeps 6 MB in
   the crypt where it kept 45 (part of it `swap/engine/api/changes.ts`: `src/headless/AGENTS.md`). How far each body reaches is measured on the game's own models as the server is built
   (`gameBodies.ts`, `measure.ts`; read by `bodySizes.ts`), and so are the forest's eight stumps (`stumps.ts`, 3 s of a

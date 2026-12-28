@@ -1506,6 +1506,7 @@ export class SwarmKept {
      */
     configure_relief(n: number, half: number, cell: number, plinth: boolean, top_half: number, top_height: number, step_half: number, step_height: number): void;
     ensure_cap(need: number): number;
+    ensure_field(key: number, n: number, cell: number, half: number): void;
     ensure_flow(n: number, cell: number, half: number): void;
     ensure_obstacles(n: number): void;
     /**
@@ -1514,6 +1515,9 @@ export class SwarmKept {
      */
     ensure_wall(n: number): void;
     featured_count(): number;
+    field_dx(key: number): number;
+    field_dz(key: number): number;
+    field_target(key: number, x: number, z: number): void;
     /**
      * The slot freed by moving the last into it: the moved slot's id, 0 if it was the last.
      */
@@ -1539,6 +1543,7 @@ export class SwarmKept {
     ptr_des_x(): number;
     ptr_des_z(): number;
     ptr_featured_ids(): number;
+    ptr_field_id(): number;
     ptr_flags(): number;
     ptr_flow_dx(): number;
     ptr_flow_dz(): number;
@@ -2053,10 +2058,14 @@ export interface InitOutput {
     readonly swarmkept_clear: (a: number) => void;
     readonly swarmkept_configure_relief: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => void;
     readonly swarmkept_ensure_cap: (a: number, b: number) => number;
+    readonly swarmkept_ensure_field: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly swarmkept_ensure_flow: (a: number, b: number, c: number, d: number) => void;
     readonly swarmkept_ensure_obstacles: (a: number, b: number) => void;
     readonly swarmkept_ensure_wall: (a: number, b: number) => void;
     readonly swarmkept_featured_count: (a: number) => number;
+    readonly swarmkept_field_dx: (a: number, b: number) => number;
+    readonly swarmkept_field_dz: (a: number, b: number) => number;
+    readonly swarmkept_field_target: (a: number, b: number, c: number, d: number) => void;
     readonly swarmkept_free_slot: (a: number, b: number) => number;
     readonly swarmkept_is_empty: (a: number) => number;
     readonly swarmkept_kind_far_count: (a: number, b: number) => number;
@@ -2075,6 +2084,7 @@ export interface InitOutput {
     readonly swarmkept_ptr_des_x: (a: number) => number;
     readonly swarmkept_ptr_des_z: (a: number) => number;
     readonly swarmkept_ptr_featured_ids: (a: number) => number;
+    readonly swarmkept_ptr_field_id: (a: number) => number;
     readonly swarmkept_ptr_flags: (a: number) => number;
     readonly swarmkept_ptr_flow_dx: (a: number) => number;
     readonly swarmkept_ptr_flow_dz: (a: number) => number;
@@ -2147,8 +2157,8 @@ export interface InitOutput {
     readonly windfield_count: (a: number) => number;
     readonly windfield_draw: (a: number, b: number, c: number, d: number) => void;
     readonly windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly __wasm_bindgen_func_elem_7110: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_7138: (a: number, b: number, c: any, d: any) => void;
+    readonly __wasm_bindgen_func_elem_7174: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_7202: (a: number, b: number, c: any, d: any) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number, b: number, c: number) => void;

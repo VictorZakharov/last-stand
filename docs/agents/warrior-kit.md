@@ -15,8 +15,8 @@ Power Strike, the knockdown and the reworked skills, and where to tune each. The
   its path (`cutOnTheWay`: the foe the cut starts at was passed before the blade bit, and stood there untouched), a thrust runs
   on through the line (`runThrough`), an upswing throws small foes up (`throwUp`).
 - **Small foes go down and get up** (`Enemy.fell`, `models/fallPose.ts`): Power Strike's, and those thrown through the air. The fall
-  is written twice, as a pose script for the engine's crowd and as a hand-written pose, and `npm run foes -- husk --act fell`
-  says where the two part.
+  uses the same pose program for standalone rigs and crowds. `npm run foes -- husk --act fell,facedown` compares
+  the program's joints to the independent evaluation of the fall's keyframes.
 - **No two foes fall alike** (`sprawlOf` in `fallPose.ts`, by the foe's id, so every game of a party sees the same): all square to
   the blow, three went down as one. A thrown one is laid out by the top of its flight (`FLAT_BY`, `enemy.ts`): its fall spread over
   the whole of it, it sat in the air. Each is thrown out to the side it stood on (`throwOf`), and a thrust shoves its line to either

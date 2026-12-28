@@ -158,9 +158,9 @@ async function pictureFoe({ page, errors }, foe, { refs, parts, webgl2, without,
   for (const { name, faults } of read.pieces) {
     if (faults.length) console.log(`  FAULT ${name}: ${faults.join('; ')}`);
   }
-  if (read.apart.length) console.log(`  FAULT its script and its hand pose fall apart: ${read.apart[0]}`);
   for (const line of outlines) console.log(`  ${line}`);
   console.log(`  ${sheets.map((file) => relative(ROOT, file)).join('  ')}`);
+  if (read.apart.length) throw new Error(`${foe}'s fall differs from the keyframes: ${read.apart[0]}`);
 }
 
 const saidHole = ({ at, edge }) => `at ${at.map((v) => v.toFixed(2)).join(' ')}, ${(edge * 100).toFixed(1)} cm round`;
