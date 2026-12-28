@@ -154,7 +154,7 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly }: CastleOpti
     trackApproach(now - previous);
     return now;
   }
-  const { roomBuildShare } = await import('../../../../src/world/roomMarks');
+  const { roomBuildShare, wardWork } = await import('../../../../src/world/roomMarks');
   const samples: { held: number; fill: number }[] = [];
   let longest = 0;
   for (let frame = 0; frame < 45; frame++) {
@@ -299,9 +299,11 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly }: CastleOpti
       G.player.walkTo = new Vec3(x, 0, z);
       let last = browser.realNow();
       const between: (typeof ahead.keepWork)[] = [];
+      const courtyard: (typeof wardWork)[] = [];
       while (objectNear()?.id !== door && G.player.walkTo && frames < 900) {
         const { build, hand, seat, slices } = ahead.keepWork;
         last = await liveStep(last);
+        courtyard.push({ ...wardWork });
         between.push({ build: ahead.keepWork.build - build, hand: ahead.keepWork.hand - hand,
           seat: ahead.keepWork.seat - seat, slices: ahead.keepWork.slices - slices });
         frames++;
@@ -315,6 +317,8 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly }: CastleOpti
         const sample = ticks[i - 1];
         const stages = sample ? ['player ' + (sample.stages.player ?? 0).toFixed(1),
           'arena ' + (sample.stages.arena ?? 0).toFixed(1), 'rnd ' + sample.rnd.toFixed(1)] : ['unmeasured'];
+        const ward = courtyard[i - 1];
+        if (ward) for (const [name, time] of Object.entries(ward)) stages.push(name + ' ' + time.toFixed(1));
         const { build, hand, seat, slices } = between[i];
         const keep = build + hand + seat;
         lines.push('Walk #' + (i + 1) + ' gap ' + gap.toFixed(1) + ', tick ' + tick.toFixed(1) +
@@ -324,6 +328,9 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly }: CastleOpti
       }
       lines.push('Walk keep totals ms ' + (['build', 'hand', 'seat'] as const).map(part =>
         part + ' ' + between.reduce((sum, step) => sum + step[part], 0).toFixed(1)).join(', '));
+      for (const name of Object.keys(wardWork) as (keyof typeof wardWork)[]) {
+        buckets.set(name, courtyard.map(frame => frame[name]));
+      }
       reportFrames('Walk');
       if (fights() > before) problems.push('A village portal started preparing a fight inside the ward');
       lines.push('Keep slowest pieces ' + PIECES_TIMED.map((ms, i) => ({ ms, name: PIECES_NAMED[i] }))
@@ -379,7 +386,8 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly }: CastleOpti
     }
     if (door === 'keepDoor') {
       const { builtMs, waitedMs, pauses } = prebuilt ? { builtMs: 0, waitedMs: 0, pauses: 0 } : FINISH_TIMED;
-      for (const label of ['hall furnishings', 'furnishings', 'stair furnishings', 'chess', 'upstairs furnishings']) {
+      for (const label of ['wall finishes', 'hall furnishings', 'furnishings', 'stair furnishings',
+        'chess', 'upstairs furnishings']) {
         const props = performance.getEntriesByType('mark').find(m => m.name.startsWith('room castleKeep: '
           + label + ' from worker '));
         const count = props?.name.split(' ').pop();
@@ -396,6 +404,13 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly }: CastleOpti
             !seat.circles.length || seat.circles.some(circle => !G.arena.obstacles.includes(circle)))) {
         problems.push('Keep chess board, pieces or chairs detached');
       } else lines.push('Keep chess board linked to both chairs and all 12 piece pools');
+      if (kit && !canary) {
+        const { assembled } = (await import('../../../../src/world/castle/boardAhead')).boardWorker;
+        const drawn = kit.set.filter(mesh => mesh.name === 'chess set');
+        if (!drawn.length || drawn.some(mesh => !assembled.has(mesh) || mesh.parent !== kit.table.board)) {
+          problems.push('Keep redrew or lost the worker chess set before play');
+        } else lines.push('Keep retained the assembled chess set through entry');
+      }
       lines.push('Keep pipelines at press ' + compiling + ', requested during entry ' + (PIPELINES_ASKED.length
         - asked));
       if (compiling || asked < PIPELINES_ASKED.length) lines.push('Latest pipeline sources '

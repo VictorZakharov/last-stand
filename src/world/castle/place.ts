@@ -22,8 +22,9 @@ export function buildPiece(node: Node, mats: CastleMats, builds: Builds, solid?:
 }
 
 /** A piece on the floor at (x, z), turned `turn`, a body kept off what's drawn of it. */
-export function stood(yard: Yard, name: string, x: number, z: number, turn: number, builds: Builds, how?: Standing): void {
+export function stood(yard: Yard, name: string, x: number, z: number, turn: number, builds: Builds, how?: Standing): Node | undefined {
   const node = at(yard, name, x, z, turn);
+  if (how?.floor !== undefined) node.position.y = how.floor;
   if (!buildPiece(node, yard.mats, builds, how ?? {})) return;
   const circles: Obstacle[] | undefined = node.userData.keepCircles;
   if (circles) {
@@ -31,6 +32,7 @@ export function stood(yard: Yard, name: string, x: number, z: number, turn: numb
     yard.obstacles.push(...circles);
   }
   registerRest(yard, node, circles ?? standing(node, yard.group, yard.obstacles, how));
+  return node;
 }
 
 /** A piece on the floor walked over or past: a rug, a stool. */

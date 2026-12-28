@@ -151,6 +151,7 @@ import { markPassesWith } from './core/renderer';
 import { traceNow } from './perf/upload';
 import { initBugReport, openBugReport, closeBugReport, bugReportOpen, bugReportAfterRender } from './ui/bugReport';
 import { initPerfHud, perfBeginFrame, perfEndFrame, perfSplit, perfLap, perfClock } from './ui/perfHud';
+import { wardWork } from './world/roomMarks';
 import { initNetHud } from './ui/netHud';
 import { drawBattleLog, initBattleLog } from './ui/battleLog';
 import { initAltCursor, updateAltCursor } from './ui/altCursor';
@@ -1866,6 +1867,7 @@ function update(dt: number, draw = true): void {
   // co-op pings: Left Shift held and let go, a long press on the minimap (in a run, or the lobby's practice)
   updatePingInput(dt, G.mode === 'run' ? !G.menuOpen : menuStowed() && !savesOpen() && !hallOpen() && !G.menuOpen);
   perfLap('enemies');
+  const beforeScreens = import.meta.env.DEV && G.arena.room === 'castle' ? perfClock.now() : 0;
   updateSession(dt, G.player.raising);
   // (a Versus fight: possession and the foes waited for are ruled by the game that simulates it, whoever plays there)
   versusTick();
@@ -1887,6 +1889,7 @@ function update(dt: number, draw = true): void {
       updateHud();
     }
     updateScoreboard(dt);
+    const beforeView = beforeScreens ? perfClock.now() : 0;
     // (top-down only: a close view shifted off its middle would leave the crosshair off the aim)
     const vs = chessShift() ?? (heroSelectOpen() ? heroSelectShift() : view === 'top' ? lobbyViewShift() : { x: 0, y: 0 });
     setViewShift(vs.x, vs.y, heroSelectOpen());
@@ -1910,6 +1913,10 @@ function update(dt: number, draw = true): void {
     // (the weapons' trails in each hero's own space, the arms placed in the view first)
     updateSwingTrails();
     G.arena.setHour(hourNow());
+    if (beforeScreens) {
+      wardWork.screens = beforeView - beforeScreens;
+      wardWork.camera = perfClock.now() - beforeView;
+    }
   }
 
   beforeFlights();

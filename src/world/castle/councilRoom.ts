@@ -21,7 +21,7 @@ const EAST = Math.PI / 2, WEST = -Math.PI / 2, NORTH = Math.PI, SOUTH = 0;
 /** how far a captain's chair stands from the table's middle (m) */
 const ROUND = 2.05;
 
-export function council(yard: Yard, shell: Shell): void {
+export function* council(yard: Yard, shell: Shell): Generator<void> {
   const { mats } = yard;
   const { west, east, north, south } = KEEP_ROOMS.council;
   const [x, z] = KEEP_PLACES.council;
@@ -38,11 +38,13 @@ export function council(yard: Yard, shell: Shell): void {
     }
   });
   for (let k = 0; k < 10; k++) {
+    if (k % 2 === 0) yield;
     const angle = Math.PI + (TAU * k) / 10;
     stood(yard, "a captain's chair", x + Math.sin(angle) * ROUND, z + Math.cos(angle) * ROUND, angle + Math.PI,
       (node) => { chair(node, mats, 0, 0, 0, k ? mats.velvet : mats.crimson); if (!k) node.scale.set(1.15, 1.2, 1.1); }, { one: true });
   }
   // --- the map of the road, a light either side of it, and a settle for who waits to be heard ---
+  yield;
   hungOn(shell.inner.between, 'the map of the road', x, south, NORTH, 0, mats, (node) => tapestry(node, mats, 0, 3.42, 3.5, 2.27, 'map'));
   for (const side of [-1, 1]) {
     hungOn(shell.inner.between, 'council sconce', x + side * 2.4, south, NORTH, 0, mats, (node) => sconce(node, mats, 0, 2.0));
@@ -53,10 +55,12 @@ export function council(yard: Yard, shell: Shell): void {
   stood(yard, 'a standard', west + 0.7, north + 0.75, 0.5, (node) => standard(node, mats, 'tree', 0.94), { one: true });
   stood(yard, 'settle', 8.45, south, NORTH, (node) => settle(node, mats, 1.7));
   // (drawn over the doorway while they sit: what's said here isn't the hall's to hear)
+  yield;
   hungOn(shell.inner.east, "the council's door curtains", west, -6, EAST, 0, mats, (node) => portiere(node, mats, mats.velvet));
   stood(yard, 'the war chest', 14.75, south - 0.36, NORTH, (node) => chest(node, mats, 0, 0, 1.3));
   stood(yard, "the council's sideboard", west, -8.9, EAST, (node) => sideboard(node, mats, 1.8));
   stood(yard, 'the despatch press', east, -9.3, WEST, (node) => press(node, mats, 1.8, 2.3));
+  yield;
   stood(yard, "the clerk's table", east - 0.45, -6.6, WEST, (node) => {
     table(node, mats, 1.6, 0.7);
     rolls(node, mats, -0.45, 0.78, -0.1, 6);

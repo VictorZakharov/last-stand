@@ -159,7 +159,7 @@ export function* folkSteps(id: CastleSpeaker | Livery, practiceColour?: number, 
   }
   yield;
   if (head) { dressHead(dress, j, head, look); yield; }
-  if (look.helm) { dressHelm(dress, j, look.helm, look.light); yield; }
+  if (look.helm && (!cut || head)) { dressHelm(dress, j, look.helm, look.light); yield; }
   yield* dress.hang(dressMaterials(), look.head || practiceColour ? undefined : id + post);
   j.root.scale.setScalar(look.tall);
   yield;

@@ -375,7 +375,10 @@ function rememberKeepReady(): void {
 export async function uploadKeep(pause: () => Promise<void>, ms: number): Promise<void> {
   const state = handing.get('castleKeep');
   if (state) state.stale = true;
-  while (!handSome('castleKeep', ms)) await pause();
+  // Share the opening bar's budget only while both queues have work. When
+  // the walk has already seated everyone, uploads get the full slice from
+  // their first turn. Keep the second listing for any late additions.
+  while (!handSome('castleKeep', seatings.get('castleKeep')?.done ? ms : ms / 2)) await pause();
 }
 /** House `id`'s scene made ready (`roomComing`). */
 export function roomMadeReady(id: RoomId): void {

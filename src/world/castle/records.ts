@@ -1,11 +1,86 @@
 // What the muniment room keeps that isn't books: rolls in their pigeonholes, a seal hung from each on its ribbon, and
 // deeds in their boxes, leather, painted or iron-bound, a label on every one.
-import type { Node } from '../../engine/api/index.ts';
+import { KEEP_PLACES } from '../../data/castleKeep';
+import { KEEP_ROOMS } from '../../data/castleRooms';
+import { Node } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry } from '../../util';
-import { board, fine, framed, stud } from './joinery';
-import { add } from './kit';
+import { standing } from '../solids';
+import { bookPile } from './bound';
+import { bookBays, bookcase, ladder } from './casework';
+import { openRegister, writingDesk } from './chamberPieces';
+import { roundTable } from './furniture';
+import { board, fine, framed, stud, turned } from './joinery';
+import { add, at, type Yard } from './kit';
 import type { CastleMats } from './mats';
+import { buildPiece, stood } from './place';
+import { sheetOf } from './wares';
+
+/** What a shelf of the muniments holds, by its case, its bay and how high it is. */
+function keptOn(cased: number, bay: number, shelf: number): 'rolls' | 'deeds' | 'books' {
+  // (mostly rolls and boxes of deeds: in books alone it was a gentleman's library)
+  const even = (cased + bay) % 2 === 0;
+  if (shelf === 0 || (shelf === 4 && (bay + cased) % 3 !== 1)) return 'deeds';
+  if (shelf === 3 ? !even : even && shelf < 3) return 'rolls';
+  return shelf === 2 && (bay * 2 + cased) % 3 === 0 ? 'deeds' : 'books';
+}
+
+/** Static files and their cases can travel from the worker. The books retain
+ *  their seeded order and live placement so Perrin can pull one from the shelf. */
+export function* archiveCases(yard: Yard, books?: (node: Node, from: number, to: number, y: number) => void): Generator<void> {
+  const { mats, group } = yard;
+  const { east, north } = KEEP_ROOMS.muniments;
+  const cases = [[east, 4.21, -Math.PI / 2, 2.6, 5], [east, 8.07, -Math.PI / 2, 4.7, 4], [11.4, north, 0, 7.4, 5]] as const;
+  for (const [cased, [x, z, turn, wide, shelves]] of cases.entries()) {
+    const node = at(yard, 'rolls', x, z, turn);
+    buildPiece(node, mats, part => bookcase(part, mats, wide, 0.12, 0.46, shelves + 1));
+    // Gather the final case after its shelf contents and jars are in.
+    delete node.userData.keepBounds;
+    node.updateMatrix();
+    yield;
+    const bays = bookBays(wide);
+    for (let k = 0; k < shelves; k++) {
+      for (const [bay, [from, to]] of bays.entries()) {
+        const kept = keptOn(cased, bay, k), y = 0.17 + k * 0.46;
+        if (kept === 'books') books?.(node, from, to, y);
+        else {
+          const part = new Node();
+          part.name = kept + '/' + cased + '/' + bay + '/' + k;
+          node.add(part);
+          const build = kept === 'rolls' ? pigeonholes : deedBoxes;
+          buildPiece(part, mats, shelf => build(shelf, mats, { from, to, y }, cased * 40 + bay * 7 + k));
+        }
+        yield;
+      }
+    }
+    if (books) standing(node, group, yard.obstacles, { h: 2.4 });
+    yield;
+  }
+}
+
+/** The rest of the room, stood after the book Perrin can pull free. */
+export function* archiveFurniture(yard: Yard): Generator<void> {
+  const { north } = KEEP_ROOMS.muniments;
+  stood(yard, 'ladder', 10.4, north + 1.05, 0, (node, mats) => ladder(node, mats, 2.6), { one: true });
+  yield;
+  const [x, z] = KEEP_PLACES.desk;
+  const desk = stood(yard, 'desk', x, z, 0, (node, mats) => writingDesk(node, mats, 0.89));
+  if (desk) {
+    yield;
+    // The studio follows the quill against this open register by name.
+    openRegister(desk, yard.mats, 0.89);
+    delete desk.userData.keepBounds;
+  }
+  yield;
+  stood(yard, 'map table', 9.4, 10.7, 0, (table, mats) => {
+    roundTable(table, mats, 0.72);
+    sheetOf(table, mats, 'chart', 1.05, 0.74, 0, 0.78, 0, 0.3);
+    for (const [dx, dz] of [[-0.35, -0.33], [0.5, -0.12], [0.33, 0.36], [-0.5, 0.2]]) {
+      turned(table, 'knob', 0.03, 0.05, dx, 0.79, dz, mats.gold, 10);
+    }
+    bookPile(table, mats, 0.02, 0.795, -0.5, 1, 4);
+  }, { one: true });
+}
 
 /** where a shelf's things stand (m): its bay, `from` to `to` along x, and its board's top */
 export interface Shelf { from: number; to: number; y: number }

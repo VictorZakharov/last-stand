@@ -675,6 +675,21 @@ export function showPosition(squares: readonly (Piece | null)[] | null, glide: b
   } else settle();
   grasp = glide === true ? hand : undefined;
   const want = squares ? wantedAt(squares) : [];
+  // The keep worker hands over a fully assembled starting position. The
+  // screen notices the new table during the courtyard walk. Rebuilding
+  // the same 32 pieces here cloned and transformed them all in one tick.
+  // Only adopt an intact, idle set. Rejoins and moves still use the live
+  // position, and shadeByLamps updates the shadows on first sight.
+  if (table.venue === 'castleKeep' && !setOut && !glide && !held && apart < 0 && squares &&
+      set.some(mesh => mesh.name === 'chess set') &&
+      squares.length === initial.length && initial.every((p, i) => p?.c === squares[i]?.c && p?.k === squares[i]?.k) &&
+      want.every(({ p, place }) => {
+        const piece = pieceOn(place)?.userData.piece;
+        return piece?.c === p.c && piece.k === p.k;
+      })) {
+    setOut = true;
+    return 0;
+  }
   const carried = glide && setOut && shown(table.board) ? carry(want, glide === 'home') : (setAll(want), 0);
   if (held && !glides.some(g => g.n === held?.n)) held = null;
   setOut = !!squares;

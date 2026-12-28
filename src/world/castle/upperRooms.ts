@@ -1,16 +1,20 @@
 // The keep's first floor furnished (data/castleRooms.ts), a room a step: to the west the riders' room with their nine beds
 // past it, the pages' and the linen passage; to the east the chapel, the castellan's chamber and the guests'; between them
 // the galleries along the hall and the musicians' over its lower end.
+import { UPPER } from '../../data/castleKeep';
+import { KEEP_ROOMS } from '../../data/castleRooms';
 import type { Node } from '../../engine/api/index.ts';
 import { pieceIn } from '../pieceNamed';
 import { castellanChamber } from './castellanChamber';
 import { chapel } from './chapelRoom';
 import { withDecor, type Stock } from './decorAhead';
+import { banner } from './fittings';
 import { guestRoom } from './guestRoom';
 import { linenStorage, linenTable, pagesRoom } from './householdRooms';
 import type { Shell } from './keep';
 import type { Yard } from './kit';
 import { galleries, musicians } from './musicians';
+import { hungOn } from './place';
 import { ridersBeds, ridersWalls } from './riderDecor';
 import { ridersRoom } from './ridersRooms';
 
@@ -25,12 +29,14 @@ export function* furnishAbove(yard: Yard, shell: Shell, stock: Stock): Generator
   pieceIn('keep beds');
   yield* withDecor(yard, stock, 'beds', ridersBeds(yard, shell));
   yield;
-  for (const room of [pagesRoom, chapel, castellanChamber, guestRoom]) {
-    pieceIn('keep ' + room.name);
-    const steps = room(yard, shell);
-    if (room === pagesRoom || room === guestRoom) yield* withDecor(yard, stock, room === pagesRoom ? 'pages' : 'guests', steps);
-    else if (room === castellanChamber) yield* withDecor(yard, stock, 'castellan', steps);
-    else yield* steps;
+  for (const [name, room] of [
+    ['pages', pagesRoom], ['chapel', chapel], ['castellan', castellanChamber], ['guests', guestRoom],
+  ] as const) {
+    pieceIn('keep ' + name);
+    yield* withDecor(yard, stock, name, room(yard, shell));
+    // The chapel's moving cloth needs the live room's animation list.
+    if (name === 'chapel') hungOn(shell.above.east, 'a banner', KEEP_ROOMS.chapel.west, -8.9, Math.PI / 2, UPPER.top,
+      yard.mats, (node, mats) => banner(node, 0, 3.5, 0.12, 1.0, 2.2, mats, yard.updaters));
     yield;
   }
   pieceIn('keep linen');

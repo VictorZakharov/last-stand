@@ -134,7 +134,10 @@ function* hedgeLeaves(planting: Planting): Generator<void> {
     yield;
     along(HEDGE_LINE, 0.22 + row * 0.31, -0.02, 0.36 + (row % 3) * 0.05, 0.2);
   }
-  for (const line of BEDS) for (const side of [-1, 1]) along([...line, line[0]], EDGING.high, side * EDGING.thick * 0.42, 0.13, 0.17);
+  for (const line of BEDS) {
+    yield;
+    for (const side of [-1, 1]) along([...line, line[0]], EDGING.high, side * EDGING.thick * 0.42, 0.13, 0.17);
+  }
 }
 
 function* edges(yard: Yard, clipped: Geometry[], planting: Planting, rng: () => number): Generator<void> {

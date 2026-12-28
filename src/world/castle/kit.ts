@@ -41,13 +41,19 @@ export function onlyLargeCast(root: Node): void {
   for (const _ of castingSteps(root)) { /* the keep */ }
 }
 
-export function* castingSteps(root: Node): Generator<void> {
+export function* castingSteps(root: Node, overhead?: Node[]): Generator<void> {
   const size = new Vec3();
-  const meshes: Mesh[] = [];
+  const stack = [root];
+  let count = 0;
   root.updateMatrixWorld(true);
-  root.traverse((one) => { if ((one as Mesh).isMesh) meshes.push(one as Mesh); });
-  for (const [i, mesh] of meshes.entries()) {
-    if (i % 128 === 0) yield;
+  while (stack.length) {
+    if (count++ % 128 === 0) yield;
+    const node = stack.pop()!;
+    if (overhead && node.userData.overhead) overhead.push(node);
+    const children = node.children;
+    for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
+    const mesh = node as Mesh;
+    if (!mesh.isMesh) continue;
     if (mesh.userData.bakedCaster) continue;
     if (mesh.castShadow && !mesh.userData.noMerge && !(mesh as InstancedMesh).isInstancedMesh) {
       if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();

@@ -60,13 +60,16 @@ function truss(node: Node, mats: CastleMats, z: number): void {
 }
 
 /** The ceilings built under `group`. */
-export function ceilings(group: Node, mats: CastleMats): Node {
+export function* ceilings(group: Node, mats: CastleMats): Generator<void, Node> {
   const ceiling = new Node();
   ceiling.name = 'keep ceiling';
   group.add(ceiling);
   const { x: halfX, z: halfZ } = INSIDE;
   block(ceiling, HALL.half * 2 + 1, 0.12, halfZ * 2 + 1, 0, HALL.high, 0, mats.ceiling).castShadow = false;
-  for (const z of TRUSSES) truss(ceiling, mats, z);
+  for (const z of TRUSSES) {
+    truss(ceiling, mats, z);
+    yield;
+  }
   // (the purlins, a length from truss to truss, and the common joists over them)
   const ends = [-halfZ, ...TRUSSES, halfZ];
   for (const x of [-4, -2, 0, 2, 4]) {
@@ -76,11 +79,13 @@ export function ceilings(group: Node, mats: CastleMats): Node {
     }
   }
   const wide = halfX - HALL.half;
+  yield;
   for (const side of [-1, 1]) {
     const x = side * (HALL.half + wide / 2);
     block(ceiling, wide, 0.12, halfZ * 2 + 1, x + side * 0.5, HALL.high, 0, mats.ceiling).castShadow = false;
     for (const z of JOISTS) board(ceiling, wide - 0.04, 0.22, 0.18, x, HALL.high - 0.22, z, mats.beams);
   }
+  yield;
   for (const room of Object.values(KEEP_ROOMS)) if (room.up) headBoards(ceiling, mats, room, HALL.high);
   return ceiling;
 }

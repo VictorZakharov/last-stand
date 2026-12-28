@@ -11,6 +11,10 @@ export const ROOM_MARK = 'room ';
  *  Only the opening bar reads these. A new build starts its own count from zero. */
 export const roomBuildShare = new Map<string, number>();
 
+/** The lab pairs the last courtyard update with the following frame gap.
+ *  Company and other life together cover the people, birds, horses and drills. */
+export const wardWork = { screens: 0, camera: 0, scenery: 0, company: 0, otherLife: 0, planting: 0, detail: 0 };
+
 /** Room `id`'s opening marked as having reached `what` now. */
 export function markRoom(id: string, what: string): void {
   if (typeof performance === 'undefined' || !performance.mark) return;

@@ -107,14 +107,16 @@ const LEAVES_CELL = 6.5;
  * the engine culled each of the ward's 21,000 on its own every frame, some 5 ms of it, for six triangles apiece. Those
  * of a crown dapple the ground under it, the rest cast nothing: what they grow on does.
  */
-function* leavesLaid(list: readonly Planted[], material: LitMaterial): Generator<Mesh> {
+function* leavesLaid(parent: Node, list: readonly Planted[], material: LitMaterial): Generator<void> {
   if (!list.length) return;
   const cells = new Map<string, number[]>();
-  list.forEach(({ at: [x, , z], shades }, k) => {
+  for (let k = 0; k < list.length; k++) {
+    if (k && k % 256 === 0) yield;
+    const { at: [x, , z], shades } = list[k];
     const cell = `${Math.floor(x / LEAVES_CELL)},${Math.floor(z / LEAVES_CELL)}${shades ? ' shades' : ''}`;
     if (!cells.has(cell)) cells.set(cell, []);
     cells.get(cell)!.push(k);
-  });
+  }
   // Lay each cell directly into its final buffers. Keep one scratch tuft for the crown's winding
   // and normals instead of cloning and merging thousands of short-lived geometries.
   const shape = tuftShape(), sheaf = shape.clone();
@@ -125,7 +127,11 @@ function* leavesLaid(list: readonly Planted[], material: LitMaterial): Generator
     const positions = new Float32Array(count * 3), normals = new Float32Array(count * 3);
     const colours = new Float32Array(count * 3), uv = new Float32Array(count * 2);
     const index = count > 65535 ? new Uint32Array(plants.length * indices) : new Uint16Array(plants.length * indices);
-    plants.forEach((k, slot) => {
+    // A dense cell still draws as one mesh. Make it in smaller steps
+    // without changing the seed, vertex order or number of draws.
+    for (let slot = 0; slot < plants.length; slot++) {
+      if (slot && slot % 64 === 0) yield;
+      const k = plants[slot];
       const plant = list[k], base = slot * vertices;
       _placed.compose(_spot.set(...plant.at), _turned.setFromEuler(_angles.set(...plant.turn)), _scaled.setScalar(plant.size));
       sheaf.attributes.position.array.set(shape.attributes.position.array);
@@ -143,7 +149,7 @@ function* leavesLaid(list: readonly Planted[], material: LitMaterial): Generator
         colours[i + 2] = tint.b;
       }
       for (let i = 0; i < indices; i++) index[slot * indices + i] = base + sheaf.index!.array[i];
-    });
+    }
     const geometry = new Geometry();
     geometry.setAttribute('position', new Attribute(positions, 3));
     geometry.setAttribute('normal', new Attribute(normals, 3));
@@ -154,7 +160,8 @@ function* leavesLaid(list: readonly Planted[], material: LitMaterial): Generator
     mesh.name = 'garden leaves';
     trodden(mesh);
     mesh.receiveShadow = mesh.userData.leafShade = cell.endsWith('shades');
-    yield mesh;
+    parent.add(mesh);
+    yield;
   }
 }
 
@@ -255,13 +262,12 @@ export class Planting {
   }
 
   *steps(parent: Node, mats: GreenMats): Generator<void> {
-    for (const mesh of leavesLaid(this.tufts, mats.tuft)) {
-      parent.add(mesh);
-      yield;
-    }
+    yield* leavesLaid(parent, this.tufts, mats.tuft);
     yield;
     if (this.flowers.length) bed(parent, 'flowers', this.flowers, flowerShape(), mats.petal);
+    yield;
     if (this.blades.length) bed(parent, 'grass', this.blades, grassShape(), mats.petal);
+    yield;
     if (this.roses.length) patches(parent, 'roses', this.roses, roseHead(), roseHead(true), mats.bloom);
     let seed = 31;
     for (const { kind, dye, list } of this.clumps.values()) {

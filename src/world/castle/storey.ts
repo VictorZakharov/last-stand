@@ -108,21 +108,24 @@ function arcade(parent: Node, mats: CastleMats, wide: number, x: number, z: numb
 /** The columns under the galleries' edges, each on its base with its capital. */
 function columns(parent: Node, mats: CastleMats, obstacles: Obstacle[]): void {
   const { x, z, r } = COLUMNS;
+  // Every shaft and capital has the same profile. Only the placement and
+  // the obstacle belong to the individual column.
+  const model = new Node();
+  model.name = 'keep column';
+  board(model, 0.48, 0.14, 0.48, 0, 0, 0, mats.trim, { ease: 0.012 });
+  vessel(model, [[0.23, 0.14], [0.238, 0.17], [0.222, 0.2], [0.19, 0.215], [0.188, 0.235], [0.208, 0.255], [0.208, 0.275], [r - 0.012, 0.3],
+    [r - 0.004, 1.02], [r + 0.008, 1.03],
+    [r + 0.014, 1.055], [r + 0.008, 1.08], [r - 0.03, 1.09], [r - 0.04, 2.44], [r - 0.016, 2.45], [0.192, 2.465], [0.196, 2.49], [0.18, 2.51], [0.176,
+      2.68], [0.225, 2.76], [0.232, 2.78]], 0, 0, 0, mats.trim, 18);
+  fluted(model, mats, r - 0.002, 1.37, 1.085, 16);
+  roundFrieze(model, mats, 'palmette', 0.186, 0.17, 2.515, 20, mats.carvedStone);
+  trim(model, SECTIONS.rail, 0.4, 0.4, 0.045, 0.12, 0, 2.78, -0.2, mats.trim, false);
+  board(model, 0.42, 0.119, 0.42, 0, 2.7805, 0, mats.trim);
   for (const side of [-1, 1]) {
     for (const at of z) {
-      const node = new Node();
-      node.name = 'keep column';
+      const node = model.clone();
       node.position.set(side * x, 0, at);
       parent.add(node);
-      board(node, 0.48, 0.14, 0.48, 0, 0, 0, mats.trim, { ease: 0.012 });
-      vessel(node, [[0.23, 0.14], [0.238, 0.17], [0.222, 0.2], [0.19, 0.215], [0.188, 0.235], [0.208, 0.255], [0.208, 0.275], [r - 0.012, 0.3],
-        [r - 0.004, 1.02], [r + 0.008, 1.03],
-        [r + 0.014, 1.055], [r + 0.008, 1.08], [r - 0.03, 1.09], [r - 0.04, 2.44], [r - 0.016, 2.45], [0.192, 2.465], [0.196, 2.49], [0.18, 2.51], [0.176,
-          2.68], [0.225, 2.76], [0.232, 2.78]], 0, 0, 0, mats.trim, 18);
-      fluted(node, mats, r - 0.002, 1.37, 1.085, 16);
-      roundFrieze(node, mats, 'palmette', 0.186, 0.17, 2.515, 20, mats.carvedStone);
-      trim(node, SECTIONS.rail, 0.4, 0.4, 0.045, 0.12, 0, 2.78, -0.2, mats.trim, false);
-      board(node, 0.42, 0.119, 0.42, 0, 2.7805, 0, mats.trim);
       obstacles.push({ x: side * x, z: at, r: 0.24, h: ARCH.spring, aloft: false });
     }
   }
@@ -142,7 +145,7 @@ function binder(parent: Node, mats: CastleMats, wide: number, under: number, z: 
 }
 
 /** The floors up there, their edges and what bears them. */
-function decks(storey: Node, mats: CastleMats): void {
+function* decks(storey: Node, mats: CastleMats): Generator<void> {
   const { edge, north, bridge: [near, head], top } = UPPER;
   const under = top - DECK;
   const slab = (x0: number, x1: number, z0: number, z1: number): void => {
@@ -167,10 +170,12 @@ function decks(storey: Node, mats: CastleMats): void {
     frieze(storey, mats, 'vine', near - north - 0.1, 0.17, side * (edge - 0.08), under + 0.08, (near + north) / 2, { turn: side * -Math.PI / 2,
       material: mats.carvedStone });
     // (the last bay from its column to the wall)
-    [...COLUMNS.z.slice(1), INSIDE.z].forEach((z, k) => {
+    for (const [k, z] of [...COLUMNS.z.slice(1), INSIDE.z].entries()) {
+      yield;
       const before = COLUMNS.z[k];
       arcade(storey, mats, z - before, side * COLUMNS.x, (z + before) / 2, Math.PI / 2);
-    });
+    }
+    yield;
     for (let z = north + 0.5; z < head - 0.2; z += 0.95) {
       block(storey, HALL.half - inner, 0.16, 0.12, side * (HALL.half + inner) / 2, under - 0.16, z, mats.timber);
     }
@@ -186,7 +191,7 @@ function decks(storey: Node, mats: CastleMats): void {
 
 /** The upper floor's shell: under `group` what always shows, under `storey` what's left out from above. */
 export function* buildStorey(group: Node, storey: Node, mats: CastleMats, obstacles: Obstacle[]): Generator<void, KeepOff[]> {
-  decks(storey, mats);
+  yield* decks(storey, mats);
   yield;
   columns(group, mats, obstacles);
   yield;
@@ -199,6 +204,7 @@ export function* buildStorey(group: Node, storey: Node, mats: CastleMats, obstac
   const run = (ax: number, az: number, bx: number, bz: number): void =>
     balustrade(rails, mats, new Vec3(ax, top, az), new Vec3(bx, top, bz));
   run(-edge - inset, near + inset, edge + inset, near + inset);
+  yield;
   for (const side of [-1, 1]) {
     run(side * (edge + inset), north + inset, side * (edge + inset), near + inset);
     yield;

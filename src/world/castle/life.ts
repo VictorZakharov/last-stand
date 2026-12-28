@@ -1,5 +1,6 @@
 // The ward's day (data/castle.ts): its folk about their rounds (company.ts), two recruits sparring on the sand (spar.ts),
 // the horses looking out of their stalls and the birds that come and go.
+import { perfClock } from '../../core/perfClock';
 import { CASTLE_FOLK, CASTLE_HANDS } from '../../data/castle';
 import { GARDEN_FOLK } from '../../data/castleGarden';
 import { duty } from '../../data/castleHours';
@@ -7,7 +8,7 @@ import { KEEP } from '../../data/castlePlan';
 import { Node, type Vec3 } from '../../engine/api/index.ts';
 import { hourNow } from '../../game/clock';
 import { G } from '../../state';
-import { markRoom } from '../roomMarks';
+import { markRoom, wardWork } from '../roomMarks';
 import { keepApart } from '../rooms';
 import { practiceArms } from './acts';
 import { keepAhead, wardAhead } from './ahead';
@@ -80,7 +81,9 @@ export function* castleLife(built: Built, perches: readonly Vec3[]): Generator<v
       const seenFrom = castleTalk.with === 'stablehand' ? G.talkEye : null;
       for (const horse of horses) horse.update(dt, t, hero, groom?.visible ? groom : undefined, seenFrom);
       // Wren tracks the last sighting. Needle lands on the glove as it is posed this frame.
+      const start = import.meta.env.DEV ? perfClock.now() : 0;
       company.update(dt, t, birds.needle);
+      if (import.meta.env.DEV) wardWork.company = perfClock.now() - start;
       birds.update(dt, t, hero);
       showGuards();
       sparring?.update(dt, t);

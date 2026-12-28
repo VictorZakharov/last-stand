@@ -143,7 +143,7 @@ const ROOM_SLICE_MS = 4;
 const PLACE_SLICE_MS = 25;
 // In the ward, scenery uploads run alongside character building. Leave room in a frame for both.
 const WARD_SLICE_MS = 5;
-// After the concurrent queues finish, give the final listing their combined allowance.
+// Once everyone is seated, uploads can use both queues' combined allowance.
 const KEEP_SLICE_MS = 2 * WARD_SLICE_MS;
 const inCastle = (id: RoomId): boolean => id === 'castle' || id === 'castleKeep';
 function sliceOf(id: RoomId): number {
@@ -255,7 +255,7 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
       if (painting) await painting;
       // Resume the walk's listing alongside seating. List again after both
       // queues finish for people added under existing storeys.
-      if (at === 'castleKeep' && !roomHanded(at)) await uploadKeep(resume, WARD_SLICE_MS);
+      if (at === 'castleKeep' && !roomHanded(at)) await uploadKeep(resume, KEEP_SLICE_MS);
       if (scenery) await AHEAD.handOver?.(destination.arrivalUploads?.([...scenery]) ?? [...scenery], WARD_SLICE_MS, resume);
       if (scenery) timed('scenery uploaded');
     };

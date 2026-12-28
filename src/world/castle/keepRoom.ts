@@ -19,7 +19,8 @@ import { FloorWall } from './floorWall';
 import { keepAhead, stoneAhead } from './ahead';
 import { Company } from './company';
 import { cutClothes, finishClothes } from './clothes';
-import { decorAhead, dressAhead, takeDecor, withDecor, type Stock } from './decorAhead';
+import { dressAhead, takeDecor, withDecor, type Stock } from './decorAhead';
+import { decorAhead } from './wardPrep';
 import { greatStair } from './greatStair';
 import { buildHound } from './hound';
 import { buildShell } from './keep';
@@ -27,10 +28,10 @@ import { InnerCut } from './innerCut';
 import { furnish } from './keepRooms';
 import { castingSteps } from './kit';
 import { castleMats } from './mats';
-import { overheadIn } from './overhead';
 import { SIDES, type Side } from './outerWalls';
 import { gatherPlacesSteps, tallPiecesSteps } from './roomed';
 import { cullRooms } from './roomSight';
+import { dressWalls } from './roomWalls';
 import { byTheHour, meetWalls, sidesPast } from './shellShown';
 import { fading, shownFrom } from './stairFade';
 import { keepRelief } from './storey';
@@ -38,7 +39,6 @@ import { furnishAbove } from './upperRooms';
 import { boardAhead } from './boardAhead';
 
 export function indoorAhead(): void {
-  decorAhead();
   void boardAhead();
 }
 
@@ -76,6 +76,13 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
   const yard = { group, mats, obstacles, updaters, seats };
   pieceIn('keep unpack');
   const stock: Stock = new Map();
+  yield* takeDecor(yard, stock);
+  pieceIn('keep wall finishes');
+  const beforeWalls = stock.size;
+  yield* withDecor(yard, stock, 'walls', dressWalls(shell, group, mats));
+  markRoom('castleKeep', 'wall finishes from worker ' + (beforeWalls - stock.size));
+  yield;
+  pieceIn('keep unpack');
   yield* takeDecor(yard, stock);
   const initial = stock.size;
   pieceIn('keep furnish');
@@ -128,8 +135,8 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
   reached(0.7);
   yield;
   pieceIn('keep gather');
-  yield* castingSteps(group);
-  const overhead = overheadIn(group);
+  const overhead: Node[] = [];
+  yield* castingSteps(group, overhead);
   yield;
   const parents = [group, up, shell.storey];
   const boxes = new Map<Node, Box3>();

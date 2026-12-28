@@ -8,7 +8,6 @@ import * as shapes from '../../engine/api/shapes/index.ts';
 import { TAU } from '../../util';
 import { openBook } from './bound';
 import { newOutline, sawnOut } from './eased';
-import { banner } from './fittings';
 import { lectern, chest } from './furniture';
 import { tapestry } from './hangings';
 import { board, boss, fine, framed, frieze, panel, relief } from './joinery';
@@ -118,7 +117,7 @@ function stoup(node: Node, mats: CastleMats): void {
 }
 
 /** The chapel. */
-export function* chapel(yard: Yard, shell: Shell): Generator<void> {
+export function* chapel(yard: Yard, shell: Pick<Shell, 'above' | 'sides'>): Generator<void> {
   const { mats } = yard;
   const { west, east, north, south } = KEEP_ROOMS.chapel;
   const middle = (north + south) / 2;
@@ -131,10 +130,12 @@ export function* chapel(yard: Yard, shell: Shell): Generator<void> {
   // --- the pews, either side of the way up to it (two metres from one to the next: at one and a quarter nobody could
   // get in to sit on any but the front ones) ---
   for (const x of [9.1, 11.1]) for (const side of [-1, 1]) {
+    yield;
     stood(yard, 'pew', x, middle + side * 1.95, EAST, (node) => pew(node, mats, 2.3));
   }
   yield;
   stood(yard, 'the lectern', east - 3.1, middle - 1.55, WEST, (node) => lectern(node, mats), { one: true });
+  yield;
   stood(yard, 'the candle stand', 13.0, south - 0.36, NORTH, votives);
   yield;
   stood(yard, 'stoup', west + 0.29, -6.1, 0, stoup, { one: true });
@@ -146,5 +147,4 @@ export function* chapel(yard: Yard, shell: Shell): Generator<void> {
   for (const x of [7.3, 10.1, 13.2]) hungOn(shell.sides.north, 'sconce', x, north, SOUTH, top, mats, (node) => sconce(node, mats, 0, 1.95));
   for (const x of [9.2, 12.9]) hungOn(shell.above.between, 'sconce', x, south, NORTH, top, mats, (node) => sconce(node, mats, 0, 1.95));
   yield;
-  hungOn(shell.above.east, 'a banner', west, -8.9, EAST, top, mats, (node) => banner(node, 0, 3.5, 0.12, 1.0, 2.2, mats, yard.updaters));
 }

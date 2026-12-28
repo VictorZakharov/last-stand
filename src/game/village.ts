@@ -236,13 +236,14 @@ const floorAt = (o: VillageObject): number => o.floor ?? groundHeight(o.at[0], o
 /** Whether `o`'s name shows: the hero is near it or walking to it, or the pointer is on it. On touch the Use button
  *  names the one near, and its name over it stood under the button in the screen's corner. */
 const named = (o: VillageObject): boolean => {
+  // Every anchored label asks this each frame, including those in other rooms.
+  if (o !== near && o !== pointed && o !== going) return false;
   if (!hooks.active() || opened === o || !here(o)) return false;
   // Invited players and games started through dialogue never set the board as 'opened'.
   if (o.use === 'chess' && hooks.shows(o)) return false;
   // (a lost parchment names itself only while its hunt shows it: unstarted or taken, it's not there)
   if (o.use === 'parchment' && !parchmentShown(o.id)) return false;
-  if (o === near) return !input.touchMode;
-  return o === pointed || o === going;
+  return o !== near || !input.touchMode;
 };
 
 /** whether the chest stands open and the chronicle's candle lit for the hero (`wakeByHero`) */

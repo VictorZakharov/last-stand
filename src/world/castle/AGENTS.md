@@ -164,7 +164,9 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `clothes.worker.ts`: one job per distinct outfit and post. The bare rig has the same hierarchy on the
   page and in the worker. Keep the order of named joints when fitting the headwear, since the transferred
   skin indices refer to that order. The page dresses any late or missing body itself. The count in the
-  opening marks includes repeated uses of one uniform.
+  opening marks includes repeated uses of one uniform. Sew a closed helm with its uniform on
+  the worker. Building it afterward repeated the merge and UV seam work for every guard.
+  Fitted headwear still waits for the actual head.
 - `comforts.ts`: what fills a plain room: a wall's shelf, the long glass, the bath's canopy. A wall bare for more than two metres reads as
   unfinished (the pages' two were). What's added to a room's middle leaves a body's way past: `check` after each.
 - `company.ts` staggers idle samples for fixed wall guards outside 14 m of both hero and camera.
@@ -306,15 +308,22 @@ match that level of detail here"). What each rule below was learned from is a pi
   `roseGlass.ts`, `rugPainting.ts`: the keep's shell, what goes for the camera, its lamps, its outside: read
   [`docs/agents/highwarden-keep.md`](../../../docs/agents/highwarden-keep.md) before changing one.
 - `keepRoom.ts` uploads scenery while seating folk. Rescan both floors for additions under the storey.
-  `decorWorker.ts` builds static furniture and hearths. Replay placements on the page by section,
-  order and name. Reject mismatches. Measure bounds and collision hulls in floor coordinates
+  `decorWorker.ts` builds wall finishes, archive shelves, chapel fittings, furniture and hearths.
+  Start during the yard, dispatch the hall first and keep moving parts such as the banner local.
+  Preserve the merged chess set when the screen first sees the board. Reassembling all 32
+  pieces in `showPosition` cost 20–24 ms in a single courtyard tick, reported under screens.
+  Replay placements by section, order and name. Reject mismatches.
+  Measure bounds and collision hulls in floor coordinates
   before merging siblings. Keep overhead groups separate, moving seats and lights live, and
   fixed seats linked to their collision circles. A late worker must never hold the door open.
-  Send small batches of whole props to bound unpack time. Start workers between yard and garden.
-  Take batches before hall placement and again before dressing. Check both counts and the
+  Send small batches of whole props and yield within each batch as meshes are restored.
+  Take batches before the panels, the hall and the lower rooms. Check each count and the
   keep's outfit count. Queue its clothing behind the ward's so each gets the correct uniforms.
   A late hall batch left 40 ms of work on one walking frame. Use shelveAsOneSteps for large
-  bookcases. Wrap only static geometry, e.g. the linen table before Nell's moving sheet.
+  bookcases. Write directly into final vertex buffers. A last merge of hundreds of volumes can
+  stall a frame even when the shelves yield. Keep the register and movable volume separate.
+  Drop cached bounds when a piece gets more children on the page. Wrap only static geometry,
+  such as the linen table before Nell's moving sheet.
   Transfer interactive assemblies together when they share object references. The chessboard
   uses roomPack to keep its pieces, sliding chairs and obstacles linked. Lab castle checks
   those identities, and --canary exercises the fallback without the board worker.

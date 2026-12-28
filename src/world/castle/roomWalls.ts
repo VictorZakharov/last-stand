@@ -171,14 +171,19 @@ export function dressRoom({ plan, up, sides, inner, stump, floor, high, arches }
 }
 
 /** The hall's walls and the galleries': their panelling, and a case round each doorway off them. */
-function dressHall(shell: Shell, group: Node, mats: CastleMats): void {
+type Walls = Pick<Shell, 'sides' | 'above' | 'inner' | 'storey'>;
+
+function* dressHall(shell: Walls, group: Node, mats: CastleMats): Generator<void> {
   for (const side of [-1, 1]) {
     const turn = side < 0 ? EAST : WEST, x = side * HALL.half;
     for (const aloft of [false, true]) {
       const floor = aloft ? UPPER.top : 0;
       const doors = KEEP_DOORS.filter((door) => door.up === aloft && Math.sign(door.x) === side && door.rooms.includes('hall')).map(({ z }) => z);
       const wall = (aloft ? shell.above : shell.inner)[side < 0 ? 'west' : 'east'];
-      for (const door of doors) hungOn(wall, 'doorway', x, door, turn, floor, mats, (node) => doorCase(node, mats, DOORWAY.half, DOORWAY.spring));
+      for (const door of doors) {
+        hungOn(wall, 'doorway', x, door, turn, floor, mats, (node) => doorCase(node, mats, DOORWAY.half, DOORWAY.spring));
+        yield;
+      }
       // (below, from the great stair's foot to the way out, and round the hearth; above, as far as the gallery runs)
       const [from, to] = [aloft ? UPPER.north + 0.1 : -7.45, INSIDE.z];
       const face: Face = { x, z: (from + to) / 2, turn, long: to - from };
@@ -187,6 +192,7 @@ function dressHall(shell: Shell, group: Node, mats: CastleMats): void {
       hungOn(aloft ? shell.storey : group, 'panelling', x, face.z, turn, floor, mats, (node) => {
         for (const [begins, ends] of bare(face, gaps)) wainscot(node, mats, begins, ends, 0, aloft ? 'linen' : 'tracery', aloft ? 'braid' : 'arcade');
       });
+      yield;
     }
     // (either side of the way out)
     hungOn(shell.sides.south, 'panelling', side * 3.92, INSIDE.z, NORTH, 0, mats, (node) => wainscot(node, mats, -2.08, 2.08, -LOWER, 'tracery', 'arcade'));
@@ -201,8 +207,8 @@ function dressHall(shell: Shell, group: Node, mats: CastleMats): void {
 }
 
 /** Every room's walls dressed: `group` is what always shows, below. */
-export function* dressWalls(shell: Shell, group: Node, mats: CastleMats): Generator<void> {
-  dressHall(shell, group, mats);
+export function* dressWalls(shell: Walls, group: Node, mats: CastleMats): Generator<void> {
+  yield* dressHall(shell, group, mats);
   yield;
   for (const up of [false, true]) {
     const floor: Dressed = {

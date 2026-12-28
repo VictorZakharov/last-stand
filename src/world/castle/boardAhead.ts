@@ -10,7 +10,7 @@ import type { Yard } from './kit';
 import { prepare } from './wardPrep';
 
 /** The castle lab can exercise a refused board worker. */
-export const boardWorker = { enabled: true };
+export const boardWorker = { enabled: true, assembled: new WeakSet<Mesh>() };
 
 async function readBoard() {
   const packed = boardWorker.enabled && typeof OffscreenCanvas !== 'undefined' ? await prepare('board') : null;
@@ -53,6 +53,9 @@ export function* placeBoard(yard: Yard): Generator<void, boolean> {
   for (const piece of [...kit.group.children]) yard.group.add(piece);
   yard.obstacles.push(...kit.obstacles);
   yard.seats!.push(...kit.seats);
+  if (import.meta.env.DEV) {
+    for (const [, { set }] of kit.tables) for (const mesh of set) boardWorker.assembled.add(mesh);
+  }
   keepTables(kit.tables);
   return true;
 }

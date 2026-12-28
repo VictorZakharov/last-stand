@@ -6,33 +6,24 @@ import { KEEP_ROOMS } from '../../data/castleRooms';
 import { Node, Vec3, type PointLight } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mulberry } from '../../util';
-import { shelfOfBooks, shelveAsOne, shelveAsOneSteps, shelvingOf, type Shelving } from '../books';
+import { shelfOfBooks, shelveAsOneSteps, shelvingOf, type Shelving } from '../books';
 import { buildFire } from '../fire';
 import { keepApart } from '../rooms';
 import { pieceIn } from '../pieceNamed';
 import { standing, walkedPast } from '../solids';
 import { rollingPin } from './acts';
-import { bookPile } from './bound';
-import { canopy } from './canopy';
-import { bookBays, bookcase, ladder as ladderOf } from './casework';
-import { writingDesk } from './chamberPieces';
 import { banner } from './fittings';
-import { roundTable } from './furniture';
-import { armouryStock, kitchenDresser, tables } from './hallDecor';
-import { candleRing, marshalsSeat } from './hallPieces';
+import { armouryStock, kitchenDresser, landingPieces, ringAt, tables } from './hallDecor';
 import { breast, fireplace, GREAT_HEARTH, OVEN_HEARTH } from './keepFire';
 import { LEFT } from './innerWalls';
-import { board, framed, frieze, relief, turned } from './joinery';
+import { board, framed, frieze, relief } from './joinery';
 import type { Shell } from './keep';
 import { KeepLamps } from './keepLamps';
 import { add, at, light, type Yard } from './kit';
 import { bakingThings, cauldron, hangingRail, rollerHooks, workbench } from './kitchenPieces';
-import { deedBoxes, pigeonholes } from './records';
-import { registerRest } from './rest';
+import { archiveCases, archiveFurniture } from './records';
 import { runnerRug } from './rugs';
 import { barrel, bucket, sack } from './stores';
-import { LANDING } from './sweepLine';
-import { candelabrum, sheetOf } from './wares';
 
 const HEARTH_LIGHT = { color: 0xff9148, intensity: 17, reach: 12 };
 const OVEN_LIGHT = { color: 0xff9a54, intensity: 14, reach: 9 };
@@ -47,25 +38,11 @@ const lamp = (yard: Yard, spec: typeof CANDLES, x: number, y: number, z: number,
 
 /** The Marshal's seat on the great stair's landing, under its canopy: high-backed, carved, her blue on it, her gloves on its arm as she left them. */
 function* seat(yard: Yard, shell: Shell): Generator<void> {
-  const { mats, group } = yard;
-  const [x, z] = KEEP_PLACES.seat;
-  const floor = LANDING;
-  const node = at(yard, "the Marshal's seat", x, z);
-  node.position.y = floor;
-  marshalsSeat(node, mats);
-  registerRest(yard, node, standing(node, group, yard.obstacles, { h: 2, one: true, floor }));
-  yield;
-  // --- a tall candlestand either side of it ---
-  for (const side of [-1, 1]) {
-    const stand = at(yard, 'candlestand', side * 1.45, z - 0.05);
-    stand.position.y = floor;
-    candelabrum(stand, mats);
-    standing(stand, group, yard.obstacles, { one: true, floor });
-  }
+  const [, z] = KEEP_PLACES.seat;
+  yield* landingPieces(yard, shell.sides.north);
   lamp(yard, { ...CANDLES, intensity: 15, reach: 8 }, 0, 4.4, z + 1.9);
   yield;
-  canopy(shell.sides.north, mats, floor);
-  banner(shell.sides.north, 0, 8.2, 0.1, 1.2, 2.3, mats, yard.updaters);
+  banner(shell.sides.north, 0, 8.2, 0.1, 1.2, 2.3, yard.mats, yard.updaters);
 }
 
 /** A ring of candles hung from the hall's beams at z, its light under it. */
@@ -73,7 +50,7 @@ function chandelier(yard: Yard, shell: Shell, z: number): void {
   const node = new Node();
   node.position.set(0, 5.7, z);
   shell.ceiling.add(node);
-  candleRing(node, yard.mats, HALL.high - 5.7);
+  ringAt(node, yard);
   lamp(yard, CANDLES, 0, 5.08, z, true);
 }
 
@@ -105,6 +82,7 @@ function* hall(yard: Yard, shell: Shell): Generator<void> {
       edge.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
       shell.storey.add(edge);
       banner(edge, 0, UPPER.top - 0.3, 0.04, 0.72, 1.4, mats, yard.updaters);
+      yield;
     }
     yield;
     banner(side < 0 ? shell.above.west : shell.above.east, side * -8, 7.9, 0.12, 1.25, 2.7, mats, yard.updaters);
@@ -166,17 +144,8 @@ function* armoury(yard: Yard, shell: Shell): Generator<void> {
   }, yard.updaters);
 }
 
-/** What a shelf of the muniments holds, by its case, its bay and how high it is. */
-function keptOn(cased: number, bay: number, shelf: number): 'rolls' | 'deeds' | 'books' {
-  // (mostly rolls and boxes of deeds: in books alone it was a gentleman's library)
-  const even = (cased + bay) % 2 === 0;
-  if (shelf === 0 || (shelf === 4 && (bay + cased) % 3 !== 1)) return 'deeds';
-  if (shelf === 3 ? !even : even && shelf < 3) return 'rolls';
-  return shelf === 2 && (bay * 2 + cased) % 3 === 0 ? 'deeds' : 'books';
-}
-
 /** Keep one upright volume free to slide without disturbing the seed or redrawing the entire shelf. */
-function workingVolume(group: Node, shelving: Shelving): void {
+function* workingVolume(group: Node, shelving: Shelving): Generator<void> {
   let best = Infinity, row = -1, index = -1;
   shelving.forEach(({ matrices }, design) => matrices.forEach(({ elements: m }, i) => {
     if (m[12] < INSIDE.x - 0.35 || m[13] < 1.55 || m[5] < 0.2 || Math.abs(m[1]) > 0.001) return;
@@ -187,7 +156,7 @@ function workingVolume(group: Node, shelving: Shelving): void {
   const one = shelvingOf();
   one[row].matrices.push(shelving[row].matrices.splice(index, 1)[0]);
   one[row].colours.push(shelving[row].colours.splice(index, 1)[0]);
-  const volume = shelveAsOne(group, one)!;
+  const volume = (yield* shelveAsOneSteps(group, one))!;
   volume.name = 'riders volume';
   keepApart(volume);
 }
@@ -197,31 +166,14 @@ function* muniments(yard: Yard): Generator<void> {
   const { mats, group } = yard;
   const rng = mulberry(77);
   const shelving = shelvingOf();
-  const { east, north } = KEEP_ROOMS.muniments;
-  const cases = [[east, 4.21, -Math.PI / 2, 2.6, 5], [east, 8.07, -Math.PI / 2, 4.7, 4], [11.4, north, 0, 7.4, 5]] as const;
-  let cased = 0;
-  for (const [x, z, turn, wide, shelves] of cases) {
-    // (the second a shelf lower, under its window's sill)
-    const node = at(yard, 'rolls', x, z, turn);
-    bookcase(node, mats, wide, 0.12, 0.46, shelves + 1);
-    node.updateMatrix();
-    yield;
-    for (let k = 0; k < shelves; k++) {
-      for (const [bay, [from, to]] of bookBays(wide).entries()) {
-        // (rolls and deeds kept together, a bay's low shelves and its high ones, and books between)
-        const kept = keptOn(cased, bay, k), y = 0.17 + k * 0.46;
-        if (kept === 'rolls') pigeonholes(node, mats, { from, to, y }, cased * 40 + bay * 7 + k);
-        else if (kept === 'deeds') deedBoxes(node, mats, { from, to, y }, cased * 40 + bay * 7 + k);
-        else shelfOfBooks(group, { oak: mats.planks }, shelving, node, from, to, y, 0.41, rng);
-        yield;
-      }
-    }
-    cased++;
-    standing(node, group, yard.obstacles, { h: 2.4 });
-    yield;
-  }
+  const { east } = KEEP_ROOMS.muniments;
+  yield* archiveCases(yard, (node, from, to, y) => {
+    shelfOfBooks(group, { oak: mats.planks }, shelving, node, from, to, y, 0.41, rng);
+  });
+  pieceIn('keep books');
   yield;
-  workingVolume(group, shelving);
+  yield* workingVolume(group, shelving);
+  yield;
   yield* shelveAsOneSteps(group, shelving);
   yield;
   // (the pilaster between the two along the outer wall)
@@ -230,23 +182,8 @@ function* muniments(yard: Yard): Generator<void> {
   relief(between, mats, 'tracery', 0.15, 0.5, 0, 1.9, 0.26);
   frieze(between, mats, 'vine', 1.2, 0.12, 0, 0.9, 0.26).rotation.z = Math.PI / 2;
   yield;
-  const ladder = at(yard, 'ladder', 10.4, north + 1.05, 0);
-  ladderOf(ladder, mats, 2.6);
-  standing(ladder, group, yard.obstacles, { one: true });
-  const [dx, dz] = KEEP_PLACES.desk;
-  yield;
-  const desk = at(yard, 'desk', dx, dz);
-  writingDesk(desk, mats, 0.89);
-  yield;
-  standing(desk, group, yard.obstacles);
-  yield;
-  const table = at(yard, 'map table', 9.4, 10.7);
-  roundTable(table, mats, 0.72);
-  sheetOf(table, mats, 'chart', 1.05, 0.74, 0, 0.78, 0, 0.3);
-  for (const [x, z] of [[-0.35, -0.33], [0.5, -0.12], [0.33, 0.36], [-0.5, 0.2]]) turned(table, 'knob', 0.03, 0.05, x, 0.79, z, mats.gold, 10);
-  bookPile(table, mats, 0.02, 0.795, -0.5, 1, 4);
-  yield;
-  standing(table, group, yard.obstacles, { one: true });
+  pieceIn('keep archive furniture');
+  yield* archiveFurniture(yard);
 }
 
 /** The ground floor's four great rooms furnished, with every one of the keep's ten lights. */

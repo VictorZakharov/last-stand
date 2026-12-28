@@ -2,6 +2,23 @@ import type { Relief } from '../ground';
 import { markRoom } from '../roomMarks';
 import type { Batch } from './sceneryData';
 
+// Start the transfer while assembling the yard, without importing the
+// indoor builders on the page. A late reply belongs to its own visit only.
+let available: Batch[] | undefined;
+
+export function decorAhead(): void {
+  if (available || typeof Worker === 'undefined') return;
+  const parts: Batch[] = [];
+  available = parts;
+  void prepare('decor', batch => { if (available === parts) parts.push(batch); });
+}
+
+export function decorBatches(last: boolean): Batch[] {
+  const batches = available?.splice(0) ?? [];
+  if (last) available = undefined;
+  return batches;
+}
+
 interface Prepared { board: import('../roomPack/pack').PackedValue; decor: 'done'; marble: ImageData; floors: Relief; paint: ImageData[]; knight: import('../chessKnight').Carving }
 
 /** One short-lived worker per job. On a cold offline visit or a refused worker, use the page's own recipe. */

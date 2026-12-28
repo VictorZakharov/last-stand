@@ -111,11 +111,27 @@ export function doorCase(node: Node, mats: CastleMats, half: number, spring: num
   boss(node, mats, 'star', 0.1, 0, spring + half + 0.21, 0.19, { material: mats.carvedStone });
 }
 
+// Repeated lancets share their carved geometry, never the glass, wall or
+// transforms. Keep an unattached template so merging a wall can't change it.
+const windowFrames = new WeakMap<CastleMats, Map<string, Node>>();
+
 /** A window's frame in a wall's face, its light `half` wide each side of x and `high` to its spring from its sill at y. */
 export function windowCase(node: Node, mats: CastleMats, x: number, y: number, half: number, high: number): void {
-  const frame = new Node();
+  let frames = windowFrames.get(mats);
+  if (!frames) windowFrames.set(mats, frames = new Map());
+  const key = half + '/' + high;
+  let model = frames.get(key);
+  if (!model) {
+    model = new Node();
+    carveWindow(model, mats, half, high);
+    frames.set(key, model);
+  }
+  const frame = model.clone();
   frame.position.set(x, y, 0);
   node.add(frame);
+}
+
+function carveWindow(frame: Node, mats: CastleMats, half: number, high: number): void {
   add(frame, moulded(archLine(half, high), MOULDED.window, 14), mats.trim);
   for (const side of [-1, 1]) {
     board(frame, 0.05, high, 0.11, side * (half + 0.105), 0, 0.055, mats.trim);

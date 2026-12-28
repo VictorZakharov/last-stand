@@ -80,8 +80,15 @@ export const EXIT_OUT = 1.3;
 /** The room whose back wall has a door into room `id` (none: it's walked into from the village). */
 export const roomWithin = (id: RoomId): RoomId | undefined => HOUSES[id].within;
 
-/** The room with a door in its back wall into another, and that other (none: its back wall is a wall). */
-export const roomBehind = (id: RoomId): RoomId | undefined => ROOM_IDS.find((other) => HOUSES[other].within === id);
+// The links never change. Every nearby object, label and door checks its scene
+// several times a frame. Keep the first match in the same order as ROOM_IDS.
+const behind: Partial<Record<RoomId, RoomId>> = {};
+for (const other of ROOM_IDS) {
+  const front = HOUSES[other].within;
+  if (front) behind[front] ??= other;
+}
+/** The room reached through the back wall of this one, if any. */
+export const roomBehind = (id: RoomId): RoomId | undefined => behind[id];
 
 /** The house whose door in the village house `id` is reached by: its own, or the one it's within's. */
 export const doorHouse = (id: RoomId): RoomId => HOUSES[id].within ?? id;

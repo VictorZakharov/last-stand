@@ -17,7 +17,6 @@ import { block } from './kit';
 import type { CastleMats } from './mats';
 import { outerWalls, SIDES, type CornerNode, type Side, type WindowAt } from './outerWalls';
 import { rose } from './roseGlass';
-import { dressWalls } from './roomWalls';
 import { doorCase } from './stonework';
 import { buildStorey } from './storey';
 import { opening } from './wallwork';
@@ -140,6 +139,7 @@ function* keepsWalls(group: Node, storey: Node, mats: CastleMats, glass: LitMate
   }
   yield;
   kitchenDoor(sides.west, mats);
+  yield;
   wayOut(sides.south, mats);
   yield;
   rose(sides.south, 6.75, mats, stained);
@@ -189,12 +189,11 @@ export function* buildShell(group: Node, mats: CastleMats, obstacles: Obstacle[]
   yield;
   const offs = yield* buildStorey(group, storey, mats, obstacles);
   yield;
-  const ceiling = ceilings(group, mats);
+  const ceiling = yield* ceilings(group, mats);
   for (const node of [...SIDES.map((side) => sides[side]), ...Object.values(inner), ...Object.values(above), storey, ceiling]) {
     node.userData.mergeApart = true;
   }
   const shell: Shell = { sides, corners, inner, above, storey, ceiling, glass: [clear, stained], solids, offs };
   yield;
-  yield* dressWalls(shell, group, mats);
   return shell;
 }

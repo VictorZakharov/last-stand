@@ -18,7 +18,7 @@ import { hullOf } from '../hull';
 import type { Updater } from '../propKit';
 import type { BiomeLook } from '../props';
 import { drawnInShadowsOnly } from '../culling';
-import { markRoom, roomBuildShare } from '../roomMarks';
+import { markRoom, roomBuildShare, wardWork } from '../roomMarks';
 import { RoomLadder } from '../roomLadder';
 import { keepApart, mergeRoomSteps, type Room } from '../rooms';
 import { sunHeight } from '../skyClock';
@@ -46,6 +46,7 @@ import { paintAhead } from './surfaceMaps';
 import { plantTurf } from './turf';
 import { earthAhead, startTurf } from './wardGround';
 import { wardRelief } from './wardFloors';
+import { decorAhead } from './wardPrep';
 import type { Scenery } from './scenery';
 import { AHEAD } from '../../engine/pipelinesAside';
 import { perfClock } from '../../core/perfClock';
@@ -98,20 +99,19 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
   const seats: Room['seats'] = [];
   const yard = { group, mats, obstacles, updaters, seats, floorAt: groundAt };
   const newels = new Set<Obstacle>();
+  const indoors = workers && navigator.hardwareConcurrency >= 6 &&
+    !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
   const ward = yield* buildWard(group, mats, obstacles, updaters, reached, (parent) => {
     // Earth and turf load the same worker module. Let the first start alone,
     // then sow while the yard is furnished, before its footprints are needed.
     if (workers) startTurf();
+    if (indoors) decorAhead();
     // The turrets' newels stand on both floors. Record them before the first yard obstacle.
     for (const obstacle of obstacles) newels.add(obstacle);
     return furnishYard({ ...yard, group: parent }, scenery);
   }, scenery);
-  // Start the indoor chunk after the yard's static batches. Waiting for the
-  // garden too left the first furniture batch behind the hall on cold walks.
-  if (workers && navigator.hardwareConcurrency >= 6 &&
-      !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) {
-    void import('./keepRoom').then(module => module.indoorAhead()).catch(() => undefined);
-  }
+  // Keep the indoor chunk off the yard's critical path.
+  if (indoors) void import('./keepRoom').then(module => module.indoorAhead()).catch(() => undefined);
   const green = greenMats();
   if (workers) markRoom('castle', 'garden materials ready');
   // Start the grass and flower pipelines before building the garden. Their first use tended
@@ -326,23 +326,34 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
     sun: SUN,
     relief,
     update(dt, t) {
+      const start = import.meta.env.DEV ? perfClock.now() : 0;
       standAt(himAt().y);
       cutting.ease(dt);
       for (const update of updaters) update(dt, t);
+      const living = import.meta.env.DEV ? perfClock.now() : 0;
       life.update(dt, t);
+      if (import.meta.env.DEV) {
+        wardWork.scenery = living - start;
+        wardWork.otherLife = perfClock.now() - living - wardWork.company;
+      }
       lightGarden();
       const nearGarden = G.player && G.player.pos.x > POSTERN_AT.x - 10;
       const buildingKeep = !nearGarden && (roomBuildShare.get('castleKeep') ?? 1) < 1;
-      const deferGarden = buildingKeep && !G.arena.roomIsBuilt('castleKeep') && viewMode() !== 'top';
+      // The doorway stays busy past construction while its people and meshes
+      // are uploaded. Keep distant planting behind that work too. The postern
+      // approach and the overhead view still get their details immediately.
+      const deferGarden = buildingKeep && viewMode() !== 'top';
       // A single planting step can overrun. Do not give each subsequent
       // queue a fresh allowance when the earlier work used up the frame.
-      const plantUntil = perfClock.now() + (nearGarden ? 4 : 0.7);
+      const plants = perfClock.now();
+      const plantUntil = plants + (nearGarden ? 4 : 0.7);
       if (planting && !deferGarden) {
         do {
           if (planting.next().done) { planting = undefined; break; }
         } while (perfClock.now() < plantUntil);
       }
       garden.butterflies?.update(dt, t, G.player?.pos ?? NOWHERE);
+      const detail = import.meta.env.DEV ? perfClock.now() : 0;
       const detailUntil = plantUntil + 1;
       // The overhead camera sees the garden immediately. Keep its plants
       // visible, but let new simplification jobs wait for the indoor build.
@@ -350,6 +361,10 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
       if (!firstView && !deferGarden && later.length) {
         const until = Math.min(detailUntil, perfClock.now()) + 0.7;
         for (let i = 0; i < 4 && later.length && perfClock.now() < until; i++) AHEAD.prepare?.([later.pop()!]);
+      }
+      if (import.meta.env.DEV) {
+        wardWork.planting = detail - plants;
+        wardWork.detail = perfClock.now() - detail;
       }
       firstView = false;
     },

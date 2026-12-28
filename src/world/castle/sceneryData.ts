@@ -100,7 +100,7 @@ export function* restore(batch: Batch, mats: CastleMats,
     geometry.boundingSphere = new Sphere(new Vec3().fromArray(bounds.center), bounds.radius);
     geometry.userData = data;
     shapes.push(geometry);
-    if (shapes.length % 128 === 0) yield;
+    if (shapes.length % (unbaked ? 32 : 128) === 0) yield;
   }
   const nodes: Node[] = [];
   const casters: Mesh[] = [];
@@ -137,7 +137,7 @@ export function* restore(batch: Batch, mats: CastleMats,
     if (entry.data.posts) node.userData.posts = entry.data.posts.map(({ x, y, z }: Vec3) => new Vec3(x, y, z));
     if (entry.parent >= 0) nodes[entry.parent].add(node);
     nodes.push(node);
-    if (nodes.length % 128 === 0) yield;
+    if (nodes.length % (unbaked ? 32 : 128) === 0) yield;
   }
   for (const caster of casters) caster.userData.noBake = true;
   return {

@@ -86,6 +86,12 @@ function trestle(node: Node, mats: CastleMats, z: number, deep: number): void {
 
 /** One of the hall's long tables, `long` along z, laid for twelve: `seed` says how. */
 export function hallTable(node: Node, mats: CastleMats, long: number, seed: number): void {
+  laidTable(node, mats, long, seed);
+  servingPieces(node, mats);
+}
+
+/** Only the fixed woodwork, food and place settings travel from the worker. */
+export function laidTable(node: Node, mats: CastleMats, long: number, seed: number): void {
   const deep = 1.05;
   const rng = mulberry(seed);
   for (let k = -1; k <= 1; k++) board(node, deep / 3 - 0.008, 0.058, long - 0.26, k * (deep / 3 - 0.003), TOP - 0.058, 0, mats.planks);
@@ -101,23 +107,13 @@ export function hallTable(node: Node, mats: CastleMats, long: number, seed: numb
   for (const side of [-1, 1]) board(node, 0.05, 0.09, long - 1.5, side * 0.13, 0.12, 0, mats.timber);
   tableRunner(node, mats, 0.32, TOP, long, 0.24);
   for (const side of [-1, 1]) for (let k = 0; k < 6; k++) place(node, mats, side, (k - 2.5) * 0.98, k + (side > 0 ? 3 : 0) + seed);
-  // Leave room by the red cup for the page's hand. The water stays at the end within pouring distance.
-  if (node.position.x < 0) framed(node, 0, TOP, 0).name = 'west setting';
-  else trencher(node, mats, TOP);
   for (const side of [-1, 1]) {
     const { x, radius, level } = SERVING_CUP;
     const z = SERVING_CUP.z - (side > 0 ? 0.235 : 0);
     const rim = level - TOP + 0.004;
     vessel(node, [[0, 0], [0.04, 0], [0.041, 0.008], [0.019, 0.02], [0.017, 0.032], [0.05, 0.052], [0.062, 0.085], [radius, rim], [radius - 0.006, rim],
       [0.054, 0.085], [0, 0.06]], side * x, TOP, z, mats.pewter, 16);
-    const drink = fine(add(node, shapes.circle(1, 16).rotateX(-Math.PI / 2), side < 0 ? mats.pool : mats.crimson, side * x, level, z));
-    drink.scale.setScalar(radius - 0.007);
-    if (side < 0) {
-      drink.name = node.position.x < 0 ? 'west cup' : 'east cup';
-      drink.position.y = level - 0.045;
-      drink.scale.setScalar(0.026);
-      keepApart(drink);
-    }
+    if (side > 0) fine(add(node, shapes.circle(1, 16).rotateX(-Math.PI / 2), mats.crimson, x, level, z)).scale.setScalar(radius - 0.007);
   }
   const down = [-2.35, -1.55, -0.72, 0, 0.78, 1.5, 2.4];
   down.forEach((along, k) => {
@@ -132,6 +128,19 @@ export function hallTable(node: Node, mats: CastleMats, long: number, seed: numb
     } else fruitBowl(node, mats, 0, TOP + 0.006, along);
     if (k % 3 !== 1) jug(node, 0.02, TOP + 0.006, along + 0.34, k % 2 ? mats.clay : mats.pewter, rng() * TAU, 0.95);
   });
+}
+
+/** The page wipes one setting, moves the other and fills both cups. Only
+ *  the placed table knows which side of the hall it is on. */
+export function servingPieces(node: Node, mats: CastleMats): void {
+  const west = node.position.x < 0;
+  if (west) framed(node, 0, TOP, 0).name = 'west setting';
+  else trencher(node, mats, TOP);
+  const { x, z, level } = SERVING_CUP;
+  const drink = fine(add(node, shapes.circle(1, 16).rotateX(-Math.PI / 2), mats.pool, -x, level - 0.045, z));
+  drink.name = west ? 'west cup' : 'east cup';
+  drink.scale.setScalar(0.026);
+  keepApart(drink);
 }
 
 /** One of their benches, `long` along z: a moulded plank on three ends sawn to an ogee. */

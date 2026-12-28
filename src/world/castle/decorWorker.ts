@@ -4,17 +4,20 @@ import { boundsOf, InstancedMesh, LitMaterial, Mesh, Node } from '../../engine/a
 import { standing } from '../solids';
 import { mergeChildren } from '../stillMerge';
 import { castellanDecor } from './castellanDecor';
+import { chapel } from './chapelRoom';
 import { dress, type Shell } from './dressing';
 import { guestRoom } from './guestRoom';
-import { armouryStock, kitchenDresser, stairKnight, tables } from './hallDecor';
+import { armouryStock, kitchenDresser, landingPieces, ringAt, stairKnight, tables } from './hallDecor';
 import { GREAT_HEARTH, hearth, OVEN_HEARTH } from './hearths';
 import { linenStorage, pagesRoom } from './householdRooms';
 import { onlyLargeCast } from './kit';
 import type { CastleMats } from './mats';
 import { galleries, musicians } from './musicians';
+import { archiveCases, archiveFurniture } from './records';
 import { ridersBeds, ridersWalls } from './riderDecor';
 import { furnishings } from './place';
 import { restSpec } from './rest';
+import { dressWalls } from './roomWalls';
 import { flatten } from './sceneryData';
 
 // Collapse sibling meshes before they cross the worker boundary. Never pull
@@ -47,7 +50,7 @@ export function collectDecor(send: (part: ReturnType<typeof flatten>) => void): 
     sides: { west: new Node(), east: new Node(), south: new Node(), north: new Node() },
     storey: new Node(),
   };
-  let section = 'lower', index = 0;
+  let section = 'hall', index = 0;
   furnishings.set(mats, (target, builds, solid) => {
     const order = index++;
     const node = new Node();
@@ -90,12 +93,22 @@ export function collectDecor(send: (part: ReturnType<typeof flatten>) => void): 
     return 'collected';
   });
   const yard = { group: new Node(), obstacles: [], mats, updaters: [] };
-  section = 'hall';
+  // Send the costly one-off pieces first. The page can hang repeated
+  // panels locally if it reaches the shell before the worker catches up.
+  for (const _ of landingPieces(yard, shell.sides.north)) { /* chair and canopy */ }
   for (const _ of tables(yard)) { /* static pieces only */ }
   hearth(yard, ...GREAT_HEARTH, 'plate');
+  ringAt(new Node(), yard);
   hearth(yard, ...OVEN_HEARTH, 'crocks');
   kitchenDresser(yard);
   for (const _ of armouryStock(yard, shell)) { /* static pieces only */ }
+  for (const _ of archiveCases(yard)) { /* cases and their sealed records */ }
+  for (const _ of archiveFurniture(yard)) { /* desk and table */ }
+  flush();
+  section = 'walls';
+  index = 0;
+  for (const _ of dressWalls({ ...shell, above: shell.inner }, yard.group, mats)) { /* detached wall faces */ }
+  flush();
   section = 'knights';
   index = 0;
   for (let i = 0; i < 2; i++) stairKnight(new Node(), yard);
@@ -106,7 +119,8 @@ export function collectDecor(send: (part: ReturnType<typeof flatten>) => void): 
   const floor = { above: shell.inner, sides: shell.sides };
   for (const [name, steps] of [
     ['riders', ridersWalls(yard, floor)], ['beds', ridersBeds(yard, floor)],
-    ['pages', pagesRoom(yard, floor)], ['castellan', castellanDecor(yard, floor)], ['guests', guestRoom(yard, floor)],
+    ['pages', pagesRoom(yard, floor)], ['chapel', chapel(yard, floor)],
+    ['castellan', castellanDecor(yard, floor)], ['guests', guestRoom(yard, floor)],
     ['linen', linenStorage(yard, { ...floor, ceiling: new Node() })], ['music', musicians(yard)], ['gallery', galleries(yard, floor)],
   ] as const) {
     section = name;

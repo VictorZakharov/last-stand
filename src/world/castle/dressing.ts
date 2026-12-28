@@ -263,7 +263,7 @@ export function* dress(yard: Yard, shell: Shell): Generator<void, void, undefine
   yield;
   yield* muniments(yard, shell);
   yield;
-  council(yard, shell);
+  yield* council(yard, shell);
   yield;
   yield* furnishSmall(yard, shell);
   yield;

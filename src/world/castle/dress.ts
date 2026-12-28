@@ -29,7 +29,7 @@ function sew(piece: Geometry): Geometry {
   if (!index) return piece;
   const copies = new Map<number, number>();
   const indices = index.array;
-  let joined: number[] | undefined;
+  let joined: Uint32Array | undefined;
   for (let i = 0; i < indices.length; i += 3) {
     const a = uv.getX(indices[i]), b = uv.getX(indices[i + 1]), c = uv.getX(indices[i + 2]);
     if (Math.max(a, b, c) - Math.min(a, b, c) < REPEATS / 2) continue;
@@ -37,7 +37,7 @@ function sew(piece: Geometry): Geometry {
       const old = indices[k];
       if (uv.getX(old) >= 0) continue;
       if (!copies.has(old)) copies.set(old, uv.count + copies.size);
-      (joined ??= Array.from(indices))[k] = copies.get(old)!;
+      (joined ??= new Uint32Array(indices))[k] = copies.get(old)!;
     }
   }
   if (!joined) return piece;
@@ -108,7 +108,9 @@ export class Dress {
       const face = piece.attributes.normal.getY(i);
       const shade = stuff === 'metal' ? 1.12 + 0.13 * face : stuff === 'skin' ? 1 : (0.93 + 0.07 * face) * Math.min(1, 0.77 + point.y * 0.65)
         * (folded ? folded.getX(i) : 1);
-      colours.set([colour.r * shade, colour.g * shade, colour.b * shade], i * 3);
+      colours[i * 3] = colour.r * shade;
+      colours[i * 3 + 1] = colour.g * shade;
+      colours[i * 3 + 2] = colour.b * shade;
       if (!weights) {
         bones[i * 4] = own;
         shares[i * 4] = 1;

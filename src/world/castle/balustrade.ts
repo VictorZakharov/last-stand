@@ -113,10 +113,12 @@ export function balustrade(parent: Node, mats: CastleMats, a: Vec3, b: Vec3): vo
     newel(parent, mats, at.x, at.y, at.z);
   }
   const count = Math.max(1, Math.round(flat / RAIL.gap));
+  // A straight run has one bearing. Leave the separate turns to the curved stair.
+  const turned = RAIL.turned().rotateY(Math.atan2(along.x, along.z));
   for (let k = 0; k < count; k++) {
     const share = (k + 0.5) / count;
     if (posts && Math.abs(((share * (posts + 1)) % 1) - 0.5) > 0.5 - 0.18 / (flat / (posts + 1))) continue;
     const at = a.clone().addScaledVector(along, share);
-    add(parent, RAIL.turned().rotateY(Math.atan2(along.x, along.z)), mats.marble, at.x, at.y + 0.062, at.z);
+    add(parent, turned, mats.marble, at.x, at.y + 0.062, at.z);
   }
 }
