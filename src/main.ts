@@ -1759,6 +1759,12 @@ const lobbyPace = new LobbyPace();
 let lobbyWork = false;
 let numbersAfterDraw = false;
 function buildInSpareTime(start: number): void {
+  // Reserve the whole slice for castle entry, including time normally given to the hall
+  // and damage numbers. Discard this frame's dais request and clear the queue's timings.
+  if (buildingWard() || G.arena.room === 'castleKeep') {
+    buildDaisAfterDraw(0);
+    return buildBehind(0);
+  }
   let room = lobbyPace.begin(start, perfClock.now(), RUST.backend === 'webgl2');
   // A digit strip can take several ms to paint. Give it first claim on the same
   // deadline as the row, then charge its actual cost before starting another piece.
@@ -1768,9 +1774,6 @@ function buildInSpareTime(start: number): void {
   }
   buildDaisAfterDraw(room);
   if (!lobbyWork) return;
-  // Even a high-priority approach to a battle portal is speculative once
-  // the hero is going through the arch. Resume outside the ward and keep.
-  if (buildingWard() || G.arena.room === 'castleKeep') return buildBehind(0);
   const available = lobbyPace.remaining(perfClock.now(), G.time < 10);
   buildBehind(Math.min(available, behindBudget()), queueLobbyWork);
 }
