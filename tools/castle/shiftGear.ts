@@ -49,18 +49,25 @@ function padClearance(group: Node, actor: Node, { hands }: Body) {
         pose(i, p).applyMatrix4(surface.matrixWorld);
         for (const box of boxes) {
           const gap = box.distanceToPoint(p);
-          if (gap < closest) { closest = gap; when = G.time; }
+          if (gap < closest) {
+            closest = gap;
+            when = G.time;
+          }
         }
       }
       samples++;
     },
     report(measured: string[], faults: string[]) {
-      measured.push('Bram free hand to pads ' + closest.toFixed(4) + ' at ' + when.toFixed(2) + ' over ' + samples + ' poses');
-      if (!samples || boxes.length !== 4 || closest < 0.01 || !isFinite(closest)) faults.push('Free hand over blade rest');
+      measured.push('Bram free hand to pads ' + closest.toFixed(4) + ' at ' + when.toFixed(2)
+        + ' over ' + samples + ' poses');
+      if (!samples || boxes.length !== 4 || closest < 0.01 || !isFinite(closest)) {
+        faults.push('Free hand over blade rest');
+      }
     },
   };
 }
 
+/** Follow the tools from the last stroke before supper to the first one on return. */
 export async function shiftGear(hz: number) {
   G.scene = new World();
   G.player = { pos: { x: 0, z: 13 }, obj: { position: { y: 0 } } } as unknown as typeof G.player;
@@ -143,8 +150,13 @@ export async function shiftGear(hz: number) {
       }
       tool.localToWorld(point.set(carrier ? 0.59 : 0, inside ? 0.82 : 0, 0));
       if (inHand !== held) {
-        if (held) { releases++; release = G.time; }
-        else { pickups++; pickup = G.time; }
+        if (held) {
+          releases++;
+          release = G.time;
+        } else {
+          pickups++;
+          pickup = G.time;
+        }
         jump = Math.max(jump, point.distanceTo(last));
       }
       if ((carrier || inside) && (held || inHand)) {
@@ -162,12 +174,16 @@ export async function shiftGear(hz: number) {
       last.copy(point);
       if (!arrived && Math.hypot(actor.position.x - x, actor.position.z - z) < 0.005) arrived = frame;
       if (arrived && frame === arrived + hz) holdHour(hour + 0.5);
-      if (arrived && frame > arrived + hz && data.action && held) { returned = true; break; }
+      if (arrived && frame > arrived + hz && data.action && held) {
+        returned = true;
+        break;
+      }
     }
     measured.push(id + ' called ' + called + ', supper ' + arrived + ', resumed ' + returned + ', hidden ' + hidden
       + ' ' + first + ', parked/picked ' + releases + '/' + pickups + ', grip ' + contact.toFixed(4)
       + ' at ' + when + ', switch ' + jump.toFixed(4) + ', pours ' + pours + ', body step ' + moving.toFixed(4)
-      + ', elbow ' + elbow.toFixed(4) + ' at ' + peak + ', transfers ' + release.toFixed(2) + ' / ' + pickup.toFixed(2));
+      + ', elbow ' + elbow.toFixed(4) + ' at ' + peak
+      + ', transfers ' + release.toFixed(2) + ' / ' + pickup.toFixed(2));
     if (carrier || inside) movement.report(measured, faults, hz);
     free?.report(measured, faults);
     if (!called || !arrived || !returned || hidden || moving > 1.05 / hz) faults.push(id + ' lost gear or shift');
