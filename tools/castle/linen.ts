@@ -1,7 +1,38 @@
 // The keep's linen table through repeated visits and an interruption in mid-transfer.
-import { Vec3, type Node } from '../../src/engine/api/index.ts';
+import { Vec3, type Node, type SkinnedMesh } from '../../src/engine/api/index.ts';
 import { UPPER } from '../../src/data/castleKeep';
+import { G } from '../../src/state';
 import { castleTalk } from '../../src/world/castle/talking';
+import { passage } from './porterPassage';
+
+// The page at the water shelf can be on any part of his visit as Nell crosses
+// the bridge. Include the pitcher and the hem that swings out past her boots.
+function gallery(nell: Node, page: Node, jug: Node) {
+  const crossing = passage('Nell to page', [page], nell, 2.8, 5.3);
+  crossing.northern[0].push({
+    joint: jug, local: new Vec3(0, 0, 0.1), pos: new Vec3(), radius: 0.134, name: 'pitcher',
+  });
+  const mesh = nell.getObjectByName('castle cloth') as SkinnedMesh;
+  const { position } = mesh.geometry.attributes;
+  const skirt: Vec3[] = [];
+  for (let i = 0; i < position.count && position.getY(i) < 0.55; i++) {
+    const local = new Vec3();
+    skirt.push(local);
+    crossing.southern.push({ joint: mesh, local, pos: new Vec3(), radius: 0.041, name: 'hem' });
+  }
+  if (skirt.length < 60) throw Error('Missing hem at gallery');
+  return {
+    sample() {
+      crossing.north(G.time);
+      if (nell.position.z > 6.5) return;
+      nell.updateMatrixWorld(true);
+      const pose = mesh.poser();
+      for (let i = 0; i < skirt.length; i++) pose(i, skirt[i]);
+      crossing.sample(G.time);
+    },
+    report: crossing.report,
+  };
+}
 
 /** Follow both hands through the fold and release of the linen. */
 export function followLinen(linen: Node, nell: Node, named: (name: string, parent?: Node) => Node) {
@@ -9,6 +40,7 @@ export function followLinen(linen: Node, nell: Node, named: (name: string, paren
   const incorrect = new Set<string>();
   const fingers = ['left', 'right'].map(side => named(side + ' middle fingertip', nell));
   const pin = named('linen pin');
+  const passing = gallery(nell, named('castle page', named('keep upper floor')), named('gallery pitcher'));
   const gripping = ['index', 'thumb'].map(side => named('left ' + side + ' fingertip', nell));
   let carries = 0, returns = 0, miss = 0, missedAt = '';
   let pinned = 0, unpinned = 0;
@@ -19,6 +51,7 @@ export function followLinen(linen: Node, nell: Node, named: (name: string, paren
   let folding = 0;
 
   function sample() {
+    passing.sample();
     const job = nell.userData.action, phase = nell.userData.phase;
     const angle = linen.rotation.z;
     if (job === 'fold' || job === 'pin') {
@@ -123,6 +156,7 @@ export function followLinen(linen: Node, nell: Node, named: (name: string, paren
   }
 
   function report(measured: string[], faults: string[]) {
+    passing.report(measured, faults);
     faults.push(...incorrect);
     if (folding !== -1) faults.push('Missed conversation while folding');
     if (!resumed) faults.push('Pinning failed to resume');
