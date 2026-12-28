@@ -27,20 +27,22 @@ export async function checkBayWatch(mats: CastleMats, hz: number, measured: stri
   const point = new Vec3(), last = new Vec3(), end = new Vec3();
   const down = new Vec3(0, -1, 0);
   let worst = '', gap = 0, slip = 0, bend = 0, speed = 0, highest = 0, spare = Infinity;
-  let seated = 0, open = 0, curl = Infinity, swinging = 0;
-  for (let i = 0; i <= 22 * hz; i++) {
+  let seated = 0, open = 0, curl = Infinity, swinging = 0, loose = 0, free = 0;
+  for (let i = 0; i <= 24 * hz; i++) {
     const t = 13 + i / hz;
-    const { gate } = unloading(0, startOf('chest') + t);
-    next.value.update(1 / hz, t, gate);
+    const { gate, crank } = unloading(0, startOf('chest') + t);
+    next.value.update(1 / hz, t, gate, crank);
     const check = fistOn(hand, grip, HANDLE_RADIUS / worker.scale.x);
     const distance = Math.hypot(check.off, check.along);
-    if (distance > gap) {
+    if (gate > 0 && crank < 1) loose++;
+    if (crank === 0 && distance > 0.25) free++;
+    if (crank === 1 && distance > gap) {
       gap = distance;
       worst = t.toFixed(3);
     }
     const wrist = point.copy(down).applyQuaternion(hand.vis.quaternion).angleTo(down);
     bend = Math.max(bend, wrist * 180 / Math.PI);
-    curl = Math.min(curl, check.curl);
+    if (crank === 1) curl = Math.min(curl, check.curl);
     hand.vis.getWorldQuaternion(turn);
     hand.vis.getWorldPosition(point);
     if (i > 0) {
@@ -62,6 +64,7 @@ export async function checkBayWatch(mats: CastleMats, hz: number, measured: stri
   }
   measured.push(`Receiving watch gap ${gap.toFixed(5)} m at ${worst}, wrist ${bend.toFixed(1)}°, `
     + `speed ${slip.toFixed(2)} m/s, turn ${speed.toFixed(0)}°/s, margin ${spare.toFixed(3)} m`);
+  if (loose || free < hz) faults.push('Guard failed to grip or let go of the crank');
   if (!(open >= 12.8 * hz && seated >= 5 * hz && swinging > 2.7 * hz)) faults.push('Receiving bar timing');
   if (!(gap < 0.003 && curl > 0.55 && bend < 40 && slip < 1 && speed < 400)) faults.push('Receiving crank grip');
   if (!(spare > 0 && highest < 1.12)) faults.push('Receiving watch obstructs the lane');

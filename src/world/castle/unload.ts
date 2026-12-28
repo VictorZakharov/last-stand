@@ -84,6 +84,8 @@ export function unloading(index: number, t: number) {
     action.blocked = false;
   }
   const gate = Math.min(easeIn(u, 16.85, 18.25), easeIn(u, rejected ? 41 : 32.7, rejected ? 39 : 31.3));
+  const seated = rejected ? 41 : 32.7;
+  const crank = easeIn(u, 13.8, 16.69) * easeIn(u, seated + 3.1, seated + 0.14);
   const down = rejected ? 0 : easeIn(u, 34, 47);
   const up = easeIn(u, 48, 58);
   const weighing = easeIn(phase, 23.85, 24.22);
@@ -93,5 +95,5 @@ export function unloading(index: number, t: number) {
   // The first grains fall about a tenth of a metre before the pile rises.
   const caught = split ? easeIn(u, 25.045, 28.72) : 0;
   const brokenSeal = manifest(index, 'basket').rejected;
-  return { action, u, phase, gate, surface, rejected, returning, split, damage, scale, down, up, brokenSeal, caught };
+  return { action, u, phase, gate, crank, surface, rejected, returning, split, damage, scale, down, up, brokenSeal, caught };
 }

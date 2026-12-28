@@ -88,7 +88,7 @@ function barrier(frame: Node, mats: CastleMats) {
 
 /** The barrier and its watchman. Gate runs from zero at the shoe to one upright. */
 export function* bayWatch(parent: Node, mats: CastleMats): Seating<{
-  update(dt: number, t: number, gate: number): void;
+  update(dt: number, t: number, gate: number, crank: number): void;
 }> {
   const frame = framed(parent, WEST_POST, COURT, BAY.bar);
   frame.name = 'receiving posts';
@@ -108,15 +108,15 @@ export function* bayWatch(parent: Node, mats: CastleMats): Seating<{
   const doing: Doing = { left: null, right: null, goal: null, speed: 0, look: point,
     lean: 0, turn: 0, sink: -0.004 };
   return {
-    update(dt, t, gate) {
+    update(dt, t, gate, crank) {
       const fraction = clamp(gate, 0, 1);
       arm.rotation.z = fraction * Math.PI / 2;
       // Watch the path, then look through the opening to the receiving scale.
       point.set(BAY.x, COURT + 1.49, BAY.bar + 2.6 - 3.7 * fraction);
       doing.glance = 0.085 * Math.sin(0.66 * t) * Math.max(0, Math.cos(t * 0.49));
-      doing.lean = 0.035 + 0.144 * fraction;
+      doing.lean = 0.035 * crank + 0.144 * fraction;
       body.pose(dt, t, doing, false);
-      hands.pose(handle, 1, 1, false);
+      hands.pose(crank ? handle : undefined, crank, 1, false);
     },
   };
 }

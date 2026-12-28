@@ -63,7 +63,7 @@ export function* provisioners({ group, mats, obstacles }: Pick<Built, 'group' | 
     train.update(dt, time);
     const job = unloading(index, Math.max(0, time));
     const { action: a, u, rejected } = job;
-    watch.update(dt, clock, job.gate);
+    watch.update(dt, clock, job.gate, job.crank);
     bar(job.gate);
     hoist.move(job);
     clerk.update(dt, clock, index, job);
