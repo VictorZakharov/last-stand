@@ -51,9 +51,13 @@ export class Kettle {
   private readonly offset = new Vec3();
   private swirl = 0;
   private grip = 0;
+  private readonly slant: number;
 
   constructor(group: Node, mats: CastleMats, private readonly camp?: Vec3) {
     const { ladle, scoop } = this;
+    // The outdoor cook works across the rim, with the handle running
+    // diagonally from the heel of his palm to the crook of his thumb.
+    this.slant = camp ? -0.255 : 0;
     if (camp) {
       this.elbow.set(-1, 0.18, 0.38);
       this.roots = group.getObjectByName('camp vegetables');
@@ -82,7 +86,7 @@ export class Kettle {
 
   private position(work: number, u: number, skim: boolean): void {
     const { at, ladle, scoop, axis } = this;
-    const turn = TAU * (skim ? u * 0.65 : u * 2) + 1.6;
+    const turn = TAU * u * (skim ? 0.65 : 2) + 1.6;
     if (this.camp) {
       // Stand west of the tripod. Stir on the near side of its hanging bail.
       at.copy(this.camp);
@@ -103,11 +107,12 @@ export class Kettle {
     scoop.quaternion.copy(ladle.quaternion).invert();
   }
 
-  reach(body: Body, { action, u }: Routine, doing: Doing, dt: number): void {
+  reach(body: Body, { action, u, duration }: Routine, doing: Doing, dt: number): void {
     const active = action === 'stir' || action === 'sample';
     const step = active ? Math.min(u, 1 - u) : 0;
-    const work = ease((step - 0.14) / 0.08);
-    this.swirl = damp(this.swirl, work * (action === 'stir' ? 1.12 : 0.38), work ? 3.4 : 1.8, dt);
+    const work = ease((step - 0.14) / (this.camp ? 0.185 : 0.08));
+    const speed = action === 'stir' ? (this.camp ? 0.74 : 1.12) : 0.38;
+    this.swirl = damp(this.swirl, work * speed, work ? 3.4 : 1.8, dt);
     if (this.roots && this.swirl > 0.001) this.roots.rotation.y += this.swirl * dt;
     if (action === 'season' || action === 'fan') doing.right = belt;
     if (active) doing.left = apron;
@@ -117,19 +122,22 @@ export class Kettle {
       if (this.swirl > 0.001) this.stew?.stir(0, false, dt);
       return;
     }
-    this.position(work, u, action === 'sample');
+    // At the tripod make one lazy circuit, then a shorter finishing
+    // scrape. Never hurry through two turns in the short second visit.
+    const pace = this.camp ? (action === 'sample' ? 0.67 : duration > 5 ? 0.65 : 0.38) : 1;
+    this.position(work, u * pace, action === 'sample');
     this.stew?.stir(work, action === 'sample', dt);
     this.grip = ease(step / 0.13);
     if (!active) return;
     const { wrist, axis } = this;
-    fistReach(body.hands.R, axis, this.elbow, handle / body.root.scale.x, this.offset);
+    fistReach(body.hands.R, axis, this.elbow, handle / body.root.scale.x, this.offset, this.slant);
     body.root.worldToLocal(wrist.copy(this.ladle.position).sub(this.offset));
     // Return the right hand to the belt before the other passes over the pot.
     wrist.lerp(belt, 1 - this.grip);
     wrist.x -= Math.sin(Math.PI * this.grip) * 0.088;
     doing.right = wrist;
     doing.gripped = this.grip === 1;
-    doing.lean = 0.3 + 0.12 * work;
+    doing.lean = 0.3 + (this.camp ? 0.064 : 0.12) * work;
     doing.turn *= 1 - this.grip;
     doing.look = this.at;
   }
@@ -167,7 +175,7 @@ export class Kettle {
     if (!this.grip) return;
     const hand = body.hands.R;
     this.free.copy(hand.vis.quaternion);
-    hold(hand, this.axis, handle / body.root.scale.x, this.elbow);
+    hold(hand, this.axis, handle / body.root.scale.x, this.elbow, this.slant);
     hand.vis.quaternion.slerp(this.free, 1 - this.grip);
     loosen(hand, 1 - this.grip);
   }

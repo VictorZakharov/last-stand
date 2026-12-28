@@ -6,6 +6,9 @@ import { Passage } from './sentry.ts';
 
 export const HALL_STEP: Stop = { at: [0, 11.35], facing: 0, deed: 'stand', secs: Infinity };
 const OUTSIDE: Stop = { ...HALL_STEP, at: [0, 14] };
+export const TURN_TO_POST = 1.68;
+export const TAKE_HANDLE = 1.5;
+const READY = TURN_TO_POST + TAKE_HANDLE;
 
 export class HallDoor {
   private crossing?: { walker: Passage; to: Stop; walking: boolean };
@@ -14,6 +17,7 @@ export class HallDoor {
   private readonly remaining = new Map<object, number>();
   private gallery?: object;
   open = 0;
+  attending = 0;
 
   /** The chimney and the pitcher shelf leave one body width. Finish
    * the trip to the musicians' rail and back before Nell comes through,
@@ -66,6 +70,13 @@ export class HallDoor {
     const at = this.arrived;
     if (at && Math.hypot(at.x, at.z - HALL_STEP.at[1]) >= 1.15) this.arrived = undefined;
     const move = this.crossing;
+    // The watch sees an approaching servant before they reach the arch.
+    // When the signal comes from outside, let him turn and take hold first.
+    if (move || (this.remaining.get(this.line[0]) ?? Infinity) < 2.8) {
+      const prepare = Math.min(dt, READY - this.attending);
+      this.attending += prepare;
+      dt -= prepare;
+    } else this.attending = Math.max(0, this.attending - dt);
     if (!move) return;
     if (!move.walking) {
       this.open = Math.min(1, this.open + dt / 1.5);
@@ -73,9 +84,12 @@ export class HallDoor {
         move.walking = true;
         move.walker.go(move.to);
       }
-    } else if (move.walker.arrived) {
+    } else if (move.walker.arrived || move.to === OUTSIDE && move.walker.pastSwing) {
+      // Keep the leaves reserved until shut. The worker already in the hall
+      // can keep walking as soon as their trailing foot clears the swing.
+      if (move.to !== OUTSIDE) move.walker.finished = true;
       this.open = Math.max(0, this.open - dt / 1.5);
-      if (!this.open) {
+      if (!this.open && move.walker.arrived) {
         move.walker.finished = true;
         this.crossing = undefined;
       }

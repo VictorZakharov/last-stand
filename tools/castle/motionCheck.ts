@@ -3,7 +3,7 @@ import { Mat4, Vec3, type InstancedMesh, type Mesh, type Node } from '../../src/
 import { holdCutFades } from '../../src/core/cutFade';
 import { fistAxisLocal } from '../../src/entities/models/hands';
 import {
-  ANVIL_AT, CASTLE_FOLK, CASTLE_HANDS, FOLK_THERE, INNER_WATCH, PLACES, type CastleSpeaker, type Stop,
+  ANVIL_AT, CASTLE_FOLK, CASTLE_HANDS, FOLK_THERE, INNER_WATCH, KEEP_DOOR, PLACES, type CastleSpeaker, type Stop,
 } from '../../src/data/castle';
 import { GARDEN_FOLK } from '../../src/data/castleGarden';
 import { duty, supperSpot } from '../../src/data/castleHours';
@@ -254,7 +254,8 @@ function staffPassage(room: Room, speakers: readonly { id: CastleSpeaker }[], fa
     const node = room.group.getObjectByName('castle ' + id)!;
     const { ankleL, ankleR } = node.userData.motionRig.j;
     const feet = [ankleL, ankleR];
-    return { id, node, feet, visible: node.visible, last: node.position.clone(), out: 0, back: 0 };
+    return { id, node, feet, visible: node.visible, last: node.position.clone(), out: 0, back: 0,
+      leaving: false, onward: 0, departure: 0 };
   });
   return {
     get allOut() { return workers.every(w => w.out === 1); },
@@ -285,7 +286,18 @@ function staffPassage(room: Room, speakers: readonly { id: CastleSpeaker }[], fa
           if (Math.abs(node.position.x) < FRONT.passage.half) {
             if (Math.abs(here - z) < 0.48 && hinge.rotation.y < 1.3) throw new Error('Door closed on ' + node.name);
             if (here < z && last.z >= z) person.back++;
-            if (here >= z && last.z < z) person.out++;
+            if (here >= z && last.z < z) {
+              person.out++;
+              person.leaving = true;
+            }
+            if (person.leaving && hinge.rotation.y < 1.339 && hinge.rotation.y > 0)
+              person.onward = Math.max(person.onward, here - KEEP_DOOR.stand[1]);
+            if (here < last.z && here < z && hinge.rotation.y < 1.339 && hinge.rotation.y > 0) {
+              const margin = Math.hypot(1.25 - Math.abs(last.x), z - last.z) - 1.25;
+              if (margin < 0.55) throw Error('Leaves too close behind ' + node.name);
+              person.departure += last.z - here;
+            }
+            if (!hinge.rotation.y) person.leaving = false;
           }
         }
         person.visible = node.visible;
@@ -315,7 +327,14 @@ function staffPassage(room: Room, speakers: readonly { id: CastleSpeaker }[], fa
       for (const person of workers) {
         if (person.out !== Number(morning) || person.back !== 1)
           faults.push('Missed staff passage ' + person.node.name);
+        if (morning && person.onward < 0.4)
+          faults.push(person.node.name + ' waited for closure on the landing ' + person.onward.toFixed(3));
+        if (person.departure < 0.15) faults.push(person.node.name + ' stopped before the door closed');
       }
+      if (morning) measured.push('Shortest stride past the closing doors '
+        + Math.min(...workers.map(w => w.onward)).toFixed(3) + ' m');
+      measured.push('Shortest evening stride as leaves close '
+        + Math.min(...workers.map(w => w.departure)).toFixed(3) + ' m');
       measured.push(workers.length + (morning
         ? ' workers through the doors once in each direction' : ' simultaneous arrivals admitted'));
       measured.push(`Staff stair frames ${samples}, rise ${rise.toFixed(3)} m/s, sink ${sink.toFixed(
@@ -434,7 +453,15 @@ function shifts(room: Room, inside: boolean, speakers: readonly { id: CastleSpea
     const transition = performance.now() - began;
     const crossing = landing && (hour === 18.25 || hour === 4 || hour === 11);
     if (crossing) passage(room, landing, hour, measured, staff!.observe);
-    for (let step = crossing ? 120 : 0; step < 330; step++) {
+    // Follow the entire first turn, reach and opening at the recording
+    // rate. A quarter-second tick can miss the raised toe or elbow.
+    const tender = hour === 11 && hall;
+    if (tender) for (let frame = 0; frame < 6 * 30; frame++) {
+      G.time += STEP;
+      room.update(STEP, G.time);
+      tender.sample(hour);
+    }
+    for (let step = crossing ? 120 : tender ? 24 : 0; step < 330; step++) {
       G.time += 0.25;
       room.update(0.25, G.time);
       staff?.observe(0.25);

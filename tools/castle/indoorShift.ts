@@ -7,6 +7,7 @@ import { CASTLE_BOOT } from '../../src/world/castle/limbwear';
 import type { Porters } from '../../src/world/castle/porter';
 import { bodyProbes } from './porterObstacles';
 import { clearance, larder, pantry } from './shiftRoom';
+import { stairHands } from './stairHands';
 
 /** The visible stone under an actual boot, independent of the step
  * intended by the walker. Higher stone wins in the overlap at the nose. */
@@ -32,6 +33,7 @@ export function shiftCheck(team: Porters, stops: Obstacle[], kitchen: boolean, h
   const steps = new Set<number>();
   let starts = 0, missed = 0;
   for (const leaving of [false, true]) {
+    const arms = team.crew.map(stairHands);
     const start = (kitchen === leaving ? 0 : 54);
     let count = leaving ? 2 : 0;
     for (let i = 0; i <= 54 * hz; i++) {
@@ -54,6 +56,7 @@ export function shiftCheck(team: Porters, stops: Obstacle[], kitchen: boolean, h
       }
       for (const person of visible) {
         if (!person.userData.householdStair) continue;
+        if (Math.abs(person.position.y) > 0.08) arms[team.crew.indexOf(person)].sample();
         const { j } = person.userData.motionRig as Body;
         for (const { joint, local, name: part, radius } of probes[team.crew.indexOf(person)]) {
           joint.localToWorld(point.copy(local));
@@ -93,6 +96,7 @@ export function shiftCheck(team: Porters, stops: Obstacle[], kitchen: boolean, h
       }
     }
     if (count !== (leaving ? 0 : 2)) missed++;
+    arms.forEach((a, i) => a.report(name + (leaving ? ' closing ' : ' dawn ') + i, measured, faults));
   }
   measured.push(`${name} shifts, ${starts} changes, ${steps.size} treads, ${blocked} wrong blocks, ${shadows} shadows`,
     `Sink ${penetration.toFixed(4)} m ${underground}, lift ${flying.toFixed(4)} m ${airborne}`,

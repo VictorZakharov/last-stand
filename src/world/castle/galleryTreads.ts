@@ -235,9 +235,10 @@ export class GalleryTreads {
       reachArm(thigh, knee, j.P.thighL, j.P.shinL, pos, pole, -1, 0.009);
       ankle.quaternion.copy(thigh.quaternion).multiply(knee.quaternion).invert().multiply(hips).multiply(facing);
     }
-    // After a wait the returning village stride can be half a phase out
-    // with the last step. Follow the lower sole until its partner lands.
-    if (d > length - 0.14) {
+    // At either end of the sweep the village stride can be half a phase
+    // out with the stair stride. Follow the lower sole over the level rug.
+    const atFoot = sweep && d < -0.2 && d > -0.56;
+    if (atFoot || d > length - 0.14) {
       let low = Infinity;
       for (const i of legs) {
         const ankle = i ? j.ankleR : j.ankleL;
@@ -246,8 +247,9 @@ export class GalleryTreads {
         low = Math.min(low, at.set(0, -sole, -heel).applyMatrix4(ankle.matrixWorld).y,
           at.set(0, -sole, toe).applyMatrix4(ankle.matrixWorld).y);
       }
-      const gap = low - (sweep ? UPPER.top : LANDING) - pile;
-      const overlap = ease((d - length + 0.14) / 0.18) * ease((length + 0.38 - d) / 0.18);
+      const gap = low - (sweep && !atFoot ? UPPER.top : LANDING) - pile;
+      const overlap = atFoot ? ease((d + 0.56) / 0.17) * ease((-0.2 - d) / 0.11)
+        : ease((d - length + 0.14) / 0.18) * ease((length + 0.38 - d) / 0.18);
       j.body.position.y -= clamp(gap - 0.003, 0, 0.033) * overlap / scale;
     }
   }

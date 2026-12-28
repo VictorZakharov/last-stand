@@ -5,8 +5,8 @@ import { reserved, WaterCrossing } from './freightCrossing';
 
 const water = new WaterCrossing();
 export const waterBrake = water.brake;
-export function waterLane(x: number, z: number, crossing: boolean) {
-  water.observe(x, z, crossing);
+export function waterLane(x: number, z: number, crossing: boolean, ramp = false) {
+  water.observe(x, z, crossing, ramp);
 }
 
 /** A moving disc, removed when a shutter rises or a load comes to rest. */
@@ -30,7 +30,7 @@ export function staffBlock(obstacles: Obstacle[], r: number, h: number) {
 /** Keep a full yoke at the pipes or the wash trough if its next trip would
  * cross a delivery. A pail is already nearly a metre out from the walker.
  * Reserve the approach as well as the crossing so anyone already on the way
- * can finish. The train backs along the lane before swinging past the well. */
+ * can finish. The returning team rounds the oven and passes the well again. */
 export function waterWait(hour: number, well: boolean): boolean {
   const { time, open } = supplyRound(hour);
   return open && reserved(time, well);

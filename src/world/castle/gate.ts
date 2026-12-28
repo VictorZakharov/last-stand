@@ -18,9 +18,10 @@ const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 
 /** the gate passage: its half width and its height to the arch's spring (m) */
 export const PASSAGE = { half: 1.9, spring: 2.5 };
+export const BRIDGE = { centre: 39.6, span: 13.8, width: 5.12, clear: 1.99 };
 
 /** A block `wide` and `deep` about z = 0 up to its passage's crown, the round-topped way through it. */
-function passage(wide: number, deep: number, { half, spring } = PASSAGE): Geometry {
+export function passage(wide: number, deep: number, { half, spring } = PASSAGE, rise = 0): Geometry {
   const outline = new shapes.Outline();
   outline.moveTo(-wide / 2, 0);
   outline.lineTo(-half, 0);
@@ -28,8 +29,8 @@ function passage(wide: number, deep: number, { half, spring } = PASSAGE): Geomet
   outline.absarc(0, spring, half, Math.PI, 0, true);
   outline.lineTo(half, 0);
   outline.lineTo(wide / 2, 0);
-  outline.lineTo(wide / 2, spring + half);
-  outline.lineTo(-wide / 2, spring + half);
+  outline.lineTo(wide / 2, spring + half + rise);
+  outline.lineTo(-wide / 2, spring + half + rise);
   const geometry = shapes.extrude(outline, { depth: deep, bevelEnabled: false, curveSegments: 16 }).translate(0, 0, -deep / 2);
   // (its courses level on every side: as cut, they stood on end round its flanks)
   const { uv, position, normal } = geometry.attributes;
@@ -184,7 +185,18 @@ export function gatehouse(raising: Raising): Node {
   }
   meetBox(raising, HOUSE, name, { x: [-half, half], y: [top - 0.3, floor], z: [-LONG, 0] }, { aloft: false });
   meetBox(raising, HOUSE, 'portcullis', { x: [-half, half], y: [0, top], z: [BARS - 0.12, BARS + 0.12] }, { aloft: false });
-  meetBox(raising, HOUSE, 'end of the ward', { x: [-half, half], y: [0, top], z: [-LONG - 0.3, -LONG - 0.2] }, { aloft: false });
+  // When the bars rise a visitor can follow the team as far as the far bank.
+  // Close the gap from the stone cheeks back to both gatehouse drums.
+  const outside = { x: GATE.x, z: BRIDGE.centre, turn: 0 };
+  const end = BRIDGE.span / 2;
+  for (const side of [-1, 1]) {
+    const { clear, width } = BRIDGE;
+    meetBox(raising, outside, 'bridge parapet', {
+      x: side > 0 ? [clear, width / 2] : [-width / 2, -clear],
+      y: [0, 1.1], z: [GATE.z + GATE.deep - BRIDGE.centre - 0.1, end],
+    }, { aloft: false });
+  }
+  meetBox(raising, outside, 'end of the ward', { x: [-2.6, 2.6], y: [0, top], z: [end, end + 0.12] }, { aloft: false });
   return parent;
 }
 

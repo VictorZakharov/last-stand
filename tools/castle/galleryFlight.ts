@@ -6,6 +6,7 @@ import type { Body } from '../../src/world/castle/folk';
 import { CASTLE_BOOT } from '../../src/world/castle/limbwear';
 import { FOOT, LANDING, LONG, RISE, TREAD, TURN } from '../../src/world/castle/sweepLine';
 import { galleryHands } from './galleryHands';
+import { stairHands } from './stairHands';
 
 // The underside and the lip of the welt, as drawn by limbwear.ts.
 const edge = CASTLE_BOOT.profile.flatMap(([z, w]) => [-1, 1].flatMap(side =>
@@ -94,7 +95,7 @@ export function galleryFlight(body: Node) {
   }));
   const hem = body.name === 'castle housekeeper' ? skirt(body) : undefined;
   const rides = ['up', 'down'].map(dir => ({
-    dir, treads: new Set<number>(), turns: 0, still: 0, fixed: 0,
+    dir, arms: stairHands(body), treads: new Set<number>(), turns: 0, still: 0, fixed: 0, pause: 0,
     cloth: { gap: Infinity, where: '', standing: 0, walking: 0 },
   }));
   const stone = peak(), carpet = peak(), brass = peak(), air = peak(), slip = peak();
@@ -103,7 +104,7 @@ export function galleryFlight(body: Node) {
   const supportAt = new Vec3();
   const ground = { stone: 0, carpet: 0, rod: 0 };
   let ride: typeof rides[number] | undefined;
-  let stopped = 0, caught = false, highest = '';
+  let stopped = 0, slow = 0, caught = false, highest = '';
 
   function sample(dt: number) {
     const { x, z } = body.position;
@@ -115,12 +116,16 @@ export function galleryFlight(body: Node) {
     body.getWorldPosition(at);
     const moving = !!ride;
     ride ??= rides[Number(at.y > LANDING)];
+    const rounding = moving && z < STAIR.head - 0.23 && x > -1.5 && Math.abs(at.y - LANDING) < 0.02;
+    slow = rounding && at.distanceTo(last) < 0.25 * dt ? slow + dt : 0;
+    ride.pause = Math.max(ride.pause, slow);
     const flight = at.y > 0.18 && at.y < UPPER.top - 0.18 && Math.abs(at.y - LANDING) > 0.18;
     if (z < STAIR.head - 0.2 && x < -0.2 && x > -1.5) ride.turns++;
     const held = stopped > 0.42;
     stopped = moving && flight && at.distanceTo(last) < 0.001 * dt ? stopped + dt : 0;
     const resting = stopped > 0.42;
     if (resting) ride.still += dt;
+    if (flight && !stopped) ride.arms.sample();
     if (hem) {
       hem.sample(ride.cloth);
       if (resting) ride.cloth.standing++;
@@ -190,9 +195,11 @@ export function galleryFlight(body: Node) {
   function report(measured: string[], faults: string[]) {
     const label = 'Gallery ' + body.name;
     hem?.report(measured, faults);
-    for (const { dir, treads, turns, still, fixed, cloth } of rides) {
+    for (const { dir, arms, treads, turns, still, fixed, cloth, pause } of rides) {
+      arms.report(label + ' ' + dir, measured, faults);
       measured.push(label + ' ' + dir + ' levels ' + treads.size + ', landing ' + turns + ', fixed ' + fixed
-        + ', rest ' + still.toFixed(2) + ' s');
+        + ', rest ' + still.toFixed(2) + ' s, turn below 0.25 m/s for ' + pause.toFixed(2) + ' s');
+      if (pause > 0.08) faults.push(label + ' stalled on the turn ' + dir);
       if (treads.size < STAIR.steps + SWEEP.steps + 1 || turns < 5 || fixed < 30 || still < 0.1)
         faults.push(label + ' missed tread, landing or pause ' + dir);
       if (hem) {

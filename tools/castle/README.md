@@ -24,7 +24,9 @@ npm run castle -- delivery 60hz cellar               # both lifts, shelf handoff
 npm run castle -- yardshift 60hz                     # last delivery, keep door, seven treads and dawn return
 npm run castle -- freight 60hz                       # leather, hooves, cart, rollers and the water crossing
 npm run castle -- porters attachments                # tag fasteners, seals, slings and the rolling radius alone
-npm run castle -- cartwalk --at 0 --film 52 --hour 10 --clock --hero 0,13 # follow the delivery from the shed
+npm run castle -- cartwalk --at 0 --film 52 --hour 10 --clock --hero 0,13 # from the gate to the receiving yard
+npm run castle -- visitor --at 0 --film 8.5           # hero crosses in front of the inner sentry
+npm run castle -- workshop 30hz water                 # kitchen, stable, forge, break and return
 npm run castle -- harness --hour 10.0175 --clock --at 0.45 --film 6.5 --hero 0,13 # check the strap
 npm run castle -- harnessover --hour 10.088 --clock --at 1.1 --film 7.6 --hero 0,13 # watch both fists
 npm run castle -- porters 60hz                       # both sets of grips, lid, wheels, stair, gate, feet and elbows

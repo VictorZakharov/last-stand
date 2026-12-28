@@ -18,6 +18,18 @@ function gap(t: number) {
   return closest;
 }
 
+test('a carrier stopped on the shared ramp holds the next train inside the main gate', () => {
+  const lane = new WaterCrossing(), queue = new BayQueue();
+  lane.observe(-14, 2.4, true, true);
+  const yard = (time: number) => queue.sample(time, false, false, lane.brake);
+  let at = 0;
+  for (let i = 0; i < 270; i++) at = yard(i / 30);
+  assert.equal(at, 1);
+  assert.ok(freightAt(at).z > 12);
+  lane.observe(-24.1, -9.4, false);
+  assert.ok(yard(9) > 1);
+});
+
 test('the stop lines and all unreserved road leave the entire water trip clear', () => {
   let near = Infinity, when = 0, conflict = Infinity;
   for (let i = 0; i <= 402 * 20; i++) {

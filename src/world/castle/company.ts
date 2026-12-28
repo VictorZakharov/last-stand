@@ -15,7 +15,7 @@ import { G } from '../../state';
 import type { Obstacle } from '../../types';
 import { clamp, damp, rand } from '../../util';
 import { groundHeight, onStorey, setAloft, standsAloft, upperFloor } from '../ground';
-import { lineClear } from '../navigation';
+import { visitor } from './visitor';
 import { keepApart } from '../rooms';
 import { wayTo } from '../walkPath';
 import { BOW, equip, SPEAR, struck, type Carry } from './acts';
@@ -28,6 +28,7 @@ import { waterLane, waterWait } from './freightTraffic';
 import { GalleryService } from './galleryService';
 import { GalleryTreads } from './galleryTreads';
 import { onGallery } from './stairFade';
+import { stairTurn } from './stairTurn';
 import { FOOT, LANDING as HALF_LANDING } from './sweepLine';
 import { ARCHERS_POST, postOf } from './outfit';
 import { brushReach, inspectBrush, padReach, toolReach, usingBrush } from './groom';
@@ -52,6 +53,7 @@ import { wetSteps } from './wetSteps';
 import { Treads } from './treads';
 import { FOOT_Z } from './wardQueue';
 import { YOKE } from './yoke';
+import { WaterRun } from './waterRun';
 import { yokeTraffic } from './yokeTraffic';
 
 /** What they stand in: their place's group, its materials and what a body is kept off. */
@@ -152,6 +154,9 @@ class Walker {
   private readonly prints?: ReturnType<typeof wetSteps>;
   private readonly yoke?: ReturnType<typeof yokeTraffic>;
   private readonly service?: HallService;
+  private circuit?: WaterRun;
+  private breakTime = 0;
+  private returningYoke = false;
   private detour: (Stop & { backwards?: boolean })[] = [];
   private asleep = false;
   private post?: Obstacle;
@@ -168,7 +173,7 @@ class Walker {
   private watchRate = 0;
   private unposed = 0;
 
-  constructor(readonly body: Body, readonly id: CastleSpeaker | Livery, private readonly round: readonly Stop[],
+  constructor(readonly body: Body, readonly id: CastleSpeaker | Livery, private round: readonly Stop[],
     readonly up: number, private readonly carried: Carry | null, start: number, private readonly built: Built,
     private readonly second: boolean, private readonly tools: Node[], private readonly routine: Routine, private readonly bow: boolean,
     private readonly orders?: Orders, private readonly gallery?: GalleryService, private readonly tether?: Jess) {
@@ -177,6 +182,7 @@ class Walker {
     this.above = up > 0;
     if (up && built.storey && round.length > 1) this.great = new GalleryTreads(body.gait.legs.measureFeet());
     if (id === 'carrier') {
+      this.circuit = new WaterRun(built.group, built.mats, body.root, round);
       this.prints = wetSteps(body, built.group);
       this.yoke = yokeTraffic(body.root, built.obstacles);
     }
@@ -333,6 +339,7 @@ class Walker {
       this.bread.flour.supply(meal, dt);
       this.kettle!.stew!.supply(meal);
     }
+    this.circuit?.use(dt);
     const speaks = this.id in FOLK_NOW;
     const talked = castleTalk.with === this.id;
     const { sentry } = this;
@@ -359,16 +366,18 @@ class Walker {
       }
     }
     const hawking = this.tether && (this.routine.action === 'feed' || this.tether.occupied);
-    const grooming = this.id === 'stablehand' && (usingBrush(this.routine) || this.routine.action === 'feed');
+    const grooming = this.id === 'stablehand' && (usingBrush(this.routine) || tendingHorse(this.routine));
     // Let both pails drain, then turn for the rest on the empty return leg.
+    if (this.returningYoke && !this.detour.length) this.returningYoke = false;
     const delivering = this.id === 'carrier' && this.shift === 'work' && rest!.carrying &&
-      !(this.stop === 3 && !this.walking || this.stop === 0 && this.walking);
+      !(this.stop === 3 && !this.walking && !this.circuit?.away || this.stop === 0 && this.walking);
     // The empty return still needs the full lane, but no directions.
-    if (this.id === 'carrier') this.delivering = delivering && this.stop === 2
+    if (this.id === 'carrier') this.delivering = delivering && !this.circuit?.away && this.stop === 2
       && (this.walking || this.done < this.round[2].secs / 3);
-    const handsFull = delivering || grooming || hawking || this.routine.loaded || this.sword?.occupied || this.linen?.occupied
+    const handsFull = delivering || this.returningYoke || grooming || hawking || this.routine.loaded || this.sword?.occupied || this.linen?.occupied
       || this.linen?.recovering || this.bread?.occupied || this.kettle?.occupied
       || this.keys?.occupied || this.register?.occupied || this.orders?.occupied || this.service?.occupied || this.gallery?.occupied;
+    if (next !== 'work' && this.breakTime && rest?.packed) this.breakTime = 0;
     const leaving = this.shift === 'work' && next !== 'work' && rest && !rest.packed;
     // Finish the current sheet before supper. From the shelves, follow the
     // normal way back round the stacks and stop before starting another page.
@@ -390,7 +399,11 @@ class Walker {
       this.walking = true;
       rest.closing = true;
     }
-    if (!leaving && (this.shift !== next || rest?.closing) && !talked && !this.passage && !handsFull
+    if (this.breakTime && rest?.packed && !talked) {
+      this.breakTime = next === 'work' ? Math.max(0, this.breakTime - dt) : 0;
+      if (!this.breakTime) rest.closing = false;
+    }
+    if (!leaving && (this.shift !== next || rest?.closing && !this.breakTime) && !talked && !this.passage && !handsFull
         && !this.changingFloors && !watch?.stairs.has(at)) {
       if (door && this.asleep) {
         if (Math.hypot(heroAt.x - landing.at[0], heroAt.z - landing.at[1]) < HERO.stops) return;
@@ -434,12 +447,16 @@ class Walker {
     const stop = this.passage?.target ?? this.detour[0] ?? sentry?.target ?? this.round[this.stop];
     const crossing = sentry ? watch?.usesStairs(sentry) : this.treads && !this.passage &&
       (this.shift === 'sleep' ? stop.secs === Infinity : stop === STAIR_FOOT);
+    const leavingArch = sentry ? watch?.leavingArch(sentry) : this.passage && this.shift !== 'sleep';
     if (sentry && !sentry.arrived && (at.x !== stop.at[0] || at.z !== stop.at[1])) this.walking = true;
     let wanted = 0, face = stop.facing;
     if (this.walking) {
       const dx = stop.at[0] - at.x, dz = stop.at[1] - at.z;
       const left = Math.hypot(dx, dz);
       const way = Math.atan2(dx, dz);
+      const rounding = (travelling && at.z < FOOT + 1.35 && at.x >= -5.9)
+        || (this.treads && Math.hypot(at.x, at.z - FOOT_Z) < 1.04);
+      const corner = rounding && stop === this.detour[0] && !stop.secs;
       const queued = !this.passage && (hall && this.shift === 'sleep' && stop.secs === Infinity && hall.wait(at, left, dt)
         || watch && (stop === STAIR_FOOT || this.shift === 'sleep' && stop.secs === Infinity)
           && watch.stairs.wait(at, stop === STAIR_FOOT, watch.changing, dt));
@@ -476,10 +493,14 @@ class Walker {
         // checks still need the direction of travel, even when it is behind his shoulders.
         const backing = stop === this.detour[0] && this.detour[0].backwards;
         face = backing ? stop.facing : way;
+        if (corner) {
+          const next = this.detour[1] ?? sentry?.target ?? this.round[this.stop];
+          face = stairTurn(way, left, stop.at, next.at);
+        }
         if (travelling && this.great) face = this.great.bearing(at.x, at.z, face);
         // In the narrow stacks start turning the shoulders and hips a step
         // before the corner. Leave the route past the desk unchanged.
-        if (this.register && !this.passage && !stop.secs && this.shift === 'work' && left < 0.46) {
+        if ((this.register || (this.circuit?.away || this.returningYoke) && !backing) && !this.passage && !stop.secs && this.shift === 'work' && left < 0.46) {
           const [x, z] = (this.detour[1] ?? this.round[this.stop]).at;
           const after = Math.atan2(x - stop.at[0], z - stop.at[1]);
           const lead = 1 - left / 0.46;
@@ -490,10 +511,11 @@ class Walker {
         const steps = crossing && at.z > FRONT.edge - 0.64 && at.z < FRONT_FOOT + 0.58;
         // Maintain a walking pace through intermediate corners. Slow down
         // for a turn onto the stair, without coming to a stop on the paving.
-        const approach = (this.treads || this.great) && !sentry && !stop.secs ? 0.46 : 0.12;
+        const approach = leavingArch ? 0.72 : corner || (this.treads || this.great) && !sentry && !stop.secs ? 0.46 : 0.12;
         const nearStair = travelling && at.z < FOOT + 1.1;
         const pace = backing ? 0.62 : nearStair ? 0.72 : steps && sentry ? 0.74 : PACE.walk;
-        if (turned && !waits && !blocked) wanted = Math.min(pace, approach + left * 2.2);
+        if ((turned || rounding && this.speed > 0.28) && !waits && !blocked)
+          wanted = Math.min(turned ? pace : 0.43, approach + left * 2.2);
         else if (waits) face = Math.atan2(heroAt.x - at.x, heroAt.z - at.z);
       }
       // A visitor can halt this step outright. Let FolkGait settle from the
@@ -503,9 +525,17 @@ class Walker {
       if (left > 1e-4) {
         at.x += (dx / left) * step;
         at.z += (dz / left) * step;
+        // Spend the next frame on the next stride, including short chords
+        // around the gallery. Standing still here planted both boots.
+        if (corner && step === left) {
+          if (stop === STAIR_FOOT && this.shift !== 'sleep') watch?.stairs.clear(at);
+          this.detour.shift();
+          this.done = 0;
+        }
         // Tell the door as the last step lands. Waiting another tick here and
         // another to start closing left the last arrival outside at curfew.
-        if (this.passage && step === left) this.passage.arrived = true;
+        this.passage?.advance(left - step);
+        if (sentry && stop === sentry.target) sentry.advance(left - step);
       }
       this.goal.x = left > 1e-4 ? (dx / left) * wanted : 0;
       this.goal.z = left > 1e-4 ? (dz / left) * wanted : 0;
@@ -514,23 +544,37 @@ class Walker {
       this.goal.x = this.goal.z = 0;
       if (!talked && !handling && !this.linen?.recovering && Math.abs(between(this.facing, face)) < 0.35) this.done += dt;
       const giveWay = this.id === 'carrier' && this.shift === 'work' && this.done >= stop.secs &&
-        (stop.deed === 'draw' || stop.deed === 'stand') && waterWait(hour, stop.deed === 'draw');
+        (stop.deed === 'draw' || stop.deed === 'stand' && !this.circuit?.away) && waterWait(hour, stop.deed === 'draw');
       if (this.done >= stop.secs && !talked && this.round.length > 1 && !waits && !giveWay && !closingDesk) {
         if (stop.via) for (const at of stop.via) {
           const backwards = stop.deed === 'draw' && at === stop.via[0];
           this.detour.push({ at, deed: 'stand', facing: stop.facing, secs: 0, backwards });
         }
+        if (this.circuit && this.stop === 3 && this.shift === 'work' && rest && !rest.closing) {
+          this.returningYoke = this.circuit.away;
+          this.round = this.circuit.dispatch(hour);
+          const restFor = this.circuit.trips % 3 === 0 ? 13 + 3 * (this.circuit.trips % 4) : 0;
+          const pause = Math.max(restFor, this.circuit.waitForSpace);
+          if (pause && next === 'work') {
+            // Set down the empty beam in both forks and actually rest the shoulders.
+            this.detour.push(APPROACH, RACK);
+            rest.closing = true;
+            this.returningYoke = false; // rest.closing now keeps the whole return route
+            this.breakTime = pause;
+          }
+        }
         this.stop = (this.stop + 1) % this.round.length;
         this.walking = true;
       }
     }
-    if (this.id === 'carrier') waterLane(at.x, at.z, this.walking || stop.deed === 'survey');
+    if (this.id === 'carrier') waterLane(at.x, at.z, this.walking || stop.deed === 'survey',
+      this.shift === 'work' && (!!this.circuit?.away && this.stop !== 0 || this.returningYoke || at.z > -7.5));
     // Stop the task clock. Keep the working hand in place while looking up at the visitor.
     // Linen has its own lay-down and pickup on interruption. Keep rigid tools in
     // the working pose while the speaker looks up, including a blade mid-stroke.
     const desk = this.shift === 'work' && (this.orders?.attending || (!!this.register && !!this.routine.action));
     const holding = talked && (handling || this.routine.loaded || this.sword?.occupied || desk
-      || this.keys?.occupied || hawking || grooming || (this.id === 'stablehand' && tendingHorse(this.routine)));
+      || this.keys?.occupied || hawking || grooming);
     if (talked && !holding) {
       const seenBy = G.talkEye ?? heroAt;
       face = Math.atan2(seenBy.x - at.x, seenBy.z - at.z);
@@ -562,7 +606,7 @@ class Walker {
     if (sentry && this.post) {
       this.post.x = at.x;
       this.post.z = at.z;
-      sentry.arrived = !this.walking && Math.abs(between(this.facing, stop.facing)) < 0.09;
+      if (!leavingArch) sentry.arrived = !this.walking && Math.abs(between(this.facing, stop.facing)) < 0.09;
     }
     doing.speed = this.speed;
     doing.goal = this.goal;
@@ -769,14 +813,8 @@ class Walker {
     }
     if ((this.id === 'guard' || this.id === 'gateSergeant') && !talked) {
       if (!stop) return null;
-      const dx = heroAt.x - at.x, dz = heroAt.z - at.z;
-      const forward = Math.sin(facing) * dx + Math.cos(facing) * dz;
-      // Start outside the sentry's own 30 cm collision circle. A hero behind a parapet
-      // or on a landing above the doorway should not turn the guard's head.
-      if (near > 0.35 && near < 3.2 && forward > 0.58 * near && Math.abs(G.player.obj.position.y - high) < 0.65
-        && lineClear(at.x + dx * 0.33 / near, at.z + dz * 0.33 / near, heroAt.x, heroAt.z, 0, high + FACE, false, !!this.up)) {
-        return lookAt.set(heroAt.x, G.player.obj.position.y + FACE, heroAt.z);
-      }
+      const seen = visitor(this.body.root, lookAt, !!this.up, heroAt);
+      if (seen) return seen;
       const angle = facing + watchTurn(t, this.watchOffset);
       return lookAt.set(at.x + Math.sin(angle) * 6, high + 1.56, at.z + Math.cos(angle) * 6);
     }

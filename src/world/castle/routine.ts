@@ -186,6 +186,22 @@ export class Routine {
     }
     this.gesture(action, amount, doing);
     perform(marks, this.u, action, doing);
+    if (this.id === 'cook' && !this.inside && index === 0) {
+      // Work low over the broth. The pot needs a single pass of the
+      // hand to test the steam, then a small pinch of dried leaves.
+      const arc = Math.sin(Math.PI * this.u) ** 2;
+      doing.roll = doing.turn = doing.glance = 0;
+      doing.nod = 0.055 * arc;
+      doing.lean = 0.18 + 0.086 * arc;
+      this.gaze.set(0.12, 0.82, 0.89);
+      if (action === 'inspect') {
+        doing.left = doing.right = null;
+      } else if (action === 'season' || action === 'fan') {
+        const fan = action === 'fan';
+        this.l.set(0.27 - arc * (fan ? 0.11 : 0.14), 1.06 + (fan ? 0.126 : 0.084) * arc,
+          0.19 + (fan ? 0.29 : 0.37) * arc);
+      }
+    }
     if (action === 'wave' && (this.id === 'castellan' || this.id === 'gateSergeant')) {
       // She signals with her left hand, Joss drills with his right.
       // Lift from the side only after turning square to the road.
@@ -233,28 +249,26 @@ export class Routine {
     const across = carrier ? carrier.z - z : 0, ahead = carrier ? x - carrier.x : 0;
     const near = carrier ? smooth((5 - Math.hypot(across, ahead)) / 1.25) * smooth((ahead + 0.5) / 1.1) : 0;
     const arc = Math.sin(Math.PI * this.u);
-    const lift = near * smooth((Math.min(this.u, 1 - this.u) - 0.04) / 0.33);
-    doing.lean = 0;
+    const lift = near * smooth(Math.min(this.u, 1 - this.u) / 0.42);
+    doing.lean = doing.nod = doing.turn = doing.roll = doing.glance = 0;
     doing.left = doing.right = null;
+    this.focus = true;
     this.gaze.set(WASH.z - z, WASH.top, x - WASH.x);
     if (this.action === 'scan') {
-      this.gaze.set(3.6, 1.53, 1.8);
-      doing.turn += 0.49 * arc;
-      doing.nod = 0.23 * near * arc;
+      this.gaze.set(1.6, 1.32, 2.6);
+      doing.turn = 0.17 * arc;
+      doing.nod = 0.09 * near * arc;
     } else if (this.action === 'point') {
-      doing.lean = 0.14 * arc;
+      doing.lean = 0.068 * arc;
       this.pointing = lift;
-      if (near) doing.right = this.r.set(-0.24 - 0.135 * lift, 0.95 + 0.145 * lift, 0.115 + 0.405 * lift);
-    } else if (this.action === 'wave') {
-      this.gaze.set(0.85, 1.39, 2.8);
-      this.greeting = lift;
-      if (near) doing.left = this.l.set(0.275 + 0.062 * lift, 0.993 + 0.41 * lift,
-        0.11 + 0.215 * lift + 0.08 * Math.sin(Math.PI * lift));
+      if (near) doing.right = this.r.set(-0.255 - 0.072 * lift, 0.95 + 0.112 * lift, 0.1 + 0.36 * lift);
+    } else if (this.action === 'survey') {
+      this.gaze.set(0.54, 1.11, 2.45);
     } else {
-      doing.lean = 0.245 * arc;
-      this.gaze.x += 0.54 * Math.sin(TAU * this.u);
+      doing.lean = 0.115 * arc;
+      this.gaze.x += 0.23 * arc;
     }
-    if (near && (this.action === 'scan' || this.action === 'wave')) {
+    if (near && (this.action === 'scan' || this.action === 'survey')) {
       this.gaze.x += (across - this.gaze.x) * near;
       this.gaze.z += (ahead - this.gaze.z) * near;
       this.gaze.y = 1.56;

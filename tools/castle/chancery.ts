@@ -2,10 +2,10 @@
 import { CASTLE_FOLK } from '../../src/data/castle';
 import { groundAt } from '../../src/data/castlePlan';
 import { Node, Raycaster, Vec3, World, type Mesh } from '../../src/engine/api/index.ts';
-import { fistAxisLocal, fistOn, preloadHands, type Hand } from '../../src/entities/models/hands';
+import { fistAxisLocal, preloadHands, type Hand } from '../../src/entities/models/hands';
 import { holdHour } from '../../src/game/clock';
 import { G } from '../../src/state';
-import { castellansTable, DESK, POINTER } from '../../src/world/castle/castellan';
+import { castellansTable, DESK } from '../../src/world/castle/castellan';
 import { Company } from '../../src/world/castle/company';
 import { castleMats } from '../../src/world/castle/mats';
 import { castleTalk } from '../../src/world/castle/talking';
@@ -14,7 +14,7 @@ import { setRelief } from '../../src/world/ground';
 import { transitions } from './transitions';
 import { writingGrip, writtenWords } from './quill';
 
-/** Follow the nib, pages, wax impression and pointer at the writing desk. */
+/** Follow the nib, pages, wax impression and tracing hand at the writing desk. */
 export function paperwork(room: Node) {
   const isolde = room.getObjectByName('castle castellan')!;
   const paper = room.getObjectByName('gate returns')!;
@@ -25,17 +25,16 @@ export function paperwork(room: Node) {
   const seal = room.getObjectByName('signet')!;
   const right: Hand = isolde.userData.motionRig.hands.R;
   const wax = room.getObjectByName('sealing wax')!;
-  const pointer = room.getObjectByName('map pointer')!;
+  if (room.getObjectByName('map pointer')) throw Error('Pointer left on the map');
   const left: Hand = isolde.userData.motionRig.hands.L;
   const fingertips = [right.thumb, ...right.f, left.thumb, ...left.f];
   let checked = 0, clearance = Infinity, closest = '';
-  let grasped = 0, handleGap = 0, bend = 0, curl = Infinity, tilt = 0;
+  let bend = 0, resting = 0;
   const pass = room.getObjectByName('pass road')!;
   let following = 0, hits = 0, nearest = Infinity, farthest = -Infinity, off = 0, where = '';
-  let from = Infinity, to = -Infinity, floor = Infinity, rest = 0;
-  const startAt = new Vec3(POINTER.x, DESK.top + POINTER.y, POINTER.z);
+  let from = Infinity, to = -Infinity, floor = Infinity;
   const weights = [-0.42, 0.42].flatMap(x => [-0.29, 0.29].map(z => pass.parent!.localToWorld(new Vec3(x, 0.035, z))));
-  const handle = new Vec3(), shaft = new Vec3(), delta = new Vec3();
+  const delta = new Vec3();
   const support = isolde.getObjectByName('right middle fingertip')!;
   let clear = Infinity, knuckle = 0, edgeAt = '', handleStep = 0, tipStep = 0;
   const lastTip = new Vec3(), lastHandle = new Vec3();
@@ -95,7 +94,9 @@ export function paperwork(room: Node) {
     }
     // Support the sheet through the final pinch. The last 12% is the
     // withdrawal over the edge, measured on all ten fingers in transitions.
-    if ((action === 'trace' && phase > 0.23) || (action === 'turnPage' && phase <= 0.88)) {
+    const reading = action === 'read' && phase >= 0.76;
+    if (reading) resting++;
+    if (reading || (action === 'trace' && phase > 0.23) || (action === 'turnPage' && phase <= 0.88)) {
       support.localToWorld(point.set(0, -support.userData.length, 0));
       const height = point.y - support.userData.radius * size.setFromMatrixScale(support.matrixWorld).x - ink.y + 0.05;
       const error = Math.max(Math.abs(height), point.z - (ink.z - DESK.ink[1] + 0.525));
@@ -104,46 +105,41 @@ export function paperwork(room: Node) {
         edgeAt = action + ' ' + phase.toFixed(3);
       }
     }
-    pointer.localToWorld(point.set(0, POINTER.length, 0));
-    pointer.getWorldPosition(handle);
-    if (lastTip.lengthSq()) {
-      tipStep = Math.max(tipStep, point.distanceTo(lastTip));
-      handleStep = Math.max(handleStep, handle.distanceTo(lastHandle));
-    }
-    lastTip.copy(point);
-    lastHandle.copy(handle);
     if (action === 'trace') {
-      if (phase >= 0.11 && phase <= 0.89) {
-        const grip = fistOn(left, pointer, POINTER.radius);
-        handleGap = Math.max(handleGap, Math.hypot(grip.off, grip.along));
-        curl = Math.min(curl, grip.curl);
-        tilt = Math.max(tilt, grip.across);
-        const axis = delta.copy(down).applyQuaternion(left.vis.quaternion).applyQuaternion(left.vis.parent!.quaternion);
-        bend = Math.max(bend, axis.angleTo(down) * 180 / Math.PI);
-        grasped++;
+      const index = left.f[0];
+      const end = index.j[2];
+      end.localToWorld(point.set(0, -index.len[2], 0));
+      left.vis.parent!.getWorldPosition(here);
+      if (phase > 0.03) {
+        tipStep = Math.max(tipStep, point.distanceTo(lastTip));
+        handleStep = Math.max(handleStep, here.distanceTo(lastHandle));
       }
-      shaft.subVectors(point, handle).normalize();
-      for (const center of weights) {
-        delta.subVectors(center, handle);
-        const along = Math.max(-0.071, Math.min(POINTER.length, delta.dot(shaft)));
-        clear = Math.min(clear, delta.addScaledVector(shaft, -along).length() - 0.057);
+      lastTip.copy(point);
+      lastHandle.copy(here);
+      const axis = delta.copy(down).applyQuaternion(left.vis.quaternion).applyQuaternion(left.vis.parent!.quaternion);
+      bend = Math.max(bend, axis.angleTo(down) * 180 / Math.PI);
+      for (const finger of left.f) {
+        const joint = finger.j[2];
+        joint.localToWorld(here.set(0, -finger.len[2], 0));
+        const radius = finger.r * size.setFromMatrixScale(joint.matrixWorld).x;
+        for (const weight of weights) clear = Math.min(clear, here.distanceTo(weight) - radius - 0.036);
+        floor = Math.min(floor, here.y - radius - ink.y + 0.05);
       }
-      const high = point.y - (ink.y - 0.05);
-      if (high < floor) floor = high;
-      if (phase > 0.36 && phase < 0.64) {
+      if (phase > 0.28 && phase < 0.72) {
         from = Math.min(from, point.x);
         to = Math.max(to, point.x);
-        const error = above(pass) - 0.009;
+        const pad = here.copy(point);
+        const error = above(pass) - index.r * size.setFromMatrixScale(end.matrixWorld).x;
         following++;
         nearest = Math.min(nearest, error);
         farthest = Math.max(farthest, error);
         if (Math.abs(error) < 0.004) hits++;
         if (Math.abs(error) > off) {
           off = Math.abs(error);
-          where = phase.toFixed(3);
+          where = phase.toFixed(3) + ' pad ' + [pad.x, pad.y, pad.z].map(n => n.toFixed(4)).join(',');
         }
       }
-    } else rest = Math.max(rest, pointer.position.distanceTo(startAt));
+    }
     if (action === 'turnPage' && leaf.visible) {
       leaf.localToWorld(edge.set(vertices.getX(corner), vertices.getY(corner), vertices.getZ(corner)));
       if (phase < 0.2 || phase > 0.8) {
@@ -221,18 +217,17 @@ export function paperwork(room: Node) {
     words.report(measured, faults);
     measured.push(`Inkwell clearance ${checked} samples, ${clearance.toFixed(4)} m ${closest}`);
     if (!checked || !(clearance >= -0.001)) faults.push('Fingers through parked quill');
-    measured.push(`Map grip ${grasped}, bend ${bend.toFixed(1)}, gap ${handleGap.toFixed(4)} m, curl ${
-      curl.toFixed(2)}, slant ${tilt.toFixed(2)} rad`);
-    if (grasped < 90 || !(bend < 65 && handleGap < 0.002 && curl > 0.5 && tilt < 0.45))
-      faults.push('Map pointer grip or wrist');
-    measured.push(`Pass road ${hits}/${following}, gap ${nearest.toFixed(4)} to ${farthest.toFixed(4)} at ${
-      where}, span ${(to - from).toFixed(3)}, floor ${floor.toFixed(4)}, rest ${rest.toFixed(4)}`);
-    measured.push(`Map weights clearance ${clear.toFixed(3)}, support ${knuckle.toFixed(4)} ${
-      edgeAt}, step handle ${handleStep.toFixed(3)}, tip ${tipStep.toFixed(3)}`);
-    if (clear < 0 || knuckle > 0.006 || handleStep > 0.1
-      || tipStep > 0.105) faults.push('Pointer clearance or free hand');
-    if (following < 30 || hits !== following || to - from < 0.33 || floor < 0.014
-      || rest > 0.002) faults.push('Pointer off road');
+    measured.push(`Pass road ${hits}/${following}, pad gap ${nearest.toFixed(4)} to ${farthest.toFixed(4)}`
+      + ` at ${where}, `
+      + `span ${(to - from).toFixed(3)}, floor ${floor.toFixed(4)}, wrist ${bend.toFixed(1)}°`);
+    measured.push(`Map weights clearance ${clear.toFixed(3)}, support ${knuckle.toFixed(4)} ${edgeAt}, `
+      + `rest ${resting}, step wrist ${handleStep.toFixed(3)}, tip ${tipStep.toFixed(3)}`);
+    if (clear < 0 || knuckle > 0.006 || handleStep > 0.1 || tipStep > 0.105 || resting < 24) {
+      faults.push('Map clearance or free hand');
+    }
+    if (following < 30 || hits !== following || to - from < 0.18 || floor < -0.001 || bend > 65) {
+      faults.push('Finger off road');
+    }
     measured.push(`Gate returns ${writing}/${strokes} nib gap ${vertical.toFixed(4)} m, lines ${(second
       - first).toFixed(3)} m, lift ${lift.toFixed(3)} m`);
     measured.push(`Seal on orders ${stamped}/${pressing}, above letter ${gap.toFixed(4)} m`);

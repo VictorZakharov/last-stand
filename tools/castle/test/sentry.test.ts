@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DoorWatch, Sentry, watchTurn } from '../../../src/world/castle/sentry.ts';
+import { DoorWatch, Sentry, visitorAngle, watchTurn } from '../../../src/world/castle/sentry.ts';
 
 test('the sentry holds each glance and spends most of the watch looking ahead', () => {
   for (const offset of [0, 5.61, 29, 113]) {
@@ -65,8 +65,12 @@ test('the staff and the relief take turns, finishing behind a closed door even a
     assert.equal(watch.admit(outside, morning), undefined);
     assert.equal(trip.finished, false);
     trip.arrived = true;
-    for (let i = 0; i < 30; i++) step();
-    assert.equal(trip.finished, false);
+    step();
+    assert.ok(watch.open > 0 && watch.open < 1);
+    assert.equal(trip.finished, morning);
+    assert.equal(watch.admit(outside, morning), undefined);
+    for (let i = 1; i < 30; i++) step();
+    assert.equal(trip.finished, morning);
     for (let i = 0; i < 5; i++) step();
     assert.equal(watch.open, 0);
     assert.equal(trip.finished, true);
@@ -111,9 +115,13 @@ test('the night watch waits for a clear threshold and an actual replacement', ()
   watch.update(1, true, false, true);
   assert.equal(watch.open, 1);
   assert.equal(gate.target.at[1], 0.94);
+  assert.ok(watch.leavingArch(gate));
   watch.update(12, true, false, true);
   assert.equal(watch.open, 1);
   gate.arrived = true;
+  watch.update(0.01, true, false, true);
+  assert.ok(!gate.arrived && watch.open > 0 && gate.target === at);
+  assert.ok(!watch.leavingArch(gate));
   watch.update(2, true, false, true);
   assert.equal(watch.open, 0);
   assert.equal(gate.target, at);
@@ -122,6 +130,25 @@ test('the night watch waits for a clear threshold and an actual replacement', ()
   gate.arrived = true;
   watch.update(1, true, false, true);
   assert.ok(!watch.usesStairs(gate));
+});
+
+test('doors follow a departing worker, keeping a reservation through a halted last stride', () => {
+  const { watch, west } = landing();
+  const run = (dt: number) => watch.update(dt, true, true, true);
+  run(0);
+  const trip = watch.admit(west.target, false)!;
+  run(1);
+  trip.advance(0.7);
+  run(5);
+  assert.equal(watch.open, 1);
+  trip.advance(0.6);
+  run(0.5);
+  assert.ok(watch.open < 1 && !trip.finished);
+  run(5);
+  assert.ok(!trip.finished && !watch.admit(west.target, true));
+  trip.advance(0);
+  run(0.1);
+  assert.ok(trip.finished && watch.admit(west.target, true));
 });
 
 test('at curfew the gate guard walks up after the landing clears and only disappears behind both leaves', () => {
@@ -152,4 +179,20 @@ test('at curfew the gate guard walks up after the landing clears and only disapp
   assert.ok(!gate.awake && watch.open === 0);
   watch.update(1, false, true, true);
   assert.ok(watch.admit(at, false));
+});
+
+test('the watch follows a visitor across the post without looking behind or between floors', () => {
+  const rad = Math.PI / 180;
+  for (const facing of [0, -3, 2.8, 5.1]) {
+    const look = (angle: number, d = 4, y = 0) =>
+      visitorAngle(d * Math.sin(facing + angle * rad), d * Math.cos(facing + angle * rad), y, facing);
+    for (const angle of [-87, -50, -21, 0, 12, 50, 88]) {
+      const target = facing + Math.max(-50, Math.min(50, angle)) * rad;
+      assert.ok(Math.abs(look(angle)! - target) < 1e-8);
+    }
+    assert.equal(look(95), null);
+    assert.equal(look(-156), null);
+    assert.equal(look(25, 5.1), null);
+    assert.equal(look(20, 3, 3.2), null);
+  }
 });

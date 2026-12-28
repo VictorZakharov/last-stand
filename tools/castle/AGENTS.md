@@ -26,10 +26,9 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
 - `chancery.ts` casts down into the actual book, loose orders and wax. Height alone passed with the
   seal nowhere over the letter. Interrupt both tools before they settle. Check the whole ward too, so
   the next pickup after a walk is measured. Use `orders` for the reach and `ink` for the near details.
-  `passroad` sees over the chart. Test the tip against the ink and the shaft against all four weights,
-  including both ends of the lift. Keep the other hand on the edge through the turn of the duty sheet.
-  Check the grip as well as the tip. A square grip followed the road with a 73° wrist bend. The
-  pointer runs diagonally across the palm. Both hands must clear the quill in its stand.
+  `passroad` sees over the chart. Cast from the index pad to the road itself, measure its travel and
+  check all four weights against the fingers. Check the right hand resting on the table as she
+  reads, traces and turns the duty sheet, then every fingertip as she lifts to take the seal.
 - `delivery.ts` follows the load in the actual bed, out onto the scale and back for a refused basket.
   Check the scale's two sliding grips together. The old far stop took the hand 13 cm off the receipt slide.
   `loadrun` follows the parcel. Use `--clock --hour 10` to get both a split sack and refused oil.
@@ -75,6 +74,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   Use the furthest point of the hooked bill to check the peck. Cast down onto the skinned palm
   while Wren offers the morsel, including a conversation interrupting her reach.
   The `whistle` view and test follow the thumb and index pads to the lip twice with a break in between.
+  `birdCalls.ts` renders both whistles, the climbing cry and the recorded and offline wings through
+  the effects mixer. Check their order as well. A conversation can last longer than both circuits.
   Hold the conversation through the whole flight. A shorter talk hid a second launch on the same
   whistle because the bird had yet to land. After resuming, wait for the next recall before testing supper.
   Also ring supper during the first note. The cuff stays on after the bird leaves. Track the top

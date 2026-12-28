@@ -9,7 +9,6 @@ type Spot = readonly [number, number];
 type Post = Pick<PorterMark, 'x' | 'z' | 'yaw'>;
 export interface Walk extends PorterMark {
   stair?: number;
-  pivot?: number;
   shown: boolean;
 }
 
@@ -18,15 +17,33 @@ export const arch = archOf('southwest');
 export const going = (TAU - 0.84) / 22;
 export const radius = 1.455;
 export const rise = 0.19;
-const landing = Math.hypot(TURRETS.x + arch.x, TURRETS.z - arch.z) - radius;
+const first = -2.5, approach = 0.55;
+const landing = Math.hypot(TURRETS.x + arch.x, TURRETS.z - arch.z) - radius - approach;
 const edge = (sign: number) => 0.42 - (sign > 0 ? 0.04 : 0);
 const ease = (t: number) => smooth(clamp(t, 0, 1));
 const turn = (a: number, b: number, u: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * ease(u);
 const mix = (a: Spot, b: Spot, u: number): Spot => [a[0] + u * (b[0] - a[0]), a[1] + u * (b[1] - a[1])];
 const distance = (a: Spot, b: Spot) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-/** Each boot has a separate arc. Step 1 is the centre of the first stone. */
+/** Follow a tangent curve from the arch onto the spiral. Offset both
+ * boots normal to it so the inside boot travels the shorter arc. */
 export function onStone(sign: number, step: number, r = radius) {
+  if (step < 0) {
+    const u = clamp(1 - step / first, 0, 1), v = 1 - u;
+    const a = edge(sign) - going / 2;
+    const reach = -first * radius * going / 3;
+    const x3 = radius * Math.sin(a), z3 = radius * Math.cos(a);
+    const x2 = x3 - reach * Math.cos(a), z2 = z3 + reach * Math.sin(a);
+    const z0 = radius + approach, z1 = z0 - reach;
+    const x = sign * u * u * (3 * v * x2 + u * x3);
+    const z = v ** 3 * z0 + 3 * v * u * (v * z1 + u * z2) + u ** 3 * z3;
+    const dx = sign * (2 * v * u * x2 + u * u * (x3 - x2));
+    const dz = -v * v * reach + 2 * v * u * (z2 - z1) + u * u * (z3 - z2);
+    const yaw = arch.turn + Math.atan2(dx, dz);
+    const out = sign * (r - radius), s = Math.sin(arch.turn), c = Math.cos(arch.turn);
+    return { x: -TURRETS.x + x * c + z * s - out * Math.cos(yaw),
+      z: TURRETS.z - x * s + z * c + out * Math.sin(yaw), yaw };
+  }
   const a = arch.turn + sign * (edge(sign) + going * (step - 0.5));
   return { x: -TURRETS.x + r * Math.sin(a), z: TURRETS.z + r * Math.cos(a), yaw: a + sign * Math.PI / 2 };
 }
@@ -81,12 +98,12 @@ function route(way: Spot[]) {
 export function indoorRoute(room: Station, posts: readonly Post[]) {
   const sign = room === 'cellar' ? 1 : -1;
   const routes = posts.map((p, i) => route(path(room, p, i === 1)));
-  const first = 0.5 - edge(sign) / going;
   const start = room === 'cellar' ? 0 : 54;
-  const speed = 1.06, ramp = 0.55, pivot = 1.45, swivel = 1.35, settle = 0.32;
-  const climb = (9.5 - first) * 0.58;
-  const duration = (length: number) => length / speed + ramp;
-  const span = duration(routes[0].length) + pivot + settle + swivel + climb + 3.4;
+  const speed = 1.06, ramp = 0.55, pivot = 1.45, stride = 0.58;
+  const around = radius * going / stride;
+  const climb = (9.5 - first) * stride;
+  const duration = (length: number) => length / speed + ramp * (1 - around / speed / 2);
+  const span = duration(routes[0].length) + pivot + climb + 3.4;
   return {
     start, span, close: room === 'cellar' ? 54 : 0,
     at(i: number, seconds: number, leaving: boolean): Walk {
@@ -95,17 +112,15 @@ export function indoorRoute(room: Station, posts: readonly Post[]) {
       const stairs = t - pivot - duration(length);
       const reverse = leaving ? 0 : Math.PI;
       if (stairs >= 0) {
-        const phase = (stairs - settle) / swivel;
-        const stair = first + Math.max(0, stairs - settle - swivel) / 0.58;
+        const stair = first + stairs / stride;
         const point = onStone(sign, stair);
-        const yaw = turn(arch.turn + Math.PI, point.yaw, phase) + reverse;
-        return { x: point.x, z: point.z, yaw, floor: Math.max(stair, 0) * sign * rise,
-          shown: stairs < settle + swivel + climb, stair: phase >= 1 ? stair : undefined,
-          pivot: phase < 1 ? phase : undefined };
+        return { x: point.x, z: point.z, yaw: point.yaw + reverse, floor: Math.max(stair, 0) * sign * rise,
+          shown: stairs < climb, stair };
       }
-      const u = Math.min(Math.max(0, t - pivot), -stairs);
-      const d = speed * (u < ramp ? u * u / (2 * ramp) : u - ramp / 2);
-      const s = -stairs < t - pivot ? length - d : d;
+      // Slow to the first step's pace without ever stopping in the arch.
+      const u = Math.max(0, t - pivot);
+      const s = u < ramp ? speed * u * u / (2 * ramp) : -stairs < ramp
+        ? length + stairs * (around - (speed - around) * stairs / (2 * ramp)) : speed * (u - ramp / 2);
       const [x, z] = at(s), a = at(s - 0.22), b = at(s + 0.22);
       const yaw = Math.atan2(b[0] - a[0], b[1] - a[1]) + reverse;
       return { x, z, yaw: turn(post.yaw, yaw, t / pivot), floor: 0, shown: true };

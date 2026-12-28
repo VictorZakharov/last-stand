@@ -22,9 +22,11 @@ import { closing } from './closing';
 import { drill } from './drill';
 import { kitchen, ladleJoint } from './kitchen';
 import { manuscript } from './manuscript';
+import { waterCircuit } from './waterCircuit';
 import { waterRound } from './pails';
 import { sampleRate } from './sampling';
 import { shiftGear } from './shiftGear';
+import { stairHands } from './stairHands';
 import { transitions } from './transitions';
 
 const workers = ['carrier', 'cook', 'gardener', 'gateSergeant', 'smith'];
@@ -231,13 +233,13 @@ function reception(cook: Node, carrier?: Node) {
   const water: Node[] = [];
   carrier?.traverse(n => { if (n.name === 'bucket water') water.push(n); });
   const at = new Vec3(), aim = new Vec3(), to = new Vec3();
-  let wave = 0, directed = 0, absent = 0, alone = 0, glance = 0;
+  let wave = 0, survey = 0, directed = 0, absent = 0, alone = 0, glance = 0;
   let miss = 0, eye = 180;
   let where = '';
   return {
     sample() {
       const { phase, action } = cook.userData;
-      if (action !== 'point' && action !== 'wave' && action !== 'scan') return;
+      if (action !== 'point' && action !== 'wave' && action !== 'scan' && action !== 'survey') return;
       const distance = carrier ? carrier.position.distanceTo(cook.position) : Infinity;
       const forward = cook.worldToLocal(j.handR.getWorldPosition(at)).z;
       const height = j.handL.getWorldPosition(aim).y - cook.position.y;
@@ -252,7 +254,8 @@ function reception(cook: Node, carrier?: Node) {
         eye = Math.min(eye, aim.angleTo(to) * 180 / Math.PI);
         glance++;
       }
-      if (action === 'wave' && height > 1.25) wave++;
+      if (action === 'wave' || height > 1.15) wave++;
+      if (action === 'survey') survey++;
       if (action === 'point' && phase > 0.42 && phase < 0.58 && forward > 0.41) {
         index.j[0].getWorldPosition(at);
         index.j[2].localToWorld(aim.set(0, -index.len[2], 0)).sub(at);
@@ -266,10 +269,12 @@ function reception(cook: Node, carrier?: Node) {
       }
     },
     report(measured: string[], faults: string[]) {
-      measured.push(`Wash signals point ${directed}, error ${miss.toFixed(1)}°, palm ${wave}, alone ${alone}/${absent}`
+      measured.push(`Wash signals point ${directed}, error ${miss.toFixed(1)}°, palm ${wave}, survey ${survey}`
+        + `, alone ${alone}/${absent}`
         + (carrier ? `, glance ${glance} nearest ${eye.toFixed(1)}° at ${where}` : ''));
       if (alone || !absent) faults.push('Cook signalling an empty lane');
-      if (carrier && (!directed || !(miss < 15) || wave < 4 || !glance || !(eye < 27)))
+      if (wave || !survey) faults.push('Cook waving at the trough');
+      if (carrier && (!directed || !(miss < 15) || !glance || !(eye < 27)))
         faults.push('Missed water delivery signal');
     },
   };
@@ -283,6 +288,8 @@ function campPot(cook: Node, ladle: Node) {
   const { x, z } = PLACES.cauldron;
   const soup = groundAt(x, z) + 0.77;
   const at = new Vec3(), grip = new Vec3(), rest = new Vec3(), last = new Vec3();
+  const down = new Vec3(0, -1, 0);
+  let bend = 0;
   let held = 0, parked = 0, broken = 0, gap = 0, step = 0, travel = 0, rise = 0;
   return {
     sample() {
@@ -300,6 +307,8 @@ function campPot(cook: Node, ladle: Node) {
         else if (at.y > soup) broken++;
         travel = Math.max(travel, grip.distanceTo(rest));
         const hand = hands.R;
+        const axis = at.copy(down).applyQuaternion(hand.vis.quaternion).applyQuaternion(hand.vis.parent!.quaternion);
+        bend = Math.max(bend, axis.angleTo(down) * 180 / Math.PI);
         hand.vis.localToWorld(fistAxisLocal(hand, 0.013 / cook.scale.x, at));
         gap = Math.max(gap, at.distanceTo(grip));
         held++;
@@ -311,8 +320,8 @@ function campPot(cook: Node, ladle: Node) {
     report(measured: string[], faults: string[]) {
       joint.report(measured, faults);
       measured.push(`Camp ladle held ${held}, parked ${parked}, gap ${gap.toFixed(4)}, travel ${travel.toFixed(
-        3)}, rise ${rise.toFixed(3)}, step ${step.toFixed(3)}, faults ${broken}`);
-      if (broken || held < 60 || parked < 100 || gap > 0.008 || travel < 0.09 || rise < 0.032
+        3)}, rise ${rise.toFixed(3)}, step ${step.toFixed(3)}, wrist ${bend.toFixed(1)}°, faults ${broken}`);
+      if (broken || held < 60 || parked < 100 || gap > 0.008 || travel < 0.09 || rise < 0.032 || bend > 60
         || step > 0.065) faults.push('Camp ladle');
     },
   };
@@ -497,8 +506,9 @@ export async function workshop(names: string[]) {
   const writing = names.length === 1 && names[0] === 'ledger';
   const leaving = names.length === 1 && names[0] === 'closing';
   const repeat = names.length === 1 && names[0] === 'redraw';
-  const roles = repeat ? ['watch', 'carrier'] : baking || writing ? [] : leaving ? ['gardener', 'smith']
-    : halt ? ['watch'] : duty ? ['gateSergeant']
+  const supply = names.length === 1 && names[0] === 'water';
+  const roles = supply ? ['carrier'] : repeat ? ['watch', 'carrier'] : baking || writing ? []
+    : leaving ? ['gardener', 'smith'] : halt ? ['watch'] : duty ? ['gateSergeant']
     : names.length ? names : workers;
   const watch = roles.includes('watch');
   for (const id of roles) if (!workers.includes(id) && id !== 'watch') throw Error('Unknown ward worker ' + id);
@@ -523,6 +533,7 @@ export async function workshop(names: string[]) {
     (person === INNER_WATCH || person.round[0].at[1] === FRONT.edge - 0.75));
   const folk = [...CASTLE_FOLK, ...GARDEN_FOLK].filter(person => roles.includes(person.id));
   for (const wait of company.seating(hands, folk)) await wait;
+  if (supply) return waterCircuit(company, group.getObjectByName('castle carrier')!, hz);
   if (repeat) return redraws(company, group, hz);
   if (leaving) return closing(group, company, hz);
   const measured: string[] = [], faults: string[] = [];
@@ -535,6 +546,7 @@ export async function workshop(names: string[]) {
   const guards = group.children.filter(n => n.name === 'castle guard');
   if (watch && guards.length !== 3) throw Error('Expected the yard sentries');
   const routes = guards.map(n => ({ node: n, movement: transitions(n), start: n.position.clone(),
+    free: stairHands(n), climbed: false,
     spear: n.getObjectByName('spear shaft')!, planted: [false, false] }));
   const stone = new Vec3();
   let contacts = 0, clearance = Infinity, buttAt = '', welt = Infinity, lowAt = '', above = 0;
@@ -562,6 +574,11 @@ export async function workshop(names: string[]) {
       guard.movement.sample(G.time);
       const { j, gait } = guard.node.userData.motionRig as Body;
       const { position } = guard.node;
+      if (guard.node.visible && position.z > FRONT.edge && position.z < FRONT_FOOT &&
+          Math.abs(position.x) < FRONT.half) {
+        guard.free.sample();
+        guard.climbed = true;
+      }
       if (Math.abs(position.x) < FRONT.half && position.z > FRONT.edge - 0.55 && position.z < FRONT_FOOT + 0.62) {
         // A boot at an angle can have one corner in the next riser even when its centre clears.
         contacts++;
@@ -642,6 +659,9 @@ export async function workshop(names: string[]) {
   receiving?.report(measured, faults);
   water?.report(measured, faults);
   if (watch) {
+    const crossing = routes.filter(g => g.climbed);
+    if (crossing.length !== 2) faults.push('Missed one of the two stair crossings');
+    for (const g of crossing) g.free.report('Guard ' + g.node.userData.post, measured, faults, true);
     measured.push('Tread contact ' + contacts + ', spear ' + clearance.toFixed(4) + ' at ' + buttAt
       + ', welt ' + welt.toFixed(4) + ' at ' + lowAt + ', air ' + above.toFixed(4));
     if (!contacts || clearance < -0.002 || welt < -0.006 || above > 0.015) faults.push('Missed stair surface');

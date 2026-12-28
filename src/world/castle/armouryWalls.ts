@@ -129,4 +129,3 @@ export function bowRack(node: Node, mats: CastleMats, count: number, y: number):
     fine(bent(quiver, [V(0, 0.5, -0.07), V(side * -0.1, 0.72, -0.06), V(0, 0.92, -0.07)], 0.008, mats.leather, 8, 4));
   }
 }
-

@@ -15,7 +15,7 @@ const PRESS = { half: 0.38, desk: 0.9, ridge: 1.1, shelves: [0.12, 0.5], space: 
 
 /** `wide` about x, a desk to +z and one to -z. What's kept on a shelf is laid by `fills`: on which side (its turn), from
  *  where to where along it, its top and the room over it. */
-export function readingPress(node: Node, mats: CastleMats, wide: number, 
+export function readingPress(node: Node, mats: CastleMats, wide: number,
   fills: (turn: number, from: number, to: number, y: number, space: number) => void): void {
   const { half, desk, ridge, shelves, space } = PRESS;
   const outline = newOutline();

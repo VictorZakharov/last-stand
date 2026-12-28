@@ -71,10 +71,10 @@ const cook: Schedule = [
     ['Cool the broth', 'fan', 0.26, ['left', 'downL', 'reachL', 'pullL', 'bow']],
     ['Crumble dried herbs', 'season', 0.24, ['cockL', 'highL', 'close', 'press', 'downR', 'reachL']],
     ['Scrape the kettle edge', 'stir', 1.38, ['downR', 'followR', 'reachR', 'followL', 'tuck']],
-    ['Check the steam', 'shade', 0.16, ['peer', 'rise', 'cockL', 'highL', 'right']]],
+    ['Check the steam', 'inspect', 0.16, ['peer', 'still']]],
   [['Check the water run', 'scan', -0.05, ['peer', 'left', 'nod']],
     ['Check the wash trough', 'point', -0.32, ['right', 'downR', 'nod']],
-    ['Watch the pails', 'wave', 0.34, ['rise', 'left', 'nod']],
+    ['Watch the pails', 'survey', 0.12, ['still', 'still']],
     ['Judge the water level', 'inspect', 0.36, ['downR', 'downL', 'nod']]],
 ];
 

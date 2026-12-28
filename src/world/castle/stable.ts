@@ -243,7 +243,7 @@ function stoneTrough(node: Node, mats: CastleMats): void {
     board(node, wide - rim * 1.6, high, rim, 0, 0.12, side * (long - rim) / 2, mats.trim, { ease: 0.026, texel: TEXEL });
   }
   board(node, wide - rim, 0.12, long - rim, 0, 0.124, 0, mats.trim, { ease: 0, texel: TEXEL });
-  add(node, shapes.plane(wide - rim * 1.7, long - rim * 1.7).rotateX(-Math.PI / 2), mats.pool, 0, 0.5, 0);
+  // The live water surface is part of the carrier’s round.
   // (a spout's stone at its end, a bucket on the ground by it)
   bent(node, [V(0, 0.72, -long / 2 - 0.16), V(0, 0.8, -long / 2 - 0.06), V(0, 0.77, -long / 2 + 0.08), V(0, 0.7, -long / 2 + 0.11)], 0.024, mats.iron, 9, 8);
   board(node, 0.34, 0.86, 0.22, 0, 0, -long / 2 - 0.17, mats.trim, { ease: 0.03 });

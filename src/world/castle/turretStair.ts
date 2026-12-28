@@ -77,6 +77,9 @@ export function turretArch({ corner, way }: TurretDoor, floor: number, high: num
   }
   // (dark past the last step)
   if (way === 'down') put(turret, shapes.circle(room + 0.05, 28).rotateX(-Math.PI / 2), mats.dark, 0, foot + 0.02, 0);
-  const lit = framed(turret, 0, 0, 0, Math.PI);
-  sconce(framed(lit, 0, 0, -room + 0.01), mats, 0, way === 'up' ? 2.35 : 1.5);
+  // The wall is open here. Saddle the bracket on the newel, facing the
+  // arch, clear of anyone coming down the stair or crossing its landing.
+  const lamp = framed(turret, 0, way === 'up' ? 2.35 : 1.5, newel + 0.012);
+  board(lamp, 0.125, 0.214, 0.038, 0, -0.107, -0.019, mats.iron);
+  sconce(lamp, mats, 0, 0);
 }

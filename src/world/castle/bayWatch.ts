@@ -1,5 +1,6 @@
 // The watch raises the receiving bar by the short crank on its axle.
 // The pin passes through the fist at both stops and all the way between.
+import { visitor } from './visitor';
 import { COURT } from '../../data/castlePlan';
 import { type Node, Vec3 } from '../../engine/api/index.ts';
 import type { Obstacle } from '../../types';
@@ -113,7 +114,8 @@ export function* bayWatch(parent: Node, mats: CastleMats): Seating<{
       arm.rotation.z = fraction * Math.PI / 2;
       // Watch the path, then look through the opening to the receiving scale.
       point.set(BAY.x, COURT + 1.49, BAY.bar + 2.6 - 3.7 * fraction);
-      doing.glance = 0.085 * Math.sin(0.66 * t) * Math.max(0, Math.cos(t * 0.49));
+      const watching = !crank && !fraction && visitor(body.root, point);
+      doing.glance = watching ? 0 : 0.085 * Math.sin(0.66 * t) * Math.max(0, Math.cos(t * 0.49));
       doing.lean = 0.035 * crank + 0.144 * fraction;
       body.pose(dt, t, doing, false);
       hands.pose(crank ? handle : undefined, crank, 1, false);

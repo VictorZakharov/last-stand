@@ -5,23 +5,37 @@ Paths here are relative to `src/world/castle/`. Measurements and camera names ar
 ## Follow a shipment
 
 Use the host hour and advance it with `--clock` for deliveries. The room's elapsed time alone drives
-the household routines. The first cart leaves at 06:00, then every half hour through 17:30. At 10:00
+the household routines. The first cart reaches the ward at 06:00, then every half hour through 17:30. At 10:00
 both the split sack and the broken seal are present. At 10:30 all four loads arrive intact. The studio
 can start close to a late event by adding elapsed seconds divided by 3600 to `--hour`. Keep the hero
 clear with `--hero 0,13` unless checking the blocked lane.
 
 | Event | Seconds into the round | Studio view |
 | --- | --- | --- |
-| Arrival from the lower ward | 0–51 | `cartwalk` |
+| Road from behind the ridge, over the bridge | −54 to −21 | `cartwalk` |
+| The watch inspects the load and signals the winch | −21 to −10 | `4.52,2.05,34.52,7.29,1.22,31.32,51` |
+| Arrival through the main gate and up the ramp | −10 to 51 | `cartwalk` |
+| The merchant passes the waybill to the clerk | 52–62 | `-23.63,2.7,-28.34,-21.8,2.45,-27.68,47` |
 | Two bearers take the chest and set it on the scale | 51–84 | `loadrun` |
 | The watch lifts and lowers the bar | 70–94 | `gatebar` |
 | First cellar receipt | 100–120 | `--cellars binrun` |
 | The second porter slides a catch pan under the frayed seam | 139–149 | `catchtray`, `weighpan` |
 | The oil is checked and a rejected basket goes back | 237–300 | `loadrun` |
-| The driver backs the team out, turns and goes home | 330–402 | `cartwalk` |
+| The clerk returns the receipt | 305–315 | Same view as the waybill |
+| The team turns past the tub and heads back over the bridge | 330–425 | `cartwalk` |
 | First kitchen lift and transfer to the pantry | 466–485 | `--keep kitchenrun` |
 
 ## Where the load is
+
+- `caravanRound` shows the approaching train before the bell while `supplyRound` keeps
+  the previous delivery's accounts. A delayed shipment keeps its own timetable.
+- `gate.ts` builds the slot and sill separately from the moving gate. `land.ts` uses the same
+  vault as the gate passage for the stone bridge. Keep the road level across both abutments.
+  The raised gate waits for a visitor on the bridge to return before lowering its spikes.
+- `waterRun.ts` puts live water inside the three sets of static boards. `workshop 30hz water`
+  follows a full round and reads the last ring of each jet against its own moving surface.
+  Count the last partial frame of flow. The empty return still reserves the ramp, including
+  when a visitor holds up the carrier at the foot. The beam rests on its forks between rounds.
 
 - `bayQueue.ts` owns the delay at the bar. Only the yard samples occupancy. Read `supplyRound` from
   the water crossing without advancing it. Pass `'indoors'` during kitchen and cellar visits,

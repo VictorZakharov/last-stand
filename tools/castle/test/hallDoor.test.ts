@@ -1,6 +1,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HallDoor, HALL_STEP } from '../../../src/world/castle/hallDoor.ts';
+import { HallDoor, HALL_STEP, TAKE_HANDLE, TURN_TO_POST } from '../../../src/world/castle/hallDoor.ts';
+
+const ready = TURN_TO_POST + TAKE_HANDLE;
+
+test('the watch can turn in anticipation, then resume his post if the worker leaves', () => {
+  const door = new HallDoor(), worker = {};
+  door.wait(worker, 5);
+  door.update(10);
+  assert.equal(door.attending, 0);
+  door.wait(worker, 2);
+  door.update(TURN_TO_POST);
+  assert.equal(door.attending, TURN_TO_POST);
+  door.cancel(worker);
+  door.update(TURN_TO_POST);
+  assert.equal(door.attending, 0);
+  assert.equal(door.open, 0);
+});
 
 for (const morning of [true, false]) {
   test('hall door waits for a delayed ' + (morning ? 'arrival' : 'departure'), () => {
@@ -8,6 +24,9 @@ for (const morning of [true, false]) {
     const walk = door.admit(HALL_STEP, morning)!;
     assert.equal(walk.target.at[1], morning ? 14 : HALL_STEP.at[1]);
     assert.equal(door.open, 0);
+    door.update(ready);
+    assert.equal(door.open, 0);
+    assert.equal(door.attending, ready);
     door.update(1.49);
     assert.ok(door.open > 0 && door.open < 1 && walk.arrived);
     door.update(0.02);
@@ -19,11 +38,15 @@ for (const morning of [true, false]) {
     assert.equal(door.admit(HALL_STEP, !morning), undefined);
     walk.arrived = true;
     door.update(1);
-    assert.ok(!walk.finished && door.open > 0);
+    assert.equal(walk.finished, morning);
+    assert.ok(door.open > 0);
+    assert.equal(door.attending, ready);
     assert.equal(door.admit(HALL_STEP, morning), undefined);
     door.update(0.51);
     assert.equal(door.open, 0);
     assert.ok(walk.finished);
+    door.update(ready);
+    assert.equal(door.attending, 0);
     assert.ok(door.admit(HALL_STEP, !morning));
   });
 }
@@ -37,6 +60,23 @@ test('a visitor blocking the first arrival keeps the next worker outside', () =>
   at.z = 10;
   door.update(0.1);
   assert.ok(door.admit(HALL_STEP, true));
+});
+
+test('evening closure overlaps the last stride, with the passage reserved for a stopped walker', () => {
+  const door = new HallDoor();
+  const trip = door.admit(HALL_STEP, false)!;
+  door.update(ready + 2);
+  trip.advance(0.7);
+  door.update(5);
+  assert.equal(door.open, 1);
+  trip.advance(0.6);
+  door.update(0.5);
+  assert.ok(door.open < 1 && !trip.finished);
+  door.update(5);
+  assert.ok(!trip.finished && !door.admit(HALL_STEP, true));
+  trip.advance(0);
+  door.update(0.1);
+  assert.ok(trip.finished && door.admit(HALL_STEP, true));
 });
 
 test('the page can finish at the shelf and get back through the west passage before Nell descends', () => {

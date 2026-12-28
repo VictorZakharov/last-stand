@@ -174,9 +174,10 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
   reached(0.85);
   yield;
   pieceIn('keep culling');
+  const hallDoor = new HallDoor();
   const company = new Company({ group, mats, obstacles, storey: shell.storey, dough, linen,
-    hallDoor: new HallDoor(), swing: shell.swing });
-  const tend = yield* hallWatch(group, mats, obstacles, shell.sides.south);
+    hallDoor, swing: shell.swing });
+  const tend = yield* hallWatch(group, mats, obstacles, shell.sides.south, hallDoor);
 
   const shown: Record<Side, boolean> = { north: true, south: true, west: true, east: true };
   const reveal = fading([shell.storey, ...Object.values(shell.inner), ...Object.values(shell.above)]);

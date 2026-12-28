@@ -66,13 +66,13 @@ export function pailSurface(water: Mesh) {
 export function emptyWater(root: Node, mats: CastleMats, side: number, bucket: Node) {
   const spill = jet(root, mats, 'bucket stream', 0.15);
   const lip = new Vec3(), end = new Vec3();
-  const hit = within(WASH, side * 0.585, 0);
-  return (phase: number) => {
+  return (phase: number, site = WASH, height = COURT + WASH.top) => {
     const front = clamp((phase - 0.2) / 0.133, 0, 1);
     const tail = clamp((phase - 0.525) / 0.133, 0, 1);
     if (front > tail) {
       root.worldToLocal(bucket.localToWorld(lip.set(0, 0.27, 0.155)));
-      root.worldToLocal(end.set(hit.x, COURT + WASH.top, hit.z));
+      const hit = within(site, side * 0.585, 0);
+      root.worldToLocal(end.set(hit.x, height, hit.z));
     }
     spill(lip, end, front, tail, (phase - 0.333) * 7);
   };

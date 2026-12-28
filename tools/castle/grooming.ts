@@ -51,6 +51,7 @@ export class Grooming {
   private grainGap = 0;
   private grainAt = 0;
   private readonly cradle: number[] = [];
+  private readonly guiding = new Map<string, number[]>();
   private supportUp = 1;
   private readonly point = new Vec3();
 
@@ -240,11 +241,14 @@ export class Grooming {
       this.feed.push(this.oats.visible ? distance : Infinity);
     }
     // Measure from the end of the draw to the start of the matching return to the belt.
-    if (action !== 'groom') return;
-    const head = this.groom.userData.task === 'Groom the grey' ? this.old : this.sorrel;
+    const bare = action === 'pat' || action === 'bridle';
+    if (!bare && action !== 'groom') return;
+    const foot = this.groom.position;
+    const head = this.old.getWorldPosition(origin).distanceTo(foot) <
+      this.sorrel.getWorldPosition(origin).distanceTo(foot) ? this.old : this.sorrel;
     // Leave one second at each end on both horses. Sorrel's visit includes an extra
     // second to preserve the full stroke while the brush travels back to the pouch.
-    if (Math.min(phase, 1 - phase) * (head === this.old ? 8.6 : 5.625) < 1) return;
+    if (bare ? phase > 0.60 : Math.min(phase, 1 - phase) * (head === this.old ? 8.6 : 5.625) < 1) return;
     head.updateWorldMatrix(true, true);
     const hand = this.groom.userData.groomHands.L as Hand;
     const skin = hand.bareSkin!;
@@ -256,6 +260,13 @@ export class Grooming {
     const chin = ray.intersectObject(head)[0]?.distance ?? Infinity;
     ray.set(origin.addScaledVector(direction, 0.09), direction.set(0, -1, 0));
     const skinDepth = ray.intersectObject(skin)[0]?.distance ?? Infinity;
+    if (bare) {
+      const key = (head === this.old ? 'grey ' : 'sorrel ') + action;
+      const grips = this.guiding.get(key) ?? [];
+      grips.push(chin + skinDepth - 0.09);
+      this.guiding.set(key, grips);
+      return;
+    }
     this.cradle.push(chin + skinDepth - 0.09);
     const gaps = [-0.057, 0, 0.057].map(row => this.brush.visible ? gap(head, this.brush, row) : Infinity);
     const at = head.worldToLocal(this.brush.localToWorld(this.point.set(0, 0, 0.06)));
@@ -269,6 +280,12 @@ export class Grooming {
     measured.push(`Groom palm up ${this.supportUp.toFixed(3)}, chin gap ${low.toFixed(4)} to ${high.toFixed(
       4)} over ${this.cradle.length} frames`);
     if (this.supportUp < 0.96 || low < -0.008 || high > 0.008) faults.push('Groom hand missed the chin');
+    if (this.guiding.size !== 4) faults.push('Missed a pat or strap check');
+    for (const [action, gaps] of this.guiding) {
+      const gap = Math.max(...gaps.map(Math.abs));
+      measured.push(`${action} muzzle contact ${gaps.length} frames, maximum gap ${gap.toFixed(4)} m`);
+      if (gaps.length < hz || !(gap < 0.008)) faults.push('Lost chin during ' + action);
+    }
     const sweep = this.cleaning.map(sample => sample[0]);
     const width = Math.max(...sweep) - Math.min(...sweep);
     const contacts = this.cleaning.filter(([x, y, ...rows]) => Math.abs(x) < 0.0595 && Math.abs(y) < 0.016

@@ -9,6 +9,7 @@ import type { Body } from '../../src/world/castle/folk';
 import { freightAt } from '../../src/world/castle/freightRoute';
 import { CASTLE_BOOT } from '../../src/world/castle/limbwear';
 import type { Room } from '../../src/world/rooms';
+import { stairHands } from './stairHands';
 
 const spot = (p: { x: number; z: number }) => p.x.toFixed(2) + ',' + p.z.toFixed(2);
 const sole = [-CASTLE_BOOT.heel, 0, 0.12, CASTLE_BOOT.toe];
@@ -31,7 +32,7 @@ function worker(node: Node, i: number) {
   return {
     node, who: ['P0', 'P1', 'clerk'][i], radius: i === 2 ? 0.28 : 0.255,
     post: node.position.clone(), last: node.position.clone(), shown: node.visible,
-    feet: [ankleL, ankleR], stones: new Set<number>(), changed: 0, crossings: 0, passed: -1,
+    feet: [ankleL, ankleR], arms: stairHands(node), stones: new Set<number>(), changed: 0, crossings: 0, passed: -1,
   };
 }
 
@@ -139,6 +140,7 @@ export function yardShiftCheck(room: Room, hz: number, resume = hz === 30) {
         }
         if (Math.abs(p.x) >= FRONT.half || p.z < FRONT.edge || p.z > FRONT_FOOT) continue;
         steps++;
+        person.arms.sample();
         let low = Infinity;
         for (const foot of person.feet) for (const d of sole) {
           foot.localToWorld(at.set(0, -CASTLE_BOOT.sole, d));
@@ -182,6 +184,7 @@ export function yardShiftCheck(room: Room, hz: number, resume = hz === 30) {
     if (!(steps > hz && sink.value < 0.015 && air.value < 0.02)) faults.push(name + ' stair contact');
     const count = Math.round((FRONT_FOOT - FRONT.edge) / FRONT.going);
     for (const w of crew) {
+      w.arms.report(name + ' ' + w.who, measured, faults);
       if (w.changed !== 1 || w.crossings !== 1 || w.shown !== out || w.stones.size !== count
           || (out && w.node.position.distanceTo(posts[w.who]) > 0.015))
         faults.push(name + ' ' + w.who + ' incomplete ' + w.changed + '/' + w.crossings +

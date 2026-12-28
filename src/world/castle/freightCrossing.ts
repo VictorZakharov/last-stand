@@ -16,19 +16,23 @@ export function reserved(time: number, well: boolean): boolean {
  * first once he has reached either end. */
 export class WaterCrossing {
   private occupied = false;
+  private ramp = false;
   private pace = 1;
   private last = -1;
 
-  observe(x: number, z: number, crossing: boolean): void {
+  observe(x: number, z: number, crossing: boolean, ramp = false): void {
+    this.ramp = ramp;
     this.occupied = crossing && x < -19.6 && z < -7.5 && z > -22.5;
   }
 
   private slow = (shown: number, dt: number): number => {
     if (shown < this.last || shown > this.last + 1) this.pace = 1;
     this.last = shown;
-    const stop = shown <= stops[0] ? stops[0] : stops[1];
+    // A long run to the stable shares the entire incline. Stop the train
+    // before it reaches the lower ward and release it on the empty return.
+    const stop = this.ramp && shown <= 1 ? 1 : shown <= stops[0] ? stops[0] : stops[1];
     const left = stop - shown;
-    if (this.occupied && left >= 0) {
+    if ((this.occupied || this.ramp) && left >= 0) {
       // Limit the speed to what can be stopped in the remaining distance.
       // A long frame must not coast through the stop line.
       this.pace = Math.min(1, Math.sqrt(2 * left), left / dt);
@@ -43,7 +47,11 @@ export class WaterCrossing {
   readonly brake = Object.assign(this.slow, {
     rejoin: (time: number) => {
       this.pace = 1;
-      if (this.occupied) for (let i = 0; i < stops.length; i++) {
+      if (this.ramp && time >= 1 && time < clears[0]) {
+        this.pace = 0;
+        return this.last = 1;
+      }
+      if (this.occupied || this.ramp) for (let i = 0; i < stops.length; i++) {
         if (time < stops[i] || time >= clears[i]) continue;
         this.pace = 0;
         return this.last = stops[i];

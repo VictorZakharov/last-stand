@@ -177,7 +177,7 @@ export async function freightCheck(hz = 30) {
   if (!(bent < 0.75 && fastest < 2.7)) faults.push('Abrupt movement of drover or halter');
   if (!(shaft < 0.009 && air < 0.025)) faults.push('Dragged wheel or detached shaft');
   if (missed || !Number.isFinite(wet + drift)) faults.push('Muzzle missed water');
-  measured.push(`Main gate ${screened} concealed, ${traversed} crossings, cover ${mm(cover)}, clearance ${mm(headroom)}`);
+  measured.push(`Gate ${screened} hidden, ${traversed} crossings, cover ${mm(cover)}, clearance ${mm(headroom)}`);
   if (!(cover > 0.05 && headroom > 0.1 && screened > 25 && traversed > 8 * hz)) faults.push('Main gate passage');
   traffic.report(measured, faults);
   realYard.report(measured, faults);

@@ -21,9 +21,10 @@ const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 /** Where the tools rest on the desk, in its frame. The ink and seal need a free hand's width between them. */
 export const DESK = { top: 0.9, out: -0.1, ink: [0.7, 0.31], seal: [0.867, 0.415], wax: [0.865, 0.298] } as const;
 const TOP = DESK.top;
-const MAP = { x: -0.55, turn: 0.08 };
-export const POINTER = { x: 0.038, y: 0.07, z: 0.45, length: 0.78, radius: 0.011 };
-const road = Array.from({ length: 9 }, (_, k) => V(-0.36 + 0.09 * k, 0.008, 0.19 * Math.cos((k / 8) * 4)));
+// The chief approaches the pass from the near corner of the chart.
+const MAP = { x: -0.396, turn: -0.055, z: 0.073 };
+const road = [-0.19, -0.21, -0.08, -0.126, 0.065, 0.19, 0.237, 0.17, 0.185]
+  .map((z, k) => V(-0.36 + 0.09 * k, 0.008, z));
 const route = new shapes.CatmullRom3(road).getSpacedPoints(18);
 
 /** The road is drawn as 18 straight spans around the bends. Return a point in the desk frame. */
@@ -33,26 +34,7 @@ export function passRoad(fraction: number, point: Vec3): Vec3 {
   point.copy(route[i]).lerp(route[i + 1], along - i);
   const { x, z } = point;
   const c = Math.cos(MAP.turn), s = Math.sin(MAP.turn);
-  return point.set(MAP.x + x * c + z * s, TOP + point.y, z * c - x * s);
-}
-
-/** A pointer laid across two rests on the reader's side of the chart. */
-function mapPointer(node: Node, mats: CastleMats): void {
-  const { x, y, z, length, radius } = POINTER;
-  for (const at of [-0.67, -0.145]) {
-    board(node, 0.047, y - 0.007, 0.05, at, TOP, z, mats.trim, { ease: 0.004 });
-    for (const side of [-1, 1]) {
-      board(node, 0.047, 0.012, 0.013, at, TOP + y - 0.007, z + 0.017 * side, mats.gold, { ease: 0.003 });
-    }
-  }
-  const pointer = framed(node, x, TOP + y, z);
-  pointer.name = 'map pointer';
-  pointer.rotation.z = Math.PI / 2;
-  pole(pointer, V(0, -0.071, 0), V(0, length - 0.01, 0), 0.007, mats.timber);
-  pole(pointer, V(0, -0.064, 0), V(0, 0.067, 0), radius, mats.leather, 10);
-  for (const end of [-0.068, 0.07]) pole(pointer, V(0, end, 0), V(0, end + 0.006, 0), 0.013, mats.gold);
-  add(pointer, shapes.sphere(0.009, 8, 6), mats.gold, 0, length, 0);
-  keepApart(pointer, true);
+  return point.set(MAP.x + x * c + z * s, TOP + point.y, MAP.z + z * c - x * s);
 }
 
 /** The ward's keys on their ring, lying on y. */
@@ -71,7 +53,7 @@ function keys(node: Node, mats: CastleMats, x: number, y: number, z: number): vo
 /** What's on her table. */
 function papers(node: Node, mats: CastleMats): void {
   // (the map of the pass, a weight at each corner)
-  const map = framed(node, MAP.x, TOP, 0, MAP.turn);
+  const map = framed(node, MAP.x, TOP, MAP.z, MAP.turn);
   board(map, 0.95, 0.004, 0.7, 0, 0.0005, 0, mats.page, { ease: 0 });
   add(map, shapes.plane(0.94, 0.69).rotateX(-Math.PI / 2), mats.chart, 0, 0.0056, 0);
   for (const [x, z] of [[-0.42, -0.29], [0.42, -0.29], [-0.42, 0.29], [0.42, 0.29]]) {
@@ -83,7 +65,6 @@ function papers(node: Node, mats: CastleMats): void {
     line.name = 'pass road';
     keepApart(line);
   }
-  mapPointer(node, mats);
   for (const end of [road[0], road[8]]) fine(vessel(map, [[0, 0], [0.026, 0], [0.028, 0.005], [0.018, 0.009], [0, 0.007]], end.x, 0.006, end.z, mats.red, 10));
   const ledger = openBook(node, mats, 0.5, 0.36, 0.38, TOP, 0.2, 0, 'ledger');
   sheetOf(node, mats, 'letter', 0.2, 0.3, 0.88, TOP, -0.24, 0.3);
@@ -103,8 +84,8 @@ function papers(node: Node, mats: CastleMats): void {
     keepApart(ledger);
     keepApart(orders);
   }
-  bookPile(node, mats, 0.16, TOP, -0.33, 3, 12);
-  for (let k = 0; k < 9; k++) fine(add(node, shapes.cylinder(0.013, 0.013, 0.004, 10), k % 4 ? mats.gold : mats.steel, 0.45 + Math.cos(k * 2.4) * 0.008 * k,
+  bookPile(node, mats, 0.254, TOP, -0.33, 3, 12);
+  for (let k = 0; k < 9; k++) fine(add(node, shapes.cylinder(0.013, 0.013, 0.004, 10), k % 4 ? mats.gold : mats.steel, 0.51 + Math.cos(k * 2.4) * 0.008 * k,
     TOP + 0.002 + (k < 3 ? 0.004 * k : 0), -0.32 + Math.sin(k * 2.4) * 0.008 * k));
   // The working quill and seal return to these places between tasks.
   vessel(node, [[0, 0], [0.042, 0], [0.045, 0.012], [0.036, 0.05], [0.024, 0.058], [0.026, 0.066], [0.018, 0.066], [0.016, 0.05], [0, 0.048]], DESK.ink[0], TOP, DESK.ink[1],

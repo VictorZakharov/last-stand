@@ -17,12 +17,21 @@ export function watchTurn(seconds: number, offset: number): number {
 export class Passage {
   arrived = true;
   finished = false;
+  pastSwing = false;
   target: Stop;
   constructor(target: Stop) { this.target = target; }
 
   go(target: Stop): void {
     this.target = target;
     this.arrived = false;
+    this.pastSwing = false;
+  }
+
+  /** Both archways leave just over two metres to the far stop. The
+   * last 62 cm take the walker away from the swept arcs, even at rest. */
+  advance(left: number): void {
+    this.pastSwing = left <= 0.62;
+    if (left < 0.0001) this.arrived = true;
   }
 }
 
@@ -97,13 +106,22 @@ export class DoorWatch {
       walker.go(onward ? (walker instanceof Sentry ? { ...this.door, facing: 0 } : onward) : this.inside);
       crossing.stage = 'walking';
     } else {
-      if (!walker.arrived) return;
-      crossing.stage = 'closing';
+      if (crossing.stage === 'walking') {
+        if (!walker.arrived && (onward || !walker.pastSwing)) return;
+        crossing.stage = 'closing';
+        // The door keeps its reservation while it shuts, but somebody
+        // already out on the landing can walk on with the same stride.
+        if (onward) {
+          if (walker instanceof Sentry) walker.go(onward, this.phase === 'gate' ? [...this.route].reverse() : undefined);
+          else walker.finished = true;
+        }
+      }
       this.open = Math.max(0, this.open - dt / 1.05);
-      if (this.open > 0) return;
-      if (!(walker instanceof Sentry)) walker.finished = true;
-      else if (onward) walker.go(onward, this.phase === 'gate' ? [...this.route].reverse() : undefined);
-      else walker.awake = false;
+      if (this.open > 0 || !onward && !walker.arrived) return;
+      if (!onward) {
+        if (walker instanceof Sentry) walker.awake = false;
+        else walker.finished = true;
+      }
       this.crossing = undefined;
     }
   }
@@ -118,6 +136,12 @@ export class DoorWatch {
     if (this.phase === 'gate') return who === this.gate;
     return !this.night && ((this.phase === 'approach' && who === this.incoming)
       || (this.phase === 'pass' && who === this.outgoing));
+  }
+
+  /** The landing is a waypoint for the new sentry, not his destination. */
+  leavingArch(who: Sentry): boolean {
+    const move = this.crossing;
+    return move?.stage === 'walking' && move.walker === who && !!move.onward;
   }
 
   update(dt: number, blueOn: boolean, redOn: boolean, doorClear: boolean, stairsClear = true): void {
@@ -239,4 +263,16 @@ export class DoorWatch {
       this.elapsed = 0;
     }
   }
+}
+
+/** Hold the visitor at the limit of a comfortable turn while he crosses
+ * the front of the post. Only follow people on the same landing. */
+export function visitorAngle(dx: number, dz: number, dy: number, facing: number) {
+  const d = Math.hypot(dx, dz);
+  if (d <= 0.35 || d > 5 || Math.abs(dy) >= 0.65) return null;
+  const relative = Math.atan2(dx, dz) - facing;
+  const side = Math.atan2(Math.sin(relative), Math.cos(relative));
+  if (Math.abs(side) >= Math.PI / 2) return null;
+  const limit = 50 * Math.PI / 180;
+  return facing + Math.max(-limit, Math.min(limit, side));
 }

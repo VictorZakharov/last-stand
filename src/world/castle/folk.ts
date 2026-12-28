@@ -22,6 +22,7 @@ import { CASTLE_BOOT, dressLimbs } from './limbwear';
 import { DARK, LOOKS } from './looks';
 import { outfit, proportions } from './outfit';
 import { portrait } from './portrait';
+import { stairSwing } from './stairSwing';
 import { dressTrunk, smooth, V } from './tailoring';
 import type { Treads } from './treads';
 
@@ -346,6 +347,13 @@ function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boo
         elbow.rotation.x += (-0.41 - 0.42 * elbow.rotation.x) * balance;
         elbow.rotation.z += side * 0.12 * balance;
       }
+    }
+    if (doing.stair) {
+      const z = j.root.position.z;
+      const grade = doing.stair.uphill;
+      const share = grade === undefined
+        ? smooth(-0.45, -0.08, Math.min(z - FRONT.edge, FRONT_FOOT - z)) : Math.abs(grade);
+      stairSwing(j, share, gait.speed, !!hem);
     }
     arm('L', doing.left, dt, doing, walks);
     arm('R', doing.right, dt, doing, walks);

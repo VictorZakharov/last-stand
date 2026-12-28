@@ -5,6 +5,7 @@ import * as shapes from '../../engine/api/shapes/index.ts';
 import { hold, seatHeld } from '../../entities/models/hands';
 import { reachArm } from '../../entities/models/rig';
 import { clamp, damp, smooth } from '../../util';
+import { waterFor } from './waterRun';
 import type { Carry } from './acts';
 import type { Body } from './folk';
 import { add, pole } from './kit';
@@ -129,7 +130,7 @@ export function yoke(body: Body, mats: CastleMats): Carry {
   return (t, speed, _deed, dt, routine) => {
     // Brace the yoke against his shoulders before the taps open. Compensate for
     // breathing at the beam, so neither the fists nor the pails detach.
-    const brace = routine.action === 'lift' ? smooth(clamp(Math.min(routine.u / 0.04, (1 - routine.u) / 0.15), 0, 1))
+    const brace = routine.action === 'lift' ? smooth(clamp((1 - routine.u) / 0.15, 0, 1))
       : routine.action === 'checkRope' && routine.reach < 0 ? smooth(clamp((routine.u - 0.78) / 0.22, 0, 1)) : 0;
     beam.position.set(0, BEAM.up, BEAM.back);
     tilt = damp(tilt, routine.tilt, 16, dt);
@@ -165,10 +166,12 @@ export function yoke(body: Body, mats: CastleMats): Carry {
       pins.rotation.x = angle;
       entry.grip = entry.line();
       if (routine.action === 'lift') entry.full = filled(routine.u);
+      const circuit = waterFor(body.root);
+      if (entry.full > 0) circuit?.pour(side, phase);
       if (phase > 0.66) entry.full = 0;
       entry.surface(entry.full, angle, swing.quaternion);
       entry.fill(routine.action === 'lift' ? routine.u : 0);
-      entry.spill(entry.full > 0 ? phase : 0);
+      entry.spill(entry.full > 0 ? phase : 0, circuit?.target.site, circuit?.target.water.position.y);
     });
     for (const { hand, palm, shoulder, elbow, pole } of fists) {
       // (hooked over it from before him, the wrist under it)

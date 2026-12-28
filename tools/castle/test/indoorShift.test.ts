@@ -29,6 +29,10 @@ for (const route of [cellar, kitchen]) test((route === cellar ? 'cellar' : 'kitc
           const delta = p.yaw - a.yaw;
           assert.ok(Math.abs(Math.atan2(Math.sin(delta), Math.cos(delta))) * 60 < 3.5, 'turn ' + JSON.stringify(p));
           assert.ok(Math.hypot(p.x - a.x, p.z - a.z, p.floor - a.floor) * 60 < 1.2);
+          if (Math.hypot(p.x - arch.x, p.z - arch.z) < 2.8) {
+            const ahead = (p.x - a.x) * Math.sin(p.yaw) + (p.z - a.z) * Math.cos(p.yaw);
+            assert.ok(ahead * 60 > 0.4, 'stopped turning in the arch ' + JSON.stringify(p));
+          }
         }
         if (Math.hypot(p.x - arch.x, p.z - arch.z) < 0.08) crossed[i]++;
         last[i] = p;

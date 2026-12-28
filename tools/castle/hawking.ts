@@ -5,6 +5,7 @@ import { Node, Raycaster, Vec3, World, type Mesh } from '../../src/engine/api/in
 import { fistOn, preloadHands } from '../../src/entities/models/hands';
 import { toGroup, type Head } from '../../src/entities/models/head';
 import { sampleRate } from './sampling';
+import { birdCalls } from './birdCalls';
 import { transitions } from './transitions';
 import { holdHour } from '../../src/game/clock';
 import { G } from '../../src/state';
@@ -305,10 +306,18 @@ export async function hawking(names: string[] = []) {
   setRelief(step.value);
   await preloadHands();
   const measured: string[] = [], faults: string[] = [];
+  await birdCalls(measured, faults);
   const mats = castleMats();
   for (const hour of [10, 17, 1]) {
     holdHour(hour);
-    const group = new Node(), falcon = needle(group);
+    const group = new Node();
+    const sounds: string[] = [];
+    const falcon = needle(group, undefined, cue => {
+      sounds.push(cue);
+      const at = FIST.whistle;
+      if ((cue === 'first' && !(at >= 0.235 && at <= 0.3)) || (cue === 'second' && !(at >= 0.435 && at <= 0.49)))
+        faults.push('Whistle while hand away from lips');
+    });
     const company = new Company({ group, mats, obstacles: [], floorAt: groundAt });
     for (const wait of company.seating([], CASTLE_FOLK.filter(person => person.id === 'falconer'))) await wait;
     const wren = group.getObjectByName('castle falconer')!;
@@ -376,6 +385,11 @@ export async function hawking(names: string[] = []) {
     }
     if (hour === 10) {
       if (!paused) faults.push('Missed conversation while feeding');
+      measured.push('Mews sounds ' + sounds.join(' '));
+      const flight = 'first launch second cry land';
+      if (sounds.join(' ') !== 'land ' + flight + ' ' + flight)
+        faults.push('Missed whistle or unsynchronised flight');
+      sounds.length = 0;
       work.report(measured, faults, hz);
       movement.report(measured, faults, hz);
       // A visitor keeps Wren talking from just after launch until the bird is back.
@@ -406,6 +420,9 @@ export async function hawking(names: string[] = []) {
       }
       measured.push(`Needle interrupted ${interrupted}, returned ${landed}, resumed ${resumed}, second launch ${
         again}`);
+      measured.push('Interrupted sounds ' + sounds.join(' '));
+      if (sounds.join(' ') !== 'first launch cry land')
+        faults.push('Replayed whistle after interruption');
       if (!resumed || again) faults.push('Lost or repeated a whistle after talking');
       // Wren leaves just as Needle makes the last approach to the glove.
       let jumped = 0;
@@ -427,7 +444,14 @@ export async function hawking(names: string[] = []) {
     }
     else {
       measured.push(`Needle off-duty distance to block ${gap.toFixed(4)} m`);
-      if (gap > 0.002 || wren.visible) faults.push('Abandoned falcon at night');
+      if (gap > 0.002 || wren.visible || sounds.length) faults.push('Abandoned falcon or whistle at night');
+      // Seek into the second contact and redraw. Neither frame advances
+      // through the actual breath, even though her hand is at her lips.
+      FIST.held = true;
+      FIST.whistle = 0.46;
+      falcon.update(G.time + 8, dt);
+      falcon.update(G.time + 8, 0);
+      if (sounds.length) faults.push('Replayed bird sound after seek');
     }
   }
   return { measured, faults };

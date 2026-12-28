@@ -6,6 +6,7 @@ import { circle, torus } from '../../engine/api/shapes/index.ts';
 import { donkeySteps, type Donkey } from '../../entities/models/donkey';
 import { NECK, onHead } from '../../entities/models/donkeyForm';
 import { askDonkey } from '../../entities/models/donkeyParts';
+import { G } from '../../state';
 import type { Obstacle } from '../../types';
 import { clamp, smooth } from '../../util';
 import { groundHeight } from '../ground';
@@ -13,14 +14,15 @@ import { keepApart } from '../rooms';
 import { folkSteps, type Body } from './folk';
 import { CART, freightCart } from './freightCart';
 import { freightDriver } from './freightDriver';
-import { DELIVERY, freightAt, openGate } from './freightRoute';
+import { DELIVERY, freightAt, gateHeight, TUB } from './freightRoute';
 import { CART_TUGS } from './freightStrap';
 import { trainObstacles } from './freightTraffic';
+import { BRIDGE } from './gate';
 import { framed } from './joinery';
 import { add } from './kit';
 import type { CastleMats } from './mats';
 import { SUPPLY_POST } from './outfit';
-import { passWatch } from './passWatch';
+import { passWatch, WATCHMAN } from './passWatch';
 import { coopered } from './stores';
 
 export interface Freight {
@@ -33,7 +35,7 @@ export interface Freight {
 
 /** The centre of the lips, in the actual head bone's frame. */
 export const LIP = new Vec3(...onHead(0, 0.337, 0.0745)).sub(new Vec3(...NECK[2]));
-export const TUB = { x: DELIVERY.x + 0.47, z: DELIVERY.z - 0.76, high: 0.38, water: 0.339, radius: 0.201 };
+export { TUB };
 
 function watering(parent: Node, mats: CastleMats, donkey: Donkey) {
   const tub = framed(parent, TUB.x, COURT, TUB.z);
@@ -99,6 +101,7 @@ export function* freight(parent: Node, mats: CastleMats, obstacles?: Obstacle[])
   const tail = ['tail', 'tailMid', 'tailTip'].map(name => donkey.bone(name));
   yield;
   const watch = passWatch(parent, yield* folkSteps('guard', undefined, 4));
+  obstacles?.push({ ...WATCHMAN, r: 0.3, h: 1.83, aloft: false });
   const bars = parent.getObjectByName('main gate bars');
   const occupy = obstacles && trainObstacles(obstacles, donkey.root, driver.root, cart.bed);
   keepApart(root);
@@ -110,7 +113,12 @@ export function* freight(parent: Node, mats: CastleMats, obstacles?: Obstacle[])
     // Keep the cart's pitch and the donkey's stride on a camera refresh.
     if (dt === 0 && t === previous && root.visible) return;
     watch(dt, t);
-    if (bars) bars.position.y = openGate(t) * 2.64;
+    if (bars) {
+      const hero = G.player?.pos;
+      const occupied = hero && Math.abs(hero.x - bars.position.x) < 2.3 && hero.z > bars.position.z - 0.62
+        && hero.z < BRIDGE.centre + BRIDGE.span / 2 && (G.player.obj?.position.y ?? 0) < 2.1;
+      bars.position.y = gateHeight(t, bars.position.y, dt, !!occupied);
+    }
     if (t < DELIVERY.begins || t >= DELIVERY.gone) {
       if (root.visible) {
         water(0, 0);

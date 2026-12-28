@@ -2,11 +2,11 @@
 import { PLACES } from '../../data/castle';
 import { groundAt } from '../../data/castlePlan';
 import { Quat, Vec3, type Node } from '../../engine/api/index.ts';
-import { fistReach, hold, loosen, seatHeld } from '../../entities/models/hands';
+import { fistReach, hold, loosen, poseHand, seatHeld } from '../../entities/models/hands';
 import { clamp, smooth } from '../../util';
 import { keepApart } from '../rooms';
 import { swell } from './bound';
-import { DESK, passRoad, POINTER } from './castellan';
+import { DESK, passRoad } from './castellan';
 import type { Body, Doing } from './folk';
 import { palm, restOn } from './handwork';
 import { Quill } from './quill';
@@ -27,75 +27,59 @@ const up = new Vec3(0, 1, 0), forward = new Vec3(0, 0, -1);
 // The die points down, opposite to the thumb. Keep the wrist towards the elbow.
 const SEAL_NECK = 0.022, SEAL_RADIUS = 0.017;
 const towardsElbow = new Vec3(-0.48, 0.3, 1);
-const grip = spot([POINTER.x, POINTER.z], POINTER.y);
-// Take the wand diagonally across the palm. At the far bend the
-// shaft points almost along her forearm, well past a square grip.
-const slant = 0.34;
-const end = grip.clone();
-end.x -= POINTER.length;
+const deskOrigin = spot([0, 0], -DESK.top);
+const direction = new Vec3(-0.63, -0.81, -0.52).normalize();
+const palmUp = up.clone().projectOnPlane(direction).normalize();
 
-/** Lift the pointer out of both rests before swinging it over the map. */
+/** Turn the palm down as the elbow opens. Use the measured length of the
+ * posed index, including its pad, so the finger rests on the line itself. */
 class MapWork {
-  private readonly pointer: Node;
   private readonly tip = new Vec3();
-  private readonly aim = new Vec3();
-  private readonly elbow = new Vec3(-0.4, 0.37, 1);
-  private readonly across = new Vec3();
-  private readonly open = new Quat();
-  private curl = 0;
-  private readonly shift = new Vec3();
-  private readonly pivot = new Vec3();
-  private held = false;
+  private readonly offset = new Vec3();
+  private readonly wrist = new Vec3();
+  private readonly home = new Quat();
+  private amount = 0;
 
-  constructor(ward: Node) {
-    this.pointer = ward.getObjectByName('map pointer')!;
+  private point(body: Body): void {
+    const hand = body.hands.L;
+    poseHand(hand, 0.84, 0.067);
+    for (const j of hand.f[0].j) j.rotation.x = 0.084;
+    palm(hand, direction, palmUp, 1);
   }
 
   reach(body: Body, u: number, left: Vec3, doing: Doing): boolean {
-    const { tip, aim, pivot, shift, elbow } = this;
-    const catchUp = ease(u / 0.11) * ease((1 - u) / 0.11);
-    this.curl = catchUp;
-    const carry = ease((u - 0.12) / 0.1) * ease((0.88 - u) / 0.1);
-    const over = ease((u - 0.2) / 0.125) * ease((0.8 - u) / 0.125);
-    const lower = ease((u - 0.29) / 0.065) * ease((0.71 - u) / 0.065);
-    const route = 0.38 + 0.555 * ease((u - 0.35) / 0.30);
-    passRoad(route, tip);
-    this.pointer.parent!.localToWorld(tip);
-    tip.y += 0.012;
-    tip.lerp(end, 1 - over).y += (0.104 + 0.05 * over) * (carry - lower);
-    pivot.copy(grip).y += carry * 0.156;
-    aim.subVectors(tip, pivot).normalize();
-    pivot.copy(tip).addScaledVector(aim, -POINTER.length);
-    // Thumb towards the handle end, with the palm over the rod.
-    fistReach(body.hands.L, this.across.copy(aim).negate(), elbow, POINTER.radius, shift, slant);
-    left.lerp(pivot.sub(shift), catchUp).y += 0.095 * Math.sin(Math.PI * catchUp);
+    const { tip, offset, wrist } = this;
+    const lift = this.amount = ease(Math.min(u, 1 - u) / 0.268);
+    const along = ease((u - 0.295) / 0.41);
+    const route = 0.712 + 0.25 * along;
+    passRoad(route, tip).add(deskOrigin);
+    this.point(body);
+    const index = body.hands.L.f[0];
+    const end = index.j[2];
+    end.localToWorld(offset.set(0, -index.len[2], 0));
+    offset.sub(body.j.handL.getWorldPosition(wrist));
+    tip.y += 0.0034 + index.r * wrist.setFromMatrixScale(end.matrixWorld).x;
+    left.lerp(wrist.copy(tip).sub(offset), lift).y += 0.084 * Math.sin(Math.PI * lift);
     doing.left = body.root.worldToLocal(left);
     doing.look = tip;
-    doing.lean += 0.058 * catchUp;
-    doing.turn = 0.08 + 0.16 * catchUp;
-    this.held = u >= 0.11 && u <= 0.89;
-    return this.held;
+    doing.turn = 0.08 + 0.04 * lift;
+    // Settle back as the fingertip comes closer to the book. Keeping
+    // the shoulder over the far bend forces a sharp wrist on the return.
+    doing.lean += (0.252 - 0.129 * along) * lift;
+    doing.roll = (-0.221 + 0.121 * along) * lift;
+    return lift > 0;
   }
 
   hands(body: Body): void {
-    const { pointer, aim, elbow, curl, open } = this;
     const hand = body.hands.L;
-    // Approach from the flat palm that was supporting the seal. The
-    // generic pointing pose aims the index down through the register.
-    if (curl < 1) palm(hand, forward, up, 1);
-    open.copy(hand.vis.quaternion);
-    hold(hand, this.across, POINTER.radius, elbow, slant);
-    if (curl < 1) {
-      hand.vis.quaternion.slerp(open, 1 - curl);
-      loosen(hand, 0.72 * (1 - curl));
+    if (this.amount < 1) {
+      palm(hand, forward, up, 1);
+      this.home.copy(hand.vis.quaternion);
     }
-    if (this.held) {
-      seatHeld(body.hands.L, pointer, POINTER.radius);
-      pointer.parent!.worldToLocal(body.j.handL.localToWorld(pointer.position));
-      pointer.quaternion.setFromUnitVectors(up, aim);
-    } else {
-      pointer.position.set(POINTER.x, DESK.top + POINTER.y, POINTER.z);
-      pointer.rotation.set(0, 0, Math.PI / 2);
+    this.point(body);
+    if (this.amount < 1) {
+      hand.vis.quaternion.slerp(this.home, 1 - this.amount);
+      loosen(hand, 1 - this.amount);
     }
   }
 }
@@ -110,6 +94,7 @@ export class Orders {
   private writing = false;
   private pinch = 0;
   private sealGrip = 0;
+  private lifting = false;
   private readonly open = new Quat();
   private readonly seal: Node;
   private readonly wax: Node;
@@ -136,7 +121,7 @@ export class Orders {
   }
 
   constructor(body: Body, ward: Node, mats: CastleMats) {
-    this.map = new MapWork(ward);
+    this.map = new MapWork();
     this.leaf = new TurningPage(body, new Vec3(x, y, z), 0.25, 0.36, ward, mats, ['Gate clear', 'Watch set']);
     this.pen = body.root.getObjectByName('writing quill')!;
     this.seal = body.root.getObjectByName('signet')!;
@@ -163,6 +148,7 @@ export class Orders {
     this.writing = action === 'write' || action === 'read';
     this.support = action === 'write' ? ease(u / 0.065) : 1;
     this.sealGrip = action === 'stamp' ? ease(Math.min(u, 1 - u) / 0.08) : 0;
+    this.lifting = action === 'stamp' && u < 0.08;
     this.leaf.visible = this.turning = action === 'turnPage';
     this.tracing = action === 'trace';
     if (!this.tracing && !this.turning && action !== 'write' && action !== 'read' && action !== 'stamp') return false;
@@ -249,7 +235,16 @@ export class Orders {
       const clear = action === 'read' ? ease((u - 0.39) / 0.22) : 1 - this.pinch;
       wrist.y += 0.05 * clear;
       wrist.z += 0.096 * clear;
-      if (action === 'read') this.release.copy(wrist);
+      if (action === 'read') {
+        // Lay the free palm on the near edge while checking the columns.
+        // Move around the planted pen before reaching for the seal.
+        const lower = ease((u - 0.468) / 0.27);
+        this.resting = ease((u - 0.516) / 0.195);
+        offset.copy(this.edge.at).y += 0.043 * scale;
+        offset.z += 0.104 * scale;
+        wrist.lerp(offset, lower).y += 0.04 * Math.sin(Math.PI * lower);
+        this.release.copy(wrist);
+      }
     } else {
       elbow.copy(towardsElbow);
       fistReach(body.hands.R, up, elbow, this.radius, offset);
@@ -265,9 +260,11 @@ export class Orders {
 
   hands(body: Body): void {
     const { tool, axis, elbow, radius } = this;
-    if (this.writing) this.quill.pose(body, tool, axis, this.pinch);
+    if (this.writing && this.resting < 1) this.quill.pose(body, tool, axis, this.pinch);
+    else if (this.lifting && this.sealGrip < 0.12) restOn(body.hands.R, forward, this.edge);
     else if (this.sealGrip) {
       const hand = body.hands.R;
+      if (this.lifting) palm(hand, forward, up, 1);
       this.open.copy(hand.vis.quaternion);
       hold(hand, up, radius, elbow);
       if (tool) {

@@ -151,6 +151,12 @@ function visitor(talk?: string): void {
 }
 
 function advance(step: number): void {
+  if (followingVisitor) {
+    const [x, z] = INNER_WATCH.round[0].at;
+    const across = -5.6 + 11.2 * easeIn(G.time + step, 0.25, 7.2);
+    G.player.pos.set(x + across, 0, z + 1.16);
+    G.player.obj.position.set(x + across, groundAt(x, z), z + 1.16);
+  }
   const call = interruption;
   if (call) {
     const work = call.actor.userData;
@@ -343,9 +349,13 @@ function untilDoing(task: string): void {
   throw new Error(`castle: nobody came to "${task}" in ${TASK_WAITED} s`);
 }
 
+let followingVisitor = false;
+
 /** The ward pictured from each of the views named. */
 async function picture(names: string[], asked: Asked = {}): Promise<Record<string, string>> {
   const timed = names.some(name => name.includes('@'));
+  followingVisitor = names.some(name => name.split('@')[0] === 'visitor');
+  if (followingVisitor) asked = { ...asked, hero: [-15, 0.26] };
   clock = !!asked.clock;
   if (timed && asked.task) throw new Error('Timed views cannot seek by task');
   await ready(timed ? { ...asked, at: 0 } : asked);
@@ -450,6 +460,11 @@ function viewOf(name: string): View {
     const y = groundAt(x, z);
     return { from: [x + 0.84, y + 3.21, z + 0.47], to: [x, y + 0.69, z], fov: 48 };
   }
+  if (!INSIDE && name === 'visitor') {
+    const [x, z] = INNER_WATCH.round[0].at;
+    const y = groundAt(x, z);
+    return { from: [x, y + 1.69, z + 2.6], to: [x, y + 1.39, z], fov: 32 };
+  }
   if (!INSIDE && name === 'cartwalk') {
     // centre of the team, without spinning with the cart on the hairpin.
     const { time } = caravanRound(hourNow());
@@ -460,10 +475,15 @@ function viewOf(name: string): View {
     const overlook = easeIn(mx, -18, -22) * easeIn(mz, -5, -1.3);
     const tx = mx, tz = mz;
     const y = groundAt(tx, tz);
-    const angle = -2.43 + 2.53 * easeIn(mz, 10.5, 4.7) + 1.08 * north - 2.38 * west;
+    // Look straight down the gate passage between the drums. Stay
+    // below its arch until the rear axle has cleared the stonework.
+    const gate = easeIn(mz, 16.5, 22) * easeIn(mz, 40, 33);
+    const outside = easeIn(mz, 32, 41);
+    const angle = -2.43 + 2.53 * easeIn(mz, 10.5, 4.7) + 1.08 * north - 2.38 * west
+      + (-Math.PI - 0.14 + 2.43) * gate - 0.12 * outside;
     const radius = 5.8 - 1.13 * west;
     return {
-      from: [tx + radius * Math.sin(angle), y + 2.16 + 2.45 * lane + 0.35 * west + 1.48 * overlook,
+      from: [tx + radius * Math.sin(angle), y + 2.16 + 2.45 * lane + 0.35 * west + 1.48 * overlook + outside,
         tz + radius * Math.cos(angle)],
       to: [tx, y + 0.96, tz], fov: 46,
     };
@@ -488,6 +508,32 @@ function viewOf(name: string): View {
           + single * (1 - rolls) * (1 - turn) * 0.57,
         z + Math.cos(swing) * distance],
       to: [x, 2.1 + 0.08 * rolls, z], fov: 43 + 14 * single * landing,
+    };
+  }
+  if (name === 'wayorders' && !INSIDE) {
+    // Start over the book. Follow the seal across to the chart while
+    // her left hand travels, staying below the awning.
+    const seal = easeIn(ran, 11.3, 13.6);
+    const chart = easeIn(ran, 15.8, 18.85);
+    const reach = easeIn(ran, 18.5, 20.58);
+    return {
+      from: [-8.41 - 1.76 * chart, 2.97 + 0.22 * chart, -11.73 - 0.34 * chart],
+      to: [-8.925 + 0.182 * seal - 0.93 * chart + 0.098 * reach, 2.222 + 0.19 * chart, -11.14],
+      fov: 40 + 6 * chart,
+    };
+  }
+  if (name === 'washrun' && !INSIDE) {
+    // Move around the outside of the cook's walk so he never passes
+    // behind the tripod. Keep the trough in frame as the carrier arrives.
+    const move = easeIn(ran, 21.65, 29.28);
+    const sweep = Math.sin(Math.PI * move);
+    const walk = easeIn(ran, 23.6, 28.2);
+    const unload = easeIn(ran, 31.3, 34.4);
+    return {
+      from: [-24.78 - 0.88 * move - 2.51 * sweep, 2.97 + 0.16 * move + 1.06 * sweep,
+        -21.56 - 1.92 * move + 1.09 * sweep],
+      to: [-24.85 - 0.56 * walk - 0.051 * unload, 2.35 - 0.11 * walk, -23.6 + 2.55 * walk - 0.28 * unload],
+      fov: 40 + 13 * move + 8 * sweep + 13 * unload,
     };
   }
   if (name === 'watertrip' && !INSIDE) {

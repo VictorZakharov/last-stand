@@ -1,5 +1,6 @@
 // An outer watchman stays on the bridge side of the bars. He can inspect
 // the load without admitting the driver or crossing the lane of the cart.
+import { visitor } from './visitor';
 import { Node, Vec3 } from '../../engine/api/index.ts';
 import { poseHand } from '../../entities/models/hands';
 import { clamp, smooth } from '../../util';
@@ -44,7 +45,7 @@ export function passWatch(parent: Node, body: Body) {
     const ask = beat(t, -20.7, -18.2);
     const wave = beat(t, -14.8, -12.6);
     const answer = beat(t, -15.7, -14.5, 0.46);
-    let look = passingLoad(t, body, eye);
+    let look = passingLoad(t, body, eye) ?? visitor(root, eye);
     if (t > -23 && t < -9.8) {
       const p = freightAt(t), man = droverAt(t, p);
       look = eye.set(man.x + examine * (p.ax - man.x), 1.62 - examine * 0.64,

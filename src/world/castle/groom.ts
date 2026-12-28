@@ -41,8 +41,22 @@ function handling({ action, duration, u }: Routine): number {
   return seconds / (action === 'groom' ? 1 : action === 'brush' ? 0.625 : 0.76);
 }
 
-export function toolReach(body: Body, routine: Routine, doing: Doing): void {
+export function toolReach(body: Body, routine: Routine, doing: Doing, head: Node | undefined, remaining: number): void {
   supporting = 0;
+  if (head && doing.left && routine.action !== 'feed') {
+    // One continuous cradle. Let the brush return to the belt, stroke
+    // the forelock and inspect the strap before letting the muzzle go.
+    const ahead = routine.action === 'groom' ? routine.elapsed : Infinity;
+    supporting = ease((Math.min(ahead, remaining) - 0.06) / 0.71);
+    head.localToWorld(jaw.set(-0.019, -0.365, 0.454));
+    fingers.set(-0.32, 0, 1).transformDirection(body.root.matrixWorld);
+    const size = body.root.scale.y * body.hands.L.vis.scale.x;
+    cradle.copy(jaw).addScaledVector(fingers, -0.09 * size).addScaledVector(down, 0.0205 * size);
+    body.root.worldToLocal(cradle);
+    doing.left.lerp(cradle, supporting);
+    doing.left.y -= 0.073 * Math.sin(Math.PI * supporting);
+    doing.gripped = supporting > 0;
+  }
   if (routine.action === 'feed' || routine.action === 'whistle') {
     doing.right?.lerp(ready, ease(1 - (1 - routine.u) * routine.duration / 0.52));
   }
@@ -66,16 +80,6 @@ export function toolReach(body: Body, routine: Routine, doing: Doing): void {
   doing.right = body.root.worldToLocal(draw.sub(reach));
   draw.x -= 0.095 * arc + 0.045 * retreat;
   draw.z += 0.087 * arc + 0.058 * retreat;
-  if (routine.action === 'groom') {
-    // Slip the open palm under the chin before the first stroke and release it after the last.
-    supporting = ease((t - 0.06) / 0.71);
-    fingers.set(-0.32, 0, 1).transformDirection(body.root.matrixWorld);
-    const size = scale * body.hands.L.vis.scale.x;
-    cradle.copy(jaw).addScaledVector(fingers, -0.09 * size).addScaledVector(down, 0.0205 * size);
-    body.root.worldToLocal(cradle);
-    doing.left = doing.left!.lerp(cradle, supporting);
-    doing.left.y -= 0.073 * Math.sin(Math.PI * supporting);
-  }
   if (routine.action === 'brush') {
     body.root.localToWorld(support.copy(doing.left!));
     support.add(padAt.copy(padOffset).applyQuaternion(rotation).multiplyScalar(scale));
@@ -110,16 +114,16 @@ export function beltTools(body: Body, brush: Node, pad: Node, routine: Routine):
   const t = usingBrush(routine) ? handling(routine) : 0;
   if (t <= 0.27) hang(body, brush, false);
   if (t <= 0.27 || routine.action !== 'brush') hang(body, pad, true);
+  if (supporting) {
+    poseHand(body.hands.L, 0.23, 0.17);
+    palm(body.hands.L, fingers, down, supporting);
+  }
   if (!t) return;
   const close = ease((t - 0.07) / 0.19);
   // The pad pass has the shortest draw. Turn both palms throughout the
   // reach to the belt, finishing just before either tool leaves its hook.
   const turn = ease(t / (routine.action === 'brush' ? 0.26 : 0.17));
   const hand = body.hands.R;
-  if (supporting) {
-    poseHand(body.hands.L, 0.23, 0.17);
-    palm(body.hands.L, fingers, down, supporting);
-  }
   if (close < 1) {
     open.copy(hand.vis.quaternion);
     let k = 0;
@@ -187,7 +191,6 @@ export function padReach(body: Body, phase: number, doing: Doing): void {
 
 /** The two horses have the same bridge profile (horse.ts), between the browband and noseband. */
 export function brushReach(head: Node, body: Body, time: number, doing: Doing): void {
-  head.localToWorld(jaw.set(-0.019, -0.365, 0.454));
   const stroke = time * 2.4;
   const along = 0.228 - 0.052 * Math.cos(stroke);
   head.localToWorld(contact.set(0.008 * Math.sin(stroke), -0.003 - 0.85 * (along - 0.24), along));

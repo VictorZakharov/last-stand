@@ -3,7 +3,7 @@
 // where the rock comes through, and the rough grass, thistles and stones nearest the garden.
 import { valueNoise3 } from '../../core/patterns';
 import { byFountain, RAIL_LINE } from '../../data/castleGarden';
-import { alongLine, byWall, COURT, fromWalls, insideRing, POSTERN_AT, RING, STRETCHES, WALLS, type Spot } from '../../data/castlePlan';
+import { alongLine, byWall, COURT, fromWalls, GATE, insideRing, POSTERN_AT, RING, STRETCHES, WALLS, type Spot } from '../../data/castlePlan';
 import { Attribute, Vec3, type Node } from '../../engine/api/index.ts';
 import { mulberry, TAU } from '../../util';
 import { boulderGeo } from '../rockGeo';
@@ -11,9 +11,10 @@ import { PASS_ROAD } from './freightRoute';
 import { Laid } from './eased';
 import type { Planting } from './greenery';
 import type { CastleMats } from './mats';
-import { board, framed } from './joinery';
+import { BRIDGE, passage } from './gate';
+import { framed } from './joinery';
 import { depthIn, within } from './plots';
-import { block, put, TEXEL } from './wallwork';
+import { block, put, surround } from './wallwork';
 
 /** the middle of the castle's land, the ring and its garden (m): the hills stand round it */
 export const LAND = { x: 13, z: -14 };
@@ -48,7 +49,7 @@ export function landHigh(x: number, z: number): number {
   const offRoad = alongLine(ROAD, x, z).off;
   const onRoad = 1 - eased((offRoad - 3.7) / 2.5);
   // An unbroken ridge screens the far bend from the battlements.
-  const spur = 10 * eased((19 - Math.hypot(x - 25, (z - 50) * 1.26)) / 12);
+  const spur = 10 * eased((19 - Math.hypot(x - 25, (z - 50) * 1.26)) / 12) * eased((z - 42) / 9);
   return level + (roll + spur) * (1 - onRoad) + onRoad * 0.03 - dug - fallen(x, z) * FALL.deep;
 }
 
@@ -127,19 +128,34 @@ function crag(parent: Node, mats: CastleMats): void {
   }
 }
 
-/** The bridge over the ditch before the gate: two stone piers, its beams and its planks, a rail each side. */
+/** A segmental arch across the ditch. Keep the paving level with the
+ * gate passage and the pass road so the axle doesn't jump at either end. */
 function bridge(parent: Node, mats: CastleMats): void {
-  const node = framed(parent, 7, 0, 39.6);
-  const [half, long] = [2.1, 13.8];
+  const deck = framed(parent, GATE.x, 0, BRIDGE.centre, Math.PI / 2);
+  const { span, width } = BRIDGE;
+  const vault = framed(deck, 0, -3.91, 0);
+  vault.scale.y = 0.72;
+  put(vault, passage(span, width, { half: 3.8, spring: 0.8 }, 0.6), mats.wall, 0, 0, 0);
+  block(deck, span, 0.18, width, 0, -0.176, 0, mats.flags);
   for (const side of [-1, 1]) {
-    block(node, half * 2 + 0.6, 4.2, 1.3, 0, -4.36, side * 2.2, mats.wall);
-    for (const x of [-1.6, 0, 1.6]) if (side > 0) board(node, 0.26, 0.3, long, x, -0.36, 0, mats.timber);
-    const rail = framed(node, side * (half - 0.05), 0, 0, Math.PI / 2);
-    for (let k = 0; k < 8; k++) board(rail, 0.13, 1.06, 0.13, (k / 7 - 0.5) * (long - 0.3), 0, 0, mats.timber, { ease: 0.014 });
-    for (const y of [0.55, 0.98]) board(rail, long - 0.2, 0.09, 0.07, 0, y, 0, mats.timber);
+    surround(vault, 3.8, 0.8, side * (width / 2 + 0.025), mats);
+    const edge = side * (width / 2 - 0.21);
+    block(deck, span + 0.08, 0.17, 0.68, 0, -0.18, edge, mats.trim);
+    block(deck, span, 0.79, 0.42, 0, 0, edge, mats.wall);
+    // Individual coping stones between the four larger pier caps.
+    const pitch = (span - 0.6) / 3;
+    for (let i = 0; i < 4; i++) {
+      const x = (i - 1.5) * pitch;
+      block(deck, 0.6, 1.03, 0.58, x, -0.06, edge, mats.wall);
+      block(deck, 0.72, 0.13, 0.71, x, 0.97, edge, mats.trim);
+      block(deck, 0.54, 0.08, 0.53, x, 1.1, edge, mats.trim);
+      if (i === 3) break;
+      const step = (pitch - 0.6) / 5;
+      for (let k = 0; k < 5; k++) {
+        block(deck, step - 0.008, 0.13, 0.54, x + 0.3 + (k + 0.5) * step, 0.785, edge, mats.trim);
+      }
+    }
   }
-  const planks = Math.round(long / 0.34);
-  for (let k = 0; k < planks; k++) board(node, half * 2, 0.07, 0.32, 0, -0.06 + (k % 3) * 0.004, ((k + 0.5) / planks - 0.5) * long, mats.planks, { texel: TEXEL });
 }
 
 /** The rough grass along the walls' feet outside, thick against the stone, where nobody scythes. */

@@ -3,6 +3,7 @@ import { PLACES } from '../../src/data/castle';
 import { COURT, fromFrame } from '../../src/data/castlePlan';
 import { type InstancedMesh, Mat4, type Mesh, type Node, Vec3 } from '../../src/engine/api/index.ts';
 import type { Body } from '../../src/world/castle/folk';
+import { waterFor } from '../../src/world/castle/waterRun';
 import { SPOUT, WASH } from '../../src/world/castle/pailWater';
 import { pailCords } from './pailCords';
 
@@ -20,6 +21,7 @@ function streamPoint(mesh: Mesh, row: number, to: Vec3) {
 
 /** Measure the water level, grips and streams on a trip to the trough. */
 export function waterRound(actor: Node) {
+  const circuit = waterFor(actor);
   const beam = actor.getObjectByName('yoke beam')!;
   const fists: Node[] = [], pails: Node[] = [], jets: Mesh[] = [];
   const spills: Mesh[] = [], grips: Node[] = [];
@@ -86,8 +88,9 @@ export function waterRound(actor: Node) {
     for (const [i, bead] of wash.entries()) if (bead.visible) {
       if (!spills[Math.floor(i / 5)].visible || actor.userData.phase < 0.333) early++;
       bead.getWorldPosition(at);
-      const [x, z] = fromFrame(WASH, at.x, at.z);
-      spare = Math.min(spare, WASH.half - Math.abs(x) - 0.005, WASH.depth - Math.abs(z) - 0.005);
+      const site = circuit?.target.site ?? WASH;
+      const [x, z] = fromFrame(site, at.x, at.z);
+      spare = Math.min(spare, site.half - Math.abs(x) - 0.005, site.depth - Math.abs(z) - 0.005);
       splashes++;
     }
     pails.forEach((water, i) => {
@@ -152,9 +155,10 @@ export function waterRound(actor: Node) {
       }
       if (phase >= 0.34) {
         streamPoint(jet, 12, at);
-        const [x, z] = fromFrame(WASH, at.x, at.z);
-        target = Math.max(target, Math.abs(at.y - COURT - WASH.top));
-        low = Math.min(low, WASH.half - Math.abs(x), WASH.depth - Math.abs(z));
+        const site = circuit?.target.site ?? WASH;
+        const [x, z] = fromFrame(site, at.x, at.z);
+        target = Math.max(target, Math.abs(at.y - (circuit?.target.water.position.y ?? COURT + WASH.top)));
+        low = Math.min(low, site.half - Math.abs(x), site.depth - Math.abs(z));
         reaches[i]++;
       }
     });

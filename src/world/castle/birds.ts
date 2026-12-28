@@ -1,8 +1,10 @@
 // The castle's birds: Needle, Wren's falcon, on Wren's fist till she's sent up to ring the ward and comes back to it; and
 // the ravens, who peck about the ward, hop off from whoever walks near, and take to the walls when he comes too close.
+import { hearBird, type BirdCue } from '../../core/sounds/falconry';
 import { FALCON_AT, type WardSpot } from '../../data/castle';
 import { fromWalls, groundAt } from '../../data/castlePlan';
 import { Euler, Quat, Vec3, type Node } from '../../engine/api/index.ts';
+import { G } from '../../state';
 import { clamp, damp, lerp, mulberry, TAU } from '../../util';
 import { stands } from '../walkPath';
 import { FIST, TO_HAND } from './fist';
@@ -43,6 +45,11 @@ function wing(bird: Bird, open: number, beat: number, lag = 0, brake = 0): void 
 
 /** what the birds are told each frame: where he stands, his feet's height with it */
 type Hero = { x: number; y: number; z: number };
+type Sound = (cue: BirdCue, from: Vec3) => void;
+
+function continuous(previous: number, t: number, dt: number): boolean {
+  return dt > 0 && dt <= 0.15 && t > previous && Math.abs(t - previous - dt) < 0.025;
+}
 
 export interface Birds { update(dt: number, t: number, hero: Hero): void; /** where Needle is */ needle: Vec3 }
 
@@ -60,7 +67,7 @@ function studioFalcon(): Bird {
   return next.value;
 }
 
-export function needle(parent: Node, bird = studioFalcon()): { update(t: number, dt: number): void; at: Vec3 } {
+export function needle(parent: Node, bird = studioFalcon(), sound?: Sound): { update(t: number, dt: number): void; at: Vec3 } {
   bird.root.name = 'Needle';
   bird.head.name = 'falcon head';
   parent.add(bird.root);
@@ -77,6 +84,7 @@ export function needle(parent: Node, bird = studioFalcon()): { update(t: number,
   let launch = 0;
   let crossing = false, flying = false, elapsed = 0, onDuty = false, divert = false;
   let ready = true;
+  let previous = -Infinity, last = 0, calling = false, breath = -Infinity;
   const place = (k: number, out: Vec3): Vec3 => {
     if (crossing) {
       // The block is behind Wren. Pass outside her left shoulder in both directions.
@@ -111,6 +119,23 @@ export function needle(parent: Node, bird = studioFalcon()): { update(t: number,
   return {
     at,
     update(t, dt) {
+      // Use Wren's pose, including the break between the two pinches.
+      // A jump into the middle of the action never plays missed breaths.
+      const live = continuous(previous, t, dt);
+      previous = t;
+      const phase = FIST.whistle;
+      if (phase <= 0 || phase < last || phase - last > 0.06 || (!live && dt !== 0)) calling = false;
+      if (live && !last && phase > 0 && phase < 0.06) calling = true;
+      if (live && calling && FIST.held) {
+        if (last < 0.235 && phase >= 0.235) {
+          breath = t;
+          sound?.('first', FIST.at);
+        }
+        // The two contacts are 0.8 s apart. Her hand can pause in the
+        // gap while she talks, long enough for Needle to be back already.
+        if (last < 0.435 && phase >= 0.435 && t - breath < 1.08) sound?.('second', FIST.at);
+      }
+      last = phase;
       const perch = FIST.held ? FIST.at : block;
       const changed = onDuty !== FIST.held;
       onDuty = FIST.held;
@@ -129,8 +154,10 @@ export function needle(parent: Node, bird = studioFalcon()): { update(t: number,
         ready = false;
         flying = true;
         elapsed = 0;
+        if (live && (crossing || calling)) sound?.('launch', at);
       }
       const duration = crossing ? NEEDLE.crossing : NEEDLE.flies;
+      const before = elapsed;
       if (flying) {
         elapsed += dt;
         if (elapsed >= duration) flying = crossing = false;
@@ -169,6 +196,11 @@ export function needle(parent: Node, bird = studioFalcon()): { update(t: number,
         return;
       }
       place(k, at);
+      if (live) {
+        if (!crossing && before < 1.42 && elapsed >= 1.42) sound?.('cry', at);
+        const brakeAt = duration - (crossing ? 0.27 : 0.64);
+        if (before < brakeAt && elapsed >= brakeAt) sound?.('land', at);
+      }
       place(Math.min(1, k + 0.012), ahead);
       bird.root.position.copy(at);
       const dx = ahead.x - at.x, dz = ahead.z - at.z;
@@ -204,7 +236,8 @@ const pecking = (x: number, z: number) => fromWalls(x, z) > 1.8 && !isBuilt(x, z
   clearOfTeam(x, z) && stands(x, z, 0.22, false);
 
 /** A raven of the ward's. */
-function raven(parent: Node, bird: Bird, seed: number, perches: readonly Vec3[], taken: Vec3[]): (dt: number, t: number, hero: Hero) => void {
+function raven(parent: Node, bird: Bird, seed: number, perches: readonly Vec3[], taken: Vec3[],
+  sound: Sound): (dt: number, t: number, hero: Hero) => void {
   const rng = mulberry(seed);
   bird.root.name = 'raven';
   parent.add(bird.root);
@@ -254,6 +287,7 @@ function raven(parent: Node, bird: Bird, seed: number, perches: readonly Vec3[],
       waits -= dt;
       // (from the ground, or along the wall as he comes by on its walk)
       if (near < SHY.flies) {
+        sound('raven', at);
         up = true;
         waits = WALLED + rng() * 6;
         flyTo(wallSpot(hero));
@@ -301,16 +335,23 @@ function raven(parent: Node, bird: Bird, seed: number, perches: readonly Vec3[],
 
 /** Needle and the ward's four ravens. */
 export function* buildBirds(parent: Node, perches: readonly Vec3[]): Generator<void, Birds> {
-  const falcon = needle(parent, yield* birdSteps(PEREGRINE));
+  let listener: Hero | undefined, last = -Infinity;
+  const sound: Sound = (cue, at) => {
+    if (listener && !G.paused && G.mode === 'menu' && G.arena?.room === 'castle' && parent.visible)
+      hearBird(cue, at, listener);
+  };
+  const falcon = needle(parent, yield* birdSteps(PEREGRINE), sound);
   const taken: Vec3[] = [];
   const ravens: ReturnType<typeof raven>[] = [];
   for (const seed of [1, 2, 4, 5]) {
     yield;
-    ravens.push(raven(parent, yield* birdSteps(RAVEN), seed, perches, taken));
+    ravens.push(raven(parent, yield* birdSteps(RAVEN), seed, perches, taken, sound));
   }
   return {
     needle: falcon.at,
     update(dt, t, hero) {
+      listener = continuous(last, t, dt) ? hero : undefined;
+      last = t;
       falcon.update(t, dt);
       for (const each of ravens) each(dt, t, hero);
     },

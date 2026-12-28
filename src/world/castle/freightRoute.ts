@@ -8,6 +8,7 @@ export const DELIVERY = {
   x: -20.85, z: -27.8, track: 0.565,
 };
 const DRAW = 1.6;
+export const TUB = { x: DELIVERY.x + 0.47, z: DELIVERY.z - 0.76, high: 0.38, water: 0.339, radius: 0.201 };
 const { begins, inspection, admitted, arrives, leaves, gone, x, z } = DELIVERY;
 const [below, elbow, bend, top] = RAMP.line;
 const sill: Spot = [GATE.x, 33.2];
@@ -22,7 +23,7 @@ const approach: Spot[] = [...lower, [-21.58, -11], [-21.72, -15.7], [-21.58, -18
   [x, -21.1], [x, -24.4], bay];
 // Turn around the outside of the cook's fire. A straight lead-in with
 // zero curvature keeps the shafts level as the first hoof lifts.
-export const TURNING: Spot[] = [bay, [x, -26.78], [x, -27.37], [-21.18, -28.24], [-22.45, -29.57],
+export const TURNING: Spot[] = [bay, [x, -26.78], [x, -27.14], [-21.34, -28.24], [-22.62, -29.57],
   [-24.65, -29.85], [-27.35, -29.76], [-29.25, -28.36], [-29.38, -25.8],
   [-29.2, -21.2], [-28.2, -18.4], [-25.8, -17], [-23.18, -15.2], [-22.05, -12.6]];
 const exit: Spot[] = [...TURNING, ...lower.slice().reverse(), ...PASS_ROAD.slice(0, -1).reverse()];
@@ -127,6 +128,14 @@ export function openGate(t: number) {
   if (t < leaves) return ease((t - admitted + 3.25) / 2.85) * ease((-t - 0.3) / 2.5);
   const { az } = freightAt(t);
   return ease((az - 19) / 5) * ease((36 - az) / 3);
+}
+
+/** Keep an admitted player clear of the spikes and leave a way back
+ * into the ward. Standing inside cannot lift a closed portcullis. */
+export function gateHeight(t: number, height: number, dt: number, occupied: boolean) {
+  const scheduled = openGate(t) * 2.64;
+  if (occupied && height > 2.02) return Math.max(scheduled, height);
+  return dt > 0 ? Math.max(scheduled, height - dt * 1.7) : scheduled;
 }
 
 /** Face the clerk during both exchanges, keeping the left hand on

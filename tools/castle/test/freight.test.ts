@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { KEEP, RAMP, alongLine, GATE, groundAt } from '../../../src/data/castlePlan.ts';
 import {
-  clearOfTeam, DELIVERY, droverAt, freightAt, openGate, wheelTravel,
+  clearOfTeam, DELIVERY, droverAt, freightAt, gateHeight, openGate, TUB, wheelTravel,
 } from '../../../src/world/castle/freightRoute.ts';
 
 test('the train parks square, with no travel or steering until the unloading is over', () => {
@@ -73,7 +73,7 @@ test('both rims cover the slope on arrival and departure even when turning aroun
 test('the wheels, hub caps and handler clear the turret foot and kitchen table both ways', () => {
   const { x: across, z: along, r } = KEEP.turret;
   let gap = Infinity, worst = '';
-  for (let i = 0; i <= DELIVERY.gone * 24; i++) {
+  for (let i = DELIVERY.begins * 24; i <= DELIVERY.gone * 24; i++) {
     const t = i / 24;
     if (t > DELIVERY.arrives && t < DELIVERY.leaves) continue;
     const van = freightAt(t);
@@ -84,7 +84,9 @@ test('the wheels, hub caps and handler clear the turret foot and kitchen table b
       const table = Math.hypot(Math.max(0, Math.abs(x + 22.71) - 0.475), Math.max(0, Math.abs(z + 23.2) - 1.15));
       const ramp = alongLine(RAMP.line, x, z);
       const kerb = ramp.along > 0 && ramp.along < 10.2 ? RAMP.half - 0.14 - ramp.off : Infinity;
-      const clear = Math.min(turret, table, kerb) - size;
+      const bridge = z > 32.7 && z < 46.5 ? 1.99 - Math.abs(x - GATE.x) : Infinity;
+      const tub = Math.hypot(x - TUB.x, z - TUB.z) - TUB.radius;
+      const clear = Math.min(turret, table, kerb, bridge, tub) - size;
       if (clear < gap) {
         gap = clear;
         worst = `${part} t=${t}, (${x}, ${z})`;
@@ -120,6 +122,19 @@ test('the grille waits for the inspection and clears both ends of the train on b
     }
   }
   assert.ok(entered > 90 && left > 90);
+});
+
+test('the guard keeps the spikes up for a visitor caught on the far side', () => {
+  let height = gateHeight(-22, 0, 0, true);
+  assert.equal(height, 0);
+  for (let i = -660; i < 60; i++) height = gateHeight(i / 30, height, 1 / 30, true);
+  assert.equal(height, 2.64);
+  for (let i = 60; i < 120; i++) {
+    const next = gateHeight(i / 30, height, 1 / 30, false);
+    assert.ok(height - next <= 1.71 / 30);
+    height = next;
+  }
+  assert.equal(height, 0);
 });
 
 test('a raven cannot start, land or hop onto the route', () => {

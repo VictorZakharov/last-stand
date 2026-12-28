@@ -10,6 +10,7 @@ import { wayTo } from '../walkPath';
 import type { PorterMark } from './porter';
 import { MILL_POSTS } from './porterMill';
 import type { DoorWatch, Passage } from './sentry';
+import { stairTurn } from './stairTurn';
 import { FOOT_Z } from './wardQueue';
 
 const foot: WardSpot = [0, FOOT_Z];
@@ -98,7 +99,9 @@ class Walker {
     const queued = !this.passage && (byFoot || leaving && final) &&
       door.stairs.wait(at, byFoot, door.changing, dt);
     const facing = leaving ? Math.PI : this.post.yaw;
-    const direction = left > 0.0001 ? Math.atan2(dx, dz) : final ? facing : at.yaw;
+    const way = left > 0.0001 ? Math.atan2(dx, dz) : final ? facing : at.yaw;
+    const direction = byFoot && !this.passage
+      ? stairTurn(way, left, target, path[this.leg + (leaving ? 1 : -1)]) : way;
     const angle = turn(direction - at.yaw);
     at.yaw += clamp(damp(0, angle, 7, dt), -2.8 * dt, 2.8 * dt);
     if (left < 0.0001) {
@@ -124,12 +127,20 @@ class Walker {
       (p.x - at.x) * dx + (p.z - at.z) * dz > 0.1 * left;
     const blocked = queued || near(hero, 1.03) || others.some(w => w !== this && !w.mark.absent && near(w.mark, 0.88));
     const onFlight = Math.abs(at.x) < 0.1 && crossing(at.z);
-    const wanted = Math.abs(angle) < 0.62 && !blocked ?
-      Math.min(onFlight ? 0.8 : 0.95, (final || this.passage ? 0.13 : 0.41) + 2.4 * left) : 0;
+    const approach = this.passage && !leaving ? 0.8 : final || this.passage ? 0.13 : 0.41;
+    const turning = Math.abs(angle) >= 0.62;
+    const rounding = this.speed > 0.28 && Math.hypot(at.x, at.z - FOOT_Z) < 0.8;
+    const wanted = !blocked && (!turning || rounding) ?
+      Math.min(turning ? 0.43 : onFlight ? 0.8 : 0.95, approach + 2.4 * left) : 0;
     this.speed = damp(this.speed, wanted, 7, dt);
     const step = blocked ? 0 : Math.min(left, dt * this.speed);
     at.x += dx * step / left;
     at.z += dz * step / left;
+    if (byFoot && !this.passage && step === left) {
+      if (!leaving) door.stairs.clear(at);
+      this.leg += leaving ? 1 : -1;
+    }
+    this.passage?.advance(left - step);
     at.stairs = Math.abs(at.x) < 0.1 && crossing(at.z);
     at.floor = Math.abs(at.x) < 0.1 ? clamp(KEEP_FLOOR - STEP.rise *
       ((at.z - FRONT.edge) / FRONT.going + 0.5), COURT, KEEP_FLOOR) : COURT;

@@ -139,6 +139,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   Pose Wren first, then update Needle. The whistle releases her for two circuits, narrow over the east
   lane until she clears the turret. Wren collects her on returning to the mews. If supper starts during
   the descent, finish the approach before turning for the block. Changing the target midair jumped 4.6 m.
+  Give each pinch its own breath. A conversation can hold her hand between them until the bird returns.
+  `core/sounds/falconry.ts` plays the wing clip on the world bus so a solo pause hushes it too.
 - `blooms.ts`, `roses.ts`, `clipped.ts`, `greenery.ts`: a flower is a clump on an instanced mesh, coloured at its vertices. A
   hedge is a mesh with its leaves' picture on it and a fringe of real leaves at its edges. Thin leaves alone read as wire.
   Flowers are in patches of 13 m, each an instanced mesh, so the ward's side of the wall draws none of them. Each kind has
@@ -307,42 +309,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   `roofFlags.ts`, `roomSight.ts`, `roseGlass.ts`, `rugPainting.ts`, `stairFade.ts`, `storey.ts`: the keep's shell, its stair
   and upper floor, what goes for the camera, its lamps, its outside: read
   [`docs/agents/highwarden-keep.md`](../../../docs/agents/highwarden-keep.md) before changing one.
-- `keepRoom.ts` uploads scenery while seating folk. Rescan both floors for additions under the storey.
-  `decorWorker.ts` builds wall finishes, archive shelves, chapel fittings, furniture and hearths.
-  Start during the yard, dispatch the hall first and keep moving parts such as the banner local.
-  Preserve the merged chess set when the screen first sees the board. Reassembling all 32
-  pieces in `showPosition` cost 20–24 ms in a single courtyard tick, reported under screens.
-  Replay placements by section, order and name. Reject mismatches.
-  Measure bounds and collision hulls in floor coordinates
-  before merging siblings. Keep overhead groups separate, moving seats and lights live, and
-  fixed seats linked to their collision circles. A late worker must never hold the door open.
-  Send small batches of whole props and yield within each batch as meshes are restored.
-  Take batches before the panels, the hall and the lower rooms. Check each count and the
-  keep's outfit count. Queue its clothing behind the ward's so each gets the correct uniforms.
-  A late hall batch left 40 ms of work on one walking frame. Use shelveAsOneSteps for large
-  bookcases. Write directly into final vertex buffers. A last merge of hundreds of volumes can
-  stall a frame even when the shelves yield. Keep the register and movable volume separate.
-  Drop cached bounds when a piece gets more children on the page. Wrap only static geometry,
-  such as the linen table before Nell's moving sheet.
-  Transfer interactive assemblies together when they share object references. The chessboard
-  uses roomPack to keep its pieces, sliding chairs and obstacles linked. Lab castle checks
-  those identities, and --canary exercises the fallback without the board worker.
-  `roomsAhead.ts` steps the same build from arrival in the ward and remembers when all uploads
-  and pipeline compiles are done. Rechecking the global queue on entry cost 5 s after a ready walk.
-  Keep it resident until the player leaves the ward.
-  Share the frame deadline with gameplay. Stop earlier when exploring beyond 30 m.
-  In 00MG-8H8E and 7P92-WN1M the same first five seconds after arrival averaged about 21 ms
-  of CPU per frame. Compare the lab's First walk line as well as gaps and press to first frame.
-  Inspect Walk # for each spike. If keep work dominates, split the named generator at prop
-  boundaries and check both worker and fallback paths. If tick dominates, inspect player,
-  arena and render separately. A faster average alone can hide a missed frame.
-  Indoor positions are local. Check village portal proximity only outside. The ward walk could trigger
-  a fight build, costing 48 ms in a single tick (`lab castle --entry --key`).
-  `lab castle --cold` walks straight to the keep before visiting the ward speakers on the way out.
-  It measures the press through the first indoor frame on the browser clock. Use `--entry` for that leg alone.
-  One task queue builds ahead during the walk and hold. A second pass on input costs a frame.
-  Yield between windows, pieces of furniture and groups of bounds checks. The knight's surface comes
-  from wardPrep.worker, the pieces are carved one at a time with the active table restored between them.
+- `keepRoom.ts` uploads scenery while seating folk. Read [building the keep](../../../docs/agents/castle-keep.md)
+  before changing its build order, lighting or performance checks.
 - `keepRooms.ts`: a place takes ten lights, two of them casting (`arena.ts`' check), so the candles are lit pieces and one
   light stands for a table's or a ring's. A light within half a metre of a wall or a body burns it white: the hearth's
   stands 1.7 m out, and the cook's over the pot (at his belly it was a glare by night).
@@ -372,8 +340,9 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `orders.ts` keeps Isolde's quill and signet in the ward so both stay on the desk when she leaves.
   Seat the working tool in her right fist after posing. Pause the task when spoken to and keep her
   facing the desk while her eyes and head turn. The wax takes the Marshal's star on the upstroke.
-  For the pointer use the same 18 spans as `bent` draws. Move the grip along the length of the
-  pointer to keep its brass tip on the ink. Lift the shaft clear before turning it over the chart.
+  Follow the same 18 road spans as `bent` draws. Subtract the posed left index length and allow
+  for its pad. Ease her shoulder back at the near bend. Her right hand rests on the wood after
+  writing and must lift before the fingers curl around the seal.
 - `pailWater.ts` follows the moving bucket openings beneath the pipes and the liquid plane against the tilted staves. `WATER_STOP` places the wash trough and the carrier together. The bail hangs on the rope while the pail rotates about its pins. Driving the entire handle round sent the pail through the cord. Keep the hands on the sliding grips and the beam on his shoulders.
   Back out to `WELL_TURN` before turning and line up there on the way in. Check both ends of each pail against the coping.
 - `panelling.ts`, `roomWalls.ts`, `hallRoof.ts`: walls and ceilings are a mesh a stretch. What hangs over the panelling
@@ -529,6 +498,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   while weight transfers from the level walk, or the right boot slides back at 24 Hz.
   Check the actual boot shapes through the turn at each end. The walk may resume on either foot.
 - `vaultStores.ts`: what stands on the great vault's floor, put by for a feast.
+- `visitor.ts` lets the stationary watch follow the player on the same floor and ahead of the post.
+  The visible arc is wider than the 50° head turn. Keep a working handoff or a passing load in focus first.
 - `volume.ts` uses an upright book from the fourth shelf beneath the east window. `workingVolume` separates
   its existing matrix and colour before batching the row. The index draws it by the recessed paper, then
   the middle finger presses the rounded spine. The quill stays in his right hand throughout the visit.

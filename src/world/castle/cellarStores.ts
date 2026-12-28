@@ -319,4 +319,3 @@ export function grainStore(yard: Yard, shell: FloorShell): void {
   });
   hungOn(shell.inner.between, 'a sconce', west, 9.0, EAST, 0, mats, (node) => sconce(node, mats, 0, 1.95));
 }
-
