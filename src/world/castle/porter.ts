@@ -45,6 +45,7 @@ export interface Portage {
   brokenSeal?: boolean;
   /** Open seam and grain trickle, from closed to fully open. */
   damage?: number;
+  spillAge?: number;
   /** Surface of the catch bowl in the room. */
   spillY?: number;
 }
@@ -156,7 +157,7 @@ export function* porters(parent: Node, mats: CastleMats): Generator<void | Promi
       const damage = job?.load === 'sack' ? clamp(job.damage ?? 0, 0, 1) : 0;
       sack.seam!.visible = damage > 0;
       sack.seam!.scale.x = damage;
-      spill.show(t, damage, job?.spillY == null ? 0 : job.spillY - job.y);
+      spill.show(job?.spillAge ?? 0, damage, job?.spillY == null ? 0 : job.spillY - job.y);
       for (const person of carriers) person.pose(dt, t, job, active);
     },
     contacts() {

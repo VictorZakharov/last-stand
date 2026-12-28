@@ -122,7 +122,8 @@ export function receiving(parent: Node, mats: CastleMats) {
   // from its slot after release. Fixed walls here ran right through both arms.
   const shutter = framed(base, 0, -1.28, 0);
   const winch = framed(base, 0, 2.41, -0.44);
-  const catches = framed(platform, 0, -0.049, 0.14);
+  const catches = framed(platform, 0, 0, 0.14);
+  catches.name = 'spill bowl';
   for (const s of [-1, 1]) {
     board(side, 0.11, 2.62, 0.13, 0.545 * s, 0, -0.5, mats.beams);
     board(shutter, 0.046, 1.55, 1.01, 0.56 * s, 0, 0.034, mats.darkWood);
@@ -148,15 +149,16 @@ export function receiving(parent: Node, mats: CastleMats) {
     board(shutter, 1.13, 0.19, 0.046, 0, 0.195 * k, 0.54, mats.planks);
   }
   const ropes = [-1, 1].map(s => drum(base, 0.014, 0.014, 1, s * 0.451, 0, -0.317, mats.sack));
-  // A shallow metal spill cup sits in the recessed lip behind the sack.
+  // The cellar sends up a shallow metal bowl with the empty grain tray.
   vessel(catches, [[0, 0], [0.064, 0], [0.091, 0.073], [0.087, 0.078], [0.057, 0.014], [0, 0.014]],
-    0, 0.049, 0, mats.pewter, 16);
-  const grain = drum(catches, 0.073, 0.054, 0.046, 0, 0.063, 0, mats.crumb);
+    0, 0, 0, mats.pewter, 16);
+  const grain = drum(catches, 0.073, 0.054, 0.046, 0, 0.014, 0, mats.crumb);
+  grain.name = 'caught grain';
   platform.position.y = BAY.floor;
   catches.visible = false;
   for (const part of [side, shutter, winch]) mergeRoom(part);
   const move = (job: Unloading) => {
-    const { u, scale, rejected, down, up, action, damage } = job;
+    const { u, scale, rejected, down, up, action, caught } = job;
     const stroke = rejected ? 0 : down - up;
     const cover = rejected ? 0 : easeIn(u, 31.5, 33.5) * easeIn(u, 60, 58);
     shutter.position.y = -1.28 + 1.28 * cover;
@@ -167,10 +169,10 @@ export function receiving(parent: Node, mats: CastleMats) {
       rope.position.y = 2.41 - rope.scale.y / 2;
     }
     winch.rotation.x = stroke * 2.88 / 0.123;
-    catches.visible = action.load === 'sack';
-    grain.visible = damage > 0 || job.split && u > 28 && u < 47;
-    grain.scale.y = easeIn(u, 25.1, 28.4);
-    grain.position.y = 0.063 + 0.023 * grain.scale.y;
+    catches.visible = action.load === 'chest' && u >= 47 || action.load === 'sack' && u < 47;
+    grain.visible = caught > 0;
+    grain.scale.y = caught;
+    grain.position.y = 0.014 + 0.023 * caught;
   };
   return { base, move, platform, shutter };
 }

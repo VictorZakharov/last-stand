@@ -1,7 +1,7 @@
 // Run the actual supply train, carriers, scale and gate in one room. Use
 // world-space readings through attachment changes, including rejected jars.
 import { COURT } from '../../src/data/castlePlan';
-import { Node, Quat, Vec3, World } from '../../src/engine/api/index.ts';
+import { type InstancedMesh, Mat4, Node, Quat, Vec3, World } from '../../src/engine/api/index.ts';
 import { preloadHands } from '../../src/entities/models/hands';
 import { G } from '../../src/state';
 import type { Obstacle } from '../../src/types';
@@ -35,6 +35,11 @@ export async function deliveryCheck(hz: number) {
   const pin = group.getObjectByName('scale pin')!;
   const cracked = bearers.cargo.basket.getObjectByName('broken wax seal')!;
   const intact = bearers.cargo.basket.getObjectByName('wax seal')!;
+  const dish = hoist.platform.getObjectByName('spill bowl')!;
+  const grain = dish.getObjectByName('caught grain')!;
+  const stream = bearers.cargo.sack.getObjectByName('spilling grain') as InstancedMesh;
+  const drop = new Mat4();
+  let spills = 0, spilled = 0, changed = 0, error = 0;
   const p = new Vec3(), grips: Contact[] = [];
   let drift = 0, twist = 0, hand = 0, count = 0, seated = 0, deck = 0, fastest = 0;
   let canary = false, when = '', lost = 0, reason = '';
@@ -45,14 +50,34 @@ export async function deliveryCheck(hz: number) {
       const start = startOf(load);
       const last = new Vec3(), lastQ = new Quat();
       const node = bearers.cargo[load];
-      const scan = index === 8 && load === 'basket' ? 60 : 41;
+      const scan = index === 8 && load !== 'barrel' ? 60 : 41;
       for (let i = -hz; i < scan * hz; i++) {
         const u = i / hz, t = start + u;
         G.time = t;
+        const before = dish.visible;
         step(dt, index, t);
+        if (index === 8 && before !== dish.visible) {
+          if (hoist.platform.visible) faults.push('Bowl appeared on an exposed lift');
+          changed++;
+        }
+        if (stream.visible) {
+          if (!dish.visible || !hoist.platform.visible) lost++;
+          const level = grain.position.y + 0.023 * grain.scale.y;
+          for (let k = 0; k < stream.count; k++) {
+            stream.getMatrixAt(k, drop);
+            if (drop.elements[0] < 0.0005) continue;
+            dish.worldToLocal(stream.localToWorld(p.setFromMatrixPosition(drop)));
+            if (p.y > 0.078) continue;
+            if (Math.hypot(p.x, p.z) > 0.087 || p.y < level - 0.0001) spilled++;
+            if (p.y < level + 0.004) {
+              error = Math.max(error, Math.abs(p.y - level - 0.003));
+              spills++;
+            }
+          }
+        }
         if (cracked.visible !== (index === 8) || cracked.visible === intact.visible) lost++;
         const { action, rejected, phase, down } = unloading(index, t);
-        if (u < 0 || u > 55.35) {
+        if (u < 0 || rejected && u > 55.35) {
           train.bed.worldToLocal(node.getWorldPosition(p));
           const here = atTail(load, t);
           deck = Math.max(deck, Math.hypot(p.x + here.x, p.y - here.y, p.z + here.z));
@@ -103,6 +128,8 @@ export async function deliveryCheck(hz: number) {
     }
   }
   step(dt, 10, -1);
+  measured.push(`Spill bowl ${spills} landings, ${spilled} missed, surface gap ${error.toFixed(5)} m`);
+  if (spills < hz * 3 || spilled || changed !== 2 || error > 0.0011) faults.push('Grain missed the catch bowl');
   measured.push(`Bearing ${seated} samples, platform ${drift.toFixed(5)}, deck ${deck.toFixed(5)} m`);
   measured.push(`Clerk ${count} contacts, gap ${hand.toFixed(5)} m ${when}, canary ${canary}`);
   measured.push(`Vessels ${fastest.toFixed(3)} m/s ${reason}, turn ${twist.toFixed(2)} rad/s, lost ${lost}`);

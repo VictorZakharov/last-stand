@@ -240,9 +240,13 @@ export class GrainSpill {
     const drop = Math.max(0, 0.115 - floor - 0.003);
     const flight = Math.sqrt(drop / 4.905);
     for (let i = 0; i < grains.count; i++) {
-      const u = (i / grains.count + t * 1.25) % 1;
-      const age = Math.min(flight, u * 0.8);
-      const r = amount * (0.002 + (i % 5) * 0.00055);
+      // Stagger release down the seam. Bury each grain as it settles
+      // before reusing the instance, with no first frame of hovering grain.
+      const elapsed = t - i * 0.2 / grains.count;
+      const cycle = elapsed < 0 ? 0 : elapsed % 0.2;
+      const age = Math.min(flight, cycle);
+      const settle = elapsed < 0 ? 0 : clamp(1 - (cycle - flight) / 0.039, 0, 1);
+      const r = amount * settle * (0.002 + (i % 5) * 0.00055);
       point.set(0.023 * Math.sin(i * 3.5) * (flight ? age / flight : 0), 0.115 - 4.905 * age * age,
         0.141 + (0.088 + 0.02 * Math.sin(7 * i)) * (flight ? age / flight : 0));
       size.set(r, r, r * 1.4);

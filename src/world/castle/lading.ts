@@ -3,7 +3,7 @@
 import { COURT } from '../../data/castlePlan';
 import { GOODS, type Goods } from './dayBook';
 import { carryHeight, porterMark, type Portage, type PorterMark } from './porter';
-import { BAY, carryAt, easeIn, unloading } from './unload';
+import { carryAt, easeIn, unloading } from './unload';
 
 type Mark = Pick<PorterMark, 'x' | 'z' | 'yaw'>;
 const south = 0, east = Math.PI / 2, north = Math.PI, west = -east;
@@ -72,6 +72,6 @@ export function lading(job: ReturnType<typeof unloading>): Portage {
   const y = COURT + seat + (carryHeight[a.load] - seat) * a.lift;
   const slope = phase < 12 && (a.load === 'sack' || a.load === 'basket');
   const pitch = slope ? -Math.atan(0.06) * easeIn(a.lift, 0.08, 0) : 0;
-  return { ...a, y, pitch, damage, spillY: COURT + BAY.floor + 0.025, brokenSeal,
+  return { ...a, y, pitch, damage, spillAge: job.u - 24.9, spillY: y + 0.014 + 0.046 * job.caught, brokenSeal,
     overWheel: a.load === 'chest' && phase < 12, crew: [marks(job, 0), marks(job, 1)] };
 }

@@ -90,6 +90,8 @@ export function unloading(index: number, t: number) {
   const scale = weighing * easeIn(u, 34, 31);
   const surface = phase < 12 ? atTail(load, t).y : BAY.floor - 0.012 * scale;
   const damage = split ? easeIn(u, 24.9, 25.5) * easeIn(u, 28.7, 28.15) : 0;
+  // The first grains fall about a tenth of a metre before the pile rises.
+  const caught = split ? easeIn(u, 25.045, 28.72) : 0;
   const brokenSeal = manifest(index, 'basket').rejected;
-  return { action, u, phase, gate, surface, rejected, returning, split, damage, scale, down, up, brokenSeal };
+  return { action, u, phase, gate, surface, rejected, returning, split, damage, scale, down, up, brokenSeal, caught };
 }
