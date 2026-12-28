@@ -1,5 +1,5 @@
 // Touch entry, talk targets and the full return trip through Highwarden.
-import { asText, problemsIn } from '../commandKit.mjs';
+import { asText, problemsIn, tunesFrom } from '../commandKit.mjs';
 import { COMMON_OPTIONS, SETUP_OPTIONS } from '../optionKit.mjs';
 
 export default {
@@ -12,10 +12,12 @@ export default {
     furniture: { kind: 'switch',
       help: 'check hip motion approaching beds and chairs on both floors without the trip from the arch' },
     entry: { kind: 'switch', help: 'stop after the keep opens, before the furniture and return route' },
+    tune: SETUP_OPTIONS.tune,
   },
   each(side, options) {
     return side.command('castle', { canary: Boolean(options.canary), entry: Boolean(options.entry),
-      key: Boolean(options.key), furnitureOnly: Boolean(options.furniture), view: options.view });
+      key: Boolean(options.key), furnitureOnly: Boolean(options.furniture), view: options.view,
+      tune: options.tune === undefined ? undefined : tunesFrom(options.tune) });
   },
   textOf: asText,
   problemsOf: problemsIn,

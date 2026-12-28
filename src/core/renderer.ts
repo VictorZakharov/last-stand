@@ -1817,7 +1817,9 @@ function shotTaken(from: HTMLCanvasElement): void {
  */
 export const frameApart = {
   take: null as {
-    camera: PerspectiveCamera; taken(canvas: HTMLCanvasElement): void;
+    camera: PerspectiveCamera; taken?(canvas: HTMLCanvasElement): void;
+    /** in place of `taken`: the engine's own canvas, the picture on it for this task alone (ui/squareRead.ts) */
+    drawn?(engine: HTMLCanvasElement): void;
     /** run round the draw (what the picture leaves out hidden for it alone, ui/roomShot.ts) */
     around?(draw: () => void): void;
     /** the scene alone: the labels, the outline and the panels left off it */
@@ -1862,10 +1864,14 @@ function drawApart(width: number, height: number, graded: Parameters<typeof draw
       frameApart.take ??= ask;
       return;
     }
+    if (ask.drawn) {
+      ask.drawn(gl.domElement);
+      return;
+    }
     const frame = ask.squarePx
       ? rustFrameSquare(ask.squarePx, ask.squareFilter)
       : rustFrame(frameRect().width, frameRect().height);
-    if (frame) ask.taken(frame);
+    if (frame) ask.taken?.(frame);
   } finally {
     setWholeView(whole);
     aimSight(G.camera);

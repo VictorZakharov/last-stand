@@ -907,6 +907,13 @@ export class Company {
 
   constructor(private readonly built: Built) {}
 
+  /** Everyone left out while `draw` runs: the minimap's picture is of the rooms alone. */
+  leftOut(draw: () => void): void {
+    const seen = this.walkers.map(({ body: { root } }) => root).filter(({ visible }) => visible);
+    for (const root of seen) root.visible = false;
+    try { draw(); } finally { for (const root of seen) root.visible = true; }
+  }
+
   /** The south wall and the people behind it share a camera cut. */
   showVestibule(shown: boolean): void {
     for (const w of this.walkers) w.showVestibule(shown);

@@ -56,8 +56,9 @@ import { AHEAD } from '../../engine/pipelinesAside';
 import { perfClock } from '../../core/perfClock';
 import { landLooks } from './pass/highland';
 import { cullPastWalls } from './pastWalls';
+import { wardMap } from './map/wardMap';
 import { cullAcross, gardenUploads } from './wardSight';
-import { furnishYard, LAMP, lightYard } from './yard';
+import { furnishYard, LAMP, lightYard, POSTS } from './yard';
 
 /** how far off the air hides what's seen from its walls (m): the farther ridge's crest is at 196 */
 const CLEAR_TO = 380;
@@ -390,6 +391,7 @@ export function* buildCastle(group: Node, workers = false, floors?: Promise<Room
     },
     get look() { return lookNow(); },
     byHour: 'sky',
+    map: wardMap([...POSTS, ...garden.lanterns.map(({ x, z }) => [x, z] as const)]),
     sun: SUN,
     relief,
     update(dt, t) {

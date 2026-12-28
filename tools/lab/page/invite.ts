@@ -163,7 +163,7 @@ export async function inviteFrameBeside(lab: Lab, { leak }: { leak: boolean }): 
           G.camera.quaternion.copy(asked.camera.quaternion);
           G.camera.updateMatrixWorld();
         }
-        asked.taken(canvas);
+        asked.taken?.(canvas);
       },
     };
     const beside = await frameShown(lab);

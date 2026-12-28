@@ -38,6 +38,7 @@ import { HallDoor } from './hallDoor';
 import { hallWatch } from './hallWatch';
 import { fading, shownFrom } from './stairFade';
 import { keepRelief } from './storey';
+import { keepMap } from './map/keepMaps';
 import { furnishAbove } from './upperRooms';
 import { boardAhead } from './boardAhead';
 
@@ -207,11 +208,36 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
   };
   pieceIn('keep ladder');
   const ladder = new RoomLadder(group);
+  /** how much of the upper floor is there, as he's seen */
+  let upper = 1;
+  /** a floor drawn from above for the minimap: no roof, every wall whole, nobody in it, the upper floor its own picture's */
+  const drawnWhole = (floor: number, draw: () => void): void => {
+    const [sides, roof, storey, whole] = [{ ...shown }, roofed, storeyed, solid];
+    for (const side of SIDES) showSide(side, true);
+    walls.held(() => {
+      showRoof(false);
+      showStorey(floor > 0);
+      reveal(1);
+      walls.show(true, floor > 0, shown);
+      beasts.visible = false;
+      try { company.leftOut(draw); }
+      finally {
+        beasts.visible = true;
+        for (const side of SIDES) showSide(side, sides[side]);
+        showRoof(roof);
+        showStorey(storey);
+        reveal(upper);
+        solid = whole;
+      }
+    });
+    walls.show(storeyed, storeyed && roofed, shown);
+  };
   pieceIn('keep ready');
   return {
     id: 'castleKeep', group, wall, obstacles, seats,
     get look() { return byTheHour(shell.glass, SKY); },
     byHour: 'windows',
+    map: keepMap({ drawnWhole }),
     relief,
     update(dt, t) {
       const height = G.player?.obj?.position.y ?? 0;
@@ -244,7 +270,7 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
       // (both blend the walls: one at a time)
       if (share === 1 && close && him && viewMode() !== 'first') walls.look(eye, him, stands >= relief.upper!.from);
       else walls.whole();
-      reveal(share);
+      reveal(upper = share);
       const storey = share > 0;
       solid = share === 1;
       if (roof !== roofed) showRoof(roof);
@@ -258,7 +284,7 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
     showAll() {
       for (const side of SIDES) showSide(side, true);
       walls.whole();
-      reveal(1);
+      reveal(upper = 1);
       solid = true;
       showRoof(true);
       showStorey(true);

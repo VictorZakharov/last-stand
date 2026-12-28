@@ -64,6 +64,7 @@ import { updateFloaters } from './ui/floaters';
 import { noteBank } from './ui/choiceLesson';
 import { initHud, showHud, buildHotbar, banner, showDecision, hideDecision, resetDecision, updateHud, updateVillageMinimap, readyMinimapPaced, renderSpoils } from './ui/hud';
 import { minimapBesideBag } from './ui/minimapColumn';
+import { placeMapHere } from './ui/placeMinimap';
 import { roomMapped } from './ui/roomMinimap';
 import { releaseVillagePause } from './ui/pauseSheet';
 import { cancelProfile, profiling } from './ui/profileTab';
@@ -1825,7 +1826,7 @@ function update(dt: number, draw = true): void {
     // (with the bag or the stash open on a desktop it stands beside their panel where it has room, ui/minimapAside.ts:
     // out of doors and in the Homestead, whose rooms it maps)
     const besideBag = villageActive() && !!panelsOpen() && !villageCardOf() && minimapBesideBag()
-      && (!G.arena.room || roomMapped(G.arena.room));
+      && (!G.arena.room || roomMapped(G.arena.room) || !!placeMapHere());
     const indoors = villageActive() && !villageCardOf() && !!G.arena.room && !idOpen('wordwatch') && !idOpen('talk') && (!panelsOpen() || besideBag);
     updateVillageMinimap(dt, villageOut || (besideBag && !G.arena.room), indoors);
     updateCrestBlow(dt, revealed && G.mode === 'menu' && G.arena.place === 'village' && !heroSelectOpen(), villageMapOpen());

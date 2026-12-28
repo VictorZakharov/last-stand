@@ -93,7 +93,7 @@ function minimapFrame(): { left: number; top: number; inner: number; across: num
 }
 
 /** Where on the page the minimap shows the arena's point `at` (css px), turned by the camera's yaw. */
-function onMinimap(at: XZ): [number, number] | null {
+export function onMinimap(at: XZ): [number, number] | null {
   const m = minimapFrame();
   if (!m) return null;
   const yaw = cameraYaw(), x = (at[0] - m.mid[0]) * m.scale, z = (at[1] - m.mid[1]) * m.scale;

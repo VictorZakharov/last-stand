@@ -4,6 +4,7 @@
 import { mkdirSync } from 'node:fs';
 import { useLocalTemp } from '../lab/node/browser.mjs';
 import { lowerPriority } from '../lab/node/priority.mjs';
+import { paintMaps } from './maps.mjs';
 import { OUT, runOnce } from './runs.mjs';
 import { broughtUp, forwarded, serve, stopServing } from './serve.mjs';
 
@@ -65,6 +66,7 @@ lowerPriority();
 mkdirSync(OUT, { recursive: true });
 useLocalTemp(OUT);
 if (words[0] === 'serve') await serve(readArguments);
+else if (words[0] === 'maps') process.exitCode = await paintMaps(words.slice(1), console.log) ? 0 : 1;
 else if (words[0] === 'stop') console.log(await stopServing() ? 'castle: stopped' : 'castle: nothing was serving');
 else {
   // (read here first, so a mistake in it is said at once)

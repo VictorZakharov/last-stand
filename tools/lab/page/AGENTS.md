@@ -185,6 +185,10 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   array's bytes are outside it, so a canary of a 2 MB `Uint8Array` a wave went unseen (it leaks plain objects). What a
   leak keeps is named by `--snapshots`' way from the root to a sample of each kind: grouped by the first holder alone,
   a node's holders are its own children's `parent` edges and named nothing (`node/fightHeap.mjs`, `stepsFromRoot`).
+- `minimapFloors.ts`: `lab minimap --floors`: the map read off the frame against the same with his floor asked for by
+  its number (`PLACE_MAP.only`), and against every other floor, which must differ, or two floors that look alike would
+  pass. The painting's slices are timed by the browser's clock (`perfClock`): by the page's own, which stands still in
+  a frame, a floor was painted whole in one. What laying the map turned costs is beside the village's plan's.
 - `minimapPictures.ts`: `lab minimap`'s pictures: the village by day and at midnight, the crypt and the Thornwood with foes stood round the hero at the minimap's reach, the Homestead's two rooms. Each is checked drawn (its box found in the frame) and inside the window, then pictured close up round that box; `--canary` puts the minimap's column away, which every stand must catch.
 - `music.ts`: the village's lobby plays the hour's battleground's track (`biomeOfHour`): each round holds the hour to its battleground's (`HOUR_OF`), and the lab's own hour had the forest's lobby play the crypt's.
 - `musicJudge.ts`, `musicStream.ts`: a streamed track's sources are its chunks, each started where the one before

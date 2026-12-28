@@ -1,9 +1,10 @@
 // `lab minimap`: the minimap pictured close up as the player sees it, at a round of stands (the village by day and by
-// night, the hall of heroes stood in by day and by night, its inside drawn with no roof, the crypt and the Thornwood with foes round the hero at its reach, the Homestead's two rooms, its living
-// room's stair half climbed and its loft), and the whole screen at some of them for its place in the HUD. From play:
-// "lets uplift the minimap... it's really lacking right now" (#1236's session): what it draws and how it reads is
-// judged on these pictures, held to another commit's by `--ab`. Each stand checks the minimap is drawn and inside the
-// window; `--canary` puts its column away, which every stand must catch.
+// night, the hall of heroes stood in by day and by night, its inside drawn with no roof, the crypt and the Thornwood
+// with foes round the hero at its reach, the Homestead's two rooms, its living room's stair half climbed and its loft,
+// and Highwarden's four places, each zoomed out to all of it too), and the whole screen at some of them for its place
+// in the HUD. From play: "lets uplift the minimap... it's really lacking right now" (#1236's session): what it draws
+// and how it reads is judged on these pictures, held to another commit's by `--ab`. Each stand checks the minimap is
+// drawn and inside the window; `--canary` puts its column away, which every stand must catch.
 import type { Clip, Lab, Pictured } from './lab';
 import { G } from '../../../src/state';
 import { Vec3 } from '../../../src/engine/api';
@@ -12,6 +13,7 @@ import type { BiomeId } from '../../../src/data/biomes';
 import { groundHeight } from '../../../src/world/ground';
 import { MINIMAP_METRES } from '../../../src/ui/minimapHooks';
 import { minimapDrawn } from '../../../src/ui/minimapColumn';
+import { ACROSS, setMinimapAcross } from '../../../src/ui/minimapZoom';
 import { putAway } from '../../../src/ui/kit/shownOnPage';
 import { standAt } from './draws';
 import { foeKind } from './death';
@@ -19,6 +21,7 @@ import { goInto, standAt as standInRoom } from './decorStand';
 import { LOFT } from '../../../src/data/houses/home';
 import type { RoomId } from '../../../src/data/houses';
 import { HALL, TERRACE } from '../../../src/data/village';
+import { castleStands, goToCastleStand, paintedWhole, type CastleStand } from './minimapCastleStands';
 
 /** the hours the village is lit for: the late afternoon of the owner's pictures, and midnight */
 const DAY = 16;
@@ -41,6 +44,8 @@ interface Stand {
   whole?: boolean;
   /** a house's rooms, where the minimap can't zoom */
   rooms?: boolean;
+  /** pictured again zoomed out to all of its place */
+  far?: boolean;
 }
 
 /** The zoom's buttons as the page has them (`minimapZoom.ts`), where the commit has them: whether each is held off. */
@@ -114,6 +119,12 @@ const inLivingRoom = (at: { x: number; z: number }, floor: number) => async (lab
   await standInRoom(lab, at.x, at.z, Math.PI, 'third', floor);
 };
 
+/** The hero at `stand` in Highwarden, its map painted whole. */
+const inCastle = (stand: CastleStand) => async (lab: Lab): Promise<void> => {
+  await goToCastleStand(lab, stand);
+  await paintedWhole(lab);
+};
+
 /** Every stand, in order. */
 function stands(): Stand[] {
   return [
@@ -127,6 +138,9 @@ function stands(): Stand[] {
     { name: 'the Homestead, its living room', go: inHomestead('home'), rooms: true },
     { name: 'the Homestead, half way up its stair', go: inLivingRoom(ON_STAIR, 0), rooms: true },
     { name: 'the Homestead, on its loft', go: inLivingRoom(ON_LOFT, LOFT.top), whole: true, rooms: true },
+    ...castleStands().map((stand) => ({
+      name: stand.name, go: inCastle(stand), far: true, whole: stand.whole,
+    })),
   ];
 }
 
@@ -155,6 +169,16 @@ export interface MinimapRead {
   moments: Pictured[];
 }
 
+/** The stand's place zoomed out to all of it, then back at the zoom it had. */
+async function farPicture(lab: Lab, stand: Stand, clip: Clip): Promise<Pictured> {
+  setMinimapAcross(Infinity);
+  await lab.step(SETTLE_FRAMES);
+  const picture = await lab.screen(`${stand.name}, zoomed out`, [], clip);
+  setMinimapAcross(ACROSS);
+  await lab.step(SETTLE_FRAMES);
+  return picture;
+}
+
 /** One stand walked to, let settle and pictured (with `canary`, its column put away first). */
 async function readStand(lab: Lab, stand: Stand, canary: boolean, read: MinimapRead): Promise<void> {
   await stand.go(lab);
@@ -167,6 +191,8 @@ async function readStand(lab: Lab, stand: Stand, canary: boolean, read: MinimapR
     if (!clip) {
       if (!canary) read.problems.push(`${stand.name}: no minimap drawn`);
       read.lines.push(`${stand.name}: no minimap drawn`);
+      // (what an A/B's other side shows there)
+      if (stand.whole) read.moments.push(await lab.screen(`${stand.name}, the screen`));
       return;
     }
     if (canary) read.problems.push(`${stand.name}: the canary (the minimap's column put away) went unseen`);
@@ -177,6 +203,7 @@ async function readStand(lab: Lab, stand: Stand, canary: boolean, read: MinimapR
     read.lines.push(`${stand.name}: the minimap ${clip.width - MARGIN_PX * 2} css px across at ${clip.x},${clip.y}`);
     read.moments.push(await lab.screen(`${stand.name}, the minimap`, [], clip));
     if (stand.whole) read.moments.push(await lab.screen(`${stand.name}, the screen`));
+    if (stand.far) read.moments.push(await farPicture(lab, stand, clip));
   } finally {
     if (wrap) putAway(wrap, false);
   }

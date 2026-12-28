@@ -20,7 +20,7 @@ Part of [`src/ui/AGENTS.md`](../../src/ui/AGENTS.md). Paths below are relative t
 
 - `houseMarks.ts` draws the Hollis reward plaque above the Library door or the scholar inside. A finished parchment hunt takes priority over an unclaimed War Table medallion. The target must be in view and the entire plaque must fit. `anchorLabel` with `'fade'` uses the current art bounds and HUD scale to fade near an edge, also used by the scroll shelf. The minimap keeps its gold ring for directions. `lab training --table` sweeps the door across both edges and back, then checks the indoor plaque. `lab quest` checks the parchment hand-in.
 
-- `minimapArena.ts`, `minimapBezel.ts`, `minimapGpu.ts`, `minimapPropKit.ts`, `minimapProps.ts`, `minimapStamps.ts`, `villageMinimap.ts`: the minimap as drawn, read [`docs/agents/ui-minimap.md`](ui-minimap.md) first. Anything new drawn under the turning map goes into the kept canvases, never into the repaint (`lab minimap --redraws`).
+- `minimapArena.ts`, `minimapBezel.ts`, `minimapGpu.ts`, `minimapPropKit.ts`, `minimapProps.ts`, `minimapStamps.ts`, `placeMinimap.ts`, `villageMinimap.ts`: the minimap as drawn, read [`docs/agents/ui-minimap.md`](ui-minimap.md) first. Anything new drawn under the turning map goes into the kept canvases, never into the repaint (`lab minimap --redraws`).
 - `minimapAside.ts`: with the bag open on a desktop the minimap's column stands beside its panel, as the choice
   after a wave does (`decisionAside.ts`), gliding there and back over 0.3 s; in the village it shows with the bag
   only there (`minimapBesideBag`, read in `main.ts`), and the training's tracker stays in it (from the owner: "when

@@ -17,6 +17,7 @@ npm run castle -- --keep topup stairs bridge ridersroom page-up  # its first flo
 npm run castle -- --high top library solar chamber   # its second floor
 npm run castle -- --cellars top vault well gaoler    # its cellars
 npm run castle -- rooftop roofturret roofbeacon      # its roof, walked on
+npm run castle -- maps                               # the minimap's maps alone, painted in seconds (ward, keep, high, cellars)
 npm run castle -- motion                             # measure the tools, shield contacts and full patrols
 npm run castle -- delivery 30hz                      # cart, receiving crew, clerks and cellar hoist
 npm run castle -- delivery 24hz cellar               # boot spacing on the household stair at dawn and closing

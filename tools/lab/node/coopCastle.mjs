@@ -1,5 +1,7 @@
 // lab coop --scenarios castle --cold. The room opens on each machine in its own time.
 // Check the folk as soon as the room changes, before waiting for partners over the link.
+import { castleOnMaps } from './coopCastleMap.mjs';
+
 const ROOM_FRAMES = 3600;
 const HEARD = 90;
 /** a spot of the ward's court, the roof's by the hatch over it (`ON_ROOF`): one place's two floors, 15 m apart */
@@ -107,7 +109,14 @@ export async function castleTogether(pair, callPage, lines, { canary, pictures }
     if (arrived.size !== pair.pages.length) return [...problems, step + ': only ' + arrived.size + ' arrived'];
     await pair.run(HEARD);
     if (pictures) lines.push((await pair.picture('castle-' + step)).join(', '));
-    if (step === 'keep') await bridge(pair, lines, problems);
+    if (step === 'keep') {
+      await bridge(pair, lines, problems);
+      const found = await castleOnMaps(pair, callPage, lines, { canary });
+      if (!canary) problems.push(...found);
+      else if (found.length !== 1) {
+        problems.push('canary: a partner looked for on the wrong floor of the map: ' + found.join('; '));
+      }
+    }
     if (step === 'back') {
       const found = [];
       await roof(pair, lines, found, canary);
