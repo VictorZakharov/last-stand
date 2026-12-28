@@ -125,6 +125,9 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
 - `studio.ts` sets the camera after the simulation step. A second view at zero elapsed time still
   updates cutaways and the floor under the hero. Keep the planted feet, wrists and head in the
   same place. `workshop redraw` compares both views during the watch change and the water run.
+- `studio.ts` can start a conversation on a job cue. Film `--keep linen --at 16.8 --film 10.5
+  --hero 4,4 --talk housekeeper@pin:0.22:1.5` to stop Nell a frame before pickup. The pin used
+  to jump 23 cm on resuming work. In `--keep motion` check the return as well as the outward reach.
   A second base pose without the leg solver moved a hand by 79 mm. Count moving actors too.
   For freight check the driver and both porters separately, including during a pivot with the chest.
 - `transitions.ts` checks the whole round at 30 Hz, including unlabelled walks and task changes.

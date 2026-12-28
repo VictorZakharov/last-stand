@@ -129,7 +129,33 @@ let lights: ReturnType<typeof arenaLights>;
 
 /** Cross shift boundaries at playback speed, independent of how long rendering takes. */
 let clock = false;
+let interruption: { actor: Node; id: string; action: string; phase: number; seconds: number; until?: number } | null;
+
+/** Begin one visit at the chosen point of the job, even when a different walk led up to it. */
+function visitor(talk?: string): void {
+  interruption = null;
+  if (!talk?.includes('@')) {
+    castleTalk.with = talk ?? null;
+    return;
+  }
+  const [id, cue, ...rest] = talk.split('@');
+  const actor = room.group.getObjectByName('castle ' + id);
+  const [action, at, duration, ...extra] = cue.split(':');
+  const phase = Number(at), seconds = Number(duration);
+  if (!actor || !action || !at || !(phase >= 0 && phase < 1) || !(seconds > 0 && Number.isFinite(seconds))
+    || extra.length || rest.length) throw Error('Expected --talk housekeeper@pin:0.22:1.5');
+  interruption = { actor, id, action, phase, seconds };
+  castleTalk.with = null;
+}
+
 function advance(step: number): void {
+  const call = interruption;
+  if (call) {
+    const work = call.actor.userData;
+    if (call.until === undefined && work.action === call.action && work.phase >= call.phase)
+      call.until = G.time + call.seconds;
+    if (call.until !== undefined) castleTalk.with = G.time + 1e-6 < call.until ? call.id : null;
+  }
   if (clock) holdHour(hourNow() + step / 3600);
   G.time += step;
   room.update(step, G.time);
@@ -286,7 +312,7 @@ async function ready({ hour = 10, at = 2, hero, talk, task, him = false }: Asked
   aimSun(lights.moon, room.sun);
   placed = !!hero;
   if (hero) Object.assign(G.player.pos, { x: hero[0], z: hero[1] });
-  castleTalk.with = talk ?? null;
+  visitor(talk);
   if (at > ran) run(at - ran);
   ran = Math.max(ran, at);
   if (task) untilDoing(task);
@@ -552,7 +578,11 @@ const castleStudio = {
   freight: (names: string[]) => freightCheck(names.includes('60hz') ? 60 : 30),
   delivery: (names: string[]) => (names.includes('cellar') ? cellarDeliveryCheck : deliveryCheck)(
     names.includes('60hz') ? 60 : 30),
-    counts, instances, check, pieces, costs, unknown,
+  counts, instances, check, pieces, costs,
+  get unknown() {
+    return interruption && interruption.until === undefined
+      ? [...unknown, 'Did not reach ' + interruption.id + ' doing ' + interruption.action] : unknown;
+  },
   room: () => room, G,
 };
 Object.assign(window, { castleStudio });

@@ -80,6 +80,7 @@ npm run castle -- --keep coals --at 38 --film 12 --hero 0,0 --size 640,400 --tag
 npm run castle -- --keep hooks --at 50 --film 7 --hero 0,0 --size 640,400 --tag balance
 npm run castle -- --keep linen --film 23 --hero 4,4 --size 640,400 --tag fold  # from the loose hem to a pinned bundle
 npm run castle -- --keep linen --at 72 --film 17.5 --hero 0,0 --size 640,400 --tag return  # her next round
+npm run castle -- --keep linen --talk housekeeper@pin:0.22:1.5 --at 17 --film 10 --hero 4,4  # stop just before pickup
 npm run castle -- check                              # the ward and the keep walked and looked over for faults (--keep, --high, --cellars: that one)
 npm run castle -- --keep culls                       # what no doorway shows left out, held to the frame drawn whole (--high, --cellars)
 npm run castle -- culls                              # the same of what the ward's walls hide
@@ -97,6 +98,8 @@ npm run castle -- 0,2.6,11,0,1.9,-8,58               # from a point, to a point,
 - `--him` stands a plain figure of a man's size where the hero would be, to see whether what's seen through leaves him in sight.
 - `--empty` pictures the place with nobody in it, in a third of the time. `--at <s>` how far into its day, `--hero <x,z>` where the hero stands (who looks up at him), `--talk <id>` one of them
   talked to, `--task <name>` a `doer` view at that job, `--size <w,h>`, `--tag <name>` put after each file's name (`keep` for the keep).
+  For a single interruption use `--talk id@action:phase:seconds`. It starts on the first matching action at or
+  beyond that fraction of the motion. The studio reports a missed cue if the take ends before it happens.
 - What takes its colours from a photo waits for it (`PHOTOGRAPHED`, `studio.ts`): without the cobbles' the studio drew grey stones no
   player sees, and a review failed them.
 - `check` pictures nothing: it walks both places' floors, the keep's upper one and its stairs too (`checks.ts`,
