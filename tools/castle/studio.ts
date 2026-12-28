@@ -42,6 +42,7 @@ import { holdCutFades } from '../../src/core/cutFade';
 import { updateSeeThrough } from '../../src/core/seeThrough';
 import { pieceCosts, pieceSheet, type Sheet } from './pieces';
 import { PLACES, type PlaceId } from './places';
+import { sampleRate } from './sampling';
 import type { View } from './views';
 import { standIn } from './standIn';
 import { workshop } from './workshop';
@@ -600,7 +601,7 @@ async function motion(names: string[] = []): Promise<{ measured: string[]; fault
   POSED.always = true;
   if (names.includes('gallery')) {
     if (PLACE !== 'keep') throw Error('Gallery checks need --keep');
-    return galleryRoute(room, names.includes('60hz') ? 60 : 30);
+    return galleryRoute(room, sampleRate(names));
   }
   return motionCheck({ room, inside: INSIDE, run }, names.includes('shifts'));
 }
@@ -608,14 +609,13 @@ async function motion(names: string[] = []): Promise<{ measured: string[]; fault
 const castleStudio = {
   async yardshift(names: string[]) {
     await ready({ at: 0.6, hero: [0, 13] });
-    return yardShiftCheck(room, names.includes('60hz') ? 60 : 30);
+    return yardShiftCheck(room, sampleRate(names));
   },
   armour, chancery, culls, fewer, grooming, hawking, service, workshop, motion, picture, drawnWith, frame, ready,
-  porters: (names: string[]) => portersCheck(names.includes('60hz') ? 60 : 30,
+  porters: (names: string[]) => portersCheck(sampleRate(names),
     names.includes('tailoring'), names.includes('attachments')),
-  freight: (names: string[]) => freightCheck(names.includes('60hz') ? 60 : 30),
-  delivery: (names: string[]) => (names.includes('cellar') ? cellarDeliveryCheck : deliveryCheck)(
-    names.includes('60hz') ? 60 : 30),
+  freight: (names: string[]) => freightCheck(sampleRate(names)),
+  delivery: (names: string[]) => (names.includes('cellar') ? cellarDeliveryCheck : deliveryCheck)(sampleRate(names)),
   counts, instances, check, pieces, costs,
   get unknown() {
     return interruption && interruption.until === undefined

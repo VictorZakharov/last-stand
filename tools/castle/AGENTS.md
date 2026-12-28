@@ -121,6 +121,9 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   resume on a different foot because the film ran at 24 Hz and the seek at 30.
   Draw all angles before the next step. Advancing once per view used to start a second
   film a whole take late. Decode and count every frame before replacing the previous clip.
+- `sampling.ts` selects 24, 30 or 60 Hz. Compare speeds per second and distances in metres.
+  Run `delivery 24hz cellar` as well as 30 and 60. At 24 the returning porter crossed his feet
+  turning out of the stair. A remainder test with a fractional frame interval skipped the racks.
 - `service.ts` samples the first 4.5 seconds of `motion` too, since that's when he fills the west cup.
   Track the same napkin from the pitcher arm to the table and back. Check its top against the fingers
   and allow its underside to touch the plank. A separate wiper could pass while the napkin hung unused.

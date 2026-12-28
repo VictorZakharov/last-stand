@@ -4,6 +4,7 @@ import { fromWalls, groundAt, KEEP, KEEP_ROOF, RING, TOWER, WALLS } from '../../
 import { Node, Raycaster, Vec3, World, type Mesh } from '../../src/engine/api/index.ts';
 import { fistOn, preloadHands } from '../../src/entities/models/hands';
 import { toGroup, type Head } from '../../src/entities/models/head';
+import { sampleRate } from './sampling';
 import { transitions } from './transitions';
 import { holdHour } from '../../src/game/clock';
 import { G } from '../../src/state';
@@ -250,7 +251,7 @@ export function falconry(room: Node) {
     if (!air && above > 2) flights++;
     air = above > 2;
   }
-  function report(measured: string[], faults: string[]) {
+  function report(measured: string[], faults: string[], hz = 30) {
     measured.push('Reward contact ' + portion + ', unsupported ' + detached + ', gap ' + under.toFixed(4)
       + ' to ' + over.toFixed(4) + ' at ' + worstAt + ', pickup ' + start);
     if (!portion || detached) faults.push('Reward off the hand');
@@ -275,7 +276,7 @@ export function falconry(room: Node) {
       || skinnedGap > 0.012) faults.push('Missed two-note whistle');
     measured.push(`Needle leash ${pulled} pull, ${wound} wind, miss ${mistake.toFixed(4)} at ${
       slipping}, travel ${furthest.toFixed(3)}, wrist ${wrist.toFixed(1)} at ${awkward}`);
-    if (pulled < 85 || wound < 85 || mistake > 0.008 || wrist > 65
+    if (Math.min(pulled, wound) * 30 < 85 * hz || mistake > 0.008 || wrist > 65
       || furthest < 0.075) faults.push('Loose or bent grip on glove strap');
     measured.push(`Needle bill ${pecks} samples, distance ${closest.toFixed(4)} to ${farthest.toFixed(
       4)}, palm gap ${low.toFixed(4)} to ${high.toFixed(4)}, missing ${missing}, offset ${billMiss.toArray().map(
@@ -283,15 +284,16 @@ export function falconry(room: Node) {
     if (pecks < 10 || farthest > 0.018 || missing || high > 0.003 || low < -0.003) faults.push('Missed the morsel');
     if (clear < 0.65) faults.push('Falcon flew too close to the masonry');
     if (flyingFrames < 10 || nearest < 0.025) faults.push('Falcon clipped Wren on landing or takeoff');
-    if (flights < 2 || height < 20 || jump > 0.72 || lead || turns < 90) faults.push('Falcon flight or false climb');
-    if (meals < 175 || missed) faults.push('Handled the falcon while away');
+    if (flights < 2 || height < 20 || jump * hz > 21.6 || lead || turns < 3 * hz)
+      faults.push('Falcon flight or false climb');
+    if (meals * 30 < 175 * hz || missed) faults.push('Handled the falcon while away');
   }
   return { sample, report };
 }
 
 /** Exercise the falconer without building the ward. */
 export async function hawking(names: string[] = []) {
-  const hz = names.includes('60hz') ? 60 : 30;
+  const hz = sampleRate(names);
   const dt = 1 / hz;
   G.scene = new World();
   G.player = { pos: { x: 0, z: 13 }, obj: { position: { y: 0 } } } as unknown as typeof G.player;
@@ -374,8 +376,8 @@ export async function hawking(names: string[] = []) {
     }
     if (hour === 10) {
       if (!paused) faults.push('Missed conversation while feeding');
-      work.report(measured, faults);
-      movement.report(measured, faults);
+      work.report(measured, faults, hz);
+      movement.report(measured, faults, hz);
       // A visitor keeps Wren talking from just after launch until the bird is back.
       // Resuming the second note of this whistle must not send her away again.
       const previous = castleTalk.with;

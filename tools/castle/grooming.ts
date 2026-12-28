@@ -12,6 +12,7 @@ import { OAT_BED } from '../../src/world/castle/oats';
 import { castleTalk } from '../../src/world/castle/talking';
 import { wardRelief } from '../../src/world/castle/wardFloors';
 import { setRelief } from '../../src/world/ground';
+import { sampleRate } from './sampling';
 
 const ray = new Raycaster();
 const origin = new Vec3(), direction = new Vec3();
@@ -261,7 +262,9 @@ export class Grooming {
     this.visits.get(head)!.push([...gaps, at.z]);
   }
 
-  check(measured: string[], faults: string[]): void {
+  check(measured: string[], faults: string[], hz = 30): void {
+    // Minimum durations in frames of a 30 fps take, independent of sampling.
+    const duration = (count: number) => count * 30 / hz;
     const low = Math.min(...this.cradle), high = Math.max(...this.cradle);
     measured.push(`Groom palm up ${this.supportUp.toFixed(3)}, chin gap ${low.toFixed(4)} to ${high.toFixed(
       4)} over ${this.cradle.length} frames`);
@@ -271,11 +274,11 @@ export class Grooming {
     const contacts = this.cleaning.filter(([x, y, ...rows]) => Math.abs(x) < 0.0595 && Math.abs(y) < 0.016
       && rows.every(z => Math.abs(z + 0.0165) < 0.01));
     measured.push('Leather pad contact ' + contacts.length + '/' + sweep.length + ', sweep ' + width.toFixed(3) + ' m');
-    if (sweep.length < 60 || contacts.length !== sweep.length || width < 0.075) faults.push('Brush off pad');
+    if (duration(sweep.length) < 60 || contacts.length !== sweep.length || width < 0.075) faults.push('Brush off pad');
     const facing = Math.min(...this.inspection);
     measured.push(`Bristles facing Tobin during inspection, minimum cosine ${facing.toFixed(3)} over ${
       this.inspection.length} samples`);
-    if (this.inspection.length < 26 || !(facing > 0.8)) faults.push('Inspecting the back of the brush');
+    if (duration(this.inspection.length) < 26 || !(facing > 0.8)) faults.push('Inspecting the back of the brush');
     measured.push(`Brush above wrist by at least ${this.clearance.toFixed(3)} m during inspection`);
     if (!(this.clearance > 0.015)) faults.push('Wrist over the brush during inspection');
     for (const [head, samples] of this.visits) {
@@ -288,7 +291,7 @@ export class Grooming {
         .map(v => v.toFixed(3)).join(' to ');
       measured.push(`${name} contact ${touching.length}/${samples.length}, travel ${travel.toFixed(3)} m`
         + `, middle gap ${range(samples.map(row => row[1]))}, all rows ${range(gaps)} m`);
-      if (samples.length < 95 || !(travel > 0.085) || touching.length !== samples.length
+      if (duration(samples.length) < 95 || !(travel > 0.085) || touching.length !== samples.length
         || gaps.some(value => !(value > -0.027 && value < 0.025))) faults.push('Brush off ' + name);
     }
     measured.push(`Feed held for ${this.feed.length} samples, largest gap ${Math.max(...this.feed).toFixed(3)} m`);
@@ -298,9 +301,9 @@ export class Grooming {
       this.grainGap.toFixed(4) + '@' + this.grainAt.toFixed(3) + ', depth ' + this.handDepth.toFixed(4));
     if (!Number.isFinite(this.margin) || this.margin < 0 || this.grainGap > 0.002 || this.handDepth > 0.003)
       faults.push('Oat bin clearance');
-    if (!(this.pickup >= 0 && this.pickup < 0.055) || this.highest > 0 || this.seated > 0.001 || this.handful < 64)
-      faults.push('Unsupported oats');
-    if (this.feed.length < 55 || !(Math.max(...this.feed) < 0.015)) faults.push('Oats left the lip');
+    const scooped = this.pickup >= 0 && this.pickup < 0.055 && duration(this.handful) >= 64;
+    if (!scooped || this.highest > 0 || this.seated > 0.001) faults.push('Unsupported oats');
+    if (duration(this.feed.length) < 55 || !(Math.max(...this.feed) < 0.015)) faults.push('Oats left the lip');
   }
 }
 
@@ -369,7 +372,7 @@ export async function grooming(names: string[] = []): Promise<{ measured: string
   for (const wait of company.seating([], CASTLE_FOLK.filter(person => person.id === 'stablehand'))) await wait;
   const groom = group.getObjectByName('castle stablehand')!;
   const contact = new Grooming(group);
-  const hz = names.includes('60hz') ? 60 : 30;
+  const hz = sampleRate(names);
   const carry = contact.carry(hz);
   const measured: string[] = [], faults: string[] = [];
   const step = 1 / hz;
@@ -426,7 +429,7 @@ export async function grooming(names: string[] = []): Promise<{ measured: string
     }
     for (const stance of feet) stance.sample();
   }
-  contact.check(measured, faults);
+  contact.check(measured, faults, hz);
   measured.push(`Interrupted ${interrupted.size} jobs, palm drift ${drift.toFixed(4)} m ${worst}`);
   if (interrupted.size !== 9) faults.push('Missed grooming interruption');
   if (drift > 0.012) faults.push('Lost the horse during conversation');

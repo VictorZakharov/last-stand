@@ -9,6 +9,7 @@ type Spot = readonly [number, number];
 type Post = Pick<PorterMark, 'x' | 'z' | 'yaw'>;
 export interface Walk extends PorterMark {
   stair?: number;
+  pivot?: number;
   shown: boolean;
 }
 
@@ -82,10 +83,10 @@ export function indoorRoute(room: Station, posts: readonly Post[]) {
   const routes = posts.map((p, i) => route(path(room, p, i === 1)));
   const first = 0.5 - edge(sign) / going;
   const start = room === 'cellar' ? 0 : 54;
-  const speed = 1.06, ramp = 0.55, pivot = 1.45, swivel = 1.05;
+  const speed = 1.06, ramp = 0.55, pivot = 1.45, swivel = 1.35, settle = 0.32;
   const climb = (9.5 - first) * 0.58;
   const duration = (length: number) => length / speed + ramp;
-  const span = duration(routes[0].length) + pivot + swivel + climb + 3.4;
+  const span = duration(routes[0].length) + pivot + settle + swivel + climb + 3.4;
   return {
     start, span, close: room === 'cellar' ? 54 : 0,
     at(i: number, seconds: number, leaving: boolean): Walk {
@@ -94,11 +95,13 @@ export function indoorRoute(room: Station, posts: readonly Post[]) {
       const stairs = t - pivot - duration(length);
       const reverse = leaving ? 0 : Math.PI;
       if (stairs >= 0) {
-        const stair = first + Math.max(0, stairs - swivel) / 0.58;
+        const phase = (stairs - settle) / swivel;
+        const stair = first + Math.max(0, stairs - settle - swivel) / 0.58;
         const point = onStone(sign, stair);
-        const yaw = turn(arch.turn + Math.PI, point.yaw, stairs / swivel) + reverse;
+        const yaw = turn(arch.turn + Math.PI, point.yaw, phase) + reverse;
         return { x: point.x, z: point.z, yaw, floor: Math.max(stair, 0) * sign * rise,
-          shown: stairs < swivel + climb, stair: stairs >= swivel ? stair : undefined };
+          shown: stairs < settle + swivel + climb, stair: phase >= 1 ? stair : undefined,
+          pivot: phase < 1 ? phase : undefined };
       }
       const u = Math.min(Math.max(0, t - pivot), -stairs);
       const d = speed * (u < ramp ? u * u / (2 * ramp) : u - ramp / 2);

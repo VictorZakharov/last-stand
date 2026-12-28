@@ -23,6 +23,7 @@ import { drill } from './drill';
 import { kitchen, ladleJoint } from './kitchen';
 import { manuscript } from './manuscript';
 import { waterRound } from './pails';
+import { sampleRate } from './sampling';
 import { shiftGear } from './shiftGear';
 import { transitions } from './transitions';
 
@@ -479,8 +480,8 @@ function redraws(company: Company, group: Node, hz: number) {
 
 /** Run selected workers at the requested frame rate without scenery. */
 export async function workshop(names: string[]) {
-  const hz = Number(names[0]?.match(/^(24|30|60)hz$/)?.[1]) || 30;
-  if (names[0] === hz + 'hz') names = names.slice(1);
+  const hz = sampleRate(names);
+  names = names.filter(name => name !== hz + 'hz');
   if (names.length === 1 && names[0] === 'break') return shiftGear(hz);
   if (names.length === 1 && names[0] === 'drill') {
     G.scene = new World();

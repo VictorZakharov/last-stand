@@ -19,6 +19,7 @@ npm run castle -- --cellars top vault well gaoler    # its cellars
 npm run castle -- rooftop roofturret roofbeacon      # its roof, walked on
 npm run castle -- motion                             # measure the tools, shield contacts and full patrols
 npm run castle -- delivery 30hz                      # cart, receiving crew, clerks and cellar hoist
+npm run castle -- delivery 24hz cellar               # boot spacing on the household stair at dawn and closing
 npm run castle -- delivery 60hz cellar               # both lifts, shelf handoffs and the walk past the racks
 npm run castle -- yardshift 60hz                     # last delivery, keep door, seven treads and dawn return
 npm run castle -- freight 60hz                       # leather, hooves, cart, rollers and the water crossing
@@ -101,6 +102,8 @@ npm run castle -- arrive --hour 21                   # by night
 npm run castle -- 0,2.6,11,0,1.9,-8,58               # from a point, to a point, a field of view
 ```
 
+- `delivery`, `freight`, `grooming`, `hawking`, `porters`, `workshop`, `yardshift` and `--keep motion gallery`
+  accept `24hz`, `30hz` (default) or `60hz`. These set the simulation step for checks. Films stay at 30 fps.
 - `--him` stands a plain figure of a man's size where the hero would be, to see whether what's seen through leaves him in sight.
 - `--empty` pictures the place with nobody in it, in a third of the time. `--at <s>` how far into its day, `--hero <x,z>` where the hero stands (who looks up at him), `--talk <id>` one of them
   talked to, `--task <name>` a `doer` view at that job, `--size <w,h>`, `--tag <name>` put after each file's name (`keep` for the keep).

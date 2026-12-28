@@ -15,6 +15,7 @@ import type { Portage, Porters } from '../../src/world/castle/porter';
 import { setRelief } from '../../src/world/ground';
 import { drawerCords, palletBearings, pantryBearings, parcelSeat } from './cellarDeliveryBearings';
 import { shiftCheck } from './indoorShift';
+import { bearingFrame } from './sampling';
 import { shutterCheck } from './shutters';
 import { transitions } from './transitions';
 
@@ -140,7 +141,7 @@ function observe(team: Porters, stops: Obstacle[], hz: number, kitchen = false) 
     if (!(speed < 1.6 && gap < 0.001 && clear > 0.225)) faults.add('path');
     for (const issue of faults) failures.push(label + ' ' + issue);
     furniture.report(measurements, failures);
-    for (const track of tracks) track.report(measurements, failures);
+    for (const track of tracks) track.report(measurements, failures, hz);
   }
   function stride() {
     furniture.sample();
@@ -224,7 +225,7 @@ export async function cellarDeliveryCheck(hz = 30) {
       }
       if (run.u < 4) pallet.getWorldPosition(deck);
       else deck.set(rack.x, RAIL.high, rack.z);
-      if (i % (hz / 5) === 0 && (run.u <= 1 || run.u >= 8)) {
+      if (bearingFrame(i, hz) && (run.u <= 1 || run.u >= 8)) {
         const item = room.team.cargo[run.load];
         if (run.u <= 1) seats.sample('trolley', run.load, item, pallet);
         else seats.sample('rack', run.load, item, room.station);
@@ -277,7 +278,7 @@ export async function cellarDeliveryCheck(hz = 30) {
     pantry.sample(upper.team.cargo[job.load]);
     const cupboard = t < 5 ? upper.lift : upper.pantry;
     cupboard.tray.getWorldPosition(deck);
-    if (active && t < 13 && !job.lift && i % (hz / 5) === 0)
+    if (active && t < 13 && !job.lift && bearingFrame(i, hz))
       seats.sample(t < 5 ? 'lift' : 'pantry', job.load, upper.team.cargo[job.load], cupboard.tray);
     kitchen.sample(job, deck, active && t < 13);
     if (active && t >= 13 && upper.pantry.shutter.position.y > 0.72) faults.push('open pantry');

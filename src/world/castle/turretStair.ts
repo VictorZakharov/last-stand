@@ -1,6 +1,6 @@
 // The arch across a room's corner into the turret behind it (data/castleStairs.ts), and what's seen through it: the
 // winding stair, going up or down round its newel, lit by a candle on its wall; or a privy's plank door, shut. The stair
-// is a door to use: nobody walks up it, so it's drawn as far as the arch shows.
+// is a door for the hero. The household staff walk the visible steps.
 import { ARCHWAY, CUT, archOf, signsOf, TURRETS, type TurretDoor } from '../../data/castleStairs';
 import { INSIDE } from '../../data/castleKeep';
 import { Mat4, Node } from '../../engine/api/index.ts';
@@ -62,6 +62,10 @@ export function turretArch({ corner, way }: TurretDoor, floor: number, high: num
   put(turret, shapes.cylinder(newel, newel, head - foot, 14).translate(0, (head + foot) / 2, 0), mats.trim);
   for (const y of [0.9, 2.6]) band(turret, mats, newel, y, 0.03, 0.09);
   const going = (TAU - LANDING * 2) / STEPS;
+  // The square floor ends in a point under the round landing. Bridge
+  // both open corners under the jambs, just below the landing surface.
+  const sill = -MIDDLE - Math.sqrt(room * room - half * half) + 0.06;
+  put(frame, shapes.box(half * 2 + 0.02, 0.16, sill), mats.trim, 0, -0.077, -sill / 2);
   put(turret, ringWall(newel - 0.02, room + 0.02, -0.16, 0.004, -LANDING, LANDING), mats.trim);
   if (way === 'up') put(turret, shapes.circle(room + 0.05, 28).rotateX(-Math.PI / 2), mats.flags, 0, 0.002, 0);
   for (let k = 0; k < STEPS; k++) {
