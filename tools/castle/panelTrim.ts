@@ -1,5 +1,5 @@
 // Follow the studs and their own fabric edges through a stride and a flight of stairs.
-import { COURT, FRONT, FRONT_FOOT, KEEP_FLOOR, STEP } from '../../src/data/castlePlan';
+import { COURT, FRONT, FRONT_FOOT, groundAt, KEEP_FLOOR, STEP } from '../../src/data/castlePlan';
 import { Vec3, type SkinnedMesh } from '../../src/engine/api/index.ts';
 import type { Body } from '../../src/world/castle/folk';
 import { outfit, type Role } from '../../src/world/castle/outfit';
@@ -43,9 +43,21 @@ function stitches(mesh: SkinnedMesh): Stitch[] {
   return matches;
 }
 
-function steps(body: Body, hz: number, sample: () => void) {
-  const dt = 1 / hz, speed = 0.84;
+function steps(body: Body, hz: number, sample: () => void, measured: string[], faults: string[], gown: boolean) {
+  const dt = 1 / hz, speed = gown ? 0.95 : 0.74;
+  const mesh = body.root.getObjectByName('castle cloth') as SkinnedMesh;
+  const { position } = mesh.geometry.attributes;
+  const hem: number[] = [];
+  const point = new Vec3();
+  // Below the knee the long hem, braid, cape and its binding stand well
+  // outside the boots. A level paving check misses the uphill tread entirely.
+  for (let i = 0; i < position.count; i++) {
+    point.fromBufferAttribute(position, i);
+    if (point.y < 0.55 && Math.hypot(point.x, point.z) > 0.26) hem.push(i);
+  }
+  if (gown && hem.length < 500) throw Error('Missing the floor-length gown');
   for (const sign of [-1, 1]) {
+    let gap = Infinity, caught = '';
     const goal = { x: 0, z: sign * speed };
     const stair = new Treads(body.gait.legs.measureFeet());
     const start = sign > 0 ? FRONT.edge - 0.9 : FRONT_FOOT + 0.9;
@@ -58,6 +70,20 @@ function steps(body: Body, hz: number, sample: () => void) {
       body.pose(dt, time, { goal, speed, stair, left: null, right: null, look: null, lean: 0, turn: 0 });
       body.root.updateMatrixWorld(true);
       sample();
+      const pose = mesh.poser();
+      for (const i of hem) {
+        pose(i, point).applyMatrix4(mesh.matrixWorld);
+        const d = point.y - groundAt(point.x, point.z);
+        if (d >= gap) continue;
+        gap = d;
+        const rest = new Vec3().fromBufferAttribute(position, i);
+        caught = [z, rest.x, rest.y, rest.z].map(n => n.toFixed(3)).join(',');
+      }
+    }
+    if (hem.length) {
+      const where = sign > 0 ? 'descending' : 'ascending';
+      measured.push(`Skirt ${where}, ${hem.length} vertices, ${gap.toFixed(4)}m at root Z and rest XYZ ${caught}`);
+      if (!(gap > 0)) faults.push('Skirt through stone ' + where);
     }
   }
 }
@@ -82,7 +108,7 @@ export function panelTrim(body: Body, id: Role) {
     sample,
     report(hz: number, measured: string[], faults: string[]) {
       const level = frames;
-      if (id === 'castellan' || id === 'guard') steps(body, hz, sample);
+      if (id === 'castellan' || id === 'guard') steps(body, hz, sample, measured, faults, id === 'castellan');
       const stamp = `${points.length} stitches, ${frames - level} stair frames`;
       measured.push(`${id} trim ${stamp}, ${gap.toFixed(5)}m`);
       if (points.length !== 25 || !(gap < 0.0001)) faults.push(id + ' loose hem trim');

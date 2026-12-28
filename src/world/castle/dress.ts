@@ -54,7 +54,8 @@ function sew(piece: Geometry): Geometry {
   return piece.setIndex(indexOf(joined));
 }
 
-type Joint = Exclude<keyof Joints, 'P'>;
+export interface Hem { front: Bone; train: Bone; leftFold: Bone; rightFold: Bone }
+type Joint = Exclude<keyof Joints, 'P'> | keyof Hem;
 export interface Cut {
   joints: Joint[];
   pieces: { stuff: Stuff; index: Attribute['array']; attributes: { name: string; size: number; array: Attribute['array'] }[] }[];
@@ -70,9 +71,22 @@ const point = new Vec3();
 export class Dress {
   private readonly pieces: Record<Stuff, Geometry[]> = { cloth: [], metal: [], skin: [] };
   private readonly joints: Node[] = [];
+  hem?: Hem;
 
   constructor(private readonly root: Node) {
     root.updateMatrixWorld(true);
+  }
+
+  /** These controls match their hip and knee parents on the level. On
+   * steps they let the skirt hang free of the raised shin. */
+  skirt(rig: Joints): Hem {
+    if (!this.hem) {
+      this.hem = { front: new Bone(), train: new Bone(), leftFold: new Bone(), rightFold: new Bone() };
+      rig.hips.add(this.hem.front, this.hem.train);
+      rig.kneeL.add(this.hem.leftFold);
+      rig.kneeR.add(this.hem.rightFold);
+    }
+    return this.hem;
   }
 
   private boneOf(joint: Node): number {
@@ -162,7 +176,7 @@ export class Dress {
 
   /** The body in its rest pose. The page adds hats after it has the actual head. */
   cut(rig: Joints): Cut {
-    const names = new Map(Object.entries(rig).map(([key, joint]) => [joint, key as Joint]));
+    const names = new Map(Object.entries({ ...rig, ...this.hem }).map(([key, joint]) => [joint, key as Joint]));
     const joints = this.joints.map((joint) => {
       const name = names.get(joint);
       if (!name) throw new Error('Clothing attached outside its rig');
@@ -179,7 +193,10 @@ export class Dress {
 
   private readonly prepared = new Set<Geometry>();
   fromCut(rig: Joints, cut: Cut): void {
-    for (const name of cut.joints) this.joints.push(rig[name]);
+    for (const name of cut.joints) {
+      this.joints.push(name === 'front' || name === 'train' || name === 'leftFold' || name === 'rightFold'
+        ? this.skirt(rig)[name] : rig[name]);
+    }
     for (const { stuff, index, attributes } of cut.pieces) {
       const geometry = new Geometry().setIndex(new Attribute(index, 1));
       for (const { name, array, size } of attributes) geometry.setAttribute(name, new Attribute(array, size));

@@ -64,7 +64,7 @@ function trunk(rows: Rows, drape?: Drape, from = 0, to = TAU, cover?: { wide: nu
     // same curve, fading the extra clearance out below the apron.
     const toe = Math.max(0, Math.cos(angle));
     const lift = drape && drape.foot < 0.1
-      ? (0.025 + 0.115 * toe ** 5) * smooth(0.35, drape.foot + 0.045, y) : 0;
+      ? (0.072 + 0.093 * toe ** 4) * smooth(0.35, drape.foot + 0.045, y) : 0;
     return V(x, y + lift, z + front * toe ** 2);
   })));
   if (to - from >= TAU - 0.001) closeSeam(made, angles.length);
@@ -152,6 +152,7 @@ export function dressTrunk(dress: Dress, j: Joints, look: Outfit, id: CastleSpea
   const hips = 0.95, waist = 1.07;
   const bust = woman ? 0.034 : 0.006, narrow = woman ? 0.88 : 1;
   const gown = hem < 0.35;
+  const skirtLift = hem < 0.1 ? dress.skirt(j) : undefined;
   /** A gown rides the rising knee, then falls from it. Share the swing across a wider fold below
    * the knee and give a quarter of the weight back to the hips at the hem. Never bind a point to more
    * than four bones, including the apron, braid and cloak that move with the same folds. */
@@ -180,9 +181,13 @@ export function dressTrunk(dress: Dress, j: Joints, look: Outfit, id: CastleSpea
       const left = smooth(-span, span, at.x);
       by(j.thighL, (1 - shin) * left);
       by(j.thighR, (1 - shin) * (1 - left));
-      by(j.kneeL, (shin - drop) * left);
-      by(j.kneeR, (shin - drop) * (1 - left));
-      by(j.hips, drop);
+      by(skirtLift?.leftFold ?? j.kneeL, (shin - drop) * left);
+      by(skirtLift?.rightFold ?? j.kneeR, (shin - drop) * (1 - left));
+      if (skirtLift && drop > 0) {
+        const share = clamp(0.5 + at.z / 0.72, 0, 1);
+        by(skirtLift.front, drop * share);
+        by(skirtLift.train, drop * (1 - share));
+      } else by(j.hips, drop);
       return;
     }
     const chest = smooth(1.1, 1.3, at.y), spine = smooth(0.94, 1.08, at.y) * (1 - chest);

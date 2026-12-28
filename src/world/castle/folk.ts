@@ -4,6 +4,7 @@
 // paint and hair cost as much as all their clothes.
 import { createKit } from '../../core/materials';
 import type { CastleSpeaker, Livery } from '../../data/castle';
+import { FRONT, FRONT_FOOT } from '../../data/castlePlan';
 import { Node, Quat, Vec3 } from '../../engine/api/index.ts';
 import { atHeroDetail, heroDetail } from '../../entities/models/detail';
 import { WARD_HEAD_DETAIL } from '../../entities/models/face';
@@ -12,7 +13,7 @@ import { bare, buildHand, poseHand, type Hand } from '../../entities/models/hand
 import { buildNeck, handSkin, headSteps, type Head } from '../../entities/models/head';
 import { buildHumanoid, idle, reachArm, resetPose, type Joints } from '../../entities/models/rig';
 import { clamp, damp, TAU } from '../../util';
-import { Dress } from './dress';
+import { Dress, type Hem } from './dress';
 import { dressMaterials } from './dressMaterials';
 import { takeClothes } from './clothes';
 import { dressHead, dressHelm } from './headwear';
@@ -21,7 +22,7 @@ import { CASTLE_BOOT, dressLimbs } from './limbwear';
 import { DARK, LOOKS } from './looks';
 import { outfit, proportions } from './outfit';
 import { portrait } from './portrait';
-import { dressTrunk, V } from './tailoring';
+import { dressTrunk, smooth, V } from './tailoring';
 import type { Treads } from './treads';
 
 /** What a body does this frame, in its own frame (x to its left, z ahead). */
@@ -163,13 +164,14 @@ export function* folkSteps(id: CastleSpeaker | Livery, practiceColour?: number, 
   yield* dress.hang(dressMaterials(), look.head || practiceColour ? undefined : id + post);
   j.root.scale.setScalar(look.tall);
   yield;
-  return bodyOf(j, head, { L, R }, id === 'guard' || id === 'gateSergeant', post + (practiceColour === 0x912f2b ? 1 : 0));
+  const phase = post + (practiceColour === 0x912f2b ? 1 : 0);
+  return bodyOf(j, head, { L, R }, id === 'guard' || id === 'gateSergeant', phase, dress.hem);
 }
 
 const wanted = new Vec3(), kept = new Quat(), kneeKept = new Quat(), aim = new Vec3();
 
 /** The body's posing, over its joints. */
-function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boolean, post: number): Body {
+function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boolean, post: number, hem?: Hem): Body {
   // Use Hollis's eased feet. Bring the pelvis along sooner on the stairs,
   // where the foot taking the weight would otherwise hang above its tread.
   const gait = new FolkGait(j, CASTLE_BOOT, { feet: 26, body: 20, soft: 0.02, shoe: SOLE });
@@ -182,6 +184,17 @@ function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boo
   const brow = new Vec3(), elbowOut = new Vec3();
   let lean = 0, turn = 0, roll = 0, nod = 0, glance = 0;
   const phase = (j.root.scale.x * 313 + post * 2.4) % TAU;
+
+  function gatherFold(fold: Node, knee: Node, gather: number) {
+    fold.quaternion.identity();
+    fold.position.set(0, 0, 0);
+    if (!gather) return;
+    const inverse = knee.getWorldQuaternion(kept).invert();
+    fold.position.y = gather * 0.176;
+    fold.position.applyQuaternion(inverse);
+    // The skirt cannot follow the trailing shin all the way to horizontal.
+    fold.quaternion.slerp(inverse.multiply(j.root.quaternion), 0.64 * gather);
+  }
 
   /** the arm of `side` eased to its wrist at `target` (the body's frame), or back to its own swing */
   function arm(side: 'L' | 'R', target: Vec3 | null, dt: number, doing: Doing, walks: boolean): void {
@@ -301,6 +314,18 @@ function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boo
       gait.standOrWalk(gait.stands(doing.goal ? Math.hypot(doing.goal.x, doing.goal.z) : doing.speed));
       gait.plant(dt, doing.goal);
       doing.stair?.place(j, doing.goal, dt);
+    }
+    if (hem) {
+      // The uphill side meets the next tread while the downhill edge can
+      // still hang free. Gather over the approach, release on the landing.
+      const z = j.root.position.z;
+      const near = Math.min(z - FRONT.edge, FRONT_FOOT - z);
+      const gather = doing.stair ? smooth(-0.88, -0.36, near) : 0;
+      const slope = Math.cos(j.root.rotation.y);
+      hem.front.position.y = gather * (0.74 - 0.53 * slope);
+      hem.train.position.y = gather * (0.60 + 0.24 * slope);
+      gatherFold(hem.leftFold, j.kneeL, gather);
+      gatherFold(hem.rightFold, j.kneeR, gather);
     }
     arm('L', doing.left, dt, doing, walks);
     arm('R', doing.right, dt, doing, walks);
