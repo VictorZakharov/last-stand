@@ -11,7 +11,7 @@ import { PIPELINES } from '../../src/engine/pipelinesAside';
 import { SHADING_WAITS } from '../../src/engine/shadingWaits';
 import { preloadHands } from '../../src/entities/models/hands';
 import { UPPER } from '../../src/data/castleKeep';
-import { INNER_WATCH } from '../../src/data/castle';
+import { INNER_WATCH, PLACES as WARD, WATER_STOP } from '../../src/data/castle';
 import { FRONT, FRONT_FOOT, groundAt } from '../../src/data/castlePlan';
 import { particles } from '../../src/fx/particles';
 import { holdHour, hourNow } from '../../src/game/clock';
@@ -371,6 +371,23 @@ function portrayed(body: Node, face: boolean, round: number): View {
  *  and a field of view, joined by commas */
 function viewOf(name: string): View {
   const views = PLACE_VIEWS;
+  if (name === 'watertrip' && !INSIDE) {
+    // Follow the load without turning with his shoulders. Show the well from the side,
+    // then swing round the walking line to see both streams land in the trough.
+    const { x, y, z } = room.group.getObjectByName('castle carrier')!.position;
+    const along = (start: number, end: number) => {
+      const u = Math.max(0, Math.min(1, (z - start) / (end - start)));
+      return u * u * (3 - 2 * u);
+    };
+    const road = along(WARD.well.z, WARD.well.z - 4.3);
+    const wash = along(WATER_STOP.at[1] + 5.0, WATER_STOP.at[1]);
+    const angle = 0.34 + 1.15 * road + 1.65 * wash;
+    const reach = 3.2 + wash * 0.22;
+    return {
+      from: [x + reach * Math.sin(angle), y + 1.72 - 0.55 * road + 0.92 * wash, z + reach * Math.cos(angle)],
+      to: [x - 0.18 * (1 - road) + 0.45 * wash, y + 0.93, z - 0.24 * wash], fov: 42,
+    };
+  }
   if (name === 'treads' && exchange.length === 3) {
     const { x, y, z } = exchange.reduce((a, b) => a.position.z > b.position.z ? a : b).position;
     return { from: [x - 3.45, y + 1.36, z + 0.75], to: [x, y + 0.92, z], fov: 41 };

@@ -279,6 +279,9 @@ function shifts(room: Room, inside: boolean, speakers: readonly { id: string }[]
     if (node.name.startsWith('castle ')) everyone.push(node);
   });
   const guards = everyone.filter((node) => node.name === 'castle guard');
+  // The overhead camera hides the keep roof and its sentries. Count the entire
+  // roster in a close view, independent of the last studio shot.
+  if (!inside) room.cutAway(G.camera.position, true);
   const landing = inside ? null : relief(room, guards, faults, measured);
   if (!inside) gardenRoute(measured);
   const staff = inside ? null : staffPassage(room, speakers, faults);

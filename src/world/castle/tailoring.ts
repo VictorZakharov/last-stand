@@ -96,6 +96,20 @@ export function dressTrunk(dress: Dress, j: Joints, look: Look, id: CastleSpeake
    * the knee and give most of the weight back to the hips at the hem. Never bind a point to more
    * than four bones, including the apron, braid and cloak that move with the same folds. */
   const follow: Weights = (at, by) => {
+    if (id === 'carrier' && at.y < 0.92) {
+      // The front rides over a bent knee. The side fold follows the nearer thigh and
+      // fades to nothing at the centre seam. Let the back trail from the hips.
+      const front = smooth(-0.08, 0.12, at.z);
+      const low = smooth(0.92, 0.65, at.y);
+      const knee = low * front * 0.33;
+      const side = low * smooth(0, 0.105, Math.abs(at.x)) * lerp(0.32, 0.21, front);
+      const left = smooth(-0.16, 0.16, at.x);
+      by(j.hips, 1 - knee - side);
+      by(j.kneeL, knee * left);
+      by(j.kneeR, knee * (1 - left));
+      by(at.x > 0 ? j.thighL : j.thighR, side);
+      return;
+    }
     if (gown && at.y < 0.55) {
       const shin = smooth(0.55, 0.4, at.y);
       const drop = smooth(0.4, 0.075, at.y);

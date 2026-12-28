@@ -49,7 +49,7 @@ export const ARCHER: Partial<Look> = { light: true, sleeve: 0x9c8258, boots: OAK
 export const LOOKS: Record<CastleSpeaker | Livery, Look> = {
   // sorted
   carrier: { head: { who: 'warrior-northman', hair: 'swept' }, tall: 1, broad: 1.08, tunic: 0x7a6a48, hem: 0.62,
-    flare: 0.06, sleeve: 0x7a6a48, rolled: true, hose: 0x4a3f33, boots: OAK_BROWN, belt: DARK },
+    flare: 0.035, sleeve: 0x7a6a48, rolled: true, hose: 0x4a3f33, boots: OAK_BROWN, belt: DARK },
   castellan: { head: { who: 'castellan', hair: 'swept' }, tall: 0.97, woman: true, broad: 0.92, tunic: 0x24344c,
     hem: 0.06, flare: 0.17, sleeve: 0x24344c, hose: DARK, boots: DARK, belt: 0xa8873a, cloak: 0x5a2430, bun: true },
   chronicler: { head: { who: 'ranger-tracker', hair: 'swept', crop: true }, tall: 0.95, broad: 0.96, tunic: 0x352c40, hem: 0.08, flare: 0.13, sleeve: 0x352c40,

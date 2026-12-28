@@ -56,6 +56,13 @@ async function pageAt({ context, server }, query, [width, height]) {
   let stopped;
   const broken = new Promise((_, reject) => { stopped = reject; });
   broken.catch(() => {});
+  // A failed Vite transform can return a script error response without firing pageerror.
+  // Stop at that module instead of waiting four minutes for the studio it couldn't start.
+  page.on('response', response => {
+    if (response.status() >= 400 && response.request().resourceType() === 'script') {
+      stopped(new Error(`Studio module ${response.status()}: ${response.url()}`));
+    }
+  });
   page.on('pageerror', (error) => {
     errors.push(error.stack || error.message || String(error));
     stopped(error);
