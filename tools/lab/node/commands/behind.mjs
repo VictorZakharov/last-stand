@@ -1,5 +1,6 @@
 // `npm run lab -- behind`: its command line (help, options) and its work on a side (node/commands/AGENTS.md).
 import { asText, problemsIn } from '../commandKit.mjs';
+import { frameThreads } from '../frameThreads.mjs';
 import { SETUP_OPTIONS, COMMON_OPTIONS } from '../optionKit.mjs';
 
 /** `lab behind`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
@@ -13,6 +14,9 @@ export default {
     + 'opened',
   options: {
     webgl2: { kind: 'switch', help: 'build and choose the heroes on the WebGL2 renderer' },
+    isolate: { kind: 'switch', help: 'compare Back, same hero, a switch and the village scene alone' },
+    threads: { kind: 'switch', help: 'with --isolate, trace elapsed and Chrome thread time for the slowest steps' },
+    strict: { kind: 'switch', help: 'with --isolate, fail on any complete callback of 20 ms or more' },
     pick: { kind: 'switch', help: 'just choose another hero from the warm lobby and open his bag' },
     selection: {
       kind: 'switch', help: 'time a warm choice with three frames before Enter and twelve after, then open the bag',
@@ -23,9 +27,14 @@ export default {
     ...COMMON_OPTIONS,
   },
   each(side, options) {
-    return side.command('behind', {
+    if (options.strict && !options.isolate) throw new Error('behind: --strict requires --isolate');
+    if (options.isolate && (options.selection || options.pick)) throw new Error('behind: use --isolate by itself');
+    if (options.threads && !options.isolate) throw new Error('behind: --threads requires --isolate');
+    return frameThreads(side, options.threads, () => side.command('behind', {
+      threads: Boolean(options.threads),
+      isolate: Boolean(options.isolate), strict: Boolean(options.strict),
       canary: Boolean(options.canary), pick: Boolean(options.pick), selection: Boolean(options.selection),
-    });
+    }));
   },
   textOf: asText,
   problemsOf: problemsIn,

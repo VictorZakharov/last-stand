@@ -1758,7 +1758,7 @@ function queueLobbyWork(): void {
 const lobbyPace = new LobbyPace();
 let lobbyWork = false;
 function buildInSpareTime(start: number): void {
-  buildDaisAfterDraw(lobbyPace.begin(start, perfClock.now()));
+  buildDaisAfterDraw(lobbyPace.begin(start, perfClock.now(), RUST.backend === 'webgl2'));
   if (!lobbyWork) return;
   // Even a high-priority approach to a battle portal is speculative once
   // the hero is going through the arch. Resume outside the ward and keep.
@@ -2116,8 +2116,8 @@ function frame(timestamp: number, prepareOnExit: boolean): void {
   perfSplit(t1 - t0 + (built - drawn), drawn - t1);
   noteFrameRoom(rawDt * 1000, built - began);
   endInputFrame();
-  framePartsEnd();
   perfEndFrame();
+  framePartsEnd();
 }
 
 boot().catch((e) => {

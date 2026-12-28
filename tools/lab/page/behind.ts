@@ -36,6 +36,9 @@ import { isReadying } from '../../../src/game/warm';
 
 /** Options of `lab behind`. */
 export interface BehindOptions {
+  isolate?: boolean;
+  threads?: boolean;
+  strict?: boolean;
   pick?: boolean;
   selection?: boolean;
   /** Plant faults the measure must catch, including a frozen bar while the hall opens in --pick. */
@@ -374,7 +377,11 @@ async function firstDraw(lab: Lab) {
       pieces += uploaded;
     } else if (owner.name.includes('shadow')) shadows += uploaded;
     else merged += uploaded;
-    if (seen.has(geometry)) return id;
+    countBuffer(geometry, slot, owner.name);
+    return id;
+  };
+  function countBuffer(geometry: Geometry, slot: boolean, name: string): void {
+    if (seen.has(geometry)) return;
     seen.add(geometry);
     // Bulwark's packed_vertices and skin buffers, plus 32-bit indices (sequential if absent).
     const { attributes, index } = geometry;
@@ -384,10 +391,9 @@ async function firstDraw(lab: Lab) {
       for (const attribute of Object.values(attributes)) page += attribute.array.byteLength;
       page += index?.array.byteLength ?? 0;
       // The far twin shares the vertex arrays and has at most this many indices.
-      if (!owner.name.includes('shadow')) page += (index?.count ?? count) * 4;
+      if (!name.includes('shadow')) page += (index?.count ?? count) * 4;
     }
-    return id;
-  };
+  }
   lab.drawing = true;
   const spans = {
     dispose: timeCalls(Player.prototype, 'dispose'),
@@ -416,7 +422,19 @@ async function firstDraw(lab: Lab) {
     if (hall.hallOpen() || !hero.merged || !heroCastersOf(G.player.obj).length) {
       throw new Error('lab: behind: the chosen hero was not drawn merged with shadows on his first frame');
     }
-    if (!page || !gpu) throw new Error('lab: behind: the bridge never saw the chosen hero');
+    // Parked slots can be drawn without a single geometryId call on Enter.
+    // Check the actual kept records, including a visible slot, after timing.
+    const visible = hero.drawnMeshes();
+    let found = false;
+    const bridge = RUST.bridge!;
+    bridge.draws.eachDrawn(mesh => {
+      if (mesh.userData.drawnOn !== G.player.obj) return;
+      if (visible.some(slot => slot === mesh)) found = true;
+      countBuffer(mesh.geometry, true, mesh.name);
+    });
+    if (!page || !gpu || !found || !bridge.stage.seen(G.player.obj)) {
+      throw new Error('lab: behind: the bridge never saw the chosen hero');
+    }
     return { ...hero.lastRebuild, ms, bytes, pieces, merged, shadows, lists, page, gpu, parts, calls, render };
   } finally {
     for (const span of Object.values(spans)) span.stop();
@@ -618,6 +636,10 @@ async function measureHeroes(lab: Lab, options: BehindOptions): Promise<Report> 
   await lab.step(SETTLE);
   if (G.paused) throw new Error('lab: behind: the lobby stayed paused');
   await lab.useView('third');
+  if (options.isolate) {
+    const { handoff } = await import('./handoff');
+    return handoff(lab, !!options.strict, canary, !!options.threads);
+  }
   if (options.pick || options.selection) {
     const { picked, menu, rendered } = await builtByChoosing(lab, canary, options.selection ? 'selection' : 'immediate');
     const choice = `${G.player.cls.id}: ${picked.kept} kept, ${picked.made} made, `

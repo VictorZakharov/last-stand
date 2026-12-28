@@ -503,6 +503,7 @@ export class HeroAsOne {
   private gearChanged = false;
   private deferFrames = 0;
   private paused = false;
+  private parked = false;
   private muted: Set<Node> | null = null;
   private detailVersion = -1;
   private detailSettled = false;
@@ -612,6 +613,23 @@ export class HeroAsOne {
     this.setAside();
   }
 
+  /** Bulwark draws every slot on the body's node, including shadows. Keep its records
+   *  behind that visibility bit while another room is shown. A stowed copy can also
+   *  enter already merged. Its first live pose must still pass stillPrepared. */
+  park(): void {
+    if (this.obj.visible) throw new Error('cannot park a visible hero');
+    this.parked = true;
+    if (!this.built && this.paused && this.prepared && HERO_AS_ONE.on && HERO_AS_ONE.keep) {
+      this.wearSlots(this.slots, this.prepared);
+    }
+  }
+
+  /** Withdraw slots before releasing any bone. An unchosen spare can be parked again. */
+  unpark(): void {
+    this.parked = false;
+    if (this.paused) this.setAside();
+  }
+
   /** Re-enables merging on the next `sync`. */
   resume(): void {
     if (!this.paused) return;
@@ -637,6 +655,8 @@ export class HeroAsOne {
 
   /** Syncs the hero's merged meshes, LOD index swap, and shadow caster detail; called once per hero per frame. */
   sync(distance: number): void {
+    if (this.parked && this.obj.parent && !this.obj.visible) return;
+    this.parked = false;
     // Draw the actual moving face, never its rigid copy in the merged skin.
     // Keep the slots to reuse unchanged when the voice ends.
     if (speakingHeroes.has(this.model)) {
@@ -1104,7 +1124,9 @@ export class HeroAsOne {
     let i = 0, same = true;
     this.model.root.traverseVisible(node => {
       const mesh = node as Mesh;
-      if (!same || !mesh.isMesh || !mergeable(mesh)) return;
+      if (!same || !mesh.isMesh) return;
+      const layer = this.built && pieces[i]?.mesh === mesh ? CROWD_LAYER : WORLD_LAYER;
+      if (apartBecause(mesh, layer)) return;
       const part = pieces[i++];
       same = part?.mesh === mesh && part.material === mesh.material && part.casts === mesh.castShadow;
     });
@@ -1118,7 +1140,7 @@ export class HeroAsOne {
       this.lastRebuild.kept = this.slots.length;
       this.lastRebuild.made = 0;
       this.dirty = false;
-      this.wearSlots(this.slots, prepared);
+      if (!this.built) this.wearSlots(this.slots, prepared);
       return;
     }
     const pieces: MergedPiece[] = [];

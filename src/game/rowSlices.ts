@@ -26,9 +26,12 @@ export class LobbyPace {
   private start = 0;
   private progress = false;
 
-  begin(start: number, drawn: number): number {
+  begin(start: number, drawn: number, webgl = false): number {
     this.start = start;
-    this.deadline = start + 1000 / 60;
+    // A generator yields only after its next piece. On the WebGL Crypt route individual
+    // pieces took 8.2–8.9 ms. Starting one just before 16.7 ms could cost a 25 ms frame.
+    // Leave 9 ms for that last piece in the 20 ms budget, shared by both builders.
+    this.deadline = start + (webgl ? 20 - 9 : 1000 / 60);
     const busy = this.deadline - drawn < 0.25;
     this.busy = busy ? this.busy + 1 : 0;
     this.progress = this.busy >= 4;

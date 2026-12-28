@@ -1043,7 +1043,11 @@ let candidate: typeof G.player | undefined, nextCell = -1;
 // The actual save is read again on Enter. Keep just the focused grid until that first render.
 const preparedCells = new Map<string, StoreCell>();
 function fitClosedBag(): void {
-  const next = focusedSpare();
+  if (!G.player) return;
+  // A return to the current class has no spare. Its hidden panel also needs to
+  // keep its layout, including when the player has browsed another class first.
+  const focus = hallSlots()[hallFocus()];
+  const next = focus?.id === G.player.cls.id ? G.player : focusedSpare();
   if (candidate !== next) {
     candidate = next;
     nextCell = -1;
@@ -1057,7 +1061,7 @@ function fitClosedBag(): void {
     nextCell = 0;
     return;
   }
-  const profile = hallSlots()[hallFocus()]?.profile;
+  const profile = next === G.player ? G.profile : focus?.profile;
   if (!profile || profile.classId !== next.cls.id) return;
   // One icon per frame, even for a full bag. Leave the chest alone until the real render.
   if (nextCell < profile.inventory.length) {

@@ -12,6 +12,7 @@ import { behindWork } from '../../../src/game/warmup';
 import { goTo } from '../../../src/game/village';
 import { isWarming } from '../../../src/game/warm';
 import { lastFrameMs, lastFrameParts } from '../../../src/perf/frameParts';
+import { callbacks, threadMark } from './callbacks';
 import { lastPerfFrame, observePerfHud, perfClock } from '../../../src/ui/perfHud';
 import { detailOnPage, type Lab } from './lab';
 import { quantile } from './lobbyFrames';
@@ -33,7 +34,7 @@ const reached = (): boolean => Math.hypot(G.player.pos.x - END.x, G.player.pos.z
 const clock = (): number => window.__labClock.realNow();
 
 /** The engine's three CPU spans are inside render. The post-draw queue is charged to update. */
-async function read(lab: Lab) {
+async function read(lab: Lab, label?: string) {
   behindFrame.ms = 0;
   behindFrame.pieces = 0;
   behindFrame.slowest = '';
@@ -46,7 +47,9 @@ async function read(lab: Lab) {
       peak = ms;
     }
   };
+  if (label) threadMark(label, 'start');
   await lab.step(1);
+  if (label) threadMark(label, 'end');
   priorityWork.read = null;
   const timing = lastPerfFrame();
   const stats = RUST.bridge!.stats;
@@ -127,33 +130,33 @@ function place({ at: [x, z], facing }: StartSpot): void {
 }
 
 /** The campfire is in range even at rest. Only a walk towards the Thornwood should start its build. */
-async function campfire(lab: Lab): Promise<void> {
+async function campfire(step: () => Promise<Row>): Promise<void> {
   const gate = portalPlace('forest');
   place(START_SPOTS[1]);
   const range = (): number => Math.hypot(gate.x - G.player.pos.x, gate.z - G.player.pos.z);
   const start = range();
   if (start >= PORTAL_NEAR || start <= PORTAL_AT) throw new Error('lab: campfire no longer in preparation range');
-  for (let i = 0; i < 10; i++) await read(lab);
+  for (let i = 0; i < 10; i++) await step();
   if (marked(forest)) throw new Error('lab: Thornwood started at rest or on the way to the Crypt');
   goTo(0, 0);
-  for (let i = 0; i < 15; i++) await read(lab);
+  for (let i = 0; i < 15; i++) await step();
   if (range() <= start || marked(forest)) {
     throw new Error('lab: expected to leave the campfire without preparing Thornwood');
   }
   place(START_SPOTS[1]);
   goTo(gate.x, gate.z);
-  for (let i = 0; i < 60 && !marked(forest); i++) await read(lab);
+  for (let i = 0; i < 60 && !marked(forest); i++) await step();
   if (!marked(forest) || range() >= start || range() <= PORTAL_AT) {
     throw new Error('lab: missed the Thornwood approach');
   }
 }
 
 /** Always leave from the fountain, looking north, whichever spawn the game chose. */
-async function atFountain(lab: Lab, frames: number): Promise<Row[]> {
+async function atFountain(step: () => Promise<Row>, frames: number): Promise<Row[]> {
   place(START_SPOTS[0]);
   setZoom(ZOOM);
   const rows: Row[] = [];
-  for (let i = 0; i < frames; i++) rows.push(await read(lab));
+  for (let i = 0; i < frames; i++) rows.push(await step());
   if (viewMode() !== 'top' || Math.abs(cameraZoom() - ZOOM) > 0.01 || Math.abs(Math.sin(cameraYaw() / 2)) > 0.01) {
     throw new Error('lab: wrong view, zoom or camera angle');
   }
@@ -162,15 +165,21 @@ async function atFountain(lab: Lab, frames: number): Promise<Row[]> {
 }
 
 /** A real approach using walkTo. The canary never starts walking. */
-async function walk(lab: Lab, canary: boolean): Promise<Row[]> {
+async function walk(step: () => Promise<Row>, canary: boolean): Promise<Row[]> {
   if (!canary) goTo(END.x, END.z);
   const rows: Row[] = [];
-  for (let i = 0; i < (canary ? 30 : MAX_WALK) && !reached(); i++) rows.push(await read(lab));
+  for (let i = 0; i < (canary ? 30 : MAX_WALK) && !reached(); i++) rows.push(await step());
   return rows;
 }
 
 /** A return's first and repeat approaches with the browser's clock running during the game's paced warm-ups. */
-export async function cryptWalk(lab: Lab, canary: boolean): Promise<LobbyStarted> {
+export async function cryptWalk(lab: Lab, canary: boolean, strict: boolean, threads: boolean): Promise<LobbyStarted> {
+  const times: number[] = [];
+  const step = async () => {
+    const row = await read(lab, threads ? '#' + (times.length + 1) : undefined);
+    times.push(row.frame);
+    return row;
+  };
   const drawing = lab.drawing, now = perfClock.now;
   const lines: string[] = [];
   const problems: string[] = [];
@@ -182,13 +191,13 @@ export async function cryptWalk(lab: Lab, canary: boolean): Promise<LobbyStarted
   observePerfHud(true);
   detailOnPage(false);
   try {
-    const idle = await atFountain(lab, canary ? 90 : 360);
+    const idle = await atFountain(step, canary ? 90 : 360);
     const { width, height } = rustSceneSize();
     lines.push(`${RUST.backend} ${qualityLevel()} ${width}x${height} ${G.player.cls.id}, `
       + `zoom ${cameraZoom().toFixed(2)}`);
     if (marked(near)) throw new Error('lab: the Crypt was already approached before the walk');
     lines.push(summary('at the fountain', idle));
-    const first = await walk(lab, canary);
+    const first = await walk(step, canary);
     const arrived = reached() && marked(near) && first.some(r => !r.close) && first.some(r => r.close);
     if (canary) {
       if (arrived) problems.push('canary missed the stationary hero');
@@ -200,7 +209,7 @@ export async function cryptWalk(lab: Lab, canary: boolean): Promise<LobbyStarted
       const wait: Row[] = [];
       let quiet = 0;
       while (wait.length < MAX_WAIT && quiet < QUIET) {
-        wait.push(await read(lab));
+        wait.push(await step());
         quiet = marked(built) && marked(skills) && !isWarming() && !buildingBehind() && !daisBuilding() ? quiet + 1 : 0;
       }
       const ahead = wait.filter(r => !r.built);
@@ -216,15 +225,16 @@ export async function cryptWalk(lab: Lab, canary: boolean): Promise<LobbyStarted
         const jobs = queuedBehind().join(', ');
         problems.push(`still preparing: built ${marked(built)}, skills ${marked(skills)}, ${jobs}`);
       } else {
-        await atFountain(lab, 90);
-        const again = await walk(lab, false);
+        await atFountain(step, 90);
+        const again = await walk(step, false);
         if (!reached() || !again.some(r => !r.close) || !again.some(r => r.close)) {
           problems.push('repeat walk did not reach the same spot');
         } else lines.push(...reportWalk('repeat walk', again));
         if (!first.some(r => r.render > 0) || !again.some(r => r.engine > 0)) problems.push('missing CPU timings');
       }
     }
-    await campfire(lab);
+    await campfire(step);
+    lines.push(callbacks('entire route', times, strict, problems));
     lines.push('Thornwood stayed cold until approached from the campfire');
   } finally {
     fightWork.read = null;

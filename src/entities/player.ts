@@ -875,17 +875,25 @@ export class Player {
     this.stopChannel();
     this.ward?.onEnd?.();
     speakingHeroes.get(this.model)?.();
-    this.heroAsOne.dispose();
-    // Drop gameplay state immediately. A hall swap can release the hidden scene nodes after the first draw.
+    // Withdraw the merged draws before releasing any bones. Restoring the loose
+    // pieces while still linked queues a second set of records just to delete them.
     if (retire) {
       this.show(false);
-      retire(() => this.releaseModel(), this.obj);
-    } else this.releaseModel();
+      const restore = this.heroAsOne.retireHidden();
+      retire(() => this.releaseModel(restore), this.obj);
+    } else {
+      this.heroAsOne.dispose();
+      this.releaseModel();
+    }
   }
 
-  private releaseModel(): void {
+  private releaseModel(restore?: () => void): void {
     // The two local lights belong to the scene, shared with cached heroes. Removing them changes every shader's key.
     G.scene.remove(this.obj);
+    if (restore) {
+      restore();
+      this.heroAsOne.dispose();
+    }
     this.farDetail.dispose();
     this.obj.traverse((o) => { const m = o as SkinnedMesh; if (m.isSkinnedMesh) { m.skeleton.dispose(); (m.material as Material).dispose(); } });   // (skinned meshes own a copy of their material)
     this.model.dispose();

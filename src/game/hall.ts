@@ -322,6 +322,7 @@ export function openHall(focusId: string, step?: () => Promise<void>, eager = fa
   clearEnemies(); clearProjectiles(); clearEffects(); particles.clear();
   G.player.idle = true;
   G.player.show(false);
+  G.player.heroAsOne.park();
   hidePartners();
   G.arena.showHall(true);
   slots = CLASS_IDS.map(id => ({ id, profile: profileOf(id), progress: 0, playable: !step }));
@@ -799,7 +800,10 @@ export function dropSpareHeroes(): void {
 /** Every hero the hall keeps and every spare let go, as if none had been built: they're queued again (`lab behind`). */
 export function dropHeroesBuilt(): void {
   releasing = undefined;
-  for (const { restore } of leaving) restore();
+  for (const { player, restore } of leaving) {
+    player.heroAsOne.unpark();
+    restore?.();
+  }
   leaving.length = 0;
   standDown();
   for (const hero of kept.values()) {
@@ -902,7 +906,7 @@ function glowingHead(player: Player): void {
 }
 
 /** The engine releases a rig node by node. Even one whole rig can occupy most of a frame. */
-const leaving: { player: Player; restore: () => void }[] = [];
+const leaving: { player: Player; restore?: () => void }[] = [];
 let releasing: Generator<void> | undefined;
 
 /** A quick return must never reclaim a partially attached skeleton. Only the last rig can
@@ -910,20 +914,29 @@ let releasing: Generator<void> | undefined;
 function reclaimRow(): void {
   if (releasing) G.scene.remove(leaving[leaving.length - 1].player.obj);
   releasing = undefined;
-  for (const { player, restore } of leaving) {
+  for (const entry of leaving) {
+    const { player } = entry;
+    player.heroAsOne.unpark();
     // A slot still waiting for a pose or a different look must stay offstage through that work.
     if (!isWarm('heroes') || !displayed(slots.find(slot => slot.id === player.cls.id)!)) {
+      entry.restore ??= player.heroAsOne.retireHidden();
       G.scene.remove(player.obj);
     }
-    restore();
+    entry.restore?.();
     player.obj.visible = true;
   }
   leaving.length = 0;
 }
 
 function retireRow(): void {
-  const { player, restore } = leaving[leaving.length - 1];
+  const entry = leaving[leaving.length - 1];
+  const { player } = entry;
   const end = perfClock.now() + 0.65;
+  if (!entry.restore) {
+    player.heroAsOne.unpark();
+    entry.restore = player.heroAsOne.retireHidden();
+    if (perfClock.now() >= end) return;
+  }
   releasing ??= RUST.bridge?.stage.retireHidden(player.obj);
   while (releasing && !releasing.next().done) {
     if (perfClock.now() >= end) return;
@@ -931,7 +944,7 @@ function retireRow(): void {
   releasing = undefined;
   leaving.pop();
   G.scene.remove(player.obj);
-  restore();
+  entry.restore();
   player.obj.visible = true;
 }
 let justClosed = false;
@@ -980,10 +993,14 @@ let registered: Player | undefined;
 
 function registerSpare(next?: Player): void {
   if (next === registered) return;
-  if (registered) G.scene.remove(registered.obj);
+  if (registered) {
+    registered.heroAsOne.unpark();
+    G.scene.remove(registered.obj);
+  }
   registered = next;
   if (next) {
     next.obj.visible = false;
+    next.heroAsOne.park();
     G.scene.add(next.obj);
   }
 }
@@ -1003,7 +1020,8 @@ export function closeHall(): void {
   for (const h of heroes) endShowcase(h);
   for (const h of heroes) {
     h.player.obj.visible = false;
-    leaving.push({ player: h.player, restore: h.player.heroAsOne.retireHidden() });
+    h.player.heroAsOne.park();
+    leaving.push({ player: h.player });
   }
   justClosed = true;
   previewSpare = undefined;
@@ -1021,6 +1039,7 @@ export function closeHall(): void {
   // (on the floor he stood on at once: hidden, his height followed the room's floor, and from the terrace he rose 1.6 m
   // out of the ground back to it, from play "when hero is not picked/cancelled, he rises from ground")
   for (const p of G.players) p.place(p.pos, p.facing);
+  G.player.heroAsOne.unpark();
   G.player.show(true);
   for (const p of G.players) if (!p.local) p.show(!p.away && p.out !== 'banked' && p.out !== 'watching');
   G.player.idle = false;

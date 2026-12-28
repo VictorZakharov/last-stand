@@ -2,6 +2,14 @@
 
 Run `npm run lab -- lobbystart` to measure the stationary lobby and check the work behind it.
 Use `--crypt` for the walk from the fountain. For the same walk on WebGPU omit `--webgl2`.
+Add `--strict` to fail on any game callback taking 20 ms or longer. This includes the
+post-draw queue and performance HUD. The route includes the second fountain visit and
+campfire checks. Browser refresh waits and separate warm-up tasks stay outside the callback.
+Use `--threads` with `lobbystart --crypt` or `behind --isolate` for a separate Chrome
+trace of the ten longest steps. Compare elapsed time with time scheduled on the main
+thread. The trace brackets the whole lab step, including a little harness overhead.
+An enclosing task gives an upper bound when the marks have no thread clock. A gap
+can include waiting on another thread, the driver or the OS. It still counts in full.
 
 ```sh
 npm run lab -- lobbystart --crypt --webgl2 --class mage --boot high --screen 1536x864@1.25

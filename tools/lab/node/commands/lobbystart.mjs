@@ -1,13 +1,14 @@
 // `npm run lab -- lobbystart`: its command line (help, options) and its work on a side (node/commands/AGENTS.md).
 import { asText, problemsIn } from '../commandKit.mjs';
+import { frameThreads } from '../frameThreads.mjs';
 import { COMMON_OPTIONS } from '../optionKit.mjs';
 import { asReturn } from '../asReturn.mjs';
 import { heldToBoth } from '../lobbyTwice.mjs';
 
 /** The page opened again as a return, and its lobby measured. */
-async function lobbyOnce(side, canary, crypt) {
+async function lobbyOnce(side, canary, crypt, strict, threads) {
   await asReturn(side);
-  return side.command('lobbyStart', { canary, crypt });
+  return frameThreads(side, threads, () => side.command('lobbyStart', { canary, crypt, strict, threads }));
 }
 
 /** `lab lobbystart`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
@@ -27,6 +28,8 @@ export default {
     + 'return with a frame past it is opened once more, and fails if that one has one too',
   options: {
     crypt: { kind: 'switch', help: 'walk towards the Crypt twice, before and after preparing its fight' },
+    strict: { kind: 'switch', help: 'fail on any full callback of 20 ms or more, including both walks with --crypt' },
+    threads: { kind: 'switch', help: 'with --crypt, trace elapsed and Chrome thread time for the slowest steps' },
     webgl2: { kind: 'switch', help: 'run the walk or lobby on the WebGL2 build' },
     canary: { kind: 'switch', help: 'every hero queued behind the lobby built whole, in one piece of one frame, '
         + 'as before: must be caught' },
@@ -35,8 +38,12 @@ export default {
   async each(side, options) {
     const canary = Boolean(options.canary);
     const crypt = Boolean(options.crypt);
-    const first = await lobbyOnce(side, canary, crypt);
-    return first.slow ? heldToBoth(first, await lobbyOnce(side, canary, crypt)) : first;
+    const strict = Boolean(options.strict);
+    const threads = Boolean(options.threads);
+    if (threads && !crypt) throw new Error('lobbystart: --threads requires --crypt');
+    const run = () => lobbyOnce(side, canary, crypt, strict, threads);
+    const first = await run();
+    return first.slow ? heldToBoth(first, await run()) : first;
   },
   textOf: asText,
   problemsOf: problemsIn,
