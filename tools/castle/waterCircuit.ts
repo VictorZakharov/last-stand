@@ -57,7 +57,8 @@ export function waterCircuit(company: Company, actor: Node, hz: number) {
     }
     if (seen.size === 3 && rest > 12 * hz && water.trips >= 4) break;
   }
-  measured.push('Water impacts ' + landed + ', rim ' + gap.toFixed(3) + ', level error ' + error.toFixed(4) + ', leaks ' + leaks);
+  measured.push('Water impacts ' + landed + ', rim ' + gap.toFixed(3)
+    + ', level error ' + error.toFixed(4) + ', leaks ' + leaks);
   measured.push('Rest at ' + first + ' for ' + (rest / hz).toFixed(1) + ' s, ' + water.trips + ' trips');
   if (leaks || gap < 0.12 || error > 0.002 || landed < 3 * hz || seen.size !== 3) faults.push('Water delivery');
   if (rest < 12 * hz || water.trips < 4) faults.push('Missing rest or return to work');
