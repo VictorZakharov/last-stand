@@ -346,18 +346,37 @@ const HUNTED = 'crit';
 const musicSlider = (): HTMLInputElement =>
   document.querySelector<HTMLInputElement>('#opt-volume input[data-volume="music"]')!;
 
-/** The Music slider moved to `music` and let go, and `HUNTED` chosen in the stash filter of the hero in play, each by
- *  its own control, as a player does with nothing of his hero's saved after them. */
+/** the pause menu's beta features: the castle's On and Off (none in a tree from before it), and what a choice
+ *  waits for */
+const castleSwitch = (side: 'on' | 'off'): HTMLElement | null =>
+  document.querySelector(`#opt-beta-castle [data-g="${side}"]`);
+const betaReload = (): HTMLElement | null => document.querySelector('#btn-beta-reload');
+
+/** The Music slider moved to `music` and let go, `HUNTED` chosen in the stash filter of the hero in play and the castle
+ *  switched off (on till then in a dev build), each by its own control, as a player does with nothing of his hero's
+ *  saved after them. */
 export function cloudChangeSettings(music: number): void {
   const slider = musicSlider();
   slider.value = String(music);
   for (const kind of ['input', 'change']) slider.dispatchEvent(new Event(kind, { bubbles: true }));
   document.querySelector<HTMLElement>(`#stash-filter .sf-opt[data-stat="${HUNTED}"]`)!.click();
+  castleSwitch('off')?.click();
 }
 
-/** The settings as the device plays them now: the music's volume as heard, its slider's place, and whether the stash
- *  of the hero in play greys out an item with no stats at all. */
-export function cloudSettingsPlayed(): { classId: string; music: number; slider: number; filtered: boolean } {
+/** The settings as a device plays them. */
+interface SettingsPlayed {
+  classId: string;
+  /** the music's volume as heard, and its slider's place */
+  music: number;
+  slider: number;
+  /** whether the stash of the hero in play greys out an item with no stats at all */
+  filtered: boolean;
+  /** whether the menu has the castle on, and whether it offers the reload a choice waits for (null: no such switch) */
+  castle: { on: boolean; waits: boolean } | null;
+}
+
+/** The settings as the device plays them now. */
+export function cloudSettingsPlayed(): SettingsPlayed {
   const worn = Object.values(G.profile.equipped).find((item): item is Item => Boolean(item));
   if (!worn) throw new Error(`lab: cloud: the ${G.profile.classId} in play wears nothing to filter`);
   return {
@@ -365,6 +384,10 @@ export function cloudSettingsPlayed(): { classId: string; music: number; slider:
     music: volumeSettings().music,
     slider: Number(musicSlider().value),
     filtered: !matchesFilter({ ...worn, stats: {} }),
+    castle: castleSwitch('on') && {
+      on: castleSwitch('on')!.classList.contains('active'),
+      waits: !betaReload()!.classList.contains('hidden'),
+    },
   };
 }
 

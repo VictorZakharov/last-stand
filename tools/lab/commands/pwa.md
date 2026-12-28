@@ -37,6 +37,20 @@ the others, and the page 60 s from there; the run says both times. With `--canar
 The builds are kept by what they're made from (`node/pwaBuilds.mjs`): a run after another of the same commit builds
 nothing, and a tree with changes not committed is built each time.
 
+Then the castle (`node/pwaCastle.mjs`; `--part castle` runs it alone, this tree's build the only one made, some 100 s
+with it): Highwarden, a beta most players never open, on a production build. (From the owner: "check that castle is lazy
+loaded... so that main gameplay is not affected while we build it", "users can toggle in the menu".) In turn:
+
+- a first visit, its worker's install done: the map names no arch, and the host was asked for none of the castle's files
+  (the list its worker carries, `CASTLE` in `sw.js`);
+- the pause menu's switch turned on, which offers Reload, and the page reloaded by it: the arch is on the map, and still
+  nothing of the castle was fetched;
+- no connection: he's told at the arch, no fault is offered to report, and the Library's door opens after it;
+- the connection back: he gets in, his files fetched then; and with none again, he gets in from what was kept.
+
+The switch and the refusal are pictured into `out/pwa/castle/`. With `--canary` the choice is made before he comes and
+one of its files is fetched by the page: both must be found.
+
 Last, a preview taken down (`node/pwaGone.mjs`; `--part gone` runs it alone, this tree's build the only one made). This
 tree's build is served at three host names given to this PC (`--host-resolver-rules`), since the worker goes by its
 host (`scripts/previewGone.ts`): a PR's preview, `pr-1.ls.wellscoped.dev`, a commit build's,

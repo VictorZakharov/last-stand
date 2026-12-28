@@ -5,6 +5,16 @@ import { markPhase } from './page.mjs';
 
 /** the places walked to in turn, by the map's names (`data-use`), each across the village from the one before */
 export const STOPS = ['yard', 'heroes', 'stash', 'portal:crypt', 'chronicle', 'coop', 'portal:forest', 'help', 'yard'];
+/** In each document before its scripts: Highwarden switched on, as its player has it in the pause menu's Beta features
+ *  (`betaEntry`, src/core/betaFeatures.ts): off in a production build, its arch isn't on the map to walk to. */
+export function castleOn() {
+  try {
+    localStorage.setItem('last-stand.beta.castle.v1', 'on');
+  } catch {
+    // storage blocked: the walk says the map names no such house
+  }
+}
+
 /** the query the page is loaded with unless the command gives URLs: the hero walks of himself this many times his
  *  speed (`WALK_PACE` in `entities/player.ts`), so a round takes seconds where it took a minute and a half */
 export const WALKS_QUERY = '?walkPace=3';

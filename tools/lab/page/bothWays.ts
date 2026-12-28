@@ -350,9 +350,12 @@ export async function bothWays(lab: Lab, options: BothWaysOptions): Promise<Repo
   await lab.setup(options.fixture);
   await lab.step(SETTLE_FRAMES);
   const slots = slotsSaid(lab);
-  const turns = RUST.tune.shadowTurns;
+  const { shadowTurns: turns, temporalAA: temporal } = RUST.tune;
   // (the sun's map drawn every frame: kept between turns, a frame reads the map of the way before)
   RUST.tune.shadowTurns = 0;
+  // (and no frame blended into the next: the view is moved and one frame drawn, so every edge of the sky and the ruins
+  // was still settling, and read as him changed)
+  RUST.tune.temporalAA = 0;
   try {
     const sides = await fromEachSide(lab, options);
     const gone = await goneFrom(lab, options);
@@ -366,6 +369,7 @@ export async function bothWays(lab: Lab, options: BothWaysOptions): Promise<Repo
     return { text: lines.join('\n'), problems, moments: found.flatMap((one) => one.moments) };
   } finally {
     RUST.tune.shadowTurns = turns;
+    RUST.tune.temporalAA = temporal;
     HERO_CLUSTERS.on = 1;
     HERO_LADDER.force = -1;
     lab.player.heroAsOne.resume();

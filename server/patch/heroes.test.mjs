@@ -12,7 +12,7 @@ const smallFaces = {
   enforce: 'pre',
   transform(code, id) {
     if (!id.endsWith('/models/face.ts')) return;
-    const small = code.replace('grid, MAP_W, MAP_H)', 'grid, 8, 8)');
+    const small = code.replace('grid, MAP_W * scale, MAP_H * scale)', 'grid, 8, 8)');
     assert.notEqual(small, code, 'the faces are painted another way');
     return small;
   },

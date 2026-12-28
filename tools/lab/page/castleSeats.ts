@@ -9,7 +9,7 @@ import { G } from '../../../src/state';
 import type { RoomId } from '../../../src/data/houses';
 import { stands, walkLength } from '../../../src/world/walkPath';
 import { floorFree, seatSpotAt, SIT_REACH, type Seat } from '../../../src/world/seats';
-import { setAloft, standsAloft } from '../../../src/world/ground';
+import { setAloft, standAt, standsAloft } from '../../../src/world/ground';
 import { stageCamera } from '../../../src/core/renderer';
 import { Box3, Mesh, Raycaster, Vec3, boundsOf, type Node } from './sceneApi.ts';
 import type { Fixture, Lab, Pictured, Report } from './lab';
@@ -83,7 +83,7 @@ const refused = { far: 0, shut: 0, noSpot: 0, longWay: 0 };
  *  offered. */
 function askedFrom(seat: Seat): Asked[] {
   // (what's free is asked of the floor he stands on)
-  setAloft((seat.floor ?? 0) > 0);
+  standAt(seat.floor ?? 0);
   const { radius } = G.player;
   const box = boxOf(seat.outline[0].root);
   const { x, z } = box.getCenter(new Vec3());
@@ -159,7 +159,7 @@ function heldBy(x: number, z: number): string {
 async function satFrom(lab: Lab, seat: Seat, { at, on }: Asked): Promise<number | string> {
   const { sitting } = G.player;
   sitting.clear();
-  setAloft((seat.floor ?? 0) > 0);
+  standAt(seat.floor ?? 0);
   placeAt(at, Math.atan2(seat.ax - at[0], seat.az - at[1]));
   await lab.step(4);
   if (!sitting.useAt(G.player, seat, on[0], on[1])) return 'he was refused it';

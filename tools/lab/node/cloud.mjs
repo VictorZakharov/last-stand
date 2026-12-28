@@ -11,7 +11,8 @@
 //            confirmed, slot 1 holds the cloud's heroes and the others shift along, the last one gone
 //   scenes   A's first Crypt run and the Trials' key scene, B's first Thornwood run and the ruins' waking, each play
 //            once; synced, none plays on either device (once for the player's save, not once a device)
-//   settings A turns its music down and filters its stash, no hero saved after: both reach the service with no sync
+//   settings A turns its music down, filters its stash and switches the castle off (a beta feature, the account's
+//            choice), no hero saved after: all reach the service with no sync
 //            asked for, and B plays them as they come down (they waited for the minute's check, lost to a page closed
 //            before it, and B heard its old volume till it was opened again, #382)
 //   conflict the mage changed on both while B was offline: B is asked, keeps the cloud's, and its own copy is lost as
@@ -73,6 +74,8 @@ const TOAST_SCREENS = [
 /** the volumes, as `shared` carries them (src/core/audio.ts: master, music, effects), and the music's A sets */
 const VOLUMES = 'last-stand-volume';
 const MUSIC_SET = 0.35;
+/** the player's choice of the castle, a beta feature, as `shared` carries it (src/core/betaFeatures.ts) */
+const CASTLE_CHOICE = 'last-stand.beta.castle.v1';
 /** a hero's stash filter, as slot 1 names it (src/ui/stashFilter.ts) */
 const STASH_FILTER = (classId) => `last-stand.stash-filter.${classId}.v1`;
 /** how long a sync is held up for its start to be drawn, ms */
@@ -174,7 +177,7 @@ async function runScenarios(run) {
     { name: 'slots', what: 'slot 2 last played with another class, whose programs are cold' },
     { name: 'download', what: 'the mage\'s items dropped from B\'s download' },
     { name: 'scenes', what: 'the scenes seen dropped from B\'s downloads' },
-    { name: 'settings', what: 'the volumes dropped from B\'s downloads' },
+    { name: 'settings', what: 'the volumes and the castle\'s choice dropped from B\'s downloads' },
     { name: 'reboot', what: 'A\'s change dropped from the hero B plays after its slow boot' },
     { name: 'conflict', what: 'A\'s copy of a hero written over by B\'s with nobody asked' },
   ].filter(({ name }) => !run.scenarios.length || run.scenarios.includes(name));
@@ -399,7 +402,7 @@ const dropShared = (...names) => async (route) => {
 };
 /** the lists of scenes seen dropped (the battlegrounds' first visits, the Trials'), and the volumes */
 const dropScenesSeen = dropShared(INTROS_SEEN, DISCOVERED);
-const dropVolumes = dropShared(VOLUMES);
+const dropVolumes = dropShared(VOLUMES, CASTLE_CHOICE);
 
 /** The scenes that would play on a device now (a battleground's first visit, a Trials' scene), as a line. */
 async function scenesDue(device) {
@@ -511,9 +514,10 @@ async function readUntil(read, test, ms) {
 }
 
 /**
- * `settings`: A turns its music down and filters its hero's stash, saving no hero after. The service must have both
- * with no sync asked for, and B, once synced, must play them with nothing opened again: the volume heard, the slider at
- * it, its stash filtered. `--canary` takes the volumes out of B's downloads.
+ * `settings`: A turns its music down, filters its hero's stash and switches the castle off, saving no hero after. The
+ * service must have them with no sync asked for, and B, once synced, must play them with nothing opened again: the volume
+ * heard, the slider at it, its stash filtered, its menu's castle off and saying it waits for a reload. `--canary` takes
+ * the volumes out of B's downloads.
  */
 async function settings(run) {
   const { a, b, service } = run;
@@ -526,11 +530,14 @@ async function settings(run) {
   const read = async () => {
     const save = await service.readSave(run.token);
     const music = Number((save.shared?.value[VOLUMES] ?? '').split(',')[1]);
-    return { music, filter: save[`hero.${classId}`]?.value[STASH_FILTER(classId)] ?? '[]' };
+    const castle = save.shared?.value[CASTLE_CHOICE] ?? null;
+    return { music, castle, filter: save[`hero.${classId}`]?.value[STASH_FILTER(classId)] ?? '[]' };
   };
   const kept = await readUntil(read, ({ music, filter }) => music === MUSIC_SET && filter !== '[]', GOES_UP_MS);
   expect(problems, 'the music\'s volume the service has, no sync asked for', kept.music, MUSIC_SET);
   expect(problems, `the ${classId}'s stash filter the service has, no sync asked for`, kept.filter, '["crit"]');
+  // (a tree from before the castle has no switch for it)
+  if (before.castle) expect(problems, 'the castle\'s choice the service has, no sync asked for', kept.castle, 'off');
   if (run.canary) await b.context.route(`${service.url}/saves/save/shared`, dropVolumes);
   // (what a player closing A meanwhile would have lost goes up, so B's side is judged on its own)
   await a.call('cloudSync');
@@ -541,7 +548,13 @@ async function settings(run) {
   expect(problems, 'the music\'s volume B plays', after.music, MUSIC_SET);
   expect(problems, 'B\'s Music slider', after.slider, MUSIC_SET);
   expect(problems, 'B\'s stash filtered', after.filtered, true);
-  const text = ({ music, slider, filtered }) => `music ${music}, slider ${slider}, stash ${filtered ? '' : 'not '}filtered`;
+  if (before.castle) {
+    expect(problems, 'the castle on in B\'s menu', after.castle.on, false);
+    expect(problems, 'B\'s menu offering the reload that takes', after.castle.waits, true);
+  }
+  const castleText = (castle) => (castle ? `, castle ${castle.on ? 'on' : 'off'}` : '');
+  const text = ({ music, slider, filtered, castle }) =>
+    `music ${music}, slider ${slider}, stash ${filtered ? '' : 'not '}filtered${castleText(castle)}`;
   const lines = [`A set the music to ${MUSIC_SET} and filtered its ${classId}'s stash: the service has ${kept.music}, ${kept.filter}`,
     `B before: ${text(before)}; after its sync: ${text(after)}`];
   return { lines, problems };

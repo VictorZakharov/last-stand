@@ -298,9 +298,11 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly }: CastleOpti
       const before = fights();
       G.player.walkTo = new Vec3(x, 0, z);
       let last = browser.realNow();
+      // Timed, never counted in frames: a 240 Hz screen draws 900 of them before he is half way.
+      const givenUp = last + 30_000;
       const between: (typeof ahead.keepWork)[] = [];
       const courtyard: (typeof wardWork)[] = [];
-      while (objectNear()?.id !== door && G.player.walkTo && frames < 900) {
+      while (objectNear()?.id !== door && G.player.walkTo && last < givenUp) {
         const { build, hand, seat, slices } = ahead.keepWork;
         last = await liveStep(last);
         courtyard.push({ ...wardWork });
@@ -339,7 +341,8 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly }: CastleOpti
       // objectNear changes on the movement tick, before the HUD refreshes.
       await lab.step(2);
       trackApproach(browser.frame);
-      if (objectNear()?.id !== door) throw Error('Keep walk missed the door after ' + frames + ' frames');
+      if (objectNear()?.id !== door) throw Error('Keep walk missed the door after ' + frames + ' frames, at '
+        + G.player.pos.toArray().map(part => part.toFixed(1)).join(', '));
       lines.push('Keep approach frames ' + frames + ', built ' + G.arena.roomIsBuilt(room) +
         ', uploaded ' + roomHanded(room) + ', ready ' + roomReady(room));
     } else await approach(door);

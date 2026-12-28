@@ -5,7 +5,11 @@
 // script (`shaderCodes` in node/gpuScripts.mjs) from before the game's first module.
 import type { Lab } from './lab';
 import { moduleName } from './programCompiles';
+import { goInto, outOfRooms } from './roomsEntered';
+import { toVillage } from './village';
+import type { RoomId } from '../../../src/data/houses';
 import { RUST } from '../../../src/engine';
+import { pipelinesReady } from '../../../src/engine/pipelinesAside';
 
 /** A module as the page script keeps it. */
 interface Kept {
@@ -22,14 +26,18 @@ export interface ShaderModuleMade {
   sets: string[];
 }
 
-/** What the page made: each module once by its code, and how many were made in all. */
+/** What the page made: each module once by its code, how many were made in all, and the names of those each room
+ *  gone into added. */
 export interface ShaderModulesMade {
   modules: ShaderModuleMade[];
   made: number;
+  added: Record<string, string[]>;
 }
 
 /** the frames drawn first, so what the lobby's frame asks for is made */
 const FRAMES = 30;
+/** how long a room's pipelines are waited for at the most (ms, the browser's) */
+const ROOM_MOST = 20000;
 
 /** The modules the page script kept, none where it ran too late or isn't in this tree's lab. */
 function kept(): Kept[] {
@@ -55,16 +63,28 @@ function byCode(modules: readonly Kept[], names: ReadonlyMap<number, string>): S
   }));
 }
 
-/** Every shader module the page made by now, the lobby drawn first. */
-export async function shaderModulesMade(lab: Lab): Promise<ShaderModulesMade> {
+/** Every shader module the page made by now, the lobby drawn first and then each of `rooms`, gone into in turn: a
+ *  place's own looks are made as it's built, and the boot builds only what a visit opens on. */
+export async function shaderModulesMade(lab: Lab, rooms: readonly string[] = []): Promise<ShaderModulesMade> {
   const drawing = lab.drawing;
+  const added: ShaderModulesMade['added'] = {};
   lab.drawing = true;
   try {
     await lab.step(FRAMES);
+    if (rooms.length) await toVillage(lab);
+    for (const room of rooms) {
+      const before = kept().length;
+      await goInto(lab, room as RoomId);
+      await lab.step(FRAMES);
+      await pipelinesReady(ROOM_MOST);
+      const names = RUST.bridge?.shaderNames() ?? new Map<number, string>();
+      added[room] = kept().slice(before).map(({ label }) => moduleName(label || 'unlabelled', names));
+    }
+    outOfRooms();
   } finally {
     lab.drawing = drawing;
   }
   const modules = kept();
   const names = RUST.bridge?.shaderNames() ?? new Map<number, string>();
-  return { modules: byCode(modules, names), made: modules.length };
+  return { modules: byCode(modules, names), made: modules.length, added };
 }

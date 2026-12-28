@@ -40,7 +40,13 @@ async function checked(side, made, canary) {
   if (!canaryCaught) {
     problems.push('the canary went through: the checker refused nothing it must, so it checks nothing');
   }
+  const added = Object.entries(made.added ?? {});
+  if (added.length && added.every(([, names]) => !names.length)) {
+    problems.push('none of the rooms made a module of its own: nothing of them was checked');
+  }
   const lines = [
+    ...added.map(([room, names]) => `${room} added ${names.length}: `
+      + (names.join(', ') || 'it wears only what the lobby made')),
     `shader modules the page made: ${made.made}, ${made.modules.length} codes of them`,
     `checked by naga (as Firefox's WebGPU: its constants' pass, HLSL, MSL, SPIR-V), each lit shader made both ways: `
       + `${modules} modules, ${stages} stages`,
@@ -69,10 +75,16 @@ export default {
       kind: 'switch',
       help: 'count the canary\'s refusal as the page\'s: the command must then fail',
     },
+    rooms: {
+      kind: 'list',
+      usage: 'id,...',
+      help: 'gone into in turn as well, so the looks they alone wear are made and checked (castle, castleKeep, '
+        + 'tavern...); fails where none of them makes a module of its own',
+    },
     ...COMMON_OPTIONS,
   },
   async each(side, options) {
-    const made = await side.command('naga', {});
+    const made = await side.command('naga', { rooms: options.rooms ?? [] });
     return checked(side, made, Boolean(options.canary));
   },
   textOf: asText,
