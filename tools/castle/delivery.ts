@@ -5,7 +5,7 @@ import { type InstancedMesh, Mat4, type Mesh, Node, Quat, Vec3, World } from '..
 import { preloadHands } from '../../src/entities/models/hands';
 import { G } from '../../src/state';
 import type { Obstacle } from '../../src/types';
-import { GOODS } from '../../src/world/castle/dayBook';
+import { GOODS, manifest, SENT } from '../../src/world/castle/dayBook';
 import { provisioners } from '../../src/world/castle/delivery';
 import { castleMats } from '../../src/world/castle/mats';
 import type { Contact } from '../../src/world/castle/porterGrip';
@@ -39,6 +39,10 @@ export async function deliveryCheck(hz: number) {
   let raised = 0, shut = 0, collisions = 0;
   const poise = group.getObjectByName('scale poise')!;
   const pin = group.getObjectByName('scale pin')!;
+  const selector = group.getObjectByName('counter pin')!;
+  const counters = GOODS.map(load => group.getObjectByName('counter ' + load)!);
+  const tip = new Vec3();
+  let advances = 0, detached = 0, records = 0, wrong = 0, raisedPin = false;
   const cracked = bearers.cargo.basket.getObjectByName('broken wax seal')!;
   const intact = bearers.cargo.basket.getObjectByName('wax seal')!;
   const dish = hoist.platform.getObjectByName('spill bowl')!;
@@ -67,12 +71,35 @@ export async function deliveryCheck(hz: number) {
       const last = new Vec3(), lastQ = new Quat();
       const node = bearers.cargo[load];
       const scan = index === 8 && load !== 'barrel' ? 60 : 41;
+      const selected = counters[GOODS.indexOf(load)];
+      function engaged() {
+        selected.worldToLocal(selector.localToWorld(tip.set(0, -0.0115, 0)));
+        return Math.abs(tip.x) < 0.004 && Math.abs(tip.z) < 0.0005 && tip.y > 0.005 && tip.y < 0.012;
+      }
       for (let i = -hz; i < scan * hz; i++) {
         const u = i / hz, t = start + u;
         G.time = t;
         const before = dish.visible;
         const priorX = dish.position.x;
+        const previous = selected.position.z;
         step(dt, index, t);
+        if (u > 20 && u < 30 && Math.abs(selected.position.z - previous) > 1e-8) {
+          advances++;
+          if (!engaged()) detached++;
+          if (!raisedPin) {
+            selector.position.y += 0.02;
+            raisedPin = !engaged();
+            selector.position.y -= 0.02;
+          }
+        }
+        if (u > 29.6 && u < 30.6) {
+          for (const [i, row] of counters.entries()) {
+            const item = GOODS[i], { received, rejected } = manifest(index, item);
+            const expected = i > GOODS.indexOf(load) ? 0 : rejected ? -0.042 : 0.132 * received / SENT[item];
+            if (Math.abs(row.position.z + 0.101 - expected) > 1e-5) wrong++;
+            records++;
+          }
+        }
         if (u > 10 && u < 43) gateRoom.sample(t);
         if (index === 8 && before !== dish.visible) {
           if (hoist.platform.visible) faults.push('Bowl appeared on an exposed lift');
@@ -226,6 +253,8 @@ export async function deliveryCheck(hz: number) {
   if (edges < 100 || outside > 0.0001) faults.push('Pile crossed the inside of the bowl');
   if (torn < hz * 4) faults.push('Tear vanished above the lift');
   if (fullWeight < 2.6 * hz) faults.push('Grain in the bowl left the scale reading');
+  measured.push(`Counter pin ${advances} advances, detached ${detached}, ${records} readings, wrong ${wrong}`);
+  if (advances < 8 * hz || detached || !raisedPin || records < 19 * hz || wrong) faults.push('Receipt counter');
   measured.push(`Pan ${clamped} held, missed ${missed}, travel ${motion.toFixed(4)}, gap ${panGap.toFixed(5)} m, `
     + `wrist ${panWrist.toFixed(1)}°, elbow ${panElbow.toFixed(1)}°, canary ${slipped}`);
   measured.push(`Pan worker to shutter ${panel.toFixed(4)} m ${where}`);

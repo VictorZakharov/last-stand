@@ -4,13 +4,13 @@ import { COURT } from '../../data/castlePlan';
 import { Node, Vec3 } from '../../engine/api/index.ts';
 import { keepApart, mergeRoom } from '../rooms';
 import type { Seating } from './company';
-import { GOODS, manifest, SENT } from './dayBook';
 import { folkSteps, type Doing } from './folk';
 import { board, framed, stud } from './joinery';
 import { drum, pole } from './kit';
 import type { CastleMats } from './mats';
 import { HANDLE_RADIUS } from './porterCargo';
 import { porterGrip, type Contact } from './porterGrip';
+import { receiptRule } from './scaleTally';
 import { BAY, easeIn, type unloading } from './unload';
 import { vessel } from './wares';
 
@@ -45,6 +45,15 @@ export function* clerkAtScale(base: Node, mats: CastleMats): Seating<{
     board(rod, 0.004, i % 4 ? 0.011 : 0.025, 0.003, -0.086 - 0.014 * i, -0.013, -0.023, mats.gold);
   }
   pole(stand, V(0.36, 1.11, -0.048), V(0.36, 1.11, 0.165), 0.026, mats.copper);
+  // A guided plunger bears on the short end of the beam. Its sleeve runs
+  // below the desk to the balance linkage under the loading platform.
+  drum(stand, 0.028, 0.042, 0.084, 0.54, 0.885, 0, mats.iron);
+  drum(stand, 0.031, 0.031, 0.016, 0.54, 0.969, 0, mats.copper);
+  drum(stand, 0.028, 0.028, 0.81, 0.54, 0, 0, mats.iron);
+  board(stand, 0.086, 0.062, 1.14, 0.54, 0, 0.569, mats.darkWood);
+  pole(rod, V(0.18, 0, -0.035), V(0.18, 0, 0.035), 0.013, mats.copper);
+  const plunger = framed(beam, 0.18, 0, 0);
+  drum(plunger, 0.012, 0.012, 0.144, 0, -0.164, 0, mats.iron).name = 'scale plunger';
   const weight = framed(beam, 0, 0, 0);
   weight.name = 'scale poise';
   board(weight, 0.066, 0.082, 0.074, 0, -0.041, 0, mats.copper);
@@ -53,23 +62,9 @@ export function* clerkAtScale(base: Node, mats: CastleMats): Seating<{
   const L = pole(weight, V(-0.072, 0.07, -0.13), V(0.072, 0.07, -0.13), 0.016, mats.beams);
   L.name = 'scale pin';
   keepApart(L);
-  const tally = framed(frame, -0.457, 0.891, 0);
-  board(stand, 0.27, 0.006, 0.39, -0.454, 0.885, 0.024, mats.lime);
-  board(tally, 0.052, 0.024, 0.054, 0, 0, 0, mats.copper);
-  pole(tally, V(0, 0.024, 0), V(0, 0.16, 0), 0.014, mats.copper);
-  const R = pole(tally, V(0.069, 0.16, 0), V(-0.069, 0.16, 0), 0.016, mats.beams);
-  R.name = 'receipt slide';
-  keepApart(R);
-  for (let k = 0; k <= 12; k++) {
-    board(stand, k % 3 ? 0.022 : 0.043, 0.002, 0.003, -0.384, 0.891, -0.101 + k * 0.011, mats.iron);
-  }
-  const rows = GOODS.map((load, i) => {
-    const row = framed(frame, -0.582 + i * 0.014, 0.891, -0.072);
-    const ink = board(row, 0.008, 0.002, 0.23, 0, 0, 0.115, mats.darkWood);
-    const loss = board(frame, 0.008, 0.002, 0.23, row.position.x, 0.891, 0.043, mats.madder);
-    return { load, ink, loss };
-  });
-  for (const one of [stand, rod, weight, tally]) mergeRoom(one);
+  const rule = receiptRule(frame, stand, mats);
+  const R = rule.grip;
+  for (const one of [stand, rod, weight]) mergeRoom(one);
   yield;
   const body = yield* folkSteps('chronicler', undefined, 3);
   body.root.name = 'supply clerk';
@@ -79,36 +74,23 @@ export function* clerkAtScale(base: Node, mats: CastleMats): Seating<{
   keepApart(body.root);
   const grip = porterGrip(body);
   const pins = { L, R };
-  const gaze = new Vec3();
+  const gaze = new Vec3(), dial = new Vec3(), road = V(BAY.x, COURT + 1, BAY.bar + 1);
   const doing: Doing = { left: null, right: null, goal: null, speed: 0, lean: 0, turn: 0, look: gaze };
   return {
     contacts: out => grip.read(out),
     update(dt, t, index, job) {
-      const { u, action, scale, rejected } = job;
-      // The bowl stays on the pan. The red tally records the spoiled
-      // measure separately while the beam still weighs the whole load.
+      const { u, action, scale } = job;
+      // The bowl stays on the pan. The receipt shows the short ration
+      // while the beam still weighs the whole load.
       const kg = mass[action.load];
       const read = easeIn(u, 25.4, 27.6) * easeIn(u, 32, 30.3);
       weight.position.x = -0.086 - 0.014 * kg * read;
-      beam.rotation.z = -0.085 * (scale - read);
-      const record = easeIn(u, 27.8, 29.5);
-      const issue = manifest(index, action.load).received / SENT[action.load];
-      tally.position.z = -0.101 + 0.132 * (rejected ? -0.32 : issue) * record * easeIn(u, 32, 30.4);
-      for (const { load, ink, loss } of rows) {
-        const done = load === action.load ? record : Number(GOODS.indexOf(load) < GOODS.indexOf(action.load));
-        const accepted = manifest(index, load).received / SENT[load];
-        ink.visible = done * accepted > 0;
-        ink.scale.z = done * accepted;
-        ink.position.z = ink.scale.z * 0.115;
-        loss.visible = accepted < 1 && done > 0;
-        loss.scale.z = done * (1 - accepted);
-        loss.position.z = 0.158 - loss.scale.z * 0.115;
-      }
+      beam.rotation.z = -0.085 * kg / mass.chest * (scale - read);
+      plunger.rotation.z = -beam.rotation.z;
+      rule.update(index, job);
       const grab = easeIn(u, 24, 25.32) * easeIn(u, 33.36, 32.07);
       const ledger = easeIn(u, 27.4, 28.05) * easeIn(u, 31.2, 30.15);
-      const focus = ledger > 0.5 ? R : L;
-      focus.getWorldPosition(gaze);
-      gaze.lerp(V(BAY.x, COURT + 1, BAY.bar + 1), 1 - grab);
+      L.getWorldPosition(gaze).lerp(R.getWorldPosition(dial), ledger).lerp(road, 1 - grab);
       doing.lean = 0.034 + 0.148 * grab;
       doing.turn = -0.055 * ledger;
       body.pose(dt, t, doing, false);
