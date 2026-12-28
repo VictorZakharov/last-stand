@@ -51,6 +51,9 @@ const NEAR_FLOOR = 0.12;
 const LANDING = 24;
 /** a canary's: what leans is left at the height it was posed at, as it was */
 export const FLOOR_CANARY = { asPosed: false };
+/** how near the ground what's in his hand begins to be lifted off it (m): lifted only once in it, a long sword swung up
+ *  from where it leaned let his hand drop 20 cm and stop dead as its tip came clear, and his elbow went 10 cm in a frame */
+const SHIES = 0.1;
 /** how much nearer the seat than posed a piece may lean (m): on a low log its place was so far behind him that his
  *  shoulder was 27° past its range, where a gap of some cm behind the piece isn't seen */
 const LEANS_BACK = 0.04;
@@ -433,7 +436,9 @@ export class SitMotion {
     let kept = Math.max(onFloor, onChest) * gripped;
     if (onFloor * gripped > 0 && !baked.leans) this.withinReach(piece, j, drawn, onFloor * gripped);
     // (on a lower seat his hand comes lower than it was posed: what it holds stays out of the ground, and he with it)
-    const up = this.holdUp(piece, -clearOf(piece.ends, _want, on), gripped);
+    const shies = SHIES * (1 - Math.max(onFloor, onChest)) * this.easedIn();
+    const under = liftedOff(-clearOf(piece.ends, _want, on), shies);
+    const up = this.holdUp(piece, under, gripped);
     if (up > 0) {
       _want.at.y += up;
       kept = gripped;
@@ -695,6 +700,11 @@ function clearOf(ends: readonly Vec3[], place: Rigid, { floor, ground }: SitPlac
   }
   return low;
 }
+
+/** How far up what is `deep` in the ground is lifted out of it, begun `shies` over it so it's eased into and out of. */
+const liftedOff = (deep: number, shies: number): number => (
+  Math.abs(deep) < shies ? (deep + shies) ** 2 / (4 * shies) : Math.max(0, deep)
+);
 
 /** The lowest of `ends` itself, so. */
 function lowestOf(ends: readonly Vec3[], place: Rigid): Vec3 {

@@ -50,7 +50,7 @@ export default {
     round: {
       kind: 'switch',
       help: 'no pictures: E pressed from 12 ways round every seat of each kind, from near and far, and why he did '
-        + 'not sit',
+        + 'not sit (--canary: the fires\' flames solid to the mouse, so a log past the campfire\'s is lost)',
     },
     reach: {
       kind: 'switch',

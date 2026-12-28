@@ -417,7 +417,7 @@ async function sitAtHour(lab: Lab, options: SitOptions): Promise<Report> {
   if (unknown.length) throw new Error(`lab: sit: no seat named ${unknown.join(', ')}: ${CASES.map((c) => c.name).join(', ')}`);
   const fixture = options.fixture ?? {};
   if (options.reach) return (await import('./sitReach')).sitReach(lab, cases, fixture, !!options.canary);
-  if (options.round) return (await import('./sitRound')).sitRound(lab, cases, fixture);
+  if (options.round) return (await import('./sitRound')).sitRound(lab, cases, fixture, !!options.canary);
   if (options.holdings) return holdingsOn(lab, cases, fixture, options);
   // (every sit at a chessboard plants its own)
   if (options.canary && !cases[0].atBoard) return canaryOn(lab, cases[0], fixture, { text, problems, moments });

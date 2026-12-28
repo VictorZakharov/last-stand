@@ -20,9 +20,13 @@ export interface Pointed { seat: Seat; x: number; y: number; z: number }
 
 const _pointer = new Raycaster(), _met: Hit[] = [];
 const pointedNow: Pointed = { seat: null as unknown as Seat, x: 0, y: 0, z: 0 };
+/** how much further off than all that's solid a fire's flames count as met (m) */
+const BEHIND_ALL = 1e6;
 
 /** The seat of `seats` that `ray` (the cursor's) meets first, where it meets it within `reach` (m) of `from` (and
- *  `from` within the seat's own `Seat.reach` of its circles, where it has one), or none. Read again by the next call. */
+ *  `from` within the seat's own `Seat.reach` of its circles, where it has one), or none. A fire's flames are met last:
+ *  they're drawn in a box of mostly air 2.6 m tall, and a log seen past it was never offered. Read again by the next
+ *  call. */
 export function seatPointed(ray: Ray, seats: readonly Seat[], from: Vec3, reach: number): Pointed | null {
   _pointer.ray.copy(ray);
   let nearest = Infinity;
@@ -34,10 +38,13 @@ export function seatPointed(ray: Ray, seats: readonly Seat[], from: Vec3, reach:
     for (const target of seat.outline) {
       _met.length = 0;
       _pointer.intersectObject(target.root, true, _met);
-      const hit = _met.find((each) => target.instance === undefined || each.instanceId === target.instance);
-      if (!hit || hit.distance >= nearest) continue;
+      const ofSeat = (each: Hit) => target.instance === undefined || each.instanceId === target.instance;
+      const hit = _met.find((each) => ofSeat(each) && !each.object.userData.fireFlames) ?? _met.find(ofSeat);
+      if (!hit) continue;
+      const away = hit.distance + (hit.object.userData.fireFlames ? BEHIND_ALL : 0);
+      if (away >= nearest) continue;
       if (Math.hypot(hit.point.x - from.x, hit.point.z - from.z) > reach) continue;
-      nearest = hit.distance;
+      nearest = away;
       pointedNow.seat = seat;
       pointedNow.x = hit.point.x;
       pointedNow.y = hit.point.y;

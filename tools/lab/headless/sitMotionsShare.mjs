@@ -18,6 +18,8 @@ const INTO = { body: 6, belt: 2, seat: 5, bedding: 7, floor: 3 };
  *  (degrees) */
 const JUMP = { goes: 12, endGoes: 15, lapEndGoes: 20, elbowGoes: 10, ankleGoes: 15, turns: 10, handTurns: 40,
   lapTurns: 18 };
+/** how many readings either side of a jump are said */
+const ROUND_IT = 5;
 /** what he sits by with no motion: a one-hander laid on his lap */
 const LAP = 'his own sit';
 /** and in a high-backed chair, where none of what he carries is drawn (the owner's: "for high back chair weapons would
@@ -132,6 +134,9 @@ class Worst {
   said = [];
   /** each reading `--most` names at its most, whether or not it's over its limit */
   highest = {};
+  /** every reading of what goes from frame to frame, so its worst is said with those either side of it: one alone
+   *  among small ones is a jump, one at the top of a slope a fast move */
+  each = {};
   /** A fault said whole, read elsewhere. */
   say(fault) {
     this.said.push(fault);
@@ -141,12 +146,14 @@ class Worst {
     if (asksMost?.some((words) => what.includes(words)) && !(by <= this.highest[what]?.by)) {
       this.highest[what] = { by, at, limit };
     }
+    const row = (this.each[what] ??= []);
+    row.push(by);
     if (by <= limit) return;
-    const had = this.found[what];
-    if (!had) this.found[what] = { by, at, frames: 1 };
+    const had = this.found[what], index = row.length - 1;
+    if (!had) this.found[what] = { by, at, index, frames: 1 };
     else {
       had.frames++;
-      if (by > had.by) Object.assign(had, { by, at });
+      if (by > had.by) Object.assign(had, { by, at, index });
     }
   }
   /** What `--most` asks for, a line. */
@@ -156,9 +163,17 @@ class Worst {
     return each.length ? `at most: ${each.join(', ')}` : '';
   }
 
+  /** The readings either side of a worst one, itself in the middle. */
+  round(what, index) {
+    if (!what.endsWith('goes')) return '';
+    const near = this.each[what].slice(Math.max(0, index - ROUND_IT), index + ROUND_IT + 1);
+    return `, frame by frame ${near.map((by) => by.toFixed(1)).join(' ')}`;
+  }
+
   lines(unit = 'cm') {
-    return [...this.said, ...Object.entries(this.found).map(([what, { by, at, frames }]) => (
-      `${what} ${by.toFixed(1)}${what.endsWith('turned') ? '°' : ` ${unit}`} at ${at} (${frames} frames)`))];
+    return [...this.said, ...Object.entries(this.found).map(([what, { by, at, index, frames }]) => (
+      `${what} ${by.toFixed(1)}${what.endsWith('turned') ? '°' : ` ${unit}`} at ${at} (${frames} frames)`
+        + this.round(what, index)))];
   }
 }
 
