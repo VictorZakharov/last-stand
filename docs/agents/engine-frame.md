@@ -2,6 +2,7 @@
 
 Part of [`src/engine/AGENTS.md`](../../src/engine/AGENTS.md). Paths below are relative to `src/engine/` unless given from the repository root.
 
+- `pipelinesAside.ts` resolves a StandIn on both GPURenderPassEncoder and GPURenderBundleEncoder. Even ready pipelines keep that wrapper. Bulwark excludes pending shading pipelines from immutable bundles until `SHADING_WAITS` reports them ready. Patching only passes breaks the first stable opaque group at boot.
 - `draws.ts` checks the actual draw node of a merged slot (`drawnOn`). Its holder stays visible
   even for a pooled rig under construction. Checking the holder sent the entire rig to WebGL2
   during one frame on the Crypt road. Pieces with no view or shadow role need no retained records

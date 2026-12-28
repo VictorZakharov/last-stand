@@ -6,6 +6,8 @@
 import { Vec3 } from './sceneApi.ts';
 import type { Lab, Report } from './lab';
 import type { BiomeId } from '../../../src/data/biomes';
+import { Player } from '../../../src/entities/player';
+import { loadProfile } from '../../../src/loot/profile';
 import type { Enemy } from '../../../src/entities/enemy';
 import { ENEMIES, type EnemyId } from '../../../src/data/enemies';
 import { G } from '../../../src/state';
@@ -150,6 +152,46 @@ async function inBiome(lab: Lab, biome: BiomeId, kind: EnemyId): Promise<Report>
   return { text: lines.join('\n'), problems };
 }
 
+/** Two targets and two size/policy classes in one step. Compare the ids the bridge
+ *  actually sends. The old single-field path could only fill one of these four groups. */
+async function mixed(lab: Lab, canary: boolean): Promise<Report> {
+  await lab.setup({ view: 'top', facing: 0, fresh: true });
+  const hero = G.player;
+  const other = new Player('mage', loadProfile('mage').equipped, false);
+  G.players.push(other);
+  try {
+    other.reset();
+    other.slot = canary ? hero.slot : hero.slot === 0 ? 1 : 0;
+    hero.pos.set(-10, hero.pos.y, 0);
+    other.pos.set(10, other.pos.y, 0);
+    const spots = spotsFor(ENEMIES.brute.radius).filter(({ x, z }) => Math.abs(x) > 2 && Math.abs(z) > 18);
+    const foes = spots.map(({ x, z }, i) => lab.spawnFoe(i % 2 ? 'husk' : 'brute', new Vec3(x, 0, z)));
+    await lab.until(() => foes.every(foe => foe.spawning <= 0), RISE_WAIT, 'mixed crowd never rose');
+    standAt(foes, spots);
+    for (const foe of foes) foe.target = foe.pos.x < 0 ? hero : other;
+    await lab.step(2);
+    const groups = new Map<string, number>();
+    let used = 0;
+    const problems: string[] = [];
+    for (const foe of foes) {
+      if (!foe.wasmFlowSteer || !foe.target) continue;
+      const key = (foe.target === hero ? 'local' : 'partner') + '-' + foe.type;
+      const previous = groups.get(key);
+      if (previous !== undefined && previous !== foe.swarmField) problems.push(key + ' changed field within a step');
+      groups.set(key, foe.swarmField);
+      used++;
+    }
+    const fields = new Set(groups.values()).size;
+    const text = `mixed crowd, ${used}/${foes.length} steered, ${groups.size} groups, ${fields} distinct fields`;
+    if (groups.size !== 4 || fields !== (canary ? 2 : 4)) problems.push(text);
+    return { text, problems };
+  } finally {
+    for (const foe of G.enemies) if (foe.target === other) foe.target = null;
+    G.players.splice(G.players.indexOf(other), 1);
+    other.dispose();
+  }
+}
+
 /** `lab crossing`: in each biome, whether every far foe sets off after the hero. */
 export async function crossing(lab: Lab, options: CrossingOptions): Promise<Report> {
   if (!(options.foe in ENEMIES)) throw new Error(`crossing: no foe called ${options.foe}`);
@@ -160,6 +202,8 @@ export async function crossing(lab: Lab, options: CrossingOptions): Promise<Repo
   NAV_CANARY.noWayOut = options.canary;
   try {
     for (const biome of options.biomes) reports.push(await inBiome(lab, biome, options.foe));
+    NAV_CANARY.noWayOut = false;
+    reports.push(await mixed(lab, options.canary));
   } finally {
     NAV_CANARY.noWayOut = false;
     lab.drawing = drawing;
@@ -169,6 +213,8 @@ export async function crossing(lab: Lab, options: CrossingOptions): Promise<Repo
   const text = reports.map((report) => report.text).join('\n');
   const problems = reports.flatMap((report) => report.problems ?? []);
   if (!options.canary) return { text, problems };
+  const mixedFaults = reports.at(-1)?.problems ?? [];
+  if (mixedFaults.length) return { text, problems: mixedFaults };
   const caught = problems.find((problem) => problem.includes('never set off'));
   if (!caught) return { text, problems: ['canary: no way out of the narrow cells, unseen'] };
   return { text: `${text}\ncanary caught: ${caught}`, problems: [] };

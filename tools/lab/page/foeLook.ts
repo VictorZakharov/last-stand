@@ -13,6 +13,7 @@ import { G } from '../../../src/state';
 import { PIPELINES } from '../../../src/engine/pipelinesAside';
 import { ENEMIES, type EnemyId } from '../../../src/data/enemies';
 import { BIOMES, BIOME_IDS, type BiomeId } from '../../../src/data/biomes';
+import { loadFoe } from '../../../src/entities/bosses';
 import { buildModel } from '../../../src/entities/models';
 import type { Enemy } from '../../../src/entities/enemy';
 import type { Model } from '../../../src/types';
@@ -316,6 +317,7 @@ export async function foeLook(lab: Lab, options: FoeLookOptions): Promise<Report
       const known = Object.keys({ ...FRAMES, ...BOSS_FRAMES }).join(', ');
       throw new Error(`lab: foelook: no frame for ${id} (${known})`);
     }
+    if (BOSS_FRAMES[id]) await loadFoe(id as EnemyId);
     if (options.shots.includes('studio')) await inStudio(lab, id as EnemyId, frame, options, read);
     if (options.shots.includes('played')) await asPlayed(lab, id as EnemyId, options, read);
     if (options.shots.includes('copies')) await asCopies(lab, id as EnemyId, options, read);

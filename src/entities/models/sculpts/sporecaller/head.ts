@@ -214,11 +214,13 @@ export function gills(): Geometry {
   // (lit as if from his shoulders' side, leaning out as well as down: nothing in the game shines straight up, and faced
   // straight down they were black)
   const normal = leaves.attributes.normal;
-  const position = leaves.attributes.position;
-  const facing = new Vec3();
+  const { position, uv } = leaves.attributes;
+  const facing = new Vec3(), surface = new Vec3();
   for (let i = 0; i < position.count; i++) {
-    facing.set(position.getX(i), 0, position.getZ(i)).normalize().setY(-0.35);
-    facing.addScaledVector(new Vec3().fromBufferAttribute(normal, i), 0.35).normalize();
+    // Each ring has its own centre. At the inner edge the offset exceeds the radius.
+    const v = uv.getY(i) / 0.3;
+    facing.set(position.getX(i), 0, position.getZ(i) - WORN_AT * (1 - v)).normalize().setY(-0.35);
+    facing.addScaledVector(surface.fromBufferAttribute(normal, i), 0.35).normalize();
     normal.setXYZ(i, facing.x, facing.y, facing.z);
   }
   return leaves;

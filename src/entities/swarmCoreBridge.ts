@@ -10,7 +10,7 @@ import { G } from '../state';
 import { state as propState, TRAMPLES_FROM, trampleProps } from '../world/destructible';
 import { trackFoeGridStep } from '../world/foeGrid';
 import { GROUND_EDGES, GROUND_LEVELS, reliefNow, reliefStamp } from '../world/ground';
-import { flowFieldForWasm } from '../world/navigation';
+import { swarmField } from '../world/navigation';
 import type { Enemy } from './enemy';
 import type { SwarmKept } from '../engine/pkg/bulwark';
 import { rustCalls, rustMemory } from '../engine/rustCalls';
@@ -73,6 +73,7 @@ interface CoreViews {
   scale: Float32Array;
   height: Float32Array;
   cullR: Float32Array;
+  fieldId: Uint32Array;
   flags: Uint32Array;
   looks: Float32Array;
   clip: Uint8Array;
@@ -116,10 +117,40 @@ let lastObsRev = -1;
 /** the arena's wall the kept swarm was last handed */
 let lastWall: unknown = null;
 let lastReliefStamp = -1;
-let lastFlowT = -1;
-let lastFlowN = 0;
-let lastFlowCell = -1;
-let lastFlowX: Float32Array | null = null;
+// A dense field id per target, clearance and obstacle policy. Each field is sent once
+// per revision, before taking the step's typed views (ensure_field may grow memory).
+const byField = new Map<number, { id: number; dx: Float32Array; t: number; cell: number; frame: number }>();
+let flowFrame = 0;
+
+export function chooseCoreFlow(e: Enemy): boolean {
+  const p = e.target;
+  if (!p?.active) return false;
+  const f = swarmField(e.radius, p, e.pos.x, e.pos.z);
+  if (!f) return false;
+  let sent = byField.get(f.key);
+  if (!sent) {
+    sent = { id: byField.size, dx: f.dirX, t: -1, cell: -1, frame: -1 };
+    byField.set(f.key, sent);
+  }
+  const id = sent.id;
+  if (sent.dx !== f.dirX || sent.t !== f.t || sent.cell !== f.cell) {
+    const { n, step, half } = f.grid;
+    core!.ensure_field(id, n, step, half);
+    const buf = memory!.buffer;
+    new Float32Array(buf, core!.field_dx(id), n * n).set(f.dirX);
+    new Float32Array(buf, core!.field_dz(id), n * n).set(f.dirZ);
+    sent.dx = f.dirX;
+    sent.t = f.t;
+    sent.cell = f.cell;
+    sent.frame = -1;
+  }
+  if (sent.frame !== flowFrame) {
+    core!.field_target(id, p.pos.x, p.pos.z);
+    sent.frame = flowFrame;
+  }
+  e.swarmField = id;
+  return true;
+}
 
 /** The engine's kept swarm, made once its module has loaded, with the game's clips and tuning. */
 function bootSwarmCore(): void {
@@ -151,7 +182,7 @@ export function isSwarmCoreFrameActive(): boolean {
 
 export function setSwarmCoreFrameActive(on: boolean): void {
   activeThisFrame = on;
-  if (on && core) core.kind_reset_counts();
+  if (on && core) { flowFrame++; core.kind_reset_counts(); }
 }
 
 function getViews(): CoreViews {
@@ -184,6 +215,7 @@ function getViews(): CoreViews {
     scale: new Float32Array(buf, c.ptr_scale(), cap),
     height: new Float32Array(buf, c.ptr_height(), cap),
     cullR: new Float32Array(buf, c.ptr_cull_r(), cap),
+    fieldId: new Uint32Array(buf, c.ptr_field_id(), cap),
     flags: new Uint32Array(buf, c.ptr_flags(), cap),
     looks: new Float32Array(buf, c.ptr_looks(), cap * 4),
     clip: new Uint8Array(buf, c.ptr_clip(), cap),
@@ -289,6 +321,7 @@ export function releaseSwarmCoreSlot(e: Enemy): void {
 export function clearSwarmCore(): void {
   for (let i = 0; i < slotToEnemy.length; i++) slotToEnemy[i].swarmSlot = -1;
   slotToEnemy.length = 0;
+  byField.clear();
   if (core) core.clear();
   activeThisFrame = false;
 }
@@ -383,28 +416,6 @@ function syncArenaToCore(): void {
       c.configure_relief(0, 0, 1, r?.dais !== false, ARENA.daisHalf, ARENA.daisHeight, GROUND_EDGES[1], GROUND_LEVELS[1]);
     }
   }
-
-  // 3. Flow field (uploaded only when dirty)
-  const flow = flowFieldForWasm();
-  if (!flow) {
-    if (lastFlowN !== 0) {
-      lastFlowN = 0;
-      lastFlowT = -1;
-      lastFlowCell = -1;
-      lastFlowX = null;
-      c.ensure_flow(0, 1, 1);
-    }
-  } else if (flow.t !== lastFlowT || flow.n !== lastFlowN || flow.targetCell !== lastFlowCell || flow.dirX !== lastFlowX) {
-    lastFlowT = flow.t;
-    lastFlowN = flow.n;
-    lastFlowCell = flow.targetCell;
-    lastFlowX = flow.dirX;
-    c.ensure_flow(flow.n, flow.cell, flow.half);
-    const buf = memory!.buffer;
-    const len = flow.n * flow.n;
-    new Float32Array(buf, c.ptr_flow_dx(), len).set(flow.dirX);
-    new Float32Array(buf, c.ptr_flow_dz(), len).set(flow.dirZ);
-  }
 }
 
 export interface SwarmCoreStepResult {
@@ -430,7 +441,6 @@ export function stepAndPackSwarmCore(
   targetLive: number,
   farStart: number,
   farEnd: number,
-  wasmFlowMatchFn: (e: Enemy) => boolean,
 ): SwarmCoreStepResult | null {
   if (!core || !memory || G.arena?.room) return null;
   tuneSpace();
@@ -457,6 +467,7 @@ export function stepAndPackSwarmCore(
     const sepEligible = alive && e.spawning <= 0 && !e.tossed && !e.buried && !e.standIn && !e.carried;
     const integ = sepEligible && e.swarmIntegStamp === integStamp && !e.net;
 
+    if (integ && e.wasmFlowSteer) v.fieldId[slot] = e.swarmField;
     // Fast path for distant flow-steered swarming foes: zero des/yaw/fx/action writes!
     if (integ && e.swarmFastPath) {
       // Sync external knockback mutations (e.g. Maelstrom pull) only if non-zero.
@@ -511,7 +522,7 @@ export function stepAndPackSwarmCore(
       if (e.frozen > 0) f |= SC_FLAG_FROZEN;
       if (e.rooted > 0) f |= SC_FLAG_ROOTED;
       if (e.chill > 0) f |= SC_FLAG_CHILL;
-      if (e.wasmFlowSteer && wasmFlowMatchFn(e)) f |= SC_FLAG_FLOW_STEER;
+      if (e.wasmFlowSteer) f |= SC_FLAG_FLOW_STEER;
     }
 
     const canPack = e.pooled && !e.hasRig && !e.corpse && alive && !dead
@@ -546,9 +557,6 @@ export function stepAndPackSwarmCore(
   const wallRadius = G.arena.wall?.most ?? 29;
   const sepPasses = n >= 240 ? 1 : 2;
   const maxNeighbors = n >= 300 ? 16 : 24;
-  // Use the flow field's actual target player so co-op foes chasing a partner face that partner, not always G.player.
-  const flow = flowFieldForWasm();
-  const target = (flow ? G.players.find((p) => p.slot === flow.slot) : null) ?? G.player;
 
   let maxDrift: number;
   try {
@@ -566,9 +574,7 @@ export function stepAndPackSwarmCore(
       targetLive,
       farStart,
       farEnd,
-      target ? target.pos.x : 0,
-      target ? target.pos.z : 0,
-      target !== null,
+      0, 0, false, // each field supplies its own target
     );
   } catch (err) {
     console.warn('[swarm-kept] runtime trap, falling back to Bulwark SwarmSimulation:', err);

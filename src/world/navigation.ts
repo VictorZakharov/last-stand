@@ -16,11 +16,9 @@ import type { Obstacle } from '../types';
 import { state as propState, TRAMPLES_FROM } from './destructible';
 import { standsAloft } from './ground';
 
-/** cell size (m), diagonal step (float32, matching `Float32Array` costs), and how often a field follows the player (s) */
-const CELL = 0.5, DIAG_W = Math.fround(Math.SQRT2 * CELL), REFRESH = 0.2;
-/** a cell with a way to the player costs its path's length, some tens of metres; one with none `Infinity`, so a cost
- *  under this has a way: one compare where `Number.isFinite` was a call, five a cell in `flowGradient` */
-const NO_WAY = 1e30;
+import { flowField, flowGrid, solveFlow, type FlowField, type FlowGrid } from '../engine/pkg/runtime/flow';
+
+const CELL = 0.5, REFRESH = 0.2;
 /** the gap kept between a body and an obstacle when planning (m) */
 export const MARGIN = 0.25;
 /** bodies share the field of the smallest size class that holds them (fewer fields to keep fresh) */
@@ -36,9 +34,9 @@ const CLEAR_MOST = 1.25;
 /** `clear`: each cell's clearance from the wall and every obstacle; `firm`: from the wall and the obstacles that don't
  *  break alone (a big foe's, which walks through the rest); `wallClear` from the wall alone; each at most `CLEAR_MOST`.
  *  `standing`: the obstacles laid into it, each as it was laid. */
-interface Grid {
-  obstacles: Obstacle[]; rev: number; n: number; half: number; clear: Float32Array; firm: Float32Array;
-  wallClear: Float32Array; standing: Map<Obstacle, Laid>; steps: Int32Array;
+interface Grid extends FlowGrid {
+  obstacles: Obstacle[]; rev: number; clear: Float32Array; firm: Float32Array;
+  wallClear: Float32Array; standing: Map<Obstacle, Laid>;
 }
 
 /** An obstacle's circle as it was laid into the grid, and whether it breaks (a run's roll moves a stump's in place). */
@@ -47,11 +45,8 @@ interface Laid { x: number; z: number; r: number; breaks: boolean }
 const laidOf = (o: Obstacle): Laid => ({ x: o.x, z: o.z, r: o.r, breaks: !!o.prop });
 const sameLaid = (laid: Laid, o: Obstacle): boolean =>
   laid.x === o.x && laid.z === o.z && laid.r === o.r && laid.breaks === !!o.prop;
-/** `x`, `z`: where the player stood as it was last found; `edge`: the closed cells by the open ones, the nearest to
- *  them first, and `ring` how many cells off an open one each cell is (0 an open one, 255 further than `EDGE_RINGS`). */
-interface Field {
-  r: number; open: Uint8Array; edge: Int32Array; ring: Uint8Array; cost: Float32Array; dirX: Float32Array; dirZ: Float32Array; t: number; cell: number;
-  x: number; z: number;
+interface Field extends FlowField {
+  key: number; grid: FlowGrid; r: number; t: number; cell: number; x: number; z: number;
 }
 
 /** how far into the cells too narrow for a body its field leads it out of (cells: 2 m), pushed there by a crowd or
@@ -89,15 +84,17 @@ export interface SwarmFlow {
 /** Whether `flow` leads anywhere from (x, z): a foe shut in by props has none, and breaks its way through one by its
  *  own AI (`chase` in enemyAI.ts). */
 export function flowLeads(flow: SwarmFlow, x: number, z: number): boolean {
-  const i = Math.floor((x + flow.half) / flow.cell), j = Math.floor((z + flow.half) / flow.cell);
-  if (i < 0 || j < 0 || i >= flow.n || j >= flow.n) return false;
-  const cell = j * flow.n + i;
+  return hasDirection(flow, flow.n, flow.half, x, z);
+}
+
+function hasDirection(flow: Pick<FlowField, 'dirX' | 'dirZ'>, n: number, half: number, x: number, z: number): boolean {
+  const i = Math.floor((x + half) / CELL), j = Math.floor((z + half) / CELL);
+  if (i < 0 || j < 0 || i >= n || j >= n) return false;
+  const cell = j * n + i;
   return flow.dirX[cell] !== 0 || flow.dirZ[cell] !== 0 || NAV_CANARY.noWayOut;
 }
 
-/** Exposes an active, up-to-date flow-field gradient buffer tagged with its player slot, trample policy, and max radius.
- *  When `ensureR` > 0 and no field is active yet for `G.player`, lazily builds one so SwarmCore stays on its fast path
- *  even when straight-line LOS succeeds or breakable props were recently trampled. */
+/** Single-field simulation fallback and lab. The kept swarm requests fields by target and size. */
 export function flowFieldForWasm(ensureR = 0): SwarmFlow | null {
   if (!G.arena?.wall || G.arena.room) return null;
   if (grid && grid.obstacles === G.arena.obstacles && grid.rev !== propState.rev) getGrid();
@@ -151,12 +148,10 @@ function getGrid(): Grid {
     const x = (i + 0.5) * CELL - half, z = (j + 0.5) * CELL - half;
     wallClear[j * n + i] = Math.min(CLEAR_MOST, wall.reachAt(x, z) - Math.hypot(x, z));
   }
-  // the 8 neighbours (used by `flowGradient`'s symmetric fallback)
-  const steps = new Int32Array([1, -1, n, -n, n + 1, n - 1, -n + 1, -n - 1]);
   fields.clear();
   const made: Grid = {
-    obstacles, rev: propState.rev, n, half, clear: wallClear.slice(), firm: wallClear.slice(), wallClear,
-    standing: new Map(obstacles.map((o) => [o, laidOf(o)])), steps,
+    obstacles, rev: propState.rev, ...flowGrid(n, CELL), clear: wallClear.slice(), firm: wallClear.slice(), wallClear,
+    standing: new Map(obstacles.map((o) => [o, laidOf(o)])),
   };
   for (const laid of made.standing.values()) layWithin(made, laid, 0, n - 1, 0, n - 1);
   return (grid = made);
@@ -286,150 +281,41 @@ export function lineClear(ax: number, az: number, bx: number, bz: number, radius
   return true;
 }
 
-// a binary min-heap of (cell, cost) pairs reused between fields: keeping the pushed cost beside each cell preserves
-// the heap invariant when a cell is relaxed again and lets stale pops skip in O(1) without re-expanding all 8 neighbours
-let heap = new Int32Array(4096), heapCost = new Float32Array(4096), hsize = 0, popCost = 0;
-function push(c: number, v: number): void {
-  if (hsize === heap.length) {
-    const nh = new Int32Array(hsize * 2), nc = new Float32Array(hsize * 2);
-    nh.set(heap); nc.set(heapCost);
-    heap = nh; heapCost = nc;
-  }
-  let i = hsize++;
-  while (i > 0) {
-    const p = (i - 1) >> 1;
-    if (heapCost[p] <= v) break;
-    heap[i] = heap[p]; heapCost[i] = heapCost[p]; i = p;
-  }
-  heap[i] = c; heapCost[i] = v;
-}
-function pop(): number {
-  const top = heap[0];
-  popCost = heapCost[0];
-  const last = heap[--hsize], v = heapCost[hsize];
-  let i = 0;
-  for (;;) {
-    let m = (i << 1) + 1;
-    if (m >= hsize) break;
-    if (m + 1 < hsize && heapCost[m + 1] < heapCost[m]) m++;
-    if (heapCost[m] >= v) break;
-    heap[i] = heap[m]; heapCost[i] = heapCost[m]; i = m;
-  }
-  heap[i] = last; heapCost[i] = v;
-  return top;
+/** Request only the field this foe can use. The frame's map assigns compact indices
+ *  on demand. Keep the same refresh budget as the slower steering path. */
+export function swarmField(r: number, target: { slot: number; pos: { x: number; z: number } }, x: number, z: number): Field | null {
+  if (!G.arena?.wall || G.arena.room) return null;
+  const g = getGrid();
+  const f = getField(g, r, target.pos.x, target.pos.z, target.slot);
+  return hasDirection(f, g.n, g.half, x, z) ? f : null;
 }
 
 /** Path lengths to (tx, tz) for bodies up to radius `r`, over the cells wide enough for them.
  *  Each co-op player (`slot`) has fields of their own, as enemies go for either. */
 function getField(g: Grid, r: number, tx: number, tz: number, slot: number): Field {
-  const size = SIZES.find((s) => r <= s) ?? r, through = r >= TRAMPLES_FROM;
+  const size = r <= SIZES[0] ? SIZES[0] : Math.max(SIZES[1], r), through = r >= TRAMPLES_FROM;
   const key = Math.round(size * 100) + slot * 1000 + (through ? 100000 : 0), target = cellOf(g, tx, tz);
   let f = fields.get(key);
   // at most one field is rebuilt per frame (a couple of ms each): the others wait their turn
   if (f && (f.cell === target || G.time - f.t < REFRESH || rebuiltAt === G.time)) return f;
   rebuiltAt = G.time;
-  if (!f) fields.set(key, f = emptyField(g, size, through));
+  if (!f) fields.set(key, f = emptyField(g, key, size, through));
   findField(g, f, tx, tz, through);
   return f;
 }
 
 /** A field over the cells wide enough for `size`, its paths not yet found. */
-function emptyField(g: Grid, size: number, through: boolean): Field {
-  const open = new Uint8Array(g.n * g.n);
-  const clear = through ? g.firm : g.clear;
-  for (let c = 0; c < open.length; c++) open[c] = clear[c] >= size + MARGIN * 0.5 ? 1 : 0;
+function emptyField(g: Grid, key: number, size: number, through: boolean): Field {
   return {
-    r: size, open, ...edgeOf(g, open), cost: new Float32Array(g.n * g.n),
-    dirX: new Float32Array(g.n * g.n), dirZ: new Float32Array(g.n * g.n), t: 0, cell: -1, x: 0, z: 0,
+    ...flowField(g, through ? g.firm : g.clear, size + MARGIN * 0.5, EDGE_RINGS),
+    key, grid: g, r: size, t: 0, cell: -1, x: 0, z: 0,
   };
 }
 
-/** The closed cells within `EDGE_RINGS` of an open one, the nearest first, and each cell's ring. */
-function edgeOf(g: Grid, open: Uint8Array): { edge: Int32Array; ring: Uint8Array } {
-  const { n, steps } = g;
-  const ring = new Uint8Array(n * n).fill(255);
-  const edge: number[] = [];
-  let from: number[] = [];
-  for (let c = 0; c < open.length; c++) if (open[c]) { ring[c] = 0; from.push(c); }
-  for (let away = 1; away <= EDGE_RINGS; away++) {
-    const next: number[] = [];
-    for (const c of from) {
-      for (const step of steps) {
-        const to = c + step, i = to % n;
-        // (the outermost cells are left out, so no step from an edge cell leaves the grid)
-        if (i < 1 || i >= n - 1 || to < n || to >= n * (n - 1) || ring[to] <= away) continue;
-        ring[to] = away;
-        next.push(to);
-      }
-    }
-    for (const c of next) edge.push(c);
-    from = next;
-  }
-  return { edge: Int32Array.from(edge), ring };
-}
-
-/** The way out of each closed cell by the open ones: to the neighbour nearer them with the shortest path. */
-function wayOut(g: Grid, f: Field): void {
-  const { n, steps } = g;
-  const { cost, dirX, dirZ, edge, ring } = f;
-  for (let at = 0; at < edge.length; at++) {
-    const c = edge[at], away = ring[c];
-    let best = -1, least = NO_WAY;
-    for (let d = 0; d < 8; d++) {
-      const to = c + steps[d];
-      const length = cost[to] + (d < 4 ? CELL : DIAG_W);
-      if (ring[to] < away && length < least) { least = length; best = to; }
-    }
-    if (best < 0) continue;
-    cost[c] = least;
-    const dx = (best % n) - (c % n), dz = Math.floor(best / n) - Math.floor(c / n);
-    const inv = 1 / Math.sqrt(dx * dx + dz * dz);
-    dirX[c] = dx * inv;
-    dirZ[c] = dz * inv;
-  }
-}
-
-/** Every open cell's path to (tx, tz) found, and the way down it; the closed cells' by them, the way out. */
 function findField(g: Grid, f: Field, tx: number, tz: number, through: boolean): void {
-  const { open, cost, r: size } = f, { n } = g, target = cellOf(g, tx, tz);
-  cost.fill(Infinity);
-  // seeded from the cells around the player that this body fits in (the player may stand closer
-  // to a pillar than a big enemy can), each at its straight distance
-  const reach = Math.ceil((size + 1.5) / CELL), ti = target % n, tj = Math.floor(target / n);
-  hsize = 0;
-  for (let j = Math.max(0, tj - reach); j <= Math.min(n - 1, tj + reach); j++) {
-    for (let i = Math.max(0, ti - reach); i <= Math.min(n - 1, ti + reach); i++) {
-      const c = j * n + i;
-      if (!open[c]) continue;
-      const d = Math.hypot(cx(g, c) - tx, cz(g, c) - tz);
-      if (d > size + 1.5 || !lineClear(cx(g, c), cz(g, c), tx, tz, 0.3, -Infinity, through)) continue;
-      cost[c] = d;
-      push(c, d);
-    }
-  }
-  while (hsize > 0) {
-    const c = pop(), base = popCost;
-    if (base > cost[c]) continue;
-    const vCard = base + CELL;
-    const cE = c + 1, cW = c - 1, cS = c + n, cN = c - n;
-    const oE = open[cE], oW = open[cW], oS = open[cS], oN = open[cN];
-    if (oE && vCard < cost[cE]) { cost[cE] = vCard; push(cE, vCard); }
-    if (oW && vCard < cost[cW]) { cost[cW] = vCard; push(cW, vCard); }
-    if (oS && vCard < cost[cS]) { cost[cS] = vCard; push(cS, vCard); }
-    if (oN && vCard < cost[cN]) { cost[cN] = vCard; push(cN, vCard); }
-    // diagonals can't cut a blocked corner
-    const vDiag = base + DIAG_W;
-    if (oS) {
-      if (oE) { const nc = cS + 1; if (open[nc] && vDiag < cost[nc]) { cost[nc] = vDiag; push(nc, vDiag); } }
-      if (oW) { const nc = cS - 1; if (open[nc] && vDiag < cost[nc]) { cost[nc] = vDiag; push(nc, vDiag); } }
-    }
-    if (oN) {
-      if (oE) { const nc = cN + 1; if (open[nc] && vDiag < cost[nc]) { cost[nc] = vDiag; push(nc, vDiag); } }
-      if (oW) { const nc = cN - 1; if (open[nc] && vDiag < cost[nc]) { cost[nc] = vDiag; push(nc, vDiag); } }
-    }
-  }
-  flowGradient(g, f);
-  if (!NAV_CANARY.noWayOut) wayOut(g, f);
+  const target = cellOf(g, tx, tz);
+  solveFlow(g, f, target, tx, tz, f.r + 1.5,
+    (x, z) => lineClear(x, z, tx, tz, 0.3, -Infinity, through), !NAV_CANARY.noWayOut);
   f.t = G.time; f.cell = target; f.x = tx; f.z = tz;
 }
 
@@ -448,48 +334,11 @@ export function* growFields(seeds: FieldSeed[]): Generator<void> {
   grid = null;
   const g = getGrid();
   for (const [key, r, x, z, t] of seeds) {
-    const through = key >= 100000, f = emptyField(g, r, through);
+    const through = key >= 100000, f = emptyField(g, key, r, through);
     findField(g, f, x, z, through);
     f.t = t;
     fields.set(key, f);
     yield;
-  }
-}
-
-/** Precomputes smooth downhill steering gradients for O(1) flow-field lookups (JS + Bulwark WASM). */
-function flowGradient(g: Grid, f: Field): void {
-  const { n, steps } = g;
-  const { cost, dirX, dirZ } = f;
-  for (let j = 1; j < n - 1; j++) {
-    const row = j * n;
-    for (let i = 1; i < n - 1; i++) {
-      const c = row + i;
-      const c0 = cost[c];
-      if (!(c0 < NO_WAY)) { dirX[c] = 0; dirZ[c] = 0; continue; }
-      const rawL = cost[c - 1], rawR = cost[c + 1], rawU = cost[c - n], rawD = cost[c + n];
-      const vx = (rawL < NO_WAY ? rawL : c0) - (rawR < NO_WAY ? rawR : c0);
-      const vz = (rawU < NO_WAY ? rawU : c0) - (rawD < NO_WAY ? rawD : c0);
-      const len2 = vx * vx + vz * vz;
-      if (len2 > 1e-10) {
-        const inv = 1 / Math.sqrt(len2);
-        dirX[c] = vx * inv;
-        dirZ[c] = vz * inv;
-      } else {
-        // Fall back to steepest single open neighbor if symmetric.
-        let best = -1, bestCost = c0;
-        for (let d = 0; d < 8; d++) {
-          const nc = c + steps[d];
-          if (cost[nc] < bestCost) { bestCost = cost[nc]; best = nc; }
-        }
-        if (best >= 0) {
-          const dx = cx(g, best) - cx(g, c), dz = cz(g, best) - cz(g, c);
-          const bl = Math.sqrt(dx * dx + dz * dz) || 1;
-          dirX[c] = dx / bl; dirZ[c] = dz / bl;
-        } else {
-          dirX[c] = 0; dirZ[c] = 0;
-        }
-      }
-    }
   }
 }
 

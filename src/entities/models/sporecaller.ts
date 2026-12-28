@@ -1,14 +1,13 @@
 // Sporecaller: a stooped old mushroom wizard, a broad spotted cap over his tired face and long beard, in robes grown over
 // with moss, a staff caging a pod of light (the cast origin). His pieces are sculpts/sporecaller/pieces.ts; here are his
 // materials and how he moves.
-import { fallPose } from './fallPose';
 import { DoubleSide, Vec2, Vec3, type Node } from '../../engine/api/index.ts';
 import { syncCrowdUnder } from '../../engine/crowd';
 import { createKit } from '../../core/materials';
 import { bark, burlap, grunge, pbrMaterialMaps, veins } from '../../core/textures';
-import { resetPose, walkCycle, idle, deathFall, layLevel, ramp } from './rig';
+import { layLevel, ramp } from './rig';
 import { LegIK } from './ik';
-import { foePose, glowLook, jointsByName } from './pose';
+import { animatePose, foePose, glowLook, jointsByName } from './pose';
 import * as script from './pose/humanoid';
 import { glowRamp } from './form/eyes';
 import { sculptSteps } from './form/lay';
@@ -24,7 +23,7 @@ let sporeSeed = 202;
 const UP = new Vec3(0, 1, 0);
 const STAFF_FALLS = 0.7;
 
-/** Its pose as pose script (`pose/script.ts`), line for line its `animate`'s (its spores are its `animate`'s). */
+/** Its pose program. */
 function sporecallerPose(j: Parameters<typeof script.resetPose>[0]): string {
   return `
     ${script.resetPose(j)}
@@ -102,37 +101,6 @@ export function* sporecallerSteps(): ModelSteps {
   const wp = new Vec3();
 
   const legs = new LegIK(j);
-  function animate(st: AnimState): void {
-    const { t } = st;
-    resetPose(j);
-    idle(j, t, 1 - st.move);
-    walkCycle(j, st.phase, st.move, { stride: 0.4, knee: 0.7, arm: 0.15, bob: 0.05 });
-    j.spine.rotation.x += 0.3; j.neck.rotation.x += 0.1;
-    j.head.rotation.z = Math.sin(t * 1.4) * 0.08;
-    capJ.rotation.x = Math.sin(t * 1.1) * 0.04; capJ.rotation.z = Math.sin(t * 1.3 + 1) * 0.04;
-    // his staff held up before him, leaning ahead
-    j.shoulderR.rotation.x += -0.5; j.elbowR.rotation.x += -0.9; j.handR.rotation.x = 0; staff.rotation.x = 2;
-    j.shoulderL.rotation.x += -0.3; j.elbowL.rotation.x += -0.5;
-    skirt.rotation.x = -st.move * 0.2 + Math.sin(t * 2) * 0.03;
-    let glow = 1;
-    const a = st.action;
-    if (a && a.name === 'attack') {
-      const h = a.hit ?? 0.5, w = ramp(a.t, 0, h) * (1 - ramp(a.t, h, Math.min(1, h + 0.3)));
-      j.shoulderR.rotation.x += -0.2 * w; j.elbowR.rotation.x += 0.1 * w;
-      // (levelled at his target, by his wrist and in his grip)
-      j.handR.rotation.x = 0.45 * w; staff.rotation.x += 0.45 * w;
-      j.spine.rotation.x += -0.25 * w;
-      j.head.rotation.x += -0.2 * w;
-      glow = 1 + w * 1.5;
-    }
-    podMesh.scale.setScalar(0.9 + glow * 0.1 + Math.sin(t * 6) * 0.05);
-    pod.emissiveIntensity = 0.3 * glow;
-    spots.emissiveIntensity = 0.08 + Math.sin(t * 1.8) * 0.03;
-    if (st.hit > 0) j.spine.rotation.x += -0.4 * st.hit;
-    if (st.dead >= 0) { deathFall(j, st.dead, 1); legs.reset(); }
-    else if ((st.felled ?? -1) >= 0) { fallPose(j, st.felled!, st.felledWay ?? 1); legs.reset(); } else legs.update(st.dt, st.phase, st.dead);
-    sporesFall(st);
-  }
 
   /** fallen, his staff let down beside him */
   function limp(since: number): void {
@@ -158,5 +126,5 @@ export function* sporecallerSteps(): ModelSteps {
   const named: Record<string, Node> = { ...jointsByName(j), cap: capJ, staff, skirt, podMesh };
   const pose = foePose(sporecallerPose(j), named, legs, ['attack']);
   const look = glowLook(pose, { pod, spots }, sporesFall);
-  return { root, kit, joints: j, pose, look, animate, limp, tip, height: 1.9, dispose() { kit.dispose(); } };
+  return { root, kit, joints: j, pose, look, animate: animatePose(pose, look), limp, tip, height: 1.9, dispose() { kit.dispose(); } };
 }

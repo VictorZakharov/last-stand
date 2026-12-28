@@ -14,6 +14,7 @@ import {
   AttachedBindMode, Attribute, Bone, Color, DetachedBindMode, FIELDS, Geometry, InstancedMesh, LookMaterial, Mat3,
   Mat4, Material, Mesh, Node, Skeleton, SkinnedMesh, StaticDrawUsage, TypedArray, Vec3, Vec4,
 } from '../../engine/api/index.ts';
+import { layCopied, layTriangles, layTurned, usedVertices, type Used, type BoneMatrices } from '../../engine/pkg/runtime/staticMesh';
 import { perfClock } from '../../core/perfClock';
 import { kitMarkOf } from './kitTwin';
 
@@ -162,8 +163,6 @@ const _turn = new Mat3();
  * matrix), so a vertex lands at the weighted sum of its bones' places. Normals: three turns a skinned normal by the
  * same blend, then by W's normal matrix; drawn by H's, the merged one is Hᵀ W⁻ᵀ of it.
  */
-interface BoneMatrices { readonly places: Float32Array; readonly normals: Float32Array }
-
 function boneMatricesOf(mesh: Mesh, holder: Node): BoneMatrices {
   _holderInverse.copy(holder.matrixWorld).invert();
   _world.multiplyMatrices(_holderInverse, mesh.matrixWorld);
@@ -196,31 +195,6 @@ function boneMatricesOf(mesh: Mesh, holder: Node): BoneMatrices {
   return { places, normals };
 }
 
-/** A part's vertices that its index draws, in order, and its index into them. */
-interface Used { readonly vertices: Uint32Array; readonly index: Uint32Array }
-
-function usedOf(geometry: Geometry): Used {
-  const count = geometry.attributes.position.count;
-  const own = geometry.index;
-  if (!own) {
-    const all = new Uint32Array(count);
-    for (let i = 0; i < count; i++) all[i] = i;
-    return { vertices: all, index: all };
-  }
-  const into = new Int32Array(count).fill(-1);
-  const vertices: number[] = [];
-  const index = new Uint32Array(own.count);
-  for (let i = 0; i < own.count; i++) {
-    const vertex = own.getX(i);
-    if (into[vertex] < 0) {
-      into[vertex] = vertices.length;
-      vertices.push(vertex);
-    }
-    index[i] = into[vertex];
-  }
-  return { vertices: Uint32Array.from(vertices), index };
-}
-
 /** A set of parts as it's merged: its parts, what each draws, and the arrays laid so far. */
 interface Laying {
   readonly parts: Mesh[];
@@ -249,72 +223,14 @@ function layPart(laying: Laying, k: number, holder: Node): void {
   }
   // (a part drawn mirrored turns its faces as three would; the merged mesh is drawn as its holder is)
   const mirrored = (mesh.matrixWorld.determinant() < 0) !== (holder.matrixWorld.determinant() < 0);
-  const index = laying.index;
-  for (let i = 0; i < used.index.length; i += 3) {
-    for (let c = 0; c < 3; c++) index[laying.corner + i + c] = from + used.index[i + (mirrored ? 2 - c : c)];
-  }
+  layTriangles(laying.index, laying.corner, used, from, mirrored);
   laying.vertex += used.vertices.length;
   laying.corner += used.index.length;
 }
 
-/** An attribute's values for `vertices` copied into `into` from vertex `from`. */
-function layCopied(source: Attribute, into: TypedArray, from: number, vertices: Uint32Array): void {
-  const size = source.itemSize;
-  const array = source.array;
-  for (let v = 0; v < vertices.length; v++) {
-    const at = vertices[v] * size;
-    for (let c = 0; c < size; c++) into[(from + v) * size + c] = array[at + c];
-  }
-}
-
-/** Positions (`place`) or normals for `vertices` put where their bones put them, into `into` from vertex `from`. */
-function layTurned(source: Attribute, into: TypedArray, from: number, vertices: Uint32Array,
-  place: boolean, bones: BoneMatrices, skin: Record<string, Attribute> | null): void {
-  const array = source.array as Float32Array;
-  const boneIndex = skin?.skinIndex;
-  const boneWeight = skin?.skinWeight;
-  const out = new Vec3();
-  const one = new Vec3();
-  for (let v = 0; v < vertices.length; v++) {
-    const vertex = vertices[v];
-    const x = array[vertex * 3], y = array[vertex * 3 + 1], z = array[vertex * 3 + 2];
-    if (!boneIndex || !boneWeight) {
-      turned(bones, 0, place, x, y, z, out);
-    } else {
-      out.set(0, 0, 0);
-      for (let k = 0; k < 4; k++) {
-        const weight = boneWeight.getComponent(vertex, k);
-        if (weight === 0) continue;
-        turned(bones, boneIndex.getComponent(vertex, k), place, x, y, z, one);
-        out.addScaledVector(one, weight);
-      }
-    }
-    if (!place) out.normalize();
-    into[(from + v) * 3] = out.x;
-    into[(from + v) * 3 + 1] = out.y;
-    into[(from + v) * 3 + 2] = out.z;
-  }
-}
-
-/** (x, y, z) put by bone `b`'s matrix into `out`: as a point (`place`) or as a normal. */
-function turned(bones: BoneMatrices, b: number, place: boolean, x: number, y: number, z: number, out: Vec3): void {
-  if (place) {
-    const m = bones.places;
-    const at = b * 16;
-    out.set(m[at] * x + m[at + 4] * y + m[at + 8] * z + m[at + 12],
-      m[at + 1] * x + m[at + 5] * y + m[at + 9] * z + m[at + 13],
-      m[at + 2] * x + m[at + 6] * y + m[at + 10] * z + m[at + 14]);
-    return;
-  }
-  const n = bones.normals;
-  const at = b * 9;
-  out.set(n[at] * x + n[at + 3] * y + n[at + 6] * z, n[at + 1] * x + n[at + 4] * y + n[at + 7] * z,
-    n[at + 2] * x + n[at + 5] * y + n[at + 8] * z);
-}
-
 /** A set's arrays made, each the size of every part's vertices it draws. */
 function begin(parts: Mesh[]): Laying {
-  const used = parts.map((part) => usedOf(part.geometry));
+  const used = parts.map(({ geometry: g }) => usedVertices(g.attributes.position.count, g.index?.array ?? null));
   const vertices = used.reduce((sum, u) => sum + u.vertices.length, 0);
   const corners = used.reduce((sum, u) => sum + u.index.length, 0);
   const names = attributesOf(parts[0].geometry);

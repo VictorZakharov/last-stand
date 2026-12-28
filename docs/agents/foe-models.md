@@ -137,7 +137,10 @@ Motion
 - What hangs on a stooping body's hips is hidden in front by the chest leaning over it: set it ahead (the
   Sporecaller's rope).
 - A tail straight out behind is seen from the front as nothing and from behind as a stub: curl it to a side.
-- A pose is written twice, `animate` and the pose script's string, held together by `npm run lab -- posetape`.
+- Write a crowd foe's pose once in its pose script. `animatePose` runs the same program on a standalone rig.
+  Run `npm run lab -- posetape` and replay it in Bulwark's `poses` harness to check both interpreters. The tape
+  starts each loan at its first pose and tracks the physical leg solver across loans. A reset keeps the last foot
+  phases until the new body's first leg update.
 
 ## The bosses
 

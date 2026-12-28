@@ -12,6 +12,7 @@ import {
 } from '../../engine/looks/swarm';
 import { G } from '../../state';
 import { rustCalls, rustMemory } from '../../engine/rustCalls';
+import { bakePalette } from '../../engine/pkg/runtime/pose';
 import { palette as skinPalette, writeDual } from '../../engine/pkg/runtime/rig';
 import { clearCrowdOutlines, crowdMembers, outlineCrowdInstance, outlineCrowdInstances } from '../../engine/outlined';
 import { groundSlope } from '../../world/ground';
@@ -29,7 +30,7 @@ import {
 } from '../swarmCoreBridge';
 import {
   ATTACK_FRAMES, ATTACK_START, DEAD_FRAMES, DEAD_START, IDLE_FRAMES, IDLE_START, SLAM_FRAMES, SLAM_START, THROW_FRAMES,
-  THROW_START, TOTAL_ROWS, WALK_FRAMES, WALK_START,
+  THROW_START, TOTAL_ROWS, WALK_FRAMES, WALK_START, swarmSamples,
 } from './swarmClips';
 
 /** Maximum simultaneous live pooled skeletal rigs for closest visible swarm foes (rest draw via GPU pose bank). */
@@ -690,62 +691,22 @@ function* swarmKindSteps(type: string, body: CrowdBody): Generator<void, boolean
   const pose = wasm && memory
     ? skinPalette(wasm.SkinPose, memory, root, skeleton.bones, skeleton.boneInverses, inverseRoot)
     : undefined;
-  const bakeFrame = (row: number, t: number, phase: number, move: number, actionName: string | null, actionT: number, dead = -1): void => {
-    model.animate({
-      t,
-      dt: 0.05,
-      phase,
-      move,
-      action: actionName ? { name: actionName, t: actionT, hit: 0.5 } : null,
-      hit: 0,
-      dead,
-      boss: undefined,
-    });
-    const rowBase = row * boneStride * 8;
-    if (pose) pose.write(buf, rowBase);
-    else {
+  try {
+    const rows = swarmSamples();
+    const player = model.pose?.script.fork();
+    const apply = (row: typeof rows[number]) => {
+      if (player) player(row.inputs);
+      else model.animate(row.state);
+    };
+    const write = pose?.write ?? ((out: Float32Array, rowBase: number) => {
       inverseRoot();
       for (let b = 0; b < boneCount; b++) {
         _skinMat.multiplyMatrices(_rootInv, skeleton.bones[b].matrixWorld).multiply(skeleton.boneInverses[b]);
         _skinMat.decompose(_pos, _quat, _scale);
-        writeDual(_quat, _pos, buf, rowBase + b * 8);
+        writeDual(_quat, _pos, out, rowBase + b * 8);
       }
-    }
-    if (boneStride > boneCount) {
-      buf[rowBase + boneCount * 8 + 3] = 1;
-    }
-  };
-
-  try {
-    for (let i = 0; i < IDLE_FRAMES; i++) {
-      yield;
-      bakeFrame(IDLE_START + i, (i / IDLE_FRAMES) * 2.5, 0, 0, null, -1);
-    }
-    for (let i = 0; i < WALK_FRAMES; i++) {
-      yield;
-      const frac = i / WALK_FRAMES;
-      bakeFrame(WALK_START + i, frac * 1.2, frac * Math.PI * 2, 1, null, -1);
-    }
-    for (let i = 0; i < ATTACK_FRAMES; i++) {
-      yield;
-      const frac = i / Math.max(1, ATTACK_FRAMES - 1);
-      bakeFrame(ATTACK_START + i, frac * 0.8, 0, 0, 'attack', frac);
-    }
-    for (let i = 0; i < SLAM_FRAMES; i++) {
-      yield;
-      const frac = i / Math.max(1, SLAM_FRAMES - 1);
-      bakeFrame(SLAM_START + i, frac * 1.1, 0, 0, 'slam', frac);
-    }
-    for (let i = 0; i < THROW_FRAMES; i++) {
-      yield;
-      const frac = i / Math.max(1, THROW_FRAMES - 1);
-      bakeFrame(THROW_START + i, frac * 0.9, 0, 0, 'throw', frac);
-    }
-    for (let i = 0; i < DEAD_FRAMES; i++) {
-      yield;
-      const frac = i / Math.max(1, DEAD_FRAMES - 1);
-      bakeFrame(DEAD_START + i, frac * 0.8, 0, 0, null, -1, frac);
-    }
+    });
+    yield* bakePalette(buf, boneCount, rows, apply, write);
 
     model.animate({ t: 0, dt: 0, phase: 0, move: 0, action: null, hit: 0, dead: -1 });
     if (legs) {

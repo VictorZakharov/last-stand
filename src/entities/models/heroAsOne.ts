@@ -13,7 +13,7 @@ import {
 } from '../../engine/api/index.ts';
 import { G } from '../../state';
 import { geometry as assembleNow } from '../../engine/pkg/runtime/geometry';
-import { mergeTriangles } from '../../engine/pkg/runtime/triangles';
+import { detailTriangles } from '../../engine/pkg/runtime/triangles';
 import { rustCalls } from '../../engine/rustCalls';
 import { delivery } from '../../engine/pkg/runtime/delivery';
 import { assemble, canAssemble, type SkinPart, type Streams } from '../../engine/pkg/runtime/skin';
@@ -262,28 +262,12 @@ function buildMergedIndex(
   alphaTest: number,
   shadowRung = 0,
 ): Attribute | null {
-  let anySimplified = false;
-  const sources: (ArrayLike<number> | null)[] = new Array(parts.length);
-  for (let n = 0; n < parts.length; n++) {
-    const { wholeGeo } = parts[n];
-    let src: ArrayLike<number> | null = null;
-    if (typeof mode === 'number') {
-      const simplified = pieceRung(wholeGeo, mode, alphaTest > 0);
-      if (simplified) { src = simplified; anySimplified = true; }
-      else src = wholeGeo.index?.array ?? null;
-    } else if (mode === 'shadow') {
-      const coarser = shadowRung && !shadowsWhole() ? shadowPieceRung(wholeGeo, shadowRung) : null;
-      const simplified = coarser ?? (shadowsWhole() ? null : coarseIndex(wholeGeo));
-      if (simplified) { src = simplified; anySimplified = true; }
-      else src = wholeGeo.index?.array ?? null;
-    } else {
-      src = wholeGeo.index?.array ?? null;
-    }
-    sources[n] = src;
-  }
-  if (typeof mode === 'number' && !anySimplified) return null;
-
-  return new Attribute(mergeTriangles(parts, sources, totalVertices), 1);
+  const shadow = mode === 'shadow' && !shadowsWhole();
+  const index = detailTriangles(parts, totalVertices, p => p.wholeGeo.index?.array ?? null,
+    typeof mode === 'number' ? p => pieceRung(p.wholeGeo, mode, alphaTest > 0)
+      : shadow ? p => (shadowRung ? shadowPieceRung(p.wholeGeo, shadowRung) : null) ?? coarseIndex(p.wholeGeo)
+      : null, typeof mode === 'number');
+  return index && new Attribute(index, 1);
 }
 
 interface MergedGeometry {

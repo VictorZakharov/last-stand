@@ -124,9 +124,8 @@ import {
   pushSwarmAura, pushSwarmFoe, selectFeaturedLive, setFeaturedLiveIds, swarmFocusParams,
 } from './models/swarmBank';
 import { isSwarmWasmActive, markWasmSeparated, stepSwarmWasm, wasmFlowMatches } from './swarmWasm';
-import { flowFieldForWasm, flowLeads, type SwarmFlow } from '../world/navigation';
 import {
-  clearSwarmCore, isSwarmCoreActive, releaseSwarmCoreSlot, SC_OUT_IN_VIEW, SC_OUT_PACKED,
+  chooseCoreFlow, clearSwarmCore, isSwarmCoreActive, isSwarmCoreFrameActive, releaseSwarmCoreSlot, SC_OUT_IN_VIEW, SC_OUT_PACKED,
   setSwarmCoreFrameActive, stepAndPackSwarmCore,
 } from './swarmCoreBridge';
 import { bossFrame, bossLook, checkPhase, shareHit, telegraphShare, weakLooks } from './bossKit';
@@ -455,6 +454,7 @@ export class Enemy {
   private fxChar = 0;
   /** True when Bulwark's Rust WASM SoA step should steer this foe directly from the flow field this tick. */
   wasmFlowSteer = false;
+  swarmField = 0;
   /** Persistent slot index inside sidecar Rust `SwarmCore` SoA (-1 when unassigned). */
   swarmSlot = -1;
   /** True when this distant swarming foe took the zero-timer/zero-AI flow-field fast path this tick. */
@@ -1108,7 +1108,7 @@ export class Enemy {
           : dense ? meleeReach : Math.max(12.0, meleeReach);
         const dx = this.target.pos.x - this.pos.x;
         const dz = this.target.pos.z - this.pos.z;
-        if (dx * dx + dz * dz > minRange * minRange && wasmFlowMatches(this)) {
+        if (dx * dx + dz * dz > minRange * minRange && (isSwarmCoreFrameActive() ? chooseCoreFlow(this) : wasmFlowMatches(this))) {
           // Let Rust WASM steer directly from the matching O(1) flow field when outside engagement / throw reach.
           this.wasmFlowSteer = true;
           this.desired.copy(this.vel);
@@ -1133,7 +1133,6 @@ export class Enemy {
   updatePreWasm(
     dt: number,
     coreFast = false,
-    flow: SwarmFlow | null = null,
   ): 'wasm' | 'done' | 'remove' {
     const t = G.time;
     this.wasmFlowSteer = false;
@@ -1145,16 +1144,14 @@ export class Enemy {
     // Zero-overhead fast path for healthy distant flow-steered swarming foes: Rust handles flow steering, target yaw,
     // integration, separation, ground-Y damp, frustum culling, and direct GPU instance packing in one pass.
     if (
-      coreFast && flow && this.pooled && !this.rig && !this.action && !this.lure && !this.def.evade
+      coreFast && this.pooled && !this.rig && !this.action && !this.lure && !this.def.evade
       && this.hitT === 0 && this.chill === 0 && this.burning === 0 && this.frozen === 0
       && this.dazed === 0 && this.rooted === 0 && this.ducked === 0 && this.forming === 0
       && this.weak === 0 && this.fxFrozen < 0.001 && this.fxChar === 0 && this.fxDissolve === 0
       && (this.def.ai === 'melee' || this.def.ai === 'slam')
-      && (this.radius >= TRAMPLES_FROM) === flow.trample && this.radius <= flow.r
-      && flowLeads(flow, this.pos.x, this.pos.z)
     ) {
       const target = (this.target && this.target.active && G.players.length <= 1) ? this.target : this.pickTarget();
-      if (target && target.slot === flow.slot) {
+      if (target) {
         const dense = G.enemies.length >= 120;
         const meleeRange = this.def.range + target.radius + (dense ? 1.0 : 2.0);
         // Keep 12 m for `melee` AI on small waves so JS flanking seek stays identical; past 120 foes `CORE_AI.melee`
@@ -1164,7 +1161,7 @@ export class Enemy {
           : dense ? meleeRange : (this.def.ai === 'melee' ? Math.max(12.0, meleeRange) : Math.max(8.0, meleeRange));
         const dx = target.pos.x - this.pos.x;
         const dz = target.pos.z - this.pos.z;
-        if (dx * dx + dz * dz > minRange * minRange) {
+        if (dx * dx + dz * dz > minRange * minRange && chooseCoreFlow(this)) {
           this.wasmFlowSteer = true;
           this.swarmFastPath = true;
           this.cd -= dt;
@@ -1926,20 +1923,11 @@ export function updateEnemies(dt: number): void {
   }
   try {
     if (useCore) {
-      let sampleR = 0;
-      for (let i = 0; i < list.length; i++) {
-        const e = list[i];
-        if (e.alive && e.pooled && !e.boss && !e.guard && (e.def.ai === 'melee' || e.def.ai === 'slam')) {
-          sampleR = e.radius;
-          break;
-        }
-      }
-      const flow = flowFieldForWasm(sampleR);
       const stamp = swarmFrameNum;
       for (let i = list.length - 1; i >= 0; i--) {
         const e = list[i];
         const ox = e.pos.x, oz = e.pos.z;
-        const res = e.updatePreWasm(dt, true, flow);
+        const res = e.updatePreWasm(dt, true);
         if (res === 'remove') {
           e.removed = true;
           releaseSwarmCoreSlot(e);
@@ -1960,7 +1948,7 @@ export function updateEnemies(dt: number): void {
       }
       const { focusX, focusZ, targetLive, farStart, farEnd } = swarmFocusParams(list.length);
       const stepRes = stepAndPackSwarmCore(
-        list, stamp, dt, _frustum, focusX, focusZ, targetLive, farStart, farEnd, wasmFlowMatches,
+        list, stamp, dt, _frustum, focusX, focusZ, targetLive, farStart, farEnd,
       );
       if (stepRes) {
         setFeaturedLiveIds(stepRes.featuredIds);
