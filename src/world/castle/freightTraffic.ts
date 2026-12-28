@@ -1,13 +1,31 @@
 import type { Node } from '../../engine/api/index.ts';
 import type { Obstacle } from '../../types';
-import { roundAt } from './dayBook';
+import { supplyRound } from './bayQueue';
+
+/** A moving disc, removed when a shutter rises or a load comes to rest. */
+export function staffBlock(obstacles: Obstacle[], r: number, h: number) {
+  const stop: Obstacle = { x: 0, z: 0, r, h, aloft: false, moves: true };
+  let inRoom = false;
+  return (position: { x: number; z: number }, here = true) => {
+    if (inRoom !== here) {
+      if (here) obstacles.push(stop);
+      else {
+        const k = obstacles.indexOf(stop);
+        if (k >= 0) obstacles.splice(k, 1);
+      }
+      inRoom = here;
+    }
+    stop.x = position.x;
+    stop.z = position.z;
+  };
+}
 
 /** Keep a full yoke at the pipes or the wash trough if its next trip would
  * cross a delivery. A pail is already nearly a metre out from the walker.
  * Reserve the approach as well as the crossing so anyone already on the way
  * can finish. The train backs along the lane before swinging past the well. */
 export function waterWait(hour: number, well: boolean): boolean {
-  const { time, open } = roundAt(hour);
+  const { time, open } = supplyRound(hour);
   if (!open) return false;
   const lead = well ? 15 : 20;
   const clear = well ? 1 : 5;

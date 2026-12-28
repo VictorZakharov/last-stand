@@ -4,12 +4,13 @@
 import { Quat, Vec3 } from '../../engine/api/index.ts';
 import { hourNow } from '../../game/clock';
 import { G } from '../../state';
-import { BayQueue } from './bayQueue';
-import { bayWatch, EAST_POST, WEST_POST } from './bayWatch';
+import { supplyRound } from './bayQueue';
+import { barStops, bayWatch, EAST_POST, WEST_POST } from './bayWatch';
 import type { Built, Seating } from './company';
-import { GOODS, roundAt, type Goods } from './dayBook';
+import { GOODS, type Goods } from './dayBook';
 import { freight, TUB } from './freight';
 import { DELIVERY } from './freightRoute';
+import { staffBlock } from './freightTraffic';
 import { lading } from './lading';
 import { porters } from './porter';
 import { CLERK, clerkAtScale, receiving } from './receiving';
@@ -33,8 +34,9 @@ export function* provisioners({ group, mats, obstacles }: Pick<Built, 'group' | 
   staticPost(BAY.x - 1.44, BAY.z, 0.51, 1.3);
   for (const x of [WEST_POST, EAST_POST]) staticPost(x, BAY.bar, 0.125, 1.2);
   staticPost(WEST_POST - 0.632, BAY.bar + 0.532, 0.3, 1.77);
-  watch.update(0, 0, 0);
-  clerk.update(0, 0, 0, unloading(0, 0));
+  const bar = barStops(obstacles);
+  const carried = staffBlock(obstacles, 0.276, 1.34);
+  const crew = bearers.crew.map(() => staffBlock(obstacles, 0.255, 1.79));
 
   function stow(load: Goods, time: number) {
     const node = bearers.cargo[load];
@@ -47,35 +49,29 @@ export function* provisioners({ group, mats, obstacles }: Pick<Built, 'group' | 
     else node.quaternion.multiply(tilt.setFromAxisAngle(axis, -Math.atan(0.06)));
   }
 
-  const crew = bearers.crew.map(() => ({ x: 0, z: 0, r: 0.255, h: 1.79, moves: true, aloft: false }));
-  let active = false;
-  let last = -2;
-  function step(dt: number, index: number, time: number) {
+  let asleep = 0;
+  function step(dt: number, index: number, time: number, clock = time) {
     const visible = time >= 0 && time < DELIVERY.gone;
-    if (time === last && !dt) return;
-    last = time;
-    train.update(dt, time);
-    if (active !== visible) {
-      if (visible) obstacles.push(...crew);
-      else for (const body of crew) {
-        const i = obstacles.indexOf(body);
-        if (i >= 0) obstacles.splice(i, 1);
-      }
+    // Between deliveries the workers stay at their posts. Keep the quiet
+    // breathing and glances alive without paying for every frame of an idle.
+    if (!visible && !train.root.visible && dt > 0) {
+      asleep += dt;
+      if (asleep < 1 / 12) return;
+      dt = asleep;
     }
-    if (!visible && !active) return;
-    active = visible;
+    asleep = 0;
+    train.update(dt, time);
     const job = unloading(index, Math.max(0, time));
     const { action: a, u, rejected } = job;
-    watch.update(dt, time, job.gate);
+    watch.update(dt, clock, job.gate);
+    bar(job.gate);
     hoist.move(job);
-    clerk.update(dt, time, index, job);
+    clerk.update(dt, clock, index, job);
     const onCart = rejected && u > 55.35;
     const delivery = lading(job);
-    bearers.pose(dt, time, visible ? delivery : null);
-    for (const [i, body] of crew.entries()) {
-      body.x = bearers.crew[i].position.x;
-      body.z = bearers.crew[i].position.z;
-    }
+    bearers.pose(dt, clock, delivery);
+    for (const [i, block] of crew.entries()) block(bearers.crew[i].position);
+    carried(a, visible && a.lift > 0);
     train.bed.getWorldQuaternion(rotation);
     for (const load of GOODS) {
       const before = time < startOf(load);
@@ -86,6 +82,7 @@ export function* provisioners({ group, mats, obstacles }: Pick<Built, 'group' | 
     }
   }
   for (const node of Object.values(bearers.cargo)) node.visible = false;
+  step(0, 0, -1);
   return { step, bearers, train, hoist, clerk };
 }
 
@@ -94,11 +91,10 @@ export type ReceivingDay = (dt: number) => void;
 /** Use the same host half hour as the cellar. Inactive rooms need no catch-up steps. */
 export function* receivingDay(built: Built): Seating<ReceivingDay> {
   const { step } = yield* provisioners(built);
-  const queue = new BayQueue();
   return (dt: number) => {
-    const { index, time, open } = roundAt(hourNow());
     const { x, z } = G.player.pos;
     const blocked = Math.abs(x - BAY.x) < 1.54 && Math.abs(z - BAY.bar + 0.36) < 1.16;
-    step(dt, index, queue.sample(open ? time : -1, blocked));
+    const { index, time, open } = supplyRound(hourNow(), blocked);
+    step(dt, index, open ? time : -1, G.time);
   };
 }

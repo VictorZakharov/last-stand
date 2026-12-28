@@ -5,6 +5,7 @@ import { clamp, smooth } from '../../util';
 import { keepApart } from '../rooms';
 import { folkSteps, type Body, type Doing } from './folk';
 import type { CastleMats } from './mats';
+import { PORTER_POST } from './outfit';
 import { freight, GrainSpill, type Freight, type Load } from './porterCargo';
 import { porterGrip, type Contact } from './porterGrip';
 
@@ -74,6 +75,7 @@ function bearer(body: Body, index: number) {
   const goal = { x: 0, z: 0 };
   const doing: Doing = { left: null, right: null, speed: 0, goal, lean: 0, turn: 0, look: null };
   let placed = false;
+  let waiting = 0;
   function pose(dt: number, t: number, job: Portage | null, goods: Freight | null): void {
     const mark = job?.crew?.[index];
     const grips = goods?.handles[index];
@@ -112,6 +114,16 @@ function bearer(body: Body, index: number) {
     doing.glance = sideways * 0.72 * burden;
     doing.roll = 0.009 * Math.sin(t * 2.1 + index) * burden;
     doing.nod = -0.035 * burden + 0.015 * grip * Math.sin(t * 2.4 + index);
+    // A short look to one side during long waits. Let the ordinary gaze
+    // damping bring the head back as soon as the next job starts.
+    waiting = reset || grip || doing.speed > 0.025 ? 0 : waiting + dt;
+    if (waiting > 2) {
+      const watch = (waiting - 2) / (index ? 13.3 : 15.7);
+      const glance = (watch % 1) * 12 - (index ? 4 : 1);
+      const attention = smooth(clamp(glance * 1.4, 0, 1)) * smooth(clamp(2.16 - glance, 0, 1));
+      doing.glance += (Math.floor(watch + index) % 2 ? -0.31 : 0.26) * attention;
+      doing.nod += 0.058 * attention;
+    }
     if (grip && !lift) doing.look = eyes.set(job.x, job.y + 0.32, job.z);
     else if (grip && job.blocked) doing.look = eyes.set(job.x, floor + 1.48, job.z);
     else doing.look = null;
@@ -122,7 +134,8 @@ function bearer(body: Body, index: number) {
 }
 
 /** Build the four consignments and both bearers in the room's opening slices. */
-export function* porters(parent: Node, mats: CastleMats): Generator<void | PromiseLike<unknown>, Porters, undefined> {
+export function* porters(parent: Node, mats: CastleMats, station: keyof typeof PORTER_POST = 'ward'):
+  Generator<void | PromiseLike<unknown>, Porters, undefined> {
   const chest = freight(parent, mats, 'chest');
   yield;
   const sack = freight(parent, mats, 'sack');
@@ -135,7 +148,9 @@ export function* porters(parent: Node, mats: CastleMats): Generator<void | Promi
   const goods = { chest, sack, basket, barrel };
   const carriers: ReturnType<typeof bearer>[] = [];
   for (const id of ['carrier', 'quartermaster'] as const) {
-    const body = yield* folkSteps(id, undefined, 2);
+    const body = yield* folkSteps(id, undefined, PORTER_POST[station]);
+    if (station === 'cellar') body.head?.setHair(id === 'carrier' ? [0.57, 0.33, 0.17] : [0.23, 0.17, 0.13]);
+    if (station === 'kitchen') body.head?.setHair(id === 'carrier' ? [0.49, 0.43, 0.37] : [0.39, 0.24, 0.15]);
     body.root.name = 'provision porter ' + carriers.length;
     body.root.visible = false;
     keepApart(body.root);

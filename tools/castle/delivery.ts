@@ -9,7 +9,7 @@ import { GOODS } from '../../src/world/castle/dayBook';
 import { provisioners } from '../../src/world/castle/delivery';
 import { castleMats } from '../../src/world/castle/mats';
 import type { Contact } from '../../src/world/castle/porterGrip';
-import { atTail, startOf, unloading } from '../../src/world/castle/unload';
+import { atTail, BAY, startOf, unloading } from '../../src/world/castle/unload';
 import { wardRelief } from '../../src/world/castle/wardFloors';
 import { setRelief } from '../../src/world/ground';
 
@@ -31,6 +31,9 @@ export async function deliveryCheck(hz: number) {
   const { step, train, bearers, hoist, clerk } = built.value;
   const faults: string[] = [], measured: string[] = [];
   const base = obstacles.length;
+  const blocked = (x: number, z: number) => obstacles.some(body =>
+    body.moves && Math.hypot(body.x - x, body.z - z) < body.r + 0.075);
+  let raised = 0, shut = 0, collisions = 0;
   const poise = group.getObjectByName('scale poise')!;
   const pin = group.getObjectByName('scale pin')!;
   const cracked = bearers.cargo.basket.getObjectByName('broken wax seal')!;
@@ -76,7 +79,16 @@ export async function deliveryCheck(hz: number) {
           }
         }
         if (cracked.visible !== (index === 8) || cracked.visible === intact.visible) lost++;
-        const { action, rejected, phase, down } = unloading(index, t);
+        const { action, rejected, phase, down, gate } = unloading(index, t);
+        if (gate === 0) {
+          shut++;
+          if (!blocked(BAY.x, BAY.bar)) collisions++;
+        }
+        if (gate === 1 && Math.abs(action.z - BAY.bar) > 1.1 && u < 18.45) {
+          raised++;
+          if (blocked(BAY.x, BAY.bar)) collisions++;
+        }
+        if (action.lift > 0 && !blocked(action.x, action.z)) collisions++;
         if (u < 0 || rejected && u > 55.35) {
           train.bed.worldToLocal(node.getWorldPosition(p));
           const here = atTail(load, t);
@@ -128,6 +140,8 @@ export async function deliveryCheck(hz: number) {
     }
   }
   step(dt, 10, -1);
+  measured.push(`Receiving bar ${raised} clear, ${shut} closed, ${collisions} mismatches`);
+  if (!raised || !shut || collisions || bearers.crew.some(n => !n.visible)) faults.push('Receiving lane collision');
   measured.push(`Spill bowl ${spills} landings, ${spilled} missed, surface gap ${error.toFixed(5)} m`);
   if (spills < hz * 3 || spilled || changed !== 2 || error > 0.0011) faults.push('Grain missed the catch bowl');
   measured.push(`Bearing ${seated} samples, platform ${drift.toFixed(5)}, deck ${deck.toFixed(5)} m`);

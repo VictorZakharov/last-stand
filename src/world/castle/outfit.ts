@@ -5,6 +5,7 @@ import { ARCHER, LOOKS, type Look } from './looks';
 export type Role = CastleSpeaker | Livery;
 export type Outfit = Look & { porter?: boolean };
 export const PRACTICE = [0x2c5278, 0x912f2b] as const;
+export const PORTER_POST = { ward: 2, cellar: 3, kitchen: 4 } as const;
 
 export function postOf(id: Role, x: number, up: number, moving: boolean, keep: boolean): number {
   return id === 'guard' ? (keep ? (up ? 7 : x < 0 ? 5 : 6) : up ? (x < 0 ? 3 : 4)
@@ -28,13 +29,27 @@ export function outfit(id: Role, practiceColour?: number, post = 0): Outfit {
   if (post && id === 'page') look.sleeve = 0xb89b63;
   // Both porters wear the same short coat. Leave the apron and knife in
   // the store and keep the sleeves down against splinters from the bars.
-  if (post === 2 && (id === 'carrier' || id === 'quartermaster')) {
+  if (post >= PORTER_POST.ward && (id === 'carrier' || id === 'quartermaster')) {
+    const first = id === 'carrier';
     look.porter = true;
-    look.tunic = look.sleeve = id === 'carrier' ? 0x355958 : 0x804734;
+    look.tunic = look.sleeve = first ? 0x355958 : 0x804734;
     look.hem = 0.645;
     look.flare = 0.04;
     look.rolled = false;
     look.over = undefined;
+    if (post === PORTER_POST.cellar) {
+      // Dark working sleeves and a woollen hood rolled at the collar.
+      look.tunic = first ? 0x965823 : 0x3d4c67;
+      look.sleeve = first ? 0x513932 : 0x636657;
+      look.hat = first ? { kind: 'hood', colour: 0x582e25 } : { kind: 'kerchief', colour: 0x764034 };
+      look.hose = first ? 0x433624 : 0x342d29;
+    } else if (post === PORTER_POST.kitchen) {
+      // Clean linen next to the food. Both keep their hair tied back.
+      look.tunic = first ? 0x505f3a : 0x813e3a;
+      look.sleeve = first ? 0xd3b997 : 0xbdaa8a;
+      look.hat = first ? { kind: 'kerchief', colour: 0x9b7844 } : { kind: 'cap', colour: 0xc0aa86 };
+      look.belt = first ? 0x583b27 : 0x423128;
+    }
   }
   if (post && id === 'cook') {
     look.tunic = look.sleeve = 0x465948;

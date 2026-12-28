@@ -1,34 +1,18 @@
 // A shipment stays on the west-wall pallet, in the porters' grips or on a
 // rack. Between visits the day book, never a second simulation, owns stock.
-import { Node, type Vec3 } from '../../engine/api/index.ts';
+import { Node } from '../../engine/api/index.ts';
 import { hourNow } from '../../game/clock';
 import type { Obstacle } from '../../types';
 import { keepApart, mergeRoom } from '../rooms';
+import { supplyRound } from './bayQueue';
 import { channel, racks } from './cellarDeliveryKit';
 import { BINS, carryInside, HOME, putAway, RAIL, runAt } from './cellarDeliveryPath';
 import type { Seating } from './company';
-import { dayBook, GOODS, ISSUE, roundAt, RUNS } from './dayBook';
+import { dayBook, GOODS, ISSUE, RUNS } from './dayBook';
+import { staffBlock } from './freightTraffic';
 import { framed } from './joinery';
 import type { CastleMats } from './mats';
 import { porters, type Portage } from './porter';
-
-/** Keep a contact disc around a load only while carried. */
-export function staffBlock(obstacles: Obstacle[], r: number, h: number) {
-  const stop: Obstacle = { x: 0, z: 0, r, h, aloft: false, moves: true };
-  let inRoom = false;
-  return (position: Vec3, here = true) => {
-    if (inRoom !== here) {
-      if (here) obstacles.push(stop);
-      else {
-        const k = obstacles.indexOf(stop);
-        if (k >= 0) obstacles.splice(k, 1);
-      }
-      inRoom = here;
-    }
-    stop.x = position.x;
-    stop.z = position.z;
-  };
-}
 
 /** One independently seekable room for the studio and in-game cellar. */
 export function* larderRun(parent: Node, mats: CastleMats, obstacles: Obstacle[]) {
@@ -39,7 +23,7 @@ export function* larderRun(parent: Node, mats: CastleMats, obstacles: Obstacle[]
   mergeRoom(station);
   keepApart(station);
   yield;
-  const team = yield* porters(parent, mats);
+  const team = yield* porters(parent, mats, 'cellar');
   const men = team.crew.map(() => staffBlock(obstacles, 0.263, 1.8));
   const carried = staffBlock(obstacles, 0.28, 1.36);
   const idle: Portage = { load: 'chest', ...BINS.chest, y: RAIL.high, yaw: 0, lift: 0, grip: 0, walk: 0,
@@ -94,7 +78,7 @@ export function* cellarDelivery(parent: Node, mats: CastleMats, obstacles: Obsta
   Seating<(dt: number, t: number) => void> {
   const room = yield* larderRun(parent, mats, obstacles);
   const update = (dt: number) => {
-    const { index, time } = roundAt(hourNow());
+    const { index, time } = supplyRound(hourNow());
     room.step(dt, index, time);
   };
   update(0);

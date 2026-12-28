@@ -38,8 +38,8 @@ export const HOME = [-1, 1].map(s => ({
   x: RAIL.x + s * 0.92, z: 0.34, yaw: -s * east, floor: 0,
 }));
 
-function leg(t: number, a: PorterMark, b: PorterMark, reverse: boolean, start: number, end: number): PorterMark {
-  const f = walk(t, start + 0.34, end - 0.34);
+function leg(t: number, a: PorterMark, b: PorterMark, reverse: boolean, start: number, end: number, pivot = 0.34): PorterMark {
+  const f = walk(t, start + pivot, end - pivot);
   const head = Math.atan2(b.x - a.x, b.z - a.z) + (reverse ? north : 0);
   const yaw = angle(angle(a.yaw, head, eased(t, start, start + 0.76)), b.yaw, eased(t, end - 0.76, end));
   return { x: mix(a.x, b.x, f), z: mix(a.z, b.z, f), floor: 0, yaw };
@@ -56,7 +56,10 @@ function porter(load: Goods, u: number, x: number, z: number, yaw: number, i: nu
   if (u <= 8.8) return at;
   if (load === 'chest') return leg(u, at, home, out, 8.8, 11.3);
   const bend = { x: RAIL.x - 0.1, z: -1.55, floor: 0, yaw: out ? east : -east };
-  return u < 13 ? leg(u, at, bend, out, 8.8, 13) : leg(u, bend, home, out, 13, 15.85);
+  // Turn into the first step with empty hands. Keep the same amount of
+  // walking time between the rack and bend, then slow the last two metres.
+  const turn = 12.7;
+  return u < turn ? leg(u, at, bend, out, 8.8, turn, 0.19) : leg(u, bend, home, out, turn, 15.85);
 }
 
 export interface Run {

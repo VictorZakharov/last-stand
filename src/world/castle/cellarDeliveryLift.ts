@@ -5,11 +5,12 @@ import { cylinder, torus } from '../../engine/api/shapes/index.ts';
 import { hourNow } from '../../game/clock';
 import type { Obstacle } from '../../types';
 import { keepApart, mergeRoom } from '../rooms';
-import { staffBlock } from './cellarDelivery';
+import { supplyRound } from './bayQueue';
 import { LIFT, SERVE, serviceAt } from './cellarDeliveryService';
 import { tackle } from './cellarDeliveryTackle';
 import type { Seating } from './company';
-import { GOODS, roundAt } from './dayBook';
+import { GOODS } from './dayBook';
+import { staffBlock } from './freightTraffic';
 import { board, framed, stud } from './joinery';
 import { add, pole } from './kit';
 import type { CastleMats } from './mats';
@@ -111,7 +112,7 @@ export function* kitchenLift(parent: Node, mats: CastleMats, obstacles: Obstacle
   yield;
   const pantry = cupboard(parent, mats, obstacles, false);
   yield;
-  const team = yield* porters(parent, mats);
+  const team = yield* porters(parent, mats, 'kitchen');
   const men = team.crew.map(() => staffBlock(obstacles, 0.263, 1.8));
   const carried = staffBlock(obstacles, 0.28, 1.36);
   function step(dt: number, time: number) {
@@ -135,7 +136,7 @@ export function* kitchenDelivery(parent: Node, mats: CastleMats, obstacles: Obst
   Seating<(dt: number, t: number) => void> {
   const lift = yield* kitchenLift(parent, mats, obstacles);
   const update = (dt: number) => {
-    const { time, open } = roundAt(hourNow());
+    const { time, open } = supplyRound(hourNow());
     lift.step(dt, open ? time : -1);
   };
   update(0);

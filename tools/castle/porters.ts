@@ -147,6 +147,32 @@ function checkLoad(pair: Porters, load: Load, hz: number, measured: string[], fa
   for (const track of tracks) track.report(measured, faults);
 }
 
+/** Both men wait for the cart without shuffling or turning in unison. */
+function checkIdle(pair: Porters, hz: number, measured: string[], faults: string[]) {
+  pair.pose(0, 0, null);
+  const idle = lading(unloading(0, 0));
+  const watch = pair.crew.map(node => ({
+    node, head: (node.userData.motionRig as Body).j.head, start: new Vec3(), glance: 0, when: 0,
+  }));
+  let moved = 0;
+  for (let i = 0; i < 12 * hz; i++) {
+    const t = i / hz;
+    pair.pose(1 / hz, t, idle);
+    for (const man of watch) {
+      if (i === 0) man.start.copy(man.node.position);
+      moved = Math.max(moved, man.start.distanceTo(man.node.position));
+      const angle = Math.abs(man.head.rotation.y) * degrees;
+      if (angle > man.glance) {
+        man.glance = angle;
+        man.when = t;
+      }
+    }
+  }
+  measured.push('Idle glances ' + watch.map(m => m.glance.toFixed(1) + '° at ' + m.when.toFixed(1)).join(', '));
+  if (moved > 0.001 || watch.some(m => m.glance < 10 || m.glance > 24) || Math.abs(watch[0].when - watch[1].when) < 1)
+    faults.push('Idle porter moved or missed glance');
+}
+
 /** Exercise every grip from the cart to the receiver, including a blocked walk. */
 export async function portersCheck(hz: number, tailoring = false) {
   G.scene = new World();
@@ -164,6 +190,7 @@ export async function portersCheck(hz: number, tailoring = false) {
     next = steps.next();
   }
   const measured: string[] = [], faults: string[] = [];
+  checkIdle(next.value, hz, measured, faults);
   for (const load of ['chest', 'sack', 'basket', 'barrel'] as const) {
     checkLoad(next.value, load, hz, measured, faults);
   }

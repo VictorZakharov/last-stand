@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BayQueue } from '../../../src/world/castle/bayQueue.ts';
+import { BayQueue, supplyRound } from '../../../src/world/castle/bayQueue.ts';
+import { mealAt } from '../../../src/world/castle/kitchenIssue.ts';
 import { GOODS } from '../../../src/world/castle/dayBook.ts';
 import { DELIVERY } from '../../../src/world/castle/freightRoute.ts';
 import { BAY, startOf, unloading } from '../../../src/world/castle/unload.ts';
@@ -79,4 +80,27 @@ test('a visitor in the doorway delays the load, then the men take up the same st
     assert.equal(prior, startOf('sack'));
     assert.equal(queue.sample(1, false), 1);
   }
+});
+
+test('the watch holds the bar for a late visitor and the cellar inherits the delay', () => {
+  for (const [round, mark] of [[8, 39], [9, 31.3]]) {
+    const queue = new BayQueue();
+    const start = startOf('basket');
+    for (let i = -30; i <= 90; i++) {
+      const shown = queue.sample(start + mark + i / 30, i >= -2, round === 8);
+      if (i > 0) {
+        assert.ok(Math.abs(shown - start - mark) < 1e-6);
+        assert.equal(unloading(round, shown).gate, 1);
+      }
+    }
+  }
+  const start = startOf('chest');
+  const hour = (second: number) => 10 + second / 3600;
+  for (let t = 18; t < 42; t += 0.25) supplyRound(hour(start + t), true);
+  const delayed = supplyRound(hour(104));
+  assert.ok(delayed.time < 83);
+  assert.equal(mealAt(hour(541)).index, 7);
+  assert.equal(mealAt(hour(565)).index, 8);
+  assert.ok(Math.abs(supplyRound(hour(660)).time - 660) < 1e-6);
+  assert.equal(supplyRound(10.5).time, 0);
 });

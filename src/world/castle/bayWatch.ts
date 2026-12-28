@@ -2,10 +2,12 @@
 // The pin passes through the fist at both stops and all the way between.
 import { COURT } from '../../data/castlePlan';
 import { type Node, Vec3 } from '../../engine/api/index.ts';
+import type { Obstacle } from '../../types';
 import { clamp } from '../../util';
 import { keepApart, mergeRoom } from '../rooms';
 import type { Seating } from './company';
 import { folkSteps, type Doing } from './folk';
+import { staffBlock } from './freightTraffic';
 import { board, fine, framed, stud } from './joinery';
 import { pole } from './kit';
 import type { CastleMats } from './mats';
@@ -19,6 +21,22 @@ export const WEST_POST = BAY.x - reach;
 export const EAST_POST = BAY.x + reach;
 const pin = 0.184;
 const point = new Vec3();
+
+/** Only the part below a visitor's head can block passage. Derive the
+ * reach from the crank angle, including the last few inches as it rises. */
+export function barStops(obstacles: Obstacle[]) {
+  const stops = Array.from({ length: 8 }, () => staffBlock(obstacles, 0.173, level + half));
+  const at = { x: WEST_POST, z: BAY.bar };
+  return (gate: number) => {
+    const angle = gate * Math.PI / 2;
+    const length = Math.min(2 * reach * Math.cos(angle), (1.85 + half - level) / Math.tan(angle));
+    for (let i = 0; i < stops.length; i++) {
+      const offset = (i + 0.5) * 2 * reach / stops.length;
+      at.x = WEST_POST + Math.min(offset, length);
+      stops[i](at, length > offset - 0.16);
+    }
+  };
+}
 
 /** Grounded shoes, a fork for the rotating axle, and a cradle at the far end. */
 function supports(frame: Node, mats: CastleMats): void {
