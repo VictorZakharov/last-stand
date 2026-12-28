@@ -136,12 +136,14 @@ function bridge(parent: Node, mats: CastleMats): void {
   const vault = framed(deck, 0, -3.91, 0);
   vault.scale.y = 0.72;
   put(vault, passage(span, width, { half: 3.8, spring: 0.8 }, 0.6), mats.wall, 0, 0, 0);
-  block(deck, span, 0.18, width, 0, -0.176, 0, mats.flags);
+  // Project the flag course past the vault and bury the parapet ends
+  // in the terminal piers. No two courses share an exposed face.
+  block(deck, span + 0.04, 0.196, width + 0.04, 0, -0.192, 0, mats.flags);
   for (const side of [-1, 1]) {
     surround(vault, 3.8, 0.8, side * (width / 2 + 0.025), mats);
     const edge = side * (width / 2 - 0.21);
     block(deck, span + 0.08, 0.17, 0.68, 0, -0.18, edge, mats.trim);
-    block(deck, span, 0.79, 0.42, 0, 0, edge, mats.wall);
+    block(deck, span - 0.6, 0.79, 0.42, 0, 0, edge, mats.wall);
     // Individual coping stones between the four larger pier caps.
     const pitch = (span - 0.6) / 3;
     for (let i = 0; i < 4; i++) {
