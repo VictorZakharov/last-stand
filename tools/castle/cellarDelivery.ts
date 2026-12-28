@@ -1,0 +1,212 @@
+// Replay each handover on its real rig and compare the cargo to the handholds,
+// the sliding pallets and the stationary racks. Include both directions.
+import { Node, Vec3, World } from '../../src/engine/api/index.ts';
+import { preloadHands } from '../../src/entities/models/hands';
+import { G } from '../../src/state';
+import type { Obstacle } from '../../src/types';
+import { larderRun } from '../../src/world/castle/cellarDelivery';
+import { kitchenLift } from '../../src/world/castle/cellarDeliveryLift';
+import { BINS, carryInside, putAway, RAIL } from '../../src/world/castle/cellarDeliveryPath';
+import { dayBook, GOODS, ISSUE } from '../../src/world/castle/dayBook';
+import type { Body } from '../../src/world/castle/folk';
+import { castleMats } from '../../src/world/castle/mats';
+import type { Portage, Porters } from '../../src/world/castle/porter';
+import { setRelief } from '../../src/world/ground';
+import { transitions } from './transitions';
+
+async function open<T>(build: Generator<void | PromiseLike<unknown>, T, undefined>) {
+  let step = build.next();
+  while (!step.done) {
+    await step.value;
+    step = build.next();
+  }
+  return step.value;
+}
+
+/** Check the knee, toe and elbow against the joining edges, including
+ * furniture belonging to the adjoining room builders. */
+function furnitureClearance(crew: Node[], kitchen: boolean) {
+  // West, east, bottom, top, north, south, in the room frame.
+  const boxes = kitchen ? [
+    [-16, -15.09, 0, 2.2, 2.95, 4.23], [-11.08, -10.19, 0, 2.2, 2.95, 4.23],
+    [-15.87, -15.29, 0, 0.64, 2.13, 2.71], [-12.5, -9.9, 0, 0.92, 5.675, 6.725],
+    [-16, -14.93, 0, 2, 4.95, 7.05], [-16, -8, 0, 2, 1.7, 2],
+  ] : [
+    [-16, -15.33, 0, 0.86, -2.55, 1.05], [-15, -12.8, 0, 1.8, 2.1, 2.6],
+    [-12.25, -10.35, 0, 0.84, -0.05, 0.75], [-15.05, -9.05, 0, 1.8, -4.1, -3.62],
+    [-15.28, -13.29, 0.512, 0.628, -3.37, -2.83], [-14.31, -13.29, 0.512, 0.628, -2.83, -2.17],
+    ...GOODS.flatMap(load => {
+      const { x } = BINS[load];
+      const z = BINS[load].z + (load === 'chest' ? 0 : 0.087);
+      const w = load === 'chest' ? 0.54 : 0.335, d = load === 'chest' ? 0.27 : 0.235;
+      return [
+        [x - w, x + w, 0.219, RAIL.high, z - d, z + d],
+        [x - w + 0.036, x + w - 0.036, 0, 0.219, z - d + 0.142, z + d - 0.029],
+      ];
+    }),
+  ];
+  const at = new Vec3();
+  let gap = Infinity, where = '';
+  function read(bone: Node, name: string, radius: number, forward = 0) {
+    bone.localToWorld(at.set(0, 0, forward));
+    for (const [i, box] of boxes.entries()) {
+      const [x0, x1, y0, y1, z0, z1] = box;
+      const near = Math.hypot(Math.max(0, x0 - at.x, at.x - x1), Math.max(0, y0 - at.y, at.y - y1),
+        Math.max(0, z0 - at.z, at.z - z1)) - radius;
+      if (near < gap) {
+        gap = near;
+        where = name + ' at ' + G.time.toFixed(2) + ' box ' + i;
+      }
+    }
+  }
+  return {
+    sample() {
+      for (const member of crew) {
+        const { j } = member.userData.motionRig as Body;
+        for (const foot of [j.ankleL, j.ankleR]) read(foot, 'toe', 0.054, 0.174);
+        for (const knee of [j.kneeL, j.kneeR]) read(knee, 'knee', 0.085);
+        for (const arm of [j.elbowL, j.elbowR]) read(arm, 'elbow', 0.067);
+      }
+    },
+    report(measured: string[], faults: string[]) {
+      measured.push('Furniture ' + gap.toFixed(3) + ' m ' + where);
+      if (!(gap > 0)) faults.push('Furniture strike ' + where);
+    },
+  };
+}
+
+function observe(team: Porters, stops: Obstacle[], hz: number, kitchen = false) {
+  const furniture = furnitureClearance(team.crew, kitchen);
+  const previous = new Vec3();
+  const tracks = team.crew.map(transitions);
+  let grip = 0, gap = 0, wrist = 0, curl = 1, held = 0, speed = 0, clear = Infinity;
+  let last = '', detached = false, worst = '', clearance = '';
+  const faults = new Set<string>();
+  function sample(job: Portage, deck: Vec3, visible = true) {
+    stride();
+    const item = team.cargo[job.load];
+    if (visible !== item.visible) faults.add(job.load + ' visibility');
+    for (const man of team.crew) {
+      const { x, z } = man.position;
+      for (const prop of stops) {
+        if (prop.moves) continue;
+        const near = Math.hypot(x - prop.x, z - prop.z) - prop.r;
+        if (near < clear) {
+          clear = near;
+          clearance = job.load + '@' + G.time.toFixed(2);
+        }
+      }
+    }
+    if (!visible) {
+      last = '';
+      return;
+    }
+    if (last === job.load) speed = Math.max(speed, previous.distanceTo(item.position) * hz);
+    previous.copy(item.position);
+    last = job.load;
+    if (job.lift === 0) {
+      const dist = deck.distanceTo(item.position);
+      if (dist > gap) {
+        gap = dist;
+        worst = job.load + '@' + G.time.toFixed(2);
+      }
+    } else if (job.grip < 1) faults.add(job.load + ' released in air');
+    if (job.grip < 1) return;
+    const hands = team.contacts();
+    held++;
+    if (hands.length !== (job.load === 'chest' ? 4 : 2)) faults.add('missing ' + job.load + ' hand');
+    for (const hand of hands) {
+      grip = Math.max(grip, Math.hypot(hand.off, hand.along));
+      wrist = Math.max(wrist, hand.wrist * 180 / Math.PI);
+      curl = Math.min(curl, hand.curl);
+    }
+    if (!detached) {
+      const y = item.position.y;
+      item.position.y += 0.07;
+      detached = team.contacts().some(h => Math.hypot(h.off, h.along) > 0.06);
+      item.position.y = y;
+    }
+  }
+  function report(label: string, seconds: number, measurements: string[], failures: string[]) {
+    measurements.push(label + ' ' + held + ' held, grip ' + grip.toFixed(4) + ' m, wrist ' + wrist.toFixed(1)
+      + '°, curl ' + curl.toFixed(2) + ', speed ' + speed.toFixed(2) + ' m/s, support ' + gap.toFixed(4)
+      + ' m' + (worst ? ' ' + worst : '') + ', clearance ' + clear.toFixed(3) + ' m ' + clearance);
+    if (!detached || held < seconds * hz) faults.add('incomplete');
+    if (!(grip < 0.003 && wrist < 45 && curl > 0.55)) faults.add('grip');
+    if (!(speed < 1.6 && gap < 0.001 && clear > 0.225)) faults.add('path');
+    for (const issue of faults) failures.push(label + ' ' + issue);
+    furniture.report(measurements, failures);
+    for (const track of tracks) track.report(measurements, failures);
+  }
+  function stride() {
+    furniture.sample();
+    for (const track of tracks) track.sample(G.time);
+  }
+  function reset() {
+    last = '';
+    for (const [i, man] of team.crew.entries()) {
+      man.visible = false;
+      tracks[i].sample(0);
+      man.visible = true;
+    }
+  }
+  return { sample, report, reset, stride };
+}
+
+/** Four receipts, a rejected load replaced from reserve, four issues and
+ * all four kitchen deliveries. Seek each receipt independently. */
+export async function cellarDeliveryCheck(hz = 30) {
+  G.scene = new World();
+  setRelief(null);
+  await preloadHands();
+  const mats = castleMats(true);
+  const stops: Obstacle[] = [];
+  const room = await open(larderRun(new Node(), mats, stops));
+  const pallet = room.station.getObjectByName('larder pallet')!;
+  const cellar = observe(room.team, stops, hz);
+  const measured: string[] = [], faults: string[] = [];
+  const deck = new Vec3();
+  const phases = GOODS.map(load => ({ t: putAway(0, load), index: 0 }));
+  phases.push({ t: putAway(2, 'basket'), index: 2 });
+  // The four calls run back-to-back. Resetting the feet at each one would
+  // put a bearer in a standing pose during his previous return walk.
+  phases.push({ t: ISSUE - 1, index: 0 });
+  for (const { t, index } of phases) {
+    cellar.reset();
+    const until = t === ISSUE - 1 ? 76 : 16;
+    for (let i = -5 * hz; i <= until * hz; i++) {
+      G.time = t + i / hz;
+      const run = room.step(i === -5 * hz ? 0 : 1 / hz, index, G.time);
+      if (!run) {
+        cellar.stride();
+        continue;
+      }
+      const rack = BINS[run.load];
+      if (run.u < 4) pallet.getWorldPosition(deck);
+      else deck.set(rack.x, RAIL.high, rack.z);
+      cellar.sample(carryInside(run), deck);
+    }
+  }
+  room.step(0, 2, 300);
+  if (room.team.cargo.basket.visible) faults.push('refused oil entered the cellar');
+  room.step(0, 2, ISSUE);
+  const expected = dayBook(2, ISSUE);
+  const stock = room.station.userData.stock as typeof expected;
+  for (const load of GOODS) {
+    if (stock[load].stored !== expected[load].stored) faults.push(load + ' count');
+  }
+  cellar.report('Cellar', 60, measured, faults);
+  const walls: Obstacle[] = [];
+  const upper = await open(kitchenLift(new Node(), mats, walls));
+  const kitchen = observe(upper.team, walls, hz, true);
+  for (let i = 15 * hz; i <= 96 * hz; i++) {
+    G.time = ISSUE + i / hz;
+    const { active, t, job } = upper.step(1 / hz, G.time);
+    const cupboard = t < 5 ? upper.lift : upper.pantry;
+    cupboard.tray.getWorldPosition(deck);
+    kitchen.sample(job, deck, active && t < 13);
+    if (active && t >= 13 && upper.pantry.shutter.position.y > 0.72) faults.push('open pantry');
+  }
+  kitchen.report('Kitchen', 24, measured, faults);
+  return { measured, faults };
+}

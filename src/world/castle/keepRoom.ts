@@ -17,6 +17,7 @@ import { RoomLadder } from '../roomLadder';
 import { keepApart, type Room } from '../rooms';
 import { FloorWall } from './floorWall';
 import { keepAhead, stoneAhead } from './ahead';
+import { kitchenDelivery } from './cellarDeliveryLift';
 import { Company } from './company';
 import { cutClothes, finishClothes } from './clothes';
 import { dressAhead, takeDecor, withDecor, type Stock } from './decorAhead';
@@ -255,6 +256,7 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
     *seatFolk() {
       try { yield* company.seating(KEEP_HANDS, KEEP_FOLK); }
       finally { finishClothes(true); }
+      updaters.push(yield* kitchenDelivery(group, mats, obstacles));
       yield* ladder.find();
     },
   };

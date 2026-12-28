@@ -172,6 +172,15 @@ export function handwork(body: Body, routine: Routine, doing: Doing, horse?: Nod
     const curl = action === 'stamp' || action === 'polish' ? 0.73 : open ? 0.105 : fine ? 0.46 : 0.29;
     poseHand(hand, curl + 0.045 * Math.sin(TAU * u + k), open ? 0.23 : 0.115);
     const brow = main ? routine.brow : 0, cup = left ? 0 : routine.cup;
+    if (active && !left && routine.id === 'cook' && action === 'call') {
+      // +Z is the back of the hand. Turn the palm in to project the call
+      // and let the fingers follow the forearm while it is still rising.
+      poseHand(hand, 0.22, 0.035);
+      workDir.set(-0.33, 0.36, 0.93).transformDirection(body.root.matrixWorld);
+      workNormal.set(-0.94, 0.02, -0.34).transformDirection(body.root.matrixWorld);
+      palm(hand, workDir, workNormal, cup);
+      continue;
+    }
     if (active && brow + cup > 0) {
       const side = left ? -1 : 1;
       if (action === 'shade') {

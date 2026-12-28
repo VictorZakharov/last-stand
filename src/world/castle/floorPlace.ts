@@ -17,6 +17,7 @@ import { RoomLadder } from '../roomLadder';
 import type { Room } from '../rooms';
 import { FloorWall } from './floorWall';
 import { stoneAhead } from './ahead';
+import { cellarDelivery } from './cellarDelivery';
 import { Company } from './company';
 import { cage } from './fittings';
 import { leadedGlass } from './glass';
@@ -181,6 +182,7 @@ export function* buildFloor<Id extends string>(group: Node, build: FloorBuild<Id
     },
     *seatFolk() {
       yield* company.seating(hands, []);
+      if (id === 'castleCellars') updaters.push(yield* cellarDelivery(group, mats, obstacles));
       yield* ladder.find();
     },
   };

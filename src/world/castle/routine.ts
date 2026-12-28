@@ -152,6 +152,20 @@ export class Routine {
       return deed;
     }
     act('stand', 0, doing);
+    if (this.id === 'cook' && this.inside && action === 'call') {
+      // Let the arm swing finish before lifting the hand to call across
+      // to the servery. Clear the apron on the way up and back down.
+      const lift = smooth((Math.min(this.u, 1 - this.u) - 0.08) / 0.31);
+      this.cup = lift;
+      doing.right = this.r.set(-0.26 + 0.101 * lift, 0.96 + 0.552 * lift,
+        0.12 - 0.03 * lift + 0.167 * Math.sin(Math.PI * lift));
+      doing.turn = -0.2 * lift;
+      doing.lean = -0.05 * lift;
+      doing.nod = -0.07 * lift;
+      this.focus = true;
+      this.gaze.set(-1.76, 1.53, 4.75);
+      return 'stand';
+    }
     this.gesture(action, amount, doing);
     perform(marks, this.u, action, doing);
     if (this.id === 'carrier' && action === 'lift') {

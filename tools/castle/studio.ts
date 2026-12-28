@@ -46,6 +46,7 @@ import { workshop } from './workshop';
 import { portersCheck } from './porters';
 import { freightCheck } from './freight';
 import { deliveryCheck } from './delivery';
+import { cellarDeliveryCheck } from './cellarDelivery';
 import { roundAt } from '../../src/world/castle/dayBook';
 import { easeIn, loadAt } from '../../src/world/castle/unload';
 
@@ -495,9 +496,10 @@ async function motion(): Promise<{ measured: string[]; faults: string[] }> {
 
 const castleStudio = {
   armour, chancery, culls, fewer, grooming, hawking, service, workshop, motion, picture, drawnWith, frame, ready,
-  porters: (names: string[]) => portersCheck(names.includes('60hz') ? 60 : 30),
+  porters: (names: string[]) => portersCheck(names.includes('60hz') ? 60 : 30, names.includes('tailoring')),
   freight: (names: string[]) => freightCheck(names.includes('60hz') ? 60 : 30),
-  delivery: (names: string[]) => deliveryCheck(names.includes('60hz') ? 60 : 30),
+  delivery: (names: string[]) => (names.includes('cellar') ? cellarDeliveryCheck : deliveryCheck)(
+    names.includes('60hz') ? 60 : 30),
     counts, instances, check, pieces, costs, unknown,
   room: () => room, G,
 };

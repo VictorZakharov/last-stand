@@ -37,6 +37,10 @@ export async function kitchen(hz: number) {
   const broth = group.getObjectByName('ladle broth')!;
   const ladle = group.getObjectByName('cook ladle')!, pot = hearth.getObjectByName('stew vegetables')!;
   const right = baker.userData.bakerHands[1];
+  const head = baker.getObjectByName('head pivot')!;
+  const wrist = new Vec3(), previous = new Vec3();
+  const across = new Vec3();
+  let calling = 0, speed = 0, facing = 1, mouth = 0, inward = 1, beside = Infinity;
   const bowl = new Vec3(), grip = new Vec3(), handle = new Vec3(), last = new Vec3();
   const point = new Vec3(), matrix = new Mat4();
   let portions = 0, samples = 0, apart = 0, clearance = Infinity, outer = 0;
@@ -54,6 +58,20 @@ export async function kitchen(hz: number) {
     if (roots.count !== 20 || meat.count !== 10 || oil.count + other.count !== 5
       || other.visible !== (frame < hz * 45)) portions++;
     const { action, phase } = baker.userData;
+    baker.worldToLocal(right.vis.parent!.getWorldPosition(wrist));
+    if (action === 'call') {
+      calling++;
+      speed = Math.max(speed, wrist.distanceTo(previous) * hz);
+      if (phase > 0.39 && phase < 0.61) {
+        facing = Math.min(facing, Math.sin(baker.rotation.y));
+        mouth = Math.max(mouth, wrist.y);
+        across.set(1, 0, 0).transformDirection(head.matrixWorld);
+        inward = Math.min(inward, point.set(0, 0, -1).transformDirection(right.vis.matrixWorld).dot(across));
+        head.worldToLocal(right.vis.localToWorld(point.set(0, -0.085, 0)));
+        beside = Math.min(beside, -point.x);
+      }
+    }
+    previous.copy(wrist);
     const active = (action === 'sample' || action === 'stir') && phase > 0.14 && phase < 0.86;
     const sample = action === 'sample' && phase > 0.24 && phase < 0.76;
     if (sample) samples++;
@@ -106,6 +124,11 @@ export async function kitchen(hz: number) {
   const drop = (top - low) * 0.082;
   measured.push(`Flour carried ${carry}, cuff ${marked}, early ${dry}, sieve fell ${drop.toFixed(4)} m`);
   measured.push(`Flour in crock ${reserve.toFixed(3)}, full ${full.toFixed(3)}`);
+  measured.push(`Call ${calling}, peak ${speed.toFixed(3)} m/s, wrist height ${mouth.toFixed(3)}, `
+    + `palm inward ${inward.toFixed(3)}, beside face ${beside.toFixed(3)}`);
+  if (!calling || speed > 2.25 || facing < 0.95 || mouth < 1.49 || inward < 0.75 || beside < 0.075) {
+    faults.push('Baker call');
+  }
   measured.push(`Meals incorrect ${portions}, sampled ${samples}, root error ${apart.toFixed(4)}, clearance `
     + clearance.toFixed(4) + ', outer radius ' + outer.toFixed(4));
   measured.push(`Ladle gripped ${held}, error ${error.toFixed(4)}, parked ${parked}, rim ${rim.toFixed(4)} to `
