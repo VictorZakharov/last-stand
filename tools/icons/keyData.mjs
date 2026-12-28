@@ -34,6 +34,7 @@ const WITH = {
   shield: 'With a shield',
   twoHanded: 'Two-handed weapon',
   dual: 'A weapon in each hand',
+  oneHanded: 'One-handed weapon alone',
   // (a skill of any weapon's, `armed`, needs no word; with both hands empty the warrior fights with his fists)
   armed: '',
   weapon: '',
