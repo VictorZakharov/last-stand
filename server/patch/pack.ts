@@ -2,6 +2,9 @@
 // named by its place after that. As JSON a crowded wave took 315 KB, most of it the digits of its bodies' poses, and
 // the platform writes room.memory out every second.
 const NULL = 0, TRUE = 1, FALSE = 2, NUMBER = 3, NUMBER_AGAIN = 4, TEXT = 5, TEXT_AGAIN = 6, UP = 7, DOWN = 8, LIST = 9;
+// Most links in freeze.ts are [row], in first-visit order. These tags encode the entire list,
+// including its brackets. Arena links are [-1 - index]. The old list tags still read as before.
+const NEXT_ROW = 10, ROW = 11, ARENA = 12;
 /** from here: a list of this many cells and fewer than `LISTS`; then the small whole numbers from `-LEAST` up */
 const SHORT_LIST = 16, LISTS = 32, SMALL = SHORT_LIST + LISTS, LEAST = 8, MOST = 255 - SMALL - LEAST;
 const DIGITS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
@@ -15,6 +18,7 @@ class Writer {
   private at = 0;
   private readonly numbers = new Map<number, number>();
   private readonly texts = new Map<string, number>();
+  private nextRow = 0;
 
   private byte(value: number): void {
     if (this.at === this.bytes.length) {
@@ -38,6 +42,21 @@ class Writer {
     else if (value === false) this.byte(FALSE);
     else if (typeof value === 'string') this.text(value);
     else {
+      const id = value[0];
+      if (value.length === 1 && typeof id === 'number' && Number.isInteger(id) && Math.abs(id) < 2 ** 40) {
+        if (id < 0) {
+          this.byte(ARENA);
+          this.count(-1 - id);
+        } else if (id === this.nextRow) {
+          this.byte(NEXT_ROW);
+          this.nextRow++;
+        } else {
+          this.byte(ROW);
+          this.count(id);
+          this.nextRow = Math.max(this.nextRow, id + 1);
+        }
+        return;
+      }
       if (value.length < LISTS) this.byte(SHORT_LIST + value.length);
       else {
         this.byte(LIST);
@@ -101,6 +120,7 @@ class Reader {
   private at = 0;
   private readonly numbers: number[] = [];
   private readonly texts: string[] = [];
+  private nextRow = 0;
 
   constructor(text: string) {
     const dot = text.indexOf('.'), length = Number(text.slice(0, dot));
@@ -139,6 +159,13 @@ class Reader {
       case UP: return this.count();
       case DOWN: return -this.count();
       case LIST: return this.list(this.count());
+      case NEXT_ROW: return [this.nextRow++];
+      case ROW: {
+        const id = this.count();
+        this.nextRow = Math.max(this.nextRow, id + 1);
+        return [id];
+      }
+      case ARENA: return [-1 - this.count()];
       case NUMBER_AGAIN: return this.numbers[this.count()];
       case TEXT_AGAIN: return this.texts[this.count()];
       case NUMBER: {
