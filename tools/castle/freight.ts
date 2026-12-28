@@ -17,7 +17,7 @@ import { groundHeight, setRelief } from '../../src/world/ground';
 import { freightGait } from './freightGait';
 import { rollerContact } from './freightRollers';
 import { rutCheck } from './freightRuts';
-import { crossing } from './freightTraffic';
+import { crossing, interruption } from './freightTraffic';
 import { shedYard } from './freightYard';
 
 const mm = (v: number) => (v * 1000).toFixed(1) + ' mm';
@@ -189,6 +189,7 @@ export async function freightCheck(hz = 30) {
   gait.report(measured, faults);
   rollers.report(measured, faults);
   ruts.report(measured, faults);
+  await interruption(mats, obstacles, team, hz, measured, faults);
   team.update(1 / hz, 402);
   if (obstacles.some(o => o.moves)) faults.push('Invisible train remains solid');
   if (root.visible) faults.push('Cart left on the ramp');

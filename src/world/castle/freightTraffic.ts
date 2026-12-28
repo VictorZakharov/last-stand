@@ -1,6 +1,13 @@
 import type { Node } from '../../engine/api/index.ts';
 import type { Obstacle } from '../../types';
 import { supplyRound } from './bayQueue';
+import { reserved, WaterCrossing } from './freightCrossing';
+
+const water = new WaterCrossing();
+export const waterBrake = water.brake;
+export function waterLane(x: number, z: number, crossing: boolean) {
+  water.observe(x, z, crossing);
+}
 
 /** A moving disc, removed when a shutter rises or a load comes to rest. */
 export function staffBlock(obstacles: Obstacle[], r: number, h: number) {
@@ -26,10 +33,7 @@ export function staffBlock(obstacles: Obstacle[], r: number, h: number) {
  * can finish. The train backs along the lane before swinging past the well. */
 export function waterWait(hour: number, well: boolean): boolean {
   const { time, open } = supplyRound(hour);
-  if (!open) return false;
-  const lead = well ? 15 : 20;
-  const clear = well ? 1 : 5;
-  return (time >= 29 - lead && time < 39 - clear) || (time >= 346 - lead && time < 373 - clear);
+  return open && reserved(time, well);
 }
 
 /** Walkers meet the actual moving train. Leave the lane open to navigation

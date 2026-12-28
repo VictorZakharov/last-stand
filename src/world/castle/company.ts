@@ -22,7 +22,7 @@ import { BOW, equip, SPEAR, struck, type Carry } from './acts';
 import { Bread } from './bread';
 import { falconHeld, FIST, Jess, offerReward } from './fist';
 import { folkSteps, type Body, type Doing } from './folk';
-import { waterWait } from './freightTraffic';
+import { waterLane, waterWait } from './freightTraffic';
 import { GalleryService } from './galleryService';
 import { ARCHERS_POST, postOf } from './outfit';
 import { brushReach, inspectBrush, padReach, toolReach, usingBrush } from './groom';
@@ -413,6 +413,7 @@ class Walker {
         this.walking = true;
       }
     }
+    if (this.id === 'carrier') waterLane(at.x, at.z, this.walking || stop.deed === 'survey');
     // Stop the task clock. Keep the working hand in place while looking up at the visitor.
     // Linen has its own lay-down and pickup on interruption. Keep rigid tools in
     // the working pose while the speaker looks up, including a blade mid-stroke.

@@ -105,6 +105,9 @@ export function* freight(parent: Node, mats: CastleMats, obstacles?: Obstacle[])
       return;
     }
     const fresh = previous < 0 || t < previous || Math.abs(t - previous) > 0.3;
+    // Read actual travel, including a yield to a water carrier. A stopped
+    // team can still breathe and set its remaining raised hoof down.
+    const rate = fresh ? 1 : dt > 0 ? clamp((t - previous) / dt, 0, 1) : 0;
     previous = t;
     root.visible = true;
     const p = freightAt(t);
@@ -128,7 +131,7 @@ export function* freight(parent: Node, mats: CastleMats, obstacles?: Obstacle[])
     if (fresh) donkey.placed();
     const sip = t - (t < 110 ? 52 : 157);
     const drink = smooth(clamp(Math.min(sip, 9 - sip) / 1.7, 0, 1));
-    const speed = p.speed * Math.hypot(1, curve * CART.axle);
+    const speed = rate * p.speed * Math.hypot(1, curve * CART.axle);
     donkey.pose(fresh && drink ? 3 : dt,
       { speed, bend: bend * 0.55, led: Math.min(1, Math.abs(speed) * 2), graze: 0.635 * drink, look: null });
     water(t, drink);

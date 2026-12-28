@@ -10,7 +10,7 @@ import type { Built, Seating } from './company';
 import { GOODS, type Goods } from './dayBook';
 import { freight, TUB } from './freight';
 import { DELIVERY } from './freightRoute';
-import { staffBlock } from './freightTraffic';
+import { staffBlock, waterBrake } from './freightTraffic';
 import { lading } from './lading';
 import { porters } from './porter';
 import { CLERK, clerkAtScale, DESK, receiving } from './receiving';
@@ -95,7 +95,7 @@ export function* receivingDay(built: Built): Seating<ReceivingDay> {
   return (dt: number) => {
     const { x, z } = G.player.pos;
     const blocked = Math.abs(x - BAY.x) < 1.54 && Math.abs(z - BAY.bar + 0.36) < 1.16;
-    const { index, time, open } = supplyRound(hourNow(), blocked);
+    const { index, time, open } = supplyRound(hourNow(), blocked, waterBrake);
     step(dt, index, open ? time : -1, G.time);
   };
 }
