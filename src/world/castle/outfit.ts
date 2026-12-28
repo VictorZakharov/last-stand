@@ -32,7 +32,7 @@ export function outfit(id: Role, practiceColour?: number, post = 0): Outfit {
     look.porter = true;
     look.tunic = look.sleeve = id === 'carrier' ? 0x355958 : 0x804734;
     look.hem = 0.645;
-    look.flare = 0.025;
+    look.flare = 0.04;
     look.rolled = false;
     look.over = undefined;
   }

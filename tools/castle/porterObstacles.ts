@@ -1,11 +1,13 @@
 // Check the posed bodies at the cart, kitchen stair and receiving platform.
 // Positions of the roots alone miss the leading knee and a swinging boot.
 import { BACK, BACK_FOOT, COURT, STEP } from '../../src/data/castlePlan';
-import { Vec3, type Node } from '../../src/engine/api/index.ts';
+import { Vec3, type Node, type SkinnedMesh } from '../../src/engine/api/index.ts';
 import { EAST_POST, WEST_POST } from '../../src/world/castle/bayWatch';
-import type { Body } from '../../src/world/castle/folk';
+import { folkSteps, type Body } from '../../src/world/castle/folk';
 import { CART } from '../../src/world/castle/freightCart';
 import { DELIVERY } from '../../src/world/castle/freightRoute';
+import { LOOKS } from '../../src/world/castle/looks';
+import type { Role } from '../../src/world/castle/outfit';
 import { BAY } from '../../src/world/castle/unload';
 
 function points(node: Node) {
@@ -48,9 +50,90 @@ function distance(at: Vec3, x: number, z: number, half: number, deep: number, he
     Math.max(0, Math.abs(at.z - z) - deep), Math.max(0, at.y - COURT - height, COURT + bottom - at.y));
 }
 
+// The first piece sewn into castle cloth is the body, hem upwards. Test the
+// actual skinned hem and pleats in each thigh's frame, including side steps.
+function tunic(node: Node, index: number | string) {
+  const { j } = node.userData.motionRig as Body;
+  const mesh = node.getObjectByName('castle cloth') as SkinnedMesh;
+  const { position } = mesh.geometry.attributes;
+  const point = new Vec3(), lower = new Vec3();
+  let count = 0;
+  while (count < position.count && position.getY(count) < 0.95) count++;
+  if (count < 120) throw Error('Missing pleated tunic');
+  const legs = [j.thighL, j.thighR].map(bone => ({ bone, frame: bone.matrixWorld.clone() }));
+  const shins = [j.kneeL, j.kneeR].map(bone => ({ bone, frame: bone.matrixWorld.clone() }));
+  return (t: number, gap: Gap) => {
+    node.updateMatrixWorld(true);
+    const posed = mesh.poser();
+    for (const { bone, frame } of legs) frame.copy(bone.matrixWorld).invert().multiply(mesh.matrixWorld);
+    for (const { bone, frame } of shins) frame.copy(bone.matrixWorld).invert().multiply(mesh.matrixWorld);
+    for (let k = 0; k < count; k++) {
+      const x = position.getX(k);
+      const side = x > 0 ? 0 : 1;
+      posed(k, point);
+      if (position.getY(k) < 0.57) {
+        lower.copy(point).applyMatrix4(shins[side].frame);
+        const h = -lower.y;
+        if (h >= 0 && h <= j.P.shinL) {
+          const radius = h < 0.1 ? 0.059 : h < 0.17 ? 0.079 : 0.073 - 0.09 * (h - 0.17);
+          gap.measure(Math.sqrt(lower.x ** 2 + lower.z ** 2) - radius, index + ' shin', t);
+        }
+      }
+      point.applyMatrix4(legs[side].frame);
+      const h = -point.y;
+      if (h < 0 || h > 0.47) continue;
+      // Hose radii and taper at the thigh and knee from dressLimbs.
+      const radius = h > 0.3 ? 0.073 - (h - 0.3) * 0.015 / 0.17
+        : h < 0.1 ? 0.086 + (h - 0.1) * 0.016 / 0.12 : 0.086 - (h - 0.1) * 0.065;
+      const d = Math.sqrt(point.x * point.x + point.z * point.z) - radius;
+      if (d >= gap.value) continue;
+      const y = position.getY(k), z = position.getZ(k);
+      gap.measure(d, index + ' pleat ' + [x, y, z].map(n => n.toFixed(2)).join(','), t);
+    }
+  };
+}
+
+/** Walk on level ward paving with the same gait as a working round.
+ * Exercise a full stride, a stop, a turn in place and the walk back. */
+export async function tailoringCheck(hz: number) {
+  const measured: string[] = [], faults: string[] = [];
+  for (const id of Object.keys(LOOKS) as Role[]) {
+    const steps = folkSteps(id);
+    let next = steps.next();
+    while (!next.done) {
+      await next.value;
+      next = steps.next();
+    }
+    const body = next.value;
+    const cloth = tunic(body.root, id), gap = new Gap();
+    const goal = { x: 0, z: 0 };
+    const dt = 1 / hz;
+    body.root.position.set(-19.5, COURT, -29);
+    for (let i = 0; i <= 7 * hz; i++) {
+      const t = i * dt;
+      const f = Math.min(1, Math.max(0, t - 3));
+      const yaw = Math.PI * f * f * (3 - 2 * f);
+      const speed = 0.95 * Math.min(1, 3 * Math.max(0, Math.min(t, Math.abs(t - 3.5) - 0.5, 7 - t)));
+      goal.x = speed * Math.sin(yaw);
+      goal.z = speed * Math.cos(yaw);
+      body.root.rotation.y = yaw;
+      body.root.position.x += goal.x * dt;
+      body.root.position.z += goal.z * dt;
+      body.pose(dt, t, { speed, goal, left: null, right: null, look: null, lean: 0, turn: 0 });
+      cloth(t, gap);
+    }
+    measured.push('Tunic ' + gap.label);
+    if (!(gap.value >= 0 && Number.isFinite(gap.value))) faults.push(id + ' exposed leg');
+  }
+  return { measured, faults };
+}
+
 /** Sample both bearers, including the waiting one, all the way through the exit. */
 export function porterObstacles(crew: Node[]) {
   const bodies = crew.map(points);
+  const coats = crew.map(tunic);
+  const hem = new Gap();
+  let next = -Infinity;
   const stair = new Gap(), person = new Gap(), entry = new Gap(), platform = new Gap();
   const stairX = BACK.wall - BACK.out * 0.5;
   const handrail = BACK.wall - BACK.out + 0.06;
@@ -64,6 +147,7 @@ export function porterObstacles(crew: Node[]) {
     sample(t: number) {
       for (let i = 0; i < crew.length; i++) {
         if (!crew[i].visible) continue;
+        if (t >= next) coats[i](t, hem);
         for (const { pos, local, joint, radius, name } of bodies[i]) {
           joint.localToWorld(pos.copy(local));
           const body = i + ' ' + name;
@@ -102,6 +186,7 @@ export function porterObstacles(crew: Node[]) {
           }
         }
       }
+      if (t >= next) next = t + 0.049;
       if (!crew[0].visible || !crew[1].visible) return;
       for (const a of bodies[0]) for (const b of bodies[1]) {
         const gap = a.pos.distanceTo(b.pos) - a.radius - b.radius;
@@ -109,8 +194,11 @@ export function porterObstacles(crew: Node[]) {
       }
     },
     report(load: string, measured: string[], faults: string[]) {
-      measured.push(`${load} stair ${stair.label}, pair ${person.label}, posts ${entry.label}, scale ${platform.label}`);
+      measured.push(`${load} stair ${stair.label}, pair ${person.label}, posts ${entry.label},`
+        + ' scale ' + platform.label);
       measured.push(`${load} flatbed ${cart.label}, west wall ${west.label}`);
+      measured.push(load + ' tunic ' + hem.label);
+      if (!Number.isFinite(hem.value) || hem.value < 0) faults.push(load + ' exposed thigh');
       if (!(Math.min(stair.value, person.value, entry.value, platform.value, cart.value, west.value) >= 0))
         faults.push(load + ' obstructed bearer');
     },

@@ -14,7 +14,7 @@ import { startOf, unloading } from '../../src/world/castle/unload';
 import { wardRelief } from '../../src/world/castle/wardFloors';
 import { setRelief } from '../../src/world/ground';
 import { checkBayWatch } from './bayWatch';
-import { porterObstacles } from './porterObstacles';
+import { porterObstacles, tailoringCheck } from './porterObstacles';
 import { transitions } from './transitions';
 
 const degrees = 180 / Math.PI;
@@ -148,13 +148,14 @@ function checkLoad(pair: Porters, load: Load, hz: number, measured: string[], fa
 }
 
 /** Exercise every grip from the cart to the receiver, including a blocked walk. */
-export async function portersCheck(hz: number) {
+export async function portersCheck(hz: number, tailoring = false) {
   G.scene = new World();
   const relief = wardRelief();
   let floor = relief.next();
   while (!floor.done) floor = relief.next();
   setRelief(floor.value);
   await preloadHands();
+  if (tailoring) return tailoringCheck(hz);
   const mats = castleMats();
   const steps = porters(new Node(), mats);
   let next = steps.next();
