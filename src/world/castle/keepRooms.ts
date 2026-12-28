@@ -169,7 +169,7 @@ function* workingVolume(group: Node, shelving: Shelving): Generator<void> {
 }
 
 /** The muniment room: the rolls' shelves, a ladder to them, Perrin's desk, and a table with the pass road's map. */
-function* muniments(yard: Yard): Generator<void> {
+export function* muniments(yard: Yard): Generator<void> {
   const { mats, group } = yard;
   const rng = mulberry(77);
   const shelving = shelvingOf();

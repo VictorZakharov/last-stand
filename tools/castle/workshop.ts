@@ -3,7 +3,7 @@
 import { ANVIL_AT, CASTLE_FOLK, CASTLE_HANDS, INNER_WATCH, PLACES } from '../../src/data/castle';
 import { ARCHES, ARCH_WORK, BEDS, GARDEN, GARDEN_FOLK } from '../../src/data/castleGarden';
 import { COURT, FRONT, FRONT_FOOT, groundAt, within } from '../../src/data/castlePlan';
-import { type Mesh, Node, Vec3, World } from '../../src/engine/api/index.ts';
+import { type Mesh, Node, Raycaster, Vec3, World } from '../../src/engine/api/index.ts';
 import { fistAxisLocal, preloadHands } from '../../src/entities/models/hands';
 import { particles } from '../../src/fx/particles';
 import { holdHour } from '../../src/game/clock';
@@ -19,6 +19,7 @@ import { setRelief } from '../../src/world/ground';
 import { closing } from './closing';
 import { drill } from './drill';
 import { kitchen } from './kitchen';
+import { manuscript } from './manuscript';
 import { waterRound } from './pails';
 import { transitions } from './transitions';
 
@@ -329,10 +330,26 @@ function visitors(actors: { id: string; node: Node }[], hz: number) {
 function gateVisits(node: Node, hz: number) {
   const visits = new Map<string, number>();
   const eye = new Vec3(), times = [0.14, 0.46, 0.86];
+  const keeper = node.getObjectByName('token keeper')!, token = node.getObjectByName('gate token')!;
+  const home = token.position.clone(), ray = new Raycaster(), direction = new Vec3(), point = new Vec3();
+  let seated = 0, gap = 0;
+  function seat() {
+    if (token.position.distanceTo(home) > 0.001) gap = Infinity;
+    keeper.updateWorldMatrix(true, true);
+    for (const back of [true, false]) {
+      token.localToWorld(point.set(0, back ? -0.015 : 0, 0));
+      direction.set(0, back ? 0 : -1, back ? -1 : 0).transformDirection(token.matrixWorld);
+      ray.set(point, direction);
+      const contact = (ray.intersectObject(keeper)[0]?.distance ?? Infinity) / node.scale.x;
+      gap = Math.max(gap, Math.abs(contact - (back ? 0.003 : 0.025)));
+    }
+    seated++;
+  }
   let lost = 0, ticks = 0;
   return {
     update(company: Company) {
       const { task, phase } = node.userData;
+      if (task === 'Inspect the brass token' && (phase < 0.18 || phase > 0.82)) seat();
       const next = visits.get(task) ?? 0;
       if (!ticks && task && phase >= times[next]) {
         visits.set(task, next + 1);
@@ -354,6 +371,8 @@ function gateVisits(node: Node, hz: number) {
     },
     report(measured: string[], errors: string[]) {
       measured.push(`Gate interruptions ${[...visits.values()]}, lost ${lost} frames`);
+      measured.push(`Leather seat ${seated} frames, back and bottom gap ${gap.toFixed(4)} m`);
+      if (seated < hz || !(gap < 0.001)) errors.push('Token off its leather seat');
       if (lost || visits.size !== 2 || [...visits.values()].some(n => n !== times.length))
         errors.push('Interrupted belt inspection');
     },
@@ -375,8 +394,9 @@ export async function workshop(names: string[]) {
   const stopZ = FRONT.edge + (stoppedAt - 1) * FRONT.going + 0.25;
   const duty = names.length === 1 && names[0] === 'gate';
   const baking = names.length === 1 && names[0] === 'kitchen';
+  const writing = names.length === 1 && names[0] === 'ledger';
   const leaving = names.length === 1 && names[0] === 'closing';
-  const roles = baking ? [] : leaving ? ['gardener', 'smith'] : halt ? ['watch'] : duty ? ['gateSergeant']
+  const roles = baking || writing ? [] : leaving ? ['gardener', 'smith'] : halt ? ['watch'] : duty ? ['gateSergeant']
     : names.length ? names : workers;
   const watch = roles.includes('watch');
   for (const id of roles) if (!workers.includes(id) && id !== 'watch') throw Error('Unknown ward worker ' + id);
@@ -385,10 +405,10 @@ export async function workshop(names: string[]) {
   G.player = { pos: { x: 0, z: 13 }, obj: { position: { y: 0 } } } as unknown as typeof G.player;
   G.arena = { place: 'studio', room: 'castle' } as unknown as typeof G.arena;
   holdHour(10);
-  if (baking) {
+  if (baking || writing) {
     setRelief(null);
     await preloadHands();
-    return kitchen(hz);
+    return baking ? kitchen(hz) : manuscript(hz);
   }
   const floor = wardRelief();
   let step = floor.next();

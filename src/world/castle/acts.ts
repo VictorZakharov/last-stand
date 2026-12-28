@@ -567,6 +567,16 @@ function keyRing(body: Body, mats: CastleMats, gate: boolean): null {
     const token = put(j.hips, shapes.cylinder(0.025, 0.025, 0.006, 10).rotateX(Math.PI / 2),
       mats.gold, -0.088, 1.002 - j.P.hipY, 0.194);
     token.name = 'gate token';
+    // A short leather tongue buckled to the belt. Only the bottom half of
+    // the token sits against it, leaving room for the thumb behind the rim.
+    const keeper = new Node();
+    keeper.name = 'token keeper';
+    keeper.position.copy(token.position);
+    j.hips.add(keeper);
+    put(keeper, shapes.roundedBox(0.045, 0.103, 0.02, 1, 0.005), mats.leather, 0, 0.027, -0.047);
+    put(keeper, shapes.roundedBox(0.061, 0.029, 0.04, 1, 0.005), mats.leather, 0, -0.018, -0.023);
+    put(keeper, shapes.roundedBox(0.044, 0.008, 0.021, 1, 0.002), mats.leather, 0, -0.029, -0.005);
+    fittings(keeper);
   }
   return null;
 }

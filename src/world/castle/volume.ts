@@ -5,7 +5,7 @@ import type { Body, Doing } from './folk';
 import { restOn } from './handwork';
 
 const ease = (t: number) => smooth(clamp(t, 0, 1));
-const idle = new Vec3(0.21, 1.04, 0.18);
+const idle = new Vec3(0.275, 0.957, 0.122);
 
 export class Volume {
   private readonly top = new Vec3();
@@ -37,7 +37,8 @@ export class Volume {
     const away = Math.sin(Math.PI * roll);
     face.at.x += 0.041 * (1 - roll) - 0.069 * away;
     face.at.y -= 0.007 + 0.106 * roll - 0.043 * away;
-    this.weight = ease(u / 0.36) * ease((2 - u) / 0.35);
+    // Finish the last arm swing down by the thigh before reaching over the binding.
+    this.weight = ease((u - 0.045) / 0.315) * ease((2 - u) / 0.35);
     wrist.copy(face.at).addScaledVector(face.normal, 0.043 * scale)
       .addScaledVector(forward, -0.181 * scale);
     wrist.z -= 0.039 * scale * (1 - roll) + 0.012 * scale * roll;

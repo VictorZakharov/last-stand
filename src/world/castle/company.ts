@@ -408,7 +408,7 @@ class Walker {
     // Stop the task clock. Keep the working hand in place while looking up at the visitor.
     // Linen has its own lay-down and pickup on interruption. Keep rigid tools in
     // the working pose while the speaker looks up, including a blade mid-stroke.
-    const desk = this.shift === 'work' && this.orders?.attending;
+    const desk = this.shift === 'work' && (this.orders?.attending || (!!this.register && !!this.routine.action));
     const holding = talked && (handling || this.routine.loaded || this.sword?.occupied || desk
       || this.keys?.occupied || hawking || grooming || (this.id === 'stablehand' && tendingHorse(this.routine)));
     if (talked && !holding) {

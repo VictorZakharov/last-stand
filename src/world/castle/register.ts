@@ -15,6 +15,7 @@ import { Volume } from './volume';
 const [x, z] = KEEP_PLACES.desk;
 const ease = (t: number) => smooth(clamp(t, 0, 1));
 const forward = new Vec3(0, 0, -1);
+const contact = (u: number) => ease(Math.min(u, 1 - u) / 0.12);
 
 /** A flexible right leaf on a spread facing south, with the left thumb and finger following its near edge. */
 export class TurningPage {
@@ -162,9 +163,11 @@ export class Register {
     const { left, surface } = this;
     const scale = body.root.scale.y * body.hands.L.vis.scale.x;
     const pass = Math.sin(Math.PI * u);
-    const across = action === 'smooth' ? 0.077 + 0.158 * pass
-      : action === 'trace' ? 0.15 + 0.094 * Math.sin(TAU * u) : 0.15;
-    const depth = action === 'trace' ? 0.088 + 0.043 * pass : 0.132;
+    // Both gestures start and finish at the supporting palm. Crossing
+    // straight from the crease to the first line used to jump 85 mm.
+    const across = 0.15 + contact(u) * (action === 'smooth' ? 0.158 * pass - 0.073
+      : action === 'trace' ? 0.094 * Math.sin(TAU * u) : 0);
+    const depth = 0.132 + (action === 'trace' ? contact(u) * (0.043 * pass - 0.044) : 0);
     surface.at.set(x - across, 0.893 + swell(across / 0.3), z + 0.2 + depth);
     const slope = (swell((across + 0.015) / 0.3) - swell((across - 0.015) / 0.3)) / 0.03;
     surface.normal.set(slope, 1, 0).normalize();
@@ -189,7 +192,7 @@ export class Register {
     if (action === 'trace') {
       // Follow one line with the index, lifting the other fingers off the lettering.
       const fingers = body.hands.L.f;
-      for (let i = 1; i < fingers.length; i++) fingers[i].j[0].rotation.x -= 0.16;
+      for (let i = 1; i < fingers.length; i++) fingers[i].j[0].rotation.x -= 0.16 * contact(u);
     }
   }
 }
