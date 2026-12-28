@@ -27,7 +27,7 @@ export class Bread {
   readonly flour: Flour;
   private readonly seam: Seam;
 
-  get occupied(): boolean { return this.amount > 0; }
+  get occupied(): boolean { return this.amount > 0 || this.flour.occupied; }
 
   constructor(private readonly dough: Node, mats: CastleMats, body: Body) {
     this.flour = new Flour(dough, mats, body);

@@ -15,6 +15,9 @@ import { Sprinkle } from './sprinkle';
 const ease = (t: number) => smooth(clamp(t, 0, 1));
 const forward = new Vec3(0, 0, 1);
 const spots = 32;
+// The last flecks fall for about a quarter second. Open the fingers after
+// that, leaving a beat to depart before reaching for the roller at 0.8.
+const open = 0.78;
 
 /** Flecks cling to the two raised folds of the rolled sleeve (limbwear.ts). */
 function cuff(body: Body, mats: CastleMats, side: number): InstancedMesh {
@@ -50,6 +53,7 @@ export class Flour {
   private taken = 0;
   private level = 0;
   private amount = 0;
+  occupied = false;
 
   constructor(private readonly dough: Node, mats: CastleMats, body: Body) {
     const table = dough.parent!;
@@ -79,6 +83,7 @@ export class Flour {
   }
 
   reach(body: Body, { action, u }: Routine, doing: Doing): void {
+    this.occupied = false;
     if (action !== 'flour') {
       this.pinch.visible = this.loaded = false;
       this.grains.clear();
@@ -107,12 +112,13 @@ export class Flour {
     const { u } = routine;
     const hand = body.hands.L;
     const rub = u > 0.45 ? 0.21 * Math.sin(TAU * (u - 0.45) * 7) ** 2 : 0;
-    fingertips(hand, forward, ease((u - 0.14) / 0.08) * ease((0.78 - u) / 0.08) * (1 - rub));
+    fingertips(hand, forward, ease((u - 0.14) / 0.08) * ease((open - u) / 0.08) * (1 - rub));
     if (!this.loaded && u > 0.19 && u < 0.28) {
       this.sieve.localToWorld(this.point.set(0, 0.082, 0));
       this.loaded = hand.vis.localToWorld(this.wrist.copy(grip)).distanceTo(this.point) < 0.013;
     }
     if (!this.loaded) return;
+    this.occupied = u < open;
     this.taken = ease((u - 0.21) / 0.07);
     const rubOut = ease((u - 0.46) / 0.25);
     this.pinch.visible = this.taken > 0 && rubOut < 1;

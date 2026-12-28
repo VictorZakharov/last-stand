@@ -189,5 +189,69 @@ export async function kitchen(hz: number) {
   }
   if (!carry || !marked || dry || drop < 0.005) faults.push('Missing the flour');
   if (Math.abs(reserve - 0.08) > 0.001 || Math.abs(refilled - 0.16) > 0.001) faults.push('Flour reserve');
+  closingFlour(company, baker, dough, hz, measured, faults);
   return { measured, faults };
+}
+
+// Ring curfew first with the pinch in hand, then while grains are in flight.
+function closingFlour(company: Company, baker: Node, dough: Node, hz: number, measured: string[], faults: string[]) {
+  const pinch = baker.getObjectByName('pinched flour')!;
+  const tips = ['left index', 'left thumb'].map(name => baker.getObjectByName(name + ' fingertip')!);
+  const dust = dough.parent!.getObjectByName('flour dust')! as InstancedMesh;
+  const matrix = new Mat4(), point = new Vec3(), centre = new Vec3();
+  const arena = G.arena;
+  G.arena = { place: 'studio', room: 'castleKeep', obstacles: [],
+    wall: { most: 72, clearInterior() {}, standsIn: () => true } } as unknown as typeof G.arena;
+  const tick = (dt: number) => company.update(dt, G.time += dt);
+  const data = baker.userData;
+  for (const start of [0.4, 0.55]) {
+    holdHour(21.49);
+    const limit = G.time + 65;
+    while (G.time < limit && !(data.action === 'flour' && data.phase >= start && data.phase < start + 0.02)) {
+      tick(data.action === 'flour' ? 1 / hz : 1 / 20);
+    }
+    if (G.time >= limit || !pinch.visible || dust.visible !== (start > 0.46)) {
+      faults.push('Missed flour curfew at ' + start);
+      continue;
+    }
+    const at = baker.position.clone();
+    let dropped = false, left = false, emitted = 0, settled = 0, flying = 0, gap = 0;
+    holdHour(21.5);
+    for (let frame = 0; frame < hz * 4; frame++) {
+      if (frame) tick(1 / hz);
+      if (data.action === 'roll' || !baker.visible) dropped = true;
+      if (settled < 72 && (data.action !== 'flour' || baker.position.distanceTo(at) > 0.001)) dropped = true;
+      if (data.action === 'flour' && data.phase < 0.71 && !pinch.visible) dropped = true;
+      if (pinch.visible && data.phase < 0.46) {
+        pinch.getWorldPosition(centre);
+        for (const tip of tips) {
+          tip.localToWorld(point.set(0, -tip.userData.length, 0));
+          gap = Math.max(gap, point.distanceTo(centre));
+        }
+      }
+      if (dust.visible) {
+        if (dust.count < emitted) dropped = true;
+        emitted = dust.count;
+        settled = 0;
+        for (let i = 0; i < emitted; i++) {
+          dust.getMatrixAt(i, matrix);
+          dough.worldToLocal(dust.localToWorld(point.setFromMatrixPosition(matrix)));
+          const height = Math.sqrt(Math.max(0, 0.17 ** 2 - point.x ** 2 - point.z ** 2));
+          if (Math.abs(point.y - height) < 0.001) settled++;
+        }
+        flying = Math.max(flying, emitted - settled);
+      } else if (emitted && settled < 72) dropped = true;
+      if (baker.position.distanceTo(at) > 0.05) {
+        left = true;
+        break;
+      }
+    }
+    const held = start < 0.46 ? `, fingers ${gap.toFixed(3)} m` : '';
+    measured.push(`Flour curfew ${start}${held}, airborne ${flying}, landed ${settled}/${emitted}`);
+    if (!left || dropped || gap > 0.025 || !flying || settled !== 72 || pinch.visible || dust.visible) {
+      faults.push('Interrupted flour at ' + start);
+    }
+  }
+  G.arena = arena;
+  holdHour(10.7);
 }
