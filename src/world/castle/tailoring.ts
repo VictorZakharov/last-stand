@@ -56,7 +56,7 @@ function anglesOf(from: number, to: number, pleated: boolean): number[] {
 const CLOAK = { open: 1.75 };
 
 /** A closed surface through a garment's rows, or as much of it round as from one angle to another (rad, 0 ahead). */
-function trunk(rows: Rows, drape?: Drape, from = 0, to = TAU): Geometry {
+function trunk(rows: Rows, drape?: Drape, from = 0, to = TAU, apron?: Outfit['over']): Geometry {
   const angles = anglesOf(from, to, !!drape);
   const made = rowsSurface(rows.map(([y, w, d, front]) => angles.map((angle) => {
     const [x, z] = clothAt(angle, y, w, d, drape);
@@ -68,6 +68,20 @@ function trunk(rows: Rows, drape?: Drape, from = 0, to = TAU): Geometry {
     return V(x, y + lift, z + front * toe ** 2);
   })));
   if (to - from >= TAU - 0.001) closeSeam(made, angles.length);
+  if (apron) {
+    // Leave the skirt under the seams but omit its hidden centre. At a
+    // distance the two surfaces lose different pleats and cross one another.
+    const hidden = (vertex: number) => {
+      const angle = angles[vertex % angles.length], y = rows[Math.floor(vertex / angles.length)][0];
+      return y >= apron.hem + 0.02 && y <= 0.95 && Math.min(angle, TAU - angle) < apron.wide - 0.1;
+    };
+    const faces = made.index!.array, visible: number[] = [];
+    for (let i = 0; i < faces.length; i += 3) {
+      if (hidden(faces[i]) && hidden(faces[i + 1]) && hidden(faces[i + 2])) continue;
+      visible.push(faces[i], faces[i + 1], faces[i + 2]);
+    }
+    made.setIndex(visible);
+  }
   if (drape) {
     const shade = rows.flatMap(([y]) => angles.map((angle) => 1 - CREASE * fallen(drape, y) * (0.5 - 0.5 * pleat(angle)) ** 1.4));
     made.setAttribute(FOLD_SHADE, floats(new Float32Array(shade), 1));
@@ -95,21 +109,19 @@ export function dressTrunk(dress: Dress, j: Joints, look: Outfit, id: CastleSpea
   const bust = woman ? 0.034 : 0.006, narrow = woman ? 0.88 : 1;
   const gown = hem < 0.35;
   /** A gown rides the rising knee, then falls from it. Share the swing across a wider fold below
-   * the knee and give most of the weight back to the hips at the hem. Never bind a point to more
+   * the knee and give a quarter of the weight back to the hips at the hem. Never bind a point to more
    * than four bones, including the apron, braid and cloak that move with the same folds. */
   const follow: Weights = (at, by) => {
-    if (carrier && at.y < (look.porter ? hips : 0.92)) {
+    if (carrier && at.y < hips) {
       // The front rides over a bent knee. The side fold follows the nearer thigh and
       // fades to nothing at the centre seam. Let the back trail from the hips.
       const front = smooth(-0.08, 0.12, at.z);
-      const low = look.porter ? smooth(hips, 0.68, at.y) : smooth(0.92, 0.65, at.y);
+      const low = smooth(hips, 0.68, at.y);
       // Loaded porters sidestep together. Carry the side pleats with the
       // spreading thigh even by the hip, but ease off at the front seam.
       const out = smooth(0.01, 0.12, Math.abs(at.x));
-      const knee = low * front * (look.porter ? 0.32 * (1 - out) : 0.33);
-      const side = look.porter
-        ? out * (lerp(0.68, 0.82, low) - 0.16 * low * smooth(0.1, 0.19, at.z))
-        : low * smooth(0, 0.105, Math.abs(at.x)) * lerp(0.32, 0.21, front);
+      const knee = low * front * 0.32 * (1 - out);
+      const side = out * (lerp(0.68, 0.82, low) - 0.16 * low * smooth(0.1, 0.19, at.z));
       const left = smooth(-0.16, 0.16, at.x);
       by(j.hips, 1 - knee - side);
       by(j.kneeL, knee * left);
@@ -119,18 +131,20 @@ export function dressTrunk(dress: Dress, j: Joints, look: Outfit, id: CastleSpea
     }
     if (gown && at.y < 0.55) {
       const shin = smooth(0.55, 0.4, at.y);
-      const drop = smooth(0.4, 0.075, at.y);
-      const span = 0.09 + 0.085 * shin + 0.095 * drop;
+      const drop = smooth(0.4, 0.075, at.y) * 0.25;
+      const span = 0.09 + 0.055 * shin + 0.085 * drop;
       const left = smooth(-span, span, at.x);
       by(j.thighL, (1 - shin) * left);
       by(j.thighR, (1 - shin) * (1 - left));
-      by(j.kneeL, (shin - 0.62 * drop) * left);
-      by(j.kneeR, (shin - 0.62 * drop) * (1 - left));
-      by(j.hips, 0.62 * drop);
+      by(j.kneeL, (shin - drop) * left);
+      by(j.kneeR, (shin - drop) * (1 - left));
+      by(j.hips, drop);
       return;
     }
     const chest = smooth(1.1, 1.3, at.y), spine = smooth(0.94, 1.08, at.y) * (1 - chest);
-    const low = smooth(0.92, Math.max(hem, 0.55), at.y) * (gown ? 1 : 0.97);
+    // Start carrying the side folds high enough to clear a raised thigh.
+    // The edge of a short tunic trails the leg as the foot comes down.
+    const low = smooth(0.985, 0.715, at.y) * (gown ? 1 : 0.84);
     const left = smooth(-0.09, 0.09, at.x);
     by(j.chest, chest);
     by(j.spine, spine);
@@ -156,7 +170,7 @@ export function dressTrunk(dress: Dress, j: Joints, look: Outfit, id: CastleSpea
   ];
   const at = j.root;
   const drape: Drape = { deep: hem < 0.35 ? 0.062 : 0.05, top: hips + 0.03, foot: hem };
-  dress.add(trunk(body, drape), look.tunic, at, 'cloth', follow);
+  dress.add(trunk(body, drape, 0, TAU, gown ? look.over : undefined), look.tunic, at, 'cloth', follow);
   // (the belt, its buckle, a pouch at the hip)
   const girth = 0.176 * b * narrow + 0.008, deep = 0.134 * b + 0.008;
   dress.add(trunk([[waist - 0.028, girth + 0.004, deep + 0.004, 0], [waist - 0.026, girth + 0.01, deep + 0.01, 0],
@@ -194,10 +208,14 @@ export function dressTrunk(dress: Dress, j: Joints, look: Outfit, id: CastleSpea
   }
   // (the hem's band and the collar's)
   const [hy, hw, hd] = skirt[0];
-  dress.add(trunk([[hy - 0.004, hw + 0.003, hd + 0.003, 0], [hy + 0.03, hw + 0.004, hd + 0.004, 0]], drape), look.belt, at,
-    'cloth', follow);
+  // End the braid inside the apron seams. A complete band showed up as
+  // black triangles through the cook's apron when he bent his knee.
+  const inset = look.over && look.over.hem < hy ? look.over.wide - 0.04 : 0;
+  dress.add(trunk([[hy - 0.004, hw + 0.003, hd + 0.003, 0], [hy + 0.03, hw + 0.004, hd + 0.004, 0]],
+    drape, inset, TAU - inset), look.belt, at, 'cloth', follow);
   dress.add(shapes.torus(0.079, 0.011, 8, 26).rotateX(Math.PI / 2).translate(0, 1.503, 0), look.belt, at, 'cloth', follow);
-  dress.add(trunk([[hy + 0.038, hw + 0.003, hd + 0.003, 0], [hy + 0.048, hw, hd, 0]], drape), thread, at, 'cloth', follow);
+  dress.add(trunk([[hy + 0.038, hw + 0.003, hd + 0.003, 0], [hy + 0.048, hw, hd, 0]],
+    drape, inset, TAU - inset), thread, at, 'cloth', follow);
   // Tailored panels follow the tunic's actual cross sections. Stitch the collar down to the
   // belt, edge the overskirt and set a fold of cloth into the side of the walking slit.
   const binding = (points: Vec3[], colour: number, width = 0.005) => {

@@ -76,7 +76,11 @@ function tunic(node: Node, index: number | string) {
         const h = -lower.y;
         if (h >= 0 && h <= j.P.shinL) {
           const radius = h < 0.1 ? 0.059 : h < 0.17 ? 0.079 : 0.073 - 0.09 * (h - 0.17);
-          gap.measure(Math.sqrt(lower.x ** 2 + lower.z ** 2) - radius, index + ' shin', t);
+          const d = Math.sqrt(lower.x ** 2 + lower.z ** 2) - radius;
+          if (d < gap.value) {
+            const where = [x, position.getY(k), position.getZ(k)].map(n => n.toFixed(2));
+            gap.measure(d, index + ' shin ' + where.join(','), t);
+          }
         }
       }
       point.applyMatrix4(legs[side].frame);
