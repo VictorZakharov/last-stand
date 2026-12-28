@@ -1020,7 +1020,9 @@ function registerSpare(next?: Player): void {
   registered = next;
   if (next) {
     next.obj.visible = false;
-    next.heroAsOne.park();
+    // The spare takes the current player's place. Prepare its index lists for that view
+    // while hidden. The selection camera looks at a different scene.
+    next.heroAsOne.park(G.player.heroAsOne.rungNow);
     G.scene.add(next.obj);
   }
 }

@@ -9,7 +9,7 @@ import { kitSent, nodesFollowed } from '../../../src/ui/kit/kitCounts';
 import { overFrame, render, updateCamera } from '../../../src/core/renderer';
 import { perfClock } from '../../../src/core/perfClock';
 import { CLASS_IDS } from '../../../src/data/classes/index';
-import { closeHall, hallFocus, hallHeroes, hallOpen, hallSlots } from '../../../src/game/hall';
+import { closeHall, focusedSpare, hallFocus, hallHeroes, hallOpen, hallSlots } from '../../../src/game/hall';
 import { lastFrameMs, lastFrameParts } from '../../../src/perf/frameParts';
 import { closeHeroSelect, heroSelectOpen } from '../../../src/ui/heroSelect';
 import { panelsOpen } from '../../../src/ui/menus';
@@ -112,9 +112,12 @@ export async function handoff(lab: Lab, strict: boolean, canary: boolean, thread
       const lamps = timeCalls(LampShadows.prototype, 'keepOwn'), faces = timeCalls(LampShadows.prototype, 'step');
       const handle = bridge.handle;
       const add = handle.draw_on_node, drop = handle.drop_node_drawn;
-      let adds = 0, drops = 0;
+      const target = mode === 'switch' ? focusedSpare() : outgoing;
+      const rung = target?.heroAsOne.drawnAsOne ? target.heroAsOne.rungNow : 'unprepared';
+      let adds = 0, drops = 0, heroAdds = 0;
       handle.draw_on_node = function (...args) {
         adds++;
+        if (args[0] === G.player.obj.engineId) heroAdds++;
         return add.apply(this, args);
       };
       handle.drop_node_drawn = function (...args) {
@@ -154,6 +157,11 @@ export async function handoff(lab: Lab, strict: boolean, canary: boolean, thread
               + `stage ${ms(locals)} (${bridge.stage.count.written}), records ${ms(writes)} (+${adds}/-${drops}), `
               + `lamps ${ms(still)}/${ms(shadow)}, panels ${nodesFollowed() - followed}/${kitSent() - sent}, `
               + `after draw ${ms(cost('lobby loading'))}`);
+          }
+          if (!i) {
+            lines.push(`  ${mode} ${G.player.cls.id} merged records written ${heroAdds}, `
+              + `rung ${target === G.player ? rung : 'unprepared'} to ${G.player.heroAsOne.rungNow}, `
+              + `new meshes ${s.newMeshes}, moved ${s.movedMeshes}`);
           }
           adds = drops = 0;
         }
