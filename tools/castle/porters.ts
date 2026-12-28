@@ -1,7 +1,7 @@
 // Isolate the paired and single carries. The palms and the cylinders on each
 // load are measured separately. A detached hand must fail even on a still frame.
 import { COURT } from '../../src/data/castlePlan';
-import { Node, Quat, Vec3, World } from '../../src/engine/api/index.ts';
+import { type InstancedMesh, Mat4, Node, Quat, Vec3, World } from '../../src/engine/api/index.ts';
 import { preloadHands } from '../../src/entities/models/hands';
 import { G } from '../../src/state';
 import type { Body } from '../../src/world/castle/folk';
@@ -69,6 +69,13 @@ function checkLoad(pair: Porters, load: Load, hz: number, measured: string[], fa
   const people = pair.crew.slice(0, count);
   const tracks = people.map(transitions);
   const feet = pair.crew.map(node => porterSupport(node, hz));
+  const shadows = pair.crew[0].parent!.getObjectByName('porter sole contact') as InstancedMesh;
+  const ankles = pair.crew.flatMap(node => {
+    const { j } = node.userData.motionRig as Body;
+    return [j.ankleL, j.ankleR];
+  });
+  const patch = new Mat4(), sole = new Vec3();
+  let contact = 0, airborne = 0, missing = 0;
   const obstacles = porterObstacles(pair.crew);
   const wheel = wheelCheck(people);
   const object = pair.cargo[load];
@@ -83,6 +90,7 @@ function checkLoad(pair: Porters, load: Load, hz: number, measured: string[], fa
   let tyre = { gap: Infinity, when: '' };
   let canary = false;
   pair.pose(0, 0, null);
+  if (shadows.visible || shadows.count) faults.push('Porter left a contact shadow behind');
   // The empty walk up to a parcel is the end of the previous round. The
   // second bearer leaves his post only once the last load has been dealt with.
   const start = -6;
@@ -92,6 +100,19 @@ function checkLoad(pair: Porters, load: Load, hz: number, measured: string[], fa
     G.time = startOf(load) + t;
     const job = lading(unloading(refused ? 2 : 0, G.time));
     pair.pose(1 / hz, G.time, job);
+    if (!shadows.visible || shadows.count < 2) missing++;
+    for (let k = 0; k < shadows.count; k++) {
+      shadows.getMatrixAt(k, patch);
+      point.setFromMatrixPosition(patch);
+      if (point.y < COURT || point.y > COURT + 0.016) airborne++;
+      // Each patch must fall under the actual boot after the final brace.
+      const underfoot = ankles.some(ankle => {
+        ankle.worldToLocal(sole.copy(point));
+        return Math.abs(sole.x) < 0.044 && sole.z > -0.08 && sole.z < 0.183 && sole.y > -0.14;
+      });
+      if (!underfoot) airborne++;
+      contact++;
+    }
     for (const foot of feet) foot.sample(t);
     obstacles.sample(t);
     tracks.forEach(track => track.sample(t));
@@ -139,6 +160,8 @@ function checkLoad(pair: Porters, load: Load, hz: number, measured: string[], fa
     }
   }
   const role = 'Porters ' + load + (refused ? ' refused' : '');
+  measured.push(role + ' contact shadows ' + contact + ', detached ' + airborne + ', missing ' + missing);
+  if (!contact || airborne || missing) faults.push(role + ' contact shadow');
   measured.push(`${role} ${held} clamped, ${still} waiting, grip ${gap.toFixed(4)} m at ${worst}, `
     + `bend ${bend.toFixed(1)}°, wrist ${maxWrist.toFixed(1)}°, curl ${closed.toFixed(2)}`);
   measured.push(`${role} local hand ${flex.toFixed(2)} m/s at ${flexAt.toFixed(2)}, turn ${swing.toFixed(0)}°/s`);

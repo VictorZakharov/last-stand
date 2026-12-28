@@ -7,6 +7,7 @@ import { folkSteps, type Body, type Doing } from './folk';
 import type { CastleMats } from './mats';
 import { PORTER_POST } from './outfit';
 import { freight, GrainSpill, type Freight, type Load } from './porterCargo';
+import { porterContact } from './porterContact';
 import { porterFooting } from './porterFooting';
 import { porterGrip, type Contact } from './porterGrip';
 
@@ -138,7 +139,7 @@ function bearer(body: Body, index: number) {
     footing(dt, reset);
     hands.pose(grip ? grips : undefined, grip, lift, !!job.overWheel);
   }
-  return { root, pose, read: hands.read };
+  return { root, ankles: [body.j.ankleL, body.j.ankleR], pose, read: hands.read };
 }
 
 /** Build the four consignments and both bearers in the room's opening slices. */
@@ -166,6 +167,7 @@ export function* porters(parent: Node, mats: CastleMats, station: keyof typeof P
     carriers.push(bearer(body, carriers.length));
     yield;
   }
+  const contacts = porterContact(parent, carriers, station === 'ward');
   return {
     cargo: { chest: chest.root, sack: sack.root, basket: basket.root, barrel: barrel.root },
     crew: carriers.map(person => person.root),
@@ -183,6 +185,7 @@ export function* porters(parent: Node, mats: CastleMats, station: keyof typeof P
       sack.seam!.scale.x = opening;
       spill.show(job?.spillAge ?? 0, damage, job?.spillY == null ? 0 : job.spillY - job.y);
       for (const person of carriers) person.pose(dt, t, job, active);
+      contacts();
     },
     contacts() {
       const results: Contact[] = [];
