@@ -8,6 +8,9 @@ export function writtenWords(ink: Mesh, pen: Node) {
   const point = new Vec3(), end = new Vec3();
   // The keep pre-roll can end in the middle of a letter.
   let previous = ink.geometry.drawRange.count, marks = 0, gap = 0, bad = 0, turned = 0, dry = 0, full = 0;
+  const start = new Vec3(), stroke = new Vec3(), delta = new Vec3();
+  pen.localToWorld(start.set(0, 0.16, 0));
+  let pathGap = 0;
   let worst = '';
   const { geometry } = ink;
   const { position } = geometry.attributes;
@@ -22,6 +25,11 @@ export function writtenWords(ink: Mesh, pen: Node) {
         end.fromBufferAttribute(position, count - 5).lerp(point.fromBufferAttribute(position, count - 4), 0.5);
         ink.localToWorld(end);
         pen.localToWorld(point.set(0, 0.16, 0));
+        // The last mark may precede an uninked part of this very step.
+        // Compare its end with the path between the two actual nib positions.
+        stroke.subVectors(point, start);
+        const along = delta.subVectors(end, start).dot(stroke) / (stroke.lengthSq() || 1);
+        pathGap = Math.max(pathGap, delta.addScaledVector(stroke, -Math.max(0, Math.min(1, along))).length());
         if (gap < point.distanceTo(end)) {
           gap = point.distanceTo(end);
           worst = phase.toFixed(4) + ' step ' + (count - previous) / 6 + ' delta ' +
@@ -42,12 +50,16 @@ export function writtenWords(ink: Mesh, pen: Node) {
         if (previous === count && count > 0 && ink.visible) dry++;
         else bad++;
       }
+      pen.localToWorld(start.set(0, 0.16, 0));
       previous = count;
     },
-    report(measured: string[], faults: string[]) {
+    report(measured: string[], faults: string[], hz = 30) {
       measured.push(`Written words ${ink.userData.lines.join(' / ')}: ${marks} strokes, gap ${gap.toFixed(
         4)} m at ${worst}, dry ${dry}, complete ${full}, turn ${turned}, errors ${bad}`);
-      if (marks < 60 || gap > 0.009 || dry < 5 || full < 5 || !turned
+      // A dry lift may have crossed part of a letter space by the end of
+      // this frame. Cap that travel at 27 cm/s and keep ink contact absolute.
+      measured.push(`Last ink to nib path ${pathGap.toFixed(4)} m`);
+      if (marks < 60 || pathGap > 0.009 || gap * hz > 0.27 || dry < 5 || full < 5 || !turned
         || bad) faults.push('Ink detached from nib or page');
     },
   };

@@ -150,7 +150,7 @@ export function transitions(node: Node) {
       last = task;
       frames++;
     },
-    report(measured: string[], faults: string[]) {
+    report(measured: string[], faults: string[], hz = 30) {
       measured.push(`Hands ${name} step ${reach.text}, turn ${twist.text}, bend ${bend.text}`);
       for (const key of belt) {
         const { item, gap, lift, step, checked, away } = key;
@@ -180,7 +180,8 @@ export function transitions(node: Node) {
       if (distance > 5 && (!planted || steps < 3)) faults.push('No steps for ' + name);
       if (distance > 5 && (slipping > planted * 0.01 || skid.value > 15)) faults.push('Sliding feet for ' + name);
       const support = node.name === 'castle guard' && distance > 12 ? 15 : 35;
-      if (walking && (high.value > support || sink.value > 12 || flex.value > 26 || pace.value > 200))
+      // A swinging toe can move at 6 m/s. Keep planted feet measured in absolute millimetres.
+      if (walking && (high.value > support || sink.value > 12 || flex.value > 26 || pace.value * hz > 6000))
         faults.push('Lost support or abrupt stride for ' + name);
     },
   };

@@ -137,9 +137,9 @@ export function ledger(desk: Node, pen: Node, paper: Node, book: Mesh, ink: Mesh
       }
     }
   }
-  function report(measured: string[], faults: string[]) {
+  function report(measured: string[], faults: string[], hz = 30) {
     tripod.report(measured, faults);
-    words.report(measured, faults);
+    words.report(measured, faults, hz);
     measured.push(`Ledger nib ${touched}/${written}, gap ${low.toFixed(3)} to ${high.toFixed(3)}, lift ${
       lift.toFixed(3)}, lines ${(second - first).toFixed(3)}, dip ${dipped} at ${inkHeight.toFixed(3)}`);
     if (written < 80 || written !== touched || lift < 0.018 || !Number.isFinite(lift) || second - first < 0.012
@@ -150,7 +150,7 @@ export function ledger(desk: Node, pen: Node, paper: Node, book: Mesh, ink: Mesh
       || miss > 0.01) faults.push('Page slipped from left hand');
     measured.push(`Ledger flat ${seated} gap ${height.toFixed(3)}, smooth ${smooth} gap ${smoothMiss.toFixed(
       3)}, trace ${traced} gap ${traceMiss.toFixed(3)}`);
-    if (seated < 50 || height > 0.004 || traced < 120 || smooth < 120 || smoothMiss > 0.007
+    if (seated / hz < 50 / 30 || height > 0.004 || traced / hz < 4 || smooth / hz < 4 || smoothMiss > 0.007
       || traceMiss > 0.007) faults.push('Page not flat against hand or book');
     measured.push(`Ledger pen hidden ${absent}, nib lifted ${examined}, largest step ${step.toFixed(3)} ${when}`);
     if (absent || examined < 20 || step > 0.12) faults.push('Quill lost on way to window');

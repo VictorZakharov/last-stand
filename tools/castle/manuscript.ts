@@ -78,10 +78,10 @@ export async function manuscript(hz: number) {
   measured.push(`Archive talks ${stops}, lost ${lost} frames, drift ${max.toFixed(4)} m ${when}`);
   measured.push(`Resting arm ${idle.toFixed(4)} m, shelf step ${reach.toFixed(4)} m ${at}`);
   measured.push(`Reading hand step ${slide.toFixed(4)} m`);
-  if (slide > 0.015) faults.push('Abrupt reach across a line');
+  if (slide * hz > 0.45) faults.push('Abrupt reach across a line');
   if (lost || max > 0.02 || idle > 0.04 || interruptions.size) faults.push('Interrupted manuscript work');
-  if (reach > 0.095) faults.push('Abrupt reach for volume');
-  work.report(measured, faults);
-  movement.report(measured, faults);
+  if (reach * hz > 2.85) faults.push('Abrupt reach for volume');
+  work.report(measured, faults, hz);
+  movement.report(measured, faults, hz);
   return { measured, faults };
 }
