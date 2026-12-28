@@ -57,7 +57,11 @@ function marks(job: ReturnType<typeof unloading>, i: number): PorterMark {
   let mark = at;
   if (a.load !== 'chest' && i) mark = reserve;
   else if (u < 0) mark = approach(a.load, u, i);
-  else if (rejected && phase < 0) mark = approach(a.load, phase, i);
+  else if (rejected && phase < 0) {
+    const back = { ...at, z: rest[0].z };
+    mark = follow(-phase, at, [0.12, 1.1, back], [1.1, 2.25, { ...back, yaw: east }],
+      [2.25, 4.64, { ...rest[0], yaw: east }], [4.88, 7.25, rest[0]]);
+  }
   else if (u > 25.35 && !rejected) mark = returning(u, i, at, a.load);
   // The second man stays to watch the weighing, then walks back with his partner.
   if (a.load === 'basket' && i) mark = follow(u, reserve,

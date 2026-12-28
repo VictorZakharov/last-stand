@@ -17,7 +17,9 @@ const V = (x: number, y: number, z: number) => new Vec3(x, y, z);
 type Unloading = ReturnType<typeof unloading>;
 const mass = { chest: 24, sack: 13, barrel: 17, basket: 9 };
 
-export const CLERK = { x: BAY.x - 1.925, z: BAY.z + 0.125 };
+// Leave space for the trailing palm when the near man releases the chest.
+export const DESK = { x: BAY.x - 1.54, z: BAY.z - 0.03, wide: 1.26, deep: 0.44 };
+export const CLERK = { x: DESK.x - 0.485, z: DESK.z + 0.155 };
 
 /** The left hand balances the beam. The other moves the tally down
  * the ruled board, keeping the rejected oil out of the accepted column. */
@@ -25,9 +27,9 @@ export function* clerkAtScale(base: Node, mats: CastleMats): Seating<{
   update(dt: number, t: number, index: number, job: Unloading): void;
   contacts(out: Contact[]): void;
 }> {
-  const frame = framed(base, -1.44, 0, -0.03, Math.PI / 2);
+  const frame = framed(base, DESK.x - BAY.x, 0, DESK.z - BAY.z, Math.PI / 2);
   const stand = framed(frame, 0, 0, 0);
-  board(stand, 1.26, 0.075, 0.44, 0, 0.81, 0.03, mats.planks);
+  board(stand, DESK.wide, 0.075, DESK.deep, 0, 0.81, 0.03, mats.planks);
   for (const s of [-1, 1]) {
     for (const d of [-1, 1]) board(stand, 0.072, 0.81, 0.072, s * 0.55, 0, 0.03 + d * 0.15, mats.beams);
     board(stand, 0.07, 0.41, 0.08, 0.36 + 0.076 * s, 0.88, 0.118, mats.timber);

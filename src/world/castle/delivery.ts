@@ -13,7 +13,7 @@ import { DELIVERY } from './freightRoute';
 import { staffBlock } from './freightTraffic';
 import { lading } from './lading';
 import { porters } from './porter';
-import { CLERK, clerkAtScale, receiving } from './receiving';
+import { CLERK, clerkAtScale, DESK, receiving } from './receiving';
 import { atTail, BAY, startOf, unloading } from './unload';
 
 /** Measurements for the studio use the same builder and the same clock input. */
@@ -31,7 +31,7 @@ export function* provisioners({ group, mats, obstacles }: Pick<Built, 'group' | 
   staticPost(TUB.x, TUB.z, TUB.radius, TUB.high);
   staticPost(CLERK.x, CLERK.z, 0.28, 1.75);
   staticPost(BAY.x, BAY.z, 0.64, 2.69);
-  staticPost(BAY.x - 1.44, BAY.z, 0.51, 1.3);
+  for (const z of [-0.39, 0, 0.39]) staticPost(DESK.x + 0.03, DESK.z + z, 0.265, 1.3);
   for (const x of [WEST_POST, EAST_POST]) staticPost(x, BAY.bar, 0.125, 1.2);
   staticPost(WEST_POST - 0.632, BAY.bar + 0.532, 0.3, 1.77);
   const bar = barStops(obstacles);

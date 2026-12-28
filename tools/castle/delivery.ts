@@ -9,9 +9,11 @@ import { GOODS } from '../../src/world/castle/dayBook';
 import { provisioners } from '../../src/world/castle/delivery';
 import { castleMats } from '../../src/world/castle/mats';
 import type { Contact } from '../../src/world/castle/porterGrip';
+import { DESK } from '../../src/world/castle/receiving';
 import { atTail, BAY, startOf, unloading } from '../../src/world/castle/unload';
 import { wardRelief } from '../../src/world/castle/wardFloors';
 import { setRelief } from '../../src/world/ground';
+import { bodyProbes } from './porterObstacles';
 
 /** Take a short delivery and a sound one past the same clerk and scales. */
 export async function deliveryCheck(hz: number) {
@@ -41,6 +43,8 @@ export async function deliveryCheck(hz: number) {
   const dish = hoist.platform.getObjectByName('spill bowl')!;
   const grain = dish.getObjectByName('caught grain')!;
   const stream = bearers.cargo.sack.getObjectByName('spilling grain') as InstancedMesh;
+  const people = bearers.crew.map(bodyProbes);
+  let stand = Infinity, closest = '';
   const drop = new Mat4();
   let spills = 0, spilled = 0, changed = 0, error = 0;
   const p = new Vec3(), grips: Contact[] = [];
@@ -80,6 +84,18 @@ export async function deliveryCheck(hz: number) {
         }
         if (cracked.visible !== (index === 8) || cracked.visible === intact.visible) lost++;
         const { action, rejected, phase, down, gate } = unloading(index, t);
+        if (action.z < BAY.bar) for (const probes of people) {
+          for (const { joint, local, pos, radius, name } of probes) {
+            joint.localToWorld(pos.copy(local));
+            const margin = Math.hypot(Math.max(0, Math.abs(pos.x - DESK.x - 0.03) - DESK.deep / 2),
+              Math.max(0, Math.abs(pos.z - DESK.z) - DESK.wide / 2),
+              Math.max(0, COURT + 0.81 - pos.y, pos.y - COURT - 0.885)) - radius;
+            if (margin < stand) {
+              stand = margin;
+              closest = name + '@' + t.toFixed(2);
+            }
+          }
+        }
         if (gate === 0) {
           shut++;
           if (!blocked(BAY.x, BAY.bar)) collisions++;
@@ -140,6 +156,8 @@ export async function deliveryCheck(hz: number) {
     }
   }
   step(dt, 10, -1);
+  measured.push(`Scale desk clearance ${stand.toFixed(4)} m ${closest}`);
+  if (!(stand >= 0 && Number.isFinite(stand))) faults.push('Bearer clipped the scale desk');
   measured.push(`Receiving bar ${raised} clear, ${shut} closed, ${collisions} mismatches`);
   if (!raised || !shut || collisions || bearers.crew.some(n => !n.visible)) faults.push('Receiving lane collision');
   measured.push(`Spill bowl ${spills} landings, ${spilled} missed, surface gap ${error.toFixed(5)} m`);
