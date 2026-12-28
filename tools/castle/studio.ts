@@ -502,8 +502,10 @@ function viewOf(name: string): View {
 
 /** One frame of a clip from view `name`: the day stepped on by `step` seconds, then drawn. */
 async function frame(name: string, step: number): Promise<string> {
-  advance(step);
-  ran += step;
+  if (step) {
+    advance(step);
+    ran += step;
+  }
   return drawn(viewOf(name), 'image/jpeg');
 }
 

@@ -1,7 +1,7 @@
 // What `npm run castle` does once a server and a browser are up: pages opened, pictures, clips and piece sheets taken,
 // the checks read. castle.mjs is the command, serve.mjs what keeps the two up between runs.
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lowerProcesses } from '../lab/node/browser.mjs';
@@ -27,19 +27,50 @@ const RATE = 30;
 /** A data URL's bytes. */
 const bytesOf = (url) => Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
 
-/** A clip of `seconds` from `view`, at the speed it's played. */
-async function film(page, view, seconds, file) {
-  const frames = join(OUT, `frames-${process.pid}`);
-  mkdirSync(frames, { recursive: true });
-  for (let k = 0; k < seconds * RATE; k++) {
-    const url = await page.evaluate(([name, step]) => window.castleStudio.frame(name, step), [view, 1 / RATE]);
-    writeFileSync(join(frames, `${String(k).padStart(4, '0')}.jpg`), bytesOf(url));
+/** Check the encoded stream to its last frame before replacing a previous take. */
+function encode(frames, index, count, file) {
+  const run = args => {
+    const result = spawnSync('ffmpeg', ['-loglevel', 'error', '-xerror', ...args], {
+      encoding: 'utf8', timeout: 15000 + Math.ceil(count * 35),
+    });
+    if (result.error || result.status !== 0) throw new Error(`castle: ffmpeg: ${result.error ?? result.stderr}`);
+    return result.stdout;
+  };
+  const temp = join(frames, `${index}.mp4`);
+  run(['-framerate', String(RATE), '-i', join(frames, `${index}-%05d.jpg`), '-frames:v', String(count),
+    '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2', '-c:v', 'libx264', '-threads', '4', '-profile:v', 'main',
+    '-pix_fmt', 'yuv420p', '-crf', '21', '-movflags', '+faststart', temp]);
+  const log = run(['-progress', 'pipe:1', '-threads', '3', '-i', temp, '-f', 'null', '-']);
+  const decoded = Number([...log.matchAll(/^frame=(\d+)/gm)].at(-1)?.[1]);
+  if (decoded !== count) throw Error(`castle: decoded ${decoded} frames, expected ${count}`);
+  renameSync(temp, file);
+}
+
+/** All angles of a take share one clock. Fresh frame names keep an interrupted
+ * longer clip from leaving its tail on the next take in a persistent server. */
+async function film(page, views, seconds, nameOf, say) {
+  const count = Math.ceil(seconds * RATE);
+  if (!Number.isSafeInteger(count) || count < 1) throw Error('Give a positive film duration');
+  const frames = mkdtempSync(join(OUT, 'frames-'));
+  try {
+    for (let k = 0; k < count; k++) {
+      const urls = await page.evaluate(async ([names, step]) => {
+        const shots = [];
+        for (const name of names) shots.push(await window.castleStudio.frame(name, shots.length ? 0 : step));
+        return shots;
+      }, [views, 1 / RATE]);
+      for (const [i, url] of urls.entries())
+        writeFileSync(join(frames, `${i}-${String(k).padStart(5, '0')}.jpg`), bytesOf(url));
+    }
+    for (const [i, view] of views.entries()) {
+      const file = join(OUT, `${nameOf(view)}.mp4`);
+      encode(frames, i, count, file);
+      say(`${relative(ROOT, file)}: ${count} frames decoded at ${RATE} fps`);
+      if (statSync(file).size > 10_000_000) say('Over the GitHub attachment limit. Reduce the size or split the shot.');
+    }
+  } finally {
+    rmSync(frames, { recursive: true });
   }
-  const made = spawnSync('ffmpeg', ['-y', '-loglevel', 'error',
-    '-framerate', String(RATE), '-i', join(frames, '%04d.jpg'),
-    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '21', '-movflags', '+faststart', file], { encoding: 'utf8' });
-  rmSync(frames, { recursive: true });
-  if (made.error || made.status !== 0) throw new Error(`castle: ffmpeg: ${made.error ?? made.stderr}`);
 }
 
 /** The page at `query`, up, and what goes wrong on it. */
@@ -201,13 +232,7 @@ async function pictures(run) {
     writeFileSync(file, bytesOf(url));
     say(`${relative(ROOT, file)}: ${await page.evaluate((name) => window.castleStudio.drawnWith(name), view)}`);
   }
-  if (asked.film) {
-    for (const view of views) {
-      const file = join(OUT, `${nameOf(view)}.mp4`);
-      await film(page, view, asked.film, file);
-      say(relative(ROOT, file));
-    }
-  }
+  if (asked.film) await film(page, views, asked.film, nameOf, say);
   const unknown = await page.evaluate(() => window.castleStudio.unknown);
   for (const line of unknown) say(`FAULT ${line}`);
   if (asked.instances) for (const line of await page.evaluate(() => window.castleStudio.instances())) say(line);

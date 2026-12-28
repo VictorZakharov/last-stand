@@ -106,6 +106,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   to every corner in `motionCheck.ts` as well as the clearance of the route in the data.
 - `runs.mjs` films at the same 30 Hz as the pre-roll. A cut in a continuous walk used to
   resume on a different foot because the film ran at 24 Hz and the seek at 30.
+  Draw all angles before the next step. Advancing once per view used to start a second
+  film a whole take late. Decode and count every frame before replacing the previous clip.
 - `service.ts` samples the first 4.5 seconds of `motion` too, since that's when he fills the west cup.
   Track the same napkin from the pitcher arm to the table and back. Check its top against the fingers
   and allow its underside to touch the plank. A separate wiper could pass while the napkin hung unused.

@@ -89,6 +89,7 @@ npm run castle -- count well                         # triangles, draws, casters
 npm run castle -- instances                          # each set of instances: how many, how far they spread
 npm run castle -- serve                              # keep the page's server and browser up; stop ends them
 npm run castle -- sand --film 6 --at 9               # six seconds of it, as an mp4, from its ninth second
+npm run castle -- stride exchange --at 49 --film 5   # two angles of exactly the same five seconds
 npm run castle -- arrive --hour 21                   # by night
 npm run castle -- 0,2.6,11,0,1.9,-8,58               # from a point, to a point, a field of view
 ```
