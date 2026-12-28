@@ -35,19 +35,37 @@ export function setPanelsInert(inert: boolean): void {
   for (const panel of panels()) panel.inert = inert;
 }
 
+/** Recreate the old full restyle for the reference and its canary. With the mirrors
+ *  offscreen Chrome can skip every descendant, leaving a zero-length reference.
+ *  Keep the rule off the measured game turns and the kit's observed elements. */
+export function styleAllBagItems(): () => void {
+  const rule = document.createElement('style');
+  rule.textContent = '#menu :is(.menu-right, .menu-center).kit-mirror { content-visibility: visible !important }';
+  document.head.append(rule);
+  return () => rule.remove();
+}
+
 /** What it costs here and now to style the lobby's panels' elements again (ms): the panels made inert and back in
  *  turns, the styles and layout timed after each, the middle taken. The panels are left as they were. */
 export function restyleYardstick(): number {
-  const was = panels().map((panel) => panel.inert);
+  const saved = panels().map(panel => ({ panel, inert: panel.inert }));
+  const restore = styleAllBagItems();
   const times: number[] = [];
-  for (let turn = 0; turn < TURNS; turn++) {
+  try {
+    for (let turn = 0; turn < TURNS; turn++) {
+      stylesTimed();
+      layoutTimed();
+      setPanelsInert(turn % 2 === 0);
+      times.push(stylesTimed() + layoutTimed());
+    }
+  } finally {
+    for (const { panel, inert } of saved) panel.inert = inert;
+    restore();
     stylesTimed();
     layoutTimed();
-    setPanelsInert(turn % 2 === 0);
-    times.push(stylesTimed() + layoutTimed());
   }
-  panels().forEach((panel, at) => { panel.inert = was[at]; });
-  stylesTimed();
   times.sort((one, other) => one - other);
-  return times[times.length >> 1];
+  const middle = times[times.length >> 1];
+  if (!(middle > 0)) throw new Error('bagopen: full panel restyle could not be measured');
+  return middle;
 }

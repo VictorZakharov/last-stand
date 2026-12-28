@@ -22,7 +22,7 @@ import { noPaints, paintsIn, sizesSaid, type FramePaints } from './framePaints';
 import type { Lab, Report } from './lab';
 import { asksIn, noAsks, paidSaid, type PageAsks } from './pageAsks';
 import { canaryReport, keepColumnPictures, plantOldWays, unplantOldWays } from './bagOpenCanary';
-import { layoutTimed, restyleYardstick, stylesTimed } from './pageStyles';
+import { layoutTimed, restyleYardstick, styleAllBagItems, stylesTimed } from './pageStyles';
 import { againSaid, writesAgain, type WriteAgain } from './pageWrites';
 import { describe } from './uiKit';
 import { closeVillageHud, openVillageHud, standOnTheSquare } from './uiVillageHud';
@@ -381,6 +381,7 @@ export async function bagOpen(lab: Lab, options: BagOpenOptions): Promise<Report
   const lines: string[] = [`the window ${innerWidth}x${innerHeight}@${devicePixelRatio}`];
   const problems: string[] = [];
   const plant: Plant | null = options.canary ? plantOldWays : null;
+  const restore = options.canary ? styleAllBagItems() : null;
   try {
     if (options.canary) keepColumnPictures(false);
     lab.drawing = true;
@@ -392,6 +393,7 @@ export async function bagOpen(lab: Lab, options: BagOpenOptions): Promise<Report
     lines.push(...square.lines, ...yard.lines);
     problems.push(...square.problems, ...yard.problems);
   } finally {
+    restore?.();
     perfClock.now = oldClock;
     openPanels(null);
     unplantOldWays();

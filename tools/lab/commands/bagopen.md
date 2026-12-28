@@ -16,7 +16,9 @@ again:
 
 - **the yardstick**: the lobby's panels made `inert` and back, the page's styles and layout timed after each
   (`restyleYardstick` in `page/pageStyles.ts`, the middle of 15): what a restyle of the 500 elements under them costs
-  on this machine now;
+  on this machine now. The reference and the canary force the offscreen HTML mirrors to
+  style their descendants. With the game's normal `content-visibility: auto`, Chrome can
+  skip every item and report a zero reference. All ordinary turns use the game's styles.
 - **a quiet frame**, with the bag shut and with it open, and what the open bag costs every frame it shows;
 - **the event's time**: the game's writes to the page (`openPanels`), the page's styles and layout after them (asked
   for by the measure, so the frame doesn't pay for them), the frame, and the page again after it;
