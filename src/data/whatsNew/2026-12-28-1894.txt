@@ -1,0 +1,1 @@
+Overlapping lights no longer leave square edges on the ground.

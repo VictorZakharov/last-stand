@@ -24,7 +24,7 @@ export interface FrameStats {
   shadowsKept: number;
   /** the draws of the pass at a share of the scene's pixels (the engine's gpu/low.rs) */
   lowDraws: number;
-  /** how many times the frame left a point light out of a ground cell it reaches (a cell holds 16) */
+  /** Missed light assignments in the ground grid. A cell has one bit per frame light. */
   lightsLeftOut: number;
   /** the instances the engine's placed fields kept (the meadow's blades shown), and how many they counted, a few
    *  frames late (Bulwark's gpu/placed.rs; none with fields placed at their vertices) */
