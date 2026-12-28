@@ -10,6 +10,7 @@ import { groundHeight } from '../ground';
 import type { Body } from './folk';
 import { droverAt, type freightAt } from './freightRoute';
 import { add } from './kit';
+import { CASTLE_BOOT } from './limbwear';
 import type { CastleMats } from './mats';
 
 const ease = (n: number) => smooth(clamp(n, 0, 1));
@@ -30,11 +31,35 @@ function segment(root: Node, m: CastleMats, r: number, leather = true) {
   };
 }
 
+// The drover lets a little more through his fist when the donkey lowers
+// its head. Find a hanging arc of that length, using the same eight links
+// as the visible rope. The remainder dangles on his side of the fist.
+function leadSag(from: Vec3, to: Vec3, links: number) {
+  const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
+  const span = Math.hypot(dx, dy, dz);
+  const more = span - 0.625;
+  const length = 0.665 + (more + Math.hypot(more, 0.07)) / 2;
+  const horizontal = (dx * dx + dz * dz) / (links * links);
+  let lo = 0, hi = length / 2;
+  for (let i = 0; i < 11; i++) {
+    const sag = (lo + hi) / 2;
+    let arc = 0;
+    for (let k = 0; k < links; k++) {
+      const rise = (dy - 4 * sag * (1 - (2 * k + 1) / links)) / links;
+      arc += Math.sqrt(horizontal + rise * rise);
+    }
+    if (arc < length) lo = sag;
+    else hi = sag;
+  }
+  return (lo + hi) / 2;
+}
+
 function rein(root: Node, m: CastleMats, donkey: Donkey, body: Body) {
   const spans = Array.from({ length: 8 }, () => segment(root, m, LEAD, false));
   const grip = segment(root, m, LEAD, false), end = segment(root, m, LEAD, false);
   grip.part.name = 'drover grip';
-  spans[0].part.name = 'halter lead';
+  for (const { part } of spans) part.name = 'halter lead';
+  end.part.name = 'lead end';
   const knot = add(root, sphere(0.018, 8, 5), m.sack);
   knot.name = 'halter knot';
   const finish = add(root, sphere(0.015, 8, 5), m.sack);
@@ -57,17 +82,18 @@ function rein(root: Node, m: CastleMats, donkey: Donkey, body: Body) {
     const head = donkey.bone('head');
     root.worldToLocal(head.localToWorld(knot.position.copy(donkey.lead)));
     from.copy(knot.position);
-    const sag = clamp(0.23 - 0.2 * from.distanceTo(front), 0.035, 0.17);
+    const sag = leadSag(from, front, spans.length);
+    let slack = 1.24 - 0.116;
     spans.forEach((span, k) => {
       const u = (k + 1) / spans.length;
       to.copy(knot.position).lerp(front, u);
       to.y -= 4 * u * (1 - u) * sag;
+      slack -= from.distanceTo(to);
       span.join(from, to);
       from.copy(to);
     });
-    finish.position.copy(back);
-    finish.position.y -= 0.264;
-    finish.position.x += Math.sin(4.7 * t) * (0.03 - 0.025 * stop);
+    const swing = Math.sin(4.7 * t) * (0.1 - 0.085 * stop);
+    finish.position.set(Math.sin(swing), -Math.cos(swing), 0).multiplyScalar(slack).add(back);
     end.join(back, finish.position);
   };
 }
@@ -124,7 +150,9 @@ function keeper(root: Node, m: CastleMats, donkey: Donkey, body: Body) {
 /** One check when the donkey has drunk and another before setting out. */
 export function freightDriver(root: Node, m: CastleMats, donkey: Donkey, body: Body) {
   const lead = rein(root, m, donkey, body), check = keeper(root, m, donkey, body);
-  const left = V(), right = V(), eye = V();
+  const left = V(), right = V(), eye = V(), sole = V();
+  const boots = [body.j.ankleL, body.j.ankleR];
+  const ends = [-CASTLE_BOOT.heel, CASTLE_BOOT.toe];
   const velocity = { x: 0, z: 0 };
   const driver = body.root;
   driver.name = 'provisions drover';
@@ -147,6 +175,18 @@ export function freightDriver(root: Node, m: CastleMats, donkey: Donkey, body: B
     right.set(-0.264, 0.916 + Math.sin(t * 2.1) * 0.009, 0.019 + 0.045 * Math.sin(t * 4.6) * speed);
     body.pose(dt, t, { speed, goal: speed ? velocity : null, left, right, look, gripped: true,
       lean: 0.044 + busy * 0.094, turn: -0.078 * (1 - stop), glance: 0.085 * Math.sin(t * 0.7) });
+    // When the next foot lands downhill the eased leg can still be
+    // settling as his other heel rises. Let his weight follow it down.
+    if (speed > 0) {
+      let floor = Infinity;
+      for (const ankle of boots) {
+        for (const end of ends) {
+          ankle.localToWorld(sole.set(0, -CASTLE_BOOT.sole, end));
+          floor = Math.min(floor, sole.y - groundHeight(sole.x, sole.z));
+        }
+      }
+      body.j.body.position.y -= (Math.max(0, floor - 0.007) + Math.min(0, floor)) / driver.scale.y;
+    }
     lead(t, stop, reverse);
     check(phase);
   };

@@ -116,8 +116,15 @@ export function* freight(parent: Node, mats: CastleMats, obstacles?: Obstacle[])
     const axle = (left + right) / 2;
     const bank = Math.atan2(left - right, 2 * CART.track);
     const hoof = groundHeight(x, z);
-    donkey.root.position.set(x, hoof, z);
-    donkey.root.rotation.y = yaw + 0.25 * bend;
+    // Carry the trunk parallel to the ramp. On level ground the village
+    // walk already leaves enough knee bend. On a tight turn its outside
+    // pair has further to reach as the cart swings past the inside foot.
+    const way = yaw + 0.25 * bend;
+    const dx = Math.sin(way) * 0.4, dz = Math.cos(way) * 0.4;
+    const rise = groundHeight(x + dx, z + dz) - groundHeight(x - dx, z - dz);
+    const hock = 0.032 * smooth(clamp(Math.abs(bend), 0, 1));
+    donkey.root.position.set(x, hoof - hock, z);
+    donkey.root.rotation.set(-Math.atan2(rise, 0.8), way, 0, 'YXZ');
     if (fresh) donkey.placed();
     const sip = t - (t < 110 ? 52 : 157);
     const drink = smooth(clamp(Math.min(sip, 9 - sip) / 1.7, 0, 1));

@@ -3,7 +3,7 @@
 // and its leg's joints are solved to reach it, so it never skates (as the Stag of Ash's, stag.ts). A walk of four beats,
 // each hind hoof landing before the fore one on its side; stood, it shifts its weight, rests a hind leg, swishes its
 // tail, turns an ear to a sound and looks at who comes by.
-import { Bone, DoubleSide, Geometry, Material, Mesh, Node, Skeleton, SkinnedMesh, Vec2, Vec3 } from '../../engine/api/index.ts';
+import { Bone, DoubleSide, Geometry, Material, Mesh, Node, Quat, Skeleton, SkinnedMesh, Vec2, Vec3 } from '../../engine/api/index.ts';
 import * as solids from '../../engine/api/shapes/index.ts';
 import { createKit } from '../../core/materials';
 import { groundHeight } from '../../world/ground';
@@ -91,6 +91,7 @@ export class Donkey {
   private readonly w = new Vec3();
   private readonly v2 = new Vec3();
   private readonly v3 = new Vec3();
+  private readonly upright = new Quat();
 
   constructor(parts: DonkeyParts) {
     this.root.name = 'donkey';
@@ -209,6 +210,7 @@ export class Donkey {
     this.legs.forEach((leg, i) => {
       const turn = (((this.round - WALK.lands[i]) * dir) % 1 + 1) % 1, rest = this.restOf(leg, this.w);
       const swing = turn > WALK.down ? (turn - WALK.down) / (1 - WALK.down) : -1;
+      const wasLanding = leg.step >= 0.84;
       if (walking) {
         // (off the ground with its turn in the stride; the first steps from a stand begin as their turn comes)
         if (leg.step < 0 && swing >= 0 && swing < 0.7) { leg.step = swing; leg.timed = false; leg.from.copy(leg.now); }
@@ -227,9 +229,14 @@ export class Donkey {
       }
       // (it lands as far ahead of its rest as the ground will carry it back by the time it lifts)
       const reach = leg.timed ? (walking ? 0.12 * dir : 0) : (WALK.stride * WALK.down * 0.5 + (1 - leg.step) * WALK.stride * (1 - WALK.down)) * dir;
-      leg.at.copy(rest).addScaledVector(ahead, reach);
-      leg.at.y = groundHeight(leg.at.x, leg.at.z);
-      const s = leg.step, k = smooth(clamp((s - 0.06) / 0.88, 0, 1));
+      // Commit to the patch of ground below the hoof before it comes
+      // down. In a turn its rest swings round with the trunk, dragging
+      // the outside foot several centimetres after first contact.
+      if (!wasLanding) {
+        leg.at.copy(rest).addScaledVector(ahead, reach);
+        leg.at.y = groundHeight(leg.at.x, leg.at.z);
+      }
+      const s = leg.step, k = smooth(clamp((s - 0.06) / 0.83, 0, 1));
       const was = this.v3.copy(leg.now);
       leg.now.lerpVectors(leg.from, leg.at, k);
       // (up quick, folded under it, and let down slowly out before it)
@@ -238,8 +245,18 @@ export class Donkey {
       // (stopped mid-stride, where it lands comes back under it: it goes there no faster than a leg swings)
       const far = leg.now.distanceTo(was);
       if (far > 5.5 * dt && dt > 0) { leg.now.lerpVectors(was, leg.now, (5.5 * dt) / far); if (s >= 1) leg.step = 0.999; }
+      // A long outside stride can use up that speed allowance before
+      // the toe is over its mark. Keep it clear of the ground until then.
+      if (s > 0.72) {
+        const away = Math.hypot(leg.now.x - leg.at.x, leg.now.z - leg.at.z);
+        leg.now.y = Math.max(leg.now.y, groundHeight(leg.now.x, leg.now.z) + Math.min(0.012, away * 0.55));
+      }
       // (its toe trails as it leaves the ground, and comes up to land flat)
-      const pitch = leg.timed ? 0.5 * lift : (s < 0.3 ? WALK.heel + (1.12 - WALK.heel) * smooth(s / 0.3) : 1.12 * (1 - smooth((s - 0.3) / 0.42))) - 0.22 * Math.sin(Math.PI * clamp((s - 0.6) / 0.4, 0, 1));
+      // Past 72% the hoof is already level. Extrapolating the cubic
+      // through touchdown turned the toe back down by over a right angle.
+      const unroll = smooth(clamp((s - 0.3) / 0.42, 0, 1));
+      const pitch = leg.timed ? 0.5 * lift : (s < 0.3 ? WALK.heel + (1.12 - WALK.heel) * smooth(s / 0.3)
+        : 1.12 * (1 - unroll)) - 0.22 * Math.sin(Math.PI * clamp((s - 0.6) / 0.4, 0, 1));
       leg.pitch = damp(leg.pitch, pitch, 22, dt);
       if (leg.step >= 1) { leg.step = -1; leg.now.copy(leg.at); }
     });
@@ -251,11 +268,17 @@ export class Donkey {
     // (its fetlock over its hoof, tipped by the hoof's pitch, in its trunk's frame from its top joint)
     const sole = this.root.worldToLocal(this.v.copy(leg.now)), [fy, fz] = [links[3][0] - links[4][0], links[3][1] - links[4][1]];
     const rested = this.rests * (1 - this.walks) * (leg === this.legs[2] ? 1 : 0), pitch = leg.pitch + 0.42 * rested;
-    const c = Math.cos(pitch), s = Math.sin(pitch), toe = 0.05;
+    const c = Math.cos(pitch), s = Math.sin(pitch), toe = 0.0095 + 0.0515 * 1.12; // horn cup's ground ring
     // (tipped about its toe)
     const oz = fz - toe, y = sole.y + fy * c - oz * s, z = sole.z + toe + fy * s + oz * c;
     const at = body.worldToLocal(this.root.localToWorld(this.w.set(sole.x, y, z))).sub(top.position);
-    const across = Math.atan2(at.x - (leg.rest.x - STANDS[top.name.slice(7)].at[0]), -at.y), down = -Math.hypot(at.y, at.x * 0.5), far = Math.hypot(down, at.z);
+    // The fold is in the sagittal plane. Take out the hoof's own offset
+    // from the shoulder before tilting that entire plane out to either side.
+    // Using half the sideways distance left the outside foot above the road.
+    const offset = leg.rest.x - STANDS[top.name.slice(7)].at[0];
+    const down = -Math.sqrt(Math.max(0, at.y * at.y + at.x * at.x - offset * offset));
+    const across = Math.atan2(at.x, -at.y) - Math.atan2(offset, -down);
+    const far = Math.hypot(down, at.z);
     let lo = -0.12, hi = 1.5;
     const ends = (f: number): [number, number] => {
       let py = links[1][0], pz = links[1][1], turn = 0;
@@ -272,11 +295,14 @@ export class Donkey {
       if (Math.hypot(py, pz) > far) lo = mid; else hi = mid;
     }
     const f = (lo + hi) / 2, [py, pz] = ends(f), swing = Math.atan2(at.z, down) - Math.atan2(pz, py), by = Math.atan2(Math.sin(swing), Math.cos(swing));
-    top.rotation.set(by, 0, across);
+    top.rotation.set(by, 0, across, 'ZXY');
     low.rotation.x = f * fold[0];
     cannon.rotation.x = f * fold[1];
-    hoof.rotation.x = pitch - by - f * (fold[0] + fold[1]) - body.rotation.x;
-    hoof.rotation.z = -across - body.rotation.z;
+    // Cancel the complete parent rotation, including the trunk's roll.
+    // Separate Euler corrections twisted the foot sideways on a bend.
+    hoof.rotation.set(pitch, 0, 0);
+    hoof.quaternion.premultiply(this.upright.copy(body.quaternion).multiply(top.quaternion)
+      .multiply(low.quaternion).multiply(cannon.quaternion).invert());
   }
 
   /** Its neck and head: nodding with its stride, bent into its turn, on what it looks at, or down at the grass. */
