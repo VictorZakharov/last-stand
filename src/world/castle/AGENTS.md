@@ -316,6 +316,9 @@ match that level of detail here"). What each rule below was learned from is a pi
   `roofFlags.ts`, `roomSight.ts`, `roseGlass.ts`, `rugPainting.ts`, `stairFade.ts`, `storey.ts`: the keep's shell, its stair
   and upper floor, what goes for the camera, its lamps, its outside: read
   [`docs/agents/highwarden-keep.md`](../../../docs/agents/highwarden-keep.md) before changing one.
+  Group the inner walls a few pieces at a time while the keep builds during the walk. Both
+  floors in one turn took about 20 ms. Yield between stair panels and each hanging lantern.
+  Mark the lamps separately or their construction time gets charged to the archive furniture.
 - `keepRoom.ts` uploads scenery while seating folk. Read [building the keep](../../../docs/agents/castle-keep.md)
   before changing its build order, lighting or performance checks.
 - `keepRooms.ts`: a place takes ten lights, two of them casting (`arena.ts`' check), so the candles are lit pieces and one

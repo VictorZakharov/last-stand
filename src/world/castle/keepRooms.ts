@@ -212,7 +212,8 @@ export function* furnish(yard: Yard, shell: Shell): Generator<void, { lamps: Kee
   pieceIn('keep records');
   yield* muniments(yard);
   yield;
-  const lamps = new KeepLamps(yard, shell, lamp(yard, CANDLES, 0, 2.5, 8.3), CANDLES.intensity);
+  pieceIn('keep lamps');
+  const lamps = yield* KeepLamps.build(yard, shell, lamp(yard, CANDLES, 0, 2.5, 8.3), CANDLES.intensity);
   walkedPast(shell.ceiling);
   return { lamps, dough };
 }

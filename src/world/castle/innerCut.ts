@@ -87,16 +87,20 @@ function hides(box: Box3, eye: Spot, him: Spot): boolean {
 }
 
 /** What hangs between the rooms put under a node for each wall it's on: they were built on one for each floor. */
-function splitBetween(plan: FloorPlan, all: Node, up: boolean): Map<InnerWall, Node> {
+function* splitBetween(plan: FloorPlan, all: Node, up: boolean): Generator<void, Map<InnerWall, Node>> {
   const nodes = new Map(plan.walls.filter((wall) => wall.up === up && wall.node === 'between').map((wall) => {
     const node = new Node();
     node.name = plan.nameOf(wall);
     node.userData.mergeApart = true;
     return [wall, node] as const;
   }));
-  all.updateMatrixWorld(true);
+  // Each piece and its children need their original world matrices only until
+  // they change parent. Keep the order, but don't visit both storeys in a tick.
+  all.updateWorldMatrix(false, false);
   const middle = new Vec3();
+  let count = 0;
   for (const piece of [...all.children]) {
+    piece.updateMatrixWorld(true);
     const box = boundsOf(piece);
     if (box.isEmpty()) piece.getWorldPosition(middle);
     else box.getCenter(middle);
@@ -109,6 +113,7 @@ function splitBetween(plan: FloorPlan, all: Node, up: boolean): Map<InnerWall, N
     }
     if (!nearest) throw new Error(`the keep: ${piece.name || 'a piece'} hangs on no wall between its rooms`);
     nearest.add(piece);
+    if (++count % 12 === 0) yield;
   }
   delete all.userData.mergeApart;
   for (const node of nodes.values()) all.add(node);
@@ -124,8 +129,19 @@ export class InnerCut<Id extends string> {
   private readonly last = new Vec3(Infinity, 0, 0);
 
   /** `nodes`: what's over the inner walls' lowest courses, and over those of the upper floor where there's one */
-  constructor(plan: FloorPlan<Id>, nodes: readonly InnerNodes[], tall: readonly Gathered<Id>[], corners: readonly CornerNode[]) {
-    const between = new Map(nodes.flatMap((floor, nth) => [...splitBetween(plan, floor.between, nth > 0)]));
+  static *build<Id extends string>(plan: FloorPlan<Id>, nodes: readonly InnerNodes[],
+    tall: readonly Gathered<Id>[], corners: readonly CornerNode[]): Generator<void, InnerCut<Id>> {
+    const between = new Map<InnerWall, Node>();
+    for (const [nth, floor] of nodes.entries()) {
+      const pieces = yield* splitBetween(plan, floor.between, nth > 0);
+      for (const [wall, node] of pieces) between.set(wall, node);
+      yield;
+    }
+    return new InnerCut(plan, nodes, tall, corners, between);
+  }
+
+  private constructor(plan: FloorPlan<Id>, nodes: readonly InnerNodes[], tall: readonly Gathered<Id>[],
+    corners: readonly CornerNode[], between: ReadonlyMap<InnerWall, Node>) {
     this.cuts = plan.walls.map((wall) => {
       const node = wall.node === 'between' ? between.get(wall)! : nodes[wall.up ? 1 : 0][wall.node];
       return { wall, name: plan.nameOf(wall), rooms: plan.roomsBy(wall), node, fade: fading([node]), share: 1, goes: false };

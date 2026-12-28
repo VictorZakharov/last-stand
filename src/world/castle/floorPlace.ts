@@ -136,7 +136,7 @@ export function* buildFloor<Id extends string>(group: Node, build: FloorBuild<Id
   wall.seal();
   yield;
   const company = new Company({ group, mats, obstacles, storey: group });
-  const walls = new InnerCut(plan, [shell.inner], tall, shell.corners);
+  const walls = yield* InnerCut.build(plan, [shell.inner], tall, shell.corners);
   const shown: Record<Side, boolean> = { north: true, south: true, west: true, east: true };
   let roofed = true;
   cullRooms(plan, group, gathered, () => roofed, () => walls.opened());

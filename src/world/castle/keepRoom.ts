@@ -183,7 +183,7 @@ export function* buildKeep(group: Node): Generator<void | PromiseLike<unknown>, 
 
   const shown: Record<Side, boolean> = { north: true, south: true, west: true, east: true };
   const reveal = fading([shell.storey, ...Object.values(shell.inner), ...Object.values(shell.above)]);
-  const walls = new InnerCut(KEEP_PLAN, [shell.inner, shell.above], tall, shell.corners);
+  const walls = yield* InnerCut.build(KEEP_PLAN, [shell.inner, shell.above], tall, shell.corners);
   yield;
   let roofed = true;
   let storeyed = true;
