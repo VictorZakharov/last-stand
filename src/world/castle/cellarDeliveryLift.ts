@@ -141,10 +141,10 @@ export function* kitchenLift(parent: Node, mats: CastleMats, obstacles: Obstacle
 export function* kitchenDelivery(parent: Node, mats: CastleMats, obstacles: Obstacle[]):
   Seating<(dt: number, t: number) => void> {
   const lift = yield* kitchenLift(parent, mats, obstacles);
-  const update = (dt: number, t: number) => {
-    const round = supplyRound(hourNow());
+  const update = (dt: number, t: number, visiting = true) => {
+    const round = supplyRound(hourNow(), visiting ? 'indoors' : undefined);
     lift.step(dt, round.open ? round.time : -1, round.index, closedFor(round), t);
   };
-  update(0, 0);
+  update(0, 0, false);
   return update;
 }

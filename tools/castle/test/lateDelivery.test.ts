@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BayQueue, closedFor, supplyRound } from '../../../src/world/castle/bayQueue.ts';
+import { BayQueue, closedFor, returningToYard, supplyRound } from '../../../src/world/castle/bayQueue.ts';
 import {
   COOK, dayBook, FIRST, GOODS, pantryAt, pickupAt, RECEIPT, ROUND, roundAt, RUNS, TRANSFER,
 } from '../../../src/world/castle/dayBook.ts';
+import { WaterCrossing } from '../../../src/world/castle/freightCrossing.ts';
 import { mealAt } from '../../../src/world/castle/kitchenIssue.ts';
 import { closingAt, startOf, unloading } from '../../../src/world/castle/unload.ts';
 
@@ -46,6 +47,19 @@ test('a skipped frame cannot push the chest or descending bar through a waiting 
     near(line.sample(60, false), 60);
     near(line.sample(80, true), 80);
   }
+});
+
+test('spending dawn in the stores rejoins the day already in progress, unlike a suspended yard', () => {
+  const at = (t: number) => hour(0, t);
+  supplyRound(at(-300), false);
+  supplyRound(at(75));
+  assert.equal(returningToYard(), false);
+  const cellar = supplyRound(at(76), 'indoors');
+  assert.equal(returningToYard(), true);
+  near(supplyRound(at(77)).time, cellar.time + 1);
+  assert.equal(returningToYard(), true);
+  near(supplyRound(at(77), false).time, cellar.time + 1);
+  assert.equal(returningToYard(), false);
 });
 
 test('a visitor who stays after the bar shuts still holds the next load on a long frame', () => {
@@ -117,6 +131,59 @@ test('a late kitchen lift crosses the half hour, then the next team starts at th
   assert.ok(next.time >= 0 && next.time <= 3);
   near(supplyRound(at(COOK + 4)).time, next.time + 1);
   assert.deepEqual(supplyRound(11), roundAt(11));
+});
+
+test('returning to a paused carrier cannot undo a cooked meal, even across the next bell', () => {
+  for (const late of [false, true]) {
+    const water = new WaterCrossing();
+    const at = late ? obstruct(8, 1337) : (t: number) => hour(0, t);
+    const index = late ? 8 : 0;
+    if (!late) {
+      supplyRound(FIRST);
+      supplyRound(at(280), false, water.brake);
+    }
+    water.observe(-20, -10, true);
+    const served = at(COOK + 1);
+    assert.equal(roundAt(served).index, index + Number(late));
+    // Keep room ticks the lift before the cook reads its ledger.
+    assert.deepEqual(supplyRound(served, 'indoors'), { index, time: COOK + 1, open: true });
+    assert.equal(mealAt(served).index, index);
+    const home = at(COOK + 1.25);
+    const yard = supplyRound(home, false, water.brake);
+    assert.equal(mealAt(home).index, index);
+    assert.deepEqual(yard, { index, time: COOK + 1.25, open: true });
+    if (late) assert.deepEqual(supplyRound(at(COOK + 3), false), { index: 9, time: 1, open: true });
+  }
+});
+
+test('indoor receipts survive another absence while yard forecasts still respect a live crossing', () => {
+  const water = new WaterCrossing();
+  const at = (t: number) => hour(2, t);
+  supplyRound(FIRST);
+  supplyRound(at(25), false, water.brake);
+  water.observe(-20, -10, true);
+  // Looking ahead from the pump must not release the cart.
+  near(supplyRound(at(31)).time, 31);
+  near(supplyRound(at(31), false, water.brake).time, 25);
+  const arrival = RECEIPT.barrel.store + TRANSFER.rack;
+  const cellar = supplyRound(at(arrival + 6), 'indoors');
+  near(cellar.time, arrival);
+  const yard = supplyRound(at(385), false, water.brake);
+  near(yard.time, 379);
+  assert.deepEqual(dayBook(yard.index, yard.time).barrel, dayBook(cellar.index, cellar.time).barrel);
+});
+
+test('an indoor visit clears stale gate occupancy, then the new visitor holds the next load', () => {
+  const at = (t: number) => hour(2, t);
+  supplyRound(FIRST);
+  supplyRound(at(70), true);
+  near(supplyRound(at(76), true).time, stop);
+  const delay = 76 - stop;
+  near(supplyRound(at(80), 'indoors').time, 80 - delay);
+  const next = startOf('sack') + 18.4;
+  near(supplyRound(at(next - 5), true).time, next - 5 - delay);
+  near(supplyRound(at(next + 5), true).time, next);
+  near(supplyRound(at(next + 5.25), false).time, next + 0.25);
 });
 
 test('a persistent obstruction cannot erase intervening consignments', () => {

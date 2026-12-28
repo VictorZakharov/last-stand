@@ -72,3 +72,28 @@ test('a long frame cannot take the train straight through a stalled carrier', ()
     assert.ok(step(stop + 15.1) > first);
   }
 });
+
+test('rejoining the ward never places the team on a parked yoke or undoes an indoor visit', () => {
+  for (const [stop, clear] of [[26, 42], [344, 374]]) {
+    let conflict = false;
+    for (let t = stop; t <= clear; t += 0.25) {
+      const queue = new BayQueue(), lane = new WaterCrossing();
+      const yard = (time: number) => queue.sample(time, false, false, lane.brake);
+      yard(stop - 3);
+      lane.observe(-22.3, -14.6, true);
+      const indoor = queue.sample(t - 0.05, 'indoors');
+      const returned = yard(t);
+      if (gap(t) < 0) conflict = true;
+      assert.ok(gap(returned) > 0.04, 'returned to an occupied crossing at ' + t);
+      assert.equal(returned, t < clear ? stop : t);
+      assert.ok(queue.projected(t) >= indoor);
+      if (t === clear) continue;
+      assert.equal(yard(t + 0.2), stop);
+      lane.observe(-24.1, -9.4, false);
+      const departing = yard(t + 0.3);
+      assert.ok(departing > stop && departing < stop + 0.02);
+      assert.ok(queue.sample(t + 0.4, 'indoors') >= indoor, 'reversed the indoor shift');
+    }
+    assert.ok(conflict, 'must exercise a real overlap on each trip');
+  }
+});

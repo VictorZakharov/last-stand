@@ -5,7 +5,7 @@ import { COURT } from '../../data/castlePlan';
 import { Quat, Vec3 } from '../../engine/api/index.ts';
 import { hourNow } from '../../game/clock';
 import { G } from '../../state';
-import { closedFor, supplyRound } from './bayQueue';
+import { closedFor, returningToYard, supplyRound } from './bayQueue';
 import { barStops, bayWatch, EAST_POST, WEST_POST } from './bayWatch';
 import type { Built, Seating } from './company';
 import { GOODS, type Goods } from './dayBook';
@@ -106,6 +106,7 @@ export function* receivingDay(built: Built, door?: DoorWatch): Seating<Receiving
     clock = hour;
     const { x, z } = G.player.pos;
     const blocked = Math.abs(x - BAY.x) < 1.54 && Math.abs(z - BAY.bar + 0.36) < 1.16;
+    if (shift && !shift.ready && returningToYard()) shift.rejoin();
     const round = supplyRound(hour, blocked, shift && !shift.ready ? 'awaitCrew' : waterBrake);
     const marks = shift?.update(dt, hour, closedFor(round));
     step(dt, round.index, round.open && !marks ? round.time : -1, G.time, marks, shift?.moving);

@@ -135,6 +135,12 @@ export class YardShift {
   get ready() { return !this.walkers || (this.day && this.settled); }
   get moving() { return !this.settled; }
 
+  /** A sleeping crew can spend the whole morning off screen. Rejoin them
+   * at their posts on entry, without interrupting anyone using the door. */
+  rejoin() {
+    if (this.settled && !this.day) this.walkers = undefined;
+  }
+
   update(dt: number, hour: number, closed: number) {
     const day = closed < 0 || (hour >= 5 + 56 / 60 && hour < 6);
     if (!this.walkers) {

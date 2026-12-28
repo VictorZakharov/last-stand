@@ -2,12 +2,13 @@
 // approach and the entire turning circle on the return. Give the first
 // walker through the whole crossing, including the pause at the corner.
 const stops = [26, 344] as const;
+const clears = [42, 374] as const;
 
 /** Reserve enough time for an uninterrupted round before each stop line.
  * A full yoke turns on the apron before coming clear of the cart. */
 export function reserved(time: number, well: boolean): boolean {
   const lead = well ? 19 : 22;
-  return time >= stops[0] - lead && time < 42 || time >= stops[1] - lead && time < 374;
+  return time >= stops[0] - lead && time < clears[0] || time >= stops[1] - lead && time < clears[1];
 }
 
 /** The carrier can be held up by a visitor long after leaving the well.
@@ -22,7 +23,7 @@ export class WaterCrossing {
     this.occupied = crossing && x < -19.6 && z < -7.5 && z > -22.5;
   }
 
-  readonly brake = (shown: number, dt: number): number => {
+  private slow = (shown: number, dt: number): number => {
     if (shown < this.last || shown > this.last + 1) this.pace = 1;
     this.last = shown;
     const stop = shown <= stops[0] ? stops[0] : stops[1];
@@ -35,4 +36,19 @@ export class WaterCrossing {
     } else this.pace = Math.min(1, this.pace + dt);
     return this.pace;
   };
+
+  // A room switch freezes the worker on the road, even while indoor
+  // deliveries advance. Only these two empty stretches of the schedule
+  // require a stop. Never delay a receipt or meal that already happened.
+  readonly brake = Object.assign(this.slow, {
+    rejoin: (time: number) => {
+      this.pace = 1;
+      if (this.occupied) for (let i = 0; i < stops.length; i++) {
+        if (time < stops[i] || time >= clears[i]) continue;
+        this.pace = 0;
+        return this.last = stops[i];
+      }
+      return time;
+    },
+  });
 }

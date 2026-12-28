@@ -84,10 +84,10 @@ export function* larderRun(parent: Node, mats: CastleMats, obstacles: Obstacle[]
 export function* cellarDelivery(parent: Node, mats: CastleMats, obstacles: Obstacle[]):
   Seating<(dt: number, t: number) => void> {
   const room = yield* larderRun(parent, mats, obstacles);
-  const update = (dt: number, t: number) => {
-    const round = supplyRound(hourNow());
+  const update = (dt: number, t: number, visiting = true) => {
+    const round = supplyRound(hourNow(), visiting ? 'indoors' : undefined);
     room.step(dt, round.index, round.time, closedFor(round), t);
   };
-  update(0, 0);
+  update(0, 0, false);
   return update;
 }

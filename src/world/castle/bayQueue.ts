@@ -4,12 +4,18 @@
 import { clockSeconds, COOK, GOODS, manifest, ROUND, roundAt, RUNS } from './dayBook.ts';
 import { closingAt, startOf, loadAt } from './unload.ts';
 
-type Brake = 'awaitCrew' | ((shown: number, dt: number) => number);
+type Brake = 'awaitCrew' | {
+  (shown: number, dt: number): number;
+  rejoin?(time: number): number;
+};
+type Visit = boolean | 'indoors';
 
 export class BayQueue {
   private last = -1;
   private shown = -1;
   private occupied = false;
+  private indoors = false;
+  private seen = 0;
 
   /** Unrecovered time to add to the last kitchen handover. */
   get delay(): number {
@@ -20,26 +26,43 @@ export class BayQueue {
     return this.occupied;
   }
 
-  /** Other rooms can read a delayed round without stepping the crew. */
-  projected(now: number): number {
-    if (this.shown < 0 || now < this.last) return now;
-    const result = this.shown + (now - this.last);
-    return result > COOK + 60 ? now : result;
+  get inside(): boolean {
+    return this.indoors;
   }
 
-  sample(now: number, blocked: boolean, rejected = false, brake?: Brake): number {
+  /** Other rooms can read a delayed round without stepping the crew. */
+  projected(now: number, indoor = true): number {
+    if (this.shown < 0 || now < this.last) return now;
+    const result = this.shown + (now - this.last);
+    if (result > COOK + 60) return now;
+    return indoor ? Math.max(this.seen, result) : result;
+  }
+
+  sample(now: number, visit: Visit, rejected = false, brake?: Brake): number {
     const elapsed = now - this.last;
-    const projected = this.projected(now);
+    const projected = this.projected(now, visit === 'indoors' || this.indoors);
+    const blocked = visit === true;
     const held = this.occupied && blocked;
     this.occupied = blocked;
     this.last = now;
+    // Only the room on screen advances its actors. Never apply a parked
+    // carrier's brake to the whole interval already seen from the stores.
+    // A parked yoke may still require putting the cart at the stop line
+    // on re-entry. Keep the indoor crew at least as far along as last seen.
+    const returning = this.indoors;
+    this.indoors = visit === 'indoors';
+    if (elapsed < 0) this.seen = 0;
+    if (this.indoors) return this.shown = this.seen = projected;
     // The yard was already occupied overnight. A tab can wake up well
     // past dawn with the crew still indoors. Charge the wait to this
     // consignment, including the first sample, before seeking on arrival.
-    if (brake === 'awaitCrew') return this.shown = elapsed < 0 ? 0 : Math.max(0, this.shown);
-    // Seek on arrival. If the person never left, a long frame must still
-    // stop at the first occupied crossing, even halfway through lowering.
-    if (this.shown < 0 || elapsed < 0) return this.shown = projected;
+    if (brake === 'awaitCrew') {
+      if (returning) return this.shown = projected;
+      return this.shown = elapsed < 0 ? 0 : Math.max(0, this.shown);
+    }
+    if (returning || this.shown < 0 || elapsed < 0) return this.shown = brake?.rejoin?.(projected) ?? projected;
+    // If the person never left, a long frame must still stop at the
+    // first occupied crossing, even halfway through lowering.
     const rate = brake && elapsed > 0 ? brake(this.shown, elapsed) : 1;
     if (elapsed > 0.75) {
       if (rate < 1) return this.shown;
@@ -87,15 +110,21 @@ let previous = -1;
 const BELL = RUNS * ROUND;
 let lastClear = BELL;
 
+/** True on returning to a day of work already in progress in another room. */
+export function returningToYard(): boolean {
+  return active?.queue.inside ?? false;
+}
+
 /** Seconds since the final handover or the evening bell, whichever was later.
  * The crew stays at work until then, even if the queue crosses midnight. */
 export function closedFor(round: ReturnType<typeof supplyRound>): number {
   return round.open ? -1 : Math.max(0, clockSeconds(round.index * ROUND + round.time - lastClear));
 }
 
-/** Only the yard samples occupancy. Other rooms project the same delivery
- * forward, even if the half hour (or the closing bell) passed at the gate. */
-export function supplyRound(hour: number, blocked?: boolean, brake?: Brake) {
+/** The yard reports gate occupancy. The kitchen and cellar commit each
+ * visible handover. Omit the visit for a forecast, such as waterWait or
+ * preparing an unopened room, which must leave live brakes alone. */
+export function supplyRound(hour: number, visit?: Visit, brake?: Brake) {
   const at = roundAt(hour);
   const now = at.index * ROUND + at.time;
   // A backward seek or the start of another supply day.
@@ -104,16 +133,16 @@ export function supplyRound(hour: number, blocked?: boolean, brake?: Brake) {
     lastClear = BELL;
   }
   previous = now;
-  if (!active && (!at.open || blocked === undefined)) return at;
+  if (!active && (!at.open || visit === undefined)) return at;
   let index = active?.index ?? at.index;
   let start = active?.start ?? index * ROUND;
   let queue = active?.queue;
-  const held = blocked && queue?.waiting;
+  const held = visit === true && queue?.waiting;
   while (index < RUNS) {
     const elapsed = clockSeconds(now - start);
     const clear = clockSeconds(start + (queue?.delay ?? 0) + CLEAR);
     let time = elapsed;
-    if (blocked === undefined) time = queue?.projected(elapsed) ?? elapsed;
+    if (visit === undefined) time = queue?.projected(elapsed) ?? elapsed;
     else {
       if (!queue) {
         queue = new BayQueue();
@@ -121,11 +150,11 @@ export function supplyRound(hour: number, blocked?: boolean, brake?: Brake) {
         // seeks directly to the current part of the run.
         if (held) queue.sample(0, true);
       }
-      time = queue.sample(elapsed, blocked, manifest(index, 'basket').rejected, brake);
+      time = queue.sample(elapsed, visit, manifest(index, 'basket').rejected, brake);
     }
     time = clockSeconds(time);
     if (index === at.index || time < CLEAR) {
-      if (queue && blocked !== undefined && active?.queue !== queue) active = { index, start, queue };
+      if (queue && visit !== undefined && active?.queue !== queue) active = { index, start, queue };
       return { index, time, open: true };
     }
     index++;
@@ -133,6 +162,6 @@ export function supplyRound(hour: number, blocked?: boolean, brake?: Brake) {
     queue = undefined;
   }
   lastClear = start;
-  if (blocked !== undefined) active = undefined;
+  if (visit !== undefined) active = undefined;
   return at;
 }
