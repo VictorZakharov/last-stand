@@ -25,6 +25,7 @@ import { folkSteps, type Body, type Doing } from './folk';
 import { waterLane, waterWait } from './freightTraffic';
 import { GalleryService } from './galleryService';
 import { GalleryTreads } from './galleryTreads';
+import { onGallery } from './stairFade';
 import { FOOT, LANDING as HALF_LANDING } from './sweepLine';
 import { ARCHERS_POST, postOf } from './outfit';
 import { brushReach, inspectBrush, padReach, toolReach, usingBrush } from './groom';
@@ -534,7 +535,7 @@ class Walker {
       if (great) this.level = great.height(at.x, at.z);
       // The stair stays visible when the gallery is cut away. Only bodies
       // actually on the upper deck belong to its visibility group.
-      const parent = this.level === this.up ? this.built.storey! : this.built.group;
+      const parent = onGallery(this.level, great && at.z) ? this.built.storey! : this.built.group;
       if (body.root.parent !== parent) parent.add(body.root);
       if (speaks) {
         if (this.level === this.up && !great && this.shift === 'work') FOLK_THERE.add(this.id as CastleSpeaker);
