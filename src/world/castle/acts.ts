@@ -339,7 +339,7 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
     fittings(hammerGrip);
     const tongs = gripped(j.handL, hands.L, 0.014, 1.0);
     tongs.name = 'smith tongs';
-    const work = tongsOf(tongs, mats);
+    const shaft = tongsOf(tongs, mats);
     const elbow = new Vec3();
     const strike = guide(body, hands.R, hammerGrip, 0.015, elbow, 0.27), pinch = guide(body, hands.L, tongs, 0.014);
     // Roll the head about the handle by its bearing at impact. At the bottom
@@ -353,8 +353,7 @@ export function equip(id: CastleSpeaker | Livery, body: Body, mats: CastleMats, 
       elbow.set(-0.28 - 0.47 * swing + 0.68 * lift, 0.25 + 0.5 * swing - 1.66 * lift, -0.8 + 0.25 * swing);
       strike(-0.25 + 0.6 * swing - 0.86 * lift, -0.732 * (1 - swing) + lift, 1 - 0.9 * lift);
       hammerGrip.quaternion.multiply(flat);
-      pinch(-0.45, -0.67, 0.59);
-      work.settle();
+      pinch(shaft.x, shaft.y, shaft.z);
     };
   } else if (id === 'chronicler' || id === 'castellan') {
     const quill = gripped(j.handR, hands.R, 0.004, 0.55);

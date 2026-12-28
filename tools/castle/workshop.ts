@@ -3,7 +3,7 @@
 import { ANVIL_AT, CASTLE_FOLK, CASTLE_HANDS, INNER_WATCH, PLACES } from '../../src/data/castle';
 import { ARCHES, ARCH_WORK, BEDS, GARDEN, GARDEN_FOLK } from '../../src/data/castleGarden';
 import { COURT, FRONT, FRONT_FOOT, groundAt, within } from '../../src/data/castlePlan';
-import { Node, Vec3, World } from '../../src/engine/api/index.ts';
+import { type Mesh, Node, Vec3, World } from '../../src/engine/api/index.ts';
 import { fistAxisLocal, preloadHands } from '../../src/entities/models/hands';
 import { particles } from '../../src/fx/particles';
 import { holdHour } from '../../src/game/clock';
@@ -13,6 +13,7 @@ import type { Body } from '../../src/world/castle/folk';
 import { EDGING } from '../../src/world/castle/gardenTerrace';
 import { castleMats } from '../../src/world/castle/mats';
 import { FORGE } from '../../src/world/castle/smithy';
+import { castleTalk } from '../../src/world/castle/talking';
 import { wardRelief } from '../../src/world/castle/wardFloors';
 import { setRelief } from '../../src/world/ground';
 import { drill } from './drill';
@@ -24,6 +25,8 @@ const workers = ['carrier', 'cook', 'gardener', 'gateSergeant', 'smith'];
 function forge(node: Node) {
   const hammer = node.getObjectByName('hammer head')!, tongs = node.getObjectByName('smith tongs')!;
   const shoe = node.getObjectByName('hot shoe')!;
+  const jaws = tongs.children.filter(child => child.name === 'smith jaw') as Mesh[];
+  if (jaws.length !== 2) throw Error('Missing tong jaw');
   const { hands } = node.userData.motionRig as Body;
   const at = new Vec3(), centre = new Vec3(), last = new Vec3(), tip = new Vec3();
   let hidden = 0, loose = 0, gap = 0, jump = 0, when = '', rising = false, impacts = 0;
@@ -31,7 +34,7 @@ function forge(node: Node) {
   let down = 1, off = 0, near = Infinity, far = -Infinity, worst = '';
   const face = new Vec3(), toe = new Vec3();
   const fire = within(within(PLACES.smithy, FORGE.left, FORGE.out, FORGE.turn), 0.2, 0);
-  let heated = 0, coal = Infinity;
+  let heated = 0, coal = Infinity, bite = 0;
   return {
     sample() {
       if (!hammer.parent!.visible || !tongs.visible || !shoe.visible) hidden++;
@@ -42,6 +45,17 @@ function forge(node: Node) {
       tongs.localToWorld(tip.set(0, 0.43, 0));
       shoe.getWorldPosition(centre);
       gap = Math.max(gap, tip.distanceTo(centre));
+      // Follow both actual tube ends, not just the parent of the horseshoe.
+      // One jaw used to float free of its rein, even with zero error at the grip.
+      for (const [index, jaw] of jaws.entries()) {
+        const points = jaw.geometry.attributes.position;
+        const end = points.count - 7;
+        tip.set(points.getX(end), points.getY(end), points.getZ(end));
+        tip.add(at.set(points.getX(end + 3), points.getY(end + 3), points.getZ(end + 3)));
+        shoe.worldToLocal(jaw.localToWorld(tip.multiplyScalar(0.5)));
+        bite = Math.max(bite, tip.distanceTo(at.set(0.008, index ? -0.0126 : 0.0126, 0.017)));
+        if (!jaw.visible) hidden++;
+      }
       const step = last.lengthSq() ? last.distanceTo(centre) : 0;
       if (step > jump) {
         jump = step;
@@ -95,7 +109,8 @@ function forge(node: Node) {
         low.toFixed(3)}–${high.toFixed(3)}`);
       measured.push(`Forge face down ${down.toFixed(3)}, iron gap ${near.toFixed(4)} to ${far.toFixed(
         4)}, toe offset ${off.toFixed(3)} ${worst}`);
-      measured.push(`Forge heated ${heated} frames, height ${coal.toFixed(3)}`);
+      measured.push(`Forge heated ${heated} frames, height ${coal.toFixed(3)}, heel offset ${bite.toFixed(4)}`);
+      if (!(bite < 0.002)) faults.push('Open tong jaw at the heel');
       if (heated < 36 || coal < 1) faults.push('Missed the coals or struck the hearth');
       if (hidden || loose > 0.002 || gap > 0.006 || jump > 0.1) faults.push('Hidden or loose forge tools');
       if (skipped || impacts < 48 || miss > 0.12 || low < 0.847 || high > 0.855 || down < 0.996 || off > 0.026
@@ -240,6 +255,74 @@ function campPot(cook: Node, ladle: Node) {
   };
 }
 
+/** Interrupt every named garden and forge job, including the held cut and lifted hammer.
+ * Keep sampling the regular grip, contact and motion checks throughout the stop and restart. */
+function visitors(actors: { id: string; node: Node }[], hz: number) {
+  const work = actors.filter(({ id }) => id === 'smith' || id === 'gardener').map(({ id, node }) => {
+    const ends: Node[] = [];
+    node.traverse(part => {
+      if (['hammer head', 'hot shoe', 'shears cutting edge'].includes(part.name)) ends.push(part);
+    });
+    if (ends.length !== 2) throw Error('Missing working ends of tools for ' + id);
+    return { id, node, ends, tasks: new Set<string>() };
+  });
+  const start = [new Vec3(), new Vec3()], held = [new Vec3(), new Vec3()], point = new Vec3();
+  const eye = new Vec3();
+  let actor: typeof work[number] | undefined;
+  let task = '', phase = 0, tick = 0, faults = 0, shift = 0, worst = '', follow = 0;
+  function tip(part: Node, at: Vec3) {
+    return part.localToWorld(at.set(0, 0, part.name === 'shears cutting edge' ? 0.265 : 0));
+  }
+  return {
+    update(company: Company) {
+      if (!actor) {
+        actor = work.find(({ node: { userData }, tasks }) =>
+          userData.task && userData.phase >= 0.43 && userData.phase < 0.92 && !tasks.has(userData.task));
+        if (!actor) return company.update(1 / hz, G.time);
+        ({ task, phase } = actor.node.userData);
+        actor.tasks.add(task);
+        actor.node.localToWorld(eye.set(1.5, 1.65, 1.1));
+        actor.ends.forEach((part, index) => tip(part, start[index]));
+        tick = 0;
+      }
+      const previous = castleTalk.with, camera = G.talkEye;
+      try {
+        castleTalk.with = actor.id;
+        G.talkEye = eye;
+        company.update(1 / hz, G.time);
+      } finally {
+        castleTalk.with = previous;
+        G.talkEye = camera;
+      }
+      if (actor.node.userData.task !== task || actor.node.userData.phase !== phase) faults++;
+      tick++;
+      actor.ends.forEach((part, index) => {
+        // Separate settling on the first few frames from sustained drift.
+        tip(part, point);
+        follow = Math.max(follow, point.distanceTo(start[index]));
+        if (tick <= Math.ceil(0.1 * hz)) {
+          held[index].copy(point);
+          return;
+        }
+        const distance = point.distanceTo(held[index]);
+        if (distance <= shift) return;
+        shift = distance;
+        worst = task + ' ' + part.name;
+      });
+      if (tick >= Math.round(0.6 * hz)) actor = undefined;
+    },
+    report(measured: string[], errors: string[]) {
+      if (!work.length) return;
+      const names = work.map(person => person.id + ' ' + person.tasks.size).join(', ');
+      measured.push(`Talks ${names}, lost poses ${faults}, follow-through ${follow.toFixed(4)}, drift ${shift.toFixed(
+        4)} m ${worst}`);
+      // Allow a centimetre of idle sway at the hands to reach two at the blade tips.
+      if (faults || follow > 0.04 || shift > 0.02 || work.some(person => person.tasks.size !== 10))
+        errors.push('Visitor interrupted grip or missed a task');
+    },
+  };
+}
+
 /** Run selected workers at the requested frame rate without scenery. */
 export async function workshop(names: string[]) {
   const hz = Number(names[0]?.match(/^(24|30|60)hz$/)?.[1]) || 30;
@@ -293,9 +376,10 @@ export async function workshop(names: string[]) {
   });
   let leftHigh = 0, rightHigh = 0;
   const wrist = new Vec3();
+  const talks = visitors(actors, hz);
   for (let frame = 1; frame <= (actors.length ? 150 : 110) * hz; frame++) {
     G.time = frame / hz;
-    company.update(1 / hz, G.time);
+    talks.update(company);
     cutting?.sample();
     striking?.sample();
     pot?.sample();
@@ -351,6 +435,7 @@ export async function workshop(names: string[]) {
       actor.movement.sample(G.time);
     }
   }
+  talks.report(measured, faults);
   cutting?.report(measured, faults);
   striking?.report(measured, faults);
   pot?.report(measured, faults);

@@ -28,32 +28,26 @@ function shoe(mats: CastleMats): Node {
   return node;
 }
 
-/** The shoe stays in the jaws. The arm sets it down on the anvil. */
-export function tongsOf(grip: Node, mats: CastleMats): { settle(): void } {
-  for (const side of [-1, 1]) {
-    fine(bent(grip, [V(side * 0.016, -0.085, 0), V(side * 0.0115, 0.04, 0), V(side * 0.013, 0.16, 0), V(side * 0.004, TONGS.rivet, side * 0.004),
-      V(-side * 0.021, TONGS.rivet + 0.05, 0), V(-side * 0.01, TONGS.jaws - 0.03, 0)], 0.0062, mats.iron, 18, 6));
-  }
-  fine(add(grip, shapes.cylinder(0.011, 0.011, 0.02, 8).rotateX(Math.PI / 2), mats.steel, 0, TONGS.rivet, 0));
+/** Each rein continues through the rivet to the iron. Return the bearing that
+ * keeps the shoe level. The whole assembly travels with the left hand. */
+export function tongsOf(grip: Node, mats: CastleMats): Vec3 {
+  const up = V(0, 1, 0), shaft = V(-0.45, -0.67, 0.59).normalize();
   const held = shoe(mats);
   held.position.y = TONGS.jaws;
-  // (the bits, one over the shoe's iron and one under it, whichever way her wrist has rolled the reins)
+  held.quaternion.setFromUnitVectors(up, shaft).invert()
+    .multiply(new Quat().setFromAxisAngle(up, Math.atan2(shaft.x, shaft.z)));
+  const heel = (x: number, y: number, z: number) => V(x, y, z).applyQuaternion(held.quaternion).add(held.position);
   for (const side of [-1, 1]) {
-    const bite = side * (SHOE.thick * 0.66 + 0.004);
-    // (from where the reins end, steep over it, down flat along the iron)
-    const back = side > 0 ? [V(-0.009, 0.032, -0.012), V(-0.004, 0.019, -0.006)] : [V(0.009, 0.024, -0.022), V(0.004, 0.002, -0.019)];
-    fine(bent(held, [...back, V(0, bite, side > 0 ? 0.003 : -0.002), V(0.0095, bite, 0.017)], 0.0068, mats.iron, 12, 6));
+    const bite = -side * (SHOE.thick * 0.66 + 0.004);
+    // Curve the lower jaw round the end of the shoe before closing on its underside.
+    const back = side < 0 ? heel(0.011, 0.035, -0.019) : heel(-0.009, 0.003, -0.024);
+    bent(grip, [
+      V(side * 0.016, -0.085, 0), V(side * 0.0115, 0.04, 0), V(side * 0.013, 0.16, 0),
+      V(side * 0.004, TONGS.rivet, side * 0.004), V(-side * 0.021, TONGS.rivet + 0.05, 0),
+      back, heel(0, bite, -0.006), heel(0.008, bite, 0.017),
+    ], 0.0062, mats.iron, 36, 6).name = 'smith jaw';
   }
+  fine(add(grip, shapes.cylinder(0.011, 0.011, 0.02, 8).rotateX(Math.PI / 2), mats.steel, 0, TONGS.rivet, 0));
   grip.add(held);
-  const tip = new Vec3(), back = new Vec3(), level = new Quat(), about = new Quat(), up = V(0, 1, 0);
-  return {
-    settle() {
-      grip.updateWorldMatrix(true, false);
-      grip.localToWorld(tip.set(0, TONGS.jaws, 0));
-      grip.localToWorld(back.set(0, 0, 0));
-      // (level, its middle on from the jaws the way the tongs point)
-      level.setFromAxisAngle(up, Math.atan2(tip.x - back.x, tip.z - back.z));
-      held.quaternion.copy(grip.getWorldQuaternion(about).invert().multiply(level));
-    },
-  };
+  return shaft;
 }

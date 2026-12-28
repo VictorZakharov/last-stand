@@ -465,7 +465,9 @@ class Walker {
     if (routine.focus && !talked) doing.look = body.root.localToWorld(this.lookAt.copy(routine.gaze));
     doing.shade = routine.action === 'shade' ? Math.sign(routine.reach) * routine.brow : 0;
     if (this.shift === 'work' && this.id === 'smith') routine.forge(doing);
-    doing.strike = routine.action === 'hammer' ? 2.8 : undefined;
+    // Pause at the last wrist position the solver reached. The head can still
+    // be 10 cm behind its target on a fast downstroke as the conversation opens.
+    doing.strike = routine.action === 'hammer' ? (holding ? 0 : 2.8) : undefined;
     if (doing.shade && this.id === 'falconer' && watched && !talked) doing.look = watched;
     const tending = routine.action === 'pat' || routine.action === 'bridle' || routine.action === 'feed';
     const stall = this.id === 'stablehand' && (tending || routine.action === 'groom')
