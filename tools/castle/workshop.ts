@@ -18,7 +18,7 @@ import { wardRelief } from '../../src/world/castle/wardFloors';
 import { setRelief } from '../../src/world/ground';
 import { closing } from './closing';
 import { drill } from './drill';
-import { kitchen } from './kitchen';
+import { kitchen, ladleJoint } from './kitchen';
 import { manuscript } from './manuscript';
 import { waterRound } from './pails';
 import { shiftGear } from './shiftGear';
@@ -222,6 +222,7 @@ function shears(node: Node) {
 /** Follow one scoop even between visits. A hidden ladle or one moving
  * without a hand counts as a fault just like stirring outside the pot. */
 function campPot(cook: Node, ladle: Node) {
+  const joint = ladleJoint(ladle);
   const { hands } = cook.userData.motionRig as Body;
   const { x, z } = PLACES.cauldron;
   const soup = groundAt(x, z) + 0.77;
@@ -230,6 +231,7 @@ function campPot(cook: Node, ladle: Node) {
   return {
     sample() {
       const { action, phase } = cook.userData;
+      joint.sample();
       ladle.localToWorld(at.set(0, 0.61, 0));
       ladle.getWorldPosition(grip);
       if (!held && !parked) rest.copy(grip);
@@ -251,6 +253,7 @@ function campPot(cook: Node, ladle: Node) {
       }
     },
     report(measured: string[], faults: string[]) {
+      joint.report(measured, faults);
       measured.push(`Camp ladle held ${held}, parked ${parked}, gap ${gap.toFixed(4)}, travel ${travel.toFixed(
         3)}, rise ${rise.toFixed(3)}, step ${step.toFixed(3)}, faults ${broken}`);
       if (broken || held < 60 || parked < 100 || gap > 0.008 || travel < 0.09 || rise < 0.032

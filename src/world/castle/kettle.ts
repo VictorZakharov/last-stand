@@ -1,5 +1,5 @@
 // A ladle belongs to its pot. Work back from the soup to the grip, then to the wrist.
-import { Node, Quat, Vec3 } from '../../engine/api/index.ts';
+import { Node, Quat, Vec2, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { fistReach, hold, loosen } from '../../entities/models/hands';
 import { clamp, damp, smooth, TAU } from '../../util';
@@ -13,13 +13,28 @@ import { Sprinkle } from './sprinkle';
 import { Stew } from './stew';
 import { vessel } from './wares';
 
-const up = new Vec3(0, 1, 0);
 const belt = new Vec3(-0.275, 1.02, 0.171);
 const apron = new Vec3(0.27, 1.06, 0.19);
 const west = new Vec3(-1, 0, 0);
 const surface = () => 0.984;
 const ease = (t: number) => smooth(clamp(t, 0, 1));
 const length = 0.61, handle = 0.013;
+
+/** Carve the shoulder into the shaft. The last 45 mm turn down to meet
+ * the lip, from the shallow resting angle right through the high scoop. */
+function shaft() {
+  const wood = shapes.lathe([
+    [0, -0.095], [0.011, -0.095], [handle, -0.092], [0.011, 0.521],
+    [0.012, 0.541], [0.013, 0.561], [0.01, 0.566], [0, 0.566],
+  ].map(([r, y]) => new Vec2(r, y)), 10);
+  const { position } = wood.attributes;
+  for (let k = 0; k < position.count; k++) {
+    const bend = Math.max(0, (position.getY(k) - 0.521) / 0.045);
+    position.setZ(k, position.getZ(k) + 0.019 * bend * bend);
+  }
+  wood.computeVertexNormals();
+  return wood;
+}
 
 export class Kettle {
   readonly stew?: Stew;
@@ -49,12 +64,15 @@ export class Kettle {
     }
     ladle.name = 'cook ladle';
     group.add(ladle);
-    add(ladle, shapes.cylinder(0.011, handle, 0.67, 9), mats.planks, 0, 0.24, 0);
+    add(ladle, shaft(), mats.planks).name = 'ladle shaft';
     ladle.add(scoop);
     scoop.position.y = length;
     vessel(scoop, [[0, 0], [0.032, 0.005], [0.049, 0.023], [0.055, 0.041], [0.048, 0.041],
-      [0.041, 0.026], [0.025, 0.013], [0, 0.011]], 0, -0.022, 0, mats.planks, 14);
-    if (!camp) this.stew = new Stew(this.roots!, scoop, mats);
+      [0.041, 0.026], [0.025, 0.013], [0, 0.011]], 0, -0.022, 0, mats.planks, 14).name = 'ladle bowl';
+    if (camp) {
+      const broth = shapes.circle(0.044, 14).rotateX(-Math.PI / 2);
+      add(scoop, broth, mats.leather, 0, 0.009, 0).name = 'ladle broth';
+    } else this.stew = new Stew(this.roots!, scoop, mats);
     keepApart(ladle);
     this.position(0, 0, false);
   }
@@ -80,7 +98,8 @@ export class Kettle {
       axis.set(1 - 0.31 * work, 0.523 + 0.222 * work, -0.21).normalize();
     }
     ladle.position.copy(at).addScaledVector(axis, length);
-    ladle.quaternion.setFromUnitVectors(up, this.offset.copy(axis).negate());
+    // Local Y aims from the grip to the bowl, local Z down toward its rim.
+    ladle.rotation.set(Math.acos(axis.y), Math.atan2(axis.x, axis.z), Math.PI, 'YXZ');
     scoop.quaternion.copy(ladle.quaternion).invert();
   }
 

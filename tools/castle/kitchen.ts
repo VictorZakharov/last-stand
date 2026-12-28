@@ -1,5 +1,5 @@
 import { KEEP_HANDS, KEEP_PLACES } from '../../src/data/castleKeep';
-import { Mat4, Node, Vec3, type InstancedMesh } from '../../src/engine/api/index.ts';
+import { Mat4, Node, Quat, Raycaster, Vec3, type InstancedMesh, type Mesh } from '../../src/engine/api/index.ts';
 import { fistAxisLocal } from '../../src/entities/models/hands';
 import { holdHour } from '../../src/game/clock';
 import { G } from '../../src/state';
@@ -11,6 +11,49 @@ import { castleMats } from '../../src/world/castle/mats';
 import { breadWork } from './bread';
 import { kitchenPassage } from './porterKitchen';
 import { transitions } from './transitions';
+
+/** The bowl stays level while the cook changes the shaft's pitch. At each new
+ * angle, a real edge of the lip must still pass through the carved neck. */
+export function ladleJoint(ladle: Node) {
+  const shaft = ladle.getObjectByName('ladle shaft') as Mesh;
+  const bowl = ladle.getObjectByName('ladle bowl') as Mesh;
+  const broth = ladle.getObjectByName('ladle broth')!;
+  const { position } = bowl.geometry.attributes;
+  const index = bowl.geometry.index!.array;
+  const lip = Array.from({ length: position.count }, (_, i) =>
+    new Vec3(position.getX(i), position.getY(i), position.getZ(i)));
+  const ray = new Raycaster(), point = new Vec3(), along = new Vec3();
+  const last = new Quat(), pose = new Quat();
+  let checked = 0, loose = 0, empty = 0;
+  function sample() {
+    shaft.getWorldQuaternion(pose);
+    if (checked && pose.equals(last)) return;
+    last.copy(pose);
+    checked++;
+    bowl.updateWorldMatrix(true, false);
+    bowl.worldToLocal(broth.getWorldPosition(point));
+    if (!broth.visible || !bowl.visible || !shaft.visible || Math.hypot(point.x, point.z) > 0.001
+      || point.y < 0.025 || point.y > 0.041 || along.set(0, 1, 0).transformDirection(broth.matrixWorld).y < 0.999) {
+      empty++;
+    }
+    for (let i = 0; i < index.length; i++) {
+      const a = lip[index[i]], b = lip[index[i % 3 === 2 ? i - 2 : i + 1]];
+      if (Math.max(a.y, b.y) < 0.04 || a.equals(b)) continue;
+      point.copy(a).applyMatrix4(bowl.matrixWorld);
+      along.copy(b).applyMatrix4(bowl.matrixWorld).sub(point);
+      ray.far = along.length();
+      ray.set(point, along.normalize());
+      if (ray.intersectObject(shaft, false).length) return;
+    }
+    loose++;
+  }
+  function report(measured: string[], faults: string[]) {
+    measured.push(`Ladle neck checked ${checked} times, separated ${loose}, empty ${empty}`);
+    if (checked < 10 || loose) faults.push('Detached ladle bowl');
+    if (empty) faults.push('Missing or tilted broth');
+  }
+  return { sample, report };
+}
 
 /** Follow the food and both hands through a real round without building the whole keep. */
 export async function kitchen(hz: number) {
@@ -38,6 +81,7 @@ export async function kitchen(hz: number) {
     .map(name => hearth.getObjectByName(name)! as InstancedMesh);
   const broth = group.getObjectByName('ladle broth')!;
   const ladle = group.getObjectByName('cook ladle')!, pot = hearth.getObjectByName('stew vegetables')!;
+  const joint = ladleJoint(ladle);
   const right = baker.userData.bakerHands[1];
   const head = baker.getObjectByName('head pivot')!;
   const wrist = new Vec3(), previous = new Vec3();
@@ -54,6 +98,7 @@ export async function kitchen(hz: number) {
     // Batch eight has both a torn sack and rejected oil. Batch nine is sound.
     holdHour(frame < hz * 45 ? 10.2 : 10.7);
     company.update(1 / hz, G.time);
+    joint.sample();
     bread.sample();
     movement.sample(G.time);
     passage.sample(G.time);
@@ -106,7 +151,7 @@ export async function kitchen(hz: number) {
         if (mesh === roots && !i) apart = Math.max(apart, Math.max(0, distance - 0.018), Math.abs(point.y - 0.011));
         else clearance = Math.min(clearance, distance - 0.055 - 0.027);
       }
-      // The shaft ends 35 mm short of the centre inside the spoon.
+      // Allow a straight continuation past the start of the turned lip.
       point.addScaledVector(handle, -Math.max(0.035, point.dot(handle)));
       const away = point.length() - 0.013 - (mesh === meat ? 0.026 : 0.022);
       if (away < shaft) {
@@ -123,6 +168,7 @@ export async function kitchen(hz: number) {
     if (G.time < 4 && marks.visible) dry++;
   }
   bread.report(measured, faults);
+  joint.report(measured, faults);
   movement.report(measured, faults);
   passage.report(measured, faults);
   const drop = (top - low) * 0.082;
