@@ -21,7 +21,7 @@ import { WOOLLEN_SHEET } from './woollens';
 import { HANGING_SHEET } from './worked';
 import { STAG_SHEET } from './workedStag';
 
-import { LIVERY } from './livery';
+import { DYES, LIVERY } from './livery';
 export { LIVERY } from './livery';
 
 /** each recipe's own mean colour (linear, `mapMeanLinear` in core/textures.ts): the stones and the earth were painted for
@@ -61,9 +61,6 @@ function sheetMat(sheet: Sheet, look: { rough: number; back?: boolean }): LitMat
 /** the dressed stone's map is twice as wide as it's high, and its faces are laid two metres to a repeat (wallwork.ts) */
 const HALF_WIDE = [0.5, 1] as const;
 const courses = (relief: number) => pbrMaterialMaps(castleStone('courses'), HALF_WIDE, relief);
-
-/** the cloths that hang in folds: each one's dye, laid in the vertices with the shade between its folds (`drapery.ts`) */
-export const DYES = { blue: LIVERY, canvas: 0xd9cba8, leather: 0x6e4a30, madder: 0xa2402f, velvet: 0x3c5c92, crimson: 0x9c2b33 } as const;
 
 /** The castle's materials: the ward's, or the keep's within (`inside`), whose dressed stone is smooth: out in the weather
  *  it's pitted, and by a fire's light a column of it looked holed. */

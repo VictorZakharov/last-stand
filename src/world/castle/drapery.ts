@@ -6,7 +6,8 @@ import { TAU } from '../../util';
 import { Laid } from './eased';
 import { fine, framed, type Paint } from './joinery';
 import { add, pole } from './kit';
-import { DYES, type CastleMats } from './mats';
+import { DYES } from './livery';
+import type { CastleMats } from './mats';
 
 /** how often a cloth's weave repeats (a metre) */
 const WOVEN = 1.3;

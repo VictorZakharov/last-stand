@@ -152,7 +152,7 @@ match that level of detail here"). What each rule below was learned from is a pi
   balls. A flue in the wall's own stone reads as a hole: it's another stone or it's capped. What's smoothed on by hand is one
   skin (`clay`): a shoulder let into the dome as a piece of its own showed a hard edge all round, its picture at another scale.
   Its picture goes down a ring at a time: by each spoke's own length, its cracks met in a V down the steep side.
-- `canopy.ts`, `curtains.ts`, `drapery.ts`: hung cloth stands still, its folds' shade in its vertices (`inFolds`). What stirs is `banner` in `fittings.ts`, and `check` keeps
+- `canopy.ts`, `curtains.ts`, `drapery.ts`: hung cloth stands still, its folds' shade in its vertices (`inFolds`; dyes in `livery.ts`, as workers can't read `mats.ts`). What stirs is `banner` in `fittings.ts`, and `check` keeps
   it out of the walls.
 - `climbs.ts`: the two turrets' spiral stairs and the two timber flights. A turret he's in is a ghost round him (`cutaway.ts`),
   its rope with it: from the owner, "I'm inside the tower on the staircase", with nothing of him to be seen, then "this seems
