@@ -24,7 +24,10 @@ clear with `--hero 0,13` unless checking the blocked lane.
 ## Where the load is
 
 - `bayQueue.ts` owns the delay at the bar. Only the yard samples occupancy. Read `supplyRound` from
-  the other rooms and the water crossing. A visitor can arrive after the bar begins to descend.
+  the water crossing without advancing it. Pass `'indoors'` during kitchen and cellar visits,
+  but leave the argument out when building a room in advance. On re-entry a carrier still
+  on the road may hold a cart at a stop line. Never apply that brake to the whole absence
+  or a meal the player already saw can disappear. A visitor can arrive as the bar descends.
   The watch brakes at that angle, still gripping the crank. Recover lost time between loads.
   An overdue round can cross the next half hour or the closing bell. Finish its last handover
   before starting the next round. A new morning starts a fresh book.
@@ -56,6 +59,10 @@ clear with `--hero 0,13` unless checking the blocked lane.
   pails. A passer-by can hold him up for longer than an entire scheduled crossing. The team brakes
   before the straight crossing or the turn and starts again from rest. Waiting at the well or
   trough alone does not cover a stop halfway along the lane.
+- `yokeTraffic.ts` follows the pail pivots, including the sweep on the spot. A clear path
+  for the worker is not enough. Check the pails on the rack too. In `workshop carrier`,
+  test the line from the back of each pail around its roller against the sloping staves.
+  The old straight line cut 41 mm into the wood even with both ends tied.
 - `receiving.ts` keeps the catch pan on the scale. The arm holds a cranked handle until the last
   grain settles. Keep the spill between the two gate holds and delay the side shutter until the
   bearer clears it. The full weight stays on the scale while the clerk records the shortage.

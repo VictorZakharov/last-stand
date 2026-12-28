@@ -10,6 +10,7 @@ import { G } from '../../src/state';
 import { needle } from '../../src/world/castle/birds';
 import { Company } from '../../src/world/castle/company';
 import { FIST } from '../../src/world/castle/fist';
+import type { Body } from '../../src/world/castle/folk';
 import { castleMats } from '../../src/world/castle/mats';
 import { castleTalk } from '../../src/world/castle/talking';
 import { wardRelief } from '../../src/world/castle/wardFloors';
@@ -294,7 +295,8 @@ export async function hawking(names: string[] = []) {
   const dt = 1 / hz;
   G.scene = new World();
   G.player = { pos: { x: 0, z: 13 }, obj: { position: { y: 0 } } } as unknown as typeof G.player;
-  G.arena = { place: 'studio', room: 'castle' } as unknown as typeof G.arena;
+  G.arena = { place: 'studio', room: 'castle', obstacles: [],
+    wall: { most: 72, clearInterior() {}, standsIn: () => true } } as unknown as typeof G.arena;
   const floor = wardRelief();
   let step = floor.next();
   while (!step.done) step = floor.next();
@@ -302,12 +304,42 @@ export async function hawking(names: string[] = []) {
   await preloadHands();
   const measured: string[] = [], faults: string[] = [];
   const mats = castleMats();
-  for (const hour of [10, 1]) {
+  for (const hour of [10, 17, 1]) {
     holdHour(hour);
     const group = new Node(), falcon = needle(group);
     const company = new Company({ group, mats, obstacles: [], floorAt: groundAt });
     for (const wait of company.seating([], CASTLE_FOLK.filter(person => person.id === 'falconer'))) await wait;
     const wren = group.getObjectByName('castle falconer')!;
+    if (hour === 17) {
+      const strap = wren.getObjectByName('glove tether')!;
+      const { j } = wren.userData.motionRig as Body;
+      const eye = new Vec3(), cuff = new Vec3(), start = new Vec3();
+      let called = false, hidden = 0, walking = 0, detached = 0, phase = 0;
+      for (let frame = 0; frame < 48 * hz; frame++) {
+        G.time = (frame + 1) * dt;
+        company.update(dt, G.time, falcon.at);
+        falcon.update(G.time, dt);
+        if (!called && FIST.whistle >= 0.34) {
+          called = true;
+          holdHour(18);
+          start.copy(wren.position);
+        }
+        if (!called) continue;
+        phase = Math.max(phase, FIST.whistle);
+        if (!strap.visible || !wren.visible) hidden++;
+        if (wren.position.distanceTo(start) < 0.25) continue;
+        walking++;
+        strap.localToWorld(eye.set(0, 0.124, 0));
+        j.elbowL.localToWorld(cuff.set(0, -0.201, 0));
+        cuff.y -= 0.051 * wren.scale.y;
+        detached = Math.max(detached, eye.distanceTo(cuff));
+        if (walking >= 4 * hz) break;
+      }
+      measured.push(`Supper whistle ${phase.toFixed(3)}, ${walking} walking, ${hidden} hidden, gap `
+        + detached.toFixed(4) + ' m');
+      if (phase < 0.73 || walking < 4 * hz || hidden || detached > 0.002) faults.push('Tether or whistle at supper');
+      continue;
+    }
     const work = falconry(group);
     const movement = transitions(wren);
     let last = '', gap = 0, paused = false;

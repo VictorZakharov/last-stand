@@ -4,6 +4,7 @@ import { COURT, fromFrame } from '../../src/data/castlePlan';
 import { type InstancedMesh, Mat4, type Mesh, type Node, Vec3 } from '../../src/engine/api/index.ts';
 import type { Body } from '../../src/world/castle/folk';
 import { SPOUT, WASH } from '../../src/world/castle/pailWater';
+import { pailCords } from './pailCords';
 
 // Read the middle of a drawn ring, excluding its duplicated seam.
 function streamPoint(mesh: Mesh, row: number, to: Vec3) {
@@ -32,6 +33,7 @@ export function waterRound(actor: Node) {
   if (!beam || fists.length !== 2 || pails.length !== 2 || jets.length !== 2 || spills.length !== 2
     || grips.length !== 2) throw Error('Incomplete yoke');
   const at = new Vec3();
+  const cords = pailCords(beam, pails);
   const prints = actor.parent!.getObjectByName('wet bootprints') as InstancedMesh;
   const { j, gait } = actor.userData.motionRig as Body;
   const soles = gait.legs.measureFeet();
@@ -49,6 +51,7 @@ export function waterRound(actor: Node) {
   const stone = Math.hypot(0.85 + 0.4 / 2, 0.57 / 2), pail = 0.173;
   let clearance = Infinity, leaving = 0, returning = 0;
   function sample() {
+    cords.sample();
     if (!prints.visible && seen) washed++;
     if (!prints.visible || prints.count < seen) seen = 0;
     while (prints.visible && seen < prints.count) {
@@ -137,6 +140,7 @@ export function waterRound(actor: Node) {
     });
   }
   function report(measured: string[], faults: string[]) {
+    cords.report(measured, faults);
     measured.push('Wet steps ' + marks / 2 + ', dried ' + washed + ', offset ' + printError.toFixed(4) + ' m');
     if (marks < 8 || !washed || printError > 0.002) faults.push('Wet footprints missed the boots or failed to dry');
     measured.push('Yoke grip ' + miss.toFixed(4) + ' over ' + poses);

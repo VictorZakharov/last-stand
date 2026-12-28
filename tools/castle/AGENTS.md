@@ -68,6 +68,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   The `whistle` view and test follow the thumb and index pads to the lip twice with a break in between.
   Hold the conversation through the whole flight. A shorter talk hid a second launch on the same
   whistle because the bird had yet to land. After resuming, wait for the next recall before testing supper.
+  Also ring supper during the first note. The cuff stays on after the bird leaves. Track the top
+  of the tether against the elbow through the walk, even when the right hand is idle.
 - `ledger.ts` tests both lines against the printed triangles and follows the near edge of the moving page
   between the thumb and index pads. Cast 2 mm inside the sheet for flatness. The exact edge sometimes
   falls outside the last triangle after the world transform. Use `--keep ledgeredge` to see nib height.
@@ -115,6 +117,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   Check the pitcher mesh against the cup on approach, and return to the filled cup without overflowing it.
   Look down the handle with `pour`, then at the foot with `jug`. Include the first frame in the wrist
   check and the moments before the right fingertips support the pitcher in the clearance check.
+  For curfew, lower both cups before the next round. A full cup only gets a brief inspection.
+  Ring the bell during the stream and follow his grip and the pitcher axis until he leaves the hall.
   Upstairs, `bridgecup` faces the page and `bridgerail` shows his left hand from the side. Follow the foot
   back to the shelf. Check clearance as the fingers open too, when they used to pass through the edge.
 - `shiftGear.ts` calls supper mid-inspection, at the brazier and halfway through filling the buckets.
@@ -148,6 +152,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   Check the napkin's vertices against the table edge throughout the reach. The `trencher` view shows
   the first adjustment at 24 seconds and the check at 80 seconds. The dish should stay square after 26.
 - `transitions.ts` checks the ring and token against the pinching fingertips whenever they leave the belt.
+  Check the ring at rest too. The leather and studs move on the same hip as the keys, opposite
+  the pouch. Test both fingertips against the heads of the studs during pickup and return.
   Use `workshop 30hz gate` for normal duty. Film `gatekeys --at 28.5 --film 8.5` and `token --at 7 --film 8`
   with `--hero 0,13`. A named task also stages the adjacent drills.
 - `workshop.ts` runs 150 seconds of individual ward jobs at 30 Hz. Use `workshop gardener` to read the

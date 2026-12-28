@@ -7,11 +7,12 @@ import { reachArm } from '../../entities/models/rig';
 import { clamp, damp, smooth } from '../../util';
 import type { Carry } from './acts';
 import type { Body } from './folk';
-import { add } from './kit';
+import { add, pole } from './kit';
 import type { CastleMats } from './mats';
 import { drawWater, emptyWater, filled, pailSurface, pourAngle } from './pailWater';
 import { bucket } from './stores';
 import { FORK } from './toolStations';
+import { bent } from './wares';
 
 /** where the carrier's wrists go for his fists to be about it (they're brought onto it once it's where it goes: `yoke`) */
 export const YOKE = { left: new Vec3(0.42, 1.48, 0.03), right: new Vec3(-0.42, 1.48, 0.03) };
@@ -36,24 +37,40 @@ function pullLine(beam: Node, mats: CastleMats, side: number, bucket: Node) {
   grip.name = 'sliding grip';
   add(grip, shapes.cylinder(0.017, 0.017, 0.048, 8), mats.iron, 0, 0, -0.032);
   add(beam, shapes.cylinder(0.018, 0.018, 0.05, 8), mats.iron, eye.x, 0, -0.029);
-  add(beam, shapes.torus(0.028, 0.006, 6, 12).rotateX(Math.PI / 2), mats.iron, eye.x, eye.y, eye.z);
+  add(beam, shapes.torus(0.028, 0.006, 6, 12).rotateX(Math.PI / 2), mats.iron, eye.x, eye.y, eye.z).name = 'haul eye';
+  // Carry the free end over the pin to the top return on the slider.
+  pole(beam, new Vec3(eye.x - 0.027, eye.y, -0.044), new Vec3(eye.x + 0.027, eye.y, -0.044), 0.009, mats.iron);
+  bent(beam, [eye, new Vec3(eye.x, 0.01, -0.054), new Vec3(eye.x, 0.015, -0.043),
+    new Vec3(eye.x, 0.015, -0.033)], 0.005, mats.sack, 8, 6);
   const haul = add(beam, shapes.cylinder(0.006, 0.006, 1, 6), mats.sack);
   haul.name = 'pail cord';
   const up = new Vec3(0, 1, 0), line = new Vec3();
   const runs = [-1.5, -0.5, 0.5, 1.5].map(s => add(beam, shapes.cylinder(0.004, 0.004, 1, 5).rotateZ(Math.PI / 2),
     mats.sack, 0, 0.01 * s, -0.033));
+  // A straight pull from the bottom ring would saw through the staves.
+  // Lead it behind a small iron roller above the rear hoop. Only the run
+  // above the roller changes length as the bucket turns about its pins.
+  for (const run of runs) run.name = 'haul return';
+  const guide = new Vec3(0, 0.237, -0.182);
   const knot = add(bucket, shapes.torus(0.014, 0.005, 6, 10).rotateY(Math.PI / 2), mats.iron, 0, 0.095, -0.145);
-  const span = (a: number) => Math.hypot(BEAM.drop + eye.y - 0.285 + 0.19 * Math.cos(a) - 0.145 * Math.sin(a),
-    0.19 * Math.sin(a) + 0.145 * Math.cos(a) + eye.z);
-  const resting = span(0);
-  return (angle: number) => {
-    const x = YOKE.left.x - (resting - span(angle)) / runs.length;
+  knot.name = 'haul ring';
+  const hitch = knot.position.clone().add(new Vec3(0, 0, -0.014));
+  add(bucket, shapes.sphere(0.009, 7, 5), mats.sack, hitch.x, hitch.y, hitch.z);
+  pole(bucket, hitch, guide, 0.006, mats.sack).name = 'rear cord';
+  for (const x of [-0.017, 0.017]) {
+    pole(bucket, new Vec3(x, 0.218, -0.15), new Vec3(x, guide.y, -0.168), 0.006, mats.iron);
+  }
+  pole(bucket, new Vec3(-0.024, guide.y, -0.168), new Vec3(0.024, guide.y, -0.168), 0.009, mats.iron)
+    .name = 'haul roller';
+  const resting = Math.hypot(BEAM.drop + eye.y - guide.y, guide.z - eye.z);
+  return () => {
+    beam.worldToLocal(bucket.localToWorld(line.copy(guide)));
+    const x = YOKE.left.x - (resting - line.distanceTo(eye)) / runs.length;
     grip.position.x = side * x;
     for (const part of runs) {
       part.position.x = side * (x + BEAM.hook) / 2;
       part.scale.x = BEAM.hook - x;
     }
-    beam.worldToLocal(knot.getWorldPosition(line));
     haul.position.copy(eye).lerp(line, 0.5);
     haul.scale.y = line.sub(eye).length();
     haul.quaternion.setFromUnitVectors(up, line.normalize());
@@ -73,11 +90,15 @@ export function yoke(body: Body, mats: CastleMats): Carry {
     rope.position.set(side * BEAM.hook, 0, 0);
     beam.add(rope);
     add(rope, shapes.torus(0.027, 0.005, 6, 16).rotateY(Math.PI / 2), mats.iron, 0, 0, 0);
-    add(rope, shapes.torus(0.014, 0.004, 5, 12), mats.iron, 0, -0.042, 0);
-    add(rope, shapes.cylinder(0.007, 0.007, 0.47, 6), mats.sack, 0, -0.288, 0);
+    add(rope, shapes.torus(0.014, 0.004, 5, 12), mats.iron, 0, -0.042, 0).name = 'hanger ring';
     const hook = new Node();
     hook.position.y = 0.442 - BEAM.drop;
     rope.add(hook);
+    // Stop at the wrap around the wooden grip. The old rope continued
+    // several centimetres below the handle.
+    add(hook, shapes.torus(0.018, 0.005, 6, 14).rotateY(Math.PI / 2), mats.sack).name = 'bail wrap';
+    pole(rope, new Vec3(0, hook.position.y + 0.018, 0), new Vec3(0, -0.056, 0), 0.007, mats.sack, 6)
+      .name = 'hanger cord';
     const bail = new Node(), pins = new Node();
     hook.add(bail);
     bail.position.y = -0.442;
@@ -89,7 +110,7 @@ export function yoke(body: Body, mats: CastleMats): Carry {
     // A visit after dark finds the pails already empty on the rack.
     water.visible = false;
     const line = pullLine(beam, mats, side, pail);
-    return { rope, pins, surface: pailSurface(water), side, line, full: 0, grip: line(0),
+    return { rope, pins, surface: pailSurface(water), side, line, full: 0, grip: line(),
       spill: emptyWater(body.root, mats, side, pail), fill: drawWater(body.root, mats, side, water) };
   });
   const across = new Vec3(), grip = new Vec3(), under = new Vec3(), wrist = new Vec3();
@@ -142,7 +163,7 @@ export function yoke(body: Body, mats: CastleMats): Carry {
       swing.rotation.set(Math.sin(t * 4.1 + k) * wide, 0, Math.sin(t * 2.9 + k * 2) * wide * 0.6);
       rope.quaternion.copy(level).multiply(swing.quaternion);
       pins.rotation.x = angle;
-      entry.grip = entry.line(angle);
+      entry.grip = entry.line();
       if (routine.action === 'lift') entry.full = filled(routine.u);
       if (phase > 0.66) entry.full = 0;
       entry.surface(entry.full, angle, swing.quaternion);

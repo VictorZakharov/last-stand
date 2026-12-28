@@ -347,7 +347,8 @@ function upperService(room: Node) {
 export async function service() {
   G.scene = new World();
   G.player = { pos: { x: 0, z: 0 }, obj: { position: { y: 0 } } } as unknown as typeof G.player;
-  G.arena = { place: 'studio', room: 'castleKeep' } as unknown as typeof G.arena;
+  G.arena = { place: 'studio', room: 'castleKeep', obstacles: [],
+    wall: { most: 72, clearInterior() {}, standsIn: () => true } } as unknown as typeof G.arena;
   holdHour(10);
   setRelief(keepRelief());
   await preloadHands();
@@ -381,5 +382,32 @@ export async function service() {
   }
   work.report(measured, faults);
   for (const p of pages) p.report(measured, faults);
+  // Ring curfew during a fresh pour. Check the entire visible walk, including
+  // the first step after he takes the weight of the full pitcher again.
+  for (const side of ['west', 'east']) group.getObjectByName(side + ' cup')!.position.y = SERVING_CUP.level - 0.045;
+  const jug = page.getObjectByName('serving pitcher')!, stream = page.getObjectByName('pouring water')!;
+  const [left] = page.userData.pageHands;
+  const start = new Vec3(), up = new Vec3();
+  let bell = false, walking = 0, hidden = 0, grip = 0, tipped = 0;
+  for (let f = 1; f <= 70 * 30; f++) {
+    G.time += 1 / 30;
+    company.update(1 / 30, G.time);
+    if (!bell && stream.visible) {
+      bell = true;
+      holdHour(22);
+      start.copy(page.position);
+    }
+    if (!bell) continue;
+    if (!page.visible) break;
+    if (!jug.visible) hidden++;
+    if (page.position.distanceTo(start) < 0.12) continue;
+    walking++;
+    const hand = fistOn(left, jug, 0.013);
+    grip = Math.max(grip, hand.off, Math.abs(hand.along), hand.across);
+    up.set(0, 1, 0).transformDirection(jug.matrixWorld);
+    if (stream.visible || up.y < 0.98) tipped++;
+  }
+  measured.push(`Curfew pitcher ${walking} carrying, ${hidden} hidden, ${tipped} tipped, gap ${grip.toFixed(4)} m`);
+  if (!bell || walking < 70 || hidden || tipped || grip > 0.009 || page.visible) faults.push('Lost pitcher at curfew');
   return { measured, faults };
 }

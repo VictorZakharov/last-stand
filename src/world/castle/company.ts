@@ -45,6 +45,7 @@ import { APPROACH, FORK, RACK } from './toolStations';
 import { wetSteps } from './wetSteps';
 import { Treads } from './treads';
 import { YOKE } from './yoke';
+import { yokeTraffic } from './yokeTraffic';
 
 /** What they stand in: their place's group, its materials and what a body is kept off. */
 export interface Built {
@@ -116,6 +117,7 @@ class Walker {
   private readonly hammer?: Node;
   private readonly rest?: ToolRest | Register['stand'];
   private readonly prints?: ReturnType<typeof wetSteps>;
+  private readonly yoke?: ReturnType<typeof yokeTraffic>;
   private readonly service?: HallService;
   private detour: (Stop & { backwards?: boolean })[] = [];
   private asleep = false;
@@ -138,7 +140,10 @@ class Walker {
     private readonly second: boolean, private readonly tools: Node[], private readonly routine: Routine, private readonly bow: boolean,
     private readonly orders?: Orders, private readonly gallery?: GalleryService, private readonly tether?: Jess) {
     const [first] = round;
-    if (id === 'carrier') this.prints = wetSteps(body, built.group);
+    if (id === 'carrier') {
+      this.prints = wetSteps(body, built.group);
+      this.yoke = yokeTraffic(body.root, built.obstacles);
+    }
     if (id === 'housekeeper' && built.linen) this.linen = new Linen(built.linen);
     if (id === 'gateSergeant' || id === 'castellan' || id === 'housekeeper') this.keys = new BeltCheck(body);
     if (id === 'gateSergeant' || id === 'housekeeper' || id === 'cook') this.palms = [new PalmTurn(), new PalmTurn()];
@@ -194,6 +199,7 @@ class Walker {
     this.asleep = !here;
     if (!here) this.body.root.userData.task = '';
     this.body.root.visible = here;
+    this.yoke?.sync();
     if (this.id in FOLK_NOW) {
       const id = this.id as CastleSpeaker;
       if (here) FOLK_THERE.add(id);
@@ -221,11 +227,11 @@ class Walker {
       FIST.whistle = 0;
       FIST.feed = 0;
     }
-    // Tobin takes the two belt tools with him. They stay on the hips on the way to supper.
+    // The hall page takes the pitcher out with him, just as Tobin wears his tools to supper.
     if (this.rest) {
       if (next !== 'work') this.rest.leave();
       this.rest.closing = false;
-    } else if (this.id !== 'stablehand' && this.id !== 'guard') {
+    } else if (this.id !== 'stablehand' && this.id !== 'guard' && !this.service) {
       for (const tool of this.tools) tool.visible = next === 'work';
     }
     this.stop = 0;
@@ -372,7 +378,7 @@ class Walker {
       const dx = stop.at[0] - at.x, dz = stop.at[1] - at.z;
       const left = Math.hypot(dx, dz);
       const way = Math.atan2(dx, dz);
-      const blocked = this.blocked(way);
+      const blocked = this.blocked(way) || this.yoke?.blocked(heroAt, way);
       if (left < 1e-4) {
         if (this.passage) {
           this.passage.arrived = true;
@@ -461,7 +467,9 @@ class Walker {
     }
     // Give the trailing foot time to come round during a turn on the spot.
     const turn = damp(0, between(this.facing, face), PACE.turn, dt);
-    this.facing += clamp(turn, -3 * dt, 3 * dt);
+    if (!this.yoke?.blocked(heroAt, undefined, between(this.facing, face))) {
+      this.facing += clamp(turn, -3 * dt, 3 * dt);
+    }
     // Carry the hips along the pitch of the stair. The shared leg solver
     // plants each boot on a tread while the body travels between them.
     const y = crossing && at.z > FRONT.edge - 0.6 && at.z < FRONT_FOOT + 0.6
@@ -504,6 +512,7 @@ class Walker {
       if (rate && !talked && !handling && dt > 0 && !body.root.userData.rehearse && previous === routine.name &&
           this.watchRate === rate && this.lastWatchTick === tick) {
         this.unposed += dt;
+        this.yoke?.sync();
         if (speaks) this.tellWhere();
         return;
       }
@@ -513,9 +522,9 @@ class Walker {
       this.unposed = 0;
     }
     body.root.userData.action = routine.action;
-    if (this.shift === 'work' && this.service && deed !== 'lay'
+    if (this.service && deed !== 'lay'
       && routine.action !== 'toast' && routine.action !== 'knot' && routine.action !== 'measure') doing.left = PITCHER;
-    if (this.shift === 'work' && this.service && !doing.right) doing.right = NAPKIN;
+    if (this.service && !doing.right) doing.right = NAPKIN;
     if (this.shift === 'work' && this.id === 'gardener' && deed !== 'prune') {
       doing.left = SHEARS.left;
       doing.right = SHEARS.right;
@@ -558,7 +567,7 @@ class Walker {
     const folding = this.linen?.reach(body, routine, doing, dt);
     doing.gripped = false;
     if (this.id === 'stablehand') toolReach(body, routine, doing);
-    if (this.shift === 'work') this.tether?.prepare(body, routine, doing);
+    this.tether?.prepare(body, routine, doing);
     if (this.id === 'falconer' && routine.action === 'feed') offerReward(body, routine.u, doing);
     const baking = this.bread?.reach(body, routine, doing, dt);
     const writing = this.shift === 'work' && this.register?.reach(body, routine, doing);
@@ -594,12 +603,12 @@ class Walker {
       this.kettle?.hand(body, routine);
     }
     if (handling && (!rest.held || this.register)) rest.hands();
-    else if (this.shift === 'work' || this.id === 'stablehand' || this.id === 'guard') {
+    else if (this.shift === 'work' || this.id === 'stablehand' || this.id === 'guard' || this.service) {
       this.carried?.(t, this.speed, deed, dt, routine);
     }
     if (this.hammer && routine.action === 'hammer' && previous === routine.name && struck(before, routine.elapsed))
       this.sparks(this.hammer.localToWorld(this.lookAt.set(0, 0, 0.075)));
-    if (this.shift === 'work') this.tether?.fasten(body);
+    this.tether?.fasten(body);
     if (writing) this.register!.write(body, routine);
     if (orders) this.orders!.hands(body);
     if (serving) this.service!.hands(body, routine.u);
@@ -615,6 +624,7 @@ class Walker {
       this.palms[0].follow(body.hands.L, dt, free);
       this.palms[1].follow(body.hands.R, dt, free);
     }
+    this.yoke?.sync();
     if (speaks) this.tellWhere();
   }
 
@@ -723,8 +733,9 @@ export class Company {
     const carried = equip(id, body, this.built.mats, !!this.built.storey, !!up, bow);
     const orders = id === 'castellan' ? new Orders(body, this.built.group, this.built.mats) : undefined;
     const gallery = id === 'page' && up ? new GalleryService(body, this.built.storey!) : undefined;
-    const tether = id === 'falconer' ? new Jess(body, this.built.mats) : undefined;
     const tools = mounts.flatMap((node) => node.children).filter((node) => !worn.has(node));
+    // Wren keeps the strap on her cuff when she leaves Needle on the block.
+    const tether = id === 'falconer' ? new Jess(body, this.built.mats) : undefined;
     const walker = new Walker(body, id, round, up, carried, start, this.built, second, tools,
       new Routine(id, post, !!this.built.storey), bow, orders, gallery, tether);
     this.joins(body, up ? this.built.storey : undefined);

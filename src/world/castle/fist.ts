@@ -124,7 +124,7 @@ export class Jess {
   private readonly across = new Vec3();
   private readonly forward = new Vec3();
   private readonly normal = new Vec3();
-  get occupied(): boolean { return this.reach > 0.1; }
+  get occupied(): boolean { return this.reach > 0.1 || this.whistle > 0; }
 
   constructor(body: Body, mats: CastleMats) {
     const bag = new Node();

@@ -12,12 +12,12 @@ import { waterBrake } from '../../src/world/castle/freightTraffic';
 import type { CastleMats } from '../../src/world/castle/mats';
 import { resolveProps } from '../../src/world/collision';
 
-async function waterRun(mats: CastleMats, obstacles: Obstacle[]) {
+async function waterRun(mats: CastleMats, obstacles: Obstacle[], own: Obstacle[] = []) {
   const group = new Node();
   holdHour(10);
   G.player = { pos: { x: 0, z: 13 }, obj: { position: { y: 0 } } } as unknown as typeof G.player;
   G.arena = { place: 'studio', room: 'castle', obstacles, wall: { standsIn: insideRing } } as unknown as typeof G.arena;
-  const company = new Company({ group, mats, obstacles: [], floorAt: groundAt });
+  const company = new Company({ group, mats, obstacles: own, floorAt: groundAt });
   for (const wait of company.seating(CASTLE_HANDS.filter(h => h.livery === 'carrier'), [])) await wait;
   const man = group.getObjectByName('castle carrier')!;
   const pails: Node[] = [];
@@ -111,5 +111,59 @@ export async function interruption(mats: CastleMats, obstacles: Obstacle[], team
     + ', resumed ' + entered + ', gap ' + near.toFixed(3) + ' m, wheel ' + speed.toFixed(2) + ' m/s');
   if (!(stalled > 4 * hz && waited > 4 * hz && entered > 3 * hz && near > 0.04 && speed < 1.6)) {
     faults.push('Carrier held in the turn');
+  }
+  await yokeClearance(mats, hz, measured, faults);
+}
+
+// A visitor to one side of the survey stop is outside the carrier's
+// forward stop radius. The loaded yoke used to swing straight through.
+async function yokeClearance(mats: CastleMats, hz: number, measured: string[], faults: string[]) {
+  const obstacles: Obstacle[] = [];
+  const { man, pails, company } = await waterRun(mats, obstacles, obstacles);
+  holdHour(11.2);
+  const hero = G.player.pos, at = new Vec3();
+  const point = { x: 0, z: 0 };
+  let began = -1, held = 0, resumed = false, pushed = 0, miss = 0, checks = 0;
+  for (let i = 0; i <= 48 * hz; i++) {
+    const t = i / hz;
+    if (began < 0 && man.userData.task === 'Check the crossing') {
+      began = t;
+      hero.x = man.position.x - 1.03;
+      hero.z = man.position.z - 0.57;
+    }
+    if (began >= 0 && t - began > 8) {
+      hero.x = 0;
+      hero.z = 13;
+      if (man.position.z < -19) resumed = true;
+    }
+    G.time += 1 / hz;
+    company.update(1 / hz, G.time);
+    if (began >= 0 && t - began > 5 && t - began < 8) {
+      const { x, z } = hero;
+      resolveProps(hero, HERO_RADIUS);
+      pushed = Math.max(pushed, Math.hypot(hero.x - x, hero.z - z));
+      if (Math.abs(man.position.z + 14.6) < 0.04) held++;
+    }
+    if (i % 3) continue;
+    for (const pin of pails) {
+      pin.localToWorld(at.set(0, -0.145, 0));
+      point.x = at.x;
+      point.z = at.z + 0.12;
+      resolveProps(point, HERO_RADIUS);
+      const gap = Math.hypot(point.x - at.x, point.z - at.z);
+      if (gap < HERO_RADIUS + 0.17) miss++;
+      checks++;
+    }
+  }
+  const night: Obstacle[] = [];
+  const parked = await waterRun(mats, night, night);
+  holdHour(22);
+  parked.company.update(1 / hz, G.time);
+  const rack = night.filter(o => o.moves);
+  const stale = rack.filter(o => Math.abs(o.x + 26.231) > 0.08);
+  measured.push(`Yoke ${checks} visitor probes, ${miss} missed, held ${held}, resumed ${resumed}, `
+    + `push ${(pushed * 1000).toFixed(1)} mm, ${rack.length} parked, ${stale.length} stale`);
+  if (!checks || miss || held < 2 * hz || !resumed || pushed > 0.002 || rack.length !== 2 || stale.length) {
+    faults.push('Yoke turn or parked pail collision');
   }
 }
