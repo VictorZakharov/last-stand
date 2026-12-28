@@ -11,6 +11,7 @@ export class Volume {
   private readonly top = new Vec3();
   private readonly wrist = new Vec3();
   private readonly forward = new Vec3();
+  private readonly back = new Vec3();
   private readonly face = { at: new Vec3(), normal: new Vec3() };
   private weight = 0;
 
@@ -31,7 +32,11 @@ export class Volume {
     book.position.x = -0.105 * (draw - push);
     const angle = roll * Math.PI / 2;
     face.normal.set(-Math.sin(angle), Math.cos(angle), 0);
-    forward.set(Math.cos(angle), Math.sin(angle), 0);
+    // Hook fingertips over the top. Keep the heel of the hand below
+    // the knuckles, so the forearm can rise with the reach.
+    const tilt = angle + 0.44 * (1 - roll);
+    forward.set(Math.cos(tilt), Math.sin(tilt), 0);
+    this.back.set(-Math.sin(tilt), Math.cos(tilt), 0);
     book.localToWorld(face.at.copy(top));
     // Slide on the inset paper, clear the corner and set the palm against the spine.
     const away = Math.sin(Math.PI * roll);
@@ -39,7 +44,7 @@ export class Volume {
     face.at.y -= 0.007 + 0.106 * roll - 0.043 * away;
     // Finish the last arm swing down by the thigh before reaching over the binding.
     this.weight = ease((u - 0.045) / 0.315) * ease((2 - u) / 0.35);
-    wrist.copy(face.at).addScaledVector(face.normal, 0.043 * scale)
+    wrist.copy(face.at).addScaledVector(face.normal, (0.043 + 0.012 * (1 - roll)) * scale)
       .addScaledVector(forward, -0.181 * scale);
     wrist.z -= 0.039 * scale * (1 - roll) + 0.012 * scale * roll;
     body.root.worldToLocal(wrist).lerp(idle, 1 - this.weight);
@@ -54,6 +59,6 @@ export class Volume {
   }
 
   hand(body: Body): void {
-    if (this.weight > 0.02) restOn(body.hands.L, this.forward, this.face, this.weight);
+    if (this.weight > 0.02) restOn(body.hands.L, this.forward, this.face, this.weight, this.back);
   }
 }

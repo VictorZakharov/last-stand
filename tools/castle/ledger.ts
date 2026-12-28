@@ -23,6 +23,9 @@ export function ledger(desk: Node, pen: Node, paper: Node, book: Mesh, ink: Mesh
   book.geometry.computeBoundingBox();
   const { min, max } = book.geometry.boundingBox!;
   let pull = 0, final = 0, through = 0, worst = '';
+  const left: Node = desk.userData.motionRig.hands.L.vis;
+  const direction = new Vec3(), fore = new Vec3();
+  let bend = 0, bentAt = '', extended = 0;
   const front = new Vec3(1, 0, 0);
   const contact = ['measure', 'shelve'].map(action => ({ action, count: 0, hit: 0, low: Infinity, high: -Infinity }));
   const last = new Vec3();
@@ -35,6 +38,15 @@ export function ledger(desk: Node, pen: Node, paper: Node, book: Mesh, ink: Mesh
     tripod.sample(true);
     words.sample(action, phase);
     if (action === 'measure' || action === 'shelve') {
+      left.getWorldPosition(edge);
+      direction.copy(down).transformDirection(left.matrixWorld);
+      fore.subVectors(edge, left.parent!.parent!.getWorldPosition(base));
+      const angle = fore.angleTo(direction) * 180 / Math.PI;
+      if (angle > bend) {
+        bend = angle;
+        bentAt = action + '@' + phase.toFixed(3);
+      }
+      if (direction.y > 0 && direction.x > 0.8) extended++;
       pull = Math.max(pull, -book.position.x);
       final = book.position.x;
       for (const finger of [pinch[0], middle]) {
@@ -157,6 +169,8 @@ export function ledger(desk: Node, pen: Node, paper: Node, book: Mesh, ink: Mesh
     measured.push(`Ledger feather clearance ${clearance.toFixed(3)} ${nearest}`);
     if (!Number.isFinite(clearance) || clearance < 0.077) faults.push('Quill intersects sleeve');
     measured.push(`Ledger volume travel ${pull.toFixed(3)}, penetration ${through.toFixed(3)} ${worst}`);
+    measured.push(`Shelf wrist ${bend.toFixed(1)}° at ${bentAt}, ${extended} reaching`);
+    if (!(bend < 60 && extended > 0)) faults.push('Unnatural wrist at the shelf');
     if (pull < 0.061 || through > 0.002 || Math.abs(final) > 0.001) faults.push('Volume missed the hand or stayed out');
     for (const { action, count, hit, low, high } of contact) {
       measured.push(`Ledger ${action} ${hit}/${count}, gap ${low.toFixed(3)} to ${high.toFixed(3)}`);

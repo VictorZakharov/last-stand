@@ -48,14 +48,14 @@ export function palm(hand: Hand, direction: Vec3, normal: Vec3, weight: number):
 }
 
 /** layOn resets the hand. Preserve the turned palm in the wrist while fitting the digits. */
-export function restOn(hand: Hand, direction: Vec3, surface: typeof pad, weight = 1): void {
+export function restOn(hand: Hand, direction: Vec3, surface: typeof pad, weight = 1, palmNormal = surface.normal): void {
   const joint = hand.vis.parent!;
-  palm(hand, direction, surface.normal, weight);
+  palm(hand, direction, palmNormal, weight);
   before.copy(joint.quaternion);
   joint.quaternion.multiply(hand.vis.quaternion);
   layOn(hand, surface);
   joint.quaternion.copy(before);
-  palm(hand, direction, surface.normal, weight);
+  palm(hand, direction, palmNormal, weight);
 }
 
 // A signal can turn the palm around the forearm freely. Ease just the bend as the
