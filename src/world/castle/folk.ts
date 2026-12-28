@@ -320,10 +320,11 @@ function bodyOf(j: Joints, head: Head | null, hands: Body['hands'], onWatch: boo
       // still hang free. Gather over the approach, release on the landing.
       const z = j.root.position.z;
       const near = Math.min(z - FRONT.edge, FRONT_FOOT - z);
-      const gather = doing.stair ? smooth(-0.88, -0.36, near) : 0;
+      const gather = doing.stair ? smooth(-0.86, -0.36, near) : 0;
       const slope = Math.cos(j.root.rotation.y);
       hem.front.position.y = gather * (0.74 - 0.53 * slope);
       hem.train.position.y = gather * (0.60 + 0.24 * slope);
+      hem.train.position.z = -0.09 * gather;
       gatherFold(hem.leftFold, j.kneeL, gather);
       gatherFold(hem.rightFold, j.kneeR, gather);
     }

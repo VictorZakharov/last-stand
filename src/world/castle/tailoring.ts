@@ -271,8 +271,8 @@ export function dressTrunk(dress: Dress, j: Joints, look: Outfit, id: CastleSpea
     drape, inset, TAU - inset), thread, at, 'cloth', follow);
   // Tailored panels follow the tunic's actual cross sections. Stitch the collar down to the
   // belt, edge the overskirt and set a fold of cloth into the side of the walking slit.
-  const binding = (points: Vec3[], colour: number, width = 0.005) => {
-    dress.add(shapes.tube(new shapes.CatmullRom3(points), points.length * 2, width, 5), colour, at, 'cloth', follow);
+  const binding = (points: Vec3[], colour: number, width = 0.005, weights = follow) => {
+    dress.add(shapes.tube(new shapes.CatmullRom3(points), points.length * 2, width, 5), colour, at, 'cloth', weights);
   };
   const piping = look.helm || look.cloak || look.tunic === LIVERY ? 0xb89450 : look.belt;
   if (id === 'recruit') {
@@ -498,25 +498,42 @@ export function dressTrunk(dress: Dress, j: Joints, look: Outfit, id: CastleSpea
   }
   if (look.cloak !== undefined) {
     const falls: Drape = { deep: 0.075, top: 1.42, foot: 0.3 };
+    // Carry the mantle from the waist. Only the last folds rest against
+    // the legs. Sharing the gown's knee weights flipped the lower edge
+    // over the next fold every time the trailing boot rose on the steps.
+    const drapeCape: Weights = (p, by) => {
+      if (!skirtLift || p.y >= hips) return follow(p, by);
+      const down = clamp((hips - p.y) / (hips - falls.foot), 0, 1);
+      const lift = down * (1.35 - 0.35 * down) * (0.32 + 0.16 * clamp(-p.z / 0.35, 0, 1));
+      const swing = 0.16 * down ** 2;
+      const side = smooth(-0.23, 0.23, p.x);
+      by(j.hips, 1 - lift - swing);
+      by(skirtLift.train, lift);
+      by(skirtLift.leftFold, swing * side);
+      by(skirtLift.rightFold, swing * (1 - side));
+    };
     /** clear of the skirt's own pleats under it, wherever its creases fall */
     const clearOf = (y: number, own: number, under: number): number => (y > hips ? own * b
       : Math.max(own * b, ((under + flare * hang(y) ** 0.8) * (1 + drape.deep * (STANDS + 1)) + 0.026) / (1 - falls.deep * (1 - STANDS))));
     const rows = [[0.3, 0.33, 0.3], [0.45, 0.32, 0.285], [0.6, 0.31, 0.27], [0.78, 0.3, 0.25], [0.95, 0.288, 0.23], [1.2, 0.274, 0.195],
       [1.36, 0.268, 0.16], [1.44, 0.235, 0.135], [1.485, 0.15, 0.112], [1.51, 0.098, 0.096]]
-      .map(([y, w, d]) => [y, clearOf(y, w, 0.196 * b), clearOf(y, d, 0.148 * b), 0] as const);
+      .map(([y, w, d]) => {
+        const sweep = skirtLift ? 0.04 * smooth(hips, falls.foot, y) : 0;
+        return [y, clearOf(y, w, 0.196 * b), clearOf(y, d, 0.148 * b) + sweep, 0] as const;
+      });
     const [open, shut] = [CLOAK.open, TAU - CLOAK.open];
-    dress.add(trunk(rows, falls, open, shut), look.cloak, at, 'cloth', follow);
+    dress.add(trunk(rows, falls, open, shut), look.cloak, at, 'cloth', drapeCape);
     // (its edges bound, and a band along its hem)
     for (const angle of [open, shut]) {
       binding(rows.map(([y, w, d]) => {
         const [x, z] = clothAt(angle, y, w, d, falls);
         return V(x, y, z);
-      }), thread, 0.0065);
+      }), thread, 0.0065, drapeCape);
     }
     const [[low, foot, deepest]] = rows;
     for (const [up, high, colour] of [[-0.004, 0.012, thread], [0.03, 0.011, thread], [0.012, 0.018, facing]]) {
       dress.add(trunk([[low + up, foot + 0.004, deepest + 0.004, 0], [low + up + high, foot + 0.003, deepest + 0.003, 0]], falls, open, shut), colour, at,
-        'cloth', follow);
+        'cloth', drapeCape);
     }
     for (const side of [-1, 1]) {
       dress.add(shapes.sphere(0.021, 10, 8).scale(1, 1, 0.5).translate(side * 0.1, 1.455, 0.096), 0xb08d45, at, 'metal', follow);

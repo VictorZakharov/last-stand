@@ -18,13 +18,21 @@ npm run castle -- delivery 60hz cellar               # both lifts, shelf handoff
 npm run castle -- freight 60hz                       # leather, hooves, cart, rollers and the water crossing
 npm run castle -- porters attachments                # tag fasteners, seals, slings and the rolling radius alone
 npm run castle -- cartwalk --at 0 --film 52 --hour 10 --clock --hero 0,13 # follow the delivery from the shed
+npm run castle -- harness --hour 10.0175 --clock --at 0.45 --film 6.5 --hero 0,13 # check the strap
+npm run castle -- harnessover --hour 10.088 --clock --at 1.1 --film 7.6 --hero 0,13 # watch both fists
 npm run castle -- porters 60hz                       # both sets of grips, lid, wheels, stair, gate, feet and elbows
 npm run castle -- porters 30hz tailoring             # hem clearance on the walking cast
 npm run castle -- loadrun --at 56 --film 28 --hour 10 --clock --hero 0,13 # the two-person lift
+npm run castle -- weighboard --hour 10.04 --clock --at 0 --film 6 --hero 0,13 # tally the frayed sack
+npm run castle -- weighboard --hour 10.073333333 --clock --at 0 --film 6 --hero 0,13 # reject broken wax
 npm run castle -- --cellars binrun --hour 10 --clock --at 100 --film 20 # chest to cellar
 npm run castle -- --keep kitchenrun --clock --hour 10.129166667 --at 1 --film 19 # same chest to pantry
 npm run castle -- workshop 30hz kitchen              # dough, cuffs, palm beside face and stew
 npm run castle -- workshop 30hz closing              # put away the hot tools and shears, recover them at dawn
+npm run castle -- workshop 60hz break                # the gate keys, sword and water yoke across supper
+npm run castle -- workshop 30hz redraw               # second camera, same boot, wrist and head positions
+npm run castle -- yokerack --hour 17.497916667 --clock --at 64.9 --film 8 --hero 0,13 # set down empty pails
+npm run castle -- yokerack --hour 17.9995 --clock --at 32.85 --film 9.5 --hero 0,13 # pick them up again
 npm run castle -- armour                             # Bram alone through the three passes, fittings and walk
 npm run castle -- chancery                           # Isolde at her desk, interrupted at four different tasks
 npm run castle -- passroad --at 17 --film 5 --hero 0,13 # tracing the northern road from the map side

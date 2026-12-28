@@ -43,9 +43,40 @@ function stitches(mesh: SkinnedMesh): Stitch[] {
   return matches;
 }
 
+// The cloak starts with a row 30 cm above the floor. Its hem must always
+// hang below the next row, including the corner next to the trailing leg.
+function capeCheck(mesh: SkinnedMesh, hz: number) {
+  const { position } = mesh.geometry.attributes;
+  let start = 0, width = 0;
+  const low = (i: number) => Math.abs(position.getY(i) - 0.3) < 1e-5 && position.getZ(i) < -0.02;
+  while (start < position.count && !low(start)) start++;
+  while (start + width < position.count && low(start + width)) width++;
+  if (width < 30 || Math.abs(position.getY(start + width) - 0.45) > 1e-5) throw Error('Missing cape');
+  const hem = new Vec3(), fold = new Vec3();
+  const previous = Array.from({ length: width }, () => new Vec3());
+  let drop = Infinity, speed = 0;
+  return {
+    sample(pose: ReturnType<SkinnedMesh['poser']>, t: number) {
+      for (let k = 0; k < width; k++) {
+        pose(start + k, hem);
+        pose(start + width + k, fold);
+        drop = Math.min(drop, fold.y - hem.y);
+        if (t > 0) speed = Math.max(speed, previous[k].distanceTo(hem) * hz);
+        previous[k].copy(hem);
+      }
+    },
+    report(measured: string[], faults: string[]) {
+      measured.push(`Cape ${width} folds drop ${drop.toFixed(3)}m, peak ${speed.toFixed(2)}m/s`);
+      if (!(drop > 0.015)) faults.push('Cape hem turned up');
+      if (!(speed < 2)) faults.push('Cape snapped at the landing');
+    },
+  };
+}
+
 function steps(body: Body, hz: number, sample: () => void, measured: string[], faults: string[], gown: boolean) {
   const dt = 1 / hz, speed = gown ? 0.95 : 0.74;
   const mesh = body.root.getObjectByName('castle cloth') as SkinnedMesh;
+  const cape = gown ? capeCheck(mesh, hz) : undefined;
   const { position } = mesh.geometry.attributes;
   const hem: number[] = [];
   const point = new Vec3();
@@ -65,12 +96,15 @@ function steps(body: Body, hz: number, sample: () => void, measured: string[], f
     body.root.rotation.y = sign > 0 ? 0 : Math.PI;
     for (let time = 0; time * speed < FRONT_FOOT - FRONT.edge + 1.8; time += dt) {
       const z = start + goal.z * time;
+      const onStairs = z > FRONT.edge - 0.9 && z < FRONT_FOOT + 0.86;
       const y = KEEP_FLOOR - STEP.rise * ((z - FRONT.edge) / FRONT.going + 0.5);
       body.root.position.set(0, Math.max(COURT, Math.min(KEEP_FLOOR, y)), z);
-      body.pose(dt, time, { goal, speed, stair, left: null, right: null, look: null, lean: 0, turn: 0 });
+      body.pose(dt, time, { goal, speed, stair: onStairs ? stair : undefined,
+        left: null, right: null, look: null, lean: 0, turn: 0 });
       body.root.updateMatrixWorld(true);
       sample();
       const pose = mesh.poser();
+      cape?.sample(pose, time);
       for (const i of hem) {
         pose(i, point).applyMatrix4(mesh.matrixWorld);
         const d = point.y - groundAt(point.x, point.z);
@@ -86,6 +120,7 @@ function steps(body: Body, hz: number, sample: () => void, measured: string[], f
       if (!(gap > 0)) faults.push('Skirt through stone ' + where);
     }
   }
+  cape?.report(measured, faults);
 }
 
 /** Measure the five anchors and all twenty corners, including on Isolde's
