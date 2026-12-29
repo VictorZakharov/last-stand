@@ -8,6 +8,10 @@
 // knows off his bar (combat/skills/ale.ts). His day is world/tavern.ts, his mugs game/mugs.ts.
 import type { SkillDef } from '../types';
 
+/** Depth measured from the centre. Keep the hearth, tools and work positions aligned with the rear wall. */
+export const TAVERN_HALF_DEPTH = 5.4;
+const BACK_WALL = -TAVERN_HALF_DEPTH;
+
 /** the keeper's name, and what he is (the talk's, the guide's and the village object's) */
 export const KEEPER = { name: 'Bertram Tunwell', title: 'Keeper of the Ember & Oak' } as const;
 
@@ -65,7 +69,7 @@ export const BACK_FOOT = { back: 0.07, high: 0.12 } as const;
 
 /** the kegs lying on their rack past the back counter's end, and the bottles' shelves hung over the counter: each
  *  one's footprint as it's drawn (room m; world/houses/tavern.ts builds them) */
-export const KEG_RACK = { x0: 4.65, x1: 5.35, z0: -3.9, z1: -2.4 } as const;
+export const KEG_RACK = { x0: 4.65, x1: 5.35, z0: BACK_WALL + 0.1, z1: BACK_WALL + 1.6 } as const;
 // (as deep as the bottles' two rows and no more: at 0.3 m his elbow met it as he turned with an arm raised)
 export const BOTTLE_SHELVES = { x0: 5.17, x1: 5.4, z0: -2.3, z1: 0.3 } as const;
 
@@ -81,10 +85,11 @@ export const TUB = { z: 0.3, r: 0.2, water: 0.1, high: 0.15 } as const;
  *  high it is with its handle (m: the lab keeps his free hands out of it) */
 export const MUG_ROW = { before: 0.06, r: 0.055, high: 0.16 } as const;
 
-/** the long table's middle line (room m), its benches with it: 82 cm of floor between its far bench and the west wall */
-// (at -3.8 there were 70, and his boots went 11 cm into the wall as he turned in there for a mug, `lab keeperday --parts
-// tables`)
-const LONG_TABLE_X = -3.68;
+/** the long table's middle and half sizes (room m), by the stair up the west wall, its one bench on its open side: 1.02 m
+ *  between it and the stair and 1.5 m past its end to the front wall, and the bench clear of the round the keeper walks
+ *  past the chess table with his broom. (It was 0.9 by 2.2 m and 80 cm off the stair: room for the keeper, 0.52 m
+ *  across, and none for a hero, 0.9 m: "having trouble sometimes going through here", Kenneth's) */
+export const LONG_TABLE = { x: -2.52, z: 1.5, hx: 0.36, hz: 0.95 } as const;
 /** how far along the room he stands at the back counter, its tub and its shelves (m: his knee, lifted as he steps up to
  *  it, clear of its front) */
 const AT_COUNTER = BACK.front - 0.41;
@@ -99,26 +104,29 @@ export const PLACES = {
   cask: { x: BAR.x + BAR.half + 0.36, z: -0.36, facing: WEST },
   // (a long arm's and a poker's length back from the fire: at 2.75 his boots were nearly in it, "he is too close to
   // that fire, distance him a bit")
-  hearth: { x: 0.6, z: -2.45, facing: NORTH },
+  hearth: { x: 0.6, z: BACK_WALL + 1.55, facing: NORTH },
   // (between two of the four stools round it: at 0.82, -0.68 he stood in the fourth, set there for chess of four)
   smallTable: { x: 1.06, z: -0.34, facing: Math.atan2(-0.76, 0.14) },
   // (the long table wiped from each of its ends, close in: from 0.45 m past its end, his rag went into the air)
-  longTable: { x: LONG_TABLE_X, z: 2.81, facing: NORTH },
-  longTableFar: { x: LONG_TABLE_X, z: 0.02, facing: 0 },
+  longTable: { x: LONG_TABLE.x + 0.18, z: LONG_TABLE.z + LONG_TABLE.hz + 0.31, facing: NORTH },
+  longTableFar: { x: LONG_TABLE.x, z: LONG_TABLE.z - LONG_TABLE.hz - 0.28, facing: 0 },
   // (the broom's corner at his left hand, which holds it: with the corner 10 cm to his right it crossed his face and
   // shins on its way there and back)
   broom: { x: 4.85, z: 1.52, facing: EAST },
   // (a step along from the fire, facing the stone from half a metre back, the poker's place before his right hand: from
   // 31 cm his wrist went 8 cm into the stone as he turned away, and stood alongside it he had to walk past it and come
   // back, "like a lost NPC" to a reviewer)
-  poker: { x: 1.2, z: -2.56, facing: NORTH },
+  poker: { x: 1.2, z: BACK_WALL + 1.44, facing: NORTH },
   // (round 7: past the bar's end in his own aisle, before the plates' shelf on the back wall, x 3.2 to 4.8, 1.95 up)
-  plates: { x: 4.65, z: -3.35, facing: NORTH },
+  plates: { x: 4.65, z: BACK_WALL + 0.65, facing: NORTH },
 } as const satisfies Record<string, Spot>;
 /** the chimney's stone as it faces the room (room m; world/tavernJoinery.ts `fireside` dresses it): from side to side,
  *  its face, how wide it is either side of the fire, how high the fire's opening is, and the keystone hung lower in its
  *  middle */
-export const CHIMNEY = { x0: -0.42, x1: 1.62, face: -3.16, back: -4, side: 0.44, opens: 1, key: { x0: 0.47, x1: 0.73, from: 0.97, face: -3.11 } } as const;
+export const CHIMNEY = {
+  x0: -0.42, x1: 1.62, face: BACK_WALL + 0.84, back: BACK_WALL, side: 0.44, opens: 1,
+  key: { x0: 0.47, x1: 0.73, from: 0.97, face: BACK_WALL + 0.89 },
+} as const;
 /** where the broom leans against the east wall by the bar's end, and the poker against the chimney's face by the fire
  *  (m, where its grip rests) */
 // (its handle's end on the plaster: at 5.32 it stood 3 cm in the wall, seen by the last pose review of #1689)
@@ -130,7 +138,7 @@ export const POKER_AT = { x: 1.46, z: CHIMNEY.face + 0.05 } as const;
  *  one's radius, a long one's half sizes across and along the room, m) */
 export const TABLES = {
   smallTable: { x: 0.3, z: -0.2, top: 0.76, reach: 0.32, r: 0.45 },
-  longTable: { x: LONG_TABLE_X, z: 1.4, top: 0.76, reach: 0.38, hx: 0.45, hz: 1.1 },
+  longTable: { ...LONG_TABLE, top: 0.76, reach: 0.38 },
   // (the party's round table by the hearth, its map on it: a mug is set down on it and he collects it from there)
   partyTable: { x: -3.2, z: -1.6, top: 0.76, reach: 0.6, r: 0.75 },
 } as const;

@@ -13,6 +13,7 @@ export default {
     + 'close up and as the player stands in the room',
   help: 'the tavern\'s mantel, herbs, bottles, lanterns and shelves: read and pictured',
   options: {
+    candles: { kind: 'switch', help: 'film the chess candle and measure the travel of its tip' },
     film: { kind: 'switch', help: 'film Pip singing and hopping in the tavern, with stereo audio' },
     canary: {
       kind: 'switch',
@@ -21,22 +22,26 @@ export default {
     ...COMMON_OPTIONS,
   },
   each(side, options) {
-    return side.command('dressing', { canary: Boolean(options.canary), film: Boolean(options.film) });
+    if (options.candles && options.film) throw new Error('choose --candles or --film');
+    return side.command('dressing', {
+      canary: Boolean(options.canary), film: Boolean(options.film), candles: Boolean(options.candles),
+    });
   },
   // (its moments written: the close-ups and the room)
   finish(results, options, session) {
-    if (options.film) {
+    if (options.film || options.candles) {
       const dir = session.outFor('dressing');
       mkdirSync(dir, { recursive: true });
       return results.map(([side, report]) => {
         if (report.problems.length) return asText(report);
-        const base = join(dir, side.filePrefix + 'hearthfinch');
-        writeFileSync(base + '.wav', Buffer.from(report.wav, 'base64'));
+        const base = join(dir, side.filePrefix + (options.candles ? 'candles' : 'hearthfinch'));
+        if (report.wav) writeFileSync(base + '.wav', Buffer.from(report.wav, 'base64'));
         // Solo preview without the tavern mix. Lift the quiet calls for playback only.
         execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(report.fps),
-          '-vcodec', 'mjpeg', '-i', 'pipe:0', '-i', base + '.wav', '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2',
-          '-c:v', 'libx264', '-threads', '2', '-crf', '20', '-pix_fmt', 'yuv420p', '-af', 'volume=10dB', '-c:a', 'aac',
-          '-b:a', '160k', '-movflags', '+faststart', base + '.mp4'],
+          '-vcodec', 'mjpeg', '-i', 'pipe:0', ...(report.wav ? ['-i', base + '.wav'] : []),
+          '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2', '-c:v', 'libx264', '-threads', '2', '-crf', '18',
+          '-pix_fmt', 'yuv420p', ...(report.wav ? ['-af', 'volume=10dB', '-c:a', 'aac', '-b:a', '160k'] : []),
+          '-movflags', '+faststart', base + '.mp4'],
         { input: Buffer.concat(report.frames.map(frame => Buffer.from(frame, 'base64'))), timeout: 25000 });
         return side.name + ': ' + report.text + '\n' + base + '.mp4';
       }).join('\n');

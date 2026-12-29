@@ -82,6 +82,7 @@ export {
 export { coopOutlineBattle, coopOutlineBlind, coopOutlineCost, coopOutlineFoe, coopOutlineSeen, coopOutlineSetting, coopOutlineStand, coopOutlineWhere } from './coopOutline';
 export { coopChoirCast, coopChoirSamples, coopChoirSetup, coopChoirSpawn } from './coopChoir';
 export { coopEmoteDropCopies, coopEmotePlay, coopEmoteStop, coopEmotesSeen } from './coopEmotes';
+export { coopLodgersSeen, coopLodgersUse, coopLodgersWatch } from './coopLodgers';
 export { coopPointAtSeat, coopSeatsSeen, coopSitOn, coopStandBySeat, coopStandUp } from './coopSeats';
 import { wallTouchInput } from './coopWallTouch';
 import { loadInput, watchLoadFrame } from './coopLoad';

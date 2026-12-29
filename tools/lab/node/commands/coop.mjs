@@ -40,6 +40,7 @@ export default {
         'banks',
         'betas',
         'helpers',
+        'lodgers',
         'load', 'load-servers',
         'gear-between',
         'hero-fire',

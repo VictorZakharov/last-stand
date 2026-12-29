@@ -18,7 +18,7 @@
 // "no AI slop", the camera among the rafters cutting his head off). Nothing of it is a light: the room keeps its ten.
 import { DoubleSide, LitMaterial, Mesh, Node, Outline, Vec2, Vec3 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
-import { HOUSES } from '../data/houses';
+import { HOUSES, type RoomId } from '../data/houses';
 import { HOME_LOFT } from '../data/decor';
 import { furnishing, type FurnitureId } from '../furniture/data/furniture';
 import { cabinet, movable } from '../furniture/world/furnitureKit';
@@ -38,7 +38,7 @@ const RISE = LOFT.top / LOFT.stair.steps;
 const RUN = (LOFT.stair.foot - LOFT.front) / LOFT.stair.steps;
 /** the loft's floor: its boards' thickness, the beam along its front and west edges (deep, tall), the joists under it
  *  (wide, tall, apart), the posts under its front beam (side) */
-const FLOOR = { boards: 0.05, beam: [0.18, 0.26], joist: [0.09, 0.18, 0.55], post: 0.14 };
+export const FLOOR = { boards: 0.05, beam: [0.18, 0.26], joist: [0.09, 0.18, 0.55], post: 0.14 };
 /** where the posts under the front beam stand (x: by the stair's east side, two along the nook clear of the stash's
  *  chest, one by the east wall), and the one at its west corner by the stair's head (the west beam spans from it to
  *  the back wall: the space under the loft open to the room's west side). The two along the nook 2 m apart, before the
@@ -103,7 +103,7 @@ function flightWall(b: Build): Wall {
 }
 
 /** the railings: a post's side and how far apart they stand at most, the rails' and the balusters' sides (m) */
-const RAIL = { post: 0.08, apart: 1.25, rail: [0.07, 0.06], baluster: 0.032, gap: 0.13 };
+export const RAIL = { post: 0.08, apart: 1.25, rail: [0.07, 0.06], baluster: 0.032, gap: 0.13 };
 /** how high a keep-off stands (m): from the floor past the railing (a body's circle is kept off its outline at a knee,
  *  a hip and a head, world/wall.ts) */
 const KEEP_HIGH = LOFT.top + LOFT.rail;
@@ -162,7 +162,7 @@ function loftRelief(): Relief {
 }
 
 /** A box of side `w` by `h` along the line from `a` to `b` (its length), added to `g`. */
-function beam(g: Node, a: Vec3, b: Vec3, w: number, h: number, m: LitMaterial): Mesh {
+export function beam(g: Node, a: Vec3, b: Vec3, w: number, h: number, m: LitMaterial): Mesh {
   const along = b.clone().sub(a), mesh = new Mesh(shapes.box(w, h, along.length()), m);
   mesh.position.copy(a).addScaledVector(along, 0.5);
   mesh.quaternion.setFromUnitVectors(new Vec3(0, 0, 1), along.normalize());
@@ -173,7 +173,7 @@ function beam(g: Node, a: Vec3, b: Vec3, w: number, h: number, m: LitMaterial): 
 
 /** `mesh` into the room's wall alone, drawn nowhere, placed as the room's group is (hulled: a body is kept off its
  *  outline), `use` what it is to what moves, `aloft` the floor it's on of the two (unset, both). */
-function intoWall(b: Build, mesh: Mesh, use: WallUse, aloft?: boolean): void {
+export function intoWall(b: Build, mesh: Mesh, use: WallUse, aloft?: boolean): void {
   const holder = new Node();
   holder.position.copy(b.g.position);
   holder.rotation.copy(b.g.rotation);
@@ -187,12 +187,12 @@ function intoWall(b: Build, mesh: Mesh, use: WallUse, aloft?: boolean): void {
  * same both sides): on floor `aloft` of the two alone (unset, both), and met by the camera's boom as a wall (`use`
  * 'wall') or by nothing but a body ('keep': the stair's sides, the loft's edges, the stair's head from under it).
  */
-function keepOff(b: Build, x0: number, z0: number, x1: number, z1: number, use: WallUse, aloft?: boolean,
-  name = 'keep-off'): void {
+export function keepOff(b: Build, x0: number, z0: number, x1: number, z1: number, use: WallUse, aloft?: boolean,
+  name = 'keep-off', high = KEEP_HIGH): void {
   const len = Math.hypot(x1 - x0, z1 - z0);
-  const mesh = new Mesh(shapes.box(len, KEEP_HIGH, 0.08), b.M.panel);
+  const mesh = new Mesh(shapes.box(len, high, 0.08), b.M.panel);
   mesh.name = name;
-  mesh.position.set((x0 + x1) / 2, KEEP_HIGH / 2, (z0 + z1) / 2);
+  mesh.position.set((x0 + x1) / 2, high / 2, (z0 + z1) / 2);
   mesh.rotation.y = -Math.atan2(z1 - z0, x1 - x0);
   intoWall(b, mesh, use, aloft);
 }
@@ -209,7 +209,7 @@ export function keepBox(b: Build, x0: number, z0: number, x1: number, z1: number
 
 // Each flight and gallery has its own batches so it follows the loft cutaway.
 // Keep the original handrails, posts, stair rise, walking surface and wall.
-function balusters(parent: Node, M: Mats, alongX: boolean) {
+export function balusters(parent: Node, M: Mats, alongX: boolean) {
   const styles = [0, 1, 2, 3, 4].map(index => {
     const g = new Node();
     g.userData.railStyle = index;
@@ -257,8 +257,8 @@ export const LOFT_BALUSTERS = 'loft balusters';
 
 /** A railing on the loft's floor from (x0, z0) to (x1, z1): posts at its ends and between, a handrail and a foot rail,
  *  balusters between them. */
-function railing(g: Node, M: Mats, x0: number, z0: number, x1: number, z1: number): void {
-  const y = LOFT.top, len = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / len, uz = (z1 - z0) / len;
+export function railing(g: Node, M: Mats, x0: number, z0: number, x1: number, z1: number, y = LOFT.top): void {
+  const len = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / len, uz = (z1 - z0) / len;
   const at = (t: number, up: number): Vec3 => new Vec3(x0 + ux * t, y + up, z0 + uz * t);
   const posts = Math.max(1, Math.ceil(len / RAIL.apart));
   for (let k = 0; k <= posts; k++) {
@@ -575,16 +575,16 @@ function nook(b: Build, hz: number): void {
  *  but where the wall's posts or what hangs on it stand, a knee brace either way under the plate from each of its
  *  posts (`shell`'s, at its ends and on a long wall its quarters). In the wall's frame, so it goes with it as the camera
  *  cuts it away. */
-function framing(g: Node, M: Mats, side: WallSide, high: number): void {
-  const [hx, hz] = HOUSES.home.half, length = side === 'back' || side === 'front' ? hx * 2 : hz * 2;
-  const wall = onWall(g, 'home', side), clear = FRAME_CLEAR[side];
+export function framing(g: Node, M: Mats, side: WallSide, high: number, id: RoomId = 'home', leaves = FRAME_CLEAR): void {
+  const [hx, hz] = HOUSES[id].half, length = side === 'back' || side === 'front' ? hx * 2 : hz * 2;
+  const wall = onWall(g, id, side), clear = leaves[side];
   // (the wall's posts where `shell` builds them: none by its door or a window)
   // (the front's opening to the Hall of Records runs wall to wall: no post by it, no girt across it, the studs from
   // its head)
-  const opening = side === 'front' ? openingOf('home') : null;
+  const opening = side === 'front' ? openingOf(id) : null;
   const holes = opening
     ? [{ x: 0, half: opening.half }]
-    : (HOUSES.home.windows ?? []).filter((w) => w.side === side).map((w) => ({ x: w.x, half: 0.45 }));
+    : (HOUSES[id].windows ?? []).filter((w) => w.side === side).map((w) => ({ x: w.x, half: 0.45 }));
   const posts = [-length / 2 + 0.1, length / 2 - 0.1, ...(length > 8 ? [-length / 4, length / 4] : [])]
     .filter((x) => !holes.some((h) => Math.abs(h.x - x) < h.half + 0.2));
   const free = (x: number, room: number): boolean => clear.every(([a, b]) => x + room < a || x - room > b);
@@ -633,13 +633,13 @@ const CEILING_PAST = 6;
  *  the boom over his shoulder in the loft stays under every beam of the ceiling and none crosses between it and him
  *  (from Victor's review, the camera among the beams with his head cut off). The camera's alone: it passes the
  *  room's walls (`Room.camera`). */
-function cameraCeiling(b: Build, high: number): Wall {
-  const [hx, hz] = HOUSES.home.half;
+export function cameraCeiling(b: Build, high: number, id: RoomId = 'home', under = RIDGE_UNDER): Wall {
+  const [hx, hz] = HOUSES[id].half;
   // (out past its back and sides too: the camera passes the room's walls, and a boom rising out past the back
   // wall went over the plane's edge into the beams' height, `lab loft`; not past its front, over the Hall of
   // Records, whose own ceiling is lower)
   const mesh = new Mesh(shapes.box(hx * 2 + CEILING_PAST * 2, 0.02, hz * 2 + CEILING_PAST), b.M.panel);
-  mesh.position.set(0, high - RIDGE_UNDER - 0.01, -CEILING_PAST / 2);
+  mesh.position.set(0, high - under - 0.01, -CEILING_PAST / 2);
   const holder = new Node();
   holder.position.copy(b.g.position);
   holder.rotation.copy(b.g.rotation);
