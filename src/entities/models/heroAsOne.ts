@@ -466,7 +466,7 @@ export class HeroAsOne {
 
   /** Original hero pieces currently hidden onto `CROWD_LAYER` and represented by `this.slots`. */
   private mergedPieces: MergedPiece[] = [];
-  /** A complete, still-unworn playable copy. A look, gear or dye change cancels this shortcut. */
+  /** A complete, still-unworn copy. A look, gear or dye change cancels this shortcut. */
   private prepared?: MergedPiece[];
   /** what a piece taken out of his slots hangs on there, made with his first slots */
   private gone: Node | null = null;
@@ -760,7 +760,10 @@ export class HeroAsOne {
   }
 
   /** a slot's clusters taken by the engine: its whole geometry drawn from now on */
-  private clustersTaken = (): void => this.applyFar();
+  private clustersTaken = (): void => {
+    // A display can finish clustering offstage. wearSlots will choose the live camera's rung.
+    if (this.built) this.applyFar();
+  };
 
   private applyFar(): void {
     const sun = sunRung(this.rung);
@@ -789,6 +792,9 @@ export class HeroAsOne {
     let settled = true;
     for (let i = 0; i < this.slots.length; i++) {
       const slot = this.slots[i];
+      // Muted displays have no shadow records. Unmuting withdraws the body, so wearSlots
+      // will check these levels before the first shadow is drawn in the selection room.
+      if (this.muted && slot.shadowOnly) continue;
       const current = slot.indexWhole === whole && (slot.indexSettled || slot.indexVersion === dv);
       if (!current) this.refreshSlot(slot, dv, whole);
       clusterSlot(slot, this.clustersTaken);
@@ -918,10 +924,32 @@ export class HeroAsOne {
       if (slot.totalVertices > MERGE_TURN) yield;
       this.refreshSlot(slot, shadowDetailVersion(), shadowsWhole());
       yield slot.mesh;
+      // The display's first view is across the square. Ask for its settled levels a slot at a time,
+      // after handing over the whole mesh. Otherwise the first draw copies all the worker inputs and
+      // uploads a temporary distance level for every slot while it waits. Playable spares start close.
+      if (!this.paused && clusterWanted(slot)) {
+        clusterSlot(slot, this.clustersTaken);
+        yield;
+      }
     }
-    // Only stowed playable copies stay in their original pose and gear until activation.
-    // A display copy may be posed, lit and shadow-muted on its way to a plinth.
-    if (this.paused && !this.dirty && this.slots.length) this.prepared = pieces;
+    if (!this.dirty && this.slots.length) this.prepared = pieces;
+  }
+
+  /** The first display can be built before the detail worker finishes. Catch up a scene slot per
+   *  spare slice while the display waits offstage or stands frozen across the square. Never block
+   *  the first view on a worker reply. A live hero handles later changes in refreshIndices. */
+  prepareDisplayLevel(): boolean {
+    if (this.built || !this.prepared || !HERO_CLUSTERS.on) return false;
+    const version = shadowDetailVersion();
+    if (version === this.detailVersion) return false;
+    for (const slot of this.slots) {
+      if (slot.shadowOnly || slot.indexSettled || slot.indexVersion === version) continue;
+      this.refreshSlot(slot, version, shadowsWhole());
+      clusterSlot(slot, this.clustersTaken);
+      return true;
+    }
+    this.detailVersion = version;
+    return false;
   }
 
   /** His slots for his pieces as they are now, each kept from before or made; `pieces` is given those merged. */
@@ -1112,7 +1140,9 @@ export class HeroAsOne {
       const layer = this.built && pieces[i]?.mesh === mesh ? CROWD_LAYER : WORLD_LAYER;
       if (apartBecause(mesh, layer)) return;
       const part = pieces[i++];
-      same = part?.mesh === mesh && part.material === mesh.material && part.casts === mesh.castShadow;
+      // The dais silences shadows after preparation. Compare the original caster choice, as partOf does.
+      same = part?.mesh === mesh && part.material === mesh.material
+        && part.casts === (mesh.castShadow || !!this.muted?.has(mesh));
     });
     return same && i === pieces.length;
   }
@@ -1124,6 +1154,8 @@ export class HeroAsOne {
       this.lastRebuild.kept = this.slots.length;
       this.lastRebuild.made = 0;
       this.dirty = false;
+      // pieceChanged watches the actual flag while the muted body is on stage.
+      if (this.muted) for (const piece of prepared) piece.casts = piece.mesh.castShadow;
       if (!this.built) this.wearSlots(this.slots, prepared);
       return;
     }

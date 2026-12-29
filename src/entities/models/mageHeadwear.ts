@@ -7,7 +7,8 @@ import { type Head } from './head';
 import { lozenge } from './mageRegalia';
 import { Sculpt } from './shapes';
 
-export function mageHeadwear(head: Head, gold: Material, bronze: Material, steel: Material, cloth: Material, bezel: Material, ruby: Material) {
+/** Give the background builder a break between fittings and between the crown's leaves. */
+export function* mageHeadwear(head: Head, gold: Material, bronze: Material, steel: Material, cloth: Material, bezel: Material, ruby: Material) {
   const pieces = new Sculpt();
   const mount = (name: string) => {
     const node = new Node();
@@ -38,8 +39,10 @@ export function mageHeadwear(head: Head, gold: Material, bronze: Material, steel
     };
     pieces.add(plate(band, 48, 2, 0.004), bronze, node);
     for (const v of [0, 1]) trim(node, band, v, 48, 0.0017);
+    yield;
     if (!tall) {
       for (const a of [0, -0.6, 0.6]) jewel(node, a, band(0.5 + a / TAU, 0.5, new Vec3()), a ? 0.016 : 0.035);
+      yield;
       continue;
     }
     for (let i = 0; i < 8; i++) {
@@ -57,6 +60,7 @@ export function mageHeadwear(head: Head, gold: Material, bronze: Material, steel
       pieces.add(plate(leaf, 8, 2, 0.003), bronze, node);
       trim(node, leaf, 1, 8, 0.0017);
       jewel(node, a, leaf(0.5, 0.12, new Vec3()), i % 2 ? 0.019 : 0.031);
+      yield;
     }
   }
 
@@ -71,6 +75,7 @@ export function mageHeadwear(head: Head, gold: Material, bronze: Material, steel
   };
   pieces.add(plate(folded, 36, 16, 0), cloth, cowl);
   trim(cowl, folded, 1, 36, 0.002);
+  yield;
 
   // An openwork half mask. Each eye has its own opening, bordered by the
   // swept brow and a cheek guard that drops to a point below the outer eye.
@@ -89,8 +94,9 @@ export function mageHeadwear(head: Head, gold: Material, bronze: Material, steel
     trim(mask, wing, 1, 32, 0.002);
     const tie: SurfaceFn = (u, v, out) => head.surface(side * (1.04 + u * 0.8), 0.25 + u * 0.14 + v * 0.074, 6, out);
     pieces.add(plate(tie, 9, 1, 0.002), bronze, mask);
+    yield;
   }
   jewel(mask, 0, head.surface(0, 0.3, 8), 0.042);
-  pieces.build();
+  yield* pieces.buildSteps();
   return [circlet, crown, mask, cowl];
 }

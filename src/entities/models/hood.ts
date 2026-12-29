@@ -133,23 +133,37 @@ export class HoodCloth {
   private needsReset = true;
   private readonly last = new Vec3();
 
-  constructor(private readonly o: HoodOptions) {
+  /** Cut the rest grid in strips. Only the finished hood can be attached to a live rig. */
+  static *cut(o: HoodOptions): Generator<void, HoodCloth, undefined> {
+    const { nu, nv } = o, W = nu + 1, n = W * (nv + 1);
+    const rest = new Float32Array(n * 3), hold = new Float32Array(n), keep = new Float32Array(n);
+    const share = new Float32Array(n);
+    for (let r = 0; r <= nv; r++) for (let c = 0; c <= nu; c++) {
+      if (c === 0 && r > 0 && r % 4 === 0) yield;
+      const i = r * W + c, w = o.hold(c / nu, r / nv);
+      o.shape(c / nu, r / nv, _p);
+      _p.toArray(rest, i * 3);
+      hold[i] = w;
+      // (critically: a spring held by `w` a step, its velocity kept by (1 - sqrt(w))^2, settles without ringing)
+      keep[i] = w >= DAMPED ? Math.min(DAMP, (1 - Math.sqrt(w)) ** 2) : DAMP;
+      share[i] = o.body ? o.body.share(c / nu, r / nv) : 0;
+    }
+    yield;
+    const hood = new HoodCloth(o, rest, hold, keep, share);
+    yield;
+    hood.layAsCut();
+    return hood;
+  }
+
+  private constructor(private readonly o: HoodOptions, rest: Float32Array, hold: Float32Array,
+    keep: Float32Array, share: Float32Array) {
     const { nu, nv } = o, W = nu + 1;
     this.W = W; this.n = W * (nv + 1);
     const n = this.n;
-    this.rest = new Float32Array(n * 3); this.pos = new Float32Array(n * 3); this.prev = new Float32Array(n * 3);
-    this.restBody = new Float32Array(n * 3); this.share = new Float32Array(n);
+    this.rest = rest; this.pos = new Float32Array(n * 3); this.prev = new Float32Array(n * 3);
+    this.restBody = new Float32Array(n * 3); this.share = share;
     this.tgt = new Float32Array(n * 3); this.lastTgt = new Float32Array(n * 3); this.local = new Float32Array(n * 3);
-    this.hold = new Float32Array(n); this.keep = new Float32Array(n);
-    for (let r = 0; r <= nv; r++) for (let c = 0; c <= nu; c++) {
-      const i = r * W + c, w = o.hold(c / nu, r / nv);
-      o.shape(c / nu, r / nv, _p);
-      this.rest.set([_p.x, _p.y, _p.z], i * 3);
-      this.hold[i] = w;
-      // (critically: a spring held by `w` a step, its velocity kept by (1 - sqrt(w))^2, settles without ringing)
-      this.keep[i] = w >= DAMPED ? Math.min(DAMP, (1 - Math.sqrt(w)) ** 2) : DAMP;
-      this.share[i] = o.body ? o.body.share(c / nu, r / nv) : 0;
-    }
+    this.hold = hold; this.keep = keep;
     this.layClear();
     this.link(nu, nv);
     this.anchor = new Int32Array(this.n).fill(-1);
@@ -208,7 +222,6 @@ export class HoodCloth {
         }
       }
     }
-    this.layAsCut();
   }
 
   /** The meshes laid as the cloth is cut. His pieces' fewer triangles are made once, before he's first stepped
@@ -226,15 +239,15 @@ export class HoodCloth {
   private layClear(): void {
     const { joint, body, bodies, clear } = this.o, R = this.rest;
     joint.updateWorldMatrix(true, false);
-    for (const B of bodies) B.joint.updateWorldMatrix(true, false);
+    for (const B of bodies) {
+      B.joint.updateWorldMatrix(true, false);
+      this.bodyInv.push(new Mat4().copy(B.joint.matrixWorld).invert());
+    }
     _inv.copy(joint.matrixWorld).invert();
     for (let i = 0; i < this.n; i++) {
       if (this.hold[i] >= 1) continue;
       _p.set(R[i * 3], R[i * 3 + 1], R[i * 3 + 2]).applyMatrix4(joint.matrixWorld);
-      for (const B of bodies) {
-        _m.copy(B.joint.matrixWorld).invert();
-        outOf(B, _p, _m, clear);
-      }
+      for (let b = 0; b < bodies.length; b++) outOf(bodies[b], _p, this.bodyInv[b], clear);
       _p.applyMatrix4(_inv);
       R[i * 3] = _p.x; R[i * 3 + 1] = _p.y; R[i * 3 + 2] = _p.z;
     }
