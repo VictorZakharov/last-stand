@@ -43,3 +43,52 @@ export function detailTriangles<P extends IndexPart>(parts: readonly P[], count:
   });
   return requireReduction && !changed ? null : mergeTriangles(parts, sources, count);
 }
+
+/** Detail levels share vertices but each new index can allocate a buffer and a draw.
+ * Charge the actual synchronous cost once per transfer, across all clients of a frame.
+ * No backlog survives a change of view. A miss keeps the nearest finer resident level. */
+export class DetailResidency<T extends object, Owner> {
+  private readonly ready = new WeakSet<T>();
+  private remaining = 0;
+  private slots = 0;
+
+  private readonly now: () => number;
+  private readonly transfer: (owner: Owner, level: T) => void;
+
+  constructor(now: () => number, transfer: (owner: Owner, level: T) => void) {
+    this.now = now;
+    this.transfer = transfer;
+  }
+
+  begin(milliseconds: number, transfers: number): void {
+    this.remaining = milliseconds;
+    this.slots = transfers;
+  }
+
+  resident(level: T): boolean { return this.ready.has(level); }
+
+  /** Also used by explicit background builds, which have their own schedule. */
+  prepare(owner: Owner, level: T): void {
+    if (this.ready.has(level)) return;
+    this.transfer(owner, level);
+    this.ready.add(level);
+  }
+
+  /** The caller owns level zero and may impose a separate memory limit. Never spend a
+   * second transfer on an intermediate level when the requested one cannot be admitted. */
+  select(owner: Owner, levels: readonly (T | null)[], want: number, allow: boolean): T | undefined {
+    for (let i = want; i > 0; i--) {
+      const level = levels[i];
+      if (!level) continue;
+      if (this.ready.has(level)) return level;
+      if (allow && this.slots > 0 && this.remaining > 0) {
+        const start = this.now();
+        this.slots--;
+        this.prepare(owner, level);
+        this.remaining -= this.now() - start;
+        return level;
+      }
+      allow = false;
+    }
+  }
+}

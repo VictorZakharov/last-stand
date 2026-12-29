@@ -48,6 +48,10 @@ export class Engine {
      */
     add_node(parent: number): number;
     /**
+     * Parent-first node indices relative to the batch. The external parent takes each root (u32::MAX).
+     */
+    add_node_branch(parent: number, parents: Uint32Array | number[]): Uint32Array;
+    /**
      * Like `add_clusters` with worker-prepared meshlets. Each run names the first word
      * and corner count. The next words are its local corners, then the mesh vertex table
      * up to the start of the next run. Invalid input or an unavailable pool returns false.
@@ -820,6 +824,10 @@ export class Engine {
      */
     set_node_drawn_flags(id: number, flags: number): void;
     /**
+     * Replace a retained draw's mesh, keeping its skin, node, flags and other bindings.
+     */
+    set_node_drawn_mesh(id: number, mesh: number): void;
+    /**
      * A node moved under another.
      */
     set_node_parent(id: number, parent: number): void;
@@ -1094,6 +1102,10 @@ export class Front {
      */
     add_node(parent: number): number;
     /**
+     * Parent-first node indices relative to the batch. The external parent takes each root (u32::MAX).
+     */
+    add_node_branch(parent: number, parents: Uint32Array | number[]): Uint32Array;
+    /**
      * A skin whose bones follow the nodes `joints`, each bound with its inverse in `inverses`, 16 floats a bone.
      */
     add_skin(joints: Uint32Array | number[], inverses: Float32Array | number[]): number;
@@ -1285,6 +1297,10 @@ export class Front {
      * A record drawn on a node given other flags.
      */
     set_node_drawn_flags(id: number, flags: number): void;
+    /**
+     * Replace a retained draw's mesh, keeping its skin, node, flags and other bindings.
+     */
+    set_node_drawn_mesh(id: number, mesh: number): void;
     /**
      * A node moved under another.
      */
@@ -1760,6 +1776,7 @@ export interface InitOutput {
     readonly engine_add_mesh: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number) => number;
     readonly engine_add_mesh_sharing: (a: number, b: number, c: number, d: number) => number;
     readonly engine_add_node: (a: number, b: number) => number;
+    readonly engine_add_node_branch: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly engine_add_packed_clusters: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => number;
     readonly engine_add_packed_mesh: (a: number, b: number, c: number) => number;
     readonly engine_add_pulled: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => void;
@@ -1935,6 +1952,7 @@ export interface InitOutput {
     readonly engine_set_mover_faces: (a: number, b: number, c: number) => void;
     readonly engine_set_moving_reuse: (a: number, b: number) => void;
     readonly engine_set_node_drawn_flags: (a: number, b: number, c: number) => void;
+    readonly engine_set_node_drawn_mesh: (a: number, b: number, c: number) => void;
     readonly engine_set_node_parent: (a: number, b: number, c: number) => void;
     readonly engine_set_over_drawn: (a: number, b: number) => void;
     readonly engine_set_particles_quarter: (a: number, b: number) => void;
@@ -1994,6 +2012,7 @@ export interface InitOutput {
     readonly framebudget_forced: (a: number) => number;
     readonly framebudget_left: (a: number, b: number) => number;
     readonly front_add_node: (a: number, b: number) => number;
+    readonly front_add_node_branch: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly front_add_skin: (a: number, b: number, c: number, d: number, e: number) => number;
     readonly front_bones: (a: number, b: number) => number;
     readonly front_crowd_add: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number) => void;
@@ -2044,6 +2063,7 @@ export interface InitOutput {
     readonly front_record_width: (a: number) => number;
     readonly front_records: (a: number, b: number) => number;
     readonly front_set_node_drawn_flags: (a: number, b: number, c: number) => void;
+    readonly front_set_node_drawn_mesh: (a: number, b: number, c: number) => void;
     readonly front_set_node_parent: (a: number, b: number, c: number) => void;
     readonly front_take_panels: (a: number, b: number) => void;
     readonly front_ui_content: (a: number, b: number, c: number, d: number) => void;
@@ -2217,12 +2237,12 @@ export interface InitOutput {
     readonly windfield_count: (a: number) => number;
     readonly windfield_draw: (a: number, b: number, c: number, d: number) => void;
     readonly windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly __wasm_bindgen_func_elem_1876: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1876_472: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1876_473: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_3384: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_3409: (a: number, b: number, c: any, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1873: (a: number, b: number, c: any) => void;
+    readonly __wasm_bindgen_func_elem_1883: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1883_476: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1883_477: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_3391: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_3416: (a: number, b: number, c: any, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1880: (a: number, b: number, c: any) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number, b: number, c: number) => void;

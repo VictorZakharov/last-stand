@@ -57,6 +57,7 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   joining (`coopOpen`'s `extra`): the lab seeds every page's alike, and two that opened in one step drew one link
   id, the room seating them both in one slot. `relayLoad.mjs` replays a phase's messages through the real relay in
   a process of its own, `ws` taken from `server/relay`'s packages as it runs, so `lab:test` needs none of them.
+- `frameThreads.mjs` reports each exit's first callback even when it falls outside the ten longest elapsed times. A missing CPU timestamp is unknown, never zero.
 - `frameThreads.mjs` keeps the complete frame report even when Chrome fails to send the trace.
   The timing error still fails the command. On long Crypt walks collect only the frame marks. All browser
   tasks together overflowed the 64 MiB trace and exceeded 30 s of delivery time. Report a missing thread clock as

@@ -168,8 +168,29 @@ export class Stage implements StageLink {
   /** `node` and what's under it made the engine's, under engine node `parent`. */
   private enter(node: Node, parent: number): void {
     if (node.engineId !== NONE) return;
-    const id = this.core.engine.add_node(parent);
+    if (!node.children.length) {
+      const id = this.core.engine.add_node(parent);
+      this.core.freshViews();
+      this.attach(node, id, parent);
+      return;
+    }
+    // Preserve traversal order and skip already linked branches. Recycled IDs need not be contiguous.
+    const nodes: Node[] = [], parents: number[] = [];
+    function visit(part: Node, above: number): void {
+      if (part.engineId !== NONE) return;
+      const index = nodes.length;
+      nodes.push(part);
+      parents.push(above);
+      for (const child of part.children) visit(child, index);
+    }
+    visit(node, NONE);
+    const ids = this.core.engine.add_node_branch(parent, Uint32Array.from(parents));
     this.core.freshViews();
+    if (ids.length !== nodes.length) throw new Error('Invalid stage hierarchy');
+    for (let i = 0; i < ids.length; i++) this.attach(nodes[i], ids[i], i ? ids[parents[i]] : parent);
+  }
+
+  private attach(node: Node, id: number, parent: number): void {
     this.room(id + 1);
     this.nodes[id] = node;
     this.parents[id] = parent;
@@ -182,7 +203,6 @@ export class Stage implements StageLink {
     if (node instanceof Light) this.lights.add(node);
     else if (node instanceof Points || node instanceof Sprite || node instanceof Line) this.sprites.add(node);
     else if (node instanceof Mesh) this.draws.add(node);
-    for (const child of node.children) this.enter(child, id);
   }
 
   /** `node` and what's under it let go by the engine. */

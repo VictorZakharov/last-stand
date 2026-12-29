@@ -15,7 +15,7 @@ import { holdHour } from '../../../src/game/clock';
 import { groundHeight } from '../../../src/world/ground';
 import { faceCamera, viewMode } from '../../../src/core/renderer';
 import { HALL, TERRACE } from '../../../src/data/village';
-import { heroesStanding, standHeroes, stillSaid } from '../../../src/game/hall';
+import { heroesStanding, showStanding, standHeroes, stillSaid } from '../../../src/game/hall';
 import { stillAsOne } from '../../../src/entities/models/stillAsOne';
 import { isWarm } from '../../../src/game/warm';
 import { changedShare, countedFrame, viewBy, type Counted } from './villageHallCull';
@@ -170,6 +170,16 @@ async function checkReturn(lab: Lab, stand: Stand, problems: string[]): Promise<
     return shown;
   };
   const before = displayed();
+  // Fog can hide a plinth even while the rest of the hall is in the view.
+  showStanding(() => false);
+  try {
+    standHeroes(true, 0, true);
+    if (displayed().size) problems.push('a hidden plinth still drew a merged hero');
+  } finally {
+    showStanding(() => true);
+  }
+  const visible = displayed();
+  if ([...before].some(mesh => !visible.has(mesh))) problems.push('hiding a plinth discarded its merged meshes');
   faceCamera(stand.facing + Math.PI);
   await lab.step(3);
   if (heroesStanding().length || displayed().size) problems.push('a distant hero stayed visible behind the camera');

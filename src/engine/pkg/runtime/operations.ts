@@ -12,9 +12,16 @@ export function pictureMark(stage: 'render' | 'present', label: string, edge: 's
 export function operations(device: Engine) {
   return {
     add_node: device.add_node.bind(device),
+    add_node_branch(parent: number, parents: Uint32Array, expected: Uint32Array) {
+      const ids = device.add_node_branch(parent, parents);
+      if (ids.length !== expected.length || ids.some((id, i) => id !== expected[i])) {
+        throw new Error('Bulwark branch ids differ on device');
+      }
+    },
     set_node_parent: device.set_node_parent.bind(device),
     drop_node: device.drop_node.bind(device),
     draw_on_node: device.draw_on_node.bind(device),
+    set_node_drawn_mesh: device.set_node_drawn_mesh.bind(device),
     set_node_drawn_flags: device.set_node_drawn_flags.bind(device),
     drop_node_drawn: device.drop_node_drawn.bind(device),
     add_skin: device.add_skin.bind(device),

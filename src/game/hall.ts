@@ -6,6 +6,8 @@
 import { Color, Frustum, LitMaterial, Mat4, Material, Mesh, Node, Sphere, Vec3, WebGPUCoordinateSystem } from '../engine/api/index.ts';
 import { G } from '../state';
 import { CLASSES, CLASS_IDS } from '../data/classes/index';
+import { crowdFar } from '../entities/models/crowd';
+import { detailAt } from '../entities/models/farDetail';
 import { Player } from '../entities/player';
 import { buildOffstage, standOffstage } from '../entities/heroBuild';
 import { loadProfile, peekProfile } from '../loot/profile';
@@ -340,6 +342,8 @@ export function openHall(focusId: string, step?: () => Promise<void>, eager = fa
   G.player.show(false);
   G.player.heroAsOne.park();
   hidePartners();
+  villageEye.copy(G.camera.position);
+  villageDetail = detailAt(villageEye.distanceTo(G.player.obj.position));
   G.arena.showHall(true);
   slots = CLASS_IDS.map(id => ({ id, profile: profileOf(id), progress: 0, playable: !step }));
   reclaimRow();
@@ -775,7 +779,8 @@ function* hallHeroSteps(id: string, profile: Profile, look = buildableLook(id, p
   const i = CLASS_IDS.indexOf(id);
   const at = new Vec3(TERRACE.x + HALL.plinths[i], 0, HALL.plinthZ);
   at.y = groundHeight(at.x, at.z);
-  yield* standOffstage(player, job, () => restingSteps(player, at, -HALL.plinths[i] * 0.06), prepareGeometry(player));
+  const rest = () => restingSteps(player, at, -HALL.plinths[i] * 0.06);
+  yield* standOffstage(player, job, rest, prepareGeometry(player, at));
   // The glow changes the materials the merge keys on. Set it before preparing either version.
   glowingHead(player);
   yield* handedOver(player.obj);
@@ -810,9 +815,9 @@ export function* spareSteps(id: string, profile = profileOf(id), look = buildabl
 }
 
 /** Prepare whole meshes first so the detail levels can reuse their resident vertex buffers. */
-function* prepareGeometry(player: Player): Generator<BuildStep, void, undefined> {
+function* prepareGeometry(player: Player, at?: Vec3): Generator<BuildStep, void, undefined> {
   if (AHEAD.loadMeshes) yield* AHEAD.loadMeshes(player.obj, RIBBON_STEPS);
-  yield* player.farDetail.prepareClose();
+  yield* player.farDetail.prepareClose(at && detailAt(G.camera.position.distanceTo(at)));
 }
 
 /** Merged geometry is distinct from the pieces used for still poses. Each slot is checked again at the live draw. */
@@ -1025,6 +1030,8 @@ let busyDraws = 0;
 // A new practice session needs fresh meters and bodies. Construct one at a time behind the hall.
 // Hidden, outside G.enemies, they can neither be targeted nor tick before the village returns.
 const yard: Enemy[] = [];
+const villageEye = new Vec3();
+let villageDetail: ReturnType<typeof detailAt>;
 function makeDummy(i: number): Enemy {
   const [x, z] = YARD_DUMMIES[i];
   return new Enemy('dummy', { pos: new Vec3(x, 0, z), facing: YARD_DUMMY_FACING });
@@ -1286,6 +1293,9 @@ export function updateHall(dt: number): void {
   if (G.mode === 'menu' && yard.length < YARD_DUMMIES.length) {
     const dummy = makeDummy(yard.length);
     dummy.obj.visible = false;
+    // Prepare the first village view, not the camera in the selection room. Animation
+    // checks the actual distance again on arrival, including a change of view.
+    crowdFar(dummy, villageEye.distanceTo(dummy.obj.position));
     yard.push(dummy);
   }
   const t = G.time;
@@ -1293,7 +1303,7 @@ export function updateHall(dt: number): void {
   const spare = focused && slots[focus].playable ? spares.get(focused.id)?.player : undefined;
   if (spare !== previewSpare) {
     previewSpare = spare;
-    previewSteps = spare?.farDetail.prepareClose(true);
+    previewSteps = spare?.farDetail.prepareClose(villageDetail, true);
     spare?.readySits();
   } else if (registered !== spare) {
     registerSpare(spare);

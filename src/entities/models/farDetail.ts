@@ -5,6 +5,8 @@
 // meshoptimizer: no vertex moved, so his colours, normals and skin are as they were), and its own again within
 // `FAR.back`. A swap of geometry: no program, no material. `?farDetail=0` draws every triangle at any distance, for
 // A/B.
+import { DetailResidency } from '../../engine/pkg/runtime/triangles.ts';
+import { perfClock } from '../../core/perfClock';
 import { registeredWhole, setWholeGeometry } from './wholeGeometry';
 import { Attribute, Geometry, InstancedMesh, Material, Mesh, Node } from '../../engine/api/index.ts';
 import { ownerName } from '../../engine/slowMeshes';
@@ -31,7 +33,7 @@ export const farHandOver = {
   vertices: 40000,
 };
 
-/** the coarse geometries handed over to the engine */
+/** Shadow casters already handed over. Body levels belong to DetailResidency. */
 const handed = new WeakSet<Geometry>();
 
 /** the frame the hand-over's budget was last begun in (the browser's frame time, the game's clock), and what's left
@@ -49,12 +51,21 @@ function frameBudget(): number {
     budgetFrame = now;
     budgetGame = G.time;
     budgetLeft = farHandOver.vertices;
+    levels.begin(0.5, 4);
   }
   return budgetLeft;
 }
 
 /** whether heroes go coarse at all (`?farDetail=0`: never; a harness's hold) */
 export const farDetailOn = { on: typeof location === 'undefined' || !/[?&]farDetail=0/.test(location.search) };
+
+/** Capture the projection too. The hall camera can have a different zoom from the village. */
+export function detailAt(distance: number) {
+  return {
+    own: farDetailOn.on ? rungAt(0, distance, 'own') : 0,
+    hands: farDetailOn.on ? rungAt(0, distance, 'hand') : 0,
+  };
+}
 
 /** One hero's far detail: told how far the camera is each frame. */
 export interface FarDetail {
@@ -63,7 +74,7 @@ export interface FarDetail {
   /** the meshes that have a coarse geometry */
   readonly meshes: number;
   /** A spare's first close view. While focused, keep taking late worker results until interrupted. */
-  prepareClose(focused?: boolean): Generator<void, void, undefined>;
+  prepareClose(view?: ReturnType<typeof detailAt>, focused?: boolean): Generator<void, void, undefined>;
   /** Settle the offstage body at its actual distance without consuming the live scene's upload queue. */
   poseOffstage(poses: Generator<void, void, undefined>): Generator<void, void, undefined>;
   update(distance: number): void;
@@ -202,6 +213,17 @@ function countName(names: Record<string, number>, name: string): void {
   names[name] = (names[name] ?? 0) + 1;
 }
 
+// The vertex limit alone admits dozens of tiny index buffers at once. Select the requested
+// level across the row and keep drawing the nearest finer resident one until it fits.
+const levels = new DetailResidency<Geometry, Mesh>(() => perfClock.now(), (mesh, fewer) => {
+  const standIn = new Mesh(fewer, mesh.material);
+  standIn.name = mesh.name + ' afar';
+  farHandOver.prepare?.([standIn]);
+  budgetLeft -= fewer.attributes.position.count;
+  FAR_SAID.rungsHanded++;
+  countName(FAR_SAID.handedNames, 'apart: ' + standIn.name);
+});
+
 /** Some of the casters waiting handed over, `left` vertices at most: what's left of it. */
 function handCastersOver(left: number): number {
   const ver = shadowDetailVersion();
@@ -308,7 +330,7 @@ function goesCoarse(mesh: Mesh): boolean {
 export function farDetail(root: Node | readonly Mesh[], foe = false, whole = false): FarDetail {
   /** each mesh that goes coarse, with its own geometry and its rungs' (none at 0) */
   let pairs: Pair[] = [];
-  /** the rungs' geometries still to be handed over, each with a mesh it's drawn for, the first first */
+  /** Foes share one coarse level, primed before they recede. Heroes select their own live level. */
   let waiting: [Mesh, Geometry][] = [];
   let found = -1;
   /** whether every mesh's fewer triangles were settled as they were found (`detailSettled`), and whether every
@@ -351,7 +373,7 @@ export function farDetail(root: Node | readonly Mesh[], foe = false, whole = fal
       const inPool = inThePool(pair, pooling);
       if (inPool === 'waiting') poolWaiting = true;
       if (inPool === 'pooled') poolHeld = true;
-      const geometry = inPool === 'pooled' ? pair.whole : rungGeometry(pair, pair.hand ? wantHands : want);
+      const geometry = inPool === 'pooled' ? pair.whole : rungGeometry(pair, pair.hand ? wantHands : want, !foe);
       if (pair.mesh.geometry !== geometry) pair.mesh.geometry = geometry;
       // The roof mutes the distant dais. The draw cannot use a caster there. Leave any shared
       // geometry's existing caster alone, and check the sun again when this piece can cast.
@@ -361,52 +383,18 @@ export function farDetail(root: Node | readonly Mesh[], foe = false, whole = fal
     handRung = wantHands;
   };
 
-  /** Some of the coarse geometries still waiting handed over: whether any was. */
-  const handOver = (one = false): boolean => {
-    const prepare = farHandOver.prepare;
-    // Only the live update drains the shared caster queue.
-    let left = one ? frameBudget() : handCastersOver(frameBudget()), any = false;
-    while (waiting.length && left > 0) {
-      const [mesh, fewer] = waiting.shift()!;
-      if (handed.has(fewer)) continue;
-      // (merged away, it's never drawn: queued again if it comes apart, `apartNow`)
-      if (!foe && farPool.drawnApart?.(mesh) === false) continue;
-      // (a stand-in drawing it as the mesh would: the engine keys what it's handed by the geometry)
-      const standIn = new Mesh(fewer, mesh.material);
-      standIn.name = `${mesh.name} afar`;
-      prepare?.([standIn]);
-      handed.add(fewer);
-      FAR_SAID.rungsHanded++;
-      countName(FAR_SAID.handedNames, `${farPool.drawnApart?.(mesh) === false ? 'merged away' : 'apart'}: ${standIn.name}`);
-      left -= fewer.attributes.position.count;
-      any = true;
-      if (one) break;
-    }
-    budgetLeft = left;
-    return any;
-  };
-
-  /** Whether `pair`'s mesh is drawn on its own now, asked again only as its layers change: come apart (a gear change
-   *  takes it out of his slots), its rungs not handed over are queued again. */
+  /** A loose piece can start drawing after a change of gear. Recheck its role when the layer moves. */
   const apartNow = (pair: Pair): boolean => {
     if (foe || !farPool.drawnApart) return true;
     const mask = pair.mesh.layers.mask;
-    if (pair.mask === mask && pair.apart !== undefined) return pair.apart;
-    const was = pair.apart;
-    pair.mask = mask;
-    pair.apart = farPool.drawnApart(pair.mesh);
-    if (pair.apart && was === false) queueRungs(pair);
+    if (pair.mask !== mask || pair.apart === undefined) {
+      pair.mask = mask;
+      pair.apart = farPool.drawnApart(pair.mesh);
+    }
     return pair.apart;
   };
 
-  /** `pair`'s rungs not handed over queued to be. */
-  const queueRungs = (pair: Pair): void => {
-    for (const fewer of pair.rungs) {
-      if (fewer && !handed.has(fewer)) waiting.push([pair.mesh, fewer]);
-    }
-  };
-
-  /** `pair`'s rungs made (those its pieces have made), and those not handed over queued. */
+  /** The rungs available from the simplifier. Only foes prime their coarse level unconditionally. */
   const makeRungs = (pair: Pair): boolean => {
     let made = false;
     for (let at = 1; at < pair.rungs.length; at++) {
@@ -414,7 +402,7 @@ export function farDetail(root: Node | readonly Mesh[], foe = false, whole = fal
       pair.rungs[at] = fewer;
       if (!fewer) continue;
       made = true;
-      if (!handed.has(fewer)) waiting.push([pair.mesh, fewer]);
+      if (foe && !levels.resident(fewer)) waiting.push([pair.mesh, fewer]);
     }
     return made;
   };
@@ -527,37 +515,41 @@ export function farDetail(root: Node | readonly Mesh[], foe = false, whole = fal
   return {
     get far() { return far; },
     get meshes() { return pairs.length; },
-    *prepareClose(focused = false) {
+    *prepareClose(view, focused = false) {
       if (detailPending()) tickDetail();
       if (!focused && found < 0) yield* findBehind();
       else find();
       yield;
-      if (focused) {
-        // The hall advances this once per frame. Spend unused budget on one mesh,
-        // also after the initial allowance or a late answer from the simplifier.
-        // A choice can interrupt any yield. update() continues with the same queue.
-        for (;;) {
-          while (waiting.length) {
-            handOver(true);
-            yield;
-          }
-          show(0);
-          if (settled && wasWhole === shadowsWhole()) return;
-          while (found === shadowDetailVersion()) yield;
-          find();
-          yield;
-        }
-      }
-      // Spend at most the first update's allowance across all turns. Later frames may have
-      // their own live uploads, so check their remaining budget again after each pause.
+      // A display and a focused spare know their first view. Prime just its best available
+      // level. An unfocused spare can use one allowance on nearby levels.
       let left = frameBudget();
-      while (waiting.length && left > 0) {
-        const before = frameBudget();
-        if (!handOver(true)) break;
-        left -= before - budgetLeft;
+      for (;;) {
+        for (const pair of pairs) {
+          if (!apartNow(pair)) continue;
+          const limit = view ? (pair.hand ? view.hands : view.own) : TOP_RUNG;
+          for (let i = 1; i <= limit; i++) {
+            const level = pair.rungs[view ? limit + 1 - i : i];
+            if (!level) continue;
+            if (!levels.resident(level)) {
+              const available = frameBudget();
+              if (!focused && (available <= 0 || (!view && left <= 0))) break;
+              if (focused && available <= 0) do { yield; } while (frameBudget() <= 0);
+              levels.prepare(pair.mesh, level);
+              left -= level.attributes.position.count;
+              yield;
+            }
+            if (view) break;
+          }
+        }
+        // The spare is already registered and hidden. Apply loose meshes here too so
+        // their draw records can settle before Enter. update() checks the live view.
+        if (focused && view) show(view.own, view.hands);
+        else show(0);
+        if (!focused || (settled && wasWhole === shadowsWhole())) return;
+        while (found === shadowDetailVersion()) yield;
+        find();
         yield;
       }
-      show(0);
     },
     *poseOffstage(poses) {
       offstage = true;
@@ -575,12 +567,21 @@ export function farDetail(root: Node | readonly Mesh[], foe = false, whole = fal
       if (found !== ver && (!settled || wasWhole !== shadowsWhole())) find();
       const want = !farDetailOn.on ? 0 : foe ? (far ? 1 : 0) : rungAt(rung, distance, 'own');
       const wantHands = !farDetailOn.on || foe ? want : rungAt(handRung, distance, 'hand');
-      const needsHandOver = waiting.length > 0 || castersWaiting.length > 0
-        || (castersBuilding.size > 0 && castersBuildingVersion !== ver);
-      // (those handed over this frame are drawn with the rest; a geometry the model swapped in itself, a glove taken
-      // off, is taken as its own at once)
-      if (needsHandOver && handOver()) show(want, wantHands);
-      else if (want !== rung || wantHands !== handRung || (!foe && (want > 0 || poolWaiting || poolHeld))) {
+      if (castersWaiting.length || (castersBuilding.size && castersBuildingVersion !== ver)) {
+        budgetLeft = handCastersOver(frameBudget());
+      }
+      let changed = false;
+      if (waiting.length) {
+        frameBudget();
+        while (waiting.length && budgetLeft > 0) {
+          const [mesh, fewer] = waiting.shift()!;
+          levels.prepare(mesh, fewer);
+          changed = true;
+        }
+      }
+      const active = !foe && (want || wantHands || poolWaiting || poolHeld);
+      if (changed || want !== rung || wantHands !== handRung || active) {
+        if (!foe && (want || wantHands)) frameBudget();
         show(want, wantHands);
       }
     },
@@ -637,14 +638,11 @@ function castFromSunRung(pair: Pair, sun: number): void {
 
 /** The geometry `pair` is drawn from at rung `want`: the nearest rung under it that's made and handed over, its points
  *  as its own geometry's now, or its own. */
-function rungGeometry(pair: Pair, want: number): Geometry {
-  for (let at = want; at > 0; at--) {
-    const fewer = pair.rungs[at];
-    if (!fewer || !handed.has(fewer)) continue;
-    matchAttributes(pair.whole, fewer);
-    return fewer;
-  }
-  return pair.whole;
+function rungGeometry(pair: Pair, want: number, live: boolean): Geometry {
+  const fewer = levels.select(pair.mesh, pair.rungs, want, live && budgetLeft > 0);
+  if (!fewer) return pair.whole;
+  matchAttributes(pair.whole, fewer);
+  return fewer;
 }
 
 /** `fewer`'s attributes made `whole`'s where `whole`'s were swapped since it was made (it shares them). */

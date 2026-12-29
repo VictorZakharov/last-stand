@@ -1,6 +1,7 @@
 // lab behind --isolate. Charge the entire callback (including after-draw work), never
 // the sum of nested timers. Draw the actual scene on every sampled game frame.
 import type { Lab, Report } from './lab';
+import { ownerName } from '../../../src/engine/slowMeshes';
 import { G } from '../../../src/state';
 import { RUST } from '../../../src/engine';
 import { LampShadows } from '../../../src/engine/lampShadows';
@@ -114,9 +115,24 @@ export async function handoff(lab: Lab, strict: boolean, canary: boolean, thread
       const add = handle.draw_on_node, drop = handle.drop_node_drawn;
       const target = mode === 'switch' ? focusedSpare() : outgoing;
       const rung = target?.heroAsOne.drawnAsOne ? target.heroAsOne.rungNow : 'unprepared';
+      // Keep the original resource identities, then name replacements after the timed callback.
+      const before = target?.heroAsOne.slotsDrawn() ?? [];
+      // A/B also runs on revisions without the in-place draw operation.
+      const replace = handle.set_node_drawn_mesh;
+      let retargets = 0;
+      // An A/B baseline may predate mesh replacement.
+      if (replace) handle.set_node_drawn_mesh = function (...args) {
+        retargets++;
+        return replace.apply(this, args);
+      };
+      const written: number[] = [];
+      const activate = target && timeCalls(target, 'unstowed');
+      const sync = target && timeCalls(target.heroAsOne, 'sync');
+      const levels = target && timeCalls(target.farDetail, 'update');
       let adds = 0, drops = 0, heroAdds = 0;
       handle.draw_on_node = function (...args) {
         adds++;
+        written.push(args[0]);
         if (args[0] === G.player.obj.engineId) heroAdds++;
         return add.apply(this, args);
       };
@@ -162,10 +178,28 @@ export async function handoff(lab: Lab, strict: boolean, canary: boolean, thread
             lines.push(`  ${mode} ${G.player.cls.id} merged records written ${heroAdds}, `
               + `rung ${target === G.player ? rung : 'unprepared'} to ${G.player.heroAsOne.rungNow}, `
               + `new meshes ${s.newMeshes}, moved ${s.movedMeshes}`);
+            const after = G.player.heroAsOne.slotsDrawn();
+            const changed = after.filter((slot, n) => slot.drawn !== before[n]?.drawn);
+            lines.push(`  ${mode} ${changed.length}/${after.length} body slots changed geometry, `
+              + `${changed.filter(slot => slot.whole === slot.drawn).length} returned to the original mesh`);
+            lines.push('  retained draws with a new mesh ' + retargets);
+            const names = new Map<string, number>();
+            for (const id of written) {
+              const name = ownerName(bridge.stage.nodeOf(id) ?? undefined) || '(unnamed)';
+              names.set(name, (names.get(name) ?? 0) + 1);
+            }
+            const top = [...names].sort((a, b) => b[1] - a[1]).slice(0, 6);
+            lines.push(`  ${mode} activation/merge/detail ms `
+              + [activate, sync, levels].map(timer => ms(timer?.lap() ?? 0)).join('/')
+              + ', writes ' + top.map(([name, n]) => name + ' ×' + n).join(', '));
           }
           adds = drops = 0;
         }
       } finally {
+        if (replace) handle.set_node_drawn_mesh = replace;
+        activate?.stop();
+        sync?.stop();
+        levels?.stop();
         worker?.stop();
         handle.draw_on_node = add;
         handle.drop_node_drawn = drop;
