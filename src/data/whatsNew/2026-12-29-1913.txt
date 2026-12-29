@@ -1,0 +1,1 @@
+WebGPU draws the Thornwood and Crypt with fewer calls.
