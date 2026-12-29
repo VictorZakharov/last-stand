@@ -365,6 +365,9 @@ export function farDetail(root: Node | readonly Mesh[], foe = false, whole = fal
 
   const show = (want: number, wantHands = want): void => {
     FAR_SAID.shows++;
+    // All pieces see the same pool switch and sun texel size for this pass.
+    const pooling = !!farPool.takes?.();
+    const sun = pooling && !foe ? sunRung(want) : 0;
     poolWaiting = false;
     poolHeld = false;
     for (const pair of pairs) {
@@ -383,12 +386,12 @@ export function farDetail(root: Node | readonly Mesh[], foe = false, whole = fal
         if (!pair.cards && !rungsSettled(pair.whole, pair.rungs.length)) settled = false;
       }
       // (a piece the pool draws is drawn whole, the pool picking its level: heroClusters.ts)
-      const inPool = inThePool(pair);
+      const inPool = inThePool(pair, pooling);
       if (inPool === 'waiting') poolWaiting = true;
       if (inPool === 'pooled') poolHeld = true;
       const geometry = inPool === 'pooled' ? pair.whole : rungGeometry(pair, pair.hand ? wantHands : want);
       if (pair.mesh.geometry !== geometry) pair.mesh.geometry = geometry;
-      if (inPool === 'pooled') castFromSunRung(pair, want);
+      if (inPool === 'pooled') castFromSunRung(pair, sun);
     }
     rung = want;
     handRung = wantHands;
@@ -453,8 +456,8 @@ export function farDetail(root: Node | readonly Mesh[], foe = false, whole = fal
   };
 
   /** What the pool says of `pair`, a hero's piece ('no' for a foe's). */
-  const inThePool = (pair: Pair): PieceInPool => {
-    if (!farPool.takes?.()) {
+  const inThePool = (pair: Pair, pooling: boolean): PieceInPool => {
+    if (!pooling) {
       if (pair.pool === 'pooled') farPool.release?.(pair.whole);
       pair.pool = undefined;
       pair.whole.userData.caster = undefined;
@@ -629,8 +632,7 @@ function ownGeometry(pair: Pair): boolean {
  *  his merged caster's are, so it casts alike merged or on its own: the pool casts nothing, and the piece's own record
  *  cast its whole geometry. Named on the geometry (`userData.caster`, read by the engine's draws), its mesh written
  *  again as it changes. */
-function castFromSunRung(pair: Pair, want: number): void {
-  const sun = sunRung(want);
+function castFromSunRung(pair: Pair, sun: number): void {
   const caster = sun ? casterFor(pair.mesh, pair.whole, sun as 2 | 3 | 4) ?? undefined : undefined;
   if (pair.whole.userData.caster === caster) return;
   pair.whole.userData.caster = caster;

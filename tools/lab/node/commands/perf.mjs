@@ -4,6 +4,7 @@ import { labError } from '../errors.mjs';
 import { fixtureFrom, playAsDevice, qualityOf, asText, problemsIn } from '../commandKit.mjs';
 import { picturePairs, textWithSheetEach } from '../commandKit.mjs';
 import { SETUP_OPTIONS, COMMON_OPTIONS } from '../optionKit.mjs';
+import { frameThreads } from '../frameThreads.mjs';
 import { filmWritten } from '../sceneFilm.mjs';
 
 /** the rate a partners' film plays at: one of the lab's frames a picture, as a 60 Hz screen shows them */
@@ -197,6 +198,7 @@ export default {
         + 'quality, and its GPU played by this one drawing its screen at more pixels; each phase says the frame '
         + 'and frames a second it would have there',
     },
+    threads: { kind: 'switch', help: 'with --village, Chrome main-thread CPU by phase, excluding waits' },
     frames: { kind: 'switch', help: 'list every frame: its time, the page\'s work by stage, what it drew' },
     webgl2: { kind: 'switch', help: 'measure the WebGL2 renderer, including first-hit preparation in the yard' },
     lobby: {
@@ -247,6 +249,9 @@ export default {
     if (options['one-foe'] && !options.pictures) throw labError('perf --one-foe: with --pictures');
     const castless = options.village || options.coming;
     if (!castless && options._.length === 0) throw labError('perf needs its skills (or --village, --coming)');
+    if (options.threads && (!options.village || options.parts || options.profile)) {
+      throw labError('perf --threads needs --village without --parts or --profile');
+    }
     if (options.spin && !options.village) throw labError('perf --spin: with --village');
     if (options.fly && !options.village) throw labError('perf --fly: with --village');
     if (options.home && !options.village) throw labError('perf --home: with --village');
@@ -289,6 +294,7 @@ export default {
       partnersPictures: Boolean(options['partners-pictures']),
       poolMost: options['pool-most'] === undefined ? undefined : options['pool-most'] * 1e6,
       frames: Boolean(options.frames),
+      threads: Boolean(options.threads),
       lobby: Boolean(options.lobby),
       requireHit: Boolean(options['require-hit']),
       coming: options.coming,
@@ -305,7 +311,7 @@ export default {
       spin: Boolean(options.spin),
       fly: Boolean(options.fly),
     };
-    return side.command('perf', command);
+    return frameThreads(side, command.threads, () => side.command('perf', command), true, { phases: true });
   },
   // (`--coming --pictures`: each side's pictures of the crowd, a sheet each, in tools/lab/out/perf)
   // (`--partners-film`: each side's frames made into an mp4 in tools/lab/out/perf/film instead)

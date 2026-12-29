@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { callbacks, plantedMessage } from '../page/callbacks.ts';
 import { gpuWork } from '../page/workerFrames.ts';
-import { frameThreads, imageWork, threadTimes } from '../node/frameThreads.mjs';
+import { frameThreads, imageWork, phaseWork, threadTimes } from '../node/frameThreads.mjs';
 
 test('GPU counters use the current picture and queries match only stamped measured frames', () => {
   const picture = (id, ...times) => ({
@@ -146,4 +146,15 @@ test('the long-frame report identifies the message by its own time under load', 
   assert.equal(plantedMessage(frame, 30), false);
   assert.equal(plantedMessage(frame.replace('120:', '30:'), 120), false);
   assert.equal(plantedMessage(frame.replace('MessagePort.onmessage', 'setTimeout'), 120), false);
+});
+
+test('village phases exclude waits and keep the original frame numbers under the peaks', () => {
+  const marks = [10, 20, 8, 7].flatMap((ms, i) =>
+    phase('lab-frame', String(i), 1, i * 100000, i * 100000 + 90000, ms * 1000));
+  const names = ['idle', 'walk', 'walk', 'walk'];
+  const text = phaseWork(marks, names);
+  assert.match(text, /idle \(1\): p50 10.00/);
+  assert.match(text, /walk \(3\): p50 8.00, p95 20.00, p99 20.00, peaks #0 20.0/);
+  assert.throws(() => phaseWork(marks.slice(2), names), /incomplete/);
+  assert.throws(() => phaseWork(marks.map(m => ({ ...m, tts: undefined })), names), /thread clock/);
 });

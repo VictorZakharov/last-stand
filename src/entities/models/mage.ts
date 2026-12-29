@@ -1122,7 +1122,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     };
     const share = below;
     yield;
-    hood = new HoodCloth({
+    hood = yield* HoodCloth.cut({
       // (the outside on both sides: where it folds over, wool)
       joint: hat, shape, body: { joint: j.chest, share }, capelet: NECK, nu, nv, hold, outer: hoodWool, lining: hoodLining, thick: 0.004,
       // (light reaches its lining through the opening alone: lit along the band turned back at the rim, darker a little
@@ -1249,7 +1249,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   const amber = kit.phys({ color: 0xea7417, emissive: 0xf65c07, emissiveIntensity: 0.18, roughness: 0.22, clearcoat: 0.9 });
   const bright = kit.std({ color: 0xc0c9d6, metalness: 0.54, roughness: 0.32 });
   const crimson = kit.std({ color: 0x92192d, roughness: 0.83 });
-  const headwear = mageHeadwear(head, piping, brass, silver, coatD, bezel, stone);
+  const headwear = yield* mageHeadwear(head, piping, brass, silver, coatD, bezel, stone);
   yield;
   const orb = crystalOrb(kit);
   yield;

@@ -197,7 +197,8 @@ const daisPace = new RowPace();
 /** what the last slices took past their share (ms), paid back by the frames after: a hero's piece can take 10 to 20 ms
  *  where a 144 Hz frame's share is 1.5, and one every frame held the village's first seconds at 65 FPS */
 let daisOwed = 0;
-let requestedDais: string | undefined;
+/** A class to build, null for late detail work alone, undefined outside the village. */
+let requestedDais: string | null | undefined;
 
 /** Whether a hero for the village's plinths is still being built: the queue behind the lobby waits for him. */
 export const daisBuilding = (): boolean => !!nextDisplay();
@@ -208,9 +209,9 @@ export const daisBuilding = (): boolean => !!nextDisplay();
 export function prepareDais(near: boolean, dt: number): void {
   if (hallOpen() || loadingRow || leaving.length) return;
   const id = nextDisplay(near);
-  if (!id) return;
+  if (!id && RUST.backend !== 'webgpu') return;
   daisPace.waited(dt * 1000, { focused: true, covered: false, booting: false });
-  requestedDais = id;
+  requestedDais = id ?? null;
 }
 
 /** The render can cost more than the entire allowance. Consume only the last request, once
@@ -218,7 +219,7 @@ export function prepareDais(near: boolean, dt: number): void {
 export function buildDaisAfterDraw(room: number): void {
   const id = requestedDais;
   requestedDais = undefined;
-  if (!id || hallOpen() || loadingRow || leaving.length || kept.has(id)) return;
+  if (id === undefined || hallOpen() || loadingRow || leaving.length || (id && kept.has(id))) return;
   const ms = Math.min(room, daisBudget(daisPace.sliceMs));
   if (ms <= 0) return;
   if (daisOwed > 0) {
@@ -226,7 +227,10 @@ export function buildDaisAfterDraw(room: number): void {
     return;
   }
   const from = perfClock.now();
-  displaySlice(id, ms);
+  if (id) displaySlice(id, ms);
+  else for (const { player } of kept.values()) {
+    if (player.heroAsOne.prepareDisplayLevel()) break;
+  }
   daisOwed = Math.max(0, perfClock.now() - from - ms);
 }
 
@@ -388,29 +392,41 @@ export function standHeroes(on: boolean, dt: number, still = false): void {
   // (posed in turn, one a frame, each with the time since his last pose: posed every frame, the two heroes on the
   // dais took 3 to 6 ms of each frame's update in the hall, which dropped to 62 to 80 frames a second, from play "still
   // FPS drop when entering the hall"; at 144 a second each is still posed 72 times a second, and an idle stance hides it)
-  // (each told how far the camera is every frame, not at his turn alone: his detail is by it, `farDetail`)
-  for (const p of standing) p.farDetail.update(G.camera.position.distanceTo(p.obj.position));
+  let posing: Player | undefined;
+  if (!still && standing.length) {
+    for (const p of standing) waited.set(p, (waited.get(p) ?? 0) + dt);
+    const nextPose = standing[poseTurn % standing.length];
+    if (waited.get(nextPose)! >= 1 / STAND_POSES[qualityLevel()]) {
+      poseTurn++;
+      // An idle display casts no shadow. Give the last camera extra room for a turn and the end of a staff.
+      // Keep its turn in the rotation even when unseen, without banking a long step for its return.
+      if (nextPose.obj.visible && plinthInView(nextPose)) posing = nextPose;
+      else waited.set(nextPose, 0);
+    }
+  }
+  // The hero posed this turn already updates his detail in animateBody. The others still follow the camera.
+  for (const p of standing) if (p !== posing) p.farDetail.update(G.camera.position.distanceTo(p.obj.position));
   for (const p of standing) holdStill(p, still);
   // (merged a slice a frame once held, after his far detail is set: a part's geometry changed merges him again)
   for (const p of standing) stillOf.get(p)?.step();
-  if (still) {
-    for (const p of standing) waited.set(p, 0);
-    for (const p of standing) haloRound(p, dt);
-    return;
-  }
-  for (const p of standing) waited.set(p, (waited.get(p) ?? 0) + dt);
-  // (and each so many times a second at the most, by the quality level: a pose is a hero's whole rig, his arms' IK
-  // and his cloth, 1.2 ms on a desktop and 3 to 7 on a phone, where the village's update was 2.9 ms of a frame as he
-  // walked and 7.4 at its worst, most of it these two; a report from play, SKGH-MHJR. A device at 30 frames a
-  // second poses each 15 times a second as it is, and an idle stance and a glance read the same)
-  const p = standing[poseTurn % Math.max(1, standing.length)];
-  if (p && (waited.get(p) ?? 0) >= 1 / STAND_POSES[qualityLevel()]) {
-    poseTurn++;
-    p.glances = true;
-    p.update(waited.get(p) ?? dt);
-    waited.set(p, 0);
+  if (still) for (const p of standing) waited.set(p, 0);
+  if (posing) {
+    posing.glances = true;
+    posing.update(waited.get(posing)!);
+    waited.set(posing, 0);
   }
   for (const p of standing) haloRound(p, dt);
+}
+
+/** The plinth is stationary. Unlike the selection screen, the village camera can pass right by the row. */
+function plinthInView(p: Player): boolean {
+  const cam = G.camera;
+  _hallViewProj.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+  _hallFrustum.setFromProjectionMatrix(_hallViewProj, WebGPUCoordinateSystem, cam.reversedDepth);
+  _hallSphere.center.copy(p.obj.position);
+  _hallSphere.center.y += p.model.height * 0.5;
+  _hallSphere.radius = p.model.height * 0.5 + 1;
+  return _hallFrustum.intersectsSphere(_hallSphere);
 }
 
 /** how many times a second a hero on his plinth is posed at the most, by the quality level (High: at his every turn,
@@ -845,7 +861,9 @@ function heroIn(id: string, profile: Profile, attach = true): Player {
     if (hero.level !== qualityLevel()) applyShadowDetail(hero.player.obj);
     Object.assign(hero, { profile, slot: saveSlot(), level: qualityLevel() });
   }
-  hero.player.setHair(profileLook(profile).hair);
+  // Reapplying the same dye invalidates every slot the background build prepared.
+  const hair = profileLook(profile).hair;
+  if (hero.player.heroLook.hair !== hair) hero.player.setHair(hair);
   return hero.player;
 }
 

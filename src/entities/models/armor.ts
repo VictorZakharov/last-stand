@@ -436,6 +436,9 @@ export class Skirt {
   readonly geo = new Geometry();
   private rest: Float32Array;
   private ang: Float32Array;
+  /** Fixed column directions, at the precision of the angles the drape takes. */
+  private across: Float64Array;
+  private front: Float64Array;
   /** Radius past the waist at rest (unchanged as the skirt swings). */
   private flareAt: Float32Array;
   private theta: Float32Array;
@@ -478,6 +481,8 @@ export class Skirt {
       const a = j * this.cols + i, b = a + this.cols;
       idx.push(a, b, a + 1, a + 1, b, b + 1);
     }
+    this.across = Float64Array.from(this.ang, Math.sin);
+    this.front = Float64Array.from(this.ang, Math.cos);
     this.open = new Float32Array(open);
     this.rest = new Float32Array(pos);
     for (let n = 0; n < open.length; n++) this.rest[n * 3] -= open[n];
@@ -524,7 +529,7 @@ export class Skirt {
     this.laid.waited = 0;
     const quiet = o.idle?.flutter ?? 1, breeze = quiet + (1 - quiet) * move;
     for (let i = 0; i < this.cols; i++) {
-      const a = this.ang[i], sx = Math.sin(a), cz = Math.cos(a);
+      const a = this.ang[i], sx = this.across[i], cz = this.front[i];
       const wl = clamp(0.5 + sx * 0.9, 0, 1);
       const legPush = (fL * wl + fR * (1 - wl)) * cz;
       // (no flutter sat: its few millimetres tipped the drape between his raised knees from one side to the other
@@ -714,7 +719,7 @@ export class Skirt {
     const upY = m[5] / scale, upZ = Math.max(0, m[9] / scale);
     const hipY = legs[0].a.y + .02;
     for (let i = 0; i < C; i++) {
-      const a = this.ang[i], front = Math.cos(a), across = Math.sin(a), side = Math.abs(across);
+      const a = this.ang[i], front = this.front[i], across = this.across[i], side = Math.abs(across);
       // Share the support between the knees near the split in the front.
       const w = smoothstep(-.48, .48, across);
       const L = legs[0], R = legs[2];
@@ -785,14 +790,15 @@ export class Skirt {
         _sab.subVectors(leg.b, leg.a);
         const along2 = _sab.lengthSq();
         if (along2 < 1e-9) continue;
+        const reach = Math.max(leg.ra, leg.rb) + SPANS.reach;
         for (let j = C; j < n; j++) {
           // (a point well clear of the leg has no line in it)
-          if (this.clearOf(P, j, leg, along2)) continue;
+          if (this.clearOf(P, j, leg, along2, reach * reach)) continue;
           // (sat, the other leg's side of the cloth; on his feet a leg crosses over as he turns)
-          if (sat && Math.sin(this.ang[j % C]) * side < SPANS.across) continue;
+          if (sat && this.across[j % C] * side < SPANS.across) continue;
           // (the cloth he sits on isn't kept off his legs, as in the drape, but off his seat: let into it, his trousers
           // showed through his tunic from behind)
-          const most = !sat || Math.cos(this.ang[j % C]) >= SPANS.back ? 1 : q === (q & 2) ? SPANS.seat : -1;
+          const most = !sat || this.front[j % C] >= SPANS.back ? 1 : q === (q & 2) ? SPANS.seat : -1;
           if (most < 0) continue;
           this.spanOff(P, j, j, leg, along2, most);
           this.spanOff(P, j, j - C, leg, along2, most);
@@ -813,31 +819,31 @@ export class Skirt {
   /** The line from point `a` to point `b` put off `leg` at its middle (its axis `_sab`, `along2` its length squared),
    *  where it's within the first `most` of the leg. */
   private spanOff(P: Float32Array, a: number, b: number, leg: SkirtBody, along2: number, most: number): void {
-    _sp.set(P[a * 3] + P[b * 3], P[a * 3 + 1] + P[b * 3 + 1], P[a * 3 + 2] + P[b * 3 + 2]).multiplyScalar(0.5);
-    const u = clamp(_sq.subVectors(_sp, leg.a).dot(_sab) / along2, 0, 1);
+    // All five tests per cell read the same packed buffer. Reject a clear midpoint before taking a square root.
+    const i = a * 3, j = b * 3, from = leg.a;
+    const x = (P[i] + P[j]) * 0.5, y = (P[i + 1] + P[j + 1]) * 0.5, z = (P[i + 2] + P[j + 2]) * 0.5;
+    const u = clamp(((x - from.x) * _sab.x + (y - from.y) * _sab.y + (z - from.z) * _sab.z) / along2, 0, 1);
     if (u > most) return;
-    _sn.subVectors(_sp, _sq.copy(leg.a).addScaledVector(_sab, u));
-    const far = _sn.length(), lacks = lerp(leg.ra, leg.rb, u) - SPANS.slack - far;
-    if (lacks <= 0 || far < 1e-6) return;
-    _sn.multiplyScalar(lacks / far);
-    // (the waist's own row stays where it's sewn)
-    if (a >= this.cols) this.shift(P, a);
-    if (b >= this.cols && b !== a) this.shift(P, b);
+    const dx = x - (from.x + _sab.x * u), dy = y - (from.y + _sab.y * u), dz = z - (from.z + _sab.z * u);
+    const radius = lerp(leg.ra, leg.rb, u) - SPANS.slack, d2 = dx * dx + dy * dy + dz * dz;
+    if (d2 >= radius * radius || radius <= 0 || d2 < 1e-12) return;
+    const far = Math.sqrt(d2), k = (radius - far) / far;
+    // The first endpoint is always below the sewn waist. A point tested against itself moves only once.
+    P[i] += dx * k;
+    P[i + 1] += dy * k;
+    P[i + 2] += dz * k;
+    if (b >= this.cols && b !== a) {
+      P[j] += dx * k;
+      P[j + 1] += dy * k;
+      P[j + 2] += dz * k;
+    }
   }
 
   /** Whether point `j` lies further from `leg` (its axis `_sab`) than a line from it could reach in. */
-  private clearOf(P: Float32Array, j: number, leg: SkirtBody, along2: number): boolean {
+  private clearOf(P: Float32Array, j: number, leg: SkirtBody, along2: number, reach2: number): boolean {
     const x = P[j * 3] - leg.a.x, y = P[j * 3 + 1] - leg.a.y, z = P[j * 3 + 2] - leg.a.z;
     const u = clamp((x * _sab.x + y * _sab.y + z * _sab.z) / along2, 0, 1);
-    const most = Math.max(leg.ra, leg.rb) + SPANS.reach;
-    return (x - _sab.x * u) ** 2 + (y - _sab.y * u) ** 2 + (z - _sab.z * u) ** 2 > most * most;
-  }
-
-  /** Point `j` moved by `_sn`. */
-  private shift(P: Float32Array, j: number): void {
-    P[j * 3] += _sn.x;
-    P[j * 3 + 1] += _sn.y;
-    P[j * 3 + 2] += _sn.z;
+    return (x - _sab.x * u) ** 2 + (y - _sab.y * u) ** 2 + (z - _sab.z * u) ** 2 > reach2;
   }
 
   /** A raised pair of knees supports a continuous fold across the lap. A separate
@@ -848,7 +854,7 @@ export class Skirt {
     if (!weight) return;
     const p = this.geo.attributes.position as Attribute, C = this.cols;
     for (let i = 0; i < C; i++) {
-      const a = this.ang[i], front = Math.cos(a), across = Math.sin(a);
+      const front = this.front[i], across = this.across[i];
       const k = weight * smoothstep(-0.24, 0.45, front);
       if (!k) continue;
       const leg = across > 0 ? left : right, knee = leg.b;
@@ -885,7 +891,7 @@ export class Skirt {
     for (let i = 0; i < C; i++) {
       // (out along its column's own way where it hung straight down: out through the point above it, a point tucked
       // under him near the middle went out one way or the other as it moved a millimetre)
-      const ox = Math.sin(this.ang[i]), oz = Math.cos(this.ang[i]);
+      const ox = this.across[i], oz = this.front[i];
       for (let k = 1; k < rows; k++) {
         const j = (k * C + i) * 3, above = j - C * 3;
         const under = y - hung[j + 1];

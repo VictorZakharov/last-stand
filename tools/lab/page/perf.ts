@@ -24,6 +24,10 @@ import { Player } from '../../../src/entities/player';
 import { heroDetail } from '../../../src/entities/models/armor';
 import { particles, type ParticleSpawn } from '../../../src/fx/particles';
 import { PIPELINES_ASKED } from '../../../src/engine/pipelinesAside';
+import { threadMark } from './callbacks';
+import { meshesAddedLine } from './meshesAdded';
+import { behindFrame } from '../../../src/game/behind';
+import { MESHES_ADDED } from '../../../src/engine/slowMeshes';
 import { askerOf } from './askers';
 import { lateCompiles, programsCompiledInGame } from '../../../src/core/shaders';
 import { bindKnown, foesAhead, holdFor, pressing, skillNamed } from './cast';
@@ -132,6 +136,7 @@ export interface PerfOptions {
   canary: boolean;
   /** in the lobby's village instead: standing and walking, no foes, no casts */
   village?: boolean;
+  threads?: boolean;
   /** with `village`, the hero in his Homestead instead (`perfHome.ts`) */
   home?: boolean;
   tavern?: boolean;
@@ -229,6 +234,7 @@ interface Timed {
   changed: { name: string; bytes: number }[];
   triangles: number;
   particles: number;
+  work: string;
   /** the slots the engine's rings moved and drew for them, the dead among them (Bulwark's bands of life) */
   moved: number;
   /** the pixels the particles cover, every layer, and the scene's pixels (`particleFill.ts`) */
@@ -321,11 +327,12 @@ function renderPartsNow(): { place: number; walk: number; engine: number } {
 }
 
 /** One frame run and timed by the browser's clock, waited out on the GPU, and what the perf overlay timed of it. */
-async function timedFrame(lab: Lab, input: () => Frame, phaseShown: ShownMaterials): Promise<Timed> {
+async function timedFrame(lab: Lab, input: () => Frame, phaseShown: ShownMaterials, label?: string): Promise<Timed> {
   const now = window.__labClock.realNow;
   // (the scene's buffers read before the frame's clock starts, and the read after it taken off the frame: each walks
   // the whole scene, and timed with the frame they were a third of it with the CPU slowed 4 times)
-  buffersChanged();
+  // A CPU trace needs the work of the game alone. Avoid two full scene traversals per measured frame.
+  if (!label) buffersChanged();
   const start = now();
   const switchesBefore = programSwitches();
   const materialsBefore = materialSwitches();
@@ -335,12 +342,21 @@ async function timedFrame(lab: Lab, input: () => Frame, phaseShown: ShownMateria
   const storageBefore = storageReadsSoFar();
   const lateFrom = lateCompiles.length;
   const madeFrom = madeSoFar();
-  await lab.step(1, input);
+  // Finish synchronously, before lab.step can yield to Chrome. Leave the lab's scene scans outside.
+  if (label) {
+    MESHES_ADDED.clear();
+    threadMark(label, 'start');
+  }
+  await lab.step(1, input, label ? () => threadMark(label, 'end') : undefined);
+  const work = label ? [
+    behindFrame.pieces ? `${behindFrame.slowest} ${ms(behindFrame.longest)} ms elapsed` : '',
+    meshesAddedLine(MESHES_ADDED),
+  ].filter(Boolean).join(', ') : '';
   const made = madeSince(madeFrom);
   const late = lateCompiles.slice(lateFrom);
   const storage = storageReadsBetween(storageBefore, storageReadsSoFar());
   const readFrom = now();
-  const changed = buffersChanged();
+  const changed = label ? [] : buffersChanged();
   const readFor = now() - readFrom;
   const uploads = uploadsBetween(uploadsBefore, uploadsSoFar());
   const buffers = uploadsBetween(buffersBefore, bufferWritesSoFar());
@@ -368,6 +384,7 @@ async function timedFrame(lab: Lab, input: () => Frame, phaseShown: ShownMateria
     buffers,
     changed,
     triangles: drawn.triangles,
+    work,
     particles: particles.glow.count + particles.smoke.count,
     moved: slotsMoved(),
     fill,
@@ -383,6 +400,9 @@ async function timedFrame(lab: Lab, input: () => Frame, phaseShown: ShownMateria
     lateShown: late.length ? firstShown(phaseShown, shownMaterials(G.scene)) : [],
   };
 }
+
+/** Index the marked game steps independently of how the lab combines or names phases. */
+let threadPhases: string[] | undefined;
 
 /** Where in `phase` a pipeline was first asked for, a line each: its frame and what it was (none, none). */
 function lateLines(phase: Phase): string[] {
@@ -403,7 +423,8 @@ async function timePhase(lab: Lab, name: string, count: number, input: (f: numbe
   const off = hits && on('dummyHit', () => hits.push(phase.frames.length));
   try {
     for (let f = 0; f < count; f++) {
-      phase.frames.push(await timedFrame(lab, () => input(f), shown));
+      const label = threadPhases ? String(threadPhases.push(name) - 1) : undefined;
+      phase.frames.push(await timedFrame(lab, () => input(f), shown, label));
       phase.gpu.push(...perfHud.takeGpuFrames());
     }
   } finally {
@@ -559,7 +580,7 @@ function phaseLines(phase: Phase, device?: Device): string[] {
   ];
   lines.push(`  sent to the GPU a frame (mean): ${uploadsWords(phase)}`);
   lines.push(`  the engine's buffers written most a frame (mean): ${bufferWords(phase)}`);
-  lines.push(`  the buffers changed most often: ${changedWords(phase)}`);
+  if (!threadPhases) lines.push(`  the buffers changed most often: ${changedWords(phase)}`);
   lines.push(`  storage read: ${storageWords(phase)}`);
   lines.push(...(phase.breakdown ?? []));
   const fill = of((frame) => frame.fill);
@@ -688,11 +709,13 @@ function deviceTitle(device: Device): string {
 /** Every frame of a phase as a line. */
 function frameLines(phase: Phase): string[] {
   return phase.frames.map((frame, f) => {
+    const { place, walk, engine } = frame.renderParts;
     const stages = Object.entries(frame.stages).sort((a, b) => b[1] - a[1]).slice(0, 3);
     const top = stages.map(([stage, took]) => `${stage} ${ms(took)}`).join(', ');
     return `    ${phase.name} ${f}: ${ms(frame.frame)} ms, the page's ${ms(frame.cpu)} (${ms(frame.update)} + `
       + `${ms(frame.render)}: ${top}), ${frame.draws} draws, ${millions(frame.triangles)} triangles, `
-      + `${frame.particles} particles`;
+      + `${frame.particles} particles, place ${ms(place)}, records ${ms(walk)}, engine ${ms(engine)}`
+      + (frame.work ? ', ' + frame.work : '');
   });
 }
 
@@ -1208,11 +1231,14 @@ export async function perf(lab: Lab, options: PerfOptions): Promise<Report> {
   const previousHour = heldHour();
   let failed = false;
   try {
-    return await perfAtQuality(lab, options);
+    threadPhases = options.threads ? [] : undefined;
+    const report = await perfAtQuality(lab, options);
+    return threadPhases ? Object.assign(report, { threadPhases }) : report;
   } catch (error) {
     failed = true;
     throw error;
   } finally {
+    threadPhases = undefined;
     if (options.hour !== undefined) holdHour(previousHour);
     // (the measure's own error said, not the set-up's after it: `--parts` over the shoulder threw, and the hero's
     // set-up again, which found the view it had left, was all the run said)

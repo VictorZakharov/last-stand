@@ -86,8 +86,31 @@ function reportWork(report, marks, worker) {
   if (missed.length) (report.problems ??= []).push(summary);
 }
 
+/** Keep the steps in play order for the frame numbers. Require a thread clock for every measured step. */
+export function phaseWork(marks, phases) {
+  const groups = new Map();
+  const calls = imageWork(marks, phases?.length, false);
+  const byFrame = new Map(calls.map(row => [row.label, row.cpu]));
+  for (const [i, phase] of phases.entries()) {
+    const time = byFrame.get(String(i));
+    if (!time || !phase) throw new Error('missing phase or thread time for step ' + i);
+    if (!groups.has(phase)) groups.set(phase, []);
+    const frames = groups.get(phase);
+    frames.push({ time, frame: frames.length });
+  }
+  const lines = ['Game CPU by phase (Chrome main-thread ms, zero-based frames)'];
+  for (const [phase, frames] of groups) {
+    frames.sort((a, b) => a.time - b.time);
+    const at = p => (frames[Math.ceil(frames.length * p) - 1].time / 1000).toFixed(2);
+    const peaks = frames.slice(-3).reverse().map(f => '#' + f.frame + ' ' + ms(f.time));
+    lines.push(`  ${phase} (${frames.length}): p50 ${at(.5)}, p95 ${at(.95)}, p99 ${at(.99)}, `
+      + `peaks ${peaks.join(', ')}`);
+  }
+  return lines.join('\n');
+}
+
 /** Collect thread timings only in an explicitly traced run. */
-export async function frameThreads(side, enabled, run, marksOnly = false, { work, worker, meshlets } = {}) {
+export async function frameThreads(side, enabled, run, marksOnly = false, { work, worker, meshlets, phases } = {}) {
   if (!enabled) return run();
   const session = await side.page.context().newCDPSession(side.page);
   const marks = [], tasks = [];
@@ -122,6 +145,10 @@ export async function frameThreads(side, enabled, run, marksOnly = false, { work
       } finally {
         clearTimeout(timer);
       }
+    }
+    if (phases) {
+      report.text += '\n' + phaseWork(marks, report.threadPhases);
+      return report;
     }
     if (meshlets) {
       const { uploads, clusters, corners } = report.counts ?? {};
