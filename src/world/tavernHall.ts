@@ -148,12 +148,12 @@ export function fillHall(b: Build, cloths: Cloths, pictures: Pictures, rail: { x
   for (const x of [-FRONT_WINDOWS, FRONT_WINDOWS]) curtains(front, M, cloths.of('#8a3024', true), x, WINDOW.low, WINDOW.high, 0.2);
   // --- the stair's cupboard, the larder by the herbs, the rug before the fire ---
   const under = new Node();
-  under.position.set(TAVERN_LOFT.stair.x1 + 0.005, 0, 0.96);
+  under.position.set(TAVERN_LOFT.stair.x1 + 0.005, 0, TAVERN_LOFT.stair.head + 0.71);
   under.rotation.y = Math.PI / 2;
   g.add(under);
   stairDoor(under, M);
   larder(g, M, rail.x, rail.y, -0.75);
-  carpet(g, M, 0.6, -2.05, 1.9, 0.9, DYES.hearth, 79);
+  carpet(g, M, 0.6, -hz + 1.95, 1.9, 0.9, DYES.hearth, 79);
   // --- a supper half eaten at the long table: two plates, a jug between them ---
   for (const [dx, dz] of [[0.27, -0.46], [0.27, 0.1]]) {
     const [x, z] = [table.x + dx, table.z + dz];

@@ -87,7 +87,9 @@ function relief(): Relief {
   return {
     half, cell, n, heights, dais: false,
     // (its way up as the walk planner takes it: before the stair's foot, its first step, its last, past its head)
-    upper: { heights: upper, from: top / 2, top, closed: true, stair: [[MID, stair.foot + 0.5], [MID, stair.foot - 0.3], [MID, head + 0.3], [MID, head - 0.5]] },
+    upper: { heights: upper, from: top / 2, top, closed: true, stair: [
+      [MID, (stair.foot + hz) / 2], [MID, stair.foot - 0.3], [MID, head + 0.3], [MID, (head + corridor.back) / 2],
+    ] },
   };
 }
 
@@ -250,7 +252,8 @@ export function buildTavernLoft(b: Build, high: number, T: Mats, cloths: Cloths,
   parts.push(box(loft, bd, bh, hz - head, stair.x1 + bd / 2, foot, (hz + head) / 2, M.timber));
   parts.push(box(loft, stair.x1 + hx + bd, bh, bd, (stair.x1 + bd - hx) / 2, foot, head - bd / 2, M.timber));
   for (const part of parts) b.wall.add(part, false, 'wall', false, undefined, TAVERN_FLOOR_PASSES);
-  for (const [x, z, ways] of [[stair.x1 + 0.08, head - 0.07, [[1, 0]]], [POST.x, POST.z, [[0, 1], [0, -1]]]] as const) {
+  // Centre the support under the crossbeam on the stair side of the rail, clear of the long table's aisle.
+  for (const [x, z, ways] of [[stair.x1 - bd / 2, head - bd / 2, [[1, 0]]], [POST.x, POST.z, [[0, 1], [0, -1]]]] as const) {
     box(g, FLOOR.post, foot, FLOOR.post, x, 0, z, M.timber);
     box(g, FLOOR.post + 0.08, 0.14, FLOOR.post + 0.08, x, 0, z, M.oak);
     b.obstacles.push({ x, z, r: FLOOR.post * 0.75, h: foot, aloft: false });
@@ -292,6 +295,11 @@ export function buildTavernLoft(b: Build, high: number, T: Mats, cloths: Cloths,
   chimney.position.set(0.6, (top + 2) / 2, -hz + 0.34);
   intoWall(b, chimney, 'keep', true);
   furnish({ b, loft, tops, T, cloths, pictures, partitionName });
+  // Keep each partition's plaster, boards, doors and fittings in its own batch. Otherwise the worker
+  // merges them into the floor and the camera fades an empty group (tavernLoftLive.ts).
+  for (const half of [loft, tops]) {
+    for (const k of PARTITIONS.keys()) keepApart(half.getObjectByName(partitionName(k))!, true);
+  }
   // These tops are read again after batching to place a seated hero.
   for (const seat of b.seats) if (seat.floor) {
     for (const part of seat.meshes) part.traverse(node => { node.userData.keepSeatHeight = true; });

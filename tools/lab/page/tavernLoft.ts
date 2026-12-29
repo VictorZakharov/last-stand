@@ -4,14 +4,17 @@
 // partition, the stair's rail and off the stair's side (stopped short, never through). Pictured: the hall from the
 // door and the bar, the stair, the corridor, every room, and both floors from above. `--canary` lays the upper floor
 // flat on the room's, which the walks must find.
-import { Vec3 } from './sceneApi.ts';
+import { Mesh, Vec3 } from './sceneApi.ts';
+import type { SeeThrough } from '../../../src/core/seeThrough';
+import { HOUSES } from '../../../src/data/houses';
+import { partitionName, TAVERN_LOFT_NAME, TAVERN_TOPS } from '../../../src/world/tavernLoft';
 import type { Lab, Pictured, Report } from './lab';
 import { G } from '../../../src/state';
 import { enterRoom } from '../../../src/game/rooms';
 import * as tavern from '../../../src/data/tavern';
 import { TAVERN_LOFT } from '../../../src/data/houses/tavern';
 import { onStorey, reliefNow, setAloft, standsAloft } from '../../../src/world/ground';
-import { stand, viewAs } from './houses';
+import { lookingAt, stand, viewAs } from './houses';
 import { shot } from './decorShots';
 import { toVillage } from './village';
 import { builtRoom } from './roomFrame';
@@ -38,6 +41,7 @@ const FIRST_TABLE_EDGE = -3.08;
 const TABLE_EDGE = tavern.LONG_TABLE ? tavern.LONG_TABLE.x - tavern.LONG_TABLE.hx : FIRST_TABLE_EDGE;
 /** the way between the long table and the stair, along it (m) */
 const GAP = (stair.x1 + TABLE_EDGE) / 2;
+const DEPTH = HOUSES.tavern.half[1];
 /** each lodger's room walked into from the corridor: past its door, off its bed */
 const INTO: readonly Walk[] = rooms.map((room, k) => {
   const back = room.side === 'back';
@@ -46,14 +50,14 @@ const INTO: readonly Walk[] = rooms.map((room, k) => {
   return { name: `into room ${k + 1}`, from: [-1.9, 0.3], up: true, to: inside, floor: top };
 });
 const WALKS: readonly Walk[] = [
-  { name: 'from the door up the stair to the corridor', from: [0, 2.6], to: [-3.2, 0.3], floor: top },
+  { name: 'from the door up the stair to the corridor', from: [0, DEPTH - 1.4], to: [-3.2, 0.3], floor: top },
   { name: 'along the corridor to its east window', from: [-3.2, 0.3], up: true, to: [4.1, 0.3], floor: top },
   ...INTO,
   ...INTO.map((walk): Walk => ({ ...walk, name: walk.name.replace('into', 'out of'), from: walk.to, to: walk.from })),
   { name: 'out of the last room to the first', from: [LAST_IN, 2.3], up: true, to: [-1.0, -1.9], floor: top },
   { name: 'from the corridor down to the bar', from: [-1.9, 0.3], up: true, to: [2.1, 1.4], floor: 0 },
   { name: 'round the supper table to the stair', from: [-0.9, 0.6], to: [MID, stair.foot + 0.45], floor: 0 },
-  { name: 'under the upper floor to the back window', from: [-0.7, 0.4], to: [-1.75, -2.8], floor: 0 },
+  { name: 'under the upper floor to the back window', from: [-0.7, 0.4], to: [-1.75, 1.2 - DEPTH], floor: 0 },
   // (between the long table and the stair, from Kenneth: "having trouble sometimes going through here")
   { name: 'past the long table to the back', from: [GAP, 3.3], to: [GAP, -0.3], floor: 0 },
   { name: 'past the long table to the door', from: [GAP, -0.3], to: [GAP, 3.3], floor: 0 },
@@ -62,12 +66,53 @@ const WALKS: readonly Walk[] = [
   { name: 'straight past the long table to the door', from: [GAP, -0.3], to: [GAP, 3.2], floor: 0,
     straight: true, through: true },
   { name: 'at the back partition', from: [-3.0, 0.2], up: true, to: [-3.0, -2.2], floor: top, straight: true },
-  { name: "at the stair's rail", from: [-3.4, 0.8], up: true, to: [-4.8, 0.8], floor: top, straight: true },
+  { name: "at the stair's rail", from: [-3.4, stair.head + 0.3], up: true,
+    to: [-4.8, stair.head + 0.3], floor: top, straight: true },
   { name: 'off the stair', from: [MID, 1.4], up: true, to: [-2.4, 1.4], floor: -1, straight: true },
 ];
 
 /** what `--parts` may name */
-export type LoftPart = 'walks' | 'seats' | 'labels' | 'pictures';
+export type LoftPart = 'walks' | 'seats' | 'labels' | 'clearance' | 'pictures';
+
+/** Both turns and the real, merged room as the shoulder camera passes through its partitions. */
+async function clearance(lab: Lab, lines: string[], problems: string[], moments: Pictured[]): Promise<void> {
+  const landing = stair.head - TAVERN_LOFT.corridor.back;
+  const entry = HOUSES.tavern.half[1] - stair.foot;
+  lines.push(`stair turns: ${entry.toFixed(2)} m at the foot, ${landing.toFixed(2)} m at the head`);
+  if (entry < 1.35 * 1.5 || landing < 1.5) problems.push('tavernloft: less than 50% more turning space');
+  const room = builtRoom('tavern').group;
+  await viewAs(lab, 'third');
+  setAloft(true);
+  for (const [name, at, facing, wall] of [
+    ['beside the bed', [0, 2.4], Math.PI / 2, 4],
+    ['across the corridor', [-2.4, 0.3], Math.PI, 1],
+  ] as const) {
+    await lookingAt(lab, at, facing);
+    await lab.step(36);
+    const eye = room.worldToLocal(G.camera.position.clone());
+    const crossed = wall === 4 ? eye.x < rooms[3].from : eye.z > TAVERN_LOFT.corridor.front;
+    if (!crossed) problems.push(`tavernloft: camera did not cross the partition ${name}`);
+    for (const half of [TAVERN_LOFT_NAME, TAVERN_TOPS]) {
+      const group = room.getObjectByName(half)?.getObjectByName(partitionName(wall));
+      let faded = 0;
+      group?.traverse(part => {
+        if (!(part instanceof Mesh)) return;
+        for (const material of [part.material].flat()) {
+          const value = (material as { seeThrough?: SeeThrough }).seeThrough?.whole.value;
+          if (value && value >= 0.6) faded++;
+        }
+      });
+      lines.push(`${name}, ${half}: ${faded} faded materials`);
+      if (!faded) problems.push(`tavernloft: solid partition ${name} in ${half}`);
+    }
+    moments.push(await lab.screen(`tavernloft ${name}`));
+  }
+  await lookingAt(lab, [MID, stair.head + 0.5], Math.PI);
+  moments.push(await lab.screen('tavernloft upper turn'));
+  setAloft(false);
+  await lookingAt(lab, [MID, stair.foot + 0.55], Math.PI);
+  moments.push(await lab.screen('tavernloft lower turn'));
+}
 
 /** Walk both storeys, check seats and labels, and capture the requested views. */
 export async function tavernLoft(lab: Lab,
@@ -98,7 +143,10 @@ export async function tavernLoft(lab: Lab,
     let off = 0;
     G.player.walkTo = new Vec3(w.to[0], Math.max(0, w.floor), w.to[1]);
     let f = 0;
-    for (; f < (w.straight ? 150 : FRAMES) && G.player.walkTo && (w.straight || !there(w)); f++) {
+    // Push against a barrier for the whole test. Release forward movement once through the aisle:
+    // the enlarged landing no longer stops the hero at the old front wall.
+    const blocked = w.straight && !w.through;
+    for (; f < (w.straight ? 150 : FRAMES) && G.player.walkTo && (blocked || !there(w)); f++) {
       if (w.straight) {
         G.player.walkTo = null;
         const a = Math.atan2(w.to[0] - w.from[0], w.to[1] - w.from[1]);
@@ -117,7 +165,7 @@ export async function tavernLoft(lab: Lab,
       + ` after ${f} frames, ${off.toFixed(2)} m off his floor at most`);
     if (w.floor >= 0 && Math.abs(end.y - w.floor) > ON_FLOOR)
       problems.push(`tavernloft: ${w.name}: he ends ${end.y.toFixed(2)} m up`);
-    if (w.straight && !w.through ? (w.floor < 0 ? end.x > stair.x1 : far < 1) : far > NEAR)
+    if (blocked ? (w.floor < 0 ? end.x > stair.x1 : far < 1) : far > NEAR)
       problems.push(`tavernloft: ${w.name}: he ends ${far.toFixed(2)} m from where he's sent`);
   }
   lab.drawing = true;
@@ -135,6 +183,7 @@ export async function tavernLoft(lab: Lab,
     problems.push(...found.problems);
     moments.push(...found.moments);
   }
+  if (options.parts.includes('clearance')) await clearance(lab, lines, problems, moments);
   if (!pictures) return { text: lines.join('\n'), problems, moments };
   setAloft(false);
   await stand(lab, [0.2, 2.9], Math.PI + 0.5);

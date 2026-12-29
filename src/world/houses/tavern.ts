@@ -171,7 +171,7 @@ export function* build(group: Node): Generator<void, Built<TavernBuilt>, undefin
   lantern(east, M, -2.6, 2.38, 0, 0, 1, BAR_LIGHT);
   lantern(east, M, 0.6, 2.38, 0, 0, 1, BAR_LIGHT);
   // --- Wordwatch. Extra chairs appear between the first four when players join. ---
-  const [px, pz] = [-hx + 2.2, -hz + 2.4];
+  const { x: px, z: pz } = TABLES.partyTable;
   const woods = { ...T, top, band };
   const [hearthTable] = table(g, woods, { texel: 0.5, rows: [...pedestalRows(1.5, TOP - WORN), ...roundTopRows(TOP, 0.75, true)] },
     px, pz, obstacles, { one: true });

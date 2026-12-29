@@ -323,18 +323,19 @@ export function furnish({ b, loft, tops, T, cloths, pictures, partitionName }: F
   stoolAt(b, inside, T, 2.34, 2.65, { x: -1, z: 0 }, under, 0.3);
   boots(set(inside, 0, 0, 0, CARPET), M, 3.86, 2.74, 2.6, '#6a4a2c');
   keepApart(inside, true);
-  // --- the corridor: a table of flowers, the linen, a clipped bay at the stair's head ---
+  // --- the corridor: a table of flowers and the linen ---
   sideTable(placed(b, loft, 0.45, corridor.back + 0.06, back, 0.72, 0.28), M, cloths);
   linenChest(placed(b, loft, 3.75, corridor.front - 0.08, front, 0.86, 0.32), M, cloths, ['#7d2f22', '#2f4a5e', '#8a5a24']);
-  // (its leaves short of the window's curtain, which hangs from 0.22 m past it)
-  bay(set(loft, -hx + 0.3, corridor.back + 0.3, back), M, 0.23);
-  b.obstacles.push({ x: -hx + 0.3, z: corridor.back + 0.3, r: 0.17, h: top + 0.9, aloft: true });
+  // Keep the landing clear. The potted bay stands in the recess beside the wardrobe.
+  bay(set(inside, 1.02, -3.5, back), M, 0.23);
+  b.obstacles.push({ x: 1.02, z: -3.5, r: 0.17, h: top + 0.9, aloft: true });
   // (the lamps: one by each door inside, two on the corridor's back partition)
   const [inBack, inFront, inHall] = [corridor.back - LAMP_OUT, corridor.front + LAMP_OUT, corridor.back + LAMP_OUT];
   // (each on the side of its door the leaf never comes: "door goes through lantern")
-  for (const x of [-2.0, 1.0]) lamp(tops, M, x, inBack, -1);
-  for (const x of [-2.1, 0.3, 4.62]) lamp(tops, M, x, inFront, 1);
-  for (const x of [-1.9, 3.7]) lamp(tops, M, x, inHall, 1);
+  const rear = tops.getObjectByName(partitionName(0))!, near = tops.getObjectByName(partitionName(1))!;
+  for (const x of [-2.0, 1.0]) lamp(rear, M, x, inBack, -1);
+  for (const x of [-2.1, 0.3, 4.62]) lamp(near, M, x, inFront, 1);
+  for (const x of [-1.9, 3.7]) lamp(rear, M, x, inHall, 1);
   const mats = new Node();
   mats.position.y = top;
   loft.add(mats);

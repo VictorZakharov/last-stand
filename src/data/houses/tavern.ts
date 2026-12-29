@@ -2,7 +2,7 @@
 // in it to use. Read by data/houses.ts with every other house's file in this folder.
 import { TAVERN_COTTAGE } from '../tavernYard';
 import type { House } from '../houses';
-import { BAR, KEEPER, KEEPER_SPOT, TABLES } from '../tavern';
+import { BAR, KEEPER, KEEPER_SPOT, TABLES, TAVERN_HALF_DEPTH } from '../tavern';
 
 declare module '../village' {
   interface VillageUses { wordwatch: true }
@@ -21,8 +21,8 @@ declare module '../houses' {
  *  a quarter turn against a side wall in the narrow ones, clear of every lamp, bed and peg on its way. From Victor's review of
  *  #1692: "I think we need a full second floor here. Nobody would build a tavern's second floor to add 1/4 of a floor." */
 export const TAVERN_LOFT = {
-  // Leave 1.35 m to the front wall so the walk grid can turn around the newel with room for a hero.
-  top: 2.8, stair: { x1: -3.9, head: 0.25, foot: 2.65, steps: 13 }, corridor: { back: -0.75, front: 1.35 },
+  // Keep the tread depth while giving both approaches room for the turn around the rail.
+  top: 2.8, stair: { x1: -3.9, head: 0.9, foot: 3.3, steps: 13 }, corridor: { back: -0.75, front: 1.35 },
   rooms: [
     { side: 'back', from: -5.4, to: 0.6, door: -1.0, hinge: 1, open: 2.2 },
     { side: 'back', from: 0.6, to: 5.4, door: 1.95, hinge: 1, open: 2.96 },
@@ -35,7 +35,7 @@ export const TAVERN_LOFT = {
 export const HOUSE: House = {
   // (the cottage east of the square, its door on the road to the Crypt's portal, where a party passes on its way to a
   // run: from play, the owner's pick on the village's map)
-  id: 'tavern', cottage: TAVERN_COTTAGE, name: 'Ember & Oak', half: [5.4, 4.0], high: 5.6,
+  id: 'tavern', cottage: TAVERN_COTTAGE, name: 'Ember & Oak', half: [5.4, TAVERN_HALF_DEPTH], high: 5.6,
   upper: TAVERN_LOFT.top,
   // (as the house has them outside, world/tavernHouse.ts: a pair each side upstairs at the back, three over the door,
   // one in each side wall, a hand's breadth or two along from it where a curtain or a bed needs the wall: from Kenneth,

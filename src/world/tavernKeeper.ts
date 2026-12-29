@@ -2150,7 +2150,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
       pose: (k, t) => {
         // (his head turned slowly along the plates on their shelf, resting on one a moment, then another)
         const along = 3.35 + 1.3 * glanceAlong(k);
-        return { bend: 0, look: W(along, 2.08, -3.88), left: null, right: null };
+        return { bend: 0, look: W(along, 2.08, CHIMNEY.back + 0.12), left: null, right: null };
       },
     }],
     sweep: () => {
@@ -2193,7 +2193,8 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
         // (stood back from it, leaning in from his hips with his knees a little bent, the poker in his right hand at his
         // side angled down past his knee into the coals: crouched at it, his boots were in the fire and the poker ran
         // through his thigh, "it goes through his body again")
-        const jab = 0.12 * Math.max(0, Math.sin(t * 2.6)) ** 2, [far, high, aside] = POKER_HOLD.stoke, grip = ahead(far + jab, high, aside), point = W(0.6 + 0.1 * Math.sin(t * 0.8), POKER_HOLD.coals, -3.55);
+        const jab = 0.12 * Math.max(0, Math.sin(t * 2.6)) ** 2, [far, high, aside] = POKER_HOLD.stoke;
+        const grip = ahead(far + jab, high, aside), point = W(0.6 + 0.1 * Math.sin(t * 0.8), POKER_HOLD.coals, CHIMNEY.back + 0.45);
         return { crouch: POKER_HOLD.crouch, bend: POKER_HOLD.bend, look: point, right: { at: grip, held: poker, r: POKER_HANDLE.r, dir: point.clone().sub(grip).normalize(), hooked: true, elbowLow: true } };
       },
     }, drawOutPoker(), walkTo(PLACES.poker), toolStep('poker', false), ...walkBack()],
