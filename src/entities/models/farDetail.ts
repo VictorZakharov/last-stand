@@ -454,7 +454,7 @@ export function farDetail(root: Node | readonly Mesh[], foe = false, whole = fal
   };
 
   /** The meshes found again (the simplifier has loaded, a harness's hold): each whole meanwhile. */
-  const find = (): void => {
+  const beginFind = (): ((object: Node) => void) => {
     FAR_SAID.finds++;
     const wholeChanged = found >= 0 && wasWhole !== shadowsWhole();
     show(0);
@@ -464,7 +464,7 @@ export function farDetail(root: Node | readonly Mesh[], foe = false, whole = fal
     settled = true;
     wasWhole = shadowsWhole();
     const rungs = whole ? 1 : foe ? 2 : TOP_RUNG + 1;
-    const visit = (object: Node): void => {
+    return (object: Node): void => {
       const mesh = object as Mesh;
       if (!goesCoarse(mesh)) return;
       const mat = mesh.material as Material;
@@ -496,16 +496,41 @@ export function farDetail(root: Node | readonly Mesh[], foe = false, whole = fal
       if (!foe) farPool.may?.(mesh);
       if (makeRungs(pair)) pairs.push(pair);
     };
+  };
+
+  const find = (): void => {
+    const visit = beginFind();
     if (Array.isArray(root)) root.forEach(visit);
     else (root as Node).traverse(visit);
   };
+
+  /** Only a new, offstage build can pause discovery. A live update or a focus change must always
+   *  see complete pairs. Keep the detail revision from the start so late worker replies get noticed. */
+  function* findBehind(): Generator<void, void, undefined> {
+    const visit = beginFind();
+    const pieces: Mesh[] = [];
+    const collect = (part: Node) => { if ((part as Mesh).isMesh) pieces.push(part as Mesh); };
+    if (Array.isArray(root)) root.forEach(collect);
+    else (root as Node).traverse(collect);
+    let complete = false;
+    try {
+      for (let i = 0; i < pieces.length; i++) {
+        if (i && i % 24 === 0) yield;
+        visit(pieces[i]);
+      }
+      complete = true;
+    } finally {
+      if (!complete) { found = -1; settled = false; }
+    }
+  }
 
   return {
     get far() { return far; },
     get meshes() { return pairs.length; },
     *prepareClose(focused = false) {
       if (detailPending()) tickDetail();
-      find();
+      if (!focused && found < 0) yield* findBehind();
+      else find();
       yield;
       if (focused) {
         // The hall advances this once per frame. Spend unused budget on one mesh,
