@@ -371,6 +371,8 @@ export function banner(t: Node, kit: Kit, M: Mats, O: ModelMats, name: string, x
     cx.font = `700 ${Math.round(h * 0.6)}px ${DISPLAY}`;
     cx.fillText(name, w / 2, h * 0.54, w * 0.9);
   });
+  // (named for the lab, which reads where the ribbon is drawn: `lab village --only tableMarkersOverFlags`)
+  words.mesh.name = `banner ${name}`;
   words.mesh.rotation.x = -LEAN;
   words.mesh.position.set(x, y + lift, z);
   words.mesh.castShadow = true;
