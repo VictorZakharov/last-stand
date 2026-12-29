@@ -1,0 +1,1 @@
+import{M as e}from"./perfClock-BmZjG14p.js";import{guardianPieces as t}from"./pieces-BraKhTqI.js";import{s as n}from"./rig-BiAfyDRG.js";var r=(r=n(`sentinel`,new e))=>t(`sentinel`,r);export{r as sculpt};
