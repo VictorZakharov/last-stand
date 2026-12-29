@@ -32,6 +32,10 @@ export interface Standing {
   pad?: number;
   /** one circle round it whatever its shape (a chair, whose seat is its one circle: `chairSeat` in seatKit.ts) */
   one?: boolean;
+  /** how far its trim stands proud of it (m), brushed against by who stands right by it at his work: its circles' edge
+   *  is kept between that and half of it in from what's drawn, by more of them, each smaller. By default none of it is,
+   *  and they reach past it by a quarter of a strip's half-width (`OVERREACH`: 9 cm for the widest) */
+  trim?: number;
   /** how high (m, in its frame) the floor it stands on is, where it isn't the frame's own: a sunken stair's landing */
   floor?: number;
 }
@@ -359,8 +363,9 @@ function boxAlong(hull: readonly FloorPoint[], yaw: number): FloorBox {
 
 /** The circles covering a footprint whose outline is `hull`: one round it where it's small and near as wide as it's
  *  long (or `one` asks for it), else its least box cut into strips along its length no wider than `ACROSS_MOST`,
- *  each a row of circles, as few as cover it, each round its share of the length and its strip's width. */
-export function circlesOfHull(hull: readonly FloorPoint[], h: number, pad = 0, one = false): Obstacle[] {
+ *  each a row of circles, as few as cover it, each round its share of the length and its strip's width, its `trim`
+ *  left outside them (`Standing.trim`). */
+export function circlesOfHull(hull: readonly FloorPoint[], h: number, pad = 0, one = false, trim = 0): Obstacle[] {
   const box = leastBoxOf(hull);
   if (one || (box.half <= box.across * ROUND_MOST && box.across <= ACROSS_MOST)) {
     let r = 0;
@@ -370,11 +375,13 @@ export function circlesOfHull(hull: readonly FloorPoint[], h: number, pad = 0, o
     }
     return [{ x: box.x, z: box.z, r: r + pad, h }];
   }
-  const strips = Math.max(1, Math.ceil(box.across / ACROSS_MOST));
-  const across = box.across / strips;
-  const reach = 2 * across * Math.sqrt(OVERREACH * OVERREACH - 1);
-  const count = Math.max(1, Math.ceil((2 * box.half) / reach));
-  const share = (2 * box.half) / count;
+  const half = box.half - trim, wide = box.across - trim;
+  const strips = Math.max(1, Math.ceil(wide / ACROSS_MOST));
+  const across = wide / strips;
+  const reach = trim ? 2 * Math.sqrt((across + trim / 2) ** 2 - across * across)
+    : 2 * across * Math.sqrt(OVERREACH * OVERREACH - 1);
+  const count = Math.max(1, Math.ceil((2 * half) / reach));
+  const share = (2 * half) / count;
   const r = Math.hypot(across, share / 2) + pad;
   const circles: Obstacle[] = [];
   for (let strip = 0; strip < strips; strip++) {
@@ -400,7 +407,8 @@ export function standing(piece: Node, frame: Node, obstacles: Obstacle[], how: S
   const { count, top } = drawnFlat(piece, frame, how.floor);
   if (count < 3) throw new Error(`${piece.name || 'a piece'} stood round has nothing drawn at a body's height`);
   // (a piece on a floor of its own is as high as it stands over it, as the walk's grid reads an obstacle's height)
-  const circles = circlesOfHull(hullFromFlat(_ptsX, _ptsZ, count), how.h ?? top - (how.floor ?? 0), how.pad, how.one);
+  const circles = circlesOfHull(hullFromFlat(_ptsX, _ptsZ, count), how.h ?? top - (how.floor ?? 0), how.pad, how.one,
+    how.trim);
   piece.userData.solid = true;
   obstacles.push(...circles);
   return circles;

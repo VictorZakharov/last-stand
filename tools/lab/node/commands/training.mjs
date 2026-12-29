@@ -4,6 +4,10 @@ import { join } from 'node:path';
 import { picturePairs, asText, problemsIn, textWithPictureFiles } from '../commandKit.mjs';
 import { COMMON_OPTIONS } from '../optionKit.mjs';
 import { asReturn } from '../asReturn.mjs';
+import { filmWritten } from '../sceneFilm.mjs';
+
+/** the hourglass film's frames a second: every third of the game's */
+const GLASS_RATE = 20;
 
 /**
  * `runTrainingCoop` (trainingCoop.mjs), imported as the command runs: it loads co-op's link (coop.mjs),
@@ -24,7 +28,8 @@ export default {
   options: {
     back: { kind: 'switch', help: 'check both War Table fades, the battle countdown and reduced motion' },
     film: { kind: 'switch', help: 'film Invisible Threat or --back, --gift, --glass, --map or --mist at 20 fps' },
-    view: { kind: 'choice', choices: ['top', 'first'], usage: 'top|first', help: 'camera for --mist' },
+    view: { kind: 'choice', choices: ['top', 'third', 'first'], usage: 'top|third|first',
+      help: 'camera for --mist (top or first), or the one view --glass is flipped in' },
     mist: { kind: 'switch', help: 'run, turn and stop in Limited Vision and check the changing sight rays' },
     glass: { kind: 'switch', help: 'flip the War Table hourglass in all three views and check the hand and sand' },
     gift: { kind: 'number', usage: 'clears', help: 'take the medallion from Hollis after this many different clears' },
@@ -46,7 +51,10 @@ export default {
     });
     if (options.back) return side.command('training', { back: true, film: !!options.film, canary: Boolean(options.canary) });
     if (options.map) return side.command('training', { map: true, film: !!options.film, canary: Boolean(options.canary) });
-    if (options.glass) return side.command('training', { glass: true, film: !!options.film, canary: Boolean(options.canary) });
+    if (options.glass) {
+      const { view, film, canary } = options;
+      return side.command('training', { glass: true, view, film: !!film, canary: !!canary });
+    }
     if (options.film && options.gift === undefined && !options.table) {
       return side.command('training', { film: true, canary: false }, { ms: 85000, at: 'Invisible Threat film' });
     }
@@ -68,6 +76,10 @@ export default {
     const film = options.film && !options.back && !options.glass && !options.map && !options.mist
       && !options.table && options.gift === undefined;
     const dir = session.outFor(film ? 'training/invisible' : 'training/frames');
+    if (options.glass && options.film) {
+      const read = [...results].map(([, result]) => asText(result));
+      return [...read, filmWritten(results, session.outFor('training/glass'), GLASS_RATE)].join('\n');
+    }
     const text = textWithPictureFiles(results, dir);
     for (const [side, result] of results) {
       for (const [i, jpeg] of (result?.frames ?? []).entries()) {

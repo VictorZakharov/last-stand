@@ -9,7 +9,19 @@ import { measureBody } from '../../../src/entities/models/anatomy';
 import { stand, useByE } from './houses';
 import { Quat, Vec3, type Node } from './sceneApi.ts';
 import type { Lab, Report, Pictured } from './lab';
+import { asFrame } from './clipFrame';
 import { builtRoom } from './roomFrame';
+
+/** the views it's flipped in, or the one asked for */
+const VIEWS = ['top', 'third', 'first'] as const;
+/** one of them, as `--view` names it */
+export type GlassView = typeof VIEWS[number];
+/** how long he has to walk up and take hold of it (frames) */
+const REACHED_IN = 260;
+/** how tall a film's frame is (px): 270 whole screens are more than the browser hands back in one message */
+const FILM_TALL = 720;
+/** how far a wrist may turn over and bend to its sides (degrees) */
+const WRIST = { pronation: 91, radial: { least: -31, most: 21 } };
 
 // Compare successive drawn frames. A hand can be on the post in every one of them
 // while the elbow (or the wrist about the post) jumps from one solution to another.
@@ -34,19 +46,37 @@ function track(node: Node) {
   };
 }
 
-export async function turnHourglass(lab: Lab, canary: boolean, film = false): Promise<Report> {
+/** Each wrist past its range over a flip: in how many frames, from which to which, and how far at the worst. */
+function wristsPast() {
+  const past = new Map<string, { frames: number; first: number; last: number; worst: number }>();
+  return {
+    read(side: string, frame: number, pronation: number, radial: number) {
+      const { least, most } = WRIST.radial;
+      const over = Math.max(Math.abs(pronation) - WRIST.pronation, least - radial, radial - most);
+      if (over <= 0) return;
+      const seen = past.get(side) ?? { frames: 0, first: frame, last: frame, worst: 0 };
+      past.set(side, { frames: seen.frames + 1, first: seen.first, last: frame, worst: Math.max(seen.worst, over) });
+    },
+    report: (view: string) => [...past].map(([side, { frames, first, last, worst }]) =>
+      `${view}: ${side} wrist ${worst.toFixed(1)} deg beyond range at worst, ${frames} frames of ${first} to ${last}`),
+  };
+}
+
+/** The hourglass used as a player does in each view (or `only` one), his hands, his joints and its sand read as he turns
+ *  it; `film`: his walk up to it and the flip as a clip. */
+export async function turnHourglass(lab: Lab, canary: boolean, film = false, only?: GlassView): Promise<Report> {
   const moments: Pictured[] = [], problems: string[] = [], lines: string[] = [];
   enterRoom('records');
   await lab.until(() => G.arena.room === 'records', 300, 'no Homestead');
   const glass = builtRoom('records').hourglass!, hero = G.player, o = villageObject('hourglass')!;
   const home = glass.pivot.getWorldPosition(new Vec3());
-  for (const view of ['top', 'third', 'first'] as const) {
+  for (const view of only ? [only] : VIEWS) {
     await lab.useView(view);
     const table = villageObject('warTable')!;
     faceCamera(Math.PI);
     await stand(lab, table.stand, Math.PI);
     settleCamera(hero.pos);
-    await lab.step(view === 'top' ? 200 : 10);
+    await lab.step(only || view === 'top' ? 200 : 10);
     const before = glass.left, direction = glass.inverted;
     lines.push(`${view}: near ${objectNear()?.id}, stand ${hero.pos.x.toFixed(2)} ${hero.pos.z.toFixed(2)}`);
     if (view === 'top') {
@@ -57,22 +87,33 @@ export async function turnHourglass(lab: Lab, canary: boolean, film = false): Pr
       await lab.step(24, () => ({ sight: map }));
       if (objectNear() !== table) problems.push(`${view}: aiming at the map lost Plan a battle`);
       await lab.step(24, () => ({ sight: home }));
-      moments.push(await lab.screenNow(`glass-${view}-prompt`));
+      if (!film) moments.push(await lab.screenNow(`glass-${view}-prompt`));
       await useByE(lab, o, problems);
     }
-    await lab.until(flippingGlass, 260, 'never picked up the hourglass');
+    let filmed = 0;
+    const shoot = async () => {
+      moments.push(await asFrame(await lab.screenNow(`${view}-${filmed++}`), FILM_TALL));
+    };
+    for (let walked = 0; !flippingGlass() && walked < REACHED_IN; walked++) {
+      if (film && walked % 3 === 0) await shoot();
+      await lab.step(1);
+    }
+    if (!flippingGlass()) {
+      problems.push(`${view}: never picked up the hourglass`);
+      continue;
+    }
     let missed = 0, raised = 0, grips = 0;
     const j = hero.model.joints!, hands = hero.model.hands!;
     const motion = { camera: track(G.camera), glass: track(glass.pivot), right: track(hands.R.vis), left: track(hands.L.vis),
       elbowR: track(j.elbowR), elbowL: track(j.elbowL) };
+    const wrists = wristsPast();
     for (let i = 1; i <= 270; i++) {
       await lab.step(1);
-      if (film && i % 3 === 1) moments.push(await lab.screenNow(`turn-${view}-${String((i - 1) / 3).padStart(3, '0')}`));
+      if (film && i % 3 === 1) await shoot();
       for (const m of Object.values(motion)) m.step(i);
       const body = measureBody(hero.model.joints!, { R: hero.model.hands!.R.vis, L: hero.model.hands!.L.vis });
       for (const side of ['L', 'R']) {
-        const p = body[`forearm${side}.pronation`], r = body[`wrist${side}.radial`];
-        if (Math.abs(p) > 91 || r < -31 || r > 21) problems.push(`${view} ${i}: ${side} wrist beyond range`);
+        wrists.read(side, i, body[`forearm${side}.pronation`], body[`wrist${side}.radial`]);
       }
       if (i >= 47 && i <= 144) {
         const hand = i < 95 ? hero.model.hands!.R : hero.model.hands!.L;
@@ -87,10 +128,11 @@ export async function turnHourglass(lab: Lab, canary: boolean, film = false): Pr
           const pos = glass.pivot.getWorldPosition(new Vec3()).project(G.camera);
           lines.push(`${i}: gap ${(gap * 1000).toFixed(1)} mm, curl ${grip.curl.toFixed(2)}, on screen ${pos.x.toFixed(2)}, ${pos.y.toFixed(2)}`);
           if (!(Math.abs(pos.x) <= 0.93 && Math.abs(pos.y) <= 0.93)) problems.push(`${view}: glass outside view`);
-          moments.push(await lab.screenNow(`glass-${view}-${i}`));
+          if (!film) moments.push(await lab.screenNow(`glass-${view}-${i}`));
         }
       }
     }
+    problems.push(...wrists.report(view));
     lines.push(`${view}: missed by ${(missed * 1000).toFixed(1)} mm, held ${grips} frames, lift ${raised.toFixed(2)}, sand ${before.toFixed(2)} to ${glass.left.toFixed(2)}`);
     lines.push(Object.entries(motion).map(([key, m]) => key + ' ' + m.report()).join(', '));
     // At 60 Hz the old release spun the wrist by 179 degrees in a single frame

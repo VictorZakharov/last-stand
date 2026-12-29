@@ -20,6 +20,9 @@ export const QUICK: Footing = { push: PUSH, brake: BRAKE };
 /** the Warrior's as he runs, a big man in armour: what boots on stone hold (a sprinter starts at 8 to 10), so he takes a
  *  few steps to get up to a run and to stop from one */
 export const WEIGHTY: Footing = { push: 8.5, brake: 9.8 };
+/** walking to a spot, how much of what his feet can brake by he slows with, and how quickly the last of it is eased (1/s:
+ *  under half of `EASE`, so he isn't carried past and back) */
+const STOPS = { share: 0.85, settles: 4 };
 /** the step the prediction moves on by (s: the game's own frame) */
 const PREDICT_STEP = 1 / 60;
 
@@ -54,6 +57,16 @@ export function stepVelocity(v: Flat, goal: Flat, dt: number, { push, brake }: F
   }
   v.x += dx;
   v.z += dz;
+}
+
+/** The fastest a body goes with `left` m to the spot it is to stand on (m/s), or to go by at `speed`: what its feet can
+ *  brake from by there, the velocity's own lag behind what's asked of it (`EASE`) allowed for. Slowed over the last metre
+ *  whatever his speed and weight, the Warrior went a metre past the spot he was sent to and walked back, two in quicker
+ *  boots. */
+export function paceToStop(left: number, { brake }: Footing, speed = 0): number {
+  const slows = STOPS.share * brake, lags = slows / STOPS.settles;
+  // (to go by at `speed`, asked of him that much sooner than there: his own speed is a moment behind it)
+  return Math.sqrt((speed + lags) ** 2 + 2 * slows * Math.max(0, left - speed / EASE)) - lags;
 }
 
 /** Where a body moving at `v` and steered towards `goal` will be after `time` (s), from where it is now, and its

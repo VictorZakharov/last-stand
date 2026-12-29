@@ -400,15 +400,18 @@ function objectAt(x: number, y: number): VillageObject | null {
 /** where what he walks to stood as he set off, and how far it may go before he's sent after it (m) */
 let goingAt: readonly [number, number] = [0, 0];
 const GONE_ON = 0.5;
-/** `o` used now if the hero is near it, else walked to and used as he gets there. */
-export function goUse(o: VillageObject): void {
+/** `o` used now if the hero is near it, else walked to and used as he gets there (`after`: it's walked on since he was
+ *  sent to it). */
+export function goUse(o: VillageObject, after = false): void {
   if (G.player.inScene || G.player.seized) return;
   if (distanceTo(o) < o.reach) { useNow(o); return; }
   going = o;
   goingAt = [o.at[0], o.at[1]];
   const [x, z] = spotToUse(o);
   // (its floor's height with it: an object up in the loft is walked to by the stair, `walkPath`)
-  G.player.walkTo = new Vec3(x, floorAt(o), z);
+  const spot = new Vec3(x, floorAt(o), z);
+  if (after) G.player.walkAfter(spot);
+  else G.player.walkTo = spot;
 }
 
 /** the places round an object's reach looked at for the nearest to walk to, and how far in from its edge they are (m) */
@@ -599,9 +602,13 @@ let steering = false;
 let steeredAt = -Infinity;
 const steeredTo = new Vec3();
 
-/** The walk aimed where the pointer meets the ground now. */
-function walkToPointer(): void {
-  goTo(input.ground.x, input.ground.z, input.groundFloor);
+/** The walk aimed where the pointer meets the ground now (`held`: moved on there under the button held). */
+function walkToPointer(held = false): void {
+  const { ground, groundFloor } = input;
+  if (held) {
+    going = null;
+    G.player.walkAfter(new Vec3(ground.x, groundFloor, ground.z));
+  } else goTo(ground.x, ground.z, groundFloor);
   steeredTo.set(input.ground.x, 0, input.ground.z);
   steeredAt = G.time;
 }
@@ -620,11 +627,12 @@ function steerByClick(): void {
   const p = G.player;
   if (!input.mouse.left || !p.walkTo || viewMode() !== 'top' || p.armed || input.touchMode) {
     steering = false;
+    p.spotStands();
     return;
   }
   if (input.mouse.overUI || G.time - steeredAt < STEER.every) return;
   if (Math.hypot(input.ground.x - steeredTo.x, input.ground.z - steeredTo.z) < STEER.moved) return;
-  walkToPointer();
+  walkToPointer(true);
 }
 
 /** What he can see told to the fog as the village's frame tells it: the village's walls or a room's own (the Trials'
@@ -681,7 +689,7 @@ export function updateVillage(dt = 0): void {
     steering = false;
   } else steerByClick();
   // (whoever he walks to talk to walks too: gone after)
-  if (going?.use === 'talk' && p.walkTo && Math.hypot(going.at[0] - goingAt[0], going.at[1] - goingAt[1]) > GONE_ON) goUse(going);
+  if (going?.use === 'talk' && p.walkTo && Math.hypot(going.at[0] - goingAt[0], going.at[1] - goingAt[1]) > GONE_ON) goUse(going, true);
   if (!p.walkTo) going = null;
   // (a house he walks to go into built on the way, as a held door builds it: the map's way in, or its door clicked
   // from afar, #1522)

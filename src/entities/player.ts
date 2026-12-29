@@ -11,7 +11,7 @@ import { drinkChoice } from '../game/drinkChoice';
 const ALE_CARRY_PACE = 0.55;
 import { Material, Maths, Node, PointLight, SkinnedMesh, Vec3 } from '../engine/api/index.ts';
 import { gaitRate, legLength, LookAt, type LegIK } from './models/ik';
-import { QUICK, stepVelocity, WEIGHTY, type Footing } from './movement';
+import { paceToStop, QUICK, stepVelocity, WEIGHTY, type Footing } from './movement';
 import { PartnerChair } from './partnerChair';
 import { foeNear, NO_HANDS, Sitting, turnedTo } from './sitting';
 import { bedPose } from '../furniture/game/bedRest';
@@ -136,11 +136,13 @@ const DENIED_EVERY = 0.3;
 const ROUTE_PASSED = 0.6;
 const ROUTE_REACHED = 0.15;
 /** a corner of his way with no room past it, a stair's head or a turret's door: under this far to the next (m) or not to be
- *  cut, how much of it he rounds off then (m), how fast he takes one at the least (m/s), and how hard he slows for it (m/s²).
- *  At a run he turns in 2.5 m: he went a stride past each, and turned back to it */
-const CORNER = { short: 2.6, off: 0.32, least: 2.1, slows: 13 };
+ *  cut, how much of it he rounds off then (m), and the tightest he turns in (m). At a run he turns in 2.5 m: he went a
+ *  stride past each, and turned back to it */
+const CORNER = { short: 2.6, off: 0.32, tight: 0.22 };
 /** s: a new aim given within this of his last step on his way is the button held, not a new order */
 const AIM_HELD = 0.15;
+/** a spot that moved on is taken to go on so for this many times what it last took to (`Player.walkAfter`) */
+const MOVES_ON = 1.5;
 const sameSpot = (one: [number, number], other: [number, number]): boolean => Math.hypot(one[0] - other[0], one[1] - other[1]) < 0.01;
 /** (`HERO_RADIUS` is the balance's: the duel and a rival read it with nothing of the hero's to load) */
 export { HERO_RADIUS };
@@ -473,8 +475,12 @@ export class Player {
   /** the last point of it he went by, and when he last walked it (`G.time`) */
   private routePassed: [number, number] = [NaN, NaN];
   private routeAt = -Infinity;
+  /** when the way was last found (`G.time`) */
+  private routeFound = -Infinity;
+  /** a `walkTo` that moved on from the one before it, how fast (m/s), and till when it's taken to (`G.time`) */
+  private readonly movesOn: { to: Vec3 | null; pace: number; till: number } = { to: null, pace: 0, till: -Infinity };
   /** the corner of it he's coming to, and how fast he can take it (m/s) */
-  private readonly corner: { at: [number, number] | null; pace: number } = { at: null, pace: Infinity };
+  private readonly corner: { at: [number, number] | null; pace: number; off: number } = { at: null, pace: Infinity, off: 0 };
 
   /** all skills of the class, by id */
   readonly known = new Map<string, KnownSkill>();
@@ -1336,15 +1342,11 @@ export class Player {
     const yaw = this.keys.world ? 0 : cameraYaw(), cy = Math.cos(yaw), sy = Math.sin(yaw);
     const k = len ? speed * Math.min(1, len) / len : 0;
     let tx = (mx * cy + mz * sy) * k, tz = (mz * cy - mx * sy) * k;
-    // Follow the route at a pace he can brake from. A heavy hero at a run needs more than the last metre.
+    // (walking of himself to a spot: along its way round what's in it, slowing as his feet can brake)
     if (this.walkTo && !len) {
       const [wx, wz] = this.routeStep(this.walkTo);
-      const last = this.route.length <= 1;
       const dx = wx - this.pos.x, dz = wz - this.pos.z, d = Math.hypot(dx, dz);
-      const cruise = speed * WALK_PACE;
-      const pace = last ? Math.min(cruise, cruise * d, Math.sqrt(2 * BRAKE_SHARE * this.footing.brake * d))
-        : Math.min(cruise, this.cornerPace(d));
-      const v = d > 1e-3 ? pace / d : 0;
+      const v = d > 1e-3 ? this.wayPace(d, speed * WALK_PACE) / d : 0;
       tx = dx * v;
       tz = dz * v;
     }
@@ -1845,6 +1847,36 @@ export class Player {
     return !!this.dash && (!this.dash.open || !!this.dash.ride);
   }
 
+  /** The spot he walks to moved on to `to`: the pointer's under a held button, or someone he goes to who walks. While it
+   *  goes on moving he brakes only for what he gains on it: braked for as a spot that stands, the pointer held 2 m before
+   *  him, which the camera takes on with him, slowed the Warrior's run by a third. */
+  walkAfter(to: Vec3): void {
+    const took = Math.max(1e-3, G.time - this.routeFound);
+    const { movesOn, walkTo } = this;
+    movesOn.pace = walkTo ? Math.hypot(to.x - walkTo.x, to.z - walkTo.z) / took : 0;
+    movesOn.till = G.time + took * MOVES_ON;
+    movesOn.to = this.walkTo = to;
+  }
+
+  /** The spot he walks to moves on no more (the button let go): he brakes for it from now. */
+  spotStands(): void {
+    this.movesOn.to = null;
+  }
+
+  /** How fast he goes with the next point of his way `near` ahead, at `speed` at the most (m/s): what he can stop from by
+   *  the way's end, and what he can take its next corner at. */
+  private wayPace(near: number, speed: number): number {
+    let left = near;
+    for (let next = 1; next < this.route.length; next++) {
+      left += Math.hypot(this.route[next][0] - this.route[next - 1][0], this.route[next][1] - this.route[next - 1][1]);
+    }
+    let pace = Math.min(speed, paceToStop(left, this.footing));
+    const { to, pace: spotPace, till } = this.movesOn;
+    // (as fast as before within a metre of it: any faster, he'd be past where the pointer last was before it's read again)
+    if (to === this.walkTo && G.time < till) pace = Math.max(pace, Math.min(speed * Math.min(1, left), pace + spotPace));
+    return this.route.length > 1 ? Math.min(pace, this.cornerPace(near)) : pace;
+  }
+
   /** How fast he may go with the next corner of his way `near` ahead (m/s): what he can turn it at and what he can slow to
    *  that from here. No limit where he can cut it and has room past it, as he mostly does round furniture. */
   private cornerPace(near: number): number {
@@ -1861,9 +1893,12 @@ export class Player {
       const free = turn < 0.6 || toSeat || (cut && leg > CORNER.short);
       const off = cut ? Math.min(ROUTE_PASSED, leg / 2) : CORNER.off;
       this.corner.at = corner;
-      this.corner.pace = free ? Infinity : Math.max(CORNER.least, Math.sqrt((this.footing.brake * off) / Math.tan(Math.min(3, turn) / 2)));
+      this.corner.off = off;
+      const round = Math.max(CORNER.tight, off / Math.tan(Math.min(3, turn) / 2));
+      this.corner.pace = free ? Infinity : Math.sqrt(this.footing.brake * round);
     }
-    return Math.sqrt(this.corner.pace ** 2 + 2 * CORNER.slows * near);
+    // (he begins to turn that far before it)
+    return paceToStop(Math.max(0, near - this.corner.off), this.footing, this.corner.pace);
   }
 
   /** The point the hero heads for on his way to `to`: the way found again when `to` changed, each point passed once
@@ -1871,6 +1906,7 @@ export class Player {
   private routeStep(to: Vec3): [number, number] {
     if (this.routeFor !== to) {
       this.routeFor = to;
+      this.routeFound = G.time;
       const [ahead] = this.route;
       // (`to.y`: the height of the floor it's on, where the place has two: up in the loft from the room under it)
       this.route = walkPath(this.pos.x, this.pos.z, to.x, to.z, this.radius, to.y);
