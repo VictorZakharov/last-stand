@@ -153,6 +153,9 @@ match that level of detail here"). What each rule below was learned from is a pi
   hedge is a mesh with its leaves' picture on it and a fringe of real leaves at its edges. Thin leaves alone read as wire.
   Flowers are in patches of 13 m, each an instanced mesh, so the ward's side of the wall draws none of them. Each kind has
   a shape for afar (`userData.afar`), fewer and wider petals, which the ladder (`roomLadder.ts`) swaps in.
+- `boardAhead.ts`, `boardWorker.ts`: the riders' chess table comes from a worker, built at y = 0. `placeBoard` gives
+  its chairs the room's height (`Seat.floor` is in world units): left at 0 they were looked for on the hall's floor, and
+  nobody could sit down to a game. `lab chessdemo --chairs`.
 - `castleRoof.ts`, `roofHatch.ts`, `roofWalk.ts`: the roof he walks and its stair, in the keep's note (`innerCut.ts`' bullet).
 - `bread.ts` follows the changing ellipsoid under the baker's hands. Only the keep has this bench.
   Both fists follow the same eased roller. Easing each wrist again in `folk.ts` left them 11 mm behind.

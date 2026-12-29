@@ -256,20 +256,23 @@ export async function castleSwitch(lab: Lab, { canary, film, parts }: CastleSwit
     if (G.arena.room) await goInto(lab, undefined);
   };
 
-  /** Switched off in the middle of a game at the keep's board. */
+  /** Switched off in the middle of a game at the keep's board: on his way to his chair, and sat in it. */
   const atItsBoard = async (): Promise<void> => {
-    lab.drawing = false;
-    await stored('on', true);
-    // (sat or still on his way to his chair, the game has begun: its panel and its camera are up)
-    await askOpponent(lab, 'castleKeep');
-    const on = (): boolean => chessMatch()?.phase === 'playing' && chessOpen() && cameraStaged();
-    await lab.until(on, 1200, 'the keep\'s board: no game began');
-    const at = 'at the keep\'s board';
-    said(`${at}: a game is on`, false);
-    await putOut(at, () => [chessOpen() && 'its panel', cameraStaged() && 'its camera', chessMatch() && 'the game']
-      .filter(Boolean).join(', '));
-    // (deaf to the switch, the canary's hero is still at it)
-    if (G.arena.room) await stored('off', true);
+    for (const sat of [false, true]) {
+      lab.drawing = false;
+      await stored('on', true);
+      await askOpponent(lab, 'castleKeep');
+      const { sitting } = G.player;
+      const on = (): boolean => chessMatch()?.phase === 'playing' && chessOpen() && cameraStaged()
+        && (sat ? sitting.sat : sitting.guided);
+      const at = sat ? 'sat at the keep\'s board' : 'on his way to the keep\'s board';
+      await lab.until(on, 1200, `${at}: no game began with him so`);
+      said(`${at}: a game is on`, false);
+      await putOut(at, () => [chessOpen() && 'its panel', cameraStaged() && 'its camera', chessMatch() && 'the game',
+        sitting.under && 'his sit'].filter(Boolean).join(', '));
+      // (deaf to the switch, the canary's hero is still at it)
+      if (G.arena.room) await stored('off', true);
+    }
   };
 
   /** A player told of it once: whoever never chose, has it on, or has switched it off. */

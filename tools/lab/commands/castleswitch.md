@@ -11,9 +11,9 @@ going on (from the owner: "why do we need to reload the game to show the castle 
   is kept. Pictured dark, with the window, and lit. A choice made in another tab must turn it too.
 - `within` (37 s): switched off in each of the castle's four places, he must stand before the arch, dark, and walk on.
   Put back a step from its door, none of it may stay the engine's: it was held till he walked off.
-- `board` (20 s): switched off in the middle of a game at the keep's board, whose panel, camera and game must be gone
-  with him: before the board heard he had left its building (`leftBehind`, `ui/screens/chess/chess.ts`), all three
-  stayed up over the village.
+- `board` (29 s): switched off in the middle of a game at the keep's board, with him on his way to
+  his chair and then sat in it. Its panel, its camera, the game and his sit must be gone with him: before the board
+  heard he had left its building (`leftBehind`, `ui/screens/chess/chess.ts`), all but the sit stayed up over the village.
 - `told` (35 s): a player with no choice, with it on and with it off, each never told of it: told once a moment after he
   comes out, the last never, and never twice. A dev build has it on for who made no choice, so there he's told he's
   trying it; the question a new player is asked is `lab pwa --part castle`'s, on a production build. Then what's said
