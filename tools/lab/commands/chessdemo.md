@@ -1,9 +1,22 @@
 # Starting a game at Odo’s table
 
-Run `npm run lab -- chessdemo --chairs` to go to the chairs of the riders' table in the castle's keep as a player does:
-one clicked and the Wisp's Play pressed, then each pointed at and sat on with E. `--reactions` opens the board by a
-call of the game's, and `castleseats` leaves the chess chairs out, so neither says that a chair can't be asked for.
-Add `--canary` to put the chairs' floor 4.5 m under them, where they were from the day the board was built in a
+Run `npm run lab -- chessdemo --chairs` to click the chairs of all five boards from above (`--venue` one alone). He
+stands round each table, near and further off, the view turned four ways, and the pointer goes over every point of a
+chair in sight: a click there must be its board's. Where furniture hides the chair, the click must stay the furniture's
+(10% of those points at most: it's met by round solids, whose corners a line may pass). Then each chair is clicked by
+the mouse where the old picking missed it most, and the board must open. Before the chairs were met, 52 to 99% of their
+points were the board's: the rest walked him to the floor behind, or opened the door, or the bookcase in the Homestead.
+
+Two more stands put something before a chair. In the Homestead the set is moved back to back with the card table's
+chairs, whose clicks must stay theirs. In the keep he stands on the floor under the board, which is cut away: nothing he
+points at may be the board's.
+
+At the keep's table it goes on as a player does: a chair clicked and the Wisp's Play pressed, then each pointed at and
+sat on with E. `--reactions` opens the board by a call of the game's, and `castleseats` leaves the chess chairs out, so
+neither says that a chair can't be asked for.
+
+Add `--canary` to pass the chairs over again and to meet them through the furniture before them, both of which must be
+caught, and to put the keep's chairs' floor 4.5 m under them, where they were from the day the board was built in a
 worker: the click and both E's must fail.
 
 Run `npm run lab -- chessdemo --reactions` to sit opposite Bertram, Odo, Brother Hollis and the Wisp in turn,

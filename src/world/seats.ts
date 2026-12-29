@@ -54,6 +54,19 @@ export function seatPointed(ray: Ray, seats: readonly Seat[], from: Vec3, reach:
   return nearest < Infinity ? pointedNow : null;
 }
 
+/** How far along `ray` (the cursor's) it first meets `seat` as it's drawn, or Infinity. */
+export function seatMet(ray: Ray, seat: Seat): number {
+  _pointer.ray.copy(ray);
+  let nearest = Infinity;
+  for (const { root, instance } of seat.outline) {
+    _met.length = 0;
+    _pointer.intersectObject(root, true, _met);
+    const hit = _met.find((each) => instance === undefined || each.instanceId === instance);
+    if (hit && hit.distance < nearest) nearest = hit.distance;
+  }
+  return nearest;
+}
+
 /** How far (`x`, `z`) stands from the nearest of a seat's circles (m: under none, inside one). */
 export function fromCircles(seat: Seat, x: number, z: number): number {
   return Math.min(...seat.circles.map((o) => Math.hypot(x - o.x, z - o.z) - o.r));

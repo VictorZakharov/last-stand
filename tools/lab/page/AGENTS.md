@@ -82,6 +82,10 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   end's exposure too (`TUNE.exposure`), so a change of the exposure alone is left to the rest: read each at its own, the
   canary's strobe scaled every thing's light and was given to the sun's light (0.091 of 0.126). It names Steel Tempest
   through the eyes in the forest, 3 flashes a second at the screen's foot, not looked into.
+- `chessChairs.ts`, `chessClicks.ts`, `chessHidden.ts`, `drawnPixels.ts`: `lab chessdemo --chairs`. A thing's pixels are where the frame
+  changes as it's hidden, and a dark chair over a dark floor changes none: at the Homestead a fifth of what read hidden
+  had nothing before it, so a pixel that doesn't change is asked by a ray too (`standsBefore`). A mouse's event carries
+  whole pixels: asked for between two, 0.3 to 0.7% of a chair's points along its edges were the floor's.
 - `cleaveShowcase.ts` records the game with the inputs it received. `stage.ts` renders the isolated Warrior on a white floor in Bulwark. See the recording instructions in `../AGENTS.md`.
 - `compiles.ts`, `programs.ts`: a pipeline first asked for is counted off the engine's census (`PIPELINES_ASKED`), named
   by its descriptor (`what`). Under the engine three's programs are none, and three's `renderBufferDirect` watcher threw

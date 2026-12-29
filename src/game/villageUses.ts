@@ -19,6 +19,9 @@ export interface UseOf {
   leave?(o: VillageObject): void;
   /** whether what `o` opened is still up */
   shows(o: VillageObject): boolean;
+  /** how tall what stands at `o` is now (m over its floor), where that isn't its `tall`: a display spot with no curio on
+   *  it ends at its furniture's top, and what's seen over that is what's behind it (`ofItsChair`, game/village.ts) */
+  tallNow?(o: VillageObject): number;
 }
 
 const USES: Partial<Record<VillageUse, UseOf>> = {};
@@ -31,6 +34,9 @@ export const asleep = (o: VillageObject): boolean => !offered(o);
 
 /** What using `o` does as things stand: its own kind's, or while it's asleep how to switch it on. */
 export const useNowOf = (o: VillageObject): UseOf => useOf(asleep(o) ? 'betaOff' : o.use);
+
+/** How tall what stands at `o` is now (m over its floor). */
+export const tallNow = (o: VillageObject): number => USES[o.use]?.tallNow?.(o) ?? o.tall;
 
 /** What using `o` is called now (asleep in a party, nobody there can switch it on: it only says so). */
 export const verbOf = (o: VillageObject): string => (asleep(o) ? (betasHeld() ? 'About' : 'Try') : o.verb);

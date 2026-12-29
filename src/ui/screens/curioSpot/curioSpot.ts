@@ -34,8 +34,8 @@ import { closedFrom, villageObject } from '../../../game/village';
 import { idHas, setIdClass } from '../../domCache';
 import { villageUse } from '../../../game/villageUses';
 import {
-  curioColour, curioNamed, DECOR, DECOR_IDS, DISPLAY_MOST, DISPLAY_SPOTS, SPOT_IDS, spotOfObject, spotStack,
-  type DecorId, type SpotId,
+  curioColour, curioNamed, DECOR, DECOR_IDS, DISPLAY_MOST, DISPLAY_SPOTS, SPOT_IDS, SPOT_ROOM, spotOfObject,
+  spotStack, type DecorId, type SpotId,
 } from '../../../data/decor';
 import {
   angleApart, arrangementOf, carriedTurns, facingOf, keepArrangement, placed, shownCopies, slotCopies, turnedTo, turnOn,
@@ -522,6 +522,10 @@ villageUse('curioSpot', {
   },
   leave() { showSpot(null); },
   shows: (o) => curioSpotOpen() && from === o,
+  tallNow(o) {
+    const at = spotOfObject(o.id);
+    return at && !standingOn(shownOf(at)) ? o.tall - SPOT_ROOM : o.tall;
+  },
 });
 
 screen({
