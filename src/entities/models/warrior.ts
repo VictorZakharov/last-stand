@@ -46,7 +46,8 @@ import { SWORD_CARRY } from '../../data/sword';
 import { SwordCarry } from './swordCarry';
 import { clearMace, meetMace } from './macePose';
 import { braceLoad, drawIn, finishArm, skim, weigh } from './cleaveSurface';
-import { silhouette } from './cleaveBody';
+import { legLinks, silhouette } from './cleaveBody';
+import { HiltOffLeg, hiltOf } from './hiltOffLeg';
 import type { CutBody } from '../../combat/cleaveProfile';
 import { syncCrowdUnder } from './crowdSync';
 import { buildFlask, drink, drinkUp, holdFlask, DRINK_SHEATHED } from './flask';
@@ -86,7 +87,7 @@ import {
 } from './warriorEyes';
 import { built, type ModelSteps } from './steps';
 import { Dye } from './dye';
-import { LegEase } from './legEase';
+import { LegEase, OVER as EASED_OVER } from './legEase';
 import { ItemGlows } from './itemGlow';
 import type { ActionState, AnimState, Blade, Fist, Gear, KeyedArm, LowerGrip, Model, SitHands, SitTurn, Struck } from '../../types';
 
@@ -402,31 +403,42 @@ const _gs1 = new Vec3(), _gs2 = new Vec3(), _gs3 = new Vec3(), _gsq = new Quat()
 /** a weapon's points that can be its lowest, in its group's frame: each corner of its surface once */
 const LOW_POINTS = new WeakMap<Weapon, Vec3[]>();
 
+/** Every point of `w`'s surfaces, its group's frame (one vector, given over and over) */
+function* pointsOf(w: Weapon): Generator<Vec3> {
+  const into = new Mat4(), p = new Vec3(), meshes: Mesh[] = [];
+  w.group.updateWorldMatrix(true, true);
+  const from = w.group.matrixWorld.clone().invert();
+  w.group.traverse((o) => { if ((o as Mesh).isMesh) meshes.push(o as Mesh); });
+  for (const mesh of meshes) {
+    into.multiplyMatrices(from, mesh.matrixWorld);
+    const at = mesh.geometry.attributes.position;
+    for (let i = 0; i < at.count; i++) yield p.fromBufferAttribute(at, i).applyMatrix4(into);
+  }
+}
 /** `w`'s points that can be its lowest (worked out the first time they're needed) */
 function lowPoints(w: Weapon): Vec3[] {
   let points = LOW_POINTS.get(w);
   if (points) return points;
   points = [];
-  const seen = new Set<string>(), into = new Mat4(), p = new Vec3();
-  w.group.updateWorldMatrix(true, true);
-  const from = w.group.matrixWorld.clone().invert();
-  w.group.traverse((o) => {
-    const mesh = o as Mesh;
-    if (!mesh.isMesh) return;
-    into.multiplyMatrices(from, mesh.matrixWorld);
-    const at = mesh.geometry.attributes.position;
-    for (let i = 0; i < at.count; i++) {
-      p.fromBufferAttribute(at, i).applyMatrix4(into);
-      // (to the millimetre: a surface's triangles share their corners)
-      const key = `${Math.round(p.x * 1e3)},${Math.round(p.y * 1e3)},${Math.round(p.z * 1e3)}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      points!.push(p.clone());
-    }
-  });
+  const seen = new Set<string>();
+  for (const p of pointsOf(w)) {
+    // (to the millimetre: a surface's triangles share their corners)
+    const key = `${Math.round(p.x * 1e3)},${Math.round(p.y * 1e3)},${Math.round(p.z * 1e3)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    points.push(p.clone());
+  }
   LOW_POINTS.set(w, points);
   return points;
 }
+/** the corners of a weapon's hilt that stand out furthest, its group's frame (`hiltOf`) */
+const HILT_POINTS = new WeakMap<Weapon, Vec3[]>();
+function hiltPoints(w: Weapon): Vec3[] {
+  let points = HILT_POINTS.get(w);
+  if (!points) HILT_POINTS.set(w, points = hiltOf(pointsOf(w)));
+  return points;
+}
+const _hiltHand = new Vec3(), _hiltTurn = new Quat();
 // A sword lies on the thicker hilt and the blade. Find the supporting line under
 // both halves of the drawn mesh once, in its own frame (+y along it, +z up).
 const swordRests = new WeakMap<Weapon, { height: number; pitch: number }>();
@@ -1579,6 +1591,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
   let gloved = true;
   /** what he wears on the arm that carries his shield, and that arm held out from his leg (shieldStrap.ts) */
   const armDressed = { bracer: true, pauldron: true }, offLeg = new ShieldOffLeg();
+  const hiltsOff = { R: new HiltOffLeg(), L: new HiltOffLeg() };
   /** how much further off his hand the shield at his side is held, over a bracer (shieldStrap.ts) */
   const bracerOff = () => (gloved && !fp ? STRAP.off : 0);
 
@@ -1669,7 +1682,12 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
   let pairNow: PairLink | undefined, pairBefore: PairLink | undefined;
   /** how far the hand that cut last has gone back to its own side, no cut having followed; and as the cut now began */
   let pairHomeK = 1, pairFrom = 0, pairRound = false;
+  /** either hand of a pair as last drawn before the cut now began (his right's, then his left's), and how far each has gone
+   *  over from there to the cut's own way (0..1) */
+  let pairLast: [Held, Held] | undefined, pairGone = 1;
   const PAIR_GAP = 0.045;
+  /** how long either hand takes from where it was to a cut's own way (s) */
+  const PAIR_LEAVES = 0.08;
   /** him as last drawn before a cut began out of a guard */
   let guardLast: Braced | null = null;
   /** when a cut of the chain last had his arm (s) */
@@ -1780,6 +1798,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     // each seated in its fist, the hand on its wrist
     if (held) seat(handR, grip, held.r);
     if (offHeld) { seat(handL, gripL, offHeld.r); tipL.position.y = offHeld.len; }
+    // (its hilt read now, not in the frame of his first blow with it)
+    for (const taken of [held, offHeld]) if (taken) hiltPoints(taken);
     tipOn(false);
     if (held) { bladeR.from.position.y = held.edge[0]; bladeR.to.position.y = held.edge[1]; }
     if (offHeld) { bladeL.from.position.y = offHeld.edge[0]; bladeL.to.position.y = offHeld.edge[1]; }
@@ -3792,6 +3812,20 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     holdInWorld(arm, place, along(hold.blade, _hewBlade), arm === ARM_R ? rolledPole(place, hold.elbow) : hold.elbow, k, along(hold.palm, _hewPalm));
   }
 
+  /** The hand that strikes with `weapon` held out from his legs by what its hilt is in one (`hiltOffLeg.ts`), as he
+   *  strikes; let back in after. */
+  function hiltClear(arm: typeof ARM_R, weapon: Weapon | null, off: HiltOffLeg, strikes: boolean, dt: number): void {
+    root.updateMatrixWorld(true);
+    const scale = root.scale.x;
+    const by = !weapon || !strikes ? off.letIn(dt) : off.hold(
+      hiltPoints(weapon), weapon.group.matrixWorld, arm.grip.getWorldPosition(_hiltHand), legLinks(j), scale, dt,
+    );
+    if (by.lengthSq() < 1e-8) return;
+    const hold = hewHeld(arm);
+    hold.at.add(_hiltHand.copy(by).applyQuaternion(root.getWorldQuaternion(_hiltTurn).invert()).divideScalar(scale));
+    holdHewIn(arm, hold, 1);
+  }
+
   /** The sword as his arm has it now, in `holdHew`'s terms (as others see him, either hand's). */
   function hewHeld({ shoulder, elbow: joint, grip: hilt } = ARM_R): Held {
     root.updateMatrixWorld(true);
@@ -3813,7 +3847,9 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     const elbow = joint.getWorldPosition(new Vec3()).sub(shoulder.getWorldPosition(_hewBase)).normalize();
     return {
       at: inRoot(hilt.getWorldPosition(new Vec3()).sub(j.chest.getWorldPosition(_hewBase))).divideScalar(root.scale.x),
-      blade: along(new Vec3(0, 1, 0)), palm: along(FLAT_IN_GRIP.clone()),
+      // (his left weapon hangs mirrored in its grip: read through the mirror, its flat was the other way round from the one
+      // the hand is told, and whatever set off from there turned the fist right over)
+      blade: along(new Vec3(0, 1, 0)), palm: along(FLAT_IN_GRIP.clone()).multiplyScalar(Math.sign(hilt.scale.x)),
       elbow: elbow.applyQuaternion(j.chest.getWorldQuaternion(new Quat()).invert()),
     };
   }
@@ -3875,6 +3911,12 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     if (cutBegins && held && st.dead < 0) {
       guardLast = { held: hewHeld(), turns: _bracedParts.map(part => part.quaternion.clone()), place: j.body.position.clone() };
     } else guardLast = null;
+    const cutsNow = !fp && !!held && !!offHeld && st.dead < 0 ? st.action : null;
+    if (cutsNow?.cleave?.move.style === 'dual' && !cutsNow.cleave.chained
+      && (!wasPair || cutsNow.name !== lastName || cutsNow.t < lastK - 0.2)) {
+      pairLast = [hewHeld(ARM_R), hewHeld(ARM_L)];
+      pairGone = 0;
+    }
     resetPose(j);
     const move = st.move;
     const dir = st.moveDir ?? 1;
@@ -5017,10 +5059,12 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
       hewHome = 0;
       hewnAt = t;
     };
-    if (pairKeyed && a?.cleave && pairNow !== undefined && st.dead < 0) {
-      const beat = a.cleave.beat;
-      holdHewIn(ARM_R, pairHeld(pairNow, false, beat, pairBefore === PairLink.Right, pairFrom), 1);
-      holdHewIn(ARM_L, pairHeld(pairNow, true, beat, pairBefore === PairLink.Left, pairFrom), 1);
+    const pairCuts = pairKeyed && !!a?.cleave && pairNow !== undefined && st.dead < 0;
+    const pairHand = (left: boolean): Held =>
+      pairHeld(pairNow!, left, a!.cleave!.beat, pairBefore === (left ? PairLink.Left : PairLink.Right), pairFrom);
+    if (pairCuts) {
+      holdHewIn(ARM_R, pairHand(false), 1);
+      holdHewIn(ARM_L, pairHand(true), 1);
     } else if (spinKeyed && a && st.dead < 0) {
       holdHewIn(ARM_R, spinHeld(false, a.turn ?? 0, spinKeyed), 1);
       if (offHeld) holdHewIn(ARM_L, spinHeld(true, a.turn ?? 0, spinKeyed), 1);
@@ -5063,6 +5107,15 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     const backing = backOut && !fp && two && !a && st.dead < 0;
     if (backing) weaponNow(GUARD_AT, GUARD_TURN, GUARD_POLE);
     if (st.dead < 0) fade.apply(dt); else fade.reset();
+    // (the hand that waits while the other cuts goes on from where it was by a way of its own. Faded there joint by joint,
+    // with his chest wound right round in the same tenth of a second, its sword went about before him, behind him and out
+    // again, and through his thigh for ten frames after)
+    if (pairCuts && pairGone < 1 && pairNow !== PairLink.Both) {
+      pairGone = Math.min(1, pairGone + dt / PAIR_LEAVES);
+      const left = pairNow === PairLink.Right, from = pairLast?.[left ? 1 : 0];
+      if (from) holdHewIn(left ? ARM_L : ARM_R, pairWay(from, pairHand(left), smooth(pairGone), left), 1);
+      fade.drawnArms();
+    }
     // (the hand a pair's last cut left across him goes home round before him: faded there joint by joint, it went through
     // his hip)
     if (pairKeyed) pairHomeK = 0;
@@ -5366,8 +5419,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
       // eased, a foot that bore him was dragged 23 cm along. The step in beside a chair is eased whatever he did before)
       // (nor the last strides of a run, his boots still coming down under him as he strikes: 39 cm there)
       const recover = (lone || chainedLast) && t - cutT < 1 && stood && a?.under?.name !== 'charge';
-      const stands = legs.feet.map((foot) => foot.state === 'plant');
-      legEase.update(j, dt, !fp && (!!st.chairStep || recover), st.chairStep || stands[0] === stands[1] ? -1 : stands[0] ? 0 : 1);
+      const down = st.chairStep ? undefined : legs.feet.map((foot) => legs.downWithin(foot, EASED_OVER));
+      legEase.update(j, dt, !fp && (!!st.chairStep || recover), down);
       // (eased between two poses an ankle bent past what either asks)
       if (!fp && lone && ROM_ON) {
         clampAnkle(j.ankleL.quaternion, true, true, true);
@@ -5669,6 +5722,11 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     }
     caseHeld = a ? Math.max(0, caseHeld - dt * CASE_LET_GO) : carriage.clasps;
     carry.pose(lone && !fp && !st.sit && st.dead < 0 ? draw : undefined, caseHeld);
+    if (!fp) {
+      const strikes = !!a?.cleave && st.dead < 0 && !st.sit;
+      hiltClear(ARM_R, held, hiltsOff.R, strikes, dt);
+      hiltClear(ARM_L, offHeld, hiltsOff.L, strikes, dt);
+    }
     const gripped = !!held && !freeR;
     if (twoSits) {
       // (up to the port, then let down onto what takes its weight)
@@ -6131,9 +6189,12 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
       const slantRange: number | [number, number] = stoodL === undefined ? SLANT : [stoodL - SIT_HANDS.slant, stoodL + SIT_HANDS.slant];
       // (in a held strike it's fitted as the right's is, to where the strike has it: by the rest's own fit its elbow kept to
       // the side it was on, and a sword raised with the other's stayed by his knee)
+      // (nor does a pair's left elbow, its hand waiting its turn: as his chest wound up under it, it was flung out to his
+      // side in a frame, the hand where it was)
+      const waitsL = pairCuts && pairNow === PairLink.Right;
       if (grippedL && leftAt === now) slantL = strikeFit(body, cutShoulder, a?.cleave?.brace?.strike ?? a?.cleave?.move.strike, dt);
       else slantL = fitArm(j, true, grippedL ? gripTurn(handL, gripL, _vl) : undefined, body, grippedL ? slantRange : undefined,
-        sitInside, cutShoulder, grippedL || a || st.sit ? undefined : FREE_ELBOW / j.root.scale.x).slant;
+        sitInside, cutShoulder, waitsL || !(grippedL || a || st.sit) ? FREE_ELBOW / j.root.scale.x : undefined).slant;
       slantL = slantEased(0, slantL, dt, !!a || leftAt === now);
       if (offHeld && !st.sit) rolls.L.settle(t, dt);
       // (the hand's turn is the forearm's: left to the wrist, the bracer still faced forwards over a turned hand)
@@ -6364,6 +6425,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     if (!gloved) { wrapL(); wrapR(); }
 
     if (!fp && a?.cleave && st.dead < 0) {
+      if (held && !st.sit) hiltsOff.R.fitted(grip.getWorldPosition(_hiltHand), root.scale.x);
+      if (offHeld && !st.sit) hiltsOff.L.fitted(gripL.getWorldPosition(_hiltHand), root.scale.x);
       if (held) rollR.follow(root, held.group, held.len, MOUNT, a.cleave, dt);
       if (offHeld) rollL.follow(root, offHeld.group, offHeld.len, MOUNT, a.cleave, dt);
       if (a.cleave.bodies) {
@@ -6374,13 +6437,15 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
         const pass = a.cleave.sweep;
         const fold = pass?.tight && pass.t > 0.96;
         if (held && !two) {
-          skim(j, held.group, t, dt, handR.vis.quaternion, fixed, false, fold, a.cleave.surface || a.cleave.stroke ? a.cleave : undefined);
+          const guided = a.cleave.surface || a.cleave.stroke ? a.cleave : undefined;
+          skim(j, held.group, t, dt, handR.vis.quaternion, fixed, false, fold, guided, pairKeyed && pairNow === PairLink.Left);
           // The guided cut already sweeps against the moving rig at
           // 240 Hz. A second sweep against the last render's pose
           // caught the point on a shoulder that had already turned.
           if (!fixed) closeBodies = { neighbours, bodies, dt, sword: singleSword && !a.cleave.stroke ? a.cleave.response : undefined };
         }
-        if (offHeld) skim(j, offHeld.group, t, dt, handL.vis.quaternion, fixed, true, fold);
+        const waitsL = pairKeyed && pairNow === PairLink.Right;
+        if (offHeld) skim(j, offHeld.group, t, dt, handL.vis.quaternion, fixed, true, fold, undefined, waitsL);
         if (!two) finishPose(true);
       }
     }
@@ -6462,8 +6527,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     },
     // (the fight forgotten too: a hall's hero chosen away from as his showcase's strike landed stood on its dais finishing
     // it, the end of the blow held on one bent knee, "warrior is dancing on one leg like irish dancer")
-    reset: () => { atEase = 1; legs.reset(); overBoot.reset(); legEase.reset(); fade.reset(); offLeg.reset(); fightT = cutT = -9; cutFeet = CUT_LEFT; pivotLoad = support = gaze = pivotSpin = 0; fistsUp = 0; lastName = ''; lastCut = false; lastK = 1; tailT = 0; chopTail = 0; gripSlide = 0;
-      pairEnd = null; wasPair = false;
+    reset: () => { atEase = 1; legs.reset(); overBoot.reset(); legEase.reset(); fade.reset(); offLeg.reset(); hiltsOff.R.reset(); hiltsOff.L.reset(); fightT = cutT = -9; cutFeet = CUT_LEFT; pivotLoad = support = gaze = pivotSpin = 0; fistsUp = 0; lastName = ''; lastCut = false; lastK = 1; tailT = 0; chopTail = 0; gripSlide = 0;
+      pairEnd = null; wasPair = false; pairLast = undefined; pairGone = 1;
       carry.release(); carry.pose(undefined);
       rollR.reset(); rollL.reset(); mountAll();
     },

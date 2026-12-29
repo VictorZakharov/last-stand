@@ -18,7 +18,7 @@ import type { Joints } from './rig';
 import { reachArm, updateJoints } from './rig';
 import { groundHeight } from '../../world/ground';
 import { tunable } from '../../core/tuning';
-import { angleDamp, damp } from '../../util';
+import { angleDamp, damp, lerp } from '../../util';
 import { ROM, ROM_ON, clampAnkle, clampAnkleRoll, twistAngle } from './anatomy';
 import { curve, type Keys } from './motion';
 import { Glance } from './glance';
@@ -179,6 +179,8 @@ const STANDING_LIFT = 0.7, STANDING_CLEAR = 0.5, STANDING_LANDS = 0.5;
 const RISER_SHIFT = 0.3, RISER_STEP = 0.01;
 /** how far a planted foot may be turned from the body's facing (rad) */
 const YAW_MAX = 0.5;
+/** how fast a runner's planted boot turns on its ball (rad/s: 800 degrees, a hard pivot's) */
+const PIVOTS = 14;
 /** how far the pelvis may turn from the chest (rad) to face the way the body travels while its chest faces the aim */
 const TWIST = 0.8;
 /** a planted foot's way from its knee's at most (rad, inside the ankle's twist), and how far the knee turns from the
@@ -284,6 +286,30 @@ const CURVE_MOST = 1.8, CURVE_FLIP = 0.3, CURVE_RATE = 8;
 const CURVE_LEAD = 0.18;
 /** where the ball of the foot is, as a share of the way from the ankle to the toes: a planted foot turns about it */
 const BALL = 0.7;
+/** a corner of a tipped boot's sole this much over its lowest bears nothing (m) */
+const BEARS = 0.02;
+const _corner = new Vec3(), _corners = [0, 1, 2, 3].map(() => ({ at: new Vec3(), high: 0 }));
+/** What a boot's sole (`shape`) stands on as its ankle has it, in `on` (the ankle's frame): its corners' middle, each
+ *  counted by how low it lies; how high the lowest is (the world). */
+function standsOn(shape: FootShape, ankle: Node, on: Vec3): number {
+  const half = SOLE_HALF * (shape.toe + shape.heel), sc = ankle.getWorldScale(_corner).x;
+  let lowest = Infinity, bears = 0;
+  _corners.forEach((corner, i) => {
+    corner.at.set(i & 1 ? half : -half, -shape.sole, i & 2 ? -shape.heel : shape.toe);
+    corner.high = _corner.copy(corner.at).applyMatrix4(ankle.matrixWorld).y;
+    lowest = Math.min(lowest, corner.high);
+  });
+  on.set(0, 0, 0);
+  for (const { at, high } of _corners) {
+    const share = Math.max(0, 1 - (high - lowest) / (BEARS * sc)) ** 2;
+    on.addScaledVector(at, share);
+    bears += share;
+  }
+  on.divideScalar(bears);
+  return lowest;
+}
+/** a planted foot pitched up this much (rad) stands on the tips of its toes */
+const TIPTOE = 0.12;
 /** the ball of the foot (`BALL`), and how far a standing body's planted foot lags its stance's turn before it turns on
  *  its ball after it (rad), for a brain that places its feet (world/tavernKeeper.ts) */
 export const FOOT_BALL = BALL, FOOT_LAGS = YAW_MAX;
@@ -685,6 +711,12 @@ class Foot {
   leftFor = '';
   /** planted, but further from its hip than even its toes reach, or its hip past its extension: it must go */
   dragged = false;
+  /** put down this frame, its leg not solved to it yet */
+  landing = false;
+  /** a runner's boot tipped onto its edge, and how his ankle lay (the world) a frame ago, down (`laid`) */
+  tipped = false;
+  laid = false;
+  readonly lay = new Mat4();
   /** a runner's: how soon his leg runs out of length on it (s, `legLeftFor`) */
   legLeft = Infinity;
   /** planted, a runner's: he has driven himself aside off it (`CUTTING`) */
@@ -784,7 +816,7 @@ const _q = new Quat(), _q2 = new Quat(), _handTurn = new Quat(), _solved = new Q
 const _pole = new Vec3(), _e = new Euler(), _thighDown = new Vec3();
 const _leavesAt = new Vec3(), _hipAt = new Vec3();
 const _hipForward = new Vec3(0, 0, 1), _toes = new Vec3(), _ankleHeld = new Quat();
-const _edge = new Vec3(), _edgeAt = new Vec3(), _edgeNow = new Vec3(), _edgeOff = new Vec3(), _ankleRolled = new Quat();
+const _edge = new Vec3(), _edgeOff = new Vec3();
 const _shinTurn = new Quat(), _shinDown = new Vec3(), _trackAhead = new Vec3();
 const _heelUp = new Vec3(), _landWas = new Vec3(), _drift = new Vec3();
 const _kneeAt = new Vec3(), _restSpot = new Vec3(), _braking = new Vec3();
@@ -1321,6 +1353,12 @@ export class LegIK {
   get cadence(): number {
     if (!IK) return 1;
     return this.tempo * this.flightK * (this.rust ? this.rust.cadence : this.moving ? this.acrossK * (1 + (this.runner?.quickens ?? 0) * this.cuts) : 1);
+  }
+
+  /** Whether a foot is down, or comes down within `seconds` at the pace it goes. */
+  downWithin(foot: Foot, seconds: number): boolean {
+    if (foot.state === 'plant') return true;
+    return (foot.state === 'timed' ? (1 - foot.t) * foot.dur : foot.landsIn) <= seconds;
   }
 
   /** How far the way he runs leans him to a side (rad), whatever his pose does besides: a strike throws its own weight. */
@@ -2288,7 +2326,10 @@ export class LegIK {
     // stays where it is: turned about the ankle, the toes and heel would sweep the ground)
     if (this.justStopped && f.stand) this.keepSplit(g, f);
     const footYaw = g.pelvisYaw + (this.moving ? 0 : f.syaw + f.splitTurn), off = turnBetween(f.yaw, footYaw);
-    if (Math.abs(off) > YAW_MAX) this.turnOnBall(f, i, footYaw - Math.sign(off) * YAW_MAX, g.scale);
+    // (a runner's no faster than a boot turns on the ground: as he stopped it went the 28 degrees to its stance in one
+    // frame, and its toes 3.5 cm round after it in the next)
+    const turns = Math.min(Math.abs(off) - YAW_MAX, this.runner ? PIVOTS * g.dt : Infinity);
+    if (turns > 0) this.turnOnBall(f, i, f.yaw + Math.sign(off) * turns, g.scale);
     const spot = this.spotFor(g, f, i, footYaw);
     // (a runner's standing foot measured from where a step would put it, out from under him: stopped across the pelvis,
     // the spot it kept there was nearer the middle than any foot lands, and it stepped to where it stood five times over)
@@ -3175,17 +3216,34 @@ export class LegIK {
   /** Turns a planted foot to `yaw` about the ball of the foot, which stays where it is (or about its heel, when the
    *  ball is out over a lower level). */
   private turnOnBall(f: Foot, i: number, yaw: number, sc: number): void {
-    const pivot = this.pivotAlong(f, i, sc);
+    // (a runner's boot turned as it comes down turns about its ankle, where his leg has it: turned about its ball, which
+    // bears nothing yet, its heel swung 3 cm round to there in the next frame)
+    const touching = this.runner && f.landing;
+    const pivot = touching ? this.roll(this.shape![i], f.pitch) * sc : this.pivotAlong(f, i, sc);
     f.P.x += pivot * (Math.sin(f.yaw) - Math.sin(yaw));
     f.P.z += pivot * (Math.cos(f.yaw) - Math.cos(yaw));
     f.yaw = yaw;
+  }
+
+  /** A planted foot turned on its ball, and a runner's leg's `target` (the hips' own frame) moved to where that takes his
+   *  ankle. (Left for the next frame, the ball went 1.5 cm round the ankle in this one and came back in that.) */
+  private turnUnder(f: Foot, i: number, yaw: number, sc: number, target: Vec3): void {
+    const { x, z } = f.P, was = f.yaw, roll = this.roll(this.shape![i], f.pitch) * sc;
+    this.turnOnBall(f, i, yaw, sc);
+    if (!this.runner) return;
+    f.pos.x += f.P.x - x + roll * (Math.sin(yaw) - Math.sin(was));
+    f.pos.z += f.P.z - z + roll * (Math.cos(yaw) - Math.cos(was));
+    target.copy(f.pos).applyMatrix4(_hipsInverse);
   }
 
   /** Where along a planted foot its turn is about (m from the ankle, forwards): the ball of the foot, or its heel
    *  when the ball is out over a lower level, as a foot's is with its toes past a step's edge (turned about a ball in
    *  the air, the rest of the sole skidded 4 to 7 cm over the step). */
   private pivotAlong(f: Foot, i: number, sc: number): number {
-    const shape = this.shape![i], ball = BALL * shape.toe * sc;
+    // (a runner's, his heel up, about the toes he stands on: about the ball, up off the ground, they went half a
+    // centimetre round it a frame)
+    const shape = this.shape![i], tiptoe = this.runner ? smooth(f.pitch / TIPTOE) : 0;
+    const ball = lerp(BALL, 1, tiptoe) * shape.toe * sc;
     const ballX = f.P.x + Math.sin(f.yaw) * ball, ballZ = f.P.z + Math.cos(f.yaw) * ball;
     return groundHeight(ballX, ballZ) < f.P.y - 1e-3 ? -shape.heel * sc : ball;
   }
@@ -3376,7 +3434,7 @@ export class LegIK {
     // pivots on its ball after them: held, the ankle twisted 37 degrees as the hips swung round over it mid-stride)
     const far = Math.abs(rel) - (HIP_TURN + KNEE_FOOT - PIVOT_EARLY);
     if (ROM_ON && f.state === 'plant' && far > 0 && this.shape) {
-      this.turnOnBall(f, i, f.yaw + -Math.sign(rel) * far, g.scale);
+      this.turnUnder(f, i, f.yaw + -Math.sign(rel) * far, g.scale, target);
       yawNow = f.yaw;
       rel = turnBetween(hipsYaw, yawNow);
     }
@@ -3417,7 +3475,8 @@ export class LegIK {
     if (ROM_ON && f.state === 'plant' && this.shape) {
       const twist = twistAngle(ankle.quaternion, UP), past = Math.abs(twist) - ANKLE_TWIST;
       if (past > 0) {
-        this.turnOnBall(f, i, f.yaw + -Math.sign(twist) * past, g.scale);
+        this.turnUnder(f, i, f.yaw + -Math.sign(twist) * past, g.scale, target);
+        if (this.runner) reachArm(thigh, knee, g.thigh, g.shin, target, _pole, -1);
         this.levelAnkle(f, this.legs[i], f.yaw);
       }
     }
@@ -3426,7 +3485,10 @@ export class LegIK {
     // and turned to the way the body faces whatever the leg does; held level and turned, it bent 85 degrees up at the
     // ankle under a knee bent back, and twisted 100 degrees against it. A planted foot stays as it lies, but on its
     // edge under a shin leaning out further than the ankle rolls: turned on the floor its contact slid)
-    if (f.state !== 'plant') clampAnkle(ankle.quaternion, i === 0, false);
+    if (f.state !== 'plant') {
+      f.tipped = f.laid = false;
+      clampAnkle(ankle.quaternion, i === 0, false);
+    }
     else if (this.runner && ROM_ON && this.shape) this.standOnEdge(g, f, i);
     else clampAnkleRoll(ankle.quaternion, i === 0);
     const tipped = this.tipOf(this.legs[i]);
@@ -3435,6 +3497,8 @@ export class LegIK {
     if (f.state === 'plant') {
       this.noteHip(f, i);
       this.noteDragged(f, i, g.scale);
+      f.lay.copy(ankle.matrixWorld);
+      f.laid = this.runner !== null;
     } else {
       f.hipPast = false;
       f.hipForward = f.hipAside = NaN;
@@ -3525,10 +3589,20 @@ export class LegIK {
     f.skids = f.dragged || (ROM_ON && this.hipPastRange(i));
     if (f.pastRange) f.dragged = true;
     leg.thigh.updateWorldMatrix(false, true);
-    const ankle = leg.ankle.getWorldPosition(_ankleAt);
-    if (ankle.distanceTo(f.pos) <= DRAG_SLACK * sc) return;
-    f.dragged = f.skids = true;
-    f.pos.copy(ankle);
+    const ankle = leg.ankle.getWorldPosition(_ankleAt), landing = f.landing;
+    f.landing = false;
+    const short = ankle.distanceTo(f.pos) > DRAG_SLACK * sc;
+    if (short) {
+      f.dragged = f.skids = true;
+      f.pos.copy(ankle);
+    }
+    // (a boot comes down where its leg has it and stands there: planted where its step was meant to end, 6 cm past the
+    // leg's reach, it slid on to there as his hips came down after it)
+    if (!landing || !this.runner || !this.shape || !(short || f.over)) return;
+    const roll = this.roll(this.shape[i], f.pitch) * sc;
+    f.P.x = f.pos.x - Math.sin(f.yaw) * roll;
+    f.P.z = f.pos.z - Math.cos(f.yaw) * roll;
+    f.last.copy(f.pos);
   }
 
   /** A planted foot under a shin leaning further over it than an ankle bends lifts its heel, pivoting on its toes,
@@ -3542,46 +3616,44 @@ export class LegIK {
     }
   }
 
-  /** A runner's planted foot under a shin leaning out further than the ankle rolls tips onto its edge, and that edge
-   *  stays where the sole lay: the ankle goes up and over round it, the leg solved again for it. (Tipped about the
-   *  ankle instead, the edge slid out from under him by 1 to 2 cm a frame as he drove himself aside off it, up to 8 cm
-   *  in a stance.) One that comes down tipped stands on the edge where it came down. */
+  /** A runner's planted foot under a shin leaning out further than the ankle rolls tips onto its edge, and rolls along it
+   *  as it tips: what it stands on now stays where that was a frame ago, the leg solved again for it. (Tipped about the
+   *  ankle instead, the edge slid out from under him by 1 to 2 cm a frame as he drove himself aside off it, up to 8 cm in
+   *  a stance; about one corner of its toe, up to 5 cm as he stopped, the weight going back along the sole.) One that
+   *  comes down tipped stands on the edge where it came down. */
   private standOnEdge(g: GaitFrame, f: Foot, i: number): void {
-    const leg = this.legs[i], ankle = leg.ankle, shape = this.shape![i], left = i === 0;
-    let edgeAt: Vec3 | null = null;
-    for (let pass = 0; pass <= EDGE_PASSES; pass++) {
-      _ankleHeld.copy(ankle.quaternion);
-      const past = clampAnkleRoll(ankle.quaternion, left);
-      if (!past && !edgeAt) return;
-      if (!edgeAt) {
-        const half = SOLE_HALF * (shape.toe + shape.heel), inner = past > 0 === left;
-        _edge.set(inner ? -half : half, -shape.sole, f.shown < 0 ? -shape.heel : shape.toe);
-        _ankleRolled.copy(ankle.quaternion);
-        ankle.quaternion.copy(_ankleHeld);
-        leg.thigh.updateWorldMatrix(false, true);
-        edgeAt = _edgeAt.copy(_edge).applyMatrix4(ankle.matrixWorld);
-        ankle.quaternion.copy(_ankleRolled);
-      }
-      if (pass === EDGE_PASSES) return;
+    const leg = this.legs[i], ankle = leg.ankle, shape = this.shape![i];
+    const stood = f.tipped, fromX = f.pos.x, fromZ = f.pos.z;
+    leg.thigh.updateWorldMatrix(false, true);
+    let ground = standsOn(shape, ankle, _edge);
+    f.tipped = clampAnkleRoll(ankle.quaternion, i === 0) !== 0;
+    if (!f.tipped && !stood) return;
+    if (!f.laid) f.lay.copy(ankle.matrixWorld);
+    for (let pass = 0; pass < EDGE_PASSES; pass++) {
       leg.thigh.updateWorldMatrix(false, true);
-      _edgeOff.copy(edgeAt).sub(_edgeNow.copy(_edge).applyMatrix4(ankle.matrixWorld));
+      const low = standsOn(shape, ankle, _edge);
+      _edgeOff.copy(_edge).applyMatrix4(f.lay).sub(_edge.applyMatrix4(ankle.matrixWorld));
+      _edgeOff.y = ground - low;
       if (pass === 0) {
         const sinks = _edgeOff.y * (1 - smooth(f.stance / EDGE_RISES));
-        edgeAt.y -= sinks;
+        ground -= sinks;
         _edgeOff.y -= sinks;
       }
       if (f.stance === 0) {
         f.P.x -= _edgeOff.x;
         f.P.z -= _edgeOff.z;
-        edgeAt.x -= _edgeOff.x;
-        edgeAt.z -= _edgeOff.z;
         _edgeOff.x = _edgeOff.z = 0;
       }
       f.pos.add(_edgeOff);
       const target = _target.copy(f.pos).applyMatrix4(_hipsInverse);
       reachArm(leg.thigh, leg.knee, g.thigh, g.shin, target, _pole, -1);
       this.levelAnkle(f, leg, f.shownYaw);
+      clampAnkleRoll(ankle.quaternion, i === 0);
     }
+    // (flat again, it stays where it has rolled to)
+    if (f.tipped || f.stance === 0) return;
+    f.P.x += f.pos.x - fromX;
+    f.P.z += f.pos.z - fromZ;
   }
 
   /** One pass of `liftHeel`: a planted foot bent up past its ankle's lift pitched up onto its toes by as much, one
@@ -3873,7 +3945,10 @@ export class LegIK {
     const sp = this.intoStance(i, phase, halfSwing);
     const at = 0.75 - 0.15 * smooth((this.sp - 2) / 3.5);
     if (sp > at && sp < 1) return this.stanceRoll() * smooth((sp - at) / (1 - at));
-    if (sp < 0.15) return -0.2 * (1 - smooth(sp / 0.15));
+    // (a runner's toes no further up than they came down: by his cycle alone, a boot put down flat ahead of its window
+    // tipped back onto its heel in a frame once that opened, 1.5 cm over the ground)
+    const landed = this.runner ? Math.min(0, this.feet[i].pitch) : -Infinity;
+    if (sp < 0.15) return Math.max(landed, -0.2 * (1 - smooth(sp / 0.15)));
     return 0;
   }
 
@@ -3963,6 +4038,11 @@ export class LegIK {
     f.carry = 0;
     f.clear = 0;
     f.landShift = 0;
+    // (its speed is capped from where it came down: from where its swing had aimed it, out of the leg's reach, the cap
+    // took the boot he had just put down back towards there and let it go again, 31 cm over the ground in three frames
+    // as a great sword's blow wound up)
+    if (this.runner) f.last.copy(f.pos);
+    f.landing = true;
   }
 
   /** The gait started afresh: each foot planted where the pose has it (a lunge's stance stays put, and the re-steps

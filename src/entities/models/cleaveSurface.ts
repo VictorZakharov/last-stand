@@ -170,14 +170,34 @@ interface Motion {
 }
 const next = new Vec3(), end = new Vec3();
 const saveShoulder = new Quat(), saveElbow = new Quat(), saveHand = new Quat();
-function endpoints(j: Joints, mesh: Node, left: boolean, palm: Vec3, far: Vec3) {
+function endpoints(j: Joints, mesh: Node, left: boolean, palm: Vec3, far: Vec3, turned?: Quat) {
   j.chest.worldToLocal((left ? j.handL : j.handR).getWorldPosition(palm));
   j.chest.worldToLocal(mesh.localToWorld(far.set(0, payloadOf(mesh.name).span, 0)));
+  if (turned) {
+    palm.applyQuaternion(turned);
+    far.applyQuaternion(turned);
+  }
+}
+/** The pose a hand that waits its turn leaves: the last one as he stood, not as his chest did. It stays where it is by
+ *  him while his chest winds up under it: measured from the chest like the other's, that was a speed no arm has, and it
+ *  was held to the chest and carried round before him, its sword through his thigh. */
+const chestNow = new Quat(), chestBack = new Quat(), stoodAs = new Quat();
+const stood: Motion = { pose: new Quat(), hinge: new Quat(), hand: new Quat(), palm: new Vec3(), end: new Vec3() };
+const chestIn = (j: Joints, out: Quat) =>
+  out.copy(j.root.getWorldQuaternion(stoodAs)).invert().multiply(j.chest.getWorldQuaternion(stoodAs));
+/** `old`, his chest then turned as `chest`, as it is from where his chest is now (its ends as he stands). */
+function asStood(old: Motion, chest: Quat): Motion {
+  stood.pose.copy(chestBack).multiply(chest).multiply(old.pose);
+  stood.hinge.copy(old.hinge);
+  stood.hand.copy(old.hand);
+  stood.palm.copy(old.palm).applyQuaternion(chest);
+  stood.end.copy(old.end).applyQuaternion(chest);
+  return stood;
 }
 // A deflection can be faster than the driven pose, but it still
 // has to move the joints. Reserve half an arm budget for contact.
 const deflection = { handSpeed: 12 * 1.5, swingSpeed: 33 * 1.5 };
-function limitReach(j: Joints, mesh: Node, left: boolean, dt: number, old: Motion, load: Pick<ArmLoad, 'handSpeed' | 'swingSpeed'>, vis: Quat, supported: boolean, anchor?: CleaveBeat) {
+function limitReach(j: Joints, mesh: Node, left: boolean, dt: number, old: Motion, load: Pick<ArmLoad, 'handSpeed' | 'swingSpeed'>, vis: Quat, supported: boolean, anchor?: CleaveBeat, turned?: Quat) {
   const sh = left ? j.shoulderL : j.shoulderR, el = left ? j.elbowL : j.elbowR, hd = left ? j.handL : j.handR;
   const q = sh.quaternion, r = el.quaternion, h = hd.quaternion;
   saveShoulder.copy(q);
@@ -185,7 +205,7 @@ function limitReach(j: Joints, mesh: Node, left: boolean, dt: number, old: Motio
   saveHand.copy(h);
   let k = 1;
   for (let i = 0; i < 3; i++) {
-    endpoints(j, mesh, left, next, end);
+    endpoints(j, mesh, left, next, end, turned);
     // Loading the hand against gravity costs more than allowing
     // the load to fall. The second arm can also drive the descent.
     const fall = clamp((old.end.y - end.y) / Math.max(0.001, end.distanceTo(old.end)), 0, 1);
@@ -210,12 +230,12 @@ function limitReach(j: Joints, mesh: Node, left: boolean, dt: number, old: Motio
   return k;
 }
 
-const carry = new WeakMap<Node, Motion & { name: string; correction: Quat; time: number; foldedAt: number }>();
+const carry = new WeakMap<Node, Motion & { name: string; correction: Quat; time: number; foldedAt: number; chest: Quat }>();
 
 /** Correct residual overlap at the shoulder. This leaves the wrist,
  *  grip and weapon length intact. Do this before fitting
- *  the trailing hand on a two-handed weapon. */
-export function skim(j: Joints, mesh: Node, time: number, dt: number, vis: Quat, fixed?: CutBody[], left = false, fold = false, anchor?: CleaveBeat) {
+ *  the trailing hand on a two-handed weapon. `waits`: a pair's hand while the other cuts. */
+export function skim(j: Joints, mesh: Node, time: number, dt: number, vis: Quat, fixed?: CutBody[], left = false, fold = false, anchor?: CleaveBeat, waits = false) {
   const shoulder = left ? j.shoulderL : j.shoulderR;
   const elbow = left ? j.elbowL : j.elbowR;
   if (!partsOf(mesh.name).length) return;
@@ -226,8 +246,10 @@ export function skim(j: Joints, mesh: Node, time: number, dt: number, vis: Quat,
   const last = carry.get(shoulder);
   const previous = last?.name === mesh.name ? last : undefined;
   let fraction = 1;
+  if (waits) chestBack.copy(chestIn(j, chestNow)).invert();
   if (!fixed && previous && dt > 0 && time > previous.time && time - previous.time < 0.06) {
-    fraction = limitReach(j, mesh, left, dt, previous, arm.load, vis, supported, anchor);
+    const from = waits ? asStood(previous, previous.chest) : previous;
+    fraction = limitReach(j, mesh, left, dt, from, arm.load, vis, supported, anchor, waits ? chestNow : undefined);
   }
   if (!fixed) project(q, left, limit);
   base.copy(q).invert();
@@ -236,6 +258,11 @@ export function skim(j: Joints, mesh: Node, time: number, dt: number, vis: Quat,
   if (!anchor?.stroke && previous && time >= previous.time && time - previous.time < 0.06) {
     const rate = mesh.name === 'Maul' ? 9 : mesh.name === 'Sword' ? 13 : 15;
     delta.copy(previous.correction).rotateTowards(identity, rate * dt).slerp(identity, 1 - fraction);
+    if (waits) {
+      // (pushed off a leg, he keeps it off that way as he stands, however his chest turns)
+      chestBack.multiply(previous.chest);
+      delta.premultiply(chestBack).multiply(chestBack.invert());
+    }
     q.premultiply(delta);
     // As the fist crosses the torso, the unconstrained elbow can
     // change branches. Continue from the loaded shoulder before
@@ -297,13 +324,14 @@ export function skim(j: Joints, mesh: Node, time: number, dt: number, vis: Quat,
       project(q, left, limit);
     }
   }
-  const memory = previous ?? { name: mesh.name, correction: new Quat(), pose: new Quat(), hinge: new Quat(), hand: new Quat(), palm: new Vec3(), end: new Vec3(), time, foldedAt: -Infinity };
+  const memory = previous ?? { name: mesh.name, correction: new Quat(), pose: new Quat(), hinge: new Quat(), hand: new Quat(), palm: new Vec3(), end: new Vec3(), time, foldedAt: -Infinity, chest: new Quat() };
   if (fold) memory.foldedAt = time;
   memory.hand.copy((left ? j.handL : j.handR).quaternion);
   memory.hinge.copy(elbow.quaternion);
   memory.pose.copy(q.normalize());
   memory.correction.copy(q).multiply(base).normalize();
   memory.time = time;
+  chestIn(j, memory.chest);
   if (!previous) carry.set(shoulder, memory);
   endpoints(j, mesh, left, memory.palm, memory.end);
 }

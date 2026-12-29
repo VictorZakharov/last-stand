@@ -46,7 +46,10 @@ film twice, and looked like a change that did nothing. What he truly looks like 
 
 What it says, each with its limit in `page/stride.ts`:
 
-- **A planted foot slides** (3 cm at most each time it is down), by the point of the sole that bears on the ground.
+- **A planted foot slides** (3 cm at most each time it is down), by the least any point of the boot on the ground moved in
+  each frame (`page/bootSlip.ts`): the outline of its sole as drawn and the sole's middle line. Read along the middle
+  line alone, a boot that tipped on its edge slid 5 to 8 mm a frame with its edge where it was; by the outline alone, one
+  that turned flat about its ball did.
 - **A foot is up too short a time or moves too far**: under 6 frames, or over 30 cm in one: a foot put down and taken up
   again at once, or thrown to its landing in a frame.
 - **His trunk sways quicker than a body tips over** (45 degrees a second at most, from the furthest to one side to the
@@ -59,9 +62,8 @@ What it says, each with its limit in `page/stride.ts`:
   it over a bracer), or the wrist that holds it goes past its range, read of the hand as drawn. The canary draws the
   shield in over his arm, then holds it off his fist.
 - **What he holds goes through his own leg** (3 cm at most into a thigh, a shin or a foot, every corner of it read in
-  each hand: `page/strideBlades.ts`; a shield has its own reading, above). With a sword in each hand the left one goes
-  11 cm into his left thigh in every stop as he strikes, on `main` as here (2026-12-29: 399 and 390 frames of 48 stops,
-  every weapon but bare hands): the blows' own, still to fix. The canary moves a weapon into his left thigh.
+  each hand: `page/strideBlades.ts`; a shield has its own reading, above), and where along the weapon: a blade and a
+  pommel are kept off him by different solvers. The canary moves a weapon into his left thigh.
 - **He hangs off both feet**: over 12 frames (0.2 s), more than a stride's flight. Read with the slides: feet let go
   sooner slid less and less while, turned back as he attacked, he hovered for 22 frames, both slides and snaps better.
 - **A joint snaps**: it turned in one frame many times as far as in the frames round it (`jumps.ts`), fingers left out;

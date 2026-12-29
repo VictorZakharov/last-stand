@@ -40,7 +40,9 @@ Part of [`src/entities/models/AGENTS.md`](../../src/entities/models/AGENTS.md). 
   from the pose's own height they looked in reach and nothing held them.
 - **His legs are eased from one pose of a strike to the next only once he has stood 0.6 s** (`STOOD_FOR` in `warrior.ts`):
   eased through the last strides of a run, with his boots still coming down under him, the ease itself dragged them. The
-  leg that bears him alone is never eased (`bears` in `legEase.ts`): his boot was dragged 10 cm as the other stepped.
+  leg whose boot is down, or will be before the ease is over, is never eased (`down` in `legEase.ts`, `downWithin` in
+  `ik.ts`): his boot was dragged 10 cm as the other stepped, and with both down, both of them 11 cm as his hips were
+  thrown into the next cut.
 - **Cutting as he stops, he takes a step only to somewhere** (`LegIK.braced`, `BRACED_STEP`: a boot's length) until he has
   stood 0.6 s: the stop's own closing step lifted his rear boot as he braked, put it down 20 cm off, and the next cut's
   step took it up again at once. Kept on the feet he landed on whatever they were, he stood with both in one line, his
@@ -57,6 +59,30 @@ Part of [`src/entities/models/AGENTS.md`](../../src/entities/models/AGENTS.md). 
   in a lunge, his feet a metre apart. But the foot bears him 0.3 s before that step may take it (`stays`): free at once,
   it was taken up again after 2 to 6 frames in 6 stops of 59, a tap and not a brace. His hips pass over it on its toes
   meanwhile. Seen at game speed for a third of a second alone: judge it by `strides --film`, frame by frame.
+- **The hilt of what he strikes with is kept out of his legs** (`hiltOffLeg.ts`): the solver that keeps a blade off him
+  (`cleaveSurface.ts`) reads the blade alone, so as a cut ended low his point was clear and the pommel behind his hand lay
+  8 cm in his thigh (a great sword's butt 8.5). Once his legs are solved the hand goes straight out from the leg by what
+  clears its hilt. Straight out from the leg's bone, never the nearest way for each corner: that turned over as the pommel
+  passed the bone, and his hand went from one side of his leg to the other. His arm, fitted within its ranges after it, took
+  1 to 3 cm of that back: what it took is asked for on top in the next frame (`fitted`).
+- **A pair's waiting hand stays where it is while the other cuts** (`waits` in `skim`, `pairWay` from `pairLast` in
+  `warrior.ts`). Its speed was read from his chest, which winds up under it: a speed no arm has, so it was held to the chest
+  and carried round before him, its sword through his left thigh by 11 cm in every stop. Its speed is read as he stands,
+  and it goes from where it was to the cut's own place by a way of its own, over 0.08 s. **Read his left weapon's flat
+  through its mirror** (`hewHeld`): it hangs mirrored in its grip, and what set off from the flat as read turned the fist
+  right over.
+- **His boot stands where it came down** (`landing` in `ik.ts`, a runner's): put down where its step was meant to end,
+  6 cm past his leg's reach, it slid on there as his hips came down after it; and its speed was capped from where its swing
+  had been aimed, which took it back towards there and let it go again, 31 cm in three frames as a great sword's blow wound
+  up. In the frame it lands it turns about its ankle, since its ball bears nothing yet; later about its ball, no faster than
+  `PIVOTS` (it went 28 degrees in the frame he counted as stopped), or about its toes with the heel up (`TIPTOE`). A turn
+  made while its leg is solved moves the leg's target with it (`turnUnder`): left for the next frame, the ball went 1.5 cm
+  round the ankle and came back.
+- **A boot tipped onto its edge rolls along it** (`standOnEdge` in `ik.ts`, a runner's): what it stands on now
+  (`standsOn`: its sole's corners, each counted by how low it lies) stays where that was a frame ago. Kept on one corner
+  of its toe, the boot slid up to 5 cm as he stopped and his weight went back along the sole. Tipped about its own length
+  instead of by the ankle's least turn, it slid least of all and threw its heel up, over at 45 degrees: look at the braking
+  boot from behind before believing its slip.
 - **His left hand lets go of the scabbard over an eighth of a second as he strikes** (`CASE_LET_GO`, `braceCase` in
   `swordCarry.ts`): at once, his elbow went 17 cm in a frame.
 - **The cycle quickens to bring a runner's next foot down in time** (`hurryDown` in `ik.ts`, `--tune flight.most=1` is

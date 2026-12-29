@@ -16,6 +16,7 @@ import type { Lab, Pictured } from './lab';
 import { ARENA } from '../../../src/data/balance';
 import { groundHeight } from '../../../src/world/ground';
 import type { FootShape, LegIK } from '../../../src/entities/models/ik';
+import { leastMoved } from './bootSlip';
 import { shapesOf, SOLE_STEP, solePoints } from './soles';
 
 const SIDE_NAMES = ['L', 'R'] as const;
@@ -124,8 +125,6 @@ const FLAG_SLIDE_BAD = 0.1;
 const SPOT_SHARE = 0.5;
 /** a planted foot's pitch changing less than this a frame isn't turning (rad) */
 const PITCH_STILL = 0.01;
-/** a sole's points within this much of its lowest over the ground are on it (m) */
-const CONTACT = 0.01;
 
 /** with --canary: the frame of the first walk whose planted ankle is slid, and of the first standing hold whose
  *  planted ankle is sunk, for the measure alone, and how far (m) */
@@ -165,17 +164,8 @@ function soleAgainst(ankle: Node, shape: FootShape, level: number): Sole {
 /** How far a planted sole slipped since `last` (its points a frame before, m): the least any of its points on the
  *  ground moved. Rolling over its heel or toes, or turning on its ball, one point stays where it is; sliding, none
  *  does. (By its ankle's move, a foot turning on its ball read as 7 cm of slide.) */
-export function slipOf(points: Vec3[], last: Vec3[]): number {
-  if (last.length !== points.length) return 0;
-  const heights = points.map((point) => point.y - groundHeight(point.x, point.z));
-  const lowest = Math.min(...heights);
-  let least = Infinity;
-  points.forEach((point, index) => {
-    if (heights[index] > lowest + CONTACT) return;
-    least = Math.min(least, Math.hypot(point.x - last[index].x, point.z - last[index].z));
-  });
-  return least;
-}
+export const slipOf = (points: Vec3[], last: Vec3[]): number =>
+  leastMoved(points, last, (point) => point.y - groundHeight(point.x, point.z));
 
 /** Moves `joint` by `offset` in the world, its matrices with it; returns the undo. */
 function shiftInWorld(joint: Node, offset: Vec3): () => void {
