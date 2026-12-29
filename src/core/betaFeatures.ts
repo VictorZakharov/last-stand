@@ -101,6 +101,7 @@ export function chooseBeta(feature: BetaFeature, wanted: boolean): void {
 
 /** The player's choices read again: written by the account's copy or another tab, not by `chooseBeta`. */
 export function readBetasAgain(): void {
+  notices.clear();
   for (const feature of BETA_FEATURES) if (!unkept.has(feature)) chosen.set(feature, storedChoice(feature));
   tellAll();
 }
@@ -121,12 +122,19 @@ export const readBetas = (said: unknown): BetaFeature[] =>
 /** the features the player was told of this visit, where there's no storage to keep it */
 const toldHere = new Set<BetaFeature>();
 
+// The idle village checks for notices repeatedly. Refresh the saved flags only on an account or tab change.
+const notices = new Map<BetaFeature, boolean>();
+
 /** Whether the player has still to be told of `feature`: once on a device, or on any with their account, and never
  *  where they've switched it off. */
-export const betaUntold = (feature: BetaFeature): boolean =>
-  betaChoice(feature) !== false && !toldHere.has(feature) && stored(betaToldEntry(feature)) === null;
+export function betaUntold(feature: BetaFeature): boolean {
+  if (betaChoice(feature) === false || toldHere.has(feature)) return false;
+  if (!notices.has(feature)) notices.set(feature, stored(betaToldEntry(feature)) !== null);
+  return !notices.get(feature);
+}
 
 /** The player told of `feature`. */
 export function toldOfBeta(feature: BetaFeature): void {
-  if (!store(betaToldEntry(feature), '1')) toldHere.add(feature);
+  if (store(betaToldEntry(feature), '1')) notices.set(feature, true);
+  else toldHere.add(feature);
 }

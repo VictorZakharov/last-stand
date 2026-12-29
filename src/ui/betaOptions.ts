@@ -4,7 +4,7 @@
 // leaves it.
 import { sfx } from '../core/audio';
 import {
-  BETA_FEATURES, betaEntry, betaOn, betasHeld, chooseBeta, onBetaChange, readBetasAgain, type BetaFeature,
+  BETA_FEATURES, betaEntry, betaOn, betaToldEntry, betasHeld, chooseBeta, onBetaChange, readBetasAgain, type BetaFeature,
 } from '../core/betaFeatures';
 import { cloudTouched } from '../loot/cloud';
 import { isHost } from '../net/role';
@@ -48,7 +48,7 @@ export function initBetaOptions(): void {
   onBetaChange(renderBetaOptions);
   // (chosen in another tab of the game, or all its storage cleared there: no key)
   addEventListener('storage', ({ key }) => {
-    if (key === null || BETA_FEATURES.some((feature) => key === betaEntry(feature))) readBetasAgain();
+    if (key === null || BETA_FEATURES.some(f => key === betaEntry(f) || key === betaToldEntry(f))) readBetasAgain();
   });
   renderBetaOptions();
 }

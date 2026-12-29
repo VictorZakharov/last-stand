@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { callbacks } from '../page/callbacks.ts';
+import { callbacks, plantedMessage } from '../page/callbacks.ts';
 import { gpuWork } from '../page/workerFrames.ts';
 import { frameThreads, imageWork, threadTimes } from '../node/frameThreads.mjs';
 
@@ -138,4 +138,12 @@ test('missing or unclocked callbacks do not count as fast', () => {
   for (const samples of [[], [NaN], [0], [1, Infinity]]) {
     assert.throws(() => callbacks('switch', samples, true, []), /missing/);
   }
+});
+
+test('the long-frame report identifies the message by its own time under load', () => {
+  const frame = '  172 ms at -0.0s: before its render 167 | scripts 167, the longest 120: MessagePort.onmessage';
+  assert.equal(plantedMessage(frame + ' perfReport.ts', 120), true);
+  assert.equal(plantedMessage(frame, 30), false);
+  assert.equal(plantedMessage(frame.replace('120:', '30:'), 120), false);
+  assert.equal(plantedMessage(frame.replace('MessagePort.onmessage', 'setTimeout'), 120), false);
 });

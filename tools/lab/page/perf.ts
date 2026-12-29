@@ -23,6 +23,8 @@ import { RUST } from '../../../src/engine';
 import { Player } from '../../../src/entities/player';
 import { heroDetail } from '../../../src/entities/models/armor';
 import { particles, type ParticleSpawn } from '../../../src/fx/particles';
+import { PIPELINES_ASKED } from '../../../src/engine/pipelinesAside';
+import { askerOf } from './askers';
 import { lateCompiles, programsCompiledInGame } from '../../../src/core/shaders';
 import { bindKnown, foesAhead, holdFor, pressing, skillNamed } from './cast';
 import { standIn } from './light';
@@ -1271,6 +1273,7 @@ async function perfAtQuality(lab: Lab, options: PerfOptions): Promise<Report> {
   const unwatched = watchAdds(G.scene);
   const compiled = programsCompiledInGame();
   const lateBefore = lateCompiles.length;
+  const requestedBefore = PIPELINES_ASKED.length;
   /** what the parts' switches ask for themselves (the depth in one pass, other samples): theirs, not play's */
   let partsAsked = 0;
   const lines: string[] = [];
@@ -1397,6 +1400,12 @@ async function perfAtQuality(lab: Lab, options: PerfOptions): Promise<Report> {
   if (late > 0) {
     // (a phase's own are said with it, its frame named; the rest came between the phases' frames)
     const where = lines.some((line) => line.includes('asked for a pipeline first')) ? '' : ', none in a timed frame';
+    const requests = new Set(lateCompiles.slice(lateBefore));
+    for (const p of PIPELINES_ASKED.slice(requestedBefore)) {
+      if (!requests.has(`a ${p.kind} pipeline: ${p.what}`)) continue;
+      lines.push(`  late pipeline for ${p.mesh ?? p.kind}, requested by ${p.stack ? askerOf(p.stack) : 'unknown'}`);
+    }
+    lines.push(...(await import('./pipelines')).meshesAskedLate());
     problems.push(`${late} shaders compiled as it was timed${where}: ${lateCompiles.slice(lateBefore).join('; ')}`);
   }
   return { text: lines.join('\n'), problems, moments };

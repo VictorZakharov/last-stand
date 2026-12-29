@@ -135,3 +135,24 @@ test('a player is told of the castle once, and never where he has switched it of
   chose.betas.chooseBeta('castle', true);
   assert.equal(chose.betas.betaUntold('castle'), false);
 });
+
+test('village notice checks read storage once and refresh after a tab or account change', async () => {
+  const { betas, storage } = await startedWith({ [TOLD]: '1' });
+  const read = localStorage.getItem;
+  let reads = 0;
+  localStorage.getItem = (key) => {
+    if (key === TOLD) reads++;
+    return read(key);
+  };
+  for (let i = 0; i < 6; i++) assert.equal(betas.betaUntold('castle'), false);
+  assert.equal(reads, 1);
+  storage.delete(TOLD);
+  betas.readBetasAgain();
+  assert.equal(betas.betaUntold('castle'), true);
+  assert.equal(betas.betaUntold('castle'), true);
+  assert.equal(reads, 2);
+  storage.set(TOLD, '1');
+  betas.readBetasAgain();
+  assert.equal(betas.betaUntold('castle'), false);
+  assert.equal(reads, 3);
+});

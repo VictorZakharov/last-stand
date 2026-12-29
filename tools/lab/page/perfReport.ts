@@ -5,6 +5,7 @@
 // Animation Frames API) say what the thread did in each. A long task of the page's must be listed with what ran it.
 // (It's run by a message: a click's long frame ends at the page's next rendering, which the lab's held frames put off
 // past the report, where the owner's game renders every frame.)
+import { plantedMessage } from './callbacks';
 import * as perfHud from '../../../src/ui/perfHud';
 
 /** the task planted (ms): over the browser's 50, a long frame it counts; the canary's, under it, which it can't */
@@ -14,8 +15,6 @@ const CANARY_MS = 30;
 const HISTORIES = ['FPS history', 'Ours history', 'Late history', 'GPU history'];
 /** the buckets each history has: its 15 s window in 0.5 s */
 const BUCKETS = 30;
-/** how the browser names what ran the planted task */
-const PLANTED_BY = 'MessagePort.onmessage';
 /** how long the browser is given to hand its long frames over after the task (ms, its own clock) */
 const HANDED_OVER_MS = 100;
 
@@ -51,12 +50,6 @@ function historyOf(report: string, name: string): string[] | null {
   const line = report.split('\n').find((text) => text.startsWith(name));
   if (!line) return null;
   return line.slice(line.indexOf(')') + 1).trim().split(' ');
-}
-
-/** Whether a long frame's line is the planted task's: about as long, and run by its message. */
-function isPlanted(frame: string, ms: number): boolean {
-  const length = Number(frame.trim().split(' ')[0]);
-  return Math.abs(length - ms) < ms / 4 && frame.includes(PLANTED_BY);
 }
 
 /** The report's long frames: its count line, and each frame's line under it. */
@@ -116,7 +109,7 @@ export async function reportRead(canary: boolean): Promise<{ lines: string[]; pr
   lines.push(...boot.lines);
   problems.push(...boot.problems);
   const { head, frames } = longFramesOf(report);
-  const listed = frames.find((frame) => isPlanted(frame, ms));
+  const listed = frames.find((frame) => plantedMessage(frame, ms));
   lines.push(`the report's long frames: ${head || 'none'}`);
   lines.push(`  a task of ${ms} ms, run by a message: ${listed ? `listed as${listed}` : 'not listed'}`);
   if (!listed) lines.push(...frames.map((frame) => `  listed:${frame}`));
