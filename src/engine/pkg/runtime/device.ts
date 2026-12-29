@@ -40,7 +40,7 @@ function change({ op, args, expected }: Message) {
   }
   if (op === 'set_breakdown') profile = Boolean(args[0]);
   const apply = device[op] as (...values: unknown[]) => unknown;
-  if (typeof expected === 'number' && (op === 'add_mesh' || op === 'add_mesh_sharing' ||
+  if (typeof expected === 'number' && (op === 'add_mesh' || op === 'add_packed_mesh' || op === 'add_mesh_sharing' ||
       op === 'add_texture' || op === 'add_material' || op === 'add_custom_material' || op === 'add_volume')) {
     engine.reserve_upload(expected);
   }

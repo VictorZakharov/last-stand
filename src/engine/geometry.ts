@@ -3,6 +3,7 @@
 import {
   Attribute, Geometry, InstancedMesh, Mat4, Node, Skeleton, SkinnedMesh,
 } from './api/index.ts';
+import { takeMesh } from './pkg/runtime/meshLoad';
 import { Clustered } from './clusters';
 import type { Core } from './core';
 import { HANDED, PIPELINES } from './pipelinesAside';
@@ -139,6 +140,20 @@ export class Geometries {
           !Number.isFinite(PIPELINES.waitLeft), 'shared', indices.byteLength);
         HANDED.bytes += indices.byteLength;
         return this.kept(geometry, entry, { id, version, position, index, draws, indexVersion: index!.version,
+          vertexVersion, others });
+      }
+    }
+    // Commit worker data only when this mesh is actually requested. A tape needs the source arrays.
+    const packet = !core.tape && positions === 'position' ? takeMesh(geometry) : undefined;
+    if (packet) {
+      const since = performance.now();
+      const id = core.engine.add_packed_mesh(packet);
+      if (id) {
+        HANDED.bytes += packet.byteLength;
+        meshTaken(geometry.name || ownerName(owner), position.count, index?.count ?? 0, performance.now() - since,
+          !Number.isFinite(PIPELINES.waitLeft), 'packed', packet.byteLength);
+        if (MESHES_SHARED.on > 0) this.holders.set(position, geometry);
+        return this.kept(geometry, entry, { id, version, position, index, draws, indexVersion: index?.version ?? 0,
           vertexVersion, others });
       }
     }

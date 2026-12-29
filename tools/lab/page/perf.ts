@@ -28,7 +28,7 @@ import { PIPELINES_ASKED } from '../../../src/engine/pipelinesAside';
 import { threadMark } from './callbacks';
 import { frameForCpu, watchTurnCpu } from './turnCpu';
 import { meshesAddedLine } from './meshesAdded';
-import { behindFrame } from '../../../src/game/behind';
+import { behindFrame, priorityWork } from '../../../src/game/behind';
 import { MESHES_ADDED } from '../../../src/engine/slowMeshes';
 import { askerOf } from './askers';
 import { lateCompiles, programsCompiledInGame } from '../../../src/core/shaders';
@@ -345,18 +345,31 @@ async function timedFrame(lab: Lab, input: () => Frame, phaseShown: ShownMateria
   const lateFrom = lateCompiles.length;
   const madeFrom = madeSoFar();
   // Finish synchronously, before lab.step can yield to Chrome. Leave the lab's scene scans outside.
+  let priority = '', longest = 0;
+  const previous = priorityWork.read;
   if (label) {
+    priorityWork.read = (key, piece, elapsed) => {
+      previous?.(key, piece, elapsed);
+      if (elapsed <= longest) return;
+      priority = `${key}'s priority piece ${piece}`;
+      longest = elapsed;
+    };
     MESHES_ADDED.clear();
     if (delivery.active) delivery.trace = label;
     threadMark(label, 'start');
     frameForCpu(label);
   }
-  await lab.step(1, input, label ? () => {
-    frameForCpu();
-    delivery.trace = '';
-    threadMark(label, 'end');
-  } : undefined);
+  try {
+    await lab.step(1, input, label ? () => {
+      frameForCpu();
+      delivery.trace = '';
+      threadMark(label, 'end');
+    } : undefined);
+  } finally {
+    if (label) priorityWork.read = previous;
+  }
   const work = label ? [
+    priority ? `${priority} ${ms(longest)} ms elapsed` : '',
     behindFrame.pieces ? `${behindFrame.slowest} ${ms(behindFrame.longest)} ms elapsed` : '',
     meshesAddedLine(MESHES_ADDED),
   ].filter(Boolean).join(', ') : '';

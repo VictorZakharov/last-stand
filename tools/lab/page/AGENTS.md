@@ -317,6 +317,9 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   (`oneEach`): the Homestead's two rooms once wrote one picture over the other (#1274).
 - `trail.ts`: the trail is read with the engine's bloom out (`TUNE.bloom` 0): the game's `holdBloom` holds three's
   passes alone, and the trail was read with its glow.
+- `turnCpu.ts` watches the local hero before the prototype so a display's first pose and detail work get their
+  own thread times. Read them alongside `perf.ts`'s priority and queued pieces. A frame that uploads meshes may
+  also pose a hero for the first time. The piece label gives elapsed time, the CPU sections give thread time.
 - `twins.ts`: the compiles' canary is a material of a blending, side and depth none else has together (as `compiles`'s):
   a flat-shaded Phong of its own made no pipeline under the engine, and went uncaught.
 - `twinsBelt.ts`: the Twins' belt skulls (`lab twins --parts belt,bomb,poison,inherit,cost,beltPictures`). A throw's record is held by itself, never by its index in `SKULLS_THROWN`: the log keeps the last 16, and `compiles` waited 300 frames for a bomb whose index had run past its end. A cloud judged through a stun is thrown to land before the blast (`CLOUD_BEFORE`): landed after it, its ticks proved nothing. The floor's pictures in each view set the view up through `lab.setup` (`setView` alone came out top-down), and found a real leak: a bomb's skull and glow stayed lying for good where a set-up cleared the effects on its fuse.

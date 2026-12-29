@@ -24,6 +24,7 @@ export const engine_add_mesh: (a: number, b: number, c: number, d: number, e: nu
 export const engine_add_mesh_sharing: (a: number, b: number, c: number, d: number) => number;
 export const engine_add_node: (a: number, b: number) => number;
 export const engine_add_packed_clusters: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => number;
+export const engine_add_packed_mesh: (a: number, b: number, c: number) => number;
 export const engine_add_pulled: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => void;
 export const engine_add_pulled_tests: (a: number, b: number, c: number, d: number, e: number) => void;
 export const engine_add_shader: (a: number, b: number, c: number) => number;
@@ -355,6 +356,7 @@ export const legs_take: (a: number, b: number, c: number, d: any) => void;
 export const legs_thigh_forward: (a: number, b: number) => number;
 export const legs_update: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => void;
 export const legs_walking: (a: number) => number;
+export const pack_mesh: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number) => void;
 export const sightlines_cast: (a: number, b: number, c: number, d: number, e: number, f: number, g: any) => void;
 export const sightlines_new: (a: number, b: number) => number;
 export const sightlines_reach: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
@@ -478,8 +480,8 @@ export const swarmsimulation_step: (a: number, b: number, c: number, d: number, 
 export const windfield_count: (a: number) => number;
 export const windfield_draw: (a: number, b: number, c: number, d: number) => void;
 export const windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-export const __wasm_bindgen_func_elem_7216: (a: number, b: number, c: number, d: any) => void;
-export const __wasm_bindgen_func_elem_7244: (a: number, b: number, c: any, d: any) => void;
+export const __wasm_bindgen_func_elem_7225: (a: number, b: number, c: number, d: any) => void;
+export const __wasm_bindgen_func_elem_7253: (a: number, b: number, c: any, d: any) => void;
 export const __wbindgen_export: (a: number, b: number) => number;
 export const __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
 export const __wbindgen_export3: (a: number, b: number, c: number) => void;

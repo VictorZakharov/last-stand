@@ -54,6 +54,10 @@ export class Engine {
      */
     add_packed_clusters(mesh: number, indices: Uint32Array | number[], runs: Uint32Array | number[], bones: Uint32Array | number[], balls: Float32Array | number[], levels: Float32Array | number[]): boolean;
     /**
+     * A complete mesh from `pack_mesh`, with no vertex conversion or bounds scan on the renderer.
+     */
+    add_packed_mesh(bytes: Uint8Array | number[]): number;
+    /**
      * A clustered mesh handed over: its vertices (`positions` and `normals` three floats each, `uvs` two), its
      * indices (every level's clusters, a run each) and each cluster's run (two numbers each: its first index and
      * how many, at most 384). Its id, for `add_pulled_tests`; 0 where the engine has none (WebGL2).
@@ -1723,6 +1727,11 @@ export function drape_cloth(points: Float32Array, down: Float32Array | number[],
  */
 export function legs_ground(levels: Float64Array | number[], edges: Float64Array | number[], heights: Float32Array | number[], half: number, cell: number, n: number, dais: boolean): void;
 
+/**
+ * Prepare an upload without a canvas or GPU, on a worker running the same module.
+ */
+export function pack_mesh(positions: Float32Array | number[], normals: Float32Array | number[], uvs: Float32Array | number[], colors: Float32Array | number[], color_size: number, indices: Uint32Array | number[], joints: Uint16Array | number[], weights: Float32Array | number[]): Uint8Array;
+
 export function start(): void;
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
@@ -1752,6 +1761,7 @@ export interface InitOutput {
     readonly engine_add_mesh_sharing: (a: number, b: number, c: number, d: number) => number;
     readonly engine_add_node: (a: number, b: number) => number;
     readonly engine_add_packed_clusters: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => number;
+    readonly engine_add_packed_mesh: (a: number, b: number, c: number) => number;
     readonly engine_add_pulled: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => void;
     readonly engine_add_pulled_tests: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly engine_add_shader: (a: number, b: number, c: number) => number;
@@ -2083,6 +2093,7 @@ export interface InitOutput {
     readonly legs_thigh_forward: (a: number, b: number) => number;
     readonly legs_update: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => void;
     readonly legs_walking: (a: number) => number;
+    readonly pack_mesh: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number) => void;
     readonly sightlines_cast: (a: number, b: number, c: number, d: number, e: number, f: number, g: any) => void;
     readonly sightlines_new: (a: number, b: number) => number;
     readonly sightlines_reach: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
@@ -2206,12 +2217,12 @@ export interface InitOutput {
     readonly windfield_count: (a: number) => number;
     readonly windfield_draw: (a: number, b: number, c: number, d: number) => void;
     readonly windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly __wasm_bindgen_func_elem_1867: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1867_470: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1867_471: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_3375: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_3400: (a: number, b: number, c: any, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1864: (a: number, b: number, c: any) => void;
+    readonly __wasm_bindgen_func_elem_1876: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1876_472: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1876_473: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_3384: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_3409: (a: number, b: number, c: any, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1873: (a: number, b: number, c: any) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number, b: number, c: number) => void;

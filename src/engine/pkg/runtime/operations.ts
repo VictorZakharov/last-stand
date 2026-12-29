@@ -31,6 +31,7 @@ export function operations(device: Engine) {
     add_custom_material: device.add_custom_material.bind(device),
     add_material: device.add_material.bind(device),
     add_mesh: device.add_mesh.bind(device),
+    add_packed_mesh: device.add_packed_mesh.bind(device),
     add_mesh_sharing: device.add_mesh_sharing.bind(device),
     add_pulled_tests: device.add_pulled_tests.bind(device),
     add_shader: device.add_shader.bind(device),

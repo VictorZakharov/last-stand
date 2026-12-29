@@ -20,6 +20,7 @@ import { TAU } from '../util';
 import { groundHeight } from '../world/ground';
 import { hallSpot } from '../world/heroHall';
 import { heroDetail } from '../entities/models/armor';
+import { RIBBON_STEPS } from '../entities/models/heroLadder';
 import { coarseIndex } from '../entities/models/shadowDetail';
 import { applyShadowDetail, endHallQuality, qualityLevel } from '../core/quality';
 import type { QualityLevel } from '../data/quality';
@@ -768,10 +769,13 @@ function* hallHeroSteps(id: string, profile: Profile, look = buildableLook(id, p
   yield;
   player.readyFeet();
   yield;
+  // The first resting pose otherwise discovers the entire detail ladder in the same turn as
+  // planting both feet. Prepare it offstage and recheck the actual camera distance at each pose.
+  yield* prepareGeometry(player);
   const i = CLASS_IDS.indexOf(id);
   const at = new Vec3(TERRACE.x + HALL.plinths[i], 0, HALL.plinthZ);
   at.y = groundHeight(at.x, at.z);
-  yield* restingSteps(player, at, -HALL.plinths[i] * 0.06);
+  yield* player.farDetail.poseOffstage(restingSteps(player, at, -HALL.plinths[i] * 0.06));
   // The glow changes the materials the merge keys on. Set it before preparing either version.
   glowingHead(player);
   yield* handedOver(player.obj);
@@ -797,11 +801,17 @@ export function* spareSteps(id: string, profile = profileOf(id), look = buildabl
     }
   });
   yield;
-  yield* player.farDetail.prepareClose();
+  yield* prepareGeometry(player);
   // The bridge records the original pieces too, even when their layer leaves the drawing to the merged meshes.
   yield* handedOver(player.obj);
   yield* mergedSteps(player);
   return player;
+}
+
+/** Prepare whole meshes first so the detail levels can reuse their resident vertex buffers. */
+function* prepareGeometry(player: Player): Generator<BuildStep, void, undefined> {
+  if (AHEAD.loadMeshes) yield* AHEAD.loadMeshes(player.obj, RIBBON_STEPS);
+  yield* player.farDetail.prepareClose();
 }
 
 /** Merged geometry is distinct from the pieces used for still poses. Each slot is checked again at the live draw. */

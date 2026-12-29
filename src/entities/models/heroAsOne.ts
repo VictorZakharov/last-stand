@@ -68,6 +68,7 @@ interface BuiltSlot {
   materials: Material[];
   textures: Texture[];
   /** the detail its far or shadow index was made at, whether whole, and whether every piece's was settled then */
+  shadowInputs?: ShadowInputs;
   indexVersion: number;
   indexWhole: boolean;
   indexSettled: boolean;
@@ -270,7 +271,10 @@ function buildMergedIndex(
   return index && new Attribute(index, 1);
 }
 
+type ShadowInputs = (ArrayLike<number> | undefined)[];
+
 interface MergedGeometry {
+  shadowInputs?: ShadowInputs;
   geometry: Geometry;
   parts: SlotPart[];
   totalVertices: number;
@@ -282,7 +286,8 @@ const MERGE_TURN = 1024;
 // One Bulwark kernel assembles an immediate gear change or a background build.
 // Keep a local fallback for boot and attributes whose encoding can't be handed over losslessly.
 function* preparedSkin(list: HeroPart[], rootInv: Mat4, count: number, channels: number, bake: boolean,
-  meta: SlotPart[], mode: 'whole' | 'shadow', background: boolean): Generator<void | Promise<void>, Streams | undefined, undefined> {
+  meta: SlotPart[], mode: 'whole' | 'shadow', background: boolean):
+  Generator<void | Promise<void>, (Streams & { shadowInputs?: ShadowInputs }) | undefined, undefined> {
   const wasm = rustCalls();
   if (!wasm) return;
   const parts: SkinPart[] = [];
@@ -298,7 +303,8 @@ function* preparedSkin(list: HeroPart[], rootInv: Mat4, count: number, channels:
       (a.uv && (!(a.uv.array instanceof Float32Array) || a.uv.itemSize !== 2)) ||
       (c && (!(c.array instanceof Float32Array) || c.itemSize !== channels)) ||
       (skin && (!boneMap || !indices || !weights)) ||
-      (indices && (!(indices.array instanceof Uint16Array) || indices.normalized || indices.itemSize !== 4)) ||
+      (indices && (!(indices.array instanceof Uint16Array || indices.array instanceof Float32Array) ||
+        indices.normalized || indices.itemSize !== 4)) ||
       (weights && (!(weights.array instanceof Float32Array) || weights.itemSize !== 4))) return;
     const place = skin ? scratchPlace.copy(skin.bindMatrix) : scratchPlace.multiplyMatrices(rootInv, mesh.matrixWorld);
     const mirrored = !skin && place.determinant() < 0;
@@ -309,7 +315,8 @@ function* preparedSkin(list: HeroPart[], rootInv: Mat4, count: number, channels:
     parts.push({ baseVertex, vCount, mirrored, triangles: triangles ?? wholeGeo.index?.array,
       place: matrix, joint, map: boneMap, position: a.position.array, normal: a.normal.array,
       uv: a.uv?.array as Float32Array | undefined, color: c?.array as Float32Array | undefined,
-      joints: indices?.array as Uint16Array | undefined, weights: weights?.array as Float32Array | undefined });
+      joints: indices?.array as Uint16Array | Float32Array | undefined,
+      weights: weights?.array as Float32Array | undefined });
     meta.push({ mesh, wholeGeo, baseVertex, vCount, mirrored, ...bonesOf(part) });
     baseVertex += vCount;
     if (parts.length % 32 === 0) yield;
@@ -321,6 +328,7 @@ function* preparedSkin(list: HeroPart[], rootInv: Mat4, count: number, channels:
     waiting = false;
   });
   while (waiting) yield ready;
+  if (result && mode === 'shadow') return { ...result, shadowInputs: parts.map(p => p.triangles) };
   return result;
 }
 
@@ -362,7 +370,7 @@ function* mergeHeroSlotIndexed(
     if (count > MERGE_TURN) yield;
     out.computeBoundingSphere();
   }
-  return { geometry: out, parts: partMeta, totalVertices: count };
+  return { geometry: out, parts: partMeta, totalVertices: count, shadowInputs: merged?.shadowInputs };
 }
 
 function* localSkin(list: HeroPart[], rootInv: Mat4, count: number, colourSize: number,
@@ -810,7 +818,12 @@ export class HeroAsOne {
     slot.indexWhole = whole;
     let settled = true;
     if (slot.shadowOnly) {
-      const idx = buildMergedIndex(slot.parts, slot.totalVertices, 'shadow', 0);
+      // Preserve the worker's exact index and prepared upload until simplification changes it.
+      const inputs = slot.shadowInputs;
+      slot.shadowInputs = undefined;
+      const current = inputs && slot.parts.every(({ wholeGeo }, i) =>
+        inputs[i] === ((!whole ? coarseIndex(wholeGeo) : null) ?? wholeGeo.index?.array));
+      const idx = current ? null : buildMergedIndex(slot.parts, slot.totalVertices, 'shadow', 0);
       if (idx) {
         slot.wholeGeo.setIndex(idx);
         slot.mesh.redraw();
@@ -922,8 +935,12 @@ export class HeroAsOne {
       if (!slot) { yield; continue; }
       this.slots.push(slot);
       if (slot.totalVertices > MERGE_TURN) yield;
+      // Install the worker's vertices before a late shadow simplification can replace their index.
+      // If it changed, the second handover only writes indices. The slot stays offstage throughout.
+      const prepared = slot.shadowInputs && slot.wholeGeo.index;
+      if (prepared) yield slot.mesh;
       this.refreshSlot(slot, shadowDetailVersion(), shadowsWhole());
-      yield slot.mesh;
+      if (!prepared || slot.wholeGeo.index !== prepared) yield slot.mesh;
       // The display's first view is across the square. Ask for its settled levels a slot at a time,
       // after handing over the whole mesh. Otherwise the first draw copies all the worker inputs and
       // uploads a temporary distance level for every slot while it waits. Playable spares start close.
@@ -1219,6 +1236,7 @@ function builtSlot(mesh: SkinnedMesh, merged: MergedGeometry, alphaTest: number,
     bonesBuilt: null,
     materials,
     textures,
+    shadowInputs: merged.shadowInputs,
     indexVersion: -1,
     indexWhole: false,
     indexSettled: false,

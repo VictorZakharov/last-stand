@@ -48,6 +48,7 @@ export const ENTRIES = {
     held: true,
     allowed: {
       'engine/pkg/runtime/geometry.ts': 'assembles typed buffers with the supplied Wasm module',
+      'engine/pkg/runtime/meshLoad.ts': 'prepares upload buffers and ribbon indices without a device',
       'engine/pkg/runtime/triangles.ts': 'index assembly without scene or page state',
       'engine/pkg/runtime/skinWork.ts': 'plain typed arrays and a device-free SkinBatch',
       'engine/pkg/bulwark.js': 'a local module instance for vertex assembly without a canvas',
@@ -57,6 +58,7 @@ export const ENTRIES = {
     held: true,
     allowed: {
       'engine/pkg/runtime/geometry.ts': 'assembles typed buffers with the supplied Wasm module',
+      'engine/pkg/runtime/meshLoad.ts': 'prepares upload buffers and ribbon indices without a device',
       'engine/pkg/runtime/triangles.ts': 'index assembly without scene or page state',
       'engine/pkg/runtime/skinWork.ts': 'plain typed arrays and a device-free SkinBatch',
       'engine/pkg-webgl/bulwark-webgl.js': 'a local module instance for vertex assembly without a canvas',
