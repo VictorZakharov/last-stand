@@ -1,0 +1,1 @@
+Drawing the minimap and large crowds takes less work on WebGPU.
