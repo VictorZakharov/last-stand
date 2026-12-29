@@ -191,7 +191,7 @@ export async function threaded(canvas: HTMLCanvasElement, front: Front, memory: 
     reserve_upload: unsupported, present: unsupported, present_face: unsupported, present_panels: unsupported, paint_pixels: unsupported,
     // The threaded WebGL renderer never records WebGPU bundles. Synchronous
     // upload counters would require a device round trip on this path.
-    set_moving_reuse() {}, command_counts: unsupported,
+    set_moving_reuse() {}, set_instance_mode() {}, command_counts: unsupported,
     stats: () => last?.stats ?? empty,
     direct_blocks: () => last?.blocks ?? 1, draws_direct: () => false,
     temporal_resolved: () => last?.temporal ?? false, scene_samples: () => last?.samples ?? 1,

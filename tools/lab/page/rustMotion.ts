@@ -9,7 +9,10 @@ import type { Bridge } from '../../../src/engine/bridge';
 import type { Frame } from './lab';
 
 const phases = ['walk', 'turn', 'zoom'];
-const counts = () => ({ frames: 0, solid: 0, reused: 0, lost: 0, objects: 0, bones: 0 });
+const counts = () => ({
+  frames: 0, solid: 0, reused: 0, lost: 0, objects: 0, bones: 0,
+  rows: 0, visible: 0, indices: 0, args: 0, indirect: 0,
+});
 
 /** Camera displacement and device work over three consecutive phases of one route. */
 export class MotionCounts {
@@ -20,6 +23,7 @@ export class MotionCounts {
   private readonly totals = phases.map(counts);
   private readonly visits = [0, 0, 0];
   private readonly active = [0, 0, 0];
+  private support = false;
   private phase = 0;
   private walked = 0;
   private turned = 0;
@@ -79,7 +83,9 @@ export class MotionCounts {
 
   read(bridge: Bridge): void {
     if (this.command.fight && G.player.casting?.fired) this.fired = true;
-    const [solid, reused, lost, objects, bones] = bridge.handle.command_counts();
+    const [solid, reused, lost, objects, bones, rows, visible, indices, args, indirect, support] =
+      bridge.handle.command_counts();
+    this.support = !!support;
     const c = this.totals[this.phase];
     c.frames++;
     c.solid += solid;
@@ -87,6 +93,11 @@ export class MotionCounts {
     c.lost += lost;
     c.objects += objects;
     c.bones += bones;
+    c.rows += rows;
+    c.visible += visible;
+    c.indices += indices;
+    c.args += args;
+    c.indirect += indirect;
     const v = bridge.draws.visits;
     this.visits[0] += v.materials;
     this.visits[1] += v.geometries;
@@ -108,6 +119,16 @@ export class MotionCounts {
       problems.push('the walk, turn or zoom did not happen');
     }
     if (this.totals.some(c => !c.solid || c.reused > c.solid)) problems.push('no valid WebGPU solid draw counts');
+    const { instances } = this.command;
+    if (instances && instances !== 'resident' && this.totals.some(c => c.indirect || c.args)) {
+      problems.push('indirect commands on a direct path');
+    }
+    if (instances && instances !== 'expanded' && this.command.village && !this.totals.some(c => c.visible)) {
+      problems.push('the village route never drew a resident instance');
+    }
+    if (instances === 'expanded' && this.totals.some(c => c.rows || c.visible || c.indices)) {
+      problems.push('the expanded baseline used resident rows');
+    }
     const action: string[] = [];
     if (this.command.fight) {
       const moved = this.foes.filter(({ foe, start }) => foe.pos.distanceTo(start) > 0.05).length;
@@ -121,11 +142,17 @@ export class MotionCounts {
     const reads = this.visits.map((v, i) =>
       (v / this.command.frames).toFixed(1) + '/' + Math.round(this.active[i] / this.command.frames));
     return [
-      `  ${this.command.fixed ? 'fixed' : 'persistent'} ranges, ${this.walked.toFixed(2)} m, `
+      `  ${instances ?? (this.command.fixed ? 'fixed' : 'persistent')} ranges, ${this.walked.toFixed(2)} m, `
         + `${this.turned.toFixed(2)} rad, zoom change ${this.zoomed.toFixed(2)}`,
       ...action,
       ...this.totals.map((c, i) => `  ${phases[i]}: ${c.reused}/${c.solid} reused, ${c.lost} invalidated, `
         + `${Math.round(c.objects / c.frames)} object and ${Math.round(c.bones / c.frames)} bone bytes/frame`),
+      ...(!instances ? [] : this.totals.map((c, i) => {
+        const mean = (n: number) => Math.round(n / c.frames);
+        return `  ${phases[i]} per frame: ${mean(c.rows)} resident, ${mean(c.visible)} references, `
+          + `${mean(c.indices)} index + ${mean(c.args)} argument bytes, ${mean(c.objects + c.indices + c.args)} total `
+          + `excluding bones, ${(c.indirect / c.frames).toFixed(1)} indirect draws (supported ${this.support})`;
+      })),
       '  visited/active per frame (materials, geometries, instances) ' + reads.join(', '),
     ];
   }
