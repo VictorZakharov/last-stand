@@ -173,7 +173,7 @@ const WALL_GRIP = 0.18;
 /** how hard he slows walking up to the wall (m/s²: a comfortable stop, not `BRAKE`'s hardest) */
 const WALL_BRAKE = 10;
 /** and never more than this share of what his feet can brake by: a heavy hero eased later ran into it */
-const WALL_SHARE = 0.7;
+const BRAKE_SHARE = 0.7;
 /** how much of his girth a wall may be within and be beside him yet, not before him (m) */
 const WALL_BESIDE = 0.03;
 const FACE_AHEAD: FaceMet = { along: 0, off: 0, nx: 0, nz: 0 };
@@ -1336,12 +1336,14 @@ export class Player {
     const yaw = this.keys.world ? 0 : cameraYaw(), cy = Math.cos(yaw), sy = Math.sin(yaw);
     const k = len ? speed * Math.min(1, len) / len : 0;
     let tx = (mx * cy + mz * sy) * k, tz = (mz * cy - mx * sy) * k;
-    // (walking of himself to a spot: along its way round what's in it, slowing over its last metre)
+    // Follow the route at a pace he can brake from. A heavy hero at a run needs more than the last metre.
     if (this.walkTo && !len) {
       const [wx, wz] = this.routeStep(this.walkTo);
       const last = this.route.length <= 1;
       const dx = wx - this.pos.x, dz = wz - this.pos.z, d = Math.hypot(dx, dz);
-      const pace = last ? speed * WALK_PACE * Math.min(1, d) : Math.min(speed * WALK_PACE, this.cornerPace(d));
+      const cruise = speed * WALK_PACE;
+      const pace = last ? Math.min(cruise, cruise * d, Math.sqrt(2 * BRAKE_SHARE * this.footing.brake * d))
+        : Math.min(cruise, this.cornerPace(d));
       const v = d > 1e-3 ? pace / d : 0;
       tx = dx * v;
       tz = dz * v;
@@ -1895,7 +1897,7 @@ export class Player {
    * one slows walking up to a wall): stopped by it in a frame from a run, the legs were thrown past their ranges.
    */
   private slowForWall(goal: Vec3): void {
-    const brake = Math.min(WALL_BRAKE, WALL_SHARE * this.footing.brake);
+    const brake = Math.min(WALL_BRAKE, BRAKE_SHARE * this.footing.brake);
     this.slowForRim(goal, brake);
     const speed = Math.hypot(goal.x, goal.z);
     if (speed < 1e-3) return;
