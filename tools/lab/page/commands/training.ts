@@ -5,11 +5,14 @@ import type { Lab, Report } from '../lab';
 export async function training(lab: Lab, command: {
   canary: boolean; back?: boolean; preview?: boolean; table?: boolean; gift?: number; glass?: boolean;
   map?: boolean; film?: boolean; mist?: boolean; eyes?: boolean; skip?: boolean; finest?: boolean;
+  view?: import('../turnHourglass').GlassView;
 }): Promise<Report> {
   if (command.mist) return (await import('../mistWalk')).mistWalk(lab, command.canary, command.film, command.eyes);
   if (command.back) return (await import('../tableReturn')).tableReturn(lab, command.canary, command.film);
   if (command.map) return (await import('../tableFlight')).tableFlight(lab, command.canary, command.film);
-  if (command.glass) return (await import('../turnHourglass')).turnHourglass(lab, command.canary, command.film);
+  if (command.glass) {
+    return (await import('../turnHourglass')).turnHourglass(lab, command.canary, command.film, command.view);
+  }
   if (command.gift !== undefined) {
     const { medallionGift } = await import('../medallionGift');
     return medallionGift(lab, command.gift, command.canary, command.film, command.skip, command.preview, command.finest);

@@ -751,7 +751,8 @@ export interface AnimState {
   /** what is posed over the class's own arms and hands this frame, called once they are posed and before what follows them
    *  (the wrists, the sleeves): the map held in both hands through the eyes (entities/heldMap.ts) */
   over?: (() => void) & { legs?: (stride?: number) => void; /** the same as plain numbers, where a worker can pose it
-   *  too: his hands on a chess chair (entities/chair.ts) */ chair?: ChairSent };
+   *  too: his hands on a chess chair (entities/chair.ts) */ chair?: ChairSent; /** it eases out of and back into how he
+   *  stands at rest, his Sword put by, never the ready stance (the hourglass, game/hourglass.ts) */ fromRest?: true };
   /** what he puts by as he sits (`entities/sitMotion.ts`), posed over all but `over`, before his clothes
    *  follow: posed after them, his thighs went through his robe as he bent */
   puts?: { /** how free his right hand is of what it puts by (0 to 1) */ freeR: number; /** his arms, back and knees; `drinks`: the arm he drinks with now, left to its drink */ body: (drinks?: 'L' | 'R') => void; /** then his fingers and what he puts by, once nothing moves his

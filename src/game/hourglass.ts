@@ -155,12 +155,14 @@ function grasp(left: boolean, reach: number, curl: number): void {
   graspHandle(s, left, at, axis, POST, tableAngle(), reach, curl);
 }
 
-export function glassPose(): (() => void) | undefined {
+const fromRest = Object.assign(pose, { fromRest: true as const });
+
+export function glassPose(): typeof fromRest | undefined {
   if (!action || action.t < 0) return;
   // The warrior's base pose reads shield visibility. Restore it before each
   // animation pass and stow it only for drawing, so his elbow doesn't snap.
   for (const item of action.hidden) item.visible = true;
-  return pose;
+  return fromRest;
 }
 
 /** Hold first-person arms in world space, as when handling a book. */

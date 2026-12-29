@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { QUICK, WEIGHTY, stepVelocity, timeToSlow } from '../../../src/entities/movement.ts';
+import { QUICK, WEIGHTY, paceToStop, stepVelocity, timeToSlow } from '../../../src/entities/movement.ts';
 
 const RUN = 5.8;
 const FRAME = 1 / 60;
@@ -46,4 +46,60 @@ test('he takes a moment to start, stop and turn back, and never long enough to f
   assert.ok(start > secondsTo(0, 0.9, QUICK) * 1.4 && start < 0.9, `start ${start}`);
   assert.ok(stop > 0.5 && stop < 1, `stop ${stop}`);
   assert.ok(back < 1.6, `turned back ${back}`);
+});
+
+/** How far past a spot `off` m away a body sent to it at `speed` goes, slowed by `pace(left)`, and how far from it
+ *  it ends (m). */
+function walkedTo(off, speed, footing, step, pace) {
+  const velocity = { x: 0, z: 0 };
+  let at = -off;
+  let past = 0;
+  for (let time = 0; time < 6; time += step) {
+    const asked = Math.min(speed, pace(Math.abs(at))) * Math.sign(-at);
+    stepVelocity(velocity, { x: asked, z: 0 }, step, footing);
+    at += velocity.x * step;
+    past = Math.max(past, at);
+  }
+  return { past, end: Math.abs(at) };
+}
+
+test('a hero sent to a spot stops on it, whatever his weight, his speed and the frame rate', () => {
+  for (const footing of [QUICK, WEIGHTY]) {
+    for (const speed of [5.8, 7, 10]) {
+      for (const off of [0.5, 1.5, 4, 12]) {
+        for (const step of [1 / 144, FRAME, 1 / 20]) {
+          const { past, end } = walkedTo(off, speed, footing, step, (left) => paceToStop(left, footing));
+          assert.ok(past < 0.05 && end < 0.02, `${speed} m/s from ${off} m: ${past} m past, ${end} m off at the end`);
+        }
+      }
+    }
+  }
+  // (slowed over his last metre alone, as he was, the Warrior goes a metre past)
+  const before = walkedTo(4, 6.2, WEIGHTY, FRAME, (left) => 6.2 * Math.min(1, left));
+  assert.ok(before.past > 0.9, `the old walk: ${before.past} m past`);
+});
+
+/** How fast a body running at `speed` goes by a corner 6 m ahead, slowed for it by `pace(left)` (m/s). */
+function wentBy(speed, footing, step, pace) {
+  const velocity = { x: speed, z: 0 };
+  for (let left = 6; left > 0; left -= velocity.x * step) {
+    stepVelocity(velocity, { x: Math.min(speed, pace(left)), z: 0 }, step, footing);
+  }
+  return velocity.x;
+}
+
+test('a hero comes to a corner at about what he can turn it at, at any weight, speed and frame rate', () => {
+  for (const footing of [QUICK, WEIGHTY]) {
+    const corner = Math.sqrt(footing.brake * 0.3);
+    for (const speed of [5.8, 7, 10]) {
+      for (const step of [1 / 144, FRAME, 1 / 20]) {
+        const share = wentBy(speed, footing, step, (left) => paceToStop(left, footing, corner)) / corner;
+        assert.ok(share > 0.95 && share < 1.3, `from ${speed} m/s at ${share.toFixed(2)} of it`);
+      }
+    }
+  }
+  // (slowed as if he braked at 13 m/s², as every hero was, the Warrior overshot a turret's door and stood at its wall)
+  const corner = Math.sqrt(WEIGHTY.brake * 0.3);
+  const before = wentBy(6.2, WEIGHTY, FRAME, (left) => Math.sqrt(corner ** 2 + 2 * 13 * left));
+  assert.ok(before / corner > 1.5, `the old walk: at ${(before / corner).toFixed(2)} of it`);
 });

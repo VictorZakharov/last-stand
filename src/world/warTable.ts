@@ -23,6 +23,8 @@ import { Kit } from './warTableModels';
 
 /** The table's size (m): its top's half width and half depth, the rim's top over the floor, the sand's, the legs' top. */
 export const WAR_TABLE = { half: 1.1, deep: 0.75, top: 0.88, sand: 0.82, legs: 0.7 };
+/** how far its moulding and its corners' brass stand proud of the rim (m) */
+const TRIM = 0.019;
 /** the ledges inside the rim: the near one (the player's side, +z), the far one, and the ends (m) */
 const LEDGE = { near: 0.19, far: 0.27, end: 0.12 };
 /** the field: its half width and depth, and its middle's z (m, in the table's frame) */
@@ -241,7 +243,9 @@ export function buildWarTable(g: Node, M: Mats, x: number, z: number, obstacles:
   buildKnownLands(t, M, { ...FIELD, sand: WAR_TABLE.sand });
   buildLedges(t, M, O);
   buildPlate(t, M);
-  // (its strips of circles reach 9 cm past its rim at most: a centre row once reached 0.55 m past both ends, and
-  // stopped a hero outside the table's interaction radius; typed inside the rim, its corners were walked through)
-  standing(t, room, obstacles);
+  // (its circles keep inside its brass, which a hero turning the hourglass stands against: reaching 9 cm past it as any
+  // other piece's do, they held him 9 cm short of his place there, and he gave up; a centre row once reached 0.55 m past
+  // both ends, and stopped him outside the table's interaction radius; typed inside the rim, its corners were walked
+  // through)
+  standing(t, room, obstacles, { trim: TRIM });
 }

@@ -56,3 +56,12 @@ test('a wide piece is cut into strips, its circles reaching no farther past its 
   const asked = circlesOfHull(hullOf(table), 0.8, 0, true);
   assert.equal(asked.length, 1);
 });
+
+test('a piece with trim is kept off between its trim and half of it in from what is drawn', () => {
+  const trim = 0.02;
+  const [half, across] = [1.115, 0.769];
+  const circles = circlesOfHull(hullOf(boxCorners(0, 0, 2 * half, 2 * across, 0)), 0.88, 0, false, trim);
+  const reach = Math.max(...circles.map((c) => Math.abs(c.z) + c.r));
+  assert.ok(reach <= across - trim / 2 + 1e-9 && reach > across - trim, `reaches ${reach}`);
+  assert.ok(covered(boxCorners(0, 0, 2 * (half - trim), 2 * (across - trim), 0), circles));
+});

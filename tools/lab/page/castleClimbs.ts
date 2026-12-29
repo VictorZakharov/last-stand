@@ -21,6 +21,8 @@ import { viewBy } from './villageHallCull';
 
 /** how tall a film's frame is */
 const FILM_TALL = 720;
+/** how long a ride is filmed (s): one stuck at a door is stuck to its end, minutes of pictures of him standing there */
+const FILM_MOST = 9;
 
 /** What `lab castleclimbs` takes: only the rides whose name has `only` in it, all pictured with `pictures`, each other
  *  frame of them the whole screen with `film`. */
@@ -239,7 +241,7 @@ async function taken(lab: Lab, ride: Ride, parts: Map<string, Part>, options: Ca
       goTo(toX + stray * STRAY * 0.5, toZ, ride.floorTo);
       orderedAt = now;
     }
-    if (film && frame % 2 === 0) {
+    if (film && frame % 2 === 0 && now < FILM_MOST) {
       const shown = await lab.screenNow(`${ride.name}-${frame / 2}`, []);
       read.pictures.push(await asFrame(shown, FILM_TALL));
     }

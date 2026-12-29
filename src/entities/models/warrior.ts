@@ -3883,7 +3883,10 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     // and punches. Posed as a sword arm, its forearm stood out before him at the waist and its wrist was cocked,
     // gripping nothing: from play, "the hand looks weird with no sword ... wrist up and zombie like walking")
     const lone = held?.group.name === 'Sword' && !shield.visible && !offHeld;
-    const draw = lone && !st.action && !st.sit && !st.over && st.dead < 0 ? st.swordDraw ?? 1 : 1;
+    // (what's posed over him readies his arms, but what eases out of his rest: readied for it, they snapped 20 cm to his
+    // stance as he took hold of the hourglass, and back as he let go. Through the eyes a Sword put by shows no arms)
+    const readied = !!st.over && (fp || !st.over.fromRest);
+    const draw = lone && !st.action && !st.sit && !readied && st.dead < 0 ? st.swordDraw ?? 1 : 1;
     const freeR = !held || draw < 0.28;
     if (held && lone) held.group.visible = !fp || draw >= DRAW_SEEN;
     // (a sheathed Sword: nothing in the view, from the owner, "should not display anything, not an empty hand")
@@ -3926,7 +3929,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     const looseR = 0, looseL = shield.visible || offHeld || bare || freeR ? 0 : 1;
     const swung = walkCycle(j, st.phase, move, { stride: 0.55, knee: 1.0, arm: armR, armL, bob: 0.08, dir, run: true, pump, pumpL, looseR, looseL, counter: two ? 1 : lone && freeR ? 2.4 : 1.7, drive: two || fp ? 0 : 1, setsOff: fp ? 0 : carriage.setsOff, steadies: dt, form: RUN_FORM, ownArms: true });
     const runK = fp ? 0 : runShareOf(move);
-    if (!fp && !st.sit && !st.over && st.dead < 0) carriage.carry(j, dt, 1, lone && freeR, j.root.userData.headed ?? null);
+    if (!fp && !st.sit && !readied && st.dead < 0) carriage.carry(j, dt, 1, lone && freeR, j.root.userData.headed ?? null);
     // (the wrists against each forearm's swing, the shoulder's and the elbow's together)
     const wrist = WRIST * (1 - (1 - RUN_WRIST) * runK), levelR = held && !two ? RUN_LEVEL * runK : 0, levelL = offHeld ? RUN_LEVEL * runK : 0;
     if (!fp) {

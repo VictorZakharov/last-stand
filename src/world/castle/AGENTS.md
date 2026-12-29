@@ -174,7 +174,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   stands across the climber, and a flight's landing is a body's room to turn in: at 1.2 m its end rail held him for 7 s.
   What stops him there is no thicker than it's drawn, and a turret door's stops stand a hand wider than its jambs, or a run held him there.
   `lab castleclimbs` orders him up and down each, clicked, held and over the shoulder: that he comes there, never stands,
-  never turns back and forth, and that nothing of the castle goes at a stroke or blinks. `--film` films one.
+  never turns back and forth, and that nothing of the castle goes at a stroke or blinks. `--film` films one. Run it for
+  the Warrior as well: he brakes half as hard as the others, and stuck at the turrets' doors while they passed.
 - `clothes.worker.ts`: one job per distinct outfit and post. The bare rig has the same hierarchy on the
   page and in the worker. Keep the order of named joints when fitting the headwear, since the transferred
   skin indices refer to that order. The page dresses any late or missing body itself. The count in the
