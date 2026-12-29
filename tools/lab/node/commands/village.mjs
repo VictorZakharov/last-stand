@@ -4,6 +4,7 @@ import { REPO } from '../paths.mjs';
 import { villageSince } from '../villageSince.mjs';
 import { picturePairs, asText, problemsIn, textWithMoments, textWithPictureFiles } from '../commandKit.mjs';
 import { COMMON_OPTIONS } from '../optionKit.mjs';
+import { beginFrameTrace, imageWork } from '../frameThreads.mjs';
 import { filmWritten } from '../sceneFilm.mjs';
 
 /** the checks `--film` films, and the walk's frames a second */
@@ -81,10 +82,36 @@ export default {
     // (each by its whole name: `only` takes any name with one of these in it)
     options.only = chosen.all ? undefined : chosen.names.join(',');
   },
-  each(side, options) {
+  async each(side, options) {
     const { only, shard, census, pictures, film } = options;
     const times = Boolean(options.times);
-    return side.command('village', { canary: Boolean(options.canary), only, shard, times, census, pictures, film });
+    const command = { canary: Boolean(options.canary), only, shard, times, census, pictures, film };
+    const run = () => side.command('village', command);
+    if (only && !only.split(',').some(name => 'heroesstandinpieces'.includes(name.toLowerCase()))) return run();
+    // The full sweep can run for minutes. Trace only the actual construction check, whichever shard owns it.
+    let finish;
+    await side.page.exposeFunction('__labDaisCpu', async count => {
+      if (!count) {
+        if (finish) throw new Error('overlapping hero measurements');
+        finish = await beginFrameTrace(side.page);
+        return;
+      }
+      const read = finish;
+      finish = undefined;
+      const { marks } = await read();
+      const rows = imageWork(marks, count, false);
+      const times = new Map(rows.map(row => [row.label, row.cpu / 1000]));
+      return Array.from({ length: count }, (_, i) => {
+        const time = times.get(String(i));
+        if (!time) throw new Error('missing CPU time for hero step ' + i);
+        return time;
+      });
+    });
+    try {
+      return await run();
+    } finally {
+      if (finish) await finish();
+    }
   },
   finish(results, options, session) {
     if (options.film && options.only === 'leftClickWalks') {

@@ -122,11 +122,9 @@ export function phaseWork(marks, phases, sections = [], events = []) {
   return lines.join('\n');
 }
 
-/** Collect thread timings only in an explicitly traced run. */
-export async function frameThreads(side, enabled, run, marksOnly = false,
-  { work, worker, meshlets, phases, slices } = {}) {
-  if (!enabled) return run();
-  const session = await side.page.context().newCDPSession(side.page);
+/** Start only for the part of a command we need. Call the returned reader once, even on failure. */
+export async function beginFrameTrace(page, marksOnly = true, { work, slices } = {}) {
+  const session = await page.context().newCDPSession(page);
   const marks = [], tasks = [], sections = [], events = [];
   session.on('Tracing.dataCollected', ({ value }) => {
     for (const event of value) {
@@ -137,7 +135,6 @@ export async function frameThreads(side, enabled, run, marksOnly = false,
       else if (event.name === 'RunTask' && event.dur > 1000) tasks.push(event);
     }
   });
-  let report, rows;
   try {
     await session.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: {
       // A long route needs timestamps on its own marks. Collecting every browser task for
@@ -146,9 +143,12 @@ export async function frameThreads(side, enabled, run, marksOnly = false,
       excludedCategories: ['*'], recordMode: 'recordContinuously',
       traceBufferSizeInKb: 65536,
     } });
+  } catch (error) {
+    await session.detach().catch(() => {});
+    throw error;
+  }
+  return async () => {
     try {
-      report = await run();
-    } finally {
       let timer;
       const complete = new Promise((resolve, reject) => {
         // The full Crypt walk can fill the 64 MiB buffer. Delivering it over CDP under
@@ -161,7 +161,27 @@ export async function frameThreads(side, enabled, run, marksOnly = false,
       } finally {
         clearTimeout(timer);
       }
+      return { marks, tasks, sections, events };
+    } finally {
+      await session.detach().catch(() => {});
     }
+  };
+}
+
+/** Collect thread timings only in an explicitly traced run. */
+export async function frameThreads(side, enabled, run, marksOnly = false,
+  { work, worker, meshlets, phases, slices } = {}) {
+  if (!enabled) return run();
+  const finish = await beginFrameTrace(side.page, marksOnly, { work, slices });
+  let report, rows;
+  try {
+    let data;
+    try {
+      report = await run();
+    } finally {
+      data = await finish();
+    }
+    const { marks, tasks, sections, events } = data;
     if (phases) {
       if (slices && !sections.length) throw new Error('missing Chrome CPU sections');
       report.text += '\n' + phaseWork(marks, report.threadPhases, sections, events);
@@ -183,8 +203,6 @@ export async function frameThreads(side, enabled, run, marksOnly = false,
     // A bad trace still fails the command. Never discard the measured callbacks or
     // the strict failures already returned by the page when the trace is lost.
     return { ...report, problems: [...(report.problems ?? []), 'Chrome frame trace failed: ' + error.message] };
-  } finally {
-    await session.detach().catch(() => {});
   }
   const lines = rows.map(({ label, elapsed, cpu, bound }) => {
     const work = cpu !== null ? ms(cpu) : bound === undefined ? '?' : '<=' + ms(bound);
