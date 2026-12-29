@@ -6,14 +6,17 @@
 // and how it reads is judged on these pictures, held to another commit's by `--ab`. Each stand checks the minimap is
 // drawn and inside the window; `--canary` puts its column away, which every stand must catch.
 import type { Clip, Lab, Pictured } from './lab';
+import { cameraYaw, turnBy } from '../../../src/core/renderer';
 import { G } from '../../../src/state';
+import { RUST } from '../../../src/engine';
+import { delivery } from '../../../src/engine/pkg/runtime/delivery';
 import { Vec3 } from '../../../src/engine/api';
 import type { Enemy } from '../../../src/entities/enemy';
 import type { BiomeId } from '../../../src/data/biomes';
 import { groundHeight } from '../../../src/world/ground';
 import { MINIMAP_METRES } from '../../../src/ui/minimapHooks';
 import { minimapDrawn } from '../../../src/ui/minimapColumn';
-import { ACROSS, setMinimapAcross } from '../../../src/ui/minimapZoom';
+import { ACROSS, MINIMAP_VIEW, setMinimapAcross } from '../../../src/ui/minimapZoom';
 import { putAway } from '../../../src/ui/kit/shownOnPage';
 import { standAt } from './draws';
 import { foeKind } from './death';
@@ -42,6 +45,7 @@ interface Stand {
   name: string;
   go: (lab: Lab) => Promise<void>;
   whole?: boolean;
+  turn?: boolean;
   /** a house's rooms, where the minimap can't zoom */
   rooms?: boolean;
   /** pictured again zoomed out to all of its place */
@@ -128,7 +132,7 @@ const inCastle = (stand: CastleStand) => async (lab: Lab): Promise<void> => {
 /** Every stand, in order. */
 function stands(): Stand[] {
   return [
-    { name: 'the village by day', go: inVillage(DAY), whole: true },
+    { name: 'the village by day', go: inVillage(DAY), whole: true, turn: true },
     { name: 'the village at midnight', go: inVillage(NIGHT) },
     { name: 'the hall of heroes by day', go: inHall(DAY) },
     { name: 'the hall of heroes at midnight', go: inHall(NIGHT) },
@@ -203,6 +207,7 @@ async function readStand(lab: Lab, stand: Stand, canary: boolean, read: MinimapR
     read.lines.push(`${stand.name}: the minimap ${clip.width - MARGIN_PX * 2} css px across at ${clip.x},${clip.y}`);
     read.moments.push(await lab.screen(`${stand.name}, the minimap`, [], clip));
     if (stand.whole) read.moments.push(await lab.screen(`${stand.name}, the screen`));
+    if (stand.turn && !canary) await checkTurn(lab, stand.name, clip, read);
     if (stand.far) read.moments.push(await farPicture(lab, stand, clip));
   } finally {
     if (wrap) putAway(wrap, false);
@@ -212,6 +217,10 @@ async function readStand(lab: Lab, stand: Stand, canary: boolean, read: MinimapR
 /** The stands whose name holds `only` (every one when empty), each pictured. `canary`: the minimap's column put
  *  away at each, which each must find undrawn. */
 export async function minimapPictures(lab: Lab, only: string, canary: boolean): Promise<MinimapRead> {
+  const requested = new URLSearchParams(location.search).get('renderWorker') === '1';
+  if (requested && (!delivery.active || RUST.backend !== 'webgpu')) {
+    throw new Error(delivery.failed || 'WebGPU worker did not start');
+  }
   const read: MinimapRead = { lines: [], problems: [], moments: [] };
   for (const stand of stands().filter((each) => each.name.includes(only))) {
     try {
@@ -221,4 +230,31 @@ export async function minimapPictures(lab: Lab, only: string, canary: boolean): 
     }
   }
   return read;
+}
+
+/** The camera moves each frame while the hero and hour stay put. A new map on each new heading would
+ *  cost a canvas repaint and an atlas upload even when the player just looks around. */
+async function checkTurn(lab: Lab, name: string, clip: Clip, read: MinimapRead): Promise<void> {
+  const view = MINIMAP_VIEW;
+  const before = view.paints;
+  const start = cameraYaw();
+  let turned = 0;
+  try {
+    for (let i = 1; i <= 32; i++) {
+      turnBy(Math.PI / 16);
+      turned += Math.PI / 16;
+      await lab.step(1);
+      if (i === 4 || i === 19) {
+        if (Math.cos(cameraYaw() - start - turned) < 0.999) read.problems.push(`${name}: camera did not turn`);
+        read.moments.push(await lab.screen(`${name}, turn ${i} of 32`, [], clip));
+      }
+    }
+    if (typeof RUST.bridge?.handle.ui_turn_picture === 'function') {
+      const delta = view.paints - before;
+      read.lines.push(`${name}: ${delta} map repaints in a full turn`);
+      if (delta) read.problems.push(`${name}: turning alone repainted the map ${delta} times`);
+    }
+  } finally {
+    turnBy(-turned);
+  }
 }

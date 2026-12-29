@@ -1,4 +1,4 @@
-// Typed device operations shared by the producer and the WebGL worker. No function dispatch
+// Typed device operations shared by the producer and the renderer workers. No function dispatch
 // through an arbitrary engine property. Arguments are captured before the page reuses its views.
 import type { Engine } from '../bulwark';
 
@@ -11,6 +11,23 @@ export function pictureMark(stage: 'render' | 'present', label: string, edge: 's
 
 export function operations(device: Engine) {
   return {
+    add_node: device.add_node.bind(device),
+    set_node_parent: device.set_node_parent.bind(device),
+    drop_node: device.drop_node.bind(device),
+    draw_on_node: device.draw_on_node.bind(device),
+    set_node_drawn_flags: device.set_node_drawn_flags.bind(device),
+    drop_node_drawn: device.drop_node_drawn.bind(device),
+    add_skin: device.add_skin.bind(device),
+    drop_skin: device.drop_skin.bind(device),
+    outline_node: device.outline_node.bind(device),
+    add_clusters: device.add_clusters.bind(device),
+    add_packed_clusters: device.add_packed_clusters.bind(device),
+    add_pulled: device.add_pulled.bind(device),
+    apply_changes: device.apply_changes.bind(device),
+    present_lights: device.present_lights.bind(device),
+    bake_diffuse: device.bake_diffuse.bind(device),
+    set_instance_mode: device.set_instance_mode.bind(device),
+    set_moving_reuse: device.set_moving_reuse.bind(device),
     add_custom_material: device.add_custom_material.bind(device),
     add_material: device.add_material.bind(device),
     add_mesh: device.add_mesh.bind(device),

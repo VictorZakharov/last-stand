@@ -4,13 +4,16 @@ import type { Engine, Front } from '../bulwark';
 import type { Frame, Result, Reply, Work } from './wire';
 import { writes, pictureMark, type Enqueue, type Message } from './operations.ts';
 import { resources } from './resources.ts';
+import { resident } from './resident.ts';
 import { delivery } from './delivery.ts';
 import { work } from './schedule.ts';
 
-export async function threaded(canvas: HTMLCanvasElement, front: Front, memory: WebAssembly.Memory, now = () => performance.now()): Promise<Engine> {
+export async function threaded(canvas: HTMLCanvasElement, front: Front, memory: WebAssembly.Memory, now = () => performance.now(),
+  webgpu = false): Promise<Engine> {
   const viewer = canvas.getContext('bitmaprenderer');
   if (!viewer) throw new Error('No bitmap renderer');
-  const worker = new Worker(new URL('./render.worker.ts', import.meta.url), { type: 'module' });
+  const worker = webgpu ? new Worker(new URL('./gpu.worker.ts', import.meta.url), { type: 'module' })
+    : new Worker(new URL('./render.worker.ts', import.meta.url), { type: 'module' });
   const inputs = new AbortController();
   const pending = new Map<number, { done: () => void; reject: (e: Error) => void }>();
   let barrier = 0;
@@ -40,7 +43,7 @@ export async function threaded(canvas: HTMLCanvasElement, front: Front, memory: 
   }
 
   const ready = new Promise<void>((done, reject) => pending.set(0, { done, reject }));
-  const timeout = window.setTimeout(() => fail('WebGL worker did not start'), 30000);
+  const timeout = window.setTimeout(() => fail('Render worker did not start'), 30000);
   worker.onerror = event => fail(event.message || 'render worker failed');
   worker.onmessageerror = () => fail('invalid render worker message');
   worker.onmessage = ({ data }: MessageEvent<Reply>) => {
@@ -71,7 +74,7 @@ export async function threaded(canvas: HTMLCanvasElement, front: Front, memory: 
       work.deliveryMs = at - (frame.began ?? frame.started);
       delivery.shown++;
       delivery.observe?.({ serial: frame.serial, ms: at - frame.started, worker: data.elapsed, uploads: data.uploads,
-        input: frame.input === undefined ? undefined : at - frame.input, bytes: data.recycle?.byteLength ?? 0,
+        input: frame.input === undefined ? undefined : at - frame.input, bytes: frame.changed ?? data.recycle?.byteLength ?? 0,
         temporal: data.temporal, operation: data.operation, longest: data.longest, stats: data.stats, clock: data.clock });
     } else {
       data.picture.close();
@@ -138,7 +141,7 @@ export async function threaded(canvas: HTMLCanvasElement, front: Front, memory: 
     if (delivery.failed) throw new Error(delivery.failed);
     const id = pictureOnly ? -(++barrier) : ++barrier;
     const promise = new Promise<void>((done, reject) => pending.set(id, { done, reject }));
-    const timer = window.setTimeout(() => fail('WebGL worker did not complete queued work'), 45000);
+    const timer = window.setTimeout(() => fail('Render worker did not complete queued work'), 45000);
     try { flush(id); await promise; } finally { clearTimeout(timer); pending.delete(id); }
   };
 
@@ -152,7 +155,9 @@ export async function threaded(canvas: HTMLCanvasElement, front: Front, memory: 
     return data;
   }
 
-  function submit(started: number, data?: Float32Array, clear?: Frame['clear']) {
+  const kept = webgpu ? resident(front, () => memory.buffer, enqueue, () => last) : null;
+
+  function submit(started: number, data?: Float32Array, clear?: Frame['clear'], changed?: number) {
     if (delivery.failed) throw new Error(delivery.failed);
     const rows = front.take_panels();
     // Wasm-bindgen already copied the rows into a fresh buffer owned by the producer.
@@ -165,7 +170,7 @@ export async function threaded(canvas: HTMLCanvasElement, front: Front, memory: 
     beforeBuffers = transfer.length;
     if (next) delivery.replaced++;
     work.pending = !!flying;
-    next = { deadline: work.deadline, serial: ++delivery.sent, started, input: next?.input ?? input,
+    next = { changed, deadline: work.deadline, serial: ++delivery.sent, started, input: next?.input ?? input,
       trace: delivery.trace || undefined, began: work.takeStart(),
       width: canvas.width, height: canvas.height, data: data ?? next?.data, clear: clear ?? next?.clear };
     input = undefined;
@@ -176,7 +181,7 @@ export async function threaded(canvas: HTMLCanvasElement, front: Front, memory: 
   const free = front.free.bind(front);
   const empty = new Float32Array(15);
   return Object.assign(front, writes(enqueue), resources(enqueue), {
-    backend: () => 'webgl2', hdr: () => false, screen_hdr: () => false,
+    backend: () => webgpu ? 'webgpu' : 'webgl2', hdr: () => false, screen_hdr: () => false,
     hide_nodes(value: boolean) { hidden = value; },
     bake_lamp_face(layer: number, count: number, floats: number) {
       const face = packet(count, floats, true);
@@ -185,9 +190,16 @@ export async function threaded(canvas: HTMLCanvasElement, front: Front, memory: 
       if (!queued) { queued = true; queueMicrotask(() => flush()); }
     },
     render(count: number, floats: number, r: number, g: number, b: number) {
-      submit(now(), packet(count, floats, hidden, true), [r, g, b]);
+      const start = now();
+      if (kept) {
+        const bytes = kept.changes(count, floats, hidden);
+        transfer.push(bytes.buffer as ArrayBuffer);
+        changes.push({ op: 'apply_changes', args: [bytes] });
+        submit(start, undefined, [r, g, b], bytes.byteLength);
+      } else submit(start, packet(count, floats, hidden, true), [r, g, b]);
     },
     render_over() { submit(now()); },
+    apply_changes: unsupported, draw_changes: unsupported, present_lights: unsupported,
     reserve_upload: unsupported, present: unsupported, present_face: unsupported, present_panels: unsupported, paint_pixels: unsupported,
     // The threaded WebGL renderer never records WebGPU bundles. Synchronous
     // upload counters would require a device round trip on this path.
@@ -214,6 +226,7 @@ export async function threaded(canvas: HTMLCanvasElement, front: Front, memory: 
     breakdown: () => last?.profile?.parts ?? new Float32Array(3),
     breakdown_by_shader: () => last?.profile?.shaders ?? new Float32Array(),
     breakdown_names: () => names,
+    ...kept?.methods,
     free() {
       work.reset();
       delivery.active = false;

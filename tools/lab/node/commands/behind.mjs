@@ -13,6 +13,7 @@ export default {
     + 'the hall opened and another hero chosen, building none; and none of the guide\'s pictures made with it never '
     + 'opened',
   options: {
+    'gpu-worker': { kind: 'switch', help: 'draw WebGPU on the dedicated Bulwark worker' },
     webgl2: { kind: 'switch', help: 'build and choose the heroes on the WebGL2 renderer' },
     worker: { kind: 'switch', help: 'use the WebGL2 render worker and time through bitmap delivery with --isolate' },
     isolate: { kind: 'switch', help: 'compare Back, same hero, a switch and the village scene alone' },

@@ -415,6 +415,25 @@ export class Engine {
         return ret >>> 0;
     }
     /**
+     * Apply all queued changes, even if only the newest frame will be drawn.
+     * @param {Uint8Array | number[]} data
+     */
+    apply_changes(data) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_export);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.engine_apply_changes(retptr, this.__wbg_ptr, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            if (r1) {
+                throw takeFromExternrefTable0(r0);
+            }
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
      * The batches whose pipeline was first met in a frame's draw (`Gpu::asked_in_draw`): place, material and
      * mesh each, flat.
      * @returns {Uint32Array}
@@ -1072,6 +1091,24 @@ export class Engine {
     direct_blocks() {
         const ret = wasm.engine_direct_blocks(this.__wbg_ptr);
         return ret >>> 0;
+    }
+    /**
+     * @param {number} red
+     * @param {number} green
+     * @param {number} blue
+     */
+    draw_changes(red, green, blue) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.engine_draw_changes(retptr, this.__wbg_ptr, red, green, blue);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            if (r1) {
+                throw takeFromExternrefTable0(r0);
+            }
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
     }
     /**
      * A record drawn on a node every frame it's seen: `record` as the page writes one, its matrix the node's after
@@ -1752,6 +1789,47 @@ export class Engine {
             const ptr0 = passArrayF32ToWasm0(packet, wasm.__wbindgen_export);
             const len0 = WASM_VECTOR_LEN;
             wasm.engine_present_face(retptr, this.__wbg_ptr, val2, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            if (r1) {
+                throw takeFromExternrefTable0(r0);
+            }
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * The paced light cache has to use the caster records captured on the producer at issue time.
+     * @param {Float32Array | number[]} packet
+     * @param {Float32Array | number[]} bounds
+     * @param {number} cell
+     * @param {Float32Array | number[]} lights
+     * @param {number} near
+     * @param {Float32Array | number[]} shelter
+     */
+    present_lights(packet, bounds, cell, lights, near, shelter) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const val5 = +cell;
+            const val6 = +near;
+            let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
+            try {
+                ptr0 = passArrayF32ToWasm0(packet, wasm.__wbindgen_export);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = passArrayF32ToWasm0(bounds, wasm.__wbindgen_export);
+                len1 = WASM_VECTOR_LEN;
+                ptr2 = passArrayF32ToWasm0(lights, wasm.__wbindgen_export);
+                len2 = WASM_VECTOR_LEN;
+                ptr3 = passArrayF32ToWasm0(shelter, wasm.__wbindgen_export);
+                len3 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr3) { wasm.__wbindgen_export3(ptr3, len3 * 4, 4); }
+                if (ptr2) { wasm.__wbindgen_export3(ptr2, len2 * 4, 4); }
+                if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+                if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 4, 4); }
+                throw e;
+            }
+            wasm.engine_present_lights(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1, val5, ptr2, len2, val6, ptr3, len3);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             if (r1) {
@@ -2888,6 +2966,14 @@ export class Engine {
         return ret !== 0;
     }
     /**
+     * Turn the picture without relayout or an atlas upload.
+     * @param {number} id
+     * @param {number} radians
+     */
+    ui_turn_picture(id, radians) {
+        wasm.engine_ui_turn_picture(this.__wbg_ptr, id, radians);
+    }
+    /**
      * The split by `handle` taken away, its panes' own styles given back.
      * @param {number} handle
      */
@@ -3454,6 +3540,17 @@ export class Front {
         return ret >>> 0;
     }
     /**
+     * Byte stream borrowed until the next frame. Copy directly into transferable storage.
+     * @param {number} count
+     * @param {number} floats
+     * @param {boolean} hidden
+     * @returns {number}
+     */
+    device_changes(count, floats, hidden) {
+        const ret = wasm.front_device_changes(this.__wbg_ptr, count, floats, hidden);
+        return ret >>> 0;
+    }
+    /**
      * A record drawn on a node every frame it's seen: `record` as the page writes one, its matrix the node's after
      * `offset` (16 floats) where `placed`, else `offset` alone; on `skin`'s bones (`u32::MAX`: none); culled by a
      * sphere `reach` round the node (0: not here).
@@ -3940,6 +4037,14 @@ export class Front {
     ui_take_changed() {
         const ret = wasm.front_ui_take_changed(this.__wbg_ptr);
         return ret !== 0;
+    }
+    /**
+     * Turn the picture without relayout or an atlas upload.
+     * @param {number} id
+     * @param {number} radians
+     */
+    ui_turn_picture(id, radians) {
+        wasm.front_ui_turn_picture(this.__wbg_ptr, id, radians);
     }
     /**
      * The split by `handle` taken away, its panes' own styles given back.
@@ -6264,7 +6369,7 @@ function __wbg_get_imports() {
                     const a = state0.a;
                     state0.a = 0;
                     try {
-                        return __wasm_bindgen_func_elem_7222(a, state0.b, arg0, arg1);
+                        return __wasm_bindgen_func_elem_7244(a, state0.b, arg0, arg1);
                     } finally {
                         state0.a = a;
                     }
@@ -6682,7 +6787,7 @@ function __wbg_get_imports() {
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
             // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 2024, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_7194);
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_7216);
             return ret;
         },
         __wbindgen_generic_0000000000000002: function(arg0) {
@@ -6745,14 +6850,14 @@ function __wbg_get_imports() {
     };
 }
 
-function __wasm_bindgen_func_elem_7222(arg0, arg1, arg2, arg3) {
-    wasm.__wasm_bindgen_func_elem_7222(arg0, arg1, arg2, arg3);
+function __wasm_bindgen_func_elem_7244(arg0, arg1, arg2, arg3) {
+    wasm.__wasm_bindgen_func_elem_7244(arg0, arg1, arg2, arg3);
 }
 
-function __wasm_bindgen_func_elem_7194(arg0, arg1, arg2) {
+function __wasm_bindgen_func_elem_7216(arg0, arg1, arg2) {
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
-        wasm.__wasm_bindgen_func_elem_7194(retptr, arg0, arg1, arg2);
+        wasm.__wasm_bindgen_func_elem_7216(retptr, arg0, arg1, arg2);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         if (r1) {

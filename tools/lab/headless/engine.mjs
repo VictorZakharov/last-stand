@@ -203,6 +203,13 @@ const NOTHING_PASS = new Proxy({}, {
  *  was some 10 s of a 75 s village check's thread. What else an encoder does (its copies, the counts read back) is
  *  Dawn's as before. */
 function passesRecordNothing(device) {
+  // Bundles record the same pass commands. Binding an original range against a null
+  // buffer shortened by smallBuffers would fail validation before the tape can play.
+  const bundle = device.createRenderBundleEncoder.bind(device);
+  device.createRenderBundleEncoder = (descriptor) => {
+    const encoder = bundle(descriptor);
+    return Object.create(NOTHING_PASS, { finish: { value: encoder.finish.bind(encoder) } });
+  };
   const create = device.createCommandEncoder.bind(device);
   device.createCommandEncoder = (descriptor) => {
     const encoder = create(descriptor);

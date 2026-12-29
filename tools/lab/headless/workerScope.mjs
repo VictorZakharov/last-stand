@@ -5,7 +5,7 @@ import { parentPort, workerData } from 'node:worker_threads';
 import { createCanvas, ImageData, Path2D, DOMMatrix } from '@napi-rs/canvas';
 import { ESModulesEvaluator, ModuleRunner } from 'vite/module-runner';
 import { fileFetch } from './fileFetch.mjs';
-import { posted } from './webWorkers.mjs';
+import { paintedMessage, posted } from './webWorkers.mjs';
 
 const scope = globalThis;
 const listeners = new Set();
@@ -34,7 +34,7 @@ function standInScope() {
   Object.assign(scope, { OffscreenCanvas: PaintingOffscreenCanvas, ImageData, Path2D, DOMMatrix });
   scope.postMessage = (data, transfer) => {
     const list = Array.isArray(transfer) ? transfer : transfer?.transfer;
-    posted(parentPort, { data }, list);
+    posted(parentPort, paintedMessage(data), list);
   };
   scope.addEventListener = (type, listener) => {
     if (type === 'message') listeners.add(listener);

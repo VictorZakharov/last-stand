@@ -35,6 +35,7 @@ export default {
   // (`check --every`'s command line: a walk round the village: its skills are the caller's)
   audit: ['--village'],
   options: {
+    'gpu-worker': { kind: 'switch', help: 'draw WebGPU on the dedicated Bulwark worker' },
     biome: {
       kind: 'choice',
       choices: ['crypt', 'forest'],
@@ -312,7 +313,7 @@ export default {
       fly: Boolean(options.fly),
     };
     return frameThreads(side, command.threads, () => side.command('perf', command), true,
-      { phases: true, slices: command.frames });
+      { phases: true, slices: command.frames, 'gpu-worker': options['gpu-worker'] });
   },
   // (`--coming --pictures`: each side's pictures of the crowd, a sheet each, in tools/lab/out/perf)
   // (`--partners-film`: each side's frames made into an mp4 in tools/lab/out/perf/film instead)

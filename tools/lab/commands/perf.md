@@ -14,6 +14,11 @@ full turn. It checks that the hero moved at least a metre and the camera faced b
 room to walk. Chrome's thread clock measures CPU spent inside each game step. The numbered frames give
 elapsed times, background jobs and new meshes to help identify the work behind a peak.
 
+Add `--gpu-worker` to the same route to use the WebGPU device worker. With `--threads` the lab
+pairs each game step with its worker draw and bitmap acceptance on Chrome's thread clocks.
+The sum measures processor cost. The lab waits for each image to check delivery, so its elapsed
+frame rate cannot predict how frames overlap in play. Use SDR and leave `--webgl2` off.
+
 Combining `--threads` and `--frames` also splits peak CPU times into sections. The player's detail update
 and the engine render are counted separately from the player and the bridge that called them.
 “After draw” includes background building. “Other” includes the village update and any gaps before

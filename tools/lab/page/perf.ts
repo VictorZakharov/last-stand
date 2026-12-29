@@ -20,6 +20,7 @@ import * as quality from '../../../src/core/quality';
 import * as renderer from '../../../src/core/renderer';
 import { G } from '../../../src/state';
 import { RUST } from '../../../src/engine';
+import { delivery } from '../../../src/engine/pkg/runtime/delivery';
 import { Player } from '../../../src/entities/player';
 import { heroDetail } from '../../../src/entities/models/armor';
 import { particles, type ParticleSpawn } from '../../../src/fx/particles';
@@ -346,11 +347,13 @@ async function timedFrame(lab: Lab, input: () => Frame, phaseShown: ShownMateria
   // Finish synchronously, before lab.step can yield to Chrome. Leave the lab's scene scans outside.
   if (label) {
     MESHES_ADDED.clear();
+    if (delivery.active) delivery.trace = label;
     threadMark(label, 'start');
     frameForCpu(label);
   }
   await lab.step(1, input, label ? () => {
     frameForCpu();
+    delivery.trace = '';
     threadMark(label, 'end');
   } : undefined);
   const work = label ? [
@@ -1249,6 +1252,10 @@ function holdPoolTo(bytes: number): void {
 
 export async function perf(lab: Lab, options: PerfOptions): Promise<Report> {
   if (!timeable()) throw new Error('lab: perf: this game\'s perf overlay can\'t be timed by the browser\'s clock');
+  const requested = new URLSearchParams(location.search).get('renderWorker') === '1';
+  if (requested && (!delivery.active || RUST.backend !== 'webgpu')) {
+    throw new Error(delivery.failed || 'requested renderer worker was not active');
+  }
   const backToQuality = atQuality(options);
   const previousHour = heldHour();
   let failed = false;
@@ -1260,6 +1267,7 @@ export async function perf(lab: Lab, options: PerfOptions): Promise<Report> {
     failed = true;
     throw error;
   } finally {
+    delivery.trace = '';
     threadPhases = undefined;
     if (options.hour !== undefined) holdHour(previousHour);
     // (the measure's own error said, not the set-up's after it: `--parts` over the shoulder threw, and the hero's

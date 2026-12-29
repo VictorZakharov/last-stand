@@ -179,6 +179,9 @@ const VILLAGE_COOKIE = 'last-stand-beta-village';
 
 /** The boot a command's `options` ask for. */
 export function bootOf(options) {
+  if (options['gpu-worker'] && (options.worker || options.webgl2 || options.hdr)) {
+    throw labError('--gpu-worker needs WebGPU in SDR, without --worker, --webgl2 or --hdr');
+  }
   const first = Boolean(options.first);
   return {
     quality: options.boot ?? null,
@@ -189,7 +192,7 @@ export function bootOf(options) {
     hdr: Boolean(options.hdr),
     noOpus: Boolean(options['no-opus']),
     webgl2: Boolean(options.webgl2 || options.worker),
-    ...(options.worker ? { renderWorker: true } : {}),
+    ...(options.worker || options['gpu-worker'] ? { renderWorker: true } : {}),
   };
 }
 
@@ -212,7 +215,8 @@ export function bootText(boot) {
   const kind = boot.first ? ', a first visit' : boot.cold ? cold : '';
   const hdr = boot.hdr ? ', in HDR' : '';
   const opus = boot.noOpus ? ', without Opus' : '';
-  return `${at}${kind}${hdr}${opus}${boot.webgl2 ? boot.renderWorker ? ', WebGL2 worker' : ', WebGL2' : ''}`;
+  const backend = boot.webgl2 ? ', WebGL2' : boot.renderWorker ? ', WebGPU' : '';
+  return `${at}${kind}${hdr}${opus}${backend}${boot.renderWorker ? ' worker' : ''}`;
 }
 
 /** The rooms a rooms' boot warms, as its line says them: `the rooms`, or `trials and trialsDeep`. */

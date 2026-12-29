@@ -24,9 +24,19 @@ export const ENTRIES = {
     held: true,
     allowed: { 'engine/clusterLevels.ts': 'the levels\' maths, run in this worker: no global of the page' },
   },
+  'src/engine/pkg/runtime/gpu.worker.ts': {
+    held: true,
+    allowed: {
+      'engine/pkg/bulwark.js': 'the WebGPU worker creates its own device on an OffscreenCanvas',
+      'engine/pkg/runtime/device.ts': 'orders device writes and transfers completed bitmaps from this worker',
+      'engine/pkg/runtime/operations.ts': 'typed device operations with no page state',
+      'engine/pkg/runtime/preparation.ts': 'deadline and shader hints local to the device',
+    },
+  },
   'src/engine/pkg/runtime/render.worker.ts': {
     held: true,
     allowed: {
+      'engine/pkg/runtime/device.ts': 'orders device writes and transfers completed bitmaps from this worker',
       'engine/pkg/runtime/preparation.ts': 'deadline and shader hints local to the device',
       'engine/pkg/runtime/operations.ts': 'typed device operations with no page state',
       'engine/pkg-webgl/bulwark-webgl.js': 'the worker owns the OffscreenCanvas and creates its own device',

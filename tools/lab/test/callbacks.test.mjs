@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { callbacks, plantedMessage } from '../page/callbacks.ts';
 import { gpuWork } from '../page/workerFrames.ts';
-import { frameThreads, imageWork, phaseWork, threadTimes } from '../node/frameThreads.mjs';
+import { deliveredPhases, frameThreads, imageWork, phaseWork, threadTimes } from '../node/frameThreads.mjs';
 
 test('GPU counters use the current picture and queries match only stamped measured frames', () => {
   const picture = (id, ...times) => ({
@@ -22,6 +22,19 @@ function phase(prefix, label, thread, from, to, us) {
   return [{ ...part, name: stem + 'start', ts: from, tts: 1000 },
     { ...part, name: stem + 'end', ts: to, tts: 1000 + us }];
 }
+
+test('delivery accounts for the same steps even when CPU order differs from play order', () => {
+  const marks = [0, 1, 2].flatMap(i => {
+    const start = 500000 * i;
+    return [...phase('lab-frame', i, 1, start, start + 9000, 4000),
+      ...phase('bulwark-render', i, 2, start + 5000, start + 80000, 1000 * (i + 1)),
+      ...phase('bulwark-present', i, 1, start + 91000, start + 93000, 100)];
+  });
+  const text = deliveredPhases(marks, ['turn', 'held', 'turn']);
+  assert.match(text, /turn CPU p50\/p95 ms, worker 1\.00\/3\.00, acceptance 0\.10\/0\.10, all threads 5\.10\/7\.10/);
+  assert.match(text, /held CPU .*all threads 6\.10\/6\.10/);
+  assert.throws(() => deliveredPhases(marks.slice(2), ['turn', 'held', 'turn']), /incomplete/);
+});
 
 test('CPU work ignores long scheduling gaps and checks the whole trace, including a short wall-time frame', () => {
   const marks = [];

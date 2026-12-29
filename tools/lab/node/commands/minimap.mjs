@@ -18,6 +18,7 @@ export default {
     + 'and at both ends of two climbs, its titles, its painting\'s longest slice (`--film` the climbs)',
   help: 'the minimap pictured close up in the village and each battleground; --ab beside main\'s',
   options: {
+    'gpu-worker': { kind: 'switch', help: 'draw WebGPU on the dedicated Bulwark worker' },
     only: { kind: 'text', usage: 'name', help: 'the stands whose name holds this alone' },
     canary: { kind: 'switch', help: 'the minimap\'s column put away at each stand, which each must catch' },
     shot: {

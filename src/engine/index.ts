@@ -127,7 +127,7 @@ export function prepareWindOnEngine(): void {
  *  `randoms` (four bytes each); none before the engine is made, or where the canvas can't be drawn on. */
 export function windFieldOn(canvas: HTMLCanvasElement, places: Float32Array, colors: Uint8Array,
   randoms: Uint8Array): import('./pkg/bulwark').WindField | null {
-  if (!engineMade || RUST.backend === 'webgl2') return null;
+  if (!engineMade || RUST.backend === 'webgl2' || delivery.active) return null;
   try {
     return engineMade.wind_field(canvas, places, colors, randoms);
   } catch (error) {
@@ -237,8 +237,23 @@ export async function bootRust(container: HTMLElement, hdr: boolean): Promise<{ 
       canvas = createEngineCanvas(container);
       made = canvas;
       let noAdapter = false;
+      let threadedEngine: typeof engine | undefined;
+      // A bitmap surface is SDR. Keep extended-range output and synchronous inspection on the page.
+      if (!hdr && new URLSearchParams(location.search).get('renderWorker') === '1') {
+        const front = new module.Front(made);
+        try {
+          const { threaded } = await import('./pkg/runtime/client');
+          threadedEngine = await threaded(made, front, wasm.memory, () => perfClock.now(), true);
+          noteDevice('the device: WebGPU worker');
+        } catch (error) {
+          front.free();
+          console.warn('WebGPU worker unavailable, using page renderer', error);
+          made.remove();
+          made = canvas = createEngineCanvas(container);
+        }
+      }
       try {
-        engine = await withAdapterFallback(
+        engine = threadedEngine ?? await withAdapterFallback(
           () => pipelinesAside(() => Engine.create(made, hdr)),
           {
             onFallback: (choice) => PIPELINES.notes.push([Math.round(performance.now()), `(adapter: high-performance returned null, used ${choice})`]),

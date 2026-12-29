@@ -50,16 +50,10 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md), the lab'
   after the small one behind it reached the server second (172 records named by ids it hadn't been handed, the
   room's canary). The server counts such records (`unknown`) and says the first one's ids on its stderr.
 - **The server** is `src/bin/serve.rs` in Bulwark (`Replayer` in its `tape.rs` keeps what earlier tapes handed over),
-  built from a worktree of Bulwark of its own (Bulwark's checkout is some session's branch) into a target folder of
-  its own, on Bulwark's branch `serve-on-trials` (the server's commits; 3279f15 draws unseen, reads the last frame
-  back and replays the overlay and particles `lab nodevillage` needs): `git -C G:/Git/bulwark worktree add
-  G:/Git/bulwark-serve serve-on-trials`, then `cd
-  G:/Git/bulwark-serve && CARGO_TARGET_DIR=target-serve cargo build --profile harness --bin serve` (`BULWARK`,
-  `BULWARK_TARGET` point elsewhere; the error with no server says both). **Build it from the engine the game
-  vendors** (`src/engine/pkg/BUILT_FROM`), with the server's commits picked onto it where that commit hasn't them
-  (`serve-on-trials`: 7a08133's engine, picked again as 239864d, and the server's commits on it): built from
-  Bulwark's main (5dc598e), whose engine is ahead of the game's, the chamber read 6.86% and 8.31% where Chrome
-  reads 6.99% and 8.43%. It draws into an Rgba8Unorm target and answers `BWKP`, a status, the size, the records,
+  built in its own worktree and target. Bulwark main includes unseen frames and last-frame reads since
+  `155bdb9`. Use the revision the game vendors (`src/engine/pkg/BUILT_FROM`) so scene and server agree.
+  Run `cargo build --profile harness --bin serve` with `CARGO_TARGET_DIR` set to the server's target.
+  `BULWARK` and `BULWARK_TARGET` select this worktree and target for the lab. It draws into an Rgba8Unorm target and answers `BWKP`, a status, the size, the records,
   the unknown, the CPU's and the GPU's ms, then the RGBA rows from the top (`canvasOfBytes` in
   `page/canvasLight.ts` reads them as the page's canvas is read).
 - **Dawn's null device has WebGPU's default limits** (16 sampled textures a stage; `allow_unsafe_apis` doesn't raise
@@ -82,6 +76,9 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md), the lab'
 
 ## The whole game in Node (`lab nodevillage`)
 
+- **Paints sent by a worker** use `paintedMessage` and `receivedData` in `webWorkers.mjs`. Node clones
+  native ImageData as a plain object holding only its bytes. Preserve each named paint's dimensions
+  and reconstruct it on receipt so canvas putImageData accepts it.
 - **The page waits on its reads; a promise can't serve them**: a measure reads the engine's canvas in the task that
   drew it (`webGpuPixels`: `drawImage`, then `getImageData`). So the server runs in a worker thread
   (`frameWorker.mjs`) and a read blocks on shared memory till every tape handed is drawn and the last read back.

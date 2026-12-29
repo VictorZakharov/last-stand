@@ -29,7 +29,7 @@ export class WorkerFrames {
   private replaced = 0;
 
   async ready(): Promise<void> {
-    if (!delivery.active) throw new Error(delivery.failed || 'The requested WebGL worker did not start');
+    if (!delivery.active) throw new Error(delivery.failed || 'The requested renderer worker did not start');
     await delivery.drain!();
     this.replaced = delivery.replaced;
     delivery.observe = image => {
@@ -93,7 +93,7 @@ export class WorkerFrames {
   }
 }
 
-/** Request delivery evidence only on a boot explicitly asking for the WebGL worker. */
+/** Request delivery evidence only on a boot explicitly asking for the renderer worker. */
 export function workerFrames(): WorkerFrames | undefined {
   return new URLSearchParams(location.search).get('renderWorker') === '1' ? new WorkerFrames() : undefined;
 }
