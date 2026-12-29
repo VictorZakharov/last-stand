@@ -1,11 +1,11 @@
 // tools/lab readme: the README's pictures and the home page's (docs/screenshots), each a moment of the game posed.
 // Here: the shots with the page's UI up (the village by its fountain, the hall of heroes, a fight in the Thornwood, a
-// party of four in the Crypt), and the order all are taken in; the places are readmePhotos.ts's, Bertram and
-// the chess readmeTables.ts's, the three bosses readmeFights.ts's. The lobby's shots come first, on the page as it
-// booted; a fight's sets its run up itself. The partners of a party are heroes built as a room builds them
-// (net/session.ts `makePlayer`) and stood where the shot wants them: one page, no room, so nothing here says anything
-// of the link. A picture is for showing, not a measure: each shot says what it posed, and throws where its moment
-// never came.
+// party of four in the Crypt), and the order all are taken in; the places are readmePhotos.ts's, Bertram and the chess
+// readmeTables.ts's, the three bosses readmeFights.ts's, Versus readmeVersus.ts's. The lobby's shots come first, on
+// the page as it booted; a fight's sets its run up itself. The partners of a party are heroes built as a room builds
+// them (net/session.ts `makePlayer`) and stood where the shot wants them: one page, no room, so nothing here says
+// anything of the link. A picture is for showing, not a measure: each shot says what it posed, and throws where its
+// moment never came.
 import { Vec3 } from './sceneApi.ts';
 import { G } from '../../../src/state';
 import * as renderer from '../../../src/core/renderer';
@@ -27,13 +27,14 @@ import { lookAlong, standIn } from './light';
 import * as fights from './readmeFights';
 import { armoury, castle, dusk, gallery, home, keep, kitchen } from './readmePhotos';
 import * as tables from './readmeTables';
+import { versus } from './readmeVersus';
 import { closeHeroes, openHeroes } from './uiHeroes';
 
 /** The shots, in the order they're taken: the lobby's first, then the fights', and the chess (its table is never
  *  left). */
 export const SHOTS = [
   'village', 'hall', 'dusk', 'castle', 'keep', 'kitchen', 'armoury', 'gallery', 'home', 'bertram',
-  'forest', 'party', 'stag', 'twins', 'deep', 'chess',
+  'forest', 'party', 'stag', 'twins', 'versus', 'deep', 'chess',
 ] as const;
 export type ShotName = (typeof SHOTS)[number];
 
@@ -279,7 +280,7 @@ async function party(lab: Lab): Promise<Pictured> {
 const places = { dusk, castle, keep, kitchen, armoury, gallery, home };
 
 const TAKE: Record<ShotName, (lab: Lab) => Promise<Pictured>> = {
-  village, hall, ...places, ...tables, forest, party, ...fights,
+  village, hall, ...places, ...tables, forest, party, versus, ...fights,
 };
 
 /** `lab readme`: each shot asked for, pictured in turn. */

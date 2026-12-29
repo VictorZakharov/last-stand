@@ -6,7 +6,7 @@ You've just cleared wave 9 and there are two legendaries in your bag. You don't 
 
 Go home now and they're yours. Stay and win, and the loot gets better. Stay and die, and the bag is gone.
 
-Last Stand is a 3D action RPG built around that decision. You make it after every wave, alone or with up to three friends. It's free, runs in a browser tab on a computer, tablet or phone, and doesn't ask for an account.
+Last Stand is a 3D action RPG built around that decision. You make it after every wave, alone, with up to three friends, or against friends who play the monsters. It's free, runs in a browser tab on a computer, tablet or phone, and doesn't ask for an account.
 
 **[▶ Play in your browser](https://last-stand.cc/play)**
 
@@ -24,7 +24,7 @@ Most of what you'll see is [made by code](#how-its-made) while the game runs, an
     <td align="center"><img src="docs/screenshots/home.jpg" alt="A timbered room with a map table, a brass orrery, a piano, a fountain and an owl in a cage"><br><sub>Your house</sub></td>
   </tr>
   <tr valign="top">
-    <td align="center"><img src="docs/screenshots/deep.jpg" alt="A cavern lit blue, with giant hooded statues, and a huge stone guardian aiming a beam of light at a Mage across an altar"><br><sub>Under the village</sub></td>
+    <td align="center"><img src="docs/screenshots/versus.jpg" alt="The player as a giant walking tree, seen from behind, about to slam the ground in front of four heroes. A banner reads: Versus, you play the foes."><br><sub>Versus, up to 64 players</sub></td>
     <td align="center"><img src="docs/screenshots/castle.jpg" alt="A stone castle beside a lake, seen from above its walls, with guards on the towers and people in the yard"><br><sub>The castle (beta)</sub></td>
     <td align="center"><img src="docs/screenshots/keep.jpg" alt="A great hall with long tables, blue banners and a throne at the top of a stair. A dog is asleep on the floor."><br><sub>Its great hall (beta)</sub></td>
   </tr>
@@ -94,9 +94,11 @@ There's a castle too, still being built. You can already walk its walls, its yar
 
 ## With friends
 
-Open a room at the campfire and send the link. Up to eight of you share the village, and up to four go into a fight together. The more of you there are, the more enemies turn up.
+Open a room at the campfire and send the link. A room holds up to 64 players, though the game calls anything over eight experimental. Up to four heroes go into a fight together, and the more of them there are, the more enemies turn up.
 
-You don't have to be on the same side. In a **Versus** room some of you play the monsters, bosses included. If nobody wants to be a hero, the game can play them. For something quicker, there are **duels** at the weapons rack by the training yard.
+You don't have to be on the same side. In a **Versus** room, up to four players are the heroes and everyone else plays the monsters, bosses included. Fill the room and it's 4 against 60, so expect some competition for the boss. If nobody wants to be a hero, the game can play them.
+
+For something quicker, there are **duels** at the weapons rack by the training yard.
 
 When a friend goes down, you have 25 seconds to reach them and hold **E**. Winning the wave saves them too. Otherwise they lose their bag. Friendly fire is on, at half strength, unless whoever opened the room turned it off.
 
