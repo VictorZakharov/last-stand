@@ -222,10 +222,9 @@ function run({ donkey, cart, pile, crates, lowest, odo: figure }: Crew, at: Forg
   const counter = (): void => {
     const own = G.arena.rooms.merchant?.odo?.();
     if (own) own.root.visible = !odo.out;
-    if (odo.out !== away) {
-      away = odo.out;
-      if (!away) own?.openShop();
-    }
+    // (his day begun anew by each game was another on every screen)
+    if (away && !odo.out && own?.life.arrivals) own.life.backAtDesk();
+    away = odo.out;
     // (what he has a breath for as he works, and what of it is so: audio/odo.ts)
     const { shop } = pickup, talks = pickup.heard('odo is by') && !odo.alone;
     errand.speaks = odo.out && !odo.shut && !talks;
