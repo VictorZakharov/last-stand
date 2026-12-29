@@ -6,11 +6,12 @@
 // built whole on the same machine in the same run (a lent PC builds one 2.5 times slower than the owner's). `canary`
 // builds a hero whole in one of the frames, as it was.
 import { Vec3 } from './sceneApi.ts';
-import type { Lab } from './lab';
+import { detailOnPage, type Lab } from './lab';
 import { threadMark } from './callbacks';
 import { browserFrame } from './gpuTurns';
 import { G } from '../../../src/state';
 import { Player } from '../../../src/entities/player';
+import { DETAIL_ASKED, detailWork } from '../../../src/entities/models/shadowDetail';
 import * as hall from '../../../src/game/hall';
 import { behindFrame, priorityWork } from '../../../src/game/behind';
 import { perfClock } from '../../../src/core/perfClock';
@@ -90,8 +91,12 @@ export async function heroesStandInPieces(lab: Lab, canary: boolean): Promise<Li
   const { __labDaisCpu } = window as unknown as { __labDaisCpu(count: number): Promise<number[]> };
   await __labDaisCpu(0);
   const clock = perfClock.now;
+  // A fixed-clock lab normally simplifies every piece locally. A timed village frame
+  // must use the same worker as play, including the time to prepare and send its inputs.
+  const onPage = !detailWork.inWorker, made = DETAIL_ASKED.made;
+  detailOnPage(false);
   perfClock.now = realNow;
-  let times: number[];
+  let times: number[], simplified: number;
   let piece = '', pieceMs = 0;
   priorityWork.read = (key, index, ms) => {
     if (ms > pieceMs) {
@@ -125,10 +130,13 @@ export async function heroesStandInPieces(lab: Lab, canary: boolean): Promise<Li
       buildOneWhole();
       threadMark(String(i), 'end');
     }
+    if (!detailWork.inWorker) throw new Error('lab: the village lost its detail worker');
+    simplified = DETAIL_ASKED.made - made;
     times = await __labDaisCpu(frames + 2);
   } finally {
     priorityWork.read = null;
     perfClock.now = clock;
+    detailOnPage(onPage);
   }
   const stood = hall.heroesStanding().length;
   const extra = canary ? 1 : 0;
@@ -146,7 +154,7 @@ export async function heroesStandInPieces(lab: Lab, canary: boolean): Promise<Li
   const held = longest > whole * MOST_OF_WHOLE;
   // (a line of its own, the times differing from run to run: an S25 held a frame of 520 ms here, trace AT6X-8WER)
   const timed = `peak CPU ${longest.toFixed(1)} ms, peak elapsed ${elapsed.toFixed(1)} ms, `
-    + `${stood} stood after ${frames} frames, a hero whole `
+    + `${stood} stood after ${frames} frames, ${simplified} levels made in the worker, a hero whole `
     + `${whole.toFixed(0)} ms (${slowest || 'no piece'}; ${slowestParts})`;
   if (canary) return { lines: [line, timed], problems: [], caught: held, moments: [] };
   const problems: string[] = [];

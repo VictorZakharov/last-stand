@@ -332,6 +332,7 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   [`docs/agents/versus.md`](../../../docs/agents/versus.md)'s Checking it.
 - `village*.ts`: the village's checks' notes, a bullet a module, are [`VILLAGE.md`](VILLAGE.md), moved out
   of this file as it neared 60k characters: read it before changing one of those checks.
+- `villageHeroesStand.ts` times the live detail worker, including dispatch.
 - `wearSwaps.ts`, `wearSwapSteps.ts`: `lab wearswaps` (its steps in `wearSwapSteps.ts`, each laid out, made and judged by `wearSwaps.ts`) lays the warrior's inventory out cell by cell (`Profile.cells` set and saved: rings, which no drag fits, round the piece dragged, one cell left empty where a step asks) and drags between the equipment slots and that cell, reading what he wears and the grid after, and what took the drop lit while held (a refused drop dark). The two-hander over a one-hander and a shield, and back, passed on main through the slots: what main lacked was worn gear dragged onto a stored piece, a worn one-hander to the other hand, and a refused slot dark. Steps away from the chest show the inventory alone (`showPanels(lab, 'inventory')`), the stash shut. What's said over the hero is read off the floating texts (`floatersSaying`, through a namespace import: main hasn't got it).
 - `wind.ts`, `windCompare.ts`: `lab wind` holds the name up through the loading screen's exit (`crestHeldUp`): its 2 s
   ran out under the exit's 3.3, and the check read the name's own sand as the particles and an empty village as the
