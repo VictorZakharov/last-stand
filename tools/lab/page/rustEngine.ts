@@ -3,6 +3,7 @@
 // calls, objects and triangles, what it couldn't draw by its kind, and its boot.
 import { detailOnPage, type Fixture, type Lab, type Report } from './lab';
 import { exitPlace } from '../../../src/data/village';
+import { readyBiome } from '../../../src/game/biomeReady';
 import { BIOMES, type BiomeId } from '../../../src/data/biomes';
 import { faceCamera, type ViewMode } from '../../../src/core/renderer';
 import { outlinedLook } from '../../../src/ui/overlay/outline';
@@ -15,6 +16,7 @@ import { inAndOut } from './changeOfPlace';
 import { canvasSaid, plainCanvasSaid } from './rustCanvas';
 import { settleBeforeTiming } from './perfSettled';
 import { partsSaid } from './rustParts';
+import { instanceParity } from './rustStill';
 import { MotionCounts } from './rustMotion';
 import { RustSamples, timingRange } from './rustSamples';
 import { blendedSaid } from './rustBlended';
@@ -47,6 +49,7 @@ export interface RustCommand {
   approach?: boolean;
   fight?: boolean;
   fixed?: boolean;
+  instances?: 'expanded' | 'resident' | 'direct';
   /** foes stood before the hero (not in the village) */
   foes: number;
   village: boolean;
@@ -170,6 +173,20 @@ async function standInRoom(lab: Lab, command: RustCommand, problems: string[]): 
 
 async function stand(lab: Lab, command: RustCommand, problems: string[]): Promise<string> {
   for (const [path, values] of Object.entries(command.tune)) window.__tune?.(path, values);
+  // A cold route can reach the forest before the background build. Give the
+  // normal portal preparation both game and browser frames, outside timing.
+  if (command.motion && !command.village && !G.arena.biomeBuilt(command.biome)) {
+    let done = false;
+    const ready = readyBiome(command.biome);
+    ready.then(() => { done = true; }, () => { done = true; });
+    const start = window.__labClock.realNow();
+    while (!done) {
+      if (window.__labClock.realNow() - start > 90_000) throw new Error(`lab rust: waiting for ${command.biome}`);
+      await lab.step(1);
+      await window.__labClock.realFrame();
+    }
+    await ready;
+  }
   // (with a room, where he stands and how he's turned are the room's)
   if (command.approach) {
     const gate = exitPlace('crypt');
@@ -271,7 +288,10 @@ export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report
   const thinned = command.room ? await settleBeforeTiming(lab, command.detailWorker) : undefined;
   problems.push(...thinned?.problems ?? []);
   try {
-    if (command.motion) bridge.handle.set_moving_reuse(!command.fixed);
+    if (command.motion) {
+      bridge.handle.set_moving_reuse(!command.fixed);
+      bridge.handle.set_instance_mode(command.instances === 'expanded' ? 2 : command.instances === 'direct' ? 1 : 0);
+    }
     // (what's first met here is handed over before the frames timed)
     await lab.step(hold ? CAST_LEAD : 10, hold);
     await pipelinesCompiled(lab);
@@ -297,7 +317,10 @@ export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report
     await samples.finish(bridge.levels, () => window.__labClock.realFrame());
   } finally {
     motion?.restore();
-    if (command.motion) bridge.handle.set_moving_reuse(true);
+    if (command.motion) {
+      bridge.handle.set_moving_reuse(true);
+      bridge.handle.set_instance_mode(0);
+    }
     perfClock.now = pageClock;
     lab.drawing = drawing;
     console.error = consoleError;
@@ -387,6 +410,11 @@ export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report
   if (command.cast
     && skipped.length) problems.push(`${command.cast} cast: not drawn by the engine: ${skipped.join(', ')}`);
   for (const line of new Set(said)) problems.push(`said while drawing: ${line.slice(0, 1500)}`);
+  if (command.instances && command.instances !== 'expanded') {
+    const check = await instanceParity(lab, command.instances === 'direct');
+    lines.push(check.line);
+    problems.push(...check.problems);
+  }
   return { text: lines.join('\n'), problems, moments: [pictured] };
 }
 

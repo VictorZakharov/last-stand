@@ -63,6 +63,10 @@ in its alphabetical place, never at the end.
   checks displacement, actual yaw and zoom and nonempty solid passes. Draw counts are cumulative per phase,
   uploads are bytes per frame. Visits count owners, including dynamic and pending-paint resources.
   `lab rust --routes` pairs both paths in the village, Crypt and 36/100-foe forest on one page.
+  Add `--resident` to compare persistent ranges with and without GPU-resident sets, or
+  `--resident --direct` to exercise the fallback when indirect first-instance is unavailable.
+  Sum object, visibility and argument bytes. Bone traffic is separate. At the end of each pair,
+  `instanceParity` redraws the very same state with TAA off, outside the timing window.
   Add `--reverse` to swap which path runs first. By default the foes are held dazed, as in `rust --foes`.
   `--routes --action` measures distance gained toward the Crypt portal and two live fights (90 frames by
   default). Foes start at full life and wake as timing starts. A fight needs moving enemies, a fired attack and

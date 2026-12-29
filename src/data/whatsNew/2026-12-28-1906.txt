@@ -1,0 +1,1 @@
+WebGPU sends less scenery data during fights in the Thornwood.

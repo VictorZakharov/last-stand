@@ -36,6 +36,8 @@ export default {
     at: { ...SETUP_OPTIONS.at, help: `${SETUP_OPTIONS.at.help}; with --room, where in the room` },
     floor: { kind: 'number', usage: 'm', help: 'with --room and --at, how high the floor he stands on is (m)' },
     action: { kind: 'switch', help: 'with --routes, walk toward the Crypt gate and fight live crowds instead' },
+    resident: { kind: 'switch', help: 'with --routes, compare expanded and resident rows and check pixels' },
+    direct: { kind: 'switch', help: 'with --resident, draw the resident side without indirect commands' },
     reverse: { kind: 'switch', help: 'with --routes, draw the persistent path first to check for warm-up bias' },
     routes: { kind: 'switch', help: 'pair --motion on both paths in the village, Crypt and 36/100-foe forest' },
     motion: { kind: 'switch', help: 'walk, turn, then zoom. Report WebGPU command reuse and uploads by phase' },
@@ -103,6 +105,8 @@ export default {
   check(options) {
     if (options.frames !== undefined && !(options.frames >= 1)) throw labError('rust --frames: 1 or more');
     if (options.action && !options.routes) throw labError('rust --action needs --routes');
+    if (options.resident && !options.routes) throw labError('rust --resident needs --routes');
+    if (options.direct && !options.resident) throw labError('rust --direct needs --resident');
     if (options.reverse && !options.routes) throw labError('rust --reverse needs --routes');
     if (options.fixed && !options.motion) throw labError('rust --fixed needs --motion');
     if (options.routes && (options.fixed || options.village || options.biome || options.foes || options.zoom
@@ -160,10 +164,12 @@ export default {
       for (const foes of [36, 100]) scenes.push([(options.action ? 'fight ' : 'forest ') + foes,
         { biome: 'forest', foes, fight: Boolean(options.action) }]);
       for (const [name, scene] of scenes) {
-        for (const fixed of options.reverse ? [false, true] : [true, false]) {
-          const tag = name + (fixed ? ' fixed' : ' persistent');
+        const paths = options.resident ? ['expanded', options.direct ? 'direct' : 'resident'] : ['fixed', 'persistent'];
+        for (const path of options.reverse ? paths.reverse() : paths) {
+          const tag = name + ' ' + path;
           console.error('rust: ' + tag);
-          const r = await side.command('rustHere', { ...command, ...scene, motion: true, fixed });
+          const r = await side.command('rustHere', { ...command, ...scene, motion: true,
+            fixed: path === 'fixed', instances: options.resident ? path : undefined });
           reports.push({ ...r, text: tag + '\n' + r.text,
             problems: r.problems.map(p => tag + ' ' + p),
             moments: r.moments.map(m => ({ ...m, label: tag + ' ' + m.label })) });

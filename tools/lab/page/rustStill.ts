@@ -14,7 +14,8 @@ import type { Bridge } from '../../../src/engine/bridge';
 import { G } from '../../../src/state';
 import { standAt } from './draws';
 import { drawnWhole } from './gpuTurns';
-import { drawFrame } from './light';
+import { drawFrame, drawNow } from './light';
+import { drawnCanvas, webGpuPixels } from './pixels';
 import { doorwayReport } from '../../../src/world/doorways';
 import { inHallLookingOut } from './villageHallCull';
 
@@ -116,6 +117,40 @@ function stillMeshes(scene: Node): Mesh[] {
  * must give it back to the pixel.
  */
 export const stillSameFrame = (lab: Lab): Promise<Checked> => heldStill(() => stillPictured(lab));
+
+/** Re-draw the same simulation state at the end of a route. Keep these reads outside
+ * the timing window. Three or more draws give the command cache a chance to replay. */
+export function instanceParity(lab: Lab, direct: boolean): Promise<Checked> {
+  return heldStill(async () => {
+    const engine = RUST.bridge!.handle;
+    const { temporalAA } = RUST.tune;
+    // Capture the renderer's own canvas in the same task as the draw. A browser
+    // screenshot can still show the preceding composited frame during a busy route.
+    const picture = (mode: number) => {
+      engine.set_instance_mode(mode);
+      for (let i = 0; i < SETTLE_FRAMES; i++) drawNow(lab);
+      const { width, height } = drawnCanvas();
+      return webGpuPixels({ left: 0, top: 0, width, height }).data;
+    };
+    RUST.tune.temporalAA = 0;
+    try {
+      const expanded = picture(2);
+      const repeated = picture(2);
+      const resident = picture(direct ? 1 : 0);
+      if (!expanded.length || expanded.length !== resident.length) return failed('instance comparison frame missing');
+      const floor = apartShare(expanded, repeated);
+      if (floor > STILL_SHARE) return failed(`expanded frame moved by ${percent(floor)} while held still`);
+      const difference = apartShare(repeated, resident);
+      const [, , , , , rows, visible] = engine.command_counts();
+      const line = `expanded and resident draws ${percent(difference)} apart (${visible} references, ${rows} rows, `
+        + `${percent(floor)} between repeats)`;
+      return difference > STILL_SHARE ? failed(line) : passed(line);
+    } finally {
+      RUST.tune.temporalAA = temporalAA;
+      engine.set_instance_mode(0);
+    }
+  });
+}
 
 /** The frame held still pictured twice, without its still meshes, and with them again. */
 async function stillPictured(lab: Lab): Promise<Checked> {
