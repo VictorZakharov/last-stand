@@ -317,6 +317,12 @@ async function farAndBack(lab: Lab, problems: string[]): Promise<string> {
 /** the dates hidden as the frame before was read */
 let hiddenBefore = new Set<Element>();
 
+/** The dates hidden now, before a glide's first frame is read. (Kept from the glide read before, with the list moved
+ *  unread in between, a date hidden then and shown since was taken for one drawn a frame too long.) */
+function readHiddenAfresh(): void {
+  hiddenBefore = new Set(document.querySelectorAll('#pause .wn-date.none'));
+}
+
 /** What the pager draws wrong in a frame, or '': more dates than it showed at rest, a date past the list's sides, or
  *  one hidden a frame ago and drawn still (as the pager moves on to other dates, those it hides are drawn one frame
  *  more, in their places). */
@@ -353,6 +359,7 @@ async function wheelFlicked(lab: Lab, list: Element, problems: string[], where: 
   const at = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
   const most = pagerNow().labels.filter((label) => label.shown).length;
   const strays: string[] = [];
+  readHiddenAfresh();
   for (const [turn, way] of FLICKS.entries()) {
     await lab.wheel(at, way * WHEEL_NOTCH);
     for (let frame = 1; frame <= FLICK_FRAMES; frame++) {
@@ -398,6 +405,7 @@ function straysSaid(glide: string, strays: string[], problems: string[]): void {
  *  `pictured`, pictured half way and at rest: what each frame drew wrong. */
 async function glideRead(lab: Lab, most: number, pictured = false): Promise<string[]> {
   const strays: string[] = [];
+  readHiddenAfresh();
   for (let frame = 1; frame <= SETTLE_FRAMES; frame++) {
     await lab.step(1);
     const stray = strayDates(most);

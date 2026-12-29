@@ -10,6 +10,7 @@ import { asked } from './uiKit';
 import { boxOf } from './lab';
 import { plantLayout } from './kitPlant';
 import * as columnsKept from '../../../src/ui/whatsNewColumns';
+import { WIDE } from '../../../src/ui/whatsNewSheet';
 
 export const FITS_CANARY = {
   name: 'the list a hair too short',
@@ -51,6 +52,9 @@ export async function columnsFit(lab: Lab, undated: () => number): Promise<Found
   const list = document.querySelector<HTMLElement>('#pause .pb-news .wn-list');
   const cells = [...(list?.querySelectorAll(':scope > .wn-cell') ?? [])];
   if (!list || cells.length === 0) return { lines: [], problems: ["pause, news: What's new has no lines"] };
+  // (one column down a narrow window, scrolled as a page: none breaks at the list's foot. Fitted there all the same,
+  // its lines ran thousands of px past the foot, the height came out negative and the list was read 0 px tall, 628x545)
+  if (!WIDE()) return { lines: ['  news tab: one column, scrolled down: none broken at its foot'], problems: [] };
   const fits = 'FITS' in columnsKept ? columnsKept.FITS : { short: 0, gap: 0 };
   const short = fits.short;
   if (asked.canary) fits.short = AS_BEFORE;

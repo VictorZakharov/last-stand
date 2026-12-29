@@ -50,11 +50,6 @@ body.gear-between .menu-crest { display: none; }
 /* the training grounds' options, two by two to take less room */
 .tg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; }
 .tg-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
-// (the pause menu's row of links, `.pb-links`: three equal columns, each link centred in its own)
-.menu-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); justify-items: center; gap: 6px 6px; }
-// (on touch a finger's height, in real css px; a short screen's, `_responsive.scss`)
-.menu-links .link { padding-block: 0; line-height: 1.1; }
-body.touch .menu-links .link { min-height: calc(28px / var(--ui, 1)); }
 
 .menu-right { position: relative; width: 290px; padding: 12px 14px 14px; display: grid; grid-template-rows: auto minmax(0, 1fr); background: linear-gradient(270deg, rgba(8,7,9,.94), rgba(8,7,9,.84)); }
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid rgba($frame, .45); margin-bottom: 10px; }
@@ -198,9 +193,6 @@ body.touch .menu-links .link { min-height: calc(28px / var(--ui, 1)); }
 #duel-ask.hidden { display: none; }
 #duel-ask .btn { padding: 5px 12px; font-size: 13px; }
 body.touch #duel-ask .btn { min-height: calc(40px / var(--ui, 1)); }
-
-/* the pause menu's links (Install): in the lobby alone */
-.pb-links { margin: 4px 0 2px; }
 
 /* ---------- lobby stowed (no panel open): the panels fade out, the village walkable; the village's card
    stays. The fade and the slide are the kit's, on the panels it draws (`ui/lobbySheet.ts`); the page's panels

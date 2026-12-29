@@ -40,6 +40,11 @@ feeling, and we definitely want that". So nothing waits: what a new size costs i
   and the kit leaves a shut panel's children unfollowed till
   it stands (`followKidsOf` in `kit/sheet.ts`): the inventory and the stash, unseen, sent 90 changes a frame of the
   village's drag.
+- **What waited is followed whole** (`wholeAgain` in `followKidsOf`, `kit/sheet.ts`): the frame after the size
+  stands follows only what isn't settled, so a closed menu's rows kept the size before's spacing. A part hidden
+  as a whole pass goes by is followed whole when it shows (`followOwn`): its switch wakes it alone. The pause
+  menu opened scrolled at 820x1180 after 1280x720 (`lab ui --states pausePerformance,pauseSettings --resize
+  1280x720@1,820x1180@2`: a state on two sizes in turn is the check, one size alone never meets it).
 - **No read of a style in the frame**: the accent is read again only as the body's classes change (`accent` in
   `diagFrame.ts`), the root's style holding the scales alone (its read restyled the page in the middle of the frame,
   30 ms of a village's frame on the 3060); the bag's room is read after layout by a `ResizeObserver` (`fitBagBar` in

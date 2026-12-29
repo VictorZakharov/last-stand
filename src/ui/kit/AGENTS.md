@@ -203,7 +203,7 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   or three frames first. **Only what isn't settled is followed** (`followSome`): a node is settled once a follow
   of it read nothing laid out and its children are settled; a mutation follows the node round its target whole (its
   parent's, for a rule reading siblings) and its rounds on their own (`SheetTree.changed`), the whole tree only where
-  none is found. **A rule reads a width by `Panel.width`** (`widthOf`, `widthReads.ts`), which makes its node lively
+  none is found. **A rule reads a width by `Panel.width`** (a height by `Panel.height`; `widthReads.ts`), which makes its node lively
   only as the width moves, and a width that moves after it's read (including a panel first laid out, from none to
   its width) follows its readers again: read by `rect` (counted every time), the guide's hero page's legends and cells
   stayed lively for good, and each frame of its making followed again all it had made, 52 follows to 433 (`lab ui

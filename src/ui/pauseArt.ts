@@ -390,11 +390,11 @@ export function bevel(element: Element, w: number, h: number): Painted {
   };
 }
 
-/** Time spent in a frame part. The label and the unclamped figure remain live text. */
-export function costMeter(share: number): Mark {
+/** Time spent in a frame part, `top` px down its row. The label and the unclamped figure remain live text. */
+export function costMeter(share: number, top: number): Mark {
   const fill = Math.max(0, Math.min(100, Math.round(share)));
   return {
-    inset: [12, 102, 'auto', 'auto'],
+    inset: [top, 102, 'auto', 'auto'],
     bar: { width: 110, height: 10, fill: 'transparent' },
     picture: { key: 'frame-share-' + fill, size: [110, 10], shared: true, paint(c) {
       c.save();

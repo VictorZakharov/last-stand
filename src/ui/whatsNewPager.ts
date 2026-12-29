@@ -20,7 +20,7 @@ import { scrollRoom, scrollTo } from './kit/scroll';
 import { holdLayout, uiHolding } from '../engine/ui';
 import { uiScales } from './scale';
 import { pauseLayoutPending } from './pauseSheet';
-import { columnsNow, headColumns, type DayLaid } from './whatsNewColumns';
+import { columnsNow, columnsWait, headColumns, type DayLaid } from './whatsNewColumns';
 import { DATES_GAP, PAGER_GAP, WIDE } from './whatsNewSheet';
 
 /** a column's lengths below this (px of the reference layout) are a list not laid out yet */
@@ -213,8 +213,9 @@ function settle(view: View): void {
   scrollTo(view.list, Math.min(to * view.column, view.room), true);
 }
 
-/** how many frames the pager follows the shut menu's list after it was last laid out: enough for the columns it marks
- *  to be laid out in turn and read again */
+/** how many frames the pager follows the shut menu's list after it was last laid out and its words painted: enough for
+ *  the columns it marks to be laid out in turn and read again. (Counted from the layout alone, the words of an upright
+ *  tablet's taller list were painted after the last of them, and its columns were marked as the menu opened.) */
 const SHUT_FRAMES = 8;
 let shutFrames = 0;
 
@@ -222,7 +223,7 @@ let shutFrames = 0;
  *  (followed on every frame of a fight, it was 0.1 to 0.17 ms of each). */
 function follow(): void {
   const open = idOpen('pause');
-  shutFrames = open || pauseLayoutPending() ? 0 : shutFrames + 1;
+  shutFrames = open || pauseLayoutPending() || columnsWait() ? 0 : shutFrames + 1;
   if (shutFrames > SHUT_FRAMES) return;
   // A partial pass over a hidden list can have both old and new row heights. Marking
   // columns from those starts another pass before the previous one has even finished.

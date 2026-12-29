@@ -23,6 +23,14 @@ const ROW_KEYS = 11.5;
 const PAUSE_UNIT = 54;
 const BOARD_HEIGHT = 54;
 const TOP_KEY_H = 34;
+/** The pause menu's mouse, and the least its keys and its mouse are drawn at where the window is too short for both
+ *  whole: a key's words keep their size and still stand clear of its icon, a callout's two lines of the next one's. */
+const PAUSE_MOUSE_H = 135;
+const PAUSE_UNIT_LEAST = 44;
+const PAUSE_MOUSE_LEAST = 112;
+/** the gap between the pause menu's headings and diagrams, and its page's padding over and under them */
+const PAUSE_GAP = 4;
+const PAUSE_PAGE_PADS = 4;
 
 /** The diagrams' zoom: 0.6 in the pause menu on a short screen (`.pause-box .controls-help.diagrams { zoom: .6 }`). */
 const zoomOf = (element: Element): number => (SHORT() && element.closest('.pause-box') ? 0.6 : 1);
@@ -35,9 +43,42 @@ function columnOf(element: Element): number {
   return (width ? width / uiScales.ui - 24 : innerWidth / uiScales.ui) / zoomOf(element);
 }
 
-/** One key's width (CSS's `--u`): as wide as its column lets 11.5 keys and their gaps and the room after them be. */
-const keyUnit = (element: Element): number =>
+/** One key's width as its column alone would have it: 11.5 keys, their gaps and the room after them. */
+const columnUnit = (element: Element): number =>
   Math.min(element.closest('#pause') ? PAUSE_UNIT : KEY_MOST, (columnOf(element) - AFTER_ROWS) / ROW_KEYS);
+
+/** `panel`'s height as laid out (px of the lobby's scale), or none yet. */
+const heightOf = (element: Element | null): number =>
+  ((element && drawnFor(element)?.height()) ?? 0) / uiScales.ui;
+
+/** How far the pause menu's keyboard and mouse are drawn in to fit the height their page was given: 0 at their full
+ *  size, 1 at their least. The cell takes what the title, the tabs and the foot leave of the menu, so it holds less on
+ *  a window wider than 16:9, and less again under a party's note: at a size of their own the mouse was cut by the
+ *  menu's foot on a laptop's 1536x730. (A short screen has a zoom of its own.) */
+function drawnIn(element: Element): number {
+  const cell = SHORT() ? null : element.closest('#pause .pb-pages');
+  const help = cell && element.closest('.controls-help');
+  const room = heightOf(cell);
+  if (!help || !room) return 0;
+  const rows = help.querySelectorAll('.kb-row').length - 1;
+  const headings = [...help.querySelectorAll('.pb-diagram')];
+  const unit = columnUnit(element);
+  const keyboard = TOP_KEY_H + rows * (unit + KEY_GAP);
+  const full = PAUSE_PAGE_PADS + headings.reduce((sum, heading) => sum + heightOf(heading), 0)
+    + (help.childElementCount - 1) * PAUSE_GAP + keyboard + PAUSE_MOUSE_H;
+  const give = rows * Math.max(0, unit - PAUSE_UNIT_LEAST) + PAUSE_MOUSE_H - PAUSE_MOUSE_LEAST;
+  return Math.max(0, Math.min(1, (full - room) / give));
+}
+
+/** One key's width (CSS's `--u`): its column's, and in the pause menu no more than its page's height has room for. */
+function keyUnit(element: Element): number {
+  const unit = columnUnit(element);
+  return unit - drawnIn(element) * Math.max(0, unit - PAUSE_UNIT_LEAST);
+}
+
+/** The pause menu's mouse's height, drawn in as its keys are. */
+const pauseMouse = (element: Element): number =>
+  PAUSE_MOUSE_H - drawnIn(element) * (PAUSE_MOUSE_H - PAUSE_MOUSE_LEAST);
 
 /** The keyboard's widest row (px of one key's unit): its keys' spans and the gaps between them. */
 function widestRow(keyboard: Element): number {
@@ -149,7 +190,7 @@ export const CONTROLS_HELP: Sheet = [
   { at: '.controls-help.diagrams', box: (element) => ({ direction: 'column', wrap: false, alignItems: 'center',
     gap: 14 * zoomOf(element), width: 'auto' }) },
   // (`.pause-box .controls-help`'s `gap: 4px 14px`, later in the SCSS, wins over the diagrams' 14 px in the menu)
-  { at: '.pause-box .controls-help.diagrams', box: { gap: 4 } },
+  { at: '.pause-box .controls-help.diagrams', box: { gap: PAUSE_GAP } },
   { at: '.pause-box .controls-help.diagrams', when: SHORT, box: { gap: 8 * 0.6 } },
   { at: '.kb', flex: true, box: (element) => ({ direction: 'column', gap: KEY_GAP * zoomOf(element), alignSelf: 'center',
     width: (keyUnit(element) * ROW_KEYS + AFTER_ROWS) * zoomOf(element), maxWidth: '100%', shrink: 0 }) },
@@ -201,7 +242,7 @@ export const CONTROLS_HELP: Sheet = [
   // pause menu's cell of pages was sized, and the cell held to the keyboard alone cut it off)
   { at: '.ms', flex: true, box: (element) => {
     const w = Math.min((element.closest('#pause') ? 710 : 460) * zoomOf(element), columnOf(element));
-    const height = element.closest('#pause') ? 135 * zoomOf(element) : (w * 170) / 460;
+    const height = element.closest('#pause') ? pauseMouse(element) * zoomOf(element) : (w * 170) / 460;
     return { position: 'relative', width: w, height, shrink: 0 };
   } },
   { at: '.ms svg', box: { position: 'absolute', inset: 0 }, picture: (element) => {

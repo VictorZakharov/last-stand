@@ -43,6 +43,11 @@ let days: DayLaid[] = [];
 let columnCount = 0;
 /** counts each working out, so the pager knows its dates changed */
 let revision = 0;
+/** whether the columns wait for the list's words to be painted, as last asked (`headColumns`) */
+let wordsWait = false;
+
+/** Whether the columns still wait for the list's words: the shut menu's list is followed on till they're worked out. */
+export const columnsWait = (): boolean => wordsWait;
 
 /** The days and the count of columns as last worked out, and the count of workings out. */
 export const columnsNow = (): { days: readonly DayLaid[]; columns: number; revision: number } =>
@@ -134,6 +139,7 @@ function partsOf(list: Element): ListParts {
 /** Each column's first line given its day's heading, where the list's columns stand side by side (`across`): read
  *  while the list is laid out, its tab shown or not; its marks kept while it isn't (the menu shut). */
 export function headColumns(across: boolean): void {
+  wordsWait = false;
   const list = cachedQuery('#pause .pb-news .wn-list');
   if (!list || !drawsItself(list)) return;
   const panel = drawnFor(list);
@@ -149,7 +155,10 @@ export function headColumns(across: boolean): void {
   // breaks kept rewriting the dates and invalidating the layout during play.
   if (across && list.lastElementChild && !drawsItself(list.lastElementChild)) return;
   const box = panel.rect();
-  if (!box || panel.waitsPaint) return;
+  if (!box) return;
+  const waits = panel.waitsPaint;
+  wordsWait = across && waits;
+  if (waits) return;
   if (!across) {
     unmark(list);
     return;

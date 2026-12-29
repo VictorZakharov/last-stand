@@ -27,7 +27,7 @@ import {
   beginFrame, beginPaints, countLayoutRead, countRemoved, countSent, kitFrame, mayPaint, mayQuietPaint, mayRestale,
   paintMissed, paintWhole,
 } from './kitCounts';
-import { forgetWidth, readWidth } from './widthReads';
+import { forgetSizes, readSize } from './widthReads';
 export { frameTicks, kitFrame, kitSent, labelsWaiting, onFrame, panelsRemoved } from './kitCounts';
 import {
   four, holdLayout, isLayoutDirty, isLayoutHeld, lookFloats, styleFloats, uiContent, uiLayout, uiMake, uiMove, uiRect,
@@ -599,28 +599,35 @@ export class Panel {
     return uiRect(this.id);
   }
 
-  /** cached laid-out width while `holdLayout` is active within a single frame (`kitFrame()`) */
-  private widthAtFrame = -1;
-  private widthCached: number | null = null;
+  /** cached laid-out box while `holdLayout` is active within a single frame (`kitFrame()`) */
+  private laidAtFrame = -1;
+  private laidCached: { w: number; h: number } | null = null;
+
+  /** Its box as laid out, asked of the engine once a frame while the layout is held. */
+  private laidBox(): { w: number; h: number } | null {
+    if (!isLayoutHeld()) return uiRect(this.id);
+    const frame = kitFrame();
+    if (this.laidAtFrame !== frame) {
+      this.laidCached = uiRect(this.id);
+      this.laidAtFrame = frame;
+    }
+    return this.laidCached;
+  }
 
   /** Its width as it will be drawn next (css px), if it's shown: a layout read only where it moved since it was last
    *  read (`widthReads.ts`), so what reads a width that stands still settles. */
   width(): number | null {
-    let width: number | null;
-    if (isLayoutHeld()) {
-      const f = kitFrame();
-      if (this.widthAtFrame === f) {
-        width = this.widthCached;
-      } else {
-        width = uiRect(this.id)?.w ?? null;
-        this.widthAtFrame = f;
-        this.widthCached = width;
-      }
-    } else {
-      width = uiRect(this.id)?.w ?? null;
-    }
-    readWidth(this, this.id, width);
+    const width = this.laidBox()?.w ?? null;
+    readSize(this, 'w', this.id, width);
     return width;
+  }
+
+  /** Its height as it will be drawn next, read as `width` is: for a rule that fits what it draws to the height a box
+   *  round it was given. That box's height must not follow what's in it, or the two chase each other. */
+  height(): number | null {
+    const height = this.laidBox()?.h ?? null;
+    readSize(this, 'h', this.id, height);
+    return height;
   }
 
   /** Whether it can be seen: it and every panel round it shown and with some opacity (`checkVisibility`'s). */
@@ -765,7 +772,7 @@ export class Panel {
     }
     this.removed = true;
     countRemoved();
-    forgetWidth(this);
+    forgetSizes(this);
     for (const child of [...this.children]) child.forget(false);
     this.dropTextLabel();
     this.parent?.children.delete(this);
