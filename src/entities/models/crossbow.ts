@@ -92,7 +92,7 @@ export class Crossbow {
   private readonly pose = { p: new Vec3(), q: new Quat() };
   private readonly saved = [new Quat(), new Quat(), new Quat()];
   private contact = 1;
-  /** Rattlebox's box of bolts, and how far it's snapped on (0: away). */
+  /** Full Auto's box of bolts, and how far it's snapped on (0: away). */
   private readonly box = joint(this.group, 0, BOX.y, BOX.z);
   private boxed = 0;
 
@@ -214,7 +214,7 @@ export class Crossbow {
     this.set(1, 1);
   }
 
-  /** Rattlebox's box: a low timber box in iron bands, a brass catch towards him, a row of bolts out of its mouth over
+  /** Full Auto's box: a low timber box in iron bands, a brass catch towards him, a row of bolts out of its mouth over
    *  the rail. Low, as through his eyes a deep one stood over the crosshair. Built with the crossbow, so its glow, its
    *  first-person layer and its pipelines are the weapon's. */
   private buildBox(sculpt: Sculpt, m: Finish): void {
@@ -354,7 +354,7 @@ export class Crossbow {
     place: (pose: Pose, pole: Vec3) => void): void {
     const { root, chest } = j, { p, q } = this.pose;
     const a = st.action, elapsed = a?.loosed ?? 0;
-    // Rattlebox: its bolts away and the share of the next (`ActionState.beat`). The hands stay on their grips.
+    // Full Auto: its bolts away and the share of the next (`ActionState.beat`). The hands stay on their grips.
     const beat = a?.name === 'bow' ? a.beat : undefined, fired = beat !== undefined && beat >= 1, since = (beat ?? 0) % 1;
     this.boxed = Math.min(1, Math.max(0, this.boxed + (beat !== undefined ? st.dt / BOX.on : -st.dt / BOX.off)));
     this.box.visible = this.boxed > 0;

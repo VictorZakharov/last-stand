@@ -1,8 +1,8 @@
 // The crossbow's own skills (tools/lab `crossbow`; Victor's review of #1685: "we need to replace 5 arrow shot on
 // crossbows, it doesn't make sense. Maybe other skills too"). Two things are read: the bar (a bow's saved keys become
 // the crossbow's as he takes it up and come back with the bow, and no key holds a skill he can't cast), and what each
-// new skill deals a second beside the bow's skill on the same key, at one foe and at a pack held still. Every other
-// aimed shot is tapped: it must leave at full power. `film` sends a skill's cast frame by frame.
+// new skill deals a second beside the bow's skill on the same key, at one foe and at a pack held still. How its
+// shots leave is `crossbowShots.ts`'s. `film` sends a skill's cast frame by frame.
 import { Vec3 } from './sceneApi.ts';
 import type { Frame, Lab, Report } from './lab';
 import type { ViewMode } from '../../../src/core/renderer';
@@ -19,10 +19,11 @@ import { damageScale } from '../../../src/combat/damage';
 import { computeStats, makeItem } from '../../../src/loot/items';
 import { laneClear } from './lanes';
 import { bindKnown } from './cast';
+import { spreadPart, tapPart } from './crossbowShots';
 
 /** Scenarios and capture settings for the crossbow checks. */
 export interface CrossbowOptions {
-  parts: ('bar' | 'damage' | 'tap' | 'weight')[];
+  parts: ('bar' | 'damage' | 'spread' | 'tap' | 'weight')[];
   /** the crossbow's skill whose pair alone is weighed, by its `impl` (both by default) */
   skill?: string;
   /** the skills' casts filmed instead, by their `impl` */
@@ -44,20 +45,22 @@ const AFTER = 2;
 const LIVING = 1e6;
 /** what a crossbow's skill may deal a second of the bow's on its key, at a pack */
 const SHARE = { least: 0.6, most: 1.5 };
-/** each pair at the range its bow's skill is used from (m): the fan spreads past a pack further off, and the rain
- *  falls no nearer than 9.5 */
-const PAIRS: { key: SkillKey; bow: string; crossbow: string; off: number }[] = [
-  { key: 'mouse2', bow: 'fanShot', crossbow: 'powderhead', off: 6 },
-  { key: '2', bow: 'arrowRain', crossbow: 'rattlebox', off: AHEAD },
+/** each crossbow's skill beside the bow's that does its work (a shot at a pack, a stream held; their keys changed
+ *  places, Victor's second review), at the range that one is used from (m): the fan spreads past a pack further
+ *  off, and the rain falls no nearer than 9.5 */
+const PAIRS: { bow: [SkillKey, string]; crossbow: [SkillKey, string]; off: number }[] = [
+  { bow: ['mouse2', 'fanShot'], crossbow: ['2', 'powderhead'], off: 6 },
+  { bow: ['2', 'arrowRain'], crossbow: ['mouse2', 'rattlebox'], off: AHEAD },
 ];
-const TAPPED: [SkillKey, string][] = [
-  ['mouse0', 'nockShot'], ['mouse2', 'powderhead'], ['1', 'piercingShot'], ['3', 'snarebloom']];
 
-const frameTime = (): number => window.__labClock.frame / 1000;
-const press = (key: SkillKey): Frame => (key === 'mouse0' ? { m0: true } : key === 'mouse2' ? { m2: true }
+/** A frame of the lab's clock (s). */
+export const frameTime = (): number => window.__labClock.frame / 1000;
+/** The frame's input with a skill's key held. */
+export const press = (key: SkillKey): Frame => (key === 'mouse0' ? { m0: true } : key === 'mouse2' ? { m2: true }
   : { keys: [key] });
 
-async function stand(lab: Lab, weapon: string, view: ViewMode, at = SPOT): Promise<void> {
+/** The hero set up in `view` with a plain `weapon`. */
+export async function stand(lab: Lab, weapon: string, view: ViewMode, at = SPOT): Promise<void> {
   await lab.setup({ at, facing: FACING * 180 / Math.PI, view, nocked: true, gear: 'twoHanded', weapon });
   // (put on as the player puts it on, a plain one: the set-up only shows it in hand, and its weight is in the stats
   // made from what is worn; without this both weapons walked and hit the same)
@@ -92,7 +95,8 @@ async function pack(lab: Lab, middle: Vec3, many: number, hit: (amount: number) 
 
 /** Low on the pack's middle foe, clear of the head (always a critical hit). */
 const aimAt = (middle: Vec3): Vec3 => middle.clone().setY(1);
-const ahead = (): Vec3 => new Vec3(Math.sin(FACING), 0, Math.cos(FACING));
+/** The way he faces as he is set up. */
+export const ahead = (): Vec3 => new Vec3(Math.sin(FACING), 0, Math.cos(FACING));
 
 /** The damage a second of `impl` played for `PLAYED` s: a drawn shot let go once full, a channel held. */
 async function dealt(lab: Lab, weapon: string, key: SkillKey, impl: string, many: number,
@@ -119,40 +123,20 @@ async function dealt(lab: Lab, weapon: string, key: SkillKey, impl: string, many
 }
 
 async function damagePart(lab: Lab, skill: string | undefined, lines: string[], problems: string[]): Promise<void> {
-  for (const pair of PAIRS.filter((each) => !skill || each.crossbow === skill)) for (const many of [1, PACK.length]) {
-    const bow = await dealt(lab, 'Hunting Bow', pair.key, pair.bow, many, pair.off);
-    const cross = await dealt(lab, 'Crossbow', pair.key, pair.crossbow, many, pair.off);
+  const pairs = PAIRS.filter((each) => !skill || each.crossbow[1] === skill);
+  for (const pair of pairs) for (const many of [1, PACK.length]) {
+    const bow = await dealt(lab, 'Hunting Bow', ...pair.bow, many, pair.off);
+    const cross = await dealt(lab, 'Crossbow', ...pair.crossbow, many, pair.off);
     const share = cross / bow;
     lines.push(`${many === 1 ? 'one foe'
-      : `a pack of ${many}`}: ${pair.bow} ${bow.toFixed(0)} a second, ${pair.crossbow} ${cross.toFixed(0)} (${
+      : `a pack of ${many}`}: ${pair.bow[1]} ${bow.toFixed(0)} a second, ${pair.crossbow[1]} ${cross.toFixed(0)} (${
         share.toFixed(2)})`);
-    if (!(bow > 0 && cross > 0)) problems.push(`${pair.crossbow} or ${pair.bow} struck nothing (measured nothing)`);
+    if (!(bow > 0 && cross > 0)) {
+      problems.push(`${pair.crossbow[1]} or ${pair.bow[1]} struck nothing (measured nothing)`);
+    }
     else if (many > 1 && (share < SHARE.least
-      || share > SHARE.most)) problems.push(`${pair.crossbow} deals ${share.toFixed(2)} of ${
-        pair.bow} at a pack (${SHARE.least} to ${SHARE.most})`);
-  }
-}
-
-/** Each shot tapped for a frame: when it leaves, and at what power. */
-async function tapPart(lab: Lab, lines: string[], problems: string[]): Promise<void> {
-  for (const [key, impl] of TAPPED) {
-    await stand(lab, 'Crossbow', 'third');
-    bindKnown(impl);
-    const hero = G.player, shots: { at: number; power: number }[] = [];
-    let f = 0;
-    const fire = hero.fire.bind(hero);
-    hero.fire = (known, target, power = 1) => { shots.push({
-      at: f, power });
-      fire(known, target, power);
-    };
-    const aim = hero.pos.clone().addScaledVector(ahead(), AHEAD);
-    await lab.step(20, () => ({ aim, sight: aim }));
-    for (; f < 60; f++) await lab.step(1, () => ({ ...(f === 0 ? press(key) : {}), aim, sight: aim }));
-    const shot = shots[0];
-    lines.push(`${impl} tapped: ${shot ? `leaves after ${(shot.at
-      * frameTime()).toFixed(2)} s at ${Math.round(shot.power * 100)}% power` : 'never left'}`);
-    if (!shot || shot.power < 0.99 || shot.at
-      * frameTime() > 0.32) problems.push(`${impl} tapped on a crossbow isn't a full-power shot at once`);
+      || share > SHARE.most)) problems.push(`${pair.crossbow[1]} deals ${share.toFixed(2)} of ${
+        pair.bow[1]} at a pack (${SHARE.least} to ${SHARE.most})`);
   }
 }
 
@@ -161,17 +145,21 @@ async function weightPart(lab: Lab, lines: string[], problems: string[]): Promis
   const read = async (weapon: string): Promise<{ pace: number; damage: number }> => {
     await stand(lab, weapon, 'top', openSpot());
     const hero = G.player, items = computeStats(hero.cls.base, hero.equipped);
-    // (up to speed first, then a second's way)
+    // (up to speed first, then a second's steps, the middle one: a prop brushed on the way slows a few of them)
     await lab.step(40, () => ({ keys: ['d'] }));
-    const from = hero.pos.clone(), frames = Math.round(1 / frameTime());
-    await lab.step(frames, () => ({ keys: ['d'] }));
-    const speed = hero.pos.distanceTo(from) / (frames * frameTime());
+    const from = hero.pos.clone(), steps: number[] = [];
+    await lab.step(Math.round(1 / frameTime()), () => ({ keys: ['d'] }), () => {
+      steps.push(hero.pos.distanceTo(from));
+      from.copy(hero.pos);
+    });
+    const speed = steps.sort((a, b) => a - b)[steps.length >> 1] / frameTime();
     return { pace: speed / items.moveSpeed, damage: damageScale(hero.stats, ['physical']) / damageScale(items,
       ['physical']) };
   };
   const bow = await read('Hunting Bow'), cross = await read('Crossbow');
   const pace = cross.pace / bow.pace, damage = cross.damage / bow.damage, meant = WEAPON_WEIGHT.Crossbow!;
-  lines.push(`weight: a crossbow's walk ${pace.toFixed(3)} of a bow's, its hits ${damage.toFixed(3)}`);
+  lines.push(`weight: a crossbow's walk ${pace.toFixed(3)} of a bow's (${cross.pace.toFixed(3)} and ${
+    bow.pace.toFixed(3)} of his items' own), its hits ${damage.toFixed(3)}`);
   if (!(bow.pace > 0.5)) problems.push('the hero never walked (measured nothing)');
   if (Math.abs(pace
     - meant.pace) > 0.01) problems.push(`a crossbow's walk is ${pace.toFixed(3)} of a bow's, not ${meant.pace}`);
@@ -203,7 +191,7 @@ async function barPart(lab: Lab, canary: boolean, lines: string[], problems: str
         && !G.player.usable(G.player.known.get(id)!.def))) found.push(`key ${k} holds ${id} with a crossbow`);
       if (bow[k] && !id) found.push(`key ${k} is empty with a crossbow`);
     }
-    if (cross.mouse2 !== 'rattlebox' || cross['2'] !== 'powderhead'
+    if (cross.mouse2 !== 'powderhead' || cross['2'] !== 'rattlebox'
       || cross['1'] !== 'strawman') found.push('the crossbow\'s first bar isn\'t the bow\'s, key by key');
     for (const def of defs) def.holds = 'bow';
     await stand(lab, 'Hunting Bow', 'top');
@@ -246,7 +234,7 @@ function clearScreen(): void {
 
 /** Where each effect is watched from its side, 45 degrees up: the blast at the pack, the box on the crossbow. */
 const CLOSE: Record<string, { ahead: number; high: number; distance: number }> = {
-  powderhead: { ahead: 6, high: 0.8, distance: 6.5 },
+  powderhead: { ahead: 4.8, high: 0.8, distance: 7.5 },
   rattlebox: { ahead: 1.1, high: 1.3, distance: 2.6 },
 };
 
@@ -376,6 +364,7 @@ export async function crossbowSkills(lab: Lab, options: CrossbowOptions): Promis
   else {
     if (options.parts.includes('bar')) await barPart(lab, options.canary, lines, problems);
     if (options.parts.includes('tap')) await tapPart(lab, lines, problems);
+    if (options.parts.includes('spread')) await spreadPart(lab, options.canary, lines, problems);
     if (options.parts.includes('weight')) await weightPart(lab, lines, problems);
     if (options.parts.includes('damage')) await damagePart(lab, options.skill, lines, problems);
   }

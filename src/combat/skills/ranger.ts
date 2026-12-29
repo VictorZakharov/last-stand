@@ -15,6 +15,7 @@ import { shotAloft } from '../aloft';
 import type { Blow } from '../fling';
 import { addEffect } from '../../fx/effects';
 import { flight, windLight as streakOf, scatter } from '../../fx/rangerWind';
+import { boltGust, boltStruck, warmBoltFire } from '../../fx/boltFire';
 import { burst, debris } from '../../fx/particles';
 import { sfx } from '../../core/audio';
 import { groundHeight } from '../../world/arena';
@@ -103,7 +104,7 @@ export function shotFrom(player: Player): Vec3 {
  * Victor on #640: "laser goes through, it should not"; `lab bowprop`).
  */
 export function loosedFrom(player: Player, target?: Vec3): Vec3 {
-  const arrow = player.castPoint, bx = player.pos.x, bz = player.pos.z, dx = arrow.x - bx, dz = arrow.z - bz;
+  const arrow = railOf(player, target), bx = player.pos.x, bz = player.pos.z, dx = arrow.x - bx, dz = arrow.z - bz;
   for (const o of G.arena.obstacles) {
     if (o.h <= arrow.y) continue;
     if (entry(bx, bz, dx, dz, o.x, o.z, o.r) >= 0) return _loosed.set(bx, arrow.y, bz);
@@ -139,6 +140,19 @@ export function loosedFrom(player: Player, target?: Vec3): Vec3 {
   return _loosed.set(arrow.x - (dx + backX) * safe, arrow.y, arrow.z - (dz + backZ) * safe);
 }
 const _loosed = new Vec3();
+
+/** how near the way to the aim the bolt on a crossbow's rail lies for the shot to leave from it (the cosine between) */
+const ON_THE_WAY = 0.7;
+/** Where the bolt on the string stands, or, for a crossbow loosed before he has turned to the aim (from above a click
+ *  behind him goes at once), a point over his feet the aim's way at its height: from the rail it flew back through him. */
+function railOf(player: Player, target?: Vec3): Vec3 {
+  const at = player.castPoint;
+  if (!target || player.eyes || player.gear.weapon !== 'Crossbow') return at;
+  const ax = at.x - player.pos.x, az = at.z - player.pos.z, tx = target.x - player.pos.x, tz = target.z - player.pos.z;
+  const a = Math.hypot(ax, az), t = Math.hypot(tx, tz);
+  if (a < 0.2 || t < 0.2 || (ax * tx + az * tz) / (a * t) >= ON_THE_WAY) return at;
+  return at.set(player.pos.x + tx / t * 0.3, at.y, player.pos.z + tz / t * 0.3);
+}
 
 /** An arrow coming down at `tip` going `dir` at `vel`: into the ground, or off it if it's stone. */
 export function intoGround(tip: Vec3, vel: Vec3, half = ARROW / 2): void {
@@ -286,7 +300,7 @@ function arrowProp(o: Obstacle, proj: Projectile, from: Vec3, to: Vec3): boolean
 /** An arrow's way off the bow: heading `yaw`, `pitch` above level. */
 const shotDir = (yaw: number, pitch: number): Vec3 => new Vec3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
 
-const warmArrows = (): Node[] => [arrowMesh(), ...warmStuck(), new Mesh(streakGeo, streakOf(GLINT, 1)), ...warmLaser(), ...warmGlintMotes()];
+const warmArrows = (): Node[] => [arrowMesh(), ...warmStuck(), new Mesh(streakGeo, streakOf(GLINT, 1)), ...warmBoltFire(), ...warmLaser(), ...warmGlintMotes()];
 
 /** the aim preview's flight is stepped as the arrow's is, a frame at 60 fps (swept, as its collisions are) */
 const PREVIEW_DT = 1 / 60;
@@ -522,7 +536,7 @@ export function loosing(player: Player, def: BowDef, target: Vec3, power: number
 }
 
 /** What an arrow loosed by `looseArrow` does besides its own strike. */
-export interface ArrowHooks { onHit?(enemy: Enemy, proj: Projectile): void; trail?: TrailOpts; tint?: number }
+export interface ArrowHooks { onHit?(enemy: Enemy, proj: Projectile): void; trail?: TrailOpts; tint?: number; /** how large a crossbow's gust and its strike's sparks are (1: a single shot's) */ fire?: number }
 
 /**
  * One arrow off the bow from `origin` along heading `yaw` and `pitch` at `v`, as Nockshot's flies: striking the
@@ -540,6 +554,8 @@ export function looseArrow(
   mesh.quaternion.setFromUnitVectors(FWD, dir);
   const fan = def.missiles > 1;
   const tint = hooks.tint ?? (hooks.trail ? 0xb4ff68 : fan ? 0x60ffcd : GLINT);
+  const cross = player.gear.weapon === 'Crossbow', fire = hooks.fire ?? 1;
+  if (cross) boltGust(from.origin, dir, tint, fire);
   const shot = spawnProjectile({
     pos: from.origin, dir, speed: from.v, radius: 0.22, life: 4, mesh, pooledMesh: true, color: 0xd3bf8d, swept: true, level: true, point: halfLength(player), tip: halfLength(player), tick: fly, edge: ARROW_EDGE, onProp: arrowProp, by: player, judged,
     trail: hooks.trail ?? { color: tint, colorEnd: fan ? 0x297268 : 0x9b6030, intensity: 0.8,
@@ -552,12 +568,15 @@ export function looseArrow(
         from: { x: proj.pos.x - proj.vel.x, z: proj.pos.z - proj.vel.z }, flight: proj.vel,
         blow: arrowBlow(enemy as Enemy, proj.pos, proj.vel, 0.9) });
       scatter('strike', proj.pos, tint, fan ? 0.47 : 0.69);
-      burst(proj.pos, { count: 4, color: tint, speed: 2, life: 0.2, size: 0.07 });
+      if (cross) boltStruck(proj.pos, proj.vel, tint, fire);
+      else burst(proj.pos, { count: 4, color: tint, speed: 2, life: 0.2, size: 0.07 });
       sfx.arrowHit(0.6 + 0.4 * pull);
       hooks.onHit?.(enemy as Enemy, proj);
     },
   });
-  wake(shot, from.origin, tint, fan ? 0.58 : 0.84, fan ? 3.7 : 2.65, 0.115);
+  // (a crossbow's bolt is half an arrow: a longer, brighter streak, or at 78 m/s it's gone unseen)
+  if (cross) wake(shot, from.origin, tint, 0.8 + 0.5 * fire, 3.2 + 2.4 * fire, 0.14 + 0.06 * fire);
+  else wake(shot, from.origin, tint, fan ? 0.58 : 0.84, fan ? 3.7 : 2.65, 0.115);
   return shot;
 }
 
@@ -649,7 +668,8 @@ export const piercingShot: InstantSkill = {
     drawnTo.delete(player);
     const damage = def.damage * pull * pull * (full ? 1 + (def.fullBonus ?? 0) : 1), knock = (def.knock ?? 0) * pull;
     const { yaw, pitch } = releaseAngles(origin, target, v);
-    const dir = shotDir(yaw, pitch);
+    const dir = shotDir(yaw, pitch), cross = player.gear.weapon === 'Crossbow';
+    if (cross) boltGust(origin, dir, 0xffac5e, 1.25);
     const mesh = borrowProjectileMesh(arrowGeometry(), arrowMat, 'projectile');
     if (player.gear.weapon === 'Crossbow') mesh.scale.set(1.1, 1.1, 0.5);
     else mesh.scale.setScalar(1);
@@ -667,7 +687,8 @@ export const piercingShot: InstantSkill = {
           blow: arrowBlow(enemy as Enemy, proj.pos, proj.vel, full ? 1.3 : 1) });
         scatter('strike', proj.pos, 0xff924b, full ? 1.16 : 0.66);
         burst(proj.pos, { count: 8, color: 0xffcb8d, speed: 2.4, life: 0.22, size: 0.07 });
-        debris(proj.pos, { count: 3, color: 0x6a4a2a, speed: 2, size: 0.05, life: 0.5 });
+        if (cross) boltStruck(proj.pos, proj.vel, 0xffac5e, 1.2);
+        else debris(proj.pos, { count: 3, color: 0x6a4a2a, speed: 2, size: 0.05, life: 0.5 });
         sfx.arrowHit(full ? 1.3 : 0.7 + 0.4 * pull, true);
       },
     });

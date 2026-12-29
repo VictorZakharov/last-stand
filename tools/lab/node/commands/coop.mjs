@@ -127,7 +127,7 @@ export default {
         + 'turnabout alone (a warrior): a husk the guest seizes with one Sword and an empty hand, his hand on it, its '
         + 'back to him and it stunned on both games, the cut into its back a stab\'s on both; and one thrown aside, as '
         + 'a side Power Strike throws it, flown and lying alike (its canary a guest who does nothing); '
-        + 'crossbow alone (a ranger): the guest\'s Powderhead and Rattlebox on both screens, a husk struck as often on '
+        + 'crossbow alone (a ranger): the guest\'s Powderhead and Full Auto on both screens, a husk struck as often on '
         + 'each (its canary the host\'s strikes forgotten); '
         + 'marks alone (a mage): the guest\'s Glacial Nova in the run\'s countdown, its frost mark laid on each game '
         + 'where that game shows him (its canary the host\'s marks laid 2 m east); '

@@ -2,7 +2,7 @@
 // back from a two-hander to a sword and shield found his left button empty, saved so in the shield's loadout.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultLoadout, fit, forStyle, keepAttack, SKILL_KEYS, usableWith,
+import { CROSSBOW_KEYS, defaultLoadout, fit, forStyle, keepAttack, rekeyed, SKILL_KEYS, usableWith,
   weaponStyle } from '../../../src/loot/loadoutFit.ts';
 import ranger from '../../../src/data/classes/ranger.ts';
 import warrior from '../../../src/data/classes/warrior.ts';
@@ -54,12 +54,24 @@ test('no key of the ranger\'s first bar is empty or can\'t be cast, with any wea
 test('a bow\'s saved keys take the crossbow\'s skills where they were bound, and come back', () => {
   const saved = loadout({ mouse2: 'arrowRain', 2: 'fanShot', 1: 'strawman' });
   const cross = fit(ranger, { ...saved }, held('Crossbow'));
-  assert.deepEqual([cross.mouse2, cross[2], cross[1], cross[3]], ['rattlebox', 'powderhead', 'strawman', null]);
+  assert.deepEqual([cross.mouse2, cross[2], cross[1], cross[3]], ['powderhead', 'rattlebox', 'strawman', null]);
   assert.deepEqual(fit(ranger, { ...cross }, held('Longbow')), saved);
+});
+
+test('a crossbow\'s bar saved by its first keys takes the new ones, once, and any other stays', () => {
+  const first = loadout({ mouse2: 'powderhead', 2: 'rattlebox' });
+  const moved = rekeyed({ ...first }, undefined);
+  assert.deepEqual([moved.mouse2, moved[2]], ['rattlebox', 'powderhead']);
+  assert.deepEqual(rekeyed({ ...first }, CROSSBOW_KEYS), first);
+  const own = loadout({ mouse2: 'powderhead', 2: 'strawman' });
+  assert.deepEqual(rekeyed({ ...own }, undefined), own);
 });
 
 test('a crossbow\'s drawn shots are all full on a tap', () => {
   for (const def of ranger.skills.filter((each) => each.draw && each.holds !== 'bow' && each.impl !== 'nockShot'
     && each.impl !== 'crimsonFlight'))
+  {
     assert.equal(forStyle(def, 'crossbow').minDraw, 1, def.impl);
+    assert.equal(forStyle(def, 'crossbow').snap, true, def.impl);
+  }
 });

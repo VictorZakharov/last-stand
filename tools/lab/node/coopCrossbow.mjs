@@ -1,6 +1,6 @@
 // `lab coop --scenarios crossbow --class ranger`: the crossbow's own skills on both screens (page/coopCrossbow.ts,
 // docs/agents/ranger-bow.md). In the run's countdown the guest takes up a crossbow and casts Powderhead, then holds
-// Rattlebox, at a husk before him: each game must show the powder charge and the bolt box, and the host's husk must be
+// Full Auto, at a husk before him: each game must show the powder charge and the bolt box, and the host's husk must be
 // struck as often as the guest's game struck it. `--canary`: the husk's strikes forgotten on the host, which must be
 // caught.
 

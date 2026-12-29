@@ -171,10 +171,10 @@ function schoolTable(cols: { title: string; colour: string; spell?: SkillDef }[]
   const hits = (d?: SkillDef): number => {
     const h = d ? skillHits(d, null)[0] : undefined;
     if (!d || !h) return 0;
-    return h.rate ? h.base * h.rate : h.base / Math.max(0.1, d.castTime + (d.draw ?? 0));
+    return h.rate ? h.base * h.rate : h.base / Math.max(0.1, d.castTime + (d.snap ? 0 : d.draw ?? 0));
   };
   const most = Math.max(...cols.map((c) => hits(c.spell)), 1);
-  const cast = (d?: SkillDef): string => (!d ? '—' : d.channel ? 'held, a beam' : d.draw ? `held up to ${secs(d.draw)}` : secs(d.castTime));
+  const cast = (d?: SkillDef): string => (!d ? '—' : d.channel ? 'held, a beam' : d.snap ? 'at once' : d.draw ? `held up to ${secs(d.draw)}` : secs(d.castTime));
   const what = (d?: SkillDef): string => {
     if (!d) return '—';
     if (d.heal && !d.damage) {

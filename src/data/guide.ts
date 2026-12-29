@@ -72,9 +72,9 @@ export const STYLE_NOTES: Record<string, StyleNote> = {
   },
   crossbow: {
     name: 'Crossbow',
-    how: 'Every shot is at full power on a tap, with a longer reload after it. Powderhead and Rattlebox take the places of Briarflight and Hailfletch.',
-    strengths: ['No draw to hold: tap and it strikes its hardest.', 'Every hit lands 3% harder than a bow\'s.', 'Powderhead blasts a whole pack.', 'You can walk while Rattlebox fires.'],
-    weaknesses: ['Long reloads between single shots.', 'It is heavy: you walk 3% slower.', 'Rattlebox strikes only the first foe in its way.'],
+    how: 'A click fires at once at full power, with a longer reload after it. Full Auto and Powderhead take the places of Briarflight and Hailfletch.',
+    strengths: ['No draw to hold: tap and it strikes its hardest.', 'Every hit lands 3% harder than a bow\'s.', 'Powderhead blasts a whole pack.', 'You can walk while Full Auto fires.'],
+    weaknesses: ['Long reloads between single shots.', 'It is heavy: you walk 3% slower.', 'Full Auto strikes only the first foe in its way, and sprays wider the longer you hold it.'],
   },
   shield: {
     name: 'Weapon and shield',
@@ -253,7 +253,7 @@ export const CLASS_NOTES: Record<string, ClassNote> = {
       'Hailfletch roots you while you shoot: use it from a safe spot or behind a Strawman.',
       'Aim Seeker at your first foe. Keep moving or draw another shot while the red trail winds through the pack.',
       'Casters dodge or duck single arrows they see coming: hit them from the side or from above.',
-      'A crossbow changes your keys: Powderhead and Rattlebox take the places of Briarflight and Hailfletch, and it keeps a loadout of its own. An Ember Bow\'s full draw burns. Every other bow shoots the same way: its base only sets its look, from the plain hunting bow and the tall longbow to the horn-eared Hornback Bow and the crystal-tipped Thornglass Bow.',
+      'A crossbow changes your keys: Full Auto and Powderhead take the places of Briarflight and Hailfletch, and it keeps a loadout of its own. An Ember Bow\'s full draw burns. Every other bow shoots the same way: its base only sets its look, from the plain hunting bow and the tall longbow to the horn-eared Hornback Bow and the crystal-tipped Thornglass Bow.',
     ],
     skills: {
       nockShot: 'Your bread and butter: draw to full on tough foes, or tap it for quick arrows on weak ones and while you back away.',
@@ -261,7 +261,7 @@ export const CLASS_NOTES: Record<string, ClassNote> = {
       piercingShot: 'Line foes up: it goes through all of them.',
       arrowRain: 'Arrows fall at random across the area: best on a packed group. It never comes down close by, so it is no help against the foes at your side: shoot those, or step away first.',
       powderhead: 'Shoot the foe in the middle of the pack: the charge rides it for half a second, then the blast strikes everyone round it.',
-      rattlebox: 'Hold it and sweep the aim across the pack. Walk backwards as it fires to keep your distance.',
+      rattlebox: 'Fire in short bursts for heads: the first bolts fly true. Hold it down for a pack, where the wide spray still finds someone. A quick let-go steadies it only a little, so give it over a second. Walk backwards as it fires to keep your distance.',
       crimsonFlight: 'Aim at a foe and tap, or hold to adjust your aim before releasing. The arrow seeks fresh targets after that. When only one remains, it loops back through that foe until it runs out of strikes or time.',
       snarebloom: 'Loose it at the pack\'s feet, not just at a foe: it blooms wherever it lands. Drawn to full, the vines hold longest.',
       strawman: 'Place it between you and the pack. Elites and bosses ignore it.',
@@ -269,7 +269,7 @@ export const CLASS_NOTES: Record<string, ClassNote> = {
     },
     loadouts: [
       { name: 'The hunter', keys: { mouse0: 'nockShot', mouse2: 'fanShot', '1': 'piercingShot', '2': 'arrowRain', '3': 'snarebloom', '4': 'strawman' }, why: 'The default kit covers everything: single targets, lines, packs, a root and a lure.' },
-      { name: 'The bolt box', keys: { mouse0: 'nockShot', mouse2: 'powderhead', '1': 'piercingShot', '2': 'rattlebox', '3': 'snarebloom', '4': 'strawman' }, why: 'The default kit with a crossbow: every shot at full power on a tap, a blast for packs and a stream of bolts.' },
+      { name: 'The bolt box', keys: { mouse0: 'nockShot', mouse2: 'rattlebox', '1': 'piercingShot', '2': 'powderhead', '3': 'snarebloom', '4': 'strawman' }, why: 'The default kit with a crossbow: every shot at full power on a click, a stream of bolts and a blast for packs.' },
     ],
     combos: [
       { name: 'Lure and blast', steps: ['strawman', 'powderhead'], how: 'With a crossbow: raise the Strawman, then lodge a Powderhead in the pack gathered round it.' },

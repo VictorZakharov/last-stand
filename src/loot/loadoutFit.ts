@@ -76,6 +76,16 @@ export function fit(cls: ClassDef, l: Loadout, gear: Gear): Loadout {
   return l;
 }
 
+/** The keys a crossbow's bar is saved by now: 2 since Full Auto and Powderhead changed places (#1685). */
+export const CROSSBOW_KEYS = 2;
+
+/** A crossbow's bar saved by its first keys (`of` none), its two skills still where they first stood: each moved to its
+ *  new key. A bar saved since, or one the player set out otherwise, stays. */
+export function rekeyed(l: Loadout, of: unknown): Loadout {
+  if (of !== CROSSBOW_KEYS && l.mouse2 === 'powderhead' && l['2'] === 'rattlebox') { l.mouse2 = 'rattlebox'; l['2'] = 'powderhead'; }
+  return l;
+}
+
 /** The basic attack back on the left button if that key is empty and the attack is on no other key (#999): a key
  *  whose skill the gear held didn't allow was saved empty with the style's next binding, so a warrior's sword and
  *  shield came back with no attack after a two-hander. */

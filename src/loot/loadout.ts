@@ -7,7 +7,7 @@ import { readCookie, writeCookie, removeCookie } from '../core/cookies';
 import { CLASS_IDS } from '../data/classes/index';
 import { saveKey, saveSlot } from './saveSlots';
 import { cloudTouched } from './cloud';
-import { SKILL_KEYS, defaultLoadout, fit, keepAttack, weaponStyle, type Loadout } from './loadoutFit';
+import { CROSSBOW_KEYS, SKILL_KEYS, defaultLoadout, fit, keepAttack, rekeyed, weaponStyle, type Loadout } from './loadoutFit';
 import type { ClassDef, Gear, HeldStyle, SkillKey, WeaponStyle } from '../types';
 
 export type { WeaponStyle };
@@ -39,6 +39,7 @@ function read(name: string, into: Loadout, known: Set<string>, replaced?: Record
       const skill = typeof v === 'string' ? savedSkill(v, known, replaced) : undefined;
       if (v === null || skill) into[k] = skill ?? null;
     }
+    if (name.endsWith('-crossbow')) rekeyed(into, (saved as { keys?: unknown }).keys);
     return true;
   } catch { return false; /* corrupt cookie: keep defaults */ }
 }
@@ -58,7 +59,8 @@ export function loadLoadout(cls: ClassDef, gear: Gear, slot?: number): Loadout {
 }
 
 export function saveLoadout(cls: ClassDef, gear: Gear, loadout: Loadout): void {
-  writeCookie(COOKIE(cls.id, weaponStyle(cls, gear)), JSON.stringify(loadout));
+  const style = weaponStyle(cls, gear);
+  writeCookie(COOKIE(cls.id, style), JSON.stringify(style === 'crossbow' ? { ...loadout, keys: CROSSBOW_KEYS } : loadout));
   if (saveSlot() === 1) cloudTouched();
 }
 

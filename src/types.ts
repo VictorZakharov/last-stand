@@ -106,6 +106,9 @@ export interface SkillDef {
    *  the full draw's speed, `power`), never less than `minDraw` */
   draw?: number;
   minDraw?: number;
+  /** a weapon wound already (a crossbow): the draw only brings it up to the aim, and it looses at full power the moment
+   *  its key is let go, however soon */
+  snap?: boolean;
   /** a drawn shot's damage goes with its pull to this power (2 by default: the energy the bow stored; 1, a shot loosed
    *  early still strikes in step with how far it was drawn) */
   drawCurve?: number;
@@ -125,10 +128,13 @@ export interface SkillDef {
   damage?: number;
   missiles?: number;
   spread?: number;
+  /** a stream's bolts stray up to `spread` (rad) round the aim at first, and up to `most` after `over` s of firing
+   *  (combat/shotSpread.ts) */
+  strays?: { most: number; over: number };
   speed?: number;
   /** how hard its shot turns after a foe (a share of its way a second): it seeks the foe aimed at */
   homing?: number;
-  /** bolts a second, for a stream of them (Rattlebox's) */
+  /** bolts a second, for a stream of them (Full Auto's) */
   rate?: number;
   /** a charge going off where the shot ends, `fuse` s after: its damage at its middle (`radius` and `edge` its reach) */
   blast?: { damage: number; fuse: number };
@@ -291,7 +297,7 @@ export interface HallDef {
 }
 
 /** What a weapon style may change of a skill. */
-export type StyleTuning = Partial<Pick<SkillDef, 'castTime' | 'damage' | 'draw' | 'minDraw' | 'gain' | 'spin' | 'styleNote' | 'ram' | 'frenzy' | 'combo' | 'desc'>>;
+export type StyleTuning = Partial<Pick<SkillDef, 'castTime' | 'damage' | 'draw' | 'minDraw' | 'snap' | 'gain' | 'spin' | 'styleNote' | 'ram' | 'frenzy' | 'combo' | 'desc'>>;
 
 export interface ClassDef {
   id: string;

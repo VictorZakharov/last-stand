@@ -64,6 +64,8 @@ const BOW_SIT = tunable('rangerBowSit', { lap: [0.95, 0.07], floor: [0.5, 0.05, 
 /** the broadhead's middle, back from the arrow's point (m) */
 const HEAD_MIDDLE = 0.035;
 
+/** a crossbow loosed before it's up comes up to the aim behind its bolt, all the way in this long (s) */
+const SNAP_UP = 0.08;
 const V = (x: number, y: number, z: number) => new Vec3(x, y, z);
 /** the felt hat (the face's mm, from his reference sheet): the band's foot and top over the eyes, the crown's top over
  *  them, how far the crown stands off the skull at the band (the hair under it), the brim's width and how far its edge is
@@ -936,7 +938,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
   /** putting the arrow back in the quiver: the seconds since it began (-1: not), and when on its way the hand has it off the string */
   let stowT = -1, stowTake = 0.3;
   /** how far the draw had gone (0..1 of its time) when the draw hand took the string, this shot (-1: not yet) */
-  let kHook = -1, raiseLoose = 1, lastTilt = 0;
+  let kHook = -1, raiseLoose = 1, aimLoose = 1, lastTilt = 0;
   /** how closed the chest was last frame, and when the string was let go (see OPEN): loosed, it goes on from there, and
    *  between shots it stays as it was, the opening fading with the body's turn off the shot (from closed, a tap's chest,
    *  loosed at its least draw, turned 0.2 rad in a frame, and closed as the shot ended, 0.5 rad) */
@@ -1258,7 +1260,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     const shooting = a?.name === 'bow' && a.draw !== undefined, loosed = shooting && a.loosed !== undefined;
     // what follows a release (0..1), the draw (0..1 of its time) and how far that pulls the string
     const after = loosed ? clamp((a.t - 0.55) / 0.45, 0, 1) : -1, k = shooting ? a.draw! : 0;
-    if (loosed && lastLoosed < 0) { strung = 0; loosedAt.copy(lastNock); raiseLoose = raise; closeLoose = lastClosed; }
+    if (loosed && lastLoosed < 0) { strung = 0; loosedAt.copy(lastNock); raiseLoose = raise; closeLoose = lastClosed; aimLoose = aimT; }
     lastLoosed = loosed ? a.loosed! : -1;
     if (after >= NOCKED) strung = Math.max(strung, 1);
     // (a shot with fewer on the string than it looses: the hand takes the rest from the quiver first; they're on the string
@@ -1279,7 +1281,8 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     // Lower the whole pose with the crossbow. Leaving the aim at one till the cast
     // ends brings the arms back up on the first idle frame after every reload.
     if (cross && shooting) {
-      if (loosed) aimT = 1 - ramp(after, 0.06, 0.38);
+      // (loosed on a tap from the carry, it comes up quickly after its bolt: put on the aim at once, the arms jumped)
+      if (loosed) aimT = Math.min(1 - ramp(after, 0.06, 0.38), aimLoose + a.loosed! / SNAP_UP);
       else if (fetchE >= 0 && fetchE < 1) aimT = 0;
       else aimT = Math.max(aimT, k);
     }

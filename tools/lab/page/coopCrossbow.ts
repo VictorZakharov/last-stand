@@ -1,4 +1,4 @@
-// `lab coop --scenarios crossbow` on each page (node/coopCrossbow.mjs): the guest ranger's Powderhead and Rattlebox,
+// `lab coop --scenarios crossbow` on each page (node/coopCrossbow.mjs): the guest ranger's Powderhead and Full Auto,
 // cast at a husk in the run's countdown and watched on both games: the charge and the bolt box each shows, and the
 // strikes the guest's game deals and the host's is told of (`Enemy.takeDamage`'s `by`).
 import { G } from '../../../src/state';

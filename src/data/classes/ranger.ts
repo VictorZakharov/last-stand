@@ -17,14 +17,16 @@ export const weightOf = (weapon: string | null | undefined): { pace: number; dam
 
 // Keep the same key and skill id, including on a partner's replay. Only the basic attack changes.
 export const bowTraits: Partial<Record<string, string>> = {
-  Crossbow: 'Nockshot fires at full power on a tap. Longer reload. Heavy: you walk 3% slower and hit 3% harder.',
+  Crossbow: 'Nockshot fires at full power the moment you let go. Longer reload. Heavy: you walk 3% slower and hit 3% harder.',
   'Ember Bow': 'A fully drawn Nockshot burns its target for 2 seconds.',
 };
 
+// (a crossbow's shots leave the moment the button is let go (`snap`; Victor: "LMB release an arrow right away"): the
+// 0.24 s they waited for the raise is in the reload, `castTime`, so it shoots no oftener than it did)
 export function rangerShot(def: SkillDef, weapon: string | null): SkillDef {
   if (weapon === 'Crossbow') return {
-    ...def, icon: { ...def.icon, art: 'crossbowBolt' }, draw: 0.24, minDraw: 1, castTime: 1.28, damage: 355, speed: 78,
-    desc: 'Tap to fire a full-power bolt or hold to aim. The crossbow stays loaded between shots but takes longer to reload. Costs no Energy.',
+    ...def, icon: { ...def.icon, art: 'crossbowBolt' }, draw: 0.24, minDraw: 1, snap: true, castTime: 1.52, damage: 355, speed: 78,
+    desc: 'Tap to fire a full-power bolt at once, or hold to aim. The crossbow stays loaded between shots but takes longer to reload. Costs no Energy.',
   };
   if (weapon === 'Ember Bow') return {
     ...def, icon: { ...def.icon, color: '#ff8029', art: 'emberArrow' }, damage: 280, burn: { chance: 1, perSecond: 45, seconds: 2 },
@@ -67,17 +69,20 @@ const ranger: ClassDef = {
     // (a crossbow's own two: a fan and a volley sent up make no sense on one string holding one bolt, Victor's review of
     // #1685. Each is listed before the bow's skill on its key, as a new bar takes the last)
     {
-      key: 'mouse2', impl: 'powderhead', name: 'Powderhead',
-      desc: 'Fire a heavy bolt with a powder charge for a head. It lodges in the first foe it meets, or the ground, fizzes for half a second, then blasts every foe within 3 metres.', tags: ['physical'],
+      // (its id is the name it had first, kept for saved bars and the messages: Victor's "I would call it Full Auto")
+      key: 'mouse2', impl: 'rattlebox', name: 'Full Auto',
+      desc: 'Snap a box of bolts onto the crossbow and hold to fire them one after another, flat and straight where you aim. The first bolts fly true, but the longer you fire the wider they spray: widest after 2 seconds. Let go to steady it. You walk slowly while it fires.', tags: ['physical'],
       holds: 'crossbow', swap: 'fanShot',
-      cost: 32, cooldown: 4.5, castTime: 1.7, draw: 0.24, minDraw: 1,
-      damage: 110, missiles: 1, spread: 0, speed: 62, range: 24, knock: 1, radius: 3, edge: 0.5, blast: { damage: 140, fuse: 0.5 },
-      icon: { glyph: '✹', color: '#b06bff' },
+      cost: 28, cooldown: 0, castTime: 0, channel: true, moveMult: 0.45,
+      // (from Victor: "increase spread when firing consistently, with max spread at 2sec firing (and it stays there), so
+      // you cannot land all headshots in a row")
+      damage: 72, missiles: 1, spread: 0.006, strays: { most: 0.045, over: 2 }, speed: 62, range: 24, knock: 0.15, rate: 5,
+      icon: { glyph: '⁞', color: '#ffd23f' },
     },
     {
       key: 'mouse2', impl: 'fanShot', name: 'Briarflight',
       desc: 'Hold to draw five arrows at once, release to loose them in a broad fan. Each arrow can strike a foe.', tags: ['physical'],
-      holds: 'bow', swap: 'powderhead',
+      holds: 'bow', swap: 'rattlebox',
       cost: 32, cooldown: 3, castTime: 0.95, draw: 1.3, minDraw: 0.5,
       damage: 150, missiles: 5, spread: 0.1, speed: 55, range: 24, knock: 1.2,
       icon: { glyph: '⋔', color: '#c9d993' },
@@ -88,22 +93,22 @@ const ranger: ClassDef = {
       cost: 30, cooldown: 4, castTime: 0.95, draw: 1.5, minDraw: 0.4,
       damage: 410, missiles: 1, spread: 0, speed: 80, range: 30, knock: 1.2, falloff: [1, 0.8, 0.6, 0.4], fullBonus: 0.5,
       // (a crossbow is wound already: full on a tap, the time the draw took spent reloading)
-      styles: { crossbow: { draw: 0.24, minDraw: 1, castTime: 2.21,
+      styles: { crossbow: { draw: 0.24, minDraw: 1, snap: true, castTime: 2.45,
         desc: 'Tap to drive a heavy lancewood bolt through every foe in its line at full power, or hold to aim. Each foe it passes through takes less (100%, 80%, 60%, then 40%). Takes long to reload.' } },
       icon: { glyph: '➳', color: '#ff6a55' },
     },
     {
-      key: '2', impl: 'rattlebox', name: 'Rattlebox',
-      desc: 'Snap a box of bolts onto the crossbow and hold to fire them one after another, flat and straight where you aim. Sweep it across the pack. You walk slowly while it rattles.', tags: ['physical'],
+      key: '2', impl: 'powderhead', name: 'Powderhead',
+      desc: 'Fire a heavy bolt with a powder charge for a head. It lodges in the first foe it meets, or the ground, fizzes for half a second, then blasts every foe within 3 metres.', tags: ['physical'],
       holds: 'crossbow', swap: 'arrowRain',
-      cost: 28, cooldown: 0, castTime: 0, channel: true, moveMult: 0.45,
-      damage: 66, missiles: 1, spread: 0.012, speed: 62, range: 24, knock: 0.15, rate: 5,
-      icon: { glyph: '⁞', color: '#ffd23f' },
+      cost: 32, cooldown: 4.5, castTime: 1.94, draw: 0.24, minDraw: 1, snap: true,
+      damage: 110, missiles: 1, spread: 0, speed: 62, range: 24, knock: 1, radius: 3, edge: 0.5, blast: { damage: 140, fuse: 0.5 },
+      icon: { glyph: '✹', color: '#b06bff' },
     },
     {
       key: '2', impl: 'arrowRain', name: 'Hailfletch',
       desc: 'Hold to stand and shoot arrow after arrow high over the target area, each splitting into a shower of 24 that comes down at random across it: each arrow strikes the foe it falls on. The area follows your aim at a walk, and never comes nearer than 9.5 m: aimed closer, it falls that far out along your aim, beyond the foes at your side. You cannot move while you shoot.', tags: ['physical'],
-      holds: 'bow', swap: 'rattlebox',
+      holds: 'bow', swap: 'powderhead',
       // (energy a second, and damage an arrow; the volleys are an archer's, drawn, loosed and the next taken from the quiver)
       cost: 22, cooldown: 0, castTime: 0, channel: true, moveMult: 0,
       // (`minRange`, from the owner: "should not be possible to cast on himself or any foes currently attacking him".
@@ -130,7 +135,7 @@ const ranger: ClassDef = {
       cost: 30, cooldown: 10, castTime: 0.7, draw: 0.9, minDraw: 0.4,
       damage: 220, missiles: 1, spread: 0, speed: 50, range: 22, knock: 0.4, radius: 3.5,
       snare: { least: 1.5, most: 2.5, heavy: 0.5, boss: 0.5 },
-      styles: { crossbow: { draw: 0.24, minDraw: 1, castTime: 1.36,
+      styles: { crossbow: { draw: 0.24, minDraw: 1, snap: true, castTime: 1.6,
         desc: 'Tap to fire a bolt with a seed for a head, or hold to aim. Where it ends, on a foe or on the ground, it bursts into vines that root every foe within 3.5 m for 2.5 seconds: rooted, a foe cannot walk but still strikes what it can reach, and takes 25% more damage from every hit. Elites and big foes are held half as long, bosses half a second. In co-op they catch partners too, for the share of friendly fire.' } },
       // (Hedgeward's emerald, its key's colour before it: from the owner, "can you give it hedgeward dark green color ?")
       icon: { glyph: '❦', color: '#3fd17a' },

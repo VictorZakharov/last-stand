@@ -1,4 +1,4 @@
-// The crossbow's own skills' sounds: Powderhead's fuse and blast (combat/skills/powderhead.ts), Rattlebox's box and its
+// The crossbow's own skills' sounds: Powderhead's fuse and blast (combat/skills/powderhead.ts), Full Auto's box and its
 // bolts (combat/skills/rattlebox.ts). Noise alone, no notes, as the bow's are.
 import { crack, glide, grit, guard, iron, rumble, swellAt, throttle, thump, voice, whump } from '../audio';
 

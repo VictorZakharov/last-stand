@@ -30,7 +30,7 @@ const PARTS = [
   'cleave-6: close or open turn on cast, cut on impact, incoming angle and interruption on hurt (entities/player.ts)',
   'colossus-form-3: Colossus Form, colossusGrip and colossusQuake, StateMsg cs and ch for time and extra Health, optional carry kind after root in HitReport (1 grip, 2 quake)',
   'colour-wheel-1: a hero colour may be picked on the wheel, said as its #rrggbb (data/heroColours.ts customColourId)',
-  'crossbow-skills-1: a ranger\'s Powderhead and Rattlebox, cast and channelled by name, and the crossbow\'s bar (combat/skills/powderhead.ts, rattlebox.ts)',
+  'crossbow-skills-2: a ranger\'s Powderhead and Full Auto (rattlebox), cast and channelled by name, its spray grown on each game, and the crossbow\'s bar (combat/skills/powderhead.ts, rattlebox.ts)',
   'emotes-5: hero gestures, ctl emote e and cheer, nod, shake, think or wave take (game/emotes.ts)',
   'expeditions-1: eight village members, independent portal parties with compact fight slots and scoped packets',
   'felled-2: a foe knocked flat, HitReport tail 9 after root, its way in x and z; carry kind 3, thrown up, 4, thrown along with a cut across; snapshot flags 32 and 64, on its back or its face (entities/enemy.ts fell)',

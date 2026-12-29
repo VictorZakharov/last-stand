@@ -366,7 +366,8 @@ export function skillTooltip(raw: SkillDef, ofHero = true): () => TooltipContent
     if (def.lasts) bits.push(`${def.lasts}s at most from a full bar`);
     if (def.gain) bits.push(`+${def.gain} Energy per hit`);
     // (a drawn shot's castTime is what follows its release: its charge is the draw)
-    if (def.draw) bits.push(`${def.draw}s to full draw`);
+    if (def.snap) bits.push(`${def.castTime}s to reload`);
+    else if (def.draw) bits.push(`${def.draw}s to full draw`);
     else if (def.castTime >= 1) bits.push(`${def.castTime}s to charge`);
     if (def.cooldown) bits.push(`${def.cooldown}s cooldown`);
     html += `<div class="tt-foot">${bits.join(' · ')}</div>`;

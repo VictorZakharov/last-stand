@@ -16,6 +16,7 @@ An effect's material is wrapped in `nearGlow()` and its light held to the budget
 
 ## Notes by module
 
+- `boltFire.ts`: the crossbow's gust, strikes and Powderhead's blast: [`docs/agents/ranger-bow.md`](../../docs/agents/ranger-bow.md).
 - `brokenFloor.ts`, `cutSweep.ts`, `sweepLook.ts`: the Warrior's side Power Strike, its fire and the ground under it: [`docs/agents/warrior-kit.md`](../../docs/agents/warrior-kit.md), A side strike goes round.
 - `chargeBreaks.ts`, `chargeEyes.ts`, `heavedFloor.ts`, `propRock.ts`, `roar.ts`, `stormReach.ts`, `stormWave.ts`: what the Warrior's Bull Rush, Wrath, Iron Bellow and
   Thunder Crescent do to the floor and the place: [`docs/agents/warrior-kit.md`](../../docs/agents/warrior-kit.md).

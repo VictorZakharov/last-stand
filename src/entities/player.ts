@@ -1232,7 +1232,8 @@ export class Player {
     // (a weapon's strike held ready: how strong it has grown, and which one it is)
     if (c?.brace && !c.fired) return { share: gathered(c.brace.held), held: c.brace.held, strike: c.brace.strike,
       peak: c.brace.peak ? 1 : powerReady(this) ? Math.min(0.99, peaking(c.brace.held)) : 0 };
-    if (!c?.drawT || c.fired || c.skill.impl.channel) return null;
+    // (a crossbow has nothing to charge: whole on a tap)
+    if (!c?.drawT || c.fired || c.skill.impl.channel || c.skill.def.snap) return null;
     return { share: Math.min(1, drawShare(c) / FULL_DRAW), held: Math.max(0, c.t - (c.nockT ?? 0)) };
   }
 
@@ -2203,10 +2204,12 @@ export class Player {
         const k = drawShare(c);
         if (!c.fired && isBowShot(c.skill)) this.updateBowContact(c, dt);
         if (!c.fired && !impl.channel) impl.charging?.(this, c.skill.def, k, dt);
-        if (!c.fired && c.t >= (c.nockT ?? 0) && !(c.key && this.keys.down(c.key)) && k >= (c.skill.def.minDraw ?? 0)) {
+        // (a crossbow is wound already: let go, it looses at once and whole, `SkillDef.snap`)
+        const snap = c.skill.def.snap, power = snap ? 1 : k;
+        if (!c.fired && c.t >= (c.nockT ?? 0) && !(c.key && this.keys.down(c.key)) && (snap || k >= (c.skill.def.minDraw ?? 0))) {
           const target = (isBowShot(c.skill) ? this.shotAim : this.aim).clone();
-          this.loose(c, k);
-          this.fire(c.skill, target, k);
+          this.loose(c, power);
+          this.fire(c.skill, target, power);
         }
       } else {
         if (!c.fired && !impl.channel) impl.charging?.(this, c.skill.def, c.t / c.fireAt, step);

@@ -114,7 +114,7 @@ deals nothing: `dealsDamage(by)`), and each game must show the shell crumbling a
 games, struck once, crumbled on both. `--canary`: the host's copy deals its step itself, which must read as two strikes.
 
 `coop --scenarios crossbow --class ranger` runs alone, on a pair (`node/coopCrossbow.mjs`, `page/coopCrossbow.ts`): the
-crossbow's own skills on both screens. The guest takes up a crossbow, casts Powderhead and holds Rattlebox at a husk 6 m
+crossbow's own skills on both screens. The guest takes up a crossbow, casts Powderhead and holds Full Auto at a husk 6 m
 off: each game must show the powder charge and the bolt box, and the host's husk must be struck as often as on the
 guest's game. `--canary` forgets the host's strikes.
 

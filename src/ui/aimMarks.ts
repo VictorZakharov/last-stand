@@ -8,6 +8,8 @@ import { standIn } from './kit/press';
 import { along, easeOut, keyframed, now, reducedMotion } from './kit/motion';
 import { chargeRing } from './chargeMark';
 import { drawStrikeMark } from './strikeMark';
+import { strayAt } from '../combat/shotSpread';
+import { G } from '../state';
 import type { TextStyle } from './overlay/paint';
 import type { Length } from '../engine/ui';
 import { uiScales } from './scale';
@@ -56,6 +58,8 @@ let marks: Marks | null = null;
  *  held there, and its swell about its top left corner, the canary's fault. */
 export const CROSSHAIR = {
   bar: 0,
+  /** how far each bar stands out past its place at rest for the shots' stray (css px, `strayed`) */
+  open: 0,
   scale: 1,
   beats: 0,
   /** a beat's length (ms) and its largest swell */
@@ -93,10 +97,19 @@ function make(): Marks {
   return { root, cross, bars, ring, hintRoot, hint };
 }
 
-/** The crosshair laid out at `scale` of its size, its bars `width` wide in `ink`. */
-function layCross(m: Marks, scale: number, width: number, ink: string): void {
-  const side = CROSS * scale;
-  const arm = side * ARM;
+/** How far the bars stand out so that they frame where a stream's shots may go (Full Auto's, combat/shotSpread.ts): the
+ *  stray as an angle, in the crosshair's own px, less the gap it has at rest. */
+function strayed(): number {
+  const stray = strayAt(G.player, G.time);
+  if (!stray) return 0;
+  const half = window.innerHeight / 2 / Math.tan(G.camera.fov * Math.PI / 360);
+  return Math.max(0, Math.tan(stray) * half / uiScales.hud - CROSS * (0.5 - ARM));
+}
+
+/** The crosshair laid out at `scale` of its size, its bars `width` wide in `ink` and `open` further out. */
+function layCross(m: Marks, scale: number, width: number, ink: string, open = 0): void {
+  const side = CROSS * scale + 2 * open;
+  const arm = CROSS * scale * ARM;
   const across = (side - width) / 2;
   // (swelling about its corner, the canary's fault: its top left kept where it stood at rest)
   const off = CROSSHAIR.aboutCorner ? side - CROSS : 0;
@@ -154,8 +167,9 @@ export function followAimMarks(): void {
     const share = CROSSHAIR.hold ?? along(fullAt, BEAT_TIME);
     const beat = full && !reducedMotion() ? keyframed(BEAT, share, easeOut) : 1;
     const bar = (full ? BAR_FULL : BAR) * beat;
-    layCross(m, beat, bar, full ? CROSS_INK_FULL : CROSS_INK);
-    Object.assign(CROSSHAIR, { bar: bar * uiScales.hud, scale: beat });
+    const open = strayed();
+    layCross(m, beat, bar, full ? CROSS_INK_FULL : CROSS_INK, open);
+    Object.assign(CROSSHAIR, { bar: bar * uiScales.hud, scale: beat, open: open * uiScales.hud });
   }
   m.ring.show(ring);
   if (ring) {

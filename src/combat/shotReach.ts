@@ -8,6 +8,8 @@ export interface Shot {
   range: number;
   /** its draw, and what follows the loose (s) */
   draw: number;
+  /** loosed whole at once, its draw only the raise (a crossbow's) */
+  snap?: boolean;
   castTime: number;
   /** arrows a loose, and the turn between two of them (rad) */
   missiles?: number;
@@ -50,4 +52,4 @@ export function sharesStruck(shot: Shot, heading: number, bodies: readonly Body[
 
 /** What a shot at `heading` deals a second of its draw and its follow-through. */
 export const shotWorth = (shot: Shot, heading: number, bodies: readonly Body[]): number =>
-  shot.damage * (1 + (shot.fullBonus ?? 0)) * sharesStruck(shot, heading, bodies) / (shot.draw + shot.castTime);
+  shot.damage * (1 + (shot.fullBonus ?? 0)) * sharesStruck(shot, heading, bodies) / ((shot.snap ? 0 : shot.draw) + shot.castTime);
