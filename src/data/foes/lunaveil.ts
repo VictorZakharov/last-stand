@@ -15,7 +15,7 @@ export const FLOCK = {
  *  second phase `shards` stars come down round her crater, `orbit` m from it, as she lies there. */
 export const MOONFALL = {
   gather: 0.9, climb: 1.25, hunt: 1.7, lock: 1.15, dive: 0.36, stuck: 3.2, rise: 0.75,
-  height: 17, pace: 7, radius: 3.1, hurt: 1.4, edge: 2.2, shards: 6, orbit: 5.4, colour: 0xcfe4ff,
+  height: 17, pace: 7, radius: 3.1, hurt: 1.4, past: 1.4, shards: 6, orbit: 5.4, colour: 0xcfe4ff,
 };
 export const FLOCK_TIME = FLOCK.gather + FLOCK.flight + (FLOCK.pulses - 1) * FLOCK.every + FLOCK.recover;
 

@@ -229,7 +229,7 @@ function hunt(e: Enemy, dt: number): void {
   const to = quarry.get(e)?.() ?? e.pos;
   if (Math.hypot(to.x - e.pos.x, to.z - e.pos.z) > 0.3) e.faceTo(to.x, to.z);
   if (!outOfReach(time)) return;
-  const { x, z } = stalk(e.pos, to, dt, ARENA.radius - MOONFALL.edge);
+  const { x, z } = stalk(e.pos, to, dt, ARENA.radius + MOONFALL.past);
   e.pos.x = x;
   e.pos.z = z;
 }

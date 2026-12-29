@@ -17,6 +17,7 @@ const ALOFT = 0.9 * MOONFALL.height;
 const WAYS = 16;
 const RUN = 4.5;
 
+/** One of her flights watched frame by frame, and the hero walked through it. */
 export class MoonfallWatch {
   /** whether he gets out of the way of the next one */
   dodging = true;
