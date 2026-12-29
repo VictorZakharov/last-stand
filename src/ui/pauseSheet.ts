@@ -34,6 +34,12 @@ export const NARROW = mediaQuery('(max-width: 720px)');
 // can have more room for the two columns than a portrait tablet.
 const stacked = () => windowShare(.94).w < 800;
 const roomy = () => !stacked() && !SHORT() && windowShare(.94).h > 710;
+/** the menu's height where the window has it, and its title's row where that stands over the two buttons */
+const MENU_H = 826;
+const TITLE_ROW = 68;
+/** A desktop window whose menu is well short of its full height (one wider than 16:9, a laptop's 1536x730 with the
+ *  browser's bars): the options' rows stand closer, or the Performance tab ran past its foot. */
+const tight = () => roomy() && Math.min(windowShare(.94).h, MENU_H) - (NARROW() ? TITLE_ROW : 0) < 780;
 /** a co-op partner's text (`$ally-text`) */
 const ALLY_TEXT = '#9ccfff';
 /** the build's quiet lines */
@@ -226,7 +232,7 @@ const SHEET: Sheet = [
       padding: SHORT() ? [6, 18] : [stacked() ? 11 : 16, 25],
       gap: SHORT() ? 2 : 10, maxWidth: windowShare(0.94).w,
       // (in one column the settings are taller, and an upright screen has the room)
-      height: Math.min(windowShare(0.94).h, stacked() ? 1040 : 826) }),
+      height: Math.min(windowShare(0.94).h, stacked() ? 1040 : MENU_H) }),
     look: { fill: ['#1d1109', '#0a0705'], radial: { y: 0, stop: 0.55 }, border: '#090604', radius: 16 },
     ring: () => '', marks: bindingMarks,
   },
@@ -311,14 +317,16 @@ const SHEET: Sheet = [
   { at: '.opt-row', flex: true, hits: true, box: { direction: 'row', alignItems: 'center', justify: 'center', gap: 8,
     margin: [14, 0, 4, 0] }, text: { size: 14, color: INK } },
   { at: '.opt-row input', box: { width: 16, height: 16, margin: [3, 3, 3, 4], shrink: 0 } },
-  { at: '.pb-opts .opt-row', box: () => ({ justify: 'start', margin: SHORT() ? [0, 0, 4, 0] : [4, 0, 14, 0],
-    gap: SHORT() ? 4 : 8 }) },
+  // (closer in one column too: on an upright tablet the time of day in the village ran 22 px past the menu)
+  { at: '.pb-opts .opt-row', box: () => ({ justify: 'start',
+    margin: SHORT() ? [0, 0, 4, 0] : stacked() ? [4, 0, 9, 0] : [4, 0, 14, 0], gap: SHORT() ? 4 : 8 }) },
   // (closer on a short screen: a phone's Performance tab before full screen ran a px past its menu)
   { at: '.pb-opts .quality-row', box: () => ({ direction: 'column', alignItems: 'start', gap: SHORT() ? 4 : 6 }) },
   { at: '.pb-opts .quality-row > span', text: { size: 13, color: INK_DIM } },
   // (a choice at its row's start, as CSS's `inline-flex` stands it: the shared controls centre it, as the card's)
   { at: '.pb-opts .quality-row > .seg', box: { alignSelf: 'start' } },
-  { at: '.pb-opts .opt-advanced', flex: true, box: { direction: 'column', margin: [4, 0, 14, 0] } },
+  { at: '.pb-opts .opt-advanced', flex: true,
+    box: () => ({ direction: 'column', margin: [4, 0, stacked() ? 4 : 14, 0] }) },
   { at: '.pb-opts .opt-advanced summary', hits: true, box: { margin: [0, 0, 8, 0] }, text: { size: 14, color: INK },
     before: { says: '▶  ', text: { size: 9 } } },
   { at: '.pb-opts .opt-advanced[open] summary', before: { says: '▼  ', text: { size: 9 } } },
@@ -360,13 +368,13 @@ const SHEET: Sheet = [
   // (all but the beta features': what's said of one at its way in sends the player to this heading, ui/screens/betaNotice)
   { at: 'div.pb-heading:not(#beta-heading)', when: SHORT, box: { display: 'none' } },
   { at: '.opt-buttons + div.pb-heading', when: () => !SHORT(), box: () => ({ margin: [roomy() ? 22 : 12, 0, 0, 0] }) },
-  { at: '.pb-opts .opt-levels', box: () => ({ gap: SHORT() ? 4 : roomy() ? 16 : 12 }) },
+  { at: '.pb-opts .opt-levels', box: () => ({ gap: SHORT() ? 4 : roomy() ? 16 : stacked() ? 10 : 12 }) },
   { at: '.pb-opts .seg button', when: roomy, box: { padding: [6, 12] } },
   // Separate the label and the reading so the latter never wraps against
   // the previous value's text width, even for a single frame.
   { at: '.pb-opts .seg button:has(small)', flex: true, box: autoBox, text: { align: 'start' } },
   { at: '.pb-opts .seg button small', box: { grow: 1, basis: 0 }, text: { ...readingText, whole: true } },
-  { at: '.pb-opts .opt-row', when: roomy, box: { margin: [10, 0, 17, 0] } },
+  { at: '.pb-opts .opt-row', when: roomy, box: () => ({ margin: tight() ? [7, 0, 12, 0] : [10, 0, 17, 0] }) },
   { at: '.pb-opts #hero-colour-settings', when: roomy, box: { margin: [6, 0, 23, 0] } },
   { at: '.pb-opts .opt-advanced', when: roomy, box: { margin: [14, 0, 8, 0] } },
   { at: '.pb-opts .opt-advanced summary', when: roomy, box: { padding: [6, 9] }, look: { fill: ['#342614', '#181009'] } },
@@ -388,7 +396,8 @@ const SHEET: Sheet = [
   { at: '.opt-buttons .btn', box: () => ({ grow: 1, basis: 0, minWidth: 176,
     padding: [roomy() ? 12 : 10, 5, roomy() ? 12 : 10, 40], justify: 'start' }),
     text: () => ({ size: roomy() ? 14 : 13, spacing: .35, align: 'start' }) },
-  { at: '.pb-opts .volume-row', box: () => ({ gap: SHORT() ? 4 : 12, margin: SHORT() ? [0, 0, 4, 0] : [0, 0, 22, 0] }) },
+  { at: '.pb-opts .volume-row', box: () => ({ gap: SHORT() ? 4 : 12,
+    margin: SHORT() ? [0, 0, 4, 0] : [0, 0, stacked() ? 14 : 22, 0] }) },
   // the levels: a slider each, its name before it and its value after
   { at: '.opt-levels', flex: true, box: { direction: 'column', gap: 4, width: '100%' } },
   { at: '.opt-level', flex: true, hits: true, box: { direction: 'row', alignItems: 'center', gap: 8 },
@@ -422,14 +431,15 @@ const SHEET: Sheet = [
   { at: '.pb-opts .profile-row', when: roomy, box: { alignSelf: 'stretch', alignItems: 'start' } },
   { at: '.profile-parts', when: roomy, box: { padding: 0, alignSelf: 'stretch' } },
   { at: '.profile-parts li[data-reading]', when: roomy,
-    box: { padding: [9, 214, 9, 5], minHeight: 34 }, before: { says: '' },
+    box: () => (tight() ? { padding: [6, 214, 6, 5], minHeight: 28 } : { padding: [9, 214, 9, 5], minHeight: 34 }),
+    before: { says: '' },
     says: (element) => {
       const name = element.getAttribute('data-part')!;
       return compactNames.get(name) ?? name;
     },
     marks: (element) => [
-      costMeter(Number(element.getAttribute('data-share'))),
-      { inset: [9, 3, 'auto', 'auto'], says: element.getAttribute('data-reading')!,
+      costMeter(Number(element.getAttribute('data-share')), tight() ? 9 : 12),
+      { inset: [tight() ? 6 : 9, 3, 'auto', 'auto'], says: element.getAttribute('data-reading')!,
         text: { color: '#ffe3ac', size: 13 } },
     ] },
   { at: '.profile-parts li:nth-child(even)', when: roomy, look: { fill: '#191009' } },
@@ -454,15 +464,14 @@ const SHEET: Sheet = [
     hover: { look: { fill: ['#442a11', '#21160b'], shadow: { color: '#ea900036', blur: 10 } } } },
   { at: '.pbg-door b', when: roomy, text: { size: 21 } },
   { at: '.pbg-door span', when: roomy, text: { size: 16 } },
-  // its foot: Install, the build and its status, and the way to report a bug
-  { at: '.pb-links', flex: true, box: () => ({ direction: 'row', justify: 'center', gap: 6,
-    margin: SHORT() ? [2, 0, 0, 0] : [4, 0, 2, 0] }) },
-  { at: '.pb-links .link', box: { padding: [0, 4] }, text: { line: 1.1 } },
-  { at: '.pb-links .link', when: () => TOUCH() && !SHORT(), box: () => ({ minHeight: 28 / uiScales.ui }) },
-  { at: '.pb-links .link', when: SHORT, box: { padding: [4, 4] }, text: { line: undefined } },
-  { at: '.pb-build', flex: true, box: () => (SHORT()
-    ? { direction: 'row', wrap: true, justify: 'center', alignItems: 'center', gap: [12, 0] }
-    : { direction: 'column', alignItems: 'center', gap: 10 }) },
+  // its foot: the build and its status, the way to report a bug, the source and Install, in one row where it fits (a
+  // row each, they took 60 px of the pages' cell, and the tabs ran past it on a window wider than 16:9)
+  { at: '.pb-build', flex: true, box: () => ({ direction: 'row', wrap: true, justify: 'center', alignItems: 'center',
+    gap: SHORT() ? [12, 0] : [14, 4] }) },
+  // (in one column the build has a row of its own whatever the status says: there "Latest version" coming in as the
+  // menu opened took the second row, and the page over it moved up 20 px)
+  { at: '.pb-build', when: stacked, box: { direction: 'column', wrap: false } },
+  { at: '.pb-links', flex: true, box: { direction: 'row', alignItems: 'baseline' } },
   { at: '#pause :is(.build-info, .build-status)', text: { size: 12, color: BUILD, align: 'center' } },
   { at: '#pause .build-status[data-status="latest"]', text: { color: '#8fae7c' } },
   { at: '#pause .build-status[data-status="newer"]', text: { color: HIGHLIGHT } },

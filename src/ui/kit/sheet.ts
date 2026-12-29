@@ -768,6 +768,9 @@ export class SheetTree implements Forwarded {
       // unseen: left as built, a row a run hides kept What's new's list 20 px shorter than it opened, #1557)
       if (this.preparation === 'building') style.inSteps = true;
     } else if (style.box.display === 'none') {
+      // (a whole pass stops here, so what's in it is followed whole once it shows: woken alone by its switch as the
+      // menu opened, a tab hidden while the window was resized kept its rows at the size before's spacing)
+      if (node.kids.length && (!this.some || this.wholeDepth)) node.wholeAgain = true;
       return;
     } else if (node === this.root) {
       this.builtOnce = true;
@@ -875,10 +878,12 @@ export class SheetTree implements Forwarded {
     }
     // (a shut panel's or hidden prepared sheet's children wait while the window's size moves, followed whole once it
     // stands: a stowed lobby's inventory/stash or a closed pause menu, unseen, sent 36 to 90 changes a frame of a live
-    // resize and filled the label atlas, #1236)
+    // resize and filled the label atlas, #1236. Followed as whole: followed on, only its own children were, and what
+    // had settled in them kept the size before's spacing, so the pause menu opened scrolled after a resize)
     if ((node.shut || (node === this.root && !!this.preparation)) && sizeMoving()) {
       this.unfinished = true;
       node.lively = true;
+      node.wholeAgain = true;
       return;
     }
     const steps = style.inSteps ? 1 : 0;

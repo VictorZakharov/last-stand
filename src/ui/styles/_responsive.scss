@@ -35,9 +35,6 @@
 /* phones held sideways: a small minimap, no objectives or spoils list; the stash's title is at the
    top of the panel, so its filter opens downwards, over the stash */
 @media (max-height: 520px) {
-  /* the pause menu's links, touch too, no taller than their text: the box has no room for a finger's height */
-  .menu-links { row-gap: 0; }
-  .menu-links .link, body.touch .menu-links .link { min-height: 0; padding-block: 4px; line-height: normal; }
   #stash-filter { top: calc(100% + 6px); bottom: auto; }
   /* (the minimap's column, drawn by ui/minimapColumn.ts, is narrower: the buttons beside it stand closer) */
   #hud, #touch { --mm-room: 180px; }
@@ -45,6 +42,10 @@
 }
 /* upright tablets: the panel spans the width, equipment above the stash */
 @media (orientation: portrait) and (max-width: 1000px) and (min-height: 521px) {
+  /* the pause menu in one column: its rows closer, the build on a row of its own (`stacked` in pauseSheet.ts) */
+  .pb-opts .opt-row { margin: 4px 0 9px; }
+  .pb-opts .opt-advanced { margin: 4px 0; }
+  .pb-build { flex-direction: column; flex-wrap: nowrap; }
   #menu { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto; align-items: start; }
   #menu .menu-right, #menu .menu-center { max-height: calc(100vh / var(--ui, 1) - 40px); }
   .menu-right { width: auto; max-width: none; }

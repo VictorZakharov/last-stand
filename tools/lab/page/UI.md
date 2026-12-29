@@ -72,7 +72,8 @@ place, never at the end.
 - `pauseNews.ts`: the date clicked is one whose lines run on into the view, looked for by turning Older on
   (`olderToRunningOn`): the entries are the game's own, and on Dec 22 the first turn ended with a day, so the check
   failed on "no day runs on into the view" with nothing wrong. A date the pager hides is drawn one frame more as it
-  moves on, so only one hidden a frame ago and still drawn is a stray.
+  moves on, so only one hidden a frame ago and still drawn is a stray. Which were hidden is read afresh as each glide
+  begins (`readHiddenAfresh`): kept from the glide before, it blamed a date the frame it hid (820x1180).
 - `textsWhole.ts`: every state counts the kit's texts shown that are blank (a problem) and those too tall for a slot
   (drawn soft, a problem); its canary takes the tallest slot for 1 px, so every text shown must read too tall.
 - `ui.ts`: a state's held keys (`held.keys`) are in `lab.keysHeld` from its opening to its close, through its
