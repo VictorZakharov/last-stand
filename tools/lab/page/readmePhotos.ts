@@ -60,7 +60,9 @@ function asUrl(blob: Blob): Promise<string> {
 }
 
 /** The frame as the game's Take photo saves it (no panels), stepped with `step`'s input. */
-export async function taken(lab: Lab, label: string, note: string, step?: Parameters<Lab['step']>[1]): Promise<Pictured> {
+export async function taken(
+  lab: Lab, label: string, note: string, step?: Parameters<Lab['step']>[1],
+): Promise<Pictured> {
   const photo = takePhoto();
   lab.drawing = true;
   await lab.step(1, step);
@@ -101,26 +103,31 @@ async function photoOf(lab: Lab, label: string, place: Place, note: string): Pro
 const DUSK: Place = {
   hour: 19.2, shot: { from: [-28, 8, 13.5], to: [-3, 1.6, -4], fov: 54 }, hero: [-10, 14.5, 2.6],
 };
+/** The village at dusk, as Take photo saves it. */
 export const dusk = (lab: Lab): Promise<Pictured> => photoOf(lab, 'dusk', DUSK, 'the village at dusk');
 
 /** Highwarden from over its south wall in the late afternoon: the ward at its work, the keep, the lake beyond. */
 const CASTLE: Place = { room: 'castle', hour: 16.5, shot: { from: [22, 34, 40], to: [0, 0, -4], fov: 50 } };
+/** Highwarden from outside, as Take photo saves it. */
 export const castle = (lab: Lab): Promise<Pictured> => photoOf(lab, 'castle', CASTLE, 'Highwarden');
 
 /** The keep's great hall by candlelight, from the lower end of its tables to the Marshal's seat. */
 const KEEP: Place = {
   room: 'castleKeep', hour: 19, shot: { from: [0, 3.2, 3.4], to: [0, 2.9, -10], fov: 62 }, hero: [0, 9, Math.PI],
 };
+/** The keep's great hall, as Take photo saves it. */
 export const keep = (lab: Lab): Promise<Pictured> => photoOf(lab, 'keep', KEEP, 'the great hall of the keep');
 
 /** The council chamber: the round table, the castle's own model on it. */
 const COUNCIL: Place = {
   ...KEEP, shot: { from: [7.3, 2.6, -4.8], to: [12.6, 0.7, -9.6], fov: 66 }, hero: [0, 6, Math.PI],
 };
+/** The council chamber, as Take photo saves it. */
 export const council = (lab: Lab): Promise<Pictured> => photoOf(lab, 'council', COUNCIL, 'the council chamber');
 
 /** The armoury, across the hall from it. */
 const ARMOURY: Place = { ...COUNCIL, shot: { from: [-7.2, 2.6, -4.8], to: [-13.6, 1, -9.6], fov: 66 } };
+/** The armoury, as Take photo saves it. */
 export const armoury = (lab: Lab): Promise<Pictured> => photoOf(lab, 'armoury', ARMOURY, 'the armoury');
 
 /** The musicians' gallery over the hall by day, its rose window lit: the hero at the organ. */
@@ -128,6 +135,7 @@ const GALLERY: Place = {
   room: 'castleKeep', hour: 15, shot: { from: [0, 6.9, 3.8], to: [0, 5.7, 10.4], fov: 70 }, hero: [-1.9, 8.2, 0.5],
   upstairs: true,
 };
+/** The musicians' gallery, as Take photo saves it. */
 export const gallery = (lab: Lab): Promise<Pictured> => photoOf(lab, 'gallery', GALLERY, 'the musicians\' gallery');
 
 /** put away in the Homestead's storage */

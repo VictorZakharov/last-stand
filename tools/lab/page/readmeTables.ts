@@ -104,7 +104,7 @@ const BOARD = { from: new Vec3(2.75, 1.5, 5), to: new Vec3(3.95, 0.98, 3.3), fov
 /** The chess window's view `name`, as its button gives it. */
 const boardView = (name: string): void => document.querySelector<HTMLElement>(`#chess [data-view="${name}"]`)!.click();
 
-/** A game against Brother Hollis at the library's board, nine moves in, turned to by the free view. */
+/** A game against Brother Hollis at the library's board, ten moves in, turned to by the free view. */
 export async function chess(lab: Lab): Promise<Pictured> {
   await toLobby(lab);
   await villagerGame('hollis', 'talk').open(lab);

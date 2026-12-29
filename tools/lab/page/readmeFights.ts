@@ -65,7 +65,7 @@ function standing(at: Vec3, facing: number): Record<string, never> {
 /** the ground between the Stag and the hero (m), and the frames from its breath's start to the fire reaching him */
 const STAG_AWAY = 7;
 const BREATHED = 116;
-/** the camera on the Stag: along its way at him, across it and over the ground, and the point on that way looked at (m) */
+/** the camera on the Stag: along its way at him, across it and over the ground, and the point looked at (m) */
 const STAG_EYE = { along: 4.6, across: -9.8, up: 1.5 };
 const STAG_LOOK = { along: 3.7, up: 3.05 };
 
