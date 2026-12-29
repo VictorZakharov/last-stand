@@ -1,5 +1,6 @@
 // `npm run lab -- heropick`: its command line (help, options) and its work on a side (node/commands/AGENTS.md).
 import { picturePairs, asText, problemsIn, textWithMoments } from '../commandKit.mjs';
+import { frameThreads } from '../frameThreads.mjs';
 import { COMMON_OPTIONS } from '../optionKit.mjs';
 
 /** `lab heropick`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
@@ -18,6 +19,10 @@ export default {
   // (`check --every`'s command line: a first visit's hero, the mage)
   audit: ['--class', 'mage'],
   options: {
+    threads: {
+      kind: 'switch',
+      help: 'with --startup or --returning, compare elapsed and Chrome thread time on the first three frames',
+    },
     returning: {
       kind: 'switch',
       help: 'time the first 600 drawn frames of a saved hero in the village with combat still cold',
@@ -42,6 +47,9 @@ export default {
     ...COMMON_OPTIONS,
   },
   check(options) {
+    if (options.threads && !(options.startup || options.returning)) {
+      throw new Error('heropick: --threads requires --startup or --returning');
+    }
     if (options.returning) {
       if (options.first || options.quick || options.silhouettes || options.startup) {
         throw new Error('heropick: --returning requires a saved hero, without first-visit options');
@@ -55,9 +63,11 @@ export default {
     options.class ??= 'mage';
   },
   each(side, options) {
-    return side.command('heropick', { canary: Boolean(options.canary), quick: Boolean(options.quick),
+    return frameThreads(side, !!options.threads, () => side.command('heropick', {
+      canary: Boolean(options.canary), quick: Boolean(options.quick),
       silhouettes: Boolean(options.silhouettes), startup: Boolean(options.startup),
-      returning: Boolean(options.returning) });
+      returning: Boolean(options.returning),
+    }), true);
   },
   // (--quick's moment written: the screen as the other heroes first stand on the village's hall's dais)
   async finish(results, options, session) {
