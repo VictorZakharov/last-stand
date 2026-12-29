@@ -106,7 +106,9 @@ export default {
   check(options) {
     if (options.frames !== undefined && !(options.frames >= 1)) throw labError('rust --frames: 1 or more');
     if (options.action && !options.routes) throw labError('rust --action needs --routes');
-    if (options.passes && (!options.routes || options.resident)) throw labError('rust --passes needs --routes without --resident');
+    if (options.passes && (!options.routes || options.resident)) {
+      throw labError('rust --passes needs --routes without --resident');
+    }
     if (options.resident && !options.routes) throw labError('rust --resident needs --routes');
     if (options.direct && !options.resident) throw labError('rust --direct needs --resident');
     if (options.reverse && !options.routes) throw labError('rust --reverse needs --routes');

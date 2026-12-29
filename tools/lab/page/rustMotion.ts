@@ -162,7 +162,8 @@ export class MotionCounts {
       })),
       ...(!passes ? [] : this.totals.map((c, i) => {
         const mean = (n: number) => (n / c.frames).toFixed(1);
-        return `  ${phases[i]} work/frame: ${mean(c.solid)} solid draws, ${mean(c.inspections)} full binding inspections, `
+        return `  ${phases[i]} work/frame: ${mean(c.solid)} solid draws, `
+          + `${mean(c.inspections)} full binding inspections, `
           + `${mean(c.recovered)} parked rows restored, ${mean(c.reclaimed)} argument slots restored`;
       })),
       '  visited/active per frame (materials, geometries, instances) ' + reads.join(', '),
