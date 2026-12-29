@@ -17,6 +17,8 @@ place, never at the end.
   own, so the bloom's switches are counted from a frame of each view on.
 - `villageBuiltBehind.ts`, `behindQueue.ts`: the game queues a hero as the one before is done (`queueLobbyWork`), so the
   queue stands empty between two: the check waits for every hero, where it ended at the first and read 1 built for 5.
+  Drain partial builds with `finishInSlices` before dropping the cache. `finishNow` can stop at a worker promise
+  after constructing a player, leaving only four of the five new builds inside the count after a hero switch.
   The lobby hands `buildBehind` its own time, so the canary builds them all in one piece (`queueAllAtOnce`, 929 ms).
 - `villageChestLid.ts`: the stash's chest stands in the hero's living room since #1076, and its lid swings only
   while its room is shown: read on the square, where the chest was, the lid never moved and the check failed on main
