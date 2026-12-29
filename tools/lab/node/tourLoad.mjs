@@ -21,16 +21,19 @@ async function served() {
   execFileSync(process.execPath, [vite, 'build', '--outDir', dist, '--emptyOutDir', '--logLevel', 'error', ...names],
     { env, cwd: tree, stdio: 'inherit' });
   const { preview } = await import('vite');
-  const server = await preview({ root: tree, build: { outDir: dist }, preview: { port: 0, host: '127.0.0.1' }, logLevel: 'silent' });
+  const server = await preview({ root: tree, build: { outDir: dist }, preview: { port: 0, host: '127.0.0.1' },
+    logLevel: 'silent' });
   const { port } = server.httpServer.address();
-  return { url: `http://127.0.0.1:${port}/play.html`, close: () => new Promise((done) => server.httpServer.close(done)) };
+  return { url: `http://127.0.0.1:${port}/play.html`,
+    close: () => new Promise((done) => server.httpServer.close(done)) };
 }
 
 /** The GPU's use by one process (`pid`, the browser's GPU process), by Windows' own counters, so another job's
  *  drawing isn't counted: its busiest engine's mean percent while `of` runs, then the whole GPU's (the driver's), and
  *  the whole machine's processor (what a task manager shows). */
 async function ownGpuUse(pid, of) {
-  const script = `while($true){$s=(Get-Counter '\\GPU Engine(pid_${pid}_*)\\Utilization Percentage','\\Processor(_Total)\\% Processor Time' `
+  const script = `while($true){$s=(Get-Counter '\\GPU Engine(pid_${
+    pid}_*)\\Utilization Percentage','\\Processor(_Total)\\% Processor Time' `
     + `-ErrorAction SilentlyContinue).CounterSamples; $g=$s | Where-Object Path -like '*gpu engine*'; `
     + `$p=$s | Where-Object Path -like '*processor time*'; `
     + `"$(($g | Measure-Object CookedValue -Maximum).Maximum);$($p.CookedValue)"}`;
@@ -81,7 +84,9 @@ async function cost(browser, page, of) {
   const gpu = await ownGpuUse(before.find((p) => p.type === 'GPU')?.id ?? 0, of);
   const seconds = (Date.now() - from) / 1000;
   const after = await cpuTimes(session);
-  const frames = await page.evaluate(() => { const f = window.__frames; window.__frames = null; return f; });
+  const frames = await page.evaluate(() => { const f = window.__frames;
+    window.__frames = null;
+    return f; });
   await session.detach();
   const by = {};
   for (const p of after) {
@@ -94,7 +99,9 @@ async function cost(browser, page, of) {
     worst: frames.at(-1), slow: frames.filter((ms) => ms > 50).length };
 }
 
-const costLine = (name, c) => `${name}: GPU ${c.gpu.own.toFixed(0)}% (the whole GPU ${c.gpu.whole.toFixed(0)}%), machine CPU ${c.gpu.machine.toFixed(0)}%, CPU page ${(c.cpu.renderer ?? 0).toFixed(2)} + `
+const costLine = (name,
+  c) => `${name}: GPU ${c.gpu.own.toFixed(0)}% (the whole GPU ${c.gpu.whole.toFixed(0)}%), machine CPU ${
+    c.gpu.machine.toFixed(0)}%, CPU page ${(c.cpu.renderer ?? 0).toFixed(2)} + `
   + `GPU process ${(c.cpu.GPU ?? 0).toFixed(2)} + other ${(c.cpu.other ?? 0).toFixed(2)} cores, `
   + `${c.fps.toFixed(0)} fps, frame p95 ${c.p95.toFixed(1)} ms, worst ${c.worst.toFixed(0)} ms, ${c.slow} over 50 ms`;
 
@@ -118,22 +125,28 @@ async function breakdown(page, name) {
   const asked = read.marks.find((m) => m.name === 'tour: asked')?.at;
   const flying = read.marks.find((m) => m.name === 'tour: flying')?.at;
   if (asked === undefined || flying === undefined) throw new Error('no tour marks: ' + name);
-  const lines = [`${name}: asked at ${(asked / 1000).toFixed(2)} s of the page, moving ${((flying - asked) / 1000).toFixed(2)} s later`];
+  const lines = [`${name}: asked at ${(asked / 1000).toFixed(2)} s of the page, moving ${((flying - asked)
+    / 1000).toFixed(2)} s later`];
   for (const m of read.marks) {
     if (m.at < asked - 1 || m.at > flying + 1 || m.name === 'tour: asked') continue;
     lines.push(`    ${(m.at - asked).toFixed(0).padStart(6)} ms  ${m.name}`);
   }
   const waited = read.long.filter((t) => t.at + t.ms > asked && t.at < flying);
-  lines.push(`    long tasks in the wait: ${waited.length}, ${waited.reduce((a, t) => a + t.ms, 0).toFixed(0)} ms in all, `
+  lines.push(`    long tasks in the wait: ${waited.length}, ${waited.reduce((a, t) => a + t.ms,
+    0).toFixed(0)} ms in all, `
     + `the longest ${Math.max(0, ...waited.map((t) => t.ms)).toFixed(0)} ms`);
-  for (const t of waited) lines.push(`      ${(t.at - asked).toFixed(0).padStart(6)} ms  ${t.ms.toFixed(0)} ms: ${t.by}`);
+  for (const t of waited) lines.push(`      ${(t.at
+    - asked).toFixed(0).padStart(6)} ms  ${t.ms.toFixed(0)} ms: ${t.by}`);
   return lines.join('\n');
 }
 
 /** With TOUR_PROFILE=1: the page's own thread sampled through `of`, and the functions each long busy stretch was
  *  in (TOUR_UNMINIFIED=1 names them). */
 async function profiled(page, of) {
-  if (!process.env.TOUR_PROFILE) { await of(); return []; }
+  if (!process.env.TOUR_PROFILE) {
+    await of();
+    return [];
+  }
   const session = await page.context().newCDPSession(page);
   await session.send('Profiler.enable');
   await session.send('Profiler.setSamplingInterval', { interval: 500 });
@@ -153,7 +166,10 @@ function busyStretches(profile) {
   profile.samples.forEach((id, i) => {
     now += profile.timeDeltas[i];
     const idle = ['(idle)', '(program)'].includes(nodes.get(id).callFrame.functionName);
-    if (idle) { run = null; return; }
+    if (idle) {
+      run = null;
+      return;
+    }
     if (!run) stretches.push(run = { from: now, to: now, ids: [] });
     run.to = now;
     run.ids.push(id);
@@ -182,7 +198,8 @@ async function hitches(page) {
     marks: performance.getEntriesByType('mark').map((m) => ({ name: m.name, at: m.startTime })) }));
   const flown = read.long.filter((t) => t.at > read.flying);
   const when = (at) => ((at - read.flying) / 1000).toFixed(2);
-  const stops = read.marks.filter((m) => / ready$|^tour: hall built|^tour: held/.test(m.name) && m.name.startsWith('tour: '));
+  const stops = read.marks.filter((m) => / ready$|^tour: hall built|^tour: held/.test(m.name)
+    && m.name.startsWith('tour: '));
   return [...stops.map((m) => `    ready by ${when(m.at)} s of the flight: ${m.name.slice(6)}`),
     ...flown.map((t) => `    long frame at ${when(t.at)} s: ${t.ms.toFixed(0)} ms: ${t.by}`)].join('\n');
 }
@@ -196,7 +213,9 @@ async function watched(context) {
       for (const e of list.getEntries()) {
         const script = [...e.scripts].sort((a, b) => b.duration - a.duration)[0];
         window.__long.push({ at: e.startTime, ms: e.duration, blocking: e.blockingDuration,
-          by: script ? `${script.sourceFunctionName || script.invoker} ${script.sourceURL.split('/').pop()}@${script.sourceCharPosition} ${Math.round(script.duration)} ms` : 'no script' });
+          by: script ? `${script.sourceFunctionName
+            || script.invoker} ${script.sourceURL.split('/').pop()}@${script.sourceCharPosition} ${Math.round(
+              script.duration)} ms` : 'no script' });
       }
     }).observe({ type: 'long-animation-frame', buffered: true });
   });
@@ -221,7 +240,8 @@ async function uncapped(browser) {
  *  left (`&tourbuilt`, so the flight's own cost reads apart from the building's), then the village standing. */
 async function returning(browser, page, url) {
   const lines = [];
-  for (const [name, query] of [['Returning, building as it flies', '?tour=1'], ['Returning, all built first', '?tour=1&tourbuilt']]) {
+  for (const [name, query] of [['Returning, building as it flies', '?tour=1'], ['Returning, all built first',
+    '?tour=1&tourbuilt']]) {
     await page.goto(url + query, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => performance.getEntriesByName('tour: asked').length, null,
       { timeout: 90_000, polling: 50 });
@@ -253,14 +273,17 @@ async function returning(browser, page, url) {
   return lines;
 }
 
+/** Measure the cost of loading the tour on the selected device. */
 export async function tourLoad(labBrowser, { device, first }) {
   const browser = await uncapped(labBrowser);
   const played = device ? DEVICES[device] : null;
   if (device && !played) throw new Error('unknown device ' + device);
-  // (TOUR_SCREEN=2560x1440@1 and TOUR_QUALITY=high play another player's display and setting; TOUR_RUNS=3 flies that often)
+  // (TOUR_SCREEN=2560x1440@1 and TOUR_QUALITY=high play another player's display and setting; TOUR_RUNS=3 flies
+  // that often)
   const set = /^(\d+)x(\d+)@([\d.]+)$/.exec(process.env.TOUR_SCREEN ?? '');
   const screen = played ? screenPlaying(played)
-    : set ? { width: Number(set[1]), height: Number(set[2]), ratio: Number(set[3]) } : { width: 1536, height: 864, ratio: 1.25 };
+    : set ? { width: Number(set[1]), height: Number(set[2]), ratio: Number(set[3]) } : { width: 1536,
+      height: 864, ratio: 1.25 };
   const quality = process.env.TOUR_QUALITY ?? played?.quality;
   const options = { viewport: { width: screen.width, height: screen.height }, deviceScaleFactor: screen.ratio,
     hasTouch: device === 'phone', isMobile: device === 'phone' };

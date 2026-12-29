@@ -39,7 +39,8 @@ function between(a: readonly number[], b: readonly number[]): number {
 }
 
 /** The readings over `samples` (taken every `dt` s), kept for each stop and for the whole flight (`all`). */
-export function readFlight(samples: readonly FlightSample[], dt: number, cuts: readonly number[] = []): Map<string, FlightReading> {
+export function readFlight(samples: readonly FlightSample[], dt: number, cuts: readonly number[]
+  = []): Map<string, FlightReading> {
   const readings = new Map<string, FlightReading>();
   const reading = (stop: string): FlightReading => {
     let found = readings.get(stop);
@@ -69,7 +70,10 @@ function measure(samples: readonly FlightSample[], dt: number, reading: (stop: s
     const lens = Math.abs(b.fov - a.fov) / dt;
     for (const key of [b.stop, 'all']) {
       const r = reading(key);
-      if (turn > r.turn) { r.turn = turn; r.turnAt = b.t; }
+      if (turn > r.turn) {
+        r.turn = turn;
+        r.turnAt = b.t;
+      }
       r.speed = Math.max(r.speed, speed);
       r.lens = Math.max(r.lens, lens);
     }
@@ -86,7 +90,10 @@ function measure(samples: readonly FlightSample[], dt: number, reading: (stop: s
     const jerk = Math.abs(b - a) / dt;
     for (const key of [samples[i + 3].stop, 'all']) {
       const r = reading(key);
-      if (jerk > r.jerk) { r.jerk = jerk; r.jerkAt = samples[i + 3].t; }
+      if (jerk > r.jerk) {
+        r.jerk = jerk;
+        r.jerkAt = samples[i + 3].t;
+      }
     }
   }
 }
@@ -99,13 +106,17 @@ export function flightProblems(readings: ReadonlyMap<string, FlightReading>): st
   const problems: string[] = [];
   for (const [stop, r] of readings) {
     if (stop === 'all') continue;
-    if (r.turn > FLIGHT_LIMITS.turn) problems.push(`${stop}: the view turns ${r.turn.toFixed(0)} deg/s at ${r.turnAt.toFixed(2)} s (most ${FLIGHT_LIMITS.turn})`);
-    if (r.accel > FLIGHT_LIMITS.accel) problems.push(`${stop}: the turn changes ${r.accel.toFixed(0)} deg/s^2 (most ${FLIGHT_LIMITS.accel})`);
-    if (r.jerk > FLIGHT_LIMITS.jerk) problems.push(`${stop}: jerk ${r.jerk.toFixed(0)} deg/s^3 at ${r.jerkAt.toFixed(2)} s (most ${FLIGHT_LIMITS.jerk})`);
+    if (r.turn > FLIGHT_LIMITS.turn) problems.push(`${stop}: the view turns ${r.turn.toFixed(0)} deg/s at ${
+      r.turnAt.toFixed(2)} s (most ${FLIGHT_LIMITS.turn})`);
+    if (r.accel > FLIGHT_LIMITS.accel) problems.push(`${stop}: the turn changes ${r.accel.toFixed(
+      0)} deg/s^2 (most ${FLIGHT_LIMITS.accel})`);
+    if (r.jerk > FLIGHT_LIMITS.jerk) problems.push(`${stop}: jerk ${r.jerk.toFixed(0)} deg/s^3 at ${
+      r.jerkAt.toFixed(2)} s (most ${FLIGHT_LIMITS.jerk})`);
     // (a glide crosses the distance between the game's view and the tour's, so it is allowed more)
     const fastest = stop.startsWith('glide') ? FLIGHT_LIMITS.glideSpeed : FLIGHT_LIMITS.speed;
     if (r.speed > fastest) problems.push(`${stop}: the camera moves ${r.speed.toFixed(1)} m/s (most ${fastest})`);
-    if (r.lens > FLIGHT_LIMITS.lens) problems.push(`${stop}: the lens changes ${r.lens.toFixed(0)} deg/s (most ${FLIGHT_LIMITS.lens})`);
+    if (r.lens > FLIGHT_LIMITS.lens) problems.push(`${stop}: the lens changes ${r.lens.toFixed(0)} deg/s (most ${
+      FLIGHT_LIMITS.lens})`);
   }
   return problems;
 }

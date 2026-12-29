@@ -18,7 +18,8 @@ export default {
     try {
       await side.serve();
       const url = new URL(pick ? '/play.html' : '/play.html?pr1333Tour&tour=1', side.url).href;
-      const report = await timePreview(browser, url, join(OUT, pick ? 'villagetour-first' : 'villagetour-launch'), pick);
+      const report = await timePreview(browser, url, join(OUT, pick ? 'villagetour-first'
+        : 'villagetour-launch'), pick);
       console.log(report.text);
       for (const issue of report.problems) console.error(issue);
       return report.problems.length ? 1 : 0;

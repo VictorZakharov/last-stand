@@ -97,7 +97,8 @@ export function once(audio: Audio): ChunkManifest {
 /** Straight through the entire recording once, with the same padding and joins as a music track. */
 export function spokenLayout(audio: Audio): ChunkLayout {
   const { rate, length } = audio;
-  return { rate, pad: Math.round(PAD * rate), fade: Math.round(FADE * rate), loop: null, chunks: spans(0, length, rate) };
+  return { rate, pad: Math.round(PAD * rate), fade: Math.round(FADE * rate), loop: null, chunks: spans(0, length,
+    rate) };
 }
 
 /** The frames a chunk's file holds: its span and its pad either side, cut to the track. */

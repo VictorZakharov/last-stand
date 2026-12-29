@@ -34,7 +34,8 @@ test('the stops\' own gaps are chosen, not the pauses inside them', () => {
 });
 
 test('ffmpeg\'s silencedetect log is read', () => {
-  const log = '[silencedetect @ 0x1] silence_start: 4.29\n[silencedetect @ 0x1] silence_end: 4.78 | silence_duration: 0.49\n';
+  const log = '[silencedetect @ 0x1] silence_start: 4.29\n[silencedetect @ 0x1] silence_end: 4.78 | '
+    + 'silence_duration: 0.49\n';
   assert.deepEqual(parseSilences(log), [{ start: 4.29, end: 4.78 }]);
 });
 

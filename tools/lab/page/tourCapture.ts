@@ -12,6 +12,7 @@ import { canvasOf, readOpaque } from './pixels';
 import { windOn } from './crest';
 import { quantile } from './timing';
 
+/** Capture the tour with the requested grass setting. */
 export async function captureTour(lab: Lab, grass: boolean): Promise<Report> {
   if (!grass) await windOn(lab, true);
   lab.drawing = true;
@@ -54,7 +55,8 @@ async function measureGrass(lab: Lab): Promise<Report> {
   function stats(values: number[]) {
     values.sort((a, b) => a - b);
     if (values.length < 10 || !quantile(values, 0.5)) throw new Error('Too few GPU timestamps');
-    return `${values.length} frames, median ${quantile(values, 0.5).toFixed(2)} ms, p95 ${quantile(values, 0.95).toFixed(2)} ms`;
+    return `${values.length} frames, median ${quantile(values, 0.5).toFixed(2)} ms, p95 ${quantile(values,
+      0.95).toFixed(2)} ms`;
   }
   return { text: `Very low GPU, normal reach: ${stats(normal)}. Tour reach: ${stats(extended)}.`, problems: [] };
 }
@@ -92,7 +94,8 @@ async function film(lab: Lab): Promise<Report> {
     }
     if (index === 125) {
       const fill = tourPrompt()?.fill;
-      if (!fill || (fill.rect()?.w ?? 0) < (fill.parent?.rect()?.w ?? Infinity) * 0.6) throw new Error('Missing hold progress');
+      if (!fill || (fill.rect()?.w ?? 0) < (fill.parent?.rect()?.w ?? Infinity)
+        * 0.6) throw new Error('Missing hold progress');
     }
   }
   if (Math.abs(index / 30 - tourLength()) > 0.05) throw new Error('Unexpected film duration');
@@ -106,7 +109,8 @@ async function film(lab: Lab): Promise<Report> {
   if (G.player.idle || walked < 0.1) throw new Error('No movement after the title');
   if (!windFrames) throw new Error('Missing closing title particles');
   if (battle.size < 78) throw new Error('Only ' + battle.size + ' distinct co-op frames');
-  return { text: `${index} frames at 30 fps including ${windFrames} wind frames and a ${walked.toFixed(2)} m walk`, problems: [] };
+  return { text: `${index} frames at 30 fps including ${windFrames} wind frames and a ${walked.toFixed(
+    2)} m walk`, problems: [] };
 }
 
 /** A seek completes on the media clock even while the lab holds the camera still. */

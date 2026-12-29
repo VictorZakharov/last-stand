@@ -366,7 +366,10 @@ function pathsOf(line: CommandLine, count: number): string[] {
 
 /** Runs the command `args` (the command line after `npm run music --`) asks for. */
 export function main(args: string[]): void {
-  if (args[0] === 'tour-voice') { tourChunks(tourVoiceCommand(args.slice(1))); return; }
+  if (args[0] === 'tour-voice') {
+    tourChunks(tourVoiceCommand(args.slice(1)));
+    return;
+  }
   const line = readCommandLine(args);
   if (line.command === 'levels') {
     if (line.paths.length === 0) usage(2);

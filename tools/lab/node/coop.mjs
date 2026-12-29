@@ -923,7 +923,8 @@ export async function runCoop(side, options) {
   if (scenarios?.includes('houses') && scenarios.length !== 1) throw labError('coop: houses runs alone');
   if (scenarios?.includes('households') && (scenarios.length !== 1
     || party !== 2)) throw labError('coop: households runs alone on a pair');
-  if (scenarios?.includes('tour') && (scenarios.length !== 1 || party !== 2)) throw labError('coop: tour runs alone on a pair');
+  if (scenarios?.includes('tour') && (scenarios.length !== 1
+    || party !== 2)) throw labError('coop: tour runs alone on a pair');
   if (scenarios?.includes('emotes') && scenarios.length !== 1) throw labError('coop: emotes runs alone');
   if (scenarios?.some(s => s === 'chess' || s === 'chess-drag') && scenarios.length !== 1)
     throw labError('coop: chess runs alone');
@@ -1134,7 +1135,8 @@ export async function runCoop(side, options) {
       return { text: lines.join('\n'), problems };
     }
     if (scenarios?.[0] === 'tour') {
-      const { problems } = await openTogether(pair, { ping, jitter }, lines, false, pictures ? ['Elara', 'Bram'] : undefined);
+      const { problems } = await openTogether(pair, { ping, jitter }, lines, false, pictures ? ['Elara', 'Bram']
+        : undefined);
       const [host, guest] = pair.pages;
       const read = (page, action) => callPage(page, 'coopTour', { action });
       await pair.run(100);
@@ -1151,7 +1153,8 @@ export async function runCoop(side, options) {
           if (here.on !== (cut !== 'skip') || there.on || here.room || !there.visible || there.away ||
               Math.hypot(there.x - before.x, there.z - before.z) > 0.05) failures.push(cut);
         }
-        lines.push(`${viewer === host ? 'Host' : 'Guest'} touring: checked ${cuts.join(', ')} and Skip, failures ${failures.join(', ') || 'none'}`);
+        lines.push(`${viewer === host ? 'Host'
+          : 'Guest'} touring: checked ${cuts.join(', ')} and Skip, failures ${failures.join(', ') || 'none'}`);
         if (!cuts.length || failures.length) problems.push('Tour did not stay local to the viewer');
       }
       if (pictures) {

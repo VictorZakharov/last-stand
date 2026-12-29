@@ -8,27 +8,38 @@ import { tourLoad } from '../tourLoad.mjs';
 /** `lab villagetour`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
   summary: 'the village tour (a first visit\'s guided flight, its voice cut into 9 clips in near silence, its camera '
-    + 'played a frame at a time with smooth motion inside each shot and both glides, each subject in frame and nothing near black, '
+    + 'played a frame at a time with smooth motion inside each shot and both glides, each subject in frame and '
+      + 'nothing near black, '
     + 'its caption inside the window and clear of Skip, Skip at any moment putting everything back, shown once, '
     + 'replayed from the pause menu, no program compiled; pictured a stop a tile and across the tour)',
   help: 'the village tour as a player meets it: the voice file\'s 9 clips (order, pace against text, clean cuts, '
-    + 'silent gaps), the camera path (speed, acceleration and turn bounded, each landmark reached during its line) and the whole '
-    + 'tour flown a frame at a time with the camera read each frame (turn, its change, jerk, speed, lens; including the title blowing away), every stop pictured with its subject in frame and not near black, the '
-    + 'caption inside the window and clear of Skip at the screen given with --screen, Start after blocked autoplay with audible narration, Skip at the opening, 8 s and the close, the '
+    + 'silent gaps), the camera path (speed, acceleration and turn bounded, each landmark reached during its '
+      + 'line) and the whole '
+    + 'tour flown a frame at a time with the camera read each frame (turn, its change, jerk, speed, lens; '
+      + 'including the title blowing away), every stop pictured with its subject in frame and not near black, the '
+    + 'caption inside the window and clear of Skip at the screen given with --screen, Start after blocked '
+      + 'autoplay with audible narration, Skip at the opening, 8 s and the close, the '
     + 'first visit\'s rules, the pause menu\'s replay, and no program compiled. --canary plants a whip, a late '
     + 'clip, a cut in speech and a snap in the view, each of which must be caught',
   options: {
     views: { kind: 'switch', help: 'check the camera path and frame the landmarks without playing every frame' },
     night: { kind: 'switch', help: 'start and finish at 23:00, then inspect the landmarks under the party clock' },
-    film: { kind: 'switch', help: 'record the complete flight and handoff at 30 fps, including a partial hold (--night: at 23:00)' },
+    film: { kind: 'switch',
+      help: 'record the complete flight and handoff at 30 fps, including a partial hold (--night: at 23:00)' },
     grass: { kind: 'switch', help: 'compare GPU times with normal and extended grass at the opening (--boot verylow)' },
-    zfight: { kind: 'switch', help: 'draw each half second twice a hair apart and list where surfaces fight over pixels' },
-    load: { kind: 'switch', help: 'the shipping build on a real clock: asking to first move, cold, warm and a first visit, then CPU and GPU in the flight against the village (--device phone|laptop)' },
-    device: { kind: 'choice', choices: ['phone', 'laptop'], usage: 'phone|laptop', help: 'with --load: play a player\'s device (phone, laptop)' },
+    zfight: { kind: 'switch',
+      help: 'draw each half second twice a hair apart and list where surfaces fight over pixels' },
+    load: { kind: 'switch',
+      help: 'the shipping build on a real clock: asking to first move, cold, warm and a first visit, then CPU '
+        + 'and GPU in the flight against the village (--device phone|laptop)' },
+    device: { kind: 'choice', choices: ['phone', 'laptop'], usage: 'phone|laptop',
+      help: 'with --load: play a player\'s device (phone, laptop)' },
     preview: { kind: 'switch', help: 'time the deployed PR 1333 tour in a fresh browser context' },
-    launch: { kind: 'switch', help: 'start a clean local game, check the loading bar, hall and walking after playback' },
+    launch: { kind: 'switch',
+      help: 'start a clean local game, check the loading bar, hall and walking after playback' },
     pick: { kind: 'switch', help: 'with --launch, choose a hero on a first visit at Very low quality' },
-    canary: { kind: 'switch', help: 'plant faults the checks must catch: a whip in the path, a late camera, a cut in speech' },
+    canary: { kind: 'switch',
+      help: 'plant faults the checks must catch: a whip in the path, a late camera, a cut in speech' },
     quick: { kind: 'switch', help: 'the measures alone, no pictures' },
     ...COMMON_OPTIONS,
   },
@@ -72,7 +83,8 @@ export default {
 };
 
 /** The shipping build on a real clock, with an existing hero and no cached rooms or audio. */
-export async function timePreview(browser, url = 'https://pr-1333.ls.wellscoped.dev/play?tour=1', output, first = false) {
+export async function timePreview(browser, url = 'https://pr-1333.ls.wellscoped.dev/play?tour=1', output, first
+  = false) {
   const problems = [], lines = [];
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   try {
@@ -165,7 +177,8 @@ export async function timePreview(browser, url = 'https://pr-1333.ls.wellscoped.
     if (output) {
       const marks = await page.evaluate(() => performance.getEntriesByType('mark')
         .filter(m => m.name.startsWith('tour: ')).map(m => ({ name: m.name.slice(6), ms: m.startTime })));
-      lines.push('Tour marks from request (ms): ' + marks.map(m => m.name + ' ' + Math.round(m.ms - marks[0].ms)).join(', '));
+      lines.push('Tour marks from request (ms): ' + marks.map(m => m.name + ' ' + Math.round(m.ms
+        - marks[0].ms)).join(', '));
       const position = () => page.evaluate(async () => {
         const { G } = await import('/src/state.ts');
         return { x: G.player.pos.x, z: G.player.pos.z, idle: G.player.idle };
@@ -179,7 +192,8 @@ export async function timePreview(browser, url = 'https://pr-1333.ls.wellscoped.
       lines.push(`Walked ${moved.toFixed(2)} m after the tour, idle=${after.idle}`);
       if (after.idle || moved < 0.1) problems.push('Could not walk after the tour');
     }
-    lines.push(`Preview opened at ${opening.toFixed()} ms, captions at ${start.toFixed()} ms, handoff after ${seconds.toFixed(2)} s`);
+    lines.push(`Preview opened at ${opening.toFixed()} ms, captions at ${start.toFixed()} ms, handoff after ${
+      seconds.toFixed(2)} s`);
     if (Math.abs(seconds - 44.62) > 1) problems.push('Unexpected tour duration');
     return { text: lines.join('\n'), problems };
   } finally { await context.close(); }

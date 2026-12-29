@@ -792,7 +792,8 @@ function deviceLine(device: Device, gpuWhole: number[]): string {
   const gpu = spreadOf(gpuWhole.map((time) => time * device.readTimes));
   const fps = Math.round(1000 / gpu.median);
   const p95 = quantile([...gpuWhole].sort((a, b) => a - b), 0.95);
-  return `  as the ${device.name}: the frame ${ms(gpu.median)} ms (90th ${ms(gpu.p90)}, 95th ${ms(p95)}), ${fps} fps, its GPU's (the `
+  return `  as the ${device.name}: the frame ${ms(gpu.median)} ms (90th ${ms(gpu.p90)}, 95th ${ms(p95)}), ${
+    fps} fps, its GPU's (the `
     + `page's work beside it, ${device.pageWork} in its reports)`;
 }
 

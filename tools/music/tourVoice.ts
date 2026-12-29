@@ -1,7 +1,8 @@
 // The village tour's voice made from the narrator's one take (`npm run music -- tour-voice <take.mp3> <out.mp3>`):
 // the take is cut into one clip a stop (where `tourClips.ts` finds the stops change), each clip trimmed to its speech,
 // faded 15 ms at both ends (no click), brought to the same loudness, slowed with its pitch kept (`--tempo`, 0.92: the
-// take ran quick) and packed one after another into a single mono MP3 with a gap of silence after each, then streamed as
+// take ran quick) and packed one after another into a single mono MP3 with a gap of silence after each, then
+// streamed as
 // Opus chunks by the game. It writes the clip times (tour-voice.json) beside
 // the MP3, and every clip as a WAV in `out/tour/` for listening to.
 import { spawnSync } from 'node:child_process';
@@ -16,7 +17,9 @@ const OUT = join(dirname(fileURLToPath(import.meta.url)), 'out', 'tour');
 const PAD = 0.08;
 /** a clip's fades at its ends (s) */
 const FADE = 0.015;
-/** the silence after each clip in the packed file (s): 0.9 left the tour 1.0 s of dead air at each stop's end, with the fade over it; 0.45 let the next cut's fade begin 0.17 s after a line's last word, before the sound out of the device (later than the element's clock) had said it, so "and the Mage" was said over the next place */
+/** the silence after each clip in the packed file (s): 0.9 left the tour 1.0 s of dead air at each stop's end, with
+ * the fade over it; 0.45 let the next cut's fade begin 0.17 s after a line's last word, before the sound out of the
+  * device (later than the element's clock) had said it, so "and the Mage" was said over the next place */
 const GAP = 0.6;
 /** the silence put after each sentence inside a clip (s), the narrator's own pause kept besides */
 const BREATH = 0;
@@ -57,7 +60,8 @@ function speechSpan(silences: Silence[], total: number): [number, number] {
 /** The mean and peak volume of a file (dB). */
 function volumeOf(path: string): { mean: number; peak: number } {
   const log = ffmpeg(['-i', path, '-af', 'volumedetect', '-f', 'null', '-']);
-  return { mean: Number(/mean_volume: (-?[\d.]+)/.exec(log)![1]), peak: Number(/max_volume: (-?[\d.]+)/.exec(log)![1]) };
+  return { mean: Number(/mean_volume: (-?[\d.]+)/.exec(log)![1]),
+    peak: Number(/max_volume: (-?[\d.]+)/.exec(log)![1]) };
 }
 
 /** The clips' bounds in the take (s): each from the end of the silence before it to the start of the one after, the
@@ -77,7 +81,8 @@ export function clipBounds(take: string, total: number): { from: number; to: num
 /** Where a clip is cut into its sentences: the middles of its `count` longest silences (s in the clip), in order. */
 function pauseCuts(clip: string, count: number): number[] {
   if (count < 1) return [];
-  const found = parseSilences(ffmpeg(['-i', clip, '-af', `silencedetect=noise=${QUIET}:d=${LEAST_PAUSE}`, '-f', 'null', '-']));
+  const found = parseSilences(ffmpeg(['-i', clip, '-af', `silencedetect=noise=${QUIET}:d=${LEAST_PAUSE}`, '-f',
+    'null', '-']));
   const inside = found.filter((silence) => silence.start > 0.3 && silence.end - silence.start >= LEAST_PAUSE);
   const longest = [...inside].sort((x, y) => (y.end - y.start) - (x.end - x.start)).slice(0, count);
   return longest.map((silence) => (silence.start + silence.end) / 2).sort((x, y) => x - y);
@@ -150,7 +155,8 @@ export function tourVoiceCommand(args: string[]): string {
     process.exit(2);
   }
   const places = makeVoice(take, out, tempo);
-  for (const p of places) console.log(`${p.id.padEnd(9)} ${p.start.toFixed(2).padStart(7)} s  ${p.length.toFixed(2)} s`);
+  for (const p of places) console.log(`${p.id.padEnd(9)} ${p.start.toFixed(2).padStart(7)} s  ${p.length.toFixed(
+    2)} s`);
   const last = places[places.length - 1];
   console.log(`${places.length} clips, ${(last.start + last.length).toFixed(2)} s, tempo ${tempo}: ${out}`);
   return out;

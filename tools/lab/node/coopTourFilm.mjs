@@ -2,6 +2,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+/** Record the host and guest during the guided village tour. */
 export async function recordTourParty(pair, pictures, startFrames) {
   const folder = join(pictures, 'tour-hd');
   mkdirSync(folder, { recursive: true });

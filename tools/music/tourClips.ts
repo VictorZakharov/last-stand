@@ -14,7 +14,10 @@ export function parseSilences(log: string): Silence[] {
     const s = /silence_start: (-?[\d.]+)/.exec(line);
     if (s) start = Math.max(0, Number(s[1]));
     const e = /silence_end: ([\d.]+)/.exec(line);
-    if (e && start !== null) { out.push({ start, end: Number(e[1]) }); start = null; }
+    if (e && start !== null) { out.push({
+      start, end: Number(e[1]) });
+      start = null;
+    }
   }
   return out;
 }
@@ -23,7 +26,8 @@ export function parseSilences(log: string): Silence[] {
  *  `to`, s): one silence for each boundary, in order, each distinct. A narrator keeps a steady pace, so the choice
  *  is the one whose stops all run nearest the pace of the whole (the sum of each stop's squared log-ratio to it least),
  *  found by dynamic programming over the candidates. */
-export function pickBoundaries(candidates: readonly Silence[], lengths: readonly number[], from: number, to: number): Silence[] {
+export function pickBoundaries(candidates: readonly Silence[], lengths: readonly number[], from: number,
+  to: number): Silence[] {
   const stops = lengths.length, n = stops - 1, m = candidates.length;
   if (m < n) throw new Error(`only ${m} silences for ${n} boundaries`);
   const pace = lengths.reduce((a, b) => a + b, 0) / (to - from);
@@ -38,16 +42,25 @@ export function pickBoundaries(candidates: readonly Silence[], lengths: readonly
     for (let j = i; j < m; j++) {
       for (let k = i - 1; k < j; k++) {
         const c = cost[i - 1][k] + off(lengths[i], mid[j] - mid[k]);
-        if (c < cost[i][j]) { cost[i][j] = c; back[i][j] = k; }
+        if (c < cost[i][j]) {
+          cost[i][j] = c;
+          back[i][j] = k;
+        }
       }
     }
   }
   let best = -1, bestCost = Infinity;
   for (let j = 0; j < m; j++) {
     const c = cost[n - 1][j] + off(lengths[stops - 1], to - mid[j]);
-    if (c < bestCost) { bestCost = c; best = j; }
+    if (c < bestCost) {
+      bestCost = c;
+      best = j;
+    }
   }
   const picked: Silence[] = [];
-  for (let i = n - 1, j = best; i >= 0; i--) { picked.unshift(candidates[j]); j = back[i][j]; }
+  for (let i = n - 1, j = best; i >= 0; i--) {
+    picked.unshift(candidates[j]);
+    j = back[i][j];
+  }
   return picked;
 }

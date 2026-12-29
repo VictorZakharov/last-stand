@@ -6,6 +6,7 @@ import type { Lab } from './lab';
 import { canvasOf, readOpaque } from './pixels';
 import { Vec3 } from './sceneApi';
 
+/** Track whether the tour attack is active or being filmed. */
 export const tourAttack = { active: false, filming: false };
 let jpeg = '';
 
@@ -20,7 +21,8 @@ export function takePartyFrame(): void {
 }
 
 /** Only draw the host. Both players use their equipped skills, simulation and network. */
-export function coopTourFilm(lab: Lab, { action }: { action: 'party' | 'close' | 'frame' | 'host' | 'guest' | 'attack' | 'record' }) {
+export function coopTourFilm(lab: Lab,
+  { action }: { action: 'party' | 'close' | 'frame' | 'host' | 'guest' | 'attack' | 'record' }) {
   if (action === 'party' || action === 'close') {
     lab.drawing = action === 'party';
     tourAttack.filming = lab.drawing;
