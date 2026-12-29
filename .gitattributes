@@ -6,3 +6,5 @@ src/engine/pkg/BUILT_FROM -linguist-generated diff merge
 src/engine/pkg/runtime/BUILT_FROM -linguist-generated diff merge
 src/engine/pkg-webgl/** linguist-generated=true -diff -merge
 src/engine/pkg-webgl/BUILT_FROM -linguist-generated diff merge
+src/engine/pkg-people/** linguist-generated=true -diff -merge
+src/engine/pkg-people/BUILT_FROM -linguist-generated diff merge
