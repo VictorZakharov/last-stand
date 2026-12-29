@@ -197,7 +197,8 @@ export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean, front = fa
       view.pos.copy(view.look).addScaledVector(way, -8.4);
       view.pos.y += 12;
       holdSideView(view, rake, lamp);
-      for (const [name, events] of [['moonshear', 7], ['starfall', 1], ['flock', 1 + FLOCK.pulses], ['echoes', 5]] as const) {
+      const counts = [['moonshear', 7], ['starfall', 1], ['flock', 1 + FLOCK.pulses], ['echoes', 5]] as const;
+      for (const [name, events] of counts) {
         const began = await filmed(150, () => strikes(foe));
         const move = foe.action;
         if (!began || !move) {
@@ -216,7 +217,8 @@ export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean, front = fa
         sequence.push(`${travelled.toFixed(1)} m, ${Math.round(lost)} life lost`);
         if (name === 'flock') {
           sequence.push(`${poisonHits} poison hits`);
-          if (!flockSeen || !escaped || !poisonHits || poisonHits >= FLOCK.pulses) faults.push('missed poison or escape');
+          if (!flockSeen || !escaped || !poisonHits || poisonHits >= FLOCK.pulses)
+            faults.push('missed poison or escape');
         } else if (lost) faults.push(`hit during ${name}`);
         if (name !== 'moonshear' && travelled < 2) faults.push(`no sidestep during ${name}`);
         if (!finished || move.events.some(event => !event.done)) faults.push(`${name} did not finish`);
