@@ -7,7 +7,7 @@
 // as three's shader poses it, its normals with it), and drawn in the parts' place, which are taken off every layer meanwhile. Nothing
 // new compiles: a set with a rigid part is drawn as a plain mesh with that part's material, whose program is the rigid
 // parts'; a set of skinned parts alone is drawn as a skinned mesh on one bone that never moves, with the first part's
-// material, whose program is theirs. It's made a slice a frame (`SLICE_MS`), each set drawn in its parts' place as
+// material. The row shares a slice per frame (`STILL_SLICE_MS`), with each set drawn in its parts' place as
 // it's made (its upload a frame of its own), and made again from the start as soon as a part it was made of changes
 // (his far detail, his gear shown or hidden). `?stillAsOne=0` draws each part on its own.
 import {
@@ -30,7 +30,7 @@ export const stillAsOne = {
 };
 
 /** how long a frame's slice of the merge goes on (ms, by `perfClock`): two heroes' parts are some 60k vertices */
-const SLICE_MS = 1.5;
+export const STILL_SLICE_MS = 1.5;
 
 /** A part as it was merged: the mesh, what it drew and the layers it was drawn on (it's taken off every layer while
  *  merged: hidden, what hangs from it would go with it). */
@@ -309,27 +309,28 @@ export class StillAsOne {
     return `${where}, ${this.merged.length} parts merged, stepped ${this.stepped} times${why}${on}`;
   }
 
-  /** The merge a slice further, or begun again once a part it was made of changed. */
-  step(): void {
+  /** Always release stale pieces. Return the time left in the row's merge slice. */
+  step(left: number): number {
     this.stepped++;
     // (read each step: the lab draws a frame merged and one not, `lab village`)
     if (!stillAsOne.on) this.letGo('held off');
     else if (this.stale()) this.letGo(this.staleWhy());
-    if (!stillAsOne.on || this.done) return;
+    if (left <= 0 || !stillAsOne.on || this.done) return left;
     this.steps ??= this.merge();
     const since = perfClock.now();
     // (one merged mesh shown a frame at most: each is a mesh the engine takes whole in the frame it's first drawn, and
     // shown in one slice together they were frames of 50 to 80 ms with the CPU 4 times slower, `slowMeshes.ts`)
     const shown = this.meshes.length;
-    while (perfClock.now() - since < SLICE_MS && this.meshes.length === shown) {
+    while (perfClock.now() - since < left && this.meshes.length === shown) {
       const step = this.steps.next();
       if (!step.done) continue;
       this.steps = null;
       // (a part changed as it was merged: begun again next frame)
       if (step.value) this.done = true;
       else this.letGo('a part changed as it was merged');
-      return;
+      break;
     }
+    return left - (perfClock.now() - since);
   }
 
   /** `undo`, counted with why, where something but his leaving lets the merge go. */

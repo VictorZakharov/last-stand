@@ -1,6 +1,7 @@
 // A frame can stall anywhere when its thread isn't running. Compare the elapsed
 // step with Chrome's thread clock. Keep the strict gate independent of tracing.
 import { LIMIT } from '../page/callbacks.ts';
+import { SECTION, splitCpu, cpuParts } from './turnCpu.mjs';
 const PREFIX = 'lab-frame/';
 const RENDER = 'bulwark-render/', PRESENT = 'bulwark-present/';
 
@@ -87,16 +88,23 @@ function reportWork(report, marks, worker) {
 }
 
 /** Keep the steps in play order for the frame numbers. Require a thread clock for every measured step. */
-export function phaseWork(marks, phases) {
+export function phaseWork(marks, phases, sections = [], events = []) {
   const groups = new Map();
   const calls = imageWork(marks, phases?.length, false);
+  const parts = sections.length ? splitCpu([...marks, ...sections]) : null;
   const byFrame = new Map(calls.map(row => [row.label, row.cpu]));
   for (const [i, phase] of phases.entries()) {
     const time = byFrame.get(String(i));
     if (!time || !phase) throw new Error('missing phase or thread time for step ' + i);
     if (!groups.has(phase)) groups.set(phase, []);
     const frames = groups.get(phase);
-    frames.push({ time, frame: frames.length });
+    frames.push({ time, frame: frames.length, label: String(i) });
+  }
+  // Compare the same angles on each revolution, including the first movement after wrapping.
+  const angles = new Set([1]);
+  const spin = phase => /^turn \d+$/.test(phase);
+  if (parts) for (const [phase, frames] of groups) {
+    if (spin(phase)) angles.add(frames.reduce((a, b) => a.time > b.time ? a : b).frame);
   }
   const lines = ['Game CPU by phase (Chrome main-thread ms, zero-based frames)'];
   for (const [phase, frames] of groups) {
@@ -105,34 +113,42 @@ export function phaseWork(marks, phases) {
     const peaks = frames.slice(-3).reverse().map(f => '#' + f.frame + ' ' + ms(f.time));
     lines.push(`  ${phase} (${frames.length}): p50 ${at(.5)}, p95 ${at(.95)}, p99 ${at(.99)}, `
       + `peaks ${peaks.join(', ')}`);
+    if (!parts) continue;
+    for (const [i, row] of frames.toReversed().entries()) {
+      if (i >= 3 && !(spin(phase) && angles.has(row.frame))) continue;
+      lines.push('    CPU #' + row.frame + ' ' + ms(row.time) + ' ms, ' + cpuParts(parts.get(row.label), events));
+    }
   }
   return lines.join('\n');
 }
 
-/** Collect thread timings only in an explicitly traced run. */
-export async function frameThreads(side, enabled, run, marksOnly = false, { work, worker, meshlets, phases } = {}) {
-  if (!enabled) return run();
-  const session = await side.page.context().newCDPSession(side.page);
-  const marks = [], tasks = [];
+/** Start only for the part of a command we need. Call the returned reader once, even on failure. */
+export async function beginFrameTrace(page, marksOnly = true, { work, slices } = {}) {
+  const session = await page.context().newCDPSession(page);
+  const marks = [], tasks = [], sections = [], events = [];
   session.on('Tracing.dataCollected', ({ value }) => {
     for (const event of value) {
       if (event.name.startsWith(PREFIX) || (work && (event.name.startsWith(RENDER)
         || event.name.startsWith(PRESENT)))) marks.push(event);
+      else if (slices && event.name.startsWith(SECTION)) sections.push(event);
+      else if (slices && event.cat?.includes('v8') && event.tdur >= 500) events.push(event);
       else if (event.name === 'RunTask' && event.dur > 1000) tasks.push(event);
     }
   });
-  let report, rows;
   try {
     await session.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: {
       // A long route needs timestamps on its own marks. Collecting every browser task for
       // the optional upper bound filled 64 MiB and stalled trace delivery for over 30 s.
-      includedCategories: marksOnly ? ['blink.user_timing'] : ['blink.user_timing', 'toplevel'],
+      includedCategories: ['blink.user_timing', ...(!marksOnly ? ['toplevel'] : []), ...(slices ? ['v8'] : [])],
       excludedCategories: ['*'], recordMode: 'recordContinuously',
       traceBufferSizeInKb: 65536,
     } });
+  } catch (error) {
+    await session.detach().catch(() => {});
+    throw error;
+  }
+  return async () => {
     try {
-      report = await run();
-    } finally {
       let timer;
       const complete = new Promise((resolve, reject) => {
         // The full Crypt walk can fill the 64 MiB buffer. Delivering it over CDP under
@@ -145,9 +161,30 @@ export async function frameThreads(side, enabled, run, marksOnly = false, { work
       } finally {
         clearTimeout(timer);
       }
+      return { marks, tasks, sections, events };
+    } finally {
+      await session.detach().catch(() => {});
     }
+  };
+}
+
+/** Collect thread timings only in an explicitly traced run. */
+export async function frameThreads(side, enabled, run, marksOnly = false,
+  { work, worker, meshlets, phases, slices } = {}) {
+  if (!enabled) return run();
+  const finish = await beginFrameTrace(side.page, marksOnly, { work, slices });
+  let report, rows;
+  try {
+    let data;
+    try {
+      report = await run();
+    } finally {
+      data = await finish();
+    }
+    const { marks, tasks, sections, events } = data;
     if (phases) {
-      report.text += '\n' + phaseWork(marks, report.threadPhases);
+      if (slices && !sections.length) throw new Error('missing Chrome CPU sections');
+      report.text += '\n' + phaseWork(marks, report.threadPhases, sections, events);
       return report;
     }
     if (meshlets) {
@@ -166,8 +203,6 @@ export async function frameThreads(side, enabled, run, marksOnly = false, { work
     // A bad trace still fails the command. Never discard the measured callbacks or
     // the strict failures already returned by the page when the trace is lost.
     return { ...report, problems: [...(report.problems ?? []), 'Chrome frame trace failed: ' + error.message] };
-  } finally {
-    await session.detach().catch(() => {});
   }
   const lines = rows.map(({ label, elapsed, cpu, bound }) => {
     const work = cpu !== null ? ms(cpu) : bound === undefined ? '?' : '<=' + ms(bound);
