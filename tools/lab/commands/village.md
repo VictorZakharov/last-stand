@@ -12,9 +12,9 @@ options every command takes) for its size.
 `--only names` runs the checks whose names have any of these in them (`--only lampsAlike,hallWalls`; the names are
 the check functions' in `page/village.ts`): the whole takes minutes.
 
-`--only fountainWaterFlows` checks that both the fountain curtains and the jets change as time advances. It reads
-each mesh on its own from a fixed camera and ignores the grade's film grain. `--canary` holds the clock still.
-Add `--film --screen 960x720@1` to capture 2.5 seconds at 20 fps in `out/fountain/flow-%d.png`.
+`--only fountainWaterFlows` checks each spout, the top jet and both spills for contrast and motion at noon and midnight.
+`--canary` freezes the clock. `--film --screen 960x720@1` records both at 20 fps for 2.5 s each
+in `out/fountain/flow-%d.png` and `night-%d.png`.
 
 `--only castingOutsideYard` (any hero class) casts in the outdoor yard, crosses the boundary with a
 cast pending, then tries the same attack and channel on the square, under its map, and in both Homestead rooms.

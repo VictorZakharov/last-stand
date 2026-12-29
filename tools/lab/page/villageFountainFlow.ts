@@ -1,30 +1,57 @@
 // The falling water must scroll on screen while its meshes and camera stay in place.
 import { Vec3, Mesh, Material } from './sceneApi';
 import { G } from '../../../src/state';
+import { RUST } from '../../../src/engine';
 import { lookOf } from '../../../src/engine/custom';
 import { heldHour, holdHour } from '../../../src/game/clock';
 import { holdAdaptation } from '../../../src/core/renderer';
-import { canvasSize, drawFrame, type Canvas, type CanvasBox } from './light';
-import { tileOf } from './hallGlow';
+import { drawFrame, drawNow, type Canvas, type CanvasBox } from './light';
+import { BOWL, SPOUT, TOP } from '../../../src/world/fountainStone';
+import { boxRound, tileOf } from './hallGlow';
 import type { Lab, Pictured } from './lab';
 import type { LightsChecked } from './villageLights';
 
 const PHASE_STEP = 0.29;
-const LEAST_VISIBLE = 20;
-// The grade varies by up to 0.025 with time even in a still scene. Leave room for 8-bit rounding too.
+// The grade alone can change a channel by 0.025 between frames. Require more contrast to call a stream visible.
 const ABOVE_GRAIN = 8 / 255;
+const VISIBLE = 20 / 255;
 
-function changedPixels(first: Canvas, next: Canvas): number {
+function changedPixels(first: Canvas, next: Canvas, box: CanvasBox, threshold: number): number {
   let changed = 0;
-  for (let at = 0; at < first.pixels.length; at += 4) {
-    if (Math.max(Math.abs(first.pixels[at] - next.pixels[at]),
-      Math.abs(first.pixels[at + 1] - next.pixels[at + 1]),
-      Math.abs(first.pixels[at + 2] - next.pixels[at + 2])) > ABOVE_GRAIN) changed++;
+  for (let y = box.bottom; y < box.bottom + box.height; y++) {
+    let at = 4 * (y * first.width + box.left);
+    for (let x = 0; x < box.width; x++, at += 4) {
+      if (Math.max(Math.abs(first.pixels[at] - next.pixels[at]),
+        Math.abs(first.pixels[at + 1] - next.pixels[at + 1]),
+        Math.abs(first.pixels[at + 2] - next.pixels[at + 2])) > threshold) changed++;
+    }
   }
   return changed;
 }
 
-/** Reads the curtains and the jets separately so motion in one cannot hide a frozen texture in the other. */
+// The jets share a draw. Look down enough to see the first stretch out of each mouth clear of the others.
+function outlets() {
+  return [
+    [
+      { name: 'lower spill', box: boxRound(new Vec3(0, 1.35, BOWL.r + 0.24), 0.55) },
+      { name: 'upper spill', box: boxRound(new Vec3(0, 2.35, TOP.r + 0.14), 0.4) },
+    ],
+    [
+      { name: 'top jet', box: boxRound(new Vec3(0, TOP.tip + 0.2, 0), 0.46) },
+      ...Array.from({ length: 4 }, (_, k) => {
+        const at = new Vec3(0.12, SPOUT.y + 0.19, SPOUT.at + 0.5).applyAxisAngle(new Vec3(0, 1, 0), k * Math.PI / 2);
+        return { name: `spout ${k + 1}`, box: boxRound(at, 0.58) };
+      }),
+    ],
+  ];
+}
+
+function flowAt(time: number): void {
+  G.time = time;
+  G.arena.update(0, time);
+}
+
+/** Check each outlet at noon and midnight. A moving spill must never cover up a dry spout. */
 export async function fountainWaterFlows(lab: Lab, canary: boolean, film = false): Promise<LightsChecked> {
   const fountain = G.scene.getObjectByName('fountain');
   if (!fountain?.parent) throw new Error('lab: village: the fountain was not found');
@@ -32,67 +59,76 @@ export async function fountainWaterFlows(lab: Lab, canary: boolean, film = false
     && node.material instanceof Material && lookOf(node.material)?.shader.name === 'fountain-falling');
   if (falls.length !== 2) throw new Error('lab: village: expected the fountain curtain and jet meshes');
 
+  if (film) await lab.step(210); // let the village title fade before framing the upper bowl
   const hour = heldHour();
-  holdHour(12);
-  await lab.step(2);
-  const time = G.time;
   const camera = G.camera;
-  const eye = camera.position.clone(), turn = camera.quaternion.clone();
-  const hidden = [...fountain.parent.children.filter((node) => node !== fountain), ...fountain.children]
-    .filter((node) => node.visible);
-  const { width, height } = canvasSize();
-  const box: CanvasBox = {
-    left: Math.floor(width * 0.35), bottom: Math.floor(height * 0.3),
-    width: Math.floor(width * 0.3), height: Math.floor(height * 0.4),
-  };
-  const lines: string[] = [];
-  const problems: string[] = [];
+  const lines: string[] = [], problems: string[] = [];
   const moments: Pictured[] = [];
-  holdAdaptation(true);
-  try {
-    if (film) {
-      // Two full cycles of both scrolls (1.6 and 2.4 tiles/s) at 20 fps.
-      camera.position.set(2.3, 3.9, 7.55);
-      camera.lookAt(new Vec3(0, 1.3, 0));
-      camera.updateMatrixWorld(true);
-      for (let frame = 0; frame < 50; frame++) {
-        G.time = time + frame / 20;
-        G.arena.update(0, G.time);
-        const tiles = [tileOf('fountain', drawFrame(lab))];
-        moments.push({ label: `flow-${frame}`, tiles, notes: [] });
+  const { temporalAA } = RUST.tune;
+  let caught = true;
+  for (const h of [12, 0]) {
+    holdHour(h);
+    await lab.step(2);
+    const time = G.time;
+    const eye = camera.position.clone(), turn = camera.quaternion.clone(), fov = camera.fov;
+    const hidden = [...fountain.parent.children.filter((node) => node !== fountain), ...fountain.children]
+      .filter((node) => node.visible);
+    holdAdaptation(true);
+    try {
+      camera.fov = 40;
+      camera.updateProjectionMatrix();
+      if (film) {
+        // Two full cycles of both scrolls (1.6 and 2.4 tiles/s) at 20 fps.
+        camera.position.set(1.6, 3.45, 7.25);
+        camera.lookAt(new Vec3(0, 1.84, 0));
+        camera.updateMatrixWorld(true);
+        drawNow(lab);
+        for (let frame = 0; frame < 50; frame++) {
+          flowAt(time + frame / 20);
+          const tiles = [tileOf('fountain', drawFrame(lab))];
+          moments.push({ label: `${h ? 'flow' : 'night'}-${frame}`, tiles, notes: [] });
+        }
       }
+      // Keep temporal filtering in the film. For the pixel comparison its jitter moves even a frozen jet.
+      RUST.tune.temporalAA = 0;
+      camera.position.set(0, 6, 6.2);
+      camera.lookAt(new Vec3(0, 1.8, 0));
+      camera.updateMatrixWorld(true);
+      const groups = outlets();
+      for (const node of hidden) node.visible = false;
+      for (const [index, mesh] of falls.entries()) {
+        flowAt(time);
+        drawNow(lab);
+        const withoutWater = drawFrame(lab);
+        mesh.visible = true;
+        const first = drawFrame(lab);
+        flowAt(canary ? time : time + PHASE_STEP);
+        const next = drawFrame(lab);
+        mesh.visible = false;
+        for (const { name, box } of groups[index]) {
+          const visible = changedPixels(withoutWater, first, box, VISIBLE);
+          const changed = changedPixels(first, next, box, ABOVE_GRAIN);
+          const label = `fountain ${h ? 'noon' : 'midnight'} ${name}`;
+          const phase = canary ? 'time held' : 'time advancing';
+          lines.push(`${label}: ${visible} visible pixels, ${changed} changed with ${phase}`);
+          const still = changed < Math.max(4, visible * 0.01);
+          if (visible < 20) problems.push(`${label}: the water was too faint`);
+          if (still) problems.push(`${label}: the water stood still`);
+          caught &&= visible >= 20 && still;
+        }
+      }
+    } finally {
+      for (const node of hidden) node.visible = true;
+      RUST.tune.temporalAA = temporalAA;
+      holdHour(hour);
+      flowAt(time);
+      camera.position.copy(eye);
+      camera.quaternion.copy(turn);
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld(true);
+      holdAdaptation(false);
     }
-    camera.position.set(3.5, 2.4, 4.2);
-    camera.lookAt(new Vec3(0, 1.25, 0));
-    camera.updateMatrixWorld(true);
-    for (const node of hidden) node.visible = false;
-    for (const [index, mesh] of falls.entries()) {
-      G.time = time;
-      G.arena.update(0, G.time);
-      drawFrame(lab, box);
-      const withoutWater = drawFrame(lab, box);
-      mesh.visible = true;
-      const first = drawFrame(lab, box);
-      G.time = canary ? time : time + PHASE_STEP;
-      G.arena.update(0, G.time);
-      const next = drawFrame(lab, box);
-      mesh.visible = false;
-      const visible = changedPixels(withoutWater, first);
-      const changed = changedPixels(first, next);
-      const label = index === 0 ? 'curtains' : 'jets';
-      lines.push(`fountain ${label}: ${visible} visible pixels, ${changed} changed as time advanced`);
-      if (visible < LEAST_VISIBLE) throw new Error(`lab: village: fountain ${label} were out of view`);
-      if (changed < Math.max(4, visible * 0.01)) problems.push(`fountain ${label}: the water stood still`);
-    }
-  } finally {
-    for (const node of hidden) node.visible = true;
-    holdHour(hour);
-    G.time = time;
-    G.arena.update(0, G.time);
-    camera.position.copy(eye);
-    camera.quaternion.copy(turn);
-    camera.updateMatrixWorld(true);
-    holdAdaptation(false);
   }
-  return { lines, problems: canary ? [] : problems, caught: canary ? problems.length === falls.length : null, moments };
+  return { lines, problems: canary ? [] : problems, caught: canary ? caught : null, moments };
 }
