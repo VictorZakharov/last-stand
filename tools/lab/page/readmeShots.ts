@@ -1,10 +1,11 @@
-// tools/lab readme: the README's pictures (docs/screenshots), each a moment of the game posed and pictured as the
-// player sees it, the page's UI over the frame: the village at dusk, the party round its campfire, the hall of
-// heroes, the stash, a fight in each battleground, the choice after a wave, a party of four in a fight and one of
-// them down. The lobby's shots come first, on the page as it booted; a fight's sets its run up itself. The partners
-// of a party are heroes built as a room builds them (net/session.ts `makePlayer`) and stood where the shot wants
-// them: one page, no room, so nothing here says anything of the link. A picture is for showing, not a measure: each
-// shot says what it posed, and its only problem is a state that never came.
+// tools/lab readme: the README's pictures and the home page's (docs/screenshots), each a moment of the game posed.
+// Here: the shots with the page's UI up (the village by its fountain, the hall of heroes, a fight in the Thornwood, a
+// party of four in the Crypt), and the order all are taken in; the places are readmePhotos.ts's, Bertram and
+// the chess readmeTables.ts's, the three bosses readmeFights.ts's. The lobby's shots come first, on the page as it
+// booted; a fight's sets its run up itself. The partners of a party are heroes built as a room builds them
+// (net/session.ts `makePlayer`) and stood where the shot wants them: one page, no room, so nothing here says anything
+// of the link. A picture is for showing, not a measure: each shot says what it posed, and throws where its moment
+// never came.
 import { Vec3 } from './sceneApi.ts';
 import { G } from '../../../src/state';
 import * as renderer from '../../../src/core/renderer';
@@ -12,25 +13,28 @@ import type { BiomeId } from '../../../src/data/biomes';
 import { CLASSES } from '../../../src/data/classes';
 import type { HeroColourId } from '../../../src/data/heroColours';
 import { SLOTS } from '../../../src/data/items';
-import { CAMPFIRE, START_SPOTS, VILLAGE_OBJECTS } from '../../../src/data/village';
+import { START_SPOTS } from '../../../src/data/village';
 import { Player } from '../../../src/entities/player';
 import { holdHour } from '../../../src/game/clock';
-import { gainLoot } from '../../../src/game/run';
-import { makeItem } from '../../../src/loot/items';
+import { isTwoHanded, makeItem } from '../../../src/loot/items';
 import { role } from '../../../src/net/role';
 import { session } from '../../../src/net/session';
 import type { Item, RarityId, Slot } from '../../../src/types';
-import { renderSpoils, showDecision } from '../../../src/ui/hud';
-import * as menus from '../../../src/ui/menus';
 import { groundHeight } from '../../../src/world/arena';
 import { foesAhead, pressing, skillNamed } from './cast';
 import type { Lab, Pictured, Report } from './lab';
 import { lookAlong, standIn } from './light';
-import { closeDecision } from './uiDecision';
+import * as fights from './readmeFights';
+import { armoury, castle, dusk, gallery, home, keep, kitchen } from './readmePhotos';
+import * as tables from './readmeTables';
 import { closeHeroes, openHeroes } from './uiHeroes';
 
-/** The shots, in the order they're taken: the lobby's first, then the fights'. */
-export const SHOTS = ['village', 'campfire', 'hall', 'stash', 'forest', 'crypt', 'choice', 'party', 'down'] as const;
+/** The shots, in the order they're taken: the lobby's first, then the fights', and the chess (its table is never
+ *  left). */
+export const SHOTS = [
+  'village', 'hall', 'dusk', 'castle', 'keep', 'kitchen', 'armoury', 'gallery', 'home', 'bertram',
+  'forest', 'party', 'stag', 'twins', 'deep', 'chess',
+] as const;
 export type ShotName = (typeof SHOTS)[number];
 
 /** `lab readme`'s options. */
@@ -43,15 +47,10 @@ export interface ReadmeOptions {
 
 /** frames for the hero, the camera and the cloth to come to rest after he's placed */
 const SETTLE = 90;
-/** the hours the village is pictured at: late afternoon's long light, and the night round the fire */
+/** the hour the village is pictured at by its fountain: late afternoon's long light */
 const DUSK = 17.5;
-const NIGHT = 21.5;
 /** the level of the gear the shots roll */
 const ITEM_LEVEL = 24;
-/** every rarity, the least first */
-const RARITIES: RarityId[] = ['common', 'magic', 'rare', 'epic', 'legendary', 'ascendant', 'ultimate'];
-/** a half turn: the way that faces -z, the hall's side of the village and the dais's of an arena */
-const NORTH = Math.PI;
 
 /** A partner of the party: its class, name tag, colour and its gear's rarity. */
 interface Partner {
@@ -102,12 +101,14 @@ export async function standInVillage(
   await lab.step(SETTLE);
 }
 
-/** A full set of `cls`'s gear of `rarity`, by slot. */
+/** A full set of `cls`'s gear of `rarity`, by slot: no off-hand beside a two-handed weapon, as the game has it. */
 function gearOf(cls: string, rarity: RarityId): Partial<Record<Slot, Item>> {
   const def = CLASSES[cls];
   const slots = SLOTS.filter((slot) => !def.excludeSlots?.includes(slot));
   const items = slots.map((slot) => [slot, makeItem({ slot, rarity, ilvl: ITEM_LEVEL, cls: def })]);
-  return Object.fromEntries(items);
+  const gear: Partial<Record<Slot, Item>> = Object.fromEntries(items);
+  if (isTwoHanded(gear.weapon, def)) delete gear.offhand;
+  return gear;
 }
 
 /** The party's partners built as a room builds them, each in a slot, tag and colour of its own. */
@@ -150,30 +151,6 @@ async function village(lab: Lab): Promise<Pictured> {
   return lab.screen('village', [`the village at ${DUSK} h, over the shoulder: ${spot.name}`]);
 }
 
-/** how far from the campfire the party stands, and the turns round it of the local hero and his partners (rad from
- *  +z: he stands this side of it, they across it, none behind him) */
-const FIRE_RING = 2.3;
-const FIRE_TURNS = [0, 1.9, 3.0, 4.4];
-
-/** The party round the campfire by night, each facing it, the village beyond. */
-async function campfire(lab: Lab): Promise<Pictured> {
-  holdHour(NIGHT);
-  const partners = joinParty();
-  const [fireX, fireZ] = CAMPFIRE;
-  const seats = FIRE_TURNS.map((turn) => {
-    return { x: fireX + Math.sin(turn) * FIRE_RING, z: fireZ + Math.cos(turn) * FIRE_RING, facing: turn + Math.PI };
-  });
-  partners.forEach((hero, index) => {
-    const seat = seats[index + 1];
-    standPartner(hero, seat.x, seat.z, seat.facing);
-  });
-  await standInVillage(lab, [seats[0].x, seats[0].z], seats[0].facing, NORTH);
-  const pictured = await lab.screen('campfire', [`the party round the campfire at ${NIGHT} h`]);
-  leaveParty(partners);
-  await lab.step(2);
-  return pictured;
-}
-
 /** The hall of heroes, the hero selection screen over it. */
 async function hall(lab: Lab): Promise<Pictured> {
   holdHour(DUSK);
@@ -181,43 +158,6 @@ async function hall(lab: Lab): Promise<Pictured> {
   const pictured = await lab.screen('hall', ['the hall of heroes, the lobby\'s own hero in focus']);
   await closeHeroes(lab);
   return pictured;
-}
-
-/** Items split between the bag and the chest, each showing every rarity. */
-const STASH_ITEMS = 34;
-
-/** The chest's panels on the hall's porch: the hero's gear and a stash of every rarity. */
-async function stash(lab: Lab): Promise<Pictured> {
-  const kept = { inventory: G.profile.inventory, stash: G.profile.stash, equipped: G.profile.equipped };
-  const cls = G.player.cls;
-  const chest = VILLAGE_OBJECTS.find((object) => object.id === 'hallchest');
-  if (!chest) throw new Error('readme stash: missing stash on the hall porch');
-  holdHour(DUSK);
-  const before = menus.panelsOpen();
-  try {
-    G.profile.equipped = gearOf(cls.id, 'epic') as never;
-    const slots = SLOTS.filter((slot) => !cls.excludeSlots?.includes(slot));
-    const items = Array.from({ length: STASH_ITEMS }, (_, index) => makeItem({
-      slot: slots[index % slots.length],
-      rarity: RARITIES[(index * 5 + 2) % RARITIES.length],
-      ilvl: ITEM_LEVEL,
-      cls,
-    }));
-    G.profile.inventory = items.slice(0, 15);
-    G.profile.stash = items.slice(15);
-    menus.renderMenu();
-    // E marks this chest open and removes its prompt. Showing just the
-    // panels left the prompt across the hero in the screenshot.
-    await standInVillage(lab, chest.stand, NORTH, NORTH + .32);
-    await lab.press('KeyE');
-    await lab.step(SETTLE);
-    if (menus.panelsOpen() !== 'chest') throw new Error('readme stash: chest did not open');
-    return await lab.screen('stash', ['the hall chest: equipment and a stash of every rarity']);
-  } finally {
-    Object.assign(G.profile, kept);
-    menus.renderMenu();
-    menus.openPanels(before);
-  }
 }
 
 /** A fight's scene: where, how seen, the skill cast and how long after its press it's pictured. */
@@ -301,38 +241,9 @@ function forest(lab: Lab): Promise<Pictured> {
   return fought(lab, 'forest', { biome: 'forest', view: 'third', foes: 7, wave: 3, ...cast });
 }
 
-/** where the crypt's fights stand, before the dais and facing it, and the top view brought in close (the game's own
+/** where the crypt's fight stands, before the dais and facing it, and the top view brought in close (the game's own
  *  closer pitch) */
 const CRYPT = { at: [0, 9.5] as [number, number], facing: 180, zoom: 0.42 };
-
-/** The Crypt from above, close. */
-function crypt(lab: Lab): Promise<Pictured> {
-  const cast = { skill: shownSkill(), ...shownCast() };
-  return fought(lab, 'crypt', { biome: 'crypt', view: 'top', foes: 9, wave: 4, ...cast, ...CRYPT });
-}
-
-/** the bag the choice after a wave is shown with, by rarity */
-const BAG: RarityId[] = ['legendary', 'epic', 'epic', 'rare', 'rare', 'rare', 'magic', 'magic', 'common'];
-
-/** The choice after a wave, the bag's spoils counted by rarity and unseen. */
-async function choice(lab: Lab): Promise<Pictured> {
-  await standIn(lab, { biome: 'crypt', view: 'top', rarity: 'legendary', ...CRYPT, zoom: 0.5 });
-  const run = G.run!;
-  run.wave = 3;
-  lab.letWavesCome();
-  run.phase = 'cleared';
-  for (const rarity of BAG) gainLoot(makeItem({ rarity, ilvl: ITEM_LEVEL, cls: G.player.cls }));
-  await lab.step(SETTLE);
-  showDecision();
-  const box = document.getElementById('decision')!;
-  for (const animation of box.getAnimations({ subtree: true })) animation.finish();
-  const pictured = await lab.screen('choice', [`the choice after wave ${run.wave}, ${BAG.length} items in the bag`]);
-  closeDecision();
-  // (the bag emptied: left full, the party's pictures after it showed its spoils)
-  run.bag = [];
-  renderSpoils();
-  return pictured;
-}
 
 /** where the partners stand from the local hero in a fight (m to his right, m ahead of him) */
 const PARTY_PLACES = [[-2.6, 1.6], [2.4, 1.0], [1.2, -1.6]];
@@ -364,29 +275,11 @@ async function party(lab: Lab): Promise<Pictured> {
   return pictured;
 }
 
-/** frames the local hero holds E by his fallen partner before the picture (a revive takes 3 s) */
-const REVIVE_HELD = 100;
-
-/** One of the party down in a fight, the local hero beside him holding E to raise him. */
-async function down(lab: Lab): Promise<Pictured> {
-  const partners = await partyScene(lab, 6, 0.3);
-  const fallen = partners[2];
-  const hero = G.player;
-  standPartner(fallen, hero.pos.x + 1.3, hero.pos.z - 1.5, hero.facing);
-  await lab.step(20);
-  // (as a blow that takes his last Health leaves him in co-op: fallen, then down)
-  fallen.die();
-  fallen.goDown();
-  await lab.step(REVIVE_HELD, () => ({ keys: ['e'] }));
-  const problems = fallen.downed ? [] : ['down: the partner was not down as the picture was taken'];
-  const notes = ['one of the party down, the local hero holding E to raise him', ...problems];
-  const pictured = await lab.screen('down', notes);
-  leaveParty(partners);
-  return pictured;
-}
+/** the places photographed (`readmePhotos.ts`, whose own `taken` is no shot) */
+const places = { dusk, castle, keep, kitchen, armoury, gallery, home };
 
 const TAKE: Record<ShotName, (lab: Lab) => Promise<Pictured>> = {
-  village, campfire, hall, stash, forest, crypt, choice, party, down,
+  village, hall, ...places, ...tables, forest, party, ...fights,
 };
 
 /** `lab readme`: each shot asked for, pictured in turn. */
@@ -398,6 +291,5 @@ export async function readme(lab: Lab, options: ReadmeOptions): Promise<Report> 
   for (const shot of asked) moments.push(await TAKE[shot](lab));
   holdHour(null);
   const lines = moments.map((moment) => `${moment.label}: ${moment.notes.join('; ')}`);
-  const problems = moments.flatMap((moment) => moment.notes.filter((note) => note.startsWith('down: ')));
-  return { text: lines.join('\n'), problems, moments };
+  return { text: lines.join('\n'), problems: [], moments };
 }

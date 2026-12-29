@@ -233,6 +233,13 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   after the first (#1042).
 - `questCard.ts`, `changedPixels.ts`: the hunt's card is read off the engine's frame, the pixels it changes shown against hidden, less what the world changes there between two frames without it (the grass, the fountain, the light adapting after a run: 11 thousand of a 36 thousand box): read off the page (`#quest`'s words and classes), `quest` passed while the page's card stood out of sight and no player saw it. Counted as its gold words alone, a phone's card over the library's lit gold wall read fewer gold pixels than the wall alone. Its canary hides the drawn card for the shown read, in the library and out of doors.
 - `questCardLayout.ts`: the quest panel's parts each inside it, it inside the window, and a line's words inside its own box (`Panel.wordsWide` against its drawn width: a line wider than its box is squeezed, never spilt, so its box alone reads nothing wrong); its arrow clicked folds it (under 0.7 of its open height, its count gone, the cookie `1`) and tapped opens it (`0`), the mouse moved after so the hunt goes on out of touch mode; its open size the same at 0 and 1 of 10. Its canaries: the title on one line and longer (`QUEST_CARD.titleOneLine`), the arrow doing nothing (`QUEST_FOLD.dead`). `quest --card` stops after the first page, about 40 s a screen.
+- `readmeShots.ts`, `readmePhotos.ts`, `readmeTables.ts`, `readmeFights.ts`, `readmeStart.ts`: a shot leaves the game as it
+  found it, and one in the village starts by `fromVillage`: `toLobby` with no run to leave left the pause menu open.
+  A War Table opened for a picture chose its own training for every run after it, and both bosses came as pale shades
+  under a "Training" label; the Deep's (`deep`) gives the Trials' quest back, or its card would stand in the shots after
+  it. A room's upper storey is asked for (`setAloft`): the musicians' gallery was photographed from its own height with
+  the hero, and all that's drawn, on the floor below. Photo mode opens in no fight, so the bosses are seen by the developer's free camera
+  with photo mode's class on the page (`body.photo`): without it Take photo kept the boss's bar, over its antlers.
 - `resizeDrag.ts`, `resizeDragRead.ts`, `resizeDragCanaries.ts`, `resizeFlicker.ts`, `dragCounts.ts`, `dragParts.ts`,
   `handDrag.ts`, `handDragRead.ts`, `kitSenders.ts`, `texturesMade.ts`: `lab resize --drag`, the window dragged a
   size a frame, or
