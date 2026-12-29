@@ -3,6 +3,7 @@ import { audioContext, effectsOutput, guard, noise, thump, voice } from '../core
 import { crunch } from '../core/sounds/biscuit';
 import { cider } from '../core/sounds/cider';
 import { rubbing } from '../core/sounds/rubbing';
+import { stirSoup } from '../core/sounds/stew';
 import { SAYINGS, type Remark, type Resident } from '../data/neighbourTalk';
 import { Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
@@ -153,6 +154,7 @@ export const choreSound = guard((task: Task, distance: number, at: number = 0) =
   const level = Math.max(0, 1 - distance / 6);
   const grain = 0.92 + Math.random() * 0.16;
   if (task === 'snack') return crunch(level, grain);
+  if (task === 'stir') return stirSoup(level, grain);
   if (task === 'wake' || task === 'settle') {
     // Two separate cues. The bed frame takes or releases their weight
     // and linen brushes across the legs as the quilt moves.
@@ -236,7 +238,7 @@ export const choreSound = guard((task: Task, distance: number, at: number = 0) =
   }
   if (task === 'sew') return;
   const v = voice(0, 0.08);
-  const tap = task === 'stir' || task === 'toast';
+  const tap = task === 'toast';
   if (tap) {
     // Two short ceramic resonances over the impact.
     for (const frequency of [1087, 1721]) {

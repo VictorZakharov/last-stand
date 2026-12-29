@@ -15,6 +15,7 @@ import { clayMaterial } from './pottery';
 import { standing } from './solids';
 import { cottageDetails } from './cottageHearth';
 import { pressFrame } from './pressFrame';
+import { SOUP_Y } from './stew';
 
 const dyes = {
   apiary: [0xbd862d, 0x364533, 0xf5d58e],
@@ -555,12 +556,20 @@ export function* cottageRoom(id: Home, group: Node) {
   const jug = new Mesh(pitcher(rng), clay);
   jug.position.set(0, 0.835, -0.14);
   kitchen.add(jug);
-  // The stirring spoon follows the inside of this bowl.
-  drum(kitchen, 0.154, 0.093, 0.117, 0.07, 0.835, 0.278, clay, 24);
-  drum(kitchen, 0.139, 0.139, 0.006, 0.07, 0.952, 0.278, colours[0], 24);
+  mixingBowl(kitchen, clay, id === 'orchard');
   standing(kitchen, g, obstacles);
   const keg = piece(g, 'stores');
   barrel(keg, M, -handed * (hx - 0.53), 0, -1.59);
   standing(keg, g, obstacles, { one: true });
   return built(id, b, {}, undefined);
+}
+
+export function mixingBowl(kitchen: Node, clay: Material, pumpkin = false) {
+  // The stirring spoon follows the inside of this bowl.
+  drum(kitchen, 0.154, 0.093, 0.112, 0.07, 0.835, 0.278, clay, 32);
+  const lip = new Mesh(shapes.torus(0.146, 0.009, 8, 32).rotateX(Math.PI / 2), clay);
+  lip.position.set(0.07, 0.949, 0.278);
+  kitchen.add(lip);
+  const broth = new LitMaterial({ color: pumpkin ? 0xb75e25 : 0xba7332, roughness: 0.28 });
+  drum(kitchen, 0.14, 0.14, 0.006, 0.07, SOUP_Y - 0.006, 0.278, broth, 32);
 }

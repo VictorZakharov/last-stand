@@ -6,6 +6,8 @@ import { cider } from '../../src/core/sounds/cider';
 import { pressSounds } from '../../src/world/applePress';
 import { clothCues } from '../../src/world/clothStroke';
 import { rubbing } from '../../src/core/sounds/rubbing';
+import { stirSoup } from '../../src/core/sounds/stew';
+import { stirCues } from '../../src/world/stew';
 import { FIRST_BITE, LAST_BITE } from '../../src/world/honeyCake';
 import { base64Of, wavBytes } from '../lab/page/soundMeasure';
 
@@ -13,6 +15,9 @@ import { base64Of, wavBytes } from '../lab/page/soundMeasure';
 export async function choreTrack(from: string, seconds: number) {
   const rate = 48000;
   const cues: { at: number; play: () => void }[] = [];
+  if (from === 'stir') stirCues(0, seconds - 0.01, 12, at => {
+    cues.push({ at, play: () => stirSoup(0.9, 1 + Math.sin(at) * 0.064) });
+  });
   if (from === 'snack') for (const at of [FIRST_BITE, LAST_BITE]) {
     if (at + 0.01 < seconds) cues.push({ at, play: () => crunch(0.9, at === FIRST_BITE ? 1.06 : 0.97) });
   }

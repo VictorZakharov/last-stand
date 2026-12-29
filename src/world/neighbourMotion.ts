@@ -5,6 +5,7 @@ import { villageStride } from '../entities/models/villageStride';
 import { plantByBed, riseFromBed } from './riseFromBed';
 import { stroke } from './dogGreeting';
 import { lookToward } from './housemate';
+import { HANDLE, SOUP_X, soupZ, spoonPath, TAKE_SPOON } from './stew';
 import { CLOTH_H, wipePhase } from './clothStroke';
 import { fistAxisLocal, fistReach, fistTurn, hold, layOn, pinch, poseHand, roundSeat, wrapRound, type Hand, type Round } from '../entities/models/hands';
 import { idle, reachArm, resetPose } from '../entities/models/rig';
@@ -162,7 +163,7 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
     const arm = s === 1 ? j.shoulderL : j.shoulderR;
     arm.rotation.z += s * (0.088 + 0.012 * Math.sin(phase * 2 + s));
   }
-  const weight = smooth(Math.min(t, e.duration - t) / (task === 'stir' ? 0.86 : 0.67));
+  const weight = smooth(Math.min(t, e.duration - t) / (task === 'stir' ? TAKE_SPOON : 0.67));
   const sewingTime = task === 'sew' ? Math.min(Math.max(0, e.duration - LIFT_HOOP * 2), Math.max(0, t - LIFT_HOOP)) : 0;
   const stitch = sewingTime % SEAM / SEAM;
   const pull = pulse(stitch, 0.18, 0.55, 0.61, 0.94);
@@ -374,7 +375,7 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
       // while the supporting hand remains at the edge of the bowl.
       // Hands arrive before the first stroke. Finish the last pass before
       // withdrawing, so the cloth cannot move on its own.
-      const cycle = mix ? 3.5 * t : wipePhase(t, e.duration, rub);
+      const cycle = mix ? 3.5 * (t - TAKE_SPOON) : wipePhase(t, e.duration, rub);
       const stroke = Math.sin(cycle + 0.13 * Math.cos(cycle) ** 2);
       const returnStroke = Math.cos(cycle);
       bend = (0.414 + (mix ? 0.014 : 0.036) * stroke) * weight * (child ? 0.54 : 1);
@@ -1020,17 +1021,17 @@ export function moveNeighbour(body: Neighbour, e: Errand, dt: number, time: numb
     spoon.visible = true;
     // The inside of the bowl is fixed in metres, not a fraction of the cook's height.
     // Pivot the shaft about the stirring end. A shorter cook angles it further in.
-    const stir = pulse(t, 0.86, 1.5, e.duration - 1.5, e.duration - 0.86);
-    spoon.rotation.set((child ? -0.78 : -0.49) - 0.18 * Math.cos(3.5 * t) * stir, 0, -0.107 * beat * stir);
+    const path = spoonPath(t, e.duration, child);
+    spoon.rotation.set(path.pitch, 0, path.roll);
     dir.set(0, 1, 0).applyQuaternion(spoon.quaternion);
-    rim.set(-0.07 + 0.052 * beat * stir, 0.942, (child ? 0.495 : 0.583) + 0.029 * Math.cos(3.5 * t) * stir);
-    rim.divideScalar(scale).addScaledVector(dir, 0.139);
+    rim.set(SOUP_X + path.x, path.y, soupZ(child) + path.z);
+    rim.addScaledVector(dir, HANDLE).divideScalar(scale);
     dir.transformDirection(root.matrixWorld);
     knuckles.set(-0.42, 0.24, -1).transformDirection(root.matrixWorld);
-    root.localToWorld(wrist.copy(rim)).sub(fistReach(body.right, dir, knuckles, 0.009, wanted));
+    root.localToWorld(wrist.copy(rim)).sub(fistReach(body.right, dir, knuckles, 0.009 / scale, wanted));
     reach(body, false, root.worldToLocal(wrist), weight, 0.012);
     fingersAt(body.right, weight, true);
-    hold(body.right, dir, 0.009, knuckles);
+    hold(body.right, dir, 0.009 / scale, knuckles);
     spoon.position.copy(rim);
     fingersAt(body.right, weight, false);
   }

@@ -368,7 +368,7 @@ async function farm(asked: Omit<KeeperAsked, 'near'> & { near?: 'mug' }): Promis
     }
   }
   const read = 'read' in study ? study.read() : [];
-  const audio = asked.film && ['snack', 'press', 'wipe', 'scrub'].includes(asked.from)
+  const audio = asked.film && ['snack', 'press', 'wipe', 'scrub', 'stir'].includes(asked.from)
     ? await (await import('./choreTrack')).choreTrack(asked.from, asked.seconds) : undefined;
   return { pictures, steps: study.steps, read, audio };
 }

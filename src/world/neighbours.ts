@@ -19,6 +19,8 @@ import { PRESS_AT, STAMP_LIFT, stampPeriod } from './dyeBlock';
 import { pressSounds } from './applePress';
 import { FIRST_BITE, LAST_BITE } from './honeyCake';
 import { clothCues } from './clothStroke';
+import { stirCues } from './stew';
+import { supper } from './supper';
 import { workshop, type Workshop } from './workshop';
 
 // First contact, then seconds between strokes. Footsteps follow the actual gait instead.
@@ -28,7 +30,7 @@ const beats: Partial<Record<Task, [number, number?]>> = {
   rollWax: [WAX_BEAT + 0.08, WAX_BEAT],
   turnClay: [1.02, THROW_BEAT / 2],
   drink: [1.37], fill: [1.96, 0.46],
-  sew: [LIFT_HOOP + SEAM * 0.14, SEAM], sit: [0.91], stir: [0.449, 1.795], toast: [0.41],
+  sew: [LIFT_HOOP + SEAM * 0.14, SEAM], sit: [0.91], toast: [0.41],
 };
 const remarks: Partial<Record<Task, Remark>> = {
   check: 'water', order: 'order', press: 'work', rollWax: 'work', turnClay: 'work', printCloth: 'work', sit: 'rest',
@@ -45,6 +47,8 @@ export function neighbourhood(pause: () => Promise<void>) {
   let plants: Flowerpot | undefined;
   const benches = new WeakMap<Node, Workshop>();
   let bench: Workshop | undefined;
+  const kitchens = new WeakMap<Node, ReturnType<typeof supper>>();
+  let kitchen: ReturnType<typeof supper> | undefined;
   const bodies = new Map<Resident, Neighbour>();
   const previous = new Map<Resident, { task: Task; at: number; distance: number; swing: number }>();
   const active: Active[] = [];
@@ -158,7 +162,10 @@ export function neighbourhood(pause: () => Promise<void>) {
       welcome = !!home;
       plants = group && planters.get(group);
       bench = group && benches.get(group);
+      kitchen = group && kitchens.get(group);
       if (group && home && !plants) {
+        kitchen = supper(group, home);
+        kitchens.set(group, kitchen);
         bench = workshop(home, group);
         if (bench) benches.set(group, bench);
         plants = flowerpot(home);
@@ -173,6 +180,7 @@ export function neighbourhood(pause: () => Promise<void>) {
     active.length = 0;
     let tending = false;
     let craft: Errand | undefined;
+    let cook: Errand | undefined;
     for (const b of bodies.values()) b.j.root.visible = false;
     for (const home of STREETS) for (let member = 0; member < 2; member++) {
       const e = day(home, member, time, room, hour);
@@ -185,6 +193,7 @@ export function neighbourhood(pause: () => Promise<void>) {
       const distance = Math.hypot(e.x - G.player.pos.x, e.z - G.player.pos.z);
       const body = bodies.get(e.id);
       if (!body) { request(e.id); continue; }
+      if (e.task === 'stir') cook = e;
       const root = body.j.root;
       if (e.visitDog !== undefined) {
         invitation.who = e.id;
@@ -240,6 +249,8 @@ export function neighbourhood(pause: () => Promise<void>) {
         const beat = beats[e.task];
         if (e.task === 'press') {
           pressSounds(old.at, e.at, e.duration, (_, splash) => choreSound('press', distance, Number(splash)));
+        } else if (e.task === 'stir') {
+          stirCues(old.at, e.at, e.duration, () => choreSound(e.task, distance));
         } else if (e.task === 'wipe' || e.task === 'scrub') {
           clothCues(old.at, e.at, e.duration, e.task === 'scrub', () => choreSound(e.task, distance));
         } else if (e.task === 'printCloth') {
@@ -270,6 +281,7 @@ export function neighbourhood(pause: () => Promise<void>) {
       previous.set(e.id, { task: e.task, at: e.at, distance, swing });
     }
     if (!tending) plants?.update(time);
+    kitchen?.update(cook?.at, cook?.duration);
     if (!craft) bench?.update(undefined, time, hour);
     moveDoors(group, room, open);
     // Get housemates ready before the next threshold crossing. One sliced build at a time.

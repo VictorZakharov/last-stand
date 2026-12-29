@@ -24,6 +24,7 @@ import { WAX_START, waxTravel } from '../../../src/world/candleBench';
 import { wheelAngle } from '../../../src/world/potterWheel';
 import { PRESS_AT, STAMP_LIFT, linenEdge, stampCount, stampPeriod } from '../../../src/world/dyeBlock';
 import { pressStroke } from '../../../src/world/applePress';
+import { HANDLE } from '../../../src/world/stew';
 import type { Lab, Pictured, Report } from './lab';
 import { countedFrame } from './villageHallCull';
 import { goInto, placeAt } from './roomsEntered';
@@ -461,7 +462,7 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
         }
         if (e.task === 'stir' && e.at > 1 && e.duration - e.at > 1) {
           if (!body.spoon.visible) throw new Error(name + ' missing spoon');
-          const tip = root.worldToLocal(body.spoon.localToWorld(new Vec3(0, -0.139, 0))).multiplyScalar(root.scale.x);
+          const tip = root.worldToLocal(body.spoon.localToWorld(new Vec3(0, -HANDLE, 0))).multiplyScalar(root.scale.x);
           const radius = Math.hypot(tip.x + 0.07, tip.z - (root.scale.x < 0.8 ? 0.512 : 0.612));
           spoonMiss = Math.max(spoonMiss, radius);
           if (!(radius < 0.114 && tip.y >= 0.86 && tip.y < 0.98)) problems.push(name + ' missed bowl at '

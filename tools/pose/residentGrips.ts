@@ -9,6 +9,7 @@ import { fistAxisLocal } from '../../src/entities/models/hands';
 import type { Resident } from '../../src/data/neighbourTalk';
 import { makeNeighbour } from '../../src/world/neighbourModel';
 import { moveNeighbour } from '../../src/world/neighbourMotion';
+import { HANDLE } from '../../src/world/stew';
 import { NEEDLE_POINT } from '../../src/world/embroidery';
 import { CAKE_HALF, FIRST_BITE, LAST_BITE } from '../../src/world/honeyCake';
 import { clips, poseClip } from './resident';
@@ -144,9 +145,9 @@ export async function checkGrips(scene: World) {
         }
         if (task === 'stir' && at >= 0.86 && at < duration - 0.86) {
           if (!body.spoon.visible) throw new Error(id + ' missing spoon');
-          body.right.vis.localToWorld(fistAxisLocal(body.right, 0.009, point));
+          body.right.vis.localToWorld(fistAxisLocal(body.right, 0.009 / j.root.scale.x, point));
           gap('spoon', point.distanceTo(body.spoon.getWorldPosition(origin)));
-          j.root.worldToLocal(body.spoon.localToWorld(point.set(0, -0.139, 0))).multiplyScalar(j.root.scale.x);
+          j.root.worldToLocal(body.spoon.localToWorld(point.set(0, -HANDLE, 0))).multiplyScalar(j.root.scale.x);
           radius = Math.max(radius, Math.hypot(point.x + 0.07, point.z - (j.root.scale.x < 0.8 ? 0.512 : 0.612)));
           if (point.y < 0.86 || point.y >= 0.98) throw new Error(id + ' missed bowl');
         }

@@ -23,6 +23,7 @@ import { builtInSlices } from '../entities/models/steps';
 import { embroidery } from './embroidery';
 import { honeyCake } from './honeyCake';
 import { dishcloth } from './dishcloth';
+import { ladle } from './supper';
 import { noticeSketch } from './noticeSketch';
 
 const weave = (color: number, recipe = wool) =>
@@ -137,8 +138,8 @@ function* make(id: Resident) {
   const stream = part(shape.cylinder(0.009, 0.014, 1, 9), new LitMaterial({ color: 0xa1d7db, roughness: 0.12 }), j.root);
   stream.castShadow = false;
   const cover = quilt(j.root, id, mats.linen);
-  const spoon = part(shape.cylinder(0.009, 0.009, 0.25, 10), mats.boots, j.root);
-  part(puff(0.025, 0.044, 0.014), mats.boots, spoon, 0, -0.139, 0);
+  const spoon = ladle(j.root);
+  spoon.scale.setScalar(1 / look.scale);
   const say = speakingMouth(head, id, rowsSurface);
   const mouth = head.group.getObjectByName(id + ' mouth')!;
   return {

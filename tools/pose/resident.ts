@@ -10,6 +10,8 @@ import { WORK_STEP, type Task } from '../../src/world/neighbourDay';
 import { makeNeighbour } from '../../src/world/neighbourModel';
 import { moveNeighbour } from '../../src/world/neighbourMotion';
 import { workshop } from '../../src/world/workshop';
+import { supper as setSupper } from '../../src/world/supper';
+import { SOUP_X } from '../../src/world/stew';
 
 /** Ordered activities, durations and scene breaks for the resident motion reel. */
 export const clips: [Task, number, boolean?][] = [
@@ -48,11 +50,9 @@ async function studioTable(scene: World, z: number, supper: boolean, press: bool
     timber: material(0x5e361e), panel: material(0xa35e2a), oak: material(0x874521),
     iron: material(0x413b38), brass: material(0xb38a43),
   };
-  (await import('../../src/world/cottageRoom')).worktop(table, mats, supper ? 1.85 : 2.16, supper ? 0.95 : 0.85);
-  if (supper) {
-    part(cylinder(0.154, 0.093, 0.117, 24), material(0xa5533c), table, 0.07, 0.8935, 0.278);
-    part(cylinder(0.139, 0.139, 0.006, 24), material(0xe4b666), table, 0.07, 0.955, 0.278);
-  }
+  const room = await import('../../src/world/cottageRoom');
+  room.worktop(table, mats, supper ? 1.85 : 2.16, supper ? 0.95 : 0.85);
+  if (supper) room.mixingBowl(table, material(0xa5533c));
   if (press) (await import('../../src/world/pressFrame')).pressFrame(table, mats);
   return table;
 }
@@ -70,10 +70,12 @@ export async function residentStudy(name: string, scene: World, from: string) {
   if (from === 'sheepdog') return (await import('./sheepdog')).dogStudy(scene, body);
   if (from === 'wake' || from === 'settle') return (await import('./rising')).morningStudy(scene, body,
     from === 'settle');
-  if (from === 'scrub' || from === 'wipe') {
-    const child = j.root.scale.x < 0.8, supper = from === 'scrub', fruit = id === 'orrin' || id === 'lark';
+  if (from === 'scrub' || from === 'wipe' || from === 'stir') {
+    const child = j.root.scale.x < 0.8, supper = from !== 'wipe', fruit = id === 'orrin' || id === 'lark';
     const z = supper ? (child ? 0.79 : 0.89) : 0.85 - (child ? 0.09 : fruit ? 0 : WORK_STEP);
     const table = await studioTable(scene, z, supper, fruit && !supper);
+    const dish = supper ? setSupper(scene) : undefined;
+    dish?.root.position.set(SOUP_X, 0, z - 0.278);
     if (!supper && fruit) {
       const bench = workshop('orchard', scene)!;
       const mount = bench.work.parent!.parent!;
@@ -83,7 +85,10 @@ export async function residentStudy(name: string, scene: World, from: string) {
     const index = clips.findIndex(c => c[0] === from);
     return {
       focus: new Vec3(-0.127, 0.914, table.position.z - 0.44), steps: [{ step: from, at: 0 }], read: () => [],
-      pose(t: number) { poseClip(body, index, t, t, t === 0, supper ? 9 : 5); },
+      pose(t: number) {
+        if (from === 'stir') dish!.update(t);
+        poseClip(body, index, t, t, t === 0, from === 'stir' ? 12 : supper ? 9 : 5);
+      },
     };
   }
   if (from === 'wax' || from === 'clay' || from === 'print' || from === 'linen' || from === 'press') {
