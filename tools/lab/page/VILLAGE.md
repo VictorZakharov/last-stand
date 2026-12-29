@@ -17,6 +17,8 @@ place, never at the end.
   own, so the bloom's switches are counted from a frame of each view on.
 - `villageBuiltBehind.ts`, `behindQueue.ts`: the game queues a hero as the one before is done (`queueLobbyWork`), so the
   queue stands empty between two: the check waits for every hero, where it ended at the first and read 1 built for 5.
+  Drain partial builds with `finishInSlices` before dropping the cache. `finishNow` can stop at a worker promise
+  after constructing a player, leaving only four of the five new builds inside the count after a hero switch.
   The lobby hands `buildBehind` its own time, so the canary builds them all in one piece (`queueAllAtOnce`, 929 ms).
 - `villageChestLid.ts`: the stash's chest stands in the hero's living room since #1076, and its lid swings only
   while its room is shown: read on the square, where the chest was, the lid never moved and the check failed on main
@@ -75,6 +77,7 @@ place, never at the end.
 - `villageFountain.ts`: since #1198 an arrow past the training yard's fence is ended in the lobby (`yardBinds`),
   so none reached the basin and all five readings failed on main. The check holds the fence off (`holdYardOff`) as it
   arms him everywhere: what it reads, the basin stopping an arrow, no player's arrow meets while the fence binds.
+- `villageFountainFlow.ts` reads each of the four spouts near its mouth, the top jet and each bowl's spill in separate boxes at noon and midnight. The jets share one draw and checking it as a whole missed a dry spout. At 960×720 all five jets at midnight had zero pixels more than 20 levels from their background before the fix. The canary freezes the flow and must still see every stream. Hold TAA off only for the pixel counts. Its jitter moved up to 121 pixels on a frozen spout. Keep it on in the films.
 - `villageFurnitureAsOne.ts`: the living room from above at one moment, its still furniture laid as one against each piece drawn apart (as Arrange holds them) and laid as one again: 0.01% of its pixels apart (0.1% at most), with fewer draws. A page script that imports the game's modules anew (an `eval` after the source changed) may read another copy of the module than the game's, and read nothing laid as one; the check runs on the page's own.
 - `villageGrassLow.ts`: its first High reading came back short in the suite (84582 and 526434 vertices first, 76494 and 635304 back on High), blamed in turn on the zoom and on pipelines still compiling. It was the engine's count read back stale (`grassCount.ts`). A switch that compiles names each pipeline: after `portalReturn` the switch to Low compiled 6 of the plain levels' lit pipelines, which Bulwark had dropped and asked for again (`src/engine/pipelinesKept.ts`).
 - `villageHallCull.ts`, `villageStillHeroes.ts`, `villageSweep.ts`: a frame is counted by the engine's own stats

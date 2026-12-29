@@ -80,17 +80,18 @@ const HEROES = CLASS_IDS.length * 2 - 1;
 async function buildAgain(lab: Lab, canary: boolean): Promise<Building> {
   const now = perfClock.now;
   perfClock.now = realNow;
-  // (what's building now built first: a spare begun before this is a hero made before the count, and the spares
-  // then counted two short, 3 heroes built for 5, whenever the checks before left one building)
-  for (const id of CLASS_IDS) {
-    behind.finishNow(`hall ${id}`);
-    behind.finishNow(`spare ${id}`);
-  }
-  hall.dropHeroesBuilt();
-  if (canary) queueAllAtOnce();
   let building: Building;
   let built = 0;
   try {
+    // A queued spare can have its Player already and still be waiting for a merge worker.
+    // Drain that job before dropping the cache or it finishes inside the next count.
+    const pause = (): Promise<void> => realWait(0);
+    for (const id of CLASS_IDS) {
+      await behind.finishInSlices(`hall ${id}`, pause);
+      await behind.finishInSlices(`spare ${id}`, pause);
+    }
+    hall.dropHeroesBuilt();
+    if (canary) queueAllAtOnce();
     const before = Player.built;
     building = await frameByFrame(lab);
     built = Player.built - before;

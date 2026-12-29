@@ -79,6 +79,8 @@ The beds' rest (`bedRest.ts`) is the Homestead furniture's, in [`src/furniture/`
   `ROUTE_PASSED` (0.6 m) of this one only while it sees the next, its whole body clear (`lineClear`: at 0.9 of it he turned into a gap he could not pass),
   and within `ROUTE_REACHED` (0.15 m) whatever stands between: turned at a stride regardless, a hero walking out from
   behind the library's back table cut its corner and stood against it (`lab insights`).
+- `player.ts` limits speed on the final leg of a route by braking distance as well as the last metre's easing.
+  The armed Warrior's longer stop took him 0.73 m past a click on the square (`village --class warrior --only leftClickWalks`).
 - `poseApart.ts`: a co-op partner posed in a worker, on his mirror built there, on by default (`?poseApart=0` off); read `docs/agents/pose-worker.md` before changing how a hero is posed, built or dressed.
 - `posePace.ts`: a co-op partner's copy is posed one frame in two while he's drawn coarse (past 11 m from the camera,
   every partner from above) and one in four off the screen, each pose given the time owed, the copies taking turns by

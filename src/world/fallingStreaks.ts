@@ -2,6 +2,26 @@ import { CanvasTexture, RepeatWrapping, type Texture } from '../engine/api/index
 import { canvasOf, ctx2d } from '../core/textures';
 import { mulberry } from '../util';
 
+/** A narrow stream has a continuous core. Carry glints along it on a tile only a few texels round.
+ *  Wrapped in the curtain's 256 texels, the whole jet filtered to an almost constant grey. */
+export function jetTexture(): Texture {
+  const width = 8, height = 128;
+  const c = canvasOf(width, height), x = ctx2d(c);
+  const rng = mulberry(207);
+  x.fillStyle = '#282828';
+  x.fillRect(0, 0, width, height);
+  for (let i = 0; i < 11; i++) {
+    const start = rng() * width, from = rng() * height;
+    const wide = 3 + rng() * 4, long = 5 + rng() * 23, bright = 175 + rng() * 80;
+    for (const u of [start - width, start]) {
+      for (const v of [from - height, from]) streak(x, u, v, wide, long, bright);
+    }
+  }
+  const t = new CanvasTexture(c);
+  t.wrapS = t.wrapT = RepeatWrapping;
+  return t;
+}
+
 /** The falling water's streaks: thin threads down a tile, feathered across, each broken into runs that fade in and out
  *  along it, of its own strength; dark (see-through) between them. */
 export function streakTexture(): Texture {
