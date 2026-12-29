@@ -325,7 +325,10 @@ hero with a blink, `--class mage`: the guest blinking between two spots as foes 
 Bull Rush, `--class warrior`: the guest charging through three dazed foes once; `strike`, the same but for a strike held till it's a Power
 Strike first, the charge cast over it and the strike let go in it; `throws`: a Cinder Brute 15.5 m off and a Barkhide Hulk 11 m off
 throwing at the guest, which stands, walking only while a vine holds it, the host far off: the Brute's first chunk
-lands in the settling, and from there it throws again before it walks into slamming range); `stag`
+lands in the settling, and from there it throws again before it walks into slamming range); `moonfall`
+(`page/coopLuna.ts`, `node/coopLuna.mjs`): Lunaveil diving over and over at the guest, who stands still: each dive in
+one place on both screens and under the guest's own copy of her (her shadow is her place), out of reach as long on
+both, the guest struck on its own game; its canary leaves the guest deaf to her landings; `stag`
 (`page/coopStag.ts`, `node/coopStag.mjs`): the Stag of Ash with the guest before its head and a log behind the guest,
 which walks back up to it when thrown or knocked off: the host's game breathes over the log as it begins, takes its
 life under half (its shed, as soon as it's free) and strikes a stake three times a quarter-second apart, a second after

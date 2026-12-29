@@ -8,6 +8,7 @@
 import { describePings } from './coopPings.mjs';
 import { describeChat } from './coopChat.mjs';
 import { describeAfk } from './coopAfk.mjs';
+import { describeLuna } from './coopLuna.mjs';
 import { describeStag } from './coopStag.mjs';
 import { describeTouchRevive } from './coopTouchRevive.mjs';
 import { describeHitches } from './coopHitches.mjs';
@@ -1284,6 +1285,7 @@ export function judgeScenario({ name, about, host, guest, frameMs }) {
   if (name === 'rootcage') add(describeRootCage(host, guest));
   if (name === 'rootmother') add(describeRootmother(host, guest));
   if (name === 'stag') add(describeStag(host, guest));
+  if (name === 'moonfall') add(describeLuna(host, guest));
   if (name === 'dodge') add(describeBlows(guest, frameMs));
   if (name === 'down') add(describeDown(host, guest, frameMs));
   if (name === 'down-touch') add(describeDown(host, guest, frameMs));

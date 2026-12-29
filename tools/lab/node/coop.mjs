@@ -11,6 +11,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { labError } from './errors.mjs';
 import { judgeScenario } from './coopJudge.mjs';
+import { lunaCanaryLines } from './coopLuna.mjs';
 import { stagCanaryLines } from './coopStag.mjs';
 import { touchReviveCanaryLines } from './coopTouchRevive.mjs';
 import { firstRunsEnd, floorInHall, lobbyTurns, watchedRun } from './coopEnd.mjs';
@@ -1424,6 +1425,7 @@ export async function runCoop(side, options) {
       // (a scenario's own canary, which must be caught: the belt's skulls, the Stag's stakes)
       if (canary && name === 'belt') problems.push(...beltCanary(judged.problems, lines));
       else if (canary && name === 'stag') problems.push(...stagCanaryLines(judged.problems, lines));
+      else if (canary && name === 'moonfall') problems.push(...lunaCanaryLines(judged.problems, lines));
       else if (canary && name === 'down-touch') problems.push(...touchReviveCanaryLines(judged.problems, lines));
       else if (canary && name === 'hitches') problems.push(...hitchesCanaryLines(judged.problems, lines));
       else if (canary && name === 'slow') problems.push(...slowCanaryLines(judged.problems, lines));

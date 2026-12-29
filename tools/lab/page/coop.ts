@@ -507,6 +507,8 @@ export interface Sample {
   burrow?: import('./coopRootBurrow').BurrowSample;
   /** in `stag`: what this game shows of the Stag of Ash's new attacks (page/coopStag.ts) */
   stag?: import('./coopStag').StagSample;
+  /** in `moonfall`: Lunaveil's dive as this game shows it (page/coopLuna.ts) */
+  luna?: import('./coopLuna').LunaSample;
   /** in `chat`: the chat as this game's page shows it (page/coopChat.ts); the first sample also carries what the
    *  scenario says and when it presses Esc */
   chat?: ChatSample;
@@ -829,6 +831,8 @@ let rootBurrow: typeof import('./coopRootBurrow') | null = null;
  *  canary's plant on this game to take off again */
 let stagPlay: typeof import('./coopStag') | null = null;
 let stagUndo: (() => void) | null = null;
+let lunaPlay: typeof import('./coopLuna') | null = null;
+let lunaUndo: (() => void) | null = null;
 
 /** The guest in `blink`: every so often it holds the blink aimed at its other spot and lets go, its cooldown and
  *  energy made ready first (a blink every few seconds, where its own cooldown would allow one in seven). */
@@ -1212,6 +1216,20 @@ const SCENARIOS: Record<string, Scenario> = {
       stickToward(far ? dx : 0, far ? dz : 0);
       return {};
     },
+  },
+  moonfall: {
+    about: 'Lunaveil climbing out of reach and diving on the guest, who stands still, over and over: every dive in one '
+      + 'place on both screens, under her on the guest\'s, and the guest struck by it, the host standing off',
+    frames: 1500,
+    host: [-17, 15],
+    guest: [8, 17],
+    foes: [{ type: 'lunaveil', at: [8, 9] }],
+    pictures: [300, 420, 520],
+    hostInput: () => {
+      lunaPlay?.lunaHostFrame();
+      return {};
+    },
+    guestInput: () => ({}),
   },
   wall: {
     about:
@@ -1958,6 +1976,10 @@ export async function coopScenario(lab: Lab, { name, canary }: { name: string; c
   stagUndo = null;
   stagPlay = name === 'stag' ? await import('./coopStag') : null;
   if (stagPlay && canary && play.role === 'guest') stagUndo = stagPlay.deafToStakes();
+  // (Lunaveil's; its canary: the guest deaf to her landings)
+  lunaUndo?.();
+  lunaPlay = name === 'moonfall' ? await import('./coopLuna') : null;
+  lunaUndo = lunaPlay?.watchLandings(Boolean(canary) && play.role === 'guest') ?? null;
   await touchReviveEnd(lab);
   const touchRaiser = scenario.touchRaiser === play.role && play.extra === null;
   await touchReviveSetUp(lab, { raiser: touchRaiser, canary: Boolean(canary) });
@@ -2151,6 +2173,7 @@ function sampleNow(): Sample {
     if (!play.samples.length) Object.assign(sample, { afkHiddenAt: AFK_HIDDEN_AT, afkShownAt: AFK_SHOWN_AT });
   }
   if (play.scenario === 'stag' && stagPlay) sample.stag = stagPlay.stagNow();
+  if (play.scenario === 'moonfall' && lunaPlay) sample.luna = lunaPlay.lunaNow();
   if (play.scenario === 'chat') {
     sample.chat = chatNow();
     if (!play.samples.length) Object.assign(sample, { said: SAID, escAt: ESC_AT, quiet: QUIET });

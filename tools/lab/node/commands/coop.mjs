@@ -60,7 +60,7 @@ export default {
         'watch-join',
         'wave-down',
         'swarm', 'outline-battle',
-        'rootmother', 'rootcage', 'rootburrow', 'stag', 'tavern', 'tavern-recovery', 'wordwatch',
+        'rootmother', 'rootcage', 'rootburrow', 'stag', 'moonfall', 'tavern', 'tavern-recovery', 'wordwatch',
           'wordwatch-home', 'hidden-host',
         'versus', 'ai-heroes',
       ],
@@ -79,7 +79,9 @@ export default {
         'rootmother (her branches and vines at the ' +
         "guest), stag (the Stag of Ash's toss of the guest, its antlers shed as stakes and one worn on the " +
         "host's game, the wood its breath sets alight: both screens alike; its canary the guest deaf to the " +
-        "stakes' life), rootcage (her root cage at the guest, the host breaking a root of it), rootburrow (her " +
+        "stakes' life), moonfall (Lunaveil's dive at the guest: one place on both screens, the guest struck; its " +
+        'canary the guest deaf to her landings), ' +
+        'rootcage (her root cage at the guest, the host breaking a root of it), rootburrow (her ' +
         "burrow " +
         'alike on both screens), belt (the ' +
         "Ossuary Twins' belt skulls); " +
