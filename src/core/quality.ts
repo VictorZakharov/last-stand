@@ -1,6 +1,6 @@
 // Graphics quality: the player's setting (auto / high / medium / low / very low, cookie) and the
-// level in effect. Auto holds the best frame rate the device shows on its screen: what the lowest level reaches,
-// read there (`probe`), and nine tenths of it the target (from the owner: "auto on any device should always try
+// level in effect. Auto learns the best frame rate from steady frames at the current level,
+// with nine tenths of it the target (from the owner: "auto on any device should always try
 // to reach max FPS on any screen", "but we should try to make it run in a higher quality setting, still.... if we
 // can"). Held to 50 frames a second, a 120 Hz phone that ran 109 to 117 at its lower levels was raised to Medium
 // and left at 62, then 28 as it warmed (trace YJ7A-A409). Auto steps down while frame rate stays under the target,
@@ -146,7 +146,7 @@ function inFight(): boolean {
 /** Whether Auto may look at the hall of heroes' own level: in the village alone (`sampleHallQuality`). */
 const inVillage = (): boolean => anyTime || G.mode === 'menu';
 
-/** Whether Auto may try a level (the level above, the lowest one's read): in the village, and between a run's waves,
+/** Whether Auto may try a higher level: in the village, and between a run's waves,
  *  while its choice is up (#1351, from the owner: Auto "may step back up between waves. It must never switch during an
  *  actual fight"). Tried in the village alone, a level stepped down in a wave stayed down till the run was left. A
  *  trial still under way as the next wave's countdown starts ends at the level it left (`autoWaveBegins`), as one
@@ -182,8 +182,6 @@ interface Measured {
   shown: number;
   noRoom: string | null;
 }
-/** a jump measured, waiting for the lowest level's best frame rate to be read (`probing`), null: none */
-let pending: Measured | null = null;
 /** whether the level tried above is a jump's (a miss steps down once from it), and whether a jump missed this visit */
 let jumpTrial = false, jumpMissed = false;
 /** no GPU times came to measure a jump by this visit: a level at a time, as before the jump */
@@ -192,7 +190,6 @@ let noJump = false;
 /** Auto's jump put back to none: a boot, Auto chosen again. */
 function jumpReset(): void {
   hall = null;
-  pending = null;
   jumpTrial = jumpMissed = noJump = false;
 }
 
@@ -211,8 +208,7 @@ export function jumpTarget(measured: QualityLevel, gpu: number, target = autoTar
   return QUALITY_ORDER[QUALITY_ORDER.length - 1];
 }
 
-/** A jump's window measured: made now where the best frame rate is known (or the device shows its screen's rate,
- *  which is the best then), else the lowest level read first and the jump made as that ends (`pending`). */
+/** Jump straight from the measured level, without changing presets to estimate the display rate. */
 function jumpNow(): string {
   const measured: Measured = {
     from: level, gpu: median([...gpuAhead]), shown: median([...aheadFrames]) * 1000, noRoom: roomAbove(),
@@ -220,14 +216,6 @@ function jumpNow(): string {
   aboveNext = false;
   aheadFrames.length = gpuAhead.length = 0;
   aheadTime = 0;
-  if (probeDue()) {
-    const atScreen = refreshHz > 0 && measured.shown <= 1000 / (refreshHz * AUTO_QUALITY.holdBest);
-    if (!atScreen) {
-      pending = measured;
-      return `${probe()} for the jump`;
-    }
-    keepBest(1000 / measured.shown);
-  }
   return jumpFrom(measured);
 }
 
@@ -249,7 +237,6 @@ function jumpFrom(m: Measured): string {
   const down = QUALITY_ORDER.indexOf(to) > at && m.shown > 1000 / autoTarget();
   if (!down) to = at === 0 || m.noRoom ? m.from : QUALITY_ORDER[Math.min(QUALITY_ORDER.indexOf(to), at - 1)];
   if (to === m.from) {
-    if (level !== m.from) apply(m.from);
     return `${m.from} held (${said})`;
   }
   if (QUALITY_ORDER.indexOf(to) > at) {
@@ -262,83 +249,48 @@ function jumpFrom(m: Measured): string {
   return `jumping to ${level} (${said}; trying ${level})`;
 }
 
-// the best frame rate the device has shown at the lowest level and the day it was read, `fps/day`
+// Best sustained rate and the day observed (fps/day). Learn it where the game is already drawing.
 const BEST_COOKIE = 'last-stand-quality-best';
-/** the best frames a second the lowest level has shown (0: not read yet), and the day it was read (days since
- *  1970) */
-let best = 0, bestDay = 0;
-/** the level Auto left to read the lowest one's frame rate, while it reads it; the windows read and their best */
-let probeFrom: QualityLevel | null = null;
-let probeWindows = 0, probeBest = 0;
-/** the windows in a row at the bottom, outside a probe, and the best of them: the device's best as it is now */
+let best = 0;
 let bottomWindows = 0, bottomBest = 0;
 /** how many windows at the bottom, all under the target, say the screen shows fewer frames than it did */
 const BOTTOM_SAYS = 5;
 
 const today = (): number => Math.floor(Date.now() / 86_400_000);
 
-/** The frames a second Auto holds: `holdBest` of the best the lowest level has shown, `minFps` where that isn't
- *  known, is never read (`probeWindows` 0) or frames are uncapped (they come as fast as they're drawn, and the
- *  screen's own rate isn't theirs). Exported for a harness (`lab auto`) and the report. */
+/** A saved rate, else the recorder's display estimate until play supplies a rate. */
 export function autoTarget(): number {
-  if (!(best > 0) || AUTO_QUALITY.probeWindows <= 0 || framesUncapped()) return AUTO_QUALITY.minFps;
-  return AUTO_QUALITY.holdBest * best;
+  const rate = best || refreshHz;
+  return rate > 0 && AUTO_QUALITY.learnBest && !framesUncapped()
+    ? AUTO_QUALITY.holdBest * rate : AUTO_QUALITY.minFps;
 }
 
 function readBest(): void {
   const [fps, day] = (readCookie(BEST_COOKIE) ?? '').split('/').map(Number);
-  best = fps > 0 ? fps : 0;
-  bestDay = day > 0 ? day : 0;
+  best = fps > 0 && today() - day < AUTO_QUALITY.bestDays ? fps : 0;
 }
 
 function keepBest(fps: number): void {
   best = fps;
-  bestDay = today();
-  writeCookie(BEST_COOKIE, `${fps.toFixed(1)}/${bestDay}`);
+  writeCookie(BEST_COOKIE, `${fps.toFixed(1)}/${today()}`);
 }
 
-/** Whether the lowest level's frame rate is to be read now: never read, or `probeDays` ago (a phone's battery
- *  saver, a window moved to another screen). */
-const probeDue = (): boolean => AUTO_QUALITY.probeWindows > 0 && !framesUncapped()
-  && (!(best > 0) || today() - bestDay >= AUTO_QUALITY.probeDays);
-
-/** The lowest level gone to for `probeWindows` quick windows, to read the best the device shows. */
-function probe(): string {
-  probeFrom = level;
-  probeWindows = probeBest = 0;
-  const bottom = QUALITY_ORDER[QUALITY_ORDER.length - 1];
-  if (level !== bottom) apply(bottom);
-  else restart();
-  return `reading ${bottom}`;
-}
-
-/** A frame of a probe: once its windows are read, their best kept and the level it left gone back to. */
-function probing(dt: number): string | null {
-  quick.push(dt);
-  quickTime += dt;
-  if (quickTime < AUTO_QUALITY.quickWindow) return null;
-  probeBest = Math.max(probeBest, 1 / median(quick));
-  quick.length = 0;
-  quickTime = 0;
-  if (++probeWindows < AUTO_QUALITY.probeWindows) return null;
-  keepBest(probeBest);
-  const back = probeFrom!;
-  probeFrom = null;
-  // (a jump waiting on the best: made from the level it measured, by the target the best gives)
-  if (pending) {
-    const measured = pending;
-    pending = null;
-    return `best ${probeBest.toFixed(0)}; ${jumpFrom(measured)}`;
+/** Only a steady window near the screen's pace sets the target away from the bottom.
+ *  A faster display can supersede a saved rate. Never train on a CPU stall or a warm-up. */
+function observeBest(fps: number): void {
+  if (!AUTO_QUALITY.learnBest || framesUncapped() || !refreshHz) return;
+  const rate = Math.min(fps, refreshHz);
+  if (rate < refreshHz * AUTO_QUALITY.holdBest) return;
+  // A different screen may cap a saved 120 Hz desktop at 60. Don't walk every preset down and
+  // back up to rediscover the cap. A GPU doing most of the work cannot establish a lower cap.
+  if (rate * AUTO_QUALITY.holdBest > best || (refreshHz < autoTarget() && !gpuBound(gpuQuick, fps))) {
+    keepBest(rate);
   }
-  if (back !== level) apply(back);
-  return `best ${probeBest.toFixed(0)}`;
 }
 
-/** A frame at the bottom, outside a probe: each window's frame rate read, the best raised by one over it, and
- *  lowered to what `BOTTOM_SAYS` windows in a row show at the most where all are under the target (the screen
- *  shows fewer frames than when it was read: nothing lower to go to, and no level above could be kept). */
+/** At the bottom we can also measure a slower device or a new screen cap. */
 function atBottomNow(dt: number): void {
-  if (AUTO_QUALITY.probeWindows <= 0 || framesUncapped() || dt > HITCH) return;
+  if (!AUTO_QUALITY.learnBest || framesUncapped() || dt > HITCH) return;
   quick.push(dt);
   quickTime += dt;
   if (quickTime < AUTO_QUALITY.quickWindow) return;
@@ -536,7 +488,6 @@ export function initQuality(): void {
  */
 export function bootAuto(settled: QualityLevel): void {
   trialFrom = null;
-  probeFrom = null;
   held = null;
   bottomWindows = bottomBest = 0;
   readBest();
@@ -584,7 +535,6 @@ export const qualityBudget = (): number => budget;
 export function setQuality(s: QualitySetting): void {
   setting = s;
   trialFrom = null;
-  probeFrom = null;
   held = null;
   readBest();
   retryIn = Infinity;
@@ -696,18 +646,17 @@ function heldNow(): string | null {
 }
 
 /**
- * A run about to begin (main.ts `beginRun`, before its fight): a trial of the level above, or the lowest level's read,
+ * A run about to begin (main.ts `beginRun`, before its fight): a trial of the level above
  * still under way is ended at the level it left, which the village drew with, and tried again back in the village
  * (no miss counted). Judged in the fight, a trial missed there would hold the level above till the wave's end. What
  * it went to, for the trace.
  */
 export function autoRunBegins(): string | null {
   if (setting !== 'auto' || anyTime) return null;
-  const back = trialFrom ?? probeFrom;
+  const back = trialFrom;
   if (!back) return null;
-  if (trialFrom || pending) aboveNext = true;
-  trialFrom = probeFrom = null;
-  pending = null;
+  aboveNext = true;
+  trialFrom = null;
   jumpTrial = jumpMissed = false;
   apply(back);
   return `${level} for the fight`;
@@ -715,7 +664,7 @@ export function autoRunBegins(): string | null {
 
 /**
  * The party continued, the next wave's countdown beginning (`waveContinued`, from game/run.ts `startNextWave` on every
- * game: a guest's on the host's word): a trial of the level above, or the lowest level's read, begun between the waves
+ * game: a guest's on the host's word): a trial of the level above begun between the waves
  * and still under way is ended at the level it left and tried again at the next wave's end or in the village (no miss
  * counted), as `autoRunBegins` ends one as a run begins. What it went to, or null.
  */
@@ -726,7 +675,7 @@ on('waveContinued', () => { autoWaveBegins(); });
 
 // The selection room can remain on screen indefinitely on a first visit.
 // Measure it separately. Its three staged heroes don't predict a village or a
-// fight. Never run the Very low probe here or change the prepared heroes' LOD.
+// fight. Keep the prepared heroes' LOD until the village has judged the trial.
 let hall: { base: QualityLevel; target: number; reduced: boolean } | null = null;
 const hallAheadFrames: number[] = [];
 const hallGpuAhead: number[] = [];
@@ -810,11 +759,20 @@ export function sampleHallQuality(dt: number, warming = false): string | null {
   return `hall preview ${level} from ${from} (GPU ${gpu.toFixed(2)} ms)`;
 }
 
-/** Resume the village's level and its unfinished Auto measurement with fresh frames. */
+/** Carry an upward preview into an eligible village trial. The hall alone never settles a level. */
 export function endHallQuality(): void {
   if (!hall) return;
-  const { base } = hall;
+  const { base, reduced } = hall;
   hall = null;
+  if (setting === 'auto' && aboveNext && !trialFrom && !comeBack && !jumpMissed && !reduced
+    && held === null && inVillage() && QUALITY_ORDER.indexOf(level) < QUALITY_ORDER.indexOf(base)) {
+    // closeHall runs before the chosen spare is taken. A different heroDetail would miss its key.
+    trialFrom = base;
+    jumpTrial = true;
+    aboveNext = false;
+    holdQuality();
+    return;
+  }
   if (setting === 'auto' && level !== base) apply(base, budget);
   else holdQuality();
 }
@@ -828,15 +786,14 @@ export const loadingFrame = (s: { warming: boolean; readying: boolean; compiled:
 
 /** Sub-second GPU-timed upward startup jump from Low: lets fast GPUs reach High/Medium in `< 1 s` even during the
  *  initial `settle` or background `warming` (GPU timestamps measure actual GPU render time and never look faster
- *  under CPU warming). Never steps down and never drops to `verylow` to probe. */
+ *  under CPU warming). Never steps down. */
 function fastJumpUp(dt: number, warming: boolean): string | null {
-  if (!AUTO_QUALITY.jump || !(AUTO_QUALITY.fastJumpWindow > 0) || !aboveNext || noJump || trialFrom || probeFrom
+  if (!AUTO_QUALITY.jump || !(AUTO_QUALITY.fastJumpWindow > 0) || !aboveNext || noJump || trialFrom
     || comeBack || jumpMissed || !mayTry()) return null;
   aheadFrames.push(dt);
   aheadTime += dt;
   if (aheadTime < AUTO_QUALITY.fastJumpWindow || gpuAhead.length < AUTO_QUALITY.gpuFrames) return null;
   const gpu = median([...gpuAhead]);
-  const shown = median([...aheadFrames]) * 1000;
   const rate = Math.max(autoTarget(), refreshHz > 0 ? refreshHz * AUTO_QUALITY.holdBest : 0);
   const to = jumpTarget(level, gpu, rate);
   if (QUALITY_ORDER.indexOf(to) >= QUALITY_ORDER.indexOf(level) || (!warming && roomAbove())) {
@@ -849,9 +806,6 @@ function fastJumpUp(dt: number, warming: boolean): string | null {
   aboveNext = false;
   aheadFrames.length = gpuAhead.length = 0;
   aheadTime = 0;
-  if (probeDue() && refreshHz > 0 && shown <= 1000 / (refreshHz * AUTO_QUALITY.holdBest)) {
-    keepBest(1000 / shown);
-  }
   const from = level;
   trialFrom = from;
   jumpTrial = true;
@@ -886,11 +840,11 @@ export function sampleQuality(dt: number, warming = false): string | null {
   }
   heldFor += dt;
   comeBackNow(dt);
-  // (the best the device shows read first: the target every level is held to)
-  if (probeFrom) return probing(dt);
-  // (a jump measures its level first, and reads the lowest only where the device shows fewer frames than its screen)
-  const measureFirst = AUTO_QUALITY.jump && aboveNext && !noJump;
-  if (!trialFrom && probeDue() && mayTry() && !measureFirst) return probe();
+  // A weak device already at the bottom needs its actual rate before judging the first trial.
+  if (aboveNext && atBottom() && !best && AUTO_QUALITY.learnBest && !framesUncapped()) {
+    atBottomNow(dt);
+    return null;
+  }
   // (a level tried in the village and between waves: in a wave it waits for the wave's end)
   if (aboveNext && mayTry()) {
     // (a quick window read at this level first: the level above tried only where the GPU has room, `roomAbove`)
@@ -899,13 +853,12 @@ export function sampleQuality(dt: number, warming = false): string | null {
     // (read no longer where no GPU time has come by then: nothing to judge it by)
     const unknown = aheadFrames.length >= 2 * AUTO_QUALITY.gpuFrames && !gpuAhead.length;
     if (unknown || aheadTime >= AUTO_QUALITY.roomWindow) {
-      if (measureFirst) {
+      if (AUTO_QUALITY.jump && !noJump) {
         if (gpuAhead.length >= AUTO_QUALITY.gpuFrames) return jumpNow();
-        // (no GPU times: no jump this visit, a level at a time as ever, the lowest level read first where due)
+        // (no GPU times: no jump this visit, a level at a time as ever)
         noJump = true;
         aheadFrames.length = gpuAhead.length = 0;
         aheadTime = 0;
-        if (probeDue()) return null;
       }
       const none = roomAbove();
       if (!none) return tryAbove();
@@ -928,6 +881,7 @@ export function sampleQuality(dt: number, warming = false): string | null {
   if (quickTime >= AUTO_QUALITY.quickWindow) {
     const fps = 1 / median(quick);
     // (the GPU within its frame: whatever held the frames up, a lower level wouldn't help)
+    observeBest(fps);
     const gpuFine = gpuHeld(gpuQuick);
     // (the level above, tried, is left at the first window under the target: judged by the 4 s path, a phone at 26
     // to 47 frames a second there stayed 6 s a boot, trace 9JA7-BSSS)
@@ -945,7 +899,7 @@ export function sampleQuality(dt: number, warming = false): string | null {
   const gpuFine = gpuHeld(gpuWindow);
   restart();
   if (fps < autoTarget() && !gpuFine) return step(false);
-  return trialFrom ? keepTrial(fps) : null;
+  return trialFrom ? keepTrial() : null;
 }
 
 /**
@@ -955,7 +909,7 @@ export function sampleQuality(dt: number, warming = false): string | null {
  * `screenHold` s (a window made smaller, moved to a smaller screen).
  */
 function comeBackNow(dt: number): void {
-  const trying = trialFrom !== null || probeFrom !== null || pending !== null || aboveNext;
+  const trying = trialFrom !== null || aboveNext;
   if (comeBack && !trying && reached(level, comeBack)) {
     comeBack = null;
     retryIn = Infinity;
@@ -978,8 +932,8 @@ function comeBackNow(dt: number): void {
 }
 
 /** The level tried above the settled one kept: it held the target for a window. What it kept, for the trace. */
-function keepTrial(fps: number): string {
-  if (probeDue() && refreshHz > 0 && fps >= refreshHz * AUTO_QUALITY.holdBest) keepBest(fps);
+function keepTrial(): string {
+  setHeroDetail(presetFor(level, resolution).heroDetail);
   trialFrom = null;
   writeAuto();
   writeCookie(TRIAL_COOKIE, '0/0');
@@ -1063,7 +1017,7 @@ const below = (l: QualityLevel): QualityLevel => QUALITY_ORDER[QUALITY_ORDER.ind
 
 /** Whether Auto is trying the level above the settled one: its frames are Auto's trial, not the device's pace at its
  *  level, and the performance recorder leaves them out of play (src/perf/recorder.ts). */
-export const autoTrying = (): boolean => trialFrom !== null || probeFrom !== null;
+export const autoTrying = (): boolean => trialFrom !== null;
 
 /** Whether Auto has stepped as far down as it goes (a harness's: `lab auto`). */
 export const autoAtBottom = (): boolean => atBottom();

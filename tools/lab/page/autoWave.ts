@@ -130,7 +130,7 @@ export async function measureAutoWave(lab: Lab, options: AutoWaveOptions): Promi
   const lines: string[] = [];
   const problems: string[] = [];
   try {
-    // (the best frame rate known, today's: no read of the lowest level, which a fight leaves for the village)
+    // Pin the target to the lab clock so the host's refresh rate cannot affect the trial.
     const today = Math.floor(Date.now() / 86_400_000);
     writeCookie(COOKIES[2], `${(1000 / frameMs).toFixed(1)}/${today}`);
     quality.setQuality('auto');

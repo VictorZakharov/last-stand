@@ -54,10 +54,10 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
 - `autoJump.ts`: `lab auto`'s first visits, each device played by its GPU's time a frame at each level (the
   desktops' this GPU's own, the S25's its reports' at Very low and Low, the levels above by the phone's
   `levelcost --levels`, never by Auto's `LEVEL_COST` under test), held to the level it holds within 12 s and to
-  no level gone up after coming down; the lowest level's read is left out of the levels it went through (it goes
-  down and back up and is no step). `--table` plays each a level at a time (`AUTO_QUALITY.jump` off) beside the
-  jump: under `--ab` main's side reads the same in both columns, which shows the canary is main's climb.
-- `autoWave.ts`: `lab autowave` feeds Auto slow frames through the game's own frame loop (the lab's `clock.frame` at 100 ms) with the GPU's times handed to it three a frame (`noteGpuFrame`), so a window's middle is the slow GPU's whatever the engine's clock adds: with only the engine's own times, the lab's fast GPU held the target (`gpuHeld`) and Auto stepped nothing. The best frame rate is written as today's first, or Auto would read the lowest level before judging anything. It reads `autoHeld` only where the commit has it (`in`), so `--ab` runs main, which fails it as its canary does.
+  no level gone up after coming down. Count every change. `--table` compares a step at a time with jumping.
+- `autoQuality.ts`: a first visit's replay checks the level at the pick and every change after. The canary
+  restores Low on close. GPU stamps arrive at frame end. Planned warm-up allows upward trials.
+- `autoWave.ts`: `lab autowave` feeds Auto slow frames through the game's own frame loop (the lab's `clock.frame` at 100 ms) with the GPU's times handed to it three a frame (`noteGpuFrame`), so a window's middle is the slow GPU's whatever the engine's clock adds: with only the engine's own times, the lab's fast GPU held the target (`gpuHeld`) and Auto stepped nothing. The test seeds the target. It reads `autoHeld` only where the commit has it (`in`), so `--ab` runs main, which fails it as its canary does.
 - `bagOpen.ts` counts pending layout before input in the full turn. The restyle comparison times only the
   event's own writes, each divided by a fresh reference before taking the median. Otherwise a mirror
   with no visibility reads pays for the opposite event here too.
@@ -155,6 +155,7 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   village first (`toLobby`): the set-up's run kept him out of it. Every boot asks for the heroes as it ends, `--cold`
   too, so read as the boot left them it measured nothing.
 - `haze.ts`: the weapons are the named ones a blow is measured by and whatever else a hand holds (`isHeld`: the staff, the bow): by name alone the mage's and the ranger's runs said "no weapons in the frame" with the staff filling a third of it.
+- `heroPick.ts`: test plain pools by descriptor. Printed names include a prefix and constants.
 - `houses.ts`, `housesFaces.ts`: `lab houses` hung on main, unseen, its page held in one task: the faces round a door are read by some 80 thousand rays, sent at each of the room's meshes whole, and the rooms' still parts had become merged meshes of thousands of triangles (`mergeRoom`). They go at chunks now (`rayChunks.ts`), and only those that reach the front wall, where every ray starts (`reachesFront`): 6.5 s a room, the check 61 s. While it couldn't run three more of its readings went stale, found by its canary once it ran: the chandeliers against the beams read each one's meshes, of which a merge leaves none, so it passed with nothing read (it reads `mergedParts` now, the box of each mesh a merge took, kept by `mergeStill` in dev builds, and throws where a chandelier or a ceiling has no part); the programs compiled going in were three's, none under the engine (it counts the engine's pipelines made, `PIPELINES.made`, 0 in every visit; the plant that compiled one is gone); and it found a real fault, the shop's crates' posts in their lids' top face. A check that sends thousands of rays at a place sends them at chunks, and a command's work on its page has a limit now (`COMMAND_TIMEOUT_MS` in `node/side.mjs`, 20 minutes), so one held so fails saying it.
 - `kit.ts`: `lab kit` builds the kit's pieces in the lobby, each in a colour nothing else has (magenta), and reads
   them off the engine's frame: a wrapped text's lines by its height and none of its ink past its block, a scrolling

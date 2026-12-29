@@ -24,6 +24,10 @@ function markLevels(text) {
   const said = text.slice(AUTO_MARK.length);
   const hall = said.match(/^hall preview (\w+) from (\w+)/);
   if (hall) return { to: hall[1], from: hall[2] };
+  const jump = said.match(/^jumping to (\w+).*? at (\w+);/);
+  if (jump) return { to: jump[1], from: jump[2] };
+  const reading = said.match(/^reading (\w+)/);
+  if (reading) return { to: reading[1], from: null };
   const tried = said.match(/^trying (\w+)$/);
   if (tried) return { to: tried[1], from: levelBy(tried[1], 1) };
   const kept = said.match(/^(\w+) kept$/);
@@ -32,13 +36,27 @@ function markLevels(text) {
 }
 
 /** The level each stretch of the trace was drawn at: `[ms, level]` from its first frame, as its Auto marks say. */
-function levelsOf(header) {
+function levelsOf(header, closedAt) {
   const marks = header.marks.filter(([, text]) => text.startsWith(AUTO_MARK));
   const end = header.settings.quality;
   if (!marks.length) return [[0, end]];
   const first = markLevels(marks[0][1]);
   const start = first.from ?? levelBy(first.to, -1);
-  return [[0, start], ...marks.map(([at, text]) => [at, markLevels(text).to])];
+  const levels = [[0, start]];
+  let beforeRead;
+  for (const [at, text] of marks) {
+    const { from, to } = markLevels(text);
+    // Older builds silently restored the base on close. The next jump names its source.
+    if (closedAt && levels.at(-1)[0] < closedAt && at >= closedAt && from && from !== levels.at(-1)[1]) {
+      levels.push([closedAt, from]);
+    }
+    if (text.startsWith(AUTO_MARK + 'reading ')) beforeRead = levels.at(-1)[1];
+    if (text.startsWith(AUTO_MARK + 'best ') && beforeRead) {
+      levels.push([at, beforeRead]);
+      beforeRead = undefined;
+    } else if (LEVELS.includes(to)) levels.push([at, to]);
+  }
+  return levels;
 }
 
 /** Rounded to a tenth (ms), so the kept JSON stays small. */
@@ -50,13 +68,18 @@ export function framesOfTrace(bytes, code) {
   const trace = decodeTrace(new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength));
   const shown = trace.header.marks.find(([, text]) => text === 'shown');
   const { interval, gpu, state, programs } = trace.columns;
+  const startsInHall = trace.header.marks.some(([at, text]) =>
+    at <= (shown?.[0] ?? 0) && text.includes('hero selection open'));
+  const closedAt = startsInHall
+    ? trace.header.marks.find(([, text]) => text.includes('hero selection closed'))?.[0] : undefined;
   return {
     code,
     gpuName: trace.header.device.gpu,
-    hallOnly: trace.header.marks.some(([at, text]) => at <= (shown?.[0] ?? 0) && text.includes('hero selection open'))
-      && !trace.header.marks.some(([, text]) => text.includes('hero selection closed')),
+    hallOnly: startsInHall && !closedAt,
+    closedAt,
+    refreshHz: Number(trace.header.reason.refreshHz) || 0,
     shownAt: shown ? shown[0] : 0,
-    levels: levelsOf(trace.header),
+    levels: levelsOf(trace.header, closedAt),
     interval: tenth(interval),
     gpu: tenth(gpu),
     state: Array.from(state),

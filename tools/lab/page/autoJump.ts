@@ -76,7 +76,7 @@ export const DEVICES: Device[] = [
 
 /** how long a first visit is played (s) */
 const PLAYED_S = 40;
-/** the latest a climb's last step may come (s): a settle, a window at Low, the lowest level's read and the jump's
+/** the latest a climb's last step may come (s): a settle, a window at Low, and the jump's
  *  trial kept (2 + 1 + 4 + 4), or a trial of the level above left after it (#1351: 14 while a trial was kept after
  *  a 4 s window) */
 const SETTLED_MOST_S = 12;
@@ -115,8 +115,6 @@ function climb(device: Device, jump: boolean): Climb {
       if (!said) continue;
       steps.push(`${at.toFixed(1)} s: ${said}`);
       lastAt = at;
-      // (the lowest level's read is Auto's reading, not a step: the level it goes on from is the one recorded)
-      if (said.startsWith('reading')) continue;
       if (qualityLevel() === levels.at(-1)) continue;
       levels.push(qualityLevel());
       shownAt = at;
@@ -130,8 +128,7 @@ function climb(device: Device, jump: boolean): Climb {
   }
 }
 
-/** How often a climb went up after coming down: an oscillation, which must be none (the lowest level's read is left
- *  out of the levels it went through). */
+/** How often a climb went up after coming down: counting every preset change. */
 function reversals(c: Climb): number {
   let count = 0;
   let cameDown = false;
