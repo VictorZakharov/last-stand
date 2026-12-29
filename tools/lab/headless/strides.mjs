@@ -3,8 +3,10 @@
 import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-/** the heroes, a process each */
+/** the heroes */
 const CLASSES = ['mage', 'ranger', 'warrior'];
+/** the warrior's ways of holding his weapons */
+const STYLES = ['oneHanded', 'shield', 'twoHanded', 'dual', 'bare'];
 /** a hero's build and all his runs take some 30 s; one past this is hung (ms) */
 const HUNG = 180_000;
 
@@ -27,12 +29,38 @@ function readHero(classId, asked) {
   });
 }
 
+/** Each hero's every run apart, for every way he holds his weapons: what a process reads. */
+function apart(classes, { runs, gear, ...asked }) {
+  return classes.flatMap((classId) => {
+    const styles = classId === 'warrior' ? (gear ?? STYLES).map((style) => [style]) : [undefined];
+    return styles.flatMap((style) => runs.map((run) => ({ classId, asked: { ...asked, gear: style, runs: [run] } })));
+  });
+}
+
+/** `tasks` done `lanes` at a time, their reports in the order asked. */
+async function sideBySide(tasks, lanes) {
+  const reports = [];
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(lanes, tasks.length) }, async () => {
+    while (next < tasks.length) {
+      const mine = next++;
+      reports[mine] = await readHero(tasks[mine].classId, tasks[mine].asked);
+    }
+  }));
+  return reports;
+}
+
 /**
- * The heroes asked for (`classes`; all by default), each through his runs side by side.
+ * The heroes asked for (`classes`; all by default), a process each and side by side; or, `lanes` given, every run a
+ * process of its own, so many at a time (`runs` all of them by name). A hero built once and run again starts from what
+ * his last run left in him: the same turn back read an arm thrown over by 160 degrees after a turn aside, and none
+ * alone.
  * @returns {Promise<{ lines: string[], problems: string[] }>}
  */
-export async function strides({ classes = CLASSES, ...asked }) {
-  const reports = await Promise.all(classes.map((classId) => readHero(classId, asked)));
+export async function strides({ classes = CLASSES, lanes, runs, ...asked }) {
+  const reports = lanes
+    ? await sideBySide(apart(classes, { ...asked, runs }), lanes)
+    : await Promise.all(classes.map((classId) => readHero(classId, { ...asked, runs })));
   return {
     lines: reports.flatMap((report) => report.lines),
     problems: reports.flatMap((report) => report.problems),

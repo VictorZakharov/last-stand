@@ -24,6 +24,7 @@ import { causeOf, slipOf } from './feet';
 import { stylesOf } from './form';
 import { shapesOf, solePoints } from './soles';
 import { setUpClear, straightProblems } from './straightRun';
+import { armsCanary, armsListed, armsOver, judgeArms, type ArmsOver } from './strideArms';
 import { coatCanary, coatOver, type CoatOver } from './strideCoat';
 import { judgeLean, judgeSways, leanOf, leantOver, swayedOver } from './strideLean';
 import { shieldCanary, shieldOver, type ShieldOver } from './strideShield';
@@ -54,6 +55,8 @@ export interface StrideOptions {
   frames?: boolean;
   /** as a partner's screen has him: his legs never told where his player steers him */
   partner?: boolean;
+  /** film each stop and turn this many frames on in his stride (0 by default) */
+  later?: number;
   /** film the runs instead of measuring them */
   film?: boolean;
   /** the views filmed (`FILMED`'s by default) */
@@ -262,6 +265,8 @@ interface StrideFrame {
   coat?: CoatOver;
   /** how the arm that carries his shield and the leg beside it lie behind it, if he carries one */
   shield?: ShieldOver;
+  /** where his elbows and wrists are on his chest, and the way what he holds points */
+  over: ArmsOver;
 }
 
 const _q = new Quat();
@@ -316,6 +321,12 @@ function bowOf(lab: Lab): StrideFrame['bow'] {
   return { below: head - high(tipU), clear: high(tipL) - lab.player.pos.y };
 }
 
+/** What each hand holds but a shield, whose own measure reads it. */
+function holdsOf(lab: Lab): { L?: Node; R?: Node } {
+  const held = lab.model.stows?.().filter(({ node }) => node.name !== 'shield') ?? [];
+  return { L: held.find(({ left }) => left)?.node, R: held.find(({ left }) => !left)?.node };
+}
+
 /** Everything read of him this frame. */
 function frameOf(lab: Lab, legs: LegIK, shapes: ReturnType<typeof shapesOf>): StrideFrame {
   const joints = lab.joints;
@@ -354,6 +365,7 @@ function frameOf(lab: Lab, legs: LegIK, shapes: ReturnType<typeof shapesOf>): St
     hipsHigh: high(joints.hips),
     coat: coatOver(joints),
     shield: shieldOver(lab.model.root, joints, lab.model.hands?.L.vis),
+    over: armsOver(joints, holdsOf(lab)),
   };
 }
 
@@ -454,6 +466,8 @@ function slidesOf(frames: StrideFrame[]): number[] {
         slid = null;
       }
     }
+    // (one still down as the reading ends slid as much: 31 cm of it were left out)
+    if (slid !== null) slides.push(slid);
   }
   return slides;
 }
@@ -524,9 +538,10 @@ function judgeFeetAndJoints(
   const coat = judgeCoat(what, frames);
   lines.push(...coat.lines);
   faults.push(...coat.faults);
-  const shield = judgeShield(what, frames);
-  lines.push(...shield.lines);
-  faults.push(...shield.faults);
+  for (const { lines: said, faults: wrong } of [judgeShield(what, frames), judgeArms(what, frames)]) {
+    lines.push(...said);
+    faults.push(...wrong);
+  }
   return { lines, faults };
 }
 
@@ -730,7 +745,7 @@ function listed(frames: StrideFrame[]): string[] {
   const head = '  frame  phase  down |  thigh  L   R | knee  L   R | ankle  L   R | upper L   R | elbow L   R | '
     + 'wrist L   R | chest, head yaw | heels L   R | pelvis tips, hips (cm) | swing L   R | lands L   R | '
     + 'slips (mm) L   R | feet ahead (cm) L   R, dm/s, facing | feet aside (cm) L   R, chest, hips tilt, '
-    + 'trunk leans';
+    + 'trunk leans | elbow, wrist, what it holds, on his chest (cm: left, up, ahead) L, R';
   return [head, ...frames.map((frame, i) => {
     const both = (name: string) => numbers(SIDES.map((side) => frame.angles[name.replace('*', side)]));
     const turn = (frame.phase / (2 * Math.PI)) % 1;
@@ -741,7 +756,7 @@ function listed(frames: StrideFrame[]): string[] {
         numbers([frame.chest.yaw, frame.head.yaw]), numbers(frame.heels),
         numbers([frame.pelvis.pitch, frame.hipsHigh * 100]), numbers(frame.swings.map((swing) => swing.through)),
         numbers(frame.swings.map((swing) => swing.lands)), slipsOf(frame, frames[i - 1]), numbers(alongWay(frame)),
-        numbers(acrossWay(frame))].join(' | ');
+        numbers(acrossWay(frame)), armsListed(frame)].join(' | ');
   })];
 }
 
@@ -890,14 +905,17 @@ const FILMED: Record<string, ViewName[]> = {
 };
 /** a close-up is held on the middle of him, at this share of his height, so his rise and fall is seen */
 const MIDDLE = 0.56;
+/** how far off the camera that keeps its way stands (m): from a close-up's distance, his head left the frame as
+ *  he leant into a turn */
+const STILL_DISTANCE = 6.2;
 /** how tall a clip's frame is */
 const TALL = 540;
 
 async function filmRun(lab: Lab, run: Run, gear: HeldStyle | null, options: StrideOptions): Promise<Pictured[]> {
   const views = options.views ?? FILMED[run.name] ?? ['third'];
-  await upToSpeed(lab, run, gear, options);
-  const facing = options.still ? lab.player.facing : undefined;
+  await upToSpeed(lab, run, gear, options, run.then && !run.rest ? options.later : 0);
   const kept: Pictured[] = [];
+  const held = options.still ? { facing: lab.player.facing, distance: STILL_DISTANCE } : {};
   let taken: Promise<Pictured>[] = [];
   const picture = (frame: number): void => {
     if (frame % EVERY) return;
@@ -905,7 +923,7 @@ async function filmRun(lab: Lab, run: Run, gear: HeldStyle | null, options: Stri
     const at = new Vec3(x, y + lab.model.height * MIDDLE, z);
     for (const view of views) {
       const name = `${run.name}${gear ?? ''}_${view}-${frame}`;
-      taken.push(asFrame(lab.picture(name, [view], [], { at, facing }), TALL));
+      taken.push(asFrame(lab.picture(name, [view], [], { at, ...held }), TALL));
     }
   };
   const input = inputOf(lab, run);
@@ -1021,7 +1039,9 @@ async function measureRun(
   if (options.frames) report.lines.push(...listed(frames));
   if (options.canary && !fighting) {
     const canary = plantFaults(what, frames);
-    report.lines.push(...canary.lines);
-    report.problems.push(...canary.missed);
+    const arms = armsCanary(frames);
+    const seen = arms.length ? 'MISSED' : 'caught';
+    report.lines.push(...canary.lines, `  canary, an elbow and what he holds out of place for a frame: ${seen}`);
+    report.problems.push(...canary.missed, ...arms.map((plant) => `${what}: the canary went unseen: ${plant}`));
   } else report.problems.push(...faults);
 }

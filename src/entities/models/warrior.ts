@@ -16,10 +16,12 @@ import { buildTrousers, type TrouserCut } from './trousers';
 import { ovalTube, wristBent, wristOf } from './wrist';
 import { fineRungs } from './fineRungs';
 import { FurSway } from './furSway';
-import { Carriage } from './carriage';
+import { Carriage, SENT_RUNNING } from './carriage';
 import { LegIK, IK } from './ik';
 import { RUN_FORM, WARRIOR_LEGS } from './runForm';
 import { fitArm, forgetArm, solveArm, recall, remembered, type ArmMemory } from './armIK';
+import { ARM_ROLL, ArmRoll } from './armRoll';
+import { OVER_BOOT, OverBoot } from './overBoot';
 import { bodyShape, clampAnkle, clampWrist, drawnHand, GRIPPED_FLEXION, ROM, ROM_ON, shoulderExcess, twistAngle, wristAngles, wristTurn } from './anatomy';
 import { curve, PoseFade, type Keys } from './motion';
 import { cleavePose, CutGrip, CutRoll, PairGuard } from './cleavePose';
@@ -105,6 +107,8 @@ const RUNS_ON = 0.06;
 /** ...and into a chain's first cut, whose keys begin at the low carry (s): straight up to its raise from where the last cut
  *  ended. Over the time above, the blade dropped to the carry in three frames, a metre each, and was hauled up again */
 const STRAIGHT_UP = tunable('straightUp', { takes: 0.36 });
+tunable('armRoll', ARM_ROLL);
+tunable('overBoot', OVER_BOOT);
 /** a cut begun within this of the last leaves from where that one had the sword (s) */
 const CUT_AFTER = 0.1;
 /** ...and how long his arm takes to be all the guard's again after it (s) */
@@ -113,6 +117,14 @@ const HEW_OUT = 0.36;
 const FLIP = 0.35;
 /** how fast a joint of his arm turns in a strike before it lands and after (rad/s) */
 const ARM_TURN = 14, ARM_TURN_LIGHT = 20;
+/** how quickly a pair comes up from his sides into its run's carry as he is sent off at a run (1/s), and the share of a run
+ *  he counts as moving at meanwhile: by his own speed alone he let both swords hang as he turned back, for the moment he
+ *  stood between the one way and the other, and his arms went out straight behind him and forward again */
+const PAIR_RUNS = { quick: 9, as: 0.64 };
+/** how long he has stood before his legs are eased from one pose of a strike to the next (s) */
+const STOOD_FOR = 0.6;
+/** how quickly his left hand lets go of the scabbard as he strikes (1/s): at once, his elbow went 17 cm in a frame */
+const CASE_LET_GO = 8;
 /** how fast that elbow moves at most (m/s), and how far past its range the arm may be while it's on its way (degrees);
  *  `drawn`: as fast, out of the sheath. (Its hand is up from the belt in a sixth of a second: the elbow left behind came over in
  *  the blow itself, and the blade went back on its way.) */
@@ -1525,6 +1537,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
   yield;
   // the fur sways: a spring on each collar and cuff lags the joint's acceleration (furSway.ts)
   const legs = new LegIK(j);
+  const overBoot = new OverBoot({ root: j.root, body: j.body, hips: [j.thighL, j.thighR], leg: j.P.thighL + j.P.shinL });
   legs.runner = WARRIOR_LEGS;
   const carriage = new Carriage();
   /** smooths every cut between poses: an action starting, restarting or ending */
@@ -2143,6 +2156,18 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     const by = slant - slantShown[side], most = SLANT_PACE * dt;
     slantShown[side] = moving ? slant : slantShown[side] + clamp(by, -most, most);
     return slantShown[side];
+  };
+  /** how far a pair is in its run's carry because he's sent off at a run (0 to 1) */
+  let pairRuns = 0;
+  /** when he was last on his way somewhere (s) */
+  let onHisWayAt = -9;
+  /** how far his left hand has the scabbard as he runs (0 to 1) */
+  let caseHeld = 0;
+  /** each arm of a pair's rolled over on its reach a little at a time where its fit rolls it over in a frame (a lone
+   *  sword's fit holds its elbow back itself, and its blows are kept clear of him after it: `finishArm`) */
+  const rolls = {
+    R: new ArmRoll(j.shoulderR, j.elbowR, j.handR, (turn) => shoulderExcess(turn, false)),
+    L: new ArmRoll(j.shoulderL, j.elbowL, j.handL, (turn) => shoulderExcess(turn, true)),
   };
   /** what the standing hold's solves remembered as each arm's sit began, for it to take up again (`recall`) */
   let standR: ArmMemory | null = null, standL: ArmMemory | null = null;
@@ -4942,7 +4967,9 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
       const k = st.sit ? 1 - smooth(ramp(satBy(st.sit), 0, 0.25)) : 1;
       if (k > 0) {
         if (!feet && !st.sit && move < 0.25) feet = restFeet(CUT_LEFT);
-        paired.guard(j, cutR, cutL, t, move, swung.forearmR, swung.forearmL, k, twinAxes, atEase);
+        const sent = j.root.userData.headed as Vec3 | undefined;
+        pairRuns = damp(pairRuns, sent && Math.hypot(sent.x, sent.z) > SENT_RUNNING ? 1 : 0, PAIR_RUNS.quick, dt);
+        paired.guard(j, cutR, cutL, t, Math.max(move, PAIR_RUNS.as * pairRuns), swung.forearmR, swung.forearmL, k, twinAxes, atEase);
         holdInChest(ARM_R, cutR.at, cutR.dir, cutR.pole, k);
         holdInChest(ARM_L, cutL.at, cutL.dir, cutL.pole, k);
       }
@@ -5204,7 +5231,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
       if (both) holdAcrossLap(true, gripL, SIT_HANDS.kneesL, satBy(st.sit), from, st.sit, edgeDown);
     }
     body.legs = pickKeyed ? smooth(ramp(pickAt('drop', pickK), 0.05, 0.3)) : floorSit ? satBy(st.sit) : 0;
-    if (st.dead >= 0) { heroFall(j, st.dead, -1); legs.reset(); }
+    if (st.dead >= 0) { heroFall(j, st.dead, -1); legs.reset(); overBoot.reset(); }
     else {
       // the legs: planted feet, a pelvis that follows them (ik.ts); then a crouch bends the knees instead of sinking the feet
       // Turn on a short base. Settle over the boot still on the ground, then
@@ -5277,6 +5304,11 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
           j.elbowL.rotation.x -= 0.4 * sink;
         }
       }
+      const sentTo = j.root.userData.headed as Vec3 | undefined;
+      const onHisWay = move >= 0.25 || (sentTo !== undefined && Math.hypot(sentTo.x, sentTo.z) > 0.5);
+      if (onHisWay) onHisWayAt = t;
+      const stood = t - onHisWayAt > STOOD_FOR;
+      overBoot.keep(legs.feet, dt, !fp && !!a && legOwn < 0.01);
       if (!fp) legs.captureArms();
       _legW[0] = 1 - ownL; _legW[1] = 1 - ownR;
       // the feet: side-on, the left forward and the right back and turned out; fighting, the left steps further in
@@ -5292,8 +5324,12 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
       legs.stance(1, lerp(F[3], CUT_PIVOT[3], gather), lerp(F[4], CUT_PIVOT[4], gather) - open * 0.1, lerp(F[5], CUT_PIVOT[5], gather) + open * 0.24);
       // (a punch turns over his feet where they stand)
       // (Rampage's once he has stepped into its stance: his heels lift and his feet turn as he drives off them)
+      // (cutting as he comes to a stop, he takes a step only to somewhere: his rear boot was lifted as he braked and hung
+      // there for one that ended where it began, and the next cut's own step took it up again)
+      legs.braced = !fp && !!a?.cleave && !onHisWay && !stood;
       legs.rooted = bare && (a?.name === 'punch' || (a?.name === 'rampage' && (a.beat ?? 0) > 1.2));
       legs.update(dt, st.phase, st.dead, (1 - legOwn) * legW, fp ? 0 : 1, _legW);
+      overBoot.solved();
       groundFeet(j, 0.07);
       // Keep the same pelvic support while stepping out of the wide
       // guard. The first stride can already be behind the hip.
@@ -5320,10 +5356,10 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
       // (never the charge's own strides: so fast that each read as a jump, and a thigh was held 0.6 rad off its stride; nor
       // any he takes on the move or sent on his way, all but still as he turns back: his feet are the gait's then, and
       // eased, a foot that bore him was dragged 23 cm along. The step in beside a chair is eased whatever he did before)
-      const sentTo = j.root.userData.headed as Vec3 | undefined;
-      const onHisWay = move >= 0.25 || (sentTo !== undefined && Math.hypot(sentTo.x, sentTo.z) > 0.5);
-      const recover = (lone || chainedLast) && t - cutT < 1 && !onHisWay && a?.under?.name !== 'charge';
-      legEase.update(j, dt, !fp && (!!st.chairStep || recover));
+      // (nor the last strides of a run, his boots still coming down under him as he strikes: 39 cm there)
+      const recover = (lone || chainedLast) && t - cutT < 1 && stood && a?.under?.name !== 'charge';
+      const stands = legs.feet.map((foot) => foot.state === 'plant');
+      legEase.update(j, dt, !fp && (!!st.chairStep || recover), st.chairStep || stands[0] === stands[1] ? -1 : stands[0] ? 0 : 1);
       // (eased between two poses an ankle bent past what either asks)
       if (!fp && lone && ROM_ON) {
         clampAnkle(j.ankleL.quaternion, true, true, true);
@@ -5623,7 +5659,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
       j.neck.rotation.y -= 0.29 * reach;
       j.chest.updateWorldMatrix(true, true);
     }
-    carry.pose(lone && !fp && !st.sit && st.dead < 0 ? draw : undefined, a ? 0 : carriage.clasps);
+    caseHeld = a ? Math.max(0, caseHeld - dt * CASE_LET_GO) : carriage.clasps;
+    carry.pose(lone && !fp && !st.sit && st.dead < 0 ? draw : undefined, caseHeld);
     const gripped = !!held && !freeR;
     if (twoSits) {
       // (up to the port, then let down onto what takes its weight)
@@ -5831,6 +5868,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
       slantR = slantEased(1, slantR, dt, !!a || !eases);
       turnArm(hewing, a?.cleave?.stroke?.beat ?? 0, !!a?.cleave?.brace, dt, lone);
       if (!lone) leaveCut(letGo, hewing, dt);
+      if (offHeld && !st.sit) rolls.R.settle(t, dt);
       if (lone && !st.action) carry.rememberLow(handR, slantR);
       if (lone && !a && !fp && st.swordDraw === 1 && move < 0.05 && hewHome === 1 && !hewEase) {
         restArm = remembered(j.shoulderR);
@@ -6067,7 +6105,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     if (punching && shoulderForward(true)) punchArm(true, body);
     else if (carry.steady) {
       carry.alignCase();
-      carry.braceCase(handL, body);
+      carry.braceCase(handL, body, dt);
     }
     else if (!fp && st.dead < 0 && !twoHeld && !leftEased) {
       // The free hand hangs with its palm to his thigh. As the pose left it, its back faced forwards.
@@ -6089,6 +6127,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
       else slantL = fitArm(j, true, grippedL ? gripTurn(handL, gripL, _vl) : undefined, body, grippedL ? slantRange : undefined,
         sitInside, cutShoulder, grippedL || a || st.sit ? undefined : FREE_ELBOW / j.root.scale.x).slant;
       slantL = slantEased(0, slantL, dt, !!a || leftAt === now);
+      if (offHeld && !st.sit) rolls.L.settle(t, dt);
       // (the hand's turn is the forearm's: left to the wrist, the bracer still faced forwards over a turned hand)
       if (leftHang > 0.01 && !grippedL) {
         const { w, y } = j.handL.quaternion;
@@ -6415,7 +6454,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     },
     // (the fight forgotten too: a hall's hero chosen away from as his showcase's strike landed stood on its dais finishing
     // it, the end of the blow held on one bent knee, "warrior is dancing on one leg like irish dancer")
-    reset: () => { atEase = 1; legs.reset(); legEase.reset(); fade.reset(); offLeg.reset(); fightT = cutT = -9; cutFeet = CUT_LEFT; pivotLoad = support = gaze = pivotSpin = 0; fistsUp = 0; lastName = ''; lastCut = false; lastK = 1; tailT = 0; chopTail = 0; gripSlide = 0;
+    reset: () => { atEase = 1; legs.reset(); overBoot.reset(); legEase.reset(); fade.reset(); offLeg.reset(); fightT = cutT = -9; cutFeet = CUT_LEFT; pivotLoad = support = gaze = pivotSpin = 0; fistsUp = 0; lastName = ''; lastCut = false; lastK = 1; tailT = 0; chopTail = 0; gripSlide = 0;
       pairEnd = null; wasPair = false;
       carry.release(); carry.pose(undefined);
       rollR.reset(); rollL.reset(); mountAll();

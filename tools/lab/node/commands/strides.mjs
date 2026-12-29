@@ -12,9 +12,8 @@ const RUNS = [
 /** `lab strides`, run by the command line itself: the heroes built in Node, no page, no server. */
 export default {
   summary: '`stride`\'s measure of all three heroes in Node, no browser: every hero\'s run, straight on and attacking '
-    + 'ahead, aside and back, in half a minute (`--class`, `--runs`, `--gear`, `--tune`, `--frames`, `--canary`, '
-    + '`--partner`; in '
-    + 'full in `commands/stride.md`)',
+    + 'ahead, aside and back, in half a minute (`--class`, `--runs`, `--gear`, `--tune`, `--frames`, `--lanes`, '
+    + '`--canary`, `--partner`; in full in `commands/stride.md`)',
   help: 'every hero\'s run at full speed read as `stride` reads it, without a browser',
   options: {
     class: { kind: 'list', usage: 'mage,ranger', choices: ['mage', 'ranger', 'warrior'], help: 'these heroes alone' },
@@ -34,11 +33,16 @@ export default {
       usage: 'n',
       help: 'stop and turn him at n points of his stride, evenly over one (1 by default)',
     },
+    lanes: {
+      kind: 'number',
+      usage: 'n',
+      help: 'every run in a process of its own, n at a time: its readings then follow no run before it',
+    },
     frames: { kind: 'switch', help: 'list every frame\'s legs, arms, chest and head' },
     canary: { kind: 'switch', help: 'plant a fault of each kind in the frames, which the measure must catch' },
     partner: { kind: 'switch', help: 'as a partner\'s screen has him, his legs not told where he is steered' },
   },
-  async run({ class: classes, tune, wear, ...asked }) {
+  async run({ class: classes, tune, wear, runs, lanes, ...asked }) {
     // (imported as it runs: the command line reads every command's module on each run)
     const { strides } = await import('../../headless/strides.mjs');
     const { tunesFrom } = await import('../commandKit.mjs');
@@ -47,6 +51,8 @@ export default {
       classes,
       tune: tune && tunesFrom(tune),
       wear: wear?.filter((piece) => piece !== 'none'),
+      lanes,
+      runs: runs ?? (lanes ? RUNS : undefined),
       ...asked,
     });
     console.log(lines.join('\n'));

@@ -3,7 +3,7 @@
 import { Mat4, Node, Quat, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { clamp, smooth } from '../../util';
-import { fitArm, solveArm } from './armIK';
+import { type ArmMemory, fitArm, recall, remembered, solveArm } from './armIK';
 import { elevationLimit, rotationRange, shoulderAngles, wristAngles, wristTurn, type BodyShape } from './anatomy';
 import { fistReach, fistTurn, gripTurn, SLANT, type Hand } from './hands';
 import type { Joints } from './rig';
@@ -14,6 +14,10 @@ import { SWORD_CARRY } from '../../data/sword';
 
 const path = tunable('swordCarry', { forward: 0.335, lift: 0.115, arc: 0.07, offer: 0.106, pole: 1.32,
   swivel: -0.1, pull: -0.235, roll: 0.64, out: 0.21, drop: 0.19 });
+/** how fast the elbow of the hand on the case goes round at most (m/s), and how quickly that hand turns about the case
+ *  (1/s). (Two places for that elbow are as good at some turns of his hips under his chest, one behind him and one out at
+ *  his side, and it went from one to the other in a frame as he turned back from a run: 32 cm, his hand 16.) */
+const caseArm = tunable('swordCaseArm', { elbow: 4, turns: 20 });
 
 const ease = (v: number, lo: number, hi: number) => smooth(clamp((v - lo) / (hi - lo), 0, 1));
 const up = new Vec3(0, 1, 0);
@@ -50,6 +54,10 @@ export class SwordCarry {
   private readonly point = new Vec3();
   private readonly way = new Vec3();
   private readonly brace = new Vec3();
+  /** what the left arm's two solves each remember as his hand comes onto the case and leaves it, both made each frame:
+   *  each begun from the other's elbow, his own went 14 cm in the frame he began to let go */
+  private hanging?: ArmMemory;
+  private bracing?: ArmMemory;
   steady = 0;
   free = 0;
 
@@ -85,6 +93,7 @@ export class SwordCarry {
   /** The case and the sword in it `draw` of the way out; `clasped`: how far his left hand has the case as he runs. */
   pose(draw: number | undefined, clasped = 0) {
     this.tube.visible = draw !== undefined;
+    if (!this.steady) this.hanging = this.bracing = undefined;
     this.steady = this.free = this.approach = 0;
     if (draw === undefined || draw <= SWORD_CARRY.clear) this.fromWalk = false;
     if (draw === undefined) return;
@@ -199,11 +208,16 @@ export class SwordCarry {
     return slant;
   }
 
-  braceCase(fingers: Hand, body: BodyShape) {
+  braceCase(fingers: Hand, body: BodyShape, dt: number) {
     const { j, wrist, pole, palm, steady } = this;
     const rest = steady < 1;
+    if (!rest && this.bracing) recall(j.shoulderL, this.bracing);
     if (rest) {
+      this.bracing ??= remembered(j.shoulderL);
+      if (this.hanging) recall(j.shoulderL, this.hanging);
       fitArm(j, true, undefined, body);
+      this.hanging = remembered(j.shoulderL);
+      recall(j.shoulderL, this.bracing);
       this.rest.copy(j.shoulderL.position);
       this.upper.copy(j.shoulderL.quaternion);
       this.lower.copy(j.elbowL.quaternion);
@@ -216,16 +230,19 @@ export class SwordCarry {
     pole.set(0.85, -1, -0.35).transformDirection(j.chest.matrixWorld);
     const fit = solveArm(j, true, { wrist, pole, body, keep: 14,
       hand: fistTurn(fingers, axis, palm, this.target), roll: { axis, at: this.brace, range: 1.8 },
-      slant: SLANT, slantOnHandle: true, flexion: [-36, 28], inside: 5, wristW: 0.7, glide: 1 });
+      slant: SLANT, slantOnHandle: true, flexion: [-36, 28], inside: 5, wristW: 0.7,
+      glide: 1 - Math.exp(-caseArm.turns * dt), maxMove: caseArm.elbow * dt / j.root.scale.x });
     // This hand has no carried node. Its visible turn includes the
     // slant that would otherwise be applied by hold() on a handle.
     j.handL.quaternion.multiply(this.fit.setFromAxisAngle(this.normal.set(0, 0, 1), fit.slant));
     if (rest) {
+      this.bracing = remembered(j.shoulderL);
+      if (this.hanging) recall(j.shoulderL, this.hanging);
       j.shoulderL.position.lerp(this.rest, 1 - steady);
       j.shoulderL.quaternion.slerp(this.upper, 1 - steady);
       j.elbowL.quaternion.slerp(this.lower, 1 - steady);
       j.handL.quaternion.slerp(this.low, 1 - steady);
-    }
+    } else this.hanging = this.bracing = undefined;
   }
 
   // The skirt makes room for the swinging hand after the IK fit.

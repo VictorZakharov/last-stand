@@ -52,6 +52,11 @@ export default {
       help: 'film the runs instead, close up from his side, front and back and as the player sees him '
         + '(out/stride/film/<run>_<view>.mp4)',
     },
+    later: {
+      kind: 'number',
+      usage: 'n',
+      help: 'with --film, stop and turn him n frames on in his stride, as a measure of --points names its starts',
+    },
     still: { kind: 'switch', help: 'with --film, the camera keeps its way, so his turning is seen' },
     views: { kind: 'text', usage: 'a,b', help: 'with --film, the views (left,front,back,top,third by default)' },
     tune: SETUP_OPTIONS.tune,
@@ -69,6 +74,7 @@ export default {
       points: options.points,
       frames: Boolean(options.frames),
       film: Boolean(options.film),
+      later: options.later,
       still: Boolean(options.still),
       views: options.views?.split(','),
       tune: options.tune === undefined ? undefined : tunesFrom(options.tune),

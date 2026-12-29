@@ -25,6 +25,8 @@ const DIPS_AT = 7;
 const THROWN = 3.2, THROWN_TILL = 5;
 /** how quickly the push is read (1/s): the game's own changes of speed come and go in a frame */
 const READ = 30;
+/** sent on faster than this he is off at a run (m/s) */
+export const SENT_RUNNING = 4;
 /** all of it (0: none), and the hips' share of the lean ahead: little, as a pelvis tipped
  *  with it took the planted leg short of its foot, which slid 72 cm over a round of reversals (20 with these). He doesn't sink
  *  into a turn: 5 cm of it had his feet skid as he strafed. Braking, his hips stay back (`sits`) and sink (`sinks`)
@@ -32,8 +34,15 @@ const READ = 30;
  *  ahead of it (`leads`, m) and tipped with his back (`tips`, their share): kept over his feet, only his chest leant, and
  *  the leg he pushed from never straightened. Out of a brace he's thrown that much less far (`round`, the share taken off): his
  *  feet are still under him, and he hung out ahead of both. And his chest carries on over the foot that stops him (`folds`, rad)
- *  as his hips sit back: held upright, he was let down on a lift */
-const CARRIAGE = tunable('carriage', { on: 1, hipsAhead: 0, sits: 0.22, sinks: 0.11, dips: 0.22, leads: 0.32, tips: 0.68, folds: 0.85, round: 0.4 });
+ *  as his hips sit back: held upright, he was let down on a lift. Round out of a brake, his trunk comes over from back to
+ *  ahead this quickly (`comes`, rad/s, in place of `QUICK`), and what he's thrown further ahead at a first step (`THROWN`)
+ *  is his only as he has slowed for a while (`gathers`, 1/s): both at once as he passed upright, he folded 40 degrees in a
+ *  sixth of a second, twice as fast as a man bows. Off from standing at a run he's thrown ahead as quickly as `starts` (36
+ *  degrees in 8 frames at `QUICK`: he was bent double before his foot had left the ground); never at a walk: stepping in to
+ *  a seat with a two-hander, the late lean opened his hip 13 degrees past its range */
+const CARRIAGE = tunable('carriage', {
+  on: 1, hipsAhead: 0, sits: 0.22, sinks: 0.11, dips: 0.22, leads: 0.32, tips: 0.68, folds: 0.85, round: 0.4, comes: 9, gathers: 3, starts: 12,
+});
 /** braking hard, his arms go this far out to his sides, the right on ahead of him and the left back, wide of his scabbard (`case`), bent this much more (rad); how quickly, and how
  *  little damped (slower and looser than his trunk: they settle after it) */
 const ARMS_OUT = tunable('armsOut', { out: 0.18, case: 0.42, on: -0.7, back: 0.24, bent: 0.85 });
@@ -76,8 +85,8 @@ class Sprung {
 
   constructor(private readonly quick = QUICK, private readonly damped = DAMPED) {}
 
-  to(goal: number, dt: number): void {
-    this.speed += ((goal - this.at) * this.quick * this.quick - this.speed * 2 * this.damped * this.quick) * dt;
+  to(goal: number, dt: number, quick = this.quick): void {
+    this.speed += ((goal - this.at) * quick * quick - this.speed * 2 * this.damped * quick) * dt;
     this.at += this.speed * dt;
   }
 
@@ -115,6 +124,8 @@ export class Carriage {
   /** how far round his head is ahead of him (rad, to his left) */
   private round = 0;
   private readonly pitch = new Sprung();
+  /** how much further than his push leans him he's thrown (its share) */
+  private thrownOn = THROWN;
 
   /** how far his left hand has the scabbard (0 to 1) */
   get clasps(): number { return this.clasp * this.clasp * (3 - 2 * this.clasp); }
@@ -167,8 +178,13 @@ export class Carriage {
     const against = -(this.pushX * vx + this.pushZ * vz) / Math.max(this.speed, 0.6);
     const steps = Math.max(1, Math.ceil(dt * 60));
     this.bracedLately = Math.max(Math.min(1, this.braced.at), this.bracedLately - 2 * dt);
+    const thrownOn = THROWN * Math.max(0, 1 - this.speed / THROWN_TILL);
+    this.thrownOn = Math.min(thrownOn, this.thrownOn + (thrownOn - this.thrownOn) * (1 - Math.exp(-CARRIAGE.gathers * dt)));
+    const offAtRun = headed !== null && Math.hypot(headed.x, headed.z) > SENT_RUNNING;
+    const comesOver = this.bracedLately > 0.2 ? CARRIAGE.comes : offAtRun ? CARRIAGE.starts : QUICK;
     for (let i = 0; i < steps; i++) {
-      this.pitch.to(within(Math.atan(ahead / GRAVITY) * AHEAD, -back, MOST_AHEAD), dt / steps);
+      const pitch = within(Math.atan(ahead / GRAVITY) * AHEAD, -back, MOST_AHEAD);
+      this.pitch.to(pitch, dt / steps, pitch > this.pitch.at ? comesOver : QUICK);
       this.braced.to(within(against / DIPS_AT, 0, 1), dt / steps);
       this.bracedRight.to(within(against / DIPS_AT, 0, 1), dt / steps);
       this.driven.to(this.setsOff, dt / steps);
@@ -217,7 +233,7 @@ export class Carriage {
     // (bent at once: as the run's own bend went, the arm it had swung ahead of him stood out straight)
     j.elbowR.rotation.x -= bent * Math.max(right, 1.3 * braced) + BENDS_OFF * setsOff;
     if (cased) j.elbowR.rotation.x -= Math.max(0, j.elbowR.rotation.x + RUN_BENT) * this.runs * weight * CARRIAGE.on;
-    const thrown = Math.max(0, pitch) * (1 + THROWN * Math.max(0, 1 - this.speed / THROWN_TILL)) + Math.min(0, pitch) * BACK_BENT;
+    const thrown = Math.max(0, pitch) * (1 + this.thrownOn) + Math.min(0, pitch) * BACK_BENT;
     // (from the hips up through the back; the head held nearer level, as eyes on the way ahead keep it)
     j.body.rotation.x += pitch * CARRIAGE.hipsAhead + Math.max(0, pitch) * CARRIAGE.tips * setsOff;
     j.spine.rotation.x += thrown * 0.4 + folds * 0.6;
