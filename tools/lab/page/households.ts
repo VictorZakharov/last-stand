@@ -78,7 +78,14 @@ function checkWorkshop(group: Node, e: Errand) {
 
 /** Jump the first visitor's clock only, before the second arrives with an unrelated local time. */
 export async function coopHousehold(lab: Lab,
-  opts: { enter?: Scene | typeof FARM_HOME; seek?: number; hide?: boolean; hour?: number; dog?: boolean; pet?: 'approach' | 'meet' | 'treat' | 'see' | 'leave' } = {}) {
+  opts: {
+    enter?: Scene | typeof FARM_HOME;
+    seek?: number;
+    hide?: boolean;
+    hour?: number;
+    dog?: boolean;
+    pet?: 'approach' | 'meet' | 'treat' | 'see' | 'leave';
+  } = {}) {
   householdStudy.hour = opts.hour ?? 12;
   holdHour(householdStudy.hour);
   if (opts.enter) {
@@ -199,7 +206,10 @@ function checkQueue() {
         const key = e.id + '/' + e.task + '/' + Math.round(t - e.at);
         fast.set(key, Math.max(e.speed, fast.get(key) ?? 0));
       }
-      if (e.speed > fastest) { fastest = e.speed; runner = e.id + ' at ' + t; }
+      if (e.speed > fastest) {
+        fastest = e.speed;
+        runner = e.id + ' at ' + t;
+      }
       if (e.x < -18 && landHeight(e.x, e.z) < RIVER.water && deckAt(e.x, e.z) === null)
         throw new Error(e.id + ' waded at ' + t + ' ' + [e.x, e.z]);
       if (Math.hypot(e.x - FOOTBRIDGE.x, e.z - FOOTBRIDGE.z) < 0.6) crossed.add(e.id);

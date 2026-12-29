@@ -89,7 +89,10 @@ export async function neighboursTogether(pair, call, lines, canary, visits) {
       await pair.run(8);
       const views = await Promise.all(pair.pages.map(p => see(p, { pet: 'see' })));
       const [a, b] = views.map(v => v.shown.find(r => r.id === 'pet treat'));
-      if (a && b) { observed++; apart = Math.min(apart, separation(a, b)); }
+      if (a && b) {
+        observed++;
+        apart = Math.min(apart, separation(a, b));
+      }
     }
     await see(host, { pet: 'leave' });
     await pair.run(35);

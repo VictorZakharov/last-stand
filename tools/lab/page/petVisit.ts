@@ -15,7 +15,8 @@ import { countedFrame } from './villageHallCull';
 import type { Lab, Pictured } from './lab';
 
 /** What happens on the first visit and when the pet knows the hero. */
-export async function petVisit(lab: Lab, canary: boolean, problems: string[], lines: string[], film = false): Promise<Pictured[]> {
+export async function petVisit(lab: Lab, canary: boolean, problems: string[], lines: string[],
+  film = false): Promise<Pictured[]> {
   const key = 'last-stand.pet-friends';
   const before = localStorage.getItem(saveKey(key));
   const p = G.player;
@@ -27,7 +28,10 @@ export async function petVisit(lab: Lab, canary: boolean, problems: string[], li
     let checked = false;
     for (let frame = 0; frame < 132 && petBusy(); frame++) {
       await lab.step(2);
-      if (atBite && frame === 47) { atBite(); checked = true; }
+      if (atBite && frame === 47) {
+        atBite();
+        checked = true;
+      }
       const name = label + '-' + frame;
       pictures.push({ label: name, tiles: [tileOf(name, countedFrame(lab).canvas, 0.85)], notes: [] });
     }
@@ -35,7 +39,10 @@ export async function petVisit(lab: Lab, canary: boolean, problems: string[], li
     lab.drawing = false;
   };
   const picture = async (name: string): Promise<void> => {
-    if (film) { await lab.step(3); return; }
+    if (film) {
+      await lab.step(3);
+      return;
+    }
     lab.drawing = true;
     await lab.step(3);
     pictures.push(await lab.screen(name, []));
@@ -119,7 +126,8 @@ export async function petVisit(lab: Lab, canary: boolean, problems: string[], li
       await touchMode(lab);
       await picture(kind + ' touch');
       const button = petButton('treat');
-      if (!button || button.h < 43 || button.x < 0 || button.x + button.w > innerWidth || button.y + button.h > innerHeight)
+      if (!button || button.h < 43 || button.x < 0 || button.x + button.w > innerWidth
+        || button.y + button.h > innerHeight)
         throw new Error('Treat button out of reach ' + JSON.stringify(button));
       await lab.tap({ x: button.x + button.w / 2, y: button.y + button.h / 2 });
       await lab.step(3);

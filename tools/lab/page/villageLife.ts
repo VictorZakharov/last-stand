@@ -805,8 +805,9 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
       leaveRoom(true);
       farmStudy.seconds = null;
       holdHour(options.hour);
-    } else if (options.film && !options.only.includes('pets')) moments.push(...await villageFilmed(lab, options.only.length ? options.only
-      : options.things));
+    } else if (options.film && !options.only.includes('pets')) {
+      moments.push(...await villageFilmed(lab, options.only.length ? options.only : options.things));
+    }
     if (options.only.includes('ground')) {
       lines.push(...await openGround([[11, 8], [10, 7], [9, 6]]));
     }
@@ -820,7 +821,9 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
     }
     if (wants('shadows')) await shadowsSteady(lab, options.canary, problems, lines);
     if (wants('scuffle')) moments.push(...await scuffleSeen(lab, problems, lines, options.canary));
-    if (options.only.includes('pets')) moments.push(...await petVisit(lab, options.canary, problems, lines, options.film));
+    if (options.only.includes('pets')) {
+      moments.push(...await petVisit(lab, options.canary, problems, lines, options.film));
+    }
     if (wants('animals')) await animals(lab, problems, lines, moments);
     if (wants('garden')) {
       problems.push(...gardenWalked());
