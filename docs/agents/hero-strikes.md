@@ -28,3 +28,38 @@ Part of [`src/entities/models/AGENTS.md`](../../src/entities/models/AGENTS.md). 
 - **A two-hander's backhand is placed by the hands** (`TWO_BACK_CUT`, `ViewSwing.holds`): the forehand's mirror image about the left shoulder, the right hand still the upper one. Its keys lay out an arm from the left shoulder that places the grip, the weapon's way and its flat (its roll about the handle, `rollHandle`), and the right arm reaches that grip from its own shoulder, fitted within a body's ranges (`fitHeld` in `models/warrior.ts`: the hand joint kept, the girdle free, `EYES.held`), blended in and out as the plane turns (`swingHeldAt`): the shoulder, the elbow and the hand's turn blended and the arm reached to the wrist again (its joints' turns alone blended, the girdle held the shoulder 9 cm up as the way back to the guard ended and dropped it there in a frame; with the shoulder blended too, the hand left its wrist and took the lower grip 12 cm past the left arm's reach). Swung by the right arm about its own shoulder, the hands far to the right, the lower grip was 0.92 to 1.01 m from the left shoulder and the left hand let go for the whole cut, the owner's "one handed with two handed weapon" (#198). Palm down with the knuckles leading, the right forearm is at its turn's end through the follow-through, low on the right under the frame, and there it goes 19 to 21 degrees past, unseen (`lab eyes` fails the arms' ranges only where an arm is in or near the frame); rolled on the handle to bring it within, the fit flipped the elbow to the other side, out at the shoulder's height, 51 cm in a frame. Its way back to the guard has a key of its own between (`twoBackOut`: the hands drawn in before the right hip, the blade turned up): straight from the backhand's end to the guard, the lower grip within reach at both, it went 13 cm past between them (`lab swing twoOutBack --trunk backOut` reads the lower grip's reach along the whole way, not at the keys alone). So has Thunder Crescent's way back from the floor (`smiteOut`: the hands drawn in towards the belly, the weapon still low, then raised): straight from the floor to the guard, the arms stayed out as the weapon came up level and a greatsword's lower grip went 7.7 cm past, as far as the game holds it before letting go, which no frame through the eyes read (`lab swing all` steps every swing of every weapon each way held, and `lab check` runs it).
 - **A plane turning into another eases the elbow's drop across** (`dropElbow`, `_dropSide` in `viewSwing.ts`): each plane's side below it is the one its normal points down from, and Power Strike's and Thunder Crescent's turned from the guard's through upright, where that side changes, so the elbow went over to the plane's other side in a frame, 18 and 25 cm through the eyes (main's too), the one-hander's backhand and the two-hander's forehand's way back as well; turning between two planes whose sides below are opposite, the drop eases from one to the other through 0. `lab swing <name>` steps each swing in 1% steps and fails an elbow turned over round the line to its grip (`page/swingPath.ts`).
 - **Through the eyes a two-hander's lower hand** reaches round no body (`solveArm` without `body`: the one the view hides has its shoulders elsewhere and none of it is drawn, and Power Strike's and Thunder Crescent's blows down before the belly let go of the grip 4 to 15 cm deep in it), comes back onto the grip off the flask as taking hold (`regrip`: counted as let go, every draught read 4 frames off the grip), and stays on through Iron Bellow's roar, the weapon held in its guard (flung wide with the pose's own arms, the grip went 20 cm out of the left hand's reach).
+- **An arm rolls over about its reach a little at a time** (`armRoll.ts`, the Warrior's two swords): the fit takes
+  whichever elbow is best on each frame and counts an elbow's move by how far it goes, and a near-straight arm's elbow lies
+  a few centimetres off its reach. It changed sides for next to nothing, and his whole arm turned over by 100 to 176 degrees
+  in a frame with his hand and sword where they were. Where the roll leaps, the arm is drawn rolling over on a spring, within
+  the shoulder's range all the way. A lone sword's blows are kept clear of him after the fit (`finishArm`), and rolled
+  there too its arm got worse, so only a pair's is.
+- **His hips stay over the boot he stands on as he strikes** (`overBoot.ts`; `--tune overBoot.most=0` is without): a
+  strike's keys throw his hips up to 38 cm in three frames whatever his feet do, the leg ran out and the boot was dragged
+  after them (with the next note's fault, 39 cm as he stopped with a shield). Held by how far the leg solver sank his hips in the last frame: reckoned
+  from the pose's own height they looked in reach and nothing held them.
+- **His legs are eased from one pose of a strike to the next only once he has stood 0.6 s** (`STOOD_FOR` in `warrior.ts`):
+  eased through the last strides of a run, with his boots still coming down under him, the ease itself dragged them. The
+  leg that bears him alone is never eased (`bears` in `legEase.ts`): his boot was dragged 10 cm as the other stepped.
+- **Cutting as he stops, he takes a step only to somewhere** (`LegIK.braced`, `BRACED_STEP`: a boot's length) until he has
+  stood 0.6 s: the stop's own closing step lifted his rear boot as he braked, put it down 20 cm off, and the next cut's
+  step took it up again at once. Kept on the feet he landed on whatever they were, he stood with both in one line, his
+  weight still going sideways, and a blind review put `main` first from three starts of three. The step is a quick one
+  (`quickly` in `beginStep`): at a standing step's pace the boot hung 16 frames beside him. Judge a stop from several
+  starts: from one alone the two sides stop on different feet.
+- **His left hand lets go of the scabbard over an eighth of a second as he strikes** (`CASE_LET_GO`, `braceCase` in
+  `swordCarry.ts`): at once, his elbow went 17 cm in a frame.
+- **The cycle quickens to bring a runner's next foot down in time** (`hurryDown` in `ik.ts`, `--tune flight.most=1` is
+  without; every hero, though a run's own strides ask nothing of it): turned back, he ran off a foot out of its turn in the
+  cycle and hung in the air 14 to 17 frames with the next foot held out under him. It starts while the last foot still
+  bears him: started once he was off the ground, that foot came down 34 cm in a frame.
+- **A swing that outlasts its window isn't timed against the next** (`itsOwn` in `carryOnStride`, `ik.ts`, a runner's): his
+  foot left at its window's very end, the next opened with it still in the air, and it hung there 25 frames until that
+  window came to where it had left, then leapt 48 cm. From one start in some thirty, turning back.
+- **Round out of a brake his trunk comes over no quicker than a man bows** (`comes` and `gathers` in `carriage.ts`, the
+  Warrior's): what he is thrown further ahead by at a first step was his whole as he passed upright, and he folded 40
+  degrees in a sixth of a second. Off from standing at a run it is a little slower too (`starts`), never at a walk: walking
+  in to a tavern bench with a two-hander, the late lean opened his hip 13 degrees past its range (`lab sitmotions`). A
+  brake's own lean back is as quick as it was.
+- **A pair stays in its run's carry through a turn back** (`PAIR_RUNS` in `warrior.ts`): how far it hung was read from his
+  own speed, nothing for a moment as he turns, so both arms were let hang and then thrown straight behind him.

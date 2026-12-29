@@ -29,7 +29,8 @@ spread over one (at one point, and then at four, a turn that slid his feet 9 cm 
 **`npm run lab -- strides` is the same measure with no browser** (`headless/stridesShare.mjs`): every hero on every run
 in about 15 s on a lent laptop, the engine's own code called where the game calls it. Use it for each try, and
 `stride` for the films and a last read in the game. It takes `stride`'s `--runs`, `--gear`, `--frames`, `--tune` and `--canary`, and
-`--class` for one hero alone; `--partner` plays him as a partner's screen has him, his legs never told where he is
+`--class` for one hero alone; `--lanes 8` gives every run of every weapon a process of its own, eight at a time (a
+Warrior's change over many starts in seconds; only on a lent PC); `--partner` plays him as a partner's screen has him, his legs never told where he is
 steered (`intend`). Each run starts from him standing square to the way he is about to go: run after run on
 one set-up, a start began with a half turn on the foot he stood on, and read as a slide of 4.5 cm.
 
@@ -52,6 +53,10 @@ What it says, each with its limit in `page/stride.ts`:
 - **A joint snaps**: it turned in one frame many times as far as in the frames round it (`jumps.ts`), fingers left out;
   a leg's only past 18 degrees, as a runner's knee and ankle turn 10 to 17 in the frame his foot lands (no published
   figure was found for them: the limit is the run the owner approved, and the legs before it turned 27 to 40).
+- **An arm jumps** (`page/strideArms.ts`): an elbow 8 cm or a wrist 12 cm in a frame on his chest, or what he holds 30
+  degrees, and far more than in the frames round it. The joints' turns alone don't tell an elbow thrown over to the other
+  side of his arm from an arm that only rolls about its own length: both read as 150 degrees at the shoulder. The canary
+  puts an elbow out of its place for a frame and turns what he holds.
 - **An arm's, the trunk's or the head's turning changes** by more than 4 degrees from a frame to the next: a joint that
   starts or stops at once. The legs' is said, not judged: a foot that lands stops there.
 - **The loop's end misses its start**: a joint is over 4 degrees from where it was a stride before (a leg's,
@@ -78,7 +83,8 @@ What it says, each with its limit in `page/stride.ts`:
 
 `--film` writes a clip a view (`out/stride/film/<run>_<view>.mp4`, 80 frames at 30 a second), and keeps its frames: a
 lent PC has no ffmpeg, so fetch the folder (`loaner get`) and join them here. With `--still` the camera keeps the way it
-looked as the film began, so his turning is seen.
+looked as the film began, so his turning is seen; `--later 24` films a stop or a turn from 24 frames on in his stride, the
+start a measure of `--points` found at fault.
 
 `--frames` says after each slip of a planted foot why it slipped: `t` turned on its ball, `k` skidded on with him, `s`
 the leg short of it, `o` the ankle rolled as far as it goes, the foot tipping onto its edge. Its last columns are how far
