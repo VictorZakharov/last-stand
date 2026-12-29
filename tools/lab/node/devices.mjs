@@ -73,10 +73,10 @@ const ATLAS_FULL = 'overlay: the label atlas is full';
  * The page's `errors` a device's own screen would raise, and those only the pixels it's drawn at here do. Labels are
  * painted at the screen's ratio: a phone's at 3.75 played at 9.19 paints each at six times its pixels, and the
  * largest atlas there is fills with the pause menu's pages, which take a sixth of it on the phone. A device drawn at
- * its own ratio (`drawn`), or none, has them all.
+ * its own ratio (a larger window), or none, has them all.
  */
 export function errorsOfItsOwn(errors, device) {
-  if (!device || device.drawn) return { own: errors, ofPixels: [] };
+  if (!device || screenPlaying(device).ratio === device.screen.ratio) return { own: errors, ofPixels: [] };
   const ofPixels = errors.filter((error) => error.includes(ATLAS_FULL));
   return { own: errors.filter((error) => !ofPixels.includes(error)), ofPixels };
 }

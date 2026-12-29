@@ -41,7 +41,10 @@ test('an atlas filled only by the pixels a device is played at is no error of it
   const other = 'TypeError: hero is null';
   assert.deepEqual(errorsOfItsOwn([full, other], DEVICES.phone), { own: [other], ofPixels: [full] });
   assert.deepEqual(errorsOfItsOwn([full, other], undefined), { own: [full, other], ofPixels: [] });
-  for (const [name, device] of inPart) assert.deepEqual(errorsOfItsOwn([full], device).own, [full], name);
+  for (const [name, device] of inPart) {
+    const own = device.keepLayout ? [] : [full];
+    assert.deepEqual(errorsOfItsOwn([full], device).own, own, name);
+  }
 });
 
 test('every device fits the 4070 Ti\'s largest drawing buffer (16384 a side)', () => {
