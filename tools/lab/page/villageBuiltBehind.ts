@@ -10,7 +10,7 @@ import { Player } from '../../../src/entities/player';
 import { perfClock } from '../../../src/ui/perfHud';
 import { CLASS_IDS } from '../../../src/data/classes/index';
 import { toLobby } from './hallMoves';
-import { BuildingWait, queueAllAtOnce } from './behindQueue';
+import { BuildingWait, finishHeroesQueued, queueAllAtOnce } from './behindQueue';
 import type { LightsChecked } from './villageLights';
 
 /** the most a frame's building may take (ms): its pieces take 1 to 10 ms on the owner's PC, the coat's cut the longest
@@ -49,7 +49,9 @@ interface Building {
  *  `perfClock` timed it. The game queues a hero as the one before is done (`queueLobbyWork` in main.ts), so the
  *  queue stands empty between two: ended at the first empty one, it read 1 hero built for 5. */
 async function frameByFrame(lab: Lab): Promise<Building> {
-  const building: Building = { frames: 0, pieces: 0, longest: 0, piece: 0, slowest: [], done: false, made: [], left: '' };
+  const building: Building = {
+    frames: 0, pieces: 0, longest: 0, piece: 0, slowest: [], done: false, made: [], left: '',
+  };
   const wait = new BuildingWait(MOST_FRAMES, realNow);
   const before = Player.built;
   const heroesLeft = (): boolean => Player.built - before < HEROES && building.frames < MOST_FRAMES;
@@ -76,16 +78,20 @@ async function frameByFrame(lab: Lab): Promise<Building> {
 /** The heroes the building makes: each class's for the hall, and a spare of each but the lobby's own. */
 const HEROES = CLASS_IDS.length * 2 - 1;
 
+/** The heroes a player has ready once the building ends that he hasn't, named. */
+function heroesMissing(): string[] {
+  const wanted = CLASS_IDS.flatMap((id) => id === G.profile.classId ? [`hall ${id}`] : [`hall ${id}`, `spare ${id}`]);
+  const there = hall.heroesBuilt();
+  return wanted.filter((hero) => !there.includes(hero));
+}
+
 /** The hall's heroes and the spares let go and built again behind the lobby, frame by frame. */
 async function buildAgain(lab: Lab, canary: boolean): Promise<Building> {
   const now = perfClock.now;
   perfClock.now = realNow;
   // (what's building now built first: a spare begun before this is a hero made before the count, and the spares
   // then counted two short, 3 heroes built for 5, whenever the checks before left one building)
-  for (const id of CLASS_IDS) {
-    behind.finishNow(`hall ${id}`);
-    behind.finishNow(`spare ${id}`);
-  }
+  await finishHeroesQueued();
   hall.dropHeroesBuilt();
   if (canary) queueAllAtOnce();
   let building: Building;
@@ -98,10 +104,13 @@ async function buildAgain(lab: Lab, canary: boolean): Promise<Building> {
     perfClock.now = now;
   }
   if (!building!.done) throw new Error(`lab: village: ${building!.left}`);
-  if (built !== HEROES) {
+  const missing = heroesMissing();
+  if (built !== HEROES || missing.length) {
     const state = `${G.mode} ${G.arena.place}, the hall ${G.arena.hallShown ? 'shown' : 'not shown'}`;
     const made = building!.made.join('; ');
-    throw new Error(`lab: village: ${built} heroes were built behind the lobby, not ${HEROES} (${state}): ${made}`);
+    const left = missing.length ? `${missing.join(' and ')} missing` : 'none missing';
+    const count = `${built} heroes were built behind the lobby, not ${HEROES}, ${left}`;
+    throw new Error(`lab: village: ${count} (${state}): ${made}`);
   }
   return building!;
 }

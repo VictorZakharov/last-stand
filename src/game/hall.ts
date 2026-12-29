@@ -798,6 +798,11 @@ export function dropSpareHeroes(): void {
   spares.clear();
 }
 
+/** Every hero built ahead, named as his build is queued (`hall mage`, `spare ranger`), for a harness (`lab village
+ *  --only hallBuiltBehind`). */
+export const heroesBuilt = (): string[] =>
+  [...[...kept.keys()].map((id) => `hall ${id}`), ...[...spares.keys()].map((id) => `spare ${id}`)];
+
 /** Every hero the hall keeps and every spare let go, as if none had been built: they're queued again (`lab behind`). */
 export function dropHeroesBuilt(): void {
   releasing = undefined;

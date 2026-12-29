@@ -5,6 +5,7 @@
 import { CLASS_IDS } from '../../../src/data/classes/index';
 import * as behind from '../../../src/game/behind';
 import * as hall from '../../../src/game/hall';
+import { realWait } from './lab';
 
 /** the guide's pictures' job (`JOB` in ui/guide/portraits.ts) */
 const GUIDE_JOB = 'guide portraits';
@@ -26,6 +27,16 @@ export const heroesQueued = (): boolean => behind.queuedBehind().some((job) => !
 /** Whether a hero is queued or being built for the village's plinths, whose builds have a pace of their own
  *  (`prepareDais` in game/hall.ts) and hold the queue back until they stand. */
 export const buildingHeroes = (): boolean => hall.daisBuilding() || heroesQueued();
+
+/** Every hero queued or half built finished, each worker's reply waited for, so that letting them all go leaves none
+ *  on his way. `finishNow` leaves one whose pieces a worker is merging in the queue: he came of it after the rest were
+ *  let go, but was counted before (`Player.built` counts a hero in his constructor), 4 heroes built for 5. */
+export async function finishHeroesQueued(): Promise<void> {
+  for (const id of CLASS_IDS) {
+    await behind.finishInSlices(`hall ${id}`, () => realWait(0));
+    await behind.finishInSlices(`spare ${id}`, () => realWait(0));
+  }
+}
 
 /** Every queued hero, the hall's and the spares, built in one piece. */
 function* allAtOnce(): Generator<void, void, undefined> {
