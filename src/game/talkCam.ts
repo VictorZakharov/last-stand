@@ -7,7 +7,7 @@ import { CAMERA } from '../data/balance';
 import { TALK_SHOTS, type Place, type TalkShot } from '../data/talkShots';
 import type { VillageObject } from '../data/village';
 import { aboard, fromTower, POST, TOWER, TOWERS } from '../data/watchtowers';
-import { PerspectiveCamera, Raycaster, Vec3, type Node } from '../engine/api/index.ts';
+import { PerspectiveCamera, Vec3, type Node } from '../engine/api/index.ts';
 import { HOUSES } from '../data/houses';
 import { G } from '../state';
 import { reducedMotion } from '../ui/kit/motion';

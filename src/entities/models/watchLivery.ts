@@ -132,7 +132,7 @@ export function wearLivery(model: Model, post: TowerId): void {
   const red = new LitMaterial({ ...relief, color: new Color(WATCH.madder), roughness: 1 });
   const steel = new LitMaterial({ ...pbrMaterialMaps(hammered(), 1, 1), color: 0xd3d8dd, metalness: 0.3 });
   const brass = new LitMaterial({ color: 0xc89a4c, metalness: 0.7, roughness: 0.5 });
-  const mantle = mantleLeather(), off: Mesh[] = [];
+  const mantle = mantleLeather.finish(), off: Mesh[] = [];
   root.traverse((node) => {
     if (!(node instanceof Mesh)) return;
     for (const material of [node.material].flat()) {
