@@ -90,7 +90,8 @@ function listen(): { sounds: Sound[]; play: Record<string, Play>; remove(): void
   for (const name of Object.keys(own)) {
     table[name] = (...args: unknown[]) => {
       const result = own[name](...args);
-      const sound: Sound = { name, args: args.map(argText).join(', '), at: G.time, held: typeof result === 'function', stopped: -1 };
+      const sound: Sound = { name, args: args.map(argText).join(', '), at: G.time,
+        held: typeof result === 'function', stopped: -1 };
       sounds.push(sound);
       if (typeof result !== 'function') return result;
       return () => {
@@ -107,11 +108,13 @@ function listen(): { sounds: Sound[]; play: Record<string, Play>; remove(): void
 function soundLine(name: string, sounds: Sound[], press: number): string {
   const given = sounds[0].args ? `(${sounds[0].args})` : '';
   if (sounds[0].held) {
-    const spans = sounds.map((sound) => `${seconds(sound.at - press)} to ${sound.stopped < 0 ? 'never stopped' : seconds(sound.stopped - press)}`);
+    const spans = sounds.map((sound) => `${seconds(sound.at - press)} to ${sound.stopped < 0 ? 'never stopped'
+      : seconds(sound.stopped - press)}`);
     return `${name}${given} held ${spans.join(', ')}`;
   }
   const times = sounds.map((sound) => sound.at - press);
-  if (times.length > 4) return `${name}${given} ×${times.length} from ${seconds(times[0])} to ${seconds(times[times.length - 1])}`;
+  if (times.length > 4) return `${name}${given} ×${times.length} from ${seconds(times[0])} to ${seconds(times[
+    times.length - 1])}`;
   return `${name}${given} at ${times.map(seconds).join(', ')}`;
 }
 
@@ -130,14 +133,19 @@ export async function heard(lab: Lab, options: HeardOptions): Promise<Report> {
         // (the frame has run: the press was a frame ago)
         if (frame === 0) press = G.time - G.dt;
         if (frame === 0 && options.awake) for (const foe of cast.foes) foe.dazed = 0;
-        if (options.canary && frame === PLANTED_FRAME) { play[PLANTED](1, 0); planted = true; }
+        if (options.canary && frame === PLANTED_FRAME) {
+          play[PLANTED](1, 0);
+          planted = true;
+        }
         // (asked again each frame until this says it's done: the cast is followed until then)
         return !options.canary || planted;
       };
       // (a drawn shot's arrow comes out of the quiver before its draw: held through that too, to full)
       const fetch = (drawn: boolean): number => (drawn ? G.player.cls.quiver?.fetch ?? 0 : 0);
-      const holding = (skill: { def: Parameters<typeof holdFor>[0] }): number => options.hold ?? holdFor(skill.def) + fetch(!!skill.def.draw);
-      const cast = await castAt(lab, { ...options.fixture, gear: options.fixture?.gear ?? gearFor(wanted) }, wanted, holding, follow, undefined, 0);
+      const holding = (skill: { def: Parameters<typeof holdFor>[0] }): number => options.hold
+        ?? holdFor(skill.def) + fetch(!!skill.def.draw);
+      const cast = await castAt(lab, { ...options.fixture, gear: options.fixture?.gear ?? gearFor(wanted) },
+        wanted, holding, follow, undefined, 0);
       const { def } = cast.skill;
       // (followed on past the cast: what it left in the air, and a held sound's stop)
       const rest = (def.castTime ?? 0) + (def.duration ?? 0) + AFTER;
@@ -151,9 +159,11 @@ export async function heard(lab: Lab, options: HeardOptions): Promise<Report> {
       }
       const expected = [...(EXPECTED[def.impl] ?? []), ...(options.awake ? EXPECTED_AWAKE[def.impl] ?? [] : [])];
       for (const name of expected) {
-        if (!name.split('|').some((either) => names.includes(either))) found.push(`${def.name}: no ${name.replaceAll('|', ' or ')} was heard`);
+        if (!name.split('|').some((either) => names.includes(either))) found.push(`${def.name}: no ${
+          name.replaceAll('|', ' or ')} was heard`);
       }
-      lines.push(`${def.name} (held ${seconds(cast.held)} s, ${cast.blows.length} blows on its foes; s from the press):`);
+      lines.push(`${def.name} (held ${seconds(cast.held)} s, ${
+        cast.blows.length} blows on its foes; s from the press):`);
       lines.push(...names.map((name) => `  ${soundLine(name, own.filter((sound) => sound.name === name), press)}`));
       lines.push(...found.map((problem) => `  ! ${problem}`));
       if (options.canary) {

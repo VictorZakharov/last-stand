@@ -33,7 +33,8 @@ const AHEAD = 9;
 /** where he stands (x, z) and the way he faces (rad): off the dais, clear of props */
 const SPOT: [number, number] = [-11, -12];
 const FACING = Math.PI / 2;
-/** how high on the foe the arrows are aimed, of its height: the centre of the torso, clear of the head and the gap between the legs */
+/** how high on the foe the arrows are aimed, of its height: the centre of the torso, clear of the head and the gap
+ * between the legs */
 const AIM_SHARE = 0.52;
 /** how long each way is played, and how long its last arrows are followed after (s: the button let go, the shot
  *  drawn or queued then is loosed at its least draw, and its arrow lands after) */
@@ -124,7 +125,8 @@ function heldOn(way: Way, frame: number, letGo: { at: number }): boolean {
 }
 
 /** One way played for `PLAYED` s at the foe, then its last arrows followed down (with the canary's plants). */
-async function playWay(lab: Lab, view: ViewMode, way: Way, plant: Plant | null, options: QuickDrawOptions): Promise<Played> {
+async function playWay(lab: Lab, view: ViewMode, way: Way, plant: Plant | null,
+  options: QuickDrawOptions): Promise<Played> {
   const fixture: Fixture = { at: SPOT, facing: FACING, view, nocked: true };
   if (options.weapon) {
     fixture.gear = 'twoHanded';
@@ -148,14 +150,18 @@ async function playWay(lab: Lab, view: ViewMode, way: Way, plant: Plant | null, 
 }
 
 /** The way played with the hero as set up, Nockshot bound. */
-async function shoot(lab: Lab, view: ViewMode, way: Way, def: SkillDef, film = false, clip = false, showcase = false): Promise<Played> {
+async function shoot(lab: Lab, view: ViewMode, way: Way, def: SkillDef, film = false, clip = false, showcase
+  = false): Promise<Played> {
   const played: Played = { shots: [], hits: [], hitFrames: [], fire: 0 };
   const hero = G.player;
   const ahead = new Vec3(Math.sin(FACING), 0, Math.cos(FACING));
   const spot = hero.pos.clone().setY(0).addScaledVector(ahead, AHEAD);
   let frame = 0;
   const foe = await standFoe(lab, spot, (amount, fire) => {
-    if (fire) { played.fire += amount; return; }
+    if (fire) {
+      played.fire += amount;
+      return;
+    }
     played.hits.push(amount);
     played.hitFrames.push(frame);
   });
@@ -176,7 +182,8 @@ async function shoot(lab: Lab, view: ViewMode, way: Way, def: SkillDef, film = f
   for (; frame < playedFrames + afterFrames; frame++) await lab.step(1, () => input(false, aimOn(foe), view), each);
   if (film || clip) {
     // A separate shot, held long enough to see the ready cue. Keep it out of the timing and hit samples.
-    const sample = { ...played, shots: played.shots.slice(), hits: played.hits.slice(), hitFrames: played.hitFrames.slice() };
+    const sample = { ...played, shots: played.shots.slice(), hits: played.hits.slice(),
+      hitFrames: played.hitFrames.slice() };
     const send = (window as Window & {
       __labShotFrame?: (view: string, index: number, jpeg: string) => Promise<void>;
     }).__labShotFrame;
@@ -210,7 +217,8 @@ async function shoot(lab: Lab, view: ViewMode, way: Way, def: SkillDef, film = f
       // Check the far side of each hand where the fingertips could show through the wood.
       if (clip && !showcase && hero.gear.weapon === 'Crossbow' && [0, 30, 45, 65, 89].includes(index)) {
         const stock = hero.model.root.getObjectByName('crossbow');
-        for (const [part, direction, name] of [['bowGrip', 'right', 'frontGrip'], ['crossbowRear', 'left', 'rearGrip']] as const) {
+        for (const [part, direction, name] of [['bowGrip', 'right', 'frontGrip'], ['crossbowRear', 'left',
+          'rearGrip']] as const) {
           const at = stock?.getObjectByName(part)?.getWorldPosition(new Vec3());
           if (!at) throw new Error('Missing crossbow grip ' + part);
           const [shot] = lab.drawn([direction], { at, distance: 0.57 });

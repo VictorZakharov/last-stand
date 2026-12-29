@@ -9,9 +9,12 @@ const PARTS = ['bar', 'tap', 'weight', 'damage'];
 
 /** `lab crossbow`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
-  summary: 'the ranger\'s crossbow and its own skills (#1685): the bar it brings from a saved bow\'s and the bow\'s bar '
-    + 'back after it, each shot at full power on a tap, the walk and the hits its weight changes, and what Powderhead and Rattlebox deal a second beside '
-    + 'Briarflight and Hailfletch at one foe and a pack (`--parts bar,tap,weight,damage`; `--film powderhead`: its cast at 30 '
+  summary: 'the ranger\'s crossbow and its own skills (#1685): the bar it brings from a saved bow\'s and the '
+    + 'bow\'s bar '
+    + 'back after it, each shot at full power on a tap, the walk and the hits its weight changes, and what '
+      + 'Powderhead and Rattlebox deal a second beside '
+    + 'Briarflight and Hailfletch at one foe and a pack (`--parts bar,tap,weight,damage`; `--film powderhead`: '
+      + 'its cast at 30 '
     + 'fps in `out/crossbow-film`; `--canary`: the bow\'s skills left on the crossbow\'s bar)',
   help: 'the ranger\'s crossbow (--class ranger): its bar against the bow\'s, its shots tapped, and its own skills\' '
     + 'damage beside the bow\'s on the same keys',
@@ -20,10 +23,15 @@ export default {
     class: { ...COMMON_OPTIONS.class, default: 'ranger' },
     parts: { kind: 'list', usage: 'a,b', choices: PARTS, help: 'what is read (all by default)' },
     skill: { kind: 'text', usage: '<impl>', help: 'the damage of this skill\'s pair alone (powderhead or rattlebox)' },
-    film: { kind: 'list', usage: 'a,b', help: 'these skills\' casts filmed instead (by impl), at a pack, 30 frames a second' },
-    views: { kind: 'list', usage: 'a,b', choices: ['top', 'third', 'first'], help: 'the views filmed (third by default)' },
-    shots: { kind: 'list', usage: 'a,b', choices: ['cast', 'close', 'battle'], help: 'with --film: each cast at a still pack (the default), its effect close up, a fight against foes that come' },
-    canary: { kind: 'switch', help: 'the bow\'s skills left on the crossbow: the bar must be caught (with --film: one filmed on it)' },
+    film: { kind: 'list', usage: 'a,b',
+      help: 'these skills\' casts filmed instead (by impl), at a pack, 30 frames a second' },
+    views: { kind: 'list', usage: 'a,b', choices: ['top', 'third', 'first'],
+      help: 'the views filmed (third by default)' },
+    shots: { kind: 'list', usage: 'a,b', choices: ['cast', 'close', 'battle'],
+      help: 'with --film: each cast at a still pack (the default), its effect close up, a fight against foes '
+        + 'that come' },
+    canary: { kind: 'switch',
+      help: 'the bow\'s skills left on the crossbow: the bar must be caught (with --film: one filmed on it)' },
   },
   async each(side, options, session) {
     if (options.film) {
@@ -31,7 +39,8 @@ export default {
       const dir = session.outFor('crossbow-film');
       mkdirSync(dir, { recursive: true });
       await side.page.exposeFunction('__labCrossbowFrame', (name, index, jpeg) => {
-        if (!/^\w+-(top|third|first|close|battle)$/.test(name) || !Number.isSafeInteger(index)) throw labError('crossbow: a bad film frame');
+        if (!/^\w+-(top|third|first|close|battle)$/.test(name)
+          || !Number.isSafeInteger(index)) throw labError('crossbow: a bad film frame');
         const file = `${side.filePrefix ?? ''}${name}-${String(index).padStart(4, '0')}.jpg`;
         writeFileSync(join(dir, file), Buffer.from(jpeg, 'base64'));
       });

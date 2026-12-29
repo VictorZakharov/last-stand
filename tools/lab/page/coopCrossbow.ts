@@ -20,7 +20,8 @@ const watch = { id: -1, hits: 0, charge: 0, box: 0 };
 const guestHere = (guestIsMe: boolean): Player | undefined =>
   (guestIsMe ? G.player : G.players.find((player) => player !== G.player));
 
-/** The run held in its countdown; the guest's hero given a crossbow, as wearing one would have him, and the host told. */
+/** The run held in its countdown; the guest's hero given a crossbow, as wearing one would have him, and the host
+ * told. */
 export function coopCrossbowReady(lab: Lab, { guestIsMe }: { guestIsMe: boolean }): void {
   if (G.run) G.run.timer = 1e6;
   Object.assign(watch, { id: -1, hits: 0, charge: 0, box: 0 });

@@ -46,12 +46,14 @@ export async function crossbowOnBothScreens(pair, call, lines, { canary }) {
     const seen = await castOn(pair, call, impl, frames);
     if (canary) seen[0].hits = 0;
     for (const [index, now] of seen.entries()) {
-      lines.push(`${impl}, ${roles[index]}'s game: its ${shown} shown ${now[shown]} frames, the husk struck ${now.hits}`);
+      lines.push(`${impl}, ${roles[index]}'s game: its ${shown} shown ${now[shown]} frames, the husk struck ${
+        now.hits}`);
       if (!now[shown]) problems.push(`crossbow: ${roles[index]}'s game never showed ${impl}'s ${shown}`);
     }
     const [onHost, onGuest] = seen.map((now) => now.hits);
     if (!onGuest) problems.push(`crossbow: ${impl} never struck the husk (measured nothing)`);
-    if (onHost !== onGuest) problems.push(`crossbow: ${impl} struck ${onGuest} on the guest's game, ${onHost} on the host's`);
+    if (onHost !== onGuest) problems.push(`crossbow: ${impl} struck ${onGuest} on the guest's game, ${
+      onHost} on the host's`);
   }
   if (!canary) return problems;
   lines.push(`canary: the host's strikes forgotten ${problems.length ? 'caught' : 'went unseen'}`);
