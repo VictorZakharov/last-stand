@@ -3,6 +3,7 @@
 import { cameraTargetZoom, cameraYaw, cameraZoom, faceCamera, setZoom } from '../../../src/core/renderer';
 import { portalPlace } from '../../../src/data/village';
 import type { RustCommand } from './rustEngine';
+import { on } from '../../../src/events';
 import { G } from '../../../src/state';
 import type { Bridge } from '../../../src/engine/bridge';
 import type { Frame } from './lab';
@@ -24,11 +25,19 @@ export class MotionCounts {
   private turned = 0;
   private zoomed = 0;
 
+  private readonly ahead = this.start.clone();
+  private readonly aim = this.start.clone();
+  private incoming = 0;
+  private fired = false;
+  private unlisten?: () => void;
   private readonly gate = portalPlace('crypt');
   private readonly foes: { foe: typeof G.enemies[number]; start: typeof G.player.pos }[] = [];
 
   constructor(private readonly command: RustCommand) {
     if (command.fight) {
+      this.ahead.x -= 5 * Math.sin(this.yaw);
+      this.ahead.z -= 5 * Math.cos(this.yaw);
+      this.unlisten = on('playerHurt', amount => { this.incoming += amount; });
       for (const foe of G.enemies) {
         if (!foe.alive) continue;
         this.foes.push({ foe, start: foe.pos.clone() });
@@ -40,32 +49,36 @@ export class MotionCounts {
   input(frame: number): Frame {
     const p = frame * 3 / this.command.frames;
     this.phase = Math.floor(p);
-    if (!this.phase) return { keys: ['w'] };
-    if (this.phase === 1) faceCamera(this.yaw - Math.PI + (p - 1) * Math.PI / 2);
+    const input: Frame = {};
+    if (!this.phase) input.keys = ['w'];
+    else if (this.phase === 1) faceCamera(this.yaw - Math.PI + (p - 1) * Math.PI / 2);
     else setZoom(this.zoom < 1.1 ? 1.5 : 0.8);
-    if (!this.command.fight) return {};
+    if (!this.command.fight) return input;
+    // Aim into the group while approaching. Once surrounded the nearest target
+    // changes every step and can pass behind the bow before the shot leaves.
     let closest = Infinity;
     let target;
     for (const { foe } of this.foes) {
       if (!foe.alive) continue;
-      const distance = foe.pos.distanceTo(G.player.pos);
+      const distance = foe.pos.distanceTo(this.ahead);
       if (distance < closest) {
         closest = distance;
         target = foe;
       }
     }
-    // Draw through the turn and release on zoom. Holding the button throughout
-    // leaves the ranger with an arrow on the string for the entire measurement.
-    const aim = target?.pos.clone().setY(target.pos.y + target.height * 0.55);
-    return { m0: this.phase === 1, aim };
+    if (target) input.aim = this.aim.copy(target.pos).setY(target.pos.y + target.height * 0.55);
+    input.m0 = this.phase === 0;
+    return input;
   }
 
   restore(): void {
+    this.unlisten?.();
     setZoom(this.target);
     faceCamera(this.yaw - Math.PI);
   }
 
   read(bridge: Bridge): void {
+    if (this.command.fight && G.player.casting?.fired) this.fired = true;
     const [solid, reused, lost, objects, bones] = bridge.handle.command_counts();
     const c = this.totals[this.phase];
     c.frames++;
@@ -99,8 +112,9 @@ export class MotionCounts {
     if (this.command.fight) {
       const moved = this.foes.filter(({ foe, start }) => foe.pos.distanceTo(start) > 0.05).length;
       const hurt = this.foes.filter(({ foe }) => !foe.alive || foe.life < foe.maxLife).length;
-      action.push(`  fight: ${moved}/${this.foes.length} foes moved, ${hurt} hurt`);
-      if (this.foes.length !== this.command.foes || !moved || !hurt) {
+      action.push(`  fight: ${moved}/${this.foes.length} foes moved, ${hurt} hurt, hero fired ${this.fired}, `
+        + `${Math.round(this.incoming)} damage taken`);
+      if (this.foes.length !== this.command.foes || !moved || !this.fired || !(hurt || this.incoming > 0)) {
         problems.push('the fight did not happen as set up');
       }
     }

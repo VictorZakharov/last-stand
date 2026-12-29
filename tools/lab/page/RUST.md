@@ -65,7 +65,8 @@ in its alphabetical place, never at the end.
   `lab rust --routes` pairs both paths in the village, Crypt and 36/100-foe forest on one page.
   Add `--reverse` to swap which path runs first. By default the foes are held dazed, as in `rust --foes`.
   `--routes --action` measures distance gained toward the Crypt portal and two live fights (90 frames by
-  default). Foes start at full life and wake as timing starts. A fight must show movement and damage.
+  default). Foes start at full life and wake as timing starts. A fight needs moving enemies, a fired attack and
+  damage in either direction. Read incoming hits from `playerHurt` as the lab tops up Health each step.
 - `rustPixels.ts`: `heldStill` holds what moves over a paused game, the eye's adaptation and the UI's own fades:
   without it `stillSameFrame` read 29% of a held frame moving (run alone with `--only`), with it 0.00%.
 - `rustPlain.ts`: `levelSwitchLeavesNothingOut` starts from a frame drawn whole and names the draws a switch leaves
