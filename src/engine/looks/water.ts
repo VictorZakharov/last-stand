@@ -51,6 +51,25 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
 `,
 });
 
+/** Still foam and the four turning splashes share one draw. Splash UVs start two tiles to the right. */
+export const foamLook: RustLook = {
+  shader: rustShader({
+    name: 'fountain-foam',
+    hooks: /* wgsl */ `
+fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {
+  if ((*v).uv.x > 1.5) {
+    let p = (*v).uv - vec2f(2.5, 0.5);
+    let turn = g.cam_pos.w * 0.6;
+    (*v).uv = vec2f(0.5) + cos(turn) * p + sin(turn) * vec2f(-p.y, p.x);
+  }
+}
+fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool { return true; }
+`,
+  }),
+  numbersUsed: 0,
+  numbers() {},
+};
+
 const CAUSTICS: RustShader = rustShader({
   name: 'fountain-caustics',
   hooks: /* wgsl */ `

@@ -4,11 +4,11 @@
 // spilling into the bowl below, a jet rising from its tip. The water is see-through, clearer looked down into and
 // more of a mirror at a glancing angle, its normal bent by rings running out from where water falls on it; the basin's
 // floor under it is lit by caustics drifting over it. The falling water is a streaked picture scrolled along thin
-// shells and tubes, the foam a picture turning where it lands: their textures' offsets and the game's clock are all
+// shells and tubes, the foam a picture turning where it lands. Their texture coordinates and the game's clock are all
 // that move, so nothing compiles after the village's warm-up. What of its light is the sky's (the caustics, the falling
 // water's glow) follows the hour (`FountainLight`): by night it's lit by the lamps alone.
 import { rustLook } from '../engine/custom';
-import { causticsLook, fallingLook, waterLook } from '../engine/looks/water';
+import { causticsLook, fallingLook, foamLook, waterLook } from '../engine/looks/water';
 import {
   Bezier2Curve3, CanvasTexture, CatmullRom3, DoubleSide, Geometry, LitMaterial, Material, mergeGeometries, Mesh, Node, Outline,
   Sphere, Texture, Vec3,
@@ -139,15 +139,17 @@ export function* fountainSteps(scene: Node, coping: LitMaterial, obstacles: Obst
         .translate(0, y + 0.006, out).rotateY(k * Math.PI * 2 / CORNERS));
     }
   }
-  g.add(new Mesh(mergeGeometries(foam), foamMat));
-  const splashes: Mesh[] = [];
+  // Sort the foam once at the centre of the pool. The separate discs traded places with
+  // the jets as the camera moved. Only their texture turns (foamLook), at the old rate.
   for (let k = 0; k < 4; k++) {
     const a = k * Math.PI / 2 + SPOUT.between;
-    const splash = new Mesh(shapes.circle(0.28, 20).rotateX(-Math.PI / 2), foamMat);
-    splash.position.set(Math.sin(a) * SPOUT.lands, water + 0.008, Math.cos(a) * SPOUT.lands);
-    g.add(splash);
-    splashes.push(splash);
+    const splash = shapes.circle(0.28, 20).rotateZ(k).rotateX(-Math.PI / 2);
+    const uv = splash.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) + 2);
+    foam.push(splash.translate(Math.sin(a) * SPOUT.lands, water + 0.008, Math.cos(a) * SPOUT.lands));
   }
+  rustLook(foamMat, foamLook);
+  g.add(new Mesh(mergeGeometries(foam), foamMat));
   const falling = new Set<Material>([curtain, jetMat, foamMat]);
   if (fine) thrown(g, spills, updaters, falling);
   g.traverse((o) => {
@@ -162,9 +164,6 @@ export function* fountainSteps(scene: Node, coping: LitMaterial, obstacles: Obst
   Object.assign(basin, { sight: { r: BOWL.r + 0.4, h: TOP.tip }, drawn: [wall] });
   // (the tiers stand taller than the basin stops a body: from play, "fountain should be a valid obstacle for arrows")
   obstacles.push({ x: 0, z: 0, r: BOWL.r + TIERS_PAST, h: TOP.tip, drawn: [tiers] });
-  updaters.push((_dt, t) => {
-    splashes.forEach((s, k) => { s.rotation.y = -t * 0.6 + k; });
-  });
   const stoneTint = floorMat.color.clone();
   return (day) => {
     const lit = NIGHT_LEAST + (1 - NIGHT_LEAST) * day;
