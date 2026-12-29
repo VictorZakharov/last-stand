@@ -2,6 +2,10 @@
 
 Each ranger skill is held at a foe 12 m off. The foes it outlines in red as its targets (`combat/skills/targetOutline.ts`) are checked against those it should strike. `--canary` turns the outlines off.
 
+Lancewood Shot also fires at three dummies. The second stands 55 cm off the line behind the first, close enough
+for the piercing shot to hit even when the arrow misses the post. A third stands clear. The red outlines at
+full draw must match their damage meters after release. The held shot is pictured in `out/targets`.
+
 ## `--crowd n`: the cost with a crowd
 
 The owner asked: "will performance be okay? say if we have 1000 enemies in a scene?". `--crowd n` stands n husks on a grid round the aim, 12 m ahead (`page/targetsCrowd.ts`). Each skill is held at them for 60 frames and compared with 60 idle frames read just before. Each frame records:

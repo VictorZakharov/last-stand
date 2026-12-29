@@ -14,7 +14,7 @@ import { nearGlow } from '../core/materials';
 import { effectLook, rgb, FX_PLAIN_VERTEX, effectShader } from '../engine/effects';
 import { hurtProp, PROP_DAMAGE } from '../world/destructible';
 import type { Obstacle } from '../types';
-import { entry, strikesBody, strikesWithPoint, type Struck } from './strikes';
+import { entry, projectileCircle, strikesBody, strikesWithPoint, type Struck } from './strikes';
 import { evades, SEEN_AHEAD, type Threat } from '../entities/evade';
 import { cutVineAlong } from '../entities/throws';
 import {
@@ -473,10 +473,8 @@ export class Projectile {
     // (by its point, cast from its middle: strikes.ts `strikesWithPoint`)
     const body = strikesWithPoint(e, from, this.pos, this.point, this.radius * 0.5, _struck);
     if (this.level) return body;
-    const dx = this.pos.x - from.x, dz = this.pos.z - from.z, r = e.radius + this.radius;
-    const circle = this.swept ? entry(from.x, from.z, dx, dz, e.pos.x, e.pos.z, r) : (this.distanceSq(e.pos.x, e.pos.z, from.x, from.z) < r * r ? 1 : -1);
-    // (ducked, it's struck only where what's left of it stands over the ground: entities/evade.ts)
-    if (circle < 0 || e.ducked > 0) return body;
+    const circle = projectileCircle(e, from, this.pos, this.radius, this.swept);
+    if (circle < 0) return body;
     // (struck in its circle before its body is met this step, where its line goes on through the body says whether
     // it's a headshot: Lancewood Shot, which strikes by its circle, struck no head)
     if (body < 0 && this.predictHead) this.headOnAhead(e);

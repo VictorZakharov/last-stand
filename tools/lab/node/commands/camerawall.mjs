@@ -1,6 +1,6 @@
 // `npm run lab -- camerawall`: its command line (help, options) and its work on a side (node/commands/AGENTS.md).
 import { labError } from '../errors.mjs';
-import { asText, problemsIn } from '../commandKit.mjs';
+import { asText, problemsIn, textWithPictureFiles } from '../commandKit.mjs';
 import { COMMON_OPTIONS } from '../optionKit.mjs';
 
 /** `lab camerawall`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
@@ -32,6 +32,9 @@ export default {
       canary: Boolean(options.canary),
     };
     return side.command('fightCameraWall', command);
+  },
+  finish(results, options, session) {
+    return textWithPictureFiles(results, session.outFor('camerawall'));
   },
   textOf: asText,
   problemsOf: problemsIn,

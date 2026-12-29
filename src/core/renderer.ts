@@ -1291,11 +1291,29 @@ function cameraWall(): CameraWall | null {
   cameraWallOf.wall = wall;
   return cameraWallOf;
 }
-/** a place's wall as the camera meets it: its leaves too, which an arrow flies through */
+/** A place's wall as the camera meets it: its leaves too, which an arrow flies through.
+ *  The arena floor also bounds the boom. A gate's swirling membrane stops a body but has no solid
+ *  face to cast against, and a high boom can clear the top of the wall. */
 const cameraWallOf = {
   wall: null as Wall | null,
   cast(a: Vec3, b: Vec3, hit: WallHit): boolean {
-    return this.wall!.cast(a, b, hit, true);
+    const wall = this.wall!;
+    const met = wall.cast(a, b, hit, true);
+    if (G.arena.place === 'village') return met;
+    const end = met ? hit.point : b;
+    if (Math.hypot(end.x, end.z) <= wall.rimAt(end.x, end.z)) return met;
+    // Keep the nearer solid hit when there is one. Only a cast ending outside needs the crossing
+    // of the actual rim (including the recessed gates and the corners of the Crypt's octagon).
+    let inside = 0, outside = met ? hit.t : 1;
+    for (let i = 0; i < 12; i++) {
+      const t = (inside + outside) / 2;
+      const x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t;
+      if (Math.hypot(x, z) <= wall.rimAt(x, z)) inside = t;
+      else outside = t;
+    }
+    hit.t = inside;
+    hit.point.lerpVectors(a, b, inside);
+    return true;
   },
 };
 type CameraWall = typeof cameraWallOf;
