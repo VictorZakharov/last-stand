@@ -5,7 +5,9 @@ import { smooth } from '../../util';
 import type { Joints } from './rig';
 
 /** a turn of a joint this much past the last frame's is a jump (rad), and how long it takes to go (s) */
-const JUMPS = 0.12, OVER = 0.075;
+const JUMPS = 0.12;
+export const OVER = 0.075;
+const NEITHER = [false, false] as const;
 const LEGS = [['thighL', 'kneeL', 'ankleL'], ['thighR', 'kneeR', 'ankleR']] as const;
 
 /** its joints as drawn and as solved last, how far each turned as solved, and what of a jump is still to go */
@@ -19,9 +21,10 @@ export class LegEase {
   private readonly rest = new Quat();
   private readonly turn = new Quat();
 
-  /** The legs as solved this frame, a jump of theirs eased if `eases` (one on its way goes on), but of the leg that `bears`
-   *  him alone (0 his left, 1 his right; -1 neither): eased, the boot he stood on was dragged 10 cm as the other stepped. */
-  update(j: Joints, dt: number, eases: boolean, bears = -1): void {
+  /** The legs as solved this frame, a jump of theirs eased if `eases` (one on its way goes on), but never of a leg whose
+   *  boot is `down` or will be before the ease is over (his left, his right): eased, the boot he stood on was dragged
+   *  10 cm as the other stepped, and both of them 11 cm as his hips were thrown into the next cut. */
+  update(j: Joints, dt: number, eases: boolean, down: readonly boolean[] = NEITHER): void {
     LEGS.forEach((names, side) => {
       const leg = this.legs[side], joints = names.map(name => j[name].quaternion);
       // (the thigh by its way in the body, not on the hips: they turn over a planted foot)
@@ -29,7 +32,7 @@ export class LegEase {
       const turned = joints.map((joint, i) => joint.angleTo(leg.solved[i]));
       leg.left = Math.max(0, leg.left - dt / OVER);
       // (from what was drawn, so a jump while another is on its way goes on from there)
-      if (eases && side !== bears && this.kept && turned.some((angle, i) => angle > leg.turned[i] + JUMPS)) {
+      if (eases && !down[side] && this.kept && turned.some((angle, i) => angle > leg.turned[i] + JUMPS)) {
         leg.left = 1;
         // (it goes on as fast as it was going: stopped where it was, frame after frame as a step set off, it was left
         // behind by the body and then leapt after it)

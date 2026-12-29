@@ -136,9 +136,9 @@ function describeInto(into: Into): string {
 
 const cm = (metres: number) => `${(metres * 100).toFixed(1)} cm`;
 
-/** How deep `piece`, a weapon in a hand of his, is in his legs alone (m; less than 0, that far off them), and in which
- *  part of them. */
-export function intoLegs(lab: Lab, piece: Node): { depth: number; part: string } | undefined {
+/** How deep `piece`, a weapon in a hand of his, is in his legs alone (m; less than 0, that far off them), in which
+ *  part of them, and how far along it from his hand that is (m; less than 0, its pommel's side). */
+export function intoLegs(lab: Lab, piece: Node): { depth: number; part: string; along: number } | undefined {
   lab.joints.root.updateMatrixWorld(true);
   return deepestInto(lab, '', piece, legsOf(lab)).deepest ?? undefined;
 }

@@ -34,6 +34,19 @@ export function silhouette(j: Joints) {
   return link;
 }
 
+/** His legs alone, the thighs and the shins. */
+export function legLinks(j: Joints): Link[] {
+  const at = (node: typeof j.root) => node.getWorldPosition(new Vec3());
+  const scale = j.root.scale.x;
+  return (['R', 'L'] as const).flatMap((s) => {
+    const knee = at(j[`knee${s}`]);
+    return [
+      { name: 'thigh' + s, a: at(j[`thigh${s}`]), b: knee, r: j.P.thighR * scale },
+      { name: 'shin' + s, a: knee, b: at(j[`ankle${s}`]), r: j.P.shinR * scale },
+    ];
+  });
+}
+
 // Closest positions on two finite segments. Clamping the second can
 // move the first closest point back off an endpoint.
 const d = new Vec3(), e = new Vec3(), w = new Vec3();

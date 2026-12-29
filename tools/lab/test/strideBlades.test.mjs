@@ -50,7 +50,7 @@ test('a run is faulted for the frames a blade is through a leg, and none that it
   assert.match(clear.lines[0], /over 3 cm in 0 of 2/);
   const through = judgeBlades('a run', [{ blades: read(0.2) }, { blades: read(0) }]);
   assert.equal(through.faults.length, 1);
-  assert.match(through.faults[0], /into his left thigh at 1 \(over 3 cm in 1 of 2 frames\)/);
+  assert.match(through.faults[0], /into his left thigh, .* cm ahead of his hand, at 1 \(over 3 cm in 1 of 2 frames\)/);
   assert.deepEqual(judgeBlades('bare hands', [{ blades: {} }]), { lines: [], faults: [] });
 });
 

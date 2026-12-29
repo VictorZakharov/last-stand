@@ -243,9 +243,9 @@ Judge a change with `npm run lab -- strides` (every hero on every run, no browse
   and a lift of 3 mm slid the foot he strafed over 11 cm in a frame (25 in all). A runner's reaches it whole (#1888).
   The solver's own numbers were right in those frames: when a drawn leg isn't as solved, look past the solver. Seen
   at one point of the stride in twelve, and at none of four: read a change with `--points 12`.
-- **A runner's foot tipped onto its edge stands on that edge** (`standOnEdge`): past the ankle's roll the sole can't lie
-  flat, and tipped about the ankle its edge slid out from under him, 1 to 2 cm a frame, in every hard turn. The leg is
-  solved again for the ankle raised round the edge; one that lands tipped stands where the edge came down.
+- **A runner's foot tipped onto its edge rolls along that edge** (`standOnEdge`): past the ankle's roll the sole can't
+  lie flat, and tipped about the ankle its edge slid out from under him, 1 to 2 cm a frame, in every hard turn. The leg is
+  solved again for it. How it lands, pivots and rolls: `hero-strikes.md`.
 - **Turning back from a run is not solved.** He faces the way he came for the first 0.33 s of it, till he has
   stopped, is square to it at 0.5 and round at 0.75 (`TURN_MOST` in `player.ts`), while the game moves him back from 0.3:
   the foot to brake on, then to push from, would be further behind his pelvis than a hip opens, so it is planted under

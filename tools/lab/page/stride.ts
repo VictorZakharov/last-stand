@@ -19,13 +19,15 @@ import { breaches, measureBody, type BodyAngles } from '../../../src/entities/mo
 import type { LegIK } from '../../../src/entities/models/ik';
 import type { Joints } from '../../../src/entities/models/rig';
 import type { HeldStyle } from '../../../src/types';
+import { blowNow } from './blowNow';
 import { asFrame } from './clipFrame';
+import { bootOf, placed } from './bootSlip';
 import { causeOf, slipOf } from './feet';
 import { stylesOf } from './form';
 import { shapesOf, solePoints } from './soles';
 import { setUpClear, straightProblems } from './straightRun';
 import { armsCanary, armsListed, armsOver, judgeArms, type ArmsOver } from './strideArms';
-import { bladesCanary, bladesOver, judgeBlades, type BladesOver } from './strideBlades';
+import { bladesCanary, bladesListed, bladesOver, judgeBlades, type BladesOver } from './strideBlades';
 import { coatCanary, coatOver, type CoatOver } from './strideCoat';
 import { judgeLean, judgeSways, leanOf, leantOver, swayedOver } from './strideLean';
 import { shieldCanary, shieldOver, type ShieldOver } from './strideShield';
@@ -252,6 +254,8 @@ interface StrideFrame {
   facing: number;
   planted: boolean[];
   soles: Vec3[][];
+  /** the points of each boot that may bear on the ground: what a slip is read at */
+  boots: Vec3[][];
   turns: Record<string, Turn>;
   angles: BodyAngles;
   head: Attitude;
@@ -283,6 +287,8 @@ interface StrideFrame {
   shield?: ShieldOver;
   /** how deep what each hand holds, but a shield, is in his legs */
   blades: BladesOver;
+  /** the blow he makes, and how far through it he is */
+  blow: string;
   /** where his elbows and wrists are on his chest, and the way what he holds points */
   over: ArmsOver;
 }
@@ -346,7 +352,7 @@ function holdsOf(lab: Lab): { L?: Node; R?: Node } {
 }
 
 /** Everything read of him this frame. */
-function frameOf(lab: Lab, legs: LegIK, shapes: ReturnType<typeof shapesOf>): StrideFrame {
+function frameOf(lab: Lab, legs: LegIK, shapes: ReturnType<typeof shapesOf>, boots: Vec3[][]): StrideFrame {
   const joints = lab.joints;
   const facing = lab.player.facing;
   lab.model.root.updateMatrixWorld(true);
@@ -361,6 +367,7 @@ function frameOf(lab: Lab, legs: LegIK, shapes: ReturnType<typeof shapesOf>): St
     facing,
     planted: legs.feet.map((foot) => foot.state === 'plant'),
     soles: [joints.ankleL, joints.ankleR].map((ankle, side) => solePoints(ankle, shapes[side])),
+    boots: [joints.ankleL, joints.ankleR].map((ankle, side) => placed(boots[side], ankle)),
     turns,
     angles: measureBody(joints),
     head: attitudeOf(joints.head, facing),
@@ -384,6 +391,7 @@ function frameOf(lab: Lab, legs: LegIK, shapes: ReturnType<typeof shapesOf>): St
     coat: coatOver(joints),
     shield: shieldOver(lab.model.root, joints, lab.model.hands?.L.vis),
     blades: bladesOver(lab, holdsOf(lab)),
+    blow: blowNow(lab),
     over: armsOver(joints, holdsOf(lab)),
   };
 }
@@ -478,7 +486,7 @@ function slidesOf(frames: StrideFrame[]): number[] {
     for (let i = 1; i < frames.length; i++) {
       const down = frames[i].planted[side];
       if (down && frames[i - 1].planted[side]) {
-        slid = (slid ?? 0) + slipOf(frames[i].soles[side], frames[i - 1].soles[side]);
+        slid = (slid ?? 0) + slipOf(frames[i].boots[side], frames[i - 1].boots[side]);
       }
       if (!down && slid !== null) {
         slides.push(slid);
@@ -754,7 +762,7 @@ function braceLine(run: Run, frames: StrideFrame[]): string[] {
 function slipsOf(frame: StrideFrame, before: StrideFrame | undefined): string {
   return frame.planted.map((down, side) => {
     if (!down || !before?.planted[side]) return '   0 ';
-    const slip = slipOf(frame.soles[side], before.soles[side]);
+    const slip = slipOf(frame.boots[side], before.boots[side]);
     const [now, was] = [frame.spots[side], before.spots[side]];
     const moved = Math.hypot(now.x - was.x, now.z - was.z);
     const why = slip > 0.001 ? causeOf(slip, moved, Math.abs(now.yaw - was.yaw), now)[0] : ' ';
@@ -778,7 +786,8 @@ function listed(frames: StrideFrame[]): string[] {
   const head = '  frame  phase  down |  thigh  L   R | knee  L   R | ankle  L   R | upper L   R | elbow L   R | '
     + 'wrist L   R | chest, head yaw | heels L   R | pelvis tips, hips (cm) | swing L   R | lands L   R | '
     + 'slips (mm) L   R | feet ahead (cm) L   R, dm/s, facing | feet aside (cm) L   R, chest, hips tilt, '
-    + 'trunk leans | elbow, wrist, what it holds, on his chest (cm: left, up, ahead) L, R';
+    + 'trunk leans | elbow, wrist, what it holds, on his chest (cm: left, up, ahead) L, R | '
+    + 'what he holds in his legs (cm) L, R, his blow';
   return [head, ...frames.map((frame, i) => {
     const both = (name: string) => numbers(SIDES.map((side) => frame.angles[name.replace('*', side)]));
     const turn = (frame.phase / (2 * Math.PI)) % 1;
@@ -789,7 +798,7 @@ function listed(frames: StrideFrame[]): string[] {
         numbers([frame.chest.yaw, frame.head.yaw]), numbers(frame.heels),
         numbers([frame.pelvis.pitch, frame.hipsHigh * 100]), numbers(frame.swings.map((swing) => swing.through)),
         numbers(frame.swings.map((swing) => swing.lands)), slipsOf(frame, frames[i - 1]), numbers(alongWay(frame)),
-        numbers(acrossWay(frame)), armsListed(frame)].join(' | ');
+        numbers(acrossWay(frame)), armsListed(frame), bladesListed(frame)].join(' | ');
   })];
 }
 
@@ -812,7 +821,7 @@ const PLANTS: { name: string; says: string; of: string; plant(frames: StrideFram
     name: 'a planted foot slid a centimetre a frame',
     says: 'a planted foot slid',
     of: '',
-    plant: (frames) => frames.forEach((frame, i) => frame.soles[0].forEach((point) => void (point.x += i * 0.01))),
+    plant: (frames) => frames.forEach((frame, i) => frame.boots[0].forEach((point) => void (point.x += i * 0.01))),
   },
   {
     name: 'the right foot down again a frame after it left',
@@ -901,6 +910,7 @@ function plantFaults(what: string, frames: StrideFrame[]): { lines: string[]; mi
       ...frame,
       planted: [...frame.planted],
       soles: frame.soles.map((points) => points.map((point) => point.clone())),
+      boots: frame.boots.map((points) => points.map((point) => point.clone())),
       turns: { ...frame.turns },
       head: { ...frame.head },
     }));
@@ -1054,9 +1064,11 @@ async function measureRun(
     if (plant) report.lines.push(`  canary, ${plant}`);
     if (plant?.startsWith('missed')) report.problems.push(`${what}: the canary went unseen: ${plant}`);
   }
-  const shapes = shapesOf(lab, legs, [lab.joints.ankleL, lab.joints.ankleR]);
+  const ankles = [lab.joints.ankleL, lab.joints.ankleR];
+  const shapes = shapesOf(lab, legs, ankles), boots = ankles.map((ankle) => bootOf(ankle, lab.model.root));
   if (run.then) {
-    const frames = await lab.step(CHANGING, inputOf(lab, run), () => frameOf(lab, legs, shapes)) as StrideFrame[];
+    const read = () => frameOf(lab, legs, shapes, boots);
+    const frames = await lab.step(CHANGING, inputOf(lab, run), read) as StrideFrame[];
     const fromRest = Boolean(run.rest);
     const { lines, faults } = judgeChange(what, frames, fromRest);
     const leant = leanIn(what, frames, run, options);
@@ -1076,7 +1088,7 @@ async function measureRun(
     return;
   }
   const from = lab.player.pos.clone();
-  const frames = await lab.step(MEASURED, inputOf(lab, run), () => frameOf(lab, legs, shapes)) as StrideFrame[];
+  const frames = await lab.step(MEASURED, inputOf(lab, run), () => frameOf(lab, legs, shapes, boots)) as StrideFrame[];
   const speed = lab.player.pos.distanceTo(from) / (MEASURED / 60);
   const strides = Math.abs(frames[frames.length - 1].phase - frames[0].phase) / (2 * Math.PI);
   const cadence = 2 * strides / ((MEASURED - 1) / 60);
