@@ -592,7 +592,16 @@ async function firstVillage(lab: Lab, canary: boolean, returning = false): Promi
       lines.push(`${name} ms: median ${at(0.5)}, p95 ${at(0.95)}, max ${at(1)}, first/last 120 medians ${first}/${last}`);
     }
     // Warm-up work is exempt from PIPELINES.late even when it starts after the reveal.
-    const pools = PIPELINES_ASKED.filter(p => p.what.startsWith('vertex lit.vs_pooled,') && p.what.endsWith('cull none'));
+    // The report string now starts with "pooled" and may end with shader constants.
+    // Check the base lit module warmed by warmup.ts, separately from joined material shaders.
+    const pools = PIPELINES_ASKED.filter(p => {
+      const d = p.descriptor as {
+        vertex?: { entryPoint?: string; module?: { label?: string } };
+        primitive?: { cullMode?: string };
+      };
+      return p.kind === 'pool' && d.vertex?.entryPoint === 'vs_pooled' && d.vertex.module?.label === 'lit'
+        && (d.primitive?.cullMode ?? 'none') === 'none';
+    });
     if (!pools.length) problems.push('no plain double-sided pool pipelines observed');
     const late = pools.filter((p, i) => !p.booting || (canary && i === 0));
     lines.push(`${unready} frames missing draws, plain double-sided pool: ${pools.length - late.length} at boot, ${late.length} later`);
