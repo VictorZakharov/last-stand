@@ -1,6 +1,6 @@
 // `npm run lab -- shots`: its command line (help, options) and its work on a side (node/commands/AGENTS.md).
 import { labError } from '../errors.mjs';
-import { fixtureFrom, asText, problemsIn } from '../commandKit.mjs';
+import { fixtureFrom, asText, picturePairs, problemsIn, textWithPictureFiles } from '../commandKit.mjs';
 import { SETUP_OPTIONS, COMMON_OPTIONS } from '../optionKit.mjs';
 
 /** `lab shots`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
@@ -23,6 +23,8 @@ export default {
       help: 'the views: top, third, first',
     },
     shots: { kind: 'number', usage: 'n', help: 'shots in each view, half over the boss (12 by default)' },
+    'draw-arm': { kind: 'switch', help: 'measure the Ranger’s right shoulder aiming at a boss’s crown' },
+    film: { kind: 'switch', help: 'with --draw-arm, picture the right arm through the shot' },
     'point-blank': {
       kind: 'switch',
       help: 'aim the cursor or crosshair at small foes at contact distance, checking the laser while held, swept across the floor, moved off a foe and held through a Voidling attack, and the released shot',
@@ -50,9 +52,16 @@ export default {
       canary: Boolean(options.canary),
       close: Boolean(options.close),
       pointBlank: Boolean(options['point-blank']),
+      drawArm: Boolean(options['draw-arm']),
+      film: Boolean(options.film),
     };
     return side.command('shots', command);
   },
+  finish(results, options, session) {
+    if (options['draw-arm'] && options.film) return textWithPictureFiles(results, session.outFor('draw-arm'));
+    return results.map(([side, result]) => `${side.name}\n${asText(result)}`).join('\n\n');
+  },
+  pictures: picturePairs,
   textOf: asText,
   problemsOf: problemsIn,
 };
