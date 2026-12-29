@@ -2,7 +2,7 @@
 // (combat/skills/targetOutline.ts) read against those it should: the foe aimed at, the one behind it for a shot through
 // foes, the one beside it for an area, never one far off; and the outline gone once the key is let go.
 import { Vec3 } from './sceneApi.ts';
-import type { Fixture, Frame, Lab, Report } from './lab';
+import type { Fixture, Frame, Lab, Pictured, Report } from './lab';
 import type { Enemy } from '../../../src/entities/enemy';
 import { G } from '../../../src/state';
 import { TARGET_OUTLINE, targetsOutlined } from '../../../src/combat/skills/targetOutline';
@@ -32,8 +32,7 @@ interface Case {
   hold: Frame;
   must: Spot[];
   may: Spot[];
-  /** the foe stood: dummies stand still, but stop an arrow as props do, so a shot through foes is shot at husks; and
-   *  Strawman calls only foes that think */
+  /** Dummies stand still. Strawman calls only foes that think. */
   foe: 'dummy' | 'husk';
 }
 
@@ -122,19 +121,49 @@ async function runCase(lab: Lab, options: TargetsOptions, test: Case, lines: str
   lines.push(`${test.name}: outlined ${shown.join(', ') || 'none'}; let go, ${left.join(', ') || 'none'}`);
   const missing = test.must.filter((spot) => !shown.includes(spot));
   const extra = shown.filter((spot) => !test.must.includes(spot) && !test.may.includes(spot));
-  if (missing.length) problems.push(`${test.name}: the ${missing.join(', ')} foe not outlined`);
+  if (options.canary) {
+    if (missing.length !== test.must.length) problems.push(`${test.name}: canary left outlines on`);
+  } else if (missing.length) problems.push(`${test.name}: the ${missing.join(', ')} foe not outlined`);
   if (extra.length) problems.push(`${test.name}: the ${extra.join(', ')} foe outlined, which it wouldn't strike`);
   if (left.length) problems.push(`${test.name}: still outlined ${LET_GO} frames after the key was let go`);
+}
+
+/** The second post is just off the shaft, inside Lancewood's line. Read real hits from the dummies after release. */
+async function piercePosts(
+  lab: Lab, options: TargetsOptions, lines: string[], problems: string[], moments: Pictured[],
+): Promise<void> {
+  await lab.setup({ yaw: -1, ...options.fixture, fresh: true });
+  const from = G.player.pos.clone();
+  const way = clearWay(from);
+  const posts = [[6, 0], [9, 0.55], [9, -2]] as const;
+  const foes = posts.map(([along, side]) => lab.spawnFoe('dummy', spotAt(from, way, [along, side])));
+  const aim = foes[0].pos.clone();
+  aim.y = CHEST;
+  await lab.step(30, () => ({ aim }));
+  await lab.step(120, () => ({ keys: ['1'], aim }));
+  const shown = new Set(targetsOutlined());
+  const outlined = foes.map(foe => shown.has(foe.obj));
+  if (!options.canary) moments.push(await lab.screenNow('Lancewood held at two posts'));
+  await lab.step(LET_GO, () => ({ aim }));
+  const hits = foes.map(foe => !!foe.meter?.burst.hits);
+  const line = `Lancewood posts (near, rear, wide): outlined ${outlined.join(', ')} / hit ${hits.join(', ')}`;
+  lines.push(line);
+  if (!hits[0] || !hits[1] || hits[2]) throw new Error(`lab: expected two hits: ${line}`);
+  const mismatch = hits.some((hit, index) => hit !== outlined[index]);
+  if (mismatch !== options.canary) problems.push(line);
+  if (targetsOutlined().length) problems.push('Lancewood posts still outlined after release');
 }
 
 /** Every ranger skill held at a foe, its outlined targets read. */
 export async function measureTargets(lab: Lab, options: TargetsOptions): Promise<Report> {
   const lines: string[] = [], problems: string[] = [];
+  const moments: Pictured[] = [];
   TARGET_OUTLINE.on = !options.canary;
   try {
     for (const test of CASES) await runCase(lab, options, test, lines, problems);
+    await piercePosts(lab, options, lines, problems, moments);
   } finally {
     TARGET_OUTLINE.on = true;
   }
-  return { text: lines.join('\n'), problems };
+  return { text: lines.join('\n'), problems, moments };
 }

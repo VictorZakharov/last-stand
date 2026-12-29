@@ -20,7 +20,7 @@ import { groundHeight } from '../../world/arena';
 import { arrowGeometry, ARROW, pullAt } from '../../entities/models/bow';
 import { glintMotes, warmGlintMotes } from '../../fx/glintMotes';
 import { showLaser, warmLaser, LASER_POINTS } from '../../fx/aimLaser';
-import { entry, strikesWithPoint } from '../strikes';
+import { entry, projectileCircle, strikesWithPoint } from '../strikes';
 import { arrowMat, stickAt, stickIn, glance, floorIsStone, propIsStone, propSurface, warmStuck, keepingBodies, SINK } from '../../fx/stuckArrows';
 import { pastWall } from '../../world/edge';
 import { FOUNTAIN, inBasin } from '../../world/fountain';
@@ -289,8 +289,8 @@ const warmArrows = (): Node[] => [arrowMesh(), ...warmStuck(), new Mesh(streakGe
 const PREVIEW_DT = 1 / 60;
 const _a = new Vec3(), _b = new Vec3(), _w = new Vec3(), _c = new Vec3(), _wn = new Vec3();
 const _tip = new Vec3();
-/** the foes a shot through foes passes in a step of its preview, and how far along the step each */
-const _through: [Enemy, number][] = [];
+/** Lancewood's width for both the real projectile and its preview. */
+const LANCEWOOD_RADIUS = 0.24;
 /** the foes near a step of the preview, the only ones its arrow can meet there */
 const _stepFoes: Enemy[] = [];
 /** how many foes the previews have tested against their steps (tools/lab's `targets --crowd` reads it a frame), and
@@ -329,25 +329,25 @@ function flightPath(
   while (pts.length < LASER_POINTS) {
     const px = pos.x, py = pos.y, pz = pos.z;
     pos.addScaledVector(vel, PREVIEW_DT);
-    // Bodies and props are tested with the tip before gravity turns the arrow this frame.
+    // Ordinary arrows meet bodies with the tip before gravity turns the arrow this frame.
     const ahead = _e.copy(vel).setLength(ARROW / 2);
     _c.set(px, py, pz).add(ahead);
     _b.copy(pos).add(ahead);
-    let first = Infinity, firstFoe: Enemy | null = null;
-    _through.length = 0;
-    for (const en of foesNearStep(px, pz, _b.x, _b.z, ARROW + radius)) {
-      // (struck as the arrow strikes: a rival of his own side passed through, a partner by friendly fire not)
-      if (!en.alive || en.invulnerable || !en.struckBy(G.player)) continue;
-      if (en.hasRig) PREVIEW_TESTS.whole++;
-      const hit = strikesWithPoint(en, _tip.set(px, py, pz), pos, ARROW / 2, radius * 0.5);
-      if (hit < 0 || hit > 1) continue;
-      if (pierce) _through.push([en, hit]);
-      else if (hit < first) { first = hit; firstFoe = en; }
-    }
-    if (PREVIEW_TESTS.grid) _stepFoes.length = 0;
-    if (firstFoe) {
-      struck.add(firstFoe);
-      return contact(new Vec3().lerpVectors(_c, _b, first));
+    let first = Infinity;
+    if (!pierce) {
+      let firstFoe: Enemy | null = null;
+      const from = _tip.set(px, py, pz);
+      for (const en of foesNearStep(px, pz, _b.x, _b.z, ARROW + radius)) {
+        if (!en.alive || en.invulnerable || !en.struckBy(G.player)) continue;
+        if (en.hasRig) PREVIEW_TESTS.whole++;
+        const hit = strikesWithPoint(en, from, pos, ARROW / 2, radius * 0.5);
+        if (hit >= 0 && hit <= 1 && hit < first) { first = hit; firstFoe = en; }
+      }
+      if (PREVIEW_TESTS.grid) _stepFoes.length = 0;
+      if (firstFoe) {
+        struck.add(firstFoe);
+        return contact(new Vec3().lerpVectors(_c, _b, first));
+      }
     }
     const low = _b.y - radius * 0.5, tx = _b.x - _c.x, tz = _b.z - _c.z;
     let propEnd: Vec3 | null = null;
@@ -360,13 +360,26 @@ function flightPath(
       first = k;
       propEnd = surface;
     }
-    // (a shot through foes strikes those it passes before a prop stops it)
-    for (const [en, hit] of _through) if (hit < first) struck.add(en);
     if (propEnd) return contact(propEnd);
 
     // Ground, water and walls follow the flight update, as they do in fly().
     pos.y -= GRAVITY * PREVIEW_DT * PREVIEW_DT / 2;
     vel.y -= GRAVITY * PREVIEW_DT;
+    // Like Projectile.strikes, Lancewood tests the shaft's centre after the prop check and gravity.
+    // Its line takes short foes too. A limb outside that line can still be struck.
+    if (pierce) {
+      const from = _tip.set(px, py, pz);
+      for (const en of foesNearStep(px, pz, pos.x, pos.z, radius)) {
+        if (!en.alive || en.invulnerable || struck.has(en) || !en.struckBy(G.player)) continue;
+        if (projectileCircle(en, from, pos, radius, true) >= 0) {
+          struck.add(en);
+          continue;
+        }
+        if (en.hasRig) PREVIEW_TESTS.whole++;
+        if (strikesWithPoint(en, from, pos, 0, radius * 0.5) >= 0) struck.add(en);
+      }
+      if (PREVIEW_TESTS.grid) _stepFoes.length = 0;
+    }
     ahead.copy(vel).setLength(ARROW / 2);
     _c.set(px, py, pz).add(ahead);
     _b.copy(pos).add(ahead);
@@ -605,7 +618,7 @@ export const piercingShot: InstantSkill = {
     return [{ per: 'foe', base: def.damage * (1 + bonus), least: 0, type: 'physical', note }];
   },
   charging(player, def, k) {
-    previewShot(player, def as BowDef, k, 0.24, true);
+    previewShot(player, def as BowDef, k, LANCEWOOD_RADIUS, true);
     drawGlint(player, k, 0xff8c41);
     drawSound(player, def as BowDef, k);
   },
@@ -622,7 +635,7 @@ export const piercingShot: InstantSkill = {
     let through = 0;
     const pr = spawnProjectile({
       // (through everything on its line, short foes too: it flies near level, and over the nearest heads a line shot missed them)
-      pos: origin, dir, speed: v, radius: 0.24, life: 3, mesh, pooledMesh: true, color: 0xd3bf8d, swept: true, pierce: true, tip: ARROW / 2, tick: fly, edge: ARROW_EDGE, onProp: arrowProp, by: player,
+      pos: origin, dir, speed: v, radius: LANCEWOOD_RADIUS, life: 3, mesh, pooledMesh: true, color: 0xd3bf8d, swept: true, pierce: true, tip: ARROW / 2, tick: fly, edge: ARROW_EDGE, onProp: arrowProp, by: player,
       trail: { color: GLINT, colorEnd: 0x5a4020, intensity: full ? 1.3 : 0.55, size: full ? 0.13 : 0.08, rate: full ? 90 : 40, life: 0.28 },
       onHit(enemy, proj) {
         const share = def.falloff[Math.min(through++, def.falloff.length - 1)];

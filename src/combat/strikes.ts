@@ -40,6 +40,15 @@ export function entry(ax: number, az: number, dx: number, dz: number, cx: number
   return t >= 0 && t <= 1 ? t : -1;
 }
 
+/** Where a shot that can hit short foes passes through one's circle, in addition to its drawn body.
+ *  A ducking foe can only be struck on the part of its body still above ground. */
+export function projectileCircle(e: Enemy, from: Vec3, to: Vec3, radius: number, swept: boolean): number {
+  if (e.ducked > 0) return -1;
+  const r = e.radius + radius;
+  if (!swept) return (to.x - e.pos.x) ** 2 + (to.z - e.pos.z) ** 2 < r * r ? 1 : -1;
+  return entry(from.x, from.z, to.x - from.x, to.z - from.z, e.pos.x, e.pos.z, r);
+}
+
 /**
  * Where along the step from `a` to `b` (0..1) a shot first meets `e`'s body, its meshes as drawn, or -1 if it doesn't.
  * They're met only when the step comes within the body's reach (`Enemy.reach`). The shot is `around` (m) thick, its own
