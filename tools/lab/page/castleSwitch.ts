@@ -2,12 +2,14 @@
 // the owner: "why do we need to reload the game to show the castle portal ?"). At its arch on the green, dark while
 // it's off: used, it says he has to opt in and where in the menu that is, and switched on there it lights at once and
 // takes him through. Switched off within the castle, from each of its places, he's back in the village before the arch.
-// A player new to it is asked once whether to try it, and one who has it on told once. Then switched over and over: as
-// much in the scene, in the page and on the GPU after it as before, no pipeline first asked for in play, no slow frame.
+// A player new to it is asked once whether to try it, and one who has it on told once, on a card at the top of the
+// screen he plays on under. Then switched over and over: as much in the scene, in the page and on the GPU after it as
+// before, no pipeline first asked for in play, no slow frame.
 import { G } from '../../../src/state';
 import {
   betaEntry, betaOn, betaToldEntry, readBetasAgain,
 } from '../../../src/core/betaFeatures';
+import { pointerWanted } from '../../../src/core/input';
 import { cameraStaged } from '../../../src/core/renderer';
 import { VILLAGE_ARCH } from '../../../src/data/castle';
 import { PIPELINES } from '../../../src/engine/pipelinesAside';
@@ -18,6 +20,8 @@ import { labelSays, objectNear, villageObject } from '../../../src/game/village'
 import { isReadying, readyingWhile } from '../../../src/game/warm';
 import { chessMatch } from '../../../src/net/chessMatch';
 import { chooseBetaFor } from '../../../src/ui/betaOptions';
+import { dialog, dialogOpen } from '../../../src/ui/dialogs';
+import { drawnAt } from '../../../src/ui/kit/press';
 import { chessOpen } from '../../../src/ui/screens/chess/chess';
 import type { RoomId } from '../../../src/data/houses';
 import { buildArch } from '../../../src/world/castle/arch';
@@ -30,7 +34,7 @@ import { middleOf, screenArea, type Lab, type Pictured, type Report } from './la
 import { goInto } from './roomsEntered';
 import { toVillage } from './village';
 
-type Part = 'arch' | 'within' | 'board' | 'told' | 'over';
+type Part = 'arch' | 'within' | 'board' | 'told' | 'under' | 'over';
 /** `parts`: these alone (null: all, but the arch's alone with `film`) */
 export interface CastleSwitchOptions { canary: boolean; film: boolean; parts: readonly Part[] | null }
 
@@ -40,9 +44,14 @@ const TOLD = betaToldEntry('castle');
 const PLACES: readonly RoomId[] = ['castle', 'castleKeep', 'castleHigh', 'castleCellars'];
 /** how many frames the arch is given to light or go dark (its own time is 1.1 s) */
 const EASED = 90;
-/** how long the window said once may take to come (frames), and how long none may come after (frames) */
-const COMES = 300;
-const QUIET = 420;
+/** how long the card said once may take to come (frames: it waits for the village's name to go too), and how long none
+ *  may come after (frames) */
+const COMES = 480;
+const QUIET = 600;
+/** how long the card that asks nothing stays before it goes by itself (frames), a little over */
+const STAYS = 960;
+/** how far he walks in half a second under it, at the least (m) */
+const WALKS = 0.5;
 /** how many times it's switched there and back, over how many frames each */
 const TIMES = 20;
 const BETWEEN = 12;
@@ -55,16 +64,16 @@ const BESIDE = 4;
 /** a film's frame, how tall, and the frames before and after what it's of */
 const FILM_TALL = 720;
 
-/** what the window says now, or null with it down */
+/** what the card says now, or null with it down */
 function noticeSays(): { title: string; words: string; buttons: string[] } | null {
   const box = document.getElementById('beta-notice');
   if (!box || box.classList.contains('hidden')) return null;
   const text = (at: string): string => box.querySelector(at)?.textContent ?? '';
   const buttons = [...box.querySelectorAll('.btn:not(.hidden)')].map((button) => button.textContent ?? '');
-  return { title: text('.sm-title'), words: `${text('.bn-what')} ${text('.bn-where')}`, buttons };
+  return { title: text('.bn-title'), words: `${text('.bn-what')} ${text('.bn-where')}`, buttons };
 }
 
-/** The window's button `at` pressed. */
+/** The card's button `at` pressed. */
 async function pressNotice(lab: Lab, at: '.bn-yes' | '.bn-no'): Promise<void> {
   await lab.clickOn(document.querySelector(`#beta-notice ${at}`)!);
   await lab.step(2);
@@ -152,7 +161,7 @@ export async function castleSwitch(lab: Lab, { canary, film, parts }: CastleSwit
     }
   };
 
-  /** At the dark arch: used, switched on in its window, lit. */
+  /** At the dark arch: used, switched on on its card, lit. */
   const atTheArch = async (): Promise<void> => {
     const takes = archBuildMs();
     said(`the arch is built in ${takes.toFixed(1)} ms`, takes > ARCH_MS && `past ${ARCH_MS} ms of every player's boot`);
@@ -166,12 +175,12 @@ export async function castleSwitch(lab: Lab, { canary, film, parts }: CastleSwit
     said(`off: its label "${label()}"`, !tries() && 'it offers the way in');
     said('off: in reach', objectNear()?.id !== arch.id && `${objectNear()?.id ?? 'nothing'} is`);
     await picture('dark');
-    // (filmed at a reader's pace: the arch looked at, the window read, the pointer on its button before it's pressed)
+    // (filmed at a reader's pace: the arch looked at, the card read, the pointer on its button before it's pressed)
     await frames(film ? 60 : 20);
     await frames(2, ['e']);
     await frames(film ? 190 : 4);
     const told = noticeSays();
-    said(`off: used, it says "${told?.words ?? ''}"`, !told ? 'no window came'
+    said(`off: used, it says "${told?.words ?? ''}"`, !told ? 'no card came'
       : !/Settings > Beta features > Castle/.test(told.words) && 'not where it is switched on');
     await picture('dark arch used', true);
     if (canary) await pressNotice(lab, '.bn-no');
@@ -181,7 +190,7 @@ export async function castleSwitch(lab: Lab, { canary, film, parts }: CastleSwit
       await pressNotice(lab, '.bn-yes');
     }
     await frames(EASED);
-    said('switched on in the window: the arch lights', !(betaOn('castle') && lit()) && 'it stays dark');
+    said('switched on on the card: the arch lights', !(betaOn('castle') && lit()) && 'it stays dark');
     said('switched on: kept', localStorage.getItem(ENTRY) !== 'on' && 'nothing is stored');
     said(`switched on: its label "${label()}"`, tries() && 'it offers no way in');
     await picture('lit');
@@ -298,7 +307,7 @@ export async function castleSwitch(lab: Lab, { canary, film, parts }: CastleSwit
       else await pressNotice(lab, does);
       if (canary) localStorage.removeItem(TOLD);
       await lab.step(QUIET);
-      said(`a player ${who}, told, isn't again`, !!noticeSays() && 'the window came back');
+      said(`a player ${who}, told, isn't again`, !!noticeSays() && 'the card came back');
     }
     await notNow();
     await underIt();
@@ -310,10 +319,10 @@ export async function castleSwitch(lab: Lab, { canary, film, parts }: CastleSwit
       await lab.step(2);
       if (!under()) problems.push(`${when}: it never began`);
       for (let k = 0; k < COMES && !noticeSays(); k++) await lab.step(1);
-      said(`${when}: he's told nothing`, !!noticeSays() && 'the window came');
+      said(`${when}: he's told nothing`, !!noticeSays() && 'the card came');
       await over();
       for (let k = 0; k < COMES && !noticeSays(); k++) await lab.step(1);
-      said(`${when}, once it's over: he's told`, !noticeSays() && 'no window came');
+      said(`${when}, once it's over: he's told`, !noticeSays() && 'no card came');
       if (noticeSays()) await pressNotice(lab, '.bn-yes');
     };
     lab.drawing = false;
@@ -331,14 +340,14 @@ export async function castleSwitch(lab: Lab, { canary, film, parts }: CastleSwit
     });
   };
 
-  /** What the window says put away once it holds no longer, and an offer turned down at the arch not made again. */
+  /** What the card says put away once it holds no longer, and an offer turned down at the arch not made again. */
   const underIt = async (): Promise<void> => {
     const usesArch = async (): Promise<void> => {
       await stored('off', false);
       await atArch();
       await lab.step(2, () => ({ keys: ['e'] }));
       await lab.step(4);
-      if (noticeSays()?.title !== 'Highwarden') problems.push('at the dark arch: no window came');
+      if (noticeSays()?.title !== 'Highwarden') problems.push('at the dark arch: no card came');
     };
     lab.drawing = false;
     await usesArch();
@@ -346,13 +355,86 @@ export async function castleSwitch(lab: Lab, { canary, film, parts }: CastleSwit
     said('turned down at the arch: he knows of it', localStorage.getItem(TOLD) === null && 'he would be asked again');
     await usesArch();
     await stored('on', true);
-    said('the arch\'s window up, switched on in another tab: it goes', !!noticeSays() && 'it stays up');
+    said('the arch\'s card up, switched on in another tab: it goes', !!noticeSays() && 'it stays up');
     await stored('on', false);
     for (let k = 0; k < COMES && !noticeSays(); k++) await lab.step(1);
     const came = noticeSays()?.title;
     await stored('off', false);
     said(`"${came ?? 'nothing'}" up, switched off in another tab: it goes`,
-      !came ? 'no window came to go' : !!noticeSays() && 'it stays up');
+      !came ? 'no card came to go' : !!noticeSays() && 'it stays up');
+  };
+
+  /** whether the card counts as a dialog, as the window it was did (the canary's) */
+  let asWindow = false;
+  dialog({ open: () => asWindow && !!noticeSays(), close: () => {} });
+  const card = document.getElementById('beta-notice')!;
+  const drawn = (): boolean => !!noticeSays() && !!drawnAt(card);
+  const press = async (key: string): Promise<void> => {
+    await lab.step(1, () => ({ keys: [key] }));
+    await lab.step(4);
+  };
+  /** how far he walks in half a second, `key` held (m) */
+  const walked = async (key: string): Promise<number> => {
+    const from = G.player.pos.clone();
+    await lab.step(30, () => ({ keys: [key] }));
+    return G.player.pos.distanceTo(from);
+  };
+
+  /** The card said once up in a close view: no dialog, he walks and looks round under it, Escape is the pause menu's,
+   *  over which it isn't drawn, and it goes by itself. */
+  const playsUnder = async (): Promise<void> => {
+    await stored('off', true);
+    await atArch();
+    await stored('on', false);
+    for (let k = 0; k < COMES && !noticeSays(); k++) await lab.step(1);
+    await lab.step(4);
+    said('the card up: it\'s drawn', !drawn() && 'it isn\'t');
+    said('the card up: it\'s no dialog', dialogOpen() && 'it counts as one');
+    said('the card up: the mouse looks', !pointerWanted() && 'the pointer is let go');
+    const far = await walked('s');
+    said(`the card up: he walks ${far.toFixed(1)} m`, far < WALKS && 'he\'s held');
+    await press('escape');
+    said('the card up: Escape pauses', !G.menuOpen && 'no pause menu');
+    said('the card up, paused: it\'s out of sight', drawn() && 'it\'s drawn over the menu');
+    if (G.menuOpen) await press('escape');
+    said('the card up, resumed: it\'s back', !drawn() && 'it isn\'t');
+    await lab.step(STAYS);
+    said('the card up: it goes by itself', !!noticeSays() && 'it stays');
+    if (noticeSays()) await pressNotice(lab, '.bn-yes');
+    said('gone by itself: he\'s told', localStorage.getItem(TOLD) === null && 'he would be told again');
+  };
+
+  /** The dark arch's card up: the pointer is his for its buttons, and Escape, E again and walking off each put it
+   *  away. */
+  const putsAway = async (): Promise<void> => {
+    const ways: [string, () => Promise<unknown>][] = [
+      ['Escape', () => press('escape')], ['E again', () => press('e')],
+      ['walking off', async () => { for (let k = 0; k < 6; k++) await walked('s'); }],
+    ];
+    for (const [way, does] of ways) {
+      await stored('off', true);
+      await atArch();
+      await press('e');
+      said(`the dark arch's card up, before ${way}: the pointer is free`, !noticeSays() ? 'no card came'
+        : pointerWanted() && 'the mouse looks still');
+      await does();
+      said(`the dark arch's card up: ${way} puts it away`, !!noticeSays() && 'it stays');
+      said(`the dark arch's card up: ${way} opens no menu`, G.menuOpen && 'the pause menu came');
+      if (G.menuOpen) await press('escape');
+      if (noticeSays()) await pressNotice(lab, '.bn-no');
+    }
+  };
+
+  /** The game going on under the card, both ways it comes. */
+  const underTheCard = async (): Promise<void> => {
+    lab.drawing = false;
+    asWindow = canary;
+    try {
+      await playsUnder();
+      await putsAway();
+    } finally {
+      asWindow = false;
+    }
   };
 
   /** Switched there and back over and over, drawn. */
@@ -401,6 +483,7 @@ export async function castleSwitch(lab: Lab, { canary, film, parts }: CastleSwit
     if (asked('within')) await fromWithin();
     if (asked('board')) await atItsBoard();
     if (asked('told')) await toldOnce();
+    if (asked('under')) await underTheCard();
     if (asked('over')) await overAndOver();
   } finally {
     if (was.choice === null) localStorage.removeItem(ENTRY);
@@ -413,7 +496,8 @@ export async function castleSwitch(lab: Lab, { canary, film, parts }: CastleSwit
   if (!canary) return { text: lines.join('\n'), problems, moments };
   const plants: [Part, string][] = [
     ['arch', 'the arch lights'], ['within', 'back before the arch'], ['within', 'its ward let go'],
-    ['board', 'nothing of the board stays up'], ['told', 'told, isn\'t again'], ['over', 'something is left'],
+    ['board', 'nothing of the board stays up'], ['told', 'told, isn\'t again'], ['under', 'it\'s no dialog'],
+    ['under', 'the mouse looks'], ['under', 'Escape pauses'], ['over', 'something is left'],
   ];
   const wanted = plants.filter(([part]) => asked(part)).map(([, what]) => what);
   const missed = wanted.filter((what) => !problems.some((problem) => problem.includes(what)));

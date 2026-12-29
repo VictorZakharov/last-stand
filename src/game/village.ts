@@ -42,7 +42,7 @@ import { dropNameAt } from './groundItems';
 import { leaveSeatsTo, useWhileSatBy } from '../entities/sitting';
 import { clickTaken, keyTaken, objectsAimedBy, objectsNearBy, objectsPointedBy, pointClaimed } from './keyTakers';
 import { invitations, visiting } from './home';
-import { asleep, tallNow, verbOf } from './villageUses';
+import { asleep, tallNow, useNowOf, verbOf } from './villageUses';
 import { keepWithHim } from './folkPlaces';
 import { aimScore, type Upright } from './useAim';
 import { seatMet, seatPointed, seatStands, SIT_REACH, type Seat } from '../world/seats';
@@ -135,9 +135,12 @@ export function setHoldToUse(seconds: number): void {
   holdToUse = seconds;
 }
 
+/** Whether the village, or a room of it, takes the hero's input now: no screen or menu over it. */
+export const villageTakesHim = (): boolean => !!hooks?.active();
+
 /** Whether he walks the village out of doors with nothing going on: no window or menu up, no skill to hand (the
  *  training yard), nothing being used, no walk to a place he picked. */
-export const atLeisure = (): boolean => !!hooks?.active() && !G.arena.room && !G.player.armed && !G.player.seized
+export const atLeisure = (): boolean => villageTakesHim() && !G.arena.room && !G.player.armed && !G.player.seized
   && !G.player.inScene && !opened && !going && !heldOn;
 
 /** Whether `o` is used by holding (a house's door, in or out), not a press. */
@@ -517,6 +520,8 @@ export function goTo(x: number, z: number, floor = 0): void {
 function useNow(o: VillageObject): void {
   going = null;
   G.player.walkTo = null;
+  // (a card stops him using nothing else: its own object's is put away first)
+  if (opened !== o) putCardAway();
   opened = o;
   hooks.use(o);
 }
@@ -546,6 +551,17 @@ function stashLeftBehind(): void {
 
 /** The panel or card `o` opened was put away (closed by its own button, Esc or I). */
 export function closedFrom(o?: VillageObject): void { if (!o || opened === o) opened = null; }
+
+/** Whether a card he opened by using an object (`UseOf.card`) is up. */
+export const cardOpened = (): boolean => !!opened && !!useNowOf(opened).card && hooks.shows(opened);
+
+/** That card put away; false where none is up. */
+export function putCardAway(): boolean {
+  if (!cardOpened()) return false;
+  hooks.leave(opened!);
+  opened = null;
+  return true;
+}
 
 /** The object the hero can use now (the touch Use button's, E's). */
 export const objectNear = (): VillageObject | null => (hooks?.active() ? near : null);

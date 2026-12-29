@@ -1,10 +1,15 @@
-// A beta feature's window (src/ui/screens/betaNotice/) as `lab ui` opens it: each thing it says in turn (whether to
-// try it, that he's trying it, its arch used while it's off, and that in a party), within the window with its buttons
-// under a pointer, and on touch each a finger's height. `lab castleswitch` plays when each comes and what it does.
+// A beta feature's card (src/ui/screens/betaNotice/) as `lab ui` opens it: each thing it says in turn (whether to try
+// it, that he's trying it, its arch used while it's off, and that in a party), at the top's middle and never over the
+// hero, within the window with its buttons under a pointer, and on touch each a finger's height.
+// `lab castleswitch` plays when each comes, what it does and that the game goes on under it.
 import { holdBetas } from '../../../src/core/betaFeatures';
+import { G } from '../../../src/state';
 import { role, type Role } from '../../../src/net/role';
 import { showBetaNotice, type BetaSays } from '../../../src/ui/screens/betaNotice/betaNotice';
-import { boxOf, type Lab, type Pictured } from './lab';
+import { uiScales } from '../../../src/ui/scale';
+import { UNDER_GAP } from '../../../src/ui/topMiddle';
+import { boxOf, screenArea, type Lab, type Pictured } from './lab';
+import { Vec3 } from './sceneApi.ts';
 import { SCREEN_CANARY, screenShown, type ScreenShown } from './uiScreens';
 import { mouseBack, touchMode } from './uiTouch';
 import type { Found } from './uiKit';
@@ -19,7 +24,14 @@ const SAYINGS: readonly { name: string; says: BetaSays; party?: Role; buttons: n
 ];
 /** the least height of a button on touch (css px) */
 const FINGER_PX = 44;
-/** the frames the engine's kit takes to lay a window out */
+/** what stands in the screen's top corners, which it keeps clear of */
+const CORNERS = ['#btn-view', '#touch-village', '#btn-full', '#btn-pause', '#minimap-wrap'];
+/** how far down it may stand with none of them over it (px of the UI's scale), and how far off the middle (css px) */
+const TOP_MOST = 13;
+const OFF_MIDDLE = 1;
+/** how tall the hero is read (m), a little over his head */
+const HERO_TALL = 1.9;
+/** the frames the engine's kit takes to lay it out */
 const KIT_FRAMES = 3;
 
 const putAway = async (lab: Lab): Promise<void> => {
@@ -53,6 +65,29 @@ export async function closeBetaNotice(lab: Lab): Promise<void> {
   await mouseBack(lab);
 }
 
+/** What's wrong with where the card stands: a card at the top's middle, clear of the corners and of the hero. */
+function standsWrong(state: string, saying: typeof SAYINGS[number]): string[] {
+  const box = boxOf(document.querySelector('#beta-notice')!);
+  const said = `${state}: the card saying ${saying.name}`;
+  const problems: string[] = [];
+  const corners = CORNERS.map((id) => ({ id, element: document.querySelector<HTMLElement>(id)! }))
+    .filter(({ element }) => element.checkVisibility()).map(({ id, element }) => ({ id, at: boxOf(element) }))
+    .filter(({ at }) => at.height > 0);
+  const over = corners.filter(({ at }) => box.left < at.right && at.left < box.right && box.top < at.bottom);
+  if (over.length) problems.push(`${said} lies over ${over.map(({ id }) => id).join(', ')}`);
+  // (as far down as the corners it had to clear put it, no further)
+  const lowest = Math.max(0, ...corners.map(({ at }) => at.bottom)) + UNDER_GAP;
+  const cleared = corners.some(({ id, at }) => id === '#touch-village' || (box.left < at.right && at.left < box.right));
+  const most = Math.max(TOP_MOST * uiScales.ui, cleared ? lowest : 0) + 1;
+  if (box.top > most) problems.push(`${said} stands ${box.top.toFixed(0)} css px down`);
+  const off = Math.abs(box.left + box.width / 2 - innerWidth / 2);
+  if (off > OFF_MIDDLE) problems.push(`${said} stands ${off.toFixed(0)} css px off the middle`);
+  const { x, y, z } = G.player.pos;
+  const head = screenArea([new Vec3(x, y + HERO_TALL, z)], 0);
+  if (box.bottom > head.y) problems.push(`${said} ends ${(box.bottom - head.y).toFixed(0)} css px over his head`);
+  return problems;
+}
+
 /** Each thing it says checked; with the canary, one stood outside the window. */
 export async function betaNoticeShown(state: string, canary: boolean, lab: Lab): Promise<Found> {
   const found: Found = { lines: [], problems: [] };
@@ -60,12 +95,12 @@ export async function betaNoticeShown(state: string, canary: boolean, lab: Lab):
   for (const saying of SAYINGS) {
     await showOne(lab, saying);
     const screen: ScreenShown = {
-      named: `the window saying ${saying.name}`, root: '#beta-notice', box: '#beta-notice .bn-box',
+      named: `the card saying ${saying.name}`, root: '#beta-notice', box: '#beta-notice',
       controls: '#beta-notice .btn', least: saying.buttons, also: ['#beta-notice .bn-what', '#beta-notice .bn-where'],
     };
     const { lines, problems } = await screenShown(state, screen, canary && saying === SAYINGS[0], lab);
     found.lines.push(...lines);
-    found.problems.push(...problems);
+    found.problems.push(...problems, ...standsWrong(state, saying));
     for (const button of document.querySelectorAll('#beta-notice .btn:not(.hidden)')) {
       const { height } = boxOf(button);
       if (touch && height < FINGER_PX - 0.5) {

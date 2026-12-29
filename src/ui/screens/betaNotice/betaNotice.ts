@@ -1,4 +1,6 @@
-// A word about a beta feature (core/betaFeatures.ts), in one window with three things to say:
+// A word about a beta feature (core/betaFeatures.ts), on a small card at the top of the screen (from the owner: "beta
+// warning should be on top", "it should not be a modal dialog"): he goes on walking under it, Escape and the mouse are
+// the game's as ever, and it's out of sight while any window is up. It has three things to say:
 //
 // - `ask`: once, to a player who hasn't it on and never chose: whether to try it. Yes switches it on there and then
 //   (from the owner: "show a prompt to new users if they want to try castle... a beta feature, if they say yes, it
@@ -10,8 +12,9 @@
 //   opt in, and where ("when you interact with it, it needs to display a message that need to opt in to beta feature,
 //   and explain where in settings to find it"). In a party, whose host chooses for everyone, it says that instead.
 //
-// The two said once come to a player walking the village with nothing else going on, a little after he comes out, and
-// never in a party. Told on one device, he's told on every one (the account's settings, loot/cloud.ts).
+// The two said once come to a player walking the village with nothing else going on, a little after he comes out and
+// once the village's name has blown away, and never in a party. That he's trying it asks nothing of him, so it goes by
+// itself. Told on one device, he's told on every one (the account's settings, loot/cloud.ts).
 import { sfx } from '../../../core/audio';
 import {
   BETA_FEATURES, betaChoice, betaOn, betasHeld, betaUntold, onBetaChange, toldOfBeta, type BetaFeature,
@@ -20,7 +23,7 @@ import { input } from '../../../core/input';
 import { BETA_WORDS } from '../../../data/betaWords';
 import { trainingPending } from '../../../game/training';
 import { tutorialStation } from '../../../game/tutorial';
-import { atLeisure } from '../../../game/village';
+import { atLeisure, villageTakesHim } from '../../../game/village';
 import { villageUse } from '../../../game/villageUses';
 import { isReadying } from '../../../game/warm';
 import { accountHeard, cloudTouched } from '../../../loot/cloud';
@@ -28,11 +31,13 @@ import { isHost } from '../../../net/role';
 import { session } from '../../../net/session';
 import { G } from '../../../state';
 import { chooseBetaFor } from '../../betaOptions';
-import { dialog, dialogOpen } from '../../dialogs';
+import { crestGone } from '../../crestBlow';
+import { dialogOpen } from '../../dialogs';
 import { panelsOpen } from '../../menus';
 import { photoOn } from '../../photo';
 import { isJoining } from '../../readying';
 import { screen } from '../../screenKit';
+import { windowUp } from '../../topMiddle';
 import { trainingSaid } from '../../training';
 import { villageCardOf } from '../../villageCard';
 import { drawBetaNotice } from './betaNoticeSheet';
@@ -41,11 +46,16 @@ export type BetaSays = 'ask' | 'trying' | 'asleep';
 
 /** how long he's walked the village at leisure before he's told (s) */
 const TOLD_AFTER = 2.5;
+/** how long the word that he's trying it stays, seen (s): in a close view the mouse looks, and he has no pointer to put
+ *  it away with but Alt's */
+const TRYING_STAYS = 15;
 
 let box: HTMLElement | null = null;
 /** what's up: which feature, what's said of it, and whether that told him it's there to try (a party's word doesn't) */
 let up: { feature: BetaFeature; says: BetaSays; tells: boolean } | null = null;
 let leisure = 0;
+/** how long what's up has been seen (s) */
+let seen = 0;
 
 const part = <E extends HTMLElement>(at: string): E => box!.querySelector<E>(at)!;
 
@@ -96,12 +106,13 @@ function sayWhere(line: string, way: string): void {
   part('.bn-where').replaceChildren(line.slice(0, start), kept, line.slice(end));
 }
 
-/** The window shown, saying `says` of `feature`. */
+/** The card shown, saying `says` of `feature`. */
 export function showBetaNotice(feature: BetaFeature, says: BetaSays): void {
   if (!box) return;
   up = { feature, says, tells: says !== 'asleep' || !betasHeld() };
+  seen = 0;
   const words = wordsFor(feature, says);
-  part('.sm-title').textContent = words.title;
+  part('.bn-title').textContent = words.title;
   part('.bn-what').textContent = words.what;
   sayWhere(words.where, whereIn(feature));
   part('.bn-yes').textContent = words.yes;
@@ -132,10 +143,14 @@ function yes(): void {
 /** Whether he's in no party, nor on his way into one (a join that failed leaves him in none). */
 const alone = (): boolean => session.status === 'off' || session.status === 'failed';
 
-/** Whether nothing else is going on (no training, tutorial or loading bar either, nor the word that one is done), so he
- *  may be told, and his account has had its say (he may have chosen, or been told, on another device). */
+/** Whether nothing else is up: no window, screen, panel or loading bar of the game's, nor a scene played. */
+const nothingOver = (): boolean => villageTakesHim() && !dialogOpen() && !panelsOpen() && !villageCardOf() && !photoOn()
+  && !G.player.inScene && !isJoining() && !isReadying() && !windowUp();
+
+/** Whether nothing else is going on (no training or tutorial either, nor the word that one is done), so he may be told,
+ *  and his account has had its say (he may have chosen, or been told, on another device). */
 const free = (): boolean => alone() && accountHeard() && atLeisure() && !trainingPending() && !tutorialStation()
-  && !trainingSaid() && !isJoining() && !isReadying() && !dialogOpen() && !panelsOpen() && !villageCardOf() && !photoOn();
+  && !trainingSaid() && nothingOver();
 
 /** What's up still holding as the feature is switched under it, by the account, another tab or a party: said again as it
  *  is now, or put away. */
@@ -148,39 +163,38 @@ function stillSo(): void {
 }
 onBetaChange(stillSo);
 
-dialog({ open: () => up !== null, close: () => close(), covered: 'beta-notice' });
-
 villageUse('betaOff', {
   use(o) { if (o.beta) showBetaNotice(o.beta, 'asleep'); },
   leave: () => close(),
   shows: () => up?.says === 'asleep',
+  card: true,
 });
 
 screen({
   init() {
     box = document.getElementById('beta-notice');
     if (!box) return;
-    drawBetaNotice();
-    part('.bn-yes').addEventListener('click', (e) => {
-      e.stopPropagation();
+    drawBetaNotice(() => !up || nothingOver());
+    part('.bn-yes').addEventListener('click', () => {
       if (up) yes();
     });
-    part('.bn-no').addEventListener('click', (e) => {
-      e.stopPropagation();
+    part('.bn-no').addEventListener('click', () => {
       sfx.click();
       close();
     });
-    // (a press on the window is its own, never the village's beneath it)
-    box.addEventListener('pointerdown', (e) => e.stopPropagation());
   },
   frame() {
     // (a run begun under it, a party joined: what it says may hold no longer, and he's told another time)
     if (up && (G.mode !== 'menu' || (up.says !== 'asleep' && !alone()))) close(true);
-    if (up) return;
-    leisure = free() ? leisure + G.dt : 0;
-    if (leisure < TOLD_AFTER) return;
-    leisure = 0;
+    if (up) {
+      if (nothingOver()) seen += G.dt;
+      if (up.says === 'trying' && seen >= TRYING_STAYS) close();
+      return;
+    }
     const feature = BETA_FEATURES.find(betaUntold);
-    if (feature) showBetaNotice(feature, betaOn(feature) ? 'trying' : 'ask');
+    leisure = feature && free() ? leisure + G.dt : 0;
+    if (!feature || leisure < TOLD_AFTER || !crestGone()) return;
+    leisure = 0;
+    showBetaNotice(feature, betaOn(feature) ? 'trying' : 'ask');
   },
 });

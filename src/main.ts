@@ -96,7 +96,7 @@ import { beginKeepFrame, buildingWard, updateRoomsAhead } from './game/roomsAhea
 import { inOwnHouseRoom } from './game/home';
 import { arrangeHome, arrangeKeys, arranging } from './ui/screens/arrange/arrange';
 import { closeHomestead, homesteadOpen, showHomestead } from './ui/screens/homestead/homestead';
-import { initVillage, prepareLamps, updateVillage, clearVillageHover, closedFrom, villageObject, goUse, goTo, objectNear, heroLookedAt, villageReport, usedByHolding, offersHomes, holdUse, holdShare } from './game/village';
+import { initVillage, prepareLamps, updateVillage, cardOpened, clearVillageHover, closedFrom, putCardAway, villageObject, goUse, goTo, objectNear, heroLookedAt, villageReport, usedByHolding, offersHomes, holdUse, holdShare } from './game/village';
 import { updateChallengeVeil } from './ui/challengeVeil';
 import { placeMist } from './ui/sightVeil';
 import { seenShareAt } from './core/sight';
@@ -1587,7 +1587,7 @@ function syncView(): void {
   const playing = G.player.active || !!possessedHere();
   const inRun = G.mode === 'run' && playing && (phase === 'countdown' || phase === 'fighting' || phase === 'cleared');
   const inLobby = G.mode === 'menu' && menuStowed() && !savesOpen()
-    && !villageCardOf() && !villageMapOpen() && !heroSelectOpen() && !dialogOpen();
+    && !villageCardOf() && !cardOpened() && !villageMapOpen() && !heroSelectOpen() && !dialogOpen();
   // (the run's summary is a screen of its own over either: its items' names are pointed at and scrolled, and with the
   // lock held after a run ended in a close view the pointer stayed hidden over it, from play: "After run, the mouse is
   // still locked")
@@ -1681,6 +1681,7 @@ function handleGlobalKeys() {
     closedFrom(card ?? undefined);
     return;
   }
+  if (wasPressed('escape') && !G.menuOpen && putCardAway()) return;
   if (wasPressed('escape')) {
     // out of the run, the summary (or the watching) has no pause
     if (G.mode === 'run' && G.run && !G.player.inRun) return;

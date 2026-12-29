@@ -101,11 +101,11 @@ function switchCastle(side) {
   document.querySelector('#btn-resume').click();
 }
 
-/** In the page: what the window about the beta says, or null with it down. */
+/** In the page: what the card about the beta says, or null with it down. */
 function noticeSays() {
   const box = document.querySelector('#beta-notice');
   if (!box || box.classList.contains('hidden')) return null;
-  return ['.sm-title', '.bn-what', '.bn-where'].map((part) => box.querySelector(part).textContent).join(' ');
+  return ['.bn-title', '.bn-what', '.bn-where'].map((part) => box.querySelector(part).textContent).join(' ');
 }
 
 /** In the page: where the minimap says he is: its title, or that he's in a house it doesn't draw. */
@@ -147,7 +147,7 @@ class Player {
     throw new Error(`lab: pwa: the village never showed, ${what} (stuck.png), its boot at "${boot}"`);
   }
 
-  /** What the window about the beta says once it's up, by `ms` at most; or null. */
+  /** What the card about the beta says once it's up, by `ms` at most; or null. */
   async noticed(ms) {
     const started = Date.now();
     while (Date.now() - started < ms) {

@@ -94,7 +94,7 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   canaries draw a blending none else has.
 - `coop*.ts`: co-op's scenarios' notes, a bullet a module, are [`COOP.md`](COOP.md), moved out of this file as
   it passed 60k characters: read it before changing one of them.
-- `crestCovered.ts`: `lab crest`'s sand under a card. The sand's own fade is cancelled before the picture, which ends
+- `crestCovered.ts`: `lab crest`'s sand under a window. The sand's own fade is cancelled before the picture, which ends
   an animation and would find no sand anywhere, and the check fails where its canvas made to show changes nothing.
 - `crestDrawn.ts`: who draws the village's name as it goes (`lab crest`). The fade is held at one moment by its own
   animations, the world paused, and one frame run: the wind goes on by the lab's clock, so by a second frame the name

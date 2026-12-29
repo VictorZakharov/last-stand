@@ -1,7 +1,8 @@
 // `lab ui`'s states of the small cards that pop up over the game (src/ui/popupLook.ts), each shown in turn with its
 // longest usual words and pictured alone: the performance report's ask and its thanks, the profiler's, a duel's, a
-// trade's and a friendship's ask, the new version's, the cloud save's trouble and the way back
-// from full screen. Each must lie inside the window with its badge and its buttons inside it, no button over another
+// trade's and a friendship's ask, the new version's, the cloud save's trouble, a beta feature's word and the
+// way back from full screen.
+// Each must lie inside the window with its badge and its buttons inside it, no button over another
 // or over the words, each a finger's height on touch. The friend's invite and "Insight learnt" have states of their
 // own (`invite`, `studyLearnt`), and the trade's last word shows after a real trade alone (`lab coop`). Its canary is a card pushed past the window's foot.
 import { boxOf, type Lab, type Pictured } from './lab';
@@ -28,6 +29,10 @@ const CARDS: Card[] = [
   { id: 'update-toast', name: 'new-version' },
   { id: 'cloud-toast', name: 'cloud-save',
     words: { '.ct-text': 'Offline: slot 1 plays as a local save until the cloud answers again.' } },
+  { id: 'beta-notice', name: 'beta', words: { '.bn-title': 'You\'re trying the castle', '.bn-yes': 'Got it',
+    '.bn-what': 'Highwarden, the Marshal\'s castle, is a beta feature: it\'s still being built, so expect rough edges.',
+    '.bn-where': 'You can switch it off in '
+      + '<span class="bn-way">Menu (Esc) > Settings > Beta features > Castle.</span>' } },
   { id: 'full-prompt', name: 'full-screen' },
 ];
 /** frames for the kit to make a card's panels, its texts and its pictures */

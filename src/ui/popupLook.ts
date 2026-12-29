@@ -34,6 +34,7 @@ const BADGE_ROOM = 520;
 
 /** what each badge shows, drawn round its middle within 9 px either way, in lines */
 const BADGES: Record<string, string> = {
+  beta: 'M-3.5 -8H3.5M-2 -8V-2.5L-7 5.5Q-7.8 8 -5.5 8H5.5Q7.8 8 7 5.5L2 -2.5V-8M-4.8 3H4.8',
   clock: 'M0 -8A8 8 0 1 1 -0.01 -8ZM0 -4.5V0L3.5 2.5',
   cloud: 'M-6 5A4 4 0 0 1 -6 -2.5A5.5 5.5 0 0 1 4.5 -3.5A4.3 4.3 0 0 1 6 5Z',
   friends: 'M-3.5 -6.5A3 3 0 1 1 -3.51 -6.5ZM-9 7Q-9 1.5 -3.5 1.5Q2 1.5 2 7M4 -5.5A2.6 2.6 0 0 1 4 -0.5M5 2Q9 2.5 9 7',

@@ -21,7 +21,7 @@ export default {
     },
     card: {
       kind: 'switch',
-      help: 'with `--film`: the castle\'s card left to open over the village as its name goes, as a new browser has it',
+      help: 'with `--film`: the castle\'s card left to come at the top once its name has gone, as a new browser has it',
     },
     resize: {
       kind: 'screenList',
