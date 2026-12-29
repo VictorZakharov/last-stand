@@ -32,6 +32,8 @@ npm run lab -- sound farm.scoop,farm.trough,farm.soil,farm.wood    # separate ta
 npm run pose -- --farm marketGardener --from chores --seconds 4.6 --views left,front --at 0,1.2,2.3,3.4 # tending, or stockman for feeding
 npm run pose -- --farm fenn --seconds 80 --views left,front --at 15.8,25,35.9,40.6,42.8,70 # any resident, wrist steps across tasks
 npm run pose -- --farm grips --seconds 0.1 --views front --at 0 # all eight residents at 60 Hz, handle gaps, working ends and wrist steps
+npm run pose -- --farm grips --where --from orrin                # the tallest cook, including both hands at the table
+npm run pose -- --farm pip --from stir --seconds 12 --views right,left --film # broth, spoon and palm with sound
 npm run pose -- --farm orrin --from hands --seconds 24 --views front,left,right --film # parcel, tavern, stirring and writing with close cameras
 npm run pose -- --farm fenn --from wake --seconds 5.2 --views front,left,right --film # studio study of rising from bed
 npm run pose -- --farm stockman --from supper --seconds 7.8 --near mug --views front,left --at 2.9,6.31,6.78 # peg, order, bench and sip, condensed

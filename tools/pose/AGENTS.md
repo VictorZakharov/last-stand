@@ -98,6 +98,10 @@ was waiting for commands. What went wrong, so it isn't done again:
   rotation must follow the last call to `poseHand`. It resets the wrist, including when called by `layOn`.
 - `residentGrips.ts` measures seven handles, a needle between two pads, the paper between five pads, pencil point, mug rim and spoon tip for
   eight residents. Use `--farm grips --seconds 0.1 --views front --at 0`. The short strip is just the result.
+  Use `--farm grips --where --from orrin` for a single cook. Check the skin of both hands at every frame,
+  including the release. The left fingers dipped into the table when the wrist turned, and the right hand
+  passed through the edge 0.5 s before the end. Film `--farm orrin --from stir --seconds 12 --views right,left --film`
+  for a view into the bowl and across the supporting hand.
   Use `--farm pip --from sketch --seconds 8 --views front,paper --film` to see a slip fill in.
   Check the tripod grip at the thumb and index pads and the side of the middle finger. A pencil can
   pass a handle test in the middle of a closed fist while the whole hand hides the marks.

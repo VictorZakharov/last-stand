@@ -41,6 +41,7 @@ export const SQUARE: [number, number] = [0, 4.5];
 /** frames he's left to settle, the most he's given to walk there, and how near counts as there (m) */
 const SETTLE = 20;
 const WALK_MOST = 300;
+/** Distance in metres from the click within which a walk counts as arrived, including a bridge or hill. */
 export const ARRIVED = 0.6;
 /** how far past a spot he may go before he stands on it (m), and the frames he's watched for it once he's there */
 const PAST_MOST = 0.15;

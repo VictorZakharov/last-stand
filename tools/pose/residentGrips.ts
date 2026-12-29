@@ -16,15 +16,18 @@ import { clips, poseClip } from './resident';
 
 const metric = (n: number) => (1000 * n).toFixed(2);
 /** Measure contact and hand motion across the household cast. */
-export async function checkGrips(scene: World) {
+export async function checkGrips(scene: World, only = 'walk') {
+  if (only !== 'walk' && !Object.hasOwn(PEOPLE, only)) throw new Error('Unknown resident ' + only);
   const rows: string[] = [], failures: string[] = [], samples: number[] = [];
   let total = 0;
   for (const id of Object.keys(PEOPLE) as Resident[]) {
+    if (only !== 'walk' && id !== only) continue;
     const body = await makeNeighbour(id), { j } = body;
     scene.add(j.root);
     const last = [new Vec3(), new Vec3()], point = new Vec3(), origin = new Vec3();
     let jump = 0, worst = '', pencil = 0, slide = 0, previous = 0, mouth = 0, radius = 0, paper = 0;
     let puncture = Infinity, drawn = 0, cloth = Infinity;
+    let palmGap = -Infinity, palmSink = Infinity, worstPalm = '';
     let bites = 0, bend = 0, bentAt = 0, firstLift = 0, mouthBend = 0;
     const grips = new Map<string, number>();
     const digits = [...body.right.f, body.right.thumb];
@@ -143,6 +146,26 @@ export async function checkGrips(scene: World) {
           body.cup.localToWorld(point.set(0.108, 0.07, -0.059));
           mouth = Math.max(mouth, point.distanceTo(body.mouth.getWorldPosition(origin)));
         }
+        if (task === 'stir') {
+          // Both hands, through the entire approach and release. A wrist
+          // can clear the edge while the last two fingertips cut through it.
+          const edge = j.root.scale.x < 0.8 ? 0.315 : 0.415;
+          for (const hand of [body.left, body.right]) {
+            const skin = hand.bareSkin ?? hand.skin;
+            skin.skeleton!.bones.forEach(b => b.updateWorldMatrix(true, false));
+            skin.updateWorldMatrix(true, false);
+            let distance = Infinity;
+            for (let v = 0; v < skin.geometry.attributes.position.count; v++) {
+              skin.getVertexPosition(v, point).applyMatrix4(skin.matrixWorld);
+              if (point.z > edge) distance = Math.min(distance, point.y - 0.835);
+            }
+            if (distance < palmSink) {
+              palmSink = distance;
+              worstPalm = (hand === body.left ? 'L' : 'R') + at.toFixed(3);
+            }
+            if (hand === body.left && at > 1 && at < duration - 1) palmGap = Math.max(palmGap, distance);
+          }
+        }
         if (task === 'stir' && at >= 0.86 && at < duration - 0.86) {
           if (!body.spoon.visible) throw new Error(id + ' missing spoon');
           body.right.vis.localToWorld(fistAxisLocal(body.right, 0.009 / j.root.scale.x, point));
@@ -237,6 +260,8 @@ export async function checkGrips(scene: World) {
         + worst + ', snack bend ' + bend.toFixed(1) + '@' + bentAt.toFixed(2)
         + ', lift ' + firstLift.toFixed(1) + ', eating ' + mouthBend.toFixed(1));
     if (!(bend < 46)) failures.push(id + ' biscuit wrist');
+    rows.push(id + ' hands above wood mm ' + metric(palmSink) + ' at ' + worstPalm + ', brace ' + metric(palmGap));
+    if (!(palmSink > -0.002 && palmGap < 0.003 && palmGap >= palmSink)) failures.push(id + ' kitchen hand');
     if (counter > 0) failures.push(id + ' fingers through counter ' + metric(counter) + ' mm ' + counterAt);
     if (jump > 0.055 || !(paper < 0.003) || pencil > 0.003 || mouth > 0.003 || radius >= 0.114 || slide > 0.025 ||
       [...grips.values()].some(d => !(d < 0.003))) failures.push(id);

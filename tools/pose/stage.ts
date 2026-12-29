@@ -357,12 +357,14 @@ async function farm(asked: Omit<KeeperAsked, 'near'> & { near?: 'mug' }): Promis
       const mouth = view === 'lip' && asked.from === 'snack' && 'lip' in study && study.lip instanceof Node
         ? study.lip.getWorldPosition(new Vec3()) : null;
       const brim = asked.task === 'ranger' && asked.from === 'brims';
-      const lever = view === 'right' && asked.from === 'press';
+      const cooking = asked.from === 'stir';
+      const lever = view === 'right' && (asked.from === 'press' || cooking);
       const extent = new Vec3().setScalar(paper ? 0.154 : mouth ? 0.12 : lever ? 0.28 : 0.213);
       const centre = mouth ?? (paper || brim || lever ? grip : null);
       const shot = centre ? new Box3(centre.clone().sub(extent), centre.clone().add(extent)) : frame;
       const a = t * Math.PI / 2;
-      const camera = cameraOn(shot, brim ? [Math.sin(a), -0.34 + 0.23 * Math.sin(a), Math.cos(a)] : VIEWS[view],
+      const angle: [number, number, number] = cooking && lever ? [-1, 1.1, 1.24] : VIEWS[view];
+      const camera = cameraOn(shot, brim ? [Math.sin(a), -0.34 + 0.23 * Math.sin(a), Math.cos(a)] : angle,
         [0, 1, 0], LENS, SHAPE);
       pictures[view].push(jpegOf(await studioPicture({ drawing: false } as Lab, scene, camera, SHAPE)));
     }
