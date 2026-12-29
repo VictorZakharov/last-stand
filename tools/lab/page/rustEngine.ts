@@ -2,6 +2,7 @@
 // the scene and the engine's own work by the browser's clock, the GPU's time by the engine's timestamps, its draw
 // calls, objects and triangles, what it couldn't draw by its kind, and its boot.
 import { detailOnPage, type Fixture, type Lab, type Report } from './lab';
+import { exitPlace } from '../../../src/data/village';
 import { BIOMES, type BiomeId } from '../../../src/data/biomes';
 import { faceCamera, type ViewMode } from '../../../src/core/renderer';
 import { outlinedLook } from '../../../src/ui/overlay/outline';
@@ -43,6 +44,8 @@ export interface RustCommand {
   floor?: number;
   frames: number;
   motion?: boolean;
+  approach?: boolean;
+  fight?: boolean;
   fixed?: boolean;
   /** foes stood before the hero (not in the village) */
   foes: number;
@@ -168,7 +171,11 @@ async function standInRoom(lab: Lab, command: RustCommand, problems: string[]): 
 async function stand(lab: Lab, command: RustCommand, problems: string[]): Promise<string> {
   for (const [path, values] of Object.entries(command.tune)) window.__tune?.(path, values);
   // (with a room, where he stands and how he's turned are the room's)
-  await standAt(lab, command.room ? { ...command, at: undefined } : command);
+  if (command.approach) {
+    const gate = exitPlace('crypt');
+    await standAt(lab, { ...command, at: [gate.x, gate.z] });
+    faceCamera(gate.facing + Math.PI);
+  } else await standAt(lab, command.room ? { ...command, at: undefined } : command);
   if (!command.room) await turnedAs(lab, command);
   lab.wield({ wear: command.wear, rarity: command.rarity });
   levelsBefore = command.levels.length && RUST.bridge ? await gpuOver(lab, LEVEL_FRAMES) : undefined;
@@ -179,6 +186,7 @@ async function stand(lab: Lab, command: RustCommand, problems: string[]): Promis
   if (command.foes > 0 && !command.village) {
     const spots: Vec3[] = crowdPlaces(command.foes, G.player.pos, G.player.facing);
     const foes = await foesAt(lab, spots, spots.map(() => 1));
+    if (command.fight) for (const foe of foes) foe.life = foe.maxLife;
     if (command.dying) {
       for (const foe of foes) foe.takeDamage(1e6, { by: G.player });
       await lab.step(command.dying);
@@ -268,7 +276,7 @@ export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report
     await lab.step(hold ? CAST_LEAD : 10, hold);
     await pipelinesCompiled(lab);
     madeBefore = RUST.pipelines.made;
-    if (command.motion) motion = new MotionCounts(command.frames, !!command.fixed);
+    if (command.motion) motion = new MotionCounts(command);
     for (let frame = 0; frame < command.frames; frame++) {
       const before = bridge.levels.gpuClock().frame;
       const began = clock.realNow();

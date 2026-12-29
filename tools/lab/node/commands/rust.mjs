@@ -35,6 +35,7 @@ export default {
     view: SETUP_OPTIONS.view,
     at: { ...SETUP_OPTIONS.at, help: `${SETUP_OPTIONS.at.help}; with --room, where in the room` },
     floor: { kind: 'number', usage: 'm', help: 'with --room and --at, how high the floor he stands on is (m)' },
+    action: { kind: 'switch', help: 'with --routes, walk toward the Crypt gate and fight live crowds instead' },
     reverse: { kind: 'switch', help: 'with --routes, draw the persistent path first to check for warm-up bias' },
     routes: { kind: 'switch', help: 'pair --motion on both paths in the village, Crypt and 36/100-foe forest' },
     motion: { kind: 'switch', help: 'walk, turn, then zoom. Report WebGPU command reuse and uploads by phase' },
@@ -101,6 +102,7 @@ export default {
   },
   check(options) {
     if (options.frames !== undefined && !(options.frames >= 1)) throw labError('rust --frames: 1 or more');
+    if (options.action && !options.routes) throw labError('rust --action needs --routes');
     if (options.reverse && !options.routes) throw labError('rust --reverse needs --routes');
     if (options.fixed && !options.motion) throw labError('rust --fixed needs --motion');
     if (options.routes && (options.fixed || options.village || options.biome || options.foes || options.zoom
@@ -123,7 +125,7 @@ export default {
       floor: options.floor,
       motion: Boolean(options.motion),
       fixed: Boolean(options.fixed),
-      frames: Math.round(options.frames ?? 60),
+      frames: Math.round(options.frames ?? (options.action ? 90 : 60)),
       foes: Math.round(options.foes ?? 0),
       village: Boolean(options.village),
       heroes: Boolean(options.heroes),
@@ -149,12 +151,15 @@ export default {
     };
     if (options.routes) {
       const reports = [];
-      for (const [name, scene] of [
+      const scenes = options.action ? [
+        ['Crypt approach', { village: true, hour: 12, zoom: 1, approach: true }],
+      ] : [
         ['village', { village: true, hour: 12, zoom: 1 }],
         ['crypt', { biome: 'crypt' }],
-        ['forest 36', { biome: 'forest', foes: 36 }],
-        ['forest 100', { biome: 'forest', foes: 100 }],
-      ]) {
+      ];
+      for (const foes of [36, 100]) scenes.push([(options.action ? 'fight ' : 'forest ') + foes,
+        { biome: 'forest', foes, fight: Boolean(options.action) }]);
+      for (const [name, scene] of scenes) {
         for (const fixed of options.reverse ? [false, true] : [true, false]) {
           const tag = name + (fixed ? ' fixed' : ' persistent');
           console.error('rust: ' + tag);

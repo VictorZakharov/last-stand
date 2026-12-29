@@ -124,15 +124,34 @@ async function stillPictured(lab: Lab): Promise<Checked> {
   lab.drawing = true;
   G.paused = true;
   const still = stillMeshes(G.scene);
+  const { temporalAA } = RUST.tune;
+  // Compare the same sample, including when a hidden mesh returns. TAA otherwise
+  // jitters the projection and blends a different sequence of preceding frames.
+  RUST.tune.temporalAA = 0;
   try {
     if (!still.length) return failed('nothing stands still where the hero stands: no part says it does');
     await lab.step(SETTLE_FRAMES);
+    await drawnWhole(() => drawFrame(lab));
     const first = await pixelsIn(lab, undefined, 'still: the frame held still');
     await lab.step(SETTLE_FRAMES);
     const again = await pixelsIn(lab, undefined, 'still: the frame held still again');
     const moved = apartShare(first, again);
     if (moved > STILL_SHARE) {
       return failed(`the frame held still moved between two pictures of it (${percent(moved)} of its pixels)`);
+    }
+    const engine = RUST.bridge!.handle;
+    let parity = '';
+    if (engine.backend() !== 'webgl2') {
+      engine.set_moving_reuse(false);
+      try {
+        await lab.step(SETTLE_FRAMES);
+        const dense = await pixelsIn(lab, undefined, 'still: dense rows and fixed draw ranges');
+        const difference = apartShare(first, dense);
+        if (difference > STILL_SHARE) return failed(`fixed and persistent draws differ by ${percent(difference)}`);
+        parity = `, fixed and persistent draws ${percent(difference)} apart`;
+      } finally {
+        engine.set_moving_reuse(true);
+      }
     }
     for (const mesh of still) mesh.visible = false;
     await lab.step(SETTLE_FRAMES);
@@ -150,8 +169,9 @@ async function stillPictured(lab: Lab): Promise<Checked> {
       return failed(`still meshes hidden and shown again draw ${percent(returned)} of the frame apart from before`);
     }
     return passed(`${still.length} meshes stand still where he stands; two pictures of the frame held still are `
-      + `${percent(moved)} apart, and hidden the still meshes change ${percent(gone)} of it and come back`);
+      + `${percent(moved)} apart${parity}, and hidden the still meshes change ${percent(gone)} of it and come back`);
   } finally {
+    RUST.tune.temporalAA = temporalAA;
     for (const mesh of still) mesh.visible = true;
     G.paused = paused;
     await lab.step(SETTLE_FRAMES);

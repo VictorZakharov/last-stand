@@ -245,12 +245,6 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   its draw is left out. Held without the box, nothing was left out: the lab's boot makes the room's pipelines ahead,
   so a picture drawn blank as a busy GPU compiles never showed here (`--cold`, `--boot verylow` and `low` too).
   Its canary plays both as they were (`ROOM_SHOT.atOnce`, `ROOM_SHOT.whole` false).
-- `rustMotion.ts` runs `lab rust --motion` in three phases. Repeat with `--fixed` for the original
-  dense rows and fixed command groups. Match frame count, spawn count, clock and viewport. The report
-  checks displacement, actual yaw and zoom and nonempty solid passes. Draw counts are cumulative per phase,
-  uploads are bytes per frame. Visits count owners, including dynamic and pending-paint resources.
-  `lab rust --routes` pairs both paths in the village, Crypt and 36/100-foe forest on one page.
-  Add `--reverse` to swap which path runs first. The foes are held dazed, as in `rust --foes`.
 - `shop.ts`, `shopDay.ts`: `lab shop`'s measure (its rays, its day, its costs and canary) is
   [`commands/shop.md`](../commands/shop.md): read it before changing it.
 - `storageReads.ts`: `perf` counts each frame's `localStorage.getItem` calls and their keys (the storage's prototype wrapped once), says them for each phase, and fails a phase that reads storage in more than 2 of its frames: counted, not timed, as the lab's small saves read in 1 ms what a player's took 150 (#1076's curio spots, some 860 reads a frame of three saves; c66d05a18 fails it in every frame of every village phase). Its canary reads a save in each frame's input. The fight and the village read none (the logo's wind once on a walk).
