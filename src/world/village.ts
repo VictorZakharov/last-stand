@@ -720,7 +720,6 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
   stillBuilt(scene, () => buildNoticeBoard(scene, wall, M));
   // (the places of their own, world/places/: the weapons rack; before the lamps, which keep off what stands)
   const placesFrom = scene.children.length;
-  yield* buildPlacesSteps({ scene, wall, M, obstacles, updaters });
   const hours: PlaceKit['hours'] = [];
   yield* buildPlacesSteps({ scene, wall, M, obstacles, updaters, chimneys, hours });
   markStill(scene, placesFrom);

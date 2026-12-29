@@ -63,7 +63,7 @@ const SEES_STACK = 22;
 interface Crew { donkey: Donkey; cart: Cart; pile: DonkeyHay; crates: [Crate, Crate]; lowest: Crate; odo: OdoOut }
 
 /** All of it that moves, built a piece at a time. */
-function* crewSteps(at: Forge): Generator<void, Crew, undefined> {
+function* crewSteps(at: Forge): Generator<void | Promise<void>, Crew, undefined> {
   const donkey = yield* donkeySteps();
   yield;
   const cart = buildCart(at.mats);

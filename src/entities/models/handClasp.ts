@@ -3,7 +3,7 @@
 // pushed the tips out through the back of the other's hand (from review: "Need to improve the hand shake"). So each
 // joint's bend is its own, found by closing two hands of these sizes on each other until they touched, a finger at a time.
 import { lerp } from '../../util';
-import type { Hand } from './hands';
+import type { HandJoints } from './hands';
 
 /** each finger's three bends from the index (rad), and the thumb: its root's turn about x, y and z, its two bends */
 export interface Clasp { fingers: readonly (readonly [number, number, number])[]; thumb: readonly [number, number, number, number, number] }
@@ -14,7 +14,7 @@ const OPEN: Clasp = { fingers: [[-0.1, 0.06, 0.05], [-0.08, 0.07, 0.05], [-0.07,
 const ROLL = -1.3;
 
 /** `h` closed by `k` (0 held out, 1 clasped) from `OPEN` to `closed`. */
-export function claspHand(h: Hand, closed: Clasp, k: number): void {
+export function claspHand(h: HandJoints, closed: Clasp, k: number): void {
   h.f.forEach((f, i) => {
     for (let n = 0; n < 3; n++) f.j[n].rotation.set(lerp(OPEN.fingers[i][n], closed.fingers[i][n], k), 0, n ? 0 : h.s * (i - 1.5) * 0.03);
   });

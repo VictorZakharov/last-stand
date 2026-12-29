@@ -4,9 +4,10 @@
 // the hand is truly on it. An arm comes up from its side through the air round the body, never through it.
 import { Mat4, type Node, Quat, Vec3 } from '../../engine/api/index.ts';
 import { clamp, damp, smooth } from '../../util';
+import { footShape, type FootShape } from './ik';
 import { FolkGait } from './folkGait';
 import { type Clasp, claspHand } from './handClasp';
-import { fistAxisLocal, type Hand, hold, poseHand } from './hands';
+import { fistAxisLocal, type HandJoints, hold, poseHand } from './hands';
 import { type Joints, reachArm, resetPose } from './rig';
 
 /** how far his wrist stands back from what he grips before it's solved (m, his own frame: aside, up, back) */
@@ -58,7 +59,7 @@ export interface WorkPose {
 
 /** A figure as it's to be moved: its rig, its hands (left, right), its eyes, and how it's built. */
 export interface FolkBuild {
-  j: Joints; hands: readonly [Hand, Hand]; eyes: readonly Node[];
+  j: Joints; feet?: FootShape; hands: readonly [HandJoints, HandJoints]; eyes: readonly Node[];
   /** how far each foot stands from its middle at work (m) */
   stance: number;
   /** its arms hanging: off its sides, ahead, turned in, and bent at each elbow (rad) */
@@ -100,7 +101,7 @@ const ALONG = new Vec3(0, 1, 0), LEVEL = new Quat();
 export function workBody(spec: FolkBuild): WorkBody {
   const { j, hands, rests } = spec, P = j.P, hipY = j.hips.position.y, hipZ = j.hips.position.z;
   j.root.updateMatrixWorld(true);
-  const gait = new FolkGait(j);
+  const gait = new FolkGait(j, spec.feet ?? footShape(j.ankleL, j.root));
 
   const eased = { lean: new Ease(), twist: new Ease(), tip: new Ease(), sink: new Ease(), yaw: new Ease(), pitch: new Ease(), kneel: new Ease() };
   let gaze = 0, clock = 0;

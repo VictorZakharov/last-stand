@@ -17,7 +17,7 @@ import { groomSmith } from './smithFace';
 import { built } from './steps';
 
 /** his head: a face of his own, his hair swept back under a band */
-export const SMITH_HEAD: HeadSpec = { who: 'smith', hair: 'swept' };
+export const SMITH_HEAD: HeadSpec = { who: 'forgeSmith', hair: 'swept' };
 
 /** his build: a head shorter than he is broad, thick through the chest and the arms */
 const BUILD = {
@@ -47,9 +47,9 @@ export function* smithSteps(): Generator<void, Smith, undefined> {
   yield;
   const head: Head = yield* headSteps(j.head, kit, SMITH_HEAD.who, SMITH_HEAD);
   yield;
-  buildNeck(j.neck, kit, 'smith', P.neckL, j.head);
+  buildNeck(j.neck, kit, 'forgeSmith', P.neckL, j.head);
   yield;
-  const skin = handSkin(kit, 'smith');
+  const skin = handSkin(kit, 'forgeSmith');
   const M = smithCloths(kit, skin as LitMaterial);
   const handL = buildHand(j.handL, 1, M.glove, M.glove, 1.27), handR = buildHand(j.handR, -1, skin, skin, 1.14, skin);
   bare(handR, true);

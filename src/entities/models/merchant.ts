@@ -28,7 +28,7 @@ import { headSpot } from './person/headSpot';
 import { digitsOnRound } from './person/roundHand';
 import { Worn } from './person/worn';
 import { built } from './steps';
-import { jointsOf, loosen, poseHand, roundSeat, wrapRound, type Digit, type HandJoints, type Round } from './hands';
+import { buildHand, type Hand, jointsOf, loosen, poseHand, roundSeat, wrapRound, type Digit, type HandJoints, type Round } from './hands';
 import { clamp, damp, lerp, smooth } from '../../util';
 import { OdoLife, handTurn, ledgerFloor, ledgerHighest, type OdoScene, type OdoShop, type Thing } from './odoLife';
 
@@ -190,12 +190,7 @@ export const odoShop = (): OdoShop | null => firstShop;
 
 /** Himself, dressed, with nothing to do yet: his rig, his head, his hands, and how he speaks. His shop works him from
  *  `odoSteps`; out of doors his errand does (world/odoErrand.ts). */
-export interface OdoFigure {
-  j: Joints; head: Head; handL: Hand; handR: Hand; parts: Mesh[]; add: Add; say(pose: SpeechPose): void;
-  gold: Material; iron: Material; quillMat: Material; /** his gloves' leather, where he was built with them */ hide: Material;
-}
-/** `gloves`: his hands built with a pair of thick leather ones too, on or off (`bare`), for his errand. */
-export function* odoFigure(gloves = false): Generator<void, OdoFigure, undefined> {
+export function* odoFigure(gloves = false) {
   const kit = createKit(0xffc27a);
   const tex = (maps: ReturnType<typeof feltMaps>, ns = 1) => {
     const m = pbrMaterialMaps(maps, 1, ns);
@@ -215,7 +210,6 @@ export function* odoFigure(gloves = false): Generator<void, OdoFigure, undefined
   const j: Joints = buildHumanoid({ skin: hatFelt }, { chestW: 0.25, chestD: 0.16, waistW: 0.22 });
   stripRig(j.root);
   for (const [name, o] of Object.entries(j)) if (o instanceof Node && !o.name) o.name = `odo ${name}`;
-  const P = j.P;
 
   // --- his hat, shaped round where his head goes ---
   yield;
@@ -224,7 +218,13 @@ export function* odoFigure(gloves = false): Generator<void, OdoFigure, undefined
   yield;
 
   // --- his hands: their joints alone, his body's own bent as they are ---
-  const handL = jointsOf(j.handL, 1, HAND_SIZE), handR = jointsOf(j.handR, -1, HAND_SIZE);
+  const hide = gloves ? kit.std({ color: 0x5a3a20, roughness: 0.8, side: DoubleSide }) : null;
+  const pair: [Hand, Hand] | null = hide ? [
+    buildHand(j.handL, 1, hide, hide, HAND_SIZE), buildHand(j.handR, -1, hide, hide, HAND_SIZE),
+  ] : null;
+  if (pair) for (const hand of pair) hand.vis.visible = false;
+  const handL = pair?.[0] ?? jointsOf(j.handL, 1, HAND_SIZE);
+  const handR = pair?.[1] ?? jointsOf(j.handR, -1, HAND_SIZE);
   const parts: Mesh[] = [];
   const add = (geo: Geometry, mat: Material, on: Node, name: string, cast = true): Mesh => {
     const m = new Mesh(geo, mat);
@@ -238,7 +238,7 @@ export function* odoFigure(gloves = false): Generator<void, OdoFigure, undefined
     who: 'odo', root: j.root, head: j.head, spot, hat: { pieces: hat, holds: hatHolds(spot.place) },
     body: { joints: j, hands: [handL, handR], sole: FEET.sole },
   });
-  return { j, spot, handL, handR, parts, add, worn, gold, iron, quillMat };
+  return { j, spot, handL, handR, parts, add, worn, gold, iron, quillMat, pair, hide, feet: FEET };
 }
 
 /** `buildOdo` a piece at a time (models/steps.ts), so the boot paints between them, as the scholar's is (#838). */
