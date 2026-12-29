@@ -15,7 +15,7 @@ export function castleOn() {
   }
 }
 
-/** In each document before its scripts: the player told of the castle's beta already (`betaToldEntry`), whose window
+/** In each document before its scripts: the player told of the castle's beta already (`betaToldEntry`), whose card
  *  comes to a new one by itself a little after he's in the village, over whatever is measured there. */
 export function toldOfCastle() {
   try {

@@ -312,7 +312,7 @@ function labClock() {
 /**
  * Every boot a first boot: nothing kept from the last (a saved profile loaded where the first boot rolled one made
  * a frame's difference), no logo wind (the loading screen's watchdog counted as having cut it short on the
- * launches in a row it takes to switch it off), and the player told of the castle's beta already, whose window comes
+ * launches in a row it takes to switch it off), and the player told of the castle's beta already, whose card comes
  * to a new one by itself and would lie over a command's pictures (`lab castleswitch` plays a new one).
  */
 export function freshStorage() {

@@ -19,6 +19,9 @@ export interface UseOf {
   leave?(o: VillageObject): void;
   /** whether what `o` opened is still up */
   shows(o: VillageObject): boolean;
+  /** what it opens is a small card over the village, no window: he goes on walking, the pointer free for its buttons,
+   *  and Escape puts it away before it pauses */
+  card?: boolean;
   /** how tall what stands at `o` is now (m over its floor), where that isn't its `tall`: a display spot with no curio on
    *  it ends at its furniture's top, and what's seen over that is what's behind it (`ofItsChair`, game/village.ts) */
   tallNow?(o: VillageObject): number;

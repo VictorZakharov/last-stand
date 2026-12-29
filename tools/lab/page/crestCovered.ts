@@ -1,29 +1,29 @@
-// The village's name blown away while a card covers the village (`lab crest`). The name is hidden under one, but its
-// sand is drawn on a canvas of its own over the whole page, and showed by itself over the card: a new browser's first
-// visit always had it, the castle's card opening 2.5 s in as the name goes at 2. The blow is held part way with the
-// card open, opened before it began or as it went, and the screen round the name pictured as it is, with the sand's
-// canvas taken away, which must change nothing, and with it made to show, which must change something, or there was
-// no sand to hide.
+// The village's name blown away while a window covers the village (`lab crest`): how to play, which the notice board
+// opens. The name is hidden under one, but its sand is drawn on a canvas of its own over the whole page, and showed by
+// itself over the window: a new browser's first visit always had it while the castle's card was a window, opening
+// 2.5 s in as the name goes at 2. The blow is held part way with the window open, opened before it began or as it
+// went, and the screen round the name pictured as it is, with the sand's canvas taken away, which must change nothing,
+// and with it made to show, which must change something, or there was no sand to hide.
 import { crestNow, updateCrestBlow } from '../../../src/ui/crestBlow';
 import { closeDialogs } from '../../../src/ui/dialogs';
 import { WIND_WATCH } from '../../../src/ui/logoWind';
-import { showBetaNotice } from '../../../src/ui/screens/betaNotice/betaNotice';
+import { showHelp } from '../../../src/ui/menus';
 import { lettersOf, type HeldBlow } from './crestDrawn';
 import { tileOf } from './decorShots';
 import type { Clip, Lab } from './lab';
 import { standQuiet } from './quietStand';
 import { changedShare, decoded } from './rustPixels';
 
-/** When the card is opened: before the name begins to go, or as its sand flies. */
+/** When the window is opened: before the name begins to go, or as its sand flies. */
 export interface Cover {
   name: string;
-  /** the frames of the blow drawn before the card opens (none: before it begins) */
+  /** the frames of the blow drawn before the window opens (none: before it begins) */
   after: number;
 }
-/** The two moments a card is opened at. */
+/** The two moments a window is opened at. */
 export const COVERS: Cover[] = [
-  { name: 'under a card opened before it goes', after: 0 },
-  { name: 'under a card opened as it goes', after: 8 },
+  { name: 'under a window opened before it goes', after: 0 },
+  { name: 'under a window opened as it goes', after: 8 },
 ];
 
 /** the frames of the blow drawn by the moment it's held at: a quarter of a second in, its sand well off the letters
@@ -48,13 +48,13 @@ function roundSand(): Clip {
   return { x, y, width: right - x, height: bottom - y };
 }
 
-/** The card opened over the village, the letters hidden under it. */
-async function openCard(lab: Lab): Promise<void> {
-  showBetaNotice('castle', 'trying');
+/** The window opened over the village, the letters hidden under it. */
+async function openWindow(lab: Lab): Promise<void> {
+  showHelp();
   await lab.step(1);
   await window.__labClock.realFrame();
   if (lettersOf().checkVisibility({ visibilityProperty: true })) {
-    throw new Error('lab: crest: the card opened and the name shows under it still');
+    throw new Error('lab: crest: the window opened and the name shows under it still');
   }
 }
 
@@ -67,8 +67,8 @@ async function stepUntil(lab: Lab, done: () => boolean, what: string): Promise<v
   }
 }
 
-/** The name blown away by the wind under a card, `cover` when it's opened: none of its sand may show. With `canary` the
- *  sand's canvas is made to show, as it did. */
+/** The name blown away by the wind under a window, `cover` when it's opened: none of its sand may show. With `canary`
+ *  the sand's canvas is made to show, as it did. */
 export async function crestCovered(lab: Lab, cover: Cover, canary: boolean): Promise<HeldBlow> {
   const counting = WIND_WATCH.drawn;
   let drawn = 0;
@@ -82,13 +82,13 @@ export async function crestCovered(lab: Lab, cover: Cover, canary: boolean): Pro
     await standQuiet(lab);
     updateCrestBlow(0, false);
     if (cover.after) await stepUntil(lab, () => drawn >= cover.after, 'its sand never flew');
-    await openCard(lab);
-    await stepUntil(lab, () => drawn >= HELD_FRAMES, 'its sand never flew under the card');
+    await openWindow(lab);
+    await stepUntil(lab, () => drawn >= HELD_FRAMES, 'its sand never flew under the window');
     return await coveredNow(lab, cover, sand!, canary);
   } finally {
     WIND_WATCH.drawn = counting;
     closeDialogs();
-    await stepUntil(lab, () => crestNow().state === 'gone', 'it never finished under the card');
+    await stepUntil(lab, () => crestNow().state === 'gone', 'it never finished under the window');
   }
 }
 

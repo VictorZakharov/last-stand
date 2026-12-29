@@ -17,6 +17,9 @@ const PROMPT = '#perf-ask';
 const CARDS = TOP_CARDS.map((id) => `#${id}`).filter((selector) => selector !== PROMPT);
 /** the words given to a card shown by its class alone where it has none until the game says them */
 const WORDS: Record<string, string> = {
+  '#beta-notice .bn-title': 'You\'re trying the castle',
+  '#beta-notice .bn-what': 'Highwarden, the Marshal\'s castle, is a beta feature: it\'s still being built.',
+  '#beta-notice .bn-yes': 'Got it',
   '#ch-arrival span': 'Brother Hollis is on his way…',
   '#duel-ask-text': 'A partner asks for your place on the left.',
   '#cloud-toast .ct-text': 'This browser is not saving your progress. Keep this page open: the game keeps trying.',

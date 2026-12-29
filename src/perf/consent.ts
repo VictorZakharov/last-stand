@@ -4,10 +4,8 @@
 // asking (the pause menu's Slow-game reports turns it back, or off); Not now asks no more this session, and after
 // three the game stops asking. However asked, a game sends at most 10 in any 24 hours, kept across reloads (the
 // traces server holds each address to the same). In co-op each game asks its own player about its own frames.
-import { idOpen } from '../ui/domCache';
-import { drawnAt } from '../ui/kit/press';
 import { uiScales } from '../ui/scale';
-import { cardsFoot, footOf, trackFoot, UNDER_GAP } from '../ui/topMiddle';
+import { cardsFoot, footOf, trackFoot, UNDER_GAP, underMinimap, windowUp } from '../ui/topMiddle';
 import { G } from '../state';
 import { sfx } from '../core/audio';
 import { isReadying } from '../game/warm';
@@ -80,10 +78,6 @@ function wanted(): boolean {
 const calm = (): boolean =>
   !(G.mode === 'run' && G.run?.phase === 'fighting') && !isReadying() && !document.hidden && !windowUp()
   && !document.querySelector('#loading');
-
-/** Whether the pause menu, the save slots or any other window of the game's is up. */
-const windowUp = (): boolean =>
-  G.menuOpen || idOpen('saves') || document.querySelector('.modal:not(.hidden)') !== null;
 
 export function initTraceConsent(): void {
   recorder.wanted = wanted;
@@ -193,6 +187,8 @@ export function promptShows(): boolean {
 
 /** the prompt's top with nothing at the top's middle to stand clear of (px of the UI's scale) */
 const PROMPT_TOP = 12;
+/** its width, as `toastSheet.ts` gives it (px of the UI's scale) */
+const PROMPT_WIDE = 440;
 
 /** The prompt's top (px of the UI's scale, as it's zoomed with it): at the top of the screen, or under the choice
  *  after a wave, the study's tracker or another small card while it shows (each stands at the top middle: the prompt
@@ -205,20 +201,8 @@ export function promptTop(): number {
   // over the bar's buttons there, taking their taps.)
   const under = Math.max(PERF_ASK_PLACE.clearsChoice ? footOf('decision') : 0,
     PERF_ASK_PLACE.clearsWatch ? footOf('spectate') : 0, trackFoot(), cardsFoot('perf-ask'),
-    underMinimap());
+    underMinimap(PROMPT_WIDE * uiScales.ui));
   return under > UNDER_GAP ? Math.round(under) / uiScales.ui : PROMPT_TOP;
-}
-
-/** Below the minimap (css px) where the prompt, centred at the top, would reach it (an upright phone's window is
- *  too narrow for both side by side), else 0. Its width as `toastSheet.ts` gives it. */
-function underMinimap(): number {
-  const minimap = document.getElementById('minimap-wrap');
-  const drawn = minimap ? drawnAt(minimap) : null;
-  if (!drawn || !drawn.w || !drawn.h) return 0;
-  const width = Math.min(440 * uiScales.ui, innerWidth - 24);
-  const left = (innerWidth - width) / 2;
-  const reaches = drawn.x < left + width + UNDER_GAP && drawn.x + drawn.w > left - UNDER_GAP;
-  return reaches ? drawn.y + drawn.h + UNDER_GAP : 0;
 }
 
 function hide(): void { showAs($('#perf-ask'), 'hidden'); }

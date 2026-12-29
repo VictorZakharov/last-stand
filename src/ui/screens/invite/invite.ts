@@ -55,8 +55,8 @@ const TARGET_BAND = 60;
 /** what stands either side of it at its height: its width kept between them */
 const BESIDE_IT = ['#party', '#minimap-wrap', '#btn-view', '#btn-scores', '#btn-pause', '#btn-full', '#touch-village'];
 /** what stands above it in the village, its top put under the lowest shown: the crest (the village's name, a room's
- *  badge under it) and a co-op watcher's Spectate button under the badge (#956) */
-const UNDER_IN_VILLAGE = ['.menu-crest', '#watch-run'];
+ *  badge under it), a co-op watcher's Spectate button under the badge (#956) and a beta feature's card */
+const UNDER_IN_VILLAGE = ['.menu-crest', '#watch-run', '#beta-notice'];
 /** its top with none of those shown (css px) */
 const NO_CREST_TOP = 14;
 /** the least width it keeps on the screen's middle (css px): narrower, it stands in the middle of the gap instead */

@@ -29,6 +29,9 @@ export const crestNow = () => ({
   state, went, waiting: wind !== null, fromBoot, linked: wind !== null && windLinked(wind), lost: false,
 });
 
+/** Whether the crest has gone from over the village. */
+export const crestGone = (): boolean => state === 'gone';
+
 /** Whether the crest fades (reduced motion or the wind off), as the loading screen's exit does: at every quality
  *  level else, drawn by the engine (logoWind.ts). */
 const plainBlow = (): boolean => logoWindOff() || matchMedia('(prefers-reduced-motion: reduce)').matches;

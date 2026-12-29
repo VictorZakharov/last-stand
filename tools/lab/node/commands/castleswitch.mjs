@@ -9,17 +9,18 @@ const FILM_RATE = 30;
 /** `lab castleswitch`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
   summary: 'the castle, a beta, switched on and off as he plays: its arch dark or lit at once, the dark one saying '
-    + 'where to switch it on, him put back in the village from each of its places, and a new player told of it once',
-  help: 'the castle\'s beta switched at its arch, from within it and by its windows, over and over: what shows at '
+    + 'where to switch it on, him put back in the village from each of its places, and a new player told of it once, '
+    + 'on a card he plays on under',
+  help: 'the castle\'s beta switched at its arch, from within it and by its cards, over and over: what shows at '
     + 'once, and that nothing is left behind',
   options: {
     parts: {
-      kind: 'list', usage: 'a,b', choices: ['arch', 'within', 'board', 'told', 'over'],
+      kind: 'list', usage: 'a,b', choices: ['arch', 'within', 'board', 'told', 'under', 'over'],
       help: 'these alone (all by default): at its arch, from within its places, at the keep\'s board, told of it once, '
-        + 'over and over',
+        + 'the game going on under the card that says so, over and over',
     },
     film: { kind: 'switch',
-      help: 'film the dark arch used, the castle switched on in its window and the arch lighting' },
+      help: 'film the dark arch used, the castle switched on on its card and the arch lighting' },
     canary: { kind: 'switch', help: 'the game deaf to each switch: the arch, the castle and the counts must be said' },
     ...COMMON_OPTIONS,
   },

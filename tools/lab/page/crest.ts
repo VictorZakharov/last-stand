@@ -5,10 +5,10 @@
 // 4NA2-KWVF), so both blow at every quality level now, Very low too, where they faded. With reduced motion they fade.
 // Each blow by the wind must be drawn by the engine, frame by frame (`WIND_WATCH.drawn`). The first blow is on the
 // canvas the boot made at its start (`prepareCrest`). The page may paint none of it as it goes, the engine all of it
-// (`crestDrawn.ts`), pictured as it fades and as the wind takes it. None of its sand may show while a card covers the
+// (`crestDrawn.ts`), pictured as it fades and as the wind takes it. None of its sand may show while a window covers the
 // village (`crestCovered.ts`). `--canary` marks the device too slow
 // for the wind before the Very low blow and the Very low exit, which must be caught as a fade and no canvas made,
-// gives the page its letters back and shows the sand under the card, caught too.
+// gives the page its letters back and shows the sand under the window, caught too.
 //
 // The lab's pages have the wind off (reduced motion, and the device marked slow: `freshStorage` in node/browser.mjs),
 // so its boot faded the crest and made no canvas for it: the wind is let back on here, the boot's canvas made and the
