@@ -435,8 +435,10 @@ export function steerClear(x: number, z: number, r: number, ux: number, uz: numb
     ux = bx * c - bz * sn; uz = bx * sn + bz * c;
   }
   // the wall: no pushing on into it. (Past what bounds the floor that way he's in another room of a place of several, the
-  // castle's keep: its hall's wall behind him held him back from every seat that faced it, "he approaches but does not sit".)
-  const rr = Math.hypot(x, z), edge = G.arena.wall.reachAt(x, z) - r;
+  // castle's keep: its hall's wall behind him held him back from every seat that faced it, "he approaches but does not sit".
+  // Short of what's built in a room it's no rim either: the foot of the tavern's stair, behind its long bench, turned him
+  // left and right a hand short of the bench until he gave up.)
+  const rr = Math.hypot(x, z), edge = G.arena.wall.rimAt(x, z) - r;
   if (rr > edge - 2 && rr < edge + r && rr > 1e-3) {
     const nx = x / rr, nz = z / rr, outward = ux * nx + uz * nz;
     if (outward > 0) {

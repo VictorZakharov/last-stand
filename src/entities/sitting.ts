@@ -522,7 +522,7 @@ export class Sitting {
       && (Math.hypot(me.pos.x - fx, me.pos.z - fz) > 1.5
         || (me.pos.x - fx) * front.x + (me.pos.z - fz) * front.z < 0)
       ? walkPath(me.pos.x, me.pos.z, fx + front.x * out, fz + front.z * out, me.radius, seat.floor)
-      : [];
+      : front ? [] : acrossRoom(me, s);
     this.best = Infinity;
     this.noNearer = 0;
     this.heldFor = 0;
@@ -834,6 +834,14 @@ function clearBut(ax: number, az: number, bx: number, bz: number, radius: number
     if (px * px + pz * pz < r * r) return false;
   }
   return true;
+}
+/** The way to a room's seat with something between, by the room's own grid; none where the way is clear or no way is
+ *  found. By the foes' field, its cells half a metre, he went to and fro behind the tavern's long table, in a gap a hand
+ *  wider than he is, and gave its bench up. */
+function acrossRoom(me: Sitter, { seat, fx, fz }: SeatSpot): [number, number][] {
+  if (!G.arena.room || clearBut(me.pos.x, me.pos.z, fx, fz, me.radius, seat.circles)) return [];
+  const corners = walkPath(me.pos.x, me.pos.z, fx, fz, me.radius, seat.floor);
+  return corners.length > 1 ? corners : [];
 }
 /** the navigation's slots of the heroes' fields to their seats, past the players' and the lures' */
 const SIT_SLOT = 32;
