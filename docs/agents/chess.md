@@ -89,6 +89,19 @@ Once the fingers close, lift on the next step. Ease the ends of a hand carry to 
 clears the row without jumping at pickup or dropping onto the board. Keep captures and castling sequential.
 Set out a new game or a rejoin at once. Use `'home'` for an animated reset.
 
+A click on a chair is its board's (`ofItsChair` in `game/village.ts`). An object is otherwise picked by an upright
+column round its middle, and the chairs stand out of the board's: a click on a chair's back walked him to the floor
+behind it at every board, and in the Homestead opened the bookcase, whose column is mostly the air before it. The chair
+is met as it's drawn (`seatMet`), unless something comes first on the line: an object's own body, a piece of
+furniture's circles, or another seat as it's drawn (the card table's chairs are walked past, so they're no solids, and a
+click on one went to the chess chair behind it). A chimney breast hides nothing: it's thinned with its wall. A display
+spot with no curio ends at its furniture's top (`tallNow`), so a chair seen over a bookcase is clicked. A board on a
+floor cut away over him (the keep's) isn't clicked at all. A board's chairs are `chairsAt`, with the two more only
+where four can play. Check with `lab chessdemo --chairs`.
+
+Furniture is met by round solids, as tall as the tallest thing on it. With the set pushed up to the War Table, a chair
+seen over the map is the table's at up to 12% of its points (22% before the chairs were met).
+
 A short click selects. Movement over five pixels or a 140 ms press starts a hold. Keep the selected
 node out of the stationary batch and its original square in the rules until release. Feed the board
 coordinates from the same ray as the landing ring to `guidePiece`. On cancellation, bring the node

@@ -1,0 +1,1 @@
+A click on a chess table's chair opens its board, in every room.

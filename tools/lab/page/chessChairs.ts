@@ -1,26 +1,28 @@
-// `lab chessdemo --chairs`: the hero sent to the chairs of the riders' chess table, in the castle's keep, by the mouse
-// and the keyboard as a player goes: the chair clicked, the Wisp's Play pressed and a game begun with him sat at it;
+// `lab chessdemo --chairs`: every board's chairs clicked from above (`chessClicks.ts`), and where something stands
+// before one (`chessHidden.ts`); then the hero sent to those of the riders' table, in the castle's keep, by the mouse
+// and the keyboard as a player goes: the chair clicked, the Wisp's Play pressed and a game begun with him sat at it,
 // then each chair pointed at and sat on with E, which opens the board. `--reactions` opens the board by a call of the
 // game's, and `castleseats` passes over a chess chair (a click on one is the board's), so nothing had asked for one:
-// built in a worker, both were looked for on the hall's floor, 4.5 m under them, and nobody could sit there. The
+// built in a worker, the keep's were looked for on the hall's floor, 4.5 m under them, and nobody could sit there. The
 // village's tables are built on the page, on the floor, and `--reactions` sits him at each.
-// `canary` puts the chairs' floor back there: the click and both E's must fail.
+// `canary` has the chairs passed over by the pointer, and puts the keep's chairs' floor back there.
 import { G } from '../../../src/state';
-import { villageObject } from '../../../src/game/village';
 import { chessMatch } from '../../../src/net/chessMatch';
 import { chessOpen } from '../../../src/ui/screens/chess/chess';
 import { boardWorker } from '../../../src/world/castle/boardAhead';
 import { chessTable, tablesKept } from '../../../src/world/chessTable';
-import { groundHeight, standAt as standOn } from '../../../src/world/ground';
-import { stands, walkLength } from '../../../src/world/walkPath';
+import type { Venue } from '../../../src/chess/villagers';
 import type { Seat } from '../../../src/world/seats';
-import type { Lab, PagePoint, Pictured, Report } from './lab';
-import { goInto, placeAt } from './roomsEntered';
+import { chessClicks } from './chessClicks';
+import { clicksByCards, clicksFromUnder } from './chessHidden';
+import { boardOf, control, framesUntil, leaveTable, onPage, openRound, SETTLES, standLooking } from './chessStands';
+import type { Lab, Pictured, Report } from './lab';
+import { goInto } from './roomsEntered';
 import { Vec3 } from './sceneApi.ts';
 import { watchSeatWalk } from './seatWalk';
 
 /** What `lab chessdemo --chairs` takes. */
-export interface ChessChairsOptions { canary: boolean }
+export interface ChessChairsOptions { canary: boolean; venue?: Venue }
 
 /** the room the table stands in */
 const KEEP = 'castleKeep';
@@ -28,72 +30,30 @@ const KEEP = 'castleKeep';
 /** how far from the board he's stood to click its chair, past its reach, and to point at one (m) */
 const CLICKED_FROM = [2.4, 2.1, 1.8];
 const POINTED_FROM = [1.5, 1.7, 1.3];
-/** how many ways round the board a stand is looked for, and the longest way from it to the board's own (m) */
-const WAYS = 24;
-const WAY_MOST = 5;
 /** how high over the chair's floor its cushion's middle is pointed at (m) */
 const CUSHION = 0.46;
 /** how far under the board's floor the canary has the chairs looked for: the riders' room over the hall (m) */
 const UNDER = 4.5;
-/** the frames he may take to the board, to his chair and sat, and up from it again */
+/** the frames he may take to the board, and to his chair and sat */
 const COMES_WITHIN = 300;
 const SITS_WITHIN = 900;
-const LEAVES_WITHIN = 1200;
-const SETTLES = 12;
-
-/** The control of the chess panel `selector` names. */
-function control(selector: string): HTMLButtonElement | null {
-  return document.querySelector<HTMLButtonElement>(`#chess:not(.hidden) ${selector}`);
-}
 
 /** The middle of `seat`'s cushion, in the world. */
 function cushionOf(seat: Seat, floor: number): Vec3 {
   return new Vec3(seat.ax, floor + CUSHION, seat.az);
 }
 
-/** Where `point` of the world is on the page (css px). */
-function onPage(point: Vec3): PagePoint {
-  const seen = point.clone().project(G.camera);
-  return { x: ((seen.x + 1) / 2) * innerWidth, y: ((1 - seen.y) / 2) * innerHeight };
-}
-
-/** The hero stood on open floor one of `offs` from the board, with a short way to it, looking at it, from above. */
+/** The hero stood on open floor one of `offs` from the board (or `near`), with a short way to it, looking at it. */
 async function standOff(lab: Lab, offs: readonly number[], near?: Seat): Promise<void> {
-  const board = theBoard();
-  const floor = board.floor ?? 0;
-  const { radius } = G.player;
-  const [x, z] = near ? [near.ax, near.az] : board.at;
-  standOn(floor);
+  const board = boardOf(KEEP);
+  const at: readonly [number, number] = near ? [near.ax, near.az] : board.at;
   for (const off of offs) {
-    for (let way = 0; way < WAYS; way++) {
-      const round = (way / WAYS) * Math.PI * 2;
-      const at: [number, number] = [x + Math.sin(round) * off, z + Math.cos(round) * off];
-      if (Math.abs(groundHeight(...at) - floor) > 0.1 || !stands(...at, radius)) continue;
-      if (walkLength(...at, ...board.stand, radius, floor) > WAY_MOST) continue;
-      placeAt(at, Math.atan2(x - at[0], z - at[1]));
-      await lab.step(SETTLES);
-      return;
-    }
+    const [open] = openRound(board, at, off);
+    if (!open) continue;
+    await standLooking(lab, open, at);
+    return;
   }
   throw new Error(`lab: chessdemo: no open floor ${offs.join(', ')} m off the keep's board`);
-}
-
-function theBoard() {
-  return villageObject(`${KEEP}Chess`)!;
-}
-
-/** The game given up, the panel shut and the hero up from the table. */
-async function leaveTable(lab: Lab): Promise<void> {
-  if (chessMatch()?.phase === 'playing') {
-    control('.ch-b2')?.click();
-    control('.ch-b2')?.click();
-  }
-  await lab.step(2);
-  control('.ch-close')?.click();
-  await lab.step(2);
-  if (chessOpen()) control('.ch-close')?.click();
-  if (G.player.sitting.under) G.player.sitting.stand();
-  await lab.until(() => !chessOpen() && !chessMatch() && !G.player.sitting.under, LEAVES_WITHIN, 'still at the table');
 }
 
 /** `seat` clicked and the Wisp's Play pressed: why he wasn't sat in a game after it, if he wasn't. */
@@ -133,17 +93,39 @@ async function pointedAndSat(lab: Lab, seat: Seat, floor: number): Promise<strin
   return chessOpen() ? null : 'sat on it, the board never opened';
 }
 
-/** The frames till `done`, or null past `limit`. */
-async function framesUntil(lab: Lab, done: () => boolean, limit: number): Promise<number | null> {
-  for (let frame = 1; frame <= limit; frame++) {
-    await lab.step(1);
-    if (done()) return frame;
+/** the boards whose chairs are clicked, the keep's last: he's left there to sit down */
+const VENUES: readonly Venue[] = ['tavern', 'merchant', 'library', 'home', KEEP];
+
+/** `lab chessdemo --chairs`: every board's chairs clicked from above, or `venue`'s, and the keep's sat on. */
+export async function chessChairs(lab: Lab, { canary, venue }: ChessChairsOptions): Promise<Report> {
+  const lines: string[] = [];
+  const problems: string[] = [];
+  const moments: Pictured[] = [];
+  for (const one of venue ? [venue] : VENUES) {
+    const read = await chessClicks(lab, one, canary, moments);
+    lines.push(...read.lines);
+    if (!canary) problems.push(...read.problems);
+    else if (!read.caught.missed) problems.push(`chessdemo: the canary's chairs went unseen at ${one}`);
+    else if (one === 'home' && !read.caught.taken) problems.push('chessdemo: the canary\'s bookcase went unseen');
+    if (one !== 'home' && one !== KEEP) continue;
+    const hidden = one === 'home' ? await clicksByCards(lab, canary, moments) : await clicksFromUnder(lab, canary);
+    lines.push(...hidden.lines);
+    if (!canary) problems.push(...hidden.problems);
+    else if (one === 'home' ? !hidden.caught.taken : !hidden.caught.missed) {
+      problems.push(`chessdemo: the canary went unseen: ${hidden.lines[0]}`);
+    }
   }
-  return null;
+  if (venue && venue !== KEEP) return { text: lines.join('\n'), problems, moments };
+  const keep = await keepChairs(lab, canary);
+  return {
+    text: [...lines, keep.text].join('\n'),
+    problems: [...problems, ...keep.problems],
+    moments: [...moments, ...keep.moments],
+  };
 }
 
-/** `lab chessdemo --chairs`: the chairs of the keep's chess table asked for as a player asks. */
-export async function chessChairs(lab: Lab, { canary }: ChessChairsOptions): Promise<Report> {
+/** The chairs of the keep's chess table sat on as a player asks: one clicked and Play pressed, each by E. */
+async function keepChairs(lab: Lab, canary: boolean): Promise<Report & { moments: Pictured[] }> {
   await goInto(lab, KEEP);
   await lab.useView('top');
   // (the lab holds every hero it meets off his seats)
@@ -158,7 +140,7 @@ export async function chessChairs(lab: Lab, { canary }: ChessChairsOptions): Pro
   }
   const { w, b } = kept.table.seats;
   const chairs = [['white', w], ['black', b]] as const;
-  const floor = theBoard().floor ?? 0;
+  const floor = boardOf(KEEP).floor ?? 0;
   if (canary) for (const [, seat] of chairs) seat.floor = floor - UNDER;
   const read = (what: string, wrong: string | null): void => {
     lines.push(`${what}: ${wrong ?? 'sat'}`);

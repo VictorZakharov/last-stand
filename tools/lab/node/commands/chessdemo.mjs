@@ -1,7 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { labError } from '../errors.mjs';
 import { COMMON_OPTIONS } from '../optionKit.mjs';
 import { asText, picturePairs, problemsIn, textWithMoments } from '../commandKit.mjs';
 
@@ -13,24 +12,19 @@ export default {
     film: { kind: 'switch', help: 'record numbered JPEGs at 20 fps under out/chessdemo' },
     link: { kind: 'switch', help: 'use a signed-in account and a simulated public profile proof' },
     chairs: { kind: 'switch',
-      help: 'at the castle keep\'s table: click a chair and play, then sit on each with E' },
+      help: 'click every board\'s chairs from above; at the castle keep\'s, play and sit on each with E' },
     reactions: { kind: 'switch', help: 'check seated lips and sounds at all five chessboards' },
     venue: { kind: 'choice', choices: ['tavern', 'merchant', 'library', 'home', 'castleKeep'],
       usage: 'tavern|merchant|library|home|castleKeep',
-      help: 'limit --reactions to this board, with --film for a close-up MP4' },
+      help: 'limit --chairs or --reactions to this board, with --film for a close-up MP4 of the latter' },
     canary: { kind: 'switch',
       help: 'forget the rating between visits (--reactions: a clap dropped; --chairs: their floor lost) '
       + 'and require the check to notice' },
   },
-  check(options) {
-    if (options.chairs && options.venue && options.venue !== 'castleKeep') {
-      throw labError('chessdemo --chairs is the castle keep\'s table alone: --reactions takes a --venue');
-    }
-  },
   async each(side, options, session) {
     if (options.chairs) {
-      return side.command('chessChairs', { canary: !!options.canary }, {
-        ms: 120_000, at: 'sitting down at the chess table', setBy: 'chessdemo.mjs',
+      return side.command('chessChairs', { canary: !!options.canary, venue: options.venue }, {
+        ms: options.venue ? 240_000 : 600_000, at: 'sitting down at the chess table', setBy: 'chessdemo.mjs',
       });
     }
     if (options.reactions) {

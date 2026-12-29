@@ -417,7 +417,7 @@ function lookAlong(facing: number): void {
 
 /** The top-down camera turned at once to `yaw` (rad), on `focus`: brought to rest first, so the turn is from where it
  *  is drawn, not from a glide's way there (a commit from before `settleCamera` turns it as it glides). */
-function turnTopDown(yaw: number, focus: Vec3): void {
+export function turnTopDown(yaw: number, focus: Vec3): void {
   renderer.settleCamera?.(focus);
   renderer.turnBy(wrapAngle(yaw - renderer.cameraYaw()));
   renderer.settleCamera?.(focus);

@@ -13,6 +13,7 @@ import {
 } from '../core/seeThrough';
 import { G } from '../state';
 import { RUN } from '../data/balance';
+import type { Obstacle } from '../types';
 import { CAMPFIRE, PORTAL_AT, PORTAL_NEAR, VILLAGE_OBJECTS, type VillageObject } from '../data/village';
 import { inVillageYard } from './yardBounds';
 import { HOUSE_OBJECTS, HOUSES, sameScene, type RoomId } from '../data/houses';
@@ -20,7 +21,7 @@ import { roomAtDoor, roomsNear, roomWhileGoing, roomWhileHeld } from './roomsAhe
 import { parchmentObjects, parchmentShown } from './hollisQuest';
 import { input, isDown, overPanels, spendPress, upperAlong, wasPressed, cylinder } from '../core/input';
 import { cameraStaged, setLens, viewMode, viewShare } from '../core/renderer';
-import { aloftAt, groundHeight, onStorey, storeyApart } from '../world/ground';
+import { aloftAt, groundHeight, onStorey, storeyApart, upperSeen } from '../world/ground';
 import { dialogOpen } from '../ui/dialogs';
 import { anchorLabel, holdPrompt, promptArt, textArt } from '../ui/floaters';
 import { ORDER, type Label } from '../ui/overlay/layer';
@@ -41,10 +42,11 @@ import { dropNameAt } from './groundItems';
 import { leaveSeatsTo, useWhileSatBy } from '../entities/sitting';
 import { clickTaken, keyTaken, objectsAimedBy, objectsNearBy, objectsPointedBy, pointClaimed } from './keyTakers';
 import { invitations, visiting } from './home';
-import { asleep, verbOf } from './villageUses';
+import { asleep, tallNow, verbOf } from './villageUses';
 import { keepWithHim } from './folkPlaces';
 import { aimScore, type Upright } from './useAim';
-import { seatPointed, SIT_REACH, type Seat } from '../world/seats';
+import { seatMet, seatPointed, seatStands, SIT_REACH, type Seat } from '../world/seats';
+import { chairsAt } from '../world/chessTable';
 import { flash, release, type LightSlot } from '../fx/lights';
 import { glowDoors } from './doorGlow';
 import { lampReachBy, lampsOut, lightLamp, placeLamps, type LampPlace } from '../core/lamps';
@@ -82,6 +84,16 @@ const HALL_SEEN = 12;
 const PORTICO_DEEP = 3;
 /** an object's column for the pointer: as wide as its reach's share, and up to its name */
 const PICK_SHARE = 0.55, PICK_MOST = 2.6;
+/** how much of that column is the thing itself, round its middle, and not the air before it (m), a person's shoulders */
+const PICK_BODY = 0.18, PICK_PERSON = 0.25;
+/** how much of a piece of furniture's circle is inside what's drawn of it: one of a row reaches past a long piece's
+ *  sides and ends (`OVERREACH` in world/solids.ts; at this much a row still touch each other), one alone is a round
+ *  piece's own or goes through a square one's corners. And how near a board's middle its own table's are (m) */
+const PICK_ROW = 0.6, PICK_LONE = 0.85, ITS_TABLE = 0.5;
+/** a solid this tall (m) is a chimney or a pillar, passed over: before him it's thinned with the walls and seen through */
+const PICK_THINNED = 3;
+/** the lab's canaries: a board's chairs passed over by the pointer, as they were, and met through what hides them */
+export const CHAIR_PICKS = { off: false, through: false };
 
 /** the street lamps' light (`lightLamps`): its colour, intensity (a point light's, in candela), reach (m) and how far
  *  under the lantern's middle it burns. From play: "lights are lame": pools drawn on the ground lit nothing round them */
@@ -363,13 +375,20 @@ function behindDoor(o: VillageObject, x: number, z: number): boolean {
  *  close views the camera stood in the shop's way out's, which every ray met first at no distance, and Alt's cursor
  *  named the door over Odo's counter. So is a door the eye is behind (`behindDoor`): a step further back the camera was
  *  out of that column, the whole of it ahead, and the door was named all over the shop again (#1273). From above every
- *  door is seen. */
+ *  door is seen. A chess table's chair met as it's drawn is its board's, whatever columns stand in the air before it
+ *  (`ofItsChair`). */
 function objectAlong(r: Ray): VillageObject | null {
   const close = viewMode() !== 'top';
   const deck = upperAlong(r);
   let best: VillageObject | null = null, bestT = Infinity;
+  let board: VillageObject | null = null;
   for (const o of OBJECTS) {
     if (!here(o)) continue;
+    if (o.use === 'chess') {
+      // (on a floor cut away, it was clicked through whoever stood under it, and he walked up to it)
+      if (aloftAt(floorAt(o)) && !upperSeen()) continue;
+      board = o;
+    }
     if (o.use === 'parchment' && !parchmentShown(o.id)) continue;
     const y0 = floorAt(o), rad = Math.min(PICK_MOST, o.reach * PICK_SHARE);
     // Only the glass itself wins over the much broader column of the table below it.
@@ -385,7 +404,52 @@ function objectAlong(r: Ray): VillageObject | null {
     if (t > deck && !aloftAt(y0)) continue;
     if (t < bestT) { best = o; bestT = t; }
   }
-  return best;
+  return (board && best !== board ? ofItsChair(r, board, deck) : null) ?? best;
+}
+
+/** What a ray that meets one of `board`'s chairs as it's drawn is on: the board, or null where it meets no chair, or
+ *  something standing before one. The chairs stand out of the board's column, and others' columns reach over them: a
+ *  click on one's back walked him to the floor behind it in every room with a board, and in the Homestead opened the
+ *  bookcase whose column's air it went through (`lab chessdemo --chairs`). */
+function ofItsChair(r: Ray, board: VillageObject, deck: number): VillageObject | null {
+  if (CHAIR_PICKS.off) return null;
+  const chairs = chairsAt(board.room);
+  const chair = Math.min(...chairs.map((seat) => seatMet(r, seat)));
+  const floor = floorAt(board), upstairs = aloftAt(floor);
+  if (chair === Infinity || (chair > deck && !upstairs)) return null;
+  if (CHAIR_PICKS.through) return board;
+  // (what the eye is in, a camera backed into a bookcase, is seen out of)
+  const before = (x: number, z: number, rad: number, y0: number, tall: number): boolean => {
+    const met = cylinder(r, x, z, rad, y0, y0 + tall);
+    return met > 0 && met < chair;
+  };
+  for (const o of OBJECTS) {
+    // (a door the eye is behind is seen through, its wall thinned)
+    if (o === board || !here(o) || behindDoor(o, r.origin.x, r.origin.z)) continue;
+    // (a card table is one of the solids below, no taller than it's drawn)
+    if (o.use === 'wordwatch') continue;
+    if (o.use === 'parchment' && !parchmentShown(o.id)) continue;
+    const [x, z] = o.at, y0 = floorAt(o), rad = o.use === 'talk' ? PICK_PERSON : PICK_BODY;
+    if (before(x, z, rad, y0, o.tall) && before(x, z, rad, y0, tallNow(o))) return null;
+  }
+  for (const solid of G.arena.obstacles) {
+    if (solid.h > PICK_THINNED || (solid.aloft !== undefined && solid.aloft !== upstairs)) continue;
+    if (Math.hypot(solid.x - board.at[0], solid.z - board.at[1]) < ITS_TABLE) continue;
+    if (chairs.some((seat) => seat.circles.includes(solid))) continue;
+    const { x, z, r: round, h } = solid;
+    if (before(x, z, round * PICK_LONE, floor, h) && before(x, z, round * drawnShare(solid), floor, h)) return null;
+  }
+  // (a chair that's walked past is no obstacle, the card table's: a click on one was the board's behind it. A fire's
+  // flames are drawn in a box of mostly air)
+  const others = G.arena.seats.filter((seat) => !chairs.includes(seat) && !seat.ground && seatStands(seat));
+  return others.some((seat) => seatMet(r, seat) < chair) ? null : board;
+}
+
+/** How much of `solid`'s circle is inside what's drawn of it: one of a row's, or one alone. */
+function drawnShare(solid: Obstacle): number {
+  const inRow = G.arena.obstacles.some((o) => o !== solid && o.r === solid.r && o.h === solid.h
+    && Math.hypot(o.x - solid.x, o.z - solid.z) < 2 * solid.r);
+  return inRow ? PICK_ROW : PICK_LONE;
 }
 
 /** The object under a point of the screen (client px), in the top view or under the cursor Alt holds in the close

@@ -525,6 +525,8 @@ export function arrangeObject(): Omit<VillageObject, 'room'> {
  *  back from the loft's front edge he stands at a loft spot, how far over the spot's top its name hangs, and how near
  *  two spots' places on the floor are for them to stand one over the other (m) */
 const AT_SPOT = { reach: 1.3, before: 0.8, offEdge: 0.35, label: 0.38, stacked: 0.01 };
+/** how much of a spot's object is the room over its furniture for a curio (m) */
+export const SPOT_ROOM = AT_SPOT.label;
 
 /** The spots standing one over another at `spot`'s place on the floor (the open shelf's three boards), the highest
  *  first: one object uses them all, as from above or across the room no one of them can be told from the others. */
