@@ -14,7 +14,7 @@ import { BorneWatch } from './scholarBorne';
 import {
   bookThrough, deepInLimb, limbThrough, pointsAlong, standingFaces, type Through,
 } from './bookThrough';
-import { deepInFingers, fingersOf, FINGERS_MOST } from './handsMeet';
+import { deepInFingers, fingersOf, FINGERS_MOST, palmAxes } from './handsMeet';
 import { builtRoom } from './roomFrame';
 import { WornInBook } from './wornInBook';
 
@@ -279,13 +279,9 @@ export class PileWatch {
   private handLines(hand: number): { forearm: Vec3; knuckles: Vec3; across: Vec3 } {
     const which = hand ? 'R' : 'L';
     const wrist = this.jointAt(`scholar hand${which}`);
-    // (each finger's three joints after the wrist's)
-    const joints = [this.s.hands[hand].thumb,
-      ...this.s.hands[hand].f].flatMap(d => d.j).map((bone) => bone.getWorldPosition(new Vec3()));
     return {
       forearm: wrist.clone().sub(this.jointAt(`scholar elbow${which}`)).normalize(),
-      knuckles: joints[1].clone().lerp(joints[10], 0.5).sub(wrist).normalize(),
-      across: joints[10].clone().sub(joints[1]).normalize(),
+      ...palmAxes(this.s.hands[hand], wrist),
     };
   }
 

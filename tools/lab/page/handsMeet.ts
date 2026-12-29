@@ -1,7 +1,8 @@
 // How deep one hand's fingers are in the other's (#1799): as he changed a book from hand to hand, the fingertips of the
 // one round its spine went into the little finger of the one behind its board, each hand on the book as it should be.
 // Each finger is read as its bones, thick as a finger is; the palms are left out, as no finger of his reaches one.
-import { Node, Vec3 } from './sceneApi.ts';
+import { Vec3 } from './sceneApi.ts';
+import type { HandJoints } from '../../../src/entities/models/hands';
 import type { Scholar } from '../../../src/entities/models/scholar';
 
 /** half a finger's thickness (m) */
@@ -28,13 +29,23 @@ export function wayBetween(a: Stretch, b: Stretch): number {
   return a.from.clone().addScaledVector(along, onA).distanceTo(b.from.clone().addScaledVector(other, onB));
 }
 
+/** World-space palm axes from the two outside knuckles. Thumb joints and finger curls can move independently. */
+export function palmAxes(hand: HandJoints, wrist: Vec3): { knuckles: Vec3; across: Vec3 } {
+  const index = hand.f[0].j[0].getWorldPosition(new Vec3());
+  const little = hand.f[3].j[0].getWorldPosition(new Vec3());
+  return {
+    knuckles: index.clone().lerp(little, 0.5).sub(wrist).normalize(),
+    across: little.sub(index).normalize(),
+  };
+}
+
 /** The stretches of a hand's fingers (0 his left, 1 his right; world), its bones from the wrist left out. */
 export function fingersOf(s: Scholar, hand: number): Stretch[] {
-  const bones: Node[] = [s.hands[hand].thumb, ...s.hands[hand].f].flatMap(d => d.j);
-  const ofHand = (node: Node | null) => !!node && bones.includes(node);
-  const jointed = bones.filter(({ parent }) => ofHand(parent) && ofHand(parent!.parent));
-  const at = (node: Node) => node.getWorldPosition(new Vec3());
-  return jointed.map((bone) => ({ from: at(bone.parent!), to: at(bone) }));
+  const { f, thumb } = s.hands[hand];
+  return [...f, thumb].flatMap(({ j }) => {
+    const points = j.map(bone => bone.getWorldPosition(new Vec3()));
+    return points.slice(1).map((to, i) => ({ from: points[i], to }));
+  });
 }
 
 /** How deep the fingers of one hand are in the other's at the deepest (m; 0 for clear). */
