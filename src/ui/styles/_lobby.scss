@@ -139,7 +139,7 @@ body.gear-between .menu-crest { display: none; }
    the paper doll, so the stash re-sorting stays in view while stats are toggled. Toggling must
    not move anything: the chips stay on one line (long labels truncate) and the check mark is
    drawn in space every option reserves. */
-.stash-head { position: relative; display: flex; align-items: center; gap: 8px; }
+.stash-head { position: relative; display: flex; align-items: center; gap: 2px; }
 .stash-head > span:first-child { white-space: nowrap; }
 #stash-chips { flex: 1; display: flex; gap: 4px; min-width: 0; overflow: hidden; }
 .sf-chip { display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 1px 6px 1px 9px; font: 13px var(--font-body); color: #f3e1b0; cursor: $cursor-hand;
@@ -149,20 +149,27 @@ body.gear-between .menu-crest { display: none; }
 .sf-chip:hover { border-color: var(--highlight); }
 .sf-chip:hover .x { color: var(--danger); }
 .sf-chip.more { flex-shrink: 0; padding: 1px 9px; color: var(--accent); }
-#stash-filter-btn { flex: 0 0 auto; align-self: flex-start; width: 26px; height: 26px; padding: 3px; cursor: $cursor-hand; color: var(--ink-dim);
+#stash-filter-btn { position: relative; flex: 0 0 auto; align-self: flex-start; width: 26px; height: 26px; padding: 3px; cursor: $cursor-hand; color: var(--ink-dim);
   background: none; border: 1px solid transparent; border-radius: 3px; }
 #stash-filter-btn svg { display: block; width: 100%; height: 100%; }
 #stash-filter-btn.on { color: var(--highlight); }
 #stash-filter-btn:hover, #stash-filter-btn[aria-expanded="true"] { color: var(--accent); border-color: rgba($frame, .5); background: rgba($highlight, .06); }
+.sf-count { position: absolute; top: -5px; right: -4px; width: 15px; height: 15px; border-radius: 8px; text-align: center;
+  font: 11px/15px var(--font-body); font-variant-numeric: lining-nums; color: #1c140a; background: var(--highlight); }
+#store-sort svg { display: block; width: 20px; height: 20px; }
+.stash-head.exchanging #store-sort { display: none; }
+body.touch .sf-opt[data-order] { height: max(25px, calc(36px / var(--ui, 1))); }
+body.touch .sf-grp.by-order { align-self: center; padding-top: 0; }
+
 /* each group's name heads its row of options, so the panel fits over the paper doll (it reaches past
    the lobby panel's left edge, over the arena) */
-#stash-filter { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 5; width: 500px; padding: 8px 12px 10px; font: 14px var(--font-body); color: var(--ink);
+#stash-filter { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 5; width: 656px; padding: 8px 12px 10px; font: 14px var(--font-body); color: var(--ink);
   display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 10px; align-items: start;
   background: #161418; border: 1px solid rgba($frame, .6); box-shadow: 0 10px 30px rgba(0,0,0,.85); animation: sf-open .15s ease-out; }
 .sf-top { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; font-family: var(--font-display); font-size: 15px; color: var(--accent); }
 .sf-top .link { font-size: 13px; padding: 0; }
 .sf-grp { padding-top: 5px; font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink-dim); }
-.sf-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.sf-opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 .sf-opt { position: relative; padding: 3px 5px 3px 20px; text-align: left; font: 13px var(--font-body); color: var(--ink-dim); cursor: $cursor-hand; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   background: rgba(255,255,255,.03); border: 1px solid rgba($frame, .3); border-radius: 3px; }
 .sf-opt:hover { color: var(--ink); border-color: rgba($frame, .7); }

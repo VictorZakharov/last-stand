@@ -44,6 +44,7 @@ import { skillArt, skillIconHTML } from './skillArt';
 import { renderLoadoutEditor, openBook } from './loadoutEditor';
 import { itemIconSVG, slotPlaceholderSVG } from './itemIcons';
 import { renderAttributes } from './attributes';
+import { initStoreSort } from './storeSort';
 import { initStoreSplit } from './storeSplit';
 import { initWhatsNew, seeWhatsNew } from './whatsNew';
 import { lobbyStowed, watchLobbyStowed } from './lobbyStowed';
@@ -460,6 +461,7 @@ export function initMenus(h: MenuHooks): void {
     };
   });
   initStashFilter(renderMenu);
+  initStoreSort({ together: atChest, redraw: () => renderMenu(false) });
   initStoreSplit();
   for (const grid of document.querySelectorAll<HTMLElement>('#menu .store')) {
     const into = grid.dataset.store as StoreId;

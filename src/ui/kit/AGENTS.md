@@ -183,7 +183,7 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   canary there). `lab ui --states storesBars` holds the game's wiring alone: each grid has a bar of the look's width
   inside it, hidden off it and shown over it (its canary asks for none, `SCROLL_BARS.asked`).
 - **Two panes share their room by a handle dragged between them** (`splitPanes(handle, first, second, cookie,
-  onShare)`, `split.ts`): the engine runs the split (Bulwark's `ui/split.rs`, its `lab scrollers`): the drag by the
+  onShare, leastNow)`, `split.ts`): the engine runs the split (Bulwark's `ui/split.rs`, its `lab scrollers`): the drag by the
   mouse or a finger, each pane held at exactly its first row as laid out (a least of NaN), the resize cursor over
   the handle (`press.ts`); the module names the three elements, moves the share by the arrow keys while the handle is
   focused, marks the handle `.dragging` and holds the tooltips off through a drag, and keeps the share in the cookie

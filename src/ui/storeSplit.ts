@@ -3,6 +3,7 @@
 // handle of a split (`kit/split.ts`), each grid keeping exactly a row of its items. The page's own layout of a short
 // screen, out of sight, takes the share as its grid rows' (`--inv-fr`, `--stash-fr`).
 import { splitPanes, type Split } from './kit/split';
+import { heldHeights } from './storeZoom';
 
 let split: Split | null = null;
 
@@ -21,5 +22,5 @@ export function initStoreSplit(): void {
   split = splitPanes(grip, inventory, stash, 'last-stand-store-split', (share) => {
     page.style.setProperty('--inv-fr', `${share * 2}fr`);
     page.style.setProperty('--stash-fr', `${(1 - share) * 2}fr`);
-  });
+  }, heldHeights);
 }

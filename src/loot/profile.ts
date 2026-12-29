@@ -20,7 +20,7 @@ import { seedPr1286Skills, takePr1286Roster } from './pr1286Skills'; // PR 1286'
 import { seedPr1492Seeker } from './pr1492Seeker';
 import { resetPr1286Quest } from './pr1286Reset'; // PR 1286's reset: to remove, unbind these lines only
 import { shortIds, slimProfile } from './slim';
-import { arrangeCells, otherStore, placeBanked, putInCell, splitOldStore, swapCells, type Cells, type StoreId } from './stores';
+import { arrangeCells, otherStore, placeBanked, putInCell, sortStores, splitOldStore, swapCells, type Cells, type ItemOrder, type StoreId } from './stores';
 import { seedPr1025Gear } from './pr1025Gear'; // PR 1025's test gear: to remove, unbind these lines only
 import { seedPr1304Trophies } from './pr1304Trophies'; // PR 1304's test trophies: to remove, unbind these lines only
 import { seedPr1352Homestead } from './pr1352Homestead'; // PR 1352's Homestead seed: to remove, unbind these lines only
@@ -477,6 +477,24 @@ export function exchangeItems(p: Profile, itemId: string, ontoId: string): boole
   p[into][ontoAt] = it;
   // (each in the cell the other left)
   arrange(p, new Map([[itemId, ontoId], [ontoId, itemId]]));
+  saveProfile(p);
+  return true;
+}
+
+/** The inventory's items sorted by `order` from its first cell on, or `together` with the stash's as one list
+ *  (`sortStores`). Whether anything moved: sorted already, nothing is saved. */
+export function sortItems(p: Profile, order: ItemOrder, together: boolean): boolean {
+  const before = { inventory: cellsOf(p, 'inventory'), stash: cellsOf(p, 'stash') };
+  const sorted = sortStores(p, before, order, together, tradeLocked);
+  const laid = {
+    inventory: arrangeCells(sorted.inventory, undefined, RUN.stores.inventory),
+    stash: together ? arrangeCells(sorted.stash, undefined, RUN.stores.stash) : before.stash,
+  };
+  const moved = (store: StoreId): boolean => laid[store].some((id, at) => id !== before[store][at]);
+  if (!moved('inventory') && !moved('stash')) return false;
+  p.inventory = sorted.inventory;
+  p.stash = sorted.stash;
+  p.cells = laid;
   saveProfile(p);
   return true;
 }

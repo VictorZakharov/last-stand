@@ -164,14 +164,17 @@
         <div class="panel-title stash-head">
           <span>Inventory <span id="inventory-count"></span></span>
           <span id="stash-chips"></span>
+          <!-- sorts by the order the cog's panel has chosen: ui/storeSort.ts -->
+          <button id="store-sort" type="button" aria-controls="inventory stash"></button>
           <button class="store-scale" id="store-smaller" type="button" aria-label="Smaller inventory and stash slots" title="Smaller slots (Ctrl + wheel down)" aria-controls="inventory stash">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12H20" stroke="#ffdf99" stroke-width="3" stroke-linecap="round"/></svg>
           </button>
           <button class="store-scale" id="store-larger" type="button" aria-label="Larger inventory and stash slots" title="Larger slots (Ctrl + wheel up)" aria-controls="inventory stash">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12H20M12 4V20" stroke="#ffdf99" stroke-width="3" stroke-linecap="round"/></svg>
           </button>
-          <button id="stash-filter-btn" title="Filter by stat" aria-label="Filter the items by stat" aria-expanded="false" aria-controls="stash-filter">
+          <button id="stash-filter-btn" title="Filter by stat, or choose the sort order" aria-label="Filter the items by stat, or choose the sort order" aria-expanded="false" aria-controls="stash-filter">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="#ffdf99" stroke-width="3.6" stroke-dasharray="3.22 3.22"/><circle cx="12" cy="12" r="6" fill="none" stroke="#ffdf99" stroke-width="2.6"/></svg>
+            <span class="sf-count hidden"></span>
           </button>
           <div id="stash-filter" class="hidden"></div>
         </div>

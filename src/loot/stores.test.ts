@@ -2,8 +2,8 @@
 // their value in their id's number, the higher the better, so an order is easy to read off the result.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { arrangeCells, itemsByCell, keepOverInventory, otherStore, placeBanked, putInCell, splitOldStore, swapCells, type Cells,
-  type ItemOrder } from './stores.ts';
+import { arrangeCells, itemsByCell, keepOverInventory, otherStore, placeBanked, putInCell, sortStores, splitOldStore, swapCells, takeWon,
+  type Cells, type ItemOrder, type Stores } from './stores.ts';
 import type { Item } from '../types';
 
 /** the game's sizes: 40 carried, 40 in the chest */
@@ -361,6 +361,97 @@ test('what cells draw: each cell its item, or empty', () => {
   assert.deepEqual(itemsByCell(list, [null, 'v2', 'v1', 'v9']), [null, list[1], list[0], null]);
 });
 
+// --- the sort button ----------------------------------------------------------------------------------------------
+
+/** the grids of two stores laid out with no holes, each item in its list's order */
+const gridsOf = (stores: Stores) => ({
+  inventory: arrangeCells(stores.inventory, undefined, SIZES.inventory),
+  stash: arrangeCells(stores.stash, undefined, SIZES.stash),
+});
+/** `stores` sorted, and sorted once more as the first sort left them */
+function sortTwice(stores: Stores, order: ItemOrder, together: boolean, locked?: ReadonlySet<string>): [Stores, Stores] {
+  const once = sortStores(stores, gridsOf(stores), order, together, locked);
+  return [once, sortStores(once, gridsOf(once), order, together, locked)];
+}
+const idsOf = (stores: Stores): string[] => [...stores.inventory, ...stores.stash].map((it) => it.id).sort();
+
+test('sorting the inventory alone puts its best first and leaves the stash as it was, the very same list', () => {
+  const stores = { inventory: items(3, 9, 1), stash: items(50, 2, 70) };
+  const sorted = sortStores(stores, gridsOf(stores), best, false);
+  assert.deepEqual(values(sorted.inventory), [9, 3, 1]);
+  assert.equal(sorted.stash, stores.stash);
+  assert.deepEqual(values(stores.inventory), [3, 9, 1], 'the lists given are left as they were');
+});
+
+test('sorted items close up from the first cell, the empty cells after them', () => {
+  const inventory = items(3, 9, 1);
+  const grid: Cells = [null, 'v3', null, 'v9', null, 'v1'];
+  const sorted = sortStores({ inventory, stash: [] }, { inventory: grid, stash: [] }, best, false);
+  assert.deepEqual(arrangeCells(sorted.inventory, undefined, 6), ['v9', 'v3', 'v1', null, null, null]);
+});
+
+test('sorted together, the best stand in the inventory and the rest in the stash, each holding as many as it did', () => {
+  const all = store(40);
+  const stores = { inventory: all.slice(0, 10), stash: all.slice(10) };
+  const sorted = sortStores(stores, gridsOf(stores), best, true);
+  assert.deepEqual(values(sorted.inventory), range(40, 31));
+  assert.deepEqual(values(sorted.stash), range(30, 1));
+});
+
+test('sorted together with one store empty, it stays empty', () => {
+  const carried = { inventory: items(1, 5), stash: [] };
+  assert.deepEqual(sortStores(carried, gridsOf(carried), best, true), { inventory: items(5, 1), stash: [] });
+  const kept = { inventory: [], stash: items(1, 5) };
+  assert.deepEqual(sortStores(kept, gridsOf(kept), best, true), { inventory: [], stash: items(5, 1) });
+});
+
+test('no item is lost or doubled at any fill of the two stores, and sorting again changes nothing', () => {
+  for (const carried of [0, 1, 7, 39, 40]) {
+    for (const kept of [0, 1, 20, 40]) {
+      const all = store(carried + kept);
+      const stores = { inventory: all.slice(0, carried), stash: all.slice(carried) };
+      for (const together of [false, true]) {
+        const label = `${carried} carried, ${kept} kept, together ${together}`;
+        const [once, twice] = sortTwice(stores, best, together);
+        assert.deepEqual(idsOf(once), idsOf(stores), label);
+        assert.equal(once.inventory.length, carried, label);
+        assert.deepEqual(twice, once, label);
+      }
+    }
+  }
+});
+
+test('items that rank the same keep the order they stood in on the grid, not the order they were got', () => {
+  const none: ItemOrder = () => 0;
+  const stores = { inventory: items(1, 2, 3), stash: items(4, 5) };
+  const grids = { inventory: ['v3', null, 'v1', 'v2'] as Cells, stash: ['v5', 'v4'] as Cells };
+  const alone = sortStores(stores, grids, none, false);
+  assert.deepEqual(values(alone.inventory), [3, 1, 2]);
+  // (together too: an item carried stays carried over one of the stash's worth the same)
+  const both = sortStores(stores, grids, none, true);
+  assert.deepEqual([values(both.inventory), values(both.stash)], [[3, 1, 2], [5, 4]]);
+});
+
+test('an item in a trade is sorted within its own store and never leaves it, however weak or strong', () => {
+  const stores = { inventory: items(2, 60, 1), stash: items(90, 50, 80) };
+  const [once, twice] = sortTwice(stores, best, true, new Set(['v1', 'v90']));
+  assert.deepEqual(values(once.inventory), [80, 60, 1]);
+  assert.deepEqual(values(once.stash), [90, 50, 2]);
+  assert.deepEqual(twice, once);
+});
+
+test('every item of the inventory in a trade: the two stores are each sorted, nothing crosses', () => {
+  const stores = { inventory: items(1, 2), stash: items(8, 9) };
+  const sorted = sortStores(stores, gridsOf(stores), best, true, new Set(['v1', 'v2']));
+  assert.deepEqual([values(sorted.inventory), values(sorted.stash)], [[2, 1], [9, 8]]);
+});
+
+test('two items of one id, as an old save may hold, are both kept', () => {
+  const stores = { inventory: [item(4), item(7)], stash: [item(4)] };
+  const sorted = sortStores(stores, gridsOf(stores), best, true);
+  assert.deepEqual([values(sorted.inventory), values(sorted.stash)], [[7, 4], [4]]);
+});
+
 test('manual transfers go to the other store in both directions', () => {
   assert.equal(otherStore('inventory'), 'stash');
   assert.equal(otherStore('stash'), 'inventory');
@@ -373,4 +464,15 @@ test('a trade over the inventory moves its newest into the stash, over its size 
   assert.deepEqual(values(stores.stash).slice(0, 2), [900, 901]);
   assert.equal(stores.stash.length, 42);
   assert.equal(keepOverInventory(stores, SIZES.inventory), 0);
+});
+
+test('a prize won over a full, sorted inventory goes to the stash itself, and the best item carried stays', () => {
+  const full = { inventory: store(40), stash: items(500) };
+  const sorted = sortStores(full, gridsOf(full), best, false);
+  assert.equal(takeWon(sorted, items(7000), SIZES.inventory), 1);
+  assert.deepEqual(values(sorted.inventory), range(40, 1));
+  assert.deepEqual(values(sorted.stash), [7000, 500]);
+  const room = { inventory: items(9, 8), stash: [] };
+  assert.equal(takeWon(room, items(1), SIZES.inventory), 0);
+  assert.deepEqual(values(room.inventory), [1, 9, 8]);
 });
