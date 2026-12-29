@@ -26,8 +26,12 @@ import { decodeMappings, sourceOf } from './sourceMaps.mjs';
 import { readPicturedReport } from './picturedReport.mjs';
 
 const VIEWPORT = { width: 1920, height: 1080 };
-/** the size every page of the lab's is given, in a context of its own or the browser's kept one */
-export const CONTEXT_OPTIONS = { viewport: VIEWPORT, deviceScaleFactor: 1 };
+/** the size every page of the lab's is given, in a context of its own or the browser's kept one, by a browser at
+ *  `scale` pixels a CSS px (session.mjs `browserAt`): as many pixels at any (at 3 a boot would draw nine times them) */
+export const contextOptionsAt = (scale) => ({
+  viewport: { width: Math.round(VIEWPORT.width / scale), height: Math.round(VIEWPORT.height / scale) },
+  deviceScaleFactor: scale,
+});
 // A short local budget can diagnose a blocked boot without loading a shared PC for three minutes.
 const BOOT_TIMEOUT_MS = Number(process.env.LAB_BOOT_TIMEOUT_MS) || 180_000;
 /** how often a booting page is asked whether the loading screen is gone, ms */
@@ -593,12 +597,13 @@ export class Side {
    * @param repo the lab's own tree: its packages, and its page modules (copied into an exported tree)
    * @param outDir where the lab writes (this tree's Vite cache)
    * @param browser the lab's browser
+   * @param scale its own pixels a CSS px
    * @param sha an exported commit's sha (null for this tree)
    * @param worker the session's (`LabSession.open`): a Vite cache of its own, for a server side by side with another
    * @param servedBy another side of the same tree whose Vite server serves this one's pages too (a check's sessions:
    *   each with a server of its own, eight transformed the whole game at once, and a boot took 45 s, not 10)
    */
-  constructor({ name, root, repo, outDir, browser, sha = null, worker = 0, servedBy = null }) {
+  constructor({ name, root, repo, outDir, browser, scale = 1, sha = null, worker = 0, servedBy = null }) {
     this.name = name;
     this.worker = worker;
     this.servedBy = servedBy;
@@ -610,6 +615,8 @@ export class Side {
     this.repo = repo;
     this.outDir = outDir;
     this.browser = browser;
+    /** the browser's own pixels a CSS px, its pages booted at it */
+    this.scale = scale;
     this.sha = sha;
     this.isRepo = root === repo;
     this.server = null;
@@ -885,7 +892,7 @@ export class Side {
    */
   async newContext({ kept = false } = {}) {
     const keptContext = kept ? takeKeptContext(this.browser) : null;
-    const context = keptContext ?? await this.browser.newContext(CONTEXT_OPTIONS);
+    const context = keptContext ?? await this.browser.newContext(contextOptionsAt(this.scale));
     for (const script of PAGE_SCRIPTS) await context.addInitScript(script);
     await this.production.attach(context);
     await answerAvatars(context);
@@ -1254,10 +1261,11 @@ export class Side {
     return { errors, warnings: [...new Set(warnings)] };
   }
 
-  /** Closes its page (the server stays up). */
-  /** Serves its pages from `browser` from now on (a new one, the last having closed): nothing of the old kept. */
-  useBrowser(browser) {
+  /** Serves its pages from `browser`, at `scale` pixels a CSS px, from now on (a new one, the last having closed):
+   *  nothing of the old kept. */
+  useBrowser(browser, scale) {
     this.browser = browser;
+    this.scale = scale;
     this.context = null;
     this.partnerContexts = [];
     this.page = null;
@@ -1265,6 +1273,7 @@ export class Side {
     this.bootedAs = null;
   }
 
+  /** Closes its page (the server stays up). */
   async closePage() {
     if (!this.page) return;
     await this.page.close().catch(() => {});

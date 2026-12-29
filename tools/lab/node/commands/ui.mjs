@@ -101,7 +101,7 @@ function leftUnrun(states) {
 export const UI_STATES = uiStatesIn(UI_STATES_DIR);
 /** the states' own screens, by their names (`uiStateScreensIn`) */
 const UI_STATE_SCREENS = uiStateScreensIn(UI_STATES_DIR);
-/** the screen a page is booted on (side.mjs `CONTEXT_OPTIONS`), put back after a state on a screen of its own */
+/** the screen a page is booted on (side.mjs `contextOptionsAt`), put back after a state on a screen of its own */
 const BOOT_SCREEN = { width: 1920, height: 1080, ratio: 1 };
 
 /** `lab ui`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */

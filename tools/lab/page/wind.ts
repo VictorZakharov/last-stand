@@ -11,6 +11,8 @@ import { takenOver } from './crestDrawn';
 import type { Lab, Pictured, Report, Screen } from './lab';
 import { realWait } from './lab';
 import { servedLoading } from './loadingServed';
+import { laidInOwnPixels } from './ownPixels';
+import { standQuiet } from './quietStand';
 import { windowStands } from './windowStands';
 import * as logoWind from '../../../src/ui/logoWind';
 import { updateCrestBlow } from '../../../src/ui/crestBlow';
@@ -31,6 +33,9 @@ const PAD = { x: 0.15, y: 0.3 };
 const MOST_FRAMES = 600;
 /** how long the lobby logo's snapshot is waited for once the window has changed it, at most (ms, the browser's) */
 const SNAPSHOT_WAIT_MS = 3000;
+/** and how long none more may come for it to be the last: the window's own change asks for one, the UI's scale, told
+ *  the page once the size has stood, for another */
+const SNAPSHOT_QUIET_MS = 250;
 /** how long the logo's animations (its uncovering, its glow) are waited for once the exit is done, at most (ms) */
 const SETTLE_WAIT_MS = 3000;
 /** the share of the logo's pixels that may be apart past APART: none but a stray few */
@@ -54,6 +59,8 @@ export async function windHandoff(lab: Lab, options: WindOptions): Promise<Repor
   // (the page told the UI's scale for this window: at 1536x864@1.25 the logo stayed 1.25 times its size through the
   // exit, the size before's, and was laid out again under the pictures taken after)
   await windowStands(lab);
+  await standQuiet(lab);
+  const ownPixels = laidInOwnPixels();
   crestHeldUp();
   const loading = await loadingBack();
   const target = document.querySelector<HTMLElement>('#menu .logo-art');
@@ -76,12 +83,14 @@ export async function windHandoff(lab: Lab, options: WindOptions): Promise<Repor
     if (due.length === 0 || t < due[0].at) continue;
     const before = { logo: lettersOf(target)?.width, ratio: devicePixelRatio, uploads: field.uploads() };
     await lab.showOn(due.shift()!.screen);
+    // (the UI's scale too, as before the exit: the logo rested at the size before's and moved as the exit ended)
+    await windowStands(lab);
     // (the next frame finds the logo changed and asks for its snapshot again, which comes on the browser's clock)
     await lab.step(1);
     frames++;
     if (lettersOf(target)?.width === before.logo && devicePixelRatio === before.ratio) continue;
     waited++;
-    if (await waitFor(() => field.uploads() > before.uploads, SNAPSHOT_WAIT_MS)) taken++;
+    if (await snapshotTaken(field, before.uploads)) taken++;
   }
   field.stop();
   loading.remove();
@@ -90,7 +99,7 @@ export async function windHandoff(lab: Lab, options: WindOptions): Promise<Repor
   // (the page's logo till here: the engine takes it over in the frames after, as it was)
   const engines = { ...await takenOver(lab), logo: await patchAt(pictures.area) };
   const changed = await afterChange(lab, target);
-  return reportOf({ lab, options, first, frames, taken, waited, rested, pictures, engines, changed });
+  return reportOf({ lab, options, first, ownPixels, frames, taken, waited, rested, pictures, engines, changed });
 }
 
 /** The village's crest put back up, its stay counted from now: a player's is counted from the loading screen's exit's
@@ -162,6 +171,16 @@ async function waitFor(done: () => boolean, ms: number): Promise<boolean> {
   while (!done()) {
     if (window.__labClock.realNow() > until) return false;
     await realWait(20);
+  }
+  return true;
+}
+
+/** Whether the logo's snapshot was taken again past `before` of them, the last of them waited for. */
+async function snapshotTaken(field: FieldReader, before: number): Promise<boolean> {
+  if (!await waitFor(() => field.uploads() > before, SNAPSHOT_WAIT_MS)) return false;
+  for (let seen = before; seen !== field.uploads();) {
+    seen = field.uploads();
+    await realWait(SNAPSHOT_QUIET_MS);
   }
   return true;
 }
@@ -329,6 +348,8 @@ interface Found {
   lab: Lab;
   options: WindOptions;
   first: Screen;
+  /** whether the page is laid out in the screen's own pixels there, as a player's is */
+  ownPixels: boolean;
   frames: number;
   taken: number;
   waited: number;
@@ -343,12 +364,16 @@ interface Found {
 const placeOf = (area: Area): string => `${area.width}x${area.height} at ${area.x},${area.y}`;
 
 function reportOf(found: Found): Report {
-  const { options, first, frames, taken, waited, rested, pictures, engines, changed } = found;
+  const { options, first, ownPixels, frames, taken, waited, rested, pictures, engines, changed } = found;
   const lines: string[] = [];
   const problems: string[] = [];
   const resized = options.resize.map(screenName).join(' then ');
   lines.push(`wind: the loading screen's exit into the lobby logo on ${screenName(first)}`
     + (resized ? `, the window put on ${resized} as the particles flew` : ''));
+  if (!ownPixels) {
+    const where = 'its pictures land where no player\'s do';
+    problems.push(`the page is laid out in CSS px, not the screen's own pixels: ${where}`);
+  }
   const snapshots = waited ? `, the logo's snapshot taken again ${taken} of the ${waited} times it changed` : '';
   lines.push(`  the exit: ${frames} frames${snapshots}`);
   if (taken < waited) {

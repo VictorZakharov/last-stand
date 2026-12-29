@@ -215,6 +215,12 @@ export async function prepareBlow(logo: HTMLElement, target: HTMLElement | null,
     removeEventListener('scroll', markDirty, true);
   };
   const cancel = (): void => { stopWatch(); if (gather) hide(false); field.dispose(); };
+  /** the sand shown, or for the crest's own blow while its letters are: its canvas lies over the whole page, and a card
+   *  opened over the village hid the letters and not their sand */
+  const showSand = (): void => {
+    const seen = !own || logo.checkVisibility({ visibilityProperty: true }) ? 'visible' : 'hidden';
+    if (field.canvas.style.visibility !== seen) field.canvas.style.visibility = seen;
+  };
   const place = (): void => {
     const w = innerWidth, ht = innerHeight, scale = canvasScale(most);
     if (!dirty && w === lastW && ht === lastH && scale === lastDpr) return;
@@ -239,9 +245,10 @@ export async function prepareBlow(logo: HTMLElement, target: HTMLElement | null,
       const tGlow = gather ? target!.querySelector<SVGSVGElement>('svg.logo-glow') : null;
       dirty = true;
       field.follow(place);
-      field.canvas.style.visibility = 'visible';
+      showSand();
       if (own) field.canvas.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 550, fill: 'forwards' });
       field.run((t) => {
+        if (own) showSand();
         if (!swapped) {
           swapped = true;
           // the letters are cut away right to left, following the front (a straight line trailing

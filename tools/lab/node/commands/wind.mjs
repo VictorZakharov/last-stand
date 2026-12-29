@@ -1,5 +1,6 @@
 // `npm run lab -- wind`: its command line (help, options) and its work on a side (node/commands/AGENTS.md).
 import { picturePairs, asText, problemsIn, textWithPictureFiles } from '../commandKit.mjs';
+import { labError } from '../errors.mjs';
 import { COMMON_OPTIONS } from '../optionKit.mjs';
 
 /** `lab wind`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
@@ -18,6 +19,10 @@ export default {
       kind: 'switch',
       help: 'record a full real-time boot until the village\'s name has gone, not the handoff (out/wind/loading.mp4)',
     },
+    card: {
+      kind: 'switch',
+      help: 'with `--film`: the castle\'s card left to open over the village as its name goes, as a new browser has it',
+    },
     resize: {
       kind: 'screenList',
       usage: 'WxH[@ratio],...',
@@ -30,10 +35,16 @@ export default {
     },
     ...COMMON_OPTIONS,
   },
+  // (a ratio emulated drew the page's copy of the letters half a pixel off, three rows wrong, that no player's screen
+  // does)
+  ownScale: true,
+  check(options) {
+    if (options.card && !options.film) throw labError('wind: --card is the film\'s: run it with --film');
+  },
   async each(side, options) {
     if (options.film) {
       const { filmLoading } = await import('../loadingFilm.mjs');
-      return filmLoading(side, options.first);
+      return filmLoading(side, { first: options.first, card: options.card });
     }
     const command = { resize: options.resize ?? [], canary: Boolean(options.canary) };
     return side.command('wind', command);

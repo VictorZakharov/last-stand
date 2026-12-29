@@ -12,17 +12,20 @@ import { lowerProcesses, noCapture } from './browser.mjs';
 const RATE = 30;
 /** how long the village is filmed once the loading screen has left (ms): its name stays 2 s, then the wind takes it */
 const VILLAGE_MS = 3200;
+/** and with the castle's card left to open: it comes 2.5 s after he's free to walk */
+const CARD_MS = 5500;
 
 /** The castle's beta card marked as read, in the page: a new browser's opens over the village before its name goes. */
 const castleTold = () => localStorage.setItem('last-stand.beta.castle.told.v1', '1');
 
-/** Record a guarded visit to this side at the requested screen size, through the reveal. */
-export async function filmLoading(side, first) {
+/** Record a guarded visit to this side at the requested screen size, through the reveal: a first visit's (`first`), or
+ *  with the castle's `card` left to open over the village as its name goes. */
+export async function filmLoading(side, { first, card }) {
   const viewport = await side.page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
   const context = await side.browser.newContext({ viewport });
   try {
     await context.addInitScript(noCapture);
-    await context.addInitScript(castleTold);
+    if (!card) await context.addInitScript(castleTold);
     await side.production.attach(context);
     await answerAvatars(context);
     const cookies = [{ name: 'last-stand-quality', value: 'high', url: side.url }];
@@ -41,7 +44,7 @@ export async function filmLoading(side, first) {
     await page.waitForSelector('body.loaded, #loading.failed', { state: 'attached', timeout: 75000 });
     const error = await page.locator('#loading.failed .ld-sub').allTextContents();
     if (error.length) throw Error([...error, ...errors.slice(-6)].join('\n'));
-    await wait(VILLAGE_MS);
+    await wait(card ? CARD_MS : VILLAGE_MS);
     const shots = await film.stop();
     const origin = await page.evaluate(() => performance.timeOrigin);
     const frames = shots.filter(shot => shot.wall >= origin);

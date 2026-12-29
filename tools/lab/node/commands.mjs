@@ -19,6 +19,8 @@ const runsOnAPage = ([, command]) => typeof command.each === 'function';
  * - `problemsOf(result)` the problems it found, which fail the command;
  * - `countsOf(result)`, when there is one, what it counted by name, which a check adds up over a hero's jobs;
  * - `pictures(before, after)` pairs the pictures an A/B compares, for a command that takes them;
+ * - `ownScale` (true), for a command that reads where the page's own pictures land on the screen's pixels: its browser
+ *   is at the screen's scale of its own, not emulating it (session.mjs `browserAt`);
  * - `countsCompiles`, for a command that counts the shaders compiled after loading: a check runs it on a kept page
  *   only while the page has compiled nothing since it loaded (side.mjs `ready`);
  * - `keepsPage` (true, `'own'`, or either by the options), for a command a check may run on a page jobs before it

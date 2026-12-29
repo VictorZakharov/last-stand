@@ -7,18 +7,21 @@ export default {
   summary: 'the village\'s crest blown away by the wind, drawn by the engine (frames counted): its first blow on the '
     + 'canvas the boot made at its start, blows at High and at Very low, one with reduced motion faded; the loading '
     + 'screen\'s exit\'s canvas made at High and at Very low; the page '
-    + 'paints none of the crest as it goes (pictured as it fades and as the wind takes it)',
+    + 'paints none of the crest as it goes (pictured as it fades and as the wind takes it), and none of its sand '
+    + 'shows while a card covers the village',
   help: 'the village\'s crest blown away as the lobby shows it (src/ui/crestBlow.ts), drawn by the engine on a canvas '
     + 'of its own (Bulwark\'s wind.rs): its first blow must be on the canvas the boot made at its start, the blows at '
     + 'High and at Very low by the wind, each drawn by the engine in some frames, and one with reduced motion faded; '
     + 'and the loading screen\'s exit made its canvas at High and at Very low (it blows at every level). As it '
     + 'goes the engine alone draws it: held half way as it fades and as the wind takes it, the '
-    + 'page must paint none of it and the engine\'s must show: tools/lab/out/crest',
+    + 'page must paint none of it and the engine\'s must show. And with a card open over the village, opened before '
+    + 'it goes or as it goes, its sand must change none of the pixels round it: tools/lab/out/crest',
   options: {
     canary: {
       kind: 'switch',
       help: 'the device marked too slow for the wind for the Very low blow and the Very low exit: the blow fades and '
-        + 'no canvas is made, both caught, and the page given the letters back as they go, caught too',
+        + 'no canvas is made, both caught, the page given the letters back as they go and the sand shown under the '
+        + 'card, caught too',
     },
     ...COMMON_OPTIONS,
   },
