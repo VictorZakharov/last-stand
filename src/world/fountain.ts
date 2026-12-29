@@ -16,6 +16,7 @@ import {
 import * as shapes from '../engine/api/shapes/index.ts';
 import { canvasOf, ctx2d } from '../core/textures';
 import { jetTexture, streakTexture } from './fallingStreaks';
+import { TAP } from './fountainTap';
 import { seeThrough } from '../core/seeThrough';
 import { mulberry, TAU } from '../util';
 import type { Obstacle } from '../types';
@@ -47,6 +48,15 @@ const NIGHT_LEAST = 0.06;
 /** Bulwark lights the water with the actual sky at this hour. Keep the water's cover and tint
  *  as the light fades. Only the pale stone below it needs extra shade. */
 const NIGHT_FLOOR = 0.35;
+/** Spill radii shared by the falling sheets, foam and travelling rings. */
+const LANDINGS = {
+  lower: BOWL.r + 0.38, upper: TOP.r + 0.2, jet: SPOUT.lands,
+  jetX: Math.sin(FIRST_CORNER), jetZ: Math.cos(FIRST_CORNER),
+  bowl: (BOWL.water + FOUNTAIN.water) / 2, top: (BOWL.water + TOP.water) / 2,
+};
+
+const skyLight = { value: 1 };
+export const skyOnWater = () => skyLight;
 
 /** the water's roughness for the lights round it alone (its mirror of the sky keeps its own): a lamp is a point to
  *  three, and on the near mirror its glint was a spot past white the bloom spread into an orb on the water ("fountain
@@ -138,7 +148,7 @@ export function* fountainSteps(scene: Node, coping: LitMaterial, obstacles: Obst
   const streams: Mesh[] = [];
   for (let k = 0; k < 4; k++) {
     if (fine) yield;
-    const stream = fine ? breakingArc(k * Math.PI / 2 + SPOUT.between, jetMat, k) : arc(FIRST_CORNER + k * Math.PI / 2, jetMat);
+    const stream = fine ? breakingArc(k * Math.PI / 2 + SPOUT.between, jetMat, k) : arc(k * Math.PI / 2, jetMat);
     g.add(stream);
     streams.push(stream);
   }
@@ -187,6 +197,7 @@ export function* fountainSteps(scene: Node, coping: LitMaterial, obstacles: Obst
     const lit = NIGHT_LEAST + (1 - NIGHT_LEAST) * day;
     floorMat.color.copy(stoneTint).multiplyScalar(NIGHT_FLOOR + (1 - NIGHT_FLOOR) * day);
     sunlit.value = lit;
+    skyLight.value = lit;
     for (const m of [curtain, jetMat, foamMat]) m.emissiveIntensity = lit;
   };
 }
@@ -371,7 +382,7 @@ function waterMaterial(colour: number): LitMaterial {
   const m = new LitMaterial({
     color: colour, roughness: 0.1, metalness: 0.1, transparent: true, depthWrite: false,
   });
-  rustLook(m, waterLook({ value: 1 }, { rough: WATER_LIT_ROUGH, shine: WATER_LIT_SHINE }));
+  rustLook(m, waterLook(skyLight, { rough: WATER_LIT_ROUGH, shine: WATER_LIT_SHINE }, LANDINGS));
   // (each glint held under the bloom's threshold: the engine holds a material's light to it)
   m.userData.litMost = GLINT_MOST;
   return seeThrough(m, 'prop');

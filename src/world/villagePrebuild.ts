@@ -89,7 +89,7 @@ export function preloadVillageAssets(yards: VillagePrebuildAsk['yards']): void {
     finishProps(null);
     worker.terminate();
   };
-  const ask: VillagePrebuildAsk = { banners: bootBannerSpecs() };
+  const ask: VillagePrebuildAsk = { banners: bootBannerSpecs(), yards };
   worker.postMessage(ask);
 
   groundInFlight = rawGround.then(async (msg) => {

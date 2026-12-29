@@ -83,6 +83,8 @@ const BACK_STOP: Partial<Record<RoomId, number>> = {
   tavern: 1.0,
   library: 1.45,
   merchant: 0.85,
+  // The cottage lanes end at the hearth, including clearance for the hero.
+  apiary: 1.52, dyehouse: 1.52, gardener: 1.52, orchard: 1.52, pottery: 1.52,
 };
 /** the houses of the village, timber rooms of the kit's, each come into by a door of its own: the stone chamber under
  *  the ruins and the Deep behind it are `lab trials`', Highwarden's ward

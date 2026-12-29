@@ -15,7 +15,8 @@ import { insidePalisade } from '../../../src/world/villagePlan';
 import { groundHeight, reliefNow } from '../../../src/world/ground';
 import { stands, walkLength } from '../../../src/world/walkPath';
 import { FOOTBRIDGE, bridgeAt, landHeight, riverLine } from '../../../src/world/villageLand';
-import { ARRIVED, clearOfObjects, clickGround, dragGround, standAt, toTopView } from './villageClickWalk';
+import { ARRIVED, clickGround, dragGround, standAt, toTopView } from './villageClickWalk';
+import { clearOfObjects } from './villageClickSpots';
 
 type Ground = [number, number];
 

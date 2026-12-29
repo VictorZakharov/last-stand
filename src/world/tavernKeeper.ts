@@ -68,6 +68,7 @@ import { addressing } from '../audio/speech';
 import { offDuty } from '../chess/villagers';
 import { KeeperTold, type KeeperFrame } from './keeperTold';
 import { storeyApart } from './ground';
+import { hostAsleep } from '../game/hostHours';
 import { stepVelocity } from '../entities/movement';
 import type { Player } from '../entities/player';
 import { clamp, damp, lerp, smooth } from '../util';

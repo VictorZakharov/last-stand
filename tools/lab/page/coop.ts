@@ -181,6 +181,7 @@ export {
 export { coopChoirCast, coopChoirSamples, coopChoirSetup, coopChoirSpawn } from './coopChoir';
 export { coopEmoteDropCopies, coopEmotePlay, coopEmoteStop, coopEmotesSeen } from './coopEmotes';
 export { coopLodgersSeen, coopLodgersUse, coopLodgersWatch } from './coopLodgers';
+export { coopLadderSeen, coopLadderUnheard, coopStandByLadder, coopTakeLadder, coopUseLadder } from './coopLadder';
 export { coopPointAtSeat, coopSeatsSeen, coopSitOn, coopStandBySeat, coopStandUp } from './coopSeats';
 import { wallTouchInput } from './coopWallTouch';
 import { loadInput, watchLoadFrame } from './coopLoad';

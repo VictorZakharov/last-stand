@@ -23,15 +23,6 @@ export interface HouseMats {
 
 /** What a house of a look of its own takes of the village's: the kit's materials, a lamp's glass and iron, a door's iron. */
 export interface OutsideMats { house: HouseMats; doorIron: Material; lantern: Material; lanternIron: Material }
-/** A house of a look of its own as built: what bodies and the camera meet, what's flown into, where it smokes, and where its name hangs if not over the door (m up, and out from the wall). */
-export interface Outside {
-  walls: Mesh[]; roof: Mesh[]; smoke?: Vec3; sign?: { y: number; out: number };
-  /** its doorsteps' stones' colours: its own walls' */
-  steps: readonly number[];
-}
-
-/** What a house of a look of its own takes of the village's: the kit's materials, a lamp's glass and iron, a door's iron. */
-export interface OutsideMats { house: HouseMats; doorIron: Material; lantern: Material; lanternIron: Material }
 /** A house of a look of its own as built: what bodies and the camera meet, what's flown into, where it smokes (none: the
  *  cottages' own chimney is built on it), and where its name hangs if not over the door (m up, and out from the wall). */
 export interface Outside {
@@ -64,7 +55,7 @@ export function houseMats(glass: LitMaterial): HouseMats {
     pane: seeThrough(pane, 'built'),
   };
   // (what most of a house is made of, merged a square of the village at a time, each drawn where it's in view)
-  for (const material of [mats.tiles, mats.gable, mats.render, mats.dressed, mats.oak]) material.userData.mergeCell = MERGE_CELL;
+  for (const material of [mats.tiles, mats.gable, mats.render, mats.fieldstone, mats.dressed, mats.oak, mats.metal]) material.userData.mergeCell = MERGE_CELL;
   return mats;
 }
 

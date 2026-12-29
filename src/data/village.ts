@@ -346,7 +346,7 @@ const PLACES = import.meta.glob<() => VillageObject | VillageObject[]>('./places
 export const VILLAGE_OBJECTS: readonly VillageObject[] = [
   portalObject('crypt', 'Portal to the Crypt', 'Enter the Crypt'),
   portalObject('forest', 'Portal to the Thornwood', 'Enter the Thornwood'),
-  ...Object.values(PLACES).map((place) => place()),
+  ...Object.values(PLACES).flatMap((place) => place()),
 ];
 
 /** The hours of the village's day: its light from the hour of the player's clock (a co-op guest's, the host's).

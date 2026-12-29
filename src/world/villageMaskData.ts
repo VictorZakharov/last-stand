@@ -14,7 +14,13 @@ import type { BiomeId } from '../data/biomes';
 import { PARCHMENTS } from '../data/quests/hollis';
 import { alongPath, BACK_PATHS, RUINS_BARE, stairHole } from '../data/sunkenTrials';
 import { SIGNPOSTS } from '../data/signposts';
-import { inVillage, TAVERN_COTTAGE, TAVERN_WORN } from '../data/tavernYard';
+import { onRange, RANGE } from '../data/practiceRange';
+import { WORN } from '../data/villageAnimals';
+import { GARDEN } from '../data/garden';
+import { SIGHT, VISTAS, VISTA_TREES, inSight, inVista } from '../data/vistas';
+import { TOWERS } from '../data/watchtowers';
+import { FARM_WAYS, LITTLE_WOOD, WOOD_CLEARING, WOOD_WAYS } from '../data/littleWood';
+import { RIVER, inRiver, riverBend, riverComes, riverGoes, riverLine, windingLine } from './villageLand';
 import { TAU } from '../util';
 import {
   builtAt, COTTAGE, footpathOf, fromGap, groveTrees, insidePalisade, inWay, palisadeCurve, palisadePolygon, PODIUM,
@@ -170,12 +176,20 @@ export function buildVillageMeadowMask(trees: readonly TreeSpot[], yards: readon
   mask.clearRect(X - HALL.half - 0.6, HALL.wall - HALL.half + HALL.inHalf - 0.6, X + HALL.half + 0.6, TERRACE.back);
   mask.clearRect(X - TERRACE.stairHalf - 0.3, TERRACE.front, X + TERRACE.stairHalf + 0.3, TERRACE.stairFoot + 0.4);
   wearYard(mask);
-  for (const [x, z, radius] of TAVERN_WORN) {
-    const [wx, wz] = inVillage(COTTAGES[TAVERN_COTTAGE], x, z);
-    mask.clearCircle(wx, wz, radius + 0.75, 0.6);
-    mask.clearCircle(wx, wz, radius + 0.35, 0.4);
-    mask.clearCircle(wx, wz, radius, 0.08);
+  // (where the animals go about: soft at the edge)
+  for (const { x, z, r, left } of WORN) {
+    mask.clearCircle(x, z, r, (1 + left) / 2);
+    mask.clearCircle(x, z, r * 0.78, left);
   }
+  // (the archers' lane, trodden short up to the butt; bare where they stand to shoot and where they pull their arrows)
+  const lane = [-0.6, RANGE.long * 0.35, RANGE.long * 0.7, RANGE.long + 1.4].map((on, k) => onRange((k % 2 - 0.5) * 0.14, on));
+  mask.clearPath(lane, 3.1, 0.62);
+  mask.clearPath(lane, 2.2, 0.4);
+  for (const [side, on, r] of [[0, 0.7, 0.95], [0.25, 1.5, 0.6], [0, RANGE.long + 0.75, 0.9], [1, RANGE.long + 0.6, 0.7]]) mask.clearCircle(...onRange(side, on), r, 0.08);
+  mask.clearPath([onRange(-1.7, -1.3), onRange(1.7, -1.3)], 1.1, 0.12);
+  // (the kitchen garden's beds and paths, inside its fence)
+  mask.clearRect(GARDEN.x - GARDEN.halfX, GARDEN.z - GARDEN.halfZ, GARDEN.x + GARDEN.halfX, GARDEN.z + GARDEN.halfZ);
+  for (const [x, z, r, left] of yards) mask.clearCircle(x, z, r, left);
   for (const c of COTTAGES) {
     const w = (COTTAGE.w / 2 + 0.5) * c.size, d = (COTTAGE.d / 2 + 0.5) * c.size;
     mask.clearRect(c.x - w, c.z - d, c.x + w, c.z + d, 0, c.facing);

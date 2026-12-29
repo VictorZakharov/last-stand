@@ -170,6 +170,9 @@
 // well aside, a window's view had one side turned about and what it showed was left out (world/doorCones.ts), and at
 // this stand a column hides it. The other five are the arch's again, 5 to 9 draws, in previews and with its beta on.
 // (Since #1905 the arch stands there for every player: with the castle off it's dark, its swirl and motes not drawn.)
+// The 132 outdoor stands read again on 2026-12-24 with the houses' new outsides, the kitchen garden, the props, the
+// Homestead's yard and the animals drawn (docs/agents/village-life.md): 132 up, 0 down. The hall's too,
+// which looks out on them by its door; the rooms' are main's.
 
 // Those 140 read once more that day with the village grown and laid out roomier, the library's court and the well
 // (docs/agents/village-life.md, The roomier village): 60 up, 80 down.

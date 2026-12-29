@@ -47,6 +47,7 @@ export interface BannerSpec {
 
 export interface VillagePrebuildAsk {
   banners: readonly BannerSpec[];
+  yards: readonly [number, number, number, number][];
 }
 
 export interface VillageGroundPayload {

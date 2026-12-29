@@ -40,6 +40,9 @@ export interface Standing {
    *  is kept between that and half of it in from what's drawn, by more of them, each smaller. By default none of it is,
    *  and they reach past it by a quarter of a strip's half-width (`OVERREACH`: 9 cm for the widest) */
   trim?: number;
+  /** each circle drawn in round what's drawn within it, one with nothing there left out: a thing of parts standing
+   *  apart (a washing line's poles, a hay cart and its shafts), whose outline takes in open ground */
+  asDrawn?: boolean;
   /** how high (m, in its frame) the floor it stands on is, where it isn't the frame's own: a sunken stair's landing */
   floor?: number;
 }
@@ -477,6 +480,7 @@ export function standing(piece: Node, frame: Node, obstacles: Obstacle[], how: S
   // (a piece on a floor of its own is as high as it stands over it, as the walk's grid reads an obstacle's height)
   const circles = circlesOfHull(hullFromFlat(_ptsX, _ptsZ, count), how.h ?? top - (how.floor ?? 0), how.pad, how.one,
     how.trim);
+  const kept = how.asDrawn ? drawnIn(circles, facesOf(piece, frame, how.floor)) : circles;
   piece.userData.solid = true;
   obstacles.push(...kept);
   return kept;
