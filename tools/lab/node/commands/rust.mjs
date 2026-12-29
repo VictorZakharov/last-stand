@@ -35,6 +35,11 @@ export default {
     view: SETUP_OPTIONS.view,
     at: { ...SETUP_OPTIONS.at, help: `${SETUP_OPTIONS.at.help}; with --room, where in the room` },
     floor: { kind: 'number', usage: 'm', help: 'with --room and --at, how high the floor he stands on is (m)' },
+    action: { kind: 'switch', help: 'with --routes, walk toward the Crypt gate and fight live crowds instead' },
+    reverse: { kind: 'switch', help: 'with --routes, draw the persistent path first to check for warm-up bias' },
+    routes: { kind: 'switch', help: 'pair --motion on both paths in the village, Crypt and 36/100-foe forest' },
+    motion: { kind: 'switch', help: 'walk, turn, then zoom. Report WebGPU command reuse and uploads by phase' },
+    fixed: { kind: 'switch', help: 'with --motion, compare the original fixed draw chunks and dense object rows' },
     frames: { kind: 'number', usage: 'n', help: 'the frames timed a side (60 by default)' },
     foes: { kind: 'number', usage: 'n', help: 'foes stood before the hero (none by default; not in the village)' },
     hour: { kind: 'number', usage: 'h', help: 'with --village, the hour it\'s lit for' },
@@ -97,6 +102,17 @@ export default {
   },
   check(options) {
     if (options.frames !== undefined && !(options.frames >= 1)) throw labError('rust --frames: 1 or more');
+    if (options.action && !options.routes) throw labError('rust --action needs --routes');
+    if (options.reverse && !options.routes) throw labError('rust --reverse needs --routes');
+    if (options.fixed && !options.motion) throw labError('rust --fixed needs --motion');
+    if (options.routes && (options.fixed || options.village || options.biome || options.foes || options.zoom
+      || options.at || options.boss || options.dying || options.turned || options.capture || options.level)) {
+      throw labError('rust --routes supplies its own scenes and both renderer paths');
+    }
+    if ((options.motion || options.routes) && ((options.frames ?? 60) < 30 || options.room || options.heroes
+      || options.capture || options.cast || (options.view && options.view !== 'top'))) {
+      throw labError('rust --motion needs a top view in the village or arena, at least 30 frames and no cast or tape');
+    }
     if (options.capture !== undefined && !(options.capture >= 16)) throw labError('rust --capture: 16 or more');
     if (options.heroes && !options.village) throw labError('rust --heroes: with --village alone');
     if (options.canary && options.capture === undefined) throw labError('rust --canary: with --capture alone');
@@ -107,7 +123,9 @@ export default {
       view: options.view ?? (options.skylight ? 'first' : 'top'),
       at: options.at,
       floor: options.floor,
-      frames: Math.round(options.frames ?? 60),
+      motion: Boolean(options.motion),
+      fixed: Boolean(options.fixed),
+      frames: Math.round(options.frames ?? (options.action ? 90 : 60)),
       foes: Math.round(options.foes ?? 0),
       village: Boolean(options.village),
       heroes: Boolean(options.heroes),
@@ -131,6 +149,29 @@ export default {
       rarity: options.rarity,
       tune: options.tune === undefined ? {} : tunesFrom(options.tune),
     };
+    if (options.routes) {
+      const reports = [];
+      const scenes = options.action ? [
+        ['Crypt approach', { village: true, hour: 12, zoom: 1, approach: true }],
+      ] : [
+        ['village', { village: true, hour: 12, zoom: 1 }],
+        ['crypt', { biome: 'crypt' }],
+      ];
+      for (const foes of [36, 100]) scenes.push([(options.action ? 'fight ' : 'forest ') + foes,
+        { biome: 'forest', foes, fight: Boolean(options.action) }]);
+      for (const [name, scene] of scenes) {
+        for (const fixed of options.reverse ? [false, true] : [true, false]) {
+          const tag = name + (fixed ? ' fixed' : ' persistent');
+          console.error('rust: ' + tag);
+          const r = await side.command('rustHere', { ...command, ...scene, motion: true, fixed });
+          reports.push({ ...r, text: tag + '\n' + r.text,
+            problems: r.problems.map(p => tag + ' ' + p),
+            moments: r.moments.map(m => ({ ...m, label: tag + ' ' + m.label })) });
+        }
+      }
+      return { text: reports.map(r => r.text).join('\n'), problems: reports.flatMap(r => r.problems),
+        moments: reports.flatMap(r => r.moments) };
+    }
     const report = await side.command('rustHere', command);
     if (!command.capture) return report;
     const stand = command.village ? 'village' : command.biome;

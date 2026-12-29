@@ -58,6 +58,15 @@ in its alphabetical place, never at the end.
   blank one's number, its first free one, so the check takes every free number under it first (`numbersUnderTaken`):
   left to chance, the unfixed code passed. A card with a look of its own was read as the ground behind it till its
   shader had compiled aside: `drawnReady` waits for a frame that leaves no draw out.
+- `rustMotion.ts` runs `lab rust --motion` in three phases. Repeat with `--fixed` for the original
+  dense rows and fixed command groups. Match frame count, spawn count, clock and viewport. The report
+  checks displacement, actual yaw and zoom and nonempty solid passes. Draw counts are cumulative per phase,
+  uploads are bytes per frame. Visits count owners, including dynamic and pending-paint resources.
+  `lab rust --routes` pairs both paths in the village, Crypt and 36/100-foe forest on one page.
+  Add `--reverse` to swap which path runs first. By default the foes are held dazed, as in `rust --foes`.
+  `--routes --action` measures distance gained toward the Crypt portal and two live fights (90 frames by
+  default). Foes start at full life and wake as timing starts. A fight needs moving enemies, a fired attack and
+  damage in either direction. Read incoming hits from `playerHurt` as the lab tops up Health each step.
 - `rustPixels.ts`: `heldStill` holds what moves over a paused game, the eye's adaptation and the UI's own fades:
   without it `stillSameFrame` read 29% of a held frame moving (run alone with `--only`), with it 0.00%.
 - `rustPlain.ts`: `levelSwitchLeavesNothingOut` starts from a frame drawn whole and names the draws a switch leaves
@@ -82,6 +91,9 @@ in its alphabetical place, never at the end.
   black: caught over the village's bright square with `--only`, "stayed sharp" (47%) in a whole run, where the
   flames' check had left him in the hall over its dark floor. Two guesses were wrong (the label past the smaller
   canvas's edge; its pipeline still compiling) till a probe pictured the whole screen: picture it first.
+- `rustStill.ts`: pause temporal AA for the pixel comparison and restore it afterwards. A paused simulation still
+  gets a different projection sample and a different history each frame. Compare fixed WebGPU draws with the
+  persistent path in the same held scene, then hide and restore the still meshes as the canary.
 - `rustStripCanary.ts`: the strip canary (`lab houserule --canary`, `lab rustcheck`) lets his sight out through
   the hall's side walls, as through the windows the strips were first seen out of, then reads the door view twice:
   as played (the guard, `SEEN_IN` and the engine's `crosses`: 0 pixels opened past the room) and planted

@@ -1,5 +1,6 @@
 // One geometry drawn many times, each instance by a matrix of its own (and a tint): the engine's instance set, sent
 // again as the instances' attributes' versions move.
+import { noteChanged } from '../changes.ts';
 import { Color, Mat4, Sphere, Vec3 } from '../math/index.ts';
 import { InstancedAttribute, type Geometry } from '../geometry/index.ts';
 import type { Material } from '../material/index.ts';
@@ -15,12 +16,32 @@ export class InstancedMesh<G extends Geometry = Geometry, M extends Material | M
   extends Mesh<G, M> {
   /** what every instanced mesh says it is */
   readonly isInstancedMesh = true;
-  /** each instance's matrix, 16 numbers apiece */
-  instanceMatrix: InstancedAttribute;
-  /** each instance's tint, three numbers apiece, once one is set */
-  instanceColor: InstancedAttribute | null = null;
-  /** how many are drawn (no more than were made) */
-  count: number;
+  private matrices: InstancedAttribute;
+  private colors: InstancedAttribute | null = null;
+  private drawn: number;
+
+  /** Replacing a buffer can restart its version at zero. */
+  get instanceMatrix(): InstancedAttribute { return this.matrices; }
+  set instanceMatrix(value: InstancedAttribute) {
+    if (this.matrices === value) return;
+    this.matrices = value;
+    noteChanged(this);
+  }
+
+  get instanceColor(): InstancedAttribute | null { return this.colors; }
+  set instanceColor(value: InstancedAttribute | null) {
+    if (this.colors === value) return;
+    this.colors = value;
+    noteChanged(this);
+  }
+
+  get count(): number { return this.drawn; }
+  set count(value: number) {
+    if (this.drawn === value) return;
+    this.drawn = value;
+    noteChanged(this);
+  }
+
   /** what all its instances reach, made on asking */
   boundingSphere: Sphere | null = null;
 
@@ -28,10 +49,10 @@ export class InstancedMesh<G extends Geometry = Geometry, M extends Material | M
   constructor(geometry: G, material: M, count: number) {
     super(geometry, material);
     this.type = 'InstancedMesh';
-    this.count = count;
+    this.drawn = count;
     const matrices = new Float32Array(count * 16);
     for (let i = 0; i < count; i++) scratchMatrix.identity().toArray(matrices, i * 16);
-    this.instanceMatrix = new InstancedAttribute(matrices, 16);
+    this.matrices = new InstancedAttribute(matrices, 16);
   }
 
   /** Instance `index`'s matrix set to `matrix` (its attribute's `needsUpdate` says when to send them). */

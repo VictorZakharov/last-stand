@@ -41,6 +41,7 @@ export const engine_bones: (a: number, b: number) => number;
 export const engine_breakdown: (a: number, b: number) => void;
 export const engine_breakdown_by_shader: (a: number, b: number) => void;
 export const engine_breakdown_names: (a: number, b: number) => void;
+export const engine_command_counts: (a: number, b: number) => void;
 export const engine_create: (a: any, b: number) => any;
 export const engine_create_offscreen: (a: any, b: number) => any;
 export const engine_crowd_add: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number) => void;
@@ -189,6 +190,7 @@ export const engine_set_material_params: (a: number, b: number, c: number, d: nu
 export const engine_set_mesh_indices: (a: number, b: number, c: number, d: number) => number;
 export const engine_set_mesh_vertices: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => number;
 export const engine_set_mover_faces: (a: number, b: number, c: number) => void;
+export const engine_set_moving_reuse: (a: number, b: number) => void;
 export const engine_set_node_drawn_flags: (a: number, b: number, c: number) => void;
 export const engine_set_node_parent: (a: number, b: number, c: number) => void;
 export const engine_set_over_drawn: (a: number, b: number) => void;
@@ -468,8 +470,8 @@ export const swarmsimulation_step: (a: number, b: number, c: number, d: number, 
 export const windfield_count: (a: number) => number;
 export const windfield_draw: (a: number, b: number, c: number, d: number) => void;
 export const windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-export const __wasm_bindgen_func_elem_7174: (a: number, b: number, c: number, d: any) => void;
-export const __wasm_bindgen_func_elem_7202: (a: number, b: number, c: any, d: any) => void;
+export const __wasm_bindgen_func_elem_7179: (a: number, b: number, c: number, d: any) => void;
+export const __wasm_bindgen_func_elem_7207: (a: number, b: number, c: any, d: any) => void;
 export const __wbindgen_export: (a: number, b: number) => number;
 export const __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
 export const __wbindgen_export3: (a: number, b: number, c: number) => void;

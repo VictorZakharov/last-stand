@@ -137,6 +137,10 @@ export class Engine {
      */
     breakdown_names(): string;
     /**
+     * Solid draws, reused draws, discarded draws, object bytes, bone bytes.
+     */
+    command_counts(): Uint32Array;
+    /**
      * The engine drawing to `canvas`, at the canvas's own size; with `hdr`, the canvas made in extended range where
      * the browser can make one (`hdr()` says whether it did).
      */
@@ -784,6 +788,10 @@ export class Engine {
      * and the face's view).
      */
     set_mover_faces(faces: Float32Array | number[]): void;
+    /**
+     * Compare persistent opaque ranges with the fixed-offset cache in the lab.
+     */
+    set_moving_reuse(enabled: boolean): void;
     /**
      * A record drawn on a node given other flags.
      */
@@ -1730,6 +1738,7 @@ export interface InitOutput {
     readonly engine_breakdown: (a: number, b: number) => void;
     readonly engine_breakdown_by_shader: (a: number, b: number) => void;
     readonly engine_breakdown_names: (a: number, b: number) => void;
+    readonly engine_command_counts: (a: number, b: number) => void;
     readonly engine_create: (a: any, b: number) => any;
     readonly engine_create_offscreen: (a: any, b: number) => any;
     readonly engine_crowd_add: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number) => void;
@@ -1878,6 +1887,7 @@ export interface InitOutput {
     readonly engine_set_mesh_indices: (a: number, b: number, c: number, d: number) => number;
     readonly engine_set_mesh_vertices: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => number;
     readonly engine_set_mover_faces: (a: number, b: number, c: number) => void;
+    readonly engine_set_moving_reuse: (a: number, b: number) => void;
     readonly engine_set_node_drawn_flags: (a: number, b: number, c: number) => void;
     readonly engine_set_node_parent: (a: number, b: number, c: number) => void;
     readonly engine_set_over_drawn: (a: number, b: number) => void;
@@ -2157,8 +2167,8 @@ export interface InitOutput {
     readonly windfield_count: (a: number) => number;
     readonly windfield_draw: (a: number, b: number, c: number, d: number) => void;
     readonly windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly __wasm_bindgen_func_elem_7174: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_7202: (a: number, b: number, c: any, d: any) => void;
+    readonly __wasm_bindgen_func_elem_7179: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_7207: (a: number, b: number, c: any, d: any) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number, b: number, c: number) => void;

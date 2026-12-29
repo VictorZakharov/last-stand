@@ -6,7 +6,7 @@
 // again. What has to be made each frame (a look run before its draw, or listing its own rows) is written into the
 // frame's records each frame, as the walk wrote every mesh.
 import {
-  AttachedBindMode, Camera, Geometry, takeChanged, takeGlows, InstancedGeometry, InstancedMesh, Mat4, Mesh, NONE, Node, Skeleton, SkinnedMesh,
+  AttachedBindMode, Camera, Geometry, noteChanged, takeChanged, takeGlows, InstancedGeometry, InstancedMesh, Mat4, Mesh, NONE, Node, Skeleton, SkinnedMesh,
 } from './api/index.ts';
 import { RECORD, type Core } from './core';
 import { bodiesKeptColour } from './greyGrade';
@@ -14,7 +14,7 @@ import { lookOf } from './custom';
 import { BARE, TUNE, houseSmoothNow, type Grade } from './globals';
 import { quarteredNow } from './quarter';
 import type { Geometries } from './geometry';
-import { geometryStamp, watchGeometries, watchMaterials } from './watchRules';
+import { geometryStamp, watchGeometries, watchInstances, watchMaterials } from './watchRules';
 import type { AnyMaterial, Materials } from './materials';
 import { SEE_FLAGS, type SeeKinds } from './seeKinds';
 import { OWN, OWN_FLOATS, OwnNumbers, kitOf, writeKit } from './ownNumbers';
@@ -115,7 +115,11 @@ export class Draws {
   /** whether each parent asked of this frame is seen (`seenNow`), cleared after its writes */
   private shownParents = new Map<Node, boolean>();
   private materialUse = new Map<AnyMaterial, Use>();
-  /** which of the materials and geometries in use the frame looks at (`useWatch.ts`) */
+  /** Resources visited by the last frame, paired with their populations for lab rust. */
+  readonly visits = { materials: 0, geometries: 0, instances: 0 };
+  populations(): number[] { return [this.materialWatch.size, this.geometryWatch.size, this.instanceWatch.size]; }
+
+  private instanceWatch = watchInstances();
   private materialWatch = watchMaterials();
   private geometryWatch = watchGeometries();
   private geometryUse = new Map<Geometry, Use>();
@@ -194,7 +198,7 @@ export class Draws {
       }
     }
     const instanced = mesh as InstancedMesh;
-    if (instanced.isInstancedMesh) this.instanced.delete(instanced);
+    if (instanced.isInstancedMesh) this.dropInstances(instanced);
     const skinned = mesh as SkinnedMesh;
     if (skinned.isSkinnedMesh && skinned.skeleton) this.leaveSkin(skinned, skinned.skeleton);
   }
@@ -256,6 +260,7 @@ export class Draws {
     for (const use of this.geometryUse.values()) use.stamp = NaN;
     this.materialWatch.lookAtAll();
     this.geometryWatch.lookAtAll();
+    this.instanceWatch.lookAtAll();
   }
 
   /** The frame's views, before anything of it is written. */
@@ -315,7 +320,9 @@ export class Draws {
     }
     this.seeKinds.noteFlagChanges();
     const changed = takeChanged();
-    for (const material of this.materialWatch.toVisit(changed)) {
+    const materials = this.materialWatch.toVisit(changed, !TUNE.still);
+    this.visits.materials = materials.size;
+    for (const material of materials) {
       const use = this.materialUse.get(material);
       if (!use) continue;
       // (one asked every frame and drawn nowhere now, another place's: asked once it's drawn again. The crypt's fight
@@ -331,7 +338,9 @@ export class Draws {
       use.apart = false;
       for (const mesh of use.meshes) this.pending.add(mesh);
     }
-    for (const geometry of this.geometryWatch.toVisit(changed)) {
+    const geometries = this.geometryWatch.toVisit(changed, !TUNE.still);
+    this.visits.geometries = geometries.size;
+    for (const geometry of geometries) {
       const use = this.geometryUse.get(geometry);
       if (!use) continue;
       const stamp = geometryStamp(geometry);
@@ -339,7 +348,10 @@ export class Draws {
       use.stamp = stamp;
       for (const mesh of use.meshes) this.pending.add(mesh);
     }
-    for (const [mesh, state] of this.instanced) {
+    const instances = this.instanceWatch.toVisit(changed, !TUNE.still);
+    this.visits.instances = instances.size;
+    for (const mesh of instances) {
+      const state = this.instanced.get(mesh)!;
       const now = this.geometries.setId(mesh);
       const shown = mesh.count > 0;
       if (now === state.set && shown === state.shown) continue;
@@ -445,6 +457,11 @@ export class Draws {
     this.write(entry);
   }
 
+  private dropInstances(mesh: InstancedMesh): void {
+    this.instanceWatch.drop(mesh);
+    this.instanced.delete(mesh);
+  }
+
   /** `entry`'s records written again where what they're written under changed. */
   private write(entry: Entry): void {
     const mesh = entry.mesh;
@@ -456,7 +473,7 @@ export class Draws {
       if (entry.drawn.length || entry.under.length || entry.ownOn !== NONE) this.dropRecords(entry);
       if (entry.geometry) this.unlist(entry);
       this.eachFrame.delete(entry);
-      if ((mesh as InstancedMesh).isInstancedMesh) this.instanced.delete(mesh as InstancedMesh);
+      if ((mesh as InstancedMesh).isInstancedMesh) this.dropInstances(mesh as InstancedMesh);
       return;
     }
     // (a body drawn as one whose root isn't in the shown world yet: defer before listing/stamping/recording —
@@ -472,6 +489,7 @@ export class Draws {
     this.list(entry);
     const instanced = mesh as InstancedMesh;
     if (instanced.isInstancedMesh && !this.instanced.has(instanced)) {
+      this.instanceWatch.add(instanced);
       this.instanced.set(instanced, { set: this.geometries.setId(instanced), shown: instanced.count > 0 });
     }
     if (this.madeEachFrame(entry)) {
@@ -631,7 +649,10 @@ export class Draws {
     for (const material of materials) {
       const stamp = this.materialStamp(material);
       const use = this.materialUse.get(material);
-      if (use && use.stamp !== stamp) use.apart = true;
+      if (use && use.stamp !== stamp && !use.apart) {
+        use.apart = true;
+        noteChanged(material);
+      }
       under.push(stamp);
     }
     const look = Array.isArray(mesh.material) ? undefined : lookOf(mesh.material);

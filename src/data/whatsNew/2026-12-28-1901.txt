@@ -1,0 +1,1 @@
+WebGPU reuses more of the scene as you walk, turn and zoom.

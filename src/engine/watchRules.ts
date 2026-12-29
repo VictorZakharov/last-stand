@@ -1,10 +1,10 @@
 // What the frame's watches of the materials and geometries in use know of each (`useWatch.ts`, #973): a material's
 // parts include its textures and its shared see-through kind. Only a look following the game's uniforms
 // or a map awaiting paint needs polling. A geometry's parts are its attributes and index.
-import { Attribute, Geometry, type Texture } from './api/index.ts';
+import { Attribute, Geometry, type InstancedMesh, type Texture } from './api/index.ts';
 import { lookOf } from './custom';
 import type { AnyMaterial } from './materials';
-import { UseWatch } from './useWatch';
+import { UseWatch } from './pkg/runtime/useWatch';
 import { itemGlowUniforms, type KitLooks } from '../core/materials';
 
 /**
@@ -102,3 +102,8 @@ export const watchMaterials = (): UseWatch<AnyMaterial, object> =>
 /** A watch of the geometries in use. */
 export const watchGeometries = (): UseWatch<Geometry, Attribute> =>
   new UseWatch({ polled: () => false, partsOf: attributesOf });
+
+/** The active count and replacement buffers are the mesh's. Shared buffers notify all owners. */
+export const watchInstances = (): UseWatch<InstancedMesh, Attribute> =>
+  new UseWatch({ polled: () => false, partsOf: m => m.instanceColor
+    ? [m.instanceMatrix, m.instanceColor] : [m.instanceMatrix] });
