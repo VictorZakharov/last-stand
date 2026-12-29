@@ -7,7 +7,8 @@
 import { tunable } from '../../core/tuning';
 import { G } from '../../state';
 import type { Geometry } from '../../engine/api/index.ts';
-import { FAR, ribbonIndex } from './farDetail';
+import { FAR } from './farDetail';
+import { ribbonLevel } from '../../engine/pkg/runtime/meshLoad';
 import { detailSettled, rungIndex, shadowRungIndex, shadowsWhole } from './shadowDetail';
 
 /** `on`: the ladder (off: whole within `FAR`, the far rung past it); `px`: the most of the screen's pixels a rung's
@@ -33,8 +34,8 @@ export const RUNG_ERRORS = [0, 0.004, 0.01, 0.025, 0.06] as const;
 /** the coarsest rung */
 export const TOP_RUNG = RUNG_ERRORS.length - 1;
 
-/** how many steps of a hair card's ribbon each rung draws as one (`ribbonIndex`) */
-const RIBBON_STEPS = [1, 3, 6, 12, 24] as const;
+/** how many steps of a hair card's ribbon each rung draws as one (`ribbonLevel`) */
+export const RIBBON_STEPS = [3, 6, 12, 24] as const;
 
 /** The screen's pixels a metre covers at `distance` from the camera (the canvas's pixels, top to bottom). */
 export function pixelsPerMetre(distance: number): number {
@@ -87,7 +88,7 @@ export function rungAt(rung: number, distance: number, of: RungOf): number {
 /** `geometry`'s index at rung `rung` (1 and up), or null for its own (none fewer, or not made yet); `cards`: a
  *  geometry of cards cut by their picture (the hair), whose ribbons are drawn in longer steps instead. */
 export function pieceRung(geometry: Geometry, rung: number, cards: boolean): Uint32Array | null {
-  if (cards) return ribbonIndex(geometry, RIBBON_STEPS[rung]);
+  if (cards) return geometry.index ? ribbonLevel(geometry.index, RIBBON_STEPS, RIBBON_STEPS[rung - 1]) : null;
   return rungIndex(geometry, (rung - 1) as 0 | 1 | 2 | 3);
 }
 

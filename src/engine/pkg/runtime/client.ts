@@ -3,6 +3,7 @@
 import type { Engine, Front } from '../bulwark';
 import type { Frame, Result, Reply, Work } from './wire';
 import { writes, pictureMark, type Enqueue, type Message } from './operations.ts';
+import { claimUpload } from './meshLoad.ts';
 import { resources } from './resources.ts';
 import { resident } from './resident.ts';
 import { delivery } from './delivery.ts';
@@ -133,7 +134,11 @@ export async function threaded(canvas: HTMLCanvasElement, front: Front, memory: 
     return Array.isArray(value) ? value.slice() : value;
   }
   const enqueue: Enqueue = (op, args, expected) => {
-    changes.push({ op, args: args.map(copy), expected });
+    // Only completed, single-use uploads own their input outright. All ordinary calls snapshot the page's views.
+    if (op === 'add_packed_mesh' && args[0] instanceof Uint8Array && claimUpload(args[0])) {
+      transfer.push(args[0].buffer as ArrayBuffer);
+      changes.push({ op, args, expected });
+    } else changes.push({ op, args: args.map(copy), expected });
     if (!queued) { queued = true; queueMicrotask(() => flush()); }
   };
 

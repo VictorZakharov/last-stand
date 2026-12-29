@@ -1,6 +1,7 @@
 // Optional substeps of a measured village frame. Keep this on the lab side so both commits use
 // exactly the same boundaries. The engine is nested in the bridge, and the bridge can draw more than once.
 import { overFrame } from '../../../src/core/renderer';
+import { Player } from '../../../src/entities/player';
 import { RUST } from '../../../src/engine';
 import { G } from '../../../src/state';
 
@@ -18,12 +19,14 @@ function mark(part: string, edge: string): void {
 /** Watch the real methods, including any interposed by the lab. Restore inherited methods by removing the override. */
 export function watchTurnCpu(): () => void {
   const restore: (() => void)[] = [];
-  function watch<T extends object, K extends keyof T>(target: T, key: K, part: string): void {
+  function watch<T extends object, K extends keyof T>(target: T, key: K, part: string,
+      enter?: (self: T) => void): void {
     const method = target[key];
     if (typeof method !== 'function') return;
     const own = Object.hasOwn(target, key);
     target[key] = function (this: T, ...args: unknown[]) {
       if (frame === undefined) return Reflect.apply(method, this, args);
+      enter?.(this);
       mark(part, 'start');
       try {
         return Reflect.apply(method, this, args);
@@ -38,6 +41,18 @@ export function watchTurnCpu(): () => void {
   }
   watch(G.player, 'update', 'player');
   watch(G.player.farDetail, 'update', 'detail');
+  // The active player now has a separate override. Include remote displays built offstage, whose
+  // first pose and detail selection otherwise look like a stall in the preceding mesh upload.
+  watch(Player.prototype, 'reset', 'reset hero');
+  watch(Player.prototype, 'readyFeet', 'plant feet');
+  const watched = new WeakSet<Player>();
+  watch(Player.prototype, 'update', 'other hero', hero => {
+    if (watched.has(hero)) return;
+    watched.add(hero);
+    watch(hero.farDetail, 'update', 'display detail');
+    watch(hero, 'pose', 'display pose');
+  });
+  watch(Player.prototype, 'place', 'place hero');
   watch(G.arena, 'update', 'arena');
   watch(overFrame, 'panels', 'panels');
   if (RUST.bridge) {
@@ -46,6 +61,6 @@ export function watchTurnCpu(): () => void {
   }
   return () => {
     frame = undefined;
-    for (const undo of restore) undo();
+    for (const undo of restore.reverse()) undo();
   };
 }

@@ -1,3 +1,3 @@
-import init, { SkinBatch } from '../bulwark';
+import init, { SkinBatch, pack_mesh } from '../bulwark';
 import { listen } from './skinWork';
-listen(init, SkinBatch);
+listen(init, SkinBatch, pack_mesh);

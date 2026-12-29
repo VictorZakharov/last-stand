@@ -8,7 +8,8 @@ export function geometry(Batch: typeof SkinBatch, parts: SkinPart[], count: numb
   try {
     for (const part of parts) {
       const { place, joint, map, position, normal, uv, color, joints, weights } = part;
-      if (!job.append(place, joint, map ?? [], position, normal, uv ?? [], color ?? [], joints ?? [], weights ?? [])) {
+      const bones = joints instanceof Float32Array ? Uint16Array.from(joints) : joints;
+      if (!job.append(place, joint, map ?? [], position, normal, uv ?? [], color ?? [], bones ?? [], weights ?? [])) {
         return;
       }
     }

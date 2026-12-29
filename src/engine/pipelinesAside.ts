@@ -23,6 +23,8 @@ import type { AsideCount } from './pkg/runtime/webglAside';
 export const AHEAD = {
   /** `objects` and all under them handed to the engine with the pipelines they'll draw with, shown or not */
   prepare: null as ((objects: readonly Node[]) => void) | null,
+  /** Offstage geometry prepared before its first pose can request a reduced index. */
+  loadMeshes: null as ((root: Node, steps: readonly number[]) => Generator<void | Promise<void>>) | null,
   /** One mesh alone, yielding between heavy uploads. The hall already walks the whole hierarchy. */
   turnsOf: null as ((mesh: Mesh) => Generator<void, void, undefined>) | null,
   /** `prepare`'s work in turns: the GPU's queue waited for every `HAND_OVER_MOST` bytes handed over

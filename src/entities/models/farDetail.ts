@@ -64,6 +64,8 @@ export interface FarDetail {
   readonly meshes: number;
   /** A spare's first close view. While focused, keep taking late worker results until interrupted. */
   prepareClose(focused?: boolean): Generator<void, void, undefined>;
+  /** Settle the offstage body at its actual distance without consuming the live scene's upload queue. */
+  poseOffstage(poses: Generator<void, void, undefined>): Generator<void, void, undefined>;
   update(distance: number): void;
   dispose(): void;
 }
@@ -233,48 +235,6 @@ function handCastersOver(left: number): number {
 /** each geometry's coarse ones by rung, made once: a shared geometry (a head's) is every hero's */
 const coarseOf = new WeakMap<Geometry, (Geometry | undefined)[]>();
 
-/** how many of a hair card's steps along it are drawn as one from afar */
-const RIBBON_RUN = 3;
-/** the most of its triangles a geometry of cards may keep for its fewer to be worth a geometry */
-const RIBBONS_UNDER = 0.8;
-
-/**
- * A geometry of cards cut by their picture (the hair: `hairCard` in `head.ts`, a ribbon of two vertices a step along
- * its lock) under fewer triangles: each `RIBBON_RUN` steps of a ribbon drawn as one, from its first row to its last.
- * A simplifier can't tell what of a card its picture leaves, so `farIndex` isn't asked; a ribbon keeps its width, its
- * ends and its picture's place along it (the rows kept have their own uv), and loses only some of its bend. The
- * warrior's hair is 53k triangles, more than the rest of him from afar. Null where few of its triangles are
- * ribbons'. `steps`: how many steps are drawn as one (a coarser rung of `heroLadder.ts` draws more).
- */
-export function ribbonIndex(geometry: Geometry, steps = RIBBON_RUN): Uint32Array | null {
-  const own = geometry.index;
-  if (!own) return null;
-  const count = own.count;
-  // (a ribbon's step from row `a`: the triangles a, a+1, a+3 and a, a+3, a+2; the step after it starts at a+2)
-  const stepAt = (i: number): number => {
-    if (i + 6 > count) return -1;
-    const a = own.getX(i);
-    const first = own.getX(i + 1) === a + 1 && own.getX(i + 2) === a + 3;
-    const second = own.getX(i + 3) === a && own.getX(i + 4) === a + 3 && own.getX(i + 5) === a + 2;
-    return first && second ? a : -1;
-  };
-  const fewer: number[] = [];
-  for (let i = 0; i < count;) {
-    const a = stepAt(i);
-    if (a < 0) {
-      fewer.push(own.getX(i), own.getX(i + 1), own.getX(i + 2));
-      i += 3;
-      continue;
-    }
-    let run = 1;
-    while (run < steps && stepAt(i + run * 6) === a + run * 2) run++;
-    const b = a + run * 2;
-    fewer.push(a, a + 1, b + 1, a, b + 1, b);
-    i += run * 6;
-  }
-  return fewer.length <= count * RIBBONS_UNDER ? Uint32Array.from(fewer) : null;
-}
-
 /** `geometry`'s vertices under fewer triangles at rung `rung` (`heroLadder.ts`), or null where it has none to spare;
  *  `cards`: cut by a picture; `foe`: a foe's body, at its own looser detail (its one rung). */
 function coarseGeometry(geometry: Geometry, cards: boolean, foe: boolean, rung: number): Geometry | null {
@@ -359,6 +319,7 @@ export function farDetail(root: Node | readonly Mesh[], foe = false, whole = fal
   let rung = 0;
   let handRung = 0;
   let far = false;
+  let offstage = false;
   /** whether any piece still waits for the pool (its rungs or its clusters): shown each frame till none does */
   let poolWaiting = !foe;
   /** whether any piece is drawn by the pool: shown each frame so the pool turned off lets it go */
@@ -573,13 +534,20 @@ export function farDetail(root: Node | readonly Mesh[], foe = false, whole = fal
       }
       show(0);
     },
+    *poseOffstage(poses) {
+      offstage = true;
+      try { yield* poses; }
+      finally { offstage = false; }
+    },
     update(distance) {
+      far = farDetailOn.on && distance > (far ? FAR.back : FAR.out);
+      // The pose uses distance for cloth and animation. No view can draw a level yet.
+      if (offstage) return;
       // (the Rust engine draws each part on its own: fewer triangles from afar)
       // (only tick simplifier or upload queues when work is actually pending: avoids 300+ DOM/budget checks per frame)
       if (detailPending()) tickDetail();
       const ver = shadowDetailVersion();
       if (found !== ver && (!settled || wasWhole !== shadowsWhole())) find();
-      far = farDetailOn.on && distance > (far ? FAR.back : FAR.out);
       const want = !farDetailOn.on ? 0 : foe ? (far ? 1 : 0) : rungAt(rung, distance, 'own');
       const wantHands = !farDetailOn.on || foe ? want : rungAt(handRung, distance, 'hand');
       const needsHandOver = waiting.length > 0 || castersWaiting.length > 0

@@ -11,6 +11,7 @@ import { isEffect } from './quarter';
 import type { Geometries } from './geometry';
 import type { AnyMaterial, Materials } from './materials';
 import { AHEAD, ASKING, HANDED, handOverPaced, PIPELINES } from './pipelinesAside';
+import { canAssemble, stageMeshes } from './pkg/runtime/skin';
 import { isLettered } from '../core/lettered';
 
 /** `mesh`'s path up its parents, each by its name or type: what a dev build's census names it by. */
@@ -231,6 +232,29 @@ export class Ahead {
       }
       if (!this.webgl) await handOverPaced();
     }
+  }
+
+  /** Prepare an offstage hierarchy before its first pose requests coarse indices. Small props cost
+   *  less to load directly than to clone and send. Never let a pending answer install a dropped mesh. */
+  *loadMeshes(root: Node, steps: readonly number[]): Generator<void | Promise<void>, void, undefined> {
+    if (this.core.tape || !canAssemble()) return;
+    const seen = new Set<Geometry>();
+    const work: { source: Geometry; mesh: Mesh; steps?: readonly number[] }[] = [];
+    root.traverse(node => {
+      const mesh = node as Mesh;
+      if (!mesh.isMesh || notPrepared(mesh)) return;
+      const source = mesh.geometry;
+      if (seen.has(source) || this.geometries.idOf(source) || (source as InstancedGeometry).isInstancedGeometry ||
+          !(source.attributes.position?.count >= 1024)) return;
+      const material = Array.isArray(mesh.material) ? undefined : mesh.material;
+      if (material && lookOf(material)?.position) return;
+      seen.add(source);
+      work.push({ source, mesh, steps: material && material.alphaTest > 0 ? steps : undefined });
+    });
+    yield* stageMeshes(work, this.webgl, ({ source, mesh }) => {
+      if (mesh.geometry !== source || this.core.tape || this.geometries.idOf(source)) return;
+      this.geometries.geometryId(source, 'position', mesh);
+    });
   }
 
   /** `mesh` handed over a turn at a time: its shape, each picture it's drawn with, then the rest, what's light together

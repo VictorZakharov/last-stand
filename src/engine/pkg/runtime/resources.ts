@@ -30,6 +30,20 @@ export function resources(send: Enqueue) {
       send('add_mesh', a, id);
       return id;
     },
+    add_packed_mesh(packet: Uint8Array | number[]) {
+      // Check the fixed header before reserving an id. A rejected operation cannot leave a hole
+      // or force an asynchronous device error. Paired Wasm tests cover this format on both backends.
+      const bytes = packet instanceof Uint8Array ? packet : Uint8Array.from(packet);
+      if (bytes.byteLength < 32) return 0;
+      const header = new DataView(bytes.buffer, bytes.byteOffset, 32);
+      const count = header.getUint32(16, true), indices = header.getUint32(20, true);
+      const skin = header.getUint32(24, true), width = header.getUint32(28, true);
+      if (!count || !indices || skin > 1 || (width !== 2 && width !== 4) ||
+          bytes.byteLength !== 32 + count * (40 + skin * 16) + Math.ceil(indices * width / 4) * 4) return 0;
+      const id = meshes.take(count * 3);
+      send('add_packed_mesh', [bytes], id);
+      return id;
+    },
     add_mesh_sharing(base: number, indices: Uint32Array | number[]) {
       if (!meshes.size(base) || !indices.length) return 0;
       const id = meshes.take(meshes.size(base));
