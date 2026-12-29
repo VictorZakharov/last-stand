@@ -7,12 +7,8 @@ import { emotePose } from '../entities/models/emotePose';
 import { CanvasTexture, Mesh, UnlitMaterial, Vec3 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { resetPose } from '../entities/models/rig';
-import { FolkGait } from '../entities/models/folkGait';
-import { drawnSkin, poseHand, type Hand } from '../entities/models/hands';
+import { poseHand } from '../entities/models/hands';
 
-// The residents' skinned hands can disappear when moved out of the rooms they were
-// built in. Hold one finger pose per hand for this shot, still following every wrist
-// and arm movement. Use the original sculpt, nails and materials at full detail.
 /** a soft patch of shade under a villager's feet, made once */
 let contact: Mesh | null = null;
 function footShade(): Mesh {
@@ -32,43 +28,6 @@ function footShade(): Mesh {
   return contact.clone();
 }
 
-/** `hand` in the greeting's pose, its skin and nails baked unskinned. */
-function posedHand(hand: Hand, waving: boolean) {
-  poseHand(hand, waving ? 0.12 : 0.28, waving ? 0.5 : 0.12);
-  hand.vis.updateWorldMatrix(true, true);
-  return [drawnSkin(hand), hand.nails].map(source => {
-    const shape = source.geometry.clone().deleteAttribute('skinIndex').deleteAttribute('skinWeight');
-    const positions = shape.getAttribute('position'), pose = source.poser(), p = new Vec3();
-    for (let i = 0; i < positions.count; i++) {
-      pose(i, p);
-      positions.setXYZ(i, p.x, p.y, p.z);
-    }
-    shape.computeVertexNormals();
-    shape.computeBoundingSphere();
-    const mesh = new Mesh(shape, source.material);
-    mesh.castShadow = source.castShadow;
-    mesh.receiveShadow = source.receiveShadow;
-    return { source, shape, mesh };
-  });
-}
-/** hands baked before the shot (`bakeGreeting`), each taken as the villagers gather */
-const baked = new WeakMap<Hand, ReturnType<typeof posedHand>>();
-
-function greetingHand(hand: Hand, waving: boolean) {
-  const restore = (baked.get(hand) ?? posedHand(hand, waving)).map(({ source, shape, mesh }) => {
-    hand.vis.add(mesh);
-    const visible = source.visible;
-    source.visible = false;
-    return () => {
-      hand.vis.remove(mesh);
-      shape.dispose();
-      source.visible = visible;
-    };
-  });
-  baked.delete(hand);
-  return () => restore.forEach(putBack => putBack());
-}
-
 /** The three residents, once their rooms have seated them, and their hands (Odo's right one waves). */
 function residents() {
   const keeper = G.arena.roomOf('tavern').keeper?.();
@@ -78,14 +37,6 @@ function residents() {
   const hands = [...keeper.handBones, odo.hands.L, odo.hands.R, ...scholar.hands]
     .map(hand => ({ hand, waving: hand === odo.hands.R }));
   return { keeper, odo, scholar, hands };
-}
-
-/** Their hands baked ahead, one a step: baked all at once on the cut to the greeting, they held its frame. */
-export function* bakeGreeting(): Generator<void, void> {
-  for (const { hand, waving } of residents()?.hands ?? []) {
-    if (!baked.has(hand)) baked.set(hand, posedHand(hand, waving));
-    yield;
-  }
 }
 
 export function gatherVillagers() {
@@ -108,11 +59,11 @@ export function gatherVillagers() {
   const work = { ...scholar.act };
   Object.assign(scholar.act, { sit: 0, walk: 0, look: null, reachL: 0, reachR: 0, grip: 0, lean: 0 });
   const tucked = keeper.ragTucked;
-  setAway('bertram');
+  setAway('bertram', true);
   keeper.tuckRag(true);
   keeper.placed();
   const hands = found.hands.map(({ hand }) => hand);
-  const putHandsBack = found.hands.map(({ hand, waving }) => greetingHand(hand, waving));
+  // The villagers now wear a single skinned body, including the hands. Pose its joints directly.
   const props = hands.flatMap(hand =>
     hand.vis.parent!.children.filter(part => part !== hand.vis && part.visible));
   if (keeper.rag.visible) props.push(keeper.rag);
@@ -132,7 +83,7 @@ export function gatherVillagers() {
     G.scene.add(shade);
     return shade;
   });
-  const j = odo.joints, gait = new FolkGait(j);
+  const j = odo.joints, gait = odo.gait;
   const visitor = new Vec3(x + 4.5, 1.6, z + 0.1);
   return {
     pose(dt: number, t: number) {
@@ -150,18 +101,19 @@ export function gatherVillagers() {
       gait.cycle();
       gait.standOrWalk(gait.stands(0));
       emotePose(j, odo.hands, 'wave', t - 1.3, Math.min(1, (t - 1.3) * 2, (4.2 - t) * 2));
+      for (const { hand, waving } of found.hands) poseHand(hand, waving ? 0.12 : 0.28, waving ? 0.5 : 0.12);
       odo.root.updateMatrixWorld(true);
+      odo.worn.frame(dt);
     },
     restore() {
       for (const shade of shades) G.scene.remove(shade);
       for (const [part, casts, receives] of unshaded) { part.castShadow = casts; part.receiveShadow = receives; }
-      for (const putBack of putHandsBack) putBack();
       for (const putBack of saved) putBack();
       for (const prop of props) prop.visible = true;
       Object.assign(scholar.act, work);
       keeper.tuckRag(tucked);
       keeper.placed();
-      setAway(null);
+      setAway('bertram', false);
     },
   };
 }

@@ -30,7 +30,7 @@ import { beginRoomWorkers, buildRoomsBehind, reserveCameraRoom, roomReady } from
 import { painted } from '../world/arena';
 import { isWarm, needShare, readyingWhile, urgeHeroes, warmed, want, type Progress } from './warm';
 import { battleShadersWait } from './battleShaders';
-import { bakeGreeting, gatherVillagers } from './tourFolk';
+import { gatherVillagers } from './tourFolk';
 import { Curve, Path, type PathKey } from './tourPath';
 import { musicStreamed } from '../core/music';
 import { ChunkPlayer, type Chunks } from '../core/musicStream';
@@ -391,7 +391,6 @@ async function prepare(progress: Progress, built: Promise<void>[]): Promise<void
       await readyRooms(rooms, report, built);
     }
     rooms.fill(1);
-    for (const _ of bakeGreeting()) await new Promise(done => setTimeout(done, 16));
     await heroes;
   } finally {
     battleShadersWait(false);
