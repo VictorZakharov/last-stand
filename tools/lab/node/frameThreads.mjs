@@ -214,7 +214,16 @@ export async function frameThreads(side, enabled, run, marksOnly = false,
         + ' ms for ' + uploads + ' meshes, ' + clusters + ' clusters, ' + corners + ' corners';
       return report;
     }
-    rows = threadTimes(marks.filter(m => m.name.startsWith(PREFIX)), tasks);
+    const steps = marks.filter(m => m.name.startsWith(PREFIX));
+    rows = threadTimes(steps, tasks);
+    // A busy machine can push the actual cut out of the ten longest wall times.
+    const cuts = steps.filter(m => /^lab-frame\/(Back|same|switch)\+0\//.test(m.name));
+    if (cuts.length) {
+      const first = threadTimes(cuts, tasks);
+      if (first.length !== 3) throw new Error('missing hall transition');
+      report.text += '\nFirst callback CPU ms: ' + first.map(row =>
+        row.label + ' ' + (row.cpu === null ? '?' : ms(row.cpu))).join(', ');
+    }
     if (work) reportWork(report, marks, worker);
   } catch (error) {
     if (!report) throw error;

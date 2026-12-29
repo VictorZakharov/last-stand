@@ -5,10 +5,12 @@ import type { Enqueue } from './operations.ts';
 import type { Result } from './wire.ts';
 
 export function resident(front: Front, memory: () => ArrayBufferLike, enqueue: Enqueue, result: () => Result | undefined) {
+  const branch = front.add_node_branch.bind(front);
   let pulled = 0;
   const scene = () => result()?.scene;
   // Capture the original methods before installing these wrappers on Front.
-  const bind = <K extends 'add_node' | 'set_node_parent' | 'drop_node' | 'draw_on_node' | 'set_node_drawn_flags' | 'drop_node_drawn' | 'add_skin' | 'drop_skin' | 'outline_node'>(op: K) => {
+  const bind = <K extends 'add_node' | 'set_node_parent' | 'drop_node' | 'draw_on_node' | 'set_node_drawn_mesh'
+      | 'set_node_drawn_flags' | 'drop_node_drawn' | 'add_skin' | 'drop_skin' | 'outline_node'>(op: K) => {
     const call = front[op].bind(front) as (...args: Parameters<Engine[K]>) => number | void;
     return (...args: Parameters<Engine[K]>) => {
       const id = call(...args);
@@ -23,9 +25,15 @@ export function resident(front: Front, memory: () => ArrayBufferLike, enqueue: E
     },
     methods: {
       add_node: bind('add_node'),
+      add_node_branch(parent: number, parents: Uint32Array) {
+        const ids = branch(parent, parents);
+        enqueue('add_node_branch', [parent, parents, ids]);
+        return ids;
+      },
       set_node_parent: bind('set_node_parent'),
       drop_node: bind('drop_node'),
       draw_on_node: bind('draw_on_node'),
+      set_node_drawn_mesh: bind('set_node_drawn_mesh'),
       set_node_drawn_flags: bind('set_node_drawn_flags'),
       drop_node_drawn: bind('drop_node_drawn'),
       add_skin: bind('add_skin'),

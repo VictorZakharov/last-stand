@@ -52,7 +52,7 @@ export async function checkRest(report: { text: string; problems: string[] }, ca
       const { most, where } = poseApartBy(a, sent, expected);
       const count = heroWork.poses - before;
       const line = `${id} settled: ${count} worker poses, ${a.nodes.length} nodes, `
-        + `worst difference ${most} ${where}`.trim();
+        + `worst difference ${most} ${where}`.trim() + (count ? '' : ` (${heroWork.reason})`);
       report.text += '\n' + line;
       if (!job || count !== 11 || sent.written.length !== expected.written.length || (most === 0) === canary) {
         report.problems.push(line);

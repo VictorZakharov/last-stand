@@ -500,6 +500,17 @@ export class Draws {
     this.eachFrame.delete(entry);
     const under = this.underOf(entry);
     if (sameList(under, entry.under)) return;
+    // A prepared body changing distance can keep its node, skin and all per-draw state.
+    // A view change clears the stamp. Groups and separate casters still need fresh records.
+    if (drawnOn && entry.drawn.length === 1 && !Array.isArray(mesh.material)
+        && (mesh as SkinnedMesh).isSkinnedMesh && !mesh.geometry.userData.caster
+        && !entry.casters && !this.core.tape && changedMeshOnly(entry.under, under)
+        && (!mesh.castShadow || !casterGeometry(mesh))) {
+      this.core.engine.set_node_drawn_mesh(entry.drawn[0], under[1]);
+      this.under = entry.under;
+      entry.under = under;
+      return;
+    }
     this.dropRecords(entry);
     // Keep the new key and reuse the old storage for the next comparison.
     this.under = entry.under;
@@ -874,6 +885,17 @@ export class Draws {
   eachDrawn(visit: (mesh: Mesh) => void): void {
     for (const entry of this.entries.values()) if (entry.drawn.length || entry.eachFrame) visit(entry.mesh);
   }
+}
+
+/** underOf with one material. The mesh ID appears twice when the caster is the body itself.
+ * No range, visibility, instance, shadow or joint change may take this shortcut. */
+function changedMeshOnly(previous: number[], next: number[]): boolean {
+  if (previous.length !== 14 || next.length !== 14 || !next[1] || next[1] === previous[1]) return false;
+  if (previous[12] !== previous[1] || next[12] !== next[1] || next[2] !== 0 || next[3] !== Infinity) return false;
+  for (let i = 0; i < next.length; i++) {
+    if (i !== 1 && i !== 12 && previous[i] !== next[i]) return false;
+  }
+  return true;
 }
 
 /** The frame's switches every record reads, as one key. The see-through switches too (`rust.solidSee`,
