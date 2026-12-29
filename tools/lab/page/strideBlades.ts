@@ -1,9 +1,7 @@
 // What he holds against his own legs as he runs, stops and strikes on the move (tools/lab `stride`): how deep any of it
 // goes into a thigh, a shin or a foot each frame (`weaponBody.ts` reads every corner of it), and what is wrong with
 // that. His hands are placed by the blow and his legs by the leg IK, so either can put a blade through a leg.
-import { cleaveBeat } from '../../../src/combat/cleaveMotion.ts';
 import type { Lab } from './lab';
-import type { CleaveMove } from '../../../src/combat/cleaveMotion.ts';
 import type { Node } from './sceneApi.ts';
 import type { Judged } from './strideShieldJudge';
 import { intoLegs } from './weaponBody.ts';
@@ -27,16 +25,6 @@ const cm = (metres: number): string => (metres * 100).toFixed(1);
 export function bladesOver(lab: Lab, held: { L?: Node; R?: Node }): BladesOver {
   return { L: held.L && intoLegs(lab, held.L), R: held.R && intoLegs(lab, held.R) };
 }
-
-/** The blow he makes now and how far through it he is (0 its wind-up's start, 1 as it lands, 2 settled), if any. */
-export function blowNow(lab: Lab): string {
-  const { casting } = lab.player as unknown as { casting?: Casting };
-  if (!casting?.motion) return '';
-  const { motion, t, fireAt, dur, run = 0 } = casting;
-  const from = motion.cut === 'overhead' ? 'over' : motion.side > 0 ? 'right' : 'left';
-  return `${from} ${cleaveBeat(motion, t, fireAt, dur, run, 0).beat.toFixed(2)}`;
-}
-interface Casting { motion?: CleaveMove; t: number; fireAt: number; dur: number; run?: number }
 
 /** A frame of `stride --frames`: how deep what each hand holds is in his legs (cm; under 0, off them), and the blow. */
 export function bladesListed({ blades, blow }: { blades: BladesOver; blow: string }): string {

@@ -19,6 +19,7 @@ import { breaches, measureBody, type BodyAngles } from '../../../src/entities/mo
 import type { LegIK } from '../../../src/entities/models/ik';
 import type { Joints } from '../../../src/entities/models/rig';
 import type { HeldStyle } from '../../../src/types';
+import { blowNow } from './blowNow';
 import { asFrame } from './clipFrame';
 import { bootOf, placed } from './bootSlip';
 import { causeOf, slipOf } from './feet';
@@ -26,7 +27,7 @@ import { stylesOf } from './form';
 import { shapesOf, solePoints } from './soles';
 import { setUpClear, straightProblems } from './straightRun';
 import { armsCanary, armsListed, armsOver, judgeArms, type ArmsOver } from './strideArms';
-import { bladesCanary, bladesListed, bladesOver, blowNow, judgeBlades, type BladesOver } from './strideBlades';
+import { bladesCanary, bladesListed, bladesOver, judgeBlades, type BladesOver } from './strideBlades';
 import { coatCanary, coatOver, type CoatOver } from './strideCoat';
 import { judgeLean, judgeSways, leanOf, leantOver, swayedOver } from './strideLean';
 import { shieldCanary, shieldOver, type ShieldOver } from './strideShield';
