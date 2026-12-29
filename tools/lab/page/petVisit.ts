@@ -26,8 +26,11 @@ export async function petVisit(lab: Lab, canary: boolean, problems: string[], li
   const motion = async (label: string, atBite?: () => void) => {
     lab.drawing = true;
     let checked = false;
-    for (let frame = 0; frame < 132 && petBusy(); frame++) {
+    const frames = label === 'dogFetch' ? 285 : 132;
+    let sawBall = false;
+    for (let frame = 0; frame < frames && petBusy(); frame++) {
       await lab.step(2);
+      if (label === 'dogFetch' && G.scene.getObjectByName('Fetch ball')) sawBall = true;
       if (atBite && frame === 47) {
         atBite();
         checked = true;
@@ -36,6 +39,7 @@ export async function petVisit(lab: Lab, canary: boolean, problems: string[], li
       pictures.push({ label: name, tiles: [tileOf(name, countedFrame(lab).canvas, 0.85)], notes: [] });
     }
     if (atBite && !checked) problems.push(label + ' ended before the bite');
+    if (label === 'dogFetch' && (!sawBall || petBusy())) problems.push('Fetch film missed the throw or return');
     lab.drawing = false;
   };
   const picture = async (name: string): Promise<void> => {
@@ -88,6 +92,13 @@ export async function petVisit(lab: Lab, canary: boolean, problems: string[], li
         for (let i = 0; i < 300 && petBusy() && !cameraStaged(); i++) await lab.step(1);
         await motion(kind + 'Treat', checkBite);
         await lab.step(55);
+        if (kind === 'dog') {
+          await lab.press('KeyE');
+          await lab.step(4);
+          await lab.press('Digit2');
+          await motion('dogFetch');
+          await lab.step(55);
+        }
         continue;
       }
       if (kind === 'dog') {

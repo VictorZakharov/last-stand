@@ -52,9 +52,13 @@ export default {
     views: options.views ?? [],
     film: Boolean(options.film),
   }),
-  finish: (results, options, session) => (options.film
-    ? filmWritten(results, session.outFor('villagelife'), 30)
-    : textWithPictureFiles(results, session.outFor('villagelife'))),
+  finish(results, options, session) {
+    const out = session.outFor('villagelife');
+    if (!options.film) return textWithPictureFiles(results, out);
+    const films = filmWritten(results, out, 30);
+    if (!options.only?.includes('pets')) return films;
+    return [...results.map(([side, result]) => side.name + '\n' + asText(result)), films].join('\n');
+  },
   textOf: asText,
   problemsOf: problemsIn,
   pictures: picturePairs,
