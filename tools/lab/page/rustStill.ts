@@ -120,7 +120,7 @@ export const stillSameFrame = (lab: Lab): Promise<Checked> => heldStill(() => st
 
 /** Re-draw the same simulation state at the end of a route. Keep these reads outside
  * the timing window. Three or more draws give the command cache a chance to replay. */
-export function instanceParity(lab: Lab, direct: boolean): Promise<Checked> {
+export function instanceParity(lab: Lab, direct: boolean, shared = false): Promise<Checked> {
   return heldStill(async () => {
     const engine = RUST.bridge!.handle;
     const { temporalAA } = RUST.tune;
@@ -134,15 +134,20 @@ export function instanceParity(lab: Lab, direct: boolean): Promise<Checked> {
     };
     RUST.tune.temporalAA = 0;
     try {
-      const expanded = picture(2);
-      const repeated = picture(2);
+      const label = shared ? 'shared' : 'expanded';
+      const reference = picture(shared ? 3 : 2);
+      const repeated = picture(shared ? 3 : 2);
+      const [before] = engine.command_counts();
       const resident = picture(direct ? 1 : 0);
-      if (!expanded.length || expanded.length !== resident.length) return failed('instance comparison frame missing');
-      const floor = apartShare(expanded, repeated);
-      if (floor > STILL_SHARE) return failed(`expanded frame moved by ${percent(floor)} while held still`);
+      if (!reference.length || reference.length !== resident.length) return failed('instance comparison frame missing');
+      const floor = apartShare(reference, repeated);
+      if (floor > STILL_SHARE) return failed(`${label} frame moved by ${percent(floor)} while held still`);
       const difference = apartShare(repeated, resident);
-      const [, , , , , rows, visible] = engine.command_counts();
-      const line = `expanded and resident draws ${percent(difference)} apart (${visible} references, ${rows} rows, `
+      const [after, , , , , rows, visible] = engine.command_counts();
+      const counts = shared ? `${before} to ${after} solid draws, ` : '';
+      if (shared && !(before && after)) return failed('no solid draws in the held comparison');
+      const line = `${label} and ${shared ? 'separate' : 'resident'} draws ${percent(difference)} apart (`
+        + `${counts}${visible} references, ${rows} rows, `
         + `${percent(floor)} between repeats)`;
       return difference > STILL_SHARE ? failed(line) : passed(line);
     } finally {

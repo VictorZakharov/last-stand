@@ -65,6 +65,10 @@ in its alphabetical place, never at the end.
   `lab rust --routes` pairs both paths in the village, Crypt and 36/100-foe forest on one page.
   Add `--resident` to compare persistent ranges with and without GPU-resident sets, or
   `--resident --direct` to exercise the fallback when indirect first-instance is unavailable.
+  Use `--routes --passes` for the previous shared visibility list and the separate camera and sun lists.
+  Compare absolute solid draw counts before reuse percentages. Full inspections count draws inspected
+  on recording and full validation, excluding the new version comparisons. Restored rows and argument
+  slots count returns after absence or re-recording, not consecutive frames of uninterrupted reuse.
   Sum object, visibility and argument bytes. Bone traffic is separate. At the end of each pair,
   `instanceParity` redraws the very same state with TAA off, outside the timing window.
   Add `--reverse` to swap which path runs first. By default the foes are held dazed, as in `rust --foes`.
