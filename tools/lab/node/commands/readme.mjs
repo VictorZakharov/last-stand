@@ -7,7 +7,7 @@ import { writeJpegs } from '../jpegs.mjs';
 
 /** the pictures `readme` takes, in the order it takes them (page/readmeShots.ts `SHOTS`) */
 export const README_SHOTS = [
-  'village', 'hall', 'dusk', 'castle', 'keep', 'council', 'armoury', 'gallery', 'home', 'wartable', 'bertram',
+  'village', 'hall', 'dusk', 'castle', 'keep', 'kitchen', 'armoury', 'gallery', 'home', 'wartable', 'bertram',
   'forest', 'party', 'stag', 'twins', 'chess',
 ];
 

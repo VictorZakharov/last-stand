@@ -86,7 +86,7 @@ async function photograph(lab: Lab, label: string, shot: Shot, note: string): Pr
 }
 
 /** `place` gone into as its door takes him, left to settle, and photographed. */
-async function photoOf(lab: Lab, label: string, place: Place, note: string): Promise<Pictured> {
+export async function photoOf(lab: Lab, label: string, place: Place, note: string): Promise<Pictured> {
   holdHour(place.hour);
   await goInto(lab, place.room);
   if (place.hero) {
@@ -118,21 +118,21 @@ const KEEP: Place = {
 /** The keep's great hall, as Take photo saves it. */
 export const keep = (lab: Lab): Promise<Pictured> => photoOf(lab, 'keep', KEEP, 'the great hall of the keep');
 
-/** The council chamber: the round table, the castle's own model on it. */
-const COUNCIL: Place = {
-  ...KEEP, shot: { from: [7.3, 2.6, -4.8], to: [12.6, 0.7, -9.6], fov: 66 }, hero: [0, 6, Math.PI],
-};
-/** The council chamber, as Take photo saves it. */
-export const council = (lab: Lab): Promise<Pictured> => photoOf(lab, 'council', COUNCIL, 'the council chamber');
+/** The kitchen, the cook at her table. */
+const KITCHEN: Place = { ...KEEP, shot: { from: [-7, 2.3, 9.6], to: [-13.2, 1.1, 3.2], fov: 56 } };
+/** The kitchen, as Take photo saves it. */
+export const kitchen = (lab: Lab): Promise<Pictured> => photoOf(lab, 'kitchen', KITCHEN, 'the kitchen');
 
-/** The armoury, across the hall from it. */
-const ARMOURY: Place = { ...COUNCIL, shot: { from: [-7.2, 2.6, -4.8], to: [-13.6, 1, -9.6], fov: 66 } };
+/** The armoury, its armourer at the bench. */
+const ARMOURY: Place = {
+  ...KEEP, shot: { from: [-7.2, 2.6, -4.8], to: [-13.6, 1, -9.6], fov: 66 }, hero: [0, 6, Math.PI],
+};
 /** The armoury, as Take photo saves it. */
 export const armoury = (lab: Lab): Promise<Pictured> => photoOf(lab, 'armoury', ARMOURY, 'the armoury');
 
 /** The musicians' gallery over the hall by day, its rose window lit: the hero at the organ. */
 const GALLERY: Place = {
-  room: 'castleKeep', hour: 15, shot: { from: [0, 6.9, 3.8], to: [0, 5.7, 10.4], fov: 70 }, hero: [-1.9, 8.2, 0.5],
+  room: 'castleKeep', hour: 15, shot: { from: [2.6, 6.6, 5.2], to: [-1.6, 5.7, 10.4], fov: 66 }, hero: [-1.9, 8.2, 0.5],
   upstairs: true,
 };
 /** The musicians' gallery, as Take photo saves it. */

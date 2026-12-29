@@ -451,10 +451,10 @@ line is At a glance below, made from its module; [`WRITING.md`](WRITING.md) how 
   `wartable` (the War Table opened on the Gauntlet), `bertram` (asked about his oak), `chess` (ten moves into a game
   against Brother Hollis), `forest` (the hero's skill cast at seven foes) and `party` (four heroes in the Crypt, each
   in a colour, class and gear of its own). As the game's Take photo saves it, no panels (`page/readmePhotos.ts`,
-  `page/readmeFights.ts`): `dusk` (the village from over its houses), `castle`, its rooms `keep`, `council`, `armoury`
+  `page/readmeFights.ts`): `dusk` (the village from over its houses), `castle`, its rooms `keep`, `kitchen`, `armoury`
   and `gallery`, `home` (the Homestead furnished from the catalogue), and the bosses `stag` and `twins` at an attack
-  each. `--shots a,b` takes some; `--class` is the local hero (the README's are the mage's, and `forest` the
-  warrior's: `--class warrior --shots forest`); `--after n` pictures `forest` and `party` n frames after the skill is let
+  each. `--shots a,b` takes some; `--class` is the local hero (the README's are the mage's, and `hall`, `stag`
+  and `forest` the warrior's: `--class warrior --shots hall,stag,forest`); `--after n` pictures `forest` and `party` n frames after the skill is let
   go, to choose a moment. `--jpeg` writes each as a JPEG too, at the quality the repo keeps (`public/share.jpg`, the
   link's card). The dev build's tab and the close views' hint to click are hidden. The partners are heroes built as a
   room builds them (`net/session.ts` `makePlayer`) and stood by their reported state, the game's role set to host: one

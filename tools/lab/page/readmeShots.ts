@@ -25,14 +25,14 @@ import { foesAhead, pressing, skillNamed } from './cast';
 import type { Lab, Pictured, Report } from './lab';
 import { lookAlong, standIn } from './light';
 import * as fights from './readmeFights';
-import { armoury, castle, council, dusk, gallery, home, keep } from './readmePhotos';
+import { armoury, castle, dusk, gallery, home, keep, kitchen } from './readmePhotos';
 import * as tables from './readmeTables';
 import { closeHeroes, openHeroes } from './uiHeroes';
 
 /** The shots, in the order they're taken: the lobby's first, then the fights', and the chess (its table is never
  *  left). */
 export const SHOTS = [
-  'village', 'hall', 'dusk', 'castle', 'keep', 'council', 'armoury', 'gallery', 'home', 'wartable', 'bertram',
+  'village', 'hall', 'dusk', 'castle', 'keep', 'kitchen', 'armoury', 'gallery', 'home', 'wartable', 'bertram',
   'forest', 'party', 'stag', 'twins', 'chess',
 ] as const;
 export type ShotName = (typeof SHOTS)[number];
@@ -276,7 +276,7 @@ async function party(lab: Lab): Promise<Pictured> {
 }
 
 /** the places photographed (`readmePhotos.ts`, whose own `taken` is no shot) */
-const places = { dusk, castle, keep, council, armoury, gallery, home };
+const places = { dusk, castle, keep, kitchen, armoury, gallery, home };
 
 const TAKE: Record<ShotName, (lab: Lab) => Promise<Pictured>> = {
   village, hall, ...places, ...tables, forest, party, ...fights,
