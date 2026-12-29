@@ -25,7 +25,8 @@ const CHANGES = 8;
 
 type Shown = Parameters<typeof showFurniture>[1];
 
-export async function homePhases<P>(lab: Lab, time: (name: string, input: (f: number) => Frame, count?: number) => Promise<P>,
+export async function homePhases<P>(lab: Lab,
+  time: (name: string, input: (f: number) => Frame, count?: number) => Promise<P>,
   lines: string[]): Promise<P[]> {
   const now = window.__labClock.realNow;
   const from = now();
@@ -112,7 +113,8 @@ export async function homePhases<P>(lab: Lab, time: (name: string, input: (f: nu
           } finally {
             tap.remove();
           }
-          if (tap.started !== group.length || buffers.length !== group.length || new Set(buffers).size !== group.length) {
+          if (tap.started !== group.length || buffers.length !== group.length
+            || new Set(buffers).size !== group.length) {
             throw new Error(name + ': expected one distinct prepared sound per piece, saw ' + tap.started + ' sources');
           }
           for (const buffer of buffers) {
