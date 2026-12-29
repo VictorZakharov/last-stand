@@ -42,6 +42,7 @@ const portraits = ['mage', 'warrior', 'ranger'];
 type Sheet = HTMLImageElement | ImageBitmap;
 // Absent until requested, null while decoding, false on failure (draw the item's SVG).
 const sheets = new Map<string, Sheet | null | false>();
+const pending = new Map<string, Promise<void>>();
 const cutouts = new Map<string, HTMLCanvasElement>();
 
 // An <img> can be complete while the first draw of its canvas cutout still has to
@@ -111,8 +112,7 @@ export function gearArt(svg: SVGSVGElement, wait: (loading: Promise<void>) => vo
 export function rangedDropArt(item: Item, redraw: () => void) {
   const i = tileFor(item);
   if (i === undefined || tiles[i].url !== crossbow) return;
-  const art = cutout(i, false, undefined, () => {});
-  if (art?.image === null) sheets.get(crossbow)?.addEventListener('load', redraw, { once: true });
+  const art = cutout(i, false, undefined, loading => { void loading.then(redraw); });
   return art?.image;
 }
 
@@ -125,10 +125,14 @@ function cutout(i: number, portrait: boolean, school: School | undefined, wait: 
   const sheet = sheets.get(url);
   if (sheet === undefined) {
     sheets.set(url, null);
-    wait(decodeSheet(url));
+    pending.set(url, decodeSheet(url).finally(() => pending.delete(url)));
   }
   if (sheet === false) return;
-  if (!sheet) return { key, image: null };
+  if (!sheet) {
+    const loading = pending.get(url);
+    if (loading) wait(loading);
+    return { key, image: null };
+  }
   const tile = document.createElement('canvas');
   const w = tile.width = portrait ? 384 : 144;
   const h = tile.height = portrait ? 576 : 144;

@@ -1390,7 +1390,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
       arrowHead.position.copy(tip.position);
       arrowHead.position.z += ARROW / 4 - HEAD_MIDDLE;
       limbTip.position.copy(crossbow.edge);
-      finishPose(st, drinkOut);
+      finishPose(st, drinkOut, drinking);
       return;
     }
     anchor.getWorldPosition(anchorW);
@@ -1685,10 +1685,10 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     // (`runs` is none as soon as the hand is wanted: the hook is its rest as well as its hold on the string)
     if (!fp) closeHand(handR, RUN_FIST.bends, RUN_FIST.thumb, runs);
     handR.thumb.j[0].rotation.z += handR.s * 0.32 * resting * (1 - hk);
-    finishPose(st, drinkOut);
+    finishPose(st, drinkOut, drinking);
   }
 
-  function finishPose(st: AnimState, drinkOut: number): void {
+  function finishPose(st: AnimState, drinkOut: number, drinking: boolean): void {
     // (the draught's fist over the hook: the draw hand has let go of the string)
     if (flaskOut > 0.01) holdFlask(handR, flask, flaskOut);
     j.chest.worldToLocal(j.handR.getWorldPosition(lastHandC));
@@ -1707,7 +1707,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     if (st.over) { st.over(); st.puts?.stays(); root.updateMatrixWorld(true); }
     // The skirt follows the hands as drawn, and only what they still hold.
     // (nor what isn't drawn yet, up from a chair: his bow, on its way with his arm, tore the coat out in spikes)
-    const carrying = hasBow && bow.group.visible && !unseen;
+    const carrying = hasBow && carried[0].visible && !unseen;
     if (!fp) { handBodies.place(hem); bowBodies.place(hem); arrowBodies.place(hem); }
     // (sat with nothing in them, his hands alone: a forearm carried over his lap as he glanced round pushed the coat 14 cm
     // aside and let it slide back)
