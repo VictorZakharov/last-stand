@@ -25,15 +25,18 @@ import { stylesOf } from './form';
 import { shapesOf, solePoints } from './soles';
 import { setUpClear, straightProblems } from './straightRun';
 import { armsCanary, armsListed, armsOver, judgeArms, type ArmsOver } from './strideArms';
+import { bladesCanary, bladesOver, judgeBlades, type BladesOver } from './strideBlades';
 import { coatCanary, coatOver, type CoatOver } from './strideCoat';
 import { judgeLean, judgeSways, leanOf, leantOver, swayedOver } from './strideLean';
 import { shieldCanary, shieldOver, type ShieldOver } from './strideShield';
 import { judgeShield } from './strideShieldJudge';
 import {
-  fastestIn, jerksIn, lagOf, longestOff, movesOf, pushesOf, seamsIn, shortestUp, snapsIn, spanOf, swingOf, wholeStrides,
+  bracedAt, fastestIn, jerksIn, lagOf, longestOff, movesOf, pushesOf, seamsIn, shortestUp, snapsIn, spanOf, swingOf,
+  wholeStrides,
   type Turn, type Turns,
   type Worst,
 } from './strideJudge';
+import { setTunes, tunesNow } from './tunes';
 
 /** What `lab stride` is asked. */
 export interface StrideOptions {
@@ -55,8 +58,8 @@ export interface StrideOptions {
   frames?: boolean;
   /** as a partner's screen has him: his legs never told where his player steers him */
   partner?: boolean;
-  /** film each stop and turn this many frames on in his stride (0 by default) */
-  later?: number;
+  /** film each stop and turn this many frames on in his stride, a film each (0 by default) */
+  later?: number[];
   /** film the runs instead of measuring them */
   film?: boolean;
   /** the views filmed (`FILMED`'s by default) */
@@ -65,6 +68,10 @@ export interface StrideOptions {
   still?: boolean;
   /** tunable values set at each run's set-up */
   tune?: Record<string, number[]>;
+  /** film each run again with these set, for a look at both */
+  beside?: Record<string, number[]>;
+  /** what its films' names end in */
+  suffix?: string;
 }
 
 /** What a run of `lab stride` says: its lines, its pictures and what it found wrong. */
@@ -114,8 +121,15 @@ const RUNS: Run[] = [
     keys: ['d'], aimsOff: Math.PI / 2, then: ['d'], rest: true,
   },
   {
+    name: 'stopAhead', what: 'attacking the way he goes, then stopping', view: 'top', keys: ['d'], aimsOff: 0, then: [],
+  },
+  {
     name: 'stopAside', what: 'attacking square to his way, then stopping', view: 'top',
     keys: ['d'], aimsOff: Math.PI / 2, then: [],
+  },
+  {
+    name: 'stopAsideLeft', what: 'attacking square to his way, to his left, then stopping', view: 'top',
+    keys: ['d'], aimsOff: -Math.PI / 2, then: [],
   },
   {
     name: 'shootTurn', what: 'attacking ahead, then backing up', view: 'top', keys: ['d'], aimsOff: 0, then: ['a'],
@@ -182,6 +196,8 @@ const PUSH_LANDS_MOST = 0.12;
 /** setting off, that is asked of his steps up to this speed (m/s): past it a runner's foot lands ahead of him, pushed
  *  on or not (the Warrior, by his weight, is still pushed at his third step, at 5 of 6) */
 const SETS_OFF_TILL = 3.6;
+/** stopping, a foot down this far ahead of his hips, the way he was going, holds him up (cm) */
+const BRACES_LEAST = 15;
 /** what is said where no step came down as he was pushed */
 const NONE_DOWN = 'none came down';
 /** what the fault of a foot down on the wrong side says */
@@ -265,6 +281,8 @@ interface StrideFrame {
   coat?: CoatOver;
   /** how the arm that carries his shield and the leg beside it lie behind it, if he carries one */
   shield?: ShieldOver;
+  /** how deep what each hand holds, but a shield, is in his legs */
+  blades: BladesOver;
   /** where his elbows and wrists are on his chest, and the way what he holds points */
   over: ArmsOver;
 }
@@ -365,6 +383,7 @@ function frameOf(lab: Lab, legs: LegIK, shapes: ReturnType<typeof shapesOf>): St
     hipsHigh: high(joints.hips),
     coat: coatOver(joints),
     shield: shieldOver(lab.model.root, joints, lab.model.hands?.L.vis),
+    blades: bladesOver(lab, holdsOf(lab)),
     over: armsOver(joints, holdsOf(lab)),
   };
 }
@@ -538,7 +557,9 @@ function judgeFeetAndJoints(
   const coat = judgeCoat(what, frames);
   lines.push(...coat.lines);
   faults.push(...coat.faults);
-  for (const { lines: said, faults: wrong } of [judgeShield(what, frames), judgeArms(what, frames)]) {
+  for (const { lines: said, faults: wrong } of [
+    judgeShield(what, frames), judgeBlades(what, frames), judgeArms(what, frames),
+  ]) {
     lines.push(...said);
     faults.push(...wrong);
   }
@@ -714,6 +735,18 @@ function alongWay({ soles, hips, velocity, facing }: StrideFrame): number[] {
     along(velocity) * 10,
     Math.atan2(Math.sin(turn), Math.cos(turn)) * DEG,
   ];
+}
+
+/** When a foot ahead of him first holds him up as he stops, attacking to a side: his left or his right by the way
+ *  he goes, the other crossing under him. */
+function braceLine(run: Run, frames: StrideFrame[]): string[] {
+  if (!run.aimsOff || run.then?.length !== 0) return [];
+  const side = run.aimsOff < 0 ? 0 : 1;
+  const down = frames.map((frame) => frame.planted[side]);
+  const at = bracedAt(down, frames.map((frame) => alongWay(frame)[side]), BRACES_LEAST);
+  const when = at === null ? 'never' : `${at} frames after he lets go`;
+  const foot = `his ${side ? 'right' : 'left'} foot, on the side he goes to`;
+  return [`  ${foot}, down ${BRACES_LEAST} cm ahead of him: ${when}`];
 }
 
 /** Each foot's slip since the frame `before` (mm), and past a millimetre why (`causeOf`'s first letter: turned on its
@@ -911,9 +944,27 @@ const STILL_DISTANCE = 6.2;
 /** how tall a clip's frame is */
 const TALL = 540;
 
+/** The films asked of a run: one from each start, and each again with the values it is to be seen beside. */
 async function filmRun(lab: Lab, run: Run, gear: HeldStyle | null, options: StrideOptions): Promise<Pictured[]> {
+  const starts = run.then && !run.rest ? options.later ?? [0] : [0];
+  const films: Pictured[] = [];
+  for (const later of starts) {
+    const name = `${run.name}${gear ?? ''}${later ? `From${later}` : ''}${options.suffix ?? ''}`;
+    films.push(...await filmFrom(lab, run, gear, options, later, name));
+    if (!options.beside) continue;
+    // (put back after it: left set, every film from the next start on was of the values it was to be seen beside)
+    const asWas = tunesNow(Object.keys(options.beside));
+    films.push(...await filmFrom(lab, run, gear, { ...options, tune: options.beside }, later, `${name}Beside`));
+    setTunes(asWas);
+  }
+  return films;
+}
+
+async function filmFrom(
+  lab: Lab, run: Run, gear: HeldStyle | null, options: StrideOptions, later: number, called: string,
+): Promise<Pictured[]> {
   const views = options.views ?? FILMED[run.name] ?? ['third'];
-  await upToSpeed(lab, run, gear, options, run.then && !run.rest ? options.later : 0);
+  await upToSpeed(lab, run, gear, options, later);
   const kept: Pictured[] = [];
   const held = options.still ? { facing: lab.player.facing, distance: STILL_DISTANCE } : {};
   let taken: Promise<Pictured>[] = [];
@@ -922,7 +973,7 @@ async function filmRun(lab: Lab, run: Run, gear: HeldStyle | null, options: Stri
     const { x, y, z } = lab.player.pos;
     const at = new Vec3(x, y + lab.model.height * MIDDLE, z);
     for (const view of views) {
-      const name = `${run.name}${gear ?? ''}_${view}-${frame}`;
+      const name = `${called}_${view}-${frame}`;
       taken.push(asFrame(lab.picture(name, [view], [], { at, ...held }), TALL));
     }
   };
@@ -996,7 +1047,9 @@ async function measureRun(
   lab: Lab, run: Run, gear: HeldStyle | null, what: string, options: StrideOptions, report: StrideReport, later = 0,
 ): Promise<void> {
   const legs = await upToSpeed(lab, run, gear, options, later);
-  const planted = options.canary && !later ? [coatCanary(lab.joints), shieldCanary(lab.model.root, lab.joints)] : [];
+  const planted = options.canary && !later
+    ? [coatCanary(lab.joints), shieldCanary(lab.model.root, lab.joints), bladesCanary(lab, holdsOf(lab))]
+    : [];
   for (const plant of planted) {
     if (plant) report.lines.push(`  canary, ${plant}`);
     if (plant?.startsWith('missed')) report.problems.push(`${what}: the canary went unseen: ${plant}`);
@@ -1007,7 +1060,7 @@ async function measureRun(
     const fromRest = Boolean(run.rest);
     const { lines, faults } = judgeChange(what, frames, fromRest);
     const leant = leanIn(what, frames, run, options);
-    report.lines.push(`${what}:`, ...lines, ...leant.lines);
+    report.lines.push(`${what}:`, ...lines, ...braceLine(run, frames), ...leant.lines);
     report.problems.push(...leant.problems);
     if (options.frames) report.lines.push(...listed(frames));
     if (run.weaves) faults.push(...neverWeaved(what, frames, run.weaves.by));

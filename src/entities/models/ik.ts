@@ -141,6 +141,14 @@ const STOP_LAND = 0.2;
 /** braced as he brakes in a strike (`braced`), a foot nearer than this to where it will stand stays where it landed (m at
  *  a man's scale: a boot's length) */
 const BRACED_STEP = 0.3;
+/** Braking sideways in a strike (`bracesWide`), the foot on the side he goes to comes down this far `out` past where it
+ *  will stand (m at a man's scale), if he goes at least this fast (`from`, m/s) and that much sideways (`aside`, its
+ *  share): `within` s of his braking, but no swing quicker than `swing` s (leaving late, it was up 5 frames), eased out
+ *  at `eases` (1/s) while it is in the air. Nearer than `short` to there (m), it is there. Down, it stays `stays` s
+ *  whatever the next blow asks of it, as long as a braking step bears a man */
+export const WIDE_PLANT = tunable('widePlant', {
+  on: 1, out: 0.2, from: 1, aside: 0.4, short: 0.14, eases: 14, within: 0.16, swing: 0.12, stays: 0.3,
+});
 /** a rooted body's feet stay where they stand until he faces this far from where he was rooted (rad) */
 const ROOT_TURN = 0.35;
 /** a standing body turning faster than this (rad/s, `yawRate`) is wheeling round on its feet: it steps quicker, and
@@ -1098,6 +1106,21 @@ export class LegIK {
   /** braking as he strikes: he brakes on the feet he landed on, and takes a step only to somewhere (`BRACED_STEP`). Set
    *  each frame by the model (a runner's: the engine's port has none of it) */
   braced = false;
+  /** striking, and steered nowhere: stopping sideways, he braces himself on a foot put down wide (`WIDE_PLANT`). Set
+   *  each frame by the model, as `braced` is */
+  bracesWide = false;
+  /** the foot that braces him as he brakes (0 his left, 1 his right, -1 neither), and how far out it comes down (m) */
+  private braceFoot = -1;
+  /** whether he braces himself so in this stop, from its first frame on */
+  private hasBraced = false;
+  /** how long it has to come down in (s) */
+  private braceIn = 0;
+  /** whether it has left the ground for there */
+  private braceUp = false;
+  /** the foot that came down so in this stop, and bears him (-1 none yet) */
+  private bracedOn = -1;
+  private readonly braceOut = new Vec3();
+  private readonly braceTo = new Vec3();
   /** Each foot's shape, once the legs have first been solved. */
   soles: FootShape[] | null = null;
 
@@ -1724,6 +1747,7 @@ export class LegIK {
     _velocity.set(g.rootX - this.last.x, 0, g.rootZ - this.last.z).divideScalar(dt);
     const k14 = 1 - Math.exp(-dt * 14);
     this.vNow.copy(_velocity);
+    this.readBrace();
     this.v.lerp(_velocity, k14);
     const spWas = this.sp;
     this.sp += (_velocity.length() - this.sp) * k14;
@@ -1909,7 +1933,7 @@ export class LegIK {
     // closing step does: left till the body stood, the rear foot's step was still in the air half a second after the
     // keys were let go, and a body wheeling round then to shoot behind swept it across in front of the other leg)
     const bothDown = f.state === 'plant' && other.state === 'plant';
-    const closing = bothDown && f.stance > STRIDE_AFTER && this.closesStop(g, f, i);
+    const closing = bothDown && f.stance > STRIDE_AFTER && !this.stillBraces(f) && this.closesStop(g, f, i);
     // (but a leg dragged goes all the same: held for its next window, the first stride from standing landed in its own
     // and stayed there as the body set off, dragged two metres behind, and its next stride left in a 33 cm jump)
     const once = downAll || f.dragged;
@@ -2151,6 +2175,10 @@ export class LegIK {
       const after = second ? this.landingIn(other, by) + BRAKE_STEP : 0;
       f.pace = Math.max(f.pace, (1 - f.t) / Math.max(by, after));
     }
+    // (a walk's own swing brought it down as he stood: his boot hung a quarter of a second behind the other)
+    if (i === this.braceFoot) {
+      f.pace = Math.max(f.pace, Math.min(1 / WIDE_PLANT.swing, (1 - f.t) / Math.max(STOPPED_LEAST, this.braceIn)));
+    }
     // (by the cycle, so a cycle hurried for the other foot's reach brings this one down sooner, and at no less than
     // `STALL_PACE` of the pace planned as it left, for a cycle stalling mid-reversal; a stop's at its own pace, the
     // cycle winding down with the body: by the cycle alone, its last stride hung in the air)
@@ -2276,7 +2304,9 @@ export class LegIK {
     // for 13 frames as the body stopped)
     // (moving, up on its toes, not as the other has just left: a turn left a foot out of reach a few frames after the
     // other went, and it stepped at once, the legs swinging together)
-    const goes = this.moving ? !this.justLeft(g, f, other) : dev > NEAR_STEP * reach && other.state === 'plant';
+    // (nor the one he still braces himself on: the pelvis sinks onto it)
+    const braces = this.stillBraces(f), leaves = dev > NEAR_STEP * reach && other.state === 'plant' && !braces;
+    const goes = this.moving ? !this.justLeft(g, f, other) : leaves;
     const outOfReach = f.over && f.stance > 0.04 && goes && !this.standsWhereItRests(g, f, i);
     f.over = false;
     // (moving, a foot in trouble takes its stride early instead, in `walkFoot`: an extra step would break the left,
@@ -2305,10 +2335,10 @@ export class LegIK {
     if ((this.moving && !wheels) || own || held || given) return;
     // (moving, further than the stride's own early start: at a run a foot pushing off stays down till it is well
     // behind, and stepped here first, quickly, it left as a step rather than a stride, out of turn)
-    const slack = this.braced ? BRACED_STEP * g.scale : this.standingSlack(f) * reach;
+    const slack = this.brakesStriking ? BRACED_STEP * g.scale : this.standingSlack(f) * reach;
     const tooFar = this.moving ? this.farBehind(g) / 0.9 : slack;
     const otherDown = this.moving ? other.state !== 'timed' : other.state === 'plant';
-    const settled = f.stance > (this.moving ? 0.12 : 0.05);
+    const settled = f.stance > (this.moving ? 0.12 : 0.05) && !braces;
     // (at a walk, not while the other foot is in the air, unless dragged: both off the ground at once is a hop)
     if (this.moving && g.duty >= WALK_SUPPORT && other.state !== 'plant' && !f.dragged) return;
     if (outOfReach || ((crossed || dev > tooFar) && otherDown && settled)) this.beginStep(g, f, spot, dev);
@@ -2328,7 +2358,8 @@ export class LegIK {
     out.copy(f.stand!);
     out.z += f.split;
     out.x += f.splitAcross;
-    return out.applyMatrix4(g.rootMatrix);
+    out.applyMatrix4(g.rootMatrix);
+    return f === this.feet[this.braceFoot] ? out.add(this.braceOut) : out;
   }
 
   /** A body that stops with a planted foot a little ahead of or behind its stance's spot, along the way it faces, keeps
@@ -2336,7 +2367,9 @@ export class LegIK {
    *  foot the run had just put down went forward and back, 10 to 20 cm, as the body stopped. Only till the pose moves
    *  the spot or the body moves on. */
   private keepSplit(g: GaitFrame, f: Foot): void {
-    _local.copy(f.P).applyMatrix4(_rootInverse.copy(g.rootMatrix).invert());
+    _local.copy(f.P);
+    if (f === this.feet[this.braceFoot]) _local.sub(this.braceOut);
+    _local.applyMatrix4(_rootInverse.copy(g.rootMatrix).invert());
     const leg = g.thigh + g.shin, along = _local.z - f.stand!.z, across = _local.x - f.stand!.x;
     const kept = Math.abs(across) < SPLIT_ACROSS * leg && Math.abs(along) < SPLIT * leg;
     f.split = kept ? along : 0;
@@ -2360,7 +2393,7 @@ export class LegIK {
     // (its foot up at once: from rest, a step over in three frames never got it clear, and Hollis's boot went 15 cm
     // along the floor as he turned from his table, `lab scholarday --rounds uneven`)
     // (and one braced as he brakes: at a standing step's pace his boot hung 16 frames beside him as he leant back)
-    const quickly = wheeling || this.braced;
+    const quickly = wheeling || this.brakesStriking;
     f.fromRest = !this.moving && !quickly;
     const standing = quickly ? Math.min(0.25, 0.12 + dev * 0.2) : Math.min(0.4, 0.16 + dev * 0.3);
     f.dur = this.moving ? Math.min(0.3, Math.max(0.12, (1 - g.duty) * g.cycle)) : standing;
@@ -2766,6 +2799,59 @@ export class LegIK {
     return true;
   }
 
+  /** Braking as he strikes: his feet stay where they landed, but for a step to somewhere, and that a quick one. */
+  private get brakesStriking(): boolean { return this.braced || this.hasBraced; }
+
+  /** Has the foot on the side he goes to brace him as he begins to brake, and lets it go once it is down there. */
+  private readBrace(): void {
+    if (!this.bracesWide || !WIDE_PLANT.on) {
+      this.braceFoot = -1;
+      this.bracedOn = -1;
+      this.hasBraced = false;
+    } else if (this.braceFoot >= 0) {
+      this.followBrace(this.feet[this.braceFoot]);
+    } else if (!this.hasBraced && this.restingAt(_rest)) {
+      this.beginBrace();
+    }
+  }
+
+  /** The way he goes as he begins to brake says which foot braces him, and how far out. */
+  private beginBrace(): void {
+    const { facing, scale } = this.frame, speed = Math.hypot(this.vNow.x, this.vNow.z);
+    const leftX = Math.cos(facing), leftZ = -Math.sin(facing);
+    const aside = (this.vNow.x * leftX + this.vNow.z * leftZ) / Math.max(speed, 1e-3);
+    if (speed < WIDE_PLANT.from || Math.abs(aside) < WIDE_PLANT.aside) return;
+    this.braceFoot = aside > 0 ? 0 : 1;
+    this.hasBraced = true;
+    this.braceIn = WIDE_PLANT.within;
+    this.braceUp = this.feet[this.braceFoot].state !== 'plant';
+    this.braceTo.set(leftX * aside, 0, leftZ * aside).multiplyScalar(WIDE_PLANT.out * scale);
+    if (this.braceUp) this.braceOut.set(0, 0, 0);
+    else this.braceOut.copy(this.braceTo);
+  }
+
+  /** Whether `foot` is the one he braced himself on and still brings him to a stop: taken up again by the next blow's own
+   *  step it had borne him for four frames. */
+  private stillBraces(foot: Foot): boolean {
+    return foot === this.feet[this.bracedOn] && foot.stance < WIDE_PLANT.stays;
+  }
+
+  /** The bracing foot on its way out, or still to leave. */
+  private followBrace(foot: Foot): void {
+    const up = foot.state !== 'plant', { dt } = this.frame;
+    // (down there, it has done its work: the next blow's own step went out as wide of its stance too, and he fought on
+    // in a lunge, his feet a metre apart)
+    if (this.braceUp && !up) {
+      this.bracedOn = this.braceFoot;
+      this.braceFoot = -1;
+      return;
+    }
+    this.braceUp = up;
+    this.braceIn = Math.max(0, this.braceIn - dt);
+    // (eased out while it is in the air: moved at once, a foot all but down jumped 20 cm)
+    if (up) this.braceOut.lerp(this.braceTo, 1 - Math.exp(-WIDE_PLANT.eases * dt));
+  }
+
   /** Where foot `i` will stand once a stopping body rests `rest` from where it is now: its stance's spot (else under
    *  its hip) round there, on the level the body rests on (`out`). */
   private spotAtRest(g: GaitFrame, f: Foot, i: number, rest: Vec3, yaw: number, out: Vec3): void {
@@ -2779,6 +2865,7 @@ export class LegIK {
     }
     out.x += rest.x;
     out.z += rest.z;
+    if (i === this.braceFoot) out.add(this.braceOut);
     this.onBodyLevel(out, i, yaw, g.scale, g.rootX + rest.x, g.rootZ + rest.z, true);
   }
 
@@ -2796,6 +2883,12 @@ export class LegIK {
     const way = f.state === 'swing' ? f.dir : g.travel;
     const offX = f.B.x - _restSpot.x, offZ = f.B.z - _restSpot.z;
     const past = offX * way.x + offZ * way.z;
+    // (braced, it comes down there whatever it would have fallen short by: short, it landed behind his other foot)
+    if (this.hasBraced) {
+      f.B.x -= offX;
+      f.B.z -= offZ;
+      return -past || 1e-6;
+    }
     if (past <= 0) {
       const pull = 1 - smooth(-past / (REST_PULL * g.scale));
       f.B.x -= offX * pull;
@@ -2825,6 +2918,7 @@ export class LegIK {
     this.spotAtRest(g, f, i, _rest, g.pelvisYaw, _restSpot);
     const forwardX = Math.sin(g.facing), forwardZ = Math.cos(g.facing);
     const offX = f.P.x - _restSpot.x, offZ = f.P.z - _restSpot.z;
+    if (this.hasBraced) return Math.hypot(offX, offZ) > (i === this.braceFoot ? WIDE_PLANT.short : BRACED_STEP) * g.scale;
     if (this.braced && !this.leftBehind(g, f) && Math.hypot(offX, offZ) < BRACED_STEP * g.scale) return false;
     const along = offX * forwardX + offZ * forwardZ, across = offX * forwardZ - offZ * forwardX;
     return Math.abs(along) > SPLIT * g.legReach || Math.abs(across) > this.standingSlack(f) * g.legReach;

@@ -103,6 +103,13 @@ export function longestOff(planted: readonly (readonly boolean[])[]): { frames: 
   return longest;
 }
 
+/** The first frame a foot was down at least `least` ahead of the hips, the way the body was going: from then on it
+ *  holds the body up as it stops. Null where none was. */
+export function bracedAt(planted: readonly boolean[], ahead: readonly number[], least: number): number | null {
+  const at = planted.findIndex((down, frame) => down && ahead[frame] >= least);
+  return at < 0 ? null : at;
+}
+
 /** A place, or a velocity, over the ground. */
 interface OverGround {
   x: number;

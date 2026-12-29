@@ -2,6 +2,7 @@
 // measure
 // (`page/stride.ts`), which is handed what it asks of the lab: the hero, a set-up and a step.
 import { buildHero } from './hero.mjs';
+import { BodyDrawing } from './drawBody.mjs';
 import { gameHost } from './host.mjs';
 import { stageSeat } from './seatStage.mjs';
 import { paintNothing } from './unpainted.mjs';
@@ -18,10 +19,13 @@ const SEED = 7;
 const ARMOUR = ['helm', 'chest', 'hands'];
 
 const { classId, ...asked } = JSON.parse(process.argv[2]);
+/** Says how far this process is, so one that hangs is seen where it does. */
+const say = (what) => process.send({ said: `${classId}: ${what} (${process.uptime().toFixed(0)} s)` });
 // (the ways of holding weapons are the warrior's)
 if (classId !== 'warrior') delete asked.gear;
 const host = await gameHost({ width: 1280, height: 720 });
 const { load } = host;
+say('the host is up');
 await paintNothing(load);
 const { Node, PerspectiveCamera } = await load('/src/engine/api/index.ts');
 const { G } = await load('/src/state.ts');
@@ -41,15 +45,34 @@ G.arena.seats = [];
 G.arena.biome = 'crypt';
 G.arena.place = 'crypt';
 G.mode = 'run';
-const hero = await buildHero(load, classId);
+say('building him');
+let hero = await buildHero(load, classId);
+say('built');
 // (loaded once the hero has loaded the game's modules in his order: first, the overlay's were met half made)
 const { input } = await load('/src/core/input.ts');
 const renderer = await load('/src/core/renderer.ts');
 const { CAMERA } = await load('/src/data/balance.ts');
 const { setTunes } = await load('/tools/lab/page/tunes.ts');
 const { gearAs } = await load('/tools/lab/page/gearHeld.ts');
-hero.sits = false;
-hero.sandbox = false;
+plain();
+
+/** He neither sits down of himself nor casts for nothing. */
+function plain() {
+  hero.sits = false;
+  hero.sandbox = false;
+}
+
+/** A film's hero, built afresh for it: filmed again, one swung another blow and stood on his other foot. His sculpts
+ *  are kept, so it is a moment's work, where a process for each film built them all again. The clock starts over with
+ *  him, or his pose is another; his hands and the trim of his boots may still be drawn a little otherwise than the last
+ *  one's. */
+async function afresh() {
+  hero.dispose();
+  G.time = 0;
+  globalThis.__labSeed?.(SEED);
+  hero = await buildHero(load, classId, G.profile);
+  plain();
+}
 
 /** The keys and the aim of a frame, as the lab's page puts them in the game's input. */
 function press({ keys = [], m0 = false, m2 = false, aim, look }) {
@@ -72,13 +95,18 @@ function press({ keys = [], m0 = false, m2 = false, aim, look }) {
   }
 }
 
+/** Draws him for a film (`strides --film`), made for the model he has. */
+let drawing = null;
+
 /** What `page/stride.ts` asks of the lab. */
 const lab = {
-  player: hero,
+  get player() { return hero; },
   get model() { return hero.model; },
   get joints() { return hero.model.joints; },
 
   async setup({ at = [0, 0], facing = 0, gear, weapon, offhand, nocked, tune, wear, view = 'top', yaw = 0 }) {
+    if (asked.film) await afresh();
+    say(`set up${gear ? ` with ${gear}` : ''}`);
     setTunes(tune ?? {});
     // (his keys go by the camera's way: over his shoulder it looks the way he faces)
     renderer.setView(view);
@@ -110,6 +138,14 @@ const lab = {
     if (nocked) hero.nocked = 1;
   },
 
+  /** A picture of him as he stands, for a film's frame. */
+  picture(label, views, notes, { at, facing = hero.facing }) {
+    if (drawing?.root !== hero.model.root) drawing = new BodyDrawing(hero.model.root, hero.model.joints);
+    const pictures = drawing.from(views, at, facing);
+    const tiles = pictures.map(({ url, width, height }, k) => ({ view: views[k], png: url, width, height }));
+    return { label, tiles, notes };
+  },
+
   async step(count, frame = () => ({}), measure = () => undefined) {
     const rows = [];
     for (let f = 0; f < count; f++) {
@@ -128,6 +164,7 @@ const lab = {
 };
 
 const { stride } = await load('/tools/lab/page/stride.ts');
-const { lines, problems } = await stride(lab, asked);
-await new Promise((sent) => process.send({ lines, problems }, sent));
+const { lines, problems, moments } = await stride(lab, asked);
+if (drawing) lines.push(drawing.cost());
+await new Promise((sent) => process.send({ lines, problems, moments }, sent));
 process.exit(0);

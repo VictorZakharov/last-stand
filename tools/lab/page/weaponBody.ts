@@ -5,9 +5,9 @@
 // his thigh, and no measure said so (from play: "main problem here is axe shaft going through leg").
 import { Mesh, Node, Vec3 } from './sceneApi.ts';
 import type { Lab } from './lab';
-import { distinctCorners } from './corners';
-import { bodyShape } from '../../../src/entities/models/anatomy';
-import { capsuleDepth, ellipsoidDepth } from './bodyDepth';
+import { distinctCorners } from './corners.ts';
+import { bodyShape } from '../../../src/entities/models/anatomy.ts';
+import { capsuleDepth, ellipsoidDepth } from './bodyDepth.ts';
 
 /** into the body by this much a point counts (m): armour and cloth stand a little off the bones' capsules */
 const INTO_FROM = 0.01;
@@ -136,10 +136,33 @@ function describeInto(into: Into): string {
 
 const cm = (metres: number) => `${(metres * 100).toFixed(1)} cm`;
 
+/** How deep `piece`, a weapon in a hand of his, is in his legs alone (m; less than 0, that far off them), and in which
+ *  part of them. */
+export function intoLegs(lab: Lab, piece: Node): { depth: number; part: string } | undefined {
+  lab.joints.root.updateMatrixWorld(true);
+  return deepestInto(lab, '', piece, legsOf(lab)).deepest ?? undefined;
+}
+
 /** The legs (capsules round their bones, at their drawn radii) and the head, neck and trunk (the anatomy's solids), in the world. */
 function partsOf(lab: Lab): Part[] {
   const j = lab.joints;
   j.root.updateMatrixWorld(true);
+  const scale = j.root.scale.x;
+  const parts = legsOf(lab);
+  for (const solid of bodyShape(j).solids.filter((each) => !each.name.startsWith('thigh'))) {
+    const toSolid = solid.at.matrixWorld.clone().invert();
+    const depthAt = (point: Vec3) => {
+      _local.copy(point).applyMatrix4(toSolid).sub(solid.c);
+      return ellipsoidDepth(_local, solid.r) * scale;
+    };
+    parts.push({ name: solid.name, depthAt });
+  }
+  return parts;
+}
+
+/** The legs alone: a thigh, a shin and a foot a side, in the world. */
+function legsOf(lab: Lab): Part[] {
+  const j = lab.joints;
   const scale = j.root.scale.x;
   const parts: Part[] = [];
   for (const side of ['L', 'R'] as const) {
@@ -153,25 +176,19 @@ function partsOf(lab: Lab): Part[] {
     const heel = j[`ankle${side}`].localToWorld(new Vec3(0, -FOOT.down, -FOOT.heel));
     parts.push({ name: `${left} foot`, depthAt: (point) => capsuleDepth(point, heel, toes, FOOT.radius * scale) });
   }
-  for (const solid of bodyShape(j).solids.filter((each) => !each.name.startsWith('thigh'))) {
-    const toSolid = solid.at.matrixWorld.clone().invert();
-    const depthAt = (point: Vec3) => {
-      _local.copy(point).applyMatrix4(toSolid).sub(solid.c);
-      return ellipsoidDepth(_local, solid.r) * scale;
-    };
-    parts.push({ name: solid.name, depthAt });
-  }
   return parts;
 }
 
 /** The weapon's point deepest in the body this frame (none if he holds none): every corner of the surface of the
- *  parts shown in the main hand's grip, against each part of the body. */
-function deepestInto(lab: Lab, at: string, grip = mainGrip(lab)): { deepest: Into | null; head: Into | null } {
+ *  parts shown in the main hand's grip, against each of `against` (the whole body by default). */
+function deepestInto(
+  lab: Lab, at: string, grip = mainGrip(lab), against?: readonly Part[],
+): { deepest: Into | null; head: Into | null } {
   if (!grip) return { deepest: null, head: null };
   grip.updateWorldMatrix(true, true);
   grip.getWorldPosition(_gripAt);
   _gripWay.set(0, 1, 0).transformDirection(grip.matrixWorld);
-  const parts = partsOf(lab);
+  const parts = against ?? partsOf(lab);
   let deepest: Into | null = null, head: Into | null = null;
   grip.traverseVisible((object) => {
     const mesh = object as Mesh;

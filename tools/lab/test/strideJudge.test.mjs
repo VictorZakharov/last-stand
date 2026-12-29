@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  apart, between, fastestIn, jerksIn, lagOf, longestOff, pushesOf, seamsIn, shortestUp, snapsIn, swingOf, wholeStrides,
+  apart, between, bracedAt, fastestIn, jerksIn, lagOf, longestOff, pushesOf, seamsIn, shortestUp, snapsIn, swingOf,
+  wholeStrides,
 } from '../page/strideJudge.ts';
 
 const RAD = Math.PI / 180;
@@ -61,6 +62,13 @@ test('a foot down again a frame after it left is the shortest it was up, one sti
   assert.deepEqual(shortestUp(planted), { frames: 1, at: 8 });
   assert.equal(shortestUp([true, true, false, false]), null);
   assert.equal(shortestUp([false, false, true, true]), null);
+});
+
+test('a body stopping is held up from the first frame a foot is down ahead of it', () => {
+  const planted = [...'##...###'].map((down) => down === '#');
+  assert.equal(bracedAt(planted, [2, -5, 10, 25, 30, 28, 26, 25], 15), 5);
+  // (out there but in the air till it comes down under the body, or down and never out: nothing holds it up)
+  assert.equal(bracedAt(planted, [2, -5, 10, 25, 30, 8, 6, 5], 15), null);
 });
 
 test('the longest a body was off both its feet', () => {
