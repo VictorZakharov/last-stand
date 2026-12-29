@@ -25,6 +25,7 @@ import { heroDetail } from '../../../src/entities/models/armor';
 import { particles, type ParticleSpawn } from '../../../src/fx/particles';
 import { PIPELINES_ASKED } from '../../../src/engine/pipelinesAside';
 import { threadMark } from './callbacks';
+import { frameForCpu, watchTurnCpu } from './turnCpu';
 import { meshesAddedLine } from './meshesAdded';
 import { behindFrame } from '../../../src/game/behind';
 import { MESHES_ADDED } from '../../../src/engine/slowMeshes';
@@ -346,8 +347,12 @@ async function timedFrame(lab: Lab, input: () => Frame, phaseShown: ShownMateria
   if (label) {
     MESHES_ADDED.clear();
     threadMark(label, 'start');
+    frameForCpu(label);
   }
-  await lab.step(1, input, label ? () => threadMark(label, 'end') : undefined);
+  await lab.step(1, input, label ? () => {
+    frameForCpu();
+    threadMark(label, 'end');
+  } : undefined);
   const work = label ? [
     behindFrame.pieces ? `${behindFrame.slowest} ${ms(behindFrame.longest)} ms elapsed` : '',
     meshesAddedLine(MESHES_ADDED),
@@ -1313,6 +1318,7 @@ async function perfAtQuality(lab: Lab, options: PerfOptions): Promise<Report> {
   const settledFirst = await settling.settleBeforeTiming(lab, options.detailWorker);
   const detailBack = settling.detailInWorkerWhileTimed();
   // (what's added to the scene from here on, said with its stack where it asks for a pipeline first: `lateLines`)
+  const stopCpu = options.frames && options.threads ? watchTurnCpu() : undefined;
   const unwatched = watchAdds(G.scene);
   const compiled = programsCompiledInGame();
   const lateBefore = lateCompiles.length;
@@ -1429,6 +1435,7 @@ async function perfAtQuality(lab: Lab, options: PerfOptions): Promise<Report> {
       problems.push(...canary.problems);
     }
   } finally {
+    stopCpu?.();
     detailBack();
     await restore();
     unmultiplied();

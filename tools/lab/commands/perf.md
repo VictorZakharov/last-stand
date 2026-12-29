@@ -14,6 +14,12 @@ full turn. It checks that the hero moved at least a metre and the camera faced b
 room to walk. Chrome's thread clock measures CPU spent inside each game step. The numbered frames give
 elapsed times, background jobs and new meshes to help identify the work behind a peak.
 
+Combining `--threads` and `--frames` also splits peak CPU times into sections. The player's detail update
+and the engine render are counted separately from the player and the bridge that called them.
+“After draw” includes background building. “Other” includes the village update and any gaps before
+the draw. A V8 event listed in parentheses is already included. Each turn shows its first movement
+(frame 1) and the peak angle of every turn so you can compare the same view on successive passes.
+
 - `perf <skills>`: skills cast in turn as the player casts them (`page/perf.ts`; `maelstrom,glacialNova`), the
   biome's foes coming at the hero (`--foes`, 10), every frame timed as the game's performance report times it
   (`ui/perfHud.ts`, on the browser's clock: `perfClock`) and summed by phase: standing (60 frames), then from each

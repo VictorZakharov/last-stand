@@ -91,11 +91,12 @@ const MERGE_STEPS_MOST = 400;
  *  shows one a frame (`stillAsOne.ts`, each new to the engine as it's first drawn), and stood once the frames read
  *  a merge of one set, 10 draws fewer where it saves 48. */
 function standMerged(): void {
-  let shown = -1;
+  let shown = mergedMeshes();
   for (let step = 0; step < MERGE_STEPS_MOST; step++) {
     standHeroes(true, 0, true);
     const now = mergedMeshes();
-    if (now === shown) return;
+    if (now > shown + heroesStanding().length) throw new Error('more than one merge per hero in a step');
+    if (step > 0 && now === shown) return;
     shown = now;
   }
   throw new Error(`the hall's heroes still merging after ${MERGE_STEPS_MOST} steps`);

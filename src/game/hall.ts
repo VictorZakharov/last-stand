@@ -30,7 +30,7 @@ import { approach, heroShare, isWarm, needShare, want, warmed, warmingRuns, type
 import { headFor, headReady, preloadHeads } from '../entities/models/head';
 import { builtInSlices, type SliceMs } from '../entities/models/steps';
 import { HALL, TERRACE, YARD_DUMMIES, YARD_DUMMY_FACING } from '../data/village';
-import { StillAsOne, stillAsOne } from '../entities/models/stillAsOne';
+import { STILL_SLICE_MS, StillAsOne, stillAsOne } from '../entities/models/stillAsOne';
 import { registerCull } from '../world/culls';
 import { buildableLook, previewLooks, profileLook, readyLook } from './looks';
 import { perfClock } from '../core/perfClock';
@@ -394,6 +394,7 @@ export function standHeroes(on: boolean, dt: number, still = false): void {
   if (standing.length > want.length || standing.some((p, i) => p.cls.id !== want[i])) {
     standDown();
   }
+  let added = false;
   const next = want[standing.length];
   if (next && builtToStand(next)) {
     const id = next, i = CLASS_IDS.indexOf(id);
@@ -410,6 +411,7 @@ export function standHeroes(on: boolean, dt: number, still = false): void {
       player.heroAsOne.muteShadows(true);
       G.scene.add(player.obj);
       standing.push(player);
+      added = true;
       performance.mark('hero on the dais ' + id);
     }
   }
@@ -431,9 +433,15 @@ export function standHeroes(on: boolean, dt: number, still = false): void {
   // The hero posed this turn already updates his detail in animateBody. The others still follow the camera.
   for (const p of standing) if (p !== posing) p.farDetail.update(G.camera.position.distanceTo(p.obj.position));
   for (const p of standing) holdStill(p, still);
-  // (merged a slice a frame once held, after his far detail is set: a part's geometry changed merges him again)
-  for (const p of standing) stillOf.get(p)?.step();
-  if (still) for (const p of standing) waited.set(p, 0);
+  // Registering a rig already costs a frame's slice. Show the unmerged pieces immediately,
+  // then share one time budget. Small sets can finish together without delaying the second hero.
+  if (still) {
+    let left = added ? 0 : STILL_SLICE_MS;
+    for (const p of standing) {
+      left = stillOf.get(p)!.step(left);
+      waited.set(p, 0);
+    }
+  }
   if (posing) {
     posing.glances = true;
     posing.update(waited.get(posing)!);

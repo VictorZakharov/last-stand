@@ -34,6 +34,12 @@ showed 100 ms in `mergeHeroSlotIndexed` in a 215 ms opening frame. `lab behind -
 draw's slot reuse, restored casters and the cost of the background pieces. Counting new players alone missed
 the merge because all three player objects were already built.
 
+**Pooled pieces on the dais** (`farDetail.ts`). Check the piece's own `castShadow` before requesting a
+sun caster. An unused request went into the shared queue and the live player's detail update spent several
+frames uploading it. The mage and warrior alone added 3.8 MiB while turning toward the hall on High.
+Leave a shared geometry's caster in place for other users. When the display can cast again, the pool
+checks it against the current sun rung. The prepared unified shadow slots still serve hero selection.
+
 **Choosing a hero** (`game/hall.ts`, report J7ZE-JYG5). The playable copy has its own pieces, merged meshes
 and casters. Prepare all three in `spareSteps` on both paths into the hall. Ask the worker for shadow indices
 before handing over the pieces, so the first draw can keep the caster buffers too. On a return the spare can

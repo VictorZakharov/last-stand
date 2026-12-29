@@ -7,6 +7,7 @@
 // A/B.
 import { registeredWhole, setWholeGeometry } from './wholeGeometry';
 import { Attribute, Geometry, InstancedMesh, Material, Mesh, Node } from '../../engine/api/index.ts';
+import { ownerName } from '../../engine/slowMeshes';
 import { G } from '../../state';
 import {
   coarseFoeIndex, coarseIndex, detailPending, detailSettled, farFoeIndex, shadowDetailVersion, shadowsWhole, tickDetail,
@@ -217,7 +218,7 @@ function handCastersOver(left: number): number {
     const [mesh, caster] = castersWaiting.shift()!;
     if (handed.has(caster)) continue;
     const standIn = new Mesh(caster, mesh.material);
-    standIn.name = `${mesh.name} cast`;
+    standIn.name = `${ownerName(mesh)} cast`;
     farHandOver.prepare?.([standIn]);
     handed.add(caster);
     FAR_SAID.castersHanded++;
@@ -391,7 +392,9 @@ export function farDetail(root: Node | readonly Mesh[], foe = false, whole = fal
       if (inPool === 'pooled') poolHeld = true;
       const geometry = inPool === 'pooled' ? pair.whole : rungGeometry(pair, pair.hand ? wantHands : want);
       if (pair.mesh.geometry !== geometry) pair.mesh.geometry = geometry;
-      if (inPool === 'pooled') castFromSunRung(pair, sun);
+      // The roof mutes the distant dais. The draw cannot use a caster there. Leave any shared
+      // geometry's existing caster alone, and check the sun again when this piece can cast.
+      if (inPool === 'pooled' && pair.mesh.castShadow) castFromSunRung(pair, sun);
     }
     rung = want;
     handRung = wantHands;

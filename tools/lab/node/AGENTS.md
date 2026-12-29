@@ -61,6 +61,9 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   The timing error still fails the command. On long Crypt walks collect only the frame marks. All browser
   tasks together overflowed the 64 MiB trace and exceeded 30 s of delivery time. Report a missing thread clock as
   unknown. Short traces can still use their enclosing task as an upper bound.
+  With `perf --threads --frames`, read the nested spans in `turnCpu.mjs` using the same clock and
+  subtract children from their parents. Trace results for the same frame number on successive spins
+  distinguish expensive views from a single interruption or a background upload.
   With `--work`, pair every measured step with the render batch and bitmap acceptance by label.
   Only thread timestamps count toward the CPU limit. Keep the original wall gates under `--strict`.
   Place the end mark in the synchronous measurement callback of `lab.step`. On every 30th WebGL

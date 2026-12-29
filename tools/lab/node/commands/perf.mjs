@@ -311,7 +311,8 @@ export default {
       spin: Boolean(options.spin),
       fly: Boolean(options.fly),
     };
-    return frameThreads(side, command.threads, () => side.command('perf', command), true, { phases: true });
+    return frameThreads(side, command.threads, () => side.command('perf', command), true,
+      { phases: true, slices: command.frames });
   },
   // (`--coming --pictures`: each side's pictures of the crowd, a sheet each, in tools/lab/out/perf)
   // (`--partners-film`: each side's frames made into an mp4 in tools/lab/out/perf/film instead)
