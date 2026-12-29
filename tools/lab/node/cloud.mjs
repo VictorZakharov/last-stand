@@ -62,6 +62,8 @@ const REFUSED_SESSION = 'status of 401 (Unauthorized)';
 const BOUGHT = { house: { id: 'candlesticks', spot: 'mantel-1' }, closed: { id: 'helm', spot: 'stack-2' } };
 /** how long the closed page's change is given to be packed before the page goes (a player's close is slower), ms */
 const BEFORE_CLOSE_MS = 300;
+/** past this, what a device saved as it was played has gone up to the service (it goes 3 s after the save) */
+const GONE_UP_MS = 8_000;
 /** how long the service is given to hear a closed page's last write, ms */
 const AFTER_CLOSE_MS = 5_000;
 /** the screens the lobby's trouble card is pictured on: a desktop and a phone held sideways (src/ui/AGENTS.md's
@@ -250,8 +252,11 @@ async function link(run) {
   await a.click('#cloud-dialog .dc-buttons button', 'Not now');
   await a.until((state) => !state.dialog.open, 'put the offer away');
   // (playing slot 1 saved its hero, which goes up 3 s later and draws the bar again: a click on the bar before the kit
-  // has drawn the new one lands on nothing, with the lab's frames parked)
-  await a.until((state) => state.status === 'synced' && state.lastSync > synced.lastSync, 'synced the hero it plays');
+  // has drawn the new one lands on nothing, with the lab's frames parked. On a slow PC it had gone up before `synced`
+  // was read, and no other came: past `GONE_UP_MS` there's none to wait for)
+  const began = Date.now();
+  await a.until((state) => state.status === 'synced'
+    && (state.lastSync > synced.lastSync || Date.now() - began > GONE_UP_MS), 'synced the hero it plays');
   await a.settle();
   await accountMenu(run, problems);
   const lines = [`the saves moved: slot ${moved}`, `A's slots: ${slotsText(slots)}`, `the service holds ${kept} (${Object.keys(save).join(', ')})`];
@@ -516,7 +521,7 @@ async function readUntil(read, test, ms) {
 /**
  * `settings`: A turns its music down, filters its hero's stash and switches the castle off, saving no hero after. The
  * service must have them with no sync asked for, and B, once synced, must play them with nothing opened again: the volume
- * heard, the slider at it, its stash filtered, its menu's castle off and saying it waits for a reload. `--canary` takes
+ * heard, the slider at it, its stash filtered, the castle off in its menu and in its village. `--canary` takes
  * the volumes out of B's downloads.
  */
 async function settings(run) {
@@ -550,7 +555,7 @@ async function settings(run) {
   expect(problems, 'B\'s stash filtered', after.filtered, true);
   if (before.castle) {
     expect(problems, 'the castle on in B\'s menu', after.castle.on, false);
-    expect(problems, 'B\'s menu offering the reload that takes', after.castle.waits, true);
+    expect(problems, 'the castle on in B\'s village', after.castle.plays, false);
   }
   const castleText = (castle) => (castle ? `, castle ${castle.on ? 'on' : 'off'}` : '');
   const text = ({ music, slider, filtered, castle }) =>

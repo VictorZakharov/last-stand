@@ -12,6 +12,7 @@ const PARTS = [
   'befriend-1: a partner in the room asked to be friends, ctl fr? (the asker\'s friend code), fry (a yes, with the other\'s code) and frn (a no, and why) (net/befriend.ts)',
   'bellwarden-2: the Bell-Warden as the Cantor guard alone, its toll and its swing, enemy fx toll and bellSwing (entities/bosses/bellwarden.ts)',
   'belt-skulls-1: the Ossuary Twins belt skulls thrown, the enemy fx `beltSkull` (entities/twinSkulls.ts)',
+  'beta-features-1: the welcome says which beta features the room plays with, its host\'s, betas (core/betaFeatures.ts)',
   'bosses-1: the weak-spot window of a boss, enemy fx bossWeak (entities/bossKit.ts)',
   'brews-1: which of three beers a guest asks the keeper for, tv? ale brew, and which is in each mug, the ledger\'s brew (world/tavernKeeper.ts)',
   'cantor-2: an encounter, its guards and its boss ward, the Cantor chant, its warnings (graveRing), grave hands and dirge, its choir\'s ring (choirRing), its risen graves (graveStone, graveLife), enemy fx (entities/bosses/cantor.ts)',

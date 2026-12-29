@@ -1,0 +1,1 @@
+The castle switches on and off in Settings at once, with no reload.

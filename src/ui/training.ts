@@ -93,6 +93,9 @@ export function initTrainingTracker(): void {
   });
 }
 
+/** Whether it's still saying that the training or a tutorial is finished. */
+export const trainingSaid = (): boolean => finishing > 0;
+
 function finish(says: string): void {
   finishedLine.textContent = says;
   finishing = FINISHED_FOR;

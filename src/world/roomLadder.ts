@@ -159,7 +159,10 @@ export class RoomLadder {
       if (fewer.includes(mesh.geometry)) mesh.geometry = whole;
       for (const geometry of fewer) geometry?.dispose();
     }
-    for (const { mesh, whole } of this.copies) mesh.geometry = whole;
+    for (const { mesh, whole, afar } of this.copies) {
+      mesh.geometry = whole;
+      afar.dispose();
+    }
     this.meshes = [];
     this.copies = [];
     this.found = false;

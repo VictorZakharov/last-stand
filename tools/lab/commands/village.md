@@ -211,7 +211,8 @@ let go played by the page (`escClosesHelp`: no pause menu; `--canary` asks for t
 heroes over the shoulder, turned to its door (V pressed: the village's top view is its panels'), the frame drawn
 with what stands outside culled by the doorway (`world/doorways.ts`) and drawn whole, at midnight and noon:
 the scene's draws must fall and at most 0.05% of the pixels change (`page/villageHallCull.ts`: 425 draws to
-297, none changed; `--canary` culls all outside the hall, the doorway or not: 0.74% changed); the terrace's
+297, none changed; the frame drawn culled, whole and culled again, and a pixel counted only where the whole frame
+differs from both, as two frames culled alike differ by up to 0.02% now and then; `--canary` culls all outside the hall, the doorway or not: 0.74% changed); the terrace's
 stair walked up, the body's height on its top (`obj.position.y`:
 the player's `pos.y` is always 0, and a reading of it said 0 m up); in the close view (V), mouse look asking for the
 pointer on the square and letting it go once the hall of heroes is used (`pointerWanted` in `core/input.ts`: its

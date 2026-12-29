@@ -3,7 +3,7 @@
 // screen); heights are over the village's ground. It's laid out as a hamlet grows, not on a grid: its palisade wanders
 // round it, its roads wind, its cottages stand each its own way, and its two ways out are places of their own, the
 // crypt's sunken entrance north-east and a grove of the Thornwood south-west, each with its portal before it.
-import { offered, type BetaFeature } from '../core/betaFeatures';
+import type { BetaFeature } from '../core/betaFeatures';
 import type { BiomeId } from './biomes';
 import type { RoomId } from './houses';
 import { grown } from './villageGrown';
@@ -50,7 +50,8 @@ export interface VillageObject {
   verbOnly?: boolean;
   /** whether it's away now, not there to use or name (a curio sold off Odo's stand: game/decorShop.ts) */
   away?: () => boolean;
-  /** the beta feature it's part of (core/betaFeatures.ts): not in the village at all while that's off */
+  /** the beta feature it's part of (core/betaFeatures.ts): it stands there while that's off, but used it says how to
+   *  switch it on (`asleep`, game/villageUses.ts) */
   beta?: BetaFeature;
 }
 
@@ -308,7 +309,7 @@ const PLACES = import.meta.glob<() => VillageObject>('./places/*.ts', { eager: t
 export const VILLAGE_OBJECTS: readonly VillageObject[] = [
   portalObject('crypt', 'Portal to the Crypt', 'Enter the Crypt'),
   portalObject('forest', 'Portal to the Thornwood', 'Enter the Thornwood'),
-  ...Object.values(PLACES).map((place) => place()).filter(offered),
+  ...Object.values(PLACES).map((place) => place()),
 ];
 
 /** The hours of the village's day: its light from the hour of the player's clock (a co-op guest's, the host's).

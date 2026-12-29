@@ -83,12 +83,20 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#sound-and-camer
   Its canary holds the worker too, while keeping the ordinary co-op startup so the host begins at a live countdown.
 - `betaFeatures.ts`: what's merged before it's done, off in production till the player switches it on in the pause menu,
   on in dev builds and every PR's preview (from the owner: "we need to keep the portal to castle only in PRs", "castle
-  will be on by default on all PR branches"). A house, a place or a village object says which it's of (`beta`), and the
-  tables leave it out (`offered`), so nothing downstream asks. What isn't in a table asks `betaOn`: the arch's trodden
-  ground and its keep-off (`world/villageMaskData.ts`, `world/villagePlan.ts`), or a player without it had a bare patch on
-  the green. The player's choice is read as the module loads, never set by one of `main.ts`'s first imports: a build's
-  chunks load the tables before those, and the arch stood in dev and in no build. A worker is told (`setBetas`), and in Node (the
-  tests, the headless fight) every beta is off. `tools/castle/test/beta.test.ts`, `lab pwa --part castle`.
+  will be on by default on all PR branches"). A choice takes effect at once (from the owner: "why do we need to reload
+  the game to show the castle portal ?"): the choice was read once as the page loaded and the village built by it, its
+  tables, trees, grass and arch, so only a reload showed another. Now nothing is built, listed or left out by a
+  feature. A house, a place or a village object says which it's of (`beta`), stands there either way and asks `betaOn` as
+  it's drawn or used, and who has something to do as it changes is told (`onBetaChange`: a hero in a room of one switched
+  off is put out before its door, `game/rooms.ts`). An object of one that's off is asleep (`asleep`,
+  `game/villageUses.ts`): the castle's arch stands dark, and used it says he has to opt in and where (from the owner:
+  "keep the portal there for both enabled and disabled beta feature, but portal should be off if disabled";
+  `ui/screens/betaNotice/`, which also asks a new player once whether to try it, and tells one who has it on once).
+  Never read a choice as a module loads, nor keep what `betaOn` said. In a party everyone plays by the host's choices
+  (`holdBetas`: his from `hostRoom`, a guest's from the `betas` of his welcome, let go in `leaveRoom`, `net/session.ts`),
+  which nobody can change till he leaves. A worker, with no storage, can't know what he chose and reads the build's
+  default: nothing a worker builds may turn on a beta. `tools/castle/test/beta.test.ts`, `lab castleswitch`, `lab pwa
+  --part castle`, `lab coop --scenarios betas`.
 - `flight.ts`: a staged shot's eased flight (`Shot.ease` in `renderer.ts`, the curio spots'), a film's crane (from
   the owner: "more cinematic and less jarring", "motion should be smoooth like a movie"). Seven numbers (the camera's
   place, its look as a yaw, a pitch and how far off the point looked at stands, its view's width) on a quintic

@@ -166,6 +166,7 @@
 // (24 entries more). In the village the hall facing out is 15 to 18 draws and 17 to 60 thousand triangles more: from
 // well aside, a window's view had one side turned about and what it showed was left out (world/doorCones.ts), and at
 // this stand a column hides it. The other five are the arch's again, 5 to 9 draws, in previews and with its beta on.
+// (Since #1905 the arch stands there for every player: with the castle off it's dark, its swirl and motes not drawn.)
 
 /** draws, triangles, materials switched, programs switched */
 export type Budget = [number, number, number, number];

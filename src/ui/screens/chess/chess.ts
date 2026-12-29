@@ -5,6 +5,7 @@
 // Keep piece picking and drag targets in chessMarks, views 1–6 in chessShot.
 import { closedFrom, villageObject } from '../../../game/village';
 import { villageUse } from '../../../game/villageUses';
+import { on } from '../../../events';
 import { G } from '../../../state';
 import { sfx } from '../../../core/audio';
 import { input, isDown, wasPressed } from '../../../core/input';
@@ -504,6 +505,21 @@ function leave(exitTable = false): void {
   }
   finishTable(!exitTable && !!(m || four));
 }
+
+/** The table left behind as he's put out of its building with it open (a beta feature switched off within it,
+ *  game/rooms.ts): away whatever is going on there, a game in play over as by walking off. Else its panel and its
+ *  camera stayed up over the village. */
+function leftBehind(room: string): void {
+  if (!chessOpen() || from?.room !== room || G.mode !== 'menu') return;
+  if (ratings.editing()) ratings.cancel();
+  if (reactions.open) reactions.toggle();
+  leave(true);
+  if (!chessOpen()) return;
+  // (a rated game asks before it's given up: it's over once he's out of its room, and is left then)
+  updateChessMatch();
+  leave(true);
+}
+on('roomLeft', leftBehind);
 
 /** The chair belongs to the table. Resetting the game or switching panels must never start a rise. */
 function finishTable(back: boolean): void {

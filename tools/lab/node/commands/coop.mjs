@@ -38,6 +38,7 @@ export default {
         'inspect',
         'wall-touch',
         'banks',
+        'betas',
         'helpers',
         'load', 'load-servers',
         'gear-between',
@@ -60,6 +61,8 @@ export default {
         'versus', 'ai-heroes',
       ],
       help: 'the scenarios (all the hero can play by default): walk, foes, shoot, evade (a ranger or a mage), dodge, '
+        + 'betas alone: a beta feature (the castle) goes by the host\'s choice for the whole party, which nobody '
+        + 'in it can change (its canary the guest deaf to it); '
         + 'castle alone: take the party into Highwarden and back, checking the folk on arrival and partners in both rooms '
         + '(--cold for a first visit; canary hides a partner); '
         + 'outline-battle alone (the partner through a swarm, with the outline on and off), '

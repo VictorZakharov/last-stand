@@ -14,7 +14,7 @@ import {
 } from './page.mjs';
 import { startTrace } from './trace.mjs';
 import { partsOf, VARIANTS } from './variants.mjs';
-import { castleOn, skipTraining } from './villageWalks.mjs';
+import { castleOn, skipTraining, toldOfCastle } from './villageWalks.mjs';
 import { VIEWS } from './options.mjs';
 import { resizeTrips, windFitRead, windFitRecording } from './windFit.mjs';
 
@@ -57,12 +57,14 @@ const RESTARTED = {
 };
 
 /** `browser`'s first context made ready for a boot: never taking the pointer, the boot recorded from each document's
- *  start (and where its exit draws, with `--resize`), the castle switched on where the walk goes there, `variant`
- *  (each of its parts) applied before the page's scripts, the performance overlay shown if `perf`, Auto's quality where
+ *  start (and where its exit draws, with `--resize`), told of the castle's beta, the castle switched on where the walk
+ *  goes there, `variant` (each of its parts) applied before the page's scripts, the performance overlay shown if
+ *  `perf`, Auto's quality where
  *  `auto` says a device settled it and the battleground where `biome` is given (their cookies, set for `url`). */
 async function bootContext(browser, url, variant, options) {
   const context = browser.contexts()[0] ?? (await browser.newContext());
   await context.addInitScript(noCapture);
+  await context.addInitScript(toldOfCastle);
   const stalls = { stallBlow: options.stallBlow, stallLobby: options.stallLobby };
   const blinks = { blinkExit: options.blinkExit, blinkFrames: BLINK_FRAMES };
   const plants = { plantGpuWait: options.plantGpuWait };

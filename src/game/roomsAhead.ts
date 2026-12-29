@@ -417,6 +417,8 @@ function nearDoors(at: RoomId): boolean {
     // (the chair field has no door, only a spot on the square its address leads from: held by it, its 10,000 chairs
     // stayed the engine's for as long as he stood round the fountain)
     if (HOUSES[id].later && !HOUSES[id].from) return false;
+    // (nor one that's switched off: put out of it he stands before its door, and all of it stayed the engine's)
+    if (!offered(HOUSES[id])) return false;
     const door = houseDoor(id);
     return Math.hypot(door.x - p.x, door.z - p.z) < LET_GO_FAR;
   });

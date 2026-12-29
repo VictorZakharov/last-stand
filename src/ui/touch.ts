@@ -23,6 +23,7 @@ import { SKILL_KEYS } from '../loot/loadout';
 import { cooldownText, makeSkillSlot } from './hud';
 import { holdWithoutMenu } from './longPress';
 import { useOffered } from '../game/keyTakers';
+import { verbOf } from '../game/villageUses';
 import { gearOpenable, gearOpenBetweenWaves } from '../game/gearBetweenWaves';
 import { hideTooltip } from './tooltip';
 import { uiScales } from './scale';
@@ -432,7 +433,7 @@ function updateVillageRow(on: boolean, bagOnly: boolean): void {
   const holds = !!near && village.holds(near);
   // (its fill, a layer of its own moved by its transform alone: the hold's share)
   if (holds) $('#touch-village .tv-fill').style.transform = `scaleX(${village.held().toFixed(3)})`;
-  const says = offered ? offered.verb : near ? (holds ? `Hold · ${near.verb}` : near.verb) : '';
+  const says = offered ? offered.verb : near ? (holds ? `Hold · ${verbOf(near)}` : verbOf(near)) : '';
   if (says === useSays) return;
   useSays = says;
   const use = $('#touch-village .tv-use');

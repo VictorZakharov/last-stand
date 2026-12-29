@@ -1,49 +1,54 @@
 // The pause menu's Beta features (Settings): the features still being built that a player may switch on early
-// (core/betaFeatures.ts), each a row with On and Off. The choice is saved to the player's account. What a feature adds
-// is built as the game loads, so a choice holds from the next load, and Reload shows beside it while it differs from
-// what's running: in the lobby alone, as a reload in a run loses all that isn't banked.
+// (core/betaFeatures.ts), each a row with On and Off. A choice takes effect as it's made and is saved to the player's
+// account. In a party everyone plays by the host's choices, so the rows show those and can't be changed till he
+// leaves it.
 import { sfx } from '../core/audio';
-import { BETA_FEATURES, betaPending, betaWanted, chooseBeta } from '../core/betaFeatures';
+import {
+  BETA_FEATURES, betaEntry, betaOn, betasHeld, chooseBeta, onBetaChange, readBetasAgain, type BetaFeature,
+} from '../core/betaFeatures';
 import { cloudTouched } from '../loot/cloud';
-import { G } from '../state';
+import { isHost } from '../net/role';
 
-const reloadButton = (): HTMLButtonElement | null => document.querySelector('#btn-beta-reload');
+const buttonsOf = (feature: BetaFeature): NodeListOf<HTMLButtonElement> =>
+  document.querySelectorAll<HTMLButtonElement>(`#opt-beta-${feature} button`);
 
-/** The rows as the player's choices stand, and Reload while one waits for it. */
+/** The rows as the features stand now. */
 export function renderBetaOptions(): void {
+  const held = betasHeld();
   for (const feature of BETA_FEATURES) {
-    const wanted = betaWanted(feature) ? 'on' : 'off';
-    for (const button of document.querySelectorAll<HTMLElement>(`#opt-beta-${feature} button`)) {
-      button.classList.toggle('active', button.dataset.g === wanted);
+    const now = betaOn(feature) ? 'on' : 'off';
+    document.querySelector(`#opt-beta-${feature}`)?.classList.toggle('held', held);
+    for (const button of buttonsOf(feature)) {
+      button.classList.toggle('active', button.dataset.g === now);
+      button.disabled = held;
     }
   }
-  const reload = reloadButton();
-  if (!reload) return;
-  const inLobby = G.mode === 'menu';
-  reload.classList.toggle('hidden', !BETA_FEATURES.some(betaPending));
-  reload.disabled = !inLobby;
-  reload.textContent = inLobby ? 'Reload to apply' : 'From your next visit';
+  const why = document.querySelector('#beta-held');
+  why?.classList.toggle('hidden', !held);
+  // (told that it's the host's choice, the host himself would take it for one he can make now)
+  if (held && why) why.textContent = isHost() ? 'Locked in a party' : 'The host\'s choice';
 }
 
-/** Wires each feature's On and Off, and Reload. */
+/** The player's choice for `feature`, made here: in effect at once, and sent up with their account. */
+export function chooseBetaFor(feature: BetaFeature, on: boolean): void {
+  chooseBeta(feature, on);
+  cloudTouched();
+}
+
+/** Wires each feature's On and Off, kept as the features stand however they change. */
 export function initBetaOptions(): void {
   for (const feature of BETA_FEATURES) {
-    for (const button of document.querySelectorAll<HTMLElement>(`#opt-beta-${feature} button`)) {
+    for (const button of buttonsOf(feature)) {
       button.onclick = () => {
         sfx.click();
-        chooseBeta(feature, button.dataset.g === 'on');
-        cloudTouched();
-        renderBetaOptions();
+        chooseBetaFor(feature, button.dataset.g === 'on');
       };
     }
   }
-  const reload = reloadButton();
-  if (reload) {
-    reload.onclick = () => {
-      if (G.mode !== 'menu') return;
-      sfx.click();
-      location.reload();
-    };
-  }
+  onBetaChange(renderBetaOptions);
+  // (chosen in another tab of the game, or all its storage cleared there: no key)
+  addEventListener('storage', ({ key }) => {
+    if (key === null || BETA_FEATURES.some((feature) => key === betaEntry(feature))) readBetasAgain();
+  });
   renderBetaOptions();
 }

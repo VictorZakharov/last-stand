@@ -72,7 +72,7 @@ import { openGuide, closeGuide, guideOpen, type GuideSection } from './ui/guide/
 import { portrait, stepPortraits } from './ui/guide/portraits';
 import { gearOpenBetweenWaves, setGearBetweenWaves, toggleGearBetweenWaves, updateGearBetweenWaves } from './game/gearBetweenWaves';
 import { curiosWaiting } from './ui/curioPicture';
-import { renderBetaOptions } from './ui/betaOptions';
+import { readBetasAgain } from './core/betaFeatures';
 import { initMenus, showMenu, showSummary, hideSummary, showPause, menuStowed, lobbyPractice, barInBag, selectedWave, trainingSelected, selectTraining, selectedTrainingOpts, lobbyViewShift, renderMenu, renderVolumeOptions, markNew, clearOverlays, openPanels, panelsOpen, showHelp, helpOpen, hideHelp, changeHero as askForHeroes, type Panels } from './ui/menus';
 import { initVillageCard, showVillageCard, villageCardOf } from './ui/villageCard';
 import { initPvp, renderPvp } from './ui/pvpMenu';
@@ -85,7 +85,7 @@ import { closeTalk, welcoming } from './ui/screens/talk/talk';
 import { facesWaiting, stepFaces } from './ui/folkFace';
 import { studyPicturesWaiting } from './ui/screens/study/foeCard';
 import { closeDialogs, dialogKeys, dialogOpen, playingAtTable } from './ui/dialogs';
-import { useOf, villageUse, type UseOf } from './game/villageUses';
+import { useNowOf, villageUse, type UseOf } from './game/villageUses';
 import { initDuel, quitDuel, setupNow, type DuelSetup } from './game/duel';
 import { updateDuelHud, showDuelResult, hideDuelResult } from './ui/duelHud';
 import { showMerchant } from './ui/screens/merchant/merchant';
@@ -786,7 +786,7 @@ const villageActive = (): boolean =>
 /** A village object used (game/village.ts): what it opens (game/villageUses.ts, each kind registered by its owner). */
 function useObject(o: VillageObject): void {
   sfx.click();
-  useOf(o.use).use(o);
+  useNowOf(o).use(o);
 }
 
 /** What's put away before an object opens what it opens: a card, the panels. */
@@ -852,12 +852,12 @@ villageUse('guide', { use() { clearForUse(); showGuide(); }, shows: () => guideO
 /** The hero walked off from `o`, whose panel or card was open: put away. */
 function leaveObject(o: VillageObject): void {
   if (villageCardOf() === o) showVillageCard(null);
-  useOf(o.use).leave?.(o);
+  useNowOf(o).leave?.(o);
 }
 
 /** Whether what `o` opened is still up. */
 function objectShows(o: VillageObject): boolean {
-  return useOf(o.use).shows(o);
+  return useNowOf(o).shows(o);
 }
 
 /** The inventory or the stash opened or put away: the chest's lid follows; put away, the village forgets it. */
@@ -1415,7 +1415,7 @@ function reloadHeroInPlace(id: string): void {
 function settingsCameDown(): void {
   readVolumesAgain();
   renderVolumeOptions();
-  renderBetaOptions();
+  readBetasAgain();
   readPortraitsAgain();
   if (G.player.colour !== ownColour()) G.player.setColour(ownColour());
 }

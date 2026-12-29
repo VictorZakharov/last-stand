@@ -1,10 +1,12 @@
 // `lab pwa`'s castle: Highwarden, a beta most players never open (src/core/betaFeatures.ts), met on this tree's
-// production build as they meet it. A first visit must name it nowhere and fetch nothing of it, its worker's install
-// included (scripts/castleFiles.ts). Switched on in the pause menu it must be there from the reload on, its files
-// fetched only as he goes. With no connection its arch must say so and leave him where he stands, the other houses'
-// doors opening still, and once the connection is back he must get in. Last, gone in once, he must get in again with no
-// connection: what he fetched is kept. (From the owner: "check that castle is lazy loaded... so that main gameplay is
-// not affected while we build it", "users can toggle in the menu".)
+// production build as they meet it. A first visit must fetch nothing of it, its worker's install included
+// (scripts/castleFiles.ts), its arch dark on the green: told of it once and saying no, he's told at the arch where to
+// switch it on, and is in no castle. Switched on in the pause menu it must be there with no reload, its files fetched
+// only as he goes. With no connection its arch must say so and leave him where he stands, the other houses' doors
+// opening still, and once the connection is back he must get in. Gone in once, he must get in again with no
+// connection: what he fetched is kept. Last, switched off from within, he must be back in the village. (From the
+// owner: "check that castle is lazy loaded... so that main gameplay is not affected while we build it", "users can
+// toggle in the menu".)
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launchBrowser } from './browser.mjs';
@@ -14,15 +16,28 @@ import { StaticHost } from './staticHost.mjs';
 const BASE = '/last-stand/';
 /** where the player's choice is kept (`betaEntry`) */
 const CHOICE = 'last-stand.beta.castle.v1';
+/** the cookie that shows the small performance overlay, which counts the pipelines first asked for in play */
+const OVERLAY = { name: 'last-stand-perf-hud', value: 'mini' };
+/** how long the overlay may take to say what it counts now (ms) */
+const OVERLAY_SAYS = 1200;
+/** the page's own mark, gone with it if it's loaded again */
+const SAME_PAGE = '__labSamePage';
 /** the arch as the village's map names it, and a house to go in beside it */
 const ARCH = 'Highwarden';
 const HOUSE = 'Library';
+/** a thing out of doors far from the arch, what it opens put away by Escape */
+const AWAY = 'Notice board';
 /** how long the village may take to show, and its map's names after it (ms) */
 const VILLAGE_WAIT = 90_000;
 /** how long a key is held (ms): a few of the game's frames, which read it */
 const HELD = 120;
 /** how long he may take to walk to a door and be let in or told he can't be (ms) */
 const ENTER_WAIT = 90_000;
+/** how long the window that asks him once may take to come (ms), and how long a switch takes to show (ms) */
+const TOLD_WAIT = 20_000;
+const EASED_MS = 1500;
+/** the village, as the minimap has it */
+const VILLAGE = 'Wardenhollow';
 /** what the game says to the console as a place can't be opened (`cannotOpen`, src/game/rooms.ts) */
 const REFUSED = 'couldn\'t be opened';
 /** the browser's own line for a file it couldn't fetch, which the game never hears */
@@ -43,10 +58,9 @@ function pageShown() {
   return document.querySelectorAll('.vm-name').length > 0 ? 'village' : null;
 }
 
-/** In the page: the place on the map called `name`, or named so with more after it. */
-function onMap(name) {
-  const names = [...document.querySelectorAll('.vm-name')];
-  return names.some((item) => (item.getAttribute('aria-label') ?? item.textContent).startsWith(name));
+/** In the page: every place on the map, as it's read out. */
+function mapNames() {
+  return [...document.querySelectorAll('.vm-name')].map((item) => item.getAttribute('aria-label') ?? item.textContent);
 }
 
 /** In the page: `name` clicked on the map, so he walks there and goes in. */
@@ -70,10 +84,34 @@ function openSettings() {
   document.querySelector('[data-pause-tab="settings"]').click();
 }
 
-/** In the page: the switch pressed on, and whether Reload shows then. */
-function switchOn() {
-  document.querySelector('#opt-beta-castle [data-g="on"]').click();
-  return !document.querySelector('#btn-beta-reload').classList.contains('hidden');
+/** In the page: the pipelines first asked for in play so far, as the overlay has them ("812 (+0)"); or null. */
+function latePipelines() {
+  const says = /\(\+(\d+)\)/.exec(document.querySelector('#perf [data-p="progs"]')?.textContent ?? '');
+  return says && Number(says[1]);
+}
+
+/** In the page: whether the notice board's window is up. */
+function helpShown() {
+  return !document.querySelector('#help').classList.contains('hidden');
+}
+
+/** In the page: the switch pressed `side`, and the menu left. */
+function switchCastle(side) {
+  document.querySelector(`#opt-beta-castle [data-g="${side}"]`).click();
+  document.querySelector('#btn-resume').click();
+}
+
+/** In the page: what the window about the beta says, or null with it down. */
+function noticeSays() {
+  const box = document.querySelector('#beta-notice');
+  if (!box || box.classList.contains('hidden')) return null;
+  return ['.sm-title', '.bn-what', '.bn-where'].map((part) => box.querySelector(part).textContent).join(' ');
+}
+
+/** In the page: where the minimap says he is: its title, or that he's in a house it doesn't draw. */
+function whereHeIs() {
+  if (document.querySelector('#minimap-wrap').classList.contains('indoors')) return 'a house';
+  return document.querySelector('#minimap-wrap .mm-title').textContent;
 }
 
 /** A player at the build: his page, the host he's served by and what's found. */
@@ -109,6 +147,37 @@ class Player {
     throw new Error(`lab: pwa: the village never showed, ${what} (stuck.png), its boot at "${boot}"`);
   }
 
+  /** What the window about the beta says once it's up, by `ms` at most; or null. */
+  async noticed(ms) {
+    const started = Date.now();
+    while (Date.now() - started < ms) {
+      const says = await this.page.evaluate(noticeSays);
+      if (says) return says;
+      await sleep(POLL);
+    }
+    return null;
+  }
+
+  /** He walks to `name`, out of doors, and what it opens is put away. */
+  async walksTo(name) {
+    await this.page.evaluate(goTo, name);
+    const started = Date.now();
+    while (Date.now() - started < ENTER_WAIT && !await this.page.evaluate(helpShown)) await sleep(POLL);
+    await this.page.keyboard.press('Escape', { delay: HELD });
+    await sleep(EASED_MS);
+  }
+
+  /** The castle switched `side` in the menu, pictured there as `name`; whether the page stayed the same. */
+  async switches(side, name) {
+    await this.page.evaluate((mark) => { window[mark] = true; }, SAME_PAGE);
+    await this.page.evaluate(openSettings);
+    await sleep(POLL * 4);
+    await this.page.screenshot({ path: join(this.pictures, name) });
+    await this.page.evaluate(switchCastle, side);
+    await sleep(EASED_MS);
+    return this.page.evaluate((mark) => window[mark] === true, SAME_PAGE);
+  }
+
   /** He goes to `name`: the room shown, or null once the game has said he can't go in. */
   async goesTo(name) {
     this.said.length = 0;
@@ -124,50 +193,75 @@ class Player {
   }
 }
 
-/** A first visit, the castle never chosen: nothing of it named or fetched, the worker's install done. */
+/** A first visit, the castle never chosen: nothing of it fetched, the worker's install done. He's asked once whether to
+ *  try it, and says no; its arch, dark, says where to switch it on. */
 async function neverChosen(player) {
-  const { page, host, files, url, build } = player;
+  const { page, host, files, url, build, pictures } = player;
   await page.goto(`${url}play`);
   await player.village('on a first visit');
   await waitForWorker(page, build.cache, 'this tree\'s worker, the castle off');
-  const named = await page.evaluate(onMap, ARCH);
-  player.note('a first visit: the arch on the map', named ? 'it stands there, and nobody switched it on' : null);
+  await page.evaluate(() => document.querySelector('.tr-skip')?.click());
+  const offered = await player.noticed(TOLD_WAIT);
+  await page.screenshot({ path: join(pictures, 'asked.png') });
+  player.note(`a first visit: asked "${offered}"`, /^Try the castle\?/.test(offered ?? '') ? null
+    : 'not whether to try it');
+  await page.evaluate(() => document.querySelector('#beta-notice .bn-no').click());
+  player.said.length = 0;
+  await page.evaluate(goTo, ARCH);
+  const told = await player.noticed(ENTER_WAIT);
+  await page.screenshot({ path: join(pictures, 'dark.png') });
+  player.note(`the dark arch used: "${told}"`, /opt in.*Settings > Beta features > Castle/.test(told ?? '') ? null
+    : 'not where to switch it on');
+  await page.evaluate(() => document.querySelector('#beta-notice .bn-no')?.click());
   const asked = host.askedOf(files);
   const count = `a first visit: ${asked.length} of the castle's ${files.length} files fetched`;
   player.note(count, asked.length ? asked.join(', ') : null);
 }
 
-/** Switched on in the menu (pictured), the page reloaded by its button: the arch there, nothing of it fetched.
- *  Whether he can go in at all. */
+/** Switched on in the menu: the same page, its arch lit, nothing of it fetched before he goes near it. */
 async function switchedOn(player) {
   const { page, host, files, pictures } = player;
-  await page.evaluate(openSettings);
-  await sleep(POLL * 4);
-  const offers = await page.evaluate(switchOn);
-  await sleep(POLL * 2);
-  await page.screenshot({ path: join(pictures, 'switch.png') });
-  player.note('switched on in the menu: Reload offered', offers ? null : 'no way to have it now');
+  // (away from its arch, where he stood to be told: near it, its files are fetched as he'd go in)
+  await player.walksTo(AWAY);
   host.countFrom();
-  await Promise.all([
-    page.waitForNavigation(),
-    page.evaluate(() => document.querySelector('#btn-beta-reload').click()),
-  ]);
-  await player.village('the castle switched on');
-  const named = await page.evaluate(onMap, ARCH);
-  player.note('reloaded: the arch on the map', named ? null : 'it isn\'t there, so nobody can go in');
+  const same = await player.switches('on', 'switch.png');
+  player.note('switched on in the menu: the page not loaded again', same ? null : 'it was');
+  await page.screenshot({ path: join(pictures, 'switched.png') });
   const asked = host.askedOf(files);
-  player.note(`reloaded: ${asked.length} of its files fetched before he goes near it`, asked.join(', ') || null);
-  return named;
+  player.note(`switched on: ${asked.length} of its files fetched before he goes near it`, asked.join(', ') || null);
+}
+
+/** Its swirl drawn for the first time as he plays (a dev build has it lit from the boot, so the lab's page can't say):
+ *  `before` of the pipelines first asked for in play, none more once he has stood before it. */
+async function firstLit(player, before) {
+  await sleep(OVERLAY_SAYS);
+  const after = await player.page.evaluate(latePipelines);
+  player.note(`its arch first lit as he plays: ${after - before} pipelines asked for`,
+    before === null || after === null ? 'the overlay counts none' : after > before ? 'none was made ahead' : null);
+}
+
+/** Switched off from within: back in the village, on the same page; its arch dark again. */
+async function switchedOff(player) {
+  const { page, pictures } = player;
+  const within = await page.evaluate(whereHeIs);
+  const same = await player.switches('off', 'off-within.png');
+  const after = await page.evaluate(whereHeIs);
+  await page.screenshot({ path: join(pictures, 'back.png') });
+  player.note(`switched off in ${within}: he's in ${after}`, same && after === VILLAGE && within !== VILLAGE ? null
+    : 'not put back in the village');
 }
 
 /** With no connection: told so at the arch, let into another house, and into the castle once it's back. */
 async function outOfReach(player) {
   const { page, context, pictures } = player;
+  await sleep(OVERLAY_SAYS);
+  const late = await page.evaluate(latePipelines);
   await context.setOffline(true);
   player.errors.length = 0;
   const refused = await player.goesTo(ARCH);
   await page.screenshot({ path: join(pictures, 'offline.png') });
   player.note('no connection: told at the arch that he can\'t go in', refused.refused ? null : 'nothing was said');
+  await firstLit(player, late);
   const faults = player.errors.filter((text) => !text.startsWith(NO_ANSWER));
   player.note('no connection: no fault of the game\'s offered to report', faults[0] ?? null);
   const other = await player.goesTo(HOUSE);
@@ -178,8 +272,12 @@ async function outOfReach(player) {
 /** Gone in, then again with no connection from the files kept. */
 async function goneIn(player) {
   const { page, context, host, files } = player;
+  const live = await page.evaluate(mapNames);
   await page.reload();
   await player.village('before he goes in');
+  const booted = await page.evaluate(mapNames);
+  player.note(`switched on as he plays or before he comes: the map's ${booted.length} places`,
+    live.join() === booted.join() ? null : `${live.join()} as he plays`);
   const first = await player.goesTo(ARCH);
   const asked = host.askedOf(files);
   player.note(`gone in: ${asked.length} of its files fetched`, first.room ? null : 'he never got in');
@@ -192,9 +290,9 @@ async function goneIn(player) {
 }
 
 /**
- * This tree's build (`build`, `buildOf`'s) played with the castle off, switched on, out of reach and gone into;
- * pictures into `pictures`. The canary has the player's choice made before he comes, so a first visit shows it, and
- * one of its files fetched by the page.
+ * This tree's build (`build`, `buildOf`'s) played with the castle off, switched on, out of reach, gone into and
+ * switched off from within; pictures into `pictures`. The canary has the player's choice made before he comes, so a
+ * first visit is asked nothing and told nothing, and one of its files fetched by the page.
  */
 export async function castleLater(build, pictures, canary) {
   mkdirSync(pictures, { recursive: true });
@@ -204,14 +302,17 @@ export async function castleLater(build, pictures, canary) {
   const browser = await launchBrowser();
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    await context.addCookies([{ ...OVERLAY, url }]);
     if (canary) await context.addInitScript((key) => localStorage.setItem(key, 'on'), CHOICE);
     const page = await context.newPage();
     const player = new Player({ page, context, host, url, build, pictures, files: castleFilesOf(build.dir) });
     if (canary) await context.addInitScript((file) => fetch(file), BASE + player.files[0]);
     await neverChosen(player);
-    if (!canary && await switchedOn(player)) {
+    if (!canary) {
+      await switchedOn(player);
       await outOfReach(player);
       await goneIn(player);
+      await switchedOff(player);
     }
     return { lines: player.lines, problems: player.problems };
   } finally {
@@ -224,7 +325,8 @@ export async function castleLater(build, pictures, canary) {
 export function castleCanaryCaught(problems) {
   const said = (what) => problems.some((problem) => problem.includes(what));
   return [
-    ['castle shown to a player who never chose it', said('nobody switched it on')],
+    ['castle switched on for a player who never chose it', said('not whether to try it')],
+    ['castle\'s arch lit for him', said('not where to switch it on')],
     ['castle\'s file fetched on a first visit', said('files fetched: assets/')],
   ];
 }

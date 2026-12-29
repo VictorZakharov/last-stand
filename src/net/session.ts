@@ -8,7 +8,7 @@
 import { awayToSay, heardFrom } from './afk';
 import { bankReceipt, cloudCredit, cloudTouched } from '../loot/cloud';
 import { readingHeard, readingSaid } from './reading';
-import { offered } from '../core/betaFeatures';
+import { betasOn, holdBetas, offered, readBetas } from '../core/betaFeatures';
 import { HOUSES, ROOM_IDS, sceneOf, type RoomId } from '../data/houses';
 import { G } from '../state';
 import { standsAloft } from '../world/ground';
@@ -673,6 +673,8 @@ export async function hostRoom(tag: string, plan: RoomPlan = { kind: 'private', 
   versusRoom.level = aiLevelOf(plan.aiLevel);
   cardSent = '';
   role.current = 'host';
+  // (the room plays by the features its host has on as it opens, whoever comes and whoever takes it over)
+  holdBetas(betasOn());
   G.player.slot = 0;
   wearRoomColour(freeColour([], savedColour()));
   placeSpawns();
@@ -881,8 +883,9 @@ export function leaveRoom(): void {
   clearPings();
   // (back in the colour picked, or the hero's own)
   wearRoomColour(null);
-  // (foes' fire as a solo game has it)
+  // (foes' fire as a solo game has it, and the beta features the player's own again)
   foeFire.share = foeFireShare(undefined);
+  holdBetas(null);
   stopSync();
   actions = [];
   G.player.slot = 0;
@@ -1073,7 +1076,7 @@ function onHello(from: string, m: Record<string, unknown>): void {
       t: 'welcome', slot, col: colour, biome: G.arena.biome, wave: session.wave, training: session.training,
       topts: session.topts, ...awayTold(departures.occupied), inRun: !active && G.mode === 'run', tz: ownOffset(), rm: roomIndex(),
       kind: session.kind, name: session.roomName, max: session.max, fr: session.friends, ff: heroFire.share,
-      fff: foeFire.share, rw: active ? undefined : runToWatch(), ...versusWelcome(),
+      fff: foeFire.share, rw: active ? undefined : runToWatch(), betas: betasOn(), ...versusWelcome(),
     };
     send('ctl', welcome, from);
     send('ctl', { t: 'gall', list: groundDrops() }, from);
@@ -1174,6 +1177,8 @@ function onControl(from: string, m: Record<string, unknown>): void {
       session.hostId = from;
       for (const [id, departure] of awayHeard(m.groups, m.away, COOP.villagePlayers)) departures.occupied.set(id, departure);
       G.player.slot = m.slot as number;
+      // (the room's features, its host's: before he's put where the host stands, which may be in one's place)
+      holdBetas(readBetas(m.betas));
       wearRoomColour(colourOf(m.col));
       session.biome = m.biome as BiomeId;
       session.wave = m.wave as number;
@@ -1843,7 +1848,7 @@ export function partnersInHouses(): { player: Player; room: RoomId }[] {
   for (const peer of session.peers.values()) {
     if (!peer.player || peer.inRun || !peer.room || inOwnHouse(peer.room)) continue;
     const room = ROOM_IDS[peer.room - 1];
-    // (a partner in a place this player hasn't switched on is somewhere he can't see: no mark for it, nothing built)
+    // (a partner in a place that's off in this party, on his way out of it: no mark for it, nothing built)
     if (room && offered(HOUSES[room])) inside.push({ player: peer.player, room });
   }
   return inside;

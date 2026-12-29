@@ -183,11 +183,15 @@ export const boundTabs: Sheet = [
 ];
 
 // A recessed channel with a continuous rim behind the choices. Leave a
-// dark reveal around the selected brass key, including at either end.
+// dark reveal around the selected brass key, including at either end. One
+// that can't be changed now (`held`) is faded whole, its rim and key too: with its key alone unlit it still read as
+// one to press.
 export function switchTrack(element: Element, w: number, h: number): Painted {
   const position = switchPosition(element);
-  const held = position === null ? element.getAttribute('data-slide') : null;
-  return { key: 'switch-track-' + (held ?? position), shared: position === null && held === null, paint(c) {
+  const slide = position === null ? element.getAttribute('data-slide') : null;
+  const lit = !element.classList.contains('held');
+  return { key: 'switch-track-' + (slide ?? position) + (lit ? '' : '-held'),
+    shared: position === null && slide === null, paint(c) {
     c.save();
     const shell = cut(w, h, 1, 4);
     const shade = c.createLinearGradient(0, 0, 0, h);
@@ -200,15 +204,16 @@ export function switchTrack(element: Element, w: number, h: number): Painted {
     c.lineWidth = 2;
     c.stroke(shell);
     c.lineWidth = 1;
-    c.globalAlpha = .64;
+    c.globalAlpha = lit ? .64 : .2;
     c.strokeStyle = metal(c, w, h);
     c.stroke(shell);
     if (position !== null) {
       const width = (w - 4) / 2;
       c.translate(2 + width * position, 2);
-      brassKey(c, width, h - 4, true, false);
-    } else if (held !== null) {
-      const i = Math.floor(Number(held)), u = Number(held) - i;
+      if (lit) brassKey(c, width, h - 4, true, false);
+      else fadedKey(c, width, h - 4);
+    } else if (slide !== null) {
+      const i = Math.floor(Number(slide)), u = Number(slide) - i;
       const left = drawnAt(element.children[i]);
       const right = drawnAt(element.children[i + 1] ?? element.children[i]);
       const track = drawnAt(element);
@@ -220,6 +225,17 @@ export function switchTrack(element: Element, w: number, h: number): Painted {
     }
     c.restore();
   } };
+}
+
+/** A selector's key where it can't be moved: the place it stands in, flat, with no brass to it. */
+function fadedKey(c: Brush, w: number, h: number): void {
+  const rim = cut(w, h, 1.25, 3);
+  c.globalAlpha = 1;
+  c.fillStyle = '#2b2118';
+  c.fill(rim);
+  c.lineWidth = 1;
+  c.strokeStyle = '#4a3a2a';
+  c.stroke(rim);
 }
 
 function brassKey(c: Brush, w: number, h: number, active: boolean, hot: boolean): void {

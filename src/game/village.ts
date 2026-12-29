@@ -15,7 +15,7 @@ import { G } from '../state';
 import { RUN } from '../data/balance';
 import { CAMPFIRE, PORTAL_AT, PORTAL_NEAR, VILLAGE_OBJECTS, type VillageObject } from '../data/village';
 import { inVillageYard } from './yardBounds';
-import { HOUSE_OBJECTS, HOUSES, sameScene } from '../data/houses';
+import { HOUSE_OBJECTS, HOUSES, sameScene, type RoomId } from '../data/houses';
 import { roomAtDoor, roomsNear, roomWhileGoing, roomWhileHeld } from './roomsAhead';
 import { parchmentObjects, parchmentShown } from './hollisQuest';
 import { input, isDown, overPanels, spendPress, upperAlong, wasPressed, cylinder } from '../core/input';
@@ -41,6 +41,7 @@ import { dropNameAt } from './groundItems';
 import { leaveSeatsTo, useWhileSatBy } from '../entities/sitting';
 import { clickTaken, keyTaken, objectsAimedBy, objectsNearBy, objectsPointedBy, pointClaimed } from './keyTakers';
 import { invitations, visiting } from './home';
+import { asleep, verbOf } from './villageUses';
 import { keepWithHim } from './folkPlaces';
 import { aimScore, type Upright } from './useAim';
 import { seatPointed, SIT_REACH, type Seat } from '../world/seats';
@@ -121,9 +122,17 @@ export function setHoldToUse(seconds: number): void {
   holdToUse = seconds;
 }
 
+/** Whether he walks the village out of doors with nothing going on: no window or menu up, no skill to hand (the
+ *  training yard), nothing being used, no walk to a place he picked. */
+export const atLeisure = (): boolean => !!hooks?.active() && !G.arena.room && !G.player.armed && !G.player.seized
+  && !G.player.inScene && !opened && !going && !heldOn;
+
 /** Whether `o` is used by holding (a house's door, in or out), not a press. */
+// (nor a way in that's asleep: it takes him nowhere, and says why)
 export const usedByHolding = (o: VillageObject): boolean =>
-  (o.use === 'enter' && !offersHomes(o)) || o.use === 'leave';
+  !asleep(o) && ((o.use === 'enter' && !offersHomes(o)) || o.use === 'leave');
+/** The way in that `o` is now, or none: a door's room, but where it's asleep. */
+const waysInto = (o: VillageObject | null): RoomId | null => (o && !asleep(o) ? o.into ?? null : null);
 export const offersHomes = (o: VillageObject): boolean =>
   o.use === 'enter' && o.into === 'records' && invitations.size > 0;
 /** the door being held (E or the touch Use button) and for how long (s); whether the touch Use button is held */
@@ -673,7 +682,7 @@ export function updateVillage(dt = 0): void {
   // (a house he walks to go into built on the way, as a held door builds it: the map's way in, or its door clicked
   // from afar, #1522)
   const doorFar = clickedDoor && distanceTo(clickedDoor) >= clickedDoor.reach ? clickedDoor : null;
-  roomWhileGoing(going?.into ?? doorFar?.into ?? null);
+  roomWhileGoing(waysInto(going) ?? waysInto(doorFar));
   // (none named or used while E is the sit's: sat on the campfire's logs, it offered Play together over him)
   // (nor while E is another's, the tavern's mug the pointer is on: `keyTaken`)
   // (and the one in use kept while a staged shot has the camera, a display spot's: the close views pick by the camera's
@@ -1614,7 +1623,7 @@ function syncLabels(): void {
     let holds = false;
     if (o === near) {
       // (a house's door says which house: from play, "the prompt should say the house's name")
-      verb = o.use === 'enter' && !o.verbOnly ? `${o.verb}: ${o.name}` : o.verb;
+      verb = o.use === 'enter' && !o.verbOnly ? `${verbOf(o)}: ${o.name}` : verbOf(o);
       holds = usedByHolding(o);
       says = `${verb}|${holds}`;
     } else {
