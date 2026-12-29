@@ -16,7 +16,7 @@ import {
 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { createKit } from '../../core/materials';
-import { cloth as clothMaps, felt as feltMaps, pbrMaterialMaps } from '../../core/textures';
+import { cloth as clothMaps, felt as feltMaps, leather as leatherMaps, pbrMaterialMaps } from '../../core/textures';
 import { buildHumanoid, reachArm, updateJoints, type Joints } from './rig';
 import { FolkGait } from './folkGait';
 import { hatHolds, hatOn } from './odoHat';
@@ -217,8 +217,8 @@ export function* odoFigure(gloves = false) {
   const hat = new Set<Node>(yield* hatOn(spot.place, hatFelt, silk, feather, gold, stone, thread));
   yield;
 
-  // --- his hands: their joints alone, his body's own bent as they are ---
-  const hide = gloves ? kit.std({ color: 0x5a3a20, roughness: 0.8, side: DoubleSide }) : null;
+  // The shop needs only joints. On his errand the gloves share the joints that bend his hands.
+  const hide = gloves ? kit.std({ color: 0x5a3a20, roughness: 0.8, ...tex(leatherMaps(), 1), side: DoubleSide }) : null;
   const pair: [Hand, Hand] | null = hide ? [
     buildHand(j.handL, 1, hide, hide, HAND_SIZE), buildHand(j.handR, -1, hide, hide, HAND_SIZE),
   ] : null;
