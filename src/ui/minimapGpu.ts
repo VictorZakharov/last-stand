@@ -504,7 +504,7 @@ export class MinimapGpu {
             c.stroke();
             c.fillStyle = FOE.fill;
             c.fill();
-          });
+          }, 'stream');
         }
       } else if (this.swarmDotShown) {
         this.swarmDots.show(false);

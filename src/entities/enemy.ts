@@ -276,7 +276,10 @@ export class Enemy {
   readonly guard: boolean;
   readonly name: string;
   readonly maxLife: number;
-  life: number;
+  // Let V8 see mutable life and timers with double precision before it optimizes the
+  // crowd loops. Otherwise a first fractional hit or death can change the layout for
+  // every foe. The constructor sets all spawn values before exposing the enemy.
+  life = Number.NaN;
   readonly damage: number;
   readonly speed: number;
   /** the share of a blow it takes and the protection against light hits */
@@ -293,7 +296,7 @@ export class Enemy {
   readonly desired = new Vec3();
   facing: number;
   targetFacing: number;
-  alive = true;
+  alive = false;
   spawning = RISE_TIME;
   invulnerable = true;
   /** wholly under the floor (the Rootmother's burrow, entities/rootBurrow.ts): no body above it for a foe or a hero to
@@ -322,7 +325,7 @@ export class Enemy {
   /** seconds left rooted by vines (`root`: the ranger's Snarebloom Arrow): it can't walk or be shoved, but it turns and
    *  strikes what's in its reach, and takes `ROOTED.taken` more from every hit (combat/damage.ts) */
   rooted = 0;
-  hitT = 0;
+  hitT = Number.NaN;
   private interrupted: AnimState['action'] = null;
   private interruptionAt = -Infinity;
   private response?: Recoil;
@@ -362,8 +365,8 @@ export class Enemy {
     }
     this.warnedUntil = -Infinity;
   }
-  flashAt = -1;
-  deadT = -1;
+  flashAt = Number.NaN;
+  deadT = Number.NaN;
   phase = Math.random() * 10;
   /** scratch space for the AI */
   brain: Record<string, number> = {};
@@ -615,6 +618,10 @@ export class Enemy {
     const live = !!G.run?.training && (G.run.topts?.harm ?? true);
     this.maxLife = maxLife ?? def.life * SCALING.life(wave) * (hero ? HERO.lifeMult : 1) * lifeMult * asGuard.life * (might?.life ?? 1) * (rules?.life ?? 1);
     this.life = this.maxLife;
+    this.alive = true;
+    this.hitT = 0;
+    this.flashAt = -1;
+    this.deadT = -1;
     this.damage = training && !live ? 0
       : def.damage * SCALING.damage(wave) * (hero ? HERO.damageMult : 1) * asGuard.damage * damage;
     this.speed = def.speed * SCALING.speed(wave) * rand(0.92, 1.08) * (rules?.speed ?? 1);

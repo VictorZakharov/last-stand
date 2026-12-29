@@ -3,6 +3,7 @@ import { labError } from '../errors.mjs';
 import { picturePairs, asText, problemsIn, textWithPictureFiles, tunesFrom } from '../commandKit.mjs';
 import { SETUP_OPTIONS, COMMON_OPTIONS, HEROES_OPTION } from '../optionKit.mjs';
 import { join } from 'node:path';
+import { measureRoutes } from '../rustRoutes.mjs';
 import { saveTape } from '../rustTape.mjs';
 import { OUT } from '../paths.mjs';
 
@@ -36,6 +37,9 @@ export default {
     at: { ...SETUP_OPTIONS.at, help: `${SETUP_OPTIONS.at.help}; with --room, where in the room` },
     floor: { kind: 'number', usage: 'm', help: 'with --room and --at, how high the floor he stands on is (m)' },
     action: { kind: 'switch', help: 'with --routes, walk toward the Crypt gate and fight live crowds instead' },
+    crowd: { kind: 'number', usage: 'n', help: 'with --routes --action, one fight surrounded by n foes' },
+    current: { kind: 'switch', help: 'with --routes, run the shipping renderer alone for profiling' },
+    work: { kind: 'switch', help: 'with --routes, check every step against 20 ms of CPU thread time' },
     passes: { kind: 'switch', help: 'with --routes, compare shared and separate camera and sun ranges' },
     resident: { kind: 'switch', help: 'with --routes, compare expanded and resident rows and check pixels' },
     direct: { kind: 'switch', help: 'with --resident, draw the resident side without indirect commands' },
@@ -105,6 +109,16 @@ export default {
   },
   check(options) {
     if (options.frames !== undefined && !(options.frames >= 1)) throw labError('rust --frames: 1 or more');
+    if (options.crowd !== undefined && (!options.action || !(options.crowd > 0) || !Number.isInteger(options.crowd))) {
+      throw labError('rust --crowd needs a positive integer and --routes --action');
+    }
+    if (options.work && !options.routes) throw labError('rust --work needs --routes');
+    if (options.current && (!options.routes || options.passes || options.resident || options.reverse)) {
+      throw labError('rust --current needs --routes without another path');
+    }
+    if (options.action && !options.current && (options.profile || options.randoms || options.layers)) {
+      throw labError('rust --action boots twice. Use --current for a single-page profile');
+    }
     if (options.action && !options.routes) throw labError('rust --action needs --routes');
     if (options.passes && (!options.routes || options.resident)) {
       throw labError('rust --passes needs --routes without --resident');
@@ -157,32 +171,7 @@ export default {
       rarity: options.rarity,
       tune: options.tune === undefined ? {} : tunesFrom(options.tune),
     };
-    if (options.routes) {
-      const reports = [];
-      const scenes = options.action ? [
-        ['Crypt approach', { village: true, hour: 12, zoom: 1, approach: true }],
-      ] : [
-        ['village', { village: true, hour: 12, zoom: 1 }],
-        ['crypt', { biome: 'crypt' }],
-      ];
-      for (const foes of [36, 100]) scenes.push([(options.action ? 'fight ' : 'forest ') + foes,
-        { biome: 'forest', foes, fight: Boolean(options.action) }]);
-      for (const [name, scene] of scenes) {
-        const paths = options.passes ? ['shared', 'separate']
-          : options.resident ? ['expanded', options.direct ? 'direct' : 'resident'] : ['fixed', 'persistent'];
-        for (const path of options.reverse ? paths.reverse() : paths) {
-          const tag = name + ' ' + path;
-          console.error('rust: ' + tag);
-          const r = await side.command('rustHere', { ...command, ...scene, motion: true,
-            fixed: path === 'fixed', instances: options.resident || options.passes ? path : undefined });
-          reports.push({ ...r, text: tag + '\n' + r.text,
-            problems: r.problems.map(p => tag + ' ' + p),
-            moments: r.moments.map(m => ({ ...m, label: tag + ' ' + m.label })) });
-        }
-      }
-      return { text: reports.map(r => r.text).join('\n'), problems: reports.flatMap(r => r.problems),
-        moments: reports.flatMap(r => r.moments) };
-    }
+    if (options.routes) return measureRoutes(side, options, command);
     const report = await side.command('rustHere', command);
     if (!command.capture) return report;
     const stand = command.village ? 'village' : command.biome;

@@ -17,6 +17,7 @@ import { canvasSaid, plainCanvasSaid } from './rustCanvas';
 import { settleBeforeTiming } from './perfSettled';
 import { partsSaid } from './rustParts';
 import { instanceParity } from './rustStill';
+import { threadMark } from './callbacks';
 import { MotionCounts } from './rustMotion';
 import { RustSamples, timingRange } from './rustSamples';
 import { blendedSaid } from './rustBlended';
@@ -25,7 +26,9 @@ import { byPlace, census, heaviest } from './rustCensus';
 import { standAt } from './draws';
 import { heroSelectionSaid } from './heroSelection';
 import { skyLightLines, turnToSkyLight } from './skyLight';
-import { foesAt } from './death';
+import { foeKind, foesAt } from './death';
+import { crowdClosedIn } from './perfComing';
+import { observePerfHud } from '../../../src/ui/perfHud';
 import { crowdPlaces } from './crowd';
 import { Vec3 } from './sceneApi.ts';
 import { aloftAt, groundHeight, setAloft } from '../../../src/world/ground';
@@ -46,8 +49,11 @@ export interface RustCommand {
   floor?: number;
   frames: number;
   motion?: boolean;
+  work?: boolean;
   approach?: boolean;
   fight?: boolean;
+  surrounded?: boolean;
+  replay?: boolean;
   fixed?: boolean;
   instances?: 'expanded' | 'resident' | 'direct' | 'shared' | 'separate';
   /** foes stood before the hero (not in the village) */
@@ -200,7 +206,12 @@ async function stand(lab: Lab, command: RustCommand, problems: string[]): Promis
     setQuality(level);
     await lab.step(LEVEL_FRAMES);
   }
-  if (command.foes > 0 && !command.village) {
+  if (command.surrounded) {
+    // The same rings as perf's close-range fight. Restore damage before the measured attack.
+    const crowd = await crowdClosedIn(lab, foeKind(), command.foes);
+    crowd.back();
+    for (const foe of crowd.foes) foe.dazed = 999;
+  } else if (command.foes > 0 && !command.village) {
     const spots: Vec3[] = crowdPlaces(command.foes, G.player.pos, G.player.facing);
     const foes = await foesAt(lab, spots, spots.map(() => 1));
     if (command.fight) for (const foe of foes) foe.life = foe.maxLife;
@@ -245,8 +256,15 @@ function shadowFrames(kept: number[]): string {
   return `${kept.filter((frames) => frames === 0).length} of ${kept.length}`;
 }
 
+/** A distinct sampling scope for --profile=routeStep. Omit setup, readback and browser refresh waits. */
+function routeStep(lab: Lab, motion: MotionCounts, frame: number): Promise<void[]> {
+  return lab.step(1, () => motion.input(frame));
+}
+
 /** Read the engine frame and return any faults with the measurements. */
-export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report> {
+export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report & {
+  replay?: number[][]; frameDetails?: string[];
+}> {
   const bridge = RUST.bridge;
   if (!bridge) {
     const why = RUST.failed || 'not booted';
@@ -294,16 +312,21 @@ export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report
         : command.instances === 'expanded' ? 2 : command.instances === 'direct' ? 1 : 0);
     }
     // (what's first met here is handed over before the frames timed)
+    // perfBeginFrame needs one preceding timestamp to start a sample.
+    if (command.work) observePerfHud(true);
     await lab.step(hold ? CAST_LEAD : 10, hold);
     await pipelinesCompiled(lab);
     madeBefore = RUST.pipelines.made;
     if (command.motion) motion = new MotionCounts(command);
     for (let frame = 0; frame < command.frames; frame++) {
       const before = bridge.levels.gpuClock().frame;
+      if (command.work) threadMark(String(frame), 'start');
       const began = clock.realNow();
-      await lab.step(1, motion ? () => motion!.input(frame) : hold);
-      for (const [kind, count] of bridge.skipped) undrawn.set(kind, Math.max(undrawn.get(kind) ?? 0, count));
+      if (motion) await routeStep(lab, motion, frame);
+      else await lab.step(1, hold);
       frames.push(clock.realNow() - began);
+      if (command.work) threadMark(String(frame), 'end');
+      for (const [kind, count] of bridge.skipped) undrawn.set(kind, Math.max(undrawn.get(kind) ?? 0, count));
       motion?.read(bridge);
       samples.drew(before, bridge.levels.gpuClock().frame, bridge.stats);
       // (the browser let go: the engine's timestamps come back on its own time, and a step never yields)
@@ -317,6 +340,7 @@ export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report
     }
     await samples.finish(bridge.levels, () => window.__labClock.realFrame());
   } finally {
+    if (command.work) observePerfHud(false);
     motion?.restore();
     if (command.motion) {
       bridge.handle.set_moving_reuse(true);
@@ -416,7 +440,8 @@ export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report
     lines.push(check.line);
     problems.push(...check.problems);
   }
-  return { text: lines.join('\n'), problems, moments: [pictured] };
+  return { text: lines.join('\n'), problems, moments: [pictured],
+    counts: { measured: frames.length }, replay: motion?.replay, frameDetails: motion?.details };
 }
 
 /**

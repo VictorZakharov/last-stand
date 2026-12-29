@@ -2,6 +2,7 @@
 // page): a panel's layout and look written as the fixed numbers Bulwark reads (`ui/style.rs`, `ui/look.rs`), and
 // the calls that make, change and take away panels by the page's ids, lay them out and find the one under a point.
 // What the game builds on them is `ui/kit/`.
+import { PanelRects } from './pkg/runtime/panelRects';
 import { RUST } from './index';
 import { overChanged } from './frameChanged';
 
@@ -265,73 +266,20 @@ const engine = () => RUST.bridge?.handle ?? null;
 
 /** the panels' screen as last sent (`uiScreen`) */
 let screenSent = '';
-/** cached laid-out boxes (`uiRect`), invalidated per absolute screen layer on layout mutations */
-const rectCache = new Map<number, { x: number; y: number; w: number; h: number } | null>();
+const rectCache = new PanelRects();
 /** last `look[26]` (manual scroll offset) written per panel, so non-scroll look updates keep `rectCache` warm */
 const scrollOf = new Map<number, number>();
-/** whether each panel is `position: absolute` (an out-of-flow layer under the screen cannot affect sibling layers) */
-const isAbs = new Map<number, boolean>();
-/** whether each panel scrolls (`overflow` is `'scroll'` or `'across'`) */
-const isScroller = new Map<number, boolean>();
-let layoutDirty = true;
-let dirtyAll = true;
-const dirtyLayers = new Set<number>();
 let cacheHandle: unknown = null;
-
-/** The top-level `position: absolute` screen layer enclosing `id`, if any. Mutations inside an out-of-flow layer
- *  under a non-scrolling screen root cannot move or resize sibling layers (so moving `#tooltip` in `LAYERS.tooltip`
- *  keeps cached rects for `#menu`, `#inventory`, and `#hud` warm across hover sweeps). */
-function layerRoot(id: number): number | null {
-  let at: number = id;
-  let parent = parentOf.get(at);
-  while (parent !== null && parent !== undefined) {
-    const grand = parentOf.get(parent);
-    if (grand === null) return isAbs.get(at) && !isScroller.get(parent) ? at : null;
-    at = parent;
-    parent = grand;
-  }
-  return null;
-}
-
-function dirtyLayout(id?: number): void {
-  layoutDirty = true;
-  if (dirtyAll) return;
-  const layer = id !== undefined ? layerRoot(id) : null;
-  if (layer !== null) dirtyLayers.add(layer);
-  else dirtyAll = true;
-}
-
-function flushDirtyRects(): void {
-  if (dirtyAll) {
-    rectCache.clear();
-    dirtyAll = false;
-    dirtyLayers.clear();
-    return;
-  }
-  if (dirtyLayers.size === 0) return;
-  for (const cachedId of rectCache.keys()) {
-    const lr = layerRoot(cachedId);
-    if (lr === null || dirtyLayers.has(lr)) rectCache.delete(cachedId);
-  }
-  dirtyLayers.clear();
-}
 
 function syncHandle(handle: unknown): void {
   if (cacheHandle === handle) return;
-  if (cacheHandle !== null) {
-    scrollOf.clear();
-    isAbs.clear();
-    isScroller.clear();
-  }
+  if (cacheHandle !== null) scrollOf.clear();
   cacheHandle = handle;
   rectCache.clear();
-  dirtyAll = true;
-  layoutDirty = true;
 }
 /** Called right after `Engine.render` / `Engine.render_over`, which internally runs `Ui::update()`. */
 export function uiDidRender(): void {
-  flushDirtyRects();
-  layoutDirty = false;
+  rectCache.commit();
 }
 
 /** The panels' screen: `width` by `height` css px, `scale` of the engine's canvas's pixels each. */
@@ -339,7 +287,7 @@ export function uiScreen(width: number, height: number, scale: number): void {
   const screen = `${width} ${height} ${scale}`;
   if (screen !== screenSent) {
     overChanged('the panels\' screen');
-    dirtyLayout();
+    rectCache.change();
   }
   screenSent = screen;
   engine()?.ui_screen(width, height, scale);
@@ -351,24 +299,15 @@ export function uiMake(id: number, parent: number | null, before: number | null,
   overChanged(`panel ${id} made`);
   const handle = engine();
   if (handle) syncHandle(handle);
-  parentOf.set(id, parent);
   scrollOf.set(id, look[26] || 0);
-  isAbs.set(id, style[1] === 1);
-  isScroller.set(id, style[54] >= 2);
-  rectCache.delete(id);
-  dirtyLayout(id);
+  rectCache.make(id, parent, style[1] === 1, style[54] >= 2);
   handle?.ui_make(id, parent ?? -1, before ?? -1, style, look);
 }
 
 /** A panel's layout written again (`fields`: which changed, as a harness says it). */
 export function uiRestyle(id: number, style: Float32Array, fields: () => string = () => ''): void {
   overChanged(() => `panel ${id} restyled (${fields()})`);
-  const wasLayer = layerRoot(id);
-  isAbs.set(id, style[1] === 1);
-  isScroller.set(id, style[54] >= 2);
-  const nowLayer = layerRoot(id);
-  if (wasLayer !== null && wasLayer === nowLayer) dirtyLayout(id);
-  else dirtyLayout();
+  rectCache.restyle(id, style[1] === 1, style[54] >= 2);
   engine()?.ui_restyle(id, style);
 }
 
@@ -377,7 +316,7 @@ export function uiRelook(id: number, look: Float32Array): void {
   const sc = look[26] || 0;
   if ((scrollOf.get(id) ?? 0) !== sc) {
     scrollOf.set(id, sc);
-    dirtyLayout(id);
+    rectCache.change(id);
   }
   engine()?.ui_relook(id, look);
 }
@@ -385,31 +324,26 @@ export function uiRelook(id: number, look: Float32Array): void {
 /** A panel's picture `width` by `height` css px (none: it has none). */
 export function uiContent(id: number, size: { w: number; h: number } | null): void {
   overChanged(`panel ${id}'s picture`);
-  dirtyLayout(id);
+  rectCache.change(id);
   engine()?.ui_content(id, size ? size.w : -1, size ? size.h : 0);
 }
 
 /** A panel moved among its parent's children: before its sibling `before` (none: to the end). */
 export function uiMove(id: number, before: number | null): void {
   overChanged(`panel ${id} moved`);
-  dirtyLayout(id);
+  rectCache.change(id);
   engine()?.ui_move(id, before ?? -1);
 }
 
 export function uiRemove(id: number): void {
   overChanged(`panel ${id} taken away`);
-  dirtyLayout(id);
-  parentOf.delete(id);
+  rectCache.remove(id);
   scrollOf.delete(id);
-  isAbs.delete(id);
-  isScroller.delete(id);
   shut.delete(id);
-  rectCache.delete(id);
   engine()?.ui_remove(id);
 }
 
-/** each panel's parent, and the panels shut to the pointer with all in them (`uiShut`) */
-const parentOf = new Map<number, number | null>();
+/** the panels shut to the pointer with all in them (`uiShut`) */
 const shut = new Set<number>();
 
 /** A panel shut to the pointer, with every panel in it, or opened again: `uiHit` passes them by. The engine still
@@ -422,7 +356,7 @@ export function uiShut(id: number, on: boolean): void {
 
 /** Whether panel `id` or a panel round it is shut. */
 function inShut(id: number): boolean {
-  for (let at: number | null | undefined = id; at !== null && at !== undefined; at = parentOf.get(at)) {
+  for (let at: number | null | undefined = id; at !== null && at !== undefined; at = rectCache.parent(at)) {
     if (shut.has(at)) return true;
   }
   return false;
@@ -454,15 +388,14 @@ export function holdLayout<T>(work: () => T): T {
 }
 
 /** Whether a layout-affecting mutation occurred since the last `uiLayout()` / `ui_update()`. */
-export const isLayoutDirty = (): boolean => layoutDirty;
+export const isLayoutDirty = (): boolean => rectCache.dirty;
 
 /** The panels laid out now, if anything changed since they last were. */
 export function uiLayout(): void {
   const handle = engine();
   if (!handle) return;
   handle.ui_update();
-  layoutDirty = false;
-  flushDirtyRects();
+  rectCache.commit();
   cacheHandle = handle;
 }
 
@@ -471,13 +404,9 @@ export function uiRect(id: number): { x: number; y: number; w: number; h: number
   const handle = engine();
   if (!handle) return null;
   syncHandle(handle);
-  if (!layoutHeld && layoutDirty) {
-    const lr = layerRoot(id);
-    if (dirtyAll || lr === null || dirtyLayers.has(lr)) {
-      handle.ui_update();
-      layoutDirty = false;
-      flushDirtyRects();
-    }
+  if (!layoutHeld && rectCache.needsLayout(id)) {
+    handle.ui_update();
+    rectCache.commit();
   }
   const cached = rectCache.get(id);
   if (cached !== undefined) return cached;
@@ -527,17 +456,14 @@ function barFloats(look: BarLook, scale: number): Float32Array {
  *  it then keeps from the page's own handlers. */
 export const uiInput = (e: Event): number => {
   const taken = engine()?.ui_input(e) ?? 0;
-  if (taken !== 0) dirtyLayout();
+  if (taken !== 0) rectCache.change();
   return taken;
 };
 
 /** Whether a scroller moved or a bar showed, hid or lit since last asked: the frame is drawn again. */
 export const uiTakeChanged = (): boolean => {
   const changed = engine()?.ui_take_changed() ?? false;
-  if (changed) {
-    rectCache.clear();
-    dirtyLayout();
-  }
+  if (changed) rectCache.clear();
   return changed;
 };
 
@@ -552,7 +478,7 @@ export function uiHeldHandle(): number | null {
 
 /** A scroller scrolled to `to` css px, gliding there where `glides` and its look does. */
 export function uiScrollTo(id: number, to: number, glides: boolean): void {
-  dirtyLayout();
+  rectCache.change();
   engine()?.ui_scroll_to(id, to, glides);
 }
 
@@ -576,13 +502,13 @@ export function uiScrollBar(id: number): { x: number; y: number; w: number; h: n
 /** The panes `first` and `second` sharing their room by the handle `handle`, one over the other, each keeping
  *  `least` css px (NaN: its first row, as the engine lays it out), the first `share` of both as it's first made. */
 export function uiSplit(handle: number, first: number, second: number, least: [number, number], share: number): void {
-  dirtyLayout();
+  rectCache.change();
   engine()?.ui_split(handle, first, second, false, least[0], least[1], share);
 }
 
 /** The split by `handle` taken away. */
 export const uiUnsplit = (handle: number): void => {
-  dirtyLayout();
+  rectCache.change();
   engine()?.ui_unsplit(handle);
 };
 
@@ -594,7 +520,7 @@ export function uiSplitShare(handle: number): number | null {
 
 /** A split's share moved by `by`, each pane keeping its least. */
 export const uiSplitBy = (handle: number, by: number): void => {
-  dirtyLayout();
+  rectCache.change();
   engine()?.ui_split_by(handle, by);
 };
 
