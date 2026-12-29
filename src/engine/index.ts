@@ -1,7 +1,8 @@
-// The Rust engine: Bulwark, our own WebGPU renderer in Rust and WebAssembly (`pkg/`, built from the private
-// repository VictorZakharov/bulwark), draws the game's frame on the page's one canvas, the world's labels and the
-// outline with it (three's renderer is gone from the game: VictorZakharov/last-stand#973). Where the browser has no
-// WebGPU, or the engine doesn't start, the loading screen says so (no other renderer).
+// The Rust engine: Bulwark, our own renderer in Rust and WebAssembly (`pkg/` on WebGPU, `pkg-webgl/` on WebGL2, built
+// from the private repository VictorZakharov/bulwark), draws the game's frame on the page's one canvas, the world's
+// labels and the outline with it (three's renderer is gone from the game: VictorZakharov/last-stand#973). Where the
+// browser has no WebGPU, the WebGL2 build draws it (core/rendererChoice.ts); where neither starts, the loading screen
+// says so.
 import type { PerspectiveCamera, World } from './api/index.ts';
 import { Bridge, TUNE, type Grade } from './bridge';
 import { chairFieldBootIfWanted, chairFieldHeight } from './chairFieldGate';

@@ -219,8 +219,9 @@ canary is caught (`--canary room|chamber|caps|lights`). Runs with the GPU busy w
 5. **A lab server for the headless host**: one Node with the module runner and the frame server kept up between
    commands, as `lab:serve` keeps a page, so a command answers in seconds.
 6. **Bulwark's build in the game on its main** (done): its 16 sampled textures and the light cache's halves are on
-   Bulwark's main as 540ce3e and a68dda1 (5dc598e with the tape's settings). The game still vendors 7a08133, their
-   branch's: vendoring main is a PR of its own, as it changes the game's pixels (main's lights grouped by masks,
-   ed2442b, among them), and the server is then built from main.
+   Bulwark's main as 540ce3e and a68dda1 (5dc598e with the tape's settings). The game vendors
+   Bulwark's main since (`src/engine/pkg/BUILT_FROM`). The server's last commit, 3279f15 (frames drawn unseen), is
+   still on `serve-on-trials` alone, whose engine is the older 7a08133: before trusting a reading, pick 3279f15
+   onto the commit in `BUILT_FROM` and build the server from that.
 7. **Then drop Chrome from the checks that read frames**, one command at a time, each run both ways first and its
    readings compared line for line (`--chrome`'s comparison), as here.
