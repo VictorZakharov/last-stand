@@ -90,7 +90,7 @@ export default {
     },
     spin: {
       kind: 'switch',
-      help: 'with --village, the view turned right round on the spot three times, each turn a phase',
+      help: 'with --village, three full turns on the spot and, in third person, a turn walking forward',
     },
     fly: {
       kind: 'switch',

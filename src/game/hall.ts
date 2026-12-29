@@ -164,6 +164,15 @@ const reduced = (): boolean => reducedMotion?.matches ?? false;
 
 /** the other classes' heroes standing on the plinths in the village's hall (`standHeroes`), each on his class's */
 let standing: Player[] = [];
+// Hidden at the roots while the camera points away. Keep the two rigs registered and their frozen meshes intact.
+let hiddenRow: Player[] = [];
+
+function recallRow(): void {
+  if (!hiddenRow.length) return;
+  standing = hiddenRow;
+  hiddenRow = [];
+  for (const p of standing) p.obj.visible = !unseen.has(p);
+}
 
 /** The next hero to build for the hall: the other classes' for its plinths, then with `own` the current class's, whom
  *  only the selection screen shows. */
@@ -290,6 +299,7 @@ export function showStanding(seen: (x: number, z: number) => boolean): void {
 
 /** Those standing in the village's hall taken down, their shadows back. */
 function standDown(): void {
+  recallRow();
   for (const p of standing) {
     holdStill(p, false);
     if (unseen.delete(p)) p.obj.visible = true;
@@ -357,15 +367,29 @@ function standInHall(slot: HallSlot): void {
 }
 
 /** The other classes' heroes standing on the plinths in the village's hall, each on his class's (the lobby's own
- *  class's empty: he's walking it), idle and glancing round, while `on` (the hero near it, their programs warm); taken
- *  out of the scene otherwise. They're built behind the lobby (`queueHallBehind`, game/behind.ts); one not built yet is finished here, one a
- *  frame at most (a hero built whole is 100 to 250 ms). `still`: seen from too far to read a glance (from the
+ *  class's empty, as he's walking it). Hide the distant row when the camera turns away and release it when he
+ *  leaves. They're built behind the lobby (game/behind.ts), then stood one per frame as they become ready. `still`: seen from too far to read a glance (from the
  *  square, through the door), they stand as they are, neither posed nor their matrices made: stood for him from
  *  however far, the two took 1.1 ms of a frame's update, and their 560 objects' matrices were made again each
  *  frame (`npm run lab -- perf --village --at=-0.6,7.2 --facing 180 --view third`). */
 export function standHeroes(on: boolean, dt: number, still = false): void {
   if (hallOpen() || loadingRow || leaving.length) return;
-  const want = on ? CLASS_IDS.filter((id) => id !== G.profile.classId) : [];
+  // A turn through the doorway used to destroy both merges, then upload them again over the next 20 frames.
+  // Only cache frozen poses, and only while still in the village, far from the door. Never hide an active rig here.
+  if (!on) {
+    if (still && hiddenRow.length) return;
+    if (still && standing.length && standing.every(p => heldOf.has(p))) {
+      hiddenRow = standing;
+      standing = [];
+      for (const p of hiddenRow) p.obj.visible = false;
+    } else if (hiddenRow.length || standing.length) standDown();
+    return;
+  }
+  if (hiddenRow.length) {
+    recallRow();
+    if (!standing.every(canReuseDisplay)) standDown();
+  }
+  const want = CLASS_IDS.filter((id) => id !== G.profile.classId);
   // (those built so far kept while they're the ones wanted: the row is built a hero a frame)
   if (standing.length > want.length || standing.some((p, i) => p.cls.id !== want[i])) {
     standDown();
@@ -416,6 +440,15 @@ export function standHeroes(on: boolean, dt: number, still = false): void {
     waited.set(posing, 0);
   }
   for (const p of standing) haloRound(p, dt);
+}
+
+/** Check a returning display against the same outfit, look and quality as a fresh one. */
+function canReuseDisplay(p: Player): boolean {
+  const id = p.cls.id;
+  const hero = kept.get(id);
+  if (hero?.player !== p || hero.slot !== saveSlot() || hero.level !== qualityLevel()) return false;
+  const profile = profileOf(id);
+  return shownInGear(id, profile) && p.heroLook.hair === profileLook(profile).hair;
 }
 
 /** The plinth is stationary. Unlike the selection screen, the village camera can pass right by the row. */

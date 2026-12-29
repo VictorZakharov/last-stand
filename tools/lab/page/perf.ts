@@ -1031,7 +1031,7 @@ async function spinWays(lab: Lab, facing: number): Promise<string[]> {
 }
 
 /** The view turned right round where he stands, turn after turn, each a phase, with what each turn made for the GPU. */
-async function spinPhases(lab: Lab, facing: number): Promise<{ phases: Phase[]; lines: string[] }> {
+async function spinPhases(lab: Lab, facing: number, walk: boolean): Promise<{ phases: Phase[]; lines: string[] }> {
   const phases: Phase[] = [];
   const lines: string[] = [];
   for (let turn = 0; turn < SPIN_TURNS; turn++) {
@@ -1047,6 +1047,23 @@ async function spinPhases(lab: Lab, facing: number): Promise<{ phases: Phase[]; 
       + `${textures - before.textures} textures for the GPU; ${cameOnTheGpu(waiting)}`);
   }
   lines.push(...await spinWays(lab, facing));
+  if (walk) {
+    renderer.faceCamera(facing);
+    await lab.step(SPIN_SETTLE);
+    const start = G.player.pos.clone();
+    const yaw = renderer.cameraYaw();
+    let moved = 0;
+    let turned = false;
+    phases.push(await timePhase(lab, 'walking and turning', SPIN_FRAMES, (f) => {
+      if (Math.cos(renderer.cameraYaw() - yaw) < -0.99) turned = true;
+      moved = Math.max(moved, G.player.pos.distanceTo(start));
+      renderer.faceCamera(facing + (f / SPIN_FRAMES) * Math.PI * 2);
+      return { keys: ['w'] };
+    }));
+    if (!turned) throw new Error('lab: perf: the camera never faced back during the walk');
+    if (moved < 1) throw new Error('lab: perf: the hero did not walk a metre from the start during the turn');
+    lines.push(`walking and turning took him up to ${moved.toFixed(2)} m from his start`);
+  }
   return { phases, lines };
 }
 
@@ -1343,7 +1360,7 @@ async function perfAtQuality(lab: Lab, options: PerfOptions): Promise<Report> {
       lines.push(...censusLines(await bodyCensus(lab)));
     }
     const spun: { phases: Phase[]; lines: string[]; problems?: string[] } | null = options.village && options.spin
-      ? await spinPhases(lab, options.facing * Math.PI / 180)
+      ? await spinPhases(lab, options.facing * Math.PI / 180, options.view === 'third')
       : options.village && options.fly ? await flyPhases(lab, options.canary)
       : null;
     if (spun) lines.push(...spun.lines);

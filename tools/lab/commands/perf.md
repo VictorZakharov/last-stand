@@ -8,6 +8,12 @@ frame on its 60-frame sweep, so the total can vary slightly. The breakdown by ma
 that variation from a change in which materials the engine checks every frame. The spin, flight and GPU parts
 measures skip this count.
 
+Use `perf --village --view third --spin --threads --frames` to measure camera turns. It times three full turns
+on the spot, compares turning through eight directions with holding them still, then walks forward through a
+full turn. It checks that the hero moved at least a metre and the camera faced back. The last phase needs
+room to walk. Chrome's thread clock measures CPU spent inside each game step. The numbered frames give
+elapsed times, background jobs and new meshes to help identify the work behind a peak.
+
 - `perf <skills>`: skills cast in turn as the player casts them (`page/perf.ts`; `maelstrom,glacialNova`), the
   biome's foes coming at the hero (`--foes`, 10), every frame timed as the game's performance report times it
   (`ui/perfHud.ts`, on the browser's clock: `perfClock`) and summed by phase: standing (60 frames), then from each

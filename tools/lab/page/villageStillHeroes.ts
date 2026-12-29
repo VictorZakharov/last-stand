@@ -159,6 +159,26 @@ function mergedMeshes(): number {
   return count;
 }
 
+/** A turn away must leave the scene without a visible display. The same meshes should return on the turn back. */
+async function checkReturn(lab: Lab, stand: Stand, problems: string[]): Promise<string> {
+  const displayed = (): Set<object> => {
+    const shown = new Set<object>();
+    G.scene.traverseVisible(o => { if (o.name === MERGED) shown.add(o); });
+    return shown;
+  };
+  const before = displayed();
+  faceCamera(stand.facing + Math.PI);
+  await lab.step(3);
+  if (heroesStanding().length || displayed().size) problems.push('a distant hero stayed visible behind the camera');
+  faceCamera(stand.facing);
+  await lab.step(3);
+  const after = displayed();
+  const reused = [...before].filter(mesh => after.has(mesh)).length;
+  const line = `turned away and back, reused ${reused} of ${before.size} visible merged meshes`;
+  if (!before.size || reused !== before.size) problems.push(line);
+  return line;
+}
+
 /** A share of the pixels said. */
 const percent = (share: number): string => `${(share * 100).toFixed(4)}%`;
 
@@ -182,6 +202,7 @@ export async function heroesStillAsOne(lab: Lab, canary: boolean): Promise<Light
         // (the state it measures: the heroes standing still and merged by the game's own frames)
         const merged = mergedMeshes();
         const asLeft = standingNow();
+        if (!canary) read.push(await checkReturn(lab, stand, problems));
         const { saved, seen, close } = mergeChanges(lab, canary);
         read.push(`${hour}:00 ${merged} merged meshes, ${saved} draws fewer, ${percent(seen)} of pixels changed as `
           + `seen, ${percent(close)} close`);
