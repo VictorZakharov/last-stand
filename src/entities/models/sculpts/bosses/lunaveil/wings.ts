@@ -1,65 +1,139 @@
-// One half of a luna moth. The pattern is worked in the curved membrane itself, so the veins,
-// scallops, fringe and moon markings are continuous across the folds and visible from both sides.
-import { Attribute, Color, type Geometry } from '../../../../../engine/api/index.ts';
-import * as shapes from '../../../../../engine/api/shapes/index.ts';
+// One side's wings, each a fan from its shoulder: u runs out to the fringe, v from the leading edge to the trailing
+// one, as their map is painted (core/moonWing.ts). Cupped, ribbed over the veins, frayed at the fringe, and skinned to
+// the wing's two joints, so it bends as it beats. In the root's space with every joint at rest.
+import { floats, Geometry, Vec3 } from '../../../../../engine/api/index.ts';
+import { VEINS, WING_MAP } from '../../../../../core/moonWing';
+import { BENDS } from './rig';
 
 const pi = Math.PI;
-const bell = (x: number, width: number) => Math.exp(-(x * x) / (width * width));
+const ease = (from: number, to: number, x: number): number => {
+  const k = Math.max(0, Math.min(1, (x - from) / (to - from)));
+  return k * k * (3 - 2 * k);
+};
 
-/** u runs out from the shoulder, v runs from the leading edge to the fringe. */
-export function wing(hind: boolean): Geometry {
-  const w = hind ? 68 : 90, h = hind ? 68 : 72;
-  const g = shapes.plane(1, 1, w, h);
-  const p = g.attributes.position, rgb = new Attribute(new Float32Array(p.count * 3), 3);
-  const dye = new Color();
-  const night = 0x14142f, edge = 0x301a49, brass = 0xd28738, gold = 0xffdb81, ice = 0xbaffef;
-  const veinCount = hind ? 7 : 9;
-  for (let i = 0; i < p.count; i++) {
-    const u = (i % (w + 1)) / w, v = Math.floor(i / (w + 1)) / h;
-    const span = Math.sin(pi * v), arch = Math.sin(pi * u);
-    const veins = v * veinCount + 0.3 * span * arch;
-    const cell = Math.abs(Math.sin(veins * pi));
-    const rim = u ** 5 * (1 - cell);
-    const scallop = u ** 4 * (0.065 * Math.cos(2 * pi * veins) + 0.035 * Math.sin(veins * pi));
-    const plume = bell(v - 0.715, 0.067) * u ** 3;
-    const tip = bell(v - 0.085, 0.09);
-    // The hindwing draws out to a long recurved streamer. The hooked forewing overlaps its root.
-    const x = hind
-      ? u * (1.93 - 1.32 * v + 0.7 * span) + scallop + 0.31 * plume
-      : u * (2.85 - 1.25 * v + 0.64 * span + 0.18 * tip) + scallop;
-    const y = hind
-      ? -0.18 * v - u * (0.02 + 1.14 * v + 0.39 * span) - 0.78 * plume - 0.08 * rim
-      : 0.18 * (1 - v) + u * (1.19 - 1.58 * v + 0.45 * tip + 0.13 * span)
-        + arch * (0.53 - 0.6 * v) + 0.09 * rim;
-    const z = -0.46 * u - 0.29 * arch * span + 0.05 * cell * u + 0.28 * plume + 0.14 * tip * u;
-    p.setXYZ(i, x, y, z);
-    const wave = u + 0.054 * Math.sin(5 * v + 0.4) + 0.018 * cell;
-    const ink = hind ? 0x552e85 : 0x194867;
-    const fire = hind ? 0xcc78ea : 0x56fbd4;
-    const key = Math.sin(2 * pi * u + v * 2.6);
-    let paint = wave < 0.29 ? ink : wave < 0.78 ? fire : night;
-    if (wave > 0.31 && wave < 0.36) paint = hind ? 0xf696b9 : ice;
-    if (wave > 0.72 && wave < 0.765) paint = ice;
-    if (cell < 0.15 && u > 0.21) paint = night;
-    if (u > 0.77 && u < 0.92 && cell > 0.65) paint = ink;
-    if (bell((u - 0.873), 0.042) * cell > 0.6) paint = gold;
-    if (u > 0.92) paint = u < 0.95 ? brass : edge;
-    if (u > 0.977 || v < 0.028 || v > 0.975) paint = gold;
-    if (v < 0.012 || v > 0.99 || u > 0.995) paint = night;
-    // A bright crescent crossing a dark disc, edged in concentric rings like the brooch in Records.
-    const dx = (u - (hind ? 0.61 : 0.625)) * (hind ? 1.18 : 1.52);
-    const dy = (v - (hind ? 0.51 : 0.425)) * (hind ? 0.76 : 0.71);
-    const r = Math.hypot(dx - dy * 0.38, dy);
-    if (r < 0.202) paint = r > 0.177 ? night : r > 0.161 ? gold : r > 0.133 ? brass : night;
-    if (r < 0.117 && Math.hypot(dx - dy * 0.38 - 0.049, dy + 0.034) > 0.095) paint = ice;
-    if (Math.abs(dx - 0.036) + 0.52 * Math.abs(dy + 0.022) < 0.036) paint = 0xffffd5;
-    const sheen = paint === fire ? 0.44 + 0.18 * key + 0.43 * cell : 1;
-    const grain = 0.91 + 0.09 * Math.sin(i * 227.1);
-    dye.setHex(paint);
-    const bright = grain * sheen * (paint === gold || paint === ice ? 1.6 : 1);
-    rgb.setXYZ(i, dye.r * bright, dye.g * bright, dye.b * bright);
+/** a wing's outline: the turn from its leading edge to its trailing one (rad, up from straight out), how far it reaches
+ *  at each share of that turn (m), how much its leading edge arches, how far it's laid back from upright (rad), its
+ *  cup (m) and its grid */
+const SHAPES = {
+  fore: {
+    turn: [0.66, -0.52], arch: 0.2, laid: 0.72, cup: 0.24, grid: [22, 54],
+    reach: [[0, 2.72], [0.05, 2.98], [0.13, 2.86], [0.3, 2.42], [0.55, 2.2], [0.8, 2.02], [1, 1.5]],
+  },
+  hind: {
+    turn: [0.02, -1.72], arch: 0.1, laid: 0.6, cup: 0.2, grid: [20, 48],
+    reach: [[0, 1.62], [0.18, 1.86], [0.4, 1.83], [0.6, 1.72], [0.72, 1.8], [0.84, 1.42], [1, 0.72]],
+  },
+} as const;
+type Side = keyof typeof SHAPES;
+
+/** How far the wing reaches at `v`, smoothly through its outline's points. */
+function reachAt(points: readonly (readonly [number, number])[], v: number): number {
+  let k = 0;
+  while (k < points.length - 2 && v > points[k + 1][0]) k++;
+  const [[from, near], [to, far]] = [points[k], points[k + 1]];
+  return near + (far - near) * ease(0, 1, (v - from) / (to - from));
+}
+
+/** A point of the wing from its shoulder (the left's). */
+function pointOf(side: Side, u: number, v: number, out: Vec3): Vec3 {
+  const { turn, arch, laid, cup, reach } = SHAPES[side];
+  const at = v * VEINS[side];
+  const ridge = Math.abs(((at % 1) + 1) % 1 - 0.5) * 2;
+  const frayed = 0.55 * Math.sin(v * 211) + 0.45 * Math.sin(v * 487 + 1.3);
+  const fringe = u ** 7 * (0.05 * (0.5 - ridge) + 0.022 * frayed);
+  const far = u * reachAt(reach, v) + fringe * 2;
+  const angle = turn[0] + (turn[1] - turn[0]) * v + arch * Math.sin(pi * u) * (1 - v) ** 2;
+  const y = far * Math.sin(angle);
+  // (cupped along its length and across it, the tip curling back; a rib stands over each vein)
+  const cupped = cup * Math.sin(pi * Math.min(1, u * 1.05)) * Math.sin(pi * (0.12 + 0.76 * v))
+    - 0.3 * u ** 3 + 0.022 * ridge * ease(0.05, 0.3, u) - 0.07 * u ** 5 * (0.5 - ridge);
+  return out.set(far * Math.cos(angle), y * Math.cos(laid) - cupped * Math.sin(laid),
+    y * Math.sin(laid) + cupped * Math.cos(laid));
+}
+
+/** Sheets of a grid each, their points put by `put`, all on one map and one skin. */
+class Membrane {
+  private readonly at: number[] = [];
+  private readonly map: number[] = [];
+  private readonly bones: number[] = [];
+  private readonly weights: number[] = [];
+  private readonly faces: number[] = [];
+
+  /** `skin`: how far along the chain of joints a point hangs, `first` the chain's first joint */
+  sheet(
+    [wide, high]: readonly [number, number], box: readonly [number, number, number, number], first: number,
+    put: (u: number, v: number) => { at: Vec3; along: number },
+  ): void {
+    const base = this.at.length / 3;
+    for (let i = 0; i <= wide; i++) {
+      for (let j = 0; j <= high; j++) {
+        const u = i / wide, v = j / high;
+        const { at, along } = put(u, v);
+        const joint = Math.min(Math.floor(along), 3), share = Math.min(1, along - joint);
+        this.at.push(at.x, at.y, at.z);
+        this.map.push(box[0] + u * box[2], 1 - box[1] - v * box[3]);
+        this.bones.push(first + joint, first + joint + (share > 0 ? 1 : 0), 0, 0);
+        this.weights.push(1 - share, share, 0, 0);
+      }
+    }
+    for (let i = 0; i < wide; i++) {
+      for (let j = 0; j < high; j++) {
+        const a = base + i * (high + 1) + j, b = a + high + 1;
+        this.faces.push(a, a + 1, b, b, a + 1, b + 1);
+      }
+    }
   }
-  g.setAttribute('color', rgb);
-  g.computeVertexNormals();
-  return g;
+
+  geometry(s: number, shoulder: Vec3): Geometry {
+    const g = new Geometry();
+    for (let i = 0; i < this.at.length; i += 3) {
+      this.at[i] = this.at[i] * s + shoulder.x;
+      this.at[i + 1] += shoulder.y;
+      this.at[i + 2] += shoulder.z;
+    }
+    if (s < 0) for (let i = 0; i < this.faces.length; i += 3) this.faces.splice(i + 1, 2, this.faces[i + 2], this.faces[i + 1]);
+    g.setAttribute('position', floats(this.at, 3));
+    g.setAttribute('uv', floats(this.map, 2));
+    g.setIndex(this.faces);
+    g.computeVertexNormals();
+    g.setAttribute('skinIndex', floats(this.bones, 4));
+    g.setAttribute('skinWeight', floats(this.weights, 4));
+    return g;
+  }
+}
+
+/** The forewing of side `s`, its shoulder at `shoulder`, on the joints [wing, tip]. */
+export function forewing(s: number, shoulder: Vec3): Geometry {
+  const cloth = new Membrane();
+  cloth.sheet(SHAPES.fore.grid, WING_MAP.fore, 0, (u, v) => ({
+    at: pointOf('fore', u, v, new Vec3()), along: ease(0.28, 0.72, u),
+  }));
+  return cloth.geometry(s, shoulder);
+}
+
+/** The hindwing and its streamer, on the joints [wing, tip, streamer, its end]. */
+export function hindwing(s: number, shoulder: Vec3): Geometry {
+  const cloth = new Membrane();
+  cloth.sheet(SHAPES.hind.grid, WING_MAP.hind, 0, (u, v) => ({
+    at: pointOf('hind', u, v, new Vec3()), along: ease(0.3, 0.8, u),
+  }));
+  // (rooted inside the wing where its outline draws out, then away behind her, turning over as it goes)
+  const from = pointOf('hind', 0.8, 0.72, new Vec3());
+  const line = [from, new Vec3(...BENDS.trail), new Vec3(...BENDS.end), new Vec3(1.3, -2.05, -2.12)];
+  const curve = (t: number): Vec3 => {
+    const k = Math.min(2, Math.floor(t * 3)), f = t * 3 - k;
+    const [a, b, c, d] = [line[Math.max(0, k - 1)], line[k], line[k + 1], line[Math.min(3, k + 2)]];
+    const mix = (x: 'x' | 'y' | 'z'): number => 0.5 * (2 * b[x] + (c[x] - a[x]) * f
+      + (2 * a[x] - 5 * b[x] + 4 * c[x] - d[x]) * f * f + (3 * b[x] - a[x] - 3 * c[x] + d[x]) * f ** 3);
+    return new Vec3(mix('x'), mix('y'), mix('z'));
+  };
+  cloth.sheet([26, 4], WING_MAP.trail, 1, (u, v) => {
+    const at = curve(u);
+    const half = 0.21 - 0.1 * ease(0.05, 0.55, u) + 0.12 * Math.sin(pi * ease(0.6, 1, u)) - 0.05 * ease(0.92, 1, u);
+    const over = 0.15 + 0.45 * u, off = (v - 0.5) * 2;
+    at.x += off * half * Math.cos(over);
+    at.y += off * half * Math.sin(over) + 0.05 * (1 - off * off);
+    return { at, along: Math.min(2, Math.max(0, u * 3 - 0.35)) };
+  });
+  return cloth.geometry(s, shoulder);
 }

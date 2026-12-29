@@ -36,8 +36,8 @@ const MODELS = {
 /** the bosses, pictured where they're named (`bosses` names them all) */
 const BOSSES = [
   // sorted
-  'bellwarden', 'cantor', 'colossus', 'deepstone', 'rootmother', 'sentinel', 'stag', 'thornheart', 'twinreliquary',
-  'twinslab',
+  'bellwarden', 'cantor', 'colossus', 'deepstone', 'lunaveil', 'rootmother', 'sentinel', 'stag', 'thornheart',
+  'twinreliquary', 'twinslab',
 ];
 /** the regular foes: those with a folder of sculpts (the bosses' are in one of their own) */
 const FOES = readdirSync(SCULPTS, { withFileTypes: true })

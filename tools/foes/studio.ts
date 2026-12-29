@@ -4,6 +4,7 @@
 // picture here and one there are the same.
 import { boundsOf, Vec3, World, type Mesh, type Node } from '../../src/engine/api/index.ts';
 import { photosFor } from '../../src/core/pbr';
+import { readyMap } from '../../src/core/textures';
 import { initRenderer } from '../../src/core/renderer';
 import { particles } from '../../src/fx/particles';
 import { G } from '../../src/state';
@@ -40,6 +41,10 @@ const BUILDERS: Record<string, () => Promise<() => Model>> = {
   deepstone: async () => (await import('../../src/entities/models/deepstone')).buildDeepstone,
   husk: async () => (await import('../../src/entities/models/husk')).buildHusk,
   imp: async () => (await import('../../src/entities/models/imp')).buildImp,
+  lunaveil: async () => {
+    await readyMap('moonWing');
+    return (await import('../../src/entities/models/lunaveil')).buildLunaveil;
+  },
   mossback: async () => (await import('../../src/entities/models/mossback')).buildMossback,
   rootmother: async () => (await import('../../src/entities/models/rootmother')).buildRootmother,
   sentinel: async () => (await import('../../src/entities/models/deepstone')).buildSentinel,

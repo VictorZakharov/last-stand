@@ -1,9 +1,9 @@
 // Lunaveil's warnings use the attack clock. Her forewings displace the air, then the finer hindwings rustle.
-import { ECHO, SHEAR, STARS } from '../../data/foes/lunaveil';
+import { ECHO, MOONFALL, SHEAR, STARS } from '../../data/foes/lunaveil';
 import { G } from '../../state';
 import { blowAt, crack, glide, guard, swellAt, throttle, voice, whump } from '../audio';
 
-type Move = 'echoes' | 'moonshear' | 'starfall' | 'flock';
+type Move = 'echoes' | 'moonshear' | 'starfall' | 'flock' | 'moonfall' | 'dive';
 type Voice = ReturnType<typeof voice>;
 
 // Each listener hears the cast from their own side of the arena, independent of camera zoom.
@@ -16,14 +16,14 @@ function at(v: Voice, x: number, z: number): GainNode {
 }
 
 // Two noise sources for the whole sequence. A new envelope on each stroke leaves air between the marks.
-function wings(v: Voice, out: AudioNode, count: number, spacing: number) {
+function wings(v: Voice, out: AudioNode, count: number, spacing: number, from = 0) {
   const quick = spacing < 0.35;
   const air = glide(v, 'bandpass', 1.1, [[0, 410]]);
   const silk = glide(v, 'bandpass', 1.5, [[0, 2200]]);
   v.loop(air);
   v.loop(silk);
   for (let i = 0; i < count; i++) {
-    const start = spacing * i;
+    const start = from + spacing * i;
     const strength = i % 2 ? 0.8 : 1;
     const beat = v.t + start;
     air.frequency.setValueAtTime(quick ? 780 : 540, beat);
@@ -77,6 +77,29 @@ function starfall(v: Voice, out: AudioNode): number {
   return end;
 }
 
+// One deep beat as she gathers, then hard quick ones climbing away.
+function climb(v: Voice, out: AudioNode): number {
+  const { gather } = MOONFALL;
+  wings(v, out, 1, 1, 0.1);
+  wings(v, out, 5, 0.34, gather);
+  const wind = glide(v, 'bandpass', 1.6, [[gather, 260], [gather + MOONFALL.climb, 1500]]);
+  v.loop(wind);
+  wind.connect(swellAt(v, gather, gather + 0.45, 0.26, MOONFALL.climb, out));
+  return gather + 1.9;
+}
+
+// A thin whistle that falls as she does, cut off by the ground.
+function dive(v: Voice, out: AudioNode): number {
+  const end = MOONFALL.lock;
+  const wind = glide(v, 'bandpass', 5, [[0, 3600], [end * 0.6, 2500], [end, 420]]);
+  v.loop(wind);
+  wind.connect(swellAt(v, 0, end * 0.92, 0.34, end * 0.08, out));
+  const dust = glide(v, 'highpass', 0.6, [[0, 5200], [end, 2600]]);
+  v.crackle(dust, 1.6);
+  dust.connect(swellAt(v, 0, end * 0.7, 0.12, end * 0.25, out));
+  return end;
+}
+
 export const lunaveilCue = guard((move: Move, x: number, z: number, second: boolean) => {
   if (throttle('lunaveil-' + move, 90)) return;
   const v = voice(0, 0.24), out = at(v, x, z);
@@ -88,18 +111,20 @@ export const lunaveilCue = guard((move: Move, x: number, z: number, second: bool
   }
   const span = move === 'echoes' ? echoes(v, out, second ? 3 : 2)
     : move === 'moonshear' ? shear(v, out, second ? 4 : 3)
+    : move === 'moonfall' ? climb(v, out)
+    : move === 'dive' ? dive(v, out)
     : starfall(v, out);
   v.start();
   v.stopAt(v.t + span + 0.025);
 }, 'cue');
 
 // Trigger from the actual hit, not a delayed copy of the cast. A dead or interrupted moth cannot strike later.
-export const lunaveilImpact = guard((move: Exclude<Move, 'echoes'>, x: number, z: number) => {
+export const lunaveilImpact = guard((move: Exclude<Move, 'echoes' | 'flock' | 'dive'>, x: number, z: number) => {
   if (throttle('lunaveil-hit-' + move, 75)) return;
-  const shower = move === 'starfall';
+  const fall = move === 'moonfall', shower = fall || move === 'starfall';
   const v = voice(0, shower ? 0.36 : 0.14), out = at(v, x, z);
-  const span = shower ? 0.72 : 0.24;
-  whump(v, 0, shower ? 0.32 : 0.13, span * 0.76, out);
+  const span = fall ? 1.1 : shower ? 0.72 : 0.24;
+  whump(v, 0, fall ? 0.55 : shower ? 0.32 : 0.13, span * 0.76, out);
   crack(v, 0, shower ? 0.1 : 0.075, out, shower ? 2100 : 3700);
   const scatter = glide(v, 'bandpass', 2.5, [[0, 3400], [span, shower ? 520 : 1350]]);
   v.crackle(scatter, shower ? 1.44 : 2.1);

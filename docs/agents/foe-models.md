@@ -261,6 +261,14 @@ and sculpted with its wave alone (`bossList` in `form/lay.ts`, the boss file's `
     6 m, it bleached her bark. `lab boss --parts rootLight` holds both, its canary planting each fault.
 - Look at a boss's hands, heart and weapon with `--close x,y,z,size` and at its moves with `--act`; then `lab boss` for
   its fight (`tools/lab/commands/boss.md`), `lab bosswave` for how long its wave takes to ready.
+- **Lunaveil** (`sculpts/bosses/lunaveil/`): a pale furred mantle all the way round, an ivory insect mask between
+  faceted eyes, a crescent crown. Her wings are one painted map (`core/moonWing.ts`, 512 px, made as her wave loads:
+  about 1.4 MB a texture on the GPU with its mips), its veins raised in the normal map and its colours the glow too, so
+  a wing needs 1,200 points where painted corners took 6,600. Each wing is skinned to two joints and the hindwing's
+  streamer to two more: rigid sheets flapped like boards. Her fur (`fur.ts`) is slim tufts sharing their corners, each
+  normal leaned to the coat's. Tufts 5 cm across read as feathers, 3.5 cm as fur. She is lowest half way through the
+  downstroke and rises out of it: a body bobbing on its own clock hung from nothing. A pose is eased towards, never
+  set, so an attack broken off doesn't snap.
 
 ## What it costs to load
 

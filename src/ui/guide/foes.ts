@@ -8,7 +8,7 @@ import { BELL_WARDEN } from '../../data/foes/bellwarden';
 import { CANTOR } from '../../data/foes/cantor';
 import { ROOTMOTHER } from '../../data/foes/rootmother';
 import { STAG } from '../../data/foes/stag';
-import { ECHO, SHEAR, STARS } from '../../data/foes/lunaveil';
+import { ECHO, FLOCK, MOONFALL, SHEAR, STARS } from '../../data/foes/lunaveil';
 import { WAVES } from '../../data/waves';
 import { DAMAGE_COLORS, partyScale, COOP } from '../../data/balance';
 import { AI_NOTES, FOE_NOTES, type FoeNote } from '../../data/guide';
@@ -187,6 +187,8 @@ function attacks(foe: Foe): string[] {
     out.push(`<b>Wing echoes:</b> the rings mark your feet ${secs(ECHO.delay)} apart. Leave each ${metres(ECHO.radius)} circle within ${secs(ECHO.warn)} to avoid ${hit} damage. She takes ${bonus}% more damage for ${secs(ECHO.weak)} after the last burst.`);
     out.push(`<b>Moonshear:</b> violet marks sweep forward in pairs ${secs(SHEAR.delay)} apart. Each hits for ${hit} damage within ${metres(SHEAR.radius)} after ${secs(SHEAR.warn)}. Stay in the clear lane between her wings.`);
     out.push(`<b>Starfall:</b> the amber circles strike together after ${secs(STARS.warn)} for ${hit} damage within ${metres(STARS.radius)}. Step sideways out of the middle one.`);
+    out.push(`<b>Venom Flock:</b> butterflies circle where you stood within ${metres(FLOCK.radius)}. They poison anyone inside ${num(FLOCK.pulses)} times, ${secs(FLOCK.every)} apart, for ${num(Math.round(d.damage * FLOCK.hurt))} damage each.`);
+    out.push(`<b>Moonfall:</b> she climbs where nothing reaches her and her shadow hunts a hero. Once it locks she strikes within ${metres(MOONFALL.radius)} after ${secs(MOONFALL.lock)} for ${num(Math.round(d.damage * MOONFALL.hurt))} damage. She then lies stunned for ${secs(MOONFALL.stuck)}, taking ${bonus}% more. Below half Health ${num(MOONFALL.shards)} stars fall round her, ${metres(MOONFALL.orbit)} out: stay at her side.`);
   }
   if (d.boss && d.ai === 'boss') {
     const radius = d.slamRadius ?? 5;
