@@ -3,7 +3,7 @@ import { mechanismsState } from '../furniture/uiFurnitureMechanisms';
 import type { Steps } from '../uiKit';
 
 const STATE: Steps = mechanismsState({
-  order: 198,
+  order: 183,
   screen: '1152x648@1',
   film: ['music', 'harp'],
 });
