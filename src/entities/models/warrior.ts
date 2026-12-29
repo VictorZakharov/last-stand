@@ -123,6 +123,8 @@ const ARM_TURN = 14, ARM_TURN_LIGHT = 20;
 const PAIR_RUNS = { quick: 9, as: 0.64 };
 /** how long he has stood before his legs are eased from one pose of a strike to the next (s) */
 const STOOD_FOR = 0.6;
+/** how long after a blow's end he still braces for a stop as he does in one (s): the longest gap between two linked */
+const BETWEEN_BLOWS = 0.35;
 /** how quickly his left hand lets go of the scabbard as he strikes (1/s): at once, his elbow went 17 cm in a frame */
 const CASE_LET_GO = 8;
 /** how fast that elbow moves at most (m/s), and how far past its range the arm may be while it's on its way (degrees);
@@ -5327,6 +5329,9 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
       // (cutting as he comes to a stop, he takes a step only to somewhere: his rear boot was lifted as he braked and hung
       // there for one that ended where it began, and the next cut's own step took it up again)
       legs.braced = !fp && !!a?.cleave && !onHisWay && !stood;
+      // (steered no longer, he braces for it from that moment, between two blows as in one)
+      const steered = sentTo ? Math.hypot(sentTo.x, sentTo.z) > 0.5 : move >= 0.25;
+      legs.bracesWide = !fp && !steered && !stood && (!!a?.cleave || t - fightT < BETWEEN_BLOWS);
       legs.rooted = bare && (a?.name === 'punch' || (a?.name === 'rampage' && (a.beat ?? 0) > 1.2));
       legs.update(dt, st.phase, st.dead, (1 - legOwn) * legW, fp ? 0 : 1, _legW);
       overBoot.solved();

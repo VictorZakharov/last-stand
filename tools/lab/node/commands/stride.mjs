@@ -6,7 +6,8 @@ import { filmWritten } from '../sceneFilm.mjs';
 /** the runs by name (`page/stride.ts` `RUNS`) */
 const RUNS = [
   'straight', 'aimed', 'shootAhead', 'shootAside', 'shootBack', 'start', 'stop', 'turnAside', 'turnBack', 'startAside',
-  'stopAside', 'shootTurn', 'strafe', 'windAside', 'block', 'curve', 'weave', 'swerve', 'ahead', 'eyes',
+  'stopAhead', 'stopAside', 'stopAsideLeft', 'shootTurn', 'strafe', 'windAside', 'block', 'curve', 'weave', 'swerve',
+  'ahead', 'eyes',
 ];
 /** the frames a second of the films (`page/stride.ts` pictures one frame in two) */
 const FILM_RATE = 30;
@@ -53,9 +54,14 @@ export default {
         + '(out/stride/film/<run>_<view>.mp4)',
     },
     later: {
-      kind: 'number',
-      usage: 'n',
-      help: 'with --film, stop and turn him n frames on in his stride, as a measure of --points names its starts',
+      kind: 'list',
+      usage: 'n,m',
+      help: 'with --film, stop and turn him n frames on in his stride, as a measure of --points names its starts '
+        + '(a film each)',
+    },
+    beside: {
+      ...SETUP_OPTIONS.tune,
+      help: 'with --film, film each again on the same page with these values set, as --tune sets them (<run>Beside)',
     },
     still: { kind: 'switch', help: 'with --film, the camera keeps its way, so his turning is seen' },
     views: { kind: 'text', usage: 'a,b', help: 'with --film, the views (left,front,back,top,third by default)' },
@@ -74,10 +80,11 @@ export default {
       points: options.points,
       frames: Boolean(options.frames),
       film: Boolean(options.film),
-      later: options.later,
+      later: options.later?.map(Number),
       still: Boolean(options.still),
       views: options.views?.split(','),
       tune: options.tune === undefined ? undefined : tunesFrom(options.tune),
+      beside: options.beside === undefined ? undefined : tunesFrom(options.beside),
     });
   },
   finish(results, options, session) {

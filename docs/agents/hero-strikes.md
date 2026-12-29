@@ -47,6 +47,16 @@ Part of [`src/entities/models/AGENTS.md`](../../src/entities/models/AGENTS.md). 
   weight still going sideways, and a blind review put `main` first from three starts of three. The step is a quick one
   (`quickly` in `beginStep`): at a standing step's pace the boot hung 16 frames beside him. Judge a stop from several
   starts: from one alone the two sides stop on different feet.
+- **Stopping sideways as he strikes, he plants the foot on that side wide** (`WIDE_PLANT` and `readBrace` in `ik.ts`,
+  `--tune widePlant.on=0` is without): from the moment he is steered no longer, that foot comes down 20 cm outside where it
+  will stand, within 0.16 s. It came down under him, his body still going over it, "like he's falling" (the owner's words).
+  No swing is quicker than 0.12 s (at 5 frames it snapped out). Between two blows he braces as in one (`bracesWide` in
+  `warrior.ts`). Sizing it by how far apart his feet stand, with a second step where he fell short, was tried: his feet
+  80 to 98 cm apart and a late step, worse than the plain 20 cm.
+  The wide place is given up as the foot lands: kept on, the next blow's own step went out as far again and he fought on
+  in a lunge, his feet a metre apart. But the foot bears him 0.3 s before that step may take it (`stays`): free at once,
+  it was taken up again after 2 to 6 frames in 6 stops of 59, a tap and not a brace. His hips pass over it on its toes
+  meanwhile. Seen at game speed for a third of a second alone: judge it by `strides --film`, frame by frame.
 - **His left hand lets go of the scabbard over an eighth of a second as he strikes** (`CASE_LET_GO`, `braceCase` in
   `swordCarry.ts`): at once, his elbow went 17 cm in a frame.
 - **The cycle quickens to bring a runner's next foot down in time** (`hurryDown` in `ik.ts`, `--tune flight.most=1` is

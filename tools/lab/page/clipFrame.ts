@@ -7,6 +7,8 @@ const QUALITY = 0.92;
 /** `picture`'s one tile, `tall` pixels high. */
 export async function asFrame(picture: Pictured, tall: number): Promise<Pictured> {
   const [tile] = picture.tiles;
+  // (drawn at that size already, in Node: `headless/drawBody.mjs`)
+  if (tile.height === tall && tile.png.startsWith('data:image/jpeg')) return picture;
   const image = new Image();
   image.src = tile.png;
   await image.decode();

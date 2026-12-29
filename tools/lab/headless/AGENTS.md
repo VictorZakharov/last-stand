@@ -24,6 +24,7 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md), the lab'
 | `keeperDay.mjs` | `lab keeperday`'s run: the tavern's keeper through the parts of his day named, read every frame by `page/tavern.ts`'s own `Watch` and the modules `lab tavern` runs (`page/keeperHops.ts`, `keeperTurnBack.ts`, `keeperSweepOff.ts`...) |
 | `scholarDay.mjs`, `legTrail.mjs`, `handRests.mjs` | `lab scholarday`'s run: Brother Hollis's rounds, each followed by `lab scholar`'s own measure (`page/scholarRounds.ts`), his joints, hips and feet read beat by beat, and what his palms bear on as he sits and rises (`commands/scholarday.md`) |
 | `hero.mjs` | `buildHero(load, classId)`: the hero as the lab's boot rolls him (his profile from the seeded `Math.random`, his gear the same as Chrome's), a `Player` put in `G.player` and `G.players` |
+| `drawBody.mjs` | `BodyDrawing`: a hero drawn from a side with no engine, every triangle where his bones have it, shaded flat, his left leg blue and his right one red: `strides --film`'s pictures, some 40 ms each |
 | `stridesShare.mjs` | `lab strides`' share of the work: one hero through the runs named, each frame read by `page/stride.ts`'s own code, a process a hero (`commands/stride.md`) |
 | `frameServer.mjs` | `FrameServer`: Bulwark's `serve`, a process of its own: a tape on its stdin, the frame's pixels on its stdout |
 | `trialTunnelAbove.mjs` | `lab tunnelabove`'s run: the stands, turns and rules are `page/trialTunnelRules.ts`, shared with the Chrome run |

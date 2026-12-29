@@ -23,14 +23,15 @@ export async function engineCalls(load) {
  * Class `classId`'s hero built and made the game's own (`G.player`, `G.players`), standing at the room's middle.
  * @param {(id: string) => Promise<any>} load the module runner's import
  * @param {string} classId the class (`ranger`, as the lab boots by default)
+ * @param {object} [profile] a hero before him's, to be dressed as he was (a first visit's gear is rolled)
  */
-export async function buildHero(load, classId) {
+export async function buildHero(load, classId, profile) {
   await engineCalls(load);
   const { G } = await load('/src/state.ts');
   const { setRelief } = await load('/src/world/ground.ts');
   const { loadProfile } = await load('/src/loot/profile.ts');
   const { Player } = await load('/src/entities/player.ts');
-  G.profile = loadProfile(classId);
+  G.profile = profile ?? loadProfile(classId);
   const hero = new Player(classId, G.profile.equipped);
   // (`Player.update` sets it each frame: a model posed with no update stood a tenth too big, and what was fitted to it
   // missed by a hand in play. A class that stands at the size it's built at is left at it, as in play: set to 1, the
