@@ -7,12 +7,15 @@
 // logo stands from where they rested (a jump the player sees as it takes over). The owner, the window resized before
 // the exit's end: "when it settles it doesn't directly hit the final location, so this layout shift is visible (from
 // particle logo to regular)".
+import { takenOver } from './crestDrawn';
 import type { Lab, Pictured, Report, Screen } from './lab';
 import { realWait } from './lab';
+import { servedLoading } from './loadingServed';
+import { windowStands } from './windowStands';
 import * as logoWind from '../../../src/ui/logoWind';
 import { updateCrestBlow } from '../../../src/ui/crestBlow';
 import { fieldReader, sameArea, type Area, type FieldReader } from './windField';
-import { APART, apartOf, differenceOf, laidOver, moveOf, patchOf, pngOf } from './windCompare';
+import { APART, apartOf, differenceOf, laidOver, moveOf, patchOf, pngOf, whereRested } from './windCompare';
 import type { Apart, Move, Patch } from './windCompare';
 
 export interface WindOptions {
@@ -48,9 +51,10 @@ const restOf: Rest = (logoWind as { restOf?: Rest }).restOf ?? restBefore;
 /** `lab wind`: the exit run into the lobby logo, its particles at rest against the logo after (the file's header). */
 export async function windHandoff(lab: Lab, options: WindOptions): Promise<Report> {
   const first = screenNow();
-  // (the village's crest put back up, its 8 s counted from this exit as a player's are from the reveal: counted from
-  // the lab's boot, it blew away under the exit, and the logo pictured after it was the empty village, 83% apart)
-  updateCrestBlow(0, false);
+  // (the page told the UI's scale for this window: at 1536x864@1.25 the logo stayed 1.25 times its size through the
+  // exit, the size before's, and was laid out again under the pictures taken after)
+  await windowStands(lab);
+  crestHeldUp();
   const loading = await loadingBack();
   const target = document.querySelector<HTMLElement>('#menu .logo-art');
   if (!target || (lettersOf(target)?.width ?? 0) < 10) throw new Error('lab: wind: the lobby logo isn\'t laid out');
@@ -65,6 +69,7 @@ export async function windHandoff(lab: Lab, options: WindOptions): Promise<Repor
   let frames = 0, taken = 0, waited = 0;
   while (!over) {
     if (frames++ >= MOST_FRAMES) throw new Error(`lab: wind: the exit wasn't over after ${MOST_FRAMES} frames`);
+    crestHeldUp();
     await lab.step(1);
     const t = (performance.now() - start) / 1000;
     if (!over) rested.read(field, target, t);
@@ -82,8 +87,17 @@ export async function windHandoff(lab: Lab, options: WindOptions): Promise<Repor
   loading.remove();
   await settled(target);
   const pictures = await pictured(target, options.canary);
+  // (the page's logo till here: the engine takes it over in the frames after, as it was)
+  const engines = { ...await takenOver(lab), logo: await patchAt(pictures.area) };
   const changed = await afterChange(lab, target);
-  return reportOf({ lab, options, first, frames, taken, waited, rested, pictures, changed });
+  return reportOf({ lab, options, first, frames, taken, waited, rested, pictures, engines, changed });
+}
+
+/** The village's crest put back up, its stay counted from now: a player's is counted from the loading screen's exit's
+ *  end. Counted from the exit's start, its 2 s ran out under it: its own sand was read as the exit's particles, and the
+ *  logo pictured after was the empty village. */
+function crestHeldUp(): void {
+  updateCrestBlow(0, false);
 }
 
 /** The screen the page is on now. */
@@ -91,18 +105,21 @@ function screenNow(): Screen {
   return { width: innerWidth, height: innerHeight, ratio: devicePixelRatio };
 }
 
+/** Whether `screen` is whole pixels each way: 1536x730@1.25 is 912.5 tall, so the engine's canvas is stretched by half
+ *  a pixel to it, and all it draws is a little soft (the logo: 6% of its pixels apart). */
+const wholePixels = (screen: Screen): boolean =>
+  Number.isInteger(screen.width * screen.ratio) && Number.isInteger(screen.height * screen.ratio);
+
 /** `screen` as `--screen` writes it. */
 function screenName(screen: Screen): string {
   return `${screen.width}x${screen.height}@${screen.ratio}`;
 }
 
-/** The loading screen put back over the lobby as the page first shows it (index.html's, its styles still the page's),
- *  laid out with its font in. */
+/** The loading screen put back over the lobby as the page first shows it (its styles still the page's), laid out with
+ *  its font in. (Read from `/`, which became the home page, none was found and the command stopped there.) */
 async function loadingBack(): Promise<HTMLElement> {
-  const html = await (await fetch('/')).text();
-  const shown = new DOMParser().parseFromString(html, 'text/html').getElementById('loading');
-  if (!shown) throw new Error('lab: wind: index.html has no loading screen');
-  const loading = document.importNode(shown, true);
+  const loading = await servedLoading();
+  if (!loading) throw new Error('lab: wind: the page has no loading screen');
   document.body.append(loading);
   await document.fonts.ready;
   await smokeDrawn(loading);
@@ -116,9 +133,9 @@ const SMOKE_FRAMES = 60;
 /** The loading screen's smoke drawn into its canvases, as index.html's own script draws it at the page's start (a
  *  script inserted with its markup never runs): waited for till each canvas is shown. */
 async function smokeDrawn(loading: HTMLElement): Promise<void> {
-  const draw = (window as Window & { ldSmoke?: (root: HTMLElement) => void }).ldSmoke;
+  const draw = (window as Window & { ldSmoke?: (root: HTMLElement) => void | Promise<void> }).ldSmoke;
   if (!draw) return;
-  draw(loading);
+  await draw(loading);
   const smokes = [...loading.querySelectorAll('.ld-smoke')];
   for (let frame = 0; frame < SMOKE_FRAMES; frame++) {
     if (smokes.every((smoke) => smoke.classList.contains('on'))) return;
@@ -156,13 +173,22 @@ async function settled(target: HTMLElement): Promise<void> {
   await window.__labClock.realFrame();
 }
 
+/** the most CSS px a step of the patch may be (a phone's 2.8125 has a whole one at 16) */
+const STEP_MOST = 16;
+
+/** The fewest device px that are a whole number of CSS px at `ratio` (5 at 1.25: 4 CSS px), or 1 where none are. */
+function wholeStep(ratio: number): number {
+  for (let css = 1; css <= STEP_MOST; css++) if (Number.isInteger(ratio * css)) return ratio * css;
+  return 1;
+}
+
 /** The patch round the lobby logo's letters where they are now, within the screen (device px). */
 function areaOf(target: HTMLElement): Area {
   const box = lettersOf(target)!;
   const ratio = devicePixelRatio;
-  // (whole CSS px where the ratio is whole: the screenshot's clip is in CSS px, and Chrome rounds a fraction of one,
-  // at 3x the patch came back 858x204 for 860x206)
-  const step = Number.isInteger(ratio) ? ratio : 1;
+  // (whole CSS px that are whole pixels too: the screenshot's clip is in CSS px, and Chrome rounds a fraction of one,
+  // at 3x the patch came back 858x204 for 860x206, at 1.25x 500x131 for 500x132)
+  const step = wholeStep(ratio);
   const down = (value: number): number => Math.floor(value / step) * step;
   const up = (value: number): number => Math.ceil(value / step) * step;
   const x = Math.max(0, down((box.left - box.width * PAD.x) * ratio));
@@ -274,7 +300,9 @@ async function pictured(target: HTMLElement, canary: boolean): Promise<Pictures>
   hidden(letters, false);
   let lower: Patch | null = null;
   if (canary) {
-    target.style.translate = `0 ${1 / devicePixelRatio}px`;
+    // (a pixel of the screen, in the art's own px: it's zoomed with the UI's scale)
+    const zoom = target.getBoundingClientRect().width / target.offsetWidth;
+    target.style.translate = `0 ${1 / devicePixelRatio / zoom}px`;
     lower = await patchAt(area);
     target.style.translate = '';
   }
@@ -306,11 +334,16 @@ interface Found {
   waited: number;
   rested: Rested;
   pictures: Pictures;
+  /** the logo once the engine has taken it over from the page: the frames that took, and what the page paints still */
+  engines: { frames: number; painted: string[]; logo: Patch };
   changed: Changed;
 }
 
+/** An area's place and size, as a problem says them (device px). */
+const placeOf = (area: Area): string => `${area.width}x${area.height} at ${area.x},${area.y}`;
+
 function reportOf(found: Found): Report {
-  const { options, first, frames, taken, waited, rested, pictures, changed } = found;
+  const { options, first, frames, taken, waited, rested, pictures, engines, changed } = found;
   const lines: string[] = [];
   const problems: string[] = [];
   const resized = options.resize.map(screenName).join(' then ');
@@ -323,7 +356,10 @@ function reportOf(found: Found): Report {
   }
   if (!rested.patch || !rested.area) throw new Error('lab: wind: no column of the lobby logo was read at rest');
   if (rested.moved) problems.push('the lobby logo moved after its first column of particles rested');
-  if (!sameArea(rested.area, pictures.area)) problems.push('the lobby logo moved after its particles rested');
+  if (!sameArea(rested.area, pictures.area)) {
+    const moved = `${placeOf(rested.area)} to ${placeOf(pictures.area)}`;
+    problems.push(`the lobby logo moved after its particles rested: ${moved}`);
+  }
   const unread = rested.unread();
   lines.push(`  the particles at rest: ${rested.area.width - unread} of the ${rested.area.width} columns round the logo`
     + ` read as they rested (${rested.area.width}x${rested.area.height} px at ${devicePixelRatio}x)`);
@@ -337,6 +373,13 @@ function reportOf(found: Found): Report {
   const jump = jumpOf(particles, pictures.logo, pictures.behind);
   lines.push(`  the particles at rest against the lobby logo: ${jump.line}`);
   if (jump.jumps) problems.push(`the lobby logo jumps as the particles hand over to it: ${jump.line}`);
+  const byEngine = jumpOf(particles, whereRested(engines.logo, rested.patch, pictures.behind), pictures.behind);
+  const judged = wholePixels(first);
+  const tall = first.height * first.ratio;
+  const why = judged ? '' : ` (not judged: the window is ${tall} px tall, the frame stretched to it)`;
+  lines.push(`  the logo ${engines.frames} frames on, the engine's: ${byEngine.line}${why}`);
+  if (engines.painted.length) problems.push(`the page paints the lobby logo still (${engines.painted.join(', ')})`);
+  if (judged && byEngine.jumps) problems.push(`the lobby logo jumps as the engine takes it over: ${byEngine.line}`);
   if (pictures.lower) {
     const lower = jumpOf(particles, pictures.lower, pictures.behind);
     const found = lower.move.dy - jump.move.dy;
@@ -356,6 +399,9 @@ function reportOf(found: Found): Report {
       tileOf('rest', particles),
       tileOf('logo', pictures.logo),
       tileOf('apart', differenceOf(particles, pictures.logo)),
+      tileOf('engine', engines.logo),
+      tileOf('apart, the engine\'s', differenceOf(particles, engines.logo)),
+      ...pictures.lower ? [tileOf('a pixel lower', pictures.lower)] : [],
     ],
     notes: [jump.line],
   }];
@@ -365,7 +411,7 @@ function reportOf(found: Found): Report {
 /** How far the logo stands from the particles at rest: its pixels apart, and the move that fits one to the other. */
 function jumpOf(particles: Patch, logo: Patch, behind: Patch): { line: string; jumps: boolean; move: Move } {
   const apart: Apart = apartOf(particles, logo, behind);
-  const move = moveOf(particles, logo);
+  const move = moveOf(particles, logo, behind);
   const jumps = apart.apart > apart.logo * MOST_APART;
   const share = apart.logo ? (apart.apart / apart.logo * 100).toFixed(2) : '0';
   const line = `${apart.apart} of the logo's ${apart.logo} pixels apart past ${APART} (${share}%; the most `

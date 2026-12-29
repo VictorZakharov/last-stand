@@ -435,7 +435,7 @@ place, never at the end.
   `TOP_CARDS`. `uiStates/cardsTogether.ts` shows every two of them at once: none over another, both in the window.
 - `uiStudyTrack.ts`: give the browser frames on first entry. On a cold boot the library opened after the lab had
   stepped all 900 frames of its wait, leaving the next check inside the library. Wait out the village crest before
-  walking in, too. The hero screen restarts its entrance and its SVGs paint on the page during the fade.
+  walking in, too: the hero screen restarts its entrance.
 - `uiTabFilled.ts`: the options are given wrong values before the tab opens: read as an earlier state left them, a tab
   that fills nothing passed once any state had opened Settings (`pauseStable` alone met it, as a row growing).
 - `uiTouch.ts`: `touchMode` taps the world where the mouse finds nothing of the village's to use (`clearTap`). At a

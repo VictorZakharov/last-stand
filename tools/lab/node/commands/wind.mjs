@@ -16,7 +16,7 @@ export default {
   options: {
     film: {
       kind: 'switch',
-      help: 'record a full real-time boot through the reveal instead of measuring the handoff (out/wind/loading.mp4)',
+      help: 'record a full real-time boot until the village\'s name has gone, not the handoff (out/wind/loading.mp4)',
     },
     resize: {
       kind: 'screenList',

@@ -21,8 +21,8 @@ photo mode's panel (`ui/photoSheet.ts`), a phone's turn notice (`ui/rotateSheet.
 look and a bow's charge (`ui/cursorSheet.ts`), the tutorial's ring (`ui/ringSheet.ts`), the dev mode's drawing for
 an agent (`dev/devSheet.ts`, a ghost), the fight's loading bar
 (`ui/readyingSheet.ts`), the co-op room's bar under the crest (`ui/coopBarSheet.ts`, a ghost) and the village's
-crest (`ui/crestPanel.ts`: its svg kept as ghosts, drawn as a picture with its glow and shadow, the page's own
-while it blows), the hall of heroes' tag over the hero (`ui/heroesSheet.ts`), the party's scores (`ui/scoreboardSheet.ts`, #1295: the last the page painted). Left on the page: the loading screen
+crest (`ui/crestPanel.ts`: its svg kept as ghosts, drawn as a picture with its glow and shadow, as it
+blows away too), the hall of heroes' tag over the hero (`ui/heroesSheet.ts`), the party's scores (`ui/scoreboardSheet.ts`, #1295: the last the page painted). Left on the page: the loading screen
 alone (it shows before the engine; from the owner: "we should have no native UI, only engine based by now", "Leave
 loading for now"). `lab ui`'s `page paints` line fails any other element of the page that paints, in every state.
 The PR checks hold what a script can of it with no browser (`npm run check:kit`, `scripts/AGENTS.md`): a panel new

@@ -1,5 +1,5 @@
-// A cold boot or a trip back from the hall starts the village title. During its fade the two SVGs
-// temporarily paint on the page. Let that finish before checking what the next window paints.
+// A cold boot or a trip back from the hall starts the village title. Let it fade before picturing the next window,
+// or one run's picture has it and another's hasn't.
 import { crestNow } from '../../../src/ui/crestBlow';
 import type { Lab } from './lab';
 

@@ -14,6 +14,8 @@ export interface Patch {
 export const APART = 8;
 /** how far a pixel must stand from what lies behind the logo to count as the logo's (of 255) */
 const SHOWN = 2;
+/** how far a pixel must be from what lies behind the logo to be its letters', not their soft shadow's */
+const LETTERS = 40;
 /** the moves tried: up to 2 px each way, in quarter pixels */
 const MOST_MOVE = 2, MOVE_STEP = 0.25;
 /** the patch's edge left out of a move's fit (px), which a move takes past the patch */
@@ -52,6 +54,16 @@ export function laidOver(particles: Patch, behind: Patch): Patch {
     data[i + 3] = 255;
   }
   return { width: behind.width, height: behind.height, data };
+}
+
+/** `shown` where the particles rest, `behind` elsewhere: a picture taken some frames after `behind` was has the world
+ *  changed a little round the letters (the fountain's stone edges: 152 pixels apart, none of them the logo's). */
+export function whereRested(shown: Patch, particles: Patch, behind: Patch): Patch {
+  const data = new Uint8ClampedArray(shown.data);
+  for (let i = 0; i < data.length; i += 4) {
+    if (particles.data[i + 3] === 0) data.set(behind.data.subarray(i, i + 4), i);
+  }
+  return { width: shown.width, height: shown.height, data };
 }
 
 /** How far apart two pictures of the patch are: its pixels apart past APART, the most a channel is apart, the mean
@@ -103,12 +115,14 @@ export interface Move {
 /**
  * Where `b`'s picture stands against `a`'s: the move of `a` (in quarter pixels, up to 2 px each way) that fits `b`
  * best, both blurred a pixel first so a metal's grain, drawn otherwise in each, doesn't count. Whole pixels are tried
- * first, then quarters round the best of them.
+ * first, then quarters round the best of them. Fitted over `b`'s letters alone, told by `behind`: what lies behind
+ * them stands still, and the village's grass and stone outweighed a logo a pixel lower (found 0.25 px lower).
  */
-export function moveOf(a: Patch, b: Patch): Move {
+export function moveOf(a: Patch, b: Patch, behind: Patch): Move {
   const from = blurred(lightOf(a), a.width, a.height);
   const to = blurred(lightOf(b), b.width, b.height);
-  const offAt = (move: Move): number => movedOff(from, to, a.width, a.height, move);
+  const letters = lettersIn(b, behind);
+  const offAt = (move: Move): number => movedOff(from, to, letters, a.width, a.height, move);
   const whole = bestMove(offAt, { dx: 0, dy: 0 }, MOST_MOVE, 1);
   return bestMove(offAt, whole, 1 - MOVE_STEP, MOVE_STEP);
 }
@@ -128,6 +142,13 @@ function bestMove(offAt: (move: Move) => number, round: Move, reach: number, ste
     }
   }
   return best;
+}
+
+/** The pixels where `shown` has the logo's letters, not their soft shadow: far from what's behind them. */
+function lettersIn(shown: Patch, behind: Patch): boolean[] {
+  return Array.from({ length: shown.width * shown.height }, (_, pixel) => {
+    return channelsApart(shown, behind, pixel * 4) > LETTERS;
+  });
 }
 
 /** Each pixel's light (its channels' mean). */
@@ -157,11 +178,14 @@ function blurred(light: Float32Array, width: number, height: number): Float32Arr
   return out;
 }
 
-/** The mean light apart between `to` and `from` moved by `move` (read between its pixels), the edge left out. */
-function movedOff(from: Float32Array, to: Float32Array, width: number, height: number, move: Move): number {
+/** The mean light apart between `to` and `from` moved by `move` (read between its pixels) over the pixels of
+ *  `letters`, the edge left out. */
+function movedOff(from: Float32Array, to: Float32Array, letters: boolean[], width: number, height: number,
+  move: Move): number {
   let sum = 0, count = 0;
   for (let y = FIT_EDGE; y < height - FIT_EDGE; y++) {
     for (let x = FIT_EDGE; x < width - FIT_EDGE; x++) {
+      if (!letters[y * width + x]) continue;
       sum += Math.abs(to[y * width + x] - between(from, width, x - move.dx, y - move.dy));
       count++;
     }
