@@ -8,6 +8,7 @@
 // must change the close look.
 import { Vec3 } from './sceneApi.ts';
 import type { Lab } from './lab';
+import { readyDais } from './villageHeroesStand';
 import { G } from '../../../src/state';
 import { RUST } from '../../../src/engine';
 import { holdHour } from '../../../src/game/clock';
@@ -48,6 +49,7 @@ async function standAt(lab: Lab, stand: Stand): Promise<void> {
   G.player.place(at, stand.facing);
   await viewBy(lab, 'third');
   faceCamera(stand.facing);
+  await readyDais(lab);
   await lab.step(SETTLE);
 }
 

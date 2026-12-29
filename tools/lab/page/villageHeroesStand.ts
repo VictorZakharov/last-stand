@@ -36,6 +36,23 @@ function realNow(): number {
   return clock.realNow();
 }
 
+/** The visibility checks need built displays. A cold boot can have warm programs while the workers are still
+ *  assembling the row. Let those workers answer, without waiting for the entire village or forcing a build. */
+export async function readyDais(lab: Lab): Promise<void> {
+  if (!hall.daisBuilding()) return;
+  const drawing = lab.drawing;
+  lab.drawing = true;
+  try {
+    for (let i = 0; hall.daisBuilding() && i < STOOD_WITHIN; i++) {
+      await lab.step(1);
+      await browserFrame();
+    }
+    if (hall.daisBuilding()) throw new Error('lab: the displays were still building before the visibility check');
+  } finally {
+    lab.drawing = drawing;
+  }
+}
+
 /** The last frame's parts of 2 ms or more, as the game timed them. */
 function partsSaid(): string {
   return lastFrameParts().filter((part) => part.ms >= 2).map((part) => `${part.name} ${part.ms.toFixed(0)}`).join(', ');

@@ -6,6 +6,7 @@
 // found.
 import { Vec3 } from './sceneApi.ts';
 import type { Lab } from './lab';
+import { readyDais } from './villageHeroesStand';
 import type { Player } from '../../../src/entities/player';
 import { G } from '../../../src/state';
 import { focusHall, hallFocus, hallHeroes, hallShot, heroesStanding, hallOpen } from '../../../src/game/hall';
@@ -14,7 +15,6 @@ import { groundHeight } from '../../../src/world/ground';
 import { faceCamera, viewSettled } from '../../../src/core/renderer';
 import { CLASS_IDS } from '../../../src/data/classes/index';
 import { villageObject } from '../../../src/game/village';
-import { isWarm } from '../../../src/game/warm';
 import { openHall, toLobby } from './hallMoves';
 import { viewBy } from './villageHallCull';
 import type { LightsChecked } from './villageLights';
@@ -80,12 +80,12 @@ export async function heroesSeenOnApproach(lab: Lab, canary: boolean): Promise<L
     G.player.walkTo = null;
     G.player.place(new Vec3(at, groundHeight(at, z), z), facing);
     faceCamera(facing);
-    await lab.until(() => isWarm('heroes'), WARM_FRAMES, 'village: the heroes warming as he nears them');
     await lab.step(SETTLE);
     return heroesStanding().length;
   };
   // (held still: no object of theirs has its matrix made each frame)
   const still = (): boolean => heroesStanding().every((hero) => !hero.obj.matrixAutoUpdate);
+  await readyDais(lab);
   const away = await looking(TERRACE.stairFoot + SQUARE_OUT, 0);
   const atDoor = canary ? away : await looking(TERRACE.stairFoot - STAIR_UP, Math.PI);
   const stillAtDoor = atDoor > 0 && still();
