@@ -31,6 +31,7 @@ const STANDS = 0.01;
 
 /** A grid of where a body of `radius` can stand, for the place's wall and obstacles as they were when it was made. */
 interface StandGrid {
+  toll?: Float32Array;
   wardWall?: Room['wall'];
   approach?: { from: number; to: number; cells: number[] };
   obstacles: Obstacle[];
@@ -289,7 +290,7 @@ function wayFrom(g: StandGrid, x: number, z: number, to: number, radius: number)
   for (const from of openNear(g, cellAt(g, x), cellAt(g, z))) {
     if (noWay?.[from]) continue;
     if (!stepsTo(g, x, z, from, radius)) continue;
-    if (seesAlong(g, from, to)) return [from, to];
+    if (!g.toll && seesAlong(g, from, to)) return [from, to];
     if (g.approach?.from === from && g.approach.to === to) return g.approach.cells;
     noWay ??= new Uint8Array(g.open.length);
     const cells = shortest(g, from, to, noWay);
@@ -429,10 +430,10 @@ function shortest(g: StandGrid, from: number, to: number, reached?: Uint8Array):
       const next = c + ax + az * n;
       if (!cellOpen(g, next)) continue;
       if (k >= 4 && (!cellOpen(g, c + ax) || !cellOpen(g, c + az * n))) continue;
-      const v = gCur + (k < 4 ? 1 : Math.SQRT2);
+      const v = gCur + (k < 4 ? 1 : Math.SQRT2) * (g.toll?.[next] ?? 1);
       // Compare at the same precision as the cache. A rounded-up diagonal
       // otherwise requeues an identical path through each of its neighbours.
-      if (astarStamp[next] === stamp && (castle ? Math.fround(v) : v) >= astarCost[next]) continue;
+      if (astarStamp[next] === stamp && (castle || g.toll ? Math.fround(v) : v) >= astarCost[next]) continue;
       astarStamp[next] = stamp;
       astarCost[next] = v;
       astarCame[next] = c;
@@ -670,6 +671,36 @@ function wayOver(x: number, z: number, tx: number, tz: number, radius: number, u
   return wayOn(gridFor(radius, up, true), x, z, tx, tz, radius);
 }
 
+type Costs = (n: number, cell: number, half: number) => Float32Array;
+const weighted = new WeakMap<StandGrid, Map<Costs, StandGrid>>();
+
+/** Copy only the walk mask. The player's grid stays fordable and takes the shortest route. */
+export function weightedWay(x: number, z: number, tx: number, tz: number, radius: number, costs: Costs): Way {
+  const base = gridFor(radius);
+  let variants = weighted.get(base);
+  if (!variants) weighted.set(base, variants = new Map());
+  let grid = variants.get(costs);
+  if (!grid) {
+    const toll = costs(base.n, base.cell, base.half), open = base.open.slice();
+    for (let i = 0; i < open.length; i++) if (!toll[i]) open[i] = 0;
+    grid = { ...base, open, toll };
+    variants.set(costs, grid);
+  }
+  return wayOn(grid, x, z, tx, tz, radius);
+}
+
+/** Smooth half-cell stair steps without cutting across the inside of a winding path. */
+function follows(g: StandGrid, cells: number[], at: number, end: number) {
+  const a = cells[at], b = cells[end], x = a % g.n, z = Math.floor(a / g.n);
+  const dx = b % g.n - x, dz = Math.floor(b / g.n) - z;
+  const limit = Math.hypot(dx, dz) * 0.92;
+  for (let i = at + 1; i < end; i++) {
+    const c = cells[i];
+    if (Math.abs((c % g.n - x) * dz - (Math.floor(c / g.n) - z) * dx) > limit) return false;
+  }
+  return true;
+}
+
 /** The way over grid `g` from (x, z) to (tx, tz), or the spot alone, straight at it. */
 function wayOn(g: StandGrid, x: number, z: number, tx: number, tz: number, radius: number): Way {
   const to = nearestOpen(g, cellAt(g, tx), cellAt(g, tz));
@@ -687,14 +718,14 @@ function wayOn(g: StandGrid, x: number, z: number, tx: number, tz: number, radiu
   const corners: [number, number][] = [];
   const first = cells[0];
   const inFirst = cellAt(g, x) === first % g.n && cellAt(g, z) === Math.floor(first / g.n);
-  if (!inFirst && !lineClear(x, z, tx, tz, radius * STEP_BODY, -Infinity, false, g.up)) {
+  if (!inFirst && (g.toll || !lineClear(x, z, tx, tz, radius * STEP_BODY, -Infinity, false, g.up))) {
     corners.push([middleOf(g, first % g.n), middleOf(g, Math.floor(first / g.n))]);
   }
   // (straightened: from each corner on to the furthest cell still seen along open cells)
   let at = 0;
   while (at < cells.length - 1) {
-    let next = cells.length - 1;
-    while (next > at + 1 && !seesAlong(g, cells[at], cells[next])) next--;
+    let next = g.toll ? Math.min(at + 24, cells.length - 1) : cells.length - 1;
+    while (next > at + 1 && ((g.toll && !follows(g, cells, at, next)) || !seesAlong(g, cells[at], cells[next], !!g.toll))) next--;
     if (next < cells.length - 1) corners.push([middleOf(g, cells[next] % g.n), middleOf(g, Math.floor(cells[next] / g.n))]);
     at = next;
   }

@@ -5,12 +5,11 @@ import { sphere } from '../engine/api/shapes/index.ts';
 import { farmSounds } from '../core/sounds/farm';
 import { bedSounds } from '../audio/neighbourSpeech';
 import { EMPTY, release, SCOOP, SET_DOWN, SPILL } from '../data/farmWater';
-import { ripple, splash, waterDeep } from '../world/river/water';
+import { ripple, splash } from '../world/river/water';
 import { FARM, FARM_HOME, WORKERS, farmObjects, onFarm, workBeat, type Chore, type Worker } from '../data/farmLife';
 import { conversations, FROM_BENCH, STORY_SECONDS, SUPPER_IN, SUPPER_SECONDS, TO_BENCH } from '../data/farmConversation';
 import { supperAt, type Supper } from '../data/farmSupper';
 import { guestAtSupper, openSupper, showSupper } from './farmInn';
-import { HERO_RADIUS } from '../data/balance';
 import type { Spot } from '../data/village';
 import { insideOf, outsideOf } from '../data/houses';
 import { bedPlace, progress, RISE } from '../world/cottageBed';
@@ -22,8 +21,9 @@ import { atHeroDetail, heroDetail } from '../entities/models/detail';
 import { G } from '../state';
 import { villageClock } from '../net/villageLink';
 import { groundHeight } from '../world/ground';
+import { onTheMove } from '../world/behindWalls';
 import { FOOTBRIDGE } from '../world/villageLand';
-import { walkPath, walkLength } from '../world/walkPath';
+import { villageRoute } from '../world/villageRoutes';
 import { roamers } from '../world/places/oddments';
 import { buildLater } from './behind';
 import { heldHour, hourNow } from './clock';
@@ -31,19 +31,6 @@ import { calledOver } from './village';
 import { feedStock } from './villageAnimals';
 
 const workers = new Map<Worker, FarmBody>();
-// Hob still draws water at the ford. Linnet's wooden landing has a fixed dry approach.
-function stockmanFord(): void {
-  for (const stop of FARM.stockman.round) {
-    if (stop.chore !== 'fill') continue;
-    const [x, z] = stop.at;
-    for (let n = 0; n <= 36; n++) {
-      const sx = x + Math.sin(stop.face) * n * 0.05, sz = z + Math.cos(stop.face) * n * 0.05;
-      if (waterDeep(sx, sz) < 0.215) continue;
-      stop.at = [sx, sz];
-      break;
-    }
-  }
-}
 export const farmActor = (id: Worker) => workers.get(id)?.root;
 export const farmGuestBody = (id: Worker) => workers.get(id);
 /** The lab can hold a particular moment in a round, independently of the daylight. */
@@ -52,10 +39,10 @@ let asked = false;
 export function queueWorkers(): void {
   if (asked) return;
   asked = true;
-  stockmanFord();
   const detail = heroDetail();
   for (const id of WORKERS) {
     void prepareWorker(id, detail).then(() => buildLater(id, atHeroDetail(farmBody(id), detail), (body) => {
+      onTheMove(body.root);
       body.root.visible = false;
       workers.set(id, body);
     }));
@@ -91,8 +78,9 @@ function road(a: Spot, b: Spot): Spot[] {
   const key = a.join() + '/' + b.join();
   const known = journeys.get(key);
   if (known) return known;
-  if (!Number.isFinite(walkLength(...a, ...b, HERO_RADIUS))) return [];
-  const path = [a, ...walkPath(...a, ...b, HERO_RADIUS)];
+  const steps = villageRoute(...a, ...b);
+  if (!steps.length) return [];
+  const path = [a, ...steps];
   journeys.set(key, path);
   return path;
 }

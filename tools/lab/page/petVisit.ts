@@ -8,17 +8,34 @@ import { cameraStaged } from '../../../src/core/renderer';
 import { writeSeen } from '../../../src/loot/slotData';
 import { saveKey, saveSlot } from '../../../src/loot/saveSlots';
 import { footing } from '../../../src/world/footing';
+import { petButton } from '../../../src/ui/petPrompt';
+import { mouseBack, touchMode } from './uiTouch';
+import { tileOf } from './hallGlow';
+import { countedFrame } from './villageHallCull';
 import type { Lab, Pictured } from './lab';
 
 /** What happens on the first visit and when the pet knows the hero. */
-export async function petVisit(lab: Lab, canary: boolean, problems: string[], lines: string[]): Promise<Pictured[]> {
+export async function petVisit(lab: Lab, canary: boolean, problems: string[], lines: string[], film = false): Promise<Pictured[]> {
   const key = 'last-stand.pet-friends';
   const before = localStorage.getItem(saveKey(key));
   const p = G.player;
   const pictures: Pictured[] = [];
   const pets = animalsNow().filter(a => a.animal.kind === 'dog' || a.animal.kind === 'cat');
   if (pets.length !== 3) throw Error('Expected a dog and two cats');
+  const motion = async (label: string, atBite?: () => void) => {
+    lab.drawing = true;
+    let checked = false;
+    for (let frame = 0; frame < 132 && petBusy(); frame++) {
+      await lab.step(2);
+      if (atBite && frame === 47) { atBite(); checked = true; }
+      const name = label + '-' + frame;
+      pictures.push({ label: name, tiles: [tileOf(name, countedFrame(lab).canvas, 0.85)], notes: [] });
+    }
+    if (atBite && !checked) problems.push(label + ' ended before the bite');
+    lab.drawing = false;
+  };
   const picture = async (name: string): Promise<void> => {
+    if (film) { await lab.step(3); return; }
     lab.drawing = true;
     await lab.step(3);
     pictures.push(await lab.screen(name, []));
@@ -28,6 +45,15 @@ export async function petVisit(lab: Lab, canary: boolean, problems: string[], li
     writeSeen(key, saveSlot(), '[]');
     for (const a of pets.slice(0, 2)) {
       const kind = a.animal.kind;
+      const checkBite = () => {
+        const treat = G.scene.getObjectByName('Pet treat');
+        const head = a.beast.root.getObjectByName('head')!;
+        const nose = head.localToWorld(kind === 'cat' ? new Vec3(0, -0.01, 0.08) : new Vec3(0, 0, 0.14));
+        const distance = treat?.getWorldPosition(new Vec3()).distanceTo(nose) ?? Infinity;
+        const detail = kind + ' treat to muzzle ' + distance.toFixed(3) + ' m';
+        lines.push(detail);
+        if (!cameraStaged() || !a.pose.bite || distance > 0.105) problems.push('Missed bite, ' + detail);
+      };
       lab.drawing = false;
       holdAnimalsHome(true);
       holdAnimalsHome(false);
@@ -35,6 +61,7 @@ export async function petVisit(lab: Lab, canary: boolean, problems: string[], li
       const x = a.x, z = a.z + 1.55;
       p.place(new Vec3(x, footing(x, z), z), Math.PI);
       await lab.step(170);
+      lines.push(kind + ' before visit ' + a.bout + ' wary ' + wary(p, a.animal) + ' at ' + [a.x, a.z]);
       if (a.bout !== 'day' || familiar(p, a.animal)) problems.push(kind + ' greets a stranger');
       await picture(kind + ' invitation');
       await lab.press('KeyE');
@@ -45,6 +72,17 @@ export async function petVisit(lab: Lab, canary: boolean, problems: string[], li
       }
       await lab.press('Digit1');
       for (let i = 0; i < 330 && petBusy() && !cameraStaged(); i++) await lab.step(1);
+      if (film) {
+        await motion(kind + 'Pet');
+        await lab.step(55);
+        await lab.press('KeyE');
+        await lab.step(4);
+        await lab.press(kind === 'dog' ? 'Digit3' : 'Digit2');
+        for (let i = 0; i < 300 && petBusy() && !cameraStaged(); i++) await lab.step(1);
+        await motion(kind + 'Treat', checkBite);
+        await lab.step(55);
+        continue;
+      }
       if (kind === 'dog') {
         const head = a.beast.root.getObjectByName('head')!;
         const palm = () => head.worldToLocal(p.model.joints!.handR.localToWorld(new Vec3(0, -0.09, 0)));
@@ -75,6 +113,25 @@ export async function petVisit(lab: Lab, canary: boolean, problems: string[], li
       if (a.pose.stroke || petBusy() || cameraStaged() || p.inScene || p.seized
         || p.scenePose) problems.push('Visit did not release ' + kind + [petBusy(), cameraStaged(), p.inScene,
           p.seized, !!p.scenePose]);
+      await lab.step(65);
+      await lab.press('KeyE');
+      await lab.step(4);
+      await touchMode(lab);
+      await picture(kind + ' touch');
+      const button = petButton('treat');
+      if (!button || button.h < 43 || button.x < 0 || button.x + button.w > innerWidth || button.y + button.h > innerHeight)
+        throw new Error('Treat button out of reach ' + JSON.stringify(button));
+      await lab.tap({ x: button.x + button.w / 2, y: button.y + button.h / 2 });
+      await lab.step(3);
+      await mouseBack(lab);
+      for (let i = 0; i < 300 && petBusy() && !cameraStaged(); i++) await lab.step(1);
+      await lab.step(96);
+      checkBite();
+      await picture(kind + ' treat');
+      await lab.step(44);
+      if (G.scene.getObjectByName('Pet treat')) problems.push('treat still visible after bite');
+      await lab.step(145);
+      if (petBusy() || a.pose.bite || p.inScene) problems.push(kind + ' visit did not finish');
       if (kind === 'dog') {
         await lab.step(105);
         await lab.press('KeyE');

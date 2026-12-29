@@ -56,7 +56,7 @@ export const ANIMALS: readonly Animal[] = [
   { kind: 'goat', coat: 0, x: -39.4, z: -31, range: 4 },
   { kind: 'goat', coat: 1, x: -41.8, z: -30.8, range: 4 },
   { kind: 'dog', coat: 0, x: 12, z: 4.2, range: 6 },
-  { kind: 'cat', coat: 0, x: -10, z: -4.6, range: 4 },
+  { kind: 'cat', coat: 0, x: -5.65, z: -3.85, range: 4 },
   { kind: 'cat', coat: 1, x: -27.4, z: 7.4, range: 4 },
   { kind: 'rabbit', coat: 0, x: 24, z: 28.4, range: 4 },
 ];

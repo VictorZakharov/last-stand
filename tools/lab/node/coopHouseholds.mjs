@@ -48,7 +48,7 @@ export async function neighboursTogether(pair, call, lines, canary, visits) {
     // Keep following this round. Rewinding through the dog visit left
     // one player stroking a dog that had already been released on the other.
     // Allow the delayed page to render the same instant as the lead.
-    for (const [at, task] of [[30.6, 'waiting behind mara'], [38.7, 'fill']]) {
+    for (const [at, task] of [[44.6, 'waiting behind mara'], [51.7, 'fill']]) {
       const now = (await see(host)).time;
       await pair.run(Math.max(0, Math.floor((at - now) * 60)));
       const samples = [];
@@ -77,6 +77,26 @@ export async function neighboursTogether(pair, call, lines, canary, visits) {
       if (skew > 0.35 || separationAtBeat > 0.16) problems.push(summary);
       lines.push(summary);
     }
+    // Only the host presses the buttons. The other page must draw the treat in
+    // the visitor's hand while its own copy of the dog reaches for it.
+    await see(host, { pet: 'approach' });
+    await pair.run(110);
+    await see(host, { pet: 'meet' });
+    await pair.run(12);
+    await see(host, { pet: 'treat' });
+    let observed = 0, apart = Infinity;
+    for (let i = 0; i < 42; i++) {
+      await pair.run(8);
+      const views = await Promise.all(pair.pages.map(p => see(p, { pet: 'see' })));
+      const [a, b] = views.map(v => v.shown.find(r => r.id === 'pet treat'));
+      if (a && b) { observed++; apart = Math.min(apart, separation(a, b)); }
+    }
+    await see(host, { pet: 'leave' });
+    await pair.run(35);
+    const ended = await Promise.all(pair.pages.map(p => see(p, { pet: 'see' })));
+    const note = 'Shared dog treat in ' + observed + ' paired frames, closest ' + apart.toFixed(3) + 'm';
+    if (observed < 3 || apart > 0.2 || ended.some(v => v.shown.some(r => r.id === 'pet treat'))) problems.push(note);
+    lines.push(note);
   }
   for (const [enter, seek, who, task, clock = 12] of [
     // Start with the short pointing gesture on a real join. Leave the

@@ -165,6 +165,14 @@ export class Quadruped {
     const flops = Math.sin(beat * 2 - 1.4) * (this.kind.flop ?? 0) * walk * (0.4 + 0.6 * trot);
     this.bone('earL').rotation.set(flops - 0.1 * stretch, 0.5 * flick - look * 0.15, 0);
     this.bone('earR').rotation.set(flops - 0.1 * stretch, -0.3 * Math.max(0, Math.sin(t * 0.61)) ** 40 - look * 0.15, 0);
+    if (now.bite) {
+      const chew = now.bite * (0.5 + 0.5 * Math.cos(t * 13));
+      // The sheepdog dips down to a hand. The cat reaches up to it.
+      const low = this.kind.unit === 1;
+      this.bone('neck').rotation.x += (low ? -0.4 : 0.12) * now.bite;
+      this.bone('head').rotation.x += (low ? -0.22 : 0.13) * now.bite + 0.06 * chew;
+      if (this.has('jaw')) this.bone('jaw').rotation.x = 0.05 + 0.18 * chew;
+    }
     if (now.stroke) {
       // Lift the muzzle to meet the palm, soften the eyes and relax the ears out of the fingers' path.
       const { touch, along } = now.stroke;

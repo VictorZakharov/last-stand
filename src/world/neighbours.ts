@@ -6,6 +6,7 @@ import type { Remark, Resident } from '../data/neighbourTalk';
 import type { Node } from '../engine/api/index.ts';
 import { G } from '../state';
 import { day, householdClock, householdStudy, type Errand, type Task } from './neighbourDay';
+import { onTheMove } from './behindWalls';
 import { moveDoors } from './neighbourDoors';
 import { makeNeighbour, type Neighbour } from './neighbourModel';
 import { flowerpot, type Flowerpot } from './neighbourPlants';
@@ -59,6 +60,9 @@ export function neighbourhood(pause: () => Promise<void>) {
   function request(id: Resident) {
     if (loading) return loading;
     loading = makeNeighbour(id, pause).then(body => {
+      // The village caches bounds at first sight, including the stowed tools at
+      // the origin. A later walk must not leave the page or pail behind a wall.
+      onTheMove(body.j.root);
       body.j.root.visible = false;
       bodies.set(id, body);
     }).finally(() => { loading = undefined; });

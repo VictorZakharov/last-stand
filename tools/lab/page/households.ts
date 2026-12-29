@@ -14,8 +14,12 @@ import { FARM, FARM_HOME, WORKERS } from '../../../src/data/farmLife';
 import { HOUSES } from '../../../src/data/houses';
 import { farmGuestBody } from '../../../src/game/farmRounds';
 import { animalsNow, holdAnimalsHome } from '../../../src/game/villageAnimals';
+import { choose } from '../../../src/game/petVisits';
 import { dogHead } from '../../../src/world/dogGreeting';
 import { CAKE_HALF, FIRST_BITE, LAST_BITE } from '../../../src/world/honeyCake';
+import { isMoving } from '../../../src/world/behindWalls';
+import { deckAt, FOOTBRIDGE, landHeight, RIVER } from '../../../src/world/villageLand';
+import { WOOD_CLEARING } from '../../../src/data/littleWood';
 import { bedtime, day, householdStudy, offsets, RISE_AT, SETTLE_AT,
   type Errand } from '../../../src/world/neighbourDay';
 import { bedAt, bedPlace, RISE } from '../../../src/world/cottageBed';
@@ -74,7 +78,7 @@ function checkWorkshop(group: Node, e: Errand) {
 
 /** Jump the first visitor's clock only, before the second arrives with an unrelated local time. */
 export async function coopHousehold(lab: Lab,
-  opts: { enter?: Scene | typeof FARM_HOME; seek?: number; hide?: boolean; hour?: number; dog?: boolean } = {}) {
+  opts: { enter?: Scene | typeof FARM_HOME; seek?: number; hide?: boolean; hour?: number; dog?: boolean; pet?: 'approach' | 'meet' | 'treat' | 'see' | 'leave' } = {}) {
   householdStudy.hour = opts.hour ?? 12;
   holdHour(householdStudy.hour);
   if (opts.enter) {
@@ -90,6 +94,15 @@ export async function coopHousehold(lab: Lab,
     }
     householdStudy.seek!(opts.seek);
   }
+  if (opts.pet === 'approach') {
+    holdAnimalsHome(true);
+    holdAnimalsHome(false);
+    const dog = animalsNow().find(a => a.animal.kind === 'dog')!;
+    if (placeLife.leads) {
+      Object.assign(dog, { until: G.time + 14, met: false, does: 'look' });
+      placeAt([dog.x, dog.z + 1.55], Math.PI);
+    }
+  } else if (opts.pet && opts.pet !== 'see') choose(opts.pet);
   const hidden = opts.hide && present()[0];
   const room = G.arena.room;
   if (room === 'apiary' || room === 'pottery' || room === 'dyehouse' || room === 'orchard') {
@@ -104,6 +117,14 @@ export async function coopHousehold(lab: Lab,
     prop: n.userData.carried, x: n.position.x, y: n.position.y, z: n.position.z,
   })).sort((a, b) => a.id.localeCompare(b.id));
   if (hidden) hidden.visible = true;
+  if (opts.pet === 'see') {
+    const dog = animalsNow().find(a => a.animal.kind === 'dog');
+    const morsel = G.scene.getObjectByName('Pet treat');
+    if (dog?.pose.bite && morsel?.visible && G.players.some(p => p.scenePose?.stroke?.feeding)) {
+      const { x, y, z } = morsel.getWorldPosition(new Vec3());
+      shown.push({ id: 'pet treat', action: 'offer', prop: 'biscuit', x, y, z });
+    }
+  }
   if (opts.dog && !room) {
     const dog = animalsNow().find(a => a.animal.kind === 'dog');
     if (dog?.beast.root.visible) {
@@ -160,6 +181,9 @@ const part = (scene: Scene) => scene === 'square' || scene === 'queue' ? null : 
 const homeOf = (scene: Scene) => scene === 'square' || scene === 'queue' || scene === 'tavern' ? 'apiary' : scene;
 
 function checkQueue() {
+  const crossed = new Set<string>(), forest = new Set<string>();
+  let fastest = 0, runner = '';
+  const fast = new Map<string, number>();
   const taps: string[] = [];
   G.arena.shownGroup().traverse(n => { if (n.name === 'fountain tap') taps.push(n.name); });
   if (taps.length !== 1) throw new Error('expected one fountain tap, saw ' + taps.length);
@@ -170,7 +194,17 @@ function checkQueue() {
     const near: Errand[] = [];
     for (const home of STREETS) for (const i of [0, 1]) {
       const e = day(home, i, t, null);
-      if (!e || Math.hypot(e.x, e.z - 4) > 2.35) continue;
+      if (!e) continue;
+      if (e.speed > 2.12) {
+        const key = e.id + '/' + e.task + '/' + Math.round(t - e.at);
+        fast.set(key, Math.max(e.speed, fast.get(key) ?? 0));
+      }
+      if (e.speed > fastest) { fastest = e.speed; runner = e.id + ' at ' + t; }
+      if (e.x < -18 && landHeight(e.x, e.z) < RIVER.water && deckAt(e.x, e.z) === null)
+        throw new Error(e.id + ' waded at ' + t + ' ' + [e.x, e.z]);
+      if (Math.hypot(e.x - FOOTBRIDGE.x, e.z - FOOTBRIDGE.z) < 0.6) crossed.add(e.id);
+      if (Math.hypot(e.x - WOOD_CLEARING.x, e.z - WOOD_CLEARING.z) < WOOD_CLEARING.r) forest.add(e.id);
+      if (Math.hypot(e.x, e.z - 4) > 2.35) continue;
       near.push(e);
       if (e.task === 'fill') served.add(e.id);
     }
@@ -194,8 +228,12 @@ function checkQueue() {
   if (served.size !== 8 || queued.size !== 4 || gap < 0.94 || !Number.isFinite(gap)) throw new Error(
     'served ' + served.size + ', waited ' + queued.size + ', closest ' + closest + ' ' + gap);
   // Pip has gone to bed. Ena must use the empty tap straight away.
-  if (day('apiary', 1, 881, null, 21)?.task !== 'fill') throw new Error('waiting behind a sleeping child');
-  return 'One tap, served ' + [...served] + ', waited ' + [...queued] + ', minimum separation ' + gap.toFixed(3)
+  if (day('apiary', 1, 896, null, 21)?.task !== 'fill') throw new Error('waiting behind a sleeping child');
+  if (!crossed.has('fenn') || !crossed.has('ena') || !forest.has('nessa') || !forest.has('bram'))
+    throw new Error('Footbridge ' + [...crossed] + ', woodland ' + [...forest]);
+  return 'Brisk walks ' + [...fast].map(([name, speed]) => name + '=' + speed.toFixed(2)).join(' ')
+    + '. Footbridge ' + [...crossed] + ', woodland ' + [...forest] + ', fastest ' + fastest.toFixed(2) + ' ' + runner
+    + '. One tap, served ' + [...served] + ', waited ' + [...queued] + ', minimum separation ' + gap.toFixed(3)
     + ' m ' + closest;
 }
 
@@ -367,8 +405,8 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
         lines.push(scene + ' ' + h + ' m/s ' + [...speeds].join(' '));
       }
       const offset = offsets[STREETS.indexOf(home)];
-      const times = scene === 'queue' ? [25, 28, 31, 34, 35.8, 37, 42, 47]
-        : scene === 'square' ? [0.65, 1.3, 6, 16, 28, 34, 38, 41, 43, 45, 47, 50, 67, 147, 356, 377, 385, 430, 442,
+      const times = scene === 'queue' ? [40, 43, 44, 46, 48.8, 50, 55, 60]
+        : scene === 'square' ? [0.65, 1.3, 9, 19, 38, 43, 45, 47, 50, 52, 55, 60, 67, 147, 356, 393, 402, 430, 442,
           776 + FIRST_BITE - 0.06, 776 + LAST_BITE - 0.06]
         : scene === 'tavern' ? [80, 85.8, 87.7, 88.7, 89.8, 90.9, 91.6, 92.4, 93, 94.4, 96]
         : [178, 149, 152.95, 155.68, 163, 168, 171, 173.5, 193, 205, 209.4, 219, 241, 254, 282, 323, 326.1, 339, 348,
@@ -418,7 +456,7 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
           await lab.step(2);
           const clock = window.__labClock, start = clock.realNow();
           while (!find(name) || (e.partner && !find(e.partner)) || (!edge && e.task === 'sleep' && present().length < 2)
-            || (scene === 'queue' && t < 34 && !find('mara'))) {
+            || (scene === 'queue' && t < 47 && !find('mara'))) {
             if (clock.realNow() - start > 16000) throw new Error('no visible ' + name + ' in ' + scene);
             await clock.realFrame();
             await lab.step(1);
@@ -439,6 +477,16 @@ export async function visit(lab: Lab, options: Visits): Promise<Report> {
         const root = find(name);
         if (!root) throw new Error(name + ' vanished');
         const body = root.userData.resident as Neighbour;
+        if (!room) {
+          for (const item of [root, body.pail, body.note, body.pencil, body.sketch.ink, body.water]) {
+            if (!isMoving(item)) throw new Error(name + ' still uses cached scenery bounds');
+          }
+          if (e.task === 'draw' && e.at > 1 && e.at < e.duration - 1
+              && (!body.note.visible || !body.pencil.visible || body.note.parent !== root))
+            throw new Error(name + ' wrote without a page at ' + t);
+          if (['carry', 'fill', 'check'].includes(e.task) && (!body.pail.visible || body.pail.parent !== root))
+            throw new Error(name + ' missing pail at ' + t);
+        }
         if (e.waitingBehind) {
           const first = find(e.waitingBehind);
           if (!first || !body.pail.visible || body.water.visible || body.stream.visible || root.position.z < 5)
@@ -714,9 +762,9 @@ function filmTimes(scene: Scene | typeof FARM_HOME, take?: [number, number][]) {
     apiary: [[172, 176], [185, 190], [202, 211], [213, 219], [700, 703]],
     dyehouse: [[148, 159], [321, 329], [337, 340]],
     pottery: [[161, 167], [277, 282], [305, 308]],
-    queue: [[24, 49]],
+    queue: [[37, 62]],
     orchard: [[239, 244], [250, 256]],
-    square: [[0, 3], [32, 49], [145, 148], [355, 357], [375, 381], [385, 388], [430, 432], [436, 440]],
+    square: [[0, 3], [45, 62], [145, 148], [355, 357], [390, 396], [400, 403], [430, 432], [436, 440]],
     tavern: [[84, 96]],
   }[scene];
   return takes.flatMap(([from, to]) => Array.from({ length: Math.round((to - from) * 20) }, (_, i) => from + i / 20));

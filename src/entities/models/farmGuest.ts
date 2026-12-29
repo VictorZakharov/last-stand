@@ -2,7 +2,7 @@
 // Hats stay on the room's pegs in room space. The right palm takes the cup, leaving the left free to talk.
 import { Euler, Node, Quat, Vec3 } from '../../engine/api/index.ts';
 import { BAR, TABLES } from '../../data/tavern';
-import { pegX, type Supper } from '../../data/farmSupper';
+import { HAT_Z, pegX, type Supper } from '../../data/farmSupper';
 import { clamp, smooth } from '../../util';
 import { solveArm } from './armIK';
 import { FACES, faceY, mouthY, type FaceId } from './face';
@@ -77,7 +77,7 @@ export function farmGuest(j: Joints, her: boolean, head: Head, who: FaceId, hat:
     if (hat.parent !== root) root.add(hat);
     for (const locks of head.hair.slice(1)) locks.visible = lift > 0.42;
     // Transform the fixed wall peg into this worker's frame, including on the way out.
-    peg.set(pegX(her) - root.position.x, 1.408, 3.816 - root.position.z).divideScalar(sc);
+    peg.set(pegX(her) - root.position.x, 1.408, HAT_Z - root.position.z).divideScalar(sc);
     world.copy(root.quaternion).invert();
     peg.applyQuaternion(world);
     hat.position.copy(base).addScaledVector(hand.set(-0.056, 0.122, 0.11), lift).lerp(peg, hook);

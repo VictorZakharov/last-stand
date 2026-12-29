@@ -2,7 +2,7 @@
 import { LitMaterial, Node, Vec3 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { part } from '../entities/models/rig';
-import { pegX, type Supper } from '../data/farmSupper';
+import { PEG_RAIL, pegX, type Supper } from '../data/farmSupper';
 import { TABLES } from '../data/tavern';
 import { keeperTalk } from '../world/tavernKeeper';
 import type { Seat } from '../world/seatKit';
@@ -15,7 +15,7 @@ function pegs(room: Node) {
   furnished.add(room);
   const oak = new LitMaterial({ color: 0x623418, roughness: 0.82 });
   const brass = new LitMaterial({ color: 0xbf8438, roughness: 0.38, metalness: 0.64 });
-  const rail = part(shapes.roundedBox(1.36, 0.154, 0.072, 3, 0.016), oak, room, 1.475, 1.46, 3.935);
+  const rail = part(shapes.roundedBox(1.36, 0.154, 0.072, 3, 0.016), oak, room, 1.475, 1.46, PEG_RAIL);
   rail.name = 'hat pegs';
   for (const x of [pegX(false), pegX(true)]) {
     part(shapes.cylinder(0.018, 0.022, 0.135, 12).rotateX(-1.41), brass, rail, x - 1.475, 0, -0.086);

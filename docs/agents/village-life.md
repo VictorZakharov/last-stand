@@ -10,6 +10,11 @@ and says where a plot fits).
 - `src/data/watchtowers.ts`: where the four stand (`TOWERS`), their measures (`TOWER`) and what's used on each (the
   ladder from below, the archer, the ladder from above). `data/watchTalk.ts` has what the archers say. The ladder's and
   the archers' objects are `unmapped`: no name on the village's map or its minimap.
+- `villageRoutes.ts` gives residents a weighted copy of the outdoor walk grid. Stamp the same winding roads,
+  cottage paths and trails as the meadow. Never let the hero's straight-line optimisation erase a bend or cross
+  the river outside a deck. Check a full round with `lab households --scenes square` and both workers with
+  `lab villagelife --only farm,farmRoutes`. Include all carried props before calling `onTheMove` on a new rig,
+  since wall culling otherwise remembers a tool's first position even after its owner has left that spot.
 - The walk grid (`walkPath.ts`) has an odd count of cells however large the village is: at an even one its middles shift a quarter
   metre, none falls in the gap of the hall's door, and no walk gets into the hall (`village --only walksAcross`).
 - A tower stands where 3 m before its ladder's foot is clear: the washing line, a solid block 7 m wide in `collision.ts`, stood
@@ -69,7 +74,9 @@ and says where a plot fits).
   if already on its centre line. Each game derives the bound from the shared destination and distance left.
   After two seconds still, a hero can be greeted by a familiar dog or cat. A hen pecks beside the hero.
 - `petVisits.ts` offers a first visit after a quiet wait nearby. The leader steers the animal. Its visitor owns
-  the camera, the ball and the hand reaching down to its head. `petTrust.ts` saves the dog and each cat separately
+  the camera and ball. Both players draw the hand and treat from the village start time and the animal's head
+  on their own page. Check the shared offer with `lab coop --scenarios households --visits square` and film both
+  species with `lab villagelife --only pets --film`. `petTrust.ts` saves the dog and each cat separately
   in the slot's shared lists. The cat's following route uses its own retry time because a greeting may already be
   pending as the hero walks off. Check with `npm run lab -- villagelife --only pets` (also `--canary`).
 - `beasts/dog.ts` and `beasts/dogFace.ts` use the same head joint for the skull, eyes and the visitor's palm target.

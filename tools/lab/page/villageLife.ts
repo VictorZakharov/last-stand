@@ -19,13 +19,13 @@ import { tableTalk } from '../../../src/game/farmInn';
 import { updateFloaters } from '../../../src/ui/floaters';
 import { shownOnPage } from '../../../src/ui/kit/shownOnPage';
 import { conversations, STORY_SECONDS, SUPPER_SECONDS, TO_BENCH } from '../../../src/data/farmConversation';
-import { pegX, supperAt } from '../../../src/data/farmSupper';
+import { HAT_Z, pegX, supperAt } from '../../../src/data/farmSupper';
 import { TABLES } from '../../../src/data/tavern';
 import { fistOn, fistReach } from '../../../src/entities/models/hands';
 import { MUG } from '../../../src/entities/models/mugDetail';
 import { waterDeep } from '../../../src/world/river/water';
 import { BAIL, DRAW_STEP } from '../../../src/data/farmWater';
-import { FOOTBRIDGE, RIVER } from '../../../src/world/villageLand';
+import { deckAt, FOOTBRIDGE, landHeight, RIVER } from '../../../src/world/villageLand';
 import { hostAsleep } from '../../../src/game/hostHours';
 import { intoRoomNow, leaveRoom, readyEveryRoom, everyRoomReady } from '../../../src/game/rooms';
 import { farmCamera, homeFilms } from './villageFilm';
@@ -489,6 +489,8 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
             if (previous && Math.hypot(visit.at[0] - previous[0], visit.at[1] - previous[1]) > 0.66)
               problems.push(id + ' jumped on route ' + start + ' at ' + k / 4);
             previous = visit.at;
+            if (landHeight(...visit.at) < RIVER.water && deckAt(...visit.at) === null)
+              throw new Error(id + ' waded at ' + visit.at);
             // The first and last visible steps must reach the same door. Both workers cross the bridge at dawn.
             if (start === rise && k === 0) departure = Math.hypot(visit.at[0] - door.x, visit.at[1] - door.z);
             if (start === rise) crossing = Math.min(crossing, Math.hypot(visit.at[0] - FOOTBRIDGE.x,
@@ -611,7 +613,7 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
             const { x, z } = root.position, a = root.rotation.y;
             const deep = waterDeep(x + Math.sin(a) * 0.6, z + Math.cos(a) * 0.6);
             lines.push(id + ' scoop depth ' + deep.toFixed(2) + 'm, feet at ' + root.position.y.toFixed(2));
-            if (id === 'marketGardener') {
+            {
               if (deep < 0.25 || waterDeep(x, z) || root.position.y < RIVER.water
                 + 0.05) problems.push('wet water step');
               for (let k = -45; k <= 45; k++) {
@@ -621,7 +623,7 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
                   break;
                 }
               }
-            } else if (deep < 0.05 || waterDeep(x, z) < 0.2) problems.push(id + ' filled on dry land');
+            }
           } else if (!root.getObjectByName('water falling')?.visible) problems.push(id + ' never poured');
           farmStudy.seconds = time + 3.25;
           await lab.step(3);
@@ -710,7 +712,7 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
         const speech = new Set<string>();
         const first = conversations[0];
         for (const [when, name, eye, at] of [
-          [10.97, 'hats', [0.61, 1.69, 2.14], [1.51, 1.43, 3.83]],
+          [10.97, 'hats', [0.41, 1.69, 2.94], [1.51, 1.43, HAT_Z]],
           [12.1, 'order', [1.26, 1.82, -2.55], [3.64, 1.29, -0.62]],
           [TO_BENCH + first.turns[2].start + 1.55, 'supper', [x, 1.66, 3.79], [x, 1, z]],
           [TO_BENCH + first.turns[3].start + 1.68, 'reply', [x, 1.49, -0.98], [x, 1, z]],
@@ -735,7 +737,7 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
             if (v.seat === 1) {
               const p = hat.getWorldPosition(new Vec3());
               if (Math.abs(p.x - pegX(id === 'marketGardener')) > 0.02
-                || Math.abs(p.z - 3.816) > 0.02) problems.push(id + ' lost hat');
+                || Math.abs(p.z - HAT_Z) > 0.02) problems.push(id + ' lost hat');
               const hips = joints.hips.getWorldPosition(new Vec3());
               if (Math.abs(hips.y - 0.56) > 0.042 || Math.abs(Math.abs(hips.x - x) - 0.74) > 0.02) problems.push(id
                 + ' off bench');
@@ -803,7 +805,7 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
       leaveRoom(true);
       farmStudy.seconds = null;
       holdHour(options.hour);
-    } else if (options.film) moments.push(...await villageFilmed(lab, options.only.length ? options.only
+    } else if (options.film && !options.only.includes('pets')) moments.push(...await villageFilmed(lab, options.only.length ? options.only
       : options.things));
     if (options.only.includes('ground')) {
       lines.push(...await openGround([[11, 8], [10, 7], [9, 6]]));
@@ -818,7 +820,7 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
     }
     if (wants('shadows')) await shadowsSteady(lab, options.canary, problems, lines);
     if (wants('scuffle')) moments.push(...await scuffleSeen(lab, problems, lines, options.canary));
-    if (options.only.includes('pets')) moments.push(...await petVisit(lab, options.canary, problems, lines));
+    if (options.only.includes('pets')) moments.push(...await petVisit(lab, options.canary, problems, lines, options.film));
     if (wants('animals')) await animals(lab, problems, lines, moments);
     if (wants('garden')) {
       problems.push(...gardenWalked());

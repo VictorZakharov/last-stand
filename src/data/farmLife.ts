@@ -27,9 +27,9 @@ function water(k: number, tending: number): Task[] {
   const stance: Spot = [plot.at[0], GARDEN.z];
   return [
     bed(k, tending), { ...plot, at: stance, seconds: 2.38, chore: 'look' },
-    toward(aisle, GARDEN.z, 'empty'), toward(aisle, -24.7, 'empty'), toward(DRAW_STEP.back - 0.3, DRAW_STEP.z, 'empty'),
-    { at: [DRAW_STEP.x, DRAW_STEP.z], face: Math.PI / 2, seconds: 3.6, chore: 'fill' },
-    toward(DRAW_STEP.back - 0.3, DRAW_STEP.z, 'full'), toward(aisle, -24.7, 'full'), toward(aisle, GARDEN.z, 'full'),
+    toward(aisle, GARDEN.z, 'empty'), toward(aisle, -24.7, 'empty'), toward(DRAW_STEP.back - 0.3, DRAW_STEP.z + DRAW_STEP.lane, 'empty'),
+    { at: [DRAW_STEP.x, DRAW_STEP.z + DRAW_STEP.lane], face: Math.PI / 2, seconds: 3.6, chore: 'fill' },
+    toward(DRAW_STEP.back - 0.3, DRAW_STEP.z + DRAW_STEP.lane, 'full'), toward(aisle, -24.7, 'full'), toward(aisle, GARDEN.z, 'full'),
     { ...plot, at: stance, chore: 'pour', seconds: 4.85 }, plot,
   ];
 }
@@ -54,7 +54,9 @@ export const FARM: Record<Worker, Day> = {
       { at: [-47.4, -30.1], face: -1.8, seconds: 18, chore: 'feed' },
       { at: [-44.4, -32.4], face: Math.PI, seconds: 6, chore: 'look' },
       toward(-44.4, -32.4, 'empty'), toward(-39.5, -32.5, 'empty'),
-      { at: [-37.85, -33.43], face: 1.77, seconds: 3.6, chore: 'fill' },
+      toward(DRAW_STEP.back - 0.3, DRAW_STEP.z - DRAW_STEP.lane, 'empty'),
+      { at: [DRAW_STEP.x, DRAW_STEP.z - DRAW_STEP.lane], face: Math.PI / 2, seconds: 3.6, chore: 'fill' },
+      toward(DRAW_STEP.back - 0.3, DRAW_STEP.z - DRAW_STEP.lane, 'full'),
       toward(-39.5, -32.5, 'full'),
       { at: [-44.4, -33.02], face: Math.PI + 0.2, seconds: 4.85, chore: 'pour' },
       { at: [-41.9, -30.2], face: 1.95, seconds: 19, chore: 'feed' },

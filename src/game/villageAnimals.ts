@@ -204,8 +204,16 @@ function lookAtHeroes(dt: number): void {
     const { x, z } = p.pos, h = heroes.get(p);
     if (!h) { heroes.set(p, { who: p, x, z, vx: 0, vz: 0, speed: 0, still: 0, walks: 0 }); continue; }
     const k = Math.min(1, dt * 12), step = Math.hypot(x - h.x, z - h.z);
-    h.vx += ((step > 3 ? 0 : (x - h.x) / dt) - h.vx) * k;
-    h.vz += ((step > 3 ? 0 : (z - h.z) / dt) - h.vz) * k;
+    // Re-entering the village or jumping to a different place cannot carry
+    // a previous sprint into the new neighbourhood and frighten another pet.
+    if (step > 3) {
+      h.vx = h.vz = h.speed = h.walks = h.still = 0;
+      h.x = x;
+      h.z = z;
+      continue;
+    }
+    h.vx += ((x - h.x) / dt - h.vx) * k;
+    h.vz += ((z - h.z) / dt - h.vz) * k;
     h.x = x;
     h.z = z;
     h.speed = Math.hypot(h.vx, h.vz);
@@ -551,7 +559,7 @@ function thinks(a: Roaming, t: number): void {
       stops(a, 'look', 1);
     }
     // Let a stranger wait still for the invitation without bringing a pet to their feet.
-    if (a.bout === 'day' && away < 2.35 && h.still > 0.8 && !familiar(h.who, a.animal)
+    if (a.bout === 'day' && away < 3.25 && h.still > 0.26 && !familiar(h.who, a.animal)
         && openWay(a.x, a.z, h.x, h.z, 0.08)) {
       if (a.way.length || a.faces === null || t > a.until) stops(a, 'look', 4, Math.atan2(h.x - a.x, h.z - a.z));
       return;

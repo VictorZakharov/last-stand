@@ -112,7 +112,7 @@ export const TIPS_PAGES: Tip[] = [
   {
     id: 'pets', title: 'Dogs and cats',
     html: () => points('', [
-      'Stand quietly a couple of steps from a dog or cat. When it looks your way, tap its label or press <b>E</b>. Choose <b>Pet</b>, or play fetch with the dog on open ground. Leave with Esc or the on-screen button.',
+      'Pause near a dog or cat. Tap its label or press <b>E</b> to meet it. Choose <b>Pet</b> or <b>Give treat</b>. On open ground you can also play <b>Fetch</b> with the dog. Leave with Esc or the on-screen button.',
       'Each animal remembers a kind visit across the heroes on your save. The dog may run up to greet you. A cat may rub against your boots or follow you outside. Run straight at one and it will keep its distance for two minutes, even if you are friends.',
     ]),
   },

@@ -6,6 +6,7 @@ import { passage, type Crossing } from './neighbourDoors';
 import { HOMES, PEOPLE, STREETS, type Home } from '../data/neighbours';
 import type { Resident } from '../data/neighbourTalk';
 import { placeLife } from '../net/placeLife';
+import { villageRoute } from './villageRoutes';
 import { walkPath } from './walkPath';
 import { TAP, tapReach } from './fountainTap';
 import { LANE } from './dogGreeting';
@@ -89,7 +90,9 @@ function road(from: Stop, to: Stop): Route {
   // Share the hero's outdoor grid. Indoors the clear lanes end inside the grid's stand-off
   // distance (a seated hip above a stool), so lay those short paths out with the furniture.
   const path: Point[] = [[from.x, from.z]];
-  if (placeLife.place === 'village' || placeLife.place === 'tavern') {
+  if (placeLife.place === 'village') {
+    path.push(...villageRoute(from.x, from.z, to.x, to.z));
+  } else if (placeLife.place === 'tavern') {
     path.push(...walkPath(from.x, from.z, to.x, to.z, HERO_RADIUS));
   } else path.push([to.x, to.z]);
   const lengths = [0];
@@ -153,7 +156,9 @@ export function preparedFor(home: Home, time: number, hour: number) {
   }
   return 0;
 }
-const waterArrival = { fenn: 27, ena: 28, mara: 32, pip: 31, nessa: 31, bram: 32, orrin: 27, lark: 26 };
+// Allow a full bridge crossing from Honeycomb. Move the paired Madder
+// appointment with it so the next carrier waits behind a real customer.
+const waterArrival = { fenn: 42, ena: 43, mara: 45, pip: 44, nessa: 31, bram: 32, orrin: 27, lark: 26 };
 const line = stop(0, 5.12, Math.PI);
 const fillSeconds = 8, checkSeconds = 3;
 
@@ -274,24 +279,26 @@ function appointment(home: Home, member: number, room: RoomId | null, hour: numb
     const fire = stop(CAMPFIRE[0] + 1.73, CAMPFIRE[1] + 0.25, -1.71);
     const shop = outsideOf('merchant');
     const delivery = { ...shop, facing: shop.facing + Math.PI };
-    const arrive = { fenn: 33, ena: 29, mara: 29, pip: 24, nessa: 28, bram: 26, orrin: 34, lark: 25 }[id];
+    const arrive = { fenn: 41, ena: 42, mara: 29, pip: 27, nessa: 34, bram: 35, orrin: 34, lark: 31 }[id];
     if (outing === 1 || outing === 2) {
       // Trade runs and quiet afternoons away from the inn. Stagger the public stands.
       const trade = outing === 1, a = trade ? delivery : notice, b = trade ? notice : fire;
-      const first = arrive + (family >= 2 ? 15 : 3);
+      const first = trade && family === 0 ? 48 : arrive + (family >= 2 || trade ? 12 : 3);
+      const done = first + (trade && family === 0 ? 13 : 18);
       if (t < first) return go(door, a, 2, first, trade ? 'deliver' : 'walk');
       if (t < first + 9) return act(a, trade ? 'unload' : 'read', first, first + 9);
-      if (t < first + 18) return act(a, trade ? 'arrange' : 'draw', first + 9, first + 18);
-      if (t < 86) return go(a, b, first + 18, 86);
+      if (t < done) return act(a, trade ? 'arrange' : 'draw', first + 9, done);
+      if (t < 86) return go(a, b, done, 86);
       if (t < 96) return act(b, trade ? 'read' : 'warm', 86, 96);
       if (t < 104) return act(b, trade ? 'draw' : 'snack', 96, 104);
       return go(b, back, 104, 146);
     }
     if (t < INN) {
       if (t < arrive) return go(door, notice, 2, arrive);
-      if (t < arrive + 9) return act(notice, 'read', arrive, arrive + 9);
-      if (t < arrive + 14) return act(notice, 'draw', arrive + 9, arrive + 14);
-      return go(notice, { ...inn, facing: inn.facing + Math.PI }, arrive + 14, 77);
+      const draw = Math.min(arrive + 9, 45);
+      if (t < draw) return act(notice, 'read', arrive, draw);
+      if (t < draw + 5) return act(notice, 'draw', draw, draw + 5);
+      return go(notice, { ...inn, facing: inn.facing + Math.PI }, draw + 5, 77);
     }
     if (family >= 2) {
       if (family === 3 && outing === 3) {

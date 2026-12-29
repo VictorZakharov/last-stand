@@ -1,10 +1,12 @@
 // The two guests share a story clock, even when someone enters halfway through a reply.
 import { clamp, smooth } from '../util';
-import { BAR, TABLES } from './tavern';
+import { BAR, TABLES, TAVERN_HALF_DEPTH } from './tavern';
 import type { Worker } from './farmLife';
 import type { Spot } from './village';
 import { converse, FROM_BENCH, quiet, STORY_SECONDS, TO_BENCH } from './farmConversation';
 
+export const PEG_RAIL = TAVERN_HALF_DEPTH - 0.035;
+export const HAT_Z = PEG_RAIL - 0.119;
 export const pegX = (her: boolean) => her ? 1.83 : 1.12;
 export type Stop = 'enter' | 'hook' | 'approach' | 'order' | 'carry' | 'sit' | 'story' | 'rise' | 'return' | 'leave';
 export interface Supper extends ReturnType<typeof quiet> {
@@ -31,7 +33,7 @@ export function supperAt(id: Worker, elapsed: number, duration: number, first = 
   const her = id === 'marketGardener', s = her ? -1 : 1;
   const t = elapsed - (her ? 0 : 5.5), left = duration - elapsed - (her ? 5.5 : 0);
   if (t < 0 || left < 0) return null;
-  const door: Spot = [0.08, 3.98], peg: Spot = [pegX(her) + 0.21, 3.33];
+  const door: Spot = [0.08, TAVERN_HALF_DEPTH - 0.02], peg: Spot = [pegX(her) + 0.21, HAT_Z - 0.486];
   const tap: Spot = [BAR.x - 0.74, her ? -0.7 : 0.24];
   const { x, z } = TABLES.longTable;
   const spot: Spot = [x + s * 0.74, z - 0.06];
@@ -47,7 +49,7 @@ export function supperAt(id: Worker, elapsed: number, duration: number, first = 
     v.face = path.face + (leaving ? Math.PI : 0);
     return v;
   };
-  if (p < 2.4) return walk(leaving ? 'leave' : 'enter', [door, [peg[0], 3], peg], p / 2.4);
+  if (p < 2.4) return walk(leaving ? 'leave' : 'enter', [door, [peg[0], peg[1] - 0.33], peg], p / 2.4);
   v.hat = clamp(p - 2.6, 0, 2.1);
   if (p < 4.9) { v.stop = 'hook'; return v; }
   if (p < 9.2) return walk('approach', [peg, [2.08, 2.39], [2.08, tap[1]], tap], (p - 4.9) / 4.3);

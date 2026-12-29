@@ -10,6 +10,7 @@
 // chest, eased and never faster than a calm turn (`HEAD`), and every pose names both arms (`EASY`, hanging loose,
 // palms in): a pose that named none left the weapon's own carry showing through (the mage's staff arm, raised and
 // bent round a staff put away).
+import { clampWrist } from './models/anatomy';
 import { solveArm } from './models/armIK';
 import { Quat, Vec3 } from '../engine/api';
 import { tunable } from '../core/tuning';
@@ -146,7 +147,7 @@ export interface PoseNow {
   /** Keep looking at the scene while the legs blend back into a walk. */
   gazeWeight?: number;
   /** Where the open palm rests on a moving animal, and its stroke direction. */
-  stroke?: { wrist: Vec3; yaw: number; pitch?: number };
+  stroke?: { wrist: Vec3; yaw: number; pitch?: number; feeding?: boolean };
 }
 
 /** How far a cutscene holds him at rest (0 to 1): his arms' hold, or the whole pose's. */
@@ -158,6 +159,7 @@ export const SCENE_LOOK = { off: false, wide: false };
 
 /** His right hand's fingers' curl in the pose `now` asks (rad), or none where neither pose says. */
 export function poseCurl(now: PoseNow): number | undefined {
+  if (now.stroke?.feeding) return 0.14 + 0.19 * (1 - now.mix);
   const a = (POSES[now.from] as ScenePose).curl, b = (POSES[now.to] as ScenePose).curl;
   if (a === undefined && b === undefined) return undefined;
   return (a ?? OPEN_CURL) * (1 - now.mix) + (b ?? OPEN_CURL) * now.mix;
@@ -202,6 +204,7 @@ export function poseLimbs(j: Joints, now: PoseNow, wider = 0): void {
     const { wrist, yaw, pitch = -1.47 } = now.stroke;
     const hand = new Quat().setFromAxisAngle(new Vec3(0, 1, 0), yaw)
       .multiply(new Quat().setFromAxisAngle(new Vec3(1, 0, 0), pitch));
+    if (now.stroke.feeding) hand.multiply(new Quat().setFromAxisAngle(new Vec3(0, 1, 0), Math.PI));
     const pole = new Vec3(-Math.cos(yaw), -1, Math.sin(yaw));
     const arm = [j.shoulderR, j.elbowR, j.handR];
     const prior = arm.map(joint => joint.quaternion.clone());
@@ -209,6 +212,9 @@ export function poseLimbs(j: Joints, now: PoseNow, wider = 0): void {
     solveArm(j, false, { wrist, hand, pole, girdle: true, keep: 15, remember: false });
     const back = Math.max(0, (1 - now.weight) / 0.65);
     arm.forEach((joint, i) => joint.quaternion.slerp(prior[i], back));
+    // A legal palm-up offer can still pass through excessive side bend
+    // halfway between the lowered arm and the solved forearm.
+    clampWrist(j.handR.quaternion, false, j.handR.quaternion);
     j.shoulderR.position.lerp(base, back);
     j.shoulderR.updateMatrixWorld(true);
   }
