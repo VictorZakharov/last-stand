@@ -23,6 +23,7 @@ import type { Obstacle } from '../types';
 import { readTrack, type BakedMotion } from './bakedMotion';
 import { hurriedAt } from './bakedMotion';
 import { FRAMES } from './sitMotion';
+import { wayLeft } from './wayLeft';
 import type { Enemy } from './enemy';
 
 const _sitFoes: Enemy[] = [];
@@ -53,8 +54,8 @@ export const SIT = {
   auto: false, after: 6, within: 6,
   /** his walk there (a share of his speed), how near where he'd stand counts as there (m), how near he begins his
    *  hands' work if it's begun on the way (m, `SitHands.onWay`), how long he may stand
-   *  held (s, pressed into a prop in his way: moving slower than `held`, m/s) and how long he may go on getting no
-   *  nearer while he walks before he gives it up (s: going round a log took him further off for 1.5 s) */
+   *  held (s, pressed into a prop in his way: moving slower than `held`, m/s) and how long he may go on with no
+   *  less of his way left while he walks before he gives it up (s: going round a log took him further off for 1.5 s) */
   walk: 0.45, there: 0.1, readies: 0.9, stuck: 1.2, held: 0.15, lost: 4,
   /** how far ahead on his way to it he starts to go round what stands in it (m), and how near a waypoint of his way
    *  round the props he heads for the spot itself instead (m: the field ends a cell or two short of it) */
@@ -187,8 +188,8 @@ export class Sitting {
   private lit = false;
   /** where the prompt to sit stands over the seat outlined (`hintAt`) */
   private readonly hintPoint = { x: 0, y: 0, z: 0 };
-  /** walking there: the nearest he has come, for how long he's come no nearer, how long of it he's stood held, and
-   *  where he was last frame */
+  /** walking there: the least of his way he has had left (`wayLeft`), for how long it's grown no less, how long
+   *  of it he's stood held, and where he was last frame */
   private best = Infinity;
   private noNearer = 0;
   private heldFor = 0;
@@ -533,8 +534,11 @@ export class Sitting {
     const d = Math.hypot(s.fx - me.pos.x, s.fz - me.pos.z);
     const moved = Math.hypot(me.pos.x - this.last.x, me.pos.z - this.last.z);
     this.last.copy(me.pos);
-    if (d < this.best - 0.02) {
-      this.best = d;
+    // (by the way he has left, not by how near the seat is: round by two doors to a bed in the next room he came no
+    // nearer for some 4 s, and the Warrior, the slower walker, gave up in its doorway)
+    const left = wayLeft(me.pos.x, me.pos.z, this.approach, { x: s.fx, z: s.fz });
+    if (left < this.best - 0.02) {
+      this.best = left;
       this.noNearer = 0;
       this.heldFor = 0;
     } else {
