@@ -25,7 +25,8 @@ const ROUND = { x: 0.1, y: 0.4 };
 const GHOST = 'kit-ghost';
 
 const crestOf = (): HTMLElement => document.querySelector<HTMLElement>('.menu-crest')!;
-const lettersOf = (): SVGSVGElement => crestOf().querySelector<SVGSVGElement>('.logo-art svg:not(.logo-glow)')!;
+/** The name's steel letters, on the page. */
+export const lettersOf = (): SVGSVGElement => crestOf().querySelector<SVGSVGElement>('.logo-art svg:not(.logo-glow)')!;
 
 /** The parts of the crest the page paints itself now, named. With `canary` the page is given its letters back, as it
  *  had them while they blew. */

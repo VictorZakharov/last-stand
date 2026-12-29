@@ -90,9 +90,9 @@ export function takeKeptContext(browser) {
  * eight sessions made every map again and compiled every program, each taking 45 to 55 s, eight at once, where a
  * boot on a kept one takes 10.
  */
-async function launchOnProfile(profile, channel, contextOptions) {
+async function launchOnProfile(profile, channel, contextOptions, scale) {
   try {
-    const options = { headless: true, channel, args: gpuArgs(), ...contextOptions };
+    const options = { headless: true, channel, args: [...gpuArgs(), ...scaleArgs(scale)], ...contextOptions };
     const context = await chromium.launchPersistentContext(profile, options);
     // (the page it opens with closed: two pages alive at once, one loses the focus)
     for (const page of context.pages()) await page.close();
@@ -105,19 +105,27 @@ async function launchOnProfile(profile, channel, contextOptions) {
 }
 
 /**
+ * Chrome's switch for a screen of `scale` pixels a CSS px that is the browser's own, as a desktop set to 125% is (none
+ * at 1). A ratio emulated over a browser at 1 shows the page at the same pixels but lays it out in 1/64 of a CSS px
+ * and snaps what it draws to whole CSS px; at the browser's own scale both are the screen's pixels, as a player's.
+ */
+const scaleArgs = (scale) => (scale === 1 ? [] : [`--force-device-scale-factor=${scale}`]);
+
+/**
  * Launches a browser in its native headless mode: Playwright's Chromium (npx playwright install chromium), else Edge
  * or Chrome. (`channel: 'chromium'` is the full browser run headless, not Playwright's separate headless shell, a
  * console program that opened a console window of its own.) On `profile`, a folder kept from run to run, where it
  * can (`launchOnProfile`), its own context there sized by `contextOptions` (`takeKeptContext`); else on a fresh one.
- * `extraArgs`: Chrome's own switches for a fresh one (`lab pwa` gives a preview's host name to this PC).
+ * `extraArgs`: Chrome's own switches for a fresh one (`lab pwa` gives a preview's host name to this PC). `scale`: the
+ * browser's own pixels a CSS px (`scaleArgs`).
  */
 export async function launchBrowser(options = {}) {
-  const { profile = null, contextOptions = {}, nativeNavigation = false, extraArgs = [] } = options;
+  const { profile = null, contextOptions = {}, nativeNavigation = false, extraArgs = [], scale = 1 } = options;
   const failures = [];
   for (const channel of CHANNELS) {
     try {
-      const kept = profile ? await launchOnProfile(profile, channel, contextOptions) : null;
-      const args = [...gpuArgs(), ...extraArgs];
+      const kept = profile ? await launchOnProfile(profile, channel, contextOptions, scale) : null;
+      const args = [...gpuArgs(), ...scaleArgs(scale), ...extraArgs];
       // Playwright disables PaintHolding and RenderDocument. With its defaults a cross-document
       // transition never gets pagereveal, even with both pages visible. Use Chrome's normal
       // navigation for that check, overriding the disabled list only on this browser.

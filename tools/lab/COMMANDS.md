@@ -60,7 +60,7 @@ line is At a glance below, made from its module; [`WRITING.md`](WRITING.md) how 
 - `columns`: the crypt's broken columns roll after roll (no open edge in a mesh, no cliff across a break's face)
 - `compiles`: whether the boot's warm-up asked the engine for every pipeline a fight draws (a prop of every kind broken, the first wave fought and a Brute's and a Hulk's throws in each biome, and again by a hero built afresh: every pipeline first asked for meanwhile, as the engine describes it; `--switch` picks another class on the hero selection screen first, each hero shown in the hall of heroes, whose room and skills are warmed with the heroes)
 - `coop`: two games playing together, a host's and a guest's, over a link of a high ping and jitter: what each shows of the other's heroes and foes and whether the hits counted, parties of 3 and 4, colours, looks, trade, chat, pings, the run's end and spectating (`--scenarios`; in full in `commands/coop.md`)
-- `crest`: the village's crest blown away by the wind, drawn by the engine (frames counted): its first blow on the canvas the boot made at its start, blows at High and at Very low, one with reduced motion faded; the loading screen's exit's canvas made at High and at Very low; the page paints none of the crest as it goes (pictured as it fades and as the wind takes it)
+- `crest`: the village's crest blown away by the wind, drawn by the engine (frames counted): its first blow on the canvas the boot made at its start, blows at High and at Very low, one with reduced motion faded; the loading screen's exit's canvas made at High and at Very low; the page paints none of the crest as it goes (pictured as it fades and as the wind takes it), and none of its sand shows while a card covers the village
 - `crimsonflight`: Seeker follows the Ranger’s aim on taps and held shots, then seeks up to eight hits. The lab checks its release direction, first target, return passes, trail and cleanup. `--film` records the pack. `--canary` hides the wake.
 - `crossing`: whether every foe of a crowd sets off after a hero across the arena: foes stood against the wall all the way round and against each side of every prop, in each biome, the ones that stay where they are named, and any that stands in the wall (in full: [`commands/crossing.md`](commands/crossing.md))
 - `crowd`: a crowd of foes killed at once and what the frame costs as they fall (each frame timed by the browser's clock with the game drawn, the bodies' part apart, at each CPU slowdown, as a low-end device's, and frame rate)
@@ -469,8 +469,12 @@ line is At a glance below, made from its module; [`WRITING.md`](WRITING.md) how 
   never came. Copy the chosen JPEGs into `docs/screenshots` (150 to 460 KB each at 1600x900;
   `docs/screenshots/AGENTS.md`).
 - `wind`: the loading screen's exit as it hands over to the lobby's logo (`page/wind.ts`, `src/ui/logoWind.ts`).
+  Its browser is launched at the screen's own scale (`--force-device-scale-factor`), as a player's is: emulated, 125%
+  laid the page out in CSS px and drew the page's copy of the letters half a pixel off, three rows of it wrong, on no
+  player's screen (`page/ownPixels.ts`, which fails the check where the page is laid out so).
   With `--film` instead, record a real boot through the reveal in `out/wind/loading.mp4` at normal speed
-  (`--screen 1280x720@1`, `--first` for a first visit). Requires ffmpeg on the path.
+  (`--screen 1280x720@1`, `--first` for a first visit, `--card` with the castle's card left to open as the name goes).
+  Requires ffmpeg on the path.
   The loading screen is put back over the lobby (index.html's, fetched) and its exit run on the lab's clock into the
   lobby logo, the window put on the screens `--resize` names one after another as the particles fly (on
   `--screen 1536x864@1.25`, `--resize 1920x1080@1.25,1536x864@1.25` is full screen and back at 125%, the owner's; the

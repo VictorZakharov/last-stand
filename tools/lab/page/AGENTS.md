@@ -90,6 +90,8 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   canaries draw a blending none else has.
 - `coop*.ts`: co-op's scenarios' notes, a bullet a module, are [`COOP.md`](COOP.md), moved out of this file as
   it passed 60k characters: read it before changing one of them.
+- `crestCovered.ts`: `lab crest`'s sand under a card. The sand's own fade is cancelled before the picture, which ends
+  an animation and would find no sand anywhere, and the check fails where its canvas made to show changes nothing.
 - `crestDrawn.ts`: who draws the village's name as it goes (`lab crest`). The fade is held at one moment by its own
   animations, the world paused, and one frame run: the wind goes on by the lab's clock, so by a second frame the name
   has gone and the picture shows none. Its pictures are `lab.screenNow`'s, never `lab.screen`'s, for the same reason.
@@ -225,6 +227,9 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   glow and icons are magenta, and on him it threw. The engine's outline is taken away by its own call
   (`import.meta.glob`). A crowd's husks stand towards the arena's middle (ahead of him half in the wall, 51% far);
   seats are said, not judged, deep inside.
+- `ownPixels.ts`: a ratio the lab emulates lays the page out in CSS px, a player's screen in its own pixels, and a page's
+  picture lands half a pixel off in the first. `lab wind` failed at 125% on three rows no player saw: its browser is
+  at the screen's own scale now (`ownScale`, `node/commands.mjs`), and it fails where the page isn't laid out so.
 - `pickGrid.ts`, `inFrame.ts`: the picked meshes are drawn by the engine (`drawRust`, flat unlit, a channel a group,
   on a layer of their own over black) and read off its canvas in the task that drew it, drawn again on the browser's
   time while their pipelines compile: three's render target and `readRenderTargetPixels` had nothing to draw into,
@@ -236,6 +241,8 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   after the first (#1042).
 - `questCard.ts`, `changedPixels.ts`: the hunt's card is read off the engine's frame, the pixels it changes shown against hidden, less what the world changes there between two frames without it (the grass, the fountain, the light adapting after a run: 11 thousand of a 36 thousand box): read off the page (`#quest`'s words and classes), `quest` passed while the page's card stood out of sight and no player saw it. Counted as its gold words alone, a phone's card over the library's lit gold wall read fewer gold pixels than the wall alone. Its canary hides the drawn card for the shown read, in the library and out of doors.
 - `questCardLayout.ts`: the quest panel's parts each inside it, it inside the window, and a line's words inside its own box (`Panel.wordsWide` against its drawn width: a line wider than its box is squeezed, never spilt, so its box alone reads nothing wrong); its arrow clicked folds it (under 0.7 of its open height, its count gone, the cookie `1`) and tapped opens it (`0`), the mouse moved after so the hunt goes on out of touch mode; its open size the same at 0 and 1 of 10. Its canaries: the title on one line and longer (`QUEST_CARD.titleOneLine`), the arrow doing nothing (`QUEST_FOLD.dead`). `quest --card` stops after the first page, about 40 s a screen.
+- `quietStand.ts`: `lab wind` and `lab crest` stand him where nothing behind the village's name moves. The boot stands
+  him anywhere: by the campfire a flame behind the W failed `wind` on the engine's copy, the letters the same.
 - `readmeShots.ts`, `readmePhotos.ts`, `readmeTables.ts`, `readmeFights.ts`, `readmeVersus.ts`, `readmeStart.ts`: a shot leaves the game as it
   found it, and one in the village starts by `fromVillage`: `toLobby` with no run to leave left the pause menu open.
   A War Table opened for a picture chose its own training for every run after it, and both bosses came as pale shades
@@ -319,7 +326,8 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
 - `wearSwaps.ts`, `wearSwapSteps.ts`: `lab wearswaps` (its steps in `wearSwapSteps.ts`, each laid out, made and judged by `wearSwaps.ts`) lays the warrior's inventory out cell by cell (`Profile.cells` set and saved: rings, which no drag fits, round the piece dragged, one cell left empty where a step asks) and drags between the equipment slots and that cell, reading what he wears and the grid after, and what took the drop lit while held (a refused drop dark). The two-hander over a one-hander and a shield, and back, passed on main through the slots: what main lacked was worn gear dragged onto a stored piece, a worn one-hander to the other hand, and a refused slot dark. Steps away from the chest show the inventory alone (`showPanels(lab, 'inventory')`), the stash shut. What's said over the hero is read off the floating texts (`floatersSaying`, through a namespace import: main hasn't got it).
 - `wind.ts`, `windCompare.ts`: `lab wind` holds the name up through the loading screen's exit (`crestHeldUp`): its 2 s
   ran out under the exit's 3.3, and the check read the name's own sand as the particles and an empty village as the
-  logo. It waits for the window's scale first (`windowStands`), or at 125% the logo is measured at the size before's.
+  logo. It waits for the window's scale first and after each `--resize` (`windowStands`), or the logo is measured at
+  the size before's.
   The move is fitted on the letters alone: the village behind stands still, and outweighed a logo a pixel lower. A
   window that isn't whole pixels (1536x730@1.25 is 912.5) stretches the engine's frame, so its copy isn't judged there.
 - `yard.ts`, `yardCast.ts`: `lab yard` casts each skill by its key pressed over an aim, from a stand chosen on a grid inside the fence at the skill's distance with no other dummy on the line to the aim: stood back from the aim towards the yard's far corner, Nockshot and Snarebloom at the near spot put their arrows into the left dummy, 1.7 m from the bow, before a frame could see them. A dummy's hits are counted by wrapping its meter's `record` for the cast: read by the meter's burst total, a burst that ended in the lull between casts started again at 0, and Iron Bellow, Bull Rush and Glacial Nova read as striking nothing. Bloodrush's doubling cost (`costRuns`) is cleared with the cooldowns: run up by the casts before, it was refused at the empty spots for want of Energy. A shot's landing is its first volley's middle (Briarflight's fan read by its first arrow was 1.3 to 2 m off the line).

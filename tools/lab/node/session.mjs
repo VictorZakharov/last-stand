@@ -22,7 +22,7 @@ import { comparedProfiles, keepProfile, profiled, scriptsIn, summarize, totalsBy
 import { workerNotes } from './workerNotes.mjs';
 import { layersDiffer, summarizeLayers } from './layers.mjs';
 import { placedTally, randomsDiffer, scriptsOfTally, summarizeRandoms, tallied } from './randoms.mjs';
-import { bootOf, bootText, CONTEXT_OPTIONS, LAB_BOOT, layered, Side } from './side.mjs';
+import { bootOf, bootText, contextOptionsAt, LAB_BOOT, layered, Side } from './side.mjs';
 import { cacheShown, keep, readKept, sideKey } from './sideCache.mjs';
 
 /** the hero a session boots until a command names another */
@@ -58,12 +58,19 @@ function withInsets(screen, insets) {
  * server's and a command's own (`worker` 0) share one: a second command run at once from the tree finds it open
  * and starts on a fresh profile (`launchBrowser`). Fresh, each command's own boot took 41 to 52 s on the owner's PC,
  * the fight's, the heroes', the rooms' and the bosses' programs compiled cold every time and every map made; on its
- * kept one, 24 to 34 s, the results the same line for line (`programs`, `compiles --biomes crypt`).
+ * kept one, 24 to 34 s, the results the same line for line (`programs`, `compiles --biomes crypt`). At `scale` pixels
+ * a CSS px of its own.
  */
-function browserOptions(worker) {
+function browserOptions(worker, scale) {
   const place = worker < 1 ? 'command' : `check-${worker}`;
-  return { profile: join(OUT, 'profiles', place), contextOptions: CONTEXT_OPTIONS };
+  return { profile: join(OUT, 'profiles', place), contextOptions: contextOptionsAt(scale), scale };
 }
+
+/**
+ * The scale `command` needs its browser at on `screen`: the screen's own pixel ratio for one that says `ownScale` (it
+ * reads where the page's own pictures land on the screen's pixels), else 1, the ratio emulated.
+ */
+export const scaleFor = (command, screen) => (command.ownScale ? screen?.ratio ?? 1 : 1);
 
 export class LabSession {
   /**
@@ -74,13 +81,15 @@ export class LabSession {
   static async open({ worker = 0, serving = null, keepPages = false } = {}) {
     mkdirSync(OUT, { recursive: true });
     useLocalTemp(OUT);
-    const session = new LabSession(await launchBrowser(browserOptions(worker)), worker, serving);
+    const session = new LabSession(await launchBrowser(browserOptions(worker, 1)), worker, serving);
     session.keepPages = keepPages;
     return session;
   }
 
   constructor(browser, worker = 0, serving = null) {
     this.browser = browser;
+    /** the browser's own pixels a CSS px (`browserAt`) */
+    this.scale = 1;
     this.worker = worker;
     this.serving = serving;
     /**
@@ -189,6 +198,8 @@ export class LabSession {
       const sideProblems = [];
       // (one page alive at a time: this tree's closed too when the other side runs alone)
       for (const other of [this.repoSide, this.otherSide]) if (other && other !== side) await other.closePage();
+      const rescaled = await this.browserAt(scaleFor(handler, turn.screen));
+      if (rescaled) notes.push(`${turn.name}: ${rescaled}`);
       const bootStarted = Date.now();
       this.doing = { side };
       // (a page of the kind the command may be run on: commands.mjs `pageKind`, checkQueue.mjs `pageOf`)
@@ -387,9 +398,26 @@ export class LabSession {
    */
   async keepBrowser() {
     if (this.browser.isConnected()) return null;
-    this.browser = await launchBrowser(browserOptions(this.worker));
-    for (const side of [this.repoSide, this.otherSide]) side?.useBrowser(this.browser);
+    await this.relaunch();
     return 'the browser had closed: launched it again';
+  }
+
+  /**
+   * The browser at `scale` pixels a CSS px of its own, launched again where it's at another (a switch it takes as it
+   * starts), and so for the next command after one that needed it. Returns a note if it was.
+   */
+  async browserAt(scale) {
+    if (scale === this.scale) return null;
+    this.scale = scale;
+    await this.browser.close().catch(() => {});
+    await this.relaunch();
+    return `the browser launched again, its own screen at ${scale} pixels a CSS px`;
+  }
+
+  /** The browser launched at the session's scale, both sides' pages opened in it from now on. */
+  async relaunch() {
+    this.browser = await launchBrowser(browserOptions(this.worker, this.scale));
+    for (const side of [this.repoSide, this.otherSide]) side?.useBrowser(this.browser, this.scale);
   }
 
   async close() {
@@ -412,8 +440,8 @@ export class LabSession {
     await this.otherSide?.close();
     const worker = this.worker;
     const servedBy = this.serving?.other?.sha === sha ? this.serving.other : null;
-    const browser = this.browser;
-    this.otherSide = new Side({ name, root: dir, repo: REPO, outDir: OUT, browser, sha, worker, servedBy });
+    const { browser, scale } = this;
+    this.otherSide = new Side({ name, root: dir, repo: REPO, outDir: OUT, browser, scale, sha, worker, servedBy });
     return this.otherSide;
   }
 }

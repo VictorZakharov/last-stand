@@ -5,9 +5,10 @@
 // 4NA2-KWVF), so both blow at every quality level now, Very low too, where they faded. With reduced motion they fade.
 // Each blow by the wind must be drawn by the engine, frame by frame (`WIND_WATCH.drawn`). The first blow is on the
 // canvas the boot made at its start (`prepareCrest`). The page may paint none of it as it goes, the engine all of it
-// (`crestDrawn.ts`), pictured as it fades and as the wind takes it. `--canary` marks the device too slow
-// for the wind before the Very low blow and the Very low exit, which must be caught as a fade and no canvas made, and
-// gives the page its letters back, caught too.
+// (`crestDrawn.ts`), pictured as it fades and as the wind takes it. None of its sand may show while a card covers the
+// village (`crestCovered.ts`). `--canary` marks the device too slow
+// for the wind before the Very low blow and the Very low exit, which must be caught as a fade and no canvas made,
+// gives the page its letters back and shows the sand under the card, caught too.
 //
 // The lab's pages have the wind off (reduced motion, and the device marked slow: `freshStorage` in node/browser.mjs),
 // so its boot faded the crest and made no canvas for it: the wind is let back on here, the boot's canvas made and the
@@ -17,6 +18,7 @@ import * as loading from '../../../src/ui/loading';
 import * as logoWind from '../../../src/ui/logoWind';
 import { qualityLevel, qualitySetting, setQuality } from '../../../src/core/quality';
 import type { QualitySetting } from '../../../src/data/quality';
+import { COVERS, crestCovered } from './crestCovered';
 import { crestByPage, crestHeld } from './crestDrawn';
 import type { Lab, Pictured, Report } from './lab';
 
@@ -219,6 +221,13 @@ export async function crestBlows(lab: Lab, options: CrestOptions): Promise<Repor
       lines.push(...held.lines);
       problems.push(...held.problems);
       moments.push(held.moment);
+    }
+    await lab.reduceMotion(false);
+    for (const cover of COVERS) {
+      const covered = await crestCovered(lab, cover, options.canary);
+      lines.push(...covered.lines);
+      problems.push(...covered.problems);
+      moments.push(covered.moment);
     }
   } finally {
     pagesLetters = false;
