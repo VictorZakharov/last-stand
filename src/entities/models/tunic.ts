@@ -1,6 +1,7 @@
 // A man's plain tunic over the rig's chest (the mage's under his robe, the ranger's coat): its shape round the chest and
 // over the shoulders, the neckline round the neck and its rolled hem there, and the waist below it. Shared by the heroes
 // built on the same frame, so each meets the neck as a man's does.
+import { heroCuts } from './heroCuts';
 import { Attribute, floats, Geometry, Node, Quat, Vec3 } from '../../engine/api/index.ts';
 import { belt, TILE } from './armor';
 import { curve, type Keys } from './motion';
@@ -426,6 +427,9 @@ export class SetInShoulders {
    *  onto the forearm */
   *sleeveSteps(s: number, o: { len: number; r0: number; r1: number; bulge: number; at: number; full?: number; fullIn?: number; cap?: number; tube?: number; shape?: (t: number, phi: number) => number }):
     Generator<void, Geometry, undefined> {
+    const key = 'sleeve' + s;
+    const made = heroCuts.read(key);
+    if (made) return made;
     const at = this.restOf(s);
     const g = yield* setInSleeve(s, at, { ...o, join: this.K.join, joinIn: this.K.joinIn, around: this.around });
     yield;
@@ -437,7 +441,7 @@ export class SetInShoulders {
       k[i] = (seam + (1 - seam) * smooth(c.getX(i))) * 4 / 5 + e / 5;
     }
     g.setAttribute('skinK', new Attribute(k, 1));
-    return g;
+    return heroCuts.keep(key, g);
   }
 
   /** each shoulder's part-turned joints: a quarter, half and three quarters of the arm's swing from hanging and of the

@@ -23,6 +23,7 @@ export function rings(s: Sculpt, left: Hand, mount: (base: string, parent: Node)
   for (const base of ['Ring', 'Band', 'Signet', 'Loop']) {
     const node = mount(base, finger.j[0]);
     node.position.y = -finger.len[0] * 0.51;
+    if (s.fitted(base, node, Object.values(m))) continue;
     const signet = base === 'Signet', band = base === 'Band';
     if (base === 'Loop') {
       for (const side of [-1, 1]) s.add(shapes.torus(r, 0.00135, 5, 16).rotateX(Math.PI / 2 + side * 0.16),
@@ -55,6 +56,7 @@ function atNeck(a: number, offset = 0) {
 export function necklaces(s: Sculpt, chest: Node, mount: (base: string, parent: Node) => Node, m: Metals) {
   for (const base of ['Amulet', 'Pendant', 'Talisman', 'Choker']) {
     const node = mount(base, chest);
+    if (s.fitted(base, node, Object.values(m))) continue;
     const cord = (points: Vec3[], radius: number, metal: Material) =>
       s.add(taperTube(points, () => radius, points.length - 1, 5), metal, node);
     if (base === 'Choker') {

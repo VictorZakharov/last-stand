@@ -70,7 +70,7 @@ export function changeProblems(changed, packages = PACKAGES) {
 const RUNTIME = [
   'attributes', 'client', 'delivery', 'detail', 'device', 'flow', 'geometry', 'gpu.worker', 'meshlets', 'meshLoad', 'operations',
   'panelRects', 'panelSheet', 'pose', 'poseCompiler', 'poseExpressions', 'poseLexer', 'poseOps', 'preparation',
-  'render.worker', 'resident', 'resources', 'rig', 'schedule', 'skin', 'skin.worker', 'skinGl.worker', 'skinWork', 'staticMesh',
+  'render.worker', 'resident', 'resources', 'rig', 'rigBuild', 'rigParts', 'rigPose', 'schedule', 'skin', 'skin.worker', 'skinGl.worker', 'skinWork', 'staticMesh',
   'triangles', 'useWatch', 'webglAside', 'webglBindings', 'weld', 'wire',
 ].map((name) => `runtime/${name}.ts`);
 

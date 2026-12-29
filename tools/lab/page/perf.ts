@@ -9,6 +9,7 @@
 // drawn at 0.52 Mpx.) With `--village`, the lobby's village instead, at an hour (`--hour`): the hero standing on its
 // square, then walking, no skill cast (the owner's report, 2026-10-30: 10 to 13 ms of GPU a frame on an RTX 4070 Ti,
 // the shadows half of it, where the goal is a steady 144 frames a second).
+import { reportHeroWork } from './heroWork';
 import { Camera, Geometry, Maths, Mesh, Node, Vec2, Vec3 } from './sceneApi.ts';
 import type { Frame, Lab, Report } from './lab';
 import type { BiomeId } from '../../../src/data/biomes';
@@ -1275,6 +1276,7 @@ export async function perf(lab: Lab, options: PerfOptions): Promise<Report> {
   try {
     threadPhases = options.threads ? [] : undefined;
     const report = await perfAtQuality(lab, options);
+    if (options.spin) reportHeroWork(report, false);
     return threadPhases ? Object.assign(report, { threadPhases }) : report;
   } catch (error) {
     failed = true;

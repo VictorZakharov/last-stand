@@ -3,6 +3,7 @@
 // heroes and the spares let go, then built again behind the live lobby, each frame's building timed by the browser's
 // own clock; then the hall opened and another hero chosen, which must build no hero. `canary` builds them all in one
 // frame and lets the spares go before the choice.
+import { checkRest, reportHeroWork } from './heroWork';
 import { boxOf, detailOnPage, realWait, type Lab, type Report } from './lab';
 import { G } from '../../../src/state';
 import { Player, heroLights } from '../../../src/entities/player';
@@ -644,7 +645,10 @@ export async function heroesBehind(lab: Lab, options: BehindOptions): Promise<Re
   // work on the input thread used up the queue's time before the last spare was ready.
   detailOnPage(false);
   try {
-    return await measureHeroes(lab, options);
+    const report = await measureHeroes(lab, options);
+    reportHeroWork(report, !!options.isolate);
+    if (options.isolate) await checkRest(report, !!options.canary);
+    return report;
   } finally {
     detailOnPage(true);
   }

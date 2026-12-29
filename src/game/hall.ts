@@ -7,6 +7,7 @@ import { Color, Frustum, LitMaterial, Mat4, Material, Mesh, Node, Sphere, Vec3, 
 import { G } from '../state';
 import { CLASSES, CLASS_IDS } from '../data/classes/index';
 import { Player } from '../entities/player';
+import { buildOffstage, standOffstage } from '../entities/heroBuild';
 import { loadProfile, peekProfile } from '../loot/profile';
 import { saveSlot } from '../loot/saveSlots';
 import { clearEnemies, Enemy } from '../entities/enemy';
@@ -765,17 +766,16 @@ function* hallHeroSteps(id: string, profile: Profile, look = buildableLook(id, p
   Generator<BuildStep, Player, undefined> {
   // No frame can draw this rig until it has settled. Entering and leaving the stage here
   // used to register and release every bone and draw in the same generator turn.
-  const player = yield* Player.inSteps(id, profile.equipped, false, look, true);
+  const { player, job } = yield* buildOffstage(id, CLASSES[id].model, look.preset, false,
+    Player.inSteps(id, profile.equipped, false, look, true));
   yield;
   player.readyFeet();
   yield;
-  // The first resting pose otherwise discovers the entire detail ladder in the same turn as
-  // planting both feet. Prepare it offstage and recheck the actual camera distance at each pose.
-  yield* prepareGeometry(player);
+  // Keep discovery off during placement. The worker can settle the model while the meshes load.
   const i = CLASS_IDS.indexOf(id);
   const at = new Vec3(TERRACE.x + HALL.plinths[i], 0, HALL.plinthZ);
   at.y = groundHeight(at.x, at.z);
-  yield* player.farDetail.poseOffstage(restingSteps(player, at, -HALL.plinths[i] * 0.06));
+  yield* standOffstage(player, job, () => restingSteps(player, at, -HALL.plinths[i] * 0.06), prepareGeometry(player));
   // The glow changes the materials the merge keys on. Set it before preparing either version.
   glowingHead(player);
   yield* handedOver(player.obj);
@@ -787,7 +787,8 @@ function* hallHeroSteps(id: string, profile: Profile, look = buildableLook(id, p
  *  slices as its build, without posing it or touching the live hero's lights. */
 export function* spareSteps(id: string, profile = profileOf(id), look = buildableLook(id, profileLook(profile))):
   Generator<BuildStep, Player, undefined> {
-  const player = yield* Player.inSteps(id, profile.equipped, true, look, true);
+  const { player } = yield* buildOffstage(id, CLASSES[id].model, look.preset, true,
+    Player.inSteps(id, profile.equipped, true, look, true));
   player.stowed();
   yield;
   player.readyFeet();
@@ -1240,7 +1241,7 @@ let atRest = new WeakSet<Player>();
 const stillSince = new WeakSet<Player>();
 
 /** `standAtRest` a pose a piece (models/steps.ts), the same poses in the same order, and kept so: each is 3 to 5 ms. */
-function* restingSteps(p: Player, at: Vec3, facing: number): Generator<void, void, undefined> {
+export function* restingSteps(p: Player, at: Vec3, facing: number): Generator<void, void, undefined> {
   p.spawn.copy(at);
   p.reset();
   p.shine = SHINE;

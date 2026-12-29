@@ -1,6 +1,7 @@
 // A tall leather riding boot (the ranger's): its foot sculpted over a last (a rounded heel counter, the instep falling to
 // a broad ball and a toe box lifted at its tip) on a welted sole with a stacked heel, its shaft up the shin to below the
 // knee, bending with the ankle and creased where it bends, a cuff turned down at its top, and buckled straps round it.
+import { heroCuts } from './heroCuts';
 import { Geometry, Material, Node, Outline } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { Sculpt, lathe } from './shapes';
@@ -96,13 +97,13 @@ function strap(S: Sculpt, m: BootMats, j: Node, rx: number, rz: number, y: numbe
  *  `side` +1 the left leg. */
 export function buildBoot(S: Sculpt, m: BootMats, knee: Node, ankle: Node, side: number): void {
   const seed = side > 0 ? 11 : 23;
-  S.skin(shaft(seed), m.leather, knee, ankle, 0.35, 0.42);
-  S.add(cuff(seed + 1), m.leather, knee);
+  S.skin(heroCuts.cut('shaft' + side, () => shaft(seed)), m.leather, knee, ankle, 0.35, 0.42);
+  S.add(heroCuts.cut('cuff' + side, () => cuff(seed + 1)), m.leather, knee);
   for (const y of [-0.15, -0.27]) strap(S, m, knee, shaftR(y) + 0.004, (shaftR(y) + 0.004) * DEEP, y, 0, side);
-  S.add(foot(), m.leather, ankle);
+  S.add(heroCuts.cut('foot' + side, () => foot()), m.leather, ankle);
   // the welted sole and the heel stacked under it
-  S.add(sole(0.005, 0, 1, 0.012), m.sole, ankle);
-  S.add(sole(0.002, 0, 0.3, 0.026), m.sole, ankle);
+  S.add(heroCuts.cut('sole' + side, () => sole(0.005, 0, 1, 0.012)), m.sole, ankle);
+  S.add(heroCuts.cut('heel' + side, () => sole(0.002, 0, 0.3, 0.026)), m.sole, ankle);
   // the ankle strap, over the instep and round above the heel
   strap(S, m, ankle, 0.05, 0.068, 0.004, -0.02, side, [0, 0, -0.008]);
 }
