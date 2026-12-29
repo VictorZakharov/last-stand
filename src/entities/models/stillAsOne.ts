@@ -314,6 +314,9 @@ export class StillAsOne {
     this.stepped++;
     // (read each step: the lab draws a frame merged and one not, `lab village`)
     if (!stillAsOne.on) this.letGo('held off');
+    // Fog can hide a whole plinth while the row is active. A hidden root would
+    // invalidate every part, then finish an empty merge. Recheck on reveal.
+    else if (!this.holder.visible) return left;
     else if (this.stale()) this.letGo(this.staleWhy());
     if (left <= 0 || !stillAsOne.on || this.done) return left;
     this.steps ??= this.merge();
