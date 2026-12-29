@@ -24,6 +24,8 @@ backticks (`` `merchant.ts`: ... ``), in its alphabetical place, never at the en
 end touch the same lines and conflict (`npm run check:sorted` holds the order; the root's Workflow).
 
 <!-- sorted -->
+- `autoTraces.mjs`: a jump's source can reveal an older build silently restoring Low when the hall closed.
+  Reconstruct both ends of legacy Very low readings so replay scales the GPU time from the preset drawn.
 - `avatars.mjs`: every page's GitHub pictures (the contributors' faces) are answered by the lab, a flat colour a
   login, attached with the production guard to each context (`newContext` in `side.mjs`): a page of the lab's
   reaches no host but its own. On the lent laptops each refused picture was an error in the page, and every

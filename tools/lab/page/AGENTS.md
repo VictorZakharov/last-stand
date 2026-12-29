@@ -54,10 +54,10 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
 - `autoJump.ts`: `lab auto`'s first visits, each device played by its GPU's time a frame at each level (the
   desktops' this GPU's own, the S25's its reports' at Very low and Low, the levels above by the phone's
   `levelcost --levels`, never by Auto's `LEVEL_COST` under test), held to the level it holds within 12 s and to
-  no level gone up after coming down; the lowest level's read is left out of the levels it went through (it goes
-  down and back up and is no step). `--table` plays each a level at a time (`AUTO_QUALITY.jump` off) beside the
-  jump: under `--ab` main's side reads the same in both columns, which shows the canary is main's climb.
-- `autoWave.ts`: `lab autowave` feeds Auto slow frames through the game's own frame loop (the lab's `clock.frame` at 100 ms) with the GPU's times handed to it three a frame (`noteGpuFrame`), so a window's middle is the slow GPU's whatever the engine's clock adds: with only the engine's own times, the lab's fast GPU held the target (`gpuHeld`) and Auto stepped nothing. The best frame rate is written as today's first, or Auto would read the lowest level before judging anything. It reads `autoHeld` only where the commit has it (`in`), so `--ab` runs main, which fails it as its canary does.
+  no level gone up after coming down. Count every change. `--table` compares a step at a time with jumping.
+- `autoQuality.ts`: a first visit's replay checks the level at the pick and every change after. The canary
+  restores Low on close. GPU stamps arrive at frame end. Planned warm-up allows upward trials.
+- `autoWave.ts`: `lab autowave` feeds Auto slow frames through the game's own frame loop (the lab's `clock.frame` at 100 ms) with the GPU's times handed to it three a frame (`noteGpuFrame`), so a window's middle is the slow GPU's whatever the engine's clock adds: with only the engine's own times, the lab's fast GPU held the target (`gpuHeld`) and Auto stepped nothing. The test seeds the target. It reads `autoHeld` only where the commit has it (`in`), so `--ab` runs main, which fails it as its canary does.
 - `bagOpen.ts` counts pending layout before input in the full turn. The restyle comparison times only the
   event's own writes, each divided by a fresh reference before taking the median. Otherwise a mirror
   with no visibility reads pays for the opposite event here too.

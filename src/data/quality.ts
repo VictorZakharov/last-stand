@@ -191,10 +191,8 @@ export const AUTO_QUALITY = {
   // (startup GPU-timed upward jump window: fast GPUs jump from Low to High/Medium in under a second instead of
   // waiting out `settle` + `roomWindow` + background warm-ups; step-downs still wait the full `settle`)
   fastJumpWindow: 0.35,
-  // (the frame rate Auto holds: this share of the best the device shows, which is the lowest level's, read over
-  // `probeWindows` quick windows there once every `probeDays` days and whenever Auto is at the bottom; 0 windows:
-  // never read, `minFps` the target as it was)
-  holdBest: 0.9, probeWindows: 2, probeDays: 7,
+  // Learn from the frames already on screen. The lab can disable learning to exercise a fixed target.
+  holdBest: 0.9, learnBest: true, bestDays: 7,
   // (the level above the measured one picked by its estimated cost, `LEVEL_COST`, and jumped to at once: false, a
   // level at a time, as before it, the harness's canary)
   jump: true,

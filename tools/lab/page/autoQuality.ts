@@ -26,8 +26,8 @@ import type { Report } from './lab';
 import { AUTO_QUALITY } from '../../../src/data/quality';
 import type { QualityLevel } from '../../../src/data/quality';
 import {
-  autoAtBottom, autoSettled, autoTrying, bootAuto, holdQuality, loadingFrame, noteGpuFrame, noteRefresh, qualityLevel,
-  qualitySetting, sampleQuality, sampleHallQuality, endHallQuality, setQuality, useQuality,
+  autoAtBottom, autoSettled, autoTarget, autoTrying, bootAuto, holdQuality, loadingFrame, noteGpuFrame, noteRefresh,
+  qualityLevel, qualitySetting, sampleQuality, sampleHallQuality, endHallQuality, setQuality, useQuality,
 } from '../../../src/core/quality';
 import { STATE } from '../../../src/perf/traceFormat';
 import { heroDetail } from '../../../src/entities/models/armor';
@@ -48,6 +48,8 @@ export interface TraceFrames {
   code: string;
   gpuName: string;
   hallOnly?: boolean;
+  closedAt?: number;
+  refreshHz?: number;
   /** when the game was shown (ms from the first frame): Auto samples nothing before */
   shownAt: number;
   /** the level each stretch was drawn at, from when (ms) */
@@ -350,19 +352,29 @@ function playTrace(trace: TraceFrames, asMain: boolean, hall = false): Played {
   let ms = 0;
   for (let i = 0; i < trace.interval.length; i++) {
     ms += trace.interval[i];
+    if (hall && trace.closedAt && ms >= trace.closedAt) {
+      endHallQuality();
+      hall = false;
+      if (asMain) bootAuto('low'); // canary: silently restore Low as the old hall did
+      steps.push(`${(ms / 1000).toFixed(1)} s: picked at ${qualityLevel()}`);
+    }
     const state = trace.state[i];
     if (ms < trace.shownAt || state & (STATE.paused | STATE.hidden)) continue;
-    const compiled = i > 0 && trace.programs[i] > trace.programs[i - 1];
+    // The trace counts all pipelines made, while main.ts holds only late compiles.
+    // Planned warm-up still lets the hall and village use GPU stamps to climb.
     const warming = Boolean(state & STATE.warming);
+    const compiled = !warming && i > 0 && trace.programs[i] > trace.programs[i - 1];
     const readying = Boolean(state & STATE.readying);
-    const loading = asMain ? warming : loadingFrame({ warming, readying, compiled });
+    const loading = asMain && !trace.closedAt ? warming : loadingFrame({ warming: false, readying, compiled });
     if (loading) {
       holdQuality();
       continue;
     }
-    const gpu = trace.gpu[i] > 0 ? gpuAt(trace.gpu[i], drawnAt(trace, ms), qualityLevel()) : 0;
+    // perfHud takes the GPU reading at the end of a frame. Auto sees it on the next frame.
+    const last = trace.gpu[i - 1];
+    const gpu = last > 0 ? gpuAt(last, drawnAt(trace, ms - trace.interval[i]), qualityLevel()) : 0;
     if (gpu > 0) noteGpuFrame(gpu);
-    const said = (hall ? sampleHallQuality : sampleQuality)(Math.max(trace.interval[i], gpu) / 1000);
+    const said = (hall ? sampleHallQuality : sampleQuality)(Math.max(trace.interval[i], gpu) / 1000, warming);
     if (said) steps.push(`${(ms / 1000).toFixed(1)} s: ${said}`);
   }
   return { end: qualityLevel(), saved: autoSettled(), steps };
@@ -392,6 +404,31 @@ function tracesPlayed(options: AutoOptions, problems: string[]): string[] {
   // The first visit can stay in the hall for the whole trace (69QT-7K9N).
   // Exercise the same device there, including any warm-ups, separately from play.
   for (const trace of options.traces) {
+    if (trace.closedAt) {
+      // A short report can end before the village can settle the trial. Count every level
+      // change from the pick, including a return to High that would hide a dip at the end.
+      withPace({ learnBest: true }, () => {
+        noteRefresh(trace.refreshHz ?? 0);
+        try {
+          for (const legacy of options.canary ? [false, true] : [false]) {
+            removeCookie('last-stand-quality-best');
+            setQuality('auto');
+            const replay = playTrace(trace, legacy, true);
+            const pick = replay.steps.findIndex(s => s.includes('picked at '));
+            const steady = pick > 0 && replay.steps[pick].endsWith('picked at high') && replay.end === 'high'
+              && replay.steps.slice(pick + 1).every(step => step.endsWith('high kept'));
+            lines.push(playedLine(trace.code + (legacy ? ' restoring Low (canary)' : ' through the pick'), replay));
+            if (steady === legacy)
+              problems.push(trace.code + (legacy ? ': missed Low on close' : ': lost High at or after the pick'));
+          }
+        } finally {
+          endHallQuality();
+          noteRefresh(0);
+          removeCookie('last-stand-quality-best');
+        }
+      });
+      continue;
+    }
     if (trace.hallOnly) {
       withPace({}, () => {
         setQuality('auto');
@@ -402,7 +439,8 @@ function tracesPlayed(options: AutoOptions, problems: string[]): string[] {
           if (preview.end !== 'high' || preview.saved !== 'low' || heroDetail() !== detail)
             problems.push(trace.code + ': expected High in the hall with the Low spare and saved level intact');
         } finally { endHallQuality(); }
-        if (qualityLevel() !== 'low' || autoSettled() !== 'low') problems.push('hall preview leaked into the village');
+        if (qualityLevel() !== 'high' || !autoTrying() || autoSettled() !== 'low' || heroDetail() !== detail)
+          problems.push(trace.code + ': the village lost the High trial or changed the prepared hero');
       });
       continue;
     }
@@ -495,11 +533,11 @@ export function autoQuality(options: AutoOptions): Report {
   // These fixed-target cases include old recordings without a display rate. Don't inherit
   // the host's refresh estimate from boot. The room and jump cases supply their own rates.
   noteRefresh(0);
-  const read = AUTO_QUALITY.probeWindows;
-  AUTO_QUALITY.probeWindows = 0;
+  const read = AUTO_QUALITY.learnBest;
+  AUTO_QUALITY.learnBest = false;
   try {
     const report = stepsAndTrials(options);
-    AUTO_QUALITY.probeWindows = read;
+    AUTO_QUALITY.learnBest = read;
     const lines = bestCases(options.canary, report.problems!);
     lines.push(...roomCases(options.canary, report.problems!));
     lines.push(...jumpCases(options.canary, report.problems!));
@@ -507,7 +545,7 @@ export function autoQuality(options: AutoOptions): Report {
     if (options.table) lines.push(...climbTable());
     return { ...report, text: `${report.text}\n${lines.join('\n')}` };
   } finally {
-    AUTO_QUALITY.probeWindows = read;
+    AUTO_QUALITY.learnBest = read;
   }
 }
 
@@ -533,18 +571,57 @@ function stepsAndTrials(options: AutoOptions): Report {
     setQuality('auto');
     const detail = heroDetail();
     try {
-      for (let i = 0; i < 720; i++) { noteGpuFrame(1); sampleHallQuality(1 / 144); }
+      for (let i = 0; i < 720; i++) {
+        noteGpuFrame(1);
+        sampleHallQuality(1 / 144);
+      }
       if (qualityLevel() !== 'high' || autoSettled() !== 'low' || heroDetail() !== detail)
         problems.push('fast hall failed to raise rendering independently of gameplay and the ready spare');
     } finally { endHallQuality(); }
-    if (qualityLevel() !== 'low') problems.push('hall preview leaked into the village');
+    if (qualityLevel() !== 'high' || !autoTrying() || autoSettled() !== 'low' || heroDetail() !== detail)
+      problems.push('the hall must keep High as a trial through the pick, with the Low spare intact');
+    // As in the desktop reports, a slow CPU can obscure the display rate long after the
+    // GPU is ready. Verify *every* frame after the pick, including the old forced read.
+    withPace({ learnBest: true }, () => {
+      noteRefresh(144);
+      try {
+        for (let i = 0; i < 16 * 48; i++) {
+          noteGpuFrame(2.5);
+          sampleQuality(1 / 48, i < 48);
+          if (qualityLevel() !== 'high') {
+            problems.push('High dipped after the pick at frame ' + i);
+            break;
+          }
+        }
+        if (autoTrying() || autoSettled() !== 'high' || heroDetail() === detail)
+          problems.push('the village failed to confirm the High trial and release the spare detail');
+        if (autoTarget() < 120) problems.push('CPU-bound play taught Auto a slow display');
+      } finally { noteRefresh(0); }
+    });
+    setQuality('auto');
+    try {
+      for (let i = 0; i < 100; i++) {
+        noteGpuFrame(1);
+        sampleHallQuality(1 / 144);
+      }
+    } finally { endHallQuality(); }
+    // Allow both High and the intermediate Medium trial their settle + quick window.
+    for (let i = 0; i < 7 * 24; i++) {
+      noteGpuFrame(38);
+      sampleQuality(1 / 24);
+    }
+    if (qualityLevel() !== 'low' || autoTrying() || autoSettled() !== 'low')
+      problems.push('an expensive village failed to reject the High hall trial');
     for (const test of ['no timer', 'busy GPU', 'manual'] as const) {
       setQuality(test === 'manual' ? 'low' : 'auto');
       try {
         for (let i = 0; i < 480; i++) {
           if (test !== 'no timer') noteGpuFrame(test === 'manual' ? 1 : 15);
           sampleHallQuality(1 / 60);
-          if (qualityLevel() !== 'low') { problems.push('hall changed quality with ' + test); break; }
+          if (qualityLevel() !== 'low') {
+            problems.push('hall changed quality with ' + test);
+            break;
+          }
         }
       } finally { endHallQuality(); }
     }
