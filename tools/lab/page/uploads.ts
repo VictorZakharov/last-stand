@@ -18,6 +18,7 @@ export interface UploadCount {
 const counted = new Map<string, UploadCount>();
 /** the running count of `writeBuffer`'s writes, by the buffer's label (Bulwark names its buffers) */
 const byBuffer = new Map<string, UploadCount>();
+const byTexture = new Map<string, UploadCount>();
 /** who's told of each write as it's made (`uploadsOver`), if anyone */
 let listener: ((bytes: number) => void) | null = null;
 
@@ -79,8 +80,13 @@ function wrapQueue(): void {
     add(byBuffer, bufferName(args[0] as GPUBuffer), bytes);
     return bytes;
   });
-  wrapCall(queue, 'writeTexture', (args) => textureBytes(args[2] as GPUTexelCopyBufferLayout,
-    args[3] as GPUExtent3D, args[1] as { byteLength: number }));
+  wrapCall(queue, 'writeTexture', (args) => {
+    const bytes = textureBytes(args[2] as GPUTexelCopyBufferLayout, args[3] as GPUExtent3D,
+      args[1] as { byteLength: number });
+    const { texture } = args[0] as GPUTexelCopyTextureInfo;
+    add(byTexture, texture.label || texture.format, bytes);
+    return bytes;
+  });
   wrapCall(queue, 'copyExternalImageToTexture', (args) => pictureBytes(args[2] as GPUExtent3D));
 }
 
@@ -107,6 +113,12 @@ export function uploadsSoFar(): Map<string, UploadCount> {
 export function bufferWritesSoFar(): Map<string, UploadCount> {
   wrapQueue();
   return new Map([...byBuffer].map(([name, now]) => [name, { ...now }]));
+}
+
+/** Texture writes by label, including internal engine textures absent from the scene's counts. */
+export function textureWritesSoFar(): Map<string, UploadCount> {
+  wrapQueue();
+  return new Map([...byTexture].map(([name, now]) => [name, { ...now }]));
 }
 
 /** Every write's bytes told to `told` while `run` runs. */

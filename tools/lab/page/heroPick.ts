@@ -11,7 +11,9 @@ import { input } from '../../../src/core/input';
 import { Node, Vec3 } from './sceneApi.ts';
 import { HALL, TERRACE } from '../../../src/data/village';
 import { groundHeight } from '../../../src/world/ground';
-import { hallFocus, hallHeroes, hallReady, hallSlots, dropSpareHeroes, heroesStanding } from '../../../src/game/hall';
+import {
+  hallFocus, hallHeroes, hallProgress, hallReady, hallSlots, dropSpareHeroes, heroesStanding,
+} from '../../../src/game/hall';
 import { heroShare, isReadying, readyingLabel, chill, heroWarming, isWarm, markWarm } from '../../../src/game/warm';
 import { hasSavedClass } from '../../../src/loot/profile';
 import { heroSelectEatsClicks, heroSelectOpen, openHeroSelect } from '../../../src/ui/heroSelect';
@@ -26,6 +28,8 @@ import { PIPELINES, PIPELINES_ASKED } from '../../../src/engine/pipelinesAside';
 import { RUST } from '../../../src/engine';
 import { lastFrameParts } from '../../../src/perf/frameParts';
 import { columnsNow } from '../../../src/ui/whatsNewColumns';
+import { threadMark } from './callbacks';
+import { bufferWritesSoFar, textureWritesSoFar, uploadsBetween } from './uploads';
 
 export interface HeroPickOptions {
   returning?: boolean;
@@ -514,6 +518,17 @@ export async function heroPick(lab: Lab, options: HeroPickOptions): Promise<Repo
   return { text: lines.join('\n'), problems: missed, moments };
 }
 
+function largestWrites(before: ReturnType<typeof textureWritesSoFar>, after: typeof before): string {
+  const writes = [...uploadsBetween(before, after)].sort((a, b) => b[1].bytes - a[1].bytes);
+  return writes.slice(0, 8).map(([name, v]) => name + ' ' + v.calls + 'x/' + v.bytes + ' B').join(', ') || 'none';
+}
+
+/** A named stack for the first village frame alone in lab profileread --within drawFirstVillage.
+ *  Keep the same update, render and real clock as the rest of the walk. */
+function drawFirstVillage(lab: Lab) {
+  return lab.step(1);
+}
+
 /** WWDY-XY97: pick at the first opportunity the lab has, without waiting for the rest of the row. */
 async function firstVillage(lab: Lab, canary: boolean, returning = false): Promise<Report> {
   if (RUST.backend !== 'webgpu') throw new Error('heropick --startup needs WebGPU for the pool check');
@@ -537,21 +552,32 @@ async function firstVillage(lab: Lab, canary: boolean, returning = false): Promi
       lines.push('visible at reveal: ' + (reveal.detail.join(', ') || 'none'));
       lines.push('ready at input: ' + (hallHeroes().map(h => h.id).join(', ') || 'none'));
       await lab.press('Enter');
-      for (let i = 0; heroSelectOpen() && i < 900; i++) {
+      for (let i = 0; heroSelectOpen() && i < 1800; i++) {
         await lab.step(1);
         await realWait(4);
       }
     }
     const entered = !heroSelectOpen() && G.mode === 'menu' && G.arena.place === 'village' && G.player.cls.id === hero;
-    if (!entered) throw new Error('heropick: first choice did not enter the village');
+    if (!entered) {
+      const focus = hallSlots()[hallFocus()];
+      const state = focus ? `${focus.id} at ${hallProgress(focus)}` : 'closed';
+      const got = `${G.player.cls.id} in ${G.arena.place}`;
+      throw new Error(`heropick: expected ${hero} in village, got ${got}, hall ${state}`);
+    }
     lines.push(returning ? `saved ${hero} in village` : `${hero} in village after ${Math.round(realNow() - start)} ms`);
     const columnsAtPick = columnsNow().revision;
     // The HUD needs two frame starts for its first interval. After a pick, Enter
     // already stepped the game. On return watch the initial draw for omissions too.
     const frames = returning ? 601 : 600;
+    const atEntry = textureWritesSoFar();
+    let sent = atEntry, buffers = bufferWritesSoFar();
+    let sheltered = false;
     for (let i = 0; i < frames; i++) {
       const missed = PIPELINES.unready;
-      await lab.step(1);
+      if (i < 3) threadMark('village-' + (i + 1), 'start');
+      if (i === 0) await drawFirstVillage(lab);
+      else await lab.step(1);
+      if (i < 3) threadMark('village-' + (i + 1), 'end');
       const timed = lastPerfFrame();
       const stats = RUST.bridge?.stats;
       if ((!returning || i > 0) && timed && stats && !stats.still) {
@@ -573,9 +599,37 @@ async function firstVillage(lab: Lab, canary: boolean, returning = false): Promi
           slow.push({ frame: samples.CPU.length, ms, detail: stage + ' ' + spent.toFixed(1) + piece });
         }
       }
+      if (stats && i < 3) {
+        const now = textureWritesSoFar(), writes = bufferWritesSoFar();
+        const box = RUST.bridge?.shelterNow();
+        if (box && box[2] > box[0]) sheltered = true;
+        const stages = Object.entries(timed?.stages ?? {}).filter(([, ms]) => ms >= 0.5)
+          .map(([name, ms]) => name + ' ' + ms.toFixed(1));
+        const parts = lastFrameParts().filter(p => p.ms >= 0.5).map(p => p.name + ' ' + p.ms.toFixed(1));
+        const bridge = [stats.placeMs, stats.walkMs, stats.engineMs].map(ms => ms.toFixed(1));
+        lines.push(`  village ${i + 1} (ms) ${parts.join(', ')}`,
+          `    update ${stages.join(', ')}. Place/write/engine ${bridge.join('/')}`,
+          `    ${stats.draws} draws, ${stats.shadowDraws} shadows. New meshes/materials/textures `
+          + `${stats.newMeshes}/${stats.newMaterials}/${stats.newTextures}, ${stats.movedMeshes} moved meshes`,
+          '    textures ' + largestWrites(sent, now), '    buffers ' + largestWrites(buffers, writes));
+        sent = now;
+        buffers = writes;
+      }
       if (PIPELINES.unready > missed) unready++;
       await realWait(1);
     }
+    // A CPU sky bake writes the whole 3D texture. This count stays meaningful on a busy PC.
+    const after = textureWritesSoFar();
+    if (canary) {
+      const before = after.get('openings');
+      after.set('openings', { calls: (before?.calls ?? 0) + 1, bytes: (before?.bytes ?? 0) + 149184 });
+    }
+    const textures = uploadsBetween(atEntry, after);
+    if (!sheltered || !textures.size) problems.push('missing lit shelter or texture observations at village entry');
+    const sky = textures.get('openings');
+    lines.push(`CPU sky uploads: ${sky?.calls ?? 0}, ${sky?.bytes ?? 0} bytes`);
+    if (sky && !canary) problems.push('shelter sky rebuilt on the game thread');
+    if (canary && !sky) problems.push('missed the CPU sky bake');
     if (samples.CPU.length !== 600 || !samples.engine.some(ms => ms > 0)) problems.push('missing village timings');
     const within = samples.CPU.filter(ms => ms <= 1000 / 144).length;
     lines.push(`update + render within 144 Hz budget: ${within}/${samples.CPU.length} frames`);

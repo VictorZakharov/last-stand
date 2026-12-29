@@ -44,13 +44,10 @@ Keep module notes alphabetical, one bullet per module with its name in backticks
 See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) and [Trials measurements](TRIALS.md) before editing lab checks for the Trials.
 
 <!-- sorted -->
-- `autoBack.ts`: `lab auto`'s way back up (#1351): each device of `autoJump.ts` settled on the level it holds, its
-  GPU three times as slow for 6 s twice, timed from each dip's end to that level in use, kept and nothing tried
-  (a step a window past the dip's end is still the dip's: its 4 s window held the dip's frames, and read as a fall
-  once back it failed every device); the second dip a minute and a half after the first, as a run's waves hold a
-  level between heavy moments (two dips 30 s apart in the village read the second try's 16 s wait). The smaller
-  window swaps the screen Auto reads (`autoScreen`, a harness's) with the device's times. Its canaries: main's way
-  back as a pace (`retry` and `retryMost` 30, `keepWindow` 4) and `screenDrop` 1.
+- `autoBack.ts` (#1351) triples GPU time twice for 6 s on each settled device. Time recovery until the original
+  level holds with no pending trial. Ignore a step during the next 4 s window, which still contains the dip.
+  Space dips 90 s apart as in waves (30 s caught a 16 s retry delay). Smaller windows swap `autoScreen` with
+  device times. Canaries use `retry` and `retryMost` 30, `keepWindow` 4 and `screenDrop` 1.
 - `autoJump.ts`: `lab auto`'s first visits, each device played by its GPU's time a frame at each level (the
   desktops' this GPU's own, the S25's its reports' at Very low and Low, the levels above by the phone's
   `levelcost --levels`, never by Auto's `LEVEL_COST` under test), held to the level it holds within 12 s and to
@@ -155,7 +152,9 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   village first (`toLobby`): the set-up's run kept him out of it. Every boot asks for the heroes as it ends, `--cold`
   too, so read as the boot left them it measured nothing.
 - `haze.ts`: the weapons are the named ones a blow is measured by and whatever else a hand holds (`isHeld`: the staff, the bow): by name alone the mage's and the ranger's runs said "no weapons in the frame" with the staff filling a third of it.
-- `heroPick.ts`: test plain pools by descriptor. Printed names include a prefix and constants.
+- `heroPick.ts` tests plain pools by descriptor. Printed names include a prefix and constants. For the first frame
+  after Enter use `heropick --startup --profile`, then `profileread --within drawFirstVillage`. Check texture
+  labels alongside Chrome thread time from `--threads`. The old sky bake wrote 149,184 bytes to `openings` with zero new scene textures.
 - `houses.ts`, `housesFaces.ts`: `lab houses` hung on main, unseen, its page held in one task: the faces round a door are read by some 80 thousand rays, sent at each of the room's meshes whole, and the rooms' still parts had become merged meshes of thousands of triangles (`mergeRoom`). They go at chunks now (`rayChunks.ts`), and only those that reach the front wall, where every ray starts (`reachesFront`): 6.5 s a room, the check 61 s. While it couldn't run three more of its readings went stale, found by its canary once it ran: the chandeliers against the beams read each one's meshes, of which a merge leaves none, so it passed with nothing read (it reads `mergedParts` now, the box of each mesh a merge took, kept by `mergeStill` in dev builds, and throws where a chandelier or a ceiling has no part); the programs compiled going in were three's, none under the engine (it counts the engine's pipelines made, `PIPELINES.made`, 0 in every visit; the plant that compiled one is gone); and it found a real fault, the shop's crates' posts in their lids' top face. A check that sends thousands of rays at a place sends them at chunks, and a command's work on its page has a limit now (`COMMAND_TIMEOUT_MS` in `node/side.mjs`, 20 minutes), so one held so fails saying it.
 - `kit.ts`: `lab kit` builds the kit's pieces in the lobby, each in a colour nothing else has (magenta), and reads
   them off the engine's frame: a wrapped text's lines by its height and none of its ink past its block, a scrolling
