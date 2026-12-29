@@ -49,7 +49,7 @@ export interface RustCommand {
   approach?: boolean;
   fight?: boolean;
   fixed?: boolean;
-  instances?: 'expanded' | 'resident' | 'direct';
+  instances?: 'expanded' | 'resident' | 'direct' | 'shared' | 'separate';
   /** foes stood before the hero (not in the village) */
   foes: number;
   village: boolean;
@@ -290,7 +290,8 @@ export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report
   try {
     if (command.motion) {
       bridge.handle.set_moving_reuse(!command.fixed);
-      bridge.handle.set_instance_mode(command.instances === 'expanded' ? 2 : command.instances === 'direct' ? 1 : 0);
+      bridge.handle.set_instance_mode(command.instances === 'shared' ? 3
+        : command.instances === 'expanded' ? 2 : command.instances === 'direct' ? 1 : 0);
     }
     // (what's first met here is handed over before the frames timed)
     await lab.step(hold ? CAST_LEAD : 10, hold);
@@ -410,8 +411,8 @@ export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report
   if (command.cast
     && skipped.length) problems.push(`${command.cast} cast: not drawn by the engine: ${skipped.join(', ')}`);
   for (const line of new Set(said)) problems.push(`said while drawing: ${line.slice(0, 1500)}`);
-  if (command.instances && command.instances !== 'expanded') {
-    const check = await instanceParity(lab, command.instances === 'direct');
+  if (command.instances && command.instances !== 'expanded' && command.instances !== 'shared') {
+    const check = await instanceParity(lab, command.instances === 'direct', command.instances === 'separate');
     lines.push(check.line);
     problems.push(...check.problems);
   }

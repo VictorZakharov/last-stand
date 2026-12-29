@@ -11,6 +11,7 @@ import type { Frame } from './lab';
 const phases = ['walk', 'turn', 'zoom'];
 const counts = () => ({
   frames: 0, solid: 0, reused: 0, lost: 0, objects: 0, bones: 0,
+  recovered: 0, inspections: 0, reclaimed: 0,
   rows: 0, visible: 0, indices: 0, args: 0, indirect: 0,
 });
 
@@ -83,7 +84,8 @@ export class MotionCounts {
 
   read(bridge: Bridge): void {
     if (this.command.fight && G.player.casting?.fired) this.fired = true;
-    const [solid, reused, lost, objects, bones, rows, visible, indices, args, indirect, support] =
+    const [solid, reused, lost, objects, bones, rows, visible, indices, args, indirect, support,
+      recovered, inspections, reclaimed] =
       bridge.handle.command_counts();
     this.support = !!support;
     const c = this.totals[this.phase];
@@ -98,6 +100,9 @@ export class MotionCounts {
     c.indices += indices;
     c.args += args;
     c.indirect += indirect;
+    c.recovered += recovered;
+    c.inspections += inspections;
+    c.reclaimed += reclaimed;
     const v = bridge.draws.visits;
     this.visits[0] += v.materials;
     this.visits[1] += v.geometries;
@@ -120,7 +125,9 @@ export class MotionCounts {
     }
     if (this.totals.some(c => !c.solid || c.reused > c.solid)) problems.push('no valid WebGPU solid draw counts');
     const { instances } = this.command;
-    if (instances && instances !== 'resident' && this.totals.some(c => c.indirect || c.args)) {
+    const passes = instances === 'shared' || instances === 'separate';
+    if (passes && this.totals.some(c => !Number.isFinite(c.reclaimed))) problems.push('pass counters unavailable');
+    if ((instances === 'direct' || instances === 'expanded') && this.totals.some(c => c.indirect || c.args)) {
       problems.push('indirect commands on a direct path');
     }
     if (instances && instances !== 'expanded' && this.command.village && !this.totals.some(c => c.visible)) {
@@ -152,6 +159,12 @@ export class MotionCounts {
         return `  ${phases[i]} per frame: ${mean(c.rows)} resident, ${mean(c.visible)} references, `
           + `${mean(c.indices)} index + ${mean(c.args)} argument bytes, ${mean(c.objects + c.indices + c.args)} total `
           + `excluding bones, ${(c.indirect / c.frames).toFixed(1)} indirect draws (supported ${this.support})`;
+      })),
+      ...(!passes ? [] : this.totals.map((c, i) => {
+        const mean = (n: number) => (n / c.frames).toFixed(1);
+        return `  ${phases[i]} work/frame: ${mean(c.solid)} solid draws, `
+          + `${mean(c.inspections)} full binding inspections, `
+          + `${mean(c.recovered)} parked rows restored, ${mean(c.reclaimed)} argument slots restored`;
       })),
       '  visited/active per frame (materials, geometries, instances) ' + reads.join(', '),
     ];
