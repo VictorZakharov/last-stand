@@ -829,6 +829,7 @@ export class Side {
   /** Opens a page on the game for `heroClass` (booted as `how` asks, as `boot` takes it) and waits out its loading
    *  screen. */
   async openPage(heroClass, how = LAB_BOOT) {
+    this.shownScreen = null;
     this.context ??= await this.newContext({ kept: this.isRepo });
     this.errors = [];
     // (what the last page asked after its command is that page's: the asks of this one start with its boot)
@@ -1149,6 +1150,7 @@ export class Side {
    * monitor is: no resize may come with it, and the game fits its canvas to it on its next frame.
    */
   async showOn(screen, resetTouch = false) {
+    this.shownScreen = screen;
     // A previous size's drag sets (hover: none). Start each repeat with the original mouse again.
     if (resetTouch && TOUCHING.has(this.page)) {
       const devtools = await devtoolsOf(this.page);
@@ -1212,7 +1214,7 @@ export class Side {
     const origin = new URL(this.url).origin;
     const maps = new Map();
     for (const url of urls) {
-      if (!url.startsWith(`${origin}/`)) continue;
+      if (!url.startsWith(`${origin}/`) || new URL(url).pathname.endsWith('.wasm')) continue;
       // (Vite keeps what it compiled, so this compiles nothing again)
       const compiled = await this.server.transformRequest(url.slice(origin.length)).catch(() => null);
       const map = compiled?.map;

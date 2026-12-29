@@ -125,6 +125,9 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   (`fightservice`, `hostleaves`): a game's page called by its module's functions (`Game`), the findings with a
   canary's faults (`Findings`), and the games stepped together until a state comes (`until`, `settle`). Each game
   is read in its own browser context, so a state is the game's own, never another's copy of a module.
+- `rustRoutes.mjs` boots each live path afresh, in the same scene order. Preserve diagnostics before
+  a fresh boot and reapply the requested screen. Compare the intervening combat frames too. A different
+  hit can leave the same final picture when the harness restores the hero's life.
 - `seatsRuns.mjs`: `seats` plays a full room of scripted players (`seatPlay.mjs` says what a page sends, so a change to
   the game's channels or their rates is made there too). The players sit eight to a process, the host alone in his, the
   relay and the fight service in one each: in one process, the harness's own work read as the relay's delay. Each

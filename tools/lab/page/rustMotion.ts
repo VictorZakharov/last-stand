@@ -4,6 +4,7 @@ import { cameraTargetZoom, cameraYaw, cameraZoom, faceCamera, setZoom } from '..
 import { portalPlace } from '../../../src/data/village';
 import type { RustCommand } from './rustEngine';
 import { on } from '../../../src/events';
+import { lastPerfFrame } from '../../../src/ui/perfHud';
 import { G } from '../../../src/state';
 import type { Bridge } from '../../../src/engine/bridge';
 import type { Frame } from './lab';
@@ -11,6 +12,7 @@ import type { Frame } from './lab';
 const phases = ['walk', 'turn', 'zoom'];
 const counts = () => ({
   frames: 0, solid: 0, reused: 0, lost: 0, objects: 0, bones: 0,
+  whole: 0, writes: 0, measured: 0,
   recovered: 0, inspections: 0, reclaimed: 0,
   rows: 0, visible: 0, indices: 0, args: 0, indirect: 0,
 });
@@ -32,6 +34,9 @@ export class MotionCounts {
 
   private readonly ahead = this.start.clone();
   private readonly aim = this.start.clone();
+  // Recorded after the clock stops. Compare the whole trajectory, including frames without hits.
+  readonly replay: number[][] = [];
+  readonly details: string[] = [];
   private incoming = 0;
   private fired = false;
   private unlisten?: () => void;
@@ -83,12 +88,44 @@ export class MotionCounts {
   }
 
   read(bridge: Bridge): void {
+    if (this.command.work) {
+      const timing = lastPerfFrame();
+      if (!timing) throw new Error('missing timing for the gameplay step');
+      const { player = 0, enemies = 0, hud = 0 } = timing.stages;
+      const { placeMs, walkMs, engineMs, newMeshes } = bridge.stats;
+      const parts = [timing.upd, player, enemies, hud, timing.rnd, placeMs, walkMs, engineMs];
+      this.details.push(parts.map(v => v.toFixed(1)).join(' ') + ' ' + newMeshes);
+    }
     if (this.command.fight && G.player.casting?.fired) this.fired = true;
+    if (this.command.replay && this.command.fight) {
+      const hero = G.player;
+      const fired = Boolean(hero.casting?.fired);
+      const row = [hero.pos.x, hero.pos.y, hero.pos.z, hero.facing, hero.life, Number(fired),
+        this.incoming, cameraYaw(), cameraZoom()];
+      for (const { foe } of this.foes) {
+        row.push(foe.pos.x, foe.pos.y, foe.pos.z, foe.facing, foe.life, Number(foe.alive));
+      }
+      this.replay.push(row);
+    }
     const [solid, reused, lost, objects, bones, rows, visible, indices, args, indirect, support,
-      recovered, inspections, reclaimed] =
-      bridge.handle.command_counts();
+      recovered, inspections, reclaimed, wholeObjects, wholeIndices, wholeBones,
+      objectWrites, indexWrites, boneWrites] = bridge.handle.command_counts();
     this.support = !!support;
     const c = this.totals[this.phase];
+    // Older A/B packages stop after the pass counters. Never infer savings on those.
+    if (wholeObjects !== undefined) {
+      const range = (actual: number, whole: number, writes: number): void => {
+        if (!(actual <= whole && writes <= 8 && Boolean(actual) === Boolean(writes))) {
+          throw new Error(`invalid upload: ${actual}/${whole} bytes, ${writes} writes`);
+        }
+        c.whole += whole;
+        c.writes += writes;
+      };
+      range(objects, wholeObjects, objectWrites);
+      range(indices, wholeIndices, indexWrites);
+      range(bones, wholeBones, boneWrites);
+      c.measured++;
+    }
     c.frames++;
     c.solid += solid;
     c.reused += reused;
@@ -146,12 +183,19 @@ export class MotionCounts {
         problems.push('the fight did not happen as set up');
       }
     }
+    const sum = (get: (c: ReturnType<typeof counts>) => number) =>
+      this.totals.reduce((n, c) => n + get(c), 0);
+    const uploads = sum(c => c.measured) === this.command.frames
+      ? `whole-page -> submitted: ${sum(c => c.whole)} -> ${sum(c => c.objects + c.indices + c.bones)} bytes, `
+        + `${sum(c => c.writes)} writes (objects, indices and bones)`
+      : 'whole-page comparison unavailable on this engine';
     const reads = this.visits.map((v, i) =>
       (v / this.command.frames).toFixed(1) + '/' + Math.round(this.active[i] / this.command.frames));
     return [
       `  ${instances ?? (this.command.fixed ? 'fixed' : 'persistent')} ranges, ${this.walked.toFixed(2)} m, `
         + `${this.turned.toFixed(2)} rad, zoom change ${this.zoomed.toFixed(2)}`,
       ...action,
+      `  ${uploads}`,
       ...this.totals.map((c, i) => `  ${phases[i]}: ${c.reused}/${c.solid} reused, ${c.lost} invalidated, `
         + `${Math.round(c.objects / c.frames)} object and ${Math.round(c.bones / c.frames)} bone bytes/frame`),
       ...(!instances ? [] : this.totals.map((c, i) => {

@@ -74,6 +74,15 @@ function reportWork(report, marks, worker) {
   const lines = rows.slice(0, 10).map(r => r.label + ' ' + ms(r.cpu) + '='
     + [r.step, r.draw, r.accept].map(ms).join('+'));
   report.text += '\n' + summary + '\n  CPU ms = page + render worker + bitmap acceptance: ' + lines.join(', ');
+  if (report.frameDetails?.length) {
+    const detail = rows.slice(0, 5).map(r => {
+      const line = report.frameDetails[Number(r.label)];
+      if (!line) throw new Error('missing breakdown for ' + r.label);
+      return '#' + r.label + ' ' + ms(r.cpu) + ' / ' + line;
+    });
+    report.text += '\n  CPU thread ms / elapsed ms for update (player enemies HUD), '
+      + 'render (place walk engine), new mesh count\n  ' + detail.join('\n  ');
+  }
   if (missed.length) (report.problems ??= []).push(summary);
 }
 
