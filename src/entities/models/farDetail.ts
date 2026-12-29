@@ -59,6 +59,14 @@ function frameBudget(): number {
 /** whether heroes go coarse at all (`?farDetail=0`: never; a harness's hold) */
 export const farDetailOn = { on: typeof location === 'undefined' || !/[?&]farDetail=0/.test(location.search) };
 
+/** Capture the projection too. The hall camera can have a different zoom from the village. */
+export function detailAt(distance: number) {
+  return {
+    own: farDetailOn.on ? rungAt(0, distance, 'own') : 0,
+    hands: farDetailOn.on ? rungAt(0, distance, 'hand') : 0,
+  };
+}
+
 /** One hero's far detail: told how far the camera is each frame. */
 export interface FarDetail {
   /** whether he's drawn coarse now */
@@ -66,7 +74,7 @@ export interface FarDetail {
   /** the meshes that have a coarse geometry */
   readonly meshes: number;
   /** A spare's first close view. While focused, keep taking late worker results until interrupted. */
-  prepareClose(focused?: boolean, distance?: number): Generator<void, void, undefined>;
+  prepareClose(view?: ReturnType<typeof detailAt>, focused?: boolean): Generator<void, void, undefined>;
   /** Settle the offstage body at its actual distance without consuming the live scene's upload queue. */
   poseOffstage(poses: Generator<void, void, undefined>): Generator<void, void, undefined>;
   update(distance: number): void;
@@ -507,35 +515,36 @@ export function farDetail(root: Node | readonly Mesh[], foe = false, whole = fal
   return {
     get far() { return far; },
     get meshes() { return pairs.length; },
-    *prepareClose(focused = false, distance) {
+    *prepareClose(view, focused = false) {
       if (detailPending()) tickDetail();
       if (!focused && found < 0) yield* findBehind();
       else find();
       yield;
-      // At a known viewing distance, prepare just the best available level for each piece.
-      // A focused spare has time for the other levels too. Each yield is safe to interrupt.
-      const want = distance === undefined || !farDetailOn.on ? 0 : rungAt(0, distance, 'own');
-      const hands = distance === undefined || !farDetailOn.on ? 0 : rungAt(0, distance, 'hand');
+      // A display and a focused spare know their first view. Prime just its best available
+      // level. An unfocused spare can use one allowance on nearby levels.
       let left = frameBudget();
       for (;;) {
         for (const pair of pairs) {
           if (!apartNow(pair)) continue;
-          const limit = distance === undefined ? TOP_RUNG : pair.hand ? hands : want;
+          const limit = view ? (pair.hand ? view.hands : view.own) : TOP_RUNG;
           for (let i = 1; i <= limit; i++) {
-            const level = pair.rungs[distance === undefined ? i : limit + 1 - i];
+            const level = pair.rungs[view ? limit + 1 - i : i];
             if (!level) continue;
             if (!levels.resident(level)) {
               const available = frameBudget();
-              if (!focused && (available <= 0 || (distance === undefined && left <= 0))) break;
+              if (!focused && (available <= 0 || (!view && left <= 0))) break;
               if (focused && available <= 0) do { yield; } while (frameBudget() <= 0);
               levels.prepare(pair.mesh, level);
               left -= level.attributes.position.count;
               yield;
             }
-            if (distance !== undefined) break;
+            if (view) break;
           }
         }
-        show(0);
+        // The spare is already registered and hidden. Apply loose meshes here too so
+        // their draw records can settle before Enter. update() checks the live view.
+        if (focused && view) show(view.own, view.hands);
+        else show(0);
         if (!focused || (settled && wasWhole === shadowsWhole())) return;
         while (found === shadowDetailVersion()) yield;
         find();

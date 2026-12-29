@@ -7,6 +7,7 @@ import { Color, Frustum, LitMaterial, Mat4, Material, Mesh, Node, Sphere, Vec3, 
 import { G } from '../state';
 import { CLASSES, CLASS_IDS } from '../data/classes/index';
 import { crowdFar } from '../entities/models/crowd';
+import { detailAt } from '../entities/models/farDetail';
 import { Player } from '../entities/player';
 import { buildOffstage, standOffstage } from '../entities/heroBuild';
 import { loadProfile, peekProfile } from '../loot/profile';
@@ -342,6 +343,7 @@ export function openHall(focusId: string, step?: () => Promise<void>, eager = fa
   G.player.heroAsOne.park();
   hidePartners();
   villageEye.copy(G.camera.position);
+  villageDetail = detailAt(villageEye.distanceTo(G.player.obj.position));
   G.arena.showHall(true);
   slots = CLASS_IDS.map(id => ({ id, profile: profileOf(id), progress: 0, playable: !step }));
   reclaimRow();
@@ -815,7 +817,7 @@ export function* spareSteps(id: string, profile = profileOf(id), look = buildabl
 /** Prepare whole meshes first so the detail levels can reuse their resident vertex buffers. */
 function* prepareGeometry(player: Player, at?: Vec3): Generator<BuildStep, void, undefined> {
   if (AHEAD.loadMeshes) yield* AHEAD.loadMeshes(player.obj, RIBBON_STEPS);
-  yield* player.farDetail.prepareClose(false, at && G.camera.position.distanceTo(at));
+  yield* player.farDetail.prepareClose(at && detailAt(G.camera.position.distanceTo(at)));
 }
 
 /** Merged geometry is distinct from the pieces used for still poses. Each slot is checked again at the live draw. */
@@ -1029,6 +1031,7 @@ let busyDraws = 0;
 // Hidden, outside G.enemies, they can neither be targeted nor tick before the village returns.
 const yard: Enemy[] = [];
 const villageEye = new Vec3();
+let villageDetail: ReturnType<typeof detailAt>;
 function makeDummy(i: number): Enemy {
   const [x, z] = YARD_DUMMIES[i];
   return new Enemy('dummy', { pos: new Vec3(x, 0, z), facing: YARD_DUMMY_FACING });
@@ -1300,7 +1303,7 @@ export function updateHall(dt: number): void {
   const spare = focused && slots[focus].playable ? spares.get(focused.id)?.player : undefined;
   if (spare !== previewSpare) {
     previewSpare = spare;
-    previewSteps = spare?.farDetail.prepareClose(true);
+    previewSteps = spare?.farDetail.prepareClose(villageDetail, true);
     spare?.readySits();
   } else if (registered !== spare) {
     registerSpare(spare);
