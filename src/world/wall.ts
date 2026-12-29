@@ -417,6 +417,12 @@ export class Wall {
     return this.reach[(i + BINS) % BINS] * (1 - f) + this.reach[(i + 1) % BINS] * f;
   }
 
+  /** How far out what a body mustn't push on into is towards (x, z) (m): an arena's rim. Where the layout is free, only
+   *  the line that bounds it: read out from the middle, what's built in it passes for a rim to whoever is short of it. */
+  rimAt(x: number, z: number): number {
+    return this.isFree ? this.limitAt(x, z) : this.reachAt(x, z);
+  }
+
   /** The parts named `name`, to have their use changed for a while (tools/lab: a canary's fault). */
   named(name: string): { use: WallUse }[] {
     return this.parts.filter((part) => part.name === name);

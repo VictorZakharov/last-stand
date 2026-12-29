@@ -25,8 +25,8 @@ export interface Found { lines: string[]; problems: string[]; moments: Pictured[
 const { top } = TAVERN_LOFT;
 /** how far off a seat he's stood to begin (m, the nearest that's clear), and the frames he's given to sit */
 const OFF = [0.95, 1.15, 1.4, 1.7];
-// Give him time to turn and put away his gear before he sits, as in coopLodgers.
-const SAT_BY = 700;
+// Give him time to turn and put away his gear before he sits, as in coopLodgers (the Warrior's 699 at the most).
+const SAT_BY = 900;
 /** how long he stands idle before he sits by himself here (s; the game's own 6 s are most of `SAT_BY`) */
 const IDLE = 0.2;
 /** the frames he's given to lie back on a bed once he sits on it */
@@ -46,7 +46,7 @@ export function nameOf(seat: Seat): string {
 }
 
 /** Whether a hero stands at (x, z) of the upper floor clear of its walls and props. */
-function clearAloft(x: number, z: number): boolean {
+export function clearAloft(x: number, z: number): boolean {
   const { radius } = G.player;
   if (G.arena.wall.roomOut(x, z, radius) < 0.01) return false;
   return G.arena.obstacles.every((o) => o.aloft === false || Math.hypot(x - o.x, z - o.z) > o.r + radius);

@@ -29,6 +29,7 @@ export const FAR_WALL = {
   near: FAR,
   most: FAR,
   reachAt: () => FAR,
+  rimAt: () => FAR,
   roomOut: () => FAR,
   keepIn: () => undefined,
   standsIn: () => true,

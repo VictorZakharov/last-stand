@@ -24,7 +24,7 @@ const RING = { inner: 0.24, outer: 0.32, high: 0.03 };
 const BESIDE = { high: 0.95, off: 6.4 };
 
 /** A ring lying on the ground at `spot`. */
-function ringAt(spot: Vec3): Mesh {
+export function ringAt(spot: Vec3): Mesh {
   const shape = shapes.ring(RING.inner, RING.outer, 40).rotateX(-Math.PI / 2);
   const ring = new Mesh(shape, new UnlitMaterial({ color: 0xffd040, side: DoubleSide }));
   ring.name = 'lab: the clicked spot';
