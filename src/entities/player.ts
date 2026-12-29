@@ -2579,8 +2579,22 @@ export class Player {
     return this.apart;
   }
 
+  private capturingRest?: ApartState[];
+
+  /** Only for a new, detached display. Keep Player's ordinary state changes and collect the exact
+   * model inputs for Bulwark, restoring normal posing before any other code can run. */
+  captureRest(frames: ApartState[], update: () => void): void {
+    this.capturingRest = frames;
+    try { update(); } finally { this.capturingRest = undefined; }
+  }
+
   /** His pose this frame: by the worker (a plain one, a partner's), else by the page, the check's twin beside it. */
   private animateModel(anim: AnimState, dead: number, idle: boolean, owed: number): void {
+    if (this.capturingRest) {
+      this.capturingRest.push(this.apartState(anim, dead, idle, owed));
+      this.model.glows?.(anim);
+      return;
+    }
     const apart = this.apartNow();
     // (a Cleave follows the foe's own joints and a drawn Sword its belt, which a worker hasn't got)
     const plain = (!anim.over || !!anim.over.chair) && (!anim.puts || (this.easesApart && anim.puts.eases !== undefined))

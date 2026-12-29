@@ -2,6 +2,7 @@
 // profiles, organic noise displacement, ragged cloth, and `Sculpt`, which merges the static pieces
 // of each joint per material into one mesh, so a detailed creature stays a few draw calls. A creature
 // is built once per kind: later ones replay the merged geometry (see Sculpt), so spawning stays cheap.
+import { heroCuts } from './heroCuts';
 import {
   Attribute, BackSide, Bone, CatmullRom3, Euler, floats, FrontSide, Geometry, LitMaterial, Mat4, Material, Maths,
   mergeGeometries, mergeVertices, Mesh, Node, Quat, Raycaster, Skeleton, SkinnedMesh, Vec2, Vec3,
@@ -257,6 +258,14 @@ type SkinShown = readonly Node[] | (() => readonly Node[]);
 const WRAP_TURN = { from: 0.010, bend: 0.065, roll: 0.13, bones: 8 };
 /** each wrap's rows laid on its hand's skin (`skinShare`), kept by the hand's size and side: made once a hand */
 const wrapShares = new Map<string, number[][]>();
+
+/** The wrist rays fitted to each hand shape in this worker. */
+export const fittedWraps = (): ReadonlyMap<string, number[][]> => wrapShares;
+
+/** Keep the same per-sculpt keys as a local fit. */
+export function keepWraps(fitted: ReadonlyMap<string, number[][]>): void {
+  for (const [key, shares] of fitted) if (!wrapShares.has(key)) wrapShares.set(key, shares);
+}
 
 /**
  * One strip from the hand's back through the thumb web, then around the forearm and under the sleeve. Where the hand
@@ -803,10 +812,29 @@ export class Sculpt {
   private noShadow = new Set<Material>();
   private shared = false;
   private cached: Geometry[] | undefined;
+  private mounts?: Map<Node, { name: string; slots: Material[]; next: number }>;
 
   constructor(private kind?: string) {
     this.cached = kind ? CACHE.get(kind) : undefined;
+    if (kind && !this.cached) {
+      const ready: Geometry[] = [];
+      for (let i = 0; ; i++) {
+        const g = heroCuts.read(kind + '/' + i);
+        if (!g) break;
+        g.computeBoundingSphere();
+        g.userData.shared = true;
+        ready.push(g);
+      }
+      if (ready.length) CACHE.set(kind, this.cached = ready);
+    }
     replaying = !!this.cached;
+  }
+
+  /** A whole rigid fitting on its own joint. On the worker record its final merged
+   * surfaces in material order. On the page attach them to the live materials. */
+  fitted(name: string, parent: Node, slots: Material[]): boolean {
+    if (heroCuts.recording) (this.mounts ??= new Map()).set(parent, { name, slots, next: 0 });
+    return heroCuts.mount(name, slots, (g, material) => this.push(parent, material, g));
   }
 
   /** The pieces laid from here on keep the corners their triangles share (each piece's index, or one made for it): a
@@ -984,6 +1012,12 @@ export class Sculpt {
         g.computeBoundingSphere();
         if (this.kind) g.userData.shared = true;
       }
+      const mount = this.mounts?.get(parent);
+      if (mount) {
+        const slot = mount.slots.indexOf(mat);
+        if (slot < 0) throw Error('unbound fitting: ' + mount.name);
+        heroCuts.keep(mount.name + '/' + mount.next++, g, slot);
+      }
       made.push(g);
       const mesh = new Mesh(g, mat);
       mesh.userData.sculpted = true;
@@ -1020,7 +1054,10 @@ export class Sculpt {
         if (!again) yield;
       }
     }
-    if (this.kind && !this.cached) CACHE.set(this.kind, made);
+    if (this.kind && !this.cached) {
+      CACHE.set(this.kind, made);
+      for (let i = 0; i < made.length; i++) heroCuts.keep(this.kind + '/' + i, made[i]);
+    }
     // (its kind, on the model's root: every body of the kind is drawn as one crowd, models/crowd.ts)
     if (this.kind && out.length) {
       let top: Node = out[0];

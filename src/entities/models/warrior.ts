@@ -1326,8 +1326,9 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
   yield;
   // (worn only with a head item equipped: bareheaded, the hair shows; setGear)
   const helm = new Node(); helm.name = 'helm'; head.group.add(helm); helm.visible = false;
-  {
-    const h = new Sculpt(), C = toGroup(0, 128, -12), M = HEAD_MM;
+  const h = new Sculpt();
+  if (!h.fitted('helmet', helm, [plateM, brass, darkSteel, mail])) {
+    const C = toGroup(0, 128, -12), M = HEAD_MM;
     /** the shell towards `a` round the head (0 the face) and `el` up it, padded over the scalp, with a
      *  low crest along the middle; `lift` mm further out */
     const shell = (a: number, el: number, lift = 0, out = new Vec3()) => {
@@ -1392,8 +1393,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     yield;
     h.add(scaleUV(plate(aventail, lod(28, 12), 4, 0.003, undefined, C), 3, 3), mail, helm);
     h.add(merge(studs.splice(0)), plateM, helm);
-    h.build();
   }
+  h.build();
 
   yield;
   // --- weapons in the right hand, built along the grip's +Y (blade up); setGear shows the equipped one.

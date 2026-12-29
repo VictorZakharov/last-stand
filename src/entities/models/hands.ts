@@ -15,7 +15,7 @@ import { wholeGeometryOf } from './wholeGeometry';
 import { dualQuaternionSkinned } from './dualQuaternion';
 import { triplanar } from './triplanar';
 import { sameLooks, type KitLooks } from '../../core/materials';
-import { setHandsCoarse, slimOf, sculptHand, unpackHand, type HandGeometries, type PackedHand } from './handShape';
+import { packHand, setHandsCoarse, slimOf, sculptHand, unpackHand, type HandGeometries, type PackedHand } from './handShape';
 import { clamp } from '../../util';
 import { HAND_BUILDS, PLAIN, type HandBuild } from './build';
 import { tunable } from '../../core/tuning';
@@ -289,6 +289,20 @@ function keep(key: string, made: HandGeometries, by: 'worker' | 'page'): HandGeo
 function sculpted(h: Hand, closed = false): HandGeometries {
   const key = handKey(h.s, h.build, closed);
   return SCULPTED.get(key) ?? keep(key, sculptAfresh(h, closed), 'page');
+}
+
+/** The already sculpted hands, cloned for a worker that needs the same detail. */
+export function handInputs(fighter: boolean): Map<string, PackedHand> {
+  const result = new Map<string, PackedHand>();
+  for (const [key, made] of SCULPTED) {
+    if (sideNamed(key).build.fist === fighter) result.set(key, packHand(made).packed);
+  }
+  return result;
+}
+
+/** Installed only on a fresh construction worker. */
+export function useHandInputs(inputs: Map<string, PackedHand>): void {
+  for (const [key, hand] of inputs) keep(key, unpackHand(hand), 'worker');
 }
 
 /** what a worker's name ends in where its hand is sculpted coarse (`hands.worker.ts` reads it) */
@@ -933,6 +947,23 @@ export function wrapPoses(h: Hand): (() => void)[] {
  *  where it closes in wholly, and its colour there, warmer as a fold's is */
 const SHUT_SHADE = { steps: [0.003, 0.006, 0.01], near: 0.62, dark: 0.55, warm: [1, 0.86, 0.82] };
 const SHUT_COLOURS = new Map<string, ShutSkin>();
+
+/** The worker has already fitted the fist to its bones and shaded its folds. */
+export function fittedFists() {
+  return [...SHUT_COLOURS].map(([key, { colour, shape }]) => ({
+    key, colour: colour.array, position: shape?.position.array, normal: shape?.normal.array,
+  }));
+}
+
+/** The warm and cold builds still attach the same core joints in readyShutSkinSteps. */
+export function keepFists(fists: ReturnType<typeof fittedFists>): void {
+  for (const { key, colour, position, normal } of fists) {
+    if (!SHUT_COLOURS.has(key)) SHUT_COLOURS.set(key, {
+      colour: new Attribute(colour, 3),
+      shape: position && normal ? { position: new Attribute(position, 3), normal: new Attribute(normal, 3) } : undefined,
+    });
+  }
+}
 
 /**
  * A fighter's skin shaded for the pose it's in: its sculpt's own colours open (`handShape.ts` `shadeSkin`: where

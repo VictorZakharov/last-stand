@@ -435,7 +435,7 @@ export function headShapes(who: FaceId, o: HeadStyle = {}): HeadShapes {
 
 /** The heads' geometry made so far and the grids they're made on, packed to be sent from a worker: each geometry's
  *  arrays to transfer. */
-export function packHeadShapes(): { packed: PackedHeads; buffers: ArrayBuffer[] } {
+export function packHeadShapes(only?: HeadSpec): { packed: PackedHeads; buffers: ArrayBuffer[] } {
   const buffers: ArrayBuffer[] = [];
   const packGeometry = (geo: Geometry): PackedGeometry => {
     const attributes: PackedGeometry['attributes'] = {};
@@ -448,7 +448,9 @@ export function packHeadShapes(): { packed: PackedHeads; buffers: ArrayBuffer[] 
     return { attributes, index, groups: geo.groups.map((group) => ({ ...group })) };
   };
   const made: PackedHeads['made'] = [];
+  const prefix = only && `${only.who}:${only.hair ?? 'bare'}${only.crop ? '+crop' : ''}:${heroDetail()}:`;
   for (const [key, value] of madeOnce) {
+    if (prefix && !key.startsWith(prefix)) continue;
     if (value instanceof Geometry) {
       made.push({ key, geometry: packGeometry(value) });
       continue;
@@ -465,7 +467,7 @@ export function packHeadShapes(): { packed: PackedHeads; buffers: ArrayBuffer[] 
     }
     made.push({ key, fields, geometries });
   }
-  return { packed: { made, grids: [...grids] }, buffers };
+  return { packed: { made, grids: [...grids].filter(([key]) => !only || key.startsWith(only.who + ':')) }, buffers };
 }
 
 /** A geometry's arrays, as a worker sends them. */

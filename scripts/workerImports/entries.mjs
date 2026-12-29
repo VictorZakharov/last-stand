@@ -14,6 +14,7 @@
  *  for it only where there is some, and do without it elsewhere. Never one that needs the page to work. */
 export const WITHOUT_A_PAGE = Object.freeze({
   'core/betaFeatures.ts': 'the player\'s choices, none where there\'s no storage: in a worker every one is off',
+  'engine/pkg/runtime/rigParts.ts': 'typed arrays for procedural geometry, no scene or device',
 });
 
 /** Each entry's policy, by its path from the repository's root. */
@@ -95,6 +96,8 @@ export const ENTRIES = {
     allowed: {
       // (its glue names window only to ask whether there is one)
       'engine/pkg/bulwark.js': 'the engine\'s module, its own copy loaded for its free functions',
+      'engine/pkg/runtime/rigBuild.ts': 'the ordered build and settle loop runs on the worker',
+      'engine/pkg/runtime/rigPose.ts': 'packs joint transforms and dynamic streams without a device',
       'engine/rustCalls.ts': 'the engine\'s free functions, from the copy it loads',
     },
   },

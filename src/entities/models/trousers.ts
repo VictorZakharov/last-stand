@@ -3,6 +3,7 @@
 // roll where it's tucked into the boot, a welted seam down the outside). Skinned down the leg's chain, hips to ankle,
 // so nothing opens at a joint. (Two round-topped tubes hung from the hip joints, with no pelvis between them, were
 // "logs", and the world showed between their tops under the belt: #520, #346.)
+import { heroCuts } from './heroCuts';
 import { Attribute, Geometry, Material, Vec3 } from '../../engine/api/index.ts';
 import { strap, lod, heroDetail, TILE } from './armor';
 import { curve, type Keys } from './motion';
@@ -180,8 +181,10 @@ class Leg {
  */
 export function buildTrousers(S: Sculpt, j: Joints, cut: TrouserCut, cloth: Material, welt: Material = cloth): void {
   for (const [side, th, kn, an] of [[1, j.thighL, j.kneeL, j.ankleL], [-1, j.thighR, j.kneeR, j.ankleR]] as const) {
-    const leg = new Leg(j, cut, side), chain = [j.hips, th, kn, an];
-    S.skinChain(leg.surface(), cloth, j.hips, chain);
-    if (heroDetail() >= 0.5) S.skinChain(leg.seam(), welt, j.hips, chain);
+    let made: Leg | undefined;
+    const leg = () => made ??= new Leg(j, cut, side);
+    const chain = [j.hips, th, kn, an];
+    S.skinChain(heroCuts.cut('leg' + side, () => leg().surface()), cloth, j.hips, chain);
+    if (heroDetail() >= 0.5) S.skinChain(heroCuts.cut('seam' + side, () => leg().seam()), welt, j.hips, chain);
   }
 }

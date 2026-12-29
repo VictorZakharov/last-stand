@@ -2,6 +2,13 @@
 // built (his class, head and gear), posed from plain numbers (`ApartState`, `poseFromState.ts`) and sent back as his
 // pose (`poseMirror.ts`), laid onto the page's model a frame later. It loads its own copy of the engine's module for
 // the cloth's drape and the legs (`rustCalls`). Its tunables are its own (`core/tuning.ts`).
+import { cutBuffers } from '../../engine/pkg/runtime/rigParts.ts';
+import { rigBuilder } from '../../engine/pkg/runtime/rigBuild.ts';
+import { heroCuts } from './heroCuts';
+import { fittedFists, useHandInputs } from './hands';
+import { fittedWraps } from './shapes';
+import type { HeroRecipe, HeroPieces, HeroSetup, RestFrame } from './heroBuildKit';
+import type { LegIK } from './ik';
 import init, * as bulwark from '../../engine/pkg/bulwark.js';
 import { rustCallsReady, type RustCalls } from '../../engine/rustCalls';
 import { setRelief, type Relief } from '../../world/ground';
@@ -9,7 +16,7 @@ import { setDrapeRounds } from './armor';
 import { setHeroDetail } from './detail';
 import { holdReducedMotion } from '../../core/reducedMotion';
 import { mapsAsRecipes } from '../../core/textures';
-import { chooseHead, specOfKey } from './head';
+import { keepHeadShapes, chooseHead, specOfKey } from './head';
 import { buildMage } from './mage';
 import { buildRanger } from './ranger';
 import { buildWarrior } from './warrior';
@@ -40,7 +47,8 @@ function warmDrawing(): void {
   context.lineTo(4, 4);
   context.stroke();
 }
-warmDrawing();
+const offstage = self.name === 'offstage';
+if (!offstage) warmDrawing();
 
 const mirrors = new Map<number, PosedCopy>();
 /** the mirrors whose names go with their next pose */
@@ -117,7 +125,45 @@ async function take(ask: ApartAsk): Promise<void> {
 
 /** the messages taken in turn: a build's engine load awaited before the poses after it */
 let queue = Promise.resolve();
-self.onmessage = (event: MessageEvent<ApartAsk>) => {
+if (offstage) {
+  // The display must run the entire sequence. Keep these jobs off the real-time partner queue.
+  const run = rigBuilder<HeroRecipe, HeroPieces, HeroSetup, RestFrame>({
+    async build(recipe) {
+      await engineReady();
+      setHeroDetail(recipe.detail);
+      chooseHead(recipe.model, specOfKey(recipe.head));
+      keepHeadShapes(recipe.shapes);
+      useHandInputs(recipe.hands);
+      let copy!: PosedCopy;
+      const parts = heroCuts.record(() => { copy = new PosedCopy(BUILDERS[recipe.model](), recipe.classId); });
+      return {
+        transfer: cutBuffers(parts),
+        built: {
+          parts, fists: fittedFists(), wraps: fittedWraps(),
+        },
+        bind(setup) {
+          setRelief(setup.relief as Relief | null);
+          setDrapeRounds(setup.drapeRounds);
+          holdReducedMotion(setup.reducedMotion);
+          copy.setGear(setup.gear);
+          const names = nodeNames(copy.parts, copy.model.joints);
+          if (names.length !== setup.names.length || names.some((name, i) => name !== setup.names[i])) {
+            const i = names.findIndex((name, j) => name !== setup.names[j]);
+            throw Error(`joint ${i}/${names.length}: ${names[i]} vs ${setup.names[i]}`);
+          }
+          const legs = copy.model.joints?.root.userData.legs as LegIK | undefined;
+          legs?.measureFeet();
+          return copy.parts;
+        },
+        advance({ reset, state }) {
+          if (reset) copy.model.reset?.();
+          copy.pose(state);
+        },
+      };
+    },
+  }, (reply, transfer) => self.postMessage(reply, { transfer }));
+  self.onmessage = event => { void run(event.data); };
+} else self.onmessage = (event: MessageEvent<ApartAsk>) => {
   queue = queue.then(() => take(event.data)).catch((error: unknown) => {
     self.postMessage({ id: event.data.id, frame: event.data.frame, error: String((error as Error)?.stack ?? error) });
   });

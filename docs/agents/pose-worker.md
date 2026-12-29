@@ -46,6 +46,27 @@ thread. Read this before changing how a hero is posed, built or dressed: what th
   (the village leaves him unarmed outside the yard, the study, the Homestead). Built with `Player.gear`, the mirror held
   the ranger's bow where the page's model had none, and every partner's nodes were posed for gear he didn't wear.
 
+## Offstage heroes
+
+The hall uses the same builders in a dedicated Bulwark `RigBuild` worker. Partners can miss a pose when busy.
+A new display has to settle through every input, including the two placements that reset its rig.
+`heroBuild.ts` sends the preloaded head and matching hand shapes without detaching them. A worker builds once,
+hands back independent cuts and keeps the rig to settle. This lets detail preparation and uploads proceed during
+settling. Starting the settle after uploads left a warrior waiting long enough to fall back during a cold spin.
+
+- `heroCuts.ts` records geometry before binding. Use stable names unique in the build. `Sculpt.fitted` needs
+  an entire rigid joint and the same ordered material slots on both sides. The worker also returns fitted fists
+  and wrist rays with their existing shape keys. The playable copy can reuse cuts at the same head and detail.
+  Each copy binds its own arrays, materials, joints and gameplay closures. Never leave a recipe active across a yield.
+- `captureRest` runs the ordinary detached Player updates. Only model animation runs remotely. The page keeps
+  ownership of gear, glows and clocks. Check the dressed node layout, transfer the last pose with every changed
+  stream, update world matrices and resume the legs before merging. Failed requests take the local stepped path.
+  Never run a live player, a returning display or an active showcase through this path.
+- `lab behind --isolate` reports actual builds, reuse, poses and misses. After the measured callbacks it runs each
+  class through eleven steps locally and remotely with the same profile and clock, comparing every node and
+  writable stream. The canary moves the returned root 1 cm. `lab perf --village --view third --spin --threads
+  --frames --detail-worker --cold` checks the live route. Read the Chrome thread timings separately from elapsed time.
+
 ## Exact, and how it's held
 
 `npm run lab -- posecheck` (`tools/lab/page/poseCheck.ts`): with `poseApart.check` the local hero is posed twice each

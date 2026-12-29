@@ -6,6 +6,7 @@
 // tips forward in the loose fist; then the hand takes the next arrow from the quiver over his right shoulder and nocks
 // it. Between shots he carries the bow in his fist at his side, an arrow nocked, his draw hand free; a fan of arrows is
 // shot with the bow laid over flat, the arrows lying across its top.
+import { heroCuts } from './heroCuts';
 import { DoubleSide, Geometry, LitMaterial, Mat4, Material, Mesh, Node, noteChanged, Quat, type Texture, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { createKit } from '../../core/materials';
@@ -373,7 +374,7 @@ function buildHat(head: Head, cap: Node, felt: Material, green: Material, tooled
     out.y = yB + v * (HAT.band[1] - HAT.band[0]) * mm;
     return out;
   };
-  const strap = part(plate(band, N, 2, 0.003, undefined, inside), leather, cap);
+  const strap = part(heroCuts.cut('hat-band', () => plate(band, N, 2, 0.003, undefined, inside)), leather, cap);
   const cuts = ['scout', 'bycocket', 'rider', 'warden'] as const;
   const hats = cuts.map(cut => {
     const hat = joint(cap);
@@ -399,7 +400,7 @@ function buildHat(head: Head, cap: Node, felt: Material, green: Material, tooled
       return p;
     };
     const cloth = warden ? green : felt;
-    part(plate(dome, N, 10, 0, undefined, inside), cloth, hat);
+    part(heroCuts.cut(cut + '-dome', () => plate(dome, N, 10, 0, undefined, inside)), cloth, hat);
     const brim = (u: number, v: number, out: Vec3) => {
       const a = u * TAU + Math.PI, front = Math.cos(a), side = Math.sin(a);
       const arc = peak ? (1 - front) * 0.68 : rider ? 0.43 * side ** 2 + 0.11 * side : 0;
@@ -411,8 +412,9 @@ function buildHat(head: Head, cap: Node, felt: Material, green: Material, tooled
       out.y += warden ? (0.12 - 0.46 * front) * r : v * v * (reach * Math.sin(arc * 0.7) - 0.011);
       return out;
     };
-    part(plate(brim, N, 5, HAT.thick * mm, undefined, new Vec3(cx, yB + 0.2, cz)), scout ? leather : cloth, hat);
-    part(edgeTube(brim, 'v1', 2.3 * mm, N), scout ? edge : gold, hat);
+    const lip = heroCuts.cut(cut + '-brim', () => plate(brim, N, 5, HAT.thick * mm, undefined, new Vec3(cx, yB + 0.2, cz)));
+    part(lip, scout ? leather : cloth, hat);
+    part(heroCuts.cut(cut + '-edge', () => edgeTube(brim, 'v1', 2.3 * mm, N)), scout ? edge : gold, hat);
     if (warden) {
       const sash = (u: number, v: number, p: Vec3) => {
         const a = u * TAU + Math.PI;
