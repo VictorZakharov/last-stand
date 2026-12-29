@@ -41,13 +41,17 @@ export async function readVillageCache<T>(store: VillageStore, key: string): Pro
   });
 }
 
-/** Write entries into `store` in one transaction (`put` clones synchronously before any subsequent buffer transfer). */
-export function writeVillageCache(store: VillageStore, entries: readonly (readonly [string, unknown])[]): Promise<void> {
+/** Write entries into `store` in one transaction (`put` clones synchronously before any subsequent buffer transfer),
+ *  and take out those kept under a name an earlier build gave (`gone`), which nothing would read or replace again. */
+export function writeVillageCache(
+  store: VillageStore, entries: readonly (readonly [string, unknown])[], gone: readonly string[] = [],
+): Promise<void> {
   if (!enabled || !db || !entries.length) return Promise.resolve();
   try {
     const tx = db.transaction(store, 'readwrite');
     const os = tx.objectStore(store);
     for (const [key, value] of entries) os.put({ build, value }, key);
+    for (const key of gone) os.delete(key);
     return new Promise((resolve) => {
       tx.oncomplete = tx.onerror = tx.onabort = () => resolve();
     });

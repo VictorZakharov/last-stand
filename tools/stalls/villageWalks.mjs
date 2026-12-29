@@ -6,12 +6,22 @@ import { markPhase } from './page.mjs';
 /** the places walked to in turn, by the map's names (`data-use`), each across the village from the one before */
 export const STOPS = ['yard', 'heroes', 'stash', 'portal:crypt', 'chronicle', 'coop', 'portal:forest', 'help', 'yard'];
 /** In each document before its scripts: Highwarden switched on, as its player has it in the pause menu's Beta features
- *  (`betaEntry`, src/core/betaFeatures.ts): off in a production build, its arch isn't on the map to walk to. */
+ *  (`betaEntry`, src/core/betaFeatures.ts): off in a production build, its arch is dark and takes him nowhere. */
 export function castleOn() {
   try {
     localStorage.setItem('last-stand.beta.castle.v1', 'on');
   } catch {
-    // storage blocked: the walk says the map names no such house
+    // storage blocked: he never gets in, which the walk says
+  }
+}
+
+/** In each document before its scripts: the player told of the castle's beta already (`betaToldEntry`), whose window
+ *  comes to a new one by itself a little after he's in the village, over whatever is measured there. */
+export function toldOfCastle() {
+  try {
+    localStorage.setItem('last-stand.beta.castle.told.v1', '1');
+  } catch {
+    // storage blocked: the window comes, and a walk under it stands still
   }
 }
 

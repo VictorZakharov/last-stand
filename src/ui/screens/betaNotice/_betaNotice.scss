@@ -1,0 +1,16 @@
+// A word about a beta feature (ui/screens/betaNotice/betaNotice.ts): asked once whether to try it, told once it's on,
+// or told at the thing that leads to it why it's dark. The modals' frame and scale (`--ui`, zoomed); its width held
+// within a phone's window, its buttons side by side while they fit and one under the other where they don't.
+@use 'theme' as *;
+
+#beta-notice .bn-box { width: 500px; max-width: calc(94vw / var(--ui, 1)); gap: 10px; }
+#beta-notice .bn-what { font-size: 17px; color: var(--ink); line-height: 1.4; }
+#beta-notice .bn-where { font-size: 16px; color: var(--accent); line-height: 1.4; }
+#beta-notice .bn-way { white-space: nowrap; }
+#beta-notice .bn-buttons { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 4px; }
+#beta-notice .bn-buttons .btn { flex: 1 1 170px; max-width: 240px; white-space: nowrap; }
+#beta-notice .bn-no.hidden { display: none; }
+// (a finger's height whatever the UI's scale: the box is zoomed)
+body.touch #beta-notice .bn-buttons .btn { min-height: calc(44px / var(--ui, 1)); }
+// (a phone held sideways: the title smaller, so the box stays well inside 390 px)
+@media (max-height: 520px) { #beta-notice .bn-box { padding: 14px 18px; gap: 6px; } #beta-notice .sm-title { font-size: 24px; } }

@@ -13,7 +13,7 @@
 /** The modules that name something of the page and are any entry's to load, by path under `src`, each with why: they ask
  *  for it only where there is some, and do without it elsewhere. Never one that needs the page to work. */
 export const WITHOUT_A_PAGE = Object.freeze({
-  'core/betaFeatures.ts': 'the player\'s choices, none where there\'s no storage: a worker is told its page\'s (`setBetas`)',
+  'core/betaFeatures.ts': 'the player\'s choices, none where there\'s no storage: in a worker every one is off',
 });
 
 /** Each entry's policy, by its path from the repository's root. */

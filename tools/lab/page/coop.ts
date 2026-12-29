@@ -57,6 +57,7 @@ export {
   coopDuelBackNow, coopDuelFreezeCountdown, coopDuelResultFit, coopDuelResultNow, coopDuelResultScreenBack,
 } from './coopDuelResult';
 export { coopDuelGround, coopDuelOldWays, coopDuelReady, coopDuelSpawnFrames, coopDuelWatchSpawns } from './coopDuelSpawns';
+export { coopCastleSeen, coopCastleUnheld, coopChooseCastle, coopPressCastle } from './coopBetas';
 import { joinNow, watchJoin, type JoinState } from './coopJoin';
 export {
   coopCoverJoining, coopHideJoining, coopJoinAfresh, coopJoinSeen, coopReadyingShare, coopShowJoining,

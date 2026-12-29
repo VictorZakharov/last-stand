@@ -28,7 +28,6 @@ import type { PrebuiltMask } from './meadowMask';
 import { CRYPT_TREES, growTree, thinnedLeaves, TREE_KINDS, type TreeKind } from './ezTrees';
 import { simpleBark, simpleCrown } from './simpleTrees';
 import { buildYardCoreSteps, type BuiltYard, type YardLooks, type YardMatKey } from './yardCore';
-import { setBetas, type BetaFeature } from '../core/betaFeatures';
 import { yardPicture } from './yardPicture';
 import { carvedBasin, carvedTiers } from './fountainStone';
 import { buildFireRingGeometry } from './fireRing';
@@ -36,6 +35,8 @@ import { hoardTemplateOf, STASH_HOARD_BOX, type HoardTemplate } from './hoardTem
 import { buildVillageMaterialMaps, type VillageMaterialMaps } from './villageTextures';
 
 const KEPT_GROUND = 'village-ground';
+/** the ground as it was kept for who had the castle on, while its arch stood on theirs alone */
+const KEPT_GROUND_BEFORE = 'village-ground-castle';
 const KEPT_PROPS = 'village-props';
 
 export interface BannerSpec {
@@ -46,8 +47,6 @@ export interface BannerSpec {
 
 export interface VillagePrebuildAsk {
   banners: readonly BannerSpec[];
-  /** the beta features on in the page: the arch up to the castle changes the ground and where the trees stand */
-  betas: readonly BetaFeature[];
 }
 
 export interface VillageGroundPayload {
@@ -154,12 +153,9 @@ function groundExtras(msg: VillageGroundMsg): Transferable[] {
 
 self.onmessage = async ({ data }: MessageEvent<VillagePrebuildAsk>) => {
   try {
-    setBetas(data.betas);
-    // (a ground of its own each way: kept under one name, the one made first was handed back whichever was asked for)
-    const groundKey = [KEPT_GROUND, ...data.betas].join('-');
     // Fast path for production return visits: read both cached payloads straight from IndexedDB.
     const [cachedGround, cachedProps] = await Promise.all([
-      readVillageCache<VillageGroundMsg>('village', groundKey),
+      readVillageCache<VillageGroundMsg>('village', KEPT_GROUND),
       readVillageCache<VillagePropsMsg>('village', KEPT_PROPS),
     ]);
     if (cachedGround) {
@@ -205,7 +201,7 @@ self.onmessage = async ({ data }: MessageEvent<VillagePrebuildAsk>) => {
         kind: 'ground', mask, swardBytes, pavingBytes, noiseBytes, curbs, crossed: value,
       };
       // Clone into IndexedDB transaction BEFORE transfer detaches buffers; post Message 1 immediately so villageSteps begins.
-      pendingSaves.push(writeVillageCache('village', [[groundKey, groundMsg]]));
+      pendingSaves.push(writeVillageCache('village', [[KEPT_GROUND, groundMsg]], [KEPT_GROUND_BEFORE]));
       self.postMessage(groundMsg, { transfer: [...groundExtras(groundMsg), ...transfer] });
     }
 

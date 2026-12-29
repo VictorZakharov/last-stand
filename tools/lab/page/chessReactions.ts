@@ -17,6 +17,7 @@ import { goInto, goOut, standAt } from './decorStand';
 import { emoteLips } from './emoteLips';
 import type { Lab } from './lab';
 import { Quat, Vec3 } from './sceneApi';
+import { watchSeatWalk } from './seatWalk';
 import { base64Of } from './sound';
 import { peakOf, wavBytes } from './soundMeasure';
 
@@ -51,7 +52,9 @@ async function mix(cues: Cue[], frames: number) {
 const boards = { tavern: 'bertram', merchant: 'odo', library: 'hollis', home: 'wisp', castleKeep: 'wisp' } as const satisfies Record<Venue, string>;
 type Options = { film: boolean; canary: boolean; venue?: Venue };
 
-async function sitWithOpponent(lab: Lab, room: Venue) {
+/** He walks into `room`, sits down at its board and a game with whoever plays there begins. */
+/** The hero gone into `room` and stood at its board, its villager (or a wisp) asked to play. */
+export async function askOpponent(lab: Lab, room: Venue): Promise<void> {
   if (room === 'castleKeep') {
     const { enterRoom } = await import('../../../src/game/rooms');
     const { untilInRealTime } = await import('./villageWaits');
@@ -73,14 +76,22 @@ async function sitWithOpponent(lab: Lab, room: Venue) {
     card.click();
     if (visiting()?.id !== foe) throw Error(foe + ' did not accept the invitation');
   }
+}
+
+/** `askOpponent`, then the two of them sat with their match on. */
+export async function sitWithOpponent(lab: Lab, room: Venue): Promise<void> {
+  await askOpponent(lab, room);
+  const foe = boards[room];
+  const walk = watchSeatWalk();
   await lab.until(() => {
+    walk.look();
     if (foe !== 'wisp' && (!visiting() || visiting()?.returning || !G.player.sitting.guided))
       throw Error(foe + ' lost the invitation at ' + JSON.stringify(G.player.pos) + ', elapsed ' + visiting()?.elapsed);
     return chessMatch()?.phase === 'playing' && G.player.sitting.sat;
   }, 2400, 'No match in ' + room).catch(e => {
     const { x, y, z } = G.player.pos;
     throw Error(e.message + ' at ' + [x, y, z].join(', ') + ' phase ' + chessMatch()?.phase +
-      ' guided ' + G.player.sitting.guided + ' seat height ' + G.player.sitting.seat?.floor);
+      ' guided ' + G.player.sitting.guided + ' seat height ' + G.player.sitting.seat?.floor + '; ' + walk.said());
   });
   const match = chessMatch()!;
   if (match.venue !== room || (foe === 'wisp' ? !match.practice : match.visitor?.id !== foe || !visiting()?.seated))

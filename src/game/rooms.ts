@@ -27,6 +27,7 @@ import { releaseFlashes } from '../fx/lights';
 import { clearProjectiles } from '../combat/projectiles';
 import { isCoop } from '../net/role';
 import { clearFloaters, floatText } from '../ui/floaters';
+import { updateVillageMinimap } from '../ui/hud';
 import { isMissingChunk, reloadForMissingChunk } from '../ui/pwa';
 import { emit } from '../events';
 import { rand } from '../util';
@@ -43,6 +44,7 @@ import { homeDecor, showHomeDecor } from '../world/homeDecor';
 import { sayingStep } from './readyingSteps';
 import { SAYS } from './readyingWords';
 import { readyingWhile, whenWarm, type Progress } from './warm';
+import { offered, onBetaChange } from '../core/betaFeatures';
 import { furnitureLeft } from '../furniture/game/furnitureAhead';
 import { builtInSlices } from '../entities/models/steps';
 import { painted } from '../world/arena';
@@ -419,7 +421,8 @@ export const everyFolkSeated = everyRoomReady;
  *  within another's, by the doorway from that one: a partner joining him there, a harness), or where the door he took
  *  leads (`comes`). `slot`: party slot (0 for solo entry). */
 function goIntoRoom(id: RoomId, slot = 0, comes?: Landing): void {
-  if (G.mode !== 'menu' || roomHere() === id) return;
+  // (a place switched off while its room was being made ready: he stays where he is)
+  if (G.mode !== 'menu' || roomHere() === id || !offered(HOUSES[id])) return;
   markRoom(sceneOf(id), 'shown');
   const from = roomHere();
   const at: Landing = comes ? { ...comes } : insideOf(id);
@@ -571,11 +574,11 @@ export function joinInRoom(id: RoomId | null, slot: number, still: () => boolean
     enterJoined(id, slot, still);
     return;
   }
-  const wasIn = roomHere();
-  if (wasIn) leaveRoom(true, true);
+  if (roomHere()) leaveRoom(true, true);
   G.player.walkTo = null;
   G.player.place(G.player.spawn, G.player.facing);
-  if (wasIn) settleCamera(G.player.pos);
+  // (always: out of a place the party's host has off he's before its door already, no longer in it)
+  settleCamera(G.player.pos);
 }
 
 /** Drop any deferred party house entry (leaving the room or starting a run). */
@@ -622,6 +625,19 @@ export function leaveRoom(quiet = false, giveBackZoom = !quiet): void {
   }
   told(null);
 }
+
+/** The hero back in the village, before its way in, if he stands in a place that's just been switched off, at once and
+ *  from any room of it (from the owner: "if player is in the castle, and they disable it... they should be teleported
+ *  back to village"). */
+function outOfWhatIsOff(): void {
+  const id = roomHere();
+  if (!id || offered(HOUSES[id])) return;
+  leaveRoom(true, true);
+  placeHero(outsideOf(id));
+  // (from the pause menu no frame steps till he resumes, and the minimap beside it named the place he'd left)
+  updateVillageMinimap(0, true);
+}
+onBetaChange(outOfWhatIsOff);
 
 /** The lobby's foes (the yard's dummies) shown, or hidden while he's in a room: they stand in the village's frame, which
  *  the room's floor lies over. */

@@ -41,15 +41,17 @@ Then the castle (`node/pwaCastle.mjs`; `--part castle` runs it alone, this tree'
 with it): Highwarden, a beta most players never open, on a production build. (From the owner: "check that castle is lazy
 loaded... so that main gameplay is not affected while we build it", "users can toggle in the menu".) In turn:
 
-- a first visit, its worker's install done: the map names no arch, and the host was asked for none of the castle's files
-  (the list its worker carries, `CASTLE` in `sw.js`);
-- the pause menu's switch turned on, which offers Reload, and the page reloaded by it: the arch is on the map, and still
-  nothing of the castle was fetched;
+- a first visit, its worker's install done: he's asked once whether to try it and says no; its arch, dark, says where to
+  switch it on; and the host was asked for none of the castle's files (the list its worker carries, `CASTLE` in `sw.js`);
+- the pause menu's switch turned on: the page isn't loaded again, still nothing of the castle was fetched, and the arch's
+  first light as he plays asks for no pipeline (the small performance overlay's count);
 - no connection: he's told at the arch, no fault is offered to report, and the Library's door opens after it;
-- the connection back: he gets in, his files fetched then; and with none again, he gets in from what was kept.
+- the connection back, the page loaded again: the map has the same places as it had switched on as he played; he gets
+  in, his files fetched then; and with none again, he gets in from what was kept;
+- switched off in the menu from within it: he's back in the village, on the same page.
 
-The switch and the refusal are pictured into `out/pwa/castle/`. With `--canary` the choice is made before he comes and
-one of its files is fetched by the page: both must be found.
+Each step's screen is pictured into `out/pwa/castle/`. With `--canary` the choice is made before he comes (he's asked
+nothing, and told nothing at an arch that's lit) and one of its files is fetched by the page: each must be found.
 
 Last, a preview taken down (`node/pwaGone.mjs`; `--part gone` runs it alone, this tree's build the only one made). This
 tree's build is served at three host names given to this PC (`--host-resolver-rules`), since the worker goes by its

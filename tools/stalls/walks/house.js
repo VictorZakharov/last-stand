@@ -53,7 +53,7 @@
   const nameOf = (house) => document.querySelector(`.vm-name[aria-label="${house}: go in"]`)
     ?? [...document.querySelectorAll('.vm-name[data-use="enter"]')].find((item) => item.textContent === house);
   const unnamed = [HOUSE, ...THEN].find((house) => !nameOf(house));
-  if (unnamed) return [`the map names no house "${unnamed}" (a beta's is there once it's switched on: castleOn)`];
+  if (unnamed) return [`the map names no house "${unnamed}" (as its label has it)`];
 
   for (let press = 0; press < VIEWS; press++) {
     await holdKey('v', POLL_MS);

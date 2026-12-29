@@ -335,8 +335,8 @@ function playersPauseShown(tab: PauseTab): PauseFound {
   const pages = box.querySelector<HTMLElement>('.pb-pages');
   const inPages = pages ? scrollMoreOf(pages) : 0;
   const scroll = Math.max(scrollMoreOf(box), inPages);
-  if (scroll > ROUNDING_PX) problems.push(`pause, ${tab}: the menu scrolls (${scroll} px more than it shows)`);
   const rect = boxOf(box);
+  if (scroll > ROUNDING_PX) problems.push(`pause, ${tab}: the menu scrolls (${scroll} px more than it shows)`);
   const outside = rect.top < 0 || rect.left < 0 || rect.bottom > innerHeight || rect.right > innerWidth;
   if (outside) problems.push(`pause, ${tab}: the menu reaches past the window`);
   for (const selector of INSIDE) {
@@ -351,7 +351,7 @@ function playersPauseShown(tab: PauseTab): PauseFound {
   for (const pair of overlapping) problems.push(`pause, ${tab}: ${pair} (${APART})`);
   const lines = [
     `  ${tab} tab: the menu ${share(rect.height, innerHeight)}% of the window's height, `
-      + `${share(rect.width, innerWidth)}% of its width, ${scroll > ROUNDING_PX ? 'scrolling' : 'no scrolling'}`,
+      + `${share(rect.width, innerWidth)}% of its width, ${scroll > ROUNDING_PX ? `scrolling ${scroll.toFixed(0)} px` : 'no scrolling'}`,
   ];
   return { lines, problems };
 }
@@ -372,7 +372,11 @@ async function wheelPicked(lab: Lab, picker: HTMLElement, found: PauseFound): Pr
   else await lab.clickOn(open);
   await lab.step(KIT_FRAMES);
   const after = boxOf(row);
-  if (Math.abs(before.y - after.y) > 1 || Math.abs(before.x - after.x) > 1) found.problems.push('colour picker moved the rows');
+  const across = after.x - before.x;
+  const down = after.y - before.y;
+  if (Math.abs(down) > 1 || Math.abs(across) > 1) {
+    found.problems.push(`colour picker moved the rows (${across.toFixed(1)} px across, ${down.toFixed(1)} down)`);
+  }
   const disc = picker.querySelector<HTMLCanvasElement>('.cc-wheel canvas');
   if (!disc || !seenOf(disc)) {
     found.problems.push('settings: the colour wheel did not open');

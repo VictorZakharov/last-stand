@@ -26,6 +26,7 @@ import { drawnFor } from '../../../src/ui/kit/press';
 import { openSaves } from '../../../src/ui/saves';
 import { matchesFilter } from '../../../src/ui/stashFilter';
 import { volumeSettings } from '../../../src/core/audio';
+import { betaOn } from '../../../src/core/betaFeatures';
 import { enterRoom } from '../../../src/game/rooms';
 import { homeDecor } from '../../../src/world/homeDecor';
 import { arrangementOf, keepArrangement } from '../../../src/loot/decor';
@@ -346,11 +347,9 @@ const HUNTED = 'crit';
 const musicSlider = (): HTMLInputElement =>
   document.querySelector<HTMLInputElement>('#opt-volume input[data-volume="music"]')!;
 
-/** the pause menu's beta features: the castle's On and Off (none in a tree from before it), and what a choice
- *  waits for */
+/** the pause menu's beta features: the castle's On and Off (none in a tree from before it) */
 const castleSwitch = (side: 'on' | 'off'): HTMLElement | null =>
   document.querySelector(`#opt-beta-castle [data-g="${side}"]`);
-const betaReload = (): HTMLElement | null => document.querySelector('#btn-beta-reload');
 
 /** The Music slider moved to `music` and let go, `HUNTED` chosen in the stash filter of the hero in play and the castle
  *  switched off (on till then in a dev build), each by its own control, as a player does with nothing of his hero's
@@ -371,8 +370,8 @@ interface SettingsPlayed {
   slider: number;
   /** whether the stash of the hero in play greys out an item with no stats at all */
   filtered: boolean;
-  /** whether the menu has the castle on, and whether it offers the reload a choice waits for (null: no such switch) */
-  castle: { on: boolean; waits: boolean } | null;
+  /** whether the menu has the castle on, and whether the game does (null: no such switch) */
+  castle: { on: boolean; plays: boolean } | null;
 }
 
 /** The settings as the device plays them now. */
@@ -386,7 +385,7 @@ export function cloudSettingsPlayed(): SettingsPlayed {
     filtered: !matchesFilter({ ...worn, stats: {} }),
     castle: castleSwitch('on') && {
       on: castleSwitch('on')!.classList.contains('active'),
-      waits: !betaReload()!.classList.contains('hidden'),
+      plays: betaOn('castle'),
     },
   };
 }

@@ -222,8 +222,11 @@ const SHEET: Sheet = [
   // The frame uses small pieces so the label atlas never holds a dialog-sized picture.
   {
     at: '.pause-box',
-    box: () => ({ position: 'relative', width: 910, padding: SHORT() ? [6, 18] : [16, 25],
-      gap: SHORT() ? 2 : 10, maxWidth: windowShare(0.94).w, height: Math.min(windowShare(0.94).h, 826) }),
+    box: () => ({ position: 'relative', width: 910,
+      padding: SHORT() ? [6, 18] : [stacked() ? 11 : 16, 25],
+      gap: SHORT() ? 2 : 10, maxWidth: windowShare(0.94).w,
+      // (in one column the settings are taller, and an upright screen has the room)
+      height: Math.min(windowShare(0.94).h, stacked() ? 1040 : 826) }),
     look: { fill: ['#1d1109', '#0a0705'], radial: { y: 0, stop: 0.55 }, border: '#090604', radius: 16 },
     ring: () => '', marks: bindingMarks,
   },
@@ -299,8 +302,11 @@ const SHEET: Sheet = [
   { at: '.pb-opts #hero-colour-settings', box: { basis: '100%', margin: [0, 0, 8, 0] } },
   { at: '.pb-opts #hero-colour-settings', when: () => SHORT() && TOUCH(), box: { margin: 0 } },
   { at: '#hero-colour-settings .coop-colour', when: () => SHORT() && TOUCH(), box: { gap: [6, 3] } },
-  { at: '.pb-opt-col', flex: true, box: () => ({ direction: 'column', minWidth: 0, grow: 1, basis: 0,
-    alignSelf: stacked() ? 'stretch' : 'start' }) },
+  // (one under the other, each as tall as its rows: from a basis of 0 the page counted none of them and never scrolled,
+  // so on an upright screen the display and the beta features lay cut off past its foot)
+  { at: '.pb-opt-col', flex: true, box: () => ({ direction: 'column', minWidth: 0,
+    ...(stacked() ? { grow: 0, shrink: 0, basis: 'auto', alignSelf: 'stretch' }
+      : { grow: 1, basis: 0, alignSelf: 'start' }) }) },
   // a row of settings: its name over its choice
   { at: '.opt-row', flex: true, hits: true, box: { direction: 'row', alignItems: 'center', justify: 'center', gap: 8,
     margin: [14, 0, 4, 0] }, text: { size: 14, color: INK } },
@@ -324,8 +330,7 @@ const SHEET: Sheet = [
   { at: '.pb-opts .opt-inline', flex: true, hits: true, box: { direction: 'row', alignItems: 'center', gap: 8 },
     text: { size: 13, color: INK } },
   { at: '.pb-opts .seg-row', box: { direction: 'row', alignItems: 'center', gap: 10 } },
-  { at: '.pb-opts :is(.seg-row .btn, #btn-beta-reload)', box: { padding: [3, 10] }, text: { size: 13 } },
-  { at: '#btn-beta-reload', when: TOUCH, box: () => ({ minHeight: 36 / uiScales.ui }) },
+  { at: '.pb-opts .seg-row .btn', box: { padding: [3, 10] }, text: { size: 13 } },
   // The picker is lifted above both columns. The palette and the rows
   // below it keep the same positions even as the wheel opens.
   { at: '#hero-colour-settings .cc-wheel', lift: true, hits: true, box: (el) => {
@@ -343,6 +348,8 @@ const SHEET: Sheet = [
   { at: '.pb-opts .seg button', box: { border: 0, padding: [4, 9] }, look: { fill: 'transparent' },
     text: { color: '#c6b59b', weight: 600 }, hover: { text: { color: '#fff4d7' } }, ring: () => '', paint: switchKey },
   { at: '.pb-opts .seg button.active', text: { color: '#ffefc2' } },
+  // (a beta feature's, in a party: its host's choice, shown and not to be changed)
+  { at: '.pb-opts [id^="opt-beta-"] button:disabled', look: { opacity: 0.45 } },
   { at: '.pb-opts .seg button[data-g]', box: () => ({ width: SHORT() ? 42 : 57, shrink: 0 }) },
   { at: '.pb-opts .pb-heading', paint: statHeading, box: { padding: [5, 8, 5, 31], alignSelf: 'stretch' },
     text: { face: 'display', size: 16, weight: 700, spacing: .5, color: '#ffde9c' } },
@@ -350,7 +357,8 @@ const SHEET: Sheet = [
     box: { padding: [7, 5, 7, 39] }, text: { size: 17, weight: 600, spacing: .9 } },
   { at: '.pb-opts .pb-heading', when: SHORT, box: { padding: 0 }, paint: () => null,
     text: { size: 13, spacing: 0 } },
-  { at: 'div.pb-heading', when: SHORT, box: { display: 'none' } },
+  // (all but the beta features': what's said of one at its way in sends the player to this heading, ui/screens/betaNotice)
+  { at: 'div.pb-heading:not(#beta-heading)', when: SHORT, box: { display: 'none' } },
   { at: '.opt-buttons + div.pb-heading', when: () => !SHORT(), box: () => ({ margin: [roomy() ? 22 : 12, 0, 0, 0] }) },
   { at: '.pb-opts .opt-levels', box: () => ({ gap: SHORT() ? 4 : roomy() ? 16 : 12 }) },
   { at: '.pb-opts .seg button', when: roomy, box: { padding: [6, 12] } },
@@ -370,6 +378,9 @@ const SHEET: Sheet = [
       margin: SHORT() ? [0, 0, 4, 0] : roomy() ? [6, 0] : [3, 0], padding: SHORT() ? 0 : [2, 8] }) },
   { at: '[data-pause-page="settings"] .pb-opt-col > .quality-row:not(.volume-row) > span',
     text: { color: INK } },
+  // (whose choice it is, beside the switch, which stays where it stands out of a party)
+  { at: '[data-pause-page="settings"] .pb-opt-col > .quality-row:not(.volume-row) > #beta-held',
+    box: { grow: 1, margin: [0, 2, 0, 0] }, text: { color: INK_DIM, align: 'end' } },
   { at: '[data-pause-page="settings"] .pb-opt-col > .quality-row:nth-child(even)', look: { fill: '#17100a' } },
   { at: '.pb-opts .opt-advanced summary', text: { face: 'display', weight: 700, color: '#ffda93' } },
   { at: '.pb-opts .opt-buttons', box: { wrap: true } },

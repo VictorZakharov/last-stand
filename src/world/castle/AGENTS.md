@@ -115,7 +115,8 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `arch.ts` (stood by `ward.ts`): the Wayfarer's Arch stands against the south wall, midway between two buttresses east of the
   gate, never before the gate (from the owner: "portal blocking the gate is not logical"); the open gate shows the road and the valley, or it's a black hole. Only
   its timber casts, and its glass and plates are plain: it stands on the village's green too, whose frame has a budget (it
-  costs the square 7 draws and 2,000 to 4,000 triangles).
+  costs the square 7 draws and 2,000 to 4,000 triangles). There it's dark while the castle, a beta, is off: `lit` is
+  asked each frame, and its swirl rises from the sill or sinks to it in 1.1 s (`lab castleswitch --parts arch`).
 - `archLanding.ts`: the flags the arch stands on, square to its wall, with the path run up to their sill. On the bare earth, the
   path run in under its feet, it read as left there by chance (from the owner: "needs polish in portal placement"). A stall by
   the path leaves it 1.5 m.

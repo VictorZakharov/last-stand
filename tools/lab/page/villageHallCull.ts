@@ -175,10 +175,23 @@ function holdEyeWithinOccluders(held: boolean): void {
   hold?.(held);
 }
 
-/** One hour's frames culled (or, the canary, culled whole) and not: their draws, the share of pixels changed, and
- *  the grass's vertices drawn in each. */
-async function readHour(lab: Lab, hour: number, canary: boolean): Promise<{ culled: number; whole: number;
-  changed: number; grass: number; grassWhole: number; triangles: number; trianglesWhole: number }> {
+/** What one hour's frames read (`readHour`). */
+interface HourRead {
+  culled: number;
+  whole: number;
+  changed: number;
+  where: string;
+  flicker: { share: number; where: string };
+  grass: number;
+  grassWhole: number;
+  triangles: number;
+  trianglesWhole: number;
+}
+
+/** One hour's frames culled (or, the canary, culled whole) and not: their draws, the share of pixels the cull changed
+ *  (another in the whole frame than in both culled ones, drawn before it and after) and where, the share that moved
+ *  between the two culled frames, drawn alike, and the grass's vertices drawn in each. */
+async function readHour(lab: Lab, hour: number, canary: boolean): Promise<HourRead> {
   holdHour(hour);
   await lab.step(SETTLE);
   // (after a check from above, the roof was still a ghost at midnight's reading here, and nothing was culled)
@@ -191,13 +204,22 @@ async function readHour(lab: Lab, hour: number, canary: boolean): Promise<{ cull
   setDoorCull('off');
   const whole = countedFrame(lab);
   const grassWhole = grassVertices();
+  // (what the cull leaves out is missing from both. One moment drawn over and over stands still but for a small jump
+  // every dozen frames or more, up to 0.02% of the pixels, on `main` as here: read against one culled frame alone, a
+  // jump between the two was taken for the cull's, 0.03 to 0.065%, and failed the check now and then)
+  setDoorCull(canary ? 'all' : 'door');
+  const again = countedFrame(lab);
   setDoorCull('door');
-  const changed = changedShare(culled.canvas, whole.canvas);
+  const { share: changed, where } = changedInBoth(culled.canvas, whole.canvas, again.canvas);
+  const flicker = changedInBoth(culled.canvas, again.canvas, culled.canvas);
   return {
-    culled: culled.draws, whole: whole.draws, changed, grass, grassWhole,
+    culled: culled.draws, whole: whole.draws, changed, where, flicker, grass, grassWhole,
     triangles: culled.triangles, trianglesWhole: whole.triangles,
   };
 }
+
+/** `share` as a reading says it. */
+const percent = (share: number): string => `${(share * 100).toFixed(3)}%`;
 
 /** `count` in thousands, as a reading says it. */
 const thousands = (count: number): string => `${Math.round(count / 1000)}k`;
@@ -217,8 +239,10 @@ async function readStand(lab: Lab, stand: Stand, canary: boolean): Promise<Stand
   if (!stand.seesGrass && !cameraInDoorway()) problems.push(`${at}: the camera isn't in the doorway`);
   if (stand.outside && G.camera.position.z <= HALL.door) problems.push(`${at}: the camera isn't before the hall`);
   for (const hour of HOURS) {
-    const { culled, whole, changed, grass, grassWhole, triangles, trianglesWhole } = await readHour(lab, hour, canary);
-    read.push(`${hour}:00 ${whole} -> ${culled} draws, ${(changed * 100).toFixed(3)}% of pixels changed, `
+    const { culled, whole, changed, where, flicker, grass, grassWhole, triangles, trianglesWhole } =
+      await readHour(lab, hour, canary);
+    read.push(`${hour}:00 ${whole} -> ${culled} draws, ${percent(changed)} of pixels changed (${where}; `
+      + `${percent(flicker.share)} between two frames culled alike, ${flicker.where}), `
       + `${grassWhole} -> ${grass} of the grass's vertices, ${thousands(trianglesWhole)} -> ${thousands(triangles)}`
       + ' triangles');
     if (grass === 0) grassGone = true;

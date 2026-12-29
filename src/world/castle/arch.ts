@@ -26,6 +26,11 @@ const TUCKED = 0.12;
 const GLOW = { a: [0.02, 0.05, 0.16], b: [0.2, 0.55, 1.5], core: [0.55, 0.9, 1.5] } as const;
 /** a mote every so often (s), drawn in from the ring */
 const MOTE_EVERY = 0.16;
+/** the swirl's strength and the blocks' own shine while it's lit, and how long it takes to light or go out (s) */
+const LIGHTS = { power: 0.45, shine: 0.6, takes: 1.1 };
+/** the blocks' glass while it's lit, and while it's dark: smoky (left blue it was the brightest thing on the green still,
+ *  and read as lit) */
+const CLEAR = new Color(1, 1, 1), SMOKY = new Color(0.62, 0.4, 0.22);
 
 /** what the arch is made of besides its own glass and board */
 export interface ArchMats { timber: Material; iron: Material }
@@ -132,9 +137,10 @@ function blocks(glass: Material, iron: Material): Mesh[] {
 }
 
 /** The arch built under `parent`, its middle at the floor and its front to +z, `lines` on its board; its swirl and its
- *  motes moved by `updaters`. Its place among what's walked round is its builder's to keep. */
+ *  motes moved by `updaters`. While `lit` says no it's dark: no swirl in it, no motes, its glass plain. Its place
+ *  among what's walked round is its builder's to keep. */
 export function buildArch(parent: Node, { timber, iron }: ArchMats, lines: readonly string[],
-  updaters: Updater[]): Node {
+  updaters: Updater[], lit: () => boolean = () => true): Node {
   const arch = new Node();
   arch.name = "wayfarer's arch";
   parent.add(arch);
@@ -159,7 +165,7 @@ export function buildArch(parent: Node, { timber, iron }: ArchMats, lines: reado
   beam(x * 2 + 0.7, 0.18, 0.2, 0, high - 0.14, 0, new Vec3(0, 0, 0.014));
   const poured = pouredGlass();
   const glass = seeThrough(new LitMaterial({
-    map: poured, emissive: new Color(0x2f6fc4), emissiveMap: poured, emissiveIntensity: 0.6, roughness: 0.2, metalness: 0.1,
+    map: poured, emissive: new Color(0x2f6fc4), emissiveMap: poured, emissiveIntensity: LIGHTS.shine, roughness: 0.2, metalness: 0.1,
   }), 'prop');
   arch.add(...blocks(glass, iron));
   const board = new Mesh(shapes.box(1.25, 0.46, 0.04), boardMaterial(lines));
@@ -168,14 +174,15 @@ export function buildArch(parent: Node, { timber, iron }: ArchMats, lines: reado
   arch.add(board);
   // --- the swirl across it, and its light on the ground before it ---
   const uniforms = {
-    uTime: { value: 0 }, uPower: { value: 0.45 }, uArch: { value: 1 },
+    uTime: { value: 0 }, uPower: { value: LIGHTS.power }, uArch: { value: 1 },
     uA: { value: new Color(...GLOW.a) }, uB: { value: new Color(...GLOW.b) }, uCore: { value: new Color(...GLOW.core) },
   };
   const top = OPENING.spring + OPENING.half;
   const wide = (OPENING.half + TUCKED) / LIT.half, tall = (top + TUCKED * 1.25) / (LIT.foot + LIT.crown);
   const swirl = new Mesh(shapes.plane(wide * 2, tall * 2), seeThroughFade(membraneMaterial(uniforms), 'prop'));
   swirl.name = 'arch swirl';
-  swirl.position.set(0, tall * LIT.foot - TUCKED * 0.25, 0);
+  const foot = -TUCKED * 0.25;
+  swirl.position.set(0, tall * LIT.foot + foot, 0);
   arch.add(swirl);
   const spill = new Mesh(shapes.plane(3, 2.4).rotateX(-Math.PI / 2).rotateY(Math.PI), spillMaterial(uniforms));
   spill.position.set(0, 0.04, 1.2);
@@ -185,8 +192,33 @@ export function buildArch(parent: Node, { timber, iron }: ArchMats, lines: reado
   const from = new Vec3();
   const to = new Vec3();
   let due = 0;
+  /** how far it's lit (0 dark, 1 lit), as it was last drawn */
+  let share = -1;
+  const light = (to: number): void => {
+    share = to;
+    const eased = to * to * (3 - 2 * to);
+    uniforms.uPower.value = LIGHTS.power * eased;
+    glass.emissiveIntensity = LIGHTS.shine * eased;
+    glass.color.copy(SMOKY).lerp(CLEAR, eased);
+    swirl.visible = spill.visible = to > 0;
+    // (it rises from the sill and sinks back to it: dimmed alone, it stood as a black sheet across the arch, and grown
+    // from its middle its flat foot hung in the air. Frozen with the village's still things, so its matrix is written
+    // here)
+    const size = Math.max(eased, 0.001);
+    swirl.scale.setScalar(size);
+    swirl.position.y = tall * LIT.foot * size + foot;
+    swirl.updateMatrix();
+  };
   updaters.push((dt, t) => {
     uniforms.uTime.value = t;
+    const wanted = lit() ? 1 : 0;
+    // (as it stands from its first frame, then eased)
+    if (share < 0) light(wanted);
+    else if (share !== wanted) {
+      const step = dt / LIGHTS.takes;
+      light(wanted > share ? Math.min(wanted, share + step) : Math.max(wanted, share - step));
+    }
+    if (share < 1) return;
     due += dt;
     if (due < MOTE_EVERY) return;
     due = Math.min(due - MOTE_EVERY, MOTE_EVERY);

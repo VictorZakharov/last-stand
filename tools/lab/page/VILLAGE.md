@@ -90,6 +90,9 @@ place, never at the end.
   was off by default (`stillAsOne.on`, WebGL's alone, left off as WebGPU's own `drawAsOne` went), and the check's
   noon passed only as its midnight reading's clean-up switched it on. A hero never merged is said with why
   (`stillSaid`: shown or hidden, the merge's state, how often and why it was let go, merging held off).
+- `villageHallCull.ts`: the frame is drawn culled, whole and culled again, and a pixel counts as changed by the cull only
+  where the whole frame differs from both. Of 16 frames of one moment nearly all are the same to the pixel and one jumps
+  by up to 0.021% of them, the same one on main: which of two frames the jump fell between failed the check now and then.
 - `villageHallEntry.ts`: drawn without the UI: the porch chest's "Open the stash" slides over the paving as he passes
   and was every patch of the one walk that failed (0.43%). Its canary hides the columns too (`hideHallColumns`): thinned,
   only what stands before him goes, and the six walks from above read nothing with the fault planted.

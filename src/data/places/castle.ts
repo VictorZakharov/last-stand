@@ -1,5 +1,6 @@
 // The Wayfarer's Arch on the village's green, the temporary way up to Highwarden (data/castle.ts) till the castle has a
-// road of its own: held to go through as a house's door is (`enter`). To take it down: this file, world/places/castle.ts,
+// road of its own: held to go through as a house's door is (`enter`), or pressed while the castle is off, to be told
+// how to switch it on (`beta`). To take it down: this file, world/places/castle.ts,
 // its line in world/villagePlan.ts' `builtAt`, and a `way` of the road's in data/houses/castle.ts. Read by
 // data/village.ts with every other place's file in this folder.
 import type { VillageObject } from '../village';

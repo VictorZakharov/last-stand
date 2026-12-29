@@ -14,6 +14,7 @@ import { judgeScenario } from './coopJudge.mjs';
 import { stagCanaryLines } from './coopStag.mjs';
 import { touchReviveCanaryLines } from './coopTouchRevive.mjs';
 import { firstRunsEnd, floorInHall, lobbyTurns, watchedRun } from './coopEnd.mjs';
+import { betasTogether } from './coopBetas.mjs';
 import { castleTogether } from './coopCastle.mjs';
 import { partnerInHouse } from './coopHouses.mjs';
 import { partnerDrawsChair } from './coopChair.mjs';
@@ -899,6 +900,9 @@ export async function runCoop(side, options) {
     throw labError('coop: duel-damage runs alone, on a pair');
   }
   if (scenarios?.includes('outline') && scenarios.length !== 1) throw labError('coop: outline runs alone');
+  if (scenarios?.includes('betas') && (scenarios.length !== 1 || party !== 2)) {
+    throw labError('coop: betas runs alone, on a pair (no --party)');
+  }
   if (scenarios?.includes('castle') && scenarios.length !== 1) throw labError('coop: castle runs alone');
   if (scenarios?.includes('houses') && scenarios.length !== 1) throw labError('coop: houses runs alone');
   if (scenarios?.includes('emotes') && scenarios.length !== 1) throw labError('coop: emotes runs alone');
@@ -1081,6 +1085,12 @@ export async function runCoop(side, options) {
       const { problems } = await openTogether(pair, { ping, jitter }, lines, false);
       const film = options.film ? (side.name === 'this tree' ? '' : 'main-') : null;
       problems.push(...await partnerDrawsChair(pair, callPage, lines, { canary, film }));
+      return { text: lines.join('\n'), problems };
+    }
+    if (scenarios?.[0] === 'betas') {
+      // (in the village, no run: a beta feature as the host has it, node/coopBetas.mjs)
+      const { problems } = await openTogether(pair, { ping, jitter }, lines, false);
+      problems.push(...await betasTogether(pair, callPage, lines, { tags: PARTY_TAGS, canary, pictures }));
       return { text: lines.join('\n'), problems };
     }
     if (scenarios?.[0] === 'castle') {
