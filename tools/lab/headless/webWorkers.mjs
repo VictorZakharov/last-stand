@@ -2,9 +2,32 @@
 // rooms...), each a worker thread of Node's (`workerScope.mjs`) whose module runner asks the host's one Vite server
 // for its modules over a port, as the page's worker asks the dev server. Its messages come and go as the page's do
 // (`onmessage`, `addEventListener('message')`, `postMessage` with what it transfers).
+import { ImageData } from '@napi-rs/canvas';
 import { MessageChannel, Worker as ThreadWorker } from 'node:worker_threads';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+/** Node clones only a native ImageData's data array, losing its dimensions and prototype.
+ *  Carry the dimensions beside the worker's named paints. Leave the original buffers in
+ *  the transfer list and avoid walking a worker's geometry and material graphs. */
+export function paintedMessage(data) {
+  const message = { data };
+  const paints = data?.pixels;
+  if (paints && !ArrayBuffer.isView(paints)) {
+    for (const [key, paint] of Object.entries(paints)) {
+      if (paint instanceof ImageData) (message.images ??= []).push([key, paint.width, paint.height]);
+    }
+  }
+  return message;
+}
+
+/** Restore the worker's native paints before handing its message to the page's listeners. */
+export function receivedData({ data, images }) {
+  if (images) for (const [key, width, height] of images) {
+    data.pixels[key] = new ImageData(data.pixels[key].data, width, height);
+  }
+  return data;
+}
 
 /** A message posted with what it transfers; a buffer Node can't hand over (a painted canvas's pixels, memory of
  *  @napi-rs/canvas's own) makes it a copy, as the page's worker would have it after a transfer. */
@@ -74,7 +97,7 @@ export function webWorkerClass(root, invoke) {
         this.failed(new Error(message.error));
         return;
       }
-      const event = messageEvent(message.data);
+      const event = messageEvent(receivedData(message));
       this.onmessage?.(event);
       for (const listener of this.listeners.get('message') ?? []) listener(event);
     }

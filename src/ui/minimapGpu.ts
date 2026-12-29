@@ -1,11 +1,10 @@
-// Native GPU minimap renderer (ui/minimapColumn.ts): paints the static map (arena boundary/dais/portals or village
-// plan + upright house icons, minimapBackdrop.ts) once per mode/biome/yaw/zoom into a panel slid under the round as
-// the hero walks zoomed in (minimapZoom.ts), drawn larger or smaller as the zoom glides and painted again as it
-// stops, the rim vignette and compass over it, and renders all
-// dynamic entities (enemies, co-op pings, village house-partner rings, player arrows) as pooled GPU `Panel` primitives
-// inside `column.map` — eliminating per-frame 200x200 Canvas2D redraws and `copyExternalImageToTexture` uploads.
+// Bulwark turns the cached ground and compass. Slide the ground under the round while walking and
+// repaint only as its margin runs out, the zoom settles or the plan changes. House marks stay upright
+// on their own panels, alongside players, enemies and pings.
 import { G } from '../state';
 import { houseDoor } from '../data/houses';
+import { uiTurnPicture } from '../engine/ui';
+import { MinimapHouses } from './minimapHouses';
 import { cameraYaw } from '../core/renderer';
 import { Panel, onAfterAtlas } from './kit/panel';
 import { Label } from './overlay/layer';
@@ -32,7 +31,7 @@ import { seenWithin } from '../core/sight';
 import type { PlaceMap } from '../world/placeMap';
 import { mistCentre, mistRevision, mistRim } from '../core/mist';
 
-/** Camera yaw quantization steps per radian for static background caching (~0.11 deg). */
+/** Camera yaw quantization steps per radian for consistent panel and marker placement (~0.11 deg). */
 const YAW_QUANT = 500;
 /** zoomed in, how far past the round the map is painted on each side (a share of the round's width), and how much
  *  of that it slides as the hero walks before it's painted again round him */
@@ -158,6 +157,7 @@ const swarmDotXY = new Float32Array(DOT_GRID * DOT_GRID * 2);
 /** Manages GPU-native minimap layers inside a `column.map` panel. */
 export class MinimapGpu {
   /** the place's map, slid under the round zoomed in; the rim's shade and the compass over it */
+  private readonly houses: MinimapHouses;
   private readonly ground: Panel;
   private readonly rimLayer: Panel;
   /** where the map was last painted round (m), at what zoom, how far past the round (px of the round's panel), and
@@ -199,16 +199,14 @@ export class MinimapGpu {
   private readonly unsubAtlas: () => void;
   private visible = false;
   private lastBgBaseKey = '';
-  private lastBgKey = '';
   private lastBgYawBin = Number.NaN;
-  private lastYawSeen = Number.NaN;
-  private lastBgAt = -1;
   /** the world's point at the map's middle (m): the origin but in a house's rooms, whose scene's middle it is */
   private middleX = 0;
   private middleZ = 0;
 
   constructor(map: Panel) {
     this.ground = new Panel(map, { position: 'absolute', inset: [0, 'auto', 'auto', 0] });
+    this.houses = new MinimapHouses(map);
     this.rimLayer = new Panel(map, { position: 'absolute', inset: 0 });
     this.ways = new WayMarks(map);
     this.swarmDots = new Panel(map, { position: 'absolute', inset: 0 });
@@ -232,8 +230,7 @@ export class MinimapGpu {
     this.unsubAtlas();
   }
 
-  /** Syncs the static map picture (painted on mode/biome/size change and capped at 30 Hz during continuous turns)
-   *  and all dynamic GPU blips in lockstep with the backdrop's rotation. */
+  /** Rotate the cached atlas pictures and their marks together. */
   update(map: Panel, inner: number, side: number, rim: number): void {
     this.visible = true;
     // (the map slides inside its round, which clips it: the engine rounds a clip by its panel's corners)
@@ -268,42 +265,45 @@ export class MinimapGpu {
       : `mm-v|${villageTrees.length}|${minimapNight()}|${lampsKey()}|${side.toFixed(2)}`);
     const margin = zoom > 1 ? MAP_MARGIN * inner : 0;
     const toPanel = inner / REF_W;
-    const nowMs = performance.now();
-    let slide = this.slideOf(S, toPanel);
+    const bgYaw = yawBin / YAW_QUANT;
+    const cos = Math.cos(bgYaw);
+    const sin = Math.sin(bgYaw);
+    // The cached square turns with the camera, so test reach along its own axes before rotating the slide.
+    let dx = (middle.x - this.painted.x) * S * toPanel;
+    let dz = (middle.z - this.painted.z) * S * toPanel;
     // (how far the map painted reaches past the round as it's drawn now, larger or smaller as the zoom glides)
     let grown = zoom / this.painted.zoom;
     const reach = ((inner + 2 * this.painted.margin) * grown - inner) / 2;
     const bgDue = baseKey !== this.lastBgBaseKey
       || (zoom !== this.painted.zoom && !zoomGliding())
-      || Math.max(Math.abs(slide.x), Math.abs(slide.y)) > reach * SLIDES
-      || (yawBin !== this.lastBgYawBin
-        && (yawBin === this.lastYawSeen || nowMs - this.lastBgAt >= 1000 / 30 || nowMs < this.lastBgAt));
-    this.lastYawSeen = yawBin;
+      || Math.max(Math.abs(dx), Math.abs(dz)) > reach * SLIDES;
     if (bgDue) {
       this.lastBgBaseKey = baseKey;
-      this.lastBgYawBin = yawBin;
-      this.lastBgAt = nowMs;
       this.painted = { x: middle.x, z: middle.z, zoom, margin };
-      slide = { x: 0, y: 0 };
+      dx = dz = 0;
       grown = 1;
       const size = side + 2 * side * (margin / inner);
       const view = { zoom, dx: middle.x - midX, dz: middle.z - midZ };
-      this.lastBgKey = `${baseKey}|${zoom.toFixed(4)}|${yawBin}|${middle.x.toFixed(2)},${middle.z.toFixed(2)}`;
-      const paint = paintMap(inRun, room, place, yawBin / YAW_QUANT, side, size, whole, view);
-      this.ground.picture(this.lastBgKey, size, size, paint, 'stream');
+      const key = `${baseKey}|${zoom.toFixed(4)}|${middle.x.toFixed(2)},${middle.z.toFixed(2)}`;
+      this.ground.picture(key, size, size, paintMap(inRun, room, place, side, size, whole, view), 'stream');
       MINIMAP_VIEW.paints++;
     }
-    this.placeGround(inner, (inner + 2 * this.painted.margin) * grown, slide);
-    const rimKey = `mm-rim|${side.toFixed(2)}|${this.lastBgYawBin}`;
+    this.placeGround(inner, (inner + 2 * this.painted.margin) * grown, {
+      x: dx * cos - dz * sin, y: dx * sin + dz * cos,
+    });
+    this.houses.place(!inRun && !room && !place, inner, middle.x, middle.z, S * toPanel, cos, sin);
+    const rimKey = `mm-rim|${side.toFixed(2)}|${rim}`;
     if (rimKey !== this.rimKey) {
       this.rimKey = rimKey;
-      this.rimLayer.picture(rimKey, side, side, paintRim(this.lastBgYawBin / YAW_QUANT, side, rim), 'stream');
+      this.rimLayer.picture(rimKey, side, side, paintRim(side, rim), 'stream');
+    }
+    if (yawBin !== this.lastBgYawBin) {
+      this.lastBgYawBin = yawBin;
+      uiTurnPicture(this.ground.id, bgYaw);
+      uiTurnPicture(this.rimLayer.id, bgYaw);
     }
 
-    const bgYaw = this.lastBgYawBin / YAW_QUANT;
     const half = inner * 0.5;
-    const cos = Math.cos(bgYaw);
-    const sin = Math.sin(bgYaw);
 
     const now = G.time;
     const enemyStep = G.enemies.length >= 120 ? 1 / 12 : 1 / 30;
@@ -372,18 +372,6 @@ export class MinimapGpu {
     const far = Math.hypot(dx, dz);
     const keep = far > reach ? reach / far : 1;
     return { x: mx + dx * keep, z: mz + dz * keep };
-  }
-
-  /** How far the map has slid on the round since it was painted (px of the round's panel, `toPanel` of them a px of
-   *  its 200), as the middle has moved, turned as it was painted. */
-  private slideOf(S: number, toPanel: number): { x: number; y: number } {
-    const yaw = this.lastBgYawBin / YAW_QUANT;
-    if (!Number.isFinite(yaw)) return { x: 0, y: 0 };
-    const mx = (this.middleX - this.painted.x) * S;
-    const mz = (this.middleZ - this.painted.z) * S;
-    const cos = Math.cos(yaw);
-    const sin = Math.sin(yaw);
-    return { x: (mx * cos - mz * sin) * toPanel, y: (mx * sin + mz * cos) * toPanel };
   }
 
   /** The map's panel laid under the round, `wide` px square on its middle, slid back by `slide`. */

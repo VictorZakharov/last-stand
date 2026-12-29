@@ -4,6 +4,7 @@ import type { Message } from './operations';
 
 export interface Frame {
   deadline: number;
+  changed?: number;
   serial: number;
   trace?: string;
   began?: number;
@@ -28,6 +29,7 @@ export interface Result {
   temporal: boolean;
   samples: number;
   blocks: number;
+  scene?: { nodes: Float32Array; drawn: Uint32Array; held: Float64Array };
   profile?: { parts: Float32Array; shaders: Float32Array };
   asked: Uint32Array;
   alive: number[];

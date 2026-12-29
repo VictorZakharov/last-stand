@@ -321,6 +321,12 @@ export function uiRelook(id: number, look: Float32Array): void {
   engine()?.ui_relook(id, look);
 }
 
+/** Turn an atlas picture inside its existing parent clip. */
+export function uiTurnPicture(id: number, radians: number): void {
+  overChanged(`panel ${id}'s picture turned`);
+  engine()?.ui_turn_picture(id, radians);
+}
+
 /** A panel's picture `width` by `height` css px (none: it has none). */
 export function uiContent(id: number, size: { w: number; h: number } | null): void {
   overChanged(`panel ${id}'s picture`);

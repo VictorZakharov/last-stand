@@ -87,6 +87,10 @@ export class Engine {
      */
     add_volume(width: number, height: number, depth: number, cells: Uint8Array | number[]): number;
     /**
+     * Apply all queued changes, even if only the newest frame will be drawn.
+     */
+    apply_changes(data: Uint8Array | number[]): void;
+    /**
      * The batches whose pipeline was first met in a frame's draw (`Gpu::asked_in_draw`): place, material and
      * mesh each, flat.
      */
@@ -281,6 +285,7 @@ export class Engine {
      * draws HDR, 32 the game didn't ask for it (none: it is, or will be once its making's pipelines are made).
      */
     direct_blocks(): number;
+    draw_changes(red: number, green: number, blue: number): void;
     /**
      * A record drawn on a node every frame it's seen: `record` as the page writes one, its matrix the node's after
      * `offset` (16 floats) where `placed`, else `offset` alone; on `skin`'s bones (`u32::MAX`: none); culled by a
@@ -557,6 +562,10 @@ export class Engine {
      * A shadow face has its own globals and records, which the next face overwrites.
      */
     present_face(layer: number, packet: Float32Array | number[]): void;
+    /**
+     * The paced light cache has to use the caster records captured on the producer at issue time.
+     */
+    present_lights(packet: Float32Array | number[], bounds: Float32Array | number[], cell: number, lights: Float32Array | number[], near: number, shelter: Float32Array | number[]): void;
     /**
      * Panel rows were laid out on the page, where hits and scrolls are resolved.
      */
@@ -1026,6 +1035,10 @@ export class Engine {
      */
     ui_take_changed(): boolean;
     /**
+     * Turn the picture without relayout or an atlas upload.
+     */
+    ui_turn_picture(id: number, radians: number): void;
+    /**
      * The split by `handle` taken away, its panes' own styles given back.
      */
     ui_unsplit(handle: number): void;
@@ -1196,6 +1209,10 @@ export class Front {
      */
     crowd_shown(): number;
     /**
+     * Byte stream borrowed until the next frame. Copy directly into transferable storage.
+     */
+    device_changes(count: number, floats: number, hidden: boolean): number;
+    /**
      * A record drawn on a node every frame it's seen: `record` as the page writes one, its matrix the node's after
      * `offset` (16 floats) where `placed`, else `offset` alone; on `skin`'s bones (`u32::MAX`: none); culled by a
      * sphere `reach` round the node (0: not here).
@@ -1365,6 +1382,10 @@ export class Front {
      * Whether a scroller moved or a bar showed, hid or lit since last asked: the page's frame is drawn again.
      */
     ui_take_changed(): boolean;
+    /**
+     * Turn the picture without relayout or an atlas upload.
+     */
+    ui_turn_picture(id: number, radians: number): void;
     /**
      * The split by `handle` taken away, its panes' own styles given back.
      */
@@ -1738,6 +1759,7 @@ export interface InitOutput {
     readonly engine_add_texture: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
     readonly engine_add_texture_from: (a: number, b: any, c: number, d: number) => number;
     readonly engine_add_volume: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
+    readonly engine_apply_changes: (a: number, b: number, c: number, d: number) => void;
     readonly engine_asked_in_draw: (a: number, b: number) => void;
     readonly engine_backend: (a: number, b: number) => void;
     readonly engine_bake_diffuse: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => number;
@@ -1779,6 +1801,7 @@ export interface InitOutput {
     readonly engine_crowd_shown: (a: number) => number;
     readonly engine_cut_pulled: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly engine_direct_blocks: (a: number) => number;
+    readonly engine_draw_changes: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly engine_draw_on_node: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => number;
     readonly engine_drawn_bodies: (a: number, b: number) => void;
     readonly engine_drawn_bones: (a: number, b: number) => void;
@@ -1844,6 +1867,7 @@ export interface InitOutput {
     readonly engine_prepare_wind: (a: number) => void;
     readonly engine_present: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
     readonly engine_present_face: (a: number, b: number, c: number, d: number, e: number) => void;
+    readonly engine_present_lights: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => void;
     readonly engine_present_panels: (a: number, b: number, c: number) => void;
     readonly engine_ready_material: (a: number, b: number, c: number, d: number) => void;
     readonly engine_ready_material_apart: (a: number, b: number, c: number, d: number, e: number) => void;
@@ -1949,6 +1973,7 @@ export interface InitOutput {
     readonly engine_ui_split_by: (a: number, b: number, c: number) => void;
     readonly engine_ui_split_share: (a: number, b: number) => number;
     readonly engine_ui_take_changed: (a: number) => number;
+    readonly engine_ui_turn_picture: (a: number, b: number, c: number) => void;
     readonly engine_ui_unsplit: (a: number, b: number) => void;
     readonly engine_ui_update: (a: number) => void;
     readonly engine_use_apart: (a: number) => void;
@@ -1986,6 +2011,7 @@ export interface InitOutput {
     readonly front_crowd_set_off_drawn: (a: number, b: number, c: number) => number;
     readonly front_crowd_shape: (a: number, b: number, c: number, d: number) => void;
     readonly front_crowd_shown: (a: number) => number;
+    readonly front_device_changes: (a: number, b: number, c: number, d: number) => number;
     readonly front_draw_on_node: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => number;
     readonly front_drop_node: (a: number, b: number) => void;
     readonly front_drop_node_drawn: (a: number, b: number) => void;
@@ -2033,6 +2059,7 @@ export interface InitOutput {
     readonly front_ui_split_by: (a: number, b: number, c: number) => void;
     readonly front_ui_split_share: (a: number, b: number) => number;
     readonly front_ui_take_changed: (a: number) => number;
+    readonly front_ui_turn_picture: (a: number, b: number, c: number) => void;
     readonly front_ui_unsplit: (a: number, b: number) => void;
     readonly front_ui_update: (a: number) => void;
     readonly legs_body_phase: (a: number, b: number, c: number) => number;
@@ -2179,8 +2206,8 @@ export interface InitOutput {
     readonly windfield_count: (a: number) => number;
     readonly windfield_draw: (a: number, b: number, c: number, d: number) => void;
     readonly windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly __wasm_bindgen_func_elem_7194: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_7222: (a: number, b: number, c: any, d: any) => void;
+    readonly __wasm_bindgen_func_elem_7216: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_7244: (a: number, b: number, c: any, d: any) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number, b: number, c: number) => void;

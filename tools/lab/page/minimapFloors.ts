@@ -114,8 +114,7 @@ async function paintedOnPage(lab: Lab, stand: CastleStand, read: FloorsRead): Pr
   }
 }
 
-/** What laying `map` turned on the minimap costs (ms, the browser's clock), or the village's plan (null): the mean of
- *  `LAID`. */
+/** Mean ms per repaint after sliding across a place or the village (null), on the browser clock. */
 function layCost(map: PlaceMap | null): number {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = LAID_PX;
@@ -124,8 +123,8 @@ function layCost(map: PlaceMap | null): number {
   const { pos } = G.player;
   const from = window.__labClock.realNow();
   for (let nth = 0; nth < LAID; nth++) {
-    const view = { zoom: 100 / scale / 12, dx: pos.x - x, dz: pos.z - z };
-    paintMap(false, null, map, nth * 0.17, LAID_PX * 0.8, LAID_PX, scale, view)(context);
+    const view = { zoom: 100 / scale / 12, dx: pos.x - x + nth * 0.17, dz: pos.z - z };
+    paintMap(false, null, map, LAID_PX * 0.8, LAID_PX, scale, view)(context);
   }
   context.getImageData(0, 0, 1, 1);
   return (window.__labClock.realNow() - from) / LAID;

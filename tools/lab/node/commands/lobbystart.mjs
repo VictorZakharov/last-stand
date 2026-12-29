@@ -28,6 +28,7 @@ export default {
     + '10 s and after; the most work behind the lobby a frame at most 25 ms, the slowest slices named; a '
     + 'return with a frame past it is opened once more, and fails if that one has one too',
   options: {
+    'gpu-worker': { kind: 'switch', help: 'draw WebGPU on the dedicated Bulwark worker' },
     crypt: { kind: 'switch', help: 'walk towards the Crypt twice, before and after preparing its fight' },
     strict: { kind: 'switch', help: 'fail on any full callback of 20 ms or more, including both walks with --crypt' },
     threads: { kind: 'switch', help: 'with --crypt, trace elapsed and Chrome thread time for the slowest steps' },

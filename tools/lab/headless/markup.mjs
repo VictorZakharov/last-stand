@@ -56,15 +56,24 @@ function viewBoxes(Element) {
 function selectsWritten(HTMLSelectElement) {
   const prototype = HTMLSelectElement.prototype;
   const read = Object.getOwnPropertyDescriptor(prototype, 'value')?.get;
+  const deselected = new WeakSet();
   Object.defineProperty(prototype, 'value', {
     configurable: true,
     get() {
-      return read ? read.call(this) : '';
+      const selected = read?.call(this);
+      if (selected !== undefined) return selected;
+      if (deselected.has(this) || this.hasAttribute('multiple') || Number(this.getAttribute('size')) > 1) return '';
+      return this.querySelector('option:not([disabled])')?.value ?? '';
     },
     set(value) {
+      let found = false;
       for (const option of this.querySelectorAll('option')) {
-        option.toggleAttribute('selected', option.value === String(value));
+        const select = !found && option.value === String(value);
+        option.toggleAttribute('selected', select);
+        found ||= select;
       }
+      if (found) deselected.delete(this);
+      else deselected.add(this);
     },
   });
 }

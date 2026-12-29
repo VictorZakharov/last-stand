@@ -73,7 +73,7 @@ const MARGIN = 6;
 /** how wide a way out's road is drawn (m), and the dots of what's used (px) */
 const WAY_WIDTH = 3, USED_DOT = 2;
 /** how wide a house walked into is marked (px) */
-const HOUSE_MARK = 9;
+export const HOUSE_MARK = 9;
 /** how wide a cottage's footpath is drawn (m) */
 const FOOTPATH_WIDTH = 1.2;
 /** the fountain's rim round its water (px of the minimap's 200) */
@@ -642,13 +642,14 @@ function drawHouses(c: CanvasRenderingContext2D, s: number, zoom: number): void 
     const cottage = COTTAGES[HOUSES[id].cottage];
     const at = turned.transformPoint({ x: cottage.x * s, y: cottage.z * s });
     c.setTransform(scale, 0, 0, scale, at.x, at.y);
-    house(c, HOUSE_MARK, USED);
+    paintHouseMark(c, HOUSE_MARK);
   }
   c.setTransform(turned);
 }
 
 /** A little house round the origin, `size` px across: a gable on a block, a dark door in it. */
-function house(c: CanvasRenderingContext2D, size: number, fill: string): void {
+export function paintHouseMark(c: CanvasRenderingContext2D, size: number): void {
+  const fill = USED;
   const h = size / 2, cx = 0, cy = 0;
   c.fillStyle = fill;
   c.beginPath();
@@ -764,7 +765,7 @@ interface Middle { x: number; z: number }
 /** The village drawn on a minimap `width` px across, turned as the caller has turned `c` round its middle, `zoom`
  *  times closer than the whole of it (its marks their own size), round `middle` (m). */
 export function drawVillageOnMinimap(c: CanvasRenderingContext2D, width: number, zoom = 1,
-  middle: Middle = { x: 0, z: 0 }, night = minimapNight(), plinths = true): void {
+  middle: Middle = { x: 0, z: 0 }, night = minimapNight(), marks = true): void {
   const s = villageMinimapScale(width);
   const wanted = sharpWanted(c, width);
   if (atMostPixels(wanted)) {
@@ -774,6 +775,6 @@ export function drawVillageOnMinimap(c: CanvasRenderingContext2D, width: number,
     laidByHour(c, night, () => planFor(width, px, false), () => planFor(width, px, true),
       -width / 2, -width / 2, width);
   }
-  drawDots(c, s, zoom, plinths);
-  drawHouses(c, s, zoom);
+  drawDots(c, s, zoom, marks);
+  if (marks) drawHouses(c, s, zoom);
 }

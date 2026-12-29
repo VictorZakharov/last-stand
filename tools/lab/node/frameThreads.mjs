@@ -87,6 +87,21 @@ function reportWork(report, marks, worker) {
   if (missed.length) (report.problems ??= []).push(summary);
 }
 
+/** Match the actual device thread and the bitmap receiver. Each image is drained separately in this
+ * measurement. CPU totals describe work, not the cadence of two overlapping frames in play. */
+export function deliveredPhases(marks, phases) {
+  const rows = imageWork(marks, phases.length, true);
+  return [...new Set(phases)].map(phase => {
+    const group = rows.filter(r => phases[Number(r.label)] === phase);
+    const times = field => {
+      const sorted = group.map(row => row[field]).sort((a, b) => a - b);
+      return [0.50, 0.95].map(p => (sorted[Math.ceil(p * group.length) - 1] / 1000).toFixed(2)).join('/');
+    };
+    return '  ' + phase + ' CPU p50/p95 ms, worker ' + times('draw') + ', acceptance ' + times('accept')
+      + ', all threads ' + times('cpu');
+  }).join('\n');
+}
+
 /** Keep the steps in play order for the frame numbers. Require a thread clock for every measured step. */
 export function phaseWork(marks, phases, sections = [], events = []) {
   const groups = new Map();
@@ -170,9 +185,10 @@ export async function beginFrameTrace(page, marksOnly = true, { work, slices } =
 
 /** Collect thread timings only in an explicitly traced run. */
 export async function frameThreads(side, enabled, run, marksOnly = false,
-  { work, worker, meshlets, phases, slices } = {}) {
+  { work, worker: glWorker, 'gpu-worker': gpuWorker, meshlets, phases, slices } = {}) {
   if (!enabled) return run();
-  const finish = await beginFrameTrace(side.page, marksOnly, { work, slices });
+  const worker = glWorker || gpuWorker;
+  const finish = await beginFrameTrace(side.page, marksOnly, { work: work || worker, slices });
   let report, rows;
   try {
     let data;
@@ -184,7 +200,9 @@ export async function frameThreads(side, enabled, run, marksOnly = false,
     const { marks, tasks, sections, events } = data;
     if (phases) {
       if (slices && !sections.length) throw new Error('missing Chrome CPU sections');
-      report.text += '\n' + phaseWork(marks, report.threadPhases, sections, events);
+      const steps = marks.filter(m => m.name.startsWith(PREFIX));
+      report.text += '\n' + phaseWork(steps, report.threadPhases, sections, events);
+      if (worker) report.text += '\n' + deliveredPhases(marks, report.threadPhases);
       return report;
     }
     if (meshlets) {
