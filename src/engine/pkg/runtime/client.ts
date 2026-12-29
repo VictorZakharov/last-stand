@@ -202,7 +202,8 @@ export async function threaded(canvas: HTMLCanvasElement, front: Front, memory: 
     particles_fill: () => last?.fill ?? 0, particles_kept: () => last?.kept ?? 0,
     particles_whole_fill: () => last?.whole ?? 0,
     // WebGL has no pooled compute meshes, volume baking, HDR or wind canvas.
-    add_clusters: () => false, add_pulled: () => 0, bake_diffuse: () => false, bake_lights: () => 0,
+    add_clusters: () => false, add_packed_clusters: () => false,
+    add_pulled: () => 0, bake_diffuse: () => false, bake_lights: () => 0,
     baking: () => false, bake_step: () => false, wind_field: unsupported,
     // Pipeline readiness is a worker barrier. CPU hits and input remain on Front.
     set_pipelines_aside() {}, keep: unsupported, kept: () => 0,

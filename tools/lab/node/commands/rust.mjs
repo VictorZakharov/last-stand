@@ -38,6 +38,7 @@ export default {
     floor: { kind: 'number', usage: 'm', help: 'with --room and --at, how high the floor he stands on is (m)' },
     action: { kind: 'switch', help: 'with --routes, walk toward the Crypt gate and fight live crowds instead' },
     crowd: { kind: 'number', usage: 'n', help: 'with --routes --action, one fight surrounded by n foes' },
+    meshlets: { kind: 'switch', help: 'with --routes --action --crowd, compare raw and worker-packed upload CPU' },
     current: { kind: 'switch', help: 'with --routes, run the shipping renderer alone for profiling' },
     work: { kind: 'switch', help: 'with --routes, check every step against 20 ms of CPU thread time' },
     passes: { kind: 'switch', help: 'with --routes, compare shared and separate camera and sun ranges' },
@@ -111,6 +112,9 @@ export default {
     if (options.frames !== undefined && !(options.frames >= 1)) throw labError('rust --frames: 1 or more');
     if (options.crowd !== undefined && (!options.action || !(options.crowd > 0) || !Number.isInteger(options.crowd))) {
       throw labError('rust --crowd needs a positive integer and --routes --action');
+    }
+    if (options.meshlets && (!options.crowd || options.current || options.work || options.resident || options.passes)) {
+      throw labError('rust --meshlets needs --routes --action --crowd alone or with --reverse');
     }
     if (options.work && !options.routes) throw labError('rust --work needs --routes');
     if (options.current && (!options.routes || options.passes || options.resident || options.reverse)) {

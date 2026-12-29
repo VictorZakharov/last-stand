@@ -231,6 +231,43 @@ export class Engine {
         return ret >>> 0;
     }
     /**
+     * Like `add_clusters` with worker-prepared meshlets. Each run names the first word
+     * and corner count. The next words are its local corners, then the mesh vertex table
+     * up to the start of the next run. Invalid input or an unavailable pool returns false.
+     * @param {number} mesh
+     * @param {Uint32Array | number[]} indices
+     * @param {Uint32Array | number[]} runs
+     * @param {Uint32Array | number[]} bones
+     * @param {Float32Array | number[]} balls
+     * @param {Float32Array | number[]} levels
+     * @returns {boolean}
+     */
+    add_packed_clusters(mesh, indices, runs, bones, balls, levels) {
+        const val6 = +mesh;
+        let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4;
+        try {
+            ptr0 = passArray32ToWasm0(indices, wasm.__wbindgen_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArray32ToWasm0(runs, wasm.__wbindgen_export);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passArray32ToWasm0(bones, wasm.__wbindgen_export);
+            len2 = WASM_VECTOR_LEN;
+            ptr3 = passArrayF32ToWasm0(balls, wasm.__wbindgen_export);
+            len3 = WASM_VECTOR_LEN;
+            ptr4 = passArrayF32ToWasm0(levels, wasm.__wbindgen_export);
+            len4 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr4) { wasm.__wbindgen_export3(ptr4, len4 * 4, 4); }
+            if (ptr3) { wasm.__wbindgen_export3(ptr3, len3 * 4, 4); }
+            if (ptr2) { wasm.__wbindgen_export3(ptr2, len2 * 4, 4); }
+            if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 4, 4); }
+            throw e;
+        }
+        const ret = wasm.engine_add_packed_clusters(this.__wbg_ptr, val6, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4);
+        return ret !== 0;
+    }
+    /**
      * A clustered mesh handed over: its vertices (`positions` and `normals` three floats each, `uvs` two), its
      * indices (every level's clusters, a run each) and each cluster's run (two numbers each: its first index and
      * how many, at most 384). Its id, for `add_pulled_tests`; 0 where the engine has none (WebGL2).
@@ -6894,12 +6931,12 @@ function __wbg_get_imports() {
         },
         __wbindgen_generic_0000000000000004: function(arg0, arg1) {
             // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("any")], shim_idx: 93, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_1844_463);
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_1844_464);
             return ret;
         },
         __wbindgen_generic_0000000000000005: function(arg0, arg1) {
             // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("undefined")], shim_idx: 93, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_1844_464);
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_1844_465);
             return ret;
         },
         __wbindgen_generic_0000000000000006: function(arg0) {
@@ -6968,10 +7005,10 @@ function __wasm_bindgen_func_elem_1844(arg0, arg1, arg2) {
     }
 }
 
-function __wasm_bindgen_func_elem_1844_463(arg0, arg1, arg2) {
+function __wasm_bindgen_func_elem_1844_464(arg0, arg1, arg2) {
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
-        wasm.__wasm_bindgen_func_elem_1844_463(retptr, arg0, arg1, arg2);
+        wasm.__wasm_bindgen_func_elem_1844_464(retptr, arg0, arg1, arg2);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         if (r1) {
@@ -6982,10 +7019,10 @@ function __wasm_bindgen_func_elem_1844_463(arg0, arg1, arg2) {
     }
 }
 
-function __wasm_bindgen_func_elem_1844_464(arg0, arg1, arg2) {
+function __wasm_bindgen_func_elem_1844_465(arg0, arg1, arg2) {
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
-        wasm.__wasm_bindgen_func_elem_1844_464(retptr, arg0, arg1, arg2);
+        wasm.__wasm_bindgen_func_elem_1844_465(retptr, arg0, arg1, arg2);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         if (r1) {

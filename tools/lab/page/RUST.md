@@ -78,6 +78,11 @@ in its alphabetical place, never at the end.
   on one page used to give 137 vs 114 damage despite the same inputs.
   Use `--current` to run the shipping renderer alone. Add `--crowd 1000` to time one surrounded fight
   instead. Use `--profile=routeStep` separately from `--work` to sample only input, update and drawing.
+  Pair `--routes --action --crowd 1000 --meshlets` (also `--reverse`) to compare the two upload
+  formats on fresh boots. Chrome thread time covers the actual engine calls during the fight, including
+  Wasm copies and submission. The lab expands local corners for the raw path before the clock starts.
+  Compare those upload totals only. Measure complete frames separately with `--current --work`.
+  Empty, refused or mismatched workloads and combat drift fail the comparison.
   `--work` fails at 20 ms of Chrome thread time on any step. Frame numbers start at zero. The stage
   breakdown uses elapsed time and includes scheduling gaps. The thread clock excludes those waits but
   can still vary with clocks and cache contention. Upload totals compare the old whole pages for the

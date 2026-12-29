@@ -31,7 +31,8 @@ async function restart(side, problems) {
 /** Run the timed steps under the same thread-clock gate as the lobby and Crypt walk. */
 export async function measureRoutes(side, options, command) {
   const reports = [], problems = [];
-  const paths = options.current ? ['current'] : options.passes ? ['shared', 'separate']
+  const paths = options.meshlets ? ['raw', 'packed']
+    : options.current ? ['current'] : options.passes ? ['shared', 'separate']
     : options.resident ? ['expanded', options.direct ? 'direct' : 'resident'] : ['fixed', 'persistent'];
   if (options.reverse) paths.reverse();
   const scenes = options.crowd ? [] : options.action ? [
@@ -44,6 +45,7 @@ export async function measureRoutes(side, options, command) {
   for (const foes of sizes) scenes.push([(options.action ? 'fight ' : 'forest ') + foes,
     { biome: 'forest', foes, fight: Boolean(options.action), surrounded: Boolean(options.crowd) }]);
   const reference = new Map();
+  let uploadCounts;
   for (const path of paths) {
     if (options.action && path !== paths[0]) await restart(side, problems);
     for (const [name, scene] of scenes) {
@@ -51,9 +53,18 @@ export async function measureRoutes(side, options, command) {
       console.error('rust: ' + tag);
       const run = () => side.command('rustHere', { ...command, ...scene, motion: true,
         replay: options.action && paths.length === 2, work: Boolean(options.work),
+        meshlets: options.meshlets ? path : undefined,
         detailWorker: Boolean(options.action || command.detailWorker),
         fixed: path === 'fixed', instances: options.resident || options.passes ? path : undefined });
-      const r = await frameThreads(side, options.work, run, true, options);
+      const r = await frameThreads(side, options.work || options.meshlets, run, true, options);
+      if (options.meshlets) {
+        const { uploads, clusters, corners } = r.counts ?? {};
+        const counts = [uploads, clusters, corners].join('/');
+        if (uploadCounts && uploadCounts !== counts) {
+          r.problems.push('different meshlet loads ' + uploadCounts + ' vs ' + counts);
+        }
+        uploadCounts = counts;
+      }
       if (scene.fight && paths.length === 2) {
         if (path === paths[0]) reference.set(name, r.replay);
         else {

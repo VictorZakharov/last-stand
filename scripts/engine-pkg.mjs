@@ -68,7 +68,7 @@ export function changeProblems(changed, packages = PACKAGES) {
 // The paired build ships the browser host once. Keep this list exact so a stale worker
 // or a missing dependency fails the same check as mismatched generated bindings.
 const RUNTIME = [
-  'attributes', 'client', 'delivery', 'detail', 'flow', 'geometry', 'operations', 'panelRects', 'panelSheet',
+  'attributes', 'client', 'delivery', 'detail', 'flow', 'geometry', 'meshlets', 'operations', 'panelRects', 'panelSheet',
   'pose', 'poseCompiler', 'poseExpressions', 'poseLexer', 'poseOps', 'preparation', 'render.worker', 'resources',
   'rig', 'schedule', 'skin', 'skin.worker', 'skinGl.worker', 'skinWork', 'staticMesh', 'triangles', 'useWatch', 'webglAside', 'webglBindings', 'weld', 'wire',
 ].map((name) => `runtime/${name}.ts`);

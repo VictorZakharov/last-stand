@@ -48,6 +48,12 @@ export class Engine {
      */
     add_node(parent: number): number;
     /**
+     * Like `add_clusters` with worker-prepared meshlets. Each run names the first word
+     * and corner count. The next words are its local corners, then the mesh vertex table
+     * up to the start of the next run. Invalid input or an unavailable pool returns false.
+     */
+    add_packed_clusters(mesh: number, indices: Uint32Array | number[], runs: Uint32Array | number[], bones: Uint32Array | number[], balls: Float32Array | number[], levels: Float32Array | number[]): boolean;
+    /**
      * A clustered mesh handed over: its vertices (`positions` and `normals` three floats each, `uvs` two), its
      * indices (every level's clusters, a run each) and each cluster's run (two numbers each: its first index and
      * how many, at most 384). Its id, for `add_pulled_tests`; 0 where the engine has none (WebGL2).
@@ -1724,6 +1730,7 @@ export interface InitOutput {
     readonly engine_add_mesh: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number) => number;
     readonly engine_add_mesh_sharing: (a: number, b: number, c: number, d: number) => number;
     readonly engine_add_node: (a: number, b: number) => number;
+    readonly engine_add_packed_clusters: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => number;
     readonly engine_add_pulled: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => void;
     readonly engine_add_pulled_tests: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly engine_add_shader: (a: number, b: number, c: number) => number;
@@ -2173,8 +2180,8 @@ export interface InitOutput {
     readonly windfield_draw: (a: number, b: number, c: number, d: number) => void;
     readonly windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly __wasm_bindgen_func_elem_1844: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1844_463: (a: number, b: number, c: number, d: any) => void;
     readonly __wasm_bindgen_func_elem_1844_464: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1844_465: (a: number, b: number, c: number, d: any) => void;
     readonly __wasm_bindgen_func_elem_3352: (a: number, b: number, c: number, d: any) => void;
     readonly __wasm_bindgen_func_elem_3377: (a: number, b: number, c: any, d: any) => void;
     readonly __wasm_bindgen_func_elem_1841: (a: number, b: number, c: any) => void;
