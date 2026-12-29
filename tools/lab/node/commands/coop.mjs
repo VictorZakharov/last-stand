@@ -26,7 +26,8 @@ export default {
     visits: {
       kind: 'list', usage: 'place,place', choices: ['apiary', 'dyehouse', 'gardener', 'orchard', 'pottery', 'square',
         'tavern'],
-      help: 'with --scenarios households, visit just these places. The farmhouse includes the workers’ trips to the square and inn.',
+      help: 'with --scenarios households, visit just these places. '
+        + 'The farmhouse includes the workers’ trips to the square and inn.',
     },
     scenarios: {
       kind: 'list',
