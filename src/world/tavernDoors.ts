@@ -9,8 +9,9 @@ import { box, drum, type Mats } from './rooms';
 /** A doorway in a partition `thick` through (m): half the way between its posts' middles and how high its head is, its
  *  posts' width and how far they stand proud of the plaster either side, its head's height, the leaf's thickness and
  *  the gap left round it. */
-export const DOORWAY = { half: 0.65, high: 2.0, post: 0.1, proud: 0.03, head: 0.13, leaf: 0.042, gap: 0.006, inset: 0.03 };
+export const DOORWAY = { half: 0.65, high: 2.45, post: 0.1, proud: 0.03, head: 0.13, leaf: 0.042, gap: 0.006, inset: 0.03 };
 const { half, high, post, proud, head, leaf, gap, inset } = DOORWAY;
+const hinges = [0.26, high - 0.26];
 /** half the clear way between its posts' faces (m) */
 export const CLEAR = half + inset - post / 2;
 /** how far from the doorway's middle its frame reaches, its posts' and its head's outer faces alike (m) */
@@ -71,7 +72,7 @@ export function doorLeaf(M: Mats, door: Door, into: 1 | -1): Node {
   }
   box(g, LEAF_WIDE - 0.01, tall - 0.02, 0.016, along(LEAF_WIDE / 2), 0.024, middle, M.timber);
   // (the ledges on the corridor's face, chamfered short of the posts, and the brace up from the hinges' side)
-  const ledges = [0.2, 0.96, 1.68], thick = 0.022;
+  const ledges = [0.2, 0.96, high - 0.32], thick = 0.022;
   for (const y of ledges) box(g, LEAF_WIDE - 0.1, 0.12, thick, along(LEAF_WIDE / 2), y, hall - into * thick / 2, M.panel);
   for (const [from, to] of [[ledges[0] + 0.12, ledges[1]], [ledges[1] + 0.12, ledges[2]]]) {
     const rise = to - from, run = LEAF_WIDE - 0.32, brace = box(g, 0.1, Math.hypot(rise, run) - 0.07, thick - 0.004, 0, 0, 0, M.panel);
@@ -79,7 +80,7 @@ export function doorLeaf(M: Mats, door: Door, into: 1 | -1): Node {
     brace.rotation.z = -way * Math.atan2(run, rise);
   }
   // (the straps on the room's face, tapering to a spade, nailed; each rolled round the pin it turns on)
-  for (const y of [0.26, 1.74]) {
+  for (const y of hinges) {
     for (const [from, to, h] of [[0, 0.34, 0.05], [0.34, 0.62, 0.036], [0.62, 0.68, 0.06]]) {
       box(g, to - from, h, 0.007, along((from + to) / 2), y - h / 2, room + into * 0.0035, M.doorIron);
     }
@@ -101,7 +102,7 @@ export function doorLeaf(M: Mats, door: Door, into: 1 | -1): Node {
 /** The plates on `door`'s posts that its hinges' pins stand in and its latch drops into. */
 export function doorIrons(tops: Node, M: Mats, door: Door, z: number, y: number, into: 1 | -1, thick: number): void {
   const face = z + into * (thick / 2 + proud);
-  for (const at of [0.26, 1.74]) {
+  for (const at of hinges) {
     box(tops, 0.06, 0.1, 0.006, door.x + door.hinge * (CLEAR + 0.045), y + at - 0.05, face + into * 0.003, M.doorIron);
   }
   box(tops, 0.03, 0.07, 0.016, door.x - door.hinge * (CLEAR + 0.022), y + 1.06, face + into * 0.008, M.doorIron);

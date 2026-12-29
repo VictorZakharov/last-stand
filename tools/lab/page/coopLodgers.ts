@@ -54,7 +54,7 @@ export function coopLodgersUse(_lab: Lab, { kind }: { kind: LodgersSeat }): void
 }
 
 /** What a game has of its one partner: how far down and laid back he is, how high he's drawn, and whether he is. */
-export interface LodgerSeen { down: number; laid: number; high: number; shown: boolean }
+export interface LodgerSeen { down: number; laid: number; high: number; floor: number; shown: boolean }
 
 /** The partner as this game shows him, or this game's own hero (`own`). */
 export function coopLodgersSeen(_lab: Lab, { own }: { own: boolean }): LodgerSeen {
@@ -64,6 +64,6 @@ export function coopLodgersSeen(_lab: Lab, { own }: { own: boolean }): LodgerSee
   const { obj, model } = who;
   return {
     down: pose?.w ?? 0, laid: Math.abs(pose?.recline ?? 0), high: obj.position.y,
-    shown: obj.visible && model.root.visible,
+    floor: TAVERN_LOFT.top, shown: obj.visible && model.root.visible,
   };
 }

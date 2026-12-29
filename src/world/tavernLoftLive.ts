@@ -2,7 +2,7 @@
 // whole while the hero is under it and the eye over it, its floor is seen through by the camera's boom then, its walls
 // and beds open round him where they hide him up there, the lamps below go up with him, and the floor he stands on
 // follows his feet up the stair, as the Homestead's loft's does (world/homeLoftLive.ts).
-import { type Light, type Material, Mesh, type Node, Vec3, Vec4 } from '../engine/api/index.ts';
+import { boundsOf, type Box3, type Light, type Material, Mesh, type Node, Vec3, Vec4 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { on } from '../events';
 import { TAVERN_LOFT } from '../data/houses/tavern';
@@ -10,9 +10,9 @@ import { viewMode } from '../core/renderer';
 import { holeNow, seeThrough, seeValue, type SeeThrough } from '../core/seeThrough';
 import { showUpper, standAt, standsAloft } from './ground';
 import { LOFT_FADE } from './homeLoft';
-import { TAVERN_DECK, TAVERN_FLOOR_PASSES, TAVERN_LOFT_NAME, TAVERN_TOPS, PARTITIONS, partitionName, type Line, type Upstairs } from './tavernLoft';
-import { TAVERN_ROOMS } from './tavernLodgings';
-import { ghostOf, RoomGhost } from './roomGhosts';
+import { TAVERN_DECK, TAVERN_FLOOR_PASSES, TAVERN_LEAF, TAVERN_LOFT_NAME, TAVERN_TOPS, PARTITIONS, partitionName, type Line, type Upstairs } from './tavernLoft';
+import { TAVERN_CABINET, TAVERN_ROOMS } from './tavernLodgings';
+import { ghostOf, RoomGhost, WALL_GHOST } from './roomGhosts';
 import type { Build } from './rooms';
 
 /** how far under its floor its underside is (m), a kind's `k.w` thinning all of it wherever it stands, and how far
@@ -34,9 +34,21 @@ on('roomLeft', id => {
 /** Whether partition `line` stands between the camera at `eye` and `him` (the room's frame). */
 function between({ along, at, from, to }: Line, eye: Vec3, him: Vec3): boolean {
   const [e, h] = along === 'x' ? [eye.z - at, him.z - at] : [eye.x - at, him.x - at];
-  if (e * h >= 0) return false;
-  const t = e / (e - h), across = along === 'x' ? eye.x + (him.x - eye.x) * t : eye.z + (him.z - eye.z) * t;
+  // Clear the thickness of the posts and near plane before bringing the wall back.
+  if (e * h >= 0 && Math.abs(e) > 0.16) return false;
+  const t = e * h >= 0 ? 0 : e / (e - h);
+  const across = along === 'x' ? eye.x + (him.x - eye.x) * t : eye.z + (him.z - eye.z) * t;
   return across > from - PAST_END && across < to + PAST_END;
+}
+
+/** The camera-to-hero segment against a fixture's footprint, including the shoulder beside the eye.
+ *  Test along the two box axes, then perpendicular to the sightline. */
+function blocks({ min, max }: Box3, eye: Vec3, him: Vec3): boolean {
+  if (Math.max(eye.x, him.x) < min.x || Math.min(eye.x, him.x) > max.x ||
+      Math.max(eye.z, him.z) < min.z || Math.min(eye.z, him.z) > max.z) return false;
+  const x = him.z - eye.z, z = eye.x - him.x;
+  const distance = x * (min.x + max.x - 2 * eye.x) + z * (min.z + max.z - 2 * eye.z);
+  return Math.abs(distance) <= Math.abs(x) * (max.x - min.x) + Math.abs(z) * (max.z - min.z);
 }
 
 /** The room's lamps that go up with him: each where it hangs below and where it shines from upstairs. */
@@ -106,6 +118,18 @@ export function liveTavernLoft(b: Build): void {
     const to = thinned(part.name === TAVERN_DECK || part.userData.roomSurface ? boards : things);
     part.material = Array.isArray(part.material) ? part.material.map(to) : to(part.material);
   };
+  // Claim the leaves before their parent partitions. Each can block the eye on its own side of the wall.
+  b.g.updateMatrixWorld(true);
+  const local = b.g.matrixWorld.clone().invert();
+  const fixture = (node: Node, wall: number) => {
+    const ghost = new RoomGhost();
+    ghost.take(node, new Set());
+    const box = boundsOf(node).applyMatrix4(local).expandByScalar(0.22);
+    return { ghost, box, wall };
+  };
+  const fixtures = TAVERN_LOFT.rooms.map(({ side }, i) =>
+    fixture(tops.getObjectByName(`${TAVERN_LEAF} ${i + 1}`)!, side === 'back' ? 0 : 1));
+  fixtures.push(fixture(rooms.getObjectByName(TAVERN_CABINET)!, 2));
   // (each partition a kind of its own, as the room's own walls are: seen through while it's between the camera and him)
   const ghosts = PARTITIONS.map((line, k) => {
     const ghost = new RoomGhost();
@@ -128,12 +152,20 @@ export function liveTavernLoft(b: Build): void {
     // (from the hall, the eye under the floor, none of the rooms' furniture can be seen: half of all the hall's view
     // drew was beds and washstands behind a ceiling)
     rooms.visible = !under() || _eye.y > TAVERN_LOFT.top - UNDERSIDE;
+    const shoulder = standsAloft() && viewMode() === 'third';
     for (const { line, ghost } of ghosts) {
-      ghost.toward = standsAloft() && viewMode() === 'third' && between(line, _eye, _him) ? 1 : 0;
+      ghost.toward = shoulder && between(line, _eye, _him) ? 1 : 0;
       ghost.ease(dt);
       if (gone <= 0) continue;
       ghost.kind.k.value.set(0, 0, 0, EVERYWHERE);
-      ghost.kind.whole.value = gone;
+      ghost.kind.whole.value = Math.max(gone, ghost.kind.whole.value);
+    }
+    for (const { ghost, box, wall } of fixtures) {
+      ghost.toward = shoulder && (ghosts[wall].ghost.toward || blocks(box, _eye, _him)) ? 1 : 0;
+      ghost.ease(dt);
+      // Multiple layers of solid wood still black out the player at ordinary wall opacity.
+      if (gone > 0) ghost.kind.k.value.set(0, 0, 0, EVERYWHERE);
+      ghost.kind.whole.value = Math.max(gone, ghost.kind.whole.value / WALL_GHOST);
     }
     lamps(dt);
     // (a partner up there hidden with its floor from above, or he'd stand on nothing over the room)

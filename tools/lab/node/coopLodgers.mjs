@@ -4,8 +4,7 @@
 // and on that floor; from the hall below, the host must not see him. `--canary` has the host stand downstairs for the
 // first reading, which must read as the guest not shown.
 
-/** the upper floor's height (m), and how far off it a sat or lain body may be drawn */
-const FLOOR = 2.8;
+/** how far off the upper floor a sat or lain body may be drawn (m) */
 const OFF = 0.15;
 /** frames for the tavern to be gone into, for him to sit or lie, for it to be heard, and for him to get up */
 const ENTER_FRAMES = 240;
@@ -49,13 +48,13 @@ export async function lodgersShared(pair, callPage, lines, { canary = false, pic
 }
 
 /** What's wrong with how the host shows the guest on the `kind` seat. */
-function faultsOf(kind, { down, laid, high, shown }) {
+function faultsOf(kind, { down, laid, high, floor, shown }) {
   const faults = [];
   if (!shown) faults.push(`the guest on the ${kind} isn't shown to the host`);
   if (down < WHOLE) faults.push(`the host shows the guest ${percent(down)} down on the ${kind}`);
   if (kind === 'bed' && laid < WHOLE) faults.push(`the host shows the guest ${percent(laid)} laid back on the bed`);
   if (kind === 'stool' && laid > 1 - WHOLE) faults.push('the host shows the guest laid back on a stool');
-  if (Math.abs(high - FLOOR) > OFF) faults.push(`the host shows the guest ${high.toFixed(2)} m up on the ${kind}`);
+  if (Math.abs(high - floor) > OFF) faults.push(`the host shows the guest ${high.toFixed(2)} m up on the ${kind}`);
   return faults;
 }
 

@@ -170,6 +170,8 @@ function partitionAlong(b: Build, loft: Node, tops: Node, z: number, from: numbe
     hung.name = `${TAVERN_LEAF} ${door.number}`;
     hung.position.set(px, top, z + pz);
     hung.rotation.y = into * door.hinge * door.open;
+    // A swung leaf can fill the camera while the eye is still on the hero's side of the frame.
+    keepApart(hung, true);
     tops.add(hung);
     keepOff(b, px, z + pz, ex, z + ez, 'keep', true, undefined, KEEPS);
   }

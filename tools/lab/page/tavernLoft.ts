@@ -7,7 +7,9 @@
 import { Mesh, Vec3 } from './sceneApi.ts';
 import type { SeeThrough } from '../../../src/core/seeThrough';
 import { HOUSES } from '../../../src/data/houses';
-import { partitionName, TAVERN_LOFT_NAME, TAVERN_TOPS } from '../../../src/world/tavernLoft';
+import { partitionName, TAVERN_LEAF, TAVERN_LOFT_NAME, TAVERN_TOPS } from '../../../src/world/tavernLoft';
+import { TAVERN_CABINET } from '../../../src/world/tavernLodgings';
+import { DOORWAY } from '../../../src/world/tavernDoors';
 import type { Lab, Pictured, Report } from './lab';
 import { G } from '../../../src/state';
 import { enterRoom } from '../../../src/game/rooms';
@@ -72,7 +74,53 @@ const WALKS: readonly Walk[] = [
 ];
 
 /** what `--parts` may name */
-export type LoftPart = 'walks' | 'seats' | 'labels' | 'clearance' | 'pictures';
+export type LoftPart = 'walks' | 'seats' | 'labels' | 'clearance' | 'rooms' | 'pictures';
+
+/** Look across the upstairs doors and the large wardrobe with the player's own camera. */
+async function bedrooms(lab: Lab, lines: string[], problems: string[], moments: Pictured[]): Promise<void> {
+  const room = builtRoom('tavern').group;
+  const ceiling = HOUSES.tavern.high - top;
+  lines.push(`hall to deck ${top} m, bedrooms ${ceiling.toFixed(2)} m, doors ${DOORWAY.high} m`);
+  if (top < 3 || ceiling < 3.3) problems.push('tavernloft: low ceiling');
+  for (const [view, name, at, facing] of [
+    ['third', 'wardrobe', [-0.58, -2.02], -Math.PI / 2],
+    ['third', 'reverse', [1.9, -2.9], Math.PI / 2],
+    ['third', 'open door', [-0.15, 1.75], Math.PI / 2],
+    ['third', 'bedside', [-2.6, 3.22], 0],
+    ['first', 'fifth doorway', [2.5, 0.18], 0],
+    ['first', 'corridor', [-3.2, 0.3], Math.PI / 2],
+  ] as const) {
+    await viewAs(lab, view);
+    setAloft(true);
+    await lookingAt(lab, at, facing);
+    await lab.step(36);
+    const eye = room.worldToLocal(G.camera.position.clone());
+    lines.push(`${name} eye: ${[eye.x, eye.y - top, eye.z].map(v => v.toFixed(2)).join(', ')}`);
+    if (!standsAloft()) problems.push(`tavernloft: downstairs at ${name}`);
+    if (view === 'first' && DOORWAY.high - (eye.y - top) < 0.55) {
+      problems.push(`tavernloft: low lintel at ${name}`);
+    }
+    const check = (id: string, clear: boolean): void => {
+      let count = 0;
+      room.getObjectByName(id)?.traverse(node => {
+        if (!(node instanceof Mesh)) return;
+        for (const mat of [node.material].flat()) {
+          const fade = (mat as { seeThrough?: SeeThrough }).seeThrough?.whole.value;
+          if (fade !== undefined && (clear ? fade > 0.98 : fade === 0)) count++;
+        }
+      });
+      if (!count) problems.push(`tavernloft: ${id} didn't ${clear ? 'clear' : 'return'} at ${name}`);
+    };
+    if (name === 'wardrobe' || name === 'reverse') check(TAVERN_CABINET, true);
+    if (name === 'open door') check(`${TAVERN_LEAF} 4`, true);
+    if (view === 'first') {
+      check(TAVERN_CABINET, false);
+      rooms.forEach((_, i) => check(`${TAVERN_LEAF} ${i + 1}`, false));
+    }
+    moments.push(await lab.screen(`tavernloft ${name}`));
+  }
+  await viewAs(lab, 'third');
+}
 
 /** Both turns and the real, merged room as the shoulder camera passes through its partitions. */
 async function clearance(lab: Lab, lines: string[], problems: string[], moments: Pictured[]): Promise<void> {
@@ -184,6 +232,7 @@ export async function tavernLoft(lab: Lab,
     moments.push(...found.moments);
   }
   if (options.parts.includes('clearance')) await clearance(lab, lines, problems, moments);
+  if (options.parts.includes('rooms')) await bedrooms(lab, lines, problems, moments);
   if (!pictures) return { text: lines.join('\n'), problems, moments };
   setAloft(false);
   await stand(lab, [0.2, 2.9], Math.PI + 0.5);

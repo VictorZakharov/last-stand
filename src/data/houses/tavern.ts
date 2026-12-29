@@ -21,8 +21,8 @@ declare module '../houses' {
  *  a quarter turn against a side wall in the narrow ones, clear of every lamp, bed and peg on its way. From Victor's review of
  *  #1692: "I think we need a full second floor here. Nobody would build a tavern's second floor to add 1/4 of a floor." */
 export const TAVERN_LOFT = {
-  // Keep the tread depth while giving both approaches room for the turn around the rail.
-  top: 2.8, stair: { x1: -3.9, head: 0.9, foot: 3.3, steps: 13 }, corridor: { back: -0.75, front: 1.35 },
+  // Extra rise without taking space from either turn around the rail.
+  top: 3.15, stair: { x1: -3.9, head: 0.9, foot: 3.3, steps: 15 }, corridor: { back: -0.75, front: 1.35 },
   rooms: [
     { side: 'back', from: -5.4, to: 0.6, door: -1.0, hinge: 1, open: 2.2 },
     { side: 'back', from: 0.6, to: 5.4, door: 1.95, hinge: 1, open: 2.96 },
@@ -32,21 +32,23 @@ export const TAVERN_LOFT = {
   ],
 } as const;
 
+const upstairs = { low: TAVERN_LOFT.top + 0.8, high: TAVERN_LOFT.top + 1.6 };
 export const HOUSE: House = {
   // (the cottage east of the square, its door on the road to the Crypt's portal, where a party passes on its way to a
   // run: from play, the owner's pick on the village's map)
-  id: 'tavern', cottage: TAVERN_COTTAGE, name: 'Ember & Oak', half: [5.4, TAVERN_HALF_DEPTH], high: 5.6,
+  id: 'tavern', cottage: TAVERN_COTTAGE, name: 'Ember & Oak', half: [5.4, TAVERN_HALF_DEPTH], high: TAVERN_LOFT.top + 3.45,
   upper: TAVERN_LOFT.top,
   // (as the house has them outside, world/tavernHouse.ts: a pair each side upstairs at the back, three over the door,
   // one in each side wall, a hand's breadth or two along from it where a curtain or a bed needs the wall: from Kenneth,
   // "its fine if it does not allign exaclty with the outside"; below, two at the back and the west wall's, back from its middle where the stair climbs)
   windows: [
-    { side: 'back', x: -3.1, low: 3.6, high: 4.4 }, { side: 'back', x: 3.1, low: 3.6, high: 4.4 },
+    { side: 'back', x: -3.1, ...upstairs }, { side: 'back', x: 3.1, ...upstairs },
     { side: 'back', x: -4.0, low: 1.2, high: 2.1 },
-    { side: 'front', x: -3.15, low: 3.6, high: 4.4 }, { side: 'front', x: -0.35, low: 3.6, high: 4.5, half: 0.66, lights: 3 },
-    { side: 'front', x: 2.97, low: 3.6, high: 4.4 },
-    { side: 'west', x: -0.4, low: 3.6, high: 4.4 }, { side: 'west', x: 2.0, low: 1.2, high: 2.1 },
-    { side: 'east', x: 0.3, low: 3.6, high: 4.4 },
+    { side: 'front', x: -3.15, ...upstairs },
+    { side: 'front', x: -0.35, low: upstairs.low, high: upstairs.high + 0.1, half: 0.66, lights: 3 },
+    { side: 'front', x: 2.97, ...upstairs },
+    { side: 'west', x: -0.4, ...upstairs }, { side: 'west', x: 2.0, low: 1.2, high: 2.1 },
+    { side: 'east', x: 0.3, ...upstairs },
   ],
   // (a speak-hole to see who knocks after hours)
   door: 'grilled',

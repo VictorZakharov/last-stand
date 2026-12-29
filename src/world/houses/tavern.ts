@@ -245,7 +245,7 @@ export function* build(group: Node): Generator<void, Built<TavernBuilt>, undefin
   board.write((cx, w, h) => drawPartyBoard(cx, w, h));
   const west = onWall(g, id, 'west');
   // (over the stair, lighting it and the landing)
-  lantern(west, M, -1.7, 4.5, 0, 0, 1, { ...LANTERN, intensity: 22, reach: 8, out: 1.3 });
+  lantern(west, M, -1.7, TAVERN_LOFT.top + 1.7, 0, 0, 1, { ...LANTERN, intensity: 22, reach: 8, out: 1.3 });
   banner(west, M, -2.4, high - 0.35, [0.36, 0.18, 0.04], rng, 0.7);
   const tavernSign = new Node();
   tavernSign.name = 'tavern-sign';
@@ -259,7 +259,7 @@ export function* build(group: Node): Generator<void, Built<TavernBuilt>, undefin
   // (the back wall: crossed axes and a shield beside the hearth, a shelf of plates and jugs the other side)
   const back = onWall(g, id, 'back');
   // (over the stair now: the upper floor's joists come lower than they hung)
-  crossedAxes(west, M, -3.1, 4.3);
+  crossedAxes(west, M, -3.1, TAVERN_LOFT.top + 1.5);
   // (the pottery from a stream of its own: what's built after it, the herbs, stays put however the shelves fill)
   const potter = mulberry(733), pottery = potteryOn(back);
   plateShelf(back, pottery, M, -2.3, 1.45, 1.4, potter);
@@ -285,7 +285,7 @@ export function* build(group: Node): Generator<void, Built<TavernBuilt>, undefin
   // (from the upper floor's joists, its light under its wheel: over it, it burnt a white patch on them)
   const wheel = chandelier(g, M, 0.35, 2.84, 1.05, TAVERN_LOFT.top - 0.24);
   wheel.intensity = CHANDELIER_LIGHT;
-  wheel.position.y = 2.0;
+  wheel.position.y = TAVERN_LOFT.top - 0.8;
   carpet(g, M, 0.2, 2.2, 2.0, 1.4, DYES.door, 77);
   // (one lost page behind the bar while the hunt shows it: world/parchments.ts)
   buildRoomParchment(g, 'tavern', 1.8, -1.4);

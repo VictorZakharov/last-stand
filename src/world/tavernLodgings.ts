@@ -23,6 +23,8 @@ import {
 const { top, stair, corridor, rooms } = TAVERN_LOFT, [hx, hz] = HOUSES.tavern.half;
 /** the name of the furniture in the lodgers' rooms, all of it under one node */
 export const TAVERN_ROOMS = 'tavern lodgers';
+/** Tall furniture on either face of the divider between the rear bedrooms. */
+export const TAVERN_CABINET = 'tavern wardrobe and drawers';
 /** the ways a piece's back may face (rad): to the back wall, the front, the west, the east */
 const TURN = { back: 0, front: Math.PI, west: Math.PI / 2, east: -Math.PI / 2 };
 /** the lodgers' blankets, each its wool and the one folded at its foot */
@@ -301,7 +303,10 @@ export function furnish({ b, loft, tops, T, cloths, pictures, partitionName }: F
   // (against the wall beside the chimney, clear all round to be opened: between a bed's foot and the table, squeezed,
   // it was "what the hell is this, either get rid of it, or fix fix it")
   trunk(placed(b, inside, 2.06, -hz, 0, 0.84, 0.5), M);
-  wardrobe(placed(b, inside, 0.68, -2.45, west, 1.06, 0.52), M);
+  const cabinet = new Node();
+  cabinet.name = TAVERN_CABINET;
+  inside.add(cabinet);
+  wardrobe(placed(b, cabinet, 0.68, -2.45, west, 1.06, 0.52), M);
   // (one stool each: the first's toward the outer wall, so he faces the room and its lamp, which was behind his back;
   // the second's can't be, its door swings there, so that room's light is over its table, `LAMPS`)
   tableFor(b, inside, T, -3.72, -1.3, [-1]);
@@ -309,7 +314,7 @@ export function furnish({ b, loft, tops, T, cloths, pictures, partitionName }: F
   windowSeat(b, loft, M, cloths);
   hangings({ g, tops, M, cloths, pictures, partitionName });
   // --- what each lodger brought ---
-  drawers(placed(b, inside, 0.54, -2.54, east, 0.94, 0.45), M, cloths);
+  drawers(placed(b, cabinet, 0.54, -2.54, east, 0.94, 0.45), M, cloths);
   pack(set(inside, -5.34, -2.0 + 0.3, west), M, cloths, '#8a5a24');
   boots(set(inside, 0, 0, 0), M, -1.12, -3.35, 0.3);
   boots(set(inside, 0, 0, 0), M, 4.02, -2.85, -0.5, '#2f2622');
@@ -327,7 +332,8 @@ export function furnish({ b, loft, tops, T, cloths, pictures, partitionName }: F
   sideTable(placed(b, loft, 0.45, corridor.back + 0.06, back, 0.72, 0.28), M, cloths);
   linenChest(placed(b, loft, 3.75, corridor.front - 0.08, front, 0.86, 0.32), M, cloths, ['#7d2f22', '#2f4a5e', '#8a5a24']);
   // Keep the landing clear. The potted bay stands in the recess beside the wardrobe.
-  bay(set(inside, 1.02, -3.5, back), M, 0.23);
+  bay(set(cabinet, 1.02, -3.5, back), M, 0.23);
+  keepApart(cabinet, true);
   b.obstacles.push({ x: 1.02, z: -3.5, r: 0.17, h: top + 0.9, aloft: true });
   // (the lamps: one by each door inside, two on the corridor's back partition)
   const [inBack, inFront, inHall] = [corridor.back - LAMP_OUT, corridor.front + LAMP_OUT, corridor.back + LAMP_OUT];

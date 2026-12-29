@@ -5,7 +5,7 @@ import { filmWritten } from '../sceneFilm.mjs';
 import { COMMON_OPTIONS } from '../optionKit.mjs';
 
 /** its parts, as `--parts` names them */
-const PARTS = ['walks', 'seats', 'labels', 'clearance', 'pictures'];
+const PARTS = ['walks', 'seats', 'labels', 'clearance', 'rooms', 'pictures'];
 
 /** its film's frames a second (page/tavernLieFilm.ts) */
 const FILM_RATE = 30;
@@ -20,7 +20,7 @@ export default {
       kind: 'list',
       choices: PARTS,
       usage: 'a,b',
-      help: 'walks, seats and beds, labels, landing and camera clearance, pictures (all by default)',
+      help: 'walks, seats and beds, labels, landing and camera clearance, bedroom views, pictures (all by default)',
     },
     canary: { kind: 'switch', help: 'the upper floor laid flat on the room\'s: the walks must find it' },
     film: { kind: 'switch',

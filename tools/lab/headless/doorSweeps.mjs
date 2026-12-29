@@ -5,7 +5,7 @@
 /** a door's leaf: how far out from its pins it's read, from where its hinges' irons end to its free edge (m) */
 const LEAF = { from: 0.12, to: 1.25 };
 /** the heights over the floor it's read between: over the boards and the rugs, under the doorway's head (m) */
-const HEIGHTS = { low: 0.05, high: 1.95 };
+const HEIGHTS = { low: 0.05, high: 2.4 };
 /** how near its line shut isn't read (m): its frame, and what hangs on the partition past it */
 const SHUT_CLEAR = 0.08;
 /** what the leaf itself is called, its number after it (src/world/tavernLoft.ts) */
