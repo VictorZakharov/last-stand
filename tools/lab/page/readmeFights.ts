@@ -1,0 +1,134 @@
+// tools/lab readme: the README's pictures of two boss fights, seen from the ground beside them: the Stag of Ash
+// breathing fire at the hero in the Thornwood, and the Ossuary Twins with their chain hauled tight and him between
+// them. The camera is the developer mode's (src/dev/freeCam.ts), as photo mode opens in no fight, and the frame is
+// saved by Take photo, its panels hidden. Each attack is the game's own, up to its moment; the hero stands still.
+import { Vec3 } from './sceneApi.ts';
+import { freeCamOn, placeFreeCam, setFreeCam } from '../../../src/dev/freeCam';
+import { G } from '../../../src/state';
+import { inObstacle } from '../../../src/world/collision';
+import { pastWall } from '../../../src/world/edge';
+import { groundHeight } from '../../../src/world/ground';
+import { lineClear } from '../../../src/world/navigation';
+import * as bossFight from './boss';
+import { onLane, sideLane } from './bossStag';
+import type { Lab, Pictured } from './lab';
+import { taken } from './readmePhotos';
+import * as twinsFight from './twins';
+import { eitherSide } from './twinsHaul';
+
+/** the wave either fight is had on */
+const WAVE = 15;
+/** the hero's life held through a picture (share of it whole): in a fight, and alive at its end */
+const LIFE = 0.6;
+
+/** The floor under `at`, `up` m over it. */
+const over = (at: Vec3, up: number): Vec3 => new Vec3(at.x, groundHeight(at.x, at.z) + up, at.z);
+
+/** the page's class photo mode hides every panel by (ui/styles/_photo.scss) */
+const NO_PANELS = 'photo';
+
+/** `label` pictured by the free camera at `eye` looking at `look`, no panel over it, after `frames` more of the fight,
+ *  `held` run on each. */
+async function filmed(
+  lab: Lab, label: string, note: string, eye: Vec3, look: Vec3, frames: number, held: () => Record<string, never>,
+): Promise<Pictured> {
+  setFreeCam(true);
+  if (!freeCamOn()) throw new Error('lab: readme: the free camera never came on (a dev build has it)');
+  const way = look.clone().sub(eye);
+  placeFreeCam(eye, Math.atan2(-way.x, -way.z), Math.atan2(way.y, Math.hypot(way.x, way.z)));
+  document.body.classList.add(NO_PANELS);
+  try {
+    await lab.step(frames, held);
+    return await taken(lab, label, note, held);
+  } finally {
+    document.body.classList.remove(NO_PANELS);
+    setFreeCam(false);
+  }
+}
+
+/** The run's wave made `WAVE`, with no more of it to come. */
+function onlyThis(): void {
+  const run = G.run!;
+  run.wave = WAVE;
+  run.queue = [];
+  run.phase = 'fighting';
+}
+
+/** The hero kept at `at` facing `facing`, alive: a frame's input, none. */
+function standing(at: Vec3, facing: number): Record<string, never> {
+  const hero = G.player;
+  hero.place(at, facing);
+  hero.life = hero.stats.maxLife * LIFE;
+  return {};
+}
+
+/** the ground between the Stag and the hero (m), and the frames from its breath's start to the fire reaching him */
+const STAG_AWAY = 7;
+const BREATHED = 116;
+/** the camera on the Stag: along its way at him, across it and over the ground, and the point on that way looked at (m) */
+const STAG_EYE = { along: 4.6, across: -9.8, up: 1.5 };
+const STAG_LOOK = { along: 3.7, up: 3.05 };
+
+/** The Stag of Ash breathing fire at the hero. */
+export async function stag(lab: Lab): Promise<Pictured> {
+  const fixture = { view: 'top' as const };
+  await bossFight.standIn(lab, fixture, 'forest');
+  const lane = sideLane();
+  const boss = await onLane(lab, { fixture, canary: false }, lane);
+  onlyThis();
+  const { way } = lane;
+  const across = new Vec3(way.z, 0, -way.x);
+  const at = boss.pos.clone().addScaledVector(way, boss.radius + G.player.radius + STAG_AWAY).setY(0);
+  const facing = Math.atan2(-way.x, -way.z);
+  const held = (): Record<string, never> => {
+    // (its breath alone: charging, it left the picture)
+    boss.brain.chargeT = 99;
+    return standing(at, facing);
+  };
+  await lab.step(20, held);
+  Object.assign(boss, { dazed: 0, cd: 0 });
+  boss.brain.breathT = 0;
+  await lab.until(() => boss.action?.name === 'breath', 300, 'the Stag never breathed', held);
+  const eye = boss.pos.clone().addScaledVector(way, STAG_EYE.along).addScaledVector(across, STAG_EYE.across);
+  const look = boss.pos.clone().addScaledVector(way, STAG_LOOK.along);
+  return filmed(lab, 'stag', 'the Stag of Ash breathing fire at the hero', over(eye, STAG_EYE.up),
+    over(look, STAG_LOOK.up), BREATHED, held);
+}
+
+/** where the hero stands between the Twins: south of the Crypt's dais, the moon over them; and the way from Slab to
+ *  Reliquary (a step of 1 m) */
+const BETWEEN = new Vec3(0.2, 0, -7.5);
+const ALONG = new Vec3(1, 0, 0);
+/** how far off that spot a clear one is looked for (m), as the arena's props are laid */
+const TRIED = [0, 1, -1, 2, -2, 3, -3];
+/** the camera on them from the hero: how far, the way (rad), how high, and how high over him it looks (m) */
+const TWINS_EYE = { away: 8.4, turn: 2.88, up: 1.5, look: 2.25 };
+/** the way he faces, and frames from the haul's start to the chain slack again, the Twins drawn in (a frame sooner
+ *  the hit's red is over the picture) */
+const TWINS_FACING = 3.78;
+const HAULED = 74;
+
+/** Whether the Twins fit either side of `at` with nothing between any of the three and `eye`. */
+function clearFor(at: Vec3, eye: Vec3): boolean {
+  if (pastWall('crypt', eye.x, eye.z, new Vec3()).by > -1 || inObstacle(eye, 0.8) || inObstacle(at, 2)) return false;
+  const [slab, reliquary] = [-5, 5].map((along) => at.clone().addScaledVector(ALONG, along));
+  if (inObstacle(slab, 1.6) || inObstacle(reliquary, 1.6)) return false;
+  return [slab, at, reliquary].every((spot) => lineClear(eye.x, eye.z, spot.x, spot.z, 0.7));
+}
+
+/** The Ossuary Twins, the hero caught between them on their chain. */
+export async function twins(lab: Lab): Promise<Pictured> {
+  await twinsFight.standIn(lab, { view: 'top' }, 'crypt');
+  const { slab, reliquary } = await twinsFight.pairAt(lab, 9, false);
+  onlyThis();
+  const back = new Vec3(Math.sin(TWINS_EYE.turn), 0, Math.cos(TWINS_EYE.turn)).multiplyScalar(TWINS_EYE.away);
+  const spots = TRIED.flatMap((x) => TRIED.map((z) => BETWEEN.clone().add(new Vec3(x, 0, z))));
+  const at = spots.find((spot) => clearFor(spot, spot.clone().add(back)));
+  if (!at) throw new Error('lab: readme: no clear ground by the Crypt\'s dais for the Twins');
+  G.player.place(at, TWINS_FACING);
+  slab.pos.copy(at).addScaledVector(ALONG, -9);
+  eitherSide(slab, reliquary);
+  const eye = over(at.clone().add(back), TWINS_EYE.up);
+  return filmed(lab, 'twins', 'the Ossuary Twins, their chain hauled with the hero between them', eye,
+    over(at, TWINS_EYE.look), HAULED, () => standing(at, TWINS_FACING));
+}

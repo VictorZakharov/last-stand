@@ -203,7 +203,7 @@ line is At a glance below, made from its module; [`WRITING.md`](WRITING.md) how 
 - `rainboss`: Hailfletch held on every boss (#1520): each stood alone where the rain is aimed, its arrows counted a volley; more than its own ground's share of a shower (its radius and an arrow's strike over the area's) is a problem, and so is none at all (`--canary`: arrows strike wherever their point meets a body, as they did, and a tall boss catches a whole shower before it spreads)
 - `rainreach`: Hailfletch kept off the ranger and the foes striking at him: a foe of every melee kind (no boss) stood round him inside its reach, the rain held at his feet, at one of them, 4 m ahead, swung past him, at the wall and by touch, in every view; its area's middle nearer him than their numbers need (the longest blow, the widest foe, the area's radius), an arrow on a foe in reach, the skill's `minRange` under that need and a far foe never struck are problems (`--canary`: the least distance taken to nothing) (in full: [`commands/rainreach.md`](commands/rainreach.md))
 - `range`: every joint against a body's ranges frame by frame, standing, walking, attacking and turning: each angle past its range and where, the frame's time, the weapon through his body, the arms at their stops (in full in `commands/range.md`)
-- `readme`: the README's pictures, each a moment posed and pictured as the player sees it (the village, the party round its campfire, the hall of heroes, the stash, a fight in each battleground, the choice after a wave, a party of four in a fight and one of them down, a partner raising him; `--shots`, `--class`, `--after`: `docs/screenshots/AGENTS.md`)
+- `readme`: the README's pictures and the home page's, each a moment posed and pictured as the player sees it or as photo mode saves it (the village, Highwarden and its rooms, the Homestead furnished, the War Table, Bertram talking, chess with Brother Hollis, two bosses, a fight, a party; `--shots`, `--class`, `--after`: `docs/screenshots/AGENTS.md`)
 - `recorder`: what the always-on performance recorder costs a frame in a fight (its calls timed against 0.05 ms a frame), the trace a send would make of it, sent to a traces service of the lab's own and read back with its token; and a page hidden for 3 s between two frames, which is no stall of the game's
 - `relay`: what a round trip through the co-op relay is made of, from this PC: the relay's ping, a message from one socket to another through it on one clock, both with a 4-player fight's messages, and the ping read by a busy thread, which must read longer (`--server` another relay; in full in `commands/relay.md`)
 - `resize`: what the window's change of size costs, as going full screen on a phone changes it (two steps and full): the drawing buffer set once a side at most and fitted to the window in the frame after, the frame's box, blood mask, photo crop and a turn to portrait (`--canary` sets the buffer twice, and leaves it unfitted). `--hud` watches the HUD frame by frame through a fullscreen exit and a window restore: no frame with a text or a picture unpainted, the new pieces of the bottom bar shown in one frame, and made before the lobby first showed (`--hud --canary` paints a few texts a frame and shows each piece as it comes). `--drag` drags the window by its corner, a new size every frame, in the village and in a run: each frame's work by its parts against the still frames before it, the label atlas never emptied, and the last size sharp once it has stood (`--drag --canary` empties the atlas at each new scale, keeps every texture let go and makes the scene's targets at every size) (in full: [`commands/resize.md`](commands/resize.md))
@@ -445,21 +445,24 @@ line is At a glance below, made from its module; [`WRITING.md`](WRITING.md) how 
 - `ui`: the game's UI as the player sees it, in its states: in full in [`commands/ui.md`](commands/ui.md).
 - `resize`: what the window's change of size costs (a phone's full screen, the HUD through leaving it, a window
   dragged by its corner): in full in [`commands/resize.md`](commands/resize.md).
-- `readme`: the README's pictures (`page/readmeShots.ts`, written to `out/readme/<shot>.png` at the screen's own
-  pixels: `--screen 1600x900@1`), each a moment posed and pictured by `lab.screen`, the page's UI over the frame:
-  `village` (the hero before the fountain at 17:30, over the shoulder), `campfire` (a party of four round it at
-  21:30), `hall` (the hero selection screen), `stash` (the chest's panels, a full set worn and 34 items of every
-  rarity), `forest` (over the shoulder, the hero's skill cast at seven of its foes), `crypt` (from above at the
-  game's close zoom, before the dais), `choice` (the choice after a wave, nine items in the bag by rarity), `party`
-  (four heroes in the Crypt, each in a colour, class and gear of its own) and `down` (one of them down, the local
-  hero holding E to raise him). `--shots a,b` takes some; `--class` is the local hero (the README's are the mage's,
-  and `forest` the warrior's: `--class warrior --shots forest`); `--after n` pictures a fight n frames after its
-  skill is let go, to choose a moment. `--jpeg` writes each as a JPEG too, at the quality the repo keeps (`public/share.jpg`, the link's card). The dev build's tab and the close views' hint to click are
-  hidden. The partners are heroes built as a room builds them (`net/session.ts` `makePlayer`) and stood by their
-  reported state, the game's role set to host: one page and no room, so it shows how a party is drawn and says
-  nothing of the link (`coop` plays real rooms). A shot taken alone comes out a little otherwise than in the whole run (the same scene, its particles and the idle elsewhere: 5% of the crypt's pixels), as each follows on from those before it. It is for pictures, not a measure: its one problem is the partner
-  not down as `down` is taken. Copy the chosen pictures into `docs/screenshots` as JPEGs (quality 86: 150 to 460 KB
-  each at 1600x900; `docs/screenshots/AGENTS.md`).
+- `readme`: the README's pictures and the home page's (`page/readmeShots.ts`, written to `out/readme/<shot>.png` at the
+  screen's own pixels: `--screen 1600x900@1`), each a moment posed. As the player sees it, the page's UI over the
+  frame (`lab.screen`): `village` (the hero before the fountain at 17:30), `hall` (the hero selection screen),
+  `wartable` (the War Table opened on the Gauntlet), `bertram` (asked about his oak), `chess` (ten moves into a game
+  against Brother Hollis), `forest` (the hero's skill cast at seven foes) and `party` (four heroes in the Crypt, each
+  in a colour, class and gear of its own). As the game's Take photo saves it, no panels (`page/readmePhotos.ts`,
+  `page/readmeFights.ts`): `dusk` (the village from over its houses), `castle`, its rooms `keep`, `council`, `armoury`
+  and `gallery`, `home` (the Homestead furnished from the catalogue), and the bosses `stag` and `twins` at an attack
+  each. `--shots a,b` takes some; `--class` is the local hero (the README's are the mage's, and `forest` the
+  warrior's: `--class warrior --shots forest`); `--after n` pictures `forest` and `party` n frames after the skill is let
+  go, to choose a moment. `--jpeg` writes each as a JPEG too, at the quality the repo keeps (`public/share.jpg`, the
+  link's card). The dev build's tab and the close views' hint to click are hidden. The partners are heroes built as a
+  room builds them (`net/session.ts` `makePlayer`) and stood by their reported state, the game's role set to host: one
+  page and no room, so it shows how a party is drawn and says nothing of the link (`coop` plays real rooms). A shot
+  taken alone comes out a little otherwise than in the whole run (the same scene, its particles and the idle
+  elsewhere), as each follows on from those before it. It is for pictures, not a measure: it throws where a moment
+  never came. Copy the chosen JPEGs into `docs/screenshots` (150 to 460 KB each at 1600x900;
+  `docs/screenshots/AGENTS.md`).
 - `wind`: the loading screen's exit as it hands over to the lobby's logo (`page/wind.ts`, `src/ui/logoWind.ts`).
   With `--film` instead, record a real boot through the reveal in `out/wind/loading.mp4` at normal speed
   (`--screen 1280x720@1`, `--first` for a first visit). Requires ffmpeg on the path.

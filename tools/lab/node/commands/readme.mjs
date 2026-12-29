@@ -5,19 +5,24 @@ import { picturePairs, asText, problemsIn, textWithPictureFiles } from '../comma
 import { COMMON_OPTIONS } from '../optionKit.mjs';
 import { writeJpegs } from '../jpegs.mjs';
 
-/** the README's pictures `readme` takes, in the order it takes them (page/readmeShots.ts `SHOTS`) */
-export const README_SHOTS = ['village', 'campfire', 'hall', 'stash', 'forest', 'crypt', 'choice', 'party', 'down'];
+/** the pictures `readme` takes, in the order it takes them (page/readmeShots.ts `SHOTS`) */
+export const README_SHOTS = [
+  'village', 'hall', 'dusk', 'castle', 'keep', 'council', 'armoury', 'gallery', 'home', 'wartable', 'bertram',
+  'forest', 'party', 'stag', 'twins', 'chess',
+];
 
 /** `lab readme`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
-  summary: 'the README\'s pictures, each a moment posed and pictured as the player sees it (the village, the party '
-    + 'round its campfire, the hall of heroes, the stash, a fight in each battleground, the choice after a wave, a '
-    + 'party of four in a fight and one of them down, a partner raising him; `--shots`, `--class`, `--after`: '
+  summary: 'the README\'s pictures and the home page\'s, each a moment posed and pictured as the player sees it or '
+    + 'as photo mode saves it (the village, Highwarden and its rooms, the Homestead furnished, the War Table, '
+    + 'Bertram talking, chess with Brother Hollis, two bosses, a fight, a party; `--shots`, `--class`, `--after`: '
     + '`docs/screenshots/AGENTS.md`)',
-  help: 'the README\'s pictures (docs/screenshots), each a moment of the game posed and pictured as the player '
-    + 'sees it, its UI over the frame: the village, the party round its campfire, the hall of heroes, the stash, a '
-    + 'fight in each battleground, the choice after a wave, a party of four in a fight and one of them down '
-    + '(tools/lab/out/readme; --class the hero, --screen the picture\'s size)',
+  help: 'the README\'s pictures and the home page\'s (docs/screenshots), each a moment of the game posed and '
+    + 'pictured as the player sees it, its UI over the frame, or as photo mode saves it: the village by day and at '
+    + 'dusk, the hall of heroes, Highwarden and four of its rooms, the Homestead furnished, the War Table opened, '
+    + 'Bertram at his bar, a game of chess with Brother Hollis, the Stag of Ash, the Ossuary Twins, a fight in the '
+    + 'Thornwood and a party of four in the Crypt (tools/lab/out/readme; --class the hero, --screen the picture\'s '
+    + 'size)',
   options: {
     shots: { kind: 'list', usage: 'a,b', choices: README_SHOTS, help: 'the shots taken (every one by default)' },
     after: {
