@@ -34,6 +34,7 @@ import { drawRows, extentOfRows, type Prop } from './propRows';
 import { bannerGeo, CRYPT_ENV } from './cryptKit';
 import { boxWithUV, staticShadow, type Updater } from './propKit';
 import type { SunBox } from './arenaRig';
+import type { PlaceMap } from './placeMap';
 import type { BiomeLook } from './props';
 import { mergeStillSteps } from './stillMerge';
 import { Wall } from './wall';
@@ -106,6 +107,8 @@ export interface Room {
   /** the camera's own wall, where it has one: none in a room, which the camera passes, but for the ceilings it
    *  stays under (the Homestead's loft, world/homeLoft.ts) */
   camera?: Wall;
+  /** its own map on the minimap, where it has one (ui/placeMinimap.ts) */
+  map?: PlaceMap;
   /** Optional visibility from above. Rooms without a map keep fog off. */
   sight?: AreaSight;
   /** what a staged camera's flight keeps off besides the room's walls, where it has any: what the camera's boom passes

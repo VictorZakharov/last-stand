@@ -12,10 +12,10 @@ import { G } from '../state';
 const NIGHT_STEPS = 16;
 /** the moonlit night the plan is dimmed to: each colour multiplied by this (its blue kept most, as the game's night
  *  is a bright moonlit one) */
-const MOONLIT = 'rgb(86,98,146)';
+export const MOONLIT = 'rgb(86,98,146)';
 /** the lights laid over the night's plan: each one's warm colour, how far its pool reaches (m) and how bright its
  *  middle is (0 to 1), and the flame's own spot (m) */
-const LIGHTS = {
+export const LIGHTS = {
   lamp: { colour: [255, 184, 112], reach: 4.6, strength: 0.62, flame: 0.28 },
   fire: { colour: [255, 140, 60], reach: 5.2, strength: 0.7, flame: 0 },
 } as const;

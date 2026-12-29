@@ -11,6 +11,7 @@ import type { RoomId } from '../../data/houses';
 import { Color, LitMaterial, Node, Vec3, type PointLight } from '../../engine/api/index.ts';
 import { G } from '../../state';
 import type { Obstacle } from '../../types';
+import type { PlaceMap } from '../placeMap';
 import type { Updater } from '../propKit';
 import type { BiomeLook } from '../props';
 import { RoomLadder } from '../roomLadder';
@@ -58,6 +59,8 @@ export interface FloorBuild<Id extends string> {
   /** Its rooms furnished, a room a step; `lights` are `lamps`', in turn. */
   furnish(yard: Yard, shell: FloorShell, lights: readonly PointLight[]): Generator<void, void, undefined>;
   hands: readonly Hand[];
+  /** its map on the minimap */
+  map(drawn: Pick<PlaceMap, 'drawnWhole'>): PlaceMap;
 }
 
 /** how high a lantern hangs over the floor, and its light under it (m) */
@@ -150,8 +153,24 @@ export function* buildFloor<Id extends string>(group: Node, build: FloorBuild<Id
     for (const part of overhead) part.visible = on;
   };
   const ladder = new RoomLadder(group);
+  /** the floor drawn from above for the minimap: no ceiling, every wall whole, nobody in it */
+  const drawnWhole = (_floor: number, draw: () => void): void => {
+    const [seen, roof] = [{ ...shown }, roofed];
+    for (const side of SIDES) showSide(side, true);
+    walls.held(() => {
+      showRoof(false);
+      walls.show(true, true, shown);
+      try { company.leftOut(draw); }
+      finally {
+        for (const side of SIDES) showSide(side, seen[side]);
+        showRoof(roof);
+      }
+    });
+    walls.show(roofed, roofed, shown);
+  };
   return {
     id, group, wall, obstacles, seats,
+    map: build.map({ drawnWhole }),
     get look(): BiomeLook { return byTheHour(shell.glass, build.sky); },
     byHour: 'windows',
     relief: { half: 1, cell: 1, n: 3, heights: new Float32Array(9), dais: false },

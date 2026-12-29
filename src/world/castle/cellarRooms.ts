@@ -7,6 +7,7 @@ import type { Room } from '../rooms';
 import { aleCellar, coldLarder, grainStore, siegeStores } from './cellarStores';
 import { cells, gaolersRoom, greatVault, wellRoom } from './cellarWorks';
 import { buildFloor, type FloorBuild, type FloorLamp } from './floorPlace';
+import { cellarMap } from './map/keepMaps';
 import { stoneVaults, vaultColumns } from './stoneVaults';
 
 /** a store's lantern, a small room's, and the great vault's two that cast */
@@ -21,7 +22,7 @@ const LAMPS: readonly FloorLamp[] = [
 ];
 
 const CELLARS: FloorBuild<CellarRoomId> = {
-  id: 'castleCellars', plan: CELLAR_PLAN, high: CELLARS_HIGH, arches: ARCHES.cellars, hands: CELLAR_HANDS, lamps: LAMPS, sky: { night: 1.8, day: 1.8 },
+  id: 'castleCellars', plan: CELLAR_PLAN, high: CELLARS_HIGH, arches: ARCHES.cellars, hands: CELLAR_HANDS, map: cellarMap, lamps: LAMPS, sky: { night: 1.8, day: 1.8 },
   stone: (mats) => mats.wall,
   windows: () => [],
   floorOf: (_room, mats) => mats.flags,

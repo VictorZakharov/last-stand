@@ -5,6 +5,7 @@ import { ARCHES } from '../../data/castleStairs';
 import type { Node } from '../../engine/api/index.ts';
 import type { Room } from '../rooms';
 import { buildFloor, type FloorBuild, type FloorLamp } from './floorPlace';
+import { highMap } from './map/keepMaps';
 import { library, RINGS } from './highLibrary';
 import { guardOfHers, maidsRoom, watchRoom } from './highWatch';
 import { bathRoom, bedchamber, HER_HEARTH, wardrobeRoom } from './marshalRooms';
@@ -45,7 +46,7 @@ const windows = (mats: CastleMats): WindowAt[] => [
 const FLAGGED: readonly HighRoomId[] = ['bath', 'watch'];
 
 const HIGH: FloorBuild<HighRoomId> = {
-  id: 'castleHigh', plan: HIGH_PLAN, high: HIGH_CEILING, arches: ARCHES.second, hands: HIGH_HANDS, lamps: LAMPS, sky: { night: 1.8, day: 2.7 },
+  id: 'castleHigh', plan: HIGH_PLAN, high: HIGH_CEILING, arches: ARCHES.second, hands: HIGH_HANDS, map: highMap, lamps: LAMPS, sky: { night: 1.8, day: 2.7 },
   windows,
   floorOf: (room, mats) => (FLAGGED.includes(room) ? mats.flags : mats.floor),
   ceiling: (node, mats) => roomCeilings(node, mats, HIGH_PLAN, HIGH_CEILING, ['library']),

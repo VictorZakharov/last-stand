@@ -282,6 +282,10 @@ others, show some loading bars on those heroes"): the lobby's own hero standing,
 on his tab, the choice on a cold one saying "Readying the Mage 40%" and choosing nothing; then the heroes warmed, every
 one standing and no bar left. Its canary leaves a cold hero's tab without its bar.
 
+`castleHud`, `castleHudTouch` (`page/uiCastleHud.ts`): Highwarden's minimap in the room of the keep with the longest
+name, by mouse and on touch: the map and its title within the window, the title's words not squeezed, and neither over
+the corner's other controls. `--canary` makes the title wider than the window.
+
 `villageHud`, `villageHudTouch` (`page/uiVillageHud.ts`, from play: "move training checklist to the right below minimap,
 and yes, we need a minimap in wardenhollow too"): the village's minimap with the training's tracker under it, the hero
 in the training yard, by mouse and on touch: each within the window, the tracker under the minimap (beside it on a

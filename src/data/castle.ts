@@ -244,3 +244,6 @@ export const CASTLE_HANDS: readonly Hand[] = [
 
 /** the two recruits sparring on the sand (world/castle/spar.ts): their middle, and how far apart they stand (m) */
 export const SPAR = { at: [PLACES.sand.x, PLACES.sand.z] as WardSpot, apart: 2.239 };
+
+/** The orchard's trees, and the two that shade the court (x, z). */
+export const ORCHARD = [[27.2, -36.4], [28.2, -41], [24.4, -42.4], [-14.6, -3.5], [15.6, -3.7]] as const;

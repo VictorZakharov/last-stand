@@ -74,7 +74,7 @@ function banners(yard: Yard, ward: Ward): void {
 
 /** where the ward's lamps stand: two at the foot of the keep's steps, two on the way in from the gate, one beside the arch's
  *  path and one on the way to the kitchens */
-const POSTS = [[-4.9, -10.2], [4.9, -10.2], [4.2, 18.2], [-1.6, 4.2], inFrame(ARCH, -1.95, 2.9), [-15.2, -9.2]] as const;
+export const POSTS = [[-4.9, -10.2], [4.9, -10.2], [4.2, 18.2], [-1.6, 4.2], inFrame(ARCH, -1.95, 2.9), [-15.2, -9.2]] as const;
 
 function lamps(yard: Yard): PointLight[] {
   const { mats, obstacles, floorAt } = yard;

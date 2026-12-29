@@ -1,7 +1,7 @@
 // What dresses the ward: the traders' stalls and the watch's board (stalls.ts), tubs of flowers, the herbs in the kitchen's
 // beds and the weeds at the walls' feet. Keep the goods by the watch, off the patrol's path and clear of the carrier's
 // yoke all the way from the well to the cook.
-import { ARCH } from '../../data/castle';
+import { ARCH, ORCHARD } from '../../data/castle';
 import { inFrame } from '../../data/castlePlan';
 import { mulberry, TAU } from '../../util';
 import { walkedPast } from '../solids';
@@ -18,9 +18,6 @@ import { turfAhead } from './wardGround';
 /** where the tubs of flowers stand: by the keep's door and its pillars, at the inner gate, the traders' and the board, and either side of the arch */
 const TUBS = [[-5.6, -15], [5.6, -15], [-9.0, -14.7], [9.0, -14.7], [-8.6, 1.75], [-1.4, 1.75], [11.4, 3.5], [0.7, 17.4], [16.2, -14.2], [-11.8, -9.2],
   inFrame(ARCH, -2.55, 0.5), inFrame(ARCH, 2.55, 0.5)] as const;
-
-/** the orchard's trees, and the two that shade the court (x, z) */
-const ORCHARD = [[27.2, -36.4], [28.2, -41], [24.4, -42.4], [-14.6, -3.5], [15.6, -3.7]] as const;
 
 /** Herbs, marigolds and roses in the ward. Draw all the tufts together and the flowers together. */
 export function* dressWard(yard: Yard, green: GreenMats, workers: boolean, scenery?: Scenery): Generator<void | PromiseLike<unknown>, ReturnType<typeof turfAhead>, undefined> {

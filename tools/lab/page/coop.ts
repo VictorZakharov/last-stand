@@ -69,6 +69,9 @@ export {
   coopChairDeaf, coopChairFilm, coopChairLog, coopChairNow, coopChairPush, coopChairRise, coopChairSit, coopChairStand,
   coopChairStop, coopChairWatch,
 } from './coopChair';
+export {
+  coopCastleMapChanged, coopCastleMapPing, coopCastleMapSeen, coopCastleMapStand,
+} from './coopCastleMap';
 export { coopChess } from './coopChess';
 export {
   coopEnterHouse, coopFaceHouse, coopHouseMarkLost, coopHousePartyState, coopHouseSeen, coopIntoCave, coopKeepVillage,

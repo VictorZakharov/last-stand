@@ -4,6 +4,7 @@
 import { duelObjective } from './duelHud';
 import { G } from '../state';
 import { uiScales } from './scale';
+import { placeMapHere, placeTitle } from './placeMinimap';
 import { roomMapped } from './roomMinimap';
 import { HOUSES } from '../data/houses';
 import { visitedHome } from '../game/home';
@@ -197,11 +198,12 @@ function minimapOut(shown: boolean): void {
  *  the Homestead, whose rooms the minimap shows (ui/roomMinimap.ts), titled with the house's name. */
 export function updateVillageMinimap(_dt: number, visible: boolean, indoors = false): void {
   if (G.mode === 'run') return;
-  const mapped = indoors && roomMapped(G.arena.room);
+  const place = indoors ? placeMapHere() : null;
+  const mapped = indoors && (!!place || roomMapped(G.arena.room));
   minimapOut(visible || indoors);
   setIndoors(!visible && indoors && !mapped);
-  const owner = mapped && visitedHome();
-  const title = owner ? `${owner.name}’s home` : mapped ? HOUSES[G.arena.room!].name : 'Wardenhollow';
+  const owner = mapped && !place && visitedHome();
+  const title = owner ? `${owner.name}’s home` : mapped ? (place && placeTitle(place)) ?? HOUSES[G.arena.room!].name : 'Wardenhollow';
   if (titleShown !== title) $('.mm-title').textContent = titleShown = title;
 }
 

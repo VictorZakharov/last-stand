@@ -115,9 +115,9 @@ let page: {
 } | null = null;
 
 /** The column's panels the training's tracker stands in: its root, and the room under the spoils (none before the
- *  column is drawn). */
-export const minimapColumnPanels = (): { root: Panel; below: Panel } | null =>
-  column ? { root: column.root, below: column.below } : null;
+ *  column is drawn); its title's too, for the lab. */
+export const minimapColumnPanels = (): { root: Panel; below: Panel; title: Panel } | null =>
+  column ? { root: column.root, below: column.below, title: column.title } : null;
 
 /** The column built for `fit`. */
 function build(fit: Fit): Column {

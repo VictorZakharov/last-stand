@@ -1,0 +1,1 @@
+Highwarden Castle now has a minimap on every floor, inside and out.

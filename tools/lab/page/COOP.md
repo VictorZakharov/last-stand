@@ -12,6 +12,10 @@ place, never at the end.
   moment, a charge read as a copy 6 m off. A mob team's own way out of a fight of AI heroes was missing: the host's
   Leave the run was hidden, the AI hero counted as a partner fighting on (`runsOthersFight`), and the run could
   end only by his fall; it takes him out with it now (`aiHeroesLeave`).
+- `coopCastleMap.ts`: a partner on Highwarden's minimap (`castle`): both in the hall his arrow is bright, on the bridge
+  dim, and gone out to the ward he's ringed at the keep's door on the map of the one inside. A map is read in the task
+  that drew it (`drawNow`): read a task later the engine's canvas is empty, and every spot read nothing. The one inside
+  stands by the door for it: from the hall's middle it lies outside the round as the map opens.
 - `coopChair.ts`: a partner drawing a chess chair out and back (`chess-chair`): each page logs the chair and the hero
   at it every frame, his wrists and ankles in the chair's own frame, and the two logs are lined up by the way he went
   (`lagOf` in `node/coopChairJudge.mjs`, unit tested), as his copy runs behind him by the link. A chair moved at each

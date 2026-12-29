@@ -4,7 +4,9 @@
 // walks, painted again only once it has slid that far: painted where he stood every frame, walking zoomed in would
 // paint and send it 30 times a second.
 import type { RoomId } from '../data/houses';
+import type { PlaceMap } from '../world/placeMap';
 import { drawArenaOnMinimap } from './minimapArena';
+import { drawPlaceOnMinimap } from './placeMinimap';
 import { drawRoomOnMinimap } from './roomMinimap';
 import { drawVillageOnMinimap } from './villageMinimap';
 
@@ -48,10 +50,11 @@ export interface MapView {
   dz: number;
 }
 
-/** Paints the place's map: the fight's arena, the village or a house's rooms (`room`), turned by `yaw`, `s` px of
+/** Paints the place's map: the fight's arena, the village, a house's rooms (`room`) or a place that has a map of its own
+ *  (`place`), turned by `yaw`, `s` px of
  *  the minimap's 200 a metre at the whole place, round `view`, on a picture `size` px across whose middle `side` px
  *  across is the round. */
-export function paintMap(inRun: boolean, room: RoomId | null, yaw: number, side: number, size: number, s: number,
+export function paintMap(inRun: boolean, room: RoomId | null, place: PlaceMap | null, yaw: number, side: number, size: number, s: number,
   view: MapView) {
   return (c: CanvasRenderingContext2D): void => {
     const k = side / REF_W;
@@ -63,6 +66,7 @@ export function paintMap(inRun: boolean, room: RoomId | null, yaw: number, side:
     c.translate(-view.dx * s, -view.dz * s);
     if (inRun) drawArenaOnMinimap(c, REF_W, s, view.zoom);
     else if (room) drawRoomOnMinimap(c, room, REF_W);
+    else if (place) drawPlaceOnMinimap(c, place, REF_W);
     // The GPU map owns the plinth dots separately, like its players and pings.
     else drawVillageOnMinimap(c, REF_W, view.zoom, { x: view.dx, z: view.dz }, undefined, false);
     c.restore();

@@ -192,6 +192,13 @@ export class InnerCut<Id extends string> {
     }
   }
 
+  /** Every wall whole while `draw` runs, and as far gone as each was after it. */
+  held(draw: () => void): void {
+    const were = this.all.map(({ share }) => share);
+    for (const one of this.all) one.share = 1;
+    try { draw(); } finally { this.all.forEach((one, nth) => { one.share = were[nth]; }); }
+  }
+
   /** The rooms seen into through a wall that's gone, or going. */
   opened(): Id[] {
     return this.cuts.flatMap(({ share, rooms }) => (share < 1 ? rooms : []));

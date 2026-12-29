@@ -16,6 +16,8 @@ import { plinthMarks, villageMinimapScale } from './villageMinimap';
 import { askRoomShot, roomFrame, roomMapKey, roomMapped } from './roomMinimap';
 import { paintMap, paintRim, REF_W } from './minimapBackdrop';
 import { glidedAcross, MINIMAP_VIEW, MINIMAP_ZOOM, zoomGliding } from './minimapZoom';
+import { forgetPlaceMaps, onOtherFloor, partnerWays, placeFrame, placeKey, placeMapHere, stepPlaceMap, waysShown } from './placeMinimap';
+import { badgeReach, WayMarks } from './placeWays';
 import { forgetRoomShot } from './roomShot';
 import { state as props } from '../world/destructible';
 import { villageTrees } from '../world/villageTreesSeen';
@@ -27,6 +29,7 @@ import { hollisAwaits } from './sealedDoorMark';
 import { activeMapPings } from './ping';
 import { deliveryWanted, partnersByHouse } from './houseMarks';
 import { seenWithin } from '../core/sight';
+import type { PlaceMap } from '../world/placeMap';
 import { mistCentre, mistRevision, mistRim } from '../core/mist';
 
 /** Camera yaw quantization steps per radian for static background caching (~0.11 deg). */
@@ -49,6 +52,8 @@ const ARROW_GROUND = 2.6;
  *  ratio of 2, 1.3 MB of the labels' atlas (0.6 at its own size); grown past it, an arrow is drawn a little soft */
 const ARROW_PAINT_MOST = 1.5;
 const ARROW_CELL = 24;
+/** how far the arrow itself reaches from its cell's middle (a share of the cell's width) */
+const ARROW_REACH = 0.32;
 const ARROW_SHEET_SIZE = ARROW_COLS * ARROW_CELL;
 /** the finest the arrows' sheet is painted (canvas px per px of it): the atlas's tallest slot. Painted finer, it had
  *  no slot, no arrow was drawn, and the atlas was asked for it again every frame (the lab's phone at a ratio of 9.19,
@@ -108,6 +113,10 @@ interface DotSlot {
 /** an elite's dot and the dark ring round it; a boss's and its gold ring */
 const ELITE = { fill: '#ffb040', ring: 'rgba(30,10,0,.9)' };
 const BOSS = { fill: '#c070ff', ring: '#f0cf78' };
+/** a partner's ring and dot at the door of the place he's in */
+const PARTNER = { ring: 'rgba(106,184,255,.9)', dot: '#6ab8ff' };
+/** ... on the way he went by out of a place: his dot's reach (px of the round's 200) */
+const PARTNER_DOT = 3.6;
 /** a normal foe's dot, and the dark edge each has */
 const FOE = { fill: '#ff3a30', edge: 'rgba(24,0,0,.85)' };
 
@@ -156,6 +165,8 @@ export class MinimapGpu {
   private painted = { x: 0, z: 0, zoom: 1, margin: 0 };
   private rimKey = '';
   private slid = { x: Number.NaN, y: Number.NaN, size: -1 };
+  /** a place's ways out, over its map (`MapWay`) */
+  private readonly ways: WayMarks;
   private readonly swarmDots: Panel;
   private readonly enemyLayer: Panel;
   private readonly markLayer: Panel;
@@ -199,6 +210,7 @@ export class MinimapGpu {
   constructor(map: Panel) {
     this.ground = new Panel(map, { position: 'absolute', inset: [0, 'auto', 'auto', 0] });
     this.rimLayer = new Panel(map, { position: 'absolute', inset: 0 });
+    this.ways = new WayMarks(map);
     this.swarmDots = new Panel(map, { position: 'absolute', inset: 0 });
     this.swarmDots.show(false);
     this.enemyLayer = new Panel(map, { position: 'absolute', inset: 0 });
@@ -231,13 +243,17 @@ export class MinimapGpu {
     // (the rooms from above, asked for once he has stood in the house a moment: roomShot.ts)
     if (room) askRoomShot(room);
     else forgetRoomShot();
+    // (a place with a map of its own: painted a few ms a frame, zoomed as the village is)
+    const place = room ? null : placeMapHere();
+    if (place) stepPlaceMap(place);
+    else forgetPlaceMaps();
     const yaw = cameraYaw();
     const yawBin = Math.round(yaw * YAW_QUANT);
-    const frame = room ? roomFrame(room, REF_W) : null;
+    const frame = room ? roomFrame(room, REF_W) : place ? placeFrame(place, REF_W) : null;
     // (px of the 200 a metre with the whole place on it; zoomed in, round the hero: minimapZoom.ts)
     const whole = inRun ? REF_W / MINIMAP_METRES : frame ? frame.scale : villageMinimapScale(REF_W);
-    const across = frame ? 0 : REF_W / whole;
-    const zoom = frame ? 1 : across / glidedAcross(across);
+    const across = room ? 0 : REF_W / whole;
+    const zoom = room ? 1 : across / glidedAcross(across);
     const S = whole * zoom;
     const midX = frame ? frame.x : 0;
     const midZ = frame ? frame.z : 0;
@@ -248,6 +264,7 @@ export class MinimapGpu {
     const baseKey = (inRun
       ? `mm-r|${G.arena.biome}|${G.arena.portals.length}|${props.rev}|${side.toFixed(2)}`
       : room ? `mm-h|${room}|${roomMapKey(room)}|${side.toFixed(2)}`
+      : place ? `mm-p|${G.arena.room}|${placeKey(place)}|${side.toFixed(2)}`
       : `mm-v|${villageTrees.length}|${minimapNight()}|${lampsKey()}|${side.toFixed(2)}`);
     const margin = zoom > 1 ? MAP_MARGIN * inner : 0;
     const toPanel = inner / REF_W;
@@ -272,7 +289,7 @@ export class MinimapGpu {
       const size = side + 2 * side * (margin / inner);
       const view = { zoom, dx: middle.x - midX, dz: middle.z - midZ };
       this.lastBgKey = `${baseKey}|${zoom.toFixed(4)}|${yawBin}|${middle.x.toFixed(2)},${middle.z.toFixed(2)}`;
-      const paint = paintMap(inRun, room, yawBin / YAW_QUANT, side, size, whole, view);
+      const paint = paintMap(inRun, room, place, yawBin / YAW_QUANT, side, size, whole, view);
       this.ground.picture(this.lastBgKey, size, size, paint, 'stream');
       MINIMAP_VIEW.paints++;
     }
@@ -303,9 +320,10 @@ export class MinimapGpu {
       this.lastEnemyInner = inner;
       this.syncEnemies(inRun, S, toPanel, half, cos, sin);
     }
+    if (!place) this.ways.hide();
     if (room) this.hideMarks();
-    else this.syncMarks(inRun, S, bgYaw, toPanel, half, cos, sin);
-    this.syncPlayers(inRun, S, bgYaw, toPanel, half, cos, sin);
+    else this.syncMarks(inRun, place, S, bgYaw, toPanel, half, cos, sin);
+    this.syncPlayers(inRun, place, S, bgYaw, toPanel, half, cos, sin);
     this.placeBlind(inRun, S, toPanel, half, cos, sin);
   }
 
@@ -551,12 +569,37 @@ export class MinimapGpu {
   }
 
   private syncMarks(
-    inRun: boolean, S: number, yaw: number, toPanel: number, half: number, cos: number, sin: number,
+    inRun: boolean, place: PlaceMap | null, S: number, yaw: number, toPanel: number, half: number, cos: number, sin: number,
   ): void {
     let used = 0;
+    /** A ring and a dot at (x, z): a partner's, or a hand-in's. */
+    const ringed = (x: number, z: number, ring: string, dot: string): void => {
+      const mx = (x - this.middleX) * S;
+      const mz = (z - this.middleZ) * S;
+      const dx = (mx * cos - mz * sin) * toPanel;
+      const dy = (mx * sin + mz * cos) * toPanel;
+      const dist = Math.hypot(dx, dy);
+      const outerR = Math.min(6.5 * toPanel, half - dist);
+      if (outerR <= 2 * toPanel) return;
+      this.placeMark(used++, half + dx, half + dy, outerR, 2 * toPanel, 'transparent', ring, 1, false);
+      this.placeMark(used++, half + dx, half + dy, Math.min(4 * toPanel, outerR), 1 * toPanel, dot, 'rgba(0,0,0,.85)', 1, false);
+    };
+    if (place) {
+      const by = partnerWays(place), hero = G.player?.pos;
+      const laid = this.ways.follow(waysShown(place), by, {
+        half, s: S * toPanel, cos, sin, badge: badgeReach(MINIMAP_VIEW.zoom) * toPanel, arrow: this.arrowAcross(inRun, S) * ARROW_REACH * toPanel,
+        middle: [this.middleX, this.middleZ], hero: hero ? [hero.x, hero.z] : null, heart: [place.round.x, place.round.z],
+      });
+      // (a partner's ring round the way he went by, his dot on its shoulder)
+      for (const { way, x, y, r } of laid) if (by.has(way)) {
+        const dot = PARTNER_DOT * toPanel, out = r * 0.74;
+        this.placeMark(used++, half + x, half + y, r + 1.6 * toPanel, 2 * toPanel, 'transparent', PARTNER.ring, 1, false);
+        this.placeMark(used++, half + x + out, half + y - out, dot, toPanel, PARTNER.dot, 'rgba(0,0,0,.85)', 1, false);
+      }
+    }
 
     // Village house-partner indicators (under pings & players).
-    if (!inRun) {
+    if (!inRun && !place) {
       // Changing hero moves the empty plinth, leaving the entire painted village intact.
       for (const mark of plinthMarks) {
         if (mark.id === G.profile.classId) continue;
@@ -570,17 +613,7 @@ export class MinimapGpu {
       const houses = partnersByHouse();
       for (const id of houses.keys()) {
         const door = houseDoor(id);
-        const mx = (door.x - this.middleX) * S;
-        const mz = (door.z - this.middleZ) * S;
-        const dx = (mx * cos - mz * sin) * toPanel;
-        const dy = (mx * sin + mz * cos) * toPanel;
-        const dist = Math.hypot(dx, dy);
-        const outerR = Math.min(6.5 * toPanel, half - dist);
-        if (outerR <= 2 * toPanel) continue;
-        const px = half + dx;
-        const py = half + dy;
-        this.placeMark(used++, px, py, outerR, 2 * toPanel, 'transparent', 'rgba(106,184,255,.9)', 1, false);
-        this.placeMark(used++, px, py, Math.min(4 * toPanel, outerR), 1 * toPanel, '#6ab8ff', 'rgba(0,0,0,.85)', 1, false);
+        ringed(door.x, door.z, PARTNER.ring, PARTNER.dot);
       }
     }
 
@@ -588,25 +621,16 @@ export class MinimapGpu {
     // war table's challenges' reward does (game/challengeReward.ts).
     const markDoor = (id: 'library' | 'records') => {
       const door = houseDoor(id);
-      const mx = (door.x - this.middleX) * S;
-      const mz = (door.z - this.middleZ) * S;
-      const dx = (mx * cos - mz * sin) * toPanel;
-      const dy = (mx * sin + mz * cos) * toPanel;
-      const dist = Math.hypot(dx, dy);
-      const outerR = Math.min(6.5 * toPanel, half - dist);
-      if (outerR > 2 * toPanel) {
-        const px = half + dx;
-        const py = half + dy;
-        this.placeMark(used++, px, py, outerR, 2 * toPanel, 'transparent', 'rgba(255,200,90,.9)', 1, false);
-        this.placeMark(used++, px, py, Math.min(4 * toPanel, outerR), 1 * toPanel, '#ffc85a', 'rgba(0,0,0,.85)', 1, false);
-      }
+      ringed(door.x, door.z, 'rgba(255,200,90,.9)', '#ffc85a');
     };
-    if (!inRun && (hollisHasGift() || hollisAwaits(trialsStarted()))) markDoor('library');
-    if (!inRun && deliveryWanted()) markDoor('records');
+    if (!inRun && !place && (hollisHasGift() || hollisAwaits(trialsStarted()))) markDoor('library');
+    if (!inRun && !place && deliveryWanted()) markDoor('records');
 
     // Co-op pings (also updates each ping's `s.map` screen coordinate for `pingsOnScreen()`).
     const active = activeMapPings(S, yaw, REF_W, this.middleX, this.middleZ);
     for (const p of active) {
+      // (his spot is where he is, in another place)
+      if (place && p.by.away) continue;
       const mx = (p.x - this.middleX) * S;
       const mz = (p.z - this.middleZ) * S;
       const dx = (mx * cos - mz * sin) * toPanel;
@@ -648,15 +672,20 @@ export class MinimapGpu {
     this.markUsed = 0;
   }
 
-  private syncPlayers(
-    inRun: boolean, S: number, yaw: number, toPanel: number, half: number, cos: number, sin: number,
-  ): void {
-    let used = 0;
+  /** How large an arrow's cell is drawn at `S` px a metre (px of the round's 200). */
+  private arrowAcross(inRun: boolean, S: number): number {
     const cell = inRun ? ARROW_CELL / VILLAGE_ARROW : ARROW_CELL;
     const long = cell * ARROW_LONG * VILLAGE_ARROW / ARROW_CELL;
     const grow = Math.max(1, ARROW_GROUND * S / long);
     this.arrowGrow = Math.min(ARROW_PAINT_MOST, Math.ceil(grow * 2) / 2);
-    const size = quantHalf(cell * grow * toPanel);
+    return cell * grow;
+  }
+
+  private syncPlayers(
+    inRun: boolean, place: PlaceMap | null, S: number, yaw: number, toPanel: number, half: number, cos: number, sin: number,
+  ): void {
+    let used = 0;
+    const size = quantHalf(this.arrowAcross(inRun, S) * toPanel);
     const maxR = Math.max(0, half - size * 0.35);
     const maxR2 = maxR * maxR;
 
@@ -673,7 +702,8 @@ export class MinimapGpu {
       const y = quantQuarter(half + dy - size * 0.5);
       const angle = yaw - p.facing + Math.PI;
       const bin = ((Math.round(angle * (ARROW_BINS / (Math.PI * 2))) % ARROW_BINS) + ARROW_BINS) % ARROW_BINS;
-      const color = p.local ? '#6dffb0' : p.alive ? '#6ab8ff' : '#56627a';
+      // (a partner on another floor of the place is there, but dimmer)
+      const color = p.local ? '#6dffb0' : !p.alive ? '#56627a' : place && onOtherFloor(place, p.obj.position) ? '#3f6d99' : '#6ab8ff';
 
       const idx = used++;
       const existing = this.playerPool[idx];

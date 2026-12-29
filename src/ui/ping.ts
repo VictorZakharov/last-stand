@@ -443,6 +443,7 @@ function pinArt(m: PinLook): { w: number; h: number; paint(c: CanvasRenderingCon
 
 /** Active ping data for the GPU minimap renderer (`ui/minimapGpu.ts`). */
 export interface MapPing {
+  by: Player;
   x: number;
   z: number;
   kind: PingKind;
@@ -464,7 +465,7 @@ export function activeMapPings(S: number, yaw: number, W: number, midX = 0, midZ
     const x = (p.x - midX) * S, z = (p.z - midZ) * S;
     s.map = { x: half + x * cos - z * sin, y: half + x * sin + z * cos, t: G.time };
     activeMapScratch.push({
-      x: p.x, z: p.z, kind: p.kind, colour: pingColour(p.by), alpha: k,
+      by: p.by, x: p.x, z: p.z, kind: p.kind, colour: pingColour(p.by), alpha: k,
       ripple: noMotion ? null : (p.age % PING.ripple) / PING.ripple,
     });
   }

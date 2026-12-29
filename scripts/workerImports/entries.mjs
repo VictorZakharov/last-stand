@@ -113,6 +113,18 @@ export const ENTRIES = {
       'ui/sculpt/sweep.ts': 'the sculpts\' kit, pure maths: no global of the page',
     },
   },
+  'src/ui/squareRead.worker.ts': {
+    held: true,
+    allowed: { 'ui/evenLight.ts': 'the picture\'s maths, run in this worker: no global of the page' },
+  },
+  // Held: the castle's map, painted off the page.
+  'src/world/castle/map/wardPaint.worker.ts': {
+    held: true,
+    allowed: {
+      'ui/minimapPropKit.ts': 'the minimap\'s paints and shading, laid on the canvas it\'s handed: no global of the page',
+      'ui/minimapStamps.ts': 'pictures kept of what\'s painted, on canvases of core/canvasMaker.ts: no global of the page',
+    },
+  },
   // Held: the chair field's room (PR 1537's demonstration); its light the village's, from world/villageLook.ts, not
   // the village's build, and its chairs drawn by the page (engine/chairField.ts), never built here.
   'src/world/houses/chairs.ts': { held: true, allowed: {} },

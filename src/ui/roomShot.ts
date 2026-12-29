@@ -121,7 +121,7 @@ function ask(scene: string, storey: Storey, shows: number, x: number, z: number,
 
 /** A camera straight over (`x`, `z`), north up, seeing `half` m round it on the frame's shorter side, what stands
  *  over `cut` m left out. */
-function cameraOver(x: number, z: number, half: number, cut: number): PerspectiveCamera {
+export function cameraOver(x: number, z: number, half: number, cut: number): PerspectiveCamera {
   const aspect = G.camera.aspect;
   const tall = half / HIGH / Math.min(1, aspect);
   const fov = (2 * Math.atan(tall) * 180) / Math.PI;
@@ -136,7 +136,7 @@ function cameraOver(x: number, z: number, half: number, cut: number): Perspectiv
 
 /** `draw` run with the heroes and the particles hidden and no fog (seen from far over the house, the fog the
  *  room is lit for would hide it all): the picture is of the house alone. */
-function withoutBodies(draw: () => void): void {
+export function withoutBodies(draw: () => void): void {
   const hidden = [...G.players.map((player) => player.model.root), particles.glow.points, particles.smoke.points];
   const shown = hidden.map((node) => node.visible);
   for (const node of hidden) node.visible = false;

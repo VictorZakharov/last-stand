@@ -1,5 +1,6 @@
 // Cold entry through the actual touch control, including the keep's return to the held ward.
 import { detailOnPage, type Lab, type Report } from '../lab';
+import { setTunes } from '../tunes';
 
 /** Where each batch of the ward's still stone came from, as its opening marked it. One built on the page was refused as
  *  it came from its worker (a material the worker doesn't know, a light, a moving part), and costs the opening its
@@ -14,6 +15,7 @@ function sceneryFrom(): { line: string; onPage: string[] } {
 
 interface CastleOptions {
   canary: boolean; entry?: boolean; key?: boolean; furnitureOnly?: boolean; view?: 'top' | 'third' | 'first';
+  tune?: Record<string, number[]>;
 }
 
 /** Take the player through the ward or check the furniture on both floors. */
@@ -22,6 +24,7 @@ export async function castle(lab: Lab, options: CastleOptions): Promise<Report> 
   const { observePerfHud } = await import('../../../../src/ui/perfHud');
   const fallback = options.canary ? (await import('../../../../src/world/castle/boardAhead')).boardWorker : null;
   if (fallback) fallback.enabled = false;
+  setTunes(options.tune ?? {});
   const saved = perfClock.now;
   const drawing = lab.drawing;
   lab.drawing = !options.furnitureOnly;
