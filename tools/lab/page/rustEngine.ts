@@ -18,6 +18,7 @@ import { settleBeforeTiming } from './perfSettled';
 import { partsSaid } from './rustParts';
 import { instanceParity } from './rustStill';
 import { threadMark } from './callbacks';
+import { meshletUploads } from './rustMeshlets';
 import { MotionCounts } from './rustMotion';
 import { RustSamples, timingRange } from './rustSamples';
 import { blendedSaid } from './rustBlended';
@@ -50,6 +51,7 @@ export interface RustCommand {
   frames: number;
   motion?: boolean;
   work?: boolean;
+  meshlets?: 'raw' | 'packed';
   approach?: boolean;
   fight?: boolean;
   surrounded?: boolean;
@@ -279,6 +281,7 @@ export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report
   const sky = command.skylight ? await turnToSkyLight(lab) : undefined;
   const hold = castHeld(command);
   let motion: MotionCounts | undefined;
+  let uploads: ReturnType<typeof meshletUploads> | undefined;
   if (command.motion && bridge.handle.backend() === 'webgl2') throw new Error('rust --motion needs WebGPU');
   /** what a frame timed left undrawn, by its kind: the most of any frame */
   const undrawn = new Map<string, number>();
@@ -318,6 +321,7 @@ export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report
     await pipelinesCompiled(lab);
     madeBefore = RUST.pipelines.made;
     if (command.motion) motion = new MotionCounts(command);
+    if (command.meshlets) uploads = meshletUploads(bridge.handle, command.meshlets);
     for (let frame = 0; frame < command.frames; frame++) {
       const before = bridge.levels.gpuClock().frame;
       if (command.work) threadMark(String(frame), 'start');
@@ -341,6 +345,7 @@ export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report
     await samples.finish(bridge.levels, () => window.__labClock.realFrame());
   } finally {
     if (command.work) observePerfHud(false);
+    uploads?.restore();
     motion?.restore();
     if (command.motion) {
       bridge.handle.set_moving_reuse(true);
@@ -441,7 +446,7 @@ export async function rustEngine(lab: Lab, command: RustCommand): Promise<Report
     problems.push(...check.problems);
   }
   return { text: lines.join('\n'), problems, moments: [pictured],
-    counts: { measured: frames.length }, replay: motion?.replay, frameDetails: motion?.details };
+    counts: { measured: frames.length, ...uploads?.counts }, replay: motion?.replay, frameDetails: motion?.details };
 }
 
 /**

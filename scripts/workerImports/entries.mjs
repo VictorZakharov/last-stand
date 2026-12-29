@@ -52,6 +52,12 @@ export const ENTRIES = {
       'engine/pkg-webgl/bulwark-webgl.js': 'a local module instance for vertex assembly without a canvas',
     },
   },
+  'src/entities/models/clusterize.worker.ts': {
+    held: true,
+    allowed: {
+      'engine/pkg/runtime/meshlets.ts': 'typed mesh arrays and the clusterizer supplied by this worker',
+    },
+  },
   // Held since the heroes' builders load nothing of the page (the pose worker's untangling: canvases from
   // core/canvasMaker.ts, kept choices from core/choicesKept.ts, the eyes' maths in entities/eyesFrame.ts).
   'src/entities/models/hands.worker.ts': { held: true, allowed: {} },

@@ -128,6 +128,8 @@ export function compileBodyMaterials(): void {
   const plainDouble = new LitMaterial({ side: DoubleSide });
   // The hall's stone belongs to the village module. Its opaque and blended entries
   // compile separately. These stand-ins only request pipelines and are never drawn.
+  // The hall's windows can arrive after the opening view. Their glass uses the plain two-sided blend.
+  const glass = new LitMaterial({ side: DoubleSide, transparent: true, depthWrite: false });
   const stone = rustLook(new LitMaterial(), hallStone);
   const blended = rustLook(new LitMaterial({ transparent: true, depthWrite: false }), hallStone);
   try {
@@ -138,9 +140,11 @@ export function compileBodyMaterials(): void {
     ahead.readyBodyMaterial(kit.std({ transparent: true, depthWrite: false }), false);
     ahead.readyBodyMaterial(plainDouble, pooled);
     if (plainFront) ahead.readyPooledMaterial(plainFront);
+    ahead.readyRigidMaterial(glass);
     ahead.readyRigidMaterial(stone);
     ahead.readyRigidMaterial(blended);
   } finally {
+    glass.dispose();
     blended.dispose();
     stone.dispose();
     plainDouble.dispose();

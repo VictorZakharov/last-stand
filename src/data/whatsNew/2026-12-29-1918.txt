@@ -1,0 +1,1 @@
+Loading hero details takes less work during WebGPU fights.

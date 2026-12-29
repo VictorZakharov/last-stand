@@ -21,3 +21,9 @@ export function callbacks(label: string, frames: readonly number[], strict: bool
   if (strict && missed) problems.push(report);
   return report;
 }
+
+/** Match the planted message's own time. Other callbacks and layout can make its frame much longer. */
+export function plantedMessage(frame: string, ms: number): boolean {
+  const script = /, the longest (\d+): MessagePort\.onmessage\b/.exec(frame);
+  return !!script && Math.abs(Number(script[1]) - ms) < ms / 4;
+}

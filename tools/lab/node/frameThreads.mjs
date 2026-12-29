@@ -87,7 +87,7 @@ function reportWork(report, marks, worker) {
 }
 
 /** Collect thread timings only in an explicitly traced run. */
-export async function frameThreads(side, enabled, run, marksOnly = false, { work, worker } = {}) {
+export async function frameThreads(side, enabled, run, marksOnly = false, { work, worker, meshlets } = {}) {
   if (!enabled) return run();
   const session = await side.page.context().newCDPSession(side.page);
   const marks = [], tasks = [];
@@ -122,6 +122,15 @@ export async function frameThreads(side, enabled, run, marksOnly = false, { work
       } finally {
         clearTimeout(timer);
       }
+    }
+    if (meshlets) {
+      const { uploads, clusters, corners } = report.counts ?? {};
+      if (!(uploads && clusters && corners)) throw new Error('no meshlet uploads');
+      const calls = imageWork(marks, uploads, false);
+      const total = calls.reduce((sum, row) => sum + row.cpu, 0);
+      report.text += '\nCluster upload CPU (thread clock) ' + (total / 1000).toFixed(3)
+        + ' ms for ' + uploads + ' meshes, ' + clusters + ' clusters, ' + corners + ' corners';
+      return report;
     }
     rows = threadTimes(marks.filter(m => m.name.startsWith(PREFIX)), tasks);
     if (work) reportWork(report, marks, worker);

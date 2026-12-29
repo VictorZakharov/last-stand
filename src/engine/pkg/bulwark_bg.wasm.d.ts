@@ -23,6 +23,7 @@ export const engine_add_material: (a: number, b: number, c: number, d: number, e
 export const engine_add_mesh: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number) => number;
 export const engine_add_mesh_sharing: (a: number, b: number, c: number, d: number) => number;
 export const engine_add_node: (a: number, b: number) => number;
+export const engine_add_packed_clusters: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => number;
 export const engine_add_pulled: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => void;
 export const engine_add_pulled_tests: (a: number, b: number, c: number, d: number, e: number) => void;
 export const engine_add_shader: (a: number, b: number, c: number) => number;
@@ -472,8 +473,8 @@ export const windfield_count: (a: number) => number;
 export const windfield_draw: (a: number, b: number, c: number, d: number) => void;
 export const windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
 export const __wasm_bindgen_func_elem_1844: (a: number, b: number, c: number, d: any) => void;
-export const __wasm_bindgen_func_elem_1844_463: (a: number, b: number, c: number, d: any) => void;
 export const __wasm_bindgen_func_elem_1844_464: (a: number, b: number, c: number, d: any) => void;
+export const __wasm_bindgen_func_elem_1844_465: (a: number, b: number, c: number, d: any) => void;
 export const __wasm_bindgen_func_elem_3352: (a: number, b: number, c: number, d: any) => void;
 export const __wasm_bindgen_func_elem_3377: (a: number, b: number, c: any, d: any) => void;
 export const __wasm_bindgen_func_elem_1841: (a: number, b: number, c: any) => void;

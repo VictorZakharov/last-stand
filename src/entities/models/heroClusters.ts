@@ -16,7 +16,6 @@ import { RUST } from '../../engine/index';
 import { tunable } from '../../core/tuning';
 import { HERO_LADDER, RUNG_ERRORS } from './heroLadder';
 import { farPool, type PieceInPool } from './farDetail';
-import type { Clusters } from './clusterize';
 import type { ClusterizeAsked, ClusterizeMade } from './clusterize.worker.ts';
 
 /** `on`: the merged slots drawn by the pool; `pieces`: the pieces drawn on their own too */
@@ -132,7 +131,7 @@ function theWorker(): Worker {
 }
 
 /** `geometry`'s clusters said to the engine (null: none). */
-function handOver(geometry: Geometry, clusters: Clusters | null): void {
+function handOver(geometry: Geometry, clusters: ClusterizeMade['clusters']): void {
   RUST.bridge?.setClusters(geometry, clusters);
 }
 
