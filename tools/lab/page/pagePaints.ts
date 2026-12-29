@@ -63,6 +63,16 @@ export function paintedByPage(): Element[] {
   return found;
 }
 
+/** `element` named so it can be found: as `describe` names it and, with neither an id nor data of its own, by its
+ *  classes or those of what holds it (two of the village's crest were both "svg in #menu"). */
+function foundAs(element: Element): string {
+  const named = element.id || Object.keys((element as HTMLElement).dataset ?? {}).length > 0;
+  const classed = named ? null : element.closest('[class]:not([class=""])');
+  if (!classed) return describe(element);
+  const classes = [...classed.classList].join('.');
+  return `${describe(element)} (${classed === element ? '' : 'in '}.${classes})`;
+}
+
 /** what the page may still paint: the loading screen, which shows before the engine has started (its port is a PR of
  *  its own, from the owner: "Leave loading for now"), and while it's up the cards that show over it
  *  (`overLoading` in src/ui/toastSheet.ts) */
@@ -94,7 +104,7 @@ function plantPagePaint(): () => void {
 const labsOwn = (element: Element): boolean => element.id.startsWith('lab-');
 
 /**
- * A state's line of what the page paints itself (each element named as `describe` names it), and a problem for each
+ * A state's line of what the page paints itself (each element named by `foundAs`), and a problem for each
  * but the loading screen: the game's UI is the engine's alone (from the owner: "we should have no native UI, only
  * engine based by now"). With `canary`, words on a fill put on the page, which must be found.
  */
@@ -102,14 +112,14 @@ export function pagePaints(state: string, canary: boolean): { line: string; prob
   const takeAway = canary ? plantPagePaint() : null;
   const painted = paintedByPage().filter((element) => !labsOwn(element));
   takeAway?.();
-  const found = painted.map(describe);
+  const found = painted.map(foundAs);
   const listed = found.slice(0, LISTED).join(', ');
   const more = found.length > LISTED ? ` and ${found.length - LISTED} more` : '';
   const line = `  page paints: ${found.length}${found.length ? ` (${listed}${more})` : ''}`;
   const problems = painted
     .filter((element) => !element.closest(STILL_THE_PAGES))
     .filter((element) => !(loadingUp() && element.closest(OVER_LOADING)))
-    .map((element) => `${state}: the page paints ${describe(element)}, not the engine`);
+    .map((element) => `${state}: the page paints ${foundAs(element)}, not the engine`);
   return { line, problems };
 }
 

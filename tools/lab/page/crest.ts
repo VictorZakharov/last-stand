@@ -4,8 +4,10 @@
 // on the GPU's process (3.7 s on a CPU slowed four times, a laptop's Radeon 3.8, an Adreno 810 7.4: traces EP2G-9M10,
 // 4NA2-KWVF), so both blow at every quality level now, Very low too, where they faded. With reduced motion they fade.
 // Each blow by the wind must be drawn by the engine, frame by frame (`WIND_WATCH.drawn`). The first blow is on the
-// canvas the boot made at its start (`prepareCrest`). `--canary` marks the device too slow for the wind before the
-// Very low blow and the Very low exit, which must be caught as a fade and no canvas made.
+// canvas the boot made at its start (`prepareCrest`). The page may paint none of it as it goes, the engine all of it
+// (`crestDrawn.ts`), pictured as it fades and as the wind takes it. `--canary` marks the device too slow
+// for the wind before the Very low blow and the Very low exit, which must be caught as a fade and no canvas made, and
+// gives the page its letters back, caught too.
 //
 // The lab's pages have the wind off (reduced motion, and the device marked slow: `freshStorage` in node/browser.mjs),
 // so its boot faded the crest and made no canvas for it: the wind is let back on here, the boot's canvas made and the
@@ -15,7 +17,8 @@ import * as loading from '../../../src/ui/loading';
 import * as logoWind from '../../../src/ui/logoWind';
 import { qualityLevel, qualitySetting, setQuality } from '../../../src/core/quality';
 import type { QualitySetting } from '../../../src/data/quality';
-import type { Lab, Report } from './lab';
+import { crestByPage, crestHeld } from './crestDrawn';
+import type { Lab, Pictured, Report } from './lab';
 
 /** The options `lab crest` takes. */
 export interface CrestOptions {
@@ -39,8 +42,9 @@ interface CrestReads {
 
 /** Allow the browser's own clock time for the fade, even where the lab steps much faster than real time. */
 const WATCHED_FRAMES = 60 * 14;
-/** frames between reads of whether it has gone */
+/** frames between reads of whether it has gone, and between reads of who draws it as it goes */
 const READ_EVERY = 30;
+const READ_GOING_EVERY = 4;
 /** the browser's own ms let pass at each read, for what the browser does on its own time */
 const PAUSE_MS = 20;
 /** the key that marks the device too slow for the wind (`SLOW_KEY` in logoWind.ts), and the lab's mark in it */
@@ -62,6 +66,14 @@ const watch = (logoWind as { WIND_WATCH?: Watch }).WIND_WATCH;
 
 /** The frames the engine has drawn a wind's field on since the check began. */
 let drawnFrames = 0;
+/** whether the page is given its letters back as each blow is read (the canary) */
+let pagesLetters = false;
+
+/** The ways the crest is held as it goes, the wind let on for `wind`. */
+const GOINGS = [
+  { name: 'as it fades', wind: false },
+  { name: 'as the wind takes it', wind: true },
+];
 
 /** The loading screen's exit's canvas made as the boot makes it at `level` (the device marked slow: `slow`), then let
  *  go; a problem where it isn't made, as it blows at every level (or is made for a device marked slow). */
@@ -90,18 +102,28 @@ const pause = (): Promise<void> => new Promise((done) => setTimeout(done, PAUSE_
 /** The crest shown until it has gone, or for `WATCHED_FRAMES`. */
 async function watchBlow(lab: Lab, lines: string[], problems: string[]): Promise<CrestNow | null> {
   let up = crestNow()?.state === 'up';
-  for (let frame = 0; frame < WATCHED_FRAMES; frame += READ_EVERY) {
+  let reads = 0;
+  const byPage = new Set<string>();
+  for (let frame = 0; frame < WATCHED_FRAMES;) {
+    const frames = up ? READ_EVERY : READ_GOING_EVERY;
     await pause();
-    await lab.step(READ_EVERY);
+    await lab.step(frames);
+    frame += frames;
+    if (crestNow()?.state === 'blowing') {
+      reads++;
+      for (const part of crestByPage(pagesLetters)) byPage.add(part);
+    }
     if (up && crestNow()?.state !== 'up') {
       up = false;
-      const elapsed = (frame + READ_EVERY) / 60;
+      const elapsed = frame / 60;
       lines.push(`  crest began fading by ${elapsed.toFixed(1)} s`);
       if (elapsed < 2 || elapsed > 2.5) problems.push(`crest left its two-second hold at ${elapsed} s`);
     }
     if (crestNow()?.state === 'gone') break;
   }
   if (crestNow() && crestNow()?.state !== 'gone') problems.push('the crest never finished fading');
+  if (crestNow() && !reads) problems.push('the crest was never read as it went');
+  if (byPage.size) problems.push(`the page paints the crest as it goes (${[...byPage].join(', ')}), not the engine`);
   return crestNow();
 }
 
@@ -163,8 +185,14 @@ async function windOn(lab: Lab, on: boolean): Promise<void> {
 export async function crestBlows(lab: Lab, options: CrestOptions): Promise<Report> {
   const problems: string[] = [];
   const lines: string[] = [`booted at ${qualityLevel()}`];
+  const moments: Pictured[] = [];
   const setting = qualitySetting();
-  if (watch) watch.drawn = () => { drawnFrames++; };
+  pagesLetters = options.canary;
+  if (watch) {
+    watch.drawn = () => {
+      drawnFrames++;
+    };
+  }
   await windOn(lab, true);
   try {
     exitAt('high', lines, problems, false);
@@ -185,10 +213,18 @@ export async function crestBlows(lab: Lab, options: CrestOptions): Promise<Repor
     judgeBlow('at Very low', low, 'wind', problems);
     const still = await blowAs(lab, { level: 'high', name: 'with reduced motion', still: true }, lines, problems);
     judgeBlow('with reduced motion', still, 'fade', problems);
+    for (const { name, wind } of GOINGS) {
+      await lab.reduceMotion(!wind);
+      const held = await crestHeld(lab, name, wind, options.canary);
+      lines.push(...held.lines);
+      problems.push(...held.problems);
+      moments.push(held.moment);
+    }
   } finally {
+    pagesLetters = false;
     if (watch) watch.drawn = null;
     setQuality(setting);
     await windOn(lab, false);
   }
-  return { text: lines.join('\n'), problems };
+  return { text: lines.join('\n'), problems, moments };
 }

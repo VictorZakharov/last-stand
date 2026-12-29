@@ -4,6 +4,7 @@ import { caught } from '../uiKit';
 import type { Lab, Pictured } from '../lab';
 import type { Found, Steps } from '../uiKit';
 import { GITHUB_CANARY, githubFits } from '../uiGithub';
+import { servedLoading } from '../loadingServed';
 import { waitForCrest } from '../uiCrest';
 
 /** how far along its bar is pictured */
@@ -16,13 +17,6 @@ const TIP = '<b>TIP</b>Bank after a hard wave: everything you carry is lost if y
 let shown: HTMLElement | null = null;
 const pictures: Pictured[] = [];
 const layouts = [[1024, 700], [1920, 1080], [844, 390], [384, 832], [360, 740], [1180, 820], [820, 1180]];
-
-/** The loading screen as the page was served with it: its markup read again from the page's own address. */
-async function servedLoading(): Promise<HTMLElement | null> {
-  const page = await fetch(location.href).then((response) => response.text());
-  const served = new DOMParser().parseFromString(page, 'text/html').getElementById('loading');
-  return served ? document.importNode(served, true) : null;
-}
 
 export async function openLoading(): Promise<void> {
   pictures.length = 0;

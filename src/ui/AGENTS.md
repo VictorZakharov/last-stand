@@ -102,6 +102,10 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#interface) befo
   held 3.8 s and an Adreno 810's 7.4 (traces EP2G-9M10, 4NA2-KWVF). `npm run lab -- crest` blows it on the boot's
   context, again at High and at Very low, and fades it with reduced motion.
 - `crestPanel.ts` keeps the composited letters in the atlas through a hall visit. Caching the SVG layers alone still leaves the drop shadow for the upload. Release the hidden picture in a run.
+  As the crest goes, the engine fades the picture it had and cuts it from the right as the page's clip sweeps the
+  letters, and the letters gathered from the loading screen are the page's only till the kit's copy is painted. The
+  page drew both, and `lab ui` failed on whichever state was read as the crest went (`pauseRebound`: "the page
+  paints svg in #menu"). `lab crest` holds it half way and reads who draws it, `lab wind` the gathered letters.
 - `diagFrame.ts` reads the theme accent once from `:root`. `_base.scss` owns that variable. Hero colours are separate. Reading computed body style while choosing a hero forced the browser to lay out the page during the first sheet update.
 - `gearArt.ts` decodes each WebP sheet from its bytes before drawing its cutouts. A complete image still cost 11–14 ms on the first draw of one 52 px axe. `lab ui --states stores --class ranger` checks all eight bows and the shared sheet.
 - `hotbarPanel.ts` warms a focused spare's bound skills one key per frame after the closed inventory is ready. Paint the icon and trim in the existing label pool using the spare's class for its tint. Never change a live binding before the choice. A quick switch, Back and a different saved loadout still use the normal bar.

@@ -38,7 +38,11 @@ export async function pixelsIn(lab: Lab, clip: Clip | undefined, label: string):
 
 /** The page's picture within `clip` (the whole page with none), as the browser pictures it. */
 export async function pictureIn(lab: Lab, clip: Clip | undefined, label: string): Promise<ImageData> {
-  const picture = await lab.screen(label, [], clip);
+  return decoded(await lab.screen(label, [], clip));
+}
+
+/** The pixels of what `picture` shows first. */
+export async function decoded(picture: Pictured): Promise<ImageData> {
   const image = new Image();
   image.src = picture.tiles[0].png;
   await image.decode();

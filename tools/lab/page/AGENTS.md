@@ -90,6 +90,9 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   canaries draw a blending none else has.
 - `coop*.ts`: co-op's scenarios' notes, a bullet a module, are [`COOP.md`](COOP.md), moved out of this file as
   it passed 60k characters: read it before changing one of them.
+- `crestDrawn.ts`: who draws the village's name as it goes (`lab crest`). The fade is held at one moment by its own
+  animations, the world paused, and one frame run: the wind goes on by the lab's clock, so by a second frame the name
+  has gone and the picture shows none. Its pictures are `lab.screenNow`'s, never `lab.screen`'s, for the same reason.
 - `crownShade.ts`, `groundShade.ts`: `lab light --shade` weighs each shown kind of tree's simple crown's shadow (its
   skirts, `Geometry.userData.caster`) against its grown leaves' on level ground, from the two shapes alone: no frame
   is read, so it says the same at any level and costs a second. The shapes are the kind's in its own space
@@ -314,4 +317,9 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
 - `village*.ts`: the village's checks' notes, a bullet a module, are [`VILLAGE.md`](VILLAGE.md), moved out
   of this file as it neared 60k characters: read it before changing one of those checks.
 - `wearSwaps.ts`, `wearSwapSteps.ts`: `lab wearswaps` (its steps in `wearSwapSteps.ts`, each laid out, made and judged by `wearSwaps.ts`) lays the warrior's inventory out cell by cell (`Profile.cells` set and saved: rings, which no drag fits, round the piece dragged, one cell left empty where a step asks) and drags between the equipment slots and that cell, reading what he wears and the grid after, and what took the drop lit while held (a refused drop dark). The two-hander over a one-hander and a shield, and back, passed on main through the slots: what main lacked was worn gear dragged onto a stored piece, a worn one-hander to the other hand, and a refused slot dark. Steps away from the chest show the inventory alone (`showPanels(lab, 'inventory')`), the stash shut. What's said over the hero is read off the floating texts (`floatersSaying`, through a namespace import: main hasn't got it).
+- `wind.ts`, `windCompare.ts`: `lab wind` holds the name up through the loading screen's exit (`crestHeldUp`): its 2 s
+  ran out under the exit's 3.3, and the check read the name's own sand as the particles and an empty village as the
+  logo. It waits for the window's scale first (`windowStands`), or at 125% the logo is measured at the size before's.
+  The move is fitted on the letters alone: the village behind stands still, and outweighed a logo a pixel lower. A
+  window that isn't whole pixels (1536x730@1.25 is 912.5) stretches the engine's frame, so its copy isn't judged there.
 - `yard.ts`, `yardCast.ts`: `lab yard` casts each skill by its key pressed over an aim, from a stand chosen on a grid inside the fence at the skill's distance with no other dummy on the line to the aim: stood back from the aim towards the yard's far corner, Nockshot and Snarebloom at the near spot put their arrows into the left dummy, 1.7 m from the bow, before a frame could see them. A dummy's hits are counted by wrapping its meter's `record` for the cast: read by the meter's burst total, a burst that ended in the lull between casts started again at 0, and Iron Bellow, Bull Rush and Glacial Nova read as striking nothing. Bloodrush's doubling cost (`costRuns`) is cleared with the cooldowns: run up by the casts before, it was refused at the empty spots for want of Energy. A shot's landing is its first volley's middle (Briarflight's fan read by its first arrow was 1.3 to 2 m off the line).
