@@ -22,11 +22,15 @@ export const BOOK_COLOURS = [0x7a1e16, 0x2a4a2a, 0x24304e, 0x6a4418, 0x4a1c3a, 0
 /** Every book of the room: a matrix and a colour for each of the spine designs (one instanced mesh each). */
 export type Shelving = { matrices: Mat4[]; colours: Color[] }[];
 
+/** the pale leather each book's colour is laid on: its boards' and its spine's ground, and an open one's cover
+ *  (`openAsOf`) */
+export const BOOK_LEATHER = '#d8d0c4';
+
 /** A spine's canvas: a pale leather the book's colour tints, its bands, ribs, label and title, by its design. */
 function spineCanvas(design: number, seed: number): HTMLCanvasElement {
   const { w, h } = SPINE_PX;
   const c = canvasOf(w, h), cx = ctx2d(c), rng = mulberry(seed);
-  cx.fillStyle = '#d8d0c4';
+  cx.fillStyle = BOOK_LEATHER;
   cx.fillRect(0, 0, w, h);
   // (leather's grain, and its spine rounded: darker to its edges; the strip at u 0 left plain for the other faces)
   for (let k = 0; k < 500; k++) {
@@ -68,25 +72,48 @@ function spineCanvas(design: number, seed: number): HTMLCanvasElement {
  *  can show are kept: 42 triangles a book, where a box was 12. */
 const BOOK = { board: 0.12, spine: 0.07, inset: 0.03, round: 4 };
 interface BookParts { cover: Geometry; pages: Geometry; whole: Geometry; lying: Geometry }
+/** how much of a book's depth its spine rounds out before its boards (a share) */
+export const SPINE_OUT = BOOK.spine;
+/** `bookModel`'s solids, each a box's two far corners in its unit box: its boards, its spine, and its pages, set in
+ *  from them (what a hand is held to, a harness's) */
+export function bookSolids(): [Vec3, Vec3][] {
+  const { board: B, spine: S, inset: IN } = BOOK;
+  return [
+    [new Vec3(-0.5, -0.5, -0.5), new Vec3(-0.5 + B, 0.5, 0.5 - S)],
+    [new Vec3(0.5 - B, -0.5, -0.5), new Vec3(0.5, 0.5, 0.5 - S)],
+    [new Vec3(-0.5, -0.5, 0.5 - S), new Vec3(0.5, 0.5, 0.5)],
+    [new Vec3(B - 0.5, IN - 0.5, IN - 0.5), new Vec3(0.5 - B, 0.5 - IN, 0.5 - S)],
+  ];
+}
+/** `g`'s faces (its groups by index) alone, unindexed, `plain` in the canvas's plain strip */
+function faces(g: Geometry, keep: number[], plain = false): Geometry {
+  const flat = g.toNonIndexed(), out: Geometry[] = [];
+  for (const k of keep) {
+    const { start, count } = g.groups[k];
+    const part = new Geometry();
+    for (const name of ['position', 'normal', 'uv'] as const) {
+      const a = flat.attributes[name] as Attribute;
+      part.setAttribute(name, new Attribute((a.array as Float32Array).slice(start * a.itemSize, (start + count) * a.itemSize), a.itemSize));
+    }
+    if (plain) { const uv = part.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.03, 0.5); }
+    out.push(part);
+  }
+  return mergeGeometries(out)!;
+}
+/** The rounded spine of `bookModel` by itself, for a book that opens about it (`openBook.ts`): 1 across (x), 1 long (z, its
+ *  head at -z), rounding out by 1 under itself (-y), closed on its inner side. */
+let shell: Geometry | null = null;
+export function spineShell(): Geometry {
+  if (shell) return shell;
+  const round = shapes.cylinder(0.5, 0.5, 1, BOOK.round, 1, false, -Math.PI / 2, Math.PI).scale(1, 1, 2);
+  const inner = shapes.box(1, 1, 0.001).translate(0, 0, 0.0005);
+  shell = mergeGeometries([faces(round, [0]), faces(round, [1, 2], true), faces(inner, [5], true)])!;
+  return shell.applyMatrix4(new Mat4().makeBasis(new Vec3(-1, 0, 0), new Vec3(0, 0, -1), new Vec3(0, -1, 0)));
+}
 let bookParts: BookParts | null = null;
 export function bookModel(): BookParts {
   if (bookParts) return bookParts;
   const { board: B, spine: S, inset: IN, round: R } = BOOK;
-  /** a geometry's faces (its groups by index) alone, unindexed */
-  const faces = (g: Geometry, keep: number[], plain = false) => {
-    const flat = g.toNonIndexed(), out: Geometry[] = [];
-    for (const k of keep) {
-      const { start, count } = g.groups[k];
-      const part = new Geometry();
-      for (const name of ['position', 'normal', 'uv'] as const) {
-        const a = flat.attributes[name] as Attribute;
-        part.setAttribute(name, new Attribute((a.array as Float32Array).slice(start * a.itemSize, (start + count) * a.itemSize), a.itemSize));
-      }
-      if (plain) { const uv = part.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.03, 0.5); }
-      out.push(part);
-    }
-    return mergeGeometries(out)!;
-  };
   // (the boards: both faces, the head, the foot and the fore-edge; the side by the spine is inside it)
   const boards = [-1, 1].map((sd) => faces(shapes.box(B, 1, 1 - S).translate(sd * (0.5 - B / 2), 0, -S / 2), [0, 1, 2, 3, 5], true));
   // (the spine: half round, the whole height, its two ends capped)
@@ -108,8 +135,8 @@ export const shelvingOf = (): Shelving => Array.from({ length: SPINES }, () => (
 
 /** A wall's books drawn (`bookModel`), into `g`: an instanced mesh of covers for each spine, every book its own matrix
  *  and colour, and one of the wall's every book's pages, uncoloured, each spine's books from its `offset` on. Returns
- *  each spine's covers with their books (none for a spine no book of the wall's has). */
-export function shelve(g: Node, shelving: Shelving, paper: Material): ShelfMesh[] {
+ *  each spine's covers with their books (none for a spine no book of the wall's has), and the `rows` they stand in. */
+export function shelve(g: Node, shelving: Shelving, paper: Material, rows: readonly ShelfRow[] = []): ShelfMesh[] {
   const { cover, pages: leaves } = bookModel();
   const meshes: ShelfMesh[] = [];
   const pages = new InstancedMesh(leaves, paper, shelving.reduce((n, s) => n + s.matrices.length, 0));
@@ -118,7 +145,7 @@ export function shelve(g: Node, shelving: Shelving, paper: Material): ShelfMesh[
     if (!matrices.length) return;
     const mesh = new InstancedMesh(cover, spineMaterial(design), matrices.length);
     matrices.forEach((m, i) => { mesh.setMatrixAt(i, m); mesh.setColorAt(i, colours[i]); pages.setMatrixAt(at + i, m); });
-    meshes.push({ mesh, pages, offset: at, matrices, colours });
+    meshes.push({ mesh, pages, offset: at, matrices, colours, rows });
     at += matrices.length;
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.name = `library books ${design}`;
@@ -131,8 +158,13 @@ export function shelve(g: Node, shelving: Shelving, paper: Material): ShelfMesh[
 }
 
 /** a spine's books on a wall's shelves: their covers' instanced mesh, the wall's pages' and where theirs begin in it,
- *  and each one's matrix (the room's) and colour */
-export interface ShelfMesh { mesh: InstancedMesh; pages: InstancedMesh; offset: number; matrices: Mat4[]; colours: Color[] }
+ *  and each one's matrix (the room's) and colour; and the wall's rows of books */
+export interface ShelfMesh {
+  mesh: InstancedMesh; pages: InstancedMesh; offset: number; matrices: Mat4[]; colours: Color[]; rows: readonly ShelfRow[];
+}
+/** A shelf's row of books: its two ends on the shelf's top, at its case's sides (the room's frame), and how far out from
+ *  the line between them its case's front is (m). */
+export interface ShelfRow { from: Vec3; to: Vec3; front: number }
 
 /** A book put on the room's shelving: in `frame`'s space at `at`, sized `size` (thick, tall, deep), turned by `turn`. */
 export function addBook(shelving: Shelving, frame: Node, at: Vec3, size: Vec3, turn: Euler,
@@ -185,10 +217,10 @@ export function shelfOfBooks(g: Node, M: Pick<Mats, 'oak'>, shelving: Shelving, 
       stood = 0;
       continue;
     }
-    const thick = 0.03 + rng() * 0.045, tall = Math.min(space - 0.03, 0.17 + rng() * 0.16), deep = 0.17 + rng() * 0.08;
+    const thick = Math.min(0.03 + rng() * 0.045, to - at), tall = Math.min(space - 0.03, 0.17 + rng() * 0.16), deep = 0.17 + rng() * 0.08;
     // (one leans on the book before it, its edge against that one's top or its own top against its side, never on a gap:
     // leant the other way, it stood on nothing wherever a stack, a jar or a gap came next)
-    const tips = rng() < 0.06 ? (0.18 + rng() * 0.22) : 0, lean = stood ? tips : 0;
+    const tips = rng() < 0.06 ? (0.18 + rng() * 0.22) : 0, lean = stood && at + thick + tall * Math.sin(tips) <= to ? tips : 0;
     const foot = at + Math.min(stood * Math.tan(lean), tall * Math.sin(lean));
     // (on its lower corner: centred by its height alone, that corner sank into the shelf, from play: "overlapping")
     const lift = tall / 2 * Math.cos(lean) + thick / 2 * Math.sin(lean);

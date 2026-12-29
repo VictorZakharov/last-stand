@@ -1,23 +1,24 @@
 // `lab insights`'s runs of one part alone (#964), each a study of its own on a shelf's book: `--film` (and
-// `--hollis`, `--beside`), `--eyes`, `--gap`, `--hands`, `--shake`, `--look`, `--read` and `--pose`. The whole run is
-// insights.ts.
+// `--hollis`, `--beside`), `--eyes`, `--gap`, `--hands`, `--shake`, `--look`, `--read`, `--reach` and `--pose`. The
+// whole run is insights.ts.
 import { Vec3 } from './sceneApi.ts';
 import type { Lab, Pictured, Report } from './lab';
 import { G } from '../../../src/state';
 import { INSIGHT_DEFS } from '../../../src/data/insights';
-import { leaveStudy, studying } from '../../../src/game/study';
+import { leaveStudy, studying, studyPlant } from '../../../src/game/study';
 import { readerOf, standWorld } from '../../../src/game/studyBooks';
 import { goTo } from '../../../src/game/village';
 import { study } from '../../../src/world/studyBooks';
 import { roundsPlant } from '../../../src/world/scholarRounds';
 import { toVillage } from './village';
-import { judgeHold } from './insightsBooks';
+import { judgeHold, spread } from './insightsBooks';
 import { filmHollis, filmStudy } from './insightsFilm';
 import { besideHollis } from './insightsBeside';
 import { orbitedAtTake, throughTheEyes } from './insightsEyes';
 import { throughTheGap } from './insightsGap';
 import { handsOnBook } from './insightsHands';
 import { lookRoundWhileReading } from './insightsLook';
+import { takesEverywhere } from './insightsReach';
 import { readKeyAndPutBack } from './insightsReadKey';
 import { shakeThroughEyes } from './insightsShake';
 import {
@@ -91,6 +92,20 @@ export async function gapAlone(lab: Lab, canary: boolean): Promise<Report> {
   await toVillage(lab);
   await intoLibrary(lab, problems);
   const moments = await throughTheGap(lab, lines, problems, canary);
+  return { text: [...lines, `${moments.length} pictures`].join('\n'), problems, moments };
+}
+
+/** `--reach`: a book of every spot at the shelves taken and put back, a hand on it whenever it moves
+ *  (`insightsReach.ts`). `canary` has the hero stand still through his half steps. */
+export async function reachAlone(lab: Lab, canary: boolean): Promise<Report> {
+  const lines: string[] = [], problems: string[] = [];
+  await lab.setup({});
+  await toVillage(lab);
+  G.profile.insights = { met: [FOE], known: {} };
+  await intoLibrary(lab, problems);
+  spread(lines, problems);
+  studyPlant.standsStill = canary;
+  const moments = await takesEverywhere(lab, FOE, lines, problems);
   return { text: [...lines, `${moments.length} pictures`].join('\n'), problems, moments };
 }
 

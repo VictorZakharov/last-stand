@@ -83,6 +83,7 @@ import { porticoShaft, terraceStep } from './portico';
 import { verge } from './verge';
 import { cottageTrim } from './cottageTrim';
 import { Blocks, doorstep, houseMats, paneGlow, type HouseMats } from './houseKit';
+import { libraryHouse, TOWER as LIBRARY_TOWER } from './libraryHouse';
 import { tavernHouse } from './tavernHouse';
 import { tavernYard } from './tavernYard';
 import { fireSeat, type Seat } from './seats';
@@ -692,6 +693,12 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
     stillBuilt(scene, () => buildCottage(scene, wall, M, c, rng));
     yield;
   }
+  // Keep the tower's projecting corner solid at the cottage's own scale and facing.
+  const { x, z, out, high } = LIBRARY_TOWER, cos = Math.cos(LIBRARY.facing), sin = Math.sin(LIBRARY.facing);
+  obstacles.push({
+    x: LIBRARY.x + (x * cos + z * sin) * LIBRARY.size, z: LIBRARY.z + (z * cos - x * sin) * LIBRARY.size,
+    r: out * LIBRARY.size / Math.cos(Math.PI / 8), h: high * LIBRARY.size,
+  });
   const leavesFrom = scene.children.length;
   const leaves = yield* buildTreesSteps(scene, wall, obstacles, trees);
   markStill(scene, leavesFrom);
@@ -2181,21 +2188,22 @@ function buildPalisade(scene: Node, wall: Wall, M: Mats, rng: () => number): voi
   }
 }
 
-/** the tavern's cottage, built a look of its own (world/tavernHouse.ts) */
+/** Cottages with their own walls and roof. */
 const TAVERN = COTTAGES[HOUSES.tavern.cottage!];
+const LIBRARY = COTTAGES[HOUSES.library.cottage!];
 
-/** The tavern where `c` says: its walls, roof and chimney met as a cottage's are, its door a house's, its sign on the
- *  storey over it. */
-function buildTavern(scene: Node, wall: Wall, M: Mats, c: Cottage): void {
+/** Register a custom shell with the same door, steps, wall and camera rules as a cottage. */
+function buildHouse(scene: Node, wall: Wall, M: Mats, c: Cottage): void {
   const g = new Node(), { h, rise } = cottageHigh(c), face = COTTAGE.d / 2;
   g.position.set(c.x, 0, c.z);
   g.rotation.y = c.facing;
   g.scale.setScalar(c.size);
-  const { walls, roof, smoke, sign, steps } = tavernHouse(g, M, h, rise);
-  houseDoor(g, M, 'tavern', face, sign, steps);
+  const id = c === LIBRARY ? 'library' : 'tavern';
+  const { walls, roof, smoke, sign, steps } = (id === 'library' ? libraryHouse : tavernHouse)(g, M, h, rise);
+  houseDoor(g, M, id, face, sign, steps);
   scene.add(g);
   g.updateMatrixWorld(true);
-  chimneys.push(smoke.applyMatrix4(g.matrixWorld));
+  if (smoke) chimneys.push(smoke.applyMatrix4(g.matrixWorld));
   for (const steps of g.children) if (steps.userData.climbed) walkedPast(steps, scene);
   for (const part of walls) wall.add(part, true, 'wall', true);
   for (const part of roof) wall.add(part, true, 'beyond');
@@ -2205,10 +2213,10 @@ function buildTavern(scene: Node, wall: Wall, M: Mats, c: Cottage): void {
  *  framed in dark timber, a door and shuttered windows (lit by night), a slate roof and its chimney. Its walls are a
  *  part of the wall a body is kept off; its roof is flown into. */
 function buildCottage(scene: Node, wall: Wall, M: Mats, c: Cottage, rng: () => number): void {
-  if (c === TAVERN) {
+  if (c === TAVERN || c === LIBRARY) {
     // (its shutters' numbers drawn all the same, or everything placed after it would move)
     for (let k = 0; k < 4; k++) rng();
-    buildTavern(scene, wall, M, c);
+    buildHouse(scene, wall, M, c);
     return;
   }
   const g = new Node();

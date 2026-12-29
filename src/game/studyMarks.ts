@@ -3,6 +3,7 @@
 // out on a first visit, its scrolls' glow and its marker. Drawn each frame from `studyFrame` (`markStudy`).
 import { Color, Quat, Texture, Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
+import { standsAloft } from '../world/ground';
 import { study, STUDY_HEROES } from '../world/studyBooks';
 import { shelf } from '../world/scrollShelf';
 import { bookAt } from './studyBooks';
@@ -82,7 +83,8 @@ export const shelfLit = (): boolean =>
 
 /** Where the shelf's marker stands (world), while it's pointed out. */
 function shelfMarkerAt(): { x: number; y: number; z: number } | null {
-  if (!shelfLit() || !study.group) return null;
+  // (from the shelf's own floor alone: from the gallery it named what stands under him)
+  if (!shelfLit() || !study.group || standsAloft()) return null;
   const at = study.group.localToWorld(shelf.at.clone());
   return { x: at.x, y: at.y, z: at.z };
 }

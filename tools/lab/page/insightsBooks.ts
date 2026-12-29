@@ -41,11 +41,13 @@ const MIDLINE = 0.1;
 export const ON_BOOK = 0.04;
 /** the beats in which his right hand moves the shut book ungripped: the take off its shelf, the put back */
 const MOVES_IT = ['taking a book from the shelf', 'putting a book back'];
+/** Hollis's beats in which his right hand turns the book's cover, reaching over to it past his middle */
+const TURNS_COVER = ['opening a book', 'closing a book'];
 /** Hollis's beats of a book from his shelf, in his order (world/scholarRounds.ts's `doing`): each must be seen, the
  *  hero's take his rounds' own */
 export const HOLLIS_BEATS = [
   'looking for a book', 'taking a book from the shelf', 'looking a book over', 'opening a book',
-  'reading a book standing', 'putting a book back',
+  'reading a book standing', 'closing a book', 'putting a book back',
 ];
 /** how far his chest's tip and his eyes' turn must range as he reads (rad): his breath, his eyes along the lines */
 const LIFE = { chest: 0.01, eyes: 0.05 };
@@ -95,6 +97,10 @@ export function spread(lines: string[], problems: string[]): void {
     + `the shelves from ${spots.size} spots`);
   lines.push(`the spots: ${heroSpots().map((sp, i) => `${sp.stand.x.toFixed(2)},${sp.stand.y.toFixed(2)}`
     + `${reachableSpots(i) ? '' : ' (no way)'}`).join('; ')}`);
+  const left = readerOf(G.player)?.rounds.slots.filter((slot) => !heroSlots().includes(slot)) ?? [];
+  const stands = new Set(left.map(({ stand }) => `${stand.x.toFixed(1)},${stand.y.toFixed(1)}`));
+  lines.push(`${left.length} more Hollis takes and a hero has no room or no way for: ${[...stands].join('; ')
+    || 'none'}`);
   if (spots.size < SPREAD.fewest) {
     problems.push(`${SPREAD.studies} studies read at ${spots.size} spots of the shelves, under ${SPREAD.fewest}`);
   }
@@ -103,7 +109,8 @@ export function spread(lines: string[], problems: string[]): void {
 /** No book picked near where Hollis is: his place at the shelves set to a spot, and twenty books picked. */
 export function apartFromHollis(lines: string[], problems: string[]): void {
   const spot = heroSpots()[0];
-  if (!spot) { problems.push('no spot at the shelves to read beside'); return; }
+  if (!spot) { problems.push('no spot at the shelves to read beside');
+    return; }
   const was = shelfClaims.hollis;
   shelfClaims.hollis = spot.stand.clone();
   let near = 0;
@@ -161,7 +168,9 @@ export class BookWatch {
   /** a frame of `s` (its phase as it stands after the frame) */
   sample(s: Study | null): void {
     const p = G.player;
-    if (!s || s.phase === 'walk') { this.lastAt = this.lastMove = null; this.lastYaw = this.lastTurn = null; return; }
+    if (!s || s.phase === 'walk') { this.lastAt = this.lastMove = null;
+      this.lastYaw = this.lastTurn = null;
+      return; }
     // (the camera: its move from the last frame, and how that move changed, through the take)
     if (s.phase === 'take') {
       const at = G.camera.getWorldPosition(new Vec3());
@@ -184,7 +193,8 @@ export class BookWatch {
     const right = p.model.root.worldToLocal(j.handR.getWorldPosition(_b)).x;
     // (the wrists swapped, the left right of the right, count as crossed by how far apart)
     const both = (readerOf(p)?.act.reachL ?? 0) > 0.99 && (readerOf(p)?.act.reachR ?? 0) > 0.99;
-    const past = both ? Math.max(-left, right, right - left) : right - left;
+    const reachesOver = TURNS_COVER.includes(readerOf(p)?.rounds.doing ?? '');
+    const past = both && !reachesOver ? Math.max(-left, right, right - left) : right - left;
     if ((s.phase === 'take' || s.phase === 'put') && past > this.crossed) {
       this.crossed = past;
       const swapped = right - left >= Math.max(-left, right);
@@ -218,7 +228,8 @@ export class BookWatch {
     }
     if (off > this.offBook) {
       this.offBook = off;
-      this.offBookAt = `${how}, ${s.t.toFixed(2)} s into the ${s.phase} of shelf book ${s.src.id}, ${doing ?? 'no beat'}`;
+      this.offBookAt = `${how}, ${s.t.toFixed(2)} s into the ${s.phase} of shelf book ${s.src.id}, ${doing
+        ?? 'no beat'}`;
     }
     // (his breath and his eyes as he reads: a man still as a statue reads as frozen, from Kenneth's clip)
     if (s.phase === 'read' && s.t >= 1) {
@@ -296,7 +307,8 @@ export function judgeHold(s: Study, lines: string[], problems: string[]): void {
     lines.push(`the book in his hands: ${whose}`);
     if (!same) problems.push('the book in his hands isn\'t the one taken off the shelf');
   }
-  if (!open.visible) { problems.push('no open book shows as he reads'); return; }
+  if (!open.visible) { problems.push('no open book shows as he reads');
+    return; }
   open.updateMatrixWorld(true);
   const normal = new Vec3(0, 1, 0).transformDirection(open.matrixWorld);
   const tilt = 90 - Maths.radToDeg(Math.asin(Math.min(1, normal.y)));
@@ -328,7 +340,8 @@ export function judgeHold(s: Study, lines: string[], problems: string[]): void {
 /** Hollis keeps off a spot a hero is at: a hero's claim set at a spot of his, and he goes to take a book. */
 export async function hollisKeepsOff(lab: Lab, lines: string[], problems: string[]): Promise<void> {
   const rounds = builtRoom('library').rounds?.();
-  if (!rounds) { lines.push('Hollis keeping off a hero: no rounds to read'); return; }
+  if (!rounds) { lines.push('Hollis keeping off a hero: no rounds to read');
+    return; }
   // (heroes at every spot of his but the one furthest from his table: left free, he goes there and nowhere else)
   const his = rounds.spots.filter((sp) => sp.reachable);
   const free = his[his.length - 1];
@@ -361,7 +374,8 @@ const STRIP = { count: 4, every: 12 };
  *  of him doing it. He takes a task only sat at his table, so he's waited for there first. */
 export async function hollisLaysDown(lab: Lab, lines: string[], problems: string[]): Promise<Pictured[]> {
   const room = builtRoom('library'), s = room.folk?.(), rounds = room.rounds?.();
-  if (!s || !rounds) { lines.push('Hollis laying a book down: no Hollis to read'); return []; }
+  if (!s || !rounds) { lines.push('Hollis laying a book down: no Hollis to read');
+    return []; }
   const hands = ['scholar handL', 'scholar handR'].map((name) => s.root.getObjectByName(name)!);
   try {
     await lab.until(() => rounds.doing === 'reading at his table', HOLLIS_WAIT.seated, 'Hollis never sat back down');
@@ -380,14 +394,17 @@ export async function hollisLaysDown(lab: Lab, lines: string[], problems: string
     crossed = Math.max(crossed, -l, r, r - l);
   };
   try {
-    await lab.until(() => { watch(); return laying(); }, HOLLIS_WAIT.laid, 'Hollis never laid a book down');
+    await lab.until(() => { watch();
+      return laying(); }, HOLLIS_WAIT.laid, 'Hollis never laid a book down');
     const at = s.root.getWorldPosition(new Vec3()).setY(1.2);
     for (let k = 0; k < STRIP.count && laying(); k++) {
       strip.push(lab.picture(`insights-hollis-lays-${k + 1}`, ['left', 'right'],
         [`Hollis laying a book on his stack, ${(k * STRIP.every / 60).toFixed(1)} s in`], { at, distance: 3.2 }));
-      await lab.step(STRIP.every, () => { watch(); return {}; });
+      await lab.step(STRIP.every, () => { watch();
+        return {}; });
     }
-    await lab.until(() => { watch(); return !laying(); }, HOLLIS_WAIT.laid, 'Hollis never finished laying it down');
+    await lab.until(() => { watch();
+      return !laying(); }, HOLLIS_WAIT.laid, 'Hollis never finished laying it down');
   } catch {
     problems.push(`Hollis laying a book down: still ${rounds.doing} after ${HOLLIS_WAIT.laid / 60} s`);
   }

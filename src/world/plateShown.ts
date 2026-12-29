@@ -9,11 +9,12 @@
 import { on } from '../events';
 import { studying } from '../game/study';
 import { lastStudied } from '../game/insights';
-import type { LitMaterial } from '../engine/api/index.ts';
+import type { LitMaterial, Texture } from '../engine/api/index.ts';
 import { portraitAlone, portraitMade } from '../ui/guide/portraits';
 import type { EnemyId } from '../data/enemies';
 import { engraveInSlices, engravingSource } from './foeEngraving';
 import { drawFoePlate, engravedAt } from './foePlate';
+import { letMapGo, mapAgain } from './mapLetGo';
 import { plateWritten } from './plateWorker';
 import { parchment, type Writing } from './rooms';
 
@@ -100,21 +101,15 @@ export function hangPlate(page: Writing): void {
   void written(wanted, portraitMade(wanted));
 }
 
-/** The plate's map let go of on the GPU (the library left, or its warm-up drawn): handed over again as it's next
- *  drawn. */
-export function letPlateGo(): void {
-  const map = (plateShown.page?.mesh.material as LitMaterial | undefined)?.map;
-  if (!map) return;
-  map.dispose();
-  // (a material asks for its map again only as the map's version moves: let go alone, the plate came back blank)
-  map.needsUpdate = true;
-}
+/** the plate's map, once it's hung */
+export const plateMap = (): Texture | null | undefined => (plateShown.page?.mesh.material as LitMaterial | undefined)?.map;
 
 on('studyChanged', () => {
   const foe = studying()?.foe;
   if (foe) showPlate(foe);
 });
 on('roomShown', (room) => {
-  if (room === 'library') showPlate(studying()?.foe ?? lastStudied() ?? FIRST);
-  else letPlateGo();
+  if (room !== 'library') { letMapGo(plateMap()); return; }
+  mapAgain(plateMap());
+  showPlate(studying()?.foe ?? lastStudied() ?? FIRST);
 });

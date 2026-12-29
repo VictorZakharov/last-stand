@@ -18,7 +18,8 @@ export function hearthKey(g: Node, at: Vec3, m: Mats): HearthKey {
   frame.rotation.y = -Math.PI / 2;
   g.add(frame);
   // Back, reveal and shelf sit just forward of the chimney breast (0.634 m).
-  box(frame, 1.97, 0.34, 0.014, 0, 1.005, 0.645, m.dark);
+  // (its back a little short of the two shelves' faces, or it lay in one plane with each)
+  box(frame, 1.97, 0.33, 0.014, 0, 1.01, 0.645, m.dark);
   for (const y of [1.005, 1.304]) box(frame, 1.98, 0.041, 0.202, 0, y, 0.746, m.hearthStone);
   for (const x of [-0.974, 0.974, -0.525, -0.055, 0.405]) {
     box(frame, 0.028, 0.255, 0.136, x, 1.047, 0.72, m.stone, false);

@@ -14,6 +14,8 @@ const TAKES = {
   '--every': ['every', Number],
   '--high': ['high', Number],
   '--name': ['name', String],
+  '--room': ['room', String],
+  '--as': ['as', String],
   '--set': ['sets', readSets],
   '--tries': ['tries', readTries],
 };
@@ -51,9 +53,10 @@ export function readTries(text) {
 /** The command line `words`: the motions' files, or one of the rooms' folk's task, and its switches. */
 export function readArguments(words) {
   const asked = {
-    files: [], views: ['front', 'left'], moments: null, film: false, watch: false, keep: false, stop: false,
+    files: [], views: null, moments: null, film: false, watch: false, keep: false, stop: false,
     join: false, where: false, bake: false, check: false, quick: false, told: false,
     name: null, sets: [], tries: null, keeper: null, merchant: null, scholar: null, walker: null,
+    room: null, as: 'third',
   };
   const folk = { task: '', from: 'walk', after: 0, seconds: 3 };
   for (let k = 0; k < words.length; k++) {
@@ -69,7 +72,9 @@ export function readArguments(words) {
     } else if (word.startsWith('--')) throw new Error(`pose: no option ${word} (README.md lists them)`);
     else asked.files.push(resolve(word));
   }
-  const whole = FOLK.some((who) => asked[who]) || asked.keep || asked.stop || asked.bake || asked.check;
+  // (a room's views are its own eyes, every one of them where none is named: roomEyes in the lab)
+  if (!asked.room) asked.views ??= ['front', 'left'];
+  const whole = FOLK.some((who) => asked[who]) || asked.room || asked.keep || asked.stop || asked.bake || asked.check;
   if (!asked.files.length && !whole) {
     throw new Error('pose: a motion\'s file (tools/pose/motions/fire-one.json)');
   }

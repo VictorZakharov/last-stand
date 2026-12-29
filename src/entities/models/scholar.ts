@@ -21,7 +21,7 @@ import { toGroup } from './head';
 import type { GrownHead } from './person/growing';
 import { headSpot } from './person/headSpot';
 import { Worn, type Staged } from './person/worn';
-import { jointsOf, layOn, pinch, poseHand, type Board, type HandJoints } from './hands';
+import { jointsOf, layOn, pinch, poseHand, type Board, type RoundEnd, type HandJoints } from './hands';
 import { turnedPage, type BookShape } from './book';
 import { built } from './steps';
 import { clamp, damp, lerp, smooth } from '../../util';
@@ -102,8 +102,11 @@ export const FOLLOW = { up: 14, settle: 0.8, most: Maths.degToRad(450), speeds: 
 export const HOLD_IN = 0.9;
 /** how far up and back toward him a sat hand arcs on its way from the table to his chair's seat and back (m) */
 /** a sat hand's way between his book and his chair's seat (`sitWay`): how far through it (a share) it's come across
- *  to the seat's place, and from where it goes down to the seat's height; how far it lifts off on the way (m) */
-const SIT_WAY = { across: 0.6, down: 0.55, lift: 0.05 };
+ *  to the seat's place, and from where it goes down to the seat's height; how far it lifts off on the way (m), and how
+ *  much higher (`elbow`) and how far out from his side (`out`; less than 0: in behind his ribs) his elbow points midway
+ *  (slopes: out by 0.4 or more, both elbows stood out at his shoulders, found by reviewers of the clips), and how far he
+ *  leans with them (rad; less than 0: he sits up as they come up past the table's edge). */
+const SIT_WAY = tunable('scholarSitWay', { across: 0.6, down: 0.55, lift: 0.05, elbow: -0.3, out: -0.3, lean: -0.12 });
 /** how far a held finger's joint may turn in a frame of 60 a second (rad: within a man's joint's 450 degrees a second,
  *  and its turning changed no faster than his can change) */
 export const HOLD_TURN = Maths.degToRad(5);
@@ -149,6 +152,8 @@ export interface ScholarAct {
   presenting?: boolean;
   walk: number;
   look: Vec3 | null;
+  /** what he does has his eyes: he glances up at no hero meanwhile */
+  minds?: boolean;
   handL: HandAim | null;
   handR: HandAim | null;
   reachL: number;
@@ -165,7 +170,23 @@ export interface ScholarAct {
   flatL?: Board | null;
   flatR?: Board | null;
 }
-export interface Pinch { board: number; thick: number; end: number }
+export interface Pinch extends RoundEnd { board: number; thick: number; end: number; open?: number }
+/** An elbow swung about the line from his shoulder to his hand, so that his forearm comes in line with his hand at its
+ *  aim: how strongly it's drawn away from the way his fingers point, how high it may be drawn (his frame: under his
+ *  shoulder still) and how far across his body, and how quickly (1/s). Straight down whatever his hand did, his hand was
+ *  folded 70 to 115 degrees off his forearm as he carried, turned over and shelved a book, from the PR's review */
+const ELBOW = { follow: 1.4, high: -0.3, inward: 0.1, rate: 7 };
+const elbowTo = new Vec3();
+/** `pole`, his elbow's on his `side` (1 his left), swung so for a hand `k` of the way to its aim, its fingers along
+ *  `fingers` there (his frame); `drawn` how far it's drawn now, moved `ease` of the way on (a hero's too, actPose.ts). */
+export function drawElbow(pole: Vec3, drawn: Vec3, fingers: Vec3 | null, k: number, side: number, ease: number): void {
+  if (fingers) elbowTo.copy(fingers).multiplyScalar(-ELBOW.follow * k);
+  else elbowTo.set(0, 0, 0);
+  pole.add(drawn.lerp(elbowTo, ease));
+  pole.set(side * Math.max(side * pole.x, -ELBOW.inward), Math.min(pole.y, ELBOW.high), pole.z);
+}
+/** how much of the way an elbow is drawn on in `dt` (s) */
+export const elbowEase = (dt: number): number => 1 - Math.exp(-ELBOW.rate * dt);
 
 export interface Scholar {
   /** The current syllable and expression. */
@@ -341,6 +362,8 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
   const lookYaw = { v: 0 }, lookPitch = { v: 0 };
   const hero = new Vec3(), headAt = new Vec3(), tmp = new Vec3();
   const tL = new Vec3(), tR = new Vec3(), poleL = new Vec3(), poleR = new Vec3();
+  /** how each elbow is drawn off its place at his side now (left, right; his frame) */
+  const drawn = [new Vec3(), new Vec3()];
   /** the page's edge he holds, the way along the page from it to the spine, and the way its face looks */
   const edge = new Vec3(), inward = new Vec3(), face = new Vec3();
   /** where each elbow rests on the table (his frame) */
@@ -456,7 +479,7 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
   });
   const holdIn = [{ kind: '', w: 0 }, { kind: '', w: 0 }];
   /** each held joint as last drawn (its hold's turn a frame is capped from it) */
-  const heldWas = new Map<Node, Quat>();
+  const heldWas = new Map<Node, Quat>(), heldSpin = new Map<Node, Vec3>();
   const heldTurn = new Quat();
   /**
    * His fingers and thumb on what they hold solved again on his arms as drawn, after his pose is followed (his arm a few
@@ -467,11 +490,13 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
   function holdAsDrawn(dt: number): void {
     const kinds = [act.pinchL ? 'pinch' : act.flatL ? 'flat' : '', act.pinchR ? 'pinch' : act.flatR ? 'flat' : ''];
     const followedNow = fingersOf.map((joints) => joints.map((o) => o.quaternion.clone()));
-    if (!holdWhatTheyHold()) { for (const h of holdIn) { h.kind = ''; h.w = 0; } heldWas.clear(); return; }
+    if (!holdWhatTheyHold()) { for (const h of holdIn) { h.kind = ''; h.w = 0; } heldWas.clear(); heldSpin.clear(); return; }
     fingersOf.forEach((joints, side) => {
       const h = holdIn[side];
       if (kinds[side] !== h.kind) { h.kind = kinds[side]; h.w = 0; }
-      if (!h.kind) { joints.forEach((o, i) => o.quaternion.copy(followedNow[side][i])); return; }
+      // (its fingers as last held forgotten: kept while his other hand held on, its next hold began from them, 24 degrees
+      // in a frame)
+      if (!h.kind) { joints.forEach((o, i) => { o.quaternion.copy(followedNow[side][i]); heldWas.delete(o); heldSpin.delete(o); }); return; }
       h.w = Math.min(1, h.w + dt / HOLD_IN);
       const e = smooth(h.w);
       // (and no faster than `HOLD_TURN` a frame from as last drawn: as the open book rose, his hand behind it, the
@@ -488,10 +513,21 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
             heldTurn.copy(last).invert().multiply(o.quaternion);
             if (heldTurn.w < 0) heldTurn.set(-heldTurn.x, -heldTurn.y, -heldTurn.z, -heldTurn.w);
             const angle = 2 * Math.acos(Math.min(1, heldTurn.w)), sin = Math.sqrt(Math.max(0, 1 - heldTurn.w * heldTurn.w));
-            spin.set(heldTurn.x, heldTurn.y, heldTurn.z).multiplyScalar(sin > 1e-6 ? angle / sin / dt : 0);
+            // (nor its turning changed faster than the follow's: his thumb opening off a book's board turned one way at
+            // its fastest and the next frame the other. From its turning as last drawn: the follow has changed its own
+            // since)
+            spin.copy(heldSpin.get(o) ?? spin);
+            const change = wantSpin.set(heldTurn.x, heldTurn.y, heldTurn.z).multiplyScalar(sin > 1e-6 ? angle / sin / dt : 0).sub(spin);
+            if (change.length() > FOLLOW.speeds * dt) {
+              spin.add(change.setLength(FOLLOW.speeds * dt));
+              const by = spin.length() * dt;
+              o.quaternion.copy(last);
+              if (by > 1e-9) o.quaternion.multiply(heldTurn.setFromAxisAngle(axis.copy(spin).divideScalar(spin.length()), by));
+            } else spin.add(change);
           }
         }
         heldWas.set(o, o.quaternion.clone());
+        heldSpin.set(o, spins.get(o)!.clone());
         was.get(o)?.copy(o.quaternion);
       });
     });
@@ -504,7 +540,7 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
       [handL, act.handL, act.reachL, act.pinchL, act.flatL], [handR, act.handR, act.reachR, act.pinchR, act.flatR],
     ] as const) {
       if (!aimed || reach <= 0.5) continue;
-      if (held) pinch(hand, held.board, held.thick, held.end);
+      if (held) pinch(hand, held.board, held.thick, held.end, held.open, held);
       else if (board) layOn(hand, board);
       else continue;
       any = true;
@@ -526,18 +562,19 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
     }
     // (a hero come close is glanced up at whenever he was last: his glance from afar rested 13 s, and a hero walking up
     // to him meanwhile wasn't looked at)
-    const cameClose = heroClose && !wasClose && clock > gazeUntil;
-    wasClose = heroClose;
+    // (one who came close while he minded his hands is looked up at once they're done)
+    const cameClose = heroClose && !wasClose && clock > gazeUntil && !act.minds;
+    if (!act.minds || !heroClose) wasClose = heroClose;
     const walking = act.walk > GLANCE.walking;
     if (talking) gazeWant = 1;
-    else if (walking) { gazeWant = 0; gazeUntil = clock; }
+    else if (walking || act.minds) { gazeWant = 0; gazeUntil = clock; }
     else if (cameClose) { gazeWant = 1; gazeUntil = clock + GLANCE.hold; nextGlance = clock + GLANCE.hold + GLANCE.rest; }
     else if (heroNear && clock > nextGlance) { gazeWant = GLANCE.small; gazeUntil = clock + GLANCE.hold; nextGlance = clock + GLANCE.hold + GLANCE.rest; }
     else if (clock > gazeUntil) gazeWant = 0;
     if (!heroAt) gazeWant = 0;
     // (and back to his way at once as he sets off: looked back slowly, he walked on still turned to the hero who'd stood
     // in his way)
-    gaze = damp(gaze, gazeWant, gazeWant > gaze ? 3.2 : walking ? 14 : 2.2, dt);
+    gaze = damp(gaze, gazeWant, gazeWant > gaze ? 3.2 : walking ? 14 : act.minds ? 5 : 2.2, dt);
     minding = clamp(minding + (gazeWant === 1 ? dt : -dt) / HAND_DOWN, 0, 1);
   };
 
@@ -661,6 +698,8 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
       }
       // (his elbows down at his sides, a little out: out at 0.7 they stood out as wings)
       pole.set(sd * 0.25, -1, -0.35);
+      if (aim) tmp.copy(aim.fingers).applyQuaternion(qp.copy(j.root.getWorldQuaternion(qb)).invert());
+      drawElbow(pole, drawn[sd > 0 ? 0 : 1], aim && tmp, k, sd, cut ? 1 : elbowEase(dt));
       reachArm(shoulder, elbow, P.upperL, P.foreL, chestLocal(handAt.clone()), pole, 1, 0.08);
       j.root.updateMatrixWorld(true);
       // (hanging: fingers down, the palm in to the thigh; at its aim, as the aim has it, in his frame)
@@ -858,6 +897,9 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
     // adding it to the posture he holds over a page at his reading desk.
     j.spine.rotation.x = (act.atChess ? STOOP.spine : 0.22 + lean * 0.1 + 0.15 * offer) + breath * 0.006;
     j.chest.rotation.x = (act.atChess ? STOOP.chest : 0.16 + lean * 0.05) - breath * 0.012;
+    // (sat up a little as his hands go between his book and his chair's seat)
+    const onWay = (aim: HandAim | null, reach: number) => (aim ? Math.sin(Math.PI * smooth(clamp(reach, 0, 1))) : 0);
+    if (!act.atChess && !act.presenting) j.spine.rotation.x += SIT_WAY.lean * (onWay(act.handL, act.reachL) + onWay(act.handR, act.reachR)) / 2;
     // (a turn of the shoulders to the page he reads, and as he reaches across to turn one)
     j.chest.rotation.y = pageYaw * 0.15 * (1 - gaze) - turning * 0.06;
     const bowed = lerp(act.atChess ? HEAD_DOWN.board : HEAD_DOWN.page, HEAD_DOWN.muse, muse);
@@ -939,7 +981,9 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
     // upright, his hand turned round 180 degrees letting it go, 7.8 degrees a frame)
     // (and kept beyond its edge, where he let it go, till it's over upright, then back to his page: going back at once, his
     // hand went in under the page still lifted over his right page, through it)
-    const reach = smooth(span(turnK, 0.02, 0.84, 0.24)) * turning;
+    // (there and back over a quarter of the turn and a little: over 0.24 of it, his hand turned 5.2 degrees in a frame
+    // on its way back)
+    const reach = smooth(span(turnK, 0.02, 0.84, 0.26)) * turning;
     // (in his hand till he lets it go)
     holding = pageK <= LET_GO ? reach : 0;
     // (his hand follows the edge only as far as he lifts it, then goes back from there: following it as it fell over, his
@@ -977,8 +1021,10 @@ export function* scholarSteps(book: ScholarBook): Generator<void, Scholar, undef
     poleR.normalize().lerp(tmp.set(-1.3, -0.4, 0.3).normalize(), reach * 0.5);
     // (out and back, as a hand down at the seat's side has it)
     const drop = act.presenting ? -1.6 : -0.2;
-    poleL.lerp(tmp.set(1, drop, -0.8).normalize(), sitHoldL);
-    poleR.lerp(tmp.set(-1, drop, -0.8).normalize(), sitHoldR);
+    // (and up midway, his forearm clear of the table's top)
+    const midL = Math.sin(Math.PI * sitHoldL), midR = Math.sin(Math.PI * sitHoldR);
+    poleL.lerp(tmp.set(lerp(1, SIT_WAY.out, midL), drop + SIT_WAY.elbow * midL, -0.8).normalize(), sitHoldL);
+    poleR.lerp(tmp.set(-lerp(1, SIT_WAY.out, midR), drop + SIT_WAY.elbow * midR, -0.8).normalize(), sitHoldR);
     reachArm(j.shoulderL, j.elbowL, P.upperL, P.foreL, chestLocal(tL.clone()), poleL, 1, 0.08);
     reachArm(j.shoulderR, j.elbowR, P.upperL, P.foreL, chestLocal(tR.clone()), poleR, 1, 0.08);
     j.root.updateMatrixWorld(true);

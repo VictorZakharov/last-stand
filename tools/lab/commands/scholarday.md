@@ -6,7 +6,7 @@ One command of the lab in full, beside [`COMMANDS.md`](../COMMANDS.md), which li
 and `handRests.mjs` there; `src/world/scholarRounds.ts`, `src/entities/models/scholar.ts`), in the body and clothes the
 player sees, grown in Node as his library opens (`seatFolk` in `headless/stage.mjs`).
 His library is staged as `keeperday`'s tavern is (`headless/stage.mjs`), and each round is followed frame by frame by
-`lab scholar`'s own measure (`page/scholarRounds.ts`), so what fails here fails there. All six rounds take under two
+`lab scholar`'s own measure (`page/scholarRounds.ts`), so what fails here fails there. All seven take some two
 minutes with `--jobs 4` on the owner's PC; `lab scholar` takes 290 s, and reads his looks, his talk and a hero in his
 way as well, so end with it.
 
@@ -15,10 +15,15 @@ in one go while its shoe is on it, a foot at most 2.6 m/s as he sits down or get
 seat all the while he's low (neither for at most 0.1 s), no more than 1.5 cm into what it lies on. How his coat hangs
 and swings is his grown body's, held where it's made (Bulwark's `lab people --taped`), never here.
 
-- `--rounds browse,keep,restock,tidy,globe,uneven`: these alone. `uneven` is a browse on frames of 8, 33, 16 and
-  50 ms, judged by how fast his joints and his hips change their speed (a joint's turn a frame is judged on the
-  game's frames alone). Judge on all of them in this order: his footfalls follow from the rounds before, and two
-  rounds run alone hid a knee's jump. `grips`, asked for by name, takes a book at every spot of the cases: minutes.
+Last, it reads what one who comes into the library late is told of it (`headless/lateComer.mjs`): put back to how his
+books were before the rounds and then to how they are after them, each must stand or lie where he left it.
+
+- `--rounds browse,keep,restock,tidy,globe,uneven,loop`: these alone. `loop` is his reading at his table, its 64
+  seconds read by `lab scholar`'s own measure in 20: his joints, the page he turns, his fingers, his sleeves.
+  `uneven` is a browse on frames of 8, 33, 16 and 50 ms, judged by how fast his joints and his hips change their
+  speed (a joint's turn a frame is judged on the game's frames alone). Judge on all of them in this order: his footfalls follow from the rounds before, and two
+  rounds run alone hid a knee's jump. `grips`, asked for by name, takes a book at every spot of the cases: minutes, shared out
+  among `--jobs n` processes (`--share k/n` one share alone, of the takes, the books opened and the rows squared: 60 takes one after another passed 15 minutes on a lent laptop).
   `spots` (80 s) browses from every spot he can walk to, his hands and the open book against the room's furniture and
   its ladder: which one a day's round takes is chance, and `lab scholar` failed on a laptop with what it had passed
   here (the ladder, read as one wide circle: it's read by its rails and rungs alone now). With `--canary`, a stand is
@@ -85,5 +90,21 @@ its thigh, each of which left it 2 to 6 cm in the air or 3 cm in his leg until i
 - It lies on his coat as that was last drawn, sloped as the cloth is there (`feelCoat`), not a set way off the bone. How
   much of a hand it lies over is read by `page/scholarPalms.ts`.
 - Its share of the hold turns its joints, never moves its goal: moved, his elbow jumped 11 degrees in a frame.
+
+**His arms at a book** (`page/scholarArms.ts`). Each beat at a book reads how deep his left hand is in it (6 mm at
+most, by the book's boards, spine and pages apart) and how fast each hand and elbow goes about him, over a tenth of a
+second (1.5 and 1.1 m/s at most). A failure says when in the beat, for how long and where on the book, so `npm run
+pose -- --scholar <round> --from "<beat>" --at <those seconds>` pictures it. Before, his left hand was 28 mm in a book
+he put back and his left arm fell to his side at 2.3 m/s, and every round passed. The first fault it found by itself was
+his hand let go of his chair's rail, at 2.1 m/s.
+
+**What bears a book** (`page/scholarBorne.ts`). On its way between a shelf and his chest a book rests on his left hand:
+within 3 cm of it all the while. And as he lays a book on his stack or takes one up, no finger is more than 6 mm in
+another book of it. Each failure names the finger, the beat and the time. Nor does a book go on nothing: over his
+stack one no hand bears is at most 1 cm off what lies under it (`readLoose`), and at a shelf one less than 55% on its
+board is let go of for at most 0.05 s (`readTeeters`). A thumb bears a board only where its end is under it
+(`thumbOnBoard`, `page/bookHold.ts`): beside the spine it read as a hold until that was asked. The planted faults, a
+book moved off his left hand, one borne by nothing and a hand put down into the stack, are part of `--canary`. Before, he carried a shelf's book out on his right hand
+alone, and his left hand went 35 mm through the top of the stack: a reviewer of the clips saw both.
 
 Bertram and Odo walk on the same `FolkGait` without any of this, and move as they did.

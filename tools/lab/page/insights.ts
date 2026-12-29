@@ -12,6 +12,7 @@ import { Vec3, type Node } from './sceneApi.ts';
 import { isWeapon } from './strike';
 import type { Lab, Pictured, Report } from './lab';
 import { G } from '../../../src/state';
+import { putAway } from '../../../src/perf/consent';
 import { spawnEnemy } from '../../../src/entities/spawner';
 import { INSIGHTS, INSIGHT_DEFS } from '../../../src/data/insights';
 import { activeInsights, insightShare, insightsPlant, known, learn, switchInsight } from '../../../src/game/insights';
@@ -46,7 +47,7 @@ import { learntSeen, learntShown } from '../../../src/ui/screens/study/learnt';
 import { studyBarPlant } from '../../../src/ui/screens/study/studyHudSheet';
 import { shelfMarkerFollows } from './insightsShelfMarker';
 import {
-  eyesAlone, filmAlone, gapAlone, handsAlone, lookAlone, poseAlone, readAlone, shakeAlone,
+  eyesAlone, filmAlone, gapAlone, handsAlone, lookAlone, poseAlone, reachAlone, readAlone, shakeAlone,
 } from './insightsAlone';
 import {
   FOE, intoLibrary, placeSaid, readAtBook, routeSaid, SETTLE, stand, trail, WALK_MOST, whereHe,
@@ -60,7 +61,7 @@ import { guideUp, guideWords, inGuide } from './guideShown';
  *  close, for tuning the hold (`--tune readPose.<field>=...`). */
 export interface InsightsOptions {
   canary: boolean; pose: boolean; film: boolean; hollis: boolean; beside: boolean; eyes: boolean; gap: boolean;
-  hands: boolean; look: boolean; shake: boolean; read: boolean;
+  hands: boolean; look: boolean; shake: boolean; read: boolean; reach: boolean;
 }
 
 /** the study's reading shortened for the run (s, all its books: its own is `INSIGHT_DEFS`'s) */
@@ -98,7 +99,8 @@ async function inTheRun(lab: Lab, lines: string[], problems: string[]): Promise<
   }
   if (share(husk) !== 1) problems.push(`an Insight switched off still gives ×${share(husk)}`);
   if (share(witch) !== 1) problems.push(`a foe never studied takes ×${share(witch)}`);
-  for (const e of [imp, husk, witch]) { e.alive = false; e.obj.visible = false; }
+  for (const e of [imp, husk, witch]) { e.alive = false;
+    e.obj.visible = false; }
   G.enemies = G.enemies.filter((e) => e !== imp && e !== husk && e !== witch);
   await budgetDrains(lab, lines, problems);
   // (the cap: six learnt, five on at most, the sixth refused)
@@ -251,18 +253,32 @@ async function shelfAfter(lab: Lab, lines: string[], problems: string[]): Promis
   return [await lab.screen('insights-shelf-after', ['after its first use: the shelf plain'])];
 }
 
+/** how near the first book he's walked before its outline is read (m): from across the room it can lie off the
+ * screen */
+const OUTLINE_FROM = 2.4;
+/** The hero walked toward `src`'s reading place until it's `OUTLINE_FROM` off, and stopped there. */
+async function nearBook(lab: Lab, src: Source): Promise<void> {
+  const at = standWorld(src);
+  goTo(at.x, at.z);
+  await lab.until(() => Math.hypot(at.x - G.player.pos.x, at.z - G.player.pos.z) < OUTLINE_FROM, WALK_MOST,
+    'the first book: never neared');
+  G.player.walkTo = null;
+  await lab.step(30);
+}
+
 /** One book of the study: its lit book walked to, taken up and read to its end, each frame read by `watch`. Returns
  *  whether it got there. */
 async function readBook(lab: Lab, k: number, watch: BookWatch, moments: Pictured[], lines: string[],
   problems: string[]): Promise<boolean> {
   const s = studying();
-  if (!s) { problems.push(`book ${k + 1}: no study under way`); return false; }
+  if (!s) { problems.push(`book ${k + 1}: no study under way`);
+    return false; }
   const lit = study.closed.filter((b) => b.visible).length;
   if (lit !== 1) problems.push(`book ${k + 1}: ${lit} books lit, not one`);
   const src = s.src;
   taken.push(src);
   if (k === 0) {
-    lab.player.walkTo = null;
+    await nearBook(lab, src);
     outlineRead(lab, `in the ${viewMode()} view`, lines, problems);
     moments.push(await lab.screen('insights-book', ['the first book lit where it is, its marker over it, the '
       + 'tracker at the top']));
@@ -281,7 +297,8 @@ async function readBook(lab: Lab, k: number, watch: BookWatch, moments: Pictured
     + `${weaponShown() !== null ? `his weapon still shown (${weaponShown()})` : 'his weapon put away'}`);
   if (weaponShown() !== null) problems.push(`book ${k + 1}: his weapon still shows while he reads (${weaponShown()})`);
   if (k === 0) {
-    await lab.step(60, () => { watch.sample(studying()); return {}; });
+    await lab.step(60, () => { watch.sample(studying());
+      return {}; });
     judgeHold(studying()!, lines, problems);
     toldPartners(src, lines, problems);
     moments.push(await lab.screen('insights-reading', ['reading the first book, its fact in the tracker']));
@@ -291,7 +308,8 @@ async function readBook(lab: Lab, k: number, watch: BookWatch, moments: Pictured
     // (a few frames a view: the first book's reading is short in the lab, and the prompt's check comes after)
     for (let press = 0; press < VIEWS_ROUND; press++) {
       await lab.step(1, () => ({ keys: ['v'] }));
-      await lab.step(6, () => { watch.sample(studying()); return {}; });
+      await lab.step(6, () => { watch.sample(studying());
+        return {}; });
     }
     const byView = studyPrompt();
     lines.push(`V pressed ${VIEWS_ROUND} times while reading: ${byView ? 'the leave prompt up' : 'no leave prompt'}`);
@@ -302,7 +320,8 @@ async function readBook(lab: Lab, k: number, watch: BookWatch, moments: Pictured
     const up = studyPrompt() && shown('#study-leave');
     moments.push(await lab.screen('insights-leave', ['W pressed while reading: the leave prompt at the foot']));
     const frames = Math.ceil((INSIGHTS.prompt + 0.6) * 60);
-    await lab.step(frames, () => { watch.sample(studying()); return {}; });
+    await lab.step(frames, () => { watch.sample(studying());
+      return {}; });
     const gone = !studyPrompt() && !shown('#study-leave');
     lines.push(`the leave prompt: ${up ? 'up' : 'not up'} after a key, ${gone ? 'gone' : 'still up'} `
       + `${INSIGHTS.prompt + 0.6} s later, still ${studying()?.phase ?? 'not studying'}`);
@@ -314,7 +333,8 @@ async function readBook(lab: Lab, k: number, watch: BookWatch, moments: Pictured
   }
   if (k === 0) moments.push(...(await putStrip(lab, watch)));
   if (k === (studying()?.books ?? 0) - 1) moments.push(...(await learntPictured(lab, k, watch)));
-  await lab.until(() => { watch.sample(studying()); return !studying() || studying()!.done > k; }, 60 * 60,
+  await lab.until(() => { watch.sample(studying());
+    return !studying() || studying()!.done > k; }, 60 * 60,
     `book ${k + 1}: never read to its end`);
   // (a book read again at once is lit for its next read, off its shelf: the canary's one spot picks it so)
   const next = studying()?.src;
@@ -337,7 +357,8 @@ async function putStrip(lab: Lab, watch: BookWatch): Promise<Pictured[]> {
     const at = G.player.model.joints!.chest.getWorldPosition(new Vec3());
     strip.push(lab.picture(`insights-put-${k + 1}`, ['left', 'right'],
       [`putting the book back, ${(k * 0.4).toFixed(1)} s in`], { at, distance: 2.8 }));
-    await lab.step(24, () => { watch.sample(studying()); return {}; });
+    await lab.step(24, () => { watch.sample(studying());
+      return {}; });
   }
   return strip;
 }
@@ -353,6 +374,7 @@ function plant(on: boolean): void {
   insightsPlant.everyFoe = insightsPlant.everyKind = insightsPlant.neverEnds = insightsPlant.noCap = on;
   studyPlant.promptStays = studyPlant.shelfStays = studyPlant.snap = studyPlant.armed = studyPlant.cameraAsks = on;
   studyPlant.markerClamps = studyPlant.readsItself = studyPlant.putIgnored = studyPlant.endsItself = on;
+  studyPlant.standsStill = on;
   studyBarPlant.whole = on;
   sourcePlant.sharedSpots = sourcePlant.besideHollis = sourcePlant.oneSpot = on;
   sourcePlant.leaveOnShelf = on;
@@ -404,7 +426,8 @@ function judgePops(shown: readonly EnemyId[], study: string, want: number, lines
 /** `lab insights`. */
 export async function insights(lab: Lab, options: InsightsOptions): Promise<Report> {
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
-  plant(options.canary && !options.eyes && !options.gap && !options.hands && !options.look && !options.shake);
+  const part = options.eyes || options.gap || options.hands || options.look || options.shake || options.reach;
+  plant(options.canary && !part);
   // (E pressed for him as each book is read through, as a player puts it back: insightsReadKey.ts holds one)
   studyLab.putWhenRead = true;
   try {
@@ -414,10 +437,13 @@ export async function insights(lab: Lab, options: InsightsOptions): Promise<Repo
     if (options.look) return await lookAlone(lab, options.canary);
     if (options.shake) return await shakeAlone(lab, options.canary);
     if (options.read) return await readAlone(lab);
+    if (options.reach) return await reachAlone(lab, options.canary);
     if (options.pose) return await poseAlone(lab);
     if (options.film || options.beside) return await filmAlone(lab, options.hollis, options.beside);
     await inTheRun(lab, lines, problems);
     await toVillage(lab);
+    // (a slow boot's offer of a report lies over the tracker, its Read button under it)
+    putAway();
     // (a hero who's met the Voidling alone, and seen no boss fall)
     G.profile.insights = { met: ['imp'], known: {} };
     if (G.profile.records.chronicle) G.profile.records.chronicle.bosses = {};
@@ -486,7 +512,8 @@ export async function insights(lab: Lab, options: InsightsOptions): Promise<Repo
     }
     lines.push(`studied again: ${quicker} books; left by F: ${studying() ? 'still studying' : 'left'}, `
       + `studied ${known(FOE)?.studied ?? 0} time(s)`);
-    if (studying()) { problems.push('F at the leave prompt left nothing'); leaveStudy(); }
+    if (studying()) { problems.push('F at the leave prompt left nothing');
+      leaveStudy(); }
     if ((known(FOE)?.studied ?? 0) !== studiedBefore) problems.push('a study left by F still counted');
     judgePops(learntSeen.shown.slice(popsDone), 'the study left by F', 0, lines, problems);
     if (study.open.some((b) => b.visible) || study.closed.some((b) => b.visible)) {
