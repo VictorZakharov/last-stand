@@ -3,7 +3,7 @@
 The README's and the home page's screenshots (where else pictures may be committed: the root's Product rules). Each is made by a command, so it can be made again when the game changes:
 
 - **The screenshots** are `npm run lab -- readme --screen 1600x900@1 --class mage --jpeg`, and with `--class warrior` for `--shots hall,stag,forest` (`tools/lab/COMMANDS.md`'s `readme`; the shots' poses are `tools/lab/page/readme*.ts`). It writes PNGs and JPEGs to `tools/lab/out/readme`: copy the JPEGs here (150 to 460 KB each at 1600x900, the limit 512).
-- **Who shows which:** the README's grid is `stag`, `dusk`, `twins`, `bertram`, `chess`, `home`, `wartable`, `castle` and `keep`; further down it shows `hall`, `kitchen`, `gallery` and `armoury`. A grid caption is one short line in `<sub>`: longer, they wrap, the pictures of a row stand uneven and the grid runs off a phone's screen. The home page (`index.html`) shows `forest`, `party` and `village`.
+- **Who shows which:** the README's grid is `stag`, `dusk`, `twins`, `bertram`, `chess`, `home`, `deep`, `castle` and `keep`; further down it shows `hall`, `kitchen`, `gallery` and `armoury`. A grid caption is one short line in `<sub>`: longer, they wrap, the pictures of a row stand uneven and the grid runs off a phone's screen. The home page (`index.html`) shows `forest`, `party` and `village`.
 - **The key diagrams** (`keys-<class>.png`) are `npm run icons -- keys`, read from the classes' data (`tools/icons/README.md`).
 - **The home page** (`landing.jpg`) is the 1200 × 630 link preview, made by `npm run lab -- landing` after a build and copied here from `tools/lab/out/landing`. The game at /play retains its own picture.
 

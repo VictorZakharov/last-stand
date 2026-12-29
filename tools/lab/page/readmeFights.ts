@@ -1,12 +1,16 @@
-// tools/lab readme: the README's pictures of two boss fights, seen from the ground beside them: the Stag of Ash
-// breathing fire over its own wave at the hero in the Thornwood, and the Ossuary Twins with their chain hauled tight
-// and him between them. The camera is the developer mode's (src/dev/freeCam.ts), as photo mode opens in no fight, and
-// the frame is saved by Take photo, its panels hidden. Each attack is the game's own, up to its moment; the hero and
-// the wave are kept where they stand. The README's are the warrior at the Stag and the mage between the Twins.
+// tools/lab readme: the README's pictures of three boss fights, seen from the ground beside them: the Stag of Ash
+// breathing fire over its own wave at the hero in the Thornwood, the Ossuary Twins with their chain hauled tight and
+// him between them, and the Trial's Guardian aiming its beam at him in the Deep under the village. The camera is the
+// developer mode's (src/dev/freeCam.ts), as photo mode opens in no fight, and the frame is saved by Take photo, its
+// panels hidden. Each attack is the game's own, up to its moment; the hero and the wave are kept where they
+// stand. The README's are the warrior at the Stag, the mage at the other two.
 import { Vec3 } from './sceneApi.ts';
 import { freeCamOn, placeFreeCam, setFreeCam } from '../../../src/dev/freeCam';
 import { G } from '../../../src/state';
 import type { EnemyId } from '../../../src/data/enemies';
+import type { Enemy } from '../../../src/entities/enemy';
+import { endTrial } from '../../../src/game/trialFight';
+import { trialsOf } from '../../../src/game/trialsQuest';
 import { inObstacle } from '../../../src/world/collision';
 import { pastWall } from '../../../src/world/edge';
 import { groundHeight } from '../../../src/world/ground';
@@ -14,8 +18,12 @@ import { lineClear } from '../../../src/world/navigation';
 import * as bossFight from './boss';
 import { onLane, sideLane } from './bossStag';
 import { pressing, skillNamed } from './cast';
+import { intoChamber } from './intoChamber';
 import type { Frame, Lab, Pictured } from './lab';
 import { taken } from './readmePhotos';
+import { fromVillage } from './readmeStart';
+import { outOfRooms } from './roomsEntered';
+import { begun, foesOf } from './trialFight';
 import * as twinsFight from './twins';
 import { eitherSide } from './twinsHaul';
 
@@ -166,4 +174,60 @@ export async function twins(lab: Lab): Promise<Pictured> {
   const eye = over(at.clone().add(back), TWINS_EYE.up);
   return filmed(lab, 'twins', 'the Ossuary Twins, their chain hauled with the hero between them', eye,
     over(at, TWINS_EYE.look), HAULED, () => standing(at, TWINS_FACING));
+}
+
+/** where the Guardian and the hero stand in the Deep, its altar between them (x, z), and the camera beside them */
+const GUARDIAN_AT = new Vec3(0, 0, -10);
+const FACED_FROM = new Vec3(3.4, 0, 0);
+const DEEP_EYE = new Vec3(-3.8, 1.5, 4.2);
+const DEEP_LOOK = new Vec3(1.3, 3.7, -8);
+/** the frames from its beam's start to the picture: aimed and bright, just short of let go, when its glare hides him */
+const AIMED = 104;
+/** the turn of its attacks that brings the beam next, and the most frames its four guards and its own rise may take */
+const BEFORE_BEAM = 0;
+const GUARDS_MOST = 1500;
+
+/** The Guardian on its feet: each of its guards struck down as it wakes, as it comes once all are. */
+async function guardianUp(lab: Lab): Promise<Enemy> {
+  await lab.until(() => {
+    const [guardian] = foesOf('deepstone');
+    return Boolean(guardian) && guardian.action?.name !== 'dormant' && guardian.action?.name !== 'wake';
+  }, GUARDS_MOST, 'the Guardian never came', () => {
+    G.player.life = G.player.stats.maxLife;
+    for (const guard of foesOf('sentinel')) {
+      if (guard.alive && guard.brain.dormant !== 1 && !guard.action) guard.takeDamage(guard.maxLife * 4);
+    }
+    return {};
+  });
+  return foesOf('deepstone')[0];
+}
+
+/** The Trial's Guardian aiming its beam at the hero across the altar of the Deep. */
+export async function deep(lab: Lab): Promise<Pictured> {
+  await fromVillage(lab);
+  const quest = { ...trialsOf() };
+  const { bestWave } = G.profile.records;
+  await intoChamber(lab);
+  const seen = { lines: [], problems: [] as string[], moments: [] };
+  if (!await begun(lab, seen)) throw new Error(`lab: readme: ${seen.problems.join('; ')}`);
+  const guardian = await guardianUp(lab);
+  const facing = Math.atan2(GUARDIAN_AT.x - FACED_FROM.x, GUARDIAN_AT.z - FACED_FROM.z);
+  const held = (): Frame => {
+    guardian.pos.copy(GUARDIAN_AT);
+    return standing(FACED_FROM, facing);
+  };
+  guardian.cancelAction();
+  await lab.step(30, held);
+  Object.assign(guardian.brain, { turn: BEFORE_BEAM, close: 2 });
+  guardian.cd = 0;
+  await lab.until(() => guardian.action?.name === 'beam', 240, 'the Guardian never aimed its beam', held);
+  const pictured = await filmed(lab, 'deep', 'the Trial\'s Guardian aiming its beam at the hero in the Deep', DEEP_EYE,
+    DEEP_LOOK, AIMED, held);
+  // (the quest given back: its card would stand in the shots after it)
+  endTrial();
+  outOfRooms();
+  Object.assign(trialsOf(), quest);
+  G.profile.records.bestWave = bestWave;
+  await lab.step(30);
+  return pictured;
 }

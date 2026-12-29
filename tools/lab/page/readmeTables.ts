@@ -1,62 +1,23 @@
-// tools/lab readme: the README's pictures of what the village is for between runs, each with its own screen up: the War
-// Table opened, Bertram talked to over his bar, and a game of chess against Brother Hollis. Each is played as a player
+// tools/lab readme: the README's pictures of what the village is for between runs, each with its own screen up: Bertram
+// talked to over his bar, and a game of chess against Brother Hollis. Each is played as a player
 // plays it, up to a moment worth a picture; its only problem is a moment that never came.
-import { Node, Vec3 } from './sceneApi.ts';
+import { Vec3 } from './sceneApi.ts';
 import { ChessGame, squareAt } from '../../../src/chess/rules';
 import { G } from '../../../src/state';
 import { KEEPER_SPOT } from '../../../src/data/tavern';
-import { seedTableRecords } from '../../../src/dev/tableLink';
-import { backToWarTable } from '../../../src/game/rooms';
 import { villageObject } from '../../../src/game/village';
-import { chooseWarTable, setWarMode } from '../../../src/game/warTable';
 import { chessMatch, ghostPlays, moveMatch } from '../../../src/net/chessMatch';
-import { selectTraining } from '../../../src/ui/menus';
 import { closeTalk, openTalk } from '../../../src/ui/screens/talk/talk';
-import { begin } from '../../../src/world/rooms';
-import { buildWarTable } from '../../../src/world/warTable';
 import { standAt } from './decorStand';
-import { toLobby } from './hallMoves';
 import type { Lab, Pictured } from './lab';
+import { fromVillage } from './readmeStart';
 import { builtRoom } from './roomFrame';
-import { goInto, outOfRooms } from './roomsEntered';
+import { goInto } from './roomsEntered';
 import { villagerGame } from './uiVillagerChess';
 
 /** frames the hero is given to come to rest in a room, and a screen to open */
 const ARRIVED = 60;
 const OPENED = 110;
-
-/** The War Table's two map buttons placed on the page. They stand where its builder says as it builds
- *  (`world/warTablePins.ts`), and the Homestead's builder runs in a worker, whose word never reaches the page: both
- *  buttons lay mid-map. A table built here and thrown away says it. To go once the game carries them over. */
-function placeMapButtons(): void {
-  const aside = new Node();
-  const { M: materials } = begin('records', aside, 1);
-  buildWarTable(aside, materials, 0, 0, [], aside);
-}
-
-/** The War Table opened on the Gauntlet: its rules, its map, the way to begin. */
-export async function wartable(lab: Lab): Promise<Pictured> {
-  outOfRooms();
-  await lab.step(ARRIVED);
-  backToWarTable(G.player.slot);
-  await lab.until(() => G.arena.room === 'records', 300, 'the Homestead never opened');
-  placeMapButtons();
-  seedTableRecords();
-  setWarMode('gauntlet');
-  await lab.step(5 * ARRIVED);
-  await lab.reduceMotion(false);
-  await lab.step(1, () => ({ keys: ['e'] }));
-  await lab.step(OPENED);
-  await lab.mouseTo({ x: innerWidth * 0.49, y: innerHeight * 0.02 });
-  await lab.step(ARRIVED);
-  const pictured = await lab.screen('wartable', ['the War Table opened on the Gauntlet']);
-  await lab.reduceMotion(true);
-  // (all it chose given back: the runs after it were its training, their foes shades)
-  setWarMode('survival');
-  chooseWarTable(false);
-  selectTraining(false);
-  return pictured;
-}
 
 /** the most frames Bertram's round is waited for to bring him to his bar, and how near it he's there (m) */
 const ROUND_MOST = 6000;
@@ -106,7 +67,7 @@ const boardView = (name: string): void => document.querySelector<HTMLElement>(`#
 
 /** A game against Brother Hollis at the library's board, ten moves in, turned to by the free view. */
 export async function chess(lab: Lab): Promise<Pictured> {
-  await toLobby(lab);
+  await fromVillage(lab);
   await villagerGame('hollis', 'talk').open(lab);
   const match = chessMatch()!;
   match.game = new ChessGame();

@@ -1,7 +1,7 @@
 // tools/lab readme: the README's pictures and the home page's (docs/screenshots), each a moment of the game posed.
 // Here: the shots with the page's UI up (the village by its fountain, the hall of heroes, a fight in the Thornwood, a
-// party of four in the Crypt), and the order all are taken in; the places are readmePhotos.ts's, the War Table, Bertram
-// and the chess readmeTables.ts's, the two bosses readmeFights.ts's. The lobby's shots come first, on the page as it
+// party of four in the Crypt), and the order all are taken in; the places are readmePhotos.ts's, Bertram and
+// the chess readmeTables.ts's, the three bosses readmeFights.ts's. The lobby's shots come first, on the page as it
 // booted; a fight's sets its run up itself. The partners of a party are heroes built as a room builds them
 // (net/session.ts `makePlayer`) and stood where the shot wants them: one page, no room, so nothing here says anything
 // of the link. A picture is for showing, not a measure: each shot says what it posed, and throws where its moment
@@ -32,8 +32,8 @@ import { closeHeroes, openHeroes } from './uiHeroes';
 /** The shots, in the order they're taken: the lobby's first, then the fights', and the chess (its table is never
  *  left). */
 export const SHOTS = [
-  'village', 'hall', 'dusk', 'castle', 'keep', 'kitchen', 'armoury', 'gallery', 'home', 'wartable', 'bertram',
-  'forest', 'party', 'stag', 'twins', 'chess',
+  'village', 'hall', 'dusk', 'castle', 'keep', 'kitchen', 'armoury', 'gallery', 'home', 'bertram',
+  'forest', 'party', 'stag', 'twins', 'deep', 'chess',
 ] as const;
 export type ShotName = (typeof SHOTS)[number];
 

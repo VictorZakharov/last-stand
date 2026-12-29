@@ -24,7 +24,7 @@ Most of what you'll see is [made by code](#how-its-made) while the game runs, an
     <td align="center"><img src="docs/screenshots/home.jpg" alt="A timbered room with a map table, a brass orrery, a piano, a fountain and an owl in a cage"><br><sub>Your house</sub></td>
   </tr>
   <tr valign="top">
-    <td align="center"><img src="docs/screenshots/wartable.jpg" alt="The War Table: a map of the land in relief, with the Gauntlet's rules beside it"><br><sub>The War Table</sub></td>
+    <td align="center"><img src="docs/screenshots/deep.jpg" alt="A cavern lit blue, with giant hooded statues, and a huge stone guardian aiming a beam of light at a Mage across an altar"><br><sub>Under the village</sub></td>
     <td align="center"><img src="docs/screenshots/castle.jpg" alt="A stone castle beside a lake, seen from above its walls, with guards on the towers and people in the yard"><br><sub>The castle (beta)</sub></td>
     <td align="center"><img src="docs/screenshots/keep.jpg" alt="A great hall with long tables, blue banners and a throne at the top of a stair. A dog is asleep on the floor."><br><sub>Its great hall (beta)</sub></td>
   </tr>
@@ -134,15 +134,15 @@ The heroes, the monsters, the castle, the spells and most of the sounds are made
 
 Take the fires. On your first visit, a background worker simulates a burning gas on a grid of 60 × 108 × 60 cells, the way [Fire Pro](https://github.com/dgreenheck/threejs-fire-pro) (MIT) does it, and keeps two seconds of it in less than a megabyte. The campfire and the braziers all play that same fire, turned different ways so you don't notice.
 
-It's drawn by Bulwark, our own engine, written in Rust. It runs on WebGPU, or on WebGL2 where a browser doesn't have WebGPU. The rest is TypeScript, built with [Vite](https://vite.dev/). Co-op goes through our own relay server, in Node with [ws](https://github.com/websockets/ws).
+It's drawn by Bulwark, our own engine, written in Rust. Bulwark's source is private, so this repo only has the finished build. It runs on WebGPU, or on WebGL2 where a browser doesn't have WebGPU. The rest of the game is TypeScript, built with [Vite](https://vite.dev/). Co-op goes through our own relay server, in Node with [ws](https://github.com/websockets/ws).
 
 We check changes with a tool called the lab. It plays the game in a real browser on a clock of its own, so a run is identical every time, and it measures things like feet that slide and frames that take too long. It also took the screenshots on this page (`npm run lab -- readme`), many of them in the game's own photo mode. That's on **P**, if you'd like to do better.
 
 ### Not made by code
 
-- **Pictures:** the skill and gear icons, portraits, enemy cards, the loading screen's art and a map in the library.
-- **Audio:** the music, the villagers' voices and some sound effects.
-- **Ground and bark:** the ground takes its colors from CC0 photos by [Poly Haven](https://polyhaven.com/), and the bark from a picture of our own.
+- **Pictures:** the skill and gear icons, portraits, enemy cards, the loading screen's art and a map in the library. The enemy cards and many of the skill icons are AI-made.
+- **Audio:** the music, the villagers' voices and some sound effects. The voices are AI-made, and so are most of those effects and some of the music.
+- **Ground and bark:** the ground takes its colors from CC0 photos by [Poly Haven](https://polyhaven.com/), and the bark from an AI-made picture.
 - **Villagers:** some have heads adapted from Google's GNM head model ([Apache 2.0](public/licenses/gnm.txt)) and bodies from [MakeHuman](http://www.makehumancommunity.org/) (CC0).
 - **Fonts:** [Cinzel](https://github.com/NDISCOVER/Cinzel) and [Alegreya Sans](https://github.com/huertatipografica/Alegreya-Sans) (SIL Open Font License).
 
