@@ -51,6 +51,9 @@ async function mix(cues: Cue[], frames: number) {
 
 const boards = { tavern: 'bertram', merchant: 'odo', library: 'hollis', home: 'wisp', castleKeep: 'wisp' } as const satisfies Record<Venue, string>;
 type Options = { film: boolean; canary: boolean; venue?: Venue };
+/** how long a castle room may take to open, by the browser's clock (ms): it's built on the browser's time, and
+ *  counted as 3000 frames it ran out on a lent PC busy with other jobs */
+const OPENS_WITHIN = 60_000;
 
 /** He walks into `room`, sits down at its board and a game with whoever plays there begins. */
 /** The hero gone into `room` and stood at its board, its villager (or a wisp) asked to play. */
@@ -60,7 +63,9 @@ export async function askOpponent(lab: Lab, room: Venue): Promise<void> {
     const { untilInRealTime } = await import('./villageWaits');
     for (const venue of ['castle', 'castleKeep'] as const) {
       enterRoom(venue);
-      if (!await untilInRealTime(lab, () => G.arena.room === venue, 3000)) throw Error('Cannot enter ' + venue);
+      const until = window.__labClock.realNow() + OPENS_WITHIN;
+      await untilInRealTime(lab, () => G.arena.room === venue || window.__labClock.realNow() > until, Infinity);
+      if (G.arena.room !== venue) throw Error(`Cannot enter ${venue} within ${OPENS_WITHIN / 1000} s`);
       await lab.step(18);
     }
   } else await goInto(lab, room);

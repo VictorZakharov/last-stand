@@ -52,6 +52,9 @@ export function* placeBoard(yard: Yard): Generator<void, boolean> {
   });
   for (const piece of [...kit.group.children]) yard.group.add(piece);
   yard.obstacles.push(...kit.obstacles);
+  // The worker built the chairs in a group of its own at y = 0, and a seat's floor is in world units. Left at 0 the
+  // chairs were looked for on the hall's floor below: no seat was found, and he never set off for one.
+  for (const seat of kit.seats) seat.floor = yard.group.position.y;
   yard.seats!.push(...kit.seats);
   if (import.meta.env.DEV) {
     for (const [, { set }] of kit.tables) for (const mesh of set) boardWorker.assembled.add(mesh);

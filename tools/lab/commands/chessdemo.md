@@ -1,11 +1,18 @@
 # Starting a game at Odo’s table
 
-Run `npm run lab -- chessdemo --reactions` to sit opposite Bertram, Odo, Brother Hollis and the Wisp in turn.
+Run `npm run lab -- chessdemo --chairs` to go to the chairs of the riders' table in the castle's keep as a player does:
+one clicked and the Wisp's Play pressed, then each pointed at and sat on with E. `--reactions` opens the board by a
+call of the game's, and `castleseats` leaves the chess chairs out, so neither says that a chair can't be asked for.
+Add `--canary` to put the chairs' floor 4.5 m under them, where they were from the day the board was built in a
+worker: the click and both E's must fail.
+
+Run `npm run lab -- chessdemo --reactions` to sit opposite Bertram, Odo, Brother Hollis and the Wisp in turn,
+at the Homestead and in the castle's keep.
 The lab opens each board's opponent menu and plays all six gestures through its picker. It checks the recorded
 take across rooms, audio samples from the effects mixer, painted lips, return to rest and seven palm strikes.
 Add `--canary` to drop the third clap and verify the check catches it.
 
-Use `--venue tavern|merchant|library|home` to check just one board. Add `--film --screen 960x540@1` to record
+Use `--venue tavern|merchant|library|home|castleKeep` to check just one board. Add `--film --screen 960x540@1` to record
 the selected board (the first board on a full run). The MP4 replays the effects on their animation frames.
 
 Use `--link` to play the same opening with a signed-in fixture. The lab checks the challenge, the linked status and the score on reopening without writing a local lookup. The saves test suite exercises real passkey sessions against a fixture Chess.com profile.

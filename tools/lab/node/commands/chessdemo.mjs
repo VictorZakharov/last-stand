@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { labError } from '../errors.mjs';
 import { COMMON_OPTIONS } from '../optionKit.mjs';
-import { asText, problemsIn } from '../commandKit.mjs';
+import { asText, picturePairs, problemsIn, textWithMoments } from '../commandKit.mjs';
 
 export default {
   summary: 'save a sample rating, reopen the table and play the opening against Odo',
@@ -11,17 +12,31 @@ export default {
     ...COMMON_OPTIONS,
     film: { kind: 'switch', help: 'record numbered JPEGs at 20 fps under out/chessdemo' },
     link: { kind: 'switch', help: 'use a signed-in account and a simulated public profile proof' },
-    reactions: { kind: 'switch', help: 'check seated lips and sounds at all four chessboards' },
+    chairs: { kind: 'switch',
+      help: 'at the castle keep\'s table: click a chair and play, then sit on each with E' },
+    reactions: { kind: 'switch', help: 'check seated lips and sounds at all five chessboards' },
     venue: { kind: 'choice', choices: ['tavern', 'merchant', 'library', 'home', 'castleKeep'],
       usage: 'tavern|merchant|library|home|castleKeep',
       help: 'limit --reactions to this board, with --film for a close-up MP4' },
-    canary: { kind: 'switch', help: 'forget the rating between visits and require the check to notice' },
+    canary: { kind: 'switch',
+      help: 'forget the rating between visits (--reactions: a clap dropped; --chairs: their floor lost) '
+      + 'and require the check to notice' },
+  },
+  check(options) {
+    if (options.chairs && options.venue && options.venue !== 'castleKeep') {
+      throw labError('chessdemo --chairs is the castle keep\'s table alone: --reactions takes a --venue');
+    }
   },
   async each(side, options, session) {
+    if (options.chairs) {
+      return side.command('chessChairs', { canary: !!options.canary }, {
+        ms: 120_000, at: 'sitting down at the chess table', setBy: 'chessdemo.mjs',
+      });
+    }
     if (options.reactions) {
       const report = await side.command('chessReactions', { film: !!options.film, canary: !!options.canary,
         venue: options.venue }, {
-        ms: (options.venue === 'castleKeep' ? 100_000 : options.venue ? 20_000 : 165_000) + (options.film
+        ms: (options.venue === 'castleKeep' ? 150_000 : options.venue ? 60_000 : 215_000) + (options.film
           ? 45_000 : 0), at: 'playing seated gestures', setBy: 'chessdemo.mjs',
       });
       if (report.film) {
@@ -56,6 +71,9 @@ export default {
       ms: options.film ? 112_000 : 20_000, at: 'opening a match in the shop', setBy: 'chessdemo.mjs',
     });
   },
-  finish(results) { return results.map(([, report]) => asText(report)).join('\n'); },
-  textOf: asText, problemsOf: problemsIn,
+  finish(results, options, session) {
+    if (options.chairs) return textWithMoments(results, session.outFor('chessdemo'), session.browser);
+    return results.map(([, report]) => asText(report)).join('\n');
+  },
+  textOf: asText, problemsOf: problemsIn, pictures: picturePairs,
 };
