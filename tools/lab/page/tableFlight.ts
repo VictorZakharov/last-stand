@@ -11,9 +11,11 @@ import { seedTableRecords } from '../../../src/dev/tableLink';
 import { showVillageCard, villageCardOf } from '../../../src/ui/villageCard';
 import { orbitTable, panTable, zoomTable } from '../../../src/ui/warTableMotion';
 import { useOf } from '../../../src/game/villageUses';
-import { tablePins } from '../../../src/world/warTablePins';
+import { resolveWorld } from '../../../src/world/collision';
+import { HERO_RADIUS } from '../../../src/data/balance';
 import { HOUSE_OBJECTS } from '../../../src/data/houses';
 import { boxOf, middleOf, type Lab, type Pictured, type Report } from './lab';
+import { markersOverFlags } from './tableMarkers';
 
 // What the model draws in either hand, independent of the equipped inventory.
 export function carriedParts(hero: typeof G.player): number {
@@ -60,17 +62,9 @@ export async function tableFlight(lab: Lab, canary: boolean, film = false): Prom
   const emptyHands = carriedParts(hero);
   if (emptyHands || (hero.gear.weapon && !armed)) problems.push('Could not verify the hero put down carried gear');
   if (halfway.distanceTo(start) < 0.1 || halfway.distanceTo(G.camera.position) < 0.1) problems.push('Camera cut on approach');
-  for (const id of ['crypt', 'forest'] as const) {
-    const p = tablePins[id].clone();
-    p.x += table.at[0];
-    p.z += table.at[1];
-    p.project(G.camera);
-    const b = boxOf(document.querySelector(`#opt-biome [data-b="${id}"]`)!);
-    const x = (1 + p.x) * innerWidth / 2 + (canary ? innerWidth : 0);
-    const y = (1 - p.y) * innerHeight / 2;
-    lines.push(`${id} banner at ${Math.round(x)},${Math.round(y)}`);
-    if (x < b.left || x > b.right || y < b.top || y > b.bottom) problems.push(`${id} marker missed its banner`);
-  }
+  const markers = markersOverFlags(canary ? innerWidth : 0);
+  lines.push(...markers.lines);
+  problems.push(...markers.problems);
   const begin = document.querySelector<HTMLButtonElement>('#btn-start')!;
   if (!begin.disabled || warChallenge() || boxOf(document.querySelector('#war-chals')!).width) problems.push('Challenge picked or open on arrival');
   const badge = document.querySelector('#war-feature')!;
@@ -346,8 +340,11 @@ export async function tableFlight(lab: Lab, canary: boolean, film = false): Prom
     // each end and check every frame, including frames between input samples.
     for (const side of [-1, 1, 0]) {
       await lab.reduceMotion(true);
-      const x = side * 1.55, z = side ? 0 : -1.2;
-      hero.place(new Vec3(table.at[0] + x, 0, table.at[1] + z), Math.atan2(-x, -z));
+      // (stood off the table as the game stands him: at a spot typed by its size he was pushed clear of its rim)
+      const stood = new Vec3(table.at[0] + side * 1.55, 0, table.at[1] + (side ? 0 : -1.2));
+      resolveWorld(stood, HERO_RADIUS);
+      const x = stood.x - table.at[0], z = stood.z - table.at[1];
+      hero.place(stood, Math.atan2(-x, -z));
       useOf('warTable').use(table);
       await play(3);
       if (!cameraStaged() || carriedParts(hero)) problems.push('Missed table from ' + side);
@@ -364,8 +361,10 @@ export async function tableFlight(lab: Lab, canary: boolean, film = false): Prom
         const dir = G.camera.getWorldDirection(new Vec3());
         spin = Math.max(spin, Math.abs(Math.atan2(dir.x, -dir.z)));
       }
-      lines.push(`At ${x},${z}: ${gap.toFixed(3)} m clearance through ${(spin * 180 / Math.PI).toFixed(1)}°`);
-      if (spin < 1 || gap < 0.32 || !hero.obj.visible || Math.hypot(hero.pos.x - table.at[0] - x, hero.pos.z - table.at[1] - z) > 0.01)
+      const moved = Math.hypot(hero.pos.x - stood.x, hero.pos.z - stood.z);
+      lines.push(`At ${x.toFixed(2)},${z.toFixed(2)}: ${gap.toFixed(3)} m clearance through ${(spin * 180 / Math.PI).toFixed(1)}°, the hero `
+        + `${hero.obj.visible ? 'shown' : 'hidden'}, ${moved.toFixed(3)} m from where he was stood`);
+      if (spin < 1 || gap < 0.32 || !hero.obj.visible || moved > 0.01)
         problems.push('Camera or hero misplaced on side ' + side);
       await lab.reduceMotion(true);
       showVillageCard(null);

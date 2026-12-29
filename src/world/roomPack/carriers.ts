@@ -18,6 +18,7 @@ import { heardKept, keptNames } from '../../core/keptPictures';
 import type { DecorId } from '../../data/decor';
 import { shelf } from '../scrollShelf';
 import { TOP_THINGS } from '../tavernTables';
+import { keepPins, pinsKept } from '../warTablePins';
 import { CRYSTALS_GROWN } from '../trials/crystals';
 import { WARDEN_PARTS } from '../trials/walls';
 import { ROCKS_LAID, TRIALS_ROCK } from '../houses/trials';
@@ -69,6 +70,7 @@ const CARRIERS: Record<string, Carrier<never>> = ({
   trialsRock: carrier(() => ({ ...TRIALS_ROCK }), (kept: typeof TRIALS_ROCK) => keepTrialsRock(kept)),
   trialsRocksLaid: carrier(() => ({ ...ROCKS_LAID }), (kept: typeof ROCKS_LAID) => Object.assign(ROCKS_LAID, kept)),
   wardenParts: carrier(() => [...WARDEN_PARTS], (kept: typeof WARDEN_PARTS) => keepList(WARDEN_PARTS, kept)),
+  warTablePins: carrier(pinsKept, keepPins),
 }) as unknown as Record<string, Carrier<never>>;
 
 /** What the builds left in every store, by name (in the worker, as a build ends). */

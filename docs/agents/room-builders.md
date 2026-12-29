@@ -33,10 +33,13 @@ where an entry's imports first cross into the page.
   (`roomPack/codecs.ts`: the scene's classes through their own constructors, so each has this page's ids). Shared
   materials stay shared. **A closure can't cross**: the pack refuses one, naming where it's held. A part's test the
   wall reads (`Wall` crosses whole) is a key the page sets (`Passes`, `Wall.letPass`).
-- `world/roomPack/carriers.ts`: a module's store that a build adds to (the tavern's table tops, the stools, the chess
-  boards, the pages, the doors' glows, and in dev builds the Trials' rock and crystals and the Wardens' parts, for the
-  lab) is the worker's alone. Each is read there as the build ends and kept again on the page. A builder that adds to
-  a new store lists it here, or what it adds is lost on the page.
+- `world/roomPack/carriers.ts`: a module's store that a build adds to (the tavern's table tops, the stools, the
+  chess boards, the pages, the doors' glows, the War Table's flags, and in dev builds the Trials' rock and crystals
+  and the Wardens' parts, for the lab) is the worker's alone. Each is read there as the build ends and kept again on
+  the page. A builder that adds to a new store lists it here, or what it adds is lost on the page. Nothing says so
+  when one is missed: the War Table's flags (`warTablePins.ts`) weren't listed as the Hall of Records moved to its
+  worker, and its Crypt and Thornwood buttons stood one above the other in the map's middle until `lab village
+  --only tableMarkersOverFlags` held them. A store the UI reads is easiest missed, as the room itself looks whole.
 - `world/roomFinish.ts`: the page finishes it (`finishSteps`), from what its builder returned.
 - **A house of two rooms** (the Homestead): `sceneSteps` in `world/houses.ts` begins every room's worker and what
   its life waits on (`beginApart`, `beginAhead`: the bust's sculpt) as the hold begins. One after the other, the

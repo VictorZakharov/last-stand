@@ -400,6 +400,8 @@ async function villageChecked(lab: Lab, options: VillageOptions): Promise<Report
     curbsShownAgain: async () => (await import('./villageCurbsShown')).curbsShownAgain(lab, options.canary),
     stepPlainAtNight: async () => (await import('./villageStepNight')).stepPlainAtNight(lab, options.canary),
     eavesClosed: () => eavesClosed(lab, options.canary),
+    tableMarkersOverFlags: async () => (await import('./villageTableMarkers'))
+      .tableMarkersOverFlags(lab, options.canary),
     training: () => training(lab, options.canary),
     portalAtNight: () => portalAtNight(lab, options.canary),
     heroPickedNear: () => heroPickedNear(lab, options.canary),

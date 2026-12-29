@@ -196,6 +196,12 @@ place, never at the end.
 - `villageSweep.ts`, `grassCount.ts`: the engine's count of the meadow's blades can come back as none though the meadow
   lists some (the square from above at midnight, 2 runs in 8, 120 thousand triangles short of the rest): `fieldCounted`
   asks again, five times at most.
+- `villageTableMarkers.ts`, `tableMarkers.ts`: the War Table's two buttons are held to their flags' ribbons as drawn
+  (each mesh named by `banner` in `src/world/warTableModels.ts`), never to `tablePins`, which places the buttons:
+  left at the table's middle by the room's worker, the places and the buttons agreed, and `training --map`, which
+  read them so, failed by some 4 px alone (the two buttons are pushed apart where they'd overlap). It failed unseen:
+  `check --every` runs `training` bare, so a measure behind a switch of a command's runs in no check. This one is in
+  the village's. Its canary puts the places back at the table's middle.
 - `villageWalkways.ts`: `walkwaysWide` holds every gap a body walks between what's built to `WALKWAY` (3 m): each
   cottage's walls (its eaves left out: he walks under them), a house and its wing as one hull, the terrace, its
   stair, the hall and the yard, two by two, and each against the palisade with `FENCE_ROOM` (2.5 m). From the
