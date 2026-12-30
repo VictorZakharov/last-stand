@@ -128,6 +128,14 @@ export function itemPower(item: Item): number {
 /** Sort comparator: best first (rarity, then power). */
 export const byValue = (a: Item, b: Item): number => rarityIndex(b.rarity) - rarityIndex(a.rarity) || itemPower(b) - itemPower(a);
 
+/** Sort comparator: strongest first (power, then rarity). */
+export const byPower = (a: Item, b: Item): number => itemPower(b) - itemPower(a) || rarityIndex(b.rarity) - rarityIndex(a.rarity);
+
+/** The orders the inventory's sort button goes by. */
+export const ITEM_ORDERS = { rarity: byValue, power: byPower };
+export type SortBy = keyof typeof ITEM_ORDERS;
+export const isSortBy = (id: unknown): id is SortBy => typeof id === 'string' && Object.hasOwn(ITEM_ORDERS, id);
+
 /** Combine class base stats with equipped items into final derived stats. */
 const WEAPON_IMPLICIT = new Set(SLOT_INFO.weapon.implicit.map(([k]) => k));
 

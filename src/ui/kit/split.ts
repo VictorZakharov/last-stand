@@ -21,9 +21,9 @@ export interface Split {
 }
 
 /** `first` and `second` sharing their room by `handle`, the share kept in the cookie `cookie` and told to `onShare`
- *  as it's kept. */
+ *  as it's kept. `leastNow`: what each pane keeps just now (px on the screen), or null for the engine's measure. */
 export function splitPanes(handle: HTMLElement, first: HTMLElement, second: HTMLElement, cookie: string,
-  onShare?: (share: number) => void): Split {
+  onShare?: (share: number) => void, leastNow: () => [number, number] | null = () => null): Split {
   let made: number | null = null;
   let dragging = false;
   // (the cookie read once and kept: asked for every frame the panes are drawn, each read of `document.cookie` was
@@ -50,7 +50,7 @@ export function splitPanes(handle: HTMLElement, first: HTMLElement, second: HTML
     made = grip && one && two ? grip.id : null;
     if (!grip || !one || !two) return;
     const least = SPLITS.rowKept ? NaN : 0;
-    uiSplit(grip.id, one.id, two.id, [least, least], keptShare());
+    uiSplit(grip.id, one.id, two.id, leastNow() ?? [least, least], keptShare());
     const now = uiHeldHandle() === grip.id;
     if (now === dragging) return;
     dragging = now;

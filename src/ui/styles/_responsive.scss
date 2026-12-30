@@ -26,16 +26,16 @@
   .menu-right { width: auto; }
   /* the stash's width is capped so its six rows fit the height (its items would size the panel to the screen) */
   .menu-right .tab-page[data-page="gear"] { display: grid; grid-template-columns: auto minmax(360px, 600px); grid-template-rows: auto minmax(0, var(--inv-fr, 1fr)) auto minmax(0, var(--stash-fr, 1fr)); column-gap: 18px; }
-  /* the panel spans the screen: ten to a row, the filter as wide as the stash */
+  /* the panel spans the screen: ten to a row, the filter as wide as the stash and opening down over it (up, there is
+     no room for it on a phone, whose title is at the panel's top, nor on an upright tablet) */
   #menu .store { grid-template-columns: repeat(10, 1fr); }
-  #stash-filter { width: 100%; }
+  #stash-filter { top: calc(100% + 6px); bottom: auto; width: 100%; }
+  .sf-opts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .menu-right #equip { grid-row: 1 / 5; align-self: start; margin-top: 18px; }
   .menu-right .stash-head { margin-top: 0; }
 }
-/* phones held sideways: a small minimap, no objectives or spoils list; the stash's title is at the
-   top of the panel, so its filter opens downwards, over the stash */
+/* phones held sideways: a small minimap, no objectives or spoils list */
 @media (max-height: 520px) {
-  #stash-filter { top: calc(100% + 6px); bottom: auto; }
   /* (the minimap's column, drawn by ui/minimapColumn.ts, is narrower: the buttons beside it stand closer) */
   #hud, #touch { --mm-room: 180px; }
   body { --minimap-room: 160px; }

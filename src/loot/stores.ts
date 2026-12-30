@@ -152,6 +152,36 @@ export function itemsByCell(items: readonly Item[], cells: Cells): (Item | null)
   return cells.map((id) => (id === null ? null : byId.get(id) ?? null));
 }
 
+/** `items` as their grid (`cells`) lists them, any without a cell of its own last: none is ever left out. */
+function asShown(items: readonly Item[], cells: Cells): Item[] {
+  const cellOf = new Map(cells.map((id, at) => [id, at]));
+  const at = (it: Item): number => cellOf.get(it.id) ?? cells.length;
+  return items.slice().sort((a, b) => at(a) - at(b));
+}
+
+/**
+ * The stores sorted by `order`, as the player asks for it with the sort button (never by itself: a move, a bank or a
+ * load leaves every other item where it stands). The inventory alone, the stash untouched; or `together`, at the
+ * chest, as one list, the best in the inventory and the rest in the stash, each store holding as many as it did (an
+ * inventory filled first would have no cell left for a pickup). An item a trade or a stake holds (`locked`) is sorted
+ * within its own store and never leaves it. Items that rank the same keep the order they stood in, so sorting again
+ * changes nothing.
+ */
+export function sortStores(stores: Stores, cells: Record<StoreId, Cells>, order: ItemOrder, together: boolean,
+  locked?: ReadonlySet<string>): Stores {
+  const inventory = asShown(stores.inventory, cells.inventory);
+  if (!together) return { inventory: inventory.sort(order), stash: stores.stash };
+  const stash = asShown(stores.stash, cells.stash);
+  const held = (it: Item): boolean => locked?.has(it.id) ?? false;
+  const free = (it: Item): boolean => !held(it);
+  const ranked = [...inventory, ...stash].filter(free).sort(order);
+  const carried = inventory.filter(free).length;
+  return {
+    inventory: [...inventory.filter(held), ...ranked.slice(0, carried)].sort(order),
+    stash: [...stash.filter(held), ...ranked.slice(carried)].sort(order),
+  };
+}
+
 /** Items over what the inventory holds (a trade that came in with an item picked up meanwhile): the first `over`
  *  (the newest) moved from its front to the stash's, over its size if need be. Never to the floor. */
 export function keepOverInventory(stores: Stores, size: number): number {
@@ -159,6 +189,14 @@ export function keepOverInventory(stores: Stores, size: number): number {
   if (over <= 0) return 0;
   stores.stash.unshift(...stores.inventory.splice(0, over));
   return over;
+}
+
+/** Items won with maybe no room for them (a chess prize): carried as the newest, and what's over the inventory's size is
+ *  theirs to go to the stash. Put last, a prize over a full inventory sent its first item there instead, once sorted
+ *  the best one. */
+export function takeWon(stores: Stores, won: readonly Item[], size: number): number {
+  stores.inventory.unshift(...won);
+  return keepOverInventory(stores, size);
 }
 
 /** The other store: an item moved at the chest goes there. */

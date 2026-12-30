@@ -1,6 +1,7 @@
 # The UI's checks
 
 The furniture's states' modules and their notes are [`furniture/`](furniture/AGENTS.md).
+The inventory's and the stash's states' notes are [`STORES.md`](STORES.md).
 
 What was learned writing the states of `lab ui` and what they share (`page/ui*.ts`, `page/uiStates/`), one bullet a module, moved out of
 [`AGENTS.md`](AGENTS.md) as it passed 60k characters. The rules there hold here: each note in its alphabetical
@@ -139,12 +140,6 @@ place, never at the end.
   leaves the game in touch mode, which a mouse's first move only ends. Its canary makes Bank unpressable
   (`POINTER_CANARY`). Plant the longest stakes in the mirror and read the fitted text and both button positions
   after layout. Adding up unfitted text widths predicted two rows even on main at 1024×700 with touch.
-- `uiExchange.ts`, `uiStates/storesExchange.ts`, `storesExchangeTouch.ts`: both stores full, an item of the stash
-  exchanged with one of the inventory (#1144) by a mouse's drag (the kit's forwarded drag and drop) and by touch (the
-  sheet's Exchange, then a tap on the inventory's item), the picked cell marked and the inventory's title asking for
-  the tap inside the panel ("tap an item to exchange" ran past its edge at 1920 by 1080). The tap that puts the page
-  in touch mode lands on the ground, which walks him there: the stash closed as he left the chest mid-exchange, so
-  the state stops that walk. Its canary turns the exchange off (`STORE_EXCHANGE.on`).
 - `uiFullScreen` also checks the `?keyboardLock=0` comparison with a lock-capable browser spy: no lock call, fullscreen remains available, and browser-owned Escape still opens pause. The lab never engages a real native keyboard hook; passing it cannot rule out a native Chrome input delay.
 - `uiFullScreen` checks both manual fullscreen controls at the activating pointer event and their click. The auto listener must make no request on either control; the control makes exactly one. Keep each touch phase's request count relative to the start of that phase, because earlier manual requests are counted by the same spy.
 - `uiGearBetween.ts`, `uiStates/gearBetween.ts`: the bar and the choice are read against the bag's panel only where

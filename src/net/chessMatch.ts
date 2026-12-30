@@ -31,7 +31,7 @@ import { applySettlement, cleanCurios, emptyStake, NO_STAKE, settle, STAKE_MOST,
 import { saveProfile } from '../loot/profile';
 import { saveSlot } from '../loot/saveSlots';
 import { cleanOffer, stakeLocked } from '../loot/trade';
-import { keepOverInventory } from '../loot/stores';
+import { keepOverInventory, takeWon } from '../loot/stores';
 import { ilvlReached, legalFrom } from '../loot/legal';
 import { newItemId } from '../loot/items';
 import { netLog } from './netlog';
@@ -360,10 +360,7 @@ function afterMove(): void {
       const foe = match.visitor && PLAYERS[match.visitor.id];
       const won = foe && !match.practice && match.me && match.me === e.winner
         ? chessPrize(G.profile, G.player.cls, foe.prize) : null;
-      if (won) {
-        G.profile.inventory.push(won);
-        keepOverInventory(G.profile, RUN.stores.inventory);
-      }
+      if (won) takeWon(G.profile, [won], RUN.stores.inventory);
       // Save the item and rating together, once on the transition to over.
       match.settled = '';
       rateGame(match, e.winner);

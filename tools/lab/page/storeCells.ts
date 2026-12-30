@@ -9,7 +9,8 @@
 // player rearranges: one inventory item onto another (the two swap cells), one onto an empty inventory cell, and a
 // stash item onto an inventory item while the inventory has room (the two exchanged); while each is held the grid it
 // goes to must be lit (`droppable`: the grid, not each cell; from the owner: "if every cell lights up, lets light up
-// the container instead").
+// the container instead"). The sort button pressed at the chest (`ui/storeSort.ts`) is the one thing that sorts, and
+// what it sorted stays so as the hero is loaded again.
 import { G } from '../../../src/state';
 import { RUN } from '../../../src/data/balance';
 import { RARITIES, SLOTS } from '../../../src/data/items';
@@ -188,6 +189,21 @@ async function reload(lab: Lab, problems: string[]): Promise<string> {
   return `loaded again: ${countShifted(before, after, '')} items moved`;
 }
 
+/** The sort button pressed at the chest, then the hero loaded again: the items moved by the press alone. */
+async function sortAndReload(lab: Lab, problems: string[]): Promise<string> {
+  const button = document.getElementById('store-sort');
+  if (!button) return 'sorted: no sort button on this commit';
+  const before = await gridsNow(lab);
+  await lab.clickOn(button);
+  await lab.step(FOLLOW_FRAMES);
+  const sorted = await gridsNow(lab);
+  if (!countShifted(before, sorted, '')) problems.push('the sort button moved nothing in two stores out of order');
+  G.profile = loadProfile(G.profile.classId);
+  const after = await gridsNow(lab);
+  judgeStill('loading the hero again after a sort', sorted, after, new Set(), problems);
+  return `sorted: ${countShifted(before, sorted, '')} items moved, ${countShifted(sorted, after, '')} as loaded again`;
+}
+
 /** A common of level 1 with no stats, which ranks below every one of `others` (a roll's stats are random: one rolled
  *  till it ranked below every planted item failed to in 50 rolls once). Checked, as a planted item could tie it. */
 function weakerThanAll(others: Item[]): Item {
@@ -264,6 +280,7 @@ export async function storeCells(lab: Lab, options: StoreCellsOptions): Promise<
     lines.push(await sendBack(lab, problems));
     lines.push(...await swapOnto(lab, problems));
     lines.push(await reload(lab, problems));
+    lines.push(await sortAndReload(lab, problems));
     lines.push(await bankIntoFull(lab, problems));
   } finally {
     if (flag) flag.kept = true;

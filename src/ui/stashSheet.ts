@@ -4,11 +4,11 @@
 // lobby's scale. What the kit doesn't draw of it: the stash's fade where a row is cut, the glow's chasing arc and its
 // sheen (motion alone), an item's glow beyond its border, and a picture's filters (an item's hover brightness, the
 // filter's grey): its fill and border are lit in their place.
-import { CELL_GAP, columns, storeCell } from './storeZoom';
+import { CELL_GAP, STORE_PAD, columns, storeCell, storeHeld } from './storeZoom';
 import { brassButton, slotTrim, storeTitle, upgradeMark } from './gearTrim';
-import { SHORT_OR_UPRIGHT } from './controlsSheet';
+import { SHORT_OR_UPRIGHT, TOUCH } from './controlsSheet';
 import { accent } from './diagFrame';
-import { SIDEWAYS, sidewaysRoom } from './lobbySheet';
+import { SIDEWAYS, css, sidewaysRoom } from './lobbySheet';
 import { DANGER, FRAME, HIGHLIGHT, INK, INK_DIM, WELL_LIT, alpha, mix } from './kit/theme';
 import { widthOf } from './savesGrid';
 import type { Panel } from './kit/panel';
@@ -27,12 +27,27 @@ const DOLL_W = DOLL_H * 2 / 3;
 const PLACES: Record<string, [number, number]> = {
   head: [0, 0], amulet: [0, 2], weapon: [1, 0], offhand: [1, 2], hands: [2, 0], chest: [2, 1], ring: [2, 2],
 };
-/** the stash's padding (px), the gap between its items, and how many to a row */
-const STASH_PAD = 9;
+/** the stash's padding (px) */
+const STASH_PAD = STORE_PAD;
 /** what an item's share is held under its row's width by (px) */
 const ROUNDING = 0.01;
 /** a short screen's stash column (`minmax(360px, 600px)`), and the room the doll takes beside it */
 const COLUMN = { least: 360, most: 600, doll: EQUIP.w + 18 };
+
+/** an option of the cog's panel in a row `row` px wide: four across (three left its top over the screen's, the orders'
+ *  row with them), three where the panel is as wide as the stash, too narrow for four of the longest names, and
+ *  opens down */
+const optionWidth = (row: number): number => {
+  const across = SHORT_OR_UPRIGHT() ? 3 : 4;
+  return (row - 4 * (across - 1)) / across;
+};
+/** an option's height as its words make it (px) */
+const OPTION_TALL = 25;
+/** an order's row in the cog's panel: a finger's height on touch (px) */
+const orderRow = (): number => (TOUCH() ? Math.max(OPTION_TALL, css(36)) : OPTION_TALL);
+/** a pressed option's tick, its middle at its row's (px from the row's top; its glyph's is 6.5 under its own) */
+const tickTop = (option: Element): number =>
+  ((option as HTMLElement).dataset.order ? orderRow() : OPTION_TALL) / 2 - 6.5;
 
 /** An item's colour, as the page writes it (`--c`), or `fallback`. */
 const colourOf = (element: Element, fallback = '#555'): string =>
@@ -106,12 +121,14 @@ export const STASH: Sheet = [
   { at: '.eslot.over', look: { border: '#fff6d8' }, ring: '#fff6d8' },
   { at: '#menu.slot-focus .eslot:not(.match)', look: { opacity: 0.45 } },
   // the stash's head: its count, the chosen stats' chips, the filter's button
-  { at: '.stash-head', flex: true, box: { direction: 'row', alignItems: 'center', gap: 3, padding: [0, 0, 6, 17], height: 32, shrink: 0, border: 0 },
+  { at: '.stash-head', flex: true, box: { direction: 'row', alignItems: 'center', gap: 2, padding: [0, 0, 6, 17], height: 32, shrink: 0, border: 0 },
     paint: storeTitle, text: { size: 15, color: '#ffde9c' } },
   { at: '.stash-head > span:first-child', box: { shrink: 0 }, text: { whole: true } },
   { at: ':is(#inventory-count, #stash-count)', text: { face: 'body', size: 13, color: '#f6dbab', whole: true } },
-  { at: '.stash-head.exchanging .store-scale', box: { display: 'none' } },
+  { at: '.stash-head.exchanging :is(.store-scale, #store-sort)', box: { display: 'none' } },
   { at: '#stash-chips', flex: true, box: { direction: 'row', gap: 4, grow: 1, minWidth: 0, overflow: 'hidden' } },
+  // (empty, its gap goes to the buttons: at five columns their row is full)
+  { at: '#stash-chips:empty', box: { margin: [0, -2, 0, 0] } },
   {
     at: '.sf-chip',
     flex: true,
@@ -128,37 +145,45 @@ export const STASH: Sheet = [
     box: { width: 26, height: 26, shrink: 0, padding: 4, border: 0, alignItems: 'center', justify: 'center' },
     look: { fill: ['#38291d', '#100c09'], radius: 5 }, hover: { lit: 1.5 } },
   { at: '.stash-head > button svg', picture: [18, 18] },
+  { at: '.sf-count', box: { position: 'absolute', inset: [-5, -4, 'auto', 'auto'], width: 15, height: 15,
+    alignItems: 'center', justify: 'center' }, look: { fill: HIGHLIGHT, radius: 8 },
+    text: { face: 'body', size: 11, line: 1, color: '#1c140a', whole: true } },
   { at: '.store-scale:disabled', look: { opacity: 0.42 } },
+  { at: '#store-sort svg', picture: [20, 20] },
   { at: '#stash-filter-btn[aria-expanded="true"]', look: { fill: 'rgba(240,200,96,.12)' } },
   // the filter: over the doll, its groups' names heading their rows of options
   {
     at: '#stash-filter',
     flex: true,
     lift: true,
-    box: { position: 'absolute', inset: ['auto', 0, '100%', 'auto'], margin: [0, 0, 6, 0], width: 500,
+    box: { position: 'absolute', inset: ['auto', 0, '100%', 'auto'], margin: [0, 0, 6, 0], width: 656,
       padding: [8, 12, 10, 12], border: 1, direction: 'row', wrap: true, gap: [10, 5], alignItems: 'start' },
     look: { fill: '#161418', border: alpha(FRAME, 0.6), shadow: { blur: 30, y: 10, color: 'rgba(0,0,0,.85)' } },
     text: { face: 'body', size: 14, color: INK },
   },
-  { at: '#stash-filter', when: SIDEWAYS, box: { inset: ['100%', 0, 'auto', 'auto'], margin: [6, 0, 0, 0],
+  // (as wide as the stash and down over it: up, a phone's title is at the panel's top, and an upright tablet's
+  // finger-high rows ran 18 px over the screen's)
+  { at: '#stash-filter', when: SHORT_OR_UPRIGHT, box: { inset: ['100%', 0, 'auto', 'auto'], margin: [6, 0, 0, 0],
     width: '100%' } },
-  { at: '#stash-filter', when: SHORT_OR_UPRIGHT, box: { width: '100%' } },
   { at: '.sf-top', flex: true, box: { direction: 'row', justify: 'between', alignItems: 'baseline', basis: '100%' },
     text: () => ({ face: 'display', size: 15, color: accent() }) },
   { at: '.sf-top .link', box: { padding: 0 }, text: { size: 13 } },
   { at: '.sf-grp', box: { width: 76, padding: [5, 0, 0, 0] },
     text: { size: 10, spacing: 1.2, upper: true, color: INK_DIM } },
+  { at: '.sf-grp.by-order', box: () => ({ padding: [5 + (orderRow() - OPTION_TALL) / 2, 0, 0, 0] }) },
   { at: '.sf-opts', flex: true, box: { direction: 'row', wrap: true, gap: 4, basis: '75%', grow: 1, minWidth: 0 } },
   {
     at: '.sf-opt',
-    box: (_element, round) => ({ width: (widthOf(round) - 8) / 3, padding: [3, 5, 3, 20], border: 1,
+    box: (_element, round) => ({ width: optionWidth(widthOf(round)), padding: [3, 5, 3, 20], border: 1,
       overflow: 'hidden', justify: 'start' }),
     look: { fill: 'rgba(255,255,255,.03)', border: alpha(FRAME, 0.3), radius: 3 },
     text: { face: 'body', size: 13, color: INK_DIM, whole: true },
     hover: { text: { color: INK }, look: { border: alpha(FRAME, 0.7) } },
   },
+  { at: '.sf-opt[data-order]', box: () => ({ height: orderRow() }) },
   { at: '.sf-opt[aria-pressed="true"]', look: { fill: WELL_LIT, border: HIGHLIGHT }, text: { color: '#f3e1b0' },
-    marks: [{ inset: ['50%', 'auto', 'auto', 7], says: '✓', text: { size: 11, color: HIGHLIGHT, line: 0 } }] },
+    marks: (option) => [{ inset: [tickTop(option), 'auto', 'auto', 7], says: '✓',
+      text: { size: 11, color: HIGHLIGHT, line: 0 } }] },
   { at: '.sf-note', box: { basis: '100%' }, text: { size: 12, line: 1.3, color: INK_DIM } },
   // the inventory and the stash: five to a row (ten on a short screen), each scrolling where they don't all fit (at
   // the chest the two share the room under the doll)
@@ -169,6 +194,7 @@ export const STASH: Sheet = [
     box: { direction: 'row', wrap: true, gap: CELL_GAP, alignContent: 'start', grow: 1, basis: 'auto', minHeight: 0,
       overflow: 'scroll', padding: STASH_PAD, margin: [-STASH_PAD, -STASH_PAD, 4, -STASH_PAD] },
   },
+  { at: ':is(#inventory, #stash)', box: storeHeld },
   // (at the chest, each its share of the room, which the stash's title shares out as it's dragged: the engine's
   // split, `storeSplit.ts`, over these rules)
   // (an item dragged lights each grid that takes it, its own too: the grid, never each cell, as every cell of its
