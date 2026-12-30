@@ -7,14 +7,11 @@ anything here. The rules across the game are the [root AGENTS.md](../../AGENTS.m
 - `bossLoads.ts`: Patch handlers return `waitForBosses()` when a wave starts a load. Pause replay until
   that work settles, so the boss spawns at the same simulation step on a cold restart. The native worker
   keeps loading in the background as before.
-- `cuts.ts` reads `builtModel` to strip geometry at spawn. Taking `model` there tells Patch that a joint reference
-  escaped and makes every walker evaluate its entire skeleton on every tick.
-- `cuts.ts`: what a room cuts of what it builds once the fight no longer reads it: the battleground's geometry kept as
-  its places (`placesAlone`), and each foe as it first steps (`cutNewFoes`) stripped of its drawn attributes and its
-  rigid parts that nothing names (`rigidPartsOff`: its eyes, maw and spikes, the rig's chest and hips, some 23 meshes
-  a Thornling, each a node of three's with its vectors, matrices and closures; a part its model or any part's user
-  data names stays, and a boss keeps all of its, as what it throws and raises is pooled in its model). `cutNothing`
-  turns every cut off: `lab fight` fights room 1's whole twin so, and fails if it comes to another fight.
+- `contacts.ts` installs the build's combat points on enemies at spawn. A point follows only the body's
+  position, facing and scale. Both server builds reject a request to animate an enemy. Measure a new attack
+  in `server/fight/measure.ts` and check its hit point in `server/patch/bodies.test.mjs`.
+- `cuts.ts` keeps the arena's collision geometry. `cutNothing` keeps its drawn attributes too for
+  the whole worker in `lab fight`. The worker never scans a wave for new model geometry.
 - `fight.ts`: the entry. `openFight` builds a battleground as the game builds it (its builder, its wall sealed, its
   props rolled from the room's seed: the same as every guest's), holds the heroes as partners' copies, and gives the
   fight's modules what they read of the arena, the camera, the local hero and the profile; `spawnFoes` a crowd,
@@ -103,21 +100,14 @@ anything here. The rules across the game are the [root AGENTS.md](../../AGENTS.m
   comes at followed how busy the lent PC was, and one of two rooms fought from one seed met its Colossus a step later.
   The server doesn't mind (the host decides when its boss comes and tells the guests); `lab fight` waits out each load
   before its next step, so its twins stay exact.
-- **Every foe is posed every step, as a host whose foes are in view poses them** (`posing.ts`, read by the quality
-  swap as the level: High). Nothing is in view on the server (the camera far under the ground, `unseeing`), and at
-  Very low, the level it read before, an unseen foe was posed one step in two: a boss's attack read from its bones
-  (the Stag's antler tips, the Twins' throwing hand) read them as its last turn left them. `lab fight --wave` follows
-  each boss's body step by step: the Stag posed in 185 of the 186 steps it lived, the Twins in 87 of 88 and 167 of
-  168 (the one its first), and its canary, posing in turns again, 105 of 176. A crowd's step costs 0.28 ms at its
-  median against 0.2 in turns, a room still about 1% of a core.
 - **A room's every roll is its seed's** (`openFight`: `Math.random = mulberry(seed)`, the room's own thread's or
   context's): `lab fight`'s twin of the first room, fought from its seed, comes to the same foes, lives, places, clock
   and kills, a boss's chunk and all, and the rooms seeded apart to others. The clocks the fight reads
   (`performance.now` in `hurtProp`, `Date.now` for an item's uid) pace its messages and its look alone.
 - **A boss's code is a chunk loaded as it runs** (`entities/bosses.ts`): the loop must give its thread back (the
   server's tick, `lab fight`'s `TURN_EVERY`), or the import never lands and the boss never comes.
-- **A boss's model is built as it comes**, its joints alone (`server/fight/bodies.ts`): sculpted whole, the Twins' two
-  took 320 to 360 ms of a crypt room's step.
+- Bosses use measured combat bodies too. Keep their gameplay obstacles and projectiles, including
+  destructible cage roots, thrown branches and the Stag's stakes, in `server/fight/prepared.ts`.
 - A run whose room host leaves mid-run goes on, the
   fight still the server's and the room the next player's (`src/net/hostHandover.ts`): the server takes the next
   run's start from whoever starts it once its host is gone (`left`, `start`). The service, its worker a room, its refusal by headroom,

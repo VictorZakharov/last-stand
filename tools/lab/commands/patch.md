@@ -1,11 +1,15 @@
 # `lab patch`
 
-`npm run lab -- patch [--biome crypt|forest] [--groups 1|2] [--ai] [--active] [--unseen] [--built folder] [--wave n] [--seconds n] [--recover] [--profile]`
+`npm run lab -- patch [--biome crypt|forest] [--groups 1|2] [--ai] [--active] [--unseen] [--built folder] [--wave n] [--seconds n] [--recover] [--poses] [--profile]`
 builds the optional server, then runs the emitted handlers locally in a fresh Node process for each room. Use
 `--profile` to see the functions in `out/profile/patch-<room>.cpuprofile`. That run leaves a readable build in
 server/patch/dist. Rebuild without the flag for size or timing comparisons. Use `--built server/patch/dist/server`
 to reuse the current emitted files, or give the folder of another complete build to measure it with the same lab.
 The cold recovery process reads the same build.
+
+With `--poses`, the lab decodes distinct checkpoints after timing. Each kind shows the number of
+saved pose scripts over the number of enemy bodies, counting a body once per checkpoint.
+The numerator must be zero on current builds. Compare an older bundle with `--built`.
 
 One hero and 63 mob players join a room, or with `--groups 2` four heroes and 28 mob players in each arena at once.
 With `--ai` all 64 are mob players, against four Expert AI heroes a group that the server plays.

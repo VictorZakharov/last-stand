@@ -26,11 +26,10 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   `match.js`, told with `fight-ready` and `fight-resumed`, the same after any restart) and the hero's seat.
   `banks.test.mjs` loses the page at each step of it, refuses every write there is, and has a bank with no name
   doubled as its canary.
-- `../fight/bodies.ts` (our own server's build uses it too: `server/fight/vite.config.ts`) takes a foe's drawn surface out of its model as it is compiled: the joints, the poses and the draws
-  from the run's stream stay. `foeBodies.ts` registers what is left and answers how far a body reaches from sizes
-  `../fight/gameBodies.ts` measured on the game's own models while building (`measure.ts` there). `bodies.test.mjs` holds every
-  foe's joints against the game's through walks, actions and a fall. A ray meets no surface here, so whatever judges
-  a shot by one must fall back to the body's circle and height (`BODIES_MET` in fx/stuckArrows.ts).
+- `../fight/bodies.ts` and `../fight/prepared.ts` replace the ordinary enemies' model builders with
+  combat bodies. `../fight/measure.ts` measures the game's models offline. In the worker, a projectile
+  reads a fixed contact relative to the root. A shot uses the body's circle and height. Keep the
+  measured contacts in both servers and the drawn joints on the page.
 - `check-player.mjs` checks the final tree, including both renderers, local typefaces, the combined
   size of the server files and every address the page names: Patch refuses a game that asks another host. It found the
   contributors' GitHub pictures and the chess table's Chess.com rating, both left out behind `patchBuild` now. Use `npm run build` too before comparing the two builds in the lab.
@@ -53,9 +52,11 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   that tick and the next 30, elapsed hit and peak time, and checkpoint bytes. Node uses thread CPU
   where available, process CPU otherwise. Spawn ticks can differ. Check native parity and recovery
   within the new build.
-- `../fight/crowd.ts` keeps CPU enemy movement, separation and scripted poses for both room builds. The headless worker has only the pose and navigation Wasm and its
-  bodyAsOne swap returns no swarm data. Keep the first rig build, even for unpooled foes, for its seeded draws.
+- `../fight/crowd.ts` keeps CPU enemy movement and separation. No worker needs to animate a skeleton.
   `isSwarmCoreFrameActive` stays false here. `chooseCoreFlow` requires Wasm and must never run in a Patch room.
+- `../fight/prepared.ts` supplies new bodies to both deployed workers. Every model registered by the
+  game must have a combat body. The room tests check sizes, attack contacts and a throwing animation
+  guard for every kind. A build of 739,917 bytes replaced the 815,130-byte package with live poses.
 - `display.ts` skips the atlas, health bar art and camera fades. Keep the game's floatText random offsets,
   dummy meter presence and the material flags the arena wall reads. Check collision before adding a blended
   fade kind to a battleground.
@@ -82,9 +83,9 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   crowd's save past its 200 KB, each fallen body holding a set of scratch turns, `posing` in `ragdoll.ts` now).
 - `freeze.ts` writes the live fight down as rows and makes it again. The arena is built from the start command on
   both sides, so its objects are only numbered (`nameArena`), and a save holds what changed in them, what the fight
-  made since, and each foe's body by its kind and its moved joints. Two rooms of one start must hold the same things
-  in the same order. Keep a kind's shared compiled pose outside the body's part numbers. Save the interpreter's
-  persistent slots with `snapshot()` and `restore()`. A Wasm pointer is local to the room that made it.
+  made since, and each foe's body by kind. The body must not carry any pose program or script state.
+  Two rooms of one start must hold the same things in the same order. Check the emitted saves with
+  `lab patch --groups 2 --ai --active --wave 39 --seconds 20 --poses --recover`.
   Count duplicate objects too when slicing both arena walks. A duplicate at a slice boundary used to skip
   the pause. Only inspect a weak key's shape on a hit. Scanning every key again cost time per foe per save.
   Including the temporary stack and locals once took a 52-foe
@@ -154,7 +155,7 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   under tools/lab/out/patch-player compare the two builds. The hosted sandbox needs its own test.
 - `presentation.ts` omits player-facing text and shaders during the Patch build and evaluates the shared
   protocol at build time. It reads the tree presets from crypt.ts and forest.ts. If another module starts
-  choosing presets, include it too. Keep terrain geometry, random draws and CPU pose scripts. The size test counts
+  choosing presets, include it too. Keep terrain geometry and combat rolls. The size test counts
   all the emitted JS together against a decimal MB ([server limits](https://docs.patch.gg/llms.txt)).
 - `quiet.ts` marks unused calls to the room's stand-ins and specific visual effects for tree shaking. Check both
   the arguments and the implementation before adding one. Guard an entire particle emitter with
@@ -179,13 +180,8 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   leaving, is said again, and he is asked for his Continue anew (`link.ts`); the spoils he left behind at that wave's
   end are his again (`turnBackTo`); the clock is made anew. What the page had heard and not yet played is played first: a tab in the background lost its spoils there. `lab patch --player --part bank` loses
   the server right after a kill and right after a clear.
-- `rigs.ts` rebuilds each scripted foe's joints in the order measured with its pose program.
-  Each foe needs its own transforms and script state. Keep rigs in `LASTING` so a checkpoint can restore callbacks.
-  Keep the hand-written boss builders for attacks that read their moving parts. Compare joints,
-  named attachments and falls in `bodies.test.mjs`.
 - `roles.ts` folds reads of the flags guaranteed by a room. Only AI heroes have `Player` instances.
-  Each foe owns its rig. Building the first template still consumes random draws. Keep both runtime
-  guards. An aim preview can go, but a pose may update the swing itself. Iron Bellow's shield trail
+  Each foe owns its combat body. Keep both runtime guards. An aim preview can go, but a pose may update the swing itself. Iron Bellow's shield trail
   rolls once per shield and six times per successful emission, including the last tick.
 - `room.js` implements the server handlers. Keep SDK room and player handles inside their handler. Only plain
   data belongs in room.memory: `fights`, a save by its fight server's id, there while that fight runs.

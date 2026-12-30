@@ -7,15 +7,11 @@ alone. The fight service (`service.mjs`) joins co-op rooms as their fight's serv
 it beside the relay. The rules across the game are the [root AGENTS.md](../../AGENTS.md),
 the servers' [`server/AGENTS.md`](../AGENTS.md).
 
-- `bodies.ts`: the server's build takes each foe's drawn surface out of its model as it is compiled, its joints, poses
-  and seeded draws kept. `animatePose` needs `foePose` on both server builds. Only `glowLook` becomes a no-op.
-  A boss's sculpting was a step of 363 ms as the Ossuary Twins came and 63 with the
-  Thornheart, which every game of the room waited through: 16 to 41 and 20 to 29 now, and a room's fight keeps 6 MB in
-  the crypt where it kept 45 (part of it `swap/engine/api/changes.ts`: `src/headless/AGENTS.md`). How far each body reaches is measured on the game's own models as the server is built
-  (`gameBodies.ts`, `measure.ts`; read by `bodySizes.ts`), and so are the forest's eight stumps (`stumps.ts`, 3 s of a
-  battleground's build to under 1). `whole.config.ts` is the build with nothing cut: `lab fight` fights room 1's whole
-  twin on it, from its seed, and fails if the two come to other fights, and the Patch build is held to it too
-  (`server/patch/native.test.mjs`). `server/patch/bodies.test.mjs` holds every foe's joints against the game's.
+- `bodies.ts` swaps scripted foes for `prepared.ts` on both deployed servers. A measured body has a root,
+  scale, height and combat points. Keep bespoke boss mechanics such as the Rootmother's cage and
+  the Stag's stakes. Neither worker may run an enemy animator, even after a restart.
+  `server/patch/bodies.test.mjs` compares the inputs to the measurement against the game's builders.
+  `lab fight` checks the uncut worker, which keeps its geometry and uses the same combat points.
 - `crowd.ts` is shared by the two deployed servers through `bodyAlone`. Both use the CPU crowd path. A direct import
   of the renderer's palette or clip code would require the browser bindings in a headless room. The uncut worker
   stays independent for the comparison tests. Check the deployed build with `npm run fight:test`.
@@ -23,9 +19,9 @@ the servers' [`server/AGENTS.md`](../AGENTS.md).
   `meshoptimizer/simplifier` at runtime. Only a checkout has the package. The image has the bundle alone.
   The build now checks every chunk's static and dynamic imports. Check the Twins with
   `npm run lab -- fight --biome crypt --wave 15 --rooms 1 --seconds 100`.
-- `gameBodies.ts` and `prepared.ts` compile poses while measuring each foe. Preserve the measured order of action names.
-  Both servers take the generated simulation section of `bulwark.js` alone. A build with browser code reached 1,546,873
-  bytes in Patch, over its 1 MB limit. The whole reference worker still compiles its own scripts.
+- `gameBodies.ts` measures contacts, reach and stumps in the build only. The worker must not import the
+  enemy pose interpreter or compiler, or embed the pose programs. Both servers use the generated
+  simulation bindings for navigation. Exercise the Stag and Twins with `lab fight --wave 15` in both arenas.
 - `whole.config.ts`: the server's build but for its cut bodies (`vite.config.ts` adds them). Its plugin resolves every import of `src/<path>` to
   `src/headless/swap/<path>` where one stands. Only fight builds define `import.meta.env.FIGHT_SERVER`.
   Guard the whole cosmetic block, including argument preparation. Every chunk is checked for the throwing
