@@ -26,10 +26,11 @@ export const WEBGL_GLUE = `${PKG_WEBGL}bulwark-webgl.js`;
 export const PACKAGES = [
   // Pictures kept as their shapes and drawn at any size (the large maps: 1.3 MB of graphics memory where their pixels took 127) add
   // 249 KB, 100 zipped, two thirds of it what makes them of a painter's calls, to retained panel subtrees and worker patches, compact
-  // mesh colours and demand-sized GPU targets.
-  { dir: PKG, stamp: STAMP, name: 'bulwark', size: { raw: 1_849_532, gzip: 682_992 } },
-  // The shared branch registration and draw replacement calls add 2,077 raw bytes to the previous build.
-  { dir: PKG_WEBGL, stamp: STAMP_WEBGL, name: 'bulwark-webgl', size: { raw: 4_627_798, gzip: 1_647_930 } },
+  // mesh colours and demand-sized GPU targets. The shaders are built in without their comments, indentation and blank
+  // lines, 181 KB less, 63 zipped (#1162).
+  { dir: PKG, stamp: STAMP, name: 'bulwark', size: { raw: 1_672_425, gzip: 621_086 } },
+  // Its shaders are built in without their comments, indentation and blank lines too: 258 KB less, 90 zipped.
+  { dir: PKG_WEBGL, stamp: STAMP_WEBGL, name: 'bulwark-webgl', size: { raw: 4_372_838, gzip: 1_559_302 } },
   // Built with opt-level=3 (+simd128) for 2–4x faster growing and per-group shader hooks (`people_look_of`); lazy-loaded
   // in a worker, as the first hero or villager with a grown head is made (the hero stands in the game without it till
   // then). 32 KB more zipped since a face's mouth shapes and changes of expression are its own (`SpokenLine`,
