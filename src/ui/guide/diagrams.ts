@@ -1,7 +1,7 @@
 // The guide's diagrams, drawn from the game's data as a page opens, never pictures: bars of a figure against the
-// largest of its kind, a boss's calls for help along a fight's first minute, and a combo as the game's key caps with
-// arrows (a run's loop as a flowchart and a boss's moves seen from above were taken out from play). Their colours are
-// the theme's custom properties, so they follow it.
+// largest of its kind, and a boss's calls for help along a fight's first minute (a run's loop as a flowchart and a
+// boss's moves seen from above were taken out from play). Their colours are the theme's custom properties, so they
+// follow it.
 import { BOSS_AI } from '../../data/enemies';
 import { esc, secs } from './parts';
 
@@ -35,12 +35,4 @@ export function summonTimeline(summonName: string, span = 60): string {
 export function partyBars(lives: number[]): string {
   const most = Math.max(...lives);
   return bars(lives.map((v, i) => ({ label: `${i + 1} hero${i ? 'es' : ''}`, share: v / most, text: String(Math.round(v)), colour: 'var(--life-bar)' })));
-}
-
-// --- combos ---------------------------------------------------------------------------------------------------------
-
-/** A combo as the skill bar's slots in order (`keySlot` in parts.ts), an arrow between each. */
-export function keySequence(slots: string[]): string {
-  const arrow = '<svg class="gd-seq-arrow" viewBox="0 0 40 20" aria-hidden="true"><path d="M2 10H32M24 3L34 10L24 17"/></svg>';
-  return `<div class="gd-seq">${slots.join(arrow)}</div>`;
 }

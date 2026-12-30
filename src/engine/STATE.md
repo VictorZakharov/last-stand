@@ -637,7 +637,7 @@ the SCSS. In the order they're taken: the kit's own pieces first, then what show
 - [x] Odo's trade (`screens/merchant/merchantSheet.ts`, his face `folkFaceSheet.ts`): `lab merchant --ab` at
   1920x1080, 844x390@3, 820x1180@2 and 1024x700@1, the lines the same and the pictures alike; its canary caught.
 - [x] The guide (`ui/guide/guideSheet.ts`, its pages `guidePageSheet.ts`, a hero's `guideHeroSheet.ts`, its paints
-  `guidePaint.ts`, its room's lengths `guideRoom.ts`): `lab ui --states guideKeys,guideBoss,guideTips --ab`, its
+  `guidePaint.ts`, its room's lengths `guideRoom.ts`): `lab ui --states guideHeroes,guideBoss,guideTips --ab`, its
   close button within a tenth of a percent of main's, the legend's page 560 px tall to main's 556 (629 before its
   margins collapsed as CSS's do, `marginCollapse.ts`); a phone's and an upright tablet's pages with nothing past
   them. Its cost: a hero's page is some 1,900 elements, made in steps (`inSteps`, 80 a frame, its top first) and

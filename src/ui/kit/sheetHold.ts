@@ -11,6 +11,10 @@ import { laidLength, relaidLength, type PanelLook, type PanelStyle } from '../..
 
 /** the most frames a rewrite is held: a page held longer shows as it comes, never late */
 export const HOLD_MOST = 8;
+/** and a rewrite of a page made in steps (`inSteps`), which takes more frames than that by its nature: let go at 8, the
+ *  guide's hero page showed its tiles and card empty for the 6 to 9 it was still being painted in (`lab ui --states
+ *  guideSwitch`, 20% of the page at 1920x1080, 39% on a phone) */
+export const HOLD_STEPPED = 24;
 /** the frames a rewrite is held once its words are painted: a text is laid out at its size as it's said (13597113e),
  *  so the frame its last words were painted in is enough. Two, a frame more, and with the paints a frame held to 90,
  *  a foe's guide page showed 5 frames after its click (`lab ui --states guideSwitch`) */
@@ -18,13 +22,14 @@ export const LAID_AFTER = 1;
 
 /** What a tree holds while a rewrite gets ready: the panels replaced, still drawn, and the nodes made in their place,
  *  each with the look its rules give it (none till it's followed), given back the frame the old ones go; how many
- *  frames it's been held, and for how many of the last its words were all painted. */
+ *  frames it's been held, the most it may be, and for how many of the last its words were all painted. */
 export interface Hold {
   old: Panel[];
   fresh: Map<Node, PanelLook | null>;
   /** the boxes round what's held, each stood at its drawn size, with the sizes its rules give it now */
   sized: Map<Node, Sized>;
   frames: number;
+  most: number;
   painted: number;
 }
 
@@ -35,7 +40,7 @@ export interface Sized {
 }
 
 /** A new hold, nothing in it yet. */
-export const emptyHold = (): Hold => ({ old: [], fresh: new Map(), sized: new Map(), frames: 0, painted: 0 });
+export const emptyHold = (): Hold => ({ old: [], fresh: new Map(), sized: new Map(), frames: 0, most: HOLD_MOST, painted: 0 });
 
 /** the fields a held box's size is kept in */
 const SIZE_FIELDS = ['width', 'height', 'minWidth', 'minHeight', 'maxWidth', 'maxHeight', 'grow', 'shrink'] as const;

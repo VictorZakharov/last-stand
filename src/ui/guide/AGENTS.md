@@ -10,10 +10,36 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md); the UI's
   167 and 285 ms frames while walking to the stash and hall after G closed. Keep the Guide's requests
   distinct from a study or talk. `lab guide` checks that closing drains the queue and reopening resumes it.
 - `foes.ts`: a foe's or boss's page from `data/enemies.ts` (each foe's file in `data/foes/`; the list by where it's met, then the cheaper first, stats grown by `SCALING`, elites by `HERO`, a boss's fight by `BOSS_AI`, throws, evasion), `data/biomes.ts` (where and from which wave it comes), its blow against the hero's own armour or resistance now.
-- `heroes.ts`: a class's page from its data: base figures, every skill as its tooltip states it (`skillTooltip`: the played hero's own figures, the others' base ones), the weapon styles (gear made from the class's own bases, each style shown where its default loadout differs: `STYLE_TRIES`), the staffs' schools, loadouts and combos, the gear bases per slot.
+- `heroes.ts`: a hero's page, one screen (from the owner of the page before it, a column of legends, tables and cards:
+  "super boring", "AI slop, it makes no sense to iterate on it"; "our guide cannot be less fancy than our readme";
+  "lets not waste whitespace"; "make use of every pixel as much as possible"). He stands down its left in his scene,
+  under the heroes' tabs and his steel name, over how he plays and his base figures. Beside him: a tab a way to fight,
+  the chosen one's words, its plain attack's figures and its good and bad sides; the wall of eight skills, each its
+  painting whole with its key (none on touch, whose buttons have no letters); the combos, each its skills' paintings
+  side by side; and one card, the only thing that scrolls, under four tabs that never change: How to play, Skill,
+  Combo and Gear (this way's own weapons first, then what he wears, each slot with the stats it always gives). A
+  skill's card is its tooltip (`skillTooltip`: the played hero's own figures, the others' base ones), the way's other
+  weapons where they change it, and its tips. `heroParts` writes each part apart, so a pick writes again only those it
+  changes (`showPicked` in `index.ts`). An upright tablet has him over the rest and scrolls whole, his tabs in a row
+  of their own above it.
+- `heroWays.ts`: a hero's ways to fight, read from gear made of the class's own bases: a style where its default
+  loadout differs (`STYLE_TRIES`, `BOW_TRIES`), a mage's school by his staff, and with nothing in hand. A figure a
+  weapon changes comes from the skill as that weapon has it: a bow's Nockshot from `rangerShot`, as the bow in hand
+  changes it and not the style (the crossbow's list once left it out).
+- `heroArt.ts`, `heroScene.ts`, `guideHeroPaint.ts`: his large picture in each way's own pose, the ground behind the
+  page in his banner's colour (painted small and blurred, or its steps showed as a grid), the ring, light and motes
+  round him, and the paintings under the tiles, plates and card. Sizes are `guideHeroSheet.ts`'s, a value each for a
+  desktop, a phone held sideways and an upright tablet (`by`). A figure's unit is outside its `<b>`: in the display
+  face's capitals "2.8 m" read as 2.8 million. `POSES`' `grow` shows a hero fitted by a raised blade's tip larger. The
+  page's own copy has next to no style: nothing reads its boxes, but an svg's paint is read off the page's CSS
+  (`.gd-mouse-*`: with the stylesheet broken, the mouse caps are drawn blank).
 - `tips.ts`: banking, loot chances, items and the lobby floor, block, daze and freeze, staying alive, waves and score, co-op, duels (`PVP`, `DUEL_WINS` and `WINS_USUAL` in `game/duel.ts`), controls, each figure from `data/balance.ts`, `data/waves.ts`, `data/items.ts` and the classes' skills.
 - `portraits.ts` builds each curio portrait from the shop's materials when available, otherwise the Homestead's. Either room can finish first. Use a fresh model since the portrait draw disposes its geometry. `lab ui --states merchantCurios` checks the four pictures after switching catalogues.
 - `portraits.ts` photographs each of Bertram, Hollis and Odo in each of `audio/hollis/poses.ts`'s eight poses on separate frames before disposal. Cache the 320 px squares together. `folkFace.ts` reuses a kit key per pose and matches the lip shape and expression of the speaker at work and at the chessboard. Check the first row of `lab talk` for beard roots breaking through his cheeks.
+- `portraits.ts`: a hero's large picture (`art:<class>:<way>`) is made only once his page asks for that way
+  (`queueLarge`), the last few kept (`LARGE_KEPT`) and none in the browser's store: every way of every hero made ahead
+  would be thirteen more models. His small one is his head and shoulders, framed on his head's joint (`headStaged`):
+  cut from the whole figure by fixed shares, the mage's tab showed his chest.
 - `portraits.ts`: `portraitAlone(id)` asks for one foe's picture alone and hurries it, for the library's plate (`world/plateShown.ts`), which shows a study's foe long before the guide is opened.
 - `portraits.ts`: the library's Brother Hollis is pictured here too, for his talk's card (`ui/screens/talk/talk.ts`; Odo's and Bertram's cards too, `ui/folkFace.ts`): his alone, built a slice at a time as his card asks for it (the guide's are made once the guide is opened), another of him built on the library's book (`scholarBook`), posed looking into the camera with his head turned square to it, head and shoulders by a candle against a dim library (`FOLK` and `folkStaged` in `folkPortraits.ts`). Every picture's meshes are handed to the engine a few a frame before its draw (`HANDED_A_FRAME`, `handedOver`): handed over by the draw, his held a frame up 72 ms (`lab guide`: 28 ms with them handed a piece each, one mesh of his the most). Asked for before it's made, his card shows a spinner in the oval till it is (`stepPortraits(false)` steps the folk's alone while a card waits, `facesWaiting` in `folkFace.ts`, read by `main.ts`); a try that comes back empty is tried again (`retryPortrait`), and the card never shows a drawing in its place.
 - `portraitDraw.ts`, `portraitMatte.ts`: keep the Guide's shared portraits square. The Settings colour preview uses its own model, a taller crop in the matte worker and a solid interior. Set its root at `groundHeight(0, 0)` before posing it. Its feet still solve against the live world's floor and crouch if the root starts inside the dais. Only draw again when the dye or turn changes. `lab ui --states pauseDye --class mage --screen 1536x864` shows the front and a quarter turn. `guideHover` checks that both portrait sizes light up and return to rest without another model build.
@@ -32,8 +58,9 @@ verylow`: every picture drawn 9.3 s after G, each page's own within 47 ms of it,
 
 - A new foe fails the typecheck until its file in `data/foes/` has its `note` (`FoeEntry`); `FOE_NOTES` is read from those files.
 - A skill or class with no note still shows from its data, and the dev build's console warns (`guide: no notes in data/guide.ts for ...`) as the guide opens. Write its `CLASS_NOTES[cls].skills[impl]`, and add it to a loadout or combo where it belongs.
-- A loadout or combo names skills by `impl` and shows only where the class has them all: notes for a skill still in an open PR can land before it, and appear as it merges.
-- A new weapon style shows once its default loadout differs from the styles before it; give it a `STYLE_NOTES` entry (and a `STYLE_TRIES` gear set if none of them makes it). A new school needs a `SCHOOL_NOTES` entry.
+- A combo names skills by `impl` and shows only in a way whose keys (or Any key) hold them all: notes for a skill still in
+  an open PR can land before it, and appear as it merges.
+- A new weapon style shows once its default loadout differs from the styles before it; give it a `STYLE_NOTES` entry (its tab's name, two lines of words, two or three short sides good and bad: they stand in a strip of fixed height) and a pose in `heroArt.ts` (and a `STYLE_TRIES` gear set if none of them makes it). A new school needs a `SCHOOL_NOTES` entry.
 - A behaviour change that the words describe (a foe that now dodges, a skill that now dazes) means rereading its note: the notes say "slow", "dazes", "cannot be knocked back".
 - A number in a behaviour's code (as the boss's summons and volleys were) belongs in the data, where the guide can read it.
 
@@ -41,7 +68,13 @@ verylow`: every picture drawn 9.3 s after G, each page's own within 47 ms of it,
 
 - **Nothing heavy may run as the guide opens or changes page** (Victor on #665: "lags for 1-2sec, unacceptable"). Made all at once as it opened, its pictures held the page 1.2 s (`lab guide --canary`); one a frame, 90 to 110 ms a frame for a second. Made behind the lobby, the opening's frame is 12 to 17 ms and the longest moment of a walk through every page, its pictures still being made, 45 to 62 ms (a hero's first draw, which sends his geometry to the card). Check with `npm run lab -- guide` (and `--canary=stall`), and `npm run lab -- behind`, whose queue the pictures share.
 - **Every picture must show soon after the guide opens** (from play: "icons not loading in guide"). Made behind the lobby alone, 2 ms a frame after the heroes and never while the fight's warm-up ran, a first visit's guide showed the Voidling's picture 20 s after it opened and most of the others after a minute, the rest empty frames. They're made first while it's open (`WHILE_OPEN`). Victor then: "model renders take 5-10sec to appear", and every placeholder needs a loading indicator. What's left of the wait is the engine's pipelines for each picture's materials, compiled aside (a picture is drawn again till none of its draws is left out), the first pictures paying for the programs the others share. `lab guide` checks each page's own picture is drawn within 150 ms of its opening or of its compile's end, every picture within 20 s of G with none made before and the lobby's building held, and every waiting place's spinner (`--canary=slow`: made behind the lobby alone, which it must catch). Don't wait on a compile per picture in turn. (History: three's WebGL drew them in the guide's own context, where the browser's compiles took 8 to 21 s on the busy PC and each large texture read back to send held a frame 338 to 706 ms: the `SIDE_BY_SIDE`, `smallTextures` and `checkShaderErrors` that answered it went with the engine's drawing, 578e2532b.)
-- **A key is shown one way, `keyCap` (`parts.ts`), and a loadout's keys as the game's skill bar** (`keysRow` in `heroes.ts`, `.gd-keys` in `_guide.scss`): even slots in a framed tray, the skill's icon framed as the hotbar's, the key's cap on its corner, its name under it in the skill's colour; the mouse's keys a drawn mouse with its button lit (`keyFace`, the combos' caps too). It was a row of chips each as wide as its words ("LEFT CLICK" three times a digit's), wrapping ragged; from the owner: "this section is repeated often, but it does not look good", "it needs to read premium". Its columns are counted by its slots (`data-n`) against the page's width, a container query on `.gd-page`: one row where it fits, else two even rows (4 and 3); `auto-fit` in a tray sized to its slots counted two columns on an upright tablet, and fixed-width columns ran a slot out past the page there. A combo's steps are the same slots (`keySlot`), on cards two or three across (a combo a line down the page left most of it empty: "wasting lots whitespace here"). The styles' table (`compare(..., keys)`) has as wide a column each, each skill its icon large with its name over its foot (the owner's pick of two looks tried: "B: name over icon"); on a page too narrow for six (an upright tablet) it keeps 80 px pictures and scrolls across, as shared out there they were 44 px and the names broke mid-word. Check with `npm run lab -- ui --states guideKeys` at the sizes below (every legend on the warrior's page: slots even, rows on a line, every slot inside its tray and the page; the table's pictures one size, each name inside its place).
+- **A key is shown one way, `keyCap` (`parts.ts`)**: a raised gilt cap with the key's letter, the mouse's keys a drawn
+  mouse with its button lit, on the corner of the skill's painting. A row of chips each as wide as its words ("LEFT
+  CLICK" three times a digit's), then a legend of slots a loadout, were both turned down.
+- **Every part of a hero's page is sized by hand, so a longer name or one more line runs out of its place.**
+  `npm run lab -- ui --states guideHeroes` opens every hero in every way and holds each part inside the part it stands
+  in, the eight tiles to one size, and him drawn: run it at the sizes below after any change to the words, a name or a
+  weapon (two `--screens` a run).
 - **A page switch is held to 144 a second as a player makes it** (`npm run lab -- guidewalk`: G in a run, so over
   the paused game, the page's time flowing, every section and entry clicked where the kit draws it; `lab guide`
   opens it in the lobby on a still clock and allows 100 ms). An entry's click keeps the list and moves its mark
@@ -66,6 +99,19 @@ verylow`: every picture drawn 9.3 s after G, each page's own within 47 ms of it,
   ms. A picture's meshes are handed to the engine a few a frame before its draw (`handedOver`, `HANDED_A_FRAME` in
   `portraits.ts`): handed over by its draw, a foe's model was 100 to 280 ms of the frame that drew it, and its matte
   is read off the GPU's canvas as an image bitmap, never `getImageData` on it, which waited for the GPU.
+- **A page scrolled while the pictures are made keeps every line's words** (`lab guidewalk --wheel`,
+  `page/guideWheel.ts`): each picture's draw fades the panels out for a frame, and a line that came into view in
+  that frame stayed blank till it was scrolled away and back (from play, the ranger's last tips: "this looks
+  broken"). `lab guidewalk` alone makes every picture first and never scrolls, so it missed it.
+- **A canvas painted into the UI is kept in memory** (`willReadFrequently`): the atlas's rows are there, and one drawn
+  into them from the GPU holds the frame that sends it till it is handed back. The mage's page held one 72 ms so (his
+  large picture and the page's ground), the thornling's 30; under 8 since (`lab guidewalk`, "the texts sent", the lent
+  4080). His steel name is a filtered svg, worked whole in 14 to 21 ms of the frame the page is made in: it asks for its
+  bitmap in strips, one a frame (`data-strips`, `kit/svgArt.ts`), and the last page stays drawn till it's done.
+- **A page is swapped for the next in one frame, whole** (`lab ui --states guideSwitch`: nothing between the two drawn
+  over 0.5% of the page, at every size). What it took for the heroes' page: the list and the page in boxes of their own
+  where the layout changes (`layOut`), the kit's hold as long as a page made in steps takes (`HOLD_STEPPED`), and the
+  words written in the last step waited for too. It takes 10 to 13 frames for a hero's page, 4 to 9 for the others.
 - **Clicked faster than they're made, the pictures keep to the frame's room** (`portraits.ts`): a picture's making
   takes what the last frame left of 0.9 of a 144 Hz frame (`picturesShare`: the last frame's time less the pictures'
   own, at least `LEAST_MS`), and a picture's draw waits while the engine still hands meshes over (`stillMaking` of

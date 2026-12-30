@@ -1,7 +1,7 @@
 // The guide drawn by the engine (ui/kit's sheet; #973), rule for rule from `styles/_guide.scss`: the bound book over
 // the pause menu (its leather and gilt corners), its title, the sections' tabs and Close, the entries down its spine
 // beside the page (a row over it, scrolled across, on a narrow or short screen), and the page (`guidePageSheet.ts`:
-// what every page has; `guideHeroSheet.ts`: a hero's skills, keys, styles, loadouts and combos). The page's `#guide`
+// what every page has; `guideHeroSheet.ts`: a hero's, one screen with its list over it). The page's `#guide`
 // stays, out of sight, written by `index.ts` as before. Sizes are px of the lobby's scale.
 import { bevel, bindingMarks, boundTabs, warmEdge } from '../pauseArt';
 import { SCROLL_BAR_LOOK } from '../kit/scrollBar';
@@ -35,7 +35,7 @@ const BOOK: Sheet = [
   { at: '#guide :is(button, a, summary, .link)', marks: warmEdge },
   {
     at: '#guide .gd-box',
-    box: () => ({ width: 1180, height: windowShare(0.92).h, maxHeight: windowShare(0.94).h, overflow: 'hidden',
+    box: () => ({ width: 1440, height: windowShare(0.92).h, maxHeight: windowShare(0.94).h, overflow: 'hidden',
       padding: NARROW() ? [10, 14] : [16, 22], gap: NARROW() ? 8 : 10 }),
     look: { fill: ['#24160c', '#0a0705'], radial: { y: 0, stop: .72 }, radius: 16, border: '#090604' },
     text: { align: 'start' },
@@ -58,10 +58,11 @@ const ENTRIES: Sheet = [
   // Build long lists in steps. The short boss index can be drawn together
   // without taking half of the first batch away from the page on tablets.
   { at: '.gd-entries.long', inSteps: true },
-  { at: '.gd-entries', flex: true, scrolls: true, box: { direction: 'column', gap: 2, width: 236, shrink: 0,
-    minHeight: 0, overflow: 'scroll', padding: [0, 10, 0, 0], border: [0, 1, 0, 0] },
-  look: { border: alpha(FRAME, 0.3), bar: scroll } },
-  { at: '.gd-entries', when: NARROW, scrolls: 'across', box: { direction: 'row', width: 'auto', alignSelf: 'stretch',
+  { at: '.gd-entries', flex: true, box: { direction: 'column', gap: 2, width: 236, shrink: 0,
+    minHeight: 0, padding: [0, 10, 0, 0], border: [0, 1, 0, 0] }, look: { border: alpha(FRAME, 0.3), bar: scroll } },
+  // (a hero's list is three tabs over his scene: `guideHeroSheet.ts`)
+  { at: '.gd-body:not(.heroes) .gd-entries', scrolls: true },
+  { at: '.gd-body:not(.heroes) .gd-entries', when: NARROW, scrolls: 'across', box: { direction: 'row', width: 'auto', alignSelf: 'stretch',
     padding: [0, 0, 4, 0], border: 0 } },
   // a group's name and its line fading out after it (`section-head`)
   { at: '.gd-group', box: (_element, round) => ({ width: innerOf(round), margin: [8, 0, 4, 0] }),
@@ -89,16 +90,15 @@ const ENTRIES: Sheet = [
       line: (mini() - 2) / (NARROW() ? 14 : 18), align: 'center' }) },
 ];
 
-/** The page's box, scrolling. */
+/** What a page of words is and a hero's isn't (`guideHeroSheet.ts`): scrolled, and laid out as the page's blocks are,
+ *  their margins collapsed. */
+const WORDS: Rule = { at: '.gd-body:not(.heroes) .gd-page', scrolls: true, blocks: true };
+/** The page's box, made in steps, its top first. */
 const PAGE_BOX: Rule = {
   at: '.gd-page',
   flex: true,
-  scrolls: true,
-  // (a hero's page is some 1,900 elements: made in steps, its top first)
   inSteps: true,
-  // (laid out as the page's blocks are, their margins collapsed)
-  blocks: true,
-  box: () => ({ direction: 'column', grow: 1, basis: 0, minWidth: 0, minHeight: 0, overflow: 'scroll', border: 1,
+  box: () => ({ direction: 'column', grow: 1, basis: 0, minWidth: 0, minHeight: 0, border: 1,
     padding: NARROW() ? [10, 12, 14, 12] : [16, 22, 20, 22] }),
   look: { fill: ['#25180e', '#100b08'], radial: { y: 0, stop: .85 }, border: '#634321', radius: 8, bar: scroll },
   text: { size: 15, line: 1.45, color: INK },
@@ -116,8 +116,7 @@ export const plantInGuide = (rules: Sheet): (() => void) | null => tree?.plant(r
 
 /** The guide drawn by the engine from now on, the page's out of sight. */
 export function drawGuide(): void {
-  const fixedPlaces = (rule: Rule): boolean => rule.at.includes('.gd-compare.keys');
-  const guide = textScaled([...BOOK, ...ENTRIES, PAGE_BOX, PAGE_PARTS, ...PAGE, ...HERO_PAGE], GUIDE_TEXT, fixedPlaces);
+  const guide = textScaled([...BOOK, ...ENTRIES, PAGE_BOX, WORDS, PAGE_PARTS, ...PAGE], GUIDE_TEXT);
   // (the tooltip cards it shares are as everywhere else)
-  tree = drawModal('guide', [...CARDS, ...guide]);
+  tree = drawModal('guide', [...CARDS, ...guide, ...HERO_PAGE]);
 }

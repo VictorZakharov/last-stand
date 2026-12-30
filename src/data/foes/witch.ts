@@ -24,7 +24,7 @@ export const FOES: FoeFile = {
       vs: {
         warrior: 'Bull Rush closes the gap; dragged along, it cannot blink away.',
         mage: 'Veilstep next to it, or catch it in Maelstrom\'s pull.',
-        ranger: 'Quarry Mark it and finish it with a drawn Nockshot from the side.',
+        ranger: 'Raise a Strawman behind it: it turns its back on you to strike at it, and it cannot blink from a shot it does not see.',
       },
     },
   },

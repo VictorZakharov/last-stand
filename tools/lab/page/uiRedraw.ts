@@ -12,10 +12,10 @@ import type { Lab, Report } from './lab';
 export function watchPanels(other?: Panel | null, pause?: Panel | null, menu?: Panel | null) {
   const visits = { release: 0, refresh: 0, stash: 0, pause: 0, menu: 0 };
   const proto = Panel.prototype, release = proto.releaseTree, refresh = proto.refreshTree;
-  proto.releaseTree = function (...args): void {
+  proto.releaseTree = function (...args): boolean {
     visits.release++;
     if (this === other) visits.stash++;
-    release.apply(this, args);
+    return release.apply(this, args);
   };
   proto.refreshTree = function (...args): boolean {
     const start = visits.refresh++;

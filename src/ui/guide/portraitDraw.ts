@@ -3,7 +3,7 @@
 // (`sceneApart` in core/renderer.ts) at the frame's size, its middle square kept. The engine's canvas is opaque, so
 // each is drawn against black and against white and matted, the backdrop's share of a pixel read from the two.
 import {
-  Box3, Color, DirectionalLight, HemisphereLight, Maths, Mesh, Node, PerspectiveCamera, Vec3, World,
+  Box3, Color, DirectionalLight, HemisphereLight, Maths, Mesh, Node, PerspectiveCamera, PointLight, Vec3, World,
 } from '../../engine/api/index.ts';
 import { drawRust, engineCanvas } from '../../engine';
 import { PIPELINES } from '../../engine/pipelinesAside';
@@ -11,10 +11,12 @@ import { PLAIN_GRADE, type Grade } from '../../engine/globals';
 import { particles } from '../../fx/particles';
 import { G } from '../../state';
 import type { Model } from '../../types';
-import { matte, portraitOffset, type MatteAsk, type MatteMade } from './portraitMatte';
+import { cutTo, matte, portraitOffset, type MatteAsk, type MatteHow, type MatteMade } from './portraitMatte';
 
 /** the pictures' size (px): shown at up to half of it, crisp on a screen of 2 pixels a css px */
 export const SIZE = 320;
+/** a hero's large picture's side as it's drawn (px), before it's cut to him (`cutTo` in portraitMatte.ts) */
+export const LARGE = 960;
 /** where the camera stands: how far round from the foe's front (rad) and how far above level it looks down (rad) */
 const VIEW = { round: 0.55, down: 0.12, fov: 28 };
 
@@ -26,6 +28,8 @@ export interface Framed {
   center: boolean;
   /** Full-height, solid colour fitting beside Settings. */
   preview?: boolean;
+  /** a hero's large picture, cut to what it shows */
+  large?: boolean;
 }
 
 /** The lights a portrait is drawn by: a warm key from the front right, a cool rim from behind, a dim fill. */
@@ -79,6 +83,62 @@ export function staged(model: Pick<Model, 'root' | 'animate'>, round = VIEW.roun
   return { scene, camera };
 }
 
+/** how much of him a hero's small picture shows, up and down (m), and how far over his head's joint its middle is */
+const HEAD_VIEW = { tall: 0.62, up: 0.03 };
+
+/** A hero staged as `staged` does, the camera on his head and shoulders: his tab in the guide is 38 px across, and a
+ *  whole figure there was no face at all. */
+export function headStaged(model: Pick<Model, 'root' | 'animate' | 'joints'>): ReturnType<typeof staged> {
+  const stage = staged(model);
+  const at = model.joints?.head.getWorldPosition(new Vec3());
+  if (!at) return stage;
+  at.y += HEAD_VIEW.up;
+  const dist = HEAD_VIEW.tall / 2 / Math.tan(Maths.degToRad(VIEW.fov / 2));
+  stage.camera.position.set(at.x + Math.sin(VIEW.round) * dist, at.y, at.z + Math.cos(VIEW.round) * dist);
+  stage.camera.lookAt(at);
+  return stage;
+}
+
+/** the lamps round a hero's large picture beside its key: each its colour and power, how far round from the camera it
+ *  stands (rad, + to the picture's right), how high and how far off (m): a cool one and a warm one behind him, to stand
+ *  him off the page's painted scene, and a dim warm one before him for his face. (Point lights: the engine takes one
+ *  directional light, the strongest, and a rim stronger than the key took its place.) */
+const ACTION_LAMPS = [
+  { colour: 0x8fbcff, power: 60, round: 2.45, up: 2.6, off: 2.6 },
+  { colour: 0xff8a3a, power: 46, round: -2.4, up: 1.5, off: 2.4 },
+  { colour: 0xffd9b0, power: 11, round: 0.35, up: 1.9, off: 3 },
+];
+
+/** A hero already in his pose (`posed` in heroArt.ts) in a scene of his own, lit harder than a portrait is, the
+ *  camera low and near, so he stands tall. */
+export function actionStaged(model: Pick<Model, 'root'>, view: { round: number; down: number }):
+  { scene: World; camera: PerspectiveCamera } {
+  const scene = new World();
+  const foot = model.root.position.y;
+  scene.add(new HemisphereLight(0xcfd8ff, 0x3a2414, 1.3));
+  const key = new DirectionalLight(0xfff0dc, 3.4);
+  key.position.set(Math.sin(view.round - 0.7) * 6, 5, Math.cos(view.round - 0.7) * 6);
+  scene.add(key);
+  for (const { colour, power, round, up, off } of ACTION_LAMPS) {
+    const lamp = new PointLight(colour, power, 12, 2);
+    lamp.position.set(Math.sin(view.round + round) * off, foot + up, Math.cos(view.round + round) * off);
+    scene.add(lamp);
+  }
+  scene.add(model.root);
+  model.root.updateMatrixWorld(true);
+  const box = shownBox(model.root);
+  const size = box.getSize(new Vec3()), mid = box.getCenter(new Vec3());
+  const camera = new PerspectiveCamera(VIEW.fov, 1, 0.05, 200);
+  // (the far corners of what he holds stand well inside the square: he is cut out of it after)
+  const fit = Math.max(size.y, Math.hypot(size.x, size.z)) * 0.6;
+  const dist = fit / Math.tan(Maths.degToRad(VIEW.fov / 2));
+  const { round, down } = view;
+  camera.position.set(mid.x + Math.sin(round) * Math.cos(down) * dist, mid.y + Math.sin(down) * dist,
+    mid.z + Math.cos(round) * Math.cos(down) * dist);
+  camera.lookAt(mid);
+  return { scene, camera };
+}
+
 /** The grade a picture is drawn with: the frame's own (its samples, its bloom's share, its level: any of them
  *  changed makes the engine's pipelines or targets again, and the frame after it changes them back), with the eye
  *  held, no vignette, nothing laid over the view (his arms, a blow's red, low health's grey and blood, photo mode's
@@ -119,6 +179,11 @@ function middleSquare(engine: HTMLCanvasElement, width: number, height: number, 
     side * scaleY, { resizeWidth: size, resizeHeight: size });
 }
 
+/** A finished picture's canvas, in the page's own memory (`willReadFrequently`): the engine's UI draws from it into the
+ *  atlas's rows, which are there too, and one kept on the GPU held that frame up till it was handed back (a hero's
+ *  large one, 72 ms on the lent 4080). */
+const kept = (pic: HTMLCanvasElement): CanvasRenderingContext2D => pic.getContext('2d', { willReadFrequently: true })!;
+
 /** A snapshot's pixels, read off a canvas kept on the CPU (where there's no worker). */
 function pixelsOf(snapshot: ImageBitmap): ImageData {
   const pic = document.createElement('canvas');
@@ -130,14 +195,22 @@ function pixelsOf(snapshot: ImageBitmap): ImageData {
 }
 
 /** The picture matted on the page: what the worker does, where there's none. */
-function mattedHere(onBlack: ImageBitmap, onWhite: ImageBitmap, center: boolean, preview: boolean): HTMLCanvasElement {
+function mattedHere(onBlack: ImageBitmap, onWhite: ImageBitmap, how: MatteHow): HTMLCanvasElement {
+  const { center, preview, large } = how;
   const black = pixelsOf(onBlack);
   matte(black.data, pixelsOf(onWhite).data);
   const pic = document.createElement('canvas');
+  if (large) {
+    const cut = cutTo(black);
+    pic.width = cut.width;
+    pic.height = cut.height;
+    kept(pic).putImageData(black, -cut.x, -cut.y);
+    return pic;
+  }
   const [x, y, width] = center ? portraitOffset(black, preview) : [0, 0, black.width];
   pic.width = width;
   pic.height = black.height;
-  pic.getContext('2d')!.putImageData(black, x, y);
+  kept(pic).putImageData(black, x, y);
   return pic;
 }
 
@@ -165,11 +238,11 @@ function matterNow(): Worker | null {
  * read back and matted on the page, each picture's two reads and its loop were 8 ms of a frame of the guide's
  * opening. The worker's picture is drawn into a canvas of the page's, which every place showing it draws from.
  */
-function matted(onBlack: ImageBitmap, onWhite: ImageBitmap, center: boolean, preview: boolean): Promise<HTMLCanvasElement> {
+function matted(onBlack: ImageBitmap, onWhite: ImageBitmap, how: MatteHow): Promise<HTMLCanvasElement> {
   const worker = matterNow();
-  if (!worker) return Promise.resolve(mattedHere(onBlack, onWhite, center, preview));
+  if (!worker) return Promise.resolve(mattedHere(onBlack, onWhite, how));
   const id = ++asked;
-  const ask: MatteAsk = { id, onBlack, onWhite, side: onBlack.width, center, preview };
+  const ask: MatteAsk = { id, onBlack, onWhite, side: onBlack.width, ...how };
   return new Promise<HTMLCanvasElement>((resolve, reject) => {
     waiting.set(id, (picture) => {
       if (!picture) {
@@ -179,7 +252,7 @@ function matted(onBlack: ImageBitmap, onWhite: ImageBitmap, center: boolean, pre
       const pic = document.createElement('canvas');
       pic.width = picture.width;
       pic.height = picture.height;
-      pic.getContext('2d')!.drawImage(picture, 0, 0);
+      kept(pic).drawImage(picture, 0, 0);
       picture.close();
       resolve(pic);
     });
@@ -198,7 +271,7 @@ function drawnAgainst(m: Framed, backdrop: Color, width: number, height: number,
   // wrote the whole village's again, 28 ms of each frame a picture was drawn in)
   m.camera.layers.mask = G.camera.layers.mask;
   withoutParticles(() => drawRust(m.scene, m.camera, G.time, width, height, G.renderer, grade));
-  return middleSquare(engine, width, height, m.preview ? 576 : SIZE);
+  return middleSquare(engine, width, height, m.preview ? 576 : m.large ? LARGE : SIZE);
 }
 
 /** `m`'s camera made for a frame `width` by `height` whose middle square is the picture. */
@@ -227,5 +300,6 @@ export function drawnNow(m: Framed, width: number, height: number,
     void Promise.all([onBlack, onWhite]).then((shots) => shots.forEach((shot) => shot?.close()), () => undefined);
     return null;
   }
-  return Promise.all([onBlack, onWhite]).then(([black, white]) => matted(black, white, m.center, !!m.preview));
+  return Promise.all([onBlack, onWhite]).then(([black, white]) => matted(black, white,
+    { center: m.center, preview: !!m.preview, large: !!m.large }));
 }

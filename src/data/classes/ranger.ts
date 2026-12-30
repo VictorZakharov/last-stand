@@ -40,7 +40,7 @@ const ranger: ClassDef = {
   tagline: 'A patient hunter who holds his ground and rains arrows on the pack.',
   accent: '#c9d993', book: 'Fieldcraft',
   hall: {
-    role: 'Marksman · Ranged bow',
+    role: 'Marksman · Ranged shots',
     traits: [{ label: 'Toughness', value: 3 }, { label: 'Damage', value: 4 }, { label: 'Range', value: 5 }, { label: 'Ease', value: 2 }],
     // (loosed off to his right, past the camera's side, not at it)
     showcase: { skill: 'fanShot', at: [8, 6] },

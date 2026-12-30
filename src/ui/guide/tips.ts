@@ -184,7 +184,7 @@ export const TIPS_PAGES: Tip[] = [
       `Waves grow with the party: ${PARTY.foes.map((f, i) => `${i + 1}: ${num(f, 2)}× the foes`).join(', ')}, each with more Health.`,
       'Hold Left Shift to ping a spot or a foe for your party, and press Enter to chat.',
       'A partner you cannot see for a foe or a prop in the way is drawn as an <b>outline</b> through it, in their colour (all in one pale colour when several are hidden at once; fainter when far off), so you can always tell where your party is. It shows only while they are hidden. The pause menu\u2019s Settings turn it off (Outline hidden partners).',
-      'A mage with a healing staff keeps everyone standing; a warrior with a shield draws the blows; a ranger marks the biggest threat for all.',
+      'A mage with a healing staff keeps everyone standing; a warrior with a shield draws the blows; a ranger\'s vines hold a pack still, and every hit on it lands harder.',
     ]),
   },
   {

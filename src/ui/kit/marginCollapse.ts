@@ -2,7 +2,7 @@
 // of the bottom and top margins between them apart, not their sum, and a block's first or last child's margin goes
 // through it where nothing (a padding, a border, a height) stands between. The kit lays a block out as a flex column,
 // whose items' margins add: the guide's page, a paragraph's 6 px over a row's 6 px, stood 12 px apart where the
-// page's stood 6, and a page of them a sixth taller than main's (`lab ui --states guideKeys --ab`).
+// page's stood 6, and a page of them a sixth taller than main's (`lab ui --states guideHeroes --ab`).
 
 /** A box of a block's flow: its own margins (top, bottom; null where they're not plain lengths), whether it's in the
  *  flow (not placed apart, not hidden), and, where it's a block its children's margins go through, which of its

@@ -24,7 +24,7 @@ export const FOES: FoeFile = {
       vs: {
         warrior: 'Iron Bellow\'s ward soaks a volley; strike in the gap after each slam.',
         mage: 'Void Lance through it and its summons in one line.',
-        ranger: 'Quarry Mark it: when it dies marked, your cooldowns come back for the next wave.',
+        ranger: 'Your shots reach further than its volleys: back away as it comes, and raise a Strawman for the Voidlings it calls.',
       },
     },
     // (the Hollow Colossus's head, mounted: its cracked stone, horns and crystal crown, a violet glow left in its eyes;

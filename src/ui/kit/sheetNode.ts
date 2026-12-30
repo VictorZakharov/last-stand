@@ -145,9 +145,10 @@ function paintedBox(node: Node, style: Gathered): [number, number] {
   return [laid.w / scale - border * 2, laid.h / scale - border * 2];
 }
 
-/** Whether a painted picture of a panel laid out waits for its box this frame (`decorate`): a held rewrite isn't
- *  let go meanwhile (`awaitedBoxes`, `SheetTree.letGo`). Its words were all it waited for, and Play together's
- *  tabs showed a frame of words with no bevels, arrows or art (`lab ui --states coopSwitch`). */
+/** Whether a painted picture of a panel laid out waits for its box this frame (`decorate`), or an svg that asks for it
+ *  (`data-strips`) for its image: a held rewrite isn't let go meanwhile (`awaitedBoxes`, `SheetTree.letGo`). Its
+ *  words were all it waited for, and Play together's tabs showed a frame of words with no bevels, arrows or art
+ *  (`lab ui --states coopSwitch`), a hero's page in the guide one without his steel name (`guideSwitch`). */
 let boxAwaited = false;
 
 /** Whether a painted picture waited for its box since the last call, and from now none. */
@@ -211,7 +212,10 @@ export function drawPicture(node: Node, size: [number, number, 'stretch'?] | und
   node.picture ??= new Panel(node.panel, style);
   node.picture.style(style);
   const { key, image } = svgArt(svg, w, h);
-  if (!image) return;
+  if (!image) {
+    if ('strips' in svg.dataset && node.panel.displayed) boxAwaited = true;
+    return;
+  }
   node.picture.picture(`sheet ${key} ${w}x${h} ${turn}`, w, h, (c) => {
     c.save();
     c.translate(w / 2, h / 2);
