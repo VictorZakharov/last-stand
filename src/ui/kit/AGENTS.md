@@ -483,26 +483,19 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   controls even on frames that visit only unsettled branches. The server checkbox stayed visually empty
   while the room page animated, although the footer already said 64. `lab ui --states coopLarge` checks
   the drawn tick grows and settles, then repeats under reduced motion and checks it stays still.
-- `panel.ts`: a layout a panel misses while it isn't seen is kept for the frame it's seen again (`wrapMissed`):
-  `refreshTree` skips an unseen panel, and a line said into the shut chat's log, faded to nothing, was laid at its
-  one-line width with the wrap skipped, then drawn squeezed into its box for good, as no layout came after (from
-  play: "you didn't fix the unreadable message"). `lab invite` lets the chat go quiet first and holds every line's
-  laid width to its box (`chatLinesLaid` in `ui/chatPanels.ts`).
-- `panel.ts`: new words said on a line that stood as wide as its words are laid at their own one line's width at once
-  (`keptWidth`, `RUNS_FIT`). Laid at the last words' width till the frame's panels were brought up to date, longer
-  ones stood two lines tall for whatever read the page earlier in the frame (`onFrame`): "Latest version" turned
-  "Checking for updates…" as the pause menu opened, What's new over it read its list 15 px shorter and worked out its
-  columns twice. A wrong size within a frame shows only to what follows the layout there, never in the picture, so
-  `lab kit --canary said` reads it from an `onFrame` of its own.
-- `panel.ts`: a text taller than the atlas's tallest slot is painted at fewer pixels and drawn a little soft
-  (`paintable`): it got no slot, and the guide's tip on Odo's curios, one paragraph of 7,300 characters, was a blank
-  page on live. Break such a text into paragraphs: every state of `lab ui` lists them, and any drawn blank
-  (`textsSoftened`, `tools/lab/page/textsWhole.ts`).
-- `panel.ts`: what stands at opacity 0 waits while the window's size moves (`heldWhileMoving`: the closed pause
-  menu, laid out unseen) and is woken as the size stands (`sizeStood`). Let go at the size it began, a drag changed
-  nothing as it stood, and the 43 lines of What's new that had given their slots back on the way were never painted
-  again (`lab resize --drag` counts them, unseen as they are; `--hud` only what a frame draws). Whether it moves is
-  asked once a frame (`movingNow`): asked at each use, one frame held the lines, then went to paint them.
+- `panel.ts`: absolute changes with no wrapped text or display change still update Bulwark's boxes. Compare
+  scroll boundaries, but leave other labels alone (`lab ui --redraw --states chessWisp,barsBusy`). Establish
+  visibility on the first label. A size change alone no longer releases slots.
+- `panel.ts`: keep a missed layout until the panel is visible (`wrapMissed`). Lines added while chat was faded
+  stayed squeezed into their boxes. `lab invite` waits for quiet and checks each line's width (`chatLinesLaid`).
+- `panel.ts`: size new words on a line that fit its old words to their own width immediately (`keptWidth`,
+  `RUNS_FIT`). Otherwise “Checking for updates…” replacing “Latest version” stood two lines tall for one frame
+  and What's new measured its columns twice. The picture misses this. `lab kit --canary said` reads in `onFrame`.
+- `panel.ts`: `paintable` softens texts taller than the tallest atlas slot. Odo's 7,300-character guide tip
+  once drew blank. Split long paragraphs. `lab ui` lists softened and blank texts (`tools/lab/page/textsWhole.ts`).
+- `panel.ts`: hold hidden panels during resize (`heldWhileMoving`) and wake them when it stops (`sizeStood`).
+  Read `movingNow` once per frame so holding and painting agree. A drag ending at its initial size once lost 43
+  lines from What's new. `lab resize --drag` counts them even hidden, `--hud` only what is drawn.
 - `press.ts` returns the nearest ancestor from `drawnFor` while a child has no panel yet. A layout that
   needs the child's own dimensions checks `drawsItself` first. In WWDY-XY97's replay, looking for every
   missing date among thousands of stand-ins cost several ms per village frame.
@@ -514,6 +507,9 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   decor`). A quarter of a view is kept up and down, a whole one across, as far as a turn of the pager goes: `lab ui
   --states pauseNews` holds no line further out painted, and none in view blank in any frame of a glide. Such a text
   is still broken at its width (`wrapFar` in `panel.ts`): its height places what stands in view.
+- `sheet.ts` and `panel.ts` defer rechecking settled line breaks on a hidden, unfinished sheet until it
+  finishes or opens (`buildingUnseen`). New lines still get their first wrap. `lab bagopen --scroll --cold`
+  reports pause and menu work separately and repeats after any overlapping preparation.
 - `sheet.ts` builds a closed menu once (`making`, `lab kit`). Resume at `paceRound` and retry passed rows only
   on new changes. Otherwise the pause menu repeats forever (`lab bagopen`). See `menus.ts` `writePauseAhead`.
 - `sheet.ts` exposes `unfinishedLayout` so What's new waits for complete rows. Partial rows changed the breaks

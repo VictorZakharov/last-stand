@@ -5,6 +5,7 @@ import { uiScrolled } from '../../../src/engine/ui';
 import { lastFrameParts } from '../../../src/perf/frameParts';
 import { textsUnpainted } from '../../../src/ui/kit/panel';
 import { drawnFor } from '../../../src/ui/kit/press';
+import { treesUnfinished } from '../../../src/ui/kit/sheet';
 import { openPanels, panelsOpen } from '../../../src/ui/menus';
 import { countsIn, countsSaid } from './bagOpen';
 import { boxOf, seenOf, type Lab, type Report } from './lab';
@@ -38,13 +39,16 @@ async function read(lab: Lab, both: boolean, canary: boolean): Promise<Report> {
   const room = position()?.room ?? 0;
   if (!(room > 0)) throw Error(`bagopen: no scroll room in ${name}`);
   const held = other && uiScrolled(other.id)?.at;
-  const { visits, stop } = watchPanels(other);
+  const pause = drawnFor(document.getElementById('pause')!);
+  const menu = drawnFor(document.getElementById('menu')!);
+  const { visits, stop } = watchPanels(other, pause, menu);
   const lines: string[] = [], problems: string[] = [];
   let moved = 0;
+  let building = treesUnfinished();
   const measure = async (phase: string, turns: number, wheels: boolean) => {
     const times: number[] = [];
     const parts = new Map<string, number>();
-    visits.refresh = visits.release = visits.stash = 0;
+    visits.refresh = visits.release = visits.stash = visits.pause = visits.menu = 0;
     const counts = await countsIn(async () => {
       for (let turn = 0; turn < turns; turn++) {
         const sign = turn % 2 ? -1 : 1;
@@ -54,6 +58,7 @@ async function read(lab: Lab, both: boolean, canary: boolean): Promise<Report> {
           const start = now();
           await lab.step(1);
           times.push(now() - start);
+          building ||= treesUnfinished();
           for (const part of lastFrameParts()) parts.set(part.name, (parts.get(part.name) ?? 0) + part.ms);
         }
         if (wheels && ((position()?.at ?? 0) - from) * sign > 1) moved++;
@@ -64,22 +69,37 @@ async function read(lab: Lab, both: boolean, canary: boolean): Promise<Report> {
       .map(([part, t]) => `${part} ${(t / times.length).toFixed(2)}`);
     lines.push(`${name} ${phase}, ${times.length} frames, `
       + `median ${percentile(times, 0.5)} ms, p95 ${percentile(times, 0.95)} ms`,
-      `  ${visits.release} release visits, ${visits.refresh} refresh visits, ${visits.stash} stash visits`,
+      `  ${visits.release} release visits, ${visits.refresh} refresh visits `
+      + `(menu ${visits.menu}, pause ${visits.pause}), ${visits.stash} stash visits`,
       '  ' + countsSaid(counts), '  ms/frame ' + detail.join(', '));
   };
+  const wheel = async (phase: string) => {
+    moved = 0;
+    await measure(phase, cycles * 2, true);
+    lines.push(`${name} moved in ${moved} of ${cycles * 2} requested directions, ${room.toFixed(1)} px travel`);
+    if (canary ? moved !== 0 : moved !== cycles * 2) problems.push(`${name}: unexpected wheel travel (${moved})`);
+    if (!canary && visits.stash >= cycles) problems.push(`${name} wheel repeatedly visited the stash`);
+  };
   try {
+    // Cold starts can still be building the hidden pause menu. Exercise the
+    // wheel then too, but compare full-tree counts only after construction.
     await measure('still', 4, false);
-    await measure('wheel', cycles * 2, true);
+    await wheel('wheel');
+    if (building) {
+      lines.push('  UI preparation overlapped that sample. Repeating after it finishes.');
+      await lab.until(() => !treesUnfinished(), 600, 'UI preparation never finished');
+      await lab.step(32);
+      await measure('still after preparation', 4, false);
+      await wheel('wheel after preparation');
+    }
     // Allow an occasional real layout change during the run. A global pass
     // every turn visited the stash 20 times, with over 27k visits of each kind.
-    if (!canary && (visits.stash >= cycles || visits.release > 14000 || visits.refresh > 15000)) {
+    if (!canary && (visits.release > 14000 || visits.refresh > 15000)) {
       problems.push(`${name} wheel repeatedly traversed unaffected panels`);
     }
     await measure('settling', 8, false);
     const blank = textsUnpainted();
     if (blank.length) problems.push(`${name} left visible text unpainted: ${blank.slice(0, 3).join(', ')}`);
-    lines.push(`${name} moved in ${moved} of ${cycles * 2} requested directions, ${room.toFixed(1)} px travel`);
-    if (canary ? moved !== 0 : moved !== cycles * 2) problems.push(`${name}: unexpected wheel travel (${moved})`);
   } finally {
     stop();
   }

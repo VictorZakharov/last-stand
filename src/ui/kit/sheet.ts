@@ -508,6 +508,7 @@ export class SheetTree implements Forwarded {
       this.wake(this.root);
       this.dirty = true;
     }
+    this.panel.buildingUnseen(this.unfinished && !!this.preparation && classes.contains('hidden'));
     const sent = takeUnlaid() || kitSent() !== before;
     if (sent) this.dirty = true;
     if (this.unfinished) UNFINISHED.add(this);
