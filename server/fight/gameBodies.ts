@@ -1,8 +1,5 @@
 // `measure.ts` run while building or testing, on the native fight's modules or with the Patch build's own passes.
 import { deflateRawSync } from 'node:zlib';
-import { RolldownMagicString } from 'rolldown';
-import { parseSync, Visitor } from 'rolldown/utils';
-import type { CompiledPose } from '../../src/entities/models/pose/script.ts';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { runnerImport, type Plugin } from 'vite';
@@ -28,23 +25,13 @@ async function stumpSizes() {
 }
 
 /** What is measured of the game's models as the server is built, as the build's constants. */
-export async function measured(withRigs = false): Promise<Record<string, string>> {
+export async function measured(): Promise<Record<string, string>> {
   const [bodies, stumps] = await Promise.all([gameBodies(), stumpSizes()]);
-  return { ...bodyTables(bodies, withRigs), __STUMP_SIZES__: JSON.stringify(stumps) };
+  return { ...bodyTables(bodies), __STUMP_SIZES__: JSON.stringify(stumps) };
 }
 
-export function bodyTables(bodies: typeof import('./measure.ts'), withRigs: boolean): Record<string, string> {
-  const poses: Record<string, CompiledPose> = {};
-  const rigs: Record<string, import('./measure.ts').Skeleton> = {};
-  const reaches = bodies.reaches(poses, withRigs ? rigs : undefined);
-  const data = JSON.stringify({ actions: bodies.poseActionNames(), poses }, (_, value) =>
-    value instanceof Float64Array ? Array.from(value) : Object.is(value, -0) ? '-0' : value);
-  const packed = deflateRawSync(data, { level: 9 }).toString('base64');
-  const define: Record<string, string> = {
-    __REACHES__: JSON.stringify(reaches), __ROOM_POSES__: JSON.stringify(packed),
-  };
-  if (withRigs) define.__ROOM_RIGS__ = JSON.stringify(rigs);
-  return define;
+export function bodyTables(bodies: typeof import('./measure.ts')): Record<string, string> {
+  return { __REACHES__: JSON.stringify(bodies.reaches()) };
 }
 
 export async function gameBodies(plugins: Plugin[] = [], define: Record<string, string> = {}) {
@@ -66,11 +53,8 @@ export function simulation(): Plugin {
     enforce: 'pre',
     apply: 'build',
     load(id) {
-      if (id.endsWith('/src/entities/models/pose/script.ts')) {
-        return `export { compilePose } from ${JSON.stringify(resolve(import.meta.dirname, 'prepared.ts'))};`;
-      }
       if (!id.endsWith('/src/engine/pkg/bulwark.js')) return;
-      // Both server targets run the same flow and pose code. Keep the module in
+      // Both server targets use the same navigation code. Keep the module in
       // the room script so a fight never needs network or filesystem access.
       const binding = readFileSync(id, 'utf8').split('// Generated simulation bindings.')[1];
       const binary = /^const binary = '([A-Za-z0-9+/=]+)';\nconst bytes = [^\n]+;/m.exec(binding);
@@ -79,22 +63,15 @@ export function simulation(): Plugin {
       return `import { inflateSync } from 'fflate/browser';\n` + binding.replace(binary[0],
         `const bytes = inflateSync(Uint8Array.from(atob('${data}'), c => c.charCodeAt(0)));`);
     },
-    transform(code, id) {
-      if (!id.includes('/src/entities/models/') || !code.includes('foePose(')) return;
-      // Each body's pose is already compiled and indexed by its model id.
-      const edited = new RolldownMagicString(code);
-      new Visitor({
-        CallExpression(node) {
-          if (node.callee.type !== 'Identifier') return;
-          if (node.callee.name === 'foePose' || node.callee.name === 'compilePose') {
-            const text = node.arguments[0];
-            edited.overwrite(text.start, text.end, "''");
-          } else if (node.callee.name === 'treantPose') edited.overwrite(node.start, node.end, "''");
-        },
-      }).visit(parseSync(id, code).program);
-      const map = this.environment.config.build.sourcemap
-        ? edited.generateMap({ source: id, hires: 'boundary', includeContent: true }).toString() : null;
-      return { code: edited.toString(), map };
+    generateBundle(_, bundle) {
+      for (const chunk of Object.values(bundle)) {
+        if (chunk.type !== 'chunk') continue;
+        for (const [path, info] of Object.entries(chunk.modules)) {
+          if (info.renderedLength && /\/src\/entities\/models\/pose\/(run|script)\.ts$/.test(path)) {
+            this.error('Enemy pose code reached the server: ' + path);
+          }
+        }
+      }
     },
   };
 }

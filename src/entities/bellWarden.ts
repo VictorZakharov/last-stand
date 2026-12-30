@@ -161,9 +161,9 @@ const _ghost = new Vec3(), _held = new Vec3();
  * partner's copy isn't shown carried (its game's reports place it on the ground).
  */
 function haunt(e: Enemy, dt: number): void {
-  const ghosts = e.model.root.userData.ghosts as GhostsSeen | undefined;
-  if (!ghosts) return;
-  const rest = rests.get(e) ?? Array.from({ length: ghosts.most }, () => 0);
+  const ghosts = import.meta.env?.FIGHT_SERVER ? undefined : e.model.root.userData.ghosts as GhostsSeen | undefined;
+  if (!import.meta.env?.FIGHT_SERVER && !ghosts) return;
+  const rest = rests.get(e) ?? Array.from({ length: ghosts?.most ?? 1 }, () => 0);
   rests.set(e, rest);
   for (let i = 0; i < rest.length; i++) rest[i] = Math.max(0, rest[i] - dt);
   // (a bell cleared away without dying, a run left, lets go of the hero it carried)
@@ -182,20 +182,25 @@ const dives = new WeakMap<Enemy, Dive>();
  * shrieking for `warn` s, following him, then swoops at where he stands; if he's still within `catch` m of that spot as
  * it comes down, it seizes him.
  */
-function dive(e: Enemy, ghosts: GhostsSeen, rest: number[], dt: number): void {
+function dive(e: Enemy, ghosts: GhostsSeen | undefined, rest: number[], dt: number): void {
   const g = B.dive;
   const free = (p: Player): boolean => !carried(p) && p.active && !p.seized && !p.stunned && G.time >= graceOf(p)
     && (!e.training || trainingFoesLive());
   let d = dives.get(e);
   if (!d) {
-    if (rest[0] > 0 || !ghosts.freeAt(0, _ghost)) return;
+    if (rest[0] > 0) return;
+    if (import.meta.env?.FIGHT_SERVER) {
+      // The ghost is unavailable from the start of the rush through the toll's recovery.
+      const a = e.action;
+      if (a?.name === 'toll' && a.t > a.dur * (telegraphShare(e, 'toll') ?? 0.5) * 0.35) return;
+    } else if (!ghosts?.freeAt(0, _ghost)) return;
     let near = g.near + e.radius, target: Player | null = null;
     for (const p of heroesJudgedHere()) {
       const off = Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z);
       if (off <= near && free(p)) { near = off; target = p; }
     }
     if (!target) return;
-    d = { p: target, ghost: 0, t: 0, from: _ghost.clone(), spot: null };
+    d = { p: target, ghost: 0, t: 0, from: import.meta.env?.FIGHT_SERVER ? e.pos.clone() : _ghost.clone(), spot: null };
     dives.set(e, d);
     bellSounds.shriek();
   }
@@ -204,17 +209,17 @@ function dive(e: Enemy, ghosts: GhostsSeen, rest: number[], dt: number): void {
   // (a hero gone, down or seized by another meanwhile: the ghost breaks off)
   if (!free(p)) { endDive(e, d, ghosts, rest); return; }
   if (d.t < g.warn) {
+    if (!ghosts) return;
     // (up over him from where it was, following him, its shriek the warning)
     const k = d.t / g.warn, ease = k * k * (3 - 2 * k);
     _held.set(p.pos.x, p.obj.position.y + g.over, p.pos.z);
-    ghosts.hold(d.ghost, _held.lerpVectors(d.from, _held, ease));
+    ghosts?.hold(d.ghost, _held.lerpVectors(d.from, _held, ease));
     return;
   }
   // (then down at where he stood as it turned to swoop)
   d.spot ??= new Vec3(p.pos.x, p.obj.position.y, p.pos.z);
   const k = Math.min(1, (d.t - g.warn) / g.swoop);
-  _held.set(d.spot.x, d.spot.y + g.over + (g.low - g.over) * k * k, d.spot.z);
-  ghosts.hold(d.ghost, _held);
+  ghosts?.hold(d.ghost, _held.set(d.spot.x, d.spot.y + g.over + (g.low - g.over) * k * k, d.spot.z));
   if (k < 1) return;
   const caught = !p.dash && !p.airborne && Math.hypot(p.pos.x - d.spot.x, p.pos.z - d.spot.z) <= g.catch;
   endDive(e, d, ghosts, rest);
@@ -225,8 +230,8 @@ function dive(e: Enemy, ghosts: GhostsSeen, rest: number[], dt: number): void {
 }
 
 /** A ghost's dive over: let go, and resting. */
-function endDive(e: Enemy, d: Dive, ghosts: GhostsSeen, rest: number[]): void {
-  ghosts.hold(d.ghost, null);
+function endDive(e: Enemy, d: Dive, ghosts: GhostsSeen | undefined, rest: number[]): void {
+  ghosts?.hold(d.ghost, null);
   dives.delete(e);
   rest[d.ghost] = B.dive.every;
 }
@@ -244,7 +249,7 @@ function dropSpot(e: Enemy, at: Vec3, radius: number): Vec3 {
 }
 
 /** A seized hero carried on by `dt`: up and out under his ghost, then let fall, hurt as he lands. */
-function carry(s: Seized, ghosts: GhostsSeen, dt: number): void {
+function carry(s: Seized, ghosts: GhostsSeen | undefined, dt: number): void {
   const p = s.p, g = B.carry;
   s.t += dt;
   if (!p.active) { letGoOf(s.foe); return; }
@@ -254,10 +259,10 @@ function carry(s: Seized, ghosts: GhostsSeen, dt: number): void {
   if (s.t < g.carry) {
     p.lift = g.rise * Math.sin(k * Math.PI / 2);
     // (the ghost over him, holding him by the shoulders)
-    ghosts.hold(s.ghost, _held.set(p.pos.x, p.obj.position.y + p.lift + 1.75, p.pos.z));
+    ghosts?.hold(s.ghost, _held.set(p.pos.x, p.obj.position.y + p.lift + 1.75, p.pos.z));
     return;
   }
-  ghosts.hold(s.ghost, null);
+  ghosts?.hold(s.ghost, null);
   const f = Math.min(1, (s.t - g.carry) / g.fall);
   p.lift = g.rise * (1 - f * f);
   if (f < 1) return;

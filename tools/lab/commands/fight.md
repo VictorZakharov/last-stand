@@ -31,16 +31,12 @@ its kills, and each boss that came, fallen or standing; a room fails if it clear
 with no one striking: it must clear none. From wave 4, 90 s: both rooms reached wave 7, 3 waves cleared, the Elder
 Thornheart came and fell; a step 0.13 ms at its median (the boss's first, its model built, 170 to 200 ms).
 
-After its rooms a run follows each boss's body (each joint's own place, turn and size below its root, `bodyAt` in
-`node/fightRoom.worker.mjs`, since the root moves and faces every frame even when posing in turns; never a joint's
-matrix, which is composed only as something reads the joint in the world: read so, the Elder Thornheart and the
-Rootmother came out posed in 0 steps, a fault of the check's alone)
-and fails a boss posed in fewer than 95% of the steps it lived (`POSED_SHARE`), as a host poses a boss in view every
-frame; its canary is room 1 again posing its foes in turns, as Very low does (`poseInTurns`), and must fall short, yet be seen
-moving in a quarter of its steps (`TURNS_SHARE`): one that reads no motion at all reads nothing. Forest, 60 s: the Elder Thornheart (wave 5) posed in 268
-of 269 steps, in turns 142; the Rootmother (wave 10) in 77 of 78, in turns 47.
-From wave 15, 90 s: the Stag of Ash posed in 185 of 186 steps (in turns, 105 of 176), the Ossuary Twins in 87 of 88
-and 167 of 168 (52 of 88, 127 of 168). Every run fights room 1's twin too, from its seed, and fails if its print (each
+The worker requests a pose from every boss when it arrives. It must receive the fight server's
+animation error. Any other error fails the command too. Ordinary combat never calls this method.
+The build measures attack points from the real models, including the Stag's antler sweep and the
+Twins' throws. Use wave 15 in both arenas to exercise those bosses.
+
+Every run fights room 1's twin too, from its seed, and fails if its print (each
 foe's kind, life and place to the millimetre, the clock, the kills: `printOf`) differs from room 1's, or if rooms 1
 and 2, seeded apart, came to the same (the print's canary). Every run fights room 1's whole twin too, from its seed
 with nothing cut, and fails if its print differs: what a cut takes was never read. It runs a build of its own
@@ -69,7 +65,7 @@ couple of MB from run to run, as the builders' compiled code ages out in some ru
 their sum. Each part is read collected twice, 50 ms apart (`kept` in `node/fightRoom.worker.mjs`): V8 frees a
 buffer's store off the thread after the collection that let it go, and read at once the crypt's build was charged 15
 MB of buffers where a heap snapshot holds 4.8, the fight after it -7. A foe kind's first foes make what the kind
-shares (its geometry), each foe after it some 50 KB of its own now, its joints most of it (27 groups a Thornling, its
+shares (its geometry), each foe after it then some 50 KB of its own, its joints most of it (27 groups a Thornling, its
 rigid parts taken off: `src/headless/cuts.ts`). It was 64 MB of the process a room before the server's build was
 minified with three bundled into it (the code's buffers 13.5 MB, three's builds' source loaded whole), its maps made
 blank, its stumps and geometry kept as their places, its kits' materials one, and no foe's hull parts made ahead; 43

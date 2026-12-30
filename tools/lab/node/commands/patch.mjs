@@ -34,6 +34,7 @@ function report(name, result) {
     `  Kept every second: ${saved} bytes at most, ${write.toFixed(1)} ms to write. ${whole(sends.second)} sends a second, `
       + `the largest ${sends.largest} bytes, ${whole(sends.bytes / 1000 / result.seconds)} KB a second. Heap ${whole(heap / 1e6)} MB.`,
   ];
+  if (result.poses) lines.push('  Foes at checkpoints (pose scripts / bodies): ' + result.poses);
   if (recovery) {
     lines.push(cost('Recovery', recovery));
     const delays = recovery.back.map((n) => (n / 30).toFixed(1) + ' s').join(' and ');
@@ -56,12 +57,13 @@ export default {
     groups: { kind: 'number', usage: '1|2', default: 1, help: '2: one room with a group in each arena at once, 32 players each' },
     player: { kind: 'switch', help: 'after build and build:patch, play a private room in two browser pages and compare the web build' },
     part: { kind: 'choice', choices: ['bank', 'party', 'room', 'versus'], usage: 'bank|party|room|versus', help: 'with --player, only this part of it' },
+    poses: { kind: 'switch', help: 'count enemy pose scripts and bodies in the checkpoints, by kind' },
     profile: { kind: 'switch', help: 'keep function names and save a Node CPU profile per room under out/profile' },
     recover: { kind: 'switch', help: 'then restart in a fresh process and compare the next second' },
     seconds: { kind: 'number', usage: 'n', default: 10, help: 'how long it is fought' },
     wave: { kind: 'number', usage: 'n', default: 1, help: 'the wave fought (39: a crowd of some 45 in 20 s)' },
   },
-  async run({ biome, groups, ai, profile, recover, player, part, wave, seconds, active, built, unseen }) {
+  async run({ biome, groups, ai, profile, recover, player, part, wave, seconds, active, built, unseen, poses }) {
     if (player) return (await import('../patchPlayer.mjs')).checkPlayer(part);
     const { execFile } = await import('node:child_process');
     const { join, resolve } = await import('node:path');
@@ -83,7 +85,7 @@ export default {
       const flags = profile
         ? ['--cpu-prof', '--cpu-prof-dir=' + join(OUT, 'profile'), `--cpu-prof-name=patch-${room.name.replace(' ', '-')}.cpuprofile`]
         : [];
-      const plan = JSON.stringify({ groups: room.groups, seconds, active, recover, unseen, entry });
+      const plan = JSON.stringify({ groups: room.groups, seconds, active, recover, unseen, entry, poses });
       const { stdout } = await run(process.execPath, [...flags, 'tools/lab/node/patchRoom.mjs', plan], {
         cwd: REPO, timeout: 60000 + seconds * 2000,
       });

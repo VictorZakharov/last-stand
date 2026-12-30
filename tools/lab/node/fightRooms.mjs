@@ -48,11 +48,6 @@ export const limitsFor = (rooms) => ({
 });
 /** the share of a room's foes alive that must have come to its hero (one may be caught behind a prop, as in play) */
 export const CAME_SHARE = 0.9;
-/** the share of a boss's steps alive its body must have been posed in (a host poses a boss in view every frame) */
-export const POSED_SHARE = 0.95;
-/** the least share of its steps the canary's boss, posed in turns, must read as posed in (it is in about half): read as
- *  posed in none, its body wasn't read at all, and the canary was counted as caught over it */
-export const TURNS_SHARE = 0.25;
 
 /** The fight built for Node (`vite build` with each of the server's configs), its seconds; `readable`,
  *  unminified (its names kept, for `--weigh`). */
@@ -93,8 +88,7 @@ function openWorker(rooms, weigh) {
 
 /** The rooms asked for, each the same battleground and fight, and those run after them: the canary (a crowd's with
  *  no hero, a run's with no one striking), the first room's twin (its seed: it must come to the same), its whole twin
- *  (its seed, nothing it builds cut: it must come to the same too) and, for a run, the first room posing its foes in
- *  turns (`poseInTurns`: its boss's body must stand still in some steps). */
+ *  (its seed, nothing it builds cut: it must come to the same too). */
 export function roomsOf({ biome, foe, count, wave, rooms, seconds }) {
   const steps = Math.round(seconds / TICK);
   const room = (index, heroes, mode) => ({ biome, seed: 1000 + index, heroes, mode, steps, dt: TICK });
@@ -103,8 +97,7 @@ export function roomsOf({ biome, foe, count, wave, rooms, seconds }) {
   const canary = wave ? room(rooms, [HERO_AT], mode(false)) : room(rooms, [], mode(true));
   const twin = room(0, [HERO_AT], mode(true));
   const whole = { ...room(0, [HERO_AT], mode(true)), whole: true };
-  const inTurns = wave ? { ...room(0, [HERO_AT], mode(true)), poseInTurns: true } : null;
-  return { fought, canary, twin, whole, inTurns };
+  return { fought, canary, twin, whole };
 }
 
 /** The first room against its twin, fought from its seed: they must come to the same. A second room, fought from
@@ -122,21 +115,10 @@ export const judgeWhole = (first, whole) => (whole.print === first.print ? []
   : ["room 1's whole twin, nothing cut, came to another fight: a cut changed it (src/headless/cuts.ts, "
     + 'server/fight/bodies.ts)']);
 
-/** The bosses a run followed that weren't posed in nearly every step they lived (`POSED_SHARE`), as problems. */
-export function judgePosed(report) {
-  const unposed = report.bosses.filter((boss) => boss.lived > 0 && boss.moved < boss.lived * POSED_SHARE);
-  return unposed.map((boss) => `${boss.name} posed in ${boss.moved} of the ${boss.lived} steps it lived`);
+/** Every boss must reject the worker's deliberate request for a pose. */
+export function judgeAnimation(report) {
+  return report.bosses.filter(boss => !boss.rejected).map(boss => boss.name + ' allowed enemy animation');
 }
-
-/** Whether the canary posing in turns was caught: a boss of its short of `POSED_SHARE`, and read as moving at all. */
-export function turnsCaught(report) {
-  const read = report.bosses.filter((boss) => boss.lived > 0 && boss.moved >= boss.lived * TURNS_SHARE);
-  return judgePosed({ bosses: read }).length > 0;
-}
-
-/** The bosses' steps posed, in words. */
-const posedLine = (bosses) => bosses.map((boss) => `${boss.name} posed in ${boss.moved} of ${boss.lived} steps`)
-  .join(', ');
 
 /** A spread of step times as a line: the median, the 90th percentile and the most (ms). */
 export function stepLine(stepMs) {
@@ -244,7 +226,7 @@ export async function measureFight(options) {
   const code = codeOf(FIGHT_DIST);
   lines.push(...codeLines(code));
   problems.push(...judgeCode(code));
-  const { fought, canary, twin, whole, inTurns } = roomsOf(options);
+  const { fought, canary, twin, whole } = roomsOf(options);
   const before = process.memoryUsage().rss;
   const workers = await Promise.all(workersOf(fought, options.perWorker).map((rooms) => openWorker(rooms)));
   const rss = process.memoryUsage().rss;
@@ -267,9 +249,9 @@ export async function measureFight(options) {
   lines.push(`a worker's tick, its rooms stepped in turn: ${stepLine(allTicks)}`);
   lines.push(`with every room up, each collected: the process ${((rss - before) / MB / options.rooms).toFixed(0)} `
     + `MB more a room (${(rss / MB).toFixed(0)} MB in all)`);
-  const after = await Promise.all([canary, twin, whole, inTurns].filter(Boolean).map((room) => openWorker([room])));
+  const after = await Promise.all([canary, twin, whole].filter(Boolean).map((room) => openWorker([room])));
   for (const { worker } of after) await worker.terminate();
-  const [canaryReport, twinReport, wholeReport, inTurnsReport] = after.map(({ report }) => report.reports[0]);
+  const [canaryReport, twinReport, wholeReport] = after.map(({ report }) => report.reports[0]);
   const canaryProblems = judgeRoom(canaryReport, true);
   const canaryOf = options.wave ? 'no one striking' : 'no hero';
   lines.push(`canary (${canaryOf}): ${outcomeOf(canaryReport)}, ${canaryProblems.length ? 'MISSED' : 'caught'}`);
@@ -280,17 +262,12 @@ export async function measureFight(options) {
   problems.push(...twinProblems);
   lines.push(`room 1's whole twin (its seed, nothing cut): print ${wholeReport.print}`);
   problems.push(...judgeWhole(reports[0], wholeReport));
-  if (inTurnsReport) {
+  if (options.wave) {
     for (const [index, report] of reports.entries()) {
-      for (const problem of judgePosed(report)) problems.push(`room ${index + 1}: ${problem}`);
+      for (const problem of judgeAnimation(report)) problems.push(`room ${index + 1}: ${problem}`);
     }
-    lines.push(`bosses posed (room 1): ${posedLine(reports[0].bosses) || 'none came'}`);
-    const caught = turnsCaught(inTurnsReport);
-    lines.push(`canary (posed in turns): ${posedLine(inTurnsReport.bosses) || 'no boss came'}, `
-      + `${caught ? 'caught' : 'MISSED'}`);
-    if (!caught) {
-      problems.push("the canary's boss, posed in turns, read as posed in every step or in none, or none came");
-    }
+    const bosses = reports.flatMap(report => report.bosses);
+    lines.push(`bosses refusing animation: ${bosses.filter(boss => boss.rejected).length} of ${bosses.length}`);
   }
   return { lines, problems };
 }

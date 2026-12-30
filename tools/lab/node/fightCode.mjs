@@ -2,7 +2,7 @@
 // module it was built from, read off the build's source maps. A room holds its code's source on its heap (V8 keeps a
 // script's text for its lazy compiles), so a module the fight never runs still costs every room its bytes: this says
 // what's in the build and fails on any part of Three.js, including its core.
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { REPO } from './paths.mjs';
 
@@ -61,6 +61,10 @@ export function bytesBySource(code, map) {
   return bytes;
 }
 
+/** Rolldown emits no source map for an empty entry forwarding to the shared
+ *  combat body chunk. Only permit relative imports and an empty export. */
+export const forwardingOnly = code => /^(?:\s*import\s*["']\.\/[\w.-]+\.js["'];)*\s*export\s*\{\s*\};?\s*$/.test(code);
+
 /** Every built file of the fight's build in `dir` (its chunks too, not the builds beside it) weighed by source, each
  *  source named from the repo's root: `{ total, bytes }`. */
 export function codeOf(dir) {
@@ -70,8 +74,12 @@ export function codeOf(dir) {
     if (!/\.(m?js|cjs)$/.test(name) || /^(contexts|whole)\b/.test(name)) continue;
     const file = join(dir, name);
     const code = readFileSync(file, 'utf8');
-    const map = JSON.parse(readFileSync(`${file}.map`, 'utf8'));
     total += code.length;
+    if (!existsSync(`${file}.map`) && forwardingOnly(code)) {
+      bytes.set(UNMAPPED, (bytes.get(UNMAPPED) ?? 0) + code.length);
+      continue;
+    }
+    const map = JSON.parse(readFileSync(`${file}.map`, 'utf8'));
     for (const [source, count] of bytesBySource(code, map)) {
       const named = source === UNMAPPED ? source : relative(REPO, resolve(dirname(file), source)).replaceAll('\\', '/');
       bytes.set(named, (bytes.get(named) ?? 0) + count);

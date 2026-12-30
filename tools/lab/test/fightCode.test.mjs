@@ -2,10 +2,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  bytesBySource, CODE_BUDGET_MB, decodeSegment, groupOf, judgeCode, UNMAPPED,
+  bytesBySource, CODE_BUDGET_MB, decodeSegment, forwardingOnly, groupOf, judgeCode, UNMAPPED,
 } from '../node/fightCode.mjs';
 
 const MB = 1e6;
+
+test('only an empty entry forwarding local chunks can lack a source map', () => {
+  assert.equal(forwardingOnly('import"./prepared-BhgXE7Ev.js";export{};'), true);
+  assert.equal(forwardingOnly('import"three";export{};'), false);
+  assert.equal(forwardingOnly('import"./prepared.js";run();export{};'), false);
+});
 
 test("a mapping's segment decodes to its numbers, each relative to the one before", () => {
   assert.deepEqual(decodeSegment('AAAA'), [0, 0, 0, 0]);

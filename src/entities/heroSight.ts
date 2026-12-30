@@ -27,8 +27,11 @@ export function areaWorth(at: Spot, radius: number): number {
 
 /** The foes an area of `radius` put down at `at` takes. */
 export function foesRound(at: Spot, radius: number): number {
-  const within = (e: Enemy): boolean => Math.hypot(e.pos.x - at.x, e.pos.z - at.z) <= radius + e.radius;
-  return G.enemies.filter((e) => fightable(e) && within(e)).length;
+  let count = 0;
+  for (const e of G.enemies) {
+    if (fightable(e) && Math.hypot(e.pos.x - at.x, e.pos.z - at.z) <= radius + e.radius) count++;
+  }
+  return count;
 }
 
 /** How far off a foe shoots a hero (m; 0: it doesn't). A boss of a blow's reach may loose volleys past it. */
@@ -66,7 +69,8 @@ export class HeroSight {
     let least = Infinity;
     for (const e of G.enemies) {
       if (!fightable(e)) continue;
-      least = Math.min(least, Math.hypot(e.pos.x - x, e.pos.z - z));
+      const dx = e.pos.x - x, dz = e.pos.z - z;
+      if (Math.abs(dx) < least && Math.abs(dz) < least) least = Math.min(least, Math.hypot(dx, dz));
     }
     return least;
   }

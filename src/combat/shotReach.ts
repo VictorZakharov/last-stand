@@ -23,29 +23,29 @@ export interface Shot {
 /** an arrow is counted on a body only this near its middle (a share of its radius): one off its edge may miss */
 const WELL_ON = 0.8;
 
-/** The bodies an arrow at `heading` meets within `range`, the nearest first. */
-function alongIt(heading: number, range: number, bodies: readonly Body[]): Body[] {
-  const wayX = Math.sin(heading);
-  const wayZ = Math.cos(heading);
-  const along = (body: Body): number => body.dx * wayX + body.dz * wayZ;
-  return bodies
-    .filter((body) => along(body) > 0 && along(body) <= range
-      && Math.abs(body.dx * wayZ - body.dz * wayX) < body.radius * WELL_ON)
-    .sort((a, b) => along(a) - along(b));
+/** Only the number struck affects the total. The first N shares are the same in any body order. */
+function arrowShares(heading: number, range: number, bodies: readonly Body[], falloff?: readonly number[]): number {
+  const wayX = Math.sin(heading), wayZ = Math.cos(heading);
+  let hits = 0, sum = 0;
+  for (const { dx, dz, radius } of bodies) {
+    const along = dx * wayX + dz * wayZ;
+    if (along > 0 && along <= range && Math.abs(dx * wayZ - dz * wayX) < radius * WELL_ON) {
+      if (!falloff) return 1;
+      sum += falloff[Math.min(hits++, falloff.length - 1)];
+    }
+  }
+  return sum;
 }
 
 /** How many times its damage a shot at `heading` deals among `bodies`: a share for each foe it goes through, or one
  *  for each of its arrows that meets anyone. */
 export function sharesStruck(shot: Shot, heading: number, bodies: readonly Body[]): number {
   const { falloff, missiles = 1, spread = 0, range } = shot;
-  if (falloff) {
-    const shareOf = (_: Body, place: number): number => falloff[Math.min(place, falloff.length - 1)];
-    return alongIt(heading, range, bodies).map(shareOf).reduce((sum, share) => sum + share, 0);
-  }
+  if (falloff) return arrowShares(heading, range, bodies, falloff);
   let struck = 0;
   for (let arrow = 0; arrow < missiles; arrow++) {
     const turn = (arrow - (missiles - 1) / 2) * spread;
-    if (alongIt(heading + turn, range, bodies).length) struck++;
+    struck += arrowShares(heading + turn, range, bodies);
   }
   return struck;
 }

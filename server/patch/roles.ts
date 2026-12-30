@@ -1,4 +1,4 @@
-// The room has just one driver for Player (aiParty) and one for Enemy (script).
+// The room has just one driver for Player (aiParty) and one for Enemy (combat body).
 // Resolve those choices before tree shaking. Keep the actual class, constructors,
 // skill implementations, RNG calls and the public fields used by saves and peers.
 import { RolldownMagicString } from 'rolldown';

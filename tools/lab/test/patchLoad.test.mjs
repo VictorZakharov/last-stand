@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PatchLoad, TICK_RATE } from '../node/patchLoad.mjs';
+import { PatchLoad, poseCounts, TICK_RATE } from '../node/patchLoad.mjs';
 
 function room(t) {
   const date = Date.now, now = performance.now;
@@ -55,4 +55,14 @@ test('a 63-player address list falls back without taking the controls off the st
   assert.equal(fast.filter(p => p.ch === 'pl').length, 64);
   assert.equal(fast.filter(p => p.data.t === 'vsc').length, 1);
   assert.equal(slow.filter(p => p.to.length === 63).length, 64);
+});
+
+test('checkpoint pose counts catch an old script snapshot and ignore hero bodies', () => {
+  const shapes = [[0, 'type', 'ownModel']];
+  const rows = [
+    [0, 'husk', [2]], [0, 'husk', [3]], ['b', 'husk', 0, [], [], [0]], ['b', 'husk', 0, [], []],
+    ['b', 'mage', 0, [], []],
+  ];
+  assert.equal(poseCounts([[shapes, rows]]), 'husk 1/2');
+  assert.equal(poseCounts([]), 'no foes');
 });

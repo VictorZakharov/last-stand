@@ -1382,7 +1382,7 @@ const skill: InstantSkill = {
           swordRecovery.set(player, G.time + 0.3);
           action.cleave.response = swing.response = {};
           action.cleave.stroke = swing.stroke?.at(c.t - run, false, chainLink(c.motion));
-          if (swing.stroke && !chains(player, c.motion) && swing.foe?.alive && swing.foe.hasRig) action.cleave.partner = swing.foe.model.joints;
+          if (COMBAT_VIEW && swing.stroke && !chains(player, c.motion) && swing.foe?.alive && swing.foe.hasRig) action.cleave.partner = swing.foe.model.joints;
           // (the chain's arm drives on through: giving at the first graze, it threw the overhead's blade back up as it fell)
           if (swing.stroke && swing.pass?.pressure && !chains(player, c.motion)) {
             const load = Math.min(1, swing.pass.pressure / 0.055);
@@ -1392,18 +1392,21 @@ const skill: InstantSkill = {
         } else if (swing && player.gear.weapon === 'Sword' && player.gear.offWeapon === 'Sword') {
           action.cleave.response = swing.response ??= {};
         }
-        nearby.length = 0;
-        queryFoeRadius(player.pos.x, player.pos.z, 3.1, nearby);
-        // (one flying is off the blade already: his arm was fitted round it as it rose, and the tip flicked up 20 cm for a frame)
-        const witnesses = nearby.filter(e => e.alive && !e.spawning && !e.buried && !e.ally && !e.tossed && !e.carried);
-        // (the chain cuts through the foe it's aimed at: held out of its body, the arm lifted the overhead's blade off the
-        // Brute's shoulder as it fell, and the blow landed with the point 50 degrees above where it was swung)
-        action.cleave.neighbours = witnesses.filter(e => !chains(player, c.motion) || e !== swing?.foe).flatMap(e => e.hasRig && e.model.joints ? [e.model.joints] : []);
-        // During the close opener resolve against the posed rig. The
-        // navigation capsule extends well past the lower chest.
-        action.cleave.bodies = witnesses.filter(e => !(action.cleave?.stroke || pairCuts(player, e, c.motion) || chains(player, c.motion)) || e !== swing?.foe)
-          .map(e => ({ ...surface(e), height: (e.duckedTop ?? e.worldY + e.height) - e.worldY }));
-        nearby.length = 0;
+        // Only the drawn arm fits around its neighbours. The room's hero has a tip and a palm.
+        if (COMBAT_VIEW) {
+          nearby.length = 0;
+          queryFoeRadius(player.pos.x, player.pos.z, 3.1, nearby);
+          // (one flying is off the blade already: his arm was fitted round it as it rose, and the tip flicked up 20 cm for a frame)
+          const witnesses = nearby.filter(e => e.alive && !e.spawning && !e.buried && !e.ally && !e.tossed && !e.carried);
+          // (the chain cuts through the foe it's aimed at: held out of its body, the arm lifted the overhead's blade off the
+          // Brute's shoulder as it fell, and the blow landed with the point 50 degrees above where it was swung)
+          action.cleave.neighbours = witnesses.filter(e => !chains(player, c.motion) || e !== swing?.foe).flatMap(e => e.hasRig && e.model.joints ? [e.model.joints] : []);
+          // During the close opener resolve against the posed rig. The
+          // navigation capsule extends well past the lower chest.
+          action.cleave.bodies = witnesses.filter(e => !(action.cleave?.stroke || pairCuts(player, e, c.motion) || chains(player, c.motion)) || e !== swing?.foe)
+            .map(e => ({ ...surface(e), height: (e.duckedTop ?? e.worldY + e.height) - e.worldY }));
+          nearby.length = 0;
+        }
         const turn = turns.get(player);
         const step = turn?.at === G.time && !(chained && c.motion.style === 'dual') ? turn.step : undefined;
         if (step) action.cleave.pivot = step;

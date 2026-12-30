@@ -3,9 +3,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { PatchLoad, TICK_RATE } from './patchLoad.mjs';
+import { unpack } from '../../../server/patch/pack.ts';
+import { PatchLoad, TICK_RATE, poseCounts } from './patchLoad.mjs';
 
-const { groups, seconds, active, recover, unseen, entry } = JSON.parse(process.argv[2]);
+const { groups, seconds, active, recover, unseen, entry, poses } = JSON.parse(process.argv[2]);
 const { default: server } = await import(entry);
 /** the last seconds, over which a tick that writes the fight down is held to those that only step it */
 const STEADY = 5;
@@ -20,10 +21,17 @@ const loading = load.ticks.length;
 
 const wrote = [], stepped = [];
 let saved = 0;
+const checkpoints = new Set();
 const points = () => load.groups.map((group) => load.save(group)?.point?.tick).join();
 for (let i = 0, before; i < seconds * TICK_RATE; i++) {
   const ms = await load.tick();
   if (i > (seconds - STEADY) * TICK_RATE) (points() === before ? stepped : wrote).push(ms);
+  if (poses && points() !== before) {
+    for (const group of load.groups) {
+      const point = load.save(group)?.point;
+      if (point) checkpoints.add(point.fight);
+    }
+  }
   before = points();
   if (i % 10 === 9) saved = Math.max(saved, Buffer.byteLength(JSON.stringify(load.room.memory)));
 }
@@ -36,6 +44,8 @@ const result = {
   groups: load.groups.map(({ biome, most, worlds, held, aiWords }) => (
     { biome, most, worlds: worlds.length, held: held.size, ai: aiWords.length })),
 };
+// Decode after clocking the room. The referee never runs these diagnostics.
+if (poses) result.poses = poseCounts([...checkpoints].map(unpack));
 if (recover) {
   load.active = false;
   // (the worst a restart finds: a second's steps to take again since the last checkpoint)

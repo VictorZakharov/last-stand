@@ -23,6 +23,13 @@ function swapOf(file: string): string | null {
 /** Every import of a swapped module resolved to its swap. */
 const headlessSwaps = (): Plugin => ({
   name: 'headless-swaps',
+  async config(config, env) {
+    // The whole reference worker has the same attack points, but keeps the real models.
+    // runnerImport measures those models in serve mode and must never enter this hook.
+    if (env.command !== 'build' || config.define?.__REACHES__) return;
+    const { measured } = await import('./gameBodies.ts');
+    return { define: await measured() };
+  },
   enforce: 'pre',
   async resolveId(source, importer, options) {
     if (!importer || source.startsWith('\0')) return null;

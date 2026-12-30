@@ -255,3 +255,21 @@ class LoadGroup {
 }
 
 const round = (value) => Math.round(value * 100) / 100;
+
+/** A body counted once per checkpoint. Row six in older saves held the pose interpreter's state. */
+export function poseCounts(points) {
+  const counts = new Map();
+  for (const [shapes, rows] of points) {
+    for (const row of rows) {
+      const shape = shapes[row[0]];
+      if (!shape?.includes('ownModel')) continue;
+      const kind = row[shape.indexOf('type')], [id] = row[shape.indexOf('ownModel')];
+      if (rows[id][0] !== 'b') throw Error('Missing body of ' + kind);
+      if (!counts.has(kind)) counts.set(kind, [0, 0]);
+      const count = counts.get(kind);
+      if (rows[id].length > 5) count[0]++;
+      count[1]++;
+    }
+  }
+  return [...counts].map(([kind, ns]) => kind + ' ' + ns.join('/')).join(', ') || 'no foes';
+}

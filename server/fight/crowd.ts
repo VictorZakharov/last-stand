@@ -1,5 +1,4 @@
-// Fight workers have the simulation Wasm, without the renderer's crowd memory. Keep script poses,
-// enemy updates, separation and rigPool's first model build (including its seeded draws).
+// Fight workers use CPU movement and separation. They have no crowd rigs or palette memory.
 import type * as Bank from '../../src/entities/models/swarmBank';
 import type * as Core from '../../src/entities/swarmCoreBridge';
 import type * as Crowd from '../../src/engine/crowd';
@@ -13,7 +12,7 @@ export const joinCrowd: typeof Pose.joinCrowd = () => null;
 export const syncCrowdFor: typeof Crowd.syncCrowdFor = skip;
 export const syncCrowdUnder: typeof Crowd.syncCrowdUnder = skip;
 
-// The worker's bodyAsOne returns no swarm data. A foe always owns its rig.
+// The worker's bodyAsOne returns no swarm data. Each foe owns its gameplay contacts.
 export const ensureSwarmKind: typeof Bank.ensureSwarmKind = off;
 export const canSwarmKind: typeof Bank.canSwarmKind = off;
 export const isFeaturedLive: typeof Bank.isFeaturedLive = off;
