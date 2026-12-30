@@ -33,14 +33,14 @@ const WAVE = 15;
 const LIFE = 0.6;
 
 /** The floor under `at`, `up` m over it. */
-const over = (at: Vec3, up: number): Vec3 => new Vec3(at.x, groundHeight(at.x, at.z) + up, at.z);
+export const over = (at: Vec3, up: number): Vec3 => new Vec3(at.x, groundHeight(at.x, at.z) + up, at.z);
 
 /** the page's class photo mode hides every panel by (ui/styles/_photo.scss) */
 const NO_PANELS = 'photo';
 
 /** `label` pictured by the free camera at `eye` looking at `look`, no panel over it, after `frames` more of the fight,
  *  `held` run on each. */
-async function filmed(
+export async function filmed(
   lab: Lab, label: string, note: string, eye: Vec3, look: Vec3, frames: number, held: () => Frame,
 ): Promise<Pictured> {
   setFreeCam(true);

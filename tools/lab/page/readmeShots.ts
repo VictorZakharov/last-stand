@@ -1,11 +1,11 @@
 // tools/lab readme: the README's pictures and the home page's (docs/screenshots), each a moment of the game posed.
 // Here: the shots with the page's UI up (the village by its fountain, the hall of heroes, a fight in the Thornwood, a
 // party of four in the Crypt), and the order all are taken in; the places are readmePhotos.ts's, Bertram and the chess
-// readmeTables.ts's, the three bosses readmeFights.ts's, Versus readmeVersus.ts's. The lobby's shots come first, on
-// the page as it booted; a fight's sets its run up itself. The partners of a party are heroes built as a room builds
-// them (net/session.ts `makePlayer`) and stood where the shot wants them: one page, no room, so nothing here says
-// anything of the link. A picture is for showing, not a measure: each shot says what it posed, and throws where its
-// moment never came.
+// readmeTables.ts's, the three bosses readmeFights.ts's, the crossbow readmeCrossbow.ts's, Versus readmeVersus.ts's.
+// The lobby's shots come first, on the page as it booted; a fight's sets its run up itself. The partners of a party are
+// heroes built as a room builds them (net/session.ts `makePlayer`) and stood where the shot wants them: one page, no
+// room, so nothing here says anything of the link. A picture is for showing, not a measure: each shot says what it
+// posed, and throws where its moment never came.
 import { Vec3 } from './sceneApi.ts';
 import { G } from '../../../src/state';
 import * as renderer from '../../../src/core/renderer';
@@ -24,6 +24,7 @@ import { groundHeight } from '../../../src/world/arena';
 import { foesAhead, pressing, skillNamed } from './cast';
 import type { Lab, Pictured, Report } from './lab';
 import { lookAlong, standIn } from './light';
+import { crossbow } from './readmeCrossbow';
 import * as fights from './readmeFights';
 import { armoury, castle, dusk, gallery, home, keep, kitchen } from './readmePhotos';
 import * as tables from './readmeTables';
@@ -34,13 +35,13 @@ import { closeHeroes, openHeroes } from './uiHeroes';
  *  left). */
 export const SHOTS = [
   'village', 'hall', 'dusk', 'castle', 'keep', 'kitchen', 'armoury', 'gallery', 'home', 'bertram',
-  'forest', 'party', 'stag', 'twins', 'versus', 'deep', 'chess',
+  'forest', 'party', 'stag', 'twins', 'crossbow', 'versus', 'deep', 'chess',
 ] as const;
 export type ShotName = (typeof SHOTS)[number];
 
 /** `lab readme`'s options. */
 export interface ReadmeOptions {
-  /** the shots taken (all by default) */
+  /** the shots taken (all by default, the crossbow's only as the Ranger) */
   shots?: ShotName[];
   /** frames from a fight's skill let go to its picture, in place of the shot's own (to choose a moment) */
   after?: number;
@@ -280,12 +281,14 @@ async function party(lab: Lab): Promise<Pictured> {
 const places = { dusk, castle, keep, kitchen, armoury, gallery, home };
 
 const TAKE: Record<ShotName, (lab: Lab) => Promise<Pictured>> = {
-  village, hall, ...places, ...tables, forest, party, versus, ...fights,
+  village, hall, ...places, ...tables, forest, party, crossbow, versus, ...fights,
 };
 
 /** `lab readme`: each shot asked for, pictured in turn. */
 export async function readme(lab: Lab, options: ReadmeOptions): Promise<Report> {
-  const asked = SHOTS.filter((shot) => (options.shots ?? SHOTS).includes(shot));
+  // (all of them: the crossbow's with the Ranger alone, whose it is)
+  const all = SHOTS.filter((shot) => shot !== 'crossbow' || G.player.cls.id === 'ranger');
+  const asked = SHOTS.filter((shot) => (options.shots ?? all).includes(shot));
   afterAsked = options.after;
   hideWhatPlayersDontSee();
   const moments: Pictured[] = [];
