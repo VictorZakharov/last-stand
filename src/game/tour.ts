@@ -679,12 +679,13 @@ function placeCamera(): void {
 }
 
 // Only one pool of light at a time. Keep the house sign and the dummies readable
-// at night, and let the candle beside the chest reach its lock under the loft.
+// at night. In the Homestead fill from above the stairs so the table, chest
+// and loft share the light instead of leaving the whole upper floor black.
 const shotLights = {
   porch: { color: 0xffdfbd, intensity: 52, distance: 13,
     pos: { x: COTTAGES[0].x + 1.6, y: 4.4, z: COTTAGES[0].z + 5.8 } },
-  chest: { color: 0xffdaaf, intensity: 7, distance: 4,
-    pos: { x: HOME_CHEST.x + 0.62, y: 1.53, z: HOME_CHEST.z + 1.32 } },
+  chest: { color: 0xffe3c5, intensity: 78, distance: 10,
+    pos: { x: HOME_CHEST.x + 0.15, y: 2.85, z: HOME_CHEST.z + 3.45 } },
   yard: { color: 0xffdbab, intensity: 128, distance: 16,
     pos: { x: YARD_DUMMIES[1][0] - 1.2, y: 4.8, z: YARD_DUMMIES[1][1] - 3 } },
 };
