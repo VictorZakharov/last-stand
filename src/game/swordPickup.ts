@@ -7,9 +7,8 @@
 // hero does to it, whoever's he is, befalls it on every game at the same step (`rules`, `hears`).
 import { LitMaterial, type Node, Vec3 } from '../engine/api/index.ts';
 import { BUSY_LINES, errand, overhears } from '../audio/odo';
-import { forgeDialogue } from '../audio/forgeDialogue';
+import { forgeDialogue } from '../audio/forgeRecordings';
 import { speaking, speaksFrom, speechPose } from '../audio/speech';
-import { volumeSettings } from '../core/audio';
 import { offDuty, setErrand } from '../chess/villagers';
 import { cartSounds } from '../core/sounds/cart';
 import { readyFace } from '../core/textures';
@@ -146,15 +145,15 @@ function run({ donkey, cart, pile, crates, lowest, odo: figure }: Crew, at: Forg
   const near = (p: { x: number; z: number }): number => (forgeRound.unseen || !G.player || (G.arena.room && !pickup.stage.room) || !pickup.stage.sees(p.x, p.z) ? 0
     : clamp((HEARD.none - Math.hypot(hero.x - p.x, hero.z - p.z)) / (HEARD.none - HEARD.all), 0, 1) ** 2);
   let talking: 'odo' | 'smith' | undefined;
+  let warmed = false;
   const heard = (who: 'odo' | 'smith') => near(who === 'odo' ? odo.at : life.stands);
   const pickup = new SwordPickup(team, rope, crates, scene, {
     say(who, line, secs) {
       if (forgeRound.unseen) return;
       words[who].say(line, secs);
       if (who === 'odo') figure.speak(secs * .8);
-      const { effects, master } = volumeSettings();
       talking = who;
-      forgeDialogue.say(who, line, secs, speaking() ? 0 : heard(who) * (effects * master) ** 2);
+      void forgeDialogue.say(who, line, secs, speaking() ? 0 : heard(who));
     },
     knock: (p, hard) => cartSounds.knock(near(p), hard),
     clink: (p) => cartSounds.clink(near(p)),
@@ -314,8 +313,13 @@ function run({ donkey, cart, pile, crates, lowest, odo: figure }: Crew, at: Forg
       if (stage.room) swingRoomDoor(stage.room, pickup.door);
       stands();
       for (const w of Object.values(words)) if (unseen) w.hush(); else w.step(dt);
+      if (!odo.out) warmed = false;
+      else if (!warmed && !unseen && (heard('odo') || heard('smith'))) {
+        warmed = true;
+        void forgeDialogue.warm();
+      }
       if (talking) {
-        forgeDialogue.step(dt, !unseen && G.mode === 'menu' && !speaking() && heard(talking) > 0);
+        forgeDialogue.step(!unseen && G.mode === 'menu' && !speaking() ? heard(talking) : 0);
         if (!forgeDialogue.active) talking = undefined;
       }
     },

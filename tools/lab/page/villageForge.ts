@@ -1,5 +1,5 @@
 // Follow one order from the last sword at the forge through the shop door and back to the yard.
-import { forgeDialogue } from '../../../src/audio/forgeDialogue';
+import { forgeDialogue } from '../../../src/audio/forgeRecordings';
 import { setVolumes, volumeSettings } from '../../../src/core/audio';
 import { stageCamera } from '../../../src/core/renderer';
 import { forgeToWorld, GRINDSTONE, SWORD_RACK } from '../../../src/data/forge';
@@ -61,7 +61,7 @@ export async function forgeDelivery(lab: Lab, canary: boolean) {
 
 /** Watch one order in the real forge. Seek between stations with the round's own tick; film at normal speed. */
 export async function watchForge(
-  lab: Lab, options: { film: boolean; canary: boolean; packing: boolean },
+  lab: Lab, options: { film: boolean; canary: boolean; packing: boolean; dialogue: boolean },
 ): Promise<Report> {
   const send = (window as Window & {
     __forgeFrame?: (name: string, index: number, jpeg: string) => Promise<void>;
@@ -74,11 +74,15 @@ export async function watchForge(
   if (!smith || !shop || !order || !smithNow.afresh) throw new Error('Missing forge crew');
   smithNow.afresh(SWORD_RACK.slots - 1);
   const seek = (doing: string): void => {
-    for (let i = 0; i < 2400 && smith.doing !== doing; i++) stepForge(0.05);
+    for (let i = 0; i < 6000 && smith.doing !== doing; i++) stepForge(0.05);
     if (smith.doing !== doing) throw new Error('Smith stopped at ' + smith.doing + ' before ' + doing);
   };
   const at = (x: number, y: number, z: number): Vec3 => shop.root.localToWorld(new Vec3(x, y, z));
   const area = { left: 0, top: 0, width: innerWidth, height: innerHeight };
+  if (options.dialogue) {
+    const { forgeVoices } = await import('./forgeVoices');
+    return forgeVoices(lab, smith, seek, options.canary, send);
+  }
   const counts: Record<string, number> = {};
   async function frame(name: string): Promise<void> {
     if (!send) {
@@ -139,12 +143,12 @@ export async function watchForge(
     if (send) stageCamera(null, true);
   }
   // A nearby listener should receive exactly the six lines of the handshake, in order.
-  // Observe the voice requests before the device decides whether it has a local voice.
+  // The dialogue check separately measures every recording in the game mix.
   const say = forgeDialogue.say, volumes = volumeSettings();
   const spoken: Parameters<typeof say>[] = [];
   try {
     setVolumes({ master: 1, effects: 1 });
-    forgeDialogue.say = (...args) => { spoken.push(args); };
+    forgeDialogue.say = async (...args) => { spoken.push(args); };
     seek('talk');
     if (send) {
       const meet = new Vec3(14.48, 1.1, -16.72);

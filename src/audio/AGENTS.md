@@ -1,6 +1,6 @@
 # `src/audio`
 
-The recorded audio here covers music and Hollis’s medallion performance (`music/`), Trials travel sounds, Hollis’s scene and Hollow Star (`sounds/`), Highwarden’s conversations (`castle/`), Bertram’s, Hollis’s and Odo’s lines, Bertram’s welcome, the Dove pavilion and Moonleap, a ranger skill since retired (`sfx/`). Keep other effects synthesized with WebAudio (`core/audio.ts`).
+The recorded audio here covers music and Hollis’s medallion performance (`music/`), Trials travel sounds, Hollis’s scene and Hollow Star (`sounds/`), Highwarden’s conversations (`castle/`), the smith’s and Odo’s sword delivery (`forge/`), Bertram’s, Hollis’s and Odo’s lines, Bertram’s welcome, the Dove pavilion and Moonleap, a ranger skill since retired (`sfx/`). Keep other effects synthesized with WebAudio (`core/audio.ts`).
 
 ## Notes by module
 
@@ -14,6 +14,7 @@ The recorded audio here covers music and Hollis’s medallion performance (`musi
 - `bertram.ts` rotates the [tavern lines](bertram/AGENTS.md) per topic in the save's optional `talk.keeper.next`. Keep the next question with the preceding take in `data/talk.ts`. The accepted order speaks after the card closes, and leaving the tavern cancels it. Check the four visits, voice, beard and portrait in `lab talk` and the seated voice in `lab ui --states chessBertramBoard`.
 - `castle.ts` selects one of Highwarden’s [recordings](castle/AGENTS.md) by speaker and displayed text. Keep both formats out of the install download. Only the URL strings are eager. The ward is open to the sky, so skip the room reflections there.
 - `farewell.ts` cues one goodbye per approach to the inside door, within 0.95 m or as the exit hold starts. Each villager rotates three walk-up lines separately from two short hold lines. Warm the pair on entry and check their decoded length against the remaining hold before starting. A slow fetch used to lose the last word on exit. Check all three doors with `lab talk` and record them with `lab talk --doors`.
+- `forgeDialogue.ts` plays the sword delivery through Effects and Master. `forgeRecordings.ts` maps `forge/odo1.mp3` to `odo5.mp3` and `smith1.mp3` to `smith5.mp3` in each speaker’s order in `world/swordTalk.ts`. Keep each clip within its caption. The first three per speaker belong at the forge and the last two in the shop. Verify all ten in `lab forge --dialogue`.
 - `hollis.ts` selects the [library replies](hollis/AGENTS.md). Its takes are in `hollis/poses.ts`.
 - `hollisSpeech.ts` is his face as he hands over the medallion, apart from the lines and times it follows
   (`core/hollisVoice.ts`): the library's builder reads those in a worker, and `lips.ts` with them brought the

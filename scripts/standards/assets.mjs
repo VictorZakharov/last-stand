@@ -11,6 +11,7 @@ export const ALLOWED = [
     why: 'the chair field\'s chair and its 17 levels, fetched with ?go=chairs alone (PR 1537)', most: 6144 * KB },
   { where: /^public\//, why: 'the page\'s own files, served as they are', most: 256 * KB },
   { where: /^src\/audio\/(bertram|hollis|odo)\/[a-zA-Z0-9]+\.mp3$/, why: 'village dialogue', most: 100 * KB },
+  { where: /^src\/audio\/forge\/(odo|smith)[1-5]\.mp3$/, why: 'sword delivery dialogue', most: 100 * KB },
   { where: /^src\/audio\/castle\/[a-zA-Z]+-[a-z0-9]+\.mp3$/, why: 'Highwarden dialogue', most: 100 * KB },
   { where: /^src\/audio\/castle\/[a-zA-Z]+-[a-z0-9]+\.webm$/, why: 'Highwarden dialogue', most: 52 * KB },
   { where: /^src\/audio\/bertram-welcome\.mp3$/, why: 'the requested first greeting (#1462)', most: 180 * KB },
