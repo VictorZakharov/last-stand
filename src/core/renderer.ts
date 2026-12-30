@@ -1594,9 +1594,9 @@ export function updateCamera(dt: number, focus: Vec3, height: number, floor = 0)
   const head = focus === G.player?.pos ? G.player.model.joints?.head : null;
   if (!head) leaveFace(true);
   else if (rig.view !== 'first') {
-    // (a fight keeps the camera behind him: come round to his front, he'd fight what he can't see)
-    if (rig.view === 'third' && G.enemies.length) leaveFace();
-    const closer = towardsFace(cam, dt, _look.set(focus.x, floor, focus.z), head, rig.view === 'third' ? rig.look : null, fov, near);
+    // (a fight keeps the view its own: come round to his front, he'd fight what he can't see. The village's dummies are no fight)
+    if (G.enemies.some((foe) => foe.alive && !foe.def.dummy)) leaveFace();
+    const closer = towardsFace(cam, dt, _look.set(focus.x, floor, focus.z), head, G.player!.facing, rig.view === 'third' ? rig.look : null, fov, near);
     if (closer) {
       ({ fov, near } = closer);
       cameraClear(cam.position, focus.x, floor + height * 0.9, focus.z);

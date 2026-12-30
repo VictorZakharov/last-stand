@@ -612,7 +612,7 @@ export function updateInputRay(): void {
   if (input.touchMode) return;
   if (input.centerAim) { aimAtCenter(); return; }
   ndc.set((input.mouse.x / window.innerWidth) * 2 - 1, -(input.mouse.y / window.innerHeight) * 2 + 1);
-  ray.setFromCamera(ndc, G.camera);
+  ray.setFromCamera(ndc, aimedFrom(G.camera as PerspectiveCamera));
   aimAlong(Infinity);
 }
 
