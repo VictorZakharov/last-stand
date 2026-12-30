@@ -11,7 +11,7 @@ import { liftClosures } from './closures.ts';
 import { simulation } from '../fight/gameBodies.ts';
 import { shareKeys } from './keys.ts';
 import { packTables } from './packTables.ts';
-import { courtShapes, omitPresentation } from './presentation.ts';
+import { omitPresentation } from './presentation.ts';
 import { quietEffects } from './quiet.ts';
 import { roomRoles } from './roles.ts';
 import { dropUnnamed } from './unnamed.ts';
@@ -30,10 +30,6 @@ function roomModule(): Plugin {
   return {
     name: 'patch-room-factory',
     enforce: 'post',
-    async config() {
-      const shapes = await courtShapes();
-      return { define: { __COURT__: JSON.stringify(shapes()) } };
-    },
     async generateBundle(_, bundle) {
       const chunk = bundle['fight.js'];
       if (chunk?.type !== 'chunk' || chunk.imports.length || chunk.dynamicImports.some(id => id !== chunk.fileName)

@@ -119,6 +119,13 @@ export function omitPresentation(combat = true): Plugin {
   return {
     name: 'patch-presentation',
     enforce: 'pre',
+    async config(config, env) {
+      // Every build that imports court.ts needs its triangles, including lab aifights.
+      // The measuring runner is a serve-mode import and gets its own reference data.
+      if (env.command !== 'build' || config.define?.__COURT__) return;
+      const shapes = await courtShapes();
+      return { define: { __COURT__: JSON.stringify(shapes()) } };
+    },
     transform(code, id) {
       const source = id.replaceAll('\\', '/');
       const swap = swaps.get(source);
