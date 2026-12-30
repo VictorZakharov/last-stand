@@ -6,6 +6,7 @@ import { floats, Geometry, type Material, Mesh, Node, Vec3 } from '../engine/api
 import * as shapes from '../engine/api/shapes/index.ts';
 import { ANVIL, BELLOWS, BENCH, COAL, FRAME, GRINDSTONE, QUENCH, STOCK, SWORD_RACK } from '../data/forge';
 import { clamp, mulberry } from '../util';
+import { onTheMove } from './behindWalls';
 import { Batch, drawn, type ForgeMats } from './forgeKit';
 import { hiltOf } from './hilts';
 
@@ -558,6 +559,8 @@ function buildBellows(root: Node, M: ForgeMats, t: Trays): { breathe(open: numbe
   chain.rod([0, 0, 0], [0, 1, 0], 0.006, BLACK);
   link.add(chain.mesh(M.metal, 'bellows chain', false));
   root.add(link);
+  // Each stroke moves these parts beyond their resting bounds. The lower leaf stays fixed.
+  for (const part of [top, skin, lever, rope, link]) onTheMove(part);
   const breathe = (open: number): void => {
     const tilt = 0.05 + open * 0.3;
     top.rotation.z = tilt;

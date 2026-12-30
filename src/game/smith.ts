@@ -15,6 +15,7 @@ import { STEP } from '../net/sharedRound';
 import { G } from '../state';
 import type { Model, Obstacle } from '../types';
 import { clamp, rand } from '../util';
+import { onTheMove } from '../world/behindWalls';
 import { type Forge, forge } from '../world/places/forge';
 import { MARKS, type SmithEvents, SmithLife } from '../world/smithLife';
 import { buildBlade, buildHammer, buildHilt, buildShovel, heatColour } from '../world/smithTools';
@@ -106,7 +107,11 @@ export const smithNow: { life: SmithLife | null; /** his round begun again with 
 function employ(at: Forge, smith: Smith): void {
   const { root, mats, parts, obstacles } = at;
   const things = { hammer: buildHammer(mats), blade: buildBlade(mats), hilt: buildHilt(mats), shovel: buildShovel(mats), parts };
-  for (const tool of [things.hammer, things.blade, things.hilt, things.shovel]) root.add(tool.node);
+  for (const tool of [things.hammer, things.blade, things.hilt, things.shovel]) {
+    root.add(tool.node);
+    // His hands carry each tool away from the spot where the village first saw it.
+    onTheMove(tool.node);
+  }
   smith.root.name = 'smith';
   smith.root.traverse((part) => { part.userData.noMerge = true; });
   // (his own ground, lying where the forge does: moved with him into Odo's shop as he carries the swords in there)

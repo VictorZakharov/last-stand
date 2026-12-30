@@ -68,6 +68,9 @@ given whole. The rules across the game are the [root AGENTS.md](../../AGENTS.md)
 - **What moves says so** (`onTheMove` as it sets off, never left out till `standsElsewhere`): each part's box is read
   once and kept, and judged by it after. The smith's donkey, cart, lead and the group carrying the swords register
   once on assembly, so their first positions by the forge never hide them on the road or at Odo's.
+  Register the smith's hand tools after building their parts too (`employ` in `game/smith.ts`). His blade and
+  tang travelled up to 1.51 m beyond their first boxes as he worked between the fire and the anvil. The bellows
+  also move while the smith pumps them. Their lid and pull reached 15 cm past their boxes in `cullBoxesHold`.
   As the ruins wake, the stair's rubble lifts off and the gate's fifteen lost
   stones fly into its arch: with the rubble alone said, 19 parts stood up to 9.4 m out of their boxes. The hall's chest
   says so as its lid opens and once it's shut. Only what's told is read again (`whenMoved`): a box asks for every corner
