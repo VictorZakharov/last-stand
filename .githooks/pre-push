@@ -1,0 +1,3 @@
+#!/bin/sh
+# Check the actual outgoing refs, including commits superseded by later fixes.
+exec node scripts/engine-source.mjs --pre-push

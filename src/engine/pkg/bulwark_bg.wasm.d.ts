@@ -249,6 +249,7 @@ export const engine_ui_split: (a: number, b: number, c: number, d: number, e: nu
 export const engine_ui_split_by: (a: number, b: number, c: number) => void;
 export const engine_ui_split_share: (a: number, b: number) => number;
 export const engine_ui_take_changed: (a: number) => number;
+export const engine_ui_take_layout: (a: number, b: number) => void;
 export const engine_ui_take_scroll: (a: number, b: number) => void;
 export const engine_ui_turn_picture: (a: number, b: number, c: number) => void;
 export const engine_ui_unsplit: (a: number, b: number) => void;
@@ -338,6 +339,7 @@ export const front_ui_split: (a: number, b: number, c: number, d: number, e: num
 export const front_ui_split_by: (a: number, b: number, c: number) => void;
 export const front_ui_split_share: (a: number, b: number) => number;
 export const front_ui_take_changed: (a: number) => number;
+export const front_ui_take_layout: (a: number, b: number) => void;
 export const front_ui_take_scroll: (a: number, b: number) => void;
 export const front_ui_turn_picture: (a: number, b: number, c: number) => void;
 export const front_ui_unsplit: (a: number, b: number) => void;
@@ -487,12 +489,12 @@ export const swarmsimulation_step: (a: number, b: number, c: number, d: number, 
 export const windfield_count: (a: number) => number;
 export const windfield_draw: (a: number, b: number, c: number, d: number) => void;
 export const windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-export const __wasm_bindgen_func_elem_1893: (a: number, b: number, c: number, d: any) => void;
-export const __wasm_bindgen_func_elem_1893_479: (a: number, b: number, c: number, d: any) => void;
-export const __wasm_bindgen_func_elem_1893_480: (a: number, b: number, c: number, d: any) => void;
-export const __wasm_bindgen_func_elem_3401: (a: number, b: number, c: number, d: any) => void;
-export const __wasm_bindgen_func_elem_3426: (a: number, b: number, c: any, d: any) => void;
-export const __wasm_bindgen_func_elem_1890: (a: number, b: number, c: any) => void;
+export const __wasm_bindgen_func_elem_1915: (a: number, b: number, c: number, d: any) => void;
+export const __wasm_bindgen_func_elem_1915_481: (a: number, b: number, c: number, d: any) => void;
+export const __wasm_bindgen_func_elem_1915_482: (a: number, b: number, c: number, d: any) => void;
+export const __wasm_bindgen_func_elem_3424: (a: number, b: number, c: number, d: any) => void;
+export const __wasm_bindgen_func_elem_3449: (a: number, b: number, c: any, d: any) => void;
+export const __wasm_bindgen_func_elem_1912: (a: number, b: number, c: any) => void;
 export const __wbindgen_export: (a: number, b: number) => number;
 export const __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
 export const __wbindgen_export3: (a: number, b: number, c: number) => void;

@@ -9,6 +9,8 @@ changes sent and pictures painted separately from elapsed frame times. `--canary
 and requires no travel. Compare the same class and boot on both builds. If menus are still being built
 (for example with `--cold`), the lab runs an extra still and wheel sample during preparation. Both wheel
 samples check travel and stash visits. The whole-screen visit budget applies to the settled comparison.
+It requires 32 consecutive frames with no unfinished sheet or pause menu refresh. A single completed
+pass can leave another queued when the new rows receive their widths. Failure to settle fails the run.
 
 Use `--webgl2` to check the fallback renderer. This measures an already populated bag.
 For the first I after choosing a different class, run `behind --pick --webgl2`.

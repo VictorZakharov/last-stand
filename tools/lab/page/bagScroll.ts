@@ -85,10 +85,17 @@ async function read(lab: Lab, both: boolean, canary: boolean): Promise<Report> {
     // wheel then too, but compare full-tree counts only after construction.
     await measure('still', 4, false);
     await wheel('wheel');
-    if (building) {
-      lines.push('  UI preparation overlapped that sample. Repeating after it finishes.');
-      await lab.until(() => !treesUnfinished(), 600, 'UI preparation never finished');
-      await lab.step(32);
+    if (building || visits.pause) {
+      // A finished pass can immediately schedule another when the new rows
+      // get their widths. Require the whole quiet interval, including the
+      // hidden pause menu. Keep the first sample and all movement checks.
+      let last = visits.pause, quiet = 0;
+      const waited = await lab.until(() => {
+        quiet = treesUnfinished() || visits.pause !== last ? 0 : quiet + 1;
+        last = visits.pause;
+        return quiet >= 32;
+      }, 600, 'UI preparation never settled for 32 frames');
+      lines.push(`  UI preparation overlapped that sample. Settled after ${waited} frames including 32 quiet.`);
       await measure('still after preparation', 4, false);
       await wheel('wheel after preparation');
     }

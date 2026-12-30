@@ -1,0 +1,1 @@
+Menus and the action bar update more smoothly as things change.

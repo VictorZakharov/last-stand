@@ -59,24 +59,14 @@ function outside(panel: Panel): Set<Panel> {
   return out;
 }
 
-/** A new layout can resize every view. A glide only moves children of the named
- *  scrollers. Compare membership before waking any text or releasing a slot. */
-export function scrolledOut(panels: Set<Panel>, moved?: Float32Array): Set<Panel> | null {
+/** Each changed box can affect its enclosing clips. Only a new screen or
+ *  scale needs all of them. Recombine if a clip went away, even the last one. */
+export function scrolledOut(panels: Set<Panel>, dirty: Set<Panel>, removed: boolean): Set<Panel> | null {
   return holdLayout(() => {
-    let changed = !moved;
-    const dirty = moved ? new Set<Panel>() : panels;
-    if (moved) {
-      for (const panel of panels) {
-        for (let i = 0; i < moved.length; i += 2) {
-          if (panel.id !== moved[i]) continue;
-          // A partially clipped nested scroller can also cross its parent's clip.
-          for (let p: Panel | null = panel; p; p = p.parent) if (panels.has(p)) dirty.add(p);
-        }
-      }
-    }
+    let changed = removed;
     for (const panel of dirty) {
       const next = outside(panel), old = byClip.get(panel);
-      if (moved && old && old.size === next.size && [...next].every(child => old.has(child))) continue;
+      if (old && old.size === next.size && [...next].every(child => old.has(child))) continue;
       byClip.set(panel, next);
       changed = true;
     }
