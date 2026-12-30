@@ -240,3 +240,32 @@ export function firstDifference(was, now) {
   const round = (text) => text.slice(Math.max(0, at - 120), at + 80);
   return `at ${at}\n  was ${round(was)}\n  now ${round(now)}`;
 }
+
+/** A late wave, then one lethal hit per target in one tick. Use the same public damage
+ *  path as the players. No vote or extra attacks while measuring the following second. */
+export async function sweepCrowd(createFight, biome) {
+  const fight = await Fight.open(createFight, { wave: 39, biome });
+  await fight.step(PLAYERS.map(id => ['ctl', { t: 'inrun' }, id]));
+  while ((fight.snapshot?.e.length ?? 0) < 40 && fight.tick < 750) await fight.step([]);
+  // Leave the newest arrivals alone while they are invulnerable.
+  if ((fight.snapshot?.e.length ?? 0) < 40) throw Error('Never reached a crowd in ' + biome);
+  const targets = fight.snapshot.e.slice(0, 24);
+  const blows = targets.map(([id], i) => [i + 1, id, 100000, 1, 0, 6, 0, 0]);
+  // Exclude other processes, and on newer Node also exclude compiler and background threads.
+  const usage = process.threadCpuUsage ?? process.cpuUsage;
+  const start = usage(), times = [];
+  let events;
+  for (let i = 0; i <= 30; i++) {
+    const at = performance.now();
+    const said = await fight.step(i ? [] : [['dmg', blows, 'a']]);
+    times.push(performance.now() - at);
+    if (!i) events = said;
+  }
+  const cpu = usage(start);
+  const deaths = events.map(line => JSON.parse(line)[1]).flatMap(m => m.x ?? []).filter(e => e.k === 'die');
+  if (!deaths.length || !deaths.every(e => e.f?.length)) throw Error('Missing death impulses in ' + biome);
+  const { save, problems } = fight.peer.save();
+  if (problems.length) throw Error(problems.join(', '));
+  return { deaths, tick: fight.tick, save, scope: process.threadCpuUsage ? 'thread' : 'process',
+    cpu: (cpu.user + cpu.system) / 1000, peak: Math.max(...times), hit: times[0] };
+}

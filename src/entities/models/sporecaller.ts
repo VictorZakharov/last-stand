@@ -125,6 +125,6 @@ export function* sporecallerSteps(): ModelSteps {
 
   const named: Record<string, Node> = { ...jointsByName(j), cap: capJ, staff, skirt, podMesh };
   const pose = foePose(sporecallerPose(j), named, legs, ['attack']);
-  const look = glowLook(pose, { pod, spots }, sporesFall);
+  const look = glowLook(pose, { pod, spots }, import.meta.env?.FIGHT_SERVER ? undefined : sporesFall);
   return { root, kit, joints: j, pose, look, animate: animatePose(pose, look), limp, tip, height: 1.9, dispose() { kit.dispose(); } };
 }

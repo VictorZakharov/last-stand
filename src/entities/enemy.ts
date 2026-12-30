@@ -689,7 +689,7 @@ export class Enemy {
       joinCrowd(this);
       readyHulls(model.root);
     }
-    if ((hero || this.boss) && !this.unseen) {
+    if (!import.meta.env?.FIGHT_SERVER && (hero || this.boss) && !this.unseen) {
       const c = this.boss ? def.accent ?? 0x9a40ff : pick(HERO.auraColors);
       // (a guard's ring fainter and tighter: the encounter's boss is its main one)
       // (an encounter's bosses, the warded one and its guards: a soft halo, its peak where the ring's band lies, where
@@ -716,7 +716,7 @@ export class Enemy {
     if (def.dummy) {
       this.meter = new DamageMeter(def.name, () => ({ x: this.pos.x, y: obj.position.y + this.height + 0.3, z: this.pos.z }),
         () => G.mode === 'run' || inVillageYard(G.player.pos.x, G.player.pos.z));
-    } else if (!this.boss || this.guard) this.createBar();
+    } else if (!import.meta.env?.FIGHT_SERVER && (!this.boss || this.guard)) this.createBar();
   }
 
   createBar(): void {
@@ -1232,7 +1232,7 @@ export class Enemy {
       } else {
         this.obj.position.y = riseY;
       }
-      if (G.enemies.length < 150 && Math.random() < 0.6) particles.glow.spawn({
+      if (!import.meta.env?.FIGHT_SERVER && G.enemies.length < 150 && Math.random() < 0.6) particles.glow.spawn({
         x: this.pos.x + rand(-0.6, 0.6), y: 0.1, z: this.pos.z + rand(-0.6, 0.6), vy: rand(1, 3),
         life: 0.6, size: 0.4, sizeEnd: 0.05, color: col(0xb050ff, 2.5), colorEnd: col(0x400080, 0.5),
       });
@@ -1329,6 +1329,12 @@ export class Enemy {
 
   private updateLooks(dt: number, t: number, frozen: boolean): boolean {
     if (this.unseen || this.sight !== undefined) this.updateShotReveal(dt);
+    if (import.meta.env?.FIGHT_SERVER) {
+      // Concealment affects targeting, and a boss may still advance an attack.
+      if (this.unseen) this.applyProjection(dt);
+      if (this.def.bossKit && dt > 0) bossFrame(this, dt);
+      return true;
+    }
     if (this.pooled && !this.rig) {
       // Pure data-only ECS swarm looks: zero kit.u uniform writes, lazy HP bar only when damaged inside 32-bar cap.
       if (this.def.evade) this.fxDissolve = this.goneTo ? 1 : this.forming / BLINK_FORM;
@@ -1642,11 +1648,31 @@ export class Enemy {
     return amount;
   }
 
+  private endLife(): void {
+    this.carried = null;
+    this.tossed = null;
+    this.ownFor = -1;
+    this.cancelAction();
+    for (const fn of this.onDeath.splice(0)) fn();
+
+    removeLabel(this.bar);
+    this.bar = null;
+    this.barComposed = null;
+  }
+
   /** Killed: its body thrown by `fling` (a co-op guest's copy told of a kill elsewhere has none: it drops). */
   die(fling: Fling = flingOf(this, 0, 'physical', this.frozen > 0)): void {
     this.alive = false;
     this.life = 0;
     this.deadT = 0;
+    // The server sends the impulse once. Only the receiving pages own a
+    // falling body. Run the same cancellation and death hooks before the event.
+    if (import.meta.env?.FIGHT_SERVER) {
+      this.endLife();
+      if (!this.swallowed && !this.deathMotion) this.fling = fling;
+      emit('enemyKilled', this);
+      return;
+    }
     if (this.swallowed) { this.dieSwallowed(); return; }
     const curY = this.inSwarm || !this.hasRig ? this.swarmY : this.obj.position.y;
     const seen = inView(this.pos.x, curY + this.height * 0.5, this.pos.z, this.height);
@@ -1678,15 +1704,7 @@ export class Enemy {
         }
       }
     }
-    this.carried = null;
-    this.tossed = null;
-    this.ownFor = -1;
-    this.cancelAction();
-    for (const fn of this.onDeath.splice(0)) fn();
-
-    removeLabel(this.bar);
-    this.bar = null;
-    this.barComposed = null;
+    this.endLife();
     const c = this.auraColor ?? 0x7dffd0;
     const center = new Vec3(this.pos.x, this.height * 0.5, this.pos.z);
     if (this.deathMotion) {
@@ -1741,14 +1759,7 @@ export class Enemy {
       this.rig.obj.updateMatrixWorld(true);
     }
     this.inSwarm = !this.hasRig;
-    this.carried = null;
-    this.tossed = null;
-    this.ownFor = -1;
-    this.cancelAction();
-    for (const fn of this.onDeath.splice(0)) fn();
-    removeLabel(this.bar);
-    this.bar = null;
-    this.barComposed = null;
+    this.endLife();
     this.leavePoseCrowd();
     emit('enemyKilled', this);
   }
@@ -1757,6 +1768,7 @@ export class Enemy {
   updateDeath(dt: number): boolean {
     this.deadT += dt;
     if (this.deathMotion && !this.swallowed) return this.deathMotion(dt, this.deadT);
+    if (import.meta.env?.FIGHT_SERVER) return false;
     if (this.unseen && this.revealProgress < 1) this.applyProjection(dt);
     if (this.swallowed) {
       const shown = swallowStep(this, dt, this.hasRig ? this.obj : null);
@@ -1890,6 +1902,10 @@ export class Enemy {
     this.corpse?.dispose();
     this.meter?.dispose();
     G.scene.remove(this.obj);
+    if (import.meta.env?.FIGHT_SERVER) {
+      this.model.dispose();
+      return;
+    }
     // model geometry is built per enemy; free it (the aura ring is shared)
     // shared geometry (models/shapes.ts Sculpt) belongs to every enemy of the kind
     this.obj.traverse((o) => { const g = (o as Mesh).geometry; if (g && g !== auraGeo && g !== haloGeo && !g.userData.shared) g.dispose(); });
@@ -1945,7 +1961,7 @@ export function updateEnemies(dt: number): void {
         if (res === 'remove') {
           e.removed = true;
           releaseSwarmCoreSlot(e);
-          if (e.pooled) e.dispose();
+          if (import.meta.env?.FIGHT_SERVER || e.pooled) e.dispose();
           else pendingDispose.push(e);
           list[i] = list[list.length - 1];
           list.pop();
@@ -1986,7 +2002,7 @@ export function updateEnemies(dt: number): void {
         if (res === 'remove') {
           e.removed = true;
           releaseSwarmCoreSlot(e);
-          if (e.pooled) e.dispose();
+          if (import.meta.env?.FIGHT_SERVER || e.pooled) e.dispose();
           else pendingDispose.push(e);
           list[i] = list[list.length - 1];
           list.pop();
@@ -2011,7 +2027,7 @@ export function updateEnemies(dt: number): void {
         const ox = e.pos.x, oz = e.pos.z;
         if (!e.update(dt)) {
           e.removed = true;
-          if (e.pooled) e.dispose();
+          if (import.meta.env?.FIGHT_SERVER || e.pooled) e.dispose();
           else pendingDispose.push(e);
           list[i] = list[list.length - 1];
           list.pop();

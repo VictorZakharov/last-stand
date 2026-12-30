@@ -129,6 +129,6 @@ export function* witchSteps(): ModelSteps {
   const named: Record<string, Node> = { ...jointsByName(j), skirt, orb: orbJ, ringA, ringB, orbCore };
   ribbons.forEach((ribbon, i) => { named[`ribbon${i}`] = ribbon; });
   const pose = foePose(witchPose(j, ribbons.length), named, null, ['attack']);
-  const look = glowLook(pose, { orb: orbMat, hem }, wisps);
+  const look = glowLook(pose, { orb: orbMat, hem }, import.meta.env?.FIGHT_SERVER ? undefined : wisps);
   return { root, kit, joints: j, poseParts, pose, look, animate: animatePose(pose, look), tip: orbJ, height: 2.1, dispose() { kit.dispose(); } };
 }

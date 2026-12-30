@@ -217,7 +217,7 @@ export class Projectile {
   readonly color: ColorRepresentation;
   alive = true;
   trailAcc = 0;
-  readonly mesh: Mesh;
+  readonly mesh: Mesh | null;
   readonly light: LightSlot | null;
 
   constructor(o: ProjectileOpts) {
@@ -248,8 +248,13 @@ export class Projectile {
     this.edge = o.edge ?? 28;
     this.by = o.hostile ? undefined : o.by;
     this.judged = o.judged ?? new Set();
-    this.trail = o.trail;
     this.color = o.color ?? 0xffffff;
+    if (import.meta.env?.FIGHT_SERVER) {
+      this.mesh = this.light = null;
+      this.size = 0;
+      return;
+    }
+    this.trail = o.trail;
     if (o.mesh) {
       this.mesh = o.mesh;
       this.mesh.name = 'projectile';
@@ -280,13 +285,15 @@ export class Projectile {
     }
     const px = this.pos.x, py = this.pos.y, pz = this.pos.z;
     this.pos.addScaledVector(this.vel, dt);
-    this.mesh.position.copy(this.pos);
-    // in first person a bolt aimed at the player flies at the lens: it shrinks away over its last metres
-    // (a glowing core sooner, it would fill the view) rather than vanishing at once
-    const d = this.pos.distanceTo(G.camera.position), [d0, d1] = this.ownMesh ? [0.6, 2] : [1.2, 3.5];
-    const k = Math.min(1, Math.max(0, (d - d0) / (d1 - d0)));
-    this.mesh.scale.setScalar(this.size * k * k * (3 - 2 * k));
-    this.mesh.visible = k > 0;
+    if (this.mesh) {
+      this.mesh.position.copy(this.pos);
+      // in first person a bolt aimed at the player flies at the lens: it shrinks away over its last metres
+      // (a glowing core sooner, it would fill the view) rather than vanishing at once
+      const d = this.pos.distanceTo(G.camera.position), [d0, d1] = this.ownMesh ? [0.6, 2] : [1.2, 3.5];
+      const k = Math.min(1, Math.max(0, (d - d0) / (d1 - d0)));
+      this.mesh.scale.setScalar(this.size * k * k * (3 - 2 * k));
+      this.mesh.visible = k > 0;
+    }
     // (the yard's fence holds flights: past it they fade within the fade band and deal nothing out there)
     let yardFaded = false, yardGone = false, yardFade = 1;
     if (!this.hostile && this.by && yardBinds()) {
@@ -296,12 +303,12 @@ export class Projectile {
     }
     if (yardGone) {
       const [cx, cz] = yardClamp(this.pos.x, this.pos.z, 0);
-      this.pos.x = cx; this.pos.z = cz; this.mesh.position.copy(this.pos);
+      this.pos.x = cx; this.pos.z = cz; this.mesh?.position.copy(this.pos);
       return this.expire();
     }
-    if (yardFaded) {
+    if (yardFaded && this.mesh) {
       this.mesh.scale.multiplyScalar(yardFade);
-      this.mesh.visible = yardFade > 0.02 && k > 0;
+      this.mesh.visible = yardFade > 0.02 && this.mesh.visible;
     }
     if (this.by) this.foresee(this.by);
     if (!yardFaded && this.level && !this.hostile && this.strikeFoes(_from.set(px, py, pz))) return false;
@@ -318,7 +325,7 @@ export class Projectile {
       return false;
     }
 
-    if (this.trail) {
+    if (!import.meta.env?.FIGHT_SERVER && this.trail) {
       const tr = this.trail;
       this.trailAcc += dt * (tr.rate ?? 90);
       const c = col(tr.color, tr.intensity ?? 2.5), ce = col(tr.colorEnd ?? tr.color, 0.4);
@@ -552,6 +559,7 @@ export class Projectile {
     // (once: a shot its flight ended may still strike the foe it went through first)
     if (!this.alive) return false;
     this.alive = false;
+    if (!this.mesh) return false;
     if (this.pooledMesh) releaseProjectileMesh(this.mesh);
     else G.scene.remove(this.mesh);
     release(this.light);

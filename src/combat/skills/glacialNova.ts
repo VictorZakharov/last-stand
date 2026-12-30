@@ -34,21 +34,23 @@ const skill: InstantSkill = {
     shockwave(c, { color: ICE, intensity: 2.25, from: 0.5, to: def.radius, life: 0.45 });
     if (NOVA_RINGS.rings > 1) shockwave(c, { color: 0xffffff, intensity: 2, from: 0.3, to: def.radius * 0.7, life: 0.3 });
     // a faint flash of frost: bright over the whole radius, it blooms into a milky dome
-    groundFlash(c, { color: ICE, intensity: 0.65, radius: def.radius, life: 0.3 });
-    // none through the caster (in first person they'd rise through the camera)
-    iceSpikes(c, flakeRadius, flakeSpikes);
-    // rime on the ground, laid on it by the engine (lit as the ground, stopped at a wall's foot, none on a body)
-    frostMark(c, { size: def.radius * 2.1, life: 4 });
-    // above the caster's head: in first person it would sit at the camera and burn what's near white
-    flash({ color: ICE, intensity: 25, distance: 10, life: 0.4, pos: { x: c.x, y: 4, z: c.z } });
-    addShake(0.3);
-    sfx.nova();
-    for (let i = 0; i < 160; i++) {
-      const a = Math.random() * Math.PI * 2, s = rand(4, 16);
-      particles.glow.spawn({
-        x: c.x, y: rand(0.2, 1.4), z: c.z, vx: Math.cos(a) * s, vy: rand(-0.5, 2), vz: Math.sin(a) * s,
-        life: rand(0.4, 0.9), size: rand(0.12, 0.35), sizeEnd: 0.02, color: col(i % 3 ? ICE : 0xffffff, 2.5), colorEnd: col(0x2060ff, 0.4), drag: 3.5,
-      });
+    if (!import.meta.env?.FIGHT_SERVER) {
+      groundFlash(c, { color: ICE, intensity: 0.65, radius: def.radius, life: 0.3 });
+      // none through the caster (in first person they'd rise through the camera)
+      iceSpikes(c, flakeRadius, flakeSpikes);
+      // rime on the ground, laid on it by the engine (lit as the ground, stopped at a wall's foot, none on a body)
+      frostMark(c, { size: def.radius * 2.1, life: 4 });
+      // above the caster's head: in first person it would sit at the camera and burn what's near white
+      flash({ color: ICE, intensity: 25, distance: 10, life: 0.4, pos: { x: c.x, y: 4, z: c.z } });
+      addShake(0.3);
+      sfx.nova();
+      for (let i = 0; i < 160; i++) {
+        const a = Math.random() * Math.PI * 2, s = rand(4, 16);
+        particles.glow.spawn({
+          x: c.x, y: rand(0.2, 1.4), z: c.z, vx: Math.cos(a) * s, vy: rand(-0.5, 2), vz: Math.sin(a) * s,
+          life: rand(0.4, 0.9), size: rand(0.12, 0.35), sizeEnd: 0.02, color: col(i % 3 ? ICE : 0xffffff, 2.5), colorEnd: col(0x2060ff, 0.4), drag: 3.5,
+        });
+      }
     }
     hurtPropsIn(player, c.x, c.z, def.radius, PROP_DAMAGE.burst);
     const foes: Enemy[] = [];

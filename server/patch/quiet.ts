@@ -7,12 +7,12 @@ import { Names, type Node } from './scopes.ts';
 
 const paths: [string, string[]][] = [
   ['core/audio', ['sfx.*']],
-  // Rings, flashes and marks have no rolls or callbacks. Keep lightning, fire lines, cracks,
+  // Rings, flashes and marks have no rolls or callbacks. Keep
   // soundRing (onStep), crystalBurst (onShatter) and everything else that can affect a fight.
   ['fx/effects', ['glowRing', 'groundFlash', 'lavaPool', 'lightPillar', 'shockwave']],
   ['fx/lights', ['flash', 'flashFree', 'release']],
   ['fx/marks', ['frostMark', 'mark', 'scorchMark']],
-  ['fx/particles', ['burst', 'col', 'debris', 'particles.glow.spawn', 'particles.smoke.spawn', 'smokePuff']],
+  ['fx/particles', ['burst', 'col', 'debris', 'smokePuff']],
 ];
 const quiet = new Map(paths.map(([file, calls]) => [resolve(import.meta.dirname, '../../src', file), calls]));
 

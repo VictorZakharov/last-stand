@@ -630,7 +630,7 @@ export function* buildForestSteps(scene: Node): Generator<void, Biome, undefined
   if (!import.meta.env.SSR) updaters.push(contactShadows(scene, obstacles));
 
   yield;
-  if (sky && beams) {
+  if (!import.meta.env.SSR && sky && beams) {
     // --- Ambient: drifting pollen and a light haze ---------------------------------------
     const due = runPhase({ motes: 0 });
     updaters.push((dt, t) => {
@@ -1048,7 +1048,7 @@ function buildGlowcaps(scene: Node, x: number, z: number, rng: () => number, cap
   light.position.set(x, 1.35, z);
   scene.add(light);
   const due = runPhase({ acc: 0 });
-  updaters.push((dt, t) => {
+  if (!import.meta.env.SSR) updaters.push((dt, t) => {
     light.intensity = 14 + Math.sin(t * 1.7 + x) * 1.4;
     due.acc += dt;
     while (due.acc > 0.12) {

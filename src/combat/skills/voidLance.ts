@@ -17,7 +17,7 @@ import { flash, release } from '../../fx/lights';
 import { sfx } from '../../core/audio';
 import { armsScale, seenFromArms, viewMode } from '../../core/renderer';
 import { eyesPortal } from '../../core/eyesEffects';
-import { damp, rand, skipVisualRolls } from '../../util';
+import { damp, rand } from '../../util';
 import { hurtProp, PROP_DAMAGE } from '../../world/destructible';
 import { yardAimBlocked, yardBinds } from '../../game/yardBounds';
 import { yardClearance, YARD, YARD_FADE } from '../../data/village';
@@ -28,7 +28,7 @@ import { addField } from '../../entities/corpse';
 import { GRAVITY, type Field } from '../../entities/ragdoll';
 import { queryFoeRadius, queryFoeRay } from '../../world/foeGrid';
 
-const COMBAT_VIEW = !import.meta.env?.SSR || !import.meta.env.PATCH_ROOM;
+const COMBAT_VIEW = !import.meta.env?.FIGHT_SERVER;
 
 const _lanceFoes: Enemy[] = [];
 
@@ -570,9 +570,6 @@ const skill: ChannelSkill<LanceState> = {
     const from = _from.set(player.pos.x + _dir.x * PORTAL_AHEAD, PORTAL_Y, player.pos.z + _dir.z * PORTAL_AHEAD);
     if (COMBAT_VIEW && st.view) drawPortal(st.view, player, def, dt, st.t, open, st.firing);
     if (!st.firing) {
-      // AI always sees the portal. Five tracing sparks draw six samples
-      // each, then two free sparks also choose an angle.
-      if (!COMBAT_VIEW) skipVisualRolls(open < 0.7 ? 5 * 6 : 2 * 7);
       if (open < 1) return;
       st.firing = true;
     }
@@ -616,7 +613,6 @@ const skill: ChannelSkill<LanceState> = {
     const w = def.width * (0.9 + Math.sin(st.t * 6) * 0.08) * (1 + 0.5 * Math.max(0, 1 - ft / 0.25));
     Object.assign(st.beam, { on: true, x: from.x, y: from.y, z: from.z, dx: _dir.x, dz: _dir.z, len, w });
     if (COMBAT_VIEW && st.view) drawBeam(st.view, player, dt, ft, len, w, yard);
-    else skipVisualRolls(2 * 6); // two sparks along the beam
 
     // damage ticks
     st.tick += dt;

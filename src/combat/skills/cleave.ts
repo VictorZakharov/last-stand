@@ -44,7 +44,7 @@ import { powerSweep, sweepsRound } from '../powerSweep';
 import { CATCHES, CAUGHT, CROWNED, biteOf, bitten, checkedBeat, dragOf, heldFor } from '../bite';
 import { input } from '../../core/input';
 
-const COMBAT_VIEW = !import.meta.env?.SSR || !import.meta.env.PATCH_ROOM;
+const COMBAT_VIEW = !import.meta.env?.FIGHT_SERVER;
 
 type Def = Needs<'damage' | 'range' | 'arc' | 'combo'>;
 const { OPEN, RETURN, DRIVE, WHEEL } = CLEAVE;
@@ -729,6 +729,7 @@ function pivot(p: Player, swing: Swing, dt: number): void {
 
 /** Sparks where the blade bites. */
 export function sparks(x: number, y: number, z: number, color: ColorRepresentation, n = 10): void {
+  if (import.meta.env?.FIGHT_SERVER) return;
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2, s = rand(3, 8);
     particles.glow.spawn({

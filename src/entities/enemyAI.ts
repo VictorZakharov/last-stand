@@ -251,6 +251,7 @@ const CORE_FX = {
       }
       _slamHits.length = 0;
     }
+    if (import.meta.env?.FIGHT_SERVER) return;
     const heavySwarm = !boss && G.enemies.length >= 100;
     if (_swarmSlamFxAt !== G.time) { _swarmSlamFxAt = G.time; _swarmSlamFx = 0; }
     _swarmSlamFx++;
@@ -283,29 +284,29 @@ const CORE_FX = {
     const oy0 = Math.min(2, Math.max(0.7, oy)), pos = new Vec3(ox, oy0, oz);
     // out of the pod, then level: hits and the clear-shot check assume BOLT_Y
     const settle = (p: Projectile): void => { p.pos.y = BOLT_Y + (oy0 - BOLT_Y) * Math.max(0, 1 - Math.hypot(p.pos.x - ox, p.pos.z - oz) / SETTLE); };
-    if (pj.look === 'void' || pj.look === 'magma') {
+    if (!import.meta.env?.FIGHT_SERVER && (pj.look === 'void' || pj.look === 'magma')) {
       const look = pj.look, acc = { t: 0, a: 0 }, smoke = pj.trail ?? 0x100818;
       riftBoltLaunch(look, pos, pj.color, size);
       spawnProjectile({
         pos, dir: _dir, speed: pj.speed, radius: pj.radius, life: 3, hostile: true, shooter: e, color: pj.color, mesh: riftBolt(look, pj.color, size),
-        tick: (p, dt) => { settle(p); riftBoltTick(look, p.mesh, p.pos, p.vel, pj.color, smoke, dt, acc); },
+        tick: (p, dt) => { settle(p); if (p.mesh) riftBoltTick(look, p.mesh, p.pos, p.vel, pj.color, smoke, dt, acc); },
         onHit: (target, proj) => { boltStruck(target, damage, type, proj.pos, by); riftBoltImpact(look, proj.pos, pj.color, smoke, size); },
         onExpire: (proj) => riftBoltFizzle(look, proj.pos, pj.color, smoke, size),
       });
       return;
     }
-    if (pj.look === 'spore') {
+    if (!import.meta.env?.FIGHT_SERVER && pj.look === 'spore') {
       const acc = { t: 0 }, smoke = pj.trail ?? 0x2c4a1c;
       spawnProjectile({
         pos, dir: _dir, speed: pj.speed, radius: pj.radius, life: 3, hostile: true, shooter: e, color: pj.color, mesh: sporeOrb(pj.color, size),
-        tick: (p, dt) => { settle(p); sporeOrbTick(p.mesh, p.pos, pj.color, smoke, dt, acc); }, onHit,
+        tick: (p, dt) => { settle(p); if (p.mesh) sporeOrbTick(p.mesh, p.pos, pj.color, smoke, dt, acc); }, onHit,
       });
       return;
     }
     spawnProjectile({
       pos, dir: _dir, speed: pj.speed, radius: pj.radius, life: 3, hostile: true, shooter: e,
       color: pj.color, size, intensity: 3.5 * glow, glow: 2, tick: settle,
-      trail: { color: pj.color, colorEnd: pj.trail ?? 0x200030, intensity: 1.3 * glow * glow, size: size * 2.3, rate: 60, life: 0.4 },
+      trail: import.meta.env?.FIGHT_SERVER ? undefined : { color: pj.color, colorEnd: pj.trail ?? 0x200030, intensity: 1.3 * glow * glow, size: size * 2.3, rate: 60, life: 0.4 },
       onHit,
     });
   },

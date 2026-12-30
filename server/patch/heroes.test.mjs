@@ -30,8 +30,9 @@ const between = (one, other) => Math.hypot(...one.map((n, axis) => n - other[axi
 
 function apart(real, bare) {
   const off = [];
-  if (between(bare.palm, real.palm) > CLOSE) off.push('the free hand is at ' + show(real.palm));
   for (const [weapon, tips] of Object.entries(real.tips)) {
+    const palm = real.palms[weapon];
+    if (between(bare.palmByWeapon?.[weapon] ?? bare.palm, palm) > CLOSE) off.push(weapon + ': the free hand is at ' + show(palm));
     for (const [action, place] of Object.entries(bare.tips)) {
       const expected = action === 'rest' ? bare.restByWeapon?.[weapon] ?? place : place;
       if (between(expected, tips[action]) > WEAPON) off.push(`${weapon}, ${action}: at ${show(tips[action])}`);
@@ -50,6 +51,11 @@ for (const id of heroes) {
     assert.ok(Math.abs(onServer[id].scale - inGame[id].scale) < 1e-6);
   });
 }
+
+test('the crossbow grip is checked even with other bows in the same run', () => {
+  const bare = { ...onServer.ranger, palmByWeapon: {} };
+  assert.deepEqual(apart(inGame.ranger, bare).map(note => note.split(':')[0]), ['Crossbow']);
+});
 
 test('a staff held elsewhere is caught', () => {
   const { point, ...tips } = onServer.mage.tips;

@@ -151,6 +151,7 @@ function mote(x: number, y: number, z: number, vx: number, vy: number, vz: numbe
 
 /** Coming apart: motes drawn in from all over the body to his middle, and a ring on the floor. */
 function comeApart(at: Vec3, floor: number): void {
+  if (import.meta.env?.FIGHT_SERVER) return;
   for (let i = 0; i < 46; i++) {
     const a = Math.random() * Math.PI * 2, r = rand(0.15, 0.55), y = rand(0.1, 1.85);
     const x = at.x + Math.cos(a) * r, z = at.z + Math.sin(a) * r;
@@ -163,6 +164,7 @@ function comeApart(at: Vec3, floor: number): void {
 /** Crossing, at `p` on the way: a bright head and a trail of motes left behind it, and through the eyes streaks of light
  *  rushing at them. */
 function streak(player: Player, p: Vec3, dir: Vec3): void {
+  if (import.meta.env?.FIGHT_SERVER) return;
   const y = player.obj.position.y + 1.05;
   // (seen from the top-down camera's 30 m and more: a head the size of a fist and a green trail as wide as a body)
   mote(p.x, y, p.z, 0, 0, 0, rand(0.7, 0.9), 0.08, 3);
@@ -185,6 +187,7 @@ function streak(player: Player, p: Vec3, dir: Vec3): void {
 
 /** Put together again: motes gathering in on his body from round it, and a ring spreading out from his feet. */
 function formAgain(at: Vec3, floor: number): void {
+  if (import.meta.env?.FIGHT_SERVER) return;
   for (let i = 0; i < 46; i++) {
     const a = Math.random() * Math.PI * 2, r = rand(0.8, 1.3), y = rand(0.1, 2);
     const x = at.x + Math.cos(a) * r, z = at.z + Math.sin(a) * r, k = rand(0.15, 0.22);

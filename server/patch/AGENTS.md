@@ -13,9 +13,8 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   the last human out, hero or mob, takes them along. They take the slots after the human heroes', possess nothing,
   vote Continue and find no loot. The native server refuses a start with `ai`, and there a player's game plays them.
 - `arenaLooks.ts`, `yard.ts` stand in for what only a page draws or the village has: the painted maps, the fires, the
-  trees' simple shapes, the training yard's fence. **A fire's embers and smoke draw from the fight's own random stream**,
-  so `buildFire` here still takes as many numbers a puff (`EMBER_DRAWS`): one fewer parts every fight from the game's,
-  and `native.test.mjs` fails. Effects that roll from that stream stay. The headless arenas skip the sky, floor art,
+  trees' simple shapes, the training yard's fence. Keep a bonfire's solid logs, skip its smoke, embers and
+  timer in both servers. The headless arenas skip the sky, floor art,
   contact shadows and the forest's ground cover. Keep the two pauses there for the room's setup clock. Saplings
   use separate seeds. Walls and prop surfaces still matter to collision, including the top grids.
 - `banks.ts` keeps a bank the browser refused to store on the player's own Patch saves, one value for all of them,
@@ -42,13 +41,18 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   build, naming the place. A helper only called is left as it is. A named function handed out by its name
   (`return { animate }`) lasts too: left alone, what it held was out of the save's sight, and a Stag taken up again was
   posed from nothing. Any such function in a body is now a `problem` that refuses the save.
-- `combatMeasure.ts` checks effects with and without their views in `roomBuild.test.mjs`. Compare rolls
-  after every step, including the step that ends the effect. Keep `COMBAT_VIEW` local to each source
-  module. An imported flag left both beam builders in the package after closure capture. The test also
-  checks the emitted room for the names of those meshes. A browser built for Patch still draws them.
+- `combatMeasure.ts` checks effects with and without their views in `roomBuild.test.mjs`. Decoration alone must schedule
+  no work and take no rolls on the server. Compare combat callback steps and shatter coordinates from
+  the same seed. Keep `COMBAT_VIEW` local to each source module. An imported flag left both beam
+  builders in the package after closure capture. The Patch player still draws them.
 - `compare.mjs` plays two builds at the same fights, every boss, a crowd and AI parties in both arenas, and fails where
   one says anything the other doesn't: `node server/patch/compare.mjs <other>/fight.js` (under a minute; `--canary`),
   for a change that should alter nothing. For the other side, build an older `server/patch` in a folder beside this one.
+  For a version that changes the random sequence, `--kills` measures the same workload on both builds
+  in alternating order. Wave 39 reaches 40 foes, then 24 die in one tick. Count death impulses, CPU over
+  that tick and the next 30, elapsed hit and peak time, and checkpoint bytes. Node uses thread CPU
+  where available, process CPU otherwise. Spawn ticks can differ. Check native parity and recovery
+  within the new build.
 - `../fight/crowd.ts` keeps CPU enemy movement, separation and scripted poses for both room builds. The headless worker has only the pose and navigation Wasm and its
   bodyAsOne swap returns no swarm data. Keep the first rig build, even for unpooled foes, for its seeded draws.
   `isSwarmCoreFrameActive` stays false here. `chooseCoreFlow` requires Wasm and must never run in a Patch room.
@@ -91,8 +95,9 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   (`userData.mover`).
 - `heroBodies.ts` is an AI hero's body: his place, and where his staff's tip, bow or blade and free hand stand as each
   cast leaves, measured on the game's models with a middling weapon. `heroes.test.mjs` (`heroMeasure.ts`,
-  `pageStandIns.ts`) poses the real models with every weapon he may carry and holds the table to 25 cm (the ranger holds a crossbow higher at rest): the tips move
-  up to that much between weapons. A changed cast pose fails there: read the new places off it.
+  `pageStandIns.ts`) poses the real models with every base from `basesFor` the hero can carry. Hold tips
+  to 25 cm and palms to 8 cm for each weapon. A crossbow changes both at rest. Sampling loot and
+  measuring just the last weapon's palm made that mismatch depend on the order of random drops.
 - `heroLooks.ts`, `heroLoadout.ts`, `skillLooks.ts`, `skills.ts` and `unplayed.ts` are what a hero asks of a page, his
   keys, his skills' looks, the skills he may cast and what only a bare-handed warrior does. They stand in for the
   game's modules in this build alone (`replaceWith` in `presentation.ts`), typed as the real ones, so a new export
@@ -145,7 +150,8 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   choosing presets, include it too. Keep terrain geometry, random draws and CPU pose scripts. The size test counts
   all the emitted JS together against a decimal MB ([server limits](https://docs.patch.gg/llms.txt)).
 - `quiet.ts` marks unused calls to the room's stand-ins and specific visual effects for tree shaking. Check both
-  the arguments and the implementation before adding one. Keep calls that roll, carry gameplay callbacks or
+  the arguments and the implementation before adding one. Guard an entire particle emitter with
+  `!import.meta.env?.FIGHT_SERVER` so even its arguments disappear. Keep calls that roll for gameplay, carry callbacks or
   return a handle the fight reads. `roomBuild.test.mjs` checks the transforms in CI. Compare the final package
   tick by tick with the previous one using `compare.mjs` too.
 - `recovery.js` keeps a fight, wave or duel, by one checkpoint a second (`peer.save()`) and the validated inputs since.
@@ -206,7 +212,8 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   who imports it. **Read it when the server grows:** one import of something drawn brings its whole chain (a chess
   chair's hands were 24 KB of finger bones). The 2026-12-30 build went from 995,115 to 928,577 bytes.
   Baking the rigs and court solids, specializing actors and skills and shortening method receivers
-  took it to 875,853 bytes.
+  took it to 875,853 bytes. Dropping server ragdolls and particle work later cut 850,448 to 813,834 bytes.
+  Correcting the Ranger's crossbow grip brought the package to 813,892 bytes.
 - `vite.config.ts` reuses the worker swaps, inlines the boss chunks and scopes the fight's globals to one
   factory call. Only this build sets `PATCH_ROOM`. Each `Player` stepped here has a brain and uses
   `heroBodies.ts` for cast origins. Guests are `HeroCopy`. Only a receiving page needs an AI hero's playback buffers.

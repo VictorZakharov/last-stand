@@ -2906,7 +2906,7 @@ export class Player {
       this.handLit = lit * hand.intensity * (indoors ? 1.45 : held ? 1.9 : 1);
       this.handLight.intensity = this.handLit * loud;
       const motes = this.cls.aura.motes;
-      if (held && strength > 0 && motes) {
+      if (!import.meta.env?.FIGHT_SERVER && held && strength > 0 && motes) {
         const rng = this.palmRandom;
         this.palmDust += Math.min(dt, 0.1) * (fighting ? 4 : 7) * strength;
         for (; this.palmDust >= 1; this.palmDust--) {
@@ -3148,7 +3148,7 @@ export class Player {
         floatText(this.pos.x, 2.7, this.pos.z, 'Guard broken', 'info', '#ff8a50');
         if (this.local) addShake(0.25);
       } else floatText(this.pos.x, 2.5, this.pos.z, `Block ${Math.round(r.blocked)}`, 'info', '#ffd9a0');
-      for (let i = 0; i < 8; i++) {
+      if (!import.meta.env?.FIGHT_SERVER) for (let i = 0; i < 8; i++) {
         particles.glow.spawn({ x: p.x, y: p.y, z: p.z, vx: rand(-4, 4), vy: rand(0, 4), vz: rand(-4, 4), life: rand(0.2, 0.35), size: rand(0.04, 0.09), sizeEnd: 0,
           color: col(0xffe0a0, 2), colorEnd: col(0xff5010, 0.4), gravity: 12 });
       }
@@ -3212,7 +3212,7 @@ export class Player {
     this.guardUntil = G.time + COOP.reviveGuard;
     this.model.kit.u.uDissolve.value = 0;
     const p = this.pos;
-    for (let i = 0; i < 40; i++) {
+    if (!import.meta.env?.FIGHT_SERVER) for (let i = 0; i < 40; i++) {
       const a = Math.random() * Math.PI * 2, r = rand(0.2, 0.9);
       particles.glow.spawn({
         x: p.x + Math.cos(a) * r, y: rand(0, 0.4), z: p.z + Math.sin(a) * r, vy: rand(2, 4.5),

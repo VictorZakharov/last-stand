@@ -168,21 +168,22 @@ const skill: ChannelSkill<TempestState> = {
     const tip = player.castPoint;
     const blade = Number.isNaN(st.posed) ? 0 : Math.atan2(tip.x - p.x, tip.z - p.z) - st.posed;
     const head = player.facing + st.turn + blade;
-    st.group.rotation.y = head - ARC / 2;
-    st.ring.rotation.y = head - ARC / 2;
-    const k = Math.min(1, st.t / 0.15);
-    light(st, k);
+    if (!import.meta.env?.FIGHT_SERVER) {
+      st.group.rotation.y = head - ARC / 2;
+      st.ring.rotation.y = head - ARC / 2;
+      const k = Math.min(1, st.t / 0.15);
+      light(st, k);
 
-    // the wind it raises, streaming round off the ring's edge
-    st.gust += GUSTS * k * dt;
-    for (; st.gust >= 1; st.gust--) {
-      const r = rim(p.x, p.z, head - rand(0, 1.2), def.radius * rand(0.75, 1.0)), s = rand(5, 8);
-      particles.glow.spawn({
-        x: r.x, y: foot + rand(0.3, 1.3), z: r.z, vx: r.tx * s, vy: rand(0, 0.6), vz: r.tz * s,
-        life: rand(0.18, 0.3), size: rand(0.05, 0.09), sizeEnd: 0, color: col(0xdfe8ff, 0.9), colorEnd: col(0x8090b0, 0.1), drag: 3,
-      });
+      // the wind it raises, streaming round off the ring's edge
+      st.gust += GUSTS * k * dt;
+      for (; st.gust >= 1; st.gust--) {
+        const r = rim(p.x, p.z, head - rand(0, 1.2), def.radius * rand(0.75, 1.0)), s = rand(5, 8);
+        particles.glow.spawn({
+          x: r.x, y: foot + rand(0.3, 1.3), z: r.z, vx: r.tx * s, vy: rand(0, 0.6), vz: r.tz * s,
+          life: rand(0.18, 0.3), size: rand(0.05, 0.09), sizeEnd: 0, color: col(0xdfe8ff, 0.9), colorEnd: col(0x8090b0, 0.1), drag: 3,
+        });
+      }
     }
-
     strikePassed(player, def, st, head, turned);
     st.tick += turned;
     if (st.tick < TICK_TURN) return;
@@ -192,6 +193,7 @@ const skill: ChannelSkill<TempestState> = {
     // (the blades spin as a heading turns to the left: what they kill goes round with them and out, and the bodies
     // lying in their reach are batted on round)
     blastCorpses(p, def.radius, 3.5, { swirl: SWIRL, lift: 0.35 });
+    if (import.meta.env?.FIGHT_SERVER) return;
     // the dust the blade's wind kicks up off the floor where it passes, swept on round
     for (let i = 0; i < DUST; i++) {
       const r = rim(p.x, p.z, head - rand(0, 1.5), def.radius * rand(0.7, 1.0)), s = rand(1.5, 3);
