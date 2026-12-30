@@ -523,9 +523,10 @@ async function shotSetUp(lab: Lab, filter: string, hour: number | null): Promise
   await lab.step(READ_FRAMES);
 }
 
-/** The places gone into as a house is whose walls stand in no camera's way: the chair field has none, and the Guardian's
- *  Deep is a cave open round its island. */
-const NO_WALLS_CUT: ReadonlySet<RoomId> = new Set<RoomId>(['chairs', 'trialsDeep']);
+/** The places gone into as a house is where a camera beyond the walls has none cut away for it: the chair field has
+ *  none, the Guardian's Deep is a cave open round its island, and Highwarden's ward cuts a wall only where it stands
+ *  between the camera and him (`lab castlecamera` holds that). */
+const NO_WALLS_CUT: ReadonlySet<RoomId> = new Set<RoomId>(['castle', 'chairs', 'trialsDeep']);
 
 /** how far photo mode's camera may stand beyond a room's walls and over its ceiling (m: `ROOM_OUT`), and how far out
  *  the check sends what it turns round and the camera (m) */

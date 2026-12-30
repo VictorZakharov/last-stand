@@ -40,8 +40,12 @@ body.gear-between .menu-crest { display: none; }
    with no wind (reduced motion, Low quality) the letters fade too */
 // Keep the co-op bar in its own row. Move only the name, clear of the map and touch controls.
 .menu-crest .logo { position: relative; top: calc(24vh / var(--ui, 1)); }
-@media (max-width: 900px), (max-height: 520px) {
+@media (max-width: 900px) {
   .menu-crest .logo { top: calc(40vh / var(--ui, 1)); }
+}
+// (a phone held sideways has the training's list beside the minimap, its foot at half the screen)
+@media (max-height: 520px) {
+  .menu-crest .logo { top: calc(58vh / var(--ui, 1)); }
 }
 .menu-crest .logo-art { transition: opacity .55s ease; }
 .menu-crest.blown .logo-art, .menu-crest.blowing .logo-art { opacity: 0; }

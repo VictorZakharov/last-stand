@@ -5,7 +5,8 @@
 // holds pipelines back as a busy GPU would (`PIPELINES.hold`) and has the frame ask for new ones.
 import type { Lab } from './lab';
 import { apartShare, percent } from './rustPlain';
-import { type Checked, failed, passed, pixelsIn } from './rustPixels';
+import { type Checked, failed, passed, pixelsIn, sameSample } from './rustPixels';
+import { drawnWhole } from './gpuTurns';
 import { RUST } from '../../../src/engine';
 import { PIPELINES, REVEAL, releaseHeld, sceneReady, watchReveal } from '../../../src/engine/pipelinesAside';
 import { render } from '../../../src/core/renderer';
@@ -32,12 +33,16 @@ async function realFrames(frames: number): Promise<void> {
  * canary: it must differ, and say how many pipelines it set unready), and `sceneReady` must not resolve while they're
  * held, and must once they're let go, the frame whole again.
  */
-export async function sceneWaitsItsPipelines(lab: Lab): Promise<Checked> {
+export const sceneWaitsItsPipelines = (lab: Lab): Promise<Checked> => sameSample(() => waitsForItsPipelines(lab));
+
+/** The frame whole, with its new pipelines held back and once they're let go, and what the three say. */
+async function waitsForItsPipelines(lab: Lab): Promise<Checked> {
   const drawing = lab.drawing, paused = G.paused, depthFirst = RUST.tune.depthFirst;
   lab.drawing = true;
   G.paused = true;
   try {
     await lab.step(SETTLE_FRAMES);
+    await drawnWhole(render);
     const whole = await pixelsIn(lab, undefined, 'reveal: the frame whole');
     const made = PIPELINES.made;
     PIPELINES.hold = true;

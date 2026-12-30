@@ -76,7 +76,10 @@ async function serve(overrides = {}) {
   const base = `http://127.0.0.1:${server.address().port}`;
   mock.method(globalThis, 'fetch', (url, init = {}) => {
     const { pathname } = new URL(url, ORIGIN);
-    return realFetch(base + pathname, { ...init, headers: { ...init.headers, origin: ORIGIN } });
+    // (the page gives a call up after 15 s: on a machine loaded past that, one of the later calls given up failed the
+    // test, with nothing wrong in the save)
+    const told = { ...init, signal: undefined, headers: { ...init.headers, origin: ORIGIN } };
+    return realFetch(base + pathname, told);
   });
 }
 
