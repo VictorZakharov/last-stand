@@ -1,4 +1,23 @@
 node_modules
+# Existing files remain tracked. A bulk copy must not stage private browser sources or build debris.
+/src/engine/pkg/*
+!/src/engine/pkg/BUILT_FROM
+!/src/engine/pkg/bulwark.js
+!/src/engine/pkg/bulwark.d.ts
+!/src/engine/pkg/bulwark_bg.wasm
+!/src/engine/pkg/bulwark_bg.wasm.d.ts
+/src/engine/pkg-webgl/*
+!/src/engine/pkg-webgl/BUILT_FROM
+!/src/engine/pkg-webgl/bulwark-webgl.js
+!/src/engine/pkg-webgl/bulwark-webgl.d.ts
+!/src/engine/pkg-webgl/bulwark-webgl_bg.wasm
+!/src/engine/pkg-webgl/bulwark-webgl_bg.wasm.d.ts
+/src/engine/pkg-people/*
+!/src/engine/pkg-people/BUILT_FROM
+!/src/engine/pkg-people/people.js
+!/src/engine/pkg-people/people.d.ts
+!/src/engine/pkg-people/people_bg.wasm
+!/src/engine/pkg-people/people_bg.wasm.d.ts
 dist/
 # Angular's build cache (the dashboard, server/traces/web): made again by each build
 .angular/

@@ -1,10 +1,12 @@
 * text=auto eol=lf
 *.png binary
 # The engine's builds (Bulwark's wasm-bindgen outputs): generated, their diff noise, conflicts settled by building again
-src/engine/pkg/** linguist-generated=true -diff -merge
-src/engine/pkg/BUILT_FROM -linguist-generated diff merge
-src/engine/pkg/runtime/BUILT_FROM -linguist-generated diff merge
-src/engine/pkg-webgl/** linguist-generated=true -diff -merge
-src/engine/pkg-webgl/BUILT_FROM -linguist-generated diff merge
-src/engine/pkg-people/** linguist-generated=true -diff -merge
-src/engine/pkg-people/BUILT_FROM -linguist-generated diff merge
+src/engine/pkg/*.wasm linguist-generated=true -diff -merge
+src/engine/pkg/*.js linguist-generated=true -diff -merge
+src/engine/pkg/*.d.ts linguist-generated=true -diff -merge
+src/engine/pkg-webgl/*.wasm linguist-generated=true -diff -merge
+src/engine/pkg-webgl/*.js linguist-generated=true -diff -merge
+src/engine/pkg-webgl/*.d.ts linguist-generated=true -diff -merge
+src/engine/pkg-people/*.wasm linguist-generated=true -diff -merge
+src/engine/pkg-people/*.js linguist-generated=true -diff -merge
+src/engine/pkg-people/*.d.ts linguist-generated=true -diff -merge

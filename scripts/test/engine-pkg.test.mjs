@@ -2,8 +2,13 @@
 // must carry a full 40-char Bulwark commit id and update their stamp whenever their generated files change, and the
 // WebGL2 one must have every call the WebGPU one has.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
+import { generated, sourceProblems } from '../engine-source.mjs';
 import {
   callsOf, callsProblems, changeProblems, contentsProblems, GROWTH_ALLOWED, PACKAGES, packageFiles, PKG, PKG_WEBGL,
   rendererStampProblems, sizeOf, sizeProblems, STAMP, STAMP_RUNTIME, STAMP_WEBGL, stampProblems, typesOf, wasmOf,
@@ -118,23 +123,70 @@ test('a wasm grown past what is allowed fails, raw or gzipped, saying the size t
   assert.match(sizeProblems(pkg, { raw: 1_234_567, gzip: 456_789 })[0], /raw: 1_234_567, gzip: 456_789/);
 });
 
-test('the runtime can first ship alongside existing binaries but must carry its own stamp', () => {
+test('the existing host is required and cannot be refreshed, even with matching stamps', () => {
   const files = PACKAGES.flatMap(packageFiles);
   const worker = PKG + 'runtime/render.worker.ts';
-  assert.equal(files.filter(file => file === worker).length, 1);
   assert.equal(contentsProblems(files.filter(file => file !== worker)).length, 1);
   assert.equal(contentsProblems([...files, PKG + 'runtime/old.worker.ts']).length, 1);
-  assert.equal(changeProblems([worker]).length, 1);
-  assert.equal(changeProblems([worker, STAMP]).length, 1);
-  assert.deepEqual(changeProblems([worker, STAMP_RUNTIME]), []);
-  assert.equal(changeProblems([`${PKG}bulwark.js`, STAMP_RUNTIME]).length, 1);
   assert.equal(contentsProblems(files.filter(file => file !== STAMP_RUNTIME)).length, 1);
+  assert.ok(changeProblems([worker, STAMP, STAMP_RUNTIME, STAMP_WEBGL]).length);
+  assert.ok(changeProblems([STAMP_RUNTIME]).length);
+  assert.ok(changeProblems([`${PKG}bulwark.js`, STAMP_RUNTIME]).length);
+  const host = readFileSync(STAMP_RUNTIME, 'utf8');
+  assert.deepEqual(rendererStampProblems(VALID_ID, VALID_ID + '\n', host), []);
+  assert.equal(rendererStampProblems(VALID_ID, 'f'.repeat(40), host).length, 1);
+  assert.equal(rendererStampProblems(VALID_ID, VALID_ID, VALID_ID).length, 1);
 });
 
-test('the browser host and both renderers must agree on their Bulwark revision', () => {
-  const other = 'f'.repeat(40);
-  assert.deepEqual(rendererStampProblems(VALID_ID, VALID_ID, VALID_ID + '\n'), []);
-  assert.equal(rendererStampProblems(VALID_ID, VALID_ID, other).length, 1);
-  assert.equal(rendererStampProblems(VALID_ID, other, VALID_ID).length, 1);
-  assert.equal(rendererStampProblems(other, VALID_ID, VALID_ID).length, 1);
+test('the public artifact policy is independent of the build inventory', () => {
+  const artifacts = PACKAGES.flatMap(packageFiles).filter(file => !file.startsWith(PKG + 'runtime/'));
+  assert.equal(artifacts.length, 15);
+  assert.deepEqual(sourceProblems([...artifacts, 'src/engine/ui.ts', 'tools/lab/naga/src/main.rs']), []);
+  for (const path of [
+    'pkg/runtime/foo.ts', 'pkg/extra.js', 'pkg/web.rs', 'pkg/extra.d.ts', 'pkg-people/worker.ts',
+    'pkg-webgl/bulwark-webgl.js.map', 'pkg-next/source.ts', 'PKG/runtime/file.ts', 'shader.wgsl',
+  ]) assert.equal(sourceProblems(['src/engine/' + path]).length, 1, path);
+  for (const path of ['src/web/page/runtime/new.ts', 'bulwark/src/lib.rs', 'other/pkg/runtime/source.ts']) {
+    assert.equal(sourceProblems([path]).length, 1, path);
+  }
+});
+
+test('only generated release artifacts belong under approved file names', () => {
+  const files = PACKAGES.flatMap(packageFiles).filter(file => !file.startsWith(PKG + 'runtime/'));
+  for (const file of files) {
+    assert.ok(generated(file, readFileSync(file)), file);
+    assert.ok(!generated(file, Buffer.from('export const copied = true')), file);
+  }
+  const glue = PKG + 'bulwark.js';
+  const mapped = readFileSync(glue, 'utf8') + '\n//# sourceMappingURL=data:application/json;base64,e30=';
+  assert.ok(!generated(glue, Buffer.from(mapped)));
+});
+
+test('CI and the push hook catch an intermediate source commit even after removal', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'engine-policy-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.org',
+    '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=.git/empty', ...args], { cwd, encoding: 'utf8' }).trim();
+  const check = (args, input) => spawnSync(process.execPath, [
+    fileURLToPath(new URL('../engine-source.mjs', import.meta.url)), ...args,
+  ], { cwd, input, encoding: 'utf8' });
+  git('init', '-q');
+  git('commit', '-qm', 'base', '--allow-empty');
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  const base = git('rev-parse', 'HEAD');
+  assert.equal(check([base, base]).status, 0);
+  const dir = PKG + 'runtime';
+  mkdirSync(join(cwd, dir), { recursive: true });
+  const path = dir + '/canary.ts';
+  writeFileSync(join(cwd, path), '// synthetic fixture');
+  git('add', '-f', path);
+  git('commit', '-qm', 'add');
+  git('rm', '-q', path);
+  git('commit', '-qm', 'remove');
+  const tip = git('rev-parse', 'HEAD');
+  assert.equal(git('diff', '--name-only', base, tip), '');
+  for (const result of [check([base, tip]), check(['--pre-push'], 'refs/heads/test ' + tip + ' refs/heads/test ' + base + '\n')]) {
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /runtime\/canary\.ts/);
+  }
 });

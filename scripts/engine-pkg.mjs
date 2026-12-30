@@ -9,6 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
+import { historyProblems, sourceProblems } from './engine-source.mjs';
 
 /** the engine's builds, as the repository holds them */
 export const PKG = 'src/engine/pkg/';
@@ -46,17 +47,19 @@ export function stampProblems(text, stamp = STAMP) {
   return [`${stamp} must hold the Bulwark commit's full id (40 hex digits), not "${id}"`];
 }
 
-/** The browser host may arrive after the binaries. All three must come from the same revision. */
+/** The existing browser host stays at its real revision. Only the two generated builds advance. */
+const HOST_REVISION = '5a6cc45a997910dc6e6f9cddabdfc69a5dfd595f';
 export function rendererStampProblems(webgpu, webgl, runtime) {
-  if (webgpu.trim() === webgl.trim() && webgpu.trim() === runtime.trim()) return [];
-  return [`${STAMP}, ${STAMP_WEBGL} and ${STAMP_RUNTIME} must name the same Bulwark commit`];
+  const problems = [];
+  if (webgpu.trim() !== webgl.trim()) problems.push(`${STAMP} and ${STAMP_WEBGL} must name the same Bulwark commit`);
+  if (runtime.trim() !== HOST_REVISION) problems.push(`${STAMP_RUNTIME} is frozen with the existing host`);
+  return problems;
 }
 
 /** What's wrong with a branch's changed files: a build changed without its stamp. */
 export function changeProblems(changed, packages = PACKAGES) {
-  const problems = [];
-  const builds = [...packages, { dir: RUNTIME_DIR, stamp: STAMP_RUNTIME }];
-  for (const { dir, stamp } of builds) {
+  const problems = sourceProblems(changed);
+  for (const { dir, stamp } of packages) {
     const built = changed.filter((file) => file.startsWith(dir) && file !== stamp
       && (dir !== PKG || !file.startsWith(RUNTIME_DIR)));
     if (built.length === 0 || changed.includes(stamp)) continue;
@@ -66,8 +69,7 @@ export function changeProblems(changed, packages = PACKAGES) {
   return problems;
 }
 
-// The paired build ships the browser host once. Keep this list exact so a stale worker
-// or a missing dependency fails the same check as mismatched generated bindings.
+// Inventory of the existing host only. Nothing in this list is an allowed build output.
 const RUNTIME = [
   'attributes', 'client', 'delivery', 'detail', 'device', 'flow', 'geometry', 'gpu.worker', 'meshlets', 'meshLoad', 'operations',
   'panelRects', 'panelSheet', 'pose', 'poseCompiler', 'poseExpressions', 'poseLexer', 'poseOps', 'preparation',
@@ -196,6 +198,7 @@ function main() {
     ...webglPackageProblems(readFileSync(WEBGL_GLUE, 'utf8')),
     // (the engine's two builds: the people module is another thing)
     ...callsProblems(...PACKAGES.slice(0, 2).map((pkg) => readFileSync(typesOf(pkg), 'utf8'))),
+    ...historyProblems(base, 'HEAD'),
     ...changeProblems(changedSince(base)),
     ...contentsProblems(heldInBuilds()),
     ...PACKAGES.flatMap((pkg) => sizeProblems(pkg, sizes.get(pkg))),
