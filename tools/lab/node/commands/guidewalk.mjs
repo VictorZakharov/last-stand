@@ -11,8 +11,9 @@ export default {
     + 'holds the first entry\'s click 10 ms, `--canary=repaint` paints every label again at a repack, '
     + '`--canary=moved` copies each repack\'s labels from 2 px beside them, `--canary=over` leaves the frames to be '
     + 'drawn over a kept scene as drawn, `--canary=stale` '
-    + 'sends a text\'s look without its picture); with `--wheel`, the heroes\' pages scrolled down and back as the '
-    + 'pictures are made, no line left with no words (`--canary=unqueued` queues such a line as it was); the foes clicked through fast (one a frame, at a player\'s pace, '
+    + 'sends a text\'s look without its picture); with `--wheel`, the heroes\' words and the tips scrolled down and '
+    + 'back as the pictures are made, no line left with no words (`--canary=unqueued` queues such a line as it was); '
+    + 'the foes clicked through fast (one a frame, at a player\'s pace, '
     + 'several between two frames), each text\'s look in the engine held to the page\'s; last, '
     + 'a still page packed again must leave its frame as it was, and its UI changed must be drawn over the kept '
     + 'scene as the frame drawn whole shows it',
@@ -38,8 +39,8 @@ export default {
     },
     wheel: {
       kind: 'switch',
-      help: 'the heroes\' pages alone, each scrolled down and back by the wheel as the guide\'s pictures are made: '
-        + 'every line it shows must have its words once it stands (its canary: unqueued)',
+      help: 'the heroes\' How to play and the tips alone, scrolled down and back by the wheel as the guide\'s '
+        + 'pictures are made: every line it shows must have its words once it stands (its canary: unqueued)',
     },
     ...SETUP_OPTIONS,
     ...COMMON_OPTIONS,
@@ -47,7 +48,12 @@ export default {
   each(side, options) {
     // (its tunes set on the page before the walk: accepted and never passed, `--tune guideMorph.on=0` changed nothing)
     const tune = options.tune === undefined ? undefined : tunesFrom(options.tune);
-    return side.command('guideWalk', { canary: options.canary, still: Boolean(options.still), wheel: Boolean(options.wheel), tune });
+    return side.command('guideWalk', {
+      canary: options.canary,
+      still: Boolean(options.still),
+      wheel: Boolean(options.wheel),
+      tune,
+    });
   },
   finish(results, options, session) {
     return textWithPictureFiles(results, session.outFor('guidewalk'));

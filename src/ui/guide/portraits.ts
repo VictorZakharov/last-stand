@@ -22,7 +22,7 @@ import type { Mesh, Node, PerspectiveCamera, World } from '../../engine/api/inde
 import { AHEAD } from '../../engine/pipelinesAside';
 import { portraitPoses as poses, type SpeechPose } from '../../audio/hollis/poses';
 import { frameRect, sceneApart } from '../../core/renderer';
-import { drawnNow, SIZE, staged, type Framed } from './portraitDraw';
+import { actionStaged, drawnNow, headStaged, SIZE, staged, type Framed } from './portraitDraw';
 import { PLAIN_GRADE, type Grade } from '../../engine/globals';
 import { CACHE, keep, kept } from './portraitStore';
 import { foeLoaded, loadFoe } from '../../entities/bosses';
@@ -30,10 +30,10 @@ import { sculptCome, sculptReady } from '../../entities/models/form/sculpts';
 import { ENEMIES, type EnemyId } from '../../data/enemies';
 import { CLASSES, CLASS_IDS } from '../../data/classes/index';
 import { buildModel, modelSteps } from '../../entities/models/index';
-import { gearOf, makeItem } from '../../loot/items';
+import { gearOf } from '../../loot/items';
 import { buildFirst, buildLater, buildOnly, finishNow, queued } from '../../game/behind';
 import { perfClock } from '../perfHud';
-import type { Model, Profile } from '../../types';
+import type { Model } from '../../types';
 import { FOLK, folkReady, folkStaged, isFolk, type FolkId } from './folkPortraits';
 import type { DecorId } from '../../data/decor';
 import { curioPiece } from '../../world/homeDecor';
@@ -43,6 +43,7 @@ import type { FurnitureId } from '../../furniture/data/furniture';
 import { disposeFurnitureModel, furnitureModel, furnitureView } from '../../furniture/ui/furnitureView';
 import { lastFrameMs } from '../../perf/frameParts';
 import { stillMaking } from '../kit/drawn';
+import { heldOf, heroOf, isHeroArt, posed, startingGear, type HeroArt } from './heroArt';
 
 /** how many frames one of the folk's pictures waits for his room to build him (asked for as the hero walks in) */
 const FOLK_WAIT = 600;
@@ -96,10 +97,13 @@ function picturesShare(): number {
 export const portraitPlant = { allAtOnce: false, notWhileOpen: false, failNext: null as Who | null };
 
 /** Whose picture: a foe's id, `hero:` and a class's id, one of the village folk, or `curio:` and a curio's id. */
-export type Who = EnemyId | `hero:${string}` | FolkId | `curio:${DecorId | Design | `home-${FurnitureId}`}`;
+export type Who = EnemyId | `hero:${string}` | HeroArt | FolkId | `curio:${DecorId | Design | `home-${FurnitureId}`}`;
 /** Whether `id` is a curio's picture. */
 const isCurio = (id: Who): id is `curio:${DecorId | Design | `home-${FurnitureId}`}` => id.startsWith('curio:');
 
+/** how many of the heroes' large pictures are kept, the latest shown: each is 1 to 2 MB, and is made again in a third
+ *  of a second */
+const LARGE_KEPT = 4;
 /** each picture made: a canvas of its own (`SIZE` square) every place showing it is drawn from */
 const made = new Map<Who, HTMLCanvasElement>();
 // Photographs of the same sitter, one draw per frame, cached together.
@@ -169,7 +173,7 @@ export function drawPortrait(into: HTMLCanvasElement, pic: HTMLCanvasElement): v
 function copied(from: CanvasImageSource): HTMLCanvasElement {
   const pic = document.createElement('canvas');
   pic.width = pic.height = SIZE;
-  pic.getContext('2d')?.drawImage(from, 0, 0, SIZE, SIZE);
+  pic.getContext('2d', { willReadFrequently: true })?.drawImage(from, 0, 0, SIZE, SIZE);
   return pic;
 }
 
@@ -179,7 +183,21 @@ export function portrait(id: Who, forGuide = false): Promise<HTMLCanvasElement |
   if (have || failed) return Promise.resolve(have ?? null);
   if (forGuide) startPortraits();
   else startAlone(id);
+  if (isHeroArt(id)) queueLarge(id);
   return new Promise((done) => waiting.set(id, [...(waiting.get(id) ?? []), done]));
+}
+
+/** A hero's large picture queued before the others: it's made as his page asks for it, never with the guide's list.
+ *  One asked for before it and not begun is let go: his page has moved on to another way. */
+function queueLarge(id: HeroArt): void {
+  const begun = (who: Who): boolean => who === staging || making.some((m) => m.id === who);
+  for (const other of pending.filter((who) => isHeroArt(who) && who !== id && !begun(who))) {
+    pending = pending.filter((who) => who !== other);
+    settle(other, null);
+  }
+  if (!pending.includes(id) && !begun(id)) pending.unshift(id);
+  requeue();
+  hurryPortrait(id);
 }
 
 /** `id`'s picture alone, made first behind the lobby, the guide's others left for the guide's opening: a foe's
@@ -232,6 +250,7 @@ function readKept(): Promise<void> {
 /** `id`'s picture made before the others (a page showing it opened), the build behind the lobby moved to the front. */
 export function hurryPortrait(id: Who): void {
   if (!made.has(id)) own = id;
+  else if (isHeroArt(id)) settle(id, made.get(id)!);
   const at = pending.indexOf(id);
   if (at > 0) { pending.splice(at, 1); pending.unshift(id); }
   buildFirst(JOB);
@@ -327,7 +346,13 @@ export function startPortraits(): void {
 /** A picture made: kept, and given to whoever waits for it. */
 function settle(id: Who, pic: HTMLCanvasElement | null): void {
   separate.delete(id);
-  if (pic) made.set(id, pic);
+  if (pic) {
+    // (the last one shown last)
+    made.delete(id);
+    made.set(id, pic);
+    const large = [...made.keys()].filter(isHeroArt);
+    for (const old of large.slice(0, Math.max(0, large.length - LARGE_KEPT))) made.delete(old);
+  }
   for (const done of waiting.get(id) ?? []) done(pic);
   waiting.delete(id);
 }
@@ -424,8 +449,9 @@ function matting(m: Making, drawn: Promise<HTMLCanvasElement>): void {
     }
     const at = perfClock.now();
     portraitTimes.set(m.id, { compiled: at, sent: at, onCard: at, drawn: at });
-    // (kept for a later visit, encoded off the page's thread: nothing waits on it)
-    if (CACHE.on && !portraitPlant.allAtOnce) cache.toBlob((blob) => { if (blob) keep(m.id, blob); }, 'image/png');
+    // (kept for a later visit, encoded off the page's thread: nothing waits on it; a hero's large ones aren't, all of
+    // them read back at the guide's opening for the one it shows)
+    if (CACHE.on && !isHeroArt(m.id) && !portraitPlant.allAtOnce) cache.toBlob((blob) => { if (blob) keep(m.id, blob); }, 'image/png');
     finished(m, pic);
   }, (err) => {
     console.warn(`guide: no portrait of ${m.id}`, err);
@@ -457,16 +483,25 @@ function* stagedSteps(next: Who): Generator<void, Making, undefined> {
     if (sitter.say && !portraitPlant.allAtOnce) speech = { say: sitter.say, photos: [] };
     yield;
     ({ root, scene, camera } = piece(`${next}: staged`, () => folkStaged(sitter, folk.backdrop)));
+  } else if (isHeroArt(next)) {
+    const model = yield* timedSteps(`${next}: its model built`, heroOf(next));
+    yield* timedSteps(`${next}: posed`, posed(model, heldOf(next)));
+    root = model.root;
+    ({ scene, camera } = piece(`${next}: staged and framed`, () => actionStaged(model, heldOf(next))));
+    yield* handedOver(next, root);
+    return { id: next, root, scene, camera, fov: camera.fov, center: false, large: true, tries: 0 };
   } else {
     const model: Shown = yield* timedSteps(`${next}: its model built`, modelOf(next));
     yield;
     root = model.root;
     // Furniture elevations face the buyer. Oblique lighting still reveals the relief.
     const id = furnitureId(next);
-    ({ scene, camera } = piece(`${next}: staged and framed`, () => id ? furnitureView(id, root) : staged(model)));
+    ({ scene, camera } = piece(`${next}: staged and framed`, () => id ? furnitureView(id, root)
+      : next.startsWith('hero:') ? headStaged(model) : staged(model)));
   }
   yield* handedOver(next, root);
-  return { id: next, root, scene, camera, speech, fov: camera.fov, center: !isFolk(next) && !furnitureId(next), tries: 0 };
+  return { id: next, root, scene, camera, speech, fov: camera.fov, tries: 0,
+    center: !isFolk(next) && !furnitureId(next) && !next.startsWith('hero:') };
 }
 
 function furnitureId(id: Who): FurnitureId | undefined {
@@ -526,7 +561,7 @@ function* steps(): Generator<void, void, undefined> {
 }
 
 /** What a picture's stager reads of a model: its root and its idle. */
-type Shown = Pick<Model, 'root' | 'animate'>;
+type Shown = Pick<Model, 'root' | 'animate' | 'joints'>;
 
 /** Whose model built: a curio as the house of records builds it, a foe's in one piece, or a hero's in his build's own
  *  pieces, holding his class's starting gear. */
@@ -554,8 +589,7 @@ function* modelOf(id: Who): Generator<void, Shown, undefined> {
   // (his gear made and put on in steps of their own, after his body's last piece: in that piece, a hero's picture took
   // 16 to 17 ms of one frame, `lab guide`)
   yield;
-  const equipped: Profile['equipped'] = {};
-  for (const g of cls.starterGear) equipped[g.slot] = makeItem({ slot: g.slot, rarity: g.rarity, ilvl: g.ilvl, cls });
+  const equipped = startingGear(cls);
   yield;
   model.setGear?.(gearOf(cls, equipped));
   return model;

@@ -40,7 +40,7 @@ export interface GuideWalkOptions {
   canary?: 'atlas' | 'stall' | 'repaint' | 'moved' | 'over' | 'stale' | 'redrawn' | 'unqueued';
   /** its last checks alone, on a still page (`stillPage`) */
   still?: boolean;
-  /** the heroes' pages scrolled as the pictures are made, alone (`guideWheel.ts`) */
+  /** the heroes' words and the tips scrolled as the pictures are made, alone (`guideWheel.ts`) */
   wheel?: boolean;
 }
 
@@ -338,7 +338,7 @@ async function stillHeld(lab: Lab, canary: GuideWalkOptions['canary']): Promise<
 const picturesOf = (held: RepackHeld, over: OverHeld): Pictured[] =>
   [held.shown, over.shown].filter((shown): shown is Pictured => shown !== null);
 
-/** The heroes' pages scrolled as the guide's pictures are made (`--wheel`). */
+/** The heroes' words and the tips scrolled as the guide's pictures are made (`--wheel`). */
 async function wheeled(lab: Lab, canary: GuideWalkOptions['canary']): Promise<Report> {
   // (asked through the module: main's side of an A/B may not have it)
   const wakes = panels.WAKES as typeof panels.WAKES | undefined;

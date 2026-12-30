@@ -5,7 +5,7 @@
 // table across the page shares them), the traits and the drawings. Sizes are px of the lobby's scale.
 import { accent } from '../diagFrame';
 import { measure, type TextStyle } from '../overlay/paint';
-import { DANGER, FRAME, HIGHLIGHT, INK, INK_DIM, alpha } from '../kit/theme';
+import { DANGER, HIGHLIGHT, INK, INK_DIM } from '../kit/theme';
 import { BODY } from '../kit/sheetRules';
 import { NARROW, guideMeasure, SKINNY, autoFill, innerOf, pageWidth } from './guideRoom';
 import { gauge, headRules, portrait } from './guidePaint';
@@ -100,7 +100,7 @@ const TABLE_CELL: TextStyle = { ...BODY, size: 14, color: INK };
 
 /** The words of a page and its top. */
 const WORDS: Sheet = [
-  { at: '#guide :is(p, li, figcaption, .gd-dim) i', text: { italic: true } },
+  { at: '#guide :is(p, li, figcaption) i', text: { italic: true } },
   { at: '#guide b', text: { weight: 700 } },
   { at: '#guide .gd-page b.gold', text: { color: HIGHLIGHT } },
   { at: '#guide .gd-page b.red', text: { color: DANGER } },
@@ -125,7 +125,6 @@ const WORDS: Sheet = [
   { at: '.gd-p', box: { margin: [6, 0] } },
   { at: '.gd-ai', box: { margin: [4, 0, 0, 0], padding: [2, 10], border: [0, 0, 0, 2] },
     look: { border: '#9a6832' }, text: { size: 14, color: '#cbbba3' } },
-  { at: '.gd-dim', text: { size: 14, color: INK_DIM } },
   { at: '.gd-note', box: { margin: [4, 0, 0, 0] }, text: { size: 12, color: INK_DIM } },
   { at: '#guide h4', box: { margin: [0, 0, 4, 0] }, text: () => ({ face: 'display', weight: 700, size: 16,
     color: accent() }) },
@@ -133,11 +132,9 @@ const WORDS: Sheet = [
   // a heading between its rules (`.gd-h` and its `::before`, `::after`)
   { at: '.gd-h', box: (_element, round) => ({ width: innerOf(round), height: HEAD_LINE * 13, margin: [22, 0, 10, 0],
     shrink: 0 }), says: '', paint: headRules(() => headStyle(13), RULE.lead, RULE.gap) },
-  { at: '.gd-pros .gd-h', box: { height: HEAD_LINE * 11, margin: [8, 0, 10, 0] },
-    paint: headRules(() => headStyle(11), RULE.lead, RULE.gap) },
 ];
 
-/** The figures: tiles, bars, traits, a list's points, the tables. */
+/** The figures: tiles, bars, a list's points, the tables. */
 const FIGURES: Sheet = [
   { at: '.gd-tiles', flex: true, box: { direction: 'row', wrap: true, gap: 6, margin: [14, 0, 8, 0] } },
   { at: '.gd-tile', flex: true, box: (element, round) => ({ direction: 'column', padding: [8, 10], border: 1,
@@ -164,25 +161,11 @@ const FIGURES: Sheet = [
   }, look: { fill: INK } },
   { at: '.gd-mark span', box: { position: 'absolute', inset: ['auto', 'auto', '100%', -39], width: 80 },
     text: { size: 10, weight: 700, spacing: 1, upper: true, color: INK, align: 'center', whole: true } },
-  // the traits, each a short bar (`--v` of five)
-  { at: '.gd-traits', flex: true, box: { direction: 'row', wrap: true, gap: [22, 6], margin: [4, 0] },
-    text: { size: 13, color: INK_DIM } },
-  { at: '.gd-traits span', flex: true, box: { direction: 'row', alignItems: 'center', gap: 8 } },
-  { at: '.gd-traits i', box: { width: 70, height: 5, shrink: 0 }, look: { fill: alpha(FRAME, 0.25) },
-    marks: (element) => {
-      const share = (parseFloat((element as HTMLElement).style.getPropertyValue('--v')) || 0) * 20;
-      return [{ inset: [0, 'auto', 0, 0], bar: { width: `${Math.min(100, share)}%`, fill: accent } }];
-    } },
   // lists of points, marked
   { at: '.gd-points', flex: true, box: { direction: 'column' } },
   { at: '.gd-list', flex: true, box: { direction: 'column', margin: [4, 0], padding: [0, 0, 0, 20] } },
   { at: '.gd-list li', box: { margin: [3, 0] }, marks: marker },
   { at: '.gd-caps', flex: true, box: { direction: 'row', wrap: true, gap: [16, 3] }, text: { size: 13, color: INK_DIM } },
-  { at: '.gd-heal', text: { color: HEAL } },
-  { at: '.gd-cell-bar', box: (element) => {
-    const share = parseFloat((element as HTMLElement).style.getPropertyValue('--v')) || 0;
-    return { width: `${share}%`, height: 4, margin: [4, 0, 0, 0] };
-  }, look: { fill: DANGER } },
   // the tips' table of loot chances, each column as wide as its widest
   { at: '.gd-table', flex: true, box: { direction: 'column', margin: [6, 0], alignSelf: 'start' }, text: { size: 14 } },
   { at: '#guide :is(thead, tbody)', flex: true, box: { direction: 'column' } },

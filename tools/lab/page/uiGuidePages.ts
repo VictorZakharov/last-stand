@@ -1,4 +1,4 @@
-// `lab ui`'s states of the guide's pages beside the heroes' (`uiGuideKeys.ts`): a boss's page with its calls for
+// `lab ui`'s states of the guide's pages beside the heroes' (`uiGuideHeroes.ts`): a boss's page with its calls for
 // help along a minute (`guideBoss`) and the tips' loot page with its table (`guideTips`), each opened where the kit
 // has drawn it, pictured whole and at its drawings, and held inside the page: every part of the page's drawn within
 // its width (a table's column, a tile, a bar laid past the page's edge is a problem).

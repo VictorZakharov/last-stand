@@ -7,7 +7,8 @@ import { BIOMES, BIOME_IDS } from '../../data/biomes';
 import { G } from '../../state';
 import { sfx } from '../../core/audio';
 import { foePage, foes, type Foe } from './foes';
-import { heroPage, missingNotes } from './heroes';
+import { artOf, glowOf, heroPage, heroParts, missingNotes, pickCard, pickWay } from './heroes';
+import { heroStacked } from './guideHeroSheet';
 import { TIPS_PAGES } from './tips';
 import { holdPortraitsAFrame, hurryPortrait, hurryPortraits, portrait, portraitMade, startPortraits,
   stopGuidePortraits, type Who } from './portraits';
@@ -96,12 +97,26 @@ function markEntry(): void {
   }
 }
 
+/** The guide's list and page laid out as a hero's (his page one screen, his list over his scene: `guideHeroSheet.ts`) or
+ *  as the other sections', in boxes of their own each time: the kit keeps what was there drawn whole till the new is
+ *  ready, where the same two boxes laid out anew moved round the old page for a frame (`lab ui --states guideSwitch`).
+ *  What's later in the markup is drawn over and painted after: a hero's list comes after his page, to lie over his
+ *  scene, and the others' before theirs, or a name marked in it waits for its words behind all of the page's. */
+function layOut(asHeroes: boolean): void {
+  const body = $('#guide .gd-body');
+  if (body.classList.contains('heroes') === asHeroes) return;
+  const boxes = [...body.children].map((box) => box.cloneNode(false)).reverse();
+  body.classList.toggle('heroes', asHeroes);
+  body.replaceChildren(...boxes);
+}
+
 /** The guide drawn for its section and entry; `navToo` the sections and the list made again (a section opened, the
  *  guide opened), else the list kept and its mark moved: made again for each entry, every one of its rows and
  *  pictures was made, followed and painted again, 10 to 20 ms of each click (`lab guidewalk`). */
 function render(navToo = true): void {
   const list = entries(section);
   if (!list.some((e) => e.id === entry)) entry = list[0]?.id ?? '';
+  layOut(section === 'heroes');
   // Reset the old page before changing the navigation. Reading layout after rewriting it forces a reflow.
   const page = $('#guide .gd-page');
   page.scrollTop = 0;
@@ -112,13 +127,50 @@ function render(navToo = true): void {
   // page is made in steps, and the lent laptop's walk had 12 to 15 of 36 pages over a 144th of a second against 4,
   // `lab guidewalk`; guide/AGENTS.md)
   page.innerHTML = e ? e.page() : '';
+  shown = section === 'heroes' && e ? heroParts(CLASSES[entry]) : null;
   // (where the kit draws it too: its panel kept the last page's scroll)
   scrollToTop(page);
   // (the list's pictures first, the page's own before them)
   if (navToo) hurryPortraits(list.flatMap((x) => (x.foe ? [x.foe] : [])));
-  if (e?.foe) hurryPortrait(e.foe);
+  if (e?.foe) hurryPortrait(section === 'heroes' ? artOf(CLASSES[entry]) : e.foe);
   fillPortraits();
   try { localStorage.setItem(KEPT, JSON.stringify({ section, entry })); } catch { /* storage off: not kept */ }
+}
+
+/** a hero's page's parts as they were last written, by where they go; none while another page shows */
+let shown: Record<string, string> | null = null;
+
+/** what says a control is the one picked, taken off a part's markup */
+const unmarked = (html: string): string => html.replace(/ active(?=")|aria-selected="\w+"/g, '');
+
+/** A hero's page brought to what's picked on it: each part whose words changed written again, and one that differs
+ *  only in which of its controls is picked marked where it stands (written again, the wall's eight paintings were
+ *  made again for a gilt edge). */
+function showPicked(): void {
+  const cls = CLASSES[entry];
+  if (!shown || !cls) return;
+  const now = heroParts(cls);
+  for (const [at, html] of Object.entries(now)) {
+    if (html === shown[at]) continue;
+    const part = $(`#guide ${at}`);
+    if (unmarked(html) === unmarked(shown[at])) {
+      const next = document.createElement('template');
+      next.innerHTML = html;
+      const buttons = part.querySelectorAll('button');
+      next.content.querySelectorAll('button').forEach((as, i) => {
+        if (buttons[i].className !== as.className) buttons[i].className = as.className;
+        const picked = as.getAttribute('aria-selected');
+        if (picked) buttons[i].setAttribute('aria-selected', picked);
+      });
+    } else part.innerHTML = html;
+  }
+  if (now['.gh-card'] !== shown['.gh-card']) scrollToTop($('#guide .gh-told'));
+  if (now['.gh-scene'] !== shown['.gh-scene']) {
+    $('#guide .gh').style.setProperty('--c', glowOf(cls));
+    hurryPortrait(artOf(cls));
+    fillPortraits();
+  }
+  shown = now;
 }
 
 function bind(): void {
@@ -136,6 +188,15 @@ function bind(): void {
       // draws it, as the page's own `scrollIntoView` moved nothing drawn and made the browser restyle and lay out the
       // whole page in the click, 8 to 15 ms of it, `lab guidewalk`)
       reveal($('#guide .gd-page'), 'start');
+      return;
+    }
+    const way = t.closest<HTMLElement>('[data-gw]');
+    if (way) { sfx.click(); pickWay(CLASSES[entry], way.dataset.gw!); showPicked(); return; }
+    const card = t.closest<HTMLElement>('[data-gp]');
+    if (card) {
+      sfx.click(); pickCard(CLASSES[entry], card.dataset.gp!); showPicked();
+      // (where the card stands under the wall, a tap on a skill is to read it)
+      if (heroStacked()) reveal($('#guide .gh-card'), 'start');
       return;
     }
     if (t === box) closeGuide();

@@ -1,8 +1,7 @@
 // The guide's small pieces: figures written the one way everywhere (a second, a metre, a share), a figure's tile, a
 // list under a heading, a key's name.
 import { mouseGlyph } from '../mouseGlyph';
-import type { SkillDef, SkillKey } from '../../types';
-import { skillIconHTML } from '../skillArt';
+import type { SkillKey } from '../../types';
 
 /** `v` to `dec` places at most, its trailing zeros dropped */
 export const num = (v: number, dec = 1): string => String(Number(v.toFixed(dec)));
@@ -50,16 +49,6 @@ export function keyName(k: SkillKey): string {
 export const keyFace = (k: SkillKey): string =>
   k === 'mouse0' ? mouseGlyph('left') : k === 'mouse2' ? mouseGlyph('right') : esc(keyName(k));
 
-/** A key's cap, small, for a loadout's row, a skill's card and a table's: the guide's one way of showing a key. */
+/** A key's cap, small, on a skill's tile and its card: the guide's one way of showing a key. */
 export const keyCap = (k: SkillKey): string =>
   `<kbd class="gd-key${k.startsWith('mouse') ? ' mouse' : ''}" title="${keyName(k)}" aria-label="${keyName(k)}">${keyFace(k)}</kbd>`;
-
-/** A key's slot as the game's skill bar shows it: the skill's icon framed as the hotbar frames it, the key's cap on its
- *  corner, its name under it in the skill's colour (none bound: an empty frame). A loadout's bar is a row of them, and
- *  a combo's steps. */
-export function keySlot(k: SkillKey, def: SkillDef | undefined): string {
-  const icon = def ? `<span class="gd-ic">${skillIconHTML(def)}</span>` : '';
-  const colour = def ? ` style="--c:${def.icon.color}"` : '';
-  return `<div class="gd-kslot${def ? '' : ' none'}"${colour}><span class="gd-kart">${icon}${keyCap(k)}</span>`
-    + `<span class="gd-kname">${def?.name ?? 'Empty'}</span></div>`;
-}

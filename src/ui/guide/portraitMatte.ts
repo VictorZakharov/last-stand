@@ -51,14 +51,33 @@ export function portraitOffset({ data, width, height }: ImageData, preview = fal
   return [Math.round((span - 1 - left - right) / 2), Math.round((height - 1 - top - bottom) / 2), span];
 }
 
+/** The least box round what a picture shows, a pixel to spare each side. */
+export function cutTo({ data, width, height }: ImageData): { x: number; y: number; width: number; height: number } {
+  let left = width, top = height, right = -1, bottom = -1;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (data[(y * width + x) * 4 + 3] < 24) continue;
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = y;
+    }
+  }
+  if (right < 0) return { x: 0, y: 0, width, height };
+  const x = Math.max(0, left - 1), y = Math.max(0, top - 1);
+  return { x, y, width: Math.min(width, right + 2) - x, height: Math.min(height, bottom + 2) - y };
+}
+
+/** How a picture is cut from its square: its subject centred, the fitting preview's taller cut, or cut to what it
+ *  shows (a hero's large picture). */
+export interface MatteHow { center: boolean; preview: boolean; large: boolean }
+
 /** What the page sends the worker: the two snapshots and their side (px). */
-export interface MatteAsk {
+export interface MatteAsk extends MatteHow {
   id: number;
   onBlack: ImageBitmap;
   onWhite: ImageBitmap;
   side: number;
-  center: boolean;
-  preview: boolean;
 }
 
 /** What the worker sends back: the matted picture, or none where it couldn't. */

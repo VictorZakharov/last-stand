@@ -19,7 +19,7 @@ const SPIN = { mini: 0.4, portrait: 0.28 };
 const ART_FRAME = { line: alpha(FRAME, 0.7), shade: 'rgba(0,0,0,.8)', shadeReach: 10 };
 
 /** The spinner's ring at the middle of a `w` by `h` box, its lit quarter `turn` round from the top. */
-function spinner(c: CanvasRenderingContext2D, w: number, h: number, share: number, width: number,
+export function spinner(c: CanvasRenderingContext2D, w: number, h: number, share: number, width: number,
   turn: number): void {
   const r = (Math.min(w, h) * share - width) / 2;
   c.lineWidth = width;

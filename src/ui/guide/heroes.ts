@@ -1,272 +1,374 @@
-// The guide's heroes: each class's page, made from its data (data/classes): its own figures, every skill as its
-// tooltip states it (ui/tooltip.ts: the hero's own figures for the class played, the base ones for the others), the
-// ways of holding its gear and the skills each gives (loot/loadout.ts, with gear made from its own item bases), its
-// staffs' schools, the gear it wears, and the loadouts and combos of data/guide.ts whose skills it has.
-import { SLOTS, SLOT_INFO } from '../../data/items';
-import { SCHOOLS } from '../../data/schools';
-import { BOW_TRIES, CLASS_NOTES, SCHOOL_NOTES, STYLE_NOTES, STYLE_TRIES, type ClassNote } from '../../data/guide';
-import { basesFor, gearOf, makeItem } from '../../loot/items';
-import { SKILL_KEYS, defaultLoadout, forStyle, weaponStyle, type Loadout } from '../../loot/loadout';
+// A hero's page of the guide: one screen, made from his data (data/classes). Down its left he stands in action, the
+// chosen weapon in his hands (`heroArt.ts`), under his name and over his figures. Beside him, a tab a way to fight
+// (`heroWays.ts`: what he holds, or his staff's school), and for the one chosen its good and bad sides, his skills as
+// a wall of their paintings, the combos they make, and one card that tells whatever was picked last: a skill as its
+// tooltip states it, a combo, how to play him, or his gear. What is picked is `HeroPick`; a click changes the parts it
+// changes alone (`heroParts`, `index.ts`). The words are data/guide.ts's.
+import { SLOTS, SLOT_INFO, STATS } from '../../data/items';
+import { CLASS_NOTES, type ClassNote, type ComboNote } from '../../data/guide';
+import { basesFor, gearOf, implicitsFor } from '../../loot/items';
+import { SKILL_KEYS, defaultLoadout, forStyle, usableWith } from '../../loot/loadout';
+import { input } from '../../core/input';
 import { G } from '../../state';
 import { skillTooltip } from '../tooltip';
 import { skillIconHTML } from '../skillArt';
 import { itemIconSVG } from '../itemIcons';
-import type { ClassDef, Item, Profile, SkillDef, SkillKey } from '../../types';
-import { esc, head, pic, keyCap, keySlot, num, para, points, secs, whole } from './parts';
-import { bars, keySequence } from './diagrams';
+import type { ClassDef, SkillDef, SkillKey, Slot } from '../../types';
+import { keyCap, num, pic, secs, whole } from './parts';
 import { skillHits } from '../skillDamage';
 import { CLASSES } from '../../data/classes/index';
 import { rangerShot } from '../../data/classes/ranger';
+import { sample, waysOf, type HeroWay } from './heroWays';
 
-const EMPTY_NOTE: ClassNote = { overview: '', tips: [], skills: {}, loadouts: [], combos: [] };
+const EMPTY_NOTE: ClassNote = { overview: '', tips: [], skills: {}, combos: [] };
 
 /** A class's notes (none yet: an empty one, its page made from its data alone). */
 export const classNote = (cls: ClassDef): ClassNote => CLASS_NOTES[cls.id] ?? EMPTY_NOTE;
 
 /** Each of the class's skills once (the draught is listed under several keys' defaults alike). */
-const skillsOf = (cls: ClassDef): SkillDef[] => cls.skills.filter((s, i) => cls.skills.findIndex((o) => o.impl === s.impl) === i);
-const skillOf = (cls: ClassDef, impl: string | null): SkillDef | undefined => (impl ? cls.skills.find((s) => s.impl === impl) : undefined);
-/** whether the page is of the hero being played: his own figures then */
-const played = (cls: ClassDef): boolean => G.player?.cls.id === cls.id;
+const skillsOf = (cls: ClassDef): SkillDef[] =>
+  cls.skills.filter((skill, i) => cls.skills.findIndex((other) => other.impl === skill.impl) === i);
+const skillOf = (cls: ClassDef, impl: string | null): SkillDef | undefined =>
+  (impl ? cls.skills.find((skill) => skill.impl === impl) : undefined);
 
-/** A skill's chip: its icon and name (laid over the icon's foot in a loadout's table). */
-function chip(def: SkillDef | undefined): string {
-  if (!def) return '<span class="gd-chip none"><span class="gd-cn">None</span></span>';
-  return `<span class="gd-chip" style="--c:${def.icon.color}"><span class="gd-ic">${skillIconHTML(def)}</span><span class="gd-cn">${def.name}</span></span>`;
+// --- what is picked ---------------------------------------------------------------------------------------------------
+
+/** What a hero's page shows: his way to fight, and what its card tells (`skill:nockShot`, `combo:2`, `play`, `gear`). */
+export interface HeroPick { way: string; card: string }
+const picks = new Map<string, HeroPick>();
+
+/** Whether `way` is how the hero being played fights now: his own figures then. */
+function inHand(cls: ClassDef, way: HeroWay): boolean {
+  if (G.player?.cls.id !== cls.id) return false;
+  const now = defaultLoadout(cls, gearOf(cls, G.profile.equipped));
+  return SKILL_KEYS.every((key) => now[key] === way.loadout[key]);
 }
 
-/** A loadout as the game's skill bar: a slot a key, each with its skill, laid on even columns. */
-function keysRow(cls: ClassDef, l: Partial<Loadout>): string {
-  const keys = SKILL_KEYS.filter((k) => k in l);
-  // (its count lays its columns out: one row while the page has room for it, else two even rows, styles/_guide.scss)
-  return `<div class="gd-keys" data-n="${keys.length}">${keys.map((k) => keySlot(k, skillOf(cls, l[k] ?? null))).join('')}</div>`;
+/** What `cls`'s page shows: what was last picked, else the way the hero played holds his weapons now and its attack. */
+export function pickOf(cls: ClassDef): HeroPick {
+  let pick = picks.get(cls.id);
+  if (!pick) {
+    const ways = waysOf(cls);
+    const way = ways.find((each) => inHand(cls, each)) ?? ways[0];
+    picks.set(cls.id, pick = { way: way.id, card: 'play' });
+  }
+  return pick;
 }
 
-/** The class's own figures, each a bar against the largest of every hero's. */
-function baseFigures(cls: ClassDef): string {
-  const b = cls.base;
-  const most = (get: (x: ClassDef['base']) => number): number => Math.max(...Object.values(CLASSES).map((c) => get(c.base)), 1e-6);
-  const bar = (label: string, get: (x: ClassDef['base']) => number, text: string, colour: string) =>
-    ({ label, share: get(b) / most(get), text, colour });
-  return head('Against the other heroes') + bars([
-    bar('Health', (x) => x.life, `${whole(b.life)} · +${num(b.lifeRegen)}/s`, 'var(--life-bar)'),
-    bar('Energy', (x) => x.energy, `${whole(b.energy)} · +${num(b.energyRegen)}/s`, 'var(--energy-bar)'),
-    bar('Speed', (x) => x.moveSpeed, `${num(b.moveSpeed)} m/s`, 'var(--highlight)'),
-    bar('Critical', (x) => x.crit, `${num(b.crit)}% · +${whole(b.critDmg)}%`, 'var(--accent)'),
-    bar('Armour', (x) => x.armor, `${num(b.armor)}% physical`, 'var(--frame)'),
-    bar('Resistance', (x) => x.resist, `${num(b.resist)}% magic`, 'var(--ally)'),
-  ]) + (cls.hall ? `<div class="gd-traits">${cls.hall.traits.map((t) => `<span>${t.label} <i style="--v:${t.value}"></i></span>`).join('')}</div>` : '');
+const wayOf = (cls: ClassDef): HeroWay => {
+  const ways = waysOf(cls);
+  return ways.find((way) => way.id === pickOf(cls).way) ?? ways[0];
+};
+
+/** `way` chosen. The card keeps to its key: the skill the new way has there. */
+export function pickWay(cls: ClassDef, id: string): void {
+  const before = wayOf(cls);
+  const pick = pickOf(cls);
+  pick.way = id;
+  const way = wayOf(cls);
+  const [kind, what] = pick.card.split(':');
+  if (kind === 'combo') pick.card = `skill:${way.loadout.mouse0}`;
+  if (kind !== 'skill') return;
+  const key = SKILL_KEYS.find((each) => before.loadout[each] === what);
+  if (key) pick.card = `skill:${way.loadout[key] ?? way.loadout.mouse0}`;
 }
 
-/** Every skill as its tooltip states it, with the class's own advice under it. */
-function skillCards(cls: ClassDef, note: ClassNote): string {
-  const mine = played(cls);
-  const cards = skillsOf(cls).map((def) => {
-    const card = skillTooltip(def, mine)().html;
-    const tip = note.skills[def.impl];
-    return `<div class="gd-skill"><div class="gd-skey">${keyCap(def.key)}<span class="gd-ic big">${skillIconHTML(def)}</span></div>`
-      + `<div class="gd-scard">${card}${tip ? `<div class="gd-tip">${tip}</div>` : ''}</div></div>`;
+export function pickCard(cls: ClassDef, card: string): void { pickOf(cls).card = card; }
+
+/** The picture of him the page shows (`heroArt.ts`). */
+export const artOf = (cls: ClassDef): `art:${string}:${string}` => `art:${cls.id}:${wayOf(cls).id}`;
+
+// --- his skills as the way holds them -----------------------------------------------------------------------------------
+
+/** `def` as it is with the way's weapon in hand (the first of its bases, or `base`): its figures, and a bolt's art. */
+function held(def: SkillDef, way: HeroWay, base = way.weapons[0] ?? null): SkillDef {
+  return def.impl === 'nockShot' ? rangerShot(def, base) : forStyle(def, (way.style || null) as never, base);
+}
+
+/** The way's skills: those on his keys, in their order (null: a key left free), then those he can bind besides. */
+function wall(cls: ClassDef, way: HeroWay): { key: SkillKey | null; def: SkillDef | null }[] {
+  const gear = gearOf(cls, way.equipped);
+  const bar = SKILL_KEYS.map((key) => ({ key, def: skillOf(cls, way.loadout[key]) ?? null }));
+  const bound = new Set(bar.map(({ def }) => def?.impl));
+  const spare = skillsOf(cls).filter((def) => !bound.has(def.impl) && usableWith(def, gear));
+  return [...bar, ...spare.map((def) => ({ key: null, def }))];
+}
+
+/** The combos of the notes this way can do. */
+function combosOf(cls: ClassDef, way: HeroWay): ComboNote[] {
+  const has = new Set(wall(cls, way).map(({ def }) => def?.impl));
+  return classNote(cls).combos.filter((combo) => combo.steps.every((impl) => has.has(impl)));
+}
+
+/** The cap of the key a skill is on; none on touch, whose buttons wear the skills' own paintings. */
+const capOf = (key: SkillKey | null | undefined): string => (key && !input.touchMode ? keyCap(key) : '');
+/** A skill's painting. */
+const art = (def: SkillDef): string => `<span class="gd-ic">${skillIconHTML(def)}</span>`;
+const tint = (def: SkillDef): string => `--c:${def.icon.color}`;
+
+// --- the page's parts -------------------------------------------------------------------------------------------------
+
+/** His name in the logo's forged steel, as the hall of heroes has it, without the hall's red glow behind it, hardly seen
+ *  over his scene. Its filter is worked a strip a frame (`data-strips`, `kit/svgArt.ts`): whole, it held the frame his
+ *  page is made in 14 to 21 ms. */
+const steelName = (cls: ClassDef): string =>
+  `<div class="gh-name" role="heading" aria-level="2" aria-label="${cls.name}">`
+  + '<svg viewBox="0 0 600 110" data-strips aria-hidden="true"><text x="300" y="86" text-anchor="middle" '
+  + 'font-family="Cinzel, Georgia, serif" font-weight="900" font-size="92" letter-spacing="10" fill="url(#logo-steel)" '
+  + `filter="url(#logo-metal)">${cls.name.toUpperCase()}</text></svg></div>`;
+
+/** His own figures; under the first three, a bar of their share of the most any hero has (under a percentage it read as
+ *  the percentage's own: 5% over a bar two thirds full). */
+function figures(cls: ClassDef): string {
+  const base = cls.base;
+  const most = (of: (from: ClassDef['base']) => number): number =>
+    Math.max(...Object.values(CLASSES).map((each) => of(each.base)), 1e-6);
+  const cell = (label: string, text: string, more: string, style = ''): string =>
+    `<div class="gh-fig"${style}><small>${label}</small><div class="gh-num"><b>${text}</b> <span>${more}</span></div></div>`;
+  const bar = (of: (from: ClassDef['base']) => number, colour: string): string =>
+    ` style="--c:${colour};--v:${(100 * of(base)) / most(of)}%"`;
+  return `<div class="gh-figs">${[
+    cell('Health', whole(base.life), `+${num(base.lifeRegen)}/s`, bar((from) => from.life, 'var(--life-bar)')),
+    cell('Energy', whole(base.energy), `+${num(base.energyRegen)}/s`, bar((from) => from.energy, 'var(--energy-bar)')),
+    cell('Speed', num(base.moveSpeed), 'm/s', bar((from) => from.moveSpeed, 'var(--highlight)')),
+    cell('Critical', `${num(base.crit)}%`, 'chance'),
+    cell('Armour', `${num(base.armor)}%`, 'physical'),
+    cell('Resistance', `${num(base.resist)}%`, 'magic'),
+  ].join('')}</div>`;
+}
+
+/** How he plays, five pips a trait. */
+function traits(cls: ClassDef): string {
+  const pips = (n: number): string => Array.from({ length: 5 }, (_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('');
+  return `<div class="gh-traits">${(cls.hall?.traits ?? []).map((trait) =>
+    `<div class="gh-trait" aria-label="${trait.label}, ${trait.value} of 5"><small>${trait.label}</small><em>${pips(trait.value)}</em></div>`).join('')}</div>`;
+}
+
+/** The light of the way chosen: his staff's crystal, or his own colour. */
+export const glowOf = (cls: ClassDef): string => wayOf(cls).colour ?? cls.accent;
+
+const scene = (cls: ClassDef): string =>
+  `${pic(artOf(cls), 'gh-hero')}<i class="gh-spin" aria-hidden="true"></i>${steelName(cls)}<div class="gh-role">${cls.hall?.role ?? ''}</div>`
+  + `<div class="gh-foot">${traits(cls)}${figures(cls)}</div>`;
+
+/** What a way's tab shows beside its name: what he holds, painted; a school's spell; bare hands' own blow. */
+function wayArt(cls: ClassDef, way: HeroWay): string {
+  const { weapon, offhand } = way.equipped;
+  if (cls.schools || !(weapon || offhand)) {
+    const spell = skillOf(cls, way.loadout.mouse0) ?? skillOf(cls, cls.schools?.bare ?? null);
+    return spell ? art(spell) : '';
+  }
+  return [weapon, offhand].map((item) => (item ? `<span class="gh-item">${itemIconSVG(item)}</span>` : '')).join('');
+}
+
+/** A tab's name, one of two words on two lines. */
+const onLines = (name: string): string => name.replace(/([- ])(?=\S)/, (between) => `${between.trim()}<br>`);
+
+const wayTabs = (cls: ClassDef): string => waysOf(cls).map((way) => {
+  const on = way.id === wayOf(cls).id;
+  return `<button class="gh-tab${on ? ' active' : ''}" data-gw="${way.id}" role="tab" aria-selected="${on}"`
+    + `${way.colour ? ` style="--c:${way.colour}"` : ''}><span class="gh-arms">${wayArt(cls, way)}</span>`
+    + `<b>${onLines(way.tab)}</b></button>`;
+}).join('');
+
+type Figure = [figure: string, of: string] | null;
+/** A spell's figures: what it deals a second on one foe (its first kind of hit over its cast and draw), how fast and how
+ *  wide: what a staff is chosen by. */
+function spellFigures(def: SkillDef): Figure[] {
+  const hit = skillHits(def, null)[0];
+  const each = hit ? (hit.rate ? hit.base * hit.rate : hit.base / Math.max(0.1, def.castTime + (def.draw ?? 0))) : 0;
+  return [def.heal && !def.damage ? [whole(def.heal), 'healed a second'] : [whole(each), 'damage a second'],
+    def.channel ? null : def.draw ? [num(def.draw, 2), 's to charge'] : [num(def.castTime, 2), 's a cast'],
+    def.radius ? [num(def.radius), 'm burst'] : def.width ? [num(def.width), 'm wide']
+      : def.splitCount ? [`${def.splitCount}`, 'splinters'] : null];
+}
+/** A weapon's: what its plain attack deals, how fast it comes, and what it gives back or how far it reaches. */
+function attackFigures(def: SkillDef): Figure[] {
+  const hit = skillHits(def, null)[0];
+  const shot = def.impl === 'nockShot';
+  return [hit ? [whole(hit.base), shot && !def.snap ? 'damage, fully drawn' : shot ? 'damage a shot' : 'damage a hit'] : null,
+    shot && !def.snap ? [num(def.draw ?? 0, 2), 's to draw'] : [num(def.castTime, 2), shot ? 's to reload' : 's to strike'],
+    def.gain ? [`+${def.gain}`, 'Energy a hit'] : def.range ? [num(def.range), 'm reach'] : null];
+}
+/** The figures of the way's plain attack, the units in small print (in the figures' own capitals "2.8 m" read as 2.8
+ *  million). */
+function wayFigures(cls: ClassDef, way: HeroWay): string {
+  const attack = skillOf(cls, way.loadout.mouse0);
+  if (!attack) return '';
+  const figures = cls.schools ? spellFigures(attack) : attackFigures(held(attack, way));
+  return `<div class="gh-spell">${figures.map((said) => (said ? `<span><b>${said[0]}</b> ${said[1]}</span>` : '')).join('')}</div>`;
+}
+
+/** The way in words: how it's fought with, and its good and bad sides. */
+function wayWords(cls: ClassDef): string {
+  const way = wayOf(cls);
+  const side = (kind: 'good' | 'bad', lines: string[]): string =>
+    `<ul class="gh-side ${kind}">${lines.map((line) => `<li>${line}</li>`).join('')}</ul>`;
+  return `<div class="gh-how"><h3>${way.name}</h3><p>${way.how}</p>${wayFigures(cls, way)}</div>`
+    + side('good', way.strengths) + side('bad', way.weaknesses);
+}
+
+/** `each` laid in rows, the first of `first` and the rest under it. */
+function rows(each: string[], first: number): string {
+  const row = (of: string[]): string => (of.length ? `<div class="gh-row n${of.length}">${of.join('')}</div>` : '');
+  return row(each.slice(0, first)) + row(each.slice(first));
+}
+
+/** The wall of his skills: two rows of four. */
+function tiles(cls: ClassDef): string {
+  const way = wayOf(cls), picked = pickOf(cls).card;
+  const each = wall(cls, way).map(({ key, def }) => {
+    // (on no key as he starts: "Any key" there read as the key that casts it, "Bind it" as an order)
+    const cap = key ? capOf(key) : '<kbd class="gd-key any" title="Bind it to any key">Not on bar</kbd>';
+    if (!def) return `<div class="gh-tile none">${cap}<b>Free</b><small>Bind any skill here</small></div>`;
+    const card = `skill:${def.impl}`;
+    return `<button class="gh-tile${card === picked ? ' active' : ''}" data-gp="${card}" style="${tint(def)}">`
+      + `${art(held(def, way))}${cap}<b>${def.name}</b></button>`;
   });
-  const whose = mine ? 'Figures are yours now, with your gear and attributes.' : `Base figures, before gear. Play the ${cls.name} to see your own.`;
-  return head('Skills') + para(`<span class="gd-dim">${whose}</span>`) + `<div class="gd-skills">${cards.join('')}</div>`;
+  return rows(each, 4);
 }
 
-/** An item of `base` for its icon. */
-const sample = (cls: ClassDef, slot: Item['slot'], base: string): Item => makeItem({ slot, cls, base, rarity: 'rare' });
+/** The combos the way can do, each its skills' paintings in order. */
+function combos(cls: ClassDef): string {
+  const way = wayOf(cls), picked = pickOf(cls).card;
+  const known = combosOf(cls, way);
+  const each = known.map((combo, i) => {
+    const steps = combo.steps.map((impl) => art(held(skillOf(cls, impl)!, way))).join('');
+    return `<button class="gh-combo${picked === `combo:${i}` ? ' active' : ''}" data-gp="combo:${i}">`
+      + `<span class="gh-steps">${steps}</span><b>${combo.name}</b></button>`;
+  });
+  return rows(each, known.length > 3 ? Math.ceil(known.length / 2) : 3);
+}
 
-/** The item bases' icons and names. */
-const baseRow = (cls: ClassDef, slot: Item['slot'], bases: string[]): string =>
-  `<div class="gd-bases">${bases.map((b) => `<span class="gd-base"><span class="gd-bic">${itemIconSVG(sample(cls, slot, b))}</span>${b}</span>`).join('')}</div>`;
+// --- the card ---------------------------------------------------------------------------------------------------------
 
-/** The figures of `as` that differ from the skill's own, `def`. */
+/** The card's head: a painting across it, its title over the painting's foot. */
+const banner = (def: SkillDef, title: string, under: string, cap = ''): string =>
+  `<div class="gh-banner" style="${tint(def)}">${art(def)}${cap}<h3>${title}</h3><small>${under}</small></div>`;
+const lines = (said: string[], kind = ''): string => `<ul class="gh-lines ${kind}">${said.map((line) => `<li>${line}</li>`).join('')}</ul>`;
+
+/** The figures of `as` that differ from `def`'s. */
 function changed(def: SkillDef, as: SkillDef): string {
   return [as.damage !== def.damage && `base damage ${whole(as.damage ?? 0)} (from ${whole(def.damage ?? 0)})`,
     as.castTime !== def.castTime && `${secs(as.castTime)} ${as.combo ? 'to open' : def.draw ? 'a reload' : 'a swing'} (from ${secs(def.castTime)})`,
-    as.gain !== def.gain && `+${as.gain} Energy a hit`, as.spin !== def.spin && `spins at ${num(as.spin ?? 0)} rad/s (from ${num(def.spin ?? 0)})`,
-    as.burn && as.burn !== def.burn && `a full draw burns for ${whole(as.burn.perSecond)} a second over ${secs(as.burn.seconds)}`].filter(Boolean).join(', ');
+    as.gain !== def.gain && `+${as.gain} Energy a hit`,
+    as.burn && as.burn !== def.burn && `a full draw burns for ${whole(as.burn.perSecond)} a second over ${secs(as.burn.seconds)}`,
+  ].filter(Boolean).join(', ');
 }
 
-/** A style's figures changed from the skill's own (a great weapon's slower, heavier blows...), with the first of
- *  `bases` in hand, and those of its other bases that shoot otherwise (an Ember Bow's Nockshot). */
-function tuned(cls: ClassDef, style: string, l: Loadout, bases: string[]): string {
-  const out: string[] = [];
-  for (const k of SKILL_KEYS) {
-    const def = skillOf(cls, l[k]);
-    if (!def) continue;
-    // (each bow's own Nockshot is given by the bow in hand, not its style: `rangerShot`)
-    const shot = def.impl === 'nockShot';
-    const as = shot ? rangerShot(def, bases[0] ?? null) : forStyle(def, style as never);
-    const figures = changed(def, as);
-    if (figures) out.push(`<b>${def.name}:</b> ${figures}.`);
-    for (const base of shot ? bases.slice(1) : []) {
-      const own = changed(def, rangerShot(def, base));
-      if (own && own !== figures) out.push(`<b>${def.name}, ${base}:</b> ${own}.`);
-    }
-    for (const base of cls.twoHanded ?? []) {
-      if (style !== 'twoHanded' || !def.weapons?.[base]) continue;
-      const tuned = forStyle(def, 'twoHanded', base);
-      out.push(`<b>${base}</b> · ${whole(tuned.damage ?? 0)} base damage, ${secs(tuned.castTime)} to open, +${tuned.gain} Energy a hit.`);
-    }
-  }
-  return out.length ? `<ul class="gd-list plain">${out.map((t) => `<li>${t}</li>`).join('')}</ul>` : '';
+/** The way's other weapons that change the skill, each its picture and the figures it changes. */
+function otherWeapons(cls: ClassDef, way: HeroWay, def: SkillDef): string {
+  const first = held(def, way);
+  const rows = way.weapons.slice(1).map((base) => ({ base, figures: changed(first, held(def, way, base)) }))
+    .filter(({ figures }) => figures);
+  return rows.map(({ base, figures }) => `<div class="gh-other"><span class="gh-item">${itemIconSVG(sample(cls, 'weapon', base))}</span>`
+    + `<span><b>${base}</b> ${figures}</span></div>`).join('');
 }
 
-/** The ways of holding a class's gear that change its skills: tried with gear of its own bases, each shown where it
- *  gives a loadout no way before it has. */
-function styles(cls: ClassDef): string {
-  const bows = cls.skills.some((s) => s.holds);
-  if (cls.schools || !(bows || cls.skills.some((s) => s.needs))) return '';
-  const weapons = basesFor('weapon', cls);
-  const two = weapons.filter((b) => cls.twoHanded?.includes(b)), one = weapons.filter((b) => !cls.twoHanded?.includes(b));
-  const shields = basesFor('offhand', cls);
-  const seen = new Set<string>();
-  const out: string[] = [];
-  const cols: { name: string; l: Loadout }[] = [];
-  for (const t of bows ? BOW_TRIES : STYLE_TRIES) {
-    if ((t.weapon === 'two' && !two.length) || (t.weapon === 'one' && !one.length)) continue;
-    if (t.off === 'one' && !(cls.dualWield && one.length)) continue;
-    if (t.off === 'shield' && !shields.length) continue;
-    const equipped: Profile['equipped'] = {};
-    const held2 = t.base ? [t.base] : two.filter((b) => !(bows && b === 'Crossbow'));
-    if (t.weapon) equipped.weapon = sample(cls, 'weapon', t.weapon === 'two' ? held2[0] : one[0]);
-    if (t.off === 'shield') equipped.offhand = sample(cls, 'offhand', shields[0]);
-    if (t.off === 'one') equipped.offhand = { ...sample(cls, 'weapon', one[0]) };
-    const gear = gearOf(cls, equipped);
-    const style = weaponStyle(cls, gear) ?? '';
-    const l = defaultLoadout(cls, gear);
-    const sig = JSON.stringify(l);
-    if (seen.has(sig)) continue;
-    seen.add(sig);
-    const note = STYLE_NOTES[t.id] ?? STYLE_NOTES[style];
-    cols.push({ name: note?.name ?? t.id, l });
-    const held = [t.weapon === 'two' ? baseRow(cls, 'weapon', held2) : t.weapon === 'one' ? baseRow(cls, 'weapon', one) : '',
-      t.off === 'shield' ? baseRow(cls, 'offhand', shields) : t.off === 'one' ? '<span class="gd-dim">and a second one-handed weapon</span>' : ''].join('');
-    out.push(`<div class="gd-style"><h4>${note?.name ?? esc(t.id)}</h4>${note?.how ? para(note.how) : ''}`
-      + (held ? `<div class="gd-held">${held}</div>` : `<div class="gd-dim">Nothing in either hand.</div>`)
-      + keysRow(cls, l) + tuned(cls, style, l, t.weapon === 'two' ? held2 : [])
-      + `<div class="gd-pros">${points('Strengths', note?.strengths ?? [], 'good')}${points('Weaknesses', note?.weaknesses ?? [], 'bad')}</div></div>`);
-  }
-  return out.length ? head('Weapon styles') + para('What you hold changes some of your skills. Equip a different weapon or off-hand and those keys change with it; each style keeps its own loadout.')
-    + compare(cols.map((c) => c.name), SKILL_KEYS.map((k) => ({ label: keyCap(k), cells: cols.map((c) => chip(skillOf(cls, c.l[k] ?? null))), differs: new Set(cols.map((c) => c.l[k])).size > 1 })), true)
-    + out.join('') : '';
+function skillCard(cls: ClassDef, way: HeroWay, impl: string): string {
+  const def = skillOf(cls, impl) ?? skillsOf(cls)[0];
+  const mine = inHand(cls, way);
+  const as = held(def, way);
+  const tip = classNote(cls).skills[def.impl];
+  const key = SKILL_KEYS.find((each) => way.loadout[each] === def.impl);
+  return banner(as, def.name, def.tags.join(' · '), capOf(key))
+    + `<div class="gh-text"><div class="gd-scard">${skillTooltip(mine ? def : as, mine)().html}</div>`
+    + otherWeapons(cls, way, def)
+    + (tip ? lines(Array.isArray(tip) ? tip : [tip], 'tips') : '')
+    + `<small class="gh-whose">${mine ? 'Your own figures, with your gear.' : 'Base figures, before gear.'}</small></div>`;
 }
 
-/** A class whose weapons have schools (the mage's staffs): each school's spell, and none held. */
-function schools(cls: ClassDef): string {
-  const sc = cls.schools;
-  if (!sc) return '';
-  const mine = played(cls);
-  const bases = basesFor('weapon', cls);
-  const cols: { title: string; colour: string; spell?: SkillDef }[] = [];
-  const rows = [...sc.roll, 'bare' as const].map((school) => {
-    const equipped: Profile['equipped'] = school === 'bare' ? {} : { weapon: makeItem({ slot: 'weapon', cls, base: bases[0], school }) };
-    const l = defaultLoadout(cls, gearOf(cls, equipped));
-    const spell = skillOf(cls, school === 'bare' ? sc.bare : l.mouse0);
-    const note = SCHOOL_NOTES[school];
-    const colour = school === 'bare' ? 'var(--ink)' : '#' + SCHOOLS[school].color.toString(16).padStart(6, '0');
-    const title = school === 'bare' ? 'No staff' : `School of ${SCHOOLS[school].name}`;
-    const card = spell ? skillTooltip(spell, mine)().html : '';
-    cols.push({ title, colour, spell });
-    return `<div class="gd-style" style="--c:${colour}"><h4 style="color:${colour}">${title}</h4>${note ? para(note.how) : ''}`
-      + `<div class="gd-scard">${card}</div>`
-      + `<div class="gd-pros">${points('Strengths', note?.strengths ?? [], 'good')}${points('Weaknesses', note?.weaknesses ?? [], 'bad')}</div></div>`;
+/** the longest a skill's line runs before it's cut at a comma */
+const LINE_MOST = 90;
+/** What a skill does in a line: its description's first sentence, a long one's first clause. */
+function inShort(def: SkillDef): string {
+  const said = def.desc.split(/[.:;](?:\s|$)/)[0];
+  const comma = said.indexOf(',', LINE_MOST / 3);
+  return `${said.length > LINE_MOST && comma > 0 ? said.slice(0, comma) : said}.`;
+}
+
+/** A combo's card: its skills across the head, how it goes, and each skill in turn with its key, a click away from its
+ *  own card. */
+function comboCard(cls: ClassDef, way: HeroWay, combo: ComboNote): string {
+  const steps = combo.steps.map((impl) => held(skillOf(cls, impl)!, way));
+  const rows = steps.map((def) => {
+    const key = SKILL_KEYS.find((each) => way.loadout[each] === def.impl);
+    return `<button class="gh-step" data-gp="skill:${def.impl}" style="${tint(def)}"><span class="gh-shot">${art(def)}${capOf(key)}</span>`
+      + `<span class="gh-does"><b>${def.name}</b><small>${inShort(def)}</small></span></button>`;
   });
-  return head('Staffs and their schools')
-    + para(`Every weapon you find is attuned to a school, shown by its crystal's colour and its tooltip. The school, not the weapon's name, decides the spell on your left click: any of ${bases.join(', ')} can carry any school.`)
-    + baseRow(cls, 'weapon', bases) + schoolTable(cols)
-    + '<p class="gd-note">A second on one foe: a hit over its cast (a held charge at its fullest), before gear; splits, bursts on a pack and burns add more.</p>'
-    + rows.join('');
+  return `<div class="gh-banner combo">${steps.map(art).join('')}<h3>${combo.name}</h3><small>Combo</small></div>`
+    + `<div class="gh-text"><p>${combo.how}</p><div class="gh-line-up n${steps.length}">${rows.join('')}</div></div>`;
 }
 
-/** The schools' spells side by side: what each deals a second on one foe (its first kind of hit as the skill's own code
- *  states it, `skillHits`, over its cast and draw), how it's cast, how wide, and its cost. */
-function schoolTable(cols: { title: string; colour: string; spell?: SkillDef }[]): string {
-  const hits = (d?: SkillDef): number => {
-    const h = d ? skillHits(d, null)[0] : undefined;
-    if (!d || !h) return 0;
-    return h.rate ? h.base * h.rate : h.base / Math.max(0.1, d.castTime + (d.snap ? 0 : d.draw ?? 0));
-  };
-  const most = Math.max(...cols.map((c) => hits(c.spell)), 1);
-  const cast = (d?: SkillDef): string => (!d ? '—' : d.channel ? 'held, a beam' : d.snap ? 'at once' : d.draw ? `held up to ${secs(d.draw)}` : secs(d.castTime));
-  const what = (d?: SkillDef): string => {
-    if (!d) return '—';
-    if (d.heal && !d.damage) {
-      const share = d.healPct ? ` + ${num(d.healPct * 100)}% of most Health` : '';
-      const ramp = d.ramp ? `, up to ×${num(d.ramp.most)} held` : '';
-      return `<span class="gd-heal">heals ${whole(d.heal)}/s${share}${ramp}</span>`;
-    }
-    return `${whole(hits(d))}<span class="gd-cell-bar" style="--v:${(hits(d) / most) * 100}%"></span>`;
-  };
-  return compare(cols.map((c) => `<span style="color:${c.colour}">${c.title.replace('School of ', '')}</span>`), [
-    { label: 'Left click', cells: cols.map((c) => chip(c.spell)) },
-    { label: 'A second, one foe', cells: cols.map((c) => what(c.spell)) },
-    { label: 'Cast', cells: cols.map((c) => cast(c.spell)) },
-    { label: 'Area', cells: cols.map((c) => (c.spell?.radius ? `${num(c.spell.radius)} m round` : c.spell?.width ? `a ${num(c.spell.width)} m line` : c.spell?.splitCount ? `splits in ${c.spell.splitCount}` : 'one target')) },
-    { label: 'Energy', cells: cols.map((c) => (!c.spell?.cost ? 'none' : `${c.spell.cost}${c.spell.channel ? '/s' : ''}`)) },
-  ]);
+function playCard(cls: ClassDef, way: HeroWay): string {
+  const note = classNote(cls);
+  // (under the way's own attack: under the hero's one showpiece the card looked the same whatever way was chosen)
+  const face = held(skillOf(cls, way.loadout.mouse0) ?? skillsOf(cls)[0], way);
+  return banner(face, `How to play the ${cls.name}`, cls.hall?.role ?? '')
+    + `<div class="gh-text"><p class="gh-line">${cls.tagline}</p><p>${note.overview}</p>${lines(note.tips, 'tips')}`
+    + (way.more.length ? `<h4>${way.name}</h4>${lines(way.more, 'tips')}` : '') + '</div>';
 }
 
-/** A table of things side by side: a column each, a row each, the rows that differ marked; `keys` when its rows are a
- *  loadout's keys (equal columns, the skills larger). */
-function compare(titles: string[], rows: { label: string; cells: string[]; differs?: boolean }[], keys = false): string {
-  // (a keys table's names one size, its longest's in letters (`--len`), and its headers never broken at a hyphen)
-  const longest = Math.max(0, ...rows.flatMap((r) => r.cells.map((c) => c.replace(/<[^>]*>/g, '').length)));
-  const heads = keys ? titles.map((t) => t.replace(/-/g, '\u2011')) : titles;
-  const style = keys ? ` style="--len:${longest}"` : '';
-  return `<div class="gd-compare${keys ? ' keys' : ''}"${style}><table><thead><tr><th></th>${heads.map((t) => `<th>${t}</th>`).join('')}</tr></thead><tbody>`
-    + rows.map((r) => `<tr${r.differs ? ' class="differs"' : ''}><th>${r.label}</th>${r.cells.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')
-    + '</tbody></table></div>';
+/** The stats every item of `slot` has, whatever else it rolls, as the item's own card names them. */
+const always = (cls: ClassDef, slot: Slot): string =>
+  implicitsFor(slot, cls).map(([stat]) => STATS[stat].fmt.replace(/^[+-]?\{v\}%?\s*/, '')).join(', ');
+
+/** the letters past which an item's name takes half the card's width, not a third */
+const LONG_NAME = 12;
+/** The gear for this way: what it's fought with, then what he wears, each slot with the stats it always gives. */
+function gearCard(cls: ClassDef, way: HeroWay): string {
+  const row = (label: string, slot: Slot, bases: string[]): string =>
+    `<div class="gh-slot"><div class="gh-gives"><h4>${label}</h4><small>${always(cls, slot)}</small></div>`
+    + `<div class="gh-wears${bases.some((base) => base.length > LONG_NAME) ? ' long' : ''}">${bases.map((base) => `<span class="gh-wear"><span class="gh-item">${
+      itemIconSVG(sample(cls, slot, base))}</span><span class="gh-worn">${base}</span></span>`).join('')}</div></div>`;
+  const shield = way.equipped.offhand?.slot === 'offhand';
+  const both = way.equipped.offhand?.slot === 'weapon';
+  // (a mage's off-hand is his whatever his staff is)
+  const other = shield ? way.offhands : cls.schools ? basesFor('offhand', cls) : [];
+  const hands = [way.weapons.length ? row(both ? 'In each hand' : 'Weapon', 'weapon', way.weapons) : '',
+    other.length ? row('Off-hand', 'offhand', other) : ''].join('');
+  const worn = SLOTS.filter((slot) => slot !== 'weapon' && slot !== 'offhand' && !cls.excludeSlots?.includes(slot))
+    .map((slot) => row(SLOT_INFO[slot].label, slot, basesFor(slot, cls)));
+  return `<div class="gh-text gh-gear"><p>${hands ? '' : 'Keep both hands empty: a weapon or a shield changes your skills. '}`
+    + `Every piece gives the stats beside its name, and the rarer it is, the more it adds.</p>${hands}${worn.join('')}</div>`;
 }
 
-/** The gear the class wears: each slot's bases, and what each slot gives of its own. */
-function gear(cls: ClassDef): string {
-  const rows = SLOTS.filter((s) => !cls.excludeSlots?.includes(s)).map((slot) => {
-    const bases = basesFor(slot, cls);
-    const two = slot === 'weapon' ? bases.filter((b) => cls.twoHanded?.includes(b)) : [];
-    const twoNote = two.length === bases.length && two.length ? ' (two-handed)' : two.length ? ` (${two.join(', ')} two-handed)` : '';
-    return `<div class="gd-gslot"><span class="gd-tl">${SLOT_INFO[slot].label}${twoNote}</span>${baseRow(cls, slot, bases)}</div>`;
-  });
-  return head('Gear') + `<div class="gd-gear">${rows.join('')}</div>`;
+function card(cls: ClassDef): string {
+  const way = wayOf(cls);
+  const [kind, what] = pickOf(cls).card.split(':');
+  const known = combosOf(cls, way);
+  const combo = kind === 'combo' ? known[Number(what)] : undefined;
+  const tab = (id: string, label: string, on: boolean): string =>
+    `<button class="gh-turn${on ? ' active' : ''}" data-gp="${id}" role="tab" aria-selected="${on}">${label}</button>`;
+  const told = kind === 'play' ? playCard(cls, way) : kind === 'gear' ? gearCard(cls, way)
+    : combo ? comboCard(cls, way, combo) : skillCard(cls, way, what);
+  const skill = kind === 'skill' ? pickOf(cls).card : `skill:${way.loadout.mouse0}`;
+  return `<div class="gh-turns" role="tablist">${tab('play', 'How to play', kind === 'play')}`
+    + `${tab(skill, 'Skill', kind === 'skill')}${known.length ? tab(combo ? pickOf(cls).card : 'combo:0', 'Combo', !!combo) : ''}`
+    + `${tab('gear', 'Gear', kind === 'gear')}</div><div class="gh-told">${told}</div><i class="gh-fade"></i>`;
 }
 
-/** The loadouts of the notes whose every skill the class has. */
-function loadouts(cls: ClassDef, note: ClassNote): string {
-  const has = (impl: string): boolean => cls.skills.some((s) => s.impl === impl);
-  const ok = note.loadouts.filter((l) => Object.values(l.keys).every((impl) => !impl || has(impl)));
-  if (!ok.length) return '';
-  return head('Loadouts that work') + para('<span class="gd-dim">Bind any skill to any key in the inventory: click a key, then a skill.</span>')
-    + ok.map((l) => `<div class="gd-load"><h4>${l.name}</h4>${keysRow(cls, l.keys as Partial<Loadout>)}${para(l.why)}</div>`).join('');
-}
-
-/** The combos of the notes whose every skill the class has: a card each, laid two or three across, its steps the
- *  skill bar's slots by the key each is on by default, an arrow between. */
-function combos(cls: ClassDef, note: ClassNote): string {
-  const ok = note.combos.filter((c) => c.steps.every((impl) => skillOf(cls, impl)));
-  if (!ok.length) return '';
-  const step = (impl: string): string => { const def = skillOf(cls, impl)!; return keySlot(def.key as SkillKey, def); };
-  const cards = ok.map((c) => `<div class="gd-combo"><h4>${c.name}</h4>${keySequence(c.steps.map(step))}${para(c.how)}</div>`);
-  return head('Combos') + `<div class="gd-combos">${cards.join('')}</div>`;
-}
+/** The page's parts by where they go: a click writes again those it changed. */
+export const heroParts = (cls: ClassDef): Record<string, string> => ({
+  '.gh-scene': scene(cls),
+  '.gh-tabs': wayTabs(cls),
+  '.gh-way': wayWords(cls),
+  '.gh-wall': tiles(cls),
+  '.gh-combos': combos(cls),
+  '.gh-card': card(cls),
+});
 
 /** A class's page. */
 export function heroPage(cls: ClassDef): string {
-  const note = classNote(cls);
-  let html = `<div class="gd-top">${pic(`hero:${cls.id}`, 'gd-portrait')}`
-    + `<div class="gd-title"><h2 style="color:${cls.accent}">${cls.name}</h2>`
-    + `<div class="gd-sub">${cls.hall?.role ?? ''}</div><p class="gd-p"><i>${cls.tagline}</i></p></div></div>`;
-  html += baseFigures(cls);
-  if (note.overview) html += head('How to play') + para(note.overview);
-  html += points('Tips', note.tips);
-  html += skillCards(cls, note);
-  html += styles(cls) + schools(cls);
-  html += loadouts(cls, note) + combos(cls, note);
-  html += gear(cls);
-  return html;
+  const parts = heroParts(cls);
+  const part = (name: string, more = ''): string => `<div class="gh-${name}"${more}>${parts[`.gh-${name}`]}</div>`;
+  return `<div class="gh" data-c="${cls.id}" style="--c:${glowOf(cls)}">${part('scene')}<div class="gh-main">${part('tabs', ' role="tablist"')}${part('way')}`
+    + `<div class="gh-floor"><div class="gh-left">${part('wall')}<div class="gh-head"><i></i><b>Combos</b><i></i></div>${part('combos')}</div>${part('card')}</div></div></div>`;
 }
 
 /** What a class's notes are missing (a skill with no advice, no notes at all), for the dev build's warning. */
 export function missingNotes(cls: ClassDef): string[] {
   const note = CLASS_NOTES[cls.id];
   if (!note) return [`class ${cls.id}`];
-  return skillsOf(cls).filter((s) => !note.skills[s.impl]).map((s) => `${cls.id} skill ${s.impl}`);
+  return skillsOf(cls).filter((skill) => !note.skills[skill.impl]).map((skill) => `${cls.id} skill ${skill.impl}`);
 }
