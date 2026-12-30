@@ -3,7 +3,7 @@
 // page where there is none.
 import { KEEP, type Spot } from '../../../data/castlePlan';
 import type { SheetPainted, SheetScale, SheetView } from '../../../ui/mapSheetArt';
-import type { FloorPicture, FloorShot } from '../../placeMap';
+import type { FloorShot, SheetFloor } from '../../placeMap';
 import { boxed, circle, outlined, standing, type Ctx, type Metre } from './ink';
 import { KEEP_FLOORS, type KeepPlace } from './keepFloors';
 import { DOOR, FLOOR_ROUND } from './roomsMap';
@@ -37,8 +37,8 @@ const DAYLIGHT = 'rgba(120,112,98,.42)';
 const WALLS_TOP = '#6f675a';
 /** how high they stand over the court with a floor laid open (m), for their shadow */
 const WALLS_CUT = 4.3;
-/** A floor as its minimap has it painted, or drawn to be looked at close, in its place of the keep's. */
-type Laid = (FloorPicture | FloorShot) & { place: KeepPlace };
+/** A floor in its place of the keep's. */
+type Laid = SheetFloor & { place: KeepPlace };
 
 /** `shot`'s floor painted on the sheet itself, its picture between its walls. */
 function* paintFloor(c: Ctx, metre: Metre, { place, floor, picture, from, to }: FloorShot & { place: KeepPlace }): Generator<void> {
@@ -66,7 +66,9 @@ function* layFloor(c: Ctx, metre: Metre, laid: Laid): Generator<void> {
   within.addPath(outs());
   c.clip(within);
   if ('from' in laid) yield* paintFloor(c, metre, laid);
-  else {
+  else if ('planned' in laid) {
+    yield* KEEP_FLOORS[laid.place][laid.floor].paint!(c, { metre, reach: FLOOR_ROUND.r, pictured: false, lay: () => undefined });
+  } else {
     const { picture, reach } = laid;
     c.imageSmoothingQuality = 'high';
     c.drawImage(picture, -reach, -reach, reach * 2, reach * 2);

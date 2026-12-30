@@ -8,20 +8,23 @@
 // stepped by the game's frames (`updateVillageMap`), from the press itself: the sheet is drawn ahead by placeSheets.ts, as
 // shapes the GPU draws at any size, and one not drawn yet is unfolded as the best there is. In a place with a large map of its own (`PlaceMap.sheet`,
 // world/placeMap.ts: Highwarden) that one is unfolded in its stead. The whole of it: docs/agents/village-map.md.
-import { houseInVillage, HOUSES, HOUSE_OBJECTS, type RoomId } from '../data/houses';
+import type { Destination } from '../data/doorWays';
+import { houseInVillage, HOUSE_OBJECTS, type RoomId } from '../data/houses';
 import { G } from '../state';
-import { COTTAGES, VILLAGE_OBJECTS, YARD, yardToWorld, type VillageObject } from '../data/village';
+import { VILLAGE_OBJECTS, type VillageObject } from '../data/village';
 import { sfx } from '../core/audio';
 import { completeStep } from '../game/training';
 import { input, isDown } from '../core/input';
 import { viewMode, viewSettled } from '../core/renderer';
-import { toSheet, VILLAGE_SHEET } from './villageMapArt';
-import { drawVillageAhead, floorHere, placeSheetHere, sheetFor, sheetHere, stepPlaceSheet, type SheetPicture } from './placeSheets';
+import { VILLAGE_SHEET } from './villageMapArt';
+import { drawVillageAhead, floorHere, isSheetDrawn, placeSheetHere, sheetFor, sheetHere, stepPlaceSheet, type SheetPicture } from './placeSheets';
 import { dropShapes, putShapes, SHAPES, shapesReady, slowShapes } from '../engine/shapePictures';
-import { onSheet } from './mapSheetArt';
+import { offSheet, onSheet } from './mapSheetArt';
+import { dropLevel, levelPicked, levelShown, levelSwitch, looksElsewhere, type OnSheet } from './mapLevels';
+import { placeNames, villageNames, type MapNames } from './mapNameButtons';
 import { placeMapHere, placeTitle } from './placeMinimap';
 import { leavesAt } from './villageMapFold';
-import { mapMoving, mapView, stepMapZoom } from './villageMapGestures';
+import { askWhatLeads, mapDragged, mapMoving, mapView, onMapAt, stepMapZoom } from './villageMapGestures';
 import { MapPace } from './villageMapPace';
 import { isZoomed, type OnBox } from './villageMapZoom';
 import { layRoomKey, lightHisRoom } from './roomKey';
@@ -29,13 +32,8 @@ import { clearOfHim, layNames as layNamesOn } from './villageMapNames';
 import { leavesBeforeCamera, putLeavesAway, type MapLeaves } from './villageMapLeaves';
 import { BEHIND, PAPER } from './villageMapPaper';
 import { holdMap, mapHoldable } from '../entities/heldMap';
-import type { PlaceSheet, SheetName } from '../world/placeMap';
+import type { SheetGoes, SheetName } from '../world/placeMap';
 
-/** the objects named beside their places (to the east), not over them: the rack's, which over it stood in one row with
- *  the Sparring Shade's and the campfire's, the three pushed into strips across a phone's sheet */
-const NAMED_BESIDE = new Set(['rack']);
-/** where in the training yard its name points: a share of the way from its middle to its back */
-const YARD_NAMED_AT = 0.45;
 /** how long it takes to unfold or fold away (s): the packet up, the half behind it dropped, its leaves drawn out
  *  (1.5 and, in his hands, 2.1 till the owner asked: "map should unfold 1.5x faster") */
 const FOLD_TIME = 1;
@@ -52,27 +50,20 @@ export const LOWER_TIME = 0.5;
 const LOWER_SHARE = LOWER_TIME / (LOWER_TIME + HELD_TIME);
 
 export interface VillageMapHooks {
-  /** an object picked on the map: the hero walks there and uses it */
-  go(o: VillageObject): void;
-  /** a place picked on the map that has nothing to use (the training yard): the hero walks there, on a floor `floor` m high */
-  walk(x: number, z: number, floor?: number): void;
+  /** an object picked on the map: the hero walks there and uses it, through each door on the way. Whether there's a way. */
+  go(o: VillageObject): boolean;
+  /** a spot picked on the map, wherever it is: the hero walks there. Whether there's a way. */
+  walk(to: Destination): boolean;
 }
 
 let hooks: VillageMapHooks;
 let root: HTMLElement, frame: HTMLElement, sheet: HTMLElement, paper: HTMLElement, you: HTMLElement, namesOn: HTMLElement,
   hint: HTMLElement, key: HTMLElement, tools: HTMLElement;
-/** a name gone into: its line naming the partners inside, and what that last said (ui/houseMarks.ts) */
-interface HouseName { rooms: readonly RoomId[]; button: HTMLElement; inside: HTMLElement; says: string }
-/** each house's of the village, and those of the place whose own map is shown */
-const houseNames: HouseName[] = [];
-let placeHouses: HouseName[] = [];
-/** the village's names, put back as its map is next unfolded */
-let villageNames: Element[] = [];
+/** the village's names, made once, and those on the sheet: these, or the ones a place's own map gave */
+let villages: MapNames, named: MapNames;
 /** What's on the sheet: the place it's of and which of its floors, for its names and his mark, and its picture. */
-interface Shown { place: PlaceSheet; floor: number; picture: SheetPicture }
+interface Shown extends OnSheet { picture: SheetPicture }
 let shown: Shown | null = null;
-/** the names on it, as a place's own map gave them (none: the village's) */
-let shownNames: readonly SheetName[] | null = null;
 /** the real sheet to stand before the camera this frame, once the camera is placed (none in his hands or flat) */
 let beforeCamera: MapLeaves | null = null;
 /** whether it's wanted open, how far it's open (0 folded away, 1 flat) */
@@ -128,11 +119,6 @@ const STICK_WALKS = 0.1;
 /** Whether the player is walking him now: a walking key held, or the touch stick pushed. */
 const walking = (): boolean => WALK_KEYS.some(isDown) || Math.hypot(input.stick.x, input.stick.y) > STICK_WALKS;
 
-/** A house, a door in it (inline SVG, in the name's colour): a house to go into. */
-const HOUSE_ICON = '<svg class="vm-house" viewBox="0 0 16 16" aria-hidden="true">'
-  + '<path d="M1.5 8 8 2l6.5 6h-2v6h-9V8z" fill="currentColor"/>'
-  + '<path d="M6.5 14v-4h3v4z" fill="#f0e2c4"/></svg>';
-
 /** The map's markup filled in: its names, its mark. */
 export function initVillageMap(h: VillageMapHooks): void {
   hooks = h;
@@ -143,66 +129,15 @@ export function initVillageMap(h: VillageMapHooks): void {
   hint = root.querySelector<HTMLElement>('.vm-hint')!;
   key = root.querySelector<HTMLElement>('.vm-key')!;
   paper = sheet.querySelector<HTMLElement>('.vm-paper')!;
-  const names = namesOn = sheet.querySelector<HTMLElement>('.vm-names')!;
-  for (const o of VILLAGE_OBJECTS) {
-    const b = document.createElement('button');
-    b.className = 'vm-name';
-    b.dataset.use = o.use;
-    b.classList.toggle('beside', NAMED_BESIDE.has(o.id));
-    if (o.biome) b.dataset.biome = o.biome;
-    b.textContent = o.name;
-    const [u, v] = toSheet(o.at[0], o.at[1]);
-    b.style.left = `${u * 100}%`;
-    b.style.top = `${v * 100}%`;
-    b.addEventListener('click', () => {
-      sfx.click();
-      setVillageMap(false);
-      hooks.go(o);
-    });
-    names.append(b);
-  }
-  // (the houses walked into, a house drawn before each name: from play, "something that indicates that you can go in
-  // it"; its tail on the house's middle, a click walking him to its door and in)
-  for (const o of HOUSE_OBJECTS) {
-    if (o.room || !o.into) continue;
-    const b = document.createElement('button');
-    b.className = 'vm-name';
-    b.dataset.use = o.use;
-    houseNames.push(asHouse(b, o.name, [o.into]));
-    b.setAttribute('aria-label', `${o.name}: go in`);
-    const cottage = COTTAGES[HOUSES[o.into].cottage!];
-    const [u, v] = toSheet(cottage.x, cottage.z);
-    b.style.left = `${u * 100}%`;
-    b.style.top = `${v * 100}%`;
-    b.addEventListener('click', () => {
-      sfx.click();
-      setVillageMap(false);
-      hooks.go(o);
-    });
-    names.append(b);
-  }
-  // (the training yard has nothing to use, but is a place to go: from play, "why I cannot click training yard ?")
-  const yard = document.createElement('button');
-  yard.className = 'vm-name';
-  yard.dataset.use = 'yard';
-  yard.textContent = 'Training Yard';
-  // (its name points into its back half, where nothing else is named: at its middle the name stood in one row with the
-  // Weapons Rack's, beside it at the fence, and on a 1920x1080 screen the two were pushed apart, the rack's 83 px off
-  // its swords and still on the yard's)
-  const [yx, yz] = yardToWorld(0, 0), [yu, yv] = toSheet(...yardToWorld(0, YARD_NAMED_AT * YARD.halfZ));
-  yard.style.left = `${yu * 100}%`;
-  yard.style.top = `${yv * 100}%`;
-  yard.addEventListener('click', () => {
-    sfx.click();
-    setVillageMap(false);
-    hooks.walk(yx, yz);
-  });
-  names.append(yard);
-  villageNames = [...names.children];
+  namesOn = sheet.querySelector<HTMLElement>('.vm-names')!;
+  named = villages = villageNames(pick);
+  namesOn.append(...villages.all);
   you = sheet.querySelector<HTMLElement>('.vm-you')!;
   root.querySelector<HTMLElement>('.vm-close')!.addEventListener('click', () => setVillageMap(false));
   // (a click on the parchment's margin, off the sheet, folds it away)
   root.addEventListener('click', (e) => { if (e.target === root) setVillageMap(false); });
+  sheet.addEventListener('click', pickSpot);
+  askWhatLeads((at) => !!spotUnder(at));
   addEventListener('resize', () => {
     if (!wanted) return;
     if (!namesToLay) layNames();
@@ -210,64 +145,43 @@ export function initVillageMap(h: VillageMapHooks): void {
   });
 }
 
-/** `button` made a house's, a house drawn before its name `text`, for the partners inside `rooms` to be named under it. */
-function asHouse(button: HTMLElement, text: string, rooms: readonly RoomId[]): HouseName {
-  button.innerHTML = `${HOUSE_ICON}<span></span><small class="vm-inside" hidden></small>`;
-  button.querySelector('span')!.textContent = text;
-  return { rooms, button, inside: button.querySelector<HTMLElement>('.vm-inside')!, says: '' };
+/** What a click on the map asks for set about, and the map put away for it; with no way there it stays open, and says so. */
+function pick(goes: SheetGoes | null): void {
+  if (!goes || !setsOut(goes)) {
+    sfx.denied('target');
+    return;
+  }
+  sfx.click();
+  setVillageMap(false);
 }
 
-/** `text`'s words as the one line or the two they're lettered in (`layNames`), parted nearest its middle. */
-function wordsOf(text: string): HTMLElement[] {
-  const spaces = [...text].flatMap((letter, nth) => (letter === ' ' ? [nth] : []));
-  const off = (nth: number): number => Math.abs(nth - text.length / 2);
-  const parted = spaces.sort((one, other) => off(one) - off(other))[0] ?? text.length;
-  return [text.slice(0, parted), text.slice(parted + 1)].filter(Boolean).map((words) => {
-    const line = document.createElement('span');
-    line.textContent = words;
-    return line;
-  });
+/** He sets out where `goes` says. Whether there's a way. */
+function setsOut(goes: SheetGoes): boolean {
+  if ('walk' in goes) return hooks.walk(goes.walk);
+  const used = [...VILLAGE_OBJECTS, ...HOUSE_OBJECTS].find(({ id }) => id === goes.use);
+  return !!used && hooks.go(used);
 }
 
-/** A name of the place's own map, a button that takes him there; or what says which of its floors is shown. */
-function placeName({ text, at: [x, z], goes, room, into }: SheetName): HTMLElement {
-  const button = document.createElement(goes ? 'button' : 'div');
-  button.className = `vm-name${room ? ' room' : ''}${goes ? '' : ' floor'}`;
-  const { view } = shown!.place;
-  if (into) {
-    button.dataset.use = 'enter';
-    placeHouses.push(asHouse(button, text, into));
-  } else if (room) {
-    const across = view.x1 - view.x0;
-    button.dataset.wide = String(room.wide / across);
-    button.dataset.deep = String(room.deep / across);
-    button.dataset.rim = String((room.rim ?? 0) / across);
-    button.setAttribute('aria-label', text);
-    const number = document.createElement('span');
-    number.className = 'vm-number';
-    number.hidden = true;
-    button.replaceChildren(...wordsOf(text), number);
-  } else button.textContent = text;
-  const [u, v] = onSheet(view, x, z);
-  button.style.left = `${u * 100}%`;
-  button.style.top = `${v * 100}%`;
-  if (!goes) return button;
-  button.addEventListener('click', () => {
-    sfx.click();
-    setVillageMap(false);
-    if ('walk' in goes) hooks.walk(...goes.walk, goes.up);
-    else {
-      const used = HOUSE_OBJECTS.find(({ id }) => id === goes.use);
-      if (used) hooks.go(used);
-    }
-  });
-  return button;
+/** Where the spot of the open sheet under `at` leads, if anywhere. */
+function spotUnder(at: { clientX: number; clientY: number }): SheetGoes | null {
+  const { x, y } = onMapAt(at);
+  if (!shown || Math.min(x, y) < 0 || Math.max(x, y) > 1) return null;
+  return shown.place.spotAt(...offSheet(shown.place.view, x, y), shown.floor);
 }
 
-/** The map of where he is put on the sheet as it's drawn now, or the best there is till it's drawn. Whether it's of another place
- *  or floor. */
+/** A click on the sheet itself: he walks to what's shown there. */
+function pickSpot(event: MouseEvent): void {
+  const onName = (event.target as Element).closest('.vm-name');
+  if (!onName && root.classList.contains('flat') && !mapDragged()) pick(spotUnder(event));
+}
+
+/** Where he is: the place's sheet, and the floor of it. */
+const hisLevel = (): OnSheet => ({ place: sheetHere(), floor: floorHere() });
+
+/** The map of where he is, or of the level he looks at, put on the sheet as it's drawn now, or the best there is till it's drawn. Whether
+ *  it's of another place or floor. */
 function putHereOn(): boolean {
-  const place = sheetHere(), floor = floorHere(), picture = sheetFor(place, floor), before = shown;
+  const { place, floor } = levelShown(hisLevel(), isSheetDrawn), picture = sheetFor(place, floor), before = shown;
   if (picture.shapes) putShapes(SHAPES.map, picture.shapes);
   paper.dataset.sheet = picture.shapes ? picture.key : '';
   if (before?.place === place && before.floor === floor && before.picture === picture) return false;
@@ -277,28 +191,34 @@ function putHereOn(): boolean {
   return true;
 }
 
-/** The names of where he is: of a place's own map, which floor it is first, then the room he stands in and the rest of
+/** The names of what's shown: of a place's own map, which level it is first, then the room he stands in and the rest of
  *  its rooms by how far they are, as on a small screen the last find no room. */
 function putNamesOn(): void {
   const { place, floor } = shown!;
   if (place === VILLAGE_SHEET) {
-    if (!shownNames) return;
-    shownNames = null;
-    placeHouses = [];
-    namesOn.replaceChildren(...villageNames);
+    if (named === villages) return;
+    named = villages;
+    namesOn.replaceChildren(...villages.all);
     return;
   }
-  shownNames = place.names(floor);
-  const map = placeMapHere(), title = map && placeTitle(map);
-  const here = place.at(G.player.pos.x, G.player.pos.z);
-  const far = ({ text, room, goes, at: [x, z] }: SheetName): number =>
-    (!goes ? -2 : !room ? Infinity : title?.endsWith(text) ? -1 : Math.hypot(x - here[0], z - here[1]));
-  const nearest = [...shownNames].sort((one, other) => (far(one) === far(other) ? 0 : far(one) - far(other)));
-  placeHouses = [];
-  namesOn.replaceChildren(...nearest.map(placeName));
+  const map = placeMapHere(), title = looksElsewhere() ? null : map && placeTitle(map);
+  const here = sheetHere().at(G.player.pos.x, G.player.pos.z);
+  const far = ({ text, room, at: [x, z] }: SheetName): number =>
+    (!room ? Infinity : title?.endsWith(text) ? -1 : Math.hypot(x - here[0], z - here[1]));
+  const nearest = [...place.names(floor)].sort((one, other) => (far(one) === far(other) ? 0 : far(one) - far(other)));
+  named = placeNames(place, nearest, pick);
+  const level = levelSwitch();
+  if (level) standAt(level, onSheet(place.view, ...place.levels!.at));
+  namesOn.replaceChildren(...(level ? [level] : []), ...named.all);
 }
 
-/** With the map open: laid again as he comes to another floor, and its own drawing put on it as that's done. */
+/** `name` stood over its place on the sheet (shares of it). */
+function standAt(name: HTMLElement, [across, down]: readonly [number, number]): void {
+  name.style.left = `${across * 100}%`;
+  name.style.top = `${down * 100}%`;
+}
+
+/** With the map open: laid again as he comes to another floor or looks at one, and its own drawing put on it as that's done. */
 function followPlace(): void {
   if (putHereOn()) nameHere();
 }
@@ -333,6 +253,7 @@ export const villageMapOpen = (): boolean => wanted;
 export function setVillageMap(on: boolean): void {
   if (on === wanted) return;
   wanted = on;
+  dropLevel();
   if (on) {
     completeStep('map');
     sfx.click();
@@ -424,7 +345,7 @@ export function showVillageMapSheet(): void {
 
 /** The map's frame: its fold stepped toward open or away, the hero's mark where he stands. */
 export function updateVillageMap(dt: number): void {
-  stepPlaceSheet(dt, wanted);
+  stepPlaceSheet(dt, wanted, levelPicked());
   if (!wanted && open === 0) return;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const handsOn = inHands();
@@ -495,9 +416,11 @@ function layTools(): void {
   tools.style.setProperty('--up', `${-Math.round(Math.min(-y * tall, (innerHeight - tall) / 2))}px`);
 }
 
-/** What's said beside Close: how it's brought closer, and once it is, how it's moved along. */
+/** What's said beside Close: that he walks where it's pressed, and how it's brought closer or, once it is, moved along. */
 function sayHow(): void {
-  const says = isZoomed(mapView()) ? 'Drag to move' : input.touchMode ? 'Pinch to zoom' : 'Scroll to zoom';
+  const { touchMode } = input;
+  const closer = isZoomed(mapView()) ? 'Drag to move' : touchMode ? 'Pinch to zoom' : 'Scroll to zoom';
+  const says = `${touchMode ? 'Tap' : 'Click'} to walk · ${closer}`;
   if (hint.textContent !== says) hint.textContent = says;
 }
 
@@ -508,17 +431,18 @@ function whereHeIs(): OnBox {
   return { x, y };
 }
 
-/** The hero's mark where he stands on the map that's shown. */
+/** The hero's mark where he stands on the map that's shown, faint on a level he isn't on. */
 function markHim(): void {
-  // (gone through a door as it folds away: he stands in another place's metres, and his mark stays where he left)
-  if (!shown || namesToLay || sheetHere() !== shown.place) return;
+  // (gone through a door as it folds away: he stands on another land, and his mark stays where he left)
+  if (!shown || namesToLay || sheetHere().view !== shown.place.view) return;
+  you.classList.toggle('elsewhere', looksElsewhere());
   const him = whereHeIs(), house = hisHouse();
   const [x, y] = [him.x * laidSheet.w, him.y * laidSheet.h];
   you.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)` +
     ` rotate(${(180 - (G.player.facing + (house?.facing ?? 0)) * 180 / Math.PI).toFixed(1)}deg)`;
   if (shown.place === VILLAGE_SHEET) return;
   clearOfHim(x, y);
-  const map = placeMapHere();
+  const map = looksElsewhere() ? null : placeMapHere();
   lightHisRoom(key, map && placeTitle(map));
 }
 
@@ -526,7 +450,7 @@ function markHim(): void {
  *  changes, and the names laid clear of each other again as one grows. */
 export function showWhoIsInside(inside: ReadonlyMap<RoomId, readonly string[]>): void {
   let changed = false;
-  for (const name of shownNames ? placeHouses : houseNames) {
+  for (const name of named.houses) {
     const names = name.rooms.flatMap((id) => inside.get(id) ?? []);
     const says = names.length ? `${names.join(', ')} inside` : '';
     if (says === name.says) continue;

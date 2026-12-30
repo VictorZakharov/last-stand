@@ -9,6 +9,7 @@ import { lampsKey, lampsStanding, type StreetLamps } from './villageMinimapLamps
 import { drawnOutside } from './sheetAside';
 import type { SheetAsk } from './sheetTold';
 import { VIEW, wardenhollow } from './villageMapPlan';
+import { villageSpot } from './villageSpots';
 
 export { VIEW };
 
@@ -25,6 +26,7 @@ export const VILLAGE_SHEET: PlaceSheet = {
   id: 'village', title: 'Wardenhollow', view: VIEW, indoors: false,
   at: (x, z) => [x, z],
   names: () => [],
+  spotAt: villageSpot,
   drawnFrom: () => `${villageTrees.length} trees ${lampsKey()} lamps`,
   painted: () => wardenhollow(),
   aside: (words) => drawnOutside(worker, { words, trees: villageTrees, lamps: lampsStanding() } satisfies VillageAsk),

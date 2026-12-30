@@ -5,11 +5,14 @@
 // while he's about in its place, and till it is, or while his floor has changed, the best there is stands in for it (`sheetFor`):
 // the same land with another floor laid in it or as it's seen out of doors, else the bare parchment. A worker draws it; where no
 // worker can, the page does, a few ms a frame. Indoors the floor he's on is laid in it, as his minimap has it and then finer
-// (sheetFloor.ts), so it's drawn again as he comes to another. Kept: the village's, and those of the land he's in.
+// (sheetFloor.ts), so it's drawn again as he comes to another. Kept: the village's, and those of the land he's in, a level each. Another
+// level of the building looked at (mapLevels.ts) is the one drawn as he was on it, furnished; one he hasn't been on is painted from
+// its plan alone, no place built for it, and kept while the map is open, with the one over it and the one under it painted ahead.
 import { perfClock } from '../core/perfClock';
 import { G } from '../state';
 import type { PlaceMap, PlaceSheet, SheetFloor } from '../world/placeMap';
 import { drawBareSheet, wordsOf, type SheetView, type Words } from './mapSheetArt';
+import { levelsBeside, type OnSheet } from './mapLevels';
 import { floorPicture, placeMapHere, stepPlaceMap } from './placeMinimap';
 import { drawnAsShapes, sheetAsShapes } from './sheetAside';
 import { floorInPixels, madeAtOnce } from './sheetTold';
@@ -28,10 +31,10 @@ export interface SheetPicture { key: string; shapes: Uint32Array | null }
 /** How finely his floor lies in it: the paving alone till its picture's taken, as his minimap has it, or drawn for it. */
 const Floor = { Plain: 0, Minimaps: 1, Drawn: 2 } as const;
 type Fineness = (typeof Floor)[keyof typeof Floor];
-/** A sheet to be drawn: `of`, what's on it, and how finely. */
-interface Wanted { place: PlaceSheet; floor: number; of: string; fine: Fineness; laid: SheetFloor | null }
+/** A sheet to be drawn: `of`, what's on it, and how finely; `looked`: he isn't on it, only looking at it. */
+interface Wanted extends OnSheet { of: string; fine: Fineness; laid: SheetFloor | null; looked?: true }
 /** A place's map as drawn. */
-interface KeptSheet extends SheetPicture { place: PlaceSheet; floor: number; of: string; fine: Fineness }
+interface KeptSheet extends SheetPicture, OnSheet { of: string; fine: Fineness; looked?: true }
 
 /** a harness's: `aside` off, no worker draws one, as where none can; `held` keeps any from being drawn, drawn on or taken from its
  *  worker; `shut` leaves the floor he's on out of it; `waits` leaves a floor with nothing painted to the minimap */
@@ -81,10 +84,14 @@ const isOf = (sheet: KeptSheet, place: PlaceSheet, floor: number): boolean =>
 export function sheetFor(place: PlaceSheet, floor: number): SheetPicture {
   return kept.find((sheet) => isOf(sheet, place, floor))
     // (climbing a stair with it open, the floor he's left till the next is drawn: the roof isn't put on between them)
-    ?? kept.find((sheet) => sheet.place.view === place.view && sheet.place.indoors === place.indoors)
-    ?? kept.find((sheet) => sheet.place.view === place.view)
+    // (never one he only looked at: gone back from before his own was drawn, it lay under his own floor's names)
+    ?? kept.find((sheet) => !sheet.looked && sheet.place.view === place.view && sheet.place.indoors === place.indoors)
+    ?? kept.find((sheet) => !sheet.looked && sheet.place.view === place.view)
     ?? bareHere();
 }
+
+/** Whether `on`'s own sheet is drawn. */
+export const isSheetDrawn = ({ place, floor }: OnSheet): boolean => kept.some((sheet) => isOf(sheet, place, floor));
 
 /** Whether the sheet `key` is the bare parchment. */
 export const isBare = (key?: string): boolean => !!key?.startsWith(BARE);
@@ -100,11 +107,21 @@ function bareHere(): SheetPicture {
   return bare;
 }
 
+/** what tells `place`'s sheet with `floor` of it laid in from any other */
+const nameOf = ({ place, floor }: OnSheet): string =>
+  `${place.id} ${place.indoors ? floor : 'all'} ${place.drawnFrom?.() ?? ''}${PLACE_SHEET.shut ? ' shut' : ''}`;
+
+/** A level of the building he only looks at: from its plan, as his minimap has no picture of it. */
+const lookedAt = ({ place, floor }: OnSheet): Wanted => ({
+  place, floor, of: nameOf({ place, floor }), looked: true,
+  ...(place.indoors ? { fine: Floor.Plain, laid: { floor, planned: true } } : { fine: Floor.Minimaps, laid: null }),
+});
+
 /** What there is to draw for him now; null till the floor he's on has been painted for his minimap. */
 function wantedNow(map: PlaceMap | null, place: PlaceSheet, floor: number): Wanted | null {
   const laid = map && place.indoors ? floorPicture(map, floor) : null;
   if (place.indoors && !laid) return null;
-  const of = `${place.id} ${place.indoors ? floor : 'all'} ${place.drawnFrom?.() ?? ''}${PLACE_SHEET.shut ? ' shut' : ''}`;
+  const of = nameOf({ place, floor });
   const drawn = laid?.whole ? floorDrawn(of) : null;
   const fine = drawn ? Floor.Drawn : laid && !laid.whole ? Floor.Plain : Floor.Minimaps;
   return { place, floor, of, fine, laid: PLACE_SHEET.shut ? null : drawn ?? laid };
@@ -129,8 +146,17 @@ async function lettersOf(place: PlaceSheet): Promise<Words> {
   }
 }
 
-/** A frame of the drawing: begun once he's settled where he is, or at once with his map asked for (`asked`). */
-export function stepPlaceSheet(dt: number, asked: boolean): void {
+/** `level`'s sheet begun, unless it's kept as it is. Whether it was. */
+function startLevel(level: OnSheet): boolean {
+  const wanted = lookedAt(level);
+  if (kept.some(({ of, fine }) => of === wanted.of && fine >= wanted.fine)) return false;
+  startOn(wanted);
+  return true;
+}
+
+/** A frame of the drawing: begun once he's settled where he is, or at once with his map asked for (`asked`); a level of the building he
+ *  looks at from another (`looked`) before all. */
+export function stepPlaceSheet(dt: number, asked: boolean, looked: OnSheet | null = null): void {
   const map = placeMapHere(), place = sheetHere(), floor = floorHere(map);
   if (at?.place !== place || at.floor !== floor) {
     at = { place, floor, since: 0 };
@@ -138,6 +164,7 @@ export function stepPlaceSheet(dt: number, asked: boolean): void {
   }
   at.since += dt;
   opened ||= asked;
+  if (!asked && kept.some((sheet) => sheet.looked)) kept = kept.filter((sheet) => !sheet.looked);
   PLACE_SHEET_WORK.idle = false;
   if (PLACE_SHEET.held) return;
   if (under) {
@@ -145,6 +172,10 @@ export function stepPlaceSheet(dt: number, asked: boolean): void {
     return;
   }
   if (!asked && at.since < SETTLED) return;
+  if (looked) {
+    PLACE_SHEET_WORK.idle = !startLevel(looked) && !levelsBeside(looked).some(startLevel);
+    return;
+  }
   const wanted = wantedNow(map, place, floor);
   // (the minimap paints his floor, and is put away while the map is open: opened as he walked in, or a stair climbed with it
   // open, a floor with nothing painted yet never came)
@@ -152,7 +183,8 @@ export function stepPlaceSheet(dt: number, asked: boolean): void {
   const drawn = !!wanted && kept.some(({ of, fine }) => of === wanted.of && fine >= wanted.fine);
   if (wanted && !drawn && (asked || wanted.fine > Floor.Plain)) return startOn(wanted);
   const finer = drawn && stepFloor(map, wanted!, asked);
-  PLACE_SHEET_WORK.idle = drawn && wanted!.fine > Floor.Plain && !finer;
+  const done = drawn && wanted!.fine > Floor.Plain && !finer;
+  PLACE_SHEET_WORK.idle = done && !(asked && levelsBeside(at).some(startLevel));
 }
 
 /** The floor of `wanted`, whose sheet is drawn, drawn finer for it. Whether that's to come. */
@@ -217,10 +249,9 @@ function keptFrom(from: number): void {
 }
 
 /** The drawing under way done: its `shapes` kept in the place of any other of the same. */
-function keep({ wanted: { place, floor, of, fine }, from }: NonNullable<typeof under>, shapes: Uint32Array): void {
-  // (of a building's floors the last alone: the next is drawn by the time he's walked to it)
-  kept = [{ place, floor, of, fine, key: `${of} ${fine}`, shapes },
-    ...kept.filter((sheet) => sheet.place.indoors !== place.indoors || sheet.place.view !== place.view)];
+function keep({ wanted: { place, floor, of, fine, looked }, from }: NonNullable<typeof under>, shapes: Uint32Array): void {
+  // (each level he's been on stays while he's in this land: looked at from another it was bare rooms again)
+  kept = [{ place, floor, of, fine, looked, key: `${of} ${fine}`, shapes }, ...kept.filter((sheet) => !isOf(sheet, place, floor))];
   if (fine === Floor.Drawn) floorTaken(of);
   PLACE_SHEET_WORK.painted++;
   PLACE_SHEET_WORK.took = perfClock.now() - from;

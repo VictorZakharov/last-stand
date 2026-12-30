@@ -842,7 +842,10 @@ export const cameraZoom = (): number => rig.zoom;
 /** The camera turned at once to look the way `facing` goes (a hero's heading), in every view: back from a run, out of
  *  its portal, the view kept the yaw it had and the hero looked back into the portal ("should be facing away from portal
  *  and overlooking the village"). */
-export function faceCamera(facing: number): void { rig.yaw = rig.targetYaw = rig.topYaw = facing + Math.PI; }
+export function faceCamera(facing: number): void { rig.yaw = rig.targetYaw = rig.topYaw = facing + Math.PI; timesFaced++; }
+let timesFaced = 0;
+/** How often it has been: what tells such a turn from a look of the player's own (game/walkView.ts). */
+export const cameraFaced = (): number => timesFaced;
 
 /** The camera rig as it is, and a function that puts it back: tools/lab pictures the game from its other views and
  *  leaves the game's own as it found it (the aim follows the camera). */

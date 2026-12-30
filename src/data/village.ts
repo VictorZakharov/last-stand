@@ -19,6 +19,9 @@ export interface VillageUses {
 }
 export type VillageUse = keyof VillageUses;
 
+/** A spot a door leads to, and the way he faces there; `up`: on its place's upper floor, `high` m over the lower. */
+export interface Landing { x: number; z: number; facing: number; up?: true; high?: number }
+
 /** An object of the village the hero walks to and uses: where it stands (its middle, x and z), how near he must be
  *  to use it (m, from that middle), where he stands to use it (x, z), the height its name hangs at (m), its name and
  *  what using it says. */
@@ -31,8 +34,8 @@ export interface VillageObject {
   room?: RoomId;
   /** the room its door leads into (`use: 'enter'`) */
   into?: RoomId;
-  /** where he comes into it by this door, where it has more than one (that room's frame); `up`: on its upper floor */
-  comes?: { x: number; z: number; facing: number; up?: true };
+  /** where he comes into it by this door, where it has more than one (that room's frame) */
+  comes?: Landing;
   at: [number, number];
   reach: number;
   stand: [number, number];
@@ -41,8 +44,8 @@ export interface VillageObject {
   label: number;
   /** how high a click or a tap on it counts over its floor (m) */
   tall: number;
-  /** the height of the floor it stands on (m), where the floor's relief there is another's: the stash's chest in the
-   *  nook under Homestead's loft, whose relief is the loft's floor over it (world/homeLoft.ts) */
+  /** the height of the floor it stands on (m): its place's lower one where it's left out, so anything upstairs gives its
+   *  own (the Homestead's loft, world/homeLoft.ts) */
   floor?: number;
   name: string;
   verb: string;

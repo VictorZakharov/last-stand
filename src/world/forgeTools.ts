@@ -68,9 +68,10 @@ export const HAMMER_FORK = { x: -0.17, z: -0.195, across: [HAMMER_LIES.z, -HAMME
 function layAnvil(t: Trays): void {
   const { x, z, top } = ANVIL, foot = 0.5;
   const rng = mulberry(4701);
-  // the stump: its bark's facets, its sawn top paler, two hoops round it
-  t.wood.turned([[0.36, 0], [0.335, 0.06], [0.325, 0.3], [0.33, foot - 0.02], [0.315, foot], [0.001, foot]], x, 0, z, 0x7c5a40, 14);
-  t.wood.turned([[0.3, 0], [0.2, 0.004], [0.001, 0.004]], x, foot, z, 0xa98560, 14);
+  // End the bark at the rim of the sawn top. A full disc underneath flickers near the edge.
+  const cutRadius = 0.3;
+  t.wood.turned([[0.36, 0], [0.335, 0.06], [0.325, 0.3], [0.33, foot - 0.02], [0.315, foot], [cutRadius, foot]], x, 0, z, 0x7c5a40, 14);
+  t.wood.turned([[cutRadius, 0], [0.2, 0.004], [0.001, 0.004]], x, foot, z, 0xa98560, 14);
   for (const y of [0.09, 0.42]) t.metal.turned([[0.335, -0.022], [0.345, -0.018], [0.345, 0.018], [0.335, 0.022]], x, y, z, BLACK, 18);
   for (let k = 0; k < 4; k++) {
     const a = k * Math.PI / 2 + 0.6;

@@ -478,6 +478,8 @@ export class Player {
    *  null; a key or the stick takes him back. Its y is the height of the floor the spot is on (0 but where the place
    *  has two floors: up in Homestead's loft) */
   walkTo: Vec3 | null = null;
+  /** how much of his pace he walks there at: held while he turns his eyes to his way first (game/walkView.ts) */
+  walkShare = 1;
   /** the way to `walkTo` (`world/walkPath.ts`): the points he heads for in turn, and the spot it was found for */
   private route: [number, number][] = [];
   private routeFor: Vec3 | null = null;
@@ -1381,7 +1383,7 @@ export class Player {
     if (!ROOM_HERO && this.walkTo && !len) {
       const [wx, wz] = this.routeStep(this.walkTo);
       const dx = wx - this.pos.x, dz = wz - this.pos.z, d = Math.hypot(dx, dz);
-      const v = d > 1e-3 ? this.wayPace(d, speed * WALK_PACE) / d : 0;
+      const v = d > 1e-3 ? this.wayPace(d, speed * WALK_PACE * this.walkShare) / d : 0;
       tx = dx * v;
       tz = dz * v;
     }
@@ -1892,6 +1894,20 @@ export class Player {
     movesOn.pace = walkTo ? Math.hypot(to.x - walkTo.x, to.z - walkTo.z) / took : 0;
     movesOn.till = G.time + took * MOVES_ON;
     movesOn.to = this.walkTo = to;
+  }
+
+  /** The spot `metres` along the way he walks of himself, and past its end on to `beyond` (what he goes to use); its end where it's
+   *  shorter. Null while he walks nowhere, or his way isn't found yet. */
+  wayAhead(metres: number, beyond: readonly [number, number] | null = null): readonly [number, number] | null {
+    if (!this.walkTo || this.routeFor !== this.walkTo) return null;
+    let at: readonly [number, number] = [this.pos.x, this.pos.z], left = metres;
+    for (const next of beyond ? [...this.route, beyond] : this.route) {
+      const [x, z] = [next[0] - at[0], next[1] - at[1]], leg = Math.hypot(x, z);
+      if (leg > left) return [at[0] + (x * left) / leg, at[1] + (z * left) / leg];
+      left -= leg;
+      at = next;
+    }
+    return at;
   }
 
   /** The spot he walks to moves on no more (the button let go): he brakes for it from now. */

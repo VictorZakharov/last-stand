@@ -3,7 +3,7 @@
 // villageSheet.worker.ts, Highwarden's world/castle/map/sheet.worker.ts): `answerWith` is all it does.
 import { withCanvases, type CanvasMaker } from '../core/canvasMaker';
 import { CalledCanvas, CalledPath, ShapeCalls, type ShapesTold } from '../engine/shapeCalls';
-import type { SheetFloor } from '../world/placeMap';
+import type { FloorPicture, FloorShot, SheetFloor } from '../world/placeMap';
 import { drawBareSheet, drawSheetSteps, type SheetPainted, type Words } from './mapSheetArt';
 
 /** the sheet's size in the units it's kept in, whatever it's seen at: about a canvas's px with it lying whole on a laptop's screen */
@@ -53,8 +53,12 @@ export function madeAtOnce<Made>(making: Generator<void, Made, undefined>): Made
   }
 }
 
-/** A floor's picture as the pixels a sheet keeps of it: a photo is no shape. */
-export function floorInPixels<Floor extends SheetFloor>(floor: Floor): Floor {
+/** Whether there's a picture of `floor`. */
+export const isPictured = (floor: SheetFloor): floor is FloorPicture | FloorShot => 'picture' in floor;
+
+/** A floor with its picture as the pixels a sheet keeps of it: a photo is no shape. */
+export function floorInPixels(floor: SheetFloor): SheetFloor {
+  if (!isPictured(floor)) return floor;
   const { width, height } = floor.picture as ImageBitmap;
   const canvas = new OffscreenCanvas(width, height), c = canvas.getContext('2d', { willReadFrequently: true })!;
   c.drawImage(floor.picture, 0, 0);
@@ -64,7 +68,7 @@ export function floorInPixels<Floor extends SheetFloor>(floor: Floor): Floor {
 /** In the worker: `ask` answered, `painted` handed its floor. */
 export function answerWith({ words, floor, bare }: SheetAsk, painted: (floor: SheetFloor | null) => SheetPainted): void {
   const laid = floor ? floorInPixels(floor) : null;
-  if (laid) (floor!.picture as ImageBitmap).close();
+  if (floor && isPictured(floor)) (floor.picture as ImageBitmap).close();
   const told = madeAtOnce(toldOf(bare ? drawBareSheet : painterOf(() => painted(laid), words)));
   self.postMessage(told, { transfer: [told.numbers.buffer, told.sizes.buffer, told.pixels.buffer] });
 }

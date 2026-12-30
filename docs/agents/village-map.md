@@ -182,7 +182,7 @@ A place's build may give one (`PlaceMap.sheet`, `world/placeMap.ts`; Highwarden'
   lay on the wall past a cut corner as a pale square. Nobody is in the picture, whoever seated them (`userData.folk`,
   `Company.leftOut`): the lift's crew and the door's watch, no part of the company, stood on the floor as if painted there.
   Its rooms are named on their floors with no pointer, and the places outside keep their names: one picked in
-  the keep takes him to the way out, as no walk leads there through two places.
+  the keep takes him out to it, through each door on the way ([`map-walks.md`](map-walks.md): what a click does, the levels' arrows).
 - **Drawn ahead, by a worker** (`placeSheets.ts`, `sheet.worker.ts`), some half a second of work (`castle maps sheets`). In the lab
   it takes 4 to 7 s on a loaded PC: the dev server hands the worker its modules one by one, where a build's worker is one file.
   The page draws it itself, a few ms a frame, only where no worker can. The village's is kept in memory and those of the land he's
@@ -216,7 +216,7 @@ A place's build may give one (`PlaceMap.sheet`, `world/placeMap.ts`; Highwarden'
   galleries the arms lay in the dark of the hall below. The galleries' rail is pictured 0.26 m past its edge, seen from over the
   hall's middle, and the drawn one lies on it there. The kitchen's barred west door is drawn too: the steps to it outside
   ended at a blank wall. The stair's carpet is woven as the hall's runner is (`woven`): flat, it was a patch on that one's end.
-- **A room picked is walked to by the spot nearest its middle he can stand on** (`goToPlace`, `standBy` in
+- **A room picked is walked to by the spot nearest its middle he can stand on** (`goToPlace`, `standNear` in
   `world/walkPath.ts`): the council's table is wider than the metre the planner looks round a blocked spot, and he
   walked straight at it into a wall, 11.8 m short. `castleMap` picks that room and holds every other to a spot in it.
   It says how long the slowest took to find: 92 ms while the closer grid was asked first, 34 at most now.

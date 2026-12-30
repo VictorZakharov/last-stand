@@ -8,14 +8,14 @@ import type { PlaceMap } from '../../placeMap';
 import { KEEP_FLOORS } from './keepFloors';
 import { CELLAR_ROOM_NAMES, GALLERIES, HIGH_ROOM_NAMES, KEEP_ROOM_NAMES } from './names';
 import { FLOOR_ROUND, PAST_WALLS } from './roomsMap';
-import { cellarSheet, highSheet, keepSheet } from './sheet';
+import { CELLAR_SHEET, HIGH_SHEET, KEEP_SHEET } from './sheet';
 
 /** the part of the great stair's climb the upper floor's map fades in over (m) */
 const CLIMB = { from: UPPER.top * 0.15, to: UPPER.top * 0.85 };
 type Drawn = Pick<PlaceMap, 'drawnWhole'>;
 
 export const keepMap = (drawn: Drawn): PlaceMap => ({
-  round: FLOOR_ROUND, outside: PAST_WALLS, sheet: keepSheet(), ...drawn,
+  round: FLOOR_ROUND, outside: PAST_WALLS, sheet: KEEP_SHEET, ...drawn,
   floors: KEEP_FLOORS.castleKeep,
   floorAt: (_x, y) => Maths.smoothstep(y, CLIMB.from, CLIMB.to),
   nameAt(x, y, z) {
@@ -25,14 +25,14 @@ export const keepMap = (drawn: Drawn): PlaceMap => ({
 });
 
 export const highMap = (drawn: Drawn): PlaceMap => ({
-  round: FLOOR_ROUND, outside: PAST_WALLS, sheet: highSheet(), ...drawn,
+  round: FLOOR_ROUND, outside: PAST_WALLS, sheet: HIGH_SHEET, ...drawn,
   floors: KEEP_FLOORS.castleHigh,
   floorAt: () => 0,
   nameAt: (x, _y, z) => { const room = HIGH_PLAN.roomAt(x, z, false); return room && HIGH_ROOM_NAMES[room.id]; },
 });
 
 export const cellarMap = (drawn: Drawn): PlaceMap => ({
-  round: FLOOR_ROUND, outside: PAST_WALLS, sheet: cellarSheet(), ...drawn,
+  round: FLOOR_ROUND, outside: PAST_WALLS, sheet: CELLAR_SHEET, ...drawn,
   floors: KEEP_FLOORS.castleCellars,
   floorAt: () => 0,
   nameAt: (x, _y, z) => { const room = CELLAR_PLAN.roomAt(x, z, false); return room && CELLAR_ROOM_NAMES[room.id]; },

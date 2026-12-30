@@ -51,6 +51,10 @@ const REF = 1500;
 export const onSheet = (view: SheetView, x: number, z: number): Spot =>
   [(x - view.x0) / (view.x1 - view.x0), (z - view.z0) / (view.z1 - view.z0)];
 
+/** The point of the world at a share of a sheet that shows `view`, across and down. */
+export const offSheet = (view: SheetView, across: number, down: number): Spot =>
+  [view.x0 + across * (view.x1 - view.x0), view.z0 + down * (view.z1 - view.z0)];
+
 /** A word lettered on a sheet: its type's size (px), and which part of it stands at its spot. */
 interface Lettered { text: string; size: number; baseline: CanvasTextBaseline }
 /** Words' outlines made ahead on the page, for a sheet drawn where the page's fonts aren't. */

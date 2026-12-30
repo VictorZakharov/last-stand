@@ -51,6 +51,7 @@ import { painted } from '../world/arena';
 import { AHEAD, pipelinesReady } from '../engine/pipelinesAside';
 import { perfClock } from '../core/perfClock';
 import { markRoom, roomBuildShare } from '../world/roomMarks';
+import type { Landing } from '../data/village';
 import type { Board, RecordsShown } from '../world/rooms';
 import { cameByStair, finishRoom, folkOf, LAB_READIES, pinRooms, prepareKeep, roomHanded, roomMadeReady, roomOpening, roomReady, uploadKeep } from './roomsAhead';
 import type { Profile } from '../types';
@@ -71,6 +72,8 @@ const locks: Partial<Record<RoomId, () => string | null>> = {};
 /** Room `id`'s way in shut while `why` says a line (the stone chamber's crack, until Hollis's quest has begun:
  *  game/trialsQuest.ts). A co-op guest joined to a host inside is let in all the same (`joinInRoom`). */
 export function lockRoom(id: RoomId, why: () => string | null): void { locks[id] = why; }
+/** Whether room `id`'s way in has a lock, shut or not: asked, one may do something of its own (the ruins' key turned). */
+export const hasLock = (id: RoomId): boolean => !!locks[id];
 /** what a lock says when it shut the way and did its own thing with the use (the sunken door's key turned, a
  *  cutscene begun: game/ruinsWake.ts), so nothing is floated over him */
 export const LOCK_HANDLED = '\u0000handled';
@@ -107,9 +110,6 @@ export const ROOM_ZOOM = { least: 0.24, most: 0.36 };
  *  that wall's ghost (from play: "have the cam zoom in so that you cant see through the back wall, you can if you want,
  *  but thats for the user to zoom out for") */
 export const ROOM_BOOM = 1.6;
-
-/** a spot a door leads to: `up` on its place's upper floor */
-interface Landing { x: number; z: number; facing: number; up?: true }
 
 /** The hero put at `at`, facing `facing`, the camera behind him there at once. */
 export function placeHero(at: Landing): void {

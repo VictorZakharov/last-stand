@@ -42,8 +42,17 @@
 /* (too small a room for its name on this screen: its number, which the key says: ui/roomKey.ts) */
 .vm-name.room.keyed { min-width: ui(16px); padding: ui(1px) ui(3px); color: #f6e9cc; background: rgba(74, 38, 22, .92); border-color: rgba(40, 20, 10, .9); border-radius: ui(7px); }
 .vm-name.room > [hidden] { display: none; }
-/* (which floor is shown, over the building: no button) */
+/* (which level of the building is shown, over it, and the two buttons that show the one over that and under it: ui/mapLevels.ts) */
 .vm-name.floor { color: #f6e9cc; background: rgba(74, 38, 22, .92); border-color: rgba(40, 20, 10, .9); cursor: inherit; }
+.vm-name.levels { display: inline-flex; align-items: center; gap: ui(2px); padding: ui(2px); }
+.vm-level-name { min-width: ui(78px); }
+.vm-level-name.coming { opacity: .55; }
+.vm-level { display: grid; place-items: center; flex: none; width: ui(26px); height: ui(20px); padding: 0; border: 0; border-radius: ui(2px); color: inherit; background: rgba(246, 233, 204, .16); cursor: $cursor-hand; }
+.vm-level:hover, .vm-level:focus-visible { background: rgba(246, 233, 204, .34); }
+.vm-level:disabled { opacity: .3; cursor: inherit; }
+.vm-level-arrow { width: ui(10px); height: ui(10px); }
+body.touch .vm-level { width: touch(40px); height: touch(34px); }
+body.touch .vm-level-arrow { width: touch(16px); height: touch(16px); }
 .vm-name.floor::after { border-top-color: rgba(74, 38, 22, .92); }
 .vm-name.floor.below::after { border-top-color: transparent; border-bottom-color: rgba(74, 38, 22, .92); }
 .vm-name[hidden], .vm-name.room[hidden] { display: none; }
@@ -58,7 +67,8 @@
 .vm-inside { flex-basis: 100%; font-weight: 700; font-size: ui(9px); font-family: var(--font-display); letter-spacing: .03em; color: #cfe6ff;
   background: rgba(20, 42, 70, .88); border-radius: ui(2px); padding: ui(1px) ui(5px); white-space: nowrap; }
 .vm-inside[hidden] { display: none; }
-/* the hero: an arrow the way he faces */
+/* the hero: an arrow the way he faces, faint over a level he isn't on */
+.vm-you.elsewhere { opacity: calc(var(--vm-names, 0) * .4); }
 .vm-you { position: absolute; left: 0; top: 0; width: ui(22px); height: ui(22px); margin: ui(-11px) 0 0 ui(-11px);
   will-change: transform; }
 .vm-you::before { content: ''; position: absolute; inset: 0; background: #b0201a; clip-path: polygon(50% 0, 92% 100%, 50% 74%, 8% 100%);

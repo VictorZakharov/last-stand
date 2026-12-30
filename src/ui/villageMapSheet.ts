@@ -136,8 +136,10 @@ function keyBox(element: Element): PanelStyle {
     width: lobbyPx(w) + spare, height: lobbyPx(h),
     direction: under ? 'row' : 'column', wrap: under, justify: under ? 'center' : 'start', gap: [2, 2], padding: 5, border: 1 };
 }
-/** A finger's height for a line of the key, px of the lobby's scale. */
-const fingerLine = (): number => (32 * uiScales.touch) / uiScales.ui;
+/** A touch control's size (`touch(…)`), px of the lobby's scale. */
+const fingers = (css: number): number => (css * uiScales.touch) / uiScales.ui;
+/** A finger's height for a line of the key. */
+const fingerLine = (): number => fingers(32);
 
 /** A name's pointer to its place (`::after`): under it, above it (`.below`) or before it (`.beside`), its tail moved
  *  as the page's `--tail`. */
@@ -187,8 +189,8 @@ function youOf(element: Element): { x: number; y: number; turn: number } {
   return { x: parseFloat(at?.[1] ?? '0'), y: parseFloat(at?.[2] ?? '0'), turn: Math.round(turn / 3) * 3 };
 }
 
-/** The touch Close's side, css px (`touch(44px)`) as px of the lobby's scale. */
-const closeSide = (): number => (44 * uiScales.touch) / uiScales.ui;
+/** The touch Close's side. */
+const closeSide = (): number => fingers(44);
 
 const MAP: Sheet = [
   ...CONTROLS,
@@ -240,13 +242,24 @@ const MAP: Sheet = [
     hover: { look: { ...FLOOR, radius: 7, fill: '#8a4a2a' }, text: { color: FLOOR_INK } } },
   { at: '.vm-name.room > [hidden]', box: { display: 'none' } },
   { at: '.vm-name.floor', look: FLOOR, text: { color: FLOOR_INK }, hover: { look: FLOOR, text: { color: FLOOR_INK } } },
+  // (the level shown between the two buttons that show the ones next to it)
+  { at: '.vm-name.levels', box: { gap: 2, padding: 2 } },
+  { at: '.vm-level-name', box: { minWidth: 78 } },
+  { at: '.vm-level-name.coming', look: { opacity: 0.55 } },
+  { at: '.vm-level', flex: true, hits: true, box: { width: 26, height: 20, shrink: 0, alignItems: 'center', justify: 'center' },
+    look: { fill: 'rgba(246,233,204,.16)', radius: 2 }, hover: { look: { fill: 'rgba(246,233,204,.34)', radius: 2 } } },
+  { at: '.vm-level:disabled', look: { opacity: 0.3 }, hover: { look: { fill: 'rgba(246,233,204,.16)', radius: 2 } } },
+  { at: '.vm-level-arrow', box: { width: 10, height: 10, shrink: 0 }, picture: [10, 10] },
+  { at: '.vm-level', when: TOUCH, box: () => ({ width: fingers(40), height: fingers(34) }) },
+  { at: '.vm-level-arrow', when: TOUCH, box: () => ({ width: fingers(16), height: fingers(16) }), picture: () => [fingers(16), fingers(16)] },
   { at: '.vm-name[hidden]', box: { display: 'none' } },
   { at: '.vm-name.occupied', box: { wrap: true, gap: [4, 2] } },
   { at: '.vm-house', box: { width: 11, height: 11, shrink: 0 }, picture: [11, 11] },
   { at: '.vm-inside', box: { basis: '100%', padding: [1, 5] }, look: { fill: 'rgba(20,42,70,.88)', radius: 2 },
     text: { face: 'display', weight: 700, size: 9, spacing: 0.27, color: '#cfe6ff', align: 'center', whole: true } },
   { at: '.vm-inside[hidden]', box: { display: 'none' } },
-  // the hero's arrow
+  // the hero's arrow, faint over a level he isn't on
+  { at: '.vm-you.elsewhere', look: () => ({ opacity: 0.4 * whileOnItsWay(namesOf), keepsTexts: true }) },
   { at: '.vm-you', box: (element) => {
     const you = youOf(element);
     return { position: 'absolute', inset: [lobbyPx(you.y) - ARROW / 2, 'auto', 'auto', lobbyPx(you.x) - ARROW / 2],
