@@ -55,7 +55,7 @@ export interface SmithEvents {
   quench(at: Vec3): void;
   steam(at: Vec3, share: number): void;
   /** the stone's edge on the steel, each frame, `press` hard */
-  grind(at: Vec3, dt: number, press: number): void;
+  grind(at: Vec3, dt: number, press: number, spin: number): void;
   /** the bellows pressed (0 to 1 as they shut, each frame), and each breath begun */
   breathe(share: number, dt: number): void;
   puff(): void;
@@ -84,12 +84,14 @@ export class SmithLife extends Villager {
   guest: Vec3 | null = null;
   private work: Work;
   private breath = 0.35;
+  /** Signed rate about the axle (+x), rad/s. The near edge runs down against the blade. */
   private spin = 0;
   private greeted = 0;
 
   /** `ground`: what he's under, lying where the forge does (its own frame), in the village or with him in Odo's shop. */
   constructor(private readonly smith: Smith, ground: Node, private readonly things: SmithThings, private readonly tell: SmithEvents) {
     super(smith, ground, MARKS.bellows, FORGE_GROUND);
+    this.braced = true;
     const { hammer, blade, hilt, shovel } = things;
     this.tools = [hammer, blade, hilt, shovel];
     this.lay();
@@ -438,7 +440,7 @@ export class SmithLife extends Villager {
     };
     blade.ease(0.7);
     this.left = { tool: blade, along: BLADE.low, r: 0.012, elbow: 0.5 };
-    yield* this.act(0.8, () => { this.settle(0.3, 0, 0.03); lay(0.07, 1); this.spin = Math.min(11, this.spin + this.dt * 14); });
+    yield* this.act(0.8, () => { this.settle(0.3, 0, 0.03); lay(0.07, 1); this.spin = Math.max(-11, this.spin - this.dt * 14); });
     for (const side of [1, -1]) {
       if (side < 0) {
         blade.ease(0.5);
@@ -450,7 +452,7 @@ export class SmithLife extends Villager {
         lay(0, side);
         this.treadle();
         this.settle(0.33 + 0.02 * Math.sin(t * 5.6), 0.08 * Math.cos(s * Math.PI * 4), 0.035 + 0.008 * Math.sin(t * 5.6));
-        this.tell.grind(touch, this.dt, 0.75 + 0.25 * Math.sin(t * 4));
+        this.tell.grind(touch, this.dt, 0.75 + 0.25 * Math.sin(t * 4), this.spin);
         blade.bright = Math.min(1, blade.bright + this.dt / 5.6);
       });
       yield* this.act(0.15, (s) => { lay(0.07 * s, side); this.treadle(); });
@@ -465,7 +467,7 @@ export class SmithLife extends Villager {
   }
 
   /** his foot on the treadle: the stone kept turning */
-  private treadle(): void { this.spin += (12 - this.spin) * Math.min(1, this.dt * 3); }
+  private treadle(): void { this.spin += (-12 - this.spin) * Math.min(1, this.dt * 3); }
 
   /** The sword held out to the light, its edge looked down, turned over. */
   private* lookAlong(): Work {

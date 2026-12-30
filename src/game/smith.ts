@@ -3,7 +3,7 @@
 // like. He's scenery: no shop, no quest. All the party has him at the same work at the same moment (forgeRound.ts). He's
 // drawn only while a hero's near enough to make him out.
 import { Node, Vec3 } from '../engine/api/index.ts';
-import { FORGE, HEARTH, SWORD_RACK } from '../data/forge';
+import { FORGE, GRINDSTONE, HEARTH, SWORD_RACK } from '../data/forge';
 import { inTheFog } from '../core/sight';
 import { forgeSounds } from '../core/sounds/forge';
 import { readyFace } from '../core/textures';
@@ -57,8 +57,8 @@ function smithEvents({ root, fire }: Forge, near: () => number): SmithEvents {
     },
     steam(at, share) {
       const p = to(at);
+      if (!seen(p)) { steaming = 0; return; }
       steaming += share * 0.75;
-      if (!seen(p)) return;
       for (; steaming >= 1; steaming--) {
         particles.smoke.spawn({
           x: p.x + rand(-0.14, 0.14), y: p.y + 0.05, z: p.z + rand(-0.14, 0.14), vx: rand(-0.12, 0.2), vy: rand(0.7, 1.5), vz: rand(-0.12, 0.12),
@@ -66,18 +66,20 @@ function smithEvents({ root, fire }: Forge, near: () => number): SmithEvents {
         });
       }
     },
-    grind(at, dt, press) {
+    grind(at, dt, press, spin) {
       forgeSounds.grind(near());
       const p = to(at);
-      grinding += dt * press * 85;
-      if (!seen(p)) return;
-      // (off the stone's edge the way it turns: up over its top, out to the yard)
-      way.set(0, 0.66, 0.75).applyQuaternion(root.quaternion);
+      if (!seen(p)) { grinding = 0; return; }
+      // Tangent at the blade = angular velocity about X crossed with the radius.
+      // Shed a little speed and fan along the axle, always clear of the stone.
+      const y = at.y - GRINDSTONE.axle, z = at.z - GRINDSTONE.z;
+      grinding += dt * press * Math.abs(spin) * 11;
       for (; grinding >= 1; grinding--) {
-        const speed = rand(2.2, 4.4);
+        const rate = spin * rand(0.62, 1.08), outwards = rand(0.1, 0.65);
+        way.set(rand(-0.48, 0.48), -rate * z + outwards * y, rate * y + outwards * z).applyQuaternion(root.quaternion);
         particles.glow.spawn({
-          x: p.x, y: p.y, z: p.z, vx: way.x * speed + rand(-0.45, 0.45), vy: way.y * speed + rand(-0.3, 0.5), vz: way.z * speed + rand(-0.45, 0.45),
-          life: rand(0.18, 0.5), size: rand(0.012, 0.022), sizeEnd: 0.003, color: col(0xffd890, 4.5), colorEnd: col(0xff5a14, 0.7), gravity: 7, drag: 1.5,
+          x: p.x, y: p.y, z: p.z, vx: way.x, vy: way.y, vz: way.z,
+          life: rand(0.15, 0.27), size: rand(0.028, 0.048), sizeEnd: 0.008, color: col(0xffdf92, 7), colorEnd: col(0xff6118, 1.4), gravity: 7, drag: 1.5,
         });
       }
     },
@@ -119,7 +121,7 @@ function employ(at: Forge, smith: Smith): void {
   ground.add(smith.root);
   // (drawn as a hero is: his pieces joined, fewer triangles the further off he is)
   new HeroAsOne(smith.root, { root: smith.root } as Model);
-  let near = 0, waited = 0;
+  let near = 0;
   const life = smithNow.life = new SmithLife(smith, ground, things, smithEvents(at, () => (forgeRound.unseen ? 0 : near)));
   const guest = new Vec3();
   const body: Obstacle = { x: life.stands.x, z: life.stands.z, r: 0.34, h: 1.8, moves: true };
@@ -164,14 +166,13 @@ function employ(at: Forge, smith: Smith): void {
     if (G.mode !== 'menu') { begun = false; return; }
     if (!begun) { if (started) afresh(life.hung % SWORD_RACK.slots); begun = started = true; }
     const shown = !G.arena.room && !G.arena.hallShown, dt = Math.min(time, 0.05), heroes = heroesAbout();
-    // (a hero in his way, whoever's, is waited for, and then gone past: he never stands for ever, nor Odo for him)
-    const met = nearestTo(heroes, life.stands.x, life.stands.z, 1);
-    waited = met ? waited + dt : Math.max(0, waited - dt * 2);
+    // Only the leader decides when a hero has actually stepped aside.
+    const met = life.inWay(heroes);
     if (forgeRound.leads) {
-      const by = inWay.tells(waited < WAITS_FOR ? met : null);
+      const by = inWay.tells(met);
       if (by) forgeRound.befalls('smith blocked', ...by);
     }
-    pickup?.rules(dt, shown, heroes);
+    pickup?.rules(dt, shown, heroes, !!met);
     const { gone, unseen } = stepForgeRound(dt);
     pickup?.draw(dt, gone, unseen);
     // (the hero as the village lies about them both, in Odo's shop too)
@@ -184,7 +185,7 @@ function employ(at: Forge, smith: Smith): void {
     life.guest = by && inForge(by.x, by.z, guest).setY(1.55 + life.floor());
     life.draw(dt, gone, !unseen && (near > 0 || (seen && apart <= SEEN)));
     body.x = x;
-    body.z = shown && seen && waited < WAITS_FOR ? z : 99;
+    body.z = shown && seen ? z : 99;
   };
 }
 /** the village has been up once */
@@ -193,8 +194,6 @@ let started = false;
 /** A frame of the forge: its smith at his work, and the swords' fetching (each frame, in a house or out). */
 export function stepForge(dt: number): void { forge.built?.step?.(dt); }
 
-/** how long he waits for a hero in his way to step aside (s) */
-const WAITS_FOR = 2.5;
 /** how long the boot waits for the workers to make his head and face (ms), before he's left to be built behind the lobby */
 const WAITED = 2500;
 let hired = false;

@@ -87,7 +87,7 @@ export function nearestTo(heroes: readonly About[], x: number, z: number, most: 
 
 /** What's told of a hero stood in a man's way, `was` what was told last: where he is, told afresh as he shifts (a step of
  *  his, no oftener than this), and [] once he's out of it; null, nothing new. */
-const SHIFTS = { by: 0.3, every: 0.25 };
+const SHIFTS = { by: 0.055, every: 0.1 };
 export class InTheWay {
   was: readonly number[] = [];
   private at = 0;

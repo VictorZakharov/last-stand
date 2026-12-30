@@ -45,7 +45,7 @@ export function* leadsDonkey(man: Man & { life: Villager }, pickup: SwordPickup,
     led = Math.min(1, t / 1.2);
     team.mood.led = led;
     // (by its cheek, on its way and not on its flank: walked round a bend on his own feet; backed with it, at its head)
-    if (team.speed < 0) {
+    if (pickup.backing) {
       // (from where he is by it as it begins to back, eased to its head: gone there at once he was drawn aside)
       if (!beside.on) { const p = life.stands, by = team.relative(p.x, p.z); Object.assign(beside, { x: by.aside, z: by.ahead + TUGS.z, on: true }); }
       const k = 1 - Math.exp(-0.9 * life.dt);
@@ -71,7 +71,8 @@ export function* leadsDonkey(man: Man & { life: Villager }, pickup: SwordPickup,
 function keepsBy(man: Man, pickup: SwordPickup, x: number, z: number): void {
   const { life } = man, p = pickup.mark(man, pickup.byDonkey(x, z)), dx = p.x - life.at.x, dz = p.z - life.at.z;
   // (into step with it a stride at a time)
-  const k = Math.min(1 - Math.exp(-7 * life.dt), (0.65 * life.dt) / Math.max(1e-6, Math.hypot(dx, dz)));
+  const step = Math.min(0.65 * life.dt, life.stepRoom(dx, dz));
+  const k = Math.min(1 - Math.exp(-7 * life.dt), step / Math.max(1e-6, Math.hypot(dx, dz)));
   life.at.x += dx * k;
   life.at.z += dz * k;
   life.at.yaw += Math.atan2(Math.sin(p.yaw - life.at.yaw), Math.cos(p.yaw - life.at.yaw)) * (1 - Math.exp(-4 * life.dt));

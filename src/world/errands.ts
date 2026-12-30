@@ -18,6 +18,8 @@ export interface Grip { tool: Tool; along: number; r: number; elbow?: number; /*
 const REACH = 0.565;
 /** his walk (m/s), how fast he gets to it (m/s²) and how fast he turns (rad/s) */
 const WALK = 1.05, GETS_GOING = 2.6, TURNS = 4.2;
+// Smith (0.34 m) + hero (0.45 m), with room for the centimetre-rounded shared position.
+const PERSONAL_SPACE = 0.85;
 /** how far along his way he looks as he walks it (m), and what he takes in small steps as he stands: a move aside this
  *  far, or back this far, or the last of his way where it isn't before him, at this pace (m, m/s) */
 const LOOKS = 0.34, STEPS = { aside: 0.42, back: 1.0, last: 0.34, pace: 0.5 };
@@ -33,6 +35,8 @@ export class Errands {
   blocked: Vec3 | null = null;
   /** how fast he walks (m/s) */
   pace = WALK;
+  /** A heavy stance at the bench: give the outside boot time to come round. */
+  braced = false;
   readonly at: Mark;
   readonly velocity = { x: 0, z: 0 };
   readonly body = { lean: 0.1, twist: 0, tip: 0, sink: 0.02, brisk: 1, kneel: 0 };
@@ -58,6 +62,7 @@ export class Errands {
 
   constructor(protected readonly doer: Doer, protected readonly ground: Node, at: Mark) {
     this.at = { ...at };
+    this.forgetStride();
   }
 
   /** how high the ground is under him (m, his ground's frame) */
@@ -72,8 +77,14 @@ export class Errands {
   unseen(): void {
     this.stand();
     this.hidden = true;
+    this.forgetStride();
+  }
+
+  /** A placement is not a stride from the previous mark, or from the origin at boot. */
+  private forgetStride(): void {
     this.shown.x = this.at.x;
     this.shown.z = this.at.z;
+    this.velocity.x = this.velocity.z = 0;
   }
   private hidden = false;
   /** where he stood as he was last drawn */
@@ -211,9 +222,28 @@ export class Errands {
   /** how fast he goes and turns on his feet now (m/s, rad/s) */
   private going = 0;
   private turning = 0;
+  /** Intended step even when stopped. A nearer passer-by behind him must not hide a blocker ahead. */
+  protected readonly intent = { x: 0, z: 0 };
+  protected room(dx: number, dz: number, x: number, z: number): number {
+    const length = Math.hypot(dx, dz);
+    if (!length || x * dx + z * dz <= 0) return Infinity;
+    const across = (x * dz - z * dx) / length;
+    if (Math.abs(across) >= PERSONAL_SPACE) return Infinity;
+    const along = (x * dx + z * dz) / length;
+    return Math.max(0, along - Math.sqrt(PERSONAL_SPACE ** 2 - across ** 2));
+  }
+  /** Metres available before stepping into the hero, including while backing the donkey. */
+  stepRoom(dx: number, dz: number): number {
+    this.intent.x = dx;
+    this.intent.z = dz;
+    const p = this.blocked;
+    return p ? this.room(dx, dz, p.x - this.at.x, p.z - this.at.z) : Infinity;
+  }
   /** Put where `at` says, stood still there. */
   protected putAt(at: Mark): void {
     Object.assign(this.at, at);
+    this.forgetStride();
+    this.intent.x = this.intent.z = 0;
     this.going = this.turning = 0;
     this.keepsNew();
   }
@@ -225,18 +255,24 @@ export class Errands {
     const dx = x - this.at.x, dz = z - this.at.z, far = Math.hypot(dx, dz), off = far > 0.02 ? angle(Math.atan2(dx, dz) - this.at.yaw) : 0;
     this.turn(off, dt);
     // (and never so fast that he'd go round it: his way there is an arc he can turn in)
-    const faces = clamp(1.55 - Math.abs(off) * 1.1, 0, 1), round = (TURNS * 0.7 * far) / (2 * Math.max(0.05, Math.abs(Math.sin(off))));
+    const faces = clamp(1.55 - Math.abs(off) * 1.1, 0, 1), round = (this.turnLimit * 0.7 * far) / (2 * Math.max(0.05, Math.abs(Math.sin(off))));
     this.going += clamp(Math.min(most, this.pace * 1.5, round) * faces - this.going, -4 * dt, GETS_GOING * dt);
-    const by = Math.max(0, this.going) * dt;
-    this.at.x += Math.sin(this.at.yaw) * by;
-    this.at.z += Math.cos(this.at.yaw) * by;
+    const s = Math.sin(this.at.yaw), c = Math.cos(this.at.yaw), room = this.stepRoom(s, c);
+    // Brake into the gap, and cap the actual stride if someone stepped in too late to brake.
+    if (room < Infinity) this.going = Math.min(this.going, Math.sqrt(8 * room));
+    const by = Math.min(room, Math.max(0, this.going) * dt);
+    this.at.x += s * by;
+    this.at.z += c * by;
   }
+  private get turnLimit(): number { return this.braced ? 2.85 : TURNS; }
   private turn(off: number, dt: number): void {
-    this.turning += clamp(clamp(off * 5, -TURNS, TURNS) - this.turning, -20 * dt, 20 * dt);
+    const limit = this.turnLimit, change = (this.braced ? 12 : 20) * dt;
+    this.turning += clamp(clamp(off * 5, -limit, limit) - this.turning, -change, change);
     this.at.yaw += this.turning * dt;
   }
   /** Stood where he is, turned to face `yaw`. */
   protected faces(yaw: number, dt: number): number {
+    this.intent.x = this.intent.z = 0;
     const off = angle(yaw - this.at.yaw);
     this.turn(off, dt);
     this.going = Math.max(0, this.going - 4 * dt);
@@ -258,9 +294,7 @@ export class Errands {
     if (far < (this.going > 0.1 ? 0.07 : 0.16)) { this.faces(to.yaw, dt); return; }
     // (as fast as it goes, and faster or slower by how far he's behind it)
     const s = Math.sin(this.at.yaw), c = Math.cos(this.at.yaw), want = tracked.vx * s + tracked.vz * c + 1.1 * (ex * s + ez * c);
-    // (somebody stood before him is waited for)
-    const { blocked } = this, met = blocked && (blocked.x - this.at.x) * x + (blocked.z - this.at.z) * z > 0.08;
-    this.steer(this.at.x + x, this.at.z + z, met ? 0 : clamp(Math.max(want, far * 0.5), 0, most), dt);
+    this.steer(this.at.x + x, this.at.z + z, clamp(Math.max(want, far * 0.5), 0, most), dt);
   }
   private readonly tracked = { x: 0, z: 0, vx: 0, vz: 0, on: false };
   /** Stood, turned to face `yaw` a frame on. */
@@ -279,6 +313,15 @@ export class Errands {
     this.body.brisk = 0.6;
     const back = Math.abs(angle(Math.atan2(to.x - this.at.x, to.z - this.at.z) - to.yaw)) > 2.2;
     if (whole < STEPS.aside || (whole < STEPS.back && back && !by.length)) { yield* this.steps(to); return; }
+    // Two nearby stations on the same side of an aisle. Step diagonally into the walk,
+    // opening the shoulders toward the next station before the last foot lands.
+    if (this.braced && !by.length && whole <= 2.1 && Math.abs(angle(to.yaw - this.at.yaw)) < 0.3) {
+      const across = angle(Math.atan2(to.x - this.at.x, to.z - this.at.z) - this.at.yaw);
+      if (Math.abs(across) > 1 && Math.abs(across) < 2.2) {
+        yield* this.alongBench(to, whole, across);
+        return;
+      }
+    }
     let gone = 0;
     for (;;) {
       const dt = yield, { at } = this;
@@ -293,13 +336,34 @@ export class Errands {
       // (near enough that the rest is a step: he takes it as he turns)
       if (left < 0.06 || (left < STEPS.last && Math.abs(angle(Math.atan2(to.x - at.x, to.z - at.z) - at.yaw)) > 0.5)) break;
       const ahead = this.along(points, lengths, Math.min(whole, gone + LOOKS));
-      const stopped = this.blocked && (this.blocked.x - at.x) * (ahead[0] - at.x) + (this.blocked.z - at.z) * (ahead[1] - at.z) > 0.08;
-      // (somebody stood where he's going: he waits for them)
-      this.steer(ahead[0], ahead[1], stopped ? 0 : Math.min(this.pace * this.slows, Math.sqrt(2 * GETS_GOING * 0.55 * left) + 0.05), dt);
+      this.steer(ahead[0], ahead[1], Math.min(this.pace * this.slows, Math.sqrt(2 * GETS_GOING * 0.55 * left) + 0.05), dt);
       this.settle(0.07, 0, 0.012);
       this.bring?.();
     }
     yield* this.steps(to);
+  }
+
+  private* alongBench(to: Mark, far: number, across: number): Work {
+    const { at } = this, { x, z, yaw } = at;
+    const walk = Math.max(1.05, 1.5 * far / this.pace), lead = 0.28, end = walk + 2 * lead;
+    const swing = Math.min(0.82, end / 2), out = across * 0.68, into = angle(to.yaw - yaw) - out;
+    for (let t = 0; t < end;) {
+      const next = Math.min(end, t + (yield) * this.slows);
+      const s = smooth(clamp((next - lead) / walk, 0, 1));
+      const nx = x + (to.x - x) * s, nz = z + (to.z - z) * s;
+      if (this.stepRoom(to.x - at.x, to.z - at.z) >= Math.hypot(nx - at.x, nz - at.z)) {
+        t = next;
+        at.x = nx;
+        at.z = nz;
+        at.yaw = yaw + out * smooth(Math.min(1, t / swing)) + into * smooth(Math.max(0, 1 - (end - t) / swing));
+      }
+      this.settle(0.07, 0, 0.012);
+      this.bring?.();
+    }
+    at.x = to.x;
+    at.z = to.z;
+    this.intent.x = this.intent.z = 0;
+    this.going = this.turning = 0;
   }
 
   /** The last of his way, or a step aside: turned to the mark's way as he's moved onto it, a small step at a time. */
@@ -307,16 +371,21 @@ export class Errands {
     const { at } = this, x = at.x, z = at.z, far = Math.hypot(to.x - x, to.z - z), secs = Math.max(0.12, (far / STEPS.pace) * 1.5);
     for (let t = 0; ;) {
       const dt = yield;
-      t += dt;
-      const k = smooth(Math.min(1, t / secs)), off = this.faces(to.yaw, dt);
-      at.x = x + (to.x - x) * k;
-      at.z = z + (to.z - z) * k;
+      const k = smooth(Math.min(1, (t + dt) / secs)), off = this.faces(to.yaw, dt);
+      const nx = x + (to.x - x) * k, nz = z + (to.z - z) * k;
+      // Keep the step's clock still too. Otherwise he snaps to the mark once the way clears.
+      if (this.stepRoom(to.x - at.x, to.z - at.z) >= Math.hypot(nx - at.x, nz - at.z)) {
+        t += dt;
+        at.x = nx;
+        at.z = nz;
+      }
       this.settle(0.07, 0, 0.012);
       this.bring?.();
       if (t >= secs && off < 0.03) break;
     }
     at.x = to.x;
     at.z = to.z;
+    this.intent.x = this.intent.z = 0;
     this.going = this.turning = 0;
   }
 

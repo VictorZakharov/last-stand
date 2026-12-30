@@ -7,7 +7,9 @@
 // hero does to it, whoever's he is, befalls it on every game at the same step (`rules`, `hears`).
 import { LitMaterial, type Node, Vec3 } from '../engine/api/index.ts';
 import { BUSY_LINES, errand, overhears } from '../audio/odo';
-import { speaksFrom, speechPose } from '../audio/speech';
+import { forgeDialogue } from '../audio/forgeDialogue';
+import { speaking, speaksFrom, speechPose } from '../audio/speech';
+import { volumeSettings } from '../core/audio';
 import { offDuty, setErrand } from '../chess/villagers';
 import { cartSounds } from '../core/sounds/cart';
 import { readyFace } from '../core/textures';
@@ -25,6 +27,7 @@ import { G } from '../state';
 import type { Model, Obstacle } from '../types';
 import { SaidOverhead } from '../ui/saidOverhead';
 import { clamp } from '../util';
+import { onTheMove } from '../world/behindWalls';
 import { buildCart, buildCrate, CART, type Cart, CRATE, type Crate } from '../world/donkeyCart';
 import { DonkeyHay } from '../world/donkeyHay';
 import { DonkeyTeam, harness } from '../world/donkeyTeam';
@@ -45,10 +48,8 @@ import { leaveRoom, lockRoom, placeHero, roomHere } from './rooms';
 
 /** heard this near (m: all of it, and nothing) */
 const HEARD = { all: 4, none: 24 };
-/** how near a hero stands to be waited for (m): by the men, before the donkey, and by the crate between them */
-const WAY = { man: 0.95, donkey: 0.95, crate: 0.85 };
-/** how long they wait for a hero who won't move before they go on and shoulder past (s) */
-const PATIENCE = 2.5;
+/** how near a hero stands to be waited for (m): before the donkey, or by a shared load */
+const WAY = { donkey: 0.95, crate: 0.9 };
 /** the hero seen out of the shop: how long after he's told (s), and where he's stood before its door (its own frame) */
 const SEEN_OUT = { after: 3, at: { x: -1.75, z: 2.5 } };
 /** where a hero who comes in as the crate does is stood (the shop's frame) */
@@ -86,7 +87,7 @@ export const pickupNow: { pickup: SwordPickup | null; odo: OdoErrand | null; rac
 /** What of it goes by the round (game/forgeRound.ts), and its frame. */
 export interface PickupRun {
   /** a frame begun: what the `heroes` about do to it, said by the game that leads; `shown` while the village is */
-  rules(dt: number, shown: boolean, heroes: readonly About[]): void;
+  rules(dt: number, shown: boolean, heroes: readonly About[], smithBlocked: boolean): void;
   /** a step of the donkey, the crate and Odo; at the `last` of its frame they're drawn as they stand */
   tick(dt: number, time: number, last: boolean): void;
   /** `what` befell it (`rules`) */
@@ -130,12 +131,6 @@ function run({ donkey, cart, pile, crates, lowest, odo: figure }: Crew, at: Forg
   const words = { odo: new SaidOverhead(over(figure)), smith: new SaidOverhead(over(smith)), within: new SaidOverhead(() => (roomHere() === 'merchant' ? G.arena.rooms.merchant?.odo?.()?.joints.head.getWorldPosition(v).setY(v.y + 0.42) ?? null : null)) };
   // --- his shop: nobody left in it ---
   let told = 0;
-  const waited = { donkey: 0, man: 0, crate: 0 };
-  /** `who` waits for a hero in the way (`met`), as long as patience lasts, and begins again once the way was clear a while */
-  const waits = (who: keyof typeof waited, met: boolean, dt: number): boolean => {
-    waited[who] = met ? waited[who] + dt : Math.max(0, waited[who] - dt * 2);
-    return met && waited[who] < PATIENCE;
-  };
   /** This game's hero seen out of the shop as Odo's called for (each game sees to its own; he goes once nobody's left). */
   const seesOut = (dt: number): void => {
     if (roomHere() !== 'merchant' || !(odo.called || odo.shut) || offDuty('odo') || (odo.called && odoTrading())) { told = 0; return; }
@@ -150,8 +145,17 @@ function run({ donkey, cart, pile, crates, lowest, odo: figure }: Crew, at: Forg
   // (heard as near as the hero is to it, and only where he'd see it too)
   const near = (p: { x: number; z: number }): number => (forgeRound.unseen || !G.player || (G.arena.room && !pickup.stage.room) || !pickup.stage.sees(p.x, p.z) ? 0
     : clamp((HEARD.none - Math.hypot(hero.x - p.x, hero.z - p.z)) / (HEARD.none - HEARD.all), 0, 1) ** 2);
+  let talking: 'odo' | 'smith' | undefined;
+  const heard = (who: 'odo' | 'smith') => near(who === 'odo' ? odo.at : life.stands);
   const pickup = new SwordPickup(team, rope, crates, scene, {
-    say(who, line, secs) { if (forgeRound.unseen) return; words[who].say(line, secs); if (who === 'odo') figure.speak(secs * 0.8); },
+    say(who, line, secs) {
+      if (forgeRound.unseen) return;
+      words[who].say(line, secs);
+      if (who === 'odo') figure.speak(secs * .8);
+      const { effects, master } = volumeSettings();
+      talking = who;
+      forgeDialogue.say(who, line, secs, speaking() ? 0 : heard(who) * (effects * master) ** 2);
+    },
     knock: (p, hard) => cartSounds.knock(near(p), hard),
     clink: (p) => cartSounds.clink(near(p)),
   });
@@ -167,6 +171,9 @@ function run({ donkey, cart, pile, crates, lowest, odo: figure }: Crew, at: Forg
   stage.node.add(hay.node);
   // (what he has in his arms is his own ground's, as his tools are)
   ground.add(hay.armful);
+  // Wall and doorway culls keep the first bounds they read. None of this team stays
+  // on its starting plot, even the men and crates that move into Odo's room.
+  for (const part of [donkey.root, cart.node, rope.mesh, stage.node]) onTheMove(part);
   life.feed = (man, lasts) => smithFeeds(man, pickup, hay, lasts);
   life.order = (man) => smithPacks(man, pickup, at.parts, carried);
   lockRoom('merchant', () => (odo.shut ? 'Odo’s out. He’s fetching his swords' : null));
@@ -199,11 +206,11 @@ function run({ donkey, cart, pile, crates, lowest, odo: figure }: Crew, at: Forg
     along.forEach((z, i) => { const p = team.spot(0, z, v); bodies[i].x = p.x; bodies[i].z = p.z; });
     const room = stage.room ? G.arena.rooms.merchant : null;
     if (room && !room.obstacles.includes(indoors[0])) room.obstacles.push(...indoors);
-    const crate = pickup.shop ?? pickup.box, floor = crate.on === 'floor' || (crate.on === 'hands' && waited.crate < PATIENCE);
+    const crate = pickup.shop ?? pickup.box, floor = crate.on === 'floor' || crate.on === 'hands';
     const { x, z } = life.stands, [a, b] = room ? [indoors[0], indoors[2]] : [man, load];
-    put(a, odo.at.x, odo.at.z, odo.out && figure.root.visible && waited.man < PATIENCE);
+    put(a, odo.at.x, odo.at.z, odo.out && figure.root.visible);
     put(b, crate.at.x, crate.at.z, floor && stage.sees(crate.at.x, crate.at.z));
-    if (room) put(indoors[1], x, z, stage.sees(x, z) && waited.man < PATIENCE);
+    if (room) put(indoors[1], x, z, stage.sees(x, z));
   };
   const planted = donkey.legs.map(() => true);
   const hearsIt = (): void => {
@@ -258,22 +265,26 @@ function run({ donkey, cart, pile, crates, lowest, odo: figure }: Crew, at: Forg
   return {
     get within() { return !!stage.room; },
     sees: (x, z) => stage.sees(x, z),
-    rules(dt, shown, heroes) {
+    rules(dt, shown, heroes, smithBlocked) {
       moved();
       Object.assign(frame, { dt, shown });
       seesOut(dt);
       const own = heroes.find((he) => he.here);
       if (own) hero.set(own.x, 0, own.z);
       // (whoever stands before them is waited for; a hero come by is looked at)
-      const { box } = pickup, by = nearestTo(heroes, odo.at.x, odo.at.z, WAY.man), before = team.spot(0, team.speed < 0 ? CART.tail - 0.6 : 1.55, v);
-      const donkeyMet = waits('donkey', !!nearestTo(heroes, before.x, before.z, WAY.donkey), dt), odoMet = waits('man', !!by && odo.out, dt);
-      const crateMet = waits('crate', box.on === 'hands' && (!!nearestTo(heroes, box.at.x, box.at.z, WAY.crate + CRATE.long / 4) || !!nearestTo(heroes, odo.at.x, odo.at.z, WAY.crate)), dt);
+      const { box } = pickup, by = odo.out ? odo.inWay(heroes) : null;
+      // A stopped backing team still needs to watch its tail. Keep both men with their load.
+      const before = team.spot(0, pickup.backing ? CART.tail - 0.6 : 1.55, v);
+      const donkeyMet = !!nearestTo(heroes, before.x, before.z, WAY.donkey) || (team.going && (!!by || smithBlocked));
+      const smithAt = life.stands;
+      const crateMet = box.on === 'hands' && (!!nearestTo(heroes, box.at.x, box.at.z, WAY.crate + CRATE.long / 4)
+        || !!nearestTo(heroes, odo.at.x, odo.at.z, WAY.crate) || !!nearestTo(heroes, smithAt.x, smithAt.z, WAY.crate));
       const looks = odo.saying > 0 ? heroes.find((he) => he.slot === speaker) ?? null : nearestTo(heroes, odo.at.x, odo.at.z, 3.2);
       odo.guest = looks && new Vec3(looks.x, 1.55 + odo.floor(), looks.z);
       const head = team.spot(0, 0.8, v), near = nearestTo(heroes, head.x, head.z, 5);
       pickup.guest = near && new Vec3(near.x, 1.5, near.z);
       if (!forgeRound.leads) return;
-      const at = now.odo.tells(odoMet ? by : null);
+      const at = now.odo.tells(by);
       if (at) befalls('odo blocked', ...at);
       if (+donkeyMet !== now.donkey) befalls('donkey blocked', +donkeyMet);
       if (+crateMet !== now.crate) befalls('crate held', +crateMet);
@@ -303,6 +314,10 @@ function run({ donkey, cart, pile, crates, lowest, odo: figure }: Crew, at: Forg
       if (stage.room) swingRoomDoor(stage.room, pickup.door);
       stands();
       for (const w of Object.values(words)) if (unseen) w.hush(); else w.step(dt);
+      if (talking) {
+        forgeDialogue.step(dt, !unseen && G.mode === 'menu' && !speaking() && heard(talking) > 0);
+        if (!forgeDialogue.active) talking = undefined;
+      }
     },
     clears() {
       now.odo.was = [];
@@ -320,6 +335,7 @@ function run({ donkey, cart, pile, crates, lowest, odo: figure }: Crew, at: Forg
       counter();
       swingShopDoor(0);
       for (const w of Object.values(words)) w.hush();
+      forgeDialogue.stop();
       stands();
     },
   };

@@ -26,7 +26,9 @@ export function* smithTrip(man: Man & { life: SmithLife }, life: SmithLife, pick
   const there = (p: { x: number; z: number; yaw: number }) => pickup.mark(man, p), by = (p: { x: number; z: number }): Spot => pickup.spot(man, at(p));
   // out of Odo's way, and his eyes on it till it's in
   life.doing = 'watch';
-  const aside = pickup.byTail(1.3, 0.35, -Math.PI / 2 - 0.35);
+  // Leave a lane between him and the wheel. Odo rounds this corner at 1.15 m
+  // from the cart's centre to fetch the lead once the tailboard is latched.
+  const aside = pickup.byTail(1.88, 1, -Math.PI / 2 + 0.48);
   yield* life.walk(there(aside));
   yield* pickup.wait(life, 'crate is on', () => { life.look = pickup.seen(man, pickup.box.point(0, 0.3, 0)); life.settle(0.03, 0, 0.008); });
   yield* life.act(0.7, (s) => { life.settle(0.02, 0, 0.008); life.nod = 0.16 * Math.sin(Math.min(1, s * 1.4) * Math.PI); });

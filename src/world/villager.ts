@@ -18,6 +18,22 @@ export class Villager extends Errands {
     return { x: lies.x + at.x * c + at.z * s, z: lies.z - at.x * s + at.z * c };
   }
 
+  /** First occupied step ahead, expressed in the same village frame as the party. */
+  inWay<T extends { x: number; z: number }>(heroes: readonly T[]): T | null {
+    const { intent, lies } = this;
+    if (!heroes.length || (!intent.x && !intent.z)) return null;
+    const at = this.stands, c = Math.cos(lies.yaw), s = Math.sin(lies.yaw);
+    const dx = intent.x * c + intent.z * s, dz = intent.z * c - intent.x * s;
+    let first: T | null = null, gap = 0.55;
+    for (const hero of heroes) {
+      const x = hero.x - at.x, z = hero.z - at.z;
+      if (x * x + z * z > 2.25) continue;
+      const room = this.room(dx, dz, x, z);
+      if (room < gap) { first = hero; gap = room; }
+    }
+    return first;
+  }
+
   /** The ground under him followed; at once, where he's put there. */
   protected feels(dt: number, atOnce = false): void {
     const { x, z } = this.stands, to = groundThere(x, z);

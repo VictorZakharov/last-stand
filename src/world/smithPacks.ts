@@ -22,8 +22,6 @@ const V = (x = 0, y = 0, z = 0): Vec3 => new Vec3(x, y, z);
 const LAYS = 0.6;
 /** and how far along it from there, to the hilt's side of the sword `k` in it: both his hands near his own middle (m) */
 export const abreast = (k: number): number => (k % 2 ? 0.13 : -0.13);
-/** his way from the rack to where he lays them, round its end (the crate's frame, m) */
-const ROUND: readonly (readonly [number, number])[] = [[0.1, -1.0], [0.66, -0.86], [1.05, 0.1]];
 
 /** His part of it. `carried`: the sword he has in hand between the rack and the crate, shown only then. */
 export function* smithPacks(life: SmithLife, pickup: SwordPickup, parts: ForgeParts, carried: Hilted): Work {
@@ -67,11 +65,10 @@ function* packs(man: Man, life: SmithLife, pickup: SwordPickup, box: CrateBox, p
   const from: SwordPlace = { at: slot, up: V(0, 1, 0), face: V(nx, 0, nz), off: V(nx * 0.24, 0.075, nz * 0.24) };
   const p = box.point(LAYS, 0, abreast(k)), there = pickup.mark(man, { x: p.x, z: p.z, yaw: box.yaw - Math.PI / 2 });
   const to: SwordPlace = { ...inCrate(man, pickup, box, k), bends: k % 3 === 1 ? 0.95 : 0.7, sinks: 0.14 };
-  // (round the crate's near end, wide of it: straight to the rack's last swords he walked through its corner)
-  const round = ROUND.map(([x, z]) => pickup.spot(man, [box.point(x, 0, z).x, box.point(x, 0, z).z]));
+  // The trestles continue the rack's line. He works down one clear aisle in both directions.
   carried.wears(life.hung - 1);
-  yield* oneSword(life, carried, from, { x: slot.x + nx * 0.56, z: slot.z + nz * 0.56, yaw: facing + Math.PI }, to, there, round,
-    () => { life.doing = 'pack'; parts.hang(--life.hung); }, () => { box.fill(k + 1); pickup.tell.clink(box.point(0, 0.15, 0)); }, k ? [...round].reverse() : []);
+  yield* oneSword(life, carried, from, { x: slot.x + nx * 0.56, z: slot.z + nz * 0.56, yaw: facing + Math.PI }, to, there, [],
+    () => { life.doing = 'pack'; parts.hang(--life.hung); }, () => { box.fill(k + 1); pickup.tell.clink(box.point(0, 0.15, 0)); });
 }
 
 /** The crate on the stack taken up across him and set on its trestles, for the next load. */

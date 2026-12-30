@@ -6,9 +6,9 @@ import { deliveryLane } from './deliveryLane';
 export interface Place { x: number; z: number; yaw: number }
 
 /** the crate on its trestles, off the sword rack's outer end: its middle, its length's way, how high it stands on them */
-export const TRESTLES: Place & { high: number } = { x: 13.5, z: -18.0, yaw: -0.7, high: 0.6 };
+export const TRESTLES: Place & { high: number } = { x: 12.88, z: -18.32, yaw: -0.7, high: 0.6 };
 /** the empty crates kept for the next loads, one on another by the forge's far corner: the lowest's middle */
-export const STACK: Place = { x: 12.35, z: -19.45, yaw: -0.35 };
+export const STACK: Place = { x: 11.89, z: -19.83, yaw: -0.35 };
 /** the donkey as it waits, its saddle over this: on the forge's left, its nose to the road, the cart's tail to the crate */
 export const WAITS: Place = { x: 12.62, z: -13.71, yaw: -0.1 };
 
@@ -19,21 +19,26 @@ export const MEETS: { odo: Place; smith: Place } = {
 
 const east = COTTAGES[3].x > 0;
 const lane = deliveryLane(COTTAGES[3], CAMPFIRE);
+// Join each spoke head-on, then turn round the fountain inside the paving.
+// Cutting straight across either lip pulled the trailing wheel onto the lawn.
+const square: Spot[] = [
+  [9.8, -2.1], [7.3, -1.32], [5.6, -1.7], [3.55, -3.6], [1.4, -4.7],
+  [-1.2, -4.8], [-3.6, -3.9], [-4.95, -0.25], [-6.78, 1.44], [-10.6, 2.2],
+];
 
 /** out of the forge's yard east of its lamp, by the road, round the fountain's far side, down the west road, off it by the
  *  campfire, and round before the shop to stand with the cart's tail to its door */
 export const TO_SHOP: readonly Spot[] = east ? [
   [12.62, -13.71], [12.8, -12.2], [13.8, -9.6], [16, -7.9], [18.1, -7.6], ...lane.arrive,
 ] : [
-  [12.62, -13.71], [12.8, -12.2], [13.8, -9.6], [14.4, -6.9], [13.3, -4.2], [9.8, -2.2], [6.9, -2.3], [4.3, -3.5], [1.4, -4.7], [-1.2, -4.8], [-3.6, -3.9],
-  [-5.4, -1.9], [-7.6, 0.6], [-10.6, 2.2], ...lane.arrive,
+  [12.62, -13.71], [12.8, -12.2], [13.8, -9.6], [14.4, -6.9], [13.3, -4.2], ...square, ...lane.arrive,
 ];
-/** home from it by the west road and the fountain's near side, up past the forge and round to the left */
+/** home from it by the west road and fountain, up past the forge and round to the left */
 export const HOME: readonly Spot[] = east ? [
   ...lane.leave, [16.5, -10.8], [16.2, -13.4], [14.9, -14.9], [13.3, -14.6], [12.7, -13.2], [12.45, -12.0], [12.35, -11.02],
 ] : [
-  ...lane.leave, [-8.8, 1.4], [-6.4, -0.9], [-4.4, -3.5], [-1.4, -4.8], [1.6, -4.7],
-  [4.4, -3.4], [7.4, -2.2], [9.4, -2.1], [12.2, -2.6], [14.8, -4.6], [16.2, -7.6], [16.5, -10.8], [16.2, -13.4], [14.9, -14.9], [13.3, -14.6], [12.7, -13.2], [12.45, -12.0], [12.35, -11.02],
+  ...lane.leave, ...square.slice().reverse(), [12.2, -2.6], [14.8, -4.6], [16.2, -7.6], [16.5, -10.8],
+  [16.2, -13.4], [14.9, -14.9], [13.3, -14.6], [12.7, -13.2], [12.45, -12.0], [12.35, -11.02],
 ];
 /** how far it backs at the end of it, into its place (m) */
 export const BACKS = 2.7;
@@ -62,11 +67,18 @@ export const HAY = {
 /** the grass its wheels and hooves have worn, off the roads: the way there and back, its own place by the forge, the
  *  ground before the shop's door; each a line, how wide (m), and how much is left of it */
 export const WORN: readonly { along: readonly Spot[]; wide: number; left: number }[] = [
-  { along: [...TO_SHOP.slice(0, 6)], wide: 2.1, left: 0.5 }, { along: [...HOME.slice(-11)], wide: 2.1, left: 0.5 },
-  { along: [...TO_SHOP.slice(0, 6)], wide: 1.1, left: 0.45 }, { along: [...HOME.slice(-11)], wide: 1.1, left: 0.45 },
-  { along: [[12.95, -17.0], [12.35, -11.6]], wide: 2.9, left: 0.45 }, { along: [[12.9, -16.6], [12.4, -12.4]], wide: 1.9, left: 0.12 },
+  // Both wheels follow inside the donkey's turns. Wear one broad dirt lane at
+  // the forge and shop, including the joins to the cobbles, with soft shoulders.
+  ...[TO_SHOP.slice(0, 6), TO_SHOP.slice(-lane.arrive.length - 1), HOME.slice(-10)].flatMap((along) => [
+    { along, wide: 3.3, left: 0.42 }, { along, wide: 2.6, left: 0 },
+  ]),
+  { along: lane.leave, wide: 3.6, left: 0.42 }, { along: lane.leave, wide: 3.1, left: 0 },
+  // The inside wheel cuts the final corner at each unloading spot.
+  { along: [lane.arrive.at(-5)!, lane.arrive.at(-2)!], wide: 2.4, left: 0 },
+  { along: [HOME.at(-7)!, HOME.at(-4)!], wide: 2.4, left: 0 },
+  { along: [[12.95, -17.0], [12.35, -11.6]], wide: 2.9, left: 0.45 }, { along: [[12.9, -16.6], [12.4, -12.4]], wide: 2.1, left: 0 },
   { along: [[13.9, -17.4], [14.4, -15.6]], wide: 1.8, left: 0.35 }, { along: [[11.0, -17.0], [11.8, -16.9]], wide: 1.5, left: 0.3 },
-  { along: lane.arrive, wide: 2.0, left: 0.45 }, { along: [lane.walk[0], lane.leave[0]], wide: 1.8, left: 0.35 },
+  { along: [lane.walk[0], lane.leave[0]], wide: 1.8, left: 0.35 },
 ];
 
 /** in Odo's shop (its room's own frame: x across, z to its door): the crate's way in from before the door, to where it's

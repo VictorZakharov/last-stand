@@ -5,7 +5,7 @@
 import { floats, Geometry, type Material, Mesh, Node, Vec3 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { ANVIL, BELLOWS, BENCH, COAL, FRAME, GRINDSTONE, QUENCH, STOCK, SWORD_RACK } from '../data/forge';
-import { clamp, lerp, mulberry } from '../util';
+import { clamp, mulberry } from '../util';
 import { Batch, drawn, type ForgeMats } from './forgeKit';
 import { hiltOf } from './hilts';
 
@@ -77,7 +77,7 @@ function layAnvil(t: Trays): void {
     t.metal.hewn(0.045, 0.05, 0.02, x + Math.sin(a) * 0.35, 0.42, z + Math.cos(a) * 0.35, { edge: 0.006, tint: IRON[1], turn: [0, a, 0] });
   }
   nailed(t.metal, x, z, 0.347, [0.09, 0.42], 9, IRON[2]);
-  const m = t.metal, how = (tint: number) => ({ edge: 0.012, rough: 0.002, tint });
+  const m = t.metal;
   // the body, one casting: its feet spread, their edges hollowed, a narrow waist, out again under the face
   const body: readonly (readonly [number, number, number])[] = [
     [foot, 0.19, 0.138], [foot + 0.03, 0.192, 0.14], [foot + 0.042, 0.182, 0.13], [foot + 0.062, 0.146, 0.1], [foot + 0.095, 0.116, 0.074], [foot + 0.135, 0.104, 0.063],
@@ -91,36 +91,47 @@ function layAnvil(t: Trays): void {
     const a = (q / 40) * Math.PI * 2, [px, pz] = round(a, w, d, 7), low = Math.max(0, 1 - (y - foot) / 0.05);
     // (each foot's side cut in an arch between its corners)
     return [x + 0.03 * clamp((y - foot) / 0.2, 0, 1) + px * (1 - 0.1 * low * Math.cos((pz / d) * 1.5)), y, z + pz * (1 - 0.16 * low * Math.cos((px / w) * 1.5))];
-  })), IRON[1]);
+  })), 0x323339);
   // the face, a plate of steel shut onto it, bright from the hammer, its edges worn and nicked
-  m.stand(0.43, 0.016, 0.137, x + 0.032, top - 0.0155, z, { edge: 0.0055, tint: STEEL });
-  for (let k = 0; k < 9; k++) m.hewn(0.012 + rng() * 0.02, 0.006, 0.006, x - 0.15 + rng() * 0.38, top - 0.002, z + (k % 2 ? 1 : -1) * 0.068, { edge: 0.002, tint: IRON[0], turn: [0, rng(), 0] });
-  // the step before the horn, and the horn: round under, near flat on top, drawn out and a little up to its point
-  m.stand(0.1, 0.066, 0.124, x - 0.205, top - 0.094, z, how(IRON[1]));
-  m.drape(Array.from({ length: 11 }, (_, k) => {
-    const u = k / 10, r = 0.0605 * Math.sqrt(1 - u * 0.985) * (1 - 0.12 * u), py = lerp(top - 0.094, top - 0.044, u ** 1.5);
+  m.stand(.445, .024, .147, x + .03, top - .024, z, { edge: .004, tint: 0x747983 });
+  // A narrow weld line separates the dressed face from the blackened cheeks.
+  for (const side of [-1, 1]) {
+    m.hewn(.418, .004, .003, x + .03, top - .024, z + side * .071, { edge: .001, tint: 0x242227 });
+    for (let i = 0; i < 12; ++i) {
+      const w = .002 + rng() * .005;
+      m.hewn(w, w * .72, .002, x - .155 + .37 * rng(), top - .004 - rng() * .01, z + side * .073,
+        { edge: .0006, tint: i % 3 ? 0x50525b : STEEL, turn: [0, 0, rng()] });
+    }
+  }
+  // A single forged shoulder runs out of the waist, over the cutting step and
+  // into the horn. The former square spacer left a lip sticking out below it.
+  const horn = [
+    // distance from centre, depth below face, vertical radius, half width, squareness
+    [.115, .098, .076, .061, 5], [.171, .092, .074, .066, 6], [.195, .087, .067, .064, 6],
+    [.205, .086, .060, .063, 5], [.239, .081, .055, .061, 4], [.267, .079, .053, .058, 2.5],
+    [.32, .074, .048, .051, 2], [.391, .067, .039, .041, 2], [.464, .059, .027, .029, 2],
+    [.53, .05, .014, .016, 2], [.556, .046, .008, .008, 2], [.562, .045, .001, .001, 2],
+  ];
+  m.drape(horn.map(([along, drop, height, width, square]) => {
     return Array.from({ length: 19 }, (_, q): [number, number, number] => {
-      const a = (q / 18) * Math.PI * 2, c = Math.cos(a);
-      return [x - 0.232 - 0.33 * u, py + c * r * (c > 0 ? 0.72 : 1), z - Math.sin(a) * r];
+      const [across, up] = round(q * Math.PI / 9, width, height, square);
+      return [x - along, top - drop + up, z - across];
     });
-  }), 0x6d737b);
-  // the hardy hole and the pritchel hole in its heel, dark, and a cutter standing in the hardy
-  m.stand(0.028, 0.004, 0.028, x + 0.205, top - 0.0012, z + 0.01, { edge: 0.001, tint: 0x0c0c0e });
-  m.put(shapes.cylinder(0.008, 0.008, 0.004, 10), x + 0.165, top - 0.0005, z - 0.035, 0x0c0c0e);
-  // the maker's mark cut in its side, over a date
+  }), 0x575b62);
+  // Dark sockets flush with the heel. Keep the working plane clear.
+  m.stand(.029, .002, .029, x + .201, top - .0016, z + .01, { edge: .0005, tint: 0x161518 });
+  m.put(shapes.cylinder(.008, .008, .003, 10), x + .165, top - .001, z - .035, 0x17161a);
+  // A small struck lozenge on each cheek.
   for (const s of [-1, 1]) {
-    m.put(shapes.torus(0.017, 0.0028, 5, 14), x + 0.03, foot + 0.262, z + s * 0.0715, IRON[2]);
-    for (let k = 0; k < 4; k++) m.hewn(0.004, 0.017, 0.003, x + 0.075 + k * 0.014, foot + 0.262, z + s * 0.0715, { edge: 0.001, tint: IRON[2] });
+    for (const [size, depth, tint] of [[.029, .071, 0x19191c], [.021, .072, 0x505159], [.01, .073, 0x242328]])
+      m.hewn(size, size, .002, x + .03, top - .065, z + s * depth, { edge: .0005, tint, turn: [0, 0, Math.PI / 4] });
   }
-  // held down: a spike over each foot's corner, and a chain wound round its waist to dull its ring
+  // Four clamping dogs bedded on the foot casting with a bolt through each heel.
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    m.beam([x + sx * 0.225, foot - 0.02, z + sz * 0.1], [x + sx * 0.205, foot + 0.05, z + sz * 0.098], 0.018, 0.014, { edge: 0.004, tint: BLACK });
-    m.hewn(0.055, 0.014, 0.022, x + sx * 0.185, foot + 0.047, z + sz * 0.098, { edge: 0.004, tint: BLACK, turn: [0, 0, sx * -0.1] });
-  }
-  const links = 24;
-  for (let k = 0; k < links; k++) {
-    const a = (k / links) * Math.PI * 2, [px, pz] = round(a, 0.113, 0.073, 3.2);
-    m.put(shapes.torus(0.0135, 0.0042, 5, 9), x + 0.022 + px, foot + 0.128 + 0.012 * Math.cos(a * 1.0 + 0.8), z + pz, k % 2 ? IRON[2] : BLACK, [k % 2 ? Math.PI / 2 : 0.2, a + Math.PI / 2 + (k % 2 ? 0 : 0.2), 0], [1.35, 1, 1]);
+    const bx = x + sx * .226, bz = z + sz * .092;
+    m.stand(.046, .043, .043, bx, foot, bz, { edge: .004, tint: 0x262322 });
+    m.hewn(.091, .015, .043, x + sx * .204, foot + .049, bz, { edge: .003, tint: 0x484141 });
+    m.put(shapes.cylinder(.014, .015, .012, 6), bx, foot + .062, bz, 0x655c52);
   }
   // the stump: rings and splits in its top, a strap round it with his punches and chisels stood in it
   for (const r of [0.09, 0.15, 0.21, 0.262]) t.wood.put(shapes.torus(r, 0.0028, 4, 26), x, foot + 0.0045, z, 0x7a5a3c, [Math.PI / 2, 0, 0]);
