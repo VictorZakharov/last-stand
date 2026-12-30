@@ -1,7 +1,7 @@
 // `lab guidewalk`: the guide walked as a player walks it, page by page, held to 144 frames a second and to every word
 // drawn (from play: "switching between foes in guide is slow", and the Tips' "Loot and rarity" and "Items and the lobby
 // floor" pages with their table's cells and their lines blank, "all of this is instant on main"). `lab guide` missed
-// both: it opens the guide in the lobby, where the game steps, on the lab's clock standing still, and allows a frame
+// both: it opens the guide in the lobby, with none of its pictures made, and allows a frame
 // 100 ms. A player opens it by G in a run, which pauses the game (the game's step, where the label atlas was emptied
 // and packed again, never ran: `keepAtlas` in src/ui/overlay/layer.ts), and the page's time passes as his does.
 //
@@ -15,6 +15,7 @@
 // it was, and the blank words must be caught; `stall` makes the first entry's click wait 10 ms, which must be caught.
 import { drawEveryFrame, type Lab, type Pictured, type Report } from './lab';
 import * as portraits from '../../../src/ui/guide/portraits';
+import * as guideSheet from '../../../src/ui/guide/guideSheet';
 import { atlasPlant, atlasRepacks } from '../../../src/ui/overlay/layer';
 import { atlasSide, atlasUse } from '../../../src/ui/overlay/atlas';
 import * as panels from '../../../src/ui/kit/panel';
@@ -33,7 +34,7 @@ import { heroTimes, heroTimesReport } from './guideHeroTimes';
 import { clickRounds, clickRoundsReport } from './guideClicks';
 import type { GuideSection } from '../../../src/ui/guide/entries';
 import { guideOpening } from './guideOpening';
-import { allInGuide, guideWords, pageUp, WAITED_FRAME_MS } from './guideShown';
+import { allInGuide, guideWords, inGuide, pageUp, WAITED_FRAME_MS } from './guideShown';
 import { plantStaleLook, staleLooks, watchSentLooks } from './sentLooks';
 
 /** Options of `lab guidewalk`. */
@@ -174,7 +175,8 @@ async function timedFrame(lab: Lab): Promise<FrameTime> {
 
 /** The guide's element `selector` names, clicked where the kit draws it; its page timed till it's made whole. */
 async function openPage(lab: Lab, name: string, selector: string, clicks: ClickTimer): Promise<PageOpened> {
-  const button = [...document.querySelectorAll<HTMLElement>(selector)].find((each) => !each.closest('.off'));
+  const control = () => [...document.querySelectorAll<HTMLElement>(selector)].find((each) => !each.closest('.off'));
+  const button = control();
   if (!button) throw new Error(`lab: guidewalk: no ${selector}`);
   for (let frame = 0; frame < BETWEEN_CLICKS; frame++) {
     await lab.step(1);
@@ -196,7 +198,8 @@ async function openPage(lab: Lab, name: string, selector: string, clicks: ClickT
     frames.push(frame.stepped + frame.laid);
     frameLayouts.push(frame.laid);
     frameParts.push(frame.parts);
-    if (pageUp() && !stillMaking() && pageWords()) {
+    // The older side of an A/B replaces the tab buttons when the section changes.
+    if (pageUp() && control()?.classList.contains('active') && pageReady()) {
       madeIn = frames.length;
       break;
     }
@@ -209,9 +212,16 @@ async function openPage(lab: Lab, name: string, selector: string, clicks: ClickT
     repacks, repackWhy: repacks ? atlasRepacks.why : '' };
 }
 
-/** Whether the guide's page has words in it. */
-function pageWords(): boolean {
-  return guideWords() !== '';
+/** The visible header, list and page must all be laid out and painted. The global paint queue also includes
+ *  other tabs being made off screen, even when clicking the tab that is already selected. */
+function pageReady(): boolean {
+  if (!guideWords()) return false;
+  // On the older side of an A/B the guide builds only the visible page.
+  if (!guideSheet.pageMade) return !stillMaking();
+  return ['.gd-head', '.gd-entries', '.gd-page'].every((selector) => {
+    const part = inGuide(selector);
+    return !!part && guideSheet.pageMade(part);
+  });
 }
 
 /** The pictures made, frames stepped on the browser's time till none is left (ms they took, or Infinity). */

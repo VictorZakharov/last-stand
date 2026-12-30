@@ -20,9 +20,15 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md); the UI's
   clicks over each control first and 18 straight on it: 36 within 20 ms, 10 at the middle and 15 at most, the swap
   0.003 ms; a page made on its click, as before, 4 of 36 within 20 ms, 207 at most. On the lent 3060, 35 of 36, 27 at
   most, against 2 and 714. Check with `npm run lab -- guidewalk --clicks`.
+- `turning.ts`: prepare the other heroes' tabs in order from the current one before starting on spare weapon
+  pages. Each other hero needs a new name and paintings. Putting all the mage's weapons first left the warrior
+  waiting 17 frames and the ranger 15 in `lab guidewalk`. A hover or press still comes first. Keep the opening's
+  batches small enough for input. The sheet and its paints each get the time in `PACE.opening`, with uploads on
+  top. At 60 ms each the first frame could exceed 100 ms in `lab guide`.
 - **What the pages kept hold is bounded** (`KEPT` in `turning.ts`): three screens' pixels of the label atlas, 14 MP at
-  most, 1.8 screens on touch; past it the page longest unasked goes, never one a step from the one shown for one made
-  ahead. At 1080p the atlas grows from 2560 px a side to 5632 at most while the guide is open (26 to 127 MB, 51 on
+  most, 1.8 screens on touch. Keep the shown, clicked and pointed pages first, then neighbours in preparation
+  order, then the most recently requested. Giving every neighbour equal priority left no room for the next tip
+  when other tabs were already cached. At 1080p the atlas grew from 2560 px a side to 5632 (26 to 127 MB, 51 on
   `main`), and is given back as it closes, a page a frame (`endPages`, `shrinkAtlas`; `main` stayed at 3584).
 - **The guide opens in one frame, whole, and nothing in it moves after** (from the owner: "biggest issue now is first
   open of the guide, it does multiple layout shifts as its opening, should be 0"): its head, list and page are made out
@@ -127,7 +133,7 @@ verylow`: every picture drawn 9.3 s after G, each page's own within 47 ms of it,
 - **A page switch is read against 144 a second as a player makes it, and held to 20 ms a frame** (a click waited for
   is made in few frames, each longer: `PACE.waited`; `npm run lab -- guidewalk`: G in a run, so over
   the paused game, the page's time flowing, every section and entry clicked where the kit draws it; `lab guide`
-  opens it in the lobby on a still clock and allows 100 ms). The kit draws a picture from the one made
+  opens it in the lobby with no pictures ready and allows 100 ms). The kit draws a picture from the one made
   (`portraitMade` in `guidePaint.ts`), with no canvas in the page: each `.gd-pic` copied its 320 px picture into a
   fresh canvas of the page's, 230 ms of `drawImage` over the walk. A page is scrolled by the kit (`reveal`,
   `scrollToTop`), never the page's `scrollIntoView`, which moved nothing drawn and restyled the whole page. Ruled out on

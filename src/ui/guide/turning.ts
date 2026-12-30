@@ -41,12 +41,13 @@ const STILL_AFTER = 3;
  *  what's pressed, for what's clicked, waited for by then: in fewer frames, each longer; and for the guide as it
  *  opens */
 const PACE = {
-  quiet: { least: 2, ms: 1, most: 32, px: 90_000 },
+  quiet: { least: 2, ms: 1.5, most: 40, px: 180_000 },
   pointed: { least: 4, ms: 2, most: 60, px: 240_000 },
   pressed: { least: 10, ms: 5, most: 160, px: 520_000 },
   waited: { least: 12, ms: 6, most: 200, px: 700_000 },
-  // (the guide as it opens: the game is held and nothing of it shows yet, so a longer frame isn't seen)
-  opening: { least: 100, ms: 60, most: 1000, px: 6_000_000 },
+  // Following the sheet and painting it each get this much time, before the upload. A large first batch
+  // could block input for over 100 ms even with the guide still out of sight.
+  opening: { least: 16, ms: 16, most: 160, px: 1_500_000 },
 };
 
 /** One section's part of the guide: its list, and its pages. */
@@ -66,8 +67,8 @@ let pointed: Spot | null = null;
 let pressed = false;
 let making: Spot | null = null;
 let ahead: Spot[] = [];
-/** the pages a step from the one shown (`placeOf`): the last let go */
-let near = new Set<string>();
+/** The order of the pages a step from the one shown, starting at one. Zero is for the player's own choices. */
+let near = new Map<string, number>();
 /** the turn still to be finished (`finish`), and the frames since the last */
 let unfinished: { was: Spot | null } | null = null;
 let still = 0;
@@ -174,7 +175,8 @@ function pagesKept(): { pages: Leaves; key: string; place: string; rank: number;
   const seen: Parameters<Panel['heldPixels']>[0] = new Set();
   return [...parts].flatMap(([section, { pages }]) => [pages.shown, ...pages.others()].filter(Boolean).map((key) => {
     const place = placeOf(section, key);
-    return { pages, key, place, rank: wanted.has(place) ? 0 : near.has(place) ? 1 : 2, asked: pages.askedAt(key) };
+    const rank = wanted.has(place) ? 0 : near.get(place) ?? near.size + 1;
+    return { pages, key, place, rank, asked: pages.askedAt(key) };
   })).sort((one, other) => one.rank - other.rank || other.asked - one.asked)
     .map((page) => ({ ...page, px: drawnFor(page.pages.element(page.key)!)?.heldPixels(seen) ?? 0 }));
 }
@@ -185,9 +187,9 @@ export const pagesHeld = (): { place: string; px: number }[] => pagesKept().map(
 export const mostHeld = (screen: number): number =>
   Math.min(KEPT.px, (input.touchMode ? KEPT.touch : KEPT.screens) * screen);
 
-/** Room made for one more page, the last of those kept let go; whether there is any. For a page made ahead
- *  (`forAhead`) none a step from the one shown is: as likely to be clicked as it. */
-function roomMade(forAhead: boolean): boolean {
+/** Make room in preparation order. A spare page may displace a less likely one, never a page that comes
+ *  before it. Otherwise keeping a distant tab could prevent the very next tip from being prepared. */
+function roomMade(priority = 0): boolean {
   const canvas = engineCanvas();
   const screen = canvas ? canvas.width * canvas.height : 0;
   let room = mostHeld(screen) - KEPT.next * screen;
@@ -195,7 +197,7 @@ function roomMade(forAhead: boolean): boolean {
   for (const { pages, key, rank, px } of pagesKept()) {
     room -= px;
     if (room >= 0 || rank === 0) continue;
-    if (forAhead && rank === 1) roomy = false;
+    if (rank <= priority) roomy = false;
     else pages.drop(key);
   }
   return roomy;
@@ -278,7 +280,7 @@ function askPictures(spot: Spot): void {
   if (own) hurryPortrait(own);
 }
 
-/** The places a click away from `spot`, the likeliest first: a hero's other ways, the other heroes and theirs; the
+/** The places a click away from `spot`, the likeliest first: nearby heroes, then their ways to fight; the
  *  entries next to one in its list, on both sides; each other section as its tab opens it. */
 function nextTo(spot: Spot): Spot[] {
   const sections = SECTIONS.filter(({ id }) => id !== spot.section).map(({ id }) => spotOf(id));
@@ -291,8 +293,11 @@ function nextTo(spot: Spot): Spot[] {
   }
   const ways = (cls: ClassDef): Spot[] => waysOf(cls).filter((way) => way.id !== pickOf(cls).way)
     .map((way) => ({ section: 'heroes', entry: cls.id, pick: withWay(cls, way.id) }));
-  const others = list.filter((entry) => entry.id !== spot.entry).map((entry) => CLASSES[entry.id]);
-  return [...ways(CLASSES[spot.entry]), ...others.map((cls) => spotOf('heroes', cls.id)), ...sections,
+  // A new hero needs his own name and skill paintings. Make the next tab first, before the many weapons
+  // of the hero already on screen. A pointer over a weapon still takes priority.
+  const at = list.findIndex((entry) => entry.id === spot.entry);
+  const others = [...list.slice(at + 1), ...list.slice(0, at)].map((entry) => CLASSES[entry.id]);
+  return [...others.map((cls) => spotOf('heroes', cls.id)), ...ways(CLASSES[spot.entry]), ...sections,
     ...others.flatMap(ways)];
 }
 
@@ -449,7 +454,7 @@ function step(): void {
   const byClick = turned();
   if (clicked) {
     paceAhead(opened ? PACE.opening : PACE.waited);
-    if (!waited && !kept(clicked)) roomMade(false);
+    if (!waited && !kept(clicked)) roomMade();
     const whole = made(clicked) && (!opened || pageMade(document.querySelector('#guide .gd-head')!));
     if (!whole && !waitedOut(++waited)) return;
     showBook();
@@ -464,7 +469,7 @@ function step(): void {
     hoverAgain();
     askPictures(shown!);
     ahead = nextTo(shown!);
-    near = new Set(ahead.map((each) => placeOf(each.section, pageKey(each))));
+    near = new Map(ahead.map((each, i) => [placeOf(each.section, pageKey(each)), i + 1]));
   }
   if (still < STILL_AFTER && !pointed) return;
   if (!standsReady(shown!) && filled++ < MOST_FILL) {
@@ -489,7 +494,8 @@ function step(): void {
     paceAhead(null);
     return;
   }
-  if (!kept(next) && !roomMade(next !== pointed)) {
+  const priority = next === pointed ? 0 : near.get(placeOf(next.section, pageKey(next))) ?? near.size + 1;
+  if (!kept(next) && !roomMade(priority)) {
     ahead = [];
     return;
   }

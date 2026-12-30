@@ -15,6 +15,12 @@ What `lab guide` and `lab guidewalk` measure with, a bullet a module, alphabetic
   the GPU then stands still.
 - `guideHeroTimes.ts`: `lab guidewalk --heroes`, every hero and way clicked with none of his pictures made, again, and on a
   later visit; its canary is `rebuilt`, `--slow n` the page's CPU slowed.
+- `guideOpen.ts`: present each of the sixty lobby frames before G, then give each timed frame its own task with
+  the clock flowing. A single task that queued the whole lobby and the opening blocked a draw for 253 ms. Let the
+  player’s paused scene stay drawn during timing, then force draws for screenshots. Wait for the selected section
+  before reading its list, then verify the selected entry. One frame after a click, the foes were still selected
+  and the walk reported 48 visits, counting them again under Bosses and Heroes. There were 39 entries. For
+  `--show`, use `revealOf` and check the heading is visible. Scrolling the DOM left the kit at the page’s top.
 - `guideOpen.ts`: a page's own picture is timed from its opening less the card's time on the pictures' draws (`onCard`: from each draw sent to its fence, `portraitTimes`' `sent` and `onCard`), as the browser's compile is left out: a program's first draw is where ANGLE compiles it, and the Twins' draws, sent before their pages opened, were done on the card 200 to 350 ms after, or waited for the picture before theirs (one is drawn at a time); a late picture's pieces say when each began. The browser is let go after each click (`realWait(0)`): `lab.step` never yields, so the click, the spinners' styles and the frame after it were one long task, the mage's page 150 to 195 ms, on main too, where alone it made none.
 - `guideOpen.ts`: of the pipelines asked for while the guide is open, those first asked for in play alone are judged (the loading screens done with and no warm-up behind the lobby on, as the game counts them late), and each is named with the game's functions that asked (`watchAskers`, the stack read 80 frames deep: the engine's own fill the default ten). Counted whole, `lab guide` failed in most runs on six lit pipelines at 1 sample, cull none, which the engine's walk ahead asked for (`Ahead.prepareMesh`): the rooms' layers, asked behind the lobby ahead of their need. Ruled out first: the guide's own draws, and the first late walk's `ROOMS` ask (waiting for it before G still read six).
 - `guideOpening.ts`: `lab guidewalk --open`, the guide opened by G for the first time (`--cold`: a first visit's page) and
@@ -33,4 +39,7 @@ What `lab guide` and `lab guidewalk` measure with, a bullet a module, alphabetic
 - `guideWalk.ts`: each page is looked at 30 frames before the next click (`BETWEEN_CLICKS`), as a player's quickest
   clicks leave it: clicked in the frame the last page was up, 5 of 43 pages came later than 6 frames (`main`: 12) for
   nothing had been made ahead. Clicks with no time between are `guideRapid.ts`'s and `--clicks`'.
+- `guideWalk.ts`: check the clicked control is active and the visible header, list and page are painted. The kit’s
+  global queue includes the other tabs the guide prepares. Even a click on the selected mage took seven frames
+  by that measure. Keep checking for blank and oversize text on the drawn panels after each click.
 - `guideWalk.ts`: a command that takes `SETUP_OPTIONS` without a set-up of its own passes `tune` itself, as `feet` does: unpassed, `--tune guideMorph.on=0` measured the same code both ways. On this shared PC the count of pages over budget moved 19 to 25 for the same code: compare on the lent laptop, exclusive. The still page's frames are read with the eye held (`stillHeld`): a step of its adapting read as 0.7% of the frame changed. What differs is pictured (`framesApart.ts`).
