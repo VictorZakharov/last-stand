@@ -117,6 +117,11 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   heroes. Check the overlap after move confirmations. A room with all 64 seats filled can have fewer players
   steering. Schedule possession attempts by report index. A turn by tick modulo 30 skipped 22 players because
   every third tick sends no controls.
+- `patchMeasure.mjs` wraps the built peer only in the local Docker worker. Keep the same wrapper for both
+  revisions. A save sample covers the call to the peer, a restore sample one iterator advance. Use the full
+  tick series for deadlines and the whole recovery for startup, arena and input replay. A heap delta alone
+  misses allocations reclaimed during the call. Include the V8 collections, and keep external buffers and
+  peak RSS separate.
 - `pictureHold.mjs`: `ui` keeps no picture in memory: each state's come one a message (`picturedCommand`), and each
   is put on disk as it comes (the session's `pictures`, under `out/tmp`), moved to `out/ui` as the run is written, and
   read back only to be compared. A film's sent at once at `--screens 1920x1080@1` were past Node's longest string, and

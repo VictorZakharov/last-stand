@@ -7,7 +7,8 @@ import { REPO } from './paths.mjs';
 
 const FILES = [
   'server/patch/frames.ts', 'server/patch/pack.ts', 'src/net/unseenReports.ts',
-  'tools/lab/node/patchLoad.mjs', 'tools/lab/node/patchResume.mjs', 'tools/lab/node/patchRoom.mjs',
+  'tools/lab/node/patchLoad.mjs', 'tools/lab/node/patchMeasure.mjs',
+  'tools/lab/node/patchResume.mjs', 'tools/lab/node/patchRoom.mjs',
 ];
 
 /** Mount only the worker and its inputs. No image pull, host port, repository or credentials. */

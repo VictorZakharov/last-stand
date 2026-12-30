@@ -1,4 +1,6 @@
 // Build the exact SDK handlers, then measure each cold room in a fresh Node process.
+import { relativeCost } from '../patchMeasure.mjs';
+
 /** the platform's allowance: handlers' CPU a second, and what it keeps of a room */
 const BUDGET_MS = 500, MEMORY_BYTES = 512_000;
 const ARENAS = ['crypt', 'forest'];
@@ -17,6 +19,12 @@ function rooms({ biome, groups, wave, ai, full }) {
 
 const whole = (value) => Math.round(value);
 
+function measured(name, { count, total, median, p99, peak, heap }) {
+  const memory = heap ? `, estimated JS allocations ${whole(heap / 1024)} KiB total` : '';
+  return `  ${name} CPU (${count}) median ${median.toFixed(2)} ms, p99 ${p99.toFixed(2)} ms,`
+    + ` peak ${peak.toFixed(2)} ms, total ${total.toFixed(2)} ms${memory}.`;
+}
+
 /** What one room's process measured, in lines. */
 function report(name, result) {
   const { joins, start, loading, setup, combat, saved, write, heap, sends, groups, recovery } = result;
@@ -31,8 +39,9 @@ function report(name, result) {
     `  ${whole(result.streams / result.seconds)} outgoing stream calls a second.`,
     ...groups.map((group) => `  ${group.biome}: ${group.worlds} worlds, up to ${group.most} foes, ${group.held} possessed at the end`
       + (group.ai ? `, ${group.ai} reports of its AI heroes.` : '.')),
-    `  Kept every second: ${saved} bytes at most, ${write.toFixed(1)} ms to write. ${whole(sends.second)} sends a second, `
-      + `the largest ${sends.largest} bytes, ${whole(sends.bytes / 1000 / result.seconds)} KB a second. Heap ${whole(heap / 1e6)} MB.`,
+    `  Kept every second: ${saved} bytes at most, ${write.toFixed(1)} ms median tick difference. `
+      + `${whole(sends.second)} sends a second, the largest ${sends.largest} bytes, `
+      + `${whole(sends.bytes / 1000 / result.seconds)} KB a second. Heap ${whole(heap / 1e6)} MB.`,
   ];
   for (const { biome, controls, full } of groups) {
     lines.push(`  ${biome}: up to ${controls.peak} foes steered together, ${controls.heroes} AI heroes reporting.`);
@@ -45,11 +54,17 @@ function report(name, result) {
     const { ticks, late, p99, most, rss, elapsed, writes, lateWrites, throttles } = result.paced;
     lines.push(`  ${ticks} combat ticks in ${elapsed.toFixed(2)} s. Handler p99 ${p99.toFixed(2)} ms,`
       + ` worst ${most.toFixed(2)} ms, ${late} over 33.33 ms. Peak worker RSS ${whole(rss / 1024)} MiB.`);
+    lines.push(measured('Combat tick', result.paced.cpu), measured('Save', result.paced.save));
+    const ratio = relativeCost(result.paced.cpu, result.paced.save);
+    if (ratio !== undefined) lines.push(`  Mean save CPU equals ${ratio.toFixed(2)} ticks of other handler work.`);
     lines.push(`  ${lateWrites} of ${writes} checkpoint ticks over budget. Quota throttles in combat: ${throttles}.`);
   }
   if (result.poses) lines.push('  Foes at checkpoints (pose scripts / bodies): ' + result.poses);
   if (recovery) {
     lines.push(cost('Recovery', recovery));
+    if (recovery.restore) {
+      lines.push(measured('Recovery tick', recovery.cpu), measured('Restore slice', recovery.restore));
+    }
     const delays = recovery.back.map((n) => (n / 30).toFixed(1) + ' s').join(' and ');
     lines.push(`  Recovery from ${recovery.bytes} bytes: back after ${delays}, `
       + `busiest second ${whole(recovery.second)} (${whole(recovery.process)}), worst tick ${whole(recovery.tick)}. `

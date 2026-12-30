@@ -8,6 +8,7 @@
 import { Geometry, InstancedMesh, Material, Mesh, Node, Texture } from '../../src/engine/api/index.ts';
 import { WatchedEuler, WatchedQuat, WatchedVec3 } from '../../src/engine/api/scene/watched.ts';
 import type { Model } from '../../src/types';
+import { Fields } from './pack.ts';
 import { Wall } from '../../src/world/wall.ts';
 
 type Thing = object;
@@ -16,10 +17,10 @@ type Made = ((...args: unknown[]) => unknown) & { held?: unknown[] };
  *  that row makes, `[-1 - n]` the arena's own thing `n`, `['NaN']` a number JSON has no word for, `['g']` a shape
  *  made in the fight, which is only drawn */
 export type Cell = null | boolean | number | string | Cell[];
-export interface Frozen {
+export interface Frozen<Row = Cell[]> {
   /** each class and its fields, once: its constructor's cell (0 a plain object), then the names */
   shapes: Cell[][];
-  rows: Cell[][];
+  rows: Row[];
   /** the arena's own things that changed: a number, then what each holds now */
   changed: Cell[][];
   /** the modules' variables */
@@ -42,6 +43,7 @@ export function bindFight(make: typeof makeClosure, variables: (() => unknown)[]
   values = named;
   holders = holding;
   names = said;
+  holders.forEach(track);
 }
 
 // --- what both sides already have -------------------------------------------------------------------------------------
@@ -49,6 +51,36 @@ export function bindFight(make: typeof makeClosure, variables: (() => unknown)[]
 const isThing = (value: unknown): value is Thing => (typeof value === 'object' && value !== null) || typeof value === 'function';
 /** What can't be listed: its entries are found from what else there is. */
 const isWeak = (thing: Thing): thing is WeakMap<Thing, unknown> | WeakSet<Thing> => thing instanceof WeakMap || thing instanceof WeakSet;
+// A key can occur in several weak collections. Index writes once instead of probing every collection for
+// every reachable object at every checkpoint. Keep no strong keys. A deleted entry is checked before use.
+type Weak = WeakMap<Thing, unknown> | WeakSet<Thing>;
+const weakKeys = new WeakMap<Thing, number[]>();
+const weakHolders: number[] = [];
+function remember(key: Thing, at: number): void {
+  const list = weakKeys.get(key);
+  if (!list) weakKeys.set(key, [at]);
+  else if (!list.includes(at)) {
+    list.push(at);
+    list.sort((a, b) => a - b);
+  }
+}
+
+function track(map: Thing, at: number): void {
+  if (!isWeak(map)) return;
+  weakHolders.push(at);
+  if (map instanceof WeakMap) {
+    map.set = (key, value) => {
+      remember(key, at);
+      return WeakMap.prototype.set.call(map, key, value);
+    };
+  } else {
+    map.add = key => {
+      remember(key, at);
+      return WeakSet.prototype.add.call(map, key);
+    };
+  }
+}
+
 /** What's only drawn, or read as it was made. */
 const isLook = (thing: Thing): boolean => thing instanceof Geometry || thing instanceof Material || thing instanceof Texture;
 const isPlace = (thing: Thing): thing is WatchedVec3 | WatchedQuat | WatchedEuler =>
@@ -100,6 +132,7 @@ export function* nameArena(slice = 6000): Generator<void> {
   kept = [];
   moving = [];
   bodies = new WeakMap();
+  records = new WeakMap();
   const waiting: unknown[] = [...values, ...holders];
   for (let i = 0; i < lets.length; i += 2) waiting.push(lets[i]());
   for (let done = 0; waiting.length; done++) {
@@ -133,7 +166,11 @@ export function* nameArena(slice = 6000): Generator<void> {
     // (a cast marks the wall's parts as it passes them, and no later one reads the marks: 23,000 of the forest's 24,000)
     if (isWeak(thing) || thing instanceof Wall || thing instanceof Node || isLook(thing) || ArrayBuffer.isView(thing)) continue;
     const was = [...holds(thing)];
-    if (typeof thing !== 'function') kept.push({ thing, at: numberOf.get(thing)!, was, keys: keysOf(thing) });
+    if (typeof thing !== 'function') {
+      kept.push({ thing, at: numberOf.get(thing)!, was, keys: keysOf(thing) });
+      // Include entries already present when the modules finished loading, before bindFight.
+      for (const at of weakHolders) if ((holders[at] as Weak).has(thing)) remember(thing, at);
+    }
     if (!isPlace(thing)) state.push(...was);
   }
   yield;
@@ -193,7 +230,11 @@ function place(node: Node, part: number, to: unknown[]): void {
   else node.rotation.set(a, b, c, d ?? 'XYZ');
 }
 
-const same = (a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((value, i) => Object.is(value, b[i]));
+function same(a: readonly unknown[], b: readonly unknown[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (!Object.is(a[i], b[i])) return false;
+  return true;
+}
 
 /** How many of the arena's things a save looks through, and where each was found, for a check to report. */
 export const watched = (): string[] => kept.map(({ thing }) => arenaNames.get(thing) ?? '');
@@ -206,8 +247,15 @@ export const thingOf = (number: number): object => things[number];
 const PLAIN = 0;
 const ARRAYS = [Float32Array, Float64Array, Int8Array, Int16Array, Int32Array, Uint8Array, Uint16Array, Uint32Array] as const;
 
+// Encoded records outlive a save only while the fight itself still holds the object. No reference to
+// another live object goes in a record, only its number in the current traversal.
+interface RecordState { keys: string[]; id: number; signature: string; fields: Fields | Cell[] }
+let records = new WeakMap<Thing, RecordState>();
+const missing: Cell[] = [];
+const links: Cell[][] = [], arenaLinks: Cell[][] = [];
+
 class Freezer {
-  readonly out: Frozen = { shapes: [], rows: [], changed: [], lets: [], weak: [] };
+  readonly out: Frozen<Cell[] | Fields> = { shapes: [], rows: [], changed: [], lets: [], weak: [] };
   readonly problems: string[] = [];
   private readonly rowOf = new Map<Thing, number>();
   private readonly queue: Thing[] = [];
@@ -219,13 +267,13 @@ class Freezer {
   cell(value: unknown): Cell {
     if (typeof value === 'number') return Number.isFinite(value) && !Object.is(value, -0) ? value : [Object.is(value, -0) ? '-0' : String(value)];
     if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
-    if (value === undefined) return [];
+    if (value === undefined) return missing;
     if (!isThing(value)) {
       this.problems.push(`${this.at}: a ${typeof value}`);
       return null;
     }
     const number = numberOf.get(value);
-    if (number !== undefined) return [-1 - number];
+    if (number !== undefined) return arenaLinks[number] ??= [-1 - number];
     const part = partOf.get(value);
     if (part) return [this.row(part[0]), part[1]];
     if (value instanceof Geometry) return ['g'];
@@ -233,7 +281,8 @@ class Freezer {
       const { node } = value.owner as unknown as { node: Node };
       return [this.row(node), placesOf(node).indexOf(value)];
     }
-    return [this.row(value)];
+    const id = this.row(value);
+    return links[id] ??= [id];
   }
 
   private cells(list: readonly unknown[]): Cell[] {
@@ -261,7 +310,7 @@ class Freezer {
     }
   }
 
-  private write(thing: Thing): Cell[] {
+  private write(thing: Thing): Cell[] | Fields {
     if (typeof thing === 'function') {
       const { held } = thing as Made;
       if (!held) this.problems.push(`${this.at}: a closure with no maker: ${String(thing).slice(0, 80)}`);
@@ -269,7 +318,12 @@ class Freezer {
     }
     const body = bodies.get(thing);
     if (body) return this.writeBody(body);
-    if (Array.isArray(thing)) return ['a', ...this.cells(thing)];
+    if (Array.isArray(thing)) {
+      const row: Cell[] = new Array(thing.length + 1);
+      row[0] = 'a';
+      for (let i = 0; i < thing.length; i++) row[i + 1] = this.cell(thing[i]);
+      return row;
+    }
     if (thing instanceof Map) return ['m', ...this.cells([...thing].flat())];
     if (thing instanceof Set) return ['s', ...this.cells([...thing])];
     if (thing instanceof Node) return this.writeNode(thing);
@@ -288,22 +342,39 @@ class Freezer {
     return 'uniforms' in look ? ['l', made, this.cell(look.uniforms)] : ['l', made];
   }
 
-  private writeFields(thing: Thing): Cell[] {
+  private writeFields(thing: Thing): Fields | Cell[] {
     const keys = Object.keys(thing), proto = Object.getPrototypeOf(thing) as { constructor: Thing } | null;
-    const plain = proto === Object.prototype;
-    const id = plain ? PLAIN : proto ? numberOf.get(proto.constructor) : undefined;
-    if (id === undefined || isWeak(thing)) {
-      this.problems.push(`${this.at}: no way to make one again`);
+    const id = proto === Object.prototype ? PLAIN : proto ? numberOf.get(proto.constructor) : undefined;
+    if (id === undefined || isWeak(thing)) this.problems.push(`${this.at}: no way to make one again`);
+    // Distinguish Object.prototype from constructor number zero. Include key order and boundaries.
+    const type = proto === Object.prototype ? PLAIN : -1 - (id ?? 0);
+    let state = records.get(thing);
+    if (!state || type !== state.id || !same(keys, state.keys)) {
+      // Tiny records (vectors, handles) consist mostly of links and doubles. They already fit
+      // the short-list header, so an extra bitmap there would only make the save larger.
+      const fields = keys.length < 12 ? new Array<Cell>(keys.length + 1) : new Fields(keys.length);
+      state = { keys, id: type, signature: type + JSON.stringify(keys), fields };
+      records.set(thing, state);
     }
-    const key = `${plain ? '' : id}:${keys.join()}`;
-    let shape = this.shapeOf.get(key);
+    const { signature, fields } = state;
+    let shape = this.shapeOf.get(signature);
     if (shape === undefined) {
-      this.shapeOf.set(key, shape = this.out.shapes.length);
-      this.out.shapes.push([plain ? PLAIN : [-1 - id!], ...keys]);
+      this.shapeOf.set(signature, shape = this.out.shapes.length);
+      this.out.shapes.push([type === PLAIN ? PLAIN : [type], ...keys]);
     }
-    const row: Cell[] = [shape];
-    for (const name of keys) row.push(this.cell((thing as Record<string, unknown>)[name]));
-    return row;
+    const source = thing as Record<string, unknown>;
+    if (Array.isArray(fields)) {
+      fields[0] = shape;
+      for (let i = 0; i < keys.length; i++) {
+        const cell = this.cell(source[keys[i]]);
+        if (fields[i + 1] !== cell) fields[i + 1] = cell;
+      }
+      return fields;
+    }
+    fields.begin(shape);
+    for (let i = 0; i < keys.length; i++) fields.set(i, this.cell(source[keys[i]]));
+    fields.finish();
+    return fields;
   }
 
   /** A node, or a mesh with what it's drawn by. One drawn many times over is its room for them: where each lies is
@@ -382,7 +453,7 @@ class Freezer {
     return out;
   }
 
-  run(): Frozen {
+  run(): Frozen<Cell[] | Fields> {
     const { out } = this;
     const say = (list: string[] | undefined, i: number) => { if (list) this.at = list[i]; };
     for (let i = 0; i < lets.length; i += 2) {
@@ -405,27 +476,27 @@ class Freezer {
 
   /** The weak maps' and sets' entries for what the fight holds, which may bring more of them. */
   private writeWeak(): void {
-    const maps = holders.flatMap((map, i) => isWeak(map) ? [{ map, row: [i] as Cell[] }] : []);
-    // Empty objects and lists have no stored weak entries. Only inspect the shape
-    // after a hit, instead of interning every live object's keys on every save.
-    const keys = [...kept.map(({ thing }) => thing), ...this.queue];
-    for (let i = 0; i < keys.length; i++) {
-      if (typeof keys[i] !== 'object') continue;
-      for (const { map, row } of maps) {
-        if (!map.has(keys[i]) || !keysOf(keys[i]).length) continue;
-        const before = this.queue.length;
-        row.push(this.cell(keys[i]));
-        if (map instanceof WeakMap) row.push(this.cell(map.get(keys[i])));
+    const rows: Cell[][] = [];
+    // Drain immediately, in key then holder order. A weak value may itself bring another key into reach.
+    for (let i = -kept.length; i < this.queue.length; i++) {
+      const key = i < 0 ? kept[kept.length + i].thing : this.queue[i];
+      const list = weakKeys.get(key);
+      if (!list || typeof key !== 'object' || !keysOf(key).length) continue;
+      for (const at of list) {
+        const map = holders[at] as Weak;
+        if (!map.has(key)) continue;
+        const row = rows[at] ??= [at];
+        row.push(this.cell(key));
+        if (map instanceof WeakMap) row.push(this.cell(map.get(key)));
         this.drain();
-        keys.push(...this.queue.slice(before));
       }
     }
-    for (const { row } of maps) if (row.length > 1) this.out.weak.push(row);
+    for (const at of weakHolders) if (rows[at]) this.out.weak.push(rows[at]);
   }
 }
 
 /** The fight as it stands, or why it can't be written. */
-export function freeze(): { save: Frozen; problems: string[] } {
+export function freeze(): { save: Frozen<Cell[] | Fields>; problems: string[] } {
   const freezer = new Freezer();
   const save = freezer.run();
   return { save, problems: freezer.problems };
@@ -435,7 +506,7 @@ export function freeze(): { save: Frozen; problems: string[] } {
 
 const NUMBERS: Record<string, number> = { 'NaN': NaN, 'Infinity': Infinity, '-Infinity': -Infinity, '-0': -0 };
 
-/** The fight of `save`, on an arena built and named from the same start: a foe's body at a time. */
+/** The fight of `save`, on an arena built and named from the same start: a few combat bodies at a time. */
 export function* thaw(save: Frozen, build: (kind: string) => Model): Generator<void> {
   const { shapes, rows } = save;
   const all: Thing[] = new Array(rows.length);
@@ -491,14 +562,27 @@ export function* thaw(save: Frozen, build: (kind: string) => Model): Generator<v
       default: throw new Error(`A save has a row of no kind: ${String(kind)}`);
     }
   };
+  // Keep every new shell reachable before wiring any back-references. Bound both passes, including
+  // saves with no bodies, then apply the arena and weak entries while the fight is still private.
+  const slice = 4096;
+  let left = slice;
   for (let i = 0; i < rows.length; i++) {
     const thing = shell(rows[i]);
     if (thing) all[i] = thing;
-    if (rows[i][0] === 'b') yield;
+    // Combat shells have no pose program. At most four per slice, or 512 ordinary shells.
+    left -= rows[i][0] === 'b' ? slice / 4 : 8;
+    if (left <= 0) {
+      yield;
+      left = slice;
+    }
   }
 
-  rows.forEach((row, i) => {
-    const [kind] = row, thing = all[i];
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i], [kind] = row, thing = all[i];
+    if ((left -= row.length + 1) <= 0) {
+      yield;
+      left = slice;
+    }
     if (typeof kind === 'number') {
       const keys = shapes[kind];
       for (let k = 1; k < keys.length; k++) (thing as Record<string, unknown>)[keys[k] as string] = read(row[k]);
@@ -524,20 +608,39 @@ export function* thaw(save: Frozen, build: (kind: string) => Model): Generator<v
       for (let k = 0; k < nodes.length; k += 2) stand(body.nodes[nodes[k] as number].node, nodes[k + 1] as Cell[]);
       (read(parent) as Node | null)?.add((thing as Model).root);
     }
-  });
+  }
 
   for (const [number, ...content] of save.changed) {
+    if ((left -= content.length + 1) <= 0) {
+      yield;
+      left = slice;
+    }
     const thing = things[number as number];
     if (thing instanceof Node) stand(thing, content);
     else refill(thing, content, read);
   }
+  yield;
   save.lets.forEach((cell, i) => (lets[i * 2 + 1] as (value: unknown) => void)(read(cell)));
   // (an entry of the arena's own that the fight took out is one the save doesn't name)
-  for (const map of holders) if (isWeak(map)) for (const { thing } of kept) map.delete(thing);
+  for (const { thing } of kept) {
+    if (!--left) {
+      yield;
+      left = slice;
+    }
+    const list = weakKeys.get(thing);
+    if (list) for (const at of list) (holders[at] as Weak).delete(thing);
+  }
   for (const [at, ...entries] of save.weak) {
     const map = holders[at as number];
-    if (map instanceof WeakSet) for (const key of entries) map.add(read(key) as Thing);
-    else for (let k = 0; k < entries.length; k += 2) (map as WeakMap<Thing, unknown>).set(read(entries[k]) as Thing, read(entries[k + 1]));
+    for (let k = 0; k < entries.length;) {
+      if (!--left) {
+        yield;
+        left = slice;
+      }
+      const key = read(entries[k++]) as Thing;
+      if (map instanceof WeakSet) map.add(key);
+      else (map as WeakMap<Thing, unknown>).set(key, read(entries[k++]));
+    }
   }
 }
 

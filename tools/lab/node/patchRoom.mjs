@@ -7,10 +7,11 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { unpack } from '../../../server/patch/pack.ts';
 import { PatchLoad, TICK_RATE, poseCounts } from './patchLoad.mjs';
+import { costs, measuredRoom } from './patchMeasure.mjs';
 
 const input = process.argv[2] === '-' ? readFileSync(0, 'utf8') : process.argv[2];
 const { groups, seconds, active, recover, unseen, entry, poses, gear } = JSON.parse(input);
-const { default: server } = await import(entry);
+const { server, saves } = await measuredRoom(entry, gear !== undefined);
 /** the last seconds, over which a tick that writes the fight down is held to those that only step it */
 const STEADY = 5;
 
@@ -82,7 +83,13 @@ const result = {
 if (docker) {
   const after = throttles();
   const times = load.ticks.slice(loading).sort((a, b) => a - b);
+  if (groups[0].full) {
+    assert.equal(writes, Math.floor(seconds), 'one durable checkpoint per second of the full fight');
+    assert.equal(saves.length, writes, 'instrumented every checkpoint');
+  }
+  const cpu = load.samples.slice(loading).map(({ input, step }) => ({ ms: input + step }));
   result.paced = {
+    save: costs(saves), cpu: costs(cpu),
     writes, lateWrites, throttles: prior === null || after === null ? 'unknown' : after - prior,
     elapsed, ticks: times.length, late: times.filter(ms => ms > period).length,
     p99: times[Math.ceil(times.length * 0.99) - 1], most: times.at(-1), rss: process.resourceUsage().maxRSS,
@@ -91,14 +98,22 @@ if (docker) {
 // Decode after clocking the room. The referee never runs these diagnostics.
 if (poses) result.poses = poseCounts([...checkpoints].map(unpack));
 if (recover) {
-  load.active = false;
   // (the worst a restart finds: a second's steps to take again since the last checkpoint)
   const [first] = load.groups;
-  while (load.save(first).ticks % TICK_RATE !== TICK_RATE - 1) await load.tick();
+  const tail = TICK_RATE - 1 - load.save(first).ticks % TICK_RATE;
+  for (let i = 0; i < tail; i++) await load.tick();
+  const savedPoint = load.save(first).point;
+  if (first.full && writes) {
+    assert.equal(load.save(first).ticks - savedPoint.tick, TICK_RATE - 1);
+    assert.ok(load.save(first).inputs.some(([, , action]) => action[0] === 'vsc'), 'tail includes player steering');
+  }
+  // Keep steering through the final 29 ticks, so replay must consume real input under the same quota.
+  load.active = false;
   const memory = JSON.stringify(load.room.memory);
   for (const group of load.groups) group.worlds.length = group.aiWords.length = 0;
   const child = fileURLToPath(new URL('./patchResume.mjs', import.meta.url));
-  const resumed = JSON.parse(execFileSync(process.execPath, [child, JSON.stringify(groups), entry], {
+  const args = [child, JSON.stringify(groups), entry, docker ? 'docker' : 'local'];
+  const resumed = JSON.parse(execFileSync(process.execPath, args, {
     input: memory, encoding: 'utf8', timeout: 30000,
   }));
   for (let i = 0; i < resumed.ticks + TICK_RATE; i++) await load.tick();
@@ -111,6 +126,7 @@ if (recover) {
     same(worlds, group.worlds, 'worlds');
     same(aiWords, group.aiWords, 'AI heroes');
   }
+  if (docker && savedPoint) assert.ok(resumed.restore.count, 'measured cold restore');
   result.recovery = { bytes: Buffer.byteLength(memory), ...resumed, worlds: resumed.worlds.map((list) => list.length) };
 }
 console.log(JSON.stringify(result));

@@ -90,6 +90,8 @@ export function prepare(room, game, save, alone) {
   if (game.revived) {
     game.revived = false;
     save.attempts++;
+    // Creating the cold peer and validating its journal already cost this tick. Start terrain on the next.
+    return;
   }
   if (game.loading) load(room, game, save, alone);
   else if (catchUp(save, game, alone)) ready(room, game, save);
