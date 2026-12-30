@@ -53,7 +53,7 @@ function moduleAt(code: string): (at: number) => string {
 }
 
 /** The bundle's one factory: `var simulation = (function(exports) { ... })({})`. */
-function factoryBody(program: Node): Node {
+export function factoryBody(program: Node): Node {
   const strip = (node: Node): Node => node.type === 'ParenthesizedExpression' ? strip(node.expression) : node;
   for (const statement of program.body as Node[]) {
     const init = statement.type === 'VariableDeclaration' ? statement.declarations[0].init : null;

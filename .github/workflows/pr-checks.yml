@@ -60,8 +60,8 @@ jobs:
       - name: Patch server - type-check, enforce the 1,000,000 byte limit and verify the player
         run: npm run build:patch
 
-      - name: Patch server - restore both arenas and compare with the native fight
-        run: node --test server/patch/crowd.test.mjs server/patch/native.test.mjs
+      - name: Patch server - check build transforms, restore both arenas and compare with the native fight
+        run: node --test server/patch/crowd.test.mjs server/patch/native.test.mjs server/patch/roomBuild.test.mjs
 
       - name: Say which shared files the PR touches
         run: node scripts/hubs.mjs origin/${{ github.base_ref }}

@@ -169,25 +169,24 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
   const h = ARENA.daisHalf;
 
   // --- Materials ------------------------------------------------------------
-  const cob = cobblestone();
   // the ground reaches past the fog's far end, so its edge melts into the sky's horizon
   // (the earth round the small dead trees' feet, one a tree: set as they're placed)
   const earth = Array.from({ length: SMALL_TREES.n }, () => new Vec3());
-  const groundMat = new LitMaterial({ ...pbrMaterialMaps(cob, COBBLE_REPEAT, 1.1), color: 0xd0d4e0 });
-  if (!import.meta.env.SSR) dampGround(groundMat, earth, yield* dampMapSteps());
+  const groundMat = import.meta.env.SSR ? null : new LitMaterial({ ...pbrMaterialMaps(cobblestone(), COBBLE_REPEAT, 1.1), color: 0xd0d4e0 });
+  if (groundMat) dampGround(groundMat, earth, yield* dampMapSteps());
   yield;
   const wallMaps = ashlar(21, 6, 3);
   const wallMat = new LitMaterial({ ...pbrMaterialMaps(wallMaps, 1, 1.2), color: 0xb4b8c6 });
   // the dais in riven slate; the paths to them in pale marble, lighter than the cobbles
-  const daisMat = new LitMaterial({ ...pbrMaterialMaps(slate(33, 2, 2), 1, 1.2), color: 0xd2cfd1 });
-  rustLook(daisMat, inlaidStone(0.5));
+  const daisMat = import.meta.env.SSR ? null : new LitMaterial({ ...pbrMaterialMaps(slate(33, 2, 2), 1, 1.2), color: 0xd2cfd1 });
+  if (daisMat) rustLook(daisMat, inlaidStone(0.5));
   // (the braziers' plinths in honed granite: in slate's strata their steps read as planks)
   // Extra pauses are for the village's background queue. Keep Patch's simulation steps unchanged.
   if (!import.meta.env.SSR) yield;
   const graniteMat = new LitMaterial({ ...pbrMaterialMaps(granite(7), 2, 0.8), color: 0xd0d0d8 });
-  const walkMat = new LitMaterial({ ...pbrMaterialMaps(marble(33, 5), 1, 1.2), color: 0xb8b8c0 });
+  const walkMat = import.meta.env.SSR ? null : new LitMaterial({ ...pbrMaterialMaps(marble(33, 5), 1, 1.2), color: 0xb8b8c0 });
   const paving = 0.34;
-  rustLook(walkMat, inlaidStone(paving, true));
+  if (walkMat) rustLook(walkMat, inlaidStone(paving, true));
   const darkStone = new LitMaterial({ ...pbrMaterialMaps(wallMaps, 1, 1), color: 0x7a7e8a });
   // (weathered limestone, pitted and streaked: in a plain grunge the columns read flat, painted grey)
   const carved = new LitMaterial({ ...pbrMaterialMaps(limestone(11), 2, 1.6), color: 0x8a8c92 });
@@ -211,40 +210,42 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
   const nicheMat = new LitMaterial({ color: 0x06070a, roughness: 1 });
 
   yield;
-  // --- Sky: a horizon glow, a painted moon and stars ------------------------------
-  scene.add(buildSky(FOG, MOON_DIR));
-
-  // --- Ground ---------------------------------------------------------------
-  const ground = new Mesh(shapes.circle(110, 128).rotateX(-Math.PI / 2), groundMat);
-  ground.receiveShadow = true;
-  scene.add(ground);
-
-  // --- Central dais -----------------------------------------------------------
-  // (a 2 m tile: its slabs a metre long; at 2.4 and 2 tiles a metre they were 8 cm and read as speckle)
-  const lower = boxWithUV(2 * (h + 0.7), 0.18, 2 * (h + 0.7), 0.5);
-  const lowerM = new Mesh(lower, daisMat); lowerM.position.y = 0.09;
-  const upper = boxWithUV(2 * h, 0.35, 2 * h, 0.5);
-  const upperM = new Mesh(upper, daisMat); upperM.position.y = 0.175;
-  for (const m of [lowerM, upperM]) { m.receiveShadow = true; m.castShadow = true; scene.add(m); }
-
-  // rune circle in the center of the dais
-  const runeMat = new UnlitMaterial({
-    map: runeCircle(7), color: new Color(0x40d0ff).multiplyScalar(0.8),
-    transparent: true, blending: AdditiveBlending, depthWrite: false,
-  });
-  const rune = new Mesh(shapes.plane(8, 8).rotateX(-Math.PI / 2), runeMat);
-  rune.position.y = ARENA.daisHeight + 0.02;
-  scene.add(rune);
-  const eased = runPhase({ calm: 0 });
   let calmTarget = 0;
-  updaters.push((dt: number, t: number) => {
-    eased.calm += (calmTarget - eased.calm) * Math.min(1, dt * 2);
-    const calm = eased.calm;
-    const pulse = 0.55 + Math.sin(t * 1.6) * 0.15;
-    // calm (lobby / between waves) brightens the circle slightly; keep the peak modest for bloom
-    runeMat.color.setRGB(0.25, 0.8, 1.0).multiplyScalar(pulse * (0.6 + calm * 0.9));
-    rune.rotation.y = t * 0.03;
-  });
+  if (groundMat && daisMat) {
+    // --- Sky: a horizon glow, a painted moon and stars ------------------------------
+    scene.add(buildSky(FOG, MOON_DIR));
+
+    // --- Ground ---------------------------------------------------------------
+    const ground = new Mesh(shapes.circle(110, 128).rotateX(-Math.PI / 2), groundMat);
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // --- Central dais -----------------------------------------------------------
+    // (a 2 m tile: its slabs a metre long; at 2.4 and 2 tiles a metre they were 8 cm and read as speckle)
+    const lower = boxWithUV(2 * (h + 0.7), 0.18, 2 * (h + 0.7), 0.5);
+    const lowerM = new Mesh(lower, daisMat); lowerM.position.y = 0.09;
+    const upper = boxWithUV(2 * h, 0.35, 2 * h, 0.5);
+    const upperM = new Mesh(upper, daisMat); upperM.position.y = 0.175;
+    for (const m of [lowerM, upperM]) { m.receiveShadow = true; m.castShadow = true; scene.add(m); }
+
+    // rune circle in the center of the dais
+    const runeMat = new UnlitMaterial({
+      map: runeCircle(7), color: new Color(0x40d0ff).multiplyScalar(0.8),
+      transparent: true, blending: AdditiveBlending, depthWrite: false,
+    });
+    const rune = new Mesh(shapes.plane(8, 8).rotateX(-Math.PI / 2), runeMat);
+    rune.position.y = ARENA.daisHeight + 0.02;
+    scene.add(rune);
+    const eased = runPhase({ calm: 0 });
+    updaters.push((dt: number, t: number) => {
+      eased.calm += (calmTarget - eased.calm) * Math.min(1, dt * 2);
+      const calm = eased.calm;
+      const pulse = 0.55 + Math.sin(t * 1.6) * 0.15;
+      // calm (lobby / between waves) brightens the circle slightly; keep the peak modest for bloom
+      runeMat.color.setRGB(0.25, 0.8, 1.0).multiplyScalar(pulse * (0.6 + calm * 0.9));
+      rune.rotation.y = t * 0.03;
+    });
+  }
 
   // obelisks at the dais corners
   const obeliskGeo = buildObeliskGeo();
@@ -266,25 +267,27 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
   }
 
   yield;
-  // --- Flagstone paths from the gates to the dais, and a ring walk ---------------------
-  const walkParts: Geometry[] = [];
-  for (const a of GATES) {
-    const len = WALL_R - (h + 0.7);
-    const g = boxWithUV(3.2, 0.02, len, paving);
-    g.translate(0, 0.01, h + 0.7 + len / 2).rotateY(Math.PI / 2 - a);
-    walkParts.push(g.toNonIndexed());
+  if (walkMat) {
+    // --- Flagstone paths from the gates to the dais, and a ring walk ---------------------
+    const walkParts: Geometry[] = [];
+    for (const a of GATES) {
+      const len = WALL_R - (h + 0.7);
+      const g = boxWithUV(3.2, 0.02, len, paving);
+      g.translate(0, 0.01, h + 0.7 + len / 2).rotateY(Math.PI / 2 - a);
+      walkParts.push(g.toNonIndexed());
+    }
+    walkParts.push(shapes.ring(17.4, 19.6, 128, 1).rotateX(-Math.PI / 2).translate(0, 0.012, 0).toNonIndexed());
+    const paths = mergeGeometries(walkParts);
+    // The slabs and their parallax continue across the joins even where the paths turn.
+    const { normal, position, uv } = paths.attributes;
+    for (let i = 0; i < uv.count; i++) if (normal.getY(i) > 0.9) {
+      uv.setXY(i, position.getX(i) * paving, -position.getZ(i) * paving);
+    }
+    const walks = new Mesh(paths, walkMat);
+    walks.name = 'crypt walks';
+    walks.receiveShadow = true;
+    scene.add(walks);
   }
-  walkParts.push(shapes.ring(17.4, 19.6, 128, 1).rotateX(-Math.PI / 2).translate(0, 0.012, 0).toNonIndexed());
-  const paths = mergeGeometries(walkParts);
-  // The slabs and their parallax continue across the joins even where the paths turn.
-  const { normal, position, uv } = paths.attributes;
-  for (let i = 0; i < uv.count; i++) if (normal.getY(i) > 0.9) {
-    uv.setXY(i, position.getX(i) * paving, -position.getZ(i) * paving);
-  }
-  const walks = new Mesh(paths, walkMat);
-  walks.name = 'crypt walks';
-  walks.receiveShadow = true;
-  scene.add(walks);
 
   yield;
   // --- Octagonal wall with gates, lancet windows and banners -------------------------
@@ -533,7 +536,7 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
   smallTrees.name = 'small dead trees';
   feet.name = 'small dead roots';
   scene.add(...asTree(smallTrees, feet));
-  updaters.push(contactShadows(scene, obstacles));
+  if (!import.meta.env.SSR) updaters.push(contactShadows(scene, obstacles));
   yield;
 
   // --- Beyond the wall: a ruined necropolis and dead trees ----------------------------
