@@ -1096,10 +1096,6 @@ export class Engine {
 export class FrameBudget {
     free(): void;
     [Symbol.dispose](): void;
-    /**
-     * Times in ms. After several busy draws lend one small turn on a cheaper frame.
-     * If even the cheapest draw is too long, bounded progress is explicit and measurable.
-     */
     begin(start: number, now: number, target: number, reserve: number, preferred: number, wait: number): number;
     constructor();
     forced(): boolean;
@@ -1503,6 +1499,15 @@ export class Legs {
 }
 
 /**
+ * A picture's words being made.
+ */
+export class ShapesMaking {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+}
+
+/**
  * A watcher can move freely without sending the walls again. Coordinates stay doubles even on the web:
  * rounding a shared endpoint on a long sight line can let one ray through a corner.
  */
@@ -1781,6 +1786,7 @@ export interface InitOutput {
     readonly __wbg_framebudget_free: (a: number, b: number) => void;
     readonly __wbg_front_free: (a: number, b: number) => void;
     readonly __wbg_legs_free: (a: number, b: number) => void;
+    readonly __wbg_shapesmaking_free: (a: number, b: number) => void;
     readonly __wbg_sightlines_free: (a: number, b: number) => void;
     readonly __wbg_skinbatch_free: (a: number, b: number) => void;
     readonly __wbg_skinpose_free: (a: number, b: number) => void;
@@ -2264,12 +2270,12 @@ export interface InitOutput {
     readonly windfield_count: (a: number) => number;
     readonly windfield_draw: (a: number, b: number, c: number, d: number) => void;
     readonly windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly __wasm_bindgen_func_elem_1915: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1915_481: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1915_482: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_3424: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_3449: (a: number, b: number, c: any, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1912: (a: number, b: number, c: any) => void;
+    readonly __wasm_bindgen_func_elem_1931: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1931_481: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1931_482: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_3440: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_3465: (a: number, b: number, c: any, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1928: (a: number, b: number, c: any) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number, b: number, c: number) => void;
@@ -2303,3 +2309,202 @@ export function initSync(module: { module: SyncInitInput } | SyncInitInput): Ini
  * @returns {Promise<InitOutput>}
  */
 export default function __wbg_init (module_or_path?: { module_or_path: InitInput | Promise<InitInput> } | InitInput | Promise<InitInput>): Promise<InitOutput>;
+
+// Shared host binding declarations. These entry points are independent of the selected renderer.
+type HostRow = Int8Array | Uint8Array | Uint8ClampedArray | Int16Array | Uint16Array | Int32Array | Uint32Array | Float32Array | Float64Array;
+type HostVector = { x: number; y: number; z: number };
+type HostMatrix = { elements: ArrayLike<number> };
+type HostIndex = Uint16Array | Uint32Array;
+type HostAttribute = { array: HostRow; itemSize: number; normalized: boolean };
+interface HostMesh {
+    attributes: Record<string, { array: ArrayLike<number>; version: number; itemSize: number; count: number } | undefined>;
+    index: { array: ArrayLike<number>; version: number; itemSize: number; count: number } | null;
+    onDispose?(fn: () => void): () => void;
+}
+export interface PackedClusters {
+    indices: Uint32Array; runs: Uint32Array; bones: Uint32Array; balls: Float32Array; levels: Float32Array;
+}
+export interface ClusterSource {
+    levels: Uint32Array[]; errors: number[]; positions: Float32Array; joints: ArrayLike<number>; weights: ArrayLike<number>;
+}
+interface HostMeshlets {meshlets: Uint32Array; meshletCount: number; triangles: Uint8Array; vertices: Uint32Array}
+export declare function packClusters(builder: {
+    buildMeshlets(ix: Uint32Array, p: Float32Array, stride: number, vertices: number, triangles: number): HostMeshlets;
+    computeMeshletBounds(set: HostMeshlets, p: Float32Array, stride: number): {centerX:number; centerY:number; centerZ:number; radius:number}[];
+}, source: ClusterSource): PackedClusters;
+export interface Detail {share:number; error:number; sloppy:number; most?:number; rung?:boolean; looks?:number}
+export type Looks = Float32Array;
+type HostFlags = ('ErrorAbsolute' | 'Prune' | 'Permissive')[];
+export interface Simplifier {
+    getScale(p: Float32Array, stride: number): number;
+    simplify(ix: Uint32Array, p: Float32Array, stride: number, target: number, error: number, flags: HostFlags): [Uint32Array,number];
+    simplifySloppy(ix: Uint32Array, p: Float32Array, stride: number, lock: null, target: number, error: number): [Uint32Array,number];
+    simplifyWithAttributes(ix: Uint32Array, p: Float32Array, stride: number, attrs: Float32Array, width: number, weights: number[], lock: null, target: number, error: number, flags: HostFlags): [Uint32Array,number];
+}
+export declare const FIRST_RUNG_ERROR: number, LOOK_FLOATS: number;
+export declare function simplifiedIndex(api: Simplifier, ix: Uint32Array, xyz: Float32Array, detail: Detail, looks?: Looks|null): Uint32Array|null;
+export declare function welded(ix: Uint32Array, xyz: Float32Array, looks: Looks): {index:Uint32Array; positions:Float32Array; looks:Looks; back:Uint32Array; place:Uint32Array};
+export declare function partsBySize(ix: Uint32Array, xyz: Float32Array, error: number, corners?: Uint32Array): {index:Uint32Array; error:number}[];
+export declare class DetailResidency<T extends object,O> {
+    constructor(now:()=>number, upload:(owner:O,level:T)=>void);
+    begin(ms:number, count:number):void;
+    resident(level:T):boolean;
+    prepare(owner:O,level:T):void;
+    select(owner:O,levels:readonly (T|null)[],want:number,allow:boolean):T|undefined;
+}
+export interface Used {vertices:Uint32Array; index:Uint32Array}
+export interface BoneMatrices {places:Float32Array; normals:Float32Array}
+export declare function usedVertices(count:number,index:ArrayLike<number>|null):Used;
+export declare function layCopied(src:HostAttribute,dest:HostRow,start:number,vertices:Uint32Array):void;
+export declare function layTurned(src:HostAttribute,dest:HostRow,start:number,vertices:Uint32Array,point:boolean,bones:BoneMatrices,skin:Record<string,HostAttribute>|null):void;
+export declare function layTriangles(out:HostIndex,corner:number,used:Used,start:number,mirror:boolean):void;
+export declare function placeAll(src:HostAttribute,matrix:HostMatrix,dest:Float32Array,start:number):void;
+export declare const turnAll: typeof placeAll;
+export declare function weldParts<T extends {mesh:{geometry:HostMesh};joint:number}>(parts: readonly T[], colors:boolean,budget:number,
+    transform:(part:T,p:Float32Array,n:Float32Array)=>void, ranges?:{start:number;count:number}[]):Generator<void,{
+    position:Float32Array; normal:Float32Array; uv:Float32Array; colour:Float32Array; colourSize:number;
+    skinIndex:Uint16Array; skinWeight:Float32Array; indices:Uint32Array; unique:number},undefined>;
+interface HostPart {baseVertex:number; vCount:number; mirrored:boolean}
+export interface SkinPart extends HostPart {
+    place:number[]; joint:number; map:Int32Array|null; position:Float32Array; normal:Float32Array;
+    uv?:Float32Array; color?:Float32Array; joints?:Uint16Array|Float32Array; weights?:Float32Array; triangles?:ArrayLike<number>;
+}
+export interface Streams {
+    position:Float32Array; normal:Float32Array; uv:Float32Array; colour:Float32Array; skinIndex:Uint16Array;
+    skinWeight:Float32Array; triangles:HostIndex; bounds:Float64Array;
+}
+export declare function detailTriangles<T extends HostPart>(parts:readonly T[],count:number,whole:(part:T)=>ArrayLike<number>|null,
+    reduced:((part:T)=>ArrayLike<number>|null|undefined)|null,requireReduction?:boolean):HostIndex|null;
+export declare function geometry(batch:typeof SkinBatch,parts:SkinPart[],count:number,width:number):Streams|undefined;
+export declare function canAssemble():boolean;
+export declare function assemble(parts:SkinPart[],count:number,width:number,gl:boolean):Promise<Streams|undefined>;
+export declare function stageMeshes<T extends {source:HostMesh;steps?:readonly number[]}>(items:readonly T[],gl:boolean,
+    install:(item:T)=>void):Generator<void|Promise<void>,void,undefined>;
+export declare function ribbonLevel(index:NonNullable<HostMesh['index']>,steps:readonly number[],step:number):Uint32Array|null;
+export declare function takeMesh(source:HostMesh):Uint8Array|undefined;
+export declare function streams(count:number,width:number):Omit<Streams,'bounds'|'triangles'|'colour'> & {colour:Float32Array|null};
+export declare function appendAttributes(out:ReturnType<typeof streams>,base:number,src:Record<string,HostAttribute|undefined>,
+    matrix:HostMatrix,turn:HostMatrix,width:number,tint:readonly number[]|null,color:boolean,joint:number,map:Int32Array|null,
+    rx:number,ry:number,ox:number,oy:number,slice:number):Generator<void,void,undefined>;
+export interface FlowGrid {n:number; step:number; half:number; diagonal:number; steps:Int32Array}
+export interface FlowField {open:Uint8Array; ring:Uint8Array; edge:Int32Array; cost:Float32Array; dirX:Float32Array; dirZ:Float32Array}
+export declare function flowGrid(n:number,step:number):FlowGrid;
+export declare function flowField(grid:FlowGrid,space:Float32Array,radius:number,rings:number):FlowField;
+export declare function solveFlow(grid:FlowGrid,field:FlowField,target:number,x:number,z:number,radius:number,visible:(x:number,z:number)=>boolean,escape?:boolean):void;
+
+export interface CompiledPose {numbers:Float64Array; nodes:readonly string[]; outputs:readonly string[]; kept:number; walks:boolean}
+export interface PoseNames {inputs:readonly string[]; constants:Readonly<Record<string,number>>}
+export declare function compilePose(text:string,names:PoseNames):CompiledPose;
+export declare class ScriptPose {
+    constructor(pose:CompiledPose,nodes:readonly {position:HostVector; rotation:HostVector; scale:HostVector}[],legs:object|null);
+    readonly pose:CompiledPose;
+    snapshot():Float64Array;
+    restore(slots:Float64Array):void;
+    run(inputs:ArrayLike<number>,outputs:Float64Array):void;
+    fork():(row:Float64Array)=>void;
+}
+export declare function clipInputs<C extends {start:number;frames:number;duration:number;loop?:boolean},T>(clips:readonly C[],sample:(clip:C,time:number,fraction:number)=>T):T[];
+export declare function bakePalette<T>(out:Float32Array,bones:number,rows:readonly T[],pose:(row:T)=>void,write:(out:Float32Array,offset:number)=>void):Generator<void,void,undefined>;
+type HostPlaced = {matrixWorld:HostMatrix; parent:object|null; position:HostVector; quaternion:HostVector & {w:number}; scale:HostVector};
+export declare function palette(pose:typeof SkinPose,memory:WebAssembly.Memory,root:HostPlaced,bones:readonly HostPlaced[],inverses:readonly HostMatrix[],inverse:()=>ArrayLike<number>):{write(out:Float32Array,offset:number):void;free():void};
+export declare function writeDual(q:HostVector & {w:number},p:HostVector,out:Float32Array,offset:number):void;
+export interface RigSurface {channels:Record<string,HostAttribute>;index?:HostRow;slot?:number}
+export type RigParts = Map<string,RigSurface>;
+export declare function cutBuffers(parts:RigParts):ArrayBuffer[];
+export declare class RigCuts<G> {
+    constructor(restore:(row:RigSurface)=>G);
+    readonly recording:boolean;
+    record(build:()=>void):RigParts;
+    assemble<T,Y>(parts:RigParts,steps:Generator<Y,T,undefined>):Generator<Y,T,undefined>;
+    read(key:string):G|undefined;
+    keep(key:string,g:G,slot?:number):G;
+    cut(key:string,build:()=>G):G;
+    mount<M>(key:string,slots:readonly M[],attach:(geometry:G,material:M)=>void):boolean;
+}
+export declare const NODE_NUMBERS:11;
+interface HostJoint {position:HostVector;quaternion:HostVector & {w:number};scale:HostVector;visible:boolean}
+interface HostStream {array:HostRow;version:number;set needsUpdate(value:boolean)}
+export interface PoseParts<N extends HostJoint=HostJoint,A extends HostStream=HostStream>{nodes:N[];attributes:A[];versions:number[]}
+export interface PackedPose {nodes:Float64Array;written:{at:number;array:HostRow}[]}
+export declare function packPose(parts:PoseParts):PackedPose;
+export declare function layPose(parts:PoseParts,pose:PackedPose):void;
+export declare function poseFits(parts:PoseParts,pose:PackedPose):boolean;
+export declare function poseBuffers(pose:PackedPose):ArrayBuffer[];
+export declare class RigBuild<D,B,S,F> {
+    constructor(start:()=>Worker,description:D,timeout?:number);
+    readonly ready:Promise<B|undefined>;readonly failure:string;
+    readonly startupMs:number;readonly buildMs:number;
+    settle(setup:S,frames:F[]):Promise<PackedPose|undefined>;
+    dispose():void;
+}
+type HostResponse<B>={op:'building';ms:number}|{op:'built';value:B;ms:number}|{op:'settled';value:PackedPose}|{op:'failed';reason:string};
+export declare function rigBuilder<D,B,S,F>(program:{prepare?():Promise<void>;build(description:D):Promise<{built:B;transfer?:ArrayBuffer[];bind(setup:S):PoseParts;advance(frame:F):void}>},
+    send:(reply:HostResponse<B>,buffers:ArrayBuffer[])=>void):(msg:{op:'build';description:D}|{op:'settle';setup:S;frames:F[]})=>Promise<void>;
+export declare function waitForRig<T>(promise:Promise<T>):Generator<Promise<void>,T,undefined>;
+
+export declare function mapPose(code:Float64Array,programNodes:readonly object[],nodes:readonly object[]):Float64Array;
+type HostEdges = number | [number,number] | [number,number,number,number];
+interface HostBox {
+    width?:number;height?:number;minWidth?:number;maxWidth?:number;minHeight?:number;
+    direction?:'row'|'column';wrap?:boolean;alignSelf?:'center'|'stretch';alignItems?:'center'|'stretch';justify?:'center';
+    padding?:HostEdges;margin?:HostEdges;gap?:number;grow?:number;shrink?:number;basis?:number;border?:number;
+}
+interface HostText {
+    size?:number;face?:'display'|'body';weight?:number;line?:number;spacing?:number;italic?:boolean;upper?:boolean;align?:'center';color?:string;
+}
+interface HostPaint {fill?:string|[string,string];radius?:number;border?:string}
+interface HostStyle {box?:HostBox;text?:HostText;look?:HostPaint}
+export interface PanelRule extends HostStyle {at:string;flex?:boolean;short?:HostStyle;fit?:[number,number];touchHeight?:number}
+export declare function panelCss(rules:readonly PanelRule[],query:string,scale:string):string;
+export declare function panelRules(rules:readonly PanelRule[],screen:{short():boolean;touch():boolean;width():number;pixels(px:number):number;color(name:string):string}):
+    {at:string;flex?:boolean;box?:HostBox|(()=>HostBox);text?:HostText|(()=>HostText);look?:HostPaint|(()=>HostPaint)}[];
+interface HostRect{x:number;y:number;w:number;h:number}
+export declare class PanelRects {
+    readonly dirty:boolean;
+    parent(id:number):number|null|undefined;
+    make(id:number,parent:number|null,absolute:boolean,scrolls:boolean):void;
+    remove(id:number):void;
+    restyle(id:number,absolute:boolean,scrolls:boolean):void;
+    change(id?:number):void;
+    needsLayout(id:number):boolean;
+    commit():void;
+    get(id:number):HostRect|null|undefined;
+    set(id:number,value:HostRect|null):void;
+    clear():void;
+}
+export declare class UseWatch<O extends object,P extends object> {
+    constructor(rules:{polled:(o:O)=>boolean;transientPolled?:(o:O)=>boolean;partsOf:(o:O)=>P[]});
+    readonly size:number;
+    add(owner:O):void;
+    drop(owner:O):void;
+    lookAtAll():void;
+    isPolled(owner:O):boolean;
+    toVisit(changed:ReadonlySet<object>,force?:boolean):ReadonlySet<O>;
+}
+export declare class FrameSchedule {
+    begin(start:number,now:number,limits:{target:number;reserve:number;preferred:number;wait:number}):number;
+    left(now:number):number;
+    remaining(now:number,opening:boolean,interval?:number,margin?:number):number;
+    free():void;
+}
+export declare const work:{deadline:number;pending:boolean;deliveryMs:number;start(at:number,target:number):void;takeStart():number|undefined;reset():void};
+export interface Delivered {
+    serial:number;ms:number;worker:number;uploads:number;operation:string;longest:number;input?:number;
+    bytes:number;temporal:boolean;stats:Float32Array;clock:Float64Array;
+}
+export declare const delivery: {
+    trace:string;webgl:boolean;active:boolean;sent:number;shown:number;replaced:number;failed:string;
+    rigJobs:number;poses:number;hierarchies:number;observe:null|((read:Delivered)=>void);
+    input:null|(()=>void);drain:null|((pictureOnly?:boolean)=>Promise<void>);
+};
+export interface AsideCount {leftOut():void;done(why?:string):void}
+export declare class WebglAside {
+    constructor(gl:WebGL2RenderingContext,report:(kept:boolean)=>AsideCount);
+    keeps:boolean;readonly left:number;
+}
+export declare function webglBindings(gl:WebGL2RenderingContext,on:boolean):void;
+export declare function linksAsideOn(canvas:HTMLCanvasElement,report:(kept:boolean)=>AsideCount):()=>WebglAside|null;
+export declare function threaded(canvas:HTMLCanvasElement,front:Front,memory:WebAssembly.Memory,clock?:()=>number,gpu?:boolean):Promise<Engine>;
+export declare function workerFactory(factory:(webgl:boolean,kind:'mesh'|'render')=>Worker):void;
+export declare function serveBrowser(backend:{default:()=>Promise<unknown>;Engine:unknown;SkinBatch:unknown;pack_mesh:unknown},webgl:boolean,kind:string):void;
+// Generated binding SHA256 ec9e0bb80bd2deded22585736d889dff62587d1a9017f9aae7ff80d9ed71d6c6

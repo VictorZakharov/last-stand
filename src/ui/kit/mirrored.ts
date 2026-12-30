@@ -1,5 +1,5 @@
 // Use the same responsive rules as the page's CSS, without consulting browser layout.
-import { panelRules, type PanelRule } from '../../engine/pkg/runtime/panelSheet';
+import { panelRules, type PanelRule } from '../../engine/pkg/bulwark.js';
 import { mediaQuery, TOUCH } from '../controlsSheet';
 import { accent } from '../diagFrame';
 import { finger, windowShare } from '../modalSheet';

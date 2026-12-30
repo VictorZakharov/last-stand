@@ -34,11 +34,13 @@ export default {
     if (options.isolate && (options.selection || options.pick)) throw new Error('behind: use --isolate by itself');
     const threads = Boolean(options.threads || options.work);
     if (threads && !options.isolate) throw new Error('behind: --threads or --work requires --isolate');
+    // Trace the frame marks alone, as perf does. Recording every browser task
+    // through cold worker setup and pose verification stalled trace delivery.
     return frameThreads(side, threads, () => side.command('behind', {
       threads,
       isolate: Boolean(options.isolate), strict: Boolean(options.strict),
       canary: Boolean(options.canary), pick: Boolean(options.pick), selection: Boolean(options.selection),
-    }), !!options.work, options);
+    }), true, options);
   },
   textOf: asText,
   problemsOf: problemsIn,

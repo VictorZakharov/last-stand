@@ -2,9 +2,7 @@
 // and recycles one mesh id. Its old draw must never see the new mesh, even with an upload barrier.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resources } from '../../../src/engine/pkg/runtime/resources.ts';
-import { threaded } from '../../../src/engine/pkg/runtime/client.ts';
-import { delivery } from '../../../src/engine/pkg/runtime/delivery.ts';
+import { resources, threaded, delivery } from '../../../src/engine/pkg/bulwark.js';
 
 test('persistent uploads assign reusable ids before the device receives uploads', () => {
   const messages = [];

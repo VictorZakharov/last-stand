@@ -4,7 +4,7 @@
 import { Attribute, Geometry, type InstancedMesh, type Texture } from './api/index.ts';
 import { lookOf } from './custom';
 import type { AnyMaterial } from './materials';
-import { UseWatch } from './pkg/runtime/useWatch';
+import { UseWatch } from './pkg/bulwark.js';
 import { itemGlowUniforms, type KitLooks } from '../core/materials';
 
 /**

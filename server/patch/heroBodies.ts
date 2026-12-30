@@ -13,6 +13,7 @@ interface HeroBody {
   scale: number;
   palm: Place;
   /** where a cast leaves him, by the action that poses it, and at any other time */
+  restByWeapon?: Record<string, Place>;
   tips: Record<string, Place> & { rest: Place };
 }
 
@@ -27,6 +28,7 @@ export const HERO_BODIES: Record<string, HeroBody> = {
     height: 2,
     scale: 1.08,
     palm: [-0.37, 0.98, 0.06],
+    restByWeapon: { Crossbow: [0.12, 1.51, 0.58] },
     tips: { rest: [0.43, 0.72, 0.26], bow: [-0.13, 1.71, 0.51] },
   },
   warrior: {
@@ -37,7 +39,7 @@ export const HERO_BODIES: Record<string, HeroBody> = {
   },
 };
 
-function build({ height, scale, palm, tips }: HeroBody): Model {
+function build({ height, scale, palm, tips, restByWeapon }: HeroBody): Model {
   const root = new Node(), tip = new Node(), hand = new Node();
   const put = (node: Node, [x, y, z]: Place): void => { node.position.set(x / scale, y / scale, z / scale); };
   root.scale.setScalar(scale);
@@ -47,7 +49,11 @@ function build({ height, scale, palm, tips }: HeroBody): Model {
   return {
     root, tip, palm: hand, height,
     kit: createKit(),
-    animate: ({ action }: AnimState) => put(tip, tips[action?.name ?? 'rest'] ?? tips.rest),
+    setGear(gear) { root.userData.weapon = gear.weapon; },
+    animate: ({ action }: AnimState) => {
+      const rest = restByWeapon?.[root.userData.weapon as string] ?? tips.rest;
+      put(tip, action ? tips[action.name] ?? rest : rest);
+    },
     dispose: () => undefined,
   };
 }

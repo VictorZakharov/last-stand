@@ -5,7 +5,7 @@
 // one-sided material that cuts nothing), each at the level its size on the screen asks, in one draw a material.
 import type { Geometry } from './api/index.ts';
 import type { Core } from './core';
-import type { PackedClusters } from './pkg/runtime/meshlets';
+import type { PackedClusters } from './pkg/bulwark.js';
 
 export type MeshClusters = PackedClusters;
 

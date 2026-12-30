@@ -18,6 +18,24 @@ function treeOf(hasApi) {
   return { root, done: () => rmSync(root, { recursive: true, force: true }) };
 }
 
+test('a worker comparison reads only the archived build’s own renderer state', t => {
+  const tree = treeOf(false);
+  t.after(tree.done);
+  const repo = join(OUT, 'working-copy');
+  const pkg = join(tree.root, 'src/engine/pkg');
+  const id = join(pkg, 'bulwark.js').replaceAll('\\', '/');
+  const code = 'export class Engine {}';
+  assert.equal(exportedTreePaths(tree.root, repo).transform(code, id), undefined);
+  mkdirSync(join(pkg, 'runtime'), { recursive: true });
+  writeFileSync(join(pkg, 'runtime/delivery.ts'), '');
+  const old = exportedTreePaths(tree.root, repo);
+  assert.equal(old.transform(code, id).code, code + "\nexport { delivery } from './runtime/delivery.ts';");
+  assert.equal(old.transform(code, join(repo, 'src/engine/pkg/bulwark.js')), undefined);
+  writeFileSync(join(pkg, 'runtime/webglBindings.ts'), '');
+  const both = exportedTreePaths(tree.root, repo).transform(code, id).code;
+  assert.equal(both, old.transform(code, id).code + "\nexport { webglBindings } from './runtime/webglBindings.ts';");
+});
+
 test('shared ez-tree sources use the exported revision’s Bulwark adapter only where present', t => {
   const tree = treeOf(false);
   t.after(tree.done);

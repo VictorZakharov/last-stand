@@ -3,7 +3,6 @@
 // calls, objects and triangles, what it couldn't draw by its kind, and its boot.
 import { detailOnPage, type Fixture, type Lab, type Report } from './lab';
 import { exitPlace } from '../../../src/data/village';
-import { readyBiome } from '../../../src/game/biomeReady';
 import { BIOMES, type BiomeId } from '../../../src/data/biomes';
 import { faceCamera, type ViewMode } from '../../../src/core/renderer';
 import { outlinedLook } from '../../../src/ui/overlay/outline';
@@ -181,20 +180,7 @@ async function standInRoom(lab: Lab, command: RustCommand, problems: string[]): 
 
 async function stand(lab: Lab, command: RustCommand, problems: string[]): Promise<string> {
   for (const [path, values] of Object.entries(command.tune)) window.__tune?.(path, values);
-  // A cold route can reach the forest before the background build. Give the
-  // normal portal preparation both game and browser frames, outside timing.
-  if (command.motion && !command.village && !G.arena.biomeBuilt(command.biome)) {
-    let done = false;
-    const ready = readyBiome(command.biome);
-    ready.then(() => { done = true; }, () => { done = true; });
-    const start = window.__labClock.realNow();
-    while (!done) {
-      if (window.__labClock.realNow() - start > 90_000) throw new Error(`lab rust: waiting for ${command.biome}`);
-      await lab.step(1);
-      await window.__labClock.realFrame();
-    }
-    await ready;
-  }
+  if (command.motion && !command.village) await lab.prepareBiome(command.biome);
   // (with a room, where he stands and how he's turned are the room's)
   if (command.approach) {
     const gate = exitPlace('crypt');

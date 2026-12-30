@@ -8,7 +8,7 @@ Part of [`src/engine/AGENTS.md`](../../src/engine/AGENTS.md). Paths below are re
   during one frame on the Crypt road. Pieces with no view or shadow role need no retained records
   until the view or their layers or casting change. The node stays available for explicit passes
   such as outlines. Check the whole callback, including writes, with `lab lobbystart --crypt`.
-- **Repeated WebGL2 calls** (`src/engine/pkg/runtime/webglBindings.ts`). Bulwark's GLES backend sets the same mip range,
+- **Repeated WebGL2 calls** (Bulwark’s `webglBindings`). Bulwark's GLES backend sets the same mip range,
   texture, sampler and vertex state across many material changes. The engine owns its context.
   Cache only state written on that context, forget deleted objects and reset on context restoration.
   A mip range follows its texture between slots. A sampler belongs to a slot. Attribute flags and

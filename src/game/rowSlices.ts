@@ -1,8 +1,7 @@
 // How much of the hall's other heroes is built between two frames, by how long the frames take, and whether the
 // loading screen waits for the last of them.
 
-import { FrameSchedule, work } from '../engine/pkg/runtime/schedule.ts';
-import { rustCalls } from '../engine/rustCalls.ts';
+import { FrameSchedule, work } from '../engine/pkg/bulwark.js';
 
 /** a slice while the hero in focus is still missing, and the least of one while the engine boots (ms) */
 const LOADING_MS = 8;
@@ -31,7 +30,7 @@ export class LobbyPace {
   }
 
   begin(start: number, drawn: number, webgl = false): number {
-    return this.schedule.begin(start, drawn, webgl ? gl : web, rustCalls()?.FrameBudget);
+    return this.schedule.begin(start, drawn, webgl ? gl : web);
   }
 
   left(now: number): number { return this.schedule.left(now); }

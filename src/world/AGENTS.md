@@ -146,7 +146,7 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
   saved before the grass shader sets its upward normal. Flipping that face on the back darkened whole tufts by
   the notice board. Compare `lab rust --village --hour 0 --at=-4.75,-4.1 --turned 62 --zoom 0.45 --boot high`
   with the lamps alone (`--tune "rust.lightCache=0;rust.ownPoints=0"`). The baked light masks much of the fault.
-- `navigation.ts` owns obstacle edits, seed visibility, refresh timing and which players and body sizes share fields. Bulwark's `pkg/runtime/flow.ts` owns clearance masks, shortest paths and escape gradients. Check direction hashes with `lab navfield --ab` and blocked cells with `lab crossing`.
+- `navigation.ts` owns obstacle edits, seed visibility, refresh timing and which players and body sizes share fields. Bulwark's `flowField` owns clearance masks, shortest paths and escape gradients. Check direction hashes with `lab navfield --ab` and blocked cells with `lab crossing`.
 - `navigation.ts`: a field's heap holds each entry's cost as it was pushed (`heapCost`), and an entry whose cell has
   got cheaper since is passed over as it pops (#1243). Ordered by `cost[cell]`, which a later relaxation lowers in
   place, the heap's order broke: cells popped early, were expanded at a cost not yet final and expanded again, never

@@ -3160,8 +3160,6 @@ export class FrameBudget {
         wasm.__wbg_framebudget_free(ptr, 0);
     }
     /**
-     * Times in ms. After several busy draws lend one small turn on a cheaper frame.
-     * If even the cheapest draw is too long, bounded progress is explicit and measurable.
      * @param {number} start
      * @param {number} now
      * @param {number} target
@@ -4435,6 +4433,23 @@ export class Legs {
     }
 }
 if (Symbol.dispose) Legs.prototype[Symbol.dispose] = Legs.prototype.free;
+
+/**
+ * A picture's words being made.
+ */
+export class ShapesMaking {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        ShapesMakingFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_shapesmaking_free(ptr, 0);
+    }
+}
+if (Symbol.dispose) ShapesMaking.prototype[Symbol.dispose] = ShapesMaking.prototype.free;
 
 /**
  * A watcher can move freely without sending the walls again. Coordinates stay doubles even on the web:
@@ -6591,7 +6606,7 @@ function __wbg_get_imports() {
                     const a = state0.a;
                     state0.a = 0;
                     try {
-                        return __wasm_bindgen_func_elem_7295(a, state0.b, arg0, arg1);
+                        return __wasm_bindgen_func_elem_7311(a, state0.b, arg0, arg1);
                     } finally {
                         state0.a = a;
                     }
@@ -7009,7 +7024,7 @@ function __wbg_get_imports() {
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
             // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 2018, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_7267);
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_7283);
             return ret;
         },
         __wbindgen_generic_0000000000000002: function(arg0) {
@@ -7072,14 +7087,14 @@ function __wbg_get_imports() {
     };
 }
 
-function __wasm_bindgen_func_elem_7295(arg0, arg1, arg2, arg3) {
-    wasm.__wasm_bindgen_func_elem_7295(arg0, arg1, arg2, arg3);
+function __wasm_bindgen_func_elem_7311(arg0, arg1, arg2, arg3) {
+    wasm.__wasm_bindgen_func_elem_7311(arg0, arg1, arg2, arg3);
 }
 
-function __wasm_bindgen_func_elem_7267(arg0, arg1, arg2) {
+function __wasm_bindgen_func_elem_7283(arg0, arg1, arg2) {
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
-        wasm.__wasm_bindgen_func_elem_7267(retptr, arg0, arg1, arg2);
+        wasm.__wasm_bindgen_func_elem_7283(retptr, arg0, arg1, arg2);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         if (r1) {
@@ -7105,6 +7120,9 @@ const FrontFinalization = (typeof FinalizationRegistry === 'undefined')
 const LegsFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_legs_free(ptr, 1));
+const ShapesMakingFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_shapesmaking_free(ptr, 1));
 const SightLinesFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_sightlines_free(ptr, 1));

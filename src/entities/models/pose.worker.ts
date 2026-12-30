@@ -2,8 +2,7 @@
 // built (his class, head and gear), posed from plain numbers (`ApartState`, `poseFromState.ts`) and sent back as his
 // pose (`poseMirror.ts`), laid onto the page's model a frame later. It loads its own copy of the engine's module for
 // the cloth's drape and the legs (`rustCalls`). Its tunables are its own (`core/tuning.ts`).
-import { cutBuffers } from '../../engine/pkg/runtime/rigParts.ts';
-import { rigBuilder } from '../../engine/pkg/runtime/rigBuild.ts';
+import { cutBuffers, rigBuilder } from '../../engine/pkg/bulwark.js';
 import { heroCuts } from './heroCuts';
 import { fittedFists, useHandInputs } from './hands';
 import { fittedWraps } from './shapes';
@@ -128,8 +127,8 @@ let queue = Promise.resolve();
 if (offstage) {
   // The display must run the entire sequence. Keep these jobs off the real-time partner queue.
   const run = rigBuilder<HeroRecipe, HeroPieces, HeroSetup, RestFrame>({
+    prepare: engineReady,
     async build(recipe) {
-      await engineReady();
       setHeroDetail(recipe.detail);
       chooseHead(recipe.model, specOfKey(recipe.head));
       keepHeadShapes(recipe.shapes);

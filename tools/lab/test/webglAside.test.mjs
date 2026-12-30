@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setTimeout as wait } from 'node:timers/promises';
-import { WebglAside, linksAsideOn } from '../../../src/engine/pkg/runtime/webglAside.ts';
+import { WebglAside, linksAsideOn } from '../../../src/engine/pkg/bulwark.js';
 
 const COMPILE_STATUS = 1;
 const LINK_STATUS = 2;

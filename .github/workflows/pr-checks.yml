@@ -22,7 +22,7 @@ jobs:
     name: Test, type-check and build
     if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 7
     steps:
       - name: Check out pull request
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -54,6 +54,14 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      # Keep these in the required job. A green browser preview says nothing
+      # about the standalone room, its byte limit or recovery from a save.
+      - name: Patch server - type-check, enforce the 1,000,000 byte limit and verify the player
+        run: npm run build:patch
+
+      - name: Patch server - restore both arenas and compare with the native fight
+        run: node --test server/patch/crowd.test.mjs server/patch/native.test.mjs
 
       - name: Say which shared files the PR touches
         run: node scripts/hubs.mjs origin/${{ github.base_ref }}
@@ -145,10 +153,6 @@ jobs:
       # The fight service's image builds this at deploy: a swap missing an export the fight imports fails it there.
       - name: Build the fight service
         run: npm run fight:build
-
-      # Nothing deploys the Patch server, so nothing else says it stopped building or outgrew its host's 1 MB.
-      - name: Type-check and build the Patch server, within its size
-        run: npx tsc -p server/patch && npm run patch:server
 
       - name: Type-check and build
         run: npm run build

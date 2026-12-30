@@ -4,7 +4,7 @@
 import { resolve } from 'node:path';
 import { mergeConfig, type Plugin } from 'vite';
 import { bodyAlone } from './bodies.ts';
-import { measured } from './gameBodies.ts';
+import { measured, simulation } from './gameBodies.ts';
 import whole from './whole.config.ts';
 
 const HULLS = '/src/headless/swap/entities/models/hulls.ts';
@@ -34,6 +34,6 @@ function jointsAlone(): Plugin {
 }
 
 export default mergeConfig(whole, {
-  plugins: [jointsAlone()],
+  plugins: [simulation(), jointsAlone()],
   resolve: { alias: { './stumpPool': resolve(import.meta.dirname, 'stumps.ts') } },
 });

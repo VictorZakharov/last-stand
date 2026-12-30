@@ -16,10 +16,16 @@ the servers' [`server/AGENTS.md`](../AGENTS.md).
   battleground's build to under 1). `whole.config.ts` is the build with nothing cut: `lab fight` fights room 1's whole
   twin on it, from its seed, and fails if the two come to other fights, and the Patch build is held to it too
   (`server/patch/native.test.mjs`). `server/patch/bodies.test.mjs` holds every foe's joints against the game's.
+- `crowd.ts` is shared by the two deployed servers through `bodyAlone`. Both use the CPU crowd path. A direct import
+  of the renderer's palette or clip code would require the browser bindings in a headless room. The uncut worker
+  stays independent for the comparison tests. Check the deployed build with `npm run fight:test`.
 - `fullMesh.ts`: the worker keeps the full bone meshes. Loading the Twins used to import
   `meshoptimizer/simplifier` at runtime. Only a checkout has the package. The image has the bundle alone.
   The build now checks every chunk's static and dynamic imports. Check the Twins with
   `npm run lab -- fight --biome crypt --wave 15 --rooms 1 --seconds 100`.
+- `gameBodies.ts` and `prepared.ts` compile poses while measuring each foe. Preserve the measured order of action names.
+  Both servers take the generated simulation section of `bulwark.js` alone. A build with browser code reached 1,546,873
+  bytes in Patch, over its 1 MB limit. The whole reference worker still compiles its own scripts.
 - `whole.config.ts`: the server's build but for its cut bodies (`vite.config.ts` adds them). Its plugin resolves every import of `src/<path>` to
   `src/headless/swap/<path>` where one stands. The server and page both use `scripts/ezTree.ts` to build the
   Thornwood with Bulwark. The server once resolved ez-tree's peer to real Three.js and bundled its core. Sharing

@@ -104,6 +104,14 @@ export function checkBosses(biome) {
   });
 }
 
+/** The required PR check covers both crowded arenas and their busiest checkpoints. */
+export function checkCrowd(biome) {
+  test(biome + ': a crowd', { timeout: 40000 }, async (t) => {
+    const { fullest } = await madeAgain(t, { biome, every: 60, wave: 39, ticks: 660 });
+    assert.ok(fullest.foes >= 45, fullest.foes + ' foes');
+  });
+}
+
 /** Its waves, and a run past any bound a replay had. */
 export function checkWaves(biome) {
   const base = { biome, every: 60 };
@@ -115,11 +123,6 @@ export function checkWaves(biome) {
     sent.find(([ch, , from]) => ch === 'pl' && from === 'a')[1].x += 0.5;
     const other = { ...played, inputs: played.inputs.with(fullest.tick + 5, sent) };
     await assert.rejects(playOn(createFight, other, fullest, 60), /differs at tick/);
-  });
-
-  test(biome + ': a crowd', { timeout: 40000 }, async (t) => {
-    const { fullest } = await madeAgain(t, { ...base, wave: 39, ticks: 660 });
-    assert.ok(fullest.foes >= 45, fullest.foes + ' foes');
   });
 
   test(biome + ': past a minute and 12,000 inputs, from a save a second old', { timeout: 60000 }, async (t) => {

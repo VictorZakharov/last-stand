@@ -12,8 +12,7 @@ import {
 } from '../../engine/looks/swarm';
 import { G } from '../../state';
 import { rustCalls, rustMemory } from '../../engine/rustCalls';
-import { bakePalette } from '../../engine/pkg/runtime/pose';
-import { palette as skinPalette, writeDual } from '../../engine/pkg/runtime/rig';
+import { bakePalette, palette as skinPalette, writeDual } from '../../engine/pkg/bulwark.js';
 import { clearCrowdOutlines, crowdMembers, outlineCrowdInstance, outlineCrowdInstances } from '../../engine/outlined';
 import { groundSlope } from '../../world/ground';
 import { asOneSwarmData } from './bodyAsOne';

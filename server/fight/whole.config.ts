@@ -47,6 +47,7 @@ export default defineConfig({
   root: ROOT,
   logLevel: 'warn',
   publicDir: false,
+  ssr: { noExternal: ['fflate'] },
   plugins: [bulwarkTrees(), headlessSwaps()],
   resolve: { alias: { ...treeAliases, 'meshoptimizer/simplifier': resolve(ROOT, 'server/fight/fullMesh.ts') } },
   define: { __BUILD__: JSON.stringify({ ref: 'fight', time: '' }), __DEV_TOOLS__: 'false' },

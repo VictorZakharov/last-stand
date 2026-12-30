@@ -1,5 +1,5 @@
 // Data only. Vite emits these rules into the page. The kit consumes the same declarations.
-import type { PanelRule } from '../engine/pkg/runtime/panelSheet.ts';
+import type { PanelRule } from '../engine/pkg/bulwark.js';
 
 const ink = 'var(--ink)', dim = 'var(--ink-dim)';
 export const SMALL_VIEW = '(max-height: 520px)';

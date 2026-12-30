@@ -7,7 +7,7 @@
 // aside, and a draw with a stand-in not yet ready is left out (the thing shows a few frames late; nothing waits).
 // Only the engine's device, and only the pipelines of its scene (their labels): its post chain's and its maps' are
 // made as it boots and drawn with at once.
-import { delivery } from './pkg/runtime/delivery';
+import { delivery, type AsideCount } from './pkg/bulwark.js';
 import type { Mesh, Node } from './api/index.ts';
 import { afterItsFirst } from './compileOnce';
 import { keptPipeline } from './pipelinesKept';
@@ -16,7 +16,6 @@ import { frameShown } from './leftOutWatch';
 import { probeDepthOnly } from './depthProbe';
 import type { GpuSaid } from './looksPicked';
 import { fault, watchDevice } from './said';
-import type { AsideCount } from './pkg/runtime/webglAside';
 
 /** what the page asks of the engine ahead of a frame, set as the engine boots (`index.ts`): for the game's code
  *  that can't import the engine (core/shaders.ts' warm-ups, a cycle through the renderer) */

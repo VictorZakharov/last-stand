@@ -174,6 +174,7 @@ function ofBody(body: Body, run: Run): Found {
 
 /** One biome's fields, its props standing and a third of them broken: its lines and its problems. */
 async function inBiome(lab: Lab, biome: BiomeId, options: NavFieldOptions): Promise<Found[]> {
+  await lab.prepareBiome(biome);
   if (G.arena.biome !== biome) G.arena.setBiome(biome);
   await lab.setup({ view: 'top', facing: 0, fresh: true });
   G.arena.restoreProps();

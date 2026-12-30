@@ -33,7 +33,8 @@ function apart(real, bare) {
   if (between(bare.palm, real.palm) > CLOSE) off.push('the free hand is at ' + show(real.palm));
   for (const [weapon, tips] of Object.entries(real.tips)) {
     for (const [action, place] of Object.entries(bare.tips)) {
-      if (between(place, tips[action]) > WEAPON) off.push(`${weapon}, ${action}: at ${show(tips[action])}`);
+      const expected = action === 'rest' ? bare.restByWeapon?.[weapon] ?? place : place;
+      if (between(expected, tips[action]) > WEAPON) off.push(`${weapon}, ${action}: at ${show(tips[action])}`);
     }
   }
   return off;

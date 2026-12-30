@@ -16,6 +16,9 @@ const LOOK_AT = 9;
 /** the action names given a number, in the order first met (0 is none) */
 const actionNumbers = new Map<string, number>();
 
+/** The server build stores the action order alongside the programs it compiled. */
+export const poseActionNames = (): string[] => [...actionNumbers.keys()];
+
 /** An action's number (1 on: the order its name was first asked for), the same everywhere in this page. */
 export function actionNumber(name: string): number {
   let number = actionNumbers.get(name);

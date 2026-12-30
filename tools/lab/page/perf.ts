@@ -21,7 +21,7 @@ import * as quality from '../../../src/core/quality';
 import * as renderer from '../../../src/core/renderer';
 import { G } from '../../../src/state';
 import { RUST } from '../../../src/engine';
-import { delivery } from '../../../src/engine/pkg/runtime/delivery';
+import { delivery } from '../../../src/engine/pkg/bulwark.js';
 import { Player } from '../../../src/entities/player';
 import { heroDetail } from '../../../src/entities/models/armor';
 import { particles, type ParticleSpawn } from '../../../src/fx/particles';

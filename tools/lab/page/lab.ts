@@ -39,6 +39,8 @@ import { propsAgain } from './propsAgain';
 import * as said from '../../../src/engine/said';
 import * as aside from '../../../src/engine/pipelinesAside';
 import { loadProfile } from '../../../src/loot/profile';
+import type { BiomeId } from '../../../src/data/biomes';
+import { readyBiome } from '../../../src/game/biomeReady';
 import { isReadying, readyingLabel } from '../../../src/game/warm';
 import { pressHeld } from './holdPress';
 import { setTunes } from './tunes';
@@ -1143,6 +1145,16 @@ export class Lab {
     }
   }
 
+  /** Cold routes can enter an arena before the village has built it. Prepare outside timing. */
+  async prepareBiome(biome: BiomeId): Promise<void> {
+    if (G.arena.biomeBuilt(biome)) return;
+    let done = false;
+    const ready = readyBiome(biome);
+    ready.then(() => { done = true; }, () => { done = true; });
+    await this.whileReadying(() => !done, () => biome);
+    await ready;
+  }
+
   /**
    * The frames a pressed control waits through while the fight's loading bar is up (a cold boot's Start: the fight's
    * programs warmed under it, `src/game/warm.ts`), drawn as the game draws them and the browser let go to a frame of
@@ -1150,13 +1162,13 @@ export class Lab {
    * yields to, and its draws compile nothing undrawn. Stepped alone, a cold boot's Start never started its run
    * (`compiles --cold`). An error past `READYING_MOST_MS` of the browser's own time, saying what still waited.
    */
-  private async whileReadying(): Promise<void> {
+  private async whileReadying(waiting = isReadying, label = readyingLabel): Promise<void> {
     const start = window.__labClock.realNow();
     // (none when nothing waits: the press counts as waiting at once, `whenWarm`, and a warm boot's frames stay as they
     // were)
-    while (isReadying()) {
+    while (waiting()) {
       if (window.__labClock.realNow() - start > READYING_MOST_MS) {
-        throw new Error(`lab: "${readyingLabel()}" still readying after ${READYING_MOST_MS / 1000} s`);
+        throw new Error(`lab: "${label()}" still readying after ${READYING_MOST_MS / 1000} s`);
       }
       await this.step(1);
       await window.__labClock.realFrame();

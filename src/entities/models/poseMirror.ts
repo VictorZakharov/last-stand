@@ -5,8 +5,8 @@
 // Worker-safe: loads nothing of the page (`npm run check:worker-imports` holds `pose.worker.ts`).
 import type { Attribute, Mesh, Node } from '../../engine/api/index.ts';
 
-import { NODE_NUMBERS, type PoseParts as Rig, type PackedPose } from '../../engine/pkg/runtime/rigPose.ts';
-export { layPose, packPose, poseBuffers, poseFits, NODE_NUMBERS, type PackedPose } from '../../engine/pkg/runtime/rigPose.ts';
+import { NODE_NUMBERS, type PoseParts as Rig, type PackedPose } from '../../engine/pkg/bulwark.js';
+export { layPose, packPose, poseBuffers, poseFits, NODE_NUMBERS, type PackedPose } from '../../engine/pkg/bulwark.js';
 
 /** The engine's ordered pose streams on this game's scene nodes. */
 export type PoseParts = Rig<Node, Attribute>;

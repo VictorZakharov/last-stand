@@ -141,9 +141,19 @@ export function apiStandIn(treeRoot, source, importer) {
  */
 export function exportedTreePaths(treeRoot, repoRoot) {
   const ezTree = toSlashes(join(packagesRoot(treeRoot, repoRoot), 'node_modules/@dgreenheck/ez-tree/src/lib/'));
+  // The current lab page runs on both sides. Before #1942 these two exports
+  // lived in separate modules. Read the archived game's own instances.
+  const pkg = join(treeRoot, 'src/engine/pkg');
+  const bindings = toSlashes(join(pkg, 'bulwark.js'));
+  const legacy = ['delivery', 'webglBindings']
+    .filter(name => existsSync(join(pkg, 'runtime', name + '.ts')))
+    .map(name => `\nexport { ${name} } from './runtime/${name}.ts';`).join('');
   const paths = {
     name: 'lab-exported-tree-paths',
     enforce: 'pre',
+    transform(code, id) {
+      if (legacy && toSlashes(id) === bindings) return { code: code + legacy, map: null };
+    },
     resolveId(source, importer) {
       const standIn = apiStandIn(treeRoot, source, importer);
       if (standIn) return standIn;

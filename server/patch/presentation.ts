@@ -18,9 +18,6 @@ function replaceWith(file: string, modules: string[]) {
 replaceWith('arenaLooks.ts', [
   'core/textures', 'data/heroColours', 'engine/looks/noiseTable', 'world/fire', 'world/simpleTrees',
 ]);
-replaceWith('crowd.ts', [
-  'engine/crowd', 'entities/models/pose/crowd', 'entities/models/swarmBank', 'entities/swarmCoreBridge', 'entities/swarmWasm',
-]);
 replaceWith('display.ts', [
   'core/seeThrough', 'core/sight', 'ui/damageMeter', 'ui/overlay/bars', 'ui/overlay/glyphs', 'ui/overlay/layer',
 ]);

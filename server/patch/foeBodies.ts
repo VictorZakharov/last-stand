@@ -3,6 +3,7 @@
 import '../../src/entities/allFoes';
 import { MODEL_BUILDERS } from '../../src/entities/foeKit';
 import { inOneStep } from '../../src/entities/models/steps';
+import { buildPosed } from '../fight/prepared.ts';
 import type * as Models from '../../src/entities/models/index';
 import { nameBody } from './freeze.ts';
 import { heroBodies } from './heroBodies.ts';
@@ -13,7 +14,7 @@ export const MODELS: typeof Models.MODELS = Object.assign(MODEL_BUILDERS, heroBo
 export const buildModel: typeof Models.buildModel = (id) => {
   const builder = MODELS[id];
   if (!builder) throw new Error(`Patch builds no model "${id}"`);
-  const model = builder();
+  const model = buildPosed(id, builder);
   model.root.userData.model = id;
   return nameBody(id, model);
 };

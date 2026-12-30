@@ -5,7 +5,7 @@
 // meshoptimizer: no vertex moved, so his colours, normals and skin are as they were), and its own again within
 // `FAR.back`. A swap of geometry: no program, no material. `?farDetail=0` draws every triangle at any distance, for
 // A/B.
-import { DetailResidency } from '../../engine/pkg/runtime/triangles.ts';
+import { DetailResidency } from '../../engine/pkg/bulwark.js';
 import { perfClock } from '../../core/perfClock';
 import { registeredWhole, setWholeGeometry } from './wholeGeometry';
 import { Attribute, Geometry, InstancedMesh, Material, Mesh, Node } from '../../engine/api/index.ts';

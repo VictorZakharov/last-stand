@@ -8,10 +8,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { generated, sourceProblems } from '../engine-source.mjs';
+import { browserModules, generated, sourceProblems } from '../engine-source.mjs';
 import {
   callsOf, callsProblems, changeProblems, contentsProblems, GROWTH_ALLOWED, PACKAGES, packageFiles, PKG, PKG_WEBGL,
-  rendererStampProblems, sizeOf, sizeProblems, STAMP, STAMP_RUNTIME, STAMP_WEBGL, stampProblems, typesOf, wasmOf,
+  rendererStampProblems, sizeOf, sizeProblems, STAMP, STAMP_WEBGL, stampProblems, typesOf, wasmOf,
   WEBGL_GLUE, webglPackageProblems,
 } from '../engine-pkg.mjs';
 
@@ -123,23 +123,19 @@ test('a wasm grown past what is allowed fails, raw or gzipped, saying the size t
   assert.match(sizeProblems(pkg, { raw: 1_234_567, gzip: 456_789 })[0], /raw: 1_234_567, gzip: 456_789/);
 });
 
-test('the existing host is required and cannot be refreshed, even with matching stamps', () => {
+test('no host files or separate host stamp may accompany the paired renderers', () => {
   const files = PACKAGES.flatMap(packageFiles);
-  const worker = PKG + 'runtime/render.worker.ts';
-  assert.equal(contentsProblems(files.filter(file => file !== worker)).length, 1);
-  assert.equal(contentsProblems([...files, PKG + 'runtime/old.worker.ts']).length, 1);
-  assert.equal(contentsProblems(files.filter(file => file !== STAMP_RUNTIME)).length, 1);
-  assert.ok(changeProblems([worker, STAMP, STAMP_RUNTIME, STAMP_WEBGL]).length);
-  assert.ok(changeProblems([STAMP_RUNTIME]).length);
-  assert.ok(changeProblems([`${PKG}bulwark.js`, STAMP_RUNTIME]).length);
-  const host = readFileSync(STAMP_RUNTIME, 'utf8');
-  assert.deepEqual(rendererStampProblems(VALID_ID, VALID_ID + '\n', host), []);
-  assert.equal(rendererStampProblems(VALID_ID, 'f'.repeat(40), host).length, 1);
-  assert.equal(rendererStampProblems(VALID_ID, VALID_ID, VALID_ID).length, 1);
+  assert.equal(files.length, 15);
+  for (const extra of ['runtime/render.worker.ts', 'runtime/BUILT_FROM', 'runtime.js', 'bindings.ts']) {
+    assert.equal(contentsProblems([...files, PKG + extra]).length, 1);
+    assert.ok(changeProblems([PKG + extra, STAMP, STAMP_WEBGL]).length);
+  }
+  assert.deepEqual(rendererStampProblems(VALID_ID, VALID_ID + '\n'), []);
+  assert.equal(rendererStampProblems(VALID_ID, 'f'.repeat(40)).length, 1);
 });
 
 test('the public artifact policy is independent of the build inventory', () => {
-  const artifacts = PACKAGES.flatMap(packageFiles).filter(file => !file.startsWith(PKG + 'runtime/'));
+  const artifacts = PACKAGES.flatMap(packageFiles);
   assert.equal(artifacts.length, 15);
   assert.deepEqual(sourceProblems([...artifacts, 'src/engine/ui.ts', 'tools/lab/naga/src/main.rs']), []);
   for (const path of [
@@ -152,14 +148,35 @@ test('the public artifact policy is independent of the build inventory', () => {
 });
 
 test('only generated release artifacts belong under approved file names', () => {
-  const files = PACKAGES.flatMap(packageFiles).filter(file => !file.startsWith(PKG + 'runtime/'));
+  const files = PACKAGES.flatMap(packageFiles);
   for (const file of files) {
     assert.ok(generated(file, readFileSync(file)), file);
     assert.ok(!generated(file, Buffer.from('export const copied = true')), file);
   }
   const glue = PKG + 'bulwark.js';
+  for (const file of [glue, PKG + 'bulwark.d.ts']) {
+    const binding = readFileSync(file, 'utf8');
+    assert.ok(generated(file, Buffer.from(binding.replace(/\r?\n/g, '\r\n'))));
+    assert.ok(!generated(file, Buffer.from(binding + 'export const pasted = 1;')));
+    assert.ok(!generated(file, Buffer.from(binding.replace('export ', 'export const pasted = 1; export '))));
+  }
   const mapped = readFileSync(glue, 'utf8') + '\n//# sourceMappingURL=data:application/json;base64,e30=';
   assert.ok(!generated(glue, Buffer.from(mapped)));
+});
+
+test('the generated browser binding carries two stripped release Wasm modules and no source substitute', () => {
+  const glue = PKG + 'bulwark.js';
+  const source = readFileSync(glue, 'utf8');
+  const modules = browserModules(source);
+  assert.ok(modules);
+  for (const bytes of Object.values(modules)) {
+    assert.ok(WebAssembly.validate(bytes));
+    const binary = bytes.toString('base64');
+    for (const fake of ['', Buffer.from('export class Example {}').toString('base64'), 'AGFzbQEAAAA=']) {
+      assert.equal(browserModules(source.replace(binary, fake)), null);
+    }
+  }
+  assert.equal(generated(glue, Buffer.from(source + '\n' + source)), false);
 });
 
 test('CI and the push hook catch an intermediate source commit even after removal', t => {

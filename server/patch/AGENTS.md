@@ -44,7 +44,7 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
 - `compare.mjs` plays two builds at the same fights, every boss, a crowd and AI parties in both arenas, and fails where
   one says anything the other doesn't: `node server/patch/compare.mjs <other>/fight.js` (under a minute; `--canary`),
   for a change that should alter nothing. For the other side, build an older `server/patch` in a folder beside this one.
-- `crowd.ts` keeps JS enemy movement, separation and poses. The native worker has no WASM host and its
+- `../fight/crowd.ts` keeps CPU enemy movement, separation and scripted poses for both room builds. The headless worker has only the pose and navigation Wasm and its
   bodyAsOne swap returns no swarm data. Keep the first rig build, even for unpooled foes, for its seeded draws.
   `isSwarmCoreFrameActive` stays false here. `chooseCoreFlow` requires Wasm and must never run in a Patch room.
 - `display.ts` skips the atlas, health bar art and camera fades. Keep the game's floatText random offsets,
@@ -58,7 +58,8 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
 - `entry.ts`: what the game keeps from step to step for speed must start afresh each step here, or a save can't hold
   it: the foes' grid (`world/foeGrid.ts`), reused over steps since 2026-12-24, is met in the order it was last built in,
   and 11 tests' restored fights parted from the ones they were saved from (`stepFight` ends by `markFoeGridDirty`). The
-  PR checks type-check and build this server and hold its size, but never play it: run `npm run patch:test` (75 s)
+  required PR job runs `npm run build:patch` (types, 1 MB server limit and player package), then `crowd.test.mjs` and `native.test.mjs` on the emitted server.
+  Run the full `npm run patch:test` locally
   after a change to the fight, or to a module `presentation.ts` swaps out (before that check, two merges added
   exports its stand-ins lacked, and it no longer built;
   by 2026-12-27 it hadn't again, and once it did it was 2.3 MB of its 1 MB, the sitting motions in it, and a late
@@ -67,7 +68,8 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   both sides, so its objects are only numbered (`nameArena`), and a save holds what changed in them, what the fight
   made since, and each foe's body by its kind and its moved joints. Two rooms of one start must hold the same things
   in the same order. Keep a kind's shared compiled pose outside the body's part numbers. Save the interpreter's
-  persistent slots, leaving its temporary stack and locals to the next evaluation. Including them took a 52-foe
+  persistent slots with `snapshot()` and `restore()`. A Wasm pointer is local to the room that made it.
+  Including the temporary stack and locals once took a 52-foe
   Crypt fight over 200 KB. Nothing may load in its own time (`skulls.ts` replaces a sculpt that did, `load` in room.js
   waits for a boss's code first). What it can't write (a promise, an object of a class it can't make) is a `problem`,
   and the save is refused: `saves.mjs` fails on any. Weak maps and sets are read by asking them of everything saved.
@@ -77,7 +79,7 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   (`userData.mover`).
 - `heroBodies.ts` is an AI hero's body: his place, and where his staff's tip, bow or blade and free hand stand as each
   cast leaves, measured on the game's models with a middling weapon. `heroes.test.mjs` (`heroMeasure.ts`,
-  `pageStandIns.ts`) poses the real models with every weapon he may carry and holds the table to 25 cm: the tips move
+  `pageStandIns.ts`) poses the real models with every weapon he may carry and holds the table to 25 cm (the ranger holds a crossbow higher at rest): the tips move
   up to that much between weapons. A changed cast pose fails there: read the new places off it.
 - `heroLooks.ts`, `heroLoadout.ts`, `skillLooks.ts`, `skills.ts` and `unplayed.ts` are what a hero asks of a page, his
   keys, his skills' looks, the skills he may cast and what only a bare-handed warrior does. They stand in for the

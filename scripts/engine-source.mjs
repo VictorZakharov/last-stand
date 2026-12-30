@@ -1,5 +1,6 @@
-// Public builds contain only wasm-bindgen output and a stamp. This check is independent of the
+// Public builds contain only generated bindings, Wasm and a stamp. This check is independent of the
 // package inventory. Run it before pushing and in the required build before installing anything.
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -23,13 +24,42 @@ export function sourceProblems(paths) {
     + '. Keep the implementation in Bulwark and export only the generated bindings and Wasm.');
 }
 
+/** The page needs both Rust modules. Headless rooms use just the simulation. */
+function embedded(text, required) {
+  const matches = [...text.matchAll(/^const binary = '([A-Za-z0-9+/]+={0,2})';$/gm)];
+  if (matches.length !== 1) return null;
+  const bytes = Buffer.from(matches[0][1], 'base64');
+  if (bytes.toString('base64') !== matches[0][1] || !WebAssembly.validate(bytes)) return null;
+  const module = new WebAssembly.Module(bytes);
+  if (['name', 'sourceMappingURL', 'external_debug_info', '.debug_info', '.debug_line']
+    .some(section => WebAssembly.Module.customSections(module, section).length)) return null;
+  const exported = new Set(WebAssembly.Module.exports(module).map(entry => entry.name));
+  return required.every(name => exported.has(name)) ? bytes : null;
+}
+
+export function browserModules(text) {
+  const parts = text.split('// Generated simulation bindings.');
+  if (parts.length !== 2) return null;
+  const browser = embedded(parts[0], ['compilePose', 'packClusters', 'panelCss', 'mail_render', 'device_pump']);
+  const simulation = embedded(parts[1], ['flowField', 'solveFlow', 'scriptpose_run', 'scriptpose_snapshot', 'scriptpose_restore']);
+  return browser && simulation ? { browser, simulation } : null;
+}
+
 /** Catch wrong files written under a valid name and accidental inline source maps too. */
 export function generated(file, bytes) {
   if (file.endsWith('.wasm')) return bytes.subarray(0, 8).equals(Buffer.from('0061736d01000000', 'hex'));
   const text = bytes.toString('utf8');
   if (/sourceMappingURL|sourcesContent/.test(text)) return false;
   if (file.endsWith('/BUILT_FROM')) return /^[a-f0-9]{40}\n?$/.test(text);
+  // The generator seals the two files containing the browser API. Catch
+  // accidental edits under an allowed name. This does not authenticate a build.
+  if (file === 'src/engine/pkg/bulwark.js' || file === 'src/engine/pkg/bulwark.d.ts') {
+    const normalized = text.replaceAll('\r\n', '\n');
+    const footer = /\/\/ Generated binding SHA256 ([a-f0-9]{64})\n$/.exec(normalized);
+    if (!footer || createHash('sha256').update(normalized.slice(0, footer.index)).digest('hex') !== footer[1]) return false;
+  }
   if (file.endsWith('.d.ts')) return text.startsWith('/* tslint:disable */') && text.includes('export ');
+  if (file === 'src/engine/pkg/bulwark.js' && !browserModules(text)) return false;
   return text.startsWith('/* @ts-self-types="./' + file.split('/').pop().replace(/\.js$/, '.d.ts') + '" */')
     && text.includes('WebAssembly.instantiate');
 }

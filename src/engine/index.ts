@@ -19,10 +19,13 @@ import { readWebglRenderer, withAdapterFallback } from './adapterProbe';
 import { looksBySwitch } from './looksPicked';
 import { hasWebGpu, keptRendererChoice } from '../core/rendererChoice';
 import { deviceSaid, fault, keepWhatsSaid, noteDevice, watchFrame } from './said';
-import { linksAsideOn } from './pkg/runtime/webglAside';
-import { delivery } from './pkg/runtime/delivery';
-import { webglBindings } from './pkg/runtime/webglBindings';
+import { delivery, linksAsideOn, threaded, webglBindings, workerFactory } from './pkg/bulwark.js';
 import { uiDidRender } from './ui';
+
+// Vite resolves the entry in the application. Bulwark supplies both worker protocols.
+workerFactory((webgl, kind) => new Worker(new URL('./renderer.worker.ts', import.meta.url), {
+  type: 'module', name: (webgl ? 'gl-' : 'gpu-') + kind,
+}));
 
 /** the frames drawn since the loading screen left */
 let loadedFrames = 0;
@@ -179,7 +182,6 @@ async function bootWebgl2(container: HTMLElement): Promise<{
   if (new URLSearchParams(location.search).get('renderWorker') === '1') {
     const front = new module.Front(made);
     try {
-      const { threaded } = await import('./pkg/runtime/client');
       const engine = await threaded(made, front, wasm.memory, () => perfClock.now());
       return { module, wasm, engine, canvas: made, loadedAt };
     } catch (error) {
@@ -243,7 +245,6 @@ export async function bootRust(container: HTMLElement, hdr: boolean): Promise<{ 
       if (!hdr && new URLSearchParams(location.search).get('renderWorker') === '1') {
         const front = new module.Front(made);
         try {
-          const { threaded } = await import('./pkg/runtime/client');
           threadedEngine = await threaded(made, front, wasm.memory, () => perfClock.now(), true);
           noteDevice('the device: WebGPU worker');
         } catch (error) {
