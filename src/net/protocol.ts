@@ -92,7 +92,7 @@ const PARTS = [
   'versus-muster-1: what a Versus wave still has to send and who of the mob team waits for which kind, ctl vsw (a wish), vsq (the whole of it) and vsr (a roll won) (net/versusMuster.ts)',
   'village-dog-2: shared dog visits, trust and the seated greeting on the way to Kiln End (ctl petVisit, petTrust and outdoor animal routes)',
   'village-life-1: the village\'s animals, birds and what else goes about by itself, ctl vl, from the game of the lowest slot out in it, with its clock (net/villageLink.ts)',
-  'village-pets-2: share the petting and treat pose with its village start time (ctl petVisit)',
+  'village-pets-3: share fetch, petting and treat poses with its village start time (ctl petVisit)',
   'war-table-1: a custom battle\'s wave knobs ride the training options (TrainingOpts.knobs: foes, might, champions, boss, kinds) with the lobby, the start and the welcome (data/warTable.ts, game/warTable.ts)',
   'war-table-challenges-2: TrainingOpts.challenge on a gauntlet, guest hits report damage before armour or Glass Cannon (data/challenges.ts, game/warTable.ts)',
   'war-table-solo-1: depart? and depart carry soloTable training options for a single hero (net/session.ts)',

@@ -74,11 +74,20 @@ export const POSES = {
   dogBack: stroke(false, true),
   catCrown: stroke(true, false),
   catBack: stroke(true, true),
-  windUp: { drop: 0.04, curl: 0.85, joints: {
-    chest: { x: 0, y: -0.36 }, shoulderR: { x: 0.65, z: -1.22 }, elbowR: { x: -1.6 },
+  cradle: { drop: 0, curl: 0.77, joints: {
+    shoulderR: { x: -0.13, z: -0.32 }, elbowR: { x: -1.15 }, handR: { x: -0.12, y: -0.8 },
   } },
-  toss: { drop: 0.02, curl: 0.15, joints: {
-    chest: { x: 0.14, y: 0.21 }, shoulderR: { x: -1.69, z: -0.12 }, elbowR: { x: -0.31 },
+  windUp: { drop: 0.055, curl: 0.81, joints: {
+    chest: { x: 0.13, y: -0.28 }, shoulderR: { x: 0.87, z: -0.43 }, elbowR: { x: -0.32 },
+    shoulderL: { x: -0.52, z: 0.32 }, elbowL: { x: -0.54 }, handR: { x: 0.1, y: -0.7 },
+  } },
+  releaseBall: { drop: 0.035, curl: 0.6, joints: {
+    chest: { x: 0.17, y: 0.12 }, shoulderR: { x: -0.81, z: -0.32 }, elbowR: { x: -0.33 },
+    shoulderL: { x: 0.08, z: 0.4 }, elbowL: { x: -0.38 }, handR: { x: -0.15, y: -0.74 },
+  } },
+  toss: { drop: 0.01, curl: 0.16, joints: {
+    chest: { x: 0.12, y: 0.33 }, shoulderR: { x: -1.46, z: -0.17 }, elbowR: { x: -0.53 },
+    shoulderL: { x: 0.32, z: 0.39 }, elbowL: { x: -0.36 }, handR: { x: -0.21, y: -0.51 },
   } },
   belt: {
     drop: 0,

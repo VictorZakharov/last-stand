@@ -3,7 +3,8 @@
 import { G } from '../state';
 import { LitMaterial, Mesh, Vec3 } from '../engine/api';
 import { sphere } from '../engine/api/shapes/index';
-import { spendPress, wasPressed } from '../core/input';
+import { ThrowControl, makeBall, mark, RADIUS } from './fetchToy';
+import { input, isDown, spendPress, wasPressed } from '../core/input';
 import { cameraStaged, stagedOn } from '../core/renderer';
 import { reducedMotion } from '../core/reducedMotion';
 import { SceneCamera } from './sceneCamera';
@@ -17,7 +18,7 @@ import type { Player } from '../entities/player';
 import type { Roaming } from './villageAnimals';
 
 type Point = [number, number];
-type Activity = 'menu' | 'walk' | 'pet' | 'treat' | 'throw' | 'chase' | 'return';
+type Activity = 'menu' | 'walk' | 'pet' | 'treat' | FetchStage;
 interface Visit {
   a: Roaming;
   hero: Player;
@@ -30,11 +31,16 @@ interface Visit {
   back: number;
   saved: boolean;
   feeding?: boolean;
+  control?: ThrowControl;
+  heel?: Point;
+  goal?: Point;
+  face?: number;
+  launch?: number[];
 }
 interface Paths {
   open(x: number, z: number, tx: number, tz: number, r: number): boolean;
   walk(a: Roaming, goal: Point, run: boolean): void;
-  wait(a: Roaming, hero: Player): void;
+  wait(a: Roaming, hero: Player, face?: number): void;
   release(a: Roaming): void;
 }
 let paths: Paths;
@@ -43,7 +49,7 @@ let visit: Visit | null = null;
 let after = 0;
 const treats = new WeakMap<Player, Mesh>();
 const remote = new Map<Player, { a: Roaming; pose: Player['scenePose'] }>();
-let ball: Mesh | undefined;
+
 const dist = (a: Roaming, p: Player): number => Math.hypot(a.x - p.pos.x, a.z - p.pos.z);
 const angle = (a: Roaming, p: Player): number => Math.atan2(a.x - p.pos.x, a.z - p.pos.z);
 const smooth = (t: number): number => {
@@ -72,10 +78,10 @@ function throwTo(a: Roaming, p: Player): Point | null {
 }
 
 type Contact = 'pet' | 'treat';
-interface Request { id: string; goal: Point | null; run: boolean; until: number; action?: Contact; began?: number }
+interface Request { id: string; goal: Point | null; run: boolean; until: number; fetch?: Fetch; action?: Contact; began?: number }
 const visiting = new WeakMap<Player, Request>();
 let again = 0;
-onMessages(['petVisit'], ({ pet, x, z, run, action, began }, _, by) => {
+onMessages(['petVisit'], ({ pet, x, z, run, action, began, fetch }, _, by) => {
   if (!by || !heroesOutdoors().includes(by)) return;
   if (!pet) { visiting.delete(by); return; }
   if (typeof pet !== 'string' || !['dog', 'cat-0', 'cat-1'].includes(pet)) return;
@@ -89,18 +95,21 @@ onMessages(['petVisit'], ({ pet, x, z, run, action, began }, _, by) => {
     request.action = action;
     request.began = began;
   }
+  if (pet === 'dog') request.fetch = readFetch(fetch, by);
   visiting.set(by, request);
 });
 
 function ask(v: Visit): void {
-  const goal = v.stage === 'chase' ? v.landing : v.stage === 'return' || v.stage === 'walk' ? v.contact : null;
-  const run = v.stage === 'chase' || v.stage === 'return';
+  const fetch = snapshot(v);
+  const goal = v.stage === 'aim' ? v.heel ?? null
+    : v.stage === 'chase' ? v.goal! : v.stage === 'return' || v.stage === 'walk' ? v.contact : null;
+  const run = v.stage === 'chase' || v.stage === 'pickup' || v.stage === 'return';
   const id = petId(v.a.animal);
-  visiting.set(v.hero, { id, goal, run, until: G.time + 1.5 });
+  visiting.set(v.hero, { id, goal, run, fetch, until: G.time + 1.5 });
   const touch = v.stage === 'pet' || v.stage === 'treat';
-  tellOutdoors({ t: 'petVisit', pet: id, x: goal?.[0] ?? null, z: goal?.[1] ?? null, run,
+  tellOutdoors({ t: 'petVisit', pet: id, x: goal?.[0] ?? null, z: goal?.[1] ?? null, run, fetch,
     ...(touch ? { action: v.stage, began: villageClock() - (G.time - v.start) } : {}) });
-  again = G.time + 0.55;
+  again = G.time + (v.stage === 'aim' ? 0.12 : 0.55);
 }
 
 /** Only one nearby hero may call an animal at a time. Never take a partner's word for a clear route. */
@@ -114,7 +123,10 @@ export function visitingHero(a: Roaming): boolean {
       const [x, z] = request.goal;
       if (Math.hypot(x - hero.pos.x, z - hero.pos.z) < 0.7 || !paths.open(a.x, a.z, x, z, a.habits.body)) continue;
       paths.walk(a, request.goal, request.run);
-    } else paths.wait(a, hero);
+    } else {
+      const f = request.fetch;
+      paths.wait(a, hero, f && (f.stage === 'pickup' || f.stage === 'chase') ? f.face : undefined);
+    }
     return true;
   }
   return false;
@@ -144,7 +156,11 @@ function leave(): void {
     v.hero.seizedUntil = -1;
   }
   if (stagedOn(v.camera.staged)) v.camera.end(0.38);
-  ball?.removeFromParent();
+  if (v.control) {
+    v.control.close();
+    v.hero.sceneStep = null;
+    clearGame(v.hero);
+  }
   petPrompt(null, choose);
 }
 
@@ -179,7 +195,12 @@ export function choose(action: PetChoice): void {
     advance(v, 'walk');
   } else if (v.landing) {
     v.yaw = Math.atan2(v.landing[0] - hero.pos.x, v.landing[1] - hero.pos.z);
-    advance(v, 'throw');
+    // Leave the dog in view, beside the arm rather than hidden behind the hero.
+    v.heel = [-1.2, 1.2, -0.86, 0.86].map(yaw => spot(hero, Math.PI + yaw, 1.43))
+      .find(end => paths.open(v.a.x, v.a.z, ...end, v.a.habits.body)
+        && paths.open(hero.pos.x, hero.pos.z, ...end, v.a.habits.body));
+    v.control = new ThrowControl(v.yaw);
+    advance(v, 'aim');
   }
 }
 
@@ -278,6 +299,13 @@ function contact(v: Pick<Visit, 'a' | 'hero' | 'stage'>, t: number, dt: number):
 // belong to the visitor, and aiming always uses the animal drawn on this page.
 function otherVisits(pets: Roaming[], dt: number, active: boolean) {
   const here = active ? heroesOutdoors() : [];
+  for (const [hero, last] of game) {
+    if (hero === visit?.hero) continue;
+    const request = visiting.get(hero);
+    if (here.includes(hero) && request?.fetch && request.until >= G.time && visit?.a !== last.a) continue;
+    clearGame(hero);
+    if (!remote.has(hero)) hero.scenePose = null;
+  }
   for (const [hero, last] of remote) {
     const request = visiting.get(hero);
     if (here.includes(hero) && request?.action && request.until >= G.time && request.id === petId(last.a.animal)
@@ -289,8 +317,16 @@ function otherVisits(pets: Roaming[], dt: number, active: boolean) {
     remote.delete(hero);
   }
   for (const hero of here) {
-    if (hero === G.player || hero.scenePose && !remote.has(hero)) continue;
+    if (hero === G.player || hero.scenePose && !remote.has(hero) && !game.has(hero)) continue;
     const request = visiting.get(hero);
+    if (request?.fetch && request.until >= G.time) {
+      const dog = pets.find(p => p.animal.kind === 'dog');
+      if (dog && visit?.a !== dog && dist(dog, hero) < 6.3) {
+        play(hero, dog, request.fetch);
+        arm(hero, request.fetch, Math.max(0, villageClock() - request.fetch.began), dt);
+      }
+      continue;
+    }
     if (!request?.action || request.until < G.time) continue;
     const t = villageClock() - request.began!;
     if (t < 0 || t >= 4.36) continue;
@@ -309,46 +345,189 @@ function stroke(v: Visit, t: number, dt: number): void {
   if (t > 4.36) leave();
 }
 
-function fetchBall(v: Visit, t: number, dt: number): void {
-  const { hero, a, stage, landing } = v;
-  if (!landing) return leave();
-  const [x, z] = landing, floor = footing(x, z) + 0.085;
-  const center = hero.pos.clone().lerp(new Vec3(x, floor, z), 0.48);
-  center.y += 0.69;
-  if (v.camera.showing < 0) {
-    for (const side of [-2.37, 2.37, -2.85, 2.85, Math.PI]) {
-      v.back = v.yaw + side;
-      if (paths.open(center.x, center.z, center.x + 4 * Math.sin(v.back), center.z + 4 * Math.cos(v.back), 0.1)) break;
-    }
-    v.camera.begin(!reducedMotion());
-  }
-  const radius = Math.max(4.4, 4.1 / Math.max(0.55, G.camera.aspect));
-  const eye = center.clone().add(new Vec3(Math.sin(v.back) * radius, 2.1, Math.cos(v.back) * radius));
-  v.camera.follow(0, eye, center, 52, dt);
-  if (!ball) {
-    ball = new Mesh(sphere(0.085, 16, 10), new LitMaterial({ color: 0xef7631, roughness: 0.84 }));
-    ball.name = 'Fetch ball';
-  }
+type FetchStage = 'aim' | 'throw' | 'chase' | 'pickup' | 'return' | 'drop';
+interface Fetch {
+  stage: FetchStage;
+  began: number;
+  power: number;
+  end: Point;
+  face: number;
+  launch?: number[];
+}
+const game = new Map<Player, { a: Roaming; state: Fetch; ball: Mesh }>();
+const balls = new WeakMap<Player, Mesh>();
+function play(hero: Player, a: Roaming, state: Fetch): Mesh {
+  let ball = balls.get(hero);
+  if (!ball) { ball = makeBall(); balls.set(hero, ball); }
   if (!ball.parent) G.scene.add(ball);
-  if (stage === 'throw') {
-    hero.scenePose = { from: 'windUp', to: 'toss', mix: smooth((t - 0.44) / 0.31), weight: smooth(t / 0.42), dt };
-    const hand = hero.model.joints?.handR;
-    if (hand) hand.localToWorld(ball.position.set(0, -0.08, 0));
-    if (t > 0.7) { launch.copy(ball.position); advance(v, 'chase'); }
-  } else if (stage === 'chase') {
-    hero.scenePose = { from: 'toss', to: 'stand', mix: smooth(t / 0.55), weight: 1, dt };
-    const u = Math.min(1, t / 0.81);
-    ball.position.copy(launch).lerp(new Vec3(x, floor, z), u);
-    ball.position.y += 3.9 * u * (1 - u) + (t > 0.81 ? 0.21 * Math.max(0, Math.sin(Math.min(Math.PI, (t - 0.81) * 10))) : 0);
-    if (t > 1 && Math.hypot(a.x - x, a.z - z) < 0.32) advance(v, 'return');
-    else if (t > 5) leave();
-  } else {
-    ball.position.set(a.x + Math.sin(a.facing) * 0.54, footing(a.x, a.z) + 0.53, a.z + Math.cos(a.facing) * 0.54);
-    if (dist(a, hero) < 1.26 && t > 0.4) { befriend(a.animal); leave(); }
-    else if (t > 5) leave();
+  game.set(hero, { a, state, ball });
+  return ball;
+}
+
+function clearGame(hero: Player) {
+  game.get(hero)?.ball.removeFromParent();
+  game.delete(hero);
+}
+
+function readFetch(value: unknown, hero: Player): Fetch | undefined {
+  const f = value as Fetch;
+  if (!f || !['aim', 'throw', 'chase', 'pickup', 'return', 'drop'].includes(f.stage)
+      || !Array.isArray(f.end) || f.end.length !== 2 || !f.end.every(Number.isFinite)
+      || Math.hypot(hero.pos.x - f.end[0], hero.pos.z - f.end[1]) > 5.7
+      || !Number.isFinite(f.began) || !Number.isFinite(f.face) || !(f.power >= 0 && f.power <= 1)
+      || typeof f.power !== 'number') return;
+  if (f.launch !== undefined && (!Array.isArray(f.launch) || f.launch.length !== 3 || !f.launch.every(Number.isFinite)
+      || Math.hypot(f.launch[0] - hero.pos.x, f.launch[1] - hero.pos.y, f.launch[2] - hero.pos.z) > 3)) return;
+  return f;
+}
+
+function snapshot(v: Visit): Fetch | undefined {
+  if (!v.control || !v.landing) return;
+  return { stage: v.stage as FetchStage, power: v.control.power, end: v.landing, face: v.face ?? 0,
+    began: villageClock() - (G.time - v.start), launch: v.launch };
+}
+
+function arm(hero: Player, f: Fetch, t: number, dt: number) {
+  const { stage, power } = f;
+  if (stage === 'aim') {
+    hero.scenePose = { from: 'cradle', to: 'windUp', mix: smooth(power) * 0.6, weight: smooth(t / 0.36), dt };
+  } else if (stage === 'throw') {
+    const draw = 0.24 - power * 0.1;
+    hero.scenePose = t < draw
+      ? { from: 'cradle', to: 'windUp', mix: 1 - (1 - smooth(power) * 0.6) * smooth(1 - t / draw), weight: 1, dt }
+      : { from: 'windUp', to: 'releaseBall', mix: Math.min(1, ((t - draw) / 0.24) ** 2), weight: 1, dt };
+  } else if (stage === 'chase' && t < 0.89) {
+    hero.scenePose = t < 0.21
+      ? { from: 'releaseBall', to: 'toss', mix: 1 - (1 - t / 0.21) ** 3, weight: 1, dt }
+      : { from: 'toss', to: 'stand', mix: smooth((t - 0.21) / 0.68), weight: 1, dt };
+  } else hero.scenePose = { from: 'stand', to: 'stand', mix: 0, weight: 1, dt };
+}
+
+/** Apply the dog's fetch pose before sampling its moving jaw, including on a guest's page. */
+export function fetchPose(a: Roaming, pose: Roaming['pose']): boolean {
+  if (a.animal.kind !== 'dog') return false;
+  for (const [hero, { a: dog, state, ball }] of game) {
+    if (dog !== a) continue;
+    const { stage, end: [x, z], power, launch } = state;
+    const t = Math.max(0, villageClock() - state.began);
+    const pick = stage === 'pickup', drop = stage === 'drop', carry = stage === 'return';
+    const dip = pick ? smooth(t / 0.4) * smooth((0.97 - t) / 0.43)
+      : drop ? smooth(t / 0.48) * smooth((1.1 - t) / 0.45) : 0;
+    const eager = stage === 'aim' && !reducedMotion() && !a.way.length
+      ? smooth(t / 0.5) * Math.max(0, Math.sin((t % 2.2) * 6.5)) ** 2 * smooth((1.2 - t % 2.2) / 0.3) : 0;
+    const root = a.beast.root;
+    root.position.y += eager * 0.084;
+    root.rotation.x -= eager * 0.21;
+    a.beast.pose({ ...pose, look: 0, feed: 0.96 * dip, wag: stage === 'aim' ? 18 : 13,
+      fetch: carry ? 1 : pick ? smooth(t / 0.32) : drop ? smooth((0.73 - t) / 0.22) : 0, eager });
+    const at = ball.position;
+    if (stage === 'aim' || stage === 'throw') {
+      const hand = hero.model.joints?.handR;
+      if (hand) hand.localToWorld(at.set(0, -0.093, -0.044));
+      ball.rotation.set(0, hero.facing, 0);
+    } else if (stage === 'chase' && launch) {
+      const flight = 0.56 + power * 0.36, u = Math.min(1, t / flight);
+      const bounce = Math.min(1, Math.max(0, (t - flight) / 0.32));
+      const along = u * 0.93 + bounce * 0.07;
+      at.set(launch[0] + (x - launch[0]) * along, launch[1] * (1 - u), launch[2] + (z - launch[2]) * along);
+      at.y += (footing(at.x, at.z) + RADIUS) * u + (2.2 + power * 2.1) * u * (1 - u) + 0.56 * bounce * (1 - bounce);
+      ball.rotation.x = along * (8 + 12 * power);
+    } else {
+      const head = root.getObjectByName('head')!;
+      head.localToWorld(at.set(0, -0.059, 0.15));
+      if (pick) at.lerp(new Vec3(x, footing(x, z) + RADIUS, z), 1 - smooth((t - 0.31) / 0.2));
+      if (drop) {
+        const d = smooth((t - 0.48) / 0.21);
+        at.lerp(new Vec3(a.x + 0.55 * Math.sin(a.facing), 0, a.z + 0.55 * Math.cos(a.facing)), d);
+        at.y += d * (footing(at.x, at.z) + RADIUS);
+      }
+      at.y = Math.max(footing(at.x, at.z) + RADIUS, at.y);
+    }
+    return true;
+  }
+  return false;
+}
+
+function aim(v: Visit, t: number, dt: number) {
+  const { hero, a, control } = v;
+  if (!control || control.cancelled) return leave();
+  if (dist(a, hero) > 2.18 || v.heel && Math.hypot(v.heel[0] - hero.pos.x, v.heel[1] - hero.pos.z) < 0.92)
+    v.heel = beside(hero, a);
+  const release = control.update(hero.pos);
+  v.yaw = control.yaw;
+  const x = Number(isDown('d') || isDown('arrowright')) - Number(isDown('a') || isDown('arrowleft')) || input.stick.x;
+  const z = Number(isDown('s') || isDown('arrowdown')) - Number(isDown('w') || isDown('arrowup')) || input.stick.y;
+  const walk = hero.sceneStep ??= new Vec3();
+  walk.set(x, 0, z).multiplyScalar(0.79 / Math.max(1, Math.hypot(x, z)));
+  const px = hero.pos.x + walk.x * 0.28, pz = hero.pos.z + walk.z * 0.28;
+  const d = Math.hypot(px - a.x, pz - a.z);
+  if (d < 1 || d > 3.6 || !paths.open(hero.pos.x, hero.pos.z, px, pz, 0.3)
+      || !paths.open(a.x, a.z, px, pz, a.habits.body)) walk.set(0, 0, 0);
+
+  // Shorten the cast on a blocked lane. Both the outward and return runs must be dry.
+  const power = control.power, desired = 2.3 + 3.08 * power;
+  let clear = false;
+  for (let length = desired; length > 1.95; length -= 0.22) {
+    const end = spot(hero, v.yaw, length);
+    const dx = end[0] - a.x, dz = end[1] - a.z, gap = Math.hypot(dx, dz);
+    if (gap < 0.86 || Math.abs(footing(...end) - hero.pos.y) > 0.38
+        || !paths.open(hero.pos.x, hero.pos.z, ...end, a.habits.body)
+        || !paths.open(a.x, a.z, ...end, a.habits.body)) continue;
+    const goal: Point = [end[0] - dx * 0.49 / gap, end[1] - dz * 0.49 / gap];
+    const contact = spot(hero, v.yaw, 1.14);
+    if (!paths.open(...goal, ...contact, a.habits.body)) continue;
+    v.contact = contact;
+    v.landing = end;
+    v.goal = goal;
+    v.face = Math.atan2(dx, dz);
+    clear = true;
+    break;
+  }
+  mark(clear ? v.landing! : undefined, power);
+  const hint = !clear ? 'Aim at open ground' : power > 0 ? 'Release to throw  ' + Math.round(power * 100) + '%'
+    : input.touchMode ? 'Hold and drag to aim' : 'Walk · Hold click to aim';
+  petPrompt({ leave: 'Leave' }, choose, undefined, hint);
+  hero.seizedUntil = G.time + 12;
+  if (clear && release) {
+    hero.sceneStep = null;
+    control.close();
+    advance(v, 'throw');
   }
 }
-const launch = new Vec3();
+
+function fetchBall(v: Visit, t: number, dt: number): void {
+  const { hero, a, stage, camera } = v;
+  if (camera.showing < 0) camera.begin(!reducedMotion());
+  if (stage === 'aim') aim(v, t, dt);
+  const f = snapshot(v);
+  if (!visit || !f) return;
+  const [x, z] = f.end;
+  const center = hero.pos.clone();
+  if (stage !== 'aim') center.lerp(new Vec3(x, footing(x, z), z), 0.5);
+  center.y += 0.45;
+  const scale = Math.max(1, 0.95 / Math.max(0.45, G.camera.aspect));
+  const close = stage === 'pickup' || stage === 'return' || stage === 'drop';
+  if (close) center.set(a.x, footing(a.x, a.z) + 0.58, a.z);
+  const eye = center.clone().add((stage === 'aim' ? new Vec3(0, 7.5, 4.6) : close ? new Vec3(0, 0.94, 2.7) : new Vec3(0, 2.7, 4.6)).multiplyScalar(scale));
+  camera.follow(0, eye, center, 54, dt);
+  const toy = play(hero, a, f);
+  arm(hero, f, Math.max(0, villageClock() - f.began), dt);
+  if (stage === 'aim') return;
+  if (stage === 'throw' && t >= 0.48 - 0.1 * f.power) {
+    const hand = hero.model.joints?.handR;
+    if (!hand) return leave();
+    hand.localToWorld(toy.position.set(0, -0.093, -0.044));
+    v.launch = [toy.position.x, toy.position.y, toy.position.z];
+    advance(v, 'chase');
+  } else if (stage === 'chase' && t > 0.91 + 0.36 * f.power && v.goal
+      && Math.hypot(a.x - v.goal[0], a.z - v.goal[1]) < 0.14 && Math.abs(turn(a.facing - f.face)) < 0.28) {
+    advance(v, 'pickup');
+  } else if (stage === 'pickup' && t >= 0.98) advance(v, 'return');
+  else if (stage === 'return' && Math.hypot(a.x - v.contact[0], a.z - v.contact[1]) < 0.15
+      && Math.abs(turn(angle(a, hero) + Math.PI - a.facing)) < 0.35) advance(v, 'drop');
+  else if (stage === 'drop' && t >= 1.16) { befriend(a.animal); leave(); }
+  else if (t > 6.5) leave();
+}
 
 /** Runs on every frame, including the frame a door or a new run takes the player away. */
 export function petFrame(dt: number, active: boolean, pets: Roaming[], still: number, routes: Paths): void {
@@ -371,7 +550,7 @@ export function petFrame(dt: number, active: boolean, pets: Roaming[], still: nu
         choose, undefined, who + (familiar(hero, v.a.animal) ? '  ·  Friend' : ''));
       return;
     }
-    petPrompt({ leave: 'Leave' }, choose);
+    if (v.stage !== 'aim') petPrompt({ leave: 'Leave' }, choose);
     hero.facing += turn(v.yaw - hero.facing) * (1 - Math.exp(-dt * 10));
     if (v.stage === 'walk') {
       if (Math.hypot(v.a.x - v.contact[0], v.a.z - v.contact[1]) < 0.052 &&
@@ -385,7 +564,7 @@ export function petFrame(dt: number, active: boolean, pets: Roaming[], still: nu
     let best = PET_RANGE;
     for (const a of pets) {
       const d = dist(a, hero);
-      if (!petId(a.animal) || d > best || Array.from(remote.values()).some(peer => peer.a === a) || wary(hero, a.animal) || !['come', 'day', 'follow', 'rub', 'play'].includes(a.bout)
+      if (!petId(a.animal) || d > best || Array.from(game.values()).some(peer => peer.a === a) || Array.from(remote.values()).some(peer => peer.a === a) || wary(hero, a.animal) || !['come', 'day', 'follow', 'rub', 'play'].includes(a.bout)
           || a.speed > 1.65 || !paths.open(hero.pos.x, hero.pos.z, a.x, a.z, 0.08)) continue;
       const contact = beside(hero, a);
       if (!paths.open(a.x, a.z, ...contact, a.habits.body)) continue;

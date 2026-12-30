@@ -56,7 +56,7 @@ export function petPrompt(options: Choices | null, choose: (action: PetChoice) =
   if (layout !== drawn) drawn?.root.show(false);
   drawn = layout;
   const columns = split ? 2 : count;
-  const width = Math.min(w - 16, columns * unit + 14 + 6 * (columns - 1));
+  const width = Math.min(w - 16, Math.max(title ? title.length * size * 0.57 + 22 : 0, columns * unit + 14 + 6 * (columns - 1)));
   const tall = height * (split ? 2 : 1) + (split ? 6 : 0) + 14 + (title ? size * 1.5 + 6 : 0);
   const x = anchor ? at.x / k : w / 2;
   const y = anchor ? at.y / k - tall - 8 : h * (options.meet ? 0.34 : 0.85) - tall;

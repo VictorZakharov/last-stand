@@ -157,10 +157,10 @@ export class Quadruped {
     // (a slow blink now and then)
     const blink = Math.max(0, 1 - Math.abs(((t * 0.21) % 1) - 0.5) * 34), shut = Math.min(1, Math.max(h.lids, blink, leans * 0.7, wash * 0.65, feed * 0.3));
     this.bone('lids').rotation.x = shut * this.kind.lids;
-    const agape = this.kind.jaw?.(now, t, { sit, lie, feed, trot: trot * walk }) ?? 0;
+    const agape = Math.max(0.84 * (now.fetch ?? 0), this.kind.jaw?.(now, t, { sit, lie, feed, trot: trot * walk }) ?? 0);
     if (this.has('jaw')) this.bone('jaw').rotation.x = agape;
     // (its tongue drawn in as its mouth shuts)
-    if (this.has('tongue')) this.bone('tongue').scale.set(1, 1, 0.45 + 0.55 * ramp(0.05, 0.28, agape));
+    if (this.has('tongue')) this.bone('tongue').scale.set(1, 1, (0.45 + 0.55 * ramp(0.05, 0.28, agape)) * (1 - 0.88 * (now.fetch ?? 0)));
     const flick = Math.max(0, Math.sin(t * 0.83 + 1)) ** 40;
     const flops = Math.sin(beat * 2 - 1.4) * (this.kind.flop ?? 0) * walk * (0.4 + 0.6 * trot);
     this.bone('earL').rotation.set(flops - 0.1 * stretch, 0.5 * flick - look * 0.15, 0);
@@ -212,6 +212,11 @@ export class Quadruped {
       const washes = front && n === 'L' ? wash : 0, rest = home + moves * turn;
       let ballY = d[1] + lift + folds * 0.05 * this.kind.unit, ballZ = rest + along - folds * 0.03 * this.kind.unit;
       let lean = heel + folds - (front ? h.wrist : h.hock);
+      if (front && now.eager) {
+        ballY += now.eager * 0.085;
+        ballZ -= now.eager * 0.046;
+        lean -= now.eager * 0.44;
+      }
       if (washes && licks) {
         ballY += (licks[0] + 0.012 * lick - ballY) * washes;
         // (out before its chest on its way up and down: straight to its mouth, its foreleg folded up through its fur)

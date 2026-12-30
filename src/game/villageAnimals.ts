@@ -32,7 +32,7 @@ import { nearestOfRiver } from '../world/river/water';
 import { roosters } from '../core/sounds/rooster';
 import { buildLater } from './behind';
 import { familiar, frighten, petId, wary } from './petTrust';
-import { PET_PAUSE, PET_RANGE, petFrame, visitingHero } from './petVisits';
+import { PET_PAUSE, PET_RANGE, fetchPose, petFrame, visitingHero } from './petVisits';
 import { invitation, MEET, settled, stroke } from '../world/dogGreeting';
 import { Scuffle } from './roosterScuffle';
 import { footing } from '../world/footing';
@@ -466,10 +466,11 @@ const routes = {
     if (a.bout === 'visit' && to && Math.hypot(to[0] - goal[0], to[1] - goal[1]) < 0.01) return;
     minds(a, 'visit', [goal], run ? 2 : 1);
   },
-  wait(a: Roaming, p: Player) {
-    if (a.bout === 'visit' && !a.way.length && a.faces !== null) return;
+  wait(a: Roaming, p: Player, face?: number) {
+    const yaw = face ?? Math.atan2(p.pos.x - a.x, p.pos.z - a.z);
+    if (a.bout === 'visit' && !a.way.length && a.faces !== null) { a.faces = yaw; return; }
     minds(a, 'visit', []);
-    stops(a, 'look', 1, Math.atan2(p.pos.x - a.x, p.pos.z - a.z));
+    stops(a, 'look', 1, yaw);
   },
   release(a: Roaming) {
     if (a.bout !== 'visit') return;
@@ -789,7 +790,7 @@ function show(a: Roaming, going: import('../world/beasts/footfalls').Going, high
   root.rotation.set(a.tips.to(Math.max(-0.4, Math.min(0.4, slope)), 0.25, dt), a.facing, 0, 'YXZ');
   // (in its burrow's dark, out of sight)
   if (kind === 'rabbit') root.visible = !(a.bout === 'hid' && still);
-  a.beast.pose(pose);
+  if (!fetchPose(a, pose)) a.beast.pose(pose);
   const period = fowl ? 8 : kind === 'dog' ? 16 : 21;
   const listener = Math.hypot(G.player.pos.x - a.x, G.player.pos.z - a.z);
   const startled = a.pace === 2 && !still;

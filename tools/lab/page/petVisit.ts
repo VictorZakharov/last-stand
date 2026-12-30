@@ -27,13 +27,20 @@ export async function petVisit(lab: Lab, canary: boolean, problems: string[], li
   const pictures: Pictured[] = [];
   const pets = animalsNow().filter(a => a.animal.kind === 'dog' || a.animal.kind === 'cat');
   if (pets.length !== 3) throw Error('Expected a dog and two cats');
+  const aim = async () => {
+    const cursor = p.pos.clone().add(new Vec3(-4, 0, -2.2));
+    await lab.step(22, () => ({ aim: cursor }));
+    if (!G.scene.getObjectByName('Fetch aim')) throw Error('No valid initial fetch lane');
+    return cursor;
+  };
   const motion = async (label: string, atBite?: () => void) => {
     lab.drawing = true;
     let checked = false;
-    const frames = label === 'dogFetch' ? 285 : 132;
+    const cursor = label === 'dogFetch' ? await aim() : null;
+    const frames = label === 'dogFetch' ? 380 : 132;
     let sawBall = false;
     for (let frame = 0; frame < frames && petBusy(); frame++) {
-      await lab.step(2);
+      await lab.step(2, () => cursor ? { aim: cursor, m0: frame < 36, keys: frame < 18 ? ['a'] : [] } : {});
       if (label === 'dogFetch' && G.scene.getObjectByName('Fetch ball')) sawBall = true;
       if (atBite && frame === 47) {
         atBite();
@@ -211,17 +218,34 @@ export async function petVisit(lab: Lab, canary: boolean, problems: string[], li
         await lab.step(3);
         if (!petBusy()) problems.push('The dog left before the second visit');
         await lab.press('Digit2');
-        await lab.step(75);
+        const cursor = await aim();
+        const short = G.scene.getObjectByName('Fetch aim')!.position.distanceTo(p.pos);
+        lab.drawing = true;
+        await lab.step(70, () => ({ aim: cursor, m0: true }));
+        const far = G.scene.getObjectByName('Fetch aim')?.position.distanceTo(p.pos) ?? 0;
+        lines.push('Fetch charge ' + short.toFixed(2) + ' to ' + far.toFixed(2) + ' m');
+        if (far < short + 0.3) problems.push('Charge did not extend throw');
+        pictures.push(await lab.screen('fetch aim', []));
+        lab.drawing = false;
+        await lab.step(22, () => ({ aim: cursor }));
         await picture('fetch');
         if (!G.scene.getObjectByName('Fetch ball')) problems.push('No fetch ball');
-        let brought = false;
-        for (let frame = 0; frame < 480 && petBusy(); frame++) {
+        let brought = false, carried = 0, worst = 0;
+        const skull = a.beast.root.getObjectByName('head')!;
+        for (let frame = 0; frame < 680 && petBusy(); frame++) {
           await lab.step(1);
           const toy = G.scene.getObjectByName('Fetch ball');
+          if (toy && frame > 75 && a.speed > 0.5 && toy.position.y > footing(a.x, a.z) + 0.32
+              && toy.position.distanceTo(skull.getWorldPosition(new Vec3())) < 0.32) {
+            worst = Math.max(worst, toy.position.distanceTo(skull.localToWorld(new Vec3(0, -0.059, 0.15))));
+            if (++carried === 5) await picture('fetch return');
+          }
           if (toy && frame > 60 && toy.position.y > footing(a.x, a.z) + 0.38 && toy.position.distanceTo(p.pos) < 2) {
             brought = true;
           }
         }
+        lines.push('Fetch carried ' + carried + ' frames, jaw drift ' + worst.toFixed(3));
+        if (carried < 8 || worst > 0.035) problems.push('Fetch lost the jaw during return');
         if (!brought) problems.push('The dog never brought the ball back');
         if (petBusy() || G.scene.getObjectByName('Fetch ball')) problems.push('Fetch did not finish');
         choose('leave');
