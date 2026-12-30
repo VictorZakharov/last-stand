@@ -1,11 +1,11 @@
 import { kept } from '../../core/kept';
-import { keepWardFace, readyMap } from '../../core/textures';
 import portraitUrl from './portrait.worker.ts?worker&url';
 import { markRoom } from '../roomMarks';
-import { keepHeadShapes, preloadHead, specKey, type HeadSpec } from '../../entities/models/head';
+import { keepFace, keepHeadShapes, specKey, type HeadSpec } from './folkHead';
 import type { Portrait } from './portrait.worker';
 
-/** One worker per person. Fall back to the normal head and face loaders if this worker is unavailable. */
+/** One worker per person. A person whose worker is unavailable is painted and sculpted by the build, on
+ *  the page (`headSteps`). */
 export async function portrait(head: HeadSpec, detail: number): Promise<void> {
   let worker: Worker | undefined;
   let deadline: ReturnType<typeof setTimeout> | undefined;
@@ -16,7 +16,7 @@ export async function portrait(head: HeadSpec, detail: number): Promise<void> {
     const producer = new URL(portraitUrl, location.href).pathname;
     const hit = await kept<Portrait>('ward:' + name, 'heads', producer).catch(() => undefined);
     if (hit) {
-      keepWardFace(head.who, hit.face);
+      keepFace(head.who, hit.face);
       keepHeadShapes(hit.shapes);
       markRoom('castle', 'portrait cached ' + head.who);
       return;
@@ -29,7 +29,7 @@ export async function portrait(head: HeadSpec, detail: number): Promise<void> {
     });
     if (made) {
       markRoom('castle', 'portrait made ' + head.who);
-      keepWardFace(head.who, made.face);
+      keepFace(head.who, made.face);
       keepHeadShapes(made.shapes);
       return; // the worker finishes its cache write and closes itself
     }
@@ -37,5 +37,4 @@ export async function portrait(head: HeadSpec, detail: number): Promise<void> {
   finally { clearTimeout(deadline); }
   worker?.terminate();
   markRoom('castle', 'portrait fallback ' + head.who);
-  await Promise.all([preloadHead(head, detail), readyMap('face', head.who, 'ward')]);
 }

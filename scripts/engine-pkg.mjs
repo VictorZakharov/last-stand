@@ -31,9 +31,12 @@ export const PACKAGES = [
   // The shared branch registration and draw replacement calls add 2,077 raw bytes to the previous build.
   { dir: PKG_WEBGL, stamp: STAMP_WEBGL, name: 'bulwark-webgl', size: { raw: 4_627_798, gzip: 1_647_930 } },
   // Built with opt-level=3 (+simd128) for 2–4x faster growing and per-group shader hooks (`people_look_of`); lazy-loaded
-  // in a worker only when approaching a villager's house (never downloaded on boot). 32 KB more zipped since a face's
-  // mouth shapes and changes of expression are its own (`SpokenLine`, `ActingFace`), any game's.
-  { dir: PKG_PEOPLE, stamp: STAMP_PEOPLE, name: 'people', size: { raw: 734_401, gzip: 289_628 } },
+  // in a worker, as the first hero or villager with a grown head is made (the hero stands in the game without it till
+  // then). 32 KB more zipped since a face's mouth shapes and changes of expression are its own (`SpokenLine`,
+  // `ActingFace`), any game's; 112 KB more for painted skin, folds, fine ears and clothes cut from settings, with the
+  // head they all share (people.base.bin) 215 KB less. 291 KB more zipped for clothes cut on a body as he's grown (coats,
+  // plate, gloves, boots, fur: any outfit from 7 KB of settings), hands, and hair drawn thinner afar.
+  { dir: PKG_PEOPLE, stamp: STAMP_PEOPLE, name: 'people', size: { raw: 1_843_937, gzip: 704_297 } },
 ];
 /** how far a wasm may grow past its size in `PACKAGES`, as a share of it: room for some ten builds' ordinary work (the
  *  WebGPU one grew 16% over the 25 builds of 2026-12-11 to 23, unseen), past which the growth is looked at (#1162) */

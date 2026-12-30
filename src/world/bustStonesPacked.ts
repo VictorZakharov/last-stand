@@ -9,9 +9,6 @@ export interface PackedStone {
   groups: { start: number; count: number; materialIndex?: number }[];
 }
 
-/** What a bust's worker hands back: its stone parts, under the key they're kept by (`bustKey` in bust.ts). */
-export interface BustStonesMade { key: string; stones: PackedStone[] }
-
 /** `stones` packed to be sent, and the buffers to move. */
 export function packStones(stones: Geometry[]): { packed: PackedStone[]; buffers: ArrayBuffer[] } {
   const buffers: ArrayBuffer[] = [];

@@ -1,7 +1,6 @@
 // The hero built in Node as the lab's page boots him: a first visit's profile, its gear rolled from the lab's seed
 // (`node/seededRandom.mjs`, which `page.mjs` puts in place), and the class's `Player` made from it, in the scene, his
-// lights with him. The stage steps him each frame as `main.ts`'s frame does (`Player.update`). His heads are made on
-// this thread, where the game makes them in its workers (`preloadHeads`): some 9 s of a build here.
+// lights with him. The stage steps him each frame as `main.ts`'s frame does (`Player.update`).
 import { readFile } from 'node:fs/promises';
 
 /** A level floor, where no place is built: the floor's own has a dais in the middle, where he stood with his feet on it

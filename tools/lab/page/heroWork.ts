@@ -3,7 +3,7 @@ import { G } from '../../../src/state';
 import { CLASS_IDS, CLASSES } from '../../../src/data/classes/index';
 import { Player } from '../../../src/entities/player';
 import { loadProfile } from '../../../src/loot/profile';
-import { profileLook, readyLook } from '../../../src/game/looks';
+import { profileLook } from '../../../src/game/looks';
 import * as hall from '../../../src/game/hall';
 import { builtInSlices } from '../../../src/entities/models/steps';
 import { packPose, poseApartBy, poseParts } from '../../../src/entities/models/poseMirror';
@@ -38,7 +38,6 @@ export async function checkRest(report: { text: string; problems: string[] }, ca
   const at = G.player.pos.clone();
   for (const id of CLASS_IDS) {
     const profile = loadProfile(id), look = profileLook(profile);
-    await readyLook(id, look);
     const build = () => Player.inSteps(id, profile.equipped, false, look, true);
     const steps = buildOffstage(id, CLASSES[id].model, look.preset, false, build());
     const { player, job } = await builtInSlices(steps, pause);

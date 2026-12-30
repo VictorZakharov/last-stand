@@ -220,11 +220,12 @@ function judged(name: string, shape: OutlineShape): { line: string; wrong: strin
   return { line, wrong };
 }
 
-/** The head of `root`'s hero: his mesh named `face` (`models/head.ts`). */
+/** The head of `root`'s hero: his grown skin (person/heroLook.ts). */
 function headOf(root: Node): Mesh {
-  const face = root.getObjectByName('face');
-  if (!face) throw new Error('outlines: the hero has no face mesh');
-  return face as Mesh;
+  let skin: Mesh | null = null;
+  root.traverse((child) => { if (child.name.endsWith('grown skin')) skin = child as Mesh; });
+  if (!skin) throw new Error('outlines: the hero has no head');
+  return skin;
 }
 
 /** The canaries, on the hall's hero: each a fault the shape must find. */

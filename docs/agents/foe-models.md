@@ -204,8 +204,8 @@ and sculpted with its wave alone (`bossList` in `form/lay.ts`, the boss file's `
   small rig and grown onto theirs (`resized.ts`), so every bone, hand and cloth of the kit fits as written.
 - **An outline first.** `npm run foes -- <boss> --refs <folder>` says how wide the boss is at thirteen heights against
   its reference. Lay the body to those numbers before its first picture.
-- **A face.** A woman's or an old man's is the heroes' own field (`headSDF` in `face.ts`) at a giant's size, its shape
-  a `FaceShape`: its lids are opened by the kit's `lid`, its lips, brows and the line of its mouth are pieces of their
+- **A face.** A woman's or an old man's is a field sculpted from people's measures at a giant's size (the Rootmother's:
+  `sculpts/bosses/rootmother/face.ts`): its lids are opened by the kit's `lid`, its lips, brows and the line of its mouth are pieces of their
   own, as a net can't hold them. A skull is `boneFace.ts`'s table.
 - **Rock and crystal:** `facetsOf` chips the field and `creased.ts` gives each facet an edge; without it, rock is clay.
   Crystals (`crystals.ts`) take their light from a ramp: a flat glow hides every facet.

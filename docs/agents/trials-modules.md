@@ -74,8 +74,7 @@ Paths in each section are relative to the directory named there. See [the scene 
   with vertex colours) and his neck (the same skin without) were merged into one slot, the ears first, and the neck
   drew black under his jaw wherever it showed past the head's own skin: ragged black blocks over the collar in
   Kenneth's close-up from before and below (round 24; the warrior's and the ranger's necks the same, 12288 vertices
-  black each). `lab heroshade` holds every class's merged slots to no black vertex and pictures the neck close up as
-  drawn; `--canary` (`heroAsOne.colours=0`) merges the two kinds again.
+  black each). (The grown heads are never merged.)
 - `rangerLeap.ts`: Moonleap's body (crouch, spring, a gathered float with a slow sway, legs reaching down, a low landing), set over the walk's legs and returning how far the legs are its own (`legOwn`), which takes the leg IK's weight off (`legs.update`'s `(1 - leapOwn)`); her arms are left to the bow, as she shoots through it. Its share in the air is `LEAP_AIR`, which the skill's landing hold is made from.
 
 ## Quest and scenes
@@ -188,18 +187,6 @@ Paths in each section are relative to the directory named there. See [the scene 
   spin there is the black hole's). Written apart from `trialCamera.ts` so any scene's check can take it (the biome
   intros' had none). Its fastest turns are named with their moments (`peaks`), which found the chamber's tracking
   shot.
-- `heroShade.ts`: `lab heroshade` builds and merges each class as a player's hero is (`HeroAsOne` on a root of its
-  own, `sync(0)`) and counts the black vertex colours in every merged slot that reads them; then the side's hero is
-  merged again (`invalidate` and the rebuild's 24 frames stepped) and his neck pictured from the front, as he's
-  played and bared (all but his neck and ears hidden, and he merged so), its pixels found by the `parts` look by mesh
-  (`partAt` on `Drawn.shown`, its meshes named `neck`), not by a part's colour: the engine shows a flat colour graded,
-  and the neck's name is shared by a few meshes. From his side and from below his collar hides his neck (0 pixels), so
-  the front alone is read. The ranger's standing collar and beard hide it from the front too (what shows between them
-  is his head's own skin), so with nothing bared the check found 0 pixels of him and failed for having read nothing;
-  as he's played, a hidden neck is said and not judged. The neck is found in him taken apart (`pause`): merged, his
-  pieces are on a layer no camera draws. **Its canary went unseen once the necks had a colour and a map of their own**:
-  `HERO_AS_ONE.colours` 0 merges vertex colours and none only where all else is alike, so the canary and one read
-  beside it give his neck his ears' colour, map and roughness first (`neckAsEars`).
 - `moonleap.ts`, `moonleapSounds.ts`: the recorded sounds are read as the game starts and stops their buffer sources (`ClipTap`, the prototype's `start` and `stop` wrapped), each start's time by the game's clock with its delay added, held to the leap's moments read off the game (her aloft state's first frame and last, the mark's opacity as drawn, the battle log's headshots). The headshot's impact is its decoded buffer's first sample over a tenth of its loudest: cut at its window onset it sounded 13 ms after its hit, at its sample 2. Its sounds canary is a leap of its own (the aloft canary's leap plays no headshots): the impact 120 ms late, the float never stopped, the mark heard every frame (which fills the budget: a loose goes unplayed too).
 - `moonleap.ts`: `lab moonleap` taps Nockshots through the float with the aim on the nearest husk's drawn head, and counts headshots by the battle log's sink (`setLogSink`, set back to none as it ends), not by damage numbers. A plain arrow is told from a moon arrow by `G.projectiles`: a moon arrow is an effect, never a projectile. Its canary clears the aloft state every frame of the float.
 - `skillsKept.ts`: `lab skillskept` holds every skill each class lists at another commit (`--against`, origin/main;

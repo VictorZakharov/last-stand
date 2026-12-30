@@ -20,9 +20,10 @@ const VERSION = 'version.json';
 // the music (src/core/musicStream.ts): its chunks fetched as they play and its whole MP3s where Opus can't be decoded,
 // never all at install (the music was half of what a first visit downloaded); each kept once fetched, for offline
 const MUSIC = /\.(webm|mp3)$/;
-// the people grown from files (src/entities/models/person/people/) and the module that grows them: asked for as the hero
-// nears one's house, kept from then on
-const HEADS = /\/people\.(base|face)-[^/]*\.bin$|\.(person|dress)-[^/]*\.bin$|\/people_bg-[^/]*\.wasm$/;
+// the people grown from files (src/entities/models/person/people/) that a player may never meet: the village's folk, asked
+// for as the hero nears one's house, and the heroes' other looks; kept once fetched. What all are grown from, and each
+// hero's own first look, are precached: he has no other head
+const HEADS = /\/(?!(?:warrior|mage|ranger)\.person-)[^/]*\.(person|dress)-[^/]*\.bin$/;
 // the castle's folder, whose workers' files are its own
 const CASTLE = 'src/world/castle';
 const TOUCH_ICON = 'sword-180.png';

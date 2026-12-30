@@ -5,7 +5,7 @@ import { reducedMotion } from '../core/reducedMotion';
 import { reliefNow } from '../world/ground';
 import { POSE_APART, wornBy } from './poseApart';
 import { drapeRoundsNow, heroDetail } from './models/armor';
-import { headFor, headOfPreset, packHeadShapes, specKey } from './models/head';
+import { headFor, headOfPreset, headOn } from './models/head';
 import { handInputs, keepFists } from './models/hands';
 import { keepWraps } from './models/shapes';
 import { heroCuts } from './models/heroCuts';
@@ -28,8 +28,8 @@ export const heroWork = { requests: 0, builds: 0, reused: 0, cuts: 0, poses: 0, 
 export function* buildOffstage(id: string, model: string, preset: string, playable: boolean,
     steps: Generator<void, Player, undefined>): Steps<{ player: Player; job?: Job }> {
   if (!POSE_APART.on || POSE_APART.check || typeof Worker === 'undefined') return { player: yield* steps };
-  const spec = headOfPreset(model, preset) ?? headFor(model);
-  const detail = heroDetail(), head = specKey(spec), key = `${model}/${detail}/${head}`;
+  const head = headOfPreset(model, preset) ?? headFor(model);
+  const detail = heroDetail(), key = `${model}/${detail}/${head}`;
   const kept = spares.get(id);
   if (playable && kept?.key === key) {
     heroWork.reused++;
@@ -38,7 +38,7 @@ export function* buildOffstage(id: string, model: string, preset: string, playab
   heroWork.requests++;
   const job = new RigBuild<HeroRecipe, HeroPieces, HeroSetup, RestFrame>(
     () => new Worker(new URL('./models/pose.worker.ts', import.meta.url), { type: 'module', name: 'offstage' }),
-    { classId: id, model, detail, head, shapes: packHeadShapes(spec).packed, hands: handInputs(model === 'warrior') },
+    { classId: id, model, detail, head, hands: handInputs(model === 'warrior') },
   );
   const made = yield* waitForRig(job.ready);
   heroWork.startupMs = Math.max(heroWork.startupMs, job.startupMs);
@@ -75,6 +75,7 @@ export function* standOffstage(player: Player, job: Job | undefined,
     const model = player.model, parts = poseParts(model.root);
     const setup: HeroSetup = {
       names: nodeNames(parts, model.joints), gear: JSON.parse(JSON.stringify(wornBy(model) ?? player.gear)),
+      undressed: !!(model.joints && headOn(model.joints.head)?.undressed),
       relief: reliefNow(), drapeRounds: drapeRoundsNow(), reducedMotion: reducedMotion(),
     };
     // The first two frames each begin with place(), which resets the rig.

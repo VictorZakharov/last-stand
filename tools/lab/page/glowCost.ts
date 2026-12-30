@@ -92,7 +92,7 @@ function materialsOf(mesh: Mesh): Material[] {
 }
 
 /** A kit material's looks, as far as the glow goes: its own glow's colour. */
-type Glowing = Material & { kitLooks?: { aura: { value: Color }; shade?: object } };
+type Glowing = Material & { kitLooks?: { aura: { value: Color }; original?: object } };
 
 /** A mesh's material, or its several, as a line says it: name, colour, roughness and id. */
 const lookOf = (material: Material | Material[]): string => [material].flat().map((one) => {
@@ -109,7 +109,7 @@ function sameColour(one: Glowing, other: Glowing): boolean {
 /**
  * The heroes' glow copies (`kitCopy`: a material an item's parts draw in, the kit's own but for its glow's colour)
  * swapped for the materials they copy, and back: the hero as he'd draw with no glow to tell his items apart by. A
- * copy shares its original's mark (`kitLooks.shade`, models/kitTwin.ts: under three, its shader hook said so), and
+ * copy shares its original's mark (`kitLooks.original`, models/kitTwin.ts: under three, its shader hook said so), and
  * the original is the one made first, its id the lowest; a copy's glow colour is its own. Only right while no gear
  * glows (plain, or the setting off): the frame's pixels say so. A copy dyed another colour stays as it is: the bow's
  * green grip, a copy of the brown leather, was drawn brown, 0.18% of the frame through his eyes.
@@ -124,11 +124,11 @@ class OwnMaterials {
     const first = new Map<unknown, Glowing>();
     for (const material of meshes.flatMap(materialsOf) as Glowing[]) {
       if (!material.kitLooks) continue;
-      const known = first.get(material.kitLooks.shade);
-      if (!known || material.id < known.id) first.set(material.kitLooks.shade, material);
+      const known = first.get(material.kitLooks.original);
+      if (!known || material.id < known.id) first.set(material.kitLooks.original, material);
     }
     const own = (material: Glowing): Material => {
-      const original = material.kitLooks ? first.get(material.kitLooks.shade)! : material;
+      const original = material.kitLooks ? first.get(material.kitLooks.original)! : material;
       if (original === material || original.kitLooks!.aura === material.kitLooks!.aura) return material;
       if (!sameColour(original, material)) return material;
       this.copies.add(material);

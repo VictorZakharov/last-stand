@@ -25,7 +25,7 @@ import { delivery } from '../../../src/engine/pkg/bulwark.js';
 import { Player } from '../../../src/entities/player';
 import { heroDetail } from '../../../src/entities/models/armor';
 import { particles, type ParticleSpawn } from '../../../src/fx/particles';
-import { PIPELINES_ASKED } from '../../../src/engine/pipelinesAside';
+import { PIPELINES, PIPELINES_ASKED } from '../../../src/engine/pipelinesAside';
 import { threadMark } from './callbacks';
 import { frameForCpu, watchTurnCpu } from './turnCpu';
 import { meshesAddedLine } from './meshesAdded';
@@ -41,7 +41,8 @@ import { particleFill } from './particleFill';
 import { matrixWalks } from './matrixWalks';
 import { programSwitches } from './programSwitches';
 import {
-  bufferWritesSoFar, buffersChanged, uploadsBetween, uploadsSoFar, writesOver, type UploadCount,
+  AT_ONCE, FIRST_SET, bufferWritesSoFar, buffersChanged, builtSoFar, uploadsBetween, uploadsSoFar, writesOver,
+  type UploadCount,
 } from './uploads';
 import { materialSwitches } from './materialSwitches';
 import { reportRead } from './perfReport';
@@ -91,6 +92,8 @@ export interface PerfOptions {
   /** every partner of this class (`--partners-class`), else the other classes first */
   partnersClass?: string;
   partnersUnseen?: boolean;
+  /** the grown heroes in the detail a player's page draws them in, not the coarsest alone (`grownAsPlayed`) */
+  finest?: boolean;
   /** the heroes' fewer triangles made by the game's worker before the phases, as in play, and timed */
   detailWorker?: boolean;
   /** with `--partners`, this many frames in a row of them filmed before the phases (`--partners-film`) */
@@ -234,6 +237,11 @@ interface Timed {
   uploads: Map<string, UploadCount>;
   /** what the frame's `writeBuffer` calls wrote, by the engine's buffer (`uploads.ts`) */
   buffers: Map<string, UploadCount>;
+  /** the buffers and textures the device was asked to make since the frame before ended, by name (`uploads.ts`) */
+  built: Map<string, UploadCount>;
+  /** the engine's pipelines the frame asked for, and how many were still compiling at its end */
+  asked: string[];
+  compiling: number;
   /** the scene's buffers changed for the frame, each sent again (`uploads.ts`) */
   changed: { name: string; bytes: number }[];
   triangles: number;
@@ -330,6 +338,15 @@ function renderPartsNow(): { place: number; walk: number; engine: number } {
   return { place: stats?.placeMs ?? 0, walk: stats?.walkMs ?? 0, engine: stats?.engineMs ?? 0 };
 }
 
+let builtBefore: Map<string, UploadCount> | null = null;
+/** What the device was asked to make since this was last asked, between two frames too: a worker's reply laid out
+ *  there. */
+function builtMeanwhile(): Map<string, UploadCount> {
+  const before = builtBefore ?? new Map<string, UploadCount>();
+  builtBefore = builtSoFar();
+  return uploadsBetween(before, builtBefore);
+}
+
 /** One frame run and timed by the browser's clock, waited out on the GPU, and what the perf overlay timed of it. */
 async function timedFrame(lab: Lab, input: () => Frame, phaseShown: ShownMaterials, label?: string): Promise<Timed> {
   const now = window.__labClock.realNow;
@@ -344,7 +361,7 @@ async function timedFrame(lab: Lab, input: () => Frame, phaseShown: ShownMateria
   const uploadsBefore = uploadsSoFar();
   const buffersBefore = bufferWritesSoFar();
   const storageBefore = storageReadsSoFar();
-  const lateFrom = lateCompiles.length;
+  const lateFrom = lateCompiles.length, askedFrom = PIPELINES_ASKED.length;
   const madeFrom = madeSoFar();
   // Finish synchronously, before lab.step can yield to Chrome. Leave the lab's scene scans outside.
   let priority = '', longest = 0;
@@ -388,6 +405,7 @@ async function timedFrame(lab: Lab, input: () => Frame, phaseShown: ShownMateria
   const walked = matrixWalks() - walksBefore;
   await waitForGpu();
   const frame = now() - start - readFor;
+  const built = builtMeanwhile();
   await nextTask();
   await poseApartCaughtUp();
   const timed = perfHud.lastPerfFrame();
@@ -404,6 +422,9 @@ async function timedFrame(lab: Lab, input: () => Frame, phaseShown: ShownMateria
     materials,
     walked,
     uploads,
+    built,
+    asked: PIPELINES_ASKED.slice(askedFrom).map(({ kind, what }) => `${kind} ${what}`),
+    compiling: PIPELINES.compiling,
     buffers,
     changed,
     triangles: drawn.triangles,
@@ -705,8 +726,25 @@ function slowestFrames(phase: Phase): string[] {
   return indexed.slice(0, SLOWEST_LISTED).map(({ frame, f }) => {
     const stages = Object.entries(frame.stages).sort((a, b) => b[1] - a[1]).slice(0, 2);
     const top = stages.map(([stage, took]) => `${stage} ${ms(took)}`).join(', ');
-    return `${f}: ${ms(frame.frame)} (the page's ${ms(frame.cpu)}: ${ms(frame.update)} + ${ms(frame.render)}, ${top})`;
+    const heavy = heavyWords(frame);
+    return `${f}: ${ms(frame.frame)} (the page's ${ms(frame.cpu)}: ${ms(frame.update)} + ${ms(frame.render)}, ${
+      top}${heavy})`;
   });
+}
+
+/** the least a frame made or sent for it to be said among the slowest (bytes) */
+const HEAVY = 1 << 20;
+
+/** What a frame had the device make and sent it, where it's much: what stalls it on the GPU, not the page. */
+function heavyWords(frame: Timed): string {
+  const heavy = [...frame.built, ...frame.uploads].filter(([name, { bytes }]) => bytes >= HEAVY
+    || name.startsWith(AT_ONCE) || name.startsWith(FIRST_SET));
+  heavy.sort((a, b) => b[1].bytes - a[1].bytes);
+  const words = heavy.slice(0, 5)
+    .map(([name, { calls, bytes }]) => `${name} ${(bytes / HEAVY).toFixed(1)} MB in ${calls}`);
+  if (frame.compiling) words.push(`${frame.compiling} pipelines compiling`);
+  words.push(...frame.asked.slice(0, 3).map((what) => `asked for ${what.slice(0, 160)}`));
+  return words.map((word) => `; ${word}`).join('');
 }
 
 /**
@@ -1330,6 +1368,7 @@ async function perfAtQuality(lab: Lab, options: PerfOptions): Promise<Report> {
   const moments = crowdOf && options.pictures ? await crowdPictures(lab, crowdOf, options.coming!) : [];
   if (options.poolMost) holdPoolTo(options.poolMost);
   party = options.partners ? (await import('./perfPartners')).addPartners(options.partners, options.partnersClass, options.partnersUnseen) : null;
+  const grownBack = options.finest ? await (await import('./heroHeads')).grownAsPlayed(lab) : () => {};
   const times = options.particles ?? 1;
   const unmultiplied = times > 1 ? (await import('./particlesTimes')).particlesTimes(times) : () => {};
   const budget = options.budget;
@@ -1358,6 +1397,7 @@ async function perfAtQuality(lab: Lab, options: PerfOptions): Promise<Report> {
     if (times > 1) lines.push(`every particle spawned ${times} times (perf --particles)`);
     if (crowd > 1) lines.push(`the wave's foes ${crowd} times as many, as many more let stand (perf --crowd)`);
     if (party) lines.push(`${options.partners} partners walking round the hero (perf --partners)`);
+    if (options.finest) lines.push('the grown heroes in the detail a player sees (perf --finest)');
     lines.push(settledFirst.line);
     problems.push(...settledFirst.problems);
     if (party && options.partnersFilm) {
@@ -1466,6 +1506,7 @@ async function perfAtQuality(lab: Lab, options: PerfOptions): Promise<Report> {
     crowdOf?.back();
     party?.remove();
     party = null;
+    grownBack();
   }
   const late = programsCompiledInGame() - compiled - partsAsked;
   if (late > 0) {

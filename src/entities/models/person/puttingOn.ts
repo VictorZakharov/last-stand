@@ -4,8 +4,8 @@
 // village or goes straight into battle pays zero worker, shader, or memory cost.
 import { G } from '../../../state';
 import { markRoom } from '../../../world/roomMarks';
-import { finenesses, grownHead, GROWING, openAhead, type Fineness, type GrownHead } from './growing';
-import { MET, type LookGroup, type Who } from './who';
+import { finenesses, grownFace, grownHead, GROWING, HELD_MOST, openAhead, type Fineness, type GrownHead } from './growing';
+import { isDressed, MET, type HeroWho, type LookGroup, type Who } from './who';
 
 /** how often it's asked whether he wears all that the level the game plays at draws (s) */
 const ASKED_EVERY = 1;
@@ -43,12 +43,20 @@ export function grownAhead(who: Who): void {
   void grownHead(who, soonest);
 }
 
+/** the shader groups a hero's head is drawn with, and his clothes and hands where they come with it */
+const groupsOfHero = (who: HeroWho): readonly LookGroup[] => (isDressed(who) ? [1, 4, 7, 2, 9] : [1, 4, 7]);
+/** Heroes' heads `whos` readied before they're wanted, the first first: what they're drawn with compiled and each grown
+ *  in his soonest fineness, in the worker. */
+export function heroesAhead(whos: readonly HeroWho[]): void {
+  const [soonest] = inOrder();
+  if (!soonest) return;
+  folkOpened([...new Set(whos.flatMap(groupsOfHero))]);
+  for (const who of whos) void grownFace(who, soonest);
+}
+
 /** Who a grown head is put on. */
 interface Wearer { wear(grown: GrownHead): Promise<void> }
 
-/** the most his door waits for his head (ms): past it his room is shown without him, and he comes as it does. Rarely met:
- *  his head is asked for as the hero nears */
-const HELD_MOST = 8000;
 /** how long before a head that failed is asked for again (s), and how many times that is */
 const TRIED_AGAIN = 15, TRIES = 3;
 const later = (ms: number): Promise<void> => new Promise((done) => { setTimeout(done, ms); });

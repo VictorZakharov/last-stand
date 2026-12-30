@@ -5,10 +5,10 @@ import { Geometry, LitMaterial, Mesh, Node } from '../../../src/engine/api/index
 import { Dye } from '../../../src/entities/models/dye.ts';
 import { HERO_COLOURS } from '../../../src/data/heroColours.ts';
 
-/** `material` marked a kit material as the kit marks one (`kitLooks.shade`, shared by its copies: models/kitTwin.ts);
- *  its copies are `copyOfKit`'s. */
+/** `material` marked a kit material as the kit marks one (`kitLooks.original`, shared by its copies:
+ *  models/kitTwin.ts); its copies are `copyOfKit`'s. */
 function asKit(material) {
-  material.kitLooks = { shade: {}, rim: { value: null } };
+  material.kitLooks = { original: {}, rim: { value: null } };
   return material;
 }
 

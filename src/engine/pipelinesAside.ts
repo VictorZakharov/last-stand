@@ -185,8 +185,9 @@ export async function handOverPaced(): Promise<void> {
 /** the labels of the pipelines stood in for (Bulwark's gpu/pipelines.rs; `sharp`: what bears lettering drawn
  *  again at the screen's pixels, gpu/sharp.rs; `pool`: the clustered meshes' lit shader, gpu/pool_draw.rs, the
  *  heroes' since #1564: made there and then as the first scene was drawn, its six held the GPU's process's main
- *  thread 7 to 11 s of the owner's boot, the loading screen still, SDGG-YG6F) */
-const ASIDE = new Set(['scene', 'shadow', 'sprites', 'sharp', 'pool']);
+ *  thread 7 to 11 s of the owner's boot, the loading screen still, SDGG-YG6F), and a look's own in the outlines' mask
+ *  (made there and then, the first outline round a grown hero waited 370 ms for its three; it comes that much later now) */
+const ASIDE = new Set(['scene', 'shadow', 'sprites', 'sharp', 'pool', 'outline mask looked']);
 /** the labels of the engine's pipelines that draw every frame and keep nothing (Bulwark's post.rs entries,
  *  overlay.rs, panels.rs, outline.rs, low.rs, pyramid.rs, volume.rs, volume_occlusion.rs), stood in for too while the
  *  boot is on (`PIPELINES.booting`): made there and then as the engine's first frames asked, on a return they were 22

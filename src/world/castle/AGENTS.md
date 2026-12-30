@@ -259,6 +259,9 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `folk.ts` limits wrist travel before solving the elbow, with a faster reach for a strike. Both arms of
   a sparring recruit already follow the paired strike. Shade the eyes relative to the head after it turns,
   with the elbow out and the back of the hand up. Wren uses the bare hand so the glove stays free.
+- `folkFace.ts`, `folkHead.ts`: the castle's people's sculpted heads, once the heroes' too (theirs are grown now:
+  `src/entities/models/person/AGENTS.md`). Import neither outside this folder, or it joins the first download
+  (`scripts/castleFiles.ts` stops the build). The kit's `face` material and hair tint are theirs alone.
 - `fruitTrees.ts`: the trees he can stand under. Their boughs start over his head.
 - `furniture.ts` (and `casework.ts`, `hallPieces.ts`, `kitchenPieces.ts`, `chamberPieces.ts`, `solarPieces.ts`,
   `starPieces.ts`, `roomPieces.ts`), `place.ts`, `dressing.ts`, `upperRooms.ts`: the pieces, how one is stood or hung,
@@ -373,8 +376,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   (the weeds use an unbounded distance). `tools/castle/test/plots.test.ts` compares both queries across cell edges.
 - `portrait.worker.ts`: make the paint before the mesh and install it in the worker so both use one ray
   grid where their detail matches. Cache the pair together. Read it on the page against the hashed worker
-  pathname before starting a worker. A failed worker uses the individual loaders. In the stalls house walk
-  add `&openMap=1` to press M and click as soon as the map lies flat. Expect eight portrait hits on return.
+  pathname before starting a worker. Where a worker fails, the build paints and
+  sculpts on the page. In the stalls house walk add `&openMap=1` to press M and click as soon as the map lies flat. Expect eight portrait hits on return.
   Marks before the click are negative. Without that option the direct click gets no unfolding time.
 - `provisions.ts`: what dresses the ward: the traders' stalls (`stalls.ts`) and flower tubs use its solids. The planting
   uses the garden's materials in a separate batch so butterflies stay in the garden.

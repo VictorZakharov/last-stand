@@ -16,8 +16,8 @@ import { Sculpt, stripRig, limb, lathe } from './shapes';
 import { bareRings, forearmRolled, ovalTube, wristBent, wristOf } from './wrist';
 import { taperTube, finest, lod, plate, edgeTube, strap, belt, buckle, stud, disc, stitches, gem as gemGeo, Skirt, SkirtLimbs, armOffThigh, scaleUV, type SurfaceFn, type JointPoint } from './armor';
 import type { SkirtBody } from './armor';
-import { heroHeads, headSteps, headFor, buildNeck, toGroup, handSkin, type HeadSpec } from './head';
-import { EYE } from './face';
+import { EYE, headFor, headPlace, toGroup, handSkin, wearHead } from './head';
+import type { HeroWho } from './person/who';
 import { mageHand, prepareHandMaps, wristRelief, wristSkin } from './mageHand';
 import { buildHand, closeHand, poseHand, strainHand, hold, seat, gripTurn, bare, handCapsules, glowOutline, SLANT, armSkin, fistReach, fistTurn, fistOn, loosen, seatHeld } from './hands';
 import { clamp, lerp, damp, TAU, mulberry, smooth } from '../../util';
@@ -293,7 +293,7 @@ export const buildMage = (): Model => built(mageSteps());
 
 /** buildMage's pieces one at a time (`ModelSteps`): built behind the lobby, a piece a frame. */
 /** `look`: his head (his look's face and hair; the one picked in the slot in play where none's given). */
-export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
+export function* mageSteps(who: HeroWho = headFor('mage')): ModelSteps {
   const kit = createKit(0x5dffa8);
   const tex = (maps: ReturnType<typeof clothMaps>, rep: number, ns = 1) => { const m = pbrMaterialMaps(maps, rep, ns); return { map: m.map, normalMap: m.normalMap, roughnessMap: m.roughnessMap, normalScale: m.normalScale }; };
   yield;
@@ -385,7 +385,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   // what comes off (setGear): the chest item's (the longcoat with its collar, shoulders, harness and skirts) and the
   // waistcoat shown without it, the hands item's (bracers over the forearms' runes)
   const A = new Sculpt(), T = new Sculpt(), H = new Sculpt(), cuffs = new Sculpt();
-  const bareSkin = handSkin(kit, look.who);
+  const bareSkin = handSkin(kit, who);
   // The wrist uses the same clear patch of skin as the heel of the hand.
   const armBare = armSkin(bareSkin, 2 * Math.PI * 0.042, 0.27);
   wristSkin(armBare as LitMaterial);
@@ -457,7 +457,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
       // front to back more than the collar, left a gap behind the neck that showed the skin and through it)
       const top = lerp(0.322, 0.372, back), y = lerp(0.235, top, v), flare = 0.01 * (1 - back) * v ** 1.6;
       // (its top stood off the nape a little more than at the sides: drawn in to 8.6 cm all round, it ran 5 mm into the
-      // back of his neck, unseen under its rim, `lab neck`'s skin through the clothes)
+      // back of his neck, unseen under its rim)
       const r = lerp(0.112, 0.086 + COLLAR_NAPE * back, v ** 0.6) - 0.012 * Math.sin(Math.PI * v ** 0.8) * back + flare;
       return out.set(Math.sin(a) * r, y, Math.cos(a) * r * 0.95 + necklineBack(y));
     };
@@ -921,13 +921,11 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   void hang; void panel;
 
   yield;
-  // --- the head: face, a full beard, hair, and a hood (worn with a head item equipped: setGear) in the coat's wool
-  const head = yield* headSteps(j.head, kit, look.who, look);
-  const heads = heroHeads(head, kit, look, j.root, bareSkin);
-  yield;
+  // --- the head's place (the head itself is grown, person/heroHead.ts), and a hood (worn with a head item equipped:
+  // setGear) in the coat's wool
+  const head = headPlace(j.head, who);
   // (a point just before the lips, for the flask)
   const mouth = new Node(); mouth.name = 'mouth'; head.group.add(mouth); toGroup(0, 50, 112, mouth.position);
-  buildNeck(j.neck, kit, look.who, j.P.neckL, j.head);
   const hat = new Node(); hat.name = 'hat'; head.group.add(hat); hat.visible = false;
   // The mantle is pinned to the chest while the brow fastener turns with the head.
   const wrap = new Node();
@@ -938,8 +936,6 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   const bezel = kit.std({ color: 0xf0ac50, metalness: 0.6, roughness: 0.45, vertexColors: true });
   finery.add(lozenge(0.074), bezel, wrap, [0, 0.234, 0.17], [-0.14, 0, 0]);
   let hood: HoodCloth;
-  /** how deep the hood's shade on the face (the forehead and the eyes; `Head.shade`) */
-  const HOOD_SHADE = 0.32;
   /** how far the capelet lies off the coat's body at the least (m): over the harness's straps (their outer face 1.3-1.6
    *  cm off the coat; walking, their tops came through it behind at 1.8, and in front at 2 under the rim's foot drawn
    *  in round the collar), in front and crossing his back, bridging
@@ -1988,8 +1984,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     cloths,
     // (the longcoat, the shirt's red at the throat and the linings: his oxblood)
     dye: new Dye('red').cloth(coat, coatD, shirt, lining, hoodLining, hoodWool, skirt),
-    setHair: heads.setHair,
-    setLook(spec) { heads.setLook(spec); head.shade(hat.visible ? HOOD_SHADE : 0); },
+    setLook: (next) => wearHead(head, next, j.root, bareSkin),
     setGear: (gear: Gear) => {
       const worn = gear.helm ? headwear.find(node => node.name === gear.bases?.head) : undefined;
       for (const node of headwear) node.visible = node === worn;
@@ -1998,9 +1993,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
       hat.visible = raised;
       standingCollar.visible = worn?.name !== 'Cowl';
       wrap.visible = raised || worn?.name === 'Cowl';
-      // (the face in the hood's shade: lit as bare, it sat pasted into the opening)
-      head.shade(raised ? HOOD_SHADE : 0);
-      for (const m of [...head.hair, ...(head.crop ? [head.crop] : [])]) m.visible = !raised;
+      head.worn = raised ? 'covered' : 'bare';
       // the robe or the tunic: the bell sleeves (cloth, put back on the arms when the robe is), the skirts
       const rank = Math.max(0, RARITIES.findIndex(r => r.id === gear.rarity.chest));
       const motif = brocade(rank, /^(Runed|Warded|Scholarly)\b/.test(gear.chestName ?? ''));

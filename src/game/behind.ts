@@ -5,7 +5,6 @@
 // (`finishNow`), as it was built before. `lab behind` times each frame's building.
 import { perfClock } from '../ui/perfHud';
 import { atHeroDetail, heroDetail } from '../entities/models/armor';
-import { headsReady, preloadHeads } from '../entities/models/head';
 import { builtInSlices, type SliceMs } from '../entities/models/steps';
 import { recorder } from '../perf/recorder';
 
@@ -88,9 +87,8 @@ export const queued = (key: string): boolean => jobs.some((job) => job.key === k
 /** Whether anything is building behind the lobby. */
 export const buildingBehind = (): boolean => jobs.length > 0;
 
-/** What's queued, first first, each with its heads' state (a harness's: `lab behind` names what never finished). */
-export const queuedBehind = (): string[] =>
-  jobs.map((job) => `${job.key}, piece ${job.piece}${headsReady(job.detail) ? '' : ', its heads not made'}`);
+/** What's queued, first first (a harness's: `lab behind` names what never finished). */
+export const queuedBehind = (): string[] => jobs.map((job) => `${job.key}, piece ${job.piece}`);
 
 /** `key`'s build moved to the head of the queue, its pieces next: it's wanted, but not worth a held frame. False if
  *  it isn't queued. */
@@ -127,13 +125,11 @@ export function finishNow(key: string): boolean {
   }
 }
 
-/** A wanted queued build finished without holding input up, after its head workers have returned: `ms` of it
- *  before each `pause` (`builtInSlices`). False if it isn't queued. */
+/** A wanted queued build finished without holding input up: `ms` of it before each `pause` (`builtInSlices`). False if it isn't queued. */
 export async function finishInSlices(key: string, pause: () => Promise<void>, ms?: SliceMs): Promise<boolean> {
   const i = jobs.findIndex((job) => job.key === key);
   if (i < 0) return false;
   const [job] = jobs.splice(i, 1);
-  await preloadHeads(job.detail);
   job.done(await builtInSlices(job.steps, pause, ms));
   return true;
 }
@@ -147,7 +143,6 @@ export function buildOnly(key: string, budget: { ms: number; most: number }): bo
   const start = perfClock.now();
   for (let pieces = 0; pieces < budget.most; pieces++) {
     if (pieces && perfClock.now() - start >= budget.ms) break;
-    if (!headsReady(job.detail)) { void preloadHeads(job.detail); break; }
     const at = priorityWork.read ? perfClock.now() : 0;
     const next = job.steps.next();
     job.piece++;
@@ -187,9 +182,6 @@ export function buildBehind(budgetMs = BEHIND.ms, enqueue?: () => void): void {
     const at = perfClock.now();
     if (behindFrame.pieces && at - start >= budgetMs) break;
     const job = jobs[0];
-    // A quality change can request heads the boot's workers never made. A generator's first head piece
-    // otherwise sculpts them synchronously, far beyond the frame budget (and queues keyboard events).
-    if (!headsReady(job.detail)) { void preloadHeads(job.detail); break; }
     const next = job.steps.next();
     if (next.done) {
       jobs.shift();

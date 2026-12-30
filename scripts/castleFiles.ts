@@ -17,8 +17,8 @@ export interface BuiltFile {
 export type BuiltFiles = Readonly<Record<string, BuiltFile>>;
 
 const CASTLE = /[\\/]src[\\/]world[\\/]castle[\\/]/;
-/** The builders the page must never fetch before the castle is wanted: each place's own. */
-const BUILDERS = /[\\/]src[\\/]world[\\/]castle[\\/](room|keepRoom|highRooms|cellarRooms)\.ts$/;
+/** The builders the page must never fetch before the castle is wanted: each place's own, and its folk's heads. */
+const BUILDERS = /[\\/]src[\\/]world[\\/]castle[\\/](room|keepRoom|highRooms|cellarRooms|folkFace|folkHead)\.ts$/;
 /** A worker's file as the code that starts it names it. */
 const WORKER_NAMED = /[\w.]+\.worker-[\w-]{8}\.js/g;
 

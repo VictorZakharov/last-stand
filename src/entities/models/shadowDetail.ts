@@ -14,7 +14,7 @@ import { FIRST_RUNG_ERROR, simplifiedIndex, type Detail, type Simplifier } from 
 import { lookBuffers, looksFrom, type LookPart, type LookParts } from './lookParts.ts';
 import type { SimplifyAsked, SimplifyMade } from './simplify.worker.ts';
 import { contentKey, SharedDetail } from './detailShared.ts';
-import { finenessOf } from './fineRungs.ts';
+import { isFine } from './fineRungs.ts';
 import { tunable } from '../../core/tuning.ts';
 
 /** `on` 0 makes each geometry's fewer triangles on its own, as before they were shared by content (for A/B) */
@@ -65,25 +65,14 @@ const DETAIL: Record<Use, Detail> = {
   // grid: a chess set gives up 300 triangles more by it, and its cells are as big as a pawn's collar)
   small: { share: 0, error: SMALL_ERROR, sloppy: 0 },
 };
-/** The share of a rung's error the pieces whose features are millimetres are held to (`fineRungs.ts`): a head's, whose
- *  eyes, lids, brows' ridge and mouth are a few of them (at the nearest rung's 4 mm the face kept 484 of its 23,000
- *  triangles, and a hero stood close by with his eyes gone soft), and the mage's hood's, its gold cords 6 mm across
+/** The share of a rung's error the pieces whose features are millimetres are held to (`fineRungs.ts`): the mage's hood's, its gold cords 6 mm across
  *  laid along its cloth's edge: at 4 mm a cord is up to 4.6 mm off its own line, and the cloth as far off under it */
 const FINE_SHARE = 0.25;
-/** A face on the nearest rung: its error's share and its looks'. At `FINE_SHARE` alone its normals and its paint were
- *  still let be as far off as any piece's, and the Warrior's mouth was drawn crooked, its beard's edge in steps. Its
- *  triangles there 3,000 where they were 1,400, for the few heroes near enough to be on it */
-const NEAR_FACE = { error: 0.125, looks: 0.25 };
-
 /** What `geometry` keeps for `use`. */
 function detailOf(geometry: Geometry, use: Use): Detail {
   const detail = DETAIL[use];
-  const fine = finenessOf(geometry);
-  if (!detail.rung || !fine) return detail;
-  const near = fine === 'face' && use === 'rung0';
-  const share = near ? NEAR_FACE.error : FINE_SHARE;
-  const held = { ...detail, error: detail.error * share, sloppy: detail.sloppy * share };
-  return near ? { ...held, looks: NEAR_FACE.looks } : held;
+  if (!detail.rung || !isFine(geometry)) return detail;
+  return { ...detail, error: detail.error * FINE_SHARE, sloppy: detail.sloppy * FINE_SHARE };
 }
 
 /** the fewest triangles worth simplifying */

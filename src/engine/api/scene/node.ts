@@ -159,6 +159,12 @@ export class Node implements LayersOwner {
     this.dirtyWorld();
   }
 
+  /** `takeLocal`, and the stage told: posed elsewhere than in the engine (a worker). */
+  placeBy(numbers: Float32Array, at: number): void {
+    this.takeLocal(numbers, at);
+    this.link?.moved(this);
+  }
+
   /** Its place, turn, size or matrix changed: its world matrix is made again when next read, and the stage told. */
   moved(): void {
     this.dirtyWorld();

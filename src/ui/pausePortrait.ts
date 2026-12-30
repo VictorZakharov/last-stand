@@ -5,6 +5,7 @@ import { sceneApart } from '../core/renderer';
 import { hairColour } from '../data/heroLooks';
 import { headOfPreset } from '../entities/models/head';
 import { modelSteps } from '../entities/models/index';
+import { heroHead, type HeroHead } from '../entities/models/person/heroHead';
 import { G } from '../state';
 import { groundHeight } from '../world/ground';
 import type { Model } from '../types';
@@ -19,15 +20,16 @@ import { uiScales } from './scale';
 
 const STAY = 10;
 const FADE = .32;
-type Sitter = Framed & { model: Model };
+type Sitter = Framed & { model: Model; head: HeroHead | null };
 
 function* prepare(): Generator<void, Sitter | undefined, undefined> {
   const { cls, heroLook, gear } = G.player;
   const model = yield* modelSteps(cls.model, headOfPreset(cls.model, heroLook.preset));
-  let ready = false;
+  const head = heroHead(model);
+  let ready = false, come = false;
   try {
     yield;
-    model.setHair?.(hairColour(heroLook.hair)?.rgb ?? null);
+    head?.setHair(hairColour(heroLook.hair)?.rgb ?? null);
     model.setGear?.(gear);
     yield;
     // Face the cloth towards the viewer, clear of a raised shield.
@@ -36,11 +38,16 @@ function* prepare(): Generator<void, Sitter | undefined, undefined> {
     model.root.position.y = groundHeight(0, 0);
     model.reset?.();
     const { scene, camera } = staged(model, .32, true);
+    void (head?.ready ?? Promise.resolve()).then(() => { come = true; });
+    while (!come) yield;
     yield* handedOver(`hero:${cls.id}`, model.root);
     ready = true;
-    return { model, scene, camera, center: true, fov: camera.fov, preview: true };
+    return { model, head, scene, camera, center: true, fov: camera.fov, preview: true };
   } finally {
-    if (!ready) model.dispose();
+    if (!ready) {
+      head?.dispose();
+      model.dispose();
+    }
   }
 }
 
@@ -112,6 +119,7 @@ export function colourPreview(menu: HTMLElement, room: Panel): void {
     if (sceneApart.take === draw) sceneApart.take = null;
     building?.return(undefined);
     building = undefined;
+    sitter?.head?.dispose();
     sitter?.model.dispose();
     sitter = undefined;
     if (panel) unpressable(panel);
@@ -138,6 +146,8 @@ export function colourPreview(menu: HTMLElement, room: Panel): void {
         subject.model.dye?.apply(subject.model.root, colour);
         applied = colour;
       }
+      // (as finely as the picture is near)
+      subject.head?.seenFrom(subject.camera.position.length());
       const shot = drawnNow(subject, width, height, grade);
       if (!shot) {
         if (++tries > 60) stop();

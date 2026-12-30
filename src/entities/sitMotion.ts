@@ -5,6 +5,7 @@
 //
 // A track is of a seat 0.6 m high and one weapon of its kind. On another, his arms go as baked and carry the piece with
 // them, but what stands or lies on the floor stays on it, and a hand kept on it is brought to it.
+import { alongIt, outOfLegs, type LegsReach } from './sitOffLegs';
 import { Mat4, Mesh, Node, Quat, Vec3 } from '../engine/api/index.ts';
 import type { AnimState } from '../types';
 import { clamp, smooth } from '../util.ts';
@@ -36,6 +37,9 @@ export const FRAMES = 60;
 const posedFeet = ({ from }: BakedMotion): number => (from.startsWith('fire-') ? 0.62 : 0.45);
 /** how long his pose takes to come out of the motion once he's up, and into it (s) */
 const EASES = 0.4;
+/** how long after he's up what stood by him is held out of his legs, on its way to where his class carries it, and over how
+ *  much of the end of that it's let go (s): let go as he came out of the motion, his bow's string swung through his coat */
+const OFF_LEGS = { for: 0.8, lets: 0.3 };
 /** A low pair starts beside his hips. Sweep outside his thighs as the points rise. */
 const PAIR_ENTRY = tunable('sitPairEntry', { time: 0.6, out: 0.27 });
 const PAIR_ROOM = tunable('sitPairRoom', { bed: 0.085, lift: 0.08, fire: 0.06 });
@@ -92,6 +96,8 @@ interface Piece {
   /** what's furthest from its grip each way (its own frame, sized as in the world), and points all over it */
   ends: Vec3[];
   points: Vec3[];
+  /** places all along what stands on the ground by him, where he's dressed in more than he was posed in (sitOffLegs.ts) */
+  along?: Vec3[];
   /** where it was posed to stand or lie as he sits, once it's asked for */
   rests?: Rigid;
   /** how much further ahead it leans here than on the seat it was posed on (m), once it's known */
@@ -104,7 +110,7 @@ interface Piece {
 }
 
 const _values: number[] = [], _size = new Vec3(), _parent = rigid(), _want = rigid(), _other = rigid(), _grip = rigid();
-const _q = new Quat(), _p = new Vec3(), _m = new Mat4(), _one = new Vec3(1, 1, 1);
+const _q = new Quat(), _p = new Vec3(), _m = new Mat4(), _one = new Vec3(1, 1, 1), _aside = new Vec3();
 
 /** `node`'s place and turn in the world, its size left out. */
 function rigidOf(node: Node, out: Rigid): Rigid {
@@ -167,7 +173,7 @@ export class SitMotion {
   /** what's out of his hands */
   private readonly kept = new KeptPlaces();
 
-  get busy(): boolean { return !!this.motion || this.since < EASES; }
+  get busy(): boolean { return !!this.motion || this.since < EASES || (this.leaving.length > 0 && this.since < OFF_LEGS.for); }
   /** Whether his arms, easing out of what they did, are as good as where he carries what he holds. */
   nearlyThere(twoHanded: boolean): boolean {
     const share = twoHanded ? NEARLY.twoHanded : NEARLY.oneHanded;
@@ -178,6 +184,7 @@ export class SitMotion {
   begin(motion: BakedMotion, j: Joints, hands: { L: Hand; R: Hand }, held: readonly Held[]): void {
     j.root.updateMatrixWorld(true);
     this.motion = motion;
+    this.leaving = [];
     this.drink.share = 0;
     this.since = Infinity;
     for (const joint of trunkOf(j)) this.began.set(joint, joint.quaternion.clone());
@@ -203,7 +210,10 @@ export class SitMotion {
         drawn.push({ node: part, at: part.position.clone(), turn: part.quaternion.clone() });
       });
       const heldUp = { frame: 0, was: 0, now: 0 };
-      return [{ node, left: !!left, inHand, drawn, ...shapeOf(node), ahead: null, heldUp, belt, baked }];
+      const stands = baked.floor && !baked.leans && !motion.both && j.root.userData.legsReach;
+      const back = undone(rigidOf(node, _want));
+      const along = stands ? alongIt(node, (at) => at.applyQuaternion(back.turn).add(back.at)) : undefined;
+      return [{ node, left: !!left, inHand, drawn, ...shapeOf(node), along, ahead: null, heldUp, belt, baked }];
     });
     if (motion.both) this.closeAsRight(hands);
   }
@@ -223,6 +233,7 @@ export class SitMotion {
     this.restore();
     if (this.motion) {
       this.easesOut(this.pieces);
+      this.leaving = this.pieces.filter(({ along }) => !!along);
     }
     this.motion = null;
     for (const { node, belt } of this.pieces) {
@@ -278,7 +289,10 @@ export class SitMotion {
         j.root.updateMatrixWorld(true);
       },
       things: () => {
-        if (!this.motion) return this.easeHands(hands);
+        if (!this.motion) {
+          this.easeHands(hands);
+          return this.easePast(j, hands);
+        }
         // (set again: his class bends a hand to an empty fist's range after his arms are posed)
         this.arms(j, hands);
         j.root.updateMatrixWorld(true);
@@ -316,6 +330,24 @@ export class SitMotion {
         this.eased.set(bone, bone.quaternion.clone());
         bone.quaternion.slerp(turn, stays);
       });
+    }
+  }
+
+  /** what stood by him, on its way from there to how his class carries it (`easePast`) */
+  private leaving: Piece[] = [];
+  /** That kept out of his legs on the way: his bow's string swung through his thigh as he was up. */
+  private easePast(j: Joints, hands: { L: Hand; R: Hand }): void {
+    const share = smooth(clamp((OFF_LEGS.for - this.since) / OFF_LEGS.lets, 0, 1));
+    if (share <= 0) this.leaving = [];
+    if (!this.leaving.length) return;
+    j.root.updateMatrixWorld(true);
+    const worn = j.root.userData.legsReach as LegsReach, reach = { ...worn, thigh: worn.coat };
+    for (const { node, left, along } of this.leaving) {
+      const { vis } = hands[left ? 'L' : 'R'], held = within(undone(rigidOf(vis, _parent)), rigidOf(node, _want), rigid());
+      const out = outOfLegs(along!, _want.at, _want.turn, j, reach, _aside).multiplyScalar(share);
+      node.userData.heldOut = out.length();
+      _want.at.add(out);
+      if (out.lengthSq() > 1e-8) this.bringHand(j, vis, left, { at: _want.at.clone(), turn: _want.turn.clone() }, held, 1);
     }
   }
 
@@ -474,6 +506,12 @@ export class SitMotion {
     if (up > 0) {
       _want.at.y += up;
       kept = gripped;
+    }
+    if (piece.along) {
+      const out = outOfLegs(piece.along, _want.at, _want.turn, j, j.root.userData.legsReach as LegsReach, _aside).multiplyScalar(gripped);
+      node.userData.heldOut = out.length();
+      _want.at.add(out);
+      kept = Math.max(kept, gripped * smooth(Math.min(1, out.length() / 0.02)));
     }
     if (kept > 0.01) this.bringHand(j, drawn, left, _want, _grip, kept);
     put(node, _want);

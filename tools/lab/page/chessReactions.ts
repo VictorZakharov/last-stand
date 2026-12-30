@@ -127,7 +127,7 @@ async function playAtBoard(lab: Lab, room: Venue, index: number, record: boolean
     await lab.step(140);
     if (!button('[data-view="room"]').classList.contains('on')) throw Error('Missing Room view');
     const { head, root } = G.player.model.joints!;
-    const measure = emoteLips(head);
+    const measure = emoteLips(G.player.model);
     const at = head.localToWorld(toGroup(0, 70, 65));
     const from = new Vec3(.09, -.06, 1).applyQuaternion(root.getWorldQuaternion(new Quat()));
     lab.drawing = false;
@@ -158,12 +158,12 @@ async function playAtBoard(lab: Lab, room: Venue, index: number, record: boolean
         if (record) frames.push(filmFrame(lab, aim, true));
         await lab.step(60 / FPS, () => { tick++; return {}; });
         const lips = measure();
-        if (lips.travel > .3) moving++;
-        gap = Math.max(gap, lips.gap);
+        if (lips.moved > .1 || lips.open > .05) moving++;
+        gap = Math.max(gap, lips.open);
         if (frame % FPS === 0) await window.__labClock.realFrame();
       }
       const opens = id === 'wave' || id === 'cheer';
-      if ((id === 'clap' ? moving !== 0 : moving < 5) || (opens ? gap < 2 : gap > .01) || !measure().restored)
+      if ((id !== 'clap' && moving < 5) || (opens ? gap < .3 : gap > .05) || !measure().restored)
         problems.push(id + ' lips did not move or settle as expected');
       const expected = id === 'clap' ? '0,1,2,3,4,5,6' : String(index % clips[id].length);
       const missing = heard.join() !== expected;

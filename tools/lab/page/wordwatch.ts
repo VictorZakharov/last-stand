@@ -681,13 +681,15 @@ export async function watch(lab: Lab, options: { service: boolean; late?: number
           continue;
         }
         const head = G.player.model.joints!.head;
-        const measure = emoteLips(head);
-        let opened = false, rounded = false;
+        const measure = emoteLips(G.player.model);
+        let opened = false, closed = false, rounded = false;
         await lab.step(205, undefined, () => {
-          const { gap, inward } = measure();
-          if (gap < 3) return;
-          const wide = inward < .6;
-          if (wide ? opened : rounded || !opened || inward < 1.3) return;
+          // (his mouth open on the first word, and shut again to the second)
+          const { open } = measure();
+          if (opened && open < .2) closed = true;
+          if (open < .3) return;
+          const wide = !opened;
+          if (!wide && (rounded || !closed)) return;
           if (wide) opened = true;
           else rounded = true;
           if (waves.length > 3) return;

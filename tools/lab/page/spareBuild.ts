@@ -1,8 +1,6 @@
 // Time the actual offstage build. A queue piece number alone can't say whether the page
 // built a mesh, merged it or sent it to the engine. Keep the simplifier in its real worker.
 import { spareSteps } from '../../../src/game/hall';
-import { preloadHeads } from '../../../src/entities/models/head';
-import { heroDetail } from '../../../src/entities/models/armor';
 import { MESHES_ADDED } from '../../../src/engine/slowMeshes';
 import { perfClock } from '../../../src/core/perfClock';
 import { detailOnPage } from './lab';
@@ -60,7 +58,6 @@ async function oneSpare(round: number): Promise<Checked> {
 
 /** Run the actual generator three times, without drawing a frame inside a measured span. */
 export async function spareBuild(): Promise<Checked[]> {
-  await preloadHeads(heroDetail());
   const now = perfClock.now;
   perfClock.now = window.__labClock.realNow;
   detailOnPage(false);

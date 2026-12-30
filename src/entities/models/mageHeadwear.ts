@@ -3,12 +3,12 @@
 import { Node, Vec3, type Material } from '../../engine/api/index.ts';
 import { TAU, lerp } from '../../util';
 import { gem, plate, taperTube, type SurfaceFn } from './armor';
-import { type Head } from './head';
+import type { HeadPlace } from './head';
 import { lozenge } from './mageRegalia';
 import { Sculpt } from './shapes';
 
 /** Give the background builder a break between fittings and between the crown's leaves. */
-export function* mageHeadwear(head: Head, gold: Material, bronze: Material, steel: Material, cloth: Material, bezel: Material, ruby: Material) {
+export function* mageHeadwear(head: HeadPlace, gold: Material, bronze: Material, steel: Material, cloth: Material, bezel: Material, ruby: Material) {
   const pieces = new Sculpt();
   const mount = (name: string) => {
     const node = new Node();

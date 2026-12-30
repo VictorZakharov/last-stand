@@ -1,58 +1,15 @@
 // From a seated pose, bring the feet up, pivot on the quilt, then ease the
 // shoulders and head down. The same motion in reverse can start at any point.
-import { CanvasTexture, LitMaterial, Mesh, Quat, SRGBColorSpace, Vec3, type Node } from '../../engine/api/index.ts';
+import { Quat, Vec3, type Node } from '../../engine/api/index.ts';
 import type { Model, SitState } from '../../types';
 import { poseHand } from '../../entities/models/hands';
 import { clampWrist } from '../../entities/models/anatomy';
+import { grownOn } from '../../entities/models/person/heroHead';
 import { SEAT } from '../../world/seatKit';
 
 function beat(t: number, start: number, end: number) {
   const u = Math.max(0, Math.min(1, (t - start) / (end - start)));
   return u * u * (3 - 2 * u);
-}
-
-// The eye spheres have planar UVs. Paint the meeting edges of the lids on
-// them while shut, using the hero's own complexion and leaving shared faces intact.
-let lashes: CanvasTexture | undefined;
-function lidMap() {
-  if (lashes) return lashes;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
-  const c = canvas.getContext('2d')!;
-  const shade = c.createLinearGradient(0, 26, 0, 94);
-  shade.addColorStop(0, '#b9a7a2');
-  shade.addColorStop(.47, '#fffaf6');
-  shade.addColorStop(1, '#ddc4ba');
-  c.fillStyle = shade;
-  c.fillRect(0, 0, 128, 128);
-  c.strokeStyle = '#4a3029';
-  c.lineWidth = 4;
-  c.beginPath();
-  c.moveTo(0, 61);
-  c.quadraticCurveTo(64, 84, 128, 61);
-  c.stroke();
-  lashes = new CanvasTexture(canvas);
-  lashes.colorSpace = SRGBColorSpace;
-  return lashes;
-}
-
-const lids = new WeakMap<Node, () => void>();
-function closeEyes(head: Node) {
-  if (lids.has(head)) return;
-  const eyes: Mesh[] = [];
-  const lid = new LitMaterial({ map: lidMap(), roughness: .86 });
-  head.traverse(node => {
-    if (!(node instanceof Mesh)) return;
-    if (node.name === 'eye') eyes.push(node);
-    if (node.name === 'ear' && node.material instanceof LitMaterial) lid.color.copy(node.material.color);
-  });
-  const open = eyes.map(eye => eye.material);
-  for (const eye of eyes) eye.material = lid;
-  lids.set(head, () => {
-    eyes.forEach((eye, i) => eye.material = open[i]);
-    lid.dispose();
-    lids.delete(head);
-  });
 }
 
 const x = new Vec3(1, 0, 0), y = new Vec3(0, 1, 0), palm = new Vec3();
@@ -69,8 +26,8 @@ export function bedPose(model: Model, sit: SitState | null, time: number) {
   const j = model.joints;
   if (!j) return;
   const r = sit?.recline ?? 0, t = Math.abs(r);
-  if (t > .91) closeEyes(j.head);
-  else lids.get(j.head)?.();
+  const head = grownOn(model);
+  if (head) head.asleep = t > .91;
   if (!r || !sit) return;
   const side = Math.sign(r), k = j.root.scale.x;
   // Let the pelvis roll back as the knees come up, leaving room for

@@ -124,12 +124,12 @@ export interface KitLooks {
     uWound: { value: Vec4 } };
   near: { value: number };
   rim: { value: Color };
-  /** the hood's shade (`Head.shade`): how deep, where up the mesh it's full, where it's gone, how much more aside */
-  shade: { value: Vec4 };
+  /** what it and every copy of it share: which kit material it is (`sameKitMaterial` in models/kitTwin.ts) */
+  original: object;
   /** a worn item's glow in its rarity's colour (`ITEM_GLOW`), black for none: the material's own, never the kit's */
   aura: { value: Color };
-  /** a painted face's hair moved to another colour (`kit.face`, models/head.ts `setHair`): the picked colour less the
-   *  face's own, in the paint's sRGB, added in the share of hair its roughness map's blue holds; none, as painted */
+  /** a painted face's hair moved to another colour (`kit.face`, world/castle/folkHead.ts `setHair`): the picked colour
+   *  less the face's own, in the paint's sRGB, added in the share of hair its roughness map's blue holds; none, as painted */
   hair: { value: Vec3 };
   /** whether the material reads `hair` (`kit.face`'s alone) */
   hairTinted: boolean;
@@ -156,13 +156,9 @@ export function createKit(edgeColor: ColorRepresentation = 0x66ffcc) {
    * (a variant each made 26 more programs at boot, each compiled for half a second on a first visit's ANGLE).
    */
   function patch<M extends Material>(m: M, near = false, rim?: Color, hairTinted = false): M {
-    // (in a hood's shade, `Head.shade`: x how deep, y where up the mesh it's full, z where it's gone, w how much more
-    // towards the sides; the game's shadow map is too coarse to shade a face under a brim)
-    const shade = { value: new Vec4() };
-    m.userData.shade = shade;
     // (what the engine reads its looks from, off the material drawn; a property of its own, not copied to a clone)
     const looks: KitLooks = {
-      u, near: { value: near ? 1 : 0 }, rim: { value: rim ?? new Color(0) }, shade,
+      u, near: { value: near ? 1 : 0 }, rim: { value: rim ?? new Color(0) }, original: {},
       aura: { value: new Color(0) }, hair: { value: new Vec3() }, hairTinted,
     };
     Object.defineProperty(m, 'kitLooks', { value: looks, configurable: true });
@@ -178,8 +174,8 @@ export function createKit(edgeColor: ColorRepresentation = 0x66ffcc) {
     /** a standard material with a rim of `rim` light at glancing angles (skin, cloth) */
     rim: (p: LitParameters, rim: ColorRepresentation, strength = 1) =>
       patch(new LitMaterial(p), false, new Color(rim).multiplyScalar(strength)),
-    /** `rim`'s, for a painted face (models/head.ts): its hair's colour moved by a uniform (`KitLooks.hair`), a program of
-     *  its own every face shares, whatever colour (`KitLooks.hair`) */
+    /** `rim`'s, for a painted face, which only the castle's folk have (world/castle/folkHead.ts): its hair's colour moved by a
+     *  uniform (`KitLooks.hair`), whatever colour */
     face: (p: LitParameters, rim: ColorRepresentation, strength = 1) =>
       patch(new LitMaterial(p), false, new Color(rim).multiplyScalar(strength), true),
     // Unlit glow (eyes, crystals) - still dissolves via patch on MeshStandard with black base.
@@ -192,8 +188,8 @@ export function createKit(edgeColor: ColorRepresentation = 0x66ffcc) {
 }
 
 /** `copy`, a copy of a kit's material, given its looks, which `clone` leaves behind (what they read are the kit's own
- *  uniforms, so it shows them as its original does; and its hood's shade, which says what it's a copy of:
- *  `sameKitMaterial` in models/kitTwin.ts). */
+ *  uniforms, so it shows them as its original does; and which it's a copy of: `sameKitMaterial` in
+ *  models/kitTwin.ts). */
 export function sameLooks(copy: Material, original: Material): void {
   const { kitLooks } = original as { kitLooks?: KitLooks };
   if (kitLooks) (copy as unknown as { kitLooks: KitLooks }).kitLooks = kitLooks;
@@ -201,12 +197,9 @@ export function sameLooks(copy: Material, original: Material): void {
 
 /** A kit material's copy of its own, drawn by the same look, its glow (`kitLooks.aura`) its own: an item's parts
  *  glow in its rarity's colour, the rest of the hero's in that material not (models/itemGlow.ts). Dyed with its
- *  original (models/dye.ts finds it by the shade they share, `sameKitMaterial` in models/kitTwin.ts). */
+ *  original (models/dye.ts finds it by the mark they share, `sameKitMaterial` in models/kitTwin.ts). */
 export function kitCopy<M extends Material>(original: M): M {
   const copy = original.clone() as M;
-  // (its hood's shade its original's, the uniform the hook binds: `clone` copies user data through JSON, and the
-  // head's `shade` set a plain object's value)
-  copy.userData.shade = original.userData.shade;
   ownAura(copy, original);
   return copy;
 }

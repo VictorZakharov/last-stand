@@ -68,7 +68,6 @@ import type { Profile } from '../types';
 import { ilvlReached, legalFrom, legalGear } from '../loot/legal';
 import { LEGAL } from '../data/legal';
 import { lookOf as heroLookOf, type HeroLook } from '../data/heroLooks';
-import { buildableLook, readyLook } from '../game/looks';
 import { isWarm, want, warmed } from '../game/warm';
 
 import { PROTOCOL } from './protocol';
@@ -1431,16 +1430,13 @@ function onLook(from: string, look: Look): void {
   legalGear(look.eq, look.best);
   cleanRating(look);
   peer.look = look;
-  // a new class is a new character, and so is a new look (its head); new gear re-dresses the one there, a new hair
-  // colour colours his hair (a uniform's)
+  // a new class is a new character; new gear re-dresses the one there, and another look puts another head on him
   const hl = heroLookOf(CLASSES[look.cls].model, look.hl);
-  // (a look not made here yet keeps the copy he has, in the look it's built in, till it's made: `restyleWhenMade`)
-  if (peer.player && peer.player.cls.id === look.cls && peer.player.heroLook.preset === buildableLook(look.cls, hl).preset) {
+  if (peer.player && peer.player.cls.id === look.cls) {
     peer.player.recomputeStats(look.eq);
     if (peer.emptyHands === peer.player) showCarriedGear(peer.player, false);
     receivePortrait(peer.player, look.av ?? null);
-    if (peer.player.heroLook.hair !== hl.hair) peer.player.setHair(hl.hair);
-    if (peer.player.heroLook.preset !== hl.preset) restyleWhenMade(peer, hl);
+    if (peer.player.heroLook.hair !== hl.hair || peer.player.heroLook.preset !== hl.preset) peer.player.wearLook(hl);
   } else {
     const at = peer.player?.pos.clone(), facing = peer.player?.facing ?? Math.PI;
     dropPlayer(peer);
@@ -1667,14 +1663,10 @@ function addPeer(id: string, slot: number, look: Look, tag: string, colour: Hero
   if (tag) chatNote(`${tag} is in the room`);
 }
 
-/** `made`: his look's workers have answered (built in it, made or not). */
-function makePlayer(peer: Peer, made = false): void {
+function makePlayer(peer: Peer): void {
   if (!peer.look || !CLASSES[peer.look.cls]) return;
   if (role.current === 'guest' && !peer.colour) return; // wait for the host's allocation, not another guest's claim
-  // (in his look where it's made here, else in one that is, and again in his once the workers have made it)
-  const look = heroLookOf(CLASSES[peer.look.cls].model, peer.look.hl), built = buildableLook(peer.look.cls, look);
-  if (!made && built.preset !== look.preset) restyleWhenMade(peer, look);
-  const p = new Player(peer.look.cls, peer.look.eq, false, undefined, made ? look : built);
+  const p = new Player(peer.look.cls, peer.look.eq, false, undefined, heroLookOf(CLASSES[peer.look.cls].model, peer.look.hl));
   p.slot = active && alongside(peer.id) ? active.party.indexOf(peer.id) : peer.slot;
   p.tag = peer.tag;
   receivePortrait(p, peer.look.av ?? null);
@@ -1684,22 +1676,6 @@ function makePlayer(peer: Peer, made = false): void {
   placeSpawns();
   p.reset();
   syncAway();
-}
-
-/** `peer`'s copy built again in look `look` once the workers have made it here, if he still wants it then (his class
- *  and look unchanged meanwhile; a message of new gear leaves it so). */
-function restyleWhenMade(peer: Peer, look: HeroLook): void {
-  const cls = peer.look!.cls;
-  void readyLook(cls, look).then(() => {
-    const now = peer.look, p = peer.player;
-    if (!now || now.cls !== cls || !p || !session.peers.has(peer.id)) return;
-    if (heroLookOf(CLASSES[cls].model, now.hl).preset !== look.preset || p.heroLook.preset === look.preset) return;
-    const at = p.pos.clone(), facing = p.facing;
-    dropPlayer(peer);
-    makePlayer(peer, true);
-    peer.player?.place(at, facing);
-    hooks.changed();
-  });
 }
 
 function dropPlayer(peer: Peer): void {

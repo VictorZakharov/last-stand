@@ -12,7 +12,7 @@
 // (his far detail, his gear shown or hidden). `?stillAsOne=0` draws each part on its own.
 import {
   AttachedBindMode, Attribute, Bone, Color, DetachedBindMode, FIELDS, Geometry, InstancedMesh, LookMaterial, Mat3,
-  Mat4, Material, Mesh, Node, Skeleton, SkinnedMesh, StaticDrawUsage, TypedArray, Vec3, Vec4,
+  Mat4, Material, Mesh, Node, Skeleton, SkinnedMesh, StaticDrawUsage, TypedArray, Vec3,
 } from '../../engine/api/index.ts';
 import { layCopied, layTriangles, layTurned, usedVertices, type Used, type BoneMatrices } from '../../engine/pkg/bulwark.js';
 import { perfClock } from '../../core/perfClock';
@@ -69,19 +69,16 @@ function mergeable(mesh: SkinnedMesh): boolean {
     && normal.array instanceof Float32Array;
 }
 
-/** what the kit's patch gives a material (`core/materials.ts`): its looks read off it, and its hood's shade */
+/** what the kit's patch gives a material (`core/materials.ts`): its looks read off it */
 interface KitLooked {
   kitLooks?: { aura: { value: Color }; rim: { value: Color }; near: { value: number };
     hair: { value: Vec3 } };
 }
 
-/** Whether `material` draws by the place in its mesh's own space (a worn item's glow, a hood's shade), which a merge
- *  moves. */
+/** Whether `material` draws by the place in its mesh's own space (a worn item's glow), which a merge moves. */
 function readsOwnSpace(material: Material): boolean {
   const aura = (material as KitLooked).kitLooks?.aura.value;
-  if (aura && (aura.r > 0 || aura.g > 0 || aura.b > 0)) return true;
-  const shade = (material.userData.shade as { value: Vec4 } | undefined)?.value;
-  return !!shade && shade.x > 0;
+  return !!aura && (aura.r > 0 || aura.g > 0 || aura.b > 0);
 }
 
 /** ids of the objects a material holds that are compared by what they are (a hook, a map) */

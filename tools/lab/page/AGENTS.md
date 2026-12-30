@@ -153,6 +153,7 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   village first (`toLobby`): the set-up's run kept him out of it. Every boot asks for the heroes as it ends, `--cold`
   too, so read as the boot left them it measured nothing.
 - `haze.ts`: the weapons are the named ones a blow is measured by and whatever else a hand holds (`isHeld`: the staff, the bow): by name alone the mage's and the ranger's runs said "no weapons in the frame" with the staff filling a third of it.
+- `heroHeads.ts`: waits for his grown head.
 - `heroPick.ts` tests plain pools by descriptor. Printed names include a prefix and constants. For the first frame
   after Enter use `heropick --startup --profile`, then `profileread --within drawFirstVillage`. Check texture
   labels alongside Chrome thread time from `--threads`. The old sky bake wrote 149,184 bytes to `openings` with zero new scene textures.
@@ -280,7 +281,7 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
 - `storeCells.ts`, `storeDrag.ts`: `lab storecells` reads both grids off the page as `renderMenu` lays them (each `.sitem`'s `data-item`, in order), after each step: a mouse drag onto an empty stash cell (scrolled into sight; a short screen's rail turned to the gear first, or the inventory's cells read 0 by 0), a Shift-right-click sent as a `contextmenu` event, a load, a bank. The set-up starts a run, so it leaves for the village first (`toLobby`): opened in a run, the chest's panels read `null`. Its drags within a grid aim at cells in sight: an empty inventory cell past the planted items is under the panel's fold, its page box no cell drawn there, and the drop landed on a stash item (it aims at the hole the drag to the stash left). Each drag reads its grid lit while held and pictures the panels close up (`panelsClip`). Planted items of one rarity and level tie in worth, and the first bank's "weakest" was one of several; one is planted weaker than all, a common of level 1 with no stats (rolled till it ranked below every planted item, it failed to in 50 rolls once). It reads `STORE_CELLS` off a namespace import, which main hasn't got: a named import stops the page loading on an A/B's other side. What it shares with `wearswaps` (the grids as drawn, the chest opened, a held drag, the close-up) is `storeDrag.ts`.
 - `studio.ts`, `looks.ts`: the studio draws by the engine (`drawRust` with a scene and a camera of its own), its
   tile read off the engine's canvas in the task that drew it; three's `readPixels` it used before has no drawing
-  buffer under the engine, and `hood`, `hands`, `weapons`, `turnaround`, `neck`, `herolooks` and `maps --pictures`
+  buffer under the engine, and `hood`, `hands`, `weapons`, `turnaround`, `herolooks` and `maps --pictures`
   stopped at their first picture. A picture is drawn again on the browser's time until no draw is left out for a
   pipeline still compiling (the studio's lights ask for 11 of their own), with a plain grade (no vignette, no bloom)
   and the game's particles held out (the engine draws their pools with any scene: the lobby's motes were dots on the

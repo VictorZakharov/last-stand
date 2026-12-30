@@ -8,16 +8,14 @@ import { charcoalSurface } from './charcoal';
 import { needlesSurface, rootWoodSurface } from './rootWood';
 import { shaleSurface } from './shale';
 import { driedHideSurface } from './driedHide';
-import { faceData, type HeadGrid } from '../entities/models/face';
 import { ashlarSpan, fract, hash3, jointBevel, latticeCells, latticeFbm, latticeNoise, mix, smoothstep, wrap, type Cells, type Field } from './patterns';
 
 /** Per-pixel output of a PBR sampler: height, albedo rgb (0..1), roughness; `molten` where the map says how near a
  *  seam a point lies (a lava crust's: the roughness map's blue, which the kit's look lights). */
 export interface PBRSample { h: number; r: number; g: number; b: number; rough: number; molten?: number }
 type PBRSampler = (u: number, v: number, out: PBRSample) => void;
-/** A material's maps as RGBA pixels, `size` square (or `size` wide and `height` tall); a face's with the ray grid it
- *  was painted on, which its head is built on (cast once, by the worker painting it). */
-export interface PBRData { size: number; height?: number; albedo: Uint8ClampedArray<ArrayBuffer>; normal: Uint8ClampedArray<ArrayBuffer>; rough: Uint8ClampedArray<ArrayBuffer>; grid?: HeadGrid }
+/** A material's maps as RGBA pixels, `size` square (or `size` wide and `height` tall). */
+export interface PBRData { size: number; height?: number; albedo: Uint8ClampedArray<ArrayBuffer>; normal: Uint8ClampedArray<ArrayBuffer>; rough: Uint8ClampedArray<ArrayBuffer> }
 
 // Builds albedo / normal / roughness maps from per-pixel callbacks. The roughness map's red channel (which no material
 // reads: roughness is green) keeps the height, 0 at the map's lowest point and 1 at its highest, for the floors'
@@ -1138,7 +1136,7 @@ const shale = (): PBRData => buildPBR(512, shaleSurface(), 2.2);
 const driedHide = (): PBRData => buildPBR(512, driedHideSurface(), 2.4);
 
 /** Every recipe, by name; its arguments are part of what it makes. */
-export const RECIPES = { herringbone, lavaCrust, carving, castleStone, charcoal, shale, driedHide, cobblestone, ashlar, flagstone, marble, slate, rock, granite, limestone, moss, grunge, wood, rootWood, needles, boards, floorboards, limewash, hammered, burlap, forestFloor, soil, bark, leather, oiled, skin, wool, felt, mail, cloth, steel, fur, bowWood, turnery, face: faceData };
+export const RECIPES = { herringbone, lavaCrust, carving, castleStone, charcoal, shale, driedHide, cobblestone, ashlar, flagstone, marble, slate, rock, granite, limestone, moss, grunge, wood, rootWood, needles, boards, floorboards, limewash, hammered, burlap, forestFloor, soil, bark, leather, oiled, skin, wool, felt, mail, cloth, steel, fur, bowWood, turnery };
 export type RecipeName = keyof typeof RECIPES;
 export type RecipeArgs<N extends RecipeName> = Parameters<(typeof RECIPES)[N]>;
 export const recipeKey = (name: RecipeName, args: readonly unknown[]): string => `${name}(${args.join(',')})`;
@@ -1166,10 +1164,8 @@ export async function photosFor(name: RecipeName): Promise<void> {
  */
 export const PRELOAD: { [N in RecipeName]: [N, RecipeArgs<N>] }[RecipeName][] = [
   // steel first, as the heroes' engraving is painted over it as they're built (the others are only drawn); then the
-  // longest first, so the workers finish together (handed out in the lobby's order: core/textures.ts
-  // `inTheLobbysOrder`, the hero it shows his face first)
+  // longest first, so the workers finish together
   ['steel', []],
-  ['face', ['warrior']], ['face', ['mage']], ['face', ['ranger']],
   ['rock', [17]], ['marble', [33, 5]], ['cobblestone', []], ['slate', [33, 2, 2]], ['bark', []], ['forestFloor', []], ['soil', []],
   ['flagstone', [47, 5]], ['moss', [5]], ['granite', [7]], ['limestone', [11]], ['ashlar', [33, 2, 2]], ['ashlar', [21, 6, 3]], ['grunge', []], ['wood', []], ['burlap', []], ['herringbone', []],
   ['floorboards', []], ['limewash', []], ['lavaCrust', []], ['shale', []],

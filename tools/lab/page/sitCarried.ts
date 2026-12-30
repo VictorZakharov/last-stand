@@ -541,6 +541,8 @@ function partsOf(lab: Lab): Part[] {
     const hung = hungFrom(mesh, joints);
     if (!hung) return;
     const { group, joint } = hung;
+    // (his grown body and what grows on its head: himself, not carried)
+    if (group.userData.unposed) return;
     const inHand = hands.some((hand) => joint === hand || isUnder(joint, hand));
     if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
     const corners = cornersOf(mesh.geometry.boundingBox!);

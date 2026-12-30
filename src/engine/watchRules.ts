@@ -10,8 +10,8 @@ import { itemGlowUniforms, type KitLooks } from '../core/materials';
 /**
  * Whether a kit's `material` has numbers of its own that move as the game runs: a fur's sway (its clock, its lag)
  * or a worn item's glow (its clock). The kit's flash, dissolve, frost and char are its thing's (`ownNumbers.ts`),
- * and what else a kit's material shows (its glow's colour, its hood's shade, its hair's colour) is told as it's set
- * (`noteChanged`: `ItemGlows.set`, `shade` and `setHair` in models/head.ts). Every foe's material was asked every
+ * and what else a kit's material shows (its glow's colour, the castle's folk's hair) is told as it's set
+ * (`noteChanged`: `ItemGlows.set`, `setHair` in world/castle/folkHead.ts). Every foe's material was asked every
  * frame whether these had moved: a third of a slowed CPU's render at wave 36.
  */
 function kitMoves(material: AnyMaterial): boolean {

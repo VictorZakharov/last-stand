@@ -31,10 +31,16 @@ function writtenAttributes(nodes: readonly Node[]): Attribute[] {
 /** three's static draw usage, the attributes' default (`material/constants.ts`) */
 const STATIC = 35044;
 
-/** The parts of the model under `root` a pose is read from or laid onto. */
+/** The parts of the model under `root` a pose is read from or laid onto: all but what's put on him on the page alone
+ *  (`userData.unposed`: his grown head, which his mirror has none of). */
 export function poseParts(root: Node): PoseParts {
   const nodes: Node[] = [];
-  root.traverse((node) => nodes.push(node));
+  const gather = (node: Node): void => {
+    if (node.userData.unposed) return;
+    nodes.push(node);
+    for (const child of node.children) gather(child);
+  };
+  gather(root);
   const attributes = writtenAttributes(nodes);
   return { nodes, attributes, versions: attributes.map((attribute) => attribute.version) };
 }

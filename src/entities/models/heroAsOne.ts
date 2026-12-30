@@ -5,11 +5,10 @@
 // over shared vertex buffers (zero re-simplification of merged meshes).
 // Materials that share identical non-color, non-repeat PBR state collapse via linear vertex colors and pre-scaled UVs.
 // Dynamic cloths (`DynamicDrawUsage`), hands (`drawsAlone` / dual-quaternion), swaying fur (`drawsAlone`), hooded faces
-// reading local space (`shade`), transparent parts, and first-person / `StillAsOne` states remain untouched.
+// reading local space, transparent parts, and first-person / `StillAsOne` states remain untouched.
 import {
   AttachedBindMode, Attribute, Bone, Color, DetachedBindMode, Geometry, InstancedMesh, LitMaterial, LookMaterial,
   Mat3, Mat4, Material, Mesh, Node, RepeatWrapping, Side, Skeleton, SkinnedMesh, Sphere, StaticDrawUsage, Texture, Vec2, Vec3,
-  Vec4,
 } from '../../engine/api/index.ts';
 import { G } from '../../state';
 import {
@@ -33,15 +32,13 @@ import {
 } from './heroPieces';
 import { coarseIndex, detailSettled, shadowDetailVersion, shadowsWhole, tickDetail } from './shadowDetail';
 import { isViewModelActive } from '../viewModel';
-import { speakingHeroes } from '../heroEmote';
 
 /** Whether animated heroes merge rigid+skinned parts under Bulwark (`--tune heroAsOne.on=0` draws piece by piece;
  *  `colorMerge=0` merges only identical material instances without vertex-color/UV-repeat collapsing; `keep=0` merges
  *  every slot again at each rebuild; `stale=1`, `lab village --only heroKeptThroughSwap`'s canary, keeps a slot by its
- *  material alone, whatever its pieces now are; `colours=0`, `lab heroshade`'s canary, merges materials with vertex
- *  colours and without into one slot again; `apart=1`, `lab bothways`' canary, draws him in his pieces whole while a
+ *  material alone, whatever its pieces now are; `apart=1`, `lab bothways`' canary, draws him in his pieces whole while a
  *  gear change waits to be merged). */
-export const HERO_AS_ONE = tunable('heroAsOne', { on: 1, colorMerge: 1, keep: 1, stale: 0, colours: 1, apart: 0 });
+export const HERO_AS_ONE = tunable('heroAsOne', { on: 1, colorMerge: 1, keep: 1, stale: 0, apart: 0 });
 
 /** The slot's signature up to its pieces: what `stale` keeps a slot by. */
 const headOf = (signature: string): string => signature.slice(0, signature.indexOf('#'));
@@ -127,11 +124,7 @@ function shownUnder(object: Node, root: Node): boolean {
 }
 
 function readsOwnSpace(material: Material): boolean {
-  const looks = (material as { kitLooks?: KitLooks }).kitLooks;
-  const shade = (material.userData.shade as { value?: Vec4 } | undefined)?.value ?? looks?.shade.value;
-  if (shade && shade.x > 0) return true;
-  if (material.userData.triplanar) return true;
-  return false;
+  return !!material.userData.triplanar;
 }
 
 /** Why `mesh` can't be merged into a hero's unified skinned meshes, or null where it can (the lab's census says it
@@ -141,8 +134,6 @@ export function apartBecause(mesh: Mesh, layer = WORLD_LAYER): string | null {
   if (mesh.onBeforeRender) return 'its own draw hook';
   if (mesh.renderOrder !== 0) return 'a draw order';
   if (mesh.userData.drawsAlone) return 'drawn alone';
-  // (merged, it and what it crosses are one slot, which the pool draws in any order: `pieceWanted`, heroClusters.ts)
-  if (mesh.userData.crossesItsLook) return 'crosses its own look';
   if (mesh.layers.mask !== (1 << layer)) return 'its layers';
   const skinned = mesh as SkinnedMesh;
   if (skinned.isSkinnedMesh && (!skinned.skeleton || skinned.bindMode !== AttachedBindMode)) return 'its skin\'s bind';
@@ -223,17 +214,16 @@ function slotKeyOf(mesh: Mesh, material: Material): SlotKeyResult {
   const lookPart = looks
     ? `k:${looks.near.value}|${looks.rim.value.r.toFixed(4)},${looks.rim.value.g.toFixed(4)},${looks.rim.value.b.toFixed(4)}`
       + `|${looks.aura.value.r.toFixed(4)},${looks.aura.value.g.toFixed(4)},${looks.aura.value.b.toFixed(4)}`
-      + `|${looks.hairTinted ? 1 : 0}|${looks.hair.value.x.toFixed(4)},${looks.hair.value.y.toFixed(4)},${looks.hair.value.z.toFixed(4)}`
     : 'p';
 
   const key = [
-    'lit',
+    material.colorWrite ? 'lit' : 'shadow alone',
     mesh.receiveShadow ? 1 : 0,
     material.side,
     material.flatShading ? 1 : 0,
     // (a slot keeps its first material's vertex colours: the ears' plain skin has them and the neck's hasn't, and
     // merged into one slot the neck's colours were left 0, drawn black under the jaw, round 24)
-    HERO_AS_ONE.colours && material.vertexColors ? 1 : 0,
+    material.vertexColors ? 1 : 0,
     material.roughness.toFixed(4),
     material.metalness.toFixed(4),
     material.clearcoat.toFixed(4),
@@ -645,23 +635,24 @@ export class HeroAsOne {
     }
   }
 
+  /** `piece` put on him since: silenced with the rest of him while they are. */
+  castsToo(piece: Mesh): void {
+    if (!this.muted) return;
+    this.muted.add(piece);
+    piece.castShadow = false;
+  }
+
   /** Syncs the hero's merged meshes, LOD index swap, and shadow caster detail; called once per hero per frame. */
   sync(distance: number): void {
     if (this.parked && this.obj.parent && !this.obj.visible) return;
     this.parked = false;
-    // Draw the actual moving face, never its rigid copy in the merged skin.
-    // Keep the slots to reuse unchanged when the voice ends.
-    if (speakingHeroes.has(this.model)) {
-      this.setAside();
-      return;
-    }
     if (!HERO_AS_ONE.on || this.paused || isViewModelActive(this.model)) {
       if (this.built) this.clear();
       return;
     }
     // (hidden, his slots are kept for when he's shown again: dropped, a display spot's card, which hides him while the
     // camera is staged, had him merged anew as it closed, a frame of some 100 ms; the owner's review of #1321)
-    if (!this.obj.parent || !this.obj.visible) {
+    if (!this.obj.parent || !this.obj.visible || !this.model.root.visible) {
       this.setAside();
       return;
     }
@@ -1106,6 +1097,8 @@ export class HeroAsOne {
     };
 
     for (const [key, bucket] of sceneBuckets) {
+      // (what only casts his shadow, his grown head's twins, is in the casters' slots alone)
+      if (!bucket.baseMat.colorWrite) continue;
       const bakeColor = bucket.canColorMerge && bucket.multipleLooks;
       const signature = `scene|${key}|${bakeColor ? 1 : 0}|${bucket.parts[0].mesh.receiveShadow ? 1 : 0}#`
         + bucket.keys.join(';');

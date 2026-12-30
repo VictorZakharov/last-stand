@@ -59,7 +59,7 @@ import { creditOwed, loadProfile, savedClass, saveClass, addFromFloor, hasSavedC
 import { initGround, updateGround, clearGround, groundDrops, throwItem } from './game/groundItems';
 import { pr1339Floor } from './loot/pr1339Gear'; // PR 1339's legendary on the floor: to remove, unbind these lines only
 import { saveSlot, setSaveSlot } from './loot/saveSlots';
-import { buildableLook, chooseLooks, previewHallLooks, profileLook, readyLook } from './game/looks';
+import { chooseLooks, profileLook } from './game/looks';
 import { beginIntro, endIntro, introPlaying, pauseIntro, previewIntro, updateBiomeIntro } from './game/biomeIntro';
 import { initRun, startRun, updateRun, continueRun, bankRun, abandonRun, playerOut, endRun, reviveTrainingFall, restartTrainingWave, continueTrainingWave, restartTrial } from './game/run';
 import { updateFloaters } from './ui/floaters';
@@ -128,8 +128,8 @@ import { onHeroWrittenElsewhere } from './loot/heroElsewhere';
 import { enterPhoto, initPhoto, photoAllowed, photoFrame, photoKeys, photoOn } from './ui/photo';
 import { landscapeOnly } from './ui/landscape';
 import { initHeroSelect, openHeroSelect, closeHeroSelect, heroSelectOpen, heroSelectKeys, heroSelectShift, heroSelectSlotSwitched, placeChoice } from './ui/heroSelect';
-import { buildDaisAfterDraw, daisBuilding, hallHeroes, hallOpen, hallReady, prepareDaisBehind, queueHallBehind, slowRowStood, takeSpareHero,
-  retireAfterHall, retireHallAfterDraw, spawnDummies, updateHall } from './game/hall';
+import { buildDaisAfterDraw, daisBuilding, hallHeroes, hallOpen, hallReady, prepareDaisBehind, previewFocused, queueHallBehind, slowRowStood,
+  takeSpareHero, retireAfterHall, retireHallAfterDraw, spawnDummies, updateHall } from './game/hall';
 import { queueFurnitureAhead } from './furniture/game/furnitureAhead';
 import { behindBudget, buildBehind, buildingSoon, noteFrameRoom } from './game/behind';
 import { LobbyPace } from './game/rowSlices';
@@ -186,15 +186,14 @@ import { caughtUp, frameCatchesUp, holdTicks, stepTo, tickDue, tickTo, ticksHeld
 import { updateLowLife } from './core/lowLife';
 import { programsCompiledInGame } from './core/shaders';
 import { BIOMES, BIOME_IDS } from './data/biomes';
-import { CLASSES, CLASS_IDS } from './data/classes/index';
+import { CLASS_IDS } from './data/classes/index';
 import { startLoading, loadingStep, loadingDone, loadingFailed, loadingLeft, lobbyLaidOut, prepareExit } from './ui/loading';
 import { preloadTextures, startDeferredTextures } from './core/textures';
 import { tickItemGlow } from './core/materials';
 import { preloadHands } from './entities/models/hands';
 import { preloadSculpts } from './entities/models/form/sculpts';
-import { headFor, preloadHead, preloadHeads } from './entities/models/head';
+import { heroesAhead } from './entities/models/person/puttingOn';
 import { prepareClusters } from './engine/clustered';
-import { heroDetail } from './entities/models/armor';
 import { preloadEngraving } from './core/engraving';
 import { coatPanels } from './entities/models/mage';
 import { preloadStump } from './world/stump';
@@ -249,22 +248,12 @@ async function boot() {
   // the ground, wall and bark maps are made in workers meanwhile (they'd block the page for a second), the lobby's
   // first, and the heroes' hands sculpted: started before anything waits, as nothing they make
   // waits on the page
-  // (each hero's face as his look in the save slot has it, the one shown first: game/looks.ts)
   const selected = savedClass();
-  const faces = chooseLooks(saveSlot(), selected);
   const returning = hasSavedClass();
-  const selectedHead = (quality: number): Promise<void> => preloadHead(headFor(CLASSES[selected].model), quality);
-  const textures = preloadTextures(faces[0], faces, !returning);
+  const textures = preloadTextures(!returning);
   // (coarse at Very low's detail: a hand is 12,500 triangles otherwise, whatever the level)
   const detail = heroDetailAtBoot();
   const hands = preloadHands(detail <= COARSE_HANDS_UNDER);
-  // Start the active hero's head worker immediately on both first visits and returns so `buildHero`
-  // never waits behind the other two hall heroes' heads; kick off the remaining two heads next.
-  const firstHead = selectedHead(detail);
-  if (returning) void firstHead.then(() => preloadHeads(detail));
-  const headsIdle = !returning && navigator.hardwareConcurrency >= 16 && typeof requestIdleCallback === 'function'
-    ? requestIdleCallback(deadline => { if (deadline.timeRemaining() >= 3) void preloadHeads(detail); })
-    : undefined;
   preloadFlames();
   preloadVillageAssets();
   prepareExit();
@@ -286,6 +275,9 @@ async function boot() {
   // before the rest of the page sets up its input and starts the arena.
   prepareRenderQuality();
   compileBodyMaterials();
+  // (each hero's head as his look in the save slot has it, the one shown first, grown in their worker while the village is
+  // built, and what draws them compiled: game/looks.ts. Not sooner: how finely goes by the renderer's level)
+  heroesAhead(chooseLooks(saveSlot(), selected));
   // (a slow frame's mark names the render's pass that held it: perf/frameParts.ts)
   markPassesWith(framePart);
   noteSlowFramesWith(() => renderer.info.programs?.length ?? 0, () => {
@@ -329,24 +321,16 @@ async function boot() {
   initAltCursor(renderer.domElement);
   await painted();
   await loadingStep('Raising the walls');
-  if (headsIdle !== undefined) cancelIdleCallback(headsIdle);
   // (built on the maps' canvases as the workers paint them: nothing is drawn till all have come)
-  // The selected faces and boot detail are known before the village is built.
-  const earlyDetail = heroDetailAtBoot();
-  if (!returning) void preloadHeads(earlyDetail);
   const engraving = textures.ready('steel').then(preloadEngraving);
   G.arena = await buildArena(scene, renderer);
   G.arena.setHour(hourNow());
   // (and its lamps' shadows of what stands still, drawn once)
   prepareLamps(renderer, scene.getObjectByName('village')!);
   initQuality();
-  // (every hero's head and the engraved steel made in workers meanwhile, at the detail the heroes are built at: on a
-  // phone they froze the loading screen for 4.9 s in the hero's build, "phone has freezes during loading")
-  const liveDetail = heroDetail();
-  const myHead = earlyDetail === liveDetail ? firstHead : selectedHead(liveDetail);
-  if (earlyDetail !== liveDetail) void myHead.then(() => preloadHeads(liveDetail));
+  // (his hands and the engraved steel made in workers meanwhile)
   let waitingForHero = true;
-  const heroParts = Promise.all([hands, myHead, engraving]).then(() => { waitingForHero = false; });
+  const heroParts = Promise.all([hands, engraving]).then(() => { waitingForHero = false; });
   // On a return visit, foe sculpts and the forest stump are already cached in their own IndexedDB stores
   // (`sculpts` / `stumps`), so reading them back after `heroParts` costs almost no CPU and keeps them ready before
   // Start without waking workers during the live lobby. On a cold first visit they wait until after `loadingLeft`.
@@ -582,9 +566,8 @@ async function boot() {
   const shown = new Promise<void>(resolve => { showVillage = resolve; });
   warmAfterReveal(shown, loadingLeft);
   if (firstVisit) {
-    // Start pre-painting alternate cosmetic faces only once the loading screen has left so its two workers
-    // don't compete with default-face generation, WebGPU shader compiles, and the Hero Selection reveal.
-    void loadingLeft.then(() => { if (hallOpen()) previewHallLooks(() => hallOpen()); });
+    // (the other looks of the hero in focus only once the loading screen has left: their worker is the row's till then)
+    void loadingLeft.then(previewFocused);
   } else void loadingLeft.then(landscapeOnly);   // (a phone held upright is asked to turn as the village shows)
   await loadingStep('Setting the square');
   // (the chest's opening is no longer rehearsed here: its panels are the engine's now, and its first opening on a
@@ -608,6 +591,8 @@ async function boot() {
     await hallOverTheVillage();
     await painted();
   }
+  // (he's never seen without his head)
+  await G.player.headReady();
   // Warm player/village/arena/enemy live `dt > 0` JIT & lazy caches behind the loading screen (restoring clock
   // afterwards) so the first live frame at `revealed = true` doesn't stutter ~60–95 ms right as play starts (`0ME2-Z1G5`).
   const tBeforeWarm = G.time;
@@ -1391,15 +1376,13 @@ function switchSaveSlot(n: number) {
 }
 
 /**
- * The hero of `id` as his save in the slot in play has him now. The class on show in the look he wears takes the save's
- * gear, stats, hair and keys where he stands (a rebuild held the page some 170 ms, P0XN-9J38): nothing compiles, so
- * nothing need be warm. Another class or look is built (`swapHero`).
+ * The hero of `id` as his save in the slot in play has him now. The class on show takes the save's gear, stats, look
+ * and keys where he stands (a rebuild held the page some 170 ms, P0XN-9J38). Another class is built (`swapHero`).
  */
 function reloadHeroInPlace(id: string): void {
   readStashFilterAgain();
   const next = loadProfile(id);
-  const want = profileLook(next);
-  if (G.player.cls.id !== id || G.player.heroLook.preset !== want.preset) {
+  if (G.player.cls.id !== id) {
     swapHero(id);
     return;
   }
@@ -1407,7 +1390,7 @@ function reloadHeroInPlace(id: string): void {
   // (his keys are kept by weapon style: with his weapons held as before he kept the old ones, and the next key bound
   // wrote them over those that came down)
   G.player.readKeysAgain();
-  if (G.player.heroLook.hair !== want.hair) G.player.setHair(want.hair);
+  G.player.wearLook(profileLook(next));
   profileChanged();
 }
 
@@ -1516,37 +1499,29 @@ function openAtOneOfTheStarts(): void {
   faceCamera(start.facing);
 }
 
-/** The hero of `id` from the save slot in play takes the old one's place: a swap in place, not a respawn. `asked`:
- *  in his look as his profile has it, made or not (its workers have answered). */
-function swapHero(id: string, asked = false) {
+/** The hero of `id` from the save slot in play takes the old one's place: a swap in place, not a respawn.
+ */
+function swapHero(id: string) {
   const at = G.player.pos.clone(), facing = G.player.facing;
   G.player.dispose(retireAfterHall);
   // the old hero's skill visuals go with it
   clearProjectiles(); clearBurns(); clearEffects(); clearLights(); particles.clear();
   G.profile = loadProfile(id);
   const old = G.player;
-  // (a look not made yet built in one that is, and built again once it's come: `restyleHero`)
-  const look = asked ? profileLook(G.profile) : buildableLook(id, profileLook(G.profile));
-  G.player = takeSpareHero(id, G.profile) ?? new Player(id, G.profile.equipped, true, undefined, look);
+  G.player = takeSpareHero(id, G.profile) ?? new Player(id, G.profile.equipped, true, undefined, profileLook(G.profile));
   G.player.slot = old.slot;
   G.player.spawn.copy(old.spawn);
   G.players[G.players.indexOf(old)] = G.player;
   G.player.place(at, facing);
   buildHotbar(G.player);
   sendLook();
-  if (G.player.heroLook.preset !== profileLook(G.profile).preset) {
-    void readyLook(id, profileLook(G.profile)).then(() => { if (G.mode === 'menu' && !heroSelectOpen()) restyleHero(true); });
-  }
 }
 
-/** The lobby's hero in the look his profile has: another hair colour at once, another look built again (`swapHero`,
- *  its spare built in the hall as it was picked, `restyleHallHero`). */
-function restyleHero(asked = false): void {
-  const look = profileLook(G.profile);
-  if (G.player.cls.id !== G.profile.classId) return;
-  if (G.player.heroLook.preset !== look.preset) { swapHero(G.player.cls.id, asked); return; }
-  if (G.player.heroLook.hair === look.hair) return;
-  G.player.setHair(look.hair);
+/** The lobby's hero in the look his profile has: another hair colour at once, another head once it can be drawn. */
+function restyleHero(): void {
+  const look = profileLook(G.profile), { heroLook, cls } = G.player;
+  if (cls.id !== G.profile.classId || (heroLook.preset === look.preset && heroLook.hair === look.hair)) return;
+  G.player.wearLook(look);
   sendLook();
 }
 

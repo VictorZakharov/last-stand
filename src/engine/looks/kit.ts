@@ -2,22 +2,23 @@
 // dissolve (its pixels dropped by the noise, an edge glowing round the hole), frost and char over its colour, its
 // glow dimmed near the camera, a rim of light at glancing angles, the char's embers and a hit's flash. Found on a
 // material by its `kitLooks`, and shared by what it holds, so a kind's bodies still batch; a painted face's hair in
-// another colour, a worn item's glow in its rarity's colour, the hood's shade, the fur's sway
+// another colour (the castle's folk's), a worn item's glow in its rarity's colour, the fur's sway
 // (entities/models/furSway.ts), and a hand's maps read triplanar (entities/models/triplanar.ts). A held blade's highlights through the eyes are held to a most (`kit.u.uShine`).
 import type { LitMaterial, Material, Vec3 } from '../api/index.ts';
 import { ITEM_GLOW, NEAR_GLOW, itemGlowUniforms, type KitLooks } from '../../core/materials';
 import { WOUND_FROM, WOUND_WGSL } from '../../fx/wound';
+import { AURA_WGSL } from './aura';
 import { CRUST_WGSL } from './lavaCrust';
 import { rustLook, rustShader, type RustLook, type RustShader } from '../custom';
 
 /** how many of the look's numbers tell two materials apart (past them: the clocks, and the glow's shape) */
 const NUMBERS = 32;
 /** where the look's numbers are, in floats (`m.c`, four to a vec4) */
-const AT = { molten: 5, shade: 16, aura: 20, hairTinted: 23, hair: 24, fur: 27, lag: 28, triplanar: 31, auraClock: 32, furTime: 33, shape: 36,
+const AT = { molten: 5, aura: 20, hairTinted: 23, hair: 24, fur: 27, lag: 28, triplanar: 31, auraClock: 32, furTime: 33, shape: 36,
   loop: 40 };
 /** what each of `moved`'s numbers is, by where it starts: what a census says moved a material */
 const MOVED_BY: [number, string][] = [[0, 'version'], [2, 'glow strength'], [3, 'fur clock'], [4, 'fur lag'],
-  [7, 'aura'], [10, 'shade'], [14, 'hair'], [17, 'rim']];
+  [7, 'aura'], [10, 'hair'], [13, 'rim']];
 /** What moved the kit materials described again on the last frame a census was asked of (`lab perf`'s), by what
  *  moved first: the frame, and each count. */
 export const KIT_MOVED = { on: false, frame: -1, by: new Map<string, number>() };
@@ -39,12 +40,7 @@ interface Fur { lag: { value: Vec3 }; time: { value: number } }
 const KIT: RustShader = rustShader({
   name: 'kit',
   hooks: /* wgsl */ `${CRUST_WGSL}${WOUND_WGSL}
-fn kit_hash(start: vec3f) -> f32 {
-  var p = fract(start * 0.3183099 + 0.1);
-  p *= 17.0;
-  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-}
-fn kit_noise3(x: vec3f) -> f32 {
+${AURA_WGSL}fn kit_noise3(x: vec3f) -> f32 {
   let i = floor(x);
   var f = fract(x);
   f = f * f * (3.0 - 2.0 * f);
@@ -52,46 +48,6 @@ fn kit_noise3(x: vec3f) -> f32 {
       mix(kit_hash(i + vec3f(0.0, 1.0, 0.0)), kit_hash(i + vec3f(1.0, 1.0, 0.0)), f.x), f.y),
     mix(mix(kit_hash(i + vec3f(0.0, 0.0, 1.0)), kit_hash(i + vec3f(1.0, 0.0, 1.0)), f.x),
       mix(kit_hash(i + vec3f(0.0, 1.0, 1.0)), kit_hash(i + vec3f(1.0, 1.0, 1.0)), f.x), f.y), f.z);
-}
-
-// a worn item's glow (three's auraTendrils once, line for line): tendrils of light on its surface, drifting
-// up on a loop
-fn aura_wrap(x: f32, per: f32) -> f32 { return x - per * floor(x / per); }
-fn aura_hash(start: vec3f, per: f32) -> f32 { return kit_hash(vec3f(start.x, aura_wrap(start.y, per), start.z)); }
-fn aura_noise3(x: vec3f, per: f32) -> f32 {
-  let i = floor(x);
-  var f = fract(x);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(aura_hash(i, per), aura_hash(i + vec3f(1.0, 0.0, 0.0), per), f.x),
-      mix(aura_hash(i + vec3f(0.0, 1.0, 0.0), per), aura_hash(i + vec3f(1.0, 1.0, 0.0), per), f.x), f.y),
-    mix(mix(aura_hash(i + vec3f(0.0, 0.0, 1.0), per), aura_hash(i + vec3f(1.0, 0.0, 1.0), per), f.x),
-      mix(aura_hash(i + vec3f(0.0, 1.0, 1.0), per), aura_hash(i + vec3f(1.0, 1.0, 1.0), per), f.x), f.y), f.z);
-}
-fn aura_noise(p: vec3f, w: f32, per: vec2f) -> f32 {
-  let s = floor(w);
-  var f = fract(w);
-  f = f * f * (3.0 - 2.0 * f);
-  let s0 = aura_wrap(s, per.y);
-  let s1 = aura_wrap(s + 1.0, per.y);
-  let slice = vec3f(17.31, 7.0, 11.13);
-  return mix(aura_noise3(p + slice * s0, per.x), aura_noise3(p + slice * s1, per.x), f);
-}
-fn aura_fbm(p: vec3f, w: f32, per: vec2f) -> f32 {
-  return aura_noise(p, w, per) * 0.5 + aura_noise(p * 2.0 + 3.7, w * 2.0, per * 2.0) * 0.3
-    + aura_noise(p * 4.0 + 9.1, w * 4.0, per * 4.0) * 0.2;
-}
-fn aura_warp(p: vec3f, w: f32, per: vec2f) -> f32 {
-  return aura_noise(p, w, per) * 0.62 + aura_noise(p * 2.0 + 3.7, w * 2.0, per * 2.0) * 0.38;
-}
-fn aura_tendrils(at: vec3f, c: f32, shape: vec4f, looping: vec4f) -> f32 {
-  let p = at * shape.xyx - vec3f(0.0, c * looping.x, 0.0);
-  let w = c * looping.y;
-  let per = looping.xy;
-  let warped = vec2f(aura_warp(p * 0.5, w * 0.5, per * 0.5),
-    aura_warp(p * 0.5 + vec3f(5.0, 1.0, 3.0), w * 0.5 + 1.0, per * 0.5));
-  let tex = aura_fbm(p + vec3f(warped.x, warped.y, warped.x) * 2.2, w, per);
-  let strand = smoothstep(0.0, 1.0, 1.0 - abs(tex - shape.z) / shape.w);
-  return looping.z + strand * mix(0.4, 1.0, smoothstep(0.3, 0.5, warped.x));
 }
 
 fn near_wound(depth: f32) -> f32 {
@@ -240,12 +196,6 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
     // (its clock the frame's time over its cycle: every glow at one moment, none of them described again for it)
     (*s).emissive += aura * m.c[10].w * aura_tendrils(at, fract(g.cam_pos.w * m.c[8].x), m.c[9], m.c[10]);
   }
-  // (in a hood's shade, all its light dimmed: x how deep, y where up the mesh it's full, z where it's gone, w how
-  // much more aside)
-  let shade = m.c[4];
-  if (shade.x > 0.0) {
-    (*s).shade *= 1.0 - shade.x * clamp(smoothstep(shade.z, shade.y, at.y) + shade.w * abs(at.x), 0.0, 1.0);
-  }
   return true;
 }
 `,
@@ -254,8 +204,8 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
 function kitLook(kit: KitLooks, material: LitMaterial): RustLook {
   // (what the material showed by when it was last described: what the game changes on the material itself. The
   // kit's own numbers aren't the material's: they're its thing's, `ownNumbers.ts`)
-  const was = new Float64Array(20).fill(NaN);
-  const now = new Float64Array(20);
+  const was = new Float64Array(16).fill(NaN);
+  const now = new Float64Array(16);
   // (a copy of a fur's material holds a copy of its numbers, which nothing moves: three copies `userData` as JSON)
   const fur = (): Fur | undefined => {
     const sway = material.userData.fur as Fur | undefined;
@@ -280,14 +230,12 @@ function kitLook(kit: KitLooks, material: LitMaterial): RustLook {
       }
       const aura = kit.aura.value;
       now[7] = aura.r; now[8] = aura.g; now[9] = aura.b;
-      const shade = kit.shade.value;
-      now[10] = shade.x; now[11] = shade.y; now[12] = shade.z; now[13] = shade.w;
       const hair = kit.hair.value;
-      now[14] = hair.x; now[15] = hair.y; now[16] = hair.z;
+      now[10] = hair.x; now[11] = hair.y; now[12] = hair.z;
       // (the rim too: a hand's outline lit after its first draw, the mage's staff hand once the staff is put away,
       // was never sent, and stayed dark beside the other)
       const rim = kit.rim.value;
-      now[17] = rim.r; now[18] = rim.g; now[19] = rim.b;
+      now[13] = rim.r; now[14] = rim.g; now[15] = rim.b;
       let first = -1;
       for (let at = 0; at < now.length; at++) {
         if (now[at] !== was[at]) {
@@ -305,7 +253,7 @@ function kitLook(kit: KitLooks, material: LitMaterial): RustLook {
       out[AT.molten] = (material.userData.molten as number | undefined) ?? 0;
       kit.rim.value.toArray(out, 8);
       out.fill(0, 12, 15);
-      kit.shade.value.toArray(out, AT.shade);
+      out.fill(0, 16, AT.aura);
       kit.aura.value.toArray(out, AT.aura);
       out[AT.hairTinted] = kit.hairTinted ? 1 : 0;
       kit.hair.value.toArray(out, AT.hair);

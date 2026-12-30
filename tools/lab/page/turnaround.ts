@@ -9,6 +9,7 @@ import { everyLayer } from '../../../src/ui/kit/panelLayers';
 import type { KitLooks } from '../../../src/core/materials';
 import { Color, HemisphereLight, DirectionalLight, boundsOf, Box3, LitMaterial, Material, Mesh, Node, Vec3, Vec3Tuple, World } from './sceneApi.ts';
 import type { Lab, Fixture, Report, Pictured, Tile } from './lab';
+import { heroFinest } from './heroHeads';
 import { cameraOn, countsOf, shoot, studio, type Shot } from './studio';
 
 export interface TurnaroundOptions {
@@ -22,6 +23,10 @@ export interface TurnaroundOptions {
   parts?: boolean;
   /** Neutral, camera-relative light and no worn or emitted glow. */
   plain?: boolean;
+  /** his grown head in its finest, as close to him in play (without it the lab's own, the coarsest) */
+  finest?: boolean;
+  /** his hands close up in place of the rest: each from four sides, with what stands before it left out */
+  hands?: boolean;
 }
 
 /** The joint a mesh hangs from: the nearest of its ancestors that is one of the hero's joints, by its name there. */
@@ -68,7 +73,7 @@ function partsOf(lab: Lab, root: Node, total: number): string[] {
 interface View {
   name: string;
   from: Vec3Tuple;
-  frames: 'body' | 'head';
+  frames: 'body' | 'head' | 'handR' | 'handL';
 }
 
 const VIEWS: View[] = [
@@ -81,6 +86,20 @@ const VIEWS: View[] = [
   { name: 'head, quarter', from: [0.7, 0, 0.7], frames: 'head' },
   { name: 'head, back', from: [0, 0, -1], frames: 'head' },
 ];
+
+/** Each hand from the front, its back, behind and its palm (the hero's right is at -x). */
+const HANDS: View[] = (['handR', 'handL'] as const).flatMap((frames) => {
+  const out = frames === 'handR' ? -1 : 1;
+  const name = frames === 'handR' ? 'right hand' : 'left hand';
+  return [
+    { name: `${name}, front`, from: [0, 0.05, 1], frames },
+    { name: `${name}, its back`, from: [out, 0.05, 0.15], frames },
+    { name: `${name}, behind`, from: [0, 0.05, -1], frames },
+    { name: `${name}, its palm`, from: [-out, -0.1, 0.25], frames },
+  ] satisfies View[];
+});
+/** how far round a hand's joint its close-up frames (m), and how far below that joint it looks */
+const HAND_FRAME = { round: 0.085, below: 0.065 };
 
 /** what a head close-up frames round the head's joint (m): across, below it (the cowl, the collar), above it */
 const HEAD_FRAME = { across: 0.16, below: 0.14, above: 0.26 };
@@ -112,6 +131,12 @@ function intoStudio(lab: Lab, scene: World): { root: Node; back: () => void } {
 /** The box a view frames: his whole figure (the staff or the bow with it), or round his head. */
 function frameOf(lab: Lab, root: Node, view: View): Box3 {
   if (view.frames === 'body') return boundsOf(root);
+  if (view.frames !== 'head') {
+    const hand = lab.joints[view.frames].getWorldPosition(new Vec3());
+    hand.y -= HAND_FRAME.below;
+    const { round } = HAND_FRAME;
+    return new Box3(hand.clone().addScalar(-round), hand.clone().addScalar(round));
+  }
   const head = lab.joints.head.getWorldPosition(new Vec3());
   return new Box3(
     new Vec3(head.x - HEAD_FRAME.across, head.y - HEAD_FRAME.below, head.z - HEAD_FRAME.across),
@@ -212,6 +237,7 @@ function plainPhoto(scene: World, root: Node): () => void {
 /** The hero as he stands, pictured in the studio from each of `VIEWS`, beside the reference's panels. */
 export async function turnaround(lab: Lab, options: TurnaroundOptions): Promise<Report> {
   await lab.setup(options.fixture);
+  if (options.finest) await heroFinest(lab);
   const scene = studio(!!options.plain);
   const lines: string[] = [];
   const problems: string[] = [];
@@ -221,10 +247,15 @@ export async function turnaround(lab: Lab, options: TurnaroundOptions): Promise<
   const parts = options.parts ? partsOf(lab, placed.root, triangles) : [];
   const restore = options.plain ? plainPhoto(scene, placed.root) : null;
   try {
-    const shots: Shot[] = VIEWS.map((view) => ({
-      name: view.name,
-      camera: cameraOn(frameOf(lab, placed.root, view), view.from),
-    }));
+    const shots: Shot[] = (options.hands ? HANDS : VIEWS).map((view) => {
+      const frame = frameOf(lab, placed.root, view);
+      const camera = cameraOn(frame, view.from);
+      if (options.hands) {
+        camera.near = camera.position.distanceTo(frame.getCenter(new Vec3())) - 1.2 * HAND_FRAME.round;
+        camera.updateProjectionMatrix();
+      }
+      return { name: view.name, camera };
+    });
     const { tiles, least } = await shoot(lab, scene, shots);
     const counts = `${triangles.toLocaleString('en')} triangles in ${meshes} meshes shown`;
     lines.push(`${lab.player.cls.id}: ${counts}`);

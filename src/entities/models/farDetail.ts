@@ -158,7 +158,7 @@ function casterFor(mesh: Mesh, whole: Geometry, use: CasterUse): Geometry | null
   caster.userData.shared = true;
   kept.set(whole, caster);
   // (cast whole till it's handed over: made here in the draw, a hero's were met all at once there, `farHandOver`)
-  castersWaiting.push([mesh, caster]);
+  castersWaiting.push({ mesh, caster, forget: () => kept.delete(whole) });
   castersAsked.set(caster, new Set([mesh]));
   return null;
 }
@@ -192,8 +192,9 @@ export function casterHanded(mesh: Mesh): number {
  *  hero cast his whole body into the sun's map for good, `lab rustcheck`) */
 const castersAsked = new WeakMap<Geometry, Set<Mesh>>();
 
-/** the casters made and still to be handed over, each with a mesh it casts for */
-const castersWaiting: [Mesh, Geometry][] = [];
+/** the casters made and still to be handed over, each with a mesh it casts for, and how it's forgotten (made again if it's
+ *  asked for again) */
+const castersWaiting: { mesh: Mesh; caster: Geometry; forget: () => void }[] = [];
 
 /** What the heroes' and foes' detail has done since the page loaded, for a harness (`lab perf --partners`): shows
  *  (each mesh's geometry set again), the rungs and casters handed to the engine, the geometries the models swapped in
@@ -239,8 +240,14 @@ function handCastersOver(left: number): number {
     }
   }
   while (castersWaiting.length && left > 0) {
-    const [mesh, caster] = castersWaiting.shift()!;
+    const { mesh, caster, forget } = castersWaiting.shift()!;
     if (handed.has(caster)) continue;
+    // (all that asked were taken off him since: a dressed hero's own clothes, 285 of them with ten in the village)
+    if (![...castersAsked.get(caster) ?? [mesh]].some((asked) => asked.parent)) {
+      castersAsked.delete(caster);
+      forget();
+      continue;
+    }
     const standIn = new Mesh(caster, mesh.material);
     standIn.name = `${ownerName(mesh)} cast`;
     farHandOver.prepare?.([standIn]);
@@ -316,10 +323,11 @@ function inHand(mesh: Mesh): boolean {
   return false;
 }
 
-/** Whether `mesh` can draw from fewer triangles: one material. */
+/** Whether `mesh` can draw from fewer triangles: one material, and no detail of its own (`userData.ownDetail`: a grown
+ *  head's, whose hair taken for a hero's pieces was gone once his look or his gear was put on again). */
 function goesCoarse(mesh: Mesh): boolean {
   if (!mesh.isMesh || (mesh as InstancedMesh).isInstancedMesh) return false;
-  if (Array.isArray(mesh.material)) return false;
+  if (Array.isArray(mesh.material) || mesh.userData.ownDetail) return false;
   return true;
 }
 
@@ -386,6 +394,11 @@ export function farDetail(root: Node | readonly Mesh[], foe = false, whole = fal
   /** A loose piece can start drawing after a change of gear. Recheck its role when the layer moves. */
   const apartNow = (pair: Pair): boolean => {
     if (foe || !farPool.drawnApart) return true;
+    // (taken off him, as his own clothes are once his dressed body's come: asked again if it comes back)
+    if (!pair.mesh.parent) {
+      pair.mask = undefined;
+      return pair.apart = false;
+    }
     const mask = pair.mesh.layers.mask;
     if (pair.mask !== mask || pair.apart === undefined) {
       pair.mask = mask;

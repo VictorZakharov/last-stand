@@ -18,8 +18,8 @@ import { Sculpt, stripRig, lathe } from './shapes';
 import { ovalTube, wristBent, wristOf } from './wrist';
 import { belt, buckle, strap, plate, edgeTube, taperTube, Skirt, SkirtLimbs, armOffThigh, lod, type JointPoint } from './armor';
 import { tunicFront, tunicBack, tunicCutSteps, SetInShoulders, type ArmBlend } from './tunic';
-import { heroHeads, headSteps, headFor, buildNeck, toGroup, handSkin, HEAD_MM, type Head, type HeadSpec } from './head';
-import { EYE } from './face';
+import { EYE, headFor, headPlace, toGroup, handSkin, wearHead, HEAD_MM, type HeadPlace } from './head';
+import type { HeroWho } from './person/who';
 import { sameKitMaterial } from './kitTwin';
 import { CROSSBOW_FINISH, CROSSBOW_FINISHES } from '../../data/crossbowFinishes';
 import { RARITIES } from '../../data/items';
@@ -27,7 +27,8 @@ import { finishOf, mantleLeather, needlework, stitches, bodyUV, tailUV } from '.
 import { sprig, trailGear } from './rangerDress';
 import { buildTrousers } from './trousers';
 import { bare, buildHand, closeHand, hold, fistOn, fistReach, fistTurn, loosen, poseHand, SLANT, type Hand } from './hands';
-import { LegIK } from './ik';
+import { footShape, LegIK, shoe } from './ik';
+import { rangerOutfit } from './rangerOutfit';
 import { BOW_RUN, RANGER_LEGS, RUN_FIST, RUN_FORM } from './runForm';
 import { moonLeapPose } from './rangerLeap';
 import { reducedMotion } from '../../core/reducedMotion';
@@ -152,6 +153,8 @@ const STOW_PUMP = 0.05;
  *  in line behind the arrow at its height, the elbow needs 57 degrees (rolled up to 34, every elbow in line left the
  *  forearm's turn 6 to 10 degrees past its end) */
 const HOOK_TILT = -1, HOOK_ROLL = 0.4;
+/** how much of the hook the draw hand lets go of as it hangs at rest */
+const HAND_HANGS = 0.85;
 /** the roll's room fades from all of it to none between these shares of the hand's way onto the string: all or nothing
  *  at half way, the hand's turn and the elbow with it jumped as the hand left the string for the quiver (the elbow
  *  14 cm in a frame, `lab hall`) */
@@ -308,7 +311,7 @@ function frame(z: Vec3, cant: number, out: Quat, up = UP): Quat {
 
 /** the draw hand's fingers: index, middle and ring hooked round the string at their last joints, the little finger and the
  *  thumb tucked under (`k` 1), or relaxed open (0); `pinch` closes the thumb on the index, holding an arrow by its nock */
-function hook(h: Hand, k: number, pinch: number): void {
+function hook(h: Hand, k: number, pinch: number, thumb = k): void {
   h.vis.position.set(0, 0, 0); h.vis.quaternion.identity();
   const s = h.s;
   h.f.forEach((f, i) => {
@@ -317,9 +320,9 @@ function hook(h: Hand, k: number, pinch: number): void {
     f.j[1].rotation.set(lerp(0.35, lerp(1.3, 1.4, tuck), k) + p * 0.3, 0, 0);
     f.j[2].rotation.set(lerp(0.25, lerp(0.6, 0.9, tuck), k), 0, 0);
   });
-  h.thumb.j[0].rotation.set(lerp(0.35, 0.7, k) + pinch * 0.2, s * lerp(0.35, 0.75, Math.max(k, pinch)), -s * lerp(0.6, 0.25, k));
-  h.thumb.j[1].rotation.set(lerp(0.2, 0.45, k), 0, 0);
-  h.thumb.j[2].rotation.set(lerp(0.2, 0.4, k), 0, 0);
+  h.thumb.j[0].rotation.set(lerp(0.35, 0.7, thumb) + pinch * 0.2, s * lerp(0.35, 0.75, Math.max(thumb, pinch)), -s * lerp(0.6, 0.25, thumb));
+  h.thumb.j[1].rotation.set(lerp(0.2, 0.45, thumb), 0, 0);
+  h.thumb.j[2].rotation.set(lerp(0.2, 0.4, thumb), 0, 0);
 }
 
 /** a point on a Catmull-Rom curve through `pts` reached at the times `ts` (0..1, rising), at `t` */
@@ -354,7 +357,7 @@ function through(pts: Vec3[], ts: number[], t: number, out: Vec3): Vec3 {
 /** The felt hat on `cap` (the head group's frame): a crown rising from a leather band round the head, its sides near
  *  upright and its top a dome, and a wide leather brim turned down to a stitched edge. The hair stays on under it and shows
  *  below the band, as short hair does. */
-function buildHat(head: Head, cap: Node, felt: Material, green: Material, tooled: Material, leather: Material, edge: Material, gold: Material) {
+function buildHat(head: HeadPlace, cap: Node, felt: Material, green: Material, tooled: Material, leather: Material, edge: Material, gold: Material) {
   const N = 32, yB = toGroup(0, EYE.y + HAT.band[0], 0).y, mm = HEAD_MM;
   // the skull's section at the band's foot (each way round, the ray's elevation that meets it found by bisection)
   let x0 = 1, x1 = -1, z0 = 1, z1 = -1;
@@ -456,7 +459,22 @@ export const buildRanger = (): Model => built(rangerSteps());
 
 /** buildRanger's pieces one at a time (`ModelSteps`): built behind the lobby, a piece a frame. */
 /** `look`: his head (his look's face and hair; the one picked in the slot in play where none's given). */
-export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
+export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
+  /** What the game builds of his body and clothes taken off him, but for what he holds and hangs on himself. */
+  function undress(): void {
+    const kept = new Set<Node>([bow.group, crossbow.group, held, quiver, cap, flask, ...worn.parts('ring'), ...worn.parts('amulet')]), off: Mesh[] = [];
+    const walk = (node: Node): void => {
+      if (kept.has(node) || node.name === 'dressed' || node.name === 'hero grown head') return;
+      if (node instanceof Mesh && node !== hem) off.push(node);
+      for (const child of node.children) walk(child);
+    };
+    walk(j.root);
+    for (const mesh of off) mesh.removeFromParent();
+    hem.visible = false;
+    undressed = true;
+  }
+  /** his grown body's on him: the coat's skirt built here isn't seen, so it isn't draped */
+  let undressed = false;
   const kit = createKit(0xc9d993);
   yield;
   // (the colours his reference sheet's, measured in a studio render against it)
@@ -491,7 +509,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
   const serving = kit.std({ color: 0x2c2620, roughness: 0.9 });
   const yarn = kit.std({ color: 0x5c7342, roughness: 1, ...pbrMaterialMaps(woolMaps(), 4) });
   const brass = kit.std({ color: 0xcba063, metalness: 0.8, roughness: 0.65 });
-  const skin = handSkin(kit, look.who);
+  const skin = handSkin(kit, who);
   const cord = kit.std({ color: 0xe0d6bc, roughness: 0.85 });
   yield;
   // (double-sided: the feathers are single sheets)
@@ -671,11 +689,8 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     yield;
   }
   yield;
-  // the shared anatomical head, with his own face (face.ts FACES.ranger)
-  const head = yield* headSteps(j.head, kit, look.who, look);
-  const heads = heroHeads(head, kit, look, j.root, skin);
-  buildNeck(j.neck, kit, look.who, j.P.neckL, j.head);
-  yield;
+  // the head's place (the head itself is grown, person/heroHead.ts)
+  const head = headPlace(j.head, who);
   // (on the lips, under the moustache: at the others' height he drank at his nose)
   const mouth = new Node(); mouth.name = 'mouth'; head.group.add(mouth); toGroup(0, 44, 112, mouth.position);
   const anchor = new Node(); anchor.name = 'anchor'; head.group.add(anchor); anchor.position.copy(ANCHOR);
@@ -683,15 +698,8 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
   const forest = kit.rim({ color: 0x244635, roughness: 1, ...pbrMaterialMaps(feltMaps(), 1) }, 0x71835a, 0.2);
   const dressHat = buildHat(head, cap, felt, forest, tooled, boot, strapLeather, brass);
   const handL = buildHand(j.handL, 1, hide, skin), handR = buildHand(j.handR, -1, hide, skin);
-  // The village shadow texels are large beside a face. Use the same local
-  // falloff as the hood, leaving the wearer lit by the scene as usual.
-  const brimShade = 0.21;
-  cap.traverse(o => {
-    if (o instanceof Mesh) {
-      o.castShadow = false;
-      o.userData.hoodPart = true; // keep shared leather and metal out of Head.shade
-    }
-  });
+  // (the village's shadow texels are large beside a face)
+  cap.traverse(o => { if (o instanceof Mesh) o.castShadow = false; });
   const worn = yield* trailGear(j, handL, kit, strapLeather, hide, brass);
   const body = bodyShape(j, { L: handL.vis, R: handR.vis });
   yield;
@@ -759,6 +767,13 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     .add('hands', [j.elbowL, j.elbowR], { only: (m) => drawnIn(m, [hide]) })
     .add('hands', worn.parts('hands'))
     .add('hands', [handL.glove, handR.glove], { inPlace: true });
+  const dye = new Dye('green').cloth(coat, coatHem, felt, forest).cloth(jacket, tails);
+  // (his body and clothes come with his grown head: what's built here of them is only till then)
+  const foot = footShape(j.ankleL, j.root);
+  shoe(j, foot);
+  head.body = { joints: j, hands: [handL, handR], sole: foot.sole, undress, glows };
+  let outfit = [-1, -1] as [number, number];
+  dye.onDyed = () => { head.told = rangerOutfit(...outfit, dye); };
   // Capture the material copies that ItemGlows mounted, including the skinned body.
   const panels = new Map<LitMaterial, 'body' | 'tails'>();
   j.root.traverse(o => {
@@ -1684,7 +1699,12 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
       // (the gestures' and the draught's arm brought within its ranges, the hand where they put it)
       if (!fp) { updateJoints(root); fitArm(j, false, undefined, body); }
     }
-    hook(handR, hk + (1 - hk) * 0.11 * resting, pinch);
+    // (at rest its fingers hang open: hooked as round a string, the little one lay curled up in the palm. Its thumb stays
+    // off the palm as it was: let go with them, it lay in the glove's leather)
+    const hooked = hk * (1 - HAND_HANGS * resting), rests = (k: number): number => k + (1 - k) * 0.11 * resting;
+    hook(handR, rests(hooked), pinch, rests(hk));
+    // (and it hangs nearly straight)
+    for (const n of [1, 2]) handR.thumb.j[n].rotation.x *= 1 - 0.35 * resting;
     // (`runs` is none as soon as the hand is wanted: the hook is its rest as well as its hold on the string)
     if (!fp) closeHand(handR, RUN_FIST.bends, RUN_FIST.thumb, runs);
     handR.thumb.j[0].rotation.z += handR.s * 0.32 * resting * (1 - hk);
@@ -1708,6 +1728,10 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
       legBodies.place(hem);
     }
     if (st.over) { st.over(); st.puts?.stays(); root.updateMatrixWorld(true); }
+    if (!undressed) drape(st);
+    bendShoulders();
+  }
+  function drape(st: AnimState): void {
     // The skirt follows the hands as drawn, and only what they still hold.
     // (nor what isn't drawn yet, up from a chair: his bow, on its way with his arm, tore the coat out in spikes)
     const carrying = hasBow && carried[0].visible && !unseen;
@@ -1723,7 +1747,6 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
       satBy(st.sit), tuck);
     // (sat on the floor, the coat's hem lies on it)
     if (st.sit && !st.sit.recline) tunic.keepAbove(floorUnder(hem));
-    bendShoulders();
   }
   /** each shoulder's part-turned joints (`SetInShoulders.bend`), and each wrist's */
   function bendShoulders(): void {
@@ -1736,9 +1759,8 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     carried,
     stows: () => (hasBow ? [{ node: carried[0], left: true, kind: 'bow' as const, long: true }] : []),
     // (the coat, its hem and the hat's felt: his green)
-    dye: new Dye('green').cloth(coat, coatHem, felt, forest).cloth(jacket, tails),
-    ...heads,
-    setLook(spec) { heads.setLook(spec); head.shade(cap.visible ? brimShade : 0); },
+    dye,
+    setLook: (next) => wearHead(head, next, j.root, skin),
     // (the left fist round the bow's grip: let go of on the floor by a fire, its fingers open)
     get fists(): Fist[] {
       if (!hasBow || fp) return [];
@@ -1765,9 +1787,8 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
       // (it went through the back of the chair he sits in)
       unseen = !!gear.unseen;
       quiver.visible = !unseen;
-      if (cap.visible !== gear.helm) head.shade(gear.helm ? brimShade : 0);
       cap.visible = gear.helm;
-      for (const h of head.hair.slice(1)) h.visible = !gear.helm;
+      head.worn = gear.helm ? 'hat' : 'bare';
       const tier = (slot: 'weapon' | 'chest' | 'hands' | 'head') =>
         Math.max(0, RARITIES.findIndex(r => r.id === gear.rarity[slot]));
       dressHat(tier('head'));
@@ -1804,6 +1825,8 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
       worn.set(gear, rank, tier('hands'));
       bare(handL, !gear.hands); bare(handR, !gear.hands);
       glows.set(gear.putBy ?? gear);
+      outfit = [gear.chest ? rank : -1, gear.hands ? tier('hands') : -1];
+      dye.onDyed?.();
     },
     dispose() { kit.dispose(); disposeGeometries(root, arrowGeometry()); },
   };

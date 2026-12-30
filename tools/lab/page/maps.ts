@@ -36,9 +36,6 @@ interface Made {
 
 /** the maps made as a boss's wave loads it (`readyMap`), never at the boot: made and held to the same checks */
 const WITH_THEIR_WAVE: Job[] = [['charcoal', []], ['needles', []], ['rootWood', []]];
-/** the maps no surface repeats: a face is painted on its head's grid once */
-const NOT_REPEATED: RecipeName[] = ['face'];
-
 /** FNV-1a's offset and prime (32 bits) */
 const FNV_OFFSET = 0x811c9dc5;
 const FNV_PRIME = 0x01000193;
@@ -55,10 +52,9 @@ function bytesOf(array: ArrayBufferView): Uint8Array {
   return new Uint8Array(array.buffer, array.byteOffset, array.byteLength);
 }
 
-/** The digest of a map's pixels, and of its grid where it has one (a face's), as 8 hex digits. */
+/** The digest of a map's pixels as 8 hex digits. */
 function digestOf(data: PBRData): string {
   const arrays: ArrayBufferView[] = [data.albedo, data.normal, data.rough];
-  if (data.grid) arrays.push(data.grid.az, data.grid.el, data.grid.r, data.grid.p);
   const hash = arrays.reduce((h, array) => folded(h, bytesOf(array)), FNV_OFFSET);
   return hash.toString(16).padStart(8, '0');
 }
@@ -172,7 +168,7 @@ export async function maps(lab: Lab, options: MapsOptions): Promise<Report> {
     const key = recipeKey(name, args);
     const digest = digestOf(data);
     const size = `${data.size}x${data.height ?? data.size}`;
-    const seams = NOT_REPEATED.includes(name) ? [] : seamsOf(data);
+    const seams = seamsOf(data);
     results.push({ key, size, digest, ms, seams, means: meansOf(data) });
     for (const step of seams.filter((found) => found.seam)) problems.push(seamProblem(key, step));
     if (options.pictures) {

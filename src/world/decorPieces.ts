@@ -7,7 +7,7 @@ import { mergeChildren } from './stillMerge';
 import type { Mats } from './rooms';
 
 /** the curios whose models are the page's alone, each given by its own module as it loads (`modelOnPage`): the Marble
- *  Bust's head is the heroes' (entities/models/head.ts), which a room's worker can't load (#1506) */
+ *  Bust's head is the mage's, grown and carved ahead (bustAhead.ts), which a room's worker can't wait for (#1506) */
 export const ON_PAGE: ReadonlySet<DecorId> = new Set<DecorId>(['bust']);
 
 const MODELS: Record<string, DecorModel> = import.meta.glob<DecorModel>(['./decor/*.ts', '!./decor/bust.ts'],

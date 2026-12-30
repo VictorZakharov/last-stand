@@ -53,3 +53,8 @@ test('a builder of the castle\'s fetched as the page starts fails the build', ()
   const wall = chunk(['wall.ts', 'castle/keepRoom.ts']);
   assert.throws(() => castleFiles(build({ 'assets/wall.js': wall }), WORKERS), /keepRoom\.ts: import\(\) it/);
 });
+
+test('its folk\'s heads fetched as the page starts fail the build too', () => {
+  const wall = chunk(['wall.ts', 'castle/folkHead.ts']);
+  assert.throws(() => castleFiles(build({ 'assets/wall.js': wall }), WORKERS), /folkHead\.ts: import\(\) it/);
+});

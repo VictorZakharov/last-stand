@@ -40,7 +40,7 @@ export const ROUND_CHAIR = tunable('roundChair', {
   rail: [0, 0.145, 0.22, 0.39], closes: 0.05, edges: [0.62, 0.83, 0.88, 1],
   /** his wrist as he holds the rail: out from the chair's middle and over the rail (m), and past a knob that stands on
    *  its post, over it: laid on the rail there, his palm had the knob through it */
-  holds: [0.255, 0.044], overKnob: [0.08, 0.031],
+  holds: [0.255, 0.044], overKnob: [0.08, 0.033],
   /** how far out to his side and up his hand goes on its way to the rail and off it (m): straight there, his forearm
    *  went through the back's corner */
   overRail: [0.15, 0.12],

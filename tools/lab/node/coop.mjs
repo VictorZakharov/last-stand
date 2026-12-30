@@ -550,13 +550,14 @@ async function changeLooks(pair, link, lines, canary, pictures) {
         found.push(`${label}: ${PARTY_TAGS[index + 1]} has the host's best wave as ${state.partnerBests[0]}, not `
           + `${states[0].best}`);
       }
-      if (state.partnerHairShifts?.[0] !== states[0].hairShift) {
-        found.push(`${label}: ${PARTY_TAGS[index + 1]} draws the host's hair with ${state.partnerHairShifts?.[0]}, `
-          + `not ${states[0].hairShift}`);
+      if (state.partnersHairDrawn?.[0] !== states[0].hairDrawn) {
+        found.push(`${label}: ${PARTY_TAGS[index + 1]} draws the host's hair in ${state.partnersHairDrawn?.[0]}, `
+          + `not ${states[0].hairDrawn}`);
       }
     });
     const seen = states.slice(1).map((state) => `${state.partnerLooks?.[0]} (best wave ${state.partnerBests?.[0]})`);
-    lines.push(`${label}: the host ${states[0].look} (hair shift ${states[0].hairShift}, best wave ${states[0].best}); `
+    lines.push(`${label}: the host ${states[0].look} (his hair drawn in ${states[0].hairDrawn}, `
+      + `best wave ${states[0].best}); `
       + `seen as ${seen.join(', ')}`);
     return found;
   };

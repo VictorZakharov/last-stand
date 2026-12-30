@@ -1,31 +1,18 @@
-import { FACES, faceY, mouthY } from '../../../src/entities/models/face';
-import { HEAD_MM as mm, heroFace } from '../../../src/entities/models/head';
-import { wholeGeometryOf } from '../../../src/entities/models/wholeGeometry';
-import type { Node } from './sceneApi.ts';
+import type { Model } from '../../../src/types';
+import { grownOn } from '../../../src/entities/models/person/heroHead';
 
-// Measure the original painted vertices, not a child mesh drawn over the mouth.
-// The split adds paired vertices at the end of the skin for the two edges of the gap.
-export function emoteLips(head: Node) {
-  const { head: { face }, who } = heroFace(head)!;
-  const rest = wholeGeometryOf(face).attributes.position;
-  const shape = FACES[who], lips: number[] = [];
-  for (let i = 0; i < rest.count; i++) {
-    const x = rest.getX(i) / mm, y = rest.getY(i) / mm, z = rest.getZ(i) / mm + 5;
-    if (Math.abs(x) > 16 || z < 72) continue;
-    const h = 114 - (114 - faceY(y, shape, x, z)) / shape.long;
-    if (Math.abs(h - mouthY(Math.abs(x) / (shape.mouthW ?? 1))) < 7) lips.push(i);
-  }
-  if (!lips.length) throw Error('No painted lip vertices found');
+/** how far his face may be from how it was once he's done (its own small moves go on), and his lips parted */
+const SETTLED = { moved: 0.25, open: 0.05 };
+
+/** What the grown head on `model` does with his face now: how far his mouth is open (1 a vowel said out loud), how far
+ *  his face has moved from how it was as this was called (1 a whole expression), and whether he's as he was. */
+export function emoteLips(model: Model) {
+  const head = grownOn(model);
+  if (!head) throw Error('No grown head on him');
+  const rest = head.expression.moves.slice();
   return () => {
-    const p = face.geometry.attributes.position;
-    let travel = 0, inward = 0, gap = 0;
-    for (const i of lips) {
-      const dx = p.getX(i) - rest.getX(i);
-      travel = Math.max(travel, Math.hypot(dx, p.getY(i) - rest.getY(i), p.getZ(i) - rest.getZ(i)) / mm);
-      inward = Math.max(inward, -Math.sign(rest.getX(i)) * dx / mm);
-    }
-    for (let i = rest.count; i + 1 < p.count; i += 2)
-      gap = Math.max(gap, (p.getY(i) - p.getY(i + 1)) / mm);
-    return { travel, inward, gap, restored: p === rest && !head.getObjectByName('Emote mouth interior') };
+    const { open, moves } = head.expression;
+    const moved = Math.max(...moves.map((move, at) => Math.abs(move - rest[at])));
+    return { open, moved, restored: open < SETTLED.open && moved < SETTLED.moved };
   };
 }

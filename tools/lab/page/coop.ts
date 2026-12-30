@@ -342,11 +342,11 @@ export interface CoopState extends Together {
   worn?: number | null;
   partnerWorn?: (number | null)[];
   /** its own hero's look and its partners', by slot, as each is built here (`look/hair`, data/heroLooks.ts; undefined in
-   *  an older tree), and the hair shift each one's face is drawn with (core/materials.ts `KitLooks.hair`, rounded) */
+   *  an older tree), and the colour each one's hair is drawn in (its hairs' mean, rounded) */
   look?: string;
   partnerLooks?: string[];
-  hairShift?: string;
-  partnerHairShifts?: string[];
+  hairDrawn?: string;
+  partnersHairDrawn?: string[];
   /** its own save's best wave, and its partners' as the room told it (`Look.best` in net/session.ts; null where it
    *  wasn't told, undefined in a tree without `lookOf`), which rides the same message as the look */
   best?: number;
@@ -1422,15 +1422,19 @@ function lookOf(player: Player): string | undefined {
   return look && `${look.preset}/${look.hair ?? 'own'}`;
 }
 
-/** The hair shift a hero's face is drawn with (rounded to a hundredth; none in an older tree). */
-function hairShiftOf(player: Player): string | undefined {
-  let shift: string | undefined;
+/** The colour his scalp's hair is drawn in: its points' mean, rounded to a hundredth (none before he has a head). */
+function hairDrawnOf(player: Player): string | undefined {
+  let drawn: string | undefined;
   player.model.root.traverse((child) => {
-    const material = (child as Mesh).material as { kitLooks?: { hair?: { value: Vec3 } } } | undefined;
-    const value = child.name === 'face' ? material?.kitLooks?.hair?.value : undefined;
-    if (value) shift = value.toArray().map((channel) => channel.toFixed(2)).join(',');
+    const colours = child.name.endsWith('grown hair') ? (child as Mesh).geometry.attributes.color : undefined;
+    if (!colours || drawn) return;
+    const sum = [0, 0, 0];
+    for (let at = 0; at < colours.count; at++) {
+      for (let c = 0; c < 3; c++) sum[c] += colours.getComponent(at, c) / colours.count;
+    }
+    drawn = sum.map((channel) => channel.toFixed(2)).join(',');
   });
-  return shift;
+  return drawn;
 }
 
 /**
@@ -1448,7 +1452,7 @@ export async function coopPickLook(
   select.openHeroSelect(G.profile.classId);
   document.querySelector<HTMLButtonElement>(`#heroes .hl-preset[data-look="${preset}"]`)?.click();
   document.querySelector<HTMLButtonElement>(`#heroes .hl-swatch[data-hair="${hair ?? ''}"]`)?.click();
-  // (real time: a look's face is painted by a worker, which on a loaded machine took over 30 s)
+  // (real time: a look's head is grown by a worker, slowly on a loaded machine)
   const deadline = window.__labClock.realNow() + RESTYLE_MS;
   while (hall.hallHeroRestyling(G.profile.classId)) {
     if (window.__labClock.realNow() > deadline) throw new Error('lab: the hall never built the look picked');
@@ -1510,8 +1514,8 @@ function stateNow(): CoopState {
     partnerWorn: partners.map(wornOf),
     look: lookOf(G.player),
     partnerLooks: partners.map((player) => lookOf(player) ?? ''),
-    hairShift: hairShiftOf(G.player),
-    partnerHairShifts: partners.map((player) => hairShiftOf(player) ?? ''),
+    hairDrawn: hairDrawnOf(G.player),
+    partnersHairDrawn: partners.map((player) => hairDrawnOf(player) ?? ''),
     best: G.profile.records.bestWave,
     partnerBests: roomLookOf ? partners.map((player) => roomLookOf(player)?.best ?? null) : undefined,
     out: Boolean(G.player.out),

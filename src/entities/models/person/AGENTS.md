@@ -34,8 +34,72 @@ The rules across the game are the [root AGENTS.md](../../../../AGENTS.md).
 | `pieces.ts` | A large mesh in several, each handed to the engine in a frame of its own |
 | `puttingOn.ts` | A head made ready as the hero nears, and put on as its man is seated: two lines in each room's life |
 | `dressed.ts`, `twists.ts` | A body in its clothes moved as the rig stands: arms and legs bent to where the rig's hands and feet are, fingers, what hangs swung as cloth; a forearm's turn shared along it |
+| `bodyDrawn.ts`, `bodyLevels.ts`, `cuffs.ts` | That body as it's drawn, one geometry for everyone in it; its levels for the engine's pool and its shadow's triangles, made by the worker; the bracers cut apart from what else he wears |
+| `hairShared.ts` | A hero's hair by what he wears on it and its colour, once for every hero alike |
 | `realHead.ts` | The head on his joints: its shader, its skin bent at the neck, his hair cut under his hat |
 | `worn.ts` | His head once it's on him, and the expression it shows: what he says (`audio/lips.ts`) and his look (`data/moods.ts`): what he's saying, else what he's at (`restsAs`), else plain. How his face goes from one look to the next, speaks through it and blinks is Bulwark's (`ActingFace` in its people module): here are only who he is (`OWN`: his lids and brows at rest, how quick his face is) and which mood is asked for |
+| `heroHead.ts`, `heroLook.ts`, `throat.ts`, `underWorn.ts` | A hero's own face, whichever look he wears, on the body the game builds him; his neck carried down into his collar; his ears and hair under a helm or a hood |
+
+## A dressed body in a crowd
+
+Ten dressed rangers in the village drew 7.0M triangles a frame, and posing nine of them took the page 8 to 10 ms.
+
+- **What he wears and his skin are drawn by the engine's pool of clustered meshes** (`bodyLevels.ts`, `poolGeometry` in
+  `heroClusters.ts`): it picks each one's triangles by his size on the screen. He's drawn whole till the worker has sent the
+  levels, a moment after him. Each level counts what a point looks like beside where it is (`WORN`): by its place alone,
+  belts lost their buckles, sleeves their folds, and patterns ran out in streaks. The simplifier's weights are said against
+  the look, not the level's error. No small part is pruned from one, for the same reason. A skin's
+  open edge is locked, since his head's meets his body's there. And a skin is held far closer (`BARE`): brows lie a
+  millimetre off it and teeth just behind his lips, and at the clothes' error his brows sank and his teeth showed through.
+- **What is thinned of a head is told by what it is, never by its place in the list** (`fewerHairs.ts`): his brows, his
+  lashes and the two lines of his lids each need a rule of their own. Taken by place the brows were the lashes, and one
+  eye lost its line. A hero's pale beard hairs are brought near the rest (`beardEvened`): thinner than a pixel, each took
+  a whole one, and a brown beard was sprinkled with dots.
+- **Where nobody knows how far off he's seen, he's drawn in his finest** (`away` of `Infinity` in `heroLook.ts`: the
+  guide's and the pause menu's pictures). As one very far off, his hair there was 82 wedges.
+- Judge a change to these against full detail by `figureSheets` (`tools/lab/page/heroHairLevels.ts`), and look at his
+  head enlarged: at a figure's size, thinned brows and dots in his beard went unseen.
+- **A hero wears the finest clothes that have come** (`Drawn.worn` in `heroLook.ts`), however far off, once the pool draws
+  them. Those sewn for a crowd have no buckles on the boots. His skin and hair still go by `SHOWN_FROM`; under the last of
+  it his hair is a crowd's (`sparse`), and that casts his hair's shadow at any distance.
+- **A partner's body is stood where his rig is posed, in the pose worker** (`PosedCopy.wearBody`, `HeroBody.standBy`), and
+  the page lays the bones it sends. So `dressed.ts` loads nothing of the page: what draws goes in `bodyDrawn.ts`. The
+  local hero's is the page's.
+- **Whatever is hung on the rig on the page alone is `userData.unposed`, and what is taken off it is taken off his mirror
+  too** (`undress`). The body wasn't: listed again at a gear change, the two rigs' nodes no longer matched, no pose fitted
+  and he stood frozen. `lab perf --partners` prints the poses "not fitting": it must say 0, a gear change included.
+- **An upper arm's turn about itself is only partly his shoulder's** (`SHOULDER_TURN` in `dressed.ts`): the rig may leave a
+  straight arm turned by 66 degrees, and his coat went round with it and through the leather on his shoulder.
+- **Heroes in the same head share its geometry, hair too** (`hairShared.ts`): made for each man, it was 90 MB of the finest
+  hair a ranger, and one frame of 40 to 370 ms on the page as each first came near enough for it. A dyed colour is a copy
+  that goes with the last who wears it.
+- **Comparing levels, tell the engine itself** (`RUST.bridge.setPoolPixels`): `HERO_LADDER.px` reaches it only as a
+  mesh is next handed over, and "all at full detail" was the levels again.
+
+## The heroes' grown heads
+
+- Every look of every class has one (`HERO_WHO` in `who.ts`, a face id each; `heroLook.ts` draws one look, `heroHead.ts`
+  follows whichever he wears), and it's the only head he has: `models/head.ts` is its place on the rig alone.
+- **He's never shown headless.** The game waits for the lobby hero's before its first frame and for the hall's before it
+  opens (`Player.headReady`), as a villager's door does (`HELD_MOST`, 8 s at the most; on the lab's pages however long it
+  takes); any other hero in the scene is hidden till his has come, and asked for again if it failed (`TRIES`). In a new
+  look he keeps the head he has till the new one is there. A picture of him (the guide's, a menu's) waits for `ready`.
+- **His shadow is cast by twins of the coarsest** (`shadow` in `heroLook.ts`), drawn with no colour and no depth: the
+  finest is 880k triangles, and the sun and each lamp would draw them all again.
+- What he wears on his head says how much of his hair shows (`HeadPlace.worn`, set in each class's `setGear`).
+- Its nodes are `userData.unposed`: they came later than his rig, and a pose sent to or from a worker's copy of him
+  (`poseMirror.ts`) has none of them.
+- The eyes on the rig are two nodes with nothing drawn (`HeadPlace.eyes`): `Glance` turns them, and his own follow.
+- What's drawn of him takes shadows (`receiveShadow`): without it his face shone in the dark over dark clothes.
+- A villager's collar is cut to his grown neck; a hero's isn't. `throatCarried` takes the edge the neck ends in further
+  down, and holds its last 5 cm within an oval no wider than `within` (`SET`): the Ranger's close collar has 5.5 cm each
+  side, and his neck came through it.
+- A helm presses his ears in and hides his hair; a hood leaves his hair, lying flat. New headgear: look at him in it from
+  the front, the side and behind (`lab live start --class mage --wear helm`, then `live picture --focus head`).
+- `lab turnaround --finest` pictures him as on High; without it, and in every other command, he's in the coarsest. The
+  studio's lamps make dark hair look pale: judge its colour in the game (`lab live picture --focus head --distance 1`).
+- A skin has no more `follow` than points: a far one leaves out the last of them, the ears' own, and a browser given more
+  draws hair and eyes with no face, where the engine's own window drew it all.
 
 ## Where it came from
 

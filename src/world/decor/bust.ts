@@ -1,6 +1,5 @@
 // The Marble Bust (data/decor.ts, a grand piece): a classical portrait bust in white veined marble, the head the
-// game's own sculpted head (entities/models/head.ts: the mage's, clean-shaven with his hair cropped short, a Roman
-// portrait's), his neck, shoulders and chest cut off in a curve below the collarbones, a cloak over his left shoulder
+// mage's own (world/bustHead.ts), his neck, shoulders and chest cut off in a curve below the collarbones, a cloak over his left shoulder
 // pinned by a round brooch and falling across his chest in folds, on a round turned socle. One marble for all of it,
 // its veins painted into each part's vertex colours by where the part is in the stone, so they run on unbroken from
 // the chest up into the neck and the face.
@@ -11,40 +10,24 @@
 // pupils drilled as a Roman portrait's are, its locks cut deeper, darker in their grooves)
 import { Attribute, Geometry, Mat4, Node, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { createKit } from '../../core/materials';
-import { EYE, type FaceId } from '../../entities/models/face';
-import { heroDetail } from '../../entities/models/detail';
-import {
-  HERO_HEADS, buildNeck, headFor, headMade, headShapes, specKey, toGroup, type HeadSpec,
-} from '../../entities/models/head';
 import { blend, painted, shade } from '../decorCarve';
 import { fineMats, part, turned } from '../decorKit';
 import { modelOnPage } from '../decorPieces';
 import type { Mats } from '../rooms';
+import { carvedHead, type BustFace } from '../bustHead';
 
 /** the bust's scale against a life-size man (the head kit's metres): the whole within `PIECE_ROOM`'s height */
 const SCALE = 0.48;
 /** the socle's height (m, the piece's own) and the bust's foot on it, a life-size bust's metres under the chin */
 const SOCLE_TOP = 0.072;
 const CUT = -0.29;
-/** the neck joint under the head's (m): the neck kit's length, life size */
-const NECK = 0.085;
-/** how far the head sits down into the shoulders from where the head kit's frame puts it (m, life size): at the kit's
+/** how far the head sits down into the shoulders from where the head's own frame puts it (m, life size): at its
  *  own height the neck showed half the head's height from chin to chest, the head stretched up off the shoulders (from
  *  play, Kenneth's: "Neck is wayyyy too long bud"); a man's chin to the notch of his collarbones is about a third of it */
 const HEAD_DOWN = 0.05;
 /** where a face lies in the head's frame (m, life size: y up from the chin, z forward from the ear canals): the veins
  *  fade out there, as a sculptor picks a block whose veins miss the face (one ran across his eye and cheek, a scar) */
 const FACE = { front: [0.02, 0.05], chin: [-0.015, 0.015], brow: [0.15, 0.175] } as const;
-
-/** The head whose geometry is there already (made by the head workers as the game loads): the mage's own first look,
- *  else the look he's played in (every hero's chosen head is made ahead), so the bust sculpts nothing as it's built. */
-export function bustHead(): HeadSpec {
-  const own = HERO_HEADS.mage;
-  if (headMade(own)) return own;
-  const played = headFor('mage');
-  return headMade(played) ? played : own;
-}
 
 // --- the stone's veins: a value noise in the stone's space (life-size metres)
 
@@ -116,59 +99,14 @@ function stoned(geo: Geometry, toStone: Mat4, face = false, cut: (at: Vec3) => n
   return stone.deleteAttribute('uv');
 }
 
-/** The hair's cap carved as a marble's hair is: the cap lifted off the scalp in locks combed forward from the crown,
- *  a groove between each and the locks broken into clumps (laid flat on the skin in one stone, the cap didn't show:
- *  the bust read as bald). */
-function carvedHair(cap: Geometry): Geometry {
-  const geo = cap.clone();
-  if (!geo.attributes.normal) geo.computeVertexNormals();
-  const position = geo.attributes.position, normal = geo.attributes.normal;
-  const at = new Vec3(), out = new Vec3();
-  for (let i = 0; i < position.count; i++) {
-    at.fromBufferAttribute(position, i);
-    out.fromBufferAttribute(normal, i);
-    const lift = 0.0016 + 0.0056 * lockAt(at);
-    position.setXYZ(i, at.x + out.x * lift, at.y + out.y * lift, at.z + out.z * lift);
-  }
-  geo.computeVertexNormals();
-  return geo;
-}
-
-/** How far a lock stands out at `at` on the hair's cap (0 in a groove, 1 on a lock's crest): locks combed forward from
- *  the crown, each curling a little at its end, broken into clumps. */
-function lockAt(at: Vec3): number {
-  const skull = toGroup(0, 128, -12);
-  const az = Math.atan2(at.x - skull.x, at.z - skull.z);
-  const up = at.y - skull.y;
-  // (smooth where the strands meet at the crown, or they read as a starburst from above)
-  const fromCrown = Math.min(1, Math.max(0, (Math.hypot(at.x - skull.x, at.z - skull.z) - 0.02) / 0.04));
-  const curl = Math.sin(up * 90 + az * 3) * 0.8;
-  const strand = 0.5 + 0.5 * Math.sin(az * 30 + up * 46 + curl + fbm(at.x * 30, at.y * 30, at.z * 30) * 5);
-  const clump = fbm(at.x * 45 + 3, at.y * 45, at.z * 45);
-  return fromCrown * (0.25 + 0.75 * strand ** 1.6 * (0.55 + 0.9 * clump));
-}
-
-/** How dark the chisel left an eye at `p` (its middle `middle`, looking along +z): its iris a ring cut round, its
- *  pupil a drilled hollow, as a Roman portrait's eyes are carved; the rest plain. */
-function irisCut(p: Vec3, middle: Vec3): number {
-  const off = p.clone().sub(middle).normalize();
-  const angle = Math.acos(Math.min(1, Math.max(-1, off.z)));
-  const ring = Math.max(0, 1 - Math.abs(angle - IRIS.ring) / IRIS.width);
-  const pupil = Math.max(0, 1 - angle / IRIS.pupil);
-  return Math.min(0.75, ring * 0.55 + pupil * 0.75);
-}
-
-/** the iris's ring and the pupil cut into the eye: the ring's angle off the eye's axis, its width, the pupil's (rad) */
-const IRIS = { ring: 0.36, width: 0.07, pupil: 0.16 };
-
 // --- the chest and shoulders, cut off below the collarbones (life-size metres, the head's frame: y up from the chin)
 
 /** the shoulders' half width, the chest's depth before and behind, the middle of the section (z) */
 const BODY = { wide: 0.225, front: 0.11, back: 0.095, z: -0.02 };
 /** where the shoulders' roll begins and where it closes round the neck (y), and the neck there (half width, depth): a
- *  hair inside the neck kit's neck where it passes, the head seated down (`HEAD_DOWN`; level with its wider foot, the
+ *  little inside the head's own neck where it passes, the head seated down (`HEAD_DOWN`; level with its wider foot, the
  *  narrower neck left a dark slit round it at the back) */
-const ROLL = { from: -0.15, to: -0.095, neckWide: 0.06, neckDeep: 0.053 };
+const ROLL = { from: -0.15, to: -0.095, neckWide: 0.06, neckDeep: 0.051 };
 /** the cloak: its band from the left shoulder down across the chest, its folds */
 const CLOAK = { from: [0.16, -0.12], to: [-0.12, CUT], half: 0.07, lift: 0.012, fold: 0.009, folds: 0.04 };
 
@@ -273,41 +211,41 @@ function chestGeometry(): Geometry {
   return geo;
 }
 
-/** Each build's stone parts as first made, in the order it makes them, by the head and the detail it was built at:
- *  a build after the first (the curios menu's picture of the room's own bust, ui/guide/portraits.ts) takes them
- *  again, marked shared so a picture's end frees none. Painted afresh, the veins of a second build held a frame 96 ms
- *  as a display spot's card asked for its curios' pictures (the owner's review of #1321; `lab decor --frames`). */
-const madeParts = new Map<string, Geometry[]>();
+/** The stone parts as first made, in the order a build makes them, by whether there was a head to carve: a build after
+ *  the first (the curios menu's picture of the room's own bust, ui/guide/portraits.ts) takes them again, marked shared so
+ *  a picture's end frees none. Painted afresh, the veins of a second build held a frame 96 ms as a display spot's card
+ *  asked for its curios' pictures (the owner's review of #1321; `lab decor --frames`). */
+const madeParts = new Map<boolean, Geometry[]>();
+/** the head it's carved from, once it's grown (`preloadBust`): a bust built before is one without a head, as many are */
+let face: BustFace | null = null;
 
-/** What a build's stone parts are kept under: its head and the detail it was built at. */
-export const bustKey = (spec: HeadSpec, detail: number): string => `${specKey(spec)} ${detail}`;
-
-/** The bust's stone parts for head `spec` at the detail set, made by building it once: a worker's
- *  (world/bustStone.worker.ts), handed to the page (`keepBustStones`). */
-export function bustStones(spec: HeadSpec): Geometry[] {
-  buildBust(new Node(), spec);
-  return madeParts.get(bustKey(spec, heroDetail()))!;
+/** The bust's stone parts with `grown`'s head, made by building it once: a worker's (world/bustStone.worker.ts), handed to
+ *  the page (`keepBust`). */
+export function bustStones(grown: BustFace): Geometry[] {
+  face = grown;
+  buildBust(new Node());
+  return madeParts.get(true)!;
 }
 
-/** Stone parts a worker made for `key` (`bustStones`), kept as if made here, where none are made here yet: painted
- *  on the page, the bust's veins were a piece of 113 ms as the Homestead's door was held (#1506). */
-export function keepBustStones(key: string, stones: Geometry[]): void {
-  if (madeParts.get(key)?.length) return;
+/** Head `grown` the bust's from now on, with the stone parts a worker made of it (`bustStones`), where one did, kept as if
+ *  made here: painted on the page, the bust's veins were a piece of 113 ms as the Homestead's door was held (#1506). */
+export function keepBust(grown: BustFace, stones: Geometry[] | null): void {
+  face = grown;
+  if (!stones || madeParts.get(true)?.length) return;
   for (const stone of stones) stone.userData.shared = true;
-  madeParts.set(key, stones);
+  madeParts.set(true, stones);
 }
 
 export function model(root: Node, M: Mats): void {
   void M;
-  buildBust(root, bustHead());
+  buildBust(root);
 }
 
-/** The bust built into `root` with head `spec`, its stone parts as first made for that head and detail. */
-function buildBust(root: Node, spec: HeadSpec): void {
+/** The bust built into `root`, its stone parts as first made. */
+function buildBust(root: Node): void {
   const F = fineMats();
-  const key = bustKey(spec, heroDetail());
-  const made = madeParts.get(key) ?? [];
-  madeParts.set(key, made);
+  const made = madeParts.get(!!face) ?? [];
+  madeParts.set(!!face, made);
   let next = 0;
   /** The build's next stone part: as first made, or made now by `make` and kept. */
   const stone = (make: () => Geometry): Geometry => {
@@ -347,41 +285,17 @@ function buildBust(root: Node, spec: HeadSpec): void {
   part(bust, stone(() => stoned(shapes.torus(0.029, 0.006, 8, 28), boss.matrix)), F.veined, [pin.x, pin.y, pin.z],
     facing);
 
-  // (the head and its neck: the game's own sculpted head, its hair the cap's short crop, the eyes blank in their
-  // sockets as a marble portrait's are)
-  const who: FaceId = spec.who;
-  const head = new Node();
+  if (!face) return;
+  const grown = face, head = new Node();
   head.position.set(0, -HEAD_DOWN, 0);
   bust.add(head);
   const inHead = new Mat4().makeTranslation(0, -HEAD_DOWN, 0);
-  const headShape = headShapes(who, spec);
+  let once: ReturnType<typeof carvedHead> | null = null;
+  const carved = (): ReturnType<typeof carvedHead> => once ??= carvedHead(grown, fbm);
   // (the hair's grooves darker as the chisel's cut holds shadow: the locks read from the room)
-  if (headShape.cap) {
-    const cap = headShape.cap;
-    part(head, stone(() => stoned(carvedHair(cap), inHead, false, (at) => 0.5 * (1 - Math.min(1, lockAt(at) * 1.6)))),
-      F.veined);
-  }
-  for (const geo of [headShape.skin, ...headShape.ears, headShape.beard?.volume]) {
-    if (geo) part(head, stone(() => stoned(geo, inHead, true)), F.veined);
-  }
-  for (const side of [1, -1]) {
-    const at = toGroup(side * EYE.x, EYE.y, EYE.z);
-    part(head, stone(() => stoned(headShape.eye.clone().translate(at.x, at.y, at.z), inHead, true,
-      (p) => irisCut(p, at))), F.veined);
-  }
-  // (the neck kit's own neck under it, matched to the head's skin at its seam; its kit material swapped for the stone)
-  const neckJoint = new Node();
-  neckJoint.position.set(0, -NECK - HEAD_DOWN, 0);
-  bust.add(neckJoint);
-  buildNeck(neckJoint, createKit(), who, NECK);
-  for (const neck of [...neckJoint.children]) {
-    const mesh = neck as unknown as { geometry: Geometry; isMesh?: boolean };
-    if (!mesh.isMesh) continue;
-    neck.removeFromParent();
-    part(neckJoint, stone(() => stoned(mesh.geometry, new Mat4().makeTranslation(0, -NECK - HEAD_DOWN, 0))), F.veined);
-    mesh.geometry.dispose();
-  }
+  part(head, stone(() => stoned(carved().skin, inHead, true, carved().cut)), F.veined);
+  for (const eye of [0, 1]) part(head, stone(() => stoned(carved().eyes[eye], inHead, true, carved().eyeCut)), F.veined);
 }
 
-// (the curio builder's on the page alone: a room's worker can't load the heroes' head, decorPieces.ts `ON_PAGE`)
+// (the curio builder's on the page alone: a room's worker can't grow the head, decorPieces.ts `ON_PAGE`)
 modelOnPage('bust', model);

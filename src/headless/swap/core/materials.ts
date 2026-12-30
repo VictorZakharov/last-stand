@@ -18,10 +18,8 @@ let shared: LitMaterial | null = null;
 function sharedFor(u: Kit['u']): LitMaterial {
   if (shared) return shared;
   shared = new LitMaterial();
-  const shade = { value: new Vec4() };
-  shared.userData.shade = shade;
   const looks: Real.KitLooks = {
-    u, near: { value: 0 }, rim: { value: new Color(0) }, shade,
+    u, near: { value: 0 }, rim: { value: new Color(0) }, original: {},
     aura: { value: new Color(0) }, hair: { value: new Vec3() }, hairTinted: false,
   };
   Object.defineProperty(shared, 'kitLooks', { value: looks, configurable: true });

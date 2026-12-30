@@ -1,11 +1,10 @@
 // Build a face's paint and shape in the same worker so gridFor can reuse the painted ray grid.
 import { keepAll, openKept, useStore } from '../../core/kept';
-import { keepWardFace } from '../../core/textures';
 import { setHeroDetail } from '../../entities/models/detail';
-import { faceData } from '../../entities/models/face';
-import { headShapes, packHeadShapes, specOfKey, type PackedHeads } from '../../entities/models/head';
+import { faceData, type FacePaint } from './folkFace';
+import { headShapes, keepFace, packHeadShapes, specOfKey, type PackedHeads } from './folkHead';
 
-export interface Portrait { face: ReturnType<typeof faceData>; shapes: PackedHeads }
+export interface Portrait { face: FacePaint; shapes: PackedHeads }
 
 async function build(): Promise<void> {
   useStore('heads');
@@ -16,8 +15,8 @@ async function build(): Promise<void> {
   const [spec, detail] = self.name.split('@');
   const { who, ...style } = specOfKey(spec);
   setHeroDetail(Number(detail));
-  const face = faceData(who, 'ward');
-  keepWardFace(who, face);
+  const face = faceData(who);
+  keepFace(who, face);
   headShapes(who, style);
   const { packed: shapes, buffers } = packHeadShapes();
   const portrait = { face, shapes };

@@ -11,30 +11,34 @@ import { AHEAD, pipelinesBeside, type Beside } from '../../../engine/pipelinesAs
 import { pointScale } from '../../../core/renderer';
 import { behindTheLobby } from '../../../core/shaders';
 import { clamp } from '../../../util';
-import { FACE, FACE_WIDE, LOOKS, type Fineness, type GrownHead, type GrownPart, type PartMesh } from './growing';
+import { FACE, FACE_WIDE, LOOKS, withLevels, type Fineness, type GrownFace, type GrownHead, type GrownPart, type PartMesh } from './growing';
 import type { LookGroup } from './who';
 import { plainFace, type Expression, type OnHim, type RealHead } from './worn';
-import { DressedBody, wornSample } from './dressed';
+import { drawnOn, level, wornSample } from './bodyDrawn';
+import { onNeck } from './throat';
+import { DressedBody } from './dressed';
+import { glowing } from './wornGlow';
 
 /** the module's per-group looks, and when they have come: nothing drawn by one may reach the engine before (compiled
  *  as the first such thing is handed over, and an empty look drew nothing of him at all). One module per group lets
  *  WebGPU compile skin, hair, eye+frame and lens in parallel (~1 s total instead of 5–6 s for one monolithic look). */
 const ALL_GROUPS: readonly LookGroup[] = [1, 4, 7, 10];
 const shaderNamed = (name: string): RustShader => ({ name, hooks: '' });
-const SHADERS: Record<LookGroup, RustShader> = {
+export const SHADERS: Record<LookGroup, RustShader> = {
   1: shaderNamed('person-skin'), 2: shaderNamed('person-clothes'), 4: shaderNamed('person-hair'),
   7: shaderNamed('person-eye'), 9: shaderNamed('person-hands'), 10: shaderNamed('person-lens'),
 };
 const looksCome = LOOKS.then((looks) => {
   for (const [group, shader] of Object.entries(SHADERS)) shader.hooks = looks[Number(group) as LookGroup] ?? '';
+  SHADERS[2].hooks = glowing(SHADERS[2].hooks);
 });
-const KIND = { skin: 1, clothes: 2, shoes: 3, hair: 4, mouth: 6, eye: 7, frame: 8, hands: 9, lens: 10 };
+export const KIND = { skin: 1, clothes: 2, shoes: 3, hair: 4, mouth: 6, eye: 7, frame: 8, hands: 9, lens: 10 };
 const WHAT: Record<LookGroup, string> = { 1: 'skin', 2: 'clothes', 4: 'hair', 7: 'eye', 9: 'hands', 10: 'lens' };
 /** the kinds drawn by another's shader */
 const SHARES: Record<number, LookGroup> = { [KIND.shoes]: 2, [KIND.mouth]: 7, [KIND.frame]: 7 };
-const groupOf = (kind: number): LookGroup => SHARES[kind] ?? kind as LookGroup;
-const groupsOf = (grown: GrownHead): LookGroup[] =>
-  [...new Set([...grown.parts, ...grown.body.parts].map(({ kind }) => groupOf(kind)))];
+export const groupOf = (kind: number): LookGroup => SHARES[kind] ?? kind as LookGroup;
+const groupsOf = (grown: GrownHead | GrownFace): LookGroup[] =>
+  [...new Set([...grown.parts, ...(grown.body?.parts ?? [])].map(({ kind }) => groupOf(kind)))];
 
 function plain(table: Uint8Array, wide: number): DataTexture {
   const map = new DataTexture(table, wide, table.length / 4 / wide);
@@ -43,21 +47,28 @@ function plain(table: Uint8Array, wide: number): DataTexture {
 }
 /** How every face moves, one table for them all, once it has come (a texel till then, for what's compiled ahead). */
 let faceTable = plain(new Uint8Array(4), 1);
-const faceCome = FACE.then((table) => { faceTable = plain(table, FACE_WIDE); });
+export const faceCome = FACE.then((table) => { faceTable = plain(table, FACE_WIDE); });
 /** the game's people beside life: his 1.81 m on the rig's 1.70 */
-const SMALLER = 0.942;
+export const SMALLER = 0.942;
 /** how much of an eye's turn the shader takes a unit for (its cue's 0.32 and 0.35 rad) */
 const GAZE = { across: 0.32, up: 0.35 };
 /** how many pixels a metre of him is drawn in from which he's shown in each fineness: at 1080p, `near` to some 4 m off
  *  and `far` from 10 m. (Left `near` at 2.6 m, his forelock's dark patches were seen to change as he was walked up to) */
 export const SHOWN_FROM: Readonly<Record<Fineness, number>> = { near: 250, middle: 110, far: 0 };
-const FINEST_FIRST: Fineness[] = ['near', 'middle', 'far'];
+const FINEST_FIRST: readonly Fineness[] = ['near', 'middle', 'far'];
+/** Which of the finenesses `has` has a head `away` metres off is shown in, shown as `shown` now. */
+export function shownAt(away: number, shown: Fineness | null, has: (fineness: Fineness) => boolean): Fineness {
+  const pixels = pointScale() / away, come = FINEST_FIRST.filter(has);
+  // (a tenth larger before he goes back to a finer one, so he never flips on a line)
+  const finer = (each: Fineness): boolean => !shown || FINEST_FIRST.indexOf(each) < FINEST_FIRST.indexOf(shown);
+  return come.find((each) => pixels >= SHOWN_FROM[each] * (finer(each) ? 1.1 : 1)) ?? come[come.length - 1];
+}
 /** how often it's asked whether his pipelines are made (ms) */
 const ASKED_AGAIN = 30;
 
 const geometries = new WeakMap<PartMesh, Geometry>();
 /** A part's geometry, shared by every one of him there is (the room's, his talk's picture). */
-function geometryOf(part: PartMesh): Geometry {
+export function geometryOf(part: PartMesh): Geometry {
   const had = geometries.get(part);
   if (had) return had;
   const geometry = new Geometry();
@@ -71,7 +82,7 @@ function geometryOf(part: PartMesh): Geometry {
   return geometry;
 }
 
-type Marked = Pick<GrownHead, 'marks' | 'marksSize'>;
+type Marked = Pick<GrownFace, 'marks' | 'marksSize'>;
 const marksOf = new WeakMap<Marked, DataTexture>();
 function marks(head: Marked): DataTexture {
   let map = marksOf.get(head);
@@ -90,25 +101,34 @@ const front = (box: Box3): Vec3 => box.getCenter(new Vec3()).setZ(box.max.z);
 const HANDED_MS = 4;
 
 /** The page let go for its next frame, between two steps of making him. */
-const nextTask = (): Promise<void> => new Promise((go) => { setTimeout(go, 0); });
+export const nextTask = (): Promise<void> => new Promise((go) => { setTimeout(go, 0); });
 
-/** His skin, bent between his body's back and its head as each point follows his head (the harness's own shares). */
-function skinOf(part: GrownPart, material: LookMaterial, body: DressedBody): SkinnedMesh {
-  const geometry = new Geometry(), shared = geometryOf(part.meshes[0]), follow = part.follow!, points = follow.length;
+const skins = new WeakMap<GrownPart, Geometry>();
+/** A head's skin, one for everyone with that head. */
+function skinShape(part: GrownPart): Geometry {
+  let geometry = skins.get(part);
+  if (geometry) return geometry;
+  skins.set(part, geometry = new Geometry());
+  const shared = geometryOf(part.meshes[0]), { joints, weights } = onNeck(part.follow!);
   for (const name of ['position', 'normal', 'uv', 'color']) geometry.setAttribute(name, shared.attributes[name]);
-  const joints = new Uint16Array(4 * points), weights = new Float32Array(4 * points);
-  for (let point = 0; point < points; point++) {
-    joints[4 * point + 1] = 2;
-    weights[4 * point] = 1 - follow[point];
-    weights[4 * point + 1] = follow[point];
-  }
   geometry.setAttribute('skinIndex', new Attribute(joints, 4));
   geometry.setAttribute('skinWeight', new Attribute(weights, 4));
   geometry.setIndex(shared.index);
-  const skin = new SkinnedMesh(geometry, material);
-  skin.bind(body.neckSkeleton, new Mat4());
+  geometry.userData.shared = true;
+  return geometry;
+}
+
+/** His skin on `skeleton` (the first bone his body's, the third his head's), bent between the two as each point follows his
+ *  head (the harness's own shares). */
+export function skinOf(part: GrownPart, material: LookMaterial, skeleton: Skeleton): SkinnedMesh {
+  const geometry = skinShape(part), skin = new SkinnedMesh(geometry, material);
+  skin.bind(skeleton, new Mat4());
   skin.frustumCulled = false;
   skin.userData.foot = Array.from(part.foot!);
+  withLevels(part, (levels) => {
+    level(geometry, levels);
+    skin.redraw();
+  });
   return skin;
 }
 
@@ -131,7 +151,7 @@ function writeFace({ moves, open, blink }: Expression, out: Float32Array, to: nu
 }
 
 /** A part's material: its shader's numbers, and his expression and (an eye's) the way `eye` turns, a frame. */
-function materialOf(part: GrownPart, head: Marked, face: Expression, eye: Node): LookMaterial {
+export function materialOf(part: GrownPart, head: Marked, face: Expression, eye: Node): LookMaterial {
   const { kind, numbers } = part, lens = kind === KIND.lens, hair = kind === KIND.hair;
   const material = Object.assign(new LookMaterial({
     side: hair || lens ? DoubleSide : FrontSide, depthWrite: !lens, transparent: lens,
@@ -231,7 +251,7 @@ function placeOf(grown: GrownHead, him: OnHim): Node {
 }
 
 /** `part`, hair of the head at `place`, with none of what his hat `holds`: it would come through the felt. */
-function underHat(part: PartMesh, holds: (point: Vec3) => boolean, place: Node): Geometry {
+export function underHat(part: PartMesh, holds: (point: Vec3) => boolean, place: Node): Geometry {
   const { positions, indices } = part, held = new Uint8Array(positions.length / 3), point = new Vec3();
   for (let at = 0; at < held.length; at++) held[at] = +holds(point.fromArray(positions, 3 * at).applyMatrix4(place.matrix));
   const kept: number[] = [];
@@ -252,13 +272,13 @@ async function drawn(grown: GrownHead, him: OnHim, face: Expression, place: Node
   let eyes = 0;
   await faceCome;
   body.hang(grown.body.cloth);
-  for (const piece of body.drawn(grown.body.parts, (kind) => SHADERS[groupOf(kind)], him.who)) all.add(piece);
+  for (const piece of drawnOn(body, grown.body.parts, (kind) => SHADERS[groupOf(kind)], him.who)) all.add(piece);
   for (const part of grown.parts) {
     await nextTask();
     // (his left eye is the harness's first, as it is his spot's)
     const material = materialOf(part, grown, face, him.spot.eyes[part.kind === KIND.eye ? eyes++ : 0]);
     if (part.kind === KIND.skin) {
-      all.add(Object.assign(skinOf(part, material, body), { name: `${him.who} grown skin` }));
+      all.add(Object.assign(skinOf(part, material, body.neckSkeleton), { name: `${him.who} grown skin` }));
       continue;
     }
     for (const mesh of part.meshes) {
@@ -267,6 +287,27 @@ async function drawn(grown: GrownHead, him: OnHim, face: Expression, place: Node
     }
   }
   return all;
+}
+
+/** `all` of `grown` handed to the engine and hung on `root`, unseen: done once what it draws with is compiled. */
+export async function handedOver(all: Node, grown: GrownHead | GrownFace, root: Node): Promise<void> {
+  await looksCome;
+  const shaders = shadersReady(groupsOf(grown));
+  // (a refusal is thrown where it's waited for below: come before that, it was an error of the page's nobody caught)
+  shaders.catch(() => undefined);
+  await nextTask();
+  behindTheLobby(true);
+  try {
+    await AHEAD.handOver?.([all], HANDED_MS);
+  } finally {
+    behindTheLobby(false);
+  }
+  // (on him only now: in the scene as he was handed over, a frame's own walk met a piece of his before its turn and
+  // handed all of it over at once, and the page stood still for it)
+  all.visible = false;
+  root.add(all);
+  // (his own alone: waiting for whatever the game compiled just then, he came with a room's too)
+  await shaders;
 }
 
 /** `first` on `him`, not shown yet, and him in any other fineness as it comes (`add`): each `add` done once all it
@@ -303,32 +344,12 @@ export function realHead(first: GrownHead, him: OnHim, face: Expression): RealHe
     has: (fineness) => ready.has(fineness),
     async add(grown) {
       const all = await drawn(grown, him, face, place, body);
-      await looksCome;
-      const shaders = shadersReady(groupsOf(grown));
-      // (a refusal is thrown where it's waited for below: come before that, it was an error of the page's nobody caught)
-      shaders.catch(() => undefined);
-      await nextTask();
-      behindTheLobby(true);
-      try {
-        await AHEAD.handOver?.([all], HANDED_MS);
-      } finally {
-        behindTheLobby(false);
-      }
-      // (on him only now: in the scene as he was handed over, a frame's own walk met a piece of his before its turn and
-      // handed all of it over at once, and the page stood still for it)
-      all.visible = false;
-      root.add(all);
-      // (his own alone: waiting for whatever the game compiled just then, he came with a room's too)
-      await shaders;
+      await handedOver(all, grown, root);
       ready.set(grown.fineness, all);
       if (!shown) show(grown.fineness);
     },
     seenFrom(away) {
-      const pixels = pointScale() / away;
-      const come = FINEST_FIRST.filter((each) => ready.has(each));
-      // (a tenth larger before he goes back to a finer one, so he never flips on a line)
-      const finer = (each: Fineness): boolean => !shown || FINEST_FIRST.indexOf(each) < FINEST_FIRST.indexOf(shown);
-      const next = come.find((each) => pixels >= SHOWN_FROM[each] * (finer(each) ? 1.1 : 1)) ?? come[come.length - 1];
+      const next = shownAt(away, shown, (each) => ready.has(each));
       if (next !== shown) show(next);
     },
   };

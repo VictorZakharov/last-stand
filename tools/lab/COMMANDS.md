@@ -127,9 +127,8 @@ line is At a glance below, made from its module; [`WRITING.md`](WRITING.md) how 
 - `hedgeward`: the ranger's wall, retired and kept (`data/retired.ts`; `--class ranger`), an ordinary breakable prop: broken in the training yard, a few thin sticks no bigger than its stakes, gone soon after, the renderer heard as they fall (`debris`); placed where aimed, square across his line to it; a boss's bolts flying over it or wearing it; a melee foe going round it with a way open, and breaking through only when walled in; his arrows breaking it, every arrow wearing it as the cursor finds it from near and far (`played`); a slam wearing it, a Brute walking through it; standing 30 s on, gone at none of its life, four standing at once; in the training yard gone after its time, the arrows loosed there faded (`yard`); his own arrow over it at a foe beyond (`--canary`, `--pictures`)
 - `held`: every held skill's preview as the player holds it (ready, then through its cooldown and short of energy: its own look, red and counting down until a release would cast; Quarry Mark's outline round its foe in every view, its pixels near the foe and none away; Starfall's ring against its strikes, every foe inside it struck on every cast; every mark on the floor held across the dais's step, on each level and down its faces, none of it under the floor or standing off it; no shader compiled meanwhile) (in full: [`commands/held.md`](commands/held.md))
 - `herofall`: a lethal hit on the hero: early knee bend, backward landing and rebound, settled pose and floor clearance (in full: [`commands/herofall.md`](commands/herofall.md))
-- `herolooks`: each class's looks (`data/heroLooks.ts`) made by the workers and a hero built in each (his head sculpted nowhere on the page, its face, hair and beard there, no program compiled as the game draws him), pictured in the studio, the hair colours on one hero of each, two colours compared on the hair's cards, the brows and the beard and not the cheeks, and a look picked kept (`--classes`, `--canary`)
+- `herolooks`: each class's looks (`data/heroLooks.ts`) and a hero built in each (its grown head on him and casting his shadow, no program compiled as the game draws him), pictured in the studio, the hair colours on one hero of each, two colours compared on the hair, the brows and the beard and not the cheeks, and a look picked kept (`--classes`, `--canary`)
 - `heropick`: a first visit's hero picked on the hero selection screen, by a finger's tap and by the mouse (each landing in the lobby, no run started or waiting for the warm-up, the click after the press reaching nothing past the screen; `--screen 640x360@3` puts Enter the Arena under the hero, `--canary` lets the tap's click through; on an upright phone's screen, `384x832@3.75`, the tap is held behind the turn notice and goes on as the screen turns sideways, `--canary` taking the notice off; `--quick` the mage picked at once on a slowed CPU, the others still warming, the view changed meanwhile: every hero drawn where he stands, none on the fountain; `--startup` the first 600 village frames after Enter and any delayed two-sided pool pipelines on WebGPU, `--returning` the same frames starting directly in the village with a saved hero)
-- `heroshade`: the heroes' skin as their merged meshes draw it (models/heroAsOne.ts): every class built and merged as a player's hero is, no merged slot that reads vertex colours left with any black, and the side's hero pictured close round his neck from the front, as he's played and with all but his neck and ears hidden (the ranger's collar hides his), the neck's pixels lit (round 24: the mage's neck merged with his ears' colours drew black over his collar); `--canary` merges vertex colours and none into one slot again, which both must catch
 - `hits <skills>`: each skill's blows as they land on foes stood where it strikes (when each landed from the press, the gaps between them, the damage a second; held to `--apart` and to `--than`'s pace)
 - `holdfilm`: the pause menu's way out of a run clicked, held, let go and held through at a set frame rate, filmed as it was seen, each frame as long as it lasted (`--frame` ms, `--busy`; `lab ui --states pauseAbandon` is its check)
 - `homecost`: Homestead placement checks and saved layout reads, CPU time per operation on a starter home (commands/homecost.md)
@@ -176,7 +175,6 @@ line is At a glance below, made from its module; [`WRITING.md`](WRITING.md) how 
 - `navfield`: the foes' flow fields (their ways round what stands in the arena, world/navigation.ts): each size's field made for the player at places all over each biome, its props standing and a third of them broken, every field's directions hashed (with --ab: whether a change kept them to the bit) and its making timed by the browser's own clock
 - `navgrid`: the foes' clearance grid as the game patches it where a prop breaks, comes back or is rolled anew, held to one made whole for the same obstacles cell for cell, in each biome (every breakable prop broken a few at a time, some brought back, the run's props rolled)
 - `nearaim`: the hero's aim as a foe stands under the crosshair near him, in each close view (a training dummy under it from abreast of him to 7 m ahead: the aim's way from the hero within 10 degrees of the camera's at each, the dummy still the foe aimed at; `--canary` takes the aim's least distance off, #482)
-- `neck`: each hero's neck, bare, dressed and in his hat, at rest and looking aside (ledges, the head's skin's seam on the neck, girth, skin through the clothes, the ground seen through round the collar; pictured from six sides)
 - `nodevillage`: `village --only` without a browser (tools/lab/headless): the whole game booted in Node on `play.html`'s markup, the engine's CPU side on Dawn's null device, each frame drawn natively by Bulwark's frame server (`serve`) and read back as the page reads its canvas; the same checks, readings and rules as `village`, and the run's time and heaviest memory by process; `--chrome` runs `village --only` in Chrome too, weighed alike, and holds the two runs' readings line for line
 - `odo`: Odo's day in his shop (the hero walking in on him dusting: the duster set down, his desk reached and the hero greeted, looked at; back to work with the hero by the door; each task pictured at its heart, stocking, dusting, the dagger looked over, a coin weighed, the ledger; a glance; close-ups of his face and ears, his elbow, each thing in his hand, the showpieces and the display table; his planted feet never sliding, his arms off the counter and out of his body, the quill and the blade out of his hands, his hands out of his ledger, the jars, the scale and the gems' bowl, the duster's stick out of the shelves, his head square on his chest and his fingers wrapped on the jar he holds, no program compiled, the frame's draws and triangles; in full in `commands/odo.md`); `--ledger` his hands against his ledger alone; `--tasks` those tasks alone; `--canary` drags his standing feet under him, sinks his hands into the ledger and reads the jars, the scale, the bowl and the shelves wider.
 - `odogems`: Odo's bowl of gems on his counter as the player sees it walking up and close up (each gem hidden in turn at one moment: the pixels it changes near it against its sphere's disc on the screen, and none away from it), as the shop opens, once his trade's picture is made, while he holds the gem he weighs (and that gem) and after; the bowl and its stones close up, the display table's top, the bowl from the game's own views at the counter and Odo's picture (in full in `commands/odogems.md`); `--canary` leaves the bowl's purple gem undrawn as the picture once left it.
@@ -1483,38 +1481,26 @@ line is At a glance below, made from its module; [`WRITING.md`](WRITING.md) how 
   he holds, and his head close from the front, his right side, three-quarters to his left and behind (a hood is judged
   all round; from his right front the staff came between), with how many triangles and meshes he's drawn with; `--parts` lists them by part, each joint's meshes of a material,
   most first (`--boot verylow` for a level's: the hands, the head, the coat).
+  `--hands` pictures his two hands close up instead, each from four sides.
   `--ref <sheet> --panels l,t,r,b;...` cuts a reference sheet's panels (shares of it, one a view in that order; an
   empty one leaves its place empty) and sets them in a row under ours, each fitted whole into a tile the size of ours.
   A hero is rebuilt against such a sheet part by part from the same side (the mage against Codex's realistic render
   of him: in the forest the ferns and the light hid what he wore). `--canary` pictures the studio empty, which must
   read as nothing drawn. Writes `out/turnaround/sheet.png`.
-- `herolooks`: each class's looks (`data/heroLooks.ts`, `page/heroLooks.ts`; `--classes`): each made by the workers
-  (`readyLook`) and a hero built in it as the hall builds one, its head's pieces all from the workers (`headsMadeHere`
-  unmoved), a face, hair where the look has it and a full beard where its face has one, and drawn beside the lobby's
-  hero in the game's frame with no program compiled. Each pictured in the studio (his face, three-quarters, behind, his
-  figure), and one hero of each class in six hair colours. Black and white hair compared on his face from the front
-  with the hair's cards hidden (the brows' band and, where the look has a beard, the beard's: at least 1% of each
-  changed by over 12 levels), the cheeks' band left as it is (at most 2%), and his head from behind (the cards: at
-  least 5%). A look picked for the lobby's class kept in the stored profile and taken as the slot's look again
-  (`chooseLooks`), then put back. `--canary` plants a hair colour that leaves the face's paint and the cards' colour
-  alone, and a look taken out of the stored profile: each must be caught. Writes `out/herolooks/sheet.png`. `--late`
-  hands each hero's face over on blank canvases and paints them after, as a first visit does while its workers paint:
-  it must come out within 0.2% of the picture of his own face, and `--late --canary` keeps the engine's materials by
-  their maps' ids alone, where every face must stay blank. `--brims` (`--class ranger`) stands him at the village's
+- `herolooks`: each class's looks (`data/heroLooks.ts`, `page/heroLooks.ts`; `--classes`): a hero built in each, his
+  look's grown head on him and casting his shadow, and drawn beside the lobby's hero in the game's frame with no program
+  compiled. Each pictured in the studio (his face, three-quarters, behind, his figure), and one hero of each class in six
+  hair colours. Black and white hair compared on his face from the front (the brows' band: at least 1% of it changed by
+  over 12 levels; the cheeks' at most 2%; the beard's said) and on his head from behind (at least 5%). A look picked for
+  the lobby's class kept in the stored profile and taken as the slot's look again (`chooseLooks`), then put back.
+  `--canary` plants a hair colour that leaves him as he was, and a look taken out of the stored profile: each must be
+  caught. Writes `out/herolooks/sheet.png`. `--brims` (`--class ranger`) stands him at the village's
   fountain at noon, dusk and midnight in a hat of each rarity and bare: held still for 12 frames at most 40 pixels may
   change by over 2 levels and none by over 8 (`page/heldStill.ts`: his hair's crossing cards read 1 to 8 pixels by 3 or
   4), nor as the inventory or the chest opens and closes, he must stay merged, and no brim may cast the sun's shadow on
   his face. What flickers is said by the piece it lies on, and the most of it pictured close up. Its `--canary` puts his
   beard back in the engine's pool, where its edge flickers, draws him in pieces as a panel opens and has a brim cast:
   each must be caught.
-- `neck`: each hero's neck (`page/neck.ts`; `--classes`, `--dresses bare,chest,hat`, `--poses rest,aside`), cut
-  by level planes in the neck joint's frame and read up 72 lines round it (`neckSlices.ts`; what each says against
-  its limit, `neckRead.ts`): ridges and shelves on the free neck (the column's flat top was a ledge under the
-  ranger's ears, #261), the step and paint dE where the head's skin meets the neck's, the narrowest girth against a
-  man's (0.69 of the head's), skin come out through the clothes, and lines of sight into a loose collar as steep as
-  the game's cameras look that meet nothing (`neckGaps.ts`). Pictured close from six sides. `--canary`
-  (`neckCanaries.ts`) plants a ridge, skin over the collar, a paler wider neck and a neck stopping short in a loose
-  collar; each must be caught.
 - `hall`: the hero in focus in the hall of heroes showing off his skill: in full in [`commands/hall.md`](commands/hall.md).
 - `glance`: the hero's casual look round as he stands idle (`page/glance.ts`, `page/glances.ts`; `models/glance.ts`),
   read from what's drawn: the head's turn from the chest and the eyeballs' in their sockets. He stands `--seconds` (40)

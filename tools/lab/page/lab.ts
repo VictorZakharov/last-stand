@@ -44,6 +44,7 @@ import { loadProfile } from '../../../src/loot/profile';
 import type { BiomeId } from '../../../src/data/biomes';
 import { readyBiome } from '../../../src/game/biomeReady';
 import { isReadying, readyingLabel } from '../../../src/game/warm';
+import { heroHeadsOn } from './heroHeads';
 import { pressHeld } from './holdPress';
 import { setTunes } from './tunes';
 import { SIGHT } from '../../../src/core/sight';
@@ -504,7 +505,7 @@ const ARMOUR = ['helm', 'chest', 'hands'] as const;
 export type Armour = (typeof ARMOUR)[number];
 
 /** The pictures the lab can take: the game's own views, or a close-up from round the hero. */
-export const VIEW_NAMES = ['lobby', 'top', 'third', 'eyes', 'front', 'left', 'right', 'back', 'above', 'below', 'plan', 'leftHigh', 'rightHigh'] as const;
+export const VIEW_NAMES = ['lobby', 'top', 'third', 'eyes', 'front', 'quarter', 'left', 'right', 'back', 'above', 'below', 'plan', 'leftHigh', 'rightHigh'] as const;
 export type ViewName = (typeof VIEW_NAMES)[number];
 
 /** A moment pictured (`Lab.picture`): its label, its pictures, and notes to read beside them. */
@@ -547,6 +548,7 @@ const WIDE_CROP = 1.3;
 
 const CLOSE_UPS: Partial<Record<ViewName, CloseUp>> = {
   front: { turn: 0, rise: 0.25 },
+  quarter: { turn: Math.PI / 4, rise: 0.25 },
   left: { turn: Math.PI / 2, rise: 0.25 },
   right: { turn: -Math.PI / 2, rise: 0.25 },
   back: { turn: Math.PI, rise: 0.25 },
@@ -1037,6 +1039,8 @@ export class Lab {
     // (standing a moment: what was still moving as the run started, the camera gliding in and the hero settling on
     // his spot, comes to rest, so it reaches the measure the same however many frames the start took)
     await this.step(SETTLE_FRAMES);
+    // (and the head he's grown on him, drawn once: else it came on a frame of its own in every run)
+    if (await heroHeadsOn()) await this.step(2);
     if (fixture.nocked) await this.nockAnArrow();
     // (across the ground alone: placed at 0, he stands up onto what lies there, a root's top)
     const strayed = Math.hypot(this.player.pos.x - spot.x, this.player.pos.z - spot.z);

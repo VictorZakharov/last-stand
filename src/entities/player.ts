@@ -23,7 +23,8 @@ import { wordwatchTop } from '../world/wordwatchSeats';
 import { flippingGlass, glassPose } from '../game/hourglass';
 import { drawingCup, stillPose } from '../furniture/game/copperStill';
 import { recitalPose, puttingAway } from '../furniture/game/recital';
-import { heroEmote, speakingHeroes } from './heroEmote';
+import { heroEmote } from './heroEmote';
+import { heroHead, type HeroHead } from './models/person/heroHead';
 import { heroReading } from './heroReading';
 import { POSE_APART, PoseApart, keepWorn, wornBy } from './poseApart';
 import type { ApartState } from './models/poseApartKit';
@@ -780,8 +781,10 @@ export class Player {
     return new Player(classId, equipped, local, model, look, spare);
   }
 
-  /** his look (data/heroLooks.ts) as built: the head his model has, and the hair colour it wears (`setHair`) */
+  /** his look (data/heroLooks.ts) now: which head is his, and the hair colour it wears (`wearLook`, `setHair`) */
   heroLook: HeroLook;
+  /** his head, grown off the page and put on as it comes (models/person/heroHead.ts) */
+  private readonly grownHead: HeroHead | null;
 
   /** `model`: his model built already (`inSteps`); `look`: his look (none: as the slot in play has it, `headFor`, and
    *  his own hair colour). */
@@ -798,7 +801,8 @@ export class Player {
     // (what he wears kept on him, for his pose worker's mirror: `apartNow`)
     keepWorn(this.model);
     this.heroLook = look ?? { preset: presetOfHead(this.cls.model, headFor(this.cls.model)), hair: null };
-    this.model.setHair?.(hairColour(this.heroLook.hair)?.rgb ?? null);
+    this.grownHead = heroHead(this.model, (piece) => this.heroAsOne.castsToo(piece));
+    this.grownHead?.setHair(hairColour(this.heroLook.hair)?.rgb ?? null);
     this.obj.add(this.model.root);
     this.obj.name = `hero ${classId}`;   // names show up in the perf report
     // (drawn into the lamps' faces of what moves, by the engine from the frame's own records: engine/lampShadows.ts)
@@ -854,26 +858,28 @@ export class Player {
     this.heroAsOne.resume();
   }
 
-  /** The hall's live player, including his current action and gaze, stays on stage. */
+  /** Another of his looks from now on: his hands' skin and his hair's colour at once, his head once it can be drawn (the
+   *  one he had till then). */
   wearLook(look: HeroLook): void {
-    const spec = headOfPreset(this.cls.model, look.preset);
-    if (!spec || !this.model.setLook) throw new Error('Unknown hero look ' + look.preset);
-    speakingHeroes.get(this.model)?.();
-    this.heroAsOne.invalidate(false);
-    this.farDetail.dispose();
-    this.model.setLook(spec);
-    applyShadowDetail(this.model.joints!.head);
-    this.farDetail = farDetail(this.model.root);
+    const who = headOfPreset(this.cls.model, look.preset);
+    if (!who || !this.model.setLook) throw new Error('Unknown hero look ' + look.preset);
+    if (look.preset !== this.heroLook.preset) {
+      this.model.setLook(who);
+      this.heroAsOne.invalidate(false);
+    }
     this.heroLook = look;
     this.setHair(look.hair);
   }
 
-  /** His hair, brows and beard in hair colour `id` (data/heroLooks.ts; null: his look's own). Uniforms alone: nothing
-   *  compiles, and his head stays as built (another look is another build). */
+  /** Whether he's drawn with a head, or none is to come. */
+  get hasHead(): boolean { return this.grownHead?.here ?? true; }
+  /** Done as his head for the look he's in is on him, or has kept him waiting too long (`HeroHead.ready`). */
+  headReady(): Promise<void> { return this.grownHead?.ready ?? Promise.resolve(); }
+
+  /** His hair, brows and beard in hair colour `id` (data/heroLooks.ts; null: his look's own). Nothing compiles. */
   setHair(id: string | null): void {
     this.heroLook = { ...this.heroLook, hair: id };
-    this.model.setHair?.(hairColour(id)?.rgb ?? null);
-    this.heroAsOne.invalidate(false);
+    this.grownHead?.setHair(hairColour(id)?.rgb ?? null);
   }
 
   /** Dyes the hero's cloth in `colour` (null: his own). A material's colour alone: nothing compiles. */
@@ -891,7 +897,6 @@ export class Player {
     endForm(this);
     this.stopChannel();
     this.ward?.onEnd?.();
-    speakingHeroes.get(this.model)?.();
     // Withdraw the merged draws before releasing any bones. Restoring the loose
     // pieces while still linked queues a second set of records just to delete them.
     if (retire) {
@@ -911,6 +916,9 @@ export class Player {
   private releaseModel(restore?: () => void): void {
     // The two local lights belong to the scene, shared with cached heroes. Removing them changes every shader's key.
     G.scene.remove(this.obj);
+    // (off the stage by now, so taking it off him tells the engine nothing; before his skins' materials are let go below,
+    // as his head's are every hero's)
+    this.grownHead?.dispose();
     if (restore) {
       restore();
       this.heroAsOne.dispose();
@@ -2471,7 +2479,7 @@ export class Player {
       // of the ink went under the skin: `lab ui --states armInk`)
       const throughHisEyes = this.local && viewMode() === 'first';
       const camDist = throughHisEyes ? ARMS_OFF_EYES : G.camera.position.distanceTo(this.obj.position);
-      if (!speakingHeroes.has(this.model)) this.farDetail.update(camDist);
+      this.farDetail.update(camDist);
       setDrapeAfar(this.farDetail.far);
     }
 
@@ -2553,6 +2561,7 @@ export class Player {
     // (a hero not shown isn't posed: the lobby's hidden under the hall of heroes, a partner away in a run or banked;
     // each was posed all the same, his cloth draped, 1.2 to 1.6 ms a frame a hero: `lab coop`'s heroes' update)
     if (this.obj.visible) this.pose(dt, t, Math.min(1, speed / this.stats.moveSpeed), 1, side / this.stats.moveSpeed, action, draw);
+    if (draw && this.obj.visible) this.grownHead?.frame(dt);
     // (stunned: the stars a dazed foe has circling over his head, on every game's copy of him; not through his own
     // eyes, where they'd circle round the camera)
     if (draw && this.stunned && this.obj.visible && !this.eyes) {
@@ -2636,7 +2645,7 @@ export class Player {
     // (as his model wears it, whatever put it on: unarmed in the village outside the yard, the giant's hands...)
     const gear = wornBy(this.model) ?? this.gear;
     this.apart ??= new PoseApart(
-      { model: this.model, modelId: this.cls.model, classId: this.cls.id, preset: this.heroLook.preset },
+      { model: this.model, modelId: this.cls.model, classId: this.cls.id },
       gear, !this.apartTaking());
     return this.apart;
   }

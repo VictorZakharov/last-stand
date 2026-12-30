@@ -1,6 +1,7 @@
-The people of Last Stand's village are grown from a shared head (people.base.bin) adapted from Google's GNM head
-model: its shape fitted to other people, its points renumbered and packed small. GNM is used under the licence below.
-The points are numbered as in MakeHuman's base mesh, which is in the public domain (CC0).
+The people of Last Stand's village, and its heroes' faces, are grown from a shared head (people.base.bin) adapted from
+Google's GNM head model: its shape fitted to other people, its points renumbered and packed small. GNM is used under the
+licence below. The points are numbered as in MakeHuman's base mesh, and their ears are shaped after that mesh's: both are
+in the public domain (CC0).
 
 --------------------------------------------------------------------------------
 

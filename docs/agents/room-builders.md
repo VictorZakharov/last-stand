@@ -50,8 +50,8 @@ where an entry's imports first cross into the page.
 - **The curios come built** (`curiosBuilt.ts`): the Homestead's every piece and Odo's day's stock (the page tells
   the worker which, `curiosTold`) are built with the room, each hidden in a holder with its box, and taken up as the
   room is dressed (`takeCurio`). The Marble Bust alone is built on the page (`ON_PAGE` in `decorPieces.ts`): its
-  head is the heroes' own, made by the head workers, and its stone parts by a worker of its own (`bustAhead.ts`,
-  `bustStone.worker.ts`), so the page builds it in steps (`buildPieceSteps`) and gives it its own copies of the
+  head is the mage's, grown by the people's worker, and its stone parts are carved from it by a worker of its own
+  (`bustAhead.ts`, `bustStone.worker.ts`), so the page builds it in steps (`buildPieceSteps`) and gives it its own copies of the
   stone (`ownStone` in `curiosBuilt.ts`: shared, the room's dispose kept them, 12 MB of buffers held after leaving).
   Odo's, when the day stocks it, is built so as his room finishes (`curioOnPageSteps`, his life's `finishing`), its
   head and stone begun ahead (his life's `ahead`): the shop built it whole as he came in, a piece of some 113 ms in

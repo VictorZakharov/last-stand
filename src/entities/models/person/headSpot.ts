@@ -1,8 +1,7 @@
 // Where the head grown for one of the village's folk goes on him, and what his pose turns of it: made with his body, so
 // he can be stood and posed before his head has come.
 import { Node, Vec3 } from '../../../engine/api/index.ts';
-import { EYE } from '../face';
-import { toGroup } from '../head';
+import { EYE, toGroup } from '../head';
 
 /** the middle of a pair of eyes' front (m, in a head of a man's own size): what a man with no spectacles is set by */
 const EYES_FRONT = new Vec3(0, 0.121, 0.0848);

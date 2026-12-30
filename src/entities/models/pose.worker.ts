@@ -1,5 +1,5 @@
 // Poses co-op partners' heroes off the main thread (`entities/poseApart.ts`): each a mirror, the same model the page
-// built (his class, head and gear), posed from plain numbers (`ApartState`, `poseFromState.ts`) and sent back as his
+// built (his class and gear), posed from plain numbers (`ApartState`, `poseFromState.ts`) and sent back as his
 // pose (`poseMirror.ts`), laid onto the page's model a frame later. It loads its own copy of the engine's module for
 // the cloth's drape and the legs (`rustCalls`). Its tunables are its own (`core/tuning.ts`).
 import { cutBuffers, rigBuilder } from '../../engine/pkg/bulwark.js';
@@ -15,7 +15,7 @@ import { setDrapeRounds } from './armor';
 import { setHeroDetail } from './detail';
 import { holdReducedMotion } from '../../core/reducedMotion';
 import { mapsAsRecipes } from '../../core/textures';
-import { keepHeadShapes, chooseHead, specOfKey } from './head';
+import { chooseHead, headOn } from './head';
 import { buildMage } from './mage';
 import { buildRanger } from './ranger';
 import { buildWarrior } from './warrior';
@@ -24,12 +24,11 @@ import { nodeNames, packPose, poseBuffers } from './poseMirror';
 import type { ApartAsk, ApartReply } from './poseApartKit';
 import type { Model } from '../../types';
 
-/** the heroes' builders by model id (his head is the one the slot names: `chooseHead` is told before each build) */
+/** the heroes' builders by model id */
 const BUILDERS: Record<string, () => Model> = { mage: buildMage, ranger: buildRanger, warrior: buildWarrior };
 
-// (a mirror is posed, never drawn: its maps are left unmade. Painted, a hero's face was 4.9 s of a mirror's 6.4 s
-// build on this PC, each worker painting every face it built, and the last of 63 partners waited 15 s on the 4080 for
-// his mirror: `lab perf --partners 7 --detail-worker --profile` profiles the workers)
+// (a mirror is posed, never drawn: its maps are left unmade, and he has no head, only the place for one. `lab perf
+// --partners 7 --detail-worker --profile` profiles the workers)
 mapsAsRecipes();
 
 /**
@@ -74,7 +73,6 @@ function engineReady(): Promise<void> {
 function build(id: number, ask: NonNullable<ApartAsk['build']>): void {
   const began = performance.now();
   setHeroDetail(ask.detail);
-  if (ask.head) chooseHead(ask.model, specOfKey(ask.head));
   const copy = new PosedCopy(BUILDERS[ask.model](), ask.classId);
   if (ask.gear) copy.setGear(ask.gear);
   mirrors.get(id)?.dispose();
@@ -106,20 +104,22 @@ async function take(ask: ApartAsk): Promise<void> {
     mirror.setGear(ask.gear);
     named.add(ask.id);
   }
+  if (ask.body !== undefined) mirror.wearBody(ask.body);
   if (!ask.state) return;
   const began = performance.now();
   mirror.pose(ask.state);
-  const packed = packPose(mirror.parts);
+  const packed = packPose(mirror.parts), { stood, bodies } = mirror;
   const plant = ask.state.plant;
   if (plant !== undefined && plant < packed.nodes.length) packed.nodes[plant] += 0.01;
   const reply: ApartReply = {
     id: ask.id, frame: ask.frame, pose: packed, legs: mirror.legs, took: performance.now() - began,
   };
+  if (stood) reply.body = { stood, at: bodies };
   if (named.delete(ask.id)) reply.names = nodeNames(mirror.parts, mirror.model.joints);
   const built = builtTimes.get(ask.id);
   if (built) reply.built = built;
   builtTimes.delete(ask.id);
-  self.postMessage(reply, { transfer: poseBuffers(packed) });
+  self.postMessage(reply, { transfer: stood ? [...poseBuffers(packed), stood.buffer as ArrayBuffer] : poseBuffers(packed) });
 }
 
 /** the messages taken in turn: a build's engine load awaited before the poses after it */
@@ -130,8 +130,7 @@ if (offstage) {
     prepare: engineReady,
     async build(recipe) {
       setHeroDetail(recipe.detail);
-      chooseHead(recipe.model, specOfKey(recipe.head));
-      keepHeadShapes(recipe.shapes);
+      chooseHead(recipe.model, recipe.head);
       useHandInputs(recipe.hands);
       let copy!: PosedCopy;
       const parts = heroCuts.record(() => { copy = new PosedCopy(BUILDERS[recipe.model](), recipe.classId); });
@@ -145,6 +144,8 @@ if (offstage) {
           setDrapeRounds(setup.drapeRounds);
           holdReducedMotion(setup.reducedMotion);
           copy.setGear(setup.gear);
+          // (his grown body came before his pose was asked for: what it took off him there is none of his nodes here)
+          if (setup.undressed) headOn(copy.model.joints!.head)?.body?.undress();
           const names = nodeNames(copy.parts, copy.model.joints);
           if (names.length !== setup.names.length || names.some((name, i) => name !== setup.names[i])) {
             const i = names.findIndex((name, j) => name !== setup.names[j]);

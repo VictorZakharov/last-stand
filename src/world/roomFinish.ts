@@ -28,7 +28,7 @@ export type FinishSteps<T> = Generator<void | PromiseLike<unknown>, T, undefined
 export type LaidLife = (made: Laid<never>) => Room;
 const LIVES = import.meta.glob<RoomLife | LaidLife>('./roomLives/*.ts', { eager: true, import: 'life' });
 /** What a room's life starts as its build begins, where it waits on work of its own (`ahead`: the Homestead's bust's
- *  sculpt, its head worker's): begun as its life is made, after the worker's build and the unpack, the hold waited
+ *  carving, its own worker's): begun as its life is made, after the worker's build and the unpack, the hold waited
  *  for it, as main's builder began it at its first piece (#1506) */
 const AHEAD = import.meta.glob<{ ahead?: () => void }>('./roomLives/*.ts', { eager: true });
 

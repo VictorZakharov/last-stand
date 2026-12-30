@@ -5,7 +5,7 @@
 // by the page as its life dresses the room (`takeCurio`, world/homeDecor.ts), which stands each on its spot. Built on
 // the page as the room was dressed, they were 800 to 900 ms of pieces there as its door was held, a piece of up to
 // 140 ms (`lab ui --states roomsHeld --cold --profile`). The Marble Bust is built on the page (`ON_PAGE`): its head
-// is the heroes' own, made by the head workers.
+// is the mage's, grown and carved by workers of its own.
 import { Box3, Node, Vec3, boundsOf, type Mesh } from '../engine/api/index.ts';
 import { DECOR_IDS, type DecorId } from '../data/decor';
 import { buildPiece, buildPieceSteps, ON_PAGE } from './decorPieces';

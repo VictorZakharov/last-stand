@@ -2,11 +2,12 @@
 // watch's closed helm.
 import { Geometry, mergeGeometries, Node, Vec2, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { hairCard, toGroup, type Head } from '../../entities/models/head';
+import { toGroup } from '../../entities/models/head';
 import { rowsSurface } from '../../entities/models/rowSurface';
 import type { Joints } from '../../entities/models/rig';
 import { lerp, TAU } from '../../util';
 import type { Dress, Weights } from './dress';
+import { hairCard, type Head } from './folkHead';
 import { MAIL, type Look } from './looks';
 import { LIVERY } from './livery';
 import { smooth, V } from './tailoring';

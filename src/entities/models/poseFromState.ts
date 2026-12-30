@@ -6,7 +6,9 @@ import { Node, Vec3 } from '../../engine/api/index.ts';
 import { setDrapeAfar } from './armor';
 import { sentChairHands } from '../chair';
 import { SitMotion, type SitPlace } from '../sitMotion';
+import { headOn } from './head';
 import { LookAt, type LegIK } from './ik';
+import { DressedBody, type BodyStood } from './person/dressed';
 import { poseParts, type PoseParts } from './poseMirror';
 import type { ApartState } from './poseApartKit';
 import type { AnimState, Model } from '../../types';
@@ -22,6 +24,10 @@ export class PosedCopy {
   /** his legs as his last pose left them: their pace (`LegIK.cadence`) and the phase's move by their setting off */
   legs = { cadence: 1, phaseOff: 0 };
 
+  /** his grown body, stood with his rig and not drawn, and how many he has had */
+  private body: DressedBody | null = null;
+  bodies = 0;
+
   constructor(readonly model: Model, private readonly classId: string) {
     this.obj.add(model.root);
     this.parts = poseParts(model.root);
@@ -31,6 +37,23 @@ export class PosedCopy {
   setGear(gear: Parameters<NonNullable<Model['setGear']>>[0]): void {
     this.model.setGear?.(gear);
     this.parts = poseParts(this.model.root);
+  }
+
+  /** `body` on him, in place of the one he had. */
+  wearBody(body: BodyStood | null): void {
+    this.body?.place.removeFromParent();
+    this.bodies++;
+    const on = this.model.joints && headOn(this.model.joints.head)?.body;
+    this.body = body && on ? new DressedBody(body.grown, on, body.who, body.low) : null;
+    // (as the page's own was: what's taken off him is none of his nodes, on either side)
+    if (body) on?.undress();
+    this.parts = poseParts(this.model.root);
+  }
+  /** How his body's bones stood with his last pose. */
+  get stood(): Float32Array | undefined { return this.body?.stood(); }
+  /** How far his body as it stood is from as it was sent (the check's). */
+  bodyApart(mine: Float32Array, sent: Float32Array | undefined): ReturnType<DressedBody['apartBy']> {
+    return this.body?.apartBy(mine, sent) ?? { most: 0, where: '', hangs: 0 };
   }
 
   /** His pose for `state`. */
@@ -43,7 +66,10 @@ export class PosedCopy {
     root.scale.setScalar(state.size);
     setDrapeAfar(state.far);
     const legs = this.model.joints?.root.userData.legs as LegIK | undefined;
-    if (state.resumes) legs?.resume(state.anim.phase);
+    if (state.resumes) {
+      legs?.resume(state.anim.phase);
+      this.body?.hangAnew();
+    }
     const phase = legs && state.setOff ? legs.setOff(state.anim.phase) : state.anim.phase;
     const { chair } = state;
     const { hands } = this.model;
@@ -53,6 +79,7 @@ export class PosedCopy {
     const over = chair && hands ? (): void => sentChairHands(chair, hands) : undefined;
     const puts = this.easing(state);
     this.model.animate({ ...state.anim, phase, look: (weight) => this.lookAt(state, weight), puts, over });
+    this.body?.frame(state.anim.dt);
     this.legs = { cadence: legs?.cadence ?? 1, phaseOff: phase - state.anim.phase };
   }
 

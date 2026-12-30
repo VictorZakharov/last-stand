@@ -5,6 +5,7 @@ import { fixtureFrom, playAsDevice, qualityOf, asText, problemsIn } from '../com
 import { picturePairs, textWithSheetEach } from '../commandKit.mjs';
 import { SETUP_OPTIONS, COMMON_OPTIONS } from '../optionKit.mjs';
 import { frameThreads } from '../frameThreads.mjs';
+import { stallTrace } from '../stallTrace.mjs';
 import { filmWritten } from '../sceneFilm.mjs';
 
 /** the rate a partners' film plays at: one of the lab's frames a picture, as a 60 Hz screen shows them */
@@ -165,6 +166,16 @@ export default {
       help: 'the heroes\' fewer triangles made by the game\'s worker before the phases, as a player\'s page makes '
         + 'them, and timed by the browser\'s clock (else made on the page at once, untimed)',
     },
+    finest: {
+      kind: 'switch',
+      help: 'the grown heroes in the detail a player\'s page draws them in where they stand, near, middle or far (else '
+        + 'the coarsest alone, as the lab\'s pages have them: a phone\'s, not High\'s)',
+    },
+    stalls: {
+      kind: 'switch',
+      help: 'Chrome\'s tasks of 25 ms and more listed by process and thread: what held a frame up when neither the '
+        + 'page\'s work nor the GPU\'s time says so (the trace itself slows a frame a little)',
+    },
     'partners-unseen': {
       kind: 'switch',
       help: 'with --partners, each copy kept and moved but neither posed nor drawn, as a partner away in a run is: '
@@ -291,6 +302,7 @@ export default {
       partners: options.partners === undefined ? 0 : Math.round(options.partners),
       partnersClass: options['partners-class'], partnersUnseen: options['partners-unseen'],
       detailWorker: Boolean(options['detail-worker']),
+      finest: Boolean(options.finest),
       partnersFilm: options['partners-film'] === undefined ? undefined : Math.round(options['partners-film']),
       partnersPictures: Boolean(options['partners-pictures']),
       poolMost: options['pool-most'] === undefined ? undefined : options['pool-most'] * 1e6,
@@ -312,6 +324,7 @@ export default {
       spin: Boolean(options.spin),
       fly: Boolean(options.fly),
     };
+    if (options.stalls) return stallTrace(side.page, () => side.command('perf', command));
     return frameThreads(side, command.threads, () => side.command('perf', command), true,
       { phases: true, slices: command.frames, 'gpu-worker': options['gpu-worker'] });
   },
