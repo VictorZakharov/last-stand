@@ -1,0 +1,1 @@
+import{H as e,y as t}from"./pose-CiTpOROf.js";import{n}from"./brute-CYuaXyZ_.js";var r=t(`colossus`);e({colossus:()=>n(`colossus`)});export{r as ready};
