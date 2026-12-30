@@ -4,6 +4,8 @@
 
 import type { Lab } from './lab';
 import type { Spot } from '../../../src/ui/guide/entries';
+import * as guideSheet from '../../../src/ui/guide/guideSheet';
+import { stillMaking } from '../../../src/ui/kit/drawn';
 
 /** What turns the guide's pages, where the commit keeps them made (main's side of an A/B may not). */
 export interface Turning {
@@ -51,3 +53,15 @@ export const inGuide = <E extends Element = HTMLElement>(selector: string): E | 
 
 /** The words of the page shown. */
 export const guideWords = (): string => inGuide('.gd-page')?.textContent?.trim() ?? '';
+
+/** The visible header, list and page must all be laid out and painted. The global paint queue also includes
+ *  other tabs being made off screen, even when clicking the tab that is already selected. */
+export function pageReady(): boolean {
+  if (!pageUp() || !guideWords()) return false;
+  // On the older side of an A/B the guide builds only the visible page.
+  if (!guideSheet.pageMade) return !stillMaking();
+  return ['.gd-head', '.gd-entries', '.gd-page'].every((selector) => {
+    const part = inGuide(selector);
+    return !!part && guideSheet.pageMade(part);
+  });
+}

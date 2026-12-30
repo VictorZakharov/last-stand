@@ -14,7 +14,9 @@ What `lab guide` and `lab guidewalk` measure with, a bullet a module, alphabetic
   said beside it: the lent 3060's presents take 450 ms a dozen times a run, on `main` too, and only a page that waits on
   the GPU then stands still.
 - `guideHeroTimes.ts`: `lab guidewalk --heroes`, every hero and way clicked with none of his pictures made, again, and on a
-  later visit; its canary is `rebuilt`, `--slow n` the page's CPU slowed.
+  later visit. Wait for the selected tab, its portrait and the visible page (`pageReady` in `guideShown.ts`).
+  Bound the wait for the browser to save the portraits before the last round and name any missing picture.
+  Its canary is `rebuilt`, `--slow n` the page's CPU slowed.
 - `guideOpen.ts`: present each of the sixty lobby frames before G, then give each timed frame its own task with
   the clock flowing. A single task that queued the whole lobby and the opening blocked a draw for 253 ms. Let the
   player’s paused scene stay drawn during timing, then force draws for screenshots. Wait for the selected section

@@ -323,6 +323,12 @@ export function turnTo(spot: Spot): void {
   clicked = spot;
   pointed = null;
   if (standsReady(spot)) turn(spot);
+  else if (spot.pick) {
+    // Pose the weapon while the page is being laid out. Waiting for its first visible frame added the
+    // whole page's preparation to the wait for a weapon the guide had never shown.
+    const art = artOf(CLASSES[spot.entry], spot.pick.way);
+    if (!portraitMade(art)) hurryPortrait(art);
+  }
 }
 
 /** `spot`'s page made next, ahead of its click (none: nothing the mouse is over turns the page); the sooner where it's

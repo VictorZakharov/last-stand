@@ -71,8 +71,9 @@ let picturesLast = 0;
  *  being made, the foes clicked through one a frame held 6 frames at 7 to 9.6 ms (`lab guidewalk`'s rapid clicks) */
 const DRAW_ROOM_MS = 4;
 const DRAW_WAIT_MOST = 60;
-/** the same for the hero the open page waits for */
-const HERO_DRAW_WAIT_MOST = 6;
+/** Give a click's page its first two frames. Waiting six for a quiet frame on a busy PC added another
+ *  tenth of a second to a change of weapon, sometimes twice if the previous picture hadn't drawn yet. */
+const HERO_DRAW_WAIT_MOST = 2;
 
 /** Whether a picture's draw waits this frame: the guide open, a page still being made or the last frame busy. */
 function drawWaits(m: Making): boolean {

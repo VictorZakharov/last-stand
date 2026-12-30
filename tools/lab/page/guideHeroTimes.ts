@@ -12,9 +12,8 @@ import type { Who } from '../../../src/ui/guide/portraits';
 import * as heroPaint from '../../../src/ui/guide/guideHeroPaint';
 import * as store from '../../../src/ui/guide/portraitStore';
 import { closeGuide } from '../../../src/ui/guide/index';
-import { stillMaking } from '../../../src/ui/kit/drawn';
 import { heroLooks, type HeroLooks } from './guideHeroLooks';
-import { allInGuide, inGuide } from './guideShown';
+import { allInGuide, inGuide, pageReady } from './guideShown';
 
 /** the longest a hero may take to show from his tab's click, and a way of his from its own (ms, the browser's clock) */
 const HERO_MS = 1000;
@@ -72,8 +71,8 @@ const idsOf = (attribute: string): string[] =>
 /** Whether he stands in his scene with the weapon it asks for, his page up (a click before it is lands on the last). */
 function heroDrawn(): boolean {
   const at = place();
-  if (!at || stillMaking() || at.classList.contains('waiting')) return false;
-  return portraits.portraitMade(at.dataset.foe as Who) !== null;
+  if (!at || at.classList.contains('waiting')) return false;
+  return portraits.portraitMade(at.dataset.foe as Who) !== null && pageReady();
 }
 
 /** Whether his scene is empty (asked through the module: main's side of an A/B has no stand-in). */
@@ -96,8 +95,6 @@ function control(selector: string): HTMLElement {
 /** `selector` clicked and waited for till he's drawn. */
 async function clickedTill(by: HeroTimesBy, name: string, way: boolean, selector: string): Promise<Shown> {
   if (by.rebuilt) portraits.forgetPortraits();
-  const asked = place()?.dataset.foe;
-  const already = inGuide(selector)?.classList.contains('active') ?? false;
   const began = realNow();
   await by.lab.clickOn(control(selector));
   const shown: Shown = { name, way, ms: Infinity, frames: 0, gone: 0, slowest: 0 };
@@ -106,7 +103,7 @@ async function clickedTill(by: HeroTimesBy, name: string, way: boolean, selector
     shown.frames++;
     shown.slowest = Math.max(shown.slowest, stepped + laid);
     if (heroGone()) shown.gone++;
-    if ((already || place()?.dataset.foe !== asked) && heroDrawn()) {
+    if (inGuide(selector)?.classList.contains('active') && heroDrawn()) {
       shown.ms = realNow() - began;
       break;
     }
@@ -219,8 +216,17 @@ async function laterVisit(by: HeroTimesBy, ways: Who[]): Promise<Shown[]> {
   try {
     await reopened(by);
     await until(by, largeMade);
-    // (each is encoded and written aside)
-    for (const way of ways) while (store.keptOne && !await store.keptOne(way)) await by.frame();
+    // Encoding and storage finish after the pictures are drawn. A missing write must fail this round.
+    const began = realNow();
+    if (store.keptOne) for (const way of ways) {
+      let picture = await store.keptOne(way);
+      while (!picture) {
+        if (realNow() - began > GIVEN_UP_MS) throw new Error(`lab: the browser never kept ${way} for the later visit`);
+        await by.frame();
+        picture = await store.keptOne(way);
+      }
+      picture.close();
+    }
     await reopened(by);
     return await round(by);
   } finally {

@@ -15,11 +15,9 @@
 // it was, and the blank words must be caught; `stall` makes the first entry's click wait 10 ms, which must be caught.
 import { drawEveryFrame, type Lab, type Pictured, type Report } from './lab';
 import * as portraits from '../../../src/ui/guide/portraits';
-import * as guideSheet from '../../../src/ui/guide/guideSheet';
 import { atlasPlant, atlasRepacks } from '../../../src/ui/overlay/layer';
 import { atlasSide, atlasUse } from '../../../src/ui/overlay/atlas';
 import * as panels from '../../../src/ui/kit/panel';
-import { stillMaking } from '../../../src/ui/kit/drawn';
 import { G } from '../../../src/state';
 import { holdAdaptation } from '../../../src/core/renderer';
 import { perfClock } from '../../../src/ui/perfHud';
@@ -34,7 +32,7 @@ import { heroTimes, heroTimesReport } from './guideHeroTimes';
 import { clickRounds, clickRoundsReport } from './guideClicks';
 import type { GuideSection } from '../../../src/ui/guide/entries';
 import { guideOpening } from './guideOpening';
-import { allInGuide, guideWords, inGuide, pageUp, WAITED_FRAME_MS } from './guideShown';
+import { allInGuide, pageReady, WAITED_FRAME_MS } from './guideShown';
 import { plantStaleLook, staleLooks, watchSentLooks } from './sentLooks';
 
 /** Options of `lab guidewalk`. */
@@ -199,7 +197,7 @@ async function openPage(lab: Lab, name: string, selector: string, clicks: ClickT
     frameLayouts.push(frame.laid);
     frameParts.push(frame.parts);
     // The older side of an A/B replaces the tab buttons when the section changes.
-    if (pageUp() && control()?.classList.contains('active') && pageReady()) {
+    if (control()?.classList.contains('active') && pageReady()) {
       madeIn = frames.length;
       break;
     }
@@ -210,18 +208,6 @@ async function openPage(lab: Lab, name: string, selector: string, clicks: ClickT
   const soft = panels.textsSoftened?.() ?? [];
   return { name, click: handled + clickLayout, clickLayout, frames, frameLayouts, frameParts, madeIn, blank, soft,
     repacks, repackWhy: repacks ? atlasRepacks.why : '' };
-}
-
-/** The visible header, list and page must all be laid out and painted. The global paint queue also includes
- *  other tabs being made off screen, even when clicking the tab that is already selected. */
-function pageReady(): boolean {
-  if (!guideWords()) return false;
-  // On the older side of an A/B the guide builds only the visible page.
-  if (!guideSheet.pageMade) return !stillMaking();
-  return ['.gd-head', '.gd-entries', '.gd-page'].every((selector) => {
-    const part = inGuide(selector);
-    return !!part && guideSheet.pageMade(part);
-  });
 }
 
 /** The pictures made, frames stepped on the browser's time till none is left (ms they took, or Infinity). */
