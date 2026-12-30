@@ -304,6 +304,13 @@ export function showTourRow(on: boolean, staging = false): void {
     if (tourRow) standHeroes(true, 0);
     else standDown();
   }
+  // A display copy can finish warming after the tour has claimed the dais.
+  // The shot owns the three standing copies, never the playable hero.
+  if (on) for (const p of standing) {
+    unseen.delete(p);
+    p.obj.visible = true;
+    if (!p.obj.parent) G.scene.add(p.obj);
+  }
   if (on === tourLit) return;
   tourLit = on;
   if (!on) {
@@ -671,7 +678,8 @@ async function buildDisplay(id: string, profile: Profile, pause: () => Promise<v
     if (old) { halos.delete(old.player); old.player.dispose(); }
     keepHero(id, profile, player);
   }
-  G.scene.remove(kept.get(id)!.player.obj);
+  const display = kept.get(id)!.player;
+  if (!standing.includes(display) && !hiddenRow.includes(display)) G.scene.remove(display.obj);
 }
 
 // Only one builder owns the queue, including through Back and an immediate reopen. A finished

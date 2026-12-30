@@ -74,6 +74,9 @@ export const insideHome = (t: number): boolean => t >= stashAt && t < hallAt;
 export const villagersAt = 16.55;
 export const campfireAt = 22.8;
 export const yardAt = 28.95;
+// On the river bank the north side of the orbit grazes Madder House.
+// Ease along its east side when a roof actually occupies that approach.
+const northRoof = COTTAGES.some(c => Math.hypot(c.x - CAMPFIRE[0], c.z - (CAMPFIRE[1] - 4.6)) < 4);
 export const SHOTS: readonly View[][] = [
   [
     view(0, [1, 20], 12, square, 2),
@@ -98,8 +101,8 @@ export const SHOTS: readonly View[][] = [
     view(campfireAt, [-6.4, 3.5], 2.05, GREETING, 1.1, 40, [1.35, 0]),
   ],
   [
-    view(campfireAt, beside(CAMPFIRE, 1.275, -4.6), 2.9, CAMPFIRE, 1.2),
-    view(25.5, beside(CAMPFIRE, 1.875, -4), 2.7, CAMPFIRE, 1.2),
+    view(campfireAt, northRoof ? beside(CAMPFIRE, 2.05, -4.22) : beside(CAMPFIRE, 1.275, -4.6), 2.9, CAMPFIRE, 1.2),
+    view(25.5, beside(CAMPFIRE, northRoof ? 2.34 : 1.875, -4), 2.7, CAMPFIRE, 1.2),
     view(yardAt, beside(CAMPFIRE, 2.675, -3.3), 2.55, CAMPFIRE, 1.3),
   ],
   [
