@@ -112,6 +112,6 @@ export function leavesAt(open: number, inHands: boolean): LeavesFold {
     flap,
     turns: opened.map((share) => (1 - share) * Math.PI / 2),
     opened,
-    settled: easeInOut(through(open, FREE.settle)),
+    settled: smooth(through(open, FREE.settle)),
   };
 }

@@ -21,9 +21,10 @@ function screenPanel(): Panel {
 }
 
 /** the layers' z of what's drawn in them, as the page's z-indices stood their elements: the touch controls under the
- *  HUD, the lobby's panels and the village's card over it, the modals over those, the tooltip over every one, and a
- *  dragged item's picture over all */
-export const LAYERS = { touch: 8, hud: 10, lobby: 20, modal: 40, tooltip: 50, drag: 150 } as const;
+ *  HUD, the lobby's panels and the village's card over it, the modals over those, the tooltip over every one, the
+ *  overlays down the left (the frame rate's, the network's, the battle log) over any window, and a dragged item's picture
+ *  over all */
+export const LAYERS = { touch: 8, hud: 10, lobby: 20, modal: 40, tooltip: 50, panes: 148, drag: 150 } as const;
 
 /** the screen's layers by their z: what's in a higher one is drawn over what's in a lower, whenever it was made */
 const layers = new Map<number, Panel>();
@@ -48,6 +49,13 @@ export function layer(z: number): Panel {
   placeBefore = null;
   layers.set(z, made);
   return made;
+}
+
+/** Whether `panel` is one of the overlays down the left, drawn over every window. */
+export function onPanes(panel: Panel | null): boolean {
+  const panes = layers.get(LAYERS.panes);
+  for (let at = panel; at && panes; at = at.parent) if (at === panes) return true;
+  return false;
 }
 
 /** the one layer drawn while the UI is hidden (a cutscene's skip prompt, `ui/sceneSkipPanel.ts`), or none */

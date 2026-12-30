@@ -1,6 +1,7 @@
 // `lab coop --scenarios castle`'s minimap (page/coopCastleMap.ts reads it): both in the keep's hall, then one on the
 // bridge over it, then one gone back out to the ward. Each game's map must show the other where he is, dimmer on
 // another floor, and at the way to him once he's in another place; and a ping of his there is none of this map's.
+// Then the large map in the ward: Tab stays the scoreboard's in a party, and M's says who is in the keep.
 
 /** where each stands: down the hall's middle, and on the bridge over its other end (m) */
 const HALL = [0, 0];
@@ -19,6 +20,12 @@ const PING_SHOWN = 30;
 const PING_GONE = 420;
 const ROOM_FRAMES = 3600;
 
+/** the frames the large map is given to unfold at a time, and how often it's asked after: painted by a worker, in the
+ *  browser's own time */
+const UNFOLDS = 60;
+const LOOKS = 60;
+const LOOK_EVERY_MS = 250;
+
 /** What `seen` shows, in a word: a partner, a partner on another floor, or nothing. */
 function shows(seen) {
   if (seen.bright >= SEEN) return 'bright';
@@ -34,6 +41,28 @@ async function guestGoes(pair, callPage, go, args, room) {
     if ((await callPage(pair.guest, 'coopHousePartyState')).room === room) break;
   }
   await pair.run(HEARD);
+}
+
+/** The guest's large map out in the ward, the host in the keep: by Tab, which must leave it shut, and by M. */
+async function largeMapFound(pair, callPage, lines) {
+  const { guest } = pair;
+  const problems = [];
+  await callPage(guest, 'coopMapKey', { code: 'Tab' });
+  await pair.run(UNFOLDS);
+  if ((await callPage(guest, 'coopLargeMapSeen')).open) problems.push("Tab opened the guest's large map in a party");
+  await callPage(guest, 'coopMapKey', { code: 'KeyM' });
+  let seen = { open: false, inside: '' };
+  for (let look = 0; look < LOOKS && !(seen.open && seen.inside); look++) {
+    await pair.run(UNFOLDS);
+    await new Promise((resolve) => setTimeout(resolve, LOOK_EVERY_MS));
+    seen = await callPage(guest, 'coopLargeMapSeen');
+  }
+  lines.push(`the guest's large map in the ward: ${seen.open ? 'open' : 'shut'}, the keep says "${seen.inside}"`);
+  if (!seen.open) problems.push("M never opened the guest's large map in the ward");
+  else if (!seen.inside) problems.push("the guest's large map: the host in the keep isn't said there");
+  await callPage(guest, 'coopVillageMap', { on: false });
+  await pair.run(UNFOLDS);
+  return problems;
 }
 
 /** The partner's arrow, his mark at a way and his pings, on both games' maps of Highwarden. */
@@ -80,6 +109,7 @@ export async function castleOnMaps(pair, callPage, lines, { canary }) {
   await expect(host, 'the host', 'the guest gone out to the ward, at its door', INDOORS, 'bright');
   await expect(guest, 'the guest', "the host in the keep, at the keep's door", door, 'bright');
   await pinged('a ping of the guest out in the ward', false);
+  problems.push(...await largeMapFound(pair, callPage, lines));
   await drawing(false);
   await guestGoes(pair, callPage, 'coopEnterHouse', { id: 'castleKeep' }, 'castleKeep');
   return problems;

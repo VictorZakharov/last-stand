@@ -216,7 +216,8 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   under it matches: `#menu.stowed .panel` had 92 of the lobby's nodes followed and some 100 changes sent as the bag
   opened and shut, for three panels' fade; as a switch, 18 and 11 to 16 (`lab bagopen`, whose canary writes a
   class of the page's own on `#menu`; `tools/lab/test/sheetReads.test.mjs`). The tree keeps which nodes a rule
-  under each switch matched and wakes those alone; any other class written on its element still follows whole.
+  under each switch matched and wakes those alone; any other class written on its element still follows whole
+  (with an attribute in the same frame too).
   A modal's own class is told to its own tree as a change of its root (`concerned` in `sheetDirty.ts`), so its
   switches work there too: sent on as a change round the tree, the pause menu's `news` followed all its nodes as
   What's new was chosen, some 1,800 over three frames and 34 ms of the click's frame (310 now, the two pages whose
@@ -411,10 +412,10 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   in `drawn.ts`): Odo's stash after Auto-fill stood scrolled past its new end, empty. The lab's `clickOn` scrolls
   where the kit draws (`revealOf`): the page's `scrollIntoView` moved nothing, and a piece below the fold lay off
   the screen.
-- **What the page moves by a transform the kit reads off its style** (the map's panels' `translate` and `scaleX`,
-  the hero's arrow's `rotate`, painted in steps of 3°) and its names' boxes off the page's own layout, laid out by
-  `layNames` as before. A large picture is the atlas's too (the map's four panels, each its canvas): its edge blends
-  with the atlas's empty pixels, so a panel's picture bleeds a pixel of its own edge past its box.
+- **What the page moves by a transform the kit reads off its style** (the map's arrow's `rotate`, painted in steps of
+  3°), its names' boxes off the page's own layout (`layNames`). A picture in the atlas blends at its edge with the
+  empty pixels there, so it bleeds a pixel past its box. One of shapes is drawn by the GPU from them
+  (`picture.shapes`).
 - **A canary of a style the game writes each frame refuses the write** (`uiVillageMap.ts`): a lab step runs the
   game's frame and the kit's in one task, and an observer that took the write away never ran between them.
 - **A line of runs is one panel and one picture** (`RunLine`, `runLayout.ts`): its words broken at its width as CSS

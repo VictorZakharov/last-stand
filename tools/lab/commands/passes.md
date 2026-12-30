@@ -11,6 +11,7 @@ npm run lab -- passes --village --heroes --hour 12 --device mac         # the ha
 npm run lab -- passes --village --hour 12 --level verylow --screen 2560x1318@2 --turns .   # every part, in turns
 npm run lab -- passes --village --heroes --targets --screen 2560x1318@2 # what each pass loads and stores
 npm run lab -- passes --village --room tavern --hour 12                 # inside a house
+npm run lab -- passes --village --map 1 --device phone                  # the large map open, its sheet by itself
 npm run lab -- passes --wave 36 --level verylow --screen 2560x1318@2    # a fight
 ```
 
@@ -29,6 +30,11 @@ npm run lab -- passes --wave 36 --level verylow --screen 2560x1318@2    # a figh
   phone's) moves a whole target for each, and no desktop GPU's clock shows it. `--canary` with it plants a pass that
   loads and stores a target of a known size, which must be found with its bytes.
 - `--device` plays a slow device's GPU (`node/devices.mjs`, [`perf.md`](perf.md)) and says its frame's time and rate.
+- `--map zoom` (with `--village`; `page/mapTimed.ts`) opens the large map, so many times closer, and times its sheet by
+  itself, as it lies still, as it's drawn from its shapes every frame while it comes closer (some 1 ms a million
+  pixels on the owner's 4070 Ti), and as Low and Very low draw it then, a sixth of it a frame. A phone's or a weak
+  laptop's screen (`--screen`) is what to read it on, times the device's factor (`node/devices.mjs`): at
+  `--device`'s own pixels the labels' atlas has no such size.
 - `--heroes` (with `--village`) times the hero selection screen, the hall of heroes opened as its dais opens it, once
   the hero in focus has shown his skill off; `--room` a house's room (the tavern's, the library's).
 - **The frame is timed once the place's light stands still** (`steadyLight`): a room's lights are baked a step a frame

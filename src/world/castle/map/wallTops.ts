@@ -77,7 +77,7 @@ function tower(c: Ctx, metre: Metre, nth: number, flags: CanvasPattern): void {
 }
 
 /** The gatehouse and its two drums, the garden gate's tower, and the winding stairs' turrets. */
-function gates(c: Ctx, metre: Metre, flags: CanvasPattern): void {
+function* gates(c: Ctx, metre: Metre, flags: CanvasPattern): Generator<void> {
   const { x, z, half, deep, drum } = GATE;
   for (const side of [-1, 1]) {
     c.save();
@@ -86,12 +86,14 @@ function gates(c: Ctx, metre: Metre, flags: CanvasPattern): void {
     crowned(c, metre, drum.r + 0.3);
     c.restore();
   }
+  yield;
   const house = boxed(x - half, z - deep, x + half, z + deep);
   standing(c, metre, house, flags, 3);
   battlements(c, metre, [x - half, z + deep - 0.25], [x + half, z + deep - 0.25]);
   battlements(c, metre, [x - half, z - deep + 0.25], [x + half, z - deep + 0.25]);
   // (the way through under it, its arch's stones at either end)
   for (const end of [z - deep, z + deep]) lined(c, [[x - 1.9, end], [x + 1.9, end]], 0.5, tone(INK.stone, 0.62));
+  yield;
   inPlace(c, POSTERN_AT, () => {
     standing(c, metre, boxed(-POSTERN.half, -POSTERN.deep, POSTERN.half, POSTERN.deep), flags, 2.4);
     for (const end of [-1, 1]) battlements(c, metre, [-POSTERN.half, end * (POSTERN.deep - 0.25)], [POSTERN.half, end * (POSTERN.deep - 0.25)]);
@@ -107,7 +109,9 @@ function* keepTop(c: Ctx, metre: Metre): Generator<void> {
   c.translate(KEEP.x, KEEP.z);
   const flags = stonesOf(c, metre, INK.walk, 0.7, { seed: 61, spread: 0.09 });
   const top = boxed(-half - 0.4, -deep - 0.4, half + 0.4, deep + 0.4);
+  yield;
   standing(c, metre, top, flags, 9);
+  yield;
   battlements(c, metre, [-half, deep + 0.1], [half, deep + 0.1], 0.6);
   battlements(c, metre, [-half, -deep - 0.1], [half, -deep - 0.1], 0.6);
   battlements(c, metre, [-half - 0.1, -deep], [-half - 0.1, deep], 0.6);
@@ -180,12 +184,15 @@ function* slates(c: Ctx, metre: Metre): Generator<void> {
   c.restore();
 }
 
-/** All of the upper floor. */
-export function* paintWalls(c: Ctx, metre: Metre): Generator<void> {
+/** All of the upper floor, or all but the keep's roof (`opened`). */
+export function* paintWalls(c: Ctx, metre: Metre, opened = false): Generator<void> {
   const flags = stonesOf(c, metre, INK.walk, 0.62, { seed: 60 });
   c.lineJoin = 'round';
   // (its shade on the yard and the ravine first, under all of it)
-  for (let nth = 0; nth < RING.length; nth++) standing(c, metre, wallShape(nth), INK.walk, 5);
+  for (let nth = 0; nth < RING.length; nth++) {
+    if (nth % 5 === 4) yield;
+    standing(c, metre, wallShape(nth), INK.walk, 5);
+  }
   for (let nth = 0; nth < RING.length; nth++) {
     if (nth % 4 === 0) yield;
     stretch(c, metre, nth, flags);
@@ -195,8 +202,8 @@ export function* paintWalls(c: Ctx, metre: Metre): Generator<void> {
     if (nth !== GATE_AT) tower(c, metre, nth, flags);
   }
   yield;
-  gates(c, metre, flags);
+  yield* gates(c, metre, flags);
   yield;
-  yield* keepTop(c, metre);
+  if (!opened) yield* keepTop(c, metre);
   yield;
 }

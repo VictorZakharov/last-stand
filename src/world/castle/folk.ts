@@ -172,6 +172,7 @@ export function* folkSteps(id: CastleSpeaker | Livery, practiceColour?: number, 
   if (look.helm && (!cut || head)) { dressHelm(dress, j, look.helm, look.light); yield; }
   yield* dress.hang(dressMaterials(), look.head || practiceColour ? undefined : id + post);
   j.root.scale.setScalar(look.tall);
+  j.root.userData.folk = true;
   yield;
   const phase = post + (practiceColour === 0x912f2b ? 1 : 0);
   return bodyOf(j, head, { L, R }, id === 'guard' || id === 'gateSergeant', phase, dress.hem);

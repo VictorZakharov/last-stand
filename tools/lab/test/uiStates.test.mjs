@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { UI_STATES, UI_STATES_DIR, uiStatesIn } from '../node/commands/ui.mjs';
+import { UI_STATES, UI_STATES_DIR, uiStatesIn, whenNamedIn } from '../node/commands/ui.mjs';
 import { OUT } from '../node/paths.mjs';
 
 /** A folder of its own under the lab's out/, for modules a test writes, emptied first. */
@@ -50,6 +50,9 @@ test('a folder\'s states read in their order, two at one place or one with none 
     assert.deepEqual(uiStatesIn(folder), ['zeta', 'mid', 'alpha']);
     writeFileSync(join(folder, 'twin.ts'), stateText(20));
     assert.throws(() => uiStatesIn(folder), /mid and twin are both at order 20|twin and mid are both at order 20/);
+    assert.equal(whenNamedIn(folder).size, 0);
+    writeFileSync(join(folder, 'film.ts'), stateText(40).replace('order: 40,', 'order: 40,\n  whenNamed: true,'));
+    assert.deepEqual([...whenNamedIn(folder)], ['film']);
     writeFileSync(join(folder, 'twin.ts'), 'export default {};\n');
     assert.throws(() => uiStatesIn(folder), /twin\.ts has 0 `order: n` lines/);
   } finally {

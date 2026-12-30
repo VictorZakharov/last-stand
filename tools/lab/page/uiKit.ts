@@ -33,6 +33,8 @@ export interface Steps {
    * new state slots in between two without renumbering
    */
   order: number;
+  /** a film for a PR's clip: run only when it's named (`node/commands/ui.mjs` reads the line from the module's text) */
+  whenNamed?: true;
   /** pictured in a run, which is set up before the first such state (the rest are the lobby's) */
   inRun?: boolean;
   /**

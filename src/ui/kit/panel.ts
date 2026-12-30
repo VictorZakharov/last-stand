@@ -22,7 +22,7 @@ import { overChanged } from '../../engine/frameChanged';
 import { differs, sameStyle } from './panelCompare';
 import { overFrame } from '../../core/renderer';
 import { LAYERS, everyLayer, layer, layerAloneNow, makingScreen, placedBefore, screenNow } from './panelLayers';
-export { LAYERS, everyLayer, layer } from './panelLayers';
+export { LAYERS, everyLayer, layer, onPanes } from './panelLayers';
 import {
   beginFrame, beginPaints, countLayoutRead, countRemoved, countSent, kitFrame, mayPaint, mayQuietPaint, mayRestale,
   paintMissed, paintWhole,
@@ -30,8 +30,9 @@ import {
 import { forgetSizes, readSize, sizeChanged } from './widthReads';
 export { frameTicks, kitFrame, kitSent, labelsWaiting, onFrame, panelsRemoved } from './kitCounts';
 import {
-  BOX_CHANGE, four, holdLayout, isLayoutDirty, isLayoutHeld, lookFloats, styleFloats, uiContent, uiLayout, uiLayoutChanges, uiMake, uiMove, uiRect,
-  uiRelook, uiRemove, uiRestyle, uiScrolled, uiShut, uiScrollChanges, uiScreen,
+  BOX_CHANGE, four, holdLayout, isLayoutDirty, isLayoutHeld, lookFloats, styleFloats, uiContent, uiCutPicture, uiHit, uiLayout,
+  uiLayoutChanges, uiMake, uiMove, uiRect, uiRelook, uiRemove, uiRestyle, uiScrolled, uiShowShapes, uiShut, uiScrollChanges,
+  uiScreen,
   type Length, type PanelLook, type PanelStyle,
 } from '../../engine/ui';
 
@@ -63,6 +64,8 @@ function runsKey(runs: Run[], align: TextAlign, wraps: boolean): string {
 }
 
 const panels = new Map<number, Panel>();
+/** The topmost panel taking the pointer at (`x`, `y`) css px, if any. */
+export const panelAt = (x: number, y: number): Panel | null => panels.get(uiHit(x, y) ?? -1) ?? null;
 /** callbacks run each frame right after `keepAtlas()` / `beginPaints()`, before panels refresh or render */
 const afterAtlasListeners = new Set<(ratio: number) => void>();
 /** Runs `fn` each frame after atlas maintenance (`keepAtlas`), returning an unsubscribe handle. */
@@ -163,6 +166,10 @@ export class Panel {
   private isShut = false;
   /** whether its texts and pictures stay painted while it isn't shown (`paintedUnshown`) */
   private keptUnshown = false;
+  /** the picture of shapes its look's picture is a part of; none: it's of the atlas */
+  private shapes: number | null = null;
+  /** whether anything stands before that (`uiCutPicture`) */
+  private cut = false;
 
   readonly parent: Panel | null;
 
@@ -185,6 +192,7 @@ export class Panel {
     const k = this.scale();
     const before = placedBefore()?.id ?? null;
     uiMake(this.id, this.parent?.id ?? null, before, styleFloats(style, k), lookFloats(this.fullLook(), k));
+    this.pictureOf(look);
     this.writtenAt = k;
   }
 
@@ -239,8 +247,19 @@ export class Panel {
     }
     if (wasLit !== nowLit && this.subtreeTexts) this.bumpSeen();
     uiRelook(this.id, lookFloats(this.fullLook(), this.scale()));
+    this.pictureOf(this.lookNow);
     if (!wasOpaque && nowOpaque && this.needsRescale) this.rescaleTree();
     return this;
+  }
+
+  /** Its picture taken from what `look` has it from: the atlas, or a picture of shapes. */
+  private pictureOf({ picture }: PanelLook): void {
+    const shapes = picture?.shapes ?? null, cut = picture?.cut ?? null;
+    if (cut || this.cut) uiCutPicture(this.id, cut);
+    this.cut = !!cut;
+    if (shapes === this.shapes) return;
+    this.shapes = shapes;
+    uiShowShapes(this.id, shapes);
   }
 
   /** Shown or not (`display: none`). */

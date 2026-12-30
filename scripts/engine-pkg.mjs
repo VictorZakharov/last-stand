@@ -24,10 +24,12 @@ export const WEBGL_GLUE = `${PKG_WEBGL}bulwark-webgl.js`;
 /** each build's folder, stamp and the name wasm-bindgen gives its files (`--out-name`), and its wasm's size as last
  *  agreed to, in bytes as it is (what a device compiles) and gzipped (what it downloads): `GROWTH_ALLOWED` */
 export const PACKAGES = [
-  // Retained panel subtrees and worker patches, compact mesh colours and demand-sized GPU targets.
-  { dir: PKG, stamp: STAMP, name: 'bulwark', size: { raw: 1_600_692, gzip: 582_646 } },
+  // Pictures kept as their shapes and drawn at any size (the large maps: 1.3 MB of graphics memory where their pixels took 127) add
+  // 249 KB, 100 zipped, two thirds of it what makes them of a painter's calls, to retained panel subtrees and worker patches, compact
+  // mesh colours and demand-sized GPU targets.
+  { dir: PKG, stamp: STAMP, name: 'bulwark', size: { raw: 1_849_532, gzip: 682_992 } },
   // The shared branch registration and draw replacement calls add 2,077 raw bytes to the previous build.
-  { dir: PKG_WEBGL, stamp: STAMP_WEBGL, name: 'bulwark-webgl', size: { raw: 4_378_800, gzip: 1_554_336 } },
+  { dir: PKG_WEBGL, stamp: STAMP_WEBGL, name: 'bulwark-webgl', size: { raw: 4_627_798, gzip: 1_647_930 } },
   // Built with opt-level=3 (+simd128) for 2–4x faster growing and per-group shader hooks (`people_look_of`); lazy-loaded
   // in a worker only when approaching a villager's house (never downloaded on boot). 32 KB more zipped since a face's
   // mouth shapes and changes of expression are its own (`SpokenLine`, `ActingFace`), any game's.
@@ -37,8 +39,8 @@ export const PACKAGES = [
  *  WebGPU one grew 16% over the 25 builds of 2026-12-11 to 23, unseen), past which the growth is looked at (#1162) */
 export const GROWTH_ALLOWED = 0.05;
 // The shared browser Wasm loads synchronously from the generated binding, once per JS realm.
-const BROWSER = { dir: PKG, name: 'bulwark_host', size: { raw: 376_630, gzip: 141_197 } };
-const SIMULATION = { dir: PKG, name: 'bulwark_simulation', size: { raw: 80_415, gzip: 36_072 } };
+const BROWSER = { dir: PKG, name: 'bulwark_host', size: { raw: 377_600, gzip: 141_538 } };
+const SIMULATION = { dir: PKG, name: 'bulwark_simulation', size: { raw: 80_447, gzip: 36_091 } };
 const FULL_ID = /^[0-9a-f]{40}$/;
 
 /** What's wrong with a stamp's text (empty when it names a commit by its full id). */

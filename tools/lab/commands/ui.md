@@ -39,8 +39,8 @@ place (no Google sign-in): asked of production itself, it was refused a page on 
 run. `--canary` lifts that answer for the run, so the save slots ask production's host again, which must be caught at
 `saves` (refused, so nothing reaches it; a run without `saves` says the canary wasn't judged).
 
-A state's limit, every state (#386): each state's work on the page may take 4 minutes (`LAB_UI_STATE_TIMEOUT_MS` sets
-another, never past every command's 20, `LAB_COMMAND_TIMEOUT_MS`: `commandLimitOf` in `node/side.mjs`). A state past
+A state's limit, every state (#386): each state's work on the page may take 4 minutes, and one run only by name (its
+`whenNamed`: the films) 12 (`LAB_UI_STATE_TIMEOUT_MS` sets another, never past every command's 20, `LAB_COMMAND_TIMEOUT_MS`: `commandLimitOf` in `node/side.mjs`). A state past
 it fails naming itself and the last step its page said it started, with how long before (`stepSaid` in `page/ui.ts`:
 loading its steps, setting the run up, opening, making the kit whole, picturing, timing its cost, checking, taking its
 pictures, reading its cursors, paints and digits, closing, giving the mouse back; `lab check`'s progress lines show the
@@ -290,7 +290,7 @@ the tooltip's place (it keeps off the pointer in css px, as the OS scales the po
 drifts by up to 1% of the screen down a panel (Blink rounds each line of text to whole css px), and the pictures
 differ by text's antialiasing, 2 to 5% of their pixels (the lobby's states 12 to 16%, with the drift). The page
 takes a state at a time: a 4K screen's ten pictures sent back at once were too much for the browser, which closed.
-`--hdr` puts HDR on first, as on a display in HDR mode, so the pause menu shows its levels.
+`--hdr` puts HDR on first, as on a display in HDR mode, so the pause menu shows its levels. `--webgl2` draws the UI with the WebGL2 fallback, `--worker` with it on its render worker and `--gpu-worker` with WebGPU on its own: a step ends once the worker has drawn it (`Lab.hearsWorker`), and a page that draws in its place fails.
 
 `heroesWarming` (`page/uiHeroesWarming.ts`): the hero selection screen opened as a first visit's, the other heroes
 not yet warm, one 40% of the way (from play, "we can only load currently selected/default hero... and then load the two
@@ -302,6 +302,73 @@ one standing and no bar left. Its canary leaves a cold hero's tab without its ba
 name, by mouse and on touch: the map and its title within the window, the title's words not squeezed, and neither over
 the corner's other controls. `--canary` makes the title wider than the window.
 
+`castleMap`, `castleMapFloors`, `castleMapTouch` (`page/uiCastleMap.ts`, from the owner: "lets add tab map for outside,
+inside it should display outside too"): Highwarden's large map asked for by M (once by Tab), or by the touch Map button,
+in the ward and the hall, or (`castleMapFloors`) on the keep's roof and its other floors: how long it took to come with
+none painted and painted ahead, no name over another, over his mark or past its room's walls and all within the sheet,
+the names of what's outside off the keep and where the ward's map has them, his mark where he stands, his room named and
+his floor said, the castle outside the keep the ward's map to the pixel and the keep opened, a spot to stand on in every
+room named. From the hall a room picked is walked to, and the stable takes him out to the ward. `--canary` keeps the map
+from being painted, leaves the keep's roof on, lays one name on another, one on his mark and one over the keep, spreads
+one over its walls, and asks for a room past them. On a phone's screen all of them are played by touch. `castleMapFloors` stands him up in the galleries with the hall's map open too, a floor
+nothing is painted of yet, and reads every frame as it's laid again: a frame with a part of the sheet bare is a hole (`--canary` takes the
+sheet away for one, and leaves the floor to the minimap, which the map puts away: it never comes). Run as one state, its six stands passed a state's 240 s on a lent PC at work.
+The smallest rooms are told by a number each and a key beside the sheet, and the room picked is the key's where it has one.
+`castleMapFilm`, run only when named, films it unfolded and folded away in the ward and the hall, 30 frames a second.
+
+`mapOpening`, `castleMapOpening` (`page/uiMapOpening.ts`, from the owner: "when map finishes opening, it flickers once /
+second, it takes 1-2sec to start opening from tab, it should be instant"): how soon the
+map is out after the press where nothing of it is painted (a place or floor just come to, a window's size it was never drawn
+at), by the frames and by the browser's clock, and every frame of its coming to lie flat read off the canvas: a part of the
+sheet darker or lighter than both how it was and how it ends is a flicker, and so is a step in the light of the sheet or of
+the world round it. `--canary` keeps the page from the press and takes the flat sheet away for a few frames as it comes in.
+
+`armInk` (`page/armInk.ts`, from the owner: "what happened to forearms ? this is mage"): how much of the runes inked on the
+mage's forearms shows as he holds the map and with it closer (hidden, the pixels that change, of those that could with the
+skin under it hidden too: 97% at least), and how many of their own triangles skin and ink are drawn from. `--canary` draws
+him from fewer.
+
+`mapZoomHeld` (`page/mapZoomHeld.ts`, from the owner: "bug, hands sync in 1st person, when zooming", "hands/arms should not get
+smaller as I zoom in", "forearms cannot bend when I zoom in, they have no joins"): the map brought closer by the wheel while he
+holds it, through his eyes, about the window's middle and each side of it, and back. Every frame each thumb is where it held
+the map (at most 4 px off), the sheet in his hands where the flat one is, his hands as many times larger as the map is and his
+arms' joints turned no more than his breath turns them with the map whole. At five sizes about each side his thumbs are read
+off the screen, the pixels his hands take before the paper alone (in plain colours, so their shadow is no part of them, the paper
+lit with no green, so skin as brown as the map is told from it): each, to two from their edge, is the frame's own, and each round
+them the flat map's (from the owner: "still some hand related bugs on zoom", a soft rim that a looser bar let by). `--class` for
+each hero. `--canary` leaves the held sheet and his hands the size they lay whole,
+leans his hands as it comes, draws the flat one over his thumbs, and leaves it out where his fingers lie behind the paper.
+`castleMapHeld` reads the same of Highwarden's map, in its ward and in the keep's hall. `mapZoomHeldFilm`, run only when
+named, films it, 30 frames a second.
+
+`panesOver` (`page/panesOver.ts`, from the owner: "FPS pane should overlay the map (and anything)"): the performance overlay
+in full with each window opened under it (the map, the pause menu, how to play, the guide, the save slots, Play together, the
+inventory): its frame rate's digits as light as with none open, the mouse on it its own, a finger the window's; over the map
+brought closer, a drag begun on it moves no map and a click on it copies its report. `--canary` puts it back under them.
+
+`mapZoom`, `mapZoomTouch`, `castleMapZoom` (`page/uiMapZoom.ts`, from the owner: "zoom in out with mouse wheel"): the map
+brought closer by the wheel over it or by two fingers, dragged along and put away: how many times closer, the place under the
+pointer still under it, the camera's own zoom unmoved, no name over another, and next opened as close again with his
+mark in the middle, or as near it as the sheet's edge leaves it (`page/mapPutAway.ts`). What the map holds on the GPU is read
+off the devices' own ledger (`page/mapMemory.ts`; from the owner: "why does it use so much memory ?", "it should be 1.27MB not
+127MB"): 1.2 MB at most open and brought closer, 1.9 in Highwarden, 0.1 once it's put away, the pictures' atlas no larger.
+Then it's brought closer as Low and Very low draw it (`page/mapPaced.ts`): a sixth of it painted a frame at most, and at
+rest within 12 frames as its shapes draw it, to the pixel.
+Lying still and dragged, what the engine keeps of it is counted in its tiles and held to the pixels its shapes draw
+(`page/mapKept.ts`). Then every frame of a
+quick hand's first zoom, and of an opening after it, is read against the same view with all of it there: none may be soft first,
+and at rest it's sharper than the whole sheet stretched as large (`page/mapSharp.ts`). Try `--screen 2560x1440@1`,
+`1920x1080@2` and an upright tablet's `820x1180@2`. Indoors his floor's rooms read
+sharper than with the minimap's picture laid there and as light, and the floor is pictured with him there and with him moved
+off, the same both times (`page/mapFloor.ts`; both crops are among the pictures), and none of the castle's folk is drawn as it's
+taken (`page/mapNobody.ts`; on every floor in `castleMapFloors`). `--canary` reads a place beside the pointer,
+zooms the camera, lets a drag's click through, has the place drawn only once the map lies flat, forgets how close the map was, holds its shapes twice over,
+keeps none of it as it lies still, reads it a pixel aside, lays one name on another and the minimap's picture in the rooms, and leaves the hero and the folk in his floor's picture. By touch the map is tapped where it lies over the pause
+button too, which must stay unpressed (its canary leaves the button over it).
+
+`mapInHouse` (`page/uiMapInHouse.ts`): the village's map opened in the tavern and the Homestead: his mark on the house he's
+in, and a place picked there walked to, out by the house's door. `--canary` keeps the map shut and reads his mark against another house.
+
 `villageHud`, `villageHudTouch` (`page/uiVillageHud.ts`, from play: "move training checklist to the right below minimap,
 and yes, we need a minimap in wardenhollow too"): the village's minimap with the training's tracker under it, the hero
 in the training yard, by mouse and on touch: each within the window, the tracker under the minimap (beside it on a
@@ -312,7 +379,11 @@ as tall as the window.
 no name over another, each within the sheet, each pointer's tip at its place on the map however far its name was moved
 aside; walked with it open, its opacity at most 0.5, and 0.99 at least standing and once he stops (from play, "make map
 semi-transparent if user opens a map and attempts to walk"), the hero checked to have walked. Check on a phone's
-`--screen` too. `--canary` lays one name on another and walks again with the map held opaque.
+`--screen` too. The sheet read off the frame too: parchment at its edges, and the fountain's water where the fountain
+stands and none round it, so the village is as large as its names have it (drawn at another scale, every other line here
+read as before). Both are read only where no name nor his mark lies: on a phone they hid most of the fountain, and the names'
+plates alone read as parchment. `--canary` lays one name on another, walks again with the map held opaque, takes the sheet's pictures
+away and draws them enlarged.
 
 `villageMapResized` (`page/uiVillageMapResized.ts`): the flat map left open while the window is drawn in to two thirds
 and out again, its names within a few pixels of their places each time. `--canary` tells the page its new scale with no
@@ -361,12 +432,12 @@ hand left to its own arm's turns (not judged for a hero who holds no two-hander)
 
 `villageMapViews` (`page/uiVillageMapViews.ts`, from a player's report and the owner's: "need to be pressing M lots
 in top down mode... eventually it will draw a map underneath a map"): the map opened and put away 120 times at
-seeded gaps in every view, V pressed among them, and every frame the flat sheet's opacity as the kit draws it held
+seeded gaps in every view, V pressed as it lies open (the view must stay, and change once it's put away), and every frame the flat sheet's opacity as the kit draws it held
 to the share the game asked (0.05 apart at the most) and Close's to how far the map is open; then over the shoulder
 the frame along the real sheet's rim drawn the same with its panels as without (`uiVillageMapRims.ts`: the clear
 margin round the paper once wrote its depth, and the far wood stood sharp and dark round it). Pictured: put away
 from above at three moments, and unfolding over the shoulder with its rim close up. `--canary` follows the flat
-sheet by a class alone, then leaves the paper's margin uncut.
+sheet by a class alone, then leaves the paper's margin uncut, and presses V as the map is put away.
 
 `villageMapElbows` (`page/uiVillageMapElbows.ts`, from the owner, of a gloved hand with its forearm run in under
 the sheet along the screen's foot: "can you see this ? lol"): through his eyes, one coming and one going of the

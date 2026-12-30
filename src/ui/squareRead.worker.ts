@@ -2,11 +2,11 @@
 import { liftedOn } from './evenLight';
 import type { SquareAsk, SquareMade } from './squareRead';
 
-self.onmessage = ({ data: { id, snapshot, metre } }: MessageEvent<SquareAsk>) => {
+self.onmessage = ({ data: { id, pieces, w, h, metre } }: MessageEvent<SquareAsk>) => {
   let picture: ImageBitmap | null = null;
   try {
-    const canvas = new OffscreenCanvas(snapshot.width, snapshot.height);
-    liftedOn(canvas.getContext('2d', { willReadFrequently: true })!, snapshot, metre);
+    const canvas = new OffscreenCanvas(w, h);
+    liftedOn(canvas.getContext('2d', { willReadFrequently: true })!, pieces, metre);
     picture = canvas.transferToImageBitmap();
   } catch {
     picture = null;

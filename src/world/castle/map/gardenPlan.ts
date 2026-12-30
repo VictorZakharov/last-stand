@@ -18,11 +18,13 @@ export function* paintGarden(c: Ctx, metre: Metre): Generator<void> {
   const beyond = through(RING);
   beyond.rect(-200, -200, 400, 400);
   c.clip(beyond, 'evenodd');
-  // (its terrace stands over the slope)
+  // (the turf cut short round it)
   c.lineJoin = 'round';
-  c.lineWidth = 9;
-  c.strokeStyle = INK.slope;
-  c.stroke(whole);
+  for (const wide of [3.4, 2.2]) {
+    c.lineWidth = wide;
+    c.strokeStyle = 'rgba(122,140,76,.34)';
+    c.stroke(whole);
+  }
   standing(c, metre, whole, INK.lawn, 2);
   yield;
   c.save();

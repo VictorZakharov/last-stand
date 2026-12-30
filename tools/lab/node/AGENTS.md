@@ -76,7 +76,8 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   frame the promise can resolve after bitmap acceptance. Counting that interval twice is an error.
   For a renderer-specific run set `LAB_DEFER_FIRST_BOOT=1` on the server to skip the unused default page.
   Later commands still get the previous configuration booted ahead.
-- `gpuLost.mjs`, `gpuRuns.mjs`, `sampleCost.mjs`: what reads an Apple GPU, which gives no timestamps: each pass and each
+- `gpuLost.mjs`, `gpuRuns.mjs` (its stand-in for a pass has every call the engine makes of one: without `executeBundles` every Mac job
+  stopped at its boot), `sampleCost.mjs`: what reads an Apple GPU, which gives no timestamps: each pass and each
   run of the scene's draws sent and waited for alone, and 4 samples' cost with no game booted: [`MAC.md`](../MAC.md).
 - `gpuPassTargets.mjs`: the page script behind `passes --targets`: each render pass a frame begins, by its targets'
   size, format, samples, load and store, noted only while a measure asks (`page/passTargets.ts`).

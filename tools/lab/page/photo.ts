@@ -21,6 +21,7 @@ import type { Lab, Pictured, Report } from './lab';
 import { G } from '../../../src/state';
 import { photoCamera, photoOn } from '../../../src/ui/photo';
 import { frameRect, gradeUniforms, overFrame, showOverlays } from '../../../src/core/renderer';
+import { delivery } from '../../../src/engine/pkg/bulwark.js';
 import { GAME_VIGNETTE, GRADE_LOOK_DRAWN } from '../../../src/core/photoLook';
 import { programsCompiledInGame } from '../../../src/core/shaders';
 import { HIDDEN_LAYER } from '../../../src/core/layers';
@@ -37,8 +38,10 @@ import {
 import { boxOf as drawnBox, middleOf } from './lab';
 import { everyLayer } from '../../../src/ui/kit/panel';
 import { PHOTO_LAYER, photoLayersOnly } from '../../../src/ui/photoSheet';
+import { PANEL_IN_PHOTO, panelLeftOut } from './photoOnWorker';
 import { builtRoom } from './roomFrame';
 import { goInto, outOfRooms } from './roomsEntered';
+import { workerIfAsked } from './workerAsked';
 
 /** the world's overlays' hook: `labels` (the engine draws them), or three's `draw` in a tree before #973 (an A/B's other commit) */
 const OVER = overFrame as unknown as Record<'labels' | 'draw', (...args: unknown[]) => void>;
@@ -363,8 +366,9 @@ function photoPictured(where: string, image: ImageBitmap): Pictured {
 }
 
 /** A photo taken by Space and checked as the browser was handed it; pictured as saved if `letterbox` (the shot set
- *  up). */
-async function photoTaken(lab: Lab, where: string, letterbox: boolean): Promise<Found & { saved?: Pictured }> {
+ *  up), or as `pictured` says. */
+async function photoTaken(lab: Lab, where: string, letterbox: boolean, pictured = letterbox):
+  Promise<Found & { saved?: Pictured }> {
   const caught = catchPhoto();
   await lab.press('Space');
   lab.drawing = true;
@@ -385,7 +389,7 @@ async function photoTaken(lab: Lab, where: string, letterbox: boolean): Promise<
   const bar = letterbox ? `, its bar's brightest ${top.brightest}` : '';
   const lines = [`${where}: saved ${name.replace(/\d/g, '#')} at ${image.width}x${image.height}, `
     + `its middle's light ${middle.mean.toFixed(1)}${bar}`];
-  const saved = letterbox ? photoPictured(where, image) : undefined;
+  const saved = pictured ? photoPictured(where, image) : undefined;
   image.close();
   return { lines, problems, saved };
 }
@@ -741,6 +745,23 @@ async function inTheVillage(lab: Lab, canary: boolean): Promise<PlaceFound[]> {
   return [village, pause, dialog, await byTouch(lab, 'village')];
 }
 
+/** The photo alone, of the engine on its worker: which of the hero is drawn is the page's renderer's alone to say. The
+ *  canary holds the screen to itself, the panel in it. */
+async function onTheWorker(lab: Lab, canary: boolean): Promise<PlaceFound[]> {
+  lab.hearsWorker = true;
+  holdHour(DUSK);
+  const spot = START_SPOTS[0];
+  await standInVillage(lab, spot.at, spot.facing);
+  const opened = await openedByKey(lab, 'village');
+  const screen = await lab.screen('village-panel', ['photo mode as it opens']);
+  const box = drawnBox(document.querySelector('#photo .ph-panel')!);
+  const taken = await photoTaken(lab, 'village', false, true);
+  const panel = await panelLeftOut('village', screen, canary ? screen : taken.saved!, box);
+  const left = await leftByEsc(lab, 'village', false);
+  holdHour(null);
+  return [{ ...opened, moments: [screen] }, { ...taken, moments: [taken.saved!] }, panel, left];
+}
+
 /** Each of the village's houses, one after another. */
 async function inTheHouses(lab: Lab): Promise<PlaceFound[]> {
   const houses: PlaceFound[] = [];
@@ -771,10 +792,24 @@ const PHOTO_PLACES: Record<string, (lab: Lab, canary: boolean) => Promise<PlaceF
   crypt: inTheCrypt,
 };
 
+/** What `onTheWorker` found: its canary's problem is what it's for, and its absence the only one then. */
+function photoOnWorkerSaid(places: PlaceFound[], canary: boolean): Report {
+  const lines = places.flatMap((place) => place.lines);
+  const found = places.flatMap((place) => place.problems);
+  const caught = found.some((problem) => problem.includes(PANEL_IN_PHOTO));
+  if (canary) lines.push(`canary: photo mode's panel left in the photo ${caught ? 'caught' : 'went unseen'}`);
+  const others = found.filter((problem) => !problem.includes(PANEL_IN_PHOTO));
+  const missed = caught ? [] : ["the canary's panel left in the photo went unseen"];
+  const problems = canary ? [...others, ...missed] : found;
+  return { text: lines.join('\n'), problems, moments: places.flatMap((place) => place.moments ?? []) };
+}
+
 /** `lab photo`: photo mode in the village (and from its pause menu), its houses, the Thornwood and the crypt. */
 export async function photo(lab: Lab, options: PhotoOptions): Promise<Report> {
   const canary = Boolean(options.canary);
   const places: PlaceFound[] = [];
+  workerIfAsked();
+  if (delivery.active) return photoOnWorkerSaid(await onTheWorker(lab, canary), canary);
   for (const [name, played] of Object.entries(PHOTO_PLACES)) {
     if (options.places && !options.places.includes(name)) continue;
     await window.__labProgress?.(`photo mode in the ${name}`);

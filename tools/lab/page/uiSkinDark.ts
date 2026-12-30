@@ -67,7 +67,7 @@ const BLACK_UNDER = 0.05;
 /** how bright a pixel's brightest channel must be in plain colours for its black to be the light's (of white) */
 const PLAIN_LEAST = 0.08;
 /** the engine's debug look that draws each surface in a plain colour, its own, unlit (`TUNE.debug`) */
-const PLAIN_LOOK = 3;
+export const PLAIN_LOOK = 3;
 /** how far a pixel's channels must move in plain colours, summed, as its hand is hidden for it to be the hand's
  *  (of white) */
 const HAND_CHANGES = 0.06;

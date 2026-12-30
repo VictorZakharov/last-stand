@@ -9,8 +9,8 @@ export {
   Material, TintedMaterial, type MaterialFields, type MaterialParameters, type TintedFields, type TintedParameters,
 } from './material.ts';
 export {
-  CanvasTexture, DataTexture, Texture, VolumeTexture,
-  type DataImage, type PictureImage, type TextureImage, type VolumeImage,
+  CanvasTexture, DataTexture, ShapesTexture, Texture, VolumeTexture,
+  type DataImage, type PictureImage, type ShapesImage, type TextureImage, type VolumeImage,
 } from './texture.ts';
 export {
   LineMaterial, PointsMaterial, SpotMaterial, SpriteMaterial, UnlitMaterial,

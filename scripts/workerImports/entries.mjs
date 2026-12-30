@@ -31,6 +31,12 @@ export const ENTRIES = {
       'engine/pkg-webgl/bulwark-webgl.js': 'the fallback device boots on this worker’s OffscreenCanvas',
     },
   },
+  // Held: a large map's shapes made by the engine's own code, of what a painter told.
+  'src/engine/shapes.worker.ts': {
+    held: true,
+    // (its glue names window only to ask whether there is one)
+    allowed: { 'engine/pkg/bulwark.js': 'the engine\'s module, its own copy loaded for its free functions' },
+  },
   'src/entities/models/clusterize.worker.ts': {
     held: true,
     allowed: {},
@@ -95,6 +101,47 @@ export const ENTRIES = {
   'src/ui/squareRead.worker.ts': {
     held: true,
     allowed: { 'ui/evenLight.ts': 'the picture\'s maths, run in this worker: no global of the page' },
+  },
+  // Held: the village's large map, painted off the page by its minimap's drawing (its trees and lamps are handed over).
+  'src/ui/villageSheet.worker.ts': {
+    held: true,
+    allowed: {
+      'engine/rustCalls.ts': 'the engine\'s free functions, asked for a word\'s outline where the page draws it alone',
+      'engine/shapeCalls.ts': 'a canvas\'s calls told as numbers: no global of the page',
+      'state.ts': 'the game\'s state, empty here: read for the night and his class, which a sheet by day shows neither of',
+      'ui/mapSheetArt.ts': 'the parchment, laid on the canvas it\'s handed, its words drawn ahead by the page',
+      'ui/minimapBareTree.ts': 'a bare tree from above, laid on the canvas it\'s handed: no global of the page',
+      'ui/minimapPropKit.ts': 'the minimap\'s paints and shading, laid on the canvas it\'s handed: no global of the page',
+      'ui/minimapProps.ts': 'the minimap\'s props, laid on the canvas it\'s handed: no global of the page',
+      'ui/minimapSharp.ts': 'a gate\'s mark and a picture\'s size in numbers: no global of the page',
+      'ui/minimapStamps.ts': 'pictures kept of what\'s painted, on canvases of core/canvasMaker.ts: no global of the page',
+      'ui/sheetLetters.ts': 'a word\'s outlines laid on a path; the page alone asks for new ones',
+      'ui/sheetTold.ts': 'a sheet\'s painting told as numbers: no global of the page',
+      'ui/villageMapFold.ts': 'where a sheet folds: numbers alone',
+      'ui/villageMapPaper.ts': 'the paper\'s colours and grain, laid on the canvas it\'s handed: no global of the page',
+      'ui/villageMapPlan.ts': 'what\'s painted on the sheet, laid on the canvas it\'s handed: no global of the page',
+      'ui/villageMinimap.ts': 'the village\'s plan, laid on the canvas it\'s handed: no global of the page',
+      'ui/villageMinimapDetail.ts': 'the plan\'s stones and roofs, laid on the canvas it\'s handed: no global of the page',
+      'ui/villageMinimapHall.ts': 'the hall\'s inside, laid on the canvas it\'s handed: no global of the page',
+      'ui/villageMinimapLamps.ts': 'the street lamps, drawn where the page says they stand',
+      'ui/villageMinimapNight.ts': 'the night\'s lights, never asked for by a sheet by day',
+      'ui/villageMinimapRuins.ts': 'the ruins, laid on the canvas it\'s handed: no global of the page',
+    },
+  },
+  // Held: the castle's large map, painted off the page.
+  'src/world/castle/map/sheet.worker.ts': {
+    held: true,
+    allowed: {
+      'engine/rustCalls.ts': 'the engine\'s free functions, asked for a word\'s outline where the page draws it alone',
+      'engine/shapeCalls.ts': 'a canvas\'s calls told as numbers: no global of the page',
+      'ui/mapSheetArt.ts': 'the parchment, laid on the canvas it\'s handed, its words drawn ahead by the page',
+      'ui/minimapPropKit.ts': 'the minimap\'s paints and shading, laid on the canvas it\'s handed: no global of the page',
+      'ui/minimapStamps.ts': 'pictures kept of what\'s painted, on canvases of core/canvasMaker.ts: no global of the page',
+      'ui/sheetLetters.ts': 'a word\'s outlines laid on a path; the page alone asks for new ones',
+      'ui/sheetTold.ts': 'a sheet\'s painting told as numbers: no global of the page',
+      'ui/villageMapFold.ts': 'where a sheet folds: numbers alone',
+      'ui/villageMapPaper.ts': 'the paper\'s colours and grain, laid on the canvas it\'s handed: no global of the page',
+    },
   },
   // Held: the castle's map, painted off the page.
   'src/world/castle/map/wardPaint.worker.ts': {

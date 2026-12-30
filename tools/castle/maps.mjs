@@ -1,7 +1,9 @@
 // `npm run castle -- maps`: the minimap's own maps of Highwarden (src/world/castle/map/) painted alone in seconds, no
 // game or engine booted: each floor as a PNG in out/, with how many steps it takes and the longest of them, as each is
 // a part of a frame of his walking in. Indoors the plan alone: the engine's picture is laid between its walls in play.
-import { writeFileSync } from 'node:fs';
+// `maps sheets` paints the large map (M) instead, as it's unfolded with him on each floor: a worker's work in play, so
+// its steps are said and not held to a frame's.
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { chromium } from 'playwright-core';
 import { rolldown } from 'rolldown';
@@ -56,15 +58,46 @@ const longSteps = (steps) => steps
   .map(({ took, nth }) => `${nth} (${took.toFixed(0)})`)
   .join(', ');
 
+/** `painted`'s picture written to `file`. */
+function writePicture(file, { png }) {
+  writeFileSync(file, Buffer.from(png.slice(png.indexOf(',') + 1), 'base64'));
+}
+
+/** the engine's module, which outlines the large map's letters */
+const ENGINE = join(REPO, 'src/engine/pkg/bulwark_bg.wasm');
+
+/** The large map with him on each floor of each place, a page a place at once. */
+async function paintSheets(browser, code, say) {
+  const engine = readFileSync(ENGINE).toString('base64');
+  await Promise.all(Object.entries(FLOORS).map(async ([name, floors]) => {
+    const page = await browser.newPage();
+    await page.addScriptTag({ content: code });
+    await page.evaluate((base64) => window.loadEngine(base64), engine);
+    for (let nth = 0; nth < floors; nth++) {
+      const painted = await page.evaluate(([place, floor]) => window.paintSheet(place, floor), [name, nth]);
+      const file = join(OUT, `sheet-${name}-${nth + 1}.png`);
+      writePicture(file, painted);
+      say(`the large map from ${name}, floor ${nth + 1}: ${stepsSaid(painted)}: ${relative(REPO, file)}`);
+    }
+  }));
+}
+
 /** The maps of `names` (every place's when empty) painted; whether every step was short enough. */
 export async function paintMaps(names, say) {
-  const unknown = names.find((name) => !(name in FLOORS));
-  if (unknown) throw new Error(`castle: maps: no place "${unknown}" (${Object.keys(FLOORS).join(', ')})`);
+  const sheets = names.includes('sheets');
+  if (sheets && names.length > 1) throw new Error('castle: maps: `sheets` paints every place, and takes no other name');
+  const unknown = sheets ? undefined : names.find((name) => !(name in FLOORS));
+  if (unknown) throw new Error(`castle: maps: no place "${unknown}" (${Object.keys(FLOORS).join(', ')}, sheets)`);
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio'] });
   let clean = true;
   try {
+    const code = await bundled();
+    if (sheets) {
+      await paintSheets(browser, code, say);
+      return clean;
+    }
     const page = await browser.newPage();
-    await page.addScriptTag({ content: await bundled() });
+    await page.addScriptTag({ content: code });
     for (const name of names.length ? names : Object.keys(FLOORS)) {
       for (let nth = 0; nth < FLOORS[name]; nth++) {
         const painted = await page.evaluate(([place, floor]) => window.paintMap(place, floor), [name, nth]);
@@ -73,7 +106,7 @@ export async function paintMaps(names, say) {
           painted.steps = painted.steps.map((took, step) => Math.min(took, steps[step]));
         }
         const file = join(OUT, `map-${name}-${nth + 1}.png`);
-        writeFileSync(file, Buffer.from(painted.png.slice(painted.png.indexOf(',') + 1), 'base64'));
+        writePicture(file, painted);
         say(`${name}, floor ${nth + 1}: ${stepsSaid(painted)}: ${relative(REPO, file)}`);
         const long = longSteps(painted.steps);
         if (!long) continue;

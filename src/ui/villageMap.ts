@@ -4,30 +4,33 @@
 // (villageMapFold.ts, villageMapLeaves.ts): before the eyes the folded packet comes up, the half folded up behind it
 // drops open and its leaves are drawn out one after another; through his eyes he opens it in his own hands
 // (entities/heldMap.ts), a concertina drawn apart by its sides, nothing of it moving that a hand doesn't move. Each
-// leaf is shaded by how far it's turned from the light, and it folds back the same way as it's put away. The fold is stepped by the game's frames (`updateVillageMap`); the sheet is drawn
-// once, as it opens at a size it hasn't been drawn at. The whole of it: docs/agents/village-map.md.
-import { HOUSES, HOUSE_OBJECTS, type RoomId } from '../data/houses';
+// leaf is shaded by how far it's turned from the light, and it folds back the same way as it's put away. The fold is
+// stepped by the game's frames (`updateVillageMap`), from the press itself: the sheet is drawn ahead by placeSheets.ts, as
+// shapes the GPU draws at any size, and one not drawn yet is unfolded as the best there is. In a place with a large map of its own (`PlaceMap.sheet`,
+// world/placeMap.ts: Highwarden) that one is unfolded in its stead. The whole of it: docs/agents/village-map.md.
+import { houseInVillage, HOUSES, HOUSE_OBJECTS, type RoomId } from '../data/houses';
 import { G } from '../state';
 import { COTTAGES, VILLAGE_OBJECTS, YARD, yardToWorld, type VillageObject } from '../data/village';
-import { canvasOf, ctx2d } from '../core/textures';
 import { sfx } from '../core/audio';
 import { completeStep } from '../game/training';
 import { input, isDown } from '../core/input';
 import { viewMode, viewSettled } from '../core/renderer';
-import { uiScales } from './scale';
-import { villageTrees } from '../world/villageTreesSeen';
-import { drawMap, drawMapSteps, toSheet } from './villageMapArt';
-import { FOLDS, leavesAt } from './villageMapFold';
-import { hideLeaves, leavesBeforeCamera, putLeavesAway, type MapLeaves } from './villageMapLeaves';
+import { toSheet, VILLAGE_SHEET } from './villageMapArt';
+import { drawVillageAhead, floorHere, placeSheetHere, sheetFor, sheetHere, stepPlaceSheet, type SheetPicture } from './placeSheets';
+import { dropShapes, putShapes, SHAPES, shapesReady, slowShapes } from '../engine/shapePictures';
+import { onSheet } from './mapSheetArt';
+import { placeMapHere, placeTitle } from './placeMinimap';
+import { leavesAt } from './villageMapFold';
+import { mapMoving, mapView, stepMapZoom } from './villageMapGestures';
+import { MapPace } from './villageMapPace';
+import { isZoomed, type OnBox } from './villageMapZoom';
+import { layRoomKey, lightHisRoom } from './roomKey';
+import { clearOfHim, layNames as layNamesOn } from './villageMapNames';
+import { leavesBeforeCamera, putLeavesAway, type MapLeaves } from './villageMapLeaves';
 import { BEHIND, PAPER } from './villageMapPaper';
 import { holdMap, mapHoldable } from '../entities/heldMap';
+import type { PlaceSheet, SheetName } from '../world/placeMap';
 
-/** the least gap between two names side by side, how far in a pointer stays from its name's corners, and the rounds
- *  names are pushed apart in (css px, at the reference layout's scale for the first two) */
-const NAME_GAP = 3, TAIL_IN = 3, NAME_ROUNDS = 12;
-/** how far a name stands over or under its place, for its pointer (px of the reference layout: `ui(8px)` in
- *  _villageMap.scss) */
-const NAME_OFF = 8;
 /** the objects named beside their places (to the east), not over them: the rack's, which over it stood in one row with
  *  the Sparring Shade's and the campfire's, the three pushed into strips across a phone's sheet */
 const NAMED_BESIDE = new Set(['rack']);
@@ -47,27 +50,65 @@ export const HELD_TIME = 1;
  *  villageMapSwap`: 15 at the least) */
 export const LOWER_TIME = 0.5;
 const LOWER_SHARE = LOWER_TIME / (LOWER_TIME + HELD_TIME);
-/** how many panels the sheet is cut into */
-const PANELS = FOLDS.across * FOLDS.down;
 
 export interface VillageMapHooks {
   /** an object picked on the map: the hero walks there and uses it */
   go(o: VillageObject): void;
-  /** a place picked on the map that has nothing to use (the training yard): the hero walks there */
-  walk(x: number, z: number): void;
+  /** a place picked on the map that has nothing to use (the training yard): the hero walks there, on a floor `floor` m high */
+  walk(x: number, z: number, floor?: number): void;
 }
 
 let hooks: VillageMapHooks;
-let root: HTMLElement, sheet: HTMLElement, you: HTMLElement;
-/** each house's name on the sheet, its line naming the partners inside, and what that last said (ui/houseMarks.ts) */
-const houseNames = new Map<RoomId, { button: HTMLElement; inside: HTMLElement; says: string }>();
-const panels: { el: HTMLElement; canvas: HTMLCanvasElement }[] = [];
+let root: HTMLElement, frame: HTMLElement, sheet: HTMLElement, paper: HTMLElement, you: HTMLElement, namesOn: HTMLElement,
+  hint: HTMLElement, key: HTMLElement, tools: HTMLElement;
+/** a name gone into: its line naming the partners inside, and what that last said (ui/houseMarks.ts) */
+interface HouseName { rooms: readonly RoomId[]; button: HTMLElement; inside: HTMLElement; says: string }
+/** each house's of the village, and those of the place whose own map is shown */
+const houseNames: HouseName[] = [];
+let placeHouses: HouseName[] = [];
+/** the village's names, put back as its map is next unfolded */
+let villageNames: Element[] = [];
+/** What's on the sheet: the place it's of and which of its floors, for its names and his mark, and its picture. */
+interface Shown { place: PlaceSheet; floor: number; picture: SheetPicture }
+let shown: Shown | null = null;
+/** the names on it, as a place's own map gave them (none: the village's) */
+let shownNames: readonly SheetName[] | null = null;
 /** the real sheet to stand before the camera this frame, once the camera is placed (none in his hands or flat) */
 let beforeCamera: MapLeaves | null = null;
-/** whether it's wanted open, how far it's open (0 folded away, 1 flat), and the size it was last drawn at */
-let wanted = false, open = 0, drawnAt = '';
+/** whether it's wanted open, how far it's open (0 folded away, 1 flat) */
+let wanted = false, open = 0;
+/** how much of its names and his mark shows: they fade in once it lies flat, in so long (s), and go at once as it folds */
+let namesIn = 0;
+const NAMES_TIME = 0.25;
+/** how far the flat sheet is up to its own light from the real one's it took the place of, and the world behind it down to its
+ *  backdrop's; how long that takes (s), and back as it folds */
+let lit = 0;
+const LIT_TIME = 0.7, UNLIT_TIME = 0.1;
+/** how far the flat sheet has come over the real one, which lies under it till it's lit; how long that takes (s). They aren't as
+ *  light as each other, by more the darker the place he stands in: come over as the real one settles, in four frames, that was
+ *  a step of 8% in one at midnight */
+let over = 0;
+const OVER_TIME = 0.25;
+/** and once he brings it closer: the real one's picture isn't as sharp stretched */
+const OVER_CLOSER = 0.04;
 /** how far it's seen through as he walks (0 not at all, 1 as far as `SEE_THROUGH`) */
 let seenThrough = 0;
+/** the frames till its names are written and laid out: not in the press's own, which takes the sheet out (they show once it lies
+ *  flat, and with the castle's 23 that frame was some 10 ms longer) */
+let namesToLay = 0;
+const NAMES_AFTER = 2;
+/** how many times its whole size the sheet was last laid at, and its width and height as laid (css px): asked of the page every
+ *  frame for his mark, they had it lay itself out once more in each, 1.4 ms */
+let laidZoom = 1;
+let laidSheet = { w: 0, h: 0 };
+/** whether this device keeps up with it drawn whole as it's brought closer */
+const pace = new MapPace();
+/** how much closer than his hands hold it the flat sheet has wholly come over theirs (a share of its size) */
+const PAST_HANDS = 0.12;
+/** a harness's: false, the sheet he holds is seen alone however close it's brought, the flat one never over it */
+export const FLAT_ONE = { overHands: true };
+/** how much of the flat sheet the last frame showed */
+let flatBefore = 0;
 /** the page's `--ui` the names were last laid out at. They're sized by it, and the page is told a new scale only once
  *  a window's size has stood (`markStood` in ui/scale.ts, 150 ms after its last resize): laid out by the resize alone,
  *  they were measured at the scale before, and lay over each other once the page was told the new one (a window
@@ -92,21 +133,17 @@ const HOUSE_ICON = '<svg class="vm-house" viewBox="0 0 16 16" aria-hidden="true"
   + '<path d="M1.5 8 8 2l6.5 6h-2v6h-9V8z" fill="currentColor"/>'
   + '<path d="M6.5 14v-4h3v4z" fill="#f0e2c4"/></svg>';
 
-/** The map's markup filled in: its panels, its names, its mark. */
+/** The map's markup filled in: its names, its mark. */
 export function initVillageMap(h: VillageMapHooks): void {
   hooks = h;
   root = document.querySelector<HTMLElement>('#vmap')!;
+  frame = root.querySelector<HTMLElement>('.vm-frame')!;
   sheet = root.querySelector<HTMLElement>('.vm-sheet')!;
-  const holder = sheet.querySelector<HTMLElement>('.vm-panels')!;
-  for (let i = 0; i < PANELS; i++) {
-    const el = document.createElement('div');
-    el.className = 'vm-panel';
-    const canvas = document.createElement('canvas');
-    el.append(canvas);
-    holder.append(el);
-    panels.push({ el, canvas });
-  }
-  const names = sheet.querySelector<HTMLElement>('.vm-names')!;
+  tools = root.querySelector<HTMLElement>('.vm-tools')!;
+  hint = root.querySelector<HTMLElement>('.vm-hint')!;
+  key = root.querySelector<HTMLElement>('.vm-key')!;
+  paper = sheet.querySelector<HTMLElement>('.vm-paper')!;
+  const names = namesOn = sheet.querySelector<HTMLElement>('.vm-names')!;
   for (const o of VILLAGE_OBJECTS) {
     const b = document.createElement('button');
     b.className = 'vm-name';
@@ -131,9 +168,7 @@ export function initVillageMap(h: VillageMapHooks): void {
     const b = document.createElement('button');
     b.className = 'vm-name';
     b.dataset.use = o.use;
-    b.innerHTML = `${HOUSE_ICON}<span></span><small class="vm-inside" hidden></small>`;
-    b.querySelector('span')!.textContent = o.name;
-    houseNames.set(o.into, { button: b, inside: b.querySelector<HTMLElement>('.vm-inside')!, says: '' });
+    houseNames.push(asHouse(b, o.name, [o.into]));
     b.setAttribute('aria-label', `${o.name}: go in`);
     const cottage = COTTAGES[HOUSES[o.into].cottage!];
     const [u, v] = toSheet(cottage.x, cottage.z);
@@ -163,17 +198,132 @@ export function initVillageMap(h: VillageMapHooks): void {
     hooks.walk(yx, yz);
   });
   names.append(yard);
+  villageNames = [...names.children];
   you = sheet.querySelector<HTMLElement>('.vm-you')!;
   root.querySelector<HTMLElement>('.vm-close')!.addEventListener('click', () => setVillageMap(false));
   // (a click on the parchment's margin, off the sheet, folds it away)
   root.addEventListener('click', (e) => { if (e.target === root) setVillageMap(false); });
   addEventListener('resize', () => {
-    drawnAt = '';
     if (!wanted) return;
-    drawSheet();
-    layPanels();
-    layNames();
+    if (!namesToLay) layNames();
+    layTools();
   });
+}
+
+/** `button` made a house's, a house drawn before its name `text`, for the partners inside `rooms` to be named under it. */
+function asHouse(button: HTMLElement, text: string, rooms: readonly RoomId[]): HouseName {
+  button.innerHTML = `${HOUSE_ICON}<span></span><small class="vm-inside" hidden></small>`;
+  button.querySelector('span')!.textContent = text;
+  return { rooms, button, inside: button.querySelector<HTMLElement>('.vm-inside')!, says: '' };
+}
+
+/** `text`'s words as the one line or the two they're lettered in (`layNames`), parted nearest its middle. */
+function wordsOf(text: string): HTMLElement[] {
+  const spaces = [...text].flatMap((letter, nth) => (letter === ' ' ? [nth] : []));
+  const off = (nth: number): number => Math.abs(nth - text.length / 2);
+  const parted = spaces.sort((one, other) => off(one) - off(other))[0] ?? text.length;
+  return [text.slice(0, parted), text.slice(parted + 1)].filter(Boolean).map((words) => {
+    const line = document.createElement('span');
+    line.textContent = words;
+    return line;
+  });
+}
+
+/** A name of the place's own map, a button that takes him there; or what says which of its floors is shown. */
+function placeName({ text, at: [x, z], goes, room, into }: SheetName): HTMLElement {
+  const button = document.createElement(goes ? 'button' : 'div');
+  button.className = `vm-name${room ? ' room' : ''}${goes ? '' : ' floor'}`;
+  const { view } = shown!.place;
+  if (into) {
+    button.dataset.use = 'enter';
+    placeHouses.push(asHouse(button, text, into));
+  } else if (room) {
+    const across = view.x1 - view.x0;
+    button.dataset.wide = String(room.wide / across);
+    button.dataset.deep = String(room.deep / across);
+    button.dataset.rim = String((room.rim ?? 0) / across);
+    button.setAttribute('aria-label', text);
+    const number = document.createElement('span');
+    number.className = 'vm-number';
+    number.hidden = true;
+    button.replaceChildren(...wordsOf(text), number);
+  } else button.textContent = text;
+  const [u, v] = onSheet(view, x, z);
+  button.style.left = `${u * 100}%`;
+  button.style.top = `${v * 100}%`;
+  if (!goes) return button;
+  button.addEventListener('click', () => {
+    sfx.click();
+    setVillageMap(false);
+    if ('walk' in goes) hooks.walk(...goes.walk, goes.up);
+    else {
+      const used = HOUSE_OBJECTS.find(({ id }) => id === goes.use);
+      if (used) hooks.go(used);
+    }
+  });
+  return button;
+}
+
+/** The map of where he is put on the sheet as it's drawn now, or the best there is till it's drawn. Whether it's of another place
+ *  or floor. */
+function putHereOn(): boolean {
+  const place = sheetHere(), floor = floorHere(), picture = sheetFor(place, floor), before = shown;
+  if (picture.shapes) putShapes(SHAPES.map, picture.shapes);
+  paper.dataset.sheet = picture.shapes ? picture.key : '';
+  if (before?.place === place && before.floor === floor && before.picture === picture) return false;
+  shown = { place, floor, picture };
+  if (before?.place === place && before.floor === floor) return false;
+  root.setAttribute('aria-label', place === VILLAGE_SHEET ? 'Map of the village' : `Map of ${place.title}`);
+  return true;
+}
+
+/** The names of where he is: of a place's own map, which floor it is first, then the room he stands in and the rest of
+ *  its rooms by how far they are, as on a small screen the last find no room. */
+function putNamesOn(): void {
+  const { place, floor } = shown!;
+  if (place === VILLAGE_SHEET) {
+    if (!shownNames) return;
+    shownNames = null;
+    placeHouses = [];
+    namesOn.replaceChildren(...villageNames);
+    return;
+  }
+  shownNames = place.names(floor);
+  const map = placeMapHere(), title = map && placeTitle(map);
+  const here = place.at(G.player.pos.x, G.player.pos.z);
+  const far = ({ text, room, goes, at: [x, z] }: SheetName): number =>
+    (!goes ? -2 : !room ? Infinity : title?.endsWith(text) ? -1 : Math.hypot(x - here[0], z - here[1]));
+  const nearest = [...shownNames].sort((one, other) => (far(one) === far(other) ? 0 : far(one) - far(other)));
+  placeHouses = [];
+  namesOn.replaceChildren(...nearest.map(placeName));
+}
+
+/** With the map open: laid again as he comes to another floor, and its own drawing put on it as that's done. */
+function followPlace(): void {
+  if (putHereOn()) nameHere();
+}
+
+/** The names of where he is put on, and laid out. */
+function nameHere(): void {
+  namesToLay = 0;
+  putNamesOn();
+  namesOn.hidden = false;
+  layNames();
+}
+
+/** The village's house he's in, where it stands in the village. */
+const hisHouse = (): ReturnType<typeof houseInVillage> => (G.arena.room ? houseInVillage(G.arena.room) : null);
+
+/** Whether there's a map to unfold where he is: the village's out of doors and in its houses, or a place's own. */
+export const mapHere = (): boolean => !G.arena.room || !!placeSheetHere() || !!hisHouse();
+
+/** The names laid clear of each other for the size they're shown at. */
+function layNames(): void {
+  laidAtScale = styledScale();
+  laidSheet = { w: sheet.clientWidth, h: sheet.clientHeight };
+  const place = shown?.place;
+  const building = place?.building?.map((part) => part.map(([x, z]) => onSheet(place.view, x, z)));
+  layRoomKey(key, layNamesOn(sheet, !!place && place !== VILLAGE_SHEET, building, isZoomed(mapView())), frame);
 }
 
 /** Whether the map is open (or opening). */
@@ -185,66 +335,30 @@ export function setVillageMap(on: boolean): void {
   wanted = on;
   if (on) {
     completeStep('map');
-    // (shown first: hidden, the sheet has no size to be drawn at)
-    root.classList.remove('hidden');
-    drawSheet();
-    layPanels();
-    layNames();
-    root.setAttribute('aria-hidden', 'false');
     sfx.click();
+    putHereOn();
+    standOut();
   }
   root.classList.toggle('open', on);
+}
+
+/** The map shown, folded up, at the window's size. */
+function standOut(): void {
+  // (the room he's in comes first among the names, and he has walked on since it was last open)
+  namesOn.hidden = true;
+  namesToLay = NAMES_AFTER;
+  root.classList.remove('hidden');
+  root.setAttribute('aria-hidden', 'false');
 }
 
 /** a stage of the map's rehearsal under the loading screen (`layOutMapAhead`) */
 export type MapAhead = 'folding' | 'flat' | 'done';
 
 /**
- * The map shown over the loading screen unseen (`.ahead`: 0.4% opaque, one level of a colour's 255, nothing taking a
- * click), half folded and then flat with its names, so Chrome builds the Skia programs its first raster and its turned
- * panels' drawing take while the hero is built; `done` puts it away. A first visit's first opening of it held Chrome's
- * GPU process 4.0 s, then 0.85 s as it unfolded and 0.78 s as it lay flat (`npm run stalls -- --scenario walks`).
- * Over the loading screen, not under it: Chrome draws nothing an opaque layer covers, and a turned panel's programs
- * are its drawing's.
+ * The map laid out over the loading screen unseen (`.ahead`: nothing of it drawn, nothing taking a click), half folded and
+ * then flat with its names, so its first opening lays out nothing the page hasn't before; `done` puts it away. What draws it is
+ * made first, and flat, the village stands, and its drawing is begun by its worker.
  */
-/** Paced boot version of `layOutMapAhead` that yields via `yieldStep` between map-painting stages. */
-export async function layOutMapAheadPaced(stage: MapAhead, yieldStep: () => Promise<void>): Promise<void> {
-  root.classList.toggle('ahead', stage !== 'done');
-  if (stage === 'done') {
-    if (wanted) return;
-    root.classList.add('hidden');
-    root.classList.remove('open', 'flat');
-    root.style.removeProperty('--vm-open');
-    return;
-  }
-  root.classList.remove('hidden');
-  root.classList.add('open');
-  await drawSheetPaced(yieldStep);
-  layNames();
-  const flat = stage === 'flat';
-  layPanels();
-  root.style.setProperty('--vm-open', flat ? '1' : '0.5');
-  root.classList.toggle('flat', flat);
-}
-
-/** The sheet drawn in yielded steps during boot so the loading screen keeps painting. */
-async function drawSheetPaced(yieldStep: () => Promise<void>): Promise<void> {
-  const ratio = devicePixelRatio || 1;
-  const w = Math.round(sheet.clientWidth * ratio), h = Math.round(sheet.clientHeight * ratio);
-  const key = `${w}x${h}|${villageTrees.length}`;
-  if (!w || !h || drawnAt === key) return;
-  drawnAt = key;
-  const whole = canvasOf(w, h);
-  for (const _ of drawMapSteps(ctx2d(whole), w, h)) await yieldStep();
-  const pw = Math.ceil(w / FOLDS.across), ph = Math.ceil(h / FOLDS.down);
-  for (const [i, { canvas }] of panels.entries()) {
-    const column = i % FOLDS.across, row = Math.floor(i / FOLDS.across);
-    canvas.width = pw;
-    canvas.height = ph;
-    ctx2d(canvas).drawImage(whole, column * pw, row * ph, pw, ph, 0, 0, pw, ph);
-  }
-}
-
 export function layOutMapAhead(stage: MapAhead): void {
   root.classList.toggle('ahead', stage !== 'done');
   if (stage === 'done') {
@@ -254,12 +368,12 @@ export function layOutMapAhead(stage: MapAhead): void {
     root.style.removeProperty('--vm-open');
     return;
   }
+  const flat = stage === 'flat';
+  if (flat) drawVillageAhead();
+  else shapesReady();
   root.classList.remove('hidden');
   root.classList.add('open');
-  drawSheet();
   layNames();
-  const flat = stage === 'flat';
-  layPanels();
   root.style.setProperty('--vm-open', flat ? '1' : '0.5');
   root.classList.toggle('flat', flat);
 }
@@ -270,24 +384,26 @@ const inHands = (): boolean => viewMode() === 'first' && viewSettled() && !!G.pl
 
 /** Whether the sheet is wide enough on this screen for two hands to hold it by its ends (a phone held upright: no,
  *  and there it opens before his eyes in every view). */
-export const mapFitsHands = (): boolean => mapHoldable(sheet.clientWidth / innerWidth);
+export const mapFitsHands = (): boolean => mapHoldable(frame.clientWidth / innerWidth);
 
 /** The map as a real sheet of paper this frame (ui/villageMapLeaves.ts), `seen` opaque: in his hands, or before the
- *  camera until it has settled `flat` (the kit's sheet in its place then, the real one out of sight, its pictures
- *  kept for folding it away); none where motion is reduced out of his hands, a fade of the flat sheet alone. */
-function showAsPaper(handsOn: boolean, reduced: boolean, seen: number, flat: number): void {
-  const real = handsOn || (!reduced && open < 1);
+ *  camera until it lies under the flat one and the world `behind` is as dark as that has it (the real one out of sight
+ *  then, its pictures let go of till it's folded away); none where motion is reduced out of his hands, a fade of the flat sheet alone. */
+function showAsPaper(handsOn: boolean, reduced: boolean, seen: number, behind: number): void {
+  const real = handsOn || (!reduced && behind < 1);
   const { sheet: unfolded, lowered, emptied } = handsShares(handsOn, reduced);
   const state: MapLeaves | null = !real ? null : {
-    open: unfolded, fade: reduced ? open : null, lowered, emptied, seen, drawn: drawnAt, paper: PAPER,
+    open: unfolded, fade: reduced ? open : null, lowered, emptied, drawn: shown!.picture.key, paper: PAPER,
     // (the world behind as dark as the flat sheet's backdrop will have it, less what that has laid on already)
-    dim: handsOn ? 0 : 1 - (1 - BEHIND * open) / (1 - BEHIND * flat),
-    wide: sheet.clientWidth / innerWidth, tall: sheet.clientHeight / innerHeight,
-    panels: panels.map((panel) => panel.canvas),
+    dim: handsOn ? 0 : 1 - (1 - BEHIND * open) / (1 - BEHIND * behind),
+    // (faded out under the flat sheet, which covers it: the grade eases the world round so large a pale thing, and gone at
+    // once it left the world round the map lighter in a frame)
+    seen: handsOn || !wanted ? seen : seen * (1 - behind),
+    wide: frame.clientWidth / innerWidth, tall: frame.clientHeight / innerHeight, view: mapView(),
   };
   holdMap(handsOn ? state : null);
   beforeCamera = handsOn ? null : state;
-  if (!real) hideLeaves();
+  if (!real) putLeavesAway();
 }
 
 /** How far the sheet is unfolded this frame, how far his arms have swung down for it and whether what he held is
@@ -308,49 +424,111 @@ export function showVillageMapSheet(): void {
 
 /** The map's frame: its fold stepped toward open or away, the hero's mark where he stands. */
 export function updateVillageMap(dt: number): void {
+  stepPlaceSheet(dt, wanted);
   if (!wanted && open === 0) return;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const handsOn = inHands();
   const time = reduced ? 0.25 : handsOn ? HELD_TIME + LOWER_TIME : FOLD_TIME;
-  open = Math.min(1, Math.max(0, open + (wanted ? 1 : -1) * dt / time));
+  const sizeBefore = laidZoom;
+  if (stepMapZoom(dt, { still: reduced, him: whereHeIs() })) layCloser();
+  if (pace.step(dt, laidZoom !== sizeBefore)) slowShapes(true);
+  // (folded from where it lies whole: brought closer, it's drawn back first)
+  if (wanted || !isZoomed(mapView())) open = Math.min(1, Math.max(0, open + (wanted ? 1 : -1) * dt / time));
   root.classList.toggle('in-hands', handsOn && open > 0);
   if (!wanted && open === 0) {
     holdMap(null);
     beforeCamera = null;
     putLeavesAway();
+    dropShapes(SHAPES.map);
     root.classList.add('hidden');
     root.setAttribute('aria-hidden', 'true');
     seenThrough = 0;
     root.style.removeProperty('opacity');
     return;
   }
-  if (wanted && styledScale() !== laidAtScale) {
-    drawSheet();
-    layPanels();
-    layNames();
-  }
+  if (namesToLay && !--namesToLay) nameHere();
+  if (wanted && !namesToLay && styledScale() !== laidAtScale) layNames();
+  if (wanted) followPlace();
   seenThrough += ((wanted && walking() ? 1 : 0) - seenThrough) * (1 - Math.exp(-SEE_RATE * dt));
   if (seenThrough < 0.001) root.style.removeProperty('opacity');
   else root.style.opacity = (1 - (1 - SEE_THROUGH) * seenThrough).toFixed(3);
-  // (how much of the flat sheet shows: none in his hands, a fade where motion is reduced, else as the real one settles)
-  const flat = handsOn ? 0 : reduced ? open : leavesAt(open, false).settled;
-  showAsPaper(handsOn, reduced, 1 - (1 - SEE_THROUGH) * seenThrough, flat);
+  // (how much of the flat sheet shows: in his hands as it's brought closer than they hold it, a fade where motion is
+  // reduced, else as the real one settles)
+  const { settled } = leavesAt(open, false);
+  over = settled > 0 ? Math.min(1, over + dt / (isZoomed(mapView()) ? OVER_CLOSER : OVER_TIME)) : 0;
+  const flat = handsOn ? (FLAT_ONE.overHands ? Math.min(1, (mapView().zoom - 1) / PAST_HANDS) : 0)
+    : reduced ? open : Math.min(settled, over * over * (3 - 2 * over));
+  lit = reduced ? 1 : open === 1 ? Math.min(1, lit + dt / LIT_TIME) : Math.max(0, lit - dt / UNLIT_TIME);
+  const share = lit * lit * (3 - 2 * lit);
+  showAsPaper(handsOn, reduced, 1 - (1 - SEE_THROUGH) * seenThrough, share);
   root.style.setProperty('--vm-open', handsShares(handsOn, reduced).sheet.toFixed(3));
   root.style.setProperty('--vm-flat', flat.toFixed(3));
   root.classList.toggle('flat', open === 1);
-  const p = G.player.pos;
-  const [u, v] = toSheet(p.x, p.z);
-  you.style.transform = `translate(${(u * sheet.clientWidth).toFixed(1)}px, ${(v * sheet.clientHeight).toFixed(1)}px)` +
-    ` rotate(${(-G.player.facing * 180 / Math.PI + 180).toFixed(1)}deg)`;
+  namesIn = open < 1 ? 0 : reduced ? 1 : Math.min(1, namesIn + dt / NAMES_TIME);
+  root.style.setProperty('--vm-names', namesIn.toFixed(3));
+  root.style.setProperty('--vm-lit', share.toFixed(3));
+  root.classList.toggle('still', namesIn === 1 && lit === 1 && !mapMoving()
+    && flat === flatBefore);
+  flatBefore = flat;
+  sayHow();
+  markHim();
+}
+
+/** Another part of the sheet before him, or more of it (villageMapZoom.ts): the sheet stood so over its frame, and what's on it
+ *  laid for its size. */
+function layCloser(): void {
+  const { zoom, x, y } = mapView();
+  sheet.style.left = `${(x * 100).toFixed(3)}%`;
+  sheet.style.top = `${(y * 100).toFixed(3)}%`;
+  layTools();
+  if (zoom === laidZoom) return;
+  sheet.style.width = sheet.style.height = `${(zoom * 100).toFixed(3)}%`;
+  laidZoom = zoom;
+  if (!namesToLay) layNames();
+}
+
+/** Its tools where its top right corner shows: the sheet's own, or the window's once that's off it. */
+function layTools(): void {
+  const { zoom, x, y } = mapView(), [wide, tall] = [frame.clientWidth, frame.clientHeight];
+  const past = Math.min((x + zoom - 1) * wide, (innerWidth - wide) / 2);
+  tools.style.setProperty('--right', `${-Math.round(past)}px`);
+  tools.style.setProperty('--up', `${-Math.round(Math.min(-y * tall, (innerHeight - tall) / 2))}px`);
+}
+
+/** What's said beside Close: how it's brought closer, and once it is, how it's moved along. */
+function sayHow(): void {
+  const says = isZoomed(mapView()) ? 'Drag to move' : input.touchMode ? 'Pinch to zoom' : 'Scroll to zoom';
+  if (hint.textContent !== says) hint.textContent = says;
+}
+
+/** Where he is on the map of where he stands, shares of its sheet: on the house he's in, in the village. */
+function whereHeIs(): OnBox {
+  const { pos } = G.player, house = hisHouse(), place = sheetHere();
+  const [x, y] = onSheet(place.view, ...(house ? [house.x, house.z] as const : place.at(pos.x, pos.z)));
+  return { x, y };
+}
+
+/** The hero's mark where he stands on the map that's shown. */
+function markHim(): void {
+  // (gone through a door as it folds away: he stands in another place's metres, and his mark stays where he left)
+  if (!shown || namesToLay || sheetHere() !== shown.place) return;
+  const him = whereHeIs(), house = hisHouse();
+  const [x, y] = [him.x * laidSheet.w, him.y * laidSheet.h];
+  you.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)` +
+    ` rotate(${(180 - (G.player.facing + (house?.facing ?? 0)) * 180 / Math.PI).toFixed(1)}deg)`;
+  if (shown.place === VILLAGE_SHEET) return;
+  clearOfHim(x, y);
+  const map = placeMapHere();
+  lightHisRoom(key, map && placeTitle(map));
 }
 
 /** Each house's name says who of the party is inside (ui/houseMarks.ts, every frame), the page touched only as it
  *  changes, and the names laid clear of each other again as one grows. */
 export function showWhoIsInside(inside: ReadonlyMap<RoomId, readonly string[]>): void {
   let changed = false;
-  for (const [id, name] of houseNames) {
-    const names = inside.get(id);
-    const says = names ? `${names.join(', ')} inside` : '';
+  for (const name of shownNames ? placeHouses : houseNames) {
+    const names = name.rooms.flatMap((id) => inside.get(id) ?? []);
+    const says = names.length ? `${names.join(', ')} inside` : '';
     if (says === name.says) continue;
     name.says = says;
     name.inside.textContent = says;
@@ -358,171 +536,5 @@ export function showWhoIsInside(inside: ReadonlyMap<RoomId, readonly string[]>):
     name.button.classList.toggle('occupied', !!says);
     changed = true;
   }
-  if (changed && wanted) layNames();
-}
-
-/** Each panel of the flat sheet stood in its place on it (the kit reads where: villageMapSheet.ts). */
-function layPanels(): void {
-  const wide = sheet.clientWidth / FOLDS.across, tall = sheet.clientHeight / FOLDS.down;
-  panels.forEach(({ el }, i) => {
-    const column = i % FOLDS.across, row = Math.floor(i / FOLDS.across);
-    el.style.transform = `translate(${(column * wide).toFixed(1)}px, ${(row * tall).toFixed(1)}px)`;
-  });
-}
-
-/** A name on the map as `layNames` lays it out (css px of the sheet): its middle at its place, how far aside it's
- *  moved, and whether it stands beside or below its place. */
-interface LaidName {
-  el: HTMLElement;
-  beside: boolean;
-  below: boolean;
-  /** its place on the sheet */
-  placeX: number;
-  placeY: number;
-  x: number;
-  y: number;
-  wide: number;
-  tall: number;
-  aside: number;
-}
-
-/** `name`'s middle as it stands over its place, beside it or below it (its pointer between). */
-function standName(name: LaidName): void {
-  const { el } = name;
-  name.x = name.placeX + (name.beside ? (el.offsetHeight + el.offsetWidth) / 2 : 0);
-  // (its middle as drawn: its pointer's room, `ui(8px)` in _villageMap.scss, and half its height off its place)
-  const off = NAME_OFF * uiScales.ui + el.offsetHeight / 2;
-  name.y = name.placeY + (name.beside ? 0 : name.below ? off : -off);
-  name.wide = el.offsetWidth;
-  name.aside = 0;
-}
-
-/** How far `a` and `b` overlap across, if they lie in one row (0: clear of each other): one a row apart from the
- *  other by less than the gap is in it (on a 751x298 phone the Campfire's touched the Sparring Shade's from below). */
-function overlapAcross(a: LaidName, b: LaidName): number {
-  if (Math.abs(a.y - b.y) >= (a.tall + b.tall) / 2 + NAME_GAP) return 0;
-  const [left, right] = a.x + a.aside <= b.x + b.aside ? [a, b] : [b, a];
-  const apart = right.x + right.aside - (left.x + left.aside);
-  return Math.max(0, (left.wide + right.wide) / 2 + NAME_GAP - apart);
-}
-
-/** The names pushed apart across, within the sheet `across` wide, each no further than its pointer reaches. */
-function pushApart(names: LaidName[], across: number): void {
-  for (let round = 0; round < NAME_ROUNDS; round++) {
-    for (const [i, a] of names.entries()) {
-      for (const b of names.slice(i + 1)) {
-        const short = overlapAcross(a, b);
-        if (short <= 0) continue;
-        const [left, right] = a.x + a.aside <= b.x + b.aside ? [a, b] : [b, a];
-        left.aside -= short / 2;
-        right.aside += short / 2;
-      }
-    }
-    for (const name of names) {
-      const least = name.wide / 2 - name.x;
-      const most = across - name.wide / 2 - name.x;
-      // (moved no further than its pointer reaches under it, its place kept: widened to reach instead, the names of a
-      // phone's crowded row grew past the sheet and over each other; the one still lying on another stands below)
-      // (one beside its place not at all: its pointer is at its end, and any way aside took it off its place)
-      const reach = name.beside ? 0 : name.wide / 2 - TAIL_IN;
-      name.aside = Math.min(most, reach, Math.max(least, -reach, name.aside));
-    }
-  }
-}
-
-/** How much the names lie over one another in all (px across), as `pushApart` left them. */
-function overlapsOf(names: LaidName[]): number {
-  let sum = 0;
-  for (const [i, a] of names.entries()) {
-    for (const b of names.slice(i + 1)) sum += overlapAcross(a, b);
-  }
-  return sum;
-}
-
-/** The names laid out again from their places, each that's `below` standing below its own. */
-function relay(names: LaidName[], across: number): number {
-  for (const name of names) standName(name);
-  pushApart(names, across);
-  return overlapsOf(names);
-}
-
-/** The name stood below its place that leaves the names lying least over one another (on the sheet `across` by
- *  `down`), if any lessens it: whether one was. Every name of a crowded row lowered, they lay over each other below
- *  it as they had above; the first that lessened it taken, a phone's (751x298) Campfire went down onto the Sparring
- *  Shade's. */
-function lowerOne(names: LaidName[], across: number, down: number): boolean {
-  const before = overlapsOf(names);
-  if (before <= 0.5) return false;
-  const free = names.filter((n) => !n.beside && !n.below && n.placeY + 2 * n.tall <= down);
-  const crowded = free.filter((n) => names.some((o) => o !== n && overlapAcross(n, o) > 0.5));
-  let best: LaidName | null = null;
-  let least = before - 0.5;
-  for (const name of crowded) {
-    name.below = true;
-    const left = relay(names, across);
-    name.below = false;
-    if (left < least) {
-      least = left;
-      best = name;
-    }
-  }
-  if (best) best.below = true;
-  relay(names, across);
-  return best !== null;
-}
-
-/**
- * The names moved aside as far as they need to lie clear of each other and within the sheet, each pointer still at its
- * place: the Chronicle and the Stash stand either side of the hall's porch, and the one lay over the other (from play,
- * "need to fix the map, there is overlap"). A name that still lies on another stands below its place, its pointer up:
- * on a phone held sideways (844x390) the sheet is some 420 px across, and the six names along its lower row (the
- * Thornwood's portal, Odo's, the Library, the Campfire, the yard, the rack) took some 600, pushed off the sheet and
- * over each other. Their sizes follow the UI's scale and the sheet the window's, so it's done for the size it's shown at.
- */
-function layNames(): void {
-  laidAtScale = styledScale();
-  const across = sheet.clientWidth, down = sheet.clientHeight;
-  const all = [...sheet.querySelectorAll<HTMLElement>('.vm-name')];
-  // (each measured at its own width and over its place, a widening and a lowering of a size before let go)
-  for (const el of all) {
-    el.style.width = '';
-    el.classList.remove('below');
-  }
-  const names: LaidName[] = all.map((el) => {
-    const name = {
-      el, beside: el.classList.contains('beside'), below: false,
-      placeX: (parseFloat(el.style.left) / 100) * across, placeY: (parseFloat(el.style.top) / 100) * down,
-      x: 0, y: 0, wide: 0, tall: el.offsetHeight, aside: 0,
-    };
-    standName(name);
-    return name;
-  });
-  pushApart(names, across);
-  for (let lowered = 0; lowered < names.length && lowerOne(names, across, down); lowered++);
-  for (const { el, wide, aside, below } of names) {
-    const reach = wide / 2 - TAIL_IN;
-    el.classList.toggle('below', below);
-    if (wide > el.offsetWidth) el.style.width = `${wide.toFixed(1)}px`;
-    el.style.setProperty('--aside', `${aside.toFixed(1)}px`);
-    el.style.setProperty('--tail', `${Math.min(reach, Math.max(-reach, -aside)).toFixed(1)}px`);
-  }
-}
-
-/** The sheet drawn at its size on the screen, and cut into its panels (once a size, and again once the village's
- *  trees stand: its rehearsal under the loading screen may come before they're placed). */
-function drawSheet(): void {
-  const ratio = devicePixelRatio || 1;
-  const w = Math.round(sheet.clientWidth * ratio), h = Math.round(sheet.clientHeight * ratio);
-  const key = `${w}x${h}|${villageTrees.length}`;
-  if (!w || !h || drawnAt === key) return;
-  drawnAt = key;
-  const whole = canvasOf(w, h);
-  drawMap(ctx2d(whole), w, h);
-  const pw = Math.ceil(w / FOLDS.across), ph = Math.ceil(h / FOLDS.down);
-  for (const [i, { canvas }] of panels.entries()) {
-    const column = i % FOLDS.across, row = Math.floor(i / FOLDS.across);
-    canvas.width = pw;
-    canvas.height = ph;
-    ctx2d(canvas).drawImage(whole, column * pw, row * ph, pw, ph, 0, 0, pw, ph);
-  }
+  if (changed && wanted && !namesToLay) layNames();
 }

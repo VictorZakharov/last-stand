@@ -162,7 +162,12 @@ export function awaitedBoxes(): boolean {
 export function decorate(node: Node, style: Gathered): void {
   // (the painted picture first, so under the ring: a slot's frame is drawn over its art, as `.slot.art::after`)
   const [w, h] = style.paint ? paintedBox(node, style) : [0, 0];
-  const painted = w > 0 ? style.paint?.(node.element, w, h) ?? null : null;
+  // (one laid out with no height yet as well: 2 px under none inside its border, it took a slot of the atlas, and the engine
+  //  refused the whole of the atlas's next packing for it, every label with it. One with a size of its own takes that
+  //  size's slot whatever its box: the campfire's sky, its box 0 tall while a rewrite is held, came a frame after the
+  //  rest of it as a room was left, `lab ui --states coopOpenRoom`)
+  const asked = w > 0 ? style.paint?.(node.element, w, h) ?? null : null;
+  const painted = asked && (h > 0 || asked.size) ? asked : null;
   if (style.paint && w <= 0 && node.panel.displayed) boxAwaited = true;
   if (painted && !node.painted) {
     // A store cell's width can arrive after its SVG has been placed.

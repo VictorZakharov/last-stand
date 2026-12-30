@@ -907,9 +907,11 @@ export class Company {
 
   constructor(private readonly built: Built) {}
 
-  /** Everyone left out while `draw` runs: the minimap's picture is of the rooms alone. */
+  /** Everyone in the place left out while `draw` runs, whoever seated them (the lift's crew and the door's watch aren't of this
+   *  company, and stood in the map's rooms): the minimap's picture is of the rooms alone. */
   leftOut(draw: () => void): void {
-    const seen = this.walkers.map(({ body: { root } }) => root).filter(({ visible }) => visible);
+    const seen: Node[] = [];
+    this.built.group.traverse((node) => { if (node.userData.folk && node.visible) seen.push(node); });
     for (const root of seen) root.visible = false;
     try { draw(); } finally { for (const root of seen) root.visible = true; }
   }

@@ -447,15 +447,17 @@ export function syncHeroesAsOne(camPos: Vec3): void {
 
 /** Runs `fn` with every merged hero hidden and `syncHeroesAsOne` paused (for offscreen snapshots like `roomShot`:
  *  hiding `player.model.root` while `syncHeroesAsOne` ran destroyed and rebuilt every merged hero slot twice on
- *  Homestead entry, ~140 ms of geometry merges and WebGL2 buffer uploads). */
-export function withHeroesHidden(fn: () => void): void {
-  const wasVisible = holder?.visible ?? true;
+ *  Homestead entry, ~140 ms of geometry merges and WebGL2 buffer uploads). By the node each is drawn on (`drawnOn`):
+ *  the slots' holder and the model hidden, he was still drawn, and stood in every floor's picture where it was taken (`leave`, a
+ *  harness's: he's left in it). */
+export function withHeroesHidden(fn: () => void, leave = false): void {
+  const shown = leave ? [] : [...activeHeroes].map((hero) => hero.obj).filter((node) => node.visible);
   heroSyncHeld++;
-  if (holder) holder.visible = false;
+  for (const node of shown) node.visible = false;
   try {
     fn();
   } finally {
-    if (holder) holder.visible = wasVisible;
+    for (const node of shown) node.visible = true;
     heroSyncHeld--;
   }
 }
@@ -496,7 +498,7 @@ export class HeroAsOne {
   /** the last rebuild's slots kept from the build before and merged anew (read by `lab village`) */
   readonly lastRebuild = { kept: 0, made: 0 };
 
-  constructor(private readonly obj: Node, private readonly model: Model) {
+  constructor(readonly obj: Node, private readonly model: Model) {
     activeHeroes.add(this);
   }
 

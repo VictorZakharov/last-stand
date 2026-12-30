@@ -95,6 +95,14 @@ export function gpuRuns() {
         pass?.end();
         begin.call(game, partOf(descriptor, 'scene: brought down', { first: runs === 0, last: true })).end();
       },
+      // (commands kept from a frame before, sent again whole, are a run of their own: none of these is set after it)
+      executeBundles(bundles) {
+        kind = 'commands kept from before';
+        run().executeBundles(bundles);
+        for (const name of [...state.keys()]) {
+          if (/^(pipeline|setBindGroup|setVertexBuffer|setIndexBuffer)/.test(name)) state.delete(name);
+        }
+      },
       pushDebugGroup() {},
       popDebugGroup() {},
       insertDebugMarker() {},

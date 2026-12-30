@@ -23,16 +23,17 @@ export default {
     },
     part: {
       kind: 'choice',
-      choices: ['next', 'gone', 'castle'],
-      usage: 'next|gone|castle',
+      choices: ['next', 'gone', 'castle', 'map'],
+      usage: 'next|gone|castle|map',
       help: 'one part alone, on the builds of this tree it needs: the next deploy taken up by an untouched page, '
-        + 'the previews taken down, or the castle switched on in the menu and fetched only then',
+        + 'the previews taken down, the castle switched on in the menu and fetched only then, or its large map '
+        + 'brought closer in the keep, sharp in seconds',
     },
     canary: {
       kind: 'switch',
       help: 'a stale page served on the first reload after the swap, the font stylesheet\'s address broken after '
-        + 'it, production\'s cache deleted, each preview\'s worker with a line wrong, the castle on from the start: '
-        + 'every one must be found',
+        + 'it, production\'s cache deleted, each preview\'s worker with a line wrong, the castle on from the start, '
+        + 'its map\'s painter lost: every one must be found',
     },
   },
 };

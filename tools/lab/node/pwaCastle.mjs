@@ -23,7 +23,7 @@ const OVERLAY_SAYS = 1200;
 /** the page's own mark, gone with it if it's loaded again */
 const SAME_PAGE = '__labSamePage';
 /** the arch as the village's map names it, and a house to go in beside it */
-const ARCH = 'Highwarden';
+export const ARCH = 'Highwarden';
 const HOUSE = 'Library';
 /** a thing out of doors far from the arch, what it opens put away by Escape */
 const AWAY = 'Notice board';
@@ -289,36 +289,43 @@ async function goneIn(player) {
   await context.setOffline(false);
 }
 
-/**
- * This tree's build (`build`, `buildOf`'s) played with the castle off, switched on, out of reach, gone into and
- * switched off from within; pictures into `pictures`. The canary has the player's choice made before he comes, so a
- * first visit is asked nothing and told nothing, and one of its files fetched by the page.
- */
-export async function castleLater(build, pictures, canary) {
+/** `build` served and opened in a browser of its own, `play` with a player at it; what he found. With `castle` it's
+ *  switched on before he comes. */
+export async function playedAt(build, pictures, { viewport, castle }, play) {
   mkdirSync(pictures, { recursive: true });
   const host = new StaticHost(BASE);
   host.serve(build.dir);
   const url = await host.start();
   const browser = await launchBrowser();
   try {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const context = await browser.newContext({ viewport });
     await context.addCookies([{ ...OVERLAY, url }]);
-    if (canary) await context.addInitScript((key) => localStorage.setItem(key, 'on'), CHOICE);
+    if (castle) await context.addInitScript((key) => localStorage.setItem(key, 'on'), CHOICE);
     const page = await context.newPage();
     const player = new Player({ page, context, host, url, build, pictures, files: castleFilesOf(build.dir) });
-    if (canary) await context.addInitScript((file) => fetch(file), BASE + player.files[0]);
-    await neverChosen(player);
-    if (!canary) {
-      await switchedOn(player);
-      await outOfReach(player);
-      await goneIn(player);
-      await switchedOff(player);
-    }
+    await play(player);
     return { lines: player.lines, problems: player.problems };
   } finally {
     await browser.close();
     await host.close();
   }
+}
+
+/**
+ * This tree's build (`build`, `buildOf`'s) played with the castle off, switched on, out of reach, gone into and
+ * switched off from within; pictures into `pictures`. The canary has the player's choice made before he comes, so a
+ * first visit is asked nothing and told nothing, and one of its files fetched by the page.
+ */
+export async function castleLater(build, pictures, canary) {
+  return playedAt(build, pictures, { viewport: { width: 1280, height: 720 }, castle: canary }, async (player) => {
+    if (canary) await player.context.addInitScript((file) => fetch(file), BASE + player.files[0]);
+    await neverChosen(player);
+    if (canary) return;
+    await switchedOn(player);
+    await outOfReach(player);
+    await goneIn(player);
+    await switchedOff(player);
+  });
 }
 
 /** The canary's faults, each with whether a problem says it (`canaryVerdict` in `pwa.mjs`). */

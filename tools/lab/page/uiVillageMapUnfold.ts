@@ -21,6 +21,9 @@ import type { TouchFound } from './uiTouch';
 export const VILLAGE_MAP_UNFOLD_CANARY = { name: 'never a folded packet', what: 'the map opened with motion reduced' };
 /** frames for the map to unfold or fold (`FOLD_TIME` in `ui/villageMap.ts`, and some), and between two reads */
 const FOLD_FRAMES = 70;
+/** the frames more till the flat sheet has come to its own light and the real one under it is gone (`LIT_TIME`
+ *  there) */
+const LIT_FRAMES = 44;
 const READ_EVERY = 4;
 /** the frames into the unfolding each picture is taken at */
 const PICTURED_AT = [7, 19, 29, 41, 53, 70];
@@ -120,6 +123,8 @@ async function unfoldRead(lab: Lab): Promise<Unfolding[]> {
     await lab.step(READ_EVERY);
     read.push(readUnfolding(frame));
   }
+  await lab.step(LIT_FRAMES);
+  read.push(readUnfolding(FOLD_FRAMES + LIT_FRAMES));
   return read;
 }
 

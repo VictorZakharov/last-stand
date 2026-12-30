@@ -24,6 +24,14 @@ export const STAIR = { half: 1.7, steps: 12, run: 0.32, head: -9.6, flare: [0.85
 /** The flight from either side of the landing to a gallery (m): how many steps, the middle of its quarter turn (its x to
  *  the east), its line's radius and its inner edge's; from the turn's end it runs on to the gallery's. */
 export const SWEEP = { steps: 12, x: 1.9, z: -7.9, r: 3, inner: 1.95 } as const;
+/** how long its line's quarter turn is, and all of it (m) */
+export const SWEEP_TURN = (SWEEP.r * Math.PI) / 2, SWEEP_LONG = SWEEP_TURN + UPPER.north - SWEEP.z;
+/** The spot `along` its line, `from` the turn's middle (m): the east side's. */
+export function sweepSpot(along: number, from: number): [x: number, z: number] {
+  if (along > SWEEP_TURN) return [SWEEP.x + from, SWEEP.z + along - SWEEP_TURN];
+  const angle = along / SWEEP.r;
+  return [SWEEP.x + from * Math.sin(angle), SWEEP.z - from * Math.cos(angle)];
+}
 /** the columns under the galleries' edges and on under the musicians' (z), and how far from the hall's middle (m) */
 export const COLUMNS = { x: 3.95, z: [-6.75, -1.9, 3.12, 6.4, 10.2], r: 0.19 } as const;
 /** The cups at the near end of each banquet table, in the table's frame. */

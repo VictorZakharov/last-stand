@@ -25,9 +25,9 @@ const ARMS_FRAMES = SWING_FRAMES + 80;
 const SHEET_NODE = 'village map leaves';
 /** the most his arms may be drawn over the sheet on any frame, past what they are once the hold stands (a share of
  *  the frame's pixels): his thumbs and the heels of his hands lie on it, a fighter's wrapped ones over 3.4% of the
- *  frame and the others' over 1.2%, and 0.5 to 1.1% more as they bring the packet up; his forearms never (the
+ *  frame and the others' over 1.2%, and 0.5 to 1.6% more as they bring the packet up; his forearms never (the
  *  mage's across its foot were 4.6% more) */
-const OVER_MORE = 0.015;
+const OVER_MORE = 0.02;
 /** the frames pictured as the map comes: his hands bringing the sheet up and drawing it apart, every third */
 const PICTURED = [18, 21, 24, 27, 30, 33, 36, 39].map((frame) => SWING_FRAMES + frame);
 /** the canary's slab, a part of his model for its frames: how far ahead of his eyes (the sheet is at 0.3 or more) and

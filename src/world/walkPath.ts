@@ -596,6 +596,35 @@ function wayOffStair({ climb, next }: OnStair, tx: number, tz: number, radius: n
   return { points: [...flat(left), ...after.points], found: after.found };
 }
 
+/** how far apart the spots tried round one nobody can stand on are, how far out they're looked for, and how far out before the
+ *  closer grid is asked (m): further, the treasury's was in the next room */
+const ROUND = { apart: 0.5, most: 5, near: 1.5 };
+/** The spot nearest (tx, tz) that a body of `radius` at (x, z) can stand on and has a way to, on the floor `toFloor` high;
+ *  (tx, tz) itself where there's none. A room picked on its map is walked to by its middle, where a table may stand: past
+ *  `nearestOpen`'s metre he found no way and walked straight at the council's into a wall. The closer grid is asked only
+ *  where the other has a way to none near it: its first search tests every cell of the floor, 92 ms at a pick of the
+ *  gaoler's room on the lent 3060, 18 once tested (`lab ui --states castleMapFloors`). */
+export function standBy(x: number, z: number, tx: number, tz: number, radius: number, toFloor = 0): [number, number] {
+  const closer = CLOSER.on;
+  CLOSER.on = false;
+  const near = standWithin(ROUND.near, x, z, tx, tz, radius, toFloor);
+  CLOSER.on = closer;
+  return near ?? standWithin(ROUND.most, x, z, tx, tz, radius, toFloor) ?? [tx, tz];
+}
+
+function standWithin(most: number, x: number, z: number, tx: number, tz: number, radius: number,
+  toFloor: number): [number, number] | null {
+  const up = aloftAt(toFloor);
+  for (let out = 0; out <= most; out += ROUND.apart) {
+    const round = Math.max(1, Math.ceil((Math.PI * 2 * out) / ROUND.apart));
+    for (let k = 0; k < round; k++) {
+      const way = (k / round) * Math.PI * 2, sx = tx + Math.sin(way) * out, sz = tz + Math.cos(way) * out;
+      if (stands(sx, sz, radius, up) && wayTo(x, z, sx, sz, radius, toFloor).found) return [sx, sz];
+    }
+  }
+  return null;
+}
+
 /** How long a way through `points` from (x, z) is (m). */
 function longOf(x: number, z: number, points: readonly [number, number][]): number {
   let length = 0;

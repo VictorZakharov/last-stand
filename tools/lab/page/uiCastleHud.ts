@@ -4,8 +4,7 @@
 import { minimapColumnPanels } from '../../../src/ui/minimapColumn';
 import { uiScales } from '../../../src/ui/scale';
 import { boxOf as drawnBox, type Lab } from './lab';
-import { castleStands, goToCastleStand, paintedWhole } from './minimapCastleStands';
-import { outOfRooms } from './roomsEntered';
+import { castleStands, goToCastleStand, leaveCastle, paintedWhole } from './minimapCastleStands';
 import { plantsCaught, type Found } from './uiKit';
 
 /** the canary's problem, and what it plants */
@@ -42,7 +41,7 @@ export async function openCastleHud(lab: Lab, touch: boolean): Promise<void> {
 
 /** Out of the castle for the states after. */
 export async function closeCastleHud(lab: Lab): Promise<void> {
-  outOfRooms();
+  leaveCastle();
   await lab.step(SHOW_FRAMES);
 }
 

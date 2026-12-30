@@ -4,6 +4,7 @@
 // engine's for them, the browser blended a second canvas of the screen's pixels over the first each frame).
 import { RUST, engineCanvas } from './index';
 import { overChanged } from './frameChanged';
+import { shapesOn } from './rustCalls';
 
 /** floats a row: its box on the screen (x, y, width, height, the engine's canvas's pixels), its slot's corners' uv,
  *  its share (Bulwark's `ROW_FLOATS`) */
@@ -32,6 +33,13 @@ export function overlayAtlas(side: number): boolean {
   overChanged('the atlas made');
   handle.overlay_atlas(side);
   return true;
+}
+
+/** The labels leave the parts `free` of the atlas (x, y, width, height each), told before one is painted where it was free: the
+ *  engine keeps the pixels of a picture of shapes that stands still there (Bulwark's gpu/shapes_kept.rs). */
+export function overlayFree(free: Uint32Array): void {
+  const handle = engine();
+  if (handle) shapesOn(handle)?.shapes_free(handle, free);
 }
 
 /** The `w` by `h` pixels of `canvas` from `fromX`, `fromY` copied into the atlas at `x`, `y`; false if it can't be

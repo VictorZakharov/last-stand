@@ -19,6 +19,17 @@ const EDGE = 'rgba(20,12,6,.85)';
 /** the lantern's glass by day, a pale warm amber under its crown's rim */
 const GLASS = '#e8c27a';
 
+/** The street lamps as they're drawn from: each one's post and its lantern (m), in one order. */
+export interface StreetLamps {
+  posts: readonly (readonly [number, number])[];
+  lanterns: readonly { x: number; z: number }[];
+}
+/** The village's as they stand, none till it's built. */
+export function lampsStanding(): StreetLamps {
+  const village = G.arena?.village;
+  return { posts: village?.lampPosts ?? [], lanterns: village?.lanterns.map(({ x, z }) => ({ x, z })) ?? [] };
+}
+
 /** What the lamps are drawn from, to tell when a kept picture is out of date: how many the village was built with. */
 export function lampsKey(): string {
   const village = G.arena?.village;
@@ -88,14 +99,13 @@ function drawLamp(c: CanvasRenderingContext2D, s: number, post: readonly [number
 }
 
 /** The village's street lamps on `c`, `s` px a metre round the village's middle. */
-export function drawStreetLamps(c: CanvasRenderingContext2D, s: number): void {
-  const village = G.arena?.village;
-  if (!village) return;
+export function drawStreetLamps(c: CanvasRenderingContext2D, s: number,
+  { posts, lanterns }: StreetLamps = lampsStanding()): void {
   c.save();
   // (lit from the map's top left, unturned: a prop drawn before may have turned the light with it)
   lightFor(0);
-  village.lampPosts.forEach((post, index) => {
-    const lantern = village.lanterns[index];
+  posts.forEach((post, index) => {
+    const lantern = lanterns[index];
     if (lantern) drawLamp(c, s, post, lantern);
   });
   c.restore();

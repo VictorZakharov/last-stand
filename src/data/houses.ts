@@ -168,6 +168,15 @@ export function outsideOf(id: RoomId): { x: number; z: number; facing: number } 
   return { x: d.x + Math.sin(d.facing) * EXIT_OUT, z: d.z + Math.cos(d.facing) * EXIT_OUT, facing: d.facing };
 }
 
+/** how far before its house's middle he's shown (m, down the map): the house's name stands over that */
+const SHOWN_BEFORE = 1.8;
+/** Where one in room `id` is on the village's map: at its house, and how far round that turns his way in the room (rad). Null for a
+ *  room under none of the village's. */
+export function houseInVillage(id: RoomId): { x: number; z: number; facing: number } | null {
+  const cottage = COTTAGES[HOUSES[doorHouse(id)].cottage ?? -1];
+  return cottage ? { x: cottage.x, z: cottage.z + SHOWN_BEFORE, facing: cottage.facing } : null;
+}
+
 /** Where a hero coming into room `id` stands in its house's scene, facing in (-z: rad about y, 0 faces +z): just
  *  inside its front wall, by its door from the village (a room within another's, by the open doorway from that one). */
 export function insideOf(id: RoomId): { x: number; z: number; facing: number } {

@@ -24,7 +24,8 @@ function mapLines(): string[] {
     const image = texture.image;
     if (!image || !bridge.mapHeld(texture)) return;
     const { width, height } = image;
-    if (width * height < 256 * 256 || 'depth' in image) return;
+    // (a picture of shapes has no pixels on the page: the engine drew it)
+    if (width * height < 256 * 256 || 'depth' in image || 'shapes' in image) return;
     const key = [width, height, texture.flipY, texture.colorSpace].join('/');
     const ways = seen.get(image) ?? new Set<string>();
     if (ways.has(key)) return;

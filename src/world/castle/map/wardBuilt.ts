@@ -33,6 +33,48 @@ function stall(c: Ctx, metre: Metre, hex: string, seed: number): void {
   outlined(c, metre, awning);
 }
 
+/** The castellan's awning over her desk: a blue cloth sagging between its four posts, scalloped round and roped to its pegs, the
+ *  desk's edge and its papers before it. A plain rectangle with a line across it read as a pool, or a table for a game. */
+function deskAwning(c: Ctx, metre: Metre): void {
+  const [half, back, front] = [1.95, -1.97, 0.57], lap = 0.17;
+  standing(c, metre, boxed(-1.25, 0, 1.25, 1.1, 0.05), INK.oak, 0.8);
+  for (const [x, z] of [[-0.7, 0.8], [0.05, 0.84], [0.72, 0.78]] as const) {
+    c.fillStyle = INK.linen;
+    c.fillRect(x - 0.2, z - 0.13, 0.4, 0.28);
+  }
+  for (const side of [-1, 1]) for (const [z, peg] of [[back, back - 0.65], [front, front + 0.45]] as const) {
+    lined(c, [[side * (half - 0.1), z], [side * (half + 0.6), peg]], Math.max(0.05, 0.8 / metre), '#cdb98a');
+    disc(c, side * (half + 0.6), peg, 0.1, INK.oakDark);
+  }
+  const cloth = new Path2D();
+  const scallop = (count: number, at: (share: number) => Spot, out: Spot): void => {
+    for (let k = 1; k <= count; k++) {
+      const [[midX, midZ], [x, z]] = [at((k - 0.5) / count), at(k / count)];
+      cloth.quadraticCurveTo(midX + out[0] * lap * 2, midZ + out[1] * lap * 2, x, z);
+    }
+  };
+  cloth.moveTo(-half, back);
+  scallop(7, (share) => [-half + share * half * 2, back], [0, -1]);
+  scallop(5, (share) => [half, back + share * (front - back)], [1, 0]);
+  scallop(7, (share) => [half - share * half * 2, front], [0, 1]);
+  scallop(5, (share) => [-half, front - share * (front - back)], [-1, 0]);
+  cloth.closePath();
+  standing(c, metre, cloth, INK.blue, 2.4);
+  c.save();
+  c.clip(cloth);
+  // (its sag, dark down the middle and light at its edges, and the seams sewn along it)
+  const sag = c.createRadialGradient(0, (back + front) / 2, 0.1, 0, (back + front) / 2, half);
+  sag.addColorStop(0, 'rgba(8,16,40,.5)');
+  sag.addColorStop(0.7, 'rgba(8,16,40,.08)');
+  sag.addColorStop(1, 'rgba(190,212,255,.24)');
+  c.fillStyle = sag;
+  c.fillRect(-half - lap, back - lap, (half + lap) * 2, front - back + lap * 2);
+  for (const x of [-1.3, -0.65, 0, 0.65, 1.3]) lined(c, [[x, back - lap], [x * 0.9, (back + front) / 2], [x, front + lap]], 0.06, 'rgba(216,194,122,.75)');
+  c.restore();
+  outlined(c, metre, cloth);
+  for (const side of [-1, 1]) for (const z of [back + 0.12, front - 0.12]) disc(c, side * (half - 0.15), z, 0.13, '#d8b45a');
+}
+
 /** Crates, sacks and casks by a wall. */
 function goods(c: Ctx, metre: Metre, spots: readonly Spot[], seed: number): void {
   const rng = mulberry(seed);
@@ -75,6 +117,13 @@ function kitchenYard(c: Ctx, metre: Metre): void {
     standing(c, metre, boxed(-1.25, 1.6, 1.25, 2.35), tone(INK.oak, 1.15), 0.9);
     for (const [x, hex] of [[-0.8, '#d9c79a'], [-0.2, '#8a9a4a'], [0.45, '#b4552f']] as const) disc(c, x, 1.98, 0.2, hex);
   });
+  // (the beds before the oven: one's corner reaches under its dome)
+  inPlace(c, PLACES.herbs, () => {
+    for (const x of [-1.5, 0, 1.5]) {
+      standing(c, metre, boxed(x - 0.55, -1.7, x + 0.55, 1.7), '#4a3520', 0.3);
+      for (let z = -1.4; z < 1.6; z += 0.55) for (const side of [-0.26, 0.26]) disc(c, x + side, z, 0.21, x ? '#6f9440' : '#8a7ab0');
+    }
+  });
   inPlace(c, PLACES.oven, () => {
     standing(c, metre, circle(1.35), dome(c, '#b98a5e', 1.35), 1.6);
     c.fillStyle = '#2a1810';
@@ -83,12 +132,6 @@ function kitchenYard(c: Ctx, metre: Metre): void {
     disc(c, 0, -0.5, 0.24, INK.iron);
   });
   inPlace(c, PLACES.stores, () => slope(c, metre, -2.9, 0, 2.9, 2.2, INK.slate, 2.4, 6));
-  inPlace(c, PLACES.herbs, () => {
-    for (const x of [-1.5, 0, 1.5]) {
-      standing(c, metre, boxed(x - 0.55, -1.7, x + 0.55, 1.7), '#4a3520', 0.3);
-      for (let z = -1.4; z < 1.6; z += 0.55) for (const side of [-0.26, 0.26]) disc(c, x + side, z, 0.21, x ? '#6f9440' : '#8a7ab0');
-    }
-  });
   inPlace(c, PLACES.wagon, () => {
     for (const z of [-1, 1]) for (const x of [-0.98, 0.98]) c.fillStyle = INK.oakDark, c.fill(boxed(x - 0.12, z - 0.5, x + 0.12, z + 0.5));
     standing(c, metre, boxed(-0.85, -1.7, 0.85, 1.7), INK.oak, 1.2);
@@ -141,11 +184,7 @@ export function* paintBuilt(c: Ctx, metre: Metre): Generator<void> {
     standing(c, metre, boxed(-1.4, 0.1, 1.4, 0.55), INK.oak, 1.5);
     for (let x = -1.1; x < 1.2; x += 0.44) lined(c, [[x, -0.05], [x + 0.1, 0.75]], 0.07, '#c4c8cc');
   });
-  inPlace(c, PLACES.table, () => {
-    standing(c, metre, boxed(-1.9, -1.4, 1.9, 1.4, 0.1), INK.blue, 2.6);
-    lined(c, [[-1.9, 0], [1.9, 0]], 0.1, tone(INK.blue, 1.5));
-    outlined(c, metre, boxed(-1.75, -1.25, 1.75, 1.25), 0.1, '#d8c27a');
-  });
+  inPlace(c, PLACES.table, () => deskAwning(c, metre));
   yield;
   kitchenYard(c, metre);
   inPlace(c, PLACES.fire, () => fireAt(c, metre, 1.35, 31));

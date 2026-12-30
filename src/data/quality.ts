@@ -68,6 +68,10 @@ const SETTINGS = {
   lampShadows: { high: true, medium: true, low: false, verylow: false },
   /** the share of the thicket's leaf cards drawn (`setLeafShare` in world/culling.ts) */
   leaves: { high: 1, medium: 1, low: 1, verylow: 0.5 },
+  /** the share of the large map painted a frame while it's brought closer (`setShapesPace` in engine/shapePictures.ts), the rest
+   *  shown as it was painted, a little stretched, and all of it sharp some five frames after it stops. 0: every frame drawn
+   *  whole from its shapes, 11 ms of an RTX 3060 laptop's at a phone's or a laptop's own pixels */
+  mapPace: { high: 0, medium: 0, low: 1 / 6, verylow: 1 / 6 },
   /** the most marks lying on the ground at once (`setMarksMost` in fx/marks.ts), the oldest lifted past it: a count
    *  alone, the lit shader the same (a pixel reads its cell's 16 at most whatever the count) */
   marks: { high: 512, medium: 256, low: 128, verylow: 64 },

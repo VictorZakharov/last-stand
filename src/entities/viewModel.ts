@@ -7,12 +7,12 @@ import { Camera, Mat4, Mesh, Node, PerspectiveCamera, Quat, Vec3 } from '../engi
 import type { Model } from '../types';
 import { drawArms, eyesHeld } from '../core/renderer';
 import { ARMS_LAYER, HIDDEN_LAYER, WORLD_LAYER } from '../core/layers';
-import { EYES_FLIP, NECK_CAM, eyesCameraPlaced } from './eyesFrame';
+import { AS_THEY_ARE, EYES_FLIP, NECK_CAM, eyesCameraPlaced, type Closer } from './eyesFrame';
 // (the eyes' frame's maths, which the heroes' poses read: a module of its own, which a worker loads too)
 export {
-  dirFromEyes, dirIntoEyes, eyesSpace, fromEyes, fromScreen, intoEyes, toEyes, turnTowards, ViewFade,
+  AS_THEY_ARE, dirFromEyes, dirIntoEyes, eyesSpace, fromEyes, fromScreen, intoEyes, toEyes, turnTowards, ViewFade,
 } from './eyesFrame';
-
+export type { Closer } from './eyesFrame';
 
 const body = new WeakMap<Model, Node[]>(), arms = new WeakMap<Model, Node[]>();
 const shown = new WeakSet<Model>();
@@ -47,7 +47,7 @@ function bodyOf(m: Model): Node[] {
 }
 
 /** The meshes that are the arms (with the hands and what they hold): every one of the model's not its body's. */
-function armsOf(m: Model): Node[] {
+export function armsOf(m: Model): Node[] {
   let list = arms.get(m);
   if (list) return list;
   const hidden = new Set(bodyOf(m));
@@ -57,10 +57,26 @@ function armsOf(m: Model): Node[] {
   return list;
 }
 
+/** how much closer the player's arms are seen than they are (`seeArmsCloser`), or null */
+let armsCloser: Readonly<Closer> | null = null;
+/** The player's arms and what they hold seen `closer` than they are, through his eyes, or no longer (null): the large map he
+ *  holds, brought closer (entities/heldMap.ts). By a camera of their own, whoever he is. */
+export function seeArmsCloser(closer: Readonly<Closer> | null): void { armsCloser = closer; }
+/** Whether `m`'s arms are drawn by a camera of their own through the eyes. */
+const byOwnCamera = (m: Model): boolean => !!m.armsFov || armsCloser !== null;
+
 /** The layer `m`'s arms and what they hold are drawn on: their own through the eyes when their own camera draws
  *  them, else the world's. */
 export function armsLayerOf(m: Model): number {
-  return shown.has(m) && m.armsFov ? ARMS_LAYER : WORLD_LAYER;
+  return shown.has(m) && byOwnCamera(m) ? ARMS_LAYER : WORLD_LAYER;
+}
+/** the layer each model's arms are on */
+const armsOn = new WeakMap<Model, number>();
+/** `m`'s arms put on `layer`, where they aren't; `afresh`, whatever else has laid them since. */
+function layArms(m: Model, layer: number, afresh: boolean): void {
+  if (!afresh && (armsOn.get(m) ?? WORLD_LAYER) === layer) return;
+  for (const piece of armsOf(m)) piece.layers.set(layer);
+  armsOn.set(m, layer);
 }
 
 /** how near his neck the camera gliding to or from the eyes hides his body (m) */
@@ -102,7 +118,7 @@ function hideGear(m: Model, hide: boolean): void {
  *  from camera space into the world on a reach. Call after the camera has moved. */
 export function viewArms(m: Model, on: boolean, cam: Camera, gliding = on, inPlace = eyesHeld() > 0 ? 1 : 0): void {
   // (a model that has its arms drawn by their own camera has them on its layer, `armsFov`)
-  const ownCamera = on && !!m.armsFov;
+  const ownCamera = on && byOwnCamera(m);
   // Hide the body before the gliding camera enters the head, at any simulation speed. Only on its way to or from the
   // eyes: over the shoulder by a wall the camera comes over his head within 0.5 m of his neck and stays, and by nearness
   // alone his head and body went, his arms and weapons left, as a broken view through the eyes (from play, in the hall's
@@ -116,18 +132,19 @@ export function viewArms(m: Model, on: boolean, cam: Camera, gliding = on, inPla
     if (hideBody) bodyHidden.add(m); else bodyHidden.delete(m);
   }
   hideGear(m, seatedArms === m && !on);
-  if (on !== shown.has(m)) {
-    for (const o of armsOf(m)) o.layers.set(ownCamera ? ARMS_LAYER : WORLD_LAYER);
+  const turned = on !== shown.has(m);
+  if (turned) {
     if (on) shown.add(m); else shown.delete(m);
     m.firstPerson?.(on);
   }
-  const away = on && !!m.armsAway?.();
-  if (away !== armsHidden.has(m)) {
-    for (const o of armsOf(m)) { o.layers.set(away ? HIDDEN_LAYER : ownCamera ? ARMS_LAYER : WORLD_LAYER); o.userData.castsUnseen = away; }
+  const away = on && !!m.armsAway?.(), putBy = away !== armsHidden.has(m);
+  if (putBy) {
+    for (const o of armsOf(m)) o.userData.castsUnseen = away;
     if (away) armsHidden.add(m); else armsHidden.delete(m);
   }
-  const armsLens = ownCamera ? m.armsFov!() ?? (cam as PerspectiveCamera).fov : null;
-  drawArms(armsLens);
+  layArms(m, away ? HIDDEN_LAYER : ownCamera ? ARMS_LAYER : WORLD_LAYER, turned || putBy);
+  const armsLens = ownCamera ? m.armsFov?.() ?? (cam as PerspectiveCamera).fov : null;
+  drawArms(armsLens, armsCloser ?? AS_THEY_ARE);
   const root = m.root, parent = root.parent;
   let p = placed.get(m);
   if (p && p.ourPos.equals(root.position) && p.ourQuat.equals(root.quaternion)) { root.position.copy(p.pos); root.quaternion.copy(p.quat); }

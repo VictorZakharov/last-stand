@@ -74,6 +74,11 @@ export function fromScreen(on: readonly number[], out: Vec3): Vec3 {
   const [across, up, ahead] = on;
   return out.set(across * ahead * halfAcross, up * ahead * halfUp, -ahead);
 }
+/** How much closer his arms and what they hold are seen than they are, as through a glass: how many times larger, and how
+ *  far across and up the frame's middle is then (its half sides). Nothing of them is posed for it: a pose for a nearer thing
+ *  is another pose. */
+export interface Closer { times: number; across: number; up: number }
+export const AS_THEY_ARE: Readonly<Closer> = { times: 1, across: 0, up: 0 };
 /** A direction of the world as the eyes see it (their frame, as `fromEyes`), from the camera as it was last placed: for
  *  a pose that lines something up with the world through the eyes (the arrow on the string along the shot's line). The
  *  crosshair's aim is taken from that camera too. */

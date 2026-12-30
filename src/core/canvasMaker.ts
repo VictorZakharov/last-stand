@@ -16,5 +16,27 @@ export function makeCanvasesWith(make: CanvasMaker): void {
   maker = make;
 }
 
+/** `run` with every canvas in it made by `make`. */
+export function withCanvases<T>(make: CanvasMaker, run: () => T): T {
+  const before = maker;
+  maker = make;
+  try {
+    return run();
+  } finally {
+    maker = before;
+  }
+}
+
+/** What's kept of pictures drawn once to be laid many times, `empty` to begin with: one for each maker of canvases, as a canvas is
+ *  laid only on those of its own kind. */
+export function keptByMaker<T>(empty: () => T): () => T {
+  const kept = new WeakMap<CanvasMaker, T>();
+  return () => {
+    let own = kept.get(maker);
+    if (!own) kept.set(maker, own = empty());
+    return own;
+  };
+}
+
 /** A canvas `width` by `height`, the page's where there's a page. */
 export const newCanvas = (width: number, height: number): HTMLCanvasElement => maker(width, height);

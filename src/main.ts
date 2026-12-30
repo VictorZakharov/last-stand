@@ -96,14 +96,14 @@ import { beginKeepFrame, buildingWard, updateRoomsAhead } from './game/roomsAhea
 import { inOwnHouseRoom } from './game/home';
 import { arrangeHome, arrangeKeys, arranging } from './ui/screens/arrange/arrange';
 import { closeHomestead, homesteadOpen, showHomestead } from './ui/screens/homestead/homestead';
-import { initVillage, prepareLamps, updateVillage, cardOpened, clearVillageHover, closedFrom, putCardAway, villageObject, goUse, goTo, objectNear, heroLookedAt, villageReport, usedByHolding, offersHomes, holdUse, holdShare } from './game/village';
+import { initVillage, prepareLamps, updateVillage, cardOpened, clearVillageHover, closedFrom, putCardAway, villageObject, goUse, objectNear, pickedOnMap, heroLookedAt, villageReport, usedByHolding, offersHomes, holdUse, holdShare } from './game/village';
 import { updateChallengeVeil } from './ui/challengeVeil';
 import { placeMist } from './ui/sightVeil';
 import { seenShareAt } from './core/sight';
 import { inVillageYard } from './game/yardBounds';
 import { TRIAL } from './game/trialState';
 import {
-  initVillageMap, layOutMapAhead, layOutMapAheadPaced, setVillageMap, showVillageMapSheet, villageMapOpen, updateVillageMap,
+  initVillageMap, layOutMapAhead, mapHere, setVillageMap, showVillageMapSheet, villageMapOpen, updateVillageMap,
 } from './ui/villageMap';
 import { initTraining, completeStep, restartTraining } from './game/training';
 import { chooseWarTable, choosingChallenge } from './game/warTable';
@@ -362,9 +362,8 @@ async function boot() {
   }
   let lighting: Promise<void> | undefined;
   const uploadVillage = async () => {
-    // The map needs only the village plan. Paint its folds between uploads.
-    initVillageMap({ go: goUse, walk: goTo });
-    const map = layOutMapAheadPaced('folding', painted);
+    initVillageMap(pickedOnMap);
+    layOutMapAhead('folding');
     await compileTheBiome(returning);
     if (bridge) {
       await bridge.warmLampCasters();
@@ -374,7 +373,6 @@ async function boot() {
       await painted();
     }
     // (the live HUD and the stowed bag are laid out on entering the village)
-    await map;
     await loadingStep('Summoning the hero', heroPending);
   };
   const buildHero = async () => {
@@ -413,7 +411,7 @@ async function boot() {
 
   initHud();
   initTouch({
-    active: villageActive, near: objectNear, use: goUse, holds: usedByHolding, hold: holdUse, held: holdShare, map: () => { if (!G.arena.room) setVillageMap(!villageMapOpen()); },
+    active: villageActive, near: objectNear, use: goUse, holds: usedByHolding, hold: holdUse, held: holdShare, map: () => { if (mapHere()) setVillageMap(!villageMapOpen()); },
     inventory: () => {
       if (G.mode === 'run') toggleGearBetweenWaves();
       else openPanels(panelsOpen() ? null : 'inventory');
@@ -1659,8 +1657,9 @@ function handleGlobalKeys() {
   if (G.mode === 'run' && !G.menuOpen && wasPressed('i')) toggleGearBetweenWaves();
   // (Esc puts it away before it pauses)
   if (wasPressed('escape') && gearOpenBetweenWaves() && !G.menuOpen) { setGearBetweenWaves(false); return; }
-  // (the village's map, M again or Esc folding it away)
-  if (G.mode === 'menu' && !G.menuOpen && G.arena.place === 'village' && !G.arena.room && wasPressed('m')) setVillageMap(!villageMapOpen());
+  // (the map of where he is, M again or Esc folding it away; Tab too while he plays alone: in a party it's the scoreboard, and Alt+Tab is another window)
+  const asksForMap = wasPressed('m') || (wasPressed('tab') && !isCoop() && !isDown('altleft') && !isDown('altright'));
+  if (asksForMap && G.mode === 'menu' && !G.menuOpen && G.arena.place === 'village' && mapHere()) setVillageMap(!villageMapOpen());
   if (villageMapOpen() && wasPressed('escape')) { setVillageMap(false); return; }
   // (and Play together or how to play, wherever they were opened from: from play, "esc on play together should close
   // play together, not open keys menu")
@@ -1689,8 +1688,9 @@ function handleGlobalKeys() {
   }
   if (introPlaying()) return;
   if (wasPressed('p')) { openPhoto(); return; }
-  // (a Versus foe player with no foe sees from above alone: game/versus.ts)
-  if (!G.menuOpen && wasPressed('v') && !ghostSeesFromAbove()) {
+  // (a Versus foe player with no foe sees from above alone: game/versus.ts; under the large map the view stays as it is: from
+  // play, "view toggle should be disabled when map is open")
+  if (!G.menuOpen && wasPressed('v') && !villageMapOpen() && !ghostSeesFromAbove()) {
     nextView();
     completeStep('view');
   }
@@ -1809,7 +1809,7 @@ function update(dt: number, draw = true): void {
   updateBiomeIntro(fightCovered() ? 0 : dt);
   updateVillage(dt);
   updateRooms();
-  updateRoomsAhead(villageMapOpen());
+  updateRoomsAhead(villageMapOpen() && !G.arena.room);
   updateTrial(dt);
   stepPr1286Go(dt); // PR 1286's test shortcut
   stepChairField(dt); // the chair field's way in, and back past its tape (a chunk of its own, fetched when wanted)

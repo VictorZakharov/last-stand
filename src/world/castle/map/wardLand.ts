@@ -1,21 +1,18 @@
-// The ward's ground as its map shows it: the hill and its ravine round the walls, the trodden earth and what's green of it, the
-// cobbled ways, the recruits' sand, the terrace between the two courts with its steps and its ramp. All of it read from what
-// the ward's own ground is laid from (wardWays.ts, data/castlePlan.ts).
+// The ward's ground as its map shows it, inside its walls (the hill round them: hill.ts): the trodden earth and what's green of it,
+// the cobbled ways, the recruits' sand, the terrace between the two courts with its steps and its ramp. All of it read from what the
+// ward's own ground is laid from (wardWays.ts, data/castlePlan.ts).
 import { PLACES, SAND_R } from '../../../data/castle';
 import {
-  BACK, BACK_FOOT, byWall, FLIGHT, flightLong, FLIGHTS, FRONT, FRONT_FOOT, GATE, insideRing, KEEP, POSTERN_AT, RAMP, RAMP_GATE, RING, STEPS, STEPS_FOOT, TERRACE, TERRACE_WALL,
+  BACK, BACK_FOOT, byWall, FLIGHT, flightLong, FLIGHTS, FRONT, FRONT_FOOT, insideRing, KEEP, POSTERN_AT, RAMP, RAMP_GATE, RING, STEPS, STEPS_FOOT, TERRACE, TERRACE_WALL,
   terraceAt, type Spot,
 } from '../../../data/castlePlan';
 import { canvasOf, readCtx2d } from '../../../core/textures';
 import { disc, tone } from '../../../ui/minimapPropKit';
 import { mulberry, TAU } from '../../../util';
-import { BRIDGE } from '../gate';
 import { COBBLED, turfAt } from '../wardWays';
 import { boxed, circle, INK, lined, outlined, standing, steps, stonesOf, through, type Ctx, type Metre } from './ink';
 
 type Reach = { x: number; z: number; r: number };
-/** how far the ravine's near bank and its far one are from the walls (m) */
-const BANKS = { near: 7.4, far: 17.5 };
 
 /** Blots of `inks` over a round, for ground that isn't one colour. */
 function* mottled(c: Ctx, { x, z, r }: Reach, inks: readonly string[], count: number, size: number, seed: number): Generator<void> {
@@ -30,40 +27,6 @@ function* mottled(c: Ctx, { x, z, r }: Reach, inks: readonly string[], count: nu
     if (k % 60 === 59) yield;
   }
   c.globalAlpha = 1;
-}
-
-/** The hill, its ravine and the road over it. */
-export function* paintHill(c: Ctx, metre: Metre, all: Reach): Generator<void> {
-  c.fillStyle = INK.wild;
-  c.fillRect(all.x - all.r, all.z - all.r, all.r * 2, all.r * 2);
-  yield* mottled(c, all, ['#2c3923', '#415132', '#3c4b2e', '#46543a'], 500, 4, 311);
-  yield;
-  const ring = through(RING);
-  c.lineJoin = 'round';
-  for (const [far, ink] of [[BANKS.far + 1.6, '#4a5437'], [BANKS.far, '#2a3a35'], [BANKS.far - 1.6, INK.ravine], [BANKS.near + 1.8, '#2e3c33'], [BANKS.near, INK.slope]] as const) {
-    c.lineWidth = far * 2;
-    c.strokeStyle = ink;
-    c.stroke(ring);
-  }
-  yield;
-  // (the banks' broken rock)
-  const rng = mulberry(77);
-  for (let nth = 0; nth < RING.length; nth++) {
-    const long = Math.hypot(RING[(nth + 1) % RING.length][0] - RING[nth][0], RING[(nth + 1) % RING.length][1] - RING[nth][1]);
-    for (let along = 0; along < long; along += 1.1) {
-      const { x, z } = byWall(nth, along + rng(), -(rng() < 0.5 ? BANKS.near : BANKS.far) - rng() * 1.6), r = 0.25 + rng() * 0.5;
-      disc(c, x + 0.12, z + 0.14, r, 'rgba(0,0,0,.35)');
-      disc(c, x, z, r, tone('#77756a', 0.75 + rng() * 0.5));
-    }
-  }
-  yield;
-  const road: Spot[] = [[GATE.x, GATE.z + 2], [GATE.x, BRIDGE.centre + BRIDGE.span / 2], [GATE.x + 0.6, 52], [GATE.x - 4, 62]];
-  lined(c, road, 4.6, tone(INK.road, 0.72));
-  lined(c, road, 4, INK.road);
-  const deck = boxed(GATE.x - BRIDGE.width / 2, BRIDGE.centre - BRIDGE.span / 2, GATE.x + BRIDGE.width / 2, BRIDGE.centre + BRIDGE.span / 2);
-  standing(c, metre, deck, stonesOf(c, metre, INK.walk, 0.6, { seed: 41 }), 3);
-  for (const side of [-1, 1]) lined(c, [[GATE.x + (side * BRIDGE.width) / 2, BRIDGE.centre - BRIDGE.span / 2], [GATE.x + (side * BRIDGE.width) / 2, BRIDGE.centre + BRIDGE.span / 2]], 0.45, INK.cream);
-  yield;
 }
 
 /** how far apart the ground is asked how green it is (m) */
@@ -214,6 +177,7 @@ function terrace(c: Ctx, metre: Metre): void {
   steps(c, metre, BACK.wall - BACK.out, BACK.z - BACK.half, BACK.wall, BACK_FOOT, 'z', BACK.going);
   c.fillStyle = INK.cream;
   c.fill(boxed(BACK.wall - BACK.out, BACK.z - BACK.half, BACK.wall, BACK.z + BACK.half));
+  outlined(c, metre, boxed(BACK.wall - BACK.out, BACK.z - BACK.half, BACK.wall, BACK.z + BACK.half), 0.06);
   // (the flags before the garden's gate)
   c.fillStyle = INK.paleFlag;
   c.fill(boxed(POSTERN_AT.x - 4.4, POSTERN_AT.z - 1.2, POSTERN_AT.x + 4.2, POSTERN_AT.z + 1.2));

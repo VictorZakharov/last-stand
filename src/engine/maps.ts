@@ -1,6 +1,7 @@
 // The game's maps handed to the engine: a picture of the page's copied on the GPU, bytes for what can't be (a data
 // texture, a frame written down as a tape), and a base map joined to its alpha map on the page.
-import { DataTexture, RGBAFormat, SRGBColorSpace, Texture } from './api/index.ts';
+import { DataTexture, RGBAFormat, ShapesTexture, SRGBColorSpace, Texture } from './api/index.ts';
+import { shapesOn } from './rustCalls';
 import type { Core } from './core';
 import { TUNE } from './globals';
 import { HANDED } from './pipelinesAside';
@@ -36,6 +37,8 @@ export class Maps {
   private givenAt = new Map<number, number>();
   private canvas2d: CanvasRenderingContext2D | null = null;
   private forgetGen = 0;
+  /** told of each map the engine drops, by its id */
+  dropped: (id: number) => void = () => {};
 
   constructor(private core: Core) {}
 
@@ -135,7 +138,8 @@ export class Maps {
       return before.id;
     }
     let id = copied ? core.engine.add_texture_from(texture.image as object, srgb, texture.flipY) : 0;
-    if (!id) {
+    if (texture instanceof ShapesTexture) id = this.drawn(texture);
+    else if (!id) {
       const pixels = this.pixelsOf(texture);
       id = pixels ? core.engine.add_texture(pixels.width, pixels.height, pixels.data, srgb) : 0;
       if (!pixels) core.skip('texture not readable');
@@ -156,6 +160,12 @@ export class Maps {
     return id;
   }
 
+  /** A map drawn by the GPU itself, from a picture kept as shapes. */
+  private drawn({ image: { shapes, part: [x, y, w, h], width, height }, flipY }: ShapesTexture): number {
+    const { engine } = this.core;
+    return shapesOn(engine)?.shapes_texture(engine, shapes, x, y, w, h, width, height, flipY) ?? 0;
+  }
+
   /** Releases `texture`'s engine handle (or shared ref-count) when `texture.dispose()` runs. */
   private bindDispose(texture: Texture, entry: TextureEntry): void {
     if (entry.dispose) return;
@@ -174,8 +184,7 @@ export class Maps {
         if (handed.ways.get(handed.way) === handed) handed.ways.delete(handed.way);
       }
       if (held.id) {
-        core.engine.drop_texture(held.id);
-        core.held.textures--;
+        this.drop(held.id);
       }
       held.dispose?.();
     });
@@ -196,8 +205,14 @@ export class Maps {
     if (handed && handed.ways.get(handed.way) === handed) handed.ways.delete(handed.way);
     if (handed && --handed.users > 0) return;
     if (!entry.id) return;
-    this.core.engine.drop_texture(entry.id);
+    this.drop(entry.id);
+  }
+
+  /** The engine's map `id` dropped: freed once no material is made with it. */
+  private drop(id: number): void {
+    this.core.engine.drop_texture(id);
     this.core.held.textures--;
+    this.dropped(id);
   }
 
   /** A base map with an alpha map's green as its alpha (three reads the two apart; the engine has one base map). */

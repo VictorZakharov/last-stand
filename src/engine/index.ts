@@ -321,27 +321,48 @@ export async function bootRust(container: HTMLElement, hdr: boolean): Promise<{ 
   }
 }
 
+/** A frame's picture: the engine's canvas in the task that drew it, or the worker's as it comes. */
+export type FramePicture = HTMLCanvasElement | ImageBitmap;
+
+/**
+ * Has the renderer's worker (`?renderWorker=1`) hand the next frame drawn to `take`, some frames later, in place of
+ * showing it: the page's canvas holds an earlier one till then, and read as the page's own is, the keep's floor on the map was
+ * the player's own view. False where the page draws: its canvas holds the frame in the task that drew it.
+ */
+export function handedLater(take: (picture: ImageBitmap) => void): boolean {
+  if (!delivery.active) return false;
+  delivery.apart = (picture) => {
+    try {
+      take(picture);
+    } finally {
+      picture.close();
+    }
+  };
+  return true;
+}
+
 /**
  * The engine's frame as a canvas of `width` by `height` (the screen's pixels, which a picture's taker measures by):
  * for a picture taken in the frame's own task, while the engine's canvas still holds it (a photo, a bug report's
- * shot), the world's labels in it. Null if the engine isn't drawing.
+ * shot), the world's labels in it, or of a `picture` handed over later. Null if the engine isn't drawing.
  */
-export function rustFrame(width: number, height: number): HTMLCanvasElement | null {
-  if (!RUST.bridge || !canvas) return null;
+export function rustFrame(width: number, height: number, picture: FramePicture | null = canvas): HTMLCanvasElement | null {
+  if (!RUST.bridge || !picture) return null;
   const out = document.createElement('canvas');
   out.width = width;
   out.height = height;
   const context = out.getContext('2d', RUST.backend === 'webgl2' ? { willReadFrequently: true } : undefined);
   if (!context) return null;
-  context.drawImage(canvas, 0, 0, out.width, out.height);
+  context.drawImage(picture, 0, 0, out.width, out.height);
   return out;
 }
 
 /** The engine frame's middle square copied directly into a `px` by `px` CPU canvas (at most `maxPx`), with an optional
  *  2D canvas `filter`: avoids copying the full 1920x1080 frame to an intermediate canvas for `roomShot`. */
-export function rustFrameSquare(maxPx: number, filter?: string): HTMLCanvasElement | null {
-  if (!RUST.bridge || !canvas || !canvas.width || !canvas.height) return null;
-  const side = Math.min(canvas.width, canvas.height);
+export function rustFrameSquare(maxPx: number, filter?: string, picture: FramePicture | null = canvas):
+  HTMLCanvasElement | null {
+  if (!RUST.bridge || !picture || !picture.width || !picture.height) return null;
+  const side = Math.min(picture.width, picture.height);
   const px = Math.min(maxPx, side);
   const out = document.createElement('canvas');
   out.width = px;
@@ -349,7 +370,7 @@ export function rustFrameSquare(maxPx: number, filter?: string): HTMLCanvasEleme
   const context = out.getContext('2d', { willReadFrequently: true });
   if (!context) return null;
   if (filter) context.filter = filter;
-  context.drawImage(canvas, (canvas.width - side) / 2, (canvas.height - side) / 2, side, side, 0, 0, px, px);
+  context.drawImage(picture, (picture.width - side) / 2, (picture.height - side) / 2, side, side, 0, 0, px, px);
   return out;
 }
 

@@ -16,6 +16,7 @@ import { HandedAs } from './handedAs';
 import { mapStamp, type Maps } from './maps';
 import { PIPELINES } from './pipelinesAside';
 import type { SeeKinds } from './seeKinds';
+import { SharedMaterials } from './sharedMaterials';
 
 /** a material key's bit: its shader leaves its vertices where they are, so it casts (`CASTS_AS_PLACED` in plan.rs) */
 const CASTS_AS_PLACED = 32;
@@ -92,7 +93,7 @@ export class Materials {
   };
   /** the engine's materials by what they hold: two of the game's that look alike are one there, and their meshes
    *  one draw call (each foe's pieces have materials of their own) */
-  private shared = new Map<string, number>();
+  private shared = this.sharing();
   /** a shared look's engine material: its numbers past those that tell its materials apart, as last sent */
   private tails = new Map<number, Float32Array>();
   private shaders = new Map<string, number>();
@@ -105,6 +106,7 @@ export class Materials {
   private scratchExtra = new Uint32Array(5);
 
   constructor(private core: Core, private maps: Maps, private seeKinds: SeeKinds) {
+    maps.dropped = (map) => this.shared.mapGone(map);
     this.joinLooks();
   }
 
@@ -141,14 +143,33 @@ export class Materials {
   forget(): void {
     this.forgetGen++;
     this.materials = new WeakMap();
-    this.shared = new Map();
+    this.shared = this.sharing();
     this.tails = new Map();
     this.shaders = new Map();
     this.volumes = new WeakMap();
     this.joinLooks();
   }
 
-  /** Drops an owned (`own: true`) engine material when its JS `Material` is disposed. */
+  private sharing(): SharedMaterials {
+    return new SharedMaterials((id) => this.drop(id));
+  }
+
+  /** The engine's material `id` dropped. */
+  private drop(id: number): void {
+    this.core.engine.drop_material(id);
+    this.core.held.materials--;
+    // (its id is another's next)
+    this.tails.delete(id);
+  }
+
+  /** The engine's material `entry` was drawn with given up: its own dropped, a shared one left to the rest. */
+  private giveUp({ id, own }: { id: number; own: boolean }): void {
+    if (!id) return;
+    if (own) this.drop(id);
+    else this.shared.leave(id);
+  }
+
+  /** Its engine material given up when a `Material` is disposed of. */
   private bindDispose(material: Material, entry: MaterialEntry): void {
     if (entry.dispose) return;
     const gen = this.forgetGen, core = this.core;
@@ -157,10 +178,7 @@ export class Materials {
       const held = this.materials.get(material);
       if (!held) return;
       this.materials.delete(material);
-      if (held.own && held.id) {
-        core.engine.drop_material(held.id);
-        core.held.materials--;
-      }
+      this.giveUp(held);
       held.dispose?.();
     });
   }
@@ -273,15 +291,12 @@ export class Materials {
     // house of records' plaques) is handed over again, its old picture dropped, and the engine can give the new one
     // the old one's id; by ids the signature matched the material made with the dropped picture, and drew it)
     const signature = `${key}|${this.handedNow()}|${this.scratchParams.join(',')}`;
-    let id = this.shared.get(signature);
-    if (id === undefined) {
-      id = core.engine.add_material(this.scratchParams, this.scratchMaps, key);
-      this.shared.set(signature, id);
+    return this.shared.take(signature, this.scratchMaps, () => {
       core.held.materials++;
       core.stats.newMaterials++;
       core.freshViews();
-    }
-    return id;
+      return core.engine.add_material(this.scratchParams, this.scratchMaps, key);
+    });
   }
 
   /** A material's id, its numbers sent again if they moved since the last frame it was drawn in; 0: not drawn.
@@ -336,11 +351,12 @@ export class Materials {
       };
       entry.handed = new HandedAs(entry.maps, this.maps);
       this.materials.set(material, entry);
+      this.bindDispose(material, entry);
       this.keepPlain(material, entry);
       return entry.id;
     }
     entry.seen = frame;
-    const kept = entry;
+    const kept = entry, before = { id: kept.id, own: kept.own };
     const sameMaps = kept.key === key && this.mapsAsSent(kept);
     let sameParams = true;
     const kp = kept.params;
@@ -357,11 +373,12 @@ export class Materials {
     if (!kept.own && kept.changes > SHARED_CHANGES) {
       kept.own = true;
       kept.id = core.engine.add_material(p, maps, key);
-      this.bindDispose(material, kept);
+      this.giveUp(before);
       core.held.materials++;
       core.freshViews();
     } else if (!kept.own) {
       kept.id = this.sharedId(key);
+      this.giveUp(before);
     } else if (sameMaps) {
       core.engine.set_material_params(kept.id, p);
     } else {
@@ -519,16 +536,13 @@ export class Materials {
     // over with a blank one, and the painted one, given the blank's number, matched the material made with it: his face
     // stayed dark and flat till the page was loaded again; from play, "like he became a ghoul or something")
     const signature = `${look.shader.name}|${key}|${this.handedNow()}|${p.join(',')}|${numbers.join(',')}`;
-    let id = this.shared.get(signature);
-    if (id === undefined) {
+    return this.shared.take(signature, maps, () => {
       this.scratchExtra.fill(0);
-      id = core.engine.add_custom_material(this.shaderId(look), p, maps, key, this.scratchLook, this.scratchExtra);
-      this.shared.set(signature, id);
       core.held.materials++;
       core.stats.newMaterials++;
       core.freshViews();
-    }
-    return id;
+      return core.engine.add_custom_material(this.shaderId(look), p, maps, key, this.scratchLook, this.scratchExtra);
+    });
   }
 
   /** A material whose look is shared (`RustLook.shared`): the engine's material for what it holds now, as a plain
@@ -551,11 +565,12 @@ export class Materials {
       };
       entry.handed = new HandedAs(entry.maps, this.maps);
       this.materials.set(material, entry);
+      this.bindDispose(material, entry);
       this.keepPlain(material, entry);
       return entry.id;
     }
     entry.seen = frame;
-    const kept = entry, sent = entry.custom!;
+    const kept = entry, sent = entry.custom!, before = { id: kept.id, own: kept.own };
     const sameMaps = kept.key === key && this.mapsAsSent(kept);
     let sameParams = true;
     const kp = kept.params;
@@ -574,11 +589,13 @@ export class Materials {
       kept.own = true;
       this.scratchExtra.fill(0);
       kept.id = core.engine.add_custom_material(this.shaderId(look), p, maps, key, numbers, this.scratchExtra);
+      this.giveUp(before);
       core.held.materials++;
       core.freshViews();
     } else if (!kept.own || !sameMaps) {
       kept.own = false;
       kept.id = this.sharedLook(look, key);
+      this.giveUp(before);
     } else {
       if (!sameParams) core.engine.set_material_params(kept.id, p);
       if (!sameNumbers) core.engine.set_material_custom(kept.id, numbers);
@@ -648,11 +665,7 @@ export class Materials {
     const sameMaps = !held0 || !asked || (this.mapsAsSent(held0) && !!held0.extraHanded?.same(extra, held));
     if (entry && (entry.volume !== volume || !sameMaps)) {
       entry.dispose?.();
-      // (never one shared with the materials alike it, made before this one was given its look)
-      if (entry.own && entry.id) {
-        core.engine.drop_material(entry.id);
-        core.held.materials--;
-      }
+      this.giveUp(entry);
       entry = undefined;
     }
     if (!entry) {

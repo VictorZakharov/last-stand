@@ -1,7 +1,7 @@
 // The frame: the page's canvas (the engine's, core/screen.ts: three's renderer is gone, #973), the frame's grade
 // values handed to the engine (`src/engine`), and the camera rig: top-down, over the shoulder or first person.
 import {
-  Color, floats, Geometry, Light, Mat3, Maths, Node, OrthoCamera, PerspectiveCamera, Quat,
+  Color, floats, Geometry, Light, Mat3, Mat4, Maths, Node, OrthoCamera, PerspectiveCamera, Quat,
   Texture, Vec2, Vec3, World,
 } from '../engine/api/index.ts';
 import { Flight, arcBump, smoother, type Window } from './flight';
@@ -9,7 +9,7 @@ import { aimSight } from './sight';
 import { setWholeView, wholeView } from './wholeView';
 import { GameScreen } from './screen';
 import { G } from '../state';
-import { bootRust, drawRust, drawRustOver, fitRustTargets, rustFrame, rustFrameSquare, rustPlain, rustSamples, RUST } from '../engine';
+import { bootRust, drawRust, drawRustOver, fitRustTargets, handedLater, type FramePicture, rustFrame, rustFrameSquare, rustPlain, rustSamples, RUST } from '../engine';
 import { perfClock } from './perfClock';
 import { sunShadowStill } from '../world/props';
 import type { Wall, WallHit } from '../world/wall';
@@ -24,12 +24,14 @@ import { builtOpening, fenceOpened, holeOpening, propsHideHim, propsOpening } fr
 import type { QualityPreset } from '../data/quality';
 import { hdrCanvasMade, hdrLevels, initHdr } from './hdr';
 import { bloodMask, fitBloodMask } from './bloodEdges';
+import { AS_THEY_ARE, type Closer } from '../entities/eyesFrame';
 import { ARMS_LAYER, WARM_LAYER, GHOST_COUNT_LAYER } from './layers';
 import { gpuFence, setFrameFence } from './frameLoop';
 import { screenShakeOn } from './screenShake';
 import { engineWorkDone, PIPELINES } from '../engine/pipelinesAside';
 import { frameDrawn, frameStill } from './stillFrame';
 import { overlayRows } from '../engine/overlay';
+import { shapesDrawnOn } from '../engine/shapePictures';
 import { sendPainted } from '../ui/overlay/atlas';
 import { noOutlines } from '../engine/outlined';
 
@@ -204,6 +206,9 @@ const armsCam = new PerspectiveCamera();
 armsCam.layers.set(ARMS_LAYER);
 /** the arms camera's field of view (vertical, degrees) while it draws them, none while the world's camera does */
 let armsFov: number | null = null;
+/** how much closer than they are it sees them */
+let armsCloser: Readonly<Closer> = AS_THEY_ARE;
+const _closer = new Mat4();
 
 /**
  * Every light of `scene` on the arms' layer and the warm-ups' as well, from the moment it's added: a light missing
@@ -225,9 +230,11 @@ function lightThePasses(scene: World): void {
   scene.addEventListener('childadded', ({ child }) => (child as Node).traverse(onPasses));
 }
 
-/** The arms layer drawn by its own camera at `fov` (vertical, degrees) from this frame on, or no longer (null). */
-export function drawArms(fov: number | null): void {
+/** The arms layer drawn by its own camera at `fov` (vertical, degrees) from this frame on, `closer` than they are, or no
+ *  longer (null). */
+export function drawArms(fov: number | null, closer: Readonly<Closer> = AS_THEY_ARE): void {
   armsFov = fov;
+  armsCloser = closer;
 }
 
 /** The camera the arms are seen through this frame: their own while it draws them, else the world's. */
@@ -245,10 +252,10 @@ export function seenFromArms(p: Vec3, out: Vec3): Vec3 {
   if (armsFov === null) return out.copy(p);
   placeArmsCamera();
   const cam = G.camera as PerspectiveCamera;
-  const k = Math.tan((cam.fov * Math.PI) / 360) / Math.tan((armsCam.fov * Math.PI) / 360);
-  const local = armsCam.worldToLocal(out.copy(p));
-  local.x *= k;
-  local.y *= k;
+  const half = Math.tan((cam.fov * Math.PI) / 360), k = half / Math.tan((armsCam.fov * Math.PI) / 360);
+  const local = armsCam.worldToLocal(out.copy(p)), { times, across, up } = armsCloser;
+  local.x = local.x * k * times - local.z * half * cam.aspect * across;
+  local.y = local.y * k * times - local.z * half * up;
   return armsCam.localToWorld(local);
 }
 
@@ -257,7 +264,7 @@ export function seenFromArms(p: Vec3, out: Vec3): Vec3 {
 export function armsScale(): number {
   if (armsFov === null) return 1;
   const cam = G.camera as PerspectiveCamera;
-  return Math.tan((cam.fov * Math.PI) / 360) / Math.tan((armsFov * Math.PI) / 360);
+  return (armsCloser.times * Math.tan((cam.fov * Math.PI) / 360)) / Math.tan((armsFov * Math.PI) / 360);
 }
 
 /** The arms camera where the world's is, looking as it looks, its own view. */
@@ -271,6 +278,11 @@ function placeArmsCamera(): void {
   armsCam.near = ARMS_NEAR;
   armsCam.far = ARMS_FAR;
   armsCam.updateProjectionMatrix();
+  const { times, across, up } = armsCloser;
+  if (times !== 1 || across || up) {
+    armsCam.projectionMatrix.premultiply(_closer.set(times, 0, 0, across, 0, times, 0, up, 0, 0, 1, 0, 0, 0, 0, 1));
+    armsCam.projectionMatrixInverse.copy(armsCam.projectionMatrix).invert();
+  }
   armsCam.updateMatrixWorld();
 }
 
@@ -1817,13 +1829,6 @@ function lookNow(u: typeof grade.uniforms, bloom: number): FrameLook {
  * it (no `preserveDrawingBuffer`). That frame is graded for an SDR screen (in HDR the canvas holds extended sRGB).
  */
 export const frameShot = { take: null as ((canvas: HTMLCanvasElement) => void) | null };
-/** The frame handed to the shot waiting for it, if one is. */
-function shotTaken(from: HTMLCanvasElement): void {
-  const take = frameShot.take;
-  if (!take) return;
-  frameShot.take = null;
-  take(from);
-}
 
 /**
  * A picture of the scene from another camera, drawn apart from the frame (the developer mode's invited agent,
@@ -1834,23 +1839,27 @@ function shotTaken(from: HTMLCanvasElement): void {
  * scene... think we have a bug").
  */
 export const frameApart = {
-  take: null as {
-    camera: PerspectiveCamera; taken?(canvas: HTMLCanvasElement): void;
-    /** in place of `taken`: the engine's own canvas, the picture on it for this task alone (ui/squareRead.ts) */
-    drawn?(engine: HTMLCanvasElement): void;
-    /** run round the draw (what the picture leaves out hidden for it alone, ui/roomShot.ts) */
-    around?(draw: () => void): void;
-    /** the scene alone: the labels, the outline and the panels left off it */
-    sceneAlone?: boolean;
-    /** when set, copy only the middle square directly at most `squarePx` wide (with optional `squareFilter`) */
-    squarePx?: number;
-    squareFilter?: string;
-    /** handed over only from a draw that left nothing out for a pipeline still compiling, asked again of the next
-     *  frame otherwise (the Homestead's minimap: its first picture, drawn as the room's pipelines compiled, was kept
-     *  blank) */
-    whole?: boolean;
-  } | null,
+  /** the one drawn whose picture the renderer's worker is still to hand over (`handedLater`) */
+  coming: null as ApartAsk | null,
+  take: null as ApartAsk | null,
 };
+/** What a picture apart is asked for with. */
+interface ApartAsk {
+  camera: PerspectiveCamera; taken?(canvas: HTMLCanvasElement): void;
+  /** in place of `taken`: the engine's own canvas, the picture on it for this task alone (ui/squareRead.ts) */
+  drawn?(engine: FramePicture): void;
+  /** run round the draw (what the picture leaves out hidden for it alone, ui/roomShot.ts) */
+  around?(draw: () => void): void;
+  /** the scene alone: the labels, the outline and the panels left off it */
+  sceneAlone?: boolean;
+  /** when set, copy only the middle square directly at most `squarePx` wide (with optional `squareFilter`) */
+  squarePx?: number;
+  squareFilter?: string;
+  /** handed over only from a draw that left nothing out for a pipeline still compiling, asked again of the next
+   *  frame otherwise (the Homestead's minimap: its first picture, drawn as the room's pipelines compiled, was kept
+   *  blank) */
+  whole?: boolean;
+}
 /** The scene drawn from the camera of the picture asked for, and handed over; the game's own view set back. */
 function drawApart(width: number, height: number, graded: Parameters<typeof drawRust>[6] & object): void {
   const ask = frameApart.take;
@@ -1868,6 +1877,16 @@ function drawApart(width: number, height: number, graded: Parameters<typeof draw
     // (read back as an SDR picture)
     hdr: null,
   };
+  const hand = (picture?: ImageBitmap): void => {
+    if (ask.drawn) {
+      ask.drawn(picture ?? gl.domElement);
+      return;
+    }
+    const frame = ask.squarePx
+      ? rustFrameSquare(ask.squarePx, ask.squareFilter, picture)
+      : rustFrame(frameRect().width, frameRect().height, picture);
+    if (frame) ask.taken?.(frame);
+  };
   try {
     if (ask.sceneAlone) {
       overlayRows(NO_ROWS, 0, width, height);
@@ -1876,20 +1895,16 @@ function drawApart(width: number, height: number, graded: Parameters<typeof draw
     }
     const draw = (): void => drawRust(G.scene, ask.camera, G.time, width, height, gl, plain);
     const unready = PIPELINES.unready;
+    // (the worker makes its pipelines as it draws, so it leaves nothing out)
+    const later = handedLater((picture) => {
+      if (frameApart.coming === ask) frameApart.coming = null;
+      hand(picture);
+    });
     if (ask.around) ask.around(draw);
     else draw();
-    if (ask.whole && PIPELINES.unready !== unready) {
-      frameApart.take ??= ask;
-      return;
-    }
-    if (ask.drawn) {
-      ask.drawn(gl.domElement);
-      return;
-    }
-    const frame = ask.squarePx
-      ? rustFrameSquare(ask.squarePx, ask.squareFilter)
-      : rustFrame(frameRect().width, frameRect().height);
-    if (frame) ask.taken?.(frame);
+    if (later) frameApart.coming = ask;
+    else if (ask.whole && PIPELINES.unready !== unready) frameApart.take ??= ask;
+    else hand();
   } finally {
     setWholeView(whole);
     aimSight(G.camera);
@@ -1944,7 +1959,7 @@ function frameKey(pixels: { width: number; height: number }, graded: object): st
   const canvas = G.renderer.domElement;
   const numbers = JSON.stringify(graded, (key, value) => (SAME_DRAWN.has(key) ? undefined : value));
   return `${camera.matrixWorld.elements.join()}|${camera.projectionMatrix.elements.join()}|${pixels.width}x`
-    + `${pixels.height}|${canvas.width}x${canvas.height}|${G.time}|${armsFov}|${numbers}`;
+    + `${pixels.height}|${canvas.width}x${canvas.height}|${G.time}|${armsFov}|${Object.values(armsCloser).join()}|${numbers}`;
 }
 
 /** The village alone, before there are HUD panels to draw. Use the preset the visible
@@ -2012,6 +2027,7 @@ export function render(backdrop = false): void {
   overFrame.panels(panelsShown && !(frameShot.take && document.body.classList.contains('photo')));
   // (the labels and panels' texts painted this frame, sent to the atlas in a copy a run)
   sendPainted();
+  shapesDrawnOn();
   framePart('render: the texts sent');
   // (a paused solo game's frame that changed in nothing is left as drawn: core/stillFrame.ts;
   // skip expensive JSON.stringify(graded) + matrix joins on unpaused frames where frameStill always draws whole)
@@ -2032,12 +2048,18 @@ export function render(backdrop = false): void {
     return;
   }
   const unready = PIPELINES.unready;
-  drawRust(G.scene, G.camera, G.time, pixels.width, pixels.height, gl, graded);
-  frameDrawn(PIPELINES.unready === unready);
   // (a photo's picture: the engine's frame, the labels in it as photo mode leaves them out)
-  if (frameShot.take) {
-    const frame = rustFrame(frameRect().width, frameRect().height);
-    if (frame) shotTaken(frame);
+  const { take } = frameShot, { width, height } = frameRect();
+  const taken = (picture?: ImageBitmap): void => {
+    const photo = rustFrame(width, height, picture);
+    if (photo) take?.(photo);
+  };
+  const later = !!take && handedLater(taken);
+  drawRust(G.scene, G.camera, G.time, pixels.width, pixels.height, gl, graded);
+  frameDrawn(PIPELINES.unready === unready && !later);
+  if (take) {
+    frameShot.take = null;
+    if (!later) taken();
   }
   framePart('render: drawn (Rust)');
   RUST.renderMs = perfClock.now() - renderBegan;

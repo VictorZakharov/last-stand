@@ -1,26 +1,38 @@
 // The village's map drawn by the engine (ui/kit's sheet; #973), rule for rule from `_villageMap.scss`: the parchment
-// over the village, as large as the window leaves room for, unfolding out of its eight panels (each its canvas's
-// picture, laid where `villageMap.ts` moves the page's panel and squeezed as its `scale` squeezes it, shaded as it
-// turns, darkest toward the fold it turns into), the names over it once it lies flat (where the page lays them out, `layNames`, each with its pointer to its
-// place), the hero's arrow and Close. The page's map is `villageMap.ts`'s, written and listened to there as before;
-// the kit reads where it moves each part. Sizes are px of the lobby's scale. Not drawn: the names' fade in, the
-// arrow's glow.
+// over the village, as large as the window leaves room for, drawn by the GPU from the map's shapes (engine/shapePictures.ts:
+// sharp at any size, in no memory but the shapes'), the names over it once it lies flat (where the page lays them out,
+// `layNames`, each with its pointer to its place), the hero's arrow and Close. The page's map is `villageMap.ts`'s, written and listened to there as before;
+// the kit reads where it moves each part. Sizes are px of the lobby's scale. Not drawn: the arrow's glow.
 import { CONTROLS, TOUCH } from './controlsSheet';
+import type { PanelStyle } from '../engine/ui';
+import { overGhosts } from './kit/forward';
 import { Panel, layer } from './kit/panel';
 import { SheetTree, type Painted, type Sheet } from './kit/sheet';
 import { runsOnTheClock } from './kit/sheetDirty';
 import { uiScales } from './scale';
 import type { Mark } from './kit/sheetRules';
 import { G } from '../state';
-import { TALLEST_SLOT } from './overlay/atlas';
-import { FOLDS } from './villageMapFold';
+import { SHAPES } from '../engine/shapePictures';
+import { bindMapZoom, mapView } from './villageMapGestures';
+import { isBare } from './placeSheets';
+import { SHEET_UNITS } from './sheetTold';
 import { BEHIND } from './villageMapPaper';
+import { handsOnMap } from '../entities/heldThumbs';
 
 /** the map's layer among the page's (`z-index: 32`: over the lobby's panels, under the modals) */
 const MAP_LAYER = 32;
 const INK = '#3a2a1a';
 const PAPER = 'rgba(240,226,196,.9)';
 const EDGE = 'rgba(58,42,26,.7)';
+/** a room's name lies on its floor: paler, with less of an edge than one that points */
+const ROOM_PAPER = 'rgba(240,226,196,.82)';
+const ROOM_EDGE = 'rgba(58,42,26,.35)';
+/** what says which floor of the building is shown */
+const FLOOR_PAPER = 'rgba(74,38,22,.92)';
+const FLOOR = { fill: FLOOR_PAPER, border: 'rgba(40,20,10,.9)', radius: 3 };
+const FLOOR_INK = '#f6e9cc';
+/** how it's brought closer, said beside Close */
+const HINT_PAPER = 'rgba(240,226,196,.96)', HINT_INK = '#5a4630';
 /** a name's pointer's size (px: `border: ui(4px)`), and how far a name stands off its place (`ui(8px)`) */
 const POINTER = 4;
 /** the arrow's side (px: `ui(22px)`) */
@@ -42,14 +54,33 @@ const openOf = (): number => styleNumber(document.getElementById('vmap'), '--vm-
  *  `--vm-flat` on its root. */
 const flatOf = (): number => styleNumber(document.getElementById('vmap'), '--vm-flat', 1);
 
+/** How much of the names and his mark shows: `--vm-names` on its root, none till it lies flat. */
+const namesOf = (): number => styleNumber(document.getElementById('vmap'), '--vm-names', 0);
+
+/** how light the real sheet lies as it comes flat, against the flat one: it's in the world, and the grade eases so large a pale
+ *  thing down as the eye does, the bare parchment, paler still, by more (`lab ui --states mapOpening,castleMapOpening`) */
+const REAL_LIGHT = 0.95, BARE_LIGHT = 0.92;
+
+/** How far the flat sheet and its backdrop are from the real sheet's light to their own: `--vm-lit` on the map's root. With the
+ *  backdrop faded in with the sheet, over the real one still seen through it, map and world went dark for three frames and
+ *  the map light again: "when map finishes opening, it flickers once". */
+const litOf = (): number => styleNumber(document.getElementById('vmap'), '--vm-lit', 1);
+
+/** The flat sheet's light, as the colour its picture is multiplied by. */
+function lightOf(paper: HTMLElement): string {
+  const real = isBare(paper.dataset.sheet) ? BARE_LIGHT : REAL_LIGHT;
+  const light = Math.round(255 * (real + (1 - real) * litOf()));
+  return `rgb(${light},${light},${light})`;
+}
+
 /** whether the map's parts are followed each frame it's on its way (`whileOnItsWay`; false is the lab's canary) */
 export const MAP_FOLLOWED = { onItsWay: true };
 
-/** Whether the map is on its way, unfolding or folding away: shown and not yet lying flat (ui/villageMap.ts sets
- *  both classes). */
+/** Whether the map is on its way, unfolding or folding away: shown and not yet lying still, its names all there
+ *  (ui/villageMap.ts sets both classes). */
 function onItsWay(): boolean {
   const root = document.getElementById('vmap');
-  return !!root && !root.classList.contains('hidden') && !root.classList.contains('flat');
+  return !!root && !root.classList.contains('hidden') && !root.classList.contains('still');
 }
 
 /** A share the game writes on the map's root each frame (`read`: `openOf`, `flatOf`), for a rule of a part under
@@ -57,82 +88,56 @@ function onItsWay(): boolean {
  *  alone (`SheetTree.changed`), so a part reading it was followed only as a class of the root's changed: folded
  *  away, the flat sheet stayed drawn at the 0.98 of the fold's first frame, the real one folding under it, and went
  *  at once as the map was put away (from play: "there is another map that unfolds under it"). */
-function whileOnItsWay(read: () => number): number {
+function whileOnItsWay<T>(read: () => T): T {
   if (MAP_FOLLOWED.onItsWay && onItsWay()) runsOnTheClock();
   return read();
 }
 
-/** Whether the map (`element`, its root) is held in his own hands (ui/villageMap.ts sets the class). */
-const inHands = (element: Element): boolean => element.classList.contains('in-hands');
+/** Whether he holds it in his own hands (ui/villageMap.ts sets the class). */
+const inHisHands = (): boolean => !!document.getElementById('vmap')?.classList.contains('in-hands');
 
-/** The sheet's size, css px: `min(97vw, 95vh * 78 / 63)` wide, `78 / 63` its shape. */
-function sheetSize(): { w: number; h: number } {
+/** The size of the sheet lying whole, css px: `min(97vw, 95vh * 78 / 63)` wide, `78 / 63` its shape. */
+export function sheetSize(): { w: number; h: number } {
   const w = Math.min(innerWidth * 0.97, (innerHeight * 0.95 * 78) / 63);
   return { w, h: (w * 63) / 78 };
 }
 
-/** Where a page panel's transform stands it (`translate(Xpx, Ypx) scale(SX, SY)`): its left and top (css px) and
- *  its squeeze across and down. */
-function foldOf(element: Element): { left: number; top: number; squeezeX: number; squeezeY: number } {
-  const transform = (element as HTMLElement).style.transform;
-  const at = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(transform);
-  const squeeze = /scale\(([-\d.]+), ([-\d.]+)\)/.exec(transform);
-  return {
-    left: parseFloat(at?.[1] ?? '0'), top: parseFloat(at?.[2] ?? '0'),
-    squeezeX: parseFloat(squeeze?.[1] ?? '1'), squeezeY: parseFloat(squeeze?.[2] ?? '1'),
-  };
+/** `css` px on the nearest whole pixel of the screen: dragged so, the sheet is the same pixels further on, and the engine draws
+ *  only what comes in at its edge (`shapesKept`). */
+function onPixel(css: number): number {
+  const ratio = G.renderer.domElement.width / innerWidth;
+  return Math.round(css * ratio) / ratio;
 }
 
-/** A panel's size laid flat, px of the lobby's scale (`calc(25% + 1px)` by `calc(50% + 1px)`). */
-function panelSize(): { w: number; h: number } {
-  const sheet = sheetSize();
-  return { w: lobbyPx(sheet.w / FOLDS.across + 1), h: lobbyPx(sheet.h / FOLDS.down + 1) };
+/** The sheet's box in its frame, px of the lobby's scale: larger than it as it's brought closer. */
+function sheetBox(): PanelStyle {
+  const { zoom, x, y } = mapView(), { w, h } = sheetSize();
+  return { position: 'absolute', inset: [lobbyPx(onPixel(y * h)), 'auto', 'auto', lobbyPx(onPixel(x * w))],
+    width: lobbyPx(w * zoom), height: lobbyPx(h * zoom) };
 }
 
-/** how far a panel's picture reaches past its box each side, across and down (px): its edge's pixels drawn again
- *  there, so the edge the atlas blends with its empty neighbours lies under the next panel (each panel's edge was
- *  a faint seam) */
-const BLEED = 1;
-
-/** the most canvas pixels tall the sheet's pictures are painted, a panel over a panel (a few under the atlas's
- *  tallest slot, which a picture is rounded up into): at a phone's ratio of 3 a panel the sheet's height was 1029 px
- *  and at a 4K screen's 100% 1901, past the tallest slot, and never drawn (#1257); painted at this, it's drawn
- *  stretched over its box. The sheet's whole height, not a panel's: its eight panels take the atlas's room its
- *  four did */
-const MOST_TALL = TALLEST_SLOT - 8;
-
-/** How much of its size the sheet is painted at: all of it, or as much as keeps it `MOST_TALL` canvas pixels
- *  tall. */
-function paintedShare(): number {
-  const pixels = lobbyPx(sheetSize().h) * G.renderer.getPixelRatio() * uiScales.ui;
-  return pixels > MOST_TALL ? MOST_TALL / pixels : 1;
-}
-
-/** A panel's picture: its canvas painted at its whole size and its edges' bleed, squeezed into its box. */
-function panelPicture(element: Element): Painted | null {
-  const canvas = element.querySelector('canvas');
-  if (!canvas?.width) return null;
-  const { w, h } = panelSize();
-  const index = [...(element.parentElement?.children ?? [])].indexOf(element);
-  const share = paintedShare();
-  return {
-    key: `vmap panel ${index} ${canvas.width}x${canvas.height} ${share.toFixed(3)}`,
-    size: [(w + BLEED * 2) * share, (h + BLEED * 2) * share],
-    paint: (c) => {
-      c.scale(share, share);
-      // (stretched a bleed past its box every way first, its edges' pixels left showing round it)
-      c.drawImage(canvas, 0, 0, w + BLEED * 2, h + BLEED * 2);
-      c.drawImage(canvas, BLEED, BLEED, w, h);
-    },
-  };
+/** An element's box where the page lays it out, on what's round it that `round` names (css px). */
+function boxWithin(element: Element, round: string): { left: number; top: number; w: number; h: number } {
+  const holder = element.closest(round)!.getBoundingClientRect(), box = element.getBoundingClientRect();
+  return { left: box.left - holder.left, top: box.top - holder.top, w: box.width, h: box.height };
 }
 
 /** A name's box where the page lays it out (its translate, `--aside` and widening `layNames` gave it), on its sheet. */
-function nameBox(element: Element): { left: number; top: number; w: number; h: number } {
-  const sheet = element.closest('.vm-sheet')!.getBoundingClientRect();
-  const box = element.getBoundingClientRect();
-  return { left: box.left - sheet.left, top: box.top - sheet.top, w: box.width, h: box.height };
+const nameBox = (element: Element): ReturnType<typeof boxWithin> => boxWithin(element, '.vm-sheet');
+
+/** how much wider than the page has it the rooms' key is in a row (px of the lobby's scale) */
+const KEY_SPARE = 4;
+/** The rooms' key where the page lays it out, beside the sheet or under it (ui/roomKey.ts). In a row it's a little wider: the kit's
+ *  letters are a part of a px wider than the page's, and a row that filled its box dropped its last room out under it. */
+function keyBox(element: Element): PanelStyle {
+  const { left, top, w, h } = boxWithin(element, '.vm-frame'), under = element.classList.contains('under');
+  const spare = under ? KEY_SPARE : 0;
+  return { position: 'absolute', inset: [lobbyPx(top), 'auto', 'auto', lobbyPx(left) - spare / 2],
+    width: lobbyPx(w) + spare, height: lobbyPx(h),
+    direction: under ? 'row' : 'column', wrap: under, justify: under ? 'center' : 'start', gap: [2, 2], padding: 5, border: 1 };
 }
+/** A finger's height for a line of the key, px of the lobby's scale. */
+const fingerLine = (): number => (32 * uiScales.touch) / uiScales.ui;
 
 /** A name's pointer to its place (`::after`): under it, above it (`.below`) or before it (`.beside`), its tail moved
  *  as the page's `--tail`. */
@@ -140,7 +145,8 @@ function pointerOf(element: Element): Mark[] {
   const { w, h } = nameBox(element);
   const tail = styleNumber(element, '--tail', 0);
   const [across, down] = [lobbyPx(w), lobbyPx(h)];
-  const text = { size: POINTER * 2.4, line: 1, color: EDGE };
+  const text = { size: POINTER * 2.4, line: 1, color: element.classList.contains('floor') ? FLOOR_PAPER : EDGE };
+  if (element.classList.contains('room')) return [];
   if (element.classList.contains('beside')) {
     return [{ inset: [down / 2 - POINTER * 1.2, 'auto', 'auto', -POINTER * 2.2], says: '◀', text }];
   }
@@ -189,37 +195,28 @@ const MAP: Sheet = [
   // the backdrop, darkening as it opens, and the sheet in its middle
   { at: '#vmap', flex: true, hits: true, box: { position: 'absolute', inset: 0, alignItems: 'center',
     justify: 'center' },
-  look: (element) => ({ fill: `rgba(10,8,6,${(inHands(element) ? 0 : BEHIND * flatOf()).toFixed(3)})`,
+  // (none of it in his hands: they're lit as the world is, and stay so as he brings it closer)
+  look: (element) => ({ fill: `rgba(10,8,6,${(inHisHands() ? 0 : BEHIND * flatOf() * litOf()).toFixed(3)})`,
     opacity: styleNumber(element, 'opacity', 1) }) },
   // (rehearsed over the loading screen for Chrome's programs on the page: nothing of the kit's to rehearse)
   { at: '#vmap.ahead', box: { display: 'none' } },
-  { at: '.vm-sheet', flex: true, hits: true, box: () => ({ width: lobbyPx(sheetSize().w),
-    height: lobbyPx(sheetSize().h), shrink: 0 }),
+  { at: '.vm-frame', flex: true, box: () => ({ width: lobbyPx(sheetSize().w), height: lobbyPx(sheetSize().h), shrink: 0 }) },
+  { at: '.vm-sheet', flex: true, hits: true, box: sheetBox,
   look: (element) => ({ opacity: styleNumber(element, 'opacity', 1) }) },
-  { at: '.vm-panels, .vm-names', flex: true, box: { position: 'absolute', inset: 0 } },
+  { at: '.vm-paper, .vm-names', flex: true, box: { position: 'absolute', inset: 0 } },
   // (the flat sheet fades in over the real one as that settles flat on the screen)
-  { at: '.vm-panels', look: () => ({ opacity: whileOnItsWay(flatOf) }) },
-  // the panels: each where the page stands it
-  { at: '.vm-panel', flex: true, box: (element) => {
-    const fold = foldOf(element);
-    const { w, h } = panelSize();
-    return { position: 'absolute',
-      inset: [lobbyPx(fold.top) - BLEED * fold.squeezeY, 'auto', 'auto', lobbyPx(fold.left) - BLEED * fold.squeezeX],
-      width: (w + BLEED * 2) * fold.squeezeX, height: (h + BLEED * 2) * fold.squeezeY };
-  }, paint: panelPicture },
-  { at: '.vm-panel canvas', box: { display: 'none' } },
-  // (held in his own hands through his eyes, the sheet is a real one in his view, entities/heldMap.ts: no panel
-  // and no dimming of the world here, only its names, his mark and Close)
-  { at: '#vmap.in-hands .vm-panel', box: { display: 'none' } },
-  // the names, once it lies flat
-  { at: '.vm-names, .vm-you', box: { display: 'none' } },
-  { at: '#vmap.flat :is(.vm-names, .vm-you)', box: { display: 'flex' } },
+  { at: '.vm-paper', look: (element) => whileOnItsWay(() => ({ opacity: flatOf(),
+    picture: { uv: [0, 0, SHEET_UNITS.w, SHEET_UNITS.h], tint: lightOf(element as HTMLElement), shapes: SHAPES.map,
+      // (his thumbs before it, in his hands)
+      cut: handsOnMap() } })) },
+  // the names, faded in once it lies flat, painted before
+  { at: '.vm-names, .vm-you', look: () => ({ opacity: whileOnItsWay(namesOf), keepsTexts: true }) },
   {
     at: '.vm-name',
     flex: true,
     hits: true,
     box: (element) => {
-      const box = nameBox(element);
+      const box = whileOnItsWay(() => nameBox(element));
       return { position: 'absolute', inset: [lobbyPx(box.top), 'auto', 'auto', lobbyPx(box.left)],
         width: lobbyPx(box.w), height: lobbyPx(box.h), direction: 'row', alignItems: 'center', justify: 'center',
         padding: [2, 6], border: 1 };
@@ -232,6 +229,18 @@ const MAP: Sheet = [
   { at: '.vm-name[data-biome="crypt"]', text: { color: '#5a1f86' } },
   { at: '.vm-name[data-biome="forest"]', text: { color: '#1f6a32' } },
   { at: '.vm-name[data-use="enter"]', box: { gap: 4 }, text: { color: '#7a3412' } },
+  { at: '.vm-name.room', flex: true, box: { padding: [1, 3], gap: [2.1, 0] },
+    look: { fill: ROOM_PAPER, border: ROOM_EDGE, radius: 3 }, text: { size: 8.5, spacing: 0.255 } },
+  // (on two lines, and which floor is shown: no button)
+  { at: '.vm-name.tight', box: { padding: [1, 1.5] }, text: { size: 7.8, spacing: 0 } },
+  { at: '.vm-name.larger', box: { padding: [1, 2] }, text: { size: 10, spacing: 0 } },
+  { at: '.vm-name.two', box: { direction: 'column' }, text: { line: 1.1 } },
+  // (its number, where its name found no room)
+  { at: '.vm-name.keyed', box: { padding: [1, 3] }, look: { ...FLOOR, radius: 7 }, text: { color: FLOOR_INK },
+    hover: { look: { ...FLOOR, radius: 7, fill: '#8a4a2a' }, text: { color: FLOOR_INK } } },
+  { at: '.vm-name.room > [hidden]', box: { display: 'none' } },
+  { at: '.vm-name.floor', look: FLOOR, text: { color: FLOOR_INK }, hover: { look: FLOOR, text: { color: FLOOR_INK } } },
+  { at: '.vm-name[hidden]', box: { display: 'none' } },
   { at: '.vm-name.occupied', box: { wrap: true, gap: [4, 2] } },
   { at: '.vm-house', box: { width: 11, height: 11, shrink: 0 }, picture: [11, 11] },
   { at: '.vm-inside', box: { basis: '100%', padding: [1, 5] }, look: { fill: 'rgba(20,42,70,.88)', radius: 2 },
@@ -243,9 +252,26 @@ const MAP: Sheet = [
     return { position: 'absolute', inset: [lobbyPx(you.y) - ARROW / 2, 'auto', 'auto', lobbyPx(you.x) - ARROW / 2],
       width: ARROW, height: ARROW };
   }, paint: (element) => arrowPicture(youOf(element).turn) },
-  // Close: its words with a mouse, a red square with an X on touch
-  { at: '.vm-close', flex: true, hits: true, box: { position: 'absolute', inset: [12, 14, 'auto', 'auto'],
-    padding: [4, 10], border: 1 },
+  // the key to the rooms told by a number
+  { at: '.vm-key', flex: true, box: (element) => whileOnItsWay(() => keyBox(element)),
+    look: () => ({ fill: PAPER, border: EDGE, radius: 4, opacity: whileOnItsWay(namesOf), keepsTexts: true }) },
+  { at: '.vm-key[hidden]', box: { display: 'none' } },
+  { at: '.vm-key-room', flex: true, hits: true, box: { direction: 'row', alignItems: 'center', justify: 'start', gap: [6, 0], padding: [3, 8, 3, 4] },
+    look: { radius: 3 }, text: { face: 'display', weight: 700, size: 12, color: INK, whole: true },
+    hover: { look: { fill: '#fff3d6' }, text: { color: '#1a0f04' } } },
+  { at: '.vm-key-room.here', look: { fill: 'rgba(176,32,26,.2)' } },
+  { at: '.vm-key-room', when: TOUCH, box: () => ({ minHeight: fingerLine() }) },
+  { at: '.vm-key-number', flex: true, box: { minWidth: 18, padding: [1, 3], alignItems: 'center', justify: 'center' },
+    look: { fill: FLOOR_PAPER, radius: 8 }, text: { color: FLOOR_INK } },
+  // how it's brought closer, and Close: its words with a mouse, a red square with an X on touch
+  { at: '.vm-tools', flex: true, box: (element) => whileOnItsWay(() => {
+    const [up, right] = ['--up', '--right'].map((side) => lobbyPx(styleNumber(element, side, 0)));
+    return { position: 'absolute', inset: [12 + up, 14 + right, 'auto', 'auto'], direction: 'row', alignItems: 'center', gap: [8, 0] };
+  }) },
+  { at: '.vm-hint', flex: true, box: { padding: [2, 7] },
+    look: () => ({ fill: HINT_PAPER, radius: 3, opacity: whileOnItsWay(openOf) }),
+    text: { face: 'display', weight: 700, size: 10, color: HINT_INK, whole: true } },
+  { at: '.vm-close', flex: true, hits: true, box: { padding: [4, 10], border: 1 },
   look: () => ({ fill: PAPER, border: EDGE, opacity: whileOnItsWay(openOf) }),
   text: { face: 'display', weight: 700, size: 13, color: INK, whole: true } },
   { at: '.vm-close-x', box: { display: 'none' } },
@@ -267,4 +293,6 @@ export function drawVillageMap(): void {
   page.classList.toggle('kit-mirror', true);
   const room = new Panel(layer(MAP_LAYER), { position: 'absolute', inset: 0 }, {}, 'ui');
   tree = new SheetTree(page, MAP, 'ui', room);
+  bindMapZoom(page);
+  overGhosts(page);
 }

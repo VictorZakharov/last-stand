@@ -2,9 +2,10 @@
 // the graphics card in the task that drew it, and read back in a worker (`squareRead.worker.ts`). Drawn from the engine's
 // canvas onto one the page reads, the first read waited for everything the card still had to do: 229 ms on the lent 4080
 // laptop as he came into Highwarden's keep, its room just handed over.
-import { liftedOn } from './evenLight';
+import type { FramePicture } from '../engine';
+import { liftedOn, type PicturePiece } from './evenLight';
 
-export interface SquareAsk { id: number; snapshot: ImageBitmap; metre: number }
+export interface SquareAsk { id: number; pieces: readonly PicturePiece[]; w: number; h: number; metre: number }
 export interface SquareMade { id: number; picture: ImageBitmap | null }
 
 let reader: Worker | null | undefined;
@@ -32,24 +33,30 @@ function readerNow(): Worker | null {
 
 /** The middle square of what `engine` was last drawn with, `px` a side, `metre` of them a metre, its light evened
  *  out: called in the task that drew it. Null where it can't be read. */
-export async function squareRead(engine: HTMLCanvasElement, px: number, metre: number): Promise<CanvasImageSource | null> {
+export async function squareRead(engine: FramePicture, px: number, metre: number): Promise<CanvasImageSource | null> {
   const side = Math.min(engine.width, engine.height);
   const taken = createImageBitmap(engine, (engine.width - side) / 2, (engine.height - side) / 2, side, side,
     { resizeWidth: px, resizeHeight: px, resizeQuality: 'high' });
   try {
-    const snapshot = await taken, worker = readerNow();
-    if (!worker) {
-      const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = px;
-      liftedOn(canvas.getContext('2d', { willReadFrequently: true })!, snapshot, metre);
-      return canvas;
-    }
-    const id = ++asked;
-    return await new Promise<ImageBitmap | null>((resolve) => {
-      waiting.set(id, resolve);
-      worker.postMessage({ id, snapshot, metre } satisfies SquareAsk, [snapshot]);
-    });
+    return await piecesRead([{ snapshot: await taken, x: 0, y: 0 }], px, px, metre);
   } catch {
     return null;
   }
+}
+
+/** `pieces` put together as a picture of `w` by `h` px, `metre` of them a metre, its light evened out. */
+export async function piecesRead(pieces: readonly PicturePiece[], w: number, h: number, metre: number): Promise<CanvasImageSource | null> {
+  const worker = readerNow();
+  if (!worker) {
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    liftedOn(canvas.getContext('2d', { willReadFrequently: true })!, pieces, metre);
+    return canvas;
+  }
+  const id = ++asked;
+  return new Promise<ImageBitmap | null>((resolve) => {
+    waiting.set(id, resolve);
+    worker.postMessage({ id, pieces, w, h, metre } satisfies SquareAsk, pieces.map(({ snapshot }) => snapshot));
+  });
 }

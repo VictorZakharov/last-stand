@@ -3,6 +3,7 @@
 // paving and grass: "we def need more detail here"): the paving laid in stones, the meadow mottled with tufts, the
 // wood darker, the roofs in courses of tiles, the fountain's rim in blocks round its rippled water. Each is a small
 // tile painted once and filled as a pattern at the plan's scale, so a plan drawn again costs a fill each.
+import { keptByMaker } from '../core/canvasMaker';
 import { canvasOf, readCtx2d } from '../core/textures';
 import { mulberry } from '../util';
 
@@ -26,7 +27,8 @@ const COURSES = { apart: 0.42, line: 'rgba(20,12,6,.32)' };
 const RIM = { block: 1.1, joint: 'rgba(30,26,22,.45)', ripple: 'rgba(230,244,255,.22)', basin: '#8d8a82' };
 
 /** The tiles, painted as first asked for. */
-const tiles: { stones?: HTMLCanvasElement; grass?: HTMLCanvasElement; wood?: HTMLCanvasElement } = {};
+interface Tiles { stones?: HTMLCanvasElement; grass?: HTMLCanvasElement; wood?: HTMLCanvasElement }
+const tilesHere = keptByMaker((): Tiles => ({}));
 
 /** A row's stones' widths (px), `side` px in all: each between the least and the most, the last made up to fit. */
 function rowWidths(rng: () => number, side: number): number[] {
@@ -124,6 +126,7 @@ const STONES_SHOWN = { from: 6, whole: 20, least: 0.3 };
 /** The paving drawn on `layer` (its shapes in one colour) laid in stones where they lie, `s` a metre, the stones
  *  fainter the smaller they're drawn. */
 export function paveInStones(layer: CanvasRenderingContext2D, s: number, reach: number): void {
+  const tiles = tilesHere();
   tiles.stones ??= stonesTile();
   const turned = layer.getTransform();
   const drawn = STONES.size * s * Math.hypot(turned.a, turned.b);
@@ -138,6 +141,7 @@ export function paveInStones(layer: CanvasRenderingContext2D, s: number, reach: 
 
 /** Pre-build the cached minimap ground & stone pattern tiles in yielded steps before painting the village map. */
 export function* warmMinimapTilesSteps(): Generator<void, void, undefined> {
+  const tiles = tilesHere();
   if (!tiles.wood) { tiles.wood = groundTile(WOOD, 2207); yield; }
   if (!tiles.grass) { tiles.grass = groundTile(GRASS, 3319); yield; }
   if (!tiles.stones) { tiles.stones = stonesTile(); yield; }
@@ -146,6 +150,7 @@ export function* warmMinimapTilesSteps(): Generator<void, void, undefined> {
 /** The ground: the wood mottled over everything `reach` m round the middle, then the meadow inside `inside` (a path
  *  already traced on `c`), `s` a metre. */
 export function mottleGround(c: CanvasRenderingContext2D, s: number, reach: number, inside: () => void): void {
+  const tiles = tilesHere();
   tiles.wood ??= groundTile(WOOD, 2207);
   tiles.grass ??= groundTile(GRASS, 3319);
   c.save();

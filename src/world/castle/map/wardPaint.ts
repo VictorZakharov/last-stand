@@ -5,7 +5,8 @@ import { disc } from '../../../ui/minimapPropKit';
 import { circle, INK, standing, type Ctx, type Metre } from './ink';
 import { paintGarden } from './gardenPlan';
 import { paintBuilt } from './wardBuilt';
-import { paintGround, paintHill } from './wardLand';
+import { paintHill } from './hill';
+import { paintGround } from './wardLand';
 import { paintWalls } from './wallTops';
 
 /** all of the ward, the garden's far alcove and the gate's drums with it */
@@ -19,13 +20,14 @@ function paintLamps(c: Ctx, metre: Metre, lamps: readonly Spot[]): void {
   }
 }
 
-/** All of it on `c`, `metre` px a metre and `reach` m round its middle, its lamps at `lamps`. */
-export function* paintWard(c: Ctx, metre: Metre, reach: number, lamps: readonly Spot[]): Generator<void> {
+/** All of it on `c`, `metre` px a metre and `reach` m round its middle, its lamps at `lamps`; the keep's roof left off where it's
+ *  `opened`, for a floor of it to be laid there. */
+export function* paintWard(c: Ctx, metre: Metre, reach: number, lamps: readonly Spot[], opened = false): Generator<void> {
   yield* paintHill(c, metre, { ...ROUND, r: reach });
   yield* paintGround(c, metre);
   yield* paintBuilt(c, metre);
   yield* paintGarden(c, metre);
   paintLamps(c, metre, lamps);
   yield;
-  yield* paintWalls(c, metre);
+  yield* paintWalls(c, metre, opened);
 }

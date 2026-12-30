@@ -16,7 +16,9 @@ import {
 import { recall, remembered, solveArm, type ArmMemory } from './models/armIK';
 import type { Hand } from './models/hands';
 import { holdSheet, SHEET_GRIP as GRIP } from './models/sheetHold';
-import { armsLayerOf, eyesSpace, fromScreen } from './viewModel';
+import { AS_THEY_ARE, armsLayerOf, eyesSpace, fromScreen, seeArmsCloser, type Closer } from './viewModel';
+import { handsBefore, noHandsBefore } from './heldThumbs';
+import { WHOLE } from '../ui/villageMapZoom';
 import { tunable } from '../core/tuning';
 
 /** how wide the sheet is held (m) where the view lets it, and the nearest and farthest it's held from the eyes: a
@@ -29,6 +31,8 @@ const HELD_WIDE = 0.42, AHEAD = [0.3, 0.335];
  *  (35 cm from his eyes it was 27 cm across on a tablet and 18 on a phone, its corners past a fighter's straight arm, his
  *  hands short of it and before the map), so there it unfolds before his eyes as in the other views */
 const HELD_LEAST = 0.287;
+/** a harness's: false, the sheet in his hands stays where it lies whole as the flat one is brought closer, as it was */
+export const HELD_CLOSER = { follows: true };
 /** the hands' hold with the concertina closed and with the sheet drawn out whole, eased from one to the other as
  *  it's drawn apart: how far each hand leans in from upright (rad), how far in from its end of the sheet its thumb's
  *  root lies (a share of a leaf's width, out past the end where it's less than 0), how far up from the fold across
@@ -140,6 +144,8 @@ export const handsEmptied = (): boolean => putAway.size > 0;
 /** The sheet out of sight, and what he held back in his hands. */
 function letGo(): void {
   handBack();
+  noHandsBefore();
+  seeArmsCloser(null);
   putLeavesAway();
 }
 
@@ -283,6 +289,17 @@ function aheadFor(wide: number): number {
 export function mapHoldable(wide: number): boolean {
   const across = fromScreen([1, 0, 1], _at).x;
   return 2 * wide * across * AHEAD[1] >= HELD_LEAST;
+}
+
+/** How much closer he sees the sheet, his hands and his arms as he brings the map closer: as many times as the flat one, about
+ *  the same place. He holds it as he does whole: nothing of him is posed for it. From the owner: "bug, hands sync in 1st
+ *  person, when zooming" (the sheet was left where it lay whole and the flat one grew over his hands), and of the sheet
+ *  brought nearer his eyes instead, up to 1.4 times, his arms solved for it anew and his hands going out with its ends past
+ *  that: "hands/arms should not get smaller as I zoom in", "forearms cannot bend when I zoom in, they have no joins". */
+function closerOf({ view, wide, tall }: MapLeaves): Closer {
+  if (!HELD_CLOSER.follows) return AS_THEY_ARE;
+  const { zoom, x, y } = view, aside = (zoom - 1) / 2;
+  return { times: zoom, across: 2 * wide * (x + aside), up: -2 * tall * (y + aside) };
 }
 
 /** The hands' holds on the sheet as it `lies`: each on its own end's side, by the fold across, in from the edge
@@ -438,7 +455,10 @@ function poseHolding(model: Model, state: MapLeaves): void {
   if (space.parent !== root) root.add(space);
   root.updateMatrixWorld(true);
   eyesSpace(root, joints.neck, space);
-  const lies = layLeaves(state, fromScreen, aheadFor(state.wide), armsLayerOf(model), true);
+  const closer = closerOf(state);
+  seeArmsCloser(closer);
+  const ahead = aheadFor(state.wide);
+  const lies = layLeaves({ ...state, view: WHOLE }, fromScreen, ahead, armsLayerOf(model), true);
   space.updateMatrixWorld(true);
   const holds = holdsOn(lies, state, holdsNow);
   const down = loweredTurns(model, space, state.lowered);
@@ -450,4 +470,7 @@ function poseHolding(model: Model, state: MapLeaves): void {
   }
   holdWith(model, space, true, holds.left, holds.weight, down?.[0] ?? null);
   holdWith(model, space, false, holds.right, holds.weight, down?.[1] ?? null);
+  // (told apart from the flat map only while that's over them)
+  if (state.view.zoom > 1) handsBefore(model, ahead);
+  else noHandsBefore();
 }

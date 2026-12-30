@@ -5,7 +5,7 @@
 // the party's frames, `clearOverlays` in `menus.ts`, or where a finger put it, `overlayPlace.ts`: its `--clear-x` and
 // `--clear-y`), which the column here follows each frame. Its sizes are px of the lobby's layout (`#diag` was scaled
 // by `--ui` whole).
-import { Panel, onFrame } from './kit/panel';
+import { LAYERS, Panel, layer, onFrame } from './kit/panel';
 import { pressable, standIn } from './kit/press';
 import { runsOf, RunLine, type StyleOf } from './kit/runs';
 import { scrolls } from './kit/scroll';
@@ -203,8 +203,10 @@ function follow(): void {
   const shows = columnShows();
   if (!column && !shows) return;
   if (!column) {
-    const root = new Panel(null, { position: 'absolute', direction: 'column', alignItems: 'start', gap: GAP }, {},
-      'ui');
+    // (over whatever window is open: switched on, they're wanted there most. In the HUD's layer the large map and its
+    // backdrop lay over them, from the owner: "FPS pane should overlay the map (and anything)")
+    const root = new Panel(layer(LAYERS.panes), { position: 'absolute', direction: 'column', alignItems: 'start', gap: GAP },
+      {}, 'ui');
     column = { root, perf: makePerf(root, page) };
     drawNetLog(root);
   }

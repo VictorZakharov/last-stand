@@ -19,11 +19,15 @@ const SCREEN_LINE = /^\s*screen:\s*'(\d+)x(\d+)@([\d.]+)',?\s*$/m;
  * two minutes of the game at 20 frames a second, `decisionWaves`) take longer. With only every command's 20 minutes,
  * a state that never returned on a phone's screen held the server 8 to 14 minutes till stopped, naming none (#386).
  */
-const STATE_TIMEOUT_MS = Number(process.env.LAB_UI_STATE_TIMEOUT_MS) || 4 * 60_000;
+const STATE_TIMEOUT_MS = 4 * 60_000;
+/** how many times as long a state run only by name may take: they are films, hundreds of frames pictured one by one */
+const NAMED_TIMES = 3;
 
 /** The limit on state `state`'s work on the page (side.mjs `commandLimitOf`), naming it where it stops. */
 function stateLimit(state) {
-  return { ms: STATE_TIMEOUT_MS, at: `the state ${state}`, setBy: 'LAB_UI_STATE_TIMEOUT_MS sets a state\'s limit' };
+  const usual = WHEN_NAMED.has(state) ? STATE_TIMEOUT_MS * NAMED_TIMES : STATE_TIMEOUT_MS;
+  const ms = Number(process.env.LAB_UI_STATE_TIMEOUT_MS) || usual;
+  return { ms, at: `the state ${state}`, setBy: 'LAB_UI_STATE_TIMEOUT_MS sets a state\'s limit' };
 }
 
 /** The place in the run of the state module `file` holds as `text`: its one `order: n` line's number. */
@@ -69,6 +73,14 @@ export function uiStateScreensIn(folder) {
   return screens;
 }
 
+/** The states in `folder` run only when they're named (`whenNamed: true`): a film for a PR's clip checks nothing the
+ *  state it films doesn't, and one held a whole run's page past its limit, the 250 states after it never run. */
+export function whenNamedIn(folder) {
+  const files = readdirSync(folder).filter((name) => name.endsWith('.ts'));
+  const named = files.filter((file) => /^ {2}whenNamed: true,/m.test(readFileSync(join(folder, file), 'utf8')));
+  return new Set(named.map((file) => basename(file, '.ts')));
+}
+
 /**
  * The report of state `state` run on `side` with `command`, its pictures sent one at a time and put in `hold` (a
  * film's, sent at once at 1920x1080, were a message past Node's longest string: it ended the whole lab with
@@ -101,6 +113,8 @@ function leftUnrun(states) {
 export const UI_STATES = uiStatesIn(UI_STATES_DIR);
 /** the states' own screens, by their names (`uiStateScreensIn`) */
 const UI_STATE_SCREENS = uiStateScreensIn(UI_STATES_DIR);
+/** the states left out of a run that names none (`whenNamedIn`) */
+const WHEN_NAMED = whenNamedIn(UI_STATES_DIR);
 /** the screen a page is booted on (side.mjs `contextOptionsAt`), put back after a state on a screen of its own */
 const BOOT_SCREEN = { width: 1920, height: 1080, ratio: 1 };
 
@@ -113,6 +127,7 @@ export default {
     + 'labels\' boxes as shares of the window, the game\'s cursor over all of it and every digit shown on its line: '
     + 'with --screens, whether the UI is the same share of the screen on both (tools/lab/out/ui)',
   options: {
+    'gpu-worker': { kind: 'switch', help: 'draw WebGPU on the dedicated Bulwark worker' },
     resize: {
       kind: 'screenList', usage: 'WxH[@ratio],...',
       help: 'reopen each selected state at each size on one page, keeping the same game (use --screens for two fresh boots)',
@@ -175,6 +190,8 @@ export default {
       kind: 'switch',
       help: 'count panel work without pictures. The canary forces a full sheet pass',
     },
+    webgl2: { kind: 'switch', help: 'the UI drawn by the WebGL2 renderer' },
+    worker: { kind: 'switch', help: 'the same on its render worker' },
     cost: {
       kind: 'switch',
       help: 'say what the UI kit\'s screens cost the main thread each frame in each state, by the browser\'s '
@@ -194,7 +211,8 @@ export default {
   },
   async each(side, options, session) {
     // (a state at a time, in the order they run: a 4K screen's ten pictures sent back at once closed the browser)
-    const states = UI_STATES.filter((state) => (options.states ?? UI_STATES).includes(state));
+    const chosen = options.states ?? UI_STATES.filter((state) => !WHEN_NAMED.has(state));
+    const states = UI_STATES.filter((state) => chosen.includes(state));
     if (options.resize && (options.screen || options.screens || !options.states)) {
       throw labError('ui --resize needs --states and takes the place of --screen or --screens');
     }

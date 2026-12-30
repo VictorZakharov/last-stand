@@ -64,6 +64,12 @@ export default {
         + 'tiles (a Mac\'s, a phone\'s) pays for and this PC\'s clock can\'t show',
     },
     heroes: HEROES_OPTION,
+    map: {
+      kind: 'number',
+      usage: 'zoom',
+      help: 'with --village, the large map open, this many times closer (1: lying whole), and its sheet timed by '
+        + 'itself, taken out and put back in turns',
+    },
     room: {
       kind: 'text',
       usage: 'id',
@@ -109,6 +115,8 @@ export default {
     if (options.wave && options.village) throw labError('passes --wave: a fight\'s, not with --village');
     if (options.heroes && !options.village) throw labError('passes --heroes: with --village');
     if (options.room !== undefined && !options.village) throw labError('passes --room: with --village');
+    if (options.map !== undefined && !options.village) throw labError('passes --map: with --village');
+    if (options.map !== undefined && !(options.map >= 1)) throw labError('passes --map: 1 or more');
     if (options.room !== undefined && options.heroes) throw labError('passes --room: without --heroes');
     if (options.device) playAsDevice(options);
   },
@@ -126,6 +134,7 @@ export default {
       turns: options.turns,
       targets: Boolean(options.targets),
       heroes: Boolean(options.heroes),
+      map: options.map,
       room: options.room,
       paused: Boolean(options.paused),
       village: Boolean(options.village),
