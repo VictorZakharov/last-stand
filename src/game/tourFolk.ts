@@ -102,6 +102,9 @@ export function gatherVillagers() {
       gait.standOrWalk(gait.stands(0));
       emotePose(j, odo.hands, 'wave', t - 1.3, Math.min(1, (t - 1.3) * 2, (4.2 - t) * 2));
       for (const { hand, waving } of found.hands) poseHand(hand, waving ? 0.12 : 0.28, waving ? 0.5 : 0.12);
+      // keeper.pose already dressed him before the shoulder adjustment. Fit the final pose
+      // without stepping the apron a second time.
+      keeper.worn.real?.body.frame(0);
       odo.root.updateMatrixWorld(true);
       odo.worn.frame(dt);
     },

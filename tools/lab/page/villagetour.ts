@@ -15,6 +15,7 @@ import { G } from '../../../src/state';
 import { role } from '../../../src/net/role';
 import { DirectionalLight, Mesh, UnlitMaterial, shapes, Vec3 } from './sceneApi.ts';
 import { readOpaque } from './pixels';
+import { drawNow } from './light';
 import { holdHour } from '../../../src/game/clock';
 import { readCookie, writeCookie } from '../../../src/core/cookies';
 import { programsCompiledInGame } from '../../../src/core/shaders';
@@ -482,13 +483,38 @@ async function greetingHands(lab: Lab, plant = false): Promise<Found> {
   const hands = [odo.hands.R, odo.hands.L, ...hollis.hands, ...keeper.handBones];
   const labels = ['Odo R', 'Odo L', 'Hollis L', 'Hollis R', 'Bertram L', 'Bertram R'];
   const drawing = lab.drawing, paused = G.paused;
-  const shown = hands.map(h => h.vis.visible);
+  // The visible hands now belong to each resident's body. Collapse just their skinning bones
+  // onto the wrist for the comparison, drawing directly so the tour cannot re-pose them.
+  const owners = [odo, odo, hollis, hollis, keeper, keeper];
+  const palms = owners.map(({ worn }, i) => {
+    const side = labels[i].slice(-1);
+    const bones = worn.real?.body?.skeleton.bones ?? [];
+    const wrist = bones.find(b => b.name === 'dressed hand.' + side);
+    const digits = bones.filter(b => b.name.startsWith('dressed finger') && b.name.endsWith('.' + side));
+    if (!wrist || !digits.length) throw new Error(labels[i] + ': no hand bones on the dressed body');
+    const saved = [wrist, ...digits].map(b => ({ b, at: b.position.clone(), scale: b.scale.clone() }));
+    return {
+      hide() {
+        for (const { b } of saved) {
+          b.position.copy(wrist.position);
+          b.scale.setScalar(0.001);
+        }
+      },
+      restore() {
+        for (const { b, at, scale } of saved) {
+          b.position.copy(at);
+          b.scale.copy(scale);
+        }
+      },
+    };
+  });
   const problems: string[] = [], lines: string[] = [];
   try {
     G.paused = true;
     lab.drawing = true;
-    if (plant) hands[0].vis.visible = false;
     await lab.step(2);
+    if (plant) palms[0].hide();
+    drawNow(lab);
     const areas = hands.map(h => {
       const at = h.vis.localToWorld(new Vec3(0, -0.085, 0));
       const p = onScreen(lab, at.x, at.y, at.z)!;
@@ -497,8 +523,8 @@ async function greetingHands(lab: Lab, plant = false): Promise<Found> {
         top: Math.round((1 - p.y) * innerHeight / 2 - size / 2), width: size, height: size };
     });
     const before = areas.map(area => readOpaque(area).data);
-    for (const h of hands) h.vis.visible = false;
-    await lab.step(1);
+    for (const palm of palms) palm.hide();
+    drawNow(lab);
     for (const i of hands.keys()) {
       const after = readOpaque(areas[i]).data;
       let changed = 0;
@@ -512,7 +538,7 @@ async function greetingHands(lab: Lab, plant = false): Promise<Found> {
       if (changed < after.length * 0.02) problems.push(line);
     }
   } finally {
-    hands.forEach((h, i) => { h.vis.visible = shown[i]; });
+    for (const palm of palms) palm.restore();
     G.paused = paused;
     lab.drawing = drawing;
     await lab.step(1);
