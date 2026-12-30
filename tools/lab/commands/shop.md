@@ -5,7 +5,12 @@ middle of the room.
 ```
 npm run lab -- shop              # the pictures, the costs, what hangs and what rests
 npm run lab -- shop --canary     # four faults planted, each of which must be found
+npm run lab -- shop --shots none    # measure the room and its supports without taking pictures
+npm run lab -- shop --shots window  # inspect the front, back and west windows without running the measures
 ```
+
+Check the window sills against the wall openings in these close-ups. Run the measurements separately
+to check the shields, scroll rack, books and vases against their actual supports.
 
 It fails when the shop costs more than `SHOP_BUDGET` (`page/shop.ts`, each raise with its reason beside it), when a hung
 thing stands off its wall or goes into it, or when a resting thing lies on nothing that holds it.
