@@ -21,8 +21,8 @@ import { pointScale } from '../../../core/renderer';
  *  within so far of its middle (m) */
 interface Set { size: number; back: number; up: number; throat: Throat; covered: 'hood' | number }
 const SET: Readonly<Record<HeroModel, Set>> = {
-  warrior: { size: 1, back: 0, up: 0, throat: THROATS.warrior, covered: 0.078 },
-  mage: { size: 1, back: 0, up: 0, throat: THROATS.mage, covered: 'hood' },
+  warrior: { size: 1.09, back: 0, up: 0, throat: THROATS.warrior, covered: 0.078 },
+  mage: { size: 1.08, back: 0, up: 0, throat: THROATS.mage, covered: 'hood' },
   ranger: { size: 1, back: 0, up: 0, throat: THROATS.ranger, covered: 'hood' },
 };
 /** From how many pixels a metre of him he's shown in each (his head is 24 cm): what he's grown in, whole or with one hair in

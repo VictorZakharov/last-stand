@@ -180,6 +180,7 @@ import {
 } from './core/quality';
 /** the heroes' detail at or under which their hands are sculpted coarse (Very low's 0.2) */
 const COARSE_HANDS_UNDER = 0.2;
+import { faceShare } from './core/faceView';
 import { framesUncapped, runFrames } from './core/frameLoop';
 import { pacedStep } from './core/framePace';
 import { caughtUp, frameCatchesUp, holdTicks, stepTo, tickDue, tickTo, ticksHeld, TICK_LOOK_MS } from './core/steadySteps';
@@ -1577,7 +1578,7 @@ function syncView(): void {
     && !dev?.wantsCursor();
   // (a finger looks by dragging over the world: no pointer to lock, ui/touch.ts)
   wantPointerLock(look && !input.touchMode);
-  followClass(crosshair, 'hidden', view === 'top');
+  followClass(crosshair, 'hidden', view === 'top' || faceShare() > 0.1);
   followClass(lookHint, 'hidden', !look || pointerLocked() || input.touchMode);
   updateAltCursor();
 }

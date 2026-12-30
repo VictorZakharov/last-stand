@@ -43,7 +43,7 @@ import type { FurnitureId } from '../../furniture/data/furniture';
 import { disposeFurnitureModel, furnitureModel, furnitureView } from '../../furniture/ui/furnitureView';
 import { lastFrameMs } from '../../perf/frameParts';
 import { stillMaking } from '../kit/drawn';
-import { heroHead, HEADS_COMING } from '../../entities/models/person/heroHead';
+import { heroHead } from '../../entities/models/person/heroHead';
 import { heldOf, heroOf, isHeroArt, posed, startingGear, type HeroArt } from './heroArt';
 
 /** how many frames one of the folk's pictures waits for his room to build him (asked for as the hero walks in) */
@@ -494,7 +494,6 @@ function* stagedSteps(next: Who): Generator<void, Making, undefined> {
     yield* timedSteps(`${next}: posed`, posed(model, heldOf(next)));
     ({ root, letGo } = model);
     ({ scene, camera } = piece(`${next}: staged and framed`, () => actionStaged(model, heldOf(next))));
-    yield* model.sharpen(camera.position.distanceTo(root.position));
     yield* handedOver(next, root);
     return { id: next, root, scene, camera, letGo, fov: camera.fov, center: false, large: true, tries: 0 };
   } else {
@@ -571,7 +570,7 @@ function* steps(): Generator<void, void, undefined> {
 type Shown = Pick<Model, 'root' | 'animate' | 'joints'> & Pick<Making, 'letGo'>;
 
 /** `model` once he has his grown head on, the body and clothes that come with one following him as he's posed. */
-function* headed(model: Model): Generator<void, Shown & { sharpen: (away: number) => Generator<void, void, undefined> }, undefined> {
+function* headed(model: Model): Generator<void, Shown, undefined> {
   const head = heroHead(model);
   let come = !head || portraitPlant.allAtOnce;
   void head?.ready.then(() => { come = true; });
@@ -582,12 +581,6 @@ function* headed(model: Model): Generator<void, Shown & { sharpen: (away: number
       model.animate(now);
       head?.frame(now.dt);
       // (how far the game's own camera is says nothing of a picture)
-      head?.seenFrom(Infinity);
-    },
-    // (as fine as he's drawn `away` metres off, waited for a while)
-    *sharpen(away) {
-      head?.seenFrom(away);
-      for (let f = 0; HEADS_COMING.size && f < FOLK_WAIT && !portraitPlant.allAtOnce; f++) yield;
       head?.seenFrom(Infinity);
     },
   };

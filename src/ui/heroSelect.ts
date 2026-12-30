@@ -14,7 +14,7 @@ import { spendPress, wasPressed } from '../core/input';
 import { sfx } from '../core/audio';
 import { outline } from './overlay/outline';
 import { openHall, closeHall, dragHall, dropHall, focusHall, frameHall, hallAlong, hallFocus, hallSlots,
-  hallPlinth, hallPlayable, hallProgress, hallOpen, type HallSlot } from '../game/hall';
+  hallPlinth, hallPlayable, hallProgress, hallOpen, zoomHall, type HallSlot } from '../game/hall';
 import { placeSilhouette } from './heroProgress';
 import { makeSkillSlot } from './hud';
 import { hideTooltip } from './tooltip';
@@ -108,6 +108,12 @@ export function initHeroSelect(h: HeroSelectHooks): void {
       lightHero(!press?.dragging && e.pointerType === 'mouse' ? heroAt(e.clientX, e.clientY) : -1);
     });
     el.addEventListener('pointerleave', () => lightHero(-1));
+    // (from the owner: "mouse wheel zoom in hero selection, since now characters actually look good")
+    el.addEventListener('wheel', (e) => {
+      if (!hallOpen() || !e.deltaY || e.ctrlKey) return;
+      e.preventDefault();
+      zoomHall(-Math.sign(e.deltaY));
+    }, { passive: false });
     el.addEventListener('pointerup', (e) => {
       if (!press) return;
       const p = press;

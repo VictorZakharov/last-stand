@@ -1,6 +1,7 @@
 // Keyboard + mouse state. `pressed` holds keys that went down this frame. Touch controls
 // (ui/touch.ts) feed the same state: a move stick, held skill keys and an aim point.
-import { Hit, Node, Plane, Ray, Raycaster, Vec2, Vec3 } from '../engine/api/index.ts';
+import { Hit, Node, PerspectiveCamera, Plane, Ray, Raycaster, Vec2, Vec3 } from '../engine/api/index.ts';
+import { aimedFrom } from './faceView';
 import { DUMMY_SACK_BOTTOM } from '../data/foes/dummy';
 import { keyDeliveryDelay } from './keyDelivery';
 import { G } from '../state';
@@ -618,7 +619,7 @@ export function updateInputRay(): void {
 /** The crosshair's aim: what's under it (`aimAlong`), or the point aim range along it. */
 function aimAtCenter(): void {
   ndc.set(0, 0);
-  ray.setFromCamera(ndc, G.camera);
+  ray.setFromCamera(ndc, aimedFrom(G.camera as PerspectiveCamera));
   aimAlong(CAMERA.aimRange, true);
 }
 

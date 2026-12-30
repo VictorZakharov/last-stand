@@ -3,7 +3,7 @@
 // net/role.ts `dealsDamage`), the lobby's own hero hidden meanwhile. The camera comes to the hero in focus, lit by a key
 // light and a rim light from the pool (fx/lights.ts: the count never changes), and he shows off a skill of his as it
 // arrives (`HallDef.showcase`). Every hero's programs are warm before it opens (game/warm.ts, the `heroes` need).
-import { Color, Frustum, LitMaterial, Mat4, Material, Mesh, Node, Sphere, Vec3, WebGPUCoordinateSystem } from '../engine/api/index.ts';
+import { Color, Frustum, LitMaterial, Mat4, Material, Maths, Mesh, Node, Sphere, Vec3, WebGPUCoordinateSystem } from '../engine/api/index.ts';
 import { G } from '../state';
 import { CLASSES, CLASS_IDS } from '../data/classes/index';
 import { crowdFar } from '../entities/models/crowd';
@@ -18,6 +18,7 @@ import { clearProjectiles } from '../combat/projectiles';
 import { clearEffects } from '../fx/effects';
 import { flash, release, type LightSlot } from '../fx/lights';
 import { particles } from '../fx/particles';
+import { faceOn } from '../core/faceView';
 import { stageCamera, type Shot } from '../core/renderer';
 import { TAU } from '../util';
 import { groundHeight } from '../world/ground';
@@ -47,8 +48,12 @@ const ROW = { facing: 0 };
  *  m higher there (`frameHall`: at his chest, he stood behind the heroes' names and the panel); the field of view,
  *  and how far it drifts round him (rad, with reduced motion none) over `driftS` s */
 const SHOT = { back: 6.4, high: 2.3, at: 1.35, middle: 0.8, fov: 30, drift: 0.07, driftS: 14, upright: 0.3 };
-/** The key light (warm, ahead of him and up to one side) and the rim light (cold, behind him), from the pool */
-const KEY = { color: 0xffd2a0, intensity: 12, distance: 3.4, ahead: 1.4, side: 0.3, up: 2.1 };
+/** The shot rolled all the way in (`zoomHall`): the camera `back` m in front of the middle of his face, `up` m over it, in
+ *  `steps` turns of the wheel, and how fast it follows one (`stageCamera`'s glide). */
+const NEAR = { back: 1.7, up: 0.02, steps: 8, glide: 9 };
+/** The key light (warm, ahead of him and up to one side) and the rim light (cold, behind him), from the pool. The key's as
+ *  far off as lights his face and his hands alike: a pace before him it lit his face white, and it bloomed */
+const KEY = { color: 0xffd2a0, intensity: 27, distance: 4.6, ahead: 2.3, side: 0.3, up: 2.3 };
 /** the most light a highlight on a hero reflects (`Player.shine`): near, the key's glint on steel bloomed */
 const SHINE = 0.55;
 /** A glowing weapon head (the mage's staff's crystal) in the hall, kept under the bloom's threshold (a luminance of
@@ -345,6 +350,7 @@ export function openHall(focusId: string, step?: () => Promise<void>, eager = fa
     slot.playable ||= hasSpare(slot);
   }
   opened = G.time;
+  rolled = 0;
   lights = [flash({ ...KEY, life: 1, hold: Infinity }), flash({ ...RIM, life: 1, hold: Infinity })];
   focusHall(Math.max(0, CLASS_IDS.indexOf(focusId)), true);
   if (step) startRow(step, eager);
@@ -1177,8 +1183,39 @@ function shotAlong(along: number, t: number, glide?: number): Shot {
   const lift = upright ? SHOT.upright : 0;
   const pos = new Vec3(at.x + Math.sin(yaw) * back, at.y + SHOT.high + lift, at.z + Math.cos(yaw) * back);
   const aim = (upright ? SHOT.middle : SHOT.at) + lift;
-  return { pos, look: new Vec3(at.x, at.y + aim, at.z), fov: SHOT.fov, glide };
+  const look = new Vec3(at.x, at.y + aim, at.z);
+  if (rolled > 0) {
+    // (as much nearer a turn wherever he is: the same share of the way left to him)
+    const face = faceOf(nearest(along), at), left = (NEAR.back / back) ** (rolled / NEAR.steps);
+    const share = (1 - left) / (1 - NEAR.back / back), far = back * left;
+    look.lerp(face, share);
+    pos.set(look.x + Math.sin(yaw) * far, Maths.lerp(pos.y, face.y + NEAR.up, share), look.z + Math.cos(yaw) * far);
+  }
+  return { pos, look, fov: SHOT.fov, glide: glide ?? (G.time < rolledTill ? NEAR.glide : undefined) };
 }
+
+/** how far the camera is rolled in on the hero in focus (turns of the wheel), and the game time it's followed fast till */
+let rolled = 0;
+let rolledTill = 0;
+/** how long after a turn of the wheel the camera follows as fast (s) */
+const ROLLED_FOR = 0.8;
+
+/** The camera rolled `turns` nearer the hero in focus, to his face, or back (under 0). */
+export function zoomHall(turns: number): void {
+  const now = Maths.clamp(rolled + turns, 0, NEAR.steps);
+  if (now === rolled) return;
+  rolled = now;
+  rolledTill = G.time + ROLLED_FOR;
+}
+
+/** The middle of hero `i`'s face, wherever his showcase has it, or where it will be before he has come (`at`: his
+ *  plinth's top). */
+function faceOf(i: number, at: Vec3): Vec3 {
+  const joint = slots[i]?.hero?.player.model.joints?.head, face = new Vec3(at.x, at.y + FACE_AT, at.z);
+  return joint ? faceOn(joint, face) : face;
+}
+/** how high a hero's face is before he has come (m) */
+const FACE_AT = 1.75;
 
 /** The camera `k` times as far back as the shot's own (1 or more): an upright screen leaves the hero a share of its
  *  height above the panel, and he's framed for all of it at 1 (ui/heroSelect.ts `layOut`); `up`: an upright

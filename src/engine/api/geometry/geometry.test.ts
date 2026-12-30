@@ -149,3 +149,16 @@ test('toNonIndexed lays it out a vertex a corner; unindexed already, it is itsel
   assert.deepEqual(Array.from(laid.attributes.position.array), [0, 1, 0, 1, 0, 0, 0, 0, 0]);
   assert.equal(laid.toNonIndexed(), laid);
 });
+
+test('the ball round plain numbers is the one round the same places read a point at a time', () => {
+  const places = Array.from({ length: 300 }, (_, i) => Math.sin(i * 12.9898) * (1 + (i % 7)));
+  const plain = new Geometry().setAttribute('position', new Attribute(new Float32Array(places), 3));
+  const doubles = new Geometry().setAttribute('position', new Attribute(new Float64Array(Float32Array.from(places)), 3));
+  plain.computeBoundingSphere();
+  doubles.computeBoundingSphere();
+  assertNear([plain.boundingSphere!.radius], [doubles.boundingSphere!.radius], 'its radius');
+  assertNear(plain.boundingSphere!.center.toArray(), doubles.boundingSphere!.center.toArray(), 'its middle');
+  const none = new Geometry().setAttribute('position', new Attribute(new Float32Array(0), 3));
+  none.computeBoundingSphere();
+  assert.equal(none.boundingSphere!.radius, 0);
+});

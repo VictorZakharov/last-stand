@@ -52,6 +52,8 @@ const CAMERAS: readonly YardCamera[] = [
   { name: 'gate', eye: [YARD.gateAt - 1.0, 2.9, -12.8], at: [0.2, 0.9, 1], hero: [YARD.gateAt + 0.4, -8.8] },
   { name: 'inside', eye: [YARD.gateAt, 1.75, -6.6], at: [1.6, 1.0, 4], hero: [-3.4, -4.4] },
   { name: 'above', eye: [0, 22, -9], at: [0, 0, -0.2], hero: [0, -2.4] },
+  // (his face beside his hands, clothes and what stands round him: lit alike at any hour)
+  { name: 'hero', eye: [0.45, 1.6, 1.75], at: [0, 1.35, 0.05], hero: [0, 0] },
   { name: 'archers', eye: [4.4, 1.9, -1.6], at: [9.2, 0.8, 0.2], hero: [2.4, -2.6], close: true },
   { name: 'target', eye: [7.3, 1.35, -2.5], at: [8.95, 1.1, -2.9], hero: [2.4, 1.6], close: true },
   { name: 'sandbag', eye: [-6.6, 1.55, 4.0], at: [-7.6, 1.2, 5.4], hero: [-2, -2.4], close: true },

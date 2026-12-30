@@ -10,7 +10,7 @@ npm run lab -- yardlook --ab                        # beside main
 npm run lab -- yardlook --canary                    # the dressing taken out first: its count must read nothing
 ```
 
-- **Cameras:** `corner`, `gate`, `inside` and `above` at every hour; `archers`, `target`, `warriors`, `sandbag`,
+- **Cameras:** `corner`, `gate`, `inside`, `above` and `hero` (his face beside his hands and clothes) at every hour; `archers`, `target`, `warriors`, `sandbag`,
   `post`, `mending`, `barrel`, `weapons`, `flag` and `tally` close up, at the first hour alone. They are in the yard's own frame (`CAMERAS` in `page/yardLook.ts`).
 - **Counts:** each frame drawn with the dressing's group (`yard dressing`) and without it at one moment, by the engine's
   own counts of draws and triangles. The sun's kept shadow map is not in them.

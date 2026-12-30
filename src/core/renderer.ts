@@ -19,6 +19,7 @@ import { groundHeight } from '../world/ground';
 import { keepOffPosts, postsReach } from './nearPosts';
 import { CAMERA } from '../data/balance';
 import { clamp, damp } from '../util';
+import { faceTakes, leaveFace, settleFace, towardsFace } from './faceView';
 import { sortBlendedFrom, updateSeeThrough } from './seeThrough';
 import { builtOpening, fenceOpened, holeOpening, propsHideHim, propsOpening } from './heroHidden';
 import type { QualityPreset } from '../data/quality';
@@ -590,7 +591,7 @@ export function soarView(m: number, pull: number): void { rig.soarTo = m; rig.pu
 export function flashHurt(amount: number): void { rig.hurt = Math.min(1, rig.hurt + amount); }
 /** How near to nothing the local hero's Health is shown (0 not at all, 1 nothing left) and the heart's beat (core/lowLife.ts). */
 export function setLowLife(low: number, beat: number): void { grade.uniforms.uLow.value = low; grade.uniforms.uBeat.value = beat; }
-export function setZoom(z: number): void { rig.targetZoom = clamp(z, zoomLeast(), zoomMost()); }
+export function setZoom(z: number): void { leaveFace(); rig.targetZoom = clamp(z, zoomLeast(), zoomMost()); }
 
 /** How far the top view is tilted from its closest towards its usual pitch at `zoom` (0 to 1). */
 const topTilt = (zoom: number): number => clamp((zoom - CAMERA.minZoom) / (1 - CAMERA.minZoom), 0, 1);
@@ -635,6 +636,7 @@ const boomLeast = (): number => Math.min(CAMERA.third.minBoom, zoomHeld?.boom ??
  * is always given back, a run's start included (nothing else sets it).
  */
 export function holdZoom(range: RoomHold | null, giveBack = true): void {
+  leaveFace(true);
   if (range) {
     const own = zoomHeld?.own ?? rig.targetZoom;
     const ownBoom = zoomHeld?.ownBoom ?? rig.targetBoom;
@@ -686,6 +688,9 @@ export function zoomBy(notches: number): void {
   if (zoomTaker) { zoomTaker(notches); return; }
   // (through the eyes where the lens may zoom, the wheel forward or a pinch outwards zooms it in, back or inwards out)
   if (rig.view === 'first' && lensAllowed && notches !== 0) { lensByStep = notches < 0; return; }
+  // (at a view's closest the wheel goes on, to his face)
+  const closest = rig.view === 'third' ? rig.targetBoom <= boomLeast() * 1.001 : rig.targetZoom <= zoomLeast() * 1.001;
+  if (rig.view !== 'first' && faceTakes(notches, closest)) return;
   // over the shoulder the wheel pulls the camera in or out; through the eyes it does nothing
   if (rig.view === 'third') { rig.targetBoom = clamp(rig.targetBoom * CAMERA.zoomStep ** notches, boomLeast(), CAMERA.third.maxBoom); return; }
   if (rig.view !== 'top') return;
@@ -712,6 +717,7 @@ export const lookFacing = (): number | null => (rig.view === 'first' ? rig.yaw +
 /** Switch view, gliding there from wherever the camera is now. */
 export function setView(v: ViewMode): void {
   if (v === rig.view) return;
+  leaveFace(true);
   const cam = G.camera;
   rig.fromPos.copy(cam.position); rig.fromQuat.copy(cam.quaternion); rig.fromFov = cam.fov;
   rig.blend = 0;
@@ -914,6 +920,7 @@ export function setViewShift(x: number, y: number, cut = false): void {
 export function settleCamera(focus: Vec3): void {
   rig.focus.set(focus.x, 0, focus.z);
   rig.zoom = rig.targetZoom; rig.yaw = rig.targetYaw; rig.boom = boomNow = rig.targetBoom;
+  settleFace();
   rig.shake = rig.kick = rig.kickTo = rig.roll = rig.rollTo = rig.hurt = 0;
   rig.impulseAt = -Infinity;
   rig.lift = rig.liftTo = rig.tip = rig.tipTo = 0;
@@ -1583,6 +1590,17 @@ export function updateCamera(dt: number, focus: Vec3, height: number, floor = 0)
       heldEyes(cam.position, dt);
     }
     cam.lookAt(_look.copy(cam.position).add(_fwd));
+  }
+  const head = focus === G.player?.pos ? G.player.model.joints?.head : null;
+  if (!head) leaveFace(true);
+  else if (rig.view !== 'first') {
+    // (a fight keeps the camera behind him: come round to his front, he'd fight what he can't see)
+    if (rig.view === 'third' && G.enemies.length) leaveFace();
+    const closer = towardsFace(cam, dt, _look.set(focus.x, floor, focus.z), head, rig.view === 'third' ? rig.look : null, fov, near);
+    if (closer) {
+      ({ fov, near } = closer);
+      cameraClear(cam.position, focus.x, floor + height * 0.9, focus.z);
+    }
   }
   _viewEye.copy(cam.position);
   if (rig.blend < 1 && rig.fromScene) {
