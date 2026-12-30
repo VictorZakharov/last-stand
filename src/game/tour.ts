@@ -440,13 +440,20 @@ export function startTour(options: TourOptions = {}): boolean {
   mark('asked');
   reserveCameraRoom('home');
   // (its level still to be read where Auto hasn't settled at the top: a new player's is at Low)
-  if (allReady() && !tourReads()) { begin(options); return true; }
   if (state.preparing) return true;
+  // The last room can finish before the hall's quality check. Never fly while it can still change the level.
+  if (!ahead && allReady() && !tourReads()) { begin(options); return true; }
   state.preparing = true;
   const work = readyingWhile('Readying the tour', async (progress) => {
-    aheadTold = progress;
-    await ahead;
-    await ready(progress);
+    if (ahead) {
+      aheadTold = progress;
+      await ahead;
+      aheadTold = null;
+      ahead = null;
+    }
+    // The hall may have finished while we waited. Recheck a tentative level in the village
+    // and rebuild anything the hero choice changed, but don't repeat a completed warm-up.
+    if (!allReady() || tourReads()) await ready(progress);
   }).then(() => begin(options));
   void work.catch((error: unknown) => {
     console.error('the tour could not be readied', error);

@@ -771,6 +771,7 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'hidden' | 'su
     take(-SAMPLE, 'in');
   });
   if (!isWarm('heroes') || !isWarm('rooms')) coldProblems.push('Tour started before its cast was ready');
+  const levels = new Set([qualityLevel()]);
   // The manual clock starts after presentation just as playback does. Keep the first draw timed separately.
   const opening = window.__labClock.realNow();
   await lab.step(1);
@@ -792,6 +793,7 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'hidden' | 'su
     await lab.step(1);
     // waitForTour has already yielded through the cold builds. Only the game clock drives this flight.
     if (!tourOn()) break;
+    levels.add(qualityLevel());
     const t = tourTime();
     const here = stopOf(t);
     if (night && G.arena.village.night < 0.95) nightLost = true;
@@ -850,6 +852,8 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'hidden' | 'su
       r.jerk.toFixed(0).padStart(7)} ${r.speed.toFixed(2).padStart(6)} ${r.lens.toFixed(1).padStart(6)}`);
   }
   const problems = flightProblems(readings).concat(coldProblems);
+  lines.push('Quality from takeoff through the return: ' + [...levels].join(', '));
+  if (levels.size > 1) problems.push('Graphics quality changed during the flight');
   if (night) {
     if (nightLost) problems.push('Night lighting lost during flight');
   }
@@ -1136,6 +1140,34 @@ async function yardReplay(lab: Lab, moments: Pictured[], quick: boolean): Promis
   }
 }
 
+/** Replay from the near side of the live fire, where the hero used to block the party shot. */
+async function campfireReplay(lab: Lab, moments: Pictured[], quick: boolean): Promise<Found> {
+  const { hero } = snapshot();
+  const facing = G.player.facing;
+  const [x, z] = CAMPFIRE;
+  const problems: string[] = [];
+  try {
+    lab.player.place(new Vec3(x + 0.6, G.arena.groundHeight(x + 0.6, z - 1.4), z - 1.4), 0);
+    await lab.until(cameraSettled, 600, 'camera still moving beside the campfire');
+    if (!G.player.obj.visible || Math.hypot(G.player.pos.x - x, G.player.pos.z - z) > 2.5) {
+      throw new Error('No visible hero beside the campfire before replay');
+    }
+    if (!startTour({ silent: true, manual: true })) throw new Error('Campfire replay did not start');
+    await waitForTour(lab);
+    await at(lab, 24.2);
+    if (G.player.obj.visible) problems.push('The hero blocked the campfire during replay');
+    if (!quick) moments.push(await lab.screen('campfire-replay', ['Replay from beside the campfire']));
+    skipTour();
+    await lab.step(READ_FRAMES);
+    if (!G.player.obj.visible) problems.push('The hero stayed hidden after skipping at the campfire');
+    return { lines: ['Campfire replay checked before the flight, during the party shot and after Skip'], problems };
+  } finally {
+    if (tourOn()) skipTour();
+    lab.player.place(hero, facing);
+    await lab.step(SETTLE);
+  }
+}
+
 /** The pause menu's button begins the tour, closes the pause menu, and a skip leaves it all as it was. */
 async function replay(lab: Lab): Promise<Found> {
   const problems: string[] = [];
@@ -1395,6 +1427,7 @@ export async function villagetour(lab: Lab, options: VillageTourOptions): Promis
   async function checkReplays(): Promise<void> {
     take(await heldQuality(lab));
     take(await yardReplay(lab, moments, !!options.quick));
+    take(await campfireReplay(lab, moments, !!options.quick));
     take(await clipsRead(0));
     take(await narration(lab, moments, !!options.quick));
     take(await resumedVoice(lab));
