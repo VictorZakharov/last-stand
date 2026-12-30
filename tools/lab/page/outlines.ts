@@ -7,7 +7,7 @@
 // training dummy in the yard with the hero beside it (a held skill's target: none of its outline round him), a duel's
 // rival (a stand-in no camera draws: the outline goes round his hero), and every seat in the village. The tavern's
 // mug is a plain mesh, the simplest of them, and isn't stood at.
-// Canaries: his outline read against the whole scene hidden (every pixel of it inside what changed: an edge inside
+// Canaries: his outline read against the whole scene (every pixel of it inside what's drawn: an edge inside
 // the thing; his head alone can't be outlined, his body drawn as one on his root), and the outline round him read
 // against his head alone (a shape far from the thing, as his glove was when the engine skinned the mask from the
 // inverse of where he was bound), and the training dummy outlined with the hero beside it (the hero outlined with
@@ -27,7 +27,6 @@ import { hallFocus, hallHeroes } from '../../../src/game/hall';
 import { outline, type OutlineTarget } from '../../../src/ui/overlay/outline';
 import { FAR_MOST, INSIDE_MOST, outlineShape, type OutlineShape } from './outlineShape';
 import { percent } from './rustPlain';
-import { lateCompiles } from '../../../src/core/shaders';
 import { foeOutline } from '../../../src/combat/skills/targetOutline';
 import { Rival } from '../../../src/entities/rival';
 
@@ -217,6 +216,7 @@ function judged(name: string, shape: OutlineShape): { line: string; wrong: strin
   if (shape.pixels === 0) wrong.push('no outline drawn');
   if (shape.inside > INSIDE_MOST) wrong.push(`${percent(shape.inside)} of the outline inside the thing`);
   if (shape.far > FAR_MOST) wrong.push(`${percent(shape.far)} of the outline far from the thing`);
+  wrong.push(...shape.late.map((late) => `a pipeline first asked for as it was outlined: ${late}`));
   return { line, wrong };
 }
 
@@ -257,10 +257,7 @@ const EVERY_SEAT = 'every seat in the village';
 
 /** Every seat of the village (a log, a stone, a bench, the floor by a fire: the cursor outlines each white as it
  *  points at it) outlined from beside it: a seat is parts of the village, not a root, and a part merged into the
- *  village's still draws is outlined by the engine only if its own draw is kept under it. Each must be drawn and none
- *  of it far from the seat; what lies inside is said, not judged: the fire's ring is outlined stone by stone round
- *  flames that blend (no outline's, rightly, but hidden with the seat), and a bench's and a table's gaps are
- *  narrower than a line deep inside is read by. */
+ *  village's still draws is outlined by the engine only if its own draw is kept under it. */
 async function everySeat(lab: Lab): Promise<{ lines: string[]; problems: string[]; moments: Pictured[] }> {
   await standAt(lab, { biome: G.arena.biome, view: 'top', village: true, hour: HOUR });
   const seats = G.arena.seats.filter((seat) => seat.outline.length > 0);
@@ -277,9 +274,7 @@ async function everySeat(lab: Lab): Promise<{ lines: string[]; problems: string[
     const shown = G.arena.seats.find((each) => each.ax === seat.ax && each.az === seat.az) ?? seat;
     const roots = shown.outline.map((target) => target.root);
     const name = `seat ${index + 1} at ${middle.x.toFixed(1)}, ${middle.z.toFixed(1)}`;
-    const { line, wrong: judgedWrong } = judged(name, await outlineShape(lab, shown.outline, roots));
-    const wrong = judgedWrong.filter((one) => !one.includes('inside the thing'));
-    if (judgedWrong.length !== wrong.length) lines.push(line);
+    const { line, wrong } = judged(name, await outlineShape(lab, shown.outline, roots));
     if (wrong.length) {
       lines.push(`${line}: ${wrong.join(', ')}`);
       problems.push(...wrong.map((one) => `${name}: ${one}`));
@@ -290,12 +285,6 @@ async function everySeat(lab: Lab): Promise<{ lines: string[]; problems: string[
   }
   lines.unshift(`${EVERY_SEAT}: ${held} of ${seats.length} outlined round their shape`);
   return { lines, problems, moments };
-}
-
-/** The pipelines first asked for in play since `before` (the outline's own, for a material or a crowd's instances
- *  outlined first now: each made ahead of its first outline, or it compiles at a draw), each a problem. */
-function askedLate(before: number): string[] {
-  return lateCompiles.slice(before).map((late) => `a pipeline first asked for as it was outlined: ${late}`);
 }
 
 /** Every case whose name holds `only`, each outline's shape read; or the canaries. */
@@ -309,9 +298,7 @@ export async function outlines(lab: Lab, only: string, canary: boolean): Promise
     let thing: Outlined | null = null;
     try {
       thing = await each.stand(lab);
-      const lateBefore = lateCompiles.length;
       const { line, wrong } = judged(each.name, await outlineShape(lab, thing.targets, thing.roots));
-      wrong.push(...askedLate(lateBefore));
       moments.push(await outlinedPicture(lab, each.name, thing.targets));
       lines.push(wrong.length ? `${line}: ${wrong.join(', ')}` : line);
       problems.push(...wrong.map((one) => `${each.name}: ${one}`));

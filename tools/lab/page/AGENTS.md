@@ -227,13 +227,12 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
 - `odo*.ts`: the notes of Odo's measures (his gems, hands, ledger, posture and touch), a bullet a module, are
   [`ODO.md`](ODO.md), moved out of this file as it passed 60k characters again: read it before changing one.
 - `outlineShape.ts`, `outlines.ts`: `lab outlines` holds every kind of outline (its cases: the file's header) to the
-  thing's silhouette, read from frames drawn at one moment with no outline, the thing shown and hidden, its glow and
-  the air's shade at its feet held (read with it, the shade by the mage's boots was taken for him). Deep inside is the
-  silhouette all round a line pixel within 5 px: by rays within 14, the gaps by his legs and arms read 10%
-  of his outline. The line is a key colour the frame lacks (`keyFor`): the mage's
-  glow and icons are magenta, and on him it threw. The engine's outline is taken away by its own call
-  (`import.meta.glob`). A crowd's husks stand towards the arena's middle (ahead of him half in the wall, 51% far);
-  seats are said, not judged, deep inside.
+  thing's silhouette: what `seen.ts` says is drawn with all else hidden, so whole, as the engine's mask draws it. Read
+  by the light that changed as it was hidden, a brown bench under the tavern's thinned roof was 20% found and one
+  behind its table 12%, their outlines "far"; a lower bar took in what changes with nothing hidden. Deep inside is
+  the silhouette all round a line pixel within 5 px: by rays within 14, the gaps by his legs and arms read 10% of his
+  outline. The line is a key colour the frame lacks (`keyFor`): the mage's glow and icons are magenta, and on him it
+  threw. The engine's outline is taken away by its own call (`import.meta.glob`).
 - `ownPixels.ts`: a ratio the lab emulates lays the page out in CSS px, a player's screen in its own pixels, and a page's
   picture lands half a pixel off in the first. `lab wind` failed at 125% on three rows no player saw: its browser is
   at the screen's own scale now (`ownScale`, `node/commands.mjs`), and it fails where the page isn't laid out so.

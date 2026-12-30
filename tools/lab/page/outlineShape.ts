@@ -1,14 +1,21 @@
 // The outline's shape against the thing it goes round (`lab outlines`): an outline is drawn in the first key colour the
 // frame hasn't got, else the one it has least of (magenta, cyan or yellow: the mage's glow and skill icons are
-// magenta), what's that colour with no outline left out of it, and frames drawn at the same moment with no outline, the thing shown and hidden, give its silhouette
-// (read with the outline drawn, its glow blended round the line changed as the thing went, and was taken for it). An outline pixel
-// deep inside the silhouette is an edge the mask drew within the thing, an outline pixel far from it is a stray shape.
+// magenta), what's that colour with no outline left out of it. The thing's silhouette is what the engine says is drawn
+// (`seen.ts`) at the same moment with all else hidden: the whole of it, whatever stands before it, as the engine's mask
+// draws it. An outline pixel deep inside the silhouette is an edge the mask drew within the thing, an outline pixel far
+// from it is a stray shape.
+// The silhouette was the pixels whose light changed as the thing was hidden: a brown bench under the tavern's thinned
+// roof changed too few of them, one behind a table changed only those above it, and the outline drawn rightly round
+// each read as far from it.
 // From VictorZakharov/last-stand#973: the engine wrote a skinned mesh's mask without its bones, and a hero's outline
 // in hero selection ran round his boots' rims and a sleeve held out beside him, as a body in its bind pose; and by
 // the inverse of where he was bound, a glove of his floated beside him. A count of the outline's pixels passed both.
 import type { Lab } from './lab';
-import { drawFrame, type Canvas } from './light';
+import { G } from '../../../src/state';
+import { drawFrame, wholeFrame, type Canvas } from './light';
+import { seenNow } from './seen';
 import { holdAdaptation } from '../../../src/core/renderer';
+import { lateCompiles } from '../../../src/core/shaders';
 import { TUNE } from '../../../src/engine/globals';
 import { outline, type OutlineTarget } from '../../../src/ui/overlay/outline';
 
@@ -26,7 +33,6 @@ function outlineTakenAway(): void {
   else ENGINE_OUTLINE?.outlineForEngine(null);
 }
 import type { Node } from './sceneApi.ts';
-import { AIR } from '../../../src/engine/air';
 
 /** the colours an outline may be drawn in here, the first the frame hasn't got: each a channel full or none */
 const KEYS = [0xff00ff, 0x00ffff, 0xffff00];
@@ -37,9 +43,6 @@ const KEY_NONE = 0.43;
 const OUTLINE_FRAMES = 3;
 /** the draws before one is read: the engine's first after a change isn't its steady one */
 const STEADY_DRAWS = 2;
-/** by how much of white a channel moves as the thing is hidden, for a pixel to be the thing's (the light he
- *  takes with him, a hall hero's key light, moves the floor round him a little) */
-const SAME = 0.04;
 /** how far round an outline pixel the thing must lie on every side for it to be deep inside, and how far out of the
  *  thing an outline pixel is a stray (px of the canvas): the line is some 3 px at the lab's screen, half of it over
  *  the thing's own edge. Read by rays meeting the thing within 14 px, the gaps between his legs and between his arm
@@ -47,15 +50,21 @@ const SAME = 0.04;
 const INSIDE_PX = 5;
 const FAR_PX = 20;
 /** the shares of the outline's pixels that may lie deep inside or far out (a pixel of a frame's grain, a strand of
- *  hair the silhouette's threshold missed) */
+ *  hair thinner than a pixel) */
 export const INSIDE_MOST = 0.02;
 export const FAR_MOST = 0.02;
 
 /** What an outline's shape read: its pixels, and the shares of them deep inside the thing and far from it. */
-export interface OutlineShape {
+interface Lie {
   pixels: number;
   inside: number;
   far: number;
+}
+
+/** An outline's shape, and the pipelines first asked for in play as it was drawn (each made ahead of its first
+ *  outline, or it compiles at a draw). */
+export interface OutlineShape extends Lie {
+  late: string[];
 }
 
 /** Whether pixel `at` (its first channel) is the key colour `key`. */
@@ -114,26 +123,23 @@ function keyFor(frame: Canvas): { key: number; already: number } {
   return none ?? counts.reduce((least, each) => (each.already < least.already ? each : least));
 }
 
-/** The outline's pixels in `lined` (the key colour there that `shown` hasn't) and where they lie against the
- *  silhouette, `shown` against `hidden` (both drawn with no outline). */
-export function shapeOf(lined: Canvas, shown: Canvas, hidden: Canvas, key: number): OutlineShape {
-  const { width, height } = shown;
-  const count = width * height;
-  const line = new Uint8Array(count);
-  const thing = new Uint8Array(count);
-  for (let pixel = 0; pixel < count; pixel++) {
+/** The outline's pixels in `lined`: those of the key colour there that `shown`, drawn with no outline, hasn't. */
+function lineIn(lined: Canvas, shown: Canvas, key: number): Uint8Array {
+  const line = new Uint8Array(shown.width * shown.height);
+  for (let pixel = 0; pixel < line.length; pixel++) {
     const at = pixel * 4;
     if (isKey(lined.pixels, at, key) && !isKey(shown.pixels, at, key)) line[pixel] = 1;
-    const red = Math.abs(shown.pixels[at] - hidden.pixels[at]);
-    const green = Math.abs(shown.pixels[at + 1] - hidden.pixels[at + 1]);
-    const blue = Math.abs(shown.pixels[at + 2] - hidden.pixels[at + 2]);
-    if (Math.max(red, green, blue) > SAME) thing[pixel] = 1;
   }
+  return line;
+}
+
+/** Where the outline's pixels (`line`) lie against the thing's silhouette (`thing`), both marks of one frame. */
+function shapeOf(line: Uint8Array, thing: Uint8Array, width: number, height: number): Lie {
   const thingTable = summed(thing, width, height);
   let pixels = 0;
   let inside = 0;
   let far = 0;
-  for (let pixel = 0; pixel < count; pixel++) {
+  for (let pixel = 0; pixel < line.length; pixel++) {
     if (!line[pixel]) continue;
     pixels++;
     const x = pixel % width;
@@ -151,41 +157,88 @@ function steadyFrame(lab: Lab): Canvas {
   return drawFrame(lab);
 }
 
-/** `targets` outlined in a key colour and read against the silhouette of `roots` (hidden for the second frame).
- *  The sun's shadows, the air's contact shade, the bloom and the eye's adaptation are held: a thing hidden takes its
- *  shadow, the shade round its feet, its glow round it and the eye's light with it (the shade between the mage's
- *  boots read as him, his outline 2.2% deep inside it). */
+/** All of the scene but `roots` hidden; returns what shows it again. */
+function hideAllBut(roots: readonly Node[]): () => void {
+  const over = new Set<Node>();
+  for (const root of roots) {
+    for (let node = root.parent; node; node = node.parent) over.add(node);
+  }
+  const hidden: Node[] = [];
+  const hideUnder = (parent: Node): void => {
+    for (const child of parent.children) {
+      if (roots.includes(child)) continue;
+      if (over.has(child)) hideUnder(child);
+      else if (child.visible) hidden.push(child);
+    }
+  };
+  hideUnder(G.scene);
+  for (const node of hidden) node.visible = false;
+  return () => {
+    for (const node of hidden) node.visible = true;
+  };
+}
+
+/** Where anything opaque is drawn now (what blends has no outline), a mark a pixel of a frame `width` by `height`, its
+ *  rows from the bottom up as `Canvas`'s are. The frame is drawn whole first: the engine leaves out what the frames
+ *  before found hidden, and what hid it is gone only now. */
+async function drawnMarks(lab: Lab, width: number, height: number): Promise<Uint8Array> {
+  await wholeFrame(lab);
+  const seen = await seenNow(lab, 'opaque');
+  const drawn = seen.drawn();
+  const marks = new Uint8Array(width * height);
+  for (let y = 0; y < height; y++) {
+    const row = Math.floor(((height - 0.5 - y) * seen.height) / height) * seen.width;
+    for (let x = 0; x < width; x++) marks[y * width + x] = drawn[row + Math.floor(((x + 0.5) * seen.width) / width)];
+  }
+  return marks;
+}
+
+/** The silhouette of `roots` at this moment, the whole of it whatever stands before it, as the engine's mask draws it:
+ *  what's drawn with all else hidden. Throws where anything is still drawn once they're hidden too. */
+async function silhouetteOf(lab: Lab, roots: readonly Node[], width: number, height: number):
+  Promise<Uint8Array> {
+  const showRest = hideAllBut(roots);
+  const shown = roots.map((root) => root.visible);
+  try {
+    const thing = await drawnMarks(lab, width, height);
+    for (const root of roots) root.visible = false;
+    const left = (await drawnMarks(lab, width, height)).reduce((sum, mark) => sum + mark, 0);
+    if (left) throw new Error(`outlines: ${left} pixels still drawn with the thing and all else hidden`);
+    return thing;
+  } finally {
+    roots.forEach((root, index) => {
+      root.visible = shown[index];
+    });
+    showRest();
+  }
+}
+
+/** `targets` outlined in a key colour and read against the silhouette of `roots`. The bloom and the eye's adaptation
+ *  are held as the line is read: its glow is no part of it. */
 export async function outlineShape(lab: Lab, targets: OutlineTarget[], roots: Node[]): Promise<OutlineShape> {
-  const shadows = TUNE.shadows;
   // (read at this moment, before the outline's frames: stepped first, the hero in the village read another pose)
   const { key, already } = keyFor(steadyFrame(lab));
+  const lateBefore = lateCompiles.length;
   for (let frame = 0; frame < OUTLINE_FRAMES; frame++) {
     outline(targets, key, 1);
     await lab.step(1);
   }
   const bloom = TUNE.bloom;
-  const occlusion = AIR.occlusion;
-  TUNE.shadows = 0;
-  AIR.occlusion = 0;
   TUNE.bloom = 0;
   holdAdaptation(true);
-  const shown = roots.map((root) => root.visible);
   try {
     const lined = steadyFrame(lab);
     outlineTakenAway();
-    const withThing = steadyFrame(lab);
-    const left = keyIn(withThing, key) - already;
+    const shown = steadyFrame(lab);
+    const left = keyIn(shown, key) - already;
     if (left > LEFT_MOST) throw new Error(`outlines: ${left} pixels of outline drawn after it was taken away`);
-    for (const root of roots) root.visible = false;
-    const withoutThing = steadyFrame(lab);
-    return shapeOf(lined, withThing, withoutThing, key);
+    // (before the silhouette: asking what's drawn makes a pipeline of the lab's own)
+    const late = lateCompiles.slice(lateBefore);
+    const { width, height } = shown;
+    const thing = await silhouetteOf(lab, roots, width, height);
+    return { ...shapeOf(lineIn(lined, shown, key), thing, width, height), late };
   } finally {
-    roots.forEach((root, index) => {
-      root.visible = shown[index];
-    });
     holdAdaptation(false);
-    TUNE.shadows = shadows;
-    AIR.occlusion = occlusion;
     TUNE.bloom = bloom;
     outline(null);
   }
