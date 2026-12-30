@@ -8,6 +8,7 @@ import { roomHere } from '../../../src/game/rooms';
 import { G } from '../../../src/state';
 import { groundHeight, onStorey } from '../../../src/world/ground';
 import type { Lab } from './lab';
+import { KEEP_EXIT } from './mapWalks';
 
 /** how far past a door's reach he may stand as he goes through (m), and how far off its floor (m) */
 const PAST_REACH = 0.6;
@@ -44,23 +45,23 @@ function stoodNow(): Stood {
 export class DoorsTaken {
   /** each time he left a room by no door on his own floor */
   readonly problems: string[] = [];
-  /** how many he went through */
-  count = 0;
   private last = stoodNow();
+  /** Every place in order, including a return to the ward from the keep. */
+  readonly places: string[] = [this.last.room ?? 'village'];
   /** the heights of the doors by him that name no floor: the lower one's there, read while he's in their place */
   private readonly lower = new Map<string, number>();
 
-  constructor(private readonly walk: string) {}
+  constructor(private readonly walk: string) {
+    this.noteLower(this.last);
+  }
 
   /** A frame of the walk. */
   read(): void {
     const now = stoodNow(), { last } = this;
     this.last = now;
-    if (now.room === last.room) {
-      this.noteLower(now);
-      return;
-    }
-    this.count++;
+    this.noteLower(now);
+    if (now.room === last.room) return;
+    this.places.push(now.room ?? 'village');
     const by = DOORS.filter(({ object }) => (object.room ?? null) === last.room && leadsTo(object) === now.room
       && Math.hypot(object.at[0] - last.x, object.at[1] - last.z) < object.reach + PAST_REACH);
     const floorOf = ({ object, floor }: (typeof DOORS)[number]): number => floor ?? this.lower.get(object.id) ?? 0;
@@ -80,24 +81,32 @@ export class DoorsTaken {
   }
 }
 
+/** Check both gallery starts after collisions settle. At the very edge of reach E did nothing even with the bug. */
+export function checkAboveDoor(): void {
+  const { room, x, z, high } = stoodNow();
+  const { at, reach } = KEEP_EXIT;
+  const far = Math.hypot(x - at[0], z - at[1]);
+  if (room !== 'castleKeep' || Math.abs(high - UPPER.top) >= FLOOR_OFF || far >= reach) {
+    throw new Error(`lab: mapwalk: expected the gallery over the door, got ${room}, ${high} m up, ${far} m away`);
+  }
+}
+
 /** The keep's way out put on the galleries over it for as long as `does` takes, as it was for one up there. */
 export async function withDoorUpstairs(does: () => Promise<void>): Promise<void> {
-  const way = HOUSE_OBJECTS.find(({ id }) => id === 'castleKeepOut');
-  if (!way) throw new Error("lab: mapwalk: the keep has no way out");
-  const { floor } = way;
-  way.floor = UPPER.top;
+  const { floor } = KEEP_EXIT;
+  KEEP_EXIT.floor = UPPER.top;
   try {
     await does();
   } finally {
-    way.floor = floor;
+    KEEP_EXIT.floor = floor;
   }
 }
 
 /** E held where he stands: whether he's still in the room he was in. */
 export async function staysHolding(lab: Lab): Promise<boolean> {
   const room = roomHere();
-  await lab.step(HOLDS, () => ({ keys: ['e'] }));
+  const rooms = await lab.step(HOLDS, () => ({ keys: ['e'] }), () => roomHere());
   await window.__labClock.realFrame();
   await lab.step(2);
-  return roomHere() === room;
+  return rooms.every((here) => here === room) && roomHere() === room;
 }

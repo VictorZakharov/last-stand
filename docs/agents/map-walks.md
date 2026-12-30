@@ -28,6 +28,10 @@ sure he can walk from top floor in castle to anywhere outside as well".
   on a stair or door that doesn't come out at its room's own way in, `back` on a house left into another place. A part of a
   place reached from the rest by doors alone (the keep's roof, from the ward) is a place of its own there (`apart`), and two
   floors joined by an open stair say where it is (`stair`), for a walk's length in a place that isn't built yet.
+- **A door stays on its own floor.** An object upstairs must give its height in `VillageObject.floor`. With no height,
+  `floorAt` in `game/village.ts` reads the ground at the object's feet on the lower storey (`onStorey(false, …)`).
+  Reading it on the hero's current storey put the keep's exit on the musicians' gallery whenever he stood above the
+  door. Both a map walk and holding E could then take him straight out into the ward, skipping the great stair.
 - **A leg is a walk to a door, used as he comes to it**, as a click on the door itself is: nothing holds E. The next begins as he's
   through. It's dropped by a walking key, the stick, a click elsewhere, or a door that won't open in `OPENS_WITHIN` s of
   nothing happening. A locked door is no way. The map opened on the way drops nothing (`walkOn` in `game/village.ts`): opened to see
@@ -55,6 +59,14 @@ sure he can walk from top floor in castle to anywhere outside as well".
   (`npm run castle:test`). `--film` keeps a frame every other frame off the engine's own canvas (`frameDrawn` in
   `page/clipFrame.ts`): three walks take under two minutes on the lent 4080 laptop, where the browser's picture of the page
   for each frame ran past eight. `--still --film` is the view left as it was, for a before.
+- **Check the way out as well as the destination.** The shortcut still reached the right spot. At each room change
+  `DoorsTaken` in `tools/lab/page/mapWalkDoors.ts` checks the last position in the old room against the reach and
+  floor of a door to the new one. Run `npm run lab -- mapwalk` without `--only` to include both `overDoorToWard`
+  and the separate check that holding E on the gallery leaves him inside. Start directly above the door's `stand`
+  and check the height and horizontal distance after settling. At the edge of its 1.4 m reach E did nothing even
+  with the fault planted. Start tracking doors before the click, since he can be through one on the first frame.
+  `npm run lab -- mapwalk --canary` moves `castleKeepOut` up to the gallery after recording its real floor.
+  Both checks must catch the shortcut.
 - **A click on the ground** (`game/village.ts`): from above, a left click on the ground outside the training yard walks him there (`clickWalks`,
   `goTo`), and held, his walk follows the pointer as it's dragged (`steerByClick`: turned when its ground moves
   `STEER.moved` m, at most every `STEER.every` s, as each turn finds his way again; from play, "it should be

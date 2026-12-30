@@ -2,9 +2,9 @@
 // the player does on the way.
 import type { ViewMode } from '../../../src/core/renderer';
 import { byFountain } from '../../../src/data/castleGarden';
-import { INSIDE, UPPER } from '../../../src/data/castleKeep';
+import { UPPER } from '../../../src/data/castleKeep';
 import { KEEP, KEEP_ROOF } from '../../../src/data/castlePlan';
-import type { RoomId } from '../../../src/data/houses';
+import { HOUSE_OBJECTS, type RoomId } from '../../../src/data/houses';
 import type { MapSpot } from '../../../src/world/placeMap';
 
 /** Where he starts: in which place (null: the village), on which of its floors, and which way he looks. */
@@ -36,8 +36,14 @@ const IN_HALL: Start = { room: 'castleKeep', x: 0, z: 6, facing: 0 };
 const ON_ROOF: Start = { room: 'castle', x: KEEP.x + 2, z: KEEP.z + 12, facing: 0, floor: KEEP_ROOF };
 const UPSTAIRS: Start = { room: 'castleHigh', x: 0, z: 0, facing: 0 };
 const GALLERIES: Start = { room: 'castleKeep', x: -4.9, z: 0, facing: 0, floor: UPPER.top };
-/** on the musicians' gallery, right over the keep's door and facing it */
-export const OVER_DOOR: Start = { room: 'castleKeep', x: 0, z: INSIDE.z - 1.6, facing: 0, floor: UPPER.top };
+const exit = HOUSE_OBJECTS.find(({ id }) => id === 'castleKeepOut');
+if (!exit) throw new Error("lab: mapwalk: the keep has no way out");
+/** The keep's exit, also used to plant the upstairs door. */
+export const KEEP_EXIT = exit;
+/** Directly above the usual stand, well within reach horizontally even after settling. */
+export const OVER_DOOR: Start = {
+  room: 'castleKeep', x: KEEP_EXIT.stand[0], z: KEEP_EXIT.stand[1], facing: 0, floor: UPPER.top,
+};
 const BELOW: Start = { room: 'castleCellars', x: 0, z: 6, facing: 0 };
 
 /** a spot of the ward behind him where he stands in it, clear of every name on a phone's map too */

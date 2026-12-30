@@ -35,7 +35,7 @@ import { standAt } from './decorStand';
 import { standAt as inVillage } from './draws';
 import { frameDrawn } from './clipFrame';
 import { boxOf, middleOf, type Lab, type PagePoint, type Pictured, type Report } from './lab';
-import { DoorsTaken, staysHolding, withDoorUpstairs } from './mapWalkDoors';
+import { checkAboveDoor, DoorsTaken, staysHolding, withDoorUpstairs } from './mapWalkDoors';
 import { FAR_WARD, OVER_DOOR, PAST_WALLS, WALKS, type Start, type Walk } from './mapWalks';
 import { LOOKS, turningFound, WALKING, type Read } from './mapWalkTurn';
 import { goInto, outOfRooms } from './roomsEntered';
@@ -122,6 +122,7 @@ async function stood(lab: Lab, { from, view }: { from: Start; view: ViewMode }):
   }
   await standAt(lab, from.x, from.z, from.facing, view, from.floor);
   await lab.step(SETTLE * 10);
+  if (from === OVER_DOOR) checkAboveDoor();
 }
 
 /** The map open and flat, and the level picked by the arrows over the keep, as many presses as it's away. */
@@ -200,8 +201,8 @@ async function playedOn(lab: Lab, { id, does }: Walk, frame: number): Promise<[n
 
 /** Stepped with nothing held till he's there: a read a frame. The browser is let go where a door waits on its
  *  workers. */
-async function walkedThere(lab: Lab, walk: Walk, there: () => boolean): Promise<Read[]> {
-  const reads: Read[] = [read()], doors = new DoorsTaken(walk.id);
+async function walkedThere(lab: Lab, walk: Walk, doors: DoorsTaken, there: () => boolean): Promise<Read[]> {
+  const reads: Read[] = [read()];
   for (let frame = 0; frame < WALK_MOST && !there(); frame++) {
     const look = await playedOn(lab, walk, frame);
     await lab.step(1, () => ({ look }));
@@ -231,8 +232,11 @@ async function walked(lab: Lab, walk: Walk): Promise<void> {
   const ends = walk.into ? { room: walk.into } : spot!, near = walk.near ?? THERE;
   if (asked.pictures) moments.push(await lab.screen(`${walk.id}: the map as it's clicked`, []));
   await filmed(lab, walk.id, FILM_ROUND);
+  // In reach already, he can be through a door on the very first frame of the click.
+  const doors = new DoorsTaken(walk.id);
   await pressAt(lab, whereOn(click));
   await lab.step(1);
+  doors.read();
   if (villageMapOpen()) {
     problems.push(`${walk.id}: the map stayed open`);
     await lab.press('KeyM');
@@ -241,9 +245,9 @@ async function walked(lab: Lab, walk: Walk): Promise<void> {
   }
   if (picking > PICK_MOST) problems.push(`${walk.id}: its way took ${picking.toFixed(0)} ms to find`);
   const pickedIn = picking;
-  const reads = await walkedThere(lab, walk, () => isThere(ends, near));
+  const reads = await walkedThere(lab, walk, doors, () => isThere(ends, near));
   await filmed(lab, walk.id, FILM_ROUND * 2);
-  const { pos } = G.player, places = [...new Set(reads.map(({ room }) => room ?? 'village'))].join(' > ');
+  const { pos } = G.player, places = doors.places.join(' > ');
   const said = viewMode() === 'top' ? '' : `, ${turningFound(walk, reads, problems)}`;
   lines.push(`  ${walk.id} (${walk.view}): ${places}, ${(reads.length / 60).toFixed(1)} s${said}, `
     + `its way found in ${pickedIn.toFixed(0)} ms`);
@@ -351,6 +355,8 @@ export async function mapWalk(lab: Lab, options: MapWalkOptions): Promise<Report
     outOfRooms();
     holdHour(heldBefore);
   }
-  const text = [`mapwalk: ${canary ? 1 : walks.length} walks picked on the map`, ...lines].join('\n');
+  const summary = canary ? 'planted faults'
+    : `${walks.length} ${walks.length === 1 ? 'walk' : 'walks'} picked on the map`;
+  const text = [`mapwalk: ${summary}`, ...lines].join('\n');
   return { text, problems, moments };
 }
