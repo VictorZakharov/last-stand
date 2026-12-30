@@ -3,29 +3,37 @@
 // there instead of round 23's silence). Read off what the music does (`musicShown`):
 // - after the ruins' waking, by the stair: the waiting song alone heard, in by `WAIT_MOST` s, held at its level and
 //   never started again as the quest's state moves on (the chamber woken);
+// - walked from the stair round one side of the hall to the stash and the chronicle on its porch, and back round the
+//   other: the village's tune alone heard at both, and the tune changed once each way (from the owner: "standing near
+//   stash plays guardian deep music"; where each is heard is `ruinsHeard`'s, data/sunkenTrials.ts, its unit test
+//   `test/ruinsHeard.test.mjs`);
 // - each way down, the first (the chamber asleep, the door just opened), again with the door already open and the
 //   chamber awake, and `?go=cave`'s (the page's own flags and `enterRoom`, as game/pr1286Go.ts takes it): the
 //   chamber's track decoded on the browser's time, then its fade counted on the game's frames from its first heard
 //   frame to its 90%, at most `FADE_MOST` s, never another track louder but the waiting song going out, which
 //   must be gone by `GONE_MOST` s, and no village tune heard between the two.
 // Its canary gives the chamber's track the lobby's 3 s fade, which must read as too slow on every way, and turns the
-// waiting song off (round 23's silence), which must read as missing by the stair.
+// waiting song off (round 23's silence), which must read as missing by the stair, and puts back the circle that reached
+// the stash, which must be heard there and at the chronicle.
 import type { Lab, Report } from './lab';
 import { realWait } from './lab';
 import { G } from '../../../src/state';
-import { CRACK } from '../../../src/data/sunkenTrials';
+import { Vec3 } from '../../../src/engine/api/index.ts';
+import { BACK_PATHS, CRACK, CRACK_OUT } from '../../../src/data/sunkenTrials';
 import { CAVE, RUINS_WAIT, type TrackId } from '../../../src/data/music';
 import { musicShown } from '../../../src/core/music';
 import { CAVE_FADE } from '../../../src/game/caveMusic';
 import { HALL, TERRACE } from '../../../src/data/village';
 import { holdWake, ruinsWaiting, RUINS_WAIT_AT } from '../../../src/game/ruinsWake';
 import { enterRoom, leaveRoom } from '../../../src/game/rooms';
+import { groundHeight } from '../../../src/world/ground';
 import { villageObject } from '../../../src/game/village';
 import {
   openRuins, openRuinsForPage, wakeChamberForPage, type RuinsState, type TrialsQuestApi,
 } from '../../../src/game/trialsQuest';
 import { stand } from './houses';
 import { holdThroughDoor } from './housesDoor';
+import { unposed } from './unposed';
 
 /** What `lab cavemusic` is asked. */
 export interface CaveMusicOptions { canary: boolean }
@@ -48,6 +56,12 @@ const FPS = 60;
 const CAME_IN = 0.9;
 /** the longest its fade may take to come in (s of the game's time) */
 const FADE_MOST = 1.5;
+/** The circle round the stair the waiting song was heard in before, through the hall to the stash: the canary's. */
+const oldCircle = (x: number, z: number, heard: boolean): boolean =>
+  Math.hypot(x - CRACK.x, z - CRACK.z) <= (heard ? 32 : 28);
+/** the most frames a leg of the walk round the hall may take, and how near its end he must come (m) */
+const LEG_FRAMES = 480;
+const LEG_NEAR = 1;
 /** a level heard as silence */
 const SILENT = 0.05;
 
@@ -111,7 +125,8 @@ async function waitingCameIn(lab: Lab): Promise<number> {
   return -1;
 }
 
-/** The waiting song's lowest level and whether it stopped over `frames` frames (a start again from its top stops it). */
+/** The waiting song's lowest level and whether it stopped over `frames` frames (a start again from its top stops
+ *  it). */
 async function waitingHeld(lab: Lab, frames: number): Promise<{ lowest: number; stopped: boolean }> {
   let lowest = 1, stopped = false;
   for (let frame = 0; frame < frames; frame++) {
@@ -151,7 +166,9 @@ async function waitingAfterWaking(lab: Lab, lines: string[], problems: string[])
   const held = await waitingHeld(lab, FADED);
   lines.push(`the quest moved on to the chamber woken: the waiting song at ${held.lowest.toFixed(2)} at its lowest`
     + `${held.stopped ? ', stopped' : ', never stopped'}`);
-  if (held.stopped || held.lowest < CAME_IN) problems.push('the waiting song went or began again as the quest moved on');
+  if (held.stopped || held.lowest < CAME_IN) {
+    problems.push('the waiting song went or began again as the quest moved on');
+  }
 }
 
 /** The hero dais is well inside the waiting song's radius but on the other side of the hall wall. */
@@ -163,6 +180,91 @@ async function hallQuiet(lab: Lab, lines: string[], problems: string[]): Promise
   if (level > 0.01 || ruinsWaiting()) problems.push('ruins music inside the Hall of Heroes');
   await atStair(lab);
   if (await waitingCameIn(lab) < 0) problems.push('the waiting song never returned at the stair');
+}
+
+/** Walked to each point of `line` in turn, as a click sends him: every change of whether the waiting song is wanted. */
+async function walkChanges(lab: Lab, line: readonly (readonly [number, number])[]): Promise<string[]> {
+  const changes: string[] = [];
+  let wanted = ruinsWaiting();
+  const arrived = (): boolean => {
+    const { x, z } = G.player.pos;
+    if (ruinsWaiting() !== wanted) {
+      wanted = !wanted;
+      changes.push(`${wanted ? 'the ruins\'' : 'the village\'s'} from (${x.toFixed(1)}, ${z.toFixed(1)})`);
+    }
+    return !G.player.walkTo;
+  };
+  for (const [x, z] of line) {
+    G.player.walkTo = new Vec3(x, groundHeight(x, z), z);
+    let frames = 0;
+    do {
+      await lab.step(1);
+    } while (!arrived() && ++frames < LEG_FRAMES);
+    const { x: atX, z: atZ } = G.player.pos;
+    if (Math.hypot(atX - x, atZ - z) > LEG_NEAR) {
+      throw new Error(`lab: cavemusic: he stood at (${atX.toFixed(1)}, ${atZ.toFixed(1)}), never at (${x}, ${z})`);
+    }
+  }
+  return changes;
+}
+
+/** What's heard where he stands by `place` once the tunes have faded: the village's alone, or a problem. */
+async function villageTuneAt(lab: Lab, place: string, lines: string[], problems: string[]): Promise<void> {
+  const asked = window.__labClock.realNow();
+  await lab.step(FADED);
+  // (the village's track, let go by the ruins, is decoded again on the browser's time)
+  while (!otherHeard() && !ruinsWaiting() && window.__labClock.realNow() - asked < DECODE_MOST) {
+    await realWait(DECODE_POLL);
+    await lab.step(FPS / 10);
+  }
+  await lab.step(FADED);
+  const ruins = levelOf(RUINS_WAIT), village = otherHeard();
+  lines.push(`at ${place}: ${heardNow() ?? 'nothing heard'}`);
+  if (ruins > SILENT || ruinsWaiting()) problems.push(`the ruins' song heard at ${place} (${ruins.toFixed(2)})`);
+  else if (!village) problems.push(`the village's tune never came back at ${place}`);
+}
+
+/** Where he stands to use the village object `id`. */
+function standOf(id: string): readonly [number, number] {
+  const object = villageObject(id);
+  if (!object) throw new Error(`lab: cavemusic: the village has no ${id}`);
+  return object.stand;
+}
+
+/** From the stair round the hall's west side to the stash and the chronicle on its porch, and back round its east. */
+async function walkToTheStash(lab: Lab, lines: string[], problems: string[]): Promise<void> {
+  const foot = [TERRACE.x, TERRACE.stairFoot + 1] as const;
+  // (up the sunken stair's middle first and down it last: straight across from its foot is its side wall)
+  const court = [CRACK.x, CRACK.z + CRACK_OUT] as const;
+  const [west, east] = BACK_PATHS;
+  const beside = (path: typeof west) => [path[0][0], foot[1]] as const;
+  const out = await walkChanges(lab, [court, ...[...west].reverse(), beside(west), foot, standOf('hallchest')]);
+  await villageTuneAt(lab, 'the stash', lines, problems);
+  out.push(...await walkChanges(lab, [standOf('chronicle')]));
+  await villageTuneAt(lab, 'the chronicle', lines, problems);
+  const back = await walkChanges(lab, [foot, beside(east), ...east, court, standOf('crack')]);
+  const said = (changes: string[]): string => changes.join(', ') || 'no change';
+  lines.push(`walked from the stair to the stash: ${said(out)}; back: ${said(back)}`);
+  if (out.length !== 1) problems.push(`the tune changed ${out.length} times on the way to the stash`);
+  if (back.length !== 1) problems.push(`the tune changed ${back.length} times on the way back to the ruins`);
+  if (await waitingCameIn(lab) < 0) problems.push('the waiting song never returned as he walked back to the ruins');
+}
+
+/** The old circle put back: whether the ruins' song is heard at the stash and at the chronicle. */
+async function oldCircleCaught(lab: Lab, lines: string[]): Promise<boolean> {
+  const yard = RUINS_WAIT_AT.heard;
+  const heard: string[] = [];
+  RUINS_WAIT_AT.heard = oldCircle;
+  try {
+    for (const [id, place] of [['hallchest', 'the stash'], ['chronicle', 'the chronicle']]) {
+      await stand(lab, standOf(id), 0);
+      await decoded(RUINS_WAIT);
+      await villageTuneAt(lab, `${place}, the old circle put back`, lines, heard);
+    }
+  } finally {
+    RUINS_WAIT_AT.heard = yard;
+  }
+  return heard.filter((problem) => problem.startsWith('the ruins\' song heard')).length === 2;
 }
 
 /** As he goes down: the frames till the waiting song is gone, and a village tune heard on the way, into `problems`. */
@@ -245,7 +347,11 @@ export async function caveMusicPaths(lab: Lab, options: CaveMusicOptions): Promi
   RUINS_WAIT_AT.off = options.canary;
   try {
     await waitingAfterWaking(lab, lines, problems);
-    if (!options.canary) await hallQuiet(lab, lines, problems);
+    if (!options.canary) {
+      await hallQuiet(lab, lines, problems);
+      // (it reads what's heard where he goes alone: drawn, its thousands of single steps ran past four minutes)
+      await unposed(() => walkToTheStash(lab, lines, problems));
+    }
     lines.push(await downTheStair(lab, 'open', 'the first way down', problems));
     lines.push(await downTheStair(lab, 'awake', 'down with the door already open', problems));
     lines.push(await downByGo(lab, problems));
@@ -254,12 +360,17 @@ export async function caveMusicPaths(lab: Lab, options: CaveMusicOptions): Promi
     RUINS_WAIT_AT.off = false;
   }
   if (!options.canary) return { text: lines.join('\n'), problems };
+  leaveRoom(true);
+  await lab.step(FADED);
+  const reached = await oldCircleCaught(lab, lines);
   const slow = problems.filter((problem) => problem.includes('to come in') && problem.includes('chamber')).length;
   const caught = slow === 3;
   const silent = problems.some((problem) => problem.startsWith('the waiting song never came in'));
   lines.push(`canary (the lobby's 3 s fade): ${caught ? 'caught on every way' : `caught on ${slow} of 3 ways`}`);
   lines.push(`canary (the waiting song off): ${silent ? 'caught by the stair' : 'missed'}`);
-  const missed = [...(caught ? [] : ['canary: the slow fade went unseen']),
+  lines.push(`canary (the old circle): ${reached ? 'caught at the stash and the chronicle' : 'missed'}`);
+  const missed = [...(reached ? [] : ['canary: the ruins\' song at the stash went unseen']),
+    ...(caught ? [] : ['canary: the slow fade went unseen']),
     ...(silent ? [] : ['canary: the waiting song off went unseen'])];
   return { text: lines.join('\n'), problems: missed.length ? [...problems, ...missed] : [] };
 }

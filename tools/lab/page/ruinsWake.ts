@@ -76,7 +76,7 @@ export interface RuinsWakeOptions {
 
 /** when the smoothness is read from (s on the song: the first lost stone lifting and flying home) */
 const SMOOTH_FROM = 16.2;
-/** how far from the stair's head he's walked to let the waiting song go (m, past `RUINS_WAIT_AT.leave`) */
+/** how far from the stair's head he's walked to let the waiting song go (m, well out of the yard behind the hall) */
 const WALKED_OFF = 40;
 
 /** the moments his hands are pictured close (round 23): the key at his belt, on his palm, lifted off it, and his
