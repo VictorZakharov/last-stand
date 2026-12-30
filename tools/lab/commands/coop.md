@@ -203,9 +203,10 @@ game. On main the host's C alone began it. `--canary` counts the downed hero's v
 test relay with `npm install --prefix .tmp/voice-relay --ignore-scripts turn-server@0.10.0`. Run
 `npm run lab -- coop --scenarios voice --class ranger --pictures` to save both screens in `out/coop`.
 The lab supplies a one-run credential on loopback, uses the game's party messages and real relay-only
-WebRTC, and substitutes a test tone for each microphone. It first tries the unconfigured local link,
-then joins both games and checks the output of each after self mute, partner mute, both unmute actions
-and leaving. Sound goes to silent meters. `--canary` deliberately leaves the host live during self mute.
+WebRTC, and substitutes a test tone for each microphone. It first presses Join over the unconfigured
+local link, which must open no microphone, then joins both games by their mic cells and checks the output of
+each after self mute, partner mute, both unmute actions and leaving, that the partner is told of a join and a
+leave, and that an open mic shows and mutes over the bag and the pause menu. Sound goes to silent meters. `--canary` deliberately leaves the host live during self mute.
 Add `--voice-hold` without the canary to sample both incoming signals once a second for a minute after unmute.
 This tests local media and controls. Production credentials, hardware and cross-network calls need separate checks.
 

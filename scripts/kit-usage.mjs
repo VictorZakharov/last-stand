@@ -52,6 +52,7 @@ export const PUT_BY_CODE = new Map([
   ['src/ui/pvpMenu.ts', { ids: ['duel-ask'] }],
   ['src/ui/scoreboard.ts', { ids: ['scoreboard'] }],
   ['src/ui/training.ts', { ids: ['tut-ring'] }],
+  ['src/ui/voiceControls.ts', { ids: ['voice'] }],
 ]);
 
 /** the screens with no state of `lab ui` yet: none now (the eight the check first found have theirs,

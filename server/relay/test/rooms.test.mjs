@@ -118,7 +118,7 @@ test('the relay issues a voice credential only to the requesting player and limi
   const guest = connect(code, 'listener');
   const saved = [process.env.TURN_URL, process.env.TURN_SECRET];
   try {
-    await guest.t('hi');
+    const hello = await guest.t('hi');
     process.env.TURN_URL = 'turns:voice.example.org:5349?transport=tcp';
     process.env.TURN_SECRET = 'test-only';
     host.send({ t: 'voice?' });
@@ -131,6 +131,11 @@ test('the relay issues a voice credential only to the requesting player and limi
     host.send({ ch: 'ctl', d: 'after voice' });
     const next = await guest.next(() => true);
     assert.equal(next.d, 'after voice');
+    // (a game is told as it joins whether there is voice to offer: this guest came before it was set up, the next after)
+    assert.equal(hello.voice, undefined);
+    const later = connect(code, 'later');
+    assert.equal((await later.t('hi')).voice, true);
+    later.ws.close(1000);
   } finally {
     for (const [i, key] of ['TURN_URL', 'TURN_SECRET'].entries()) {
       if (saved[i] === undefined) delete process.env[key];

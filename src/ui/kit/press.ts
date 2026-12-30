@@ -129,6 +129,9 @@ function listen(): void {
     showAll(at);
   }, true);
   window.addEventListener('pointerup', (e) => {
+    // (a sheet's copy of the lift, told to its page's element, `forward.ts`: it let go of a panel pressed over the
+    // sheet before the lift itself came, so the open mic's button over the pause menu did nothing)
+    if (!e.isTrusted && !onCanvas(e)) return;
     // (another finger's lift: the press held is none of its)
     if (down.passes(e.pointerId)) return;
     const pressed = down.release();

@@ -183,10 +183,30 @@ export const TIPS_PAGES: Tip[] = [
       `A fallen partner bleeds out over ${secs(COOP.bleedOut)}. Stand within ${num(COOP.reviveRange)} m, point at them and hold E (or the Revive button) for ${secs(COOP.reviveTime)} to raise them with ${pct(COOP.reviveLife)} of their Health: you raise the one you pointed at as you pressed, wherever you look while you hold. More teammates helping raises them faster. Still down with time left when the wave is won, a partner gets up by themselves with that much Health and keeps their choice, but that wave gives them nothing: no reward, and what they found in it before falling is left behind (the waves before are kept). One whose time ran out has fallen and loses everything unbanked. Down between waves with every partner gone, banked or left, they get up too, their spoils whole.`,
       `Waves grow with the party: ${PARTY.foes.map((f, i) => `${i + 1}: ${num(f, 2)}× the foes`).join(', ')}, each with more Health.`,
       'Hold Left Shift to ping a spot or a foe for your party, and press Enter to chat.',
-      'On a voice-enabled server, choose Join voice to open your mic for up to 14 minutes. Tap your mic to mute it or a teammate to silence just them. Tap again to unmute. Leave ends voice. Hiding the game or changing the party also stops your mic. The /voice commands still work.',
+      'You can also talk with your party: see <b>Voice chat</b>.',
       'A partner you cannot see for a foe or a prop in the way is drawn as an <b>outline</b> through it, in their colour (all in one pale colour when several are hidden at once; fainter when far off), so you can always tell where your party is. It shows only while they are hidden. The pause menu\u2019s Settings turn it off (Outline hidden partners).',
       'A mage with a healing staff keeps everyone standing; a warrior with a shield draws the blows; a ranger\'s vines hold a pack still, and every hit on it lands harder.',
     ]),
+  },
+  {
+    id: 'voice', title: 'Voice chat',
+    html: () => para('In a room of up to four, on a server with voice, your party\u2019s frames at the top left hold the voice controls. Your microphone is never on until you press <b>Join</b>.')
+      + points('Your own frame', [
+        '<b>Join</b> turns voice on. Your browser asks for the microphone the first time: allow it.',
+        '<b>Mic on</b> means the others in voice can hear you; it turns to <b>Talking</b> while you speak. Click or tap it to turn your mic off, and again to turn it back on.',
+        '<b>Leave</b>, beside your frame, ends voice for you and closes your mic.',
+        'The words beside your frame say who can hear you.',
+      ])
+      + points('Your partners\u2019 frames', [
+        '<b>On</b>: you hear each other. <b>Talking</b>, with a light round the portrait: that is who is speaking.',
+        'Click or tap a partner to mute them for yourself only: it says <b>Muted</b>, and they still hear you.',
+        '<b>Mic off</b>: they turned their own mic off. <b>Not in</b>: they have not joined voice.',
+      ])
+      + points('Good to know', [
+        'While your mic is on, a mic button stays in the corner even with a menu open.',
+        'Voice turns itself off when you hide the game, when someone new joins the room, and after 14 minutes. It says why, and <b>Retry</b> joins again.',
+        'In the chat, /voice on, /voice mute, /voice unmute and /voice off do the same. Add a name to mute one partner.',
+      ], 'plain'),
   },
   {
     id: 'duels', title: 'Duels',

@@ -13,9 +13,14 @@ const hooks = registerHooks({
     return next(name, context);
   },
 });
-const { muteVoice, stopVoice, voiceCommand, voiceState, voiceStatus } = await import('../../../src/net/voice.ts');
+const { muteVoice, stopVoice, voiceCommand, voicePeerCame, voicePeerLeft, voiceRoomLeft, voiceState: stateOf } =
+  await import('../../../src/net/voice.ts');
+const { ownCell, partnerCell, sideWords, TROUBLES } = await import('../../../src/ui/voiceWords.ts');
 hooks.deregister();
 
+let room = new Map();
+const voiceState = () => stateOf(room);
+const phase = () => voiceState().phase;
 const tick = () => new Promise(done => setImmediate(done));
 function party(t, server = { urls: 'turns:relay.invalid' }) {
   const sent = [], peers = [], sources = [], requests = [];
@@ -59,7 +64,9 @@ function party(t, server = { urls: 'turns:relay.invalid' }) {
   Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: {
     getUserMedia: options => new Promise(resolve => requests.push({ options, grant: () => resolve(stream) })),
   } });
-  t.after(stopVoice);
+  voiceRoomLeft();
+  room = members;
+  t.after(voiceRoomLeft);
   return {
     link, track, sent, peers, sources, requests, playback, members,
     command: text => voiceCommand(text, link, members),
@@ -72,29 +79,30 @@ test('no TURN ticket means no mic request', async t => {
   assert.equal(p.command('/voice on'), true);
   await tick();
   assert.equal(p.requests.length, 0);
-  assert.equal(voiceStatus(), '');
+  assert.equal(phase(), 'off');
 });
 
 test('voice buttons target one peer by id, even when two displayed names match', async t => {
   const p = party(t);
   p.members.set('c', { tag: 'Pine' });
   p.members.set('d', { tag: 'Oak' });
-  assert.equal(voiceState(), null);
+  assert.equal(phase(), 'off');
   p.command('/voice on');
   await tick();
-  assert.ok(voiceState().joining);
+  assert.equal(phase(), 'asking');
   p.requests[0].grant();
   await tick();
   muteVoice(true, 'c');
-  assert.deepEqual(voiceState().peers.map(peer => peer.muted), [false, true, false]);
-  assert.ok(voiceState().live);
+  assert.deepEqual(voiceState().partners.map(peer => peer.muted), [false, true, false]);
+  assert.ok(voiceState().open);
   muteVoice(true);
   muteVoice(false, 'c');
-  assert.equal(voiceState().live, false);
+  assert.equal(voiceState().open, false);
   assert.equal(p.track.enabled, false);
-  assert.equal(voiceState().peers.some(peer => peer.muted), false);
+  assert.equal(voiceState().partners.some(peer => peer.muted), false);
   stopVoice();
-  assert.equal(voiceState(), null);
+  assert.equal(phase(), 'off');
+  assert.equal(voiceState().trouble, null);
 });
 
 test('a hidden game cannot open the microphone', async t => {
@@ -103,7 +111,7 @@ test('a hidden game cannot open the microphone', async t => {
   p.command('/voice on');
   await tick();
   assert.equal(p.requests.length, 0);
-  assert.equal(voiceStatus(), '');
+  assert.equal(phase(), 'off');
 });
 
 test('leaving during permission stops the late stream without signalling', async t => {
@@ -115,7 +123,7 @@ test('leaving during permission stops the late stream without signalling', async
   await tick();
   assert.ok(p.track.stopped);
   assert.deepEqual(p.sent, []);
-  assert.equal(voiceStatus(), '');
+  assert.equal(phase(), 'off');
 });
 
 test('only current members connect, each mute works independently and hiding ends capture', async t => {
@@ -157,7 +165,7 @@ test('only current members connect, each mute works independently and hiding end
   assert.ok(player.paused);
   assert.equal(player.srcObject, null);
   assert.equal(p.sent.at(-1)[1].kind, 'off');
-  assert.equal(voiceStatus(), '');
+  assert.equal(phase(), 'off');
 });
 
 test('denying microphone access leaves no live session and permits retry', async t => {
@@ -166,7 +174,7 @@ test('denying microphone access leaves no live session and permits retry', async
   navigator.mediaDevices.getUserMedia = async () => { throw new Error('permission denied'); };
   p.command('/voice on');
   await tick();
-  assert.equal(voiceStatus(), '');
+  assert.equal(phase(), 'off');
   assert.equal(p.link.onVoiceLost, undefined);
   assert.deepEqual(p.sent, []);
   navigator.mediaDevices.getUserMedia = capture;
@@ -187,7 +195,7 @@ test('duplicate joins share the pending capture and pagehide closes it once', as
   window.dispatchEvent(new Event('pagehide'));
   assert.ok(p.track.stopped);
   assert.deepEqual(p.sent.map(([, message]) => message.kind), ['hello', 'off']);
-  assert.equal(voiceStatus(), '');
+  assert.equal(phase(), 'off');
 });
 
 test('losing the last voice connection closes the mic and stops playback', async t => {
@@ -204,7 +212,7 @@ test('losing the last voice connection closes the mic and stops playback', async
   pc.onconnectionstatechange();
   assert.ok(pc.closed && p.track.stopped);
   assert.equal(p.playback[0].srcObject, null);
-  assert.equal(voiceStatus(), '');
+  assert.equal(phase(), 'off');
 });
 
 test('socket loss stops capture and clears the loss handler', async t => {
@@ -216,5 +224,86 @@ test('socket loss stops capture and clears the loss handler', async t => {
   p.link.onVoiceLost();
   assert.ok(p.track.stopped);
   assert.equal(p.link.onVoiceLost, undefined);
-  assert.equal(voiceStatus(), '');
+  assert.equal(phase(), 'off');
+});
+
+/** Voice joined and its microphone granted. */
+async function joined(t) {
+  const p = party(t);
+  p.command('/voice on');
+  await tick();
+  p.requests[0].grant();
+  await tick();
+  return p;
+}
+
+test('each way the microphone fails is told apart, and a retry clears it', async t => {
+  const ways = [['NotAllowedError', 'blocked'], ['NotFoundError', 'nomic'], ['NotReadableError', 'busy']];
+  for (const [name, trouble] of ways) {
+    const p = party(t);
+    navigator.mediaDevices.getUserMedia = async () => { throw Object.assign(new Error(name), { name }); };
+    p.command('/voice on');
+    await tick();
+    assert.equal(voiceState().trouble, trouble);
+    assert.equal(sideWords(voiceState(), false, false), TROUBLES[trouble]);
+    assert.equal(ownCell(voiceState()).caption, 'Retry');
+  }
+});
+
+test('a newcomer closes the mic and says why; someone leaving leaves the others talking', async t => {
+  const p = await joined(t);
+  p.members.set('c', { tag: 'Oak' });
+  voicePeerCame();
+  assert.ok(p.track.stopped);
+  assert.equal(voiceState().trouble, 'party');
+
+  const three = party(t);
+  three.members.set('c', { tag: 'Oak' });
+  three.command('/voice on');
+  await tick();
+  three.requests[0].grant();
+  await tick();
+  voicePeerLeft('b');
+  assert.equal(phase(), 'live');
+  assert.equal(three.track.stopped, false);
+  voicePeerLeft('c');
+  assert.ok(three.track.stopped);
+});
+
+test('a partner is seen to be in voice, and to have turned their own mic off, before this player joins', async t => {
+  party(t);
+  const hear = hearerOf('voice');
+  assert.equal(partnerCell(voiceState().partners[0], voiceState()), null);
+  hear({ kind: 'hello' }, 'b');
+  assert.equal(partnerCell(voiceState().partners[0], voiceState()).caption, 'In voice');
+  assert.equal(sideWords(voiceState(), false, false).title, 'Pine is in voice');
+  hear({ kind: 'mic', on: false }, 'b');
+  assert.ok(voiceState().partners[0].quiet);
+  hear({ kind: 'off' }, 'b');
+  assert.equal(voiceState().partners[0].state, 'out');
+});
+
+test('muting oneself is told to whoever is in voice; muting a partner is told to nobody', async t => {
+  const p = await joined(t);
+  hearerOf('voice')({ kind: 'hello' }, 'b');
+  await tick();
+  const before = p.sent.length;
+  muteVoice(true, 'b');
+  assert.equal(p.sent.length, before);
+  muteVoice(true);
+  assert.deepEqual(p.sent.at(-1), ['ctl', { t: 'voice', kind: 'mic', on: false }, 'b']);
+});
+
+test('only an open mic is ever said to be heard', () => {
+  const partners = [{ id: 'b', tag: 'Pine', state: 'on', muted: false, quiet: false, talking: false }];
+  const said = (open) => sideWords({ phase: 'live', trouble: null, open, talking: false, partners }, false, false).text;
+  assert.match(said(true), /Pine can hear you/);
+  assert.match(said(false), /No one can hear you/);
+});
+
+test('a partner who is heard is never said to have their mic off', () => {
+  const pine = { id: 'b', tag: 'Pine', state: 'on', muted: false, quiet: true, talking: true };
+  const state = { phase: 'live', trouble: null, open: true, talking: false, partners: [pine] };
+  assert.equal(partnerCell(pine, state).caption, 'Talking');
+  assert.equal(partnerCell({ ...pine, talking: false }, state).caption, 'Mic off');
 });

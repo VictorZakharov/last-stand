@@ -5,7 +5,7 @@ import { Worker } from 'node:worker_threads';
 
 async function prepare(page, ice) {
   await page.evaluate(async server => {
-    const { voiceCommand, voiceStatus, stopVoice } = await import('/src/net/voice.ts');
+    const { VOICE_LINK, voiceState, stopVoice, clearVoiceTrouble } = await import('/src/net/voice.ts');
     const { session, selfId, sendTavern } = await import('/src/net/session.ts');
     const original = navigator.mediaDevices.getUserMedia;
     const Native = window.AudioContext;
@@ -52,9 +52,11 @@ async function prepare(page, ice) {
     };
     const track = output.stream.getAudioTracks()[0];
     window.voiceLab = {
-      async start() {
+      // (the room's own link, a local one, has no voice: the join pressed next goes over this one)
+      async ready() {
         await tone.resume();
-        voiceCommand('/voice on', link, session.peers);
+        VOICE_LINK.stand = link;
+        clearVoiceTrouble();
       },
       async stats() {
         if (!peer) return events;
@@ -70,12 +72,15 @@ async function prepare(page, ice) {
         const values = new Float32Array(512);
         level?.getFloatTimeDomainData(values);
         const peak = level?.context.state === 'running' ? Math.max(...values.map(Math.abs)) : 0;
+        const state = voiceState(session.peers);
         return {
-          status: voiceStatus(), peak, calls, enabled: track.enabled, ended: track.readyState === 'ended', events,
+          phase: state.phase, trouble: state.trouble, partners: state.partners, peak, calls,
+          enabled: track.enabled, ended: track.readyState === 'ended', events,
         };
       },
       async close() {
         stopVoice();
+        VOICE_LINK.stand = null;
         navigator.mediaDevices.getUserMedia = original;
         window.AudioContext = Native;
         window.RTCPeerConnection = Peer;
@@ -107,7 +112,9 @@ async function press(page, key, touch = false) {
     lab.drawing = true;
     try {
       await lab.step(1);
-      const target = document.querySelector('[data-voice="' + key + '"]:not([hidden])');
+      const at0 = key === 'mic' ? 0 : key === 'partner' ? 1 : -1;
+      const target = at0 < 0 ? document.querySelector('#voice [data-voice="' + key + '"]:not([hidden])')
+        : document.querySelectorAll('#voice [data-voice="cell"]')[at0];
       if (!target) throw new Error('Missing voice control ' + key);
       const b = boxOf(target);
       if (!b.width || !b.height || b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight) {
@@ -138,6 +145,8 @@ async function fitVoice(pair, lines) {
       const size = await page.evaluate(async ({ width, height, ratio, touch }) => {
         const lab = window.__lab;
         const { boxOf } = await import('/tools/lab/page/lab.ts');
+        const { VOICE_SHOWN } = await import('/src/ui/voiceControls.ts');
+        VOICE_SHOWN.held = true;
         await lab.showOn({ width, height, ratio });
         lab.drawing = true;
         await lab.step(2);
@@ -146,13 +155,28 @@ async function fitVoice(pair, lines) {
           await lab.tap({ x: innerWidth * 0.53, y: innerHeight * 0.57 });
           await lab.showOn({ width, height, ratio });
         }
-        await lab.step(3);
+        await lab.step(6);
         if (touch && !document.body.classList.contains('touch')) throw new Error('Voice fit never entered touch mode');
-        const buttons = [...document.querySelectorAll('#chat [data-voice]:not([hidden])')];
+        const buttons = [...document.querySelectorAll('#voice [data-voice]:not([hidden])')];
         if (buttons.some(button => button.getAttribute('aria-pressed') === 'true')) {
           throw new Error('Unexpected mute on resize to ' + width + 'x' + height);
         }
         const boxes = buttons.map(boxOf);
+        const words = boxOf(document.querySelector('#voice [role="status"]'));
+        if (!words.width) throw new Error('No voice words to place at ' + width + 'x' + height);
+        // (as it's drawn: its element on the page is wider than the badge the player sees)
+        const { drawnAt } = await import('/src/ui/kit/press.ts');
+        const line = drawnAt(document.querySelector('#coop-bar'));
+        if (!line) throw new Error('No room line to stand clear of at ' + width + 'x' + height);
+        const bar = new DOMRect(line.x, line.y, line.w, line.h);
+        const placed = { ...Object.fromEntries(buttons.map((button, i) => [button.dataset.voice + i, boxes[i]])),
+          words, frames: boxOf(document.querySelector('#party')) };
+        for (const [name, b] of Object.entries(placed)) {
+          if (b.left < bar.right && b.right > bar.left && b.top < bar.bottom && b.bottom > bar.top) {
+            throw new Error('Voice ' + name + ' lies over the room line at ' + width + 'x' + height + ' '
+              + JSON.stringify({ bar, ...placed }));
+          }
+        }
         if (buttons.length !== 3) throw new Error('Expected mic, partner and leave');
         for (const [i, b] of boxes.entries()) {
           const bad = b.left < 0 || b.top < 0 || b.right > width || b.bottom > height;
@@ -185,10 +209,37 @@ async function fitVoice(pair, lines) {
   } finally {
     await page.evaluate(async screen => {
       window.__lab.drawing = false;
+      (await import('/src/ui/voiceControls.ts')).VOICE_SHOWN.held = false;
       await window.__lab.showOn(screen);
+      // (a mouse again, as the player had)
+      await window.__lab.mouseTo({ x: 900, y: 700 });
+      await window.__lab.mouseTo({ x: 940, y: 720 });
     }, original);
     await pair.resync();
   }
+}
+
+// An open mic must show with the frames out of sight, under the bag and the pause menu, and mute from there.
+async function micUnderMenus(pair, pictures, lines) {
+  const [host] = pair.pages;
+  for (const menu of ['bag', 'pause']) {
+    const open = on => host.evaluate(async ({ menu, on }) => {
+      const { openPanels } = await import('/src/ui/menus.ts');
+      if (menu === 'bag') openPanels(on ? 'inventory' : null);
+      else document.querySelector(on ? '#btn-pause' : '#btn-resume').click();
+    }, { menu, on });
+    await open(true);
+    await pair.run(30);
+    if (pictures) await pair.picture('voice-under-' + menu);
+    await press(host, 'pill');
+    await pair.run(8);
+    if (await host.evaluate(() => window.voiceLab.read().enabled)) return 'the ' + menu + " hid the open mic's button";
+    await press(host, 'pill');
+    await open(false);
+    await pair.run(30);
+    lines.push('The open mic shows over the ' + menu + ', and mutes there.');
+  }
+  return null;
 }
 
 /** Check two-way audio, mute and leave with synthetic microphones and a local TURN relay. */
@@ -224,7 +275,8 @@ export async function voice(pair, lines, { pictures, canary, holdVoice }) {
   }
   const audible = s => s.peak > 0.05;
   const quiet = s => s.peak < 0.001;
-  const both = (a, b) => audible(a) && audible(b) && a.status.includes('Guest') && b.status.includes('Host');
+  const both = (a, b) => audible(a) && audible(b)
+    && a.partners[0].state === 'on' && b.partners[0].state === 'on';
   try {
     const [ready] = await once(worker, 'message', { signal: AbortSignal.timeout(4000) });
     if (ready !== 'ready') throw new Error('Local TURN did not start');
@@ -232,18 +284,20 @@ export async function voice(pair, lines, { pictures, canary, holdVoice }) {
       urls: 'turn:127.0.0.1:' + port, username: 'lab', credential,
     })));
     await press(host, 'mic');
-    if (!await check('Unconfigured link', (a, b) => !a.calls && !b.calls && !a.status && !b.status)) {
+    if (!await check('Unconfigured link', (a, b) => !a.calls && !b.calls
+      && a.trouble === 'relay' && b.phase === 'off')) {
       return ['unconfigured link opened a microphone'];
     }
-    const warned = await host.evaluate(async () => {
-      const { chatLines, clearChat } = await import('/src/net/chat.ts');
-      const seen = chatLines.some(line => line.text.includes('Voice is unavailable'));
-      if (seen) clearChat();
-      return seen;
-    });
-    if (!warned) return ['Join voice did not report the unconfigured relay'];
+    await Promise.all(pages.map(page => page.evaluate(() => window.voiceLab.ready())));
+    await pair.run(12);
     if (pictures) await pair.picture('voice-join');
-    await Promise.all(pages.map(page => page.evaluate(() => window.voiceLab.start())));
+    await press(host, 'mic');
+    // (the one not in voice is told who is, and nothing of theirs opens)
+    if (!await check('Guest sees Host in voice', (a, b) => a.phase === 'live' && b.phase === 'off' && !b.calls
+      && b.partners[0].state === 'on')) return ['the partner is not told of a voice joined'];
+    await pair.run(12);
+    if (pictures) await pair.picture('voice-someone-in');
+    await press(guest, 'mic');
     if (!await check('Two-way TURN audio', both, 12500)) {
       lines.push(JSON.stringify(await Promise.all(pages.map(page => page.evaluate(() => window.voiceLab.stats())))));
       return ['no two-way audio'];
@@ -268,6 +322,8 @@ export async function voice(pair, lines, { pictures, canary, holdVoice }) {
     if (!await check('Unmute Guest', both)) return ['Guest did not return'];
     await film();
     if (pictures) await fitVoice(pair, lines);
+    const hidden = await micUnderMenus(pair, pictures, lines);
+    if (hidden) return [hidden];
     if (holdVoice) {
       // WebRTC runs in wall time, even while the game clock is stopped between steps.
       const started = Date.now();
@@ -288,12 +344,17 @@ export async function voice(pair, lines, { pictures, canary, holdVoice }) {
     }
     if (!await check('Still connected before leaving', both)) return ['lost audio before leave'];
     await press(host, 'leave');
-    if (!await check('Leave', (a, b) => a.ended && !a.status && !b.ended && quiet(a) && quiet(b))) {
+    if (!await check('Leave', (a, b) => a.ended && a.phase === 'off' && !b.ended && quiet(a) && quiet(b))) {
       return ['leave failed'];
+    }
+    if (!await check('Guest sees Host leave', (a, b) => b.partners[0].state === 'out')) {
+      return ['the partner is still shown in voice after leaving'];
     }
     await film();
     await press(guest, 'leave', pictures);
-    if (!await check('Both stopped', (a, b) => a.ended && b.ended && !b.status)) return ['guest mic still live'];
+    if (!await check('Both stopped', (a, b) => a.ended && b.ended && b.phase === 'off')) {
+      return ['guest mic still live'];
+    }
     return [];
   } finally {
     await worker.terminate();

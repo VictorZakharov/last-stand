@@ -29,7 +29,7 @@ import {
   TRIES_PER_MINUTE,
 } from './rooms.mjs';
 import { siblingRelays } from './siblings.mjs';
-import { voiceTicket } from './voice.mjs';
+import { voiceReady, voiceTicket } from './voice.mjs';
 
 /** what this relay can do, said in its hi: 2 has hosts, public rooms and passwords (rooms.mjs), 3 a fight server
  *  (fights.mjs), 4 a room handed on as its host leaves (heirs.mjs), 5 a message sent to a list of peers (`to`: a
@@ -321,6 +321,7 @@ export function startRelay({
     log('join', key, id, `(${peers.size} in the room${fight ? ', the fight server' : ''})`);
     const servers = [...peers].filter(([p, other]) => p !== id && other.fight).map(([p]) => p);
     const hi = { t: 'hi', self: id, peers: [...peers.keys()].filter((p) => p !== id), v: RELAY_VERSION, table: ROOM_MOST };
+    if (voiceReady(process.env)) hi.voice = true;
     ws.send(JSON.stringify(servers.length ? { ...hi, fs: servers } : hi));
     const bucket = { msgs: RATE.msgs * 2, bytes: RATE.bytes * 2, at: Date.now() };
     ws.alive = true;

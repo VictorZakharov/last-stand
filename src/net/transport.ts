@@ -22,6 +22,8 @@ export interface Link {
   card(c: RoomCard): void;
   /** Ask the connected relay for a short-lived voice credential, never another player. */
   voice?(): Promise<RTCIceServer | null>;
+  /** whether the relay said it has a voice relay to hand credentials for (its hi's `voice`) */
+  voiceReady?(): boolean;
   onVoiceLost?: () => void;
   /** Temporary private tavern capacity. Older relays keep the normal party size. */
   tableSeats?(seats: number): boolean;
@@ -205,6 +207,7 @@ function serverLink(code: string, server: string, as: LinkAs): Promise<Link> {
   /** the peers the relay vouches for as our fight server, the relay's version, a host's ask on its way */
   const servers = new Set<string>();
   let relayVersion = 0;
+  let hasVoice = false;
   let tableMax = 4, tableSeats = 4;
   /** what this game last said of its machine (ms; 0 nothing yet), said again on every hi: a restarted relay forgot it */
   let powerSaid = 0;
@@ -235,6 +238,7 @@ function serverLink(code: string, server: string, as: LinkAs): Promise<Link> {
           toServer({ t: 'voice?' });
         });
       },
+      voiceReady: () => hasVoice,
       villageLimit: () => tableMax,
       tableSeats(seats) {
         if (seats > tableMax) return false;
@@ -287,7 +291,7 @@ function serverLink(code: string, server: string, as: LinkAs): Promise<Link> {
         let m: {
           t?: string; p?: string; peers?: string[]; ch?: Channel; d?: unknown; from?: string; n?: number; v?: number; why?: string; table?: number;
           fs?: string[] | number; ok?: boolean; host?: string;
-          ice?: RTCIceServer;
+          ice?: RTCIceServer; voice?: boolean;
         };
         try { m = JSON.parse(text); } catch { return; }
         if (m.t === 'voice') {
@@ -312,6 +316,7 @@ function serverLink(code: string, server: string, as: LinkAs): Promise<Link> {
         }
         if (m.t === 'hi') {
           relayVersion = m.v ?? 0;
+          hasVoice = m.voice === true;
           // (the most a room of this relay holds: 8 from a relay before rooms of 64, 4 from one before villages)
           const table = typeof m.table === 'number' && Number.isInteger(m.table) ? m.table : 0;
           tableMax = table >= 4 ? Math.min(table, COOP.villagePlayers) : 4;

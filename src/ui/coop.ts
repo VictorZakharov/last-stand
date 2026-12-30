@@ -34,6 +34,7 @@ import { bindTooltip, hideTooltip } from './tooltip';
 import { aboveKeyboard } from './aboveKeyboard';
 import { focusAtEnd } from './kit/field';
 import { cachedId, followClass, idOpen, showId, wordsKept } from './domCache';
+import { voiceNow, voiceShown } from './voiceControls';
 import { sfx } from '../core/audio';
 import { lookFacing, viewSettled } from '../core/renderer';
 import { reportLinks, bindReportLinks } from './netHud';
@@ -1758,6 +1759,8 @@ function tagFor(p: Player): Tag {
   frame.setAttribute('aria-label', who(p));
   frame.style.setProperty('--class-colour', p.cls.accent);
   frame.dataset.cls = p.cls.id;
+  const peer = peerIdOf(p);
+  if (peer) frame.dataset.peer = peer;
   frame.innerHTML = `<span class="pf-portrait${hostsRoom(p) ? ' host' : ''}"${hostsRoom(p) ? ' role="img" aria-label="Host" title="Host"' : ''} hidden></span><div class="pf-content"><div class="pf-heading"><span class="pf-name">${esc(nameOf(p))}</span><span class="pf-class">${esc(roleOf(p))}</span></div><div class="pf-bar"><div class="pf-fill"></div><div class="pf-mend"></div></div><div class="pf-state"></div></div><div class="pf-plus">+</div>`;
   if (p.local) $('#party').prepend(frame);
   else $('#party').appendChild(frame);
@@ -1778,8 +1781,8 @@ function foePlayersOut(): Player[] {
   return out;
 }
 
-/** `p`'s card as he stands: his picture and class, his Health, how he is. */
-function followFrame(p: Player): void {
+/** `p`'s card as he stands: his picture and class, his Health, how he is (in the `village`, his class alone). */
+function followFrame(p: Player, village = false): void {
   const t = tagFor(p);
   syncPortrait(t.portrait, p);
   const share = Math.max(0, p.healthNow / p.healthCap);
@@ -1787,8 +1790,8 @@ function followFrame(p: Player): void {
   // (a Versus foe player's frame: his side for his class, the foe he plays for a hero's state, no hero's Health)
   const foes = playsFoes(p);
   if (wordsKept(t.role, true) !== roleOf(p)) t.role.textContent = roleOf(p);
-  followClass(t.bar, 'hidden', foes);
-  followClass(t.frame, 'foes', foes);
+  followClass(t.bar, 'hidden', foes || village);
+  followClass(t.frame, 'foes', foes || village);
   // (his mark and colour on the card: the foes' horned head for a foe player, his class's for a hero)
   const mark = foes ? 'foes' : p.cls.id;
   if (t.frame.dataset.cls !== mark) t.frame.dataset.cls = mark;
@@ -1796,21 +1799,47 @@ function followFrame(p: Player): void {
   if (t.frame.style.getPropertyValue('--class-colour') !== accent) t.frame.style.setProperty('--class-colour', accent);
   // (on the host, a guest still readying the run it started: how far along, from its `rdy` reports)
   const ready = readyingOf(p);
-  const state = ready !== null ? `Readying ${Math.round(ready * 100)}%` : p.away ? 'In the lobby' : foes ? foesStateOf(p) : p.out === 'watching' ? 'Watching' : p.out === 'banked' ? (G.run?.duel ? 'Watching' : G.run?.training ? 'Left training' : 'Banked') : p.out === 'dead' ? 'Fallen'
+  const state = village ? roleOf(p) : ready !== null ? `Readying ${Math.round(ready * 100)}%` : p.away ? 'In the lobby' : foes ? foesStateOf(p) : p.out === 'watching' ? 'Watching' : p.out === 'banked' ? (G.run?.duel ? 'Watching' : G.run?.training ? 'Left training' : 'Banked') : p.out === 'dead' ? 'Fallen'
     : p.downed ? (p.revive > 0 ? 'Being revived…' : G.run?.topts.trial ? 'Down' : `Down · ${Math.ceil(p.bleed)}s`) : '';
   if (wordsKept(t.state, true) !== state) t.state.textContent = state;
-  followClass(t.frame, 'down', p.downed);
-  followClass(t.frame, 'out', (!!p.out && !foes) || p.away || ready !== null);
-  followClass(t.frame, 'readying', ready !== null);
+  followClass(t.frame, 'down', p.downed && !village);
+  followClass(t.frame, 'out', !village && ((!!p.out && !foes) || p.away || ready !== null));
+  followClass(t.frame, 'readying', ready !== null && !village);
   if (p.life - t.life > p.stats.maxLife * HEALED.share) t.healedUntil = G.time + HEALED.shown;
   if (G.time - t.lifeAt > HEALED.over || p.life < t.life) { t.life = p.life; t.lifeAt = G.time; }
   followClass(t.frame, 'healed', G.time < t.healedUntil && p.inRun && !p.downed);
+}
+
+/** The room's players in voice whose heroes aren't in this run (in the village, or in another fight), so whoever
+ *  hears the player has a card to be seen and muted by. */
+function voicesOut(): Player[] {
+  if (!voiceShown()) return [];
+  const out: Player[] = [];
+  for (const partner of voiceNow().partners) {
+    const p = partner.state === 'out' ? null : session.peers.get(partner.id)?.player;
+    if (p && !G.players.includes(p)) out.push(p);
+  }
+  return out;
+}
+
+/** The village's frame of a room with voice: the party's cards where a run has them, for their voice (`clear`: with
+ *  no menu, bag or hall over the village). */
+export function updateVillageParty(clear: boolean): void {
+  const shows = clear && voiceShown();
+  const party = cachedId('party')!;
+  followClass(party, 'voiced', shows);
+  if (!shows) return;
+  const room = [G.player];
+  for (const peer of session.peers.values()) if (peer.player) room.push(peer.player);
+  for (const [p, t] of tags) if (!room.includes(p)) { t.frame.remove(); tags.delete(p); }
+  for (const p of room) followFrame(p, true);
 }
 
 /** Every frame of a co-op run: the party frame, nameplates, the downed note and the revive prompt. */
 export function updateCoopHud(): void {
   // partners gone from the room take their nameplate and frame with them
   const foePlayers = foePlayersOut();
+  for (const p of voicesOut()) if (!foePlayers.includes(p)) foePlayers.push(p);
   for (const [p, t] of tags) if (!G.players.includes(p) && !foePlayers.includes(p)) { t.frame.remove(); tags.delete(p); }
   if (!isCoop()) {
     // (a Versus fight against AI heroes has no room, but has heroes: their cards alone, from the owner: "lets draw

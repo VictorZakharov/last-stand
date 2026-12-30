@@ -113,7 +113,7 @@ function lineCame(line: ChatLine | null): void {
     tag.textContent = ` (${line.tag})`;
     el.append(tag);
   }
-  log.append(el);
+  log.appendChild(el);
   while (log.childElementCount > CHAT.keep) log.firstElementChild!.remove();
   if (open) log.scrollTop = log.scrollHeight;
   lastActive = now();
