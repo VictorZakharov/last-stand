@@ -50,6 +50,12 @@ export function sendReliable(room, msg, to) {
   const text = JSON.stringify(msg);
   // Each UTF-16 code unit adds at most three UTF-8 bytes. Skip re-encoding small snapshots.
   const size = text.length <= BATCH / 3 ? text.length : bytes(text);
+  // Only complete server packets travel together. Oversize packets still use
+  // their own ordered fragments and the existing per-packet limit.
+  if (Array.isArray(msg) && size > BATCH) {
+    for (const one of msg) sendReliable(room, one, to);
+    return;
+  }
   // Adding the sender can push a legal input over the cap. Fail that sender alone.
   if (size > MAX_PACKET && msg.from !== undefined) return broken(room, msg.from);
   const parts = size <= BATCH ? [msg] : size <= MAX_PACKET ? split(text) : [{ broken: 1 }];

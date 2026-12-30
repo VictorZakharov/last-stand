@@ -94,7 +94,8 @@ export class PatchPages {
       memory: {},
       players: [],
       send: (packet, { to } = {}) => {
-        this.told.push(packet);
+        if (Array.isArray(packet)) this.told.push(...packet);
+        else this.told.push(packet);
         this.notify('message', [packet, null, Date.now()], to);
       },
       stream: (bytes, { from, to }) => {

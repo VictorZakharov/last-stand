@@ -1,9 +1,9 @@
 // The cold half of lab patch --recover. Start with only what survived JSON serialization.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import server from '../../../server/patch/dist/server/room.js';
 import { PatchLoad, TICK_RATE } from './patchLoad.mjs';
 
+const { default: server } = await import(process.argv[3]);
 const load = new PatchLoad(server, JSON.parse(process.argv[2]), { memory: JSON.parse(readFileSync(0, 'utf8')) });
 load.room.players.push(...load.players);
 const back = load.groups.map(() => 0);

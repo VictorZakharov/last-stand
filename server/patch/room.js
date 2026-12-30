@@ -104,7 +104,9 @@ export default {
           // One arena or replay at a time, the first asked for first. Two would double the busiest second.
           if (building) continue;
           building = true;
-          prepare(room, game, save, games.size === 1);
+          // The other arena waiting its turn consumes no simulation time yet.
+          const alone = games.size === 1 || ![...games.values()].some(g => !g.loading && !g.replay);
+          prepare(room, game, save, alone);
         } else {
           const over = step(save, game);
           flush(room, game);

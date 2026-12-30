@@ -12,7 +12,11 @@ export function makeRoom(code, ids = ['host', 'guest'], handlers = server, memor
   const players = ids.map(id => ({ id }));
   const room = {
     code, host: players[0].id, players, memory,
-    send(packet, options) { sent.push(structuredClone({ ...packet, to: options?.to })); },
+    send(packet, options) {
+      for (const message of Array.isArray(packet) ? packet : [packet]) {
+        sent.push(structuredClone({ ...message, to: options?.to }));
+      }
+    },
   };
   if (!memory.fights) {
     for (const p of players) handlers.join(room, p);

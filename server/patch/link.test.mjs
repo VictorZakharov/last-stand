@@ -8,6 +8,7 @@ import { COOP, RUN } from '../../src/data/balance.ts';
 import { LOOT } from '../../src/data/waves.ts';
 import { SLOTS } from '../../src/data/items.ts';
 import { awayTold, Departures } from '../../src/net/expeditions.ts';
+import { flush } from './dist/server/match.js';
 import { sendReliable } from './dist/server/route.js';
 import { FIGHTS, MAX_PACKET, MAX_WAIT, split } from './frames.ts';
 import { openPatchLink } from './link.ts';
@@ -97,6 +98,26 @@ function sandbox(t) {
     },
   };
 }
+
+test('group deliveries combine only adjacent messages for the exact same seats', async t => {
+  const game = sandbox(t);
+  const a = await game.open('one', 4), b = await game.open('two'), outside = await game.open('other');
+  const sent = [], send = game.room.send;
+  game.room.send = (packet, options) => { sent.push(options?.to); send(packet, options); };
+  const party = ['one', 'two'];
+  const report = (n, to = [...party], text = '') => ({ ch: 'ctl', data: { t: 'aip', n, text }, to });
+  const fs = FIGHTS[1];
+  flush(game.room, { fs, out: [report(1), report(2), report(3, 'one'), report(4), report(5), report(6, [])] });
+  assert.deepEqual(sent, ['one', 'two', 'one', 'one', 'two']);
+  assert.deepEqual(a.heard.map(m => m.data.n), [1, 2, 3, 4, 5]);
+  assert.deepEqual(b.heard.map(m => m.data.n), [1, 2, 4, 5]);
+  assert.ok(a.heard.every(m => m.from === fs));
+  const large = '星'.repeat(6000);
+  flush(game.room, { fs, out: [report(7), report(8, party, large), report(9)] });
+  assert.equal(b.heard.at(-2).data.text, large);
+  assert.deepEqual(b.heard.slice(-3).map(m => m.data.n), [7, 8, 9]);
+  assert.deepEqual(outside.heard, []);
+});
 
 test('private create, join, late peers, message targets, host changes and cleanup', async t => {
   const game = sandbox(t);

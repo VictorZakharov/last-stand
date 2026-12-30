@@ -1,7 +1,7 @@
 // A Patch room for lab patch: the emitted handlers with the SDK's part in memory, every call into them timed. The
 // players' packets are made outside the timed calls, as their pages would make them.
 import assert from 'node:assert/strict';
-import { aiSpecs } from '../../../server/patch/aiSpecs.ts';
+import { UnseenReports } from '../../../src/net/unseenReports.ts';
 import { FIGHTS } from '../../../server/patch/frames.ts';
 
 export const TICK_RATE = 30;
@@ -12,8 +12,8 @@ const STREAM_BYTES = 1024;
 const encoder = new TextEncoder();
 
 /** The process's CPU so far (ms), its helper threads (garbage collection, compiling) counted in. */
-const cpu = () => {
-  const { user, system } = process.cpuUsage();
+const cpu = (read = process.cpuUsage) => {
+  const { user, system } = read();
   return (user + system) / 1000;
 };
 
@@ -23,21 +23,27 @@ const cpu = () => {
  * `active` players move, strike and steer the foes they possess; the others only stand and listen.
  */
 export class PatchLoad {
-  constructor(server, groups, { active = false, memory = {} } = {}) {
+  constructor(server, groups, { active = false, unseen = false, memory = {}, aiSpecs } = {}) {
     this.server = server;
     this.active = active;
+    this.aiSpecs = aiSpecs;
+    this.unseen = unseen;
     this.now = 0;
     this.spent = 0;
     this.ticks = [];
-    this.cpus = [];
+    this.cpus = [cpu()];
+    this.samples = [];
+    this.thread = this.delivery = this.streams = 0;
+    this.pending = [];
     this.sends = { count: 0, bytes: 0, largest: 0 };
     this.groups = groups.map((plan, index) => new LoadGroup(plan, index));
     const players = this.groups.flatMap((group) => group.players);
     this.greeted = new Set();
     this.room = {
       code: 'trial', host: players[0].id, players: [], memory, now: () => this.now,
-      send: (packet, options) => this.sent(packet, options?.to),
-      stream: () => {},
+      // Collect calls inside the handler. The stand-in serializes and checks them after it returns.
+      send: (packet, options) => { this.pending.push(packet, options?.to); },
+      stream: () => { this.streams++; },
     };
     this.players = players;
     // (the SDK's clocks stand still inside a handler)
@@ -48,10 +54,19 @@ export class PatchLoad {
 
   /** A call into the handlers, its time added to the tick's. */
   timed(call) {
-    const began = process.hrtime.bigint();
-    const result = call();
+    const began = process.hrtime.bigint(), start = cpu(process.threadCpuUsage);
+    call();
+    this.finish(began, start);
+  }
+
+  finish(began, start) {
+    const end = cpu(process.threadCpuUsage);
+    this.thread += end - start;
     this.spent += Number(process.hrtime.bigint() - began) / 1e6;
-    return result;
+    if (!this.pending.length) return;
+    for (let i = 0; i < this.pending.length; i += 2) this.sent(this.pending[i], this.pending[i + 1]);
+    this.pending.length = 0;
+    this.delivery += cpu(process.threadCpuUsage) - end;
   }
 
   sent(packet, to) {
@@ -59,8 +74,10 @@ export class PatchLoad {
     this.sends.count++;
     this.sends.bytes += bytes;
     this.sends.largest = Math.max(this.sends.largest, bytes);
-    if (packet.ch === 'hello') this.greeted.add(to);
-    else this.groups[packet.by ?? 0].hear(packet, to);
+    for (const part of Array.isArray(packet) ? packet : [packet]) {
+      if (part.ch === 'hello') this.greeted.add(to);
+      else this.groups[part.by ?? 0].hear(part, to);
+    }
   }
 
   /** Everyone in, one after another; how long the handlers took. */
@@ -78,7 +95,7 @@ export class PatchLoad {
   /** The groups sent out by the room's host, each player's page ready at once. */
   start() {
     for (const group of this.groups) {
-      const packet = { ch: 'ctl', data: group.command(), to: group.fs };
+      const packet = { ch: 'ctl', data: group.command(this.aiSpecs), to: group.fs };
       this.say(this.players.at(-1), packet);
       assert.ok(!this.save(group), 'a guest started a fight');
       this.say(this.players[0], packet);
@@ -96,28 +113,47 @@ export class PatchLoad {
     if (this.active && this.ticks.length % REPORTS_ON) {
       for (const group of this.groups) if (group.ready) this.report(group);
     }
-    const began = process.hrtime.bigint();
+    const input = this.thread;
+    const began = process.hrtime.bigint(), start = cpu(process.threadCpuUsage);
     await this.server.tick(this.room);
-    this.spent += Number(process.hrtime.bigint() - began) / 1e6;
+    this.finish(began, start);
+    this.samples.push({ input, step: this.thread - input, delivery: this.delivery });
     this.ticks.push(this.take());
+    this.thread = this.delivery = 0;
     this.cpus.push(cpu());
     return this.ticks.at(-1);
   }
 
   take() {
     const { spent } = this;
+    // Keep join and start CPU in the first rolling second.
     this.spent = 0;
     return spent;
   }
 
   report(group) {
-    for (const [player, packets] of group.packets(this.ticks.length)) {
-      const fast = packets.filter((packet) => packet.ch === 'pl' || packet.data.t === 'vsc');
-      const slow = packets.filter((packet) => !fast.includes(packet));
-      const bytes = encoder.encode(JSON.stringify(fast));
-      if (bytes.length <= STREAM_BYTES) this.timed(() => this.server.stream(this.room, player, bytes));
-      else slow.push(...fast);
+    for (const [player, packets] of group.packets(this.ticks.length, this.unseen)) {
+      if (!packets.length) continue;
+      // As in link.ts, a long list of recipients falls back to reliable without displacing steering.
+      const fast = [], slow = [];
+      let length = 1;
+      for (const packet of packets) {
+        if (packet.ch !== 'pl' && packet.data.t !== 'vsc') {
+          slow.push(packet);
+          continue;
+        }
+        const text = JSON.stringify(packet), size = Buffer.byteLength(text) + 1;
+        if (length + size > STREAM_BYTES) slow.push(packet);
+        else {
+          fast.push(text);
+          length += size;
+        }
+      }
       if (slow.length) this.timed(() => this.server.message(this.room, player, slow));
+      if (fast.length) {
+        const bytes = encoder.encode('[' + fast.join(',') + ']');
+        this.timed(() => this.server.stream(this.room, player, bytes));
+      }
     }
   }
 
@@ -125,11 +161,19 @@ export class PatchLoad {
    *  used in a second (its helper threads, and the packets this harness makes and checks, counted in). */
   busiest(from = 0) {
     let second = 0, process = 0;
+    let peak = { handlers: 0, input: 0, step: 0, delivery: 0, end: 0 };
     for (let end = from + TICK_RATE; end <= this.ticks.length; end++) {
       second = Math.max(second, this.ticks.slice(end - TICK_RATE, end).reduce((sum, ms) => sum + ms, 0));
-      if (end > TICK_RATE) process = Math.max(process, this.cpus[end - 1] - this.cpus[end - 1 - TICK_RATE]);
+      process = Math.max(process, this.cpus[end] - this.cpus[end - TICK_RATE]);
+      let input = 0, step = 0, delivery = 0;
+      for (const sample of this.samples.slice(end - TICK_RATE, end)) {
+        input += sample.input;
+        step += sample.step;
+        delivery += sample.delivery;
+      }
+      if (input + step >= peak.handlers) peak = { handlers: input + step, input, step, delivery, end };
     }
-    return { second, process, tick: Math.max(0, ...this.ticks.slice(from)) };
+    return { ...peak, second, process, tick: Math.max(0, ...this.ticks.slice(from)) };
   }
 }
 
@@ -149,10 +193,11 @@ class LoadGroup {
     this.aiWords = [];
     this.most = 0;
     this.held = new Map();
+    this.unseen = this.players.map(() => new UnseenReports());
     this.blows = 0;
   }
 
-  command() {
+  command(aiSpecs) {
     const [heroes, mobs] = [this.players.slice(0, this.heroes), this.players.slice(this.heroes)];
     return {
       t: 'fight', seed: this.seed, biome: this.biome, wave: this.wave,
@@ -183,7 +228,7 @@ class LoadGroup {
 
   /** What each of its players sends at `tick`: where he is, to the fight and to his partners; a hero's blows; a mob
    *  player's hold on a foe, and his steering of it. */
-  packets(tick) {
+  packets(tick, unseen) {
     const foes = this.worlds.at(-1)?.e ?? [];
     return this.players.map((player, i) => {
       const angle = tick / 40 + i;
@@ -191,7 +236,9 @@ class LoadGroup {
         t: Math.round(tick * 1000 / TICK_RATE), x: round(Math.sin(angle) * 6), z: round(Math.cos(angle) * 6), vx: 0.4,
         vz: 1.2, f: round(angle % 6), ax: 1, az: 0, run: 1, e: 0.9, l: 100, av: 1, rm: 0, sw: 0, sh: 0, sf: 0, sb: 0, sa: 0,
       };
-      const packets = [
+      const mob = i >= this.heroes;
+      if (mob) state.vm = 1;
+      const packets = unseen && mob && !this.unseen[i].due(state, state.t) ? [] : [
         { ch: 'pl', data: state, to: this.fs },
         { ch: 'pl', data: { expedition: this.key, packet: state }, to: this.partners.get(player.id) },
       ];
