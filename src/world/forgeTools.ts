@@ -621,6 +621,7 @@ export function buildTools(root: Node, M: ForgeMats, t: Trays, water: Material):
   axle.rod([0.3, 0.14, 0], [0.38, 0.14, 0], 0.013, PALE[1]);
   wheel.add(axle.mesh(M.metal, 'grindstone axle', false));
   root.add(wheel);
+  onTheMove(wheel);
   const bellows = buildBellows(root, M, t);
   // the rack's swords: one mesh, each with a hilt of its own, as many of it drawn as hang there
   const all = new Batch(1, 4716), upTo = [0];
