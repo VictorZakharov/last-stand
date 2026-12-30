@@ -458,6 +458,9 @@ async function censusLast(lab: Lab, census: CensusStand): Promise<{ lines: strin
     await lab.step(SETTLE);
     return readHour(lab, key, false);
   };
+  // A census skips the sweep that normally draws each room first. On a cold first visit the
+  // Homestead drew the same 304,261 triangles in 405 draws, then 293. Prime it before comparing.
+  if (stand.room) await read();
   const before = await read();
   const mask = G.camera.layers.mask;
   const heldBefore = drawnByMesh(G.scene, mask);

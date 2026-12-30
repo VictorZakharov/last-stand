@@ -32,9 +32,9 @@ const READIED_BY = 120_000;
 /** Highwarden's rooms, which the lab's boot leaves unbuilt (`LAB_READIES`, game/roomsAhead.ts) */
 const LEFT_UNBUILT: ReadonlySet<RoomId> = new Set<RoomId>(['castle', 'castleCellars', 'castleHigh', 'castleKeep']);
 
-/** `room` of Highwarden's made ready as its first visit makes it: built, its folk seated and its pipelines come, the
+/** A room made ready as its first visit makes it: built, its folk seated and its pipelines come, the
  *  lab's frames run meanwhile (its steps are tasks of the browser's, let go between them). */
-async function castleReady(lab: Lab, room: RoomId): Promise<void> {
+async function readyForVisit(lab: Lab, room: RoomId): Promise<void> {
   if (everyRoomReady([room])) return;
   const until = window.__labClock.realNow() + READIED_BY;
   // (the keep with the ward he comes to it through, its other floors with the keep)
@@ -52,7 +52,7 @@ async function castleReady(lab: Lab, room: RoomId): Promise<void> {
  *  pipelines handed over and waited for, as the trial's fight readies it (game/trialFight.ts) */
 export async function builtFirst(lab: Lab, room: RoomId): Promise<void> {
   if (LEFT_UNBUILT.has(room)) {
-    await castleReady(lab, room);
+    await readyForVisit(lab, room);
     return;
   }
   // (a commit before the Deep builds every room at boot, and has no way to ask: an A/B's other side)
@@ -89,7 +89,9 @@ export async function goInto(lab: Lab, room: RoomId | undefined): Promise<void> 
   // awake for this page, as the lab's other pages that go down take it, game/trialsQuest.ts)
   TRIALS_QUEST?.openRuinsForPage();
   TRIALS_QUEST?.wakeChamberForPage();
-  await builtFirst(lab, room);
+  // A cold boot leaves even the ordinary houses unready. Building geometry alone doesn't finish
+  // the Homestead's shared scene. Let the workers finish before timing the door itself.
+  await readyForVisit(lab, room);
   enterRoom(room);
   for (let frame = 0; frame < DOOR_FRAMES && roomHere() !== room; frame++) await lab.step(1);
   if (roomHere() !== room) throw new Error(`lab: the ${room}'s door never opened`);
