@@ -314,6 +314,21 @@ function paintBubble(side: number, colour: string) {
   };
 }
 
+/** Where the touch button stands (css px): in its place down the left edge, right of the developer's panel there, or
+ *  where the bag is open on a screen that shows one panel at a time, beside that panel, under an upright one's
+ *  (`--clear-x`, `--clear-y`, `clearOverlays` in `menus.ts`): it lay over the bag's rail. */
+function buttonAt(): { left: number; top: number } {
+  const chatStyle = cachedId('chat')?.style;
+  const clearOf = (name: string): number => parseFloat(chatStyle?.getPropertyValue(name) ?? '') || 0;
+  const beside = Math.max(besidePanel(), clearOf('--clear-x'));
+  const farthest = innerWidth - BUTTON * uiScales.touch - BUTTON_BESIDE_CSS;
+  const under = clearOf('--clear-y');
+  return {
+    left: beside > 0 ? Math.min(beside + BUTTON_BESIDE_CSS, farthest) : BUTTON_LEFT_CSS,
+    top: Math.max(BUTTON_TOP * uiScales.touch, under > 0 ? under + BUTTON_BESIDE_CSS : 0),
+  };
+}
+
 function followButton(): void {
   const page = cachedId<HTMLButtonElement>('btn-chat');
   if (!page) return;
@@ -330,9 +345,8 @@ function followButton(): void {
   }
   chatButton.root.show(shows);
   if (!shows) return;
-  const beside = besidePanel();
-  const leftCss = beside > 0 ? beside + BUTTON_BESIDE_CSS : BUTTON_LEFT_CSS;
-  chatButton.button.style({ inset: [BUTTON_TOP, 'auto', 'auto', css(leftCss, 'touch')] });
+  const { left, top } = buttonAt();
+  chatButton.button.style({ inset: [css(top, 'touch'), 'auto', 'auto', css(left, 'touch')] });
   const on = hasKept(page, 'on');
   chatButton.button.look({ border: on ? accent() : HUD_ROUND.border });
   const colour = accent();

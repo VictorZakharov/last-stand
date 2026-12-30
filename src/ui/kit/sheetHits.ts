@@ -1,10 +1,45 @@
 // The pointer over a sheet's tree (`sheet.ts`): which of its elements is drawn under a point, and each node's
 // `:hover` and `:active` as the pointer stands.
+import { input } from '../../core/input';
 import type { Node } from './sheetNode';
 
+/** Whether a control smaller than a finger is pressed beside its box (`Rule.finger`): the lab's canary turns it off
+ *  (`lab ui --states bagTouch`). */
+export const FINGER_REACH = { on: true };
+
 /** The deepest element taking the pointer drawn under (`x`, `y`) css px in `root`'s tree (the last drawn of those
- *  that meet). */
+ *  that meet); on touch, where a finger lands beside a control smaller than itself, that control (`Rule.finger`). */
 export function elementUnder(root: Node, x: number, y: number): Element | null {
+  const drawn = drawnUnder(root, x, y);
+  if (!drawn || !input.touchMode || !FINGER_REACH.on) return drawn;
+  const nearest: Reached = { element: null, far: Infinity };
+  reachFrom(root, drawn, x, y, nearest);
+  return nearest.element ?? drawn;
+}
+
+/** The control a finger reaches, and how far past its box it lies (css px). */
+interface Reached { element: Element | null; far: number }
+
+/** `nearest` made the control in `node`'s tree nearest a finger at (`x`, `y`), of those it reaches: only where what's
+ *  `drawn` there is what the control stands in, or what its rule lets it lie over, so an item, a tab or another
+ *  control beside it keeps every press on its own box. */
+function reachFrom(node: Node, drawn: Element, x: number, y: number, nearest: Reached): void {
+  if (node.shut || !node.panel.seen || (node.anchor && !node.anchor.seen)) return;
+  const { finger, element } = node;
+  if (finger && (drawn.contains(element) || (finger.over && drawn.matches(finger.over)))) {
+    const box = node.panel.rect();
+    const across = box ? Math.abs(x - box.x - box.w / 2) : Infinity;
+    const down = box ? Math.abs(y - box.y - box.h / 2) : Infinity;
+    if (box && Math.max(across, down) <= finger.side / 2) {
+      const far = Math.hypot(Math.max(0, across - box.w / 2), Math.max(0, down - box.h / 2));
+      if (far < nearest.far) Object.assign(nearest, { element, far });
+    }
+  }
+  for (const kid of node.kids) reachFrom(kid, drawn, x, y, nearest);
+}
+
+/** The deepest element taking the pointer drawn under (`x`, `y`) css px, nothing taken past its box. */
+function drawnUnder(root: Node, x: number, y: number): Element | null {
   // (a lifted node is drawn over the whole screen, so over its parent's later siblings too: tried first, the last
   // drawn first; tried among its own siblings alone, the bug report's picture lifted over the column after its own
   // lost its tick's press to what lay under it)

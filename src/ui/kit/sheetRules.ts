@@ -40,6 +40,15 @@ export interface Mark {
   text?: SheetText;
 }
 
+/** How far past its box a control takes a finger's press (`Rule.finger`). */
+export interface Finger {
+  /** the side of the box round its middle it's pressed in (css px) */
+  side: number;
+  /** what that box may lie over besides what the control stands in (a selector: a list's own padding). A press on
+   *  anything else drawn there is that thing's */
+  over?: string;
+}
+
 /** One rule of a screen's style sheet. */
 export interface Rule {
   /** the SCSS rule's selector, matched by the page's own `matches` */
@@ -66,6 +75,9 @@ export interface Rule {
    *  everything in it, each followed again as it changes). For a panel fading out: at rest its opacity hides it
    *  from the pointer already */
   shut?: boolean;
+  /** a control smaller than a finger: on touch it takes a press anywhere in a box this wide and tall round its middle
+   *  (`sheetHits.ts`), the nearest of those that reach it. Nothing is laid out by it, so nothing moves */
+  finger?: Finger;
   /** what's in it scrolls (`overflow-y: auto`), or scrolls across (`'across'`: `overflow-x: auto`, a row longer
    *  than its box), or with a thin bar while the pointer's over it (`'bar'`: `scrollBar.ts`): the wheel and a
    *  finger's drag move it (`scroll.ts`) */
@@ -287,6 +299,7 @@ export interface Gathered {
   says?: string;
   hits?: boolean;
   shut?: boolean;
+  finger?: Finger;
   scrolls: boolean | 'across' | 'bar';
   inSteps: boolean;
   blocks: boolean;

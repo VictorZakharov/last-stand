@@ -33,6 +33,8 @@
   .sf-opts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .menu-right #equip { grid-row: 1 / 5; align-self: start; margin-top: 18px; }
   .menu-right .stash-head { margin-top: 0; }
+  /* (on touch each of the title's buttons has a finger's width, 40 px: `fingerGap` in ui/stashSheet.ts) */
+  body.touch .stash-head { gap: max(2px, calc(40px / var(--ui, 1) - 26px)); }
 }
 /* phones held sideways: a small minimap, no objectives or spoils list */
 @media (max-height: 520px) {

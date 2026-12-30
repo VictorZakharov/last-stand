@@ -13,7 +13,7 @@ import type { KeptText } from './keptText';
 import type { NodeFlow } from './sheetFlow';
 import { accent } from '../diagFrame';
 import { uiScales } from '../scale';
-import { BODY, type Enters, type Gathered, type Rule, type SheetText } from './sheetRules';
+import { BODY, type Enters, type Finger, type Gathered, type Rule, type SheetText } from './sheetRules';
 import type { TextStyle } from '../overlay/paint';
 import { makeBrackets, type Moving } from './sheetParts';
 
@@ -46,6 +46,8 @@ export interface Node {
   hits: boolean;
   /** whether it and all in it take no pointer now, whatever their own `hits` (`Rule.shut`) */
   shut?: boolean;
+  /** how far past its box a finger presses it, if it's a control smaller than one (`Rule.finger`) */
+  finger?: Finger;
   /** whether it was made to scroll */
   scrolling: boolean | 'across' | 'bar';
   /** whether it was ever followed (a scrolling panel's first build goes a few frames' worth at a time) */

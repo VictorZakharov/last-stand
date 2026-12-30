@@ -43,6 +43,13 @@ const optionWidth = (row: number): number => {
 };
 /** an option's height as its words make it (px) */
 const OPTION_TALL = 25;
+/** the box a finger presses each of the inventory title's buttons in (css px): they're drawn 19 px wide on a phone */
+const FINGER = 40;
+/** the title's buttons' side (px) */
+const TITLE_BUTTON = 26;
+/** The gap between the title's buttons on touch where the panel spans the screen: each its own finger's width. The
+ *  row stays as tall (their boxes reach over and under it, `Rule.finger`). */
+const fingerGap = (): number => Math.max(2, css(FINGER) - TITLE_BUTTON);
 /** an order's row in the cog's panel: a finger's height on touch (px) */
 const orderRow = (): number => (TOUCH() ? Math.max(OPTION_TALL, css(36)) : OPTION_TALL);
 /** a pressed option's tick, its middle at its row's (px from the row's top; its glyph's is 6.5 under its own) */
@@ -123,6 +130,7 @@ export const STASH: Sheet = [
   // the stash's head: its count, the chosen stats' chips, the filter's button
   { at: '.stash-head', flex: true, box: { direction: 'row', alignItems: 'center', gap: 2, padding: [0, 0, 6, 17], height: 32, shrink: 0, border: 0 },
     paint: storeTitle, text: { size: 15, color: '#ffde9c' } },
+  { at: '.stash-head', when: () => TOUCH() && SHORT_OR_UPRIGHT(), box: () => ({ gap: fingerGap() }) },
   { at: '.stash-head > span:first-child', box: { shrink: 0 }, text: { whole: true } },
   { at: ':is(#inventory-count, #stash-count)', text: { face: 'body', size: 13, color: '#f6dbab', whole: true } },
   { at: '.stash-head.exchanging :is(.store-scale, #store-sort)', box: { display: 'none' } },
@@ -141,8 +149,8 @@ export const STASH: Sheet = [
   { at: '.sf-chip .x', text: { size: 15, line: 1, color: INK_DIM } },
   { at: '.sf-chip:hover .x', text: { color: DANGER } },
   { at: '.sf-chip.more', box: { shrink: 0, padding: [1, 9] }, text: () => ({ color: accent() }) },
-  { at: '.stash-head > button', paint: brassButton, flex: true,
-    box: { width: 26, height: 26, shrink: 0, padding: 4, border: 0, alignItems: 'center', justify: 'center' },
+  { at: '.stash-head > button', paint: brassButton, flex: true, finger: { side: FINGER, over: '#inventory' },
+    box: { width: TITLE_BUTTON, height: TITLE_BUTTON, shrink: 0, padding: 4, border: 0, alignItems: 'center', justify: 'center' },
     look: { fill: ['#38291d', '#100c09'], radius: 5 }, hover: { lit: 1.5 } },
   { at: '.stash-head > button svg', picture: [18, 18] },
   { at: '.sf-count', box: { position: 'absolute', inset: [-5, -4, 'auto', 'auto'], width: 15, height: 15,

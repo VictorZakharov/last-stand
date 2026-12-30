@@ -14,6 +14,8 @@ import { G } from '../../../state';
 import { dialog, dialogOpen } from '../../dialogs';
 import { screen } from '../../screenKit';
 import { TOUCH } from '../../controlsSheet';
+import { cachedId, followClass } from '../../domCache';
+import { panelsOpen } from '../../menus';
 import { drawEmotes, wheelRadius } from './emotesSheet';
 import { HUB_SHARE, sliceAngle } from './wheelArt';
 import { emoteIcon } from './emoteIcons';
@@ -22,6 +24,12 @@ let wheel: HTMLElement | null = null, opener: HTMLElement | null = null, hubName
   hubHint: HTMLElement | null = null;
 let ring: HTMLElement | null = null;
 let open = false, openerShown = false;
+
+/** Whether co-op's chat button shows, which the round button stands under. */
+function chatShown(): boolean {
+  const chat = cachedId('btn-chat');
+  return !!chat && !chat.classList.contains('hidden');
+}
 /** the wheel was opened by holding X (it plays what's aimed at as X is let go), not by a tap (it stays open) */
 let held = false;
 /** when it opened (ms by the page's clock): a let go sooner is a tap */
@@ -168,11 +176,16 @@ screen({
       if (!open) setOpen(true, true);
       else if (!held) setOpen(false);
     }
-    const touchShown = can && TOUCH();
+    // (the bag or the stash open, it lay over their rail on a phone and an upright tablet, half of Skills under it: put
+    // away with them, as pause and the view's button are)
+    const touchShown = can && TOUCH() && !panelsOpen();
     if (opener && openerShown !== touchShown) {
       openerShown = touchShown;
       opener.classList.toggle('hidden', !touchShown);
     }
+    // (its sheet follows its own element alone: told of the chat's button by a class, or it stayed over it as a
+    // friend's invite was taken in the village)
+    if (opener) followClass(opener, 'under-chat', chatShown());
     if (!open) return;
     // (X let go: a hold plays what's aimed at, a tap leaves the wheel open for a click)
     if (held && !isDown(EMOTE.key)) {

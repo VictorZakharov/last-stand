@@ -781,6 +781,9 @@ export function clearOverlays(): void {
   if (chat && chat.style.getPropertyValue('--clear-x') !== chatX) chat.style.setProperty('--clear-x', chatX);
   // (on touch, where the player put them with a finger, with the lobby's panels out of the way: `overlayPlace.ts`)
   const free = idHas('menu', 'hidden') || idHas('menu', 'stowed');
+  // (its touch button under an upright tablet's panel, never moved by the party's frames)
+  const chatY = `${free ? 0 : Math.round(lobby.y)}px`;
+  if (chat && chat.style.getPropertyValue('--clear-y') !== chatY) chat.style.setProperty('--clear-y', chatY);
   const { x, y } = (free && isTouch() && overlaysPlaced()) || lobby;
   const clear = `${Math.round(x)},${Math.round(y)}`;
   if (clear === overlaysClear) return;

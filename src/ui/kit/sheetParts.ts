@@ -26,6 +26,7 @@ export function gather(rules: Rule[], element: Element, round: Panel | null, sta
     if (rule.flex !== undefined) out.flex = rule.flex;
     if (rule.hits !== undefined) out.hits = rule.hits;
     if (rule.shut !== undefined) out.shut = rule.shut;
+    if (rule.finger) out.finger = rule.finger;
     if (rule.after) out.after = rule.after;
     if (rule.before) out.before = rule.before;
     if (rule.says !== undefined) out.says = now(rule.says, element, round);
