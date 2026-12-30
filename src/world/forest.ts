@@ -285,7 +285,7 @@ export function* buildForestSteps(scene: Node): Generator<void, Biome, undefined
   // through their gaps, the line he's kept behind as ragged as they are, his legs past their ranges stood against it)
   wall.add(bushes, false, 'foliage', bush.leafLumps);
   wall.add(rocks, true, 'wall', true);
-  for (const mesh of [bushes, bushCards, rocks]) scene.add(...cullInCells(mesh, THICKET_CELLS));
+  if (!import.meta.env.SSR) for (const mesh of [bushes, bushCards, rocks]) scene.add(...cullInCells(mesh, THICKET_CELLS));
 
   yield;
   // trees: short near the clearing (they'd hide the player at the edge), taller further out; a few kinds grown by
@@ -341,6 +341,7 @@ export function* buildForestSteps(scene: Node): Generator<void, Biome, undefined
       barks[k].getMatrixAt(i, _mx);
       wall.addGeometry(kinds[k].trunk, _mx, false, 'beyond');
     }
+    if (import.meta.env.SSR) return;
     const bark = cullInCells(barks[k], eachInstance), crown = cullInCells(leaves[k], eachInstance);
     scene.add(...asTree(...bark, ...crown));
     simpleTree(kinds[k], bark, crown);
@@ -373,7 +374,7 @@ export function* buildForestSteps(scene: Node): Generator<void, Biome, undefined
     buildBonfire(g, x, z, stone, bonfireBark, updaters, true, 165);
     obstacles.push({ x, z, r: 0.9, h: 1, mark: { shape: 'bonfire' } });
     breakable.add(obstacles.length - 1, 12, 0x5a4a38, groupLook(g, updaters, u0), 'ember');
-    seats.push(fireSeat(obstacles[obstacles.length - 1], [{ root: g }]));
+    if (!import.meta.env.SSR) seats.push(fireSeat(obstacles[obstacles.length - 1], [{ root: g }]));
   }
 
   yield;
@@ -429,7 +430,7 @@ export function* buildForestSteps(scene: Node): Generator<void, Biome, undefined
     obstacles.push(...circles);
     breakable.add(n0, 10, 0x4a3520, meshLook(...parts), 'wood');
     // (sat on along its middle, a little past its top on the side sat on: the fungus and the ends left out)
-    seats.push(seatOver(barkExtent, at, { sit: 0.22, ends: 0.9 }, circles, parts.slice(0, 3),
+    if (!import.meta.env.SSR) seats.push(seatOver(barkExtent, at, { sit: 0.22, ends: 0.9 }, circles, parts.slice(0, 3),
       parts.map((root) => ({ root }))));
   }
 
@@ -443,7 +444,7 @@ export function* buildForestSteps(scene: Node): Generator<void, Biome, undefined
     breakable.add(obstacles.length - 1, 6 + s * 4, 0x6a7060, instanceLook(boulders, i));
     // (a stone of a seat's height, sat on at its rim: a smaller one is a step, a bigger one a ledge)
     const stone = obstacles[obstacles.length - 1];
-    if (s >= 0.6 && s <= 0.8) seats.push(stoneSeat(stone, s * 0.7, [boulders], [{ root: boulders, instance: i }]));
+    if (!import.meta.env.SSR && s >= 0.6 && s <= 0.8) seats.push(stoneSeat(stone, s * 0.7, [boulders], [{ root: boulders, instance: i }]));
   });
   boulders.castShadow = boulders.receiveShadow = true;
   boulders.name = 'boulders';

@@ -3,7 +3,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseSync, Visitor } from 'rolldown/utils';
-import type { Plugin } from 'vite';
+import { runnerImport, type Plugin } from 'vite';
+import fight from '../fight/whole.config.ts';
 import { PROTOCOL } from '../../src/net/protocol.ts';
 import { bodyAlone } from '../fight/bodies.ts';
 
@@ -32,6 +33,10 @@ replaceWith('heroLooks.ts', [
   'furniture/game/bedRest', 'furniture/game/copperStill', 'furniture/game/recital', 'game/challengeReward',
   'game/drinkChoice', 'game/hollisQuest', 'game/hourglass', 'game/keyTakers', 'loot/earnedSkills', 'net/heroColour',
   'perf/recorder', 'ui/dialogs', 'ui/kit/motion', 'world/walkPath', 'world/wordwatchSeats',
+]);
+replaceWith('rigs.ts', [
+  'entities/models/brute', 'entities/models/husk', 'entities/models/imp', 'entities/models/mossback',
+  'entities/models/sporecaller', 'entities/models/thornling', 'entities/models/treant', 'entities/models/witch',
 ]);
 replaceWith('skillLooks.ts', [
   'core/eyesEffects', 'core/sounds/snarebloom', 'data/heroColours',
@@ -91,14 +96,6 @@ const poolsUndrawn = (code: string, id: string) => swapped(code, id, 'pools.ts',
 const arrowsUnmade = (code: string, id: string) => swapped(code, id, 'skillLooks.ts', 'arrowGeometry');
 const skullsUnmade = (code: string, id: string) => swapped(code, id, 'skulls.ts', 'parts', 'readyBeltSkulls', 'skullRest');
 
-/** A body's drifting motes start alike in every body of its kind, not each from the next seed: a body built again from
- *  a save would start from another than it did (freeze.ts writes what changed since it was built). They're only drawn. */
-function motesAlike(code: string, id: string): string {
-  const seed = /mulberry\((\w+Seed)\+\+\)/;
-  if (!seed.test(code)) throw new Error(`${id} seeds its motes another way now`);
-  return code.replace(seed, 'mulberry($1)');
-}
-
 /** The module's classes and functions `names` taken from `file` of this folder instead. */
 function swapped(code: string, id: string, file: string, ...names: string[]): string {
   const from = JSON.stringify(resolve(import.meta.dirname, file)), left = new Set(names);
@@ -115,6 +112,14 @@ function swapped(code: string, id: string, file: string, ...names: string[]): st
   return out + code.slice(at);
 }
 
+export async function courtShapes(plugins: Plugin[] = [], define: Record<string, string> = {}) {
+  const { module } = await runnerImport<typeof import('./measureCourt.ts')>(resolve(import.meta.dirname, 'measureCourt.ts'), {
+    root: fight.root, logLevel: 'error', plugins: [...fight.plugins!, ...plugins], resolve: fight.resolve,
+    define: { ...fight.define, ...define },
+  });
+  return module.shapes;
+}
+
 export function omitPresentation(): Plugin {
   return {
     name: 'patch-presentation',
@@ -128,11 +133,13 @@ export function omitPresentation(): Plugin {
       if (source.endsWith('/src/net/protocol.ts')) return `export const PROTOCOL = ${PROTOCOL};`;
       // One file holds every boss, so nothing is saved by keeping each behind a wrapper of its own (30 KB of them).
       if (source.endsWith('/src/entities/bosses.ts')) return bossesAtHand(code);
+      if (source.endsWith('/src/world/standingSigil.ts')) return swapped(code, id, 'court.ts', 'sigilPlates');
+      if (source.endsWith('/src/world/cryptKit.ts')) return swapped(code, id, 'court.ts', 'bannerGeo');
+      if (source.endsWith('/src/world/crypt.ts')) return swapped(code, id, 'court.ts', 'buildHeadstoneGeo', 'gable');
       if (source.endsWith('/src/entities/models/ik.ts')) return legsUnplanted(code, id);
       if (source.endsWith('/src/fx/effects.ts')) code = poolsUndrawn(code, id);
       if (source.endsWith('/src/entities/models/bow.ts')) return arrowsUnmade(code, id);
       if (source.endsWith('/src/entities/models/beltSkull.ts')) code = skullsUnmade(code, id);
-      if (/\/src\/entities\/models\/(sporecaller|witch)\.ts$/.test(source)) code = motesAlike(code, id);
       code = bodyAlone(code, id) ?? code;
       const fields = source.includes('/src/data/foes/') ? ['note', 'trophy']
         : source.includes('/src/data/classes/') ? ['desc', 'tagline', 'hall']

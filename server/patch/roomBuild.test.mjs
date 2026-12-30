@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import { inflateRawSync } from 'node:zlib';
 import { minifySync } from 'rolldown/utils';
 import { packTables } from './packTables.ts';
+import { shareKeys } from './keys.ts';
+import { roomClass, roomSkills } from './roles.ts';
 import { quietCalls } from './quiet.ts';
 
 test('discarded looks preserve rolls, observed values, unrelated calls and shadows', () => {
@@ -58,4 +60,47 @@ test('only JSON data created once per room goes into the tables, each occurrence
   assert.ok(packed.includes('signed: -0, holes: [1,,3]'));
   assert.ok(packed.includes('const early = ' + item));
   assert.ok(packed.includes('makeShot = () => (' + item + ')'));
+});
+
+test('a skill keeps casts and poses, dropping only page callbacks', () => {
+  const code = roomSkills(`
+    const cast = { anim: 'bow', cast() { hit() }, pose() { turn() }, warm: samples, hits() { notes() }, aim: () => show() };
+    const channel = { anim: 'rain', tick() { fall() }, prepareWarm: () => prepare() };
+    const item = { hits: () => damage() };
+    const next = { anim: 'bow', cast() {}, warm: init() };
+  `);
+  for (const call of ['hit', 'turn', 'fall', 'damage', 'init']) assert.ok(code.includes(call + '()'));
+  assert.doesNotMatch(code, /samples|notes|show|prepare/);
+});
+
+test('only the owned rig and bot read their own constant flags', () => {
+  const code = roomClass(`class Enemy {
+    constructor() { this.pooled = false; }
+    read(other) {
+      function inner() { return this.pooled; }
+      return [this.hasRig, () => this.pooled, other.hasRig, inner];
+    }
+  }`, 'Enemy');
+  assert.match(code, /this.pooled = false/);
+  assert.match(code, /return this.pooled/);
+  assert.match(code, /\[true, \(\) => false, other.hasRig/);
+  const hero = roomClass('class Player { update() { check(this.local); } cast() { return this.eyes; } }', 'Player');
+  assert.match(hero, /check\(this.local\)/);
+  assert.match(hero, /return false/);
+});
+
+test('receiver names respect constructors, default arguments and nested receivers', async () => {
+  const source = `class Hero extends Object {
+    constructor() { super(); this.n = 2; }
+    turn($self = this.n) {
+      this.n++; this.n++; this.n++; this.n++; this.n++; this.n++;
+      const nested = { n: 44, read() { return this.n; } };
+      return [$self, this.n, (() => this.n)(), nested.read()];
+    }
+  }
+  export const result = new Hero().turn();`;
+  const packed = shareKeys(source);
+  assert.ok((packed.match(/\bthis\b/g) ?? []).length < 7);
+  const { result } = await import('data:text/javascript,' + encodeURIComponent(packed));
+  assert.deepEqual(result, [2, 8, 8, 44]);
 });

@@ -54,6 +54,8 @@ export const FOE_POSES = tunable('foePoses', { on: 1 });
 /** Staggered 30 Hz pose cadence for non-boss foes beyond `near` m when live foe count >= `from` (halves both JS pose
  *  input/glow work and Rust `pose_crowd()` in dense crowds while keeping positions/rotations at full refresh rate). */
 export const CROWD_POSE_BUDGET = tunable('crowdPoseBudget', { on: 1, from: 60, near: 10, hz: 30 });
+const ROOM_FOES = import.meta.env?.SSR && import.meta.env.PATCH_ROOM;
+
 // the view's frustum, taken once a frame: an enemy out of it skips the leg IK
 const _frustum = new Frustum(), _pm = new Mat4(), _sph = new Sphere();
 let _frustumAt = -1;
@@ -104,6 +106,7 @@ interface BallisticCorpse {
   style: Fling['style'];
 }
 function inView(x: number, y: number, z: number, r: number): boolean {
+  if (ROOM_FOES) return false;
   if (_frustumAt !== G.time) {
     _frustumAt = G.time;
     _frustum.setFromProjectionMatrix(_pm.multiplyMatrices(G.camera.projectionMatrix, G.camera.matrixWorldInverse));
@@ -638,6 +641,8 @@ export class Enemy {
     const wantsPooled = !standIn && !this.boss && !this.guard && !def.dummy && !this.ghostly && !this.sight && !def.ownsBody;
     const tpl = wantsPooled ? ensureKindTemplate(typeId, def.model) : null;
     if (tpl && tpl.swarmReady) {
+      // Patch specializes all rig reads to an owned body (server/patch/roles.ts).
+      if (ROOM_FOES) throw Error('Unexpected pooled body in Patch');
       this.pooled = true;
       this.ownModel = null;
       this.ownObj = null;
@@ -1525,7 +1530,7 @@ export class Enemy {
       kindle: this.brain.kindle,
       shock: Math.max(0, 1 - (t - this.startledAt) / STARTLED), stunned: Math.min(1, this.dazed / 0.25),
     };
-    const body = this.crowdBody();
+    const body = ROOM_FOES ? null : this.crowdBody();
     if (body) {
       // (its look at its target is its program's last lines: `lookAt` in models/pose/humanoid.ts)
       const inputs = body.inputs;
@@ -1760,7 +1765,7 @@ export class Enemy {
         this.phase, 0, 0, G.time, 0, 0, 0, 0, 4, this.id);
       return true;
     }
-    const bc = this.swarmCorpse;
+    const bc = ROOM_FOES ? null : this.swarmCorpse;
     if (bc) {
       const drag = Math.max(0, 1 - BALLISTIC_DRAG * dt);
       bc.vx *= drag;
@@ -1920,9 +1925,11 @@ export function updateEnemies(dt: number): void {
   beginFoeGridBatch(list);
   beginRigPoolFrame();
   beginSwarmFrame();
-  const useCore = isSwarmCoreActive();
+  // A room still creates the first template (including its rolls), but
+  // only the page steps the GPU crowd or asks the camera whom to feature.
+  const useCore = !ROOM_FOES && isSwarmCoreActive();
   setSwarmCoreFrameActive(useCore);
-  if (!useCore) {
+  if (!ROOM_FOES && !useCore) {
     selectFeaturedLive(list, (e) => {
       const f = e as Enemy;
       return f.pooled && inView(f.pos.x, f.worldY + f.height * 0.5, f.pos.z, f.height);
@@ -1969,7 +1976,7 @@ export function updateEnemies(dt: number): void {
           if (list[i].swarmIntegStamp === stamp) list[i].updatePostWasm(dt, false);
         }
       }
-    } else if (isSwarmWasmActive()) {
+    } else if (!ROOM_FOES && isSwarmWasmActive()) {
       wasmPostList.length = 0;
       wasmIntegrateSet.clear();
       for (let i = list.length - 1; i >= 0; i--) {

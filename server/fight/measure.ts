@@ -24,9 +24,32 @@ export const models = Object.keys(MODELS).filter((id) => !CLASS_IDS.includes(id)
 
 export { poseActionNames };
 
-export function reaches(programs?: Record<string, CompiledPose>): Record<string, Reach & { scale: number }> {
+/** A scripted foe has no hand-written animator to close over its builder. Measure the
+ *  skeleton once, in the same order as the pose and ragdoll read it. */
+export function skeleton(model: Model) {
+  const { root, joints: rig, pose, tip, height } = model;
+  if (!pose || !rig) throw Error('Expected a scripted body');
+  const all = joints(root);
+  function index(node: Node) {
+    const i = all.indexOf(node);
+    if (i < 0) throw Error('A pose depends on a surface');
+    return i;
+  }
+  const bones = all.map(({ parent, position: p, rotation: r, scale: s }) =>
+    [parent ? index(parent) : -1, p.x, p.y, p.z, r.x, r.y, r.z, r.order, s.x, s.y, s.z] as const);
+  const names: Record<string, number> = {};
+  for (const [key, node] of Object.entries(rig)) {
+    if (key !== 'P' && key !== 'chestMesh') names[key] = index(node);
+  }
+  return { height, bones, names, proportions: rig.P, tip: tip ? index(tip) : -1, parts: pose.nodes.map(index), legs: !!pose.legs };
+}
+
+export type Skeleton = ReturnType<typeof skeleton>;
+
+export function reaches(programs?: Record<string, CompiledPose>, rigs?: Record<string, Skeleton>): Record<string, Reach & { scale: number }> {
   return Object.fromEntries(models.map((id) => {
-    const { root, pose } = buildModel(id);
+    const model = buildModel(id), { root, pose } = model;
+    if (rigs && pose) rigs[id] = skeleton(model);
     if (programs && pose) programs[id] = pose.compiled;
     return [id, { ...reachOf(root), scale: root.scale.x }];
   }));
