@@ -60,7 +60,9 @@ for (let i = 0, before = points(); i < seconds * TICK_RATE; i++) {
     const phase = captures.length > priorCaptures ? 'capture' : encodes.length > priorEncodes ? 'encode' : 'save';
     const sample = phase === 'capture' ? captures.at(-1) : phase === 'encode' ? encodes.at(-1)
       : saves.length === priorSaves ? null : saves.at(-1);
-    deadlines.push({ tick: i + 1, ms, inputWall, input, work, phase, save: sample?.ms ?? 0, wrote: current !== before });
+    deadlines.push({
+      tick: i + 1, ms, inputWall, input, work, phase, save: sample?.ms ?? 0, wrote: current !== before,
+    });
   }
   if (current !== before) writes++;
   if (i > (seconds - STEADY) * TICK_RATE) (current === before ? stepped : wrote).push(ms);
@@ -104,7 +106,11 @@ if (poses) result.poses = poseCounts([...checkpoints].map(unpack));
 if (recover) {
   // (the worst a restart finds: a second's steps to take again since the last checkpoint)
   const [first] = load.groups;
-  const tail = TICK_RATE - 1 - load.save(first).ticks % TICK_RATE;
+  const { point, ticks } = load.save(first);
+  // A split save publishes one tick after capture. Stop on the next capture, with the previous
+  // checkpoint still durable. Older builds capture and publish together on the second boundary.
+  const tail = point && 'mark' in point ? Math.max(0, point.tick + TICK_RATE - ticks)
+    : TICK_RATE - 1 - ticks % TICK_RATE;
   for (let i = 0; i < tail; i++) await load.tick();
   const savedPoint = load.save(first).point;
   if (first.full && writes) {
@@ -112,7 +118,7 @@ if (recover) {
     assert.equal(fromPoint, 'mark' in savedPoint ? TICK_RATE : TICK_RATE - 1);
     assert.ok(load.save(first).inputs.some(([, , action]) => action[0] === 'vsc'), 'tail includes player steering');
   }
-  // Keep steering through the final 29 ticks, so replay must consume real input under the same quota.
+  // Keep steering until just before publication, so replay must consume real input under the same quota.
   load.active = false;
   const memory = JSON.stringify(load.room.memory);
   for (const group of load.groups) group.worlds.length = group.aiWords.length = 0;

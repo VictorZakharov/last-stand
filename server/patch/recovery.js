@@ -5,6 +5,10 @@ import { buildId } from './fight.js';
 /** a checkpoint's pace (ticks), and how long one may be put off before the fight can't be made again (a boss still
  *  loading, a save refused) */
 export const EVERY = 30;
+// At 30 steps and 20 world snapshots per second, steps 1 and 2 of each three send the world.
+// Capture on the last free step that leaves room to publish within that same second.
+const CAPTURE = EVERY - 3;
+const dueAt = tick => Math.floor((tick + EVERY - CAPTURE) / EVERY) * EVERY;
 const LONGEST_TAIL = 300;
 /** one fight's whole save, half of the 512 KB the platform keeps of a room, and of it the inputs since the last
  *  checkpoint: as many as the checkpoint leaves room for, but always enough for a second of them */
@@ -29,7 +33,8 @@ export function usable(save) {
   if (!save || save.buildId !== buildId || save.lost || !Number.isSafeInteger(save.ticks) || save.ticks < 0) return false;
   const { point, inputs } = save;
   if (point !== undefined && !(point && Number.isSafeInteger(point.tick) && point.tick > 0 && point.tick <= save.ticks
-    && Number.isSafeInteger(point.mark) && typeof point.fight === 'string' && Array.isArray(point.left) && point.events && typeof point.events === 'object')) return false;
+    && Number.isSafeInteger(point.mark) && typeof point.fight === 'string' && Array.isArray(point.left)
+    && point.events && typeof point.events === 'object')) return false;
   return save.ticks - (point?.tick ?? 0) <= LONGEST_TAIL
     && Number.isSafeInteger(save.origin) && typeof save.host === 'string'
     && save.start?.t === 'fight' && typeof save.loaded === 'boolean' && Number.isSafeInteger(save.mark)
@@ -148,13 +153,14 @@ export function step(save, game) {
 // Capture one step before publication. The arena and event counters must describe exactly the same
 // instant as the rows, even when someone leaves, a reward lands or a boss starts loading in between.
 function capture(game) {
-  const due = game.tick + 1 - (game.tick + 1) % EVERY;
+  const due = dueAt(game.tick);
   if (due <= game.saved || game.peer.bossesLoading()) return false;
   game.saved = due;
   const { encode, problems } = game.peer.capture();
   if (problems.length) game.refused = problems[0];
   else {
-    const point = { tick: game.tick, mark: game.mark, left: [...game.left], events: JSON.parse(JSON.stringify(game.events)) };
+    const events = JSON.parse(JSON.stringify(game.events));
+    const point = { tick: game.tick, mark: game.mark, left: [...game.left], events };
     game.pending = { point, encode, inputs: [], tail: 0 };
   }
   return true;
@@ -197,7 +203,7 @@ export function catchUp(save, game, alone) {
       game.left.add(id);
     }
     game.tick = point.tick;
-    game.saved = point.tick + 1 - (point.tick + 1) % EVERY;
+    game.saved = dueAt(point.tick);
     game.events = JSON.parse(JSON.stringify(point.events));
     game.mark = point.mark;
     if (game.tick === save.ticks) verify(save, game);
@@ -229,7 +235,7 @@ function verify(save, game) {
   if (game.mark !== save.mark) throw Error('Fight diverged');
   // A restart can land between capture and publication. Recreate the pending rows from verified
   // state, before catchUp applies inputs already journaled for the next step.
-  if ((game.tick + 1) % EVERY === 0 && capture(game) && game.pending) {
+  if (game.tick % EVERY === CAPTURE && capture(game) && game.pending) {
     for (let i = game.cursor; i < save.inputs.length; i++) {
       const row = save.inputs[i];
       journal(game.pending, row, bytes(row) + 1, TAIL_BYTES);

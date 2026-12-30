@@ -175,4 +175,11 @@ test('incremental saves track only reachable weak entries and refresh links when
   delete root.changed;
   root.child = child;
   assert.deepEqual(save(), original, 'same snapshot after delete, reorder and reinsertion');
+
+  root = [{ x: 1, z: 2 }, { x: 3, z: 4 }, { z: 5, x: 6 }, { 'x,z': 7, y: 8 }, { x: 9, 'z,y': 10 }];
+  const batch = save();
+  assert.deepEqual(batch.shapes, [[0, 'x', 'z'], [0, 'z', 'x'], [0, 'x,z', 'y'], [0, 'x', 'z,y']]);
+  assert.deepEqual(batch.rows.slice(1), [[0, 1, 2], [0, 3, 4], [1, 5, 6], [2, 7, 8], [3, 9, 10]]);
+  root[1].x = 11;
+  assert.deepEqual(save().rows.slice(1, 3), [[0, 1, 2], [0, 11, 4]], 'only the names are shared');
 });

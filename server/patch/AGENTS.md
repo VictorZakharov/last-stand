@@ -73,8 +73,10 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
 - `entry.ts`: what the game keeps from step to step for speed must start afresh each step here, or a save can't hold
   it: the foes' grid (`world/foeGrid.ts`), reused over steps since 2026-12-24, is met in the order it was last built in,
   and 11 tests' restored fights parted from the ones they were saved from (`stepFight` ends by `markFoeGridDirty`). The
-  live peer prepares the arena's navigation grid before the first chase. A peer with a checkpoint must instead
-  grow it after applying the saved obstacles. The required PR job runs `npm run build:patch` (types, 1 MB server limit and player package), then
+  live peer prepares the arena's navigation grid and runs the first solve during loading. Forget that route
+  immediately so the first chase still computes the real target. A peer with a checkpoint must instead
+  grow the grid after applying the saved obstacles. The required PR job runs `npm run build:patch` (types,
+  1 MB server limit and player package), then
   `bodies.test.mjs` and `court.test.mjs` on the geometry, `roomBuild.test.mjs` on the transforms and
   `crowd.test.mjs` and `native.test.mjs` on the emitted server.
   Run the full `npm run patch:test` locally
@@ -97,6 +99,8 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   in traversal order and holders in binding order. Even an unchanged parent can lead to a changed child. Refresh
   links every traversal and check key order and class before reusing its fields. Pack before another freeze because
   the next checkpoint reuses that scratch space. Only the complete string goes into the durable save.
+  New records in the same capture can share their ordered key list and signature after matching every
+  key and the constructor. The mutable fields and references belong to each object separately.
   `FIGHT_READABLE=1` keeps the names, and `nameOf` says what a number is.
   A body is built again from its kind, so each must build alike. Keep decorative motes off the room's random stream.
   AI heroes stand in the arena's part, their nodes written down as they move
@@ -170,15 +174,16 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   return a handle the fight reads. `roomBuild.test.mjs` checks the transforms in CI. Compare the final package
   tick by tick with the previous one using `compare.mjs` too.
 - `recovery.js` keeps a fight, wave or duel, by one checkpoint a second and the validated inputs since.
-  Capture the numbered rows on step 29, encode and publish on step 30. A second fight takes the next free
-  ticks. The pending rows and encoder stay local. Journal inputs against both boundaries until publication,
-  and take the running mark, events and departures at capture. A restart on the boundary recreates the pending
-  capture before hearing the journal's remaining inputs. `groups.test.mjs` loses a server on either side.
+  Capture the numbered rows on step 27 (a step without a scheduled world snapshot) and publish on 28.
+  A second fight takes the next free ticks. The pending rows and encoder stay local. Journal inputs against
+  both boundaries until publication, and take the running mark, events and departures at capture. A restart on
+  the boundary recreates the pending capture before hearing the journal's remaining inputs. `groups.test.mjs`
+  loses a server on either side.
   A restart builds the arena again, decodes, builds up to four combat bodies per tick, wires the graph in slices,
-  then replays the tail at up to four steps
-  and 96 inputs a tick, discarding historical sends. The mark from capture, advanced by the replay, must come
-  out the same, or the fight is cancelled. There is no bound on how long a fight may last. A tail too long to keep
-  drops the save only until the next checkpoint, which needs nothing before it. Beside another fight a replay goes at
+  then replays the tail at up to four steps and 96 inputs a tick, discarding historical sends. The mark from
+  capture, advanced by the replay, must come out the same, or the fight is cancelled. There is no bound on how
+  long a fight may last. A tail too long to keep drops the save only until the next checkpoint, which needs
+  nothing before it. Beside another fight a replay goes at
   half its pace. An AI party halves it again. A group waiting to build costs no steps. A refused checkpoint (a boss loading,
   a problem, no room for it) leaves the last one standing for ten seconds of tail. A missing record, a mismatch or
   two interrupted attempts cancel once. Changes to the simulation or handlers invalidate existing saves. The

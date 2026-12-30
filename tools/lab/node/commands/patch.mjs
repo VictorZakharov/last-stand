@@ -98,6 +98,7 @@ export default {
     docker: { kind: 'switch', help: 'pace the local fight at 30 Hz in an offline node:24-alpine container' },
     full: { kind: 'switch', help: 'require 64 players steering and attacking four live Expert AI heroes together' },
     groups: { kind: 'number', usage: '1|2', default: 1, help: '2: one room with a group in each arena at once, 32 players each' },
+    pool: { kind: 'number', usage: 'n', help: 'set the number of V8 background workers in Docker' },
     period: { kind: 'number', usage: 'ms', help: 'Docker CPU quota refill interval in ms for a one-CPU run' },
     player: { kind: 'switch', help: 'after build and build:patch, play a private room in two browser pages and compare the web build' },
     part: { kind: 'choice', choices: ['bank', 'party', 'room', 'versus'], usage: 'bank|party|room|versus', help: 'with --player, only this part of it' },
@@ -110,7 +111,10 @@ export default {
   async run(options) {
     const { biome, groups, profile, recover, player, part, built, unseen, poses, full, docker } = options;
     let { ai, wave, seconds, active } = options;
-    const { core, cpus, deadlines, period } = options;
+    const { core, cpus, deadlines, period, pool } = options;
+    if (pool !== undefined && (!docker || !Number.isInteger(pool) || pool < 1 || pool > 16)) {
+      throw Error('--pool requires --docker and 1 to 16 background workers');
+    }
     if (period !== undefined && (!docker || !Number.isInteger(period) || period < 1 || period > 1000
       || (cpus ?? 1) !== 1)) {
       throw Error('--period requires --docker, a one-CPU quota and a whole number of ms from 1 to 1000');
@@ -147,6 +151,7 @@ export default {
     console.log('Local time in the handlers (ms), 64 players in a room. No Patch network or persistence.');
     if (docker) console.log(`Offline Docker, CPU quota ${cpus ?? 1}, 512 MiB. Main fight at 30 Hz.`);
     if (period !== undefined) console.log(`CPU quota of ${period} ms per ${period} ms interval.`);
+    if (pool !== undefined) console.log(`V8 background worker pool size ${pool}.`);
     if (core !== undefined) console.log(`All container threads limited to logical CPU ${core}.`);
     if (profile) console.log('Profiling a readable build. Run again without --profile to measure the upload.');
     let failed = false;
@@ -156,7 +161,7 @@ export default {
         : [];
       const plan = { groups: room.groups, seconds, active, recover, unseen, entry, poses };
       let result;
-      if (docker) result = await (await import('../patchDocker.mjs')).dockerRoom(plan, cpus, core, period);
+      if (docker) result = await (await import('../patchDocker.mjs')).dockerRoom(plan, cpus, { core, period, pool });
       else {
         const args = [...flags, 'tools/lab/node/patchRoom.mjs', JSON.stringify(plan)];
         const { stdout } = await run(process.execPath, args, { cwd: REPO, timeout: 60000 + seconds * 2000 });

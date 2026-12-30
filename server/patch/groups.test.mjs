@@ -201,9 +201,12 @@ test('a restart on either side of checkpoint publication keeps intervening input
   const live = makeRoom('handoff');
   live.start(42);
   await live.ready();
-  await live.step(59);
+  await live.step(56);
+  live.sent.length = 0;
+  await live.step(1);
+  assert.ok(!live.sent.some(m => m.ch === 'w' && m.data.s), 'capture leaves the world send its own step');
   const old = fightOf(live.room);
-  assert.equal(old.point.tick, 29, 'the second capture is still private');
+  assert.equal(old.point.tick, 27, 'the second capture is still private');
   live.say(0, { x: 2, z: 1, run: 1 }, 'pl');
   const between = await restart(live);
   await between.resume();
@@ -212,9 +215,9 @@ test('a restart on either side of checkpoint publication keeps intervening input
     game.say(1, { x: 0, z: -3, run: 1 }, 'pl');
     await game.step(1);
     const save = fightOf(game.room);
-    assert.equal(save.point.tick, 59);
-    assert.equal(save.ticks, 60);
-    assert.deepEqual(save.inputs.map(([tick, seat]) => [tick, seat]), [[59, 0], [59, 1]]);
+    assert.equal(save.point.tick, 57);
+    assert.equal(save.ticks, 58);
+    assert.deepEqual(save.inputs.map(([tick, seat]) => [tick, seat]), [[57, 0], [57, 1]]);
   }
   assert.deepEqual(between.sent, live.sent);
   assert.deepEqual(between.room.memory, live.room.memory);

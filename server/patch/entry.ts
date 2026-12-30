@@ -6,7 +6,8 @@ import { startSteps } from '../../src/headless/fightPeer.ts';
 import { aiParty } from './aiParty.ts';
 import { bossesLoading, waitForBosses } from '../../src/headless/bossLoads.ts';
 import { buildModel } from '../../src/entities/models/index.ts';
-import { fieldSeeds, growFields } from '../../src/world/navigation.ts';
+import { G } from '../../src/state.ts';
+import { fieldSeeds, forgetFields, growFields, swarmField } from '../../src/world/navigation.ts';
 import { markFoeGridDirty } from '../../src/world/foeGrid.ts';
 import { freeze, nameArena, nameOf, thaw, thingOf, watched } from './freeze.ts';
 import { pack, unpack, unpackSteps } from './pack.ts';
@@ -29,7 +30,15 @@ function save() {
  * fight builds it after applying the checkpoint, once its breakable obstacles are in place. */
 function* prepareArena(slice?: number, restoring = false) {
   yield* nameArena(slice);
-  if (!restoring) yield* growFields([]);
+  if (restoring) return;
+  yield* growFields([]);
+  // The first solve also initializes the Wasm pathfinder. Do it while the arena loads, then
+  // discard this route. Live targets, refresh times and the rebuild budget must start untouched.
+  const hero = G.players[0];
+  if (hero) {
+    swarmField(hero.radius, hero, hero.pos.x, hero.pos.z);
+    forgetFields();
+  }
 }
 
 /** The fight of a save on an arena just built and named, a piece at a time. */

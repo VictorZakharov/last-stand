@@ -66,8 +66,9 @@ large gap between elapsed and thread CPU can include scheduling and garbage coll
 counter is for the entire fight. To diagnose concurrent compiler or GC threads, `--core 0` additionally
 restricts all container threads to the first logical CPU. The default allows Docker to schedule threads
 anywhere within the same quota. `--period 10` gives the container 10 ms of CPU every 10 ms.
-This changes how often the quota refills and can throttle concurrent work more often. Both
-options are diagnostic. Leave them out for the standard `--cpus 1` comparison.
+This changes how often the quota refills and can throttle concurrent work more often.
+`--pool 1` limits the V8 background pool to a single worker in both the live and recovery
+processes. These are local diagnostics. Leave all three out for the standard `--cpus 1` comparison.
 
 ### Comparing two builds on one CPU
 

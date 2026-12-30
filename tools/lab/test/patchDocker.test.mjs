@@ -20,14 +20,18 @@ test('the Docker lab runs offline with a bounded quota and only read-only worker
   assert.ok(args.includes('type=bind,source=/built server,target=/trial/build,readonly'));
   assert.ok(dockerArgs('/test', 90, 2).includes('--cpus=2'));
   assert.ok(!args.some(a => a.startsWith('--cpuset-cpus=')));
-  const short = dockerArgs('/test', 90, 1, undefined, 10);
+  const short = dockerArgs('/test', 90, 1, { period: 10 });
   assert.ok(short.includes('--cpu-period=10000') && short.includes('--cpu-quota=10000'));
   assert.ok(!short.some(a => a.startsWith('--cpus=')));
-  const pinned = dockerArgs('/test', 90, 1, 0);
+  assert.ok(!args.some(a => a.includes('NODE_OPTIONS')));
+  assert.ok(dockerArgs('/test', 90, 1, { pool: 1 }).includes('--env=NODE_OPTIONS=--v8-pool-size=1'));
+  const pinned = dockerArgs('/test', 90, 1, { core: 0 });
   assert.ok(pinned.includes('--cpuset-cpus=0') && pinned.includes('--cpus=1'));
 });
 
 test('a Docker measurement cannot silently become a native, browser or profiling run', async () => {
+  await assert.rejects(patch.run({ docker: true, pool: 0 }), /--pool/);
+  await assert.rejects(patch.run({ pool: 1 }), /--pool/);
   await assert.rejects(patch.run({ docker: true, period: 10, cpus: 2 }), /--period/);
   await assert.rejects(patch.run({ docker: true, period: 0 }), /--period/);
   await assert.rejects(patch.run({ docker: true, core: 0, cpus: 2 }), /--core/);
