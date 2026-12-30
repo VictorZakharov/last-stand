@@ -26,7 +26,7 @@
 import { Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { on } from '../events';
-import { CRACK, CRACK_OUT, RUINS_KEY } from '../data/sunkenTrials';
+import { CRACK, CRACK_OUT, RUINS_KEY, ruinsHeard } from '../data/sunkenTrials';
 import { RUINS_WAIT, WAKE_MUSIC, type TrackId } from '../data/music';
 import { inHall, VILLAGE_OBJECTS } from '../data/village';
 import { CHAMBER } from '../data/sunkenTrials';
@@ -59,13 +59,13 @@ export const WAKE = { for: 39.85, back: 1.8 } as const;
 const PARTY_NEAR = 40, FADE = { in: 0.05, out: 1.2 } as const;
 /** by the open ruins, their waiting song (round 24, Glass-Bedded Ruins, data/music.ts `RUINS_WAIT`), where round 22
  *  had silence (Kenneth: "do NOT go back to the village music, it ruins the vibe... until the hero enters the
- *  ruins"): from the waking's end, and whenever he comes back to them open, within `near` m of the stair's head in
- *  the village, let go past `leave` (the margin keeps a walk along the edge from swapping the tunes back and forth),
- *  the village's tune silent while it plays. In over `fade.in` s, out over `fade.out` as he goes down (the cave's
- *  track coming in over its own second meanwhile: game/caveMusic.ts) or walks off; held silent where it was while the
- *  game is paused, and never cued, so nothing (a quest's state changed, the pause let go) starts it again from its
- *  top. Kept decoded within `ready` m, and while the key's in his hand. `off` is a harness's (round 22's silence). */
-export const RUINS_WAIT_AT = { near: 28, leave: 32, ready: 64, fade: { in: 2, out: 1 }, off: false };
+ *  ruins"): from the waking's end, and whenever he comes back to them open, in the yard behind the hall (`heard`:
+ *  `ruinsHeard`, data/sunkenTrials.ts), the village's tune silent while it plays. In over `fade.in` s, out over
+ *  `fade.out` as he goes down (the cave's track coming in over its own second meanwhile: game/caveMusic.ts) or walks off; held
+ *  silent where it was while the game is paused, and never cued, so nothing (a quest's state changed, the pause let go)
+ *  starts it again from its top. Kept decoded within `ready` m, and while the key's in his hand. `off` is a harness's
+ *  (round 22's silence). */
+export const RUINS_WAIT_AT = { heard: ruinsHeard, ready: 64, fade: { in: 2, out: 1 }, off: false };
 
 /** A point of the world in the stair's frame (`world`'s inverse). */
 const inStair = (at: Vec3, into: Vec3): Vec3 => {
@@ -792,17 +792,14 @@ function fromStair(): number | null {
   return Math.hypot(p.x - head.x, p.z - head.z);
 }
 
-/** Whether the ruins' waiting song is wanted now (`RUINS_WAIT_AT`): taken up within `near`, let go past `leave`. */
+/** Whether the ruins' waiting song is wanted now (`RUINS_WAIT_AT`): in the yard behind the hall, never inside it. */
 function waitingNow(): boolean {
-  const away = fromStair();
-  if (RUINS_WAIT_AT.off || waking || !ruinsShown() || away === null) return (waiting = false);
+  if (RUINS_WAIT_AT.off || waking || !ruinsShown() || fromStair() === null) return (waiting = false);
   // The plinths are only seven metres from the stair through the back wall. Keep the
-  // track ready for the path outside, but clear the distance latch inside both halls.
+  // track ready for the path outside, but clear the latch inside both halls.
   const { x, z } = G.player.pos;
   if (G.arena.hallShown || inHall(x, z)) return (waiting = false);
-  if (away <= RUINS_WAIT_AT.near) waiting = true;
-  else if (away > RUINS_WAIT_AT.leave) waiting = false;
-  return waiting;
+  return (waiting = RUINS_WAIT_AT.heard(x, z, waiting));
 }
 
 /** The music while the waking plays (its song, played once from its top), the ruins' waiting song by them open (none

@@ -36,6 +36,19 @@ export const BACK_PATHS: readonly (readonly (readonly [number, number])[])[] = [
   [[-12.8, -24], [-10.9, -28], [-10.7, -34], [-9.2, -36.1], [-6.4, -36.5]],
   [[9.8, -24], [8.3, -28], [8.1, -34], [6.6, -36.1], [3.4, -36.5]],
 ];
+/** The yard behind the hall (x0, z0, x1, z1): the ruins' ground and the ways round to it, palisade to palisade, from
+ *  where those ways begin behind the terrace. The open ruins' waiting song is heard in it (game/ruinsWake.ts), and let
+ *  go `HEARD_PAST` m out of it, so a walk along its edge doesn't swap the tunes back and forth. It was a circle round
+ *  the stair, 28 m let go at 32, which reached through the hall to the stash, the chronicle and the terrace's steps
+ *  (from the owner: "standing near stash plays guardian deep music", "should be a better fitted shape"). */
+export const RUINS_YARD = [BACK_GROUND.x0, BACK_GROUND.z0, BACK_GROUND.x1, BACK_WAYS.z1] as const;
+export const HEARD_PAST = 3;
+/** Whether the ruins' song is for a hero at (x, z), who hears it already or not (`heard`). */
+export function ruinsHeard(x: number, z: number, heard: boolean): boolean {
+  const [x0, z0, x1, z1] = RUINS_YARD;
+  const out = Math.hypot(Math.max(x0 - x, x - x1, 0), Math.max(z0 - z, z - z1, 0));
+  return out <= (heard ? HEARD_PAST : 0);
+}
 /** The ground the ruins leave bare or thin (x0, z0, x1, z1, the share of its grass left): the paved court before the
  *  stair, and the ruins' ground, trodden. */
 export const RUINS_BARE: readonly (readonly [number, number, number, number, number])[] = [
