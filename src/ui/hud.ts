@@ -212,7 +212,7 @@ let indoorsShown = false;
 function setIndoors(on: boolean): void {
   if (on === indoorsShown) return;
   indoorsShown = on;
-  $('#minimap-wrap').classList.toggle('indoors', on);
+  setIdClass('minimap-wrap', 'indoors', on);
 }
 
 /** The first close-up is centred on the chosen start, even while the hero stands in the hall.

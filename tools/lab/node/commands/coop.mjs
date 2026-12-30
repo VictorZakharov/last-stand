@@ -37,6 +37,7 @@ export default {
         'trade', 'looks', 'wall',
         'inspect',
         'wall-touch',
+        'attic',
         'banks',
         'betas',
         'helpers',
@@ -65,6 +66,8 @@ export default {
       ],
       help:
         'response (opt in, key to remote draw), or the usual scenarios: walk, foes, shoot, evade (ranger or mage), ' +
+        "attic alone: a partner on the hall's ladder as the other game shows him, and the run " +
+        'started with him on it (its canary his copy left on the floor); ' +
         "betas alone: a beta feature (the castle) goes by the host's choice for the whole party, which nobody " +
         'in it can change (its canary the guest deaf to it); ' +
         'castle alone: take the party into Highwarden and back, checking the folk on arrival and partners in ' +

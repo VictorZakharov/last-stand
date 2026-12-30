@@ -1186,7 +1186,8 @@ export class Lab {
     await this.enterRun();
   }
 
-  private async enterRun(): Promise<void> {
+  /** The run begun from the lobby by its Start, waited for till it plays. */
+  async enterRun(): Promise<void> {
     if (G.mode === 'run') return;
     this.firstRunAt ??= G.time;
     document.getElementById('btn-start')?.click();

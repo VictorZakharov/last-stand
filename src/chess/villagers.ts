@@ -38,3 +38,8 @@ export const offDuty = (id: Villager): boolean => away.has(id);
 const errands: Partial<Record<Villager, string>> = {};
 export function setErrand(id: Villager, line: string | null): void { if (line) errands[id] = line; else delete errands[id]; }
 export const onErrand = (id: Villager): string | null => errands[id] ?? null;
+
+/** out of his house leading this game's hero somewhere (Odo to the Hall's ladder: game/odoLead.ts): no errand of his begins */
+const guides = new Set<Villager>();
+export function setGuiding(id: Villager, on: boolean): void { if (on) guides.add(id); else guides.delete(id); }
+export const guiding = (id: Villager): boolean => guides.has(id);

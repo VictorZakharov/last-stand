@@ -7,6 +7,7 @@ import { G } from '../state';
 import { HOUSES, ROOM_IDS, houseDoor, sameScene, type RoomId } from '../data/houses';
 import { COTTAGES } from '../data/village';
 import { Vec3 } from '../engine/api/index.ts';
+import { atticAim } from '../game/atticQuest';
 import { hollisGiftAction, hollisHasGift } from '../game/challengeReward';
 import { drawText, measure, vertical, type TextStyle } from './overlay/paint';
 import { villageObject } from '../game/village';
@@ -136,6 +137,14 @@ export const hollisHandInMark = (): { label: Label; says: string } | undefined =
 /** How far over Hollis's seat the indoor marker stands (m): over his head as he sits at his table. */
 const TALK_HIGH = 2.0;
 
+let odoSign: Label | null = null;
+let odoSaid = '';
+/** Odo's own sign (game/atticQuest.ts): over his shop's door while something's on his mind, over him as he leads. */
+function odoSignAt(): { x: number; y: number; z: number } | null {
+  const aim = atticAim();
+  return aim && outside() ? visibleSign(aim.x, groundHeight(aim.x, aim.z), aim.z, aim.high) : null;
+}
+
 let talk: Label | null = null;
 let talkSaid = '';
 const _talkAt = new Vec3();
@@ -183,6 +192,13 @@ export function updateHouseMarks(): void {
   }
   handIn ??= anchorLabel(ORDER.marker, handInAt, 'fade');
   talk ??= anchorLabel(ORDER.marker, talkAt, 'fade');
+  odoSign ??= anchorLabel(ORDER.marker, odoSignAt, 'fade');
+  const odoSays = outside() ? atticAim()?.says ?? '' : '';
+  if (odoSays !== odoSaid) {
+    odoSaid = odoSays;
+    odoSign.scale = 0.9;
+    if (odoSays) odoSign.show(giftSign(odoSays, 'Odo'));
+  }
   const action = hollisHasGift() ? hollisGiftAction() : hollisWanted() ? 'Ask about the ruins' : '';
   const found = action && outside() ? 'Hollis · ' + action : '';
   if (found !== handInSaid) {

@@ -51,7 +51,7 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md).
 
 Over 60k, so it may only shrink: move an area out (a subfolder's AGENTS.md or a `docs/agents` note) before adding a
 bullet. Bullets stay alphabetical.
-See [Trials and skill notes](../../docs/agents/trials-modules.md#quest-and-scenes) and [the scene sequence](../../docs/agents/trials.md) before editing quest and scenes for the Trials.
+Read [Odo's quest](../../docs/agents/attic.md), [Trials notes](../../docs/agents/trials-modules.md#quest-and-scenes) and [the scene sequence](../../docs/agents/trials.md) before their quests and scenes.
 
 <!-- sorted -->
 - `biomeIntro.ts`: the first solo visit to each arena holds the countdown for 9.2 s. `RunUI.intro` holds the wave banner till it ends; E or a finger held 0.9 s skips it. A single Bézier path turns independently of its position, with one fixed view under reduced motion. Pause stops updates but keeps the kit layers. `biomeIntroSeen.ts`: once a save slot, any hero or device (cloud's `shared`, joined; no list: fought there = seen; lab cloud `scenes`). In dev and previews `?intro=crypt` or `thornwood` starts a run, `replay` replays on entry, `reset` forgets both. `lab biomeintro` uses `screenNow`: settling a picture moves the camera between samples.

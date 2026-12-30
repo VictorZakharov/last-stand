@@ -15,6 +15,7 @@ import { seedPr1076Curios } from './pr1076Curios'; // PR 1076's test curios: to 
 import { seedPr487Staffs } from './pr487Staffs'; // PR 487's test staffs: to remove, unbind these lines only
 import { seedPr1073Insights } from './pr1073Insights'; // PR 1073's test Insights: to remove, unbind these lines only
 import { seedPr1194Quest } from './pr1194Quest'; // PR 1194's quest seed: to remove, unbind these lines only (pr1194Quest.ts says why)
+import { seedPr1859Quest } from './pr1859Quest'; // PR 1859's quest seed: to remove, unbind these lines only
 import { seedPr1130Trials } from './pr1130Trials'; // PR 1130's test progress: to remove, unbind these lines only
 import { seedPr1286Skills, takePr1286Roster } from './pr1286Skills'; // PR 1286's test skills
 import { seedPr1492Seeker } from './pr1492Seeker';
@@ -69,6 +70,7 @@ function fresh(classId: string): Profile {
   seedPr487Staffs(p, true); // PR 487's test staffs
   seedPr1076Curios(p, true); // PR 1076's test curios
   seedPr1194Quest(p, true); // PR 1194's quest seed
+  seedPr1859Quest(p); // PR 1859's quest seed
   seedPr1073Insights(p, true); // PR 1073's test Insights
   seedPr1025Gear(p, true); // PR 1025's test gear
   seedPr1304Trophies(p); // PR 1304's test trophies
@@ -202,6 +204,7 @@ function loadOne(classId: string): Profile {
       if (seedPr487Staffs(loaded, false)) saveProfile(loaded); // PR 487's test staffs
       if (seedPr1076Curios(loaded, false)) saveProfile(loaded); // PR 1076's test curios
       if (seedPr1194Quest(loaded, false)) saveProfile(loaded); // PR 1194's quest seed
+      if (seedPr1859Quest(loaded)) saveProfile(loaded); // PR 1859's quest seed
       if (seedPr1073Insights(loaded, false)) saveProfile(loaded); // PR 1073's test Insights
       if (seedPr1025Gear(loaded, false)) saveProfile(loaded); // PR 1025's test gear
       if (seedPr1304Trophies(loaded)) saveProfile(loaded); // PR 1304's test trophies

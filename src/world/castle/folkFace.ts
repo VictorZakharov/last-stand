@@ -885,6 +885,10 @@ const VARIANTS = {
   // grey at the chin. Not a hero's look: made only for the forge
   forgeSmith: { base: 'ranger', F: { beardFull: 21, beardDepth: 7, beardLine: 13, beardUnder: -40, jaw: 57, noseW: 16, nosePro: 1.35, lips: 1.05, browFwd: 9, browDrop: 3.2, browFrown: 1.2, eyeOpen: 2.9, iris: [0.2, 0.12, 0.07] },
     L: { skin: [0.45, 0.29, 0.21], hair: [0.07, 0.055, 0.048], streak: [0.12, 0.1, 0.09], beardHair: [0.085, 0.07, 0.062], grey: 0.12, age: 0.7, folds: 0.5, flush: 0.7, freckles: 0, brows: 1.2, stubble: 0, lipTint: 0.9, lipColor: [0.45, 0.27, 0.23], hairDrop: 6, templeDrop: 4, nape: 40, under: 0.9, contour: 0.6 } },
+  // Odo at seven (world/memory/people.ts): a round chin, full cheeks, a short nose, wide eyes, copper hair
+  'odo-boy': { base: 'mage', F: { jaw: 45, chin: 11, long: 0.86, brow: 0, browFwd: 2.4, browFrown: 0, browDrop: 0, eyeOpen: 5.2, noseLen: 34, noseW: 11.5,
+    nosePro: 0.62, hump: 0, hollow: 0, cheek: 1.4, lips: 1.1, earFlare: 0.3, iris: [0.36, 0.26, 0.14], neckCol: [44, 53] },
+    L: { skin: [0.86, 0.65, 0.55], hair: [0.38, 0.17, 0.07], streak: [0.6, 0.3, 0.13], age: 0, folds: 0, brows: 0.55, freckles: 0.8, flush: 1.8, lipTint: 1.15 } },
 } as const satisfies Record<string, { base: BaseFace; F: Partial<FaceShape>; L: Partial<FaceLook> }>;
 
 /** a face: a base one, or one made from it (`VARIANTS`) */

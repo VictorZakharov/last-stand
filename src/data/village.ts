@@ -84,6 +84,8 @@ export const STEP_RISE = 0.16;
 export const HALL = {
   /** how high its walls stand over the terrace */
   wallHigh: 6.47,
+  /** Ridge above the wall plates, shared with the attic rafters. */
+  roofRise: 2.8,
   /** the portico's beam over its columns: its middle (z), how deep it is, and how high its foot stands */
   beamZ: -13.4, beamDeep: 1, beamFoot: 5.92,
   wall: -33.0, door: -14.7, doorHalf: 1.1, doorHigh: 3.4, half: 6.2,

@@ -1083,7 +1083,9 @@ export class HeroAsOne {
       castShadow: boolean): void => {
       mesh.name = name;
       mesh.userData.bodyOf = this.obj;
-      mesh.userData.drawnOn = this.obj;
+      // (his body's own node, not his place on the floor's: he's culled by his reach round it, and carried up a ladder
+      // he was gone from the view as soon as its foot was, all but his hands)
+      mesh.userData.drawnOn = this.model.root;
       mesh.matrixAutoUpdate = false;
       mesh.matrixWorldAutoUpdate = false;
       mesh.bindMode = DetachedBindMode;

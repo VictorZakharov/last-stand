@@ -19,6 +19,7 @@ import { Player, setActionSink, type PlayerAction } from '../entities/player';
 import { patchBuild } from '../platform';
 import { openLink, roomMost, RoomRefused, ServerDown, SERVER_DOWN, type Link, type RefusedWhy, type RoomCard } from './transport';
 import { netLog, serverPings } from './netlog';
+import { climbSaid, showClimb, type ClimbSaid } from '../game/ladderClimb';
 import { mine, freshNumbers, type RunNumbers } from '../game/stats';
 import { warTableChosen } from '../game/warTable';
 import { runHooks, setTrainingNet } from '../game/run';
@@ -1448,18 +1449,20 @@ function onLook(from: string, look: Look): void {
   hooks.changed();
 }
 
-/** where this game's hero was at its last report, and when (s, the game's clock) */
-const lastSent = { x: 0, z: 0, t: -Infinity };
+/** where this game's hero was at its last report, in which room, and when (s, the game's clock) */
+const lastSent = { x: 0, z: 0, room: 0, t: -Infinity };
 
 /** The velocity this game's hero reports: his own walk's, but while something else moves him (seized, thrown,
  *  knocked: placed by what holds him, his own velocity none) how fast he went since his last report, or a partner's
  *  copy of him stood still between reports and caught up at each, up to 47 cm a frame as a Stag of Ash's toss threw
- *  him (`lab coop --scenarios stag`). */
+ *  him (`lab coop --scenarios stag`). Never across a change of room, whose places are another scene's: through the
+ *  attic's hatch he "went" 21 m, and his copy was thrown 3 m off the ladder (`lab coop --scenarios attic`). */
 function reportedVelocity(p: Player): [number, number] {
-  const since = G.time - lastSent.t;
-  const moved = since > 0 && since < 1 ? [(p.pos.x - lastSent.x) / since, (p.pos.z - lastSent.z) / since] : null;
+  const since = G.time - lastSent.t, room = roomIndex();
+  const moved = since > 0 && since < 1 && room === lastSent.room ? [(p.pos.x - lastSent.x) / since, (p.pos.z - lastSent.z) / since] : null;
   lastSent.x = p.pos.x;
   lastSent.z = p.pos.z;
+  lastSent.room = room;
   lastSent.t = G.time;
   const carried = p.seized || p.flying || p.knock.lengthSq() > 0.25;
   return carried && moved ? [moved[0], moved[1]] : [p.vel.x, p.vel.z];
@@ -1503,6 +1506,8 @@ interface StateMsg {
   /** how high he's held up or thrown over the ground (m, `Player.lift`: the Stag of Ash's toss, the Bell-Warden's
    *  ghosts), so his partners' copies of him are up there too; none: on the ground */
   hl?: number;
+  /** his climb on the hall's ladder (game/ladderClimb.ts `ClimbSaid`); none: off it */
+  ld?: ClimbSaid;
   /** 1 while the player watches a run it joined under way (net/watchJoin.ts): out of it on every game */
   wt?: 1;
   /** on the mob side of a Versus room (net/versus.ts) */
@@ -1613,7 +1618,7 @@ export function playSession(dt: number): void {
     const at = peer.shownAt = peer.clock.advance(stepNow());
     if (peer.id === simulator() && !fight.server) playWorld(at, dt);
     if (peer.track.at(at, _pose)) {
-      playState(p, peer.smooth.follow(_pose, peer.track, dt, _shown), peer.track.dataAt(at)!);
+      playState(p, peer.smooth.follow(_pose, peer.track, dt, _shown), peer.track.dataAt(at)!, dt, ROOM_IDS[peer.room - 1] === 'attic');
       p.remote.chair = peer.track.between(at, chairShare);
       // (where his reports have him at last: shown from here, never on the spawn he was made on)
       if (!peer.placed) {
@@ -1636,7 +1641,7 @@ function chairShare(before: StateMsg, after: StateMsg, share: number): number {
   return Math.max(0, Math.min(1, from + (to - from) * share));
 }
 
-function playState(p: Player, pose: Pose, m: StateMsg): void {
+function playState(p: Player, pose: Pose, m: StateMsg, dt: number, inAttic: boolean): void {
   const r = p.remote;
   r.x = pose.x; r.z = pose.z; r.vx = pose.vx; r.vz = pose.vz; r.f = pose.f; r.ax = m.ax; r.az = m.az;
   r.upper = m.ku === 1;
@@ -1652,6 +1657,7 @@ function playState(p: Player, pose: Pose, m: StateMsg): void {
   formOfPartner(p, m.cs ?? 0);
   if (p.colossus && m.ch !== undefined) p.colossus.health = Math.max(0, Math.min(p.colossus.capacity, m.ch));
   p.lift = m.hl ?? 0;
+  showClimb(p, m.ld, inAttic, dt);
   if (p.alive) p.life = m.l;
 }
 
@@ -2073,6 +2079,7 @@ export function updateSession(dt: number, raising: number): void {
       ...(atTable(p) ? { table: 1 as const } : {}),
       ...readingSaid(),
       ...(p.lift > 0.01 ? { hl: r2(p.lift) } : {}),
+      ...(p.climb ? { ld: climbSaid(p) } : {}),
       ...(watchingRun() ? { wt: 1 as const } : {}),
       ...versusSaid(),
       ...(fight.server && G.run?.duel ? { duelLife: p.life / s.maxLife } : {}),

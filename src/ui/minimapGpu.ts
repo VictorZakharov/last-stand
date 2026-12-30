@@ -22,6 +22,7 @@ import { state as props } from '../world/destructible';
 import { villageTrees } from '../world/villageTreesSeen';
 import { minimapNight } from './villageMinimapNight';
 import { lampsKey } from './villageMinimapLamps';
+import { atticAim } from '../game/atticQuest';
 import { hollisHasGift } from '../game/challengeReward';
 import { trialsStarted } from '../game/trialsQuest';
 import { hollisAwaits } from './sealedDoorMark';
@@ -613,6 +614,8 @@ export class MinimapGpu {
     };
     if (!inRun && !place && (hollisHasGift() || hollisAwaits(trialsStarted()))) markDoor('library');
     if (!inRun && !place && deliveryWanted()) markDoor('records');
+    const odo = !inRun && !place ? atticAim() : null;
+    if (odo) ringed(odo.x, odo.z, 'rgba(255,200,90,.9)', '#ffc85a');
 
     // Co-op pings (also updates each ping's `s.map` screen coordinate for `pingsOnScreen()`).
     const active = activeMapPings(S, yaw, REF_W, this.middleX, this.middleZ);

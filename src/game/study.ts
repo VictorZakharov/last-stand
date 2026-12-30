@@ -28,6 +28,7 @@ import {
 } from './studyBooks';
 import { BEATS, codeOf, dropGonePartners, partners } from './studyPartners';
 import { glassEyes } from './hourglass';
+import { climbEyes } from './ladderClimb';
 import { eyesAtBook } from './studyEyes';
 import { offerUseWhen, takeKeyWhen, takeClickWhen } from './keyTakers';
 import { INSIGHTS, INSIGHT_DEFS } from '../data/insights';
@@ -467,7 +468,7 @@ heroReading.keepsFacing = (p) => heroReading.holds(p) && !studyPlant.lookTurnsBo
  *  of its own */
 export const heroEyes = (at: Vec3, look: Vec3): boolean =>
   eyesAtBook(G.player, reading() && !studyPlant.blind ? readerOf(G.player) : null, at, look);
-holdEyesBy((at, look) => glassEyes(at, look) || heroEyes(at, look));
+holdEyesBy((at, look) => glassEyes(at, look) || climbEyes(at, look) || heroEyes(at, look));
 heroReading.relaxed = (p) => ((p === G.player ? !!now : partners.has(p)) ? relaxedFor() : null);
 heroReading.pose = (p, dt) => {
   if (!p.model.joints || !p.model.hands || !study.group || G.arena.room !== 'library') return;

@@ -935,8 +935,13 @@ export function settleCamera(focus: Vec3): void {
  *  fast it glides there (`damp`'s rate: `STAGE_GLIDE` if left out; a drag's, faster, to keep up with the finger), or
  *  how long it flies there easing in and out (`ease`, s: the curio spots', `Flight`). */
 export interface Shot { pos: Vec3; look: Vec3; fov: number; near?: number; glide?: number; ease?: number; arc?: ShotArc;
+  /** Multipliers for this shot alone. Photo mode retains its own look. */
+  grade?: { bloom: number; exposure: number };
   /** Keep the hands at their world targets even if the previous view was first person. */
-  worldArms?: boolean; leave?: number; straight?: boolean }
+  worldArms?: boolean;
+  /** the shot looks in from above a roof over him, on this floor (its height, m): the houses' roofs opened as the view
+   *  from above has them, where any other shot leaves them whole */
+  overRoof?: number; leave?: number; straight?: boolean }
 /** How a flown shot's flights bow out of their straight line (`Shot.arc`): back off the walls it looks at, `out` m
  *  a metre flown up to `outMost`, and up, `up` m a metre up to `upMost` (the curio spots': a film's dolly out
  *  and in, where a straight line slid the camera along the wall). `Shot.leave` is its glide back's time (s).
@@ -1110,7 +1115,10 @@ function onStage(cam: PerspectiveCamera, shot: Shot, dt: number): void {
   stageMoved(cam, dt);
   if (shot.ease) flyTo(shot, shot.ease, dt);
   else {
-    const k = 1 - Math.exp(-(shot.glide ?? STAGE_GLIDE) * dt);
+    // (no time passed moves nothing, but for a shot that's there at once: `placeHero` settles the camera with a `dt` of 0,
+    // and Infinity times it is no number, which lost the camera for good, a frame of fog alone, from any scene that
+    // moved the hero while it had the camera)
+    const rate = shot.glide ?? STAGE_GLIDE, k = rate === Infinity ? 1 : 1 - Math.exp(-rate * dt);
     stage.pos.lerp(shot.pos, k);
     stage.look.lerp(shot.look, k);
     stage.fov += (shot.fov - stage.fov) * k;
@@ -1120,7 +1128,8 @@ function onStage(cam: PerspectiveCamera, shot: Shot, dt: number): void {
   const near = shot.near ?? 0.3;
   if (cam.fov !== stage.fov || cam.near !== near) { cam.fov = stage.fov; cam.near = near; cam.updateProjectionMatrix(); }
   // (nothing between the camera and the heroes to see through)
-  updateSeeThrough(stage.look.x, stage.look.y, stage.look.z, 0, 0);
+  const over = shot.overRoof === undefined ? 0 : 1;
+  updateSeeThrough(stage.look.x, stage.look.y, stage.look.z, over, over, shot.overRoof ?? 0, 0, 0, 0, over ? 0 : 1);
   cam.updateMatrixWorld();
 }
 
@@ -1388,6 +1397,16 @@ function cameraClear(camera: Vec3, x: number, chest: number, z: number): void {
   }
 }
 
+/** how much of its way down the camera's look makes up */
+const UNDER_LOOK = 0.4;
+/** The camera let down under the low roof of the room he's in, where it has one (`Room.under`): how far (m). */
+function underRoof(camera: Vec3): number {
+  const most = G.arena?.room ? G.arena.rooms[G.arena.room]?.under?.(camera.x, camera.z) : undefined;
+  const down = most === undefined ? 0 : Math.max(0, camera.y - most);
+  camera.y -= down;
+  return down;
+}
+
 /** how far across from his head's middle the camera stands over it (m), how far over at the middle (m), and where that
  *  middle is, a share of his height: brought back toward his chest by a wall behind him, the camera stood in his hair,
  *  0.3 m off his head's middle, and lifted only out of a ball round it, his head stood in the middle of the frame seen
@@ -1565,6 +1584,7 @@ export function updateCamera(dt: number, focus: Vec3, height: number, floor = 0)
       cam.position.copy(_pivot).addScaledVector(_fwd, -boom);
       saidStep('boom', cam.position);
       cameraClear(cam.position, focus.x, floor + height * 0.7, focus.z);
+      const letDown = underRoof(cam.position);
       saidStep('wall', cam.position);
       const floorLimit = (cx: number, cz: number): number =>
         (floorHeroOnly ? floor : Math.max(floor, cameraFloorAt(cx, cz))) + CAMERA_FLOOR_CLEAR;
@@ -1580,6 +1600,10 @@ export function updateCamera(dt: number, focus: Vec3, height: number, floor = 0)
       // cameraBeforeWalls`)
       cameraClear(cam.position, focus.x, floor + height * 0.7, focus.z);
       cam.position.y = Math.max(floorLimit(cam.position.x, cam.position.z), cam.position.y);
+      underRoof(cam.position);
+      // (its look raised by a part of it: with none his head stood out of the frame's top, with all of it the roof filled
+      // the frame)
+      if (letDown > 0) _fwd.setY(_fwd.y + letDown * UNDER_LOOK / Math.max(boom, 1)).normalize();
       // (further out and up it looks at the same spot before him: moved alone, the crosshair went off a foe standing close, and
       // he turned 32 degrees aside of the dummy he held an upswing for)
       const past = shoulderOf ? 0 : Math.max(0, side - FIGHTING.side), up = shoulderOf ? 0 : fightUp;
@@ -1836,8 +1860,13 @@ function stepLift(): number {
 /** The grade's look as handed to the engine: photo mode's, or a neutral one darkened by `darkened`, or none. */
 function lookNow(u: typeof grade.uniforms, bloom: number): FrameLook {
   const photo = u.uPhoto.value > 0.5, lifted = stepLift();
-  if (!photo && darkened <= 0 && Math.abs(lifted - 1) < 1e-4) return { ...NEUTRAL_LOOK, bloom };
-  if (!photo) return { ...NEUTRAL_LOOK, on: true, exposure: lifted * (1 - darkened), bloom };
+  if (!photo) {
+    // Indoors there's no outdoor grade to turn the look on. The engine reads even bloom only with it on.
+    const shot = stage.shot?.grade;
+    if (!shot && darkened <= 0 && Math.abs(lifted - 1) < 1e-4) return { ...NEUTRAL_LOOK, bloom };
+    const exposure = lifted * (1 - darkened) * (shot?.exposure ?? 1);
+    return { ...NEUTRAL_LOOK, on: true, exposure, bloom: bloom * (shot?.bloom ?? 1) };
+  }
   return {
     on: true, photo: true, exposure: u.uExposure.value * lifted * (1 - darkened), contrast: u.uContrast.value,
     saturation: u.uSaturation.value, filterLo: u.uFilterLo.value, filterHi: u.uFilterHi.value,

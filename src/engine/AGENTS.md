@@ -49,7 +49,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md).
   in it, a crowd's bodies are shaded once a pixel and skinned twice. At three times wave 36 at Very low on the lent
   3060 (`lab passes --wave 36 --crowd 3 --tune rust.skinnedFirst=0|1`) the frame went 4.4 ms to 4.8 at 5.2 Mpx, a
   laptop's pixels (the bodies' depth alone 1.24 ms), and 13.6 to 12.1 at 20.7 Mpx: a switch for a device whose frame
-  is its pixels. The foes' fewer triangles from afar (`farAsOne`, `src/entities/models/AGENTS.md`) is what paid.
+  is its pixels. A scene filmed close among a crowd asks for it while it plays (`CROWD_CLOSE`:
+  `src/world/memory/AGENTS.md`). The foes' fewer triangles from afar (`farAsOne`, `src/entities/models/AGENTS.md`) is what paid.
 - **The crypt's floor costs its lighting, not its own looks** (`looks/crypt.ts`, `--tune cryptDamp.on=0` leaves the
   cobbles bare of the damp, the moss and the earth): at three times wave 36 at Very low on the lent 3060 at 5.2 Mpx,
   a laptop's pixels (`lab passes --wave 36 --crowd 3 --level verylow --screen 2880x1800@1 --features`), the world's

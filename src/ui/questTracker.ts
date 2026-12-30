@@ -15,7 +15,9 @@ import { refreshParchments } from '../world/parchments';
 import { refreshCirclet } from '../world/trophies/circlet';
 import { visitedHome } from '../game/home';
 import { HOLLIS_QUEST } from '../data/quests/hollis';
+import { ATTIC_QUEST } from '../data/quests/attic';
 import { TRIALS_QUEST } from '../data/sunkenTrials';
+import { ATTIC, atticStep } from '../game/atticQuest';
 import { ruinsOpen, trialsFound, trialsOf, trialsStarted } from '../game/trialsQuest';
 import { G } from '../state';
 import { initQuestPanel } from './questPanel';
@@ -28,8 +30,9 @@ export const QUEST_FOLD = { dead: false };
 
 let root: HTMLElement, title: HTMLElement, count: HTMLElement, hint: HTMLElement, next: HTMLElement, doneLine: HTMLElement;
 let shown = false;
-/** the quest the card shows: the hunt, the Trials' or none */
-type Shows = 'hunt' | 'trials' | null;
+/** the quest the card shows: the hunt, the Trials', Odo's in the attic (first while it's under way: he walks beside
+ *  the hero) or none */
+type Shows = 'hunt' | 'trials' | 'attic' | null;
 let showing: Shows = null;
 let fold: HTMLButtonElement;
 
@@ -40,6 +43,7 @@ const wanted = (): boolean => shows() !== null;
 /** which quest the card shows now (the hunt first), out of a run and in the village or its houses alone */
 function shows(): Shows {
   if (G.mode === 'run' || G.arena?.place !== 'village') return null;
+  if (atticStep() > ATTIC.none && atticStep() < ATTIC.done) return 'attic';
   if (questStarted() && !questDone()) return 'hunt';
   if (trialsStarted() && !trialsOf().touched) return 'trials';
   return null;
@@ -52,6 +56,7 @@ function render(): void {
   if (!showing) { setShown(false); return; }
   setShown(true);
   if (showing === 'trials') { renderTrials(); return; }
+  if (showing === 'attic') { renderAttic(); return; }
   const n = questCount(), need = questNeed(), found = questFound();
   title.textContent = `Quest: ${HOLLIS_QUEST.title}`;
   count.textContent = `${n} of ${need} parchments`;
@@ -78,6 +83,17 @@ function renderTrials(): void {
   root.classList.toggle('found', found);
   root.dataset.short = `Quest · ${found ? 1 : 0}/2`;
   root.classList.remove('done');
+}
+
+/** Odo's quest on the card: the step he and the hero are at. */
+function renderAttic(): void {
+  const step = atticStep(), now = ATTIC_QUEST.steps[step];
+  title.textContent = `Quest: ${ATTIC_QUEST.title}`;
+  count.textContent = now?.does ?? 'Search the attic with Odo';
+  hint.textContent = now?.hint ?? '';
+  next.textContent = doneLine.textContent = '';
+  root.classList.remove('found', 'done');
+  root.dataset.short = `Quest · ${step}/${ATTIC.done}`;
 }
 
 function setShown(on: boolean): void {
@@ -114,6 +130,7 @@ export function initQuestTracker(): void {
   render();
   on('questChanged', render);
   on('trialsChanged', render);
+  on('atticChanged', render);
 }
 
 /** its frame: the hunt's pages and the circlet refreshed (rooms build on demand: a page built while the hunt runs must

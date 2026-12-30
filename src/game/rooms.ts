@@ -17,7 +17,7 @@ import { ENEMIES, type EnemyId } from '../data/enemies';
 import { RARITIES } from '../data/items';
 import { peekProfile } from '../loot/profile';
 import { saveSlot } from '../loot/saveSlots';
-import { faceCamera, holdZoom, setZoom, settleCamera, topEyeFarthest, updateCamera, viewMode } from '../core/renderer';
+import { cameraStaged, faceCamera, holdZoom, setZoom, settleCamera, topEyeFarthest, updateCamera, viewMode } from '../core/renderer';
 import { HERO_RADIUS } from '../entities/player';
 import { resolveWorld } from '../world/collision';
 import { groundHeight, setAloft, upperSeen } from '../world/ground';
@@ -83,6 +83,12 @@ const backs: Partial<Record<RoomId, () => void>> = {};
 /** Room `id`'s way out (one reached from another room, `House.from`: the Guardian's Deep) done by `back` (the trial
  *  called off and the hero put back before the stone: game/trialRise.ts), not by going out into the village. */
 export function backFrom(id: RoomId, back: () => void): void { backs[id] = back; }
+
+/** what a room does itself with its way out used, by its owner (`leaveBy`) */
+const leavings: Partial<Record<RoomId, () => void>> = {};
+/** Room `id`'s way out into the village done by `by` (the attic's ladder climbed down: game/atticQuest.ts), which
+ *  shows the village itself (`leaveRoom(true)`) when he's come to it. */
+export function leaveBy(id: RoomId, by: () => void): void { leavings[id] = by; }
 
 /** what's told as the hero goes in or out (main.ts: the panels put away, co-op told) */
 let told: (room: RoomId | null) => void = () => undefined;
@@ -410,6 +416,11 @@ export function readyEveryRoom(only: readonly RoomId[] = LAB_READIES): Promise<v
   return Promise.all(scenes.map((id) => roomComing(id, false))).then(() => undefined);
 }
 
+/** Room `id` built and readied with no bar, for a way in that takes a while of its own (the attic's ladder). */
+export function readyRoom(id: RoomId): void {
+  roomComing(id, false)?.catch((error: unknown) => { cannotOpen(id, error); });
+}
+
 /** Whether every house's room is ready (the lab's boot waits for it with every need). */
 export const everyRoomReady = (only: readonly RoomId[] = LAB_READIES): boolean => only.every(roomReady);
 /** `readyEveryRoom` and `everyRoomReady` by their old names, which the lab's page code calls on main's side of an
@@ -467,8 +478,8 @@ function goIntoRoom(id: RoomId, slot = 0, comes?: Landing): void {
 /** The hero put in room `id` now, where a hero coming in stands (`insideOf`), from the village or another room: no
  *  lock asked and no warm-up waited for (the Trial's way between the stone chamber and the Guardian's Deep, whose
  *  readying is its own: game/trialRise.ts). */
-export function intoRoomNow(id: RoomId): void {
-  goIntoRoom(id);
+export function intoRoomNow(id: RoomId, comes?: Landing): void {
+  goIntoRoom(id, 0, comes);
 }
 
 /** whether a harness keeps what the village has going as a room is shown, as it was */
@@ -600,6 +611,7 @@ export function leaveRoom(quiet = false, giveBackZoom = !quiet): void {
   // (a room reached from another goes back into it by its way out, as its owner has it: never out to the village)
   const back = HOUSES[id].from ? backs[id] : undefined;
   if (back && !quiet) { back(); return; }
+  if (!quiet && leavings[id]) { leavings[id](); return; }
   const { from, back: outAt } = HOUSES[id];
   if (from && outAt && !quiet) {
     // (that room was kept while he was in this one, `keptHeld` in roomsAhead.ts: shown at once)
@@ -672,8 +684,10 @@ export function updateRooms(): void {
   // (a talk's camera flies down into the room: the walls and the ceiling back as it comes inside them)
   // Furnish cuts from its own camera on each orbit, resize and floor change (arrange/plan.ts).
   if (!room.arranging) {
-    const above = viewMode() === 'top', fromAbove = above && !ROOM_CUT.fromCamera && !talkFilmed();
-    room.cutAway(fromAbove ? topEyeFarthest(_eye) : G.camera.getWorldPosition(_eye), !(fromAbove || (above && talkFilmed())));
+    // (and the attic's staged cameras, which stand in it: from the top view Odo blew his horn under a black sky)
+    const above = viewMode() === 'top', filmed = talkFilmed() || (now === 'attic' && cameraStaged());
+    const fromAbove = above && !ROOM_CUT.fromCamera && !filmed;
+    room.cutAway(fromAbove ? topEyeFarthest(_eye) : G.camera.getWorldPosition(_eye), !(fromAbove || (above && filmed)));
   }
   if (room === G.arena.rooms.home) {
     updateDisplays(() => visitedHome()?.exhibits ?? ownExhibits());

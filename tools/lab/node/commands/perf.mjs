@@ -82,6 +82,10 @@ export default {
       kind: 'switch',
       help: 'with --village, the hero in the Ember & Oak: standing and walking in its hall, and on its upper floor',
     },
+    attic: {
+      kind: 'switch',
+      help: 'with --village, the hall\'s attic, standing and walking, and the fullest shots of Odo\'s memory',
+    },
     breakdown: {
       kind: 'switch',
       help: 'with --village, each phase\'s last frame on the GPU by its parts, as the engine times them within one '
@@ -269,6 +273,7 @@ export default {
     if (options.fly && !options.village) throw labError('perf --fly: with --village');
     if (options.home && !options.village) throw labError('perf --home: with --village');
     if (options.tavern && !options.village) throw labError('perf --tavern: with --village');
+    if (options.attic && !options.village) throw labError('perf --attic: with --village');
     if (options.fly && options.spin) throw labError('perf --fly: without --spin');
   },
   each(side, options) {
@@ -319,6 +324,7 @@ export default {
       village: Boolean(options.village),
       home: Boolean(options.home),
       tavern: Boolean(options.tavern),
+      attic: Boolean(options.attic),
       parts: Boolean(options.parts),
       breakdown: Boolean(options.breakdown),
       hour: options.hour,

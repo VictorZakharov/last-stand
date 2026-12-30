@@ -17,6 +17,7 @@ import { RUN } from '../data/balance';
 import type { Obstacle } from '../types';
 import { CAMPFIRE, PORTAL_AT, PORTAL_NEAR, VILLAGE_OBJECTS, type VillageObject } from '../data/village';
 import type { Destination } from '../data/doorWays';
+import { climbing } from './ladderClimb';
 import { inVillageYard } from './yardBounds';
 import { HOUSE_OBJECTS, HOUSES, sameScene, type RoomId } from '../data/houses';
 import { roomAtDoor, roomsNear, roomWhileGoing, roomWhileHeld } from './roomsAhead';
@@ -962,7 +963,9 @@ function hallInside(dt: number): void {
   propsLeftWhole(roofAway && !eyeIn);
   // (what thins from above shown by how far the camera is above, as the cottages' roofs are: eased out at its own pace
   // alone, the hall stayed see-through a second after a switch from above had brought the camera down beside him, #737)
-  const above = viewShare('top');
+  // (on the hall's ladder from above the camera comes in through the roof on a shot of its own, no share of any view: the
+  // roof stood whole across half the frame till it was under it)
+  const above = climbing() && view === 'top' ? 1 : viewShare('top');
   const shown = (fade: number): number => (fade * above < CUT_AWAY_NONE ? 0 : fade * above);
   const outsideInFront = !inside && G.camera.position.z > HALL.door;
   // (looking in through the open doorway from outside: thin only the middle bay over the doorway while wings stay solid)
@@ -974,11 +977,13 @@ function hallInside(dt: number): void {
     : 0;
   // (a ghost from above whatever it hides, as every roof is: `ROOF_GHOST_ABOVE`; away while he sits inside or sees in through the door)
   const seesIn = !seenFloorHeld && atDoor > AT_DOOR_CONE;
-  const roofWanted = roofAway || seesIn ? ROOF_GHOST : lobby && view === 'top' ? ROOF_GHOST_ABOVE : 0;
+  // (the ladder's camera is staged under the roof: drawn whole over him, or he climbs into the sky.)
+  const staged = climbing() && G.camera.position.y < TERRACE.high + HALL.wallHigh - 0.2;
+  const roofWanted = staged ? 0 : roofAway || seesIn ? ROOF_GHOST : lobby && view === 'top' ? ROOF_GHOST_ABOVE : 0;
   roofFade = Maths.damp(roofFade, roofWanted, CUT_AWAY_FADE, dt);
   // (each wall by itself, and each whole or not at all: while it hides him or the floor round him, or any floor he
   // sees, from above, except `hallFront` while he stands outside the hall with the camera out front)
-  const fromAbove = lobby && view === 'top' && !wallsNoneHeld;
+  const fromAbove = lobby && view === 'top' && !wallsNoneHeld && !staged;
   for (const wall of HALL_WALL_SIDES) {
     const hidesHim = roofAway && wallHidesNearHim(wall);
     // (asked from above alone, where it counts: asked every frame wherever he was, a fight in the crypt read the fog's
@@ -1016,7 +1021,8 @@ function hallInside(dt: number): void {
   // at the logs and keep the pool free for skills in the training yard.
   const outside = lobby && !inside && !inYard(p.pos.x, p.pos.z);
   const fireFade = Maths.smoothstep(Math.hypot(p.pos.x - CAMPFIRE[0], p.pos.z - CAMPFIRE[1]), 3, 6);
-  lightHim(inside && view === 'top' ? 1 : outside ? 0.36 * village.night * fireFade : 0, dt, outside);
+  // (and up the hall's ladder in any view: no lamp reaches under the ceiling, and he climbed as a black shape)
+  lightHim((inside && view === 'top') || (lobby && climbing()) ? 1 : outside ? 0.36 * village.night * fireFade : 0, dt, outside);
   fadeWhole('hallRoof', shown(roofFade) > 1 - CUT_AWAY_NONE ? 1 : shown(roofFade));
   // (what stands free before him further: through a hole his own size in a column he showed alone, from play "need to
   // show around him more, to give scene context, not just hero by itself")

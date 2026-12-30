@@ -1,6 +1,7 @@
 // The living-room side of the War Table. Walk to the same post from any approach,
 // then solve the hero's hands onto that post in all three views.
 import { Vec3 } from '../engine/api/index.ts';
+import type { Player } from '../entities/player';
 import { G } from '../state';
 import { sameScene } from '../data/houses';
 import { cameraYaw, stageCamera, turnBy, viewMode } from '../core/renderer';
@@ -17,6 +18,7 @@ declare module '../data/village' {
 
 type Glass = ReturnType<typeof runningGlass>;
 interface Turn extends HandAction {
+  hero: Player;
   glass: Glass;
   stand: Vec3;
   waiting: number;
