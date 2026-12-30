@@ -36,7 +36,7 @@ export const PACKAGES = [
   // `ActingFace`), any game's; 112 KB more for painted skin, folds, fine ears and clothes cut from settings, with the
   // head they all share (people.base.bin) 215 KB less. 291 KB more zipped for clothes cut on a body as he's grown (coats,
   // plate, gloves, boots, fur: any outfit from 7 KB of settings), hands, and hair drawn thinner afar.
-  { dir: PKG_PEOPLE, stamp: STAMP_PEOPLE, name: 'people', size: { raw: 1_843_937, gzip: 704_297 } },
+  { dir: PKG_PEOPLE, stamp: STAMP_PEOPLE, name: 'people', size: { raw: 1_845_657, gzip: 707_302 } },
 ];
 /** how far a wasm may grow past its size in `PACKAGES`, as a share of it: room for some ten builds' ordinary work (the
  *  WebGPU one grew 16% over the 25 builds of 2026-12-11 to 23, unseen), past which the growth is looked at (#1162) */
