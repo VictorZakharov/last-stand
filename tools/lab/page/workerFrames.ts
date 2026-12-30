@@ -1,4 +1,4 @@
-import { delivery, type Delivered } from '../../../src/engine/pkg/runtime/delivery.ts';
+import { delivery, type Delivered } from '../../../src/engine/pkg/bulwark.js';
 import { callbacks } from './callbacks.ts';
 
 const now = () => window.__labClock.realNow();

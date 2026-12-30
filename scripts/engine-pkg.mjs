@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { historyProblems, sourceProblems } from './engine-source.mjs';
+import { browserModules, historyProblems, sourceProblems } from './engine-source.mjs';
 
 /** the engine's builds, as the repository holds them */
 export const PKG = 'src/engine/pkg/';
@@ -19,8 +19,6 @@ export const PKG_PEOPLE = 'src/engine/pkg-people/';
 /** the files that name the Bulwark commit each build was made from */
 export const STAMP = `${PKG}BUILT_FROM`;
 export const STAMP_WEBGL = `${PKG_WEBGL}BUILT_FROM`;
-const RUNTIME_DIR = `${PKG}runtime/`;
-export const STAMP_RUNTIME = `${RUNTIME_DIR}BUILT_FROM`;
 export const STAMP_PEOPLE = `${PKG_PEOPLE}BUILT_FROM`;
 export const WEBGL_GLUE = `${PKG_WEBGL}bulwark-webgl.js`;
 /** each build's folder, stamp and the name wasm-bindgen gives its files (`--out-name`), and its wasm's size as last
@@ -38,6 +36,9 @@ export const PACKAGES = [
 /** how far a wasm may grow past its size in `PACKAGES`, as a share of it: room for some ten builds' ordinary work (the
  *  WebGPU one grew 16% over the 25 builds of 2026-12-11 to 23, unseen), past which the growth is looked at (#1162) */
 export const GROWTH_ALLOWED = 0.05;
+// The shared browser Wasm loads synchronously from the generated binding, once per JS realm.
+const BROWSER = { dir: PKG, name: 'bulwark_host', size: { raw: 376_630, gzip: 141_197 } };
+const SIMULATION = { dir: PKG, name: 'bulwark_simulation', size: { raw: 80_415, gzip: 36_072 } };
 const FULL_ID = /^[0-9a-f]{40}$/;
 
 /** What's wrong with a stamp's text (empty when it names a commit by its full id). */
@@ -47,12 +48,10 @@ export function stampProblems(text, stamp = STAMP) {
   return [`${stamp} must hold the Bulwark commit's full id (40 hex digits), not "${id}"`];
 }
 
-/** The existing browser host stays at its real revision. Only the two generated builds advance. */
-const HOST_REVISION = '5a6cc45a997910dc6e6f9cddabdfc69a5dfd595f';
-export function rendererStampProblems(webgpu, webgl, runtime) {
+/** The shared browser bindings are part of the WebGPU package and serve both devices. */
+export function rendererStampProblems(webgpu, webgl) {
   const problems = [];
   if (webgpu.trim() !== webgl.trim()) problems.push(`${STAMP} and ${STAMP_WEBGL} must name the same Bulwark commit`);
-  if (runtime.trim() !== HOST_REVISION) problems.push(`${STAMP_RUNTIME} is frozen with the existing host`);
   return problems;
 }
 
@@ -60,8 +59,7 @@ export function rendererStampProblems(webgpu, webgl, runtime) {
 export function changeProblems(changed, packages = PACKAGES) {
   const problems = sourceProblems(changed);
   for (const { dir, stamp } of packages) {
-    const built = changed.filter((file) => file.startsWith(dir) && file !== stamp
-      && (dir !== PKG || !file.startsWith(RUNTIME_DIR)));
+    const built = changed.filter((file) => file.startsWith(dir) && file !== stamp);
     if (built.length === 0 || changed.includes(stamp)) continue;
     const named = built.join(', ');
     problems.push(`the engine's build changed (${named}) but ${stamp} didn't: write the Bulwark commit it was built from`);
@@ -69,18 +67,9 @@ export function changeProblems(changed, packages = PACKAGES) {
   return problems;
 }
 
-// Inventory of the existing host only. Nothing in this list is an allowed build output.
-const RUNTIME = [
-  'attributes', 'client', 'delivery', 'detail', 'device', 'flow', 'geometry', 'gpu.worker', 'meshlets', 'meshLoad', 'operations',
-  'panelRects', 'panelSheet', 'pose', 'poseCompiler', 'poseExpressions', 'poseLexer', 'poseOps', 'preparation',
-  'render.worker', 'resident', 'resources', 'rig', 'rigBuild', 'rigParts', 'rigPose', 'schedule', 'skin', 'skin.worker', 'skinGl.worker', 'skinWork', 'staticMesh',
-  'triangles', 'useWatch', 'webglAside', 'webglBindings', 'weld', 'wire',
-].map((name) => `runtime/${name}.ts`);
-
 /** Generated bindings, companion files and the build stamp for one package. */
 export function packageFiles({ dir, name }) {
   const built = [`${name}.js`, `${name}.d.ts`, `${name}_bg.wasm`, `${name}_bg.wasm.d.ts`];
-  if (dir === PKG) built.push(...RUNTIME, 'runtime/BUILT_FROM');
   return [...built, 'BUILT_FROM'].map((file) => dir + file);
 }
 
@@ -178,7 +167,7 @@ export function sizeProblems(pkg, size) {
 /** The files changed since where the branch left `base`. */
 function changedSince(base) {
   const since = execFileSync('git', ['merge-base', base, 'HEAD'], { encoding: 'utf8' }).trim();
-  const listed = execFileSync('git', ['diff', '--name-only', since, 'HEAD'], { encoding: 'utf8' });
+  const listed = execFileSync('git', ['diff', '--name-only', '--no-renames', '--diff-filter=AMT', since, 'HEAD'], { encoding: 'utf8' });
   return listed.split('\n').filter(Boolean);
 }
 
@@ -191,10 +180,12 @@ function heldInBuilds() {
 function main() {
   const base = process.argv[2] ?? 'origin/main';
   const sizes = new Map(PACKAGES.map((pkg) => [pkg, sizeOf(readFileSync(wasmOf(pkg)))]));
+  const modules = browserModules(readFileSync(PKG + 'bulwark.js', 'utf8'));
   const problems = [
+    ...(modules ? [...sizeProblems(BROWSER, sizeOf(modules.browser)), ...sizeProblems(SIMULATION, sizeOf(modules.simulation))]
+      : ['Missing or invalid embedded Wasm']),
     ...PACKAGES.flatMap(({ stamp }) => stampProblems(readFileSync(stamp, 'utf8'), stamp)),
-    ...rendererStampProblems(readFileSync(STAMP, 'utf8'), readFileSync(STAMP_WEBGL, 'utf8'),
-      readFileSync(STAMP_RUNTIME, 'utf8')),
+    ...rendererStampProblems(readFileSync(STAMP, 'utf8'), readFileSync(STAMP_WEBGL, 'utf8')),
     ...webglPackageProblems(readFileSync(WEBGL_GLUE, 'utf8')),
     // (the engine's two builds: the people module is another thing)
     ...callsProblems(...PACKAGES.slice(0, 2).map((pkg) => readFileSync(typesOf(pkg), 'utf8'))),
@@ -205,6 +196,7 @@ function main() {
   ];
   for (const problem of problems) console.error(problem);
   if (problems.length > 0) process.exit(1);
+  for (const [name, wasm] of Object.entries(modules)) console.log(name + ' Wasm in bulwark.js: ' + sizeText(sizeOf(wasm)));
   const summary = PACKAGES.map(({ dir, stamp }) => `${dir} -> ${readFileSync(stamp, 'utf8').trim().slice(0, 12)}`).join(', ');
   console.log(`the engine's builds name Bulwark (${summary})`);
   for (const pkg of PACKAGES) {

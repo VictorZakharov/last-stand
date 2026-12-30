@@ -20,6 +20,9 @@ the servers' [`server/AGENTS.md`](../AGENTS.md).
   `meshoptimizer/simplifier` at runtime. Only a checkout has the package. The image has the bundle alone.
   The build now checks every chunk's static and dynamic imports. Check the Twins with
   `npm run lab -- fight --biome crypt --wave 15 --rooms 1 --seconds 100`.
+- `gameBodies.ts` and `prepared.ts` compile poses while measuring each foe. Preserve the measured order of action names.
+  Both servers take the generated simulation section of `bulwark.js` alone. A build with browser code reached 1,546,873
+  bytes in Patch, over its 1 MB limit. The whole reference worker still compiles its own scripts.
 - `whole.config.ts`: the server's build but for its cut bodies (`vite.config.ts` adds them). Its plugin resolves every import of `src/<path>` to
   `src/headless/swap/<path>` where one stands. The server and page both use `scripts/ezTree.ts` to build the
   Thornwood with Bulwark. The server once resolved ez-tree's peer to real Three.js and bundled its core. Sharing

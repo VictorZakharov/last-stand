@@ -9,7 +9,7 @@ import type { Clip, Lab, Pictured } from './lab';
 import { cameraYaw, turnBy } from '../../../src/core/renderer';
 import { G } from '../../../src/state';
 import { RUST } from '../../../src/engine';
-import { delivery } from '../../../src/engine/pkg/runtime/delivery';
+import { delivery } from '../../../src/engine/pkg/bulwark.js';
 import { Vec3 } from '../../../src/engine/api';
 import type { Enemy } from '../../../src/entities/enemy';
 import type { BiomeId } from '../../../src/data/biomes';

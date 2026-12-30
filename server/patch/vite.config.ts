@@ -8,7 +8,7 @@ import { mergeConfig, transformWithOxc, type Plugin } from 'vite';
 import { PROTOCOL } from '../../src/net/protocol.ts';
 import fight from '../fight/whole.config.ts';
 import { liftClosures } from './closures.ts';
-import { measured } from '../fight/gameBodies.ts';
+import { measured, simulation } from '../fight/gameBodies.ts';
 import { shareKeys } from './keys.ts';
 import { omitPresentation } from './presentation.ts';
 import { dropUnnamed } from './unnamed.ts';
@@ -82,7 +82,7 @@ function savedClosures(): Plugin {
 }
 
 export default mergeConfig(fight, {
-  plugins: [omitPresentation(), unnamedLeftOut(), savedClosures(), weighed(), roomModule()],
+  plugins: [simulation(), omitPresentation(), unnamedLeftOut(), savedClosures(), weighed(), roomModule()],
   resolve: { alias: { './stumpPool': resolve(import.meta.dirname, '../fight/stumps.ts') } },
   define: {
     'import.meta.url': JSON.stringify('about:blank'),

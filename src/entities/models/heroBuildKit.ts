@@ -1,5 +1,5 @@
 // Inputs shared by the foreground rig and its cold, offstage build.
-import type { RigParts } from '../../engine/pkg/runtime/rigParts.ts';
+import type { RigParts } from '../../engine/pkg/bulwark.js';
 import type { Gear } from '../../types';
 import type { PackedHeads } from './head';
 import type { fittedFists, handInputs } from './hands';

@@ -2,7 +2,7 @@
 // page): a panel's layout and look written as the fixed numbers Bulwark reads (`ui/style.rs`, `ui/look.rs`), and
 // the calls that make, change and take away panels by the page's ids, lay them out and find the one under a point.
 // What the game builds on them is `ui/kit/`.
-import { PanelRects } from './pkg/runtime/panelRects';
+import { PanelRects } from './pkg/bulwark.js';
 import { RUST } from './index';
 import { overChanged } from './frameChanged';
 

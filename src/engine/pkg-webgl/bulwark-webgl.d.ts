@@ -1096,10 +1096,6 @@ export class Engine {
 export class FrameBudget {
     free(): void;
     [Symbol.dispose](): void;
-    /**
-     * Times in ms. After several busy draws lend one small turn on a cheaper frame.
-     * If even the cheapest draw is too long, bounded progress is explicit and measurable.
-     */
     begin(start: number, now: number, target: number, reserve: number, preferred: number, wait: number): number;
     constructor();
     forced(): boolean;
@@ -1503,6 +1499,15 @@ export class Legs {
 }
 
 /**
+ * A picture's words being made.
+ */
+export class ShapesMaking {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+}
+
+/**
  * A watcher can move freely without sending the walls again. Coordinates stay doubles even on the web:
  * rounding a shared endpoint on a long sight line can let one ray through a corner.
  */
@@ -1781,6 +1786,7 @@ export interface InitOutput {
     readonly __wbg_framebudget_free: (a: number, b: number) => void;
     readonly __wbg_front_free: (a: number, b: number) => void;
     readonly __wbg_legs_free: (a: number, b: number) => void;
+    readonly __wbg_shapesmaking_free: (a: number, b: number) => void;
     readonly __wbg_sightlines_free: (a: number, b: number) => void;
     readonly __wbg_skinbatch_free: (a: number, b: number) => void;
     readonly __wbg_skinpose_free: (a: number, b: number) => void;
@@ -2264,8 +2270,8 @@ export interface InitOutput {
     readonly windfield_count: (a: number) => number;
     readonly windfield_draw: (a: number, b: number, c: number, d: number) => void;
     readonly windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly __wasm_bindgen_func_elem_7267: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_7295: (a: number, b: number, c: any, d: any) => void;
+    readonly __wasm_bindgen_func_elem_7283: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_7311: (a: number, b: number, c: any, d: any) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number, b: number, c: number) => void;

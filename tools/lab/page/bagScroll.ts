@@ -5,7 +5,7 @@ import { uiScrolled } from '../../../src/engine/ui';
 import { lastFrameParts } from '../../../src/perf/frameParts';
 import { textsUnpainted } from '../../../src/ui/kit/panel';
 import { drawnFor } from '../../../src/ui/kit/press';
-import { treesUnfinished } from '../../../src/ui/kit/sheet';
+import { treesUnfinished, unfinishedSheets } from '../../../src/ui/kit/sheet';
 import { openPanels, panelsOpen } from '../../../src/ui/menus';
 import { countsIn, countsSaid } from './bagOpen';
 import { boxOf, seenOf, type Lab, type Report } from './lab';
@@ -89,12 +89,18 @@ async function read(lab: Lab, both: boolean, canary: boolean): Promise<Report> {
       // A finished pass can immediately schedule another when the new rows
       // get their widths. Require the whole quiet interval, including the
       // hidden pause menu. Keep the first sample and all movement checks.
-      let last = visits.pause, quiet = 0;
+      let last = visits.pause, quiet = 0, longest = 0, buildingFrames = 0, pauseFrames = 0;
       const waited = await lab.until(() => {
         quiet = treesUnfinished() || visits.pause !== last ? 0 : quiet + 1;
+        if (treesUnfinished()) buildingFrames++;
+        if (visits.pause !== last) pauseFrames++;
+        longest = Math.max(longest, quiet);
         last = visits.pause;
         return quiet >= 32;
-      }, 600, 'UI preparation never settled for 32 frames');
+      }, 600, 'UI preparation never settled for 32 frames').catch((error) => {
+        throw Error(`${error} in ${name}. Longest quiet interval ${longest}, building ${buildingFrames} frames, `
+          + `pause visited on ${pauseFrames} frames. Still building ${unfinishedSheets().join(' | ') || 'nothing'}.`);
+      });
       lines.push(`  UI preparation overlapped that sample. Settled after ${waited} frames including 32 quiet.`);
       await measure('still after preparation', 4, false);
       await wheel('wheel after preparation');

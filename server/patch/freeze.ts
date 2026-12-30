@@ -158,14 +158,9 @@ export function nameBody(kind: string, model: Model): Model {
     const thing = waiting.pop();
     if (thing === program || !isThing(thing) || partOf.has(thing) || numberOf.has(thing)) continue;
     const at = name(thing);
-    if (thing === model.pose?.script) {
-      // The interpreter clears its operand stack and locals before each run.
-      // Follow the persistent slots and rig references as usual.
-      for (const [key, value] of Object.entries(thing)) {
-        if (key !== 'stack' && key !== 'locals') waiting.push(value);
-      }
-      continue;
-    }
+    // Runtime handles are local to this room. Only the script's persistent
+    // slots travel with the body, separately from its nodes and leg state.
+    if (thing === model.pose?.script) continue;
     if (thing instanceof Node) {
       placesOf(thing).forEach(name);
       body.nodes.push({ node: thing, was: placed(thing) });
@@ -343,7 +338,10 @@ class Freezer {
       const now = this.moved(node, was);
       if (now) nodes.push(i, now);
     });
-    return ['b', body.kind, this.cell(root.parent), parts, nodes];
+    const script = (body.parts[0] as Model).pose?.script;
+    const row: Cell[] = ['b', body.kind, this.cell(root.parent), parts, nodes];
+    if (script) row.push(this.cells([...script.snapshot()]));
+    return row;
   }
 
   /** How a node stands otherwise than it did: which parts (a bit each), then their numbers. */
@@ -508,6 +506,8 @@ export function* thaw(save: Frozen, build: (kind: string) => Model): Generator<v
       const body = bodies.get(thing)!;
       for (let k = 0; k < parts.length; k += 2) refill(body.parts[parts[k] as number], parts[k + 1] as Cell[], read);
       for (let k = 0; k < nodes.length; k += 2) stand(body.nodes[nodes[k] as number].node, nodes[k + 1] as Cell[]);
+      const pose = (thing as Model).pose;
+      if (pose) pose.script.restore(Float64Array.from(row[5] as Cell[], cell => read(cell) as number));
       (read(parent) as Node | null)?.add((thing as Model).root);
     }
   });

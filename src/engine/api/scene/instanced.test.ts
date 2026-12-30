@@ -4,7 +4,7 @@ import { takeChanged } from '../changes.ts';
 import { Geometry, InstancedAttribute } from '../geometry/index.ts';
 import { LitMaterial } from '../material/index.ts';
 import { InstancedMesh } from './instanced.ts';
-import { UseWatch } from '../../pkg/runtime/useWatch.ts';
+import { UseWatch } from '../../pkg/bulwark.js';
 
 test('instances follow shared buffers, replacements, tint removal and crossing zero', () => {
   const a = new InstancedMesh(new Geometry(), new LitMaterial(), 2);

@@ -1,7 +1,7 @@
 // A hero's merged slot's levels cut and packed off the page: a slot's five levels are a call of
 // several ms, made as his slots settle, which a frame shouldn't carry.
 import { MeshoptClusterizer } from 'meshoptimizer/clusterizer';
-import { packClusters, type ClusterSource, type PackedClusters } from '../../engine/pkg/runtime/meshlets';
+import { packClusters, type ClusterSource, type PackedClusters } from '../../engine/pkg/bulwark.js';
 
 /** A geometry to cut: its id on the page, and what it's cut from (copies, handed over). */
 export interface ClusterizeAsked extends ClusterSource {

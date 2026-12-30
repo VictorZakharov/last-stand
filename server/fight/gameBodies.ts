@@ -1,4 +1,7 @@
 // `measure.ts` run while building or testing, on the native fight's modules or with the Patch build's own passes.
+import { deflateRawSync } from 'node:zlib';
+import { parseSync, Visitor } from 'rolldown/utils';
+import type { CompiledPose } from '../../src/entities/models/pose/script.ts';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { runnerImport, type Plugin } from 'vite';
@@ -26,7 +29,12 @@ async function stumpSizes() {
 /** What is measured of the game's models as the server is built, as the build's constants. */
 export async function measured(): Promise<Record<string, string>> {
   const [bodies, stumps] = await Promise.all([gameBodies(), stumpSizes()]);
-  return { __REACHES__: JSON.stringify(bodies.reaches()), __STUMP_SIZES__: JSON.stringify(stumps) };
+  const poses: Record<string, CompiledPose> = {};
+  const reaches = bodies.reaches(poses);
+  const data = JSON.stringify({ actions: bodies.poseActionNames(), poses }, (_, value) =>
+    value instanceof Float64Array ? Array.from(value) : Object.is(value, -0) ? '-0' : value);
+  const packed = deflateRawSync(data, { level: 9 }).toString('base64');
+  return { __REACHES__: JSON.stringify(reaches), __STUMP_SIZES__: JSON.stringify(stumps), __ROOM_POSES__: JSON.stringify(packed) };
 }
 
 export async function gameBodies(plugins: Plugin[] = [], define: Record<string, string> = {}) {
@@ -38,4 +46,44 @@ export async function gameBodies(plugins: Plugin[] = [], define: Record<string, 
     define: { ...fight.define, __POSED_ACTIONS__: JSON.stringify(posedActions()), ...define },
   });
   return module;
+}
+
+/** Only the measured builds use the small engine. The whole reference worker
+ *  and the build's model measurements still run the original pose compiler. */
+export function simulation(): Plugin {
+  return {
+    name: 'room-simulation',
+    enforce: 'pre',
+    apply: 'build',
+    load(id) {
+      if (id.endsWith('/src/entities/models/pose/script.ts')) {
+        return `export { compilePose } from ${JSON.stringify(resolve(import.meta.dirname, 'prepared.ts'))};`;
+      }
+      if (!id.endsWith('/src/engine/pkg/bulwark.js')) return;
+      // Both server targets run the same flow and pose code. Keep the module in
+      // the room script so a fight never needs network or filesystem access.
+      const binding = readFileSync(id, 'utf8').split('// Generated simulation bindings.')[1];
+      const binary = /^const binary = '([A-Za-z0-9+/=]+)';\nconst bytes = [^\n]+;/m.exec(binding);
+      if (!binary) throw Error('Missing generated room Wasm');
+      const data = deflateRawSync(Buffer.from(binary[1], 'base64'), { level: 9 }).toString('base64');
+      return `import { inflateSync } from 'fflate/browser';\n` + binding.replace(binary[0],
+        `const bytes = inflateSync(Uint8Array.from(atob('${data}'), c => c.charCodeAt(0)));`);
+    },
+    transform(code, id) {
+      if (!id.includes('/src/entities/models/') || !code.includes('foePose(')) return;
+      // Each body's pose is already compiled and indexed by its model id.
+      const cuts: [number, number][] = [];
+      new Visitor({
+        CallExpression(node) {
+          if (node.callee.type !== 'Identifier') return;
+          if (node.callee.name === 'foePose' || node.callee.name === 'compilePose') {
+            const text = node.arguments[0];
+            cuts.push([text.start, text.end]);
+          } else if (node.callee.name === 'treantPose') cuts.push([node.start, node.end]);
+        },
+      }).visit(parseSync(id, code).program);
+      for (const [start, end] of cuts.reverse()) code = code.slice(0, start) + "''" + code.slice(end);
+      return code;
+    },
+  };
 }

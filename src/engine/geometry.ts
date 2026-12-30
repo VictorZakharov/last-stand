@@ -3,7 +3,7 @@
 import {
   Attribute, Geometry, InstancedMesh, Mat4, Node, Skeleton, SkinnedMesh,
 } from './api/index.ts';
-import { takeMesh } from './pkg/runtime/meshLoad';
+import { takeMesh } from './pkg/bulwark.js';
 import { Clustered } from './clusters';
 import type { Core } from './core';
 import { HANDED, PIPELINES } from './pipelinesAside';

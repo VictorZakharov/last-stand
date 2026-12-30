@@ -2,6 +2,8 @@
 // reaches, and where every joint stands through a fixed run of poses.
 import '../../src/headless/page';
 import { Mesh, type Node } from '../../src/engine/api/index.ts';
+import { poseActionNames } from '../../src/entities/models/pose/inputs';
+import type { CompiledPose } from '../../src/entities/models/pose/script';
 import { CLASS_IDS } from '../../src/data/classes';
 import { buildModel, MODELS } from '../../src/entities/models/index';
 import { type Reach, reachOf } from '../../src/entities/models/hulls';
@@ -20,9 +22,12 @@ const actions = __POSED_ACTIONS__;
 /** the foes (the Patch build's AI heroes are registered beside them: heroes.test.mjs) */
 export const models = Object.keys(MODELS).filter((id) => !CLASS_IDS.includes(id));
 
-export function reaches(): Record<string, Reach & { scale: number }> {
+export { poseActionNames };
+
+export function reaches(programs?: Record<string, CompiledPose>): Record<string, Reach & { scale: number }> {
   return Object.fromEntries(models.map((id) => {
-    const { root } = buildModel(id);
+    const { root, pose } = buildModel(id);
+    if (programs && pose) programs[id] = pose.compiled;
     return [id, { ...reachOf(root), scale: root.scale.x }];
   }));
 }

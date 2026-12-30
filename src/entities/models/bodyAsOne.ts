@@ -13,7 +13,7 @@ import {
   AttachedBindMode, Attribute, Bone, DetachedBindMode, Geometry, LitMaterial, Mat3, Mat4, Material, Mesh, Node, Side,
   Skeleton, SkinnedMesh,
 } from '../../engine/api/index.ts';
-import { weldParts } from '../../engine/pkg/runtime/weld';
+import { weldParts } from '../../engine/pkg/bulwark.js';
 import { G } from '../../state';
 import { CROWD_LAYER } from '../../core/layers';
 import { tunable } from '../../core/tuning';

@@ -1,7 +1,7 @@
 // The swarm's pose bank's clips: the rows each foe kind's bank holds, in order. The engine's kept swarm is told them
 // (`SwarmKept.set_clip`: 0 idle, 1 walk, n + 1 the clip a slot's action n plays) and `swarmBank.ts` bakes them.
 
-import { clipInputs } from '../../engine/pkg/runtime/pose';
+import { clipInputs } from '../../engine/pkg/bulwark.js';
 import type { AnimState } from '../../types';
 import { POSE_INPUTS, writePoseInputs } from './pose/inputs';
 

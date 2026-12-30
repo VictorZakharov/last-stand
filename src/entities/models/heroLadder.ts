@@ -8,7 +8,7 @@ import { tunable } from '../../core/tuning';
 import { G } from '../../state';
 import type { Geometry } from '../../engine/api/index.ts';
 import { FAR } from './farDetail';
-import { ribbonLevel } from '../../engine/pkg/runtime/meshLoad';
+import { ribbonLevel } from '../../engine/pkg/bulwark.js';
 import { detailSettled, rungIndex, shadowRungIndex, shadowsWhole } from './shadowDetail';
 
 /** `on`: the ladder (off: whole within `FAR`, the far rung past it); `px`: the most of the screen's pixels a rung's

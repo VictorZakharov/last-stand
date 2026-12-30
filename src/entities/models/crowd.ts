@@ -49,7 +49,7 @@ export function maxScale(o: Node): number {
 /** Whether a piece casts a shadow by the model's own choice (core/quality.ts keeps it in `userData.casts`). */
 export const castsOf = (m: Mesh): boolean => (m.userData.casts as boolean | undefined) ?? m.castShadow;
 
-export { placeAll, turnAll } from '../../engine/pkg/runtime/attributes.ts';
+export { placeAll, turnAll } from '../../engine/pkg/bulwark.js';
 
 /**
  * `body` drawn as one with its kind from now on (`bodyAsOne.ts`), its own meshes put on `CROWD_LAYER`: false when it

@@ -14,7 +14,7 @@
  *  for it only where there is some, and do without it elsewhere. Never one that needs the page to work. */
 export const WITHOUT_A_PAGE = Object.freeze({
   'core/betaFeatures.ts': 'the player\'s choices, none where there\'s no storage: in a worker every one is off',
-  'engine/pkg/runtime/rigParts.ts': 'typed arrays for procedural geometry, no scene or device',
+  'engine/pkg/bulwark.js': 'generated host bindings work in workers and Node. The page device requires explicit initialization',
 });
 
 /** Each entry's policy, by its path from the repository's root. */
@@ -25,51 +25,15 @@ export const ENTRIES = {
     held: true,
     allowed: { 'engine/clusterLevels.ts': 'the levels\' maths, run in this worker: no global of the page' },
   },
-  'src/engine/pkg/runtime/gpu.worker.ts': {
+  'src/engine/renderer.worker.ts': {
     held: true,
     allowed: {
-      'engine/pkg/bulwark.js': 'the WebGPU worker creates its own device on an OffscreenCanvas',
-      'engine/pkg/runtime/device.ts': 'orders device writes and transfers completed bitmaps from this worker',
-      'engine/pkg/runtime/operations.ts': 'typed device operations with no page state',
-      'engine/pkg/runtime/preparation.ts': 'deadline and shader hints local to the device',
-    },
-  },
-  'src/engine/pkg/runtime/render.worker.ts': {
-    held: true,
-    allowed: {
-      'engine/pkg/runtime/device.ts': 'orders device writes and transfers completed bitmaps from this worker',
-      'engine/pkg/runtime/preparation.ts': 'deadline and shader hints local to the device',
-      'engine/pkg/runtime/operations.ts': 'typed device operations with no page state',
-      'engine/pkg-webgl/bulwark-webgl.js': 'the worker owns the OffscreenCanvas and creates its own device',
-      'engine/pkg/runtime/webglAside.ts': 'links shaders on the supplied worker context',
-      'engine/pkg/runtime/webglBindings.ts': 'caches bindings per worker context',
-    },
-  },
-  'src/engine/pkg/runtime/skin.worker.ts': {
-    held: true,
-    allowed: {
-      'engine/pkg/runtime/geometry.ts': 'assembles typed buffers with the supplied Wasm module',
-      'engine/pkg/runtime/meshLoad.ts': 'prepares upload buffers and ribbon indices without a device',
-      'engine/pkg/runtime/triangles.ts': 'index assembly without scene or page state',
-      'engine/pkg/runtime/skinWork.ts': 'plain typed arrays and a device-free SkinBatch',
-      'engine/pkg/bulwark.js': 'a local module instance for vertex assembly without a canvas',
-    },
-  },
-  'src/engine/pkg/runtime/skinGl.worker.ts': {
-    held: true,
-    allowed: {
-      'engine/pkg/runtime/geometry.ts': 'assembles typed buffers with the supplied Wasm module',
-      'engine/pkg/runtime/meshLoad.ts': 'prepares upload buffers and ribbon indices without a device',
-      'engine/pkg/runtime/triangles.ts': 'index assembly without scene or page state',
-      'engine/pkg/runtime/skinWork.ts': 'plain typed arrays and a device-free SkinBatch',
-      'engine/pkg-webgl/bulwark-webgl.js': 'a local module instance for vertex assembly without a canvas',
+      'engine/pkg-webgl/bulwark-webgl.js': 'the fallback device boots on this worker’s OffscreenCanvas',
     },
   },
   'src/entities/models/clusterize.worker.ts': {
     held: true,
-    allowed: {
-      'engine/pkg/runtime/meshlets.ts': 'typed mesh arrays and the clusterizer supplied by this worker',
-    },
+    allowed: {},
   },
   // Held since the heroes' builders load nothing of the page (the pose worker's untangling: canvases from
   // core/canvasMaker.ts, kept choices from core/choicesKept.ts, the eyes' maths in entities/eyesFrame.ts).
@@ -94,18 +58,12 @@ export const ENTRIES = {
   'src/entities/models/pose.worker.ts': {
     held: true,
     allowed: {
-      // (its glue names window only to ask whether there is one)
-      'engine/pkg/bulwark.js': 'the engine\'s module, its own copy loaded for its free functions',
-      'engine/pkg/runtime/rigBuild.ts': 'the ordered build and settle loop runs on the worker',
-      'engine/pkg/runtime/rigPose.ts': 'packs joint transforms and dynamic streams without a device',
       'engine/rustCalls.ts': 'the engine\'s free functions, from the copy it loads',
     },
   },
   'src/entities/models/simplify.worker.ts': {
     held: true,
-    allowed: {
-      'engine/pkg/runtime/detail.ts': 'typed mesh arrays and the simplifier supplied by this worker',
-    },
+    allowed: {},
   },
   'src/ui/barSculpt.worker.ts': {
     held: true,

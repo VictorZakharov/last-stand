@@ -12,17 +12,16 @@ import {
   Vec4,
 } from '../../engine/api/index.ts';
 import { G } from '../../state';
-import { geometry as assembleNow } from '../../engine/pkg/runtime/geometry';
-import { detailTriangles } from '../../engine/pkg/runtime/triangles';
+import {
+  appendAttributes, assemble, canAssemble, delivery, detailTriangles, geometry as assembleNow, streams as skinStreams,
+  type SkinPart, type Streams,
+} from '../../engine/pkg/bulwark.js';
 import { rustCalls } from '../../engine/rustCalls';
-import { delivery } from '../../engine/pkg/runtime/delivery';
-import { assemble, canAssemble, type SkinPart, type Streams } from '../../engine/pkg/runtime/skin';
 import { CROWD_LAYER, WORLD_LAYER } from '../../core/layers';
 import { sameLooks, type KitLooks } from '../../core/materials';
 import { tunable } from '../../core/tuning';
 import { mulberry } from '../../util';
 import type { Model } from '../../types';
-import { appendAttributes, streams as skinStreams } from '../../engine/pkg/runtime/attributes';
 import { shadowOnlyMaterial } from './bodyAsOne';
 import { farDetailOn, farPool } from './farDetail';
 import { wholeGeometryOf } from './wholeGeometry';

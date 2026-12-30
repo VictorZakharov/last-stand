@@ -22,6 +22,10 @@ export function reportHeroWork(report: { text: string; problems: string[] }, req
   const line = `offstage workers: ${builds}/${requests} built, ${cuts} cuts, ${reused} reused, ${poses} poses, `
     + `${missed} missed${missed ? ` (${heroWork.reason})` : ''}`;
   report.text += '\n' + line;
+  if (heroWork.startupMs) {
+    report.text += `\n  worker peaks: startup ${heroWork.startupMs.toFixed(0)} ms, build `
+      + `${heroWork.buildMs.toFixed(0)} ms`;
+  }
   if (missed || (requireRow && (!builds || !cuts || !poses))) report.problems.push(line);
 }
 

@@ -1,11 +1,12 @@
 import { defineConfig, transformWithOxc, type IndexHtmlTransformContext, type Plugin } from 'vite';
+import { createHash } from 'node:crypto';
 import { execSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readdirSync, readFileSync } from 'node:fs';
 import { bulwarkTrees, treeAliases } from './scripts/ezTree.ts';
 import { kept, KEEPS, madeBy } from './scripts/kept.ts';
 import { landingArt, landingSkills } from './scripts/landing.ts';
-import { panelCss } from './src/engine/pkg/runtime/panelSheet.ts';
+import { panelCss } from './src/engine/pkg/bulwark.js';
 import { artifact, inProgress, trials, SMALL_VIEW } from './src/ui/panelStyles.ts';
 import { pwa } from './scripts/pwa.ts';
 
@@ -144,14 +145,38 @@ function buildVersion(): Plugin {
   };
 }
 
+// Vite builds each module worker independently. Keep the identical generated
+// browser module in one content-addressed file for the page, workers and PWA.
+function browserBindings(page: boolean): Plugin {
+  const id = 'virtual:bulwark-browser';
+  let file = '';
+  return {
+    name: 'shared-browser-bindings',
+    apply: 'build',
+    enforce: 'pre',
+    transform(code, path) {
+      if (!path.endsWith('/src/engine/pkg/bulwark.js')) return;
+      const at = code.indexOf('// Generated browser bindings.');
+      if (at < 0) throw Error('Missing generated Bulwark browser bindings');
+      const source = code.slice(at);
+      file = 'bulwark-browser-' + createHash('sha256').update(source).digest('hex').slice(0, 16) + '.js';
+      if (page) this.emitFile({ type: 'asset', fileName: 'assets/' + file, source });
+      return code.slice(0, at) + `export * from '${id}';\n`;
+    },
+    resolveId(name) {
+      if (name === id && file) return { id: './' + file, external: true };
+    },
+  };
+}
+
 export default defineConfig({
   base: './',              // relative asset paths so dist/ works on any static host (e.g. GitHub Pages)
-  plugins: [htmlParts(), keptStyles(), screenStyles(), landingSkills(),
+  plugins: [browserBindings(true), htmlParts(), keptStyles(), screenStyles(), landingSkills(),
     bootScript('bootFullScreen', 'boot-fullscreen', 'installBootFullScreen();', 'head'),
     bootScript('loadingArt', 'boot-art', 'installLoadingArt();', 'body'),
     bulwarkTrees(), buildStamp(), buildVersion(), landingArt(), pwa()],
   resolve: { alias: treeAliases },
-  worker: { plugins: () => [bulwarkTrees()] },
+  worker: { format: 'es', plugins: () => [browserBindings(false), bulwarkTrees()] },
   // (a screen's styles, in its own folder, take the theme and the mixins by name as every other stylesheet does)
   css: { preprocessorOptions: { scss: { loadPaths: [fileURLToPath(new URL('./src/ui/styles/', import.meta.url))] } } },
   // (served from its source as it is, not pre-bundled: the dev server's pre-bundling is esbuild's and never meets the

@@ -14,7 +14,7 @@ import {
   AttachedBindMode, Attribute, Bone, Color, DetachedBindMode, FIELDS, Geometry, InstancedMesh, LookMaterial, Mat3,
   Mat4, Material, Mesh, Node, Skeleton, SkinnedMesh, StaticDrawUsage, TypedArray, Vec3, Vec4,
 } from '../../engine/api/index.ts';
-import { layCopied, layTriangles, layTurned, usedVertices, type Used, type BoneMatrices } from '../../engine/pkg/runtime/staticMesh';
+import { layCopied, layTriangles, layTurned, usedVertices, type Used, type BoneMatrices } from '../../engine/pkg/bulwark.js';
 import { perfClock } from '../../core/perfClock';
 import { kitMarkOf } from './kitTwin';
 

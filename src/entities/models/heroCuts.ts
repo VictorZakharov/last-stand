@@ -1,6 +1,6 @@
 // A worker cuts the patterns before the builder binds them to a hero. Leave every
 // copy free to alter its own arrays (the tunic and sleeves are fitted after cutting).
-import { RigCuts } from '../../engine/pkg/runtime/rigParts.ts';
+import { RigCuts } from '../../engine/pkg/bulwark.js';
 import { Attribute, Geometry } from '../../engine/api/index.ts';
 
 /** Only the matching model, head and detail may replay a build's patterns. */

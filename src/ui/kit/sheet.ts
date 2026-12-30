@@ -83,6 +83,8 @@ function allMade(node: Node): boolean {
 const UNFINISHED = new Set<SheetTree>();
 /** Whether some tree's first build is still going on (the lab's, before it pictures the screen). */
 export const treesUnfinished = (): boolean => UNFINISHED.size > 0;
+/** Lab diagnostic, only read on a timeout. */
+export const unfinishedSheets = (): string[] => Array.from(UNFINISHED, tree => tree.progress());
 /** the trees holding a rewrite till its new nodes are ready (`sheetHold.ts`) */
 const HOLDING = new Set<SheetTree>();
 /** Whether some tree holds a rewrite (the lab's, before it reads a screen as settled). */
@@ -169,6 +171,20 @@ function onlyMarksDiffer(prev: Rule[], next: Rule[]): boolean {
 /** A screen of the page's drawn by the kit, following its element each frame. */
 export class SheetTree implements Forwarded {
   readonly root: Node;
+
+  /** A snapshot for lab failures. Only walk the tree when asked. */
+  progress(): string {
+    let total = 0, made = 0, settled = 0;
+    const visit = (node: Node) => {
+      total++;
+      if (node.followed) made++;
+      if (node.settled) settled++;
+      node.kids.forEach(visit);
+    };
+    visit(this.root);
+    return `${this.root.element.id} ${this.preparation} round ${this.paceRound}, ${made}/${total} made, `
+      + `${settled} settled, ${this.firstFollows} new, ${this.paceNodes} followed, resizing ${sizeMoving()}`;
+  }
   /** the panel over the whole screen a lifted node stands in, made after the root's so drawn over it */
   private readonly top: Panel;
   private readonly stop: () => void;

@@ -16,7 +16,7 @@ import type { Obstacle } from '../types';
 import { state as propState, TRAMPLES_FROM } from './destructible';
 import { standsAloft } from './ground';
 
-import { flowField, flowGrid, solveFlow, type FlowField, type FlowGrid } from '../engine/pkg/runtime/flow';
+import { flowField, flowGrid, solveFlow, type FlowField, type FlowGrid } from '../engine/pkg/bulwark.js';
 
 const CELL = 0.5, REFRESH = 0.2;
 /** the gap kept between a body and an obstacle when planning (m) */

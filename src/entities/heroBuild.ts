@@ -1,7 +1,6 @@
 // Construct the reusable parts of a hero in Bulwark. The playable copy needs
 // its own animation closures and materials, and uses the same fitted surfaces.
-import { RigBuild, waitForRig } from '../engine/pkg/runtime/rigBuild.ts';
-import type { RigParts } from '../engine/pkg/runtime/rigParts.ts';
+import { RigBuild, waitForRig, type RigParts } from '../engine/pkg/bulwark.js';
 import { reducedMotion } from '../core/reducedMotion';
 import { reliefNow } from '../world/ground';
 import { POSE_APART, wornBy } from './poseApart';
@@ -22,7 +21,8 @@ type Steps<T> = Generator<void | Promise<void>, T, undefined>;
 const spares = new Map<string, { key: string; parts: RigParts }>();
 
 /** What actually finished, so a failed worker and a silent local fallback show up in the lab. */
-export const heroWork = { requests: 0, builds: 0, reused: 0, cuts: 0, poses: 0, missed: 0, reason: '' };
+export const heroWork = { requests: 0, builds: 0, reused: 0, cuts: 0, poses: 0, missed: 0, reason: '',
+  startupMs: 0, buildMs: 0 };
 
 /** A single, disposable worker owns the display's model through its final pose. */
 export function* buildOffstage(id: string, model: string, preset: string, playable: boolean,
@@ -41,6 +41,8 @@ export function* buildOffstage(id: string, model: string, preset: string, playab
     { classId: id, model, detail, head, shapes: packHeadShapes(spec).packed, hands: handInputs(model === 'warrior') },
   );
   const made = yield* waitForRig(job.ready);
+  heroWork.startupMs = Math.max(heroWork.startupMs, job.startupMs);
+  heroWork.buildMs = Math.max(heroWork.buildMs, job.buildMs);
   if (!made || heroDetail() !== detail) {
     job.dispose();
     heroWork.missed++;

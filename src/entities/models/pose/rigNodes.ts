@@ -3,7 +3,7 @@
 // numbered in that order rather than its own.
 import { Mesh, type Node } from '../../../engine/api/index.ts';
 import type { Model } from '../../../types';
-import { OP, OP_NUMBERS } from './ops';
+import { mapPose } from '../../../engine/pkg/bulwark.js';
 
 /** the rig's joints by name, in the order the engine's `Named` takes them */
 export const NAMED = [
@@ -50,10 +50,5 @@ export function namedAmong(model: Model, nodes: readonly Node[]): number[] {
 export function programOn(model: Model, nodes: readonly Node[]): Float64Array | null {
   const pose = model.pose;
   if (!pose) return null;
-  const numbers = Float64Array.from(pose.compiled.numbers);
-  for (let at = 0; at < numbers.length; at += OP_NUMBERS) {
-    if (numbers[at] !== OP.get && numbers[at] !== OP.set) continue;
-    numbers[at + 1] = nodes.indexOf(pose.nodes[numbers[at + 1]] as Node);
-  }
-  return numbers;
+  return mapPose(pose.compiled.numbers, pose.nodes, nodes);
 }

@@ -11,7 +11,7 @@ import { isEffect } from './quarter';
 import type { Geometries } from './geometry';
 import type { AnyMaterial, Materials } from './materials';
 import { AHEAD, ASKING, HANDED, handOverPaced, PIPELINES } from './pipelinesAside';
-import { canAssemble, stageMeshes } from './pkg/runtime/skin';
+import { canAssemble, stageMeshes } from './pkg/bulwark.js';
 import { isLettered } from '../core/lettered';
 
 /** `mesh`'s path up its parents, each by its name or type: what a dev build's census names it by. */

@@ -1,1 +1,1 @@
-export * from '../../../engine/pkg/runtime/pose.ts';
+export { ScriptPose } from '../../../engine/pkg/bulwark.js';
