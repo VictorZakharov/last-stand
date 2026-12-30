@@ -513,7 +513,9 @@ place, never at the end.
   panel is drawn again, and a click on the one before it picked nothing ("Missing Wisp score 900" on some runs).
 - `uiVillagerChess.ts`: the way to the seat is asked for before he walks it (`wayToSeat`): with none the walk goes
   straight at the chair, and all the run said was "Odo lost seat" 2 s later. Its canary turns the rooms' second look
-  off (`CLOSER` in `src/world/walkPath.ts`), and Odo's seat must read as having no way to it.
+  off (`CLOSER` in `src/world/walkPath.ts`), and Odo's seat must read as having no way from his counter.
+  On direct visits to Odo and Hollis, check before asking to sit. Opening the picker already seated starts
+  inside the chair collider, where a second walk can fail.
 - `uiVillagerChess.ts`: the villager's hand is followed home as he lets the piece go, in `open`: it takes 46 frames.
   Followed in `close`, it was home before the check looked, once `lab ui` read more of a state in between ("Skipped
   hand return"). A villager's goodbye is told by its recording: it is a scene of its own since the villagers walk back

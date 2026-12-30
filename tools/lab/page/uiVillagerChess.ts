@@ -37,12 +37,12 @@ import { checkOpponentView } from './uiStates/chess';
 import { builtRoom } from './roomFrame';
 
 /** The hero's way to his seat opposite `id`, found: with none he'd walk straight at it, into what stands between. */
-function wayToSeat(id: Villager, entry: { x: number; z: number }): [number, number][] {
+function wayToSeat(id: Villager, entry: { x: number; z: number }, fromCounter: boolean): [number, number][] {
   const { pos, radius } = G.player;
   const found = (): boolean => Number.isFinite(walks.walkLength(pos.x, pos.z, entry.x, entry.z, radius));
   if (!found()) throw new Error('No way to the seat opposite ' + PLAYERS[id].name);
   // (Odo's is past his crates, slantwise: with no second look there's none, which must be read)
-  if (asked.canary && id === 'odo' && 'CLOSER' in walks) {
+  if (asked.canary && fromCounter && id === 'odo' && 'CLOSER' in walks) {
     walks.CLOSER.on = false;
     const missed = found();
     walks.CLOSER.on = true;
@@ -347,12 +347,15 @@ export function villagerGame(id: Villager, scene: 'talk' | 'board' | 'victory' =
       await goInto(lab, p.home);
       const board = villageObject(p.home === 'tavern' ? 'chessTable' : p.home + 'Chess')!;
       if (!board || !pieceOn(squareAt('e2')) || (chessSkin()?.owner ?? 'bertram') !== id) throw new Error('Board missing before game');
+      let approachRoute: [number, number][] | undefined;
       if (direct) {
         await standAt(lab, ...board.stand, Math.PI);
         checkGlow(true);
         if (id !== 'bertram') {
           G.player.sits = true; // The lab disables ordinary sitting on boot.
           const seat = chessTable()!.seats[side];
+          // Check from the floor. Once seated, the hero is inside the chair's collider.
+          approachRoute = wayToSeat(id, seat.entry!, false);
           G.player.sitting.point(G.player, new Ray(new Vec3(seat.ax, 1.4, seat.az), new Vec3(0, -1, 0)), 0.1, true);
           if (!G.player.sitting.ask()) throw new Error('Chair did not accept Sit');
           const { slide, rail } = seat.entry!;
@@ -422,8 +425,7 @@ export function villagerGame(id: Villager, scene: 'talk' | 'board' | 'victory' =
         if (!notice?.textContent?.includes(p.name) || !boxOf(notice).width) throw new Error('Missing arrival notice');
         shots.push(await lab.screen('chess-' + id + '-arrival'));
       }
-      const entry = chessTable()!.seats[side].entry!;
-      const route = wayToSeat(id, entry);
+      const route = approachRoute ?? wayToSeat(id, chessTable()!.seats[side].entry!, !direct);
       if (id === 'hollis') {
         const rounds = builtRoom('library').rounds!()!;
         for (const beat of ['drawing his chair out', 'drawing his chair in']) {

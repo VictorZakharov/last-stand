@@ -6,7 +6,9 @@ Use `--scroll` for ten fast down-and-up passes over a stocked inventory, first b
 Both views use the same one-step enlargement so even the taller inventory has scroll room. Each direction
 gets four frames. The check requires movement on every turn and a stationary stash. It counts panel visits,
 changes sent and pictures painted separately from elapsed frame times. `--canary` withholds the wheel input
-and requires no travel. Compare the same class and boot on both builds.
+and requires no travel. Compare the same class and boot on both builds. If menus are still being built
+(for example with `--cold`), the lab runs an extra still and wheel sample during preparation. Both wheel
+samples check travel and stash visits. The whole-screen visit budget applies to the settled comparison.
 
 Use `--webgl2` to check the fallback renderer. This measures an already populated bag.
 For the first I after choosing a different class, run `behind --pick --webgl2`.

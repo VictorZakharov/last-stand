@@ -109,6 +109,7 @@ export class Panel {
    *  shut chat's log, faded out while quiet, took a line laid out at the window's width, and seen again with no
    *  layout that frame, drew it squeezed into its box (from play: "you didn't fix the unreadable message") */
   private wrapMissed = false;
+  private buildingHidden = false;
   /** its width and the last change inside it as its wrapped texts were broken far out of a scroll's view
    *  (`wrapFar`), so what stands still there is not read again every frame of a glide */
   private farWidth = -1;
@@ -166,7 +167,13 @@ export class Panel {
     const was = this.styleNow;
     this.styleNow = { ...this.styleNow, ...style };
     this.noteScrolls();
-    this.bumpLayout();
+    // Absolute children cannot reflow siblings. Moving a glint or changing
+    // the fill of an orb needs new boxes and a clip check. Only wrapped
+    // text or a change in visibility needs another pass over the labels.
+    const boxesOnly = this.parent && !this.subtreeWrapped && was.display === this.styleNow.display
+      && was.position === 'absolute' && this.styleNow.position === 'absolute';
+    this.bumpLayout(!boxesOnly);
+    if (this.subtreeTexts && (was.display === 'none') !== (this.styleNow.display === 'none')) this.bumpSeen();
     uiRestyle(this.id, this.styleFloats(), () => fieldsChanged(was, style));
     // (a subtree skipped while `display: 'none'` during a scale change rescales before any box inside it is read)
     if (was.display === 'none' && this.styleNow.display !== 'none' && this.needsRescale) {
@@ -198,7 +205,7 @@ export class Panel {
     const nowLit = (this.lookNow.opacity ?? 1) > 0 || !!this.lookNow.keepsTexts;
     const nowOpaque = (this.lookNow.opacity ?? 1) > 0;
     if (wasScroll !== this.lookNow.scroll) this.bumpLayout();
-    else if (wasLit !== nowLit) this.bumpSeen();
+    else if (wasLit !== nowLit && this.subtreeTexts) this.bumpSeen();
     uiRelook(this.id, lookFloats(this.fullLook(), this.scale()));
     if (!wasOpaque && nowOpaque && this.needsRescale) this.rescaleTree();
     return this;
@@ -219,14 +226,20 @@ export class Panel {
     return this;
   }
 
+  /** New labels get their first line breaks as usual. Recheck settled ones
+   *  once the closed sheet has its final size, or immediately if opened. */
+  buildingUnseen(building: boolean): void {
+    if (this.buildingHidden === building) return;
+    this.buildingHidden = building;
+    if (!building) this.bumpLayout();
+  }
+
   /** Marks layout mutated in this subtree (and globally when mutated directly on a root panel). */
-  private bumpLayout(): void {
+  private bumpLayout(labels = true): void {
     layoutGen++;
+    if (labels) labelLayoutGen = layoutGen;
     if (!this.parent) globalLayoutGen = layoutGen;
-    for (let p: Panel | null = this; p; p = p.parent) {
-      p.subtreeLayoutGen = layoutGen;
-      p.unpaintedIdleAt = -1;
-    }
+    for (let p: Panel | null = this; p; p = p.parent) p.subtreeLayoutGen = layoutGen;
   }
 
   /** Marks visibility mutated in this subtree (and globally when mutated directly on a root panel). */
@@ -279,6 +292,9 @@ export class Panel {
     const hasText = next !== null;
     const hasWrapped = !!next?.align;
     if (hadText !== hasText) this.bumpTexts(hasText ? 1 : -1);
+    // Establish inherited visibility on the first label even if the box
+    // already had the right dimensions. Later size changes cannot hide it.
+    if (!hadText && hasText) this.bumpSeen();
     if (hadWrapped !== hasWrapped) this.bumpWrapped(hasWrapped ? 1 : -1);
     this.paintedAt = 0;
     this.blank = hasText;
@@ -827,7 +843,7 @@ export class Panel {
     const drawn = drawnRound && this.styleNow.display !== 'none' && (this.lookNow.opacity ?? 1) > 0;
     if (drawn) resizeQuiet.delete(this);
     const quiet = !drawn && (quietRound || resizeQuiet.has(this));
-    const laidOut = isIsolatedLayer(this) ? (globalLayout || this.subtreeLayoutGen > prevLayout) : layoutRan;
+    const laidOut = layoutRan && (globalLayout || !isIsolatedLayer(this) || this.subtreeLayoutGen > prevLayout);
     if (!rescaling && !seen) {
       if (laidOut && this.subtreeWrapped > 0) {
         const farAlone = seenRound && this.keepsOwnTexts && !SCROLLED_OUT.unwrapped;
@@ -836,7 +852,7 @@ export class Panel {
       }
       return false;
     }
-    const localLayout = laidOut || this.wrapMissed;
+    const localLayout = (laidOut || this.wrapMissed) && (!this.buildingHidden || rescaling || drawn);
     this.wrapMissed = false;
     const needsWrap = localLayout && this.subtreeWrapped > 0;
     const needsPaint = repacked || (this.subtreeUnpainted > 0 && this.unpaintedIdleAt !== paintWakeGen);
@@ -891,7 +907,7 @@ export class Panel {
 
   /** Returning from outside a scroller wakes just this path. Respect other clips and hidden parents. */
   backInView(): void {
-    if (!this.keepsPainted) return;
+    if (this.removed || !this.subtreeTexts || !this.keepsPainted) return;
     for (let p = this.parent; p; p = p.parent) if (outOfView.has(p)) return;
     for (let p = this.parent; p; p = p.parent) p.unpaintedIdleAt = -1;
     this.releaseTree(true);
@@ -899,19 +915,19 @@ export class Panel {
 
   /** Its texts not seen give their slots back, and those of every panel inside it: done for the whole screen before
    *  any is painted, so a page scrolled paints what came into view into the slots of what left it. */
-  releaseTree(seenRound: boolean, globalSeen = true, prevLayout = -1, prevSeen = -1): void {
+  releaseTree(seenRound: boolean, globalSeen = true, prevSeen = -1): void {
     if (this.subtreeTexts === 0) return;
-    if (isIsolatedLayer(this) && !globalSeen && this.subtreeLayoutGen <= prevLayout && this.subtreeSeenGen <= prevSeen) {
-      return;
-    }
     const seen = this.seenIn(seenRound);
+    // A changed ancestor can hide this whole branch. When inherited visibility
+    // stayed the same, only a local change or a clip crossing can affect a label.
+    if (!globalSeen && seen === this.wasSeen && this.subtreeSeenGen <= prevSeen) return;
     if (!seen && !this.wasSeen) return;
     if (seen && !this.wasSeen) this.unpaintedIdleAt = -1;
     this.wasSeen = seen;
     if (!seen && this.text && (this.boundSlot || this.poolSeen || (!this.text.pool && this.text.label.slot))) {
       this.letSlotGo();
     }
-    for (const child of this.children) child.releaseTree(seen, globalSeen, prevLayout, prevSeen);
+    for (const child of this.children) child.releaseTree(seen, globalSeen, prevSeen);
   }
 
   /** Its text's slot of the atlas given back, and its picture taken from its look in the engine: kept there, it
@@ -1131,14 +1147,16 @@ function fieldsChanged(now: object, next: object): string {
 
 /** Incremented only on layout/scroll/structure changes (never on pure opacity/color look changes like the chevron glow). */
 let layoutGen = 0;
+// Last geometry change that can affect text. Keep layoutGen for all box readers.
+let labelLayoutGen = 0;
 let globalLayoutGen = 0;
 /** Incremented each time `uiLayout()` runs, so `widthReads.ts` skips polling `uiRect` on idle frames. */
 let laidGen = 0;
 export const uiLaidGen = (): number => laidGen;
-/** Incremented when a panel's visibility (`opacity > 0 || keepsTexts`) flips without changing layout. */
+/** Incremented on the first label or a change to whether the panel keeps its labels visible. */
 let seenGen = 0;
 let globalSeenGen = 0;
-/** Incremented when scrolling, repacking, scale, or global visibility/layout changes can make previously skipped
+/** Incremented when repacking, scale, or global visibility/layout changes can make previously skipped
  *  unpainted descendants (`outOfView` inside `keepsTexts` containers like `#pause .wn-list`) paintable again. */
 let paintWakeGen = 0;
 let lastLayoutGen = -1;
@@ -1293,14 +1311,15 @@ function refreshPanels(shown: boolean): void {
   const prevSeenGen = lastSeenGen;
   const globalLayoutRan = globalLayoutGen !== lastGlobalLayoutGen || screenChanged || scalesChanged;
   const globalSeenChanged = globalLayoutRan || globalSeenGen !== lastGlobalSeenGen;
-  const layoutRan = layoutGen !== prevLayoutGen || globalLayoutRan;
-  const seenChanged = layoutRan || seenGen !== prevSeenGen || globalSeenChanged;
+  const layoutRan = labelLayoutGen > prevLayoutGen || globalLayoutRan;
+  const seenChanged = seenGen !== prevSeenGen || globalSeenChanged;
   lastLayoutGen = layoutGen;
   lastGlobalLayoutGen = globalLayoutGen;
   lastSeenGen = seenGen;
   lastGlobalSeenGen = globalSeenGen;
   let scrollerDirty = false;
-  if (layoutRan) {
+  const geometryRan = layoutGen !== prevLayoutGen || globalLayoutRan;
+  if (geometryRan) {
     scrollerDirty = globalLayoutRan;
     if (!scrollerDirty) {
       for (const s of cutters) {
@@ -1313,23 +1332,23 @@ function refreshPanels(shown: boolean): void {
     if (next) {
       const previous = outOfView;
       outOfView = next;
-      // A glide changes clipping, never the line breaks or the layout of another layer.
-      // Only subtrees crossing the overscan boundary gain or lose their label slots.
-      if (moved?.length && !globalSeenChanged) {
+      // On a glide or a new layout, handle paths crossing the overscan boundary
+      // directly. A change of screen, scale or root already walks every path.
+      if (!globalSeenChanged) {
         for (const p of next) if (!previous.has(p)) p.releaseTree(false);
         for (const p of previous) if (!next.has(p)) p.backInView();
       }
     }
   }
   if (seenChanged) {
-    for (const panel of roots) panel.releaseTree(true, globalSeenChanged, prevLayoutGen, prevSeenGen);
+    for (const panel of roots) panel.releaseTree(true, globalSeenChanged, prevSeenGen);
   }
   // (the texts not seen given back first, so a full atlas of them is packed again before this frame's paints)
   keepAtlas();
   const repacked = atlasRepacks.count !== lastRepacks;
   lastRepacks = atlasRepacks.count;
   const stood = sizeStood();
-  if (scrollerDirty || repacked || scalesChanged || globalSeenChanged || globalLayoutRan || stood) paintWakeGen++;
+  if (repacked || globalSeenChanged || stood) paintWakeGen++;
   // (an emptied atlas, a new ratio's, has every text to paint again: all of them in this frame, or the screen is
   // drawn blank in parts for as many frames as its paints take)
   if (atlasRepacks.emptied !== lastEmptied) {
@@ -1341,7 +1360,7 @@ function refreshPanels(shown: boolean): void {
   // (laid out once, every wrapped text's width read off that layout: read fresh, each text broken again laid the
   // whole tree out for the next one's read, and the guide's page, thousands of panels, was laid out a dozen times in
   // a frame, 30 to 70 ms; a text whose new height moves another's width is broken again the frame after)
-  if (layoutRan) {
+  if (geometryRan) {
     if (isLayoutDirty()) uiLayout();
     laidGen++;
   }
