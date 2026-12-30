@@ -323,7 +323,8 @@ async function throughTheEyes(lab: Lab): Promise<Found> {
     problems: ['through the eyes: the tour would not begin'] };
   for (const run of CLIPS) {
     await at(lab, run.start + 0.6);
-    if (G.player.obj.visible !== shownBefore) problems.push(`through the eyes: hero visibility changed during ${
+    const expected = shownBefore && (tourTime() < CUTS[0] || tourTime() >= CUTS.at(-1)!);
+    if (G.player.obj.visible !== expected) problems.push(`through the eyes: unexpected hero visibility during ${
       run.id}`);
   }
   skipTour();
@@ -710,7 +711,7 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'hidden' | 'su
   const captionFrames: number[] = [];
   const otherFrames: number[] = [];
   const allFrames: number[] = [];
-  const heroHidden: string[] = [];
+  const heroHidden: string[] = [], heroInShot: string[] = [];
   const heroWasShown = G.player.obj.visible;
   const stopOf = (t: number): string => CLIPS.findLast(c => c.start <= t)?.id ?? 'open';
   const coldProblems: string[] = [];
@@ -774,7 +775,9 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'hidden' | 'su
       && sunAt.distanceTo(sun.position) > 0.5) sunMoved ||= `${here} at ${t.toFixed(2)} s`;
     // Reproduce the pop-in when the camera returns to a hidden hero.
     if (plant === 'hidden' && here === 'close') G.player.show(false);
-    if (!G.player.obj.visible) heroHidden.push(`${here} at ${t.toFixed(1)} s`);
+    if (t >= CUTS[0] && t < CUTS.at(-1)!) {
+      if (G.player.obj.visible) heroInShot.push(`${here} at ${t.toFixed(1)} s`);
+    } else if (heroWasShown && !G.player.obj.visible) heroHidden.push(`${here} at ${t.toFixed(1)} s`);
     if (plant === 'hitch' && here === 'home') {
       plant = false;
       const until = window.__labClock.realNow() + 150;
@@ -827,6 +830,7 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'hidden' | 'su
   if (sunMoved) problems.push(`the time of day moved during the tour (${sunMoved})`);
   if (grassFarSeen()) problems.push('the grass saving was left lifted after the tour ended');
   if (heroHidden.length) problems.push(`the hero disappeared for ${heroHidden.length} frames (${heroHidden[0]})`);
+  if (heroInShot.length) problems.push(`the hero blocked a landmark for ${heroInShot.length} frames (${heroInShot[0]})`);
   if (!G.player.obj.visible && heroWasShown) problems.push('the hero was not shown again after the tour');
   // (a PC loaded by others slows every frame alike: a hitch is a frame over the limit and well over the run's usual)
   const usual = [...allFrames].sort((a, b) => a - b)[Math.floor(allFrames.length / 2)] ?? 0;

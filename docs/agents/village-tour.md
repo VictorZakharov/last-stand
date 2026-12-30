@@ -1,5 +1,7 @@
 # The village tour
 
+The campfire camera travels with the fire. Frame each gate along its own inward normal, including the south entrance on Northern Ridge. The playable hero is present for takeoff and the whole return, hidden between those cuts so a replay beside the campfire cannot obstruct the flame. The hall’s three display heroes are independent.
+
 Start the four room workers during lobby warm-up, only for a scheduled tour. Everything is ready before the flight leaves: held at a cut for a stop still loading, it stopped half way (a review). Only the resident goes to the GPU for a greeting. A later room visit still prepares the full interior.
 
 The tour never changes the time of day: it flies at the player's hour. Run to dusk and back in seconds, the sun swept shadows across faces and the ground (two reviews). The flight uses the village camera’s 0.5 m near plane to keep distant surfaces distinct, easing from and back to the player’s lens on the two glides. Run `npm run lab -- tourlaunch` to check the two greeting frames, the hall and the walk after the title with only one game page in memory.

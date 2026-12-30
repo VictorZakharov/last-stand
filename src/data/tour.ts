@@ -40,11 +40,17 @@ export const TOUR_LENGTH = (() => { const last = CLIPS[CLIPS.length - 1]; return
 
 /** Keep the full spoken line over its portal. */
 function gate(id: 'forest' | 'crypt', line: TourStopId) {
-  const { x, z } = portalPlace(id);
+  const { x, z, facing } = portalPlace(id);
   const { start, length } = CLIPS.find(c => c.id === line)!;
-  return { start, end: Number((start + length).toFixed(2)), at: [x, z] as Spot };
+  // The Crypt can move from the east wall to the south. Look along the approach on either plan.
+  const c = Math.cos(facing), s = Math.sin(facing);
+  const approach = (out: number, across: number): Spot => [x + out * s + across * c, z + out * c - across * s];
+  return { start, end: Number((start + length).toFixed(2)), at: [x, z] as Spot, approach };
 }
 const GATES = [gate('forest', 'thornwood'), gate('crypt', 'crypt')];
+
+// Keep the same framing when the west green moves or the palisade grows.
+const beside = ([x, z]: Spot, dx: number, dz: number): Spot => [x + dx, z + dz];
 
 /** The villagers gather by the west road, looking back towards the square. */
 export const GREETING: Spot = [-10.8, 2.9];
@@ -92,9 +98,9 @@ export const SHOTS: readonly View[][] = [
     view(campfireAt, [-6.4, 3.5], 2.05, GREETING, 1.1, 40, [1.35, 0]),
   ],
   [
-    view(campfireAt, [-8.9, 6.9], 2.9, CAMPFIRE, 1.2),
-    view(25.5, [-8.3, 7.5], 2.7, CAMPFIRE, 1.2),
-    view(yardAt, [-7.5, 8.2], 2.55, CAMPFIRE, 1.3),
+    view(campfireAt, beside(CAMPFIRE, 1.275, -4.6), 2.9, CAMPFIRE, 1.2),
+    view(25.5, beside(CAMPFIRE, 1.875, -4), 2.7, CAMPFIRE, 1.2),
+    view(yardAt, beside(CAMPFIRE, 2.675, -3.3), 2.55, CAMPFIRE, 1.3),
   ],
   [
     view(yardAt, [2.4, 15.1], 5.1, yard, 1.3, 43),
@@ -102,13 +108,13 @@ export const SHOTS: readonly View[][] = [
     view(GATES[0].start, [5.8, 16.2], 3.6, [11, 21.8], 1.2, 44),
   ],
   [
-    view(GATES[0].start, [-18.5, 9.4], 5.6, GATES[0].at, 2.2, 30),
+    view(GATES[0].start, GATES[0].approach(18.33, -0.14), 5.6, GATES[0].at, 2.2, 30),
     // Hold the grove through the breath before “And here is the portal to the Crypt.”
-    view(GATES[1].start, [-22.5, 11.1], 3.9, GATES[0].at, 2, 30),
+    view(GATES[1].start, GATES[0].approach(14.04, 0.53), 3.9, GATES[0].at, 2, 30),
   ],
   [
-    view(GATES[1].start, [18.3, -7.9], 6.8, GATES[1].at, 2.2, 32),
-    view(GATES[1].end, [22.9, -12.7], 3.9, GATES[1].at, 2.5, 39),
+    view(GATES[1].start, GATES[1].approach(18.74, 1.70), 6.8, GATES[1].at, 2.2, 32),
+    view(GATES[1].end, GATES[1].approach(12.30, 0.06), 3.9, GATES[1].at, 2.5, 39),
   ],
   [
     view(GATES[1].end, [3.8, 2], 9.5, [13, -12], 1.2),

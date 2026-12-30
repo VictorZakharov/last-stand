@@ -709,8 +709,8 @@ export function tourFrame(dt: number): void {
   if (skip?.update(dt)) { skipTour(); return; }
   if (!state.manual) tourAdvance(dt);
   if ((state.phase as Phase) === 'off') return;
-  // Keep the idle hero in place throughout the camera's return to play.
-  G.player.show(state.heroShown);
+  // Only the two glides share the player's view. Hide a hero parked in a landmark shot until the cut back.
+  G.player.show(state.heroShown && (state.t < stashAt || state.t >= state.shots.at(-1)!.start));
   const inside = insideHome(state.t);
   G.arena.viewRoom(inside ? 'home' : null);
   const dark = state.night || (isCoop() && G.arena.village.night > 0.5);

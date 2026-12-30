@@ -269,9 +269,8 @@ export function autoTarget(): number {
 }
 
 function readBest(): void {
-  const [fps, day] = (readCookie(BEST_COOKIE) ?? '').split('/').map(Number);
-  best = fps > 0 ? fps : 0;
-  bestDay = day > 0 ? day : 0;
+  const [fps, day] = (kept(BEST_COOKIE) ?? '').split('/').map(Number);
+  best = fps > 0 && today() - day < AUTO_QUALITY.bestDays ? fps : 0;
 }
 
 function keepBest(fps: number): void {
@@ -1093,7 +1092,7 @@ export function levelForTour(): string | null {
   if (times.length < AUTO_QUALITY.gpuFrames) return autoRunBegins();
   // (the level they were read at, a trial's too: the trial ended first, High's frames were taken for Low's and a tour
   // raised in the hall flew at Medium)
-  const from = level, settled = trialFrom ?? probeFrom ?? hall?.base ?? level;
+  const from = level, settled = trialFrom ?? hall?.base ?? level;
   // (the lower quartile: warm-ups drawn between the view's own frames read them dear, 4.3 ms where 1.4 to 2.1)
   times.sort((a, b) => a - b);
   const gpu = times[Math.floor(times.length / 4)];
@@ -1101,7 +1100,7 @@ export function levelForTour(): string | null {
   const above = tourTarget(from, gpu, 1), up = QUALITY_ORDER.indexOf(above) < QUALITY_ORDER.indexOf(from);
   const to = up ? above : tourTarget(from, gpu, TOUR_DEARER);
   tourSure = !up && to === from && tourTarget(from, gpu, TOUR_DEARER / TOUR_SPARE) === to;
-  trialFrom = probeFrom = pending = null;
+  trialFrom = held = null;
   aboveNext = jumpTrial = jumpMissed = false;
   if (QUALITY_ORDER.indexOf(to) >= QUALITY_ORDER.indexOf(settled)) {
     if (to !== settled) writeAuto(to);
