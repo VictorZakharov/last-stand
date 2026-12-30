@@ -65,6 +65,15 @@ const greet = (room, player) => { for (const fs of FIGHTS) say(room, fs, 'hello'
 function heard(room, player, msg, to) {
   if (msg.probe === 1) return greet(room, player);
   if (msg.ch === 'ctl' && msg.data?.t === 'fight') return start(room, player, to ?? FIGHTS[0], msg.data);
+  // Steering already names a fight. Avoid walking every group and rebuilding its entry list per packet.
+  // A missing or rolled-back save must still use the normal cold-start path.
+  if (to !== undefined) {
+    const game = live.get(room.code)?.get(to), save = room.memory.fights?.[to];
+    if (game && !stale(game, save)) {
+      if (inside(game, player.id)) hear(room, game, save, player.id, msg);
+      return;
+    }
+  }
   for (const [fs, game] of fights(room)) {
     if ((to === undefined || to === fs) && inside(game, player.id)) {
       return hear(room, game, room.memory.fights[fs], player.id, msg);

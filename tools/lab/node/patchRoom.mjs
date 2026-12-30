@@ -7,11 +7,11 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { unpack } from '../../../server/patch/pack.ts';
 import { PatchLoad, TICK_RATE, poseCounts } from './patchLoad.mjs';
-import { costs, measuredRoom } from './patchMeasure.mjs';
+import { costs, measuredRoom, timing } from './patchMeasure.mjs';
 
 const input = process.argv[2] === '-' ? readFileSync(0, 'utf8') : process.argv[2];
 const { groups, seconds, active, recover, unseen, entry, poses, gear } = JSON.parse(input);
-const { server, saves } = await measuredRoom(entry, gear !== undefined);
+const { server, saves, captures, encodes } = await measuredRoom(entry, gear !== undefined);
 /** the last seconds, over which a tick that writes the fight down is held to those that only step it */
 const STEADY = 5;
 
@@ -48,16 +48,23 @@ const prior = docker ? throttles() : null;
 const fighting = clock();
 
 const wrote = [], stepped = [];
-let saved = 0, writes = 0, lateWrites = 0;
-const checkpoints = new Set();
+let saved = 0, writes = 0;
+const checkpoints = new Set(), deadlines = [];
 const points = () => load.groups.map((group) => load.save(group)?.point?.tick).join();
 for (let i = 0, before = points(); i < seconds * TICK_RATE; i++) {
+  const priorSaves = saves?.length, priorCaptures = captures?.length, priorEncodes = encodes?.length;
   const ms = await step();
   const current = points();
-  if (current !== before) {
-    writes++;
-    if (ms > period) lateWrites++;
+  if (docker) {
+    const { input, inputWall, step: work } = load.samples.at(-1);
+    const phase = captures.length > priorCaptures ? 'capture' : encodes.length > priorEncodes ? 'encode' : 'save';
+    const sample = phase === 'capture' ? captures.at(-1) : phase === 'encode' ? encodes.at(-1)
+      : saves.length === priorSaves ? null : saves.at(-1);
+    deadlines.push({
+      tick: i + 1, ms, inputWall, input, work, phase, save: sample?.ms ?? 0, wrote: current !== before,
+    });
   }
+  if (current !== before) writes++;
   if (i > (seconds - STEADY) * TICK_RATE) (current === before ? stepped : wrote).push(ms);
   if (poses && current !== before) {
     for (const group of load.groups) {
@@ -82,17 +89,16 @@ const result = {
 };
 if (docker) {
   const after = throttles();
-  const times = load.ticks.slice(loading).sort((a, b) => a - b);
   if (groups[0].full) {
     assert.equal(writes, Math.floor(seconds), 'one durable checkpoint per second of the full fight');
     assert.equal(saves.length, writes, 'instrumented every checkpoint');
   }
   const cpu = load.samples.slice(loading).map(({ input, step }) => ({ ms: input + step }));
   result.paced = {
-    save: costs(saves), cpu: costs(cpu),
-    writes, lateWrites, throttles: prior === null || after === null ? 'unknown' : after - prior,
-    elapsed, ticks: times.length, late: times.filter(ms => ms > period).length,
-    p99: times[Math.ceil(times.length * 0.99) - 1], most: times.at(-1), rss: process.resourceUsage().maxRSS,
+    save: costs(saves), cpu: costs(cpu), capture: costs(captures), encode: costs(encodes),
+    ...timing(deadlines, period),
+    writes, throttles: prior === null || after === null ? 'unknown' : after - prior,
+    elapsed, rss: process.resourceUsage().maxRSS,
   };
 }
 // Decode after clocking the room. The referee never runs these diagnostics.
@@ -100,14 +106,19 @@ if (poses) result.poses = poseCounts([...checkpoints].map(unpack));
 if (recover) {
   // (the worst a restart finds: a second's steps to take again since the last checkpoint)
   const [first] = load.groups;
-  const tail = TICK_RATE - 1 - load.save(first).ticks % TICK_RATE;
+  const { point, ticks } = load.save(first);
+  // A split save publishes one tick after capture. Stop on the next capture, with the previous
+  // checkpoint still durable. Older builds capture and publish together on the second boundary.
+  const tail = point && 'mark' in point ? Math.max(0, point.tick + TICK_RATE - ticks)
+    : TICK_RATE - 1 - ticks % TICK_RATE;
   for (let i = 0; i < tail; i++) await load.tick();
   const savedPoint = load.save(first).point;
   if (first.full && writes) {
-    assert.equal(load.save(first).ticks - savedPoint.tick, TICK_RATE - 1);
+    const fromPoint = load.save(first).ticks - savedPoint.tick;
+    assert.equal(fromPoint, 'mark' in savedPoint ? TICK_RATE : TICK_RATE - 1);
     assert.ok(load.save(first).inputs.some(([, , action]) => action[0] === 'vsc'), 'tail includes player steering');
   }
-  // Keep steering through the final 29 ticks, so replay must consume real input under the same quota.
+  // Keep steering until just before publication, so replay must consume real input under the same quota.
   load.active = false;
   const memory = JSON.stringify(load.room.memory);
   for (const group of load.groups) group.worlds.length = group.aiWords.length = 0;

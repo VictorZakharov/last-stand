@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import patch from '../node/commands/patch.mjs';
 import { dockerArgs } from '../node/patchDocker.mjs';
-import { allocated, costs, relativeCost } from '../node/patchMeasure.mjs';
+import { allocated, costs, relativeCost, timing } from '../node/patchMeasure.mjs';
 
 test('the Docker lab runs offline with a bounded quota and only read-only worker inputs', () => {
   const args = dockerArgs('/built server', 100);
@@ -19,9 +19,24 @@ test('the Docker lab runs offline with a bounded quota and only read-only worker
   ]);
   assert.ok(args.includes('type=bind,source=/built server,target=/trial/build,readonly'));
   assert.ok(dockerArgs('/test', 90, 2).includes('--cpus=2'));
+  assert.ok(!args.some(a => a.startsWith('--cpuset-cpus=')));
+  const short = dockerArgs('/test', 90, 1, { period: 10 });
+  assert.ok(short.includes('--cpu-period=10000') && short.includes('--cpu-quota=10000'));
+  assert.ok(!short.some(a => a.startsWith('--cpus=')));
+  assert.ok(!args.some(a => a.includes('NODE_OPTIONS')));
+  assert.ok(dockerArgs('/test', 90, 1, { pool: 1 }).includes('--env=NODE_OPTIONS=--v8-pool-size=1'));
+  const pinned = dockerArgs('/test', 90, 1, { core: 0 });
+  assert.ok(pinned.includes('--cpuset-cpus=0') && pinned.includes('--cpus=1'));
 });
 
 test('a Docker measurement cannot silently become a native, browser or profiling run', async () => {
+  await assert.rejects(patch.run({ docker: true, pool: 0 }), /--pool/);
+  await assert.rejects(patch.run({ pool: 1 }), /--pool/);
+  await assert.rejects(patch.run({ docker: true, period: 10, cpus: 2 }), /--period/);
+  await assert.rejects(patch.run({ docker: true, period: 0 }), /--period/);
+  await assert.rejects(patch.run({ docker: true, core: 0, cpus: 2 }), /--core/);
+  await assert.rejects(patch.run({ docker: true, core: -1 }), /--core/);
+  await assert.rejects(patch.run({ deadlines: true }), /--docker/);
   await assert.rejects(patch.run({ cpus: 1 }), /--docker/);
   await assert.rejects(patch.run({ docker: true, cpus: 0 }), /positive CPU/);
   await assert.rejects(patch.run({ docker: true, profile: true }), /--profile/);
@@ -47,4 +62,21 @@ test('checkpoint work relative to combat cancels a uniform change in CPU speed',
   assert.equal(ratio(1), 5);
   assert.equal(ratio(3), ratio(1));
   assert.equal(relativeCost({ count: 5, total: 7 }, { count: 0, total: 0 }), undefined);
+});
+
+test('the deadline counts the first tick, captures and commits, even below the top eight', () => {
+  const period = 1000 / 30;
+  const ticks = Array.from({ length: 600 }, () => ({ ms: period }));
+  assert.equal(timing(ticks, period).late, 0);
+  ticks[0].ms += 0.0001;
+  for (let i = 1; i <= 10; i++) ticks[i].ms = period + i;
+  ticks[9].phase = 'capture';
+  ticks[10].wrote = true;
+  const result = timing(ticks, period);
+  assert.equal(result.most, period + 10);
+  assert.equal(result.p99, period + 4);
+  assert.equal(result.late, 11);
+  assert.equal(result.lateWrites, 1);
+  assert.equal(result.lateCaptures, 1);
+  assert.equal(result.slow.length, 8);
 });

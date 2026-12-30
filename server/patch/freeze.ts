@@ -90,7 +90,11 @@ const isPlace = (thing: Thing): thing is WatchedVec3 | WatchedQuat | WatchedEule
 function holds(thing: Thing): unknown[] {
   if (typeof thing === 'function') return (thing as Made).held ?? [];
   if (Array.isArray(thing)) return thing;
-  if (thing instanceof Map) return [...thing].flat();
+  if (thing instanceof Map) {
+    const values: unknown[] = [];
+    for (const [key, value] of thing) values.push(key, value);
+    return values;
+  }
   if (thing instanceof Set) return [...thing];
   if (thing instanceof WatchedVec3) return [thing.x, thing.y, thing.z];
   if (thing instanceof WatchedQuat) return [thing.x, thing.y, thing.z, thing.w];
@@ -260,6 +264,7 @@ class Freezer {
   private readonly rowOf = new Map<Thing, number>();
   private readonly queue: Thing[] = [];
   private readonly shapeOf = new Map<string, number>();
+  private readonly recent: RecordState[] = [];
   /** what each thing was met in, for a problem's report */
   private readonly from = new Map<Thing, string>();
   private at = '';
@@ -324,8 +329,19 @@ class Freezer {
       for (let i = 0; i < thing.length; i++) row[i + 1] = this.cell(thing[i]);
       return row;
     }
-    if (thing instanceof Map) return ['m', ...this.cells([...thing].flat())];
-    if (thing instanceof Set) return ['s', ...this.cells([...thing])];
+    // Most dynamic rows are plain combat records. They need no class dispatch.
+    const proto = Object.getPrototypeOf(thing) as { constructor: Thing } | null;
+    if (proto === Object.prototype) return this.writeFields(thing, PLAIN);
+    if (thing instanceof Map) {
+      const row: Cell[] = ['m'];
+      for (const [key, value] of thing) row.push(this.cell(key), this.cell(value));
+      return row;
+    }
+    if (thing instanceof Set) {
+      const row: Cell[] = ['s'];
+      for (const value of thing) row.push(this.cell(value));
+      return row;
+    }
     if (thing instanceof Node) return this.writeNode(thing);
     if (isLook(thing)) return this.writeLook(thing);
     if (ArrayBuffer.isView(thing)) {
@@ -333,7 +349,10 @@ class Freezer {
       if (type < 0) this.problems.push(`${this.at}: an array of a kind not kept`);
       return ['t', type, ...this.cells([...thing as Float32Array])];
     }
-    return this.writeFields(thing);
+    const id = proto ? numberOf.get(proto.constructor) : undefined;
+    if (id === undefined || isWeak(thing)) this.problems.push(`${this.at}: no way to make one again`);
+    // Constructor zero is distinct from a record with Object.prototype.
+    return this.writeFields(thing, -1 - (id ?? 0));
   }
 
   /** A material or a texture is never drawn here: its class, and the uniforms its owner writes to. */
@@ -342,20 +361,22 @@ class Freezer {
     return 'uniforms' in look ? ['l', made, this.cell(look.uniforms)] : ['l', made];
   }
 
-  private writeFields(thing: Thing): Fields | Cell[] {
-    const keys = Object.keys(thing), proto = Object.getPrototypeOf(thing) as { constructor: Thing } | null;
-    const id = proto === Object.prototype ? PLAIN : proto ? numberOf.get(proto.constructor) : undefined;
-    if (id === undefined || isWeak(thing)) this.problems.push(`${this.at}: no way to make one again`);
-    // Distinguish Object.prototype from constructor number zero. Include key order and boundaries.
-    const type = proto === Object.prototype ? PLAIN : -1 - (id ?? 0);
+  private writeFields(thing: Thing, type: number): Fields | Cell[] {
+    const keys = Object.keys(thing);
     let state = records.get(thing);
     if (!state || type !== state.id || !same(keys, state.keys)) {
       // Tiny records (vectors, handles) consist mostly of links and doubles. They already fit
       // the short-list header, so an extra bitmap there would only make the save larger.
       const fields = keys.length < 12 ? new Array<Cell>(keys.length + 1) : new Fields(keys.length);
-      state = { keys, id: type, signature: type + JSON.stringify(keys), fields };
+      // New foes arrive in packs. Share the ordered names and signature for the same layout,
+      // never the mutable fields. A different order or constructor is a different shape.
+      const last = this.recent[keys.length];
+      state = last && last.id === type && same(keys, last.keys)
+        ? { keys: last.keys, id: type, signature: last.signature, fields }
+        : { keys, id: type, signature: type + JSON.stringify(keys), fields };
       records.set(thing, state);
     }
+    this.recent[keys.length] = state;
     const { signature, fields } = state;
     let shape = this.shapeOf.get(signature);
     if (shape === undefined) {
@@ -411,21 +432,28 @@ class Freezer {
 
   /** How a node stands otherwise than it did: which parts (a bit each), then their numbers. */
   private moved(node: Node, was: Place): Cell[] | null {
-    // Most joints in a crowd have never moved. Avoid four arrays per joint on that path.
+    // Compare components in place. Only changed nodes need storage. Reading a stale Euler angle
+    // would overwrite its quaternion, so compare the same side as placed() did at construction.
     const { position: p, rotation: r, scale: s } = node;
     const [pos, turn, size, shown] = was;
-    if (turn.length === 3 && !r.stale && r.order === 'XYZ' && node.visible === shown[0]
-      && Object.is(p.x, pos[0]) && Object.is(p.y, pos[1]) && Object.is(p.z, pos[2])
-      && Object.is(r.x, turn[0]) && Object.is(r.y, turn[1]) && Object.is(r.z, turn[2])
-      && Object.is(s.x, size[0]) && Object.is(s.y, size[1]) && Object.is(s.z, size[2])) return null;
-    const out: Cell[] = [0];
-    placed(node).forEach((now, part) => {
-      if (same(now, was[part])) return;
-      (out[0] as number) |= 1 << part;
-      // (a turn's length says which it is, and it's the only part with more than one)
-      out.push(...(part === 1 ? [now.length] : []), ...this.cells(now));
-    });
-    return out[0] ? out : null;
+    const moved = !Object.is(p.x, pos[0]) || !Object.is(p.y, pos[1]) || !Object.is(p.z, pos[2]);
+    const scaled = !Object.is(s.x, size[0]) || !Object.is(s.y, size[1]) || !Object.is(s.z, size[2]);
+    const q = r.stale ? node.quaternion : null;
+    const angle = q ?? r, length = q || r.order !== 'XYZ' ? 4 : 3;
+    const fourth = q ? q.w : r.order;
+    const turned = turn.length !== length || (length === 4 && !Object.is(fourth, turn[3]))
+      || !Object.is(angle.x, turn[0]) || !Object.is(angle.y, turn[1]) || !Object.is(angle.z, turn[2]);
+    const bits = (moved ? 1 : 0) | (turned ? 2 : 0) | (scaled ? 4 : 0) | (node.visible !== shown[0] ? 8 : 0);
+    if (!bits) return null;
+    const out: Cell[] = [bits];
+    if (moved) out.push(this.cell(p.x), this.cell(p.y), this.cell(p.z));
+    if (turned) {
+      out.push(length, this.cell(angle.x), this.cell(angle.y), this.cell(angle.z));
+      if (length === 4) out.push(this.cell(fourth));
+    }
+    if (scaled) out.push(this.cell(s.x), this.cell(s.y), this.cell(s.z));
+    if (bits & 8) out.push(node.visible);
+    return out;
   }
 
   /** What a thing the other side has too holds otherwise than it did: a place and its cell each, a list's length
