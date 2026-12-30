@@ -122,11 +122,11 @@ export function* buildForestSteps(scene: Node): Generator<void, Biome, undefined
   const h = ARENA.daisHalf;
 
   // --- Materials ------------------------------------------------------------
-  const groundMat = mossyGround(new LitMaterial({ ...pbrMaterialMaps(forestFloor(), FLOOR_REPEAT, 1.2), color: 0xffffff }));
+  const groundMat = import.meta.env.SSR ? null : mossyGround(new LitMaterial({ ...pbrMaterialMaps(forestFloor(), FLOOR_REPEAT, 1.2), color: 0xffffff }));
   yield;
-  const daisMat = new LitMaterial({ ...pbrMaterialMaps(flagstone(47, 5), 1, 1.2), color: 0xd6cdb1 });
+  const daisMat = import.meta.env.SSR ? null : new LitMaterial({ ...pbrMaterialMaps(flagstone(47, 5), 1, 1.2), color: 0xd6cdb1 });
   const paving = 0.36;
-  rustLook(daisMat, inlaidStone(paving));
+  if (daisMat) rustLook(daisMat, inlaidStone(paving));
   // weathered rock, a tile a metre on the rocks' box-mapped faces; its own moss and lichen, so the mossy stone is only
   // greener than the bare (its colours brighter than they were on grunge, whose mean was 0.78 to the rock's 0.58)
   const stoneMaps = pbrMaterialMaps(rock(17), 1, 1.6);
@@ -148,10 +148,10 @@ export function* buildForestSteps(scene: Node): Generator<void, Biome, undefined
   const archCanopy = asLeaves(seeThrough(new LitMaterial({ map: clusterTex, alphaTest: 0.5, side: DoubleSide, roughness: 0.8, color: 0x5e8048 }), 'foliage'));
   const archCore = seeThrough(new LitMaterial({ color: 0x2c3c22, roughness: 0.95 }), 'foliage');
   // (low, beside the hero: a hole as narrow as a prop's, or the ferns round him went wherever he stood)
-  const fernMat = asLeaves(seeThrough(new LitMaterial({ map: fernTexture(), color: 0xe6d5b9, alphaTest: 0.5, side: DoubleSide, roughness: 0.8 }), 'prop'));
+  const fernMat = import.meta.env.SSR ? null : asLeaves(seeThrough(new LitMaterial({ map: fernTexture(), color: 0xe6d5b9, alphaTest: 0.5, side: DoubleSide, roughness: 0.8 }), 'prop'));
   yield;
   const oneLeaf = leafTexture();
-  const litterMat = asLeaves(new LitMaterial({ map: oneLeaf, alphaTest: 0.5, roughness: 0.9 }));
+  const litterMat = import.meta.env.SSR ? null : asLeaves(new LitMaterial({ map: oneLeaf, alphaTest: 0.5, roughness: 0.9 }));
   const ivyMat = asLeaves(new LitMaterial({ map: oneLeaf, alphaTest: 0.5, side: DoubleSide, roughness: 0.8, color: 0x3e6a2a }));
   // moss: cushions and tufts, a tile half a metre (a grunge tinted green read as a flat painted top), and a sheen,
   // sdf-harness's substrate layer for fuzz, pale at grazing angles as moss's fronds catch the light
@@ -162,7 +162,7 @@ export function* buildForestSteps(scene: Node): Generator<void, Biome, undefined
   // (a hollow log's inside and its ends: bare wood gone grey and dark, its grain along the log, both sides drawn as
   // an end's wood is wound either way; in the bark's maps the hollow read as bark inside out)
   const heartwood = new LitMaterial({ ...pbrMaterialMaps(wood(), [4, 9], 1.4), color: 0x8a7a68, roughness: 0.95, side: DoubleSide });
-  const grassMat = windInGrass(new LitMaterial({ vertexColors: true, roughness: 0.85, side: DoubleSide }));
+  const grassMat = import.meta.env.SSR ? null : windInGrass(new LitMaterial({ vertexColors: true, roughness: 0.85, side: DoubleSide }));
   const capMat = new LitMaterial({ color: 0x0c2a24, emissive: 0x2affc8, emissiveIntensity: 0.75, roughness: 0.5 });
   const stemMat = new LitMaterial({ color: 0xb8b09a, roughness: 0.8 });
   const glyphMat = new LitMaterial({ color: 0x000000, emissive: 0x6aff7a, emissiveIntensity: 1.4 });
@@ -171,33 +171,36 @@ export function* buildForestSteps(scene: Node): Generator<void, Biome, undefined
   for (const m of [stone, mossStone, ivyMat, mossMat, logMoss, hangMat, heartwood, capMat, stemMat, glyphMat]) seeThrough(m, 'prop');
 
   yield;
-  // --- Sky: a summer sky with slow clouds above the canopy -----------------------------
-  const sky = buildDaySky(FOG, [0.2, 0.4, 0.75], SUN);
-  scene.add(sky.mesh);
-
-  // --- Ground ---------------------------------------------------------------
-  // it reaches past the fog's far end, so its edge melts into the sky's horizon
-  const ground = new Mesh(shapes.circle(110, 128).rotateX(-Math.PI / 2), groundMat);
-  ground.receiveShadow = true;
-  scene.add(ground);
-
-  // --- Central dais: old mossy flagstones with a green rune circle ------------
-  const lowerM = new Mesh(boxWithUV(2 * (h + 0.7), 0.18, 2 * (h + 0.7), paving), daisMat); lowerM.position.y = 0.09;
-  const upperM = new Mesh(boxWithUV(2 * h, 0.35, 2 * h, paving), daisMat); upperM.position.y = 0.175;
-  for (const m of [lowerM, upperM]) { m.receiveShadow = m.castShadow = true; scene.add(m); }
-  const runeMat = new UnlitMaterial({ map: runeCircle(11), color: 0x000000, transparent: true, blending: AdditiveBlending, depthWrite: false });
-  const rune = new Mesh(shapes.plane(8, 8).rotateX(-Math.PI / 2), runeMat);
-  rune.position.y = ARENA.daisHeight + 0.02;
-  scene.add(rune);
-  const eased = runPhase({ calm: 0 });
   let calmTarget = 0;
-  updaters.push((dt, t) => {
-    eased.calm += (calmTarget - eased.calm) * Math.min(1, dt * 2);
-    const calm = eased.calm;
-    const pulse = 0.55 + Math.sin(t * 1.3) * 0.15;
-    runeMat.color.setRGB(0.35, 1.0, 0.45).multiplyScalar(pulse * (0.5 + calm * 0.8));
-    rune.rotation.y = -t * 0.025;
-  });
+  let sky: ReturnType<typeof buildDaySky> | undefined;
+  if (groundMat && daisMat) {
+    // --- Sky: a summer sky with slow clouds above the canopy -----------------------------
+    sky = buildDaySky(FOG, [0.2, 0.4, 0.75], SUN);
+    scene.add(sky.mesh);
+
+    // --- Ground ---------------------------------------------------------------
+    // it reaches past the fog's far end, so its edge melts into the sky's horizon
+    const ground = new Mesh(shapes.circle(110, 128).rotateX(-Math.PI / 2), groundMat);
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // --- Central dais: old mossy flagstones with a green rune circle ------------
+    const lowerM = new Mesh(boxWithUV(2 * (h + 0.7), 0.18, 2 * (h + 0.7), paving), daisMat); lowerM.position.y = 0.09;
+    const upperM = new Mesh(boxWithUV(2 * h, 0.35, 2 * h, paving), daisMat); upperM.position.y = 0.175;
+    for (const m of [lowerM, upperM]) { m.receiveShadow = m.castShadow = true; scene.add(m); }
+    const runeMat = new UnlitMaterial({ map: runeCircle(11), color: 0x000000, transparent: true, blending: AdditiveBlending, depthWrite: false });
+    const rune = new Mesh(shapes.plane(8, 8).rotateX(-Math.PI / 2), runeMat);
+    rune.position.y = ARENA.daisHeight + 0.02;
+    scene.add(rune);
+    const eased = runPhase({ calm: 0 });
+    updaters.push((dt, t) => {
+      eased.calm += (calmTarget - eased.calm) * Math.min(1, dt * 2);
+      const calm = eased.calm;
+      const pulse = 0.55 + Math.sin(t * 1.3) * 0.15;
+      runeMat.color.setRGB(0.35, 1.0, 0.45).multiplyScalar(pulse * (0.5 + calm * 0.8));
+      rune.rotation.y = -t * 0.025;
+    });
+  }
 
   yield;
   // standing stones at the dais corners, each with a glowing rune strip facing out
@@ -447,145 +450,155 @@ export function* buildForestSteps(scene: Node): Generator<void, Biome, undefined
   scene.add(boulders);
 
   yield;
-  // --- Undergrowth: grass tufts, small glowing mushrooms, pebbles ---------------------
-  const clump = makeFbm(5, 6, 3);
-  const free = (x: number, z: number, pad: number) => Math.max(Math.abs(x), Math.abs(z)) > h + 0.9 && obstacles.every((o) => Math.hypot(x - o.x, z - o.z) > o.r + pad);
-  // tufts of three shapes, so no two neighbours are one tuft turned
-  // (each shape from a stream of its own: drawn from the biome's, every prop placed after them moved)
-  const tuftColours: TuftColours = { root: [0.015, 0.035, 0.01], mid: [0.07, 0.15, 0.03], tip: [0.2, 0.32, 0.07], dry: [0.32, 0.3, 0.1], dryShare: 0.18 };
-  const tufts = [0, 1, 2].map((kind) => new InstancedMesh(buildGrassTuft(mulberry(71 + kind), 16, tuftColours), grassMat, 534));
-  // (the one tuft there was drew 35 numbers from the biome's stream here: drawn still, so every prop placed after the
-  // grass stands where it stood)
-  for (let i = 0; i < 35; i++) rng();
-  const placed = tufts.map(() => 0);
-  for (let tries = 0, gi = 0; gi < 1600 && tries < 20000; tries++) {
-    const a = r(0, TAU), rr = Math.sqrt(r(0.02, 1)) * (WALL_R + 1.5);
-    const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
-    if (clump(x / 130 + 0.5, z / 130 + 0.5) < 0.44 || !free(x, z, 0.1)) continue;
-    const s = r(0.7, 1.4), kind = gi++ % tufts.length, turn = r(0, TAU), tall = r(0.8, 1.3);
-    // (none where a hero sits, every number still drawn: one drawn fewer moves every prop placed after it)
-    if (whereSat(seats, x, z, PLANT_REACH.tuft * s)) continue;
-    setInstance(tufts[kind], placed[kind]++, x, 0, z, 0, turn, 0, s, s * tall, s);
-  }
-  tufts.forEach((tuft, kind) => {
-    tuft.count = placed[kind];
-    tuft.receiveShadow = true;
-    tuft.name = `grass ${kind + 1}`;
-    scene.add(...asGrass(...cullInCells(tuft, FLOOR_CELLS)));
-    asClutter(tuft);
-  });
-
-  const shroomN = 70;
-  const caps = new InstancedMesh(shapes.sphere(1, 10, 6, 0, TAU, 0, Math.PI / 2).scale(1, 0.55, 1), capMat, shroomN);
-  const stems = new InstancedMesh(shapes.cylinder(0.3, 0.4, 1, 6).translate(0, 0.5, 0), stemMat, shroomN);
-  let si = 0;
-  for (let tries = 0, drawn = 0; drawn < shroomN && tries < 4000; tries++) {
-    // cluster around stumps, logs and the edge
-    const o = obstacles[Math.floor(rng() * obstacles.length)];
-    const edge = rng() < 0.35;
-    const a = r(0, TAU), rr = edge ? WALL_R - r(0, 1.5) : 0;
-    const x = edge ? Math.cos(a) * rr : o.x + Math.cos(a) * (o.r + r(0.1, 0.6));
-    const z = edge ? Math.sin(a) * rr : o.z + Math.sin(a) * (o.r + r(0.1, 0.6));
-    if (!edge && !free(x, z, 0.05)) continue;
-    const s = r(0.06, 0.16), sh = s * r(1.5, 2.6);
-    const stemX = r(-0.2, 0.2), stemZ = r(-0.2, 0.2), capX = r(-0.2, 0.2), capZ = r(-0.2, 0.2);
-    drawn++;
-    if (whereSat(seats, x, z, PLANT_REACH.shroom)) continue;
-    setInstance(stems, si, x, 0, z, stemX, 0, stemZ, s * 0.5, sh, s * 0.5);
-    setInstance(caps, si, x, sh, z, capX, 0, capZ, s * 1.1);
-    si++;
-  }
-  caps.count = stems.count = si;
-  scene.add(caps, stems);
-
-  // ferns: banks of them along the thicket, clumps round the stumps, logs and boulders
-  yield;
-  const fernN = 300;
-  const ferns = new InstancedMesh(fernClumpGeo(rng), fernMat, fernN);
-  let fi = 0;
-  for (let tries = 0, drawn = 0; drawn < fernN && tries < 8000; tries++) {
-    let x: number, z: number;
-    if (rng() < 0.6) {
-      const a = r(0, TAU), rr = WALL_R - r(-0.5, 3.5);
-      if (gateGap(a) < 0.16) continue;
-      x = Math.cos(a) * rr; z = Math.sin(a) * rr;
-    } else {
-      const o = obstacles[Math.floor(rng() * obstacles.length)], a = r(0, TAU);
-      x = o.x + Math.cos(a) * (o.r + r(0.1, 0.9)); z = o.z + Math.sin(a) * (o.r + r(0.1, 0.9));
-      if (!free(x, z, 0.05)) continue;
+  let beams: ReturnType<typeof lightShafts> | undefined;
+  let rootTops: [number, number, number, number][][] | undefined;
+  // The last use of the forest's own stream. Saplings below use their own seeds. Keep the two
+  // pauses in the room's start sequence, but skip the ground cover. The server uses groundHeight.
+  if (!grassMat || !litterMat || !fernMat) {
+    yield;
+    yield;
+  } else {
+    // --- Undergrowth: grass tufts, small glowing mushrooms, pebbles ---------------------
+    const clump = makeFbm(5, 6, 3);
+    const free = (x: number, z: number, pad: number) => Math.max(Math.abs(x), Math.abs(z)) > h + 0.9 && obstacles.every((o) => Math.hypot(x - o.x, z - o.z) > o.r + pad);
+    // tufts of three shapes, so no two neighbours are one tuft turned
+    // (each shape from a stream of its own: drawn from the biome's, every prop placed after them moved)
+    const tuftColours: TuftColours = { root: [0.015, 0.035, 0.01], mid: [0.07, 0.15, 0.03], tip: [0.2, 0.32, 0.07], dry: [0.32, 0.3, 0.1], dryShare: 0.18 };
+    const tufts = [0, 1, 2].map((kind) => new InstancedMesh(buildGrassTuft(mulberry(71 + kind), 16, tuftColours), grassMat, 534));
+    // (the one tuft there was drew 35 numbers from the biome's stream here: drawn still, so every prop placed after the
+    // grass stands where it stood)
+    for (let i = 0; i < 35; i++) rng();
+    const placed = tufts.map(() => 0);
+    for (let tries = 0, gi = 0; gi < 1600 && tries < 20000; tries++) {
+      const a = r(0, TAU), rr = Math.sqrt(r(0.02, 1)) * (WALL_R + 1.5);
+      const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
+      if (clump(x / 130 + 0.5, z / 130 + 0.5) < 0.44 || !free(x, z, 0.1)) continue;
+      const s = r(0.7, 1.4), kind = gi++ % tufts.length, turn = r(0, TAU), tall = r(0.8, 1.3);
+      // (none where a hero sits, every number still drawn: one drawn fewer moves every prop placed after it)
+      if (whereSat(seats, x, z, PLANT_REACH.tuft * s)) continue;
+      setInstance(tufts[kind], placed[kind]++, x, 0, z, 0, turn, 0, s, s * tall, s);
     }
-    const s = r(0.9, 1.7);
-    [x, z] = clearOfFires(x, z, FIRE_FERN_CLEAR + FROND_REACH * s);
-    const turn = r(0, TAU), tall = r(0.8, 1.2), red = r(0.16, 0.26), green = r(0.26, 0.38), blue = r(0.1, 0.16);
-    drawn++;
-    if (whereSat(seats, x, z, PLANT_REACH.fern * s)) continue;
-    setInstance(ferns, fi, x, 0, z, 0, turn, 0, s, s * tall, s);
-    ferns.setColorAt(fi++, plantCol.setRGB(red, green, blue));
-  }
-  ferns.count = fi;
-  ferns.receiveShadow = true;
-  ferns.name = 'ferns';
-  scene.add(...cullInCells(ferns, FLOOR_CELLS));
-  asClutter(ferns, true);
+    tufts.forEach((tuft, kind) => {
+      tuft.count = placed[kind];
+      tuft.receiveShadow = true;
+      tuft.name = `grass ${kind + 1}`;
+      scene.add(...asGrass(...cullInCells(tuft, FLOOR_CELLS)));
+      asClutter(tuft);
+    });
 
-  // roots snaking out of the thicket across the floor, half sunk in it
-  // (each a tube's samples as well, the floor's relief: feet step onto them, `world/ground.ts`)
-  const roots: Geometry[] = [], rootTops: [number, number, number, number][][] = [];
-  for (let i = 0; i < 18; i++) {
-    const a = (i / 18) * TAU + r(-0.1, 0.1);
-    if (gateGap(a) < 0.25) continue;
-    const pts: Vec3[] = [], len = r(3.5, 7), bendA = r(-0.4, 0.4);
-    for (let k = 0; k <= 5; k++) {
-      const t = k / 5, rr = WALL_R + 1.5 - t * len, aa = a + bendA * t * t + Math.sin(t * 7 + i) * 0.03;
-      pts.push(V(Math.cos(aa) * rr, 0.06 - t * 0.1 + Math.sin(t * 9 + i) * 0.05, Math.sin(aa) * rr));
+    const shroomN = 70;
+    const caps = new InstancedMesh(shapes.sphere(1, 10, 6, 0, TAU, 0, Math.PI / 2).scale(1, 0.55, 1), capMat, shroomN);
+    const stems = new InstancedMesh(shapes.cylinder(0.3, 0.4, 1, 6).translate(0, 0.5, 0), stemMat, shroomN);
+    let si = 0;
+    for (let tries = 0, drawn = 0; drawn < shroomN && tries < 4000; tries++) {
+      // cluster around stumps, logs and the edge
+      const o = obstacles[Math.floor(rng() * obstacles.length)];
+      const edge = rng() < 0.35;
+      const a = r(0, TAU), rr = edge ? WALL_R - r(0, 1.5) : 0;
+      const x = edge ? Math.cos(a) * rr : o.x + Math.cos(a) * (o.r + r(0.1, 0.6));
+      const z = edge ? Math.sin(a) * rr : o.z + Math.sin(a) * (o.r + r(0.1, 0.6));
+      if (!edge && !free(x, z, 0.05)) continue;
+      const s = r(0.06, 0.16), sh = s * r(1.5, 2.6);
+      const stemX = r(-0.2, 0.2), stemZ = r(-0.2, 0.2), capX = r(-0.2, 0.2), capZ = r(-0.2, 0.2);
+      drawn++;
+      if (whereSat(seats, x, z, PLANT_REACH.shroom)) continue;
+      setInstance(stems, si, x, 0, z, stemX, 0, stemZ, s * 0.5, sh, s * 0.5);
+      setInstance(caps, si, x, sh, z, capX, 0, capZ, s * 1.1);
+      si++;
     }
-    const radius = (t: number) => 0.28 * (1 - t * 0.85);
-    roots.push(taperTube(pts, radius, 24, 7));
-    rootTops.push(tubeSamples(pts, radius, 48));
-  }
-  const rootMesh = new Mesh(mergeAll(roots), barkAt(BARK_REPEATS.roots));
-  rootMesh.name = 'roots';
-  rootMesh.castShadow = rootMesh.receiveShadow = true;
-  scene.add(rootMesh);
+    caps.count = stems.count = si;
+    scene.add(caps, stems);
 
-  // leaf litter: fallen leaves in drifts, thickest under the trees and against the thicket
-  yield;
-  const litterN = 3000;
-  const litter = new InstancedMesh(litterGeo(), litterMat, litterN);
-  const litterCols: [number, number, number][] = [[0.62, 0.28, 0.08], [0.45, 0.32, 0.1], [0.7, 0.48, 0.12], [0.28, 0.36, 0.1], [0.4, 0.18, 0.07]];
-  let li = 0;
-  for (let tries = 0; li < litterN && tries < 20000; tries++) {
-    const a = r(0, TAU), rr = Math.pow(r(0, 1), 0.45) * (WALL_R + 1);
-    const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
-    if (Math.max(Math.abs(x), Math.abs(z)) < h + 0.8) continue;
-    if (clump(x / 90 + 0.3, z / 90 + 0.7) < 0.38 + (rr < 16 ? 0.12 : 0)) continue;
-    const s = r(0.7, 1.4);
-    const [lx, lz] = clearOfFires(x, z, FIRE_RING);
-    setInstance(litter, li, lx, 0.002 * (li % 7), lz, r(-0.1, 0.1), r(0, TAU), r(-0.1, 0.1), s);
-    const c = litterCols[Math.floor(rng() * litterCols.length)], v = r(0.7, 1.2);
-    litter.setColorAt(li++, plantCol.setRGB(c[0] * v, c[1] * v, c[2] * v));
-  }
-  litter.count = li;
-  litter.receiveShadow = true;
-  scene.add(litter);
-  asClutter(litter, true);
+    // ferns: banks of them along the thicket, clumps round the stumps, logs and boulders
+    yield;
+    const fernN = 300;
+    const ferns = new InstancedMesh(fernClumpGeo(rng), fernMat, fernN);
+    let fi = 0;
+    for (let tries = 0, drawn = 0; drawn < fernN && tries < 8000; tries++) {
+      let x: number, z: number;
+      if (rng() < 0.6) {
+        const a = r(0, TAU), rr = WALL_R - r(-0.5, 3.5);
+        if (gateGap(a) < 0.16) continue;
+        x = Math.cos(a) * rr; z = Math.sin(a) * rr;
+      } else {
+        const o = obstacles[Math.floor(rng() * obstacles.length)], a = r(0, TAU);
+        x = o.x + Math.cos(a) * (o.r + r(0.1, 0.9)); z = o.z + Math.sin(a) * (o.r + r(0.1, 0.9));
+        if (!free(x, z, 0.05)) continue;
+      }
+      const s = r(0.9, 1.7);
+      [x, z] = clearOfFires(x, z, FIRE_FERN_CLEAR + FROND_REACH * s);
+      const turn = r(0, TAU), tall = r(0.8, 1.2), red = r(0.16, 0.26), green = r(0.26, 0.38), blue = r(0.1, 0.16);
+      drawn++;
+      if (whereSat(seats, x, z, PLANT_REACH.fern * s)) continue;
+      setInstance(ferns, fi, x, 0, z, 0, turn, 0, s, s * tall, s);
+      ferns.setColorAt(fi++, plantCol.setRGB(red, green, blue));
+    }
+    ferns.count = fi;
+    ferns.receiveShadow = true;
+    ferns.name = 'ferns';
+    scene.add(...cullInCells(ferns, FLOOR_CELLS));
+    asClutter(ferns, true);
 
-  // sunbeams slanting down through gaps in the canopy onto the edges of the clearing
-  const beams = lightShafts([[16, 1.0, 1.8], [21, 2.3, 2.2], [14, 4.0, 1.6], [20, 5.1, 2.0], [23, 3.3, 1.5]].map(([rr, a, rad]) => [Math.cos(a) * rr, Math.sin(a) * rr, rad]), SUN, new Color(0.075, 0.065, 0.035));
-  scene.add(beams.group);
+    // roots snaking out of the thicket across the floor, half sunk in it
+    // (each a tube's samples as well, the floor's relief: feet step onto them, `world/ground.ts`)
+    const roots: Geometry[] = [];
+    rootTops = [];
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * TAU + r(-0.1, 0.1);
+      if (gateGap(a) < 0.25) continue;
+      const pts: Vec3[] = [], len = r(3.5, 7), bendA = r(-0.4, 0.4);
+      for (let k = 0; k <= 5; k++) {
+        const t = k / 5, rr = WALL_R + 1.5 - t * len, aa = a + bendA * t * t + Math.sin(t * 7 + i) * 0.03;
+        pts.push(V(Math.cos(aa) * rr, 0.06 - t * 0.1 + Math.sin(t * 9 + i) * 0.05, Math.sin(aa) * rr));
+      }
+      const radius = (t: number) => 0.28 * (1 - t * 0.85);
+      roots.push(taperTube(pts, radius, 24, 7));
+      rootTops.push(tubeSamples(pts, radius, 48));
+    }
+    const rootMesh = new Mesh(mergeAll(roots), barkAt(BARK_REPEATS.roots));
+    rootMesh.name = 'roots';
+    rootMesh.castShadow = rootMesh.receiveShadow = true;
+    scene.add(rootMesh);
 
-  const pebbles = new InstancedMesh(boulderGeo(43, 0.2, 1), stone, 160);
-  for (let i = 0; i < pebbles.count; i++) {
-    const a = r(0, TAU), rr = r(6, WALL_R);
-    const s = r(0.3, 1.2);
-    // (kept out of the fires as the litter is: wherever the stream put one, it lay in a bonfire)
-    const [px, pz] = clearOfFires(Math.cos(a) * rr, Math.sin(a) * rr, FIRE_RING + s * 0.2);
-    setInstance(pebbles, i, px, 0.03, pz, r(-0.3, 0.3), r(0, TAU), r(-0.3, 0.3), s, s * r(0.4, 0.8), s);
+    // leaf litter: fallen leaves in drifts, thickest under the trees and against the thicket
+    yield;
+    const litterN = 3000;
+    const litter = new InstancedMesh(litterGeo(), litterMat, litterN);
+    const litterCols: [number, number, number][] = [[0.62, 0.28, 0.08], [0.45, 0.32, 0.1], [0.7, 0.48, 0.12], [0.28, 0.36, 0.1], [0.4, 0.18, 0.07]];
+    let li = 0;
+    for (let tries = 0; li < litterN && tries < 20000; tries++) {
+      const a = r(0, TAU), rr = Math.pow(r(0, 1), 0.45) * (WALL_R + 1);
+      const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
+      if (Math.max(Math.abs(x), Math.abs(z)) < h + 0.8) continue;
+      if (clump(x / 90 + 0.3, z / 90 + 0.7) < 0.38 + (rr < 16 ? 0.12 : 0)) continue;
+      const s = r(0.7, 1.4);
+      const [lx, lz] = clearOfFires(x, z, FIRE_RING);
+      setInstance(litter, li, lx, 0.002 * (li % 7), lz, r(-0.1, 0.1), r(0, TAU), r(-0.1, 0.1), s);
+      const c = litterCols[Math.floor(rng() * litterCols.length)], v = r(0.7, 1.2);
+      litter.setColorAt(li++, plantCol.setRGB(c[0] * v, c[1] * v, c[2] * v));
+    }
+    litter.count = li;
+    litter.receiveShadow = true;
+    scene.add(litter);
+    asClutter(litter, true);
+
+    // sunbeams slanting down through gaps in the canopy onto the edges of the clearing
+    beams = lightShafts([[16, 1.0, 1.8], [21, 2.3, 2.2], [14, 4.0, 1.6], [20, 5.1, 2.0], [23, 3.3, 1.5]].map(([rr, a, rad]) => [Math.cos(a) * rr, Math.sin(a) * rr, rad]), SUN, new Color(0.075, 0.065, 0.035));
+    scene.add(beams.group);
+
+    const pebbles = new InstancedMesh(boulderGeo(43, 0.2, 1), stone, 160);
+    for (let i = 0; i < pebbles.count; i++) {
+      const a = r(0, TAU), rr = r(6, WALL_R);
+      const s = r(0.3, 1.2);
+      // (kept out of the fires as the litter is: wherever the stream put one, it lay in a bonfire)
+      const [px, pz] = clearOfFires(Math.cos(a) * rr, Math.sin(a) * rr, FIRE_RING + s * 0.2);
+      setInstance(pebbles, i, px, 0.03, pz, r(-0.3, 0.3), r(0, TAU), r(-0.3, 0.3), s, s * r(0.4, 0.8), s);
+    }
+    pebbles.receiveShadow = true;
+    pebbles.name = 'pebbles';
+    scene.add(pebbles);
+    asClutter(pebbles);
   }
-  pebbles.receiveShadow = true;
-  pebbles.name = 'pebbles';
-  scene.add(pebbles);
-  asClutter(pebbles);
 
   yield;
   // --- Young trees in the clearing: wood an arrow goes into ----------------------------
@@ -613,35 +626,37 @@ export function* buildForestSteps(scene: Node): Generator<void, Biome, undefined
   simpleTree(young, [sapBark], [sapLeaves]);
   sapBark.name = 'young trees\' bark';
   sapLeaves.name = 'young trees\' leaves';
-  updaters.push(contactShadows(scene, obstacles));
+  if (!import.meta.env.SSR) updaters.push(contactShadows(scene, obstacles));
 
   yield;
-  // --- Ambient: drifting pollen and a light haze ---------------------------------------
-  const due = runPhase({ motes: 0 });
-  updaters.push((dt, t) => {
-    beams.update(t); sky.update(t);
-    due.motes += dt;
-    while (due.motes > 0.06) {
-      due.motes -= 0.06;
-      const a = Math.random() * TAU, rr = Math.sqrt(Math.random()) * 29;
-      particles.glow.spawn({
-        x: Math.cos(a) * rr, y: rand(0.3, 3), z: Math.sin(a) * rr,
-        vx: rand(-0.25, 0.25), vy: rand(-0.08, 0.12), vz: rand(-0.25, 0.25),
-        life: rand(3, 5), size: rand(0.035, 0.06), color: col(0xfff2c0, 0.45), colorEnd: col(0xd8c890, 0.1), alpha: 0.7,
-      });
-      if (Math.random() < 0.25) {
-        const b = Math.random() * TAU, br = rand(10, 28);
-        particles.smoke.spawn({
-          x: Math.cos(b) * br, y: 0.3, z: Math.sin(b) * br, vx: rand(-0.3, 0.3), vz: rand(-0.3, 0.3), vy: 0.02,
-          life: rand(6, 10), size: rand(5, 8), sizeEnd: 10, color: col(0xb8ccc0), alpha: 0.05,
+  if (sky && beams) {
+    // --- Ambient: drifting pollen and a light haze ---------------------------------------
+    const due = runPhase({ motes: 0 });
+    updaters.push((dt, t) => {
+      beams.update(t); sky.update(t);
+      due.motes += dt;
+      while (due.motes > 0.06) {
+        due.motes -= 0.06;
+        const a = Math.random() * TAU, rr = Math.sqrt(Math.random()) * 29;
+        particles.glow.spawn({
+          x: Math.cos(a) * rr, y: rand(0.3, 3), z: Math.sin(a) * rr,
+          vx: rand(-0.25, 0.25), vy: rand(-0.08, 0.12), vz: rand(-0.25, 0.25),
+          life: rand(3, 5), size: rand(0.035, 0.06), color: col(0xfff2c0, 0.45), colorEnd: col(0xd8c890, 0.1), alpha: 0.7,
         });
+        if (Math.random() < 0.25) {
+          const b = Math.random() * TAU, br = rand(10, 28);
+          particles.smoke.spawn({
+            x: Math.cos(b) * br, y: 0.3, z: Math.sin(b) * br, vx: rand(-0.3, 0.3), vz: rand(-0.3, 0.3), vy: 0.02,
+            life: rand(6, 10), size: rand(5, 8), sizeEnd: 10, color: col(0xb8ccc0), alpha: 0.05,
+          });
+        }
       }
-    }
-  });
+    });
+  }
 
   return {
     seats,
-    relief: tubesRelief(rootTops, WALL_R + 3),
+    relief: rootTops && tubesRelief(rootTops, WALL_R + 3),
     look: {
       // daylight: its ordinary scenes are about 2.3 times as bright as the night crypt's
       adapt: 2.3,

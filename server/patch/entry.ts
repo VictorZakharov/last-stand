@@ -1,4 +1,5 @@
 // Exclude the native lab's other entry points from the Patch build.
+export { roomTables } from './tables.ts';
 import type { Model } from '../../src/types';
 import { openPeer as nativePeer, type PeerWire } from '../../src/headless/fight.ts';
 import { startSteps } from '../../src/headless/fightPeer.ts';

@@ -32,12 +32,24 @@ interface AiHero {
   brain: HeroBrain | null;
   /** what he did since the last frame, for the group (the simulator's) */
   said: PlayerAction[];
+  playback: Playback | null;
+  placed: boolean;
+}
+
+interface Playback {
   clock: Timeline;
   track: Track<AiState>;
   smooth: Smoother;
   actions: Playout<PlayerAction>;
-  placed: boolean;
 }
+
+/** Only a game receiving the simulator's reports needs to play them back. */
+function playback(): Playback {
+  return {
+    clock: new Timeline(1000 / COOP.sendRate), track: new Track(), smooth: new Smoother(), actions: new Playout(),
+  };
+}
+
 /** An AI hero's state as the simulator reports it: its clock (ms), place, way, facing, aim, energy's share, life. */
 interface AiState { t: number; x: number; z: number; vx: number; vz: number; f: number; ax: number; az: number; e: number; l: number }
 
@@ -78,15 +90,13 @@ export function startAiHeroes(specs: unknown, at: unknown, slot: number, seed: n
   endAiHeroes();
   if (!Array.isArray(specs)) return;
   level = aiLevelOf(at);
-  const spacing = 1000 / COOP.sendRate;
   specs.slice(0, AI_HERO.most).forEach((spec: Partial<AiHeroSpec>, i) => {
     if (!spec || typeof spec.cls !== 'string' || !CLASSES[spec.cls]) return;
     const player = new Player(spec.cls, spec.eq ?? {}, false);
     player.slot = slot + i;
     player.tag = typeof spec.tag === 'string' ? spec.tag.slice(0, 32) : `AI ${i + 1}`;
     const hero: AiHero = {
-      player, brain: null, said: [], clock: new Timeline(spacing), track: new Track(), smooth: new Smoother(),
-      actions: new Playout(), placed: drives,
+      player, brain: null, said: [], playback: drives || import.meta.env.SSR ? null : playback(), placed: drives,
     };
     if (drives) {
       const brain = new HeroBrain(player, AI_LEVELS[level], mulberry(seed + 7919 * (i + 1)));
@@ -104,12 +114,8 @@ export function startAiHeroes(specs: unknown, at: unknown, slot: number, seed: n
  *  heroes from where its copies of them stand (`ours`), their brains seeded afresh from the departure's, or plays out
  *  the new simulator's reports of them, each copy's timeline begun again (its clock is another game's). */
 export function aiHeroesHandedOn(ours: boolean, seed: number): void {
-  const spacing = 1000 / COOP.sendRate;
   heroes.forEach((h, i) => {
-    h.clock = new Timeline(spacing);
-    h.track = new Track();
-    h.smooth = new Smoother();
-    h.actions = new Playout();
+    h.playback = ours || h.brain ? null : playback();
     h.said = [];
     if (!ours || h.brain) return;
     const p = h.player;
@@ -157,7 +163,7 @@ export function aiHeroesFrame(dt: number): void {
   if (!heroes.length) return;
   for (const h of heroes) {
     if (h.brain) drive(h, dt);
-    else playOut(h, dt);
+    else if (!import.meta.env.SSR && h.playback) playOut(h, h.playback, dt);
   }
   tellGroup(dt);
 }
@@ -173,12 +179,12 @@ const _pose: Pose = { x: 0, z: 0, vx: 0, vz: 0, f: 0 };
 const _shown: Pose = { x: 0, z: 0, vx: 0, vz: 0, f: 0 };
 
 /** A copy played out from the simulator's reports, as a partner is (`playSession` in `net/session.ts`). */
-function playOut(h: AiHero, dt: number): void {
-  if (!h.clock.started) return;
-  const at = h.clock.advance(stepNow());
+function playOut(h: AiHero, copy: Playback, dt: number): void {
+  if (!copy.clock.started) return;
+  const at = copy.clock.advance(stepNow());
   const p = h.player;
-  if (h.track.at(at, _pose)) {
-    const shown = h.smooth.follow(_pose, h.track, dt, _shown), s = h.track.dataAt(at)!;
+  if (copy.track.at(at, _pose)) {
+    const shown = copy.smooth.follow(_pose, copy.track, dt, _shown), s = copy.track.dataAt(at)!;
     const r = p.remote;
     r.x = shown.x; r.z = shown.z; r.vx = shown.vx; r.vz = shown.vz; r.f = shown.f; r.ax = s.ax; r.az = s.az;
     p.energy = s.e * p.stats.maxEnergy;
@@ -188,7 +194,7 @@ function playOut(h: AiHero, dt: number): void {
       p.show(true);
     }
   }
-  for (const a of h.actions.due(at)) p.replay(a);
+  for (const a of copy.actions.due(at)) p.replay(a);
 }
 
 const r2 = (v: number): number => Math.round(v * 100) / 100;
@@ -222,11 +228,12 @@ function tellGroup(dt: number): void {
 
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 
-onMessages(['aip', 'aie'], (m, from) => {
+if (!import.meta.env?.SSR) onMessages(['aip', 'aie'], (m, from) => {
   const net = versusNetNow();
   if (!net || G.mode !== 'run' || m.k !== net.key() || from !== net.simulator()) return;
   const h = heroes[num(m.i)];
-  if (!h || h.brain) return;
+  const copy = h?.playback;
+  if (!copy) return;
   if (m.t === 'aip') {
     const s = m.s as Record<string, unknown> | undefined;
     if (!s) return;
@@ -234,12 +241,12 @@ onMessages(['aip', 'aie'], (m, from) => {
       t: num(s.t), x: num(s.x), z: num(s.z), vx: num(s.vx), vz: num(s.vz), f: num(s.f), ax: num(s.ax), az: num(s.az),
       e: Math.min(1, Math.max(0, num(s.e))), l: Math.max(0, num(s.l)),
     };
-    h.clock.heard(state.t);
-    h.track.add(state.t, { x: state.x, z: state.z, vx: state.vx, vz: state.vz, f: state.f }, state);
+    copy.clock.heard(state.t);
+    copy.track.add(state.t, { x: state.x, z: state.z, vx: state.vx, vz: state.vz, f: state.f }, state);
     return;
   }
   if (!Array.isArray(m.a)) return;
   const at = num(m.at);
-  h.clock.heard(at);
-  for (const a of m.a.slice(0, 64)) h.actions.push(at, a as PlayerAction);
+  copy.clock.heard(at);
+  for (const a of m.a.slice(0, 64)) copy.actions.push(at, a as PlayerAction);
 });

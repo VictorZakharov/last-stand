@@ -2165,9 +2165,16 @@ export class Player {
   // --- update -----------------------------------------------------------------------
   update(dt: number, draw = true): void {
     const t = G.time;
-    if (!this.driven) this.follow(dt);
+    // In a Patch room only bots are Players. Guests are HeroCopy, with no playback here.
+    if (import.meta.env.SSR && import.meta.env.PATCH_ROOM) {
+      if (!this.bot || this.local) throw new Error('Only driven AI heroes can step in a Patch room');
+    } else if (!this.driven) {
+      this.follow(dt);
+      if (this.alive) this.updateRemote(dt, t, draw);
+      else this.updateDeath(dt);
+      return;
+    }
     if (!this.alive) { this.updateDeath(dt); return; }
-    if (!this.driven) { this.updateRemote(dt, t, draw); return; }
     this.tellLowered();
 
     // A queued shot, a draw or a wind-up can survive input processing after leaving the yard.
@@ -2738,6 +2745,12 @@ export class Player {
     }
     // a raised player gets up the way it went down, in reverse
     const dead = this.deadT >= 0 ? Math.min(1, this.deadT / 1.0) : this.rising > 0 ? this.rising / RISE : -1;
+    if (import.meta.env.SSR && import.meta.env.PATCH_ROOM) {
+      // heroBodies.ts places the weapon tip by action on every drawn step. Keep the root transform
+      // above for casts, without preparing the browser's poses, carried gear, sitting or lights.
+      if (draw) this.model.animate({ t, dt, phase: this.phase, move, action, hit: this.hitT, dead });
+      return;
+    }
     this.tellLegs();
     // (a co-op partner posed one frame in a few as he's seen from afar or not at all, at Very low one in
     // `poseEvery` at least, the time between given to that one, the copies taking turns by their place; where he stands and

@@ -10,7 +10,9 @@ import fight from '../fight/whole.config.ts';
 import { liftClosures } from './closures.ts';
 import { measured, simulation } from '../fight/gameBodies.ts';
 import { shareKeys } from './keys.ts';
+import { packTables } from './packTables.ts';
 import { omitPresentation } from './presentation.ts';
+import { quietEffects } from './quiet.ts';
 import { dropUnnamed } from './unnamed.ts';
 import { weighed } from './weigh.ts';
 
@@ -77,14 +79,15 @@ function unnamedLeftOut(): Plugin {
 function savedClosures(): Plugin {
   return {
     name: 'patch-saved-closures',
-    renderChunk: (code) => ({ code: liftClosures(code, process.env.FIGHT_READABLE === '1').code, map: null }),
+    renderChunk: (code) => ({ code: packTables(liftClosures(code, process.env.FIGHT_READABLE === '1').code), map: null }),
   };
 }
 
 export default mergeConfig(fight, {
-  plugins: [simulation(), omitPresentation(), unnamedLeftOut(), savedClosures(), weighed(), roomModule()],
+  plugins: [simulation(), omitPresentation(), quietEffects(), unnamedLeftOut(), savedClosures(), weighed(), roomModule()],
   resolve: { alias: { './stumpPool': resolve(import.meta.dirname, '../fight/stumps.ts') } },
   define: {
+    'import.meta.env.PATCH_ROOM': 'true',
     'import.meta.url': JSON.stringify('about:blank'),
     globalThis: '__page',
     ...Object.fromEntries(pageNames.map(name => [name, '__page.' + name])),
