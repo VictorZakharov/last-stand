@@ -124,11 +124,15 @@ export async function neighboursTogether(pair, call, lines, canary, visits) {
     // ahead on the leader. Compare the jaw positions at the same village time.
     for (const { a, hostTime } of samples) {
       if (a?.action !== 'carried') continue;
-      const near = samples.reduce((p, q) => Math.abs(q.guestTime - hostTime) < Math.abs(p.guestTime - hostTime) ? q : p);
-      if (near.b?.action === 'carried' && Math.abs(near.guestTime - hostTime) < 0.1 && separation(a, near.b) < 0.4) returning++;
+      const skew = sample => Math.abs(sample.guestTime - hostTime);
+      const near = samples.reduce((p, q) => skew(q) < skew(p) ? q : p);
+      if (near.b?.action === 'carried' && skew(near) < 0.1 && separation(a, near.b) < 0.4) returning++;
     }
     const fetch = 'Fetch matched ' + shared + ' samples, both jaws carrying ' + returning + ', left behind ' + last;
-    if (shared < 15 || returning < 2 || last) problems.push(fetch + ' ' + JSON.stringify(samples.filter(s => s.a?.action === 'carried' || s.b?.action === 'carried')));
+    if (shared < 15 || returning < 2 || last) {
+      const held = samples.filter(s => s.a?.action === 'carried' || s.b?.action === 'carried');
+      problems.push(fetch + ' ' + JSON.stringify(held));
+    }
     lines.push(fetch);
   }
   for (const [enter, seek, who, task, clock = 12] of [
