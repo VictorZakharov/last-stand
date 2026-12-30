@@ -32,7 +32,7 @@ import { folkReady, isFolk } from './folkPortraits';
 import { disposeFurnitureModel } from '../../furniture/ui/furnitureView';
 import { lastFrameMs } from '../../perf/frameParts';
 import { stillMaking } from '../kit/drawn';
-import { heroIn, isHeroArt, letGoBodies, type HeroArt } from './heroArt';
+import { heroIn, isHeroArt, letGoBodies, prepareTabFace, type HeroArt } from './heroArt';
 
 export { handedOver, portraitPieces, portraitPlant, type Who } from './portraitBuild';
 
@@ -77,7 +77,8 @@ const HERO_DRAW_WAIT_MOST = 2;
 
 /** Whether a picture's draw waits this frame: the guide open, a page still being made or the last frame busy. */
 function drawWaits(m: Making): boolean {
-  if (!guideShown() || (m.waited ?? 0) >= (heroWaited() ? HERO_DRAW_WAIT_MOST : DRAW_WAIT_MOST)) return false;
+  const visible = heroWaited() || tabWaited(m.id);
+  if (!guideShown() || (m.waited ?? 0) >= (visible ? HERO_DRAW_WAIT_MOST : DRAW_WAIT_MOST)) return false;
   const busy = stillMaking() || OPEN_FRAME_MS - lastFrameMs() < DRAW_ROOM_MS;
   if (busy) m.waited = (m.waited ?? 0) + 1;
   return busy;
@@ -92,10 +93,12 @@ const guideShown = (): boolean => document.getElementById('guide')?.classList.co
 /** What the last frame left of the guide's frame for the pictures (ms), between `LEAST_MS` and `WHILE_OPEN`'s. */
 function picturesShare(): number {
   const room = OPEN_FRAME_MS - (lastFrameMs() - picturesLast);
-  if (own && heroWaited() && sinceStep > SLOW_FRAME.over) {
-    return Math.min(SLOW_FRAME.most, sinceStep * (standIn(own) ? SLOW_FRAME.share : SLOW_FRAME.gone));
+  const hero = heroWaited();
+  const visible = hero || tabWaited(pending[0]);
+  if (visible && sinceStep > SLOW_FRAME.over) {
+    return Math.min(SLOW_FRAME.most, sinceStep * (hero && own && !standIn(own) ? SLOW_FRAME.gone : SLOW_FRAME.share));
   }
-  const { least, most } = heroWaited() ? HERO_WAITED : { least: LEAST_MS, most: WHILE_OPEN.ms };
+  const { least, most } = visible ? HERO_WAITED : { least: LEAST_MS, most: WHILE_OPEN.ms };
   return Math.min(most, Math.max(least, room));
 }
 
@@ -222,6 +225,9 @@ export function hurryPortrait(id: Who): void {
 let own: Who | null = null;
 /** Whether the open page waits for its hero. */
 const heroWaited = (): boolean => own !== null && isHeroArt(own);
+/** The small faces are visible the whole time Heroes is open. Elsewhere they can use spare frames. */
+let tabsShown = false;
+const tabWaited = (id?: Who): boolean => tabsShown && !!id?.startsWith('hero:');
 
 /** each hero's large picture last shown: he stands in his scene as he was till the way clicked is made, and it's the
  *  one kept of his as the guide closes */
@@ -281,7 +287,11 @@ let wanted: Who[] = [];
 
 /** `ids`' pictures made before the others, in their order (the entries the guide's list shows; a hero's page's his
  *  every way, asked for here alone: `askPictures` in turning.ts). */
-export function hurryPortraits(ids: Who[]): void {
+export function hurryPortraits(ids: Who[], heroes = false): void {
+  if (heroes && !tabsShown) void readKept().then(() => {
+    if (tabsShown) for (const cls of CLASS_IDS) if (!made.has(`hero:${cls}`)) prepareTabFace(cls);
+  });
+  tabsShown = heroes;
   wanted = [...new Set(ids)];
   wantedFirst();
 }
@@ -318,6 +328,7 @@ const letGoIdle = (): void =>
 /** Drop the guide's backlog. Let the current picture finish, as well as any requested by other screens. */
 export function stopGuidePortraits(): void {
   started = false;
+  tabsShown = false;
   const keep = (id: Who) => separate.has(id) || id === staging || making.some((picture) => picture.id === id);
   pending = pending.filter(keep);
   // A first opening may still be waiting for the cache, before any pictures have been queued.

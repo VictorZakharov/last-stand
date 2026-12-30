@@ -24,8 +24,8 @@ export default {
     canary: {
       kind: 'choice',
       choices: ['atlas', 'stall', 'repaint', 'moved', 'over', 'stale', 'redrawn', 'unqueued', 'rebuilt', 'unready',
-        'shifting'],
-      usage: 'atlas|stall|repaint|moved|over|stale|redrawn|unqueued|rebuilt|unready|shifting',
+        'shifting', 'faceless'],
+      usage: 'atlas|stall|repaint|moved|over|stale|redrawn|unqueued|rebuilt|unready|shifting|faceless',
       help: 'plant a fault the measure must catch: the atlas kept by the game\'s step alone, never while paused '
         + '(atlas), the first entry\'s click held 10 ms (stall), or a repack painting every label again in place of '
         + 'moving them on the GPU (repaint), a repack\'s moves copied from 2 px beside their labels (moved), or the '
@@ -34,13 +34,19 @@ export default {
         + 'kept where it\'s drawn straight onto the screen, each frame over it drawing the scene again (redrawn: '
         + 'with --boot verylow), or a line scrolled into view queued with its parent alone (unqueued: with --wheel), '
         + 'or the hero built again at each click (rebuilt: with --heroes), or every page kept ready let go at each '
-        + 'click (unready: with --clicks), or the guide shown as it\'s made (shifting: with --open)',
+        + 'click (unready: with --clicks), the guide shown as it\'s made (shifting: with --open), or a failed '
+        + 'hero tab portrait (faceless: with --faces)',
     },
     clicks: {
       kind: 'switch',
       help: 'the guide clicked round as a hand does, over each control first and then straight on it as a finger: '
         + 'every click shown within 20 ms, the swap itself within 0.1 ms, and what the pages kept ready hold '
         + '(its canary: unready)',
+    },
+    faces: {
+      kind: 'switch',
+      help: 'open Heroes and leave it untouched. Time each visible tab portrait from G through its first draw '
+        + '(its canary: faceless)',
     },
     open: {
       kind: 'choice',
@@ -86,6 +92,7 @@ export default {
       still: Boolean(options.still),
       wheel: Boolean(options.wheel),
       heroes: Boolean(options.heroes),
+      faces: Boolean(options.faces),
       clicks: Boolean(options.clicks),
       open: options.open ?? (options.canary === 'shifting' ? 'foes' : undefined),
       slow: options.slow,

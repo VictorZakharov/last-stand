@@ -105,7 +105,13 @@ export function* stagedSteps(next: Who): Generator<void, Making, undefined> {
     yield* handedOver(next, root);
     return { id: next, root, scene, camera, fov: camera.fov, center: false, large: true, tries: 0 };
   } else {
-    const model: Shown = yield* timedSteps(`${next}: its model built`, modelOf(next));
+    let model: Shown;
+    if (next.startsWith('hero:')) {
+      // A cold outfit can still be in the people worker after the hero's body has been built.
+      const cls = next.slice('hero:'.length);
+      yield* timedSteps(`${next}: its model built`, dressed(cls, null));
+      model = yield* timedSteps(`${next}: fitting head`, headed(cls, !portraitPlant.allAtOnce));
+    } else model = yield* timedSteps(`${next}: its model built`, modelOf(next));
     yield;
     root = model.root;
     // Furniture elevations face the buyer. Oblique lighting still reveals the relief.
@@ -140,7 +146,7 @@ export function* handedOver(id: Who, root: Node): Generator<void, void, undefine
 /** What a picture's stager reads of a model: its root and its idle. */
 type Shown = Pick<Model, 'root' | 'animate' | 'joints'>;
 
-/** Whose model built: a curio as the house of records builds it, a foe's in one piece, or a hero's (`dressed`). */
+/** A curio as the house of records builds it, or a foe once its code and sculpt are ready. */
 function* modelOf(id: Who): Generator<void, Shown, undefined> {
   if (isCurio(id)) {
     const furniture = furnitureId(id);
@@ -149,18 +155,13 @@ function* modelOf(id: Who): Generator<void, Shown, undefined> {
     if (!root) throw new Error(`No room available to build ${id}`);
     return { root, animate: () => undefined };
   }
-  if (!id.startsWith('hero:')) {
-    // (a boss's code is loaded at its wave: loaded here first, its picture a frame or more later)
-    let here = foeLoaded(id as EnemyId);
-    if (!here) void loadFoe(id as EnemyId).then(() => { here = true; });
-    while (!here) yield;
-    // (and a foe's body, sculpted in a worker)
-    const { model } = ENEMIES[id as EnemyId];
-    void sculptReady(model);
-    while (!sculptCome(model)) yield;
-    return buildModel(model);
-  }
-  const cls = id.slice('hero:'.length);
-  yield* dressed(cls, null);
-  return yield* headed(cls, !portraitPlant.allAtOnce);
+  // (a boss's code is loaded at its wave: loaded here first, its picture a frame or more later)
+  let here = foeLoaded(id as EnemyId);
+  if (!here) void loadFoe(id as EnemyId).then(() => { here = true; });
+  while (!here) yield;
+  // (and a foe's body, sculpted in a worker)
+  const { model } = ENEMIES[id as EnemyId];
+  void sculptReady(model);
+  while (!sculptCome(model)) yield;
+  return buildModel(model);
 }

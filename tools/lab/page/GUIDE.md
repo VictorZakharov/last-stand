@@ -13,6 +13,10 @@ What `lab guide` and `lab guidewalk` measure with, a bullet a module, alphabetic
   freeze. A frame's own parts say where the page waited, never for whom. What held the GPU's process over the trace is
   said beside it: the lent 3060's presents take 450 ms a dozen times a run, on `main` too, and only a page that waits on
   the GPU then stands still.
+- `guideFaces.ts`: `npm run lab -- guidewalk --faces --class mage --cold` opens Heroes by G and leaves it
+  untouched. Read the times of the body, head, mesh upload, draw and painted tab from G. The work in pieces
+  excludes time between frames and in workers. `--canary=faceless` fails a tab's portrait and must find
+  the empty ring. A weapon click changes which portraits get priority, so measure those separately.
 - `guideHeroTimes.ts`: `lab guidewalk --heroes`, every hero and way clicked with none of his pictures made, again, and on a
   later visit. Wait for the selected tab, its portrait and the visible page (`pageReady` in `guideShown.ts`).
   Bound the wait for the browser to save the portraits before the last round and name any missing picture.

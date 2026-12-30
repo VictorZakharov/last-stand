@@ -1,0 +1,96 @@
+// A first visit to Heroes with no clicks. Clicking weapons changes the portrait queue and its budget.
+import { CLASS_IDS } from '../../../src/data/classes/index';
+import { drawnOpacity } from '../../../src/ui/kit/press';
+import { pageMade } from '../../../src/ui/guide/guideSheet';
+import { portraitMade, portraitPieces, portraitPlant, type Who } from '../../../src/ui/guide/portraits';
+import { boxOf, type Lab, type Report } from './lab';
+import { inGuide } from './guideShown';
+import { FACES_MS } from './guideHeroTimes';
+
+/** Times on the browser clock, relative to G. The build's own work can be spread across many frames. */
+interface Visit {
+  id: Who;
+  start?: number;
+  head?: number;
+  ready?: number;
+  work: number;
+  staged?: number;
+  draw?: number;
+  shown?: number;
+}
+
+const now = (): number => window.__labClock.realNow();
+const ms = (at?: number): string => at === undefined ? 'missing' : `${Math.round(at)} ms`;
+
+/** A tab has to show its own painting. An empty ring after a failed draw also loses its spinner. */
+function visible(id: Who): boolean {
+  const place = inGuide(`.gd-entry .gd-mini[data-foe="${id}"]`);
+  return !!place && !place.matches('.waiting, .none') && !!portraitMade(id) && drawnOpacity(place) > 0
+    && boxOf(place).width > 0 && pageMade(place);
+}
+
+/** Time each portrait until it reaches its tab, without forcing a readback or changing the guide's work. */
+export async function guideFaces(lab: Lab, faceless: boolean): Promise<Report> {
+  const tabs: Visit[] = CLASS_IDS.map((cls) => ({ id: `hero:${cls}`, work: 0 }));
+  if (!tabs.length || tabs.some(({ id }) => portraitMade(id))) throw new Error('lab: expected uncached hero faces');
+  localStorage.setItem('last-stand.guide-page', JSON.stringify({ section: 'heroes' }));
+  const failed = tabs[0].id;
+  if (faceless) portraitPlant.failNext = failed;
+  const began = now();
+  let before = portraitPieces.at(-1);
+  let opened: number | undefined;
+  let art: number | undefined;
+  let frames = 0;
+  try {
+    await lab.press('KeyG');
+    while (now() - began < FACES_MS * 2) {
+      await lab.step(1);
+      frames++;
+      const at = now() - began;
+      if (opened === undefined && inGuide('.gd-body.heroes')
+        && !document.querySelector('#guide.hidden, #guide.coming')) {
+        opened = at;
+      }
+      // The guide keeps only its latest pieces. Read the new ones before the next frame can displace them.
+      const fresh = before ? portraitPieces.lastIndexOf(before) + 1 : 0;
+      for (let i = fresh; i < portraitPieces.length; i++) {
+        const piece = portraitPieces[i];
+        const tab = tabs.find(({ id }) => piece.what.startsWith(`${id}:`));
+        if (!tab) continue;
+        tab.start ??= piece.at - began;
+        tab.work += piece.ms;
+        if (piece.what.includes(': fitting head')) tab.head ??= piece.at - began;
+        if (piece.what.endsWith('staged and framed')) tab.ready = piece.at - began;
+        if (piece.what.endsWith('handed over')) tab.staged = piece.at + piece.ms - began;
+        if (piece.what.endsWith('drawn')) tab.draw ??= piece.at - began;
+      }
+      before = portraitPieces.at(-1);
+      if (opened !== undefined) {
+        if (art === undefined && inGuide('.gh-hero:not(.waiting, .none)')) art = at;
+        for (const tab of tabs) if (tab.shown === undefined && visible(tab.id)) tab.shown = at;
+        if (tabs.every((tab) => tab.shown !== undefined || inGuide(`.gd-mini.none[data-foe="${tab.id}"]`))) break;
+      }
+      await window.__labClock.realFrame();
+    }
+  } finally {
+    portraitPlant.failNext = null;
+  }
+  const lines = [`Heroes after G, untouched: page ${ms(opened)}, large hero ${ms(art)}, ${frames} frames`];
+  for (const entry of performance.getEntriesByType('mark')) {
+    if (entry.startTime > began && entry.name.startsWith('people come ')) {
+      lines.push(`${entry.name.split(' {')[0]} from worker ${ms(entry.startTime - began)}`);
+    }
+  }
+  for (const tab of tabs) lines.push(`${tab.id}: started ${ms(tab.start)}, body built ${ms(tab.head)}, `
+    + `head ready ${ms(tab.ready)}, meshes ready ${ms(tab.staged)}, `
+    + `first draw ${ms(tab.draw)}, tab shown ${ms(tab.shown)} (work ${ms(tab.work)})`);
+  const caught = faceless && opened !== undefined && tabs[0].shown === undefined
+    && !!inGuide(`.gd-mini.none[data-foe="${failed}"]`);
+  const late = tabs.filter((tab) => !(caught && tab.id === failed)
+    && (tab.shown === undefined || tab.shown > FACES_MS));
+  const problems = late.map((tab) => `${tab.id} shown ${ms(tab.shown)}, limit ${FACES_MS} ms`);
+  if (opened === undefined) problems.push('the guide never opened on Heroes');
+  if (caught) lines.push(`canary: caught a missing ${failed} tab`);
+  else if (faceless) problems.push('the failed portrait was missed');
+  return { text: lines.join('\n'), problems };
+}

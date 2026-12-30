@@ -275,7 +275,7 @@ function askPictures(spot: Spot): void {
   const theirs = [artOf(mine), face(mine), ...others.map(face), ...others.map((cls) => artOf(cls))];
   const listed = foesOf(spot.section);
   hurryPortraits([...listed, ...theirs, ...(heroes ? [mine, ...others].flatMap(arts) : []), ...foesOf('foes'),
-    ...foesOf('bosses'), ...[mine, ...others].flatMap(arts)]);
+    ...foesOf('bosses'), ...[mine, ...others].flatMap(arts)], heroes);
   const own = heroes ? artOf(mine) : entries(spot.section).find((entry) => entry.id === spot.entry)?.foe;
   if (own) hurryPortrait(own);
 }
