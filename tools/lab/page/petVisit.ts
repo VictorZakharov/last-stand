@@ -8,6 +8,8 @@ import { cameraStaged } from '../../../src/core/renderer';
 import { writeSeen } from '../../../src/loot/slotData';
 import { saveKey, saveSlot } from '../../../src/loot/saveSlots';
 import { footing } from '../../../src/world/footing';
+import { invitation } from '../../../src/world/dogGreeting';
+import { householdStudy } from '../../../src/world/neighbourDay';
 import { petButton } from '../../../src/ui/petPrompt';
 import { mouseBack, touchMode } from './uiTouch';
 import { tileOf } from './hallGlow';
@@ -20,6 +22,7 @@ export async function petVisit(lab: Lab, canary: boolean, problems: string[], li
   film = false): Promise<Pictured[]> {
   const key = 'last-stand.pet-friends';
   const before = localStorage.getItem(saveKey(key));
+  const { at, hour } = householdStudy;
   const p = G.player;
   const pictures: Pictured[] = [];
   const pets = animalsNow().filter(a => a.animal.kind === 'dog' || a.animal.kind === 'cat');
@@ -54,6 +57,19 @@ export async function petVisit(lab: Lab, canary: boolean, problems: string[], li
     lab.drawing = false;
   };
   try {
+    if (!film) {
+      householdStudy.at = 19;
+      householdStudy.hour = 12;
+      const clock = window.__labClock;
+      const start = clock.realNow();
+      while (invitation.who !== 'nessa') {
+        if (clock.realNow() - start > 22000) throw new Error('Nessa never reached the lane');
+        await clock.realFrame();
+        await lab.step(2);
+      }
+      householdStudy.at = 45;
+      await lab.step(2);
+    }
     writeSeen(key, saveSlot(), '[]');
     for (const a of pets.slice(0, 2)) {
       const kind = a.animal.kind;
@@ -85,7 +101,7 @@ export async function petVisit(lab: Lab, canary: boolean, problems: string[], li
       lab.drawing = false;
       holdAnimalsHome(true);
       holdAnimalsHome(false);
-      Object.assign(a, { until: G.time + 12, met: false, does: 'look' });
+      Object.assign(a, { until: G.time + 12, met: false, asks: 0, does: 'look' });
       const x = a.x, z = a.z + 1.55;
       p.place(new Vec3(x, footing(x, z), z), Math.PI);
       await lab.step(170);
@@ -143,20 +159,41 @@ export async function petVisit(lab: Lab, canary: boolean, problems: string[], li
         .map(v => v.toFixed(3)).join(', '));
       await lab.step(24);
       await picture(kind + ' back');
+      // Nessa calls on the lane just as the hero releases the sheepdog.
+      // Without player priority the second invitation disappears.
+      if (kind === 'dog') householdStudy.at = 19;
       if (petBusy()) await lab.press('Escape');
       await lab.step(3);
       if (a.pose.stroke || petBusy() || cameraStaged() || p.inScene || p.seized
         || p.scenePose) problems.push('Visit did not release ' + kind + [petBusy(), cameraStaged(), p.inScene,
           p.seized, !!p.scenePose]);
-      await lab.step(65);
+      // Reopen from the player's invitation, after the return camera and the visit cooldown.
+      // A pet that moves away or fails to offer a second visit must still fail this check.
+      const state = () => kind + ' ' + a.bout + ' at ' + [a.x, a.z].map(n => n.toFixed(2))
+        + ', speed ' + a.speed.toFixed(2) + ', camera ' + cameraStaged() + ', busy ' + petBusy()
+        + ', wary ' + wary(p, a.animal) + ', hero ' + [p.pos.x, p.pos.z].map(n => n.toFixed(2));
+      let frames = 0;
+      while (!petButton('meet') && frames < 120) {
+        await lab.step(3);
+        frames += 3;
+      }
+      if (!petButton('meet')) throw new Error('No second invitation within two seconds for ' + state());
+      if (kind === 'dog') {
+        if (invitation.who !== 'nessa' || invitation.time > -2.5) {
+          problems.push('Missing competing invitation from Nessa, got ' + invitation.who + ' at ' + invitation.time);
+        }
+        householdStudy.at = 45;
+      }
+      lines.push(kind + ' offered a second visit after ' + frames + ' frames');
       await lab.press('KeyE');
       await lab.step(4);
+      if (!petBusy()) throw new Error('Second invitation did not open for ' + state());
       await touchMode(lab);
       await picture(kind + ' touch');
       const button = petButton('treat');
       if (!button || button.h < 43 || button.x < 0 || button.x + button.w > innerWidth
         || button.y + button.h > innerHeight)
-        throw new Error('Treat button out of reach ' + JSON.stringify(button));
+        throw new Error('Treat button out of reach ' + JSON.stringify(button) + ' for ' + state());
       await lab.tap({ x: button.x + button.w / 2, y: button.y + button.h / 2 });
       await lab.step(3);
       await mouseBack(lab);
@@ -246,6 +283,8 @@ export async function petVisit(lab: Lab, canary: boolean, problems: string[], li
     if (familiar(p, pets[2].animal)) problems.push('The other cat inherited a friendship');
     return pictures;
   } finally {
+    householdStudy.at = at;
+    householdStudy.hour = hour;
     choose('leave');
     lab.drawing = true;
     writeSeen(key, saveSlot(), before);

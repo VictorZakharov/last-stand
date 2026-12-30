@@ -32,7 +32,7 @@ import { nearestOfRiver } from '../world/river/water';
 import { roosters } from '../core/sounds/rooster';
 import { buildLater } from './behind';
 import { familiar, frighten, petId, wary } from './petTrust';
-import { petFrame, visitingHero } from './petVisits';
+import { PET_PAUSE, PET_RANGE, petFrame, visitingHero } from './petVisits';
 import { invitation, MEET, settled, stroke } from '../world/dogGreeting';
 import { Scuffle } from './roosterScuffle';
 import { footing } from '../world/footing';
@@ -522,6 +522,12 @@ function toNeighbour(a: Roaming, t: number) {
     return true;
   }
   if (busy || invitation.time > -2.5 || t < a.asks || a.bout !== 'day') return false;
+  // A resident mustn't take the dog away between a player's stroke and treat.
+  // Consider guests too, but leave an existing visit on the lane uninterrupted.
+  for (const h of heroes.values()) {
+    if (h.still >= PET_PAUSE && Math.hypot(h.x - a.x, h.z - a.z) <= PET_RANGE
+        && !wary(h.who, a.animal) && openWay(a.x, a.z, h.x, h.z, 0.08)) return false;
+  }
   const gap = Math.hypot(a.x - MEET.x, a.z - MEET.z);
   if (gap > 11.5) return false;
   const path = wayRound(a.x, a.z, MEET.x, MEET.z, a.habits.body);
@@ -559,7 +565,7 @@ function thinks(a: Roaming, t: number): void {
       stops(a, 'look', 1);
     }
     // Let a stranger wait still for the invitation without bringing a pet to their feet.
-    if (a.bout === 'day' && away < 3.25 && h.still > 0.26 && !familiar(h.who, a.animal)
+    if (a.bout === 'day' && away <= PET_RANGE && h.still >= PET_PAUSE && !familiar(h.who, a.animal)
         && openWay(a.x, a.z, h.x, h.z, 0.08)) {
       if (a.way.length || a.faces === null || t > a.until) stops(a, 'look', 4, Math.atan2(h.x - a.x, h.z - a.z));
       return;

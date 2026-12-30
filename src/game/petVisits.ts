@@ -195,6 +195,8 @@ export function petKeys(): boolean {
 }
 
 export const petBusy = (): boolean => !!visit;
+/** Distance and quiet pause shared with the outdoor leader when a resident calls the dog. */
+export const PET_RANGE = 3.25, PET_PAUSE = 0.28;
 takeKeyWhen(() => !!invitation || !!visit);
 offerUseWhen(() => invitation && !visit ? { verb: 'Meet', use: () => choose('meet') } : null);
 
@@ -379,8 +381,8 @@ export function petFrame(dt: number, active: boolean, pets: Roaming[], still: nu
     else fetchBall(v, t, dt);
     return;
   }
-  if (allowed && still >= 0.28 && G.time > after && !hero.walkTo) {
-    let best = 3.25;
+  if (allowed && still >= PET_PAUSE && G.time > after && !hero.walkTo) {
+    let best = PET_RANGE;
     for (const a of pets) {
       const d = dist(a, hero);
       if (!petId(a.animal) || d > best || Array.from(remote.values()).some(peer => peer.a === a) || wary(hero, a.animal) || !['come', 'day', 'follow', 'rub', 'play'].includes(a.bout)
