@@ -208,8 +208,17 @@ export async function openPatchLink(patch: SDK, plan: { max: number } | { code: 
       host(id) { hooks.hostChanged(id); },
       close(e) { end(e.code, true); },
       error(e) { end(e.code); },
-      message(value, source) {
+      message(value, source, at) {
         if (source !== null || !value || typeof value !== 'object') return;
+        if (Array.isArray(value)) {
+          if (incoming || value.length > 64) return end('Invalid Patch batch');
+          for (const packet of value) {
+            if (closed) return;
+            if (!packet || typeof packet !== 'object' || Array.isArray(packet) || 'piece' in packet) return end('Invalid Patch batch');
+            events.message(packet, null, at);
+          }
+          return;
+        }
         if ('piece' in value) {
           if (!incoming) {
             incoming = new Assembly();

@@ -91,13 +91,14 @@ export function prepare(room, game, save, alone) {
     game.revived = false;
     save.attempts++;
   }
-  if (game.loading) load(room, game, save);
+  if (game.loading) load(room, game, save, alone);
   else if (catchUp(save, game, alone)) ready(room, game, save);
 }
 
 // Patch's clock can stand still inside a handler. Bound the work by pieces of the arena instead.
 // Give each builder piece three ticks of budget. The wall yields every twelve slices or sooner.
-function load(room, game, save) {
+// Leave space for an already running fight and its checkpoints during the second build.
+function load(room, game, save, alone) {
   const pending = game.loading;
   if (pending.wait > 0) { pending.wait--; return; }
   // (the arena stands: what of it a save can name, the same in the live room and in one made again)
@@ -107,10 +108,11 @@ function load(room, game, save) {
     if (!game.replay) ready(room, game, save);
     return;
   }
-  for (let i = 0; i < 3; i++) {
+  const pieces = alone ? 3 : 2;
+  for (let i = 0; i < pieces; i++) {
     const piece = pending.steps.next();
     if (piece.done) {
-      pending.naming = game.peer.nameArena();
+      pending.naming = game.peer.nameArena(alone ? undefined : 3000);
       return;
     }
     if (piece.value !== 'wall') { pending.wait = 2; return; }
@@ -172,14 +174,33 @@ function notify(room, game, t) {
 
 /** What the fight has said, sent. Each packet says which of the room's fights speaks, the first by saying nothing. */
 export function flush(room, game) {
-  for (const { ch, data, to } of game.out.splice(0)) say(room, game.fs, ch, data, to);
+  const { out } = game, by = FIGHTS.indexOf(game.fs);
+  for (let i = 0; i < out.length;) {
+    const { to } = out[i];
+    const messages = [];
+    // AI reports and the world often address the same party in one tick. Never
+    // combine across a private message, or even a different recipient order.
+    do {
+      const { ch, data } = out[i++];
+      messages.push(by ? { ch, data, by } : { ch, data });
+    } while (i < out.length && messages.length < 64 && sameSeats(to, out[i].to));
+    sendReliable(room, messages.length === 1 ? messages[0] : messages, audience(room, to));
+  }
+  out.length = 0;
+}
+
+function sameSeats(a, b) {
+  return a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((id, i) => id === b[i]));
+}
+
+function audience(room, to) {
+  return Array.isArray(to) && to.length === room.players.length && room.players.every(p => to.includes(p.id)) ? undefined : to;
 }
 
 /** `data` from fight server `fs` to `to`: one player, several, or everyone. */
 export function say(room, fs, ch, data, to) {
-  const all = Array.isArray(to) && to.length === room.players.length && room.players.every(p => to.includes(p.id));
   const by = FIGHTS.indexOf(fs);
-  sendReliable(room, by ? { ch, data, by } : { ch, data }, all ? undefined : to);
+  sendReliable(room, by ? { ch, data, by } : { ch, data }, audience(room, to));
 }
 
 /** Player `id` gone from the fight: out of the room, or its host's word that he's back in the village. */

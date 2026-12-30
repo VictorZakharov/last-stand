@@ -5,7 +5,6 @@
 import { fork } from 'node:child_process';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { aiSpecs } from './aiSpecs.ts';
 import { Fight, Script, sweepCrowd } from './played.mjs';
 import { bossWaves } from './saves.mjs';
 
@@ -17,7 +16,9 @@ const CANARY_AT = 100;
 /** the first ticks aren't timed: the code is still being compiled */
 const WARMING = 150;
 
-function fights() {
+async function fights() {
+  // Only the parent generates loadouts. The workers play the exact commands it sends.
+  const { aiSpecs } = await import('./aiSpecs.ts');
   return ['crypt', 'forest'].flatMap((biome) => [
     ...bossWaves(biome).map(([wave, boss]) => ({ name: `${biome}: ${boss}`, biome, wave, ticks: 1200 })),
     { name: `${biome}: a crowd`, biome, wave: 39, ticks: 700 },
@@ -75,7 +76,7 @@ async function kills(other) {
 async function main([file, flag]) {
   if (!file) throw new Error('Which build beside this one? node server/patch/compare.mjs <other>/fight.js [--canary|--kills]');
   if (flag === '--kills') return kills(resolve(file));
-  const canary = flag === '--canary', other = resolve(file), jobs = fights().map((options, turn) => ({ options, other, canary, turn: turn % 2 }));
+  const canary = flag === '--canary', other = resolve(file), jobs = (await fights()).map((options, turn) => ({ options, other, canary, turn: turn % 2 }));
   let failed = 0;
   const sums = [0, 0];
   const worker = async () => {

@@ -505,7 +505,28 @@ export class Enemy {
     return this.swarmY;
   }
   get crowdMember(): { readonly model: Model; readonly castsShadow: boolean } { return this.rig ? this.rig.crowdBody : this; }
-  get model(): Model { return this.ownModel ?? this.rig?.model ?? this.tplModel!; }
+  /** Root placement and stripping geometry at spawn. Does not evaluate limb positions. */
+  get builtModel(): Model { return this.ownModel ?? this.rig?.model ?? this.tplModel!; }
+  // A Patch fight never draws a body. Until combat asks for a joint, only its latest pose matters.
+  // Once a reader can hold a joint across ticks, keep the rig live for the rest of its life.
+  declare private pendingPose?: AnimState | null;
+  get model(): Model {
+    const model = this.posedModel;
+    if (ROOM_FOES) this.pendingPose = null;
+    return model;
+  }
+
+  /** For an immediate position sample. Use model instead if a reference can escape this step. */
+  get posedModel(): Model {
+    const model = this.builtModel;
+    if (ROOM_FOES && this.pendingPose) {
+      const pose = this.pendingPose;
+      this.pendingPose = undefined;
+      model.animate(pose);
+      if (pose.dt > 0) this.look!.apply();
+    }
+    return model;
+  }
   get obj(): Node {
     if (this.ownObj) return this.ownObj;
     if (this.rig) return this.rig.obj;
@@ -1381,7 +1402,7 @@ export class Enemy {
     if (speedSq < 1e-8) return;
     const speed = Math.sqrt(speedSq);
     const gait = speed * gaitRate(speed, this.unitLegLen) * (this.def.gait ?? 2.3) / 2.3;
-    if (this.inSwarm || !this.hasRig) {
+    if (ROOM_FOES || this.inSwarm || !this.hasRig) {
       this.phase += dt * gait;
       return;
     }
@@ -1494,12 +1515,13 @@ export class Enemy {
     if (folds) this.folded = Math.min(CARRY.folded + CARRY.uneven * ownShare(this.id, 2), this.folded + dt * 3.2);
     else if (!this.felled || this.felled.t > this.folded) this.folded = Math.max(0, this.folded - dt * 1.1);
     this.driven = damp(this.driven, rammed ? -(folds ? CARRY.leans : CARRY.driven) : 0, this.tossed ? 7 : 18, dt);
-    this.model.root.rotation.set(this.tossed && !this.felled ? Math.max(-CARRY.tilt, tipOf(this.tossed) + this.driven) : -0.095 * back + 0.18 * crush + leanOn + this.driven,
+    const model = this.builtModel;
+    model.root.rotation.set(this.tossed && !this.felled ? Math.max(-CARRY.tilt, tipOf(this.tossed) + this.driven) : -0.095 * back + 0.18 * crush + leanOn + this.driven,
       this.facing + (sprawl?.turn ?? 0) + foldTurn, 0.105 * twist - leanAside + (sprawl?.roll ?? 0) + foldRoll, 'YXZ');
     // (from afar its body drawn from fewer triangles, as a hero's: models/farDetail.ts)
     crowdFar(this.rig ? this.rig.crowdBody : this, camDist);
     // the leg IK only where its feet are seen: in view and (on Low) near the player
-    const legs = this.model.joints?.root.userData.legs as LegIK | undefined;
+    const legs = model.joints?.root.userData.legs as LegIK | undefined;
     const q = QUALITY[qualityLevel()];
     if (legs || q.poseEvery > 1) {
       const h = this.height, me = G.player, range = q.ikRange;
@@ -1547,8 +1569,18 @@ export class Enemy {
       this.model.look!(st, body.outputs);
       return;
     }
-    this.model.animate(st);
-    this.lookAtTarget(dt);
+    // A scripted walk starts from rest each time. Its first step sets the eye height and
+    // the four look slots. The standalone script has no target, LookAt tracks it separately.
+    if (ROOM_FOES && this.pendingPose !== null && this.look && model.pose?.compiled.kept === 4 && !this.boss) {
+      if (dt > 0) {
+        const target = this.lookTarget();
+        this.look.track(dt, _lookFrom, this.facing, target);
+      }
+      this.pendingPose = st;
+      return;
+    }
+    model.animate(st);
+    this.lookAtTarget(dt, model);
   }
 
   /** Its body in the engine's crowd, joined as it's first posed in the engine (none: posed in script). */
@@ -1589,8 +1621,8 @@ export class Enemy {
     return w.windup / Math.max(0.01, w.windup + w.recover);
   }
 
-  private lookAtTarget(dt: number): void {
-    const j = this.model.joints;
+  private lookAtTarget(dt: number, model: Model): void {
+    const j = model.joints;
     if (!j || this.def.dummy) return;
     const look = this.look ??= new LookAt(j);
     const target = this.lookTarget();
@@ -1903,7 +1935,7 @@ export class Enemy {
     this.meter?.dispose();
     G.scene.remove(this.obj);
     if (import.meta.env?.FIGHT_SERVER) {
-      this.model.dispose();
+      this.builtModel.dispose();
       return;
     }
     // model geometry is built per enemy; free it (the aura ring is shared)

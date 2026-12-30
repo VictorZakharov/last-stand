@@ -4125,6 +4125,12 @@ export class LookAt {
    *  0..1; `idle`: standing with nothing cast or aimed, when with no target he glances round now and then */
   update(dt: number, from: Vec3, facing: number, target: Vec3 | null, weight = 1, idle = false): void {
     if (!IK || dt <= 0) return;
+    this.track(dt, from, facing, target, weight, idle);
+    this.apply();
+  }
+
+  /** Smoothing depends on every step even if nobody reads the joints this step. */
+  track(dt: number, from: Vec3, facing: number, target: Vec3 | null, weight = 1, idle = false): void {
     this.glance?.update(dt, idle && !target);
     const j = this.j, sc = j.root.scale.x;
     let ty = 0, tp = 0;
@@ -4142,6 +4148,11 @@ export class LookAt {
     }
     this.yaw = damp(this.yaw, ty * weight, 7, dt);
     this.pitch = damp(this.pitch, tp * weight, 7, dt);
+  }
+
+  /** Add the tracked turn once, just after posing the body. */
+  apply(): void {
+    const j = this.j;
     // (the turn starts low: the chest takes a share, the neck and head the rest)
     j.chest.rotation.y += this.yaw * 0.2;
     j.neck.rotation.y += this.yaw * 0.3;

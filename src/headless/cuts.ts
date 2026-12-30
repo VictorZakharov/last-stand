@@ -44,8 +44,8 @@ function namedParts(enemy: Enemy): Set<Node> {
     else if (depth > 0 || !value || typeof value !== 'object') return;
     else for (const inner of Object.values(value)) take(inner, depth + 1);
   };
-  for (const value of Object.values(enemy.model)) take(value);
-  enemy.model.root.traverse((part) => {
+  for (const value of Object.values(enemy.builtModel)) take(value);
+  enemy.builtModel.root.traverse((part) => {
     for (const value of Object.values(part.userData)) take(value);
   });
   return named;
@@ -58,7 +58,7 @@ function rigidPartsOff(enemy: Enemy): void {
   if (enemy.boss) return;
   const named = namedParts(enemy);
   const off: Mesh[] = [];
-  enemy.model.root.traverse((part) => {
+  enemy.builtModel.root.traverse((part) => {
     const mesh = part as Mesh;
     if (!mesh.isMesh || (mesh as SkinnedMesh).isSkinnedMesh || mesh.children.length) return;
     if (named.has(mesh) || Object.keys(mesh.userData).length) return;

@@ -174,7 +174,11 @@ export function catchUp(save, game, alone) {
     return false;
   }
   let remaining = INPUTS_PER_TICK;
-  for (let n = 0; n < (alone ? STEPS_ALONE : STEPS_BESIDE); n++) {
+  // An AI replay also runs the brains and skills of up to four heroes. Beside a live
+  // group, give it one ordinary combat step per tick, just as when both are running.
+  const steps = alone ? STEPS_ALONE : STEPS_BESIDE;
+  const limit = save.start.ai?.length ? steps / 2 : steps;
+  for (let n = 0; n < limit; n++) {
     while (game.cursor < save.inputs.length) {
       const [tick, index, action] = save.inputs[game.cursor];
       if (!countIn(tick, save.ticks) || tick < game.tick) throw Error('Invalid replay order');

@@ -1,25 +1,35 @@
 # `lab patch`
 
-`npm run lab -- patch [--biome crypt|forest] [--groups 1|2] [--ai] [--active] [--wave n] [--seconds n] [--recover] [--profile]`
+`npm run lab -- patch [--biome crypt|forest] [--groups 1|2] [--ai] [--active] [--unseen] [--built folder] [--wave n] [--seconds n] [--recover] [--profile]`
 builds the optional server, then runs the emitted handlers locally in a fresh Node process for each room. Use
 `--profile` to see the functions in `out/profile/patch-<room>.cpuprofile`. That run leaves a readable build in
-server/patch/dist. Rebuild without the flag for size or timing comparisons.
+server/patch/dist. Rebuild without the flag for size or timing comparisons. Use `--built server/patch/dist/server`
+to reuse the current emitted files, or give the folder of another complete build to measure it with the same lab.
+The cold recovery process reads the same build.
 
 One hero and 63 mob players join a room, or with `--groups 2` four heroes and 28 mob players in each arena at once.
 With `--ai` all 64 are mob players, against four Expert AI heroes a group that the server plays.
 A guest tries to start the fight first and must fail. Everyone readies up. The measure requires all 64 greetings, a
 shared ready signal, a running fight and its snapshots with heroes and foes in them. With `--active` every player
-moves, strikes or steers a possessed foe at the game's rate, else they stand and listen. `--wave 39 --seconds 20` is a
-crowd.
+reports at full rate, else they stand and listen. Add `--unseen` to use the page's real cadence for hidden heroes.
+Possessed foes still get steering commands at 20 Hz. A long partner list goes over the reliable channel while
+short controls fit in the stream. `--wave 39 --seconds 20` is a crowd.
 
-`--recover` gives a cold process only the saved JSON. It measures the recovery separately, including parsing that JSON.
+`--recover` gives a cold process only the saved JSON. It measures the handlers during recovery separately, after parsing
+that JSON.
 Every one of the next snapshots, and all the AI heroes do, must match the uninterrupted process.
 
-Figures are time inside the handlers, beside the whole process's user and system time in brackets (its helper threads
-too; Windows rounds short samples to clock quanta). The simulated clock stands still inside a handler. The first second
-includes joins, start and ready messages. The peak is the busiest rolling window of 30 ticks. Compare with the
-[SDK's approximate 500 ms per second](https://docs.patch.gg/game-sdk) as a local estimate. This excludes module import,
-SDK calls, network and saving room memory. Use the sandbox to verify those costs before release.
+The budget comparison uses the busiest rolling 30 ticks of CPU on the handler thread, including joins and start
+in the first window. The printed input and tick costs are for that same window. On older Node versions without
+`threadCpuUsage`, this falls back to whole-process CPU. Windows rounds short samples to clock quanta. A zero
+input reading can still represent real work. The separate send checks serialize the outgoing data and check
+delivery locally. Send counts and KB/s are reliable SDK calls and their payloads, averaged over setup and combat.
+Stream calls are counted separately. One broadcast counts once.
+
+Wall time in handlers and process CPU (including helper threads and the lab's traffic) are separate peaks.
+The simulated clock stands still inside a handler. Compare with the [SDK's approximate 500 ms per second](https://docs.patch.gg/game-sdk)
+as a local estimate. This excludes module import, the actual SDK, network and saving room memory. Patch charges
+persistence to the same budget. Verify those costs on the host before release.
 
 ## `--player`
 

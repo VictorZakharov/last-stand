@@ -103,6 +103,8 @@ export function* nameArena(slice = 6000): Generator<void> {
   const waiting: unknown[] = [...values, ...holders];
   for (let i = 0; i < lets.length; i += 2) waiting.push(lets[i]());
   for (let done = 0; waiting.length; done++) {
+    // Count repeated references too. A continue at a boundary used to skip an entire yield.
+    if (done && done % slice === 0) yield;
     const thing = waiting.pop();
     if (!isThing(thing) || numberOf.has(thing)) continue;
     numberOf.set(thing, things.length);
@@ -111,13 +113,13 @@ export function* nameArena(slice = 6000): Generator<void> {
     if (isPlace(thing)) continue;
     if (thing instanceof Node && moves(thing)) moving.push({ node: thing, at: things.length - 1, was: placed(thing) });
     for (const held of holds(thing)) if (isThing(held)) waiting.push(held);
-    if (done % slice === slice - 1) yield;
   }
   yield;
   const seen = new Set<Thing>(), state: unknown[] = [...holders];
   for (let i = 0; i < lets.length; i += 2) state.push(lets[i]());
   const from = names.length ? new Map<unknown, string>(state.map((thing, i) => [thing, [...names[1], ...names[0]][i]])) : null;
-  while (state.length) {
+  for (let done = 0; state.length; done++) {
+    if (done && done % slice === 0) yield;
     const thing = state.pop();
     if (!isThing(thing) || seen.has(thing)) continue;
     seen.add(thing);
@@ -346,6 +348,13 @@ class Freezer {
 
   /** How a node stands otherwise than it did: which parts (a bit each), then their numbers. */
   private moved(node: Node, was: Place): Cell[] | null {
+    // Most joints in a crowd have never moved. Avoid four arrays per joint on that path.
+    const { position: p, rotation: r, scale: s } = node;
+    const [pos, turn, size, shown] = was;
+    if (turn.length === 3 && !r.stale && r.order === 'XYZ' && node.visible === shown[0]
+      && Object.is(p.x, pos[0]) && Object.is(p.y, pos[1]) && Object.is(p.z, pos[2])
+      && Object.is(r.x, turn[0]) && Object.is(r.y, turn[1]) && Object.is(r.z, turn[2])
+      && Object.is(s.x, size[0]) && Object.is(s.y, size[1]) && Object.is(s.z, size[2])) return null;
     const out: Cell[] = [0];
     placed(node).forEach((now, part) => {
       if (same(now, was[part])) return;
@@ -392,16 +401,18 @@ class Freezer {
   /** The weak maps' and sets' entries for what the fight holds, which may bring more of them. */
   private writeWeak(): void {
     const maps = holders.flatMap((map, i) => isWeak(map) ? [{ map, row: [i] as Cell[] }] : []);
-    const isKey = (thing: Thing) => typeof thing === 'object' && keysOf(thing).length > 0;
-    const keys = [...kept.map(({ thing }) => thing), ...this.queue].filter(isKey);
+    // Empty objects and lists have no stored weak entries. Only inspect the shape
+    // after a hit, instead of interning every live object's keys on every save.
+    const keys = [...kept.map(({ thing }) => thing), ...this.queue];
     for (let i = 0; i < keys.length; i++) {
+      if (typeof keys[i] !== 'object') continue;
       for (const { map, row } of maps) {
-        if (!map.has(keys[i])) continue;
+        if (!map.has(keys[i]) || !keysOf(keys[i]).length) continue;
         const before = this.queue.length;
         row.push(this.cell(keys[i]));
         if (map instanceof WeakMap) row.push(this.cell(map.get(keys[i])));
         this.drain();
-        keys.push(...this.queue.slice(before).filter(isKey));
+        keys.push(...this.queue.slice(before));
       }
     }
     for (const { row } of maps) if (row.length > 1) this.out.weak.push(row);

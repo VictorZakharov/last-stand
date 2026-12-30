@@ -3,14 +3,16 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import server from '../../../server/patch/dist/server/room.js';
 import { PatchLoad, TICK_RATE } from './patchLoad.mjs';
 
-const { groups, seconds, active, recover } = JSON.parse(process.argv[2]);
+const { groups, seconds, active, recover, unseen, entry } = JSON.parse(process.argv[2]);
+const { default: server } = await import(entry);
 /** the last seconds, over which a tick that writes the fight down is held to those that only step it */
 const STEADY = 5;
 
-const load = new PatchLoad(server, groups, { active });
+// The resumed process only consumes the saved specs. Never boot the game to generate them twice.
+const aiSpecs = groups.some(group => group.ai) ? (await import('../../../server/patch/aiSpecs.ts')).aiSpecs : undefined;
+const load = new PatchLoad(server, groups, { active, unseen, aiSpecs });
 const joins = load.join(), start = load.start();
 while (load.groups.some((group) => !group.ready) && load.ticks.length < 600) await load.tick();
 assert.ok(load.groups.every((group) => group.ready), 'every arena stood within 20 seconds');
@@ -27,6 +29,7 @@ for (let i = 0, before; i < seconds * TICK_RATE; i++) {
 }
 const middle = (list) => list.sort((a, b) => a - b)[list.length >> 1] ?? 0;
 const result = {
+  cpu: process.threadCpuUsage ? 'thread' : 'process', streams: load.streams,
   joins, start, loading, seconds: load.ticks.length / TICK_RATE, setup: load.busiest(), combat: load.busiest(loading + TICK_RATE), saved,
   write: middle(wrote) - middle(stepped), heap: process.memoryUsage().heapUsed,
   sends: { ...load.sends, second: load.sends.count / (load.ticks.length / TICK_RATE) },
@@ -41,7 +44,7 @@ if (recover) {
   const memory = JSON.stringify(load.room.memory);
   for (const group of load.groups) group.worlds.length = group.aiWords.length = 0;
   const child = fileURLToPath(new URL('./patchResume.mjs', import.meta.url));
-  const resumed = JSON.parse(execFileSync(process.execPath, [child, JSON.stringify(groups)], {
+  const resumed = JSON.parse(execFileSync(process.execPath, [child, JSON.stringify(groups), entry], {
     input: memory, encoding: 'utf8', timeout: 30000,
   }));
   for (let i = 0; i < resumed.ticks + TICK_RATE; i++) await load.tick();
