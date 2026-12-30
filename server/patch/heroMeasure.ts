@@ -5,7 +5,7 @@ import './pageStandIns.ts';
 import { CLASSES, CLASS_IDS } from '../../src/data/classes';
 import { Vec3, type Node } from '../../src/engine/api/index.ts';
 import { MODELS } from '../../src/entities/models/index';
-import { gearOf, isTwoHanded, makeItem } from '../../src/loot/items';
+import { basesFor, gearOf, isTwoHanded, makeItem } from '../../src/loot/items';
 import type { AnimState, ClassDef, Item } from '../../src/types';
 import { HERO_BODIES } from './heroBodies.ts';
 
@@ -15,7 +15,7 @@ type Action = NonNullable<AnimState['action']>;
 export interface HeroPlaces {
   height: number;
   scale: number;
-  palm: Place;
+  palms: Record<string, Place>;
   /** by weapon, then by action, as it strikes */
   tips: Record<string, Record<string, Place>>;
 }
@@ -23,18 +23,13 @@ export interface HeroPlaces {
 const STEP = 1 / 30, SETTLED = 40;
 /** the moment of an action its shot leaves at, and the steps up to it */
 const STRIKE = 0.5, STEPS = 10;
-/** enough rolls to meet every weapon a class can find */
-const ROLLS = 150;
 
 /** Each kind of weapon an AI hero of `cls` may carry (`aiHeroSpecs`: one-handed, where the class wears an offhand). */
 function weapons(cls: ClassDef): Item[] {
   const offhand = cls.starterGear.some((gear) => gear.slot === 'offhand');
-  const found = new Map<string, Item>();
-  for (let i = 0; i < ROLLS; i++) {
-    const item = makeItem({ slot: 'weapon', rarity: 'rare', ilvl: 5, cls, school: cls.schools?.roll[0] });
-    if (!offhand || !isTwoHanded(item, cls)) found.set(item.base, item);
-  }
-  return [...found.values()];
+  return basesFor('weapon', cls)
+    .map(base => makeItem({ slot: 'weapon', base, rarity: 'rare', ilvl: 5, cls, school: cls.schools?.roll[0] }))
+    .filter(item => !offhand || !isTwoHanded(item, cls));
 }
 
 function measure(id: string): HeroPlaces {
@@ -58,15 +53,16 @@ function measure(id: string): HeroPlaces {
     settle();
     return place;
   };
-  const cls = CLASSES[id], tips: HeroPlaces['tips'] = {};
+  const cls = CLASSES[id], tips: HeroPlaces['tips'] = {}, palms: HeroPlaces['palms'] = {};
   const offhand = cls.starterGear.some((gear) => gear.slot === 'offhand') && makeItem({ slot: 'offhand', rarity: 'rare', ilvl: 5, cls });
   for (const weapon of weapons(cls)) {
     model.setGear?.(gearOf(cls, { weapon, ...(offhand && { offhand }) }));
     settle();
+    palms[weapon.base] = placeOf(model.palm!);
     tips[weapon.base] = { rest: placeOf(model.tip!) };
     for (const name of Object.keys(HERO_BODIES[id].tips)) if (name !== 'rest') tips[weapon.base][name] = struck(name);
   }
-  return { height: model.height, scale: model.root.scale.x, palm: placeOf(model.palm!), tips };
+  return { height: model.height, scale: model.root.scale.x, palms, tips };
 }
 
 export const heroes = CLASS_IDS;
