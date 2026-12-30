@@ -1,4 +1,6 @@
 // Build the exact SDK handlers, then measure each cold room in a fresh Node process.
+import { relativeCost } from '../patchMeasure.mjs';
+
 /** the platform's allowance: handlers' CPU a second, and what it keeps of a room */
 const BUDGET_MS = 500, MEMORY_BYTES = 512_000;
 const ARENAS = ['crypt', 'forest'];
@@ -17,6 +19,12 @@ function rooms({ biome, groups, wave, ai, full }) {
 
 const whole = (value) => Math.round(value);
 
+function measured(name, { count, total, median, p99, peak, heap }) {
+  const memory = heap ? `, estimated JS allocations ${whole(heap / 1024)} KiB total` : '';
+  return `  ${name} CPU (${count}) median ${median.toFixed(2)} ms, p99 ${p99.toFixed(2)} ms,`
+    + ` peak ${peak.toFixed(2)} ms, total ${total.toFixed(2)} ms${memory}.`;
+}
+
 /** What one room's process measured, in lines. */
 function report(name, result) {
   const { joins, start, loading, setup, combat, saved, write, heap, sends, groups, recovery } = result;
@@ -31,8 +39,9 @@ function report(name, result) {
     `  ${whole(result.streams / result.seconds)} outgoing stream calls a second.`,
     ...groups.map((group) => `  ${group.biome}: ${group.worlds} worlds, up to ${group.most} foes, ${group.held} possessed at the end`
       + (group.ai ? `, ${group.ai} reports of its AI heroes.` : '.')),
-    `  Kept every second: ${saved} bytes at most, ${write.toFixed(1)} ms to write. ${whole(sends.second)} sends a second, `
-      + `the largest ${sends.largest} bytes, ${whole(sends.bytes / 1000 / result.seconds)} KB a second. Heap ${whole(heap / 1e6)} MB.`,
+    `  Kept every second: ${saved} bytes at most, ${write.toFixed(1)} ms median tick difference. `
+      + `${whole(sends.second)} sends a second, the largest ${sends.largest} bytes, `
+      + `${whole(sends.bytes / 1000 / result.seconds)} KB a second. Heap ${whole(heap / 1e6)} MB.`,
   ];
   for (const { biome, controls, full } of groups) {
     lines.push(`  ${biome}: up to ${controls.peak} foes steered together, ${controls.heroes} AI heroes reporting.`);
@@ -41,9 +50,21 @@ function report(name, result) {
         + ` continuously, averaging ${whole(controls.average)} ms of handler CPU per second during that stretch.`);
     }
   }
+  if (result.paced) {
+    const { ticks, late, p99, most, rss, elapsed, writes, lateWrites, throttles } = result.paced;
+    lines.push(`  ${ticks} combat ticks in ${elapsed.toFixed(2)} s. Handler p99 ${p99.toFixed(2)} ms,`
+      + ` worst ${most.toFixed(2)} ms, ${late} over 33.33 ms. Peak worker RSS ${whole(rss / 1024)} MiB.`);
+    lines.push(measured('Combat tick', result.paced.cpu), measured('Save', result.paced.save));
+    const ratio = relativeCost(result.paced.cpu, result.paced.save);
+    if (ratio !== undefined) lines.push(`  Mean save CPU equals ${ratio.toFixed(2)} ticks of other handler work.`);
+    lines.push(`  ${lateWrites} of ${writes} checkpoint ticks over budget. Quota throttles in combat: ${throttles}.`);
+  }
   if (result.poses) lines.push('  Foes at checkpoints (pose scripts / bodies): ' + result.poses);
   if (recovery) {
     lines.push(cost('Recovery', recovery));
+    if (recovery.restore) {
+      lines.push(measured('Recovery tick', recovery.cpu), measured('Restore slice', recovery.restore));
+    }
     const delays = recovery.back.map((n) => (n / 30).toFixed(1) + ' s').join(' and ');
     lines.push(`  Recovery from ${recovery.bytes} bytes: back after ${delays}, `
       + `busiest second ${whole(recovery.second)} (${whole(recovery.process)}), worst tick ${whole(recovery.tick)}. `
@@ -61,6 +82,8 @@ export default {
     built: { kind: 'text', usage: 'folder', help: 'use a saved build containing room.js, skipping the server build' },
     unseen: { kind: 'switch', help: 'with --active, send hidden heroes less often but steer at full rate' },
     biome: { kind: 'choice', choices: ['forest', 'crypt'], usage: 'forest|crypt', help: 'only this arena (default both)' },
+    cpus: { kind: 'number', usage: 'n', help: 'Docker CPU quota in cores (default 1)' },
+    docker: { kind: 'switch', help: 'pace the local fight at 30 Hz in an offline node:24-alpine container' },
     full: { kind: 'switch', help: 'require 64 players steering and attacking four live Expert AI heroes together' },
     groups: { kind: 'number', usage: '1|2', default: 1, help: '2: one room with a group in each arena at once, 32 players each' },
     player: { kind: 'switch', help: 'after build and build:patch, play a private room in two browser pages and compare the web build' },
@@ -71,7 +94,14 @@ export default {
     seconds: { kind: 'number', usage: 'n', help: 'how long it is fought (10 seconds, 20 with --full)' },
     wave: { kind: 'number', usage: 'n', help: 'the wave fought (1, or 119 with --full)' },
   },
-  async run({ biome, groups, ai, profile, recover, player, part, wave, seconds, active, built, unseen, poses, full }) {
+  async run(options) {
+    const { biome, groups, profile, recover, player, part, built, unseen, poses, full, docker } = options;
+    let { ai, wave, seconds, active } = options;
+    const { cpus } = options;
+    if (cpus !== undefined && (!docker || !Number.isFinite(cpus) || cpus <= 0)) {
+      throw Error('--cpus requires --docker and a positive CPU quota');
+    }
+    if (docker && (player || profile)) throw Error('--docker measures a built room without --player or --profile');
     if (full) {
       if (groups !== 1 || player) throw Error('--full needs one group in the local handler test');
       active = true;
@@ -94,17 +124,21 @@ export default {
     const entry = pathToFileURL(resolve(REPO, built || 'server/patch/dist/server', 'room.js')).href;
     if (built) console.log('Using existing handlers from ' + entry);
     console.log('Local time in the handlers (ms), 64 players in a room. No Patch network or persistence.');
+    if (docker) console.log(`Offline Docker, CPU quota ${cpus ?? 1}, 512 MiB. Main fight at 30 Hz.`);
     if (profile) console.log('Profiling a readable build. Run again without --profile to measure the upload.');
     let failed = false;
     for (const room of rooms({ biome, groups, wave, ai, full })) {
       const flags = profile
         ? ['--cpu-prof', '--cpu-prof-dir=' + join(OUT, 'profile'), `--cpu-prof-name=patch-${room.name.replace(' ', '-')}.cpuprofile`]
         : [];
-      const plan = JSON.stringify({ groups: room.groups, seconds, active, recover, unseen, entry, poses });
-      const { stdout } = await run(process.execPath, [...flags, 'tools/lab/node/patchRoom.mjs', plan], {
-        cwd: REPO, timeout: 60000 + seconds * 2000,
-      });
-      const result = JSON.parse(stdout);
+      const plan = { groups: room.groups, seconds, active, recover, unseen, entry, poses };
+      let result;
+      if (docker) result = await (await import('../patchDocker.mjs')).dockerRoom(plan, cpus);
+      else {
+        const args = [...flags, 'tools/lab/node/patchRoom.mjs', JSON.stringify(plan)];
+        const { stdout } = await run(process.execPath, args, { cwd: REPO, timeout: 60000 + seconds * 2000 });
+        result = JSON.parse(stdout);
+      }
       console.log(report(room.name, result));
       const busiest = Math.max(result.setup.handlers, result.recovery?.handlers ?? 0);
       if (busiest >= BUDGET_MS) console.warn(`Reached the approximate ${BUDGET_MS} ms room CPU budget here.`);

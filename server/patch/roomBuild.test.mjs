@@ -134,3 +134,45 @@ test('no cosmetic rolls or updates on the server, with the same hazards and shat
   assert.equal(room.scheduled, 0);
   assert.equal(room.cosmeticRolls, 0);
 });
+
+test('incremental saves track only reachable weak entries and refresh links when traversal changes', async () => {
+  const { module: state } = await runnerImport(resolve(import.meta.dirname, 'freeze.ts'), {
+    root: fight.root, plugins: fight.plugins, resolve: fight.resolve, logLevel: 'error', define: fight.define,
+  });
+  let root;
+  const arena = { id: 8 };
+  const map = new WeakMap([[arena, 42]]), set = new WeakSet();
+  state.bindFight(null, [() => root, v => { root = v; }], [], [map, set, arena]);
+  for (const _ of state.nameArena());
+  const save = () => {
+    const { save, problems } = state.freeze();
+    assert.deepEqual(problems, []);
+    return save;
+  };
+  assert.equal(save().weak[0].at(-1), 42, 'entry present before binding');
+  map.delete(arena);
+  const child = { id: 9 }, other = { extra: -0 };
+  root = { child };
+  set.add(child);
+  map.set(child, other);
+  set.add(other);
+  map.set({}, 55);
+  const first = save();
+  assert.deepEqual(first.weak, [[0, [1], [2]], [1, [1], [2]]]);
+  const original = structuredClone(first);
+  assert.equal(save().rows[0], first.rows[0], 'unchanged record reused');
+  root = [other, root];
+  assert.deepEqual(save().weak, [[0, [3], [1]], [1, [1], [3]]]);
+  set.delete(other);
+  map.delete(child);
+  assert.deepEqual(save().weak, [[1, [3]]]);
+  set.add(other);
+  map.set(child, other);
+  root = root[1];
+  delete root.child;
+  root.changed = child;
+  assert.deepEqual(save().shapes[0], [0, 'changed']);
+  delete root.changed;
+  root.child = child;
+  assert.deepEqual(save(), original, 'same snapshot after delete, reorder and reinsertion');
+});

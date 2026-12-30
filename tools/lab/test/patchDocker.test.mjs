@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import patch from '../node/commands/patch.mjs';
+import { dockerArgs } from '../node/patchDocker.mjs';
+import { allocated, costs, relativeCost } from '../node/patchMeasure.mjs';
+
+test('the Docker lab runs offline with a bounded quota and only read-only worker inputs', () => {
+  const args = dockerArgs('/built server', 100);
+  for (const flag of ['--rm', '--read-only', '--network=none', '--pull=never', '--cpus=1', '--memory=512m']) {
+    assert.ok(args.includes(flag), flag);
+  }
+  const mounts = args.filter((_, index) => args[index - 1] === '--mount');
+  assert.ok(mounts.every(mount => mount.endsWith(',readonly')));
+  const targets = mounts.map(mount => mount.split('target=/trial/')[1].split(',')[0]);
+  assert.deepEqual(targets, [
+    'server/patch/frames.ts', 'server/patch/pack.ts', 'src/net/unseenReports.ts',
+    'tools/lab/node/patchLoad.mjs', 'tools/lab/node/patchMeasure.mjs',
+    'tools/lab/node/patchResume.mjs', 'tools/lab/node/patchRoom.mjs', 'build',
+  ]);
+  assert.ok(args.includes('type=bind,source=/built server,target=/trial/build,readonly'));
+  assert.ok(dockerArgs('/test', 90, 2).includes('--cpus=2'));
+});
+
+test('a Docker measurement cannot silently become a native, browser or profiling run', async () => {
+  await assert.rejects(patch.run({ cpus: 1 }), /--docker/);
+  await assert.rejects(patch.run({ docker: true, cpus: 0 }), /positive CPU/);
+  await assert.rejects(patch.run({ docker: true, profile: true }), /--profile/);
+  await assert.rejects(patch.run({ docker: true, player: true }), /--player/);
+});
+
+test('checkpoint costs include allocations reclaimed during the call and the cold outlier', () => {
+  const heap = usedHeapSize => ({ heapStatistics: { usedHeapSize } });
+  const bytes = allocated(95, 10, [
+    { beforeGC: heap(105), afterGC: heap(25) },
+    { beforeGC: heap(50), afterGC: heap(5) },
+  ]);
+  assert.equal(bytes, 40);
+  const saves = Array.from({ length: 100 }, () => ({ ms: 1, heap: 10 }));
+  saves[0] = { ms: 140, heap: bytes };
+  saves[6].ms = 8;
+  assert.deepEqual(costs(saves), { count: 100, total: 246, heap: 1030, median: 1, p99: 8, peak: 140 });
+  assert.equal(costs([]).peak, 0);
+});
+
+test('checkpoint work relative to combat cancels a uniform change in CPU speed', () => {
+  const ratio = scale => relativeCost({ count: 600, total: 700 * scale }, { count: 20, total: 100 * scale });
+  assert.equal(ratio(1), 5);
+  assert.equal(ratio(3), ratio(1));
+  assert.equal(relativeCost({ count: 5, total: 7 }, { count: 0, total: 0 }), undefined);
+});

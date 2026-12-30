@@ -91,7 +91,11 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   Including the temporary stack and locals once took a 52-foe
   Crypt fight over 200 KB. Nothing may load in its own time (`skulls.ts` replaces a sculpt that did, `load` in room.js
   waits for a boss's code first). What it can't write (a promise, an object of a class it can't make) is a `problem`,
-  and the save is refused: `saves.mjs` fails on any. Weak maps and sets are read by asking them of everything saved.
+  and the save is refused. `saves.mjs` fails on any. Index weak keys when their holders are written to, including
+  entries from before binding during arena naming. Keep weak keys weak, recheck deletion, and visit reachable keys
+  in traversal order and holders in binding order. Even an unchanged parent can lead to a changed child. Refresh
+  links every traversal and check key order and class before reusing its fields. Pack before another freeze because
+  the next checkpoint reuses that scratch space. Only the complete string goes into the durable save.
   `FIGHT_READABLE=1` keeps the names, and `nameOf` says what a number is.
   A body is built again from its kind, so each must build alike. Keep decorative motes off the room's random stream.
   AI heroes stand in the arena's part, their nodes written down as they move
@@ -137,6 +141,8 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   fights and is written every second. Single-number lists usually refer to a row or an arena object. Encode the
   next row with one tag, keeping the reader and writer in sync across gaps and repeated links. A link can also
   be an ordinary list. Always rebuild it as a fresh list and keep the old list tags readable (`pack.test.mjs`).
+  Large records store common fields two per byte and rewrite changed tags in place. Small records keep their
+  shorter list headers. Decode in slices even inside long lists. Keep dictionary order independent of cache history.
 - `packTables.ts` runs after closure capture. It packs literal arrays and objects made once per room together
   with raw DEFLATE. Keep `tables.ts` first in `entry.ts`. Each room decodes fresh copies. Keep objects made inside
   functions, holes, negative zero, special prototypes, spreads and computed fields in JavaScript.
@@ -163,7 +169,8 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   return a handle the fight reads. `roomBuild.test.mjs` checks the transforms in CI. Compare the final package
   tick by tick with the previous one using `compare.mjs` too.
 - `recovery.js` keeps a fight, wave or duel, by one checkpoint a second (`peer.save()`) and the validated inputs since.
-  A restart builds the arena again, takes the checkpoint up a body a tick, then replays the tail at up to four steps
+  A restart builds the arena again, decodes, builds up to four combat bodies per tick, wires the graph in slices,
+  then replays the tail at up to four steps
   and 96 inputs a tick, discarding historical sends. A running mark of all that is said since the checkpoint must come
   out the same, or the fight is cancelled. There is no bound on how long a fight may last. A tail too long to keep
   drops the save only until the next checkpoint, which needs nothing before it. Beside another fight a replay goes at

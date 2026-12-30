@@ -1,6 +1,6 @@
 # `lab patch`
 
-`npm run lab -- patch [--biome crypt|forest] [--groups 1|2] [--full] [--ai] [--active] [--unseen] [--built folder] [--wave n] [--seconds n] [--recover] [--poses] [--profile]`
+`npm run lab -- patch [--biome crypt|forest] [--groups 1|2] [--docker] [--cpus n] [--full] [--ai] [--active] [--unseen] [--built folder] [--wave n] [--seconds n] [--recover] [--poses] [--profile]`
 builds the optional server, then runs the emitted handlers locally in a fresh Node process for each room. Use
 `--profile` to see the functions in `out/profile/patch-<room>.cpuprofile`. That run leaves a readable build in
 server/patch/dist. Rebuild without the flag for size or timing comparisons. Use `--built server/patch/dist/server`
@@ -35,10 +35,48 @@ stretch. The combat peak still includes the part of the fight before all players
 As a negative check, add `--biome crypt --wave 39`. With this seed fewer than 64 foes are available together,
 so the command must fail even though everyone joins. Two groups of 32 cannot satisfy this check either.
 
-## Recovery and CPU
+## Local Docker
+
+`npm run lab -- patch --docker --full --unseen --recover --poses` uses the local Linux Docker engine
+and the installed `node:24-alpine` image. It never pulls an image. The host builds the handlers and rolls
+the heroes' gear. Each room gets a fresh, unprivileged container with no network, read-only inputs, 512 MiB
+of memory and a one-CPU quota. Use `--cpus 2` to check sensitivity to that quota. The quota covers the whole
+container, including Node's helper threads and the simulated players. No account or release is involved.
+
+The setup and main fight follow a 30 Hz monotonic clock, catching up after a slow tick. The lab reports elapsed
+handler time for all combat ticks, including how many ran over 33.33 ms and how many of those wrote checkpoints.
+The quota count comes from Linux cgroup v2 when available. The peak resident memory covers the worker before
+checkpoint decoding and recovery. The recovery replay runs at simulation speed in a second process. The lab
+simulates SDK calls in memory. No browser clients, network transit or platform persistence are included.
+
+### Comparing two builds on one CPU
+
+Build the older revision with `npm run patch:server` in a separate checkout. Keep its
+`server/patch/dist/server` folder intact. Build the candidate here with the same command. Run both
+from the candidate's lab so they use the same player input, instrumentation and container image.
+
+```sh
+npm run lab -- patch --docker --cpus 1 --full --unseen --recover --poses --built ../baseline/server/patch/dist/server
+npm run lab -- patch --docker --cpus 1 --full --unseen --recover --poses --built server/patch/dist/server
+```
+
+Repeat in reverse order on shared machines. Each full 20-second run requires 20 checkpoints in each arena.
+Read the per-call save CPU separately from combat tick CPU and elapsed time. The lab times the emitted
+peer's save and each advance of its restore iterator. Total recovery includes cold room initialization,
+arena building and input replay too. At 20 saves, nearest-rank p99 is the maximum.
+To compare runs with different CPU speeds, the lab divides mean CPU per save by the average remaining
+handler CPU per combat tick. It cancels a uniform slowdown. It cannot correct for a single long stall,
+a quota pause or changed behavior, so compare the absolute timings and deadline counts too.
+
+The allocation estimate adds the JS heap reclaimed by V8 during each measured call back to the heap
+difference. It includes measurement overhead and excludes external buffers. RSS also includes native
+memory and is a peak for the worker. The simulation clock advances one tick per call even when wall
+time runs long. Quota throttling and other work on the host can change elapsed times substantially.
+
+## Recovery and CPU`
 
 `--recover` gives a cold process only the saved JSON. It measures the handlers during recovery separately, after parsing
-that JSON.
+that JSON. Active players keep sending controls through the final 29 ticks since the checkpoint.
 Every one of the next snapshots, and all the AI heroes do, must match the uninterrupted process.
 
 The budget comparison uses the busiest rolling 30 ticks of CPU on the handler thread, including joins and start

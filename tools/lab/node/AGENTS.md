@@ -110,10 +110,18 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
 - `pageGone.mjs`: a page that goes away under a command is said with why, the page's own ask (a reload, a link, where
   to), its renderer's death or neither: Playwright's "Execution context was destroyed" was all a run of seven minutes
   on a lent PC left, and what took its page wasn't found.
+- `patchDocker.mjs` runs the room worker and its simulated players in an offline local container. Keep the mounts
+  narrow and read-only. Roll gear on the host so the container needs neither Vite nor the game's source tree.
+  The 30 Hz schedule uses the monotonic system clock because the lab advances the simulation clock itself.
 - `patchLoad.mjs`: use `lab patch --full --unseen --recover` for all 64 players in one fight against four AI
   heroes. Check the overlap after move confirmations. A room with all 64 seats filled can have fewer players
   steering. Schedule possession attempts by report index. A turn by tick modulo 30 skipped 22 players because
   every third tick sends no controls.
+- `patchMeasure.mjs` wraps the built peer only in the local Docker worker. Keep the same wrapper for both
+  revisions. A save sample covers the call to the peer, a restore sample one iterator advance. Use the full
+  tick series for deadlines and the whole recovery for startup, arena and input replay. A heap delta alone
+  misses allocations reclaimed during the call. Include the V8 collections, and keep external buffers and
+  peak RSS separate.
 - `pictureHold.mjs`: `ui` keeps no picture in memory: each state's come one a message (`picturedCommand`), and each
   is put on disk as it comes (the session's `pictures`, under `out/tmp`), moved to `out/ui` as the run is written, and
   read back only to be compared. A film's sent at once at `--screens 1920x1080@1` were past Node's longest string, and
