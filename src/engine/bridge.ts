@@ -361,12 +361,13 @@ export class Bridge {
     // (a lamp's shadow drawn ahead of the frame, whose own records are written over its casters')
     this.lampShadows.facesNow.still = this.lampShadows.facesNow.movers = 0;
     if (this.lightCache.step(add, this.levels.plainLevel)) this.lampShadows.again();
+    if (!this.lampShadows.enabled(lampShadowsAllowed())) return;
     // (the shown place's own casting lights: asked again as the place, its lights or its props change)
     this.lampShadows.keepOwn(shownPlace(), shownPointLights(), AHEAD.propsRev, camera.position);
     this.lampShadows.step(add);
     // (only where the level reads the lamps' shadows at all: drawn at Very low, where nothing read them, the
     // movers' faces were 12 passes a frame for nothing, a phone's GPU split from 15% outside the frame to 48%)
-    const moving = TUNE.lampShadows > 0 && TUNE.points && lampShadowsAllowed();
+    const moving = TUNE.lampShadows > 0 && TUNE.points;
     this.lampShadows.moved(moving ? G.players.map((player) => player.obj) : [], shadowHeld);
   }
 

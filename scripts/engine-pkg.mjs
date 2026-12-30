@@ -25,8 +25,8 @@ export const WEBGL_GLUE = `${PKG_WEBGL}bulwark-webgl.js`;
 /** each build's folder, stamp and the name wasm-bindgen gives its files (`--out-name`), and its wasm's size as last
  *  agreed to, in bytes as it is (what a device compiles) and gzipped (what it downloads): `GROWTH_ALLOWED` */
 export const PACKAGES = [
-  // The paired build also exports Bulwark's frame submission and resource preparation calls.
-  { dir: PKG, stamp: STAMP, name: 'bulwark', size: { raw: 1_515_128, gzip: 549_451 } },
+  // Retained panel subtrees and worker patches, compact mesh colours and demand-sized GPU targets.
+  { dir: PKG, stamp: STAMP, name: 'bulwark', size: { raw: 1_600_692, gzip: 582_646 } },
   // The shared branch registration and draw replacement calls add 2,077 raw bytes to the previous build.
   { dir: PKG_WEBGL, stamp: STAMP_WEBGL, name: 'bulwark-webgl', size: { raw: 4_378_800, gzip: 1_554_336 } },
   // Built with opt-level=3 (+simd128) for 2–4x faster growing and per-group shader hooks (`people_look_of`); lazy-loaded

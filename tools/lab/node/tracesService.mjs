@@ -12,7 +12,8 @@ import { traceReport } from '../../../src/perf/traceReport.ts';
 import { OUT } from './paths.mjs';
 
 /** where the service keeps what it's sent (emptied as it starts: it holds nothing but the lab's own traces) */
-const DATA = join(OUT, 'traces-service');
+// A browser audit can hold its SQLite files open throughout a unit test run on Windows.
+const DATA = join(OUT, process.env.NODE_TEST_CONTEXT ? 'traces-service-test' : 'traces-service');
 /** a code in the page's report, as the service makes them */
 const CODE_LINE = /sent to the traces service: ([0-9A-Z]{4}-[0-9A-Z]{4})/;
 

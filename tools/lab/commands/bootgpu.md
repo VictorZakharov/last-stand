@@ -19,6 +19,25 @@ canary. On a Mac runner use `{"name":"boot","args":"bootgpu --canary"}` in
 a total above **755 MiB** fails the run. Both modes also run in `lab check --every`. Ordinary PR checks run
 the ledger and budget unit tests without a browser.
 
+## Comparing allocation with content
+
+```bash
+npm run lab -- bootgpu --audit --canary
+npm run lab -- bootgpu --audit --screen 1920x1080@2
+npm run lab -- bootgpu --audit --boot low
+```
+
+The audit also accepts Low or a dense display. Only the original fixture checks the 755 MiB ceiling.
+It shows physical atlas storage beside logical capacity, occupied slots and painted rectangles (including
+cached labels). The active pool distinguishes retired holes from growth space. The mesh comparison prices
+the exact same vertices with four float colour channels per vertex, including the cost of shared white.
+
+After measuring, it scans large image sources held by the bridge on meshes in the scene. Clones sharing
+an image, flip and colour space count once. Duplicates match every RGBA byte read from the sources.
+Candidate sizes exclude mip levels. A grayscale image can still need several channels if a later upload
+changes the content or a shader reads other channels. This scan excludes detached rooms, small images,
+custom shader inputs and unreadable pictures. It does not inspect GPU memory or predict frame rate.
+
 ## How the limit was set
 
 At `5d8e2aa13` the [cold control](https://github.com/VictorZakharov/last-stand/actions/runs/52032256472)

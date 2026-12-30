@@ -5,6 +5,8 @@
 // read it, on each level: Low's mean at most 60% of High's, its shadows' map not read, the switch there and back
 // compiling no program; each pictured from above and over the shoulder. `canary` leaves Low's lamps as High's.
 import { Vec3 } from './sceneApi.ts';
+import { RUST } from '../../../src/engine';
+import { heldNow, ledgerKept, megabytes } from './gpuHeld';
 import type { Lab, Pictured } from './lab';
 import { G } from '../../../src/state';
 import { holdHour } from '../../../src/game/clock';
@@ -36,7 +38,7 @@ const MOST_OF_HIGH = 0.6;
 const VIEWS: ViewMode[] = ['top', 'third'];
 
 /** A level's lamps read from the list: the mean a point round him is lit by, and whether their shadows are read. */
-interface LampsRead { perPoint: number; shadows: boolean; made: string[] }
+interface LampsRead { perPoint: number; shadows: boolean; made: string[]; bytes: number | null }
 
 /** The lamps lighting the ground at (x, z), as the shaders count them: lit, and within their reach. */
 function lampsAt(x: number, z: number): number {
@@ -76,7 +78,9 @@ async function readAt(lab: Lab, level: 'high' | 'low', canary: boolean): Promise
   await lab.step(SETTLE);
   drawFrame(lab);
   const made = PIPELINES_ASKED.slice(before).map((asked) => `${level}: ${asked.kind} ${asked.what}`);
-  return { perPoint: lampsPerPoint(), shadows: lampShadowsOn(), made };
+  const bytes = RUST.backend === 'webgpu' && ledgerKept()
+    ? heldNow().filter(t => t.label === 'lamps').reduce((sum, t) => sum + t.bytes, 0) : null;
+  return { perPoint: lampsPerPoint(), shadows: lampShadowsOn(), made, bytes };
 }
 
 /** The lamps on Low against High, read and pictured. */
@@ -117,6 +121,13 @@ export async function lampsOnLow(lab: Lab, canary: boolean): Promise<LightsCheck
       if (high.perPoint < 1) throw new Error('lab: village: the lamps light nothing round him at midnight on High');
       if (madeAll.length) {
         problems.push(`lampsOnLow: programs compiled switching to Low and back (${view}): ${madeAll.join('; ')}`);
+      }
+      if (high.bytes !== null && low.bytes !== null) {
+        lines.push(`${view}: lamp shadow storage ${megabytes(high.bytes)} MiB on High, ${low.bytes} bytes on Low`);
+        if (high.bytes <= 4) problems.push(`lampsOnLow: High failed to restore the lamps' faces (${view})`);
+        if (!canary && low.bytes > 4) {
+          problems.push(`lampsOnLow: Low kept ${low.bytes} bytes of shadow faces (${view})`);
+        }
       }
       const tooMany = low.perPoint > high.perPoint * MOST_OF_HIGH;
       if (canary) caught ||= tooMany || low.shadows;

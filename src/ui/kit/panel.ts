@@ -31,7 +31,7 @@ import { forgetSizes, readSize } from './widthReads';
 export { frameTicks, kitFrame, kitSent, labelsWaiting, onFrame, panelsRemoved } from './kitCounts';
 import {
   four, holdLayout, isLayoutDirty, isLayoutHeld, lookFloats, styleFloats, uiContent, uiLayout, uiMake, uiMove, uiRect,
-  uiRelook, uiRemove, uiRestyle, uiScrolled, uiShut, uiTakeChanged, uiScreen,
+  uiRelook, uiRemove, uiRestyle, uiScrolled, uiShut, uiScrollChanges, uiScreen,
   type Length, type PanelLook, type PanelStyle,
 } from '../../engine/ui';
 
@@ -889,6 +889,14 @@ export class Panel {
     uiRelook(this.id, lookFloats(this.fullLook(), k));
   }
 
+  /** Returning from outside a scroller wakes just this path. Respect other clips and hidden parents. */
+  backInView(): void {
+    if (!this.keepsPainted) return;
+    for (let p = this.parent; p; p = p.parent) if (outOfView.has(p)) return;
+    for (let p = this.parent; p; p = p.parent) p.unpaintedIdleAt = -1;
+    this.releaseTree(true);
+  }
+
   /** Its texts not seen give their slots back, and those of every panel inside it: done for the whole screen before
    *  any is painted, so a page scrolled paints what came into view into the slots of what left it. */
   releaseTree(seenRound: boolean, globalSeen = true, prevLayout = -1, prevSeen = -1): void {
@@ -898,6 +906,7 @@ export class Panel {
     }
     const seen = this.seenIn(seenRound);
     if (!seen && !this.wasSeen) return;
+    if (seen && !this.wasSeen) this.unpaintedIdleAt = -1;
     this.wasSeen = seen;
     if (!seen && this.text && (this.boundSlot || this.poolSeen || (!this.text.pool && this.text.label.slot))) {
       this.letSlotGo();
@@ -1278,16 +1287,11 @@ function refreshPanels(shown: boolean): void {
   }
   // (the engine's glides stepped; a scroller moved is looked at again, `scrolledOut`, and the frame drawn)
   uiLayout();
-  let scrollerGlided = false;
-  if (uiTakeChanged()) {
-    scrollerGlided = true;
-    layoutGen++;
-    globalLayoutGen = layoutGen;
-    overChanged('a panel scrolled');
-  }
+  const moved = uiScrollChanges();
+  if (moved) overChanged('a panel scrolled');
   const prevLayoutGen = lastLayoutGen;
   const prevSeenGen = lastSeenGen;
-  const globalLayoutRan = globalLayoutGen !== lastGlobalLayoutGen || screenChanged || scalesChanged || scrollerGlided;
+  const globalLayoutRan = globalLayoutGen !== lastGlobalLayoutGen || screenChanged || scalesChanged;
   const globalSeenChanged = globalLayoutRan || globalSeenGen !== lastGlobalSeenGen;
   const layoutRan = layoutGen !== prevLayoutGen || globalLayoutRan;
   const seenChanged = layoutRan || seenGen !== prevSeenGen || globalSeenChanged;
@@ -1303,7 +1307,19 @@ function refreshPanels(shown: boolean): void {
         if (layerLayoutGenOf(s) > prevLayoutGen) { scrollerDirty = true; break; }
       }
     }
-    if (scrollerDirty) outOfView = scrolledOut(cutters);
+  }
+  if (scrollerDirty || moved?.length) {
+    const next = scrolledOut(cutters, scrollerDirty ? undefined : moved);
+    if (next) {
+      const previous = outOfView;
+      outOfView = next;
+      // A glide changes clipping, never the line breaks or the layout of another layer.
+      // Only subtrees crossing the overscan boundary gain or lose their label slots.
+      if (moved?.length && !globalSeenChanged) {
+        for (const p of next) if (!previous.has(p)) p.releaseTree(false);
+        for (const p of previous) if (!next.has(p)) p.backInView();
+      }
+    }
   }
   if (seenChanged) {
     for (const panel of roots) panel.releaseTree(true, globalSeenChanged, prevLayoutGen, prevSeenGen);

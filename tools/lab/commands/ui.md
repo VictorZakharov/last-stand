@@ -3,6 +3,12 @@
 One command of the lab in full, moved here from [`COMMANDS.md`](../COMMANDS.md) (which lists every command, and the
 options every command takes) for its size.
 
+`npm run lab -- ui --redraw` opens the states in normal order and counts twelve frames each, after four
+settling frames. It omits pictures and state-specific actions and checks. Look for sheets followed, panels
+removed, visibility traversals, changes sent and pictures painted relative to the size of the UI. Animation,
+progress and live game data can legitimately change each frame. Use `--states` to isolate a case and run
+the normal UI check for appearance. With `--canary` a forced full sheet pass must be counted.
+
 A state is a module of its own, `page/uiStates/<state>.ts` (`page/AGENTS.md`): adding one touches no shared list, its
 `order` line placing it in the run and in `--states`.
 

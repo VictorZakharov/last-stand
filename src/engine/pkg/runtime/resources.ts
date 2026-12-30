@@ -34,12 +34,12 @@ export function resources(send: Enqueue) {
       // Check the fixed header before reserving an id. A rejected operation cannot leave a hole
       // or force an asynchronous device error. Paired Wasm tests cover this format on both backends.
       const bytes = packet instanceof Uint8Array ? packet : Uint8Array.from(packet);
-      if (bytes.byteLength < 32) return 0;
-      const header = new DataView(bytes.buffer, bytes.byteOffset, 32);
+      if (bytes.byteLength < 36) return 0;
+      const header = new DataView(bytes.buffer, bytes.byteOffset, 36);
       const count = header.getUint32(16, true), indices = header.getUint32(20, true);
-      const skin = header.getUint32(24, true), width = header.getUint32(28, true);
-      if (!count || !indices || skin > 1 || (width !== 2 && width !== 4) ||
-          bytes.byteLength !== 32 + count * (40 + skin * 16) + Math.ceil(indices * width / 4) * 4) return 0;
+      const skin = header.getUint32(24, true), colors = header.getUint32(28, true), width = header.getUint32(32, true);
+      if (!count || !indices || skin > 1 || colors > 1 || (width !== 2 && width !== 4) ||
+          bytes.byteLength !== 36 + count * (24 + (colors + skin) * 16) + Math.ceil(indices * width / 4) * 4) return 0;
       const id = meshes.take(count * 3);
       send('add_packed_mesh', [bytes], id);
       return id;

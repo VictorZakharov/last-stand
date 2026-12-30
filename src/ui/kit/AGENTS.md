@@ -168,7 +168,7 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   it the page's wheel and pointer events whole (`uiInput`, on the window as it captures, registered as it loads,
   before `press.ts` and `forward.ts`, so what the engine takes goes no further) and asks where a panel stands
   (`Panel.scrolled`, `scrollRoom`, `scrollTo`); `refreshPanels` asks each frame whether a scroller moved
-  (`uiTakeChanged`: the frame drawn again, `scrolledOut` looked at again). Only the browser's own events: the kit's
+  (`uiScrollChanges`: the frame drawn again, `scrolledOut` looked at again). Only the browser's own events: the kit's
   copies forwarded onto the page's element under the pointer (`forward.ts`) are left out, or a move forwarded onto a
   cell said the mouse had left the canvas and no bar showed. A finger that dragged presses nothing as it lifts
   (`pressDragged`). A second scrolling panel is one line: its rule's `scrolls`.
@@ -504,6 +504,7 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
 - `press.ts` returns the nearest ancestor from `drawnFor` while a child has no panel yet. A layout that
   needs the child's own dimensions checks `drawsItself` first. In WWDY-XY97's replay, looking for every
   missing date among thousands of stand-ins cost several ms per village frame.
+- `scrolledOut.ts`: on glides compare only moved and enclosing clips. Release outgoing labels before waking arrivals (`lab bagopen --scroll`). Recheck all on layout changes.
 - `scrolledOut.ts`: what lies far past a list's box holds no slot of the atlas, whether the list scrolls down or
   across, and while its screen is closed but kept painted. A list that scrolls only once its tab is shown says so
   (`cutsTexts` in its look). Asked only of the lists seen that scroll down, What's new held all of its 233 lines,
