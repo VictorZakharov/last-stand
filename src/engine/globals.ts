@@ -147,6 +147,8 @@ export const TUNE = tunable('rust', {
   overDrawn: 1,
   /** the sun's shadow kept on the frames the game leaves it out of (0: drawn every frame, a profile's) */
   shadowTurns: 1,
+  /** the lamps' shadows of what moves drawn every third frame as it walks, as they were (1), or every frame (0) */
+  lampTurns: 0,
   /** what's see-through drawn solid, with what's opaque, while its kind thins nothing (`Materials.solidNow`) */
   solidSee: 1,
   /** a thinned column blended (a kind with a reach) drawn under the layers in every view, its whole pixels' depth

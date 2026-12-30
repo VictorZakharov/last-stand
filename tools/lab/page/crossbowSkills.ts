@@ -4,7 +4,7 @@
 // new skill deals a second beside the bow's skill on the same key, at one foe and at a pack held still. How its
 // shots leave is `crossbowShots.ts`'s. `film` sends a skill's cast frame by frame.
 import { Vec3 } from './sceneApi.ts';
-import type { Frame, Lab, Report } from './lab';
+import type { Frame, Lab, Pictured, Report } from './lab';
 import type { ViewMode } from '../../../src/core/renderer';
 import type { SkillKey } from '../../../src/types';
 import type { EnemyId } from '../../../src/data/enemies';
@@ -19,11 +19,12 @@ import { damageScale } from '../../../src/combat/damage';
 import { computeStats, makeItem } from '../../../src/loot/items';
 import { laneClear } from './lanes';
 import { bindKnown } from './cast';
+import { nightPart } from './crossbowNight';
 import { spreadPart, tapPart } from './crossbowShots';
 
 /** Scenarios and capture settings for the crossbow checks. */
 export interface CrossbowOptions {
-  parts: ('bar' | 'damage' | 'spread' | 'tap' | 'weight')[];
+  parts: ('bar' | 'damage' | 'night' | 'spread' | 'tap' | 'weight')[];
   /** the crossbow's skill whose pair alone is weighed, by its `impl` (both by default) */
   skill?: string;
   /** the skills' casts filmed instead, by their `impl` */
@@ -351,7 +352,7 @@ async function film(lab: Lab, send: Send, impl: string, views: ViewMode[], old: 
 /** Check the Ranger's crossbow skills in the selected scenarios. */
 export async function crossbowSkills(lab: Lab, options: CrossbowOptions): Promise<Report> {
   if (G.player.cls.id !== 'ranger') throw new Error('lab: crossbow needs --class ranger');
-  const lines: string[] = [], problems: string[] = [];
+  const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
   if (options.film) {
     const send = (window as Window & { __labCrossbowFrame?: Send }).__labCrossbowFrame;
     if (!send) throw new Error('lab: no film writer');
@@ -366,7 +367,8 @@ export async function crossbowSkills(lab: Lab, options: CrossbowOptions): Promis
     if (options.parts.includes('tap')) await tapPart(lab, lines, problems);
     if (options.parts.includes('spread')) await spreadPart(lab, options.canary, lines, problems);
     if (options.parts.includes('weight')) await weightPart(lab, lines, problems);
+    if (options.parts.includes('night')) await nightPart(lab, lines, problems, moments);
     if (options.parts.includes('damage')) await damagePart(lab, options.skill, lines, problems);
   }
-  return { text: lines.join('\n'), problems };
+  return { text: lines.join('\n'), problems, ...(moments.length ? { moments } : {}) };
 }
