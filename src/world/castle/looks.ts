@@ -1,7 +1,7 @@
 // How each of the castle's people is made and dressed, as data: who his head's is, how tall and broad, what he wears and
 // in what colours. What it's cut into: tailoring.ts (the trunk), limbwear.ts, headwear.ts.
 import type { CastleSpeaker, Livery } from '../../data/castle';
-import type { HeadSpec } from '../../entities/models/head';
+import type { HeadSpec } from './folkHead';
 import { LIVERY } from './livery';
 
 export const LINEN = 0xb9ab8c, OAK_BROWN = 0x5c4128, DARK = 0x2c2620, MAIL = 0x7d838c, PLATE = 0x868d97;

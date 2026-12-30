@@ -23,7 +23,6 @@ import { Label } from '../../../src/ui/overlay/layer';
 import { lobbyPanel } from '../../../src/ui/lobbyPanels';
 import * as menus from '../../../src/ui/menus';
 import { openHall, toLobby } from './hallMoves';
-import { headsMadeHere, headsMadeHereSince } from '../../../src/entities/models/head';
 import { setQuality } from '../../../src/core/quality';
 import { CROWD_LAYER } from '../../../src/core/layers';
 import { LampShadows } from '../../../src/engine/lampShadows';
@@ -524,12 +523,11 @@ async function builtByChoosing(lab: Lab, canary: boolean, mode: Choice = 'stress
   return { opening, choosing, programs: PIPELINES.made - compiled, picked, menu, rendered, ...meshes };
 }
 
-/** Auto can change detail with the hall open. Back alone must not sculpt the new detail on the input thread. */
-async function afterDetailChange(lab: Lab, canary: boolean): Promise<{ misses: number; building: Building; what: string[] }> {
+/** Auto can change detail with the hall open. Back alone must not build the new detail on the input thread. */
+async function afterDetailChange(lab: Lab, canary: boolean): Promise<Building> {
   await openHall(lab);
   setQuality('medium');
   hall.dropSpareHeroes();
-  const before = headsMadeHere();
   const now = perfClock.now;
   perfClock.now = realNow;
   try {
@@ -542,7 +540,7 @@ async function afterDetailChange(lab: Lab, canary: boolean): Promise<{ misses: n
     await openHall(lab);
     await lab.clickOn(document.querySelector<HTMLElement>('.hs-back')!);
     await lab.step(1);
-    return { misses: headsMadeHere() - before, building, what: headsMadeHereSince(before) };
+    return building;
   } finally { perfClock.now = now; }
 }
 
@@ -696,9 +694,8 @@ async function measureHeroes(lab: Lab, options: BehindOptions): Promise<Report> 
     `the slowest pieces: ${slowestOf(building)}`,
     `then the hall's opening built ${opening} heroes, the ${G.player.cls.id} chosen in it ${choosing}`,
     `shared hero lights stayed in the scene; the first lobby draw compiled ${programs} programs`,
-    `Back after a detail change: ${changed.misses} head pieces sculpted on the input thread${changed.what.length ? ` (${changed.what.join(', ')})` : ''}; `
-      + `longest background build ${changed.building.longest.toFixed(1)} ms (at most ${MOST_MS}); repeated opening completed`,
-    `the slowest pieces after it: ${slowestOf(changed.building)}`,
+    `Back after a detail change: longest background build ${changed.longest.toFixed(1)} ms (at most ${MOST_MS}); repeated opening completed`,
+    `the slowest pieces after it: ${slowestOf(changed)}`,
   ];
   const unopened = guideMadeUnopened();
   const named = unopened.length ? unopened.slice(0, SLOWEST_LISTED).join(', ') : 'none';
@@ -722,7 +719,6 @@ async function measureHeroes(lab: Lab, options: BehindOptions): Promise<Report> 
       made ? '' : 'the fresh merge was missed',
       picked.made ? '' : 'the fresh merge on the choice was missed',
       picked.merged && picked.shadows && picked.pieces ? '' : 'the new uploads on the choice were missed',
-      changed.misses ? '' : 'the missing worker detail was missed',
       unopened.length ? '' : 'the guide\'s pictures made unopened were missed'];
     const said = 'canary: one frame, fresh merges, the spares let go and the guide\'s pictures made unopened';
     return { text: [...lines, said].join('\n'), problems: missed.filter(Boolean) };
@@ -733,7 +729,7 @@ async function measureHeroes(lab: Lab, options: BehindOptions): Promise<Report> 
     picked.pieces || picked.merged || picked.shadows ? uploads : '',
     picked.lists > LISTS_MOST ? rungs : '',
     picked.page > SPARE.page || picked.gpu > SPARE.gpu ? buffers : '',
-    changed.misses || changed.building.longest > MOST_MS ? lines[4] : '', unopened.length ? lines[7] : '']
+    changed.longest > MOST_MS ? lines[4] : '', unopened.length ? lines[7] : '']
     .filter(Boolean);
   return { text: lines.join('\n'), problems };
 }

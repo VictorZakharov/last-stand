@@ -109,6 +109,8 @@ The beds' rest (`bedRest.ts`) is the Homestead furniture's, in [`src/furniture/`
 - `rootLight.ts`: the warm light held before the Rootmother, whose front is often in her own shade: `docs/agents/foe-models.md`, `lab boss --parts rootLight`.
 - `sitMotion.ts`, `sitMotions.ts`, `keptPlace.ts`: what a hero carries put by as he sits and taken up again, by
   a motion of the pose studio's (`docs/agents/sitting.md`, before changing how it moves; `lab sitmotions` reads it).
+- `sitOffLegs.ts`: what stands on the ground by a hero as he sits held out of his legs, as thick as he's dressed
+  (`legsReach` on his root). A dressed ranger's bowstring went through his boot on a log (`lab sit --class ranger --seats log`).
 - `swarmCoreBridge.ts` assigns dense field ids from navigation's save keys. Resolve the field after choosing a target and checking engagement range. Send a new field before taking the step's views, as growing Wasm memory detaches them. Send each target's current position even if the field's directions are unchanged. `lab crossing` checks two targets and two size classes in the same step.
 - `swarmCoreBridge.ts`: the kept swarm spaces a crowd by a share of each pair's overlap a pass (`swarmSpace.share`,
   0.3) and lets go half a foe's speed into the way it was pushed (`damp`, 0.5); a packed foe walking keeps its walk

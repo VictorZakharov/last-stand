@@ -1,12 +1,10 @@
 // The hero selection screen's Look page (`.hs-look`, ui/heroSelect.ts): the hero in focus's looks (data/heroLooks.ts),
 // a button each with what sets him apart, and the hair colours, a swatch each and his look's own first. A pick is kept
-// in his profile in the save slot in play (`pickLook`, game/looks.ts) and shown on him at once: a hair colour by a
-// uniform, a face changed on the live rig while its animation continues (`restyleHallHero`). The
-// lobby's own hero takes it as the screen closes (main.ts `restyleHero`). Buttons alone, so a tap is a click on touch.
+// in his profile in the save slot in play (`pickLook`, game/looks.ts) and shown on him at once: a hair colour
+// at once, a head on the live rig once it's grown while its animation continues (`restyleHallHero`). The lobby's own
+// hero takes it as the screen closes (main.ts `restyleHero`). Buttons alone, so a tap is a click on touch.
 import { CLASSES } from '../data/classes/index';
-import { HAIR_COLOURS, looksOf, type HeroLook } from '../data/heroLooks';
-import { LOOKS } from '../entities/models/face';
-import { headOfPreset } from '../entities/models/head';
+import { HAIR_COLOURS, lookDef, looksOf, type HeroLook } from '../data/heroLooks';
 import { type HallHero, hallSlots, hallFocus, hallHeroRestyling, restyleHallHero } from '../game/hall';
 import { pickLook, profileLook } from '../game/looks';
 import { sfx } from '../core/audio';
@@ -17,16 +15,16 @@ const picked = new WeakSet<HallHero>();
 /** the page's root */
 const page = (): HTMLElement => document.querySelector<HTMLElement>('#heroes .hs-look')!;
 
-/** A hair colour as a swatch shows it: the paint's, lifted as the hair's cards lift it (models/head.ts `hk`). */
+/** A hair colour as a swatch shows it: lifted, as it reads lit. */
 const swatchOf = (rgb: readonly number[]): string => `rgb(${rgb.map((c) => Math.round(Math.min(1, c * 2.3) * 255)).join(' ')})`;
 
-/** The page drawn for the hero in focus (his looks, his hair, which are picked, whether he's being built again). */
+/** The page drawn for the hero in focus (his looks, his hair, which are picked, whether his head is on its way). */
 export function renderHeroLook(): void {
   const root = page();
   const hero = hallSlots()[hallFocus()]?.hero;
   if (!root || !hero) return;
   const { id, profile } = hero, model = CLASSES[id].model, look = profileLook(profile);
-  const own = LOOKS[headOfPreset(model, look.preset)!.who].hair;
+  const own = lookDef(model, look.preset)!.hair;
   const busy = hallHeroRestyling(id);
   // Only a new class needs new controls. Preserve the focused button and the scroll
   // position through both the pick and the worker's reply, even on rapid switches.

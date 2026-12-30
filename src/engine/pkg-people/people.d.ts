@@ -40,11 +40,30 @@ export class BodyShape {
     free(): void;
     [Symbol.dispose](): void;
     /**
+     * An outfit cut on its own body, but for what `told` says of it (`Outfit::told`): gloves off, a coat of another colour.
+     */
+    cut(bytes: Uint8Array | number[], told: string): CutOutfit;
+    /**
      * Clothes on any body. `ask`: sex (0 a woman to 1 a man), age (years, 25 to 90), height (m), then weight, muscle and
      * proportions (0 to 1, 0.5 usual; muscle to 1.6 and weight to 3), and the shares of African, Asian and European; what is left out is usual.
      */
     dress(bytes: Uint8Array | number[], level: number, ask: Float64Array | number[]): DressedPerson;
     constructor(bytes: Uint8Array | number[]);
+    /**
+     * Whatever someone wears: a file of clothes already cut, or an outfit (its file, or its settings alone as text) that
+     * is cut here. `ask` as `dress` has it, or empty for the body it is told for.
+     */
+    wear(bytes: Uint8Array | number[], level: number, ask: Float64Array | number[]): DressedPerson;
+}
+
+/**
+ * An outfit already cut, which is most of the work: to be sewn in each fineness it is seen in.
+ */
+export class CutOutfit {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    sewn(level: number): DressedPerson;
 }
 
 /**
@@ -75,7 +94,8 @@ export class DressedPerson {
      */
     material(part: number): Float32Array;
     /**
-     * Their throat joined to `grown`, their own head: before either's skin is taken. How many points met.
+     * Their throat joined to `grown`, their own head, whose neck's foot is bent to it: before either's skin is taken. How
+     * many points met.
      */
     meet(base: PeopleBase, grown: GrownPerson): number;
     constructor(bytes: Uint8Array | number[], level: number);
@@ -120,6 +140,11 @@ export class GrownPerson {
      * far answers for them all.
      */
     foot(): Uint32Array;
+    /**
+     * How far each point of a part goes with the head, where it is hair long enough to lie on the back (the rest of it
+     * goes with the back); empty for any other part, which goes with the head alone.
+     */
+    hangs(part: number): Float32Array;
     /**
      * 1 skin, 4 hair, 6 teeth, gums and tongue, 7 eye, 8 frame, 10 clear lens (blended by its alpha).
      */
@@ -187,10 +212,15 @@ export class PeopleBase {
     free(): void;
     [Symbol.dispose](): void;
     /**
-     * How far each of the skin's points goes with the head's bone (0 to 1), and its number in the whole figure.
+     * How far each of the skin's points goes with the head's bone (0 to 1), and its number in the whole figure. The finest
+     * skin's: a coarser one has the first of them alone.
      */
     follow(): Float32Array;
     grow(bytes: Uint8Array | number[], level: number): GrownPerson;
+    /**
+     * The same in what they wear, before anything is taken from it: long hair lies on it.
+     */
+    grow_in(bytes: Uint8Array | number[], level: number, worn: DressedPerson): GrownPerson;
     ids(): Uint32Array;
     /**
      * How the faces of whoever is grown from now on move (`people.face.bin`): one table for everyone, a texture
@@ -235,6 +265,10 @@ export class StoodPerson {
      * Where the head's joint stood in the last `frame`, 16 numbers, before `stands` and `size`.
      */
     head(): Float32Array;
+    /**
+     * How large the head is worn on it (1 as it was grown; an outfit's `head`).
+     */
+    head_size(size: number): void;
     constructor(stand: Float32Array | number[], measures: Float32Array | number[]);
     /**
      * `HangingCloth`'s.
@@ -337,6 +371,7 @@ export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_actingface_free: (a: number, b: number) => void;
     readonly __wbg_bodyshape_free: (a: number, b: number) => void;
+    readonly __wbg_cutoutfit_free: (a: number, b: number) => void;
     readonly __wbg_dressedperson_free: (a: number, b: number) => void;
     readonly __wbg_grownperson_free: (a: number, b: number) => void;
     readonly __wbg_hangingcloth_free: (a: number, b: number) => void;
@@ -349,8 +384,11 @@ export interface InitOutput {
     readonly actingface_new: (a: number, b: number) => number;
     readonly actingface_settle: (a: number) => void;
     readonly actingface_speak: (a: number, b: number, c: number, d: number) => void;
+    readonly bodyshape_cut: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly bodyshape_dress: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
     readonly bodyshape_new: (a: number, b: number, c: number) => void;
+    readonly bodyshape_wear: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
+    readonly cutoutfit_sewn: (a: number, b: number) => number;
     readonly dressedperson_arms_out: (a: number) => number;
     readonly dressedperson_inverses: (a: number, b: number) => void;
     readonly dressedperson_joints: (a: number, b: number) => void;
@@ -375,6 +413,7 @@ export interface InitOutput {
     readonly face_numbers: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly face_wide: () => number;
     readonly grownperson_foot: (a: number, b: number) => void;
+    readonly grownperson_hangs: (a: number, b: number, c: number) => void;
     readonly grownperson_kind: (a: number, b: number) => number;
     readonly grownperson_look: (a: number, b: number, c: number) => void;
     readonly grownperson_material: (a: number, b: number, c: number, d: number) => void;
@@ -397,6 +436,7 @@ export interface InitOutput {
     readonly people_look_of: (a: number, b: number) => void;
     readonly peoplebase_follow: (a: number, b: number) => void;
     readonly peoplebase_grow: (a: number, b: number, c: number, d: number, e: number) => void;
+    readonly peoplebase_grow_in: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly peoplebase_ids: (a: number, b: number) => void;
     readonly peoplebase_learn: (a: number, b: number, c: number, d: number) => void;
     readonly peoplebase_new: (a: number, b: number, c: number) => void;
@@ -411,6 +451,7 @@ export interface InitOutput {
     readonly stoodperson_frame: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => void;
     readonly stoodperson_hang: (a: number, b: number, c: number, d: number) => void;
     readonly stoodperson_head: (a: number, b: number) => void;
+    readonly stoodperson_head_size: (a: number, b: number) => void;
     readonly stoodperson_new: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly stoodperson_set_around: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly stoodperson_set_seat: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
@@ -423,9 +464,9 @@ export interface InitOutput {
     readonly __wbindgen_add_to_stack_pointer: (a: number) => number;
     readonly __wbindgen_export: (a: number, b: number, c: number) => void;
     readonly __wbindgen_export2: (a: number, b: number) => number;
-    readonly __wbindgen_export3: (a: number) => void;
-    readonly __wbindgen_export4: (a: number, b: number) => void;
-    readonly __wbindgen_export5: (a: number, b: number, c: number, d: number) => number;
+    readonly __wbindgen_export3: (a: number, b: number, c: number, d: number) => number;
+    readonly __wbindgen_export4: (a: number) => void;
+    readonly __wbindgen_export5: (a: number, b: number) => void;
     readonly __wbindgen_start: () => void;
 }
 

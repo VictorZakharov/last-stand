@@ -44,13 +44,6 @@ export const ENTRIES = {
   // Held since the heroes' builders load nothing of the page (the pose worker's untangling: canvases from
   // core/canvasMaker.ts, kept choices from core/choicesKept.ts, the eyes' maths in entities/eyesFrame.ts).
   'src/entities/models/hands.worker.ts': { held: true, allowed: {} },
-  // Held as the hands' worker: `armor.ts` reaches the engine's free functions, which a worker loads for itself.
-  'src/entities/models/head.worker.ts': {
-    held: true,
-    allowed: {
-      'engine/rustCalls.ts': 'the engine\'s free functions, none till its module is loaded: a worker loads its own',
-    },
-  },
   // Held: Brother Hollis's head, grown by Bulwark's people module, which this worker alone loads.
   'src/entities/models/person/grow.worker.ts': {
     held: true,
@@ -65,6 +58,8 @@ export const ENTRIES = {
     held: true,
     allowed: {
       'engine/rustCalls.ts': 'the engine\'s free functions, from the copy it loads',
+      'engine/pkg-people/people.js': 'the people module, a copy of its own',
+      'engine/people.ts': 'loads a copy of the people module of its own, for what hangs of a grown body\'s clothes',
     },
   },
   'src/entities/models/simplify.worker.ts': {
@@ -128,6 +123,8 @@ export const ENTRIES = {
       'ui/villageMinimapRuins.ts': 'the ruins, laid on the canvas it\'s handed: no global of the page',
     },
   },
+  // Held: the Marble Bust's stone, carved from the mage's grown head, which the page hands it.
+  'src/world/bustStone.worker.ts': { held: true, allowed: {} },
   // Held: the castle's large map, painted off the page.
   'src/world/castle/map/sheet.worker.ts': {
     held: true,

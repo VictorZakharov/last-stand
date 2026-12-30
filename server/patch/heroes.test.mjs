@@ -6,20 +6,8 @@ import test from 'node:test';
 import { runnerImport } from 'vite';
 import fight from '../fight/whole.config.ts';
 
-/** The faces painted small: at their full size they were half this test's time, and no pixel is looked at. */
-const smallFaces = {
-  name: 'small-faces',
-  enforce: 'pre',
-  transform(code, id) {
-    if (!id.endsWith('/models/face.ts')) return;
-    const small = code.replace('grid, MAP_W * scale, MAP_H * scale)', 'grid, 8, 8)');
-    assert.notEqual(small, code, 'the faces are painted another way');
-    return small;
-  },
-};
-
 const { module: { heroes, inGame, onServer } } = await runnerImport(resolve(import.meta.dirname, 'heroMeasure.ts'), {
-  root: fight.root, logLevel: 'error', plugins: [smallFaces], resolve: fight.resolve, define: fight.define,
+  root: fight.root, logLevel: 'error', resolve: fight.resolve, define: fight.define,
 });
 
 /** Metres a place may stand from the game's. The body carries no weapon: its tip is a middling one's. */

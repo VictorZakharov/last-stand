@@ -1,8 +1,8 @@
 import { createKit } from '../../core/materials';
 import { Color, type LitMaterial, type Mesh, type Node, noteChanged } from '../../engine/api/index.ts';
 import type { Donkey } from '../../entities/models/donkey';
-import { handSkin, type Head } from '../../entities/models/head';
 import { type Body, folkPortrait } from './folk';
+import { handSkin, type Head } from './folkHead';
 import { MERCHANTS, type Merchant } from './freightOrigins';
 import { LOOKS } from './looks';
 

@@ -41,8 +41,11 @@ import type * as Stools from '../../src/world/wordwatchSeats';
 const skip = () => undefined, no = () => false, none = () => 0;
 
 // --- how he looks -----------------------------------------------------------------------------------------------
-export const headFor: typeof Head.headFor = () => ({ who: 'warden' as Head.HeadSpec['who'] });
+/** Read of a head there is a place for: none here has one (`headOn`). */
+export const headBox: typeof Head.headBox = () => { throw new Error('No hero here has a head to measure'); };
+export const headFor: typeof Head.headFor = () => 'warrior';
 export const headOfPreset: typeof Head.headOfPreset = skip;
+export const headOn: typeof Head.headOn = skip;
 export const presetOfHead: typeof Head.presetOfHead = () => '';
 export const setDrapeAfar: typeof Armor.setDrapeAfar = skip;
 export const turnHook: typeof Belt.turnHook = skip;
@@ -76,7 +79,6 @@ export class PutAway {
 }
 export const handsEmptied: typeof HeldMap.handsEmptied = no;
 export const mapPoseOf: typeof HeldMap.mapPoseOf = skip;
-export const speakingHeroes: typeof Emote.speakingHeroes = new WeakMap();
 export const heroEmote: typeof Emote.heroEmote = { over: (_hero, _dt, under) => under, gearLight: () => 1, gathering: no };
 export const heroReading: typeof Reading.heroReading = { holds: no, keepsFacing: no, pose: skip, relaxed: () => null };
 export const LAND: typeof LandPose.LAND = { drop: 0 };

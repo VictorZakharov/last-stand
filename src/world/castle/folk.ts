@@ -7,15 +7,15 @@ import type { CastleSpeaker, Livery } from '../../data/castle';
 import { FRONT, FRONT_FOOT } from '../../data/castlePlan';
 import { Node, Quat, Vec3 } from '../../engine/api/index.ts';
 import { atHeroDetail, heroDetail } from '../../entities/models/detail';
-import { WARD_HEAD_DETAIL } from '../../entities/models/face';
 import { FolkGait } from '../../entities/models/folkGait';
 import { bare, buildHand, poseHand, type Hand } from '../../entities/models/hands';
-import { buildNeck, handSkin, headSteps, type Head } from '../../entities/models/head';
 import { buildHumanoid, idle, reachArm, resetPose, type Joints } from '../../entities/models/rig';
 import { clamp, damp, TAU } from '../../util';
 import { Dress, type Hem } from './dress';
 import { dressMaterials } from './dressMaterials';
 import { takeClothes } from './clothes';
+import { WARD_HEAD_DETAIL } from './folkFace';
+import { buildNeck, handSkin, headSteps, type Head } from './folkHead';
 import { dressHead, dressHelm } from './headwear';
 import { lighten, readyLighter } from './lighter';
 import { CASTLE_BOOT, dressLimbs } from './limbwear';
@@ -97,7 +97,7 @@ const prepared = new Set<CastleSpeaker | Livery>();
 export function* folkPortrait(j: Joints, kit: ReturnType<typeof createKit>, id: CastleSpeaker | Livery) {
   if (!prepared.has(id)) yield readyFolk(id);
   const spec = LOOKS[id].head!;
-  const head = yield* atHeroDetail(headSteps(j.head, kit, spec.who, spec, 'ward'), headDetail.get(id)!);
+  const head = yield* atHeroDetail(headSteps(j.head, kit, spec.who, spec), headDetail.get(id)!);
   const next = j.neck.children.length;
   buildNeck(j.neck, kit, spec.who, j.P.neckL, j.head);
   // The neck is drawn whole however far off he is, as it bends with his head.

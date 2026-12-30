@@ -2,7 +2,8 @@
 // same pose made on the page. With `POSE_APART.check` the local hero's every plain pose is made twice from the same
 // plain inputs: by a twin of his model on the page and by his mirror in a worker, and each pose the worker sends back
 // (every joint's place, turn, size and shown, every cloth and bow buffer written) is compared with the twin's to the
-// bit. The hero is put through `range`'s scenarios, every skill he can cast and a sit. Its canary moves one number of
+// bit, his grown body's joints among them, and what hangs of its clothes to `HANGS_MOST`. The hero is put through
+// `range`'s scenarios, every skill he can cast and a sit. Its canary moves one number of
 // one pose the worker sends back by 0.01, which must be caught.
 import type { Lab, Report } from './lab';
 import { G } from '../../../src/state';
@@ -23,6 +24,10 @@ export interface PoseCheckOptions {
 /** the frame of the check whose pose back the canary spoils */
 const CANARY_FRAME = 40;
 
+/** the most what hangs of his clothes may be apart at the middle pose (mm): 14 as it's right, the first second after
+ *  each scene's start far apart (each side lets it down by its own clock), then 0 to 5 */
+const HANGS_MOST = 60;
+
 /** The names of the skills the hero may cast now, by their behaviour. */
 function usableSkills(): string[] {
   const hero = G.player;
@@ -37,7 +42,8 @@ function usableSkills(): string[] {
 function startCount(canary: boolean): void {
   dropPoseApart();
   Object.assign(POSE_APART_CHECK, {
-    compared: 0, worst: 0, where: '', firstApart: -1, errors: [], unfit: 0, workerMs: 0, pageMs: 0, laid: 0, sent: 0,
+    compared: 0, worst: 0, where: '', firstApart: -1, errors: [], unfit: 0, bodies: 0, hangs: [], workerMs: 0,
+    pageMs: 0, laid: 0, sent: 0,
   });
   POSE_APART.plant = canary ? CANARY_FRAME : -1;
 }
@@ -75,6 +81,8 @@ function problemsOf(canary: boolean, agree: boolean): string[] {
   const { compared, errors, worst, where } = POSE_APART_CHECK;
   if (compared === 0) problems.push('no pose was compared');
   if (errors.length) problems.push(`the worker failed: ${errors[0].split('\n')[0]}`);
+  const hung = [...POSE_APART_CHECK.hangs].sort((a, b) => a - b)[POSE_APART_CHECK.hangs.length >> 1] ?? 0;
+  if (hung > HANGS_MOST) problems.push(`what hangs of his clothes is ${hung.toFixed(0)} mm apart at the middle pose`);
   if (canary && agree) problems.push('the canary went unseen');
   if (!canary && !agree) problems.push(`the worker's poses differ from the page's by ${worst.toExponential(2)} (${where})`);
   return problems;
@@ -100,10 +108,17 @@ export async function poseCheck(lab: Lab, options: PoseCheckOptions): Promise<Re
     POSE_APART.plant = -1;
     dropPoseApart();
   }
-  const { compared, sent, worst, where, workerMs, errors } = POSE_APART_CHECK;
+  const { compared, sent, worst, where, workerMs, errors, bodies, hangs } = POSE_APART_CHECK;
   const agree = worst === 0;
   lines.push(`${compared} poses of ${sent} sent, the worker's and the page's `
     + `${agree ? 'the same to the bit' : `apart by ${worst.toExponential(2)} in ${where}`}`);
+  if (bodies) {
+    const by = [...hangs].sort((a, b) => a - b);
+    const at = (share: number) => `${by[Math.floor(share * (by.length - 1))].toFixed(1)} mm`;
+    lines.push(`${bodies} of them with his grown body's joints too; what hangs of its clothes apart by ${
+      at(0.5)} at the middle pose, `
+      + `${at(0.95)} at the 95th of 100, ${at(1)} at most`);
+  }
   lines.push(`posing: ${(workerMs / Math.max(1, compared)).toFixed(3)} ms a pose in the worker (its own clock)`);
   if (errors.length) lines.push(`worker errors: ${errors.length}, the first: ${errors[0]}`);
   if (options.canary) lines.push(`canary, frame ${CANARY_FRAME}'s pose back moved by 0.01: ${agree ? 'MISSED' : 'caught'}`);

@@ -1,11 +1,7 @@
 import { articulate, timedPose } from '../../audio/heroMouth';
 import { rest, type SpeechPose } from '../../audio/hollis/poses';
 import type { Model } from '../../types';
-import { speakingHeroes } from '../heroEmote';
-import { wholeGeometryOf } from './wholeGeometry';
-import { FACES, faceY, mouthY } from './face';
-import { heroFace } from './head';
-import { beginFaceSpeech } from './faceSpeech';
+import { grownOn } from './person/heroHead';
 
 // Hundredths of a second on the trimmed clips, in GREETINGS and CHEERS order.
 const vowels = {
@@ -38,33 +34,7 @@ export function emoteSpeech(model: Model, buffer: AudioBuffer, id: Gesture, take
     track = articulate(buffer, expression(id, take));
     tracks.set(buffer, track);
   }
-  let speech: ReturnType<typeof beginFaceSpeech> | undefined;
-  function stop() {
-    if (!speech) return;
-    speech.stop();
-    speech = undefined;
-    speakingHeroes.delete(model);
-  }
   return (seconds: number) => {
-    if (seconds < 0 || seconds >= buffer.duration) {
-      stop();
-      return;
-    }
-    const pose = track(seconds);
-    if (!speech) {
-      if (!pose.open && !pose.round && !pose.smile) return;
-      const face = model.joints && heroFace(model.joints.head);
-      if (!face) return;
-      // Match faceData's painted seam, including preset-specific face length,
-      // mouth width and the shape of the upper lip.
-      const shape = FACES[face.who];
-      speech = beginFaceSpeech(face.head, (x, y, z) => {
-        const h = faceY(y, shape, x, z);
-        return 114 - (114 - h) / shape.long - mouthY(Math.abs(x) / (shape.mouthW ?? 1));
-      }, wholeGeometryOf);
-      speech.interior.name = 'Emote mouth interior';
-      speakingHeroes.set(model, stop);
-    }
-    speech.pose(pose.open * 14, pose.round, 0, 0, pose.smile);
+    grownOn(model)?.say(seconds < 0 || seconds >= buffer.duration ? rest : track(seconds));
   };
 }

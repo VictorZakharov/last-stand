@@ -67,11 +67,62 @@ function pictureBytes(size: GPUExtent3D): number {
   return width * height * 4;
 }
 
+/** the running count of the buffers and textures made, by their labels: a buffer made whole is filled with no write */
+const made = new Map<string, UploadCount>();
+
+/** what a pipeline or a shader made at once is counted under, before its call and label, and one first set for a
+ *  draw */
+export const AT_ONCE = 'at once: ', FIRST_SET = 'first set: ';
+
+/** What the device makes counted: a big buffer grown or a map made is a stall no write tells of. */
+function wrapDevice(): void {
+  const device = GPUDevice.prototype as unknown as Record<string, (asked: unknown) => unknown>;
+  const { createBuffer, createTexture } = device;
+  device.createBuffer = function counted(this: unknown, asked: unknown): unknown {
+    const { label, size } = asked as GPUBufferDescriptor;
+    add(made, `buffer ${label || 'unnamed'}`, size);
+    return createBuffer.call(this, asked);
+  };
+  device.createTexture = function counted(this: unknown, asked: unknown): unknown {
+    const { label, size, format } = asked as GPUTextureDescriptor;
+    add(made, `texture ${label || format}`, pictureBytes(size as GPUExtent3D));
+    return createTexture.call(this, asked);
+  };
+  // (compiled aside, a pipeline may still be the driver's to finish as it first draws)
+  const set = new WeakSet<object>();
+  for (const encoder of [GPURenderPassEncoder, GPURenderBundleEncoder, GPUComputePassEncoder]) {
+    const own = encoder.prototype as unknown as Record<string, (pipeline: GPUObjectBase) => unknown>;
+    const { setPipeline } = own;
+    own.setPipeline = function counted(this: unknown, pipeline: GPUObjectBase): unknown {
+      if (!set.has(pipeline)) {
+        set.add(pipeline);
+        add(made, `${FIRST_SET}${pipeline.label || 'unnamed'}`, 0);
+      }
+      return setPipeline.call(this, pipeline);
+    };
+  }
+  // (made there and then: its GPU's process compiles it while the frame waits, 370 ms for a grown head's)
+  for (const call of ['createRenderPipeline', 'createComputePipeline', 'createShaderModule']) {
+    const own = device[call];
+    device[call] = function counted(this: unknown, asked: unknown): unknown {
+      add(made, `${AT_ONCE}${call} ${(asked as GPUObjectDescriptorBase).label ?? ''}`, 0);
+      return own.call(this, asked);
+    };
+  }
+}
+
+/** What the device has made so far, a running count by name (`uploadsBetween` takes two). */
+export function builtSoFar(): Map<string, UploadCount> {
+  wrapQueue();
+  return new Map([...made].map(([name, now]) => [name, { ...now }]));
+}
+
 /** The queue's writes wrapped to be counted, once. */
 let wrapped = false;
 function wrapQueue(): void {
   if (wrapped || typeof GPUQueue === 'undefined') return;
   wrapped = true;
+  wrapDevice();
   // (each wrapped by its arguments as a list: the calls' overloads don't type as one function)
   const queue = GPUQueue.prototype as unknown as Record<string, (...args: unknown[]) => void>;
   wrapCall(queue, 'writeBuffer', (args) => {

@@ -80,8 +80,8 @@ const PIPING = {
 /** the reference's skin, warm, lit or in shade; pinker where it's lit (the lips, the nose) */
 const SKIN = { hue: [6, 35], saturation: [0.12, 0.68], least: 0.3 };
 const PINK_SKIN = { from: 345, saturation: [0.12, 0.45], least: 0.45 };
-/** the meshes of ours drawn as skin */
-const SKIN_MESHES = new Set(['face', 'ear', 'neck']);
+/** what the mesh of ours drawn as skin is called */
+const SKIN_MESH = 'grown skin';
 
 /** A pixel's hue (degrees), saturation and value (0 to 1). */
 interface Hsv {
@@ -272,7 +272,7 @@ export function ourOpening(edges: Vec3[][], camera: Camera, skin: Mask, marks: F
 
 /** Whether an object of ours is drawn as skin. */
 export function isSkinMesh(object: Node): boolean {
-  return SKIN_MESHES.has(object.name);
+  return object.name.endsWith(SKIN_MESH);
 }
 
 /** Whether an object draws as points, lines or a sprite (left out of a mask: a mesh's material won't do for them). */
@@ -283,8 +283,15 @@ function isNotMesh(object: Node): boolean {
 
 type Drawn = Node & { material: Material | Material[] };
 
-/** `scene` drawn from `camera` flat, what `white` picks white and the rest black (`hidden` and all but meshes left
- *  out), read back as the tile `shoot` reads. */
+/** Whether an object only casts a shadow (a grown head's twins, person/heroLook.ts): painted, it hid the skin it lies
+ *  on. */
+function isUnseen(object: Node): boolean {
+  const { material } = object as Drawn;
+  return Boolean(material) && [material].flat().every((each) => !each.colorWrite);
+}
+
+/** `scene` drawn from `camera` flat, what `white` picks white and the rest black (`hidden`, what's never seen and all
+ *  but meshes left out), read back as the tile `shoot` reads. */
 export async function maskOf(lab: Lab, scene: World, camera: PerspectiveCamera,
   white: (object: Node) => boolean, hidden: Node[]): Promise<Mask> {
   const paint = (color: number) => new UnlitMaterial({ color, side: DoubleSide });
@@ -292,7 +299,7 @@ export async function maskOf(lab: Lab, scene: World, camera: PerspectiveCamera,
   const swapped: [Drawn, Material | Material[]][] = [];
   const shown: Node[] = hidden.filter((object) => object.visible);
   scene.traverse((object) => {
-    if (object.visible && isNotMesh(object)) shown.push(object);
+    if (object.visible && (isNotMesh(object) || isUnseen(object))) shown.push(object);
   });
   for (const object of shown) object.visible = false;
   scene.traverse((object) => {

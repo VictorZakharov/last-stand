@@ -1,10 +1,9 @@
-// The Rootmother's head: an old, stern, motherly face carved whole out of pale wood. The heroes' head field
-// (models/face.ts, sculpted from people's measures) at a giant's size: a broad jaw, a long nose, a wide closed mouth, a
+// The Rootmother's head: an old, stern, motherly face carved whole out of pale wood. A face sculpted
+// from people's measures (face.ts) at a giant's size: a broad jaw, a long nose, a wide closed mouth, a
 // heavy brow over deep eyes that are her sap's light. What makes it wood is its grain: it runs up her chin and her
 // brow and flows round her eyes and over her cheeks, as grain flows round a knot, in her bark's relief and in her map
 // both. (Her face was small once, in the trunk's own bark: a mask nailed on a tree.)
 import { mergeGeometries, Vec3, type Geometry, type Vec3Tuple } from '../../../../../engine/api/index.ts';
-import { EYE, FACES, headSDF, mouthY, type FaceShape } from '../../../face';
 import type { Brush } from '../../../form/bodyForm';
 import { smooth } from '../../../form/cloth';
 import { emberParts, eyeball, litAt } from '../../../form/eyes';
@@ -14,6 +13,7 @@ import { lid, type EyeSeat, type Lid } from '../../../form/sockets';
 import { smoothed, strand } from '../../../form/strand';
 import { ellipsoid, smin, type Shape } from '../../../sdf';
 import { noise3, taperTube } from '../../../shapes';
+import { EYE, LONG, MOUTH_WIDE, faceOff, mouthY } from './face';
 import { SAP, WOOD, WOOD_DARK, WOOD_PALE } from './tones';
 
 /** a millimetre of a person's head on hers (m), and where its chin's underside is in her head's space: she turns it
@@ -22,20 +22,6 @@ export const MM = 0.0043;
 /** and how much broader hers is */
 export const WIDE = 1.13;
 export const CHIN: Vec3Tuple = [0, -0.2, -0.02];
-
-const { mask } = FACES.mage;
-const FACE: FaceShape = {
-  ...FACES.mage, mageFeatures: false, beardDepth: 0,
-  jaw: 33, chin: 13, chinFwd: 5, brow: 2.2, browFwd: 4, browFrown: 0.8, browDrop: 1.5, cheek: 1.15, mouthUp: 0,
-  maskCheekbones: true, noseLen: 53, noseW: 22, nosePro: 1.42, hump: 0, tip: 1.5, bridgeW: 6.6, lips: 0.6,
-  lipFwd: 6, mouthW: 1.3,
-  // (no tucks at the mouth's corners: her net tore them into pits)
-  cornerIn: 80, long: 0.95,
-  // (its lids all but shut: her eyes are opened in them and lidded by the kit, whose lids her head's net can hold)
-  eyeOpen: 0.1, eyeW: 15, eyeTilt: 0, lidUp: 1, lidLow: 1, lidFold: 0.8, lidSoft: 1.5,
-  neckCol: [42, 43], neckBlend: 12, neckCords: 0,
-  mask: { ...mask!, hollow: 0 },
-};
 
 /** What is fuller on her than on the field's face (mm, melted into it by so many): her mouth and her chin, one round
  *  swell, the root of her jaw, her cheeks. (The field's own lower face, cut for a beard to hang from, was a box.) */
@@ -47,7 +33,7 @@ const FULLER: [Shape, number][] = [
 ];
 /** How far (x, y, z) mm is off her skin. */
 const skin = (x: number, y: number, z: number): number => FULLER.reduce(
-  (off, [{ distance }, by]) => smin(off, distance(Math.abs(x), y, z), by), headSDF(x, y, z, FACE));
+  (off, [{ distance }, by]) => smin(off, distance(Math.abs(x), y, z), by), faceOff(x, y, z));
 
 /** Her head as a shape (m, its chin at the origin), cut off under her chin: her neck's roots carry it. */
 export const HEAD: Shape = {
@@ -65,7 +51,7 @@ function onFace(x: number, y: number, off = 0): Vec3Tuple {
 export const onBrow = (x: number, y: number, off: number): Vec3Tuple => inHead(onFace(x, y, off));
 const inHead = ([x, y, z]: Vec3Tuple): Vec3Tuple => [x + CHIN[0], y + CHIN[1], z + CHIN[2]];
 /** The height on her face (mm) of what the head's field has at `y` below its eyes: her lower face is shorter. */
-const lower = (y: number): number => EYE.y - (EYE.y - y) * FACE.long;
+const lower = (y: number): number => EYE.y - (EYE.y - y) * LONG;
 
 const WANDER = noise3(83);
 const TAKEN = noise3(84);
@@ -155,7 +141,7 @@ export function lines(): Geometry {
     tinted(taperTube(lashes(own, 0.03, 0.6), (t) => r * MM * (0.4 + 0.8 * Math.sin(Math.PI * (0.08 + 0.8 * t))), 14, 5), WOOD_DARK)
   );
   const between = smoothed([0, 6, 13, 20, 26].map((x): Vec3Tuple => (
-    inHead(onFace(x * FACE.mouthW!, lower(mouthY(x * FACE.mouthW!)) - 0.9 * (x / 26) ** 2, -0.5)))), 2)
+    inHead(onFace(x * MOUTH_WIDE, lower(mouthY(x * MOUTH_WIDE)) - 0.9 * (x / 26) ** 2, -0.5)))), 2)
     .map((at) => new Vec3(...at));
   const mouth = tinted(taperTube(between, (t) => 1.25 * MM * (1 - 0.6 * t), between.length, 5), WOOD_DARK);
   return joined([lash(LIDS.upper, 2.1), lash(LIDS.lower, 1.3), mouth]);

@@ -7,6 +7,8 @@ import type { Node } from './node.ts';
 export interface StageLink {
   /** `node`'s place, turn, size or matrix changed. */
   moved(node: Node): void;
+  /** `nodes` placed by `numbers`, ten each from `at` as `Node.placeBy` takes them, in the engine alone. */
+  laid(nodes: readonly Node[], numbers: Float32Array, at: number): void;
   /** `node` was shown or hidden. */
   shown(node: Node): void;
   /** `node` and everything under it came under a shown world. */

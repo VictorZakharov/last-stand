@@ -68,7 +68,7 @@ const LOOKED_DOWN = 0.26, IN_A_SCENE = 0.35;
 export interface Staged { pose(speech: SpeechPose, mood: Mood): void; stop(): void }
 
 /** A mouth told by hand (a card's pictures) as Bulwark's module has one (`mouth_parts`), said as if leant on. */
-const mouthOf = ({ open, round, smile, brow }: SpeechPose): Float32Array =>
+export const mouthOf = ({ open, round, smile, brow }: SpeechPose): Float32Array =>
   new Float32Array([open, round, Math.max(0, smile), 0, 0, Number(brow !== 0), Number(open > 0)]);
 
 /** What he sits on: its top's middle in the world, its turn about y, and half its width and depth (m). */

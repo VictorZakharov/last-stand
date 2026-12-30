@@ -6,10 +6,12 @@
 // The back is read as one block, as drawn: an arm between two slats is through it all the same.
 import { Mat4, Mesh, Node, Vec3 } from './sceneApi.ts';
 import { bodyShape, type BodyShape } from '../../../src/entities/models/anatomy';
+import { BODIES } from '../../../src/entities/models/person/heroBody';
 import type { Joints } from '../../../src/entities/models/rig';
 import type { Model } from '../../../src/types';
 import type { Seat } from '../../../src/world/seats';
 import { legsOf } from './armsInLegs';
+import { hangsOn } from './grownBones';
 import { ellipsoidDepth } from './bodyDepth';
 import { blockDepth, frontDepth, roundTopDepth, type Block, type RoundTop } from './blockDepth';
 
@@ -161,6 +163,17 @@ function isUnder(node: Node, roots: readonly Node[]): boolean {
   return false;
 }
 
+/** The points of a hand's skin (0 his left) in the world, where he's in a grown body of his own; none, he's in the
+ *  rig's. */
+function grownHand(joints: Joints, hand: 0 | 1): Vec3[] {
+  const skin = BODIES.get(joints)?.body.skinOfHand(hand) ?? [];
+  return skin.flatMap(({ bone, at }) => at.map((point) => point.clone().applyMatrix4(bone.matrixWorld)));
+}
+
+/** What of him a grown body's bone carries, as the parts are told apart here: what hangs, his thighs and hips, or
+ *  nothing said. */
+const GROWN: [RegExp, string][] = [[/^cell/, ' skirt'], [/^thigh/, ' thigh'], [/^(hips|pelvis|root)/, ' hips']];
+
 /** All of him in the chair and the table now, the deepest of each part first, with what's drawn of him or not. */
 function intoChair(model: Model, furniture: Furniture, shape: BodyShape, withDrawn: boolean): Into[] {
   const joints = model.joints!, { slide, back, knobs, seat, table } = furniture;
@@ -192,6 +205,15 @@ function intoChair(model: Model, furniture: Furniture, shape: BodyShape, withDra
   }
   // (his hands hold the rail and the seat's edges, and are read as limbs; as drawn, against the knobs alone)
   const hands = [joints.handL, joints.handR];
+  const inKnobs = (hand: number, world: Vec3) => {
+    for (const knob of knobs) {
+      see(`his ${hand ? 'right' : 'left'} hand's skin`, IN_KNOB,
+        blockDepth(_point.copy(world).applyMatrix4(toChair), knob));
+    }
+  };
+  if (withDrawn && knobs.length) {
+    for (const hand of [0, 1] as const) for (const point of grownHand(joints, hand)) inKnobs(hand, point);
+  }
   if (withDrawn) model.root.traverseVisible((node) => {
     if (!(node instanceof Mesh)) return;
     const hand = hands.findIndex((each) => isUnder(node, [each]));
@@ -199,11 +221,16 @@ function intoChair(model: Model, furniture: Furniture, shape: BodyShape, withDra
     const { count } = node.geometry.attributes.position;
     const every = Math.max(1, Math.floor(count / DRAWN_POINTS));
     const world = new Vec3();
-    const part = hand < 0 ? `${nameOf(node, joints)}, as drawn,` : `his ${hand ? 'right' : 'left'} hand's skin`;
+    const part = `${nameOf(node, joints)}, as drawn,`;
     for (let i = 0; i < count; i += every) {
+      const on = hangsOn(node, i);
+      if (/^(hand|finger)/.test(on)) continue;
       node.getVertexPosition(i, world).applyMatrix4(node.matrixWorld);
-      if (hand < 0) seePoint(part, world, 0, frontDepth);
-      else for (const knob of knobs) see(part, IN_KNOB, blockDepth(_point.copy(world).applyMatrix4(toChair), knob));
+      if (hand < 0) {
+        const told = on ? part.replace(',', `${GROWN.find(([bone]) => bone.test(on))?.[1] ?? ''},`) : part;
+        seePoint(told, world, 0, frontDepth);
+      }
+      else inKnobs(hand, world);
     }
   });
   return [...deepest.values()].sort((a, b) => b.depth - a.depth);
@@ -321,6 +348,8 @@ export class InChair {
 
   /** A point of his right hand's skin as it's drawn, in the world. */
   private rightHandSkin(): Vec3 {
+    const [grown] = grownHand(this.model.joints!, 1);
+    if (grown) return grown;
     let skin: Mesh | null = null;
     this.model.joints!.handR.traverseVisible((node) => {
       if (!skin && node instanceof Mesh) skin = node;

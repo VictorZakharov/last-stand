@@ -14,9 +14,9 @@ import { reliefNow, reliefStamp } from '../world/ground';
 import { drapeRoundsNow } from './models/armor';
 import { heroDetail } from './models/detail';
 import { buildModel } from './models/index';
-import { headOfPreset, specKey } from './models/head';
 import { PosedCopy } from './models/poseFromState';
 import { layPose, nodeNames, packPose, poseApartBy, poseFits, poseParts, type PackedPose, type PoseParts } from './models/poseMirror';
+import { BODIES, type HeroBody } from './models/person/heroBody';
 import type { ApartAsk, ApartReply, ApartState } from './models/poseApartKit';
 import type { Gear, Model } from '../types';
 
@@ -34,6 +34,10 @@ export const POSE_APART = tunable('poseApart', {
 export const POSE_APART_CHECK = {
   compared: 0, worst: 0, where: '', firstApart: -1, errors: [] as string[], unfit: 0,
   workerMs: 0, pageMs: 0, laid: 0, sent: 0,
+  /** the poses compared that had his grown body stood with them */
+  bodies: 0,
+  /** how far what hangs of its clothes was apart in each, at the most (mm) */
+  hangs: [] as number[],
   /** each mirror's build in its worker as it came back: its model, ms, the engine's load it waited for, its worker */
   builds: [] as { model: string; ms: number; engineMs: number; at: number; asked: number; worker: number }[],
   /** where a partner's own model first lists its nodes otherwise than his mirror ('' none): a pose laid on it would
@@ -46,8 +50,6 @@ export interface ApartHero {
   readonly model: Model;
   readonly modelId: string;
   readonly classId: string;
-  /** his look's preset (`HeroLook.preset`), for his head */
-  readonly preset: string;
 }
 
 interface Slot {
@@ -110,11 +112,14 @@ export class PoseApart {
   /** whether the page has posed him since his mirror last did */
   private missed = false;
   private broken = false;
+  /** the grown body his mirror was last sent, and how many it was */
+  private body: HeroBody | undefined;
+  private bodies = 0;
   /** let go: kept only till the poses still out come back (the check compares them) */
   private gone = false;
   /** the check's twin, posed on the page from the inputs sent, and its poses waiting for the worker's */
   private twin: PosedCopy | null = null;
-  private twinPoses = new Map<number, PackedPose>();
+  private twinPoses = new Map<number, { pose: PackedPose; stood?: Float32Array }>();
   /** the model's own `setGear`, wrapped so the mirror (and twin) wear what he wears */
   private readonly ownSetGear: Model['setGear'];
   /** his legs as the worker's last pose left them */
@@ -127,14 +132,12 @@ export class PoseApart {
     this.parts = poseParts(model.root);
     this.ownSetGear = model.setGear;
     if (this.ownSetGear) model.setGear = (worn) => this.wear(worn);
-    const spec = headOfPreset(hero.modelId, hero.preset);
-    const head = spec ? specKey(spec) : null;
     if (checking) {
-      this.twin = new PosedCopy(buildModel(hero.modelId, spec), hero.classId);
+      this.twin = new PosedCopy(buildModel(hero.modelId), hero.classId);
       this.twin.setGear(gear);
     }
     this.send({
-      build: { model: hero.modelId, classId: hero.classId, head, detail: heroDetail(), gear: plainGear(gear) },
+      build: { model: hero.modelId, classId: hero.classId, detail: heroDetail(), gear: plainGear(gear) },
     });
   }
 
@@ -166,7 +169,17 @@ export class PoseApart {
     if (this.inFlight > 0) return;
     this.frame++;
     this.inFlight++;
-    this.send({ state: this.resumed(state) });
+    this.send({ state: this.resumed(state), ...this.bodyNow() });
+  }
+
+  /** His grown body for his mirror, where it's another than it was last sent. */
+  private bodyNow(): Pick<ApartAsk, 'body'> {
+    const { joints } = this.hero.model, body = joints && BODIES.get(joints);
+    if (body === this.body) return {};
+    this.body = body;
+    this.parts = poseParts(this.hero.model.root);
+    this.bodies++;
+    return { body: body?.body.apart ?? null };
   }
 
   /** `state`, its mirror told whether the page has posed him since the last. */
@@ -206,6 +219,8 @@ export class PoseApart {
       if (poseFits(this.parts, this.latest.pose)) {
         layPose(this.parts, this.latest.pose);
         this.lays = true;
+        const { body } = this.latest;
+        if (body?.at === this.bodies) this.body?.standBy(body.stood);
         // (his joints' world matrices made as `animate` ends by making them: his merged body's skin and what reads
         // where a hand or a joint is this frame read them, and laid alone he was drawn standing in his bind pose)
         this.hero.model.root.updateMatrixWorld(true);
@@ -219,7 +234,7 @@ export class PoseApart {
     this.frame++;
     this.inFlight++;
     POSE_APART_CHECK.sent++;
-    this.send({ state: this.resumed(state) });
+    this.send({ state: this.resumed(state), ...this.bodyNow() });
   }
 
   /** A frame of his posed on the page (an emote's arms), and whether it's the first since the worker's: the page's legs
@@ -227,6 +242,7 @@ export class PoseApart {
    *  the worker's again, when it showed for a frame. */
   passed(): boolean {
     const first = this.lays;
+    if (first) this.body?.standBy(null);
     this.lays = false;
     this.missed = true;
     this.latest = null;
@@ -237,14 +253,16 @@ export class PoseApart {
   check(state: ApartState): void {
     if (!this.twin) return;
     this.frame++;
+    const worn = this.bodyNow();
+    if (worn.body !== undefined) this.twin.wearBody(worn.body);
     const began = performance.now();
     this.twin.pose(state);
     POSE_APART_CHECK.pageMs += performance.now() - began;
-    this.twinPoses.set(this.frame, packPose(this.twin.parts));
+    this.twinPoses.set(this.frame, { pose: packPose(this.twin.parts), stood: this.twin.stood });
     const planted = POSE_APART.plant === this.frame ? 4 : undefined;
     this.inFlight++;
     POSE_APART_CHECK.sent++;
-    this.send({ state: planted === undefined ? state : { ...state, plant: planted } });
+    this.send({ state: planted === undefined ? state : { ...state, plant: planted }, ...worn });
   }
 
   /** A pose back from the worker. */
@@ -266,7 +284,13 @@ export class PoseApart {
     this.twinPoses.delete(reply.frame);
     if (!mine) return;
     const twinNames = nodeNames(this.twin.parts, this.twin.model.joints);
-    const apart = poseApartBy(this.twin.parts, mine, reply.pose, twinNames);
+    let apart = poseApartBy(this.twin.parts, mine.pose, reply.pose, twinNames);
+    if (mine.stood) {
+      POSE_APART_CHECK.bodies++;
+      const body = this.twin.bodyApart(mine.stood, reply.body?.stood);
+      POSE_APART_CHECK.hangs.push(body.hangs);
+      if (body.most > apart.most) apart = body;
+    }
     const { most } = apart;
     const where = reply.names && most === Infinity ? `${apart.where}; ${namesApart(twinNames, reply.names)}` : apart.where;
     POSE_APART_CHECK.compared++;
@@ -279,6 +303,7 @@ export class PoseApart {
 
   /** The worker failed: he's posed on the page from now on. */
   failed(): void {
+    this.body?.standBy(null);
     this.broken = true;
     this.inFlight = 0;
     if (this.gone) this.forget();
@@ -291,6 +316,7 @@ export class PoseApart {
     if (this.gone) return;
     this.gone = true;
     if (this.ownSetGear) this.hero.model.setGear = this.ownSetGear;
+    this.body?.standBy(null);
     this.send({ drop: true });
     if (!this.twin || this.inFlight === 0) this.forget();
   }

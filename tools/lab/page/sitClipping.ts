@@ -3,7 +3,8 @@
 // "this is messed up to me, clipping through", where every measure passed: `WeaponBody` reads a mesh's corners against
 // thin capsules round the bones, and an axe's blade is one flat face with corners at its rim alone. Here each piece's
 // surface is read as points a centimetre apart, against the triangles his body and boots are drawn with.
-import { DynamicDrawUsage, Line3, Mesh, Node, Vec3 } from './sceneApi.ts';
+import { hangsOn, ofArm, swings } from './grownBones';
+import { DynamicDrawUsage, Line3, Mesh, Node, Ray, Vec3 } from './sceneApi.ts';
 import type { Lab } from './lab';
 import type { Seat } from '../../../src/world/seats';
 import { depthInSeat } from './weaponSeat';
@@ -37,6 +38,8 @@ interface Piece {
 
 /** Where a piece went deepest into one thing. */
 interface Cut {
+  /** how far the piece was held out of his legs then (m), where it is (`sitOffLegs.ts`) */
+  out?: number;
   piece: string;
   into: string;
   depth: number;
@@ -107,7 +110,8 @@ function bodyMeshes(root: Node, apart: Node[]): Mesh[] {
   return meshes;
 }
 
-/** The triangles of `mesh` in the world that come within `NEAR` of the box from `low` to `high`, nine numbers each. */
+/** The triangles of `mesh` in the world that come within `NEAR` of the box from `low` to `high`, nine numbers each, but
+ *  a grown body's coat's skirts and his arms: cloth that hangs and what holds it, as are left out of `bodyMeshes`. */
 function trianglesNear(mesh: Mesh, low: Vec3, high: Vec3): number[] {
   const { position } = mesh.geometry.attributes;
   const { index } = mesh.geometry;
@@ -120,9 +124,13 @@ function trianglesNear(mesh: Mesh, low: Vec3, high: Vec3): number[] {
   const corners = index ? index.count : position.count;
   for (let i = 0; i < corners; i += 3) {
     const [p, q, r] = [0, 1, 2].map((k) => (index ? index.getX(i + k) : i + k) * 3);
-    const apart = [0, 1, 2].some((axis) => Math.min(world[p + axis], world[q + axis], world[r + axis]) > most[axis] + NEAR
-      || Math.max(world[p + axis], world[q + axis], world[r + axis]) < least[axis] - NEAR);
-    if (!apart) for (const corner of [p, q, r]) near.push(world[corner], world[corner + 1], world[corner + 2]);
+    const apart = [0, 1, 2].some((axis) => (
+      Math.min(world[p + axis], world[q + axis], world[r + axis]) > most[axis] + NEAR
+      || Math.max(world[p + axis], world[q + axis], world[r + axis]) < least[axis] - NEAR));
+    const held = () => [p, q, r].map((corner) => hangsOn(mesh, corner / 3))
+      .some((bone) => swings(bone) || ofArm(bone));
+    if (apart || held()) continue;
+    for (const corner of [p, q, r]) near.push(world[corner], world[corner + 1], world[corner + 2]);
   }
   return near;
 }
@@ -154,8 +162,11 @@ function nearestOn(p: Vec3, a: Vec3, b: Vec3, c: Vec3): Vec3 {
   return _on.copy(a).addScaledVector(_ab, vb * whole).addScaledVector(_ac, vc * whole);
 }
 
-/** How deep `p` lies behind the nearest of `triangles` (m), 0 before it or far from all. */
-function depthBehind(p: Vec3, triangles: number[]): number {
+const _hit = new Vec3();
+/** How deep `p` lies behind the nearest of `triangles` (m), 0 before it or far from all, and where it's no nearer the
+ *  `bone` than they are, and has them over it: by a cuff's rim or a hem a place outside lies behind the side turned in
+ *  (a string 10 cm off his boot, and one along his coat's side, in full view from there). */
+function depthBehind(p: Vec3, triangles: number[], bone: Line3): number {
   let nearest = NEAR, facing = 0;
   for (let i = 0; i < triangles.length; i += 9) {
     _a.fromArray(triangles, i);
@@ -170,8 +181,17 @@ function depthBehind(p: Vec3, triangles: number[]): number {
     if (away > nearest - 1e-6 && Math.abs(side) <= Math.abs(facing)) continue;
     nearest = away;
     facing = side;
+    _hit.copy(on);
   }
-  return facing < 0 ? nearest : 0;
+  const offBone = (at: Vec3): number => bone.closestPointToPoint(at, true, _to).distanceTo(at);
+  if (facing >= 0 || offBone(p) >= offBone(_hit)) return 0;
+  bone.closestPointToPoint(p, true, _to);
+  const out = new Ray(p.clone(), p.clone().sub(_to).normalize());
+  for (let i = 0; i < triangles.length; i += 9) {
+    const corners = [_a.fromArray(triangles, i), _b.fromArray(triangles, i + 3), _c.fromArray(triangles, i + 6)] as const;
+    if (out.intersectTriangle(...corners, false, _to)) return nearest;
+  }
+  return 0;
 }
 
 /** How far `p` is from the shield's plate (m, the shield's frame), less than 0 inside it. */
@@ -240,6 +260,7 @@ export class SitClipping {
         if (depth <= cut.depth) continue;
         cut.depth = depth;
         cut.at = frame;
+        cut.out = piece.root.userData.heldOut as number | undefined;
         if (depth < (this.shown.get(key) ?? 0) + 0.01) continue;
         this.shown.set(key, depth);
         said = describeCut(cut);
@@ -316,9 +337,9 @@ export class SitClipping {
     const legs = this.legs.map(({ part, ends, within }) => ({ part, line: new Line3(...ends()), within }));
     const partAt = (point: Vec3) => {
       const near = legs.map(({ part, line, within }) => ({
-        part, off: line.closestPointToPoint(point, true, _c).distanceTo(point), within,
+        part, line, off: line.closestPointToPoint(point, true, _c).distanceTo(point), within,
       })).sort((p, q) => p.off - q.off)[0];
-      return near.off < near.within ? near.part : '';
+      return near.off < near.within ? near : null;
     };
     for (const mesh of this.body) {
       const triangles = trianglesNear(mesh, low, high);
@@ -328,8 +349,8 @@ export class SitClipping {
         if (!inBox(point, box)) continue;
         const part = partAt(point);
         if (!part) continue;
-        const depth = depthBehind(point, triangles);
-        if (depth > SINKS && depth > (worst.get(part) ?? 0)) worst.set(part, depth);
+        const depth = depthBehind(point, triangles, part.line);
+        if (depth > SINKS && depth > (worst.get(part.part) ?? 0)) worst.set(part.part, depth);
       }
     }
     return [...worst];
@@ -358,7 +379,8 @@ export class SitClipping {
   }
 }
 
-const describeCut = (cut: Cut) => `his ${cut.piece} cuts ${(cut.depth * 100).toFixed(1)} cm into ${cut.into} (${cut.at})`;
+const describeCut = (cut: Cut) => `his ${cut.piece} cuts ${(cut.depth * 100).toFixed(1)} cm into ${cut.into} (${
+  cut.at}${cut.out === undefined ? '' : `, held out of his legs by ${(cut.out * 100).toFixed(1)} cm`})`;
 
 /** The box round triangles' corners, its least and most. */
 function boxOf(triangles: number[]): [number[], number[]] {

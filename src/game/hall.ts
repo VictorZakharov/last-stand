@@ -3,7 +3,7 @@
 // net/role.ts `dealsDamage`), the lobby's own hero hidden meanwhile. The camera comes to the hero in focus, lit by a key
 // light and a rim light from the pool (fx/lights.ts: the count never changes), and he shows off a skill of his as it
 // arrives (`HallDef.showcase`). Every hero's programs are warm before it opens (game/warm.ts, the `heroes` need).
-import { Color, Frustum, LitMaterial, Mat4, Material, Mesh, Node, Sphere, Vec3, WebGPUCoordinateSystem } from '../engine/api/index.ts';
+import { Color, Frustum, LitMaterial, Mat4, Material, Maths, Mesh, Node, Sphere, Vec3, WebGPUCoordinateSystem } from '../engine/api/index.ts';
 import { G } from '../state';
 import { CLASSES, CLASS_IDS } from '../data/classes/index';
 import { crowdFar } from '../entities/models/crowd';
@@ -18,6 +18,7 @@ import { clearProjectiles } from '../combat/projectiles';
 import { clearEffects } from '../fx/effects';
 import { flash, release, type LightSlot } from '../fx/lights';
 import { particles } from '../fx/particles';
+import { faceOn } from '../core/faceView';
 import { stageCamera, type Shot } from '../core/renderer';
 import { TAU } from '../util';
 import { groundHeight } from '../world/ground';
@@ -31,12 +32,11 @@ import type { Profile } from '../types';
 import { type BuildStep, buildLater, buildOnly, daisBudget, finishNow, finishInSlices, queued } from './behind';
 import { RowPace } from './rowSlices';
 import { approach, heroShare, isWarm, needShare, want, warmed, warmingRuns, type Progress } from './warm';
-import { headFor, headReady, preloadHeads } from '../entities/models/head';
 import { builtInSlices, type SliceMs } from '../entities/models/steps';
 import { HALL, TERRACE, YARD_DUMMIES, YARD_DUMMY_FACING } from '../data/village';
 import { STILL_SLICE_MS, StillAsOne, stillAsOne } from '../entities/models/stillAsOne';
 import { registerCull } from '../world/culls';
-import { buildableLook, previewLooks, profileLook, readyLook } from './looks';
+import { previewLooks, profileLook } from './looks';
 import { perfClock } from '../core/perfClock';
 import { AHEAD, PIPELINES } from '../engine/pipelinesAside';
 import { RUST } from '../engine';
@@ -48,8 +48,12 @@ const ROW = { facing: 0 };
  *  m higher there (`frameHall`: at his chest, he stood behind the heroes' names and the panel); the field of view,
  *  and how far it drifts round him (rad, with reduced motion none) over `driftS` s */
 const SHOT = { back: 6.4, high: 2.3, at: 1.35, middle: 0.8, fov: 30, drift: 0.07, driftS: 14, upright: 0.3 };
-/** The key light (warm, ahead of him and up to one side) and the rim light (cold, behind him), from the pool */
-const KEY = { color: 0xffd2a0, intensity: 12, distance: 3.4, ahead: 1.4, side: 0.3, up: 2.1 };
+/** The shot rolled all the way in (`zoomHall`): the camera `back` m in front of the middle of his face, `up` m over it, in
+ *  `steps` turns of the wheel, and how fast it follows one (`stageCamera`'s glide). */
+const NEAR = { back: 1.7, up: 0.02, steps: 8, glide: 9 };
+/** The key light (warm, ahead of him and up to one side) and the rim light (cold, behind him), from the pool. The key's as
+ *  far off as lights his face and his hands alike: a pace before him it lit his face white, and it bloomed */
+const KEY = { color: 0xffd2a0, intensity: 22, distance: 4.6, ahead: 2.3, side: 0.3, up: 2.3 };
 /** the most light a highlight on a hero reflects (`Player.shine`): near, the key's glint on steel bloomed */
 const SHINE = 0.55;
 /** A glowing weapon head (the mage's staff's crystal) in the hall, kept under the bloom's threshold (a luminance of
@@ -191,18 +195,11 @@ function displaySlice(id: string, ms: number): void {
 
 /** A first visit opens on the whole row with the current class in focus. A return leaves its
  *  plinth empty. Queue the displays with their final profiles so openHall can resume the same jobs.
- *  Skip any class whose head worker hasn't landed yet so boot never sculpts heads on the main thread. */
+ */
 export function prepareDaisBehind(ms: number, firstVisit = false): boolean {
-  const detail = heroDetail();
-  const ready = (id: string): boolean => headReady(headFor(CLASSES[id].model), detail);
-  const id = firstVisit && !kept.has(G.profile.classId)
-    ? G.profile.classId
-    : CLASS_IDS.find(c => c !== G.profile.classId && !kept.has(c) && ready(c));
-  if (id && ready(id)) {
-    displaySlice(id, ms);
-    return true;
-  }
-  return !!(firstVisit && !kept.has(G.profile.classId)) || !!nextDisplay();
+  const id = nextDisplay(firstVisit && !kept.has(G.profile.classId));
+  if (id) displaySlice(id, ms);
+  return !!id;
 }
 
 /** the pace of the heroes built in the village's frames */
@@ -353,6 +350,7 @@ export function openHall(focusId: string, step?: () => Promise<void>, eager = fa
     slot.playable ||= hasSpare(slot);
   }
   opened = G.time;
+  rolled = 0;
   lights = [flash({ ...KEY, life: 1, hold: Infinity }), flash({ ...RIM, life: 1, hold: Infinity })];
   focusHall(Math.max(0, CLASS_IDS.indexOf(focusId)), true);
   if (step) startRow(step, eager);
@@ -413,7 +411,8 @@ export function standHeroes(on: boolean, dt: number, still = false): void {
     // place() resets the leg solver. Keep the feet we just settled on this plinth, but settle again after
     // a build in the selection room or with a different floor under him.
     if (player.obj.position.distanceToSquared(at) > 1e-8 || player.facing !== facing) atRest.delete(player);
-    if (restedToStand(player, at, facing)) {
+    // (with his head on: he isn't seen without)
+    if (player.hasHead && restedToStand(player, at, facing)) {
       player.heroAsOne.muteShadows(true);
       G.scene.add(player.obj);
       standing.push(player);
@@ -571,12 +570,7 @@ function profileOf(id: string): Profile {
 
 /** what a hero kept for the hall is built for: the gear he wears and the detail he's built at */
 const gearOf = (profile: Profile): string => `${heroDetail()} ${JSON.stringify(profile.equipped)}`;
-/** Whether `player` stands in the look `profile` keeps (his head's: his hair's colour is a uniform's, set as he's
- *  shown). One built in another, as his wasn't made yet, or since picked otherwise, is built again. */
-const inItsLook = (player: Player | undefined, profile: Profile): boolean => player?.heroLook.preset === profileLook(profile).preset;
-
-const needsSpare = (id: string): boolean =>
-  id !== G.profile.classId || G.player.heroLook.preset !== profileLook(G.profile).preset;
+const needsSpare = (id: string): boolean => id !== G.profile.classId;
 
 /** Each completed slice advances the bar. A hero's piece count varies with gear and detail, so estimate
  *  halfway after ten slices and leave the end of the interval for the actual completion. */
@@ -589,10 +583,7 @@ function heroBuildStep(step: () => Promise<void>, progress: Progress, i: number,
   };
 }
 
-function shownInGear(id: string, profile: Profile): boolean {
-  const shown = kept.get(id);
-  return shown?.gear === gearOf(profile) && inItsLook(shown.player, profile);
-}
+const shownInGear = (id: string, profile: Profile): boolean => kept.get(id)?.gear === gearOf(profile);
 
 /** Whether `slot`'s hero is built as he'd stand in the hall. */
 const displayed = ({ id, profile }: HallSlot): boolean =>
@@ -602,15 +593,14 @@ const displayed = ({ id, profile }: HallSlot): boolean =>
 function hasSpare({ id, profile }: HallSlot): boolean {
   if (!needsSpare(id)) return true;
   const spare = spares.get(id);
-  return spare?.gear === gearOf(profile) && inItsLook(spare.player, profile);
+  return spare?.gear === gearOf(profile);
 }
 
 async function buildDisplay(id: string, profile: Profile, pause: () => Promise<void>, ms?: SliceMs): Promise<void> {
   const slot = saveSlot();
-  await preloadHeads(heroDetail());
   await finishInSlices(`hall ${id}`, pause, ms);
   if (!shownInGear(id, profile)) {
-    const player = await builtInSlices(hallHeroSteps(id, profile, profileLook(profile)), pause, ms);
+    const player = await builtInSlices(hallHeroSteps(id, profile), pause, ms);
     if (slot !== saveSlot()) { player.dispose(); return; }
     const old = kept.get(id);
     if (old) { halos.delete(old.player); old.player.dispose(); }
@@ -676,6 +666,7 @@ function startRow(frame: () => Promise<void>, eager: boolean): void {
         if (!stillSince.has(player)) {
           await builtInSlices(restingSteps(player, hallPlinth(row.indexOf(slot)), ROW.facing), pause, rowSlice);
         }
+        await player.headReady();
         if (row !== slots) return;
         standInHall(slot);
         performance.mark('hero stands ' + CLASSES[id].model);
@@ -693,8 +684,8 @@ function startRow(frame: () => Promise<void>, eager: boolean): void {
   });
 }
 
-/** A first visit's hall has no lobby frames to build its playable copy; readiness must include that copy. The lobby's
- *  own class has one only once his look has changed in the hall (built in Back's click otherwise: `restyleHallHero`). */
+/** A first visit's hall has no lobby frames to build its playable copy; readiness must include that copy.
+ *  The lobby's own class has none. */
 export async function prepareSpareHero(id: string, step: () => Promise<void>, ms?: SliceMs): Promise<void> {
   if (!needsSpare(id)) return;
   warmingRuns(true);
@@ -703,20 +694,15 @@ export async function prepareSpareHero(id: string, step: () => Promise<void>, ms
     await finishInSlices(`spare ${id}`, step, ms);
     const spare = spares.get(id);
     const slot = saveSlot(), profile = profileOf(id), gear = gearOf(profile);
-    if (spare?.gear === gear && inItsLook(spare.player, profile)) {
+    if (spare?.gear === gear) {
       await builtInSlices(mergedSteps(spare.player), step, ms);
       return;
     }
     spare?.player.dispose();
     spares.delete(id);
-    const look = profileLook(profile);
-    // A cache hit needs no workers. A queued build above already waits for heads at its own detail.
-    await preloadHeads(heroDetail());
-    await readyLook(id, look);
-    if (saveSlot() !== slot || profileLook(profile).preset !== look.preset) return;
-    const player = await builtInSlices(spareSteps(id, profile, look), step, ms);
-    // A rapid second pick can finish out of order, especially on a cached head.
-    if (saveSlot() !== slot || profileLook(profileOf(id)).preset !== look.preset) { player.dispose(); return; }
+    const player = await builtInSlices(spareSteps(id, profile), step, ms);
+    if (saveSlot() !== slot) { player.dispose(); return; }
+    await player.headReady();
     spares.get(id)?.player.dispose();
     spares.set(id, { player, gear, slot, starter: profile.saved ? undefined : profile });
   } finally { warmingRuns(false); }
@@ -766,8 +752,7 @@ export function queueHallBehind(howMany: 'one' | 'all' = 'all'): void {
 /** Class `id`'s hall hero built a piece at a time, then stood at rest on his plinth in the village's hall a pose a
  *  piece (`restingSteps`), out of the scene: stood there as the doorway first came on screen, his 11 poses took 47 ms
  *  of that frame, and all in his build's last piece 40 to 60 ms (`lab behind`). */
-function* hallHeroSteps(id: string, profile: Profile, look = buildableLook(id, profileLook(profile))):
-  Generator<BuildStep, Player, undefined> {
+function* hallHeroSteps(id: string, profile: Profile, look = profileLook(profile)): Generator<BuildStep, Player, undefined> {
   // No frame can draw this rig until it has settled. Entering and leaving the stage here
   // used to register and release every bone and draw in the same generator turn.
   const { player, job } = yield* buildOffstage(id, CLASSES[id].model, look.preset, false,
@@ -790,7 +775,7 @@ function* hallHeroSteps(id: string, profile: Profile, look = buildableLook(id, p
 
 /** The playable copy has its own geometry. Keep it offstage and prepare its first draw in the same
  *  slices as its build, without posing it or touching the live hero's lights. */
-export function* spareSteps(id: string, profile = profileOf(id), look = buildableLook(id, profileLook(profile))):
+export function* spareSteps(id: string, profile = profileOf(id), look = profileLook(profile)):
   Generator<BuildStep, Player, undefined> {
   const { player } = yield* buildOffstage(id, CLASSES[id].model, look.preset, true,
     Player.inSteps(id, profile.equipped, true, look, true));
@@ -854,13 +839,13 @@ export function takeSpareHero(id: string, profile: Profile): Player | null {
   if (!spare) return null;
   spares.delete(id);
   if (registered === spare.player) registered = undefined;
-  if (spare.gear !== gearOf(profile) || !inItsLook(spare.player, profile)) {
+  if (spare.gear !== gearOf(profile)) {
     spare.player.dispose();
     return null;
   }
   spare.player.unstowed(profile.equipped);
-  const hair = profileLook(profile).hair;
-  if (spare.player.heroLook.hair !== hair) spare.player.setHair(hair);
+  const look = profileLook(profile), { preset, hair } = spare.player.heroLook;
+  if (preset !== look.preset || hair !== look.hair) spare.player.wearLook(look);
   return spare.player;
 }
 
@@ -906,11 +891,11 @@ function heroIn(id: string, profile: Profile, attach = true): Player {
   finishNow(`hall ${id}`);
   const gear = gearOf(profile);
   let hero = kept.get(id);
-  if (hero?.gear !== gear || !inItsLook(hero?.player, profile)) {
+  if (hero?.gear !== gear) {
     if (hero) halos.delete(hero.player);
     hero?.player.dispose();
     hero = keepHero(id, profile, new Player(id, profile.equipped, false, undefined,
-      buildableLook(id, profileLook(profile)), !attach));
+      profileLook(profile), !attach));
     glowingHead(hero.player);
   } else {
     if (attach && !hero.player.obj.parent) G.scene.add(hero.player.obj);
@@ -919,39 +904,31 @@ function heroIn(id: string, profile: Profile, attach = true): Player {
     Object.assign(hero, { profile, slot: saveSlot(), level: qualityLevel() });
   }
   // Reapplying the same dye invalidates every slot the background build prepared.
-  const hair = profileLook(profile).hair;
-  if (hero.player.heroLook.hair !== hair) hero.player.setHair(hair);
+  const look = profileLook(profile), { preset, hair } = hero.player.heroLook;
+  if (preset !== look.preset || hair !== look.hair) hero.player.wearLook(look);
   return hero.player;
 }
 
 let previewTimer: ReturnType<typeof setTimeout> | undefined;
 
-/** the latest restyle asked for each class's hall hero (`restyleHallHero`): an earlier one still readying is dropped */
-const restyling = new Map<string, number>();
-let restyles = 0;
-/** Whether the workers are preparing class `id`'s new look (the Look page says so meanwhile). */
+/** the latest look asked for of each class's hall hero whose head is on its way (`restyleHallHero`) */
+const restyling = new Map<string, string>();
+/** Whether class `id`'s new look is on its way (the Look page says so meanwhile). */
 export const hallHeroRestyling = (id: string): boolean => restyling.has(id);
 
 /**
- * Class `id`'s hall hero in the look his profile now has (ui/heroLook.ts, as the player picks it): another hair colour
- * at once, another face and hair once the workers finish. The live rig keeps
- * its showcase, facing, gaze and cloth. Only the playable spare needs a build.
+ * Class `id`'s hall hero, and the copy of him to be played, in the look his profile now has (ui/heroLook.ts, as the player
+ * picks it): another hair colour at once, another head once it can be drawn, the one he had till then. The live rig keeps
+ * its showcase, facing, gaze and cloth.
  */
 export async function restyleHallHero(id: string): Promise<void> {
   const h = heroes.find((x) => x.id === id);
   if (!h) return;
-  const look = profileLook(h.profile);
-  if (h.player.heroLook.hair !== look.hair) h.player.setHair(look.hair);
-  if (h.player.heroLook.preset === look.preset) { restyling.delete(id); return; }
-  const mine = ++restyles;
-  restyling.set(id, mine);
-  const current = (): boolean => restyling.get(id) === mine && hallOpen() && heroes.includes(h);
-  await readyLook(id, look);
-  if (!current()) return;
-  const frame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
-  h.player.wearLook(look);
-  restyling.delete(id);
-  void prepareSpareHero(id, frame);
+  const look = profileLook(h.profile), { preset } = look;
+  if (h.player.heroLook.preset !== preset) restyling.set(id, preset);
+  for (const player of [h.player, spares.get(id)?.player]) player?.wearLook(look);
+  await h.player.headReady();
+  if (restyling.get(id) === preset) restyling.delete(id);
 }
 
 /** A hall hero's glowing weapon head kept under the bloom and given a halo of its own (`HEAD`, `HALO`): its colour,
@@ -1145,6 +1122,12 @@ export function closeHall(): void {
   stageCamera(null, true);
 }
 
+/** The other looks of the hero in focus grown before one is picked. */
+export function previewFocused(): void {
+  const target = slots[focus]?.hero;
+  if (target) previewLooks(target.id, target.player.heroLook.preset);
+}
+
 /** Hero `i` in focus, the one left standing at rest: the camera comes to him (`cut`: at once; a drag let go glides onto
  *  him), and soon after he shows off his skill. */
 export function focusHall(i: number, cut = false): void {
@@ -1154,11 +1137,8 @@ export function focusHall(i: number, cut = false): void {
   // Ignore a plinth passed in a swipe. Only prepare while this hero is in focus.
   const target = slots[focus]?.hero;
   clearTimeout(previewTimer);
-  // The focused hero can now be ready before reveal. On that opening main already schedules
-  // cosmetic previews after the loading screen leaves. Avoid a second pair of workers here.
-  if (target && !PIPELINES.booting) previewTimer = setTimeout(() => {
-    void previewLooks(target.id, target.player.heroLook.preset, () => slots[focus]?.hero === target);
-  }, 150);
+  // (behind the loading screen left to main, for once it's gone: `previewFocused`)
+  if (target && !PIPELINES.booting) previewTimer = setTimeout(previewFocused, 150);
   if (left && left !== target && (left.cast || Math.abs(left.spin) > TURNING)) {
     if (left.cast?.endAt !== undefined) left.player.replay({ t: 'che' });
     left.cast = null;
@@ -1203,8 +1183,39 @@ function shotAlong(along: number, t: number, glide?: number): Shot {
   const lift = upright ? SHOT.upright : 0;
   const pos = new Vec3(at.x + Math.sin(yaw) * back, at.y + SHOT.high + lift, at.z + Math.cos(yaw) * back);
   const aim = (upright ? SHOT.middle : SHOT.at) + lift;
-  return { pos, look: new Vec3(at.x, at.y + aim, at.z), fov: SHOT.fov, glide };
+  const look = new Vec3(at.x, at.y + aim, at.z);
+  if (rolled > 0) {
+    // (as much nearer a turn wherever he is: the same share of the way left to him)
+    const face = faceOf(nearest(along), at), left = (NEAR.back / back) ** (rolled / NEAR.steps);
+    const share = (1 - left) / (1 - NEAR.back / back), far = back * left;
+    look.lerp(face, share);
+    pos.set(look.x + Math.sin(yaw) * far, Maths.lerp(pos.y, face.y + NEAR.up, share), look.z + Math.cos(yaw) * far);
+  }
+  return { pos, look, fov: SHOT.fov, glide: glide ?? (G.time < rolledTill ? NEAR.glide : undefined) };
 }
+
+/** how far the camera is rolled in on the hero in focus (turns of the wheel), and the game time it's followed fast till */
+let rolled = 0;
+let rolledTill = 0;
+/** how long after a turn of the wheel the camera follows as fast (s) */
+const ROLLED_FOR = 0.8;
+
+/** The camera rolled `turns` nearer the hero in focus, to his face, or back (under 0). */
+export function zoomHall(turns: number): void {
+  const now = Maths.clamp(rolled + turns, 0, NEAR.steps);
+  if (now === rolled) return;
+  rolled = now;
+  rolledTill = G.time + ROLLED_FOR;
+}
+
+/** The middle of hero `i`'s face, wherever his showcase has it, or where it will be before he has come (`at`: his
+ *  plinth's top). */
+function faceOf(i: number, at: Vec3): Vec3 {
+  const joint = slots[i]?.hero?.player.model.joints?.head, face = new Vec3(at.x, at.y + FACE_AT, at.z);
+  return joint ? faceOn(joint, face) : face;
+}
+/** how high a hero's face is before he has come (m) */
+const FACE_AT = 1.75;
 
 /** The camera `k` times as far back as the shot's own (1 or more): an upright screen leaves the hero a share of its
  *  height above the panel, and he's framed for all of it at 1 (ui/heroSelect.ts `layOut`); `up`: an upright

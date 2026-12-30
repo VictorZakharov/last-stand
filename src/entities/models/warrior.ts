@@ -53,7 +53,8 @@ import { syncCrowdUnder } from './crowdSync';
 import { buildFlask, drink, drinkUp, holdFlask, DRINK_SHEATHED } from './flask';
 import { backcloth, fittings, guardHairs, sun } from './warriorDress';
 import { taperTube, plate, edgeTube, strap, belt, buckle, stud, disc, furTuftsSteps, Skirt, SkirtLimbs, armOffThigh, merge, scaleUV, lod, type SurfaceFn, type JointPoint } from './armor';
-import { heroHeads, headSteps, headFor, buildNeck, toGroup, handSkin, HEAD_MM, type HeadSpec } from './head';
+import { headFor, headPlace, toGroup, handSkin, wearHead, HEAD_MM } from './head';
+import type { HeroWho } from './person/who';
 import { NECKLINE_BACK, onTunic, tunicCutSteps, SetInShoulders, type ArmBlend } from './tunic';
 import { buildHand, drawnSkin, poseHand, hold, loosen, closeFist, wrapPoses, readyShutSkinSteps, seat, seatHeld, fistReach, fistTurn, fistOn, gripTurn, bare as setBareHand, handCapsules, SLANT, fistLength } from './hands';
 import { ShieldGrip } from './shieldGrip';
@@ -886,7 +887,7 @@ export const buildWarrior = (): Model => built(warriorSteps());
 
 /** buildWarrior's pieces one at a time (`ModelSteps`): built behind the lobby, a piece a frame. */
 /** `look`: his head (his look's face and hair; the one picked in the slot in play where none's given). */
-export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = groundHeight): ModelSteps {
+export function* warriorSteps(who: HeroWho = headFor('warrior'), surface = groundHeight): ModelSteps {
   const kit = createKit(0xffa040);
   const rng = mulberry(11);
   const tex = (maps: ReturnType<typeof steelMaps>, rep: number, ns = 1) => { const m = pbrMaterialMaps(maps, rep, ns); return { map: m.map, normalMap: m.normalMap, roughnessMap: m.roughnessMap, normalScale: m.normalScale }; };
@@ -922,7 +923,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
   // bare hands and wrists, and the fingertips his gloves leave bare (a paler skin of their own, they were another
   // man's fingers, #425)
   yield;
-  const bareSkin = handSkin(kit, look.who);
+  const bareSkin = handSkin(kit, who);
   yield;
   // the fuller only glows while a skill charges
   const edge = kit.glow(0xffb070, 0, false);
@@ -1313,16 +1314,13 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
   }
 
   yield;
-  // --- the head, with shoulder-length wavy hair, and an open-faced helmet worn over it when a head item is
-  // equipped: a steel skull with a low crest, bands riveted over it and round the brow, a nasal down the nose,
-  // cheek guards over the ears and a mail curtain over the nape. It is shaped on the head itself (padded over
-  // the scalp); the face stays bare.
-  const head = yield* headSteps(j.head, kit, look.who, look);
-  const heads = heroHeads(head, kit, look, j.root, bareSkin);
-  yield;
+  // --- the head's place (the head itself is grown, person/heroHead.ts), and an open-faced helmet worn on it when a head
+  // item is equipped: a steel skull with a low crest, bands riveted over it and round the brow, a nasal down the nose,
+  // cheek guards over the ears and a mail curtain over the nape. It is shaped round his head's measures
+  // (padded over the scalp); the face stays bare.
+  const head = headPlace(j.head, who);
   // (a point just before the lips, for the flask)
   const mouth = new Node(); mouth.name = 'mouth'; head.group.add(mouth); toGroup(0, 50, 112, mouth.position);
-  buildNeck(j.neck, kit, look.who, j.P.neckL, j.head);
   yield;
   // (worn only with a head item equipped: bareheaded, the hair shows; setGear)
   const helm = new Node(); helm.name = 'helm'; head.group.add(helm); helm.visible = false;
@@ -1775,8 +1773,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     if (held) held.group.visible = true;
     if (held?.off != null) offGrip.position.y = held.off;
     shield.visible = gear.shield;
-    // (a cropped look's tufts under the helm too)
-    helm.visible = gear.helm; for (const m of [...head.hair, ...(head.crop ? [head.crop] : [])]) m.visible = !gear.helm;
+    helm.visible = gear.helm;
+    head.worn = gear.helm ? 'covered' : 'bare';
     for (const o of harness) o.visible = gear.chest;
     const mailCoat = gear.bases?.chest === 'Hauberk';
     for (const o of shells) o.visible = gear.chest && !mailCoat;
@@ -6475,7 +6473,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior'), surface = gro
     root, kit, joints: j, hands: { L: handL, R: handR }, arm: ARM, animate, finishPose, tip, palm, height: 2.05, setGear, dye,
     // (his longest weapon's reach and his arm's, rounded up: `landHeight`)
     readsTops: 3.5,
-    ...heads,
+    setLook: (next) => wearHead(head, next, j.root, bareSkin),
     carried: [grip, gripL, shield, carry.tube],
     stows: () => [
       // (a pair is put by as a two-hander is: on a low seat no arm lays two across his lap within its range, and they

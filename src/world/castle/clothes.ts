@@ -2,10 +2,10 @@ import { createKit } from '../../core/materials';
 import { CASTLE_FOLK, CASTLE_HANDS } from '../../data/castle';
 import { GARDEN_FOLK } from '../../data/castleGarden';
 import { KEEP_FOLK, KEEP_HANDS } from '../../data/castleKeep';
-import { handSkin } from '../../entities/models/head';
 import { markRoom } from '../roomMarks';
 import type { Order } from './clothes.worker';
 import type { Cut } from './dress';
+import { handSkin } from './folkHead';
 import { DARK, LOOKS } from './looks';
 import { ARCHERS_POST, HALL_WATCH_POST, PORTER_POST, postOf, PRACTICE, type Role, SUPPLY_POST } from './outfit';
 

@@ -253,6 +253,18 @@ export class Stage implements StageLink {
     this.parents = parents;
   }
 
+  /** `nodes` placed straight in the engine's numbers: many a frame that nothing on the page reads (a cloth's cells). */
+  laid(nodes: readonly Node[], numbers: Float32Array, at: number): void {
+    this.views();
+    const { locals, queued } = this;
+    for (let i = 0; i < nodes.length; i++) {
+      const id = nodes[i].engineId, from = at + i * LOCAL;
+      // (one waiting to be written is written from the page's own numbers: they're these, then)
+      if (id === NONE || queued[id]) nodes[i].placeBy(numbers, from);
+      else for (let n = 0; n < LOCAL; n++) locals[id * LOCAL + n] = numbers[from + n];
+    }
+  }
+
   // The frame.
 
   /** The nodes that moved written into the engine, and every node placed by it. */

@@ -5,7 +5,6 @@ import {
 } from '../engine/api/index.ts';
 import { makeFbm, mulberry, clamp } from '../util';
 import { RECIPES, PRELOAD, recipeKey, makeVoronoi, photosFor, type PBRData, type RecipeName, type RecipeArgs } from './pbr';
-import type { FaceId } from '../entities/models/face';
 import { newCanvas } from './canvasMaker';
 
 /** A canvas `size` by `height`: the page's, or an `OffscreenCanvas` where there's no page (core/canvasMaker.ts). */
@@ -90,6 +89,13 @@ function paint(maps: PBRCanvases, d: PBRData, key: string): void {
   if (PAINTED_FROM.has(key)) albedos.set(key, new ImageData(d.albedo, d.size, h));
 }
 
+/** Canvases painted with `d`, for a map that's none of the recipes': whoever asks keeps them (world/castle/folkHead.ts). */
+export function canvasesOf(d: PBRData): PBRCanvases {
+  const maps = { albedo: canvasOf(1), normal: canvasOf(1), rough: canvasOf(1) };
+  paint(maps, d, '');
+  return maps;
+}
+
 /** Mean linear RGB of a procedural PBR albedo or emissive `Texture`, or null if unavailable / not yet arrived. */
 export function mapMeanLinear(tex: Texture | null | undefined): readonly [number, number, number] | null {
   if (!tex?.image) return null;
@@ -120,12 +126,8 @@ export function albedoPixels(maps: PBRCanvases): ImageData {
   return kept ?? ctx2d(maps.albedo).getImageData(0, 0, maps.albedo.width, maps.albedo.height);
 }
 
-/** the ray grids the faces were painted on, by the face's key (`faceGrid`) */
-const grids = new Map<string, NonNullable<PBRData['grid']>>();
-
 /** A map made (by a worker, or on the page for one a worker failed): painted on its canvases if they were asked for. */
 function arrived(key: string, d: PBRData): void {
-  if (d.grid) grids.set(key, d.grid);
   const maps = cache.get(key);
   if (maps) paint(maps, d, key); else made.set(key, d);
   coming.get(key)?.arrive();
@@ -148,7 +150,6 @@ function pbrCanvases<N extends RecipeName>(name: N, ...args: RecipeArgs<N>): PBR
   }
   if (coming.has(key) || mapsByRecipe) return maps;
   const d = made.get(key) ?? make([name, args] as Job);
-  if (d.grid) grids.set(key, d.grid);
   paint(maps, d, key);
   made.delete(key);
   return maps;
@@ -211,17 +212,6 @@ export const fur = (): PBRCanvases => pbrCanvases('fur');
 export const bowWood = (): PBRCanvases => pbrCanvases('bowWood');
 /** close-grained cabinet wood, its fibre along v (the chess sets and their boards) */
 export const turnery = (): PBRCanvases => pbrCanvases('turnery');
-/** a hero's painted face (entities/models/face.ts), on its head's ray grid */
-export const faceCanvases = (who: FaceId, size?: 'ward'): PBRCanvases =>
-  size ? pbrCanvases('face', who, size) : pbrCanvases('face', who);
-/** Install the ward worker's paint alongside its head, also used in that worker to share the ray grid. */
-export function keepWardFace(who: FaceId, data: PBRData): void {
-  arrived(recipeKey('face', [who, 'ward']), data);
-}
-
-/** the ray grid a hero's face was painted on, once it has been (models/head.ts builds the head on it) */
-export const faceGrid = (who: FaceId): PBRData['grid'] =>
-  grids.get(recipeKey('face', [who])) ?? grids.get(recipeKey('face', [who, 'ward']));
 
 /** The key of the map `texture` is painted with (`bark()`), where it's one of these canvases. */
 export const mapKeyOf = (texture: Texture): string | undefined => keyOfCanvas.get(texture.image as HTMLCanvasElement);
@@ -272,19 +262,10 @@ export function startDeferredTextures(maxWorkers?: number): Promise<void> {
   return deferredDone;
 }
 
-/** `PRELOAD` split into lobby/boot maps (steel + shown hero's face first, then village/hero maps, then other faces)
- *  and fight/interior maps deferred past lobby reveal. */
-function inTheLobbysOrder(hero: FaceId, faces: readonly FaceId[]): { boot: Job[]; deferred: Job[] } {
-  const face = (job: Job): boolean => job[0] === 'face';
-  const steel = PRELOAD.filter((job) => job[0] === 'steel');
-  const lobbyRest = PRELOAD.filter((job) => job[0] !== 'steel' && !face(job) && !POST_REVEAL_RECIPES.has(job[0]));
-  const deferred = PRELOAD.filter((job) => POST_REVEAL_RECIPES.has(job[0]));
-  // (each hero's face as his look in the save slot has it, not PRELOAD's: a look not picked is painted only once it is)
-  const faceJob = (who: FaceId): Job => ['face', [who]] as Job;
-  return {
-    boot: [...steel, faceJob(hero), ...lobbyRest, ...[...new Set(faces)].filter((who) => who !== hero).map(faceJob)],
-    deferred,
-  };
+/** `PRELOAD` split into lobby/boot maps and fight/interior maps deferred past lobby reveal. */
+function inTheLobbysOrder(): { boot: Job[]; deferred: Job[] } {
+  const later = (job: Job): boolean => POST_REVEAL_RECIPES.has(job[0]);
+  return { boot: PRELOAD.filter((job) => !later(job)), deferred: PRELOAD.filter(later) };
 }
 
 /** Run a batch of PBR map jobs across a team of workers that grows on cold paints, then persist & clean up. */
@@ -348,17 +329,17 @@ const labMapsAs = (): string | undefined => (globalThis as { __labMapsAs?: strin
  * main thread they block it for over a second, and a window moved to another monitor meanwhile
  * shows black until the main thread can paint it. Without workers, the maps are made on first use;
  * those a failed worker leaves are made on the page once the others are done. A production build's are
- * kept for the next visit (core/kept.ts). The lobby's come first: `hero` is the hero it shows (his model). The
+ * kept for the next visit (core/kept.ts). The lobby's come first. The
  * workers share the maps out among themselves: handed out by the page, a worker waited for the page's long tasks
  * between them, and its first for the arena's (its messages are the page's to pass on: 0.8 s on a first visit).
  * Each is timed as a user timing measure, `map <key>`, from the worker's start on it to its end, its detail
  * whether it was kept, how long the store took to answer, when its worker was asked for and when its script ran
  * (the stalls' boot lists them).
  */
-export function preloadTextures(hero: FaceId, faces: readonly FaceId[], deferExtra = true): MapsComing {
+export function preloadTextures(deferExtra = true): MapsComing {
   const split = typeof Worker === 'undefined'
     ? { boot: [] as Job[], deferred: [] as Job[] }
-    : inTheLobbysOrder(hero, faces);
+    : inTheLobbysOrder();
   const boot = deferExtra ? split.boot : [...split.boot, ...split.deferred];
   const deferred = deferExtra ? split.deferred : [];
   for (const job of [...boot, ...deferred]) {
@@ -383,7 +364,7 @@ export function preloadTextures(hero: FaceId, faces: readonly FaceId[], deferExt
 /** The maps still coming once their workers are done (a worker failed) made here. */
 async function makeWhatsLeft(jobs: readonly Job[]): Promise<void> {
   // Other batches may still be running. Finishing one portrait must never
-  // paint a different worker's pending face on the main thread.
+  // paint a different worker's pending map on the main thread.
   for (const job of jobs) {
     const key = recipeKey(job[0], job[1]);
     if (coming.get(key)?.job !== job) continue;
@@ -419,19 +400,9 @@ function runWorker(orders: MapOrders, workers: Worker[], painted?: () => void): 
   });
 }
 
-/** Whether face `who`'s maps are made, or coming from the loading workers (a build of it paints nothing here). */
-export function faceComing(who: FaceId): boolean {
-  const key = recipeKey('face', [who]);
-  return cache.has(key) || made.has(key) || coming.has(key);
-}
-
-/** Face `who`'s maps made aside (`readyMap`): a look picked after the game loaded, a partner's. */
-export const readyFace = (who: FaceId): Promise<void> => readyMap('face', who);
-
 /**
- * A map made in a worker of its own, where it isn't made or coming already (a look picked after the game loaded, what
- * a boss alone wears, asked for as its wave loads it): resolved once it's come. Painted on the page as a build first
- * asked for it, a face held the main thread 1.5 s and more. Kept across visits as the loading workers' are.
+ * A map made in a worker of its own, where it isn't made or coming already (what a boss
+ * alone wears, asked for as its wave loads it): resolved once it's come. Kept across visits as the loading workers' are.
  */
 export function readyMap<N extends RecipeName>(name: N, ...args: RecipeArgs<N>): Promise<void> {
   const key = recipeKey(name, args);

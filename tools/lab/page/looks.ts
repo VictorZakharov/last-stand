@@ -140,11 +140,13 @@ interface Changes {
   fog: World['fog'];
 }
 
-/** The meshes of `subject` that would be drawn, in the order they're found. */
+/** The meshes of `subject` that would be drawn, in the order they're found (not what only casts a shadow, a grown
+ *  head's twins, person/heroLook.ts: in a look's materials they'd hide the skin they lie on). */
 export function meshesOf(subject: Node): Mesh[] {
   const meshes: Mesh[] = [];
   subject.traverseVisible((object) => {
-    if ((object as Mesh).isMesh) meshes.push(object as Mesh);
+    const mesh = object as Mesh;
+    if (mesh.isMesh && materialsOf(mesh).some((each) => each.colorWrite || each.depthWrite)) meshes.push(mesh);
   });
   return meshes;
 }

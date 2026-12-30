@@ -16,11 +16,13 @@
 // - how its capelet lies on him (`hoodLie.ts`): how far it stands off his front, his shoulders and his back, and how
 //   deep his body comes through the hood above it;
 // - what its cloth costs a frame as he stands and walks (`HoodCloth.update`, by the browser's own clock).
-import { Box3, Camera, Mat4, Maths, Mesh, Node, PerspectiveCamera, Vec2, Vec3, Vec3Tuple, World } from './sceneApi.ts';
+import {
+  Box3, Camera, Mat4, Maths, Mesh, Node, PerspectiveCamera, SkinnedMesh, Vec2, Vec3, Vec3Tuple, World,
+} from './sceneApi.ts';
 import type { Lab, Fixture, Report, Pictured, Tile } from './lab';
 import { cameraOn, shoot, studio, type Shot } from './studio';
-import { toGroup } from '../../../src/entities/models/head';
-import { EYE } from '../../../src/entities/models/face';
+import { EYE, headOn, toGroup } from '../../../src/entities/models/head';
+import { pointOff } from '../../../src/entities/models/headFit';
 import { HoodCloth } from '../../../src/entities/models/hood';
 import {
   deepestOf, hoodThroughCanary, hoodThroughLine, hoodThroughOf, lieCanary, lieLines, lieOf, lieRows, walkingLine,
@@ -316,11 +318,13 @@ async function referenceOutline(reference: HoodReference): Promise<ReferenceRead
   return { image, figure, marks, outline: outlineOf(figure, marks) };
 }
 
-/** The head's group (where the face's anatomy is placed, `toGroup`) and its face. */
-function headOf(lab: Lab): { group: Node; face: Mesh } {
-  const face = lab.model.root.getObjectByName('face') as Mesh | undefined;
-  if (!face?.parent) throw new Error('lab: hood: the hero has no face');
-  return { group: face.parent, face };
+/** The head's group (where the face's anatomy is placed, `toGroup`) and its skin. */
+function headOf(lab: Lab): { group: Node; face: SkinnedMesh } {
+  const place = headOn(lab.model.joints!.head);
+  let face: SkinnedMesh | null = null;
+  lab.model.root.traverse((child) => { if (child.name.endsWith('grown skin')) face = child as SkinnedMesh; });
+  if (!place || !face) throw new Error('lab: hood: the hero has no head');
+  return { group: place.group, face };
 }
 
 /** The hood's outside, or a throw: the hero wears none. */
@@ -346,20 +350,44 @@ function hoodPoints(hood: HoodMesh, group: Node): Vec3[] {
   return points;
 }
 
-/** The face's skin points (the head group's space, m). */
-function skinPoints(face: Mesh): Vec3[] {
-  const at = face.geometry.attributes.position;
+/** The points of a head's skin as it's posed (the head group's space, m), down to its jaw: his throat goes on down
+ *  into his clothes. */
+function skinPoints({ group, face }: ReturnType<typeof headOf>): Vec3[] {
+  const at = face.geometry.attributes.position, jaw = toGroup(0, -10, 0).y;
+  const toHead = group.matrixWorld.clone().invert().multiply(face.matrixWorld);
   const points: Vec3[] = [];
-  for (let k = 0; k < at.count; k++) points.push(new Vec3().fromBufferAttribute(at, k));
+  for (let k = 0; k < at.count; k++) {
+    const point = new Vec3().fromBufferAttribute(at, k);
+    face.applyBoneTransform(k, point);
+    if (point.applyMatrix4(toHead).y > jaw) points.push(point);
+  }
+  return points;
+}
+
+/** how finely the head the hood is cut round is read, each way */
+const FIT_STEPS = 160;
+/** the nape the capelet's fall is read from (mm under his chin) */
+const NAPE = -55;
+
+/** The head the hood is cut round (`headFit.ts`, the head group's space, m). Its sizes are read off this, not off the
+ *  head grown for him: that one's ears stand out past its cheeks and its scalp lies under his hair, and the same hood
+ *  read 2 cm too tight at the cheeks and 2 cm too high. */
+function fittedPoints(): Vec3[] {
+  const points: Vec3[] = [];
+  for (let i = 0; i < FIT_STEPS; i++) {
+    for (let j = 0; j <= FIT_STEPS; j++) {
+      const round = (i / FIT_STEPS) * 2 * Math.PI, up = -0.75 + (j / FIT_STEPS) * (Math.PI / 2 + 0.75);
+      points.push(toGroup(...pointOff('mage', round, up, 0)));
+    }
+  }
   return points;
 }
 
 /** The hood's shape on the head (cm), as the reference's modelling notes size it. */
 function sizesOf(lab: Lab): Record<Size, number> {
-  const { group, face } = headOf(lab);
   const hood = hoodOf(lab);
-  const cloth = hoodPoints(hood, group);
-  const skin = skinPoints(face);
+  const cloth = hoodPoints(hood, headOf(lab).group);
+  const skin = fittedPoints();
   const brow = toGroup(0, EYE.y + 15, 0).y;
   const cheek = toGroup(0, EYE.y - 25, 0).y;
   const chin = toGroup(0, 0, 0).y;
@@ -381,7 +409,7 @@ function sizesOf(lab: Lab): Record<Size, number> {
   const rimAtCheek = rim.filter(near(cheek, 0.015));
   const rimAtBrow = rim.filter((p) => p.y > brow && Math.abs(p.x) < 0.04);
   const behind = cloth.filter((p) => p.z < 0 && Math.abs(p.x) < 0.05);
-  const nape = least(skin.filter((p) => p.z < -0.02), (p) => p.y);
+  const nape = toGroup(0, NAPE, 0).y;
   if (!browSkin.length || !cheekSkin.length || !rimAtCheek.length || !rimAtBrow.length || !behind.length) {
     throw new Error('lab: hood: the face\'s brow and cheeks or the rim at them weren\'t found');
   }
@@ -406,7 +434,7 @@ const BROW_ACROSS = 0.02;
 /** The head the hood is laid round, in `E` from the eyes as the outlines are read: how high its scalp rises, how far
  *  its brow stands ahead of the eyes and its skull's back behind them, and how wide it is at each `HEAD_LEVELS`. */
 function headLine(lab: Lab): string {
-  const skin = skinPoints(headOf(lab).face);
+  const skin = skinPoints(headOf(lab));
   const eyes = toGroup(0, EYE.y, EYE.z);
   const unit = toGroup(0, EYE.y, 0).y - toGroup(0, 0, 0).y;
   const up = (p: Vec3) => (p.y - eyes.y) / unit;

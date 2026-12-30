@@ -3,6 +3,7 @@
 // look-at's target sent in their place.
 import type { AnimState, Gear } from '../../types';
 import type { ChairSent } from '../chair';
+import type { BodyStood } from './person/dressed';
 import type { PackedPose } from './poseMirror';
 
 /** A pose's inputs as plain numbers: his AnimState without its hooks, his place and his root's, the look's target. */
@@ -36,14 +37,16 @@ export interface ApartState {
 export interface ApartAsk {
   id: number;
   frame: number;
-  /** his mirror built: the hero's model id, class, head (`specKey`), the detail he was built at, his gear */
-  build?: { model: string; classId: string; head: string | null; detail: number; gear: Gear | null };
+  /** his mirror built: the hero's model id, class, the detail he was built at, his gear */
+  build?: { model: string; classId: string; detail: number; gear: Gear | null };
   /** his gear changed (`Model.setGear`) */
   gear?: Gear;
   /** the floor's relief now (sent as it changes; null: none) */
   relief?: unknown;
   /** what every pose reads of the page's settings */
   settings?: { drapeRounds: number; reducedMotion: boolean };
+  /** his grown body, once it's on him or he's in another: stood with his pose from then on (null: none) */
+  body?: BodyStood | null;
   state?: ApartState;
   /** his mirror let go */
   drop?: boolean;
@@ -55,6 +58,8 @@ export interface ApartReply {
   frame: number;
   pose: PackedPose;
   legs: { cadence: number; phaseOff: number };
+  /** how his grown body's bones stand with it, and which body that is, counted as they were sent */
+  body?: { stood: Float32Array; at: number };
   took: number;
   /** what the worker's build of his mirror took, sent with its first pose after it (ms), and of that the engine's
    *  module's load the first build waited for, and when it began (ms since the epoch: a worker's clock isn't the

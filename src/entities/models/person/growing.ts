@@ -1,11 +1,13 @@
 // The heads grown for the village's folk, asked of their worker (grow.worker.ts), once a visit in each fineness, and in
 // the coarsest alone where they must be light. They're the only heads the three have.
+import type { FewerHairs } from './fewerHairs';
 import type { QualityLevel } from '../../../data/quality';
 import { qualityLevel } from '../../../core/quality';
 import { RUST } from '../../../engine/index';
 import { isApples } from '../../../engine/looksPicked';
 import { DEVICE_ASKED } from '../../../engine/pipelinesAside';
-import { MET, type LookGroup, type Who } from './who';
+import type { PartLevels } from './bodyLevels';
+import type { Grows, HeroWho, LookGroup, Who } from './who';
 
 /** How finely he's grown, by how near he's seen: the three of Bulwark's people (`Detail`, its
  *  people.rs). */
@@ -23,13 +25,23 @@ export interface GrownPart {
   kind: number; what: string; numbers: number[]; follow?: Float32Array; foot?: Uint32Array; meshes: PartMesh[];
 }
 
-export interface GrownHead {
-  who: Who; fineness: Fineness; marks: Uint8Array; marksSize: number; parts: GrownPart[]; ms: number;
+/** A head alone, as a hero wears one on the body the game builds him. */
+export interface GrownFace {
+  who: Grows; fineness: Fineness; marks: Uint8Array; marksSize: number; parts: GrownPart[]; ms: number;
+  /** his hair with fewer hairs, a hero's: what he's drawn with but close by, and what casts its shadow (the coarsest's last) */
+  fewer?: FewerHairs[];
+  /** his body in its clothes, a hero's where his class has an outfit */
+  body?: GrownBody;
+}
+export interface GrownHead extends GrownFace {
+  who: Who;
   /** his body in its clothes */
   body: GrownBody;
 }
 /** A part of his body: 2 clothes, 3 shoes, 9 skin; each point's four bones and their weights, and its picture. */
 export interface GrownBodyPart {
+  /** `hands`: what a hands item covers, a part of its own over the same points as the one before it */
+  slot?: 'hands';
   kind: number; numbers: number[]; mesh: PartMesh; joints: Uint16Array; weights: Float32Array; map: Uint8Array; side: number;
 }
 /** His body as the module makes it: its joints by name, where each is in him stood straight with his arms down, each
@@ -38,13 +50,14 @@ export interface GrownBody {
   names: string[]; rest: Float32Array; inverses: Float32Array; cloth: Float32Array; parts: GrownBodyPart[]; ms: number;
 }
 
-/** What the worker is asked for. */
-export interface Asked { who: Who; fineness: Fineness }
+/** What the worker is asked for. `told`: what a hero wears otherwise than his outfit has it (`Outfit::told`, as text). */
+export interface Asked { who: Grows; fineness: Fineness; told?: string }
 
 /** What the worker sends: first the per-group looks he's drawn by (the WGSL of each group's hooks) and the table of how
  *  faces move, then for each it was asked for, him or why not. */
 export type Grown = { looks: Record<LookGroup, string>; face?: undefined } | { face: Uint8Array; looks?: undefined }
-  | Asked & { looks?: undefined; face?: undefined; head?: GrownHead; failed?: string };
+  | Asked & { looks?: undefined; face?: undefined; head?: GrownHead | GrownFace; failed?: string; levels?: undefined }
+  | Asked & { looks?: undefined; face?: undefined; head?: undefined; failed?: undefined; levels: PartLevels[] };
 
 /** Which of them a level draws him in, first the one he's put on in: grown in a second, and close to the finest. */
 const DRAWN: Record<QualityLevel, Fineness[]> = {
@@ -70,11 +83,16 @@ export function finenesses(): Fineness[] {
   return small ? LEAST : DRAWN[qualityLevel()];
 }
 
-type Key = `${Who} ${Fineness}`;
-const asked = new Map<Key, Promise<GrownHead | null>>();
-const come = new Map<Key, GrownHead>();
+/** the most a door waits for its man's head (ms), and a hero's own for his to be shown: past it a villager's room is shown
+ *  without him, a hero without a head, and it comes as it's ready. Rarely met: each is asked for well ahead */
+export const HELD_MOST = 8000;
+
+type Key = `${Grows} ${Fineness}${string}`;
+const keyOf = ({ who, fineness, told }: Asked): Key => `${who} ${fineness}${told ? ` ${told}` : ''}`;
+const asked = new Map<Key, Promise<GrownFace | null>>();
+const come = new Map<Key, GrownFace>();
 /** what's told as each comes */
-const waiting = new Map<Key, (head: GrownHead | null) => void>();
+const waiting = new Map<Key, (head: GrownFace | null) => void>();
 /** The worker, and how long it's kept with nothing asked of it (ms): it opens the head they all share as it begins
  *  (~0.2 s). Kept briefly across adjacent house visits (42 MB after a `near` head), then released once idle. */
 let worker: Worker | null = null;
@@ -92,7 +110,7 @@ export const FACE_WIDE = 1024;
 export function grownNow(who: Who): GrownHead | null {
   for (const fineness of finenesses()) {
     const head = come.get(`${who} ${fineness}`);
-    if (head) return head;
+    if (head) return head as GrownHead;
   }
   return null;
 }
@@ -119,11 +137,39 @@ export function openAhead(): void {
   letGoLater();
 }
 
+/** how many are kept of heroes in other clothes than their outfit's own: some 20 MB each at the finest, and one more for every
+ *  item tried on (whoever wears one has it still) */
+const TOLD_KEPT = 6;
+
+/** what's told as each part's levels come, and those that have */
+const levelsWaited = new WeakMap<GrownBodyPart | GrownPart, ((levels: PartLevels) => void)[]>();
+const levelsHad = new WeakMap<GrownBodyPart | GrownPart, PartLevels>();
+/** how many bodies' levels are still to come (the lab waits for them) */
+export const LEVELS = { coming: 0 };
+/** `then` told `part`'s levels, now where they have come. */
+export function withLevels(part: GrownBodyPart | GrownPart, then: (levels: PartLevels) => void): void {
+  const had = levelsHad.get(part);
+  if (had) return then(had);
+  levelsWaited.set(part, [...levelsWaited.get(part) ?? [], then]);
+}
+function levelsOver(key: Key, levels: readonly PartLevels[]): void {
+  LEVELS.coming--;
+  const head = come.get(key), parts = head?.body ? [...head.body.parts, ...head.parts.filter(({ follow }) => follow)] : [];
+  for (const [at, part] of parts.entries()) {
+    if (!levels[at]) continue;
+    levelsHad.set(part, levels[at]);
+    for (const then of levelsWaited.get(part) ?? []) then(levels[at]);
+    levelsWaited.delete(part);
+  }
+}
+
 /** One come as `head`, or not to come (null). */
-function over(key: Key, head: GrownHead | null): void {
+function over(key: Key, head: GrownFace | null): void {
   if (head) come.set(key, head);
   // (asked for again: a man with no head isn't seen)
   else asked.delete(key);
+  const told = [...come.keys()].filter((each) => each.includes('{'));
+  for (const old of told.slice(0, -TOLD_KEPT)) { come.delete(old); asked.delete(old); }
   if (head) performance.mark(`people come ${key}`);
   waiting.get(key)?.(head);
   waiting.delete(key);
@@ -135,9 +181,12 @@ function started(): Worker {
   made.onmessage = ({ data }: MessageEvent<Grown>) => {
     if (data.looks !== undefined) return looksCome(data.looks);
     if (data.face !== undefined) return faceCome(data.face);
+    const key = keyOf(data);
+    if (data.levels) return levelsOver(key, data.levels);
     const { who, fineness, head, failed } = data;
-    if (failed) console.warn(`${MET[who].said}'s ${fineness} head wasn't grown: ${failed}`);
-    over(`${who} ${fineness}`, head ?? null);
+    if (head?.body) LEVELS.coming++;
+    if (failed) console.warn(`${who}'s ${fineness} head wasn't grown: ${failed}`);
+    over(key, head ?? null);
   };
   made.onerror = (error) => {
     console.warn(`the folk's heads weren't grown: ${error.message}`);
@@ -149,12 +198,19 @@ function started(): Worker {
 
 /** `who` in `fineness` (the first he's put on in here, where it's not said), asked for once; null where it isn't drawn
  *  here now, or it failed. */
-export function grownHead(who: Who, fineness: Fineness | undefined = finenesses()[0]): Promise<GrownHead | null> {
-  const key: Key = `${who} ${fineness}`, had = asked.get(key);
+export function grownHead(who: Who, fineness?: Fineness): Promise<GrownHead | null> {
+  // (the worker sends one of the village's folk with his body, always)
+  return grown(who, fineness) as Promise<GrownHead | null>;
+}
+/** A hero's head alone, asked for as `grownHead` is. */
+export const grownFace = (who: HeroWho, fineness: Fineness, told?: string): Promise<GrownFace | null> => grown(who, fineness, told);
+
+function grown(who: Grows, fineness: Fineness | undefined = finenesses()[0], told?: string): Promise<GrownFace | null> {
+  const key = keyOf({ who, fineness, told }), had = asked.get(key);
   if (had) return had;
   if (!finenesses().includes(fineness)) return Promise.resolve(null);
-  const coming = new Promise<GrownHead | null>((done) => { waiting.set(key, done); });
+  const coming = new Promise<GrownFace | null>((done) => { waiting.set(key, done); });
   asked.set(key, coming);
-  kept().postMessage({ who, fineness } satisfies Asked);
+  kept().postMessage({ who, fineness, told } satisfies Asked);
   return coming;
 }

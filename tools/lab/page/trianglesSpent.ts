@@ -101,7 +101,10 @@ function apartSaid(mesh: Mesh): string {
   const geometry = wholeGeometryOf(mesh);
   const kind = mesh.userData.furLag ? 'fur; ' : (geometry.userData.kind ? `${geometry.userData.kind}; ` : '');
   const index = geometry.index ? '' : '; no index';
-  const rungs = [2, 3, 4].map((rung) => rungSaid(geometry, rung)).join(' ');
+  // (one with a detail of its own has none, and saying so asked for them: 15 ms of each of the next phase's first
+  // frames)
+  const rungs = mesh.userData.ownDetail ? 'none, its own detail'
+    : [2, 3, 4].map((rung) => rungSaid(geometry, rung)).join(' ');
   return ` [${kind}${why}${index}; rungs ${rungs}]`;
 }
 

@@ -9,6 +9,7 @@ import { playEmote } from '../../../src/game/emotes';
 import { putAway, setTraceConsent, traceConsent } from '../../../src/perf/consent';
 import { G } from '../../../src/state';
 import { emoteLips } from './emoteLips';
+import { grownOn } from '../../../src/entities/models/person/heroHead';
 import { filmFrame } from './decorShots';
 import type { Lab, Report } from './lab';
 import { Quat, Vec3 } from './sceneApi.ts';
@@ -52,7 +53,9 @@ export async function reactionFilm(lab: Lab): Promise<Report & { films: Film[]; 
     await lab.step(54);
     if (!part('look').classList.contains('active')) throw Error('Room view did not open');
     const { head, root } = G.player.model.joints!;
-    const measure = emoteLips(head);
+    /** a second and a half of his face going back to what it was */
+    const settle = (): void => { for (let frame = 0; frame < 90; frame++) grownOn(G.player.model)!.frame(1 / 60); };
+    const measure = emoteLips(G.player.model);
     const at = head.localToWorld(toGroup(0, 70, 65));
     const from = new Vec3(.06, -.07, 1).applyQuaternion(root.getWorldQuaternion(new Quat()));
     lab.drawing = false;
@@ -72,12 +75,12 @@ export async function reactionFilm(lab: Lab): Promise<Report & { films: Film[]; 
       for (let frame = 0; frame < length; frame++) {
         frames.push(filmFrame(lab, aim, true));
         await lab.step(60 / FPS, () => { tick++; return {}; });
-        const { travel, gap } = measure();
-        if (travel > .3) moving++;
-        largestGap = Math.max(largestGap, gap);
+        const { moved, open } = measure();
+        if (moved > .1 || open > .05) moving++;
+        largestGap = Math.max(largestGap, open);
         if (frame % FPS === 0) await window.__labClock.realFrame();
       }
-      if (moving < 5 || (opens ? largestGap < 2 : largestGap > .01) || !measure().restored)
+      if (moving < 5 || (opens ? largestGap < .3 : largestGap > .05) || !measure().restored)
         problems.push(id + ' failed to animate and settle (' + moving + ' frames)');
       if (cues.length !== 2) problems.push(id + ' expected one voice and one sleeve');
       films.push({ id, frames, wav: await mix(cues, frames.length) });
@@ -87,12 +90,16 @@ export async function reactionFilm(lab: Lab): Promise<Report & { films: Film[]; 
         let counted = 0;
         for (let t = 0; t < clip.buffer!.duration; t += .02) {
           say(t);
-          if (measure().travel > .3) counted++;
+          grownOn(G.player.model)!.frame(.02);
+          const { moved, open } = measure();
+          if (moved > .1 || open > .05) counted++;
         }
         say(clip.buffer!.duration);
+        settle();
         if (counted < 5 || !measure().restored) problems.push(id + ' take ' + take + ' did not move and settle');
         say(.14);
         say(-1);
+        settle();
         if (!measure().restored) problems.push(id + ' stayed posed after cancellation');
       }
     }

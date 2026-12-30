@@ -339,7 +339,7 @@ const SERVER_CONFIG = /[\\/](vite\.config\.ts|package(-lock)?\.json|scripts[\\/]
  *  output. The stalls browser profiles alone can hold hundreds of thousands of files; traversing them delayed a lab
  *  boot for minutes. From the root, not anywhere on the path: as `**\/.claude/**`, a tree that is itself a worktree
  *  under `.claude/worktrees` had every file ignored, and its server ran a page booted before each edit. */
-const UNWATCHED = ['.tmp', '.claude', 'tools/lab/out', 'tools/stalls/out', 'tools/facelab', 'dist',
+const UNWATCHED = ['.tmp', '.claude', 'tools/lab/out', 'tools/stalls/out', 'dist',
   // (the server's build of the fight, made again by `lab fight`, `fightservice` and `coop --scenarios server` as they
   // run: watched, its rebuild reloaded the command's page mid-run)
   'server/fight/dist'];

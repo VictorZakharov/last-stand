@@ -44,6 +44,27 @@ const scratchNormalMatrix = new Mat3();
 const scratchOffset = new Vec3();
 const scratchPoint = new Vec3();
 
+/** `center` put in the middle of the box round `count` places, and how far the farthest is from it. */
+function ballOf(places: Float32Array, count: number, center: Vec3): number {
+  let [lowX, lowY, lowZ, highX, highY, highZ] = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+  for (let at = 0; at < 3 * count; at += 3) {
+    const x = places[at], y = places[at + 1], z = places[at + 2];
+    lowX = Math.min(lowX, x);
+    lowY = Math.min(lowY, y);
+    lowZ = Math.min(lowZ, z);
+    highX = Math.max(highX, x);
+    highY = Math.max(highY, y);
+    highZ = Math.max(highZ, z);
+  }
+  if (count) center.set((lowX + highX) / 2, (lowY + highY) / 2, (lowZ + highZ) / 2);
+  else center.set(0, 0, 0);
+  let most = 0;
+  for (let at = 0; at < 3 * count; at += 3) {
+    most = Math.max(most, (places[at] - center.x) ** 2 + (places[at + 1] - center.y) ** 2 + (places[at + 2] - center.z) ** 2);
+  }
+  return Math.sqrt(most);
+}
+
 /** A mesh's shape: named attributes, an optional index, groups, a draw range and bounds made on asking. */
 export class Geometry {
   /** what the stage and the game test a geometry by */
@@ -242,6 +263,13 @@ export class Geometry {
     const position = this.getAttribute('position');
     if (!position) return;
     const center = this.boundingSphere.center;
+    // (read as it lies where it's plain numbers: by `getX` and a point each, a hero's skin took 10 ms of the frame that
+    // first drew him)
+    const { array } = position;
+    if (array instanceof Float32Array && position instanceof Attribute && position.itemSize === 3) {
+      this.boundingSphere.radius = ballOf(array, position.count, center);
+      return;
+    }
     scratchBox.setFromBufferAttribute(position).getCenter(center);
     let most = 0;
     for (let i = 0; i < position.count; i++) {

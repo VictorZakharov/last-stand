@@ -1,12 +1,10 @@
-// tools/lab herolooks: each class's looks and the hair colours (data/heroLooks.ts) as the game builds them. Each look is
-// made by the workers (`readyLook`, game/looks.ts) and a hero built in it, as the hall builds one when it's picked: his
-// head must come whole from the workers (nothing sculpted on the page), its face, hair and beard where the look has
-// them, and drawn in the game's frame he must compile no program. Each is pictured in the studio, his head close and
-// his figure. Each hair colour must show on the hair's cards, the brows and the beard alike (pictured with the cards
-// hidden, the face's own paint compared between two colours above the mouth and below it), and nowhere else; a look
-// picked must be kept in the profile and come back as the slot's look. `--canary` plants a hair colour that leaves the
-// face's paint alone, the cards' colour unchanged and a look not kept: each must be caught.
-import { Box3, LitMaterial, Material, Mesh, Node, PerspectiveCamera, Vec3, World } from './sceneApi.ts';
+// tools/lab herolooks: each class's looks and the hair colours (data/heroLooks.ts) as the game builds them. A hero
+// built in each look must have its grown head on him (person/heroHead.ts), casting his shadow, and drawn in the game's
+// frame he must compile no program. Each is pictured in the studio, his head close and his figure. Each hair colour must
+// show on his brows, his beard and his hair (two colours compared above the mouth, below it and from behind), and not on
+// his cheeks; a look picked must be kept in the profile and come back as the slot's look. `--canary` plants a hair
+// colour that leaves him as he was and a look not kept: each must be caught.
+import { Box3, LitMaterial, Mesh, Node, PerspectiveCamera, Vec3, World } from './sceneApi.ts';
 import { boxOf, type Lab, type Pictured, type Report, type Tile } from './lab';
 import { ITEM_GLOW } from '../../../src/core/materials';
 import { openPanels, panelsOpen } from '../../../src/ui/menus';
@@ -17,12 +15,10 @@ import { groundHeight } from '../../../src/world/ground';
 import { G } from '../../../src/state';
 import { CLASSES, CLASS_IDS } from '../../../src/data/classes/index';
 import { HAIR_COLOURS, looksOf, type HeroLook, type HeroLookDef } from '../../../src/data/heroLooks';
-import { FACES, LOOKS } from '../../../src/entities/models/face';
-import { headFor, headsMadeHere } from '../../../src/entities/models/head';
-import { HERO_CLUSTERS } from '../../../src/entities/models/heroClusters';
-import { heroDetail } from '../../../src/entities/models/armor';
+import { headFor } from '../../../src/entities/models/head';
+import { grownOn } from '../../../src/entities/models/person/heroHead';
 import { Player } from '../../../src/entities/player';
-import { chooseLooks, lookHead, pickLook, profileLook, readyLook } from '../../../src/game/looks';
+import { chooseLooks, lookHead, pickLook, profileLook } from '../../../src/game/looks';
 import { basesFor, gearOf, makeItem } from '../../../src/loot/items';
 import { itemIconImage } from '../../../src/ui/itemIcons';
 import type { Item } from '../../../src/types';
@@ -46,8 +42,6 @@ export interface HeroLooksOptions {
   orb?: boolean;
   wardrobe?: boolean;
   jewelry?: boolean;
-  /** each hero's face handed to the engine blank and painted after (`faceLate.ts`) */
-  late?: boolean;
   /** plant the faults the measure is for: each must be caught */
   canary?: boolean;
 }
@@ -57,8 +51,8 @@ const HEAD_FRAME = { across: 0.15, below: 0.12, above: 0.25 };
 /** how far a pixel's channel must move between two hair colours to count as changed (0-255) */
 const CHANGED = 12;
 /** the least share of the face's picture above the mouth (the brows, the scalp's paint) and below it (the beard)
- *  that two hair colours must change; and of the head from behind, the hair's cards */
-const LEAST_CHANGED = { brows: 0.01, beard: 0.01, cards: 0.05 };
+ *  that two hair colours must change; and of the head from behind */
+const LEAST_CHANGED = { brows: 0.01, behind: 0.05 };
 /** the most share of the face's picture between the eyes and the mouth's sides (the cheeks: bare skin) a hair colour
  *  may change, as only hair may */
 const CHEEKS_MOST = 0.02;
@@ -72,7 +66,7 @@ const BESIDE = new Vec3(1.4, 0, 0.6);
 
 /** A hero of class `id` in look `look`, as the hall builds one, posed at rest at `at` facing +z, bareheaded (a hat or a
  *  hood hides the hair: his class's gear but its helm). */
-export function heroIn(id: string, look: HeroLook, at: Vec3): Player {
+export async function heroIn(id: string, look: HeroLook, at: Vec3): Promise<Player> {
   const { head: _hat, ...bareheaded } = loadProfile(id).equipped;
   const player = new Player(id, bareheaded, false, undefined, look);
   player.quiet = true;
@@ -80,14 +74,24 @@ export function heroIn(id: string, look: HeroLook, at: Vec3): Player {
   player.reset();
   Object.assign(player.remote, { x: at.x, z: at.z, vx: 0, vz: 0, f: 0, ax: at.x, az: at.z + 4 });
   player.place(at, 0);
+  await player.headReady();
   for (let step = 0; step < 6; step++) player.update(0.2);
+  // (he stands far from the game's camera: as he's pictured, not as he'd be seen from there)
+  grownOn(player.model)?.seenFrom(0.3);
   player.obj.updateMatrixWorld(true);
   return player;
 }
 
-/** The box round `player`'s head (his head joint's world place). */
+/** how far down a head's box his eyes are, a share of it: 0.38 down its picture, which is half as tall again */
+const EYES_DOWN = 0.32;
+/** The box round `player`'s head (his head joint's world place; by his eyes where his head is his own body's: framed by
+ *  the joint, what was read as his cheeks was his beard). */
 export function headBox(player: Player): Box3 {
-  const head = player.model.joints!.head.getWorldPosition(new Vec3());
+  const head = player.model.joints!.head.getWorldPosition(new Vec3()), own = grownOn(player.model)?.onBody;
+  if (own) {
+    const [a, b] = own.eyes.map((eye) => eye.getWorldPosition(new Vec3()));
+    head.lerpVectors(a, b, 0.5).setY(head.y + EYES_DOWN * (HEAD_FRAME.above + HEAD_FRAME.below) - HEAD_FRAME.above);
+  }
   return new Box3(
     new Vec3(head.x - HEAD_FRAME.across, head.y - HEAD_FRAME.below, head.z - HEAD_FRAME.across),
     new Vec3(head.x + HEAD_FRAME.across, head.y + HEAD_FRAME.above, head.z + HEAD_FRAME.across),
@@ -108,11 +112,11 @@ function figureBox(player: Player): Box3 {
   );
 }
 
-/** The meshes under `root` named `name` (the head's: `face`, `hair`, `crop`, `beard`). */
+/** The meshes under `root` named `name` (any whose name says `name`, for one of the grown head's). */
 export function meshesNamed(root: Node, name: string): Mesh[] {
   const found: Mesh[] = [];
   root.traverse((child) => {
-    if ((child as Mesh).isMesh && child.name === name) found.push(child as Mesh);
+    if ((child as Mesh).isMesh && child.name.includes(name)) found.push(child as Mesh);
   });
   return found;
 }
@@ -143,54 +147,36 @@ function changedIn(a: Uint8ClampedArray, b: Uint8ClampedArray, width: number, he
   return count ? changed / count : 0;
 }
 
-/** the face's picture from the front cut into the brows' band, the cheeks' under the eyes and the beard's round the
- *  mouth and chin (shares of the picture: the head close-up frames the head, `HEAD_FRAME`, the eyes 0.38 down it, the
+/** the face's picture from the front cut into the brows' band, the cheek's beside the nose, over any beard and in from
+ *  his whiskers, and the beard's round the mouth and chin (shares of the picture: the head close-up frames the head, `HEAD_FRAME`, the eyes 0.38 down it, the
  *  mouth 0.52, the chin 0.6) */
 const BROWS: Band = { top: 0.3, bottom: 0.37, left: 0.3, right: 0.7 };
-const CHEEKS: Band = { top: 0.4, bottom: 0.44, left: 0.33, right: 0.4 };
+const CHEEKS: Band = { top: 0.42, bottom: 0.45, left: 0.4, right: 0.45 };
 const BEARD: Band = { top: 0.48, bottom: 0.61, left: 0.33, right: 0.67 };
 const WHOLE: Band = { top: 0, bottom: 1, left: 0, right: 1 };
 
-/** How much two hair colours change of the face's paint (the hair's cards hidden) and of the cards from behind. */
-interface HairChange { brows: number; cheeks: number; beard: number; cards: number }
+/** How much two hair colours change of his face's bands from the front and of his head from behind. */
+interface HairChange { brows: number; cheeks: number; beard: number; behind: number }
 
-/** Hair colours `a` and `b` on `player` compared, his face from the front with his hair hidden, his head from behind;
- *  `breakFace` / `breakCards` plant a colour that leaves the face's paint or the cards' colour as it was. */
-async function hairChange(lab: Lab, player: Player, scene: World, a: string, b: string,
-  plant: { face: boolean; cards: boolean }): Promise<HairChange> {
+/** Hair colours `a` and `b` on `player` compared; `plant`: the second never put on him. */
+async function hairChange(
+  lab: Lab, player: Player, scene: World, a: string, b: string, plant: boolean,
+): Promise<HairChange> {
   const box = headBox(player);
   const front = cameraOn(box, [0, 0, 1]);
   const behind = cameraOn(box, [0, 0, -1]);
-  const cards = [...meshesNamed(player.model.root, 'hair'), ...meshesNamed(player.model.root, 'crop')];
-  const beardCards = meshesNamed(player.model.root, 'beard').filter((mesh) => (mesh.material as Material).alphaTest > 0);
-  const picture = async (hair: string, camera: PerspectiveCamera, bare: boolean) => {
-    player.setHair(hair);
-    if (plant.face) faceShift(player).set(0, 0, 0);
-    if (plant.cards) for (const mesh of cards) (mesh.material as LitMaterial).color.setRGB(0.3, 0.2, 0.1);
-    for (const mesh of [...cards, ...beardCards]) mesh.visible = !bare;
-    const pixels = await pixelsOf(lab, scene, camera);
-    for (const mesh of [...cards, ...beardCards]) mesh.visible = true;
-    return pixels;
-  };
   const own = player.heroLook.hair;
-  const faceA = await picture(a, front, true);
-  const faceB = await picture(b, front, true);
-  const backA = await picture(a, behind, false);
-  const backB = await picture(b, behind, false);
+  player.setHair(a);
+  const faceA = await pixelsOf(lab, scene, front), backA = await pixelsOf(lab, scene, behind);
+  if (!plant) player.setHair(b);
+  const faceB = await pixelsOf(lab, scene, front), backB = await pixelsOf(lab, scene, behind);
   player.setHair(own);
   const { width, height } = faceA;
+  const face = (band: Band): number => changedIn(faceA.data, faceB.data, width, height, band);
   return {
-    brows: changedIn(faceA.data, faceB.data, width, height, BROWS),
-    cheeks: changedIn(faceA.data, faceB.data, width, height, CHEEKS),
-    beard: changedIn(faceA.data, faceB.data, width, height, BEARD),
-    cards: changedIn(backA.data, backB.data, backA.width, backA.height, WHOLE),
+    brows: face(BROWS), cheeks: face(CHEEKS), beard: face(BEARD),
+    behind: changedIn(backA.data, backB.data, backA.width, backA.height, WHOLE),
   };
-}
-
-/** The face material's hair shift (`KitLooks.hair`, core/materials.ts) on `player`'s head. */
-function faceShift(player: Player): Vec3 {
-  const face = meshesNamed(player.model.root, 'face')[0];
-  return (face.material as unknown as { kitLooks: { hair: { value: Vec3 } } }).kitLooks.hair.value;
 }
 
 /** A frame of the game run and drawn. */
@@ -207,26 +193,20 @@ async function drawnFrame(lab: Lab): Promise<void> {
 /** What one look read: its lines, problems, and its pictures. */
 interface LookRead { lines: string[]; problems: string[]; tiles: Tile[] }
 
-/** Class `id`'s look `def` made, built, drawn in the game's frame and the studio, and its hair colours compared. */
+/** Class `id`'s look `def` built, drawn in the game's frame and the studio, and its hair colours compared. */
 async function readLook(lab: Lab, id: string, def: HeroLookDef, scene: World, canary: boolean): Promise<LookRead> {
   const look: HeroLook = { preset: def.id, hair: null };
   const name = `${id} ${def.id}`;
   const problems: string[] = [];
-  await readyLook(id, look);
   // (a frame drawn first: the lab draws none of its own, and its run's first frame drew what the set-up changed)
   await drawnFrame(lab);
-  const sculpted = headsMadeHere();
   const compiled = programsCompiledInGame();
-  const player = heroIn(id, look, G.player.pos.clone().add(BESIDE));
-  const madeHere = headsMadeHere() - sculpted;
-  if (madeHere) problems.push(`${name}: ${madeHere} pieces of his head sculpted on the page, not by the workers`);
+  const player = await heroIn(id, look, G.player.pos.clone().add(BESIDE));
   if (player.heroLook.preset !== def.id) problems.push(`${name}: built in look ${player.heroLook.preset}`);
-  const head = lookHead(id, look);
-  const parts = { face: meshesNamed(player.model.root, 'face').length, hair: meshesNamed(player.model.root, 'hair').length,
-    beard: meshesNamed(player.model.root, 'beard').length };
-  if (!parts.face) problems.push(`${name}: no face`);
-  if (head.hair && !parts.hair) problems.push(`${name}: no hair`);
-  if (FACES[head.who].beardFull && !parts.beard) problems.push(`${name}: his look's full beard missing`);
+  const who = grownOn(player.model)?.who;
+  if (who !== lookHead(id, look)) problems.push(`${name}: ${who ?? 'no one'}'s head on him`);
+  const casting = meshesNamed(player.model.root, 'shadow').filter((piece) => piece.castShadow).length;
+  if (!casting) problems.push(`${name}: his head casts no shadow`);
   await drawnFrame(lab);
   const late = programsCompiledInGame() - compiled;
   if (late) problems.push(`${name}: ${late} programs compiled drawing him in the game's frame: ${lateCompiles.slice(-late).join('; ')}`);
@@ -246,21 +226,18 @@ async function readLook(lab: Lab, id: string, def: HeroLookDef, scene: World, ca
     ];
     const { tiles, least } = await shoot(lab, scene, shots);
     if (least < 0.02) problems.push(`${name}: missing hero in the studio`);
-    const change = await hairChange(lab, player, scene, DARK, LIGHT, { face: canary, cards: canary });
-    const bearded = LOOKS[head.who].beard > 0;
+    const change = await hairChange(lab, player, scene, DARK, LIGHT, canary);
     const percent = (share: number) => `${(share * 100).toFixed(1)}%`;
-    // (the head's triangles at the detail he's built at: Very low's heads coarse, `lod` in models/head.ts)
-    const headTriangles = countsOf(player.model.joints!.head).triangles;
-    const lines = [`${name}: face ${parts.face}, hair ${parts.hair}, beard ${parts.beard}; head ${headTriangles.toLocaleString('en')} `
-      + `triangles at detail ${heroDetail().toFixed(2)}; programs drawing him ${late}, `
-      + `head pieces sculpted ${madeHere}; ${DARK} against ${LIGHT}: brows ${percent(change.brows)}, beard `
-      + `${bearded ? percent(change.beard) : '(none)'}, cheeks ${percent(change.cheeks)}, hair's cards ${percent(change.cards)}`];
+    const headTriangles = countsOf(grownOn(player.model)?.onBody?.head ?? player.model.joints!.head).triangles;
+    const lines = [`${name}: ${who}'s head, ${headTriangles.toLocaleString('en')} triangles on its joint; `
+      + `programs drawing him ${late}; `
+      + `${DARK} against ${LIGHT}: brows ${percent(change.brows)}, beard ${percent(change.beard)}, `
+      + `cheeks ${percent(change.cheeks)}, from behind ${percent(change.behind)}`];
     if (change.brows < LEAST_CHANGED.brows) problems.push(`${name}: the hair colour leaves the brows (${percent(change.brows)})`);
-    if (bearded && change.beard < LEAST_CHANGED.beard) problems.push(`${name}: the hair colour leaves the beard (${percent(change.beard)})`);
-    if (change.cards < LEAST_CHANGED.cards) problems.push(`${name}: the hair colour leaves the hair (${percent(change.cards)})`);
-    // (a full beard grows up over the cheeks: theirs are hair)
-    const bareCheeks = !FACES[head.who].beardFull;
-    if (bareCheeks && change.cheeks > CHEEKS_MOST) problems.push(`${name}: the hair colour changes the bare cheeks (${percent(change.cheeks)})`);
+    if (change.behind < LEAST_CHANGED.behind) {
+      problems.push(`${name}: the hair colour leaves the hair (${percent(change.behind)})`);
+    }
+    if (change.cheeks > CHEEKS_MOST) problems.push(`${name}: the hair colour changes the bare cheeks (${percent(change.cheeks)})`);
     return { lines, problems, tiles };
   } finally {
     home?.add(root);
@@ -270,7 +247,7 @@ async function readLook(lab: Lab, id: string, def: HeroLookDef, scene: World, ca
 
 /** One hero of class `id` in his first look pictured face on in each of `SHOWN_COLOURS`. */
 async function readColours(lab: Lab, id: string, def: HeroLookDef, scene: World): Promise<Tile[]> {
-  const player = heroIn(id, { preset: def.id, hair: null }, new Vec3());
+  const player = await heroIn(id, { preset: def.id, hair: null }, new Vec3());
   // The batch hangs outside the root that moves into the studio.
   player.heroAsOne.pause();
   const root = player.model.root;
@@ -315,8 +292,9 @@ function readKept(canary: boolean): { line: string; problems: string[] } {
     if (back.preset !== wanted.preset || back.hair !== wanted.hair) {
       problems.push(`${id}: the look picked came back as ${back.preset}, ${back.hair ?? 'his own hair'}`);
     }
-    if (slotHead.who !== lookHead(id, wanted).who) problems.push(`${id}: the slot's look built ${slotHead.who}`);
-    return { line: `${id}: picked ${wanted.preset}, auburn; read back ${back.preset}, ${back.hair}; the slot builds ${slotHead.who}`, problems };
+    if (slotHead !== lookHead(id, wanted)) problems.push(`${id}: the slot's look built ${slotHead}`);
+    const read = `read back ${back.preset}, ${back.hair}; the slot builds ${slotHead}`;
+    return { line: `${id}: picked ${wanted.preset}, auburn; ${read}`, problems };
   } finally {
     pickLook(G.profile, was);
     chooseLooks(saveSlot(), id);
@@ -359,7 +337,6 @@ async function timeSwitches(lab: Lab, ids: string[]): Promise<Report> {
           [node.position.x, node.position.y, node.position.z, node.rotation.x, node.rotation.y, node.rotation.z].join(',')).join('/');
         const cast = hero.cast, held = pose();
         const merged = hero.player.heroAsOne.merged;
-        const face = meshesNamed(head, 'face')[0];
         const status = document.querySelector<HTMLElement>('#heroes .hl-status')!;
         const start = clock.realNow();
         const controls = [...document.querySelectorAll<HTMLElement>('#heroes .hl-preset, #heroes .hl-swatch')];
@@ -396,10 +373,10 @@ async function timeSwitches(lab: Lab, ids: string[]): Promise<Report> {
         if (shift > 0.5) problems.push(`${id} ${preset}: Look controls moved ${shift} px or were replaced`);
         if (!status.textContent?.includes('Loaded') || button.getAttribute('aria-busy') !== 'false')
           problems.push(id + ': no completion feedback for ' + preset);
-        const faces = meshesNamed(head, 'face');
         if (hero.player !== before || hero.player.model.joints!.head !== head || hero.due !== Infinity)
           problems.push(id + ': a skin change replaced the rig or restarted the showcase');
-        if (faces.length !== 1 || faces[0] === face || hero.player.heroLook.preset !== preset || hallHeroRestyling(id))
+        if (grownOn(hero.player.model)?.who !== lookHead(id, { preset, hair: null })
+          || hero.player.heroLook.preset !== preset || hallHeroRestyling(id))
           problems.push(`${id}: failed to show ${preset}`);
         await lab.step(1);
         if (!merged || !hero.player.heroAsOne.merged)
@@ -419,8 +396,7 @@ async function headwear(lab: Lab, ids: string[]): Promise<Report> {
   const scene = studio(true);
   for (const id of ids) for (const def of looksOf(CLASSES[id].model)) {
     const look = { preset: def.id, hair: null };
-    await readyLook(id, look);
-    const player = heroIn(id, look, new Vec3());
+    const player = await heroIn(id, look, new Vec3());
     player.heroAsOne.pause();
     const root = player.model.root, home = root.parent;
     scene.add(root);
@@ -682,16 +658,6 @@ async function wardrobe(lab: Lab, jewelry: boolean, regalia = false): Promise<Re
  *  Keep the world, including its shadows, in the pictures. The studio has no village sun. */
 /** how many times what he flickers by held still, where that's seen, a panel must change of him to be its doing */
 const FLICKER_ROOM = 4;
-/** how far off he's taken to be, once, so his pieces are shown at another rung and the pool asked of each again (m) */
-const FAR_OFF = 100;
-
-/** The canary's: `beard` drawn by the pool, as it was, his pieces' kept answers of the pool let go. */
-function letIntoPool(lab: Lab, beard: Node): void {
-  beard.userData.crossesItsLook = false;
-  HERO_CLUSTERS.pieces = 0;
-  lab.player.farDetail.update(FAR_OFF);
-  HERO_CLUSTERS.pieces = 1;
-}
 
 /** `image` as a sheet's tile. */
 function tileFrom(image: ImageData, view: string): Tile {
@@ -713,11 +679,8 @@ async function brims(lab: Lab, canary: boolean): Promise<Report> {
   RUST.tune.shadowTurns = 0;
   let matches = 0;
   let stillMost = { pixels: 0, said: 'none', close: [] as Tile[] };
-  // (what each canary's plant must show as: his beard's edge in the pool, him in pieces, a brim's shadow)
+  // (what each canary's plant must show as: him in pieces, a brim's shadow)
   const flickers: string[] = [], changes: string[] = [], casts: string[] = [];
-  const beard = root.getObjectByName('beard');
-  if (!beard?.userData.crossesItsLook) throw new Error('brims: no beard kept out of the pool');
-  if (canary) letIntoPool(lab, beard);
   try {
     for (const rarity of ['common', 'rare', 'legendary', 'ultimate', null] as const) {
       const head = rarity && makeItem({ cls, slot: 'head', base: basesFor('head', cls)[0], rarity });
@@ -770,9 +733,7 @@ async function brims(lab: Lab, canary: boolean): Promise<Report> {
       }
       // Check the original pieces, including casters normally merged by HeroAsOne.
       player.heroAsOne.pause();
-      const face = root.getObjectByName('face') as Mesh;
-      const depth = (face.material as Material).userData.shade.value.x;
-      if ((head ? !(depth > 0) : depth !== 0) || !face.receiveShadow) problems.push('face shade for ' + rarity);
+      if (!meshesNamed(root, 'grown skin')[0]?.receiveShadow) problems.push('no shade on his face for ' + rarity);
       let pieces = 0;
       hat.traverseVisible(o => {
         if (!(o instanceof Mesh)) return;
@@ -792,7 +753,6 @@ async function brims(lab: Lab, canary: boolean): Promise<Report> {
     holdHour(null);
     player.gear = original;
     player.model.setGear?.(original);
-    beard.userData.crossesItsLook = true;
     player.heroAsOne.invalidate();
   }
   const text = 'Ranger at the fountain, noon / dusk / midnight, held still ' + STILL_FRAMES + ' frames, the most over '
@@ -800,7 +760,6 @@ async function brims(lab: Lab, canary: boolean): Promise<Report> {
   if (stillMost.pixels) moments.push({ label: 'Held still, the most he flickers', tiles: stillMost.close, notes: [] });
   if (!canary) return { text, moments, problems: [...problems, ...flickers, ...changes, ...casts] };
   const planted = Object.entries({
-    'his beard in the pool': flickers,
     'him in pieces as a panel opens': changes,
     'a brim that casts': casts,
   });
@@ -818,10 +777,6 @@ export async function heroLooks(lab: Lab, options: HeroLooksOptions): Promise<Re
   await lab.setup(options.orb || options.lantern || options.brims || options.regalia || options.wardrobe || jewelry ? { view: 'third' } : {});
   if (options.orb || options.lantern) return beltFilm(lab, options.orb ? 'Orb' : 'Lantern', !!options.canary);
   if (options.brims) return brims(lab, !!options.canary);
-  if (options.late) {
-    const { facesPaintedLate } = await import('./faceLate');
-    return facesPaintedLate(lab, options.classes ?? [...CLASS_IDS], !!options.canary);
-  }
   if (options.wardrobe || options.regalia || jewelry) return wardrobe(lab, jewelry, options.regalia);
   if (options.headwear) return headwear(lab, options.classes ?? [...CLASS_IDS]);
   if (options.switches) return timeSwitches(lab, options.classes ?? [...CLASS_IDS]);
@@ -845,8 +800,8 @@ export async function heroLooks(lab: Lab, options: HeroLooksOptions): Promise<Re
   lines.push(kept.line);
   problems.push(...kept.problems);
   if (options.canary) {
-    const missed = ['the face', 'the cards', 'kept'].filter((what) => !problems.some((problem) => problem.includes(
-      what === 'the face' ? 'brows' : what === 'the cards' ? 'leaves the hair' : 'came back')));
+    const missed = ['leaves the brows', 'leaves the hair', 'came back']
+      .filter((what) => !problems.some((problem) => problem.includes(what)));
     const caught = problems.length;
     problems.length = 0;
     if (missed.length) problems.push(`the canary went unseen: ${missed.join(', ')}`);

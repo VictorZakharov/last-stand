@@ -6,8 +6,8 @@ import type { Gear, MaterialKit, Slot } from '../../types';
 import { lerp, mulberry, TAU } from '../../util';
 import { disc, lod, plate, stud, type SurfaceFn } from './armor';
 import type { Hand } from './hands';
-import { EYE } from './face';
-import { hairCard, strandMap, toGroup } from './head';
+import { furCard, strandMap } from './furCards';
+import { EYE, toGroup } from './head';
 import { rings, necklaces } from './mageJewelry';
 import { joint, type Joints } from './rig';
 import { Sculpt } from './shapes';
@@ -43,7 +43,7 @@ export function sun(r: number, inner: number, count: number, bend = 0): Geometry
  * sharing the cached strand map. Keep the base attached to the shoulders. */
 export function* guardHairs(kit: MaterialKit, s: Sculpt, chest: Node) {
   const rng = mulberry(661), n = lod(230, 72);
-  const fur = kit.std({ map: strandMap(false), color: 0xb8a592, side: DoubleSide,
+  const fur = kit.std({ map: strandMap(), color: 0xb8a592, side: DoubleSide,
     alphaTest: 0.41, alphaToCoverage: true, vertexColors: true, roughness: 0.94 });
   s.glow(fur);
   const centre = new Vec3(0, 0.19, -0.025);
@@ -60,7 +60,7 @@ export function* guardHairs(kit: MaterialKit, s: Sculpt, chest: Node) {
     mid.y += 0.032 + rng() * 0.032;
     const tone = 0.56 + rng() * 0.68;
     const width = (0.024 + 0.017 * rng()) * Math.sqrt(230 / n);
-    s.add(hairCard([p, mid, tip], t => width * (0.38 + Math.sin(t * Math.PI) * 0.69 - 0.32 * t), centre, 4, rng() - 0.5,
+    s.add(furCard([p, mid, tip], t => width * (0.38 + Math.sin(t * Math.PI) * 0.69 - 0.32 * t), centre, 4, rng() - 0.5,
       t => tone * (0.35 + 0.8 * t)), fur, chest);
   }
 }

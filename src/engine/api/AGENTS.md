@@ -21,8 +21,8 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md); the engi
 | `scene/` | `Node`, `Mesh`, `InstancedMesh`, `SkinnedMesh`, `Skeleton`, `Bone`, `Points`, `Sprite`, `Line`, `World`, `Fog`, the cameras, the lights, `Layers`, `Raycaster`, `boundsOf` | never: a node tells its `link` (`scene/link.ts`) |
 | `../stage.ts`, `../draws.ts` (beside this folder) | the stage: the shown world's nodes as the engine's, what moved written each frame; a mesh's draws kept on its node, written again as its inputs change | yes |
 
-`math/`, `geometry/`, `shapes/` and `material/` import nothing of the engine or the page (a worker builds heads, hands
-and simplified meshes with them: `head.worker.ts`, `simplify.worker.ts`). `index.ts` exports everything; the game
+`math/`, `geometry/`, `shapes/` and `material/` import nothing of the engine or the page (a worker builds hands
+and simplified meshes with them: `hands.worker.ts`, `simplify.worker.ts`). `index.ts` exports everything; the game
 imports names (`import { Vec3, Mesh } from '../engine/api/index.ts'`) and the generators as a namespace (`import * as
 shapes from '../engine/api/shapes/index.ts'`, `shapes.sphere(...)`), never a one-letter alias (from the owner: "B is a
 terrible name"). No one-letter names in this code either: scratch is named in full (`scratchMatrix`); loop indices and

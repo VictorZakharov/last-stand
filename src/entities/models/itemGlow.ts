@@ -97,6 +97,23 @@ export class ItemGlows {
     return this;
   }
 
+  private worn: Gear | null = null;
+
+  /** One more of `slot`'s parts, in a material that isn't the kit's and glows in `aura`: as what's worn there now has it. */
+  join(slot: GlowSlot, material: Material, aura: Color): void {
+    this.auras.set(slot, [...this.auras.get(slot) ?? [], aura]);
+    this.glowing.set(slot, [...this.glowing.get(slot) ?? [], material]);
+    if (this.worn) this.set(this.worn);
+  }
+  /** Those of `materials` no longer worn. */
+  leave(materials: ReadonlySet<Material>): void {
+    for (const [slot, list] of this.glowing) {
+      const auras = this.auras.get(slot)!, kept = list.map((material) => !materials.has(material));
+      this.glowing.set(slot, list.filter((_, at) => kept[at]));
+      this.auras.set(slot, auras.filter((_, at) => kept[at]));
+    }
+  }
+
   /** what the weapons' own glow is, under a held strike's heat, and the heat shown now */
   private cool: Color[] = [];
   private heat = 0;
@@ -112,6 +129,7 @@ export class ItemGlows {
 
   /** Each slot's parts glow as the rarity of the item worn there has it (`Gear.rarity`). */
   set(gear: Gear): void {
+    this.worn = gear;
     for (const [slot, auras] of this.auras) {
       const rarity = gear.rarity[slot];
       const share = rarity ? WEAPON_SHARE[rarity] ?? 1 : 1;

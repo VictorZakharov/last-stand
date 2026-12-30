@@ -65,7 +65,6 @@ const GROUPS: Record<RecipeName, string> = {
   felt: 'cloth',
   cloth: 'cloth',
   fur: 'cloth',
-  face: 'faces',
 };
 /** the groups of recipes another commit may still make (an A/B's main side), which this tree's took over */
 const OTHERS_GROUPS: Record<string, string> = {

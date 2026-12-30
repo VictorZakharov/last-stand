@@ -43,6 +43,7 @@ import type { FurnitureId } from '../../furniture/data/furniture';
 import { disposeFurnitureModel, furnitureModel, furnitureView } from '../../furniture/ui/furnitureView';
 import { lastFrameMs } from '../../perf/frameParts';
 import { stillMaking } from '../kit/drawn';
+import { heroHead } from '../../entities/models/person/heroHead';
 import { heldOf, heroOf, isHeroArt, posed, startingGear, type HeroArt } from './heroArt';
 
 /** how many frames one of the folk's pictures waits for his room to build him (asked for as the hero walks in) */
@@ -359,6 +360,8 @@ function settle(id: Who, pic: HTMLCanvasElement | null): void {
 
 /** A picture being made: its model staged in a scene of its own, framed for a square picture. */
 interface Making extends Framed {
+  /** what its model holds besides its pieces let go */
+  letGo?: () => void;
   speech?: { say: (pose: SpeechPose) => void; photos: HTMLCanvasElement[] };
   id: Who;
   root: Node;
@@ -387,6 +390,7 @@ function finished(m: Making, pic: HTMLCanvasElement | null): void {
   if (own === m.id) own = null;
   pending = pending.filter((who) => who !== m.id);
   try {
+    m.letGo?.();
     m.scene.remove(m.root);
     disposeFurnitureModel(m.root);
   } catch { /* let go as it is */ }
@@ -469,6 +473,7 @@ function* stagedSteps(next: Who): Generator<void, Making, undefined> {
   let scene: World;
   let camera: PerspectiveCamera;
   let speech: Making['speech'];
+  let letGo: Making['letGo'];
   if (isFolk(next)) {
     // (built a slice at a time, as his room builds him: whole, Brother Hollis was one task of 0.9 to 2.7 s)
     // (asked for as the hero walks into his room, before the room has built him: waited for, a while)
@@ -484,23 +489,24 @@ function* stagedSteps(next: Who): Generator<void, Making, undefined> {
     yield;
     ({ root, scene, camera } = piece(`${next}: staged`, () => folkStaged(sitter, folk.backdrop)));
   } else if (isHeroArt(next)) {
-    const model = yield* timedSteps(`${next}: its model built`, heroOf(next));
+    const built = yield* timedSteps(`${next}: its model built`, heroOf(next));
+    const model = yield* headed(built);
     yield* timedSteps(`${next}: posed`, posed(model, heldOf(next)));
-    root = model.root;
+    ({ root, letGo } = model);
     ({ scene, camera } = piece(`${next}: staged and framed`, () => actionStaged(model, heldOf(next))));
     yield* handedOver(next, root);
-    return { id: next, root, scene, camera, fov: camera.fov, center: false, large: true, tries: 0 };
+    return { id: next, root, scene, camera, letGo, fov: camera.fov, center: false, large: true, tries: 0 };
   } else {
     const model: Shown = yield* timedSteps(`${next}: its model built`, modelOf(next));
     yield;
-    root = model.root;
+    ({ root, letGo } = model);
     // Furniture elevations face the buyer. Oblique lighting still reveals the relief.
     const id = furnitureId(next);
     ({ scene, camera } = piece(`${next}: staged and framed`, () => id ? furnitureView(id, root)
       : next.startsWith('hero:') ? headStaged(model) : staged(model)));
   }
   yield* handedOver(next, root);
-  return { id: next, root, scene, camera, speech, fov: camera.fov, tries: 0,
+  return { id: next, root, scene, camera, speech, letGo, fov: camera.fov, tries: 0,
     center: !isFolk(next) && !furnitureId(next) && !next.startsWith('hero:') };
 }
 
@@ -561,7 +567,24 @@ function* steps(): Generator<void, void, undefined> {
 }
 
 /** What a picture's stager reads of a model: its root and its idle. */
-type Shown = Pick<Model, 'root' | 'animate' | 'joints'>;
+type Shown = Pick<Model, 'root' | 'animate' | 'joints'> & Pick<Making, 'letGo'>;
+
+/** `model` once he has his grown head on, the body and clothes that come with one following him as he's posed. */
+function* headed(model: Model): Generator<void, Shown, undefined> {
+  const head = heroHead(model);
+  let come = !head || portraitPlant.allAtOnce;
+  void head?.ready.then(() => { come = true; });
+  while (!come) yield;
+  return {
+    root: model.root, joints: model.joints, letGo: () => head?.dispose(),
+    animate: (now) => {
+      model.animate(now);
+      head?.frame(now.dt);
+      // (how far the game's own camera is says nothing of a picture)
+      head?.seenFrom(Infinity);
+    },
+  };
+}
 
 /** Whose model built: a curio as the house of records builds it, a foe's in one piece, or a hero's in his build's own
  *  pieces, holding his class's starting gear. */
@@ -592,7 +615,7 @@ function* modelOf(id: Who): Generator<void, Shown, undefined> {
   const equipped = startingGear(cls);
   yield;
   model.setGear?.(gearOf(cls, equipped));
-  return model;
+  return yield* headed(model);
 }
 
 /** Where the pictures' making stands, for a harness (`lab guide`): what's still to make, the one being made and how

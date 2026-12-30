@@ -2,7 +2,9 @@
 // or an IK solution can be checked against what a body can do. The ranges are the usual adult norms (AAOS). The rig's
 // rest pose is standing with the arms hanging, the palms facing back (the forearms turned fully over): a joint's rest
 // frame lines up with its parent's, its bone along -Y, +X the character's left, +Z forward.
-import { Box3, Mat4, Mesh, Node, Quat, Vec3 } from '../../engine/api/index.ts';
+import { Mat4, Node, Quat, Vec3 } from '../../engine/api/index.ts';
+import { headBox, headOn } from './head.ts';
+import { modelOf } from './person/who.ts';
 import type { Joints } from './rig';
 
 /** `?rom=0` lets the joints go past their ranges again (the IK and the pose as they were), for A/B comparison */
@@ -204,13 +206,11 @@ export function bodyShape(j: Joints, hands?: { L?: Node; R?: Node }): BodyShape 
     { name: 'thighL', at: j.thighL, c: V(0, -P.thighL * 0.5, 0), r: V(P.thighR * 1.1, P.thighL * 0.75, P.thighR * 1.1) },
     { name: 'thighR', at: j.thighR, c: V(0, -P.thighL * 0.5, 0), r: V(P.thighR * 1.1, P.thighL * 0.75, P.thighR * 1.1) },
   ];
-  // the head: its skin's box in the head joint's frame (a little inside it, an ellipsoid fitted in a box)
-  const face = j.head.getObjectByName('face') as Mesh | undefined;
-  if (face) {
-    j.root.updateMatrixWorld(true);
-    face.geometry.computeBoundingBox();
-    const m = new Mat4().copy(j.head.matrixWorld).invert().multiply(face.matrixWorld), box = new Box3().copy(face.geometry.boundingBox!).applyMatrix4(m);
-    solids.push({ name: 'head', at: j.head, c: box.getCenter(new Vec3()), r: box.getSize(new Vec3()).multiplyScalar(0.5 * 0.97) });
+  // the head: the box round it in the head joint's frame (a little inside it, an ellipsoid fitted in a box)
+  const place = headOn(j.head);
+  if (place) {
+    const { middle, half } = headBox(modelOf(place.who));
+    solids.push({ name: 'head', at: j.head, c: middle, r: half.multiplyScalar(0.97) });
   } else solids.push({ name: 'head', at: j.head, c: V(0, P.headR, 0), r: V(P.headR * 0.8, P.headR, P.headR * 0.9) });
   const limbs: Limb[] = [], pairs: [Limb, Solid][] = [];
   const by = (n: string) => solids.find((s) => s.name === n)!;

@@ -19,6 +19,7 @@ interface Dyed {
 }
 
 const _hsl = { h: 0, s: 0, l: 0 };
+const _built = new Color(), _cut = new Color();
 
 export class Dye {
   private readonly dyed: Dyed[] = [];
@@ -28,6 +29,16 @@ export class Dye {
   /** `native`: the colour the hero is built in (that colour leaves him as he is) */
   readonly native: HeroColourId;
   constructor(native: HeroColourId) { this.native = native; }
+
+  /** told as he's dyed: his grown body's clothes are cut in a colour, not drawn in a material of the kit's */
+  onDyed: (() => void) | null = null;
+  private worn: HeroColourId | null = null;
+  /** The cloth `built` (hex, sRGB) as he's dyed now. */
+  cut(built: string): string {
+    if (!this.worn || !heroColour(this.worn) || this.worn === this.native) return built;
+    this.shade(_built.set(built), this.worn, _cut, false);
+    return `#${_cut.getHexString()}`;
+  }
 
   /** Cloth dyed with the rest, the main cloth first. */
   cloth(...materials: Material[]): this {
@@ -81,6 +92,8 @@ export class Dye {
    * material (`Sculpt.build`), found by the kit's mark it shares with its original (models/kitTwin.ts).
    */
   apply(root: Node, id: HeroColourId | null): void {
+    this.worn = id;
+    this.onDyed?.();
     const copies = new Map<Dyed, Dyed['material'][]>();
     root.traverse((o) => {
       const mesh = o as Mesh;

@@ -1,6 +1,6 @@
 // Dedicated IndexedDB cache for village boot prebuild workers (`villagePrebuild.worker.ts`, `ruinsBuild.worker.ts`),
 // separate from `core/kept.ts`'s `last-stand-kept` database so writing the village's packed geometry on a first visit
-// never blocks `pbr.worker` / `head.worker` / `hands.worker` reads on `last-stand-kept`. Each object store (`village`,
+// never blocks `pbr.worker` / `hands.worker` reads on `last-stand-kept`. Each object store (`village`,
 // `ruins`) is its own lock scope, and every entry records `self.location.pathname` (Vite's hashed worker script URL)
 // so any worker or dependency change automatically invalidates cached entries. Disabled in dev builds.
 

@@ -24,12 +24,8 @@ dist/
 *.log
 .playwriter-eval.js
 
-# the face harness (tools/facelab): what it writes, and a Python environment left from before #975
-tools/facelab/.venv/
-tools/facelab/out/
+# the hands' reference harness: what it writes
 tools/handref/out/
-tools/facelab/__pycache__/
-tools/facelab/models/
 
 # the bar art tool (tools/barart): its pictures
 tools/barart/out/

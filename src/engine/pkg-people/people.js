@@ -95,6 +95,38 @@ export class BodyShape {
         wasm.__wbg_bodyshape_free(ptr, 0);
     }
     /**
+     * An outfit cut on its own body, but for what `told` says of it (`Outfit::told`): gloves off, a coat of another colour.
+     * @param {Uint8Array | number[]} bytes
+     * @param {string} told
+     * @returns {CutOutfit}
+     */
+    cut(bytes, told) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            let ptr0, len0, ptr1, len1;
+            try {
+                ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export2);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = passStringToWasm0(told, wasm.__wbindgen_export2, wasm.__wbindgen_export3);
+                len1 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr1) { wasm.__wbindgen_export(ptr1, len1 * 1, 1); }
+                if (ptr0) { wasm.__wbindgen_export(ptr0, len0 * 1, 1); }
+                throw e;
+            }
+            wasm.bodyshape_cut(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+            if (r2) {
+                throw takeFromExternrefTable0(r1);
+            }
+            return CutOutfit.__wrap(r0);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
      * Clothes on any body. `ask`: sex (0 a woman to 1 a man), age (years, 25 to 90), height (m), then weight, muscle and
      * proportions (0 to 1, 0.5 usual; muscle to 1.6 and weight to 3), and the shares of African, Asian and European; what is left out is usual.
      * @param {Uint8Array | number[]} bytes
@@ -151,8 +183,74 @@ export class BodyShape {
             wasm.__wbindgen_add_to_stack_pointer(16);
         }
     }
+    /**
+     * Whatever someone wears: a file of clothes already cut, or an outfit (its file, or its settings alone as text) that
+     * is cut here. `ask` as `dress` has it, or empty for the body it is told for.
+     * @param {Uint8Array | number[]} bytes
+     * @param {number} level
+     * @param {Float64Array | number[]} ask
+     * @returns {DressedPerson}
+     */
+    wear(bytes, level, ask) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const val3 = +level;
+            let ptr0, len0, ptr1, len1;
+            try {
+                ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export2);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = passArrayF64ToWasm0(ask, wasm.__wbindgen_export2);
+                len1 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr1) { wasm.__wbindgen_export(ptr1, len1 * 8, 8); }
+                if (ptr0) { wasm.__wbindgen_export(ptr0, len0 * 1, 1); }
+                throw e;
+            }
+            wasm.bodyshape_wear(retptr, this.__wbg_ptr, ptr0, len0, val3, ptr1, len1);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+            if (r2) {
+                throw takeFromExternrefTable0(r1);
+            }
+            return DressedPerson.__wrap(r0);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
 }
 if (Symbol.dispose) BodyShape.prototype[Symbol.dispose] = BodyShape.prototype.free;
+
+/**
+ * An outfit already cut, which is most of the work: to be sewn in each fineness it is seen in.
+ */
+export class CutOutfit {
+    static __wrap(ptr) {
+        const obj = Object.create(CutOutfit.prototype);
+        obj.__wbg_ptr = ptr;
+        CutOutfitFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        CutOutfitFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_cutoutfit_free(ptr, 0);
+    }
+    /**
+     * @param {number} level
+     * @returns {DressedPerson}
+     */
+    sewn(level) {
+        const ret = wasm.cutoutfit_sewn(this.__wbg_ptr, level);
+        return DressedPerson.__wrap(ret);
+    }
+}
+if (Symbol.dispose) CutOutfit.prototype[Symbol.dispose] = CutOutfit.prototype.free;
 
 /**
  * What someone wears and their hands, at one detail. Each part's arrays are taken once: they are moved out.
@@ -252,7 +350,8 @@ export class DressedPerson {
         }
     }
     /**
-     * Their throat joined to `grown`, their own head: before either's skin is taken. How many points met.
+     * Their throat joined to `grown`, their own head, whose neck's foot is bent to it: before either's skin is taken. How
+     * many points met.
      * @param {PeopleBase} base
      * @param {GrownPerson} grown
      * @returns {number}
@@ -495,6 +594,25 @@ export class GrownPerson {
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             var v1 = getArrayU32FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export(r0, r1 * 4, 4);
+            return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * How far each point of a part goes with the head, where it is hair long enough to lie on the back (the rest of it
+     * goes with the back); empty for any other part, which goes with the head alone.
+     * @param {number} part
+     * @returns {Float32Array}
+     */
+    hangs(part) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.grownperson_hangs(retptr, this.__wbg_ptr, part);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var v1 = getArrayF32FromWasm0(r0, r1).slice();
             wasm.__wbindgen_export(r0, r1 * 4, 4);
             return v1;
         } finally {
@@ -783,7 +901,8 @@ export class PeopleBase {
         wasm.__wbg_peoplebase_free(ptr, 0);
     }
     /**
-     * How far each of the skin's points goes with the head's bone (0 to 1), and its number in the whole figure.
+     * How far each of the skin's points goes with the head's bone (0 to 1), and its number in the whole figure. The finest
+     * skin's: a coarser one has the first of them alone.
      * @returns {Float32Array}
      */
     follow() {
@@ -811,6 +930,32 @@ export class PeopleBase {
             const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export2);
             const len0 = WASM_VECTOR_LEN;
             wasm.peoplebase_grow(retptr, this.__wbg_ptr, ptr0, len0, val2);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+            if (r2) {
+                throw takeFromExternrefTable0(r1);
+            }
+            return GrownPerson.__wrap(r0);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * The same in what they wear, before anything is taken from it: long hair lies on it.
+     * @param {Uint8Array | number[]} bytes
+     * @param {number} level
+     * @param {DressedPerson} worn
+     * @returns {GrownPerson}
+     */
+    grow_in(bytes, level, worn) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            _assertClass(worn, DressedPerson);
+            const val2 = +level;
+            const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export2);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.peoplebase_grow_in(retptr, this.__wbg_ptr, ptr0, len0, val2, worn.__wbg_ptr);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
@@ -944,7 +1089,7 @@ export class SpokenLine {
     constructor(track) {
         try {
             const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
-            const ptr0 = passStringToWasm0(track, wasm.__wbindgen_export2, wasm.__wbindgen_export5);
+            const ptr0 = passStringToWasm0(track, wasm.__wbindgen_export2, wasm.__wbindgen_export3);
             const len0 = WASM_VECTOR_LEN;
             wasm.spokenline_new(retptr, ptr0, len0);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
@@ -1067,6 +1212,13 @@ export class StoodPerson {
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
         }
+    }
+    /**
+     * How large the head is worn on it (1 as it was grown; an outfit's `head`).
+     * @param {number} size
+     */
+    head_size(size) {
+        wasm.stoodperson_head_size(this.__wbg_ptr, size);
     }
     /**
      * @param {Float32Array | number[]} stand
@@ -1513,6 +1665,9 @@ const ActingFaceFinalization = (typeof FinalizationRegistry === 'undefined')
 const BodyShapeFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_bodyshape_free(ptr, 1));
+const CutOutfitFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_cutoutfit_free(ptr, 1));
 const DressedPersonFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_dressedperson_free(ptr, 1));
@@ -1563,7 +1718,7 @@ function getArrayJsValueFromWasm0(ptr, len) {
     for (let i = ptr; i < ptr + 4 * len; i += 4) {
         result.push(wasm.__wbindgen_externrefs.get(mem.getUint32(i, true)));
     }
-    wasm.__wbindgen_export4(ptr, len);
+    wasm.__wbindgen_export5(ptr, len);
     return result;
 }
 
@@ -1710,7 +1865,7 @@ function passStringToWasm0(arg, malloc, realloc) {
 
 function takeFromExternrefTable0(idx) {
     const value = wasm.__wbindgen_externrefs.get(idx);
-    wasm.__wbindgen_export3(idx);
+    wasm.__wbindgen_export4(idx);
     return value;
 }
 

@@ -2,21 +2,17 @@
 // by the game's own rig. His hips, back and head stand as the harness made them; each arm
 // and leg is bent between his own joint and where the rig has his hand or foot, so what he holds stays in his hand; what
 // hangs (Bertram's apron, Odo's) is swung by the module's cloth, 240 bones after his joints.
-import {
-  Attribute, Bone, DataTexture, FrontSide, Geometry, LookMaterial, Mat4, Node, Quat, Skeleton, SkinnedMesh,
-  SRGBColorSpace, Vec3,
-} from '../../../engine/api/index.ts';
-import { rustLook, type RustShader } from '../../../engine/custom';
+// Drawn by bodyDrawn.ts: this much is a worker's too, where a partner's body is stood off the page (bodyApart.ts).
+import { Bone, Mat4, Maths, Node, Quat, Skeleton, Vec3 } from '../../../engine/api/index.ts';
 import { loadPeople } from '../../../engine/people';
-import { G } from '../../../state';
 import { tunable } from '../../../core/tuning';
 import type { HandJoints } from '../hands';
 import type { Joints } from '../rig';
-import type { GrownBody, GrownBodyPart } from './growing';
+import type { GrownBody } from './growing';
 import { handSkin, type SkinOn } from './handSkin';
 import { LapCloth } from './lapCloth';
 import { TWISTS } from './twists';
-import type { Who } from './who';
+import type { Grows } from './who';
 import type { SatOn } from './worn';
 
 /** The man he's put on: his rig, his hands as posed, and how far under the rig's ankles it stands on the floor (m). */
@@ -24,20 +20,36 @@ export interface BodyOnHim { joints: Joints; hands: readonly [HandJoints, HandJo
 
 /** each one's head beside the size he was made with, about where it turns on his neck: right for his height, it looked
  *  too big over his shoulders from a talk's 2 m. `dressedHead`: all of them, for trying a size by eye */
-const HEADS: Readonly<Record<Who, number>> = { bertram: 0.88, hollis: 1, odo: 0.94 };
+const HEADS: Readonly<Partial<Record<Grows, number>>> = {
+  bertram: 0.88, odo: 0.94, ranger: 1.03, 'ranger-tracker': 1.03, 'ranger-elder': 1.03,
+};
 const HEAD = tunable('dressedHead', { size: 1 });
 
 /** Whether what hangs swings, and how near he must be for it (m): at any distance in his room. Let go past 7 m it went
  *  back to how his legs carry it in one frame, up to 29 cm as he walked, and took 14 to 22 ms to be hung again. */
 export const HANGS = { on: true, near: 100, seat: true };
+/** Where he's seen from, on the page (bodyDrawn.ts): a worker knows of no camera, and swings it. */
+export const SEEN: { from: (() => Vec3) | null } = { from: null };
+/** What stands someone's body where it isn't drawn: all of `GrownBody` but its parts, and how high his soles are. */
+export interface BodyStood { who: Grows; grown: GrownBody; low: number }
 /** Cloth that's to be seen for the first time hangs first: so many frames of it (the engine lets it down over a few, then
- *  brings it in over half a second), as many a frame of the game's as fit in `most` (ms). Walked in on, Hollis had a
- *  corner of his coat over his table for three quarters of a second. */
+ *  brings it in over half a second), as many a frame of the game's as fit in `most` (ms), everyone's together: nine men
+ *  come at once had 4 ms each, 25 of one frame. Walked in on, Hollis had a corner of his coat over his table for three
+ *  quarters of a second. */
 export const HANGS_FIRST = { frames: 60, most: 4 };
 /** ...and in the lab so many a frame, whatever they take: by the clock its runs of one tree hung him differently. */
 const HANGS_FIRST_IN_LAB = 8;
+/** what of this frame's has gone, and when it began (ms) */
+const hanging = { since: -Infinity, gone: 0 };
+/** Whether there's still time this frame for cloth to hang first. */
+function timeToHang(): boolean {
+  const now = performance.now(), inLab = '__labClock' in globalThis;
+  // (the lab's clock stands still within a frame; no frame of the game's is shorter than its first's turn)
+  if (inLab ? now !== hanging.since : now - hanging.since > 2 * HANGS_FIRST.most) Object.assign(hanging, { since: now, gone: 0 });
+  return hanging.gone < (inLab ? HANGS_FIRST_IN_LAB : HANGS_FIRST.most);
+}
 /** Who lays his hands on his lap as he gets up and sits (`overLap`). */
-const LAPS: ReadonlySet<Who> = new Set<Who>(['hollis']);
+const LAPS: ReadonlySet<Grows> = new Set<Grows>(['hollis']);
 /** Sat: his hips under this much of their height stood. */
 const SAT_BELOW = 0.8;
 /** What of a frame he took on the page (ms), for the lab: his joints, and what hangs. */
@@ -45,61 +57,32 @@ const pageNow = (): number =>
   (globalThis as { __labClock?: { realNow(): number } }).__labClock?.realNow() ?? performance.now();
 export const BODY_COST = { joints: 0, cloth: 0, frames: 0 };
 
+/** how far under his hips what hangs is held to another standing of it (`apartBy`), of the harness's metres */
+const HEM = 0.3;
 /** how many cells hang (`HangingCloth.bones`), and how much further than straight an arm or leg reaches before it's lengthened */
 const CELLS = 240, STRAIGHT = 0.9995;
 /** which way his thumb's nail faces at rest (his left, x across him; by the module's own colours of it) */
 const NAIL = [-0.1, -0.4, 0.9] as const;
+/** and which way its last bone lies: bent 21° from the one before as he was made, which came on top of the rig's bend, and a
+ *  hand at rest held its thumb out like a hook */
+const THUMB_TIP = [-0.68, -0.73, 0.08] as const;
+/** The rig's open hand holds its thumb 30° before its palm, a loop in the air beside a man's own hanging hand (his target's
+ *  lies along it): there it's turned back by `by` (rad), and round a handle, as far before the palm as `held`, `over` outwards:
+ *  his own is stouter, and its tip was in the forefinger's. */
+const THUMB_RESTS = { by: -0.42, open: 0.55, held: 0.74, over: 0.16 };
+/** Round a handle (a finger's root bent over `from`; less is one that hangs or hooks a string, over `to` one shut in the
+ *  palm) his own fingers stood off it, the little one below it: each joint is bent this much further, forefinger first (rad). */
+export const GRIPS = { from: 0.45, to: 1.18, more: [0, 0, 0, 0.09] };
+/** The rig may leave a hanging arm turned about itself by 66 degrees, its elbow no guide as it's straight: the cloth over his
+ *  shoulder went round with it, and came through the leather on it. He turns by `share` of it up to `low` from hanging
+ *  (rad), by all of it from `high`. */
+const SHOULDER_TURN = { share: 0.3, low: 0.7, high: 1.7 };
 const DOWN = new Vec3(0, -1, 0), BACK = new Vec3(0, 0, 1);
 /** about how far apart the points his hands' skin is read by are (his own metres) */
 const SKIN_APART = 0.004;
 const SIDES = [{ side: 'L', s: 1 }, { side: 'R', s: -1 }] as const;
-
-const picked = new WeakMap<GrownBodyPart, DataTexture>();
-function mapOf(part: GrownBodyPart): DataTexture | null {
-  if (!part.side) return null;
-  let map = picked.get(part);
-  if (!map) {
-    map = new DataTexture(part.map, part.side, part.side);
-    map.colorSpace = SRGBColorSpace;
-    map.needsUpdate = true;
-    picked.set(part, map);
-  }
-  return map;
-}
-
-const shapes = new WeakMap<GrownBodyPart, Geometry>();
-function shapeOf(part: GrownBodyPart): Geometry {
-  let geometry = shapes.get(part);
-  if (!geometry) {
-    const { mesh } = part;
-    geometry = new Geometry();
-    geometry.setAttribute('position', new Attribute(mesh.positions, 3));
-    geometry.setAttribute('normal', new Attribute(mesh.normals, 3));
-    geometry.setAttribute('uv', new Attribute(mesh.uv, 2));
-    geometry.setAttribute('color', new Attribute(mesh.colors, 4));
-    geometry.setAttribute('skinIndex', new Attribute(part.joints, 4));
-    geometry.setAttribute('skinWeight', new Attribute(part.weights, 4));
-    geometry.setIndex(new Attribute(mesh.indices, 1));
-    geometry.userData.shared = true;
-    shapes.set(part, geometry);
-  }
-  return geometry;
-}
-
-const SKIN = 9;
-function materialOf(part: GrownBodyPart, shader: RustShader): LookMaterial {
-  const made = Object.assign(new LookMaterial({ side: FrontSide }), {
-    vertexColors: true, roughness: part.kind === SKIN ? 0.73 : 0.8, map: mapOf(part),
-  });
-  return rustLook(made, { shader, casts: true, static: true, maps: [], numbers: (out) => out.set(part.numbers) });
-}
-
-/** What a kind of piece is drawn with, for one that isn't made yet: a map of one texel where that kind has one. */
-export function wornSample(kind: number, shader: RustShader): LookMaterial {
-  const none = new Float32Array(), whole = new Uint8Array(4);
-  const mesh = { positions: none, normals: none, colors: none, uv: none, indices: new Uint32Array() };
-  return materialOf({ kind, numbers: [], mesh, joints: new Uint16Array(), weights: none, map: whole, side: kind === SKIN ? 0 : 1 }, shader);
-}
+/** a bone's place, turn and size */
+const BONE = 10;
 
 /** A finger of his: its three joints' numbers, the rig's own three, and each joint's turn from its rest to the rig's (straight
  *  down the hand, its nail to the hand's back). */
@@ -163,7 +146,13 @@ export class DressedBody {
   private readonly stands = new Float32Array(16);
   private time = 0;
 
-  constructor(readonly grown: GrownBody, private readonly him: BodyOnHim, private readonly who: Who) {
+  /** the numbers his cloth hangs by, kept to hang it anew */
+  private hangs: Float32Array | null = null;
+  private readonly low: number;
+
+  /** `low`: how high his soles are, where `grown` comes without its parts. */
+  constructor(readonly grown: GrownBody, private readonly him: BodyOnHim, readonly who: Grows, low?: number) {
+    this.low = low ?? soleOf(grown);
     const { joints: j } = him, { names, rest, inverses } = grown;
     const at = (name: string): number => names.indexOf(name);
     this.rest = names.map((_, joint) => new Vec3().fromArray(rest, 3 * joint));
@@ -172,6 +161,8 @@ export class DressedBody {
     const hipsUp = j.P.hipY, neckUp = hipsUp + j.spine.position.y + j.chest.position.y + j.neck.position.y + j.head.position.y;
     this.size = neckUp / this.rest[this.at].y;
     this.place.scale.setScalar(this.size);
+    // (none of his rig's: listed with it as his gear changed, no pose of his mirror's fitted him again and he stood frozen)
+    this.place.userData.unposed = true;
     j.root.add(this.place);
     for (const name of names) this.bones.push(this.boneOf(name));
     // (room for what hangs in every one: Odo's apron hangs in his finest alone, and he's put on in the soonest first)
@@ -189,7 +180,7 @@ export class DressedBody {
     const back = this.bones[this.back];
     this.neckSkeleton = new Skeleton([back, back, this.head], [binds[this.back], binds[this.back], binds[this.at]]);
     this.carried = new Float32Array(16 * names.length);
-    this.lift = this.rest[at('foot.L')].y - this.shod() - him.sole / this.size;
+    this.lift = this.rest[at('foot.L')].y - this.low - him.sole / this.size;
     this.arms = SIDES.map(({ side, s }) => this.limb(['arm', 'forearm', 'hand'], side, s,
       { root: j[`shoulder${side}`], mid: j[`elbow${side}`], end: j[`hand${side}`] }));
     this.legs = SIDES.map(({ side, s }) => this.limb(['thigh', 'shin', 'foot'], side, s,
@@ -201,11 +192,11 @@ export class DressedBody {
       limb.fits = turnTo(down, across, theirs[2].clone(), theirs[0].clone().sub(theirs[1]));
       limb.twists = turned[arm];
       const back = new Vec3(0, 0, 1).applyQuaternion(limb.fits.clone().invert());
-      const nail = new Vec3(s * NAIL[0], NAIL[1], NAIL[2]);
+      const nail = new Vec3(s * NAIL[0], NAIL[1], NAIL[2]), tip = new Vec3(s * THUMB_TIP[0], THUMB_TIP[1], THUMB_TIP[2]);
       limb.fingers = [hand.thumb, ...hand.f].map((digit, finger) => {
         const joints = [1, 2, 3].map((n) => at(`finger${finger + 1}-${n}.${side}`)) as Finger['at'];
         const ways = [1, 2].map((n) => this.rest[joints[n]].clone().sub(this.rest[joints[n - 1]]).normalize());
-        return { at: joints, of: digit.j, straight: [ways[0], ways[1], ways[1]].map((way) => turnTo(way, finger ? back : nail, DOWN, BACK)) };
+        return { at: joints, of: digit.j, straight: [ways[0], ways[1], finger ? ways[1] : tip].map((way) => turnTo(way, finger ? back : nail, DOWN, BACK)) };
       });
     }
     this.hang(grown.cloth);
@@ -218,26 +209,63 @@ export class DressedBody {
   hang(numbers: Float32Array): void {
     if (this.hung || !numbers.length) return;
     this.hung = true;
-    void loadPeople().then((module) => { this.cloth = new module.HangingCloth(numbers); });
+    this.hangs = numbers;
+    this.hangAnew();
+  }
+  /** His cloth let down again from where he stands now: it was swung elsewhere meanwhile, or not at all. */
+  hangAnew(): void {
+    const { hangs } = this;
+    if (hangs) void loadPeople().then((module) => { this.cloth = new module.HangingCloth(hangs); });
+  }
+
+  /** What stands him in a worker. */
+  get apart(): BodyStood {
+    const { names, rest, inverses } = this.grown;
+    return { who: this.who, low: this.low, grown: { names, rest, inverses, cloth: this.hangs ?? new Float32Array(), parts: [], ms: 0 } };
+  }
+  /** How each of his bones stands, `BONE` numbers each (`Node.placeBy`), and them stood so. */
+  stood(): Float32Array {
+    const numbers = new Float32Array(BONE * this.bones.length);
+    for (const [at, { position: p, quaternion: q, scale: s }] of this.bones.entries()) {
+      numbers.set([p.x, p.y, p.z, q.x, q.y, q.z, q.w, s.x, s.y, s.z], BONE * at);
+    }
+    return numbers;
+  }
+  standBy(numbers: Float32Array): void {
+    const { bones, at: head } = this;
+    if (numbers.length !== BONE * bones.length) return;
+    // (his head alone is read here, for what hangs on it: told a bone at a time, nine men's took 2 ms of each frame)
+    const { link } = this.place;
+    if (link) {
+      link.laid(bones, numbers, 0);
+      bones[head].placeBy(numbers, BONE * head);
+    } else for (let at = 0; at < bones.length; at++) bones[at].placeBy(numbers, BONE * at);
+  }
+
+  /** How far two standings of him are apart: his joints by the number, which must be none, and what hangs by where each
+   *  cell carries a point `HEM` under his hips (mm at his size; a cell's numbers are its move from how it was made): it
+   *  swings from when its module came and by the clock, so no two let down are the same. */
+  apartBy(mine: Float32Array, sent: Float32Array | undefined): { most: number; where: string; hangs: number } {
+    if (sent?.length !== mine.length) return { most: Infinity, where: 'his grown body', hangs: 0 };
+    const first = BONE * this.grown.names.length, last = first + BONE * CELLS;
+    let most = 0, at = 0, hangs = 0;
+    for (let i = 0; i < mine.length; i++) {
+      if (i === first) i = last;
+      const by = Math.abs(mine[i] - sent[i]);
+      if (!(by <= most)) [most, at] = [Number.isNaN(by) ? Infinity : by, i];
+    }
+    const carries = (numbers: Float32Array, i: number, out: Vec3): Vec3 =>
+      out.copy(this.rest[this.hips]).setY(this.rest[this.hips].y - HEM).applyQuaternion(turn.fromArray(numbers, i + 3)).add(segment.fromArray(numbers, i));
+    for (let i = first; i < last; i += BONE) {
+      hangs = Math.max(hangs, 1000 * this.size * carries(mine, i, tmp).distanceTo(carries(sent, i, across)));
+    }
+    return { most, where: `his body's ${this.bones[Math.floor(at / BONE)].name}`, hangs };
   }
 
   private boneOf(name: string): Bone {
     const bone = Object.assign(new Bone(), { name: `dressed ${name}` });
     this.place.add(bone);
     return bone;
-  }
-
-  /** How high the soles of the shoes he wears now are, him stood as he was made (the harness's metres): under nothing,
-   *  as it's his bare feet that stand at nothing (they were taken to be there, and he stood 25 mm in the floor). */
-  private shod(): number {
-    const { names, parts } = this.grown, feet = ['foot.L', 'foot.R'].map((name) => names.indexOf(name));
-    let low = 0;
-    for (const { mesh: { positions }, joints, weights } of parts) {
-      for (let at = 0; at < positions.length / 3; at++) {
-        if (feet.includes(joints[4 * at]) && weights[4 * at] > 0.9) low = Math.min(low, positions[3 * at + 1]);
-      }
-    }
-    return low;
   }
 
   private limb(parts: [string, string, string], side: string, s: number, game: Limb['game']): Limb {
@@ -248,18 +276,6 @@ export class DressedBody {
       long: [ways[0].length(), ways[1].length()],
       straight: ways.map((way) => new Quat().setFromUnitVectors(way.clone().normalize(), DOWN)) as [Quat, Quat],
     };
-  }
-
-  /** His parts in what they're drawn with, on his skeleton. */
-  drawn(parts: readonly GrownBodyPart[], shaderOf: (kind: number) => RustShader, who: string): SkinnedMesh[] {
-    return parts.map((part) => {
-      const mesh = new SkinnedMesh(shapeOf(part), materialOf(part, shaderOf(part.kind)));
-      mesh.name = `${who} dressed ${part.kind}`;
-      mesh.bind(this.skeleton, new Mat4());
-      mesh.frustumCulled = false;
-      mesh.castShadow = mesh.receiveShadow = true;
-      return mesh;
-    });
   }
 
   /** Where the rig stands now read, which `turnOf` and `placeOf` are told from. */
@@ -304,7 +320,7 @@ export class DressedBody {
     turnOf(j.chest, back.quaternion);
     back.position.copy(rest[this.back]).sub(rest[this.hips]).applyQuaternion(hips.quaternion).add(hips.position);
     turnOf(j.head, head.quaternion);
-    head.scale.setScalar(HEADS[this.who] * HEAD.size);
+    head.scale.setScalar((HEADS[this.who] ?? 1) * HEAD.size);
     head.position.copy(rest[this.at]).sub(rest[this.back]).applyQuaternion(back.quaternion).add(back.position);
     for (const [arm, limb] of this.arms.entries()) {
       const { game } = limb, { vis } = this.him.hands[arm], root = bones[limb.root];
@@ -333,6 +349,18 @@ export class DressedBody {
     BODY_COST.frames++;
   }
 
+  /** `turned` with its down brought to `pointing` the shortest way. */
+  private along(turned: Quat, pointing: Vec3): Quat {
+    return turned.premultiply(turn.setFromUnitVectors(down.copy(DOWN).applyQuaternion(turned), pointing));
+  }
+  /** An upper arm's turn about itself, beside how it hangs from his back, brought to what his shoulder follows. */
+  private lessTurned(turned: Quat, pointing: Vec3): void {
+    const back = this.bones[this.back].quaternion;
+    const { share, low, high } = SHOULDER_TURN, off = down.copy(DOWN).applyQuaternion(back).angleTo(pointing);
+    const follows = share + (1 - share) * Maths.smoothstep(off, low, high);
+    if (follows < 1) turned.copy(this.along(hangs.copy(back), pointing).slerp(whole.copy(turned), follows));
+  }
+
   /** `limb` bent from its root to its end towards `pole`, its two parts as long as his own (longer, both alike, where
    *  the rig reaches further than he can). */
   private bend(limb: Limb, towards: Vec3): void {
@@ -349,9 +377,10 @@ export class DressedBody {
       [0, root, mid.position, limb.long[0], limb.game.root], [1, mid, end, limb.long[1], limb.game.mid],
     ] as const) {
       const pointing = segment.subVectors(to, bone.position), reach = pointing.length();
-      this.turnOf(of, bone.quaternion);
-      const from = down.copy(DOWN).applyQuaternion(bone.quaternion);
-      bone.quaternion.premultiply(turn.setFromUnitVectors(from, pointing.divideScalar(reach))).multiply(limb.straight[part]);
+      pointing.divideScalar(reach);
+      this.along(this.turnOf(of, bone.quaternion), pointing);
+      if (part === 0 && limb.twists.length) this.lessTurned(bone.quaternion, pointing);
+      bone.quaternion.multiply(limb.straight[part]);
       bone.scale.set(1, reach / long, 1);
     }
   }
@@ -377,15 +406,29 @@ export class DressedBody {
   /** Each finger of his hand bent as the rig's is, from his own knuckles. */
   private fingers(limb: Limb): void {
     const { rest, bones } = this;
-    for (const finger of limb.fingers) {
+    for (const [digit, finger] of limb.fingers.entries()) {
       let from = limb.end;
+      const back = digit ? null : this.thumbRests(finger.of[0]);
+      const root = finger.of[0].rotation.x, held = Math.min((root - GRIPS.from) / 0.12, (GRIPS.to - root) / 0.04);
+      const more = digit ? GRIPS.more[digit - 1] * Maths.clamp(held, 0, 1) : 0;
       for (let n = 0; n < 3; n++) {
         const bone = bones[finger.at[n]], parent = bones[from];
         bone.position.copy(rest[finger.at[n]]).sub(rest[from]).applyQuaternion(parent.quaternion).add(parent.position);
-        finger.of[n].getWorldQuaternion(bone.quaternion).premultiply(this.worldWas).multiply(finger.straight[n]);
+        finger.of[n].getWorldQuaternion(bone.quaternion).premultiply(this.worldWas);
+        if (more) bone.quaternion.multiply(rests.setFromAxisAngle(ACROSS.set(1, 0, 0), more * (n + 1)));
+        bone.quaternion.multiply(finger.straight[n]);
+        if (back) bone.quaternion.premultiply(back);
         from = finger.at[n];
       }
     }
+  }
+
+  /** How far his thumb is turned back from the rig's, in his own frame: about the way across his hand. */
+  private thumbRests(root: Node): Quat {
+    const { x, y, z, w } = root.quaternion, before = 2 * (y * z + w * x);
+    const open = Maths.clamp((THUMB_RESTS.held - before) / (THUMB_RESTS.held - THUMB_RESTS.open), 0, 1);
+    root.parent!.getWorldQuaternion(palm).premultiply(this.worldWas);
+    return rests.setFromAxisAngle(ACROSS.set(1, 0, 0).applyQuaternion(palm), Maths.lerp(THUMB_RESTS.over, THUMB_RESTS.by, open));
   }
 
   /** What hangs swung, by his joints as they stand. */
@@ -405,13 +448,13 @@ export class DressedBody {
     const sat = HANGS.seat && satOn && hips.getWorldPosition(segment).y - ground < SAT_BELOW * P.hipY;
     this.seat = sat ? [...satOn] : [0, 0, 0, 0, 0, 0];
     cloth.set_seat(...this.seat);
-    const near = HANGS.on && tmp.distanceTo(G.camera.position) < HANGS.near ? 1 : 0;
+    const near = HANGS.on && !(SEEN.from && tmp.distanceTo(SEEN.from()) >= HANGS.near) ? 1 : 0;
     let hung = cloth.bones(this.time, this.stands, carried, near);
-    const began = pageNow(), left = this.toHang, inLab = '__labClock' in globalThis;
-    const more = (): boolean => (inLab ? left - this.toHang < HANGS_FIRST_IN_LAB : pageNow() - began < HANGS_FIRST.most);
-    for (; near && this.toHang > 0 && more(); this.toHang--) {
+    for (; near && this.toHang > 0 && timeToHang(); this.toHang--) {
+      const began = performance.now();
       this.time += 1 / 60;
       hung = cloth.bones(this.time, this.stands, carried, near);
+      hanging.gone += '__labClock' in globalThis ? 1 : performance.now() - began;
     }
     for (let cell = 0; cell < CELLS && 16 * cell < hung.length; cell++) {
       into.fromArray(hung, 16 * cell);
@@ -422,5 +465,18 @@ export class DressedBody {
   }
 }
 
+/** How high the soles of the shoes he wears now are, him stood as he was made (the harness's metres): under nothing,
+ *  as it's his bare feet that stand at nothing (they were taken to be there, and he stood 25 mm in the floor). */
+function soleOf({ names, parts }: GrownBody): number {
+  const feet = ['foot.L', 'foot.R'].map((name) => names.indexOf(name));
+  let low = 0;
+  for (const { mesh: { positions }, joints, weights } of parts) {
+    for (let at = 0; at < positions.length / 3; at++) {
+      if (feet.includes(joints[4 * at]) && weights[4 * at] > 0.9) low = Math.min(low, positions[3 * at + 1]);
+    }
+  }
+  return low;
+}
+
 const into = new Mat4(), tmp = new Vec3(), pole = new Vec3(), across = new Vec3(), segment = new Vec3(), down = new Vec3();
-const turn = new Quat();
+const turn = new Quat(), hangs = new Quat(), whole = new Quat(), palm = new Quat(), rests = new Quat(), ACROSS = new Vec3();
