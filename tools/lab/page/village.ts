@@ -408,6 +408,7 @@ async function villageChecked(lab: Lab, options: VillageOptions): Promise<Report
     grassStillFromAbove: () => grassStillFromAbove(lab, options.canary),
     campfireBurns: () => campfireBurns(lab, options.canary),
     campfireStonesApart: () => campfireStonesApart(lab, options.canary),
+    forgeDelivery: async () => (await import('./villageForge')).forgeDelivery(lab, options.canary),
     wallFurnitureCut: async () => (await import('./villageWallFurniture')).wallFurnitureCut(options.canary),
     dummiesSquare: async () => (await import('./villageDummiesSquare')).dummiesSquare(lab, options.canary),
     dashKeptInYard: async () => (await import('./villageYardDash')).dashKeptInYard(lab, options.canary),

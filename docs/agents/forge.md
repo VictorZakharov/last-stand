@@ -1,5 +1,7 @@
 # The village's forge and its smith
 
+Run `npm run lab -- village --only forgeDelivery` to follow the last sword through the handshake, cart, shared carry, shop rack and return to the yard. The canary displaces the tail by ten metres. The end of the lane is relative to Odo’s door (`src/data/deliveryLane.ts`). The Northern Ridge plan puts the benches across the way home. Check both plans with `node --test tools/lab/test/deliveryLane.test.mjs` when changing the turn.
+
 From `src/world/places/AGENTS.md`: the blacksmith's forge by the Crypt road (from Kenneth: "Blacksmiths forge. Make it look cool... And an NPC who is doing side tasks. forging swords etc, Somwhat outside. Replaces a current village house, somewhere on the side one"). A thing to see and hear: no shop of its own, no quest, no upgrade; and all of a party see the same of it (below). Paths are under `src/world/` unless they're given whole.
 
 The rules across the game are the [root AGENTS.md](../../AGENTS.md).
