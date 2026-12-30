@@ -44,6 +44,8 @@ import { powerSweep, sweepsRound } from '../powerSweep';
 import { CATCHES, CAUGHT, CROWNED, biteOf, bitten, checkedBeat, dragOf, heldFor } from '../bite';
 import { input } from '../../core/input';
 
+const COMBAT_VIEW = !import.meta.env?.SSR || !import.meta.env.PATCH_ROOM;
+
 type Def = Needs<'damage' | 'range' | 'arc' | 'combo'>;
 const { OPEN, RETURN, DRIVE, WHEEL } = CLEAVE;
 const surface = (e: Enemy) => ({ x: e.pos.x, y: e.worldY, z: e.pos.z, r: e.radius, height: e.height });
@@ -1671,6 +1673,8 @@ function deliver(player: Player, rawDef: SkillDef, form: number = OPEN, follow =
             edge?.duration ? G.dt * (1 - edge.fraction) : G.dt);
         }
       }
+      // The impact and recoil above affect the fight. The wound and sparks only follow the drawn weapon.
+      if (!COMBAT_VIEW) return;
       const met = edge?.point ?? (mace && !paired ? maceContact(p, surface(e), chop ? 0 : swing) : undefined);
       const trunk = e.model.joints?.chest;
       // (through his eyes in the effects' turn: his arms are put in the view only after the blow is dealt, and read before that

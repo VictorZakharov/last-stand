@@ -42,6 +42,10 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   build, naming the place. A helper only called is left as it is. A named function handed out by its name
   (`return { animate }`) lasts too: left alone, what it held was out of the save's sight, and a Stag taken up again was
   posed from nothing. Any such function in a body is now a `problem` that refuses the save.
+- `combatMeasure.ts` checks effects with and without their views in `roomBuild.test.mjs`. Compare rolls
+  after every step, including the step that ends the effect. Keep `COMBAT_VIEW` local to each source
+  module. An imported flag left both beam builders in the package after closure capture. The test also
+  checks the emitted room for the names of those meshes. A browser built for Patch still draws them.
 - `compare.mjs` plays two builds at the same fights, every boss, a crowd and AI parties in both arenas, and fails where
   one says anything the other doesn't: `node server/patch/compare.mjs <other>/fight.js` (under a minute; `--canary`),
   for a change that should alter nothing. For the other side, build an older `server/patch` in a folder beside this one.
@@ -100,8 +104,7 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   themselves intact for computed reads, network messages and recovery. Readable lab profiles skip this pass. Keys of
   object literals are left: 7 KB, for objects slower to make. A method can name its own receiver once,
   inside the body alone. Leave constructors, default arguments and nested receivers alone.
-- `legs.ts`, `pools.ts`, `skulls.ts` stand in for the feet's planting, the effects' draw pools and the Twins' belt
-  skulls. The fight reads none of them.
+- `legs.ts` and `skulls.ts` stand in for the feet's planting and the Twins' belt skulls. The fight reads neither.
 - `link.ts` adapts a private SDK room to the game's Link. `openPatchLink(window.patch, { max }, hooks)`
   creates one, `{ code }` joins. Use the returned code, wait for the server hello and handle a live change
   of host separately from a departure. A lost link must close the session, a lost fight only brings its group

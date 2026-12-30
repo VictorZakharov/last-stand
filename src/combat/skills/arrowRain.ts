@@ -36,6 +36,8 @@ import type { Enemy } from '../../entities/enemy';
 import type { Player } from '../../entities/player';
 import type { ChannelSkill, Needs } from './types';
 
+const COMBAT_VIEW = !import.meta.env?.SSR || !import.meta.env.PATCH_ROOM;
+
 type Def = Needs<'damage' | 'radius' | 'range' | 'minRange' | 'missiles'>;
 
 const LEAF = 0xb4cc7b;
@@ -60,7 +62,7 @@ const FOLLOW = 3.5;
 export const RAIN_STRIKE = tunable('rainStrike', { underSpot: 1 });
 
 /** a volley's arrow on its way up: a curve from the bow (leaving along the shot) to where it splits over the area */
-interface Rising { mesh: Mesh; p0: Vec3; c: Vec3; p1: Vec3; t: number }
+interface Rising { p1: Vec3; t: number; view?: { mesh: Mesh; p0: Vec3; c: Vec3 } }
 /** a shower's arrow: from the split (its point at `from`) straight down to `to`, `len` away, once its `wait` is up */
 interface Falling { from: Vec3; to: Vec3; dir: Vec3; len: number; wait: number; t: number; /** props it fell past */ past?: Set<Obstacle> }
 /** a volley's shower: its arrows still coming down */
@@ -144,15 +146,19 @@ function markColour(colour: number): Color {
 /** A volley loosed: its arrow up off the bow towards where it splits over the area. */
 function loose(s: RainState): void {
   if (s.gone) return;
-  const p = s.player, p0 = p.castPoint, yaw = p.shotHeading(p0, s.center);
-  const u = _a.set(Math.sin(yaw) * Math.cos(PITCH), Math.sin(PITCH), Math.cos(yaw) * Math.cos(PITCH));
   const p1 = new Vec3(s.center.x, groundHeight(s.center.x, s.center.z) + SPLIT_H, s.center.z);
+  s.rising.push({ p1, t: 0, view: COMBAT_VIEW ? drawArrow(s.player, s.center, p1) : undefined });
+}
+
+function drawArrow(p: Player, center: Vec3, p1: Vec3) {
+  const p0 = p.castPoint, yaw = p.shotHeading(p0, center);
+  const u = _a.set(Math.sin(yaw) * Math.cos(PITCH), Math.sin(PITCH), Math.cos(yaw) * Math.cos(PITCH));
   const mesh = arrowMesh();
   if (p.gear.weapon === 'Crossbow') mesh.scale.set(1.1, 1.1, 0.5);
   mesh.position.copy(p0); mesh.quaternion.setFromUnitVectors(FWD, u);
   G.scene.add(mesh);
-  s.rising.push({ mesh, p0: p0.clone(), c: p0.clone().addScaledVector(u, p0.distanceTo(p1) * 0.55), p1, t: 0 });
   sfx.volley();
+  return { mesh, p0: p0.clone(), c: p0.clone().addScaledVector(u, p0.distanceTo(p1) * 0.55) };
 }
 
 /** how many spots an arrow's fall tries for one inside the yard's fence before it's laid on the fence */
@@ -218,6 +224,67 @@ function struck(p: Vec3, to: Vec3): Enemy | null {
   return hit;
 }
 
+// Collect just the visible arrows. The simulation below steps every shot,
+// even when this view has filled its instances.
+function rainView(s: RainState) {
+  const { def, player } = s;
+  // the area on the floor, and the showers' arrows as they fall (one instanced mesh)
+  const mark = markColour(s.colour);
+  const ringMat = additive(mark, 1.4, 0), fillMat = additive(mark, 0.4, 0);
+  // (a marker over its middle, the skill's icon and an arrow down at it: over the shoulder the ring alone, flat on
+  // the floor, was hard to find; a beam of light there was too bright, from play: "it just needs to be a marker")
+  const marker = castMarker(def, `#${mark.getHexString()}`);
+  const ringGeo = floorPatch(def.radius * 0.95, def.radius, 1, 256), fillGeo = floorPatch(0, def.radius, 1, 128);
+  const ring = new Mesh(ringGeo, ringMat), fill = new Mesh(fillGeo, fillMat);
+  ring.frustumCulled = fill.frustumCulled = false;
+  const area = new Node(); area.add(ring, fill);
+  const laid = new Vec2(Infinity, Infinity);
+  const rain = new InstancedMesh(arrowGeometry(), arrowMat, MAX_FALLING);
+  rain.count = 0; rain.frustumCulled = false; rain.name = 'arrow rain';
+  const streaks = new InstancedMesh(streakGeo, streakMat, MAX_FALLING + 4);
+  streaks.count = 0; streaks.frustumCulled = false;
+  G.scene.add(area, rain, streaks);
+  shockwave(s.center, { color: s.colour, intensity: 1.1, from: def.radius * 0.4, to: def.radius, life: 0.45 });
+  let ns = 0, n = 0;
+  return {
+    begin(fade: number, dt: number) {
+      ns = n = 0;
+      ringMat.opacity = 0.8 * fade; fillMat.opacity = 0.22 * fade;
+      marker.set(s.center.x, s.center.z, fade, dt);
+      // (the foes its arrows may strike outlined red while it's held, on his own game alone)
+      if (player.local && !s.done) outlineTargets(foesWithin(s.center.x, s.center.z, def.radius, strikable, _inArea), fade);
+      area.position.set(s.center.x, 0, s.center.z);
+      if (Math.hypot(laid.x - s.center.x, laid.y - s.center.z) > 0.01) { lay(ringGeo, s.center.x, s.center.z, 0.07); lay(fillGeo, s.center.x, s.center.z, 0.06); laid.set(s.center.x, s.center.z); }
+    },
+    rising(r: Rising, k: number) {
+      const { mesh, p0, c } = r.view!;
+      // (a quadratic from the bow: off it along the shot, bending over towards the split)
+      const pt = _a.copy(p0).multiplyScalar((1 - k) ** 2).addScaledVector(c, 2 * k * (1 - k)).addScaledVector(r.p1, k * k);
+      _b.subVectors(c, p0).multiplyScalar(1 - k).add(_d.subVectors(r.p1, c).multiplyScalar(k)).normalize();
+      mesh.position.copy(pt); mesh.quaternion.setFromUnitVectors(FWD, _b);
+      // (its streak behind it, from its point)
+      streaks.setMatrixAt(ns++, _m.compose(_d.copy(pt).addScaledVector(_b, ARROW / 2 * mesh.scale.z), mesh.quaternion, _sc.set(1, 1, Math.min(STREAK, r.t * 20))));
+      if (k >= 1) G.scene.remove(mesh);
+    },
+    falling(f: Falling, along: number) {
+      if (n >= rain.instanceMatrix.count) return;
+      // (its streak back up towards the split from its point, and the arrow's middle half an arrow behind its point)
+      _q.setFromUnitVectors(FWD, f.dir);
+      streaks.setMatrixAt(ns++, _m.compose(_a, _q, _sc.set(1, 1, Math.min(STREAK, along))));
+      rain.setMatrixAt(n++, _m.compose(_a.addScaledVector(f.dir, -ARROW / 2), _q, _one));
+    },
+    flush() {
+      rain.count = n; rain.instanceMatrix.needsUpdate = true;
+      streaks.count = ns; streaks.instanceMatrix.needsUpdate = true;
+    },
+    dispose() {
+      G.scene.remove(area, rain, streaks);
+      for (const r of s.rising) G.scene.remove(r.view!.mesh);
+      marker.dispose(); ringMat.dispose(); fillMat.dispose(); ringGeo.dispose(); fillGeo.dispose(); rain.dispose(); streaks.dispose();
+    },
+  };
+}
+
 const skill: ChannelSkill<RainState> = {
   channel: true, anim: 'bow',
   hits: (def) => [{ per: 'arrow', base: (def as Def).damage, type: 'physical', note: `${(def as Def).missiles} arrows a volley` }],
@@ -227,50 +294,22 @@ const skill: ChannelSkill<RainState> = {
   start(player, rawDef) {
     const def = rawDef as Def;
     const q = player.cls.quiver;
-    const s: RainState = { player, def, colour: areaColour(player), center: aimOf(player, def, new Vec3()), cyc: 0, loosed: false,
+    const s: RainState = { player, def, colour: COMBAT_VIEW ? areaColour(player) : LEAF, center: aimOf(player, def, new Vec3()), cyc: 0, loosed: false,
       fetch: q && !player.nocked ? q.fetch / pace(player) : 0, rising: [], showers: [], done: false, gone: false, judged: new Set() };
     if (s.fetch) fetchSound(player, s.fetch, 1);
-    // the area on the floor, and the showers' arrows as they fall (one instanced mesh)
-    const mark = markColour(s.colour);
-    const ringMat = additive(mark, 1.4, 0), fillMat = additive(mark, 0.4, 0);
-    // (a marker over its middle, the skill's icon and an arrow down at it: over the shoulder the ring alone, flat on
-    // the floor, was hard to find; a beam of light there was too bright, from play: "it just needs to be a marker")
-    const marker = castMarker(def, `#${mark.getHexString()}`);
-    const ringGeo = floorPatch(def.radius * 0.95, def.radius, 1, 256), fillGeo = floorPatch(0, def.radius, 1, 128);
-    const ring = new Mesh(ringGeo, ringMat), fill = new Mesh(fillGeo, fillMat);
-    ring.frustumCulled = fill.frustumCulled = false;
-    const area = new Node(); area.add(ring, fill);
-    const laid = new Vec2(Infinity, Infinity);
-    const rain = new InstancedMesh(arrowGeometry(), arrowMat, MAX_FALLING);
-    rain.count = 0; rain.frustumCulled = false; rain.name = 'arrow rain';
-    const streaks = new InstancedMesh(streakGeo, streakMat, MAX_FALLING + 4);
-    streaks.count = 0; streaks.frustumCulled = false;
-    G.scene.add(area, rain, streaks);
-    shockwave(s.center, { color: s.colour, intensity: 1.1, from: def.radius * 0.4, to: def.radius, life: 0.45 });
+    const view = COMBAT_VIEW ? rainView(s) : undefined;
     let fade = 0;
     addEffect({
       update(dt) {
         fade = s.done ? Math.max(0, fade - dt * 2.5) : Math.min(1, fade + dt * 4);
-        ringMat.opacity = 0.8 * fade; fillMat.opacity = 0.22 * fade;
-        marker.set(s.center.x, s.center.z, fade, dt);
-        // (the foes its arrows may strike outlined red while it's held, on his own game alone)
-        if (player.local && !s.done) outlineTargets(foesWithin(s.center.x, s.center.z, def.radius, strikable, _inArea), fade);
-        area.position.set(s.center.x, 0, s.center.z);
-        if (Math.hypot(laid.x - s.center.x, laid.y - s.center.z) > 0.01) { lay(ringGeo, s.center.x, s.center.z, 0.07); lay(fillGeo, s.center.x, s.center.z, 0.06); laid.set(s.center.x, s.center.z); }
+        view?.begin(fade, dt);
         // the volleys' arrows on their way up, each splitting into its shower at the top
-        let ns = 0;
         for (let i = s.rising.length - 1; i >= 0; i--) {
           const r = s.rising[i], k = Math.min(1, (r.t += dt) / RISE);
-          // (a quadratic from the bow: off it along the shot, bending over towards the split)
-          const pt = _a.copy(r.p0).multiplyScalar((1 - k) ** 2).addScaledVector(r.c, 2 * k * (1 - k)).addScaledVector(r.p1, k * k);
-          _b.subVectors(r.c, r.p0).multiplyScalar(1 - k).add(_d.subVectors(r.p1, r.c).multiplyScalar(k)).normalize();
-          r.mesh.position.copy(pt); r.mesh.quaternion.setFromUnitVectors(FWD, _b);
-          // (its streak behind it, from its point)
-          streaks.setMatrixAt(ns++, _m.compose(_d.copy(pt).addScaledVector(_b, ARROW / 2 * r.mesh.scale.z), r.mesh.quaternion, _sc.set(1, 1, Math.min(STREAK, r.t * 20))));
-          if (k >= 1) { G.scene.remove(r.mesh); s.rising.splice(i, 1); split(s, r.p1); }
+          view?.rising(r, k);
+          if (k >= 1) { s.rising.splice(i, 1); split(s, r.p1); }
         }
         // the showers coming down, and into the ground
-        let n = 0;
         for (let j = s.showers.length - 1; j >= 0; j--) {
           const sh = s.showers[j];
           for (let i = sh.arrows.length - 1; i >= 0; i--) {
@@ -314,24 +353,17 @@ const skill: ChannelSkill<RainState> = {
               sh.arrows.splice(i, 1);
               continue;
             }
-            if (n >= rain.instanceMatrix.count) continue;
-            // (its streak back up towards the split from its point, and the arrow's middle half an arrow behind its point)
-            _q.setFromUnitVectors(FWD, f.dir);
-            streaks.setMatrixAt(ns++, _m.compose(_a, _q, _sc.set(1, 1, Math.min(STREAK, along))));
-            rain.setMatrixAt(n++, _m.compose(_a.addScaledVector(f.dir, -ARROW / 2), _q, _one));
+            view?.falling(f, along);
           }
           if (!sh.arrows.length) s.showers.splice(j, 1);
         }
-        rain.count = n; rain.instanceMatrix.needsUpdate = true;
-        streaks.count = ns; streaks.instanceMatrix.needsUpdate = true;
+        view?.flush();
         return !s.done || fade > 0 || s.rising.length > 0 || s.showers.length > 0;
       },
       dispose() {
         s.gone = s.done = true;
-        G.scene.remove(area, rain, streaks);
-        for (const r of s.rising) G.scene.remove(r.mesh);
+        view?.dispose();
         s.rising.length = 0; s.showers.length = 0;
-        marker.dispose(); ringMat.dispose(); fillMat.dispose(); ringGeo.dispose(); fillGeo.dispose(); rain.dispose(); streaks.dispose();
       },
     });
     return s;
