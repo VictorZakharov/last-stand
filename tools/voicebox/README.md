@@ -91,6 +91,16 @@ The auditions used Chatterbox 0.1.7 and [these model weights](https://huggingfac
 The server controls its own dependencies and downloads. The client checks the loaded model
 type. The revision in the recipe records provenance. Hardware and server versions can change a take.
 
+### Is it his voice?
+
+```sh
+node tools/voicebox/alike.ts odo tools/voicebox/out/odo-take.wav src/audio/forge/odo1.mp3
+```
+
+It reads each take's timbre against every recording the villagers have, and says how far it stands from the speaker's own,
+its pitch, its length and its loudness. `NOT HIS` means further off than 19 in 20 of his own recordings.
+Listen for the words and the delivery yourself.
+
 ## Clone another character
 
 1. Pick a clean, single-speaker recording with permission to clone the voice and publish

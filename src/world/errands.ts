@@ -111,6 +111,7 @@ export class Errands {
     ground.getWorldQuaternion(this.frame);
     posed.look = this.lookNow();
     posed.nod = this.nod;
+    posed.bound = this.bound;
     posed.left = this.holdOf(0, this.left);
     posed.right = this.holdOf(1, this.right);
     this.doer.pose(dt, posed);
@@ -219,6 +220,8 @@ export class Errands {
   /** What he carries as he goes about, each frame. */
   bring: (() => void) | null = null;
 
+  /** how far round he has yet to turn to where he's bound (rad, to his left): what his head leads him to, no more */
+  private bound = 0;
   /** how fast he goes and turns on his feet now (m/s, rad/s) */
   private going = 0;
   private turning = 0;
@@ -266,6 +269,7 @@ export class Errands {
   }
   private get turnLimit(): number { return this.braced ? 2.85 : TURNS; }
   private turn(off: number, dt: number): void {
+    this.bound = off;
     const limit = this.turnLimit, change = (this.braced ? 12 : 20) * dt;
     this.turning += clamp(clamp(off * 5, -limit, limit) - this.turning, -change, change);
     this.at.yaw += this.turning * dt;

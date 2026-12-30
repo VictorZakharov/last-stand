@@ -19,6 +19,7 @@ import { flowsOf, hopsOf, leapsOf, stopsOf, type Flow } from './flow';
 import type { KeeperAsked, KeeperPlayed } from './keeper';
 import type { MerchantAsked, MerchantPlayed } from './merchant';
 import type { ScholarAsked, ScholarPlayed } from './scholar';
+import type { WalkerAsked, WalkerPlayed } from './walker';
 import { Striker, type Fault } from './striker';
 import { BENCH_DEEP, BOARD, SEAT_HALF, SEAT_TOP } from './touch';
 import { checkMotion, type Motion } from './motion';
@@ -276,6 +277,13 @@ async function scholar(asked: ScholarAsked): Promise<ScholarPlayed> {
   return playScholar(asked);
 }
 
+/** One of the village's men walking alone on plain ground (walker.ts). */
+async function walker(asked: WalkerAsked): Promise<WalkerPlayed> {
+  await booted;
+  const { playWalker } = await import('./walker');
+  return playWalker(asked);
+}
+
 /** The keeper's room stood before it's asked for (a page kept up, loaded again). */
 async function stage(): Promise<void> {
   await booted;
@@ -283,4 +291,4 @@ async function stage(): Promise<void> {
   await stagedRoom();
 }
 
-Object.assign(window, { poseStudio: { play, keeper, merchant, scholar, stage, booted } });
+Object.assign(window, { poseStudio: { play, keeper, merchant, scholar, walker, stage, booted } });

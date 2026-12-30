@@ -60,7 +60,7 @@ export async function pitchesOf(path: string): Promise<{ bands: number; frames: 
 }
 
 /** `path`'s samples at 24 kHz, as a browser decodes it (its decoder is ffmpeg's: the coder's delay is trimmed). */
-async function samplesOf(path: string): Promise<Float32Array> {
+export async function samplesOf(path: string): Promise<Float32Array> {
   const asked = ['-v', 'error', '-i', path, '-f', 'f32le', '-ac', '1', '-ar', String(RATE), '-'];
   const { stdout } = await run('ffmpeg', asked, { encoding: 'buffer', maxBuffer: MOST });
   return new Float32Array(stdout.buffer.slice(stdout.byteOffset, stdout.byteOffset + stdout.byteLength));

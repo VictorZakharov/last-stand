@@ -7,6 +7,7 @@ import * as solids from '../engine/api/shapes/index.ts';
 import { seeThrough } from '../core/seeThrough';
 import { pbrMaterialMaps, wood as grainOf } from '../core/textures';
 import { clamp, mulberry } from '../util';
+import { CRATE } from '../data/swordPickup';
 import { TUGS } from '../entities/models/donkeyTack';
 import { Batch, drawn, type ForgeMats, type Shade } from './forgeKit';
 import { SWORD } from './forgeTools';
@@ -15,7 +16,7 @@ import { SWORD } from './forgeTools';
  *  height and thickness; its axle, its wheels' radius and how far out they run. */
 export const CART = { floor: 0.655, front: -0.96, tail: -2.2, half: 0.44, high: 0.43, thick: 0.03, axle: { y: 0.5, z: -1.6 }, wheel: 0.5, track: 0.6 };
 /** The crate: its outer size (m; `long` the way the swords lie), and how high its rope handles hang. */
-export const CRATE = { long: 1.12, wide: 0.42, high: 0.34, board: 0.02, grip: 0.235 };
+export { CRATE };
 
 const PLANKS = [0x6d6456, 0x5e564a, 0x776c5a, 0x544d42] as const, OAK = [0x6a5038, 0x5d4530, 0x745a40] as const;
 const RUST = 0x5a3320, IRON = 0x34302e, STRAW = [0xc4a35a, 0xb08e48, 0xd3b670] as const;

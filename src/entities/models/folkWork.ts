@@ -9,6 +9,7 @@ import { FolkGait } from './folkGait';
 import { type Clasp, claspHand } from './handClasp';
 import { fistAxisLocal, type HandJoints, hold, poseHand } from './hands';
 import { type Joints, reachArm, resetPose } from './rig';
+import { WorkWalk } from './workWalk';
 
 /** how far his wrist stands back from what he grips before it's solved (m, his own frame: aside, up, back) */
 const WRIST_BACK = new Vec3(0.02, 0.05, -0.07);
@@ -53,6 +54,8 @@ export interface WorkPose {
   look: Vec3 | null;
   /** each hand on a handle, open and flat on a thing (`palm`), or hanging */
   left: HandOn | null; right: HandOn | null;
+  /** how far round he has to turn to where he's bound (rad, to his left): his head goes there first */
+  bound?: number;
   /** how quickly his trunk follows (a share of `BODY_EASE`; the blow of a hammer is quicker than a turn) */
   brisk?: number;
 }
@@ -101,7 +104,7 @@ const ALONG = new Vec3(0, 1, 0), LEVEL = new Quat();
 export function workBody(spec: FolkBuild): WorkBody {
   const { j, hands, rests } = spec, P = j.P, hipY = j.hips.position.y, hipZ = j.hips.position.z;
   j.root.updateMatrixWorld(true);
-  const gait = new FolkGait(j, spec.feet ?? footShape(j.ankleL, j.root));
+  const gait = new FolkGait(j, spec.feet ?? footShape(j.ankleL, j.root)), walk = new WorkWalk(j, gait);
 
   const eased = { lean: new Ease(), twist: new Ease(), tip: new Ease(), sink: new Ease(), yaw: new Ease(), pitch: new Ease(), kneel: new Ease() };
   let gaze = 0, clock = 0;
@@ -181,8 +184,9 @@ export function workBody(spec: FolkBuild): WorkBody {
 
   /** A hand hung open, its thumb ahead. */
   function hang(a: Arm, curl = 0.42): void {
-    poseHand(a.h, curl, 0.05, 0, 0, 0);
-    a.h.vis.quaternion.setFromAxisAngle(ALONG, HANGS * (a.left ? 1 : -1));
+    const swung = walk.hand(curl);
+    poseHand(a.h, swung.curl, 0.05, 0, 0, 0);
+    a.h.vis.quaternion.setFromAxisAngle(ALONG, (HANGS + swung.turn) * (a.left ? 1 : -1));
   }
 
   /** An arm's elbow taken out from him while any of the arm is in his trunk, and let back slowly. */
@@ -232,23 +236,22 @@ export function workBody(spec: FolkBuild): WorkBody {
   function pose(dt: number, p: WorkPose): void {
     resetPose(j);
     clock += dt;
+    walk.before();
     gait.advance(dt, p.speed);
     const rate = BODY_EASE * (p.brisk ?? 1) * 1.7;
     for (const k of ['lean', 'twist', 'tip', 'sink'] as const) eased[k].to(p[k], rate, dt);
     // (his foot back first, and then down: sunk on his two feet, both his knees went out before him)
     eased.kneel.to(p.kneel ?? 0, rate * 0.4, dt);
-    const kneel = smooth(clamp(eased.kneel.at * 1.35 - 0.35, 0, 1)), lean = eased.lean.at, twist = eased.twist.at, tip = eased.tip.at, sink = eased.sink.at;
+    const kneel = smooth(clamp(eased.kneel.at * 1.35 - 0.35, 0, 1)), twist = eased.twist.at, tip = eased.tip.at, sink = eased.sink.at;
     j.hips.position.y = hipY;
     gait.cycle();
+    const lean = walk.leant(eased.lean.at) + walk.body(dt, p.speed, smooth(Math.min(arms[0].weight, arms[1].weight)));
     const standing = gait.stands(p.speed) && Math.hypot(p.goal.x, p.goal.z) < 0.2;
     // (he breathes, and stood still his weight goes slowly from one leg to the other)
     const breath = Math.sin(clock * 1.7), still = standing ? 1 : 0;
     for (const a of arms) {
-      const side = a.left ? 1 : -1;
-      a.shoulder.rotation.z += side * (rests.out + 0.012 * breath);
-      a.shoulder.rotation.x += rests.ahead;
-      a.shoulder.rotation.y -= side * rests.turned;
-      a.joint.rotation.x -= rests.bent[a.left ? 0 : 1];
+      walk.arm(a.left ? 0 : 1, dt, rests);
+      a.shoulder.rotation.z += (a.left ? 0.012 : -0.012) * breath;
     }
     j.hips.position.y -= sink * (1 - kneel) + kneel * (hipY - KNEELS.hips);
     j.hips.position.x = 0.012 * Math.sin(clock * 0.43) * still + tip * 0.12;
@@ -283,6 +286,7 @@ export function workBody(spec: FolkBuild): WorkBody {
     const yaw = eased.yaw.at, pitch = eased.pitch.at;
     j.neck.rotation.set(-pitch * 0.3 * gaze, yaw * 0.3 * gaze, 0);
     j.head.rotation.set(-pitch * 0.5 * gaze + (p.nod ?? 0), yaw * 0.6 * gaze, -tip * 0.5);
+    walk.head(dt, lean, p.bound ?? 0, 1 - gaze);
     for (const eye of spec.eyes) eye.rotation.set(-Math.min(0, pitch) * 0.25 * gaze, yaw * 0.1 * gaze, 0);
     j.root.updateMatrixWorld(true);
     for (const a of arms) {
@@ -344,6 +348,7 @@ export function workBody(spec: FolkBuild): WorkBody {
     pose,
     placed() {
       gait.place();
+      walk.placed();
       for (const a of arms) { a.weight = 0; a.last = null; a.laid = false; }
     },
     fists(out) {

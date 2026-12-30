@@ -157,6 +157,11 @@ export class FolkGait {
     this.calmLegs?.swing(this.frame, this.unswung);
   }
 
+  /** where the cycle is in its stride (rad): 0 over its right foot, half a turn on over its left */
+  get stride(): number {
+    return this.phase;
+  }
+
   /** whether the figure stands this frame: barely moving, and not walked (`asked`, m/s) */
   stands(asked: number): boolean {
     return this.speed < STANDS_BELOW && asked < STANDS_BELOW;

@@ -27,6 +27,10 @@ export function* passes(secs: number, each: (share: number, t: number) => void):
 /** a way's share as it's gathered and lost at its ends */
 const paced = (s: number): number => (s < 0.2 ? (s * s) / 0.2 / 1.6 : s > 0.8 ? 1 - ((1 - s) * (1 - s)) / 0.2 / 1.6 : (s - 0.1) / 0.8);
 
+/** the share of its way it goes straight on, off the trestles, before it's borne aside and turned to the cart: turned at
+ *  once, the man inside the turn walked through a trestle */
+const STRAIGHT = 0.4;
+
 /** By its ropes from where it stands to `end` (its foot's height there `y`), once both have it: `leg` names what's told. */
 export function* byRopes(pickup: SwordPickup, box: CrateBox, leg: string, end: { x: number; z: number; yaw: number; y: number }, back: boolean, landed: () => void): Work {
   while (!(pickup.heard(`${leg}: smith has it`) && pickup.heard(`${leg}: odo has it`))) yield;
@@ -38,13 +42,20 @@ export function* byRopes(pickup: SwordPickup, box: CrateBox, leg: string, end: {
   yield* passes(0.8, (s) => { at.y = from.y + (high - from.y) * smooth(s); });
   pickup.say(`${leg}: up`);
   const swing = Math.atan2(Math.sin(end.yaw - yaw), Math.cos(end.yaw - yaw)), far = Math.hypot(end.x - from.x, end.z - from.z), way = back ? -far : far;
+  const aside = (k: number): number => smooth(clamp((k - STRAIGHT) / (1 - STRAIGHT), 0, 1)), on = (end.x - from.x) * Math.sin(yaw) + (end.z - from.z) * Math.cos(yaw);
   const a: Spot = [Math.sin(yaw) * way, Math.cos(yaw) * way], b: Spot = [Math.sin(end.yaw) * way, Math.cos(end.yaw) * way];
   yield* passes(Math.max(1.6, (far / CARRY.pace) * 1.35 + Math.abs(swing) * 0.9), (s, t) => {
     const k = paced(s), k2 = k * k, k3 = k2 * k, h0 = 2 * k3 - 3 * k2 + 1, h1 = k3 - 2 * k2 + k, h2 = 3 * k2 - 2 * k3, h3 = k3 - k2;
-    at.x = h0 * from.x + h1 * a[0] + h2 * end.x + h3 * b[0];
-    at.z = h0 * from.z + h1 * a[1] + h2 * end.z + h3 * b[1];
+    if (back) {
+      at.x = h0 * from.x + h1 * a[0] + h2 * end.x + h3 * b[0];
+      at.z = h0 * from.z + h1 * a[1] + h2 * end.z + h3 * b[1];
+    } else {
+      const gone = on * (1 - (1 - k) ** 1.7), across = aside(k);
+      at.x = from.x + Math.sin(yaw) * gone + (end.x - from.x - Math.sin(yaw) * on) * across;
+      at.z = from.z + Math.cos(yaw) * gone + (end.z - from.z - Math.cos(yaw) * on) * across;
+    }
     at.y = high + 0.007 * Math.sin(t * 6.4) * Math.sin(s * Math.PI);
-    box.yaw = yaw + swing * smooth(k);
+    box.yaw = yaw + swing * (back ? smooth(k) : aside(k));
   });
   pickup.say(`${leg}: there`);
   // (up a hair over the edge of what it's set on, and down)
