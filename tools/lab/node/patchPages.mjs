@@ -47,8 +47,10 @@ function install({ id, code }) {
   window.deliver = ({ name, args, players, host }) => {
     Object.assign(room, { players, host });
     if (name === 'stream') args[0] = Uint8Array.from(args[0]);
-    if (name === 'message' && args[0].ch === 'w' && args[0].data.s) {
-      window.worldSeen = '$fight' + (args[0].by ? args[0].by + 1 : '');
+    if (name === 'message') {
+      for (const packet of Array.isArray(args[0]) ? args[0] : [args[0]]) {
+        if (packet.ch === 'w' && packet.data.s) window.worldSeen = '$fight' + (packet.by ? packet.by + 1 : '');
+      }
     }
     for (const fn of handlers.get(name) ?? []) fn(...args);
   };
@@ -218,6 +220,7 @@ export class PatchPages {
     await page.addInitScript(install, { id, code: CODE });
     await page.goto(this.url + '?server=wss://relay.invalid&room=WRONG1', LOADED);
     await this.named(id);
+    this.say(id + ' opened the room controls');
     return page;
   }
 
