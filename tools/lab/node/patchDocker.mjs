@@ -12,11 +12,16 @@ const FILES = [
 ];
 
 /** Mount only the worker and its inputs. No image pull, host port, repository or credentials. */
-export function dockerArgs(server, limit, cpus = 1) {
+export function dockerArgs(server, limit, cpus = 1, core, period) {
+  // Docker's --cpus shorthand uses its default CPU bandwidth period. Supply both microsecond
+  // limits explicitly for a shorter period, keeping the same aggregate CPU allowance.
+  const quota = period === undefined ? [`--cpus=${cpus}`]
+    : ['--cpu-period=' + period * 1000, '--cpu-quota=' + period * 1000 * cpus];
   const mount = (source, file) => ['--mount', `type=bind,source=${source},target=/trial/${file},readonly`];
   return [
     'run', '--rm', '-i', '--pull=never', '--user=node', '--network=none', '--read-only', '--cap-drop=ALL',
-    '--security-opt=no-new-privileges', `--cpus=${cpus}`, '--memory=512m', '--memory-swap=512m', '--pids-limit=64',
+    '--security-opt=no-new-privileges', ...quota, '--memory=512m', '--memory-swap=512m', '--pids-limit=64',
+    ...(core === undefined ? [] : ['--cpuset-cpus=' + core]),
     '--label=last-stand.lab=patch', '--workdir=/trial',
     ...FILES.flatMap(file => mount(resolve(REPO, file), file)), ...mount(server, 'build'),
     'node:24-alpine', 'timeout', '-s', 'KILL', String(limit), 'node', 'tools/lab/node/patchRoom.mjs', '-',
@@ -24,14 +29,14 @@ export function dockerArgs(server, limit, cpus = 1) {
 }
 
 /** One fresh process for the room and, on recovery, another in the same container. */
-export async function dockerRoom(plan, cpus) {
+export async function dockerRoom(plan, cpus, core, period) {
   const gear = {};
   if (plan.groups.some(group => group.ai)) {
     const { aiSpecs } = await import('../../../server/patch/aiSpecs.ts');
     for (const { ai, wave, seed } of plan.groups) if (ai) gear[seed] = aiSpecs(ai, wave, 'expert', seed);
   }
   const limit = 60 + Math.ceil(plan.seconds * 2);
-  const args = dockerArgs(dirname(fileURLToPath(plan.entry)), limit, cpus);
+  const args = dockerArgs(dirname(fileURLToPath(plan.entry)), limit, cpus, core, period);
   const input = JSON.stringify({ ...plan, entry: 'file:///trial/build/room.js', gear });
   const result = execFileSync('docker', args, {
     input, encoding: 'utf8', windowsHide: true, timeout: (limit + 10) * 1000,

@@ -114,11 +114,11 @@ export class PatchLoad {
     if (this.active && this.ticks.length % REPORTS_ON) {
       for (const group of this.groups) if (group.ready) this.report(group);
     }
-    const input = this.thread;
+    const input = this.thread, inputWall = this.spent;
     const began = process.hrtime.bigint(), start = cpu(process.threadCpuUsage);
     await this.server.tick(this.room);
     this.finish(began, start);
-    this.samples.push({ input, step: this.thread - input, delivery: this.delivery });
+    this.samples.push({ input, inputWall, step: this.thread - input, delivery: this.delivery });
     if (this.active) {
       for (const group of this.groups) if (group.full) group.checkFull(this.ticks.length);
     }

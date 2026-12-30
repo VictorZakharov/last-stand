@@ -41,20 +41,46 @@ export function costs(samples) {
   return { count, total, heap, median: at(0.5), p99: at(0.99), peak: at(1) };
 }
 
+/** Keep every combat tick in the deadline count, including capture, publication and input handlers.
+ * Limit only the diagnostic listing to the eight slowest ticks. */
+export function timing(ticks, period) {
+  const slow = ticks.slice().sort((a, b) => b.ms - a.ms);
+  const missed = ticks.filter(tick => tick.ms > period);
+  const lateWrites = missed.filter(tick => tick.wrote).length;
+  const lateCaptures = missed.filter(tick => tick.phase === 'capture').length;
+  return {
+    late: missed.length, ticks: ticks.length, lateWrites, lateCaptures, slow: slow.slice(0, 8),
+    p99: slow[Math.floor(ticks.length / 100)]?.ms ?? 0, most: slow[0]?.ms ?? 0,
+  };
+}
+
 /** One save in units of the mean non-save work per tick of the very same fight. */
 export function relativeCost(combat, save) {
   const other = combat.total - save.total;
   if (save.count && other > 0) return save.total / save.count / (other / combat.count);
 }
 
-const saves = [], restores = [];
+const saves = [], captures = [], encodes = [], restores = [];
 let factory;
 
 /** Stand in for match.js's single factory import. The binding goes away when loading finishes. */
 export function createFight(wire) {
   const peer = factory(wire);
   const { save, restore } = peer;
-  peer.save = () => measure(saves, () => save.call(peer));
+  if (peer.capture) {
+    const { capture } = peer;
+    peer.capture = () => {
+      const { encode, problems } = measure(captures, () => capture.call(peer));
+      const first = captures.at(-1);
+      const finish = () => {
+        const text = measure(encodes, encode);
+        const last = encodes.at(-1);
+        saves.push({ ms: first.ms + last.ms, heap: first.heap + last.heap });
+        return text;
+      };
+      return { encode: finish, problems };
+    };
+  } else peer.save = () => measure(saves, () => save.call(peer));
   peer.restore = function* (text) {
     const steps = restore.call(peer, text);
     while (!measure(restores, () => steps.next()).done) yield;
@@ -76,7 +102,7 @@ export async function measuredRoom(entry, instrument) {
     },
   });
   try {
-    return { server: (await import(entry)).default, saves, restores };
+    return { server: (await import(entry)).default, saves, captures, encodes, restores };
   } finally {
     hooks.deregister();
   }

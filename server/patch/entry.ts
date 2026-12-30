@@ -11,11 +11,25 @@ import { markFoeGridDirty } from '../../src/world/foeGrid.ts';
 import { freeze, nameArena, nameOf, thaw, thingOf, watched } from './freeze.ts';
 import { pack, unpack, unpackSteps } from './pack.ts';
 
-/** The fight between two of its steps as one string, and what of it couldn't be written: none, or it's no save. */
-function save(): { save: string; problems: string[] } {
+/** Capture between steps. The frozen rows hold only values and numbered references. Finish encoding
+ * before the next capture reuses that storage. Gameplay can advance in between. */
+function capture() {
   // (first: a prop broken this step is only taken out of the ways as they're next read)
   const ways = fieldSeeds(), { save: { shapes, rows, changed, lets, weak }, problems } = freeze();
-  return { save: pack([shapes, rows, changed, lets, weak, ways]), problems };
+  return { encode: () => pack([shapes, rows, changed, lets, weak, ways]), problems };
+}
+
+/** The direct peer and the replay checks can ask for the two phases together. */
+function save() {
+  const { encode, problems } = capture();
+  return { save: encode(), problems };
+}
+
+/** Build the obstacle grid before the first chase, in a loading tick of its own. A resumed
+ * fight builds it after applying the checkpoint, once its breakable obstacles are in place. */
+function* prepareArena(slice?: number, restoring = false) {
+  yield* nameArena(slice);
+  if (!restoring) yield* growFields([]);
 }
 
 /** The fight of a save on an arena just built and named, a piece at a time. */
@@ -33,6 +47,6 @@ export { bindFight } from './freeze.ts';
 export function openPeer(wire: PeerWire) {
   return {
     ...nativePeer(wire, aiParty), startSteps, bossesLoading, waitForBosses,
-    nameArena, nameOf, thingOf, watched, save, restore, unpack,
+    nameArena: prepareArena, nameOf, thingOf, watched, capture, save, restore, unpack,
   };
 }

@@ -90,7 +90,11 @@ const isPlace = (thing: Thing): thing is WatchedVec3 | WatchedQuat | WatchedEule
 function holds(thing: Thing): unknown[] {
   if (typeof thing === 'function') return (thing as Made).held ?? [];
   if (Array.isArray(thing)) return thing;
-  if (thing instanceof Map) return [...thing].flat();
+  if (thing instanceof Map) {
+    const values: unknown[] = [];
+    for (const [key, value] of thing) values.push(key, value);
+    return values;
+  }
   if (thing instanceof Set) return [...thing];
   if (thing instanceof WatchedVec3) return [thing.x, thing.y, thing.z];
   if (thing instanceof WatchedQuat) return [thing.x, thing.y, thing.z, thing.w];
@@ -324,8 +328,16 @@ class Freezer {
       for (let i = 0; i < thing.length; i++) row[i + 1] = this.cell(thing[i]);
       return row;
     }
-    if (thing instanceof Map) return ['m', ...this.cells([...thing].flat())];
-    if (thing instanceof Set) return ['s', ...this.cells([...thing])];
+    if (thing instanceof Map) {
+      const row: Cell[] = ['m'];
+      for (const [key, value] of thing) row.push(this.cell(key), this.cell(value));
+      return row;
+    }
+    if (thing instanceof Set) {
+      const row: Cell[] = ['s'];
+      for (const value of thing) row.push(this.cell(value));
+      return row;
+    }
     if (thing instanceof Node) return this.writeNode(thing);
     if (isLook(thing)) return this.writeLook(thing);
     if (ArrayBuffer.isView(thing)) {
@@ -345,7 +357,7 @@ class Freezer {
   private writeFields(thing: Thing): Fields | Cell[] {
     const keys = Object.keys(thing), proto = Object.getPrototypeOf(thing) as { constructor: Thing } | null;
     const id = proto === Object.prototype ? PLAIN : proto ? numberOf.get(proto.constructor) : undefined;
-    if (id === undefined || isWeak(thing)) this.problems.push(`${this.at}: no way to make one again`);
+    if (id === undefined || (proto !== Object.prototype && isWeak(thing))) this.problems.push(`${this.at}: no way to make one again`);
     // Distinguish Object.prototype from constructor number zero. Include key order and boundaries.
     const type = proto === Object.prototype ? PLAIN : -1 - (id ?? 0);
     let state = records.get(thing);
@@ -411,21 +423,28 @@ class Freezer {
 
   /** How a node stands otherwise than it did: which parts (a bit each), then their numbers. */
   private moved(node: Node, was: Place): Cell[] | null {
-    // Most joints in a crowd have never moved. Avoid four arrays per joint on that path.
+    // Compare components in place. Only changed nodes need storage. Reading a stale Euler angle
+    // would overwrite its quaternion, so compare the same side as placed() did at construction.
     const { position: p, rotation: r, scale: s } = node;
     const [pos, turn, size, shown] = was;
-    if (turn.length === 3 && !r.stale && r.order === 'XYZ' && node.visible === shown[0]
-      && Object.is(p.x, pos[0]) && Object.is(p.y, pos[1]) && Object.is(p.z, pos[2])
-      && Object.is(r.x, turn[0]) && Object.is(r.y, turn[1]) && Object.is(r.z, turn[2])
-      && Object.is(s.x, size[0]) && Object.is(s.y, size[1]) && Object.is(s.z, size[2])) return null;
-    const out: Cell[] = [0];
-    placed(node).forEach((now, part) => {
-      if (same(now, was[part])) return;
-      (out[0] as number) |= 1 << part;
-      // (a turn's length says which it is, and it's the only part with more than one)
-      out.push(...(part === 1 ? [now.length] : []), ...this.cells(now));
-    });
-    return out[0] ? out : null;
+    const moved = !Object.is(p.x, pos[0]) || !Object.is(p.y, pos[1]) || !Object.is(p.z, pos[2]);
+    const scaled = !Object.is(s.x, size[0]) || !Object.is(s.y, size[1]) || !Object.is(s.z, size[2]);
+    const q = r.stale ? node.quaternion : null;
+    const angle = q ?? r, length = q || r.order !== 'XYZ' ? 4 : 3;
+    const fourth = q ? q.w : r.order;
+    const turned = turn.length !== length || (length === 4 && !Object.is(fourth, turn[3]))
+      || !Object.is(angle.x, turn[0]) || !Object.is(angle.y, turn[1]) || !Object.is(angle.z, turn[2]);
+    const bits = (moved ? 1 : 0) | (turned ? 2 : 0) | (scaled ? 4 : 0) | (node.visible !== shown[0] ? 8 : 0);
+    if (!bits) return null;
+    const out: Cell[] = [bits];
+    if (moved) out.push(this.cell(p.x), this.cell(p.y), this.cell(p.z));
+    if (turned) {
+      out.push(length, this.cell(angle.x), this.cell(angle.y), this.cell(angle.z));
+      if (length === 4) out.push(this.cell(fourth));
+    }
+    if (scaled) out.push(this.cell(s.x), this.cell(s.y), this.cell(s.z));
+    if (bits & 8) out.push(node.visible);
+    return out;
   }
 
   /** What a thing the other side has too holds otherwise than it did: a place and its cell each, a list's length

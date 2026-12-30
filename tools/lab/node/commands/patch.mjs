@@ -55,9 +55,19 @@ function report(name, result) {
     lines.push(`  ${ticks} combat ticks in ${elapsed.toFixed(2)} s. Handler p99 ${p99.toFixed(2)} ms,`
       + ` worst ${most.toFixed(2)} ms, ${late} over 33.33 ms. Peak worker RSS ${whole(rss / 1024)} MiB.`);
     lines.push(measured('Combat tick', result.paced.cpu), measured('Save', result.paced.save));
+    if (result.paced.capture.count) {
+      lines.push(measured('Capture', result.paced.capture), measured('Encode', result.paced.encode));
+    }
     const ratio = relativeCost(result.paced.cpu, result.paced.save);
     if (ratio !== undefined) lines.push(`  Mean save CPU equals ${ratio.toFixed(2)} ticks of other handler work.`);
-    lines.push(`  ${lateWrites} of ${writes} checkpoint ticks over budget. Quota throttles in combat: ${throttles}.`);
+    lines.push(`  ${lateWrites} of ${writes} commit ticks over budget. Quota throttles in combat: ${throttles}.`);
+    const { lateCaptures, capture } = result.paced;
+    if (capture.count) lines.push(`  ${lateCaptures} of ${capture.count} capture ticks over budget.`);
+    for (const { tick, ms, inputWall, input, work, phase, save, wrote } of result.paced.slow) {
+      lines.push(`  Tick ${tick} took ${ms.toFixed(2)} ms (${inputWall.toFixed(2)} input).`
+        + ` CPU ${input.toFixed(2)} input, ${(work - save).toFixed(2)} step, ${save.toFixed(2)} ${phase}.`
+        + (wrote ? ' Checkpoint committed.' : ''));
+    }
   }
   if (result.poses) lines.push('  Foes at checkpoints (pose scripts / bodies): ' + result.poses);
   if (recovery) {
@@ -82,10 +92,13 @@ export default {
     built: { kind: 'text', usage: 'folder', help: 'use a saved build containing room.js, skipping the server build' },
     unseen: { kind: 'switch', help: 'with --active, send hidden heroes less often but steer at full rate' },
     biome: { kind: 'choice', choices: ['forest', 'crypt'], usage: 'forest|crypt', help: 'only this arena (default both)' },
+    core: { kind: 'number', usage: 'n', help: 'add Docker affinity to one logical CPU, keeping the one-CPU quota' },
     cpus: { kind: 'number', usage: 'n', help: 'Docker CPU quota in cores (default 1)' },
+    deadlines: { kind: 'switch', help: 'fail a Docker run on any combat tick over 1/30 second' },
     docker: { kind: 'switch', help: 'pace the local fight at 30 Hz in an offline node:24-alpine container' },
     full: { kind: 'switch', help: 'require 64 players steering and attacking four live Expert AI heroes together' },
     groups: { kind: 'number', usage: '1|2', default: 1, help: '2: one room with a group in each arena at once, 32 players each' },
+    period: { kind: 'number', usage: 'ms', help: 'Docker CPU quota refill interval in ms for a one-CPU run' },
     player: { kind: 'switch', help: 'after build and build:patch, play a private room in two browser pages and compare the web build' },
     part: { kind: 'choice', choices: ['bank', 'party', 'room', 'versus'], usage: 'bank|party|room|versus', help: 'with --player, only this part of it' },
     poses: { kind: 'switch', help: 'count enemy pose scripts and bodies in the checkpoints, by kind' },
@@ -97,7 +110,15 @@ export default {
   async run(options) {
     const { biome, groups, profile, recover, player, part, built, unseen, poses, full, docker } = options;
     let { ai, wave, seconds, active } = options;
-    const { cpus } = options;
+    const { core, cpus, deadlines, period } = options;
+    if (period !== undefined && (!docker || !Number.isInteger(period) || period < 1 || period > 1000
+      || (cpus ?? 1) !== 1)) {
+      throw Error('--period requires --docker, a one-CPU quota and a whole number of ms from 1 to 1000');
+    }
+    if (core !== undefined && (!docker || !Number.isSafeInteger(core) || core < 0 || (cpus ?? 1) !== 1)) {
+      throw Error('--core requires --docker, a nonnegative logical CPU and a one-CPU quota');
+    }
+    if (deadlines && !docker) throw Error('--deadlines requires --docker');
     if (cpus !== undefined && (!docker || !Number.isFinite(cpus) || cpus <= 0)) {
       throw Error('--cpus requires --docker and a positive CPU quota');
     }
@@ -125,6 +146,8 @@ export default {
     if (built) console.log('Using existing handlers from ' + entry);
     console.log('Local time in the handlers (ms), 64 players in a room. No Patch network or persistence.');
     if (docker) console.log(`Offline Docker, CPU quota ${cpus ?? 1}, 512 MiB. Main fight at 30 Hz.`);
+    if (period !== undefined) console.log(`CPU quota of ${period} ms per ${period} ms interval.`);
+    if (core !== undefined) console.log(`All container threads limited to logical CPU ${core}.`);
     if (profile) console.log('Profiling a readable build. Run again without --profile to measure the upload.');
     let failed = false;
     for (const room of rooms({ biome, groups, wave, ai, full })) {
@@ -133,13 +156,17 @@ export default {
         : [];
       const plan = { groups: room.groups, seconds, active, recover, unseen, entry, poses };
       let result;
-      if (docker) result = await (await import('../patchDocker.mjs')).dockerRoom(plan, cpus);
+      if (docker) result = await (await import('../patchDocker.mjs')).dockerRoom(plan, cpus, core, period);
       else {
         const args = [...flags, 'tools/lab/node/patchRoom.mjs', JSON.stringify(plan)];
         const { stdout } = await run(process.execPath, args, { cwd: REPO, timeout: 60000 + seconds * 2000 });
         result = JSON.parse(stdout);
       }
       console.log(report(room.name, result));
+      if (deadlines && result.paced.late) {
+        console.error(`FAILED: ${room.name} exceeded the 30 Hz deadline on ${result.paced.late} combat ticks`);
+        failed = true;
+      }
       const busiest = Math.max(result.setup.handlers, result.recovery?.handlers ?? 0);
       if (busiest >= BUDGET_MS) console.warn(`Reached the approximate ${BUDGET_MS} ms room CPU budget here.`);
       const quiet = result.groups.filter((group) => group.worlds < seconds * 20 || !group.most || (ai && !group.ai));

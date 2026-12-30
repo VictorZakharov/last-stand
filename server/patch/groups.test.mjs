@@ -196,3 +196,35 @@ test('one group\'s ruined save ends its own fight alone', async () => {
   await fight(fresh, [groups[1]], fightOf(fresh.room, FIGHTS[1]).ticks + 60);
   for (const g of [game, fresh]) g.close();
 });
+
+test('a restart on either side of checkpoint publication keeps intervening input exactly once', async () => {
+  const live = makeRoom('handoff');
+  live.start(42);
+  await live.ready();
+  await live.step(59);
+  const old = fightOf(live.room);
+  assert.equal(old.point.tick, 29, 'the second capture is still private');
+  live.say(0, { x: 2, z: 1, run: 1 }, 'pl');
+  const between = await restart(live);
+  await between.resume();
+  for (const game of [live, between]) {
+    game.sent.length = 0;
+    game.say(1, { x: 0, z: -3, run: 1 }, 'pl');
+    await game.step(1);
+    const save = fightOf(game.room);
+    assert.equal(save.point.tick, 59);
+    assert.equal(save.ticks, 60);
+    assert.deepEqual(save.inputs.map(([tick, seat]) => [tick, seat]), [[59, 0], [59, 1]]);
+  }
+  assert.deepEqual(between.sent, live.sent);
+  assert.deepEqual(between.room.memory, live.room.memory);
+  const after = await restart(live);
+  await after.resume();
+  for (const game of [live, after]) {
+    game.sent.length = 0;
+    await game.step(30);
+  }
+  assert.deepEqual(after.sent, live.sent);
+  assert.deepEqual(after.room.memory, live.room.memory);
+  for (const game of [live, between, after]) game.close();
+});

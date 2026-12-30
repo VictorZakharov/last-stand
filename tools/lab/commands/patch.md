@@ -49,6 +49,26 @@ The quota count comes from Linux cgroup v2 when available. The peak resident mem
 checkpoint decoding and recovery. The recovery replay runs at simulation speed in a second process. The lab
 simulates SDK calls in memory. No browser clients, network transit or platform persistence are included.
 
+### Zero late ticks
+
+```sh
+npm run lab -- patch --docker --cpus 1 --full --unseen --recover --poses --deadlines
+```
+
+`--deadlines` fails if any combat tick spends more than 1/30 second in the handlers, including all
+incoming packets and the room step. Count the first tick, snapshot capture and publication, and
+any pauses during those calls. The first second is excluded only from the separate rolling combat peak.
+The clock excludes generating the players' packets, checking delivery and waiting between steps.
+Initial loading and cold recovery timings are separate from the combat deadline.
+
+The eight slowest ticks show elapsed input time, then CPU for inputs, step and checkpoint work. A
+large gap between elapsed and thread CPU can include scheduling and garbage collection. The quota
+counter is for the entire fight. To diagnose concurrent compiler or GC threads, `--core 0` additionally
+restricts all container threads to the first logical CPU. The default allows Docker to schedule threads
+anywhere within the same quota. `--period 10` gives the container 10 ms of CPU every 10 ms.
+This changes how often the quota refills and can throttle concurrent work more often. Both
+options are diagnostic. Leave them out for the standard `--cpus 1` comparison.
+
 ### Comparing two builds on one CPU
 
 Build the older revision with `npm run patch:server` in a separate checkout. Keep its
@@ -61,9 +81,9 @@ npm run lab -- patch --docker --cpus 1 --full --unseen --recover --poses --built
 ```
 
 Repeat in reverse order on shared machines. Each full 20-second run requires 20 checkpoints in each arena.
-Read the per-call save CPU separately from combat tick CPU and elapsed time. The lab times the emitted
-peer's save and each advance of its restore iterator. Total recovery includes cold room initialization,
-arena building and input replay too. At 20 saves, nearest-rank p99 is the maximum.
+Read the per-call save CPU separately from combat tick CPU and elapsed time. The lab sums the emitted
+peer's capture and encoding CPU for each save, and times each advance of its restore iterator. Total recovery
+includes cold room initialization, arena building and input replay too. At 20 saves, nearest-rank p99 is the maximum.
 To compare runs with different CPU speeds, the lab divides mean CPU per save by the average remaining
 handler CPU per combat tick. It cancels a uniform slowdown. It cannot correct for a single long stall,
 a quota pause or changed behavior, so compare the absolute timings and deadline counts too.
@@ -73,10 +93,11 @@ difference. It includes measurement overhead and excludes external buffers. RSS 
 memory and is a peak for the worker. The simulation clock advances one tick per call even when wall
 time runs long. Quota throttling and other work on the host can change elapsed times substantially.
 
-## Recovery and CPU`
+## Recovery and CPU
 
 `--recover` gives a cold process only the saved JSON. It measures the handlers during recovery separately, after parsing
-that JSON. Active players keep sending controls through the final 29 ticks since the checkpoint.
+that JSON. Players continue sending controls until just before the next publication.
+That leaves 30 ticks since capture, or 29 for a build that captures and publishes in one tick.
 Every one of the next snapshots, and all the AI heroes do, must match the uninterrupted process.
 
 The budget comparison uses the busiest rolling 30 ticks of CPU on the handler thread, including joins and start

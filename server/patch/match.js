@@ -61,6 +61,7 @@ export function begin(fs, origin, host, start) {
   const steps = game.peer.startSteps(start, host);
   if (steps.next().done) return;
   game.ids = ids;
+  game.seat = new Map(ids.map((id, i) => [id, i]));
   game.slots = start.party.map(row => row[1]);
   game.key = start.versus?.key;
   game.duel = !!start.duel;
@@ -83,7 +84,7 @@ export function revive(room, fs, save) {
 }
 
 /** Whether player `id` is one of the fight's, still in it. */
-export const inside = (game, id) => game.ids.includes(id) && !game.left.has(id);
+export const inside = (game, id) => game.seat.has(id) && !game.left.has(id);
 
 /** A tick's share of the arena's building, or of the replay that brings a lost fight back. Throws where it can't be. */
 export function prepare(room, game, save, alone) {
@@ -114,7 +115,7 @@ function load(room, game, save, alone) {
   for (let i = 0; i < pieces; i++) {
     const piece = pending.steps.next();
     if (piece.done) {
-      pending.naming = game.peer.nameArena(alone ? undefined : 3000);
+      pending.naming = game.peer.nameArena(alone ? undefined : 3000, !!save.point);
       return;
     }
     if (piece.value !== 'wall') { pending.wait = 2; return; }
@@ -207,7 +208,7 @@ export function say(room, fs, ch, data, to) {
 
 /** Player `id` gone from the fight: out of the room, or its host's word that he's back in the village. */
 export function leave(room, game, save, id) {
-  const i = game.ids.indexOf(id);
+  const i = game.seat.get(id);
   if (game.loading || game.replay) return hold(save, i, ['left']);
   play(save, game, i, ['left']);
   flush(room, game);
@@ -215,7 +216,7 @@ export function leave(room, game, save, id) {
 
 /** A message of player `id`, who is in the fight. */
 export function hear(room, game, save, id, msg) {
-  const i = game.ids.indexOf(id), waiting = game.loading || game.replay;
+  const i = game.seat.get(id), waiting = game.loading || game.replay;
   const action = input(msg.ch, msg.data, i < game.slots.length, game.key);
   // The page may have seen its choice acknowledged after the last save. A retry is valid
   // only while the same decision is still open. Never bank someone in a later wave.
