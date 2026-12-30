@@ -146,9 +146,10 @@ const throwOf = (id: number): { foe: Enemy | null; def: ThrowDef | undefined } =
 /** Where enemy `e` lets go of a throw: its throwing hand, or over its shoulder. */
 export function releaseFrom(e: Enemy, out: Vec3): Vec3 {
   if (!e.hasRig) return out.set(e.pos.x, e.worldY + e.height * 0.85, e.pos.z);
-  const hand = e.model.joints?.handR;
+  const model = e.model;
+  const hand = import.meta.env?.FIGHT_SERVER ? model.root.userData.release as Node | undefined : model.joints?.handR;
   if (hand) {
-    syncCrowdUnder(e.model.root);
+    if (!import.meta.env?.FIGHT_SERVER) syncCrowdUnder(model.root);
     return hand.getWorldPosition(out);
   }
   return out.set(e.pos.x, e.height * 0.9, e.pos.z);

@@ -2,9 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  judgePosed, judgeRoom, judgeTwin, judgeWhole, limitsFor, outcomeOf, partsLine, ROOM_LIMITS, roomsOf, stepLine, TICK,
-  turnsCaught,
-  workersOf,
+  judgeAnimation, judgeRoom, judgeTwin, judgeWhole, limitsFor, outcomeOf, partsLine, ROOM_LIMITS, roomsOf,
+  stepLine, TICK, workersOf,
 } from '../node/fightRooms.mjs';
 
 const asked = { biome: 'forest', foe: 'thornling', count: 38, rooms: 3, seconds: 10 };
@@ -94,17 +93,12 @@ test("a room packed with others is given its share of each part of its worker's 
     + 'the worker 2.0 + 1.0, the code 6.0 + 1.0, the battleground 17.0 + 7.0, the fight 0.0 + 0.0');
 });
 
-test("the first room's twin is fought from its seed, and a run's rooms after it pose their foes in turns once", () => {
+test("the first room's twin is fought from its seed", () => {
   const crowd = roomsOf(asked);
   assert.equal(crowd.twin.seed, crowd.fought[0].seed);
   assert.equal(crowd.whole.seed, crowd.fought[0].seed);
   assert.equal(crowd.whole.whole, true);
   assert.equal(crowd.twin.whole, undefined);
-  assert.equal(crowd.inTurns, null);
-  const run = roomsOf({ ...asked, wave: 5 });
-  assert.equal(run.inTurns.seed, run.fought[0].seed);
-  assert.equal(run.inTurns.poseInTurns, true);
-  assert.equal(run.fought[0].poseInTurns, undefined);
 });
 
 test('a twin that came to its first room\'s print passes, one that came elsewhere fails', () => {
@@ -117,17 +111,11 @@ test('rooms seeded apart that came to one print fail: the print sees no differen
   assert.deepEqual(judgeTwin({ print: 7 }, { print: 7 }, undefined), []);
 });
 
-test('a boss posed in nearly every step it lived passes, one posed in turns fails, one that never lived is passed', () => {
-  const posed = { name: 'Stag', lived: 260, moved: 259 };
-  const inTurns = { name: 'Stag', lived: 260, moved: 170 };
-  const unseen = { name: 'Twins', lived: 0, moved: 0 };
-  assert.deepEqual(judgePosed({ bosses: [posed, unseen] }), []);
-  assert.deepEqual(judgePosed({ bosses: [inTurns] }), ['Stag posed in 170 of the 260 steps it lived']);
-  // (the canary: one read as posed in none was never read, one posed in every step isn't posed in turns)
-  assert.equal(turnsCaught({ bosses: [inTurns] }), true);
-  assert.equal(turnsCaught({ bosses: [{ ...posed, moved: 0 }] }), false);
-  assert.equal(turnsCaught({ bosses: [posed] }), false);
-  assert.equal(turnsCaught({ bosses: [] }), false);
+test('a boss that accepts a pose is caught even when it never moved', () => {
+  const stag = { name: 'Stag', rejected: true };
+  assert.deepEqual(judgeAnimation({ bosses: [stag] }), []);
+  const twin = { name: 'Twin', rejected: false };
+  assert.deepEqual(judgeAnimation({ bosses: [stag, twin] }), ['Twin allowed enemy animation']);
 });
 
 test("a whole twin that came to its first room's print passes, one that came elsewhere fails", () => {

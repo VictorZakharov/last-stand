@@ -8,7 +8,7 @@ checkCrowd('crypt');
 checkCrowd('forest');
 
 for (const biome of ['crypt', 'forest']) {
-  test(biome + ': distant walkers keep the pose a later combat read will need', async t => {
+  test(biome + ': a moving crowd saves no enemy animation state', async t => {
     const fight = await Fight.open(createFight, { wave: 39, biome });
     await fight.step(PLAYERS.map(id => ['ctl', { t: 'inrun' }, id]));
     while ((fight.snapshot?.e.length ?? 0) < 40 && fight.tick < 750) await fight.step([]);
@@ -16,9 +16,20 @@ for (const biome of ['crypt', 'forest']) {
     assert.deepEqual(problems, []);
     const [shapes, rows] = fight.peer.unpack(save);
     const enemies = rows.filter(([type]) => typeof type === 'number' && shapes[type].includes('ownModel'));
-    const pending = enemies.filter(row => row[shapes[row[0]].indexOf('pendingPose')]?.length);
-    t.diagnostic(`${pending.length} delayed out of ${enemies.length} foes`);
-    assert.ok(pending.length >= 10);
+    assert.ok(enemies.length >= 40);
+    let turned = 0;
+    for (const enemy of enemies) {
+      const shape = shapes[enemy[0]], [body] = enemy[shape.indexOf('ownModel')];
+      assert.equal(shape.includes('pendingPose'), false);
+      assert.equal(enemy[shape.indexOf('look')], null);
+      const row = rows[body];
+      assert.equal(row[0], 'b');
+      assert.equal(row.length, 5, 'a script snapshot reached the save');
+      assert.ok(row[4].length <= 2, 'only the root may turn or scale');
+      if (row[4].length) turned++;
+    }
+    t.diagnostic(`${turned} of ${enemies.length} bodies turned or scaled`);
+    assert.ok(turned > 10);
   });
 
   test(biome + ': a crowd dies once and leaves no falling bodies in recovery', { timeout: 25_000 }, async t => {

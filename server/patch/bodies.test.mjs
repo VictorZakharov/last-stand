@@ -6,7 +6,50 @@ import { bodyTables, gameBodies } from '../fight/gameBodies.ts';
 import { omitPresentation } from './presentation.ts';
 
 const game = await gameBodies();
-const patch = await gameBodies([omitPresentation()], bodyTables(game, true));
+// The build still needs accurate input models. Compare those independently of
+// the combat bodies the two servers actually construct from the measurements.
+const table = bodyTables(game);
+const patch = await gameBodies([omitPresentation(false)], { ...table, __MEASURING__: 'true' });
+const room = await gameBodies([omitPresentation()], table);
+const measured = JSON.parse(table.__REACHES__);
+
+test('every enemy refuses animation and has its measured contacts at any size and facing', () => {
+  assert.deepEqual(room.models, game.models);
+  for (const id of room.models) {
+    const model = room.buildModel(id), { root } = model, values = measured[id];
+    assert.equal(model.pose, undefined, id);
+    assert.equal(model.joints, undefined, id);
+    if (id === 'rootmother') {
+      assert.ok(root.userData.thrown.length > 0 && root.userData.cage.roots.length > 0);
+      assert.ok(root.userData.burrow.ridge && root.userData.bury.depth === 0);
+    }
+    if (id === 'stag') assert.ok(root.userData.stakes.length > 0);
+    assert.throws(() => model.animate({}), /Enemy animation in a fight worker/, id);
+    assert.equal(model.height, values.height, id);
+    assert.equal(root.scale.x, values.scale, id);
+    root.position.set(4, 3, 5);
+    root.scale.multiplyScalar(1.75);
+    root.rotation.y = Math.PI / 2;
+    root.updateMatrixWorld(true);
+    const check = (node, [x, y, z]) => {
+      const at = node.getWorldPosition(root.position.clone()), scale = root.scale.x;
+      assert.ok(Math.hypot(at.x - 4 - z * scale, at.y - 3 - y * scale, at.z - 5 + x * scale) < 1e-5, id);
+    };
+    for (const key of ['head', 'tip', 'release', 'throwHand', 'stone', 'tines']) {
+      if (values[key]) check(model[key] ?? root.userData[key], values[key]);
+    }
+    if (id !== 'stag') continue;
+    const data = root.userData;
+    for (const [action, pair] of [['kick', data.hindHooves], ['stamp', data.foreHooves], ['strike', data.strikeHooves]]) {
+      assert.equal(pair.length, 2);
+      pair.forEach((node, i) => check(node, values[action][i]));
+    }
+    assert.ok(data.gore.length > 1);
+    assert.notDeepEqual(values.gore.at(-1), values.gore[0]);
+    data.gore.forEach((tips, step) => tips.forEach((tip, i) => check(tip, values.gore[step][i])));
+  }
+  assert.ok(measured.witch.tip && measured.brute.release && measured.twinslab.throwHand && measured.sentinel.stone);
+});
 
 /** The first number the two runs of poses differ at, or none. */
 function firstDifference(real, bare) {

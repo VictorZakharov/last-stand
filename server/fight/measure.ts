@@ -1,9 +1,10 @@
 // Read by the build and its tests, never uploaded: the foes' models as the native fight builds them, how far each
 // reaches, and where every joint stands through a fixed run of poses.
 import '../../src/headless/page';
-import { Mesh, type Node } from '../../src/engine/api/index.ts';
-import { poseActionNames } from '../../src/entities/models/pose/inputs';
-import type { CompiledPose } from '../../src/entities/models/pose/script';
+import { Mesh, type Node, Vec3 } from '../../src/engine/api/index.ts';
+import type { Contacts, Point } from '../../src/headless/contacts';
+import { ENEMIES } from '../../src/data/enemies';
+import { STAG } from '../../src/data/foes/stag';
 import { CLASS_IDS } from '../../src/data/classes';
 import { buildModel, MODELS } from '../../src/entities/models/index';
 import { type Reach, reachOf } from '../../src/entities/models/hulls';
@@ -20,38 +21,63 @@ declare const __POSED_ACTIONS__: string[];
 const actions = __POSED_ACTIONS__;
 
 /** the foes (the Patch build's AI heroes are registered beside them: heroes.test.mjs) */
+export { buildModel };
 export const models = Object.keys(MODELS).filter((id) => !CLASS_IDS.includes(id));
 
-export { poseActionNames };
-
-/** A scripted foe has no hand-written animator to close over its builder. Measure the
- *  skeleton once, in the same order as the pose and ragdoll read it. */
-export function skeleton(model: Model) {
-  const { root, joints: rig, pose, tip, height } = model;
-  if (!pose || !rig) throw Error('Expected a scripted body');
-  const all = joints(root);
-  function index(node: Node) {
-    const i = all.indexOf(node);
-    if (i < 0) throw Error('A pose depends on a surface');
-    return i;
+/** Read each attack's point in a size-one root, before the room exists. In particular
+ *  a low head is not the top of a hump, and each kind of missile has its own origin. */
+function contacts(id: string, model: Model): Contacts {
+  const { root, height, joints } = model, data = root.userData;
+  const points: Contacts = { height, scale: root.scale.x };
+  function sample(name?: string, hit = 0.5, t = hit) {
+    model.animate({ t: 0, dt: 1 / 30, phase: 0, move: 0, action: name ? { name, t, hit } : null, hit: 0, dead: -1 });
+    root.updateMatrixWorld(true);
   }
-  const bones = all.map(({ parent, position: p, rotation: r, scale: s }) =>
-    [parent ? index(parent) : -1, p.x, p.y, p.z, r.x, r.y, r.z, r.order, s.x, s.y, s.z] as const);
-  const names: Record<string, number> = {};
-  for (const [key, node] of Object.entries(rig)) {
-    if (key !== 'P' && key !== 'chestMesh') names[key] = index(node);
+  function point(node: Node): Point {
+    const { x, y, z } = root.worldToLocal(node.getWorldPosition(new Vec3()));
+    if (![x, y, z].every(Number.isFinite)) throw Error('Bad combat contact for ' + id);
+    return [x, y, z];
   }
-  return { height, bones, names, proportions: rig.P, tip: tip ? index(tip) : -1, parts: pose.nodes.map(index), legs: !!pose.legs };
+  const def = Object.values(ENEMIES).find(foe => foe.model === id);
+  const head = joints?.head ?? model.head;
+  if (head) { sample(); points.head = point(head); }
+  if (model.tip && def?.projectile) {
+    sample('attack', def.windup / (def.windup + def.recover));
+    points.tip = point(model.tip);
+  }
+  if (def?.throws && joints?.handR) {
+    const { windup, recover } = def.throws;
+    sample('throw', windup / (windup + recover));
+    points.release = point(joints.handR);
+  }
+  if (data.throwHand) { sample('bomb', 0.6); points.throwHand = point(data.throwHand as Node); }
+  if (data.stone) { sample('hurl'); points.stone = point(data.stone as Node); }
+  if (id === 'rootmother') points.branches = (data.thrown as Node[]).length;
+  if (id === 'stag') {
+    points.stakes = (data.stakes as Node[]).length;
+    const attacks = ENEMIES.stag.bossKit!.attacks!;
+    const feet = (key: string) => (data[key] as Node[]).map(point);
+    for (const name of ['stamp', 'strike', 'kick', 'toss', 'gore'] as const) {
+      const { warn, recover } = attacks[name];
+      const hit = warn / (warn + recover);
+      sample(name, hit);
+      if (name === 'gore') {
+        // A sweep of contact volumes over the damage window, sampled at 30 Hz.
+        points.gore = Array.from({ length: Math.ceil(STAG.gore.window * 30) + 1 }, (_, i) => {
+          sample(name, hit, hit + Math.min(i / 30, STAG.gore.window) / (warn + recover));
+          return feet('antlerTips');
+        });
+      } else if (name === 'toss') points.tines = point(data.tines as Node);
+      else points[name] = feet(name === 'kick' ? 'hindHooves' : 'foreHooves');
+    }
+  }
+  return points;
 }
 
-export type Skeleton = ReturnType<typeof skeleton>;
-
-export function reaches(programs?: Record<string, CompiledPose>, rigs?: Record<string, Skeleton>): Record<string, Reach & { scale: number }> {
-  return Object.fromEntries(models.map((id) => {
-    const model = buildModel(id), { root, pose } = model;
-    if (rigs && pose) rigs[id] = skeleton(model);
-    if (programs && pose) programs[id] = pose.compiled;
-    return [id, { ...reachOf(root), scale: root.scale.x }];
+export function reaches(): Record<string, Reach & Contacts> {
+  return Object.fromEntries(models.map(id => {
+    const model = buildModel(id);
+    return [id, { ...reachOf(model.root), ...contacts(id, model) }];
   }));
 }
 

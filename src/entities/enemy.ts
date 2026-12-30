@@ -452,9 +452,9 @@ export class Enemy {
   readonly pooled: boolean;
   private readonly unitSize: number;
   private readonly unitScale: number;
-  private readonly unitLegLen: number;
+  private readonly unitLegLen: number = 0;
   /** Precomputed stride gait multiplier (`gaitRate(speed, legLen) * def.gait / 2.3`), avoiding per-frame recomputation. */
-  readonly baseGait: number;
+  readonly baseGait: number = 0;
   private fxFrozen = 0;
   private fxDissolve = 0;
   private fxChar = 0;
@@ -505,28 +505,7 @@ export class Enemy {
     return this.swarmY;
   }
   get crowdMember(): { readonly model: Model; readonly castsShadow: boolean } { return this.rig ? this.rig.crowdBody : this; }
-  /** Root placement and stripping geometry at spawn. Does not evaluate limb positions. */
-  get builtModel(): Model { return this.ownModel ?? this.rig?.model ?? this.tplModel!; }
-  // A Patch fight never draws a body. Until combat asks for a joint, only its latest pose matters.
-  // Once a reader can hold a joint across ticks, keep the rig live for the rest of its life.
-  declare private pendingPose?: AnimState | null;
-  get model(): Model {
-    const model = this.posedModel;
-    if (ROOM_FOES) this.pendingPose = null;
-    return model;
-  }
-
-  /** For an immediate position sample. Use model instead if a reference can escape this step. */
-  get posedModel(): Model {
-    const model = this.builtModel;
-    if (ROOM_FOES && this.pendingPose) {
-      const pose = this.pendingPose;
-      this.pendingPose = undefined;
-      model.animate(pose);
-      if (pose.dt > 0) this.look!.apply();
-    }
-    return model;
-  }
+  get model(): Model { return this.ownModel ?? this.rig?.model ?? this.tplModel!; }
   get obj(): Node {
     if (this.ownObj) return this.ownObj;
     if (this.rig) return this.rig.obj;
@@ -658,8 +637,8 @@ export class Enemy {
     this.unitSize = size;
 
     // Unified presentation for all normal + elite wave foes: simulation data only; live rigs come from RigPool,
-    // distant/crowd rendering comes from SwarmBank (headless server falls back cleanly when swarmReady is false).
-    const wantsPooled = !standIn && !this.boss && !this.guard && !def.dummy && !this.ghostly && !this.sight && !def.ownsBody;
+    // distant/crowd rendering comes from SwarmBank on the page.
+    const wantsPooled = !import.meta.env?.FIGHT_SERVER && !standIn && !this.boss && !this.guard && !def.dummy && !this.ghostly && !this.sight && !def.ownsBody;
     const tpl = wantsPooled ? ensureKindTemplate(typeId, def.model) : null;
     if (tpl && tpl.swarmReady) {
       // Patch specializes all rig reads to an owned body (server/patch/roles.ts).
@@ -693,8 +672,10 @@ export class Enemy {
     const obj = new Node();
     this.ownObj = obj;
     this.unitScale = (model.root.scale.x || 1) * size;
-    this.unitLegLen = legLength(model) * size;
-    this.baseGait = gaitRate(this.speed, this.unitLegLen) * (def.gait ?? 2.3) / 2.3;
+    if (!import.meta.env?.FIGHT_SERVER) {
+      this.unitLegLen = legLength(model) * size;
+      this.baseGait = gaitRate(this.speed, this.unitLegLen) * (def.gait ?? 2.3) / 2.3;
+    }
     // The rising branch skips updateLooks: set the projection before its first crowd row or draw.
     if (this.ghostly && !def.dummy) {
       this.applyProjection(0);
@@ -705,7 +686,7 @@ export class Enemy {
     obj.add(model.root);
     if (size !== 1) model.root.scale.multiplyScalar(size);
     this.reach = standIn?.reach ?? reachOf(model.root);
-    if (!standIn) {
+    if (!import.meta.env?.FIGHT_SERVER && !standIn) {
       applyShadowDetail(obj);
       joinCrowd(this);
       readyHulls(model.root);
@@ -974,7 +955,7 @@ export class Enemy {
     if (this.tossed) this.fly(dt, true);
     this.vel.set(0, 0, 0);
     this.stepPhase(dt);
-    this.animate(dt, t, 0);
+    this.updateBody(dt, t, 0);
     return this.updateLooks(dt, t, frozen);
   }
 
@@ -1232,8 +1213,7 @@ export class Enemy {
     if (this.radius >= TRAMPLES_FROM && !G.arena.room) {
       trampleProps(this.pos.x, this.pos.z, this.radius);
     }
-    const speedK = Math.hypot(this.vel.x, this.vel.z) / Math.max(this.speed, 1e-3);
-    this.animate(frozen && !this.meter ? 0 : dt, frozen ? this.frozenAt : t, Math.min(1, speedK));
+    this.updateBody(frozen && !this.meter ? 0 : dt, frozen ? this.frozenAt : t);
     if (!frozen) this.frozenAt = t;
     this.updateLooks(dt, t, frozen);
   }
@@ -1258,7 +1238,7 @@ export class Enemy {
         life: 0.6, size: 0.4, sizeEnd: 0.05, color: col(0xb050ff, 2.5), colorEnd: col(0x400080, 0.5),
       });
       if (this.spawning === 0) this.invulnerable = false;
-      this.animate(dt, t, 0);
+      this.updateBody(dt, t, 0);
       return true;
     }
 
@@ -1280,10 +1260,9 @@ export class Enemy {
     this.keepInWorld();
 
     if (!frozen) this.facing = this.def.turn ? turnAtMost(this.facing, this.targetFacing, this.def.turn * dt) : angleDamp(this.facing, this.targetFacing, this.action ? 6 : 9, dt);
-    const speedK = Math.hypot(this.vel.x, this.vel.z) / Math.max(this.speed, 1e-3);
     this.stepPhase(dt);
     // Frozen enemies hold their pose. A practice dummy's mechanical spring still moves.
-    this.animate(frozen && !this.meter ? 0 : dt, frozen ? this.frozenAt : t, Math.min(1, speedK));
+    this.updateBody(frozen && !this.meter ? 0 : dt, frozen ? this.frozenAt : t);
     if (!frozen) this.frozenAt = t;
     return this.updateLooks(dt, t, frozen);
   }
@@ -1315,7 +1294,7 @@ export class Enemy {
     const a = this.action;
     if (a) { a.t += dt; if (a.t >= a.dur) this.action = null; }
     this.stepPhase(dt);
-    this.animate(frozen ? 0 : dt, frozen ? this.frozenAt : t, Math.min(1, Math.hypot(this.vel.x, this.vel.z) / Math.max(this.speed, 1e-3)));
+    this.updateBody(frozen ? 0 : dt, frozen ? this.frozenAt : t);
     if (!frozen) this.frozenAt = t;
     return this.updateLooks(dt, t, frozen);
   }
@@ -1398,11 +1377,12 @@ export class Enemy {
 
   /** The walk cycle moved on by the frame (setting off from standing, it starts with the first stride: `LegIK.setOff`). */
   private stepPhase(dt: number): void {
+    if (import.meta.env?.FIGHT_SERVER) return;
     const speedSq = this.vel.x * this.vel.x + this.vel.z * this.vel.z;
     if (speedSq < 1e-8) return;
     const speed = Math.sqrt(speedSq);
     const gait = speed * gaitRate(speed, this.unitLegLen) * (this.def.gait ?? 2.3) / 2.3;
-    if (ROOM_FOES || this.inSwarm || !this.hasRig) {
+    if (this.inSwarm || !this.hasRig) {
       this.phase += dt * gait;
       return;
     }
@@ -1414,7 +1394,32 @@ export class Enemy {
     return this.rig ? this.rig.posedBy : this.posedBy;
   }
 
+  /** Height changes are gameplay. Throws, lifts and ducking change the target even without a skeleton. */
+  private placeBody(ground: number): void {
+    let py = this.obj.position.y;
+    if (this.tossed) py = ground + this.tossed.y;
+    else if (this.carried) py = ground + this.hoist(this.carried);
+    else if (!this.spawning) {
+      // (ducked, drawn down into the ground but for its top: entities/evade.ts)
+      py = damp(py + this.sunk, ground, 12, G.dt);
+      this.sunk = duckDepth(this.ducked, this.duckFor) * Math.max(0, this.height - (this.def.evade?.top ?? this.height));
+      py -= this.sunk;
+    }
+    // Single .set() write triggers one dirtyWorld traversal on the rig subtree instead of three/four.
+    this.obj.position.set(this.pos.x, py, this.pos.z);
+  }
+
+  private updateBody(dt: number, t: number, move?: number): void {
+    if (import.meta.env?.FIGHT_SERVER) {
+      this.placeBody(groundHeight(this.pos.x, this.pos.z));
+      this.model.root.rotation.y = this.facing;
+      return;
+    }
+    this.animate(dt, t, move ?? Math.min(1, Math.hypot(this.vel.x, this.vel.z) / Math.max(this.speed, 1e-3)));
+  }
+
   animate(dt: number, t: number, move: number): void {
+    if (import.meta.env?.FIGHT_SERVER) throw Error('Enemy animation in a fight worker');
     const cam = G.camera.position;
     const ground = groundHeight(this.pos.x, this.pos.z);
     const curY = this.inSwarm || !this.hasRig ? this.swarmY : this.obj.position.y;
@@ -1467,17 +1472,7 @@ export class Enemy {
       // Borrowed live pooled rig: fall through to standard live LegIK + pose_crowd path.
     }
 
-    let py = this.obj.position.y;
-    if (this.tossed) py = ground + this.tossed.y;
-    else if (this.carried) py = ground + this.hoist(this.carried);
-    else if (!this.spawning) {
-      // (ducked, drawn down into the ground but for its top: entities/evade.ts)
-      py = damp(py + this.sunk, ground, 12, G.dt);
-      this.sunk = duckDepth(this.ducked, this.duckFor) * Math.max(0, this.height - (this.def.evade?.top ?? this.height));
-      py -= this.sunk;
-    }
-    // Single .set() write triggers one dirtyWorld traversal on the rig subtree instead of three/four.
-    this.obj.position.set(this.pos.x, py, this.pos.z);
+    this.placeBody(ground);
     if (this.rig) {
       this.swarmY = this.rig.obj.position.y;
       if (this.pooled && this.hero && this.auraColor !== null && this.alive
@@ -1515,7 +1510,7 @@ export class Enemy {
     if (folds) this.folded = Math.min(CARRY.folded + CARRY.uneven * ownShare(this.id, 2), this.folded + dt * 3.2);
     else if (!this.felled || this.felled.t > this.folded) this.folded = Math.max(0, this.folded - dt * 1.1);
     this.driven = damp(this.driven, rammed ? -(folds ? CARRY.leans : CARRY.driven) : 0, this.tossed ? 7 : 18, dt);
-    const model = this.builtModel;
+    const model = this.model;
     model.root.rotation.set(this.tossed && !this.felled ? Math.max(-CARRY.tilt, tipOf(this.tossed) + this.driven) : -0.095 * back + 0.18 * crush + leanOn + this.driven,
       this.facing + (sprawl?.turn ?? 0) + foldTurn, 0.105 * twist - leanAside + (sprawl?.roll ?? 0) + foldRoll, 'YXZ');
     // (from afar its body drawn from fewer triangles, as a hero's: models/farDetail.ts)
@@ -1567,16 +1562,6 @@ export class Enemy {
       writeLookInputs(inputs, this.model.root.scale.x, _lookFrom, this.facing, target);
       body.pose(this.seenNear);
       this.model.look!(st, body.outputs);
-      return;
-    }
-    // A scripted walk starts from rest each time. Its first step sets the eye height and
-    // the four look slots. The standalone script has no target, LookAt tracks it separately.
-    if (ROOM_FOES && this.pendingPose !== null && this.look && model.pose?.compiled.kept === 4 && !this.boss) {
-      if (dt > 0) {
-        const target = this.lookTarget();
-        this.look.track(dt, _lookFrom, this.facing, target);
-      }
-      this.pendingPose = st;
       return;
     }
     model.animate(st);
@@ -1663,7 +1648,7 @@ export class Enemy {
       this.knock.x += (dx / d) * k; this.knock.z += (dz / d) * k;
     }
     if (this.meter) {
-      if (amount > 0) {
+      if (!import.meta.env?.FIGHT_SERVER && amount > 0) {
         const source = info.from ?? info.by?.pos ?? this.pos;
         const way = info.flight ?? info.blow?.rocks ?? info.blow?.dir;
         this.model.impact?.(way?.x ?? this.pos.x - source.x, way?.z ?? this.pos.z - source.z, info.knock);
@@ -1935,7 +1920,7 @@ export class Enemy {
     this.meter?.dispose();
     G.scene.remove(this.obj);
     if (import.meta.env?.FIGHT_SERVER) {
-      this.builtModel.dispose();
+      this.model.dispose();
       return;
     }
     // model geometry is built per enemy; free it (the aura ring is shared)

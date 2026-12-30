@@ -403,9 +403,9 @@ function fireBolt(e: Enemy, angleOffset = 0, lead = true, to?: { x: number; z: n
   if (!e.def.projectile) return;
   const p = e.target!;
   const origin = new Vec3();
-  if (e.hasRig && e.builtModel.tip) {
-    const model = e.posedModel;
-    syncCrowdUnder(model.root);
+  if (e.hasRig && e.model.tip) {
+    const model = e.model;
+    if (!import.meta.env?.FIGHT_SERVER) syncCrowdUnder(model.root);
     model.tip!.getWorldPosition(origin);
   } else origin.set(e.pos.x, e.height * 0.6, e.pos.z);
   const tx = to?.x ?? p.pos.x + (lead ? p.vel.x * 0.35 : 0), tz = to?.z ?? p.pos.z + (lead ? p.vel.z * 0.35 : 0);

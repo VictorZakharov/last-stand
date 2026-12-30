@@ -1,6 +1,6 @@
 // The live fight as plain rows, and made again from them. Its arena is built from the run's own start, so both sides
 // hold the same objects in the same order: those are named by number, and only what changed in them is written. What
-// the fight made since is written whole, a row an object. A foe's body is built again by its kind and put in its pose.
+// the fight made since is written whole, a row an object. A foe's body is built again by its kind with its combat contacts.
 // Closures are written as closures.ts made them, by number with what they hold.
 //
 // A row can only name what this file knows how to make again. Anything else is a `problem`: the save is refused, the
@@ -148,9 +148,7 @@ const placesOf = (node: Node) => [node.position, node.quaternion, node.rotation,
 /** `model` named, just built as `kind`. */
 export function nameBody(kind: string, model: Model): Model {
   const body: Body = { kind, parts: [], nodes: [], kept: [] };
-  // The compiled program belongs to the kind. Numbering it on the first body
-  // would shift all later part numbers when that body died before the save.
-  const program = model.pose?.compiled;
+  if (model.pose) throw Error('A server body cannot have a pose program: ' + kind);
   const waiting: unknown[] = [model];
   const name = (thing: Thing): number => {
     partOf.set(thing, [model, body.parts.length]);
@@ -158,11 +156,8 @@ export function nameBody(kind: string, model: Model): Model {
   };
   while (waiting.length) {
     const thing = waiting.pop();
-    if (thing === program || !isThing(thing) || partOf.has(thing) || numberOf.has(thing)) continue;
+    if (!isThing(thing) || partOf.has(thing) || numberOf.has(thing)) continue;
     const at = name(thing);
-    // Runtime handles are local to this room. Only the script's persistent
-    // slots travel with the body, separately from its nodes and leg state.
-    if (thing === model.pose?.script) continue;
     if (thing instanceof Node) {
       placesOf(thing).forEach(name);
       body.nodes.push({ node: thing, was: placed(thing) });
@@ -325,7 +320,7 @@ class Freezer {
 
   /** A body: its kind, its parts that changed, the nodes that moved, and where it hangs. */
   private writeBody(body: Body): Cell[] {
-    const root = body.nodes.find(({ node }) => node === (body.parts[0] as Model).root)!.node;
+    const model = body.parts[0] as Model, root = model.root;
     const parts: Cell[] = [], nodes: Cell[] = [];
     // (what one the pass left as it was holds is out of sight, and so out of the save)
     for (const part of body.parts) {
@@ -340,10 +335,7 @@ class Freezer {
       const now = this.moved(node, was);
       if (now) nodes.push(i, now);
     });
-    const script = (body.parts[0] as Model).pose?.script;
-    const row: Cell[] = ['b', body.kind, this.cell(root.parent), parts, nodes];
-    if (script) row.push(this.cells([...script.snapshot()]));
-    return row;
+    return ['b', body.kind, this.cell(root.parent), parts, nodes];
   }
 
   /** How a node stands otherwise than it did: which parts (a bit each), then their numbers. */
@@ -368,9 +360,22 @@ class Freezer {
   /** What a thing the other side has too holds otherwise than it did: a place and its cell each, a list's length
    *  first. Whole where its names changed, or for a map, a set or a place. */
   private content({ thing, was, keys }: Was): Cell[] | null {
-    const now = holds(thing), names = keysOf(thing);
-    if (same(now, was) && names === keys) return null;
-    if (names !== keys) return [names, ...this.cells(now)];
+    // Stable body records dominate. Check their fields without allocating a values
+    // array or joining the same names on every save. A new key or order still
+    // needs the full shape, even when a value happened to stay the same.
+    if (keys !== NO_KEYS) {
+      const fields = thing as Record<string, unknown>;
+      const current = Object.keys(fields);
+      if (!same(current, keys)) return [current, ...this.cells(Object.values(fields))];
+      let changed: Cell[] | null = null;
+      for (let i = 0; i < keys.length; i++) {
+        const value = fields[keys[i]];
+        if (!Object.is(value, was[i])) (changed ??= []).push(i, this.cell(value));
+      }
+      return changed;
+    }
+    const now = holds(thing);
+    if (same(now, was)) return null;
     if (thing instanceof Map || thing instanceof Set || isPlace(thing)) return this.cells(now);
     const out: Cell[] = Array.isArray(thing) ? [now.length] : [];
     for (let i = 0; i < now.length; i++) if (i >= was.length || !Object.is(now[i], was[i])) out.push(i, this.cell(now[i]));
@@ -517,8 +522,6 @@ export function* thaw(save: Frozen, build: (kind: string) => Model): Generator<v
       const body = bodies.get(thing)!;
       for (let k = 0; k < parts.length; k += 2) refill(body.parts[parts[k] as number], parts[k + 1] as Cell[], read);
       for (let k = 0; k < nodes.length; k += 2) stand(body.nodes[nodes[k] as number].node, nodes[k + 1] as Cell[]);
-      const pose = (thing as Model).pose;
-      if (pose) pose.script.restore(Float64Array.from(row[5] as Cell[], cell => read(cell) as number));
       (read(parent) as Node | null)?.add((thing as Model).root);
     }
   });

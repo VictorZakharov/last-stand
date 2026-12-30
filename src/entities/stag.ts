@@ -706,7 +706,8 @@ function offBody(p: Player, at: Vec3): number {
 export function antlerGoreAt(id: number, damage: number): void {
   const foe = foeOf(id), w = S.gore;
   if (!foe) return;
-  const tips = foe.model.root.userData.antlerTips as Node[] | undefined;
+  const data = foe.model.root.userData;
+  const sweep = import.meta.env?.FIGHT_SERVER ? data.gore as Node[][] : undefined;
   const blow: CloseBlow = { what: 'gore', t: G.time, nearest: Infinity, struck: false };
   keepBlow(blow);
   sfx.swing();
@@ -716,6 +717,7 @@ export function antlerGoreAt(id: number, damage: number): void {
   addEffect({
     update(dt) {
       t += dt;
+      const tips = sweep ? sweep[Math.min(sweep.length - 1, Math.round(t * 30))] : data.antlerTips as Node[] | undefined;
       if (!foe.alive || !tips?.length) return false;
       for (const tip of tips) {
         tip.getWorldPosition(at);
@@ -747,7 +749,7 @@ export function antlerGoreAt(id: number, damage: number): void {
 export function stampAt(id: number, damage: number, what: 'stamp' | 'strike' = 'stamp'): void {
   const foe = foeOf(id), w = what === 'strike' ? S.strike : S.stamp;
   if (!foe) return;
-  const hooves = foe.model.root.userData.foreHooves as Node[] | undefined;
+  const hooves = foe.model.root.userData[import.meta.env?.FIGHT_SERVER && what === 'strike' ? 'strikeHooves' : 'foreHooves'] as Node[] | undefined;
   const blow: CloseBlow = { what, t: G.time, nearest: Infinity, struck: false };
   keepBlow(blow);
   sfx.slam();

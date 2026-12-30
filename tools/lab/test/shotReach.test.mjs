@@ -34,3 +34,10 @@ test('a shot\'s worth is what it deals a second, at its full draw', () => {
   assert.equal(shotWorth(PLAIN, 0, [foe(8)]), 50);
   assert.equal(shotWorth({ ...THROUGH, fullBonus: 0.5 }, 0, [foe(8), foe(9)]), 135);
 });
+
+test('a piercing shot scores in falloff order even if the bodies arrive in reverse', () => {
+  const shot = { ...THROUGH, falloff: [1, 0.125, 0.03] };
+  const bodies = [foe(20), foe(18), foe(7), foe(7), foe(0), foe(9, 0.24), foe(21)];
+  assert.equal(sharesStruck(shot, 0, bodies), 1 + 0.125 + 0.03 + 0.03);
+  assert.equal(sharesStruck(shot, 0, bodies.toReversed()), sharesStruck(shot, 0, bodies));
+});

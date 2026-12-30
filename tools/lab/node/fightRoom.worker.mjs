@@ -91,41 +91,20 @@ function partyStrikes(fight, strikes) {
   }
 }
 
-/** Each joint relative to its parent. A walking boss moves and turns the root even on skipped pose frames,
- *  so its world matrices cannot tell us whether the thrower's hand was posed. Read from its place, turn and size: a
- *  node's `matrix` is made only as its world matrix is read, and one nothing read stood as it was built (the
- *  Thornheart and the Rootmother, posed every step, read as posed in none). */
-function bodyAt(model) {
-  let sum = 0;
-  model.root.traverse((part) => {
-    if (part === model.root) return;
-    const { position, quaternion, scale } = part;
-    sum += position.x + position.y * 3 + position.z * 7 + scale.x;
-    sum += quaternion.x * 5 + quaternion.y * 11 + quaternion.z * 13 + quaternion.w * 17;
-  });
-  return sum;
-}
-
-/** A boss followed step by step from the one after it came: the steps it lived, and those its body moved in (posed
- *  anew). */
+/** A deliberate animation request must hit the worker guard. If a boss can be
+ *  animated, report it even if its attack happened to leave all limbs still. */
 function followBoss(enemy) {
-  let last = bodyAt(enemy.model);
-  const boss = { name: enemy.name, fell: false, lived: 0, moved: 0 };
-  return {
-    boss,
-    step() {
-      boss.fell = !enemy.alive;
-      if (!enemy.alive) return;
-      const now = bodyAt(enemy.model);
-      boss.lived++;
-      if (Math.abs(now - last) > 1e-6) boss.moved++;
-      last = now;
-    },
-  };
+  const boss = { name: enemy.name, fell: false, rejected: false };
+  try { enemy.model.animate({ t: 0, dt: 0, phase: 0, move: 0, action: null, hit: 0, dead: -1 }); }
+  catch (error) {
+    if (error.message !== 'Enemy animation in a fight worker') throw error;
+    boss.rejected = true;
+  }
+  return { boss, step() { boss.fell = !enemy.alive; } };
 }
 
 /** A run from `wave`, the party striking and voting to continue after each wave: the waves cleared and the bosses that
- *  came and fell, and how many of their steps their bodies were posed in. */
+ *  came and fell, and whether their bodies refused animation. */
 function runOf(fight, { wave, strikes }) {
   const G = fight.fightState();
   fight.beginWaves(wave);
@@ -139,8 +118,6 @@ function runOf(fight, { wave, strikes }) {
       fight.continueAll();
       const ms = fight.stepFight(dt);
       for (const followed of bosses.values()) followed.step();
-      // (after the others' step: read in the step it came, a boss is held to itself, one step never posed, and one that
-      // came 14 steps before the run's end failed on it)
       for (const enemy of G.enemies) {
         if (enemy.boss && !bosses.has(enemy.id)) bosses.set(enemy.id, followBoss(enemy));
       }
@@ -174,7 +151,6 @@ const fights = await fightsFor(rooms.length);
 const loadMs = performance.now() - loadStart;
 parts.loaded = await keptAt('loaded');
 const buildMs = rooms.map((room, index) => {
-  fights[index].poseInTurns(room.poseInTurns ?? false);
   // (the whole twin: nothing the room builds cut, src/headless/cuts.ts)
   if (room.whole) fights[index].cutNothing();
   return fights[index].openFight(room.biome, room.seed, room.heroes);

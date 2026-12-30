@@ -1,4 +1,4 @@
-// The Patch upload counts every source byte. Keep combat data and CPU pose scripts intact, but leave
+// The Patch upload counts every source byte. Keep combat data and gameplay contacts, but leave
 // the player's descriptions, trophy cards and GPU shader strings in the browser.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -33,10 +33,6 @@ replaceWith('heroLooks.ts', [
   'furniture/game/bedRest', 'furniture/game/copperStill', 'furniture/game/recital', 'game/challengeReward',
   'game/drinkChoice', 'game/hollisQuest', 'game/hourglass', 'game/keyTakers', 'loot/earnedSkills', 'net/heroColour',
   'perf/recorder', 'ui/dialogs', 'ui/kit/motion', 'world/walkPath', 'world/wordwatchSeats',
-]);
-replaceWith('rigs.ts', [
-  'entities/models/brute', 'entities/models/husk', 'entities/models/imp', 'entities/models/mossback',
-  'entities/models/sporecaller', 'entities/models/thornling', 'entities/models/treant', 'entities/models/witch',
 ]);
 replaceWith('skillLooks.ts', [
   'core/eyesEffects', 'core/sounds/snarebloom', 'data/heroColours',
@@ -119,7 +115,7 @@ export async function courtShapes(plugins: Plugin[] = [], define: Record<string,
   return module.shapes;
 }
 
-export function omitPresentation(): Plugin {
+export function omitPresentation(combat = true): Plugin {
   return {
     name: 'patch-presentation',
     enforce: 'pre',
@@ -138,7 +134,7 @@ export function omitPresentation(): Plugin {
       if (source.endsWith('/src/entities/models/ik.ts')) return legsUnplanted(code, id);
       if (source.endsWith('/src/entities/models/bow.ts')) return arrowsUnmade(code, id);
       if (source.endsWith('/src/entities/models/beltSkull.ts')) code = skullsUnmade(code, id);
-      code = bodyAlone(code, id) ?? code;
+      code = bodyAlone(code, id, combat) ?? code;
       const fields = source.includes('/src/data/foes/') ? ['note', 'trophy']
         : source.includes('/src/data/classes/') ? ['desc', 'tagline', 'hall']
         : source.endsWith('/src/data/insights.ts') ? ['facts']

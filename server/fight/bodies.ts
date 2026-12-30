@@ -281,8 +281,11 @@ function rootCall(node: Node): boolean {
 }
 
 /** Remove surface construction and redirect the renderer's crowd modules to the CPU fallback. */
-export function bodyAlone(code: string, id: string): string | undefined {
+export function bodyAlone(code: string, id: string, combat = true): string | undefined {
   const source = id.replaceAll('\\', '/');
+  if (combat && /\/src\/entities\/models\/(bellWarden|brute|cantor|deepstone|dummy|husk|imp|mossback|rootmother|seedpod|sporecaller|stag|thornling|treant|twins|witch)\.ts$/.test(source)) {
+    return `export * from ${JSON.stringify(resolve(import.meta.dirname, 'prepared.ts'))};`;
+  }
   if (crowd.has(source)) return `export * from ${JSON.stringify(resolve(import.meta.dirname, 'crowd.ts'))};`;
   if (!source.includes('/src/entities/models/') || !/\bSculpt\b[^}]*\} from '\.\/shapes'/.test(code)) return;
   for (let at = code, pass = 0; pass < 40; pass++) {

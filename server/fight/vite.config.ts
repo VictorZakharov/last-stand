@@ -1,10 +1,9 @@
-// The fight's server build as it's deployed: the game's fight for Node (whole.config.ts) with each foe's body cut to
-// its joints as it is compiled (bodies.ts), and the stumps measured, not sculpted (stumps.ts). The surface sculpted on
-// a boss took a third of a second to make as it came, and every game in the room waited through it.
+// The deployed Node worker uses measured combat bodies and stump sizes.
+// The whole worker keeps the original geometry for the lab comparison.
 import { resolve } from 'node:path';
 import { mergeConfig, type Plugin } from 'vite';
 import { bodyAlone } from './bodies.ts';
-import { measured, simulation } from './gameBodies.ts';
+import { simulation } from './gameBodies.ts';
 import whole from './whole.config.ts';
 
 const HULLS = '/src/headless/swap/entities/models/hulls.ts';
@@ -12,12 +11,11 @@ const ARROWS = '/src/fx/stuckArrows.ts';
 const SURFACES = 'BODIES_MET: boolean = true';
 const MODELS = '/src/headless/swap/entities/models/index.ts';
 
-function jointsAlone(): Plugin {
+function combatBodies(): Plugin {
   const instead = (file: string) => `export * from ${JSON.stringify(resolve(import.meta.dirname, file))};`;
   return {
-    name: 'joints-alone',
+    name: 'combat-bodies',
     enforce: 'pre',
-    config: async () => ({ define: await measured() }),
     transform(code, id) {
       const source = id.replaceAll('\\', '/');
       if (source.endsWith(HULLS)) return instead('bodySizes.ts');
@@ -34,6 +32,6 @@ function jointsAlone(): Plugin {
 }
 
 export default mergeConfig(whole, {
-  plugins: [simulation(), jointsAlone()],
+  plugins: [simulation(), combatBodies()],
   resolve: { alias: { './stumpPool': resolve(import.meta.dirname, 'stumps.ts') } },
 });

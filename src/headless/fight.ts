@@ -26,9 +26,8 @@ import type { Profile } from '../types';
 import type { Biome } from '../world/props';
 import { WALL_R } from '../world/props';
 import { mulberry } from '../util';
-import { cutNewFoes, placesAlone } from './cuts';
+import { placesAlone } from './cuts';
 
-export { poseInTurns } from './posing';
 export { cutNothing } from './cuts';
 export { bossesLoading } from './bossLoads';
 export { openPeer, type FightPeer, type PeerWire } from './fightPeer';
@@ -164,7 +163,6 @@ export function stepFight(dt: number, heroes?: (dt: number) => void): number {
   updateBurns(dt);
   if (G.mode === 'run') updateRun(dt);
   updateEnemies(dt);
-  cutNewFoes();
   separateEnemies(false);
   updateEffects(dt);
   updateTimers(dt);
