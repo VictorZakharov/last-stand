@@ -38,6 +38,7 @@ import { headFor, headOfPreset, presetOfHead } from './models/head';
 import { hairColour, type HeroLook } from '../data/heroLooks';
 import { SKILL_IMPLS } from '../combat/skills/index';
 import type { ChannelSkill, SkillImpl } from '../combat/skills/types';
+import { rangerShot, weightOf } from '../data/classes/ranger';
 import { computeStats, gearOf } from '../loot/items';
 import { hollisMoveBonus } from '../game/hollisQuest';
 import { challengeEnergyBonus } from '../game/challengeReward';
@@ -494,6 +495,7 @@ export class Player {
   sword?: SwordReady;
   get travelSpeed(): number { return this.stats.moveSpeed * (this.sword?.walking ? SWORD_CARRY.walk : 1); }
   private tunedWeapon: string | null = null;
+  private bowBase: string | null = null;
   /** his bare fists' guard (`guarding`): game time he last struck with them, and was last hurt */
   private fistT = -9;
   private hurtT = -9;
@@ -980,6 +982,10 @@ export class Player {
     this.stats = computeStats(this.cls.base, this.gearless ? {} : equipped);
     // (Hollis's circlet, found by any hero: +2% pace, every hero, forever: game/hollisQuest.ts)
     if (!this.gearless) this.stats.moveSpeed *= 1 + hollisMoveBonus();
+    // (a crossbow is heavier than a bow: data/classes/ranger.ts)
+    const weight = weightOf(this.gearless ? null : equipped.weapon?.base);
+    this.stats.moveSpeed *= weight.pace;
+    this.stats.damageMore = weight.damage;
     // The Marshal's Medallion charges once per distinct challenge across the slot.
     if (!this.gearless) this.stats.maxEnergy *= 1 + challengeEnergyBonus();
     // (the tavern's ale, drunk before the run: his own hero's life's most a share more, game/aleBoost.ts)
@@ -988,7 +994,7 @@ export class Player {
     // of every hit, multiplied on what his gear adds: combat/damage.ts)
     if (this.local) {
       this.stats.moveSpeed *= aleSpeedShare();
-      this.stats.damageMore = aleDamageShare();
+      this.stats.damageMore *= aleDamageShare();
     }
     this.gear = gearOf(this.cls, equipped);
     this.fitToGear();
@@ -1007,6 +1013,17 @@ export class Player {
    */
   fitToGear(): void {
     const style = weaponStyle(this.cls, this.gear);
+    // Bows share one bar, but a different base can change the shot even when the style stays the same.
+    if (this.cls.quiver && this.bowBase !== this.gear.weapon) {
+      if (this.bowBase === 'Crossbow' || this.gear.weapon === 'Crossbow') {
+        this.nocked = this.gear.weapon === 'Crossbow' ? 1 : 0;
+      }
+      if (this.casting || this.channel || this.queued) this.standDown();
+      this.bowBase = this.gear.weapon;
+      const shot = this.known.get('nockShot');
+      const base = this.cls.skills.find((s) => s.impl === 'nockShot');
+      if (shot && base) shot.def = rangerShot(base, this.bowBase);
+    }
     const same = this.loadout && style === this.style && !this.keysStale;
     this.keysStale = false;
     if (same && this.gear.weapon === this.tunedWeapon) return;
@@ -1015,7 +1032,7 @@ export class Player {
     for (const def of this.cls.skills) {
       if (same && !def.weapons) continue;
       const known = this.known.get(def.impl);
-      if (known) known.def = forStyle(def, style, this.tunedWeapon);
+      if (known && def.impl !== 'nockShot') known.def = forStyle(def, style, this.tunedWeapon);
     }
     if (same && !this.cls.skills.some(def => def.weapons)) return;
     this.combo = null;
@@ -1215,7 +1232,8 @@ export class Player {
     // (a weapon's strike held ready: how strong it has grown, and which one it is)
     if (c?.brace && !c.fired) return { share: gathered(c.brace.held), held: c.brace.held, strike: c.brace.strike,
       peak: c.brace.peak ? 1 : powerReady(this) ? Math.min(0.99, peaking(c.brace.held)) : 0 };
-    if (!c?.drawT || c.fired || c.skill.impl.channel) return null;
+    // (a crossbow has nothing to charge: whole on a tap)
+    if (!c?.drawT || c.fired || c.skill.impl.channel || c.skill.def.snap) return null;
     return { share: Math.min(1, drawShare(c) / FULL_DRAW), held: Math.max(0, c.t - (c.nockT ?? 0)) };
   }
 
@@ -1581,7 +1599,7 @@ export class Player {
     else if (c && isBowShot(c.skill)) {
       this.sinceShot = 0;
       if (!c.fired && c.t >= (c.nockT ?? 0)) this.nocked = Math.max(this.nocked, c.skill.def.missiles ?? 1);
-    } else if ((this.sinceShot += dt) > q.idle) this.nocked = 0;
+    } else if (this.gear.weapon !== 'Crossbow' && (this.sinceShot += dt) > q.idle) this.nocked = 0;
   }
 
   /** `power`: how far a drawn shot was drawn (1 for any other cast) */
@@ -2186,10 +2204,12 @@ export class Player {
         const k = drawShare(c);
         if (!c.fired && isBowShot(c.skill)) this.updateBowContact(c, dt);
         if (!c.fired && !impl.channel) impl.charging?.(this, c.skill.def, k, dt);
-        if (!c.fired && c.t >= (c.nockT ?? 0) && !(c.key && this.keys.down(c.key)) && k >= (c.skill.def.minDraw ?? 0)) {
+        // (a crossbow is wound already: let go, it looses at once and whole, `SkillDef.snap`)
+        const snap = c.skill.def.snap, power = snap ? 1 : k;
+        if (!c.fired && c.t >= (c.nockT ?? 0) && !(c.key && this.keys.down(c.key)) && (snap || k >= (c.skill.def.minDraw ?? 0))) {
           const target = (isBowShot(c.skill) ? this.shotAim : this.aim).clone();
-          this.loose(c, k);
-          this.fire(c.skill, target, k);
+          this.loose(c, power);
+          this.fire(c.skill, target, power);
         }
       } else {
         if (!c.fired && !impl.channel) impl.charging?.(this, c.skill.def, c.t / c.fireAt, step);

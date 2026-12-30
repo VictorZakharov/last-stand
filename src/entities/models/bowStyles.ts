@@ -81,6 +81,13 @@ export const BOW_STYLES: Readonly<Record<string, BowStyle>> = {
       inlay: { color: 0x5a3a1e, metalness: 0.8, roughness: 0.5 },
     },
   },
+  'Ember Bow': {
+    ...RECURVE, id: 'ember', back: 0x822609, belly: 0x33100c, cap: 'crystal',
+    tints: {
+      riser: { color: 0x331717 }, grip: { color: 0x231514 }, tips: { color: 0xff540c },
+      fittings: { color: 0xc46628, metalness: 0.78, roughness: 0.36 }, inlay: { color: 0xff9928 },
+    },
+  },
   // black lacquer and gold: the recurve's own shape, its vine, rings, leaf and caps in gold
   'Gloamgold Bow': {
     ...RECURVE, id: 'gloamgold', back: 0x1c1a1a, belly: 0x111010,

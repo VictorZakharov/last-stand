@@ -50,6 +50,7 @@ const FLASH = { intensity: 14, distance: 7, life: 0.3 };
 /** How far the draw went between its least and full (0..1). */
 function drawShare(def: SkillDef, power: number): number {
   const least = def.minDraw ?? 0;
+  if (least >= FULL_DRAW) return 1;   // (a crossbow's: always full)
   return Math.max(0, Math.min(1, (power - least) / Math.max(1e-3, FULL_DRAW - least)));
 }
 
@@ -154,6 +155,7 @@ const snarebloom: InstantSkill = {
   warm: () => [...(bowShot.warm?.() ?? []), ...vineSamples()],
   hits(rawDef) {
     const def = rawDef as Def;
+    if (def.minDraw === 1) return [{ per: 'bolt', base: def.damage, type: 'physical', note: `blooms into vines that root foes within ${def.radius} m for ${def.snare.most} s` }];
     const note = `at full draw, ${SHORT_DRAW}; blooms into vines that root foes within ${def.radius} m for `
       + `${def.snare.least} to ${def.snare.most} s by the draw`;
     return [{ per: 'arrow', base: def.damage, least: 0, type: 'physical', note }];
@@ -171,7 +173,8 @@ const snarebloom: InstantSkill = {
         return false;
       },
     });
-    sfx.bow(pull);
+    if (player.gear.weapon === 'Crossbow') sfx.crossbow();
+    else sfx.bow(pull);
     reloadSound(player, def.castTime);
   },
 };

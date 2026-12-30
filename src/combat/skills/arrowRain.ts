@@ -147,7 +147,9 @@ function loose(s: RainState): void {
   const p = s.player, p0 = p.castPoint, yaw = p.shotHeading(p0, s.center);
   const u = _a.set(Math.sin(yaw) * Math.cos(PITCH), Math.sin(PITCH), Math.cos(yaw) * Math.cos(PITCH));
   const p1 = new Vec3(s.center.x, groundHeight(s.center.x, s.center.z) + SPLIT_H, s.center.z);
-  const mesh = arrowMesh(); mesh.position.copy(p0); mesh.quaternion.setFromUnitVectors(FWD, u);
+  const mesh = arrowMesh();
+  if (p.gear.weapon === 'Crossbow') mesh.scale.set(1.1, 1.1, 0.5);
+  mesh.position.copy(p0); mesh.quaternion.setFromUnitVectors(FWD, u);
   G.scene.add(mesh);
   s.rising.push({ mesh, p0: p0.clone(), c: p0.clone().addScaledVector(u, p0.distanceTo(p1) * 0.55), p1, t: 0 });
   sfx.volley();
@@ -264,7 +266,7 @@ const skill: ChannelSkill<RainState> = {
           _b.subVectors(r.c, r.p0).multiplyScalar(1 - k).add(_d.subVectors(r.p1, r.c).multiplyScalar(k)).normalize();
           r.mesh.position.copy(pt); r.mesh.quaternion.setFromUnitVectors(FWD, _b);
           // (its streak behind it, from its point)
-          streaks.setMatrixAt(ns++, _m.compose(_d.copy(pt).addScaledVector(_b, ARROW / 2), r.mesh.quaternion, _sc.set(1, 1, Math.min(STREAK, r.t * 20))));
+          streaks.setMatrixAt(ns++, _m.compose(_d.copy(pt).addScaledVector(_b, ARROW / 2 * r.mesh.scale.z), r.mesh.quaternion, _sc.set(1, 1, Math.min(STREAK, r.t * 20))));
           if (k >= 1) { G.scene.remove(r.mesh); s.rising.splice(i, 1); split(s, r.p1); }
         }
         // the showers coming down, and into the ground

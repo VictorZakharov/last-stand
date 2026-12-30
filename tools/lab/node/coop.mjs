@@ -30,6 +30,7 @@ import { heroesStrikeEachOther } from './coopHeroFire.mjs';
 import { colossusOnBothScreens } from './coopColossus.mjs';
 import { stumbleOnBothScreens } from './coopStumble.mjs';
 import { turnaboutOnBothScreens } from './coopTurnabout.mjs';
+import { crossbowOnBothScreens } from './coopCrossbow.mjs';
 import { marksOnBothScreens } from './coopMarks.mjs';
 import { aleBesidePartner, drinkTogether, tavernRecovery } from './coopTavern.mjs';
 import { fightDuel } from './coopDuel.mjs';
@@ -931,6 +932,9 @@ export async function runCoop(side, options) {
   if (scenarios?.includes('turnabout') && (scenarios.length !== 1 || party !== 2)) {
     throw labError('coop: turnabout runs alone, on a pair (--class warrior)');
   }
+  if (scenarios?.includes('crossbow') && (scenarios.length !== 1 || party !== 2)) {
+    throw labError('coop: crossbow runs alone, on a pair (--class ranger)');
+  }
   if (scenarios?.includes('marks') && (scenarios.length !== 1 || party !== 2)) {
     throw labError('coop: marks runs alone, on a pair');
   }
@@ -1188,7 +1192,7 @@ export async function runCoop(side, options) {
     // wave has come in yet.
     const startCanary = canary && !hiddenHost && !scenarios?.includes('hero-fire') && !scenarios?.includes('marks')
       && !scenarios?.includes('colossus') && !scenarios?.includes('stumble')
-      && !scenarios?.includes('turnabout');
+      && !scenarios?.includes('turnabout') && !scenarios?.includes('crossbow');
     // The slow-join check permits reaching the fighting phase. This check needs the original countdown.
     const start = hiddenHost ? await openTogether(pair, { ping, jitter }, lines, false)
       : await startTogether(pair, { ping, jitter }, lines, startCanary);
@@ -1230,6 +1234,11 @@ export async function runCoop(side, options) {
     if (scenarios?.length === 1 && scenarios[0] === 'turnabout') {
       // (a foe the guest seizes and turns, in the run's countdown: node/coopTurnabout.mjs)
       problems.push(...await turnaboutOnBothScreens(pair, callPage, lines, { canary }));
+      return { text: lines.join('\n'), problems };
+    }
+    if (scenarios?.length === 1 && scenarios[0] === 'crossbow') {
+      // (the crossbow's own skills on both screens, in the run's countdown: node/coopCrossbow.mjs)
+      problems.push(...await crossbowOnBothScreens(pair, callPage, lines, { canary }));
       return { text: lines.join('\n'), problems };
     }
     if (scenarios?.length === 1 && scenarios[0] === 'marks') {

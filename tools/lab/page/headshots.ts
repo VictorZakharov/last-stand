@@ -41,7 +41,7 @@ export interface HeadshotsOptions {
 /** the views shot in by default */
 const SHOT_VIEWS: ViewMode[] = ['third', 'top'];
 /** the ranger's aimed shots, the ones that can headshot (Hailfletch's rain can't) */
-const AIMED = ['nockShot', 'fanShot', 'piercingShot'];
+const AIMED = ['nockShot', 'fanShot', 'piercingShot', 'powderhead'];
 /** where the hero stands (m), with room before him for a boss: a crypt's beacon stands 1.4 m behind him, between him
  *  and the over-the-shoulder camera, which the crosshair's aim must pass (#1010) */
 const SPOT: [number, number] = [12, 12];

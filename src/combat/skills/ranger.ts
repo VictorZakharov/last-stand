@@ -9,11 +9,13 @@ import {
 } from '../../engine/api/index.ts';
 import { G } from '../../state';
 import { borrowProjectileMesh, spawnProjectile, type Projectile, type TrailOpts } from '../projectiles';
+import { BURN_TICK, igniteEnemy } from '../burn';
 import { hitEnemy } from '../damage';
 import { shotAloft } from '../aloft';
 import type { Blow } from '../fling';
 import { addEffect } from '../../fx/effects';
 import { flight, windLight as streakOf, scatter } from '../../fx/rangerWind';
+import { boltGust, boltStruck, warmBoltFire } from '../../fx/boltFire';
 import { burst, debris } from '../../fx/particles';
 import { sfx } from '../../core/audio';
 import { groundHeight } from '../../world/arena';
@@ -49,6 +51,8 @@ export const MAX_PITCH = 0.6;
 export const FWD = new Vec3(0, 0, 1);
 const _v = new Vec3(), _p = new Vec3(), _d = new Vec3(), _e = new Vec3(), _n = new Vec3();
 export { arrowMat };
+// Keep the same midpoint from the held mesh through the sight, flight and landing.
+const halfLength = (player: Player): number => player.gear.weapon === 'Crossbow' ? ARROW / 4 : ARROW / 2;
 export const arrowMesh = (): Mesh => new Mesh(arrowGeometry(), arrowMat);
 /** an arrow out through a gate, under its arch, is gone this far past the wall (m) */
 const GATE_DEPTH = 2, GATE_TOP = 4.5;
@@ -100,7 +104,7 @@ export function shotFrom(player: Player): Vec3 {
  * Victor on #640: "laser goes through, it should not"; `lab bowprop`).
  */
 export function loosedFrom(player: Player, target?: Vec3): Vec3 {
-  const arrow = player.castPoint, bx = player.pos.x, bz = player.pos.z, dx = arrow.x - bx, dz = arrow.z - bz;
+  const arrow = railOf(player, target), bx = player.pos.x, bz = player.pos.z, dx = arrow.x - bx, dz = arrow.z - bz;
   for (const o of G.arena.obstacles) {
     if (o.h <= arrow.y) continue;
     if (entry(bx, bz, dx, dz, o.x, o.z, o.r) >= 0) return _loosed.set(bx, arrow.y, bz);
@@ -137,11 +141,24 @@ export function loosedFrom(player: Player, target?: Vec3): Vec3 {
 }
 const _loosed = new Vec3();
 
+/** how near the way to the aim the bolt on a crossbow's rail lies for the shot to leave from it (the cosine between) */
+const ON_THE_WAY = 0.7;
+/** Where the bolt on the string stands, or, for a crossbow loosed before he has turned to the aim (from above a click
+ *  behind him goes at once), a point over his feet the aim's way at its height: from the rail it flew back through him. */
+function railOf(player: Player, target?: Vec3): Vec3 {
+  const at = player.castPoint;
+  if (!target || player.eyes || player.gear.weapon !== 'Crossbow') return at;
+  const ax = at.x - player.pos.x, az = at.z - player.pos.z, tx = target.x - player.pos.x, tz = target.z - player.pos.z;
+  const a = Math.hypot(ax, az), t = Math.hypot(tx, tz);
+  if (a < 0.2 || t < 0.2 || (ax * tx + az * tz) / (a * t) >= ON_THE_WAY) return at;
+  return at.set(player.pos.x + tx / t * 0.3, at.y, player.pos.z + tz / t * 0.3);
+}
+
 /** An arrow coming down at `tip` going `dir` at `vel`: into the ground, or off it if it's stone. */
-export function intoGround(tip: Vec3, vel: Vec3): void {
+export function intoGround(tip: Vec3, vel: Vec3, half = ARROW / 2): void {
   tip.y = groundHeight(tip.x, tip.z);
-  if (floorIsStone(tip.x, tip.z)) { glance(tip, vel, _n.set(0, 1, 0)); return; }
-  stickAt(tip, _d.copy(vel).normalize(), SINK.ground);
+  if (floorIsStone(tip.x, tip.z)) { glance(tip, vel, _n.set(0, 1, 0), half); return; }
+  stickAt(tip, _d.copy(vel).normalize(), SINK.ground, undefined, half);
   sfx.arrowLand('earth');
 }
 
@@ -160,7 +177,7 @@ const _floor = new Vec3();
 
 /** An arrow into the water at `at` going `vel`: a splash, and it rests on the basin's floor there, under the water (from
  *  play, "arrow rain should cause some arrows underwater"). */
-export function intoWater(at: Vec3, vel: Vec3): void {
+export function intoWater(at: Vec3, vel: Vec3, half = ARROW / 2): void {
   debris(_floor.set(at.x, FOUNTAIN.water, at.z), { count: 6, color: 0xcfe4e8, speed: 1.6, size: 0.06, life: 0.4 });
   _down.copy(vel).setY(0).normalize().multiplyScalar(Math.sqrt(1 - RESTS_AT * RESTS_AT)).setY(RESTS_AT);
   _floor.copy(at).setY(FOUNTAIN.floor);
@@ -168,19 +185,19 @@ export function intoWater(at: Vec3, vel: Vec3): void {
   const kept = clamp(out, OFF_PEDESTAL, (FOUNTAIN.r - FOUNTAIN.rim) * Math.cos(Math.PI / 8) - OFF_RIM) / out;
   _floor.x *= kept;
   _floor.z *= kept;
-  stickAt(_floor, _down, INTO_BASIN);
+  stickAt(_floor, _down, INTO_BASIN, undefined, half);
   sfx.arrowLand('water');
 }
 
 /** An arrow into a prop met on its circle at `at`, going `vel`: off it if it's stone, else into it (and down with it when it
  *  breaks), where it draws its surface. False if the arrow's line misses what it draws (past a log's end, between a
  *  cluster's caps): it flies on (dropped there, it lay on the floor short of the log). */
-export function intoProp(o: Obstacle, at: Vec3, vel: Vec3): boolean {
+export function intoProp(o: Obstacle, at: Vec3, vel: Vec3, half = ARROW / 2): boolean {
   // (where it really meets the prop: met on its circle, an arrow went most of its length into a stump wider than that)
   const dir = _d.copy(vel).normalize(), hit = propSurface(o, at, dir, _n);
   if (!hit) return false;
-  if (propIsStone(o)) { glance(hit, vel, _n); return true; }
-  stickAt(hit, dir, SINK.prop, o);
+  if (propIsStone(o)) { glance(hit, vel, _n, half); return true; }
+  stickAt(hit, dir, SINK.prop, o, half);
   sfx.arrowLand('wood');
   return true;
 }
@@ -197,16 +214,16 @@ export function arrowBlow(e: Enemy, at: Vec3, vel: Vec3, force: number): Blow {
   };
 }
 
-export function intoFoe(e: Enemy, at: Vec3, vel: Vec3): void {
+export function intoFoe(e: Enemy, at: Vec3, vel: Vec3, half = ARROW / 2): void {
   if (!e.hasRig) return;
   // (it rides the body as it falls, until the body dissolves)
   const dir = _d.copy(vel).normalize(), gone = () => !e.obj.parent || (!e.alive && e.model.kit.u.uDissolve.value > 0.25);
-  if (stickIn(e.obj, _e.copy(at).addScaledVector(dir, -2), dir, gone)) return;
+  if (stickIn(e.obj, _e.copy(at).addScaledVector(dir, -2), dir, gone, half)) return;
   const y = clamp(at.y, e.obj.position.y + e.height * 0.2, e.obj.position.y + e.height * 0.85);
   _v.set(e.pos.x - at.x, 0, e.pos.z - at.z);
   if (_v.lengthSq() < 1e-6) _v.set(-dir.x, 0, -dir.z);
   _v.normalize();
-  stickIn(e.obj, _e.set(e.pos.x - _v.x * (e.radius + 1), y, e.pos.z - _v.z * (e.radius + 1)), _v, gone);
+  stickIn(e.obj, _e.set(e.pos.x - _v.x * (e.radius + 1), y, e.pos.z - _v.z * (e.radius + 1)), _v, gone, half);
 }
 
 const _hit = wallHit();
@@ -251,18 +268,18 @@ function fly(proj: Projectile, dt: number): void {
   proj.vel.y -= GRAVITY * dt;
   _v.copy(proj.vel).normalize();
   proj.mesh.quaternion.setFromUnitVectors(FWD, _v);
-  _p.copy(proj.pos).addScaledVector(_v, ARROW / 2);
-  _prev.addScaledVector(_v, ARROW / 2);
+  _p.copy(proj.pos).addScaledVector(_v, proj.tip);
+  _prev.addScaledVector(_v, proj.tip);
   // (the yard's fence holds arrows: at it they dissipate, never sticking outside it)
   const fenced = cutAtFence(_prev, _p);
-  if (fenced) proj.pos.copy(_p).addScaledVector(_v, -ARROW / 2);
+  if (fenced) proj.pos.copy(_p).addScaledVector(_v, -proj.tip);
   // (where it crossed the ground, as its line has it: at the step's end, it stood up to a metre past the line's dot)
-  if (_p.y <= groundHeight(_p.x, _p.z)) { intoGround(whereItGoesUnder(_prev, _p, false, _under), proj.vel); proj.kill(); return; }
-  if (inWater(_p)) { intoWater(whereItGoesUnder(_prev, _p, true, _under), proj.vel); proj.kill(); return; }
+  if (_p.y <= groundHeight(_p.x, _p.z)) { intoGround(whereItGoesUnder(_prev, _p, false, _under), proj.vel, proj.tip); proj.kill(); return; }
+  if (inWater(_p)) { intoWater(whereItGoesUnder(_prev, _p, true, _under), proj.vel, proj.tip); proj.kill(); return; }
   if (throughGate(_prev, _p)) { proj.kill(); return; }
   if (!G.arena.wall.cast(_prev, _p, _hit)) { if (fenced) proj.kill(); return; }
-  if (_hit.stone) glance(_hit.point, proj.vel, _hit.normal);
-  else { stickAt(_hit.point, _v, SINK.prop); sfx.arrowLand('wood'); }
+  if (_hit.stone) glance(_hit.point, proj.vel, _hit.normal, proj.tip);
+  else { stickAt(_hit.point, _v, SINK.prop, undefined, proj.tip); sfx.arrowLand('wood'); }
   proj.kill();
 }
 
@@ -277,13 +294,13 @@ function cameTo(o: Obstacle, from: Vec3, to: Vec3, wide: number): number {
 
 /** An arrow meeting a prop: where its point crossed into the prop's circle on its step from `from` to `to`. */
 function arrowProp(o: Obstacle, proj: Projectile, from: Vec3, to: Vec3): boolean {
-  return intoProp(o, _p.lerpVectors(from, to, cameTo(o, from, to, proj.radius * 0.5)), proj.vel);
+  return intoProp(o, _p.lerpVectors(from, to, cameTo(o, from, to, proj.radius * 0.5)), proj.vel, proj.tip);
 }
 
 /** An arrow's way off the bow: heading `yaw`, `pitch` above level. */
 const shotDir = (yaw: number, pitch: number): Vec3 => new Vec3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
 
-const warmArrows = (): Node[] => [arrowMesh(), ...warmStuck(), new Mesh(streakGeo, streakOf(GLINT, 1)), ...warmLaser(), ...warmGlintMotes()];
+const warmArrows = (): Node[] => [arrowMesh(), ...warmStuck(), new Mesh(streakGeo, streakOf(GLINT, 1)), ...warmBoltFire(), ...warmLaser(), ...warmGlintMotes()];
 
 /** the aim preview's flight is stepped as the arrow's is, a frame at 60 fps (swept, as its collisions are) */
 const PREVIEW_DT = 1 / 60;
@@ -319,7 +336,7 @@ function foesNearStep(ax: number, az: number, bx: number, bz: number, pad: numbe
  * strike are added to `struck` (the one it ends in, or every one a shot through foes passes).
  */
 function flightPath(
-  origin: Vec3, dir: Vec3, v: number, radius: number, pierce: boolean, struck: Set<Enemy>,
+  origin: Vec3, dir: Vec3, v: number, radius: number, pierce: boolean, half: number, struck: Set<Enemy>,
 ): { pts: Vec3[]; end: Vec3 | null } {
   const pts = [origin.clone()], pos = _a.copy(origin), vel = _w.copy(dir).multiplyScalar(v), passed = new Set<Obstacle>();
   const contact = (end: Vec3) => {
@@ -330,7 +347,7 @@ function flightPath(
     const px = pos.x, py = pos.y, pz = pos.z;
     pos.addScaledVector(vel, PREVIEW_DT);
     // Ordinary arrows meet bodies with the tip before gravity turns the arrow this frame.
-    const ahead = _e.copy(vel).setLength(ARROW / 2);
+    const ahead = _e.copy(vel).setLength(half);
     _c.set(px, py, pz).add(ahead);
     _b.copy(pos).add(ahead);
     let first = Infinity;
@@ -340,7 +357,7 @@ function flightPath(
       for (const en of foesNearStep(px, pz, _b.x, _b.z, ARROW + radius)) {
         if (!en.alive || en.invulnerable || !en.struckBy(G.player)) continue;
         if (en.hasRig) PREVIEW_TESTS.whole++;
-        const hit = strikesWithPoint(en, from, pos, ARROW / 2, radius * 0.5);
+        const hit = strikesWithPoint(en, from, pos, half, radius * 0.5);
         if (hit >= 0 && hit <= 1 && hit < first) { first = hit; firstFoe = en; }
       }
       if (PREVIEW_TESTS.grid) _stepFoes.length = 0;
@@ -380,7 +397,7 @@ function flightPath(
       }
       if (PREVIEW_TESTS.grid) _stepFoes.length = 0;
     }
-    ahead.copy(vel).setLength(ARROW / 2);
+    ahead.copy(vel).setLength(half);
     _c.set(px, py, pz).add(ahead);
     _b.copy(pos).add(ahead);
     const fenced = cutAtFence(_c, _b);
@@ -423,7 +440,7 @@ const bloomTakes = (foe: Enemy): boolean => foe.alive && !foe.ally && !foe.stand
 /** The aim preview of a drawn shot on the local hero's own screen: each arrow's path if it were loosed now
  *  (no weaker than the least draw, as it would leave), shown through `fx/aimLaser`, and the foes it would strike
  *  outlined in red (`bloom`: those within that radius of where the first arrow ends too, Snarebloom's vines). */
-function previewShot(player: Player, def: BowDef, k: number, radius: number, pierce: boolean, bloom = 0): void {
+export function previewShot(player: Player, def: BowDef, k: number, radius: number, pierce: boolean, bloom = 0): void {
   if (!player.local) return;
   const target = player.shotAim, origin = loosedFrom(player, target).clone();
   const v = arrowSpeed(def, Math.max(k, def.minDraw ?? 0));
@@ -434,7 +451,7 @@ function previewShot(player: Player, def: BowDef, k: number, radius: number, pie
   keepingBodies(() => {
     for (let i = 0; i < def.missiles; i++) {
       const dir = shotDir(yaw + (i - (def.missiles - 1) / 2) * def.spread, pitch);
-      paths.push(flightPath(origin, dir, v, radius, pierce, _struck));
+      paths.push(flightPath(origin, dir, v, radius, pierce, halfLength(player), _struck));
     }
   });
   const end = paths[0]?.end;
@@ -445,7 +462,7 @@ function previewShot(player: Player, def: BowDef, k: number, radius: number, pie
 
 /** a piercing shot's tracer: its longest (m), and how long it fades once the arrow's gone (s) */
 const TRACE = 14, TRACE_FADE = 0.3;
-const GLINT = 0xf3dc9a;
+const GLINT = 0xf3dc9a, EMBER = 0xff6721;
 
 /** how far each hero's shot was drawn last frame (its ready sound as it reaches full) */
 const drawnTo = new WeakMap<Player, number>();
@@ -456,11 +473,11 @@ const drawnTo = new WeakMap<Player, number>();
  * full. (Glow particles fade out within 3.5 m of the camera, so through the eyes they showed nothing; a star of light
  * on the head and bursts of glints as it came to full read as a bright spark.)
  */
-function drawGlint(player: Player, k: number, color: number): void {
+function drawGlint(player: Player, k: number, color: number, fire = false): void {
   const was = drawnTo.get(player) ?? 0;
   drawnTo.set(player, k);
   if (k < FULL_DRAW) return;
-  glintMotes(player, color);
+  glintMotes(player, color, fire);
   if (was < FULL_DRAW && player.local) sfx.bowReady();
 }
 
@@ -478,7 +495,7 @@ function drawSound(player: Player, def: BowDef, k: number): void {
   const cast = player.casting;
   if (!cast || !player.local || player.quiet) return;
   if (cast.nockT && !fetched.has(cast)) { fetched.add(cast); fetchSound(player, cast.nockT, def.missiles); }
-  if (k <= 0 || drawing.has(cast)) return;
+  if (player.gear.weapon === 'Crossbow' || k <= 0 || drawing.has(cast)) return;
   drawing.add(cast);
   const hush = sfx.bowDraw((cast.drawT ?? def.draw ?? 1) * (1 - k), def.missiles > 1 || def.falloff ? 1 : 0);
   if (hush) addEffect({ update: () => { if (!cast.fired && player.casting === cast) return true; hush(); return false; }, dispose: hush });
@@ -491,7 +508,10 @@ export function fetchSound(player: Player, fetch: number, n: number): void {
 
 /** The next arrow heard onto the string in the `after` s that follow a shot (the archer's ears alone). */
 export function reloadSound(player: Player, after: number): void {
-  if (player.local && !player.quiet) sfx.nock(after / (1 + player.stats.castSpeed / 100) * RELOADED_AT);
+  if (!player.local || player.quiet) return;
+  const duration = after / (1 + player.stats.castSpeed / 100);
+  if (player.gear.weapon === 'Crossbow') sfx.boltReload(duration);
+  else sfx.nock(duration * RELOADED_AT);
 }
 
 /** a drawn shot's damage drawn less than full: the square of the draw, or in step with it (`cast`, `drawCurve`) */
@@ -501,7 +521,7 @@ export const SHORT_DRAW = 'less drawn short';
  *  the arrow's, `pierce` a shot through foes). */
 export function chargingShot(player: Player, def: BowDef, k: number, radius = 0.22, pierce = false, bloom = 0): void {
   previewShot(player, def, k, radius, pierce, bloom);
-  drawGlint(player, k, def.impl === 'snarebloom' ? 0xb4ff68 : def.missiles > 1 ? 0x60ffcd : GLINT);
+  drawGlint(player, k, def.burn ? EMBER : def.impl === 'snarebloom' ? 0xb4ff68 : def.impl === 'powderhead' ? 0xb06bff : def.missiles > 1 ? 0x60ffcd : GLINT, !!def.burn);
   drawSound(player, def, k);
 }
 
@@ -516,7 +536,7 @@ export function loosing(player: Player, def: BowDef, target: Vec3, power: number
 }
 
 /** What an arrow loosed by `looseArrow` does besides its own strike. */
-export interface ArrowHooks { onHit?(enemy: Enemy, proj: Projectile): void; trail?: TrailOpts }
+export interface ArrowHooks { onHit?(enemy: Enemy, proj: Projectile): void; trail?: TrailOpts; tint?: number; /** how large a crossbow's gust and its strike's sparks are (1: a single shot's) */ fire?: number }
 
 /**
  * One arrow off the bow from `origin` along heading `yaw` and `pitch` at `v`, as Nockshot's flies: striking the
@@ -529,28 +549,34 @@ export function looseArrow(
 ): Projectile {
   const dir = shotDir(from.yaw, from.pitch);
   const mesh = borrowProjectileMesh(arrowGeometry(), arrowMat, 'projectile');
-  mesh.scale.setScalar(1);
+  if (player.gear.weapon === 'Crossbow') mesh.scale.set(1.1, 1.1, 0.5);
+  else mesh.scale.setScalar(1);
   mesh.quaternion.setFromUnitVectors(FWD, dir);
   const fan = def.missiles > 1;
-  const tint = hooks.trail ? 0xb4ff68 : fan ? 0x60ffcd : GLINT;
+  const tint = hooks.tint ?? (hooks.trail ? 0xb4ff68 : fan ? 0x60ffcd : GLINT);
+  const cross = player.gear.weapon === 'Crossbow', fire = hooks.fire ?? 1;
+  if (cross) boltGust(from.origin, dir, tint, fire);
   const shot = spawnProjectile({
-    pos: from.origin, dir, speed: from.v, radius: 0.22, life: 4, mesh, pooledMesh: true, color: 0xd3bf8d, swept: true, level: true, point: ARROW / 2, tip: ARROW / 2, tick: fly, edge: ARROW_EDGE, onProp: arrowProp, by: player, judged,
+    pos: from.origin, dir, speed: from.v, radius: 0.22, life: 4, mesh, pooledMesh: true, color: 0xd3bf8d, swept: true, level: true, point: halfLength(player), tip: halfLength(player), tick: fly, edge: ARROW_EDGE, onProp: arrowProp, by: player, judged,
     trail: hooks.trail ?? { color: tint, colorEnd: fan ? 0x297268 : 0x9b6030, intensity: 0.8,
       size: fan ? 0.066 : 0.092, rate: fan ? 22 : 48, life: 0.19 },
     onHit(enemy, proj) {
-      intoFoe(enemy as Enemy, proj.pos, proj.vel);
+      intoFoe(enemy as Enemy, proj.pos, proj.vel, proj.tip);
       // (one that strikes the head is a headshot, always a critical hit: #750)
       hitEnemy(enemy as Enemy, damage, { by: player, skill: def, tags: def.tags, type: 'physical', knock, head: proj.onHead,
       at: proj.pos,
         from: { x: proj.pos.x - proj.vel.x, z: proj.pos.z - proj.vel.z }, flight: proj.vel,
         blow: arrowBlow(enemy as Enemy, proj.pos, proj.vel, 0.9) });
       scatter('strike', proj.pos, tint, fan ? 0.47 : 0.69);
-      burst(proj.pos, { count: 4, color: tint, speed: 2, life: 0.2, size: 0.07 });
+      if (cross) boltStruck(proj.pos, proj.vel, tint, fire);
+      else burst(proj.pos, { count: 4, color: tint, speed: 2, life: 0.2, size: 0.07 });
       sfx.arrowHit(0.6 + 0.4 * pull);
       hooks.onHit?.(enemy as Enemy, proj);
     },
   });
-  wake(shot, from.origin, tint, fan ? 0.58 : 0.84, fan ? 3.7 : 2.65, 0.115);
+  // (a crossbow's bolt is half an arrow: a longer, brighter streak, or at 78 m/s it's gone unseen)
+  if (cross) wake(shot, from.origin, tint, 0.8 + 0.5 * fire, 3.2 + 2.4 * fire, 0.14 + 0.06 * fire);
+  else wake(shot, from.origin, tint, fan ? 0.58 : 0.84, fan ? 3.7 : 2.65, 0.115);
   return shot;
 }
 
@@ -564,7 +590,7 @@ function wake(pr: Projectile, origin: Vec3, tint: number, width: number, length:
   addEffect({
     update(dt) {
       if (pr.alive) {
-        _d.copy(pr.pos).addScaledVector(_e.copy(pr.vel).normalize(), ARROW / 2);
+        _d.copy(pr.pos).addScaledVector(_e.copy(pr.vel).normalize(), pr.tip);
         trace.position.copy(_d); trace.quaternion.setFromUnitVectors(FWD, _e);
         trace.scale.set(width, width, Math.min(length, _d.distanceTo(from)));
         trace.visible = true;
@@ -581,6 +607,11 @@ export const bowShot: InstantSkill = {
   pitch: (player, def, k, target) => launchPitch(shotFrom(player), target, arrowSpeed(def as BowDef, k), POSE_DOWN, POSE_NEAR),
   hits(rawDef) {
     const def = rawDef as BowDef;
+    if (def.minDraw === 1) return [{ per: 'bolt', base: def.damage, type: 'physical', note: 'full power on a tap' }];
+    if (def.burn) return [
+      { per: 'arrow', base: def.damage, least: 0, type: 'physical', note: `at full draw, ${SHORT_DRAW}` },
+      { per: 'burn tick', base: def.burn.perSecond * BURN_TICK, rate: 1 / BURN_TICK, type: 'fire', tags: ['fire'], note: `at full draw, for ${def.burn.seconds} s` },
+    ];
     const arrows = def.missiles > 1 ? `${def.missiles} arrows, ` : '';
     return [{ per: 'arrow', base: def.damage, least: 0, type: 'physical', note: `${arrows}at full draw, ${SHORT_DRAW}` }];
   },
@@ -592,13 +623,21 @@ export const bowShot: InstantSkill = {
     // (the string gives the arrow the energy the bow stored, which goes with the square of the draw: that is its blow;
     // a skill may take it in step with the draw instead, `drawCurve`, so a quick shot is worth loosing)
     const damage = def.damage * pull ** (def.drawCurve ?? 2), knock = (def.knock ?? 0) * pull;
+    const burn = power >= FULL_DRAW && def.burn;
+    const lit: ArrowHooks | undefined = burn ? {
+      tint: EMBER,
+      trail: { color: 0xffad36, colorEnd: 0xce2405, intensity: 1.6, size: 0.14, rate: 105, life: 0.27 },
+      onHit: (enemy) => igniteEnemy(enemy, burn.perSecond, burn.seconds, player, def),
+    } : undefined;
     // (a volley seen coming as one: entities/evade.ts)
     const judged = new Set<Enemy>();
     for (let i = 0; i < def.missiles; i++) {
       const yaw = from.yaw + (i - (def.missiles - 1) / 2) * def.spread;
-      looseArrow(player, def, { ...from, yaw }, damage, knock, pull, judged);
+      looseArrow(player, def, { ...from, yaw }, damage, knock, pull, judged, lit);
     }
-    if (def.missiles > 1) sfx.fan(pull); else sfx.bow(pull);
+    if (def.missiles > 1) sfx.fan(pull);
+    else if (player.gear.weapon === 'Crossbow') sfx.crossbow();
+    else sfx.bow(pull);
     reloadSound(player, def.castTime);
   },
 };
@@ -614,7 +653,8 @@ export const piercingShot: InstantSkill = {
     const def = rawDef as BowDef & Needs<'falloff'>;
     const bonus = def.fullBonus ?? 0;
     const shares = def.falloff.map((share) => `${Math.round(share * 100)}%`).join(', ');
-    const note = `at full draw (+${Math.round(bonus * 100)}%), ${SHORT_DRAW}; each foe it passes through takes less: ${shares}`;
+    const tap = def.minDraw === 1;
+    const note = `${tap ? 'full power on a tap' : `at full draw (+${Math.round(bonus * 100)}%), ${SHORT_DRAW}`}; each foe it passes through takes less: ${shares}`;
     return [{ per: 'foe', base: def.damage * (1 + bonus), least: 0, type: 'physical', note }];
   },
   charging(player, def, k) {
@@ -628,14 +668,16 @@ export const piercingShot: InstantSkill = {
     drawnTo.delete(player);
     const damage = def.damage * pull * pull * (full ? 1 + (def.fullBonus ?? 0) : 1), knock = (def.knock ?? 0) * pull;
     const { yaw, pitch } = releaseAngles(origin, target, v);
-    const dir = shotDir(yaw, pitch);
+    const dir = shotDir(yaw, pitch), cross = player.gear.weapon === 'Crossbow';
+    if (cross) boltGust(origin, dir, 0xffac5e, 1.25);
     const mesh = borrowProjectileMesh(arrowGeometry(), arrowMat, 'projectile');
-    mesh.scale.setScalar(1);
+    if (player.gear.weapon === 'Crossbow') mesh.scale.set(1.1, 1.1, 0.5);
+    else mesh.scale.setScalar(1);
     mesh.quaternion.setFromUnitVectors(FWD, dir);
     let through = 0;
     const pr = spawnProjectile({
       // (through everything on its line, short foes too: it flies near level, and over the nearest heads a line shot missed them)
-      pos: origin, dir, speed: v, radius: LANCEWOOD_RADIUS, life: 3, mesh, pooledMesh: true, color: 0xd3bf8d, swept: true, pierce: true, tip: ARROW / 2, tick: fly, edge: ARROW_EDGE, onProp: arrowProp, by: player,
+      pos: origin, dir, speed: v, radius: LANCEWOOD_RADIUS, life: 3, mesh, pooledMesh: true, color: 0xd3bf8d, swept: true, pierce: true, tip: halfLength(player), tick: fly, edge: ARROW_EDGE, onProp: arrowProp, by: player,
       trail: { color: GLINT, colorEnd: 0x5a4020, intensity: full ? 1.3 : 0.55, size: full ? 0.13 : 0.08, rate: full ? 90 : 40, life: 0.28 },
       onHit(enemy, proj) {
         const share = def.falloff[Math.min(through++, def.falloff.length - 1)];
@@ -645,7 +687,8 @@ export const piercingShot: InstantSkill = {
           blow: arrowBlow(enemy as Enemy, proj.pos, proj.vel, full ? 1.3 : 1) });
         scatter('strike', proj.pos, 0xff924b, full ? 1.16 : 0.66);
         burst(proj.pos, { count: 8, color: 0xffcb8d, speed: 2.4, life: 0.22, size: 0.07 });
-        debris(proj.pos, { count: 3, color: 0x6a4a2a, speed: 2, size: 0.05, life: 0.5 });
+        if (cross) boltStruck(proj.pos, proj.vel, 0xffac5e, 1.2);
+        else debris(proj.pos, { count: 3, color: 0x6a4a2a, speed: 2, size: 0.05, life: 0.5 });
         sfx.arrowHit(full ? 1.3 : 0.7 + 0.4 * pull, true);
       },
     });

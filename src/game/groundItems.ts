@@ -21,6 +21,7 @@ import { input, overPanels } from '../core/input';
 import { pointOf } from '../ui/altCursor';
 import { readCookie, writeCookie } from '../core/cookies';
 import { itemIconImage } from '../ui/itemIcons';
+import { rangedDropArt } from '../ui/gearArt';
 import { Label, ORDER, labelAt, type LabelArt } from '../ui/overlay/layer';
 import { drawText, measure, OUTLINE, roundRect, svgImage, type Measured, type TextStyle } from '../ui/overlay/paint';
 import { uiScales } from '../ui/scale';
@@ -417,7 +418,8 @@ function dropArt(d: Drop, ratio: number): LabelArt {
   const pad = { top: 2, right: 8, bottom: 2, left: 4 };
   const inner = Math.max(icon, name.h);
   const w = 2 + pad.left + icon + gap + name.w + gap + clockWidth() + pad.right, h = 2 + pad.top + inner + pad.bottom;
-  const img = svgImage(itemIconImage(d.item, Math.ceil(icon * ratio)), () => d.label.show(dropArt(d, d.ratio)));
+  const redraw = () => { if (drops.get(d.id) === d) d.label.show(dropArt(d, d.ratio)); };
+  const img = rangedDropArt(d.item, redraw) ?? svgImage(itemIconImage(d.item, Math.ceil(icon * ratio)), redraw);
   return {
     w, h,
     paint(c, s) {

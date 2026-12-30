@@ -62,7 +62,7 @@ export interface DerivedStats {
 }
 
 /** a hero's stats in the fight: his gear's, and the share every hit of his is raised by past them (Bramblebite Bitter,
- *  entities/player.ts) */
+ *  a crossbow's weight, entities/player.ts) */
 export type FightStats = DerivedStats & { damageMore?: number };
 
 // ---------------------------------------------------------------------------
@@ -106,6 +106,9 @@ export interface SkillDef {
    *  the full draw's speed, `power`), never less than `minDraw` */
   draw?: number;
   minDraw?: number;
+  /** a weapon wound already (a crossbow): the draw only brings it up to the aim, and it looses at full power the moment
+   *  its key is let go, however soon */
+  snap?: boolean;
   /** a drawn shot's damage goes with its pull to this power (2 by default: the energy the bow stored; 1, a shot loosed
    *  early still strikes in step with how far it was drawn) */
   drawCurve?: number;
@@ -117,7 +120,7 @@ export interface SkillDef {
   charged?: string;
   /** whether it draws the foes about it off the hero (an AI hero low on Health covers his retreat with it) */
   lures?: boolean;
-  icon: { glyph: string; color: string };
+  icon: { glyph: string; color: string; art?: string };
   /** VFX colors */
   color?: number;
   trailEnd?: number;
@@ -125,9 +128,16 @@ export interface SkillDef {
   damage?: number;
   missiles?: number;
   spread?: number;
+  /** a stream's bolts stray up to `spread` (rad) round the aim at first, and up to `most` after `over` s of firing
+   *  (combat/shotSpread.ts) */
+  strays?: { most: number; over: number };
   speed?: number;
   /** how hard its shot turns after a foe (a share of its way a second): it seeks the foe aimed at */
   homing?: number;
+  /** bolts a second, for a stream of them (Full Auto's) */
+  rate?: number;
+  /** a charge going off where the shot ends, `fuse` s after: its damage at its middle (`radius` and `edge` its reach) */
+  blast?: { damage: number; fuse: number };
   splitCount?: number;
   splitDamage?: number;
   range?: number;
@@ -229,6 +239,10 @@ export interface SkillDef {
    *  a shield), nothing in either (`bare`), a weapon in the main hand (`weapon`) or none there (`fist`: whatever the
    *  other holds); otherwise the key uses the fallback for the gear held */
   needs?: 'shield' | 'twoHanded' | 'dual' | 'oneHanded' | 'armed' | 'bare' | 'weapon' | 'fist';
+  /** a bow's skill that isn't a crossbow's, or the other way round: which it needs, and the skill its key casts with the
+   *  other in hand (a crossbow holds one bolt: no fan of arrows, no volley sent up; `loot/loadoutFit.ts`) */
+  holds?: 'bow' | 'crossbow';
+  swap?: string;
   fallback?: { shield?: string; twoHanded?: string; dual?: string; oneHanded?: string; bare?: string };
   /** its tuning with the weapons held one way, over its own (a two-hander's slower, heavier blows, two blades' quicker,
    *  lighter ones): `loot/loadout.ts` `forStyle` */
@@ -265,7 +279,7 @@ export type School = 'arcane' | 'fire' | 'lightning' | 'healing';
 
 /** What a loadout is kept under: how the weapons are held, the school of the one held, or `bare`: none held by a
  *  class whose weapons have schools, or both hands empty (no weapon, no shield) for one whose skills go by the gear. */
-export type HeldStyle = WeaponStyle | School | 'bare';
+export type HeldStyle = WeaponStyle | School | 'bare' | 'crossbow';
 
 /** The hands a hero with none full casts a channel from (`SkillDef.both`): one of its keys held is a hand, the
  *  first key bound to it the left's and the second the right's, two held together both. */
@@ -283,7 +297,7 @@ export interface HallDef {
 }
 
 /** What a weapon style may change of a skill. */
-export type StyleTuning = Partial<Pick<SkillDef, 'castTime' | 'damage' | 'gain' | 'spin' | 'styleNote' | 'ram' | 'frenzy' | 'combo' | 'desc'>>;
+export type StyleTuning = Partial<Pick<SkillDef, 'castTime' | 'damage' | 'draw' | 'minDraw' | 'snap' | 'gain' | 'spin' | 'styleNote' | 'ram' | 'frenzy' | 'combo' | 'desc'>>;
 
 export interface ClassDef {
   id: string;

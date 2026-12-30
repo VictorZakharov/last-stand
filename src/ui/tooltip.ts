@@ -5,6 +5,7 @@ import { SLOT_INFO, STATS } from '../data/items';
 import { rarityOf, formatStat, itemPower, statEntries, implicitsFor, isTwoHanded, fitsOffhand } from '../loot/items';
 import { G } from '../state';
 import { BLOCK } from '../data/balance';
+import { bowTraits } from '../data/classes/ranger';
 import { SCHOOLS, schoolCss } from '../data/schools';
 import { input } from '../core/input';
 import { itemIconSVG } from './itemIcons';
@@ -111,6 +112,8 @@ function card(item: Item, { header = '', other = null as Item | null, showDelta 
   const pw = itemPower(item), opw = other ? itemPower(other) : 0;
   const pdelta = showDelta && other && pw !== opw ? `<span class="tt-delta ${pw > opw ? 'up' : 'down'}">${pw > opw ? '▲' : '▼'} ${Math.abs(pw - opw)}</span>` : '';
   html += `<div class="tt-type">${r.name} ${isTwoHanded(item, cls) ? 'Two-handed ' : fitsOffhand(item, cls) ? 'One-handed ' : ''}${SLOT_INFO[item.slot].label} · Item level ${item.ilvl} · Power ${pw}${pdelta ? ' ' + pdelta : ''}</div>`;
+  const trait = bowTraits[item.base];
+  if (trait) html += `<div class="tt-stat implicit">${trait}</div>`;
   if (item.school) html += `<div class="tt-stat implicit" style="color:${schoolCss(item.school)}">School of ${SCHOOLS[item.school].name}</div>`;
   for (const [k, v] of statEntries(item.stats)) {
     const d = showDelta ? v - (other?.stats[k] || 0) : 0;
@@ -363,14 +366,18 @@ export function skillTooltip(raw: SkillDef, ofHero = true): () => TooltipContent
     if (def.lasts) bits.push(`${def.lasts}s at most from a full bar`);
     if (def.gain) bits.push(`+${def.gain} Energy per hit`);
     // (a drawn shot's castTime is what follows its release: its charge is the draw)
-    if (def.draw) bits.push(`${def.draw}s to full draw`);
+    if (def.snap) bits.push(`${def.castTime}s to reload`);
+    else if (def.draw) bits.push(`${def.draw}s to full draw`);
     else if (def.castTime >= 1) bits.push(`${def.castTime}s to charge`);
     if (def.cooldown) bits.push(`${def.cooldown}s cooldown`);
     html += `<div class="tt-foot">${bits.join(' · ')}</div>`;
     html += skillRamHTML(def);
     if (def.both) html += `<div class="tt-foot">With no staff, put it on two keys: either casts it from one hand, both together from both hands, for ${def.both.cost} Energy / sec.</div>`;
     const alt = (id?: string) => (id ? G.player.known.get(id)?.def.name : undefined);
-    if (def.needs === 'shield') {
+    if (def.holds) {
+      const other = alt(def.swap), cross = def.holds === 'crossbow';
+      html += `<div class="tt-foot">Needs a ${def.holds}.${other ? ` With a ${cross ? 'bow' : 'crossbow'} this key uses ${other}.` : ''}</div>`;
+    } else if (def.needs === 'shield') {
       const two = alt(def.fallback?.twoHanded), dual = alt(def.fallback?.dual), one = alt(def.fallback?.oneHanded);
       const alts = [two && `${two} with a two-handed weapon`, dual && `${dual} with a weapon in each hand`, one && `${one} with a one-handed weapon`].filter(Boolean);
       html += `<div class="tt-foot">Needs a shield.${alts.length ? ` Without one this key uses ${alts.join(', or ')}.` : ''}</div>`;

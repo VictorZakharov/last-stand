@@ -19,6 +19,7 @@ import type { HeldStyle } from '../types';
 const STYLE_NAME: Record<HeldStyle, string> = {
   shield: 'Weapon and shield', twoHanded: 'Two-handed weapon', dual: 'A weapon in each hand', oneHanded: 'One-handed weapon',
   arcane: 'Arcane staff', fire: 'Fire staff', lightning: 'Lightning staff', healing: 'Healing staff', bare: 'No staff',
+  crossbow: 'Crossbow',
 };
 
 type Payload = { kind: 'book'; id: string } | { kind: 'slot'; key: SkillKey };
