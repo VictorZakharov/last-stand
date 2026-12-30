@@ -15,8 +15,9 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
 - `arenaLooks.ts`, `yard.ts` stand in for what only a page draws or the village has: the painted maps, the fires, the
   trees' simple shapes, the training yard's fence. **A fire's embers and smoke draw from the fight's own random stream**,
   so `buildFire` here still takes as many numbers a puff (`EMBER_DRAWS`): one fewer parts every fight from the game's,
-  and `native.test.mjs` fails. The rest of `fx/effects.ts` and `riftBolts.ts` (18 KB) stays for that reason: they
-  roll as they draw.
+  and `native.test.mjs` fails. Effects that roll from that stream stay. The headless arenas skip the sky, floor art,
+  contact shadows and the forest's ground cover. Keep the two pauses there for the room's setup clock. Saplings
+  use separate seeds. Walls and prop surfaces still matter to collision, including the top grids.
 - `banks.ts` keeps a bank the browser refused to store on the player's own Patch saves, one value for all of them,
   behind `src/loot/keptBanks.ts`. **What persists:** a hero, his gear and records are in this browser's storage, for a
   guest and a signed-in player alike; only a bank waiting to be stored goes on the account, and only a signed-in
@@ -58,7 +59,8 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
 - `entry.ts`: what the game keeps from step to step for speed must start afresh each step here, or a save can't hold
   it: the foes' grid (`world/foeGrid.ts`), reused over steps since 2026-12-24, is met in the order it was last built in,
   and 11 tests' restored fights parted from the ones they were saved from (`stepFight` ends by `markFoeGridDirty`). The
-  required PR job runs `npm run build:patch` (types, 1 MB server limit and player package), then `crowd.test.mjs` and `native.test.mjs` on the emitted server.
+  required PR job runs `npm run build:patch` (types, 1 MB server limit and player package), then `roomBuild.test.mjs` on the transforms and
+  `crowd.test.mjs` and `native.test.mjs` on the emitted server.
   Run the full `npm run patch:test` locally
   after a change to the fight, or to a module `presentation.ts` swaps out (before that check, two merges added
   exports its stand-ins lacked, and it no longer built;
@@ -112,6 +114,9 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   fights and is written every second. Single-number lists usually refer to a row or an arena object. Encode the
   next row with one tag, keeping the reader and writer in sync across gaps and repeated links. A link can also
   be an ordinary list. Always rebuild it as a fresh list and keep the old list tags readable (`pack.test.mjs`).
+- `packTables.ts` runs after closure capture. It packs literal arrays and objects made once per room together
+  with raw DEFLATE. Keep `tables.ts` first in `entry.ts`. Each room decodes fresh copies. Keep objects made inside
+  functions, holes, negative zero, special prototypes, spreads and computed fields in JavaScript.
 - `played.mjs` plays a scripted fight (four heroes with every kind of blow, falls, votes, two mob players) and plays
   on from any of its saves beside it, comparing all that is said and the whole state. `saves.mjs` has the cases by
   arena: a crowd, a hero leaving, every boss the arena has (a new one is met by itself), and a room of 90 s taken up
@@ -129,6 +134,10 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   protocol at build time. It reads the tree presets from crypt.ts and forest.ts. If another module starts
   choosing presets, include it too. Keep terrain geometry, random draws and CPU pose scripts. The size test counts
   all the emitted JS together against a decimal MB ([server limits](https://docs.patch.gg/llms.txt)).
+- `quiet.ts` marks unused calls to the room's stand-ins and specific visual effects for tree shaking. Check both
+  the arguments and the implementation before adding one. Keep calls that roll, carry gameplay callbacks or
+  return a handle the fight reads. `roomBuild.test.mjs` checks the transforms in CI. Compare the final package
+  tick by tick with the previous one using `compare.mjs` too.
 - `recovery.js` keeps a fight, wave or duel, by one checkpoint a second (`peer.save()`) and the validated inputs since.
   A restart builds the arena again, takes the checkpoint up a body a tick, then replays the tail at up to four steps
   and 96 inputs a tick, discarding historical sends. A running mark of all that is said since the checkpoint must come
@@ -177,9 +186,11 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   write such a name whole somewhere.
 - `weigh.ts`: `PATCH_WEIGH=1 npm run patch:server` writes `dist/weights.txt`, each module's bytes, heaviest first, and
   who imports it. **Read it when the server grows:** one import of something drawn brings its whole chain (a chess
-  chair's hands were 24 KB of finger bones). The server was 819,630 bytes on 2026-12-27, 945 KB before that.
+  chair's hands were 24 KB of finger bones). The 2026-12-30 build went from 995,115 to 928,577 bytes.
 - `vite.config.ts` reuses the worker swaps, inlines the boss chunks and scopes the fight's globals to one
-  factory call. Keep real gameplay in the shared modules. No runtime code generation or Node imports in the output.
+  factory call. Only this build sets `PATCH_ROOM`. Each `Player` stepped here has a brain and uses
+  `heroBodies.ts` for cast origins. Guests are `HeroCopy`. Only a receiving page needs an AI hero's playback buffers.
+  Keep real gameplay in the shared modules. No runtime code generation or Node imports in the output.
 
 `npm run patch:server` builds into this folder's ignored dist/server, and fails past 1,000,000 bytes (the files are
 left there to weigh). `npm run patch:test` type-checks the
