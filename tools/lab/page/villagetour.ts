@@ -830,7 +830,7 @@ async function flight(lab: Lab, plant: false | 'snap' | 'hitch' | 'hidden' | 'su
   if (sunMoved) problems.push(`the time of day moved during the tour (${sunMoved})`);
   if (grassFarSeen()) problems.push('the grass saving was left lifted after the tour ended');
   if (heroHidden.length) problems.push(`the hero disappeared for ${heroHidden.length} frames (${heroHidden[0]})`);
-  if (heroInShot.length) problems.push(`the hero blocked a landmark for ${heroInShot.length} frames (${heroInShot[0]})`);
+  if (heroInShot.length) problems.push(`hero in ${heroInShot.length} landmark frames (${heroInShot[0]})`);
   if (!G.player.obj.visible && heroWasShown) problems.push('the hero was not shown again after the tour');
   // (a PC loaded by others slows every frame alike: a hitch is a frame over the limit and well over the run's usual)
   const usual = [...allFrames].sort((a, b) => a - b)[Math.floor(allFrames.length / 2)] ?? 0;
