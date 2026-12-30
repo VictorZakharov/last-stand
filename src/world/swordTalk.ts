@@ -13,15 +13,17 @@ import type { Man, SwordPickup } from './swordPickup';
 type Who = 'odo' | 'smith';
 /** each line: whose, when it's said, how long it's up (s) */
 export const TALK: readonly { who: Who; at: number; line: string; long: number }[] = [
-  { who: 'odo', at: 0.35, line: 'Hello there! How’s life?', long: 2.1 },
-  { who: 'smith', at: 2.6, line: 'Hot. Same as ever.', long: 1.9 },
-  { who: 'odo', at: 4.7, line: 'I’m here for the swords.', long: 2 },
-  { who: 'smith', at: 6.9, line: 'Yep. All six, packed.', long: 2 },
-  { who: 'odo', at: 9.1, line: 'Too heavy for one! Take a side?', long: 2.1 },
-  { who: 'smith', at: 11.2, line: 'Aye.', long: 1.2 },
+  { who: 'odo', at: 0.35, line: 'Hello there! How’s life?', long: 2.25 },
+  { who: 'smith', at: 2.75, line: 'Hot. Same as ever.', long: 1.9 },
+  { who: 'odo', at: 4.85, line: 'I’m here for the swords.', long: 2.15 },
+  { who: 'smith', at: 7.2, line: 'Yep. All six, packed.', long: 2 },
+  { who: 'odo', at: 9.4, line: 'Too heavy for one! Take a side?', long: 2.35 },
+  { who: 'smith', at: 11.75, line: 'Aye.', long: 1.2 },
 ];
+/** the line he shows the crate's size on, and how long after it begins he looks back up from it (s) */
+const HEAVY = 4, LOOKS_UP = 0.8;
 /** the whole of it (s), and the handshake's */
-const LONG = 12.1, SHAKE = { from: 0.1, to: 2.8 };
+const LONG = 12.65, SHAKE = { from: 0.1, to: 2.8 };
 
 /** what a line's sayer shows with an open hand as he says it, by the line: from when, and how long he looks at it (s) */
 const SHOWN: Partial<Record<number, { what: 'fire' | 'crate'; from: number; looks: number; /** the hand that shows it, his left (0) or right */ hand?: 0 | 1 }>> = {
@@ -104,10 +106,10 @@ export function* talks(man: Man, who: Who, pickup: SwordPickup): Work {
       shows.dir.normalize();
       life.left = i ? null : shows;
       life.right = i ? shows : null;
-    } else if (who === 'odo' && t > 9.1 && t < 11) {
+    } else if (line === HEAVY && spoken < TALK[HEAVY].long - 0.2) {
       // (his arms opened at the size of it, his eyes on it)
-      life.look = pickup.seen(man, t < 9.9 ? crate : face);
-      const wide = 0.24 + 0.06 * smooth(Math.min(1, (t - 9.1) / 0.7));
+      life.look = pickup.seen(man, spoken < LOOKS_UP ? crate : face);
+      const wide = 0.24 + 0.06 * smooth(Math.min(1, spoken / 0.7));
       for (const s of [1, -1]) {
         // (its length between his palms, thumbs up)
         const open = { key: 'opens', at: life.mine(s * wide, 1.05, 0.34), dir: life.mineWay(s, -0.25, 0).normalize(), r: 0.01, elbow: 0.2, flat: life.mineWay(-s * 0.1, 0.05, 1), curl: 0.24, loose: true };

@@ -101,7 +101,8 @@ export class SwordPickup {
     this.lay();
   }
   private other(): CrateBox { return this.boxes[0] === this.box ? this.boxes[1] : this.boxes[0]; }
-  private stacked(box: CrateBox): void { box.put('stack', STACK.x, groundThere(STACK.x, STACK.z) + CRATE.high + 0.012, STACK.z, STACK.yaw + 0.06); }
+  /** (turned end for end, so that it's the right way round as he sets it on the trestles from the lawn's side) */
+  private stacked(box: CrateBox): void { box.put('stack', STACK.x, groundThere(STACK.x, STACK.z) + CRATE.high + 0.012, STACK.z, STACK.yaw + 0.06 + Math.PI); }
 
   /** The crate left in Odo's shop; the next is the one on the stack. */
   leave(): void {

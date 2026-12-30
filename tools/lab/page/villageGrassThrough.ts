@@ -6,8 +6,9 @@
 // the trees...) and the posts that stand in the grass without one (the notice board's, the yard's corners and gate),
 // rays come straight down every 5 cm at what's built, as a raycast meets it (`rayChunks`): wherever a ray meets a
 // solid under `SOLID_RANGE` over ground the grass grows on (the meadow's mask, as the blades read it), the map must
-// hold a solid there no higher than the ray met. Pictured close to at noon by a seat log, a street lamp and the notice
-// board, the grass growing up to each, and the campfire's ring of stones close to by day and by night. `canary` takes one prop out of the map,
+// hold a solid there no higher than the ray met. What comes to the forge's lawn after the grass is grown, the spare
+// crates and the hay crib its donkey's crew brings, is read once they're there. Pictured close to at noon by those, a
+// seat log, a street lamp and the notice board, the grass growing up to each, and the campfire's ring of stones close to by day and by night. `canary` takes one prop out of the map,
 // which must be found.
 import {
   Box3, DataTexture, InstancedMesh, Mat4, Mesh, Node, Raycaster, SkinnedMesh, Texture, Vec2, Vec3,
@@ -25,6 +26,7 @@ import { viewBy } from './villageHallCull';
 import { faultsSoFar } from '../../../src/engine/said';
 import { CROWD_LAYER, HERO_SHADOW_LAYER } from '../../../src/core/layers';
 import type { LightsChecked } from './villageLights';
+import { untilInRealTime } from './villageWaits';
 
 /** The game's modules this measures, loaded as it runs: an `--ab` against a commit from before the grass's map (main
  *  before #679) has neither, and takes its pictures alone. */
@@ -46,6 +48,26 @@ async function gameModules(): Promise<Game | null> {
   return 'instancesAsBuilt' in culling ? { solids, culling } : null;
 }
 
+/** What the forge's crew stands on the lawn once it has come, or none on a commit from before it. */
+async function broughtLater(lab: Lab): Promise<Foot[]> {
+  const plans = import.meta.glob<typeof import('../../../src/data/swordPickup')>('../../../src/data/swordPickup.ts');
+  const crews = import.meta.glob<typeof import('../../../src/game/swordPickup')>('../../../src/game/swordPickup.ts');
+  const planLoad = Object.values(plans)[0];
+  const crewLoad = Object.values(crews)[0];
+  if (!planLoad || !crewLoad) return [];
+  const { HAY, STACK } = await planLoad();
+  const { pickupNow } = await crewLoad();
+  await untilInRealTime(lab, () => !!pickupNow.pickup, CREW_FRAMES);
+  if (!pickupNow.pickup) throw new Error("lab: village: the forge's crew never came");
+  return [
+    { x: STACK.x, z: STACK.z, r: CRATE_REACH, what: "the forge's spare crates" },
+    { x: HAY.crib.x, z: HAY.crib.z, r: Math.hypot(...HAY.crib.half), what: "the forge's hay crib" },
+  ];
+}
+
+/** how many frames the forge's crew has to come (it's built behind the lobby), and how far a crate reaches (m) */
+const CREW_FRAMES = 1200;
+const CRATE_REACH = 0.6;
 /** the mask's reading under which no blade roots (meadow.ts: `smoothstep(0.3, 0.7, grows)`) */
 const ROOTS_FROM = 0.3;
 /** how far apart the rays come down over a footprint (m), and from how high */
@@ -315,8 +337,9 @@ function withoutFoot(maps: Maps, foot: Foot): Maps {
   return { ...maps, solids };
 }
 
-/** The spots pictured close to: a seat log, the street lamp nearest the campfire and the notice board. */
-function picturedSpots(): { label: string; at: Vec3 }[] {
+/** The spots pictured close to: what the forge's crew brought, a seat log, the street lamp nearest the campfire and the
+ *  notice board. */
+function picturedSpots(later: Foot[] = []): { label: string; at: Vec3 }[] {
   const lamps = G.arena.village!.obstacles.filter((o) => Math.abs(o.h - LAMPS.high) < 1e-6 && Math.abs(o.r - 0.35) < 1e-6);
   const fire = new Vec2(CAMPFIRE[0], CAMPFIRE[1]);
   const away = (o: { x: number; z: number }): number => fire.distanceTo(new Vec2(o.x, o.z));
@@ -326,19 +349,20 @@ function picturedSpots(): { label: string; at: Vec3 }[] {
     label: `seat log ${k + 1} by the campfire`,
     at: new Vec3(CAMPFIRE[0] + Math.cos(angle) * 2.2, 0.2, CAMPFIRE[1] + Math.sin(angle) * 2.2),
   }));
-  const spots = [...logs, { label: 'the notice board', at: new Vec3(NOTICE.x, 0.3, NOTICE.z) }];
+  const crates = later.map(({ what, x, z }) => ({ label: what, at: new Vec3(x, 0.3, z) }));
+  const spots = [...crates, ...logs, { label: 'the notice board', at: new Vec3(NOTICE.x, 0.3, NOTICE.z) }];
   if (nearest) spots.push({ label: 'a street lamp', at: new Vec3(nearest.x, 0.3, nearest.z) });
   return spots;
 }
 
 /** The pictures: the grass by each prop close to at noon, and the campfire's stones by day and by night. */
-async function pictures(lab: Lab): Promise<Pictured[]> {
+async function pictures(lab: Lab, later: Foot[] = []): Promise<Pictured[]> {
   const facing = lab.player.facing;
   lab.player.facing = PICTURE_FACING;
   holdHour(NOON);
   await lab.step(2);
   // (from above alone: the low close-ups stood in the grass, a wall of blades before the camera)
-  const moments: Pictured[] = picturedSpots().flatMap((spot) => PICTURE_FROM.map((distance) =>
+  const moments: Pictured[] = picturedSpots(later).flatMap((spot) => PICTURE_FROM.map((distance) =>
     lab.picture(`${spot.label}, ${distance} m off`, ['above'], [], { at: spot.at, distance })));
   const stones = new Vec3(CAMPFIRE[0], 0.1, CAMPFIRE[1]);
   for (const hour of STONES_AT) {
@@ -422,9 +446,14 @@ export async function grassNotThroughProps(lab: Lab, canary: boolean): Promise<L
   }
   game = loaded;
   const maps = readMaps();
-  const feet = footprints();
+  const standing = footprints();
+  const later = await broughtLater(lab);
+  const feet = [...standing, ...later];
   const under = pointsUnder(maps, feet, builtMeshes());
-  const propsMet = new Set(under.map((point) => point.foot)).size;
+  const footsMet = new Set(under.map((point) => point.foot));
+  const propsMet = footsMet.size;
+  const unmet = later.filter((foot) => !footsMet.has(foot));
+  if (unmet.length) throw new Error(`lab: village: no ray met ${unmet.map(({ what }) => what).join(' or ')}`);
   if (under.length < LEAST_UNDER) throw new Error(`lab: village: rays met only ${under.length} points under props`);
   const missed = through(maps, under);
   const lines = [
@@ -444,7 +473,7 @@ export async function grassNotThroughProps(lab: Lab, canary: boolean): Promise<L
   // depth the page can read; three's targets it was drawn into before, `grassDrawn.ts`, are gone, and the seat logs
   // are seen by the page's own screenshots instead)
   lines.push('the grass drawn: not read (the engine draws it by a look of its own)');
-  const pictured = await pictures(lab);
+  const pictured = await pictures(lab, later);
   // (the low close-ups of the seat logs' feet first: the review's own angle)
   const low = pictured.filter((moment) => moment.label.includes("'s foot, low"));
   const moments = [...await seatLogsSeen(lab), ...low, ...pictured.filter((moment) => !low.includes(moment))];

@@ -2,10 +2,8 @@
 // (places/forge.ts) in its frame: a beam on four splayed legs each, braced across, worn along its top.
 import { type Batch } from './forgeKit';
 import { FORGE } from '../data/forge';
-import { TRESTLES } from '../data/swordPickup';
+import { TRESTLE_STAND, TRESTLES } from '../data/swordPickup';
 
-/** how far either side of the crate's middle each stands, along it (m), its beam's length, and its legs' spread */
-const STANDS = { apart: 0.36, long: 0.74, beam: 0.075, foot: { along: 0.3, out: 0.17 } };
 const OAK = [0x6f553a, 0x7a5d3f, 0x64492f] as const;
 
 /** A point by the crate, x across it and z along it, in the forge's frame. */
@@ -16,7 +14,7 @@ export function byTrestles(x: number, z: number): [number, number] {
 }
 
 export function layTrestles(wood: Batch, iron: Batch): void {
-  const { apart, long, beam, foot } = STANDS, top = TRESTLES.high - 0.002, turn = TRESTLES.yaw - FORGE.facing;
+  const { apart, long, beam, foot } = TRESTLE_STAND, top = TRESTLES.high - 0.002, turn = TRESTLES.yaw - FORGE.facing;
   const at = (x: number, y: number, z: number): [number, number, number] => { const [a, b] = byTrestles(x, z); return [a, y, b]; };
   for (const s of [-1, 1]) {
     const z = s * apart, [x0, z0] = byTrestles(0, z);

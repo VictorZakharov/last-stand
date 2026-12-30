@@ -59,6 +59,16 @@ Hollis's sides are his table's, wherever he turns. `--near` takes `legs`, `left`
 `3`) plays what's pictured on frames of uneven lengths, from that one of the four, as a slow PC draws him. His rounds'
 numbers come from `npm run lab -- scholarday`.
 
+A man of the village walks alone on plain ground, the smith, Odo as he goes out of doors or Bertram: on straight, round a
+corner, stopped, and back. How he carries himself over his steps is said with it (his arms' swing, his shoulders against
+his hips, his head and how hard his body drops, his knees' bend, his steps' length and pace):
+
+```bash
+npm run pose -- --walker smith --seconds 7 --views left,front,back --at 1.6,1.8,2,2.2,2.4   # one stride
+npm run pose -- --walker smith --from carry --seconds 12 --views corner --film              # the swords' crate in his arms
+npm run pose -- --walker smith --seconds 7 --views left --film --tries "workWalk.on=0|1"    # the bare gait beside his
+```
+
 Trying one pose after another, keep the studio up: its page and his room stay built, and a try takes one to three seconds.
 Values the code names with `tunable` are set live, so nothing is loaded again; a save of the code loads the page again by
 itself, 10 to 30 s.

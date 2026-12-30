@@ -3,12 +3,12 @@
 // him, the crate carried out between them; then off with him (smithTrip.ts). In the forge's frame.
 import { Vec3 } from '../engine/api/index.ts';
 import { SWORD_RACK } from '../data/forge';
-import { MEETS } from '../data/swordPickup';
+import { HAY, MEETS, SPARE_WAY } from '../data/swordPickup';
 import { smooth } from '../util';
 import { type CrateBox, ON } from './crateBox';
 import { byRopes, takesRope } from './crateCarry';
 import { CART, CRATE } from './donkeyCart';
-import type { Work } from './errands';
+import type { Mark, Work } from './errands';
 import type { ForgeParts } from './forgeTools';
 import { oneSword, type SwordPlace } from './oneSword';
 import type { SmithLife } from './smithLife';
@@ -71,17 +71,24 @@ function* packs(man: Man, life: SmithLife, pickup: SwordPickup, box: CrateBox, p
     () => { life.doing = 'pack'; parts.hang(--life.hung); }, () => { box.fill(k + 1); pickup.tell.clink(box.point(0, 0.15, 0)); });
 }
 
-/** The crate on the stack taken up across him and set on its trestles, for the next load. */
+/** how far off a crate's middle he stands with it across his arms (m) */
+const HOLDS = 0.53;
+
+/** The crate on the stack taken up across him and set on its trestles, for the next load: come to it round the cart's tail
+ *  and the trestles' far end, set down from the lawn's side of them, and back the way he came. The sword rack stands
+ *  between the stack and the forge, and by a way laid from the two crates alone he walked through it and the trestles. */
 export function* nextCrate(man: Man, life: SmithLife, pickup: SwordPickup, to: { x: number; z: number; yaw: number; high: number }): Work {
   life.doing = 'crate';
   const { box } = pickup, half = CRATE.long / 2;
-  const beside = (x: number, z: number, yaw: number, off: number): { x: number; z: number; yaw: number } => ({ x: x + Math.cos(yaw) * off, z: z - Math.sin(yaw) * off, yaw: yaw - Math.PI / 2 });
-  yield* life.walk(pickup.mark(man, beside(box.at.x, box.at.z, box.yaw, 0.53)));
+  // (on its right side, facing it across)
+  const by = (p: { x: number; z: number }, yaw: number): Mark => pickup.mark(man, { x: p.x - Math.cos(yaw) * HOLDS, z: p.z + Math.sin(yaw) * HOLDS, yaw: yaw + Math.PI / 2 });
+  const way = SPARE_WAY.map((p) => pickup.spot(man, p));
+  yield* life.walk(by(box.at, box.yaw), ...way);
   const across = (share: number): void => {
     // (its length runs from his one hand to the other, a hand under each end)
     for (const i of [0, 1] as const) {
-      const end = i ? -1 : 1;
-      pickup.hand(man, i, 'ends', box.point(0.03, 0.1, end * (half + 0.012)), box.way(0, 0, end), 0.01, 0.5, box.way(-1, -0.15, 0));
+      const end = i ? 1 : -1;
+      pickup.hand(man, i, 'ends', box.point(-0.03, 0.1, end * (half + 0.012)), box.way(0, 0, end), 0.01, 0.5, box.way(1, -0.15, 0));
     }
     life.look = pickup.seen(man, box.point(0, 0.3, 0));
     life.settle(0.3 - 0.24 * share, 0, 0.06 - 0.05 * share);
@@ -90,17 +97,20 @@ export function* nextCrate(man: Man, life: SmithLife, pickup: SwordPickup, to: {
   yield* life.act(0.7, () => across(0));
   box.on = 'hands';
   yield* life.act(0.75, (s) => { box.at.y = low + (up - low) * smooth(s); across(smooth(s)); });
-  // (carried across him, wherever he turns)
+  // (carried across him, wherever he turns: what it was off his arms as he took it up is let go as he sets off. Drawn
+  // after him instead, it hung back into his apron at every step)
   const at = V(), g = man.ground, c = Math.cos(g.yaw), s = Math.sin(g.yaw);
+  let offX = NaN, offZ = NaN;
   life.bring = () => {
-    life.mine(0, 0, 0.53, at);
-    const k = 1 - Math.exp(-14 * life.dt), x = g.x + at.x * c + at.z * s, z = g.z - at.x * s + at.z * c;
-    box.at.set(box.at.x + (x - box.at.x) * k, up + 0.008 * Math.sin(x * 9 + z * 7), box.at.z + (z - box.at.z) * k);
-    box.yaw = life.at.yaw + g.yaw + Math.PI / 2;
+    life.mine(0, 0, HOLDS, at);
+    const x = g.x + at.x * c + at.z * s, z = g.z - at.x * s + at.z * c, keeps = Math.exp(-6 * life.dt);
+    offX = (Number.isNaN(offX) ? box.at.x - x : offX) * keeps;
+    offZ = (Number.isNaN(offZ) ? box.at.z - z : offZ) * keeps;
+    box.at.set(x + offX, up + 0.008 * Math.sin(x * 9 + z * 7), z + offZ);
+    box.yaw = life.at.yaw + g.yaw - Math.PI / 2;
     across(1);
   };
-  const back = beside(box.at.x, box.at.z, box.yaw, 1.25), near = beside(to.x, to.z, to.yaw, 1.15);
-  yield* life.walk(pickup.mark(man, beside(to.x, to.z, to.yaw, 0.53)), pickup.spot(man, [back.x, back.z]), pickup.spot(man, [near.x, near.z]));
+  yield* life.walk(by(to, to.yaw));
   life.bring = null;
   const { x, y, z } = box.at, yaw = box.yaw, turn = Math.atan2(Math.sin(to.yaw - yaw), Math.cos(to.yaw - yaw));
   yield* life.act(0.85, (t) => {
@@ -114,4 +124,5 @@ export function* nextCrate(man: Man, life: SmithLife, pickup: SwordPickup, to: {
   life.left = life.right = null;
   life.look = null;
   yield* life.act(0.4, () => life.settle(0.05));
+  yield* life.walk(pickup.mark(man, HAY.back), ...way.slice(1).reverse(), ...HAY.way.slice(0, 2).map((p) => pickup.spot(man, p)).reverse());
 }

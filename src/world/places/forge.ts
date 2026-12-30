@@ -6,6 +6,7 @@ import * as shapes from '../../engine/api/shapes/index.ts';
 import {
   ANVIL, BELLOWS, BENCH, COAL, FORGE, FRAME, GRINDSTONE, HEARTH, LANTERNS, QUENCH, STOCK, SWORD_RACK,
 } from '../../data/forge';
+import { COMES_LATER } from '../../data/forgeSolids';
 import { TRESTLES } from '../../data/swordPickup';
 import { seeThrough } from '../../core/seeThrough';
 import type { Obstacle } from '../../types';
@@ -14,8 +15,10 @@ import { buildFire, firesMoved, type FireSpec } from '../fire';
 import { hearthSoot, layFloor, layHearth, layStack, layWalls, raiseFrame, raiseRoof, roofAt, slateRoof } from '../forge';
 import { Batch, forgeMats, type ForgeMats } from '../forgeKit';
 import { buildTools, type ForgeParts } from '../forgeTools';
+import { rasterizeSubtree } from '../meadowSolids';
 import type { PlaceKit } from '../placeKit';
 import { byTrestles, layTrestles } from '../trestles';
+import { VILLAGE_MEADOW_HALF } from '../villageMaskData';
 
 /** The fire's light over what's round it: its colour, how far it reaches (m), how soft it is close to (m squared, in its
  *  decay, as the campfire's), and its strength by night and by day. It takes the place of one of the stair lamps' unlit
@@ -115,6 +118,24 @@ function solids(root: Node, { wall, M, obstacles }: PlaceKit): void {
   root.remove(chimney);
 }
 
+/** how far past its boards a crate's rope handles stand out (m) */
+const JUTS = 0.075;
+
+/** What's stood on the lawn only as the donkey's crew comes, behind the lobby, told to the grass now: it reads what it
+ *  grows under once, as the village is built, and grew up through the crates and the crib that came after. */
+function standsLater(scene: Node): void {
+  const things = new Node(), told = new Node(), material = new LitMaterial();
+  for (const { x, z, yaw, half, high, from = 0 } of COMES_LATER) {
+    const block = new Mesh(shapes.box((half[0] + JUTS) * 2, high - from, (half[1] + JUTS) * 2), material);
+    block.position.set(x, (high + from) / 2, z);
+    block.rotation.y = yaw;
+    things.add(block);
+  }
+  told.name = 'stood here later';
+  told.userData.solidsPatch = rasterizeSubtree(things, VILLAGE_MEADOW_HALF);
+  scene.add(told);
+}
+
 /** Its lanterns, a frame of iron round lit panes, each on a chain from its hook: lit as the street's are, by the hour. */
 function lanterns(root: Node, { M }: PlaceKit): void {
   const iron = new Batch(1, 4811), glass = new Batch(1, 4812);
@@ -167,6 +188,7 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
   lanterns(root, kit);
   yield;
   solids(root, kit);
+  standsLater(kit.scene);
   kit.chimneys.push(root.localToWorld(new Vec3(HEARTH.x, smokes, HEARTH.stack.z)));
   const fire = new ForgeFire(root, kit);
   const built: Forge = { root, mats: M, parts, fire, obstacles: kit.obstacles, step: null };

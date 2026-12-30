@@ -40,6 +40,12 @@ test('the scholar\'s round is read as the keeper\'s task is', () => {
   assert.equal(asked.keeper, null);
 });
 
+test('who walks is read as the keeper\'s task is', () => {
+  const asked = readArguments(['--walker', 'smith', '--from', 'carry', '--seconds', '7']);
+  assert.deepEqual(asked.walker, { task: 'smith', from: 'carry', after: 0, seconds: 7 });
+  assert.equal(asked.keeper, null);
+});
+
 test('the merchant\'s task is read as the keeper\'s is', () => {
   const asked = readArguments(['--merchant', 'stock', '--from', 'first jar', '--seconds', '2.4']);
   assert.deepEqual(asked.merchant, { task: 'stock', from: 'first jar', after: 0, seconds: 2.4 });

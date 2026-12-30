@@ -12,6 +12,7 @@ import { speaking, speaksFrom, speechPose } from '../audio/speech';
 import { offDuty, setErrand } from '../chess/villagers';
 import { cartSounds } from '../core/sounds/cart';
 import { readyFace } from '../core/textures';
+import { LIES } from '../data/forgeSolids';
 import { HAY, STACK } from '../data/swordPickup';
 import { heroDetail } from '../entities/models/armor';
 import { donkeySteps, type Donkey } from '../entities/models/donkey';
@@ -111,7 +112,7 @@ function run({ donkey, cart, pile, crates, lowest, odo: figure }: Crew, at: Forg
   hangShopDoor(scene);
   scene.add(rope.mesh, lowest.node);
   lowest.swords.forEach((sword) => { sword.visible = false; });
-  lowest.node.position.set(STACK.x, 0.016, STACK.z);
+  lowest.node.position.set(STACK.x, LIES, STACK.z);
   lowest.node.rotation.y = STACK.yaw;
   const carried = buildCarried(at.mats, 'sword'), racking = buildCarried(at.mats, 'racked sword'), rack = new ShopRack(at.mats);
   at.root.add(carried.node);

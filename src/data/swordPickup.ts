@@ -5,10 +5,19 @@ import { deliveryLane } from './deliveryLane';
 
 export interface Place { x: number; z: number; yaw: number }
 
+/** The swords' crate (m): its length, width and height, its boards' thickness, and how high its ropes' grips are. */
+export const CRATE = { long: 1.12, wide: 0.42, high: 0.34, board: 0.02, grip: 0.235 };
+/** Each of the two trestles it's packed on: how far either side of its middle they stand, along it (m), a beam's length
+ *  across it and its thickness, and how far its feet spread. */
+export const TRESTLE_STAND = { apart: 0.36, long: 0.5, beam: 0.075, foot: { along: 0.23, out: 0.17 } };
+
 /** the crate on its trestles, off the sword rack's outer end: its middle, its length's way, how high it stands on them */
-export const TRESTLES: Place & { high: number } = { x: 12.88, z: -18.32, yaw: -0.7, high: 0.6 };
+export const TRESTLES: Place & { high: number } = { x: 12.81, z: -18.38, yaw: -0.7, high: 0.6 };
 /** the empty crates kept for the next loads, one on another by the forge's far corner: the lowest's middle */
 export const STACK: Place = { x: 11.89, z: -19.83, yaw: -0.35 };
+/** the smith's way to them from the donkey's head: down beside the cart, round its tail, and in between the trestles' far
+ *  end and the hay crib */
+export const SPARE_WAY: readonly Spot[] = [[14.13, -15.61], [13.23, -16.69], [11.89, -17.55], [11.88, -18.40]];
 /** the donkey as it waits, its saddle over this: on the forge's left, its nose to the road, the cart's tail to the crate */
 export const WAITS: Place = { x: 12.62, z: -13.71, yaw: -0.1 };
 

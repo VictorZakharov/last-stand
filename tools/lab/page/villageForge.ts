@@ -13,6 +13,7 @@ import { pickupNow } from '../../../src/game/swordPickup';
 import { fromShop } from '../../../src/world/shopWay';
 import { LOAD } from '../../../src/world/swordPickup';
 import { TALK } from '../../../src/world/swordTalk';
+import { filmCrate, filmOrder, LOOKS_ON } from './forgeCrate';
 import { stand } from './houses';
 import type { Lab, Report } from './lab';
 import { canvasOf, readOpaque } from './pixels';
@@ -59,23 +60,34 @@ export async function forgeDelivery(lab: Lab, canary: boolean) {
   return { lines, problems, caught: canary ? delivered && missed && problems.length === 1 : null };
 }
 
+/** What of the forge is watched, and whether it's filmed. */
+interface Watched {
+  film: boolean;
+  canary: boolean;
+  packing: boolean;
+  dialogue: boolean;
+  crate?: boolean;
+  whole?: boolean;
+}
+
 /** Watch one order in the real forge. Seek between stations with the round's own tick; film at normal speed. */
-export async function watchForge(
-  lab: Lab, options: { film: boolean; canary: boolean; packing: boolean; dialogue: boolean },
-): Promise<Report> {
+export async function watchForge(lab: Lab, options: Watched): Promise<Report> {
   const send = (window as Window & {
     __forgeFrame?: (name: string, index: number, jpeg: string) => Promise<void>;
   }).__forgeFrame;
   if (options.film && !send) throw new Error('Missing forge film writer');
   await toVillage(lab);
-  await stand(lab, forgeToWorld(1, 5), Math.PI);
+  const fromAbove = options.crate || options.whole;
+  await stand(lab, fromAbove ? LOOKS_ON : forgeToWorld(1, 5), Math.PI);
   await untilInRealTime(lab, () => !!pickupNow.pickup && !!smithNow.afresh, 1200);
   const smith = smithNow.life, shop = forge.built, order = pickupNow.pickup;
   if (!smith || !shop || !order || !smithNow.afresh) throw new Error('Missing forge crew');
   smithNow.afresh(SWORD_RACK.slots - 1);
   const seek = (doing: string): void => {
     for (let i = 0; i < 6000 && smith.doing !== doing; i++) stepForge(0.05);
-    if (smith.doing !== doing) throw new Error('Smith stopped at ' + smith.doing + ' before ' + doing);
+    if (smith.doing === doing) return;
+    const { x, z } = smith.stands;
+    throw new Error(`Smith stopped at ${smith.doing} (${x}, ${z}) before ${doing}`);
   };
   const at = (x: number, y: number, z: number): Vec3 => shop.root.localToWorld(new Vec3(x, y, z));
   const area = { left: 0, top: 0, width: innerWidth, height: innerHeight };
@@ -83,6 +95,7 @@ export async function watchForge(
     const { forgeVoices } = await import('./forgeVoices');
     return forgeVoices(lab, smith, seek, options.canary, send);
   }
+  if (send && fromAbove) return (options.crate ? filmCrate : filmOrder)(lab, smith, seek, send);
   const counts: Record<string, number> = {};
   async function frame(name: string): Promise<void> {
     if (!send) {
