@@ -154,12 +154,24 @@ const crowded = (): boolean => !packedAsIs && ((full && (spareArea >= REPACK_SPA
   || spareArea >= REPACK_WANTED * wantedArea || placedArea - spareArea <= REPACK_LIVE * side * side))
   || (side - nextY < NEAR_FULL * side && spareArea >= REPACK_SPARE * side * side));
 
+/** Whether it's packed again next frame though it isn't full: a screen that grew it is gone (`shrinkAtlas`). */
+let shrinks = false;
+/** The atlas packed again next frame, down to `to` px a side where what's painted still fits that well: what a screen
+ *  kept ready grew it to is given back as it closes, and never held for the rest of the visit (`ui/guide/turning.ts`:
+ *  the guide's pages take it from 2560 px to 5120, 26 MB on the GPU to 105). */
+export function shrinkAtlas(to: number): void {
+  if (side <= to) return;
+  shelfFloor = Math.min(shelfFloor, to);
+  shrinks = true;
+}
+
 /** Whether the atlas should be emptied for every label shown to be painted again: full of slots given back, or
  *  too small for what's shown (grown as it's emptied). */
-export const atlasCrowded = (): boolean => crowded() || pendingSide > 0;
+export const atlasCrowded = (): boolean => crowded() || pendingSide > 0 || shrinks;
 
 /** Why the atlas would be emptied now, as a harness says it: given back, too small, or none. */
-export const crowdedWhy = (): string => (pendingSide ? 'too small' : crowded() ? 'full of slots given back' : 'none');
+export const crowdedWhy = (): string => (pendingSide ? 'too small' : crowded() ? 'full of slots given back'
+  : shrinks ? 'larger than it needs' : 'none');
 
 /** The atlas's side for labels painted at `ratio` canvas pixels per px of their art. */
 function sideFor(ratio: number): number {
@@ -178,6 +190,7 @@ export const atlasOutgrown = (ratio: number): boolean => sideFor(ratio) > side;
 export function clearAtlas(ratio: number, holds = 0): void {
   shelfFloor = Math.max(shelfFloor, pendingSide);
   pendingSide = 0;
+  shrinks = false;
   const wanted = sideForLabels(ratio, shelfFloor, holds / REPACK_LIVE);
   if (wanted !== side) {
     side = wanted;
@@ -213,7 +226,7 @@ export function freeSlot(slot: Slot): void {
 /** The context a label is painted on, cleared over its slot and held to it, and how far along it the slot starts
  *  (px: the art's own place). */
 export function paintAt(slot: Slot, stream = false): { c: CanvasRenderingContext2D; x: number } {
-  return rows.paint(slot, stream && overlayCanStream());
+  return rows.paint(slot, stream && overlayCanStream(), overlayCanStream());
 }
 
 /** The label painted on `slot` done, sent with the frame (`sendPainted`): false where it can't be yet (the engine

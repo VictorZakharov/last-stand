@@ -1,6 +1,7 @@
 // `npm run lab -- guidewalk`: its command line (help, options) and its work on a side (node/commands/AGENTS.md).
 import { asText, picturePairs, problemsIn, textWithPictureFiles, tunesFrom } from '../commandKit.mjs';
 import { SETUP_OPTIONS, COMMON_OPTIONS } from '../optionKit.mjs';
+import { whyFrozen } from '../freezes.mjs';
 
 /** `lab guidewalk`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
@@ -22,15 +23,47 @@ export default {
   options: {
     canary: {
       kind: 'choice',
-      choices: ['atlas', 'stall', 'repaint', 'moved', 'over', 'stale', 'redrawn', 'unqueued'],
-      usage: 'atlas|stall|repaint|moved|over|stale|redrawn|unqueued',
+      choices: ['atlas', 'stall', 'repaint', 'moved', 'over', 'stale', 'redrawn', 'unqueued', 'rebuilt', 'unready',
+        'shifting'],
+      usage: 'atlas|stall|repaint|moved|over|stale|redrawn|unqueued|rebuilt|unready|shifting',
       help: 'plant a fault the measure must catch: the atlas kept by the game\'s step alone, never while paused '
         + '(atlas), the first entry\'s click held 10 ms (stall), or a repack painting every label again in place of '
         + 'moving them on the GPU (repaint), a repack\'s moves copied from 2 px beside their labels (moved), or the '
         + 'frames to be drawn over a kept scene left as drawn (over), or a text\'s look sent to the '
         + 'engine without its picture once the rapid clicks are done (stale), or no picture of a still scene '
         + 'kept where it\'s drawn straight onto the screen, each frame over it drawing the scene again (redrawn: '
-        + 'with --boot verylow), or a line scrolled into view queued with its parent alone (unqueued: with --wheel)',
+        + 'with --boot verylow), or a line scrolled into view queued with its parent alone (unqueued: with --wheel), '
+        + 'or the hero built again at each click (rebuilt: with --heroes), or every page kept ready let go at each '
+        + 'click (unready: with --clicks), or the guide shown as it\'s made (shifting: with --open)',
+    },
+    clicks: {
+      kind: 'switch',
+      help: 'the guide clicked round as a hand does, over each control first and then straight on it as a finger: '
+        + 'every click shown within 20 ms, the swap itself within 0.1 ms, and what the pages kept ready hold '
+        + '(its canary: unready)',
+    },
+    open: {
+      kind: 'choice',
+      choices: ['foes', 'bosses', 'heroes', 'tips'],
+      usage: 'foes|bosses|heroes|tips',
+      help: 'the guide opened by G for the first time, where it was left on that section, every frame read: it comes '
+        + 'in one frame, whole, and nothing but its pictures\' places changes after (its canary: shifting)',
+    },
+    why: {
+      kind: 'switch',
+      help: 'with --clicks, the browser traced meanwhile: what each of its threads did while the page stood frozen '
+        + '(its times are the trace\'s, not to be compared)',
+    },
+    heroes: {
+      kind: 'switch',
+      help: 'every hero and every way he fights clicked alone, none of his pictures made and then again: how long he '
+        + 'takes to show, never gone while his weapon changes, and the tabs\' faces (its canary: rebuilt)',
+    },
+    slow: {
+      kind: 'number',
+      usage: 'n',
+      help: 'with --heroes: the page\'s CPU slowed n times, as on a PC busy with other work (its limits n times '
+        + 'longer)',
     },
     still: {
       kind: 'switch',
@@ -48,12 +81,17 @@ export default {
   each(side, options) {
     // (its tunes set on the page before the walk: accepted and never passed, `--tune guideMorph.on=0` changed nothing)
     const tune = options.tune === undefined ? undefined : tunesFrom(options.tune);
-    return side.command('guideWalk', {
+    const walk = () => side.command('guideWalk', {
       canary: options.canary,
       still: Boolean(options.still),
       wheel: Boolean(options.wheel),
+      heroes: Boolean(options.heroes),
+      clicks: Boolean(options.clicks),
+      open: options.open ?? (options.canary === 'shifting' ? 'foes' : undefined),
+      slow: options.slow,
       tune,
     });
+    return options.why ? whyFrozen(side, walk) : walk();
   },
   finish(results, options, session) {
     return textWithPictureFiles(results, session.outFor('guidewalk'));

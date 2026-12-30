@@ -57,9 +57,10 @@ export function innerOf(round: Panel | null): number {
   return Math.max(0, outer - px(pad[1]) - px(pad[3]) - border[1] - border[3]);
 }
 
-/** The page's width inside its padding (CSS's container on `.gd-page`, which its container queries ask). */
-export function pageWidth(): number {
-  const page = document.querySelector('#guide .gd-page');
+/** The width inside its padding of the page `element` is in (CSS's container on `.gd-page`, which its container
+ *  queries ask). */
+export function pageWidth(element: Element): number {
+  const page = element.closest('.gd-page');
   return page ? innerOf(drawnFor(page)) : 0;
 }
 

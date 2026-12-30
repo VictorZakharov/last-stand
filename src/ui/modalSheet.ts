@@ -29,6 +29,8 @@ export const MODAL: Sheet = [
   // the backdrop, taking every press over the world, the box in its middle
   { at: '.modal', flex: true, hits: true, box: { position: 'absolute', inset: 0, alignItems: 'center',
     justify: 'center' }, look: { fill: 'rgba(0,0,0,.55)' } },
+  // (out of sight till it's made whole: ui/guide/index.ts)
+  { at: '.modal.coming', look: { opacity: 0, keepsTexts: true } },
   {
     at: '.modal-box',
     flex: true,

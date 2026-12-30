@@ -54,7 +54,7 @@ const BAR_LABEL: TextStyle = { ...BODY, size: 12, spacing: 1.2, upper: true, col
 const BAR_VALUE: TextStyle = { ...BODY, face: 'display', weight: 700, size: 14, color: INK };
 
 /** a table's cell's padding at its right (px) */
-const cellGap = () => pageWidth() < 720 ? 6 : 12;
+const cellGap = (cell: Element): number => (pageWidth(cell) < 720 ? 6 : 12);
 
 /** The style a table's cell's words are in: its head's row, a row's name, a figure. */
 function cellStyle(cell: Element, row: number): TextStyle {
@@ -64,7 +64,7 @@ function cellStyle(cell: Element, row: number): TextStyle {
 
 /** Each column's least width (its longest word) and most (its widest cell whole), padding in. */
 function columnRange(table: Element): { least: number[]; most: number[] } {
-  const gap = cellGap();
+  const gap = cellGap(table);
   const least: number[] = [];
   const most: number[] = [];
   [...table.querySelectorAll('tr')].forEach((row, index) => {
@@ -87,7 +87,7 @@ function tableColumn(cell: Element): number {
   if (!table) return 0;
   const at = [...(cell.parentElement?.children ?? [])].indexOf(cell);
   const { least, most } = columnRange(table);
-  const room = pageWidth() - 2;
+  const room = pageWidth(cell) - 2;
   const whole = most.reduce((sum, width) => sum + width, 0);
   if (room <= 0 || whole <= room) return most[at] ?? 0;
   const leastWhole = least.reduce((sum, width) => sum + width, 0);
@@ -170,7 +170,7 @@ const FIGURES: Sheet = [
   { at: '.gd-table', flex: true, box: { direction: 'column', margin: [6, 0], alignSelf: 'start' }, text: { size: 14 } },
   { at: '#guide :is(thead, tbody)', flex: true, box: { direction: 'column' } },
   { at: '#guide tr', flex: true, box: { direction: 'row', alignItems: 'center' } },
-  { at: '.gd-table :is(th, td)', box: (element) => ({ width: tableColumn(element), padding: [3, cellGap(), 3, 0],
+  { at: '.gd-table :is(th, td)', box: (element) => ({ width: tableColumn(element), padding: [3, cellGap(element), 3, 0],
     shrink: 0 }), text: { align: 'start' } },
   { at: '.gd-table th', text: { weight: 700 } },
   { at: '.gd-table tr:first-child th', text: { ...TABLE_HEAD, weight: 400 } },

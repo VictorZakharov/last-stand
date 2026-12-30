@@ -171,10 +171,28 @@ export function beginPaints(): void {
   wholeNext = false;
   paintsLeft = PAINTS_A_FRAME;
   pixelsPainted = 0;
+  aheadPaints = 0;
+  aheadPainted = 0;
   restalesLeft = RESTALES_A_FRAME;
   paintsWaiting = false;
   paintsBegan = perfClock.now();
 }
+
+/** What a frame may take of a screen's part made ahead, out of sight: of its elements followed the first time, and
+ *  again of its texts painted, `least` whatever they take and then till `ms`, `most` at most; and the atlas pixels
+ *  painted (at least one text, whatever its size). */
+export interface AheadPace { least: number; ms: number; most: number; px: number }
+let ahead: AheadPace | null = null;
+/** the texts and the atlas pixels painted out of sight this frame */
+let aheadPaints = 0;
+let aheadPainted = 0;
+/** What's made out of sight held to `pace` from now on (null: to what shows is): a screen's next page made ahead of its
+ *  click costs the frames it's made in next to nothing, and one waited for comes in fewer (`ui/guide/turning.ts`). */
+export function paceAhead(pace: AheadPace | null): void {
+  ahead = pace;
+}
+/** The pace what's made out of sight is held to now, null for what shows' own. */
+export const aheadPace = (): AheadPace | null => ahead;
 
 /** Whether a text of `pixels` atlas pixels on a panel of scale `scaled` may be painted this frame (counted), else it
  *  waits for the next. `drawn` is false for panels kept painted out of sight (`paintedUnshown`), which stay under the
@@ -183,6 +201,16 @@ export function mayPaint(scaled?: string, pixels = 0, drawn = true): boolean {
   if (wholeNow || (scaled !== undefined && wholeScalesNow.has(scaled))) {
     paintsLeft = Math.max(0, paintsLeft - 1);
     pixelsPainted += pixels;
+    return true;
+  }
+  if (!drawn && ahead) {
+    const late = aheadPaints >= ahead.least && perfClock.now() - paintsBegan > ahead.ms;
+    if (late || aheadPaints >= ahead.most || (aheadPaints > 0 && aheadPainted + pixels > ahead.px)) {
+      paintsWaiting = true;
+      return false;
+    }
+    aheadPaints++;
+    aheadPainted += pixels;
     return true;
   }
   // (in the frames after the scales are fitted, a visible text with nothing painted, one broken again at its new width,

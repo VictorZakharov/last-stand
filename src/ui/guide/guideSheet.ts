@@ -33,6 +33,8 @@ const BOOK: Sheet = [
   ...TABS,
   ...boundTabs,
   { at: '#guide :is(button, a, summary, .link)', marks: warmEdge },
+  // (with no pause menu under it, the game behind as dark as the two backdrops made it)
+  { at: '#guide.alone', look: { fill: 'rgba(0,0,0,.8)' } },
   {
     at: '#guide .gd-box',
     box: () => ({ width: 1440, height: windowShare(0.92).h, maxHeight: windowShare(0.94).h, overflow: 'hidden',
@@ -49,8 +51,13 @@ const BOOK: Sheet = [
   { at: '#btn-guide-close', paint: bevel, ring: () => '',
     look: { fill: 'transparent', border: 'transparent', radius: 0 },
     box: () => ({ border: 0, shrink: 0, padding: [9, 15], minHeight: TOUCH() ? finger(36) : 0 }) },
+  { at: '.gd-bodies', box: { position: 'relative', grow: 1, shrink: 1, basis: 0, minHeight: 0 } },
   { at: '.gd-body', flex: true, box: () => ({ direction: NARROW() ? 'column' : 'row', gap: NARROW() ? 8 : 18,
-    grow: 1, shrink: 1, basis: 0, minHeight: 0 }) },
+    position: 'absolute', inset: 0 }) },
+  { at: '.gd-leaves', box: { position: 'relative', grow: 1, basis: 0, minWidth: 0, minHeight: 0 } },
+  // (kept made: a page turned to is whole in the frame it's turned to, `turning.ts`)
+  { at: '.gd-body.off', look: { opacity: 0, keepsTexts: true } },
+  { at: '.gd-page.off', look: { opacity: 0, keepsTexts: true } },
 ];
 
 /** The entries down the spine, or in a row scrolled across. */
@@ -98,7 +105,7 @@ const PAGE_BOX: Rule = {
   at: '.gd-page',
   flex: true,
   inSteps: true,
-  box: () => ({ direction: 'column', grow: 1, basis: 0, minWidth: 0, minHeight: 0, border: 1,
+  box: () => ({ direction: 'column', position: 'absolute', inset: 0, border: 1,
     padding: NARROW() ? [10, 12, 14, 12] : [16, 22, 20, 22] }),
   look: { fill: ['#25180e', '#100b08'], radial: { y: 0, stop: .85 }, border: '#634321', radius: 8, bar: scroll },
   text: { size: 15, line: 1.45, color: INK },
@@ -113,6 +120,9 @@ let tree: SheetTree | null = null;
 /** `rules` laid over the guide's own until the call it returns takes them out (a lab canary's fault, drawn where the
  *  engine draws the guide); none before it's drawn. */
 export const plantInGuide = (rules: Sheet): (() => void) | null => tree?.plant(rules) ?? null;
+
+/** Whether `page`, a page or a list of the guide's, is made whole: laid out, its words and pictures painted. */
+export const pageMade = (page: Element): boolean => tree?.made(page) ?? false;
 
 /** The guide drawn by the engine from now on, the page's out of sight. */
 export function drawGuide(): void {

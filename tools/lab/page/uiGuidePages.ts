@@ -7,6 +7,7 @@ import { pauseTheGame, resumeTheGame } from './uiPause';
 import { boxOf, revealOf, type Lab, type Pictured } from './lab';
 import { plantLayout } from './kitPlant';
 import type { Found, Planted } from './uiKit';
+import { allInGuide, guideUp, inGuide } from './guideShown';
 
 /** frames the kit takes to draw a page opened, and to let its scroll to the top go (`holdScroll` in kit/drawn.ts) */
 const OPEN_FRAMES = 12;
@@ -27,17 +28,17 @@ export async function openGuideOn(lab: Lab, section: GuideSection, entry?: strin
   // (over the game held as its own pause holds it: the guide opens over the pause menu)
   pauseTheGame();
   openGuide({ section, entry });
-  await lab.step(OPEN_FRAMES);
+  await guideUp(lab, OPEN_FRAMES);
 }
 
 /** The guide opened on the first boss whose page draws his calls for help. */
 export async function openBossPage(lab: Lab): Promise<void> {
   await openGuideOn(lab, 'bosses');
-  const entries = [...document.querySelectorAll<HTMLElement>('#guide .gd-entry[data-ge]')];
+  const entries = allInGuide('.gd-entry[data-ge]');
   const bosses = entries.map((entry) => entry.dataset.ge!);
   for (const boss of bosses) {
     await openGuideOn(lab, 'bosses', boss);
-    if (document.querySelector('#guide .gd-timeline')) return;
+    if (inGuide('.gd-timeline')) return;
   }
   throw new Error('guide pages: no boss\'s page draws his calls for help');
 }
@@ -49,7 +50,7 @@ export function closeGuidePage(): void {
 
 /** The page's parts held inside it (the canary's plant first, taken away after). */
 export async function guidePageShown(canary: boolean, lab: Lab): Promise<Found> {
-  const page = document.querySelector<HTMLElement>('#guide .gd-page')!;
+  const page = inGuide('.gd-page')!;
   const parts = [...page.querySelectorAll<HTMLElement>(PARTS)];
   const unplant = canary && parts[0] ? await plantLayout(lab, parts[0], { width: PLANT_WIDTH }) : null;
   try {
@@ -70,7 +71,7 @@ export async function guidePageShown(canary: boolean, lab: Lab): Promise<Found> 
 export async function guidePagePictures(lab: Lab, selectors: string[]): Promise<Pictured[]> {
   const pictures: Pictured[] = [];
   for (const selector of selectors) {
-    const part = document.querySelector(`#guide .gd-page ${selector}`);
+    const part = inGuide(`.gd-page ${selector}`);
     if (!part) continue;
     revealOf(part, 'start');
     await lab.step(SCROLL_FRAMES);

@@ -130,8 +130,14 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
 - `foePlates*.ts`, `insights*.ts`, `knownLands.ts`, `libraryMaps.ts`: the notes of `lab insights`'s measures (the study walked, its books,
   the bonus and budget, the list and its bars, its canaries) and of the library's plate, chart and maps, a bullet each,
   are [`INSIGHTS.md`](INSIGHTS.md): read it before changing one of them.
+- `folkFaces.ts`: a portrait's build is stepped with the browser let go between its steps (`realWait`): since the folk
+  wear grown heads it waits for the head's shaders, and stepped without a break `lab talk` stood in that loop for good,
+  on `main` too. `talk` says each part as it begins (`PartsSaid` in `progressSaid.ts`): the last one said is the one
+  that hangs.
 - `folkPortraitsSeen.ts`: `lab talk` pictures the folk's portraits side by side as their cards show them and
-  holds each one's saturation and blown share to the others' (its canary burns Bertram's). Bertram's was 25% blown
+  holds each one's saturation to the most coloured of the others' and its blown share to a limit (its canary burns
+  Bertram's; against the others' mean, Hollis's white beard had Bertram's red one fail). A player meets Odo's alone now,
+  at his trade: the talks are held in their rooms. Bertram's was 25% blown
   (Hollis's 6.8%) as the engine lit every scene drawn apart by the shown place's point lights, the lamps and the light
   cache too, and his portrait is staged where he stands in the tavern, among its hearth's and candles' light: at no
   portrait light at all he still read 14% blown. A scene apart is lit by its own lights alone now
@@ -140,12 +146,8 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   frames of its own till the UI's pictures have loaded, with no button held, so the shield had been let go by the time
   the check struck it, and `lab guard` failed on main from 2026-12-11 with a game that blocked rightly. Its blows are
   shares of what the shield holds (`heldBy`), one within it and one past it, which must break the guard.
-- `guideOpen.ts`: a page's own picture is timed from its opening less the card's time on the pictures' draws (`onCard`: from each draw sent to its fence, `portraitTimes`' `sent` and `onCard`), as the browser's compile is left out: a program's first draw is where ANGLE compiles it, and the Twins' draws, sent before their pages opened, were done on the card 200 to 350 ms after, or waited for the picture before theirs (one is drawn at a time); a late picture's pieces say when each began. The browser is let go after each click (`realWait(0)`): `lab.step` never yields, so the click, the spinners' styles and the frame after it were one long task, the mage's page 150 to 195 ms, on main too, where alone it made none.
-- `guideOpen.ts`: of the pipelines asked for while the guide is open, those first asked for in play alone are judged (the loading screens done with and no warm-up behind the lobby on, as the game counts them late), and each is named with the game's functions that asked (`watchAskers`, the stack read 80 frames deep: the engine's own fill the default ten). Counted whole, `lab guide` failed in most runs on six lit pipelines at 1 sample, cull none, which the engine's walk ahead asked for (`Ahead.prepareMesh`): the rooms' layers, asked behind the lobby ahead of their need. Ruled out first: the guide's own draws, and the first late walk's `ROOMS` ask (waiting for it before G still read six).
-- `guideRapid.ts`: the foes clicked one a frame without waiting, as a player clicks through them, then the last page's
-  frames and its picture timed (`rapidClicks`, `rapidProblems`: any frame over 6.94 ms, or the picture past 500 ms).
-  `guideWalk.ts` runs it with the pictures made and forgotten (`forgetPortraits`).
-- `guideWalk.ts`: a command that takes `SETUP_OPTIONS` without a set-up of its own passes `tune` itself, as `feet` does: unpassed, `--tune guideMorph.on=0` measured the same code both ways. On this shared PC the count of pages over budget moved 19 to 25 for the same code: compare on the lent laptop, exclusive. The still page's frames are read with the eye held (`stillHeld`): a step of its adapting read as 0.7% of the frame changed. What differs is pictured (`framesApart.ts`).
+- `guide*.ts`: the notes of the guide's measures (`lab guide`, `lab guidewalk`), a bullet a module, are
+  [`GUIDE.md`](GUIDE.md): read it before changing one of them.
 - `hallNear.ts`: the heroes asked for as he nears the hall (`want` in `game/village.ts`) and not asked for out
   on the square past its reach, the heroes made cold first (`chill`) and warm again after. It measured the warm-up behind the lobby before the engine
   (`approach` alone, given up at a held frame, `--held`), and asserted the heroes were never asked for there, which
@@ -307,7 +309,7 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   inline, and only a line with a panel of its own (`kitDrawsItself`): one not drawn yet read the dialog's box round it,
   and every two texts overlapped. A line in another's element (a button's key) is `inside` it, never over it.
 - `throws.ts`: the vine's shot lets the bow go `SHOT.loosedAfter` frames into the hold, drawn as far as it is: held for its whole draw and the quiver's fetch from the throw, the arrow left a frame after the vine let him go (on main too). Its dash canary is planted on `Player.prototype`: on the hero the command began with, it went unseen once each case's set-up built him afresh (#852), on main too.
-- `tooltips.ts`, `hits.ts`: what is set on the hero before a cast is set on the hero the cast's own set-up builds (`castAt`'s `prepare`): a set-up builds him afresh (#852), and the modifiers set before `castAt` were gone by the cast, so every hit was dealt at his own stats under figures read with the modifiers, and every class failed (the ranger's crit "35%, the hero's 8%"). A given skill's figure is read on that hero too, before the canary's raise: read on the one before, the last cast's raise was in the figure already and the raised Health went unseen (the warrior's ward alone caught it). A wall is read as it rises (`watchingWalls`; a plant is asked again only until it says it's planted), and Hedgeward is cast with its foes beyond its reach (`CLEAR_OF` in `hits.ts`, out of `death`'s `STANDS`, which `death` casts): stood 2 m out, on every spot it could rise, it was refused and read a wall of none.
+- `tooltips.ts`, `hits.ts`: what is set on the hero before a cast is set on the hero the cast's own set-up builds (`castAt`'s `prepare`): a set-up builds him afresh (#852), and the modifiers set before `castAt` were gone by the cast, so every hit was dealt at his own stats under figures read with the modifiers, and every class failed (the ranger's crit "35%, the hero's 8%"). A given skill's figure is read on that hero too, before the canary's raise: read on the one before, the last cast's raise was in the figure already and the raised Health went unseen (the warrior's ward alone caught it). A wall is read as it rises (`watchingWalls`; a plant is asked again only until it says it's planted), and Hedgeward is cast with its foes beyond its reach (`CLEAR_OF` in `hits.ts`, out of `death`'s `STANDS`, which `death` casts): stood 2 m out, on every spot it could rise, it was refused and read a wall of none. What a Hollow Star swallows takes all the life left in it: no hit to hold to the figures (`Hit.swallowed`).
 - `tour.ts`, `roomsEntered.ts`: `lab tour`, the game at fixed stands as the player sees them (from above, at doors,
   in every house's room, at the chess tables, the yard, the sunken stair, each biome), held to another commit's
   pictures by `--ab=<commit>` (`463b90dfc` is the last drawn by three). Each stand's frame is drawn twice at one

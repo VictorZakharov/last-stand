@@ -479,6 +479,8 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
 
 ## Notes by module
 
+- `breaks.ts`: where a line may break. A number never parts from its unit (`0.45 s` left a lone "s" on a line of its
+  own in the skill cards, from play). Unit tests in `tools/lab/test/breaks.test.mjs`.
 - `formControls.ts`: an input with `data-pulse-on-check` lights up once as it becomes checked. Follow
   controls even on frames that visit only unsettled branches. The server checkbox stayed visually empty
   while the room page animated, although the footer already said 64. `lab ui --states coopLarge` checks
@@ -519,6 +521,9 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   15 times after choosing a hero (`lab heropick --startup`). The closed pause menu's first pass changes only
   `inSteps`. Wake just the root to avoid revisiting settled controls and dates in the village. Check with
   `lab heropick --returning` and `lab ui --states pauseNews`.
+- `sheet.ts`: `restUnseen(element, true)` leaves a part made and out of sight alone till it's asked for again, and
+  `made(element)` says it's whole. `paceAhead` (`kitCounts.ts`) holds what's made out of sight to a pace of its own,
+  apart from what shows (`ui/guide/turning.ts`).
 - `sheet.ts`: when a container becomes a line, `sayText` must retire its old children. It skips `followKids`
   entirely. The DEV button kept drawing the flicker test's three removed labels in every later screenshot.
   `lab ui --states coopCreate,coopAiHeroes` checks the removed elements have no drawn box after the rewrite.

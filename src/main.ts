@@ -86,7 +86,7 @@ import { chessOpen, chessShift } from './ui/screens/chess/chess';
 import { closeTalk, welcoming } from './ui/screens/talk/talk';
 import { facesWaiting, stepFaces } from './ui/folkFace';
 import { studyPicturesWaiting } from './ui/screens/study/foeCard';
-import { closeDialogs, dialogKeys, dialogOpen, playingAtTable } from './ui/dialogs';
+import { closeDialogs, coverTables, dialogKeys, dialogOpen, playingAtTable } from './ui/dialogs';
 import { useNowOf, villageUse, type UseOf } from './game/villageUses';
 import { initDuel, quitDuel, setupNow, type DuelSetup } from './game/duel';
 import { updateDuelHud, showDuelResult, hideDuelResult } from './ui/duelHud';
@@ -1246,7 +1246,9 @@ function clearWorldHover(): void {
 }
 
 /** The pause menu. Solo it stops the game; in co-op the game goes on and the character stands idle. */
-function openPause(open: boolean) {
+/** The game held under the pause menu, or let go; the menu itself left out of sight with `shown` false (the guide
+ *  opened from the game). */
+function openPause(open: boolean, shown = true) {
   // (kept open while the profiler runs, the game's frames held till it's done: closing it, Esc, cancels it,
   // ui/profileTab.ts)
   if (!open && profiling()) {
@@ -1260,7 +1262,8 @@ function openPause(open: boolean) {
   G.player.idle = hallOpen() || chessOpen() || (open && isCoop());
   // Pointer lock can be lost just as the tab stops getting frames.
   setCombatPaused(G.paused);
-  showPause(open);
+  if (shown) showPause(open);
+  else coverTables(open);
 }
 
 function resume() { openPause(false); }
@@ -1583,12 +1586,13 @@ function syncView(): void {
   updateAltCursor();
 }
 
-/** The guide (ui/guide/), on `section` if given, opened over the pause menu: the menu opened under it if it wasn't (the
- *  game held as the pause menu holds it, and the pointer free), and put away with it then. */
+/** The guide (ui/guide/), on `section` if given, over the pause menu where that's up; else the game is held as the menu
+ *  holds it (and the pointer free) till the guide closes, the menu itself never shown: made under the guide, where
+ *  nobody saw it, it was half of what the guide's opening took. */
 function showGuide(section?: GuideSection): void {
   hideHelp();
   if (G.menuOpen) { openGuide(section && { section }); return; }
-  openPause(true);
+  openPause(true, false);
   openGuide(section && { section }, () => { if (G.menuOpen) openPause(false); });
 }
 

@@ -1,7 +1,7 @@
 // Switching a shelf to a streaming picture must not drop its other labels or keep allocating canvases.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AtlasRows } from '../../../src/ui/overlay/atlasRows.ts';
+import { ALONE, AtlasRows } from '../../../src/ui/overlay/atlasRows.ts';
 
 test('a streaming picture flushes pending labels once and keeps batching neighbours on its shelf', (t) => {
   const before = globalThis.document;
@@ -47,4 +47,41 @@ test('a streaming picture flushes pending labels once and keeps batching neighbo
   assert.equal(sent.length, 6);
   paint(0);
   assert.equal(contexts.at(-1), true);
+});
+
+test('a large picture is painted on a memory canvas of its own size, sent once and let go', (t) => {
+  const before = globalThis.document;
+  t.after(() => {
+    if (before === undefined) delete globalThis.document;
+    else globalThis.document = before;
+  });
+  const canvases = [];
+  const sent = [];
+  globalThis.document = {
+    createElement() {
+      const canvas = {
+        getContext(_kind, options) {
+          canvas.inMemory = options.willReadFrequently;
+          return { save() {}, setTransform() {}, clearRect() {}, beginPath() {}, rect() {}, clip() {}, restore() {} };
+        },
+      };
+      canvases.push(canvas);
+      return canvas;
+    },
+  };
+  const rows = new AtlasRows(4096, 2, (canvas, ...box) => sent.push([canvas, ...box]));
+  const large = { x: 1000, y: 64, w: 500, h: ALONE.px / 500 };
+  // its neighbour on the shelf
+  const small = { x: 0, y: 64, w: 62, h: 30 };
+  for (const slot of [small, large]) {
+    assert.equal(rows.paint(slot).x, slot.x === 1000 ? 0 : slot.x);
+    rows.painted(slot);
+  }
+  rows.send();
+  const own = canvases[1];
+  assert.deepEqual([own.width, own.height, own.inMemory], [502, large.h + 2, true]);
+  const copies = sent.filter(([canvas]) => canvas === own);
+  assert.deepEqual(copies.map(([, ...box]) => box), [[0, 0, 502, large.h + 2, 1000, 64]]);
+  rows.send();
+  assert.equal(sent.length, 2);
 });

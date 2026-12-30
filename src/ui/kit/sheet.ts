@@ -37,7 +37,7 @@ import {
 } from './sheetHold';
 import { takeWrittenSame } from './sheetAdopt';
 import {
-  countFollowed, countMatched, frameElapsedMs, labelsWaiting, layoutReads, markSheetDeferred, markSheetTickRan,
+  aheadPace, countFollowed, countMatched, frameElapsedMs, labelsWaiting, layoutReads, markSheetDeferred, markSheetTickRan,
   sheetTicksRanNow,
 } from './kitCounts';
 import { PIPELINES } from '../../engine/pipelinesAside';
@@ -166,6 +166,16 @@ function onlyMarksDiffer(prev: Rule[], next: Rule[]): boolean {
     if (!prev.includes(r) && !isMarksOnly(r)) return false;
   }
   return true;
+}
+
+/** elements made whole and kept out of sight: nothing in them is followed on till they show (`restUnseen`) */
+const resting = new WeakSet<Element>();
+/** `element`, made whole and kept ready out of sight, left as it is while its tree follows on (`rests`), or followed
+ *  as any other again: what reads its own box is followed on each frame its tree sends anything, and with six pages of
+ *  the guide's kept ready those were 5 ms of each frame one of them was turned to. */
+export function restUnseen(element: Element, rests: boolean): void {
+  if (rests) resting.add(element);
+  else resting.delete(element);
 }
 
 /** A screen of the page's drawn by the kit, following its element each frame. */
@@ -397,17 +407,22 @@ export class SheetTree implements Forwarded {
       return;
     }
     let node: Node | undefined;
+    let under = element;
     for (let at = element?.parentElement ?? element; at && !node; at = at.parentElement) {
       node = this.nodeOf.get(at);
       if (at === this.root.element) break;
+      if (!node) under = at;
     }
     if (!node || !this.reaches(node)) {
       this.whole = true;
       return;
     }
-    if (kind === 'children') node.kidsDirty = true;
+    // (in a child of a keyed list not made yet: the list makes it, and its other children are passed by. Followed
+    // whole for it, the guide's pages kept made were all followed again, 929 nodes, as one more was put in)
+    const inNew = under !== null && under !== node.element && keyedList(node.element);
+    if (kind === 'children' || inNew) node.kidsDirty = true;
     node.classOnly = false;
-    node.wholeAgain = true;
+    if (!inNew) node.wholeAgain = true;
     node.lively = true;
     node.settled = false;
     for (let at = node.followedWith?.round; at; at = at.followedWith?.round) {
@@ -577,6 +592,13 @@ export class SheetTree implements Forwarded {
     release(hold);
     this.hold = null;
     this.dirty = true;
+  }
+
+  /** Whether `element`'s own part of it is made: everything in it followed, and its words and pictures painted, in
+   *  sight or kept ready out of it. */
+  made(element: Element): boolean {
+    const node = this.nodeOf.get(element);
+    return !!node && allMade(node) && !node.panel.waitsPaint;
   }
 
   /** The deepest element taking the pointer drawn under (`x`, `y`) css px (the last drawn of those that meet). */
@@ -868,7 +890,7 @@ export class SheetTree implements Forwarded {
    *  with, their parent's text, key and pointer). */
   private followSomeKids(node: Node, kids: NonNullable<Node['kidsWith']>): void {
     for (const kid of node.kids) {
-      if (kid.settled || this.passedBy(kid)) continue;
+      if (kid.settled || resting.has(kid.element) || this.passedBy(kid)) continue;
       if (!this.hold && this.unseenDepth > 0 && this.paceSpent()) {
         this.unfinished = true;
         break;
@@ -1267,8 +1289,9 @@ export class SheetTree implements Forwarded {
    *  next frame past `FIRST_A_FRAME` of them, the page made from its top a few frames' worth at a time. */
   /** Whether this frame's first follows inside a panel made in steps are done (`FIRST_A_FRAME`, `STEPS_MS`). */
   private stepsSpent(): boolean {
-    if (this.firstFollows >= FIRST_A_FRAME) return true;
-    return this.firstFollows >= FIRST_LEAST && perfClock.now() - this.stepsBegan > this.stepMs;
+    const pace = aheadPace() ?? { least: FIRST_LEAST, ms: this.stepMs, most: FIRST_A_FRAME };
+    if (this.firstFollows >= pace.most) return true;
+    return this.firstFollows >= pace.least && perfClock.now() - this.stepsBegan > pace.ms;
   }
 
   private firstFollowed(kid: Node): boolean {

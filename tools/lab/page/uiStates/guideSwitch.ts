@@ -9,9 +9,10 @@ import type { Lab } from '../lab';
 import type { Steps } from '../uiKit';
 // (as a namespace: an A/B's other tree may not have the plant, and a named import would stop the module loading)
 import * as guideSheet from '../../../../src/ui/guide/guideSheet';
+import { guideUp, inGuide } from '../guideShown';
 
 /** Another entry of the section shown: a click on another page of it. */
-const nextEntry = clickOn('#guide .gd-entry[data-ge]:not(.active)');
+const nextEntry = (): void => inGuide('.gd-entry[data-ge]:not(.active)')!.click();
 
 const SCREEN: Switches = {
   state: 'guideSwitch',
@@ -38,7 +39,7 @@ const STATE: Steps = {
     // (over the game held as its own pause holds it: the guide opens over the pause menu)
     pauseTheGame();
     openGuide({ section: 'foes' });
-    await lab.step(3);
+    await guideUp(lab, 3);
   },
   close: () => {
     closeGuide();

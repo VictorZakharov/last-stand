@@ -9,6 +9,7 @@ import { render } from '../../../src/core/renderer';
 import { STILL, drawNextFrame, stillCount } from '../../../src/core/stillFrame';
 import { overChanged } from '../../../src/engine/frameChanged';
 import { RUST } from '../../../src/engine';
+import { allInGuide } from './guideShown';
 
 /** frames stepped after the UI changed, for the kit to follow it */
 const FOLLOW = 3;
@@ -58,7 +59,7 @@ function frameShown(): ImageData {
 
 /** Another of the guide's entries marked than the one marked now (the UI's change), and the call that undoes it. */
 function markAnother(): () => void {
-  const entries = [...document.querySelectorAll<HTMLElement>('#guide [data-ge]')];
+  const entries = allInGuide('[data-ge]');
   const marked = entries.find((entry) => entry.classList.contains('active'));
   const other = entries.find((entry) => entry !== marked);
   if (!other) throw new Error('lab: guidewalk: no second entry to mark');

@@ -5,6 +5,7 @@ import {
 import { caught } from '../uiKit';
 import type { Steps } from '../uiKit';
 import { realWait, type Lab } from '../lab';
+import { inGuide } from '../guideShown';
 
 const STATE: Steps = {
   order: 46,
@@ -12,7 +13,7 @@ const STATE: Steps = {
     await openBossPage(lab);
     // The index portraits are handed to the renderer over several frames.
     // Capture the populated page, keeping a bound if a portrait cannot load.
-    for (let i = 0; i < 40 && document.querySelector('#guide .gd-pic.waiting'); i++) {
+    for (let i = 0; i < 40 && inGuide('.gd-pic.waiting'); i++) {
       await realWait(6);
       await lab.step(3);
     }

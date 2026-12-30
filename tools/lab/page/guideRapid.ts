@@ -7,6 +7,7 @@ import { staleLooks } from './sentLooks';
 import { middleOf } from './lab';
 import { stillMaking } from '../../../src/ui/kit/drawn';
 import { portraitMade, type Who } from '../../../src/ui/guide/portraits';
+import { allInGuide, guideWords, inGuide, WAITED_FRAME_MS } from './guideShown';
 
 /** A frame's time (ms), as `guideWalk.ts` takes it: its step and the layout it left, and its parts over a ms. */
 export interface RapidFrame { stepped: number; laid: number; parts: string }
@@ -59,7 +60,7 @@ const realNow = (): number => window.__labClock.realNow();
 /** The entries of the open section whose middles lie on the screen, in the list's order: those a mouse reaches
  *  without scrolling. */
 function entriesOnScreen(): HTMLElement[] {
-  const entries = [...document.querySelectorAll<HTMLElement>('#guide [data-ge]')];
+  const entries = allInGuide('[data-ge]');
   return entries.filter((entry) => {
     const at = middleOf(entry);
     return at.x > 0 && at.y > 0 && at.x < innerWidth && at.y < innerHeight;
@@ -68,9 +69,8 @@ function entriesOnScreen(): HTMLElement[] {
 
 /** Whether the entry `id` is the one marked and its page made whole. */
 function shownWhole(id: string): boolean {
-  const marked = document.querySelector<HTMLElement>('#guide .gd-entry.active')?.dataset.ge;
-  const words = document.querySelector('#guide .gd-page')?.textContent?.trim();
-  return marked === id && Boolean(words) && !stillMaking();
+  const marked = inGuide('.gd-entry.active')?.dataset.ge;
+  return marked === id && guideWords() !== '' && !stillMaking();
 }
 
 /** The open section's entries on the screen clicked one a frame, or at `pace` (`frame` steps and times one), then
@@ -176,9 +176,10 @@ export function rapidLine(rapid: RapidClicks): string {
     + `${over} frames over 6.94 ms`;
 }
 
-/** The rapid clicks' problems: a frame over 144 a second, or the last page made later than `madeFrames`. */
+/** The rapid clicks' problems: a frame too long while a page is waited for, or the last page made later than
+ *  `madeFrames`. */
 export function rapidProblems(rapid: RapidClicks, madeFrames: number): string[] {
-  const slow = rapid.frames.some((time) => time > 1000 / 144);
+  const slow = rapid.frames.some((time) => time > WAITED_FRAME_MS);
   const late = rapid.madeIn > madeFrames || rapid.pictureMs > PICTURE_WAIT_MS;
   return slow || late || rapid.stale.length ? [rapidLine(rapid)] : [];
 }

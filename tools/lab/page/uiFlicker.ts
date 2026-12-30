@@ -37,6 +37,9 @@ const CHANGED_MOST = 0.005;
  *  meanwhile. It was 3 while a frame painted up to 90 texts; at 32 texts and 240,000 pixels a frame (`PAINTS_A_FRAME`,
  *  `PAINTS` in src/ui/kit/kitCounts.ts, against stalls of 24 to 229 ms) a page of the guide takes 4 to 14 */
 const SHOWN_MOST = 15;
+/** and where its box holds more pixels than this (an upright tablet's, at two pixels to one): a frame paints texts by
+ *  their pixels, so a hero's page there takes 17 */
+const LARGE_SCREEN = { pixels: 3e6, most: 20 };
 /** how far apart a pixel's channels may be (summed, of 255 each) and still be the same: a frame's grain */
 const GRAIN = 24;
 
@@ -90,6 +93,12 @@ function neitherShare(frame: ImageData, before: ImageData, settled: ImageData): 
     if (!samePixel(frame.data, before.data, at) && !samePixel(frame.data, settled.data, at)) neither++;
   }
   return neither / (frame.data.length / 4);
+}
+
+/** The most frames a switch may take to show in the box `cell` finds. */
+function mostFrames(cell: string): number {
+  const { width, height } = cellNow(cell);
+  return width * height > LARGE_SCREEN.pixels ? LARGE_SCREEN.most : SHOWN_MOST;
 }
 
 /** How many frames after the click the settled page first shows (within `CHANGED_MOST` of it): from play, "switching
@@ -171,7 +180,7 @@ export async function switchesShown(lab: Lab, screen: Switches, canary: boolean)
     const said = `${each.name}: ${(apart * 100).toFixed(2)}% of a frame between neither before nor settled`;
     lines.push(`  ${said}, shown in ${frames} frame${frames === 1 ? '' : 's'}`);
     if (apart > CHANGED_MOST) problems.push(`${screen.state}: ${FLICKER_CANARY.name}: ${said} (${wait})`);
-    if (frames > SHOWN_MOST) problems.push(`${screen.state}: ${each.name}: shown ${frames} frames after the click (${wait})`);
+    if (frames > mostFrames(screen.cell)) problems.push(`${screen.state}: ${each.name}: shown ${frames} frames after the click (${wait})`);
   }
   return { lines, problems };
 }

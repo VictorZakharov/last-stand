@@ -847,7 +847,7 @@ async function motion(lab: Lab, odo: Odo, canary: boolean): Promise<Report> {
     moments.push(pictureOdo(lab, odo, 'odo-entry-' + name, sides, ['before the first step'], { point: new Vec3(0, 1.38, 0.18), distance: 3.7 }));
     if (task === 'dust') {
       const at = local(duster.obj);
-      if (!faceRead('odo') || !grip() || at.distanceTo(local(duster.obj)) > 0.001) problems.push('portrait disturbed his duster');
+      if (!await faceRead('odo') || !grip() || at.distanceTo(local(duster.obj)) > 0.001) problems.push('portrait disturbed his duster');
     }
     const last = hands.map(local), turns = hands.map(turn);
     const lastDuster = local(duster.obj);

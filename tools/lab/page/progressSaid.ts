@@ -23,3 +23,13 @@ export class ProgressSaid {
     console.info(`${LAB_SAID} ${((now - this.began) / 1000).toFixed(0)} s, ${this.frames} frames: ${this.where()}`);
   }
 }
+
+/** A measure's parts, each said as it's begun: one stopped by its limit is named by the last. */
+export class PartsSaid {
+  private readonly began = window.__labClock.realNow();
+
+  begin(part: string): void {
+    const seconds = (window.__labClock.realNow() - this.began) / 1000;
+    console.info(`${LAB_SAID} ${seconds.toFixed(0)} s: ${part}`);
+  }
+}

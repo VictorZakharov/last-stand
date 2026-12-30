@@ -3,14 +3,14 @@
 // own copy small to lay out: its parts in a row, its pictures at an icon's size, its lists and buttons plain.
 @use 'theme' as *;
 
-.gd-body.heroes { position: relative; display: flex; flex-direction: row-reverse; }
-.gd-body.heroes .gd-page { flex: 1; padding: 0; overflow: hidden; }
+.gd-body.heroes { position: relative; display: flex; }
+.gd-body.heroes .gd-page { padding: 0; overflow: hidden; }
 .gd-body.heroes .gd-entries { flex-direction: row; }
 
 .gh, .gh-floor, .gh-row, .gh-arms, .gh-steps, .gh-wear, .gh-step { display: flex; }
 .gh h3, .gh h4, .gh p, .gh ul { margin: 0; padding: 0; }
 .gh button { font: inherit; color: inherit; text-align: left; cursor: $cursor-hand; }
-.gh-main, .gh-left, .gh-card { flex: 1; min-width: 0; }
+.gh-main, .gh-left, .gh-cards { flex: 1; min-width: 0; }
 .gh-hero { width: 100px; height: 100px; }
 .gh-name svg { height: 46px; }
 .gh-item { display: block; flex: none; width: 32px; height: 32px; }

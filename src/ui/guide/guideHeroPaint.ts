@@ -11,7 +11,7 @@ import { spinner } from './guidePaint';
 import { colourOf } from './guideRoom';
 import { heldOf, isHeroArt } from './heroArt';
 import { paintFoot, paintGround, paintStage, type SceneColours } from './heroScene';
-import { portraitMade, type Who } from './portraits';
+import { portraitMade, standIn, type Who } from './portraits';
 
 /** how much smaller the ground is painted than it shows: it's light and smoke alone */
 const GROUND_SHARE = 1 / 5;
@@ -46,10 +46,18 @@ export interface Stand {
   across: number; ring: number; top: number; bottom: number; side: number; shade: number; whole?: boolean;
 }
 
+/** The picture his scene shows: the one its page asks for, or himself as last shown till that's made (`standIn`); none
+ *  before he has one. */
+export function heroShown(element: Element): Who | null {
+  const who = (element as HTMLElement).dataset.foe as Who;
+  return element.classList.contains('waiting') ? standIn(who) : who;
+}
+
 /** The spinner in his place till his picture's made: a picture of its own over the scene, which painted again at each
  *  of its steps took all a frame may paint, and the page's tiles waited behind it (`lab ui --states guideSwitch`). */
 export function heroSpinner(element: Element, across: number, h: number): Painted | null {
-  if (!element.previousElementSibling?.classList.contains('waiting')) return null;
+  const his = element.previousElementSibling;
+  if (!his || heroShown(his)) return null;
   // (followed till he's made, with reduced motion too: nothing else says so to this one)
   runsOnTheClock();
   const turn = reducedMotion() ? 0 : spinTurn(1);
@@ -63,19 +71,18 @@ export function heroSpinner(element: Element, across: number, h: number): Painte
 
 /** The scene, with him in it once his picture's made. */
 export const stage = (standOf: (w: number) => Stand) => (element: Element, w: number, h: number): Painted => {
-  const waiting = element.classList.contains('waiting');
-  const who = (element as HTMLElement).dataset.foe as Who;
+  const who = heroShown(element);
   const colours = coloursOf(element);
   const stand = standOf(w);
   const share = shareOf(h, MOST.scene);
   return {
-    key: `guide stage ${who} ${colours.accent} ${waiting ? 'waiting' : 'drawn'} ${w}x${h} ${share.toFixed(3)}`,
+    key: `guide stage ${who ?? 'waiting'} ${colours.accent} ${w}x${h} ${share.toFixed(3)}`,
     size: [Math.ceil(w * share), Math.ceil(h * share)],
     paint: (c) => {
       c.save();
       c.scale(share, share);
       paintStage(c, w, h, stand.across, stand.ring, colours);
-      const made = waiting ? null : portraitMade(who);
+      const made = who && portraitMade(who);
       if (made) {
         const room = { w: w - stand.side * 2, h: h - stand.top - stand.bottom };
         const fit = Math.min(room.w / made.width, room.h / made.height) * ((!stand.whole && isHeroArt(who) && heldOf(who).grow) || 1);

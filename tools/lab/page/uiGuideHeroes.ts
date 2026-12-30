@@ -11,12 +11,15 @@ import { boxOf, type Lab, type Pictured } from './lab';
 import { plantLayout } from './kitPlant';
 import { mouseBack, touchMode } from './uiTouch';
 import type { Found, Planted } from './uiKit';
+import { allInGuide, guideUp, inGuide } from './guideShown';
 
 /** css px a part may reach past its place and still count as inside it (Blink and the kit round apart) */
 const SLACK = 1.5;
 /** frames the kit takes to draw a page opened, and one with another way chosen */
 const OPEN_FRAMES = 12;
 const WAY_FRAMES = 6;
+/** the most frames a page clicked takes to be the one shown */
+const TURNED_FRAMES = 60;
 /** the most turns waited for a hero's large picture, and how long the browser is given between two (ms) */
 const PICTURE_TURNS = 1500;
 const REST_MS = 1;
@@ -58,8 +61,8 @@ export const GUIDE_HEROES_CANARY: Planted = {
 };
 const PLANT_DOWN = 60;
 
-const all = (selector: string, under: ParentNode = document.querySelector('#guide')!): HTMLElement[] =>
-  [...under.querySelectorAll<HTMLElement>(selector)];
+const all = (selector: string, under?: ParentNode): HTMLElement[] =>
+  (under ? [...under.querySelectorAll<HTMLElement>(selector)] : allInGuide(selector));
 
 /** Whether the kit draws `box` at all. */
 const drawn = (box: DOMRect): boolean => box.width > 0 && box.height > 0;
@@ -117,7 +120,7 @@ function wallProblems(page: string): { size: string; problems: string[] } {
 
 /** The hero's large picture waited for: null once it's drawn, else what's wrong. */
 async function heroDrawn(lab: Lab, page: string): Promise<string | null> {
-  const waits = (): boolean => !!document.querySelector('#guide .gh-hero.waiting');
+  const waits = (): boolean => !!inGuide('.gh-hero.waiting');
   for (let turn = 0; turn < PICTURE_TURNS && waits(); turn++) {
     await lab.step(1);
     // (his picture is read off the card on the browser's own time)
@@ -132,7 +135,7 @@ export async function openGuideHeroes(lab: Lab): Promise<void> {
   // (over the game held as its own pause holds it: the guide opens over the pause menu)
   pauseTheGame();
   openGuide({ section: 'heroes', entry: CLASS_IDS[0] });
-  await lab.step(OPEN_FRAMES);
+  await guideUp(lab, OPEN_FRAMES);
 }
 
 /** The guide shut, and the page back under the mouse. */
@@ -142,17 +145,39 @@ export async function closeGuideHeroes(lab: Lab): Promise<void> {
   await mouseBack(lab);
 }
 
-/** `cls`'s page opened, on his way `way`. */
+/** `cls`'s page opened, on his way `way`, once it's the one shown (a page not made yet leaves the last up). */
 async function show(lab: Lab, cls: string, way: string): Promise<void> {
   openGuide({ section: 'heroes', entry: cls });
-  document.querySelector<HTMLElement>(`#guide [data-gw="${way}"]`)!.click();
+  await guideUp(lab);
+  await clickedUp(lab, `[data-gw="${way}"]`);
+}
+
+/** The control `selector` names clicked, and what it asks for waited for till it's shown. */
+async function clickedUp(lab: Lab, selector: string): Promise<void> {
+  inGuide(selector)!.click();
   await lab.step(WAY_FRAMES);
+  for (let frame = 0; frame < TURNED_FRAMES && !inGuide(`${selector}.active`); frame++) await lab.step(1);
+  if (!inGuide(`${selector}.active`)) throw new Error(`guide heroes: ${selector} was clicked and never shown`);
 }
 
 /** What `card` tells put on the card, where this way has it. */
 async function pick(lab: Lab, card: string): Promise<void> {
-  document.querySelector<HTMLElement>(`#guide [data-gp="${card}"]`)?.click();
-  await lab.step(WAY_FRAMES);
+  const control = `[data-gp="${card}"]`;
+  if (inGuide(control)) await clickedUp(lab, control);
+}
+
+/** A way clicked and then, before its page is up, a card on the page it replaces: both must be shown. (The second click
+ *  took the player back to the way before.) */
+async function bothKept(lab: Lab): Promise<string[]> {
+  const [cls] = CLASS_IDS;
+  const [first, , , last] = waysOf(CLASSES[cls]);
+  await show(lab, cls, first.id);
+  inGuide(`[data-gw="${last.id}"]`)!.click();
+  inGuide('[data-gp="gear"]')!.click();
+  await lab.step(TURNED_FRAMES);
+  const [way, card] = ['.gh-tab.active', '.gh-turn.active'].map((selector) => inGuide(selector)?.dataset);
+  if (way?.gw === last.id && card?.gp === 'gear') return [];
+  return [`${cls}: ${last.id} clicked and then its gear, ${way?.gw} and ${card?.gp} shown`];
 }
 
 /** Every hero in every way, each part of his page inside its place; with the canary, one trait's name moved first. */
@@ -183,6 +208,7 @@ export async function guideHeroesShown(canary: boolean, lab: Lab): Promise<Found
       const tiles = [...sizes].join(' and ');
       lines.push(`  ${id}: ${ways.length} ways, ${out} parts out of their places, tiles ${tiles} px`);
     }
+    problems.push(...await bothKept(lab));
     return { lines, problems };
   } finally {
     await unplant?.();
@@ -193,6 +219,7 @@ export async function guideHeroesShown(canary: boolean, lab: Lab): Promise<Found
 const PICTURES: [cls: string, way: string, card?: string][] = [
   ['warrior', 'shield', 'skill:cleave'],
   ['mage', 'fire', 'play'],
+  ['mage', 'arcane', 'skill:voidLance'],
   ['ranger', 'bow', 'combo:0'],
   ['warrior', 'bare', 'gear'],
 ];

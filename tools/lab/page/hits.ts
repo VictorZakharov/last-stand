@@ -60,7 +60,7 @@ const seconds = (value: number): string => `${value.toFixed(2)} s`;
 const frameTime = (): number => window.__labClock.frame / 1000;
 
 /** A hit as it landed: its frame from the press, the foe's number, how much it dealt and of which type, whether it was
- *  a crit and whether it killed. */
+ *  a crit, whether it killed, and whether it was a Hollow Star's swallowing (all the life left in it, no blow). */
 export interface Hit {
   frame: number;
   foe: number;
@@ -68,6 +68,7 @@ export interface Hit {
   type: DamageType;
   crit: boolean;
   kill: boolean;
+  swallowed: boolean;
 }
 
 /** A blow: when it landed (s from the press), how many foes it struck and how much it dealt. */
@@ -107,7 +108,8 @@ function catchHits(foes: Enemy[], frameNow: () => number): Hit[] {
     foe.takeDamage = (amount, info) => {
       const dealt = takeDamage(amount, info);
       const type = info?.type ?? 'physical';
-      hits.push({ frame: frameNow(), foe: i, amount: dealt, type, crit: !!info?.crit, kill: !foe.alive });
+      hits.push({ frame: frameNow(), foe: i, amount: dealt, type, crit: !!info?.crit, kill: !foe.alive,
+        swallowed: !!foe.swallowed });
       return dealt;
     };
   });

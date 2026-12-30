@@ -29,6 +29,11 @@ import { TUNE } from '../../../src/engine/globals';
 import { markupLine, pagesMarkup } from './guideMarkup';
 import { rapidClicks, rapidLine, rapidProblems, type RapidClicks } from './guideRapid';
 import { wheelPages, wheeledLine, wheeledProblems } from './guideWheel';
+import { heroTimes, heroTimesReport } from './guideHeroTimes';
+import { clickRounds, clickRoundsReport } from './guideClicks';
+import type { GuideSection } from '../../../src/ui/guide/entries';
+import { guideOpening } from './guideOpening';
+import { allInGuide, guideWords, pageUp, WAITED_FRAME_MS } from './guideShown';
 import { plantStaleLook, staleLooks, watchSentLooks } from './sentLooks';
 
 /** Options of `lab guidewalk`. */
@@ -36,12 +41,23 @@ export interface GuideWalkOptions {
   /** plant a fault the measure must catch: the atlas kept by the game's step alone (`atlas`), the first entry's
    *  click made 10 ms slower (`stall`), a repack painting every label again (`repaint`), or a repack's moves copied
    *  from beside their labels (`moved`), or the frames to be drawn over a kept scene left as drawn (`over`), or,
-   *  with `wheel`, a line scrolled into view queued with its parent alone (`unqueued`) */
-  canary?: 'atlas' | 'stall' | 'repaint' | 'moved' | 'over' | 'stale' | 'redrawn' | 'unqueued';
+   *  with `wheel`, a line scrolled into view queued with its parent alone (`unqueued`), or, with `heroes`, the hero
+   *  built again at each click (`rebuilt`), or, with `clicks`, every page kept ready let go at each (`unready`),
+   *  or, with `open`, the guide shown as it's made (`shifting`) */
+  canary?: 'atlas' | 'stall' | 'repaint' | 'moved' | 'over' | 'stale' | 'redrawn' | 'unqueued' | 'rebuilt' | 'unready'
+    | 'shifting';
   /** its last checks alone, on a still page (`stillPage`) */
   still?: boolean;
   /** the heroes' words and the tips scrolled as the pictures are made, alone (`guideWheel.ts`) */
   wheel?: boolean;
+  /** every hero and way of his clicked, timed till he shows, alone (`guideHeroTimes.ts`) */
+  heroes?: boolean;
+  /** the guide clicked round as a hand does, each click timed till what it asked for shows, alone (`guideClicks.ts`) */
+  clicks?: boolean;
+  /** the guide opened for the first time, left on that section, every frame read, alone (`guideOpening.ts`) */
+  open?: GuideSection;
+  /** the page's CPU slowed so many times as they're clicked */
+  slow?: number;
 }
 
 /** how far right of its label the `moved` canary copies each label from in a repack (px) */
@@ -51,6 +67,9 @@ const MOVED_OFF = 2;
 const FRAME_MS = 1000 / 144;
 /** the frames after a click by which its page must be made whole (main's page shows in the next) */
 const MADE_FRAMES = 6;
+/** the frames a page is looked at before the next click: a player's quickest clicks, some 200 ms apart (none between
+ *  them is `guideRapid.ts`'s and `--clicks`') */
+const BETWEEN_CLICKS = 30;
 /** the most frames a page is waited for */
 const MOST_FRAMES = 120;
 /** the longest the pictures are given to be made before the walk (ms, the browser's clock) */
@@ -155,8 +174,12 @@ async function timedFrame(lab: Lab): Promise<FrameTime> {
 
 /** The guide's element `selector` names, clicked where the kit draws it; its page timed till it's made whole. */
 async function openPage(lab: Lab, name: string, selector: string, clicks: ClickTimer): Promise<PageOpened> {
-  const button = document.querySelector<HTMLElement>(selector);
+  const button = [...document.querySelectorAll<HTMLElement>(selector)].find((each) => !each.closest('.off'));
   if (!button) throw new Error(`lab: guidewalk: no ${selector}`);
+  for (let frame = 0; frame < BETWEEN_CLICKS; frame++) {
+    await lab.step(1);
+    await window.__labClock.realFrame();
+  }
   clicks.last = 0;
   await lab.clickOn(button);
   const repacksBefore = atlasRepacks.count;
@@ -173,7 +196,7 @@ async function openPage(lab: Lab, name: string, selector: string, clicks: ClickT
     frames.push(frame.stepped + frame.laid);
     frameLayouts.push(frame.laid);
     frameParts.push(frame.parts);
-    if (!stillMaking() && pageWords()) {
+    if (pageUp() && !stillMaking() && pageWords()) {
       madeIn = frames.length;
       break;
     }
@@ -188,7 +211,7 @@ async function openPage(lab: Lab, name: string, selector: string, clicks: ClickT
 
 /** Whether the guide's page has words in it. */
 function pageWords(): boolean {
-  return Boolean(document.querySelector('#guide .gd-page')?.textContent?.trim());
+  return guideWords() !== '';
 }
 
 /** The pictures made, frames stepped on the browser's time till none is left (ms they took, or Infinity). */
@@ -205,10 +228,17 @@ async function picturesMade(lab: Lab): Promise<number> {
 /** G pressed in the run, the guide waited for over the paused game. */
 async function openByG(lab: Lab): Promise<void> {
   if (G.paused) throw new Error('lab: guidewalk: the run was paused before G');
+  await pressedOpen(lab);
+}
+
+/** G pressed till the guide shows over the paused game: the slowest frame of it (ms). */
+async function pressedOpen(lab: Lab): Promise<number> {
   await lab.press('KeyG');
-  for (let frame = 0; frame < 10 && isHidden(); frame++) await timedFrame(lab);
+  let slowest = 0;
+  for (let frame = 0; frame < 10 && isHidden(); frame++) slowest = Math.max(slowest, totalOf(await timedFrame(lab)));
   if (isHidden()) throw new Error('lab: guidewalk: G never opened the guide');
   if (!G.paused) throw new Error('lab: guidewalk: the guide opened over a game not paused');
+  return slowest;
 }
 
 const isHidden = (): boolean => document.getElementById('guide')?.classList.contains('hidden') !== false;
@@ -277,13 +307,16 @@ export async function guideWalk(lab: Lab, options: GuideWalkOptions): Promise<Re
   const pages: PageOpened[] = [];
   try {
     watchSentLooks();
+    if (options.open) return await openedFirst(lab, options.open, canary);
     await openByG(lab);
     if (options.wheel || canary === 'unqueued') return await wheeled(lab, canary);
+    if (options.heroes || canary === 'rebuilt') return await heroesTimed(lab, canary, options.slow);
+    if (options.clicks || canary === 'unready') return await clickedRound(lab, canary);
     const picturesMs = await picturesMade(lab);
     if (options.still) return await stillPage(lab, canary, clicks);
     for (const section of SECTIONS) {
       pages.push(await openPage(lab, section, `#guide [data-gs="${section}"]`, clicks));
-      const entries = [...document.querySelectorAll<HTMLElement>('#guide [data-ge]')].map((e) => e.dataset.ge!);
+      const entries = allInGuide('[data-ge]').map((e) => e.dataset.ge!);
       for (const entry of entries) {
         clicks.stall = canary === 'stall' && pages.length === 1 ? STALL_MS : 0;
         pages.push(await openPage(lab, `${section}: ${entry}`, `#guide [data-ge="${entry}"]`, clicks));
@@ -307,6 +340,14 @@ export async function guideWalk(lab: Lab, options: GuideWalkOptions): Promise<Re
     drawEveryFrame(true);
     window.__labClock.flow(false);
   }
+}
+
+/** `guideOpening` by G in the run, each frame read as it's drawn and the browser let go after it. */
+function openedFirst(lab: Lab, on: GuideSection, canary: GuideWalkOptions['canary']): Promise<Report> {
+  portraits.forgetPortraits();
+  // (a frame left as it was drawn reads black)
+  drawEveryFrame(true);
+  return guideOpening(lab, on, canary === 'shifting');
 }
 
 /** `overHeld` under its canaries: the `redrawn` one keeps no picture of a still scene, each frame over it drawing
@@ -356,6 +397,35 @@ async function wheeled(lab: Lab, canary: GuideWalkOptions['canary']): Promise<Re
   }
 }
 
+/** The guide clicked round as a hand does (`--clicks`). */
+async function clickedRound(lab: Lab, canary: GuideWalkOptions['canary']): Promise<Report> {
+  const unready = canary === 'unready';
+  const rounds = await clickRounds({
+    lab, unready, frame: async () => totalOf(await timedFrame(lab)), open: () => pressedOpen(lab),
+  });
+  const { lines, problems } = clickRoundsReport(rounds);
+  if (!unready) return { text: lines.join('\n'), problems };
+  return { text: [...lines, 'canary: every page kept ready let go at each click'].join('\n'),
+    problems: problems.some((problem) => problem.includes('later than')) ? []
+      : ['the pages let go at each click were missed'] };
+}
+
+/** A timed frame's whole (ms). */
+const totalOf = ({ stepped, laid }: { stepped: number; laid: number }): number => stepped + laid;
+
+/** Every hero and way of his clicked and timed till he shows (`--heroes`). */
+async function heroesTimed(lab: Lab, canary: GuideWalkOptions['canary'], slow = 1): Promise<Report> {
+  const rebuilt = canary === 'rebuilt';
+  const open = async (): Promise<void> => void await pressedOpen(lab);
+  const by = { lab, frame: () => timedFrame(lab), open, rebuilt };
+  await lab.throttle(slow);
+  const times = await heroTimes(by).finally(() => lab.throttle(1));
+  const { lines, problems, moments } = heroTimesReport(times, slow);
+  if (!rebuilt) return { text: lines.join('\n'), problems, moments };
+  return { text: [...lines, 'canary: the hero built again at each click'].join('\n'),
+    problems: problems.length ? [] : ['the hero built again at each click was missed'] };
+}
+
 /** The walk's last checks alone (`--still`), on the foes' page: packed again, and its UI changed. */
 async function stillPage(lab: Lab, canary: GuideWalkOptions['canary'], clicks: ClickTimer): Promise<Report> {
   await openPage(lab, 'foes', '#guide [data-gs="foes"]', clicks);
@@ -387,7 +457,8 @@ function reportOf(
 ): Report {
   const still = repackLine(held);
   const drawnOver = overLine(over);
-  const slow = pages.filter((page) => worstOf(page) > FRAME_MS);
+  const slow = pages.filter((page) => page.click > FRAME_MS || worstOf(page) > WAITED_FRAME_MS);
+  const missed = pages.filter((page) => worstOf(page) > FRAME_MS);
   const late = pages.filter((page) => page.madeIn > MADE_FRAMES);
   const blank = pages.filter((page) => page.blank.length);
   const soft = pages.filter((page) => page.soft.length);
@@ -397,7 +468,8 @@ function reportOf(
     : `not in ${PICTURES_MS / 1000} s`;
   const lines = [
     `the guide opened by G in a run (paused), its pictures made in ${pictures}, then ${pages.length} pages clicked`,
-    `over a frame at 144 a second (${FRAME_MS.toFixed(2)} ms), click or frame: ${slow.length} of ${pages.length}`,
+    `over a frame at 144 a second (${FRAME_MS.toFixed(2)} ms), click or frame: ${missed.length} of ${pages.length};`
+      + ` a click over it, or a frame over ${WAITED_FRAME_MS} ms: ${slow.length}`,
     `made whole later than ${MADE_FRAMES} frames after the click: ${late.length}`,
     `the atlas packed again: ${pages.reduce((sum, page) => sum + page.repacks, 0)} times over the walk`
       + ` (${atlasSide()} px, ${(atlasUse() * 100).toFixed(0)}% of its rows used at the end),`
@@ -431,7 +503,7 @@ function reportOf(
   }
   if (canary === 'repaint') {
     const repacked = pages.filter((page) => page.repacks > 0);
-    const caught = repacked.some((page) => worstOf(page) > FRAME_MS);
+    const caught = repacked.some((page) => worstOf(page) > WAITED_FRAME_MS);
     return { text: `${text}\ncanary: a repack paints every label again`,
       problems: caught ? [] : ['the repacks painting every label again were missed'] };
   }

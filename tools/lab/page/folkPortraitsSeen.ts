@@ -7,8 +7,9 @@ import { portrait } from '../../../src/ui/guide/portraits';
 import type { FolkId } from '../../../src/ui/guide/folkPortraits';
 import { portraitWaited } from './uiTalk';
 
-/** how far over the other folk's a portrait's saturation may go (times their mean), and the most of its middle that
- *  may be blown (a share of its pixels with a channel at `BLOWN` or over) */
+/** how far over the other folk's a portrait's saturation may go (times the most coloured of theirs: against their mean,
+ *  Hollis's white beard had Bertram's red one read as burnt), and the most of its middle that may be blown (a share of
+ *  its pixels with a channel at `BLOWN` or over) */
 export const PORTRAIT_LOOK_MOST = { saturation: 1.35, blown: 0.05 };
 /** a channel this near white is blown (of 1) */
 const BLOWN = 0.97;
@@ -39,8 +40,7 @@ export async function portraitsSeen(lab: Lab, folk: ReadonlyArray<readonly [Folk
       problems.push(`${name}'s portrait was never made`);
       continue;
     }
-    const others = [...looks].filter(([other]) => other !== id).map(([, l]) => l.saturation);
-    const usual = others.reduce((sum, s) => sum + s, 0) / Math.max(1, others.length);
+    const usual = Math.max(0, ...[...looks].filter(([other]) => other !== id).map(([, seen]) => seen.saturation));
     const times = usual ? look.saturation / usual : 1;
     lines.push(`${name}'s portrait: saturation ${look.saturation.toFixed(2)} (${times.toFixed(2)}x the others'), `
       + `${(look.blown * 100).toFixed(1)}% blown, light ${look.light.toFixed(2)}`);

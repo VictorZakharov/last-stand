@@ -19,8 +19,9 @@ function openStore(): Promise<IDBDatabase | null> {
   });
 }
 
-/** The pictures this build kept on an earlier visit, each handed to `take` decoded; another build's let go. */
-export async function kept<Who extends string>(take: (id: Who, picture: ImageBitmap) => void): Promise<void> {
+/** The pictures this build kept on an earlier visit, each `wanted` handed to `take` decoded; another build's let go. */
+export async function kept<Who extends string>(wanted: (id: Who) => boolean,
+  take: (id: Who, picture: ImageBitmap) => void): Promise<void> {
   if (!CACHE.on) return;
   const db = await openStore();
   if (!db) return;
@@ -35,8 +36,9 @@ export async function kept<Who extends string>(take: (id: Who, picture: ImageBit
         const cursor = req.result;
         if (!cursor) return;
         const key = String(cursor.key);
-        if (key.startsWith(prefix) && cursor.value instanceof Blob) found.push([key.slice(prefix.length) as Who, cursor.value]);
-        else cursor.delete();
+        const id = key.slice(prefix.length) as Who;
+        if (!key.startsWith(prefix) || !(cursor.value instanceof Blob)) cursor.delete();
+        else if (wanted(id)) found.push([id, cursor.value]);
         cursor.continue();
       };
       tx.oncomplete = () => resolve();
@@ -49,6 +51,22 @@ export async function kept<Who extends string>(take: (id: Who, picture: ImageBit
   await Promise.all(found.map(async ([id, blob]) => {
     try { take(id, await createImageBitmap(blob)); } catch { /* left to be made again */ }
   }));
+}
+
+/** The one picture `id` this build kept on an earlier visit, decoded; null where there's none. */
+export async function keptOne(id: string): Promise<ImageBitmap | null> {
+  const db = CACHE.on ? await openStore() : null;
+  if (!db) return null;
+  const blob = await new Promise<unknown>((resolve) => {
+    try {
+      const asked = db.transaction(CACHE.store).objectStore(CACHE.store).get(`${buildKey()}|${id}`);
+      asked.onsuccess = () => resolve(asked.result);
+      asked.onerror = () => resolve(null);
+    } catch { resolve(null); }
+  });
+  db.close();
+  if (!(blob instanceof Blob)) return null;
+  try { return await createImageBitmap(blob); } catch { return null; }
 }
 
 /** A picture kept for this build's later visits. */

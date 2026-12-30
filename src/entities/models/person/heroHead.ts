@@ -28,6 +28,8 @@ export function heroHead(model: Model, casts: (piece: Mesh) => void = () => unde
 export class HeroHead {
   /** his lids held down, whatever his face does (he's asleep) */
   asleep = false;
+  /** his face at rest, neither moving nor blinking (a picture of him: the guide's) */
+  atRest = false;
   private readonly face = plainFace();
   private acting: ActingFace | null = null;
   /** the look he's seen in, and one on its way that he hasn't come to yet */
@@ -91,7 +93,7 @@ export class HeroHead {
     // (past the longest he's waited for he's there without: a player has to see his hero)
     this.model.root.visible = this.here || !staged || 1000 * this.without > HELD_MOST;
     this.dress(away);
-    if (!this.acting) return;
+    if (!this.acting || this.atRest) return;
     const now = this.acting.frame(dt);
     this.face.moves.set(now.subarray(0, 9));
     this.face.open = now[9];

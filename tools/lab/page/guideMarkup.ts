@@ -4,6 +4,7 @@
 import { CLASSES, CLASS_IDS } from '../../../src/data/classes/index';
 import { foePage, foes } from '../../../src/ui/guide/foes';
 import { heroPage } from '../../../src/ui/guide/heroes';
+import { inGuide } from './guideShown';
 
 /** the times each page is made, its least kept (the first warms the browser's caches) */
 const ROUNDS = 3;
@@ -23,7 +24,7 @@ export interface PageMarkup {
 
 /** `html` put into the guide's page as its click puts it, timed (ms), the page as it was put back after. */
 function insertedInPage(html: string): number {
-  const page = document.querySelector<HTMLElement>('#guide .gd-page');
+  const page = inGuide('.gd-page');
   if (!page) return NaN;
   const was = [...page.childNodes];
   const began = realNow();

@@ -24,6 +24,7 @@ import * as behind from '../../../src/game/behind';
 import { perfClock } from '../../../src/ui/perfHud';
 import { PIPELINES, PIPELINES_ASKED, type PipelineAsked } from '../../../src/engine/pipelinesAside';
 import { askerOf } from './askers';
+import { allInGuide, guideWords, inGuide, pageUp } from './guideShown';
 
 /** Options of `lab guide`. */
 export interface GuideOptions {
@@ -80,6 +81,8 @@ function onCard(from: number, to: number): number {
 /** the longest a page's own picture may take to be drawn from the page's opening, or from the end of its compile if
  *  that came later (ms, by the browser's clock): a frame or two, a few more on a busy PC */
 const SHOWN_MS = 150;
+/** the most frames a page clicked is waited for till it's up */
+const MOST_TURNING = 90;
 /** the longest a page's own picture is waited for (ms) */
 const SHOWN_WAIT_MS = 15000;
 /** the longest moments listed */
@@ -163,10 +166,10 @@ export async function guideOpen(lab: Lab, options: GuideOptions): Promise<Report
       frames.push({ what: `${section}'s list made`, ms: sectionMade - sectionAt, from: sectionAt, to: sectionMade });
       await realWait(0);
       await timed(`${section} opened`);
-      const entries = [...document.querySelectorAll<HTMLElement>('#guide [data-ge]')].map((e) => e.dataset.ge!);
+      const entries = allInGuide('[data-ge]').map((e) => e.dataset.ge!);
       for (const entry of entries) {
         const start = realNow();
-        document.querySelector<HTMLElement>(`#guide [data-ge="${entry}"]`)!.click();
+        inGuide(`[data-ge="${entry}"]`)!.click();
         // (its times kept as a frame's: a long task in it is named by it, not by the frame before)
         const made = realNow();
         frames.push({ what: `${section}: ${entry}'s page made`, ms: made - start, from: start, to: made });
@@ -174,10 +177,14 @@ export async function guideOpen(lab: Lab, options: GuideOptions): Promise<Report
         // stepped in the same task, a page's click, the spinners' styles read and the frame after it were one long
         // task, the mage's 150 to 195 ms, where in a page of its own the same page made none)
         await realWait(0);
-        spinners();
-        await timed(`${section}: ${entry} shown`);
+        // (its page put up once it's whole, the last one's shown till then)
+        let turning = 0;
+        do {
+          spinners();
+          await timed(`${section}: ${entry} shown`);
+        } while (!pageUp() && ++turning < MOST_TURNING);
         // (its own picture waited for, as a player looks at it: frames on till it's drawn)
-        const own = document.querySelector<HTMLElement>('#guide .gd-page .gd-pic');
+        const own = inGuide('.gd-page .gd-pic');
         if (own) {
           let frameCount = 1;
           while (own.classList.contains('waiting') && realNow() - start < (canary === 'slow' ? 2000 : SHOWN_WAIT_MS)) {
@@ -196,7 +203,7 @@ export async function guideOpen(lab: Lab, options: GuideOptions): Promise<Report
         }
         drawn();
         pages++;
-        if (!document.querySelector('#guide .gd-page')?.textContent?.trim()) throw new Error(`lab: guide: ${entry}'s page is empty`);
+        if (!guideWords()) throw new Error(`lab: guide: ${entry}'s page is empty`);
       }
     }
     // (frames on till every picture laid in the guide is made: the workers and the pictures' compiles run on real time)

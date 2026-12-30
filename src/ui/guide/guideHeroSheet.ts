@@ -5,6 +5,7 @@
 // picked last. A phone held sideways has the same page, tighter; an upright tablet has him over the rest, and the page
 // scrolls. Sizes are px of the lobby's scale: they aren't `GUIDE_TEXT`'s.
 import { accent } from '../diagFrame';
+import { bevel } from '../pauseArt';
 import { SCROLL_BAR_LOOK } from '../kit/scrollBar';
 import { DANGER, FRAME, INK, INK_DIM, alpha } from '../kit/theme';
 import { windowShare } from '../modalSheet';
@@ -12,7 +13,7 @@ import { mediaQuery } from '../controlsSheet';
 import { colourOf } from './guideRoom';
 import { HEAL } from './guidePageSheet';
 import { comboPlate, ground, heroSpinner, painting, stage, type Stand } from './guideHeroPaint';
-import type { Mark, Sheet, SheetText } from '../kit/sheetRules';
+import type { Mark, Painted, Sheet, SheetText } from '../kit/sheetRules';
 
 /** a phone held sideways */
 const SHORT = mediaQuery('(max-height: 520px)');
@@ -44,6 +45,14 @@ function mixed(colour: string, share: number, other: string): string {
   return `rgb(${parse(colour).map((value, at) => Math.round(value * (1 - share) + under[at] * share)).join(',')})`;
 }
 /** The colour of the skill (or the school) an element is part of (`--c`). */
+/** The marked tab's frame, one picture for the three (at whole pixels: their widths differ by a hair), and a blank one
+ *  on the others: made only as a tab was marked, it stayed hidden with the new page's own till all of that was ready. */
+function tabFrame(element: Element, w: number, h: number): Painted {
+  const size: [number, number] = [Math.round(w), Math.round(h)];
+  if (!element.classList.contains('active')) return { key: 'guide tab', size, shared: true, paint: () => undefined };
+  return { ...bevel(element, ...size), size };
+}
+
 const itsColour = (element: Element): string => colourOf(element.closest('[style*="--c"]'), INK);
 const itsPale = (element: Element): string => mixed(itsColour(element), 0.26, PALE);
 
@@ -57,20 +66,23 @@ const stand = (w: number): Stand => (STACKED() ? { across: w * 0.73, ring: SCENE
 
 /** The page's box, and the heroes' tabs across the top of his scene. */
 const FRAMING: Sheet = [
-  // (the page is before the list in the markup, so the list is drawn over it: a row the other way round, `layOut`)
-  { at: '.gd-body.heroes', box: () => ({ direction: STACKED() ? 'column-reverse' : 'row-reverse', gap: by(0, 0, 8) }) },
-  { at: '.gd-body.heroes .gd-page', box: { padding: 0, overflow: 'hidden', alignSelf: 'stretch' },
+  // (the pages are before the list in the markup, so the list is drawn over them: `partOf` in `turning.ts`)
+  { at: '.gd-body.heroes', box: () => ({ direction: STACKED() ? 'column-reverse' : 'row', gap: by(0, 0, 8) }) },
+  { at: '.gd-body.heroes .gd-page', box: { padding: 0, overflow: 'hidden' },
     look: { fill: '#0a0706', radial: undefined, bar: undefined } },
   { at: '.gd-body.heroes .gd-page', when: STACKED, scrolls: true, box: { overflow: 'scroll' } },
   // (over the scene; over a page that scrolls they'd lie on whatever comes up under them: a row of their own there)
   { at: '.gd-body.heroes .gd-entries', box: () => ({ overflow: 'visible', direction: 'row', gap: by(6, 4, 8), padding: 0,
     border: 0, shrink: 0, ...(STACKED() ? { position: 'relative', inset: 0, width: '100%' } : { position: 'absolute',
       inset: [by(11, 7), 'auto', 'auto', by(11, 7)], width: by(SCENE.wide - 20, SCENE.short - 12) }) }) },
-  { at: '.gd-body.heroes .gd-entry', box: () => ({ grow: 1, shrink: 1, basis: 0, minWidth: 0, gap: by(9, 4),
-    padding: by([3, 6, 3, 4], [2, 3, 2, 2]) }),
+  { at: '.gd-body.heroes .gd-entry', paint: tabFrame, box: () => ({ grow: 1, shrink: 1, basis: 0, minWidth: 0,
+    gap: by(9, 4), padding: by([3, 6, 3, 4], [2, 3, 2, 2]) }),
   look: { fill: 'rgba(8,5,4,.72)', border: alpha(FRAME, 0.35) },
   text: () => ({ face: 'display', weight: 700, size: by(15, 11.5), whole: true }) },
-  { at: '.gd-body.heroes .gd-entry.active', look: { fill: ['#64350d', '#2b1708'], border: 'transparent' } },
+  // (his name in the one colour, marked or not: in the mark's own its words were painted again, after all of the new
+  // page's, and two tabs stood nameless till then, `lab ui --states guideSwitch --screen 820x1180@2`)
+  { at: '.gd-body.heroes .gd-entry.active', look: { fill: ['#64350d', '#2b1708'], border: 'transparent' },
+    text: { color: INK } },
   { at: '.gd-body.heroes .gd-mini', box: () => ({ width: by(38, 24), height: by(38, 24) }) },
   { at: '.gh', flex: true, box: () => ({ direction: STACKED() ? 'column' : 'row', gap: by(12, 8, 0), minHeight: 0,
     ...(STACKED() ? { shrink: 0 } : { grow: 1, shrink: 1, basis: 0 }) }),
@@ -232,9 +244,14 @@ const SAID: SheetText = { size: 15.5, line: 1.32, color: INK };
 
 /** The card: its three turns, and what was picked last told under its painting. */
 const TOLD: Sheet = [
-  { at: '.gh-card', flex: true, box: () => ({ direction: 'column', minWidth: 0, minHeight: 0, border: 1,
-    overflow: 'hidden', ...(STACKED() ? { shrink: 0 } : { grow: 1, shrink: 1, basis: 0 }) }),
+  { at: '.gh-cards', box: () => ({ position: 'relative', minWidth: 0, minHeight: 0,
+    ...(STACKED() ? { shrink: 0 } : { grow: 1, shrink: 1, basis: 0 }) }) },
+  // (on an upright tablet the card shown is as tall as what it tells, so it alone stands in the page's column)
+  { at: '.gh-card', flex: true, inSteps: true, box: () => ({ direction: 'column', border: 1, overflow: 'hidden',
+    ...(STACKED() ? { position: 'relative', inset: 'auto' } : { position: 'absolute', inset: 0 }) }),
   look: { fill: 'rgba(9,6,5,.82)', border: EDGE, radius: 5 } },
+  { at: '.gh-card.off', look: { opacity: 0, keepsTexts: true } },
+  { at: '.gh-card.off', when: STACKED, box: { position: 'absolute', inset: [0, 0, 'auto', 0] } },
   { at: '.gh-turns', flex: true, box: { direction: 'row', shrink: 0, border: [0, 0, 1, 0] }, look: { border: EDGE } },
   // (the first one's words are twice as long as the others')
   { at: '.gh-turn', box: (element) => ({ grow: element.previousElementSibling ? 1 : 1.5, basis: 0, minWidth: 0,
