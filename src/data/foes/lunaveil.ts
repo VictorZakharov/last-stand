@@ -9,10 +9,10 @@ declare module '../enemies' { interface EnemyIds { lunaveil: true } }
 export const GUST = {
   warn: 0.95, every: 1.2, beats: 2, more: 1, speed: 13, reach: 12, half: 0.46, hurt: 0.8, shove: 13, weak: 1.6, colour: 0x8fe9e0,
 };
-/** Swoop: she flies the marked lane end to end in `fly` s, `wide` m to either side of its middle, `past` m beyond the
- *  hero, and in her second phase turns and comes back (`turn` s between). */
+/** Swoop: she flies the marked lane end to end in `fly` s, `wide` m to either side of its middle and `nose` m
+ *  before her, `past` m beyond the hero, and in her second phase turns and comes back (`turn` s between). */
 export const SWOOP = {
-  warn: 0.95, fly: 0.85, turn: 0.3, recover: 0.7, runs: 1, more: 1, wide: 1.4, past: 4.5, least: 8, most: 15, hurt: 1,
+  warn: 0.95, fly: 0.85, turn: 0.3, recover: 0.7, runs: 1, more: 1, wide: 1.4, nose: 0.95, past: 4.5, least: 8, most: 15, hurt: 1,
   colour: 0xc9b4ff,
 };
 /** Poison Dust: she shakes it off her wings (`gather`), fans it over to where the hero stood (`flight`) and keeps it

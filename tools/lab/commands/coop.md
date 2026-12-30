@@ -328,7 +328,8 @@ throwing at the guest, which stands, walking only while a vine holds it, the hos
 lands in the settling, and from there it throws again before it walks into slamming range); `moonfall`
 (`page/coopLuna.ts`, `node/coopLuna.mjs`): Lunaveil diving over and over at the guest, who stands still: each dive in
 one place on both screens and under the guest's own copy of her (her shadow is her place), out of reach as long on
-both, the guest struck on its own game; its canary leaves the guest deaf to her landings; `stag`
+both, the guest struck on its own game, and between the dives a swoop down a lane through the guest, which strikes it
+only as its own copy of her passes; its canary leaves the guest deaf to her landings; `stag`
 (`page/coopStag.ts`, `node/coopStag.mjs`): the Stag of Ash with the guest before its head and a log behind the guest,
 which walks back up to it when thrown or knocked off: the host's game breathes over the log as it begins, takes its
 life under half (its shed, as soon as it's free) and strikes a stake three times a quarter-second apart, a second after

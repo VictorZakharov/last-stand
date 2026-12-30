@@ -32,9 +32,10 @@ export function gustMeets(body: InTheWay, x: number, z: number, aim: number, fro
   return across * Math.cos(GUST.half) - along * Math.sin(GUST.half) < body.radius * 0.5;
 }
 
-/** Whether she met `body`, flying her lane from (x, z) along `aim` from `from` to `to` m since the last frame. */
+/** Whether she met `body`, flying her lane from (x, z) along `aim` from `from` to `to` m since the last frame:
+ *  her head and claws reach on past her middle, or a hero with his back to a tree was safe at the lane's end. */
 export function swoopMeets(body: InTheWay, x: number, z: number, aim: number, from: number, to: number): boolean {
   const dx = body.pos.x - x, dz = body.pos.z - z;
   const along = dx * Math.sin(aim) + dz * Math.cos(aim), across = Math.abs(dx * Math.cos(aim) - dz * Math.sin(aim));
-  return across < SWOOP.wide + body.radius * 0.5 && along + body.radius > from && along - body.radius < to;
+  return across < SWOOP.wide + body.radius * 0.5 && along + body.radius > from && along - body.radius < to + SWOOP.nose;
 }

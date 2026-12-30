@@ -53,6 +53,7 @@ test('she meets whoever stands in her lane at any frame rate, and no one beside 
       assert.ok(swept(heroAt(off, 0), 12, step), `${off} m ahead`);
       for (const side of [-1, 1]) assert.equal(swept(heroAt(off, side * (SWOOP.wide + BODY)), 12, step), 0);
     }
+    assert.ok(swept(heroAt(13.2, 0), 12, step), 'his back to what stopped her');
     assert.equal(swept(heroAt(13.5, 0), 12, step), 0);
   }
 });

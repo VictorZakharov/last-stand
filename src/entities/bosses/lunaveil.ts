@@ -116,8 +116,9 @@ foeFx({
     }, from);
   },
   lunaLane(id, x, z, aim, length) {
-    const danger = blowMarked(x, z, x + Math.sin(aim) * length, z + Math.cos(aim) * length, SWOOP.wide, SWOOP.warn, true, SWOOP.fly);
-    marked(enemyById(id), danger, laneMark(x, z, aim, length, SWOOP.wide * 2, SWOOP.warn, SWOOP.colour));
+    const far = length + SWOOP.nose;
+    const danger = blowMarked(x, z, x + Math.sin(aim) * far, z + Math.cos(aim) * far, SWOOP.wide, SWOOP.warn, true, SWOOP.fly);
+    marked(enemyById(id), danger, laneMark(x, z, aim, far, SWOOP.wide * 2, SWOOP.warn, SWOOP.colour));
     lunaveilCue('swoop', x, z);
   },
   lunaSwoop(id, x, z, aim, length, damage) {
@@ -200,7 +201,7 @@ function gust(e: Enemy, aim: Aim): number {
 interface Lane { x: number; z: number; aim: number; length: number; from: number }
 const lanes = new WeakMap<Enemy, Lane>();
 /** the room her body needs in the air (m), and how much of a lane is worth flying */
-const ROOM = 0.95, SHORT = 4;
+const ROOM = SWOOP.nose, SHORT = 4;
 
 /** How far she can fly along `aim`, up to `most` m: she pulls up short of a trunk, a pillar and the wall. */
 function clearWay(e: Enemy, aim: number, most: number): number {
@@ -368,7 +369,7 @@ foeAI({
     const move = e.brain.lunaMove ?? 0;
     e.brain.lunaMove = (move + 1) % MOVES.length;
     // (no room to fly at him, a tree between them: her dust goes over it)
-    const boxedIn = MOVES[move] === 'swoop' && laneAt(e, e.target.pos).length < Math.min(dist, SWOOP.least);
+    const boxedIn = MOVES[move] === 'swoop' && laneAt(e, e.target.pos).length < Math.max(SHORT, Math.min(dist, SWOOP.least));
     cast(e, boxedIn ? MOVES.indexOf('dust') : move);
   },
 });
