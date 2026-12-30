@@ -92,7 +92,6 @@ function bossesAtHand(code: string): string {
 
 /** The leg IK's class exchanged for legs.ts, the gait and the look at a target kept as they are. */
 const legsUnplanted = (code: string, id: string) => swapped(code, id, 'legs.ts', 'LegIK');
-const poolsUndrawn = (code: string, id: string) => swapped(code, id, 'pools.ts', 'AdditivePool');
 const arrowsUnmade = (code: string, id: string) => swapped(code, id, 'skillLooks.ts', 'arrowGeometry');
 const skullsUnmade = (code: string, id: string) => swapped(code, id, 'skulls.ts', 'parts', 'readyBeltSkulls', 'skullRest');
 
@@ -137,7 +136,6 @@ export function omitPresentation(): Plugin {
       if (source.endsWith('/src/world/cryptKit.ts')) return swapped(code, id, 'court.ts', 'bannerGeo');
       if (source.endsWith('/src/world/crypt.ts')) return swapped(code, id, 'court.ts', 'buildHeadstoneGeo', 'gable');
       if (source.endsWith('/src/entities/models/ik.ts')) return legsUnplanted(code, id);
-      if (source.endsWith('/src/fx/effects.ts')) code = poolsUndrawn(code, id);
       if (source.endsWith('/src/entities/models/bow.ts')) return arrowsUnmade(code, id);
       if (source.endsWith('/src/entities/models/beltSkull.ts')) code = skullsUnmade(code, id);
       code = bodyAlone(code, id) ?? code;

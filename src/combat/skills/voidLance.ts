@@ -1,5 +1,6 @@
 // Void Lance: channeled piercing beam. The hand first draws a portal in the air (a spark tracing a
 // circle that opens into turning rune rings); only once it is open does the lance pour out of it.
+import type { Player } from '../../entities/player';
 import { spellSeal, warmSeal } from '../../fx/mageSeals';
 import {
   AdditiveBlending, Color, DoubleSide, floats, Geometry, LookMaterial, Mat4, Mesh, Vec2, Vec3,
@@ -16,7 +17,7 @@ import { flash, release } from '../../fx/lights';
 import { sfx } from '../../core/audio';
 import { armsScale, seenFromArms, viewMode } from '../../core/renderer';
 import { eyesPortal } from '../../core/eyesEffects';
-import { damp, rand } from '../../util';
+import { damp, rand, skipVisualRolls } from '../../util';
 import { hurtProp, PROP_DAMAGE } from '../../world/destructible';
 import { yardAimBlocked, yardBinds } from '../../game/yardBounds';
 import { yardClearance, YARD, YARD_FADE } from '../../data/village';
@@ -27,26 +28,31 @@ import { addField } from '../../entities/corpse';
 import { GRAVITY, type Field } from '../../entities/ragdoll';
 import { queryFoeRadius, queryFoeRay } from '../../world/foeGrid';
 
+const COMBAT_VIEW = !import.meta.env?.SSR || !import.meta.env.PATCH_ROOM;
+
 const _lanceFoes: Enemy[] = [];
 
 type Def = Needs<'damage' | 'length' | 'width'>;
 
-/** Per-channel state: beam and portal meshes, lights and the damage tick timer. */
-interface LanceState {
+interface LanceView {
   outer: Mesh; core: Mesh; portal: Mesh;
   outerMat: LookMaterial; coreMat: LookMaterial; portalMat: LookMaterial;
   /** a strand of arcana from each fingertip of the free hand to the portal's middle, and their material */
   strands: Mesh[]; strandMat: LookMaterial;
   lightA: LightSlot; lightB: LightSlot;
-  tick: number; t: number;
   spill: number;
-  /** the beam is out (the portal finished opening) */
-  firing: boolean;
   /** where the portal and the lance take the hand to be (the fingertips' middle, eased), once it's been read */
   hand: Vec3; held: boolean;
   /** how far the lance is drawn out (m): it follows the length it's judged to at a pace */
   reach: number;
   stopHum?: () => void;
+}
+
+interface LanceState {
+  view?: LanceView;
+  tick: number; t: number;
+  /** the beam is out (the portal finished opening) */
+  firing: boolean;
   /** where the beam runs this frame, and what takes its pull on the fallen away */
   beam: Beam;
   calm: () => void;
@@ -106,14 +112,25 @@ const REACH_OUT = 45;
 const HAND_FOLLOW = 14;
 const REACH_BACK = 40;
 
-// A thin, continuous needle surrounded by three independently moving
-// streamers. Keep the first half metre clear of the glyph when viewed end-on.
-const spineGeo = shapes.lathe([
-  new Vec2(0.44, 0), new Vec2(0.74, 0.08), new Vec2(0.55, 0.38),
-  new Vec2(0.42, 0.83), new Vec2(1, 0.93), new Vec2(0.01, 1),
-], 8);
-const spineUV = spineGeo.attributes.uv;
-for (let i = 0; i < spineUV.count; i++) spineUV.setY(i, spineGeo.attributes.position.getY(i));
+function lanceShapes() {
+  // A thin, continuous needle surrounded by three independently moving
+  // streamers. Keep the first half metre clear of the glyph when viewed end-on.
+  const spineGeo = shapes.lathe([
+    new Vec2(0.44, 0), new Vec2(0.74, 0.08), new Vec2(0.55, 0.38),
+    new Vec2(0.42, 0.83), new Vec2(1, 0.93), new Vec2(0.01, 1),
+  ], 8);
+  const spineUV = spineGeo.attributes.uv;
+  for (let i = 0; i < spineUV.count; i++) spineUV.setY(i, spineGeo.attributes.position.getY(i));
+  return {
+    spineGeo, beamGeo: lanceWings(),
+    /** a strand of arcana from a fingertip to the portal's middle, 1 long up y: thin at the finger, thicker where
+     *  the five meet (from play: "it should channel from fingers maybe, or smth, to give it volume") */
+    strandGeo: shapes.cylinder(1, 0.3, 1, 8, 1, true).translate(0, 0.5, 0),
+    /** the portal's quad spans -1..1; its rim sits at RIM of that */
+    portalGeo: shapes.plane(2, 2),
+  };
+}
+const looks = COMBAT_VIEW ? lanceShapes() : undefined;
 
 // Each strip carries its edge and the distance along the lance in UV.
 // The shader winds it around the axis according to the actual reach.
@@ -137,15 +154,8 @@ function lanceWings(): Geometry {
   g.computeVertexNormals();
   return g;
 }
-const beamGeo = lanceWings();
-/** a strand of arcana from a fingertip to the portal's middle, 1 long up y: thin at the finger, thicker where
- *  the five meet (from play: "it should channel from fingers maybe, or smth, to give it volume") */
-const strandGeo = shapes.cylinder(1, 0.3, 1, 8, 1, true).translate(0, 0.5, 0);
 /** a strand's radius where the five meet (m) */
 const STRAND_R = 0.022;
-
-/** the portal's quad spans -1..1; its rim sits at RIM of that */
-const portalGeo = shapes.plane(2, 2);
 const RIM = 0.85;
 
 function beamMaterial(part: 'wings' | 'needle' | 'finger'): LookMaterial {
@@ -340,6 +350,192 @@ const _tips = Array.from({ length: 10 }, () => new Vec3());
 const _u = new Vec3(), _v = new Vec3(), _n = new Vec3(), _m = new Mat4();
 const easeOutBack = (k: number) => 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2;
 
+function startView(player: Player, opens: number): LanceView {
+  const { beamGeo, spineGeo, portalGeo, strandGeo } = looks!;
+  const outerMat = beamMaterial('wings'), coreMat = beamMaterial('needle'), portalMat = portalMaterial();
+  const outer = new Mesh(beamGeo, outerMat), core = new Mesh(spineGeo, coreMat), portal = new Mesh(portalGeo, portalMat);
+  outer.frustumCulled = core.frustumCulled = portal.frustumCulled = false;
+  // (named for what reads the scene: the lab's `cast` says which of them lit a flash)
+  outer.name = 'Void Lance: beam';
+  core.name = 'Void Lance: core';
+  portal.name = 'Void Lance: portal';
+  outer.visible = core.visible = false;
+  G.scene.add(outer, core, portal);
+  const strandMat = beamMaterial('finger');
+  const strands = Array.from({ length: 10 }, () => new Mesh(strandGeo, strandMat));
+  for (const strand of strands) {
+    strand.frustumCulled = false;
+    strand.name = 'Void Lance: strands';
+    strand.visible = false;
+    G.scene.add(strand);
+  }
+  return {
+    outer, core, portal, outerMat, coreMat, portalMat, strands, strandMat, spill: 1, reach: 0, hand: new Vec3(), held: false,
+    stopHum: opens > 0 && !player.quiet ? sfx.lanceCharge(opens) : undefined,
+    // a glow at the hand and a pool where it hits, a few metres across: green light washed over a wide
+    // circle of ground reads as a haze round the whole cast
+    lightA: flash({ color: 0x5dffa8, intensity: 2, distance: 4, life: 1, hold: 999 }),
+    lightB: flash({ color: 0x5dffa8, intensity: 0, distance: 4.5, life: 1, hold: 999 }),
+  };
+}
+
+function drawPortal(st: LanceView, player: Player, def: Def, dt: number, t: number, open: number, firing: boolean): void {
+  const hand = player.palmPoint, from = _from;
+  const eyes = player.eyes;
+  // (the fingertips of the free hand, thumb first, as the view shows them, and their middle: the strands from
+  // them form a cone, and the lance runs on along that cone's own line, so hand, portal and lance are one line.
+  // Lined up on the palm's point, by the wrist, the cone leant: from play, "this line should be continue with a
+  // beam")
+  // (with no staff the hands that cast it feed it, #402: the left's fingers, the right's, or with two of its keys
+  // held every finger of both, the lance from between the two)
+  const hands = player.model.hands, cast = player.bare ? player.hands : 'left', both = cast === 'both';
+  const digits = hands ? [
+    ...(cast === 'right' ? [] : [hands.L.thumb, ...hands.L.f]),
+    ...(cast === 'left' ? [] : [hands.R.thumb, ...hands.R.f]),
+  ] : [];
+  const palm = eyes ? seenFromArms(hand, _palm) : _palm.copy(hand);
+  digits.forEach((digit, i) => {
+    const tip = digit.j[2].localToWorld(_tips[i].set(0, -digit.len[2], 0));
+    if (eyes) seenFromArms(tip, tip);
+  });
+  if (digits.length) {
+    palm.set(0, 0, 0);
+    for (let i = 0; i < digits.length; i++) palm.addScaledVector(_tips[i], 1 / digits.length);
+  }
+  // (the portal and the lance follow the hand at a pace: a flinch as a foe strikes him moved the hand 20 to 40 cm
+  // in a frame, and the portal, its light and the whole lance with it, 3 to 4 flashes in a second in third
+  // person: `lab cast` names what lit each)
+  if (st.held) palm.copy(st.hand.lerp(palm, 1 - Math.exp(-dt * HAND_FOLLOW)));
+  else st.hand.copy(palm);
+  st.held = true;
+  const way = _way.copy(from).addScaledVector(_dir, def.length).sub(palm).normalize();
+  const origin = _c.copy(palm).addScaledVector(way, PORTAL_GAP);
+
+  // the portal stands upright across the lance
+  _u.set(-way.z, 0, way.x).normalize();
+  _n.copy(way).negate();
+  _v.crossVectors(_n, _u);
+  st.portal.quaternion.setFromRotationMatrix(_m.makeBasis(_u, _v, _n));
+  st.portal.position.copy(origin);
+  const radius = PORTAL_R * (eyes ? armsScale() : 1) * (0.2 + 0.8 * easeOutBack(open)) * (firing ? 0.9 + Math.sin(t * 9) * 0.03 : 1);
+  st.portal.scale.setScalar(radius / RIM);
+  st.portalMat.uniforms.uTime.value = G.time;
+  st.portalMat.uniforms.uOpen.value = open;
+  st.portalMat.uniforms.uFade.value = eyes ? EYES_LIGHT : 1;
+  // (through the eyes the player may leave the portal out, the lance alone drawn: Settings' Spell circle)
+  const shown = !eyes || eyesPortal();
+  st.portal.visible = shown;
+  st.lightA.light.position.copy(origin);
+  // a strand from each fingertip of the free hand into the portal's middle, one after another at the pace the
+  // portal is traced, the thumb's first and the little finger's as the ring closes; the lance then pours out of
+  // where they meet (from play: "channel one beam from each finger, as the dial summons (same pace)", "one beam
+  // into the center of the dial")
+  const traced = Math.min(1, open / 0.7);
+  st.strandMat.uniforms.uTime.value = G.time;
+  st.strandMat.uniforms.uFade.value = 1;
+  st.strands.forEach((strand, i) => {
+    const digit = digits[i];
+    // (how far this finger's strand has reached: each takes a fifth of the tracing)
+    const out = Math.min(1, Math.max(0, traced * 5 - i % 5));
+    strand.visible = Boolean(digit) && out > 0;
+    if (!digit || out <= 0) return;
+    const tip = _tips[i];
+    const long = tip.distanceTo(origin) * out;
+    // (ten strands from two hands each thinner: at one hand's width they fused into a white wedge)
+    const wide = STRAND_R * (eyes ? armsScale() : 1) * (both ? 0.55 : 1);
+    strand.position.copy(tip);
+    strand.quaternion.setFromUnitVectors(_up, _toFocus.copy(origin).sub(tip).normalize());
+    strand.scale.set(wide, Math.max(0.001, long), wide);
+    st.strandMat.uniforms.uLen.value = long;
+  });
+  // A foe passing through the portal can fill the view, alternately catching the
+  // point light and hiding it. Ease the spill off before contact, keeping the ray lit.
+  if (eyes) {
+    queryFoeRadius(origin.x, origin.z, 2.5, _lanceFoes);
+    let space = 2.5;
+    for (const foe of _lanceFoes) {
+      const gap = Math.hypot(foe.pos.x - origin.x, foe.pos.z - origin.z) - foe.radius;
+      space = Math.min(space, gap);
+    }
+    _lanceFoes.length = 0;
+    const clear = Math.max(0, (space - 0.8) / 1.7);
+    st.spill = damp(st.spill, 0.08 + 0.92 * clear * clear, 9, dt);
+  } else st.spill = 1;
+  // Through the eyes the portal is close enough to burn a bright green
+  // stripe into the forearm. Keep its reflected light on the fingers.
+  st.lightA.peak = (2 + 5 * open) * st.spill * (eyes ? 0.085 : 1);
+
+  if (!firing) {
+    // sparks thrown off the tracing head, falling away
+    const n = !shown ? 0 : traced < 1 ? 5 : 2;
+    for (let i = 0; i < n; i++) {
+      const ang = (traced < 1 ? traced : Math.random()) * Math.PI * 2 + rand(-0.08, 0.02);
+      const s = Math.sin(ang), c = Math.cos(ang), r = radius;
+      particles.glow.spawn({
+        x: origin.x + (_u.x * s + _v.x * c) * r, y: origin.y + _v.y * c * r, z: origin.z + (_u.z * s + _v.z * c) * r,
+        // along the circle (clockwise from the top) and a little outwards
+        vx: _u.x * (c * 3 + s * 1.2) + _v.x * (c * 1.2 - s * 3) + rand(-0.6, 0.6), vy: _v.y * (c * 1.2 - s * 3) + rand(0, 1.5),
+        vz: _u.z * (c * 3 + s * 1.2) + _v.z * (c * 1.2 - s * 3) + rand(-0.6, 0.6),
+        life: rand(0.25, 0.5), size: rand(0.05, 0.11), sizeEnd: 0, color: col(0xeaffd8, 3), colorEnd: col(0x5dffa8, 0.6), drag: 2, gravity: 7,
+      });
+    }
+    if (open < 1) return;
+    // open: the lance bursts out of the portal
+    spellSeal('void', player.pos, 0x5dffa8, 1.35);
+    st.outer.visible = st.core.visible = true;
+    st.stopHum?.();
+    st.stopHum = player.quiet ? undefined : sfx.lance();
+    burst(origin, { count: 18, color: 0x5dffa8, speed: 5, life: 0.35, size: 0.22, gravity: 2 });
+  }
+}
+
+function drawBeam(st: LanceView, player: Player, dt: number, ft: number, len: number, w: number, yard: boolean): void {
+  const from = _from, way = _way, origin = _c, eyes = player.eyes;
+  const fadeIn = Math.min(1, ft / 0.12);
+  // top-down the glow's radius is the width the lance hits (half of it): a wider soft tube reads as a haze
+  // round it from above. Up close the beam is seen along its length, where that thin a glow is barely a line
+  // (0.62 up close: at the whole width its shell stood round the view as a horn, swelling out of the portal and
+  // shrinking away with the distance, and the lance read as bent: from play, "this doesn't look straight")
+  const glow = player.local && viewMode() !== 'top' ? 0.62 : 0.5;
+  st.reach = st.reach < len ? Math.min(len, st.reach + REACH_OUT * dt) : Math.max(len, st.reach - REACH_BACK * dt);
+  _end.copy(from).addScaledVector(_dir, st.reach);
+  const drawn = Math.max(0.01, _end.distanceTo(origin));
+  for (const [m, mat, scale] of [[st.outer, st.outerMat, w * glow], [st.core, st.coreMat, w * (eyes ? 0.34 : 0.29) * glow]] as const) {
+    m.position.copy(origin);
+    m.quaternion.setFromUnitVectors(_up, way);
+    m.scale.set(scale, drawn, scale);
+    mat.uniforms.uTime.value = G.time;
+    mat.uniforms.uLen.value = drawn;
+    mat.uniforms.uFade.value = fadeIn;
+    mat.uniforms.uEyes.value = eyes ? 1 : 0;
+    mat.uniforms.uYard.value = yard ? 1 : 0;
+  }
+  st.lightB.light.position.copy(_end);
+  st.lightB.peak = 10 * Math.min(1, st.spill + drawn / 3);
+
+  // sparks streaming along the beam: few and small, since a dense stream of soft particles smears
+  // into a haze round it
+  for (let i = 0; i < 2; i++) {
+    const d = Math.random() * drawn;
+    const a = Math.random() * Math.PI * 2;
+    particles.glow.spawn({
+      // offset on the ring around the beam's axis (across it, `_u`, and up)
+      x: origin.x + way.x * d + _u.x * Math.cos(a) * w * 0.5, y: origin.y + way.y * d + Math.sin(a) * w * 0.5,
+      z: origin.z + way.z * d + _u.z * Math.cos(a) * w * 0.5,
+      vx: _dir.x * 6 + rand(-1, 1), vy: rand(-0.5, 1), vz: _dir.z * 6 + rand(-1, 1),
+      life: 0.3, size: rand(0.04, 0.09), sizeEnd: 0, color: col(0x5dffa8, 3), colorEnd: col(0x2050ff, 0.5), drag: 4,
+    });
+  }
+  burst(_end, { count: 2, color: 0x5dffa8, speed: 3, life: 0.3, size: 0.3, gravity: 3 });
+}
+
+function stopView(st: LanceView): void {
+  G.scene.remove(st.outer, st.core, st.portal, ...st.strands);
+  st.outerMat.dispose(); st.coreMat.dispose(); st.portalMat.dispose(); st.strandMat.dispose();
+  release(st.lightA); release(st.lightB);
+  st.stopHum?.();
+}
+
 const skill: ChannelSkill<LanceState> = {
   anim: 'channel',
   hits: (def) => [
@@ -348,36 +544,15 @@ const skill: ChannelSkill<LanceState> = {
     ...(def.both ? [{ per: 'tick', base: def.both.damage * TICK, rate: 1 / TICK, type: 'arcane' as const, note: 'from both hands, with no staff' }] : []),
   ],
   channel: true,
-  warm: () => [warmSeal('void'), new Mesh(beamGeo, beamMaterial('wings')), new Mesh(portalGeo, portalMaterial())],
+  warm: () => [warmSeal('void'), new Mesh(looks!.beamGeo, beamMaterial('wings')), new Mesh(looks!.portalGeo, portalMaterial())],
   // (the yard's fence holds its start: aimed outside it, nothing starts)
   canStart: (player) => !yardAimBlocked(player.aim.x, player.aim.z),
   start(player, rawDef) {
-    const outerMat = beamMaterial('wings'), coreMat = beamMaterial('needle'), portalMat = portalMaterial();
-    const outer = new Mesh(beamGeo, outerMat), core = new Mesh(spineGeo, coreMat), portal = new Mesh(portalGeo, portalMat);
-    outer.frustumCulled = core.frustumCulled = portal.frustumCulled = false;
-    // (named for what reads the scene: the lab's `cast` says which of them lit a flash)
-    outer.name = 'Void Lance: beam';
-    core.name = 'Void Lance: core';
-    portal.name = 'Void Lance: portal';
-    outer.visible = core.visible = false;
-    G.scene.add(outer, core, portal);
-    const strandMat = beamMaterial('finger');
-    const strands = Array.from({ length: 10 }, () => new Mesh(strandGeo, strandMat));
-    for (const strand of strands) {
-      strand.frustumCulled = false;
-      strand.name = 'Void Lance: strands';
-      strand.visible = false;
-      G.scene.add(strand);
-    }
     const opens = rawDef.opening ?? 0;
     const beam: Beam = { on: false, x: 0, y: 0, z: 0, dx: 0, dz: 1, len: 0, w: 0 };
     return {
-      outer, core, portal, outerMat, coreMat, portalMat, strands, strandMat, tick: 0, t: 0, spill: 1, firing: false, reach: 0, hand: new Vec3(), held: false, beam,
-      stopHum: opens > 0 && !player.quiet ? sfx.lanceCharge(opens) : undefined, calm: addField(carry(beam)), judged: new Set(),
-      // a glow at the hand and a pool where it hits, a few metres across: green light washed over a wide
-      // circle of ground reads as a haze round the whole cast
-      lightA: flash({ color: 0x5dffa8, intensity: 2, distance: 4, life: 1, hold: 999 }),
-      lightB: flash({ color: 0x5dffa8, intensity: 0, distance: 4.5, life: 1, hold: 999 }),
+      view: COMBAT_VIEW ? startView(player, opens) : undefined,
+      tick: 0, t: 0, firing: false, beam, calm: addField(carry(beam)), judged: new Set(),
     };
   },
 
@@ -387,120 +562,19 @@ const skill: ChannelSkill<LanceState> = {
     const opens = def.opening ?? 0;
     const open = opens > 0 ? Math.min(1, st.t / opens) : 1;
 
-    const hand = player.palmPoint;
     _dir.set(player.aim.x - player.pos.x, 0, player.aim.z - player.pos.z);
     if (_dir.lengthSq() < 1e-4) _dir.set(Math.sin(player.facing), 0, Math.cos(player.facing));
     _dir.normalize();
     // the lance is judged from before the chest (`from`); it is drawn from the palm as the view shows it, towards
     // where the judged one ends, through the portal a little past the hand (`origin`)
     const from = _from.set(player.pos.x + _dir.x * PORTAL_AHEAD, PORTAL_Y, player.pos.z + _dir.z * PORTAL_AHEAD);
-    const eyes = player.eyes;
-    // (the fingertips of the free hand, thumb first, as the view shows them, and their middle: the strands from
-    // them form a cone, and the lance runs on along that cone's own line, so hand, portal and lance are one line.
-    // Lined up on the palm's point, by the wrist, the cone leant: from play, "this line should be continue with a
-    // beam")
-    // (with no staff the hands that cast it feed it, #402: the left's fingers, the right's, or with two of its keys
-    // held every finger of both, the lance from between the two)
-    const hands = player.model.hands, cast = player.bare ? player.hands : 'left', both = cast === 'both';
-    const digits = hands ? [
-      ...(cast === 'right' ? [] : [hands.L.thumb, ...hands.L.f]),
-      ...(cast === 'left' ? [] : [hands.R.thumb, ...hands.R.f]),
-    ] : [];
-    const palm = eyes ? seenFromArms(hand, _palm) : _palm.copy(hand);
-    digits.forEach((digit, i) => {
-      const tip = digit.j[2].localToWorld(_tips[i].set(0, -digit.len[2], 0));
-      if (eyes) seenFromArms(tip, tip);
-    });
-    if (digits.length) {
-      palm.set(0, 0, 0);
-      for (let i = 0; i < digits.length; i++) palm.addScaledVector(_tips[i], 1 / digits.length);
-    }
-    // (the portal and the lance follow the hand at a pace: a flinch as a foe strikes him moved the hand 20 to 40 cm
-    // in a frame, and the portal, its light and the whole lance with it, 3 to 4 flashes in a second in third
-    // person: `lab cast` names what lit each)
-    if (st.held) palm.copy(st.hand.lerp(palm, 1 - Math.exp(-dt * HAND_FOLLOW)));
-    else st.hand.copy(palm);
-    st.held = true;
-    const way = _way.copy(from).addScaledVector(_dir, def.length).sub(palm).normalize();
-    const origin = _c.copy(palm).addScaledVector(way, PORTAL_GAP);
-
-    // the portal stands upright across the lance
-    _u.set(-way.z, 0, way.x).normalize();
-    _n.copy(way).negate();
-    _v.crossVectors(_n, _u);
-    st.portal.quaternion.setFromRotationMatrix(_m.makeBasis(_u, _v, _n));
-    st.portal.position.copy(origin);
-    const radius = PORTAL_R * (eyes ? armsScale() : 1) * (0.2 + 0.8 * easeOutBack(open)) * (st.firing ? 0.9 + Math.sin(st.t * 9) * 0.03 : 1);
-    st.portal.scale.setScalar(radius / RIM);
-    st.portalMat.uniforms.uTime.value = G.time;
-    st.portalMat.uniforms.uOpen.value = open;
-    st.portalMat.uniforms.uFade.value = eyes ? EYES_LIGHT : 1;
-    // (through the eyes the player may leave the portal out, the lance alone drawn: Settings' Spell circle)
-    const shown = !eyes || eyesPortal();
-    st.portal.visible = shown;
-    st.lightA.light.position.copy(origin);
-    // a strand from each fingertip of the free hand into the portal's middle, one after another at the pace the
-    // portal is traced, the thumb's first and the little finger's as the ring closes; the lance then pours out of
-    // where they meet (from play: "channel one beam from each finger, as the dial summons (same pace)", "one beam
-    // into the center of the dial")
-    const traced = Math.min(1, open / 0.7);
-    st.strandMat.uniforms.uTime.value = G.time;
-    st.strandMat.uniforms.uFade.value = 1;
-    st.strands.forEach((strand, i) => {
-      const digit = digits[i];
-      // (how far this finger's strand has reached: each takes a fifth of the tracing)
-      const out = Math.min(1, Math.max(0, traced * 5 - i % 5));
-      strand.visible = Boolean(digit) && out > 0;
-      if (!digit || out <= 0) return;
-      const tip = _tips[i];
-      const long = tip.distanceTo(origin) * out;
-      // (ten strands from two hands each thinner: at one hand's width they fused into a white wedge)
-      const wide = STRAND_R * (eyes ? armsScale() : 1) * (both ? 0.55 : 1);
-      strand.position.copy(tip);
-      strand.quaternion.setFromUnitVectors(_up, _toFocus.copy(origin).sub(tip).normalize());
-      strand.scale.set(wide, Math.max(0.001, long), wide);
-      st.strandMat.uniforms.uLen.value = long;
-    });
-    // A foe passing through the portal can fill the view, alternately catching the
-    // point light and hiding it. Ease the spill off before contact, keeping the ray lit.
-    if (eyes) {
-      queryFoeRadius(origin.x, origin.z, 2.5, _lanceFoes);
-      let space = 2.5;
-      for (const foe of _lanceFoes) {
-        const gap = Math.hypot(foe.pos.x - origin.x, foe.pos.z - origin.z) - foe.radius;
-        space = Math.min(space, gap);
-      }
-      _lanceFoes.length = 0;
-      const clear = Math.max(0, (space - 0.8) / 1.7);
-      st.spill = damp(st.spill, 0.08 + 0.92 * clear * clear, 9, dt);
-    } else st.spill = 1;
-    // Through the eyes the portal is close enough to burn a bright green
-    // stripe into the forearm. Keep its reflected light on the fingers.
-    st.lightA.peak = (2 + 5 * open) * st.spill * (eyes ? 0.085 : 1);
-
+    if (COMBAT_VIEW && st.view) drawPortal(st.view, player, def, dt, st.t, open, st.firing);
     if (!st.firing) {
-      // sparks thrown off the tracing head, falling away
-      const trace = Math.min(1, open / 0.7);
-      const n = !shown ? 0 : trace < 1 ? 5 : 2;
-      for (let i = 0; i < n; i++) {
-        const ang = (trace < 1 ? trace : Math.random()) * Math.PI * 2 + rand(-0.08, 0.02);
-        const s = Math.sin(ang), c = Math.cos(ang), r = radius;
-        particles.glow.spawn({
-          x: origin.x + (_u.x * s + _v.x * c) * r, y: origin.y + _v.y * c * r, z: origin.z + (_u.z * s + _v.z * c) * r,
-          // along the circle (clockwise from the top) and a little outwards
-          vx: _u.x * (c * 3 + s * 1.2) + _v.x * (c * 1.2 - s * 3) + rand(-0.6, 0.6), vy: _v.y * (c * 1.2 - s * 3) + rand(0, 1.5),
-          vz: _u.z * (c * 3 + s * 1.2) + _v.z * (c * 1.2 - s * 3) + rand(-0.6, 0.6),
-          life: rand(0.25, 0.5), size: rand(0.05, 0.11), sizeEnd: 0, color: col(0xeaffd8, 3), colorEnd: col(0x5dffa8, 0.6), drag: 2, gravity: 7,
-        });
-      }
+      // AI always sees the portal. Five tracing sparks draw six samples
+      // each, then two free sparks also choose an angle.
+      if (!COMBAT_VIEW) skipVisualRolls(open < 0.7 ? 5 * 6 : 2 * 7);
       if (open < 1) return;
-      // open: the lance bursts out of the portal
       st.firing = true;
-      spellSeal('void', player.pos, 0x5dffa8, 1.35);
-      st.outer.visible = st.core.visible = true;
-      st.stopHum?.();
-      st.stopHum = player.quiet ? undefined : sfx.lance();
-      burst(origin, { count: 18, color: 0x5dffa8, speed: 5, life: 0.35, size: 0.22, gravity: 2 });
     }
     const ft = st.t - opens;
 
@@ -535,48 +609,14 @@ const skill: ChannelSkill<LanceState> = {
       }
     }
 
-    const fadeIn = Math.min(1, ft / 0.12);
     // it bursts out wide and settles
     // (its width breathes about once a second: at 4.8 times a second, seen along its length in third person, its
     // light in a sixteenth of the screen swung a tenth of white each way, 3 flashes in a second in the forest,
     // which `lab cast` laid at the beam and its core every 0.21 s)
     const w = def.width * (0.9 + Math.sin(st.t * 6) * 0.08) * (1 + 0.5 * Math.max(0, 1 - ft / 0.25));
-    // top-down the glow's radius is the width the lance hits (half of it): a wider soft tube reads as a haze
-    // round it from above. Up close the beam is seen along its length, where that thin a glow is barely a line
-    // (0.62 up close: at the whole width its shell stood round the view as a horn, swelling out of the portal and
-    // shrinking away with the distance, and the lance read as bent: from play, "this doesn't look straight")
-    const glow = player.local && viewMode() !== 'top' ? 0.62 : 0.5;
-    st.reach = st.reach < len ? Math.min(len, st.reach + REACH_OUT * dt) : Math.max(len, st.reach - REACH_BACK * dt);
-    _end.copy(from).addScaledVector(_dir, st.reach);
-    const drawn = Math.max(0.01, _end.distanceTo(origin));
-    for (const [m, mat, scale] of [[st.outer, st.outerMat, w * glow], [st.core, st.coreMat, w * (eyes ? 0.34 : 0.29) * glow]] as const) {
-      m.position.copy(origin);
-      m.quaternion.setFromUnitVectors(_up, way);
-      m.scale.set(scale, drawn, scale);
-      mat.uniforms.uTime.value = G.time;
-      mat.uniforms.uLen.value = drawn;
-      mat.uniforms.uFade.value = fadeIn;
-      mat.uniforms.uEyes.value = eyes ? 1 : 0;
-      mat.uniforms.uYard.value = yard ? 1 : 0;
-    }
     Object.assign(st.beam, { on: true, x: from.x, y: from.y, z: from.z, dx: _dir.x, dz: _dir.z, len, w });
-    st.lightB.light.position.copy(_end);
-    st.lightB.peak = 10 * Math.min(1, st.spill + drawn / 3);
-
-    // sparks streaming along the beam: few and small, since a dense stream of soft particles smears
-    // into a haze round it
-    for (let i = 0; i < 2; i++) {
-      const d = Math.random() * drawn;
-      const a = Math.random() * Math.PI * 2;
-      particles.glow.spawn({
-        // offset on the ring around the beam's axis (across it, `_u`, and up)
-        x: origin.x + way.x * d + _u.x * Math.cos(a) * w * 0.5, y: origin.y + way.y * d + Math.sin(a) * w * 0.5,
-        z: origin.z + way.z * d + _u.z * Math.cos(a) * w * 0.5,
-        vx: _dir.x * 6 + rand(-1, 1), vy: rand(-0.5, 1), vz: _dir.z * 6 + rand(-1, 1),
-        life: 0.3, size: rand(0.04, 0.09), sizeEnd: 0, color: col(0x5dffa8, 3), colorEnd: col(0x2050ff, 0.5), drag: 4,
-      });
-    }
-    burst(_end, { count: 2, color: 0x5dffa8, speed: 3, life: 0.3, size: 0.3, gravity: 3 });
+    if (COMBAT_VIEW && st.view) drawBeam(st.view, player, dt, ft, len, w, yard);
+    else skipVisualRolls(2 * 6); // two sparks along the beam
 
     // damage ticks
     st.tick += dt;
@@ -607,15 +647,14 @@ const skill: ChannelSkill<LanceState> = {
 
   stop(_player, _def, st) {
     st.calm();
-    G.scene.remove(st.outer, st.core, st.portal, ...st.strands);
-    st.outerMat.dispose(); st.coreMat.dispose(); st.portalMat.dispose(); st.strandMat.dispose();
-    release(st.lightA); release(st.lightB);
-    st.stopHum?.();
+    if (COMBAT_VIEW && st.view) stopView(st.view);
   },
 };
 
 export default skill;
 
 // (its effect's shaders listed for the engine as this module loads: joined with the other effects')
-effectShader('lance-beam', BEAM_HOOKS);
-effectShader('lance-portal', PORTAL_HOOKS);
+if (COMBAT_VIEW) {
+  effectShader('lance-beam', BEAM_HOOKS);
+  effectShader('lance-portal', PORTAL_HOOKS);
+}

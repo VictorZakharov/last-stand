@@ -38,6 +38,8 @@ import type { InstantSkill, Needs } from './types';
 import { foeGridMaxReach, queryFoeBox } from '../../world/foeGrid';
 import { foesWithin, outlineTargets } from './targetOutline';
 
+const COMBAT_VIEW = !import.meta.env?.SSR || !import.meta.env.PATCH_ROOM;
+
 const _loosedFoes: Enemy[] = [];
 /** Blend to the safe origin over the last half metre of horizontal clearance. */
 const LOOSE_CLEARANCE = 0.5;
@@ -520,6 +522,7 @@ export const SHORT_DRAW = 'less drawn short';
 /** A drawn shot as it's held: where it would fly, its arrowhead's glint at full draw and the bow's sounds (`radius`
  *  the arrow's, `pierce` a shot through foes). */
 export function chargingShot(player: Player, def: BowDef, k: number, radius = 0.22, pierce = false, bloom = 0): void {
+  if (!COMBAT_VIEW) return;
   previewShot(player, def, k, radius, pierce, bloom);
   drawGlint(player, k, def.burn ? EMBER : def.impl === 'snarebloom' ? 0xb4ff68 : def.impl === 'powderhead' ? 0xb06bff : def.missiles > 1 ? 0x60ffcd : GLINT, !!def.burn);
   drawSound(player, def, k);
@@ -658,6 +661,7 @@ export const piercingShot: InstantSkill = {
     return [{ per: 'foe', base: def.damage * (1 + bonus), least: 0, type: 'physical', note }];
   },
   charging(player, def, k) {
+    if (!COMBAT_VIEW) return;
     previewShot(player, def as BowDef, k, LANCEWOOD_RADIUS, true);
     drawGlint(player, k, 0xff8c41);
     drawSound(player, def as BowDef, k);

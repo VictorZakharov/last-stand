@@ -3,6 +3,12 @@ export const TAU = Math.PI * 2;
 export const rand = (a = 0, b = 1): number => a + Math.random() * (b - a);
 export const randInt = (a: number, b: number): number => Math.floor(rand(a, b + 1));
 export const pick = <T>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)];
+/** Advance the fight's seeded stream for an omitted visual. Some older effects
+ *  share this stream with attacks. Give new decoration its own generator. */
+export function skipVisualRolls(count: number): void {
+  for (let i = 0; i < count; i++) Math.random();
+}
+
 /** Shuffles `arr` in place (Fisher-Yates) and returns it. */
 export function shuffle<T>(arr: T[]): T[] {
   for (let i = arr.length - 1; i > 0; i--) {

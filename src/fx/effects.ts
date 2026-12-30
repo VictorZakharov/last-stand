@@ -11,11 +11,13 @@ import { burst, smokePuff } from './particles';
 import { G } from '../state';
 import { additive, nearGlow } from '../core/materials';
 import { canvasOf, ctx2d, radialBand, radialDecal, runeCircle, textureFromCanvas } from '../core/textures';
-import { rand } from '../util';
+import { rand, skipVisualRolls } from '../util';
 import { groundHeight } from '../world/ground';
 import { tunable } from '../core/tuning';
 import { scorchMark } from './marks';
 import type { Effect } from '../types';
+
+const COMBAT_VIEW = !import.meta.env?.SSR || !import.meta.env.PATCH_ROOM;
 
 /** Positions accept any {x, z} with optional y (ground height). */
 type Pos = { x: number; y?: number; z: number };
@@ -24,6 +26,9 @@ type Pos = { x: number; y?: number; z: number };
 const floor = (pos: Pos): number => Math.max(pos.y ?? 0, groundHeight(pos.x, pos.z));
 
 const active: Effect[] = [];
+// A warning can still be cancelled from a saved attack. No pooling, lifetime
+// or per-frame callback is needed for the picture alone.
+const unseen = { cancel() {}, update(_dt: number) { return false; }, dispose() {} };
 const GEO = {} as Record<'ring' | 'disc' | 'plane' | 'ice' | 'spike' | 'pillar' | 'crystal', Geometry>;
 const TEX = {} as Record<'soft' | 'band' | 'rune' | 'cracks' | 'front' | 'halo' | 'rim' | 'outside', Texture>;
 
@@ -199,18 +204,22 @@ class AdditivePool {
   }
 }
 
-const FX_POOLS = {
-  ring: new AdditivePool({ name: 'fx:rings', geo: () => GEO.ring, initialCap: 128 }),
-  disc: new AdditivePool({ name: 'fx:discs', geo: () => GEO.disc, initialCap: 128 }),
-  soft: new AdditivePool({ name: 'fx:soft', geo: () => GEO.plane, map: () => TEX.soft, initialCap: 128 }),
-  band: new AdditivePool({ name: 'fx:band', geo: () => GEO.plane, map: () => TEX.band, initialCap: 64 }),
-  halo: new AdditivePool({ name: 'fx:halo', geo: () => GEO.plane, map: () => TEX.halo, initialCap: 32 }),
-  rim: new AdditivePool({ name: 'fx:rim', geo: () => GEO.plane, map: () => TEX.rim, initialCap: 32 }),
-  pillar: new AdditivePool({ name: 'fx:pillars', geo: () => GEO.pillar, initialCap: 32 }),
-  rune: new AdditivePool({ name: 'fx:runes', geo: () => GEO.plane, map: () => TEX.rune, initialCap: 32 }),
-  crack: new AdditivePool({ name: 'fx:cracks', geo: () => GEO.plane, map: () => TEX.cracks, polygonOffsetFactor: -3, initialCap: 32 }),
-};
-const ALL_FX_POOLS = Object.values(FX_POOLS);
+function makePools() {
+  return {
+    ring: new AdditivePool({ name: 'fx:rings', geo: () => GEO.ring, initialCap: 128 }),
+    disc: new AdditivePool({ name: 'fx:discs', geo: () => GEO.disc, initialCap: 128 }),
+    soft: new AdditivePool({ name: 'fx:soft', geo: () => GEO.plane, map: () => TEX.soft, initialCap: 128 }),
+    band: new AdditivePool({ name: 'fx:band', geo: () => GEO.plane, map: () => TEX.band, initialCap: 64 }),
+    halo: new AdditivePool({ name: 'fx:halo', geo: () => GEO.plane, map: () => TEX.halo, initialCap: 32 }),
+    rim: new AdditivePool({ name: 'fx:rim', geo: () => GEO.plane, map: () => TEX.rim, initialCap: 32 }),
+    pillar: new AdditivePool({ name: 'fx:pillars', geo: () => GEO.pillar, initialCap: 32 }),
+    rune: new AdditivePool({ name: 'fx:runes', geo: () => GEO.plane, map: () => TEX.rune, initialCap: 32 }),
+    crack: new AdditivePool({ name: 'fx:cracks', geo: () => GEO.plane, map: () => TEX.cracks, polygonOffsetFactor: -3, initialCap: 32 }),
+  };
+}
+
+const FX_POOLS = /* @__PURE__ */ makePools();
+const ALL_FX_POOLS = COMBAT_VIEW ? Object.values(FX_POOLS) : [];
 function flushFxPools(): void { for (let i = 0; i < ALL_FX_POOLS.length; i++) ALL_FX_POOLS[i].flush(); }
 
 export function initEffects(): void {
@@ -331,6 +340,7 @@ export function edgeRing(pos: Pos, color: ColorRepresentation, intensity = 1.4) 
 
 /** A soft ring of light swelling out from `from` to `to` m and fading (a shockwave's, with no hard edge). */
 export function glowRing(pos: Pos, { color = 0xffffff, intensity = 2, from = 0.3, to = 4, life = 0.5 } = {}) {
+  if (!COMBAT_VIEW) return unseen;
   const pool = FX_POOLS.halo;
   const h = pool.alloc();
   const x = pos.x, y = floor(pos) + 0.08, z = pos.z;
@@ -354,6 +364,7 @@ export function glowRing(pos: Pos, { color = 0xffffff, intensity = 2, from = 0.3
  *  soft glow filling in from the middle over `duration`, both with no hard edge. Call cancel() to take it away. */
 export function glowTelegraph(pos: Pos, radius: number, duration: number, color: ColorRepresentation): Effect & { cancel(): void } {
   // (its rim wide and falling off inward: a narrow band still read as a drawn line round it)
+  if (!COMBAT_VIEW) return unseen;
   const rimPool = FX_POOLS.rim, fillPool = FX_POOLS.soft;
   const bandH = rimPool.alloc(), fillH = fillPool.alloc();
   const x = pos.x, z = pos.z, baseY = floor(pos);
@@ -403,6 +414,7 @@ function tracked(obj: Node, mats: Material[]): () => void {
 
 // Expanding ground shockwave ring.
 export function shockwave(pos: Pos, { color = 0xffffff, intensity = 3, from = 0.3, to = 4, life = 0.45, y = floor(pos) + 0.08, thickness = 1 } = {}) {
+  if (!COMBAT_VIEW) return unseen;
   const pool = FX_POOLS.ring;
   const h = pool.alloc();
   const x = pos.x, z = pos.z;
@@ -432,6 +444,7 @@ export const GROUND_FLASH = tunable('groundFlash', { hollow: 1 });
 
 // Flat glow on the ground (a flash under a blow or a cast).
 export function groundFlash(pos: Pos, { color = 0xffffff, intensity = 2, radius = 3, life = 0.35 } = {}) {
+  if (!COMBAT_VIEW) return unseen;
   const pool = GROUND_FLASH.hollow ? FX_POOLS.band : FX_POOLS.soft;
   const h = pool.alloc();
   const x = pos.x, y = floor(pos) + 0.06, z = pos.z;
@@ -460,6 +473,23 @@ export function groundFlash(pos: Pos, { color = 0xffffff, intensity = 2, radius 
 export function soundRing(pos: Pos, { color = 0xd8e4ff, intensity = 1.3, speed = 9, from = 1, reach = 24, delay = 0,
   onStep = null as ((r0: number, r1: number) => void) | null } = {}) {
   // (soft rings of light: a band at its front, a wash behind it, neither with a hard edge)
+  const view = COMBAT_VIEW ? soundFront(pos, color, intensity) : undefined;
+  let t = -delay, r = from;
+  return addEffect({
+    update(dt: number) {
+      t += dt;
+      if (t < 0) return true;
+      const r0 = r;
+      r = from + speed * t;
+      onStep?.(r0, Math.min(r, reach));
+      view?.draw(r, Math.min(1, (r - from) / (reach - from)));
+      return r < reach;
+    },
+    dispose: view?.dispose,
+  });
+}
+
+function soundFront(pos: Pos, color: ColorRepresentation, intensity: number) {
   const front = softQuad({ x: 0, z: 0, y: 0 }, TEX.front, color, intensity * 1.2, 0, 0);
   const behind = softQuad({ x: 0, z: 0, y: 0 }, TEX.halo, color, intensity * 0.45, 0, -0.005);
   const mat = front.mat, inner = behind.mat, m = front.m, wash = behind.m;
@@ -470,28 +500,21 @@ export function soundRing(pos: Pos, { color = 0xd8e4ff, intensity = 1.3, speed =
   g.position.set(pos.x, floor(pos) + 0.09, pos.z);
   g.visible = false;
   const dispose = tracked(g, [mat, inner]);
-  let t = -delay, r = from;
-  return addEffect({
-    update(dt: number) {
-      t += dt;
-      if (t < 0) return true;
-      const r0 = r;
-      r = from + speed * t;
-      onStep?.(r0, Math.min(r, reach));
-      const k = Math.min(1, (r - from) / (reach - from));
+  return {
+    dispose,
+    draw(r: number, k: number) {
       g.visible = true;
       m.scale.setScalar(r / BAND_PEAK);
       wash.scale.setScalar((r * 0.9) / HALO_PEAK);
       mat.opacity = (1 - k) ** 1.4;
       inner.opacity = (1 - k) ** 2 * 0.8;
-      return r < reach;
     },
-    dispose,
-  });
+  };
 }
 
 // Enemy attack telegraph: outline ring + filling disc. Call cancel() to remove early.
 export function telegraph(pos: Pos, radius: number, duration: number, color: ColorRepresentation = 0xff3020): Effect & { cancel(): void; group: Node } {
+  if (!COMBAT_VIEW) return { ...unseen, group: new Node() };
   const ringPool = FX_POOLS.ring, discPool = FX_POOLS.disc;
   const ringH = ringPool.alloc(), discH = discPool.alloc();
   const x = pos.x, y = floor(pos) + 0.07, z = pos.z;
@@ -535,6 +558,12 @@ export function telegraph(pos: Pos, radius: number, duration: number, color: Col
  */
 export function driftGlow(at: (t: number, out: Vec3) => boolean, radius: number, life: number,
   { color = 0x8adf40, intensity = 0.9 } = {}): Effect {
+  // The tracker can change a hazard's lifetime (Rootmother's spores).
+  if (!COMBAT_VIEW) {
+    let t = 0;
+    const out = new Vec3();
+    return placed(addEffect({ update(dt) { t += dt; return at(t, out) && t < life; } }));
+  }
   const pool = FX_POOLS.soft;
   const h = pool.alloc();
   _poolCol.set(color).multiplyScalar(intensity);
@@ -557,6 +586,7 @@ export function driftGlow(at: (t: number, out: Vec3) => boolean, radius: number,
 // A pool of lava left where a chunk landed (the Cinder Brute's, entities/throws.ts): a glowing disc over a scorch,
 // swelling in, churning slowly (well under a beat a second) and cooling out over its last second.
 export function lavaPool(pos: Pos, radius: number, life: number, color: ColorRepresentation = 0xff5a14): Effect {
+  if (!COMBAT_VIEW) return unseen;
   const pool = FX_POOLS.soft;
   const glowH = pool.alloc(), coreH = pool.alloc();
   const x = pos.x, z = pos.z, baseY = floor(pos);
@@ -594,6 +624,7 @@ const LANE_TILE = 1.4;
  */
 export function laneMark(ox: number, oz: number, angle: number, length: number, width: number, duration: number,
   color: ColorRepresentation = 0xff6a20): Effect & { cancel(): void } {
+  if (!COMBAT_VIEW) return unseen;
   const fillMat = additive(color, 0.8, 0.35), edgeMat = additive(color, 1.6, 0.9);
   const g = new Node(), dx = Math.sin(angle), dz = Math.cos(angle);
   const n = Math.max(1, Math.ceil(length / LANE_TILE)), tile = length / n;
@@ -643,12 +674,40 @@ const FIRE_STEP = 0.85;
  * each for the whole line, and the particle pools: nothing to compile.
  */
 export function fireLine(x0: number, z0: number, x1: number, z1: number, reach: number, life: number): Effect {
+  const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / FIRE_STEP));
+  const view = COMBAT_VIEW ? fireView(x0, z0, x1, z1, reach, life, n) : undefined;
+  if (!view) skipVisualRolls(n + 1); // one phase for each fire, including the end
+  let t = 0, flame = 0, smoke = 0;
+  return placed(addEffect({
+    update(dt: number) {
+      t += dt;
+      const dying = Math.min(1, Math.max(0, (life - t) / 2));
+      view?.draw(t, dying);
+      flame += dt;
+      smoke += dt;
+      if (dying > 0.15 && flame > 0.05) {
+        flame = 0;
+        if (view) view.flame(dying);
+        else skipVisualRolls(3); // one fire and two offsets
+      }
+      if (dying > 0.3 && smoke > 0.35) {
+        smoke = 0;
+        if (view) view.smoke();
+        else Math.random();
+      }
+      return t < life + 3;
+    },
+    dispose: view?.dispose,
+  }));
+}
+
+function fireView(x0: number, z0: number, x1: number, z1: number, reach: number, life: number, n: number) {
   const glowMat = additive(0xff5a14, 1.5);
   glowMat.map = TEX.soft;
   const coreMat = additive(0xffb050, 1.0);
   coreMat.map = TEX.soft;
-  const g = new Node(), length = Math.hypot(x1 - x0, z1 - z0);
-  const n = Math.max(1, Math.round(length / FIRE_STEP)), pools: { glow: Mesh; core: Mesh; phase: number; x: number; z: number; y: number }[] = [];
+  const g = new Node();
+  const pools: { glow: Mesh; core: Mesh; phase: number; x: number; z: number; y: number }[] = [];
   for (let i = 0; i <= n; i++) {
     const k = i / n, x = x0 + (x1 - x0) * k, z = z0 + (z1 - z0) * k, y = floor({ x, z });
     scorchMark({ x, y, z }, { size: reach * 3, life: life + 3, fade: 3 });
@@ -662,39 +721,40 @@ export function fireLine(x0: number, z0: number, x1: number, z1: number, reach: 
   }
   const dispose = tracked(g, [glowMat, coreMat]);
   const at = new Vec3();
-  let t = 0, flame = 0, smoke = 0;
-  return placed(addEffect({
-    update(dt: number) {
-      t += dt;
-      const swell = Math.min(1, t / 0.3), dying = Math.min(1, Math.max(0, (life - t) / 2));
+  return {
+    dispose,
+    draw(t: number, dying: number) {
+      const swell = Math.min(1, t / 0.3);
       for (const p of pools) {
         p.glow.scale.setScalar(reach * (0.7 + 0.3 * swell) * (0.92 + 0.08 * Math.sin(t * 2.3 + p.phase)));
         p.core.scale.setScalar(reach * 0.55 * swell * (0.85 + 0.15 * Math.sin(t * 3.1 + p.phase)));
       }
       glowMat.opacity = dying * 0.9;
       coreMat.opacity = dying * dying * 0.85;
-      flame += dt;
-      smoke += dt;
-      if (dying > 0.15 && flame > 0.05) {
-        flame = 0;
-        const p = pools[Math.floor(Math.random() * pools.length)];
-        at.set(p.x + (Math.random() - 0.5) * reach, p.y + 0.15, p.z + (Math.random() - 0.5) * reach);
-        burst(at, { count: 2, color: 0xffa040, colorEnd: 0xff3010, intensity: 2.2 * dying, speed: 0.4, up: 2.2, life: 0.7, size: 0.32, sizeEnd: 0.05, gravity: -1.5, drag: 1.5 });
-      }
-      if (dying > 0.3 && smoke > 0.35) {
-        smoke = 0;
-        const p = pools[Math.floor(Math.random() * pools.length)];
-        at.set(p.x, p.y + 0.8, p.z);
-        smokePuff(at, { count: 1, color: 0x1a1410, alpha: 0.3, size: 0.9, sizeEnd: 2.4, speed: 0.3, rise: 1.2, life: 2 });
-      }
-      return t < life + 3;
-    }, dispose,
-  }));
+    },
+    flame(dying: number) {
+      const p = pools[Math.floor(Math.random() * pools.length)];
+      at.set(p.x + (Math.random() - 0.5) * reach, p.y + 0.15, p.z + (Math.random() - 0.5) * reach);
+      burst(at, { count: 2, color: 0xffa040, colorEnd: 0xff3010, intensity: 2.2 * dying, speed: 0.4, up: 2.2, life: 0.7, size: 0.32, sizeEnd: 0.05, gravity: -1.5, drag: 1.5 });
+    },
+    smoke() {
+      const p = pools[Math.floor(Math.random() * pools.length)];
+      at.set(p.x, p.y + 0.8, p.z);
+      smokePuff(at, { count: 1, color: 0x1a1410, alpha: 0.3, size: 0.9, sizeEnd: 2.4, speed: 0.3, rise: 1.2, life: 2 });
+    },
+  };
 }
 
 // Jagged lightning bolt rendered as a camera-facing ribbon.
 const _a = new Vec3(), _b = new Vec3(), _d = new Vec3(), _side = new Vec3(), _view = new Vec3();
 export function lightning(from: Vec3, to: Vec3, { color = 0x9fb2ff, intensity = 5, width = 0.09, life = 0.14, segments = 12, jag = 0.5, branches = 2 } = {}) {
+  if (!COMBAT_VIEW) {
+    // Three jitter draws per interior point. Each five-segment fork
+    // picks a junction, three endpoint coordinates and four points.
+    skipVisualRolls(3 * (segments - 1) + branches * (4 + 3 * 4));
+    let t = 0;
+    return addEffect({ update(dt: number) { t += dt; Math.random(); return t < life; } });
+  }
   const build = (a: Vec3, b: Vec3, segs: number, w: number) => {
     const pts: Vec3[] = [];
     _d.subVectors(b, a);
@@ -748,6 +808,12 @@ export function iceSpikes(center: Pos, radius: number,
   layout: number | readonly { x: number; z: number; scale: number }[] = 28, inner = 0,
   { look = 'ice' as keyof typeof SPIKES, life = 2.2, height = 1 } = {}): Effect {
   const count = typeof layout === 'number' ? layout : layout.length;
+  if (!COMBAT_VIEW) {
+    // A fixed flake varies its scale and rotation. Scattered thorns also
+    // choose angle, radius and both tilts.
+    skipVisualRolls(count * (typeof layout === 'number' ? 6 : 2));
+    return unseen;
+  }
   const mat = new LitMaterial({ ...SPIKES[look], metalness: 0, transparent: true, flatShading: true });
   const inst = new InstancedMesh(look === 'ice' ? GEO.ice : GEO.spike, mat, count);
   inst.name = `${look} spikes`;
@@ -822,6 +888,7 @@ function crackTexture(): CanvasTexture {
 
 /** Small rotating rune glyph marking a target spot. Returns an effect with cancel(). */
 export function glyphMarker(pos: Pos, { radius = 1.2, color = 0xffffff, intensity = 1.2, life = 0.5 } = {}) {
+  if (!COMBAT_VIEW) return unseen;
   const pool = FX_POOLS.rune;
   const h = pool.alloc();
   const x = pos.x, y = floor(pos) + 0.05, z = pos.z;
@@ -852,6 +919,7 @@ const PILLAR_RISE = 0.06;
 /** Brief vertical beam of light (impact from above). `sink`: the share of its height it loses as it fades (0: its
  *  top stays where it was, for pillars that come one after another, each lit till the next's comes). */
 export function lightPillar(pos: Pos, { color = 0xffffff, intensity = 3, radius = 0.6, height = 9, life = 0.45, sink = 0.4 } = {}) {
+  if (!COMBAT_VIEW) return unseen;
   const pool = FX_POOLS.pillar;
   const h = pool.alloc();
   const x = pos.x, y = floor(pos), z = pos.z;
@@ -875,6 +943,7 @@ export function lightPillar(pos: Pos, { color = 0xffffff, intensity = 3, radius 
 
 /** Glowing cracks in the floor that cool down and fade. */
 export function crackDecal(pos: Pos, { size = 3, color = 0xffffff, intensity = 2.5, life = 3 } = {}) {
+  if (!COMBAT_VIEW) { Math.random(); return unseen; }
   const pool = FX_POOLS.crack;
   const h = pool.alloc();
   const x = pos.x, y = floor(pos) + 0.04, z = pos.z;
@@ -899,24 +968,45 @@ export function crackDecal(pos: Pos, { size = 3, color = 0xffffff, intensity = 2
 
 /** Crystals jut out of the ground around a point, then shatter. `onShatter(pos)` per crystal. */
 export function crystalBurst(center: Pos, { count = 8, radius = 1.6, color = 0x5dffa8, life = 1.1, scale = 1, onShatter = null as ((p: Vec3) => void) | null } = {}): Effect {
+  if (!COMBAT_VIEW && !onShatter) {
+    skipVisualRolls(5 * count); // angle, radius, tilt, size and spin
+    return unseen;
+  }
+  const data: Crystal[] = [];
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2 + rand(-0.3, 0.3), r = rand(0.3, 1) * radius;
+    // tilt outwards, away from the impact
+    data.push({ x: center.x + Math.cos(a) * r, z: center.z + Math.sin(a) * r, a, tilt: rand(0.35, 0.8), s: rand(0.7, 1.3) * scale, spin: rand(0, 6.28), delay: r / radius * 0.08 });
+  }
+  const view = COMBAT_VIEW ? crystals(center, color, data) : undefined;
+  let t = 0;
+  return placed(addEffect({
+    update(dt: number) {
+      t += dt;
+      view?.draw(t);
+      if (t <= life) return true;
+      if (onShatter) for (const d of data) onShatter(new Vec3(d.x, 0.5 * d.s, d.z));
+      return false;
+    },
+    dispose: view?.dispose,
+  }));
+}
+
+interface Crystal { x: number; z: number; a: number; tilt: number; s: number; spin: number; delay: number }
+
+function crystals(center: Pos, color: ColorRepresentation, data: Crystal[]) {
+  const count = data.length;
   const mat = new LitMaterial({
     color: 0x0c2a1e, emissive: new Color(color), emissiveIntensity: 2.2, roughness: 0.15, metalness: 0.1, flatShading: true,
     transparent: true,
   });
   const inst = new InstancedMesh(GEO.crystal, mat, count);
   inst.castShadow = true;
-  const data: { x: number; z: number; a: number; tilt: number; s: number; spin: number; delay: number }[] = [];
-  for (let i = 0; i < count; i++) {
-    const a = (i / count) * Math.PI * 2 + rand(-0.3, 0.3), r = rand(0.3, 1) * radius;
-    // tilt outwards, away from the impact
-    data.push({ x: center.x + Math.cos(a) * r, z: center.z + Math.sin(a) * r, a, tilt: rand(0.35, 0.8), s: rand(0.7, 1.3) * scale, spin: rand(0, 6.28), delay: r / radius * 0.08 });
-  }
   const m4 = new Mat4(), q = new Quat(), e = new Euler(), s = new Vec3(), p = new Vec3();
   G.scene.add(inst);
-  let t = 0, shattered = false, grown = false;
-  return placed(addEffect({
-    update(dt: number) {
-      t += dt;
+  let grown = false;
+  return {
+    draw(t: number) {
       if (!grown) {
         for (let i = 0; i < count; i++) {
           const d = data[i];
@@ -933,13 +1023,7 @@ export function crystalBurst(center: Pos, { count = 8, radius = 1.6, color = 0x5
       }
       const nextEm = 2.2 + Math.max(0, 1 - t * 3) * 4;
       if (nextEm !== mat.emissiveIntensity) mat.emissiveIntensity = nextEm;
-      if (!shattered && t > life) {
-        shattered = true;
-        if (onShatter) for (const d of data) onShatter(new Vec3(d.x, 0.5 * d.s, d.z));
-        return false;
-      }
-      return true;
     },
     dispose() { G.scene.remove(inst); mat.dispose(); inst.dispose(); },
-  }));
+  };
 }

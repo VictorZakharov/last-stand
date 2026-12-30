@@ -56,7 +56,7 @@ import { sfx } from '../core/audio';
 import { deepstoneSounds } from '../core/sounds/deepstone';
 import { guardianSounds } from '../core/sounds/guardian';
 import { propTopAt } from '../world/collision';
-import { rand } from '../util';
+import { rand, skipVisualRolls } from '../util';
 import { openWeak, telegraphShare, telegraphTime, telegraphed } from './bossKit';
 import { meetHero, readHeroes } from './bossReads';
 import { bossHooks } from './bossHooks';
@@ -66,6 +66,8 @@ import { groundHeight } from '../world/ground';
 import { taperTube } from './models/shapes';
 import type { Enemy } from './enemy';
 import { CORE_MOVES, type FoeMove } from './foeMoves';
+
+const COMBAT_VIEW = !import.meta.env?.SSR || !import.meta.env.PATCH_ROOM;
 
 const W = DEEPSTONE;
 const angleOff = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
@@ -388,7 +390,7 @@ export function guardianWakeAt(id: number, x: number, z: number): void {
  *  its gauntlet's height, sparks along its edge, this game's hero struck within its reach and arc. */
 export function swipeAt(id: number, x: number, z: number, facing: number, damage: number): void {
   const foe = foeById(id), s = W.swipe;
-  bladeAt(x, z, facing, s, (foe?.height ?? 5.87) * 0.32, 'deepstone swipe');
+  if (COMBAT_VIEW) bladeAt(x, z, facing, s, (foe?.height ?? 5.87) * 0.32, 'deepstone swipe');
   for (const p of heroesJudgedHere()) {
     if (!p.active) continue;
     const dx = p.pos.x - x, dz = p.pos.z - z;
@@ -459,11 +461,13 @@ function arcShape(arc: number) {
   for (let i = -4; i <= 4; i++) border.push(band(i === 0 ? 0.81 : 0.9, 0.973, arc * i / 5 - 0.014, 0.028, 3));
   return { fill: band(0.12, 1), rim: mergeGeometries(border) };
 }
-const slashFan = arcShape(SENTINEL.slash.arc), swipeFan = arcShape(W.swipe.arc);
+const slashFan = /* @__PURE__ */ arcShape(SENTINEL.slash.arc);
+const swipeFan = /* @__PURE__ */ arcShape(W.swipe.arc);
 
 
 /** Both guardians commit to the position and direction of this warning. */
 export function slashWarnAt(id: number, x: number, z: number, facing: number, warn: number): void {
+  if (!COMBAT_VIEW) return;
   const foe = foeById(id), boss = foe?.type === 'deepstone';
   const S = boss ? W.swipe : SENTINEL.slash, shape = boss ? swipeFan : slashFan;
   const fillMat = additive(DEEPSTONE_LIGHT, 0.8, 0.34), rimMat = additive(boss ? DEEPSTONE_GOLD : DEEPSTONE_LIGHT, 1.6, 0.9);
@@ -499,7 +503,7 @@ export function slashWarnAt(id: number, x: number, z: number, facing: number, wa
  *  reach and arc. */
 export function slashAt(id: number, x: number, z: number, facing: number, damage: number): void {
   const foe = foeById(id), S = SENTINEL.slash, wider = GUARDIAN_HITS.wider;
-  bladeAt(x, z, facing, S, (foe?.height ?? 2.85) * 0.4, 'guardian slash');
+  if (COMBAT_VIEW) bladeAt(x, z, facing, S, (foe?.height ?? 2.85) * 0.4, 'guardian slash');
   for (const p of heroesJudgedHere()) {
     if (!p.active) continue;
     const dx = p.pos.x - x, dz = p.pos.z - z;
@@ -765,7 +769,25 @@ export function holdOldBeam(on: boolean): void {
 export function beamAimAt(id: number, warn: number): void {
   const foe = foeById(id);
   if (!foe) return;
-  // (its own gathering, stopped as the warning ends or is cut off: the Void Lance's charge it took was never stopped)
+  const view = COMBAT_VIEW ? beamWarning(foe, warn) : undefined;
+  let t = 0, owed = 0;
+  addEffect({
+    update(dt) {
+      t += dt;
+      if (!foe.alive || foe.action?.name !== 'beam') return false;
+      const k = Math.min(1, t / warn);
+      owed += dt * (20 + 70 * k);
+      const motes = Math.floor(owed);
+      owed -= motes;
+      if (view) view.draw(t, k, motes);
+      else skipVisualRolls(3 * motes); // angle, rise and distance
+      return t < warn;
+    },
+    dispose: view?.dispose,
+  });
+}
+
+function beamWarning(foe: Enemy, warn: number) {
   const hush = deepstoneSounds.charge(warn);
   const mat = additive(DEEPSTONE_LIGHT, 1.4, 0.5);
   const line = new Mesh(beamShape(), mat);
@@ -782,12 +804,9 @@ export function beamAimAt(id: number, warn: number): void {
   orb.name = 'deepstone charge';
   core.name = 'deepstone charge';
   G.scene.add(line, lane, orb, core, mark);
-  let t = 0, owed = 0;
-  addEffect({
-    update(dt: number) {
-      t += dt;
-      if (!foe.alive || foe.action?.name !== 'beam') return false;
-      const locked = t > warn - W.beam.lock, k = Math.min(1, t / warn);
+  return {
+    draw(t: number, k: number, motes: number) {
+      const locked = t > warn - W.beam.lock;
       // (laid as its beam will be: from its lantern through where it aims, as long as the beam will burn)
       const aimX = foe.brain.aimX ?? foe.pos.x + Math.sin(foe.facing), aimZ = foe.brain.aimZ ?? foe.pos.z + Math.cos(foe.facing);
       beamPathOf(path, foe, foe.pos.x, foe.pos.z, foe.facing, Math.hypot(aimX - foe.pos.x, aimZ - foe.pos.z));
@@ -816,8 +835,7 @@ export function beamAimAt(id: number, warn: number): void {
       orbMat.opacity = 0.25 + 0.45 * k;
       coreMat.opacity = 0.4 + 0.6 * k;
       // (motes drawn in towards it from all round, quicker as it fills)
-      owed += dt * (20 + 70 * k);
-      for (; owed >= 1; owed--) {
+      for (let i = 0; i < motes; i++) {
         const a = Math.random() * Math.PI * 2, up = (Math.random() - 0.3) * 2.2, r = 3 + Math.random() * 2.5, life = 0.45;
         const from = { x: at.x + Math.cos(a) * r, y: at.y + up, z: at.z + Math.sin(a) * r };
         particles.glow.spawn({
@@ -825,7 +843,6 @@ export function beamAimAt(id: number, warn: number): void {
           size: 0.05, sizeEnd: 0.16, color: col(0x9ff4ff, 1.6), colorEnd: col(0xffffff, 3), gravity: 0, drag: 0,
         });
       }
-      return t < warn;
     },
     dispose() {
       hush?.();
@@ -836,7 +853,7 @@ export function beamAimAt(id: number, warn: number): void {
       orbMat.dispose();
       coreMat.dispose();
     },
-  });
+  };
 }
 
 /** how high over the floor its beam passes where it aims (m: through a hero's chest), and the least way out it aims
@@ -926,6 +943,54 @@ export function beamAt(id: number, x: number, z: number, ax: number, az: number,
   addShake(0.4);
   // The shield takes the sparks. Only a hit on the scenery tears up the floor.
   burst(from, { count: 26, color: 0xffffff, colorEnd: DEEPSTONE_LIGHT, intensity: 3, speed: 7, up: 1, life: 0.35, size: 0.12, gravity: 0 });
+  const view = COMBAT_VIEW ? beamView(from, end, blocked) : undefined;
+  if (!blocked && !view) Math.random(); // initial crack orientation
+  let t = 0, tick = 0, spark = 0;
+  const cracked = end.clone();
+  addEffect({
+    update(dt: number) {
+      t += dt;
+      // (swung after that hero, no faster than its turn, the Guardian turned along it)
+      if (p.active && foe?.alive) {
+        const want = Math.atan2(p.pos.x - foe.pos.x, p.pos.z - foe.pos.z);
+        const d = Math.atan2(Math.sin(want - facing), Math.cos(want - facing));
+        facing += Math.sign(d) * Math.min(Math.abs(d), b.turn * dt);
+        off += (Math.hypot(p.pos.x - foe.pos.x, p.pos.z - foe.pos.z) - off) * Math.min(1, dt * 2);
+        foe.facing = facing;
+      }
+      aim();
+      const crack = !blocked && cracked.distanceTo(end) > 1.4;
+      if (crack) cracked.copy(end);
+      const k = t / b.life;
+      if (view) view.draw(t, k, len, crack);
+      else if (crack) Math.random();
+      spark -= dt;
+      if (spark <= 0) {
+        spark = 0.07;
+        burst({ x: end.x, y: end.y + 0.1, z: end.z }, { count: 8, color: 0xd8fbff, colorEnd: DEEPSTONE_LIGHT, intensity: 3, speed: 5, up: 5, life: 0.5, size: 0.1, gravity: 9 });
+        if (!blocked) {
+          if (Math.random() < 0.5) debris(end, { count: 1, color: 0x3a3f46, speed: 3, size: 0.09, life: 0.7 });
+          if (view) groundFlash(end, { color: DEEPSTONE_LIGHT, intensity: 1.1, radius: view.lands.crack * 0.6, life: 0.2 });
+        }
+      }
+      if (Math.random() < 0.3) smokePuff({ x: end.x, y: end.y, z: end.z }, { count: 1, color: 0x9adfff, alpha: 0.25, size: 0.6, sizeEnd: 1.8, speed: 1.4, life: 0.8 });
+      tick -= dt;
+      const met = others();
+      if (tick <= 0 && (hit || met.length)) {
+        tick = b.every;
+        if (hit) hurtPlayer(p, damage * b.hurt, 'arcane', source, { foe, attack: 'beam' });
+        for (const o of met) hurtPlayer(o, damage * b.hurt, 'arcane', source, { foe, attack: 'beam' });
+      }
+      return k < 1;
+    },
+    dispose() { view?.dispose(blocked); },
+  });
+}
+
+// The beam simulation owns steering, cover and hits. Drawing follows its
+// endpoints, including the shortened beam when a shield catches it.
+function beamView(from: Vec3, end: Vec3, blocked: boolean) {
+  const b = W.beam;
   const lands = BEAM_LOOK.old ? { ring: 5, ringBright: 2.6, crack: 3.2, crackBright: 2.4, pillar: 1.3, pillarBright: 1.6 }
     : BEAM_LOOK.lands;
   burst({ x: end.x, y: end.y + 0.1, z: end.z }, { count: 30, color: 0xd8fbff, colorEnd: DEEPSTONE_LIGHT, intensity: 3, speed: 8, up: 7, life: 0.7, size: 0.13, gravity: 9 });
@@ -967,34 +1032,22 @@ export function beamAt(id: number, x: number, z: number, ax: number, az: number,
     lightPillar(end, { color: 0xd8fbff, intensity: lands.pillarBright, radius: lands.pillar, height: 5, life: 0.5 });
   }
   const light = flash({ color: DEEPSTONE_LIGHT, intensity: lit.light, distance: 13, life: b.life, pos: { x: end.x, y: end.y + 0.6, z: end.z } });
-  let t = 0, tick = 0, spark = 0;
-  const cracked = end.clone();
-  addEffect({
-    update(dt: number) {
-      t += dt;
-      // (swung after that hero, no faster than its turn, the Guardian turned along it)
-      if (p.active && foe?.alive) {
-        const want = Math.atan2(p.pos.x - foe.pos.x, p.pos.z - foe.pos.z);
-        const d = Math.atan2(Math.sin(want - facing), Math.cos(want - facing));
-        facing += Math.sign(d) * Math.min(Math.abs(d), b.turn * dt);
-        off += (Math.hypot(p.pos.x - foe.pos.x, p.pos.z - foe.pos.z) - off) * Math.min(1, dt * 2);
-        foe.facing = facing;
-      }
-      aim();
+  return {
+    lands,
+    draw(t: number, k: number, len: number, crack: boolean) {
       coreMesh.position.copy(from);
       coreMesh.lookAt(end);
       holder.position.copy(from);
       holder.lookAt(end);
       light.light.position.set(end.x, end.y + 0.6, end.z);
       // (the floor cracked along the way it burns)
-      if (!blocked && cracked.distanceTo(end) > 1.4) {
-        cracked.copy(end);
+      if (crack) {
         crackDecal(end, { size: lands.crack * 0.7, color: DEEPSTONE_LIGHT, intensity: lands.crackBright * 0.8, life: 2.2 });
         // (the floor scorched where it burned: dark smoke left rising off the line)
         smokePuff({ x: end.x, y: end.y, z: end.z }, { count: 2, color: 0x23272d, alpha: 0.45, size: 0.7, sizeEnd: 2.2, speed: 0.8, life: 1.6 });
       }
       // (its fade over its last `BEAM_FADE` of its life: the core thins first, the glow after it)
-      const k = t / b.life, gone = Math.max(0, (k - (1 - BEAM_FADE)) / BEAM_FADE);
+      const gone = Math.max(0, (k - (1 - BEAM_FADE)) / BEAM_FADE);
       const swell = Math.min(1, t / 0.08) * (1 - gone);
       core.opacity = 1 - Math.min(1, gone * 1.6);
       // (its haze breathes slowly, under a beat a second: nothing large flashes)
@@ -1012,26 +1065,8 @@ export function beamAt(id: number, x: number, z: number, ax: number, az: number,
       });
       ringMat.opacity = 0.6 * swell * (1 - 0.6 * Math.max(0, 1 - len / 6));
       ribbon.opacity = 0.7 * swell;
-      spark -= dt;
-      if (spark <= 0) {
-        spark = 0.07;
-        burst({ x: end.x, y: end.y + 0.1, z: end.z }, { count: 8, color: 0xd8fbff, colorEnd: DEEPSTONE_LIGHT, intensity: 3, speed: 5, up: 5, life: 0.5, size: 0.1, gravity: 9 });
-        if (!blocked) {
-          if (Math.random() < 0.5) debris(end, { count: 1, color: 0x3a3f46, speed: 3, size: 0.09, life: 0.7 });
-          groundFlash(end, { color: DEEPSTONE_LIGHT, intensity: 1.1, radius: lands.crack * 0.6, life: 0.2 });
-        }
-      }
-      if (Math.random() < 0.3) smokePuff({ x: end.x, y: end.y, z: end.z }, { count: 1, color: 0x9adfff, alpha: 0.25, size: 0.6, sizeEnd: 1.8, speed: 1.4, life: 0.8 });
-      tick -= dt;
-      const met = others();
-      if (tick <= 0 && (hit || met.length)) {
-        tick = b.every;
-        if (hit) hurtPlayer(p, damage * b.hurt, 'arcane', source, { foe, attack: 'beam' });
-        for (const o of met) hurtPlayer(o, damage * b.hurt, 'arcane', source, { foe, attack: 'beam' });
-      }
-      return k < 1;
     },
-    dispose() {
+    dispose(blocked: boolean) {
       // (what it leaves: the last of its light on the floor, smoke rising off it)
       if (!blocked) groundFlash(end, { color: DEEPSTONE_LIGHT, intensity: 1.2, radius: 2.2, life: 0.8 });
       smokePuff({ x: end.x, y: end.y, z: end.z }, { count: 4, color: 0x23272d, alpha: 0.4, size: 0.8, sizeEnd: 2.6, speed: 1, life: 2 });
@@ -1040,7 +1075,7 @@ export function beamAt(id: number, x: number, z: number, ax: number, az: number,
       for (const m of [core, glow, haze, ribbon, ringMat, flareMat]) m.dispose();
       light.life = 0;
     },
-  });
+  };
 }
 
 /**

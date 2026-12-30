@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
 import { inflateRawSync } from 'node:zlib';
+import { runnerImport } from 'vite';
+import fight from '../fight/whole.config.ts';
 import { minifySync } from 'rolldown/utils';
 import { packTables } from './packTables.ts';
 import { shareKeys } from './keys.ts';
@@ -103,4 +106,30 @@ test('receiver names respect constructors, default arguments and nested receiver
   assert.ok((packed.match(/\bthis\b/g) ?? []).length < 7);
   const { result } = await import('data:text/javascript,' + encodeURIComponent(packed));
   assert.deepEqual(result, [2, 8, 8, 44]);
+});
+
+test('combat leaves drawing out of the emitted room', () => {
+  const room = readFileSync(new URL('./dist/server/fight.js', import.meta.url), 'utf8');
+  for (const name of ['Void Lance: portal', 'Lifethread: beam', 'deepstone beam glow',
+    'guardian slash warning', 'lane edge', 'fire core', 'fx:rings', 'arrow rain']) {
+    assert.ok(!room.includes(name), name);
+  }
+});
+
+test('removing the picture preserves every roll, hazard step and shatter position', async () => {
+  async function trace(room) {
+    const { module } = await runnerImport(resolve(import.meta.dirname, 'combatMeasure.ts'), {
+      root: fight.root, plugins: fight.plugins, resolve: fight.resolve, logLevel: 'error',
+      define: { ...fight.define, 'import.meta.env.PATCH_ROOM': String(room) },
+    });
+    return module.combatTrace();
+  }
+  const reference = await trace(false), room = await trace(true);
+  assert.ok(reference.pictures > 0 && reference.draws.at(-1) > reference.draws[0]);
+  assert.equal(reference.events.filter(event => event.length === 4).length, 4);
+  assert.ok(reference.events.some(event => event.length === 3 && event[2] === 4));
+  assert.equal(room.pictures, 0);
+  assert.equal(room.live, 0);
+  assert.deepEqual(room.events, reference.events);
+  assert.deepEqual(room.draws, reference.draws);
 });

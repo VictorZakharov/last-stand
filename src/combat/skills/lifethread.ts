@@ -14,7 +14,7 @@ import { additive } from '../../core/materials';
 import { healsHere } from '../../net/role';
 import { particles, col } from '../../fx/particles';
 import { flash, release } from '../../fx/lights';
-import { rand } from '../../util';
+import { rand, skipVisualRolls } from '../../util';
 import { sfx } from '../../core/audio';
 import { anchorLabel, FLOAT_COLOR, floatText, removeLabel, textArt } from '../../ui/floaters';
 import { ORDER, type Label } from '../../ui/overlay/layer';
@@ -23,6 +23,8 @@ import type { ChannelSkill, Needs } from './types';
 import type { Player } from '../../entities/player';
 import type { LightSlot } from '../../fx/lights';
 import type { SkillDef } from '../../types';
+
+const COMBAT_VIEW = !import.meta.env?.SSR || !import.meta.env.PATCH_ROOM;
 
 type Def = Needs<'heal' | 'range' | 'arc' | 'color'>;
 type RampDef = NonNullable<SkillDef['ramp']>;
@@ -81,10 +83,17 @@ const CHEST = 1.25;
 /** the beam's rings along it and sides round it, and its radius (m) */
 const ALONG = 24, ROUND = 6, RADIUS = 0.03;
 
-interface ThreadState {
+interface ThreadView {
   petals: ReturnType<typeof streams>;
   beam: Mesh; core: Mesh; geo: Geometry; mats: Material[];
-  due: number; healed: number; t: number; on: Player; light: LightSlot;
+  light: LightSlot;
+  /** its held sound let fade */
+  hush?: () => void;
+}
+
+interface ThreadState {
+  view?: ThreadView;
+  due: number; healed: number; t: number; on: Player;
   /** how long it has been held on whom: let go, the channel's state goes and the next hold begins it again */
   ramp: Ramp;
   /** whom what it healed this second landed on here, the number shown over him (down a chain, not whom it's on) */
@@ -94,8 +103,6 @@ interface ThreadState {
   /** the count of them at his own aim (his own game alone), and where it stands */
   linkLabel?: Label;
   linkAt: Vec3 | null;
-  /** its held sound let fade */
-  hush?: () => void;
 }
 
 /** A tube of `ALONG` rings whose points `bend` places each frame. */
@@ -261,25 +268,64 @@ function showLinks(player: Player, st: ThreadState, links: number): void {
   st.linkAt = shown ? (st.linkAt ?? new Vec3()).copy(player.aim).setY(player.aim.y + LINK_ABOVE) : null;
 }
 
+function startView(player: Player, def: Def): ThreadView {
+  const geo = tube();
+  const outer = additive(def.color, 1.1, 0.5), inner = additive(0xffd789, 1.65, 0.85);
+  outer.depthWrite = inner.depthWrite = false;
+  const beam = new Mesh(geo, outer), core = new Mesh(geo.clone(), inner);
+  beam.frustumCulled = core.frustumCulled = false;
+  beam.name = 'Lifethread: beam';
+  core.name = 'Lifethread: core';
+  const petals = streams('petals', 0);
+  G.scene.add(beam, core, petals);
+  return {
+    hush: player.quiet ? undefined : sfx.thread(),
+    petals, beam, core, geo, mats: [outer, inner],
+    light: flash({ color: def.color, intensity: 3, distance: 4, life: 1, hold: 999 }),
+  };
+}
+
+function threadMotes(dt: number): number {
+  const want = 21 * dt;
+  return Math.floor(want) + (Math.random() < want % 1 ? 1 : 0);
+}
+
+function drawThread(player: Player, def: Def, st: ThreadState, view: ThreadView, on: Player, opening: boolean, dt: number): void {
+  if (opening) spellSeal('thread', on.pos, def.color, 1.25);
+  const petals = view.petals, beat = 0.5 + 0.5 * Math.cos(st.t * Math.PI * 2);
+  petals.position.copy(on.pos);
+  petals.rotation.y = st.t * 0.78;
+  petals.scale.set(0.92 + beat * 0.1, 0.88 + beat * 0.16, 0.92 + beat * 0.1);
+  petals.material.opacity = Math.min(1, st.t * 4) * (0.69 + 0.24 * beat) * (on.eyes ? 0.15 : 1);
+  const from = player.castPoint;
+  const to = chest.set(on.pos.x, on.pos.y + CHEST, on.pos.z);
+  // (a beam carrying another healer's on is thicker, by each it carries: seen by everyone)
+  const links = linksInto(player);
+  const thick = 1 + LINK_THICKER * Math.min(links, LINKS_SHOWN);
+  bend(view.geo, from, to, 1.3 * thick, st.t, 1);
+  bend(view.core.geometry, from, to, 0.74 * thick, st.t, -1);
+  showLinks(player, st, links);
+  view.light.light.position.copy(to);
+  // motes of its light rising off whom it heals
+  const n = threadMotes(dt);
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, r = rand(0.15, 0.5);
+    particles.glow.spawn({
+      x: on.pos.x + Math.cos(a) * r, y: on.pos.y + rand(0.3, 1.6), z: on.pos.z + Math.sin(a) * r,
+      vx: -Math.sin(a) * 0.64, vy: rand(0.6, 1.4), vz: Math.cos(a) * 0.64, life: rand(0.4, 0.8), size: rand(0.06, 0.12), sizeEnd: 0.01,
+      color: col(0xffffff, 2.5), colorEnd: col(def.color, 1.5), drag: 0.5, gravity: 0,
+    });
+  }
+}
+
 const skill: ChannelSkill<ThreadState> = {
   anim: 'point',
   channel: true,
   warm: () => [warmSeal('thread'), streams('petals'), new Mesh(tube(), additive(0xffffff, 2, 0.5))],
   start(player, rawDef) {
-    const def = rawDef as Def;
-    const geo = tube();
-    const outer = additive(def.color, 1.1, 0.5), inner = additive(0xffd789, 1.65, 0.85);
-    outer.depthWrite = inner.depthWrite = false;
-    const beam = new Mesh(geo, outer), core = new Mesh(geo.clone(), inner);
-    beam.frustumCulled = core.frustumCulled = false;
-    beam.name = 'Lifethread: beam';
-    core.name = 'Lifethread: core';
-    const petals = streams('petals', 0);
-    G.scene.add(beam, core, petals);
     return {
-      hush: player.quiet ? undefined : sfx.thread(),
-      petals, beam, core, geo, mats: [outer, inner], due: HEAL_SHOWN, healed: 0, t: 0, on: player, ramp: freshRamp(), links: 0, linkAt: null,
-      light: flash({ color: def.color, intensity: 3, distance: 4, life: 1, hold: 999 }),
+      view: COMBAT_VIEW ? startView(player, rawDef as Def) : undefined,
+      due: HEAL_SHOWN, healed: 0, t: 0, on: player, ramp: freshRamp(), links: 0, linkAt: null,
     };
   },
   tick(player, rawDef, dt, st) {
@@ -287,31 +333,8 @@ const skill: ChannelSkill<ThreadState> = {
     const opening = st.t === 0;
     st.t += dt;
     const on = st.on = threadTarget(player, def);
-    if (opening) spellSeal('thread', on.pos, def.color, 1.25);
-    const petals = st.petals, beat = 0.5 + 0.5 * Math.cos(st.t * Math.PI * 2);
-    petals.position.copy(on.pos);
-    petals.rotation.y = st.t * 0.78;
-    petals.scale.set(0.92 + beat * 0.1, 0.88 + beat * 0.16, 0.92 + beat * 0.1);
-    petals.material.opacity = Math.min(1, st.t * 4) * (0.69 + 0.24 * beat) * (on.eyes ? 0.15 : 1);
-    const from = player.castPoint;
-    const to = chest.set(on.pos.x, on.pos.y + CHEST, on.pos.z);
-    // (a beam carrying another healer's on is thicker, by each it carries: seen by everyone)
-    const links = linksInto(player);
-    const thick = 1 + LINK_THICKER * Math.min(links, LINKS_SHOWN);
-    bend(st.geo, from, to, 1.3 * thick, st.t, 1);
-    bend(st.core.geometry, from, to, 0.74 * thick, st.t, -1);
-    showLinks(player, st, links);
-    st.light.light.position.copy(to);
-    // motes of its light rising off whom it heals
-    const want = 21 * dt, n = Math.floor(want) + (Math.random() < want % 1 ? 1 : 0);
-    for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2, r = rand(0.15, 0.5);
-      particles.glow.spawn({
-        x: on.pos.x + Math.cos(a) * r, y: on.pos.y + rand(0.3, 1.6), z: on.pos.z + Math.sin(a) * r,
-        vx: -Math.sin(a) * 0.64, vy: rand(0.6, 1.4), vz: Math.cos(a) * 0.64, life: rand(0.4, 0.8), size: rand(0.06, 0.12), sizeEnd: 0.01,
-        color: col(0xffffff, 2.5), colorEnd: col(def.color, 1.5), drag: 0.5, gravity: 0,
-      });
-    }
+    if (COMBAT_VIEW && st.view) drawThread(player, def, st, st.view, on, opening, dt);
+    else skipVisualRolls(threadMotes(dt) * 6); // angle, radius, height, velocity, life and size
     // (followed on every game, from whom its beam lands on, so the healed one's game ramps as it shows the beam)
     const raised = followRamp(st.ramp, def.ramp, on, dt);
     // (healed by each one's own game, as its screen shows the beam on him: every frame, what it gave summed for the
@@ -330,14 +353,16 @@ const skill: ChannelSkill<ThreadState> = {
     st.shown = undefined;
   },
   stop(_player, _def, st) {
-    st.hush?.();
+    const view = st.view;
+    if (!COMBAT_VIEW || !view) return;
+    view.hush?.();
     removeLabel(st.linkLabel);
-    G.scene.remove(st.beam, st.core, st.petals);
-    st.petals.material.dispose();
-    st.geo.dispose();
-    st.core.geometry.dispose();
-    for (const m of st.mats) m.dispose();
-    release(st.light);
+    G.scene.remove(view.beam, view.core, view.petals);
+    view.petals.material.dispose();
+    view.geo.dispose();
+    view.core.geometry.dispose();
+    for (const m of view.mats) m.dispose();
+    release(view.light);
   },
 };
 
