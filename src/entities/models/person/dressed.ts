@@ -7,6 +7,7 @@ import { Bone, Mat4, Maths, Node, Quat, Skeleton, Vec3 } from '../../../engine/a
 import { loadPeople } from '../../../engine/people';
 import { tunable } from '../../../core/tuning';
 import type { HandJoints } from '../hands';
+import { fitHandle, type HandleFit } from './handleFit';
 import type { Joints } from '../rig';
 import type { GrownBody } from './growing';
 import { handSkin, type SkinOn } from './handSkin';
@@ -70,9 +71,9 @@ const THUMB_TIP = [-0.68, -0.73, 0.08] as const;
  *  lies along it): there it's turned back by `by` (rad), and round a handle, as far before the palm as `held`, `over` outwards:
  *  his own is stouter, and its tip was in the forefinger's. */
 const THUMB_RESTS = { by: -0.42, open: 0.55, held: 0.74, over: 0.16 };
-/** Round a handle (a finger's root bent over `from`; less is one that hangs or hooks a string, over `to` one shut in the
- *  palm) his own fingers stood off it, the little one below it: each joint is bent this much further, forefinger first (rad). */
-export const GRIPS = { from: 0.45, to: 1.18, more: [0, 0, 0, 0.09] };
+/** His own hand is fitted to a handle (handleFit.ts) as the rig's closes on one: its middle finger's root bent over `from`
+ *  (less is one that hangs or hooks a string), not over `to` (one shut in the palm). */
+const GRIPS = { from: 0.45, to: 1.18 };
 /** The rig may leave a hanging arm turned about itself by 66 degrees, its elbow no guide as it's straight: the cloth over his
  *  shoulder went round with it, and came through the leather on it. He turns by `share` of it up to `low` from hanging
  *  (rad), by all of it from `high`. */
@@ -96,6 +97,8 @@ interface Limb {
   /** an arm's: its hand's turn from its rest to the rig's, his forearm's way at rest, his hand's turn about it now, and
    *  the bones that share it (twists.ts) */
   fits: Quat; about: Vec3; twist: number; twists: Bone[];
+  /** an arm's: how its hand goes on each handle it has held, by the handle's radius, and the one it's on now, how much of it */
+  grips: Map<number, HandleFit>; grip: HandleFit | null; held: number;
 }
 
 /** The turn that takes `way` to `to` and `side` as near `toSide` as it then goes. */
@@ -272,7 +275,7 @@ export class DressedBody {
     const [root, mid, end] = parts.map((name) => this.grown.names.indexOf(`${name}.${side}`));
     const ways = [this.rest[mid].clone().sub(this.rest[root]), this.rest[end].clone().sub(this.rest[mid])];
     return {
-      s, root, mid, end, game, fingers: [], twist: (-s * Math.PI) / 2, twists: [], fits: new Quat(), about: ways[1].clone().normalize().negate(),
+      s, root, mid, end, game, fingers: [], twist: (-s * Math.PI) / 2, twists: [], fits: new Quat(), about: ways[1].clone().normalize().negate(), grips: new Map(), grip: null, held: 0,
       long: [ways[0].length(), ways[1].length()],
       straight: ways.map((way) => new Quat().setFromUnitVectors(way.clone().normalize(), DOWN)) as [Quat, Quat],
     };
@@ -292,14 +295,18 @@ export class DressedBody {
   /** His hand's skin (`arm`: 0 his left, 1 his right) with its bones as the rig has that hand now, before the rest of him
    *  is stood: for a pose that keeps it out of what it lies on. */
   skinOfHand(arm: 0 | 1): readonly SkinOn[] {
-    const { side } = SIDES[arm], limb = this.arms[arm], { vis } = this.him.hands[arm], hand = this.bones[limb.end];
-    const skin = this.skins[arm] ??= handSkin(this.grown, this.bones, this.inverses, side, SKIN_APART);
+    const limb = this.arms[arm], { vis } = this.him.hands[arm], hand = this.bones[limb.end], skin = this.handSkinOf(arm);
     this.stand();
     hand.quaternion.copy(this.turnOf(vis, hand.quaternion)).multiply(limb.fits);
     this.placeOf(vis, hand.position);
+    limb.grip = null;
     this.fingers(limb);
     for (const { bone } of skin) bone.updateWorldMatrix(false, false);
     return skin;
+  }
+
+  private handSkinOf(arm: 0 | 1): readonly SkinOn[] {
+    return this.skins[arm] ??= handSkin(this.grown, this.bones, this.inverses, SIDES[arm].side, SKIN_APART);
   }
 
   private lapOf = (): LapCloth => new LapCloth(this.grown, this.bones, this.inverses, CELLS);
@@ -332,6 +339,7 @@ export class DressedBody {
       // (his hand's way first: reading it brings his arm's places up to this frame's)
       const posed = turnOf(vis, bones[limb.end].quaternion);
       placeOf(vis, bones[limb.end].position);
+      this.grips(limb, arm as 0 | 1, posed);
       this.bend(limb, placeOf(game.mid, pole));
       this.hand(limb, posed);
     }
@@ -403,19 +411,45 @@ export class DressedBody {
     this.fingers(limb);
   }
 
+  /** What his hand on `arm` holds, as the rig's (turned `posed`) does, and his wrist as far off it as his own palm is deep. */
+  private grips(limb: Limb, arm: 0 | 1, posed: Quat): void {
+    const { holds, vis, f } = this.him.hands[arm], root = f[1].j[0].rotation.x, end = this.bones[limb.end], k = vis.scale.x;
+    limb.held = holds ? Maths.clamp(Math.min((root - GRIPS.from) / 0.12, (GRIPS.to - root) / 0.04), 0, 1) : 0;
+    limb.grip = holds ? limb.grips.get(holds.r) ?? null : null;
+    if (holds && !limb.grip && limb.held === 1) {
+      const wrist = new Vec3().copy(end.position), turned = new Quat().copy(posed), was = new Quat().copy(end.quaternion);
+      const handle = {
+        at: new Vec3(0, holds.y, holds.z).multiplyScalar(k / this.size).applyQuaternion(turned).add(wrist),
+        way: new Vec3(1, 0, 0).applyAxisAngle(ACROSS.set(0, 0, 1), -holds.slant).applyQuaternion(turned), r: holds.r / this.size,
+      };
+      const digits = limb.fingers.map(({ at }) => at.map((joint) => this.bones[joint]));
+      const long = limb.fingers.map(({ at }) => this.rest[at[0]].distanceTo(this.rest[at[1]]));
+      limb.grip = fitHandle(this.handSkinOf(arm), digits, long, handle, (fit) => {
+        limb.grip = fit;
+        end.position.copy(wrist).add(tmp.set(0, 0, fit.off).applyQuaternion(turned));
+        end.quaternion.copy(turned).multiply(limb.fits);
+        this.fingers(limb);
+      });
+      limb.grips.set(holds.r, limb.grip);
+      end.position.copy(wrist);
+      end.quaternion.copy(was);
+    }
+    if (limb.grip) end.position.add(tmp.set(0, 0, limb.grip.off * limb.held).applyQuaternion(posed));
+  }
+
   /** Each finger of his hand bent as the rig's is, from his own knuckles. */
   private fingers(limb: Limb): void {
     const { rest, bones } = this;
     for (const [digit, finger] of limb.fingers.entries()) {
       let from = limb.end;
       const back = digit ? null : this.thumbRests(finger.of[0]);
-      const root = finger.of[0].rotation.x, held = Math.min((root - GRIPS.from) / 0.12, (GRIPS.to - root) / 0.04);
-      const more = digit ? GRIPS.more[digit - 1] * Maths.clamp(held, 0, 1) : 0;
+      let more = 0;
       for (let n = 0; n < 3; n++) {
         const bone = bones[finger.at[n]], parent = bones[from];
         bone.position.copy(rest[finger.at[n]]).sub(rest[from]).applyQuaternion(parent.quaternion).add(parent.position);
         finger.of[n].getWorldQuaternion(bone.quaternion).premultiply(this.worldWas);
-        if (more) bone.quaternion.multiply(rests.setFromAxisAngle(ACROSS.set(1, 0, 0), more * (n + 1)));
+        if (limb.grip) more += limb.grip.more[digit][n] * limb.held;
+        if (more) bone.quaternion.multiply(turn.setFromAxisAngle(ACROSS.set(1, 0, 0), more));
         bone.quaternion.multiply(finger.straight[n]);
         if (back) bone.quaternion.premultiply(back);
         from = finger.at[n];
