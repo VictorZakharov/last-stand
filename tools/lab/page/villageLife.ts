@@ -12,6 +12,7 @@ import { farCopies } from '../../../src/world/farCopies';
 import { aboard, ARRIVES, fromTower, ladderId, POST, TOWER, TOWERS, type Tower } from '../../../src/data/watchtowers';
 import { climbing, watchmanNow, WATCHMEN } from '../../../src/game/watchtowers';
 import { animalsNow } from '../../../src/game/villageAnimals';
+import { ANIMALS } from '../../../src/data/villageAnimals';
 import { FARM, WORKERS, onFarm, atPost } from '../../../src/data/farmLife';
 import { houseDoor } from '../../../src/data/houses';
 import { farmActor, farmGuestBody, farmStudy, whereabouts } from '../../../src/game/farmRounds';
@@ -453,7 +454,8 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
     if (farm || options.only.includes('pets') || (options.film && !cottageFilm) || options.only.includes('views')
       || wants('ladder') || wants('hold') || wants('far') || KINDS.some(wants) || wants('climb') || wants('animals')
         || wants('scuffle') || wants('shadows') || wants('weights')) {
-      for (let f = 0; f < BUILT_WITHIN && (!animalsNow().length || stood() < TOWERS.length || (farm
+      // setDown yields after each animal. The hens arrive before the dog and both cats on a cold boot.
+      for (let f = 0; f < BUILT_WITHIN && (animalsNow().length < ANIMALS.length || stood() < TOWERS.length || (farm
         && WORKERS.some(id => !farmActor(id)))); f += 20) {
         await lab.step(20);
         // (built behind the lobby on the browser's own time: their faces come from workers)
@@ -463,7 +465,9 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
           if (queued(key)) finishNow(key);
         }
       }
-      if (!animalsNow().length) problems.push('villagelife: the animals were never built');
+      if (animalsNow().length !== ANIMALS.length) {
+        problems.push(`villagelife: built ${animalsNow().length} of ${ANIMALS.length} animals`);
+      }
       if (stood() < TOWERS.length) {
         problems.push(`villagelife: the archers were never built (queued: ${queuedBehind().join('; ') || 'nothing'}; `
           + `stood: ${posts().map((node) => node.name).join(', ')})`);
