@@ -1,6 +1,6 @@
 # `lab patch`
 
-`npm run lab -- patch [--biome crypt|forest] [--groups 1|2] [--ai] [--active] [--unseen] [--built folder] [--wave n] [--seconds n] [--recover] [--poses] [--profile]`
+`npm run lab -- patch [--biome crypt|forest] [--groups 1|2] [--full] [--ai] [--active] [--unseen] [--built folder] [--wave n] [--seconds n] [--recover] [--poses] [--profile]`
 builds the optional server, then runs the emitted handlers locally in a fresh Node process for each room. Use
 `--profile` to see the functions in `out/profile/patch-<room>.cpuprofile`. That run leaves a readable build in
 server/patch/dist. Rebuild without the flag for size or timing comparisons. Use `--built server/patch/dist/server`
@@ -18,6 +18,24 @@ shared ready signal, a running fight and its snapshots with heroes and foes in t
 reports at full rate, else they stand and listen. Add `--unseen` to use the page's real cadence for hidden heroes.
 Possessed foes still get steering commands at 20 Hz. A long partner list goes over the reliable channel while
 short controls fit in the stream. `--wave 39 --seconds 20` is a crowd.
+
+## 64 players against four heroes
+
+`npm run lab -- patch --full --unseen --recover --poses` plays the Crypt and forest separately. Each fight has
+64 simulated mob players and four Expert AI heroes. This requires one group and implies `--active --ai`. It uses
+wave 119 and 20 seconds unless overridden. That wave supplies enough foes in one burst for all 64 to possess.
+Use `--unseen` for the page's normal hidden hero cadence. Omit it to stress the room with full-rate state reports too.
+
+Each player asks for a free foe once per second until granted one. Players steer at 20 Hz and hold the first move
+aimed at a hero's reported position. The lab requires a move acknowledgement for every player from a foe they control.
+It then counts consecutive server ticks with all 64 steering distinct foes and fresh positive Health reports from all
+four heroes. The run must sustain this for at least one second. The average handler CPU covers the longest such
+stretch. The combat peak still includes the part of the fight before all players take control.
+
+As a negative check, add `--biome crypt --wave 39`. With this seed fewer than 64 foes are available together,
+so the command must fail even though everyone joins. Two groups of 32 cannot satisfy this check either.
+
+## Recovery and CPU
 
 `--recover` gives a cold process only the saved JSON. It measures the handlers during recovery separately, after parsing
 that JSON.

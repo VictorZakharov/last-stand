@@ -41,8 +41,10 @@ const result = {
   joins, start, loading, seconds: load.ticks.length / TICK_RATE, setup: load.busiest(), combat: load.busiest(loading + TICK_RATE), saved,
   write: middle(wrote) - middle(stepped), heap: process.memoryUsage().heapUsed,
   sends: { ...load.sends, second: load.sends.count / (load.ticks.length / TICK_RATE) },
-  groups: load.groups.map(({ biome, most, worlds, held, aiWords }) => (
-    { biome, most, worlds: worlds.length, held: held.size, ai: aiWords.length })),
+  groups: load.groups.map(group => ({
+    biome: group.biome, most: group.most, worlds: group.worlds.length, held: group.held.size,
+    ai: group.aiWords.length, controls: group.controls(load.samples), full: group.full,
+  })),
 };
 // Decode after clocking the room. The referee never runs these diagnostics.
 if (poses) result.poses = poseCounts([...checkpoints].map(unpack));

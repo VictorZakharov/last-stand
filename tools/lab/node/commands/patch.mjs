@@ -5,14 +5,14 @@ const ARENAS = ['crypt', 'forest'];
 
 /** The rooms to measure, 64 players in each: an arena each with one hero and 63 mob players, or one room of two groups,
  *  4 heroes and 28 mob players in each arena. With `ai` every hero is an AI one, four a group, and every player a mob. */
-function rooms({ biome, groups, wave, ai }) {
+function rooms({ biome, groups, wave, ai, full }) {
   const party = (heroes, mobs) => (ai ? { heroes: 0, ai: 4, mobs: heroes + mobs } : { heroes, ai: 0, mobs });
   if (groups === 2) {
     const village = ARENAS.map((arena, i) => ({ biome: arena, seed: 42 + i, wave, ...party(4, 28) }));
     return [{ name: 'two groups', groups: village }];
   }
   return (biome ? [biome] : ARENAS)
-    .map((arena) => ({ name: arena, groups: [{ biome: arena, seed: 42, wave, ...party(1, 63) }] }));
+    .map((arena) => ({ name: arena, groups: [{ biome: arena, seed: 42, wave, full, ...party(1, 63) }] }));
 }
 
 const whole = (value) => Math.round(value);
@@ -34,6 +34,13 @@ function report(name, result) {
     `  Kept every second: ${saved} bytes at most, ${write.toFixed(1)} ms to write. ${whole(sends.second)} sends a second, `
       + `the largest ${sends.largest} bytes, ${whole(sends.bytes / 1000 / result.seconds)} KB a second. Heap ${whole(heap / 1e6)} MB.`,
   ];
+  for (const { biome, controls, full } of groups) {
+    lines.push(`  ${biome}: up to ${controls.peak} foes steered together, ${controls.heroes} AI heroes reporting.`);
+    if (full) {
+      lines.push(`  Moves confirmed for ${controls.moved} players. 64 vs 4 for ${controls.seconds.toFixed(2)} s`
+        + ` continuously, averaging ${whole(controls.average)} ms of handler CPU per second during that stretch.`);
+    }
+  }
   if (result.poses) lines.push('  Foes at checkpoints (pose scripts / bodies): ' + result.poses);
   if (recovery) {
     lines.push(cost('Recovery', recovery));
@@ -54,16 +61,24 @@ export default {
     built: { kind: 'text', usage: 'folder', help: 'use a saved build containing room.js, skipping the server build' },
     unseen: { kind: 'switch', help: 'with --active, send hidden heroes less often but steer at full rate' },
     biome: { kind: 'choice', choices: ['forest', 'crypt'], usage: 'forest|crypt', help: 'only this arena (default both)' },
+    full: { kind: 'switch', help: 'require 64 players steering and attacking four live Expert AI heroes together' },
     groups: { kind: 'number', usage: '1|2', default: 1, help: '2: one room with a group in each arena at once, 32 players each' },
     player: { kind: 'switch', help: 'after build and build:patch, play a private room in two browser pages and compare the web build' },
     part: { kind: 'choice', choices: ['bank', 'party', 'room', 'versus'], usage: 'bank|party|room|versus', help: 'with --player, only this part of it' },
     poses: { kind: 'switch', help: 'count enemy pose scripts and bodies in the checkpoints, by kind' },
     profile: { kind: 'switch', help: 'keep function names and save a Node CPU profile per room under out/profile' },
     recover: { kind: 'switch', help: 'then restart in a fresh process and compare the next second' },
-    seconds: { kind: 'number', usage: 'n', default: 10, help: 'how long it is fought' },
-    wave: { kind: 'number', usage: 'n', default: 1, help: 'the wave fought (39: a crowd of some 45 in 20 s)' },
+    seconds: { kind: 'number', usage: 'n', help: 'how long it is fought (10 seconds, 20 with --full)' },
+    wave: { kind: 'number', usage: 'n', help: 'the wave fought (1, or 119 with --full)' },
   },
-  async run({ biome, groups, ai, profile, recover, player, part, wave, seconds, active, built, unseen, poses }) {
+  async run({ biome, groups, ai, profile, recover, player, part, wave, seconds, active, built, unseen, poses, full }) {
+    if (full) {
+      if (groups !== 1 || player) throw Error('--full needs one group in the local handler test');
+      active = true;
+      ai = true;
+    }
+    wave ??= full ? 119 : 1;
+    seconds ??= full ? 20 : 10;
     if (player) return (await import('../patchPlayer.mjs')).checkPlayer(part);
     const { execFile } = await import('node:child_process');
     const { join, resolve } = await import('node:path');
@@ -81,7 +96,7 @@ export default {
     console.log('Local time in the handlers (ms), 64 players in a room. No Patch network or persistence.');
     if (profile) console.log('Profiling a readable build. Run again without --profile to measure the upload.');
     let failed = false;
-    for (const room of rooms({ biome, groups, wave, ai })) {
+    for (const room of rooms({ biome, groups, wave, ai, full })) {
       const flags = profile
         ? ['--cpu-prof', '--cpu-prof-dir=' + join(OUT, 'profile'), `--cpu-prof-name=patch-${room.name.replace(' ', '-')}.cpuprofile`]
         : [];
@@ -94,6 +109,13 @@ export default {
       const busiest = Math.max(result.setup.handlers, result.recovery?.handlers ?? 0);
       if (busiest >= BUDGET_MS) console.warn(`Reached the approximate ${BUDGET_MS} ms room CPU budget here.`);
       const quiet = result.groups.filter((group) => group.worlds < seconds * 20 || !group.most || (ai && !group.ai));
+      if (full) {
+        const { controls } = result.groups[0];
+        if (controls.seconds < 1) {
+          console.error('FAILED: need 64 steering against four live heroes for a second after all 64 make moves');
+          failed = true;
+        }
+      }
       if (quiet.length || result.saved > MEMORY_BYTES) {
         console.error('FAILED: expected 20 shared worlds a second with foes appearing, and a save the room can keep');
         failed = true;

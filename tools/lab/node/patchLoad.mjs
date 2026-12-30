@@ -7,6 +7,7 @@ import { FIGHTS } from '../../../server/patch/frames.ts';
 export const TICK_RATE = 30;
 /** a page's reports a second (COOP.sendRate), sent on two ticks of three */
 const REPORTS_ON = 3;
+const REPORTS_PER_SECOND = TICK_RATE * 2 / REPORTS_ON;
 /** what one streamed packet may hold; a longer one goes on the reliable channel, as server/patch/link.ts sends it */
 const STREAM_BYTES = 1024;
 const encoder = new TextEncoder();
@@ -76,7 +77,7 @@ export class PatchLoad {
     this.sends.largest = Math.max(this.sends.largest, bytes);
     for (const part of Array.isArray(packet) ? packet : [packet]) {
       if (part.ch === 'hello') this.greeted.add(to);
-      else this.groups[part.by ?? 0].hear(part, to);
+      else this.groups[part.by ?? 0].hear(part, to, this.ticks.length);
     }
   }
 
@@ -118,6 +119,9 @@ export class PatchLoad {
     await this.server.tick(this.room);
     this.finish(began, start);
     this.samples.push({ input, step: this.thread - input, delivery: this.delivery });
+    if (this.active) {
+      for (const group of this.groups) if (group.full) group.checkFull(this.ticks.length);
+    }
     this.ticks.push(this.take());
     this.thread = this.delivery = 0;
     this.cpus.push(cpu());
@@ -132,6 +136,7 @@ export class PatchLoad {
   }
 
   report(group) {
+    const steered = new Set();
     for (const [player, packets] of group.packets(this.ticks.length, this.unseen)) {
       if (!packets.length) continue;
       // As in link.ts, a long list of recipients falls back to reliable without displacing steering.
@@ -142,6 +147,7 @@ export class PatchLoad {
           slow.push(packet);
           continue;
         }
+        if (packet.ch === 'ctl') steered.add(packet.data.id);
         const text = JSON.stringify(packet), size = Buffer.byteLength(text) + 1;
         if (length + size > STREAM_BYTES) slow.push(packet);
         else {
@@ -155,6 +161,8 @@ export class PatchLoad {
         this.timed(() => this.server.stream(this.room, player, bytes));
       }
     }
+    group.steered = steered.size;
+    group.peak = Math.max(group.peak, group.steered);
   }
 
   /** The most the handlers took in any second from tick `from` on and in one tick, and the most CPU the whole process
@@ -179,8 +187,8 @@ export class PatchLoad {
 
 /** One group of the room's, on a fight server of its own. */
 class LoadGroup {
-  constructor({ biome, seed, wave, heroes, mobs, ai = 0 }, index) {
-    Object.assign(this, { biome, seed, wave, heroes, ai });
+  constructor({ biome, seed, wave, heroes, mobs, ai = 0, full = false }, index) {
+    Object.assign(this, { biome, seed, wave, heroes, ai, full });
     this.fs = FIGHTS[index];
     this.key = 'trial-' + index;
     // (ids as long as a signed-in player's)
@@ -193,6 +201,13 @@ class LoadGroup {
     this.aiWords = [];
     this.most = 0;
     this.held = new Map();
+    this.targets = new Map();
+    this.moved = new Set();
+    this.steered = 0;
+    this.peak = 0;
+    this.from = 0;
+    this.streak = 0;
+    this.longest = 0;
     this.unseen = this.players.map(() => new UnseenReports());
     this.blows = 0;
   }
@@ -208,16 +223,20 @@ class LoadGroup {
   }
 
   /** What the group's first player hears (all hear the same): the rest are only checked to be its own. */
-  hear({ ch, data }, to) {
+  hear({ ch, data }, to, tick) {
     if (to !== undefined && to !== this.players[0].id) {
       assert.ok(this.partners.has(to), 'a group heard the other\'s fight');
-      if (data.t !== 'vsy') return;
+      if (data.t !== 'vsy' && data.t !== 'vsm') return;
     }
     if (ch === 'w' && data.s) {
       this.worlds.push(data.s);
       this.most = Math.max(this.most, data.s.e.length);
     } else if (ch === 'ctl') {
       if (data.t === 'aip' || data.t === 'aie') this.aiWords.push(data);
+      if (data.t === 'aip' && data.s && Number.isInteger(data.i) && data.i >= 0 && data.i < this.ai) {
+        this.targets.set(data.i, { ...data.s, tick });
+      }
+      if (data.t === 'vsm' && this.held.has(to) && this.held.get(to) === data.id) this.moved.add(to);
       else if (data.t === 'vsy') this.held.set(data.by, data.id);
       else if (data.t === 'vsx') for (const [id, foe] of this.held) if (foe === data.id) this.held.delete(id);
       if (!data.t.startsWith('fight-')) return;
@@ -226,10 +245,38 @@ class LoadGroup {
     }
   }
 
+  /** Between the 20 Hz reports, check every server tick for losses, releases or a silent AI hero. */
+  checkFull(tick) {
+    const live = this.targets.size === 4
+      && [...this.targets.values()].every(hero => hero.l > 0 && tick - hero.tick < REPORTS_ON);
+    const full = this.ready && this.steered === 64 && this.held.size === 64 && this.moved.size === 64 && live;
+    this.streak = full ? this.streak + 1 : 0;
+    if (this.streak > this.longest) {
+      this.longest = this.streak;
+      this.from = tick + 1 - this.longest;
+    }
+  }
+
+  /** Average only over the longest uninterrupted run at 64 against four, with no loading or recovery. */
+  controls(samples) {
+    const run = samples.slice(this.from, this.from + this.longest);
+    const seconds = run.length / TICK_RATE;
+    const cpu = run.reduce((sum, sample) => sum + sample.input + sample.step, 0);
+    return {
+      peak: this.peak, heroes: this.targets.size, moved: this.moved.size,
+      seconds, average: seconds ? cpu / seconds : 0,
+    };
+  }
+
   /** What each of its players sends at `tick`: where he is, to the fight and to his partners; a hero's blows; a mob
    *  player's hold on a foe, and his steering of it. */
   packets(tick, unseen) {
     const foes = this.worlds.at(-1)?.e ?? [];
+    // Only ticks 1 and 2 of each three send controls. Assign a turn by report, or player 0, 3, 6... never ask.
+    const turn = 2 * Math.floor(tick / REPORTS_ON) + tick % REPORTS_ON - 1;
+    const taken = new Set(this.held.values());
+    const free = foes.filter(([id]) => !taken.has(id));
+    let next = 0;
     return this.players.map((player, i) => {
       const angle = tick / 40 + i;
       const state = {
@@ -242,13 +289,20 @@ class LoadGroup {
         { ch: 'pl', data: state, to: this.fs },
         { ch: 'pl', data: { expedition: this.key, packet: state }, to: this.partners.get(player.id) },
       ];
-      const foe = foes[(i * 7 + tick) % Math.max(1, foes.length)]?.[0];
       if (i < this.heroes) {
+        const foe = foes[(i * 7 + tick) % Math.max(1, foes.length)]?.[0];
         if (tick % 5 === i && foe) packets.push({ ch: 'dmg', data: [[++this.blows, foe, 0.5, 0, 0]], to: this.fs });
       } else if (this.held.has(player.id)) {
-        const steer = { t: 'vsc', k: this.key, id: this.held.get(player.id), mx: round(Math.sin(angle)), mz: round(Math.cos(angle)) };
-        packets.push({ ch: 'ctl', data: { ...steer, ax: state.x, az: state.z, m: -1 }, to: this.fs });
-      } else if (foe && tick % 30 === i % 30) packets.push({ ch: 'ctl', data: { t: 'vs?', k: this.key, id: foe }, to: this.fs });
+        const hero = this.full && this.targets.get(i % this.ai);
+        const steer = {
+          t: 'vsc', k: this.key, id: this.held.get(player.id), mx: round(Math.sin(angle)), mz: round(Math.cos(angle)),
+          ax: hero ? hero.x : state.x, az: hero ? hero.z : state.z, m: this.full ? 0 : -1,
+        };
+        packets.push({ ch: 'ctl', data: steer, to: this.fs });
+      } else if (turn % REPORTS_PER_SECOND === i % REPORTS_PER_SECOND && next < free.length) {
+        const [id] = free[next++];
+        packets.push({ ch: 'ctl', data: { t: 'vs?', k: this.key, id }, to: this.fs });
+      }
       return [player, packets];
     });
   }

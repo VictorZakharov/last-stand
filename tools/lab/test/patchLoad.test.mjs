@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PatchLoad, poseCounts, TICK_RATE } from '../node/patchLoad.mjs';
 
-function room(t) {
+function room(t, party = { heroes: 1, mobs: 63 }) {
   const date = Date.now, now = performance.now;
   t.after(() => {
     Date.now = date;
     performance.now = now;
   });
-  return new PatchLoad({}, [{ biome: 'crypt', heroes: 1, mobs: 63, wave: 39, seed: 42 }]);
+  return new PatchLoad({}, [{ biome: 'crypt', wave: 39, seed: 42, ...party }]);
 }
 
 test('the busiest CPU second includes the first tick and separates delivery from handlers', t => {
@@ -55,6 +55,74 @@ test('a 63-player address list falls back without taking the controls off the st
   assert.equal(fast.filter(p => p.ch === 'pl').length, 64);
   assert.equal(fast.filter(p => p.data.t === 'vsc').length, 1);
   assert.equal(slow.filter(p => p.to.length === 63).length, 64);
+});
+
+test('all 64 mob players get a turn on the actual 20 Hz report ticks', async t => {
+  const load = room(t, { heroes: 0, mobs: 64, ai: 4, full: true });
+  const [group] = load.groups;
+  const start = group.command(count => Array.from({ length: count }, (_, i) => i));
+  assert.equal(start.versus.mobs.length, 64);
+  assert.equal(start.party.length, 0);
+  assert.equal(start.ai.length, 4);
+  assert.equal(start.aiLevel, 'expert');
+  group.ready = true;
+  load.active = true;
+  group.worlds.push({ e: group.players.map((_, i) => [i + 1]) });
+  const asked = new Set();
+  load.server.tick = () => {};
+  load.server.stream = () => {};
+  load.server.message = (_, player, packets) => {
+    for (const { data } of packets) {
+      if (data.t !== 'vs?') continue;
+      assert.ok(!asked.has(player.id), 'one turn a second');
+      asked.add(player.id);
+      group.hear({ ch: 'ctl', data: { t: 'vsy', by: player.id, id: data.id } });
+    }
+  };
+  for (let tick = 0; tick < TICK_RATE; tick++) await load.tick();
+  assert.equal(asked.size, 64);
+  assert.equal(new Set(group.held.values()).size, 64);
+  assert.equal(group.longest, 0, 'possession alone proves no combat');
+});
+
+test('64 vs 4 requires 64 moves, distinct controls and fresh, live hero reports on the same ticks', t => {
+  const load = room(t, { heroes: 0, mobs: 64, ai: 4, full: true });
+  const [group] = load.groups;
+  const say = (data, to) => load.sent({ ch: 'ctl', data }, to);
+  const state = (i, life) => say({ t: 'aip', i, s: { x: i + 1, z: 2, l: life } });
+  group.ready = true;
+  load.server.message = () => {};
+  load.server.stream = (_, player, bytes) => {
+    const commands = JSON.parse(new TextDecoder().decode(bytes));
+    const move = commands.find(packet => packet.data.t === 'vsc').data;
+    assert.equal(move.id, group.held.get(player.id));
+    assert.equal(move.m, 0);
+    assert.ok(move.ax > 0 && move.ax <= 4);
+  };
+  for (const [i, player] of group.players.entries()) {
+    say({ t: 'vsy', id: i + 1, by: player.id });
+    if (i < 63) say({ t: 'vsm', id: i + 1 }, player.id);
+  }
+  for (let i = 0; i < 4; i++) state(i, 100);
+  load.report(group);
+  group.checkFull(0);
+  assert.equal(group.longest, 0, 'one player got no move confirmed');
+  const last = group.players.at(-1).id;
+  say({ t: 'vsm', id: 64 }, last);
+  say({ t: 'vsy', id: 1, by: last });
+  load.report(group);
+  group.checkFull(0);
+  assert.equal(group.longest, 0, 'two players steered the same foe');
+  say({ t: 'vsy', id: 64, by: last });
+  load.report(group);
+  state(3, 0);
+  group.checkFull(0);
+  assert.equal(group.longest, 0, 'one hero is down');
+  state(3, 100);
+  for (let tick = 0; tick < 5; tick++) group.checkFull(tick);
+  assert.equal(group.streak, 0, 'a silent hero breaks the streak');
+  const samples = [1, 2, 3, 1000].map(step => ({ input: 1, step }));
+  assert.deepEqual(group.controls(samples), { peak: 64, heroes: 4, moved: 64, seconds: 0.1, average: 90 });
 });
 
 test('checkpoint pose counts catch an old script snapshot and ignore hero bodies', () => {
