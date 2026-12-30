@@ -1,1 +1,0 @@
-import{h as e}from"./sculpt.worker-BToK7Yic.js";import{guardianPieces as t,t as n}from"./pieces-CxJ3M_9_.js";const r=(r=n(`sentinel`,new e))=>t(`sentinel`,r);export{r as sculpt};
