@@ -27,7 +27,10 @@ the servers' [`server/AGENTS.md`](../AGENTS.md).
   Both servers take the generated simulation section of `bulwark.js` alone. A build with browser code reached 1,546,873
   bytes in Patch, over its 1 MB limit. The whole reference worker still compiles its own scripts.
 - `whole.config.ts`: the server's build but for its cut bodies (`vite.config.ts` adds them). Its plugin resolves every import of `src/<path>` to
-  `src/headless/swap/<path>` where one stands. The server and page both use `scripts/ezTree.ts` to build the
+  `src/headless/swap/<path>` where one stands. Only fight builds define `import.meta.env.FIGHT_SERVER`.
+  Guard the whole cosmetic block, including argument preparation. Every chunk is checked for the throwing
+  particle and corpse stubs, including the uncut reference build and Patch. Never mark those calls pure.
+  The server and page both use `scripts/ezTree.ts` to build the
   Thornwood with Bulwark. The server once resolved ez-tree's peer to real Three.js and bundled its core. Sharing
   the page's adapter cut the worker from 1,226,192 to 1,075,277 bytes. A build fails on any Three.js module,
   including an external import. `lab fight` checks the source maps for it too and holds the 1.25 MB budget.

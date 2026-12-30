@@ -49,6 +49,11 @@ anything here. The rules across the game are the [root AGENTS.md](../../AGENTS.m
   pipelines made, and `gpuDone` waits for nothing.
 - `page.ts`: the little of a page the fight's modules read as they load (an address, a window's size, storage in
   memory, a blank canvas, an empty stylesheet), imported first. Nothing here draws.
+- `swap/entities/corpse.ts` leaves the fall to the pages. The server cancels actions, runs death hooks and
+  emits the kill with its impulse once. Remove the actor on its next update. Never keep a corpse for
+  fields or explosions. `swap/fx/particles.ts` rejects spawns even in a model's optional update callback.
+  Removing decoration changed subsequent seeded rolls from older builds. Both servers must agree within
+  a build and recovery rejects older builds by their content id.
 - `swap/entities/models/heroCuts.ts` skips hero costume replay. Keep the foe builders and the geometry used by gameplay.
 - `swap/engine/api/changes.ts`: nothing is noted of what moved its version, as no stage ever takes it. Noted, every
   geometry and material a room had made was held for its whole life: 27 MB of buffers once a crypt was built, and more

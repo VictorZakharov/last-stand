@@ -22,7 +22,8 @@ An effect's material is wrapped in `nearGlow()` and its light held to the budget
   Thunder Crescent do to the floor and the place: [`docs/agents/warrior-kit.md`](../../docs/agents/warrior-kit.md).
 - `effects.ts` runs combat callbacks even when the room draws nothing. Keep `soundRing`'s radius steps,
   `crystalBurst`'s shatter points and the tracker in `driftGlow` (Rootmother's spores end at the boundary).
-  Give new decoration its own random generator. `server/patch/roomBuild.test.mjs` checks the shared stream.
+  Return before taking cosmetic rolls or queuing work on fight servers. `server/patch/roomBuild.test.mjs`
+  checks both the empty visual queue and the combat callback sequence against the page.
 - `pounceBreaks.ts`: the floor under the Berserker's Pounce: [`docs/agents/warrior-kit.md`](../../docs/agents/warrior-kit.md).
 - `rubble.ts`: a piece shrunk to nothing is written as a plain zero scale (`makeScale(0, 0, 0)`), never composed with a scale of 0 (#1225): a rotation times 0 leaves signed zeros in all nine of the matrix's turn (checked: 200 of 200 random turns), the likely way the engine read the vanishing piece as a mirrored instance and asked for a cull-front pipeline in play, in whichever cast came as the first piece of a broken prop's rubble vanished (`lab cast`'s "shaders compiled after loading" on Bull Rush, Glacial Nova, Iron Bellow, Steel Tempest). Held by `lab cast` and `lab compiles` on a GPU.
 - `stormArc.ts` draws the leader and its forks in one mesh, then the return stroke, crown and ground arcs in another. Each link to another foe takes one mesh. Keep the tap free of floor flashes. The arrival callback uses the original travel distance before raising the visual endpoint to the floor. Check the held crystal and impact with `lab staffs --class mage` and the brightness with `lab cast stormcall --class mage --gear lightning`.
