@@ -2,11 +2,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bodyAlone } from '../fight/bodies.ts';
-import { gameBodies } from '../fight/gameBodies.ts';
+import { bodyTables, gameBodies } from '../fight/gameBodies.ts';
 import { omitPresentation } from './presentation.ts';
 
 const game = await gameBodies();
-const patch = await gameBodies([omitPresentation()], { __REACHES__: JSON.stringify(game.reaches()) });
+const patch = await gameBodies([omitPresentation()], bodyTables(game, true));
 
 /** The first number the two runs of poses differ at, or none. */
 function firstDifference(real, bare) {

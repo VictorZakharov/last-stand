@@ -56,10 +56,16 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   of each piece. One packet can reach 120,000 bytes. Check count, order, size and a five-second deadline.
   Never persist partial packets, or hand them to the referee or a player. A broken transfer closes that
   seat. Forwarded peer messages must pass the usual permissions after assembly.
+- `court.ts` takes the Crypt's and Thornwood's extruded outlines from the game at build time
+  (`measureCourt.ts`). The first draw identifies a banner in the fixed wall layout. Preserve all its
+  subsequent draws and the independent seed for the broken columns. The gable's depth rounds before
+  centring. A tiny shift changes where an arrow meets it. `court.test.mjs` compares the positions and
+  banner indices against the original shapes. Keep the room free of new outline and extrusion imports.
 - `entry.ts`: what the game keeps from step to step for speed must start afresh each step here, or a save can't hold
   it: the foes' grid (`world/foeGrid.ts`), reused over steps since 2026-12-24, is met in the order it was last built in,
   and 11 tests' restored fights parted from the ones they were saved from (`stepFight` ends by `markFoeGridDirty`). The
-  required PR job runs `npm run build:patch` (types, 1 MB server limit and player package), then `roomBuild.test.mjs` on the transforms and
+  required PR job runs `npm run build:patch` (types, 1 MB server limit and player package), then
+  `bodies.test.mjs` and `court.test.mjs` on the geometry, `roomBuild.test.mjs` on the transforms and
   `crowd.test.mjs` and `native.test.mjs` on the emitted server.
   Run the full `npm run patch:test` locally
   after a change to the fight, or to a module `presentation.ts` swaps out (before that check, two merges added
@@ -76,8 +82,8 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   waits for a boss's code first). What it can't write (a promise, an object of a class it can't make) is a `problem`,
   and the save is refused: `saves.mjs` fails on any. Weak maps and sets are read by asking them of everything saved.
   `FIGHT_READABLE=1` keeps the names, and `nameOf` says what a number is.
-  A body is built again from its kind, so each must build alike: seeds counted up from body to body (the motes') are
-  made one in `presentation.ts`. AI heroes stand in the arena's part, their nodes written down as they move
+  A body is built again from its kind, so each must build alike. Keep decorative motes off the room's random stream.
+  AI heroes stand in the arena's part, their nodes written down as they move
   (`userData.mover`).
 - `heroBodies.ts` is an AI hero's body: his place, and where his staff's tip, bow or blade and free hand stand as each
   cast leaves, measured on the game's models with a middling weapon. `heroes.test.mjs` (`heroMeasure.ts`,
@@ -92,7 +98,8 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
 - `keys.ts` names once what the minified fight says over and over (property names, `Math.max`, whole strings), before
   hashing, then has the mangler give the names out, the most read the shortest (50 KB, 2026-12-27). Keep the keys
   themselves intact for computed reads, network messages and recovery. Readable lab profiles skip this pass. Keys of
-  object literals are left: 7 KB, for objects slower to make.
+  object literals are left: 7 KB, for objects slower to make. A method can name its own receiver once,
+  inside the body alone. Leave constructors, default arguments and nested receivers alone.
 - `legs.ts`, `pools.ts`, `skulls.ts` stand in for the feet's planting, the effects' draw pools and the Twins' belt
   skulls. The fight reads none of them.
 - `link.ts` adapts a private SDK room to the game's Link. `openPatchLink(window.patch, { max }, hooks)`
@@ -156,6 +163,14 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   leaving, is said again, and he is asked for his Continue anew (`link.ts`); the spoils he left behind at that wave's
   end are his again (`turnBackTo`); the clock is made anew. What the page had heard and not yet played is played first: a tab in the background lost its spoils there. `lab patch --player --part bank` loses
   the server right after a kill and right after a clear.
+- `rigs.ts` rebuilds each scripted foe's joints in the order measured with its pose program.
+  Each foe needs its own transforms and script state. Keep rigs in `LASTING` so a checkpoint can restore callbacks.
+  Keep the hand-written boss builders for attacks that read their moving parts. Compare joints,
+  named attachments and falls in `bodies.test.mjs`.
+- `roles.ts` folds reads of the flags guaranteed by a room. Only AI heroes have `Player` instances.
+  Each foe owns its rig. Building the first template still consumes random draws. Keep both runtime
+  guards. An aim preview can go, but a pose may update the swing itself. Iron Bellow's shield trail
+  rolls once per shield and six times per successful emission, including the last tick.
 - `room.js` implements the server handlers. Keep SDK room and player handles inside their handler. Only plain
   data belongs in room.memory: `fights`, a save by its fight server's id, there while that fight runs.
   A room has two fight servers (`FIGHTS` in frames.ts), one a portal group's, which the page sees as the native
@@ -187,6 +202,8 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
 - `weigh.ts`: `PATCH_WEIGH=1 npm run patch:server` writes `dist/weights.txt`, each module's bytes, heaviest first, and
   who imports it. **Read it when the server grows:** one import of something drawn brings its whole chain (a chess
   chair's hands were 24 KB of finger bones). The 2026-12-30 build went from 995,115 to 928,577 bytes.
+  Baking the rigs and court solids, specializing actors and skills and shortening method receivers
+  took it to 875,853 bytes.
 - `vite.config.ts` reuses the worker swaps, inlines the boss chunks and scopes the fight's globals to one
   factory call. Only this build sets `PATCH_ROOM`. Each `Player` stepped here has a brain and uses
   `heroBodies.ts` for cast origins. Guests are `HeroCopy`. Only a receiving page needs an AI hero's playback buffers.

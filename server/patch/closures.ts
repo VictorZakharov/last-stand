@@ -10,7 +10,7 @@ import { FUNCTIONS, handedOver, Names, type Binding, type Fn, type Node } from '
 type Edit = { start: number; end: number; text: string; round?: boolean; rank?: number };
 
 /** Modules whose closures can be alive between two steps. */
-const LASTING = /^server\/patch\/skillLooks\b|^src\/(combat|core\/timers|entities|fx|game|headless|net|util|world)\b/;
+const LASTING = /^server\/patch\/(rigs|skillLooks)\b|^src\/(combat|core\/timers|entities|fx|game|headless|net|util|world)\b/;
 /** Those that build something once: only what they hand back lasts, never what they pass to a shape's builder. */
 const BUILDERS = /^src\/(entities\/models|world)\//;
 /** Modules whose variables are the drawing side's, or the engine's own scratch. */

@@ -11,8 +11,9 @@ import { liftClosures } from './closures.ts';
 import { measured, simulation } from '../fight/gameBodies.ts';
 import { shareKeys } from './keys.ts';
 import { packTables } from './packTables.ts';
-import { omitPresentation } from './presentation.ts';
+import { courtShapes, omitPresentation } from './presentation.ts';
 import { quietEffects } from './quiet.ts';
+import { roomRoles } from './roles.ts';
 import { dropUnnamed } from './unnamed.ts';
 import { weighed } from './weigh.ts';
 
@@ -29,7 +30,10 @@ function roomModule(): Plugin {
   return {
     name: 'patch-room-factory',
     enforce: 'post',
-    config: async () => ({ define: await measured() }),
+    async config() {
+      const [define, shapes] = await Promise.all([measured(true), courtShapes()]);
+      return { define: { ...define, __COURT__: JSON.stringify(shapes()) } };
+    },
     async generateBundle(_, bundle) {
       const chunk = bundle['fight.js'];
       if (chunk?.type !== 'chunk' || chunk.imports.length || chunk.dynamicImports.some(id => id !== chunk.fileName)
@@ -84,7 +88,7 @@ function savedClosures(): Plugin {
 }
 
 export default mergeConfig(fight, {
-  plugins: [simulation(), omitPresentation(), quietEffects(), unnamedLeftOut(), savedClosures(), weighed(), roomModule()],
+  plugins: [simulation(), omitPresentation(), quietEffects(), roomRoles(), unnamedLeftOut(), savedClosures(), weighed(), roomModule()],
   resolve: { alias: { './stumpPool': resolve(import.meta.dirname, '../fight/stumps.ts') } },
   define: {
     'import.meta.env.PATCH_ROOM': 'true',

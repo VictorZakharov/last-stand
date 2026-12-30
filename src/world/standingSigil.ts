@@ -3,12 +3,8 @@ import * as shapes from '../engine/api/shapes/index.ts';
 import { seeThrough } from '../core/seeThrough';
 import { ARENA } from '../data/balance';
 
-/** The same casting on each stone of a dais. Its raised rim and luminous strokes
- *  share the stone's destructible group, even when the camera fades it. */
-export function standingSigil(kind: 'crypt' | 'forest', light: LitMaterial) {
-  const tree = kind === 'forest';
-  const metal = seeThrough(new LitMaterial({ color: 0xbb955e, metalness: 0.59, roughness: 0.43 }), 'prop');
-  const face = seeThrough(new LitMaterial({ color: tree ? 0x29423b : 0x363442, roughness: 0.68 }), 'prop');
+/** The two raised surfaces shared by every stone of the same kind. */
+export function sigilPlates(tree: boolean) {
   function plaque(w: number, h: number, depth: number) {
     const shape = new Outline();
     shape.moveTo(0, h);
@@ -21,6 +17,16 @@ export function standingSigil(kind: 'crypt' | 'forest', light: LitMaterial) {
   const back = plaque(0.236, 1.07, tree ? 0.26 : 0.1);
   back.translate(0, 0, tree ? -0.26 : -0.1);
   const field = plaque(0.196, 0.968, 0.024);
+  return { back, field };
+}
+
+/** The same casting on each stone of a dais. Its raised rim and luminous strokes
+ *  share the stone's destructible group, even when the camera fades it. */
+export function standingSigil(kind: 'crypt' | 'forest', light: LitMaterial) {
+  const tree = kind === 'forest';
+  const metal = seeThrough(new LitMaterial({ color: 0xbb955e, metalness: 0.59, roughness: 0.43 }), 'prop');
+  const face = seeThrough(new LitMaterial({ color: tree ? 0x29423b : 0x363442, roughness: 0.68 }), 'prop');
+  const { back, field } = sigilPlates(tree);
   const strokes: Geometry[] = [];
   function line(x: number, y: number, u: number, v: number) {
     strokes.push(shapes.box(Math.hypot(x - u, y - v) + 0.019, 0.038, 0.016)

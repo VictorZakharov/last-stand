@@ -112,6 +112,9 @@ const _playerFoes: Enemy[] = [];
 const STRUCK_REACH = 2.2, STRUCK_TOP = 0.85;
 const _struck: Struck = { x: 0, z: 0, r: 0, top: 0 };
 
+// Only the room uses the reduced hero body. Keep the full gait in tools that run the game in Node.
+const ROOM_HERO = import.meta.env?.SSR && import.meta.env.PATCH_ROOM;
+
 /** A skill the class knows: its tuning data + behavior. Keyed by `def.impl`. */
 export interface KnownSkill { def: SkillDef; impl: SkillImpl }
 
@@ -1361,7 +1364,7 @@ export class Player {
     const k = len ? speed * Math.min(1, len) / len : 0;
     let tx = (mx * cy + mz * sy) * k, tz = (mz * cy - mx * sy) * k;
     // (walking of himself to a spot: along its way round what's in it, slowing as his feet can brake)
-    if (this.walkTo && !len) {
+    if (!ROOM_HERO && this.walkTo && !len) {
       const [wx, wz] = this.routeStep(this.walkTo);
       const dx = wx - this.pos.x, dz = wz - this.pos.z, d = Math.hypot(dx, dz);
       const v = d > 1e-3 ? this.wayPace(d, speed * WALK_PACE) / d : 0;
@@ -1699,6 +1702,7 @@ export class Player {
   }
 
   replay(a: PlayerAction): void {
+    if (ROOM_HERO) throw Error('A room cannot replay a local cast');
     if (a.t === 'che') { this.stopChannel(); return; }
     if (a.t === 'chh') { this.hands = a.h; return; }
     if (a.t === 'hurt') { this.applyHit(a.r); return; }
@@ -2166,7 +2170,7 @@ export class Player {
   update(dt: number, draw = true): void {
     const t = G.time;
     // In a Patch room only bots are Players. Guests are HeroCopy, with no playback here.
-    if (import.meta.env.SSR && import.meta.env.PATCH_ROOM) {
+    if (ROOM_HERO) {
       if (!this.bot || this.local) throw new Error('Only driven AI heroes can step in a Patch room');
     } else if (!this.driven) {
       this.follow(dt);
@@ -2439,7 +2443,7 @@ export class Player {
 
   private animateBody(dt: number, t: number, speed: number, draw = true): void {
     // (fewer triangles of him from afar: from above, across the hall; `heroAsOne` syncs in `engine/bridge.ts` after `viewArms`)
-    if (draw) {
+    if (!ROOM_HERO && draw) {
       const camDist = G.camera.position.distanceTo(this.obj.position);
       if (!speakingHeroes.has(this.model)) this.farDetail.update(camDist);
       setDrapeAfar(this.farDetail.far);
@@ -2450,30 +2454,35 @@ export class Player {
     this.model.kit.u.uFrozen.value = damp(this.model.kit.u.uFrozen.value, frozen ? 1 : this.chilledUntil > t ? 0.35 : 0, 10, dt);
     if (draw && this.held && !this.heldFrozen) dazedStars(this.pos.x, this.obj.position.y + this.model.height + 0.25, this.pos.z, t, this.heldUntil - t);
 
-    const fwd = Math.sin(this.facing) * this.vel.x + Math.cos(this.facing) * this.vel.z;
-    const side = Math.cos(this.facing) * this.vel.x - Math.sin(this.facing) * this.vel.z;
-    // (a dash's legs step at a sprint's cadence, not at the dash's speed)
-    const gs = this.dash ? Math.min(speed, this.stats.moveSpeed) : speed;
-    // (setting off from standing, the cycle starts with the first stride)
-    const legs = this.model.joints?.root.userData.legs as LegIK | undefined;
-    const apartLegs = this.apartTaking() ? this.apart?.legs : null;
-    if (apartLegs) {
-      this.phase += apartLegs.phaseOff;
-      apartLegs.phaseOff = 0;
-    } else if (legs) this.phase = legs.setOff(this.phase);
-    // (quicker as he goes off the legs' line, his steps shorter across it: `LegIK.cadence`)
-    const pace = apartLegs?.cadence ?? legs?.cadence ?? 1;
-    // (backwards only going back against a facing it keeps: turning round to face the way it goes, the body moved
-    // against its facing for a few frames, and the cycle turned round and back again, a foot just down due again at once)
-    const backwards = fwd < -0.5 && !this.facesWay;
-    // (and speeding up, at the cadence of the speed it is going for, as a person accelerating takes quick, short steps
-    // from the first: by the speed it had so far, coming out of a turn round from a run the first swing took a walk's
-    // 23 frames, and the foot behind stayed planted as the body sped away from it, 75 cm behind the hips)
-    const leg = legLength(this.model);
-    const goalSpeed = this.dash ? 0 : Math.hypot(this.goal.x, this.goal.z);
-    const change = legs?.runner;
-    const cadence = Math.max(gs * gaitRate(gs, leg, change), goalSpeed * gaitRate(goalSpeed, leg, change));
-    this.phase = this.cycleOn(dt * cadence * pace, backwards ? -1 : 1);
+    // The room's bodies have only cast anchors. A weapon and the active
+    // skill determine those positions even while the hero is running.
+    let side = 0;
+    if (!ROOM_HERO) {
+      const fwd = Math.sin(this.facing) * this.vel.x + Math.cos(this.facing) * this.vel.z;
+      side = Math.cos(this.facing) * this.vel.x - Math.sin(this.facing) * this.vel.z;
+      // (a dash's legs step at a sprint's cadence, not at the dash's speed)
+      const gs = this.dash ? Math.min(speed, this.stats.moveSpeed) : speed;
+      // (setting off from standing, the cycle starts with the first stride)
+      const legs = this.model.joints?.root.userData.legs as LegIK | undefined;
+      const apartLegs = this.apartTaking() ? this.apart?.legs : null;
+      if (apartLegs) {
+        this.phase += apartLegs.phaseOff;
+        apartLegs.phaseOff = 0;
+      } else if (legs) this.phase = legs.setOff(this.phase);
+      // (quicker as he goes off the legs' line, his steps shorter across it: `LegIK.cadence`)
+      const pace = apartLegs?.cadence ?? legs?.cadence ?? 1;
+      // (backwards only going back against a facing it keeps: turning round to face the way it goes, the body moved
+      // against its facing for a few frames, and the cycle turned round and back again, a foot just down due again at once)
+      const backwards = fwd < -0.5 && !this.facesWay;
+      // (and speeding up, at the cadence of the speed it is going for, as a person accelerating takes quick, short steps
+      // from the first: by the speed it had so far, coming out of a turn round from a run the first swing took a walk's
+      // 23 frames, and the foot behind stayed planted as the body sped away from it, 75 cm behind the hips)
+      const leg = legLength(this.model);
+      const goalSpeed = this.dash ? 0 : Math.hypot(this.goal.x, this.goal.z);
+      const change = legs?.runner;
+      const cadence = Math.max(gs * gaitRate(gs, leg, change), goalSpeed * gaitRate(goalSpeed, leg, change));
+      this.phase = this.cycleOn(dt * cadence * pace, backwards ? -1 : 1);
+    }
     let action: ActionState | null = null;
     const d = this.dash, dashed: ActionState | null = d ? { name: d.anim ?? 'charge', t: Math.min(1, d.t / (d.dur + d.hold)) } : null;
     if (d?.grips?.alive) dashed!.grips = gripOn(d.grips, this.eyes, this);
@@ -2490,7 +2499,7 @@ export class Player {
       const c = this.casting, impl = c.skill.impl;
       action = { name: impl.anim || 'cast', t: c.t / c.dur, ...(c.skill.def.ale ? { ale: c.skill.def.ale } : {}) };
       if (!impl.channel) impl.pose?.(this, c.skill.def, action);
-      if (impl.anim === 'bow' && !impl.channel) {
+      if (!ROOM_HERO && impl.anim === 'bow' && !impl.channel) {
         // how far the bow is drawn (a drawn shot by its time to full draw, any other by its firing time), and since when it's loosed
         const nk = c.nockT ?? 0, draw = c.fired ? (c.power ?? 1) : Math.min(1, Math.max(0, c.t - nk) / Math.max(1e-3, c.drawT ?? c.fireAt - nk));
         action.draw = draw;
@@ -2514,7 +2523,7 @@ export class Player {
     if (dashed && action && action !== dashed && !this.staggered) action.under = dashed;
     // Both the local hero and co-op partners reach here, after input and before visibility culling.
     if (!action) action = tickFistGuard(this);
-    this.quietAtBoard(dt);
+    if (!ROOM_HERO) this.quietAtBoard(dt);
     // (a hero not shown isn't posed: the lobby's hidden under the hall of heroes, a partner away in a run or banked;
     // each was posed all the same, his cloth draped, 1.2 to 1.6 ms a frame a hero: `lab coop`'s heroes' update)
     if (this.obj.visible) this.pose(dt, t, Math.min(1, speed / this.stats.moveSpeed), 1, side / this.stats.moveSpeed, action, draw);
@@ -2745,7 +2754,7 @@ export class Player {
     }
     // a raised player gets up the way it went down, in reverse
     const dead = this.deadT >= 0 ? Math.min(1, this.deadT / 1.0) : this.rising > 0 ? this.rising / RISE : -1;
-    if (import.meta.env.SSR && import.meta.env.PATCH_ROOM) {
+    if (ROOM_HERO) {
       // heroBodies.ts places the weapon tip by action on every drawn step. Keep the root transform
       // above for casts, without preparing the browser's poses, carried gear, sitting or lights.
       if (draw) this.model.animate({ t, dt, phase: this.phase, move, action, hit: this.hitT, dead });

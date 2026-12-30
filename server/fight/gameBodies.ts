@@ -28,14 +28,23 @@ async function stumpSizes() {
 }
 
 /** What is measured of the game's models as the server is built, as the build's constants. */
-export async function measured(): Promise<Record<string, string>> {
+export async function measured(withRigs = false): Promise<Record<string, string>> {
   const [bodies, stumps] = await Promise.all([gameBodies(), stumpSizes()]);
+  return { ...bodyTables(bodies, withRigs), __STUMP_SIZES__: JSON.stringify(stumps) };
+}
+
+export function bodyTables(bodies: typeof import('./measure.ts'), withRigs: boolean): Record<string, string> {
   const poses: Record<string, CompiledPose> = {};
-  const reaches = bodies.reaches(poses);
+  const rigs: Record<string, import('./measure.ts').Skeleton> = {};
+  const reaches = bodies.reaches(poses, withRigs ? rigs : undefined);
   const data = JSON.stringify({ actions: bodies.poseActionNames(), poses }, (_, value) =>
     value instanceof Float64Array ? Array.from(value) : Object.is(value, -0) ? '-0' : value);
   const packed = deflateRawSync(data, { level: 9 }).toString('base64');
-  return { __REACHES__: JSON.stringify(reaches), __STUMP_SIZES__: JSON.stringify(stumps), __ROOM_POSES__: JSON.stringify(packed) };
+  const define: Record<string, string> = {
+    __REACHES__: JSON.stringify(reaches), __ROOM_POSES__: JSON.stringify(packed),
+  };
+  if (withRigs) define.__ROOM_RIGS__ = JSON.stringify(rigs);
+  return define;
 }
 
 export async function gameBodies(plugins: Plugin[] = [], define: Record<string, string> = {}) {

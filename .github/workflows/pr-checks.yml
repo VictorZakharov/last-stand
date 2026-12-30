@@ -61,7 +61,9 @@ jobs:
         run: npm run build:patch
 
       - name: Patch server - check build transforms, restore both arenas and compare with the native fight
-        run: node --test server/patch/crowd.test.mjs server/patch/native.test.mjs server/patch/roomBuild.test.mjs
+        run: >-
+          node --test server/patch/bodies.test.mjs server/patch/court.test.mjs
+          server/patch/crowd.test.mjs server/patch/native.test.mjs server/patch/roomBuild.test.mjs
 
       - name: Say which shared files the PR touches
         run: node scripts/hubs.mjs origin/${{ github.base_ref }}

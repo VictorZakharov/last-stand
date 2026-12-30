@@ -45,17 +45,21 @@ function kite(s: number): Outline {
   k.quadraticCurveTo(-0.3 * s, 0.36 * s, 0, 0.36 * s);
   return k;
 }
-const faceGeo = shapes.flat(kite(1), 12);
-const rimShape = kite(1.04);
-rimShape.holes.push(kite(0.96));
-const rimGeo = shapes.flat(rimShape, 12);
-const star = new Outline();
-star.moveTo(0, 0.21);
-for (let i = 1; i <= 32; i++) {
-  const a = i * Math.PI / 16, r = i % 2 ? 0.064 : i % 4 ? 0.133 : 0.21;
-  star.lineTo(r * Math.sin(a), r * Math.cos(a));
+function shieldShapes() {
+  const faceGeo = shapes.flat(kite(1), 12);
+  const rimShape = kite(1.04);
+  rimShape.holes.push(kite(0.96));
+  const rimGeo = shapes.flat(rimShape, 12);
+  const star = new Outline();
+  star.moveTo(0, 0.21);
+  for (let i = 1; i <= 32; i++) {
+    const a = i * Math.PI / 16, r = i % 2 ? 0.064 : i % 4 ? 0.133 : 0.21;
+    star.lineTo(r * Math.sin(a), r * Math.cos(a));
+  }
+  const emblemGeo = shapes.flat(star, 1);
+  return { faceGeo, rimGeo, emblemGeo };
 }
-const emblemGeo = shapes.flat(star, 1);
+const shield = import.meta.env?.SSR && import.meta.env.PATCH_ROOM ? null : shieldShapes();
 
 function faceMaterial(): LookMaterial {
   return effectLook(nearGlow(new LookMaterial({
@@ -104,6 +108,7 @@ function shieldMaterials() {
 
 function buildShield(mats: ReturnType<typeof shieldMaterials>): Node {
   const g = new Node();
+  const { faceGeo, rimGeo, emblemGeo } = shield!;
   const emblem = new Mesh(emblemGeo, mats.emblem);
   emblem.position.z = 0.01;
   g.add(new Mesh(faceGeo, mats.face), new Mesh(rimGeo, mats.rim), emblem);
@@ -143,6 +148,29 @@ const skill: InstantSkill = {
 
     // the ward, shown as shields circling the warrior
     player.ward?.onEnd?.();
+    let ended = false, hitFlash = 0, t = 0;
+    const amount = player.stats.maxLife * def.absorbPct;
+    const ward = {
+      amount, t: def.duration,
+      onHit: () => { hitFlash = 1; sfx.wardHit(); },
+      onEnd: () => { ended = true; },
+    };
+    player.ward = ward;
+    if (import.meta.env?.SSR && import.meta.env.PATCH_ROOM) {
+      // Keep the same effect lifetime, including the last frame's rolls for
+      // each shield's trail. The room has no meshes to orbit the warrior.
+      addEffect({
+        update(dt) {
+          for (let i = 0; i < SHIELDS; i++) {
+            if (Math.random() > dt * 40) continue;
+            for (let n = 0; n < 6; n++) Math.random();
+          }
+          return !ended && player.alive;
+        },
+        dispose() {},
+      });
+      return;
+    }
     const mats = shieldMaterials();
     const shields = Array.from({ length: SHIELDS }, () => buildShield(mats));
     const root = new Node();
@@ -152,14 +180,6 @@ const skill: InstantSkill = {
     halo.rotation.x = -Math.PI / 2;
     halo.frustumCulled = false;
     G.scene.add(root, halo);
-    let ended = false, hitFlash = 0, t = 0;
-    const amount = player.stats.maxLife * def.absorbPct;
-    const ward = {
-      amount, t: def.duration,
-      onHit: () => { hitFlash = 1; sfx.wardHit(); },
-      onEnd: () => { ended = true; },
-    };
-    player.ward = ward;
     addEffect({
       update(dt) {
         t += dt;

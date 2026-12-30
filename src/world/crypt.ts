@@ -158,7 +158,7 @@ function dampGround<M extends LitMaterial>(m: M, earth: Vec3[], dampTex: DataTex
   return m;
 }
 
-export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generator<void, Biome, undefined> {
+export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL, makeBanner = bannerGeo): Generator<void, Biome, undefined> {
   const rng = mulberry(1337);
   const r = (a: number, b: number) => a + rng() * (b - a);
   const obstacles: Obstacle[] = [];
@@ -297,7 +297,7 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
   const windowParts: Geometry[] = [];
   const bannerParts: Geometry[] = [];
   const rodParts: Geometry[] = [];
-  const lancet = lancetGeo(0.5, 1.25);
+  const lancet = import.meta.env.SSR ? null : lancetGeo(0.5, 1.25);
   for (let k = 0; k < 8; k++) {
     if (!import.meta.env.SSR || k % 2 === 0) yield;
     const a = (k / 8) * TAU;
@@ -322,24 +322,26 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
           crenParts.push(orient(cap, a));
         }
         // a window niche in most bays, a banner on every other inner buttress of the solid sides
-        if (i < n && rng() < 0.7) {
+        if (i < n && rng() < 0.7 && lancet) {
           const w = lancet.clone().translate(u + len / n / 2, 0.85, -0.83);
           windowParts.push(orient(w, a));
         }
         if (!isGate && i > 0 && i < n && i % 2 === 1) {
-          bannerParts.push(orient(bannerGeo(rng).translate(u, 3.35, -0.98), a));
-          rodParts.push(orient(shapes.cylinder(0.03, 0.03, 1.1, 6).rotateZ(Math.PI / 2).translate(u, 3.4, -1.0), a));
+          bannerParts.push(orient(makeBanner(rng).translate(u, 3.35, -0.98), a));
+          if (!import.meta.env.SSR) rodParts.push(orient(shapes.cylinder(0.03, 0.03, 1.1, 6).rotateZ(Math.PI / 2).translate(u, 3.4, -1.0), a));
         }
       }
     }
     if (isGate) portals.push(buildGate(scene, wall, a, darkStone, iron, updaters));
   }
-  const walls = new Mesh(mergeGeometries(wallParts), wallMat);
-  const crens = new Mesh(mergeGeometries(crenParts), darkStone);
-  const banners = new Mesh(mergeGeometries(bannerParts), banner);
-  const rods = new Mesh(mergeGeometries(rodParts), gold);
-  for (const m of [walls, crens, banners, rods]) { m.castShadow = m.receiveShadow = true; scene.add(m); }
-  scene.add(new Mesh(mergeGeometries(windowParts), nicheMat));
+  if (!import.meta.env.SSR) {
+    const walls = new Mesh(mergeGeometries(wallParts), wallMat);
+    const crens = new Mesh(mergeGeometries(crenParts), darkStone);
+    const banners = new Mesh(mergeGeometries(bannerParts), banner);
+    const rods = new Mesh(mergeGeometries(rodParts), gold);
+    for (const m of [walls, crens, banners, rods]) { m.castShadow = m.receiveShadow = true; scene.add(m); }
+    scene.add(new Mesh(mergeGeometries(windowParts), nicheMat));
+  }
   for (const part of [...wallParts, ...crenParts]) wall.addGeometry(part, IDENTITY, true);
   // (the banners hang a hand in front of the buttresses, their hems at a head's height)
   for (const part of bannerParts) wall.addGeometry(part, IDENTITY, false);
@@ -366,7 +368,7 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
     buildBrazier(g, x, z, a, iron, graniteMat, updaters, 0, 32);
     obstacles.push({ x, z, r: 1.45, h: 1.8, mark: { shape: 'brazier' } });
     breakable.add(obstacles.length - 1, 30, 0x3a3a48, groupLook(g, updaters, u0));
-    seats.push(fireSeat(obstacles[obstacles.length - 1], [{ root: g }]));
+    if (!import.meta.env.SSR) seats.push(fireSeat(obstacles[obstacles.length - 1], [{ root: g }]));
   }
   yield;
 
@@ -409,7 +411,7 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
     const circles = circlesOver(shaftExtent, laid, 'shaft');
     obstacles.push(...circles);
     breakable.add(n0, 14, 0x8a8478, instanceLook(drums, shaft));
-    seats.push(seatOver(shaftExtent, laid, { sit: 0.2, ends: 0.4 }, circles, [drums], [{ root: drums, instance: shaft }]));
+    if (!import.meta.env.SSR) seats.push(seatOver(shaftExtent, laid, { sit: 0.2, ends: 0.4 }, circles, [drums], [{ root: drums, instance: shaft }]));
     // a drum broken off the end
     const ex = x + Math.cos(yaw) * 2.4, ez = z - Math.sin(yaw) * 2.4;
     const drumYaw = yaw + r(0.3, 0.9);
@@ -421,7 +423,7 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
     obstacles.push(...endCircles);
     const end = di++;
     breakable.add(n1, 7, 0x8a8478, instanceLook(drums, end));
-    seats.push(seatOver(endExtent, endLaid, { sit: 0.2, ends: 0.3 }, endCircles, [drums],
+    if (!import.meta.env.SSR) seats.push(seatOver(endExtent, endLaid, { sit: 0.2, ends: 0.3 }, endCircles, [drums],
       [{ root: drums, instance: end }]));
   }
   drums.count = di;
@@ -482,15 +484,19 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
   if (!import.meta.env.SSR) yield;
 
   // --- Candles: the little pools all draw together, leaving the light slots for the breakable fires. ---
-  scene.add(candlePools(candleSpots));
+  if (!import.meta.env.SSR) scene.add(candlePools(candleSpots));
   buildCandles(scene, candleSpots, rng, wax, flameMat, updaters);
   if (!import.meta.env.SSR) yield;
 
   // --- Weeds along the wall and round the props ------------------------------------------
   const free = (x: number, z: number, pad: number) => Math.max(Math.abs(x), Math.abs(z)) > h + 0.9 && obstacles.every((o) => Math.hypot(x - o.x, z - o.z) > o.r + pad);
-  const weeds = new InstancedMesh(buildGrassGeo(rng, [0.02, 0.025, 0.018], [0.09, 0.1, 0.05]), weedMat, 700);
+  // Seven blades take five rolls each. Keep placement and rejection identical,
+  // since the ruins beyond the wall still need their arrow collision surfaces.
+  if (import.meta.env.SSR) for (let i = 0; i < 35; i++) rng();
+  const weedCount = 700;
+  const weeds = import.meta.env.SSR ? null : new InstancedMesh(buildGrassGeo(rng, [0.02, 0.025, 0.018], [0.09, 0.1, 0.05]), weedMat, weedCount);
   let wi = 0;
-  for (let tries = 0, drawn = 0; drawn < weeds.count && tries < 12000; tries++) {
+  for (let tries = 0, drawn = 0; drawn < weedCount && tries < 12000; tries++) {
     if (!import.meta.env.SSR && tries && tries % 128 === 0) yield;
     const byWall = rng() < 0.55;
     let x: number, z: number;
@@ -501,14 +507,16 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
     const s = r(0.6, 1.2), turn = r(0, TAU), tall = r(0.7, 1.2);
     // (none where a hero sits, every number still drawn: one drawn fewer moves every prop placed after it)
     drawn++;
-    if (whereSat(seats, x, z, 0.15 * s)) continue;
+    if (!weeds || whereSat(seats, x, z, 0.15 * s)) continue;
     setInstance(weeds, wi++, x, 0, z, 0, turn, 0, s, s * tall, s);
   }
-  weeds.count = wi;
-  weeds.receiveShadow = true;
-  weeds.name = 'weeds';
-  scene.add(...asGrass(weeds));
-  asClutter(weeds, true);
+  if (weeds) {
+    weeds.count = wi;
+    weeds.receiveShadow = true;
+    weeds.name = 'weeds';
+    scene.add(...asGrass(weeds));
+    asClutter(weeds, true);
+  }
   yield;
 
   // --- Small dead trees on the floor: wood an arrow goes into -------------------------
@@ -550,7 +558,7 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
 
   // --- Ambient motes & ground mist -------------------------------------------------
   const due = runPhase({ motes: 0 });
-  updaters.push((dt: number) => {
+  if (!import.meta.env.SSR) updaters.push((dt: number) => {
     outside.value = damp(outside.value, viewMode() === 'top' ? 1 : 0, 4, dt);
     due.motes += dt;
     while (due.motes > 0.05) {
@@ -919,7 +927,7 @@ function buildSarcophagusGeo(): { body: Geometry; open: Geometry; lid: Geometry 
   return { body: flat([plinth, body, band]), open: flat([plinth.clone(), ...walls, ...frame]), lid: flat([slab, figure, head]) };
 }
 
-function buildHeadstoneGeo(): Geometry {
+export function buildHeadstoneGeo(): Geometry {
   const base = boxWithUV(0.72, 0.12, 0.3, 1).translate(0, 0.06, 0);
   // the slab and its rounded top one outline, its foot sunk in the base: a half disc set on a box split the face where
   // they met, `lumpy` moving the disc's corner in the middle of the box's edge and not the edge (#287)
@@ -938,7 +946,7 @@ function buildCrossGeo(): Geometry {
 }
 
 /** A triangular prism roof, `w` wide and `ht` tall, running `len` along Z. */
-function gable(w: number, ht: number, len: number): Geometry {
+export function gable(w: number, ht: number, len: number): Geometry {
   const s = new Outline();
   s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(0, ht); s.lineTo(-w / 2, 0);
   return shapes.extrude(s, { depth: len, bevelEnabled: false }).translate(0, 0, -len / 2);
@@ -967,15 +975,15 @@ function* necropolisSteps(scene: Node, wall: Wall, rng: () => number, stone: Mat
       g.push(boxWithUV(w, H, w, 0.3).translate(0, H / 2, 0), boxWithUV(w + 0.5, 0.5, w + 0.5, 0.3).translate(0, H, 0));
       g.push(shapes.cone(w * 0.72, H * 0.6, 4).rotateY(Math.PI / 4).translate(0, H + H * 0.3, 0));
       for (const [px, pz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) g.push(shapes.cone(0.28, 1.8, 4).translate(px * w * 0.5, H + 1.1, pz * w * 0.5));
-      l.push(pane(0, H * 0.72, -w / 2 - 0.02, w * 0.35, w * 0.6));
-      if (rng() < 0.6) l.push(pane(0, H * 0.35, -w / 2 - 0.02, 0.4, 1.0));
+      if (!import.meta.env.SSR) l.push(pane(0, H * 0.72, -w / 2 - 0.02, w * 0.35, w * 0.6));
+      if (rng() < 0.6 && !import.meta.env.SSR) l.push(pane(0, H * 0.35, -w / 2 - 0.02, 0.4, 1.0));
     } else if (kind === 1) {
       // chapel: a long nave with a steep gable roof, two tall windows on the end facing the arena
       const w = r(5, 7), L = r(8, 12), H = r(5, 7);
       g.push(boxWithUV(w, H, L, 0.3).translate(0, H / 2, 0));
       g.push(gable(w + 0.6, w * 0.7, L + 0.4).translate(0, H, 0));
       g.push(shapes.cone(0.5, 4, 4).translate(0, H + w * 0.7 + 1.2, -L / 2 + 0.3));
-      for (const s of [-1, 1]) l.push(pane(s * w * 0.14, H * 0.3, -L / 2 - 0.02, w * 0.14, H * 0.55));
+      if (!import.meta.env.SSR) for (const s of [-1, 1]) l.push(pane(s * w * 0.14, H * 0.3, -L / 2 - 0.02, w * 0.14, H * 0.55));
       for (const s of [-1, 1]) g.push(boxWithUV(0.8, H * 0.9, 1.2, 0.3).translate(s * (w / 2 + 0.3), H * 0.45, -L / 2 + 1));
     } else {
       // mausoleum: a squat tomb with columns, a pediment and a dim doorway
@@ -983,7 +991,7 @@ function* necropolisSteps(scene: Node, wall: Wall, rng: () => number, stone: Mat
       g.push(boxWithUV(w + 1, 0.5, w + 1.6, 0.3).translate(0, 0.25, 0), boxWithUV(w, H, w, 0.3).translate(0, 0.5 + H / 2, 0.5));
       g.push(boxWithUV(w + 0.6, 0.3, w + 1.2, 0.3).translate(0, 0.65 + H, 0.2), gable(w + 0.6, w * 0.3, w + 1.2).translate(0, 0.8 + H, 0.2));
       for (const s of [-1.5, -0.5, 0.5, 1.5]) g.push(shapes.cylinder(0.18, 0.2, H, 8).translate(s * w * 0.28, 0.5 + H / 2, -w / 2));
-      l.push(shapes.plane(w * 0.3, H * 0.6).rotateY(Math.PI).translate(0, 0.5 + H * 0.3, -w / 2 + 0.49));
+      if (!import.meta.env.SSR) l.push(shapes.plane(w * 0.3, H * 0.6).rotateY(Math.PI).translate(0, 0.5 + H * 0.3, -w / 2 + 0.49));
     }
     // face the arena (local -Z towards the centre)
     for (const p of g) parts.push(place(p.index ? p.toNonIndexed() : p, x, z, yaw));
@@ -992,8 +1000,10 @@ function* necropolisSteps(scene: Node, wall: Wall, rng: () => number, stone: Mat
     for (const p of l) holes.push(place(p.index ? p.toNonIndexed() : p, x, z, yaw));
     if (!import.meta.env.SSR && i % 2 === 1) yield;
   }
-  scene.add(new Mesh(mergeGeometries(parts), stone));
-  scene.add(new Mesh(mergeGeometries(holes), niche));
+  if (!import.meta.env.SSR) {
+    scene.add(new Mesh(mergeGeometries(parts), stone));
+    scene.add(new Mesh(mergeGeometries(holes), niche));
+  }
 
   // dead trees between the wall and the tombs, and a few among them
   const treeN = 46;
@@ -1028,7 +1038,7 @@ function* necropolisSteps(scene: Node, wall: Wall, rng: () => number, stone: Mat
     trees[k].getMatrixAt(used[k]++, at);
     wall.addGeometry(kinds[k].trunk, at, false, 'beyond');
   }
-  trees.forEach((mesh, k) => {
+  if (!import.meta.env.SSR) trees.forEach((mesh, k) => {
     mesh.count = used[k];
     mesh.castShadow = true;
     mesh.name = `dead trees: ${DEAD_TREES[k].preset}`;
@@ -1198,6 +1208,11 @@ export function buildBrazier(scene: Node, x: number, z: number, a: number, iron:
 /** Clusters of candles of different heights, their flames swaying, now and then giving off a spark. */
 function buildCandles(scene: Node, spots: [number, number, number][], rng: () => number, wax: Material, flame: Material, updaters: Updater[]): void {
   const n = spots.length * 5;
+  if (import.meta.env.SSR) {
+    // Position, dimensions and flame phase precede the necropolis on this stream.
+    for (let i = 0; i < n * 5; i++) rng();
+    return;
+  }
   const sticks = new InstancedMesh(shapes.cylinder(1, 1, 1, 8).translate(0, 0.5, 0), wax, n);
   const flames = new InstancedMesh(shapes.sphere(1, 8, 6).scale(1, 2.2, 1), flame, n);
   const tips: [number, number, number, number][] = [];
