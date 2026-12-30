@@ -13,6 +13,9 @@ function room(t) {
 
 test('the busiest CPU second includes the first tick and separates delivery from handlers', t => {
   const load = room(t);
+  // (counted from nothing: begun at this process's own CPU time, a fraction of a ms, the sum came out a hair off 30
+  // in some runs)
+  load.cpus = [0];
   for (let i = 0; i <= TICK_RATE; i++) {
     load.ticks.push(i === TICK_RATE ? 1000 : 1);
     load.cpus.push(load.cpus.at(-1) + 1);
