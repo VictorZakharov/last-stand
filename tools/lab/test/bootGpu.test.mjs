@@ -5,6 +5,7 @@ import { runInNewContext } from 'node:vm';
 import { gpuHeld } from '../node/gpuScripts.mjs';
 import boot from '../node/commands/bootgpu.mjs';
 import { parseCommandLine } from '../node/options.mjs';
+import { classify } from '../page/mapPixels.ts';
 import { sumOf } from '../page/gpuHeld.ts';
 import { BOOT_LIMIT, bootProblem } from '../page/bootBudget.ts';
 
@@ -61,4 +62,31 @@ test('bootgpu uses a saved cold warrior and refuses fixtures that would move the
     const other = parseCommandLine(['bootgpu', flag]).options;
     assert.throws(() => boot.check(other), /bootgpu needs/);
   }
+});
+
+test('only an explicit content audit can use Low or the dense display', () => {
+  for (const flag of ['--boot=low', '--screen=1920x1080@2']) {
+    const { options } = parseCommandLine(['bootgpu', '--audit', flag]);
+    boot.check(options);
+    assert.equal(options.cold, true);
+  }
+  assert.throws(() => parseCommandLine(['bootgpu', '--audit', '--webgl2']), /takes no --webgl2/);
+  for (const flag of ['--first', '--class=ranger', '--screen=1280x720@2', '--boot=auto']) {
+    assert.throws(() => boot.check(parseCommandLine(['bootgpu', '--audit', flag]).options), /bootgpu needs/);
+  }
+});
+
+test('map content checks all pixels, opacity and the upload interpretation', () => {
+  const groups = new Map();
+  const pixels = new Uint32Array([0xffababab, 0xffefefef, 0xff373737, 0xffababab]);
+  assert.equal(classify(pixels, 'linear', groups), 'grayscale');
+  assert.equal(classify(pixels.slice(), 'linear', groups), 'duplicate');
+  assert.equal(classify(pixels.slice(), 'srgb', groups), 'grayscale');
+  const diff = pixels.slice();
+  diff[1]--;
+  assert.equal(classify(diff, 'linear', groups), null);
+  const alpha = pixels.slice();
+  alpha[1] = 0x22efefef;
+  assert.equal(classify(alpha, 'linear', groups), null);
+  assert.equal(classify(pixels.slice().fill(0xff0000ff), 'linear', groups), 'constant');
 });

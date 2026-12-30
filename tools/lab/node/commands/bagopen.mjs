@@ -19,6 +19,7 @@ export default {
     + 'page written, the nodes of the sheets followed, the changes sent to the engine, the pictures painted and '
     + 'the asks of the styles of the page, in the frame of the event',
   options: {
+    scroll: { kind: 'switch', help: 'ten rapid wheel reversals in a full inventory with the stash open, then alone' },
     webgl2: { kind: 'switch', help: 'open and close the inventory on the WebGL2 renderer' },
     canary: {
       kind: 'switch',
@@ -28,7 +29,7 @@ export default {
     ...COMMON_OPTIONS,
   },
   each(side, options) {
-    return side.command('bagOpen', { canary: Boolean(options.canary) });
+    return side.command('bagOpen', { scroll: Boolean(options.scroll), canary: Boolean(options.canary) });
   },
   textOf: asText,
   problemsOf: problemsIn,

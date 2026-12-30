@@ -466,12 +466,13 @@ export const uiInput = (e: Event): number => {
   return taken;
 };
 
-/** Whether a scroller moved or a bar showed, hid or lit since last asked: the frame is drawn again. */
-export const uiTakeChanged = (): boolean => {
-  const changed = engine()?.ui_take_changed() ?? false;
-  if (changed) rectCache.clear();
-  return changed;
-};
+/** Consume Bulwark's moved panel ids and offsets. Empty means only the bar changed.
+ *  A translation invalidates screen boxes but leaves measured widths intact. */
+export function uiScrollChanges(): Float32Array | undefined {
+  const moved = engine()?.ui_take_scroll();
+  if (moved?.length) rectCache.clear();
+  return moved;
+}
 
 /** Whether the last finger's press dragged a scroller: its lift presses nothing. */
 export const uiFingerDragged = (): boolean => engine()?.ui_finger_dragged() ?? false;

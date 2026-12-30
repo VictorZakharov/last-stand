@@ -36,6 +36,7 @@ export interface UiOptions {
   hdr?: boolean;
   /** what the UI kit's screens cost the main thread each frame said (`uiKitCost.ts`) */
   cost?: boolean;
+  redraw?: 'sample' | 'canary';
   /** the system's cursor planted on the page's body: the cursors' check must find it */
   canary?: boolean;
   /** the bug report states' reports service, the lab's own (node/tracesService.mjs): Send sends there alone */
@@ -193,7 +194,15 @@ function stepSaid(state: UiState, step: string): void {
 
 /** `lab ui`'s work on one state (`playState`), a state that throws leaving nothing of its own on. */
 export async function ui(lab: Lab, options: UiOptions): Promise<Report> {
-  return leavingNothingOn(lab, () => playState(lab, options), () => putStateAway(lab, options.state));
+  // Some scenarios take a whole film inside open(). Keep their actions and
+  // frames, but omit the browser readbacks for an audit of the panel work.
+  const capture = lab.captureScreens;
+  if (options.redraw) lab.captureScreens = false;
+  try {
+    return await leavingNothingOn(lab, () => playState(lab, options), () => putStateAway(lab, options.state));
+  } finally {
+    lab.captureScreens = capture;
+  }
 }
 
 /**
@@ -229,6 +238,18 @@ async function playState(lab: Lab, options: UiOptions): Promise<Report> {
   // panel the page still painted)
   const heldKeys = steps.held?.keys ?? [];
   for (const key of heldKeys) lab.keysHeld.add(key);
+  if (options.redraw) {
+    stepSaid(state, 'counting panel work');
+    const { redraw } = await import('./uiRedraw');
+    const sample = await redraw(lab, state, options.redraw === 'canary');
+    for (const key of heldKeys) lab.keysHeld.delete(key);
+    await steps.close(lab);
+    await mouseBack(lab);
+    const left = dialogLeftUp(state, { open: dialogOpen, close: closeDialogs });
+    if (left.length) await lab.step(2);
+    sample.problems.push(...left);
+    return sample;
+  }
   stepSaid(state, 'picturing');
   const pictured = await pictureState(lab, state, steps.held ?? {});
   if (options.cost) stepSaid(state, 'timing its cost');

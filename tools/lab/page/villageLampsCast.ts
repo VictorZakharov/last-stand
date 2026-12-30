@@ -12,6 +12,7 @@ import { holdHour } from '../../../src/game/clock';
 import { groundHeight } from '../../../src/world/ground';
 import { lampShadowLights } from '../../../src/world/props';
 import { LAMPS_MOST, lampList } from '../../../src/core/lamps';
+import { stands, walkLength } from '../../../src/world/walkPath';
 import { goTo } from '../../../src/game/village';
 import { drawFrame, topLight, type Canvas } from './light';
 import type { LightsChecked } from './villageLights';
@@ -139,9 +140,18 @@ function givenRound(lab: Lab, index: number, canary: boolean): number {
  *  lights handed from lamp to lamp as a player walks, not set down by them. */
 async function walkBy(lab: Lab, index: number): Promise<void> {
   const lamp = G.arena.village.lanterns[index];
-  const toSquare = new Vec3(-lamp.x, 0, -lamp.z).normalize();
-  const x = lamp.x + toSquare.x * STOP_OFF;
-  const z = lamp.z + toSquare.z * STOP_OFF;
+  // Scenery can occupy the square-facing point. Stay on the same circle
+  // and take the closest clear direction the game's route finder can reach.
+  const toward = Math.atan2(-lamp.z, -lamp.x);
+  const p = G.player;
+  let x = NaN, z = NaN;
+  for (let i = 0; i < 32; i++) {
+    const angle = toward + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 16;
+    x = lamp.x + Math.cos(angle) * STOP_OFF;
+    z = lamp.z + Math.sin(angle) * STOP_OFF;
+    if (stands(x, z, p.radius) && Number.isFinite(walkLength(p.pos.x, p.pos.z, x, z, p.radius))) break;
+    if (i === 31) throw Error(`no reachable stop around lamp ${index}`);
+  }
   goTo(x, z);
   const there = (): boolean => Math.hypot(G.player.pos.x - x, G.player.pos.z - z) < 0.6;
   await lab.until(there, WALK_MOST, `the hero never walked to lamp ${index}`);

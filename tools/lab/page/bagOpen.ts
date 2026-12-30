@@ -104,7 +104,7 @@ const noCounts = (): Counts => ({ followed: 0, boxesRead: 0, sent: 0, paints: no
 interface Follows { followOwn: (...asked: unknown[]) => unknown }
 
 /** What `run` cost in the sheets' nodes followed, the page's boxes read, the changes sent and the pictures painted. */
-async function countsIn(run: () => Promise<void>): Promise<Counts> {
+export async function countsIn(run: () => Promise<void>): Promise<Counts> {
   const counts = noCounts();
   const trees = SheetTree.prototype as unknown as Follows;
   const followOwn = trees.followOwn;
@@ -215,7 +215,7 @@ const wholeMs = (turn: Omit<Turn, 'written' | 'records' | 'again' | 'frame' | 'a
 const ms = (value: number): string => value.toFixed(1);
 
 /** `counts` in words. */
-function countsSaid(counts: Counts): string {
+export function countsSaid(counts: Counts): string {
   const { followed, boxesRead, sent, paints, asked } = counts;
   const pixels = Math.round(paints.pixels / 1000);
   const sizes = paints.pictures ? `: ${sizesSaid(paints)}` : '';

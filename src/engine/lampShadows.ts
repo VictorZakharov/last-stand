@@ -66,12 +66,33 @@ export class LampShadows {
 
   constructor(private core: Core) {}
 
+  private active = true;
+
+  /** Release the backing array while this quality level ignores shadows. Keep the village's
+   *  request so a switch back repaints it, with no old slots visible in the meantime. */
+  enabled(on: boolean): boolean {
+    if (this.active === on) return on;
+    this.active = on;
+    this.again();
+    if (!on) {
+      this.core.engine.release_lamp_shadows();
+      this.maps = new StillMaps<PointLight>();
+      this.ownAsked = '';
+      this.own = [];
+      this.ownWaiting = [];
+      this.ownCasters = [];
+      this.taking.length = 0;
+      this.movedInto.clear();
+    }
+    return on;
+  }
+
   /** The first `lamps` lamps' shadows asked for, of `casters` as they stand (their world matrices made). A lamp
    *  drawn before keeps its maps in use until it's drawn again. */
   ask(casters: Mesh[], lamps: number): void {
     this.casters = casters;
     this.asked = Math.min(lamps, LAMPS_MOST);
-    this.waiting = Array.from({ length: this.asked }, (_, lamp) => lamp);
+    this.waiting = Array.from({ length: this.active ? this.asked : 0 }, (_, lamp) => lamp);
   }
 
   /** what the place's own lights were last asked for: the place, its props' state, the lights by their ids */
@@ -120,7 +141,7 @@ export class LampShadows {
   again(): void {
     this.drawn.clear();
     this.moverKey = '';
-    this.waiting = Array.from({ length: this.asked }, (_, lamp) => lamp);
+    this.waiting = Array.from({ length: this.active ? this.asked : 0 }, (_, lamp) => lamp);
   }
 
   /** the movers' faces that hold something drawn: cleared before they're left */

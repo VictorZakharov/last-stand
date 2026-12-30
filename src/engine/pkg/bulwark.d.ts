@@ -577,7 +577,7 @@ export class Engine {
     /**
      * Panel rows were laid out on the page, where hits and scrolls are resolved.
      */
-    present_panels(rows: Float32Array | number[]): void;
+    present_panels(packet: Uint8Array | number[]): void;
     /**
      * A material's pipeline for a kind of mesh made ahead of its first draw.
      */
@@ -617,6 +617,10 @@ export class Engine {
      * memory: the page takes its views of it again after each call.
      */
     records(count: number): number;
+    /**
+     * Release the lamp array. The host must refresh its shadow slots before sampling them again.
+     */
+    release_lamp_shadows(): void;
     /**
      * The frame drawn from the first `records` records and `bone_floats` floats of bones the page wrote, over
      * a screen cleared to a colour.
@@ -1047,6 +1051,11 @@ export class Engine {
      */
     ui_take_changed(): boolean;
     /**
+     * Consume scroll damage once. None while idle, empty for bar paint alone, otherwise
+     * (panel id, offset) pairs. Scrolling changes positions, never the widths used to wrap text.
+     */
+    ui_take_scroll(): Float32Array | undefined;
+    /**
      * Turn the picture without relayout or an atlas upload.
      */
     ui_turn_picture(id: number, radians: number): void;
@@ -1305,7 +1314,7 @@ export class Front {
      * A node moved under another.
      */
     set_node_parent(id: number, parent: number): void;
-    take_panels(): Float32Array | undefined;
+    take_panels(): Uint8Array | undefined;
     /**
      * A panel's picture `width` by `height` of the UI's pixels (a negative width: none).
      */
@@ -1402,6 +1411,11 @@ export class Front {
      * Whether a scroller moved or a bar showed, hid or lit since last asked: the page's frame is drawn again.
      */
     ui_take_changed(): boolean;
+    /**
+     * Consume scroll damage once. None while idle, empty for bar paint alone, otherwise
+     * (panel id, offset) pairs. Scrolling changes positions, never the widths used to wrap text.
+     */
+    ui_take_scroll(): Float32Array | undefined;
     /**
      * Turn the picture without relayout or an atlas upload.
      */
@@ -1895,7 +1909,7 @@ export interface InitOutput {
     readonly engine_present: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
     readonly engine_present_face: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly engine_present_lights: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => void;
-    readonly engine_present_panels: (a: number, b: number, c: number) => void;
+    readonly engine_present_panels: (a: number, b: number, c: number, d: number) => void;
     readonly engine_ready_material: (a: number, b: number, c: number, d: number) => void;
     readonly engine_ready_material_apart: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly engine_ready_material_layers: (a: number, b: number, c: number, d: number, e: number) => void;
@@ -1904,6 +1918,7 @@ export interface InitOutput {
     readonly engine_ready_material_quarter: (a: number, b: number, c: number, d: number) => void;
     readonly engine_ready_material_sharp: (a: number, b: number, c: number) => void;
     readonly engine_records: (a: number, b: number) => number;
+    readonly engine_release_lamp_shadows: (a: number) => void;
     readonly engine_render: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly engine_render_over: (a: number) => void;
     readonly engine_render_replayed: (a: number) => void;
@@ -2001,6 +2016,7 @@ export interface InitOutput {
     readonly engine_ui_split_by: (a: number, b: number, c: number) => void;
     readonly engine_ui_split_share: (a: number, b: number) => number;
     readonly engine_ui_take_changed: (a: number) => number;
+    readonly engine_ui_take_scroll: (a: number, b: number) => void;
     readonly engine_ui_turn_picture: (a: number, b: number, c: number) => void;
     readonly engine_ui_unsplit: (a: number, b: number) => void;
     readonly engine_ui_update: (a: number) => void;
@@ -2089,6 +2105,7 @@ export interface InitOutput {
     readonly front_ui_split_by: (a: number, b: number, c: number) => void;
     readonly front_ui_split_share: (a: number, b: number) => number;
     readonly front_ui_take_changed: (a: number) => number;
+    readonly front_ui_take_scroll: (a: number, b: number) => void;
     readonly front_ui_turn_picture: (a: number, b: number, c: number) => void;
     readonly front_ui_unsplit: (a: number, b: number) => void;
     readonly front_ui_update: (a: number) => void;
@@ -2237,12 +2254,12 @@ export interface InitOutput {
     readonly windfield_count: (a: number) => number;
     readonly windfield_draw: (a: number, b: number, c: number, d: number) => void;
     readonly windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly __wasm_bindgen_func_elem_1882: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1882_476: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1882_477: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_3390: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_3415: (a: number, b: number, c: any, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1879: (a: number, b: number, c: any) => void;
+    readonly __wasm_bindgen_func_elem_1893: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1893_479: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1893_480: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_3401: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_3426: (a: number, b: number, c: any, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1890: (a: number, b: number, c: any) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number, b: number, c: number) => void;

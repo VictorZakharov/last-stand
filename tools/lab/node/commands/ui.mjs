@@ -171,6 +171,10 @@ export default {
       help: 'roomsHeld: the houses walked into (every one by default: ten minutes on a lent laptop, one alone two)',
     },
     hdr: { kind: 'switch', help: 'HDR on, as on a display in HDR mode (the pause menu shows its levels)' },
+    redraw: {
+      kind: 'switch',
+      help: 'count panel work without pictures. The canary forces a full sheet pass',
+    },
     cost: {
       kind: 'switch',
       help: 'say what the UI kit\'s screens cost the main thread each frame in each state, by the browser\'s '
@@ -196,7 +200,8 @@ export default {
     }
     // Keep lobby states ahead of combat. Once a run has started we cannot go back to the lobby for another size.
     const visits = states.flatMap(state => (options.resize ?? [null]).map(size => ({ state, size })));
-    const canary = Boolean(options.canary);
+    if (options.redraw && options.cost) throw labError('ui --redraw and --cost measure different frames');
+    const canary = !options.redraw && Boolean(options.canary);
     const tune = options.tune === undefined ? undefined : tunesFrom(options.tune);
     const wear = options.wear?.filter((piece) => piece !== 'none');
     // (the bug report's form sends to a reports service of the lab's own, read back here: never production's)
@@ -216,6 +221,10 @@ export default {
         const hdr = Boolean(options.hdr);
         const { houses } = options;
         const command = { state, hdr, cost: Boolean(options.cost), canary, reports: service?.url, tune, wear, houses };
+        if (options.redraw) {
+          command.redraw = options.canary ? 'canary' : 'sample';
+          if (!(index % 10)) console.error(`ui --redraw: ${index + 1}/${visits.length} ${state}`);
+        }
         // (a state's own screen where none is given: `--screen` and `--screens` picture every state on theirs)
         const own = options.screen || options.screens || size ? undefined : UI_STATE_SCREENS.get(state);
         if (own) await side.showOn(own);
@@ -229,7 +238,7 @@ export default {
         }
         const report = await stateReport(side, state, command, session?.pictures);
         if (own && side.page) await side.showOn(BOOT_SCREEN);
-        const read = state === 'bugReport' ? await checkReportSent(report, service, canary) : report;
+        const read = state === 'bugReport' && !options.redraw ? await checkReportSent(report, service, canary) : report;
         const result = withAsks(read, state, side.production.take(), canary);
         if (size) {
           const tag = `${size.width}x${size.height}@${size.ratio}`;

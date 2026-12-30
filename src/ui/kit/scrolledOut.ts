@@ -46,21 +46,46 @@ function gather(round: Panel, view: Box, out: Set<Panel>): void {
   }
 }
 
-/** Every panel far out of the view of a panel of `panels` (each scrolls, or will) whose texts are painted, read off the last
- *  frame's layout: laid out again here first, the whole tree was laid out twice a frame (a slot given back a frame
- *  late costs nothing). */
-export function scrolledOut(panels: Iterable<Panel>): Set<Panel> {
-  return holdLayout(() => gatherOut(panels));
+/** Each clip contributes independently, including nested clips. Translation does not
+ *  change how a nested list's children stand relative to that list. */
+const byClip = new WeakMap<Panel, Set<Panel>>();
+
+function outside(panel: Panel): Set<Panel> {
+  const out = new Set<Panel>();
+  if (SCROLLED_OUT.seenAlone && panel.styled.overflow !== 'scroll') return out;
+  if (!(SCROLLED_OUT.seenAlone ? panel.seen : panel.keepsPainted)) return out;
+  const view = uiRect(panel.id);
+  if (view && view.h > 0) gather(panel, view, out);
+  return out;
 }
 
-/** `scrolledOut`'s work, its boxes as last laid out. */
-function gatherOut(panels: Iterable<Panel>): Set<Panel> {
-  const out = new Set<Panel>();
-  for (const panel of panels) {
-    if (SCROLLED_OUT.seenAlone && panel.styled.overflow !== 'scroll') continue;
-    if (!(SCROLLED_OUT.seenAlone ? panel.seen : panel.keepsPainted)) continue;
-    const view = uiRect(panel.id);
-    if (view && view.h > 0) gather(panel, view, out);
-  }
-  return out;
+/** A new layout can resize every view. A glide only moves children of the named
+ *  scrollers. Compare membership before waking any text or releasing a slot. */
+export function scrolledOut(panels: Set<Panel>, moved?: Float32Array): Set<Panel> | null {
+  return holdLayout(() => {
+    let changed = !moved;
+    const dirty = moved ? new Set<Panel>() : panels;
+    if (moved) {
+      for (const panel of panels) {
+        for (let i = 0; i < moved.length; i += 2) {
+          if (panel.id !== moved[i]) continue;
+          // A partially clipped nested scroller can also cross its parent's clip.
+          for (let p: Panel | null = panel; p; p = p.parent) if (panels.has(p)) dirty.add(p);
+        }
+      }
+    }
+    for (const panel of dirty) {
+      const next = outside(panel), old = byClip.get(panel);
+      if (moved && old && old.size === next.size && [...next].every(child => old.has(child))) continue;
+      byClip.set(panel, next);
+      changed = true;
+    }
+    if (!changed) return null;
+    const out = new Set<Panel>();
+    for (const panel of panels) {
+      const far = byClip.get(panel);
+      if (far) for (const child of far) out.add(child);
+    }
+    return out;
+  });
 }

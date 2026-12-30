@@ -194,6 +194,19 @@ export class Label {
 
 const labels = new Set<Label>();
 
+/** For the lab, on demand. Include cached sources of composed quads once, even when hidden. */
+export function atlasOccupancy(): { slots: number; painted: number; count: number } {
+  let slots = 0, painted = 0, count = 0;
+  for (const label of labels) {
+    if (!label.slot) continue;
+    slots += label.slot.w * label.slot.h;
+    const { w, h } = label.size;
+    painted += Math.ceil(w * label.painted) * Math.ceil(h * label.painted);
+    count++;
+  }
+  return { slots, painted, count };
+}
+
 /** What holds most of the atlas: its slots by their size, the sizes with the most area first, each with one of the
  *  labels in it (a dev build's error as it fills). */
 ATLAS_HELD.by = () => {

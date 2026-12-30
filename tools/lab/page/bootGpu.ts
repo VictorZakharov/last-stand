@@ -23,14 +23,31 @@ function checkExtra(device: GPUDevice, baseline: number): string[] {
   return heldNow().some(item => item.thing.deref() === extra) ? ['bootgpu kept a destroyed texture'] : [];
 }
 
+/** The budget applies only to the original High screen. */
+export interface BootFixture { canary: boolean; audit: boolean; level: string; ratio: number }
+
 /** Draw one village frame, collect unreachable WebGPU objects, then read the live allocations. */
-export async function bootReport(lab: Lab, canary: boolean): Promise<Report> {
+export async function bootReport(lab: Lab, { canary, audit, level, ratio }: BootFixture): Promise<Report> {
   const noted = window.__labPassTargets;
   if (!ledgerKept() || !noted) throw Error('bootgpu needs a WebGPU ledger');
-  if (G.mode !== 'menu' || G.arena.room || lab.player.cls.id !== 'warrior' || qualityLevel() !== 'high'
-    || innerWidth !== 1920 || innerHeight !== 1080 || devicePixelRatio !== 1) {
-    throw Error(`bootgpu expected the saved warrior outside in the village on High, 1920×1080@1. Got `
+  const budget = level === 'high' && ratio === 1;
+  if ((!budget && !audit) || G.mode !== 'menu' || G.arena.room || lab.player.cls.id !== 'warrior'
+    || qualityLevel() !== level
+    || innerWidth !== 1920 || innerHeight !== 1080 || devicePixelRatio !== ratio) {
+    throw Error(`bootgpu expected the saved warrior outside in the village on ${level}, 1920×1080@${ratio}. Got `
       + [G.mode, G.arena.room, lab.player.cls.id, qualityLevel(), innerWidth, innerHeight, devicePixelRatio].join(' '));
+  }
+  const inspect = audit ? await import('./gpuContent') : null;
+  // A DPR override resizes the canvas after boot. Let the normal quality and
+  // target selection run before sampling, as they do on the village square.
+  if (ratio !== 1) {
+    const drawing = lab.drawing;
+    try {
+      lab.drawing = true;
+      await lab.step(12);
+    } finally {
+      lab.drawing = drawing;
+    }
   }
   noted.on = true;
   try {
@@ -45,14 +62,16 @@ export async function bootReport(lab: Lab, canary: boolean): Promise<Report> {
   const live = heldNow();
   const after = sumOf(live);
   const bytes = after.textures + after.buffers;
-  const problem = bootProblem(after);
+  const problem = bootProblem(after, budget ? BOOT_LIMIT : Infinity);
   const problems = problem ? [problem] : [];
   if (canary) problems.push(...checkExtra(noted.device, bytes));
   const lines = [
     sumLine('before collection', before), sumLine('live after collection', after),
-    `Live bytes ${bytes} of ${BOOT_LIMIT} (textures ${after.textures}, buffers ${after.buffers})`,
+    `Live bytes ${bytes} ${budget ? 'of ' + BOOT_LIMIT : 'outside the reference budget'}`
+      + ` (textures ${after.textures}, buffers ${after.buffers})`,
     ...largestLines(live, 18),
   ];
+  if (inspect) lines.push(...inspect.contentLines(live));
   if (canary && !problems.length) lines.push('Caught and released an extra 524288 bytes of shadow texture');
   return { text: lines.join('\n'), problems };
 }

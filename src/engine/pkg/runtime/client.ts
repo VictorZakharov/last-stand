@@ -165,7 +165,7 @@ export async function threaded(canvas: HTMLCanvasElement, front: Front, memory: 
   function submit(started: number, data?: Float32Array, clear?: Frame['clear'], changed?: number) {
     if (delivery.failed) throw new Error(delivery.failed);
     const rows = front.take_panels();
-    // Wasm-bindgen already copied the rows into a fresh buffer owned by the producer.
+    // Keep each patch in order even if a newer picture replaces this one before delivery.
     if (rows) {
       transfer.push(rows.buffer as ArrayBuffer);
       changes.push({ op: 'present_panels', args: [rows] });
