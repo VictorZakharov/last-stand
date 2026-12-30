@@ -15,6 +15,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md).
 - **A build reuses what earlier ones made** (previews are built two at a time on four CPUs, so each second of it counts twice):
   - The commit and the time are put in the pages after the build (`BUILD_STAMP`, `buildStamp` in `vite.config.ts`; the Dockerfile's `stamp` stage), so a push that changes none of the game's files, one in five of 296, takes the last build as it is. Anything else that differs per commit must go there too, never into the build: `__BUILD__` is read off the page there, so a worker must not use it.
   - The Dockerfile copies only what the page's build reads. A new file it needs is added there and to the root's `.dockerignore`, which names the build's scripts one by one (`scripts/test/server-images.test.mjs` fails on one the build imports and it leaves out: every other check passed without it, and the preview failed).
+  - The packages are installed from `package.json` without its scripts (the Dockerfile's `packages` stage, and
+    `server/fight/Dockerfile`'s), so a new npm script installs nothing again; `package-lock.json` still decides.
   - The home page's pictures, the icons and the game's stylesheet are kept from build to build (`scripts/kept.ts`).
   - Pictures, sounds and the engine are a layer of their own, the same in nine builds of ten: only the code's is packed and unpacked again.
 - **Served as Pages serves production:** `/assets/` (hashed) kept a year, everything else `no-cache`, so a reload shows the newest build; the web manifest as `application/manifest+json` (nginx's own types have none, and as a download the app wouldn't install); `/health` for Dokci's probe; `404.html` for what isn't there.
