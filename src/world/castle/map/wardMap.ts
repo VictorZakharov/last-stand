@@ -12,6 +12,7 @@ import { HATCH, roofAt } from '../../../data/castleRoof';
 import { Maths } from '../../../engine/api/index.ts';
 import type { MapLight, MapWay, PlaceMap } from '../../placeMap';
 import { INK } from './ink';
+import { wardSheet } from './sheet';
 import { roofShapes, wallShapes } from './wallTops';
 import { wardAside } from './wardAside';
 import { paintWard, ROUND } from './wardPaint';
@@ -67,5 +68,6 @@ export function wardMap(lamps: readonly Spot[]): PlaceMap {
       return x > POSTERN_AT.x && !insideRing(x, z) ? "The Marshal's Garden" : null;
     },
     night: () => 1 - Maths.smoothstep(sunHeight(hourNow()), 0.01, 0.46),
+    sheet: wardSheet(lamps),
   };
 }

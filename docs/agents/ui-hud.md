@@ -43,6 +43,11 @@ Part of [`src/ui/AGENTS.md`](../../src/ui/AGENTS.md). Paths below are relative t
   too): in the village's row beside full screen, on a phone held sideways (the owner's S25 Edge, 832x384@3.75) the
   choice lay over Bag and full screen over Bag's end, the row placed by the village's minimap room, not the run's.
   `lab ui --states hudApart,hudApartTouch` holds every part of the run's HUD at its choice clear of every other.
+- `diagPanels.ts`: the overlays down the left are drawn over every window, in a layer of their own (`LAYERS.panes`; from
+  the owner: "FPS pane should overlay the map (and anything)"): in the HUD's they lay under the large map, the pause
+  menu and the rest. The mouse on one is the overlay's (a click copies its report, no window under it is pressed or dragged);
+  the wheel, and a finger, whose buttons it lies over on a phone, are the window's under it (`elementAt` and `windowAt`
+  in `kit/forward.ts`, `pressableAt` in `kit/press.ts`). `lab ui --states panesOver` opens each window under it.
 - `diagPanels.ts`: the performance overlay's frame rate and its unit never shrink (`shrink: 0`), and its timings
   stand in two lines at the head's top right, "15.6 ms" over "P95 80.0" (from the owner). Under 20 frames a second
   the rate is said to a tenth, and in one line beside the timings "12.0" took the row past the overlay's 212 px, so

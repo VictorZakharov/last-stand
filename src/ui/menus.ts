@@ -158,7 +158,7 @@ export function renderControlsHelp(scope: ParentNode = document, player = G.play
       ['Skill buttons', 'Tap: cast at the nearest foe'], ['', 'Drag, then let go: cast where you aim'], ['', 'Hold a channelled skill to keep it going'],
       ['Pinch', 'Zoom'], ['❚❚', 'Pause'], ['Guide', "Every foe, hero and tip: the pause menu's Guide tab"],
       ...(G.mode === 'menu'
-        ? [['Use', 'What the hero is near (a tap on it walks him there)'], ['Bag', 'The inventory'], ['Map', "The village's map"],
+        ? [['Use', 'What the hero is near (a tap on it walks him there)'], ['Bag', 'The inventory'], ['Map', 'The map of where you are'],
           ['Item pile', 'Tap it: show every item · its pouch: pick up all (tap twice)'], ['Autopickup', 'Settings: walking over an item picks it up']]
         : [['Bank / Continue', 'The buttons after each wave'], ['Revive', 'Hold it by a downed partner (co-op)']])];
     const html = rows.map(([k, v]) => `<span class="k">${k}</span><span>${v}</span>`).join('');
@@ -199,6 +199,9 @@ const CONTROL_ICONS = {
     + 'a6 6 0 0 1-6 6h-1.2c-2 0-3.4-1-4.6-2.8L3.3 13.7a1.35 1.35 0 0 1 2.2-1.55Z'),
 };
 
+/** a key that unfolds the large map (villageMap.ts) */
+const MAP_KEY = { icon: '⌖', cap: 'Map', tip: 'The map of where you are' };
+
 /**
  * The left of a keyboard, rows staggered like the real thing: the keys the game uses are lit and
  * show what they do (a skill's icon in its colour, or a word), the rest are dim.
@@ -226,7 +229,9 @@ function keyboardDiagram(player: typeof G.player): string {
     Object.assign(used, {
       e: { icon: CONTROL_ICONS.use, cap: 'Use', tip: 'Use what the hero is near (a click on it walks him there)' },
       i: { icon: '⛉', cap: 'Inventory', tip: 'Inventory: equipment, attributes and skills' },
-      m: { icon: '⌖', cap: 'Map', tip: "The village's map" },
+      m: MAP_KEY,
+      // (the party's scores in co-op)
+      ...(isCoop() ? {} : { tab: MAP_KEY }),
       [AUTO_KEY]: { icon: '⤓', cap: 'Autopickup', tip: 'Autopickup on or off: walking over an item on the floor picks it up' },
       [EMOTE.key]: { icon: '☺', cap: 'Emotes', tip: 'Emotes: hold, flick and let go on the wheel to wave, cheer, clap, dance or sit down (moving ends one)' },
     });

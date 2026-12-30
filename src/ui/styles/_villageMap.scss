@@ -1,43 +1,53 @@
-// The village's map (ui/villageMap.ts): parchment over the village, unfolding out of its panels as a folded map does
-// (four leaves across, folded once in half: ui/villageMapFold.ts).
-// Its panels are turned by the game's frames (transforms alone, each on a layer of its own); its names and the hero's
-// mark come once it lies flat.
+// The village's map (ui/villageMap.ts): parchment over the village, unfolding as a folded map does (four leaves across,
+// folded once in half: ui/villageMapFold.ts), drawn by the engine alone; its names and the hero's mark come once it lies flat.
 @use 'theme' as *;
 
 #vmap { position: fixed; inset: 0; z-index: 32; display: grid; place-items: center; pointer-events: auto;
-  background: rgba(10, 8, 6, calc(0.55 * var(--vm-open, 0))); }
+  background: rgba(10, 8, 6, calc(0.55 * var(--vm-flat, 0) * var(--vm-lit, 0))); }
 #vmap.hidden { display: none; }
 /* (rehearsed over the loading screen, unseen: ui/villageMap.ts layOutMapAhead) */
 #vmap.ahead { z-index: 101; opacity: .004; }
 #vmap.ahead, #vmap.ahead .vm-names { pointer-events: none; }
-/* the sheet: the map's shape (its world's 78 by 63 m), as large as the window leaves room for */
-.vm-sheet { position: relative; width: min(97vw, calc(95vh * 78 / 63)); aspect-ratio: 78 / 63; }
-.vm-panels { position: absolute; inset: 0; }
-/* (a pixel over the next, so no seam shows where a panel falls on a fraction of one) */
-.vm-panel { position: absolute; top: 0; left: 0; width: calc(25% + 1px); height: calc(50% + 1px); transform-origin: 0 0; will-change: transform; }
-.vm-panel canvas { display: block; width: 100%; height: 100%; }
-/* its names and the hero's mark, over the flat sheet alone: faded in, gone at once as it folds (faded out over the
-   folding panels, the compositor's drawing of them took a first visit's GPU process 0.4 to 1.3 s for a program of its
-   own, `npm run stalls -- --scenario walks`) */
-.vm-names, .vm-you { opacity: 0; pointer-events: none; }
-#vmap.flat .vm-names, #vmap.flat .vm-you { opacity: 1; transition: opacity .25s; }
+/* where the sheet lies whole: the map's shape (its world's 78 by 63 m), as large as the window leaves room for */
+.vm-frame { position: relative; width: min(97vw, calc(95vh * 78 / 63)); aspect-ratio: 78 / 63; }
+/* the sheet, larger than its frame as it's brought closer (ui/villageMap.ts `layCloser`) */
+.vm-sheet { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.vm-paper { position: absolute; inset: 0; }
+/* its names and the hero's mark, over the flat sheet alone: faded in by the game's frames, gone at once as it folds */
+.vm-names, .vm-you { opacity: var(--vm-names, 0); pointer-events: none; }
 #vmap.flat .vm-names { pointer-events: auto; }
 .vm-names { position: absolute; inset: 0; }
 /* (moved aside from its neighbours by ui/villageMap.ts `layNames`, its pointer kept at its place; small, so the map
    shows round them: from play, "we need smaller labels on map") */
-.vm-name { position: absolute; translate: calc(-50% + var(--aside, 0px)) calc(-100% - #{ui(8px)}); padding: ui(2px) ui(6px); white-space: nowrap; min-width: ui(60px); text-align: center; box-sizing: border-box;
+.vm-name { position: absolute; translate: calc(-50% + var(--aside, 0px)) calc(-100% - #{ui(8px)} + var(--down, 0px)); padding: ui(2px) ui(6px); white-space: nowrap; min-width: ui(60px); text-align: center; box-sizing: border-box;
   font-weight: 700; font-size: ui(10px); font-family: var(--font-display); letter-spacing: .04em; color: #3a2a1a; cursor: $cursor-hand;
   background: rgba(240, 226, 196, .9); border: 1px solid rgba(58, 42, 26, .7); border-radius: ui(3px);
   box-shadow: 0 ui(1px) ui(4px) rgba(40, 24, 8, .35); }
 .vm-name::after { content: ''; position: absolute; left: calc(50% + var(--tail, 0px)); top: 100%; translate: -50% 0; border: ui(4px) solid transparent;
   border-top-color: rgba(58, 42, 26, .7); }
 /* (a name below its place, its pointer up to it: one that lay on another in its row, ui/villageMap.ts `layNames`) */
-.vm-name.below { translate: calc(-50% + var(--aside, 0px)) #{ui(8px)}; }
+.vm-name.below { translate: calc(-50% + var(--aside, 0px)) calc(#{ui(8px)} + var(--down, 0px)); }
 .vm-name.below::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: rgba(58, 42, 26, .7); }
 /* (a name beside its place, its pointer back to it: ui/villageMap.ts `NAMED_BESIDE`) */
 .vm-name.beside { translate: calc(#{ui(8px)} + var(--aside, 0px)) -50%; }
 .vm-name.beside::after { left: auto; right: 100%; top: 50%; translate: 0 -50%; border-top-color: transparent; border-right-color: rgba(58, 42, 26, .7); }
-.vm-name:hover, .vm-name:focus-visible { background: #fff3d6; color: #1a0f04; }
+/* (a room of the floor he's on, in a place's own map: in the middle of it, nothing pointing: ui/placeSheets.ts) */
+.vm-name.room { translate: calc(-50% + var(--aside, 0px)) calc(-50% + var(--down, 0px)); display: inline-flex; justify-content: center; column-gap: .25em; min-width: 0; padding: ui(1px) ui(3px); font-size: ui(8.5px); letter-spacing: .03em;
+  background: rgba(240, 226, 196, .82); border-color: rgba(58, 42, 26, .35); box-shadow: none; }
+.vm-name.room::after { content: none; }
+/* (as its room has it: closer in a narrow one, on two lines, larger on a small sheet: ui/roomLettering.ts) */
+.vm-name.room.tight { padding: ui(1px) ui(1.5px); font-size: ui(7.8px); letter-spacing: 0; }
+.vm-name.room.larger { padding: ui(1px) ui(2px); font-size: ui(10px); letter-spacing: 0; }
+.vm-name.room.two { flex-direction: column; align-items: center; line-height: 1.1; }
+/* (too small a room for its name on this screen: its number, which the key says: ui/roomKey.ts) */
+.vm-name.room.keyed { min-width: ui(16px); padding: ui(1px) ui(3px); color: #f6e9cc; background: rgba(74, 38, 22, .92); border-color: rgba(40, 20, 10, .9); border-radius: ui(7px); }
+.vm-name.room > [hidden] { display: none; }
+/* (which floor is shown, over the building: no button) */
+.vm-name.floor { color: #f6e9cc; background: rgba(74, 38, 22, .92); border-color: rgba(40, 20, 10, .9); cursor: inherit; }
+.vm-name.floor::after { border-top-color: rgba(74, 38, 22, .92); }
+.vm-name.floor.below::after { border-top-color: transparent; border-bottom-color: rgba(74, 38, 22, .92); }
+.vm-name[hidden], .vm-name.room[hidden] { display: none; }
+.vm-name:not(.floor):hover, .vm-name:focus-visible { background: #fff3d6; color: #1a0f04; }
 .vm-name[data-biome="crypt"] { color: #5a1f86; }
 .vm-name[data-biome="forest"] { color: #1f6a32; }
 /* a house walked into: a house before its name, in a hearth's brown */
@@ -53,7 +63,24 @@
   will-change: transform; }
 .vm-you::before { content: ''; position: absolute; inset: 0; background: #b0201a; clip-path: polygon(50% 0, 92% 100%, 50% 74%, 8% 100%);
   filter: drop-shadow(0 0 2px #fff); }
-.vm-close { position: absolute; right: ui(14px); top: ui(12px); z-index: 1; font: 700 ui(13px) var(--font-display);
+/* the rooms told by a number, beside the sheet or under it (ui/roomKey.ts) */
+.vm-key { position: absolute; left: 0; top: 0; z-index: 1; display: flex; flex-direction: column; align-items: stretch; gap: ui(2px); width: max-content; padding: ui(5px); box-sizing: border-box;
+  background: rgba(240, 226, 196, .9); border: 1px solid rgba(58, 42, 26, .7); border-radius: ui(4px); opacity: var(--vm-names, 0); pointer-events: none; }
+#vmap.flat .vm-key { pointer-events: auto; }
+.vm-key.under { flex-flow: row wrap; justify-content: center; max-width: 100%; }
+.vm-key[hidden] { display: none; }
+.vm-key-room { display: flex; align-items: center; gap: ui(6px); padding: ui(3px) ui(8px) ui(3px) ui(4px); box-sizing: border-box; border: 0; border-radius: ui(3px); background: none;
+  font: 700 ui(12px) var(--font-display); color: #3a2a1a; white-space: nowrap; cursor: $cursor-hand; }
+.vm-key-room:hover, .vm-key-room:focus-visible { background: #fff3d6; color: #1a0f04; }
+.vm-key-room.here { background: rgba(176, 32, 26, .2); }
+.vm-key-number { flex: none; min-width: ui(18px); padding: ui(1px) ui(3px); box-sizing: border-box; border-radius: ui(8px); text-align: center; color: #f6e9cc; background: rgba(74, 38, 22, .92); }
+/* (a finger's height) */
+body.touch .vm-key-room { min-height: touch(32px); }
+/* what stays at the corner that shows whatever part of the sheet is before him: how it's brought closer, and Close */
+.vm-tools { position: absolute; right: calc(#{ui(14px)} + var(--right, 0px)); top: calc(#{ui(12px)} + var(--up, 0px)); z-index: 1; display: flex; align-items: center; gap: ui(8px); }
+.vm-hint { font: 700 ui(10px) var(--font-display); color: #5a4630; background: rgba(240, 226, 196, .96); border-radius: ui(3px);
+  padding: ui(2px) ui(7px); white-space: nowrap; pointer-events: none; opacity: calc(var(--vm-open, 0) * 1); }
+.vm-close { font: 700 ui(13px) var(--font-display);
   color: #3a2a1a; background: rgba(240, 226, 196, .9); border: 1px solid rgba(58, 42, 26, .7); padding: ui(4px) ui(10px);
   cursor: $cursor-hand; opacity: calc(var(--vm-open, 0) * 1); }
 /* (on touch there is no M key to name: an X alone, a finger's size; from play, "mobile should not have M to close map. Just an X") */
@@ -64,6 +91,3 @@ body.touch .vm-close-key { display: none; }
 body.touch .vm-close-x { display: block; width: 56%; height: 56%; fill: none; stroke: #fbf1d6; stroke-width: 3.4; stroke-linecap: round; }
 body.touch .vm-close { display: grid; place-items: center; padding: 0; width: touch(44px); height: touch(44px);
   background: #a3241c; border: 2px solid #4a120d; border-radius: ui(6px); box-shadow: 0 2px 6px rgba(0, 0, 0, .45); }
-@media (prefers-reduced-motion: reduce) {
-  .vm-names, .vm-you { transition: none; }
-}

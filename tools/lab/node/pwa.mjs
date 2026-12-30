@@ -10,7 +10,8 @@
 // so the worker serves this tree's cached page, and the page, the player not having touched it, must reload onto the
 // next build by itself (from play: "reloading or reopening the game does not always load the latest version").
 // Then the previews taken down (pwaGone.mjs), and the castle, a beta to switch on, fetched only once it's wanted
-// (pwaCastle.mjs). `--part next|gone|castle` runs one of these three alone, on the builds it needs.
+// (pwaCastle.mjs), and its large map brought closer there (pwaCastleMap.mjs). `--part next|gone|castle|map` runs one of
+// these alone, on the builds it needs.
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launchBrowser } from './browser.mjs';
@@ -19,6 +20,7 @@ import { describeError } from './errors.mjs';
 import { OUT, REPO } from './paths.mjs';
 import { buildTree } from './pwaBuilds.mjs';
 import { castleCanaryCaught, castleLater } from './pwaCastle.mjs';
+import { castleMapCanaryCaught, castleMapLater } from './pwaCastleMap.mjs';
 import { goneCanaryCaught, previewsGone } from './pwaGone.mjs';
 import { bootProgress, POLL, sleep, waitForWorker } from './pwaPage.mjs';
 import { StaticHost } from './staticHost.mjs';
@@ -510,6 +512,10 @@ async function onePart(part, canary) {
     const { lines, problems } = await castleLater(builds.now, CASTLE_PICTURES, canary);
     return { lines: ['the castle, a beta:', ...lines], problems, caught: castleCanaryCaught(problems) };
   }
+  if (part === 'map') {
+    const { lines, problems } = await castleMapLater(builds.now, CASTLE_PICTURES, canary);
+    return { lines: ['the castle\'s large map:', ...lines], problems, caught: castleMapCanaryCaught(problems) };
+  }
   const { lines, problems } = await previewsGone(builds.now, GONE_PICTURE, canary);
   return { lines: ['previews taken down:', ...lines], problems, caught: goneCanaryCaught(problems) };
 }
@@ -527,17 +533,19 @@ async function everyPart(from, canary) {
   const gone = await previewsGone(builds.now, GONE_PICTURE, canary);
   console.log(`checking the castle (${seconds(started)})`);
   const castle = await castleLater(builds.now, CASTLE_PICTURES, canary);
+  const map = await castleMapLater(builds.now, CASTLE_PICTURES, canary);
   const lines = [
     `from ${builds.old.name} to this tree:`, ...loads.lines,
     'the next deploy (#578):', ...next.lines,
     'previews taken down:', ...gone.lines,
-    'the castle, a beta:', ...castle.lines,
+    'the castle, a beta:', ...castle.lines, ...map.lines,
   ];
   const deployed = [...loads.problems, ...next.problems];
   const caught = [
     ...loadsCanaryCaught(deployed), ...goneCanaryCaught(gone.problems), ...castleCanaryCaught(castle.problems),
+    ...castleMapCanaryCaught(map.problems),
   ];
-  return { lines, problems: [...deployed, ...gone.problems, ...castle.problems], caught };
+  return { lines, problems: [...deployed, ...gone.problems, ...castle.problems, ...map.problems], caught };
 }
 
 /** `lab pwa`: prints the loads and their problems; returns the exit code. */

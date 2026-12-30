@@ -137,8 +137,12 @@ const DENIED_EVERY = 0.3;
  *  whatever stands between (m). Passed at a stride whatever stood between, he cut the corner round a table: a walk
  *  out from behind the library's back table turned onto the next point 0.6 m short of its corner and stood against
  *  the table (`lab insights`) */
+/** how far his own arms are from his eyes, seen through them (m): held out before him, or his hands at his chest */
+const ARMS_OFF_EYES = 0.35;
 const ROUTE_PASSED = 0.6;
 const ROUTE_REACHED = 0.15;
+/** he's held up on his way once he's gone no faster than this (m/s) for this long (s): it's found again from there */
+const STOPPED = { pace: 0.3, after: 0.3 };
 /** a corner of his way with no room past it, a stair's head or a turret's door: under this far to the next (m) or not to be
  *  cut, how much of it he rounds off then (m), and the tightest he turns in (m). At a run he turns in 2.5 m: he went a
  *  stride past each, and turned back to it */
@@ -476,6 +480,8 @@ export class Player {
   /** the way to `walkTo` (`world/walkPath.ts`): the points he heads for in turn, and the spot it was found for */
   private route: [number, number][] = [];
   private routeFor: Vec3 | null = null;
+  /** the spot he's walking to, since when he hasn't got on toward it, and where he last found his way again */
+  private readonly stopped: { to: Vec3 | null; since: number; at: [number, number] } = { to: null, since: 0, at: [NaN, NaN] };
   /** the last point of it he went by, and when he last walked it (`G.time`) */
   private routePassed: [number, number] = [NaN, NaN];
   private routeAt = -Infinity;
@@ -1939,6 +1945,7 @@ export class Player {
       if (held && ahead && second && sameSpot(first, this.routePassed) && sameSpot(second, ahead)) this.route.shift();
     }
     this.routeAt = G.time;
+    if (this.stopsShort(to)) this.route = walkPath(this.pos.x, this.pos.z, to.x, to.z, this.radius, to.y);
     while (this.route.length > 1) {
       const [x, z] = this.route[0];
       const near = Math.hypot(x - this.pos.x, z - this.pos.z);
@@ -1948,6 +1955,21 @@ export class Player {
       this.routePassed = this.route.shift()!;
     }
     return this.route[0] ?? [to.x, to.z];
+  }
+
+  /** Whether he's come to a stop against something on his way to `to`, told once at each place he does. (Coming out of the
+   *  keep's bakery the Warrior swung wide of the way by his own weight and leant on the next doorway's jamb for good: the
+   *  point he was heading for lay straight behind it.) */
+  private stopsShort(to: Vec3): boolean {
+    const { x, z } = this.pos, { stopped } = this;
+    if (stopped.to !== to) stopped.at = [NaN, NaN];
+    if (stopped.to !== to || Math.hypot(this.vel.x, this.vel.z) > STOPPED.pace) stopped.since = G.time;
+    stopped.to = to;
+    if (G.time - stopped.since < STOPPED.after || Math.hypot(to.x - x, to.z - z) < ROUTE_REACHED) return false;
+    if (Math.hypot(x - stopped.at[0], z - stopped.at[1]) < ROUTE_REACHED) return false;
+    stopped.at = [x, z];
+    stopped.since = G.time;
+    return true;
   }
 
   /**
@@ -2444,7 +2466,11 @@ export class Player {
   private animateBody(dt: number, t: number, speed: number, draw = true): void {
     // (fewer triangles of him from afar: from above, across the hall; `heroAsOne` syncs in `engine/bridge.ts` after `viewArms`)
     if (!ROOM_HERO && draw) {
-      const camDist = G.camera.position.distanceTo(this.obj.position);
+      // (through his own eyes it's his arms that are seen, not his feet 1.7 m below: judged by those, his arms were
+      // thinned by up to 4 mm, his skin and the runes inked a third of a millimetre over it each its own way, and most
+      // of the ink went under the skin: `lab ui --states armInk`)
+      const throughHisEyes = this.local && viewMode() === 'first';
+      const camDist = throughHisEyes ? ARMS_OFF_EYES : G.camera.position.distanceTo(this.obj.position);
       if (!speakingHeroes.has(this.model)) this.farDetail.update(camDist);
       setDrapeAfar(this.farDetail.far);
     }

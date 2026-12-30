@@ -3,17 +3,20 @@
 // its fold and the lower panel of each on the fold across, so it's drawn turned and leant as paper is, far edges
 // smaller, by the world's own camera. It stands where the flat sheet lies on the screen (the kit's,
 // villageMapSheet.ts), so once it's flat that one takes its place unseen; through his eyes it stays, in the hero's
-// own hands (entities/heldMap.ts lays it in his eyes' space and takes his hands to it). The pictures are handed over
-// as it's taken out and let go of as it's put away.
+// own hands (entities/heldMap.ts lays it in his eyes' space and takes his hands to it). Its pictures are drawn
+// by the GPU from the map's shapes as it's taken out, and let go of as it's put away or lies flat (7 MB for a second).
 import {
-  CanvasTexture, Color, Mesh, Node, SRGBColorSpace, UnlitMaterial, Vec3, type PerspectiveCamera,
+  CanvasTexture, Color, Mesh, Node, ShapesTexture, SRGBColorSpace, Texture, UnlitMaterial, Vec3, type PerspectiveCamera,
 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
+import { SHAPES } from '../engine/shapePictures';
 import { G } from '../state';
 import { WORLD_LAYER } from '../core/layers';
 import { canvasOf, ctx2d } from '../core/textures';
 import { FOLDS, leavesAt, type LeavesFold } from './villageMapFold';
 import { EDGE } from './villageMapPaper';
+import { SHEET_UNITS } from './sheetTold';
+import type { MapView } from './villageMapZoom';
 
 /** What the map's own module says of the sheet each frame it's shown as a real one. */
 export interface MapLeaves {
@@ -28,11 +31,13 @@ export interface MapLeaves {
   /** the flat sheet's width and height on the screen, as shares of the window's */
   wide: number;
   tall: number;
+  /** what's seen of it: brought closer before the flat one is wholly over it, it goes with that one (left where it lay whole, two
+   *  maps showed over each other for three frames) */
+  view: Readonly<MapView>;
   /** how opaque it is (seen through as he walks with it), and how dark the world behind it is (0 as it is) */
   seen: number;
   dim: number;
-  /** its panels' pictures, a row after a row from its top left, and a key that changes as they're drawn again */
-  panels: readonly HTMLCanvasElement[];
+  /** which sheet it is: its panels are drawn again as it changes */
   drawn: string;
   /** the bare paper's colour, for its back */
   paper: string;
@@ -90,7 +95,7 @@ interface Sheet {
   flaps: Node[];
   /** the panels as the map's module has them: a row after a row from the top left */
   panels: Panel[];
-  maps: CanvasTexture[];
+  maps: Texture[];
   drawn: string;
 }
 
@@ -98,9 +103,20 @@ let sheet: Sheet | null = null;
 /** a pixel of a colour: the bare paper (a panel's picture until its own is handed over, and its back's), the dark */
 const plain = new Map<string, CanvasTexture>();
 
-/** A map of `canvas` in the screen's colours. */
-function pictureOf(canvas: HTMLCanvasElement): CanvasTexture {
-  const map = new CanvasTexture(canvas);
+/** the most pixels tall the sheet's pictures are drawn, a panel over a panel: for the second it's on its way */
+const MOST_TALL = 1016;
+
+/** The pixels a panel is drawn at for a sheet `tall` of the window's height: the screen's own, or as many as it's drawn at most. */
+function panelPixels(tall: number): { width: number; height: number } {
+  const height = Math.ceil(Math.min(MOST_TALL, tall * innerHeight * G.renderer.getPixelRatio()) / FOLDS.down);
+  return { width: Math.ceil((height * FOLDS.down * SHEET_UNITS.w) / SHEET_UNITS.h / FOLDS.across), height };
+}
+
+/** Panel `nth`'s picture, a row after a row from the sheet's top left: its part of the map's shapes, drawn by the GPU. */
+function pictureOf(nth: number, pixels: { width: number; height: number }): Texture {
+  const wide = SHEET_UNITS.w / FOLDS.across, high = SHEET_UNITS.h / FOLDS.down;
+  const column = nth % FOLDS.across, row = Math.floor(nth / FOLDS.across);
+  const map = new ShapesTexture({ shapes: SHAPES.map, part: [column * wide, row * high, wide, high], ...pixels });
   map.colorSpace = SRGBColorSpace;
   return map;
 }
@@ -112,7 +128,8 @@ function plainOf(colour: string): CanvasTexture {
   const canvas = canvasOf(4, 4), c = ctx2d(canvas);
   c.fillStyle = colour;
   c.fillRect(0, 0, 4, 4);
-  map = pictureOf(canvas);
+  map = new CanvasTexture(canvas);
+  map.colorSpace = SRGBColorSpace;
   plain.set(colour, map);
   return map;
 }
@@ -124,7 +141,7 @@ export const PAPER_CUT = { alpha: 0.04 };
  *  picture is clear. Blended alone, the clear margin round the paper's ragged edge wrote its depth, 0.7 m before the
  *  camera, and what reads the scene's depth took the world seen through it for the sheet: over the shoulder, where
  *  the far wood is blurred and veiled by the air, a frame of it stood sharp and dark round the paper as it unfolded. */
-const paperLook = (map: CanvasTexture): UnlitMaterial => (
+const paperLook = (map: Texture): UnlitMaterial => (
   new UnlitMaterial({ map, transparent: true, alphaTest: PAPER_CUT.alpha })
 );
 
@@ -176,22 +193,27 @@ function buildSheet(paper: string): Sheet {
   return { node, pivot, dim, leaves, flaps, panels, maps: [], drawn: '' };
 }
 
-/** The sheet's pictures let go of (the GPU's copies with them), its panels bare paper again. */
+/** The sheet's pictures let go of (the GPU's copies with them), its panels bare paper again. Its panels' looks go as well: out of
+ *  sight they aren't handed to the engine again, and what it drew them with kept the pictures (6.5 MB). */
 function dropPictures(s: Sheet): void {
   const blank = s.panels[0].blank.map;
-  for (const panel of s.panels) panel.face.map = blank;
+  for (const { face } of s.panels) {
+    face.map = blank;
+    face.dispose();
+  }
   for (const map of s.maps) map.dispose();
   s.maps = [];
   s.drawn = '';
 }
 
-/** The panels' pictures handed over, once each time they're drawn again. */
+/** The panels' pictures drawn, once for each sheet and size. */
 function takePictures(s: Sheet, state: MapLeaves): void {
-  if (s.drawn === state.drawn) return;
+  const pixels = panelPixels(state.tall), drawn = `${state.drawn} ${pixels.height}`;
+  if (s.drawn === drawn) return;
   dropPictures(s);
-  s.maps = state.panels.map(pictureOf);
+  s.maps = s.panels.map((_, nth) => pictureOf(nth, pixels));
   s.panels.forEach((panel, i) => { panel.face.map = s.maps[i]; });
-  s.drawn = state.drawn;
+  s.drawn = drawn;
 }
 
 /** A sample of the sheet's parts, for the warm-up (game/warmup.ts): their pipelines made under the loading screen. */
@@ -213,11 +235,6 @@ export function putLeavesAway(): void {
   if (!sheet || !sheet.node.visible) return;
   sheet.node.visible = false;
   dropPictures(sheet);
-}
-
-/** The sheet out of sight for now, its pictures kept (lying flat, the kit's sheet in its place). */
-export function hideLeaves(): void {
-  if (sheet) sheet.node.visible = false;
 }
 
 /** For a harness (tools/lab): the panels' pictures left undrawn (`unseen`) or drawn again, the sheet laid and
@@ -301,6 +318,9 @@ interface Lie {
 }
 const lie: Lie = { leaf: 0, half: 0, foot: 0, margin: 0, left: false, right: false, low: false, high: false };
 
+/** For a harness (tools/lab): the sheet's own light, none its own. In a colour no skin has, a thumb is told from it anywhere */
+export const SHEET_LIT: { by: Color | null } = { by: null };
+
 /** A panel's two sides placed on its leaf as it `lies` and shaded as it's turned. */
 function layPanel(panel: Panel, lies: Lie, light: number, night: number, seen: number): void {
   const { leaf, half, foot, margin } = lies;
@@ -311,7 +331,8 @@ function layPanel(panel: Panel, lies: Lie, light: number, night: number, seen: n
   panel.back.position.set((leaf + left - right) / 2, foot + (half + low - high) / 2, 0);
   panel.back.scale.set(leaf - left - right, half - low - high, 1);
   for (const look of [panel.face, panel.blank]) {
-    look.color.setScalar(light).lerp(NIGHT, night);
+    if (SHEET_LIT.by) look.color.copy(SHEET_LIT.by);
+    else look.color.setScalar(light).lerp(NIGHT, night);
     look.opacity = seen;
   }
 }
@@ -336,7 +357,11 @@ export function layLeaves(
   const to = lens([1, 1, ahead], _edge);
   const edge = { x: (to.x - left) / 2, y: (to.y - low) / 2 };
   const middle = { x: (to.x + left) / 2, y: (to.y + low) / 2 };
-  const wide = 2 * state.wide * edge.x, tall = 2 * state.tall * edge.y;
+  const { zoom, x: along, y: down } = state.view;
+  const lies = { wide: 2 * state.wide * edge.x, tall: 2 * state.tall * edge.y };
+  middle.x += (along + (zoom - 1) / 2) * lies.wide;
+  middle.y -= (down + (zoom - 1) / 2) * lies.tall;
+  const wide = lies.wide * zoom, tall = lies.tall * zoom;
   const leaf = wide / FOLDS.across, half = tall / FOLDS.down;
   // (what shows of it across, turned as it is, kept in the middle: in his hands the closed concertina nearer and
   // lower, drawn out to where the sheet lies as it's drawn apart; the fold across it half a panel under the view's

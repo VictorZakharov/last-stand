@@ -52,9 +52,10 @@ let changedAt = 0;
 /** bumped as a picture comes, so the minimap's backdrop is painted again */
 let revision = 0;
 
-/** a harness's (`lab minimap --shot --canary`): `whole` false takes a picture from a draw that left a pipeline
+/** a harness's: `bodies` true leaves the heroes in a picture (`lab ui --states castleMapZoom`); and `lab minimap --shot
+ *  --canary`'s: `whole` false takes a picture from a draw that left a pipeline
  *  still compiling out, and `atOnce` false waits `SETTLE` for the first too, as both were */
-export const ROOM_SHOT = { whole: true, atOnce: true };
+export const ROOM_SHOT = { bodies: false, whole: true, atOnce: true };
 
 /** How many pictures have come: in the minimap's backdrop's key. */
 export const roomShotRevision = (): number => revision;
@@ -80,7 +81,7 @@ export function roomShot(room: RoomId, x: number, z: number, half: number): Room
     changedAt = G.time;
   }
   // (an ask another took the frame's place of, or a frame that drew no picture, is asked again)
-  if (pending && frameApart.take !== pending) pending = null;
+  if (pending && frameApart.take !== pending && frameApart.coming !== pending) pending = null;
   const due = storeysOf(room).find((storey) => shotShows[storey] !== shows);
   const settle = (due && shots[due]) || !ROOM_SHOT.atOnce ? SETTLE : 0;
   if (!pending && due && G.time - changedAt >= settle) ask(scene, due, shows, x, z, half);
@@ -119,33 +120,39 @@ function ask(scene: string, storey: Storey, shows: number, x: number, z: number,
   frameApart.take = asked;
 }
 
-/** A camera straight over (`x`, `z`), north up, seeing `half` m round it on the frame's shorter side, what stands
- *  over `cut` m left out. */
-export function cameraOver(x: number, z: number, half: number, cut: number): PerspectiveCamera {
+/** A camera straight over (`x`, `z`), north up, seeing `half` m round it on the frame's shorter side of a floor `floor` m
+ *  high, what stands over `cut` m left out. */
+export function cameraOver(x: number, z: number, half: number, cut: number, floor = 0): PerspectiveCamera {
   const aspect = G.camera.aspect;
   const tall = half / HIGH / Math.min(1, aspect);
   const fov = (2 * Math.atan(tall) * 180) / Math.PI;
-  const camera = new PerspectiveCamera(fov, aspect, HIGH - cut, HIGH + 1);
+  const camera = new PerspectiveCamera(fov, aspect, HIGH + floor - cut, HIGH + floor + 1);
   camera.layers.mask = G.camera.layers.mask;
-  camera.position.set(x, HIGH, z);
+  camera.position.set(x, HIGH + floor, z);
   camera.up.set(0, 0, -1);
   camera.lookAt(x, 0, z);
   camera.updateMatrixWorld();
   return camera;
 }
 
-/** `draw` run with the heroes and the particles hidden and no fog (seen from far over the house, the fog the
+/** `draw` run with the heroes, their lights and the particles hidden and no fog (seen from far over the house, the fog the
  *  room is lit for would hide it all): the picture is of the house alone. */
 export function withoutBodies(draw: () => void): void {
-  const hidden = [...G.players.map((player) => player.model.root), particles.glow.points, particles.smoke.points];
+  const heroes = ROOM_SHOT.bodies ? [] : G.players;
+  const hidden = [...heroes.map((player) => player.model.root), particles.glow.points, particles.smoke.points];
   const shown = hidden.map((node) => node.visible);
   for (const node of hidden) node.visible = false;
+  // (a staff's light left a green patch on the floor where he stood; their count stays, so nothing compiles)
+  const lights = heroes.flatMap(({ staffLight, handLight }) => [staffLight, handLight]).filter((light) => light !== null);
+  const bright = lights.map(({ intensity }) => intensity);
+  for (const light of lights) light.intensity = 0;
   const fog = G.scene.fog;
   G.scene.fog = null;
   try {
-    withHeroesHidden(draw);
+    withHeroesHidden(draw, ROOM_SHOT.bodies);
   } finally {
     G.scene.fog = fog;
     hidden.forEach((node, k) => (node.visible = shown[k]));
+    lights.forEach((light, k) => (light.intensity = bright[k]));
   }
 }

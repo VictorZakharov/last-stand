@@ -1,6 +1,6 @@
 // The great stair's measures and its sweeping flights' line (data/castleKeep.ts `STAIR`, `SWEEP`): a point along one, how high
 // its steps' edges are there, and a surface or a moulding carried along it. In the keep's frame, for the east side.
-import { STAIR, SWEEP, UPPER } from '../../data/castleKeep';
+import { STAIR, SWEEP, SWEEP_LONG, SWEEP_TURN, sweepSpot, UPPER } from '../../data/castleKeep';
 import { Attribute, Geometry, Node, Vec3, type Material } from '../../engine/api/index.ts';
 import { STRING } from './balustrade';
 import { add } from './kit';
@@ -12,8 +12,8 @@ export const LANDING = STAIR.steps * RISE;
 export const FOOT = STAIR.head + STAIR.steps * STAIR.run;
 
 /** a sweeping flight's line: its quarter turn's length, all of it, and a step's share of it (m) */
-export const TURN = (SWEEP.r * Math.PI) / 2;
-export const LONG = TURN + UPPER.north - SWEEP.z;
+export const TURN = SWEEP_TURN;
+export const LONG = SWEEP_LONG;
 export const TREAD = LONG / SWEEP.steps;
 /** the middle of the balustrades, from the hall's middle on the flight and from the turn's on the sweep (m) */
 export const EDGE = STAIR.half + 0.17;
@@ -21,9 +21,8 @@ export const INNER = SWEEP.inner - STRING.thick / 2;
 
 /** The point `along` a sweeping flight's line, `from` the turn's middle (m), on the floor. */
 export function onSweep(along: number, from: number): Vec3 {
-  if (along > TURN) return new Vec3(SWEEP.x + from, 0, SWEEP.z + along - TURN);
-  const angle = along / SWEEP.r;
-  return new Vec3(SWEEP.x + from * Math.sin(angle), 0, SWEEP.z - from * Math.cos(angle));
+  const [x, z] = sweepSpot(along, from);
+  return new Vec3(x, 0, z);
 }
 /** how high the steps' edges are `along` a sweeping flight */
 export const sweepEdge = (along: number): number => LANDING + RISE * Math.min(SWEEP.steps, along / TREAD + 1);

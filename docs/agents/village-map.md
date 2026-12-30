@@ -1,26 +1,67 @@
 # The village's map: its sheet, its fold, and the hero's hold on it
 
-The M map of the village (`src/ui/villageMap.ts`): what it's painted with, how it unfolds as a real sheet, and how
-the hero holds it through his eyes. Read this before changing `villageMapArt.ts`, `villageMapPaper.ts`,
-`villageMapFold.ts`, `villageMapLeaves.ts`, `entities/heldMap.ts` or `entities/models/sheetHold.ts`. How the names are
-laid clear of each other, the walk with it open and its flat sheet drawn by the kit are `src/ui/AGENTS.md`'s.
+The M map of the village and of a place that has one of its own (`src/ui/villageMap.ts`): what it's painted with, how it
+unfolds as a real sheet, and how the hero holds it through his eyes. Read this before changing `mapSheetArt.ts`,
+`placeSheets.ts`, `sheetAside.ts`, `sheetTold.ts`, `sheetLetters.ts`, `sheetFloor.ts`, `roomKey.ts`, `roomLettering.ts`, `villageMapArt.ts`, `villageMapGestures.ts`,
+`villageMapNames.ts`, `villageMapPaper.ts`, `villageMapFold.ts`, `villageMapLeaves.ts`, `villageMapZoom.ts`, `entities/heldMap.ts` or `entities/models/sheetHold.ts`. How the names are laid clear of each other,
+the walk with it open and its flat sheet drawn by the kit are `src/ui/AGENTS.md`'s.
 
 ## The sheet
 
-- **Painted as the minimap is** (`villageMapArt.ts`): the village's ground, roads, roofs and trees drawn close up
-  with the minimap's own painters, a border, a compass rose in the upper left corner and a scale at the lower edge's
+- **Painted as the minimap is** (`villageMapArt.ts`, on the sheet every large map shares, `mapSheetArt.ts`): the
+  village's ground, roads, roofs and trees drawn close up with the minimap's own painters, a border, a compass rose in the upper left corner and a scale at the lower edge's
   middle. The rose and the scale stood in the lower corners first, under the thumbs once the hero held it: they
   moved, the thumbs didn't (a thumb brought nearer the corner hung half off the edge on a slim hand).
 - **Creased where it's folded** (`villageMapPaper.ts`): four leaves across and once in half, the creases worn and a
   little lighter one side than the other, the parchment's edge torn.
-- **Cut into eight panels' pictures** (`drawSheet` in `villageMap.ts`), drawn once a size, handed to the real sheet
-  as it's taken out and let go of as it's put away (`takePictures`, `dropPictures`): on the GPU only while it
-  shows. At 1920 by 1080 the eight are about 5 MB there together (the sheet's own pixels, four bytes each: some
-  1240 by 1000), about as much on a phone held sideways (its screen's pixels are no more), and about 20 MB on a 4K
-  screen. Held in his hands it costs no time a frame that a lab step shows (6.2 ms open, 6.1 to 6.3 shut).
+- **Kept as its shapes, and drawn from them by the GPU** (`sheetTold.ts`, `sheetAside.ts`, `engine/shapeCalls.ts`,
+  `engine/shapesMade.ts`, `engine/shapePictures.ts`; Bulwark's `shapes.rs`, `gpu/shapes.rs`; from the owner: "why does it use so much memory ?", "it should be
+  1.27MB not 127MB", "but its vector graphics"). The painters draw on a canvas that keeps what's drawn on it; the sheet, 1560 by
+  1260 units, is cut into squares of 16, each with the list of what reaches it, and a pixel lays its own square's shapes over each
+  other. Highwarden's is 1.3 MB on the GPU, the village's 0.9: put there as the map's opened, gone as it's put away, the same on
+  every screen and however close it's brought. Kept as pixels it took two finer sheets in 104 pieces, workers that packed and
+  unpacked them, and a pictures' atlas grown to 5632 px a side, 127 MB, beside 52 MB of pictures unpacked.
+  - **What a pixel costs is how many shapes its square lists**: about 1 ms a million pixels on a 4070 Ti. A painter's many small
+    strokes over one place (a paper's grain, a shadow in rings) are what it's paid in, so a shadow is one shape with a soft edge
+    (`softFill`). Each pen of its own is kept besides, so the paper's come in steps no eye tells apart (`ofPens`).
+  - **The painter's calls are told as numbers, and the engine's Rust makes the shapes of them** (`ShapeCalls` tells, `ShapesMaking`
+    makes): a place's worker paints, a second one makes, and each is let go of as it answers. The maker was the page's script first,
+    from the engine's private runtime, which this public repository may not hold; in Rust it makes the same words in a quarter to a
+    tenth of the time. A new call of a canvas's goes in both, with its number.
+  - **The engine on a worker (`?renderWorker=1`) is asked for the same through its host** (`shapesOn` in `engine/rustCalls.ts`):
+    its words cross once, and `shapesKept` reads the last picture shown. The map was its names with no sheet under them there while
+    the host had none of these calls (`lab ui --states villageMap --gpu-worker`).
+  - **A tile is a picture of shapes too** (the stones of a wall, the paving): a pattern made on a canvas of the painter's own keeps
+    shapes, as `core/canvasMaker.ts` hands it one, and so does a path (`Path2D` is `CalledPath` while a sheet's drawn).
+    What the DOM alone has (an `<img>`, a font) can't be drawn on one: the letters come as outlines, each word drawn on the page and
+    walked round by the engine (`sheetLetters.ts`), and the floor he's on as pixels.
+- **Lying still it's drawn once** (Bulwark's `gpu/shapes_kept.rs`; `shapesKept`): drawn from its shapes every frame, a map over a
+  phone's screen took 2 ms of a 4070 Ti's frame, some 12 of the phone's, and at its closest over a weak laptop's 60. The engine keeps
+  what stands still in 64 px tiles where the labels' atlas has no label, a pixel a pixel, so in no memory of its own, and the
+  game says where that is (`freeParts` in `overlay/atlas.ts`, before each frame's paints go: a place they come to is cleared
+  first). It's dragged by whole pixels of the screen (`onPixel` in `villageMapSheet.ts`), so what was drawn is still right and only
+  what comes in at the edge is drawn. As it's brought closer, and where the atlas has no room, it's drawn live: the same pixels. The
+  shelves' ends count, not the rows under them alone: a laptop's atlas had 99% of its rows taken and half of it in use, and packed
+  again it had no more, as a shelf holds one height.
+- **At Low and Very low a sixth of it is drawn a frame as it's brought closer** (`mapPace` in `data/quality.ts`, Bulwark's
+  `shapes_paced`): the rest shows as it was drawn a few frames before, stretched (10% on the mean at 2% closer a frame) and 78 to 92% as
+  sharp, and it's exact again 3 or 4 frames after it stops. Drawn whole each frame it was what a weak GPU couldn't hold: on the lent 3060 9.2 ms of a frame to 2.7 at a phone's
+  pixels (832x384@3.75), 8.1 to 2.5 at a laptop's (1440x731@2), and 0.3 as it lies still at either (`lab passes --village --map 3`).
+  On GitHub's M1 (`tools/lab/MAC.md`) it was 111 ms to 29 at a laptop's pixels and 103 to 32 at a phone's.
+- **Above those levels a device it's too much for is told by its frames** (`villageMapPace.ts`): two running that take over 25 ms,
+  and half as long again as those with it at rest, while its size changes, and from then on it's painted by the same share there
+  (`slowShapes` in `engine/shapePictures.ts`). By the frames, as a browser on a Mac gives no times of the GPU's. The lab's clock
+  never trips it but where `mapZoom` plays such a device (`readSlowed` in `mapPaced.ts`).
+- **The label atlas has room for it on every screen read** (all of a phone's 779 tiles, 975 of a laptop's 1,104, 438 to 527 of
+  1080p's 527, half of 4K's 2,074): its engine backs the rows in use alone, and the tiles take only those. With the labels
+  packed closer there'd be less, and more of the map drawn live.
+- **The folding sheet's eight panels are pictures of it for the second it's on its way** (`ShapesTexture` in
+  `villageMapLeaves.ts`, drawn by the GPU, no more than 1016 px tall together): let go of as it lies flat or is put away, drawn again
+  as it's folded. **A panel's material is disposed of with its picture**: out of sight it isn't handed to the engine again, and what
+  the engine drew it with kept the picture, 6.5 MB, for the rest of the visit (`engine/sharedMaterials.ts`).
 - **Out of his hands the map is two things, and the flat one follows the real one's fold every frame**: the real
   sheet before the camera, which unfolds and folds away (`villageMapLeaves.ts`), and the flat one the kit draws in
-  its place once it has settled (`villageMapSheet.ts`: `.vm-panels`, the paper under it and Close), shown by the
+  its place once it has settled (`villageMapSheet.ts`: `.vm-paper` and Close), shown by the
   shares the game writes on the map's root each frame (`--vm-flat`, `--vm-open`). A write to the root's own style
   wakes the root alone in the kit's tree, so the parts under it that read those shares say they run on the clock
   while the map is on its way (`whileOnItsWay`, `runsOnTheClock`). Followed only as a class of the root's changed,
@@ -34,6 +75,166 @@ laid clear of each other, the walk with it open and its flat sheet drawn by the 
   the camera, and what reads the scene's depth took the world seen through it for the sheet. Over the shoulder,
   where the far wood is blurred and veiled by the air, a frame of it stood sharp and dark round the paper as it
   unfolded (23 to 37% of the rim's points; from above, the ground near and the air thin, 0.3%).
+
+## Opened at once, and handed over unseen
+
+- **It begins to unfold in the press's own frame** (from the owner: "it takes 1-2sec to start opening from tab, it should be
+  instant"). It waited for its sheet to be painted; now the sheet is painted ahead (`placeSheets.ts`), 0.4 s after he comes to
+  a place, and one asked for sooner unfolds as the best there is (`sheetFor`): the same land drawn before, with the floor
+  he has just left laid in it or as seen out of doors, else the bare parchment. (Climbing to the galleries with it open, the keep's roof went on over the hall for the frames between.) The parchment
+  is drawn once under the loading screen and kept (0.3 MB): drawn at the first press, that press waited for it. The village's
+  sheet is painted by a worker too (`villageSheet.worker.ts`), begun there. The page paints one itself only where no worker
+  can, or after 30 s (`sheetAside.ts`): given up on after 6, a loaded PC's page painted four of five.
+- **The flat sheet takes the real one's place at the real one's light, and comes to its own over 0.7 s** (`--vm-lit`,
+  `REAL_LIGHT`; from the owner: "when map finishes opening, it flickers once"). The real sheet is in the world: the grade
+  eases so large a pale thing down as the eye does. The two were crossed over a few frames with the dark behind them, and map
+  and world went dark for three frames and light again. The real sheet stays under the flat one, faded out as that covers it:
+  gone at once, the world round it was lighter for a frame. The bare parchment, paler, is eased down by more
+  (`BARE_LIGHT`: as the painted one's, its light went by 5.6% in a frame; at 0.86 a sixth of a phone's sheet went darker
+  than both its ends). Folding away, the flat sheet goes as asked however long it has lain there: the kit told a class and a
+  style written in one frame as the style alone, and it stood whole over the leaves folding under it
+  (`villageMapViews`).
+  `lab ui --states mapOpening,castleMapOpening` holds it to the first two frames after the press with nothing painted, then
+  reads every frame of its settling off the canvas: no part of the sheet darker or lighter than both how it was and how it
+  ends, and no step in the light of it or of the world round it.
+
+## Brought closer
+
+- **The wheel, two fingers, and a drag** (`villageMapGestures.ts`, its sums `villageMapZoom.ts`; from the owner: "zoom in
+  out with mouse wheel, our map is large now, would be very helpful"): up to three times, about the point under the pointer,
+  which stays there, and never past the sheet's edge. Every view is in shares of the whole sheet, so it holds as the window's
+  resized. The camera's own zoom hears no wheel and no pinch while the map's open. A drag is no press: let go over a name it
+  picks nothing, and off the sheet it folds nothing away. Folded, the map is drawn back whole first. Beside Close a line says
+  how (`sayHow`); both stay in the corner of it that shows (`layTools`), the window's once the sheet's is off it: in the
+  frame's own they stood in the middle of the map on an upright tablet.
+- **It comes back as close as it was left, about him** (`keptZoom`, `centredOn`; from the owner: "map should keep its zoom level
+  between openings... but center the player's location"): it unfolds whole, since its panels fold from there, and once flat
+  goes in to the zoom it had with his mark in the middle, or as near it as the sheet's edge allows. A wheel turned first is his own to follow. One zoom for every large map, for this visit alone. It counts as the zoom he asked for (`goal`), so one put away on its way in is kept too.
+- **V and the touch view button do nothing while it's open** (`main.ts`; from the owner: "view toggle should be disabled when map
+  is open"), and work again from the press that puts it away.
+- **Brought closer by touch it lies over the touch buttons, and has every press there** (`overGhosts`, `kit/forward.ts`).
+  They're the page's own, unseen under it and still over the engine's canvas: a tap on a name over the pause button paused.
+  The kit presses as the finger lifts and waits for no click: Chrome gives none for a tap within half a second of a flick (it
+  ends the fling), so a check of taps after a drag puts the finger down and lifts it (`tapOn`), never `lab.tap`, which
+  waits for one. A page's own button does wait for the click: the check that a button left over the map is caught could never
+  fail till its tap came 0.7 s after the drag.
+- **It's as sharp at its closest as lying whole, from the first frame** (from the owner: "low detail when zoomed", "you haven't fixed
+  the blur yet ?", "it should redraw without me seeing blur first"). Kept as pixels, a finer sheet asked for as it came closer left
+  it soft for 2.1 s, and for 0.8 asked for as it lay flat. Drawn from its shapes there's nothing to wait for but his floor's
+  picture, the one part that's a photo.
+- **Its creases are 0.6 as wide as the paper's own** (`CREASE`): brought three times closer, each hid a strip of what lay under it.
+- **Indoors his floor is pictured finer for it** (`sheetFloor.ts`, `floorShot.ts`): the engine's picture from above at 32 px a metre,
+  1.5 s after he comes to it, in up to four pieces, a frame each beside the game's own, joined and evened in the worker
+  (`squareRead.ts`), with the walls drawn over it as on the sheet. It's kept in the map's words at a third of a byte a pixel, half a
+  MB for the keep's largest. Laid from the minimap's picture (16 px a metre, where a 1080p screen shows 29 at the closest), a
+  rug was a blur beside a sharp wall. The camera stands over the floor's own height (`cameraOver`): over the ground's, the
+  galleries were pictured 3% too large, half a metre out at the outer walls.
+- **No hero is in it** (`withHeroesHidden`): each is drawn as one mesh kept on his own node (`drawnOn`), so hiding his model and
+  the holder of those meshes hid none of him, and he lay in every floor's picture, the minimap's too, where he had stood as it
+  was taken. It's his node that's hidden now.
+- **The names keep their size and are laid again**, so more of them fit the closer it comes, the rooms' too.
+- **As it's opened they're written and laid two frames after the press** (`NAMES_AFTER` in `villageMap.ts`), out of sight till it lies
+  flat: laid in the press's own frame they made it some 10 ms longer in the keep. The sheet's size is kept as laid (`laidSheet`):
+  asked of the page each frame for his mark, it had the page lay itself out once more in every one, 1.4 ms.
+- **In his hands all of it comes closer as one: the sheet, his hands and his arms** (from the owner: "bug, hands sync in 1st person,
+  when zooming", "hands/arms should not get smaller as I zoom in", "forearms cannot bend when I zoom in, they have no joins").
+  He holds it as he does whole, and the picture of his arms is what's magnified, about the same spot and as many times as the map
+  is (`HELD_CLOSER` in `heldMap.ts`, `Closer` in `eyesFrame.ts`, `seeArmsCloser` in `viewModel.ts`): nothing is posed again, so nothing can bend or
+  shrink. Posed again for a sheet brought nearer his eyes, his arms bent to bring it, his hands
+  stopped growing at 1.4 times while the map went on to 3, and the flat map lay over his thumbs. The flat sheet, sharp at any size, comes over the held one within `PAST_HANDS`. It's drawn over the frame, so it's
+  left out by the very pixels of his arms nearer than the paper (`heldThumbs.ts`, Bulwark's `before_pictures`). Left out round a
+  line fitted to each thumb, soft at the edge, the map blurred his skin and the held sheet's torn edge lay across a thumb ("still
+  some hand related bugs on zoom"). No shade is laid round them: the paper he holds has next to none there, and one came up dark as
+  the map was brought closer. The dark over the world comes back only where the map isn't in his hands: over them, it had them black.
+- **The mage's runes show whole on his forearms** (`lab ui --states armInk`; from the owner: "what happened to forearms ? this is
+  mage"): the ink is a sheet of its own 0.35 mm over his skin, so both are drawn from all their triangles (`ARMS_OFF_EYES` in
+  `player.ts`). Judged by his feet's distance from his eyes, each was thinned its own way by up to 4 mm and three
+  quarters of the ink went under the skin.
+- **The unfolded sheet grows with the flat one while that comes over it** (`MapLeaves.view`): they aren't as light as each other, so
+  the flat one comes over in a quarter of a second (`OVER_TIME`), and a wheel turned in it showed two maps over each other for
+  three frames, the real one where it had lain whole. Its picture isn't as sharp stretched, so once brought closer the flat one is
+  over it in 0.04 s.
+
+`lab ui --states mapZoom,mapZoomTouch,castleMapZoom` turns the wheel, pinches and drags as a player does: how many times
+closer, the place under the pointer still there, the camera still, no name over another, opened again as close with him in
+the middle (`mapPutAway.ts`); **what it holds on the GPU** (`mapMemory.ts`, off the devices' own ledger: 2 MB open at most, the
+atlas no larger, nothing left once it's put away); **no frame soft first** (`mapSharp.ts`: every frame of a quick
+hand's first zoom and of a reopening, read against the same view with all of it there, the names off it meanwhile, as they
+fade in over it, and at rest sharper than the whole sheet stretched as large); indoors his floor's rooms sharper than the
+minimap's picture has them and as light, and no hero (`mapFloor.ts`) nor any of its folk in it (`mapNobody.ts`). What drawing it
+costs the GPU is `lab passes --village --map <times closer>`'s. The dev server's checks can't say it of a build, whose workers are
+bundled in a way of their own, nor how long a frame is held: `npm run lab -- pwa --part map` plays the built game for both.
+
+## A place's own map
+
+A place's build may give one (`PlaceMap.sheet`, `world/placeMap.ts`; Highwarden's in `world/castle/map/sheet.ts`).
+
+- **M unfolds the map of where he is** (from the owner: "lets add tab map for outside, inside it should display outside
+  too"): the village's out of doors there and in its houses, his mark on the house he's in (`houseInVillage`; a name picked takes
+  him out by its door and on), Highwarden's in its ward and on every floor of its keep (`mapHere`). Tab opens it too while he plays alone: in a party Tab is the scoreboard's. No file of the UI names
+  the castle: a place's sheet says what it shows of the world, its names and what each is for, whether he's `indoors`
+  there, and how it's painted.
+- **Indoors it's the same map with the roof off**: the whole castle round it, and the floor he's on laid where the keep
+  stands, which is his minimap's own picture of that floor (`floorPicture` in `placeMinimap.ts`), so the two never
+  disagree. The keep's roof isn't painted then (`paintWard`'s `opened`), so the floor ends at the walls' own faces: laid over
+  the roof it reached 0.45 m past them, and what the minimap has round the keep showed all round as a coloured ditch, its
+  outline a bar across the front steps. The daylight let in keeps to the rooms' own shape (`KeptFloor.rooms`): over their box it
+  lay on the wall past a cut corner as a pale square. Nobody is in the picture, whoever seated them (`userData.folk`,
+  `Company.leftOut`): the lift's crew and the door's watch, no part of the company, stood on the floor as if painted there.
+  Its rooms are named on their floors with no pointer, and the places outside keep their names: one picked in
+  the keep takes him to the way out, as no walk leads there through two places.
+- **Drawn ahead, by a worker** (`placeSheets.ts`, `sheet.worker.ts`), some half a second of work (`castle maps sheets`). In the lab
+  it takes 4 to 7 s on a loaded PC: the dev server hands the worker its modules one by one, where a build's worker is one file.
+  The page draws it itself, a few ms a frame, only where no worker can. The village's is kept in memory and those of the land he's
+  in (the ward's, and the floor's he was last on), about 1 MB each.
+- **A small screen names fewer places outside** (`layNames` with `fewer`, `villageMapNames.ts`): 23 names of the keep's
+  ground floor crowd a phone, so the last of those outside that still lie over another are left out, by how much they're
+  wanted. The village's names never are, nor a room's.
+- **A room's name keeps within its walls** (`SheetName.room`: how wide and deep it is; `roomLettering.ts`): as large as the
+  places' outside where it fits, on a line or on two, else smaller and closer set, and past that over the building's outer
+  wall alone (`rim`), which hides no room. Over the wall into the next room it named that one, as "Guard Room" did the
+  treasury on a phone. Never under 7 css px: on a 1536x730 window the pantry's was 6.
+- **One that finds no room so is told by its number, and a key beside the sheet says which is which** (`roomKey.ts`), under it
+  on an upright screen; a press on either walks him there. Four rooms of the ground floor on a phone or a laptop's window, none
+  on a large screen; brought closer, the names fit and the key goes. One that only small letters over the wall would save goes with them
+  (`squeezed`: on an upright tablet the pantry's hung on the wall beside the bakery's number). They were left out before. The three cells and their passage are one name, Cells. Which floor is shown stands over the keep, dark and no button (a
+  name with no `goes`), the roof's too, as the ward's map is the same up there. All from fresh reviewers' readings.
+- **The land round the walls is painted as it lies** (`map/hill.ts`, from the pass's own heights, for the minimap and the
+  large map alike): a crag of bare rock falling to a wood on the north and west, a dry ditch dug on the south and east, with
+  its banks and the light on them, and meadow, trees and scrub past it (`map/wilds.ts`, dealt by `scrubAt` and `nearTrees`).
+  The ditch was painted as a weak blue moat: no water stands in it. Its west end stops short of the crag, so its bank's strokes go round
+  it and a dug bank is never as dark as rock, or it's a hole in the sheet. The valley's own far green read as a sea till it had
+  treetops on it, and round bushes in flower's colours as flowers.
+- **A tall thing's shadow is cut in two by one clip** (`shaded` in `map/ink.ts`): a canvas clips to whole pixels and fills to soft
+  edges, so its middle filled and its edge clipped left a bright line a pixel wide between them (88 beside 74). Its edge is as many
+  layers as it is wide in pixels, 2 px each: eight of them close up were flat bands. On the large map every shadow is one shape with
+  a soft edge (`softFill`), smooth at any size; the layers are the minimap's.
+- **A title stands aside of the middle fold where a letter would lie on it** (`SheetPainted.onFold`): Highwarden's W lost its thin
+  arm to the crease, and still did with its ink put back there. The village's fold falls between two letters.
+- **What the engine's picture of a floor cuts or misplaces is drawn over it** (`map/stairArms.ts`, `keepFloors.ts`). The hall is
+  cut 2 m up, under the great stair's landing (2.25 m) and its two arms, which were a thin hoop on bare flags; from the
+  galleries the arms lay in the dark of the hall below. The galleries' rail is pictured 0.26 m past its edge, seen from over the
+  hall's middle, and the drawn one lies on it there. The kitchen's barred west door is drawn too: the steps to it outside
+  ended at a blank wall. The stair's carpet is woven as the hall's runner is (`woven`): flat, it was a patch on that one's end.
+- **A room picked is walked to by the spot nearest its middle he can stand on** (`goToPlace`, `standBy` in
+  `world/walkPath.ts`): the council's table is wider than the metre the planner looks round a blocked spot, and he
+  walked straight at it into a wall, 11.8 m short. `castleMap` picks that room and holds every other to a spot in it.
+  It says how long the slowest took to find: 92 ms while the closer grid was asked first, 34 at most now.
+- **What stands beside the keep is named off it** (`PlaceSheet.building`, `asideOf`): the orchard's name lay over a
+  turret with a stair in it, and each floor's room names pushed the kitchen yard's somewhere else.
+- **A name gives way to his mark** (`clearOfHim`, each frame): a room's moves aside within its room, else just past it,
+  and is left out while neither is free (his own never); another turns to its place's other side, there aside past a
+  name in its way (on a phone the gatehouse's lies under the arch's), or goes past him the way it stands, while he's there
+  and only where it lies over no other. The arch's name lay under his mark as he came.
+- **A floor changed with it open keeps the old panels till the new are painted** (`over` in the kit's pictures): the kit
+  paints one of them a frame, and each was a hole in the map till its turn. **A floor his minimap hasn't painted is
+  painted under the open map** (`stepPlaceSheet`): left to the minimap, which the map puts away, it never came.
+
+`npm run castle -- maps sheets` paints all five in seconds, no game booted. `lab ui --states castleMap,castleMapTouch`
+opens it in the ward and the hall by the player's own keys (`castleMapFloors`: the other floors): the castle outside the
+keep is the ward's map to the pixel, his mark is where he stands under no name, no name lies over another or past its
+room's walls, every room is named or numbered, the floor is said, and a room (from the key, where there is one) and the
+stable picked in the hall take him there. `mapInHouse` opens the village's in the tavern and the Homestead.
 
 ## The fold (`villageMapFold.ts`, pure; `tools/lab/test/villageMapFold.test.mjs`)
 
@@ -341,8 +542,8 @@ laid clear of each other, the walk with it open and its flat sheet drawn by the 
 - `npm run lab -- ui --states villageMapViews` (`page/uiVillageMapViews.ts`): M pressed 120 times at seeded gaps
   in every view, the flat sheet's opacity as the kit draws it against the share asked every frame, and over the
   shoulder, the far wood beyond it (by the campfire's signpost its boards were read), the frame along the real
-  sheet's rim drawn the same with its panels as without. Its canaries: the flat
-  sheet followed by a class alone, the paper's margin left uncut.
+  sheet's rim drawn the same with its panels as without; and V pressed with it open leaves the view as it was. Its
+  canaries: the flat sheet followed by a class alone, the paper's margin left uncut, V pressed as the map is put away.
 - `npm run lab -- ui --states villageMapElbows --class <hero>` (`page/uiVillageMapElbows.ts`,
   `uiVillageMapSwivel.ts`; `--wear hands,chest` for the owner's gloved hands): through his eyes, every frame the
   hold stands as the map comes and goes: no elbow seen inside its wrist, no wrist or forearm past its range, no

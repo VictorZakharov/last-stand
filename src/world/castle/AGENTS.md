@@ -344,7 +344,7 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `linenPin.ts` moves the centre pin by its head between the pads of the thumb and index finger. The sewing kit
   must sit close to the near edge. At the back of the table, even a leaning reach fell 79 mm short. A talk
   pauses the job, with the pin still in her hand. Finish the transfer before leaving for supper or bed.
-- `map/`: the castle's minimaps, painted from the plan as `data/` has it: what's moved or added there shows, and what a
+- `map/`: the castle's minimaps and its large map (M), painted from the plan as `data/` has it: what's moved or added there shows, and what a
   builder places itself doesn't. See [the minimap](../../../docs/agents/ui-minimap.md#a-place-that-describes-its-own-map).
 - `mapsRedrawn.ts`, `marble.ts`: the game's maps redrawn once for the castle (its carvings as stone, its boards quieter) and
   one marble shared by all that's cut of it. Never a map a piece.

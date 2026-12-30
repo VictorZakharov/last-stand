@@ -363,11 +363,11 @@ export class SheetTree implements Forwarded {
     const element = target instanceof Element ? target : target.parentElement;
     if (this.whole && element !== this.root.element) return;
     if (element === this.root.element) {
-      if (kind === 'attr' && !this.rootAttrAffectsKids) {
-        this.wake(this.root);
-        return;
-      }
-      if (!this.rootSwitched(kind)) this.whole = true;
+      // (an attribute no rule reads for what's inside is told as its class is: the two written in one frame are one
+      // change, told as the attribute's, and a class lost with it reached nothing under it: the village's map folding
+      // away writes its root's style every frame, and its flat sheet stayed whole over the leaves folding under it)
+      const told = kind === 'attr' && !this.rootAttrAffectsKids ? 'class' : kind;
+      if (!this.rootSwitched(told)) this.whole = true;
       return;
     }
     // (a keyed list, or a child of one: followed again itself, the list's other children passed by, `followKeyed`)

@@ -117,7 +117,7 @@ When a friend goes down, you have 25 seconds to reach them and hold **E**. Winni
 | `Alt` (hold) | Free the cursor in the last two views |
 | `B` / `C` | Bank / continue after a wave |
 | `E` | Use something. Hold it for doors and reviving a partner |
-| `I` / `M` | Inventory / village map |
+| `I` / `M` | Inventory / map of where you are (`Tab` too, playing alone) |
 | `Left Shift` (hold, then let go) | Ping a spot or an enemy for your party |
 | `Enter` | Chat |
 | `G` | Guide: the enemies, the heroes and how everything works |

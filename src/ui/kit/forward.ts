@@ -9,9 +9,9 @@
 // listens as it did.
 import { focusAtEnd } from './field';
 import { engineCanvas } from '../../engine/index';
-import { overPanels } from '../../core/input';
+import { input, overPanels } from '../../core/input';
 import { uiHit } from '../../engine/ui';
-import { Panel, LAYERS, layer } from './panel';
+import { Panel, LAYERS, layer, onPanes, panelAt } from './panel';
 import { uiScales } from '../scale';
 import { svgArt } from './svgArt';
 import { drawnAt } from './press';
@@ -59,8 +59,13 @@ export function unforward(screen: Forwarded): void {
   if (at >= 0) screens.splice(at, 1);
 }
 
-/** The element drawn under (`x`, `y`) taking the pointer, of the screen laid over the others first. */
-export function elementAt(x: number, y: number): Element | null {
+/** The element drawn under (`x`, `y`) taking the pointer: none where an overlay over every window takes the mouse there (the frame
+ *  rate's). A finger's press is the window's: on a phone the overlay lies over its buttons. */
+export const elementAt = (x: number, y: number): Element | null =>
+  (!input.touchMode && onPanes(panelAt(x, y)) ? null : windowAt(x, y));
+
+/** The element taking the pointer drawn under (`x`, `y`), whatever overlay lies over it, of the screen laid over the others first. */
+export function windowAt(x: number, y: number): Element | null {
   for (let at = screens.length - 1; at >= 0; at--) {
     const found = screens[at].elementAt(x, y);
     if (found) return found;
@@ -87,10 +92,28 @@ export function seeThrough(element: Element): void {
 /** Whether `element` is a page's element the kit's screens are drawn over (`seeThrough`). */
 export const seenThrough = (element: Element): boolean => through.has(element);
 
+/** the screens drawn over the controls the page keeps (`overGhosts`), and whether they are pressed so (false: a lab's canary) */
+const overTheRest: Element[] = [];
+export const GHOSTS = { under: true };
+
+/** `screen`, whose panels are drawn over the controls the page lays out and the kit draws (`.kit-ghost`: the touch buttons), has
+ *  every press where it's drawn: unseen under the large map brought closer, the pause button took the tap on a name over it. */
+export function overGhosts(screen: Element): void {
+  overTheRest.push(screen);
+}
+
+/** Whether `target` is a control of the page's with a screen of `overGhosts` drawn over it at (`x`, `y`). */
+function covered(target: EventTarget, x: number, y: number): boolean {
+  if (!GHOSTS.under || !(target instanceof Element) || !target.closest('.kit-ghost, #touch')) return false;
+  const drawn = elementAt(x, y);
+  return !!drawn && overTheRest.some((screen) => screen.contains(drawn));
+}
+
 /** Whether a pointer event is the engine's canvas's, its place a place on it (not under the mouse's lock). */
 function onCanvas(e: PointerEvent | MouseEvent): boolean {
   const target = e.target;
-  return !!target && (target === engineCanvas() || through.has(target)) && !document.pointerLockElement;
+  if (!target || document.pointerLockElement) return false;
+  return target === engineCanvas() || through.has(target) || covered(target, e.clientX, e.clientY);
 }
 
 /** The mouse event `type` as the browser makes it at `e`'s place. */

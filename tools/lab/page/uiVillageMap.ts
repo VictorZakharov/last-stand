@@ -10,6 +10,9 @@ import { setVillageMap } from '../../../src/ui/villageMap';
 import { boxOf } from './lab';
 import type { Lab } from './lab';
 import type { TouchFound } from './uiTouch';
+import { VILLAGE_FACING, VILLAGE_SPOT } from './draws';
+import { mapPainted } from './mapPainted';
+import { placeAt } from './roomsEntered';
 import { villageMapSheet, villageMapSheetCanary } from './uiVillageMapSheet';
 
 /** the canary's problem, and what it plants */
@@ -18,6 +21,8 @@ export const VILLAGE_MAP_CANARY = { name: 'lies over', what: 'one name laid on a
 export const VILLAGE_MAP_WALK_CANARY = { name: 'not seen through walking', what: 'the map held opaque as he walks' };
 /** frames for the map to unfold or fold (`FOLD_TIME` in `ui/villageMap.ts`, and some) */
 const FOLD_FRAMES = 60;
+/** the browser's time its painting is given (ms) */
+const PAINTED_MS = 40_000;
 /** how far a pointer's tip may stand from its place on the map (css px) */
 const TIP_MOST_PX = 2;
 /** frames walked with it open, and stood after; the most it may show of itself walking, the least standing; and the
@@ -51,8 +56,10 @@ function mapOpacity(): number {
   return Number(getComputedStyle(document.querySelector('#vmap')!).opacity);
 }
 
-/** Walked with the map open and stood again, its opacity read each way. */
+/** Walked with the map open and stood again, its opacity read each way: from the square, wherever the state before left
+ *  him (come out of the castle, he stood with his face to its arch and walked nowhere). */
 async function walkWithMap(lab: Lab): Promise<WalkedWith> {
+  placeAt(VILLAGE_SPOT, VILLAGE_FACING);
   const standing = mapOpacity();
   const from = lab.player.pos.clone();
   await lab.step(WALK_FRAMES, () => ({ keys: ['w'] }));
@@ -70,9 +77,10 @@ function overlap(a: DOMRect, b: DOMRect): boolean {
 /** Each name on the map. */
 const names = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('#vmap .vm-name')];
 
-/** The map laid flat. */
+/** The map laid flat, painted. */
 export async function openVillageMap(lab: Lab): Promise<void> {
   setVillageMap(true);
+  if (!await mapPainted(lab, PAINTED_MS)) throw new Error(`villageMap: never painted in ${PAINTED_MS / 1000} s`);
   await lab.step(FOLD_FRAMES);
   walkedWith = await walkWithMap(lab);
 }

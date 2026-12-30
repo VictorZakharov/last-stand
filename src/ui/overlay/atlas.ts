@@ -1,6 +1,6 @@
 // The atlas the world's overlays are drawn from (ui/overlay): one texture, every label painted into a slot of its
 // own when it changes, and the slots painted in a frame sent together as it's drawn (`atlasRows.ts`).
-import { overlayAtlas, overlayCanStream, overlayPaint } from '../../engine/overlay';
+import { overlayAtlas, overlayCanStream, overlayFree, overlayPaint } from '../../engine/overlay';
 import { AtlasRows } from './atlasRows';
 
 import { growForShelf, sideForLabels, MIN_SIDE, MAX_SIDE } from './atlasSize';
@@ -60,6 +60,8 @@ export const ATLAS_HELD = { by: (): string => '' };
 /** Largest side required by actual shelf exhaustion, independent of the current display ratio. */
 let shelfFloor = MIN_SIDE;
 let pendingSide = 0;
+/** whether a slot was placed on a shelf, or all of them taken off, since the engine was told what's free (`sendPainted`) */
+let placedSince = true;
 /** whether it was packed again and no slot given back since: packing it again frees nothing, so a label that finds no
  *  room then wants it grown. Each shelf holds one height, and a pack keeps every height's shelves: with the minimap's
  *  pictures shown (#1255) the village map's four 742 px pictures needed a shelf of 1024 below the 1392 rows packed,
@@ -142,6 +144,7 @@ export function takeSlot(w: number, h: number, drain?: () => void): Slot | null 
   }
   const slot = { x: shelf.used, y: shelf.y, w: size.w, h: size.h };
   shelf.used += size.w + GUTTER;
+  placedSince = true;
   placedArea += size.w * size.h;
   return slot;
 }
@@ -184,6 +187,7 @@ export function clearAtlas(ratio: number, holds = 0): void {
   spare.clear();
   rows.forget();
   nextY = GUTTER;
+  placedSince = true;
   spareArea = 0;
   placedArea = 0;
   full = false;
@@ -194,6 +198,8 @@ export function clearAtlas(ratio: number, holds = 0): void {
 
 /** The share of the atlas's rows its shelves take (the perf report's). */
 export const atlasUse = (): number => nextY / side;
+/** The share of its area that's painted and not given back. */
+export const atlasLive = (): number => (placedArea - spareArea) / (side * side);
 
 /** Gives a slot back for the next label it holds. */
 export function freeSlot(slot: Slot): void {
@@ -217,8 +223,20 @@ export function uploadSlot(slot: Slot): boolean {
   return atlasReady();
 }
 
+/** The parts of it no slot was ever placed in since it was packed (x, y, width, height each): the ends of its shelves, and the
+ *  rows under them all. A tall shelf with one picture on it leaves the most: they're half of a laptop's atlas. */
+function freeParts(): Uint32Array {
+  const ends = shelves.flatMap(({ y, h, used }) => (used < side ? [used, y, side - used, h] : []));
+  return Uint32Array.from([...ends, 0, nextY, side, side - nextY]);
+}
+
 /** The slots painted since the last frame sent to the atlas, a copy a run of them side by side: before the engine
- *  draws the frame. */
+ *  draws the frame. The engine is told first where it's still free: it keeps what stands still of a picture of shapes there
+ *  (Bulwark's gpu/shapes_kept.rs), and clears it where they've come since. */
 export function sendPainted(): void {
+  if (placedSince && atlasReady()) {
+    placedSince = false;
+    overlayFree(freeParts());
+  }
   rows.send();
 }

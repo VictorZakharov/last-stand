@@ -27,8 +27,20 @@ export interface VolumeImage extends DataImage {
   depth: number;
 }
 
+/** A part of a picture kept as shapes, and the pixels the GPU draws it at as it's handed over. */
+export interface ShapesImage {
+  /** the picture of shapes it's of, the page's own number */
+  shapes: number;
+  /** the part of it: from the left, from the top, how wide, how tall, in the picture's own units */
+  part: readonly [x: number, y: number, w: number, h: number];
+  /** pixels across */
+  width: number;
+  /** pixels down */
+  height: number;
+}
+
 /** What a texture's picture may be; null: none yet. */
-export type TextureImage = PictureImage | DataImage | VolumeImage | null;
+export type TextureImage = PictureImage | DataImage | VolumeImage | ShapesImage | null;
 
 const nextId = counter();
 
@@ -154,6 +166,18 @@ export class CanvasTexture<C extends PictureImage = HTMLCanvasElement> extends T
   /** A map of `canvas`, marked to be handed over (as three's). */
   constructor(canvas?: C) {
     super(canvas);
+    this.needsUpdate = true;
+  }
+}
+
+/** A map the GPU draws from a picture kept as shapes, as the picture is when it's first used. */
+export class ShapesTexture extends Texture<ShapesImage> {
+  /** always true: its picture is drawn from shapes */
+  readonly isShapesTexture = true;
+
+  /** A map of `image`, marked to be handed over. */
+  constructor(image?: ShapesImage) {
+    super(image);
     this.needsUpdate = true;
   }
 }

@@ -9,7 +9,6 @@ import type { Clip, Lab, Pictured } from './lab';
 import { cameraYaw, turnBy } from '../../../src/core/renderer';
 import { G } from '../../../src/state';
 import { RUST } from '../../../src/engine';
-import { delivery } from '../../../src/engine/pkg/bulwark.js';
 import { Vec3 } from '../../../src/engine/api';
 import type { Enemy } from '../../../src/entities/enemy';
 import type { BiomeId } from '../../../src/data/biomes';
@@ -24,6 +23,7 @@ import { goInto, standAt as standInRoom } from './decorStand';
 import { LOFT } from '../../../src/data/houses/home';
 import type { RoomId } from '../../../src/data/houses';
 import { HALL, TERRACE } from '../../../src/data/village';
+import { workerIfAsked } from './workerAsked';
 import { castleStands, goToCastleStand, paintedWhole, type CastleStand } from './minimapCastleStands';
 
 /** the hours the village is lit for: the late afternoon of the owner's pictures, and midnight */
@@ -217,10 +217,7 @@ async function readStand(lab: Lab, stand: Stand, canary: boolean, read: MinimapR
 /** The stands whose name holds `only` (every one when empty), each pictured. `canary`: the minimap's column put
  *  away at each, which each must find undrawn. */
 export async function minimapPictures(lab: Lab, only: string, canary: boolean): Promise<MinimapRead> {
-  const requested = new URLSearchParams(location.search).get('renderWorker') === '1';
-  if (requested && (!delivery.active || RUST.backend !== 'webgpu')) {
-    throw new Error(delivery.failed || 'WebGPU worker did not start');
-  }
+  workerIfAsked();
   const read: MinimapRead = { lines: [], problems: [], moments: [] };
   for (const stand of stands().filter((each) => each.name.includes(only))) {
     try {

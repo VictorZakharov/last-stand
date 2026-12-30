@@ -1,7 +1,9 @@
 // The village's plan as geometry (data/village.ts lays it out): the palisade's winding line and its gaps, the roads'
 // lines, the cottages' doors and footpaths, and what stands where, so the builder (world/village.ts), the meadow's
 // mask and the trees all read one plan: grass and trees go wherever nothing's built or trodden.
-import { CatmullRom3, Vec3 } from '../engine/api/index.ts';
+// (its parts, not the whole of the engine's API: the large map's worker draws by this plan, ui/villageSheet.worker.ts)
+import { Vec3 } from '../engine/api/math/index.ts';
+import { CatmullRom3 } from '../engine/api/shapes/curves.ts';
 import {
   CAMPFIRE, COTTAGE_DEEP, COTTAGES, ENTRANCES, GAP_HALF, HALL, NOTICE, PALISADE_LINE, RACK, ROADS, TERRACE, YARD, worldToYard,
   type Cottage, type Spot,

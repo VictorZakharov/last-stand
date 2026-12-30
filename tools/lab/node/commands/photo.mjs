@@ -32,6 +32,11 @@ export default {
       choices: PLACES,
       help: 'these alone (the houses take most of its time)',
     },
+    'gpu-worker': {
+      kind: 'switch',
+      help: 'draw WebGPU on the dedicated Bulwark worker: the photo alone is read there, photo mode\'s panel not in it '
+        + '(--canary leaves it in)',
+    },
     ...COMMON_OPTIONS,
   },
   each(side, options) {

@@ -16,7 +16,7 @@ export const INK = {
   // --- ground ---
   earth: '#6d5a3f', courtEarth: '#786446', grass: '#56743a', cobble: '#b69a63', kerb: '#d5c59e', sand: '#cdb07a', rail: '#6b4a2b',
   lawn: '#4d7736', hedge: '#2c4a25', gravel: '#c3ad7c',
-  slope: '#4a5836', wild: '#35432a', ravine: '#1d2f31', road: '#8b7752',
+  wild: '#46573a', road: '#8b7752',
   // --- wood, cloth, water, iron ---
   oak: '#8a6238', oakDark: '#5b3f25', water: '#6ea3b8', iron: '#33322f', red: '#a83a32', blue: '#3f649c', linen: '#e2d8c2',
   portal: '#7fb4ff', lampGlass: '#f2d48c',
@@ -55,23 +55,56 @@ export function circle(r: number, x = 0, z = 0): Path2D {
   return path;
 }
 
-/** a shadow's layers from its soft edge in: how wide each is stroked (a share of its softness), and how dark */
-const SHADE = [[1.7, 0.09], [0.8, 0.13]] as const;
+/** a low thing's shadow in layers from its soft edge in: how wide each is stroked (a share of its softness), and how dark. Where its
+ *  edge is more px than they hide it's laid as a tall one's: two rings stood round every lamp and turret brought closer */
+const LOW = { dark: 0.28, layers: [[1.7, 0.09], [0.8, 0.13]], px: 10 } as const;
+/** a tall one's, from this height (m): how dark, how far its edge reaches out (a share of its softness), and its layers, each so
+ *  many px wide between the least and the most of them: brought closer, the keep's was bands across the court */
+const TALL = { from: 4, dark: 0.36, out: 0.85, layers: { least: 8, most: 18, wide: 2 } };
+/** What a canvas that keeps shapes can fill besides: a shape whose edge is whole `inner` inside it and gone `outer` outside. */
+interface SoftFills { softFill(path: Path2D, inner: number, outer: number): void }
 /** The shadow of `shape` standing `high` m, down to the right on the picture however the frame is turned: laid in layers, as
  *  a canvas's own blurred one took the ward 1.1 s to paint, and the keep's roof 0.4 of it in one step. */
 function shaded(c: Ctx, metre: Metre, shape: Path2D, high: number): void {
+  const { softFill } = c as Partial<SoftFills>;
   const { a, b, c: d, d: e, e: left, f: top } = c.getTransform();
   const [soft, off] = [Math.min(1.4, 0.18 + high * 0.12), metre * Math.min(1.1, high * 0.13)];
   c.save();
   c.setTransform(a, b, d, e, left + off, top + off);
   c.lineJoin = 'round';
-  for (const [share, dark] of SHADE) {
-    c.lineWidth = soft * share;
-    c.strokeStyle = `rgba(0,0,0,${dark})`;
-    c.stroke(shape);
+  // (kept as shapes, its edge is soft at any size, and one shape)
+  if (softFill) {
+    c.fillStyle = `rgba(0,0,0,${high < TALL.from ? LOW.dark : TALL.dark})`;
+    softFill.call(c, shape, 0, soft * TALL.out);
+  } else if (high < TALL.from && soft * TALL.out * metre < LOW.px) {
+    for (const [share, dark] of LOW.layers) {
+      c.lineWidth = soft * share;
+      c.strokeStyle = `rgba(0,0,0,${dark})`;
+      c.stroke(shape);
+    }
+    c.fillStyle = `rgba(0,0,0,${LOW.dark})`;
+    c.fill(shape);
+  } else {
+    const all = boxed(-500, -500, 500, 500), outside = new Path2D(all);
+    outside.addPath(shape);
+    // (cut by the clip its edge's layers are cut by, turned about: a clip goes by whole pixels, and beside it the soft edge of a
+    //  plain fill left a bright line a pixel wide along every tall thing's shadow)
+    c.save();
+    c.clip(shape);
+    c.fillStyle = `rgba(0,0,0,${TALL.dark})`;
+    c.fill(all);
+    c.restore();
+    // (its edge's layers outside it alone, or they'd darken a rim of it past the rest. A clip masks the whole picture, a ms or
+    //  more each: every low thing's too took a step of the ward from 4 ms to 13)
+    c.clip(outside, 'evenodd');
+    const { least, most, wide } = TALL.layers;
+    const layers = Math.min(most, Math.max(least, Math.round((soft * TALL.out * metre) / wide)));
+    c.strokeStyle = `rgba(0,0,0,${1 - (1 - TALL.dark) ** (1 / layers)})`;
+    for (let nth = 1; nth <= layers; nth++) {
+      c.lineWidth = (soft * TALL.out * 2 * nth) / layers;
+      c.stroke(shape);
+    }
   }
-  c.fillStyle = 'rgba(0,0,0,.28)';
-  c.fill(shape);
   c.restore();
 }
 

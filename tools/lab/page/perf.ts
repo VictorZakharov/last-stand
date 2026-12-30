@@ -61,6 +61,7 @@ import { crowdClosedIn, crowdComing, crowdPictures, foesSeen, wholeAndCopy, type
 import { isSwarmCoreFrameActive, SC_OUT_PACKED } from '../../../src/entities/swarmCoreBridge';
 import { watchSwaps } from './perfSwaps';
 import { watchJitter } from './perfJitter';
+import { workerIfAsked } from './workerAsked';
 import { countHeroes, heroCensusLines } from './heroCensus';
 import { trianglesLines, trianglesSpent } from './trianglesSpent';
 import { filmRoundHero } from './perfFilm';
@@ -1266,10 +1267,7 @@ function holdPoolTo(bytes: number): void {
 
 export async function perf(lab: Lab, options: PerfOptions): Promise<Report> {
   if (!timeable()) throw new Error('lab: perf: this game\'s perf overlay can\'t be timed by the browser\'s clock');
-  const requested = new URLSearchParams(location.search).get('renderWorker') === '1';
-  if (requested && (!delivery.active || RUST.backend !== 'webgpu')) {
-    throw new Error(delivery.failed || 'requested renderer worker was not active');
-  }
+  workerIfAsked();
   const backToQuality = atQuality(options);
   const previousHour = heldHour();
   let failed = false;

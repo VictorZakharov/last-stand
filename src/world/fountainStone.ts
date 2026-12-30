@@ -2,8 +2,9 @@
 import { Color, floats, Geometry, mergeGeometries, Vec2 } from '../engine/api/index.ts';
 import { lathe } from '../engine/api/shapes/index.ts';
 import { mulberry } from '../util';
+import { FOUNTAIN } from './squareSizes';
 
-export const FOUNTAIN = { r: 2.75, rim: 0.36, high: 0.72, water: 0.57, floor: 0.08 };
+export { FOUNTAIN };
 export const BOWL = { foot: 1.53, r: 1.08, water: 1.92 };
 export const TOP = { foot: 2.49, r: 0.55, water: 2.75, tip: 3.38 };
 /** its spouts: how high, how far out, how far out their water lands, and (rad) half the way from one curtain to the next */

@@ -101,10 +101,15 @@ export function evenLight({ data, width, height }: { data: Uint8ClampedArray; wi
   }
 }
 
-/** `snapshot` drawn on `context`, its light evened out (`metre` px a metre), and let go. */
-export function liftedOn(context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, snapshot: ImageBitmap, metre: number): void {
-  context.drawImage(snapshot, 0, 0);
-  snapshot.close();
+/** A piece of a picture, and where it lies in it (px). */
+export interface PicturePiece { snapshot: ImageBitmap; x: number; y: number }
+
+/** `pieces` drawn on `context`, their light evened out as one (`metre` px a metre), and let go. */
+export function liftedOn(context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, pieces: readonly PicturePiece[], metre: number): void {
+  for (const { snapshot, x, y } of pieces) {
+    context.drawImage(snapshot, x, y);
+    snapshot.close();
+  }
   const { width, height } = context.canvas, image = context.getImageData(0, 0, width, height);
   evenLight(image, metre);
   context.putImageData(image, 0, 0);

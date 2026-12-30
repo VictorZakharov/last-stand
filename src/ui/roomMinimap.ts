@@ -13,7 +13,7 @@ import { LOFT } from '../data/houses/home';
 import { inOwnHouseRoom } from '../game/home';
 import { canvasOf, readCtx2d } from '../core/textures';
 import { G } from '../state';
-import { sharpPixels } from './minimapArena';
+import { sharpPixels } from './minimapSharp';
 import { PROP_LOOK, tone } from './minimapPropKit';
 import { mulberry } from '../util';
 import { roomShot, roomShotRevision, type RoomShots, type Storey } from './roomShot';

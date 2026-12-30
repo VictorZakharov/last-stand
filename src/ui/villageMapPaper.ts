@@ -19,6 +19,12 @@ const REF = 1500;
 
 const rgba = ([r, g, b]: readonly number[], alpha: number): string => `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(3)})`;
 
+/** how strong the paper's fibres are inked, and its foxing: the least and how much more */
+const GRAIN = { fibre: 0.11, fox: [0.06, 0.15] };
+
+/** `value` in steps of `step`: each pen of its own is kept with the map, and no eye tells these apart. */
+const ofPens = (value: number, step = 0.1): number => Math.max(1, Math.round(value / step)) * step;
+
 /** Smooth noise along a line: `knots` random values, eased between, `at` in 0..1 (wrapping). */
 function noiseAlong(rng: () => number, knots: number): (at: number) => number {
   const values = Array.from({ length: knots }, () => rng());
@@ -69,13 +75,12 @@ export function paperOutline(w: number, h: number): Path2D {
   return outline;
 }
 
-/** The parchment's fibres and foxing over what's on it, `strength` of their full ink: on the bare sheet in full, and
- *  again faintly over the painting, so the paint lies in the paper and not on a card over it. */
-export function paperGrain(g: CanvasRenderingContext2D, w: number, h: number, strength: number): void {
+/** The parchment's fibres and foxing, over the painting too, so the paint lies in the paper and not on a card over it. */
+export function paperGrain(g: CanvasRenderingContext2D, w: number, h: number): void {
   const rng = mulberry(977);
   const unit = w / REF;
   g.lineWidth = Math.max(0.6, unit);
-  g.strokeStyle = `rgba(120, 90, 50, ${(0.09 * strength).toFixed(3)})`;
+  g.strokeStyle = `rgba(120, 90, 50, ${GRAIN.fibre})`;
   for (let k = 0; k < 1100; k++) {
     const x = rng() * w, y = rng() * h, turn = rng() * Math.PI, long = (4 + rng() * 16) * unit;
     g.beginPath();
@@ -85,7 +90,7 @@ export function paperGrain(g: CanvasRenderingContext2D, w: number, h: number, st
   }
   for (let k = 0; k < 420; k++) {
     const x = rng() * w, y = rng() * h, r = (0.5 + rng() * 1.6) * unit;
-    g.fillStyle = `rgba(110, 74, 36, ${((0.05 + rng() * 0.12) * strength).toFixed(3)})`;
+    g.fillStyle = `rgba(110, 74, 36, ${ofPens(GRAIN.fox[0] + rng() * GRAIN.fox[1], 0.02).toFixed(2)})`;
     g.beginPath();
     g.arc(x, y, r, 0, Math.PI * 2);
     g.fill();
@@ -114,7 +119,6 @@ export function paintPaper(g: CanvasRenderingContext2D, w: number, h: number, ou
     g.fillStyle = stain;
     g.fillRect(x - r, y - r, r * 2, r * 2);
   }
-  paperGrain(g, w, h, 1);
   g.restore();
 }
 
@@ -123,6 +127,7 @@ export function ageEdges(g: CanvasRenderingContext2D, w: number, h: number, outl
   const edge = Math.min(w, h) * EDGE;
   g.save();
   g.clip(outline);
+  g.lineJoin = 'round';
   g.shadowColor = 'rgba(92, 58, 22, 0.55)';
   g.shadowBlur = edge * 2.2;
   g.strokeStyle = 'rgba(112, 76, 34, 0.45)';
@@ -206,9 +211,9 @@ function lightLeaves(g: CanvasRenderingContext2D, w: number, h: number): void {
 /** A crease along `points`: the paint rubbed off it in two or three pale strands of fibre that break and start
  *  again, a hairline of warm shade on its dark side, and flecks of paint gone in a narrow band either side.
  *  `acrossSheet`: the crease runs down the sheet (its band lies to its left and right); `dark`: which side its shade
- *  falls on (-1 before it, 1 past it); `strength`: the fold in half is the more worn. */
+ *  falls on (-1 before it, 1 past it); `strength`: the fold in half is the more worn; `thin`: a share of its width. */
 function wearCrease(g: CanvasRenderingContext2D, rng: () => number, points: number[][], unit: number,
-  acrossSheet: boolean, dark: number, strength: number): void {
+  acrossSheet: boolean, dark: number, strength: number, thin: number): void {
   g.lineCap = 'round';
   const [sideX, sideY] = acrossSheet ? [1, 0] : [0, 1];
   /** the strands' places across the crease (px of the reference), and which are being drawn now */
@@ -220,17 +225,17 @@ function wearCrease(g: CanvasRenderingContext2D, rng: () => number, points: numb
       // (a strand breaks and starts again every few segments)
       if (rng() < (running[strand] ? 0.16 : 0.3)) running[strand] = !running[strand];
       if (!running[strand]) return;
-      g.strokeStyle = rgba(WORN, Math.min(1, (0.4 + rng() * 0.5) * strength));
-      g.lineWidth = (0.55 + Math.pow(rng(), 2) * 1.5) * unit * strength;
+      g.strokeStyle = rgba(WORN, ofPens(Math.min(1, (0.4 + rng() * 0.5) * strength) * Math.sqrt(thin)));
+      g.lineWidth = ofPens(0.55 + Math.pow(rng(), 2) * 1.5) * unit * strength * thin;
       g.beginPath();
-      g.moveTo(x0 + sideX * off * unit, y0 + sideY * off * unit);
-      g.lineTo(x1 + sideX * off * unit, y1 + sideY * off * unit);
+      g.moveTo(x0 + sideX * off * unit * thin, y0 + sideY * off * unit * thin);
+      g.lineTo(x1 + sideX * off * unit * thin, y1 + sideY * off * unit * thin);
       g.stroke();
     });
     if (rng() > 0.2) {
-      const off = dark * 1.9 * unit;
-      g.strokeStyle = rgba(SHADE, Math.min(1, (0.2 + rng() * 0.24) * strength));
-      g.lineWidth = (0.6 + rng() * 0.6) * unit;
+      const off = dark * 1.9 * unit * thin;
+      g.strokeStyle = rgba(SHADE, ofPens(Math.min(1, (0.2 + rng() * 0.24) * strength)));
+      g.lineWidth = ofPens(0.6 + rng() * 0.6) * unit * thin;
       g.beginPath();
       g.moveTo(x0 + sideX * off, y0 + sideY * off);
       g.lineTo(x1 + sideX * off, y1 + sideY * off);
@@ -241,9 +246,9 @@ function wearCrease(g: CanvasRenderingContext2D, rng: () => number, points: numb
       const far = (rng() - 0.5) * 7 * unit;
       const share = rng();
       const cx = x0 + (x1 - x0) * share + sideX * far, cy = y0 + (y1 - y0) * share + sideY * far;
-      g.fillStyle = rgba(WORN, 0.3 + rng() * 0.45);
+      g.fillStyle = rgba(WORN, ofPens(0.3 + rng() * 0.45));
       g.beginPath();
-      g.ellipse(cx, cy, (0.4 + rng() * 1.3) * unit, (0.3 + rng() * 0.7) * unit, rng() * Math.PI, 0, Math.PI * 2);
+      g.ellipse(cx, cy, (0.4 + rng() * 1.3) * unit * thin, (0.3 + rng() * 0.7) * unit * thin, rng() * Math.PI, 0, Math.PI * 2);
       g.fill();
     }
   }
@@ -302,8 +307,9 @@ function wearCrossing(g: CanvasRenderingContext2D, rng: () => number, x: number,
   g.fill(hole);
 }
 
-/** The creases of the sheet's folding over what's painted on it (the sheet `w` by `h`, clipped by the caller). */
-export function wearCreases(g: CanvasRenderingContext2D, w: number, h: number): void {
+/** The creases of the sheet's folding over what's painted on it (the sheet `w` by `h`, clipped by the caller), `thin` of
+ *  their width for a sheet looked at close: three times as wide with all else, they hid what lay under them. */
+export function wearCreases(g: CanvasRenderingContext2D, w: number, h: number, thin = 1): void {
   const rng = mulberry(7331);
   const unit = w / REF;
   const { xs, ys } = foldLines(w, h);
@@ -312,7 +318,7 @@ export function wearCreases(g: CanvasRenderingContext2D, w: number, h: number): 
   lightLeaves(g, w, h);
   xs.forEach((x, fold) => {
     const dark = turnAcross(fold) === 'ridge' ? 1 : -1;
-    wearCrease(g, rng, creasePoints(rng, x, 0, x, h, unit), unit, true, dark, 1);
+    wearCrease(g, rng, creasePoints(rng, x, 0, x, h, unit), unit, true, dark, 1, thin);
   });
   for (const y of ys) {
     // (a leaf at a time: the fold in half steps a hair aside at each fold it crosses, and turns the other way)
@@ -320,7 +326,7 @@ export function wearCreases(g: CanvasRenderingContext2D, w: number, h: number): 
       const step = (rng() - 0.5) * 3 * unit;
       const dark = turnDown(column) === 'ridge' ? 1 : -1;
       const points = creasePoints(rng, column * leaf, y + step, (column + 1) * leaf, y + step, unit);
-      wearCrease(g, rng, points, unit, false, dark, 1.3);
+      wearCrease(g, rng, points, unit, false, dark, 1.3, thin);
     }
   }
   const wear = [1.35, 0.7, 1.05, 0.85, 1.2];

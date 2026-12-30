@@ -4,6 +4,7 @@
 import { Vec3 } from './sceneApi.ts';
 import { G } from '../../../src/state';
 import { ping } from '../../../src/game/ping';
+import { villageMapOpen } from '../../../src/ui/villageMap';
 import { standAt } from '../../../src/world/ground';
 import { changedPixels } from './changedPixels';
 import { onMinimap } from './coopPing';
@@ -58,6 +59,16 @@ export function coopCastleMapSeen(lab: Lab, { spots }: { spots: XZ[] }): CastleM
     const image = roundSpot(at);
     return { bright: pixelsOf(image, SHOWN.bright), dim: pixelsOf(image, SHOWN.dim) };
   });
+}
+
+/** The key `code` pressed and let go on this game, for its next frame. */
+export const coopMapKey = (lab: Lab, { code }: { code: string }): Promise<void> => lab.press(code);
+
+/** Whether this game's large map lies open, and who it says is in the keep. */
+export function coopLargeMapSeen(): { open: boolean; inside: string } {
+  const flat = !!document.querySelector('#vmap.flat:not(.hidden)');
+  const inside = document.querySelector<HTMLElement>('#vmap .vm-name.occupied .vm-inside');
+  return { open: villageMapOpen() && flat, inside: inside?.hidden ? '' : inside?.textContent ?? '' };
 }
 
 /** This game's hero pings `at`. */

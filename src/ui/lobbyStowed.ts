@@ -26,10 +26,11 @@ function shows(menu: Element): boolean {
   return !idHas('menu', 'hidden') && !idHas('menu', 'stowed');
 }
 
-/** The HUD's `under-menu` set from `menu` and the input in hand as they are now, written only as it changes. */
+/** The HUD's `under-menu` set from `menu`, the large map and the input in hand as they are now, written only as it changes. (The map
+ *  has a Close of its own too, and the buttons under it stood out half behind that and the sheet's edge.) */
 function markUnder(menu: Element): void {
   const hud = cachedId('hud');
-  const under = shows(menu) && document.body.classList.contains('touch');
+  const under = (shows(menu) || cachedId('vmap')!.classList.contains('open')) && document.body.classList.contains('touch');
   if (hud && hud.classList.contains('under-menu') !== under) hud.classList.toggle('under-menu', under);
 }
 
@@ -52,6 +53,7 @@ export function watchLobbyStowed(menu: HTMLElement): void {
   const watch = new MutationObserver(() => markUnder(menu));
   watch.observe(menu, { attributes: true, attributeFilter: ['class'] });
   watch.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  watch.observe(cachedId('vmap')!, { attributes: true, attributeFilter: ['class'] });
   menu.addEventListener('focusin', (event) => {
     if (unseenRound(menu, event.target)) (event.target as HTMLElement).blur();
   });

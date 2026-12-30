@@ -599,6 +599,16 @@ export class Engine {
         return ret !== 0;
     }
     /**
+     * What's outlined in `style` (0 to 3) stands before the page's pictures of shapes that `ui_cut_picture` names, from the next
+     * frame on, with no line of its own round it: they are left out where it shows, the hero's arms through his eyes no further
+     * than `within` m from them. A style past 3 (`u32::MAX`): nothing does.
+     * @param {number} style
+     * @param {number} within
+     */
+    before_pictures(style, within) {
+        wasm.engine_before_pictures(this.__wbg_ptr, style, within);
+    }
+    /**
      * Where the page writes the skinned meshes' bones, 16 floats each, with room for `floats`.
      * @param {number} floats
      * @returns {number}
@@ -2786,6 +2796,19 @@ export class Engine {
         return ret >>> 0;
     }
     /**
+     * A panel's picture of shapes left out where what stands before it shows (`before_pictures`), and its shade on it: two places
+     * in the UI's pixels of the screen, each the line it lies round (x, y to x, y), then how far from it at both ends of the first and of the second (0
+     * at both: none there), then how much further to where no shade falls. No numbers: nothing stands before it.
+     * @param {number} id
+     * @param {Float32Array | number[]} cut
+     */
+    ui_cut_picture(id, cut) {
+        const val2 = +id;
+        const ptr0 = passArrayF32ToWasm0(cut, wasm.__wbindgen_export);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.engine_ui_cut_picture(this.__wbg_ptr, val2, ptr0, len0);
+    }
+    /**
      * Faults planted for a harness's canary (`ui/scroll.rs`'s `Faults`; 0: none).
      * @param {number} faults
      */
@@ -2981,6 +3004,14 @@ export class Engine {
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
         }
+    }
+    /**
+     * A panel's picture is the picture of shapes `shapes`, its look's corners in that one's units (-1: of the atlas).
+     * @param {number} id
+     * @param {number} shapes
+     */
+    ui_show_shapes(id, shapes) {
+        wasm.engine_ui_show_shapes(this.__wbg_ptr, id, shapes);
     }
     /**
      * The panes `first` and `second` sharing their room by the handle `handle`, one over the other (`across`: side
@@ -3928,6 +3959,19 @@ export class Front {
         return ret >>> 0;
     }
     /**
+     * A panel's picture of shapes left out where what stands before it shows (`before_pictures`), and its shade on it: two places
+     * in the UI's pixels of the screen, each the line it lies round (x, y to x, y), then how far from it at both ends of the first and of the second (0
+     * at both: none there), then how much further to where no shade falls. No numbers: nothing stands before it.
+     * @param {number} id
+     * @param {Float32Array | number[]} cut
+     */
+    ui_cut_picture(id, cut) {
+        const val2 = +id;
+        const ptr0 = passArrayF32ToWasm0(cut, wasm.__wbindgen_export);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.front_ui_cut_picture(this.__wbg_ptr, val2, ptr0, len0);
+    }
+    /**
      * Faults planted for a harness's canary (`ui/scroll.rs`'s `Faults`; 0: none).
      * @param {number} faults
      */
@@ -4123,6 +4167,14 @@ export class Front {
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
         }
+    }
+    /**
+     * A panel's picture is the picture of shapes `shapes`, its look's corners in that one's units (-1: of the atlas).
+     * @param {number} id
+     * @param {number} shapes
+     */
+    ui_show_shapes(id, shapes) {
+        wasm.front_ui_show_shapes(this.__wbg_ptr, id, shapes);
     }
     /**
      * The panes `first` and `second` sharing their room by the handle `handle`, one over the other (`across`: side
@@ -4447,6 +4499,101 @@ export class ShapesMaking {
     free() {
         const ptr = this.__destroy_into_raw();
         wasm.__wbg_shapesmaking_free(ptr, 0);
+    }
+    /**
+     * `calls` as shapes/told.rs reads them, the `colours` they name a line each, the `sizes` of the pictures they draw (a width and
+     * a height each) and those pictures' `pixels`, one after another's. The picture is cut into squares `cell` across, each
+     * reaching `margin` past its side: half the largest pixel it's ever drawn with. Throws for calls it can't draw.
+     * @param {Float64Array | number[]} calls
+     * @param {string} colours
+     * @param {Uint32Array | number[]} sizes
+     * @param {Uint8Array | number[]} pixels
+     * @param {number} cell
+     * @param {number} margin
+     */
+    constructor(calls, colours, sizes, pixels, cell, margin) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const val5 = +cell;
+            const val6 = +margin;
+            let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
+            try {
+                ptr0 = passArrayF64ToWasm0(calls, wasm.__wbindgen_export);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = passStringToWasm0(colours, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+                len1 = WASM_VECTOR_LEN;
+                ptr2 = passArray32ToWasm0(sizes, wasm.__wbindgen_export);
+                len2 = WASM_VECTOR_LEN;
+                ptr3 = passArray8ToWasm0(pixels, wasm.__wbindgen_export);
+                len3 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr3) { wasm.__wbindgen_export3(ptr3, len3 * 1, 1); }
+                if (ptr2) { wasm.__wbindgen_export3(ptr2, len2 * 4, 4); }
+                if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 1, 1); }
+                if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 8, 8); }
+                throw e;
+            }
+            wasm.shapesmaking_new(retptr, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, val5, val6);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+            if (r2) {
+                throw takeFromExternrefTable0(r1);
+            }
+            this.__wbg_ptr = r0;
+            ShapesMakingFinalization.register(this, this.__wbg_ptr, this);
+            return this;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * Another part of it, about a millisecond's; whether there is more.
+     * @returns {boolean}
+     */
+    step() {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.shapesmaking_step(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+            if (r2) {
+                throw takeFromExternrefTable0(r1);
+            }
+            return r0 !== 0;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * Its words, whatever is left of it made.
+     * @returns {Uint32Array}
+     */
+    words() {
+        try {
+            let ptr, retptr;
+            try {
+                ptr = this.__destroy_into_raw();
+                retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            } catch (e) {
+                if (ptr) wasm.__wbg_shapesmaking_free(ptr, 1);
+                throw e;
+            }
+            wasm.shapesmaking_words(retptr, ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+            var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
+            if (r3) {
+                throw takeFromExternrefTable0(r2);
+            }
+            var v1 = getArrayU32FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export3(r0, r1 * 4, 4);
+            return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
     }
 }
 if (Symbol.dispose) ShapesMaking.prototype[Symbol.dispose] = ShapesMaking.prototype.free;
@@ -5787,6 +5934,143 @@ export function pack_mesh(positions, normals, uvs, colors, color_size, indices, 
     }
 }
 
+/**
+ * The bytes the pictures of shapes hold on the GPU.
+ * @param {Engine} engine
+ * @returns {number}
+ */
+export function shapes_bytes(engine) {
+    _assertClass(engine, Engine);
+    const ret = wasm.shapes_bytes(engine.__wbg_ptr);
+    return ret;
+}
+
+/**
+ * The parts of the atlas its labels leave (x, y, width, height each) from now on: told before a label is painted into one that was
+ * free, as what stands still of a picture of shapes is kept there (gpu/shapes_kept.rs). Untold, none is.
+ * @param {Engine} engine
+ * @param {Uint32Array | number[]} free
+ */
+export function shapes_free(engine, free) {
+    _assertClass(engine, Engine);
+    const ptr0 = passArray32ToWasm0(free, wasm.__wbindgen_export);
+    const len0 = WASM_VECTOR_LEN;
+    wasm.shapes_free(engine.__wbg_ptr, ptr0, len0);
+}
+
+/**
+ * Whether what stands still of a picture of shapes is kept as its pixels in the overlay's atlas, where no label is (it is): a
+ * harness's, to hold one to the other.
+ * @param {Engine} engine
+ * @param {boolean} on
+ */
+export function shapes_keep(engine, on) {
+    _assertClass(engine, Engine);
+    wasm.shapes_keep(engine.__wbg_ptr, on);
+}
+
+/**
+ * Of the tiles (64 pixels a side) last frame showed of a picture that stands still, how many were kept, how many there were (more,
+ * where the atlas had no room for them), and how many were painted so far.
+ * @param {Engine} engine
+ * @returns {Float64Array}
+ */
+export function shapes_kept(engine) {
+    try {
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+        _assertClass(engine, Engine);
+        wasm.shapes_kept(retptr, engine.__wbg_ptr);
+        var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+        var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+        var v1 = getArrayF64FromWasm0(r0, r1).slice();
+        wasm.__wbindgen_export3(r0, r1 * 8, 8);
+        return v1;
+    } finally {
+        wasm.__wbindgen_add_to_stack_pointer(16);
+    }
+}
+
+/**
+ * The outlines of what's drawn on a canvas `width` across, from how much of each pixel is `covered`: each how many numbers it has,
+ * then its points, from the first pixel's middle. For letters, which a worker has no face of.
+ * @param {Uint8Array | number[]} covered
+ * @param {number} width
+ * @returns {Float64Array}
+ */
+export function shapes_outlines(covered, width) {
+    try {
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+        const val2 = +width;
+        const ptr0 = passArray8ToWasm0(covered, wasm.__wbindgen_export);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.shapes_outlines(retptr, ptr0, len0, val2);
+        var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+        var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+        var v3 = getArrayF64FromWasm0(r0, r1).slice();
+        wasm.__wbindgen_export3(r0, r1 * 8, 8);
+        return v3;
+    } finally {
+        wasm.__wbindgen_add_to_stack_pointer(16);
+    }
+}
+
+/**
+ * The share of what's seen of a picture painted a frame while its size changes, the rest of it shown a little stretched, and at its
+ * own size within a few frames of coming to rest: for a slow GPU (0, as it is at first: drawn from its shapes each frame).
+ * @param {Engine} engine
+ * @param {number} share
+ */
+export function shapes_paced(engine, share) {
+    _assertClass(engine, Engine);
+    wasm.shapes_paced(engine.__wbg_ptr, share);
+}
+
+/**
+ * The picture of shapes `id` (the page's own number, from 0) is `words` from now on; none: let go, its memory with it. False for
+ * words of another build's form.
+ * @param {Engine} engine
+ * @param {number} id
+ * @param {Uint32Array | number[]} words
+ * @returns {boolean}
+ */
+export function shapes_put(engine, id, words) {
+    _assertClass(engine, Engine);
+    const val2 = +id;
+    const ptr0 = passArray32ToWasm0(words, wasm.__wbindgen_export);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.shapes_put(engine.__wbg_ptr, val2, ptr0, len0);
+    return ret !== 0;
+}
+
+/**
+ * The pipelines of pictures of shapes made ahead of the first one drawn or painted.
+ * @param {Engine} engine
+ */
+export function shapes_ready(engine) {
+    _assertClass(engine, Engine);
+    wasm.shapes_ready(engine.__wbg_ptr);
+}
+
+/**
+ * A map `across` by `down` pixels of the part `x`, `y`, `width`, `height` of the picture of shapes `shapes`, sRGB, its foot at v 0
+ * if `flip`; 0 where there's no such picture. Let go as any map is (`drop_texture`).
+ * @param {Engine} engine
+ * @param {number} shapes
+ * @param {number} x
+ * @param {number} y
+ * @param {number} width
+ * @param {number} height
+ * @param {number} across
+ * @param {number} down
+ * @param {boolean} flip
+ * @returns {number}
+ */
+export function shapes_texture(engine, shapes, x, y, width, height, across, down, flip) {
+    _assertClass(engine, Engine);
+    const ret = wasm.shapes_texture(engine.__wbg_ptr, shapes, x, y, width, height, across, down, flip);
+    return ret >>> 0;
+}
+
 export function start() {
     wasm.start();
 }
@@ -6606,7 +6890,7 @@ function __wbg_get_imports() {
                     const a = state0.a;
                     state0.a = 0;
                     try {
-                        return __wasm_bindgen_func_elem_7311(a, state0.b, arg0, arg1);
+                        return __wasm_bindgen_func_elem_7494(a, state0.b, arg0, arg1);
                     } finally {
                         state0.a = a;
                     }
@@ -7023,8 +7307,8 @@ function __wbg_get_imports() {
             return ret;
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 2018, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_7283);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 2025, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_7466);
             return ret;
         },
         __wbindgen_generic_0000000000000002: function(arg0) {
@@ -7087,14 +7371,14 @@ function __wbg_get_imports() {
     };
 }
 
-function __wasm_bindgen_func_elem_7311(arg0, arg1, arg2, arg3) {
-    wasm.__wasm_bindgen_func_elem_7311(arg0, arg1, arg2, arg3);
+function __wasm_bindgen_func_elem_7494(arg0, arg1, arg2, arg3) {
+    wasm.__wasm_bindgen_func_elem_7494(arg0, arg1, arg2, arg3);
 }
 
-function __wasm_bindgen_func_elem_7283(arg0, arg1, arg2) {
+function __wasm_bindgen_func_elem_7466(arg0, arg1, arg2) {
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
-        wasm.__wasm_bindgen_func_elem_7283(retptr, arg0, arg1, arg2);
+        wasm.__wasm_bindgen_func_elem_7466(retptr, arg0, arg1, arg2);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         if (r1) {

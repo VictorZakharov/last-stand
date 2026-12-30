@@ -14,6 +14,8 @@ import { overChanged } from './frameChanged';
 
 /** how many styles the engine outlines in at once */
 export const OUTLINE_STYLES = 4;
+/** the style of what stands before the page's pictures (`beforePictures`), no line of its own round it */
+const BEFORE_STYLE = 3;
 /** the engine's style for no outline (`outline_node`) */
 const NO_STYLE = 0xffffffff;
 /** A record's flags (Bulwark's plan.rs): drawn into the outline's mask alone, in no view; its style's place */
@@ -52,6 +54,18 @@ export function outlineForEngine(style: number, next: OutlineAsked | null): void
   // (an outline shown is drawn every frame: its glow may move; one put away, the frame after too)
   if (next || asked[style]) overChanged('the outline');
   asked[style] = next;
+}
+
+/** what stands before the page's pictures of shapes, how far from the eye it may be (m), and how far the engine was told */
+let before: readonly Node[] = [], within = 0, withinTold = 0;
+
+/** The pictures of shapes that have a `cut` (`uiCutPicture`) are left out from the next frame on where `nodes` show, pixel by
+ *  pixel: his hands, which hold one of them, drawn in the scene under it. Of his arms through his eyes, only what's nearer than
+ *  `nearer` m: the thumb before a sheet and not the fingers behind it. None: nothing stands before them. */
+export function beforePictures(nodes: readonly Node[], nearer: number): void {
+  if (nodes.length || before.length) overChanged("what's before a picture");
+  before = nodes;
+  within = nodes.length ? nearer : 0;
 }
 
 /** Nothing outlined from the next frame on, in any style. */
@@ -108,6 +122,7 @@ function tellNodes(core: Core): void {
     // (a node named in two styles keeps the first: the styles are in the page's order of what matters)
     for (const node of each.nodes) if (!nodesNow.has(node)) nodesNow.set(node, style);
   }
+  for (const node of before) if (!nodesNow.has(node)) nodesNow.set(node, BEFORE_STYLE);
   for (const [node, told] of nodesTold) {
     if (nodesNow.has(node) && node.engineId === told.id) continue;
     // (a node that left the world was let go by the engine with its outline; its id may be another's since)
@@ -176,6 +191,8 @@ export function writeOutlined(core: Core, add: (mesh: Mesh) => void, meshId: (me
     core.engine.outline_style(style, color.r, color.g, color.b, Math.min(1, each.strength), each.line, each.glow);
     for (const instance of each.instances) writeInstance(core, add, instance, style);
   }
+  if (within !== withinTold) core.engine.before_pictures(within ? BEFORE_STYLE : NO_STYLE, within);
+  withinTold = within;
   tellNodes(core);
   tellCrowd(core, meshId);
 }

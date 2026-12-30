@@ -25,6 +25,7 @@ import { dialogLeftUp } from './dialogLeftUp';
 import { leavingNothingOn } from './leavingNothingOn';
 import { mouseBack } from './uiTouch';
 import { windowStands } from './windowStands';
+import { workerIfAsked } from './workerAsked';
 import type { Found, Steps } from './uiKit';
 
 /** A state pictured: the name of its module in `uiStates/` (node/commands/ui.mjs lists them in their `order`). */
@@ -194,6 +195,8 @@ function stepSaid(state: UiState, step: string): void {
 
 /** `lab ui`'s work on one state (`playState`), a state that throws leaving nothing of its own on. */
 export async function ui(lab: Lab, options: UiOptions): Promise<Report> {
+  workerIfAsked();
+  lab.hearsWorker = true;
   // Some scenarios take a whole film inside open(). Keep their actions and
   // frames, but omit the browser readbacks for an audit of the panel work.
   const capture = lab.captureScreens;

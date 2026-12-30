@@ -7,9 +7,10 @@ import { INSIDE, UPPER } from '../../../src/data/castleKeep';
 import { ARRIVE } from '../../../src/data/castle';
 import { byFountain } from '../../../src/data/castleGarden';
 import { byWall, COURT, KEEP, KEEP_ROOF, WALLS } from '../../../src/data/castlePlan';
+import { heldHour, holdHour } from '../../../src/game/clock';
 import { standAt as standInRoom } from './decorStand';
 import { standAt } from './draws';
-import { goInto } from './roomsEntered';
+import { goInto, outOfRooms } from './roomsEntered';
 
 /** what the maps' painting has done, where the tree has them (an older one has no maps of the castle) */
 type PlaceMinimap = typeof import('../../../src/ui/placeMinimap');
@@ -106,15 +107,24 @@ export async function paintedWhole(lab: Lab): Promise<{ frames: number; ms: numb
   return { frames, ms: realNow() - from };
 }
 
-/** the hour the castle was last gone into at */
+/** the hour the castle was last gone into at, and what held it before */
 let hourShown = Number.NaN;
+let heldBefore: number | null = null;
 
 /** The hero stood at `stand`, seen over his shoulder. */
 export async function goToCastleStand(lab: Lab, stand: CastleStand): Promise<void> {
   if (G.arena.room !== stand.room || hourShown !== stand.hour) {
+    if (Number.isNaN(hourShown)) heldBefore = heldHour();
     hourShown = stand.hour;
     await standAt(lab, { biome: G.arena.biome, view: 'third', village: true, hour: stand.hour });
     await goInto(lab, stand.room);
   }
   await standInRoom(lab, stand.x, stand.z, stand.facing, 'third', stand.floor);
+}
+
+/** Out of the castle, the hour as it was before he went: left held, it was held for whatever the page checked next. */
+export function leaveCastle(): void {
+  outOfRooms();
+  if (!Number.isNaN(hourShown)) holdHour(heldBefore);
+  hourShown = Number.NaN;
 }

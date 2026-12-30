@@ -10,6 +10,7 @@ import { landingArt, landingSkills } from './scripts/landing.ts';
 import { panelCss } from './src/engine/pkg/bulwark.js';
 import { artifact, inProgress, trials, SMALL_VIEW } from './src/ui/panelStyles.ts';
 import { pwa } from './scripts/pwa.ts';
+import { workerTurns } from './scripts/workerTurns.ts';
 
 // The loading scene and gesture handler must both work before the first network-loaded module.
 const bootScript = (name: string, id: string, start: string, injectTo: 'head' | 'body') => ({
@@ -180,6 +181,9 @@ function browserBindings(page: boolean): Plugin {
   };
 }
 
+// (four at a time: from 3.4 GB at the peak to 2.4, no slower; one at a time saves 0.2 more and takes 2 s longer)
+const workerTurn = workerTurns(4);
+
 export default defineConfig({
   base: './',              // relative asset paths so dist/ works on any static host (e.g. GitHub Pages)
   plugins: [browserBindings(true), htmlParts(), keptStyles(), screenStyles(), landingSkills(),
@@ -187,7 +191,7 @@ export default defineConfig({
     bootScript('loadingArt', 'boot-art', 'installLoadingArt();', 'body'),
     bulwarkTrees(), buildStamp(), buildVersion(), landingArt(), pwa()],
   resolve: { alias: treeAliases },
-  worker: { format: 'es', plugins: () => [browserBindings(false), bulwarkTrees()] },
+  worker: { format: 'es', plugins: () => [browserBindings(false), bulwarkTrees(), workerTurn()] },
   // (a screen's styles, in its own folder, take the theme and the mixins by name as every other stylesheet does)
   css: { preprocessorOptions: { scss: { loadPaths: [fileURLToPath(new URL('./src/ui/styles/', import.meta.url))] } } },
   // (served from its source as it is, not pre-bundled: the dev server's pre-bundling is esbuild's and never meets the

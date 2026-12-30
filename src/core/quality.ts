@@ -40,6 +40,7 @@ import { setRubbleShadows } from '../fx/rubble';
 import { setReliefSteps } from './parallax';
 import { setGrassSpread, setGrassTufts } from '../world/meadow';
 import { setDrapeRounds } from '../entities/models/armor';
+import { setShapesPace } from '../engine/shapePictures';
 import { setLampQuality } from './lamps';
 import { setShadowsOnMove } from '../world/shadowsOnMove';
 import { setHdrAllowed } from './hdr';
@@ -594,6 +595,7 @@ function apply(l: QualityLevel, most = Infinity): void {
   G.arena.sunShadowChanged();
   setParticleShare(p.particles);
   setMarksMost(p.marks);
+  setShapesPace(p.mapPace);
   setGearGlowByLevel(p.gearGlow);
   setFlameSteps(p.flameSteps, p.flameLite);
   setPartyOutlineByLevel(p.partyOutline);

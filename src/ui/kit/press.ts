@@ -8,8 +8,8 @@
 // which the tooltip listens to (ui/tooltip.ts `bindTooltip`).
 import { uiCursor, uiHit } from '../../engine/ui';
 import { engineCanvas } from '../../engine/index';
-import { overPanels } from '../../core/input';
-import { panelsRemoved, type Panel } from './panel';
+import { input, overPanels } from '../../core/input';
+import { onPanes, panelsRemoved, type Panel } from './panel';
 import { pressDragged } from './scroll';
 import { seenThrough } from './forward';
 import { HeldPress } from './heldPress';
@@ -63,11 +63,13 @@ function pressableAt(x: number, y: number): Pressable | null {
   forgetGone();
   const id = uiHit(x, y);
   const p = id === null ? undefined : pressables.get(id);
-  return p && !p.mirror.disabled ? p : null;
+  if (!p || p.mirror.disabled) return null;
+  // (a finger on an overlay over a window presses the window's: `elementAt` in forward.ts)
+  return input.touchMode && onPanes(p.panel) && overPanels.element(x, y) ? null : p;
 }
 
 /** the canvas's cursors: the hand over what takes a click, the double arrow over a divider */
-export const CURSOR = { hand: 'var(--cursor-hand)', resize: 'var(--cursor-resize)' };
+export const CURSOR = { hand: 'var(--cursor-hand)', resize: 'var(--cursor-resize)', move: 'var(--cursor-move)' };
 /** the lab's canary (`lab ui --states storesSplit`): the engine's resize cursor not shown */
 export const RESIZE_CURSOR = { shown: true };
 /** the cursor a sheet's hover asks for (`wantCursor`), else the pressables' */

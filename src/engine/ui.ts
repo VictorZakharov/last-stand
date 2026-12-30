@@ -74,6 +74,8 @@ export interface PanelLook {
   radius?: Sides<number>;
   /** how much of it, and of all inside it, shows */
   opacity?: number;
+  /** the colour its picture is multiplied by (white: as painted) */
+  tint?: string;
   /** faded to nothing, its texts and all inside it are still painted, as if seen (the page's alone, never the
    *  engine's): a tab's page faded out keeps its texts, so shown again it's whole from its first frame */
   keepsTexts?: boolean;
@@ -93,8 +95,10 @@ export interface PanelLook {
   /** its border dashed, each dash this long (px) and its gap as long (CSS's `border-style: dashed`); none: solid */
   dash?: number;
   /** its picture: the overlay's atlas's corners (u, v of the top left, then of the bottom right), a tint, and how far
-   *  it reaches past its box each side (px); with none, it's rounded by the panel's corners */
-  picture?: { uv: [number, number, number, number]; tint?: string; bleed?: number };
+   *  it reaches past its box each side (px); with none, it's rounded by the panel's corners. With `shapes`, it's of that
+   *  picture of shapes instead (`shapePictures.ts`), its corners in that one's own units, less what stands before it, whose
+   *  shade `cut` lays on it (`uiCutPicture`) */
+  picture?: { uv: [number, number, number, number]; tint?: string; bleed?: number; shapes?: number; cut?: readonly number[] | null };
 }
 
 /** floats a panel's layout and look take (Bulwark's `STYLE_FLOATS`, `LOOK_FLOATS`) */
@@ -319,6 +323,21 @@ export function uiRelook(id: number, look: Float32Array): void {
     rectCache.change(id);
   }
   engine()?.ui_relook(id, look);
+}
+
+/** A panel's picture is of the picture of shapes `shapes` (`shapePictures.ts`), its look's corners in that one's own units; null: of
+ *  the atlas, as every panel is made. */
+export function uiShowShapes(id: number, shapes: number | null): void {
+  overChanged(`panel ${id}'s picture of shapes`);
+  engine()?.ui_show_shapes(id, shapes ?? -1);
+}
+
+/** A panel's picture of shapes left out where what stands before it shows (`beforePictures`), and its shade on it: two places,
+ *  each a line's two ends (css px of the window), then how far from it at either end, the first's and the second's, then how much
+ *  further to where no shade falls; null: nothing stands before it. */
+export function uiCutPicture(id: number, cut: readonly number[] | null): void {
+  overChanged(`panel ${id}'s picture cut`);
+  engine()?.ui_cut_picture(id, new Float32Array(cut ?? []));
 }
 
 /** Turn an atlas picture inside its existing parent clip. */

@@ -17,8 +17,9 @@ import { partnersInHouses } from '../net/session';
 import { G } from '../state';
 import type { RoomId } from '../data/houses';
 import type { Vec3 } from '../engine/api/index.ts';
-import type { MapFloor, MapWay, PlaceMap } from '../world/placeMap';
-import { cameraOver, withoutBodies } from './roomShot';
+import type { FloorPicture, MapFloor, MapWay, PlaceMap } from '../world/placeMap';
+import { floorAlone } from './floorShot';
+import { cameraOver } from './roomShot';
 import { squareRead } from './squareRead';
 import { LIGHTS, MOONLIT } from './villageMinimapNight';
 
@@ -148,6 +149,12 @@ export function stepPlaceMap(map: PlaceMap): void {
 export const placeMapWhole = (map: PlaceMap): boolean =>
   keptOf(map).floors.every(({ done }, nth) => done || !map.floors[nth].paint);
 
+/** Floor `nth` as it's painted, for the place's large map (placeSheets.ts); `whole` once it's as it will stay. Null till there's some of it. */
+export function floorPicture(map: PlaceMap, nth: number): (FloorPicture & { whole: boolean }) | null {
+  const { sizes, done } = keptOf(map).floors[nth];
+  return sizes.length === 3 ? { floor: nth, picture: sizes[0], reach: reachOf(map), whole: done } : null;
+}
+
 /** What's been drawn on `c` drawn now: a canvas keeps it as a list till it's read, and a floor painted in slices of 3 ms then
  *  took a frame of a second as it was first laid. */
 const drawnNow = (c: CanvasRenderingContext2D): void => { c.getImageData(0, 0, 1, 1); };
@@ -234,7 +241,7 @@ function layPicture(c: CanvasRenderingContext2D, map: PlaceMap, picture: CanvasI
 /** Asks the next frame for the first floor of `order` still without its picture, once the place is on the card. */
 function askPicture(kept: Kept, order: readonly number[]): void {
   const { map } = kept;
-  if (pending && frameApart.take !== pending) pending = null;
+  if (pending && frameApart.take !== pending && frameApart.coming !== pending) pending = null;
   if (pending || reading || frameApart.take) return;
   const wants = (floor: MapFloor, { done, picture }: Painted): boolean => floor.cut !== undefined && !done && !picture;
   const nth = order.find((one) => wants(map.floors[one], kept.floors[one]));
@@ -244,8 +251,8 @@ function askPicture(kept: Kept, order: readonly number[]): void {
   const { x, z } = map.round;
   const floor = kept.floors[nth];
   const asked: Ask = {
-    camera: cameraOver(x, z, reachOf(map), map.floors[nth].cut!),
-    around: (draw) => withoutBodies(() => (map.drawnWhole ? map.drawnWhole(nth, draw) : draw())),
+    camera: cameraOver(x, z, reachOf(map), map.floors[nth].cut!, map.floors[nth].high),
+    around: (draw) => floorAlone(map, nth, draw),
     sceneAlone: true, whole: true,
     drawn(engine) {
       pending = null;

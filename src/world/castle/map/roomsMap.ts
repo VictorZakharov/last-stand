@@ -26,6 +26,10 @@ const AROUND: Readonly<Record<Around, { ground: string; blots: readonly string[]
 const LOOK = { mass: '#6f675a', floor: '#6b4e31', flags: '#7d7362', wall: '#cbbfa5', arch: '#a8987a', ink: 'rgba(10,8,6,.92)', steps: '#c2b28c', post: '#ddd2b6', way: '#837047', front: '#9c937f' };
 /** where a floor is cut, over it (m): over what's stood on it, under the lintels */
 export const CUT_AT = 2;
+/** the way out through the south wall: how wide each way of its middle, and how far past the wall (m) */
+export const DOOR = { half: 1.35, out: 0.1 };
+/** the box round its rooms, their walls' faces with them (m) */
+const ROOMS_WITHIN = [[-INSIDE.x - 0.3, -INSIDE.z - 0.3], [INSIDE.x + 0.3, INSIDE.z + 0.3]] as const;
 
 /** A stretch of an inner wall between its doorways. */
 function stretches({ from, to, doors }: InnerWall): [number, number][] {
@@ -116,11 +120,13 @@ export interface KeepFloor<Id extends string> {
   high?: number;
   /** a way out through the south wall, at its middle */
   door?: boolean;
+  /** a door in its west wall that's kept barred: where (z), and half its width (m) */
+  barred?: { at: number; half: number };
   /** what's round it, past the keep's walls */
   around: Around;
   /** what holds its vaults or galleries up, and how thick (m) */
   columns?: { at: readonly (readonly [x: number, z: number])[]; r: number };
-  /** what's of the floor below, seen over its edge */
+  /** what's its own to draw over the picture: the stair the picture cuts, the floor below seen over its edge */
   open?(c: Ctx, metre: Metre): void;
   /** its rooms' floors till the picture is taken: paved, not boarded */
   paved?: readonly Id[];
@@ -129,10 +135,26 @@ export interface KeepFloor<Id extends string> {
   ways?: readonly MapWay[];
 }
 
-export function keepFloor<Id extends string>(floor: KeepFloor<Id>): MapFloor {
+/** One as the keep's maps have it: `rooms` the shape of them all, its corners cut across; `outs` the ways through its outer walls,
+ *  a little past them. */
+export interface KeptFloor extends MapFloor { rooms(): Path2D; outs(): Path2D }
+
+/** The ways through a floor's outer walls: its front door's, and a barred door's. */
+function waysOut({ door, barred }: Pick<KeepFloor<string>, 'door' | 'barred'>): Path2D {
+  const { half, deep } = KEEP, ways = new Path2D();
+  if (door) ways.addPath(boxed(-DOOR.half, INSIDE.z - 0.24, DOOR.half, deep + DOOR.out));
+  if (barred) ways.addPath(boxed(-half - DOOR.out, barred.at - barred.half, -INSIDE.x + 0.24, barred.at + barred.half));
+  return ways;
+}
+
+export function keepFloor<Id extends string>(floor: KeepFloor<Id>): KeptFloor {
   const { arches, to } = floor;
   return {
+    outs: () => waysOut(floor),
+    rooms: () => floorShape(arches),
+    high: floor.high,
     cut: (floor.high ?? 0) + CUT_AT,
+    within: ROOMS_WITHIN,
     paint: (c, painting) => paintFloor(c, painting, floor),
     ways: [
       ...arches.flatMap(({ corner, way }): MapWay[] => {
@@ -204,12 +226,15 @@ function* paintFloor<Id extends string>(c: Ctx, { metre, reach, pictured, lay }:
   // --- what's between them ---
   outlined(c, metre, rooms, 0.42, LOOK.ink);
   outlined(c, metre, rooms, 0.24, LOOK.wall);
-  if (floor.door) {
-    const way = boxed(-1.35, INSIDE.z - 0.24, 1.35, deep + 0.1);
+  if (floor.door || floor.barred) {
     c.fillStyle = stonesOf(c, metre, INK.paleFlag, 0.6, { seed: 94 });
-    c.fill(way);
-    lined(c, [[-1.35, INSIDE.z - 0.2], [-1.35, deep]], 0.2, LOOK.ink);
-    lined(c, [[1.35, INSIDE.z - 0.2], [1.35, deep]], 0.2, LOOK.ink);
+    c.fill(waysOut(floor));
+  }
+  if (floor.door) for (const side of [-DOOR.half, DOOR.half]) lined(c, [[side, INSIDE.z - 0.2], [side, deep]], 0.2, LOOK.ink);
+  if (floor.barred) {
+    const { at, half: wide } = floor.barred;
+    for (const side of [at - wide, at + wide]) lined(c, [[-half, side], [-INSIDE.x + 0.2, side]], 0.16, LOOK.ink);
+    standing(c, metre, boxed(-INSIDE.x - 0.34, at - wide, -INSIDE.x + 0.02, at + wide), INK.oak, 0.4);
   }
   const drawn = plan.walls.filter((wall) => wall.up === up);
   const runs = new Path2D();

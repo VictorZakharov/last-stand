@@ -18,19 +18,18 @@ import {
   YARD_DUMMY_FACING, portalPlace, type Spot,
 } from '../data/village';
 import { YARD_DRESSING, type YardPiece } from '../data/yardDressing';
-import { RING as FIRE_RING } from '../world/fireRing';
-import { FOUNTAIN } from '../world/fountain';
+import { FIRE_RING, FOUNTAIN } from '../world/squareSizes';
 import {
   COTTAGE, PODIUM, SQUARE_EDGE, TOMB, footpathOf, fromGap, palisadePolygon, roadLines,
 } from '../world/villagePlan';
 import { canvasOf, readCtx2d } from '../core/textures';
 import { villageTrees } from '../world/villageTreesSeen';
 import { crown, PROP_LOOK } from './minimapProps';
-import { atMostPixels, GATE_MOUTH, gateMark, MOST_PX, sharpPixels, sharpWanted, stepped } from './minimapArena';
+import { atMostPixels, GATE_MOUTH, gateMark, MOST_PX, sharpPixels, sharpWanted, stepped } from './minimapSharp';
 import { DETAIL_FROM, fountainDetail, mottleGround, paveInStones, roofCourses } from './villageMinimapDetail';
 import { drawHallColumnsByNight, drawHallInside } from './villageMinimapHall';
 import { dimForNight, lightTheNight, minimapNight } from './villageMinimapNight';
-import { drawStreetLamps, lampsKey } from './villageMinimapLamps';
+import { drawStreetLamps, lampsKey, type StreetLamps } from './villageMinimapLamps';
 import { drawRuins } from './villageMinimapRuins';
 import { looseStamp, MINIMAP_STAMPS } from './minimapStamps';
 import { mulberry } from '../util';
@@ -102,6 +101,8 @@ interface Drawing {
   /** the wood's crowns given form as the groves' are (the M map's, drawn large: on the minimap they're flat, as
    *  small and close their outlines and shadows went black) */
   formedWood?: boolean;
+  /** its street lamps, where they aren't the game's to ask for (the large map's worker) */
+  lamps?: StreetLamps;
 }
 
 /** A picture of the village kept as drawn, and what it was drawn for. */
@@ -480,7 +481,7 @@ function drawVillage(c: CanvasRenderingContext2D, drawing: Drawing, day?: HTMLCa
 }
 
 function drawDay(c: CanvasRenderingContext2D, drawing: Drawing, cover: number): void {
-  const { s, detail } = drawing;
+  const { s, detail, lamps } = drawing;
   if (detail) {
     mottleGround(c, s, cover, () => traceFence(c, s));
   } else {
@@ -509,7 +510,7 @@ function drawDay(c: CanvasRenderingContext2D, drawing: Drawing, cover: number): 
   drawRuins(c, s);
   drawTrees(c, drawing);
   drawBuilt(c, s, detail);
-  drawStreetLamps(c, s);
+  drawStreetLamps(c, s, lamps);
   dot(c, s, 0, 0, FOUNTAIN.r * s + RIM_WIDTH, STONE);
   dot(c, s, 0, 0, FOUNTAIN.r * s, WATER);
   if (detail) fountainDetail(c, s, FOUNTAIN.r, RIM_WIDTH);
@@ -521,14 +522,14 @@ function drawDay(c: CanvasRenderingContext2D, drawing: Drawing, cover: number): 
  * size given in px in its drawing grows with it and the two read alike; each portal its real size. The paving's
  * layer is as large as `c`'s canvas, so the minimap's own is put back after: kept, a 4K sheet's was 42 MB.
  */
-export function drawVillagePlan(c: CanvasRenderingContext2D, metre: number): void {
+export function drawVillagePlan(c: CanvasRenderingContext2D, metre: number, lamps?: StreetLamps): void {
   const s = villageMinimapScale(PLAN_REF);
   const larger = metre / s;
   const kept = paving;
   paving = null;
   c.save();
   c.scale(larger, larger);
-  drawVillage(c, { s, detail: true, near: null, night: false, formedWood: true });
+  drawVillage(c, { s, detail: true, near: null, night: false, formedWood: true, lamps });
   for (const id of BIOME_IDS) drawPortal(c, s, larger, id);
   c.restore();
   paving = kept;

@@ -137,6 +137,12 @@ export class Engine {
      */
     baking(): boolean;
     /**
+     * What's outlined in `style` (0 to 3) stands before the page's pictures of shapes that `ui_cut_picture` names, from the next
+     * frame on, with no line of its own round it: they are left out where it shows, the hero's arms through his eyes no further
+     * than `within` m from them. A style past 3 (`u32::MAX`): nothing does.
+     */
+    before_pictures(style: number, within: number): void;
+    /**
      * Where the page writes the skinned meshes' bones, 16 floats each, with room for `floats`.
      */
     bones(floats: number): number;
@@ -964,6 +970,12 @@ export class Engine {
      */
     ui_cursor(x: number, y: number): number;
     /**
+     * A panel's picture of shapes left out where what stands before it shows (`before_pictures`), and its shade on it: two places
+     * in the UI's pixels of the screen, each the line it lies round (x, y to x, y), then how far from it at both ends of the first and of the second (0
+     * at both: none there), then how much further to where no shade falls. No numbers: nothing stands before it.
+     */
+    ui_cut_picture(id: number, cut: Float32Array | number[]): void;
+    /**
      * Faults planted for a harness's canary (`ui/scroll.rs`'s `Faults`; 0: none).
      */
     ui_faults(faults: number): void;
@@ -1032,6 +1044,10 @@ export class Engine {
      * empty where it's none.
      */
     ui_scrolled(id: number): Float32Array;
+    /**
+     * A panel's picture is the picture of shapes `shapes`, its look's corners in that one's units (-1: of the atlas).
+     */
+    ui_show_shapes(id: number, shapes: number): void;
     /**
      * The panes `first` and `second` sharing their room by the handle `handle`, one over the other (`across`: side
      * by side), each keeping `least_first` and `least_second` of it (the UI's pixels), the first `share` of both as
@@ -1325,6 +1341,12 @@ export class Front {
      */
     ui_cursor(x: number, y: number): number;
     /**
+     * A panel's picture of shapes left out where what stands before it shows (`before_pictures`), and its shade on it: two places
+     * in the UI's pixels of the screen, each the line it lies round (x, y to x, y), then how far from it at both ends of the first and of the second (0
+     * at both: none there), then how much further to where no shade falls. No numbers: nothing stands before it.
+     */
+    ui_cut_picture(id: number, cut: Float32Array | number[]): void;
+    /**
      * Faults planted for a harness's canary (`ui/scroll.rs`'s `Faults`; 0: none).
      */
     ui_faults(faults: number): void;
@@ -1393,6 +1415,10 @@ export class Front {
      * empty where it's none.
      */
     ui_scrolled(id: number): Float32Array;
+    /**
+     * A panel's picture is the picture of shapes `shapes`, its look's corners in that one's units (-1: of the atlas).
+     */
+    ui_show_shapes(id: number, shapes: number): void;
     /**
      * The panes `first` and `second` sharing their room by the handle `handle`, one over the other (`across`: side
      * by side), each keeping `least_first` and `least_second` of it (the UI's pixels), the first `share` of both as
@@ -1502,9 +1528,22 @@ export class Legs {
  * A picture's words being made.
  */
 export class ShapesMaking {
-    private constructor();
     free(): void;
     [Symbol.dispose](): void;
+    /**
+     * `calls` as shapes/told.rs reads them, the `colours` they name a line each, the `sizes` of the pictures they draw (a width and
+     * a height each) and those pictures' `pixels`, one after another's. The picture is cut into squares `cell` across, each
+     * reaching `margin` past its side: half the largest pixel it's ever drawn with. Throws for calls it can't draw.
+     */
+    constructor(calls: Float64Array | number[], colours: string, sizes: Uint32Array | number[], pixels: Uint8Array | number[], cell: number, margin: number);
+    /**
+     * Another part of it, about a millisecond's; whether there is more.
+     */
+    step(): boolean;
+    /**
+     * Its words, whatever is left of it made.
+     */
+    words(): Uint32Array;
 }
 
 /**
@@ -1775,6 +1814,58 @@ export function legs_ground(levels: Float64Array | number[], edges: Float64Array
  */
 export function pack_mesh(positions: Float32Array | number[], normals: Float32Array | number[], uvs: Float32Array | number[], colors: Float32Array | number[], color_size: number, indices: Uint32Array | number[], joints: Uint16Array | number[], weights: Float32Array | number[]): Uint8Array;
 
+/**
+ * The bytes the pictures of shapes hold on the GPU.
+ */
+export function shapes_bytes(engine: Engine): number;
+
+/**
+ * The parts of the atlas its labels leave (x, y, width, height each) from now on: told before a label is painted into one that was
+ * free, as what stands still of a picture of shapes is kept there (gpu/shapes_kept.rs). Untold, none is.
+ */
+export function shapes_free(engine: Engine, free: Uint32Array | number[]): void;
+
+/**
+ * Whether what stands still of a picture of shapes is kept as its pixels in the overlay's atlas, where no label is (it is): a
+ * harness's, to hold one to the other.
+ */
+export function shapes_keep(engine: Engine, on: boolean): void;
+
+/**
+ * Of the tiles (64 pixels a side) last frame showed of a picture that stands still, how many were kept, how many there were (more,
+ * where the atlas had no room for them), and how many were painted so far.
+ */
+export function shapes_kept(engine: Engine): Float64Array;
+
+/**
+ * The outlines of what's drawn on a canvas `width` across, from how much of each pixel is `covered`: each how many numbers it has,
+ * then its points, from the first pixel's middle. For letters, which a worker has no face of.
+ */
+export function shapes_outlines(covered: Uint8Array | number[], width: number): Float64Array;
+
+/**
+ * The share of what's seen of a picture painted a frame while its size changes, the rest of it shown a little stretched, and at its
+ * own size within a few frames of coming to rest: for a slow GPU (0, as it is at first: drawn from its shapes each frame).
+ */
+export function shapes_paced(engine: Engine, share: number): void;
+
+/**
+ * The picture of shapes `id` (the page's own number, from 0) is `words` from now on; none: let go, its memory with it. False for
+ * words of another build's form.
+ */
+export function shapes_put(engine: Engine, id: number, words: Uint32Array | number[]): boolean;
+
+/**
+ * The pipelines of pictures of shapes made ahead of the first one drawn or painted.
+ */
+export function shapes_ready(engine: Engine): void;
+
+/**
+ * A map `across` by `down` pixels of the part `x`, `y`, `width`, `height` of the picture of shapes `shapes`, sRGB, its foot at v 0
+ * if `flip`; 0 where there's no such picture. Let go as any map is (`drop_texture`).
+ */
+export function shapes_texture(engine: Engine, shapes: number, x: number, y: number, width: number, height: number, across: number, down: number, flip: boolean): number;
+
 export function start(): void;
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
@@ -1822,6 +1913,7 @@ export interface InitOutput {
     readonly engine_bake_lights: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => number;
     readonly engine_bake_step: (a: number) => number;
     readonly engine_baking: (a: number) => number;
+    readonly engine_before_pictures: (a: number, b: number, c: number) => void;
     readonly engine_bones: (a: number, b: number) => number;
     readonly engine_breakdown: (a: number, b: number) => void;
     readonly engine_breakdown_by_shader: (a: number, b: number) => void;
@@ -2009,6 +2101,7 @@ export interface InitOutput {
     readonly engine_temporal_resolved: (a: number) => number;
     readonly engine_ui_content: (a: number, b: number, c: number, d: number) => void;
     readonly engine_ui_cursor: (a: number, b: number, c: number) => number;
+    readonly engine_ui_cut_picture: (a: number, b: number, c: number, d: number) => void;
     readonly engine_ui_faults: (a: number, b: number) => void;
     readonly engine_ui_finger_dragged: (a: number) => number;
     readonly engine_ui_held_handle: (a: number) => number;
@@ -2026,6 +2119,7 @@ export interface InitOutput {
     readonly engine_ui_scroll_bar: (a: number, b: number, c: number) => void;
     readonly engine_ui_scroll_to: (a: number, b: number, c: number, d: number) => void;
     readonly engine_ui_scrolled: (a: number, b: number, c: number) => void;
+    readonly engine_ui_show_shapes: (a: number, b: number, c: number) => void;
     readonly engine_ui_split: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => void;
     readonly engine_ui_split_by: (a: number, b: number, c: number) => void;
     readonly engine_ui_split_share: (a: number, b: number) => number;
@@ -2099,6 +2193,7 @@ export interface InitOutput {
     readonly front_take_panels: (a: number, b: number) => void;
     readonly front_ui_content: (a: number, b: number, c: number, d: number) => void;
     readonly front_ui_cursor: (a: number, b: number, c: number) => number;
+    readonly front_ui_cut_picture: (a: number, b: number, c: number, d: number) => void;
     readonly front_ui_faults: (a: number, b: number) => void;
     readonly front_ui_finger_dragged: (a: number) => number;
     readonly front_ui_held_handle: (a: number) => number;
@@ -2116,6 +2211,7 @@ export interface InitOutput {
     readonly front_ui_scroll_bar: (a: number, b: number, c: number) => void;
     readonly front_ui_scroll_to: (a: number, b: number, c: number, d: number) => void;
     readonly front_ui_scrolled: (a: number, b: number, c: number) => void;
+    readonly front_ui_show_shapes: (a: number, b: number, c: number) => void;
     readonly front_ui_split: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => void;
     readonly front_ui_split_by: (a: number, b: number, c: number) => void;
     readonly front_ui_split_share: (a: number, b: number) => number;
@@ -2147,6 +2243,18 @@ export interface InitOutput {
     readonly legs_update: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => void;
     readonly legs_walking: (a: number) => number;
     readonly pack_mesh: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number) => void;
+    readonly shapes_bytes: (a: number) => number;
+    readonly shapes_free: (a: number, b: number, c: number) => void;
+    readonly shapes_keep: (a: number, b: number) => void;
+    readonly shapes_kept: (a: number, b: number) => void;
+    readonly shapes_outlines: (a: number, b: number, c: number, d: number) => void;
+    readonly shapes_paced: (a: number, b: number) => void;
+    readonly shapes_put: (a: number, b: number, c: number, d: number) => number;
+    readonly shapes_ready: (a: number) => void;
+    readonly shapes_texture: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => number;
+    readonly shapesmaking_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => void;
+    readonly shapesmaking_step: (a: number, b: number) => void;
+    readonly shapesmaking_words: (a: number, b: number) => void;
     readonly sightlines_cast: (a: number, b: number, c: number, d: number, e: number, f: number, g: any) => void;
     readonly sightlines_new: (a: number, b: number) => number;
     readonly sightlines_reach: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
@@ -2270,12 +2378,12 @@ export interface InitOutput {
     readonly windfield_count: (a: number) => number;
     readonly windfield_draw: (a: number, b: number, c: number, d: number) => void;
     readonly windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly __wasm_bindgen_func_elem_1931: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1931_481: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1931_482: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_3440: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_3465: (a: number, b: number, c: any, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1928: (a: number, b: number, c: any) => void;
+    readonly __wasm_bindgen_func_elem_2114: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_2114_498: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_2114_499: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_3623: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_3648: (a: number, b: number, c: any, d: any) => void;
+    readonly __wasm_bindgen_func_elem_2111: (a: number, b: number, c: any) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number, b: number, c: number) => void;
@@ -2496,6 +2604,8 @@ export declare const delivery: {
     trace:string;webgl:boolean;active:boolean;sent:number;shown:number;replaced:number;failed:string;
     rigJobs:number;poses:number;hierarchies:number;observe:null|((read:Delivered)=>void);
     input:null|(()=>void);drain:null|((pictureOnly?:boolean)=>Promise<void>);
+    /** Set before a draw, takes that draw's picture for itself. It is never replaced and never shown. The taker closes it. */
+    apart:null|((picture:ImageBitmap)=>void);
 };
 export interface AsideCount {leftOut():void;done(why?:string):void}
 export declare class WebglAside {
@@ -2504,7 +2614,14 @@ export declare class WebglAside {
 }
 export declare function webglBindings(gl:WebGL2RenderingContext,on:boolean):void;
 export declare function linksAsideOn(canvas:HTMLCanvasElement,report:(kept:boolean)=>AsideCount):()=>WebglAside|null;
-export declare function threaded(canvas:HTMLCanvasElement,front:Front,memory:WebAssembly.Memory,clock?:()=>number,gpu?:boolean):Promise<Engine>;
+/** The calls that draw pictures of shapes, on the engine a worker draws with. Its readings are the last picture's. */
+export interface WorkerShapes {
+    shapes_put(id:number,words:Uint32Array):boolean;
+    shapes_texture(shapes:number,x:number,y:number,width:number,height:number,across:number,down:number,flip:boolean):number;
+    shapes_ready():void;shapes_keep(on:boolean):void;shapes_free(free:Uint32Array):void;shapes_paced(share:number):void;
+    shapes_bytes():number;shapes_kept():Float64Array;
+}
+export declare function threaded(canvas:HTMLCanvasElement,front:Front,memory:WebAssembly.Memory,clock?:()=>number,gpu?:boolean):Promise<Engine&WorkerShapes>;
 export declare function workerFactory(factory:(webgl:boolean,kind:'mesh'|'render')=>Worker):void;
 export declare function serveBrowser(backend:{default:()=>Promise<unknown>;Engine:unknown;SkinBatch:unknown;pack_mesh:unknown},webgl:boolean,kind:string):void;
-// Generated binding SHA256 ec9e0bb80bd2deded22585736d889dff62587d1a9017f9aae7ff80d9ed71d6c6
+// Generated binding SHA256 c6d64e68040286a67c968cf407a16e2c438dea516f486bfd507a44c5d8a05679

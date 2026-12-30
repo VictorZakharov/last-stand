@@ -53,6 +53,18 @@ loaded... so that main gameplay is not affected while we build it", "users can t
 Each step's screen is pictured into `out/pwa/castle/`. With `--canary` the choice is made before he comes (he's asked
 nothing, and told nothing at an arch that's lit) and one of its files is fetched by the page: each must be found.
 
+Then its large map (`node/pwaCastleMap.mjs`; `--part map` runs it alone, some 50 s): the castle on from the start, he goes
+into the keep, opens the map there on a 1920x1080 window and turns the wheel to its closest as soon as it lies flat. Its
+middle is read every tenth of a second from the wheel's stop on: the first reading must have 95% of the most detail it comes
+to, and so must the first after it's put away and opened again. A worker draws the map, which a build
+bundles in a way of its own, so the dev server's checks (`ui --states castleMapZoom`) can't say it comes here. (From the
+owner: "low detail when zoomed", "you haven't fixed the blur yet ?", "it should redraw without me seeing blur first".)
+Its frames are timed as it unfolds: none over 60 ms, and of five openings more, the longest frame of most of them 30 at the
+most (one alone may meet the browser's own garbage collection, 45 ms on the lent 4080). Over that, it's opened once more
+under a trace of the browser, and the long tasks in that frame are said (`node/heldFrames.mjs`): that's how 104 pictures
+unpacked at once were found, when the map was kept as pixels and the page's own clock said only that a frame came late. `map-first.png`, `map-last.png`
+and `map-again-first.png` are its readings. The canary's worker never comes, and its page is held 80 ms as it unfolds.
+
 Last, a preview taken down (`node/pwaGone.mjs`; `--part gone` runs it alone, this tree's build the only one made). This
 tree's build is served at three host names given to this PC (`--host-resolver-rules`), since the worker goes by its
 host (`scripts/previewGone.ts`): a PR's preview, `pr-1.ls.wellscoped.dev`, a commit build's,

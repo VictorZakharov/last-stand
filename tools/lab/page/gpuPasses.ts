@@ -25,6 +25,7 @@ import {
 } from './gpuTurns';
 import { standAt, VILLAGE_FACING } from './draws';
 import { goInto, standAt as standInRoom } from './decorStand';
+import { mapOpenAt, mapPutBack, mapSheetTimed } from './mapTimed';
 import { moreMayStand } from './crowdTimes';
 import { waveCome, waveLine } from './perfWave';
 import { passTargetLines } from './passTargets';
@@ -48,6 +49,8 @@ export interface PassesCommand {
   targets?: boolean;
   /** with `village`, on the hero selection screen */
   heroes?: boolean;
+  /** with `village`, the large map open, so many times closer, and its sheet timed by itself (`mapTimed.ts`) */
+  map?: number;
   /** with `village`, the house's room he stands in, `at` a spot of its floor (its middle by default) */
   room?: RoomId;
   /** the device played (node/devices.mjs): its frame is this GPU's times `readTimes` */
@@ -132,7 +135,7 @@ function screenParts(): ScenePart[] {
 }
 
 /** The parts `wanted` timed in the whole frame, each taken out and put back in turns, as lines under `head`. */
-async function turnLines(head: string, wanted: ScenePart[]): Promise<string[]> {
+async function turnLines(head: string, wanted: ScenePart[], draw = render): Promise<string[]> {
   const lines = [`  ${head}, each taken out of the whole frame in turns (what it takes, ± how far it may be off):`];
   for (const part of wanted) {
     if (part.untimed) {
@@ -140,7 +143,7 @@ async function turnLines(head: string, wanted: ScenePart[]): Promise<string[]> {
       continue;
     }
     try {
-      const cost = await costInTurns(part.change, render, TURNS);
+      const cost = await costInTurns(part.change, draw, TURNS);
       if (!cost) continue;
       const said = sure(cost) ? '' : ', not told apart from nothing';
       const sides = fenced() ? ` (${cost.on.toFixed(1)} with, ${cost.off.toFixed(1)} without)` : '';
@@ -217,12 +220,14 @@ export async function gpuPasses(lab: Lab, command: PassesCommand): Promise<Repor
   // (a boot's watch on each pass is a wait a pass: off while the frame is timed whole)
   if (window.__labGpuWatch) window.__labGpuWatch.on = false;
   await steadyLight(lab);
+  if (command.map) await mapOpenAt(lab, command.map);
   lab.drawing = drawing;
   // (pictured as the browser shows it: an A/B's sides compared pixel by pixel, a cost cut keeping the look)
   const pictured = await lab.screen('the frame timed');
   lab.drawing = true;
   const lines = [`${placeOf(command)} ${command.view}, `
     + `${quality.qualityLevel()}, ${innerWidth * devicePixelRatio}x${innerHeight * devicePixelRatio} drawn`
+    + (command.map ? `, the large map open ${command.map} times closer` : '')
     + (command.paused ? ', paused' : '')];
   if (come) lines.push(waveLine(come));
   const problems: string[] = [];
@@ -255,6 +260,7 @@ export async function gpuPasses(lab: Lab, command: PassesCommand): Promise<Repor
       lines.push(moved.text);
       problems.push(...moved.problems);
     }
+    if (command.map) lines.push(...await mapSheetTimed(turnLines));
     if (command.features) {
       const shading = frameParts().filter((part) => SHADING.test(part.name));
       lines.push(...await turnLines('the lit shading\'s parts', shading));
@@ -265,6 +271,7 @@ export async function gpuPasses(lab: Lab, command: PassesCommand): Promise<Repor
       lines.push(...await turnLines(`the parts like ${command.turns}`, wanted));
     }
   } finally {
+    if (command.map) mapPutBack();
     lab.drawing = drawing;
     G.paused = false;
     crowdBack();

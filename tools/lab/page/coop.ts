@@ -71,7 +71,7 @@ export {
   coopChairStop, coopChairWatch,
 } from './coopChair';
 export {
-  coopCastleMapChanged, coopCastleMapPing, coopCastleMapSeen, coopCastleMapStand,
+  coopCastleMapChanged, coopCastleMapPing, coopCastleMapSeen, coopCastleMapStand, coopLargeMapSeen, coopMapKey,
 } from './coopCastleMap';
 export { coopChess } from './coopChess';
 export {

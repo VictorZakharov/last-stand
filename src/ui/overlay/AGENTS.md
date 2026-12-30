@@ -51,6 +51,9 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   1,071 labels). Sized by the finest label alone, one left at a phone's ratio would keep a phone's atlas.
 - **A dev build's "the label atlas is full" ends with what holds it** (`ATLAS_HELD`: the slots by size, their share
   and one label of each, `Label.about`): read that before looking for the label refused, which is seldom the cause.
+- **What no slot was placed in is the engine's to keep a still picture of shapes in** (`freeParts`, told in `sendPainted` before the
+  frame's paints: the large map's tiles, `docs/agents/village-map.md`): the shelves' ends and the rows under them. It's cleared as a
+  slot comes there, so nothing here asks whether it's in use.
 - **Every slot has clear pixels on its four sides** (`GUTTER` in `atlas.ts`), those along the atlas's own edges too: a
   picture there was sampled past its edge with its own row again, and the guide's tabs had a top edge up to 22 levels
   lighter wherever a repack put them there (`lab guidewalk --still`).

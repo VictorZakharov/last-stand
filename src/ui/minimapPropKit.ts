@@ -259,6 +259,25 @@ export function limb(x0: number, z0: number, w0: number, x1: number, z1: number,
   return path;
 }
 
+/** Round clumps that stand in a ring, each over the next, as one outline: the way round all of them. */
+function roundLumps(ring: readonly { x: number; z: number; r: number }[]): Path2D {
+  /** the way (rad) from `one`'s middle to where its edge leaves the outline for `next`'s, and from `next`'s to there */
+  const meets = ring.map((one, nth) => {
+    const next = ring[(nth + 1) % ring.length], [dx, dz] = [next.x - one.x, next.z - one.z];
+    const far = Math.hypot(dx, dz), along = (far * far + one.r * one.r - next.r * next.r) / (2 * far);
+    const aside = Math.sqrt(Math.max(0, one.r * one.r - along * along));
+    // (of the two places they cross, the one out from the ring's middle)
+    const [x, z] = [one.x + (dx * along + dz * aside) / far, one.z + (dz * along - dx * aside) / far];
+    return { leaves: Math.atan2(z - one.z, x - one.x), comes: Math.atan2(z - next.z, x - next.x) };
+  });
+  const path = new Path2D();
+  ring.forEach((one, nth) => {
+    path.arc(one.x, one.z, one.r, meets[(nth + ring.length - 1) % ring.length].comes, meets[nth].leaves);
+  });
+  path.closePath();
+  return path;
+}
+
 /** A tree's crown round the origin, `r` m: clumps of leaves, each rounded by the light, the far ones first and the
  *  lit ones over them, a dark heart showing between; `flat`, with no outline and no shadow (a wood of crowns small
  *  and close, which those darkened to black). */
@@ -274,11 +293,7 @@ export function crown(c: CanvasRenderingContext2D, r: number, px: number, rng: (
     const d = r * 0.25 * rng();
     lumps.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, r: r * (0.32 + rng() * 0.1) });
   }
-  const whole = new Path2D();
-  for (const lump of lumps.slice(0, 6)) {
-    whole.moveTo(lump.x + lump.r, lump.z);
-    whole.arc(lump.x, lump.z, lump.r, 0, Math.PI * 2);
-  }
+  const whole = roundLumps(lumps.slice(0, 6));
   if (flat) {
     c.fillStyle = tone(leaf, 0.6);
     c.fill(whole);

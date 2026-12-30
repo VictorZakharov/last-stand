@@ -5,7 +5,7 @@
 import {
   Box3, Color, DirectionalLight, HemisphereLight, Maths, Mesh, Node, PerspectiveCamera, PointLight, Vec3, World,
 } from '../../engine/api/index.ts';
-import { drawRust, engineCanvas } from '../../engine';
+import { drawRust, engineCanvas, type FramePicture, handedLater } from '../../engine';
 import { PIPELINES } from '../../engine/pipelinesAside';
 import { PLAIN_GRADE, type Grade } from '../../engine/globals';
 import { particles } from '../../fx/particles';
@@ -170,7 +170,7 @@ function withoutParticles(draw: () => void): void {
 /** The square in the middle of the engine's frame, `width` by `height`, snapshot at the pictures' size: a copy on
  *  the GPU, read back once it's done (`pixelsOf`). Drawn into a canvas and read at once, each picture's two reads
  *  waited for the card to finish the frame, 100 to 240 ms a picture (`lab guide`, #973). */
-function middleSquare(engine: HTMLCanvasElement, width: number, height: number, size: number): Promise<ImageBitmap> {
+function middleSquare(engine: FramePicture, width: number, height: number, size: number): Promise<ImageBitmap> {
   // (the scene at `width` by `height` is graded up onto the canvas at the screen's pixels)
   const scaleX = engine.width / Math.max(1, width);
   const scaleY = engine.height / Math.max(1, height);
@@ -270,8 +270,12 @@ function drawnAgainst(m: Framed, backdrop: Color, width: number, height: number,
   // (`frameKeyOf` in engine/draws.ts), and with a camera's own each picture's two draws and the frame's after them
   // wrote the whole village's again, 28 ms of each frame a picture was drawn in)
   m.camera.layers.mask = G.camera.layers.mask;
+  const size = m.preview ? 576 : m.large ? LARGE : SIZE;
+  let give: (picture: Promise<ImageBitmap>) => void = () => {};
+  const coming = new Promise<ImageBitmap>((resolve) => { give = resolve; });
+  const later = handedLater((picture) => give(middleSquare(picture, width, height, size)));
   withoutParticles(() => drawRust(m.scene, m.camera, G.time, width, height, G.renderer, grade));
-  return middleSquare(engine, width, height, m.preview ? 576 : m.large ? LARGE : SIZE);
+  return later ? coming : middleSquare(engine, width, height, size);
 }
 
 /** `m`'s camera made for a frame `width` by `height` whose middle square is the picture. */

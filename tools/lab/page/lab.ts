@@ -9,6 +9,8 @@
 import { Camera, Maths, Mesh, Node, PerspectiveCamera, Vec3 } from './sceneApi.ts';
 import { G } from '../../../src/state';
 import { RUST } from '../../../src/engine/index';
+// (whole: an A/B's older commit has no `delivery`, and a named import of it would stop the page loading there)
+import * as engineBuild from '../../../src/engine/pkg/bulwark.js';
 import { engineThrew, noteEngineHeld, watchEngineThrows } from './engineThrew';
 import { buildsAfresh } from './freshHero';
 import { holdSlowAsk } from './slowAsk';
@@ -245,7 +247,8 @@ const MOST_MAKING_FRAMES = 60;
 interface InputEvents {
   names: string[];
   ours(event: Event): boolean;
-  what: string;
+  /** the input in words, for the error where it never came (told then, if it's a function) */
+  what: string | (() => string);
 }
 
 /**
@@ -270,10 +273,11 @@ function sentFrom(): string {
   return named ? ` (from ${named})` : '';
 }
 
-/** Resolves once the page has handled one of the pointer events `names` from a touch (`inputHandled`). */
-function touchHandled(names: string[]): Promise<Event> {
+/** Resolves once the page has handled one of the pointer events `names` from a touch (`inputHandled`), `what` in
+ *  words. */
+function touchHandled(names: string[], what: InputEvents['what'] = 'touch'): Promise<Event> {
   const ours = (event: Event) => (event as PointerEvent).pointerType === 'touch';
-  return inputHandled({ names, ours, what: 'touch' });
+  return inputHandled({ names, ours, what });
 }
 
 /**
@@ -292,7 +296,8 @@ function inputHandled({ names, ours, what }: InputEvents): Promise<Event> {
     };
     const timeout = setTimeout(() => {
       done();
-      reject(new Error(`lab: ${what}: the page never got its ${names.join(' or ')}`));
+      const said = typeof what === 'string' ? what : what();
+      reject(new Error(`lab: ${said}: the page never got its ${names.join(' or ')}`));
     }, INPUT_WAIT_MS);
     const done = () => {
       clearTimeout(timeout);
@@ -638,6 +643,8 @@ export class Lab {
   drawing = false;
   /** Whether a report's screen shots are encoded after the scene has settled. */
   captureScreens = true;
+  /** whether a step ends once the engine's worker has drawn it (`workerDrawn`): off where its delivery is timed */
+  hearsWorker = false;
   /**
    * Whether the browser gives the game the frame about to run (none: every frame): where it says no, the page's time
    * goes on with no frame, as on a device whose GPU draws a frame a second, and the game's own tick steps it
@@ -839,18 +846,29 @@ export class Lab {
   async step<T = void>(count: number, frame?: (f: number) => Frame, measure?: (f: number) => T): Promise<T[]> {
     const rows: T[] = [];
     for (let f = 0; f < count; f++) {
+      // (before a frame, never after the last: a WebGL canvas read once the browser has shown it is black)
+      if (this.holdsTooLong()) await window.__labClock.realFrame();
       for (const before of this.beforeFrame) before();
       for (const keep of this.keepUp) keep();
       this.applyInput(frame?.(f) ?? {});
       if (!this.framed || this.framed()) this.runGameFrame(unread.on);
       else this.runWithoutFrame();
       if (measure) rows.push(measure(f));
-      if (this.holdsTooLong()) await window.__labClock.realFrame();
     }
+    if (this.hearsWorker) await this.workerDrawn();
     return rows;
   }
 
-  /** Whether the browser is let go after this frame: on WebGL2 alone, every `WEBGL_HELD_MOST` frames. */
+  /**
+   * With the engine on a worker (`--gpu-worker`), waits till its canvas shows the last frame stepped and its readings
+   * are that frame's. The steps never let the browser go, so its answers waited for the step after next: the large map
+   * was pictured before it opened, and what the engine kept of it read as nothing.
+   */
+  private async workerDrawn(): Promise<void> {
+    if (engineBuild.delivery?.active) await engineBuild.delivery.drain!(true);
+  }
+
+  /** Whether the browser is let go before this frame: on WebGL2 alone, every `WEBGL_HELD_MOST` frames. */
   private holdsTooLong(): boolean {
     if (RUST.backend !== 'webgl2') return false;
     this.heldFrames = (this.heldFrames + 1) % WEBGL_HELD_MOST;
@@ -1317,6 +1335,7 @@ export class Lab {
       await window.__labClock.realFrame();
       if (!ran) break;
     }
+    await this.workerDrawn();
     if (!screenshot) return { label, tiles: [], notes };
     const png = await screenshot(clip);
     const size = clip ?? { width: innerWidth, height: innerHeight };
@@ -1353,12 +1372,22 @@ export class Lab {
   /**
    * A finger's tap at `at` as a touch screen has it: put down, lifted where it was, and the click the browser makes of
    * it handled (it comes in a task after the lift, which `touchUp` returns before: a button tapped hadn't heard it
-   * yet). No frame runs.
+   * yet). No frame runs. Where no click comes the error says how long the finger rested: a busy page's tap can
+   * last half a second, which the browser takes for a long press and clicks nothing.
    */
   async tap(at: PagePoint, finger = 0): Promise<void> {
-    const clicked = touchHandled(['click']);
+    const { realNow } = window.__labClock;
+    const from = sentFrom();
+    const put = realNow();
+    let rested = 0;
+    const under = document.elementFromPoint(at.x, at.y);
+    const on = under ? `${under.tagName.toLowerCase()}${under.id && `#${under.id}`}` : 'nothing';
+    const where = `${Math.round(at.x)},${Math.round(at.y)} in ${innerWidth}x${innerHeight} on ${on}`;
+    const what = () => `tap at ${where}${from}, the finger down ${Math.round(rested)} ms`;
+    const clicked = touchHandled(['click'], what);
     await this.touchDown(at, finger);
     await this.touchUp(finger);
+    rested = realNow() - put;
     await clicked;
   }
 

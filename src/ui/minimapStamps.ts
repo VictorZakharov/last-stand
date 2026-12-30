@@ -3,6 +3,7 @@
 // time, one prop breaking traced every twig of every dead tree again (12,800 canvas calls, a frame of 94 to 114 ms),
 // and each step of the village's zoom every leaf of its wood. Kept on the CPU, as what they're laid on is
 // (`readCtx2d`).
+import { keptByMaker } from '../core/canvasMaker';
 import { canvasOf, readCtx2d } from '../core/textures';
 
 /** Paints something round the origin, in metres. */
@@ -24,9 +25,9 @@ export const MINIMAP_STAMPS = { painted: 0, off: false, tight: false, short: fal
 const SUBPIXELS = 256;
 
 /** the stamps kept for what stays where it is, by their pixels a unit and the object they're of */
-const placed = new Map<number, WeakMap<object, Stamp>>();
+const placedStamps = keptByMaker(() => new Map<number, WeakMap<object, Stamp>>());
 /** the stamps kept to be laid anywhere at any size, by the object they're of and their pixels a metre */
-const loose = new Map<number, WeakMap<object, HTMLCanvasElement>>();
+const looseStamps = keptByMaker(() => new Map<number, WeakMap<object, HTMLCanvasElement>>());
 
 /** What `paint` draws round (`x`, `z`) of `c`'s units, no farther than `reach` of them and `spill` pixels, as `of`'s
  *  stamp: painted for its very pixels, so it's as sharp as painted there. `c` may be scaled and moved, not turned. */
@@ -44,6 +45,7 @@ export function layPlaced(c: CanvasRenderingContext2D, of: object, look: string,
   const pixelY = Math.floor(middleY);
   const tight = MINIMAP_STAMPS.tight ? 0.5 : 1;
   const key = `${look}|${middleX - pixelX}|${middleY - pixelY}|${tight}`;
+  const placed = placedStamps();
   let kept = placed.get(scale);
   if (!kept) placed.set(scale, kept = new WeakMap());
   let stamp = kept.get(of);
@@ -67,6 +69,7 @@ export function layPlaced(c: CanvasRenderingContext2D, of: object, look: string,
 
 /** `of`'s stamp at `density` px a metre, `reach` m round its middle, painted by `paint` where there's none yet. */
 export function looseStamp(of: object, density: number, reach: number, paint: Paint): HTMLCanvasElement {
+  const loose = looseStamps();
   let kept = loose.get(density);
   if (!kept) loose.set(density, kept = new WeakMap());
   let canvas = kept.get(of);

@@ -1,0 +1,1 @@
+Highwarden has a large map (M). Zoom any map with the wheel or a pinch.

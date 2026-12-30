@@ -292,7 +292,7 @@ export const TIPS_PAGES: Tip[] = [
       'Move with WASD; aim with the mouse. Left and right click and keys 1 to 4 are your skills; Q is the draught.',
       'V changes the view: top-down, over the shoulder, through the eyes. The wheel zooms, and brings whoever you are talking to closer; hold the middle button and drag to turn the camera.',
       'Coming into a house brings the camera in close, so it stays inside the room. The wheel pulls it back out, and your own zoom returns as you leave.',
-      'In the village: E uses what you are near, I opens the inventory, M the map. G opens this guide anywhere; Esc pauses.',
+      'In the village: E uses what you are near, I opens the inventory, M (or Tab, playing alone) the map of where you are, Highwarden too: turn the wheel or pinch to bring it closer, drag to move it, and pick a name to walk there. G opens this guide anywhere; Esc pauses.',
       'In the village, hold X to open the emote wheel, flick the mouse towards one (wave, cheer, clap, dance, or sit down) and let go to play it; the keys 1 to 5 pick one too, a quick tap of X leaves the wheel open to click, and on touch the smiling button opens it for a tap. Moving or attacking ends one, and in co-op your party sees it.',
       'Outside the training yard your skills rest: there, over the shoulder or through the eyes, hold the right button to look closer.',
       'On touch: the left half of the screen is a stick; drag a skill button to aim it, let go to cast; a tap casts at the nearest foe.',

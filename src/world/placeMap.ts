@@ -6,6 +6,7 @@
 // picture of it from above laid in (`picture`), as the Homestead's rooms are shown. One that's seen over the floor below it
 // on the same picture (a wall's walk over its yard) paints nothing: it says what of that is it (`stands`).
 import type { RoomId } from '../data/houses';
+import type { SheetPainted, SheetView, Words } from '../ui/mapSheetArt';
 
 /** A spot of a place (x, z), in its own metres. */
 export type MapSpot = readonly [x: number, z: number];
@@ -36,6 +37,10 @@ export type MapPictures = readonly [ImageBitmap, ImageBitmap, ImageBitmap];
 export interface MapFloor {
   /** The engine's own picture of it from above, cut this high (m over the place's ground): what stands higher is left out. */
   cut?: number;
+  /** How high it lies over that ground (m): its picture is taken from as far over it as any floor's, or it's as much too large. */
+  high?: number;
+  /** The box that picture is laid in, corner to corner: what's drawn of it to be looked at close (`FloorShot`). */
+  within?: readonly [MapSpot, MapSpot];
   /** The floor painted on `c`, in the place's metres, north up: a part a step. */
   paint?(c: CanvasRenderingContext2D, painting: MapPainting): Generator<void, void, undefined>;
   /** The same painted off the page, for one that takes long (`paint` where that comes to null). Never one with a `cut`. */
@@ -44,6 +49,55 @@ export interface MapFloor {
    *  is dimmed with him up here. */
   stands?(): readonly Path2D[];
   ways: readonly MapWay[];
+}
+
+/** What a click on a name of the large map does: an object of the place he's in used (walked to first), or a spot of it walked
+ *  to, on the floor `up` m high where it has two. */
+export type SheetGoes = { use: string } | { walk: MapSpot; up?: number };
+/** How wide and deep a room is (m), and how far past it its name may run, over the building's outer wall: to the east, or to
+ *  the west if less than 0. */
+export interface SheetRoom { wide: number; deep: number; rim?: number }
+/** A name on a place's large map: where it points (the sheet's metres) and what it's for. */
+export interface SheetName {
+  text: string;
+  at: MapSpot;
+  /** (none: it says which floor is shown, and is no button) */
+  goes?: SheetGoes;
+  /** a room of the floor he's on: named in the middle of it, with nothing pointing, lettered to keep in it */
+  room?: SheetRoom;
+  /** the places gone into there: a house is drawn before the name, and the partners inside are said under it */
+  into?: readonly RoomId[];
+}
+/** A floor of the place as its minimap has it: its picture, reaching `reach` m round the place's middle. */
+export interface FloorPicture { floor: number; picture: CanvasImageSource; reach: number }
+/** A floor of the place drawn by the engine to be looked at close (ui/floorShot.ts): which, and its picture, from corner to corner (the
+ *  place's metres). The place paints the floor's walls over it itself, at the sheet's own pixels. */
+export interface FloorShot { floor: number; picture: CanvasImageSource; from: MapSpot; to: MapSpot }
+/** A floor as either has it: what a sheet is drawn with. */
+export type SheetFloor = FloorPicture | FloorShot;
+
+/** A place on the large map (M, ui/villageMap.ts): the sheet that's unfolded where he is. Places that lie by one another show
+ *  the same land, each with what's its own: indoors, the building's roof is off and the floor he's on is laid in it. */
+export interface PlaceSheet {
+  /** told by it from any other's */
+  id: string;
+  title: string;
+  view: SheetView;
+  /** a spot of the place in the sheet's metres */
+  at(x: number, z: number): MapSpot;
+  /** its names with him on a floor, the most wanted first: those that find no room on a small screen are left out */
+  names(floor: number): readonly SheetName[];
+  /** whether the floor he's on is laid in it as his minimap has it (`FloorPicture`) */
+  indoors: boolean;
+  /** the building in the middle of it whose floors are laid in it, part by part, each corner to corner: what stands beside it
+   *  is named off it */
+  building?: readonly (readonly [MapSpot, MapSpot])[];
+  /** what else it's drawn from, told apart in a word: painted again as it changes */
+  drawnFrom?(): string;
+  /** what's painted on the sheet */
+  painted(floor: SheetFloor | null): SheetPainted;
+  /** The same drawn off the page, lettered in `words`, as the shapes the engine draws it from (ui/sheetAside.ts); null where it can't be. */
+  aside?(words: Words, floor: SheetFloor | null): Promise<Uint32Array | null>;
 }
 
 /** A place's map. */
@@ -65,4 +119,6 @@ export interface PlaceMap {
   /** Floor `floor` drawn whole for a picture of it, its folk left out: what's cut away or left out for his own view is
    *  shown while `draw` runs, and put back after. */
   drawnWhole?(floor: number, draw: () => void): void;
+  /** the place on the large map (none: no map is unfolded there) */
+  sheet?: PlaceSheet;
 }

@@ -370,6 +370,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   // offset alone: by the slope's too, at the forearm's outline it came forward through the coat's skirt the arm passed
   // behind, a dark shard below the bracer)
   const ink = kit.std({ color: 0x1a1c26, roughness: 0.6, map: forearmRunes(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 });
+  ink.userData.ink = true;
 
   const j = buildHumanoid({ skin: coat }, {
     chestW: 0.17, chestD: 0.14, shoulderW: 0.2, shoulderY: 0.45, upperR: 0.06, foreR: 0.05, shinL: 0.41,

@@ -11,8 +11,9 @@
 // with its panels as without them (`uiVillageMapRims.ts`): the margin wrote its depth, and the far wood seen through
 // it stood sharp and dark round the paper, a frame of it, where the rest was blurred and veiled by the air (4 to
 // 11% of the rim's points; now 0.1% at most). Pictured: put away from
-// above at three moments, and unfolding over the shoulder with its rim close up. Its canaries: the flat sheet
-// followed as it was, and the paper's margin left uncut.
+// above at three moments, and unfolding over the shoulder with its rim close up. And V pressed while it's open leaves
+// the view as it is (from play: "view toggle should be disabled when map is open"), and changes it once it's put away.
+// Its canaries: the flat sheet followed as it was, the paper's margin left uncut, and V pressed as it's put away.
 import { viewMode } from '../../../src/core/renderer';
 import { holdHour } from '../../../src/game/clock';
 import { drawnOpacity } from '../../../src/ui/kit/press';
@@ -25,9 +26,12 @@ import { standAt } from './decorStand';
 import type { Found } from './uiKit';
 import type { Clip, Lab, Pictured } from './lab';
 
-/** the canaries' problems, and what each plants */
+/** a canary's problem, and what it plants: the flat sheet by a class */
 export const MAP_UNDER_CANARY = { name: 'drawn off its share', what: 'the flat sheet followed by a class alone' };
+/** another's: the paper's margin */
 export const MAP_MARGIN_CANARY = { name: 'a line along the rim', what: 'the paper\'s clear margin left uncut' };
+/** and the last's: V, once it no longer lies open */
+export const MAP_VIEW_CANARY = { name: 'V changed the view under it', what: 'V pressed as the map is put away' };
 
 type View = ReturnType<typeof viewMode>;
 
@@ -99,7 +103,7 @@ function frameNow(frame: number, led: string): PressedFrame {
     frame, led, view: viewMode(),
     open: shown ? rootNumber('--vm-open') : 0,
     flat: shown && !inHands ? rootNumber('--vm-flat') : 0,
-    drawn: drawnOpacity(root.querySelector('.vm-panels')!),
+    drawn: drawnOpacity(root.querySelector('.vm-paper')!),
     close: drawnOpacity(root.querySelector('.vm-close')!),
   };
 }
@@ -169,10 +173,35 @@ async function rimFound(lab: Lab): Promise<Found> {
   return { lines: rims.lines.map((line) => `  over the shoulder:${line}`), problems: rims.problems };
 }
 
+/** V pressed with the map open, on its way and lying flat, and once it's put away. `plant`, the canary's: pressed as
+ *  it's put away in place of while it's open. */
+async function viewKept(lab: Lab, plant: boolean): Promise<Found> {
+  await viewTaken(lab, 'top');
+  const lines: string[] = [];
+  const problems: string[] = [];
+  setVillageMap(true);
+  for (const [frames, when] of [[AWAY_AT[0], 'unfolding'], [FOLD_FRAMES, 'lying flat']] as const) {
+    await lab.step(frames);
+    if (plant) setVillageMap(false);
+    await lab.step(1, () => ({ keys: ['v'] }));
+    await lab.step(GLIDE);
+    lines.push(`  V pressed with the map ${when}: the view ${viewMode()}`);
+    if (viewMode() !== 'top') problems.push(`${STATE}: ${MAP_VIEW_CANARY.name}, ${when} (${viewMode()})`);
+  }
+  setVillageMap(false);
+  await lab.step(FOLD_FRAMES);
+  await lab.step(1, () => ({ keys: ['v'] }));
+  await lab.step(GLIDE);
+  lines.push(`  V pressed once it's put away: the view ${viewMode()}`);
+  if (!plant && viewMode() === 'top') problems.push(`${STATE}: V does nothing once the map is put away`);
+  return { lines, problems };
+}
+
 /** The presses read and the rim; with the canary, each again with its fault planted, which must be found. */
 export async function villageMapViewsCheck(canary: boolean, lab: Lab): Promise<Found> {
-  const found = [pressedFound(await pressedOften(lab)), await rimFound(lab)];
+  const found = [await viewKept(lab, false), pressedFound(await pressedOften(lab)), await rimFound(lab)];
   if (canary) {
+    found.push(await viewKept(lab, true));
     MAP_FOLLOWED.onItsWay = false;
     found.push(pressedFound(await pressedOften(lab)));
     MAP_FOLLOWED.onItsWay = true;

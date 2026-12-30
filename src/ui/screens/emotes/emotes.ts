@@ -16,6 +16,7 @@ import { screen } from '../../screenKit';
 import { TOUCH } from '../../controlsSheet';
 import { cachedId, followClass } from '../../domCache';
 import { panelsOpen } from '../../menus';
+import { villageMapOpen } from '../../villageMap';
 import { drawEmotes, wheelRadius } from './emotesSheet';
 import { HUB_SHARE, sliceAngle } from './wheelArt';
 import { emoteIcon } from './emoteIcons';
@@ -177,8 +178,8 @@ screen({
       else if (!held) setOpen(false);
     }
     // (the bag or the stash open, it lay over their rail on a phone and an upright tablet, half of Skills under it: put
-    // away with them, as pause and the view's button are)
-    const touchShown = can && TOUCH() && !panelsOpen();
+    // away with them, as pause and the view's button are, and not over the large map, which fills the window brought closer)
+    const touchShown = can && TOUCH() && !panelsOpen() && !villageMapOpen();
     if (opener && openerShown !== touchShown) {
       openerShown = touchShown;
       opener.classList.toggle('hidden', !touchShown);
