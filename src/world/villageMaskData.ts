@@ -7,7 +7,7 @@ import {
 } from '../data/village';
 import { VILLAGE_ARCH } from '../data/castle';
 import { FLOOR, FORGE, forgeToWorld } from '../data/forge';
-import { WORN } from '../data/swordPickup';
+import { WORN as CART_TRACKS } from '../data/swordPickup';
 import { YARD_DRESSING } from '../data/yardDressing';
 import { grown } from '../data/villageGrown';
 import type { BiomeId } from '../data/biomes';
@@ -104,7 +104,7 @@ function wayPoint(id: BiomeId, across: number, out: number): Spot {
 /** Paint the village's meadow mask from `trees` (worker-safe). */
 export function buildVillageMeadowMask(trees: readonly TreeSpot[]): MeadowMask {
   const mask = new MeadowMask(VILLAGE_MEADOW_HALF, VILLAGE_MEADOW_SIZE);
-  for (const { along, wide, left } of WORN) mask.clearPath(along, wide, left);
+  for (const { along, wide, left } of CART_TRACKS) mask.clearPath(along, wide, left);
   // (the forge's paving, wider than the house whose plot it has, and the ground before it trodden by who comes to look)
   const [fx, fz] = forgeToWorld((FLOOR.x0 + FLOOR.x1) / 2, (FLOOR.z0 + FLOOR.z1) / 2);
   const fw = (FLOOR.x1 - FLOOR.x0) / 2, fd = (FLOOR.z1 - FLOOR.z0) / 2;
