@@ -54,7 +54,7 @@ import type { FadesWhole } from '../core/seeThrough';
 import { particles, col } from '../fx/particles';
 import { mulberry, rand, TAU } from '../util';
 import { bannerGeo, buildBrazier } from './crypt';
-import { placeShelterOpenings, type ShelterOpening } from '../core/lamps';
+import { LAMPS_MOST, placeShelterOpenings, type ShelterOpening } from '../core/lamps';
 import { keepNearOff } from '../core/nearPosts';
 import { sortAsOne } from './sortAsOne';
 import { CLASSES, CLASS_IDS } from '../data/classes/index';
@@ -773,7 +773,11 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
   for (const { light } of stair) if (light) lights.push(light);
   // (the stair's lamps lit as the street lamps are, and casting as they do: lit by a point light of their own, dim
   // and never casting, the hero by one cast "no shadows FROM LIGHT, only from moon")
-  const lamps = [...stair, ...stillBuilt(scene, () => [...buildStreetLamps(scene, M, obstacles), ...buildYardLamps(scene, M, obstacles)])];
+  const streetCount = LAMPS_MOST - stair.length - hall.dais.length - hall.torches.length - hall.porch.length
+    - YARD_DRESSING.lamps.length;
+  const lamps = [...stair, ...stillBuilt(scene, () => [
+    ...buildStreetLamps(scene, M, obstacles, streetCount), ...buildYardLamps(scene, M, obstacles),
+  ])];
   const lanterns = lamps.map(({ lantern }) => lantern);
   pools.place(lanterns);
   updaters.push(lampDust(lanterns, pools));
@@ -2947,7 +2951,8 @@ function lampPost(scene: Node, x: number, z: number, turn: number, M: Mats, obst
  * (from play: "its dark so we need lights in the village"), and their lanterns, where the lit shaders' lamps light
  * (`core/lamps.ts`, game/village.ts `lightLamps`), each with where its post stands.
  */
-function buildStreetLamps(scene: Node, M: Mats, obstacles: Obstacle[]): { lantern: Vec3; post: [number, number] }[] {
+function buildStreetLamps(scene: Node, M: Mats, obstacles: Obstacle[], limit: number):
+  { lantern: Vec3; post: [number, number] }[] {
   const spots: { x: number; z: number; turn: number }[] = [];
   // (the stair's lamps, hung by `buildLamp` with their lights, are lamps too)
   const lamps: Spot[] = [-1, 1].map((s) => [TERRACE.x + s * LAMPS.x, LAMPS.z]);
@@ -2965,7 +2970,7 @@ function buildStreetLamps(scene: Node, M: Mats, obstacles: Obstacle[]): { lanter
   const offFence = (x: number, z: number): boolean => insidePalisade(x, z, STREET.fence);
   const clear = (x: number, z: number): boolean => clearButCurbs(x, z) && offCurbs(x, z) && offFence(x, z);
   const place = (x: number, z: number, turn: number): boolean => {
-    if (!clear(x, z)) return false;
+    if (spots.length >= limit || !clear(x, z)) return false;
     spots.push({ x, z, turn });
     lamps.push([x, z]);
     return true;

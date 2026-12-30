@@ -2,6 +2,10 @@
 
 The campfire camera travels with the fire. Frame each gate along its own inward normal, including the south entrance on Northern Ridge. The playable hero is present for takeoff and the whole return, hidden between those cuts so a replay beside the campfire cannot obstruct the flame. The hall’s three display heroes are independent.
 
+For the review of #1333, the preview uses the selected Northern ridge plan. `data/tourRidge.ts` places the houses at the Village Life plots, including Madder south of the square, with the library beside the Hall. The page and its workers use the same host check in `villageGrown.ts`. The residents and cottage interiors belong to #1693. Drop the preview override once the shared layout lands. To check the preview locally, set `BUILD_PREVIEW=1` before starting the lab server and run `lab villagetour`. Look for the ridge overview, the level from takeoff to landing and the campfire replay with the hero beside the fire.
+
+Let the work started in the hall finish its quality check before deciding whether the village needs another pass. The last room can be ready while that check is still in flight. Consume the hall work once and release its progress callback so later replays start independently.
+
 Start the four room workers during lobby warm-up, only for a scheduled tour. Everything is ready before the flight leaves: held at a cut for a stop still loading, it stopped half way (a review). Only the resident goes to the GPU for a greeting. A later room visit still prepares the full interior.
 
 The tour never changes the time of day: it flies at the player's hour. Run to dusk and back in seconds, the sun swept shadows across faces and the ground (two reviews). The flight uses the village camera’s 0.5 m near plane to keep distant surfaces distinct, easing from and back to the player’s lens on the two glides. Run `npm run lab -- tourlaunch` to check the two greeting frames, the hall and the walk after the title with only one game page in memory.
