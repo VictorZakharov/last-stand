@@ -16,6 +16,7 @@ import { esc, head, pic, keyCap, keySlot, num, para, points, secs, whole } from 
 import { bars, keySequence } from './diagrams';
 import { skillHits } from '../skillDamage';
 import { CLASSES } from '../../data/classes/index';
+import { rangerShot } from '../../data/classes/ranger';
 
 const EMPTY_NOTE: ClassNote = { overview: '', tips: [], skills: {}, loadouts: [], combos: [] };
 
@@ -77,18 +78,30 @@ const sample = (cls: ClassDef, slot: Item['slot'], base: string): Item => makeIt
 const baseRow = (cls: ClassDef, slot: Item['slot'], bases: string[]): string =>
   `<div class="gd-bases">${bases.map((b) => `<span class="gd-base"><span class="gd-bic">${itemIconSVG(sample(cls, slot, b))}</span>${b}</span>`).join('')}</div>`;
 
-/** A style's figures changed from the skill's own (a great weapon's slower, heavier blows...). */
-function tuned(cls: ClassDef, style: string, l: Loadout): string {
+/** The figures of `as` that differ from the skill's own, `def`. */
+function changed(def: SkillDef, as: SkillDef): string {
+  return [as.damage !== def.damage && `base damage ${whole(as.damage ?? 0)} (from ${whole(def.damage ?? 0)})`,
+    as.castTime !== def.castTime && `${secs(as.castTime)} ${as.combo ? 'to open' : def.draw ? 'a reload' : 'a swing'} (from ${secs(def.castTime)})`,
+    as.gain !== def.gain && `+${as.gain} Energy a hit`, as.spin !== def.spin && `spins at ${num(as.spin ?? 0)} rad/s (from ${num(def.spin ?? 0)})`,
+    as.burn && as.burn !== def.burn && `a full draw burns for ${whole(as.burn.perSecond)} a second over ${secs(as.burn.seconds)}`].filter(Boolean).join(', ');
+}
+
+/** A style's figures changed from the skill's own (a great weapon's slower, heavier blows...), with the first of
+ *  `bases` in hand, and those of its other bases that shoot otherwise (an Ember Bow's Nockshot). */
+function tuned(cls: ClassDef, style: string, l: Loadout, bases: string[]): string {
   const out: string[] = [];
   for (const k of SKILL_KEYS) {
     const def = skillOf(cls, l[k]);
-    const t = def?.styles?.[style as keyof NonNullable<SkillDef['styles']>];
-    if (!def || !t) continue;
-    const as = forStyle(def, style as never);
-    const bits = [as.damage !== def.damage && `base damage ${whole(as.damage ?? 0)} (from ${whole(def.damage ?? 0)})`,
-      as.castTime !== def.castTime && `${secs(as.castTime)} ${as.combo ? 'to open' : def.draw ? 'a reload' : 'a swing'} (from ${secs(def.castTime)})`,
-      as.gain !== def.gain && `+${as.gain} Energy a hit`, as.spin !== def.spin && `spins at ${num(as.spin ?? 0)} rad/s (from ${num(def.spin ?? 0)})`].filter(Boolean);
-    if (bits.length) out.push(`<b>${def.name}:</b> ${bits.join(', ')}.`);
+    if (!def) continue;
+    // (each bow's own Nockshot is given by the bow in hand, not its style: `rangerShot`)
+    const shot = def.impl === 'nockShot';
+    const as = shot ? rangerShot(def, bases[0] ?? null) : forStyle(def, style as never);
+    const figures = changed(def, as);
+    if (figures) out.push(`<b>${def.name}:</b> ${figures}.`);
+    for (const base of shot ? bases.slice(1) : []) {
+      const own = changed(def, rangerShot(def, base));
+      if (own && own !== figures) out.push(`<b>${def.name}, ${base}:</b> ${own}.`);
+    }
     for (const base of cls.twoHanded ?? []) {
       if (style !== 'twoHanded' || !def.weapons?.[base]) continue;
       const tuned = forStyle(def, 'twoHanded', base);
@@ -130,7 +143,7 @@ function styles(cls: ClassDef): string {
       t.off === 'shield' ? baseRow(cls, 'offhand', shields) : t.off === 'one' ? '<span class="gd-dim">and a second one-handed weapon</span>' : ''].join('');
     out.push(`<div class="gd-style"><h4>${note?.name ?? esc(t.id)}</h4>${note?.how ? para(note.how) : ''}`
       + (held ? `<div class="gd-held">${held}</div>` : `<div class="gd-dim">Nothing in either hand.</div>`)
-      + keysRow(cls, l) + tuned(cls, style, l)
+      + keysRow(cls, l) + tuned(cls, style, l, t.weapon === 'two' ? held2 : [])
       + `<div class="gd-pros">${points('Strengths', note?.strengths ?? [], 'good')}${points('Weaknesses', note?.weaknesses ?? [], 'bad')}</div></div>`);
   }
   return out.length ? head('Weapon styles') + para('What you hold changes some of your skills. Equip a different weapon or off-hand and those keys change with it; each style keeps its own loadout.')

@@ -485,8 +485,9 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
 - `panel.ts`: Bulwark's `ui_take_layout` reports local position, width, height and inset changes. Queue
   wraps only on new labels or changed line widths and wake only readers of the affected side in
   `widthReads.ts`. Include first layout, lost boxes and ids reused between reads. Establish visibility on
-  the first label. Keep visibility and refresh paths separately. Requeue unpainted labels on entry
-  into view (`lab kit`, `lab bagopen --scroll --webgl2`, `lab ui --redraw`).
+  the first label. Keep visibility and refresh paths separately. Queue the whole path to a label
+  coming into view, or let go in a drag. With its parent alone it stays blank (`lab guidewalk --wheel`,
+  `resize --drag`, `kit`, `bagopen --scroll --webgl2`, `ui --redraw`).
 - `panel.ts`: keep a missed layout until the panel is visible (`wrapMissed`). Lines added while chat was faded
   stayed squeezed into their boxes. `lab invite` waits for quiet and checks each line's width (`chatLinesLaid`).
 - `panel.ts`: size new words on a line that fit its old words to their own width immediately (`keptWidth`,

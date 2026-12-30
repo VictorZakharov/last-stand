@@ -10,7 +10,7 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md); the UI's
   167 and 285 ms frames while walking to the stash and hall after G closed. Keep the Guide's requests
   distinct from a study or talk. `lab guide` checks that closing drains the queue and reopening resumes it.
 - `foes.ts`: a foe's or boss's page from `data/enemies.ts` (each foe's file in `data/foes/`; the list by where it's met, then the cheaper first, stats grown by `SCALING`, elites by `HERO`, a boss's fight by `BOSS_AI`, throws, evasion), `data/biomes.ts` (where and from which wave it comes), its blow against the hero's own armour or resistance now.
-- `heroes.ts`: a class's page from its data: base figures, every skill as its tooltip states it (`skillTooltip`: the played hero's own figures, the others' base ones), the weapon styles (gear made from the class's own bases, each style shown where its default loadout differs: `STYLE_TRIES`), the staffs' schools, loadouts and combos, the gear bases per slot.
+- `heroes.ts`: a class's page from its data: base figures, every skill as its tooltip states it (`skillTooltip`: the played hero's own figures, the others' base ones), the weapon styles (gear made from the class's own bases, each style shown where its default loadout differs: `STYLE_TRIES`; under its keys, the figures it changes, a bow's own Nockshot read from `rangerShot`, as the bow in hand changes that one and not the style: the crossbow's list left it out), the staffs' schools, loadouts and combos, the gear bases per slot.
 - `tips.ts`: banking, loot chances, items and the lobby floor, block, daze and freeze, staying alive, waves and score, co-op, duels (`PVP`, `DUEL_WINS` and `WINS_USUAL` in `game/duel.ts`), controls, each figure from `data/balance.ts`, `data/waves.ts`, `data/items.ts` and the classes' skills.
 - `portraits.ts` builds each curio portrait from the shop's materials when available, otherwise the Homestead's. Either room can finish first. Use a fresh model since the portrait draw disposes its geometry. `lab ui --states merchantCurios` checks the four pictures after switching catalogues.
 - `portraits.ts` photographs each of Bertram, Hollis and Odo in each of `audio/hollis/poses.ts`'s eight poses on separate frames before disposal. Cache the 320 px squares together. `folkFace.ts` reuses a kit key per pose and matches the lip shape and expression of the speaker at work and at the chessboard. Check the first row of `lab talk` for beard roots breaking through his cheeks.
@@ -66,6 +66,10 @@ verylow`: every picture drawn 9.3 s after G, each page's own within 47 ms of it,
   ms. A picture's meshes are handed to the engine a few a frame before its draw (`handedOver`, `HANDED_A_FRAME` in
   `portraits.ts`): handed over by its draw, a foe's model was 100 to 280 ms of the frame that drew it, and its matte
   is read off the GPU's canvas as an image bitmap, never `getImageData` on it, which waited for the GPU.
+- **A page scrolled while the pictures are made keeps every line's words** (`lab guidewalk --wheel`,
+  `page/guideWheel.ts`): each picture's draw fades the panels out for a frame, and a line that came into view in
+  that frame stayed blank till it was scrolled away and back (from play, the ranger's last tips: "this looks
+  broken"). `lab guidewalk` alone makes every picture first and never scrolls, so it missed it.
 - **Clicked faster than they're made, the pictures keep to the frame's room** (`portraits.ts`): a picture's making
   takes what the last frame left of 0.9 of a 144 Hz frame (`picturesShare`: the last frame's time less the pictures'
   own, at least `LEAST_MS`), and a picture's draw waits while the engine still hands meshes over (`stillMaking` of
