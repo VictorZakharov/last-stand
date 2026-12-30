@@ -17,7 +17,7 @@ import type { HeroLook } from '../data/heroLooks';
 import { flash, release, type LightSlot } from '../fx/lights';
 import { makeItem } from '../loot/items';
 import { Player } from '../entities/player';
-import { bodyAt, CLIMB, CLIMB_LONG, climbOver, type Climbing } from '../entities/ladderClimb';
+import { bodyAt, CLIMB, CLIMB_LONG, climbOver, OnBack, type Climbing } from '../entities/ladderClimb';
 import { cameraYaw, holdEyesBy, viewMode, viewPitch, type FreeLook } from '../core/renderer';
 import { sameStill, stillCopySteps } from '../entities/models/stillAsOne';
 import { groundHeight } from '../world/ground';
@@ -92,7 +92,7 @@ function begin(tower: Tower, down: boolean, order: boolean, then: (() => void) |
   };
   p.walkTo = null;
   p.inScene = true;
-  p.onBack.sling(p.model);
+  (p.onBack ??= new OnBack()).sling(p.model);
   // (his archer up there is wanted as he arrives)
   const keeper = WATCHMEN.findIndex((who) => who.keeps.includes(tower.id));
   if (!down && queued(`watchman ${keeper}`)) wantedSoon(`watchman ${keeper}`);
@@ -104,7 +104,7 @@ function letGo(): void {
   climb = null;
   p.ladder = null;
   p.inScene = false;
-  p.onBack.drop();
+  p.onBack?.drop();
 }
 
 /** the least of the touch stick's travel up or down that climbs */
@@ -207,7 +207,7 @@ export function partnerClimbs(p: Player, said: unknown, dt: number): void {
   const [which, t, v] = told.map((one) => (typeof one === 'number' && Number.isFinite(one) ? one : NaN));
   const tower = TOWERS[which - 1];
   if (!tower || Number.isNaN(t) || !p.model.joints) {
-    if (p.ladder) { p.ladder = null; p.onBack.drop(); }
+    if (p.ladder) { p.ladder = null; p.onBack?.drop(); }
     partners.delete(p);
     return;
   }
@@ -215,7 +215,7 @@ export function partnerClimbs(p: Player, said: unknown, dt: number): void {
   let now = partners.get(p);
   if (!now || now.tower !== tower || Math.abs(now.t - held) > JUMPS) {
     partners.set(p, now = { tower, t: held, gaze: speed < 0 ? 1 : 0 });
-    if (!p.ladder) p.onBack.sling(p.model);
+    if (!p.ladder) (p.onBack ??= new OnBack()).sling(p.model);
   }
   // (on at the speed he goes between two reports, and onto what the last said: stopped, he stops where his own does)
   const between = held > 0 && held < CLIMB_LONG ? dt * speed : 0;

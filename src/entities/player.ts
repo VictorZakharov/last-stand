@@ -74,7 +74,7 @@ import { dialogOpen } from '../ui/dialogs';
 import { FLOAT_COLOR, floatText } from '../ui/floaters';
 import { floatLimbs, openHands, PutAway, SCENE_STOW } from './floatPose';
 import { LAND, landLimbs } from './landPose';
-import { OnBack } from './ladderClimb';
+import type { OnBack } from './ladderClimb';
 import { poseCalm, poseCurl, poseDrop, poseLimbs, type PoseNow } from './scenePose';
 import { dazedStars } from '../fx/dazed';
 import { warBurst } from '../fx/warriorLight';
@@ -644,7 +644,9 @@ export class Player {
    *  over, nothing keeps him off. His whole body goes up (`obj`), never his model alone (`lift`): the engine culls the
    *  hero merged by where `obj` stands, and left on the ground he went, all but his skirt and hands (Victor, #1693) */
   ladder: { y: number; over: NonNullable<AnimState['over']> } | null = null;
-  readonly onBack = new OnBack();
+  // Only a village ladder needs the sling. Keep its hand and rung solvers
+  // out of the headless fight server, which also constructs Players.
+  onBack?: OnBack;
   /** how far he floats weightless (0 to 1: the Trial's rise; entities/floatPose.ts): his limbs hanging loose and
    *  swaying, what he carries put away and his hands open */
   float = 0;
@@ -1166,7 +1168,7 @@ export class Player {
     this.land = 0;
     this.scenePose = null;
     this.ladder = null;
-    this.onBack.drop();
+    this.onBack?.drop();
     this.returningFromStone = false;
     this.readyAt = -1;
     this.sceneStep = null;
