@@ -137,6 +137,14 @@ export class Panel {
   private requestRefresh(): void {
     if (this.parent) (this.parent.refreshPaths ??= new Set()).add(this);
   }
+
+  /** It and every panel round it queued, so the next refresh comes all the way down to it. */
+  queuePath(): void {
+    for (let p: Panel | null = this; p; p = p.parent) {
+      p.unpaintedIdleAt = -1;
+      p.requestRefresh();
+    }
+  }
   /** whether this panel currently has a text/picture waiting to be painted or bound (painted at another ratio too,
    *  drawn stretched meanwhile), and whether it draws none (`blank`: nothing painted to draw) */
   private unpainted = false;
@@ -868,6 +876,7 @@ export class Panel {
     const rescaling = scalesChanged || this.needsRescale;
     const invisibleWhileMoving = this.heldWhileMoving;
     if (((this.isShut || this.styleNow.display === 'none') && !this.keptUnshown) || invisibleWhileMoving) {
+      if (invisibleWhileMoving) refreshHeld.add(this);
       if (rescaling) {
         this.rescale();
         this.needsRescale = true;
@@ -959,25 +968,26 @@ export class Panel {
   backInView(): void {
     if (this.removed || !this.subtreeTexts || !this.keepsPainted) return;
     for (let p = this.parent; p; p = p.parent) if (outOfView.has(p)) return;
-    for (let p = this.parent; p; p = p.parent) {
-      p.unpaintedIdleAt = -1;
-      p.requestRefresh();
-    }
+    this.parent?.queuePath();
     this.releaseTree(true);
   }
 
   /** Its texts not seen give their slots back, and those of every panel inside it: done for the whole screen before
-   *  any is painted, so a page scrolled paints what came into view into the slots of what left it. */
-  releaseTree(seenRound: boolean, globalSeen = true): void {
-    if (this.subtreeTexts === 0) return;
+   *  any is painted, so a page scrolled paints what came into view into the slots of what left it. Returns whether
+   *  any inside came into view with a text to paint: every panel on the way down to it is queued then. Queued in
+   *  its own parent alone, no refresh came down to it, and its words stayed blank (`WAKES`). */
+  releaseTree(seenRound: boolean, globalSeen = true): boolean {
+    if (this.subtreeTexts === 0) return false;
     const seen = this.seenIn(seenRound);
     // A changed ancestor can hide this whole branch. When inherited visibility
     // stayed the same, only a local change or a clip crossing can affect a label.
     const inherited = globalSeen || seen !== this.wasSeen;
-    if (!seen && !this.wasSeen) return;
+    if (!seen && !this.wasSeen) return false;
+    let woken = false;
     if (seen && !this.wasSeen) {
       this.unpaintedIdleAt = -1;
-      if (this.subtreeUnpainted) this.requestRefresh();
+      woken = this.subtreeUnpainted > 0;
+      if (woken) this.requestRefresh();
       if (this.widthPending || this.wrapMissed) this.queueWidths();
     }
     this.wasSeen = seen;
@@ -985,8 +995,14 @@ export class Panel {
       this.letSlotGo();
     }
     const children = inherited ? this.children : this.visibilityPaths;
-    if (children) for (const child of children) child.releaseTree(seen, globalSeen);
+    let below = false;
+    if (children) for (const child of children) below = child.releaseTree(seen, globalSeen) || below;
     this.visibilityPaths?.clear();
+    if (below && WAKES.wholePath) {
+      this.unpaintedIdleAt = -1;
+      this.requestRefresh();
+    }
+    return woken || below;
   }
 
   /** Its text's slot of the atlas given back, and its picture taken from its look in the engine: kept there, it
@@ -1249,9 +1265,19 @@ let lastScales = { hud: -1, ui: -1, touch: -1, panes: -1, bar: -1 };
 let lastScreen = '';
 /** the `opacity: 0` prepared subtrees (e.g. closed `#pause`) that deferred rescaling while `sizeMoving()` */
 const rescaleHeld = new Set<Panel>();
+/** those a refresh passed over while the size moved: each took itself off its parent's queue, so as the size stands
+ *  they're queued again, or the lines let go on the way are never painted (`lab resize --drag`: 60 of the closed
+ *  pause menu's) */
+const refreshHeld = new Set<Panel>();
 /** subtrees released from `rescaleHeld` once `sizeMoving()` settles: their hidden texts trickle under `mayQuietPaint`
  *  instead of burning the full `PAINTS_A_FRAME` burst on the first settled frame */
 const resizeQuiet = new WeakSet<Panel>();
+
+/** a harness's (`lab guidewalk --wheel --canary=unqueued`): false queues a line come into view in a walk of the
+ *  whole tree with its own parent alone, as it was. Every picture of the guide's fades the panels out for a draw of
+ *  its own, which walks the tree so, and a page scrolled as they were made kept lines with no words (from play, of
+ *  the ranger's tips: "this looks broken"). */
+export const WAKES = { wholePath: true };
 
 /** what a harness holds (`lab resize --drag --canary`), each as before #1236's fix where false: `rescale` writes
  *  the panels at a new scale ahead of the frame's ticks (`rescaleAhead`), `ratio` lays them out on the canvas's
@@ -1417,6 +1443,10 @@ function refreshPanels(shown: boolean): void {
   const repacked = atlasRepacks.count !== lastRepacks;
   lastRepacks = atlasRepacks.count;
   const stood = sizeStood();
+  if (stood) {
+    for (const panel of refreshHeld) if (!panel.gone) panel.queuePath();
+    refreshHeld.clear();
+  }
   if (repacked || globalSeenChanged || stood) paintWakeGen++;
   // (an emptied atlas, a new ratio's, has every text to paint again: all of them in this frame, or the screen is
   // drawn blank in parts for as many frames as its paints take)

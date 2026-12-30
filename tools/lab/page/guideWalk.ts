@@ -28,16 +28,20 @@ import { overHeld, overLine, REDRAWN, type OverHeld } from './guideOver';
 import { TUNE } from '../../../src/engine/globals';
 import { markupLine, pagesMarkup } from './guideMarkup';
 import { rapidClicks, rapidLine, rapidProblems, type RapidClicks } from './guideRapid';
+import { wheelPages, wheeledLine, wheeledProblems } from './guideWheel';
 import { plantStaleLook, staleLooks, watchSentLooks } from './sentLooks';
 
 /** Options of `lab guidewalk`. */
 export interface GuideWalkOptions {
   /** plant a fault the measure must catch: the atlas kept by the game's step alone (`atlas`), the first entry's
    *  click made 10 ms slower (`stall`), a repack painting every label again (`repaint`), or a repack's moves copied
-   *  from beside their labels (`moved`), or the frames to be drawn over a kept scene left as drawn (`over`) */
-  canary?: 'atlas' | 'stall' | 'repaint' | 'moved' | 'over' | 'stale' | 'redrawn';
+   *  from beside their labels (`moved`), or the frames to be drawn over a kept scene left as drawn (`over`), or,
+   *  with `wheel`, a line scrolled into view queued with its parent alone (`unqueued`) */
+  canary?: 'atlas' | 'stall' | 'repaint' | 'moved' | 'over' | 'stale' | 'redrawn' | 'unqueued';
   /** its last checks alone, on a still page (`stillPage`) */
   still?: boolean;
+  /** the heroes' pages scrolled as the pictures are made, alone (`guideWheel.ts`) */
+  wheel?: boolean;
 }
 
 /** how far right of its label the `moved` canary copies each label from in a repack (px) */
@@ -274,6 +278,7 @@ export async function guideWalk(lab: Lab, options: GuideWalkOptions): Promise<Re
   try {
     watchSentLooks();
     await openByG(lab);
+    if (options.wheel || canary === 'unqueued') return await wheeled(lab, canary);
     const picturesMs = await picturesMade(lab);
     if (options.still) return await stillPage(lab, canary, clicks);
     for (const section of SECTIONS) {
@@ -332,6 +337,24 @@ async function stillHeld(lab: Lab, canary: GuideWalkOptions['canary']): Promise<
 /** What the still page's two checks found apart, pictured. */
 const picturesOf = (held: RepackHeld, over: OverHeld): Pictured[] =>
   [held.shown, over.shown].filter((shown): shown is Pictured => shown !== null);
+
+/** The heroes' pages scrolled as the guide's pictures are made (`--wheel`). */
+async function wheeled(lab: Lab, canary: GuideWalkOptions['canary']): Promise<Report> {
+  // (asked through the module: main's side of an A/B may not have it)
+  const wakes = panels.WAKES as typeof panels.WAKES | undefined;
+  if (canary && wakes) wakes.wholePath = false;
+  try {
+    const pages = await wheelPages(lab, () => timedFrame(lab));
+    const text = pages.map(wheeledLine).join('\n');
+    const problems = pages.flatMap(wheeledProblems);
+    if (!canary) return { text, problems };
+    const caught = pages.some((page) => page.blankDown.length + page.blankUp.length > 0);
+    return { text: `${text}\ncanary: a line scrolled into view queued with its parent alone`,
+      problems: caught ? [] : ['the lines left with no words were missed'] };
+  } finally {
+    if (wakes) wakes.wholePath = true;
+  }
+}
 
 /** The walk's last checks alone (`--still`), on the foes' page: packed again, and its UI changed. */
 async function stillPage(lab: Lab, canary: GuideWalkOptions['canary'], clicks: ClickTimer): Promise<Report> {
