@@ -350,8 +350,8 @@ async function boot() {
   // On a return visit, foe sculpts and the forest stump are already cached in their own IndexedDB stores
   // (`sculpts` / `stumps`), so reading them back after `heroParts` costs almost no CPU and keeps them ready before
   // Start without waking workers during the live lobby. On a cold first visit they wait until after `loadingLeft`.
-  if (returning) void heroParts.then(() => { void preloadSculpts(1); preloadStump(); });
   void heroParts.then(() => { void askSmith(); void askDonkey(); });
+  if (returning) void heroParts.then(() => { void preloadSculpts(1); preloadStump(); });
   const heroPending = () => waitingForHero;
   // the village shown, and its programs compiled while the hero is built (game/warmup.ts)
   await loadingStep('Kindling the lamps', heroPending);

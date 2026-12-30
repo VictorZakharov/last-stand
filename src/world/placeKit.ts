@@ -17,6 +17,8 @@ export interface PlaceKit {
   obstacles: Obstacle[];
   /** each frame's work of what moves (a flame, a flag) */
   updaters: Updater[];
+  /** a floor raised over the ground: the box (x0, z0, x1, z1) and its height at each point of it, 0 where it isn't */
+  raise: (x0: number, z0: number, x1: number, z1: number, height: (x: number, z: number) => number) => void;
   /** where a chimney of its own smokes (world space), smoking with the cottages' */
   chimneys: Vec3[];
   /** told each hour the village is lit for: `day` 0 (night) to 1 (day), and how far its lamps are lit (0 to 1) */

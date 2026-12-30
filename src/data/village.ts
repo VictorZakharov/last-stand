@@ -234,7 +234,7 @@ function grownCottage(laid: Cottage): Cottage {
   return { ...grownAt(laid), path: laid.path?.map(grown) };
 }
 
-export const COTTAGES: readonly Cottage[] = [
+const plots: Cottage[] = [
   RECORDS_COTTAGE,
   ...([
   // (this one, the next but two and the house of records moved apart, each a street from the next: `GROWN`)
@@ -246,12 +246,20 @@ export const COTTAGES: readonly Cottage[] = [
   // (the tavern, a storey over its ground floor: world/tavernHouse.ts)
   { x: 19.2, z: 1.4, facing: Math.PI - 0.1, size: 1, loft: 1.25, path: [[19.0, -1.2], [18.6, -4.0], [18.0, -7.2]] },
   { x: 23.2, z: 8.4, facing: -2.3, size: 0.8, path: [[22.4, 6.4], [23.4, 1.5], [22.8, -3.6], [22.0, -7.4]] },
-  // (the blacksmith's forge, open to its yard: data/forge.ts)
-  { x: 14.6, z: -17.4, facing: -0.35, size: 0.9, path: [[13.6, -14.6], [15.8, -11.4], [17.6, -7.6]], open: true },
+  { x: 14.6, z: -17.4, facing: -0.35, size: 0.9, path: [[13.6, -14.6], [15.8, -11.4], [17.6, -7.6]] },
   ] as Cottage[]).map(grownCottage),
   // (last, so no house's cottage moves: the living room's wing behind the house of records)
   wingBehind(RECORDS_COTTAGE, 0, LIVING_WING.size, LIVING_WING.loft),
 ];
+
+// Reuse the vacant shell here on the original map. On the river map the residents
+// have a separate plot. Never shift a room's index to accommodate an outdoor workshop.
+const forgePlot = grownCottage({ x: 14.6, z: -17.4, facing: -0.35, size: 0.9,
+  path: [[13.6, -14.6], [15.8, -11.4], [17.6, -7.6]], open: true });
+const vacant = plots.findIndex(c => c.x === forgePlot.x && c.z === forgePlot.z);
+if (vacant < 0) plots.push(forgePlot);
+else plots[vacant] = forgePlot;
+export const COTTAGES: readonly Cottage[] = plots;
 
 /** the campfire's middle */
 export const CAMPFIRE: Spot = grown([-9.2, 10.4]);

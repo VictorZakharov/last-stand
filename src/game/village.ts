@@ -3,6 +3,7 @@
 // click or a tap on it from anywhere, which walks him there first); the panel or card a use opened put away as he walks
 // off; and his skills cast in the training yard alone. In the top view the pointer picks an object; in the close views
 // the one he's near, E using it.
+import { stepForge } from './smith';
 import { Box3, Color, Frustum, Mat4, Maths, Node, Ray, Raycaster, Vec2, Vec3 } from '../engine/api/index.ts';
 import { seenShareAt, sightRevision } from '../core/sight';
 import { updateAreaSight, type AreaSight } from '../core/areaSight';
@@ -49,7 +50,6 @@ import { seatMet, seatPointed, seatStands, SIT_REACH, type Seat } from '../world
 import { chairsAt } from '../world/chessTable';
 import { flash, release, type LightSlot } from '../fx/lights';
 import { glowDoors } from './doorGlow';
-import { stepForge } from './smith';
 import { lampReachBy, lampsOut, lightLamp, placeLamps, type LampPlace } from '../core/lamps';
 import { bakeLampShadows } from '../world/lampAtlas';
 import { TRIAL } from './trialState';
@@ -735,8 +735,8 @@ export function tellSight(dt: number): void {
 /** The village's frame: what the hero is near and may use, his walk to an object, his casting (the yard alone), the
  *  names over the objects; nothing while the lobby isn't up. */
 export function updateVillage(dt = 0): void {
-  stepForge(dt);
   lightLamps(dt);
+  stepForge(dt);
   tellSight(dt);
   hallInside(dt);
   const p = G.player;

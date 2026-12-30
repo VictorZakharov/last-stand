@@ -104,6 +104,13 @@ function wayPoint(id: BiomeId, across: number, out: number): Spot {
 /** Paint the village's meadow mask from `trees` (worker-safe). */
 export function buildVillageMeadowMask(trees: readonly TreeSpot[]): MeadowMask {
   const mask = new MeadowMask(VILLAGE_MEADOW_HALF, VILLAGE_MEADOW_SIZE);
+  for (const { along, wide, left } of WORN) mask.clearPath(along, wide, left);
+  // (the forge's paving, wider than the house whose plot it has, and the ground before it trodden by who comes to look)
+  const [fx, fz] = forgeToWorld((FLOOR.x0 + FLOOR.x1) / 2, (FLOOR.z0 + FLOOR.z1) / 2);
+  const fw = (FLOOR.x1 - FLOOR.x0) / 2, fd = (FLOOR.z1 - FLOOR.z0) / 2;
+  mask.clearRect(fx - fw - 0.5, fz - fd - 0.5, fx + fw + 0.5, fz + fd + 0.5, 0.45, FORGE.facing);
+  mask.clearRect(fx - fw - 0.12, fz - fd - 0.12, fx + fw + 0.12, fz + fd + 0.12, 0, FORGE.facing);
+  mask.clearCircle(...forgeToWorld(0, FLOOR.z1 + 0.6), 1.9, 0.5);
   mask.clearPolygon(squareOutline());
   roadLines.forEach((road) => {
     const [left, right] = roadEdges(road.line, road.width);
@@ -129,13 +136,6 @@ export function buildVillageMeadowMask(trees: readonly TreeSpot[]): MeadowMask {
     mask.clearCircle(wx, wz, radius + 0.35, 0.4);
     mask.clearCircle(wx, wz, radius, 0.08);
   }
-  for (const { along, wide, left } of WORN) mask.clearPath(along, wide, left);
-  // (the forge's paving, wider than the house whose plot it has, and the ground before it trodden by who comes to look)
-  const [fx, fz] = forgeToWorld((FLOOR.x0 + FLOOR.x1) / 2, (FLOOR.z0 + FLOOR.z1) / 2);
-  const fw = (FLOOR.x1 - FLOOR.x0) / 2, fd = (FLOOR.z1 - FLOOR.z0) / 2;
-  mask.clearRect(fx - fw - 0.5, fz - fd - 0.5, fx + fw + 0.5, fz + fd + 0.5, 0.45, FORGE.facing);
-  mask.clearRect(fx - fw - 0.12, fz - fd - 0.12, fx + fw + 0.12, fz + fd + 0.12, 0, FORGE.facing);
-  mask.clearCircle(...forgeToWorld(0, FLOOR.z1 + 0.6), 1.9, 0.5);
   for (const c of COTTAGES) {
     const w = (COTTAGE.w / 2 + 0.5) * c.size, d = (COTTAGE.d / 2 + 0.5) * c.size;
     mask.clearRect(c.x - w, c.z - d, c.x + w, c.z + d, 0, c.facing);

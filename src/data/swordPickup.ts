@@ -17,16 +17,21 @@ export const MEETS: { odo: Place; smith: Place } = {
   odo: { x: 14.25, z: -16.25, yaw: 2.68 }, smith: { x: 14.72, z: -17.19, yaw: -0.464 },
 };
 
+const east = COTTAGES[3].x > 0;
 const lane = deliveryLane(COTTAGES[3], CAMPFIRE);
 
 /** out of the forge's yard east of its lamp, by the road, round the fountain's far side, down the west road, off it by the
  *  campfire, and round before the shop to stand with the cart's tail to its door */
-export const TO_SHOP: readonly Spot[] = [
+export const TO_SHOP: readonly Spot[] = east ? [
+  [12.62, -13.71], [12.8, -12.2], [13.8, -9.6], [16, -7.9], [18.1, -7.6], ...lane.arrive,
+] : [
   [12.62, -13.71], [12.8, -12.2], [13.8, -9.6], [14.4, -6.9], [13.3, -4.2], [9.8, -2.2], [6.9, -2.3], [4.3, -3.5], [1.4, -4.7], [-1.2, -4.8], [-3.6, -3.9],
   [-5.4, -1.9], [-7.6, 0.6], [-10.6, 2.2], ...lane.arrive,
 ];
 /** home from it by the west road and the fountain's near side, up past the forge and round to the left */
-export const HOME: readonly Spot[] = [
+export const HOME: readonly Spot[] = east ? [
+  ...lane.leave, [16.5, -10.8], [16.2, -13.4], [14.9, -14.9], [13.3, -14.6], [12.7, -13.2], [12.45, -12.0], [12.35, -11.02],
+] : [
   ...lane.leave, [-8.8, 1.4], [-6.4, -0.9], [-4.4, -3.5], [-1.4, -4.8], [1.6, -4.7],
   [4.4, -3.4], [7.4, -2.2], [9.4, -2.1], [12.2, -2.6], [14.8, -4.6], [16.2, -7.6], [16.5, -10.8], [16.2, -13.4], [14.9, -14.9], [13.3, -14.6], [12.7, -13.2], [12.45, -12.0], [12.35, -11.02],
 ];
@@ -34,7 +39,9 @@ export const HOME: readonly Spot[] = [
 export const BACKS = 2.7;
 
 /** Odo from his shop's foot to the donkey's head */
-export const ODO_COMES: readonly Spot[] = [
+export const ODO_COMES: readonly Spot[] = east ? [
+  ...lane.walk, [18.2, -7.6], [16, -7.9], [14.2, -9.4], [13.75, -11.9],
+] : [
   ...lane.walk, [-11.4, 2.7], [-7.2, 0.4], [-5.0, -2.6], [-2.2, -4.5], [1.2, -4.8], [4.8, -3.8], [8.8, -2.3], [12.4, -2.6], [14.2, -5.4], [14.2, -9.4], [13.75, -11.9],
 ];
 /** and from there up to the smith */

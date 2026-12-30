@@ -4,6 +4,7 @@ import test from 'node:test';
 import { deliveryLane } from '../../../src/data/deliveryLane.ts';
 
 const plans = [
+  ['river', { x: 30.74, z: 2.82, facing: Math.PI + 0.16 }, [-27.92, 2.05]],
   ['square', { x: -18.085786, z: 18.085786, facing: Math.PI - 0.35 }, [-10.175, 11.50]],
   ['ridge', { x: -16.367901, z: 22.965814, facing: Math.PI - 0.53 }, [-18.9, 12]],
 ];

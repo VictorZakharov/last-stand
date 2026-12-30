@@ -688,6 +688,7 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
     exits[id] = { at: new Vec3(p.x, 0, p.z), facing: p.facing };
   }
   for (const c of COTTAGES) {
+    if (c.open) { for (let k = 0; k < 4; k++) rng(); continue; }
     stillBuilt(scene, () => buildCottage(scene, wall, M, c, rng));
     yield;
   }
@@ -721,7 +722,7 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
   // (the places of their own, world/places/: the weapons rack; before the lamps, which keep off what stands)
   const placesFrom = scene.children.length;
   const hours: PlaceKit['hours'] = [];
-  yield* buildPlacesSteps({ scene, wall, M, obstacles, updaters, chimneys, hours });
+  yield* buildPlacesSteps({ scene, wall, M, obstacles, updaters, chimneys, hours, raise: (...box) => levels.paint(...box) });
   markStill(scene, placesFrom);
   // (the second's light is the forge's fire's, world/places/forge.ts: the village has 10, and every lit program is made for that)
   const stair = [-1, 1].map((s) => buildLamp(scene, TERRACE.x + s * LAMPS.x, LAMPS.z, M, obstacles, s < 0));
@@ -2204,10 +2205,10 @@ function buildTavern(scene: Node, wall: Wall, M: Mats, c: Cottage): void {
  *  framed in dark timber, a door and shuttered windows (lit by night), a slate roof and its chimney. Its walls are a
  *  part of the wall a body is kept off; its roof is flown into. */
 function buildCottage(scene: Node, wall: Wall, M: Mats, c: Cottage, rng: () => number): void {
-  if (c.open || c === TAVERN) {
+  if (c === TAVERN) {
     // (its shutters' numbers drawn all the same, or everything placed after it would move)
     for (let k = 0; k < 4; k++) rng();
-    if (!c.open) buildTavern(scene, wall, M, c);
+    buildTavern(scene, wall, M, c);
     return;
   }
   const g = new Node();

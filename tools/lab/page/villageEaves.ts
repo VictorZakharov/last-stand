@@ -101,6 +101,7 @@ function slopePoints(): { x: number; y: number; z: number; side: string }[] {
 
 /** Every ray round `c`: from eyes out from each side at its band, and out from each end at its gable's slope. */
 function sightsAt(c: Cottage): Sight[] {
+  if (c.open) return [];
   const { toWorld } = frameOf(c);
   const { w, d } = COTTAGE;
   const sights: Sight[] = [];
@@ -181,8 +182,6 @@ export async function eavesClosed(lab: Lab, canary: boolean): Promise<LightsChec
     let sent = 0;
     const seen: string[] = [];
     COTTAGES.forEach((cottage, index) => {
-      // (the forge has no walls under its eaves)
-      if (cottage.open) return;
       const sights = sightsAt(cottage);
       sent += sights.length;
       const through = sights.filter((sight) => peeks(sight, boxes, cottage, canary));

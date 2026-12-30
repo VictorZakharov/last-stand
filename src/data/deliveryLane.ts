@@ -7,6 +7,15 @@ export function deliveryLane(shop: Pick<Cottage, 'x' | 'z' | 'facing'>, fire: Sp
   const by = (across: number, out: number): Spot =>
     [shop.x + across * c + out * s, shop.z - across * s + out * c];
   const stop = by(3.48, 5.26);
+  // On the river plan the shop faces north, beside the tavern. Turn in from the
+  // west, keeping the cart inside the east watchtower and clear of both stoops.
+  if (shop.x > 0) {
+    const arrive: Spot[] = [[20, -8.2], [23.3, -9.1], by(1.6, 11.8), by(0.3, 10.1),
+      by(-0.89, 7.44), by(-0.63, 5.54), by(0.84, 4.89), by(2.53, 5.13), stop];
+    const leave: Spot[] = [stop, by(5.24, 5.98), [22.4, -5.1], [19.4, -7.1], [17.6, -8.5]];
+    const walk: Spot[] = [by(0.14, 4.72), by(2.2, 6.1), [23.6, -5.6], [21.8, -7]];
+    return { arrive, leave, walk };
+  }
   // On the ridge plan the campfire lies across the return lane. Swing wide of the benches before turning north.
   const [x, z] = fire;
   const aroundFire = Math.hypot(stop[0] - x, stop[1] - z) < 6;
