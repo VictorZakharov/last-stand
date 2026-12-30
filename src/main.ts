@@ -99,6 +99,7 @@ import { inOwnHouseRoom } from './game/home';
 import { arrangeHome, arrangeKeys, arranging } from './ui/screens/arrange/arrange';
 import { closeHomestead, homesteadOpen, showHomestead } from './ui/screens/homestead/homestead';
 import { initVillage, prepareLamps, updateVillage, cardOpened, clearVillageHover, closedFrom, putCardAway, villageObject, goUse, objectNear, pickedOnMap, heroLookedAt, villageReport, usedByHolding, offersHomes, holdUse, holdShare } from './game/village';
+import { stepWalkView } from './game/walkView';
 import { updateChallengeVeil } from './ui/challengeVeil';
 import { placeMist } from './ui/sightVeil';
 import { seenShareAt } from './core/sight';
@@ -440,7 +441,7 @@ async function boot() {
     showGuide, photo: openPhoto, reviveTraining: reviveFall, restartTraining: restartFall, continueTraining: continueFall });
   initPhoto({ back: (toPause) => openPause(toPause) });
   await painted();
-  initVillage({ use: useObject, leave: leaveObject, active: villageActive, shows: objectShows,
+  initVillage({ use: useObject, leave: leaveObject, active: villageActive, mapOver: () => villageUp() && villageMapOpen(), shows: objectShows,
     portalNear: (portal) => { if (portal.biome) fightNear(portal.biome, nextSeed); } });
   // (in or out of a house: what was open put away, the partners told and shown only where they stand)
   // (a talk with the village's folk: he looks up from his book while it's open, and the village forgets it as it ends)
@@ -783,13 +784,17 @@ function enterMenu(keepSummary = false, choosingFirstHero = false) {
 
 // --- the village ------------------------------------------------------------------
 /** Whether the village takes the hero's input: the lobby up, with no screen or menu over it. */
-const villageActive = (): boolean =>
+const villageActive = (): boolean => villageUp() && !villageMapOpen();
+/** The same, the large map open or not. */
+const villageUp = (): boolean =>
   !arranging() && !homesteadOpen() && !welcoming() &&
-  revealed && G.mode === 'menu' && !G.menuOpen && !heroSelectOpen() && !savesOpen() && !villageMapOpen() && !handOverOn() && !flippingGlass() && !drawingCup()
+  revealed && G.mode === 'menu' && !G.menuOpen && !heroSelectOpen() && !savesOpen() && !handOverOn() && !flippingGlass() && !drawingCup()
   && G.arena.place === 'village';
 
 /** A village object used (game/village.ts): what it opens (game/villageUses.ts, each kind registered by its owner). */
 function useObject(o: VillageObject): void {
+  // (come to with the map open, on the way to what was picked on it)
+  setVillageMap(false);
   sfx.click();
   useNowOf(o).use(o);
 }
@@ -1825,6 +1830,7 @@ function update(dt: number, draw = true): void {
   updateStill(dt);
   updateBiomeIntro(fightCovered() ? 0 : dt);
   updateVillage(dt);
+  stepWalkView(dt);
   updateRooms();
   updateRoomsAhead(villageMapOpen() && !G.arena.room);
   updateTrial(dt);

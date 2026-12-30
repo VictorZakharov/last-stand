@@ -545,17 +545,17 @@ function roomsReached({ name, nth }: CastleStand): void {
 
 /** The spot a pick of the room `one` sends him to: in that room, and one he can stand on. */
 function roomReached(where: string, one: SheetName): void {
-  if (!one.goes || !('walk' in one.goes)) return;
+  if (!('walk' in one.goes)) return;
   const { pos, radius } = G.player;
-  const { walk, up = 0 } = one.goes;
+  const { walk } = one.goes, up = walk.floor;
   const from = realNow();
-  const [x, z] = standBy(pos.x, pos.z, walk[0], walk[1], radius, up);
+  const [x, z] = standBy(pos.x, pos.z, walk.x, walk.z, radius, up);
   const took = realNow() - from;
   if (took > longestLook) {
     longestLook = took;
     const again = realNow();
     walkPath(pos.x, pos.z, x, z, radius, up);
-    const alone = realNow() - again, off = Math.hypot(x - walk[0], z - walk[1]);
+    const alone = realNow() - again, off = Math.hypot(x - walk.x, z - walk.z);
     slowest = `"${one.text}", ${off.toFixed(1)} m off its middle; the walk there alone ${alone.toFixed(1)} ms`;
   }
   const standing = stands(x, z, radius, aloftAt(up));
@@ -716,7 +716,7 @@ async function planted(lab: Lab): Promise<void> {
     PLACE_SHEET.shut = false;
   }
   const past = placeSheetHere()!.names(0).find(({ room }) => room)!;
-  roomReached(where, { ...past, goes: { walk: PAST_WALLS } });
+  roomReached(where, { ...past, goes: { walk: { room: 'castleKeep', x: PAST_WALLS[0], z: PAST_WALLS[1], floor: 0 } } });
   const rooms = namesShown().filter((name) => name.dataset.wide);
   const [first, second, third, fourth, fifth] = rooms;
   second.style.left = first.style.left;

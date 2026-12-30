@@ -5,7 +5,7 @@
 // Marshal's own above, from the chapel to her guard. The south-east turret has the privies.
 import { INSIDE, UPPER } from './castleKeep.ts';
 import type { RoomId } from './houses';
-import type { VillageObject } from './village';
+import type { Landing, VillageObject } from './village';
 
 export type Corner = 'northwest' | 'northeast' | 'southwest' | 'southeast';
 /** What's through a corner's arch: steps up, steps down, or a privy's shut door. */
@@ -57,9 +57,9 @@ const CALLED: Readonly<Record<Corner, string>> = {
 };
 
 /** Where a stair brings him out on a floor, faced into the room. */
-export function landingOf(corner: Corner, floor: Floor): { x: number; z: number; facing: number; up?: true } {
+export function landingOf(corner: Corner, floor: Floor): Landing {
   const [x, z] = beforeArch(corner, 1.1);
-  return { x, z, facing: archOf(corner).turn, ...(FLOORS[floor].up ? { up: true as const } : {}) };
+  return { x, z, facing: archOf(corner).turn, ...(FLOORS[floor].up ? { up: true as const, high: UPPER.top } : {}) };
 }
 
 /** The arches of a floor that are used, each a door to the floor over it or under (the `leaves` corner's aside: a place's

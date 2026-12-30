@@ -277,6 +277,8 @@ function stepClear(x: number, z: number, tx: number, tz: number, body: number, u
  *  whatever stood between: one on a desk's far side saw the spot, and he walked straight at it, into the desk; and
  *  one in a pocket the margin cuts off (the library's scroll shelf between two tables) found no way on from it. */
 function wayFrom(g: StandGrid, x: number, z: number, to: number, radius: number): number[] | null {
+  const tried = failed?.find((one) => one.grid === g && one.x === x && one.z === z);
+  if (tried && !tried.reached[to]) return null;
   // (the cells a search that found no way reached: none of them has one either, so a start among them is passed by.
   // Searched again from each of up to 81 cells round him, a spot with no way to it cost 81 searches of the whole
   // part of the floor he stood in)
@@ -290,8 +292,13 @@ function wayFrom(g: StandGrid, x: number, z: number, to: number, radius: number)
     const cells = shortest(g, from, to, noWay);
     if (cells) return cells;
   }
+  if (noWay) failed?.push({ grid: g, x, z, reached: noWay });
   return null;
 }
+
+/** While many spots are looked at from one (`standNear`): the cells a search from there that found no way had reached. A spot in
+ *  none of them has none either: a click on a yard nothing leads into was a search of the whole ward for each spot round it. */
+let failed: { grid: StandGrid; x: number; z: number; reached: Uint8Array }[] | null = null;
 
 /** The open cell nearest (i, j) within a few cells, or -1. */
 function nearestOpen(g: StandGrid, i: number, j: number): number {
@@ -503,7 +510,8 @@ export function wayTo(x: number, z: number, tx: number, tz: number, radius: numb
   let least = Infinity;
   for (const one of ways) {
     const stair = up ? [...one].reverse() : one, [ax, az] = stair[0], [bx, bz] = stair[stair.length - 1];
-    const before = wayOver(x, z, ax, az, radius, up), after = wayOver(bx, bz, tx, tz, radius, toUp);
+    const before = toStairs?.get(ways.indexOf(one)) ?? wayOver(x, z, ax, az, radius, up), after = wayOver(bx, bz, tx, tz, radius, toUp);
+    toStairs?.set(ways.indexOf(one), before);
     const way: Way = {
       points: [...before.points, ...stair.slice(1).map(([sx, sz]): [number, number] => [sx, sz]), ...after.points],
       found: before.found && after.found,
@@ -515,6 +523,10 @@ export function wayTo(x: number, z: number, tx: number, tz: number, radius: numb
   }
   return best!;
 }
+
+/** the way from where he stands to each stair of the place, while the spots round one are tried (`standNear`): the same for all of
+ *  them, and searched again for each it was hundreds of searches in a frame, for a spot of the other floor with no way to it */
+let toStairs: Map<number, Way> | null = null;
 
 /** a canary's: a way begun on a stair goes by its end first, as every one did */
 export const STAIR_CANARY = { fromItsEnd: false };
@@ -600,17 +612,28 @@ function wayOffStair({ climb, next }: OnStair, tx: number, tz: number, radius: n
  *  closer grid is asked (m): further, the treasury's was in the next room */
 const ROUND = { apart: 0.5, most: 5, near: 1.5 };
 /** The spot nearest (tx, tz) that a body of `radius` at (x, z) can stand on and has a way to, on the floor `toFloor` high;
- *  (tx, tz) itself where there's none. A room picked on its map is walked to by its middle, where a table may stand: past
+ *  null where there's none. A room picked on its map is walked to by its middle, where a table may stand: past
  *  `nearestOpen`'s metre he found no way and walked straight at the council's into a wall. The closer grid is asked only
  *  where the other has a way to none near it: its first search tests every cell of the floor, 92 ms at a pick of the
  *  gaoler's room on the lent 3060, 18 once tested (`lab ui --states castleMapFloors`). */
-export function standBy(x: number, z: number, tx: number, tz: number, radius: number, toFloor = 0): [number, number] {
+export function standNear(x: number, z: number, tx: number, tz: number, radius: number, toFloor = 0): [number, number] | null {
   const closer = CLOSER.on;
-  CLOSER.on = false;
-  const near = standWithin(ROUND.near, x, z, tx, tz, radius, toFloor);
-  CLOSER.on = closer;
-  return near ?? standWithin(ROUND.most, x, z, tx, tz, radius, toFloor) ?? [tx, tz];
+  failed = [];
+  try {
+    CLOSER.on = false;
+    toStairs = new Map();
+    const near = standWithin(ROUND.near, x, z, tx, tz, radius, toFloor);
+    CLOSER.on = closer;
+    toStairs = new Map();
+    return near ?? standWithin(ROUND.most, x, z, tx, tz, radius, toFloor);
+  } finally {
+    CLOSER.on = closer;
+    failed = toStairs = null;
+  }
 }
+/** `standNear`'s, or (tx, tz) itself where there's none. */
+export const standBy = (x: number, z: number, tx: number, tz: number, radius: number, toFloor = 0): [number, number] =>
+  standNear(x, z, tx, tz, radius, toFloor) ?? [tx, tz];
 
 function standWithin(most: number, x: number, z: number, tx: number, tz: number, radius: number,
   toFloor: number): [number, number] | null {

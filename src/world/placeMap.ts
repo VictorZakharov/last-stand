@@ -5,6 +5,7 @@
 // A floor is painted from the place's data, a part a step (some take a frame's whole time), and may have the engine's own
 // picture of it from above laid in (`picture`), as the Homestead's rooms are shown. One that's seen over the floor below it
 // on the same picture (a wall's walk over its yard) paints nothing: it says what of that is it (`stands`).
+import type { Destination } from '../data/doorWays';
 import type { RoomId } from '../data/houses';
 import type { SheetPainted, SheetView, Words } from '../ui/mapSheetArt';
 
@@ -51,9 +52,9 @@ export interface MapFloor {
   ways: readonly MapWay[];
 }
 
-/** What a click on a name of the large map does: an object of the place he's in used (walked to first), or a spot of it walked
- *  to, on the floor `up` m high where it has two. */
-export type SheetGoes = { use: string } | { walk: MapSpot; up?: number };
+/** What a click on the large map does: an object used, walked to first, or a spot walked to; either wherever it is from where he
+ *  stands, through each door and stair on the way (game/journey.ts). */
+export type SheetGoes = { use: string } | { walk: Destination };
 /** How wide and deep a room is (m), and how far past it its name may run, over the building's outer wall: to the east, or to
  *  the west if less than 0. */
 export interface SheetRoom { wide: number; deep: number; rim?: number }
@@ -61,8 +62,7 @@ export interface SheetRoom { wide: number; deep: number; rim?: number }
 export interface SheetName {
   text: string;
   at: MapSpot;
-  /** (none: it says which floor is shown, and is no button) */
-  goes?: SheetGoes;
+  goes: SheetGoes;
   /** a room of the floor he's on: named in the middle of it, with nothing pointing, lettered to keep in it */
   room?: SheetRoom;
   /** the places gone into there: a house is drawn before the name, and the partners inside are said under it */
@@ -73,8 +73,12 @@ export interface FloorPicture { floor: number; picture: CanvasImageSource; reach
 /** A floor of the place drawn by the engine to be looked at close (ui/floorShot.ts): which, and its picture, from corner to corner (the
  *  place's metres). The place paints the floor's walls over it itself, at the sheet's own pixels. */
 export interface FloorShot { floor: number; picture: CanvasImageSource; from: MapSpot; to: MapSpot }
-/** A floor as either has it: what a sheet is drawn with. */
-export type SheetFloor = FloorPicture | FloorShot;
+/** A floor none has a picture of yet, its place not come to: painted from its plan alone. */
+export interface FloorPlanned { floor: number; planned: true }
+/** A floor as any has it: what a sheet is drawn with. */
+export type SheetFloor = FloorPicture | FloorShot | FloorPlanned;
+/** A level of the building on a large map, to be looked at from any other: the sheet it's shown on, with one on its floor `floor`. */
+export interface SheetLevel { name: string; place: PlaceSheet; floor: number }
 
 /** A place on the large map (M, ui/villageMap.ts): the sheet that's unfolded where he is. Places that lie by one another show
  *  the same land, each with what's its own: indoors, the building's roof is off and the floor he's on is laid in it. */
@@ -92,6 +96,10 @@ export interface PlaceSheet {
   /** the building in the middle of it whose floors are laid in it, part by part, each corner to corner: what stands beside it
    *  is named off it */
   building?: readonly (readonly [MapSpot, MapSpot])[];
+  /** that building's levels, the highest first, and where what's shown of it is said and picked (ui/mapLevels.ts) */
+  levels?: { at: MapSpot; all(): readonly SheetLevel[] };
+  /** where a click at (x, z) of the sheet's metres sends him, with `floor` shown; null where nobody can go */
+  spotAt(x: number, z: number, floor: number): SheetGoes | null;
   /** what else it's drawn from, told apart in a word: painted again as it changes */
   drawnFrom?(): string;
   /** what's painted on the sheet */

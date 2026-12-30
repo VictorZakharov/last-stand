@@ -35,6 +35,10 @@ const fingers = new Map<number, At>();
 let held: { id: number; at: At; drags: boolean } | null = null;
 /** whether the click a drag ends in is still to come */
 let swallows = false;
+/** whether the last press on it was dragged away from where it began, whatever the map did */
+let strayed = false;
+/** Whether what's let go of was a drag: no click on a spot, where the map lies whole and nothing moves with it too. */
+export const mapDragged = (): boolean => strayed;
 /** whether the cursor says it can be drawn along */
 let moves = false;
 /** what `stepMapZoom` last told of */
@@ -68,6 +72,12 @@ export const mapMoving = (): boolean => view.zoom !== goal || !!held?.drags || f
 function onFrame({ clientX, clientY }: At): OnBox {
   const box = drawnAt(frame);
   return box ? { x: (clientX - box.x) / box.w, y: (clientY - box.y) / box.h } : { x: 0.5, y: 0.5 };
+}
+
+/** `at` on the sheet itself, whatever part of it is before him (shares of it). */
+export function onMapAt(at: At): OnBox {
+  const { x, y } = onFrame(at);
+  return { x: (x - view.x) / view.zoom, y: (y - view.y) / view.zoom };
 }
 
 /** The map's element under `at`, unless something lies over the map there. */
@@ -121,6 +131,7 @@ function press(event: PointerEvent): void {
   if (!event.isTrusted || !isOpen() || !isFlat()) return;
   const under = mapUnder(event);
   if (!under || under.closest('.vm-tools')) return;
+  strayed = false;
   const finger = event.pointerType === 'touch';
   if (finger) fingers.set(event.pointerId, event);
   else if (event.button !== 0) return;
@@ -150,7 +161,9 @@ function move(event: PointerEvent): void {
 function drag(on: NonNullable<typeof held>, event: PointerEvent): void {
   const far = Math.hypot(event.clientX - on.at.clientX, event.clientY - on.at.clientY);
   if (!on.drags) {
-    if (!isZoomed(view) || far <= (event.pointerType === 'touch' ? FINGER_DRAG_FROM : DRAG_FROM)) return;
+    if (far <= (event.pointerType === 'touch' ? FINGER_DRAG_FROM : DRAG_FROM)) return;
+    strayed = true;
+    if (!isZoomed(view)) return;
     on.drags = swallows = true;
     // (its goal is where it is: a drag begun while it comes closer isn't pulled on)
     goal = view.zoom;
@@ -159,12 +172,19 @@ function drag(on: NonNullable<typeof held>, event: PointerEvent): void {
   on.at = event;
 }
 
-/** The mouse's cursor over the map: four ways where it can be drawn along. */
+/** whether a click on the sheet there sends him somewhere */
+let leads = (_at: At): boolean => false;
+/** Asked with `ask` from now on. */
+export function askWhatLeads(ask: (at: At) => boolean): void { leads = ask; }
+
+/** The mouse's cursor over the map: four ways where it can be drawn along, a hand where a click sends him. */
 function showCursor(at: At): void {
   const under = mapUnder(at);
   if (!under) return;
-  moves = !under.closest('button') && goal > 1;
-  wantCursor(moves ? CURSOR.move : under.closest('button') ? CURSOR.hand : '');
+  const button = under.closest<HTMLButtonElement>('button');
+  moves = !button && goal > 1;
+  const picks = button ? !button.disabled : !under.closest('.vm-tools, .vm-name') && leads(at);
+  wantCursor(moves ? CURSOR.move : picks ? CURSOR.hand : '');
 }
 
 /** A pointer let go, or lost. */

@@ -9,6 +9,7 @@
 - [hall-heroes.md](hall-heroes.md) covers Hall of Heroes, selecting a hero and warming models, biomes and bosses in `src/game/`.
 - [hero-clothing.md](hero-clothing.md) covers hero gear, dye, fists, wrists, body shape and cloth costs in `src/entities/models/`.
 - [hero-strikes.md](hero-strikes.md) covers keyed attacks, Warrior weapon poses and drinking a draught in `src/entities/models/`.
+- [map-walks.md](map-walks.md) covers a walk picked on the large map: the doors on its way, the levels' arrows and the view's turn, in `src/game/` and `src/ui/`.
 - [ui-hud.md](ui-hud.md) covers HUD, decisions, performance panels, scoreboard and status row in `src/ui/`.
 - [ui-items.md](ui-items.md) covers inventory, trade, stash, banking and tooltips in `src/ui/`.
 - [ui-kit-rewrites.md](ui-kit-rewrites.md) covers a screen whose markup is written again: what is kept, and the old page held till the new one is painted, in `src/ui/kit/`.

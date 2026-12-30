@@ -5,7 +5,7 @@
 // A room's frame: x across it, z from its back wall (-) to its door (+), its middle at the origin, its floor at 0.
 import type { BetaFeature } from '../core/betaFeatures';
 import { FOE_ENTRIES, type EnemyId } from './enemies';
-import { COTTAGES, type VillageObject } from './village';
+import { COTTAGES, type Landing, type VillageObject } from './village';
 import { TROPHY_PLACES } from './houses/records';
 import type { TrackId } from './music';
 
@@ -57,8 +57,13 @@ export interface House {
    *  Guardian's Deep, from the stone chamber: game/trialRise.ts) */
   from?: RoomId;
   /** where he stands and faces in the room it's reached `from` as he leaves it (that room's frame): its way out then takes
-   *  him there itself, with no owner to do it (`backFrom` in game/rooms.ts); `up`: on that room's upper floor */
-  back?: { x: number; z: number; facing: number; up?: true };
+   *  him there itself, with no owner to do it (`backFrom` in game/rooms.ts) */
+  back?: Landing;
+  /** whether a spot of it, its floor `floor` high, is on a part of it that's come to from the rest by doors alone (the castle's
+   *  keep's roof, from its ward) */
+  apart?(x: number, z: number, floor: number): boolean;
+  /** the one stair between its two floors, where it has one: its foot, and where it comes out over */
+  stair?: { foot: readonly [number, number]; heads: readonly (readonly [number, number])[] };
   /** built only as it's first needed (`Arena.buildRoom`), not at boot: what few visits see (the Guardian's Deep) */
   later?: true;
   /** its floor where it reaches past its `half` (the castle's garden), as a map and a photo's camera take it (m) */

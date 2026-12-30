@@ -83,6 +83,7 @@ async function readVisit(lab: Lab, { room, picks, into }: (typeof VISITS)[number
   await lab.clickOn(nameOf(HOUSES[doorHouse(room)].name));
   await lab.step(FOLD_FRAMES);
   if (roomHere() !== room || G.player.walkTo) problems.push(`mapInHouse: ${room}: his own house picked moves him`);
+  if (villageMapOpen()) problems.push(`mapInHouse: ${room}: the map stays open with his own house picked`);
   setVillageMap(true);
   await lab.step(OPEN_FRAMES);
   await lab.clickOn(nameOf(picks));

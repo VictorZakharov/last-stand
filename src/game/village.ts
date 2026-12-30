@@ -16,8 +16,9 @@ import { G } from '../state';
 import { RUN } from '../data/balance';
 import type { Obstacle } from '../types';
 import { CAMPFIRE, PORTAL_AT, PORTAL_NEAR, VILLAGE_OBJECTS, type VillageObject } from '../data/village';
+import type { Destination } from '../data/doorWays';
 import { inVillageYard } from './yardBounds';
-import { doorHouse, HOUSE_OBJECTS, houseInVillage, HOUSES, sameScene, type RoomId } from '../data/houses';
+import { HOUSE_OBJECTS, HOUSES, sameScene, type RoomId } from '../data/houses';
 import { roomAtDoor, roomsNear, roomWhileGoing, roomWhileHeld } from './roomsAhead';
 import { parchmentObjects, parchmentShown } from './hollisQuest';
 import { input, isDown, overPanels, spendPress, upperAlong, wasPressed, cylinder } from '../core/input';
@@ -30,7 +31,7 @@ import { OUTLINE } from '../ui/overlay/paint';
 import { altCursorAt, altCursorOn, pointOf } from '../ui/altCursor';
 import { approach, want } from './warm';
 import { furnitureNear, furnitureWhileHeld } from '../furniture/game/furnitureAhead';
-import { standBy, stands, walkLength } from '../world/walkPath';
+import { standNear, stands, walkLength } from '../world/walkPath';
 import { completeStep } from './training';
 import { HALL, TERRACE, inHall } from '../data/village';
 import { PORTICO_COLUMNS, ROOM_COLUMNS, hallWindows, inHallsBulk } from '../world/village';
@@ -43,6 +44,7 @@ import { dropNameAt } from './groundItems';
 import { leaveSeatsTo, useWhileSatBy } from '../entities/sitting';
 import { clickTaken, keyTaken, objectsAimedBy, objectsNearBy, objectsPointedBy, pointClaimed } from './keyTakers';
 import { invitations, visiting } from './home';
+import { journeying, journeyTo, journeyUses, pauseJourney, spotOf, stepJourney, wayBy } from './journey';
 import { asleep, tallNow, useNowOf, verbOf } from './villageUses';
 import { keepWithHim } from './folkPlaces';
 import { aimScore, type Upright } from './useAim';
@@ -64,6 +66,8 @@ export interface VillageHooks {
   portalNear(portal: VillageObject): void;
   /** whether the village takes the hero's input now (the lobby up, nothing over it) */
   active(): boolean;
+  /** whether the large map lying open is all that keeps it from that */
+  mapOver(): boolean;
   /** whether what `object` opened is still up (its panel, card or dialog) */
   shows(object: VillageObject): boolean;
 }
@@ -256,8 +260,9 @@ export function initVillage(h: VillageHooks): void {
   bindPointer();
 }
 
-/** the floor's height under an object */
-const floorAt = (o: VillageObject): number => o.floor ?? groundHeight(o.at[0], o.at[1]);
+/** The floor's height under an object: one that names none stands on the place's lower floor, whichever the hero is on
+ *  (read on his, the keep's door was on the gallery over it for one up there, and let him out from it). */
+const floorAt = (o: VillageObject): number => o.floor ?? onStorey(false, () => groundHeight(o.at[0], o.at[1]));
 
 /** Whether `o`'s name shows: the hero is near it or walking to it, or the pointer is on it. On touch the Use button
  *  names the one near, and its name over it stood under the button in the screen's corner. */
@@ -518,42 +523,48 @@ export function goTo(x: number, z: number, floor = 0): void {
   G.player.walkTo = new Vec3(x, floor, z);
 }
 
-/** The hero walked to a place picked on the map: as near its middle as he can stand. */
-export function goToPlace(x: number, z: number, floor = 0): void {
-  const { pos, radius } = G.player;
-  goTo(...standBy(pos.x, pos.z, x, z, radius, floor), floor);
+/** The hero walked to a place picked on the map: as near its middle as he can stand. False where he can come nowhere near it. */
+export function goToPlace(x: number, z: number, floor = 0): boolean {
+  const { pos, radius } = G.player, near = standNear(pos.x, pos.z, x, z, radius, floor);
+  if (near) goTo(...near, floor);
+  return !!near;
 }
 
-/** where he's going on to once he's out by `door` (a place picked on the map in one of the village's houses): let go of as he turns
- *  from that door */
-let onward: { door: VillageObject; go: () => void } | null = null;
-
-/** `go` once he's out of the village's house he's in, by its door; at once where he's in none. */
-function outThen(go: () => void): void {
-  const room = G.arena.room, door = room && houseInVillage(room)
-    && HOUSE_OBJECTS.find((o) => o.use === 'leave' && o.room === doorHouse(room));
-  if (!door) { go(); return; }
-  onward = { door, go };
-  goUse(door);
-}
-
-/** What's picked on the large map: an object walked to and used, or a place walked to, from any of the village's houses as from out
- *  of doors (the house he's in picked, he stays). */
+/** come out this near a door's own landing (m), he's come by it */
+const BY_THE_DOOR = 2.5;
+/** What's picked on the large map: an object walked to and used, or a spot walked to, wherever it is from where he stands: through
+ *  every door and stair on the way (game/journey.ts). False where there's no way to it. */
 export const pickedOnMap = {
-  go(o: VillageObject): void { if (!o.into || !sameScene(o.into, G.arena.room)) outThen(() => goUse(o)); },
-  walk(x: number, z: number, floor = 0): void { outThen(() => goToPlace(x, z, floor)); },
+  go(o: VillageObject): boolean {
+    const [x, z] = o.stand, way = wayBy(o);
+    if (!way) return journeyTo(spotOf({ room: o.room ?? null, x, z, floor: o.floor ?? 0 }), () => (goUse(o), true), goUse);
+    // (a door is a way to what's behind it: he stays where he's in there already, and come in by another he goes on to this one)
+    const { place, floor, ...inside } = way.to;
+    const come = (): boolean => Math.hypot(G.player.pos.x - inside.x, G.player.pos.z - inside.z) < BY_THE_DOOR || goToPlace(inside.x, inside.z, floor);
+    return sameScene(o.into ?? null, G.arena.room) || journeyTo(way.to, come, goUse);
+  },
+  walk(to: Destination): boolean {
+    return journeyTo(spotOf(to), () => goToPlace(to.x, to.z, to.floor), goUse);
+  },
 };
 
+/** The large map opened on the way to what was picked on it, to see where he is: he walks on, its doors taken as he comes to them. (It
+ *  stopped him dead, or left him to walk on with the view turned no more.) */
+function walkOn(dt: number): void {
+  if (!G.player.walkTo) going = null;
+  stepJourney(dt, going, goUse);
+  roomWhileGoing(waysInto(going));
+  if (going && distanceTo(going) < going.reach) useNow(going);
+}
+
 function useNow(o: VillageObject): void {
-  const next = onward?.door === o ? onward.go : null;
-  onward = null;
+  journeyUses(o);
   going = null;
   G.player.walkTo = null;
   // (a card stops him using nothing else: its own object's is put away first)
   if (opened !== o) putCardAway();
   opened = o;
   hooks.use(o);
-  next?.();
 }
 
 /** how far he moves from where the chest's panels were first seen before they're judged left behind (m): standing
@@ -786,8 +797,12 @@ export function updateVillage(dt = 0): void {
     heldOn = null;
     held = 0;
     clickedDoor = null;
-    if (going) { going = null; p.walkTo = null; }
-    roomWhileGoing(null);
+    if (journeying() && !p.inScene && !p.seized && hooks.mapOver()) walkOn(dt);
+    else {
+      if (going) { going = null; p.walkTo = null; }
+      pauseJourney();
+      roomWhileGoing(null);
+    }
     if (G.mode !== 'menu') opened = null;
     syncLabels();
     return;
@@ -802,7 +817,7 @@ export function updateVillage(dt = 0): void {
   // (whoever he walks to talk to walks too: gone after)
   if (going?.use === 'talk' && p.walkTo && Math.hypot(going.at[0] - goingAt[0], going.at[1] - goingAt[1]) > GONE_ON) goUse(going, true);
   if (!p.walkTo) going = null;
-  if (onward && going !== onward.door) onward = null;
+  stepJourney(dt, going, goUse);
   // (a house he walks to go into built on the way, as a held door builds it: the map's way in, or its door clicked
   // from afar, #1522)
   const doorFar = clickedDoor && distanceTo(clickedDoor) >= clickedDoor.reach ? clickedDoor : null;
