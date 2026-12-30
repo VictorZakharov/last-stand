@@ -12,6 +12,7 @@ import { petButton } from '../../../src/ui/petPrompt';
 import { mouseBack, touchMode } from './uiTouch';
 import { tileOf } from './hallGlow';
 import { countedFrame } from './villageHallCull';
+import { skirtsOf } from './coat';
 import type { Lab, Pictured } from './lab';
 
 /** What happens on the first visit and when the pet knows the hero. */
@@ -64,6 +65,22 @@ export async function petVisit(lab: Lab, canary: boolean, problems: string[], li
         const detail = kind + ' treat to muzzle ' + distance.toFixed(3) + ' m';
         lines.push(detail);
         if (!cameraStaged() || !a.pose.bite || distance > 0.105) problems.push('Missed bite, ' + detail);
+        const hand = p.model.hands!.R.vis;
+        hand.updateWorldMatrix(true, false);
+        const up = new Vec3(0, 0, -1).transformDirection(hand.matrixWorld).y;
+        const fingers = new Vec3(0, -1, 0).transformDirection(hand.matrixWorld);
+        const forearm = new Vec3(0, -1, 0).transformDirection(p.model.joints!.elbowR.matrixWorld);
+        const bend = Math.acos(Math.min(1, fingers.dot(forearm))) * 180 / Math.PI;
+        lines.push(kind + ' palm up ' + up.toFixed(2) + ', wrist bend ' + bend.toFixed(1) + ' degrees');
+        if (up < 0.8) problems.push('Treat rolled off the palm');
+        for (const { geometry, cols } of skirtsOf(p.model.root)) {
+          if (geometry.name !== 'skirt') continue;
+          const pos = geometry.attributes.position;
+          const back = Math.floor(cols / 2);
+          const fall = pos.getY(back) - pos.getY(pos.count - cols + back);
+          lines.push(kind + ' back hem below waist ' + fall.toFixed(3) + ' m');
+          if (fall < 0.06) problems.push('Back of coat lifted to waist');
+        }
       };
       lab.drawing = false;
       holdAnimalsHome(true);

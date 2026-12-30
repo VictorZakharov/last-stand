@@ -733,6 +733,8 @@ export interface AnimState {
   /** how far a cutscene holds him at rest, his weapon put away (0 to 1): what glows in his hands for a fight lets go
    *  (the mage's arcana, round 23: Kenneth's "green outlined hand" in the ruins' waking) */
   calm?: number;
+  /** Apply a pet visit's kneel before fitting the coat and sleeves to the limbs. */
+  kneel?: { pose: () => void; weight: number };
   phase: number;
   move: number;
   moveDir?: number;

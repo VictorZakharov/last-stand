@@ -169,6 +169,12 @@ export function choose(action: PetChoice): void {
   hero.walkTo = null;
   if (action === 'pet' || action === 'treat') {
     v.feeding = action === 'treat';
+    // Leave room for the forearm behind the palm. At stroking distance
+    // the dog's nose is almost underneath the visitor's elbow.
+    if (v.feeding) {
+      const next = spot(hero, v.yaw, v.a.animal.kind === 'dog' ? 1.095 : 0.775);
+      if (paths.open(v.a.x, v.a.z, ...next, v.a.habits.body)) v.contact = next;
+    }
     v.yaw += v.a.animal.kind === 'dog' ? 0.23 : 0.3;
     advance(v, 'walk');
   } else if (v.landing) {
@@ -235,11 +241,12 @@ function offer(v: Pick<Visit, 'a' | 'hero'>, t: number, yaw: number, cat: boolea
   v.a.pose.bite = reach;
   // For the low offer, tip the fingers down instead of stretching a flat
   // hand below the muzzle. Solve backwards from the bite in the palm.
-  const palm = head.localToWorld(cat ? new Vec3(0, -0.018, 0.085) : new Vec3(0, -0.052, 0.144));
-  const pitch = cat ? -1.1 : -1.6;
-  const offset = (cat ? 0.092 * Math.sin(pitch) - 0.036 * Math.cos(pitch) : 0.09 * Math.sin(pitch)) - 0.113 * (1 - reach);
-  const rise = cat ? 0.092 * Math.cos(pitch) + 0.036 * Math.sin(pitch) : -0.022;
-  const wrist = palm.add(new Vec3(offset * Math.sin(yaw), rise - 0.045 * (1 - reach), offset * Math.cos(yaw)));
+  const palm = head.localToWorld(cat ? new Vec3(0, -0.018, 0.085) : new Vec3(0, -0.025, 0.142));
+  const pitch = (cat ? -1.14 : -1.36) + 0.17 * (1 - reach);
+  const along = 0.091, above = cat ? 0.028 : 0.033;
+  const offset = along * Math.sin(pitch) - above * Math.cos(pitch) - 0.095 * (1 - reach);
+  const rise = along * Math.cos(pitch) + above * Math.sin(pitch);
+  const wrist = palm.add(new Vec3(offset * Math.sin(yaw), rise + 0.028 * (1 - reach), offset * Math.cos(yaw)));
   const hand = v.hero.model.joints?.handR;
   let treat = treats.get(v.hero);
   if (hand && t >= 0.29 && bite < 1) {
@@ -249,7 +256,7 @@ function offer(v: Pick<Visit, 'a' | 'hero'>, t: number, yaw: number, cat: boolea
       treats.set(v.hero, treat);
     }
     if (treat.parent !== hand) hand.add(treat);
-    treat.position.set(0, -0.092, -0.036);
+    treat.position.set(0, -along, -above);
     treat.scale.set(0.023, 0.032, 0.015).multiplyScalar((1 - bite) * (cat ? 0.68 : 1));
   } else treat?.removeFromParent();
   return { mix: reach, wrist, pitch };
@@ -258,7 +265,7 @@ function offer(v: Pick<Visit, 'a' | 'hero'>, t: number, yaw: number, cat: boolea
 function contact(v: Pick<Visit, 'a' | 'hero' | 'stage'>, t: number, dt: number): void {
   const cat = v.a.animal.kind === 'cat', feeding = v.stage === 'treat';
   const weight = smooth(t / 0.88) * smooth((4.36 - t) / 0.88);
-  const yaw = angle(v.a, v.hero);
+  const yaw = angle(v.a, v.hero) + (feeding ? 0.24 : 0);
   const { wrist, mix, pitch } = feeding ? offer(v, t, yaw, cat) : pat(v, t, yaw, cat);
   v.hero.scenePose = { from: cat ? 'catCrown' : 'dogCrown', to: cat ? 'catBack' : 'dogBack',
     weight, mix, dt, stroke: { wrist, yaw, pitch, feeding },

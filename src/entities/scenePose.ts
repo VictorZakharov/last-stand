@@ -159,7 +159,7 @@ export const SCENE_LOOK = { off: false, wide: false };
 
 /** His right hand's fingers' curl in the pose `now` asks (rad), or none where neither pose says. */
 export function poseCurl(now: PoseNow): number | undefined {
-  if (now.stroke?.feeding) return 0.14 + 0.19 * (1 - now.mix);
+  if (now.stroke?.feeding) return 0.24 + 0.29 * (1 - now.mix);
   const a = (POSES[now.from] as ScenePose).curl, b = (POSES[now.to] as ScenePose).curl;
   if (a === undefined && b === undefined) return undefined;
   return (a ?? OPEN_CURL) * (1 - now.mix) + (b ?? OPEN_CURL) * now.mix;
@@ -196,6 +196,8 @@ export function poseLimbs(j: Joints, now: PoseNow, wider = 0): void {
     j.shoulderR.rotation.x += swingR * swinging;
   }
   if (now.shoulderTurn) j.chest.rotation.y += now.shoulderTurn * now.weight;
+  // Lower the offering shoulder rather than hinging the hand up at the wrist.
+  if (now.stroke?.feeding) j.chest.rotation.z += 0.2 * now.weight;
   if (!SCENE_LOOK.off) lookHead(j, now.look ?? null, now.gazeWeight ?? now.weight, now.dt ?? 1 / 60);
   // (the model made its world matrices as it posed: laid over after, the pose is drawn only once they're made again;
   // round 21's were read by the lab, whose reads make them, and drawn half, an arm at his side)
@@ -206,10 +208,12 @@ export function poseLimbs(j: Joints, now: PoseNow, wider = 0): void {
       .multiply(new Quat().setFromAxisAngle(new Vec3(1, 0, 0), pitch));
     if (now.stroke.feeding) hand.multiply(new Quat().setFromAxisAngle(new Vec3(0, 1, 0), Math.PI));
     const pole = new Vec3(-Math.cos(yaw), -1, Math.sin(yaw));
+    if (now.stroke.feeding) pole.add(new Vec3(-2.4 * Math.sin(yaw), 0, -2.4 * Math.cos(yaw)));
     const arm = [j.shoulderR, j.elbowR, j.handR];
     const prior = arm.map(joint => joint.quaternion.clone());
     const base = j.shoulderR.position.clone();
-    solveArm(j, false, { wrist, hand, pole, girdle: true, keep: 15, remember: false });
+    solveArm(j, false, { wrist, hand, pole, girdle: true, keep: 15, remember: false,
+      wristW: now.stroke.feeding ? 0.65 : 0 });
     const back = Math.max(0, (1 - now.weight) / 0.65);
     arm.forEach((joint, i) => joint.quaternion.slerp(prior[i], back));
     // A legal palm-up offer can still pass through excessive side bend

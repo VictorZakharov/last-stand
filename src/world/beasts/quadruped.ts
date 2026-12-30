@@ -167,10 +167,10 @@ export class Quadruped {
     this.bone('earR').rotation.set(flops - 0.1 * stretch, -0.3 * Math.max(0, Math.sin(t * 0.61)) ** 40 - look * 0.15, 0);
     if (now.bite) {
       const chew = now.bite * (0.5 + 0.5 * Math.cos(t * 13));
-      // The sheepdog dips down to a hand. The cat reaches up to it.
+      // Both meet the palm. The low cat needs to crane further.
       const low = this.kind.unit === 1;
-      this.bone('neck').rotation.x += (low ? -0.4 : 0.12) * now.bite;
-      this.bone('head').rotation.x += (low ? -0.22 : 0.13) * now.bite + 0.06 * chew;
+      this.bone('neck').rotation.x -= (low ? 0.4 : 0.115) * now.bite;
+      this.bone('head').rotation.x -= (low ? 0.22 : 0.045) * now.bite - 0.06 * chew;
       if (this.has('jaw')) this.bone('jaw').rotation.x = 0.05 + 0.18 * chew;
     }
     if (now.stroke) {

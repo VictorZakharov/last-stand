@@ -32,7 +32,7 @@ import { POSE_APART, PoseApart, keepWorn, wornBy } from './poseApart';
 import type { ApartState } from './models/poseApartKit';
 import type { AnimState } from '../types';
 import { handsEmptied, mapPoseOf } from './heldMap';
-import { watchBody } from './models/anatomy';
+import { clampWrist, watchBody } from './models/anatomy';
 import { G } from '../state';
 import { challengeRules } from '../game/warTable';
 import { CLASSES } from '../data/classes/index';
@@ -3010,7 +3010,15 @@ export class Player {
       const resting = bedPose(this.model, seat, t);
       const idle = this.standsIdle(move, action);
       const blow = this.sceneStep || this.scenePose || this.inScene ? null : this.incoming;
+      // The raised knee supports the coat. Let the class lay its cloth on that
+      // knee and fit the sleeves to the reaching arm, including on a guest.
+      const joints = this.model.joints;
+      const kneel = scenePose?.stroke && joints ? {
+        weight: scenePose.weight,
+        pose: () => poseLimbs(joints, scenePose, this.cls.restArmsOut),
+      } : undefined;
       this.animateModel({
+        kneel,
         giantHands: this.giantHands,
         t, dt: owed * aloftSlow(this), phase: this.phase, move, moveDir: dir, lean, action, calm: scenePose ? poseCalm(scenePose) : 0,
         flinch: blow && G.time - blow.at < 0.4 ? { angle: blow.angle, heavy: blow.heavy, age: G.time - blow.at } : undefined,
@@ -3041,7 +3049,7 @@ export class Player {
       // (landing out of the stone: crouched on a knee and a fist, over the pose and the float)
       if (this.land > 0 && this.model.joints) landLimbs(this.model.joints, this.land);
       // (a cutscene's pose, over all of it)
-      if (scenePose && this.model.joints) poseLimbs(this.model.joints, scenePose, this.cls.restArmsOut);
+      if (!kneel && scenePose && joints) poseLimbs(joints, scenePose, this.cls.restArmsOut);
       // (floating or posed by a cutscene, what he carries is put away and his hands open: the key rises off his palm)
       const stowed = this.ladder || (this.inScene && SCENE_STOW.whole) ? 1 : Math.max(this.float, scenePose ? poseCalm(scenePose) : 0);
       // (drawn while his arms still came up from his sides, a staff swung up from behind him)
@@ -3054,6 +3062,13 @@ export class Player {
       if (stowed > 0) {
         this.putAway.hide(this.model.carried ?? [], stowed);
         if (!this.ladder) openHands(this.model.hands, stowed, t, scenePose ? poseCurl(scenePose) : undefined);
+        // Opening a grip removes the staff's slant on the visible hand. The
+        // bare joint still carries the opposite twist until the reach takes over.
+        if (joints && this.inScene && !this.ladder && stowed === 1 && (!scenePose || scenePose.stroke
+          || scenePose.from === 'windUp' || scenePose.from === 'toss')) {
+          clampWrist(joints.handR.quaternion, false, joints.handR.quaternion);
+          joints.handR.updateMatrixWorld(true);
+        }
       }
     }
     // viewArms anchors the model at the eyes using its current scale. Growing it

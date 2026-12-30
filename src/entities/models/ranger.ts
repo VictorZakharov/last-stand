@@ -1743,6 +1743,10 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
       legBodies.place(hem);
     }
     if (st.over) { st.over(); st.puts?.stays(); root.updateMatrixWorld(true); }
+    if (st.kneel) {
+      st.kneel.pose();
+      legBodies.place(hem);
+    }
     if (!undressed) drape(st);
     bendShoulders();
   }
@@ -1758,8 +1762,8 @@ export function* rangerSteps(who: HeroWho = headFor('ranger')): ModelSteps {
     // undraped, a tenth of the cost)
     const tuck = st.sit && onFloor(st.sit) ? satBy(st.sit) * SKIRT_TUCK : 0;
     tunic.bedFrame = st.sit?.recline !== undefined ? hem : undefined;
-    tunic.update(-j.thighL.rotation.x, -j.thighR.rotation.x, st.move, st.t, st.dt, fp ? undefined : legBodies.list, outer,
-      satBy(st.sit), tuck);
+    tunic.update(-j.thighL.rotation.x, -j.thighR.rotation.x, st.move, st.t, st.dt, fp ? undefined : legBodies.list,
+      st.kneel ? undefined : outer, st.kneel?.weight ?? satBy(st.sit), tuck);
     // (sat on the floor, the coat's hem lies on it)
     if (st.sit && !st.sit.recline) tunic.keepAbove(floorUnder(hem));
   }
