@@ -44,6 +44,9 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   that build's adapters. The export's own plugin only recognises an importer inside its own node_modules. Vite bundles
   each worker with `worker.plugins` alone, so the lab's plugin puts itself there too: from the day the village's trees
   were grown in a worker until then, `lab pwa` stopped at main's build ("Unexpected Three.js dependency").
+  The lab page also reads delivery and WebGL state from the archived revision. For builds before #1942,
+  its Vite plugin re-exports those modules from that tree alone. Sharing the current tree's state would
+  time the wrong worker. Check both backends with `lab behind --isolate --cold --ab --fresh`.
 - `coop.mjs`: a scenario that steps one page's frames alone (a `callPage` that plays, as `floor-pick`'s views do)
   calls `Pair.resync()` after it: that page's clock on the link ran on alone, and what it sent then came due on the
   others as many frames late. `floor-pick`'s second pick never reached the host within the 150 frames it waits, its
