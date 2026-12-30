@@ -1,9 +1,18 @@
 # A PR's preview as Dokci builds it (.dokci/project.yaml `previews`): the game built from the PR's head, served by
 # nginx at the root of the PR's own host, https://pr-N.ls.wellscoped.dev/. Built with the repo's root as its context
 # (compose.yaml beside this file), the root's .dockerignore letting in only what the build reads.
-FROM node:22-alpine AS build
+#
+# What the install reads of package.json: with its scripts left out, a new npm script (most of its changes) reuses the
+# installed packages, 476 MB a copy in the server's build cache, and the build after them.
+FROM node:22-alpine AS packages
 WORKDIR /src
 COPY package.json package-lock.json ./
+RUN node -e "const fs = require('fs'); const pkg = JSON.parse(fs.readFileSync('package.json')); \
+  delete pkg.scripts; delete pkg.description; fs.writeFileSync('package.json', JSON.stringify(pkg))"
+
+FROM node:22-alpine AS build
+WORKDIR /src
+COPY --from=packages /src ./
 RUN --mount=type=cache,target=/root/.npm npm ci --omit=peer --no-audit --no-fund
 # (only what the page's build reads: a change to a server or to these files leaves the build below as it was)
 COPY index.html play.html vite.config.ts tsconfig.json ./
