@@ -100,6 +100,36 @@ export async function neighboursTogether(pair, call, lines, canary, visits) {
     const note = 'Shared dog treat in ' + observed + ' paired frames, closest ' + apart.toFixed(3) + 'm';
     if (observed < 3 || apart > 0.2 || ended.some(v => v.shown.some(r => r.id === 'pet treat'))) problems.push(note);
     lines.push(note);
+
+    await see(host, { pet: 'approach' });
+    await pair.run(105);
+    await see(host, { pet: 'meet' });
+    await pair.run(12);
+    await see(host, { pet: 'fetch' });
+    await pair.run(20);
+    await see(host, { pet: 'charge' });
+    await pair.run(76);
+    await see(host, { pet: 'release' });
+    let shared = 0, returning = 0, last = false;
+    const samples = [];
+    for (let i = 0; i < 62; i++) {
+      await pair.run(9);
+      const views = await Promise.all(pair.pages.map(p => see(p, { pet: 'see' })));
+      const [a, b] = views.map(v => v.shown.find(r => r.id === 'fetch'));
+      last = !!(a || b);
+      if (a && b && separation(a, b) < 0.55) shared++;
+      samples.push({ a, b, hostTime: views[0].time, guestTime: views[1].time });
+    }
+    // A 300 ms round trip can put the running dog more than half a metre
+    // ahead on the leader. Compare the jaw positions at the same village time.
+    for (const { a, hostTime } of samples) {
+      if (a?.action !== 'carried') continue;
+      const near = samples.reduce((p, q) => Math.abs(q.guestTime - hostTime) < Math.abs(p.guestTime - hostTime) ? q : p);
+      if (near.b?.action === 'carried' && Math.abs(near.guestTime - hostTime) < 0.1 && separation(a, near.b) < 0.4) returning++;
+    }
+    const fetch = 'Fetch matched ' + shared + ' samples, both jaws carrying ' + returning + ', left behind ' + last;
+    if (shared < 15 || returning < 2 || last) problems.push(fetch + ' ' + JSON.stringify(samples.filter(s => s.a?.action === 'carried' || s.b?.action === 'carried')));
+    lines.push(fetch);
   }
   for (const [enter, seek, who, task, clock = 12] of [
     // Start with the short pointing gesture on a real join. Leave the

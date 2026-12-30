@@ -19,7 +19,7 @@ import type { Lab, Pictured } from './lab';
 
 /** What happens on the first visit and when the pet knows the hero. */
 export async function petVisit(lab: Lab, canary: boolean, problems: string[], lines: string[],
-  film = false): Promise<Pictured[]> {
+  film = false, fetchOnly = false): Promise<Pictured[]> {
   const key = 'last-stand.pet-friends';
   const before = localStorage.getItem(saveKey(key));
   const { at, hour } = householdStudy;
@@ -120,6 +120,16 @@ export async function petVisit(lab: Lab, canary: boolean, problems: string[], li
       if (!petBusy()) {
         problems.push(kind + ' did not offer a visit');
         continue;
+      }
+      if (film && fetchOnly) {
+        if (kind !== 'dog') throw Error('Expected the dog before the cats');
+        await lab.press('Digit2');
+        const beforeWalk = p.pos.clone();
+        await motion('dogFetch');
+        const walked = p.pos.distanceTo(beforeWalk);
+        lines.push('Walk with ball ' + walked.toFixed(2) + ' m');
+        if (walked < 0.08 || walked > 0.85) problems.push('Missing slow walk with ball');
+        break;
       }
       await lab.press('Digit1');
       for (let i = 0; i < 330 && petBusy() && !cameraStaged(); i++) await lab.step(1);

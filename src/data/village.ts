@@ -169,7 +169,8 @@ export const PALISADE_LINE: readonly Spot[] = ([
   [-24.77, -29.27], [-16.74, -27.08], [-10.4, -25.3], [-9.5, -33.1], [-1.4, -34.8],
   // (round the hall's back it stands where it did as the village grew: the ruins fill the ground up to it)
   [6.8, -33.1], [8.6, -25.8], [16.5, -23.5],
-  [22, -18], [27, -10],
+  // Give Pippin House and the path beside the forge room inside the north wall.
+  [22, -24], [26, -21], [27, -10],
 ] as const).map(grown);
 export const GAP_HALF = 4.2;
 

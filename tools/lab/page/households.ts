@@ -84,7 +84,7 @@ export async function coopHousehold(lab: Lab,
     hide?: boolean;
     hour?: number;
     dog?: boolean;
-    pet?: 'approach' | 'meet' | 'treat' | 'see' | 'leave';
+    pet?: 'approach' | 'fetch' | 'charge' | 'release' | 'meet' | 'treat' | 'see' | 'leave';
   } = {}) {
   householdStudy.hour = opts.hour ?? 12;
   holdHour(householdStudy.hour);
@@ -109,7 +109,11 @@ export async function coopHousehold(lab: Lab,
       Object.assign(dog, { until: G.time + 14, met: false, does: 'look' });
       placeAt([dog.x, dog.z + 1.55], Math.PI);
     }
-  } else if (opts.pet && opts.pet !== 'see') choose(opts.pet);
+  } else if (opts.pet === 'charge') {
+    lab.aim.copy(G.player.pos).add(new Vec3(-4, 0, -2.2));
+    lab.keysHeld.add(' ');
+  } else if (opts.pet === 'release') lab.keysHeld.delete(' ');
+  else if (opts.pet && opts.pet !== 'see') choose(opts.pet);
   const hidden = opts.hide && present()[0];
   const room = G.arena.room;
   if (room === 'apiary' || room === 'pottery' || room === 'dyehouse' || room === 'orchard') {
@@ -126,6 +130,13 @@ export async function coopHousehold(lab: Lab,
   if (hidden) hidden.visible = true;
   if (opts.pet === 'see') {
     const dog = animalsNow().find(a => a.animal.kind === 'dog');
+    const ball = G.scene.getObjectByName('Fetch ball');
+    if (dog && ball?.visible) {
+      const { x, y, z } = ball.position;
+      const jaw = dog.beast.root.getObjectByName('head')!.localToWorld(new Vec3(0, -0.059, 0.15));
+      const held = jaw.distanceTo(ball.position) < 0.04 && dog.speed > 0.5;
+      shown.push({ id: 'fetch', action: held ? 'carried' : 'free', prop: 'ball', x, y, z });
+    }
     const morsel = G.scene.getObjectByName('Pet treat');
     if (dog?.pose.bite && morsel?.visible && G.players.some(p => p.scenePose?.stroke?.feeding)) {
       const { x, y, z } = morsel.getWorldPosition(new Vec3());

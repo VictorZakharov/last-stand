@@ -826,7 +826,7 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
     if (wants('shadows')) await shadowsSteady(lab, options.canary, problems, lines);
     if (wants('scuffle')) moments.push(...await scuffleSeen(lab, problems, lines, options.canary));
     if (options.only.includes('pets')) {
-      moments.push(...await petVisit(lab, options.canary, problems, lines, options.film));
+      moments.push(...await petVisit(lab, options.canary, problems, lines, options.film, options.things.includes('fetch')));
     }
     if (wants('animals')) await animals(lab, problems, lines, moments);
     if (wants('garden')) {
