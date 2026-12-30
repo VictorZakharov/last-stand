@@ -58,7 +58,9 @@ Each has their own gear and progress.
 
 **The Warrior** is the hardest to kill and the easiest to play. What you hold decides how you fight. A shield is for hiding behind. A two-hander sends lightning along the ground. Put everything down and you box, with a set of skills just for that.
 
-**The Ranger** hits harder the longer you draw the bow, and the closer everything else gets. One arrow roots a crowd in vines. A scarecrow gives them something else to hit.
+**The Ranger** waits before the shot or after it. The longer you draw a bow, the harder it hits, and the closer everything else gets. A crossbow hits its hardest on a click, then takes its time reloading. It also fires full auto, and has a bolt that sticks in one skeleton and goes off among its friends. With either, one shot roots a crowd in vines, and a scarecrow gives them something else to hit.
+
+![A Ranger with a crossbow in a graveyard at night. In front of him a violet blast goes off among skeletons and a winged imp.](docs/screenshots/crossbow.jpg)
 
 <details>
 <summary><b>Every skill and its key</b></summary>
@@ -68,7 +70,7 @@ Each has their own gear and progress.
 
 ![The Warrior's keys. Left click is Rending Cleave, or Savage Fists with empty hands. Right click is Raise Shield, Thunder Crescent, Twin Fangs, Turnabout or Rampage, depending on the weapon. With a weapon or shield in hand, 1 Steel Tempest, 2 Bull Rush, 4 Iron Bellow. Q Healing Draught. Holding left click is Power Strike.](docs/screenshots/keys-warrior.png)
 
-![The Ranger's keys. Left click is Nockshot, right click Briarflight. 1 Lancewood Shot, 2 Hailfletch, 3 Snarebloom Arrow, 4 Strawman, Q Healing Draught.](docs/screenshots/keys-ranger.png)
+![The Ranger's keys. Left click is Nockshot. Right click is Briarflight with a bow, Full Auto with a crossbow. 1 Lancewood Shot, 2 Hailfletch with a bow or Powderhead with a crossbow, 3 Snarebloom Arrow, 4 Strawman, Q Healing Draught.](docs/screenshots/keys-ranger.png)
 
 </details>
 

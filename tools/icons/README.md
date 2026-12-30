@@ -38,7 +38,9 @@ npm run icons -- keys                                    # each class's keys dra
 - **`keys`** draws each class's default keys as a diagram for the README (`docs/screenshots/keys-<class>.png`): the
   mouse with what each button casts beside it (every school's spell for the mage's left click, what the warrior's
   right click casts with each way of holding weapons), and the keys 1 to 4 and Q in a row, each skill by its icon,
-  its name and a few words (`keyData.mjs` `NOTES`), a HOLD tag on a channel or a drawn shot. The bindings are read from
+  its name and a few words (`keyData.mjs` `NOTES`), a HOLD tag on a channel or a drawn shot (not on one a tap fires at
+  full power). A key of the row that casts another skill with a crossbow (`swap` in the data) has that one on a card
+  under it. Words that would run out of their card are refused: shorten them in `NOTES`. The bindings are read from
   the class's data as the game reads its defaults, so run it again when a class's keys or skills change.
   `--classes`, `--out <folder>`.
 

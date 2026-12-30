@@ -1,6 +1,7 @@
 // A class's default keys as a diagram for the README (`docs/screenshots/keys-<class>.png`): the mouse with what each
 // button casts beside it, and the keys 1 to 4 and Q in a row, each skill by its painted icon, its name and a few words
-// (what each key casts is keyData.mjs's).
+// (what each key casts is keyData.mjs's). A key of the row that casts another skill with another weapon has that one on
+// a card under it, as the mouse's have theirs.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readRgb } from './image.mjs';
@@ -40,8 +41,14 @@ const KEY_COLUMN = 156;
 const BUTTON_NAMES = { mouse0: 'Left click', mouse2: 'Right click' };
 /** the room a mouse button's heading takes over its entries */
 const BUTTON_HEADING = 26;
-/** how tall the keys' row is: icon, cap, name and three lines of words */
-const ROW_HEIGHT = KEY_ICON + 12 + KEY_CAP + 12 + 26 + 3 * 16;
+/** the lines of words under a key's name, and on a card: two, one where the gear it's cast with stands over the name */
+const KEY_LINES = 3;
+const CARD_LINES = { plain: 2, withGear: 1 };
+/** how tall the keys' row is: icon, cap, name and its lines of words */
+const ROW_HEIGHT = KEY_ICON + 12 + KEY_CAP + 12 + 26 + KEY_LINES * 16;
+/** the gap from a key's words to the card under them, and that card's own small key cap */
+const CARD_GAP = 10;
+const SMALL_CAP = 22;
 
 /**
  * A skill's painted icon at `side` px.
@@ -71,6 +78,20 @@ export function wrapped(context, words, size, width) {
 }
 
 /**
+ * The words on `bound` in lines no wider than `width`, refusing more than `most` of them: Full Auto's ran out of its
+ * card's foot and into the README.
+ * @param {Context} context @param {Bound} bound @param {number} width @param {number} most
+ * @returns {string[]}
+ */
+export function wordsFitted(context, bound, width, most) {
+  const lines = wrapped(context, NOTES[bound.impl], 13, width);
+  if (lines.length > most) {
+    throw new Error(`${bound.name}'s words take ${lines.length} lines of ${most}: shorten them in keyData.mjs's NOTES`);
+  }
+  return lines;
+}
+
+/**
  * A small "hold" tag, its right edge at `right`.
  * @param {Context} context @param {number} right @param {number} top
  */
@@ -80,13 +101,23 @@ function heldTag(context, right, top) {
   text(context, [right - width / 2, top + 10], 'HOLD', { size: 13, fill: GOLD, anchor: 'mm' });
 }
 
+/**
+ * A small cap of the key a card under the row belongs to, its right edge at `right`.
+ * @param {Context} context @param {number} right @param {number} top @param {string} key
+ */
+function smallCap(context, right, top, key) {
+  const left = right - SMALL_CAP;
+  roundedRectangle(context, [left, top, right, top + SMALL_CAP], { radius: 6, outline: GOLD });
+  text(context, [left + SMALL_CAP / 2, top + SMALL_CAP / 2], key, { size: 14, fill: TEXT, anchor: 'mm' });
+}
+
 /** How tall `count` entries are, one under another. */
 function stackHeight(count) {
   return count * ENTRY_ICON + (count - 1) * ENTRY_GAP;
 }
 
 /**
- * One of a mouse button's entries at `at`: its icon, and beside it the gear it's cast with, its name and words.
+ * A skill's card at `at`: its icon, and beside it the gear it's cast with, its name and words.
  * @param {Context} context @param {[number, number]} at @param {Bound} bound
  */
 async function drawEntry(context, at, bound) {
@@ -103,8 +134,8 @@ async function drawEntry(context, at, bound) {
   if (bound.held) {
     heldTag(context, left + ENTRY_WIDTH - 8, top + 6);
   }
-  const noteWidth = ENTRY_WIDTH - ENTRY_ICON - 20;
-  const lines = wrapped(context, NOTES[bound.impl], 13, noteWidth).slice(0, 2);
+  const most = bound.gear ? CARD_LINES.withGear : CARD_LINES.plain;
+  const lines = wordsFitted(context, bound, ENTRY_WIDTH - ENTRY_ICON - 20, most);
   for (const [row, words] of lines.entries()) {
     text(context, [textLeft, lineTop + 25 + row * 16], words, { size: 13, fill: DIM });
   }
@@ -154,6 +185,20 @@ async function drawMouseSide(context, keys, top, height) {
 }
 
 /**
+ * The skills that take another's place on `key` with another weapon.
+ * @param {ClassKeys} keys @param {string} key
+ */
+function swappedOn(keys, key) {
+  return keys.keys.get(key).filter((bound) => bound.swapped);
+}
+
+/** The room the cards under the row take, by the most any key has: none, or each with its gap over it. */
+function cardsHeight(keys) {
+  const most = Math.max(...ROW_KEYS.map((key) => swappedOn(keys, key).length));
+  return most * (CARD_GAP + ENTRY_ICON);
+}
+
+/**
  * One key of the row at `at` (its column's left and top): its icon, its cap, the skill's name and words.
  * @param {Context} context @param {[number, number]} at @param {string} key @param {Bound} bound
  */
@@ -173,7 +218,7 @@ async function drawKey(context, at, key, bound) {
   }
   const nameTop = capTop + KEY_CAP + 12;
   text(context, [middle, nameTop], bound.name, { size: 17, fill: TEXT, anchor: 'mt' });
-  const lines = wrapped(context, NOTES[bound.impl], 13, KEY_COLUMN - 14).slice(0, 3);
+  const lines = wordsFitted(context, bound, KEY_COLUMN - 14, KEY_LINES);
   for (const [row, words] of lines.entries()) {
     text(context, [middle, nameTop + 26 + row * 16], words, { size: 13, fill: DIM, anchor: 'mt' });
   }
@@ -186,7 +231,8 @@ async function drawKey(context, at, key, bound) {
 export async function diagram(classId) {
   const keys = classKeys(classId);
   const most = Math.max(...MOUSE_KEYS.map((key) => keys.keys.get(key).length));
-  const block = Math.max(BUTTON_HEADING + stackHeight(most), BUTTON_HEADING + MOUSE_HEIGHT, ROW_HEIGHT);
+  const rowHeight = ROW_HEIGHT + cardsHeight(keys);
+  const block = Math.max(BUTTON_HEADING + stackHeight(most), BUTTON_HEADING + MOUSE_HEIGHT, rowHeight);
   const top = MARGIN + HEADING;
   const { canvas, context } = page(WIDTH, top + block + MARGIN, BACKGROUND);
   const title = keys.name.toUpperCase();
@@ -197,9 +243,16 @@ export async function diagram(classId) {
   const mouseEnd = await drawMouseSide(context, keys, top, block);
   const rowWidth = ROW_KEYS.length * KEY_COLUMN;
   const rowLeft = mouseEnd + Math.floor((WIDTH - MARGIN - mouseEnd - rowWidth) / 2) + 8;
-  const rowTop = top + Math.floor((block - ROW_HEIGHT) / 2);
+  const rowTop = top + Math.floor((block - rowHeight) / 2);
   for (const [index, key] of ROW_KEYS.entries()) {
-    await drawKey(context, [rowLeft + index * KEY_COLUMN, rowTop], key, keys.keys.get(key)[0]);
+    const left = rowLeft + index * KEY_COLUMN;
+    await drawKey(context, [left, rowTop], key, keys.keys.get(key)[0]);
+    const cardLeft = left + (KEY_COLUMN - ENTRY_WIDTH) / 2;
+    for (const [row, bound] of swappedOn(keys, key).entries()) {
+      const cardTop = rowTop + ROW_HEIGHT + CARD_GAP + row * (ENTRY_ICON + CARD_GAP);
+      await drawEntry(context, [cardLeft, cardTop], bound);
+      smallCap(context, cardLeft + ENTRY_WIDTH - 8, cardTop + 7, key.toUpperCase());
+    }
   }
   return canvas;
 }

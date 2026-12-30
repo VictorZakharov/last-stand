@@ -8,23 +8,29 @@ import { writeJpegs } from '../jpegs.mjs';
 /** the pictures `readme` takes, in the order it takes them (page/readmeShots.ts `SHOTS`) */
 export const README_SHOTS = [
   'village', 'hall', 'dusk', 'castle', 'keep', 'kitchen', 'armoury', 'gallery', 'home', 'bertram',
-  'forest', 'party', 'stag', 'twins', 'versus', 'deep', 'chess',
+  'forest', 'party', 'stag', 'twins', 'crossbow', 'versus', 'deep', 'chess',
 ];
 
 /** `lab readme`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
   summary: 'the README\'s pictures and the home page\'s, each a moment posed and pictured as the player sees it or '
     + 'as photo mode saves it (the village, Highwarden and its rooms, the Homestead furnished, Bertram '
-    + 'talking, chess with Brother Hollis, three bosses, a boss played in Versus, a fight, a party; `--shots`, '
-    + '`--class`, `--after`: `docs/screenshots/AGENTS.md`)',
+    + 'talking, chess with Brother Hollis, three bosses, the Ranger\'s crossbow, a boss played in Versus, a '
+    + 'fight, a party; `--shots`, `--class`, `--after`: `docs/screenshots/AGENTS.md`)',
   help: 'the README\'s pictures and the home page\'s (docs/screenshots), each a moment of the game posed and '
     + 'pictured as the player sees it, its UI over the frame, or as photo mode saves it: the village by day and at '
     + 'dusk, the hall of heroes, Highwarden and four of its rooms, the Homestead furnished, Bertram at his '
-    + 'bar, a game of chess with Brother Hollis, the Stag of Ash, the Ossuary Twins, the Trial\'s Guardian, a '
-    + 'boss played against four heroes in Versus, a fight in the Thornwood and a party of four in the Crypt '
+    + 'bar, a game of chess with Brother Hollis, the Stag of Ash, the Ossuary Twins, the Trial\'s Guardian, the '
+    + 'Ranger\'s crossbow, a boss played against four heroes in Versus, a fight in the Thornwood and a party of four '
+    + 'in the Crypt '
     + '(tools/lab/out/readme; --class the hero, --screen the picture\'s size)',
   options: {
-    shots: { kind: 'list', usage: 'a,b', choices: README_SHOTS, help: 'the shots taken (every one by default)' },
+    shots: {
+      kind: 'list',
+      usage: 'a,b',
+      choices: README_SHOTS,
+      help: 'the shots taken (every one by default, crossbow with --class ranger alone)',
+    },
     after: {
       kind: 'number',
       usage: 'frames',

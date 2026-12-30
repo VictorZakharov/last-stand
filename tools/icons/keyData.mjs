@@ -1,7 +1,7 @@
 // What each of a class's keys casts by default, read from its data (`src/data/classes/<class>.ts`) as the game reads
 // it (`src/loot/loadout.ts` `defaultLoadout`: a key gets the last skill listing it), with what the same key casts
-// with other gear beside it: a staff's school, a shield, a two-handed weapon, a weapon in each hand. The few words
-// under each skill are this file's own (`NOTES`).
+// with other gear beside it: a staff's school, a shield, a two-handed weapon, a weapon in each hand, a crossbow. The
+// few words under each skill are this file's own (`NOTES`).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CLASSES } from './skills.mjs';
@@ -21,7 +21,10 @@ const NEEDS = /needs: '(\w+)'/;
 const SWAP = /swap: '(\w+)'/;
 const FALLBACK = /fallback: \{([^}]*)\}/;
 const PAIR = /(\w+): '(\w+)'/g;
+const HOLDS = /holds: '(\w+)'/;
 const HELD = /channel: true|draw: /;
+/** a shot let go at full power on a tap, however long its key is held */
+const TAPPED = /snap: true/;
 const ACCENT = /accent: '(#[0-9a-fA-F]{6})'/;
 /** (the class's own name comes before its skills') */
 const CLASS_NAME = /(?<!_)name: '([^']+)'/;
@@ -41,6 +44,7 @@ const WITH = {
   weapon: '',
   bare: 'Empty hands',
   fist: 'No weapon',
+  crossbow: 'Crossbow',
 };
 
 /** a few words on each skill, by impl */
@@ -73,9 +77,9 @@ export const NOTES = {
   nockShot: 'Draw further for a harder shot',
   fanShot: 'Five arrows loosed in a fan',
   powderhead: 'A bolt that sticks, then blows up',
-  rattlebox: 'Full Auto: a stream of bolts as you walk',
+  rattlebox: 'A stream of bolts as you walk',
   piercingShot: 'An arrow through every foe in line',
-  arrowRain: 'Showers of arrows. Crossbow: Powderhead',
+  arrowRain: 'Showers of arrows over an area',
   quarryMark: 'Marked foe takes 25% more damage',
   hedgeward: 'A thorny wall that blocks foes',
   snarebloom: 'Vines that root foes where it lands',
@@ -83,8 +87,9 @@ export const NOTES = {
 };
 
 /**
- * A skill a key casts: its impl, its name, whether its key is held, and the gear it's cast with (if it matters).
- * @typedef {{ impl: string, name: string, held: boolean, gear: string }} Bound
+ * A skill a key casts: its impl, its name, whether its key is held, the gear it's cast with (if it matters), and
+ * whether that gear's skill takes the place of the one before it (`SkillDef.swap`: the crossbow's for the bow's).
+ * @typedef {{ impl: string, name: string, held: boolean, gear: string, swapped?: boolean }} Bound
  */
 
 /**
@@ -122,17 +127,37 @@ function gearWords(id) {
 }
 
 /**
+ * Whether the key of `text`'s skill is held: a channel or a drawn shot, read as the skill is of itself, not as a
+ * weapon's style changes it (`styles`, after it).
+ * @param {string} text
+ */
+function isHeld(text) {
+  const [own] = text.split('styles: {');
+  return HELD.test(own) && !TAPPED.test(own);
+}
+
+/**
  * A block as what its key casts, cast with `gear`.
  * @param {Block} block @param {string} gear
  * @returns {Bound}
  */
 function boundOf(block, gear) {
-  return { impl: block.impl, name: block.name, held: HELD.test(block.text), gear };
+  return { impl: block.impl, name: block.name, held: isHeld(block.text), gear };
+}
+
+/**
+ * The skill `impl` that takes another's place on its key with the weapon it's held to.
+ * @param {string} impl @param {Block[]} blocks
+ * @returns {Bound}
+ */
+function swappedIn(impl, blocks) {
+  const block = blocks.findLast((each) => each.impl === impl);
+  return { ...boundOf(block, gearWords(HOLDS.exec(block.text)[1])), swapped: true };
 }
 
 /**
  * What `key` casts by default: the last skill listing it, and with it what the same key casts with other gear
- * (every school's spell of that key; the skill's fallbacks).
+ * (every school's spell of that key; the skill that swaps with it; the skill's fallbacks).
  * @param {string} key @param {Block[]} blocks
  * @returns {Bound[]}
  */
@@ -149,7 +174,9 @@ export function boundFor(key, blocks) {
   const needs = NEEDS.exec(last.text);
   const bound = [boundOf(last, needs ? gearWords(needs[1]) : '')];
   const swap = SWAP.exec(last.text);
-  if (swap) bound.push(boundOf(blocks.findLast((block) => block.impl === swap[1]), 'Crossbow'));
+  if (swap) {
+    bound.push(swappedIn(swap[1], blocks));
+  }
   const fallback = FALLBACK.exec(last.text);
   const pairs = fallback ? [...fallback[1].matchAll(PAIR)] : [];
   for (const [, gear, other] of pairs) {
