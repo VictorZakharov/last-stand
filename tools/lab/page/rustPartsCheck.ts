@@ -5,7 +5,8 @@
 // the engine did break down (its parts' times came back for it), in several passes.
 import type { Lab } from './lab';
 import { apartShare, percent } from './rustPlain';
-import { type Checked, failed, passed } from './rustPixels';
+import { type Checked, failed, passed, sameSample } from './rustPixels';
+import { drawnWhole } from './gpuTurns';
 import { render } from '../../../src/core/renderer';
 import type { Bridge } from '../../../src/engine/bridge';
 import { G } from '../../../src/state';
@@ -40,7 +41,11 @@ async function waitedWhile(still: () => boolean): Promise<boolean> {
 }
 
 /** A frame broken down by its parts is the frame as it is, and was drawn in several passes. */
-export async function brokenDownSameFrame(lab: Lab, bridge: Bridge): Promise<Checked> {
+export const brokenDownSameFrame = (lab: Lab, bridge: Bridge): Promise<Checked> =>
+  sameSample(() => brokenDown(lab, bridge));
+
+/** The frame as it is and broken down, one after the other, and what they say. */
+async function brokenDown(lab: Lab, bridge: Bridge): Promise<Checked> {
   const canvas = document.getElementById('rust-canvas') as HTMLCanvasElement;
   const levels = bridge.levels;
   if (levels.gpuClock().reads === 0) return passed('a frame broken down by its parts: not checked, the browser gives no timestamps');
@@ -48,6 +53,7 @@ export async function brokenDownSameFrame(lab: Lab, bridge: Bridge): Promise<Che
   G.paused = true;
   try {
     await lab.step(SETTLE_FRAMES);
+    await drawnWhole(render);
     const whole = drawnNow(canvas);
     // (and once more as it is: how far two frames of it are apart with nothing broken down, said when the check fails)
     const still = apartShare(whole, drawnNow(canvas));

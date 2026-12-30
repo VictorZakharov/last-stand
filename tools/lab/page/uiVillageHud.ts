@@ -4,12 +4,14 @@
 // showed there and did nothing, from play). Its canary makes the tracker as tall as the window: the engine draws it,
 // following the page's `#training` a frame later (`trainingPanel.ts`), so it's read after the frames that take the
 // plant up. Read at once, the drawn tracker was still its own height and the canary went unseen at every screen.
+// The village's name is put back up as they're read: gone 2 s after it comes, whether it was read at all was luck.
 import { Vec3 } from './sceneApi.ts';
 import { yardToWorld } from '../../../src/data/village';
 import { restartTraining, skipTraining } from '../../../src/game/training';
 import { inYard } from '../../../src/game/village';
+import { updateCrestBlow } from '../../../src/ui/crestBlow';
 import { groundHeight } from '../../../src/world/ground';
-import { boxOf as drawnBox, type Lab } from './lab';
+import { boxOf as drawnBox, type Lab, type Pictured } from './lab';
 import type { TouchFound } from './uiTouch';
 
 /** the canary's problem, and what it plants */
@@ -132,10 +134,38 @@ function partsFound(): TouchFound {
 
 /** frames for the drawn tracker to follow a height given the page's */
 const FOLLOWED = 3;
+/** the village's name as pictured, for `villageNamePicture` */
+let named: Pictured[] = [];
+
+/** The village's name put back up, as it stands for 2 s once the village shows. Its fade in runs on the browser's
+ *  time, which the lab's frames outrun: brought to its end first, or the name is laid out and not seen. */
+async function nameUp(lab: Lab): Promise<void> {
+  updateCrestBlow(0, false);
+  const art = document.querySelector<HTMLElement>(`${CREST} .logo-art`)!;
+  for (const fade of art.getAnimations()) fade.finish();
+  await lab.step(SHOW_FRAMES);
+  const opacity = Number(getComputedStyle(art).opacity);
+  if (opacity < 1) throw new Error(`lab: villageHud: the village's name is up at ${opacity} of its opacity`);
+}
+
+/** The village with its name still up and the training's list beside it, from the square, as a first visit begins. */
+export const villageNamePicture = async (): Promise<Pictured[]> => named;
+
+/** ... pictured, and him back in the yard. The name's picture loads on the browser's time (`lab.screen` waits). */
+async function nameSeen(lab: Lab): Promise<void> {
+  const { x, z } = lab.player.pos;
+  await standOnTheSquare(lab);
+  await nameUp(lab);
+  named = [await lab.screen('the-village-its-name-up', ['the village, its name still up'])];
+  await standAt(lab, x, z);
+}
 
 /** The parts checked; with the canary, again the tracker as tall as the window, which must be found. */
 export async function villageHudShown(canary: boolean, lab: Lab): Promise<TouchFound> {
+  await nameSeen(lab);
+  await nameUp(lab);
   const found = partsFound();
+  if (!found.lines.some((line) => line.includes(CREST))) found.problems.push('villageHud: no village name shown');
   if (!canary) return found;
   const tracker = document.querySelector<HTMLElement>('#training')!;
   tracker.style.height = `${innerHeight * 2}px`;

@@ -123,7 +123,6 @@ export const stillSameFrame = (lab: Lab): Promise<Checked> => heldStill(() => st
 export function instanceParity(lab: Lab, direct: boolean, shared = false): Promise<Checked> {
   return heldStill(async () => {
     const engine = RUST.bridge!.handle;
-    const { temporalAA } = RUST.tune;
     // Capture the renderer's own canvas in the same task as the draw. A browser
     // screenshot can still show the preceding composited frame during a busy route.
     const picture = (mode: number) => {
@@ -132,7 +131,6 @@ export function instanceParity(lab: Lab, direct: boolean, shared = false): Promi
       const { width, height } = drawnCanvas();
       return webGpuPixels({ left: 0, top: 0, width, height }).data;
     };
-    RUST.tune.temporalAA = 0;
     try {
       const label = shared ? 'shared' : 'expanded';
       const reference = picture(shared ? 3 : 2);
@@ -151,7 +149,6 @@ export function instanceParity(lab: Lab, direct: boolean, shared = false): Promi
         + `${percent(floor)} between repeats)`;
       return difference > STILL_SHARE ? failed(line) : passed(line);
     } finally {
-      RUST.tune.temporalAA = temporalAA;
       engine.set_instance_mode(0);
     }
   });
@@ -164,10 +161,6 @@ async function stillPictured(lab: Lab): Promise<Checked> {
   lab.drawing = true;
   G.paused = true;
   const still = stillMeshes(G.scene);
-  const { temporalAA } = RUST.tune;
-  // Compare the same sample, including when a hidden mesh returns. TAA otherwise
-  // jitters the projection and blends a different sequence of preceding frames.
-  RUST.tune.temporalAA = 0;
   try {
     if (!still.length) return failed('nothing stands still where the hero stands: no part says it does');
     await lab.step(SETTLE_FRAMES);
@@ -211,7 +204,6 @@ async function stillPictured(lab: Lab): Promise<Checked> {
     return passed(`${still.length} meshes stand still where he stands; two pictures of the frame held still are `
       + `${percent(moved)} apart${parity}, and hidden the still meshes change ${percent(gone)} of it and come back`);
   } finally {
-    RUST.tune.temporalAA = temporalAA;
     for (const mesh of still) mesh.visible = true;
     G.paused = paused;
     await lab.step(SETTLE_FRAMES);

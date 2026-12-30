@@ -8,7 +8,7 @@ import { HOME_LOFT, RESTOCK_EVERY } from '../../../../src/data/decor';
 import { houseDoor } from '../../../../src/data/houses';
 import { stageCamera } from '../../../../src/core/renderer';
 import { holdShopClock, shopDay, shopNow } from '../../../../src/game/decorShop';
-import { villageObject, villageReport } from '../../../../src/game/village';
+import { objectNear, villageObject, villageReport } from '../../../../src/game/village';
 import { furnitureOf, ordersOf } from '../../../../src/loot/decor';
 import { peekProfile } from '../../../../src/loot/profile';
 import { saveSlot } from '../../../../src/loot/saveSlots';
@@ -105,6 +105,8 @@ class Order {
   }
 }
 
+/** the most frames Odo is given to walk to his counter once a customer stands at it */
+const ODO_COMES = 600;
 /** how high over the cases' foot the mouse rests on them (m) */
 const CASES_UP = 0.4;
 
@@ -244,11 +246,17 @@ async function lastSecond(order: Order, film: boolean): Promise<void> {
   await goOut(lab);
   holdShopClock(counter + DELIVERY_MS - 1000);
   await goInto(lab, 'merchant');
-  await standAt(lab, ...villageObject('shopCounter')!.stand, Math.PI);
+  const odo = villageObject('shopCounter')!;
+  await standAt(lab, ...odo.stand, Math.PI);
+  // (E is on him, not on his counter: about his shop when a customer comes, he walks over first)
+  await lab.until(() => objectNear() === odo, ODO_COMES, 'Odo never came to his counter');
   await order.pressE(6);
   const replies = [...document.querySelectorAll<HTMLElement>('#talk .tk-reply')];
   const reply = replies.find((button) => button.textContent?.includes('Furniture'));
-  if (!reply) throw new Error('Odo offered no furniture at his counter');
+  if (!reply) {
+    const offered = replies.map((button) => button.textContent).join(', ') || 'no talk open';
+    throw new Error(`Odo offered no furniture at his counter (${offered})`);
+  }
   await lab.clickOn(reply);
   await lab.step(6);
   if (el('.db-card .db-tag b').textContent !== '0:01') order.fail('Odo did not show one second remaining');

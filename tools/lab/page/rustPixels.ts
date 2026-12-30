@@ -2,6 +2,7 @@
 // engine's frame is on a canvas of its own, which no read of three's drawing buffer sees).
 import type { Clip, Lab, Pictured } from './lab';
 import { holdAdaptation, showOverlays, showPanels } from '../../../src/core/renderer';
+import { RUST } from '../../../src/engine';
 
 /** A check's outcome: a line for the report, what it found wrong, and what it pictured. */
 export interface Checked {
@@ -16,14 +17,27 @@ export const failed = (line: string): Checked => ({ line: `  WRONG: ${line}`, pr
 /** how much a pixel's three channels must differ in all to count as changed (of 255 each) */
 const CHANGED = 24;
 
+/** High's temporal anti-aliasing off while `read` runs: it moves the camera by part of a pixel each frame and mixes
+ *  each frame with those before it, so no two frames of one moment are alike. */
+export async function sameSample<Read>(read: () => Promise<Read>): Promise<Read> {
+  const { temporalAA } = RUST.tune;
+  RUST.tune.temporalAA = 0;
+  try {
+    return await read();
+  } finally {
+    RUST.tune.temporalAA = temporalAA;
+  }
+}
+
 /** What moves over a scene held still, held off while `read` runs: the eye's adaptation, which goes on in a paused
- *  game, and the UI's labels and panels, whose words and fades run on their own time. */
+ *  game, the frame's own sample (`sameSample`), and the UI's labels and panels, whose words and fades run on their
+ *  own time. */
 export async function heldStill<Read>(read: () => Promise<Read>): Promise<Read> {
   holdAdaptation(true);
   showOverlays(false);
   showPanels(false);
   try {
-    return await read();
+    return await sameSample(read);
   } finally {
     holdAdaptation(false);
     showOverlays(true);
