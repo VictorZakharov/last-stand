@@ -7,6 +7,8 @@ anything here. The rules across the game are the [root AGENTS.md](../../AGENTS.m
 - `bossLoads.ts`: Patch handlers return `waitForBosses()` when a wave starts a load. Pause replay until
   that work settles, so the boss spawns at the same simulation step on a cold restart. The native worker
   keeps loading in the background as before.
+- `cuts.ts` reads `builtModel` to strip geometry at spawn. Taking `model` there tells Patch that a joint reference
+  escaped and makes every walker evaluate its entire skeleton on every tick.
 - `cuts.ts`: what a room cuts of what it builds once the fight no longer reads it: the battleground's geometry kept as
   its places (`placesAlone`), and each foe as it first steps (`cutNewFoes`) stripped of its drawn attributes and its
   rigid parts that nothing names (`rigidPartsOff`: its eyes, maw and spikes, the rig's chest and hips, some 23 meshes

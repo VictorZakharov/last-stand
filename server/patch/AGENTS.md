@@ -85,6 +85,8 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   made since, and each foe's body by its kind and its moved joints. Two rooms of one start must hold the same things
   in the same order. Keep a kind's shared compiled pose outside the body's part numbers. Save the interpreter's
   persistent slots with `snapshot()` and `restore()`. A Wasm pointer is local to the room that made it.
+  Count duplicate objects too when slicing both arena walks. A duplicate at a slice boundary used to skip
+  the pause. Only inspect a weak key's shape on a hit. Scanning every key again cost time per foe per save.
   Including the temporary stack and locals once took a 52-foe
   Crypt fight over 200 KB. Nothing may load in its own time (`skulls.ts` replaces a sculpt that did, `load` in room.js
   waits for a boss's code first). What it can't write (a promise, an object of a class it can't make) is a `problem`,
@@ -114,6 +116,8 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   creates one, `{ code }` joins. Use the returned code, wait for the server hello and handle a live change
   of host separately from a departure. A lost link must close the session, a lost fight only brings its group
   back to the village. No native relay or local fight fallback. The session discards callbacks from superseded opens and pauses combat during setup and recovery.
+  A server batch is a flat array from the SDK's null sender. Deliver in order. Nested arrays, interleaved
+  fragments or over 64 entries break the link. A page can never impersonate the fight with a batch.
   One flush per 40 ms combines the newest position, group report and mob controls into one stream packet.
   A long target list uses the reliable queue. One ordered batch holds up to 64 packets or 15,000 bytes.
   The queue closes at more than 256,000 bytes, including framing. Send each welcome roster once plus
@@ -125,6 +129,9 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
 - `match.js` is one fight of the room's: its seats, setup, recovery, messages and leavers. It holds nothing of the
   other fight and no SDK handle. `groups.test.mjs` plays two groups in one room, each beside the same fight alone in a
   room, in either order, through a restart, a third group, leavers and a ruined save.
+  Group only consecutive outgoing packets for exactly the same seats, within the same flush. Never combine across
+  a private reply. In a split room Patch needs a send per seat. In a whole room broadcast only when all are named.
+  Keep oversize batches on the individual packet path in `route.js` so the fragment limit still applies per packet.
 - `pack.ts` packs a save's rows in one string, each long number and name once. Room memory has 512 KB for two
   fights and is written every second. Single-number lists usually refer to a row or an arena object. Encode the
   next row with one tag, keeping the reader and writer in sync across gaps and repeated links. A link can also
@@ -159,7 +166,7 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   and 96 inputs a tick, discarding historical sends. A running mark of all that is said since the checkpoint must come
   out the same, or the fight is cancelled. There is no bound on how long a fight may last. A tail too long to keep
   drops the save only until the next checkpoint, which needs nothing before it. Beside another fight a replay goes at
-  half its pace. A refused checkpoint (a boss loading,
+  half its pace. An AI party halves it again. A group waiting to build costs no steps. A refused checkpoint (a boss loading,
   a problem, no room for it) leaves the last one standing for ten seconds of tail. A missing record, a mismatch or
   two interrupted attempts cancel once. Changes to the simulation or handlers invalidate existing saves. The
   [SDK](https://docs.patch.gg/game-sdk) can lose the most recent second of changes.
@@ -189,7 +196,8 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   the fight they were in. One arena or replay is made at a time and one checkpoint written a tick, whoever asked first,
   and each fight's save may take half of the room's memory. A fault in one fight cancels it alone.
   A validated start reserves its server while loading. A builder piece gets three ticks of budget, the wall up
-  to three pieces a tick. Clocks can stand still within a handler. Keep each step bounded by work. Only the
+  to three pieces a tick. Beside live combat allow two wall pieces and 3000 naming visits per tick.
+  Clocks can stand still within a handler. Keep each step bounded by work. Only the
   last placement, ready and exit per member survive setup, and a member who leaves meanwhile, its leader too, is
   dropped from it. Combat starts a tick after `fight-ready`. Clients pause combat on `fight-recovering` until
   `fight-ready` (interrupted setup) or `fight-resumed` (ongoing match).
@@ -223,7 +231,7 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
 left there to weigh). `npm run patch:test` type-checks the
 adapter, tests it with the generated handlers locally and rebuilds the native worker for comparison in both arenas. `npm run lab -- patch`
 reports the handlers' time in a cold room of a hero and 63 mob players, and what keeping the fight costs. Use `--active` for
-players who move, strike and steer foes, `--groups 2` for a group in each arena at once, `--ai` for four AI heroes a group, `--profile` to find costly steps,
+players who move, strike and steer foes, add `--unseen` for the game’s hidden hero cadence, `--groups 2` for a group in each arena at once, `--ai` for four AI heroes a group, `--profile` to find costly steps,
 `--recover` for a fresh process restored from JSON, `--wave 39 --seconds 20` for a crowd. Take figures from a PC with
 nothing else on it: two crowds read 543 ms in the busiest second here beside other work, 216 ms on a lent laptop alone. Do not publish this experiment. Durable
 rewards and live sandbox limits need verification first.
