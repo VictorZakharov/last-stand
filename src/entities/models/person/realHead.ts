@@ -15,6 +15,7 @@ import { FACE, FACE_WIDE, LOOKS, withLevels, type Fineness, type GrownFace, type
 import type { LookGroup } from './who';
 import { plainFace, type Expression, type OnHim, type RealHead } from './worn';
 import { drawnOn, level, wornSample } from './bodyDrawn';
+import { poolDraws } from '../heroClusters';
 import { onNeck } from './throat';
 import { DressedBody } from './dressed';
 import { glowing } from './wornGlow';
@@ -203,7 +204,12 @@ async function compileGroup(group: LookGroup): Promise<void> {
   let asked: Beside;
   behindTheLobby(true);
   try {
-    asked = pipelinesBeside(() => AHEAD.prepare?.([sampleOf(group)]));
+    asked = pipelinesBeside(() => {
+      const sample = sampleOf(group);
+      AHEAD.prepare?.([sample]);
+      // (what's bound to his bones is the pool's to draw once its levels come, a moment after he's shown)
+      if (sample instanceof SkinnedMesh && poolDraws()) RUST.bridge?.readyPooled(sample.geometry, sample.material as LookMaterial);
+    });
   } finally {
     behindTheLobby(false);
   }
