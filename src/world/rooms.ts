@@ -525,8 +525,8 @@ function shell(g: Node, M: Mats, id: RoomId, wall: Wall): Pick<Build, 'sides' | 
   // windows there looked out of the Homestead's living room into the night through the Hall of Records, from Kenneth's
   // review of #1076; the others a house's own, `House.windows`)
   const own = (side: 'back' | 'front' | 'west' | 'east'): Opening[] => (HOUSES[id].windows ?? []).filter((w) => w.side === side)
-    .map((w) => ({ x: w.x, half: w.half ?? WINDOW.half, low: w.low, high: w.high, lights: w.lights }));
-  const front = (HOUSES[id].within ? [] : [-hx * 0.55, hx * 0.55]).map((x): Opening => ({ x, half: WINDOW.half, low: WINDOW.low, high: WINDOW.high })).concat(own('front'));
+    .map((w) => ({ x: w.x, half: w.half ?? WINDOW.half, low: w.low, high: w.high, pointed: w.pointed, lights: w.lights }));
+  const front = (HOUSES[id].within || HOUSES[id].ownFront ? [] : [-hx * 0.55, hx * 0.55]).map((x) => ({ x, half: WINDOW.half, low: WINDOW.low, high: WINDOW.high })).concat(own('front'));
   const walls: { length: number; at: Vec3; turn: number; door: boolean; windows: Opening[]; outside: Past }[] = [
     { length: hx * 2, at: new Vec3(0, 0, -hz), turn: 0, door: !!roomBehind(id), windows: own('back'), outside: { axis: 'z', way: -1, beyond: hz + OUTSIDE } },
     { length: hx * 2, at: new Vec3(0, 0, hz), turn: Math.PI, door: true, windows: front, outside: { axis: 'z', way: 1, beyond: hz + OUTSIDE } },

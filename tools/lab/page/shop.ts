@@ -18,7 +18,7 @@ import type { Lab, Pictured, Report, ViewName } from './lab';
 import { G } from '../../../src/state';
 import { RUST } from '../../../src/engine';
 import { holdShopClock } from '../../../src/game/decorShop';
-import { enterRoom } from '../../../src/game/rooms';
+import { enterRoom, everyRoomReady, readyEveryRoom } from '../../../src/game/rooms';
 import { setsWhole } from '../../../src/world/chessFar';
 import { drawnInShadowsOnly } from '../../../src/world/culling';
 import { CURIOS_BUILT } from '../../../src/world/curiosBuilt';
@@ -37,6 +37,9 @@ const ARMS = Object.values(import.meta.glob<typeof ShopArms>('../../../src/world
 
 export interface ShopOptions {
   canary: boolean;
+  /** only the close-ups with one of these in their name, nothing read (`none`: the readings alone); all of them
+   * when empty */
+  shots: string[];
 }
 
 /** A close-up: its label, the way the hero faces for it (its view turns with him), where it's framed in the room's
@@ -61,11 +64,11 @@ const CLOSE_UPS: readonly CloseUp[] = [
   { label: 'shop-bow-grip', facing: WEST, at: [-4.5, 2.5, 2.4], distance: 0.7 },
   { label: 'shop-quiver', facing: WEST, at: [-4.5, 1.7, 2.35], distance: 1.3 },
   { label: 'shop-quiver-peg', facing: WEST, at: [-4.5, 1.98, 2.32], distance: 0.6 },
-  { label: 'shop-crossed-swords', facing: WEST, at: [-4.5, 1.95, 1.3], distance: 1.9 },
-  { label: 'shop-shield-boss', facing: WEST, at: [-4.5, 1.95, 1.3], distance: 0.8 },
-  { label: 'shop-weapon-rack', facing: WEST, at: [-4.3, 0.95, -0.2], distance: 3.6 },
-  { label: 'shop-rack-hilts', facing: WEST, at: [-4.3, 1.15, 0.5], distance: 1.0 },
-  { label: 'shop-rack-axes', facing: WEST, at: [-4.3, 1.42, -0.44], distance: 1.0 },
+  { label: 'shop-crossed-swords', facing: WEST, at: [-4.5, 1.95, 1.55], distance: 1.9 },
+  { label: 'shop-shield-boss', facing: WEST, at: [-4.5, 1.95, 1.55], distance: 0.8 },
+  { label: 'shop-weapon-rack', facing: WEST, at: [-4.3, 0.95, -1.5], distance: 3.6 },
+  { label: 'shop-rack-hilts', facing: WEST, at: [-4.3, 1.15, -0.8], distance: 1.0 },
+  { label: 'shop-rack-axes', facing: WEST, at: [-4.3, 1.42, -1.74], distance: 1.0 },
   { label: 'shop-cloth-bolts', facing: WEST, at: [-4.25, 0.6, 1.45], distance: 1.6 },
   { label: 'shop-sacks', facing: FRONT, at: [2.15, 0.3, 3.3], distance: 1.0 },
   { label: 'shop-east-shields', facing: EAST, at: [4.5, 1.6, -1.5], distance: 2.0 },
@@ -73,8 +76,11 @@ const CLOSE_UPS: readonly CloseUp[] = [
   { label: 'shop-armour', facing: EAST, at: [3.7, 1.15, -0.75], distance: 2.2 },
   { label: 'shop-armour-helm', facing: EAST, at: [3.7, 1.55, -0.75], distance: 0.8 },
   { label: 'shop-mannequin', facing: FRONT, at: [3.25, 1.1, 2.45], distance: 2.0 },
-  { label: 'shop-door-shield-west', facing: FRONT, at: [1.35, 1.95, 3.7], distance: 1.5 },
-  { label: 'shop-door-shield-east', facing: FRONT, at: [-1.35, 1.95, 3.7], distance: 1.5 },
+  { label: 'shop-door-shield-west', facing: FRONT, at: [1.35, 2.05, 3.7], distance: 1.5 },
+  { label: 'shop-door-shield-east', facing: FRONT, at: [-1.35, 2.05, 3.7], distance: 1.5 },
+  { label: 'shop-window-front', facing: FRONT, at: [-2.98, 1.75, 3.7], distance: 2.6 },
+  { label: 'shop-window-back', facing: BACK, at: [2.93, 1.7, -3.7], distance: 2.4 },
+  { label: 'shop-window-west', facing: WEST, at: [-4.5, 1.7, 0.3], distance: 2.4 },
   { label: 'shop-wall-lantern', facing: WEST, at: [-4.2, 2.3, 3.3], distance: 1.1 },
   { label: 'shop-strongbox', facing: FRONT, at: [1.7, 0.4, 2.0], distance: 2.3 },
   { label: 'shop-scroll-rack', facing: FRONT, at: [1.48, 1.35, 3.55], distance: 2.2 },
@@ -147,6 +153,9 @@ const INTO = 0.006;
 const CONTACT = 0.004;
 /** where the rays that find a wall's face start, out in the room from it (m: less than the armour stand stands off) */
 const FROM_ROOM = 0.5;
+/** how far the wall's own face stands proud of its plane at most (m; the wainscot's rail 7 cm): shell timber further
+ *  out is furniture (the scroll rack before a shield by the door read as that shield 39 cm deep in its wall) */
+const WALL_PROUD = 0.12;
 /** rays start a hair past the point they're cast from, so the faces it lies on aren't met (m) */
 const NEAR = 1e-4;
 /** a resting thing's rays down start this far up inside it, so a touch at nothing between is met (m): its own faces
@@ -235,11 +244,15 @@ class RoomRays {
   }
 }
 
-/** The points of a record, each its own vector. */
+/** The points of a record, each its own vector and each place once: a corner is shared by several faces, and rays cast
+ *  from it again for each read the same (the readings alone ran past 190 s). */
 function pointsOf(points: Float32Array): Vec3[] {
-  const found: Vec3[] = [];
-  for (let i = 0; i < points.length; i += 3) found.push(new Vec3(points[i], points[i + 1], points[i + 2]));
-  return found;
+  const found = new Map<string, Vec3>();
+  for (let i = 0; i < points.length; i += 3) {
+    const point = new Vec3(points[i], points[i + 1], points[i + 2]);
+    found.set(`${point.x},${point.y},${point.z}`, point);
+  }
+  return [...found.values()];
 }
 
 /** A hung thing as read against its wall: how far into the wall its deepest point goes (under 0 into it), how near
@@ -261,7 +274,8 @@ function readAgainstWall(thing: Hung, shell: Material[], rays: RoomRays): WallRe
   const reading: WallReading = { name: thing.name, deepest: Infinity, against: 'nothing', nearest: Infinity, read: 0 };
   for (const point of pointsOf(thing.points!)) {
     const from = point.clone().setComponent(axis, thing.face + thing.inward * FROM_ROOM);
-    const wall = rays.meets(from, toWall, 0, FROM_ROOM + 0.2).find((hit) => shell.includes(hit.material));
+    const wall = rays.meets(from, toWall, FROM_ROOM - WALL_PROUD, FROM_ROOM
+      + 0.2).find((hit) => shell.includes(hit.material));
     if (!wall) continue;
     reading.read++;
     const gap = (point.getComponent(axis) - wall.at.getComponent(axis)) * thing.inward;
@@ -282,7 +296,8 @@ function readAgainstWall(thing: Hung, shell: Material[], rays: RoomRays): WallRe
 function dropOnto(thing: Resting, rays: RoomRays): number {
   const down = new Vec3(0, -1, 0);
   let least = Infinity;
-  for (const point of pointsOf(thing.points!)) {
+  const points = pointsOf(thing.points!);
+  for (const point of points) {
     const under = rays.meets(point.clone().add(ASIDE).setY(point.y + RAISE), down, 0, 0.3)[0];
     if (under && thing.on.includes(under.material)) least = Math.min(least, under.distance - RAISE);
   }
@@ -309,7 +324,8 @@ function costOf(root: Node): GeometryCost {
     const count = geometry.index ? geometry.index.count : geometry.attributes.position.count;
     const instances = (mesh as InstancedMesh).isInstancedMesh ? (mesh as InstancedMesh).count : 1;
     cost.triangles += (count / 3) * instances;
-    for (const attribute of Object.values(geometry.attributes)) cost.bytes += (attribute.array as ArrayLike<number> & { byteLength: number }).byteLength;
+    for (const attribute of Object.values(geometry.attributes)) cost.bytes += (
+      attribute.array as ArrayLike<number> & { byteLength: number }).byteLength;
     if (geometry.index) cost.bytes += (geometry.index.array as ArrayLike<number> & { byteLength: number }).byteLength;
   });
   return cost;
@@ -369,7 +385,8 @@ function heaviest(room: Node, count: number): string {
     const triangles = (geometry.index ? geometry.index.count : geometry.attributes.position.count) / 3;
     const material = mesh.material as LitMaterial;
     const colour = material.color ? `#${material.color.getHexString()}` : '-';
-    meshes.push({ triangles, what: `${mesh.name || mesh.parent?.name || '?'} ${colour}${mesh.visible ? '' : ' (hidden)'}` });
+    meshes.push({ triangles, what: `${mesh.name || mesh.parent?.name || '?'} ${colour}${mesh.visible ? ''
+      : ' (hidden)'}` });
   });
   meshes.sort((a, b) => b.triangles - a.triangles);
   return meshes.slice(0, count).map((mesh) => `${Math.round(mesh.triangles)} ${mesh.what}`).join('; ');
@@ -413,13 +430,14 @@ function folkIn(room: Node): Node[] {
 }
 
 /** Each close-up pictured, the hero turned for it by the door. */
-async function closeUps(lab: Lab): Promise<Pictured[]> {
+async function closeUps(lab: Lab, shots: string[]): Promise<Pictured[]> {
   const room = shopRoom();
   const moments: Pictured[] = [];
   // (the hero and Odo out of them: stood by the door, he came between a close-up's camera and what it framed, and Odo
   // behind his desk stood before the showpiece sword)
   const hidden = [lab.model.root, ...folkIn(room)];
   for (const closeUp of CLOSE_UPS) {
+    if (shots.length && !shots.some((name) => closeUp.label.includes(name))) continue;
     await standIn(lab, 0, 0, closeUp.facing);
     const at = room.localToWorld(new Vec3(...closeUp.at));
     const view: ViewName = 'back';
@@ -488,9 +506,11 @@ function readHung(hung: Hung[], rests: Resting[], shell: Material[], rays: RoomR
   const resting = rests.filter((thing) => thing.points);
   const drops = resting.map((thing) => ({ name: thing.name, drop: dropOnto(thing, rays) }));
   const most = drops.reduce((worst, thing) => (thing.drop > worst.drop ? thing : worst), { name: 'none', drop: 0 });
-  lines.push(`resting things: ${drops.length}, each on what holds it within ${cm(most.drop)} cm (the furthest: ${most.name})`);
+  lines.push(`resting things: ${drops.length}, each on what holds it within ${cm(most.drop)} cm (the furthest: ${
+    most.name})`);
   for (const thing of drops) {
-    if (thing.drop > CONTACT) problems.push(`${thing.name} rests on nothing that holds it (${cm(thing.drop)} cm over it)`);
+    if (thing.drop > CONTACT) problems.push(`${thing.name} rests on nothing that holds it (${cm(
+      thing.drop)} cm over it)`);
   }
 }
 
@@ -499,9 +519,11 @@ function readCosts(drawn: number[], room: GeometryCost, lines: string[], problem
   const draws = Math.max(...drawn.filter((_, i) => i % 2 === 0));
   const triangles = Math.max(...drawn.filter((_, i) => i % 2 === 1));
   const megabytes = room.bytes / 1e6;
-  lines.push(`the room's own geometry: ${Math.round(room.triangles)} triangles, ${megabytes.toFixed(1)} MB of vertices`);
+  lines.push(`the room's own geometry: ${Math.round(room.triangles)} triangles, ${megabytes.toFixed(
+    1)} MB of vertices`);
   if (draws > SHOP_BUDGET.draws) problems.push(`the shop draws ${draws} times (budget ${SHOP_BUDGET.draws})`);
-  if (triangles > SHOP_BUDGET.triangles) problems.push(`the shop draws ${triangles} triangles (budget ${SHOP_BUDGET.triangles})`);
+  if (triangles > SHOP_BUDGET.triangles) problems.push(`the shop draws ${triangles} triangles (budget ${
+    SHOP_BUDGET.triangles})`);
   if (room.triangles > SHOP_BUDGET.roomTriangles) {
     problems.push(`the room is ${Math.round(room.triangles)} triangles (budget ${SHOP_BUDGET.roomTriangles})`);
   }
@@ -548,6 +570,15 @@ export async function shop(lab: Lab, options: ShopOptions): Promise<Report> {
 /** The shop pictured, costed and read, stocked for the day held. */
 async function readShop(lab: Lab, options: ShopOptions): Promise<Report> {
   await toVillage(lab);
+  // The room worker runs on the browser clock. Give it time to deliver a cold shop before timing the doorway.
+  const clock = window.__labClock, started = clock.realNow();
+  const ready = readyEveryRoom(['merchant']);
+  while (!everyRoomReady(['merchant'])) {
+    if (clock.realNow() - started > 45000) throw new Error('The shop worker did not deliver the room');
+    await lab.step(3);
+    await clock.realFrame();
+  }
+  await ready;
   lab.drawing = true;
   enterRoom('merchant');
   await lab.until(() => G.arena.room === 'merchant', 600, 'shop: the shop never opened');
@@ -556,7 +587,9 @@ async function readShop(lab: Lab, options: ShopOptions): Promise<Report> {
   const lines: string[] = [];
   const problems: string[] = [];
   const ball = options.canary ? plantBall(room) : null;
-  const moments = await closeUps(lab);
+  const moments = await closeUps(lab, options.shots);
+  // (a few close-ups asked for: they alone, the readings' thousands of rays left to a run of their own)
+  if (options.shots.length && !options.shots.includes('none')) return { text: '', problems, moments };
   const drawn = [
     ...await asSeen(lab, OVER_THE_SHOULDER, lines, moments),
     ...await asSeen(lab, IN_THE_ROOM, lines, moments),
@@ -571,7 +604,12 @@ async function readShop(lab: Lab, options: ShopOptions): Promise<Report> {
   const shell = shellOf(room), rays = new RoomRays(room);
   if (!options.canary) {
     readCosts(drawn, costOf(room), lines, problems);
+    const began = window.__labClock.realNow();
     readHung(hung, rests, shell, rays, lines, problems);
+    const corners = [...hung, ...rests].reduce((sum, thing) => sum + thing.points!.length / 3, 0);
+    const places = [...hung, ...rests].reduce((sum, thing) => sum + pointsOf(thing.points!).length, 0);
+    const took = (window.__labClock.realNow() - began) / 1000;
+    lines.push(`read from ${places} places of ${corners} corners in ${took.toFixed(1)} s`);
     return { text: lines.join('\n'), problems, moments };
   }
   const planted: string[] = [];
@@ -589,7 +627,8 @@ async function readShop(lab: Lab, options: ShopOptions): Promise<Report> {
   };
   const said = (seen: boolean): string => (seen ? 'found' : 'unseen');
   lines.push(`canary: a ball of ${CANARY_TRIANGLES} triangles ${said(caught.ball)}; ${plants.off ?? 'nothing'} moved `
-    + `${CANARY_OFF * 100} cm off its wall ${said(caught.off)}; ${plants.into ?? 'nothing'} ${CANARY_INTO * 100} cm into it `
+    + `${CANARY_OFF * 100} cm off its wall ${said(caught.off)}; ${plants.into ?? 'nothing'} ${CANARY_INTO
+      * 100} cm into it `
     + `${said(caught.into)}; ${plants.lifted ?? 'nothing'} lifted ${CANARY_LIFT * 100} cm ${said(caught.lifted)}`);
   if (Object.values(caught).some((seen) => !seen)) problems.push('canary: a planted fault went unseen');
   return { text: lines.join('\n'), problems, moments };
