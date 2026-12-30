@@ -5,7 +5,6 @@
 // lively for good, and each frame of its making followed again all it had made so far: 52 follows a frame to 433 by its
 // end, 20 to 30 ms. Told to follow whole instead, its tree did so each frame a new legend was first laid out.
 import { countLayoutRead, onFrame } from './kitCounts';
-import { uiLaidGen } from './panel';
 import { holdLayout, uiRect } from '../../engine/ui';
 
 /** What's told a size it read moved: the node that read it (none: read outside a node, the whole tree). */
@@ -22,6 +21,7 @@ interface Read {
 }
 
 const reads: Record<Side, Map<object, Read>> = { w: new Map(), h: new Map() };
+const pending: Record<Side, Set<Read>> = { w: new Set(), h: new Set() };
 const SIDES: readonly Side[] = ['w', 'h'];
 /** the tree following now, and the node it's following */
 let tree: Again | null = null;
@@ -65,32 +65,37 @@ export function readSize(panel: object, side: Side, id: number, size: number | n
 
 /** A panel taken away: its reads forgotten (its id may be another panel's next). */
 export function forgetSizes(panel: object): void {
-  for (const side of SIDES) reads[side].delete(panel);
+  for (const side of SIDES) {
+    const read = reads[side].get(panel);
+    if (read) pending[side].delete(read);
+    reads[side].delete(panel);
+  }
 }
 
-let lastLaidGen = -1;
+/** Coalesce a burst of engine placements. Only check a side anyone read. */
+export function sizeChanged(panel: object, side: Side): void {
+  const read = reads[side].get(panel);
+  if (read) pending[side].add(read);
+}
 
 /** Each frame, ahead of the trees: a size read that moved (including a panel first laid out, from none to its
  *  size) tells each tree which of its nodes read it. Skipping a first layout left every sibling past the first that
  *  read an unlaid panel's width (e.g. `#stash`'s 59 cells on a sideways phone, where `.menu-right` starts `display:
  *  none`) settled at 0 px wide while only cell #0 followed again. */
 function sizesMoved(): void {
-  if (!reads.w.size && !reads.h.size) return;
-  const gen = uiLaidGen();
-  if (gen === lastLaidGen) return;
-  lastLaidGen = gen;
-  holdLayout(movedSince);
+  if (pending.w.size || pending.h.size) holdLayout(movedSince);
 }
 
 function movedSince(): void {
   for (const side of SIDES) {
-    for (const read of reads[side].values()) {
+    for (const read of pending[side]) {
       const size = uiRect(read.id)?.[side] ?? null;
       if (size === read.size) continue;
       read.size = size;
       for (const [again, nodes] of read.readers) for (const reader of nodes) again(reader);
       read.readers.clear();
     }
+    pending[side].clear();
   }
 }
 

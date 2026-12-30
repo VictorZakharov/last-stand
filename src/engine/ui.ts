@@ -405,6 +405,11 @@ export function uiLayout(): void {
   cacheHandle = handle;
 }
 
+/** Bulwark reports changes since the last read, including layouts triggered by
+ *  intermediate box reads. Each pair holds a panel id and its changed fields. */
+export const uiLayoutChanges = (): Uint32Array | undefined => engine()?.ui_take_layout();
+export const BOX_CHANGE = { width: 1, height: 2, position: 4, insets: 8 } as const;
+
 /** A panel's box (css px) as it will be drawn next, if it's shown (as last laid out, inside `holdLayout`). */
 export function uiRect(id: number): { x: number; y: number; w: number; h: number } | null {
   const handle = engine();

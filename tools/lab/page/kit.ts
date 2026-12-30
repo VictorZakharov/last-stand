@@ -12,6 +12,7 @@
 import type { Lab, Pictured } from './lab';
 import { drawFrame, type Canvas } from './light';
 import { Panel } from '../../../src/ui/kit/panel';
+import { readingAs } from '../../../src/ui/kit/widthReads';
 import { scrolls, scrollRoom } from '../../../src/ui/kit/scroll';
 import { textField, type Field } from '../../../src/ui/kit/field';
 import { measure, type TextStyle } from '../../../src/ui/overlay/paint';
@@ -125,6 +126,52 @@ async function wrapping(lab: Lab, canary: boolean, lines: string[], problems: st
   if (inside === 0) problems.push('wrap: none of its words drawn');
   if (past > 0) problems.push(`wrap: ${past} pixels of its words past its block's right edge`);
   return parent;
+}
+
+/** Resize a label through its neighbour. Read between writes as real sheets do.
+ *  Its width reader must fire once, the other side and the other column never. */
+async function resizing(lab: Lab, lines: string[], problems: string[]): Promise<void> {
+  const pane = block(0, 240);
+  try {
+    const row = new Panel(pane, { direction: 'row', height: 120 });
+    const spacer = new Panel(row, { width: 20, shrink: 0 });
+    const words = new Panel(row, { grow: 1, basis: 0, minWidth: 0, height: 120 }).say(WORDS, TEXT, 'left');
+    const other = new Panel(pane, { height: 120 }).say(WORDS, TEXT, 'left');
+    await lab.step(SETTLE);
+    const before = words.wrapWidth;
+    let widths = 0, heights = 0, neighbours = 0;
+    readingAs(() => widths++, () => words.width());
+    readingAs(() => heights++, () => words.height());
+    readingAs(() => neighbours++, () => other.width());
+    spacer.style({ width: 60 });
+    const mid = words.rect();
+    spacer.style({ width: 100 });
+    await lab.step(SETTLE);
+    const after = words.wrapWidth;
+    lines.push(`resize: line width ${Math.round(before)} to ${Math.round(after)}, `
+      + `reader calls width ${widths}, height ${heights}, neighbour ${neighbours}`);
+    if (!mid || after <= 0 || Math.abs(before - after - 80) > 1 || pane.staleWraps
+        || widths !== 1 || heights !== 0 || neighbours !== 0) {
+      problems.push('resize: flex changed the wrong readers or left an old line width');
+    }
+    words.style({ padding: [0, 8] });
+    await lab.step(SETTLE);
+    if (Math.abs(after - words.wrapWidth - 16) > 1 || pane.staleWraps) {
+      problems.push('resize: horizontal padding did not rewrap a fixed box');
+    }
+    pane.show(false);
+    await lab.step(SETTLE);
+    let opened = 0;
+    readingAs(() => opened++, () => words.width());
+    spacer.style({ width: 40 });
+    pane.show(true);
+    await lab.step(SETTLE);
+    if (opened !== 1 || pane.staleWraps || Math.abs(words.wrapWidth - after - 44) > 1) {
+      problems.push('resize: opening a hidden pane missed a deferred size');
+    }
+  } finally {
+    pane.remove();
+  }
 }
 
 /** A panel that scrolls: the wheel moves it within what's inside it, nothing drawn outside its box. */
@@ -317,6 +364,7 @@ export async function kit(lab: Lab, canary: KitCanary): Promise<{ lines: string[
   const made: Panel[] = [];
   let field: Field | null = null;
   try {
+    await resizing(lab, lines, problems);
     made.push(await wrapping(lab, canary === 'wrap', lines, problems));
     made.push(await scrolling(lab, canary === 'scroll', lines, problems));
     field = await typing(lab, canary === 'field', lines, problems);

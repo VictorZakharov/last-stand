@@ -447,8 +447,7 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   deduplicates mutation targets per batch and walks up `treeByEl` in O(depth), `panelCompare.ts` compares fields
   structurally without `JSON.stringify`, hidden `lift: true` nodes skip `round.panel.rect()` so they stay settled,
   settled nodes with class-only mutations take a marks-only fast path (`onlyMarksDiffer`) skipping `gather` and child
-  traversal, `panel.ts` skips unchanged/hidden/textless subtrees in `releaseTree` and `refreshTree` (gating `uiLayout`
-  and `scrolledOut` on `layoutGen`, not pure look changes), and `labelPool.ts` shares and LRU-caches atlas slots for
+  traversal, `panel.ts` skips unchanged/hidden/textless subtrees in `releaseTree` and `refreshTree`, and `labelPool.ts` shares and LRU-caches atlas slots for
   shared pictures (`picture(..., true)`), short single-line strings, and short `sayRuns` (drained before repacks via
   `onAtlasDrain`). A box read while a tree follows its page is as last laid out (`holdLayout` in `engine/ui.ts`):
   each read after a change laid the whole tree out again, 143 ms of a guide page's first frame. So are the bottom bar's
@@ -483,9 +482,11 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   controls even on frames that visit only unsettled branches. The server checkbox stayed visually empty
   while the room page animated, although the footer already said 64. `lab ui --states coopLarge` checks
   the drawn tick grows and settles, then repeats under reduced motion and checks it stays still.
-- `panel.ts`: absolute changes with no wrapped text or display change still update Bulwark's boxes. Compare
-  scroll boundaries, but leave other labels alone (`lab ui --redraw --states chessWisp,barsBusy`). Establish
-  visibility on the first label. A size change alone no longer releases slots.
+- `panel.ts`: Bulwark's `ui_take_layout` reports local position, width, height and inset changes. Queue
+  wraps only on new labels or changed line widths and wake only readers of the affected side in
+  `widthReads.ts`. Include first layout, lost boxes and ids reused between reads. Establish visibility on
+  the first label. Keep visibility and refresh paths separately. Requeue unpainted labels on entry
+  into view (`lab kit`, `lab bagopen --scroll --webgl2`, `lab ui --redraw`).
 - `panel.ts`: keep a missed layout until the panel is visible (`wrapMissed`). Lines added while chat was faded
   stayed squeezed into their boxes. `lab invite` waits for quiet and checks each line's width (`chatLinesLaid`).
 - `panel.ts`: size new words on a line that fit its old words to their own width immediately (`keptWidth`,
@@ -499,14 +500,14 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
 - `press.ts` returns the nearest ancestor from `drawnFor` while a child has no panel yet. A layout that
   needs the child's own dimensions checks `drawsItself` first. In WWDY-XY97's replay, looking for every
   missing date among thousands of stand-ins cost several ms per village frame.
-- `scrolledOut.ts`: on glides compare only moved and enclosing clips. Release outgoing labels before waking arrivals (`lab bagopen --scroll`). Recheck all on layout changes.
+- `scrolledOut.ts`: compare only resized, scrolled and enclosing clips. Release outgoing labels before waking arrivals (`lab bagopen --scroll`). Recheck all on screen or scale changes.
 - `scrolledOut.ts`: what lies far past a list's box holds no slot of the atlas, whether the list scrolls down or
   across, and while its screen is closed but kept painted. A list that scrolls only once its tab is shown says so
   (`cutsTexts` in its look). Asked only of the lists seen that scroll down, What's new held all of its 233 lines,
   one more a PR, 45% of a phone's atlas with the pause menu closed, and a dialog's words over it went blank (`lab
   decor`). A quarter of a view is kept up and down, a whole one across, as far as a turn of the pager goes: `lab ui
   --states pauseNews` holds no line further out painted, and none in view blank in any frame of a glide. Such a text
-  is still broken at its width (`wrapFar` in `panel.ts`): its height places what stands in view.
+  is still broken at its width (`wrapInside` in `panel.ts`): its height places what stands in view.
 - `sheet.ts` and `panel.ts` defer rechecking settled line breaks on a hidden, unfinished sheet until it
   finishes or opens (`buildingUnseen`). New lines still get their first wrap. `lab bagopen --scroll --cold`
   reports pause and menu work separately and repeats after any overlapping preparation.

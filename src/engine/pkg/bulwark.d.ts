@@ -1051,6 +1051,10 @@ export class Engine {
      */
     ui_take_changed(): boolean;
     /**
+     * Changed (id, flags) pairs: width 1, height 2, local position 4, horizontal insets 8.
+     */
+    ui_take_layout(): Uint32Array | undefined;
+    /**
      * Consume scroll damage once. None while idle, empty for bar paint alone, otherwise
      * (panel id, offset) pairs. Scrolling changes positions, never the widths used to wrap text.
      */
@@ -1411,6 +1415,10 @@ export class Front {
      * Whether a scroller moved or a bar showed, hid or lit since last asked: the page's frame is drawn again.
      */
     ui_take_changed(): boolean;
+    /**
+     * Changed (id, flags) pairs: width 1, height 2, local position 4, horizontal insets 8.
+     */
+    ui_take_layout(): Uint32Array | undefined;
     /**
      * Consume scroll damage once. None while idle, empty for bar paint alone, otherwise
      * (panel id, offset) pairs. Scrolling changes positions, never the widths used to wrap text.
@@ -2016,6 +2024,7 @@ export interface InitOutput {
     readonly engine_ui_split_by: (a: number, b: number, c: number) => void;
     readonly engine_ui_split_share: (a: number, b: number) => number;
     readonly engine_ui_take_changed: (a: number) => number;
+    readonly engine_ui_take_layout: (a: number, b: number) => void;
     readonly engine_ui_take_scroll: (a: number, b: number) => void;
     readonly engine_ui_turn_picture: (a: number, b: number, c: number) => void;
     readonly engine_ui_unsplit: (a: number, b: number) => void;
@@ -2105,6 +2114,7 @@ export interface InitOutput {
     readonly front_ui_split_by: (a: number, b: number, c: number) => void;
     readonly front_ui_split_share: (a: number, b: number) => number;
     readonly front_ui_take_changed: (a: number) => number;
+    readonly front_ui_take_layout: (a: number, b: number) => void;
     readonly front_ui_take_scroll: (a: number, b: number) => void;
     readonly front_ui_turn_picture: (a: number, b: number, c: number) => void;
     readonly front_ui_unsplit: (a: number, b: number) => void;
@@ -2254,12 +2264,12 @@ export interface InitOutput {
     readonly windfield_count: (a: number) => number;
     readonly windfield_draw: (a: number, b: number, c: number, d: number) => void;
     readonly windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly __wasm_bindgen_func_elem_1893: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1893_479: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1893_480: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_3401: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_3426: (a: number, b: number, c: any, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1890: (a: number, b: number, c: any) => void;
+    readonly __wasm_bindgen_func_elem_1915: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1915_481: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1915_482: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_3424: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_3449: (a: number, b: number, c: any, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1912: (a: number, b: number, c: any) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number, b: number, c: number) => void;
