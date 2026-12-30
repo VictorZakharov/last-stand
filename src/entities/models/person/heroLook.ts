@@ -15,14 +15,14 @@ import { modelOf, type HeroModel, type HeroWho } from './who';
 import type { Expression } from './worn';
 import { pointScale } from '../../../core/renderer';
 
-/** how large each one's head is beside a man's own on the rig's shoulders, and how far back of the eyes and up it's set
- *  (m), so his skull fills what he wears on it, and how his throat goes into his collar. `covered`: what covers all his hair
- *  is a loose hood, with the hair he has under it, or as close as a helm, with none and his ears pressed to his head
- *  within so far of its middle (m) */
+/** how large each one's head is beside the ranger's (from chin to crown 13% of the man's height, as people are: the
+ *  warrior's body stands 1.99 m and the mage's 1.81), how far back of the eyes and up it's set (m), and how his throat goes
+ *  into his collar. `covered`: what covers all his hair is a loose hood, with the hair he has under it, or as close as a
+ *  helm, with none and his ears pressed to his head within so far of its middle (m) */
 interface Set { size: number; back: number; up: number; throat: Throat; covered: 'hood' | number }
 const SET: Readonly<Record<HeroModel, Set>> = {
-  warrior: { size: 1.09, back: 0, up: 0, throat: THROATS.warrior, covered: 0.078 },
-  mage: { size: 1.08, back: 0, up: 0, throat: THROATS.mage, covered: 'hood' },
+  warrior: { size: 1.07, back: 0, up: 0, throat: THROATS.warrior, covered: 0.078 },
+  mage: { size: 1.06, back: 0, up: 0, throat: THROATS.mage, covered: 'hood' },
   ranger: { size: 1, back: 0, up: 0, throat: THROATS.ranger, covered: 'hood' },
 };
 /** From how many pixels a metre of him he's shown in each (his head is 24 cm): what he's grown in, whole or with one hair in
@@ -272,8 +272,8 @@ export class HeroLookDrawn {
       // (his left eye is the harness's first, as it is his place's)
       const material = real.materialOf(part, grown, this.face, eyes[part.kind === real.KIND.eye ? eye++ : 0]);
       if (part.kind === real.KIND.skin) {
-        const { throat, covered } = this.set;
-        const mesh = Object.assign(real.skinOf(body ? part : throatCarried(part, throat), material, this.skeleton), { name: `${this.who} grown skin` });
+        const { throat, covered, size } = this.set;
+        const mesh = Object.assign(real.skinOf(body ? part : throatCarried(part, throat, size), material, this.skeleton), { name: `${this.who} grown skin` });
         const meshes: Mesh[] = [mesh];
         if (casts) {
           const casting = this.casting(mesh);

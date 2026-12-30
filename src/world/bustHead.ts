@@ -23,7 +23,7 @@ export function bustFaceOf({ parts }: GrownFace): BustFace {
   };
   return {
     // (his throat carried down, as into a collar: his own neck ends over the chest, and his head hung in the air)
-    skin: shape(throatCarried(parts.find(({ kind }) => kind === KIND.skin)!, THROATS.mage)),
+    skin: shape(throatCarried(parts.find(({ kind }) => kind === KIND.skin)!, THROATS.mage, 1)),
     eyes: parts.filter(({ kind }) => kind === KIND.eye).map(shape),
     // (the first hair is his scalp's: his brows and what he has of a beard aren't carved)
     hair: parts.find(({ kind }) => kind === KIND.hair)!.meshes.map(({ positions }) => positions),

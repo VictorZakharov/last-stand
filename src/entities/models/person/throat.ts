@@ -16,14 +16,15 @@ export const THROATS: Readonly<Record<HeroModel, Throat>> = {
 const CARRIED = { down: 0.075, rows: 5, held: 0.05 };
 
 const carried = new WeakMap<GrownPart, GrownPart>();
-/** `skin` with its throat carried down, made once: every hero in it shares it. */
-export function throatCarried(skin: GrownPart, throat: Throat): GrownPart {
+/** `skin` with its throat carried down, made once: every hero in it shares it. `size`: how large his head is drawn: his
+ *  collar is no larger for it, and a larger neck came out through its back. */
+export function throatCarried(skin: GrownPart, throat: Throat, size: number): GrownPart {
   let made = carried.get(skin);
-  if (!made) carried.set(skin, made = withThroat(skin, throat));
+  if (!made) carried.set(skin, made = withThroat(skin, { wider: throat.wider / size, within: throat.within / size }, size));
   return made;
 }
 
-function withThroat(skin: GrownPart, { wider, within }: Throat): GrownPart {
+function withThroat(skin: GrownPart, { wider, within }: Throat, size: number): GrownPart {
   const [mesh] = skin.meshes, { rows } = CARRIED, points = mesh.positions.length / 3;
   const positions = mesh.positions.slice(), edge = edgeOf(mesh, skin.foot!);
   const round = [...new Set(edge.flat())], place = new Map(round.map((point, at) => [point, at])), wide = round.length;
@@ -36,7 +37,7 @@ function withThroat(skin: GrownPart, { wider, within }: Throat): GrownPart {
     ends.front = Math.max(ends.front, z);
   }
   middle.z = (ends.back + ends.front) / 2;
-  const deep = (ends.front - ends.back) / 2;
+  const deep = (ends.front - ends.back) / 2 / size;
   for (let point = 0; point < points; point++) {
     const low = Math.min(1, 1 - (positions[3 * point + 1] - middle.low) / CARRIED.held);
     const x = positions[3 * point] - middle.x, z = positions[3 * point + 2] - middle.z, over = Math.hypot(x / within, z / deep);

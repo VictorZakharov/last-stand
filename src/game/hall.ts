@@ -53,7 +53,7 @@ const SHOT = { back: 6.4, high: 2.3, at: 1.35, middle: 0.8, fov: 30, drift: 0.07
 const NEAR = { back: 1.7, up: 0.02, steps: 8, glide: 9 };
 /** The key light (warm, ahead of him and up to one side) and the rim light (cold, behind him), from the pool. The key's as
  *  far off as lights his face and his hands alike: a pace before him it lit his face white, and it bloomed */
-const KEY = { color: 0xffd2a0, intensity: 27, distance: 4.6, ahead: 2.3, side: 0.3, up: 2.3 };
+const KEY = { color: 0xffd2a0, intensity: 22, distance: 4.6, ahead: 2.3, side: 0.3, up: 2.3 };
 /** the most light a highlight on a hero reflects (`Player.shine`): near, the key's glint on steel bloomed */
 const SHINE = 0.55;
 /** A glowing weapon head (the mage's staff's crystal) in the hall, kept under the bloom's threshold (a luminance of
