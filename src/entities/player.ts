@@ -3065,6 +3065,7 @@ export class Player {
         // Opening a grip removes the staff's slant on the visible hand. The
         // bare joint still carries the opposite twist until the reach takes over.
         if (joints && this.inScene && !this.ladder && stowed === 1 && (!scenePose || scenePose.stroke
+          || scenePose.from === 'cradle' || scenePose.from === 'releaseBall'
           || scenePose.from === 'windUp' || scenePose.from === 'toss')) {
           clampWrist(joints.handR.quaternion, false, joints.handR.quaternion);
           joints.handR.updateMatrixWorld(true);

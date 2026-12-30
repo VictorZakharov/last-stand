@@ -448,7 +448,7 @@ export function fetchPose(a: Roaming, pose: Roaming['pose']): boolean {
   return false;
 }
 
-function aim(v: Visit, t: number, dt: number) {
+function aim(v: Visit) {
   const { hero, a, control } = v;
   if (!control || control.cancelled) return leave();
   if (dist(a, hero) > 2.18 || v.heel && Math.hypot(v.heel[0] - hero.pos.x, v.heel[1] - hero.pos.z) < 0.92)
@@ -498,7 +498,7 @@ function aim(v: Visit, t: number, dt: number) {
 function fetchBall(v: Visit, t: number, dt: number): void {
   const { hero, a, stage, camera } = v;
   if (camera.showing < 0) camera.begin(!reducedMotion());
-  if (stage === 'aim') aim(v, t, dt);
+  if (stage === 'aim') aim(v);
   const f = snapshot(v);
   if (!visit || !f) return;
   const [x, z] = f.end;
@@ -507,8 +507,20 @@ function fetchBall(v: Visit, t: number, dt: number): void {
   center.y += 0.45;
   const scale = Math.max(1, 0.95 / Math.max(0.45, G.camera.aspect));
   const close = stage === 'pickup' || stage === 'return' || stage === 'drop';
-  if (close) center.set(a.x, footing(a.x, a.z) + 0.58, a.z);
-  const eye = center.clone().add((stage === 'aim' ? new Vec3(0, 7.5, 4.6) : close ? new Vec3(0, 0.94, 2.7) : new Vec3(0, 2.7, 4.6)).multiplyScalar(scale));
+  if (close) {
+    center.set(a.x, footing(a.x, a.z) + 0.58, a.z);
+    // Both camera springs trail the dog. Lead along the return lane while it
+    // turns and runs, stopping the lead at the visitor's feet.
+    if (stage === 'return') {
+      const distance = Math.hypot(a.x - v.contact[0], a.z - v.contact[1]);
+      const ahead = Math.min(1, (0.48 + 0.53 * a.speed) / Math.max(0.01, distance));
+      center.x += (v.contact[0] - a.x) * ahead;
+      center.z += (v.contact[1] - a.z) * ahead;
+    }
+  }
+  const offset = stage === 'aim' ? new Vec3(0, 7.5, 4.6)
+    : close ? new Vec3(0, 1.26, 3.25) : new Vec3(0, 2.7, 4.6);
+  const eye = center.clone().add(offset.multiplyScalar(scale));
   camera.follow(0, eye, center, 54, dt);
   const toy = play(hero, a, f);
   arm(hero, f, Math.max(0, villageClock() - f.began), dt);
