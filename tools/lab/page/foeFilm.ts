@@ -7,7 +7,7 @@ import { Vec3 } from './sceneApi.ts';
 import type { Clip, Lab, Pictured, Tile } from './lab';
 import type { Enemy } from '../../../src/entities/enemy';
 import { ENEMIES, type EnemyId } from '../../../src/data/enemies';
-import { FLOCK, MOONFALL } from '../../../src/data/foes/lunaveil';
+import { DUST, MOONFALL } from '../../../src/data/foes/lunaveil';
 import { G } from '../../../src/state';
 import { lineClear } from '../../../src/world/navigation';
 import { BOSS_FRAMES, FRAMES } from './foeFrames';
@@ -15,7 +15,8 @@ import { drawFrame } from './light';
 import { canvasOf, readOpaque } from './pixels';
 import { endSideView, holdSideView, sideClip, sideView, type SideView } from './bossSideView';
 import { showRoot } from './rootShown';
-import { MoonfallWatch, wayOut } from './moonfallWatch';
+import { MoonfallWatch } from './moonfallWatch';
+import { WingWatch } from './wingWatch';
 
 /** the film's rate (a second), and the game's frames to one of its own */
 export const FILM_RATE = 30;
@@ -66,8 +67,6 @@ const WALKS = 2.4;
 /** the timers of a boss's attacks from afar held off for the whole film, so it comes up to him and strikes there: the
  *  Stag stood and breathed fire from where it rose */
 const FROM_AFAR: Partial<Record<EnemyId, readonly string[]>> = { stag: ['breathT', 'chargeT'] };
-/** how far he runs clear of props from her echoes (m) */
-const ECHO_RUN = 9;
 /** the frames Lunaveil's whole flight is let take */
 const MOONFALL_MOST = Math.round(60 * (MOONFALL.hunt + MOONFALL.stuck + 5));
 /** its attacks held off meanwhile (s till the next, set again each frame) */
@@ -116,6 +115,14 @@ export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean, front = fa
     view.look.add(step);
     holdSideView(view, rake, lamp);
   };
+  // (from above, the middle of the two kept in the picture: she flies past him and he runs)
+  const between = (): void => {
+    const step = foe.pos.clone().add(G.player.pos).multiplyScalar(0.5).sub(view.look).multiplyScalar(FOLLOWS / 2);
+    step.y = 0;
+    view.pos.add(step);
+    view.look.add(step);
+    holdSideView(view, rake, lamp);
+  };
   const film: Tile[] = [];
   const hudShown = !document.getElementById('hud')!.classList.contains('hidden');
   try {
@@ -130,14 +137,8 @@ export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean, front = fa
     let overhead = false;
     let life = 0;
     let lost = 0;
-    let poisonHits = 0, escaped = false, flockSeen = false;
     const moonfall = new MoonfallWatch(foe);
-    let fled: [number, number] | null = null;
-    // At yaw zero the stick is in world x,z. Cross the star pattern, then run back along
-    // the same line so all three echoes are left behind. Prefer the side clear of props.
-    const left = new Vec3(way.z, 0, -way.x);
-    const room = hero.pos.clone().addScaledVector(left, 4);
-    if (!lineClear(hero.pos.x, hero.pos.z, room.x, room.z, hero.radius)) left.multiplyScalar(-1);
+    const wings = new WingWatch(foe);
     const shoot = (): void => { film.push(taken(lab, area)); };
     const filmed = async (frames: number, done: () => boolean): Promise<boolean> => {
       for (let frame = 0; frame < frames; frame += EVERY) {
@@ -148,19 +149,8 @@ export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean, front = fa
             // The free camera idles the hero after every frame. Give the stick back to him.
             hero.idle = false;
             life = hero.life;
-            const move = foe.action;
-            const dodge = move?.name === 'starfall' && move.t > 0.3 && move.t < 0.86;
-            const run = overhead && move?.name === 'echoes' && move.t > 0.14 && move.t < 2.14;
-            // Stay for one pulse, then run back across the clear strip. The last pulse must miss.
-            const retreat = move?.name === 'flock' ? move.t - FLOCK.gather - FLOCK.flight : 0;
-            const away = moonfall.stick();
-            if (away) return { aim: foe.pos, stick: away };
-            if (run) {
-              fled ??= wayOut(hero.pos.x - foe.pos.x, hero.pos.z - foe.pos.z, ECHO_RUN);
-              return { aim: foe.pos, stick: fled };
-            }
-            const across = dodge ? 1 : retreat > 0.15 && retreat < 0.71 ? -1 : 0;
-            return { aim: foe.pos, stick: [across * left.x, across * left.z] };
+            // Stands under her first gusts, so one is seen to strike; steps out of everything after.
+            return { aim: foe.pos, stick: moonfall.stick() ?? (overhead ? wings.stick() : null) ?? [0, 0] };
           }
           return {};
         }, () => {
@@ -169,21 +159,12 @@ export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean, front = fa
           moonfall.look();
           const hit = Math.max(0, life - hero.life);
           lost += hit;
-          if (foe.action?.name === 'flock') {
-            const wings = G.scene.children.find(child => child.name === 'lunaveilFlock');
-            if (wings) {
-              flockSeen = true;
-              const outside = Math.hypot(hero.pos.x - wings.position.x, hero.pos.z - wings.position.z)
-                > FLOCK.radius + hero.radius;
-              if (outside && poisonHits) escaped = true;
-              if (outside && hit) faults.push('poison outside the flock');
-            }
-            if (hit) poisonHits++;
-          }
+          wings.look(hit);
         });
         clearOverFilm();
         vulnerable ||= foe.weak > 0;
         if (follows && !overhead) alongside();
+        else if (overhead) between();
         shoot();
         if (done()) return true;
       }
@@ -203,21 +184,22 @@ export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean, front = fa
     if (struck) await filmed(MOST.strike, () => !strikes(foe));
     if (showCycle && struck) {
       if (!vulnerable) faults.push('missed first heart opening');
-      // Cross half life between casts. Pull up to see both flanks and the lane between them.
+      if (!lost) faults.push('her first gusts passed over a hero who stood in them');
+      // Cross half life between casts. Pull up to see her lanes and the ground round him.
       foe.takeDamage(foe.maxLife * 0.56, { from: hero.pos, type: 'physical' });
       overhead = true;
       view.look.copy(hero.pos).addScaledVector(way, 1.85);
       view.look.y += 0.48;
-      view.pos.copy(view.look).addScaledVector(way, -8.4);
-      view.pos.y += 12;
+      view.pos.copy(view.look).addScaledVector(way, -10);
+      view.pos.y += 13;
       holdSideView(view, rake, lamp);
-      const counts = [['moonshear', 7], ['starfall', 1], ['flock', 1 + FLOCK.pulses], ['moonfall', 3],
-        ['echoes', 5], ['moonfall', 3]] as const;
+      const counts = [['swoop', 4], ['dust', 1 + DUST.pulses], ['moonfall', 2], ['gust', 6], ['moonfall', 2]] as const;
       let caught = false;
       for (const [name, events] of counts) {
         // Dodge the first dive. Stand under the second, brought forward in her order.
-        if (caught && name === 'moonfall') foe.brain.lunaMove = 4;
+        if (caught && name === 'moonfall') foe.brain.lunaMove = 3;
         moonfall.dodging = !caught;
+        wings.begin();
         const began = await filmed(150, () => strikes(foe));
         const move = foe.action;
         if (!began || !move) {
@@ -228,24 +210,19 @@ export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean, front = fa
         if (move.name !== name || move.events.length !== events) {
           faults.push(`expected ${name} with ${events} beats, got ${move.name} with ${move.events.length}`);
         }
-        if (name === 'echoes') vulnerable = false;
+        if (name === 'gust') vulnerable = false;
         lost = 0;
         const start = hero.pos.clone();
         const finished = await filmed(name === 'moonfall' ? MOONFALL_MOST : 300, () => !strikes(foe));
         const travelled = start.distanceTo(hero.pos);
         sequence.push(`${travelled.toFixed(1)} m, ${Math.round(lost)} life lost`);
-        if (name === 'flock') {
-          sequence.push(`${poisonHits} poison hits`);
-          if (!flockSeen || !escaped || !poisonHits || poisonHits >= FLOCK.pulses)
-            faults.push('missed poison or escape');
-        } else if (name === 'moonfall') {
+        if (name === 'moonfall') {
           faults.push(...moonfall.faults(lost));
           caught = true;
-        } else if (lost) faults.push(`hit during ${name}`);
-        if ((name === 'starfall' || name === 'echoes') && travelled < 2) faults.push(`no sidestep during ${name}`);
+        } else faults.push(...wings.faults(name, lost));
         if (!finished || move.events.some(event => !event.done)) faults.push(`${name} did not finish`);
       }
-      if (foe.bossPhase !== 1 || sequence[0] !== 'echoes') faults.push('missed opening echoes or second phase');
+      if (foe.bossPhase !== 1 || sequence[0] !== 'gust') faults.push('missed opening gusts or second phase');
     }
     // (its attack's own way with it: the Stag comes at him in a charge)
     const walked = foe.pos.distanceTo(from);
@@ -261,7 +238,7 @@ export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean, front = fa
     const came = walked >= WALKED || stays;
     const missing = [!came && 'never came', !struck && 'never struck', !died && 'never died'].filter(Boolean);
     const problems = missing.length ? [`${id}'s film: ${missing.join(', ')}`] : [];
-    if (id === 'lunaveil' && !vulnerable) problems.push('Lunaveil never exposed her heart after the echoes');
+    if (id === 'lunaveil' && !vulnerable) problems.push('Lunaveil never exposed her heart after her gusts');
     const moves = sequence.length ? ' · ' + sequence.join(' → ') : '';
     return { moments: [{ label: `${id}-film`, tiles: film, notes: [] }], line: line + moves,
       problems: [...problems, ...faults] };

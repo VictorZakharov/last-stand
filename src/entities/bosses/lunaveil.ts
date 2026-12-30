@@ -1,223 +1,288 @@
-// Each wingbeat samples the hero anew. Each burst keeps its original world point, even if the hero turns back.
+// Every attack is something she is seen to do with her body: beat her wings, fly at you, shake them out, climb and dive.
+// Each is marked where it will pass before it comes, and keeps to that mark even if the hero turns back.
 import { hurtPlayer } from '../../combat/damage';
 import { blowMarked, forgetDanger } from '../../combat/dangers';
 import { readyMap } from '../../core/textures';
 import { lunaveilCue, lunaveilImpact } from '../../core/sounds/lunaveil';
 import { ARENA } from '../../data/balance';
-import { ECHO, FLOCK, FLOCK_TIME, MOONFALL, SHEAR, STARS } from '../../data/foes/lunaveil';
+import { DUST, GUST, MOONFALL, REACH, SWOOP } from '../../data/foes/lunaveil';
 import { Vec3 } from '../../engine/api/index.ts';
+import { addEffect, laneMark } from '../../fx/effects';
 import { heroesJudgedHere, simulates } from '../../net/role';
 import { G } from '../../state';
+import { inObstacle } from '../../world/collision';
 import { hurtPropsNear, PROP_DAMAGE } from '../../world/destructible';
+import { lineClear } from '../../world/navigation';
 import { bossHooks } from '../bossHooks';
 import { openWeak } from '../bossKit';
 import type { Enemy } from '../enemy';
 import { chase, CORE_ATTACKS, enemyById, fx, strayHit } from '../enemyAI';
 import { foeAI, foeFx, foeModels } from '../foeKit';
 import { foeFrames, foeMoves, type MoveAim } from '../foeMoves';
-import {
-  lunaAwaken, lunaBloom, lunaCrash, lunaDust, lunaLock, lunaRelease, lunaScar, lunaSkyfall,
-} from '../lunaFall';
-import { lunaFlight, lunaImpact, lunaSwarm } from '../lunaFlight';
-import { flockBeats, inFlock } from '../lunaFlock';
+import { lunaAwaken, lunaCrash, lunaDust, lunaLock, lunaRelease, lunaSkyfall } from '../lunaFall';
+import { lunaCloud, lunaFan, lunaGale, lunaWake } from '../lunaFlight';
+import { DUST_TIME, dustBeats, dustRadius, inDust } from '../lunaPowder';
 import { FALL_AT, FALL_TIME, outOfReach, stalk } from '../lunaSky';
+import { flown, gustMeets, gustsOf, gustTime, type InTheWay, RUN, swoopMeets, swoopsOf, swoopTime } from '../lunaWind';
 import { bossList } from '../models/form/lay';
 import { buildLunaveil } from '../models/lunaveil';
+import type { Player } from '../player';
 
 declare module '../../types' { interface EnemyAIKinds { lunaveil: true } }
 
-const MOVES = ['echoes', 'moonshear', 'starfall', 'flock', 'moonfall'] as const;
-const FLIGHTS = ['echo', 'blade', 'star'] as const;
+const MOVES = ['gust', 'swoop', 'dust', 'moonfall'] as const;
 declare module '../foeKit' {
   interface FoeFx {
-    lunaCue(id: number, move: number, x: number, z: number, second: number): void;
-    lunaFlight(id: number, move: number, x: number, z: number, aim: number, ...marks: number[]): void;
-    lunaStrike(id: number, stars: number, damage: number, ...marks: number[]): void;
-    lunaFlock(id: number, ox: number, oz: number, x: number, z: number, count: number): void;
-    lunaPoison(id: number, x: number, z: number, damage: number): void;
-    lunaBurst(x: number, z: number): void;
+    /** her wings reared over a fan along `aim`, and the wind let go down it */
+    lunaRear(id: number, x: number, z: number, aim: number): void;
+    lunaGust(id: number, x: number, z: number, aim: number, damage: number): void;
+    /** the lane she will fly marked, and her setting off along it */
+    lunaLane(id: number, x: number, z: number, aim: number, length: number): void;
+    lunaSwoop(id: number, x: number, z: number, aim: number, length: number, damage: number): void;
+    /** dust off her wings at (ox, oz) on its way to (x, z), and a tick of its poison there */
+    lunaShake(id: number, ox: number, oz: number, x: number, z: number, radius: number): void;
+    lunaPoison(id: number, x: number, z: number, radius: number, damage: number): void;
+    lunaClimb(id: number, x: number, z: number): void;
     lunaLock(x: number, z: number): void;
     lunaCrash(id: number, x: number, z: number, damage: number): void;
   }
 }
 
-/** One blow on all of `points` at once: a large body straddling several discs takes one hit. Each game judges its own
- *  hero, the fight's its other foes. */
-function strike(id: number, points: Vec3[], radius: number, damage: number): void {
-  const moth = enemyById(id);
-  for (const { x, z } of points) hurtPropsNear(x, z, radius, PROP_DAMAGE.swing);
-  const touches = (body: { pos: Vec3; radius: number }) =>
-    points.find(p => Math.hypot(body.pos.x - p.x, body.pos.z - p.z) < radius + body.radius);
-  for (const hero of heroesJudgedHere()) {
-    const hit = hero.active && touches(hero);
-    if (hit) hurtPlayer(hero, damage, 'vitality', hit, { foe: moth ?? null, attack: 'slam' });
-  }
-  if (simulates()) for (const foe of G.enemies) {
-    const hit = foe.id !== id && touches(foe);
-    if (hit) strayHit(foe, damage, 'vitality', hit);
-  }
+/** Something crossing the floor, met by each body once: how far it is `time` s in (m; its end: null after it), whom it
+ *  met between two frames, and what it does to a hero past hurting him. Each game judges its own hero, the fight's the
+ *  other foes. */
+interface Crossing {
+  id: number;
+  damage: number;
+  at: (time: number) => number;
+  lasts: number;
+  meets: (body: InTheWay, from: number, to: number) => boolean;
+  struck?: (hero: Player) => void;
+}
+
+function cross({ id, damage, at, lasts, meets, struck }: Crossing, from: Vec3): void {
+  const met = new Set<object>();
+  let time = 0, reached = 0;
+  addEffect({
+    update(dt) {
+      time = Math.min(lasts, time + dt);
+      const last = reached, foe = enemyById(id) ?? null;
+      reached = at(time);
+      for (const hero of heroesJudgedHere()) {
+        if (!hero.active || met.has(hero) || !meets(hero, last, reached)) continue;
+        met.add(hero);
+        if (hurtPlayer(hero, damage, 'vitality', from, { foe, attack: 'slam' }) > 0) struck?.(hero);
+      }
+      if (simulates()) for (const other of G.enemies) {
+        if (other.id === id || met.has(other) || !meets(other, last, reached)) continue;
+        met.add(other);
+        strayHit(other, damage, 'vitality', from);
+      }
+      return time < lasts;
+    },
+  });
+}
+
+/** A mark's danger to the AI heroes, and what draws it, gone with her fall or her daze. */
+function marked(moth: Enemy | undefined, danger: ReturnType<typeof blowMarked>, drawn?: { cancel(): void }): void {
+  const gone = () => {
+    forgetDanger(danger);
+    drawn?.cancel();
+  };
+  moth?.onDeath.push(gone);
+  moth?.onDazed.push(gone);
 }
 
 foeFx({
-  lunaCue(id, move, x, z, second) {
-    lunaveilCue(MOVES[move], x, z, !!second);
-    if (MOVES[move] === 'moonfall') lunaSkyfall(enemyById(id));
+  lunaRear(id, x, z, aim) {
+    const moth = enemyById(id), far = GUST.reach * 0.75;
+    const danger = blowMarked(x, z, x + Math.sin(aim) * far, z + Math.cos(aim) * far, GUST.reach * Math.sin(GUST.half) * 0.75,
+      GUST.warn, true, GUST.reach / GUST.speed);
+    marked(moth, danger, lunaFan(moth, x, z, aim));
+    lunaveilCue('gust', x, z);
   },
-  lunaFlight(id, move, x, z, aim, ...marks) {
-    lunaFlight(enemyById(id), FLIGHTS[move], x, z, aim, marks);
+  lunaGust(id, x, z, aim, damage) {
+    lunaGale(x, z, aim);
+    lunaveilImpact('gust', x, z);
+    const from = new Vec3(x, 0, z);
+    cross({
+      id, damage, lasts: GUST.reach / GUST.speed, at: time => time * GUST.speed,
+      // (a trunk or a pillar breaks the wind for whoever stands behind it)
+      meets: (body, near, far) => gustMeets(body, x, z, aim, near, far) && lineClear(x, z, body.pos.x, body.pos.z, 0.05),
+      struck(hero) {
+        const dx = hero.pos.x - x, dz = hero.pos.z - z, off = Math.hypot(dx, dz) || 1;
+        hero.knock.set(dx / off * GUST.shove, 0, dz / off * GUST.shove);
+      },
+    }, from);
   },
-  lunaFlock(id, ox, oz, x, z, count) {
+  lunaLane(id, x, z, aim, length) {
+    const danger = blowMarked(x, z, x + Math.sin(aim) * length, z + Math.cos(aim) * length, SWOOP.wide, SWOOP.warn, true, SWOOP.fly);
+    marked(enemyById(id), danger, laneMark(x, z, aim, length, SWOOP.wide * 2, SWOOP.warn, SWOOP.colour));
+    lunaveilCue('swoop', x, z);
+  },
+  lunaSwoop(id, x, z, aim, length, damage) {
+    lunaWake(x, z, aim, length);
+    lunaveilImpact('swoop', x, z);
+    cross({
+      id, damage, lasts: SWOOP.fly, at: time => flown(time) * length,
+      meets: (body, near, far) => swoopMeets(body, x, z, aim, near, far),
+    }, new Vec3(x, 0, z));
+  },
+  lunaShake(id, ox, oz, x, z, radius) {
     const moth = enemyById(id);
-    const danger = blowMarked(x, z, x, z, FLOCK.radius, FLOCK.flight, true, (FLOCK.pulses - 1) * FLOCK.every);
-    moth?.onDeath.push(() => forgetDanger(danger));
-    moth?.onDazed.push(() => forgetDanger(danger));
-    lunaSwarm(moth, ox, oz, x, z, count);
+    marked(moth, blowMarked(x, z, x, z, radius, DUST.flight, true, (DUST.pulses - 1) * DUST.every));
+    lunaCloud(moth, ox, oz, x, z, radius);
+    lunaveilCue('dust', ox, oz);
   },
-  lunaPoison(id, x, z, damage) {
+  lunaPoison(id, x, z, radius, damage) {
     const foe = enemyById(id) ?? null;
     for (const hero of heroesJudgedHere()) {
-      if (inFlock(hero, x, z)) hurtPlayer(hero, damage, 'vitality', null, { foe, attack: 'poison' });
+      if (inDust(hero, x, z, radius)) hurtPlayer(hero, damage, 'vitality', null, { foe, attack: 'poison' });
     }
   },
-  lunaStrike(id, stars, damage, ...marks) {
-    const { radius, colour } = stars ? STARS : SHEAR;
-    const points: Vec3[] = [];
-    for (let i = 0; i < marks.length; i += 2) {
-      const pos = new Vec3(marks[i], 0, marks[i + 1]);
-      points.push(pos);
-      lunaImpact(pos, !!stars);
-      lunaScar(pos, radius, colour);
-    }
-    strike(id, points, radius, damage);
-    const x = stars ? marks[0] : (marks[0] + marks[2]) / 2;
-    const z = stars ? marks[1] : (marks[1] + marks[3]) / 2;
-    lunaveilImpact(stars ? 'starfall' : 'moonshear', x, z);
-  },
-  lunaBurst(x, z) {
-    lunaBloom(new Vec3(x, 0, z), ECHO.radius, ECHO.colour);
+  lunaClimb(id, x, z) {
+    lunaveilCue('moonfall', x, z);
+    lunaSkyfall(enemyById(id));
   },
   lunaLock(x, z) {
-    lunaveilCue('dive', x, z, false);
+    lunaveilCue('dive', x, z);
     lunaLock(x, z);
   },
   lunaCrash(id, x, z, damage) {
-    strike(id, [new Vec3(x, 0, z)], MOONFALL.radius, damage);
+    const from = new Vec3(x, 0, z), foe = enemyById(id) ?? null;
+    const under = (body: InTheWay) => Math.hypot(body.pos.x - x, body.pos.z - z) < MOONFALL.radius + body.radius;
+    hurtPropsNear(x, z, MOONFALL.radius, PROP_DAMAGE.swing);
+    for (const hero of heroesJudgedHere()) {
+      if (hero.active && under(hero)) hurtPlayer(hero, damage, 'vitality', from, { foe, attack: 'slam' });
+    }
+    if (simulates()) for (const other of G.enemies) {
+      if (other.id !== id && under(other)) strayHit(other, damage, 'vitality', from);
+    }
     lunaCrash(x, z);
     lunaveilImpact('moonfall', x, z);
   },
 });
 
-function echoes(e: Enemy, aim?: MoveAim): number {
-  const count = e.bossPhase ? 3 : 2;
-  const last = ECHO.warn + (count - 1) * ECHO.delay;
-  const duration = last + ECHO.weak;
-  const beats: [number, () => void][] = [];
-  for (let i = 0; i < count; i++) {
-    let x = 0, z = 0;
-    const mark = () => {
-      ({ x, z } = aim ? aim.hero?.pos ?? aim : (e.target ?? e).pos);
-      CORE_ATTACKS.slamRing(e, x, z, ECHO.radius, ECHO.warn, ECHO.colour);
-      fx('lunaFlight', e.id, 0, e.pos.x, e.pos.z, e.brain.lunaAim, x, z);
-    };
-    if (i === 0) mark();
-    else beats.push([i * ECHO.delay / duration, mark]);
-    beats.push([(i * ECHO.delay + ECHO.warn) / duration, () => {
-      CORE_ATTACKS.slamAt(e, x, z, ECHO.radius);
-      fx('lunaBurst', x, z);
-      if (i === count - 1) openWeak(e, ECHO.weak);
-    }]);
-  }
-  e.startAction('echoes', duration, beats.sort(([a], [b]) => a - b));
-  return duration;
-}
-
-// Aim once. The two swept wings leave a lane straight at her, the stars leave exits across it.
-function constellation(e: Enemy, stars: boolean, aim?: MoveAim): number {
-  const { x, z } = aim ?? e.target!.pos;
-  const dx = Math.sin(e.targetFacing), dz = Math.cos(e.targetFacing);
-  const point = (along: number, across: number) =>
-    [x + along * dx - across * dz, z + along * dz + across * dx];
-  const groups: number[][] = [];
-  if (stars) {
-    const d = STARS.orbit / Math.SQRT2;
-    const marks = [x, z, ...point(d, d), ...point(d, -d), ...point(-d, d), ...point(-d, -d)];
-    if (e.bossPhase) marks.push(...point(STARS.orbit, 0), ...point(-STARS.orbit, 0));
-    groups.push(marks);
-  } else {
-    const count = e.bossPhase ? 4 : 3;
-    for (let i = 0; i < count; i++) {
-      const along = (i - (count - 1) / 2) * SHEAR.stride;
-      const across = SHEAR.offset + SHEAR.bow * (2 * i / (count - 1) - 1) ** 2;
-      groups.push([...point(along, across), ...point(along, -across)]);
-    }
-  }
-  const { warn, radius, colour, recover } = stars ? STARS : SHEAR;
-  const duration = (groups.length - 1) * SHEAR.delay + warn + recover;
-  const beats: [number, () => void][] = [];
-  groups.forEach((marks, i) => {
-    const mark = () => {
-      fx('lunaFlight', e.id, stars ? 2 : 1, e.pos.x, e.pos.z, e.brain.lunaAim, ...marks);
-      for (let j = 0; j < marks.length; j += 2) {
-        CORE_ATTACKS.slamRing(e, marks[j], marks[j + 1], radius, warn, colour);
-      }
-    };
-    const at = i * SHEAR.delay;
-    if (i === 0) mark();
-    else beats.push([at / duration, mark]);
-    beats.push([(at + warn) / duration, () => fx('lunaStrike', e.id, +stars, e.damage, ...marks)]);
-  });
-  e.startAction(stars ? 'starfall' : 'moonshear', duration, beats.sort(([a], [b]) => a - b));
-  return duration;
-}
-
 export const ready = Promise.all([bossList('lunaveil'), readyMap('moonWing')]).then(() => undefined);
 foeModels({ lunaveil: buildLunaveil });
 
-function flock(e: Enemy, aim?: MoveAim): number {
-  const target = aim ? aim.hero : e.target;
-  const point = aim ?? target?.pos ?? e.pos;
-  const count = FLOCK.count + (e.bossPhase ? FLOCK.extra : 0);
-  e.startAction('flock', FLOCK_TIME, flockBeats(
-    () => target?.active ? target.pos : point,
-    (x, z) => fx('lunaFlock', e.id, e.pos.x, e.pos.z, x, z, count),
-    (x, z) => fx('lunaPoison', e.id, x, z, e.damage * FLOCK.hurt),
-  ));
-  return FLOCK_TIME;
+/** Where a move is aimed as it's asked: a Versus player's hero or point, else whoever she fights. */
+type Aim = () => { x: number; z: number };
+const aimOf = (e: Enemy, aim?: MoveAim): Aim =>
+  () => (aim ? aim.hero?.active ? aim.hero.pos : aim : e.target?.pos ?? e.pos);
+
+/** She turns on `to`, and is held to that way until she next turns. */
+function turnTo(e: Enemy, to: { x: number; z: number }): number {
+  e.faceTo(to.x, to.z);
+  return e.brain.lunaAim = e.targetFacing;
 }
 
-/** whom her shadow hunts (a Versus player's aim, else whoever she fights), kept for its flight */
-const quarry = new WeakMap<Enemy, () => { x: number; z: number }>();
+// Each beat is a gust of its own, aimed afresh as she rears.
+function gust(e: Enemy, aim: Aim): number {
+  const count = gustsOf(e.bossPhase), duration = gustTime(e.bossPhase);
+  const beats: [number, () => void][] = [];
+  for (let i = 0; i < count; i++) {
+    let way = 0, x = 0, z = 0;
+    beats.push([i * GUST.every / duration, () => {
+      way = turnTo(e, aim());
+      ({ x, z } = e.pos);
+      fx('lunaRear', e.id, x, z, way);
+    }], [(i * GUST.every + GUST.warn) / duration, () => {
+      fx('lunaGust', e.id, x, z, way, e.damage * GUST.hurt);
+      if (i === count - 1) openWeak(e, GUST.weak);
+    }]);
+  }
+  e.startAction('gust', duration, beats);
+  return duration;
+}
+
+/** A lane being flown, where the fight is simulated: where from, its way, its length and when she left (s into it). */
+interface Lane { x: number; z: number; aim: number; length: number; from: number }
+const lanes = new WeakMap<Enemy, Lane>();
+/** the room her body needs in the air (m), and how much of a lane is worth flying */
+const ROOM = 0.95, SHORT = 4;
+
+/** How far she can fly along `aim`, up to `most` m: she pulls up short of a trunk, a pillar and the wall. */
+function clearWay(e: Enemy, aim: number, most: number): number {
+  const at = { x: 0, z: 0 };
+  for (let far = 0.5; far <= most; far += 0.5) {
+    at.x = e.pos.x + Math.sin(aim) * far;
+    at.z = e.pos.z + Math.cos(aim) * far;
+    if (Math.hypot(at.x, at.z) > ARENA.radius - ROOM || inObstacle(at, ROOM)) return far - 0.5;
+  }
+  return most;
+}
+
+/** The lane at `to`: on past them by `SWOOP.past`. */
+function laneAt(e: Enemy, to: { x: number; z: number }): { aim: number; length: number } {
+  const dx = to.x - e.pos.x, dz = to.z - e.pos.z;
+  const aim = Math.atan2(dx, dz);
+  return { aim, length: clearWay(e, aim, Math.max(SWOOP.least, Math.min(SWOOP.most, Math.hypot(dx, dz) + SWOOP.past))) };
+}
+
+function swoop(e: Enemy, aim: Aim): number {
+  const duration = swoopTime(e.bossPhase);
+  const beats: [number, () => void][] = [];
+  lanes.delete(e);
+  for (let i = 0; i < swoopsOf(e.bossPhase); i++) {
+    let lane: Lane | null = null;
+    beats.push([i * RUN / duration, () => {
+      const to = aim(), way = laneAt(e, to);
+      turnTo(e, to);
+      if (way.length < SHORT) return;
+      lane = { x: e.pos.x, z: e.pos.z, ...way, from: i * RUN + SWOOP.warn };
+      fx('lunaLane', e.id, lane.x, lane.z, lane.aim, lane.length);
+    }], [(i * RUN + SWOOP.warn) / duration, () => {
+      if (!lane) return;
+      lanes.set(e, lane);
+      fx('lunaSwoop', e.id, lane.x, lane.z, lane.aim, lane.length, e.damage * SWOOP.hurt);
+    }]);
+  }
+  e.startAction('swoop', duration, beats, () => lanes.delete(e));
+  return duration;
+}
+
+/** Where the fight is simulated, each frame of a swoop: along her lane, by its clock alone. */
+function fly(e: Enemy): void {
+  const lane = lanes.get(e);
+  e.vel.set(0, 0, 0);
+  if (!lane) return;
+  const time = e.action!.t - lane.from, far = flown(time) * lane.length;
+  e.pos.x = lane.x + Math.sin(lane.aim) * far;
+  e.pos.z = lane.z + Math.cos(lane.aim) * far;
+  if (time >= SWOOP.fly) lanes.delete(e);
+}
+
+function dust(e: Enemy, aim: Aim): number {
+  const radius = dustRadius(e.bossPhase);
+  turnTo(e, aim());
+  e.startAction('dust', DUST_TIME, dustBeats(aim,
+    (x, z) => {
+      turnTo(e, { x, z });
+      fx('lunaShake', e.id, e.pos.x, e.pos.z, x, z, radius);
+    },
+    (x, z) => fx('lunaPoison', e.id, x, z, radius, e.damage * DUST.hurt),
+  ));
+  return DUST_TIME;
+}
+
+/** whom her shadow hunts, kept for its flight */
+const quarry = new WeakMap<Enemy, Aim>();
 
 // She's moved only while nothing can reach her: her shadow is her place on the floor, on every game.
-function moonfall(e: Enemy, aim?: MoveAim): number {
-  quarry.set(e, () => (aim ? aim.hero?.active ? aim.hero.pos : aim : e.target?.pos ?? e.pos));
-  const at = (time: number, step: () => void): [number, () => void] => [time / FALL_TIME, step];
-  const beats = [
-    at(FALL_AT.marked, () => {
+function moonfall(e: Enemy, aim: Aim): number {
+  quarry.set(e, aim);
+  fx('lunaClimb', e.id, e.pos.x, e.pos.z);
+  e.startAction('moonfall', FALL_TIME, [
+    [FALL_AT.marked / FALL_TIME, () => {
       CORE_ATTACKS.slamRing(e, e.pos.x, e.pos.z, MOONFALL.radius, MOONFALL.lock, MOONFALL.colour);
       fx('lunaLock', e.pos.x, e.pos.z);
-    }),
-    at(FALL_AT.lands, () => {
-      const { x, z } = e.pos;
-      fx('lunaCrash', e.id, x, z, e.damage * MOONFALL.hurt);
+    }],
+    [FALL_AT.lands / FALL_TIME, () => {
+      fx('lunaCrash', e.id, e.pos.x, e.pos.z, e.damage * MOONFALL.hurt);
       openWeak(e, MOONFALL.stuck);
-      if (!e.bossPhase) return;
-      // (a ring of stars round her: whoever goes in to strike her heart, or well away, is out of them all)
-      for (let i = 0; i < MOONFALL.shards; i++) {
-        const a = e.facing + (i + 0.5) / MOONFALL.shards * Math.PI * 2;
-        shards.push(x + Math.sin(a) * MOONFALL.orbit, z + Math.cos(a) * MOONFALL.orbit);
-      }
-      for (let i = 0; i < shards.length; i += 2) {
-        CORE_ATTACKS.slamRing(e, shards[i], shards[i + 1], STARS.radius, STARS.warn, STARS.colour);
-      }
-      fx('lunaFlight', e.id, 2, x, z, e.facing, ...shards);
-    }),
-    at(FALL_AT.lands + STARS.warn, () => {
-      if (shards.length) fx('lunaStrike', e.id, 1, e.damage, ...shards);
-    }),
-  ];
-  const shards: number[] = [];
-  e.startAction('moonfall', FALL_TIME, beats);
+    }],
+  ]);
   return FALL_TIME;
 }
 
@@ -252,44 +317,39 @@ bossHooks('lunaveil', {
   },
 });
 
+const CASTS = { gust, swoop, dust, moonfall };
+
 function cast(e: Enemy, move: number, aim?: MoveAim): void {
-  e.brain.lunaAim = e.targetFacing;
-  fx('lunaCue', e.id, move, e.pos.x, e.pos.z, e.bossPhase);
-  const name = MOVES[move];
-  const duration = name === 'echoes' ? echoes(e, aim) : name === 'flock' ? flock(e, aim)
-    : name === 'moonfall' ? moonfall(e, aim) : constellation(e, name === 'starfall', aim);
-  e.cd = e.def.cooldown + duration;
+  e.cd = e.def.cooldown + CASTS[MOVES[move]](e, aimOf(e, aim));
 }
 
 function holding(e: Enemy, dt: number): boolean {
   if (!e.action) return false;
   if (e.action.name === 'moonfall') hunt(e, dt);
-  else if (MOVES.some(name => name === e.action?.name)) e.targetFacing = e.brain.lunaAim ?? e.facing;
+  else if (MOVES.some(name => name === e.action?.name)) {
+    e.targetFacing = e.brain.lunaAim ?? e.facing;
+    if (e.action.name === 'swoop') fly(e);
+  }
   return true;
 }
 
 // In Versus the driver chooses the order. Keep each move on the same full rotation as the AI.
-function rotation(e: Enemy): number {
-  const extra = e.bossPhase ? 1 : 0;
-  return ECHO.warn + (1 + extra) * ECHO.delay + ECHO.weak
-    + SHEAR.warn + (2 + extra) * SHEAR.delay + SHEAR.recover
-    + STARS.warn + STARS.recover + FLOCK_TIME + FALL_TIME + MOVES.length * e.def.cooldown;
-}
+const rotation = (e: Enemy): number =>
+  gustTime(e.bossPhase) + swoopTime(e.bossPhase) + DUST_TIME + FALL_TIME + MOVES.length * e.def.cooldown;
 
 foeFrames({ lunaveil: holding });
 foeMoves({
   lunaveil: [
-    { name: 'Wing Echoes', about: 'Mark a hero on each wingbeat. Your heart opens after the last burst.' },
-    { name: 'Moonshear', about: 'Sweep crescents down both sides of the line to your aim.' },
-    { name: 'Starfall', about: 'Call down stars on the point you aim at and around it.' },
-    { name: 'Venom Flock', about: 'Send butterflies to circle your target and poison the ground where they arrive.' },
+    { name: 'Wing Gust', about: 'Beat gusts of wind down a fan at your aim, throwing back whoever they meet. Your heart opens after the last.' },
+    { name: 'Swoop', about: 'Fly low along a marked lane, through your aim and past it. Below half Health you turn and come back.' },
+    { name: 'Poison Dust', about: 'Shake poisonous dust off your wings and fan it over to your target. It hurts whoever stays in it.' },
     { name: 'Moonfall', about: 'Climb out of reach, hunt a hero with your shadow, then dive onto the marked spot. You lie stunned after it.' },
   ].map(({ name, about }, move) => ({
     name, about, every: rotation,
     go(e: Enemy, aim: MoveAim) {
-      const target = (move === 0 || move >= 3) && aim.hero ? aim.hero.pos : aim;
-      if (Math.hypot(target.x - e.pos.x, target.z - e.pos.z) > ECHO.reach) return false;
-      e.faceTo(target.x, target.z);
+      const target = aim.hero ? aim.hero.pos : aim;
+      if (Math.hypot(target.x - e.pos.x, target.z - e.pos.z) > REACH) return false;
+      if (MOVES[move] === 'swoop' && laneAt(e, target).length < SHORT) return false;
       cast(e, move, aim);
       return true;
     },
@@ -301,12 +361,14 @@ foeAI({
     if (holding(e, dt) || !e.target) return;
     const { dist } = e.toPlayer();
     e.faceTo(e.target.pos.x, e.target.pos.z);
-    if (dist > ECHO.reach || e.cd > 0) {
+    if (dist > REACH || e.cd > 0) {
       if (dist > e.def.range) chase(e);
       return;
     }
     const move = e.brain.lunaMove ?? 0;
     e.brain.lunaMove = (move + 1) % MOVES.length;
-    cast(e, move);
+    // (no room to fly at him, a tree between them: her dust goes over it)
+    const boxedIn = MOVES[move] === 'swoop' && laneAt(e, e.target.pos).length < Math.min(dist, SWOOP.least);
+    cast(e, boxedIn ? MOVES.indexOf('dust') : move);
   },
 });

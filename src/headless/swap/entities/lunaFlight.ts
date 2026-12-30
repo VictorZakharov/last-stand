@@ -1,6 +1,7 @@
-// The fight still owns the warning circles and all damage. Flight meshes and sparks are local.
+// The fight owns every mark's place and all damage. What the wind, the dust and her wake look like is the page's alone.
 import type * as Real from '../../../entities/lunaFlight';
 
-export const lunaFlight: typeof Real.lunaFlight = () => undefined;
-export const lunaImpact: typeof Real.lunaImpact = () => undefined;
-export const lunaSwarm: typeof Real.lunaSwarm = () => undefined;
+export const lunaFan: typeof Real.lunaFan = () => ({ cancel: () => undefined });
+export const lunaGale: typeof Real.lunaGale = () => undefined;
+export const lunaWake: typeof Real.lunaWake = () => undefined;
+export const lunaCloud: typeof Real.lunaCloud = () => undefined;

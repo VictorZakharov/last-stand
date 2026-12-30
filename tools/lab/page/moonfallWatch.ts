@@ -1,5 +1,5 @@
 // Lunaveil's Moonfall as `lab foelook --shots film --front` plays it: the hero walks out from under her mark, then in
-// to her side as her stars come down, or stands and is struck. What must hold of the flight is read each frame.
+// to her side as she lies there, or stands and is struck. What must hold of the flight is read each frame.
 import type { Enemy } from '../../../src/entities/enemy';
 import { MOONFALL } from '../../../src/data/foes/lunaveil';
 import { FALL_AT } from '../../../src/entities/lunaSky';
@@ -94,7 +94,7 @@ export class MoonfallWatch {
 
 /** The way out nearest straight away from her that no prop stands in, as a player who looks about him takes: ran
  *  straight at a bush, he stood against it till she struck. */
-export function wayOut(x: number, z: number, run = RUN): [number, number] {
+function wayOut(x: number, z: number, run = RUN): [number, number] {
   const { pos, radius } = G.player;
   const straight = Math.atan2(z, x);
   for (let turn = 0; turn < WAYS; turn++) {

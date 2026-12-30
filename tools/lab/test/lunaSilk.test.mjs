@@ -1,51 +1,37 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Mesh } from '../../../src/engine/api/index.ts';
-import { dropStar, lunaSilk } from '../../../src/entities/lunaSilk.ts';
+import { GUST, SWOOP } from '../../../src/data/foes/lunaveil.ts';
+import { dustPatch, lunaSilk } from '../../../src/entities/lunaSilk.ts';
 
-test('Lunaveil’s ground marks fit inside the damage circle and stay flat', () => {
-  for (const form of ['echo', 'compass']) {
-    const points = lunaSilk(form).getAttribute('position');
-    let reach = 0;
-    for (let i = 0; i < points.count; i++) {
-      assert.equal(points.getY(i), 0);
-      reach = Math.max(reach, Math.hypot(points.getX(i), points.getZ(i)));
-    }
-    assert.ok(reach > 0.75 && reach < 1, form);
+/** Every point of a geometry, checked to be a number. */
+function pointsOf(geometry) {
+  const points = geometry.getAttribute('position');
+  assert.equal(points.count, geometry.getAttribute('color').count);
+  return Array.from({ length: points.count }, (_, i) => {
+    const point = [points.getX(i), points.getY(i), points.getZ(i)];
+    assert.ok(point.every(Number.isFinite));
+    return point;
+  });
+}
+
+test('her dust\'s mark lies flat and ends exactly where it poisons', () => {
+  const points = pointsOf(dustPatch());
+  assert.ok(points.every(([, y]) => y === 0));
+  assert.ok(Math.abs(Math.max(...points.map(([x, , z]) => Math.hypot(x, z))) - 1) < 1e-6);
+});
+
+test('a crest of her wind keeps inside the fan it sweeps', () => {
+  for (const [x, y, z] of pointsOf(lunaSilk('gale'))) {
+    assert.ok(Math.abs(Math.atan2(x, z)) <= GUST.half);
+    assert.ok(Math.hypot(x, z) <= 1.03 && y >= 0);
   }
 });
 
-test('the lowest star point reaches its mark only at impact, even on raised ground', () => {
-  const star = new Mesh(lunaSilk('star'));
-  const points = star.geometry.getAttribute('position');
-  let tip = Infinity;
-  for (let i = 0; i < points.count; i++) tip = Math.min(tip, points.getY(i));
-  assert.ok(tip < 0);
-  const floor = 0.31;
-  star.position.set(-3, floor, 7);
-  let last = Infinity;
-  for (let i = 0; i <= 100; i++) {
-    dropStar(star, i / 100, floor, Math.PI / 3);
-    const height = star.position.y + tip * star.scale.y - floor;
-    assert.equal(star.position.x, -3);
-    assert.equal(star.position.z, 7);
-    assert.ok(height <= last);
-    if (i < 100) assert.ok(height > 0);
-    last = height;
-  }
-  assert.ok(Math.abs(last) < 1e-6);
-});
-
-test('both tips of the crescent extend beyond the curved wake', () => {
-  const blade = lunaSilk('blade');
-  const points = blade.getAttribute('position');
-  const colors = blade.getAttribute('color');
-  assert.equal(points.count, colors.count);
-  const tips = new Set();
-  for (const i of blade.index.array) {
-    const x = points.getX(i);
-    if (Math.abs(x) > 1.2) tips.add(Math.sign(x));
-    assert.ok(colors.getZ(i) > colors.getX(i));
-  }
-  assert.deepEqual(tips, new Set([-1, 1]));
+test('her wake runs the whole lane, off both wings alike', () => {
+  const points = pointsOf(lunaSilk('wake'));
+  const along = points.map(([, , z]) => z);
+  assert.deepEqual([Math.min(...along), Math.max(...along)], [0, 1]);
+  const [left, right] = [-1, 1].map((side) => points.filter(([x]) => x * side > 0).length);
+  assert.equal(left, right);
+  assert.ok(points.every(([x]) => Math.abs(x) < SWOOP.wide * 1.5));
 });

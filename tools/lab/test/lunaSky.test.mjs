@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MOONFALL, STARS } from '../../../src/data/foes/lunaveil.ts';
+import { MOONFALL } from '../../../src/data/foes/lunaveil.ts';
 import { FALL_AT, FALL_TIME, fallPose, outOfReach, stalk } from '../../../src/entities/lunaSky.ts';
 
 const STEP = 1 / 60;
@@ -51,13 +51,4 @@ test('her shadow closes on a hero, never overshoots him and stays inside the are
   assert.ok(far < 1e-6);
   const out = stalk({ x: 19.9, z: 0 }, { x: 40, z: 0 }, 1, edge);
   assert.ok(Math.hypot(out.x, out.z) <= edge + 1e-9);
-});
-
-test('the stars round her crater leave her side and the way out open', () => {
-  const { shards, orbit, stuck, radius } = MOONFALL;
-  const apart = 2 * orbit * Math.sin(Math.PI / shards);
-  assert.ok(apart > 2 * (STARS.radius + BODY), 'no way out between two stars');
-  assert.ok(orbit - STARS.radius - BODY > 2, 'no room at her side');
-  assert.ok(orbit - STARS.radius > radius, 'a star inside her crater');
-  assert.ok(STARS.warn < stuck);
 });

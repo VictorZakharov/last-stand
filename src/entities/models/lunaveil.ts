@@ -6,8 +6,10 @@ import { DoubleSide } from '../../engine/api/index.ts';
 import type { AnimState, Model } from '../../types';
 import { createKit } from '../../core/materials';
 import { moonWing, pbrMaterialMaps } from '../../core/textures';
-import { ECHO, FLOCK, FLOCK_TIME, SHEAR, STARS } from '../../data/foes/lunaveil';
+import { DUST, GUST, SWOOP } from '../../data/foes/lunaveil';
+import { DUST_TIME } from '../lunaPowder';
 import { fallPose, FALL_TIME } from '../lunaSky';
+import { gustsOf, gustTime, RUN, swoopsOf, swoopTime } from '../lunaWind';
 import { sculptSteps } from './form/lay';
 import { Sculpt } from './shapes';
 import { built } from './steps';
@@ -31,6 +33,8 @@ const rest = () => ({
   up: 0.16, sweep: 0.14, beat: 1, curl: 0,
   /** the body: pitched forward, off its hover (m); the abdomen curled under, the head bowed */
   lean: 0.3, high: 0, tail: 0, bow: 0,
+  /** drawn back from where she stands (m), her wings and body shaken (0 to 1) */
+  back: 0, shake: 0,
   /** the ribs before her heart open, her legs gathered in, reaching */
   open: 0, tuck: 0, reach: 0,
   /** her light over her resting light */
@@ -46,33 +50,39 @@ function towards(pose: Pose, share: number, to: Partial<Pose>): void {
 
 /** The pose action `name` asks for, `t` of the way through it. */
 function acting(pose: Pose, name: string, t: number, phase: number): void {
-  if (name === 'echoes') {
-    const time = t * (ECHO.warn + (1 + phase) * ECHO.delay + ECHO.weak);
-    for (let i = 0; i < 2 + phase; i++) {
-      const since = time - i * ECHO.delay;
-      // (each mark is a beat of its own: thrown up and back, then clapped forward)
-      towards(pose, ease((since + 0.2) / 0.18) * (1 - ease(since / 0.12)), { up: 0.75, sweep: 0.5, beat: 0, lean: 0.05 });
-      towards(pose, ease(since / 0.12) * (1 - ease((since - 0.16) / 0.4)),
-        { up: 0.05, sweep: -0.85, beat: 0, curl: -0.3, lean: 0.62, high: 0.18, light: 0.6 });
+  /** `share` of a pose from `on` s, eased in over `rise` s and out over `fall` s from `off` s */
+  const held = (time: number, on: number, rise: number, off: number, fall: number): number =>
+    ease((time - on) / rise) * (1 - ease((time - off) / fall));
+  if (name === 'gust') {
+    const time = t * gustTime(phase);
+    for (let i = 0; i < gustsOf(phase); i++) {
+      const since = time - i * GUST.every, blow = GUST.warn;
+      // reared upright, both wings spread wide at him with their eyes showing, then swept forward as one
+      towards(pose, held(since, 0, 0.5, blow - 0.1, 0.12),
+        { up: 0.34, sweep: 0.12, beat: 0, curl: 0.16, lean: -1.12, high: 0.6, back: 0.6, reach: 0.5, tail: 0.5, light: 0.5 });
+      towards(pose, held(since, blow - 0.1, 0.12, blow + 0.1, 0.32),
+        { up: -0.18, sweep: -1.1, beat: 0, curl: -0.5, lean: 0.75, high: 0.05, back: -0.5, tail: -0.5, light: 0.6 });
     }
-  } else if (name === 'moonshear') {
-    const time = t * (SHEAR.warn + (2 + phase) * SHEAR.delay + SHEAR.recover);
-    towards(pose, ease(time / 0.45) * (1 - ease((time - SHEAR.warn + 0.24) / 0.2)),
-      { up: 0.42, sweep: 0.95, beat: 0.12, curl: 0.35, lean: -0.12, high: 0.3, light: 0.7, tuck: 0.6 });
-    towards(pose, ease((time - SHEAR.warn + 0.24) / 0.2) * (1 - ease((time - SHEAR.warn - 0.25) / 0.6)),
-      { up: -0.12, sweep: -1.05, beat: 0, curl: -0.4, lean: 0.85, high: -0.25, reach: 1, light: 0.8 });
-  } else if (name === 'flock') {
-    const time = t * FLOCK_TIME;
-    towards(pose, ease(time / FLOCK.gather) * (1 - ease((time - FLOCK.gather) / 0.15)),
-      { up: 0.7, sweep: 0.35, beat: 0, lean: -0.15, tuck: 1, tail: 0.5, light: 0.3 });
-    towards(pose, ease((time - FLOCK.gather) / 0.15) * (1 - ease((time - FLOCK.gather - 0.25) / 0.45)),
-      { up: -0.25, sweep: -0.35, beat: 0, lean: 0.55, high: 0.45, tail: -0.5, reach: 1 });
-  } else if (name === 'starfall') {
-    const time = t * (STARS.warn + STARS.recover);
-    towards(pose, ease(time / 0.8) * (1 - ease((time - STARS.warn + 0.29) / 0.3)),
-      { up: 1, sweep: 0.05, beat: 0.1, curl: 0.3, lean: -0.3, high: 0.75, bow: -0.4, reach: 0.5, light: 1.1 });
-    towards(pose, ease((time - STARS.warn + 0.29) / 0.27) * (1 - ease((time - STARS.warn) / 0.55)),
-      { up: -0.42, sweep: -0.25, beat: 0, curl: 0.3, lean: 0.6, high: 0.1, light: 0.8 });
+  } else if (name === 'swoop') {
+    const time = t * swoopTime(phase);
+    for (let i = 0; i < swoopsOf(phase); i++) {
+      const since = time - i * RUN, goes = SWOOP.warn, ends = goes + SWOOP.fly;
+      // gathered back on quick wings, then flat along the lane, gliding with her claws out, and flared to stop
+      towards(pose, held(since, 0, 0.35, goes - 0.06, 0.1),
+        { up: 0.6, sweep: 0.55, beat: 0.4, lean: -0.05, high: 0.5, back: 1.1, tuck: 1, tail: 0.5, bow: 0.15, light: 0.35 });
+      towards(pose, held(since, goes - 0.06, 0.14, ends - 0.16, 0.16),
+        { up: 0.12, sweep: 0.5, beat: 0.16, curl: 0.22, lean: 1.22, high: -0.55, reach: 0.9, tail: -0.45, light: 0.8 });
+      towards(pose, held(since, ends - 0.16, 0.14, ends + 0.1, 0.3),
+        { up: 0.55, sweep: -0.25, beat: 0.3, lean: -0.5, high: 0.3, reach: 0.6, tail: 0.4 });
+    }
+  } else if (name === 'dust') {
+    const time = t * DUST_TIME, over = DUST_TIME - DUST.recover;
+    // shivered loose, clapped off, then fanned over to him on short quick beats
+    towards(pose, held(time, 0, 0.2, DUST.gather, 0.12),
+      { up: 0.8, sweep: 0.1, beat: 0, curl: 0.25, lean: -0.05, high: 0.4, tuck: 0.7, tail: 0.6, shake: 1, light: 0.3 });
+    towards(pose, held(time, DUST.gather, 0.12, DUST.gather + 0.16, 0.3),
+      { up: -0.1, sweep: -0.8, beat: 0, curl: -0.35, lean: 0.6, high: 0.3, tail: -0.4 });
+    towards(pose, held(time, DUST.gather + 0.2, 0.3, over, 0.4), { up: 0.2, sweep: -0.35, beat: 0.7, lean: 0.05, high: 0.45 });
   } else if (name === 'moonfall') {
     const { crouch, climb, dive, stuck } = fallPose(t * FALL_TIME);
     towards(pose, crouch, { up: 0.95, sweep: 0.3, beat: 0, curl: 0.2, lean: 0.55, high: -0.62, tuck: 1, tail: 0.6, light: 0.5 });
@@ -101,13 +111,18 @@ export function buildLunaveil(): Model {
 
   const pose = rest();
   let stroke = 0, bank = 0, turned = 0, facing: number | null = null, sky = 0, glow = 0;
+  let doing = '', begun = 0, cast = 0;
 
   function animate({ t, dt, boss, action, dead, hit, move }: AnimState): void {
     const fall = ease(dead), phase = boss?.phase ? 1 : 0;
     const want = rest();
     want.lean += 0.22 * move;
     want.sweep += 0.12 * move;
-    if (action) acting(want, action.name, action.t, phase);
+    // (an attack keeps the count it was begun with, though she wakes to her second phase in the middle of it)
+    if (action && (action.name !== doing || action.t < begun)) cast = phase;
+    doing = action?.name ?? '';
+    begun = action?.t ?? 0;
+    if (action) acting(want, action.name, action.t, cast);
     if (action?.name !== 'moonfall') {
       towards(want, ease((boss?.weak ?? 0) / 0.25), { up: -0.38, sweep: 0.62, beat: 0.1, lean: 0.2, high: -0.45, tail: 0.6, bow: 0.4, open: 1 });
     }
@@ -128,14 +143,14 @@ export function buildLunaveil(): Model {
 
     stroke += dt * (flight && flight.climb > 0 ? BEAT.climb : BEAT.idle) * (1 - 0.8 * fall);
     // (the downstroke quicker than the way back up)
-    const beat = stroke + 0.35 * Math.sin(stroke);
+    const beat = stroke + 0.35 * Math.sin(stroke), shiver = pose.shake * Math.sin(t * 46);
     const full = pose.beat, sway = Math.sin(t * 1.7);
     // the wings press down hardest half way through their stroke: she's lowest there and rises out of it
     const heave = -0.15 * Math.sin(beat - 0.2) * full;
     body.position.y = (HOVER + heave + pose.high) * (1 - 0.8 * fall) + sky;
-    body.position.z = -0.05 * Math.cos(beat) * full;
+    body.position.z = -0.05 * Math.cos(beat) * full - pose.back;
     body.rotation.set(pose.lean + 0.05 * Math.cos(beat - 0.6) * full - 0.24 * hit, 0.05 * sway * full,
-      bank + 0.04 * sway * full + 0.3 * fall);
+      bank + 0.04 * sway * full + 0.3 * fall + 0.05 * shiver);
     head.rotation.set(0.72 * -pose.lean + 0.14 + pose.bow - 0.05 * Math.cos(beat - 0.9) * full, -0.1 * sway, 0.06 * sway - 0.5 * bank);
     tail.rotation.set(0.1 * Math.cos(beat - 1) * full + 0.5 * pose.tail, 0.1 * sway, -0.35 * bank);
     tailEnd.rotation.set(0.14 * Math.cos(beat - 1.7) * full + 0.7 * pose.tail - 0.1, 0.12 * Math.sin(t * 1.7 - 0.7), -0.3 * bank);
@@ -152,10 +167,10 @@ export function buildLunaveil(): Model {
       const fore = 0.62 * full, hind = 0.46 * full;
       const press = Math.sin(beat - 0.35);
       upper.rotation.set(0.16 * press * full, s * (pose.sweep + 0.1 * Math.sin(beat) * full),
-        s * (pose.up + fore * Math.cos(beat)) - 0.3 * bank);
-      upperTip.rotation.set(0, 0, s * (pose.curl + 0.4 * press * full));
+        s * (pose.up + fore * Math.cos(beat) + 0.13 * shiver) - 0.3 * bank);
+      upperTip.rotation.set(0, 0, s * (pose.curl + 0.4 * press * full - 0.16 * shiver));
       lower.rotation.set(0.12 * Math.sin(beat - 0.8) * full, s * (0.8 * pose.sweep + 0.08 * Math.sin(beat - 0.4) * full),
-        s * (0.75 * pose.up + hind * Math.cos(beat - 0.45)) - 0.3 * bank);
+        s * (0.75 * pose.up + hind * Math.cos(beat - 0.45) + 0.1 * shiver) - 0.3 * bank);
       lowerTip.rotation.set(0, 0, s * (0.7 * pose.curl + 0.3 * Math.sin(beat - 0.9) * full));
       // (a ribbon in her wake: each part of it a little later than the one before)
       const wake = 0.35 + 0.65 * full;

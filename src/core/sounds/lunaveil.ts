@@ -1,9 +1,9 @@
 // Lunaveil's warnings use the attack clock. Her forewings displace the air, then the finer hindwings rustle.
-import { ECHO, MOONFALL, SHEAR, STARS } from '../../data/foes/lunaveil';
+import { DUST, GUST, MOONFALL, SWOOP } from '../../data/foes/lunaveil';
 import { G } from '../../state';
 import { blowAt, crack, glide, guard, swellAt, throttle, voice, whump } from '../audio';
 
-type Move = 'echoes' | 'moonshear' | 'starfall' | 'flock' | 'moonfall' | 'dive';
+type Move = 'gust' | 'swoop' | 'dust' | 'moonfall' | 'dive';
 type Voice = ReturnType<typeof voice>;
 
 // Each listener hears the cast from their own side of the arena, independent of camera zoom.
@@ -35,46 +35,35 @@ function wings(v: Voice, out: AudioNode, count: number, spacing: number, from = 
   }
 }
 
-// Each moonlit mark trails a fine spray. The silence before it erupts leaves the impact to the ground slam.
-function echoes(v: Voice, out: AudioNode, count: number): number {
-  wings(v, out, count, ECHO.delay);
-  const dust = glide(v, 'bandpass', 2.6, [[0, 3400], [ECHO.warn, 1700]]);
-  v.crackle(dust, 1.34);
-  const tail = Math.min(ECHO.delay * 0.8, ECHO.warn * 0.55);
-  for (let i = 0; i < count; i++) {
-    dust.connect(blowAt(v, i * ECHO.delay + 0.06, 0.23, tail, out, 0.018));
-  }
-  return (count - 1) * ECHO.delay + 0.06 + tail;
-}
-
-// Paired crescents brush past in opposite directions, a quick answering hiss on the second edge.
-function shear(v: Voice, out: AudioNode, count: number): number {
-  wings(v, out, count, SHEAR.delay);
-  for (const side of [-1, 1]) {
-    const lane = v.lane(1, side * 0.52, out);
-    const edge = glide(v, 'bandpass', 4, [[0, 1200]]);
-    v.loop(edge);
-    for (let i = 0; i < count; i++) {
-      const start = SHEAR.delay * i + (side > 0 ? 0.045 : 0);
-      edge.frequency.setValueAtTime(side > 0 ? 4700 : 900, v.t + start);
-      edge.frequency.exponentialRampToValueAtTime(side > 0 ? 920 : 4200, v.t + start + SHEAR.delay * 0.72);
-      edge.connect(swellAt(v, start, start + 0.062, 0.17, 0.15, lane));
-    }
-  }
-  return count * SHEAR.delay + 0.06;
-}
-
-// A single wide downstroke. The pressure gathers overhead then cuts out just before the shower lands.
-function starfall(v: Voice, out: AudioNode): number {
-  const end = STARS.warn;
-  wings(v, out, 1, end);
-  const wind = glide(v, 'bandpass', 2.1, [[0, 340], [end * 0.74, 2300], [end, 480]]);
-  v.loop(wind);
-  wind.connect(v.flange(swellAt(v, 0, end * 0.79, 0.2, end * 0.19, out), 4, 2, 1.5, 0.34));
-  const sparks = glide(v, 'highpass', 0.6, [[0, 4900], [end, 1800]]);
-  v.crackle(sparks, 1.65);
-  sparks.connect(swellAt(v, end * 0.18, end * 0.84, 0.17, end * 0.13, out));
+// The air drawn in under her raised wings, rising and then held a moment before the beat.
+function rear(v: Voice, out: AudioNode): number {
+  const end = GUST.warn;
+  const air = glide(v, 'bandpass', 1.4, [[0, 190], [end * 0.85, 720], [end, 420]]);
+  v.loop(air);
+  air.connect(swellAt(v, 0, end * 0.8, 0.26, end * 0.16, out));
+  const silk = glide(v, 'bandpass', 2, [[0, 1500], [end * 0.7, 3400]]);
+  v.crackle(silk, 1.3);
+  silk.connect(swellAt(v, 0.05, end * 0.7, 0.12, end * 0.2, out));
   return end;
+}
+
+// Quick wings holding her back, then nothing: she's folding for the run.
+function poise(v: Voice, out: AudioNode): number {
+  wings(v, out, 5, 0.15);
+  const wind = glide(v, 'bandpass', 2, [[0, 300], [SWOOP.warn, 1100]]);
+  v.loop(wind);
+  wind.connect(swellAt(v, 0.2, SWOOP.warn * 0.9, 0.18, SWOOP.warn * 0.1, out));
+  return SWOOP.warn;
+}
+
+// A dry rattle of scales shaken loose, then a sift of them as she fans the cloud over.
+function shaken(v: Voice, out: AudioNode): number {
+  wings(v, out, 4, 0.3);
+  const scales = glide(v, 'highpass', 0.7, [[0, 2600], [DUST.flight, 5200]]);
+  v.crackle(scales, 2.1);
+  scales.connect(blowAt(v, 0, 0.3, 0.4, out, 0.02));
+  scales.connect(swellAt(v, 0.25, DUST.flight * 0.7, 0.14, DUST.flight * 0.5, out));
+  return DUST.flight * 1.2;
 }
 
 // One deep beat as she gathers, then hard quick ones climbing away.
@@ -100,35 +89,56 @@ function dive(v: Voice, out: AudioNode): number {
   return end;
 }
 
-export const lunaveilCue = guard((move: Move, x: number, z: number, second: boolean) => {
+const CUES: Record<Move, (v: Voice, out: AudioNode) => number> = { gust: rear, swoop: poise, dust: shaken, moonfall: climb, dive };
+
+export const lunaveilCue = guard((move: Move, x: number, z: number) => {
   if (throttle('lunaveil-' + move, 90)) return;
-  const v = voice(0, 0.24), out = at(v, x, z);
-  if (move === 'flock') {
-    wings(v, out, 5, 0.115);
-    v.start();
-    v.stopAt(v.t + 0.72);
-    return;
-  }
-  const span = move === 'echoes' ? echoes(v, out, second ? 3 : 2)
-    : move === 'moonshear' ? shear(v, out, second ? 4 : 3)
-    : move === 'moonfall' ? climb(v, out)
-    : move === 'dive' ? dive(v, out)
-    : starfall(v, out);
+  const v = voice(0, 0.24);
+  const span = CUES[move](v, at(v, x, z));
   v.start();
   v.stopAt(v.t + span + 0.025);
 }, 'cue');
 
-// Trigger from the actual hit, not a delayed copy of the cast. A dead or interrupted moth cannot strike later.
-export const lunaveilImpact = guard((move: Exclude<Move, 'echoes' | 'flock' | 'dive'>, x: number, z: number) => {
+// One heavy beat and the wind it throws, dying away as it goes from her.
+function gale(v: Voice, out: AudioNode): number {
+  const span = GUST.reach / GUST.speed + 0.25;
+  whump(v, 0, 0.3, 0.34, out);
+  const wind = glide(v, 'bandpass', 0.9, [[0, 950], [span, 210]]);
+  v.loop(wind);
+  wind.connect(blowAt(v, 0, 0.62, span, out, 0.05));
+  const leaves = glide(v, 'bandpass', 1.8, [[0, 2600], [span, 1300]]);
+  v.crackle(leaves, 1.7);
+  leaves.connect(blowAt(v, 0.05, 0.2, span * 0.9, out, 0.05));
+  return span;
+}
+
+// She goes by: a rush that rises to her nearest and drops in pitch as she's past.
+function rush(v: Voice, out: AudioNode): number {
+  const near = SWOOP.fly * 0.5, end = SWOOP.fly + 0.2;
+  const wind = glide(v, 'bandpass', 1.5, [[0, 620], [near, 1700], [near + 0.18, 820], [end, 260]]);
+  v.loop(wind);
+  wind.connect(swellAt(v, 0, near, 0.55, end - near, out));
+  return end;
+}
+
+// The ground giving under her as she strikes it.
+function crash(v: Voice, out: AudioNode): number {
+  const span = 1.1;
+  whump(v, 0, 0.55, span * 0.76, out);
+  crack(v, 0, 0.1, out, 2100);
+  const scatter = glide(v, 'bandpass', 2.5, [[0, 3400], [span, 520]]);
+  v.crackle(scatter, 1.44);
+  scatter.connect(blowAt(v, 0.018, 0.31, span, out));
+  return span;
+}
+
+const IMPACTS = { gust: gale, swoop: rush, moonfall: crash };
+
+// Trigger from the actual blow, not a delayed copy of the cast. A dead or interrupted moth cannot strike later.
+export const lunaveilImpact = guard((move: keyof typeof IMPACTS, x: number, z: number) => {
   if (throttle('lunaveil-hit-' + move, 75)) return;
-  const fall = move === 'moonfall', shower = fall || move === 'starfall';
-  const v = voice(0, shower ? 0.36 : 0.14), out = at(v, x, z);
-  const span = fall ? 1.1 : shower ? 0.72 : 0.24;
-  whump(v, 0, fall ? 0.55 : shower ? 0.32 : 0.13, span * 0.76, out);
-  crack(v, 0, shower ? 0.1 : 0.075, out, shower ? 2100 : 3700);
-  const scatter = glide(v, 'bandpass', 2.5, [[0, 3400], [span, shower ? 520 : 1350]]);
-  v.crackle(scatter, shower ? 1.44 : 2.1);
-  scatter.connect(blowAt(v, 0.018, shower ? 0.31 : 0.17, span, out));
+  const v = voice(0, move === 'moonfall' ? 0.36 : 0.26);
+  const span = IMPACTS[move](v, at(v, x, z));
   v.start();
   v.stopAt(v.t + span + 0.05);
 }, 'cue');

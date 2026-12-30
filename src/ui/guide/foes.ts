@@ -8,7 +8,7 @@ import { BELL_WARDEN } from '../../data/foes/bellwarden';
 import { CANTOR } from '../../data/foes/cantor';
 import { ROOTMOTHER } from '../../data/foes/rootmother';
 import { STAG } from '../../data/foes/stag';
-import { ECHO, FLOCK, MOONFALL, SHEAR, STARS } from '../../data/foes/lunaveil';
+import { DUST, GUST, MOONFALL, SWOOP } from '../../data/foes/lunaveil';
 import { WAVES } from '../../data/waves';
 import { DAMAGE_COLORS, partyScale, COOP } from '../../data/balance';
 import { AI_NOTES, FOE_NOTES, type FoeNote } from '../../data/guide';
@@ -184,11 +184,11 @@ function attacks(foe: Foe): string[] {
   if (d.ai === 'stag') out.push(...stagAttacks(foe));
   if (d.ai === 'lunaveil') {
     const bonus = Math.round(100 * (d.bossKit!.weak!.taken - 1));
-    out.push(`<b>Wing echoes:</b> the rings mark your feet ${secs(ECHO.delay)} apart. Leave each ${metres(ECHO.radius)} circle within ${secs(ECHO.warn)} to avoid ${hit} damage. She takes ${bonus}% more damage for ${secs(ECHO.weak)} after the last burst.`);
-    out.push(`<b>Moonshear:</b> violet marks sweep forward in pairs ${secs(SHEAR.delay)} apart. Each hits for ${hit} damage within ${metres(SHEAR.radius)} after ${secs(SHEAR.warn)}. Stay in the clear lane between her wings.`);
-    out.push(`<b>Starfall:</b> the amber circles strike together after ${secs(STARS.warn)} for ${hit} damage within ${metres(STARS.radius)}. Step sideways out of the middle one.`);
-    out.push(`<b>Venom Flock:</b> butterflies circle where you stood within ${metres(FLOCK.radius)}. They poison anyone inside ${num(FLOCK.pulses)} times, ${secs(FLOCK.every)} apart, for ${whole(damage(d, foe.from) * FLOCK.hurt)} damage each.`);
-    out.push(`<b>Moonfall:</b> she climbs where nothing reaches her and her shadow hunts a hero. Once it locks she strikes within ${metres(MOONFALL.radius)} after ${secs(MOONFALL.lock)} for ${whole(damage(d, foe.from) * MOONFALL.hurt)} damage. She then lies stunned for ${secs(MOONFALL.stuck)}, taking ${bonus}% more. Below half Health ${num(MOONFALL.shards)} stars fall round her, ${metres(MOONFALL.orbit)} out: stay at her side.`);
+    const of = (share: number): string => whole(damage(d, foe.from) * share);
+    out.push(`<b>Wing Gust:</b> her wings rear up over a marked fan, and ${secs(GUST.warn)} later the wind rolls ${metres(GUST.reach)} down it: ${of(GUST.hurt)} damage, and it throws you back. ${num(GUST.beats)} gusts, ${num(GUST.beats + GUST.more)} below half Health, each aimed afresh. She takes ${bonus}% more damage for ${secs(GUST.weak)} after the last.`);
+    out.push(`<b>Swoop:</b> a lane ${metres(SWOOP.wide * 2)} wide is marked through where you stand, and ${secs(SWOOP.warn)} later she flies it for ${of(SWOOP.hurt)} damage. Below half Health she turns and comes back.`);
+    out.push(`<b>Poison Dust:</b> she shakes dust off her wings onto where you stood, ${metres(DUST.radius)} round (${metres(DUST.radius + DUST.wider)} below half Health). It poisons anyone inside ${num(DUST.pulses)} times, ${secs(DUST.every)} apart, for ${of(DUST.hurt)} damage each.`);
+    out.push(`<b>Moonfall:</b> she climbs where nothing reaches her and her shadow hunts a hero. Once it locks she strikes within ${metres(MOONFALL.radius)} after ${secs(MOONFALL.lock)} for ${of(MOONFALL.hurt)} damage. She then lies stunned for ${secs(MOONFALL.stuck)}, taking ${bonus}% more.`);
   }
   if (d.boss && d.ai === 'boss') {
     const radius = d.slamRadius ?? 5;

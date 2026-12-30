@@ -20,8 +20,8 @@ export interface LunaSample {
   landings: LunaLanding[];
 }
 
-/** her fifth move, Moonfall (`MOVES` in entities/bosses/lunaveil.ts) */
-const MOONFALL_MOVE = 4;
+/** her fourth move, Moonfall (`MOVES` in entities/bosses/lunaveil.ts) */
+const MOONFALL_MOVE = 3;
 let landings: LunaLanding[] = [];
 
 const round = (value: number): number => Math.round(value * 100) / 100;

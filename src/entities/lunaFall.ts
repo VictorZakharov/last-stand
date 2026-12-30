@@ -2,7 +2,7 @@
 // reads it, so a frozen moth's shadow waits and a broken-off flight takes its shadow with it. Nothing here hurts.
 import { additive } from '../core/effectGlow';
 import { addShake } from '../core/renderer';
-import { FLOCK, MOONFALL } from '../data/foes/lunaveil';
+import { DUST, MOONFALL } from '../data/foes/lunaveil';
 import { Mesh, Vec3 } from '../engine/api/index.ts';
 import { addEffect, crackDecal, groundFlash, lightPillar, shockwave } from '../fx/effects';
 import { flashFree } from '../fx/lights';
@@ -135,26 +135,6 @@ export function lunaCrash(x: number, z: number): void {
   burst(at, { count: 46, color: PEARL, colorEnd: VIOLET, intensity: 2, speed: 6, up: 9, life: 1.3, size: 0.3, gravity: 5, drag: 1.2 });
 }
 
-/** An echo or a crescent has struck: the leaves burnt and a crack left where it fell. */
-export function lunaScar(pos: Vec3, radius: number, color: number): void {
-  scorchMark(pos, { size: radius * 1.7, life: 3.2, opacity: 0.4 });
-  crackDecal(pos, { size: radius * 1.1, color, intensity: 0.7, life: 1.5 });
-}
-
-/** Each wing-echo as it bursts: a ring of moonlight thrown up in petals. */
-export function lunaBloom(pos: Vec3, radius: number, color: number): void {
-  const at = onFloor(pos.x, pos.z, 0.15);
-  lunaScar(pos, radius, color);
-  for (let i = 0; i < 26; i++) {
-    const a = i / 26 * Math.PI * 2, r = radius * (0.72 + 0.2 * Math.abs(Math.sin(2 * a)));
-    particles.glow.spawn({
-      x: at.x + Math.cos(a) * r, y: at.y, z: at.z + Math.sin(a) * r, vx: Math.cos(a) * 1.4, vy: 3 + 2.5 * Math.abs(Math.sin(2 * a)),
-      vz: Math.sin(a) * 1.4, life: 0.75, color: col(i % 2 ? PEARL : color, 1.8), colorEnd: col(color, 0.3), size: 0.17, sizeEnd: 0.02,
-      gravity: 6, drag: 0.8,
-    });
-  }
-}
-
 /** She comes, or wakes at half her life: a slow wave of light out of her, and her wings shaken clear of their dust. */
 export function lunaAwaken(moth: Enemy, second: boolean): void {
   const { x, z } = moth.pos, at = onFloor(x, z, HOVER), color = second ? PEARL : TEAL;
@@ -179,7 +159,7 @@ export function lunaRelease(moth: Enemy): void {
         particles.glow.spawn({
           x: x + Math.cos(a) * r, y: groundHeight(x, z) + 0.3 + Math.random(), z: z + Math.sin(a) * r,
           vx: Math.cos(turn) * 1.3, vy: 2.2 + 2 * Math.random(), vz: Math.sin(turn) * 1.3, life: 2 + Math.random(),
-          color: col([PEARL, TEAL, FLOCK.colour][due % 3 | 0] ?? PEARL, 1.7), colorEnd: col(VIOLET, 0.4),
+          color: col([PEARL, TEAL, DUST.colour][due % 3 | 0] ?? PEARL, 1.7), colorEnd: col(VIOLET, 0.4),
           size: 0.2, sizeEnd: 0.03, gravity: -0.5, drag: 0.6,
         });
       }
