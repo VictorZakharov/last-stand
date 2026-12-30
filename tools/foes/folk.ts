@@ -74,6 +74,10 @@ async function staged(id: 'bertram' | 'odo' | 'scholar'): Promise<{ scene: World
   const building = SITTERS[id].sitter();
   if (!building) throw new Error(`${id} can't be built for his portrait here`);
   let step = building.next();
-  while (!step.done) step = building.next();
+  while (!step.done) {
+    // (his head goes on as its shaders come: with no break the page stood here for good)
+    await new Promise((resolve) => setTimeout(resolve));
+    step = building.next();
+  }
   return folkStaged(step.value, SITTERS[id].backdrop);
 }

@@ -20,8 +20,10 @@ self.onmessage = (event: MessageEvent<MatteAsk>) => {
     matte(dark.data, light.data);
     const [x, y, width] = center ? portraitOffset(dark, preview) : [0, 0, side];
     const cut = large ? cutTo(dark) : { x: -x, y: -y, width, height: side };
+    // (in memory, as the page's canvas it's drawn into is: handed over on the GPU, it was read back only as the UI first
+    // drew it, and the page stood in that frame till the GPU's process was free, half a second on the lent 3060)
     const canvas = new OffscreenCanvas(cut.width, cut.height);
-    canvas.getContext('2d')!.putImageData(dark, -cut.x, -cut.y);
+    canvas.getContext('2d', { willReadFrequently: true })!.putImageData(dark, -cut.x, -cut.y);
     picture = canvas.transferToImageBitmap();
   } catch {
     picture = null;

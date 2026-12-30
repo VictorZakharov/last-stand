@@ -35,6 +35,8 @@ const GHOST_LOOK = { fill: 'rgba(240,200,96,.18)', border: 'rgba(240,200,96,.8)'
 const screens: Forwarded[] = [];
 let listening = false;
 let over: Element | null = null;
+/** the pointer's last event over the canvas, none once it left (a finger lifted) */
+let last: PointerEvent | null = null;
 let pressed: { element: Element; x: number; y: number; button: number } | null = null;
 /** a drag held: what it began on, its data, where it is and whether that takes it, its picture (`side` px of the
  *  touch controls) and whether the item's art is on it yet */
@@ -172,6 +174,16 @@ function moveOver(under: Element | null, e: PointerEvent): void {
 /** Every screen told what the pointer's over and presses now. */
 function showHover(): void {
   for (const screen of screens) screen.hovers(over, pressed?.element ?? null);
+}
+
+/** What the pointer rests on asked again, the pointer not moved: a screen that turned another page under it tells the
+ *  page that shows of the pointer, and the one that went that it left (`ui/guide/turning.ts`). */
+export function hoverAgain(): void {
+  if (!last || drag || sliding || pressed) return;
+  const under = elementAt(last.clientX, last.clientY);
+  if (under === over) return;
+  moveOver(under, last);
+  showHover();
 }
 
 /** The drag of `source` begun: its start told, refused where the page cancels it. */
@@ -334,10 +346,12 @@ function listen(): void {
       return;
     }
     if (!onCanvas(e)) {
+      last = null;
       moveOver(null, e);
       showHover();
       return;
     }
+    last = e;
     const under = elementAt(e.clientX, e.clientY);
     moveOver(under, e);
     if (pressed && pressed.button === 0 && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > DRAG_AFTER) {
@@ -392,7 +406,10 @@ function listen(): void {
     const under = onCanvas(e) ? elementAt(e.clientX, e.clientY) : null;
     release(e, under);
     if (under) toldAlready(e);
-    if (e.pointerType !== 'mouse') moveOver(null, e);
+    if (e.pointerType !== 'mouse') {
+      last = null;
+      moveOver(null, e);
+    }
     showHover();
   }, true);
   window.addEventListener('pointercancel', (e) => {

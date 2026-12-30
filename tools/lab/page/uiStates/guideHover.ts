@@ -4,9 +4,10 @@ import { drawnFor } from '../../../../src/ui/kit/press';
 import { middleOf } from '../lab';
 import boss from './guideBoss';
 import { caught, type Steps } from '../uiKit';
+import { inGuide } from '../guideShown';
 
 const missing = { name: 'portrait hover missed', what: 'the pointer left outside the portrait' };
-const large = () => document.querySelector('#guide .gd-portrait')!;
+const large = () => inGuide('.gd-portrait')!;
 function light(el: Element) {
   const key = drawnFor(el)?.inside.find(p => p.said.startsWith('painted guide pic '))?.said;
   return Number(key?.split(' light ')[1]?.split(' ')[0]);
@@ -21,7 +22,7 @@ const STATE: Steps = {
     const away = { x: 3, y: 3 };
     await lab.reduceMotion(false);
     try {
-      for (const target of [large(), document.querySelector('#guide .gd-entry.active .gd-mini')!]) {
+      for (const target of [large(), inGuide('.gd-entry.active .gd-mini')!]) {
         await lab.mouseTo(away);
         await lab.step(14);
         await lab.mouseTo(canary ? away : middleOf(target));

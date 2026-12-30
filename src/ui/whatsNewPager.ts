@@ -222,7 +222,10 @@ let shutFrames = 0;
 /** The pager kept to where the list stands, each frame while the menu shows; shut, till what was laid out is read
  *  (followed on every frame of a fight, it was 0.1 to 0.17 ms of each). */
 function follow(): void {
+  const menu = cachedQuery('#pause');
   const open = idOpen('pause');
+  // (the guide over the menu: nothing in it shows or moves, and reading its columns was 0.6 ms of each of its frames)
+  if (open && menu && hasKept(menu, 'covered')) return;
   shutFrames = open || pauseLayoutPending() || columnsWait() ? 0 : shutFrames + 1;
   if (shutFrames > SHUT_FRAMES) return;
   // A partial pass over a hidden list can have both old and new row heights. Marking

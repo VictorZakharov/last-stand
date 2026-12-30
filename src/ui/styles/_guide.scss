@@ -11,6 +11,9 @@
 .gd-head .sm-title { font-size: 28px; line-height: 1; }
 .gd-sections { flex: 1; margin: 0; min-width: 0; }
 .gd-sections .tab { flex: 1 1 0; min-width: 0; }
+// (a page out of sight is laid out by the engine alone)
+.gd-bodies { flex: 1; min-height: 0; display: grid; }
+.gd-bodies :is(.gd-body, .gd-page, .gh-card).off { content-visibility: hidden; height: 0; }
 .gd-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 18px; }
 
 // the entries of a section

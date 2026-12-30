@@ -81,6 +81,10 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   the CPU slowed 4 times (24 of them the copy, where the canvas's pending text is drawn). So the ones a hero shows are
   readied in the lobby (`readyDigits`, `combat/numbersAhead.ts`). A strip is told by its shadows too: by its face,
   size and colour alone, Very low's thin rim and the other levels' soft one shared whichever was painted first.
+- **A large picture is painted on a canvas of its own** (`ALONE` in `atlasRows.ts`, 0.1 MP or more), let go as it's
+  sent: on its shelf's row, as wide as the shelf is filled, half a megapixel of a hero's scene had 5 copied, 25 to 50 ms
+  of its frame.
+- **An atlas grown for a screen is given back** (`shrinkAtlas` in `atlas.ts`): the guide's is, once its pages are let go.
 - **Labels painted in a frame are sent a row at a time** (`atlasRows.ts`, `sendPainted` before the engine's frame):
   each painted at its slot's place on its shelf's canvas and each run of adjacent slots sent in one copy.
   Keep ordinary rows and all WebGL2 rows CPU-backed (`willReadFrequently`). On WebGPU the minimap and compass

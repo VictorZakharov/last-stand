@@ -42,6 +42,7 @@ import { enterRoom, leaveRoom } from '../../../src/game/rooms';
 import { faceCanary, faceChecked } from './folkFaces';
 import { portraitsSeen } from './folkPortraitsSeen';
 import { SourceLog } from './musicTap';
+import { PartsSaid } from './progressSaid';
 import { skipByHold } from './sceneHold';
 import { pressClose } from './talkClose';
 import { builtRoom } from './roomFrame';
@@ -640,10 +641,13 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
   const problems: string[] = [];
   const moments: Pictured[] = [];
   let unplant: (() => Promise<void>) | null = null;
+  const parts = new PartsSaid();
   try {
+    parts.begin('how voices ring in the rooms');
     await checkVoiceRooms(lines, problems, options.canary);
     await checkCastleVoices(lines, problems, options.canary);
     if (options.rooms) return { text: lines.join('\n'), problems };
+    parts.begin('into the library');
     await viewAs(lab, 'third');
     const door = villageObject('libraryDoor')!;
     await stand(lab, door.stand, 0);
@@ -662,12 +666,14 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     const him = villageObject('scholar')!;
     await stand(lab, SEEN_FROM, Math.PI);
     await lab.step(240);
+    parts.begin('his portrait');
     // (his portrait made behind the lobby, as it is long before a player reaches him)
     const waited = await portraitWaited(lab);
     const programs = G.renderer.info.programs!.length;
     const closed = await frameCost(lab);
 
     // --- a first meeting ---
+    parts.begin('a first meeting');
     nodded = scholarTalk.lines;
     await useByE(lab, him, problems);
     if (!talkOpen()) return { text: 'E at his table opened no talk', problems: [...problems, 'talk: E at his table opened no talk'] };
@@ -743,6 +749,7 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     problems.push(...await returnedProblems(lab, 'left by Escape'));
     if (scholarTalk.talking) problems.push('talk: the talk ended left him talked to');
     if (speechPose() !== rest || !await falls(lab, s)) problems.push('talk: Hollis kept speaking after Escape');
+    parts.begin('his recordings');
     await checkSpeech(s, lines, problems, options.canary);
     await lab.step(240);
     const away = offHero(s);
@@ -756,6 +763,7 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     if (!kept || kept.visits !== 1) problems.push(`talk: the profile kept ${kept?.visits ?? 'no'} visits, not 1`);
 
     // --- past wave 10: straight onto the briefing, its reply tapped ---
+    parts.begin('his briefing');
     Object.assign(G.profile.records, { runs: 3, bestWave: 12, banked: 1 });
     nodded = scholarTalk.lines;
     await useByE(lab, him, problems);
@@ -817,8 +825,9 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     const cost = `the frame with the card up: ${open.mean.toFixed(1)} ms mean, ${open.worst.toFixed(1)} slowest; without it `
       + `${closed.mean.toFixed(1)} ms, ${closed.worst.toFixed(1)} (a game frame and a browser frame each, ${COST_FRAMES} of them)`;
     lines.push(cost);
+    parts.begin('leaving the library');
     // (each of the folk's portraits looking into the camera: Brother Hollis's, then Odo's once his shop is built)
-    const faces = [faceChecked('scholar', 'Brother Hollis')];
+    const faces = [await faceChecked('scholar', 'Brother Hollis')];
     speak('chess', 'mate', 'again');
     if (!speaking()) problems.push('Hollis never queued his chess lines');
     leaveRoom();
@@ -826,26 +835,32 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     enterRoom('library');
     await lab.until(() => G.arena.room === 'library', 600, 'the library never reopened');
     await checkExit(lab, 'library', problems, lines, options.canary);
+    parts.begin('a door reached before its sound');
     if (!options.canary) await lateDoorAudio(lab, problems, lines);
     enterRoom('merchant');
     await lab.until(() => G.arena.room === 'merchant', 600, "Odo's shop never opened");
+    parts.begin('Odo speaking');
     await odoVoice(lab, problems, lines, moments, options.canary);
     await lab.step(15);
-    faces.push(faceChecked('odo', 'Odo'));
+    faces.push(await faceChecked('odo', 'Odo'));
+    parts.begin('Odo\'s replies picked');
     const picked = await odoPicked(lab);
     lines.push(...picked.lines);
     problems.push(...picked.problems);
+    parts.begin('his portrait after a failed try');
     await latePortrait(lab, lines, problems);
     await checkExit(lab, 'merchant', problems, lines, options.canary);
     enterRoom('tavern');
     await lab.until(() => G.arena.room === 'tavern', 600, 'the tavern never opened');
     await lab.step(15);
+    parts.begin('Bertram speaking');
     await bertramVoice(lab, problems, lines, moments);
-    faces.push(faceChecked('bertram', 'Bertram'));
+    faces.push(await faceChecked('bertram', 'Bertram'));
     enterRoom('tavern');
     await lab.until(() => G.arena.room === 'tavern', 600, 'the tavern never reopened');
     await checkExit(lab, 'tavern', problems, lines, options.canary);
     for (const f of faces) { lines.push(f.line); problems.push(...f.problems); }
+    parts.begin('their pictures side by side');
     // (their pictures as the cards show them, side by side, each one's colour held to the others')
     const folkNames = [['scholar', 'Brother Hollis'], ['odo', 'Odo'], ['bertram', 'Bertram']] as const;
     const seen = await portraitsSeen(lab, folkNames, options.canary ? 'bertram' : null);
@@ -859,7 +874,7 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     }
     if (options.canary) {
       for (const [id, name] of [['scholar', 'Brother Hollis'], ['odo', 'Odo'], ['bertram', 'Bertram']] as const) {
-        const c = faceCanary(id, name);
+        const c = await faceCanary(id, name);
         lines.push(c.line);
         problems.push(...c.problems);
       }

@@ -54,6 +54,7 @@ import {
 import type { Enemy } from '../../../src/entities/enemy';
 import type { EnemyId } from '../../../src/data/enemies';
 import { builtRoom } from './roomFrame';
+import { guideUp, guideWords, inGuide } from './guideShown';
 
 /** `--canary`: every fault planted at once (`plant`). `--pose`: his take and read of a shelf's book alone, pictured
  *  close, for tuning the hold (`--tune readPose.<field>=...`). */
@@ -499,12 +500,12 @@ export async function insights(lab: Lab, options: InsightsOptions): Promise<Repo
     moments.push(...(await menuTabs(lab, lines, problems, options.canary)));
     // --- the guide's page for the foe studied ---
     openGuide({ section: 'foes', entry: FOE });
-    await lab.step(SETTLE);
-    const text = el('#guide').textContent ?? '';
+    await guideUp(lab, SETTLE);
+    const text = guideWords();
     const told = INSIGHT_DEFS[FOE]!.facts.filter((f) => text.includes(f)).length;
     lines.push(`the guide's ${FOE} page: ${told} of its ${INSIGHT_DEFS[FOE]!.facts.length} facts`);
     if (told !== INSIGHT_DEFS[FOE]!.facts.length) problems.push(`the guide's page shows ${told} of the facts learnt`);
-    const facts = document.querySelector('#guide .gd-points:last-of-type');
+    const facts = inGuide('.gd-points:last-of-type');
     facts?.scrollIntoView({ block: 'center' });
     await lab.step(2);
     moments.push(await lab.screen('insights-guide', ['the Voidling\'s guide page: its Insight and what its '

@@ -4,6 +4,7 @@
 // drawn blank for a frame (the guide's gold edge after the Attributes tab filled the atlas, 2.16% of the frame). Its
 // canary moves only what's painted in the fonts now (`REPACK_STALE` off, `src/ui/overlay/layer.ts`), as before.
 import { closeGuide, openGuide } from '../../../../src/ui/guide/index';
+import { guideUp } from '../guideShown';
 import { pauseTheGame, resumeTheGame } from '../uiPause';
 import { FLICKER_CANARY, switchesShown, worstSwitchPictured, type Switches } from '../uiFlicker';
 import { caught } from '../uiKit';
@@ -55,7 +56,7 @@ const STATE: Steps = {
     pauseTheGame();
     openGuide({ section: 'tips' });
     lab.beforeFrame.push(packWhenDue);
-    await lab.step(3);
+    await guideUp(lab, 3);
   },
   close: (lab: Lab) => {
     const at = lab.beforeFrame.indexOf(packWhenDue);

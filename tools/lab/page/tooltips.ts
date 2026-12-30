@@ -96,7 +96,7 @@ function statedIn(line: Element): Stated | null {
   const range = rangeOf(line.querySelector('.tt-each')?.textContent);
   if (!range) return null;
   const text = line.textContent ?? '';
-  const per = /per ([a-z ]+?)(,|$)/.exec(text)?.[1] ?? '?';
+  const per = (line as HTMLElement).dataset.per ?? /per ([a-z ]+?)(,|$)/.exec(text)?.[1] ?? '?';
   const every = /every ([\d.]+) s/.exec(text)?.[1];
   const least = Number((line as HTMLElement).dataset.least ?? 1);
   return { per, low: range[0], high: range[1], least, ...(every ? { every: Number(every) } : {}) };
@@ -151,14 +151,16 @@ function judged(name: string, read: Read, cast: Cast): { lines: string[]; proble
   const problems: string[] = [];
   const lines = [`    ${read.lines.join(' | ')}`];
   if (!read.kinds.length) return { lines, problems: [`${name}: its tooltip states no damage it deals`] };
-  const crits = cast.hits.filter((hit) => hit.crit);
-  const plain = cast.hits.filter((hit) => !hit.crit);
-  const outside = cast.hits.filter((hit) => !read.kinds.some((kind) => within(hit, kind, read.critDmg)));
+  // (what a Hollow Star swallows is stated in words: how many foes, not a figure)
+  const struck = cast.hits.filter((hit) => !hit.swallowed);
+  const crits = struck.filter((hit) => hit.crit);
+  const plain = struck.filter((hit) => !hit.crit);
+  const outside = struck.filter((hit) => !read.kinds.some((kind) => within(hit, kind, read.critDmg)));
   lines.push(`    landed ${spread(plain, 'hit')}, ${spread(crits, 'crit')}: ${outside.length} outside what it states`);
-  if (!cast.hits.length) problems.push(`${name}: no hit landed`);
+  if (!struck.length) problems.push(`${name}: no hit landed`);
   if (outside.length) {
     const listed = outside.slice(0, LISTED).map((hit) => `${whole(hit.amount)}${hit.crit ? ' (crit)' : ''}`);
-    const of = `${outside.length} of ${cast.hits.length} hits`;
+    const of = `${outside.length} of ${struck.length} hits`;
     problems.push(`${name}: ${of} outside what it states (${listed.join(', ')})`);
   }
   for (const kind of read.kinds.filter((stated) => stated.least < 1)) {

@@ -24,8 +24,8 @@ import { overFrame } from '../../core/renderer';
 import { LAYERS, everyLayer, layer, layerAloneNow, makingScreen, placedBefore, screenNow } from './panelLayers';
 export { LAYERS, everyLayer, layer, onPanes } from './panelLayers';
 import {
-  beginFrame, beginPaints, countLayoutRead, countRemoved, countSent, kitFrame, mayPaint, mayQuietPaint, mayRestale,
-  paintMissed, paintWhole,
+  aheadPace, beginFrame, beginPaints, countLayoutRead, countRemoved, countSent, kitFrame, mayPaint, mayQuietPaint,
+  mayRestale, paintMissed, paintWhole,
 } from './kitCounts';
 import { forgetSizes, readSize, sizeChanged } from './widthReads';
 export { frameTicks, kitFrame, kitSent, labelsWaiting, onFrame, panelsRemoved } from './kitCounts';
@@ -1109,6 +1109,19 @@ export class Panel {
     return this.hasUnpainted(true, true);
   }
 
+  /** The atlas pixels of the texts and pictures painted for it and every panel inside it (one several of them share
+   *  counted once, by `seen`): what keeping it made out of sight holds. */
+  heldPixels(seen = new Set<Label>()): number {
+    const label = this.text?.label;
+    let held = 0;
+    if (label?.slot && label.painted > 0 && !seen.has(label)) {
+      seen.add(label);
+      held = Math.ceil(label.size.w * label.painted) * Math.ceil(label.size.h * label.painted);
+    }
+    for (const child of this.children) held += child.heldPixels(seen);
+    return held;
+  }
+
   private refresh(ratio: number, seen: boolean, mayWrap: boolean, drawn = true, quiet = false): void {
     const k = this.scale();
     if (this.text?.align && (mayWrap || this.text.wrapped === null)) this.wrapAgain(k);
@@ -1128,8 +1141,11 @@ export class Panel {
       const stale = !!label.slot && label.painted > 0 && label.painted !== paint;
       const missing = !label.slot || !label.painted;
       const paintPx = missing || stale ? Math.ceil(label.size.w * paint) * Math.ceil(label.size.h * paint) : 0;
-      const allowed = (missing && (quiet ? mayQuietPaint(paintPx) : mayPaint(this.scaled, paintPx, drawn)))
-        || (stale && mayRestale(paintPx));
+      // (one made ahead out of sight is painted with the rest of what's made: left to its own count, the guide's gilt
+      // frame came stretched and turned sharp eleven frames after the guide showed)
+      const remade = missing || (stale && !drawn && !quiet && !!aheadPace());
+      const allowed = remade ? (quiet ? mayQuietPaint(paintPx) : mayPaint(this.scaled, paintPx, drawn))
+        : stale && mayRestale(paintPx);
       if (allowed) {
         label.paint(paint);
         if (label.refused) {

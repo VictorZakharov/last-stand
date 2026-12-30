@@ -167,7 +167,8 @@ export function decorate(node: Node, style: Gathered): void {
   //  size's slot whatever its box: the campfire's sky, its box 0 tall while a rewrite is held, came a frame after the
   //  rest of it as a room was left, `lab ui --states coopOpenRoom`)
   const asked = w > 0 ? style.paint?.(node.element, w, h) ?? null : null;
-  const painted = asked && (h > 0 || asked.size) ? asked : null;
+  //  (one whose size is a share of its box has none either: the guide's ground threw at 0 px)
+  const painted = asked && Math.min(...(asked.size ?? [h])) > 0 ? asked : null;
   if (style.paint && w <= 0 && node.panel.displayed) boxAwaited = true;
   if (painted && !node.painted) {
     // A store cell's width can arrive after its SVG has been placed.

@@ -13,6 +13,7 @@ import * as portraits from '../../../src/ui/guide/portraits';
 import { textsUnpainted } from '../../../src/ui/kit/panel';
 import { drawnAt } from '../../../src/ui/kit/press';
 import { stillMaking } from '../../../src/ui/kit/drawn';
+import { allInGuide, inGuide } from './guideShown';
 
 /** how far a turn of the wheel goes (css px), the turns each way and the frames between two */
 const TURN_PX = 100;
@@ -39,7 +40,7 @@ export interface WheeledPage {
 
 /** The middle of what scrolls on the page, where the kit draws it: the hero's card, or the whole page of words. */
 function scrolledMiddle(): PagePoint {
-  const scrolled = document.querySelector('#guide .gh-told') ?? document.querySelector('#guide .gd-page');
+  const scrolled = inGuide('.gh-told') ?? inGuide('.gd-page');
   const box = scrolled && drawnAt(scrolled);
   if (!box) throw new Error('lab: guidewalk: the guide draws nothing to scroll');
   return { x: box.x + box.w / 2, y: box.y + box.h / 2 };
@@ -58,14 +59,14 @@ async function turned(lab: Lab, at: PagePoint, px: number, frame: () => Promise<
 
 /** The entries of a section, by their names in the list. */
 const entriesOf = (): string[] =>
-  [...document.querySelectorAll<HTMLElement>('#guide [data-ge]')].map((entry) => entry.dataset.ge!);
+  allInGuide('[data-ge]').map((entry) => entry.dataset.ge!);
 
 const clicked = (lab: Lab, selector: string): Promise<unknown> =>
-  lab.clickOn(document.querySelector<HTMLElement>(`#guide ${selector}`)!);
+  lab.clickOn(inGuide(selector)!);
 
 /** How many of the guide's pictures are still to be made: the lists' small ones and the shown hero's large one. */
 function picturesLeft(): number {
-  const shown = document.querySelector<HTMLElement>('#guide .gh-hero')?.dataset.foe as portraits.Who | undefined;
+  const shown = inGuide('.gh-hero')?.dataset.foe as portraits.Who | undefined;
   const large = shown && !portraits.portraitMade(shown) ? 1 : 0;
   return portraits.portraitsLeft().length + large;
 }

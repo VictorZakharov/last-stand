@@ -2,6 +2,7 @@
 // CSS breaks it (at spaces, a word wider than the line alone on its own; a line break kept), each line measured and
 // painted under the last at the text's line height, aligned in the width it was wrapped at.
 import { drawText, measure, type Measured, type TextStyle } from '../overlay/paint';
+import { wordsIn } from './breaks';
 import { normalLine } from './lineHeight';
 
 /** How a wrapped text's lines stand in its width (CSS's `text-align`). */
@@ -23,7 +24,7 @@ function lineOf(style: TextStyle, measured: Measured): number {
 
 /** `paragraph`'s words broken into lines no wider than `width` (px), a word wider than it alone on its line. */
 function breakParagraph(paragraph: string, style: TextStyle, width: number): Measured[] {
-  const words = paragraph.split(/ +/).filter((word) => word !== '');
+  const words = wordsIn(paragraph);
   if (!words.length) return [measure('', style)];
   const lines: Measured[] = [];
   let line = words[0];

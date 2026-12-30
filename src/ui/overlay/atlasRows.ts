@@ -54,11 +54,17 @@ function joined(spans: [number, number][]): [number, number][] {
   return runs;
 }
 
+/** a slot of this many px or more is painted on a canvas of its own size, let go as it's sent: on its shelf's, as wide as
+ *  the shelf is filled, half a megapixel of a hero's scene had 5 copied, 25 to 50 ms of its frame (`lab guidewalk`) */
+export const ALONE = { px: 100_000, stream: false };
+
 /** The rows of an atlas `side` px square, its slots `gutter` px apart. */
 export class AtlasRows {
   private rows = new Map<number, Row>();
-  /** the row the label being painted is on, and its slot */
-  private painting: { row: Row; slot: Box } | null = null;
+  /** the large pictures painted since the last send, each on a canvas of its own */
+  private alone: { canvas: HTMLCanvasElement; slot: Box }[] = [];
+  /** the row (or the canvas of its own) the label being painted is on, and its slot */
+  private painting: { row: Row | null; c: CanvasRenderingContext2D; canvas: HTMLCanvasElement; slot: Box } | null = null;
 
   private readonly side: number;
   private readonly gutter: number;
@@ -72,7 +78,16 @@ export class AtlasRows {
 
   /** The context a label of `slot` is painted on, cleared over it and its gutter and held to it, and how far along
    *  it the slot starts (px: its art's own place, unscaled). */
-  paint(slot: Box, stream = false): { c: CanvasRenderingContext2D; x: number } {
+  paint(slot: Box, stream = false, canStream = stream): { c: CanvasRenderingContext2D; x: number } {
+    if (!stream && slot.w * slot.h >= ALONE.px) {
+      const { canvas, c } = rowCanvas(slot.w + this.gutter, slot.h + this.gutter, ALONE.stream && canStream);
+      c.save();
+      c.beginPath();
+      c.rect(0, 0, slot.w, slot.h);
+      c.clip();
+      this.painting = { row: null, c, canvas, slot };
+      return { c, x: 0 };
+    }
     const row = this.rowFor(slot, stream);
     const c = row.c;
     c.save();
@@ -82,7 +97,7 @@ export class AtlasRows {
     c.beginPath();
     c.rect(slot.x, 0, slot.w, slot.h);
     c.clip();
-    this.painting = { row, slot };
+    this.painting = { row, c, canvas: row.canvas, slot };
     return { c, x: slot.x };
   }
 
@@ -91,7 +106,11 @@ export class AtlasRows {
     const now = this.painting;
     this.painting = null;
     if (!now || now.slot !== slot) return;
-    now.row.c.restore();
+    now.c.restore();
+    if (!now.row) {
+      this.alone.push({ canvas: now.canvas, slot });
+      return;
+    }
     const to = Math.min(this.side, slot.x + slot.w + this.gutter);
     now.row.spans.push([slot.x, to]);
   }
@@ -99,11 +118,17 @@ export class AtlasRows {
   /** Every span painted since the last, sent: a copy a run of slots side by side. */
   send(): void {
     for (const row of this.rows.values()) this.sendRow(row);
+    for (const { canvas, slot } of this.alone) {
+      const w = Math.min(canvas.width, this.side - slot.x);
+      this.upload(canvas, 0, 0, w, Math.min(canvas.height, this.side - slot.y), slot.x, slot.y);
+    }
+    this.alone.length = 0;
   }
 
   /** Every row let go, its spans unsent (the atlas emptied). */
   forget(): void {
     this.rows.clear();
+    this.alone.length = 0;
   }
 
   /** The row for `slot`'s shelf, made or widened to reach it (its spans sent first), the last used. */

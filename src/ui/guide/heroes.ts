@@ -2,8 +2,9 @@
 // chosen weapon in his hands (`heroArt.ts`), under his name and over his figures. Beside him, a tab a way to fight
 // (`heroWays.ts`: what he holds, or his staff's school), and for the one chosen its good and bad sides, his skills as
 // a wall of their paintings, the combos they make, and one card that tells whatever was picked last: a skill as its
-// tooltip states it, a combo, how to play him, or his gear. What is picked is `HeroPick`; a click changes the parts it
-// changes alone (`heroParts`, `index.ts`). The words are data/guide.ts's.
+// tooltip states it, a combo, how to play him, or his gear. What is picked is `HeroPick`: each way is a page of its
+// own and each card one of its own in it, made apart and kept (`leaves.ts`), a click turning to it. The words are
+// data/guide.ts's.
 import { SLOTS, SLOT_INFO, STATS } from '../../data/items';
 import { CLASS_NOTES, type ClassNote, type ComboNote } from '../../data/guide';
 import { basesFor, gearOf, implicitsFor } from '../../loot/items';
@@ -44,39 +45,36 @@ function inHand(cls: ClassDef, way: HeroWay): boolean {
   return SKILL_KEYS.every((key) => now[key] === way.loadout[key]);
 }
 
-/** What `cls`'s page shows: what was last picked, else the way the hero played holds his weapons now and its attack. */
+/** What `cls`'s page shows: what was last picked, else the way the hero played holds his weapons now and how to play it
+ *  (kept once his page is up, `setPick`: his picture is asked for as the guide opens on another's, his weapons changed
+ *  before he's looked at). */
 export function pickOf(cls: ClassDef): HeroPick {
-  let pick = picks.get(cls.id);
-  if (!pick) {
-    const ways = waysOf(cls);
-    const way = ways.find((each) => inHand(cls, each)) ?? ways[0];
-    picks.set(cls.id, pick = { way: way.id, card: 'play' });
-  }
-  return pick;
+  const pick = picks.get(cls.id);
+  if (pick) return pick;
+  const ways = waysOf(cls);
+  return { way: (ways.find((each) => inHand(cls, each)) ?? ways[0]).id, card: 'play' };
 }
 
-const wayOf = (cls: ClassDef): HeroWay => {
+const wayOf = (cls: ClassDef, id: string): HeroWay => {
   const ways = waysOf(cls);
-  return ways.find((way) => way.id === pickOf(cls).way) ?? ways[0];
+  return ways.find((way) => way.id === id) ?? ways[0];
 };
 
-/** `way` chosen. The card keeps to its key: the skill the new way has there. */
-export function pickWay(cls: ClassDef, id: string): void {
-  const before = wayOf(cls);
-  const pick = pickOf(cls);
-  pick.way = id;
-  const way = wayOf(cls);
-  const [kind, what] = pick.card.split(':');
-  if (kind === 'combo') pick.card = `skill:${way.loadout.mouse0}`;
-  if (kind !== 'skill') return;
-  const key = SKILL_KEYS.find((each) => before.loadout[each] === what);
-  if (key) pick.card = `skill:${way.loadout[key] ?? way.loadout.mouse0}`;
+/** What his page shows once the way `id` is chosen on it. The card keeps to its key: the skill the new way has there. */
+export function withWay(cls: ClassDef, id: string, { way: from, card } = pickOf(cls)): HeroPick {
+  if (id === from) return { way: from, card };
+  const before = wayOf(cls, from), way = wayOf(cls, id);
+  const [kind, what] = card.split(':');
+  if (kind === 'combo') return { way: id, card: `skill:${way.loadout.mouse0}` };
+  const key = kind === 'skill' ? SKILL_KEYS.find((each) => before.loadout[each] === what) : undefined;
+  return { way: id, card: key ? `skill:${way.loadout[key] ?? way.loadout.mouse0}` : card };
 }
 
-export function pickCard(cls: ClassDef, card: string): void { pickOf(cls).card = card; }
+/** `cls`'s page shows `pick` from now on. */
+export function setPick(cls: ClassDef, pick: HeroPick): void { picks.set(cls.id, { ...pick }); }
 
-/** The picture of him the page shows (`heroArt.ts`). */
-export const artOf = (cls: ClassDef): `art:${string}:${string}` => `art:${cls.id}:${wayOf(cls).id}`;
+/** The picture of him his page of the way `id` shows (`heroArt.ts`). */
+export const artOf = (cls: ClassDef, id = pickOf(cls).way): `art:${string}:${string}` => `art:${cls.id}:${wayOf(cls, id).id}`;
 
 // --- his skills as the way holds them -----------------------------------------------------------------------------------
 
@@ -145,10 +143,10 @@ function traits(cls: ClassDef): string {
 }
 
 /** The light of the way chosen: his staff's crystal, or his own colour. */
-export const glowOf = (cls: ClassDef): string => wayOf(cls).colour ?? cls.accent;
+const glowOf = (cls: ClassDef, way: HeroWay): string => way.colour ?? cls.accent;
 
-const scene = (cls: ClassDef): string =>
-  `${pic(artOf(cls), 'gh-hero')}<i class="gh-spin" aria-hidden="true"></i>${steelName(cls)}<div class="gh-role">${cls.hall?.role ?? ''}</div>`
+const scene = (cls: ClassDef, way: HeroWay): string =>
+  `${pic(artOf(cls, way.id), 'gh-hero')}<i class="gh-spin" aria-hidden="true"></i>${steelName(cls)}<div class="gh-role">${cls.hall?.role ?? ''}</div>`
   + `<div class="gh-foot">${traits(cls)}${figures(cls)}</div>`;
 
 /** What a way's tab shows beside its name: what he holds, painted; a school's spell; bare hands' own blow. */
@@ -164,8 +162,8 @@ function wayArt(cls: ClassDef, way: HeroWay): string {
 /** A tab's name, one of two words on two lines. */
 const onLines = (name: string): string => name.replace(/([- ])(?=\S)/, (between) => `${between.trim()}<br>`);
 
-const wayTabs = (cls: ClassDef): string => waysOf(cls).map((way) => {
-  const on = way.id === wayOf(cls).id;
+const wayTabs = (cls: ClassDef, chosen: HeroWay): string => waysOf(cls).map((way) => {
+  const on = way === chosen;
   return `<button class="gh-tab${on ? ' active' : ''}" data-gw="${way.id}" role="tab" aria-selected="${on}"`
     + `${way.colour ? ` style="--c:${way.colour}"` : ''}><span class="gh-arms">${wayArt(cls, way)}</span>`
     + `<b>${onLines(way.tab)}</b></button>`;
@@ -200,8 +198,7 @@ function wayFigures(cls: ClassDef, way: HeroWay): string {
 }
 
 /** The way in words: how it's fought with, and its good and bad sides. */
-function wayWords(cls: ClassDef): string {
-  const way = wayOf(cls);
+function wayWords(cls: ClassDef, way: HeroWay): string {
   const side = (kind: 'good' | 'bad', lines: string[]): string =>
     `<ul class="gh-side ${kind}">${lines.map((line) => `<li>${line}</li>`).join('')}</ul>`;
   return `<div class="gh-how"><h3>${way.name}</h3><p>${way.how}</p>${wayFigures(cls, way)}</div>`
@@ -215,8 +212,7 @@ function rows(each: string[], first: number): string {
 }
 
 /** The wall of his skills: two rows of four. */
-function tiles(cls: ClassDef): string {
-  const way = wayOf(cls), picked = pickOf(cls).card;
+function tiles(cls: ClassDef, way: HeroWay, picked: string): string {
   const each = wall(cls, way).map(({ key, def }) => {
     // (on no key as he starts: "Any key" there read as the key that casts it, "Bind it" as an order)
     const cap = key ? capOf(key) : '<kbd class="gd-key any" title="Bind it to any key">Not on bar</kbd>';
@@ -229,8 +225,7 @@ function tiles(cls: ClassDef): string {
 }
 
 /** The combos the way can do, each its skills' paintings in order. */
-function combos(cls: ClassDef): string {
-  const way = wayOf(cls), picked = pickOf(cls).card;
+function combos(cls: ClassDef, way: HeroWay, picked: string): string {
   const known = combosOf(cls, way);
   const each = known.map((combo, i) => {
     const steps = combo.steps.map((impl) => art(held(skillOf(cls, impl)!, way))).join('');
@@ -333,37 +328,30 @@ function gearCard(cls: ClassDef, way: HeroWay): string {
     + `Every piece gives the stats beside its name, and the rarer it is, the more it adds.</p>${hands}${worn.join('')}</div>`;
 }
 
-function card(cls: ClassDef): string {
-  const way = wayOf(cls);
-  const [kind, what] = pickOf(cls).card.split(':');
+/** The card of his page that tells `pick`'s card. */
+export function heroCard(cls: ClassDef, pick: HeroPick): string {
+  const way = wayOf(cls, pick.way);
+  const [kind, what] = pick.card.split(':');
   const known = combosOf(cls, way);
   const combo = kind === 'combo' ? known[Number(what)] : undefined;
   const tab = (id: string, label: string, on: boolean): string =>
     `<button class="gh-turn${on ? ' active' : ''}" data-gp="${id}" role="tab" aria-selected="${on}">${label}</button>`;
   const told = kind === 'play' ? playCard(cls, way) : kind === 'gear' ? gearCard(cls, way)
     : combo ? comboCard(cls, way, combo) : skillCard(cls, way, what);
-  const skill = kind === 'skill' ? pickOf(cls).card : `skill:${way.loadout.mouse0}`;
+  const skill = kind === 'skill' ? pick.card : `skill:${way.loadout.mouse0}`;
   return `<div class="gh-turns" role="tablist">${tab('play', 'How to play', kind === 'play')}`
-    + `${tab(skill, 'Skill', kind === 'skill')}${known.length ? tab(combo ? pickOf(cls).card : 'combo:0', 'Combo', !!combo) : ''}`
+    + `${tab(skill, 'Skill', kind === 'skill')}${known.length ? tab(combo ? pick.card : 'combo:0', 'Combo', !!combo) : ''}`
     + `${tab('gear', 'Gear', kind === 'gear')}</div><div class="gh-told">${told}</div><i class="gh-fade"></i>`;
 }
 
-/** The page's parts by where they go: a click writes again those it changed. */
-export const heroParts = (cls: ClassDef): Record<string, string> => ({
-  '.gh-scene': scene(cls),
-  '.gh-tabs': wayTabs(cls),
-  '.gh-way': wayWords(cls),
-  '.gh-wall': tiles(cls),
-  '.gh-combos': combos(cls),
-  '.gh-card': card(cls),
-});
-
-/** A class's page. */
-export function heroPage(cls: ClassDef): string {
-  const parts = heroParts(cls);
-  const part = (name: string, more = ''): string => `<div class="gh-${name}"${more}>${parts[`.gh-${name}`]}</div>`;
-  return `<div class="gh" data-c="${cls.id}" style="--c:${glowOf(cls)}">${part('scene')}<div class="gh-main">${part('tabs', ' role="tablist"')}${part('way')}`
-    + `<div class="gh-floor"><div class="gh-left">${part('wall')}<div class="gh-head"><i></i><b>Combos</b><i></i></div>${part('combos')}</div>${part('card')}</div></div></div>`;
+/** A class's page of one way to fight, but for its card (`heroCard`), which stands in its `.gh-cards`. */
+export function heroPage(cls: ClassDef, pick = pickOf(cls)): string {
+  const way = wayOf(cls, pick.way);
+  return `<div class="gh" data-c="${cls.id}" style="--c:${glowOf(cls, way)}"><div class="gh-scene">${scene(cls, way)}</div>`
+    + `<div class="gh-main"><div class="gh-tabs" role="tablist">${wayTabs(cls, way)}</div><div class="gh-way">${wayWords(cls, way)}</div>`
+    + `<div class="gh-floor"><div class="gh-left"><div class="gh-wall">${tiles(cls, way, pick.card)}</div>`
+    + `<div class="gh-head"><i></i><b>Combos</b><i></i></div><div class="gh-combos">${combos(cls, way, pick.card)}</div></div>`
+    + '<div class="gh-cards"></div></div></div></div>';
 }
 
 /** What a class's notes are missing (a skill with no advice, no notes at all), for the dev build's warning. */

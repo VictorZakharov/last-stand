@@ -2,6 +2,7 @@
 // one panel whose picture is its runs laid out at its width (`runLayout.ts`), broken as CSS breaks a paragraph at its
 // spaces. `runsOf` reads the runs off an element of the page's, each inline element's style given by the port (as
 // its SCSS gives it).
+import { piecesOf } from './breaks';
 import { Panel } from './panel';
 import type { PanelStyle } from '../../engine/ui';
 import type { TextStyle } from '../overlay/paint';
@@ -66,8 +67,7 @@ function collapsed(runs: Run[]): Run[] {
 /** The words of `runs`, each with the space after it, in its run's style (a run kept whole, one piece). */
 export function wordsOf(runs: Run[]): Run[] {
   return runs.flatMap((run) => {
-    const breaks = run.style.anywhere ? /(?<=[ .@_-])/ : /(?<= )/;
-    const words = (run.style.whole ? [run] : run.text.split(breaks))
+    const words = (run.style.whole ? [run] : piecesOf(run.text, run.style.anywhere))
       .map((piece) => (typeof piece === 'string' ? { text: piece, style: run.style } : piece));
     return run.style.block ? [...words, { text: BREAK, style: run.style }] : words;
   });

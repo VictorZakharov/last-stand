@@ -19,8 +19,8 @@ export const FOES: FoeFile = {
       role: 'Caster',
       does: 'Keeps its distance and hurls dark void orbs at you, backing off when you close in. It sees attacks coming and may blink out of their way.',
       strengths: ['Hits hard from range, and its orbs are aimed ahead of where you are running.', 'Blinks aside from many attacks it sees coming at it.', 'Backs away and strafes, hiding behind the melee foes.'],
-      weaknesses: ['Little Health for its threat.', 'Its blink only dodges what comes at it from the front: attacks from the side or while it is busy land.', 'It must stop to cast: the wind-up is your warning.'],
-      beat: ['Move sideways when it raises its arms: the orb flies where you were heading.', 'Put a pillar between you to stop its shots, then close in.', 'Use attacks it cannot blink from, or hit it while it is mid-cast.'],
+      weaknesses: ['Little Health for its threat.', 'Its blink only dodges what it sees coming from the front: from the side or behind, every attack lands.', 'It must stop to cast: the wind-up is your warning.'],
+      beat: ['Move sideways when it raises its arms: the orb flies where you were heading.', 'Put a pillar between you to stop its shots, then close in.', 'Strike from its side or behind, or while it is frozen, dazed or dragged along: it cannot blink away then.'],
       vs: {
         warrior: 'Bull Rush closes the gap; dragged along, it cannot blink away.',
         mage: 'Veilstep next to it, or catch it in Maelstrom\'s pull.',

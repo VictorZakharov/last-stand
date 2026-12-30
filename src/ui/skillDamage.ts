@@ -32,12 +32,14 @@ function hitLine(hit: SkillHit, scale: number): string {
   const each = hit.base * scale;
   const type = `<span style="color:${NUMBER_COLORS[hit.type]}">${hit.type}</span>`;
   const per = `<b class="tt-each">${rolled(each)}</b>`;
+  // ("per tick, every 0.12 s" ran the line one word past the card)
+  const of = hit.per === 'tick' ? '' : ` per ${hit.per},`;
   const line = hit.rate
-    ? `<b class="tt-second">${rolled(each * hit.rate)}</b> ${type} damage a second: ${per} per ${hit.per}, every ${secs(1 / hit.rate)}`
+    ? `<b class="tt-second">${rolled(each * hit.rate)}</b> ${type} damage a second: ${per}${of} every ${secs(1 / hit.rate)}`
     : `${per} ${type} damage per ${hit.per}`;
   // (the least share a hit of it deals, which its note tells in words, for a harness: tools/lab `tooltips`)
   const least = hit.least !== undefined && hit.least < 1 ? ` data-least="${hit.least}"` : '';
-  return `<div class="tt-hit"${least}>${line}</div>${hit.note ? `<div class="tt-note">${hit.note}</div>` : ''}`;
+  return `<div class="tt-hit" data-per="${hit.per}"${least}>${line}</div>${hit.note ? `<div class="tt-note">${hit.note}</div>` : ''}`;
 }
 
 /** What the figures are made of: each hit's base, the modifiers its tags take, the roll's spread. */

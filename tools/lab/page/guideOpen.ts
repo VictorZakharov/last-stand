@@ -1,6 +1,6 @@
 // `lab guide`: the guide's first opening and a walk through every page of it (ui/guide/; from Victor's review of #665:
 // "when opening the guide section for the first time, it lags for 1-2sec"). From the lobby, G opens it as a player's
-// key does, then every section and every entry is opened in turn, a frame each, and frames run on until its pictures
+// key does, then every section and every entry is opened in turn, each waited for, and frames run on until its pictures
 // are all made. Each frame is timed by the browser's own clock, and the page's long tasks (50 ms and more, which
 // include its style, layout and paint) are listened for over the whole walk: the longest of either must stay under
 // `MOST_MS`. The game's own renderer must link no program for it (the guide's pictures are drawn by a renderer of its
@@ -16,7 +16,7 @@
 // reported apart), and every place still waiting for its picture must show its spinner (the same: "a loading
 // indicator for each placeholder that's not supposed to be empty"). `show` names entries to picture as the player sees
 // them once the walk is done (a new foe's or boss's page and its attacks, for the eye: `--show stag`).
-import { realWait, type Lab, type Pictured, type Report } from './lab';
+import { boxOf, drawEveryFrame, realWait, revealOf, type Lab, type Pictured, type Report } from './lab';
 import { G } from '../../../src/state';
 import * as portraits from '../../../src/ui/guide/portraits';
 import { toLobby } from './hallMoves';
@@ -24,6 +24,7 @@ import * as behind from '../../../src/game/behind';
 import { perfClock } from '../../../src/ui/perfHud';
 import { PIPELINES, PIPELINES_ASKED, type PipelineAsked } from '../../../src/engine/pipelinesAside';
 import { askerOf } from './askers';
+import { allInGuide, guideUp, guideWords, inGuide, pageUp } from './guideShown';
 
 /** Options of `lab guide`. */
 export interface GuideOptions {
@@ -80,6 +81,8 @@ function onCard(from: number, to: number): number {
 /** the longest a page's own picture may take to be drawn from the page's opening, or from the end of its compile if
  *  that came later (ms, by the browser's clock): a frame or two, a few more on a busy PC */
 const SHOWN_MS = 150;
+/** the most frames a page clicked is waited for till it's up */
+const MOST_TURNING = 90;
 /** the longest a page's own picture is waited for (ms) */
 const SHOWN_WAIT_MS = 15000;
 /** the longest moments listed */
@@ -98,7 +101,12 @@ export async function guideOpen(lab: Lab, options: GuideOptions): Promise<Report
   const canary = options.canary;
   await toLobby(lab);
   if (G.paused) await lab.step(1, () => ({ keys: ['escape'] }));
-  await lab.step(SETTLE);
+  // Let the browser present the lobby frames as they come. Stepping all sixty in one task left the guide's
+  // first draws waiting for the lobby's work on the GPU.
+  for (let frame = 0; frame < SETTLE; frame++) {
+    await lab.step(1);
+    await window.__labClock.realFrame();
+  }
   if (document.getElementById('guide')?.classList.contains('hidden') === false) throw new Error('lab: guide: it was open before G');
   // (a first visit's: no picture made yet, and the lobby's own building held, as the fight's warm-up holds it)
   const most = behind.BEHIND.most;
@@ -113,14 +121,13 @@ export async function guideOpen(lab: Lab, options: GuideOptions): Promise<Report
   });
   observer.observe({ type: 'longtask', buffered: false });
   const frames: Moment[] = [];
-  // (the building behind the lobby timed by the browser's clock, as `lab behind` times it: its slowest piece named)
-  const pieces: Moment[] = [];
   const timed = async (what: string, input?: Parameters<Lab['step']>[1]): Promise<void> => {
+    // Each frame and each click is its own browser task. A lab step alone never yields.
+    await realWait(0);
     const start = realNow();
     await lab.step(1, input);
     const end = realNow();
     frames.push({ what, ms: end - start, from: start, to: end });
-    if (behind.behindFrame.longest > 0) pieces.push({ what: behind.behindFrame.slowest, ms: behind.behindFrame.longest });
   };
   const clock = perfClock.now;
   perfClock.now = realNow;
@@ -129,6 +136,10 @@ export async function guideOpen(lab: Lab, options: GuideOptions): Promise<Report
   const askedLine = (one: PipelineAsked): string => `${one.what}, asked by ${callers.get(one)?.by || 'nothing seen'}`;
 
   try {
+    // Use the player's paused scene. Redrawing the entire lobby behind each unchanged page leaves too little
+    // time for background pictures and makes their draw wait up to sixty frames each.
+    drawEveryFrame(false);
+    window.__labClock.flow(true);
     // (the opening: G's frame, and the frames after it, which make what it asked for)
     await timed('G pressed: the guide opening', () => ({ keys: ['g'] }));
     const opened = frames[0].from!;
@@ -140,7 +151,11 @@ export async function guideOpen(lab: Lab, options: GuideOptions): Promise<Report
       frames.push({ what: 'canary: every picture made again at once', ms: realNow() - start });
     }
     if (document.getElementById('guide')?.classList.contains('hidden') !== false) throw new Error('lab: guide: G never opened it');
-    for (let i = 0; i < 5; i++) await timed(`frame ${i + 1} after the opening`);
+    for (let i = 0; i < 5 || !pageUp(); i++) {
+      if (i >= MOST_TURNING) throw new Error('lab: guide: the initial page never appeared');
+      await timed(`frame ${i + 1} after the opening`);
+    }
+    const opening = frames.reduce((most, frame) => Math.max(most, frame.ms), 0);
     // (every section and every entry, a frame each, and each page's own picture waited for)
     let pages = 0;
     const shown: { who: string; from: number; ms: number; frames: number; compiling: number }[] = [];
@@ -148,7 +163,7 @@ export async function guideOpen(lab: Lab, options: GuideOptions): Promise<Report
     const bare = new Set<string>();
     let waitingSeen = 0;
     const spinners = (): void => {
-      for (const place of document.querySelectorAll<HTMLElement>('#guide .gd-pic.waiting')) {
+      for (const place of allInGuide('.gd-pic.waiting')) {
         waitingSeen++;
         // (it turns, unless the player asked for less motion: the lab's page may)
         const ring = getComputedStyle(place, '::after');
@@ -156,34 +171,44 @@ export async function guideOpen(lab: Lab, options: GuideOptions): Promise<Report
         if (ring.content === 'none' || parseFloat(ring.width) < 6 || (!still && ring.animationName !== 'gd-spin')) bare.add(place.dataset.foe!);
       }
     };
+    // A turn keeps the previous list on screen until the new section is ready. Check the selected controls
+    // as well: an ignored click must not count the page already on screen a second time.
+    const waitForPage = async (section: string, entry?: string): Promise<void> => {
+      const name = entry ? `${section}: ${entry}` : section;
+      for (let frame = 0; frame < MOST_TURNING; frame++) {
+        await timed(`${name} shown`);
+        spinners();
+        if (!pageUp()) continue;
+        const tab = inGuide('[data-gs].active')?.dataset.gs;
+        const selected = inGuide('[data-ge].active')?.dataset.ge;
+        if (tab === section && selected && (!entry || selected === entry)) return;
+        throw new Error(`lab: guide: asked for ${name}, saw ${tab}: ${selected}`);
+      }
+      throw new Error(`lab: guide: ${name} never appeared`);
+    };
+    const listed = new Map<string, string>();
     for (const section of ['foes', 'bosses', 'heroes', 'tips']) {
       const sectionAt = realNow();
       document.querySelector<HTMLElement>(`#guide [data-gs="${section}"]`)!.click();
       const sectionMade = realNow();
       frames.push({ what: `${section}'s list made`, ms: sectionMade - sectionAt, from: sectionAt, to: sectionMade });
-      await realWait(0);
-      await timed(`${section} opened`);
-      const entries = [...document.querySelectorAll<HTMLElement>('#guide [data-ge]')].map((e) => e.dataset.ge!);
+      await waitForPage(section);
+      const entries = allInGuide('[data-ge]').map((e) => e.dataset.ge!);
       for (const entry of entries) {
+        listed.set(entry, section);
         const start = realNow();
-        document.querySelector<HTMLElement>(`#guide [data-ge="${entry}"]`)!.click();
+        inGuide(`[data-ge="${entry}"]`)!.click();
         // (its times kept as a frame's: a long task in it is named by it, not by the frame before)
         const made = realNow();
         frames.push({ what: `${section}: ${entry}'s page made`, ms: made - start, from: start, to: made });
-        // (the browser let go after the click, as a player's click is a task of its own and the game's frame another:
-        // stepped in the same task, a page's click, the spinners' styles read and the frame after it were one long
-        // task, the mage's 150 to 195 ms, where in a page of its own the same page made none)
-        await realWait(0);
-        spinners();
-        await timed(`${section}: ${entry} shown`);
+        await waitForPage(section, entry);
         // (its own picture waited for, as a player looks at it: frames on till it's drawn)
-        const own = document.querySelector<HTMLElement>('#guide .gd-page .gd-pic');
+        const own = inGuide('.gd-page .gd-pic');
         if (own) {
           let frameCount = 1;
           while (own.classList.contains('waiting') && realNow() - start < (canary === 'slow' ? 2000 : SHOWN_WAIT_MS)) {
             spinners();
             await timed(`${section}: ${entry}, its picture waited for`);
-            await realWait(2);
             frameCount++;
           }
           const who = own.dataset.foe! as portraits.Who;
@@ -196,19 +221,19 @@ export async function guideOpen(lab: Lab, options: GuideOptions): Promise<Report
         }
         drawn();
         pages++;
-        if (!document.querySelector('#guide .gd-page')?.textContent?.trim()) throw new Error(`lab: guide: ${entry}'s page is empty`);
+        if (!guideWords()) throw new Error(`lab: guide: ${entry}'s page is empty`);
       }
     }
     // (frames on till every picture laid in the guide is made: the workers and the pictures' compiles run on real time)
     let waited = 0;
     const pending = (): number => document.querySelectorAll('#guide .gd-pic.waiting').length;
     document.querySelector<HTMLElement>('#guide [data-gs="foes"]')!.click();
+    await waitForPage('foes');
     // (given till every picture is made, at most `MOST_REAL_MS` more: whether in time is judged by `allDrawn`)
     const giveUp = realNow() + (canary === 'slow' ? 2000 : MOST_REAL_MS);
     while ((pending() > 0 || allDrawn === Infinity) && realNow() < giveUp) {
       await timed('a frame as the pictures are made');
       drawn();
-      await realWait(5);
       waited++;
     }
     const notDrawn = portraits.portraitsLeft();
@@ -242,7 +267,6 @@ export async function guideOpen(lab: Lab, options: GuideOptions): Promise<Report
     const compiles = portraits.portraitPieces.filter((p) => p.waited).map((p) => p.ms);
     const slowCompiles = portraits.portraitPieces.filter((p) => p.waited).sort((a, b) => b.ms - a.ms).slice(0, 3).map((p) => `${p.what.split(':')[0]} ${(p.ms / 1000).toFixed(1)} s`).join(', ');
     const longest = all[0] ?? { what: 'nothing', ms: 0 };
-    const opening = frames.slice(0, 6).reduce((most, f) => Math.max(most, f.ms), 0);
     const lines = [
       `the guide opened by G and walked through ${pages} pages; ${made} pictures made, ${left} still waiting after ${waited} frames${left ? ` (${waitingFor.join(', ')}; ${portraits.portraitState()})` : ''}`,
       notDrawn.length
@@ -267,10 +291,13 @@ export async function guideOpen(lab: Lab, options: GuideOptions): Promise<Report
       return { text: [...lines, 'canary: the pictures made behind the lobby alone, not while the guide is open'].join('\n'), problems: late && lateShown.length ? [] : ['the pictures not made while the guide is open were missed'] };
     }
     const problems = [late ? lines[1] : '', lateShown.length ? lines[2] : '', bare.size || !waitingSeen ? lines[3] : '', slow ? lines[4] : '', linked ? lines[6] : '', left ? lines[0] : ''].filter(Boolean);
-    const moments = await showEntries(lab, options.show ?? [], problems);
+    drawEveryFrame(true);
+    const moments = await showEntries(lab, options.show ?? [], listed, problems);
     if (!notDrawn.length) await checkReopening(lab, problems);
     return { text: lines.join('\n'), problems, moments };
   } finally {
+    drawEveryFrame(true);
+    window.__labClock.flow(false);
     stopWatchingAskers();
     perfClock.now = clock;
     observer.disconnect();
@@ -300,38 +327,35 @@ async function checkReopening(lab: Lab, problems: string[]): Promise<void> {
 
 /** Each entry `ids` names pictured as the player sees it (the guide's panel over the lobby), found in whichever section
  *  lists it, then scrolled to its attacks; an entry no section lists is a problem. */
-async function showEntries(lab: Lab, ids: string[], problems: string[]): Promise<Pictured[]> {
+async function showEntries(
+  lab: Lab, ids: string[], listed: Map<string, string>, problems: string[],
+): Promise<Pictured[]> {
   const moments: Pictured[] = [];
   for (const id of ids) {
-    const section = sectionListing(id);
+    const section = listed.get(id);
     if (!section) {
       problems.push(`guide: no section lists "${id}"`);
       continue;
     }
-    section.click();
-    await lab.step(1);
-    document.querySelector<HTMLElement>(`#guide [data-ge="${id}"]`)!.click();
-    await lab.step(SHOWN_FRAMES);
+    inGuide(`[data-gs="${section}"]`)!.click();
+    await guideUp(lab);
+    inGuide(`[data-ge="${id}"]`)!.click();
+    await guideUp(lab, SHOWN_FRAMES);
     moments.push(await lab.screen(`guide ${id}`, [`the guide's page for ${id}, as the player sees it`]));
     // (and scrolled to its attacks, which the page's top leaves below the fold)
-    const headings = [...document.querySelectorAll<HTMLElement>('#guide .gd-h')];
+    const headings = allInGuide('.gd-h');
     const attacks = headings.find((h) => /attacks/i.test(h.textContent ?? ''));
     if (!attacks) continue;
-    attacks.scrollIntoView({ block: 'start' });
-    await lab.step(2);
+    revealOf(attacks, 'start');
+    await lab.step(3);
+    const box = boxOf(attacks);
+    const page = boxOf(inGuide('.gd-page')!);
+    if (!box.height || box.bottom <= page.top || box.top >= page.bottom) {
+      problems.push(`guide: ${id}'s attacks did not scroll into view`);
+    }
     moments.push(await lab.screen(`guide ${id} attacks`, [`the guide's page for ${id}, scrolled to its attacks`]));
   }
   return moments;
-}
-
-/** The section button whose entries list `id`, each section opened in turn to look. */
-function sectionListing(id: string): HTMLElement | null {
-  for (const section of ['foes', 'bosses', 'heroes', 'tips']) {
-    const button = document.querySelector<HTMLElement>(`#guide [data-gs="${section}"]`)!;
-    button.click();
-    if (document.querySelector(`#guide [data-ge="${id}"]`)) return button;
-  }
-  return null;
 }
 
 /** how many of a stack's frames are read for who asked */
