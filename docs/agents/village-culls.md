@@ -57,15 +57,18 @@ given whole. The rules across the game are the [root AGENTS.md](../../AGENTS.md)
 - **A building hides what's behind it** (`behindWalls.ts`; the hall's walls, and each cottage's walls and roof,
   `cottageSolids.ts`, while no house is thinned: never from above). A building is a convex solid, and what one hides
   from a point is convex, so a part is behind where the lines to its box's eight corners all go through the solid. The
-  box is read from the ground up. A cottage is closed all round. The hall has openings and its roof isn't asked for
-  (it opens as he sees in through the door, and the doorway's own cull doesn't run then): what's no higher than its
-  walls is behind unless a line may leave by one of its openings.
+  box is read from the ground up. Only closed cottages count. A forge on an open cottage plot incorrectly hid the
+  ruins and the cart as the eye passed its posts (`cottageSolids.test.mjs`). The hall's roof opens as he sees in
+  through the door, and the doorway's own cull doesn't run then. Only parts below the walls are tested against them,
+  and a part stays if a line may leave by one of the openings.
 - **A line may leave a building by the openings facing away from the eye alone** (`doorCones.ts`, `conesOut`). However
   it comes in, it goes on away from the eye. An opening facing the eye is a way in: its cone runs on past the wall
   behind it, and taken, everything straight behind the hall read as seen, through its doorway from the square and
   through its west windows from the cottages west of it.
 - **What moves says so** (`onTheMove` as it sets off, never left out till `standsElsewhere`): each part's box is read
-  once and kept, and judged by it after. As the ruins wake, the stair's rubble lifts off and the gate's fifteen lost
+  once and kept, and judged by it after. The smith's donkey, cart, lead and the group carrying the swords register
+  once on assembly, so their first positions by the forge never hide them on the road or at Odo's.
+  As the ruins wake, the stair's rubble lifts off and the gate's fifteen lost
   stones fly into its arch: with the rubble alone said, 19 parts stood up to 9.4 m out of their boxes. The hall's chest
   says so as its lid opens and once it's shut. Only what's told is read again (`whenMoved`): a box asks for every corner
   under it, and the whole village's at once would hold a frame up. `lab village --only cullBoxesHold` has the ruins

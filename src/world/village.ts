@@ -38,6 +38,7 @@ import { YARD_DRESSING } from '../data/yardDressing';
 import { sunHeight } from './skyClock';
 import { VILLAGE_ENV, lookAt } from './villageLook';
 import { buildHourSky, dayness } from './villageSky';
+import { forgeToWorld, FRAME } from '../data/forge';
 export { NOON, VILLAGE_ENV, lookAt, villageDaylight } from './villageLook';
 import { BIOME_IDS, type BiomeId } from '../data/biomes';
 import {
@@ -92,11 +93,13 @@ import {
 } from './villagePlan';
 import { buildCryptWay, buildForestWay } from './villageWays';
 import { FENCE, STANDS_FREE, Wall } from './wall';
+import type { PlaceKit } from './placeKit';
 import { buildPlacesSteps } from './places';
 import { buildVillageParchments } from './parchments';
 import { CRACK, STAIR, stairHole } from '../data/sunkenTrials';
 import { groundDisk } from './groundDisk';
 import { buildDoor, doorSign } from './door';
+import { shopDoorBuilt } from './shopDoor';
 import { doorIronMaterial, doorLeafMaterial } from './doorLook';
 import { glowingDoor } from './doorGlow';
 import { buildSignposts, type BuiltArm } from './signposts';
@@ -633,7 +636,7 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
   // (nor behind the terrace's block from below it, nor the hall on it: its door shows its room, its panes nothing)
   const hallBack = HALL.wall - (HALL.half - HALL.inHalf);
   setMeadowOccluders([
-    ...COTTAGES.map((c) => ({
+    ...COTTAGES.filter((c) => !c.open).map((c) => ({
       x: c.x, z: c.z, turn: c.facing,
       halfW: (COTTAGE.w / 2 - 0.1) * c.size, halfD: (COTTAGE.d / 2 - 0.1) * c.size, high: (COTTAGE.h - 0.1) * c.size,
     })),
@@ -685,6 +688,7 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
     exits[id] = { at: new Vec3(p.x, 0, p.z), facing: p.facing };
   }
   for (const c of COTTAGES) {
+    if (c.open) { for (let k = 0; k < 4; k++) rng(); continue; }
     stillBuilt(scene, () => buildCottage(scene, wall, M, c, rng));
     yield;
   }
@@ -717,10 +721,12 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
   stillBuilt(scene, () => buildNoticeBoard(scene, wall, M));
   // (the places of their own, world/places/: the weapons rack; before the lamps, which keep off what stands)
   const placesFrom = scene.children.length;
-  yield* buildPlacesSteps({ scene, wall, M, obstacles, updaters });
+  const hours: PlaceKit['hours'] = [];
+  yield* buildPlacesSteps({ scene, wall, M, obstacles, updaters, chimneys, hours, raise: (...box) => levels.paint(...box) });
   markStill(scene, placesFrom);
-  const stair = [-1, 1].map((s) => buildLamp(scene, TERRACE.x + s * LAMPS.x, LAMPS.z, M, obstacles));
-  for (const { light } of stair) lights.push(light);
+  // (the second's light is the forge's fire's, world/places/forge.ts: the village has 10, and every lit program is made for that)
+  const stair = [-1, 1].map((s) => buildLamp(scene, TERRACE.x + s * LAMPS.x, LAMPS.z, M, obstacles, s < 0));
+  for (const { light } of stair) if (light) lights.push(light);
   // (the stair's lamps lit as the street lamps are, and casting as they do: lit by a point light of their own, dim
   // and never casting, the hero by one cast "no shadows FROM LIGHT, only from moon")
   const lamps = [...stair, ...stillBuilt(scene, () => [...buildStreetLamps(scene, M, obstacles), ...buildYardLamps(scene, M, obstacles)])];
@@ -826,6 +832,7 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
       M.lantern.color.copy(LANTERN_PANE.day).lerp(LANTERN_PANE.night, pools.night);
       fountainLight(dayness(hour));
       hoardLight(M, dayness(hour));
+      for (const tell of hours) tell(dayness(hour), pools.night);
     },
   };
 }
@@ -2420,6 +2427,7 @@ function houseDoor(g: Node, M: Mats, id: RoomId, face: number, signAt?: { y: num
   }, HOUSES[id].cottage! + 11);
   door.group.position.set(0, HOUSE_DOOR.sill, face);
   g.add(door.group);
+  if (id === 'merchant') shopDoorBuilt(door.group, door.leaf!, HOUSE_DOOR.wide, HOUSE_DOOR.high);
   // (the steps out from the footing, 0.1 m past the wall's face; the upper one narrower, on the lower, and its top a
   // hair under the footing's: no two of their faces lie in one plane)
   const foot = face + 0.1;
@@ -2593,7 +2601,16 @@ function sightOfThePlace(): { walls: SightWall[]; hall: Vec4; roofs: SightRoof[]
     const sin = Math.sin(c.facing);
     // (as the group's turn about y turns them)
     const turned = (x: number, z: number): [number, number] => [c.x + x * cos + z * sin, c.z - x * sin + z * cos];
-    around([turned(-halfW, -halfD), turned(halfW, -halfD), turned(halfW, halfD), turned(-halfW, halfD)]);
+    const corners = [turned(-halfW, -halfD), turned(halfW, -halfD), turned(halfW, halfD), turned(-halfW, halfD)];
+    // (an open one, the forge, hides only what's behind its back wall)
+    if (c.open) {
+      // (and has no room under its roof for the roofs' map: its floor is ground like any, and its roof opens over what
+      // of it he sees; marked as a house, the roof stood whole over him as he walked in under it)
+      const [x0, z0] = forgeToWorld(-FRAME.postX, FRAME.back), [x1, z1] = forgeToWorld(FRAME.postX, FRAME.back);
+      walls.push({ x0, z0, x1, z1 });
+      continue;
+    }
+    around(corners);
     // (a wing's footprint reaches on into the cottage it's built onto, `WING_INTO` past the wall they share: the
     // roofs' map is halfway up at a footprint's own edge, so where two met edge to edge it dipped along the shared
     // wall, and a cover over the house opened in a sliver along that line, ground within the one house's walls)
@@ -2674,10 +2691,11 @@ function buildNoticeBoard(scene: Node, wall: Wall, M: Mats): void {
 }
 
 /** A lamp post at (x, z) by the stair: where its lantern is lit (lit by the lit shaders' lamps, as a street lamp),
- *  and a point light there of no strength, one of the village's 10 (a count every lit program is made for). */
+ *  and, where `lit`, a point light there of no strength, one of the village's 10 (a count every lit program is made for). */
 function buildLamp(scene: Node, x: number, z: number, M: Mats,
-  obstacles: Obstacle[]): { light: PointLight; lantern: Vec3; post: [number, number] } {
+  obstacles: Obstacle[], lit: boolean): { light?: PointLight; lantern: Vec3; post: [number, number] } {
   const lantern = lampPost(scene, x, z, x < 0 ? 0 : Math.PI, M, obstacles);
+  if (!lit) return { lantern, post: [x, z] };
   const light = new PointLight(LAMPS.color, 0, 1, 2);
   light.position.copy(lantern);
   scene.add(light);

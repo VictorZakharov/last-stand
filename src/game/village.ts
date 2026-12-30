@@ -3,6 +3,7 @@
 // click or a tap on it from anywhere, which walks him there first); the panel or card a use opened put away as he walks
 // off; and his skills cast in the training yard alone. In the top view the pointer picks an object; in the close views
 // the one he's near, E using it.
+import { stepForge } from './smith';
 import { Box3, Color, Frustum, Mat4, Maths, Node, Ray, Raycaster, Vec2, Vec3 } from '../engine/api/index.ts';
 import { seenShareAt, sightRevision } from '../core/sight';
 import { updateAreaSight, type AreaSight } from '../core/areaSight';
@@ -764,6 +765,7 @@ export function tellSight(dt: number): void {
  *  names over the objects; nothing while the lobby isn't up. */
 export function updateVillage(dt = 0): void {
   lightLamps(dt);
+  stepForge(dt);
   tellSight(dt);
   hallInside(dt);
   const p = G.player;

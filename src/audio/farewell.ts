@@ -1,11 +1,12 @@
 // A goodbye belongs to the room being left, even if the player lets go of the door.
-import { offDuty } from '../chess/villagers';
+import { offDuty, onErrand } from '../chess/villagers';
 import { on } from '../events';
 import { HOLD_TO_USE, holdShare, objectNear } from '../game/village';
 import { G } from '../state';
 import { recording as bertram } from './bertram/poses';
 import { recording as hollis } from './hollis';
 import { recording as odo } from './odo/poses';
+import { busyGoodbye, saysGoodbye } from './odo';
 import { hush, lineBag, playVoice, prepareVoice, type Recording } from './speech';
 
 const farewells = () => ({
@@ -51,7 +52,9 @@ export function stepFarewell(playing: boolean): boolean {
   const atDoor = door?.use === 'leave' && door.room === room;
   if (!atDoor) departing = false;
   const voice = voices[room];
-  if (playing || offDuty(voice.villager)) {
+  // (at an errand of his own, Odo with his crate of swords: he has a goodbye for that alone, or none)
+  const errand = onErrand(voice.villager) ? busyGoodbye() : undefined;
+  if (playing || offDuty(voice.villager) || (errand === null && !departing)) {
     hush('farewell');
     return false;
   }
@@ -61,7 +64,11 @@ export function stepFarewell(playing: boolean): boolean {
   const holding = holdShare() > 0;
   if (!holding && Math.hypot(x - door.at[0], z - door.at[1]) > 0.95) return false;
   departing = true;
-  if (holding) {
+  if (errand) {
+    playVoice('odo', 'farewell', { ...odo(errand), lasts: true });
+    saysGoodbye(errand);
+  }
+  else if (holding) {
     const id = voice.hold();
     const line = shorts?.[id] ?? voice.recording(id);
     playVoice(voice.speaker, 'farewell', { ...line, fits: fitsHold });

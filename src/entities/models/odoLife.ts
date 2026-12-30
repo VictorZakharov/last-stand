@@ -596,6 +596,13 @@ export class OdoLife {
     this.settled = true;
   }
 
+  /** Back at his desk from an errand out of his shop (game/swordPickup.ts), all he held in its place: his day goes on
+   *  from there with the next of its beats, the same on every game of a party. */
+  backAtDesk(): void {
+    const { x, z, yaw } = this.shop.desk;
+    this.goOnFrom({ ...this.whole(), at: [x, z, yaw, 0, 0], begins: 'task', call: -1, things: [] });
+  }
+
   /** `dt` s of his day with nothing drawn: his hands never move, so what he puts down goes where he sent it. */
   live(dt: number, scene: OdoScene): void {
     this.clock += dt;

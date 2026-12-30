@@ -11,7 +11,7 @@ import { grownAhead, PuttingOn } from '../../entities/models/person/puttingOn';
 import { particles, col } from '../../fx/particles';
 import { rand } from '../../util';
 import { addressing } from '../../audio/speech';
-import { offDuty } from '../../chess/villagers';
+import { offDuty, onErrand } from '../../chess/villagers';
 import { placeLife } from '../../net/placeLife';
 import { SERVE, type OdoHeed, type OdoScene, type OdoWhole } from '../../entities/models/odoLife';
 import { heroesHere, nearestHero, Talks, type HeroHere } from '../heroesHere';
@@ -34,10 +34,14 @@ export const ahead = (): void => {
 
 /** What Odo's day goes by, as the game that leads his shop has it (net/placeLife.ts): the heroes in it, the one he has
  *  his eye on and the one who talks to him, by their games' ids, and whether
- *  he's away at a game of chess. */
+ *  he's away at a game of chess or on his errand. */
 interface Heeds extends OdoHeed { eye: string; talk: string; away: boolean }
 
 const NO_ONE_IN: Heeds = { in: 0, near: false, far: true, eye: '', talk: '', away: false };
+
+/** Out of his day in the shop: at a game of chess, or on his errand (game/swordPickup.ts). It's told as the chess is, so
+ *  his day stops and goes on at the same moment of it for the whole party. */
+const odoAway = (): boolean => offDuty('odo') || !!onErrand('odo');
 
 /** Odo set to work in his shop as built. */
 export function life(made: Built<MerchantBuilt>): Partial<Room> & { finishing(room: Room): FinishSteps<void> } {
@@ -57,7 +61,7 @@ export function life(made: Built<MerchantBuilt>): Partial<Room> & { finishing(ro
   function heedNow(heroes: readonly HeroHere[]): Heeds {
     const off = heroes.map((one) => { const at = inShop(one); return Math.hypot(at.x - front.x, at.z - front.z); });
     const eye = nearestHero(heroes, odo!.root.getWorldPosition(odoAt), heeds.eye)?.id ?? '';
-    return { in: heroes.length, near: off.some((d) => d < SERVE.near), far: off.every((d) => d > SERVE.far), eye, talk: talks.now(heeds.talk), away: offDuty('odo') };
+    return { in: heroes.length, near: off.some((d) => d < SERVE.near), far: off.every((d) => d > SERVE.far), eye, talk: talks.now(heeds.talk), away: odoAway() };
   }
   /** his shop as he sees it, by what the lead says of it */
   function scene(heroes: readonly HeroHere[]): OdoScene {
@@ -91,7 +95,7 @@ export function life(made: Built<MerchantBuilt>): Partial<Room> & { finishing(ro
       },
       cue(seen) { heeds = seen as Heeds; },
       said: (who, what) => talks.said(who, what),
-      live(dt) { if (!heeds.away && (placeLife.catchingUp || !offDuty('odo'))) him.life.live(dt, G.player ? scene(heroesHere()) : quiet); },
+      live(dt) { if (!heeds.away && (placeLife.catchingUp || !odoAway())) him.life.live(dt, G.player ? scene(heroesHere()) : quiet); },
     });
     him.life.onBeat = () => placeLife.beat('odo');
     him.life.onPass = () => placeLife.pass('odo');
@@ -99,13 +103,13 @@ export function life(made: Built<MerchantBuilt>): Partial<Room> & { finishing(ro
   b.updaters.splice(odoUpdaterAt, 0, (frameDt) => {
     talks.keep(odoTrading());
     if (!odo) return;
-    head.frame(frameDt, odo);
+    if (!onErrand('odo')) head.frame(frameDt, odo);
     const heroes = heroesHere();
     if (placeLife.leads) {
       const now = heedNow(heroes);
       if ((Object.keys(now) as (keyof Heeds)[]).some((k) => now[k] !== heeds[k])) placeLife.cue('odo', heeds = now);
     }
-    if (heeds.away || offDuty('odo')) return;
+    if (heeds.away || odoAway()) return;
     const far = !!G.camera && G.camera.position.distanceTo(odo.root.getWorldPosition(odoAt)) > ODO_FAR;
     const dt = placeLife.livedBy('odo'), sees = scene(heroes), { listener } = sees;
     odo.update(dt, sees, far);

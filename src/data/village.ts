@@ -210,9 +210,10 @@ export const ROADS: readonly { points: readonly Spot[]; width: number }[] = [
 /** The cottages: each one's middle, the way its door faces (rad about y: 0 faces +z) and its size (1 a cottage, under
  *  it a shed), and its footpath's way to a road from its door (worn into the grass), if it has one; `loft`, how much
  *  taller its walls stand for a loft inside (m, before its size); `wingOf`, the cottage it's built onto the back of, a
- *  wing of it with no door of its own (the player's living room behind the house of records, data/houses/home.ts). */
+ *  wing of it with no door of its own (the player's living room behind the house of records, data/houses/home.ts);
+ *  `open`, no house at all but a roof on posts, seen into and walked under (the blacksmith's forge, data/forge.ts). */
 export interface Cottage {
-  x: number; z: number; facing: number; size: number; path?: readonly Spot[]; loft?: number; wingOf?: number;
+  x: number; z: number; facing: number; size: number; path?: readonly Spot[]; loft?: number; wingOf?: number; open?: boolean;
 }
 
 /** a cottage's depth before its size (m: world/villagePlan.ts `COTTAGE.d`, which checks the two agree) */
@@ -233,7 +234,7 @@ function grownCottage(laid: Cottage): Cottage {
   return { ...grownAt(laid), path: laid.path?.map(grown) };
 }
 
-export const COTTAGES: readonly Cottage[] = [
+const plots: Cottage[] = [
   RECORDS_COTTAGE,
   ...([
   // (this one, the next but two and the house of records moved apart, each a street from the next: `GROWN`)
@@ -250,6 +251,15 @@ export const COTTAGES: readonly Cottage[] = [
   // (last, so no house's cottage moves: the living room's wing behind the house of records)
   wingBehind(RECORDS_COTTAGE, 0, LIVING_WING.size, LIVING_WING.loft),
 ];
+
+// Reuse the vacant shell here on the original map. On the river map the residents
+// have a separate plot. Never shift a room's index to accommodate an outdoor workshop.
+const forgePlot = grownCottage({ x: 14.6, z: -17.4, facing: -0.35, size: 0.9,
+  path: [[13.6, -14.6], [15.8, -11.4], [17.6, -7.6]], open: true });
+const vacant = plots.findIndex(c => c.x === forgePlot.x && c.z === forgePlot.z);
+if (vacant < 0) plots.push(forgePlot);
+else plots[vacant] = forgePlot;
+export const COTTAGES: readonly Cottage[] = plots;
 
 /** the campfire's middle */
 export const CAMPFIRE: Spot = grown([-9.2, 10.4]);

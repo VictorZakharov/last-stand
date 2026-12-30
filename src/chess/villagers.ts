@@ -32,3 +32,9 @@ export const villagerFor = (speaker: string) =>
 const away = new Set<Villager>();
 export function setAway(id: Villager, gone: boolean): void { if (gone) away.add(id); else away.delete(id); }
 export const offDuty = (id: Villager): boolean => away.has(id);
+
+/** out of his house on an errand (Odo fetching his swords: game/swordPickup.ts), or busy with it at home: the line said
+ *  to whoever comes to him, or null */
+const errands: Partial<Record<Villager, string>> = {};
+export function setErrand(id: Villager, line: string | null): void { if (line) errands[id] = line; else delete errands[id]; }
+export const onErrand = (id: Villager): string | null => errands[id] ?? null;

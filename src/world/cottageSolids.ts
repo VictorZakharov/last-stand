@@ -32,5 +32,5 @@ function cottageSolid(cottage: Cottage): Behind {
   return { faces, bounds, openTop: false, whole: housesWhole };
 }
 
-/** Every cottage as a solid. */
-export const cottageSolids = (): Behind[] => COTTAGES.map(cottageSolid);
+/** Open plots such as the smith's have no enclosing walls to hide the view through them. */
+export const cottageSolids = (): Behind[] => COTTAGES.filter(c => !c.open).map(cottageSolid);

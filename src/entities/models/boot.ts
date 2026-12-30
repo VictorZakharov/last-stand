@@ -28,7 +28,7 @@ const shaftR = (y: number) => { for (let i = 1; i < SHAFT.length; i++) if (y <= 
 
 /** the boot's foot: a sphere's surface laid over the last, its poles at the heel and the toe, flat underneath (the
  *  tavern's keeper's too, models/keeper.ts) */
-function foot(): Geometry {
+export function foot(): Geometry {
   const g = shapes.sphere(1, lod(28, 12), lod(24, 10)), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), t = (1 - y) / 2, rho = Math.sqrt(Math.max(0, 1 - y * y));
@@ -43,7 +43,7 @@ function foot(): Geometry {
 }
 
 /** the sole's outline round the foot, `out` past the upper (the welt), from `t0` to `t1` of the way along it */
-function sole(out: number, t0: number, t1: number, depth: number): Geometry {
+export function sole(out: number, t0: number, t1: number, depth: number): Geometry {
   const s = new Outline(), N = 14, at = (k: number) => lerp(t0, t1, k / N);
   const w = (t: number) => curve(HALF_W, t) + out, z = (t: number) => lerp(HEEL - out * 0.6, TOE + out * 0.6, t);
   // (round at the heel and the toe: the ends' points drawn in)

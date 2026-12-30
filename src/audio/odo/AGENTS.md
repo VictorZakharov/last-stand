@@ -10,6 +10,9 @@ normalized to −18 LUFS. Their mouths' tracks (`lips.json`) are made by
 - `arrive1` — [playfully] No bargains on this board.
 - `arrive2` — [warmly] Let’s see what you’ve got.
 - `arrive3` — [playfully] What’s a knight worth to you?
+- `busyblades` — Watch the blades, friend. Fresh from the forge.
+- `busyleave` — Safe travels, friend! Mind the donkey.
+- `busysoon` — One moment, please. I will be right with you.
 - `enter1` — Come in, come in! Mind the step.
 - `enter2` — Ah, a familiar sort of trouble.
 - `enter3` — Welcome! Warm yourself by the fire.

@@ -52,6 +52,7 @@ bill B IH1 L
 bit B IH1 T
 bites B AY1 T S
 bitter B IH1 T AH
+blades B L EY1 D Z
 blew B L UW1
 blue B L UW1
 board B AO1 D
@@ -139,6 +140,7 @@ do D UW1
 dog D AO1 G
 doing D UW1 IH NG
 done D AH1 N
+donkey D AO1 NG K IY
 door D AO1
 down D AW1 N
 draw D R AO1
@@ -188,6 +190,7 @@ fit F IH1 T
 foam F OW1 M
 folks F OW1 K S
 for F AO | F AH
+forge F AO1 JH
 forgot F AH G AO1 T
 fortune F AO1 CH UW N
 forty F AO1 T IY
@@ -537,6 +540,7 @@ tongue T AH1 NG
 took T UH1 K
 tore T AO1
 travelled T R AE1 V AH L D
+travels T R AE1 V AH L Z
 tree T R IY1
 trouble T R AH1 B AH L
 true T R UW1
