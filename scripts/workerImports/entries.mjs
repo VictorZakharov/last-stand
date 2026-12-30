@@ -123,6 +123,8 @@ export const ENTRIES = {
       'ui/villageMinimapRuins.ts': 'the ruins, laid on the canvas it\'s handed: no global of the page',
     },
   },
+  // Held: the Marble Bust's stone, carved from the mage's grown head, which the page hands it.
+  'src/world/bustStone.worker.ts': { held: true, allowed: {} },
   // Held: the castle's large map, painted off the page.
   'src/world/castle/map/sheet.worker.ts': {
     held: true,
@@ -146,8 +148,6 @@ export const ENTRIES = {
       'ui/minimapStamps.ts': 'pictures kept of what\'s painted, on canvases of core/canvasMaker.ts: no global of the page',
     },
   },
-  // Held: the Marble Bust's stone, carved from the mage's grown head, which the page hands it.
-  'src/world/bustStone.worker.ts': { held: true, allowed: {} },
   // Held: the chair field's room (PR 1537's demonstration); its light the village's, from world/villageLook.ts, not
   // the village's build, and its chairs drawn by the page (engine/chairField.ts), never built here.
   'src/world/houses/chairs.ts': { held: true, allowed: {} },
