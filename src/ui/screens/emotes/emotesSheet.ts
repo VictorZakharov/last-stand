@@ -1,7 +1,6 @@
 // The wheel and its touch opener, drawn by the engine. The brass dial is a cached kit picture.
 import { accent } from '../../diagFrame';
 import { HUD_ROUND } from '../../hudLook';
-import { cachedId } from '../../domCache';
 import { HUB_SHARE, sliceAngle, wheelArt } from './wheelArt';
 import { easeOut } from '../../kit/motion';
 import { Panel, layer } from '../../kit/panel';
@@ -68,11 +67,8 @@ const WHEEL_SHEET: Sheet = [
 ];
 
 /** Where the round button stands (px of the touch controls): under the chat's while that shows, else in its place. */
-function buttonTop(): number {
-  const chat = cachedId('btn-chat');
-  const chatShown = !!chat && !chat.classList.contains('hidden');
-  return CHAT_TOP + (chatShown ? BUTTON + UNDER_CHAT : 0);
-}
+const buttonTop = (button: Element): number =>
+  CHAT_TOP + (button.classList.contains('under-chat') ? BUTTON + UNDER_CHAT : 0);
 
 /** The round button that opens the wheel (touch alone shows it). */
 const OPENER: Sheet = [
@@ -80,7 +76,7 @@ const OPENER: Sheet = [
     at: '#emote-btn',
     flex: true,
     hits: true,
-    box: () => ({ position: 'absolute', inset: [buttonTop(), 'auto', 'auto', LEFT_CSS / uiScales.touch], width: BUTTON,
+    box: (button) => ({ position: 'absolute', inset: [buttonTop(button), 'auto', 'auto', LEFT_CSS / uiScales.touch], width: BUTTON,
       height: BUTTON, alignItems: 'center', justify: 'center', border: 1 }),
     look: HUD_ROUND,
     text: () => ({ size: 24, color: accent(), align: 'center', whole: true }),

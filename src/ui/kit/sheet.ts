@@ -141,7 +141,7 @@ function sameKids(was: NonNullable<Node['kidsWith']>, now: NonNullable<Node['kid
 
 /** Rule fields other than `at`, `when`, and `marks`: a rule with none of these only affects corner marks. */
 const NON_MARKS_KEYS = new Set(['box', 'look', 'text', 'ring', 'outline', 'brackets', 'paint', 'picture',
-  'hover', 'hits', 'shut', 'scrolls', 'flex', 'blocks', 'inSteps', 'lift', 'ease', 'shift', 'pulse', 'enters',
+  'hover', 'hits', 'shut', 'finger', 'scrolls', 'flex', 'blocks', 'inSteps', 'lift', 'ease', 'shift', 'pulse', 'enters',
   'animated', 'after', 'before', 'says', 'turn', 'apart']);
 const marksOnlyCache = new WeakMap<Rule, boolean>();
 
@@ -721,6 +721,7 @@ export class SheetTree implements Forwarded {
     this.switches.matched(node, rules);
     const style = gather(rules, element, round?.panel ?? null, node.state, around);
     node.hits = style.hits ?? hitsRound;
+    node.finger = style.finger;
     if (!!node.shut !== !!style.shut) {
       node.shut = !!style.shut;
       node.panel.shut(node.shut);

@@ -350,6 +350,8 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   or a box in it is lost (the hero selection's arrows, a name's number in its rhombus, Back's key).
 - **A control takes the pointer where its rule says `hits`**, or where a box round it does: the hero selection's
   room takes none (its backdrop's beneath), so its link, arrows, names and Back each say so.
+- **A control smaller than a finger takes the presses beside it on touch** (`Rule.finger`, `sheetHits.ts`), the nearest
+  of those that reach. Nothing is laid out by it, and what else is drawn there keeps its own presses.
 - **A picture of the page's SVG loads on the browser's time** (`svgArt`): the trees follow again as it loads, and
   the lab waits for any still loading before picturing the screen (`picturesLoaded`, `lab.screen`): a tree at rest
   never drew the hero's name or the arrows. Each round of `lab.screen` gives pictures 30 seconds of browser time
