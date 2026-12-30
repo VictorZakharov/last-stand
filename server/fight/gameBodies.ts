@@ -1,5 +1,6 @@
 // `measure.ts` run while building or testing, on the native fight's modules or with the Patch build's own passes.
 import { deflateRawSync } from 'node:zlib';
+import { RolldownMagicString } from 'rolldown';
 import { parseSync, Visitor } from 'rolldown/utils';
 import type { CompiledPose } from '../../src/entities/models/pose/script.ts';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -72,18 +73,19 @@ export function simulation(): Plugin {
     transform(code, id) {
       if (!id.includes('/src/entities/models/') || !code.includes('foePose(')) return;
       // Each body's pose is already compiled and indexed by its model id.
-      const cuts: [number, number][] = [];
+      const edited = new RolldownMagicString(code);
       new Visitor({
         CallExpression(node) {
           if (node.callee.type !== 'Identifier') return;
           if (node.callee.name === 'foePose' || node.callee.name === 'compilePose') {
             const text = node.arguments[0];
-            cuts.push([text.start, text.end]);
-          } else if (node.callee.name === 'treantPose') cuts.push([node.start, node.end]);
+            edited.overwrite(text.start, text.end, "''");
+          } else if (node.callee.name === 'treantPose') edited.overwrite(node.start, node.end, "''");
         },
       }).visit(parseSync(id, code).program);
-      for (const [start, end] of cuts.reverse()) code = code.slice(0, start) + "''" + code.slice(end);
-      return code;
+      const map = this.environment.config.build.sourcemap
+        ? edited.generateMap({ source: id, hires: 'boundary', includeContent: true }).toString() : null;
+      return { code: edited.toString(), map };
     },
   };
 }

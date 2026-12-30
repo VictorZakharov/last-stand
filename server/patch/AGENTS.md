@@ -44,7 +44,7 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
 - `compare.mjs` plays two builds at the same fights, every boss, a crowd and AI parties in both arenas, and fails where
   one says anything the other doesn't: `node server/patch/compare.mjs <other>/fight.js` (under a minute; `--canary`),
   for a change that should alter nothing. For the other side, build an older `server/patch` in a folder beside this one.
-- `crowd.ts` keeps JS enemy movement, separation and poses. The headless worker has only the pose and navigation Wasm and its
+- `../fight/crowd.ts` keeps CPU enemy movement, separation and scripted poses for both room builds. The headless worker has only the pose and navigation Wasm and its
   bodyAsOne swap returns no swarm data. Keep the first rig build, even for unpooled foes, for its seeded draws.
   `isSwarmCoreFrameActive` stays false here. `chooseCoreFlow` requires Wasm and must never run in a Patch room.
 - `display.ts` skips the atlas, health bar art and camera fades. Keep the game's floatText random offsets,
@@ -58,7 +58,7 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
 - `entry.ts`: what the game keeps from step to step for speed must start afresh each step here, or a save can't hold
   it: the foes' grid (`world/foeGrid.ts`), reused over steps since 2026-12-24, is met in the order it was last built in,
   and 11 tests' restored fights parted from the ones they were saved from (`stepFight` ends by `markFoeGridDirty`). The
-  required PR job runs the typecheck and 1 MB build, then `crowd.test.mjs` and `native.test.mjs` on the emitted server.
+  required PR job runs `npm run build:patch` (types, 1 MB server limit and player package), then `crowd.test.mjs` and `native.test.mjs` on the emitted server.
   Run the full `npm run patch:test` locally
   after a change to the fight, or to a module `presentation.ts` swaps out (before that check, two merges added
   exports its stand-ins lacked, and it no longer built;

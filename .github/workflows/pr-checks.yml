@@ -57,8 +57,8 @@ jobs:
 
       # Keep these in the required job. A green browser preview says nothing
       # about the standalone room, its byte limit or recovery from a save.
-      - name: Patch server - type-check and enforce the 1,000,000 byte limit
-        run: npx tsc -p server/patch && npm run patch:server
+      - name: Patch server - type-check, enforce the 1,000,000 byte limit and verify the player
+        run: npm run build:patch
 
       - name: Patch server - restore both arenas and compare with the native fight
         run: node --test server/patch/crowd.test.mjs server/patch/native.test.mjs

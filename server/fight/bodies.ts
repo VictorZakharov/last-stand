@@ -2,7 +2,13 @@
 // them. The models build all of it in one function, so this pass takes the Sculpt calls out of the source, then
 // whatever only fed them, over and over until nothing is left unused. Seeded draws stay in their order, as the later
 // joints are placed by them. `bodies.test.mjs` poses every model beside the game's own and compares each joint.
+import { resolve } from 'node:path';
 import { parseSync } from 'rolldown/utils';
+
+// Neither deployed server packs rigs for the renderer. The reference worker keeps the whole game.
+const crowd = new Set([
+  'engine/crowd', 'entities/models/pose/crowd', 'entities/models/swarmBank', 'entities/swarmCoreBridge', 'entities/swarmWasm',
+].map(name => resolve(import.meta.dirname, '../../src', name + '.ts').replaceAll('\\', '/')));
 
 /** A parser's node, read loosely: this pass follows names and positions alone. */
 type Node = { type: string; start: number; end: number } & Record<string, any>;
@@ -274,9 +280,10 @@ function rootCall(node: Node): boolean {
   return node.type === 'MemberExpression' && rootCall(node.object);
 }
 
-/** The source of a foe's model with its surface out, or nothing where the file sculpts none. */
+/** Remove surface construction and redirect the renderer's crowd modules to the CPU fallback. */
 export function bodyAlone(code: string, id: string): string | undefined {
   const source = id.replaceAll('\\', '/');
+  if (crowd.has(source)) return `export * from ${JSON.stringify(resolve(import.meta.dirname, 'crowd.ts'))};`;
   if (!source.includes('/src/entities/models/') || !/\bSculpt\b[^}]*\} from '\.\/shapes'/.test(code)) return;
   for (let at = code, pass = 0; pass < 40; pass++) {
     const next = new Pass(at, id).run();

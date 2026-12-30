@@ -1,5 +1,5 @@
-// No engine or WASM memory is installed in a fight worker. Use the same script poses, enemy updates and
-// separation as the native fallback. Keep rigPool's first model build (including its seeded draws).
+// Fight workers have the simulation Wasm, without the renderer's crowd memory. Keep script poses,
+// enemy updates, separation and rigPool's first model build (including its seeded draws).
 import type * as Bank from '../../src/entities/models/swarmBank';
 import type * as Core from '../../src/entities/swarmCoreBridge';
 import type * as Crowd from '../../src/engine/crowd';
@@ -33,7 +33,7 @@ export const clearSwarmCore: typeof Core.clearSwarmCore = skip;
 export const releaseSwarmCoreSlot: typeof Core.releaseSwarmCoreSlot = skip;
 
 // Only reachable inside a WASM update. Fail loudly if that changes.
-function noWasm(): never { throw new Error('Patch has no WASM crowd'); }
+function noWasm(): never { throw new Error('Headless fights have no WASM crowd'); }
 export const swarmFocusParams: typeof Bank.swarmFocusParams = noWasm;
 export const setFeaturedLiveIds: typeof Bank.setFeaturedLiveIds = noWasm;
 export const markWasmSeparated: typeof Wasm.markWasmSeparated = noWasm;

@@ -16,6 +16,9 @@ the servers' [`server/AGENTS.md`](../AGENTS.md).
   battleground's build to under 1). `whole.config.ts` is the build with nothing cut: `lab fight` fights room 1's whole
   twin on it, from its seed, and fails if the two come to other fights, and the Patch build is held to it too
   (`server/patch/native.test.mjs`). `server/patch/bodies.test.mjs` holds every foe's joints against the game's.
+- `crowd.ts` is shared by the two deployed servers through `bodyAlone`. Both use the CPU crowd path. A direct import
+  of the renderer's palette or clip code would require the browser bindings in a headless room. The uncut worker
+  stays independent for the comparison tests. Check the deployed build with `npm run fight:test`.
 - `fullMesh.ts`: the worker keeps the full bone meshes. Loading the Twins used to import
   `meshoptimizer/simplifier` at runtime. Only a checkout has the package. The image has the bundle alone.
   The build now checks every chunk's static and dynamic imports. Check the Twins with

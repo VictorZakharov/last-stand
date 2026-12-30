@@ -1,4 +1,5 @@
 import { defineConfig, transformWithOxc, type IndexHtmlTransformContext, type Plugin } from 'vite';
+import { minifySync } from 'rolldown/utils';
 import { createHash } from 'node:crypto';
 import { execSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -147,6 +148,9 @@ function buildVersion(): Plugin {
 
 // Vite builds each module worker independently. Keep the identical generated
 // browser module in one content-addressed file for the page, workers and PWA.
+// Emitted assets skip Vite's JS minifier. Strip generator comments (including
+// documentation URLs) once for the whole build, before hashing the module.
+let sharedBrowser: { input: string; source: string; file: string } | undefined;
 function browserBindings(page: boolean): Plugin {
   const id = 'virtual:bulwark-browser';
   let file = '';
@@ -158,9 +162,16 @@ function browserBindings(page: boolean): Plugin {
       if (!path.endsWith('/src/engine/pkg/bulwark.js')) return;
       const at = code.indexOf('// Generated browser bindings.');
       if (at < 0) throw Error('Missing generated Bulwark browser bindings');
-      const source = code.slice(at);
-      file = 'bulwark-browser-' + createHash('sha256').update(source).digest('hex').slice(0, 16) + '.js';
-      if (page) this.emitFile({ type: 'asset', fileName: 'assets/' + file, source });
+      const input = code.slice(at);
+      if (sharedBrowser?.input !== input) {
+        const built = minifySync('bulwark-browser.js', input, { module: true });
+        if (built.errors.length) throw Error(built.errors[0].message);
+        const source = built.code;
+        const hash = createHash('sha256').update(source).digest('hex').slice(0, 16);
+        sharedBrowser = { input, source, file: 'bulwark-browser-' + hash + '.js' };
+      }
+      file = sharedBrowser.file;
+      if (page) this.emitFile({ type: 'asset', fileName: 'assets/' + file, source: sharedBrowser.source });
       return code.slice(0, at) + `export * from '${id}';\n`;
     },
     resolveId(name) {
