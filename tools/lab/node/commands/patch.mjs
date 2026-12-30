@@ -41,6 +41,12 @@ function report(name, result) {
         + ` continuously, averaging ${whole(controls.average)} ms of handler CPU per second during that stretch.`);
     }
   }
+  if (result.paced) {
+    const { ticks, late, p99, most, rss, elapsed, writes, lateWrites, throttles } = result.paced;
+    lines.push(`  ${ticks} combat ticks in ${elapsed.toFixed(2)} s. Handler p99 ${p99.toFixed(2)} ms,`
+      + ` worst ${most.toFixed(2)} ms, ${late} over 33.33 ms. Peak worker RSS ${whole(rss / 1024)} MiB.`);
+    lines.push(`  ${lateWrites} of ${writes} checkpoint ticks over budget. Quota throttles in combat: ${throttles}.`);
+  }
   if (result.poses) lines.push('  Foes at checkpoints (pose scripts / bodies): ' + result.poses);
   if (recovery) {
     lines.push(cost('Recovery', recovery));
@@ -61,6 +67,8 @@ export default {
     built: { kind: 'text', usage: 'folder', help: 'use a saved build containing room.js, skipping the server build' },
     unseen: { kind: 'switch', help: 'with --active, send hidden heroes less often but steer at full rate' },
     biome: { kind: 'choice', choices: ['forest', 'crypt'], usage: 'forest|crypt', help: 'only this arena (default both)' },
+    cpus: { kind: 'number', usage: 'n', help: 'Docker CPU quota in cores (default 1)' },
+    docker: { kind: 'switch', help: 'pace the local fight at 30 Hz in an offline node:24-alpine container' },
     full: { kind: 'switch', help: 'require 64 players steering and attacking four live Expert AI heroes together' },
     groups: { kind: 'number', usage: '1|2', default: 1, help: '2: one room with a group in each arena at once, 32 players each' },
     player: { kind: 'switch', help: 'after build and build:patch, play a private room in two browser pages and compare the web build' },
@@ -71,7 +79,14 @@ export default {
     seconds: { kind: 'number', usage: 'n', help: 'how long it is fought (10 seconds, 20 with --full)' },
     wave: { kind: 'number', usage: 'n', help: 'the wave fought (1, or 119 with --full)' },
   },
-  async run({ biome, groups, ai, profile, recover, player, part, wave, seconds, active, built, unseen, poses, full }) {
+  async run(options) {
+    const { biome, groups, profile, recover, player, part, built, unseen, poses, full, docker } = options;
+    let { ai, wave, seconds, active } = options;
+    const { cpus } = options;
+    if (cpus !== undefined && (!docker || !Number.isFinite(cpus) || cpus <= 0)) {
+      throw Error('--cpus requires --docker and a positive CPU quota');
+    }
+    if (docker && (player || profile)) throw Error('--docker measures a built room without --player or --profile');
     if (full) {
       if (groups !== 1 || player) throw Error('--full needs one group in the local handler test');
       active = true;
@@ -94,17 +109,21 @@ export default {
     const entry = pathToFileURL(resolve(REPO, built || 'server/patch/dist/server', 'room.js')).href;
     if (built) console.log('Using existing handlers from ' + entry);
     console.log('Local time in the handlers (ms), 64 players in a room. No Patch network or persistence.');
+    if (docker) console.log(`Offline Docker, CPU quota ${cpus ?? 1}, 512 MiB. Main fight at 30 Hz.`);
     if (profile) console.log('Profiling a readable build. Run again without --profile to measure the upload.');
     let failed = false;
     for (const room of rooms({ biome, groups, wave, ai, full })) {
       const flags = profile
         ? ['--cpu-prof', '--cpu-prof-dir=' + join(OUT, 'profile'), `--cpu-prof-name=patch-${room.name.replace(' ', '-')}.cpuprofile`]
         : [];
-      const plan = JSON.stringify({ groups: room.groups, seconds, active, recover, unseen, entry, poses });
-      const { stdout } = await run(process.execPath, [...flags, 'tools/lab/node/patchRoom.mjs', plan], {
-        cwd: REPO, timeout: 60000 + seconds * 2000,
-      });
-      const result = JSON.parse(stdout);
+      const plan = { groups: room.groups, seconds, active, recover, unseen, entry, poses };
+      let result;
+      if (docker) result = await (await import('../patchDocker.mjs')).dockerRoom(plan, cpus);
+      else {
+        const args = [...flags, 'tools/lab/node/patchRoom.mjs', JSON.stringify(plan)];
+        const { stdout } = await run(process.execPath, args, { cwd: REPO, timeout: 60000 + seconds * 2000 });
+        result = JSON.parse(stdout);
+      }
       console.log(report(room.name, result));
       const busiest = Math.max(result.setup.handlers, result.recovery?.handlers ?? 0);
       if (busiest >= BUDGET_MS) console.warn(`Reached the approximate ${BUDGET_MS} ms room CPU budget here.`);

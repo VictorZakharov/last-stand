@@ -1,6 +1,6 @@
 # `lab patch`
 
-`npm run lab -- patch [--biome crypt|forest] [--groups 1|2] [--full] [--ai] [--active] [--unseen] [--built folder] [--wave n] [--seconds n] [--recover] [--poses] [--profile]`
+`npm run lab -- patch [--biome crypt|forest] [--groups 1|2] [--docker] [--cpus n] [--full] [--ai] [--active] [--unseen] [--built folder] [--wave n] [--seconds n] [--recover] [--poses] [--profile]`
 builds the optional server, then runs the emitted handlers locally in a fresh Node process for each room. Use
 `--profile` to see the functions in `out/profile/patch-<room>.cpuprofile`. That run leaves a readable build in
 server/patch/dist. Rebuild without the flag for size or timing comparisons. Use `--built server/patch/dist/server`
@@ -34,6 +34,20 @@ stretch. The combat peak still includes the part of the fight before all players
 
 As a negative check, add `--biome crypt --wave 39`. With this seed fewer than 64 foes are available together,
 so the command must fail even though everyone joins. Two groups of 32 cannot satisfy this check either.
+
+## Local Docker
+
+`npm run lab -- patch --docker --full --unseen --recover --poses` uses the local Linux Docker engine
+and the installed `node:24-alpine` image. It never pulls an image. The host builds the handlers and rolls
+the heroes' gear. Each room gets a fresh, unprivileged container with no network, read-only inputs, 512 MiB
+of memory and a one-CPU quota. Use `--cpus 2` to check sensitivity to that quota. The quota covers the whole
+container, including Node's helper threads and the simulated players. No account or release is involved.
+
+The setup and main fight follow a 30 Hz monotonic clock, catching up after a slow tick. The lab reports elapsed
+handler time for all combat ticks, including how many ran over 33.33 ms and how many of those wrote checkpoints.
+The quota count comes from Linux cgroup v2 when available. The peak resident memory covers the worker before
+checkpoint decoding and recovery. The recovery replay runs at simulation speed in a second process. The lab
+simulates SDK calls in memory. No browser clients, network transit or platform persistence are included.
 
 ## Recovery and CPU
 
