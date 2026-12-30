@@ -452,7 +452,7 @@ function reliquaryFrame(e: Enemy): void {
   if (e.action?.name !== 'mend') return;
   if (!e.net && e.frozen > 0) { e.cancelAction(); return; }
   const s = partnerOf(e);
-  if (!s || Math.random() > 0.5) return;
+  if (import.meta.env?.FIGHT_SERVER || !s || Math.random() > 0.5) return;
   _a.set(e.pos.x, 3.2, e.pos.z); _b.set(s.pos.x, 2.6, s.pos.z);
   const k = Math.random();
   particles.glow.spawn({

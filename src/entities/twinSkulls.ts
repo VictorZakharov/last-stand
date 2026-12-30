@@ -323,7 +323,7 @@ function flyArc(thrown: SkullThrown, skull: Node, mark: SoftDisc, ox: number, oy
       t = Math.min(flight, t + dt);
       skull.position.set(ox + vx * t, oy + vy * t - 0.5 * FALL * t * t, oz + vz * t);
       skull.rotation.set(t * 9, Math.atan2(vx, vz), t * 3);
-      particles.glow.spawn({ x: skull.position.x, y: skull.position.y, z: skull.position.z, vx: -vx * 0.05, vy: 0.2, vz: -vz * 0.05,
+      if (!import.meta.env?.FIGHT_SERVER) particles.glow.spawn({ x: skull.position.x, y: skull.position.y, z: skull.position.z, vx: -vx * 0.05, vy: 0.2, vz: -vz * 0.05,
         life: 0.3, size: 0.3, sizeEnd: 0.05, color: tail, colorEnd: end });
       mark.glow(radius, 0.35 * Math.min(1, t / flight));
       if (t < flight) return true;
@@ -363,7 +363,7 @@ function bombLies(thrown: SkullThrown, foe: Enemy | null, damage: number, mark: 
       mark.glow(radius, 0.3 + 0.15 * hot);
       closing.glow(radius * (1 - 0.82 * hot), 0.15 + 0.6 * hot);
       skull.rotation.set(rest.x, rest.y, rest.z + Math.sin(t * (6 + hot * 8)) * 0.06 * hot);
-      if (Math.random() < 0.2 + hot * 0.5) {
+      if (!import.meta.env?.FIGHT_SERVER && Math.random() < 0.2 + hot * 0.5) {
         particles.glow.spawn({ x, y: y + 0.2, z, vx: (Math.random() - 0.5) * 1.2, vy: 1.5 + Math.random() * 1.5, vz: (Math.random() - 0.5) * 1.2,
           life: 0.5, size: 0.14, sizeEnd: 0.02, color: col(light, 3), colorEnd: col(0x401000, 0.3), gravity: 2 });
       }
@@ -477,7 +477,7 @@ function poisonCloud(thrown: SkullThrown, foe: Enemy | null, damage: number, mar
       mark.glow(P.radius, fade * (0.28 + 0.05 * Math.sin(t * 2.4)));
       dense.glow(P.radius * 0.55, fade * 0.3);
       gasFrom(skull, light, fade);
-      if (Math.random() < 0.45) {
+      if (!import.meta.env?.FIGHT_SERVER && Math.random() < 0.45) {
         // (drifting gas over its reach, more of it near the skull)
         const a = Math.random() * Math.PI * 2, r = Math.pow(Math.random(), 0.8) * P.radius * 0.92;
         particles.smoke.spawn({ x: x + Math.sin(a) * r, y: y + 0.2, z: z + Math.cos(a) * r, vx: Math.sin(a) * 0.15, vy: 0.35, vz: Math.cos(a) * 0.15,
@@ -511,7 +511,7 @@ function poisonCloud(thrown: SkullThrown, foe: Enemy | null, damage: number, mar
 
 /** Gas let out of the poison skull's eyes and jaw, as it lies. */
 function gasFrom(skull: Node, light: number, fade: number): void {
-  if (Math.random() > 0.6) return;
+  if (import.meta.env?.FIGHT_SERVER || Math.random() > 0.6) return;
   const [ex, ey, ez] = GAS_FROM[Math.floor(Math.random() * GAS_FROM.length)];
   skull.localToWorld(_gas.set(ex, ey, ez));
   particles.smoke.spawn({ x: _gas.x, y: _gas.y, z: _gas.z, vx: (Math.random() - 0.5) * 0.3, vy: 0.7, vz: (Math.random() - 0.5) * 0.3,

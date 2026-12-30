@@ -184,9 +184,11 @@ const skill: InstantSkill = {
     let unlit = () => {};
 
     // the wedge of force in front of the charge
-    const wedge = slashMesh(WEDGE, 0.55, EMBER, true);
-    wedge.mesh.scale.setScalar(1.25);
-    G.scene.add(wedge.mesh);
+    const wedge = import.meta.env?.FIGHT_SERVER ? null : slashMesh(WEDGE, 0.55, EMBER, true);
+    if (wedge) {
+      wedge.mesh.scale.setScalar(1.25);
+      G.scene.add(wedge.mesh);
+    }
 
     const run = Math.max(RUN, def.range / def.speed), dur = BRACE + run;
     sfx.bullRush(BRACE, run);
@@ -200,29 +202,31 @@ const skill: InstantSkill = {
       if (d && player.local && player.eyes) chargeView(d.t, BRACE, run, STRIDES);
       if (arrived || !d) return;
       if (d.t < BRACE) return;
-      if (!launched) { launched = true; launch(p.clone(), dir, player.eyes); if (!player.eyes) unlit = lightHim(player.obj.position, dir); if (player.local) addShake(0.2); }
-      // each stride lands hard (the last is the skid's)
-      const at = Math.floor(((d.t - BRACE) / run) * STRIDES);
-      if (at > steps && at < STRIDES) { steps = at; footfall(p.clone(), dir, steps % 2 ? 1 : -1, player.eyes); if (player.local) addShake(0.06); }
-      // through the eyes: the view widens with the speed, and streaks of air rush at it from ahead (the
-      // ones round the body start inside the camera, where particles fade out)
-      const eyes = player.eyes;
-      if (player.local) kickFov(9);
-      // dust kicked up and a scorched skid behind; streaks of air rush past
-      if ((dust -= G.dt) <= 0) { dust = eyes ? 0.028 : 0.014; if (eyes) rushPastEyes(p, dir); else chargeWake(p, dir); }
-      tear(p);
-      // sparks streaming off the leading shoulder and the wedge
-      for (let i = 0; i < 2; i++) particles.glow.spawn({
-        x: p.x + dir.x * 0.5 + rand(-0.25, 0.25), y: rand(1.1, 1.5), z: p.z + dir.z * 0.5 + rand(-0.25, 0.25), vx: -dir.x * rand(4, 8) + rand(-1, 1), vy: rand(0, 1.5), vz: -dir.z * rand(4, 8) + rand(-1, 1),
-        life: rand(0.2, 0.35), size: rand(0.03, 0.05), sizeEnd: 0, color: col(0xffd090, 2), colorEnd: col(0xa03010, 0.2),
-      });
-      if ((scrape -= G.dt) <= 0) { scrape = 0.09; scorchMark(p, { size: 1.8, life: 2.5, opacity: 0.5 }); }
-      for (let i = 0; i < 4; i++) {
-        const side = rand(-0.6, 0.6), up = rand(0.3, 1.8);
-        particles.glow.spawn({
-          x: p.x - dir.z * side + dir.x * 0.8, y: up, z: p.z + dir.x * side + dir.z * 0.8, vx: -dir.x * rand(10, 16), vz: -dir.z * rand(10, 16),
-          life: rand(0.08, 0.16), size: rand(0.03, 0.06), sizeEnd: 0, color: col(0xffe0b0, 1.6), colorEnd: col(0x803010, 0.2),
+      if (!import.meta.env?.FIGHT_SERVER) {
+        if (!launched) { launched = true; launch(p.clone(), dir, player.eyes); if (!player.eyes) unlit = lightHim(player.obj.position, dir); if (player.local) addShake(0.2); }
+        // each stride lands hard (the last is the skid's)
+        const at = Math.floor(((d.t - BRACE) / run) * STRIDES);
+        if (at > steps && at < STRIDES) { steps = at; footfall(p.clone(), dir, steps % 2 ? 1 : -1, player.eyes); if (player.local) addShake(0.06); }
+        // through the eyes: the view widens with the speed, and streaks of air rush at it from ahead (the
+        // ones round the body start inside the camera, where particles fade out)
+        const eyes = player.eyes;
+        if (player.local) kickFov(9);
+        // dust kicked up and a scorched skid behind; streaks of air rush past
+        if ((dust -= G.dt) <= 0) { dust = eyes ? 0.028 : 0.014; if (eyes) rushPastEyes(p, dir); else chargeWake(p, dir); }
+        tear(p);
+        // sparks streaming off the leading shoulder and the wedge
+        for (let i = 0; i < 2; i++) particles.glow.spawn({
+          x: p.x + dir.x * 0.5 + rand(-0.25, 0.25), y: rand(1.1, 1.5), z: p.z + dir.z * 0.5 + rand(-0.25, 0.25), vx: -dir.x * rand(4, 8) + rand(-1, 1), vy: rand(0, 1.5), vz: -dir.z * rand(4, 8) + rand(-1, 1),
+          life: rand(0.2, 0.35), size: rand(0.03, 0.05), sizeEnd: 0, color: col(0xffd090, 2), colorEnd: col(0xa03010, 0.2),
         });
+        if ((scrape -= G.dt) <= 0) { scrape = 0.09; scorchMark(p, { size: 1.8, life: 2.5, opacity: 0.5 }); }
+        for (let i = 0; i < 4; i++) {
+          const side = rand(-0.6, 0.6), up = rand(0.3, 1.8);
+          particles.glow.spawn({
+            x: p.x - dir.z * side + dir.x * 0.8, y: up, z: p.z + dir.x * side + dir.z * 0.8, vx: -dir.x * rand(10, 16), vz: -dir.z * rand(10, 16),
+            life: rand(0.08, 0.16), size: rand(0.03, 0.06), sizeEnd: 0, color: col(0xffe0b0, 1.6), colorEnd: col(0x803010, 0.2),
+          });
+        }
       }
       hurtPropsIn(player, p.x, p.z, REACH, PROP_DAMAGE.trample, struck);
       // (a foe the ones it carries run into is met too: carried on with them, not shoved aside off them)
@@ -235,7 +239,7 @@ const skill: InstantSkill = {
         riding.push(e);
         // (one scooped up before him has its heels off the ground)
         const side = Math.abs((e.pos.x - p.x) * dir.z - (e.pos.z - p.z) * dir.x);
-        if (side > e.radius && Math.random() < G.dt * (player.eyes ? 22 : 40)) heelDust(e.pos, dir);
+        if (!import.meta.env?.FIGHT_SERVER && side > e.radius && Math.random() < G.dt * (player.eyes ? 22 : 40)) heelDust(e.pos, dir);
         const pad = e.radius + touch;
         if (e.pos.x - pad < minX) minX = e.pos.x - pad;
         if (e.pos.x + pad > maxX) maxX = e.pos.x + pad;
@@ -294,6 +298,7 @@ const skill: InstantSkill = {
     if (player.eyes) airPast(() => _eyes.copy(player.obj.position).setY(player.obj.position.y + player.model.height * 0.92), dir, running);
     // (its own speed, which its load takes shares of)
     const full = { x: myDash?.vx ?? 0, z: myDash?.vz ?? 0 };
+    if (!wedge) return;
     let t = 0;
     addEffect({
       update(dt) {

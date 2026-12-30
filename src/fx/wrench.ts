@@ -7,6 +7,7 @@ import { col, particles } from './particles';
 
 /** `foe` turned, `light` of its light. */
 export function wrenched(foe: Enemy, light: number): void {
+  if (import.meta.env?.FIGHT_SERVER) return;
   const around = foe.radius + 0.25, high = Math.min(1.9, foe.height);
   for (let i = 0; i < 90; i++) {
     const at = i / 90 * TAU * 2, x = Math.sin(at), z = Math.cos(at), fast = rand(3.2, 5.2);

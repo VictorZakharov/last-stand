@@ -1030,6 +1030,7 @@ export function breathAt(id: number, x: number, z: number, from: number, to: num
 
 /** A frame of its breath's flames: streaming out of its muzzle along `angle`, spreading as they go, smoke over them. */
 function stream(mouth: Node | undefined, angle: number, x: number, z: number): void {
+  if (import.meta.env?.FIGHT_SERVER) return;
   const from = mouth ? mouth.getWorldPosition(new Vec3()) : new Vec3(x, 3, z);
   const dx = Math.sin(angle), dz = Math.cos(angle);
   for (let i = 0; i < 8; i++) {

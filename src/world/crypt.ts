@@ -1118,7 +1118,7 @@ function buildBeacon(scene: Node, x: number, z: number, stone: Material, iron: M
   light.position.set(x, 2.0, z);
   scene.add(light);
   const due = runPhase({ acc: 0 });
-  updaters.push((dt, t) => {
+  if (!import.meta.env.SSR) updaters.push((dt, t) => {
     const f = Math.sin(t * 2.1 + x) * 0.65 + Math.sin(t * 4.3 + z) * 0.35;
     light.intensity = 13 + f * 1.25;
     core.scale.setScalar(1 + f * 0.12);
@@ -1230,7 +1230,7 @@ function buildCandles(scene: Node, spots: [number, number, number][], rng: () =>
   sticks.castShadow = true;
   scene.add(sticks, flames);
   const due = runPhase({ acc: 0, flameAcc: 1 / 30 });
-  updaters.push((dt, t) => {
+  if (!import.meta.env.SSR) updaters.push((dt, t) => {
     due.flameAcc += dt;
     if (due.flameAcc >= 1 / 30) {
       due.flameAcc %= 1 / 30;

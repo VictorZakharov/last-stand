@@ -59,7 +59,7 @@ function skyShard(): Geometry {
   geo.computeVertexNormals();
   return geo;
 }
-const meteorGeo = skyShard();
+const meteorGeo = import.meta.env?.FIGHT_SERVER ? undefined : skyShard();
 let meteorMat: LitMaterial | null = null;
 const _up = new Vec3(0, 1, 0);
 
@@ -70,6 +70,23 @@ const getMeteorMat = () => meteorMat ??= new LitMaterial({ color: 0x41eac0, vert
 interface Fall { blasted: Set<object>; judged: Set<Enemy>; area: Threat }
 
 function dropMeteor(player: Player, def: Def, landing: Vec3, delay: number, fall: Fall): void {
+  const view = import.meta.env?.FIGHT_SERVER ? undefined : fallingCrystal(landing, def, delay);
+  let t = -delay, landed = false;
+  addEffect({
+    update(dt) {
+      t += dt;
+      if (t < 0) return true;
+      if (landed) return false;
+      const k = Math.min(1, t / def.falls);
+      view?.draw(k, dt);
+      if (k >= 1) { landed = true; impact(player, def, landing, fall); }
+      return true;
+    },
+    dispose: view?.dispose,
+  });
+}
+
+function fallingCrystal(landing: Vec3, def: Def, delay: number) {
   const meteor = new Mesh(meteorGeo, getMeteorMat());
   meteor.name = 'Starfall: crystal';
   const group = new Node();
@@ -83,27 +100,19 @@ function dropMeteor(player: Player, def: Def, landing: Vec3, delay: number, fall
   group.quaternion.setFromUnitVectors(_up, dir.clone().negate());
   const marker = glyphMarker(landing, { radius: def.radius * 0.55, color: COLOR, intensity: 0.9, life: delay + def.falls });
 
-  let t = -delay, landed = false;
-  addEffect({
-    update(dt) {
-      t += dt;
-      if (t < 0) return true;
-      if (landed) return false;
+  return {
+    draw(k: number, dt: number) {
       group.visible = true;
-      const k = Math.min(1, t / def.falls);
       group.position.lerpVectors(start, landing, k * k);
       meteor.rotation.y += dt * 14;
-      if (k >= 1) { landed = true; marker.cancel(); impact(player, def, landing, fall); }
-      return true;
+      if (k >= 1) marker.cancel();
     },
     dispose() { G.scene.remove(group); },
-  });
+  };
 }
 
-/** A crystal's impact at `p`, one of its cast's (`fall`). */
-function impact(player: Player, def: Def, p: Vec3, fall: Fall): void {
+function showImpact(p: Vec3, def: Def): void {
   spellSeal('star', p, ICE, def.radius * 0.9);
-  const { blasted, judged } = fall;
   const at = new Vec3(p.x, p.y + 0.3, p.z);
   shockwave(p, { color: COLOR, intensity: 1.3, from: 0.4, to: def.radius * 1.25, life: 0.35, y: p.y + 0.06 });
   crackDecal(p, { size: def.radius * 0.95, color: COLOR, intensity: 2.2, life: 3.5 });
@@ -127,6 +136,12 @@ function impact(player: Player, def: Def, p: Vec3, fall: Fall): void {
   flash({ color: COLOR, intensity: 14, distance: 5, life: 0.3, pos: { x: p.x, y: p.y + 1.5, z: p.z } });
   addShake(0.16);
   sfx.starfallImpact();
+}
+
+/** A crystal's impact at `p`, one of its cast's (`fall`). */
+function impact(player: Player, def: Def, p: Vec3, fall: Fall): void {
+  if (!import.meta.env?.FIGHT_SERVER) showImpact(p, def);
+  const { blasted, judged } = fall;
   hurtPropsIn(player, p.x, p.z, def.radius * 0.8, PROP_DAMAGE.blast);
   const foes: Enemy[] = [];
   queryFoeRadius(p.x, p.z, def.radius, foes);

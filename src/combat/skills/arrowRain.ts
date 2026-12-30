@@ -36,7 +36,7 @@ import type { Enemy } from '../../entities/enemy';
 import type { Player } from '../../entities/player';
 import type { ChannelSkill, Needs } from './types';
 
-const COMBAT_VIEW = !import.meta.env?.SSR || !import.meta.env.PATCH_ROOM;
+const COMBAT_VIEW = !import.meta.env?.FIGHT_SERVER;
 
 type Def = Needs<'damage' | 'radius' | 'range' | 'minRange' | 'missiles'>;
 

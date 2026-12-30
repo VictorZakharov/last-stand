@@ -62,6 +62,7 @@ const skill: InstantSkill = {
     }
     // keep turning towards the aim while charging
     c?.target.copy(player.aim);
+    if (import.meta.env?.FIGHT_SERVER) return;
     // motes stream into the weapon (each of two), faster and hotter as the charge builds
     const tips = [player.castPoint], off = player.model.offTip;
     if (off) tips.push(off.getWorldPosition(new Vec3()));

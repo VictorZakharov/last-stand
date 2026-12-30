@@ -11,13 +11,13 @@ import { burst, smokePuff } from './particles';
 import { G } from '../state';
 import { additive, nearGlow } from '../core/materials';
 import { canvasOf, ctx2d, radialBand, radialDecal, runeCircle, textureFromCanvas } from '../core/textures';
-import { rand, skipVisualRolls } from '../util';
+import { rand } from '../util';
 import { groundHeight } from '../world/ground';
 import { tunable } from '../core/tuning';
 import { scorchMark } from './marks';
 import type { Effect } from '../types';
 
-const COMBAT_VIEW = !import.meta.env?.SSR || !import.meta.env.PATCH_ROOM;
+const COMBAT_VIEW = !import.meta.env?.FIGHT_SERVER;
 
 /** Positions accept any {x, z} with optional y (ground height). */
 type Pos = { x: number; y?: number; z: number };
@@ -674,30 +674,28 @@ const FIRE_STEP = 0.85;
  * each for the whole line, and the particle pools: nothing to compile.
  */
 export function fireLine(x0: number, z0: number, x1: number, z1: number, reach: number, life: number): Effect {
+  if (!COMBAT_VIEW) return unseen;
   const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / FIRE_STEP));
-  const view = COMBAT_VIEW ? fireView(x0, z0, x1, z1, reach, life, n) : undefined;
-  if (!view) skipVisualRolls(n + 1); // one phase for each fire, including the end
+  const view = fireView(x0, z0, x1, z1, reach, life, n);
   let t = 0, flame = 0, smoke = 0;
   return placed(addEffect({
     update(dt: number) {
       t += dt;
       const dying = Math.min(1, Math.max(0, (life - t) / 2));
-      view?.draw(t, dying);
+      view.draw(t, dying);
       flame += dt;
       smoke += dt;
       if (dying > 0.15 && flame > 0.05) {
         flame = 0;
-        if (view) view.flame(dying);
-        else skipVisualRolls(3); // one fire and two offsets
+        view.flame(dying);
       }
       if (dying > 0.3 && smoke > 0.35) {
         smoke = 0;
-        if (view) view.smoke();
-        else Math.random();
+        view.smoke();
       }
       return t < life + 3;
     },
-    dispose: view?.dispose,
+    dispose: view.dispose,
   }));
 }
 
@@ -748,13 +746,7 @@ function fireView(x0: number, z0: number, x1: number, z1: number, reach: number,
 // Jagged lightning bolt rendered as a camera-facing ribbon.
 const _a = new Vec3(), _b = new Vec3(), _d = new Vec3(), _side = new Vec3(), _view = new Vec3();
 export function lightning(from: Vec3, to: Vec3, { color = 0x9fb2ff, intensity = 5, width = 0.09, life = 0.14, segments = 12, jag = 0.5, branches = 2 } = {}) {
-  if (!COMBAT_VIEW) {
-    // Three jitter draws per interior point. Each five-segment fork
-    // picks a junction, three endpoint coordinates and four points.
-    skipVisualRolls(3 * (segments - 1) + branches * (4 + 3 * 4));
-    let t = 0;
-    return addEffect({ update(dt: number) { t += dt; Math.random(); return t < life; } });
-  }
+  if (!COMBAT_VIEW) return unseen;
   const build = (a: Vec3, b: Vec3, segs: number, w: number) => {
     const pts: Vec3[] = [];
     _d.subVectors(b, a);
@@ -808,12 +800,7 @@ export function iceSpikes(center: Pos, radius: number,
   layout: number | readonly { x: number; z: number; scale: number }[] = 28, inner = 0,
   { look = 'ice' as keyof typeof SPIKES, life = 2.2, height = 1 } = {}): Effect {
   const count = typeof layout === 'number' ? layout : layout.length;
-  if (!COMBAT_VIEW) {
-    // A fixed flake varies its scale and rotation. Scattered thorns also
-    // choose angle, radius and both tilts.
-    skipVisualRolls(count * (typeof layout === 'number' ? 6 : 2));
-    return unseen;
-  }
+  if (!COMBAT_VIEW) return unseen;
   const mat = new LitMaterial({ ...SPIKES[look], metalness: 0, transparent: true, flatShading: true });
   const inst = new InstancedMesh(look === 'ice' ? GEO.ice : GEO.spike, mat, count);
   inst.name = `${look} spikes`;
@@ -943,7 +930,7 @@ export function lightPillar(pos: Pos, { color = 0xffffff, intensity = 3, radius 
 
 /** Glowing cracks in the floor that cool down and fade. */
 export function crackDecal(pos: Pos, { size = 3, color = 0xffffff, intensity = 2.5, life = 3 } = {}) {
-  if (!COMBAT_VIEW) { Math.random(); return unseen; }
+  if (!COMBAT_VIEW) return unseen;
   const pool = FX_POOLS.crack;
   const h = pool.alloc();
   const x = pos.x, y = floor(pos) + 0.04, z = pos.z;
@@ -968,10 +955,7 @@ export function crackDecal(pos: Pos, { size = 3, color = 0xffffff, intensity = 2
 
 /** Crystals jut out of the ground around a point, then shatter. `onShatter(pos)` per crystal. */
 export function crystalBurst(center: Pos, { count = 8, radius = 1.6, color = 0x5dffa8, life = 1.1, scale = 1, onShatter = null as ((p: Vec3) => void) | null } = {}): Effect {
-  if (!COMBAT_VIEW && !onShatter) {
-    skipVisualRolls(5 * count); // angle, radius, tilt, size and spin
-    return unseen;
-  }
+  if (!COMBAT_VIEW && !onShatter) return unseen;
   const data: Crystal[] = [];
   for (let i = 0; i < count; i++) {
     const a = (i / count) * Math.PI * 2 + rand(-0.3, 0.3), r = rand(0.3, 1) * radius;

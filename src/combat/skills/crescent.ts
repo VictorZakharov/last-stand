@@ -129,16 +129,17 @@ const skill: InstantSkill = {
         wall.run(dt, fade * (player.eyes ? 0.6 : 1));
 
         if (yardFade >= 1 && fade > 0.3) reach.pass(dt, edgePoint(0, _v));
-        // sparks shower off its edge
-        for (let i = 0; i < 2; i++) {
-          edgePoint(rand(-1, 1), _v);
-          particles.glow.spawn({
-            x: _v.x, y: _v.y, z: _v.z, vx: dir.x * 3 + rand(-1.5, 1.5), vy: rand(-1, 2), vz: dir.z * 3 + rand(-1.5, 1.5),
-            life: rand(0.15, 0.4), size: rand(0.05, 0.12), sizeEnd: 0, color: col(0xa8c8ff, 1.5), colorEnd: col(0x3050ff, 0.4), gravity: 6, drag: 2,
-          });
+        if (!import.meta.env?.FIGHT_SERVER) {
+          // sparks shower off its edge
+          for (let i = 0; i < 2; i++) {
+            edgePoint(rand(-1, 1), _v);
+            particles.glow.spawn({
+              x: _v.x, y: _v.y, z: _v.z, vx: dir.x * 3 + rand(-1.5, 1.5), vy: rand(-1, 2), vz: dir.z * 3 + rand(-1.5, 1.5),
+              life: rand(0.15, 0.4), size: rand(0.05, 0.12), sizeEnd: 0, color: col(0xa8c8ff, 1.5), colorEnd: col(0x3050ff, 0.4), gravity: 6, drag: 2,
+            });
+          }
+          if ((trail -= dt) <= 0) { trail = 0.06; dustWall({ x: pos.x + dir.x * R * 0.5, z: pos.z + dir.z * R * 0.5 }, 1.3, 3, 2.6, facing); }
         }
-        if ((trail -= dt) <= 0) { trail = 0.06; dustWall({ x: pos.x + dir.x * R * 0.5, z: pos.z + dir.z * R * 0.5 }, 1.3, 3, 2.6, facing); }
-
         const fx = pos.x + dir.x * R * 0.8, fz = pos.z + dir.z * R * 0.8;
         hurtPropsIn(player, fx, fz, R * 0.85, PROP_DAMAGE.swing, struck);
         // (the bodies in its way swept on ahead of it, each once)

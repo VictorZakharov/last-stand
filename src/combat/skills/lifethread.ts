@@ -14,7 +14,7 @@ import { additive } from '../../core/materials';
 import { healsHere } from '../../net/role';
 import { particles, col } from '../../fx/particles';
 import { flash, release } from '../../fx/lights';
-import { rand, skipVisualRolls } from '../../util';
+import { rand } from '../../util';
 import { sfx } from '../../core/audio';
 import { anchorLabel, FLOAT_COLOR, floatText, removeLabel, textArt } from '../../ui/floaters';
 import { ORDER, type Label } from '../../ui/overlay/layer';
@@ -24,7 +24,7 @@ import type { Player } from '../../entities/player';
 import type { LightSlot } from '../../fx/lights';
 import type { SkillDef } from '../../types';
 
-const COMBAT_VIEW = !import.meta.env?.SSR || !import.meta.env.PATCH_ROOM;
+const COMBAT_VIEW = !import.meta.env?.FIGHT_SERVER;
 
 type Def = Needs<'heal' | 'range' | 'arc' | 'color'>;
 type RampDef = NonNullable<SkillDef['ramp']>;
@@ -334,7 +334,6 @@ const skill: ChannelSkill<ThreadState> = {
     st.t += dt;
     const on = st.on = threadTarget(player, def);
     if (COMBAT_VIEW && st.view) drawThread(player, def, st, st.view, on, opening, dt);
-    else skipVisualRolls(threadMotes(dt) * 6); // angle, radius, height, velocity, life and size
     // (followed on every game, from whom its beam lands on, so the healed one's game ramps as it shows the beam)
     const raised = followRamp(st.ramp, def.ramp, on, dt);
     // (healed by each one's own game, as its screen shows the beam on him: every frame, what it gave summed for the

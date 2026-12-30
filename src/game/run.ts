@@ -214,7 +214,7 @@ function cleanupWorld(): void {
   clearEffects();
   clearLights();
   clearFloaters();
-  particles.clear();
+  if (!import.meta.env?.FIGHT_SERVER) particles.clear();
   clearTimers();
   forgetFields();
   forgetFrustum();
@@ -979,7 +979,7 @@ export function playerOut(p: Player, kind: 'banked' | 'dead'): void {
 
 /** A banked player steps out of the arena in a shimmer. */
 export function bankedAway(p: Player): void {
-  for (let i = 0; i < 30; i++) {
+  if (!import.meta.env?.FIGHT_SERVER) for (let i = 0; i < 30; i++) {
     particles.glow.spawn({
       x: p.pos.x + rand(-0.5, 0.5), y: rand(0, 1.8), z: p.pos.z + rand(-0.5, 0.5), vy: rand(1, 3),
       life: rand(0.5, 0.9), size: rand(0.08, 0.2), sizeEnd: 0, color: col(0xffe0a0, 2.5), colorEnd: col(0xff9a40, 0.4),

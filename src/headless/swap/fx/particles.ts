@@ -7,12 +7,13 @@ export const debris: typeof Real.debris = () => undefined;
 export const smokePuff: typeof Real.smokePuff = () => undefined;
 export const col: typeof Real.col = (hex, mul = 1) => new Color(hex).multiplyScalar(mul);
 type Pool = typeof Real.particles.glow;
-/** A pool as the fight's code uses one (`spawn`, `count`), holding nothing. */
-const emptyPool = (): Pool => ({ count: 0, spawn: () => undefined }) as Partial<Pool> as Pool;
+// Build canary. A spawn left reachable would still compute all of its
+// arguments, even with an empty pool. The fight builds reject this marker.
+const pool = { count: 0, spawn() { throw Error('Server particle emitter'); } } as Partial<Pool> as Pool;
 
 export const particles: typeof Real.particles = {
-  glow: emptyPool(),
-  smoke: emptyPool(),
+  glow: pool,
+  smoke: pool,
   init: () => undefined,
   update: () => undefined,
   clear: () => undefined,

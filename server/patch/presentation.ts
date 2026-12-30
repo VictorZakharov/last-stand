@@ -17,7 +17,7 @@ function replaceWith(file: string, modules: string[]) {
   }
 }
 replaceWith('arenaLooks.ts', [
-  'core/textures', 'data/heroColours', 'engine/looks/noiseTable', 'world/fire', 'world/simpleTrees',
+  'core/textures', 'data/heroColours', 'engine/looks/noiseTable', 'world/simpleTrees',
 ]);
 replaceWith('display.ts', [
   'core/seeThrough', 'core/sight', 'ui/damageMeter', 'ui/overlay/bars', 'ui/overlay/glyphs', 'ui/overlay/layer',

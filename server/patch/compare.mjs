@@ -6,7 +6,7 @@ import { fork } from 'node:child_process';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { aiSpecs } from './aiSpecs.ts';
-import { Fight, Script } from './played.mjs';
+import { Fight, Script, sweepCrowd } from './played.mjs';
 import { bossWaves } from './saves.mjs';
 
 const HERE = resolve(import.meta.dirname, 'dist/server/fight.js');
@@ -59,8 +59,22 @@ const run = (job) => new Promise((done, fail) => {
   child.send(job);
 });
 
+// Versioned changes to the random stream can change the next wave. Compare the
+// same workload without weakening the exact replay check above.
+async function kills(other) {
+  for (const biome of ['crypt', 'forest']) {
+    for (const which of ['before', 'after', 'after', 'before']) {
+      const { createFight } = await import(pathToFileURL(which === 'before' ? other : HERE));
+      const { deaths, tick, save, scope, cpu, hit, peak } = await sweepCrowd(createFight, biome);
+      console.log(`${biome} ${which}: ${deaths.length} killed, tick ${tick}, ${cpu.toFixed(1)} ms ${scope} CPU over 31 ticks, `
+        + `${hit.toFixed(1)} ms hit, ${peak.toFixed(1)} ms peak, ${Buffer.byteLength(save)} bytes saved`);
+    }
+  }
+}
+
 async function main([file, flag]) {
-  if (!file) throw new Error('Which build beside this one? node server/patch/compare.mjs <other>/fight.js [--canary]');
+  if (!file) throw new Error('Which build beside this one? node server/patch/compare.mjs <other>/fight.js [--canary|--kills]');
+  if (flag === '--kills') return kills(resolve(file));
   const canary = flag === '--canary', other = resolve(file), jobs = fights().map((options, turn) => ({ options, other, canary, turn: turn % 2 }));
   let failed = 0;
   const sums = [0, 0];

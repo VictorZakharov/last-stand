@@ -56,7 +56,7 @@ import { sfx } from '../core/audio';
 import { deepstoneSounds } from '../core/sounds/deepstone';
 import { guardianSounds } from '../core/sounds/guardian';
 import { propTopAt } from '../world/collision';
-import { rand, skipVisualRolls } from '../util';
+import { rand } from '../util';
 import { openWeak, telegraphShare, telegraphTime, telegraphed } from './bossKit';
 import { meetHero, readHeroes } from './bossReads';
 import { bossHooks } from './bossHooks';
@@ -67,7 +67,7 @@ import { taperTube } from './models/shapes';
 import type { Enemy } from './enemy';
 import { CORE_MOVES, type FoeMove } from './foeMoves';
 
-const COMBAT_VIEW = !import.meta.env?.SSR || !import.meta.env.PATCH_ROOM;
+const COMBAT_VIEW = !import.meta.env?.FIGHT_SERVER;
 
 const W = DEEPSTONE;
 const angleOff = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
@@ -303,6 +303,7 @@ function mote(x: number, z: number, reach: number, high: number, big: boolean): 
  *  its feet that breathes slowly, and its footfalls heard and seen (dust where each foot lands; the Guardian's shake
  *  the ground near it). */
 function auraOf(id: number): void {
+  if (import.meta.env?.FIGHT_SERVER) return;
   const foe = foeById(id);
   if (!foe) return;
   const big = foe.type === 'deepstone', k = big ? 0 : 1;
@@ -538,7 +539,7 @@ export function stoneAt(id: number, ox: number, oy: number, oz: number, tx: numb
       t = Math.min(flight, t + dt);
       stone.position.set(ox + vel.x * t, oy + vel.y * t - 0.5 * STONE_FALL * t * t, oz + vel.z * t);
       stone.rotation.set(t * 7, t * 4, t * 2);
-      for (; trail <= t; trail += 1 / 55) {
+      if (COMBAT_VIEW) for (; trail <= t; trail += 1 / 55) {
         particles.glow.spawn({
           x: ox + vel.x * trail, y: oy + (vel.y - 0.5 * STONE_FALL * trail) * trail, z: oz + vel.z * trail,
           vx: 0, vy: 0.12, vz: 0, life: 0.22, size: 0.32, sizeEnd: 0.035, color: ice, colorEnd: dusk, gravity: 0, drag: 0,
@@ -602,6 +603,7 @@ function stoneLands(foe: Enemy | null, x: number, y: number, z: number, damage: 
 /** Its smite's warning at (x, z) over `warn` s: gold runes ringing the spot its fists will land on, grit and gold
  *  motes rising off the floor there faster as it comes, its lantern's charge heard. */
 export function smiteWarnAt(_id: number, x: number, z: number, warn: number): void {
+  if (import.meta.env?.FIGHT_SERVER) return;
   const R = W.smite.radius;
   glyphMarker({ x, z }, { radius: R, color: DEEPSTONE_GOLD, intensity: 1.5, life: warn });
   glyphMarker({ x, z }, { radius: R * 0.5, color: DEEPSTONE_LIGHT, intensity: 1.2, life: warn });
@@ -769,7 +771,8 @@ export function holdOldBeam(on: boolean): void {
 export function beamAimAt(id: number, warn: number): void {
   const foe = foeById(id);
   if (!foe) return;
-  const view = COMBAT_VIEW ? beamWarning(foe, warn) : undefined;
+  if (!COMBAT_VIEW) return;
+  const view = beamWarning(foe, warn);
   let t = 0, owed = 0;
   addEffect({
     update(dt) {
@@ -779,11 +782,10 @@ export function beamAimAt(id: number, warn: number): void {
       owed += dt * (20 + 70 * k);
       const motes = Math.floor(owed);
       owed -= motes;
-      if (view) view.draw(t, k, motes);
-      else skipVisualRolls(3 * motes); // angle, rise and distance
+      view.draw(t, k, motes);
       return t < warn;
     },
-    dispose: view?.dispose,
+    dispose: view.dispose,
   });
 }
 
@@ -1132,6 +1134,7 @@ export function lightsAt(id: number, px: number, pz: number, vx: number, vz: num
 
 /** Its stamp's runes ringing its feet at (x, z) over its `warn` s, grit rising off the floor round it. */
 export function quakeWarnAt(_id: number, x: number, z: number, warn: number): void {
+  if (import.meta.env?.FIGHT_SERVER) return;
   glyphMarker({ x, z }, { radius: 4.6, color: DEEPSTONE_GOLD, intensity: 1.6, life: warn });
   glyphMarker({ x, z }, { radius: 2.6, color: DEEPSTONE_LIGHT, intensity: 1.2, life: warn });
   let t = 0, owed = 0;

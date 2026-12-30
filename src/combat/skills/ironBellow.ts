@@ -59,7 +59,7 @@ function shieldShapes() {
   const emblemGeo = shapes.flat(star, 1);
   return { faceGeo, rimGeo, emblemGeo };
 }
-const shield = import.meta.env?.SSR && import.meta.env.PATCH_ROOM ? null : shieldShapes();
+const shield = import.meta.env?.FIGHT_SERVER ? null : shieldShapes();
 
 function faceMaterial(): LookMaterial {
   return effectLook(nearGlow(new LookMaterial({
@@ -156,21 +156,7 @@ const skill: InstantSkill = {
       onEnd: () => { ended = true; },
     };
     player.ward = ward;
-    if (import.meta.env?.SSR && import.meta.env.PATCH_ROOM) {
-      // Keep the same effect lifetime, including the last frame's rolls for
-      // each shield's trail. The room has no meshes to orbit the warrior.
-      addEffect({
-        update(dt) {
-          for (let i = 0; i < SHIELDS; i++) {
-            if (Math.random() > dt * 40) continue;
-            for (let n = 0; n < 6; n++) Math.random();
-          }
-          return !ended && player.alive;
-        },
-        dispose() {},
-      });
-      return;
-    }
+    if (import.meta.env?.FIGHT_SERVER) return;
     const mats = shieldMaterials();
     const shields = Array.from({ length: SHIELDS }, () => buildShield(mats));
     const root = new Node();

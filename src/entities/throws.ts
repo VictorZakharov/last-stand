@@ -14,7 +14,7 @@
 // judges its own hero alone: hurt where `hurtPlayer` allows, rooted by its own game. A partner's copy is shown held
 // as this game sees the vine reach it.
 import { blowMarked, groundHurts } from '../combat/dangers';
-import { Node, Vec3 } from '../engine/api/index.ts';
+import { type Mesh, Node, Vec3 } from '../engine/api/index.ts';
 import { syncCrowdUnder } from '../engine/crowd';
 import { G } from '../state';
 import { heroesJudgedHere } from '../net/role';
@@ -67,6 +67,7 @@ export interface Thrown {
 /** the latest throws, the newest last */
 export const THROWN: Thrown[] = [];
 const keep = (t: Thrown): Thrown => {
+  if (import.meta.env?.FIGHT_SERVER) return t;
   THROWN.push(t);
   if (THROWN.length > 16) THROWN.shift();
   return t;
@@ -169,10 +170,12 @@ export function lavaChunk(id: number, kind: EnemyId, ox: number, oy: number, oz:
   const ty = groundHeight(tx, tz);
   const vel = new Vec3((tx - ox) / flight, (ty - oy + 0.5 * FALL * flight * flight) / flight, (tz - oz) / flight);
   const pos = new Vec3(ox, oy, oz);
-  const mesh = riftBolt('magma', LAVA.color, LAVA.size);
-  mesh.name = 'lava chunk';
-  mesh.position.copy(pos);
-  G.scene.add(mesh);
+  const mesh = import.meta.env?.FIGHT_SERVER ? new Node() : riftBolt('magma', LAVA.color, LAVA.size);
+  if (!import.meta.env?.FIGHT_SERVER) {
+    mesh.name = 'lava chunk';
+    mesh.position.copy(pos);
+    G.scene.add(mesh);
+  }
   const ring = telegraph({ x: tx, z: tz }, splash, flight, LAVA.ring);
   blowMarked(tx, tz, tx, tz, splash, flight, false);
   const thrown = keep({ what: 'lava', at: G.time, to: { x: tx, z: tz }, ring: ring.group, mesh, struck: [] });
@@ -184,9 +187,11 @@ export function lavaChunk(id: number, kind: EnemyId, ox: number, oy: number, oz:
     update(dt) {
       t = Math.min(flight, t + dt);
       pos.set(ox + vel.x * t, oy + vel.y * t - 0.5 * FALL * t * t, oz + vel.z * t);
-      mesh.position.copy(pos);
-      const v = new Vec3(vel.x, vel.y - FALL * t, vel.z);
-      riftBoltTick('magma', mesh, pos, v, LAVA.color, LAVA.smoke, dt, acc);
+      if (!import.meta.env?.FIGHT_SERVER) {
+        mesh.position.copy(pos);
+        const v = new Vec3(vel.x, vel.y - FALL * t, vel.z);
+        riftBoltTick('magma', mesh as Mesh, pos, v, LAVA.color, LAVA.smoke, dt, acc);
+      }
       if (t < flight) return true;
       thrown.landed = { x: pos.x, z: pos.z, t: G.time };
       land(pos, splash, damage * share, by, thrown, kind);
@@ -204,7 +209,7 @@ export function lavaChunk(id: number, kind: EnemyId, ox: number, oy: number, oz:
 function land(
   pos: Vec3, splash: number, damage: number, by: Attacker, thrown: Thrown, kind: EnemyId,
 ): void {
-  riftBoltImpact('magma', pos, LAVA.color, LAVA.smoke, LAVA.size);
+  if (!import.meta.env?.FIGHT_SERVER) riftBoltImpact('magma', pos, LAVA.color, LAVA.smoke, LAVA.size);
   shockwave(pos, { color: LAVA.color, intensity: 2.2, from: 0.3, to: splash * 1.1, life: 0.4 });
   debris(pos, { count: 12, speed: splash * 2 });
   flash({ color: LAVA.color, intensity: 30, distance: splash * 4, life: 0.3, pos: { x: pos.x, y: pos.y + 1, z: pos.z } });

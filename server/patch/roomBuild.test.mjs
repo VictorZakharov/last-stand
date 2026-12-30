@@ -15,13 +15,13 @@ test('discarded looks preserve rolls, observed values, unrelated calls and shado
   const id = resolve(import.meta.dirname, '../../src/entities/foe.ts');
   const code = quietCalls(`
     import { sfx } from '../core/audio';
-    import { burst as dust, particles } from '../fx/particles.ts';
+    import { burst as dust, smokePuff } from '../fx/particles.ts';
     import { flash } from '../fx/lights';
     import { lightning, shockwave, soundRing } from '../fx/effects';
     import { burst } from '../other/particles';
     export function cast() {
       dust(point, { size: firstRoll() });
-      particles.glow.spawn({ life: secondRoll() });
+      smokePuff(point, { life: secondRoll() });
       sfx.slam();
       shockwave(point);
       lightning(point);
@@ -35,7 +35,7 @@ test('discarded looks preserve rolls, observed values, unrelated calls and shado
   assert.deepEqual(result.errors, []);
   const calls = result.code;
   assert.match(calls, /firstRoll\(\).*secondRoll\(\)/s);
-  assert.doesNotMatch(calls, /dust\(point|\.spawn\(|shockwave\(point/);
+  assert.doesNotMatch(calls, /dust\(point|smokePuff\(point|shockwave\(point/);
   for (const call of ['lightning(point)', 'soundRing(point,', 'burst()', 'flash({', 'dust()', 'sfx.slam()']) {
     assert.ok(calls.includes(call), call);
   }
@@ -116,20 +116,21 @@ test('combat leaves drawing out of the emitted room', () => {
   }
 });
 
-test('removing the picture preserves every roll, hazard step and shatter position', async () => {
+test('no cosmetic rolls or updates on the server, with the same hazards and shatter points', async () => {
   async function trace(room) {
     const { module } = await runnerImport(resolve(import.meta.dirname, 'combatMeasure.ts'), {
       root: fight.root, plugins: fight.plugins, resolve: fight.resolve, logLevel: 'error',
-      define: { ...fight.define, 'import.meta.env.PATCH_ROOM': String(room) },
+      define: { ...fight.define, 'import.meta.env.FIGHT_SERVER': String(room) },
     });
     return module.combatTrace();
   }
   const reference = await trace(false), room = await trace(true);
-  assert.ok(reference.pictures > 0 && reference.draws.at(-1) > reference.draws[0]);
+  assert.ok(reference.pictures > 0 && reference.cosmeticRolls > 0 && reference.scheduled > 0);
   assert.equal(reference.events.filter(event => event.length === 4).length, 4);
   assert.ok(reference.events.some(event => event.length === 3 && event[2] === 4));
   assert.equal(room.pictures, 0);
   assert.equal(room.live, 0);
   assert.deepEqual(room.events, reference.events);
-  assert.deepEqual(room.draws, reference.draws);
+  assert.equal(room.scheduled, 0);
+  assert.equal(room.cosmeticRolls, 0);
 });

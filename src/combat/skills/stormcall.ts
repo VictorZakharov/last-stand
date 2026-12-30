@@ -61,6 +61,7 @@ const skill: InstantSkill = {
   // (the yard's fence holds its strike: aimed outside it, nothing casts)
   canCast: (player, _def, target) => !yardAimBlocked(target.x, target.z),
   charging(player, rawDef, k, dt) {
+    if (import.meta.env?.FIGHT_SERVER) return;
     const def = rawDef as Def;
     const cast = player.casting;
     if (cast && !charged.has(cast)) {

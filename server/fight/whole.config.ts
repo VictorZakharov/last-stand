@@ -36,6 +36,11 @@ const headlessSwaps = (): Plugin => ({
     // The runtime image receives dist alone. Check lazy boss chunks as well as the entry point.
     for (const file of Object.values(bundle)) {
       if (file.type !== 'chunk') continue;
+      // A no-op spawn still evaluates all the random offsets, colours and
+      // velocities. Reject even an untested emitter or corpse constructor.
+      for (const marker of ['Server particle emitter', 'A server tried to animate a corpse']) {
+        if (file.code.includes(marker)) this.error(`${file.fileName}: ${marker}. Keep the whole visual on the page.`);
+      }
       for (const dep of [...file.imports, ...file.dynamicImports]) {
         if (!bundle[dep] && !dep.startsWith('node:')) this.error(`${file.fileName} needs an unpackaged dependency: ${dep}`);
       }
@@ -50,7 +55,7 @@ export default defineConfig({
   ssr: { noExternal: ['fflate'] },
   plugins: [bulwarkTrees(), headlessSwaps()],
   resolve: { alias: { ...treeAliases, 'meshoptimizer/simplifier': resolve(ROOT, 'server/fight/fullMesh.ts') } },
-  define: { __BUILD__: JSON.stringify({ ref: 'fight', time: '' }), __DEV_TOOLS__: 'false' },
+  define: { 'import.meta.env.FIGHT_SERVER': 'true', __BUILD__: JSON.stringify({ ref: 'fight', time: '' }), __DEV_TOOLS__: 'false' },
   build: {
     ssr: 'src/headless/fight.ts',
     outDir: resolve(ROOT, 'server/fight/dist'),

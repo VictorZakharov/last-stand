@@ -399,6 +399,7 @@ export function portalMembrane(parent: Node, angle: number, colors: { a: RGB; b:
     sx = Math.cos(place.facing);
     sz = -Math.sin(place.facing);
   }
+  if (import.meta.env?.FIGHT_SERVER) return { mesh, portal: { pos, dir, pulse() {} } };
   const coreCol = new Color(...colors.core), edgeCol = new Color(...colors.b), mistCol = new Color(...colors.a);
   const due = runPhase({ pulse: 0, acc: 0 });
   updaters.push((dt, t) => {

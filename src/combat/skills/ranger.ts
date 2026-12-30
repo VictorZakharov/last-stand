@@ -38,7 +38,7 @@ import type { InstantSkill, Needs } from './types';
 import { foeGridMaxReach, queryFoeBox } from '../../world/foeGrid';
 import { foesWithin, outlineTargets } from './targetOutline';
 
-const COMBAT_VIEW = !import.meta.env?.SSR || !import.meta.env.PATCH_ROOM;
+const COMBAT_VIEW = !import.meta.env?.FIGHT_SERVER;
 
 const _loosedFoes: Enemy[] = [];
 /** Blend to the safe origin over the last half metre of horizontal clearance. */
@@ -269,7 +269,7 @@ function fly(proj: Projectile, dt: number): void {
   proj.pos.y -= GRAVITY * dt * dt / 2;
   proj.vel.y -= GRAVITY * dt;
   _v.copy(proj.vel).normalize();
-  proj.mesh.quaternion.setFromUnitVectors(FWD, _v);
+  proj.mesh?.quaternion.setFromUnitVectors(FWD, _v);
   _p.copy(proj.pos).addScaledVector(_v, proj.tip);
   _prev.addScaledVector(_v, proj.tip);
   // (the yard's fence holds arrows: at it they dissipate, never sticking outside it)
@@ -541,6 +541,14 @@ export function loosing(player: Player, def: BowDef, target: Vec3, power: number
 /** What an arrow loosed by `looseArrow` does besides its own strike. */
 export interface ArrowHooks { onHit?(enemy: Enemy, proj: Projectile): void; trail?: TrailOpts; tint?: number; /** how large a crossbow's gust and its strike's sparks are (1: a single shot's) */ fire?: number }
 
+function borrowArrow(player: Player, dir: Vec3) {
+  const mesh = borrowProjectileMesh(arrowGeometry(), arrowMat, 'projectile');
+  if (player.gear.weapon === 'Crossbow') mesh.scale.set(1.1, 1.1, 0.5);
+  else mesh.scale.setScalar(1);
+  mesh.quaternion.setFromUnitVectors(FWD, dir);
+  return mesh;
+}
+
 /**
  * One arrow off the bow from `origin` along heading `yaw` and `pitch` at `v`, as Nockshot's flies: striking the
  * first foe it meets for `damage` (a headshot always critical), sticking where it ends. `judged`: the volley its
@@ -551,10 +559,7 @@ export function looseArrow(
   damage: number, knock: number, pull: number, judged: Set<Enemy>, hooks: ArrowHooks = {},
 ): Projectile {
   const dir = shotDir(from.yaw, from.pitch);
-  const mesh = borrowProjectileMesh(arrowGeometry(), arrowMat, 'projectile');
-  if (player.gear.weapon === 'Crossbow') mesh.scale.set(1.1, 1.1, 0.5);
-  else mesh.scale.setScalar(1);
-  mesh.quaternion.setFromUnitVectors(FWD, dir);
+  const mesh = COMBAT_VIEW ? borrowArrow(player, dir) : undefined;
   const fan = def.missiles > 1;
   const tint = hooks.tint ?? (hooks.trail ? 0xb4ff68 : fan ? 0x60ffcd : GLINT);
   const cross = player.gear.weapon === 'Crossbow', fire = hooks.fire ?? 1;
@@ -674,10 +679,7 @@ export const piercingShot: InstantSkill = {
     const { yaw, pitch } = releaseAngles(origin, target, v);
     const dir = shotDir(yaw, pitch), cross = player.gear.weapon === 'Crossbow';
     if (cross) boltGust(origin, dir, 0xffac5e, 1.25);
-    const mesh = borrowProjectileMesh(arrowGeometry(), arrowMat, 'projectile');
-    if (player.gear.weapon === 'Crossbow') mesh.scale.set(1.1, 1.1, 0.5);
-    else mesh.scale.setScalar(1);
-    mesh.quaternion.setFromUnitVectors(FWD, dir);
+    const mesh = COMBAT_VIEW ? borrowArrow(player, dir) : undefined;
     let through = 0;
     const pr = spawnProjectile({
       // (through everything on its line, short foes too: it flies near level, and over the nearest heads a line shot missed them)
