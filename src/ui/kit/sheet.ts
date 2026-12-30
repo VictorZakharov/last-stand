@@ -33,7 +33,7 @@ import { BODY, SKIPPED, aroundKey, isText, now, ownKey, whole, type Gathered, ty
   type SheetText } from './sheetRules';
 import { animatedNow, entering, gather, step } from './sheetParts';
 import {
-  HOLD_MOST, HOLD_SIZES, LAID_AFTER, canHold, emptyHold, heldLook, heldSize, holdSizes, release, standStill, type Hold,
+  HOLD_SIZES, HOLD_STEPPED, LAID_AFTER, canHold, emptyHold, heldLook, heldSize, holdSizes, release, standStill, type Hold,
 } from './sheetHold';
 import { takeWrittenSame } from './sheetAdopt';
 import {
@@ -535,7 +535,15 @@ export class SheetTree implements Forwarded {
     // hero's guide page showed 8 frames after its click, `lab ui --states guideSwitch`)
     // (and its painted pictures made: a picture sized by its box is made the follow after the box is laid out)
     const boxesAwaited = awaitedBoxes();
-    if (this.hold) this.letGo((!this.unfinished || this.seenMade()) && !labelsWaiting() && !boxesAwaited);
+    // (and, of a page made in steps, the words written this very frame, asked of the screen from its root, so those out
+    // of a scroll's view aren't waited for: the labels' own count is of the frame before. It wrote its last lines in
+    // sight and was let go in the same frame, and on a phone a foe's page showed two frames without its words, 1% of
+    // the frame, `lab ui --states guideSwitch --screen 844x390@3`. A page made whole says all it has at once, painted
+    // the same frame: asked too, Play together's room opened a frame later, `coopOpenRoom`)
+    if (this.hold) {
+      const wordsAwaited = this.hold.most === HOLD_STEPPED && this.panel.waitsPaint;
+      this.letGo((!this.unfinished || this.seenMade()) && !labelsWaiting() && !boxesAwaited && !wordsAwaited);
+    }
     if (this.hold) HOLDING.add(this);
     else HOLDING.delete(this);
   }
@@ -556,13 +564,13 @@ export class SheetTree implements Forwarded {
     return waiting.y >= foot;
   }
 
-  /** The held rewrite let go once its new nodes are ready (`ready`) or it's been held `HOLD_MOST` frames: the panels
+  /** The held rewrite let go once its new nodes are ready (`ready`) or it's been held its most frames: the panels
    *  replaced taken away and the new ones shown, in one frame. */
   private letGo(painted: boolean): void {
     const hold = this.hold!;
     hold.frames++;
     hold.painted = painted ? hold.painted + 1 : 0;
-    if (hold.painted < LAID_AFTER && hold.frames < HOLD_MOST) {
+    if (hold.painted < LAID_AFTER && hold.frames < hold.most) {
       this.dirty = true;
       return;
     }
@@ -886,6 +894,8 @@ export class SheetTree implements Forwarded {
   /** Its children followed, made in steps where its rule says so, laid out as blocks where it or a panel round it
    *  says so (their margins collapsed once they're followed). */
   private followKidsOf(node: Node, style: Gathered, key: string): void {
+    // (a page made in steps inside what's held already: a section's, its list and page both new)
+    if (style.inSteps && this.hold) this.hold.most = HOLD_STEPPED;
     // (a panel made in steps begins the frame after its own first: the screen round it, made that frame, is the most
     // a frame takes; the guide's first opening held 100 to 160 ms with its page's first steps in it, `lab guide`)
     if (style.inSteps && node.firstAt === kitFrame()) {
@@ -1194,6 +1204,7 @@ export class SheetTree implements Forwarded {
       node.kids = elements.map((child) => this.make(child, node.panel));
       if (holding || held) {
         this.hold ??= emptyHold();
+        if (this.stepsDepth > 0) this.hold.most = HOLD_STEPPED;
         this.hold.old.push(...old);
         if (holding && HOLD_SIZES.on) holdSizes(this.hold, this.roundsOf(node), uiScales[this.scaled]);
         // (hidden as made: one in a panel made in steps waits frames to be followed, and drew its words unmeasured)

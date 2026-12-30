@@ -33,8 +33,10 @@ export interface Switches {
 /** the most frames a switch is given to settle, and the most of its pixels a frame between may differ by */
 const SETTLE_MOST = 40;
 const CHANGED_MOST = 0.005;
-/** the most frames a switch may take to show its page: a frame or two while its words are painted and measured */
-const SHOWN_MOST = 3;
+/** the most frames a switch may take to show its page: a tenth of a second at 144 a second, its old page drawn whole
+ *  meanwhile. It was 3 while a frame painted up to 90 texts; at 32 texts and 240,000 pixels a frame (`PAINTS_A_FRAME`,
+ *  `PAINTS` in src/ui/kit/kitCounts.ts, against stalls of 24 to 229 ms) a page of the guide takes 4 to 14 */
+const SHOWN_MOST = 15;
 /** how far apart a pixel's channels may be (summed, of 255 each) and still be the same: a frame's grain */
 const GRAIN = 24;
 
@@ -104,6 +106,21 @@ interface Switched {
   wait: string;
 }
 
+/** What each frame waited for in turn, a run of the same said once with its length (`text+hold x4, ready`), and how
+ *  far each run's worst frame was from both sides where it was at all. */
+function runsOf(waits: string[], aparts: number[]): string {
+  const runs: { wait: string; frames: number; apart: number }[] = [];
+  waits.forEach((wait, i) => {
+    const last = runs.at(-1);
+    if (last?.wait === wait) {
+      last.frames++;
+      last.apart = Math.max(last.apart, aparts[i]);
+    } else runs.push({ wait, frames: 1, apart: aparts[i] });
+  });
+  return runs.map(({ wait, frames, apart }) => wait + (frames > 1 ? ` x${frames}` : '')
+    + (apart > CHANGED_MOST ? ` (${(apart * 100).toFixed(1)}% apart)` : '')).join(', ');
+}
+
 /** The frames after `go` till it settles, against what showed before and what settles: the worst share apart. */
 async function oneSwitch(lab: Lab, screen: Switches, go: () => void, canary: boolean): Promise<Switched> {
   const before = cellNow(screen.cell);
@@ -120,22 +137,25 @@ async function oneSwitch(lab: Lab, screen: Switches, go: () => void, canary: boo
       sheet.treesHolding?.() && 'hold'].filter(Boolean).join('+') || 'ready');
     if (between.length === SHOWN_MOST + 1) pending = textsUnpainted().slice(0, 4).join(', ').slice(0, 150);
     unplant?.();
+    // (the browser let go between frames, as a player's is, once the frame is read: a picture of the new page loads on
+    // its time, and stepped without a break it never came while the page waited for it)
+    await window.__labClock.realFrame();
   } while (screenMaking() && between.length < SETTLE_MOST);
   await settle(lab);
   const settled = cellNow(screen.cell);
-  let apart = 0;
+  const aparts: number[] = [];
   for (const frame of between) {
     const share = neitherShare(frame, before, settled);
-    if (share > apart) apart = share;
+    aparts.push(share);
     if (share > worst.apart) {
       worst.apart = share;
       worst.images = [frame, settled];
     }
   }
   const frames = framesTillShown(between, settled);
-  const wait = [...new Set(waits.slice(0, frames))].join(', ') + ', atlas repacks ' + (atlasRepacks.count - repacks)
+  const wait = runsOf(waits, aparts) + ', atlas repacks ' + (atlasRepacks.count - repacks)
     + (pending ? ', missing ' + pending : '');
-  return { apart, frames, wait };
+  return { apart: Math.max(...aparts), frames, wait };
 }
 
 /** Each switch drawn whole from its first frame: a line for each, a problem for each that flickers. */
@@ -150,7 +170,7 @@ export async function switchesShown(lab: Lab, screen: Switches, canary: boolean)
     const { apart, frames, wait } = await oneSwitch(lab, screen, each.go, canary);
     const said = `${each.name}: ${(apart * 100).toFixed(2)}% of a frame between neither before nor settled`;
     lines.push(`  ${said}, shown in ${frames} frame${frames === 1 ? '' : 's'}`);
-    if (apart > CHANGED_MOST) problems.push(`${screen.state}: ${FLICKER_CANARY.name}: ${said}`);
+    if (apart > CHANGED_MOST) problems.push(`${screen.state}: ${FLICKER_CANARY.name}: ${said} (${wait})`);
     if (frames > SHOWN_MOST) problems.push(`${screen.state}: ${each.name}: shown ${frames} frames after the click (${wait})`);
   }
   return { lines, problems };

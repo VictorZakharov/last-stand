@@ -20,6 +20,11 @@ const images = new Map<string, HTMLImageElement>();
  *  scale the screen can take so resizes, fullscreen toggles and screen re-opens copy pixels instead of re-running
  *  CPU Skia SVG filters inside `sendPainted` (traces 3H56-RD95, R8V5-P5MD, FBS4-X1B7, 7ARX-Y6SC) */
 const rasters = new WeakMap<HTMLImageElement, OffscreenCanvas>();
+/** how many strips an svg asked for so (`data-strips`) is rasterised in, one a frame: a hero's steel name in the guide
+ *  held the frame its page was made in 14 to 21 ms on the lent 4080 (`lab guidewalk --profile`) */
+const STRIPS = 8;
+/** those still being rasterised so: how many of their strips are done, and the frame the last one was */
+const stripped = new WeakMap<HTMLImageElement, { picture: OffscreenCanvas; done: number; frame: number }>();
 /** Lab canary (`lab resize --hud --canary`): bypasses the filtered-SVG bitmap cache so the raw SVG draws each time. */
 export const SVG_PLANT = { uncached: false };
 /** the pictures still loading, each with what it is (said when the lab's wait for them runs out: `stillLoading`) */
@@ -123,13 +128,7 @@ function itemIconMarkup(svg: SVGSVGElement, opacity: string | null, color: strin
  *  fullscreen scales on this display, flushing deferred Skia filter work into the cached bitmap. */
 function rasterFiltered(image: HTMLImageElement, w: number, h: number): HTMLImageElement | OffscreenCanvas {
   if (SVG_PLANT.uncached || typeof OffscreenCanvas === 'undefined') return image;
-  const screenW = typeof screen !== 'undefined' ? screen.width : innerWidth;
-  const screenH = typeof screen !== 'undefined' ? screen.height : innerHeight;
-  const zoom = Math.max(uiScales.ui, scalesFor(screenW, screenH).ui);
-  const dpr = typeof devicePixelRatio === 'number' && devicePixelRatio > 0 ? devicePixelRatio : 1;
-  const wanted = Math.max(w * zoom * dpr, 1);
-  const rw = Math.min(2048, Math.max(64, Math.ceil(wanted / 128) * 128));
-  const rh = Math.max(1, Math.round((rw * h) / Math.max(1, w)));
+  const [rw, rh] = rasterSize(w, h);
   let picture = rasters.get(image);
   if (!picture || picture.width < rw || picture.height < rh) {
     picture = new OffscreenCanvas(rw, rh);
@@ -139,6 +138,44 @@ function rasterFiltered(image: HTMLImageElement, w: number, h: number): HTMLImag
     c.getImageData(0, 0, 1, 1);
     rasters.set(image, picture);
   }
+  return picture;
+}
+
+/** The px a filtered svg shown at `w` by `h` (UI px) is rasterised at: for the largest scale the screen can take. */
+function rasterSize(w: number, h: number): [number, number] {
+  const screenW = typeof screen !== 'undefined' ? screen.width : innerWidth;
+  const screenH = typeof screen !== 'undefined' ? screen.height : innerHeight;
+  const zoom = Math.max(uiScales.ui, scalesFor(screenW, screenH).ui);
+  const dpr = typeof devicePixelRatio === 'number' && devicePixelRatio > 0 ? devicePixelRatio : 1;
+  const wanted = Math.max(w * zoom * dpr, 1);
+  const rw = Math.min(2048, Math.max(64, Math.ceil(wanted / 128) * 128));
+  return [rw, Math.max(1, Math.round((rw * h) / Math.max(1, w)))];
+}
+
+/** The next strip of `image`'s bitmap rasterised, one a frame: the bitmap once every strip of it is, null till then. */
+function rasterStrip(image: HTMLImageElement, w: number, h: number): OffscreenCanvas | null {
+  let under = stripped.get(image);
+  if (!under) {
+    const [rw, rh] = rasterSize(w, h);
+    under = { picture: new OffscreenCanvas(rw, rh), done: 0, frame: -1 };
+    stripped.set(image, under);
+  }
+  if (under.frame === kitFrame()) return null;
+  under.frame = kitFrame();
+  const { picture } = under;
+  const c = picture.getContext('2d', { willReadFrequently: true })!;
+  const [from, to] = [under.done, under.done + 1].map((strip) => Math.round((picture.width * strip) / STRIPS));
+  c.save();
+  c.beginPath();
+  c.rect(from, 0, to - from, picture.height);
+  c.clip();
+  c.drawImage(image, 0, 0, picture.width, picture.height);
+  c.restore();
+  c.getImageData(from, 0, 1, 1);
+  under.done++;
+  if (under.done < STRIPS) return null;
+  stripped.delete(image);
+  rasters.set(image, picture);
   return picture;
 }
 
@@ -211,6 +248,11 @@ export function svgArt(
   if (!ready) countLayoutRead();
   if (!ready) return { key: markup, image: null };
   if (!itemIcon && w > 0 && h > 0 && markup.includes('<filter')) {
+    if ('strips' in svg.dataset && !rasters.has(image) && !rasterStrip(image, w, h)) {
+      markupsWaitedIn = kitFrame();
+      readUnlaid();
+      return unready();
+    }
     const out = rasterFiltered(image, w, h);
     return { key: SVG_PLANT.uncached ? `${markup}|raw` : markup, image: out };
   }

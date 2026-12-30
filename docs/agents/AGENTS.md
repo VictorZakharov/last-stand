@@ -11,6 +11,7 @@
 - [hero-strikes.md](hero-strikes.md) covers keyed attacks, Warrior weapon poses and drinking a draught in `src/entities/models/`.
 - [ui-hud.md](ui-hud.md) covers HUD, decisions, performance panels, scoreboard and status row in `src/ui/`.
 - [ui-items.md](ui-items.md) covers inventory, trade, stash, banking and tooltips in `src/ui/`.
+- [ui-kit-rewrites.md](ui-kit-rewrites.md) covers a screen whose markup is written again: what is kept, and the old page held till the new one is painted, in `src/ui/kit/`.
 - [ui-navigation.md](ui-navigation.md) covers cursor, pointer, village map, minimap, quests and screen modules in `src/ui/`.
 - [warrior-attacks.md](warrior-attacks.md) covers Bull Rush, Twin Fangs, Steel Tempest, fists and Thunder Crescent in `src/combat/skills/`.
 

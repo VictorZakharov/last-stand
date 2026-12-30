@@ -207,7 +207,7 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   only as the width moves, and a width that moves after it's read (including a panel first laid out, from none to
   its width) follows its readers again: read by `rect` (counted every time), the guide's hero page's legends and cells
   stayed lively for good, and each frame of its making followed again all it had made, 52 follows to 433 (`lab ui
-  --states guideKeys --cost`); skipping first-layout wakeups left `#stash`'s 59 cells past #0 settled at 0 px wide on
+  --states guideHeroes --cost`); skipping first-layout wakeups left `#stash`'s 59 cells past #0 settled at 0 px wide on
   a sideways phone where `.menu-right` starts `display: none`.
 - **A state of a whole screen that a few of its panels show is a switch, never a class in a selector**
   (`Rule.under`, `sheetReads.ts`'s `Switches`): `{ at: '#menu .panel', under: 'stowed', look: { opacity: 0 } }`
@@ -523,25 +523,7 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   `lab ui --states coopCreate,coopAiHeroes` checks the removed elements have no drawn box after the rewrite.
 - `sheet.ts` drops rewrite holds in `prepareHidden`. Holding the closed pause menu bypassed its budget for
   a 67.8 ms pass after choosing a hero. `lab behind` checks for a hold there.
-- `sheetAdopt.ts`: elements written again as they were take the old ones' nodes, their panels drawn on (from
-  play, Play together: "bug when creating the room, it flickers a few times", "also when restoring the tab, it
-  flickers too"; then "we should have guardrails to prevent this issue by design"). Screens render by writing
-  their markup afresh, and their timers and events render them again with nothing new; each write was new
-  elements, every panel made again and drawn a frame or more late. A tree's children are taken whole or not at
-  all: each the same element, or one written the same (`outerHTML`) where the old was taken off the page, nothing
-  bound to its old element (a field or a control holds its input) and a box for each child it made. Anything else
-  is made afresh as before, held while it gets ready (`sheetHold.ts`: the hold can't keep a scrolled panel's).
-  `lab ui` holds every state to it (`tools/lab/page/uiStill.ts`: standing still, the tab looked at again, a part
-  written again the same, each counting the panels taken away); `KIT_ADOPT` off is its canary.
+- `sheetAdopt.ts`, `sheetHold.ts`: a screen that writes its markup again keeps the panels of what is the same, and
+  holds the old page drawn till the new one is painted: read
+  [`docs/agents/ui-kit-rewrites.md`](../../../docs/agents/ui-kit-rewrites.md) before changing either.
 - `sheetBody.ts` omits `in-hall` from mutation, ancestry and accent keys. HUD, touch and rotate observe it separately.
-- `sheetHold.ts`: a rewrite is held till its words are painted and its painted pictures made (`awaitedBoxes` in
-  `sheetNode.ts`: a bevel, an arrow or a picture sized by its box is made only the follow after the box is laid
-  out). Waiting for the words alone, Play together's tabs showed a frame of words with no buttons' bevels, no
-  dropdown arrows and no campfire (`lab ui --states coopSwitch`: 2.41% of the frame apart, on main too; 0.00% now,
-  each tab still shown in 2 frames). The boxes round what's held (the box whose children it holds and each out to
-  the tree's root) stand at their drawn size till it lets go (`holdSizes`): sized by their contents, they took the
-  new page's size at once, and opening a room in Play together drew the room's page in a box the size of Create
-  room's, its foot half way up it (from play: "switching screens seems to flicker with layout shift for previous
-  screen"; `lab ui --states coopOpenRoom`, 13.6% of the frame, 0.38% now). Run after `attrsHealed`, the wait for
-  pictures put a repack on a frame that shows, and `guideSwitch` drew the gold edge blank a frame (2.16%), as a repack
-  dropped every label painted before a font loaded (`REPACK_STALE`, `overlay/AGENTS.md`; 0.04% now).
