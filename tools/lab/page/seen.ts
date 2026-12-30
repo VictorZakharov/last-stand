@@ -58,6 +58,11 @@ export class Seen {
     return this.pixel(x, y);
   }
 
+  /** Whether anything shows at each pixel (1, or 0 where nothing's drawn), row by row from the top left. */
+  drawn(): Uint8Array {
+    return Uint8Array.from({ length: this.width * this.height }, (_, pixel) => (this.told[1 + pixel * 2] ? 1 : 0));
+  }
+
   /** How much shows of the meshes `of` picks. */
   shown(of: (mesh: Mesh) => boolean): Shown {
     const shown = { pixels: 0, thinned: 0 };
