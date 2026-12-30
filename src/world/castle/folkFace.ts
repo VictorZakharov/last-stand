@@ -1,4 +1,4 @@
-// The faces of the castle's folk: heads as signed distance fields, in millimetres, sculpted from an average man's
+// The faces of the castle's folk, and the village's smith: heads as signed distance fields, in millimetres, sculpted from an average man's
 // measurements (ANSUR II: head 228 mm chin to crown, 154 wide, 200 long; eyes halfway down; face in
 // thirds). Frame: y up from the chin's underside (menton), z forward from the ear canals, x to the
 // character's left. Pure maths, so the portraits' worker can paint the maps (portrait.worker.ts).
@@ -9,7 +9,8 @@
 // the eyeballs, nose, lips, chin, jaw, cheekbones.
 //
 // The heroes had such heads once and are grown theirs now (entities/models/person/heroHead.ts). These are the castle's
-// alone: never build a hero one, and import nothing of this outside this folder (it's no part of the first download).
+// and the smith's alone: never build a hero one, and import nothing of this outside this folder but in the smith's own
+// module (entities/models/smith.ts, fetched as he's to be built: it's no part of the first download).
 import { clamp, lerp } from '../../util';
 import type { PBRData } from '../../core/pbr';
 

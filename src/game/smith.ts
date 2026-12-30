@@ -6,11 +6,9 @@ import { Node, Vec3 } from '../engine/api/index.ts';
 import { FORGE, GRINDSTONE, HEARTH, SWORD_RACK } from '../data/forge';
 import { inTheFog } from '../core/sight';
 import { forgeSounds } from '../core/sounds/forge';
-import { readyFace } from '../core/textures';
 import { heroDetail } from '../entities/models/armor';
-import { readyHead } from '../entities/models/head';
 import { HeroAsOne } from '../entities/models/heroAsOne';
-import { SMITH_HEAD, smithSteps, type Smith } from '../entities/models/smith';
+import type { Smith } from '../entities/models/smith';
 import { builtInSlices } from '../entities/models/steps';
 import { burst, col, particles } from '../fx/particles';
 import { STEP } from '../net/sharedRound';
@@ -197,10 +195,12 @@ export function stepForge(dt: number): void { forge.built?.step?.(dt); }
 /** how long the boot waits for the workers to make his head and face (ms), before he's left to be built behind the lobby */
 const WAITED = 2500;
 let hired = false;
-let made: Promise<unknown> | null = null;
-/** His own head and face asked of the workers, once. */
-export function askSmith(): Promise<unknown> {
-  return made ??= Promise.all([readyHead(SMITH_HEAD, heroDetail()), readyFace('smith')]);
+let made: Promise<typeof import('../entities/models/smith')> | null = null;
+/** What builds him fetched (he's no part of the first download: his head's sculpted as the castle's folk's are), and his
+ *  own head and face asked of a worker, once. */
+export function askSmith(): Promise<typeof import('../entities/models/smith')> {
+  return made ??= Promise.all([import('../entities/models/smith'), import('../world/castle/portrait')])
+    .then(async ([him, { portrait }]) => { await portrait(him.SMITH_HEAD, heroDetail()); return him; });
 }
 
 /** Him built and set to work under the loading screen, `pause` between his slices, so he's there when the forge is first
@@ -209,10 +209,10 @@ export function askSmith(): Promise<unknown> {
 export async function smithAhead(pause: () => Promise<void>): Promise<void> {
   const at = forge.built;
   if (hired || !at) return;
-  const came = await Promise.race([askSmith().then(() => true), new Promise<boolean>((done) => { setTimeout(() => done(false), WAITED); })]);
+  const came = await Promise.race([askSmith(), new Promise<null>((done) => { setTimeout(() => done(null), WAITED); })]);
   if (!came || hired) return;
   hired = true;
-  employ(at, await builtInSlices(smithSteps(), pause));
+  employ(at, await builtInSlices(came.smithSteps(), pause));
 }
 
 /** Where his head came too late for the boot: he's built first behind the lobby. */
@@ -220,7 +220,7 @@ export function queueSmith(): void {
   const at = forge.built;
   if (hired || !at) return;
   hired = true;
-  void askSmith().then(() => {
+  void askSmith().then(({ smithSteps }) => {
     buildLater('smith', smithSteps(), (smith) => employ(at, smith));
     wantedSoon('smith');
   });

@@ -1,10 +1,11 @@
-// The forge's smith's head past its sculpt (models/face.ts `smith`): a beard laid lock by lock and drawn through a brass
+// The forge's smith's head past its sculpt (world/castle/folkFace.ts `forgeSmith`): a beard laid lock by lock and drawn through a brass
 // ring, a heavy moustache and brows, and the red band tied round his hair, its knot and tails at the back, by which he's
 // told from above among the village's folk.
 import { CatmullRom3, Geometry, LitMaterial, mergeGeometries, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { lerp, mulberry, smooth } from '../../util';
-import { hairCard, HEAD_MM, type Head, toGroup } from './head';
+import { hairCard, type Head } from '../../world/castle/folkHead';
+import { HEAD_MM, toGroup } from './head';
 import { rowsSurface } from './merchant';
 import type { Add, SmithCloths } from './smithDress';
 

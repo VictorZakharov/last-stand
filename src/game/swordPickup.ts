@@ -11,13 +11,10 @@ import { forgeDialogue } from '../audio/forgeRecordings';
 import { speaking, speaksFrom, speechPose } from '../audio/speech';
 import { offDuty, setErrand } from '../chess/villagers';
 import { cartSounds } from '../core/sounds/cart';
-import { readyFace } from '../core/textures';
 import { LIES } from '../data/forgeSolids';
 import { HAY, STACK } from '../data/swordPickup';
-import { heroDetail } from '../entities/models/armor';
 import { donkeySteps, type Donkey } from '../entities/models/donkey';
 import { askDonkey } from '../entities/models/donkeyParts';
-import { HERO_HEADS, readyHead } from '../entities/models/head';
 import { HeroAsOne } from '../entities/models/heroAsOne';
 import { odoTrading } from '../entities/models/merchant';
 import { odoOutSteps, type OdoOut } from '../entities/models/odoOut';
@@ -348,7 +345,7 @@ function run({ donkey, cart, pile, crates, lowest, odo: figure }: Crew, at: Forg
 
 /** It all queued to be built behind the lobby for the smith at work in `at`, his `ground` under him, `done` told once it's there. */
 export function queuePickup(at: Forge, smith: Smith, life: SmithLife, ground: Node, done: (run: PickupRun) => void): void {
-  void Promise.all([askDonkey(), readyHead(HERO_HEADS.ranger, heroDetail()), readyFace(HERO_HEADS.ranger.who)])
+  void askDonkey()
     .then(() => {
       buildLater('pickup', crewSteps(at), (crew) => done(run(crew, at, smith, life, ground)));
       // (the donkey waits by the forge: there by the time a hero can walk to it)

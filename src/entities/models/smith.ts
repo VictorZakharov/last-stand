@@ -1,14 +1,16 @@
 // The blacksmith at the forge (world/places/forge.ts; his work is world/smithLife.ts'): broad and heavy in the arm, his
 // head shaved, a full black beard drawn through a brass ring, in a rust red shirt with its sleeves torn off, a scorched
 // leather apron to his shins on a wide belt, a thick glove on the hand that holds hot steel and a bracer on the one
-// that swings the hammer. The heroes' rig, hands and head (a face of his own, face.ts `VARIANTS.smith`), dressed as the
+// that swings the hammer. The heroes' rig and hands, and a head sculpted as the castle's folk's are (world/castle/folkFace.ts
+// `forgeSmith`), dressed as the
 // tavern's keeper is (keeper.ts), and walked by the same gait (folkGait.ts).
 // How he moves is folkWork.ts': each fist is brought to what it holds where that is, so a hammer lands where it's sent.
 import { Geometry, type LitMaterial, type Material, Mesh, Node, type Vec3 } from '../../engine/api/index.ts';
 import { createKit } from '../../core/materials';
 import { type WorkBody, workBody } from './folkWork';
 import { bare, buildHand } from './hands';
-import { buildNeck, handSkin, type Head, HEAD_MM, headSteps, type HeadSpec } from './head';
+import { buildNeck, handSkin, type Head, headSteps, type HeadSpec } from '../../world/castle/folkHead';
+import { HEAD_MM } from './head';
 import { LegCloth } from './legCloth';
 import { buildHumanoid, type Joints } from './rig';
 import { stripRig } from './shapes';
@@ -36,8 +38,8 @@ export interface Smith extends WorkBody {
 /** The smith built whole (a harness's). */
 export const buildSmith = (): Smith => built(smithSteps());
 
-/** The smith, built a piece at a time (models/steps.ts). His head and hands are the heroes': build him once their workers
- *  have made them (`readyHead`, `readyFace`, `preloadHands`). */
+/** The smith, built a piece at a time (models/steps.ts). Build him once the workers have made his head and hands
+ *  (`portrait`, `preloadHands`). */
 export function* smithSteps(): Generator<void, Smith, undefined> {
   const kit = createKit(0xffb060);
   const j: Joints = buildHumanoid({ skin: kit.std({ color: 0x4c5962 }) }, BUILD);
