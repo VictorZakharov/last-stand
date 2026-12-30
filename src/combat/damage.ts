@@ -105,6 +105,8 @@ export interface DealtHit {
   stumble?: { way: XZ; metres: number };
   /** knocked flat, the way the blow went (`fellEnemy`) */
   felled?: XZ;
+  /** a shot's limp or a shoulder struck (`hobbleEnemy`) */
+  hobble?: Hobble;
   /** a charge's carry: how long (s) and its way (`carryEnemy`) */
   carry?: { seconds: number; way: XZ; move?: Carry['move'] };
   /** a kill's throw */
@@ -228,6 +230,17 @@ export function fellEnemy(enemy: Enemy, way: XZ, by: Player): boolean {
   if (!enemy.fell(way)) return false;
   dealtSink?.(enemy, { amount: 0, crit: false, type: 'physical', felled: way });
   return true;
+}
+
+/** A foe slowed by where a shot struck it: a limp or its wind gone for so long (s), and the side struck (1 its left). */
+export interface Hobble { limp?: number; winded?: number; side?: number }
+
+/** Slow a foe a shot struck in the leg, the shoulder or the body (`Enemy.hobble`), judged as `dazeEnemy`'s are. */
+export function hobbleEnemy(enemy: Enemy, how: Hobble, by: Player): void {
+  if (!enemy.alive || !dealsDamage(by)) return;
+  if (yardBinds() && !yardHarmAt(enemy.pos.x, enemy.pos.z)) return;
+  enemy.hobble(how);
+  if (!enemy.standIn) dealtSink?.(enemy, { amount: 0, crit: false, type: 'physical', hobble: how });
 }
 
 /** Root a foe in vines for `seconds` with a player's skill (`Enemy.root`), judged as hits are: only by its own game,

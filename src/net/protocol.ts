@@ -72,6 +72,7 @@ const PARTS = [
   'sit-6: seat, signed progress onto a bed and the motion he sits by with his gear, or that it isn\'t drawn, and how far he has drawn out a chess chair, StateMsg sw, sh, sf, sb, sa, sr, sm, sq, sg, sc (entities/sitting.ts, entities/partnerChair.ts)',
   'snarebloom-1: a foe rooted, a guest\'s hit report\'s root and the snapshot\'s flag 16 (net/sync.ts); a partner caught in a hero\'s vines, ctl ffr (game/friendlyFire.ts)',
   'stag-1:the Stag of Ash lane, run, fire, gore, crash, antler gore, stamp, kick, breath, burning wood, toss and embers, enemy fx (entities/bosses/stag.ts)',
+  'stopping-1: a foe a shot made limp or slowed, HitReport tail 10 and the side after root, its seconds in the carry\'s way; snapshot flags 128, 256 (limping, left or right) and 512 (combat/stopping.ts)',
   'sword-carry-1: StateMsg sd shows a lone Sword drawing or returning to the belt (net/session.ts)',
   'tavern-1: the tavern\'s keeper and mugs, ctl tv (the host\'s ledger and keeper) and tv? (a guest\'s asks) (world/tavernKeeper.ts)',
   'tavern-loft-1: partners use the upstairs beds and seats and the new table positions (data/tavern.ts)',

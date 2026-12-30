@@ -217,6 +217,9 @@ function turnAtMost(from: number, to: number, most: number): number {
  *  every game (a guest's copies read its own run's options, told with the start). */
 export const ghostlyTraining = (): boolean => !G.run?.training || (G.run.topts?.ghosts ?? true);
 
+/** a limping foe's pace, how unevenly it goes (a share either way), and how far it dips and leans onto its good leg as the
+ *  hurt one bears it (a share of its height, rad); and the pace of one struck in the shoulder or the body */
+const LIMP = { pace: 0.5, uneven: 0.45, dips: 0.045, leans: 0.16 }, WINDED_PACE = 0.65;
 /** a daze of more than this is a stun, with its stars (s) */
 const STARRED = 0.5;
 /** a struck body's flash: how strong (a share of a full one), and how long it takes to fade (s). (A quarter second of it
@@ -313,6 +316,10 @@ export class Enemy {
   frozen = 0;
   frozenAt = 0;
   chill = 0;
+  /** how much its limp shows (0..1) */
+  private limping = 0;
+  /** how far its limp has it dipped now (m) */
+  private dipped = 0;
   /** seconds left dazed (`daze`): standing, thinking of nothing, stars circling over its head */
   dazed = 0;
   /** whether the daze it's in has stars over it (`stunned`) */
@@ -881,6 +888,25 @@ export class Enemy {
     this.roseAt = G.time;
   }
 
+  /** seconds left limping on a leg a shot struck, and which (1 its left, -1 its right); and slowed by a shot in the
+   *  shoulder or the body (combat/stopping.ts) */
+  limp = 0;
+  limpSide = 1;
+  winded = 0;
+
+  /** Slowed by where a shot struck it. */
+  hobble(how: { limp?: number; winded?: number; side?: number }): void {
+    if (!this.alive || this.boss || this.spawning > 0 || this.def.dummy) return;
+    if (how.limp) { this.limp = Math.max(this.limp, how.limp); this.limpSide = how.side || 1; }
+    if (how.winded) this.winded = Math.max(this.winded, how.winded);
+  }
+
+  /** How much of its pace is left it: a limp's stride quick over the hurt leg and slow on the good one. */
+  private get hobbled(): number {
+    if (this.limp > 0) return LIMP.pace * (1 + LIMP.uneven * Math.sin(this.phase) * this.limpSide);
+    return this.winded > 0 ? WINDED_PACE : 1;
+  }
+
   /** Rooted by vines for `s` seconds (a player's skill roots through `rootEnemy`, combat/damage): it stands where
    *  it is, still fighting what it can reach. Returns whether it took. */
   root(s: number): boolean {
@@ -1106,6 +1132,8 @@ export class Enemy {
     this.ducked = Math.max(0, this.ducked - dt);
     this.forming = Math.max(0, this.forming - dt);
     this.weak = Math.max(0, this.weak - dt);
+    this.limp = Math.max(0, this.limp - dt);
+    this.winded = Math.max(0, this.winded - dt);
     if (!frozen) this.stepFelled(dt);
     else if (this.felled && !this.net) this.dazed = Math.max(this.dazed, FALL.stands - this.felled.t);
     this.desired.set(0, 0, 0);
@@ -1182,7 +1210,7 @@ export class Enemy {
       coreFast && this.pooled && !this.rig && !this.action && !this.lure && !this.def.evade
       && this.hitT === 0 && this.chill === 0 && this.burning === 0 && this.frozen === 0
       && this.dazed === 0 && this.rooted === 0 && this.ducked === 0 && this.forming === 0
-      && this.weak === 0 && this.fxFrozen < 0.001 && this.fxChar === 0 && this.fxDissolve === 0
+      && this.weak === 0 && this.limp === 0 && this.winded === 0 && this.fxFrozen < 0.001 && this.fxChar === 0 && this.fxDissolve === 0
       && (this.def.ai === 'melee' || this.def.ai === 'slam')
     ) {
       const target = (this.target && this.target.active && G.players.length <= 1) ? this.target : this.pickTarget();
@@ -1205,7 +1233,10 @@ export class Enemy {
       }
     }
     const { frozen, dazed } = this.tickTimers(dt);
-    this.tickAi(dt, t, frozen, dazed, true);
+    const pace = this.hobbled;
+    this.tickAi(dt, t, frozen, dazed, pace === 1);
+    // (the core slows a chilled one itself, to 0.6)
+    if (pace !== 1) this.desired.multiplyScalar(this.chill > 0 ? Math.min(1, pace / 0.6) : pace);
     return 'wasm';
   }
 
@@ -1268,7 +1299,7 @@ export class Enemy {
     if (this.carried || this.tossed) return this.updateCarried(dt, t, frozen);
     this.tickAi(dt, t, frozen, dazed, false);
 
-    const slow = this.chill > 0 ? 0.6 : 1;
+    const slow = Math.min(this.chill > 0 ? 0.6 : 1, this.hobbled);
     const accel = frozen ? 0 : 10;
     this.vel.x = damp(this.vel.x, this.desired.x * slow, accel, dt);
     this.vel.z = damp(this.vel.z, this.desired.z * slow, accel, dt);
@@ -1416,15 +1447,16 @@ export class Enemy {
   }
 
   /** Height changes are gameplay. Throws, lifts and ducking change the target even without a skeleton. */
-  private placeBody(ground: number): void {
+  private placeBody(ground: number, dip = 0): void {
     let py = this.obj.position.y;
     if (this.tossed) py = ground + this.tossed.y;
     else if (this.carried) py = ground + this.hoist(this.carried);
     else if (!this.spawning) {
       // (ducked, drawn down into the ground but for its top: entities/evade.ts)
-      py = damp(py + this.sunk, ground, 12, G.dt);
+      py = damp(py + this.sunk + this.dipped, ground, 12, G.dt);
       this.sunk = duckDepth(this.ducked, this.duckFor) * Math.max(0, this.height - (this.def.evade?.top ?? this.height));
-      py -= this.sunk;
+      this.dipped = dip;
+      py -= this.sunk + dip;
     }
     // Single .set() write triggers one dirtyWorld traversal on the rig subtree instead of three/four.
     this.obj.position.set(this.pos.x, py, this.pos.z);
@@ -1449,7 +1481,7 @@ export class Enemy {
     if (this.pooled) {
       const wantsLive = this.corpse !== null || (!this.spawning && this.alive && this.deadT < 0 && (
         isFeaturedLive(this.id) || G.time < this.warnedUntil + 0.14 || (this.response && G.time < this.response.until)
-        || !!this.carried || !!this.tossed || !!this.felled || !!this.goneTo || this.forming > 0 || this.ducked > 0
+        || !!this.carried || !!this.tossed || !!this.felled || !!this.goneTo || this.forming > 0 || this.ducked > 0 || this.limp > 0
       ));
       if (!wantsLive || !this.ensureRig()) {
         if (this.rig) {
@@ -1493,7 +1525,9 @@ export class Enemy {
       // Borrowed live pooled rig: fall through to standard live LegIK + pose_crowd path.
     }
 
-    this.placeBody(ground);
+    // (limping, it drops as the hurt leg bears it: eased, so it comes on and goes off without a jump)
+    this.limping = damp(this.limping, this.limp > 0 && !this.felled ? Math.min(1, move * 2) : 0, 8, dt);
+    this.placeBody(ground, this.limping * Math.max(0, Math.sin(this.phase) * this.limpSide) * LIMP.dips * this.height);
     if (this.rig) {
       this.swarmY = this.rig.obj.position.y;
       if (this.pooled && this.hero && this.auraColor !== null && this.alive
@@ -1533,7 +1567,7 @@ export class Enemy {
     this.driven = damp(this.driven, rammed ? -(folds ? CARRY.leans : CARRY.driven) : 0, this.tossed ? 7 : 18, dt);
     const model = this.model;
     model.root.rotation.set(this.tossed && !this.felled ? Math.max(-CARRY.tilt, tipOf(this.tossed) + this.driven) : -0.095 * back + 0.18 * crush + leanOn + this.driven,
-      this.facing + (sprawl?.turn ?? 0) + foldTurn, 0.105 * twist - leanAside + (sprawl?.roll ?? 0) + foldRoll, 'YXZ');
+      this.facing + (sprawl?.turn ?? 0) + foldTurn, 0.105 * twist + this.limping * this.limpSide * LIMP.leans * (Math.max(0, Math.sin(this.phase) * this.limpSide) - 0.35) - leanAside + (sprawl?.roll ?? 0) + foldRoll, 'YXZ');
     // (from afar its body drawn from fewer triangles, as a hero's: models/farDetail.ts)
     crowdFar(this.rig ? this.rig.crowdBody : this, camDist);
     // the leg IK only where its feet are seen: in view and (on Low) near the player

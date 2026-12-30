@@ -195,6 +195,7 @@ export {
   coopColossusSeen,
   coopColossusStep,
 } from './coopColossus';
+export { coopLimpSeen, coopLimpShoot } from './coopLimp';
 export { coopStumbleHusk, coopStumbleSeen, coopStumbleThrow } from './coopStumble';
 export { coopDuelFeintBegin, coopDuelFeintSeen, coopDuelArm } from './coopDuelFeint';
 import { feintInput } from './coopDuelFeint';

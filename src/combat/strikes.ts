@@ -6,12 +6,71 @@
 import { Hit, Node, Raycaster, Vec3 } from '../engine/api/index.ts';
 import type { Enemy } from '../entities/enemy';
 import type { HullHit } from '../entities/models/hulls';
+import { limbHeights } from '../entities/models/limbHeights';
 import { BODIES_MET, castSolid } from '../fx/stuckArrows';
 
 const ray = new Raycaster(), _dir = new Vec3();
 
-/** What a shot met of a body, filled in by `strikesBody` as it finds where: whether it was the head. */
-export interface Struck { head: boolean }
+/** What a shot met of a body, filled in by `strikesBody` as it finds where: whether it was the head, and which part of
+ *  it, with the side of a limb (1 its left, -1 its right, 0 neither). */
+export interface Struck { head: boolean; part?: 'body' | 'arm' | 'leg'; side?: number }
+
+/** a chest struck this far out to a shoulder (a share of the way to its joint) is struck in the shoulder */
+const SHOULDER_FROM = 0.6;
+/** what hangs from the hips struck this far down the thigh (a share of it) is struck in the leg under it */
+const LEG_FROM = 0.15;
+const _hitAt = new Vec3(), _left = new Vec3(), _right = new Vec3(), _knee = new Vec3();
+
+/** How far across from its right joint (-1) to its left (1) `_hitAt` lies, the two read into `_right` and `_left`. */
+function acrossOf(left: Node, right: Node): number {
+  left.getWorldPosition(_left);
+  right.getWorldPosition(_right);
+  const x = _left.x - _right.x, y = _left.y - _right.y, z = _left.z - _right.z;
+  const along = (_hitAt.x - _right.x) * x + (_hitAt.y - _right.y) * y + (_hitAt.z - _right.z) * z;
+  return along / Math.max(1e-6, x * x + y * y + z * z) * 2 - 1;
+}
+
+/**
+ * The limb of `e`'s body a shot met: the arm's or the leg's joint `hit` rides, a shoulder struck on the chest, or a
+ * leg struck through what hangs over it from the hips (a husk's rags, a brute's belt: aimed at its thigh, every arrow
+ * met those and none a leg). Placed by the shot's own line, `a` on by `_dir`: the hit of a thick one may be 5 cm to
+ * a side, a third of the way in from a husk's shoulder.
+ */
+function limbOf(e: Enemy, hit: Hit, a: Vec3, struck: Struck): void {
+  const j = e.model.joints;
+  if (!j || struck.head) return;
+  const limb = (part: 'arm' | 'leg', side: number): void => { struck.part = part; struck.side = side; };
+  for (let o: Node | null = (hit as Partial<HullHit>).joint ?? hit.object; o && o !== e.obj; o = o.parent) {
+    if (o === j.shoulderL || o === j.shoulderR) return limb('arm', o === j.shoulderL ? 1 : -1);
+    if (o === j.thighL || o === j.thighR) return limb('leg', o === j.thighL ? 1 : -1);
+    if (o !== j.chest && o !== j.spine && o !== j.hips) continue;
+    _hitAt.copy(a).addScaledVector(_dir, hit.distance);
+    if (o === j.hips) {
+      const side = acrossOf(j.thighL, j.thighR) > 0 ? 1 : -1, top = side > 0 ? _left : _right;
+      const down = top.y - (side > 0 ? j.kneeL : j.kneeR).getWorldPosition(_knee).y;
+      if (_hitAt.y < top.y - LEG_FROM * down) limb('leg', side);
+    } else if (o === j.chest) {
+      const across = acrossOf(j.shoulderL, j.shoulderR), joint = across > 0 ? _left : _right;
+      if (Math.abs(across) >= SHOULDER_FROM && _hitAt.y > joint.y - 0.25 * _left.distanceTo(_right)) limb('arm', across > 0 ? 1 : -1);
+    }
+    return;
+  }
+}
+
+/** a body met as a column is struck in a shoulder from so far under its joint (a share of its height) up to its head, and
+ *  this far to a side (a share of its radius) */
+const COLUMN = { under: 0.12, aside: 0.5 };
+
+/** The limb of a two-legged body met as a column (one of a crowd's far ones, any on a server), by where on it the shot
+ *  came in: `up` it (a share of its height), `x` and `z` off its middle. */
+function limbOfColumn(e: Enemy, up: number, x: number, z: number, struck: Struck): void {
+  const limbs = struck.head ? null : limbHeights(e.model);
+  if (!limbs) return;
+  // (its left is +x of a foe facing +z)
+  const across = (x * Math.cos(e.facing) - z * Math.sin(e.facing)) / e.radius, side = across > 0 ? 1 : -1;
+  if (up < limbs[0]) { struck.part = 'leg'; struck.side = side; }
+  else if (up > limbs[1] - COLUMN.under && Math.abs(across) > COLUMN.aside) { struck.part = 'arm'; struck.side = side; }
+}
 
 /**
  * Whether `hit`, met on `e`'s body, is on its head: what it met rides the model's head joint (its skull and all on
@@ -58,7 +117,7 @@ export function projectileCircle(e: Enemy, from: Vec3, to: Vec3, radius: number,
  * head or not (a ducked foe's cap is no head).
  */
 export function strikesBody(e: Enemy, a: Vec3, b: Vec3, around = 0, struck?: Struck): number {
-  if (struck) struck.head = false;
+  if (struck) { struck.head = false; struck.part = 'body'; struck.side = 0; }
   const top = e.duckedTop;
   if (top !== null) return strikesDucked(e, top, a, b, around);
   const dx = b.x - a.x, dz = b.z - a.z, base = e.worldY;
@@ -94,7 +153,10 @@ export function strikesBody(e: Enemy, a: Vec3, b: Vec3, around = 0, struck?: Str
     const tEnter = Math.max(tx0, ty0);
     if (tEnter > Math.min(tx1, ty1)) return -1;
     const hitY = a.y + dy * tEnter;
-    if (struck) struck.head = hitY >= base + tall * 0.72;
+    if (struck) {
+      struck.head = hitY >= base + tall * 0.72;
+      limbOfColumn(e, (hitY - base) / e.height, fx + dx * tEnter, fz + dz * tEnter, struck);
+    }
     return tEnter;
   }
   if (entry(a.x, a.z, dx, dz, e.pos.x, e.pos.z, Math.max(e.radius, e.reach.out)) < 0) return -1;
@@ -103,7 +165,7 @@ export function strikesBody(e: Enemy, a: Vec3, b: Vec3, around = 0, struck?: Str
   _dir.subVectors(b, a).divideScalar(length);
   const hit = around > 0 ? thickHit(e, a, length, Math.min(around, BODY_THICK)) : castAlong(e, a, length);
   if (!hit) return -1;
-  if (struck) struck.head = onHead(e, hit);
+  if (struck) { struck.head = onHead(e, hit); limbOf(e, hit, a, struck); }
   return hit.distance / length;
 }
 

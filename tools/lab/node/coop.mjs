@@ -28,6 +28,7 @@ import { partnerOnSeat } from './coopSeats.mjs';
 import { partnerThroughWall } from './coopWallTouch.mjs';
 import { heroesStrikeEachOther } from './coopHeroFire.mjs';
 import { colossusOnBothScreens } from './coopColossus.mjs';
+import { limpOnBothScreens } from './coopLimp.mjs';
 import { stumbleOnBothScreens } from './coopStumble.mjs';
 import { turnaboutOnBothScreens } from './coopTurnabout.mjs';
 import { crossbowOnBothScreens } from './coopCrossbow.mjs';
@@ -927,6 +928,9 @@ export async function runCoop(side, options) {
   if (scenarios?.includes('colossus') && (scenarios.length !== 1 || party !== 2)) {
     throw labError('coop: colossus runs alone, on a pair (--class warrior)');
   }
+  if (scenarios?.includes('limp') && (scenarios.length !== 1 || party !== 2)) {
+    throw labError('coop: limp runs alone, on a pair (--class ranger)');
+  }
   if (scenarios?.includes('stumble') && (scenarios.length !== 1 || party !== 2)) {
     throw labError('coop: stumble runs alone, on a pair (--class warrior)');
   }
@@ -1192,7 +1196,7 @@ export async function runCoop(side, options) {
     // The hidden-host canary needs the ordinary startup to reach an unheld countdown, and hero-fire's a countdown no
     // wave has come in yet.
     const startCanary = canary && !hiddenHost && !scenarios?.includes('hero-fire') && !scenarios?.includes('marks')
-      && !scenarios?.includes('colossus') && !scenarios?.includes('stumble')
+      && !scenarios?.includes('colossus') && !scenarios?.includes('stumble') && !scenarios?.includes('limp')
       && !scenarios?.includes('turnabout') && !scenarios?.includes('crossbow');
     // The slow-join check permits reaching the fighting phase. This check needs the original countdown.
     const start = hiddenHost ? await openTogether(pair, { ping, jitter }, lines, false)
@@ -1225,6 +1229,11 @@ export async function runCoop(side, options) {
     if (scenarios?.length === 1 && scenarios[0] === 'colossus') {
       // (the guest's Colossus Form on both screens, in the run's countdown: node/coopColossus.mjs)
       problems.push(...await colossusOnBothScreens(pair, callPage, lines, { canary }));
+      return { text: lines.join('\n'), problems };
+    }
+    if (scenarios?.length === 1 && scenarios[0] === 'limp') {
+      // (a foe the guest shoots in the leg and the shoulder, in the run's countdown: node/coopLimp.mjs)
+      problems.push(...await limpOnBothScreens(pair, callPage, lines, { canary }));
       return { text: lines.join('\n'), problems };
     }
     if (scenarios?.length === 1 && scenarios[0] === 'stumble') {

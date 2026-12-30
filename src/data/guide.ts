@@ -286,6 +286,7 @@ export const CLASS_NOTES: Record<string, ClassNote> = {
     overview: 'The ranger kills from the furthest away and moves the fastest. A bow hits harder the further it is drawn; a crossbow needs only a tap, but reloads slowly. Root the pack in vines, keep it busy with your Strawman, and never let foes reach you.',
     tips: [
       'Draw a bow fully when you can: a full draw is faster and harder. A crossbow hits its hardest on a tap.',
+      'A full draw or an aimed bolt has stopping power: small foes stop or fall, big ones slow. Hit a leg and it limps, a shoulder and it twists round and slows. Bosses shrug it off, and Full Auto has none.',
       'Aim for the head: over the shoulder or through the eyes, an aimed shot to a foe\'s head is always a critical hit. A boss\'s head is no weak spot.',
       'Snarebloom Arrow roots every foe where it lands. They still strike what they can reach, but take a quarter more from every hit. In co-op its vines catch your partners too.',
       'Strawman pulls the common foes off you for a few seconds: shoot them while they gather round it.',

@@ -162,7 +162,7 @@ export interface ProjectileOpts {
 }
 
 const _to = new Vec3(), _from = new Vec3(), _hits: Enemy[] = [], _along: number[] = [], _order: number[] = [];
-const _heads: boolean[] = [], _struck: Struck = { head: false };
+const _parts: Struck[] = [], _struck: Struck = { head: false };
 const _ahead = new Vec3(), _stepFrom = new Vec3(), _stepTo = new Vec3();
 const _flat = new Vec3();
 
@@ -198,6 +198,8 @@ export class Projectile {
   /** whether the foe `onHit` is told of now was met on its head (`strikesBody`'s `onHead`: a headshot); never for one
    *  struck within its circle alone, nor for a player */
   onHead = false;
+  /** where it met that foe (its head, a limb and which side's), as `onHit` is told of it */
+  met: Struck = { head: false };
   readonly tick?: ProjectileOpts['tick'];
   /** its own mesh (not a glowing core): it may come close to the lens */
   readonly ownMesh: boolean;
@@ -436,7 +438,7 @@ export class Projectile {
   /** The foes this frame's step from `from` strikes, struck: the first alone (true: it's gone), or going on through
    *  them each, in the order the step meets them. */
   private strikeFoes(from: Vec3): boolean {
-    _hits.length = 0; _along.length = 0; _heads.length = 0;
+    _hits.length = 0; _along.length = 0; _parts.length = 0;
     const pad = this.radius + this.point + foeGridMaxReach();
     const minX = (from.x < this.pos.x ? from.x : this.pos.x) - pad;
     const maxX = (from.x > this.pos.x ? from.x : this.pos.x) + pad;
@@ -447,7 +449,7 @@ export class Projectile {
       const e = _nearFoes[i];
       if (!e.alive || e.invulnerable || this.ignore.has(e) || !e.struckBy(this.by)) continue;
       const t = this.strikes(e, from);
-      if (t >= 0) { _hits.push(e); _along.push(t); _heads.push(_struck.head); }
+      if (t >= 0) { _hits.push(e); _along.push(t); _parts.push({ ..._struck }); }
     }
     _nearFoes.length = 0;
     if (!_hits.length) return false;
@@ -456,7 +458,8 @@ export class Projectile {
     _order.sort((i, j) => _along[i] - _along[j]);
     if (!this.pierce) {
       this.pos.lerpVectors(from, this.pos, _along[_order[0]]);
-      this.onHead = _heads[_order[0]];
+      this.met = _parts[_order[0]];
+      this.onHead = this.met.head;
       this.onHit?.(_hits[_order[0]], this);
       this.onHead = false;
       this.kill();
@@ -464,7 +467,8 @@ export class Projectile {
     }
     for (const i of _order) {
       this.ignore.add(_hits[i]);
-      this.onHead = _heads[i];
+      this.met = _parts[i];
+      this.onHead = this.met.head;
       this.onHit?.(_hits[i], this);
     }
     this.onHead = false;
@@ -494,7 +498,7 @@ export class Projectile {
     const across = 2 * (Math.max(e.radius, e.reach.out) + this.radius) + this.point;
     _stepTo.copy(this.vel).setLength(across).add(_stepFrom.copy(this.pos));
     _stepFrom.copy(this.vel).setLength(-across).add(this.pos);
-    if (strikesBody(e, _stepFrom, _stepTo, this.radius * 0.5, _struck) < 0) _struck.head = false;
+    if (strikesBody(e, _stepFrom, _stepTo, this.radius * 0.5, _struck) < 0) { _struck.head = false; _struck.part = 'body'; }
   }
 
   findTarget(): Enemy | null {

@@ -172,7 +172,7 @@ export class Crossbow {
       sculpt.add(carving(wing, side), m.iron, pivot);
       const face = wing.slice(3, 10);
       trim(pivot, m.edge, face.map(([x, y, z, w, h]) => [side * x, y + 0.91 * h, z - 0.68 * w]), 0.0027, 0.42);
-      trim(pivot, m.edge, face.map(([x, y, z, w, h]) => [side * x, y - 0.7 * h, z - 0.88 * w]), 0.0021, 0.48);
+      trim(pivot, m.edge, face.map(([x, y, z, w, h]) => [side * x, y - 0.73 * h, z - 0.9 * w]), 0.0021, 0.48);
       // Bundles of raised cord over oxblood leather. The last two turns cross
       // the bundle rather than reading as another set of even metal stripes.
       band(pivot, side, wing, 0.08, 0.065, 0.006, m.leather);
@@ -184,16 +184,16 @@ export class Crossbow {
       }
       // A pierced lozenge and small brass nails catch the light from the eyes.
       for (const d of [-1, 1]) {
-        trim(pivot, m.brass, [[side * 0.123, -0.006, -0.022], [side * 0.164, -0.005 + 0.017 * d, -0.017],
+        trim(pivot, m.brass, [[side * 0.123, -0.006, -0.022], [side * 0.164, -0.005 + 0.012 * d, -0.0195],
           [side * 0.212, -0.004 + 0.009 * d, -0.025], [side * 0.254, -0.003, -0.035]], 0.0025, 0.55);
         trim(pivot, m.brass, [[side * 0.121, 0.026, 0.007], [side * 0.159, 0.022, 0.004 + d * 0.015],
           [side * 0.216, 0.02, -0.006]], 0.0026, 0.48);
       }
       stud(pivot, side * 0.164, -0.005, -0.021, 0.009);
       stud(pivot, side * 0.16, 0.023, 0.003, 0.007);
-      band(pivot, side, wing, 0.426, 0.04, 0.005, m.leather);
-      for (const x of [0.411, 0.418, 0.437]) band(pivot, side, wing, x, 0.005, 0.006, m.thread);
-      band(pivot, side, wing, 0.449, 0.008, 0.004, m.brass);
+      band(pivot, side, wing, 0.426, 0.04, 0.0065, m.leather);
+      for (const x of [0.411, 0.418, 0.437]) band(pivot, side, wing, x, 0.005, 0.0078, m.thread);
+      band(pivot, side, wing, 0.451, 0.008, 0.0045, m.brass);
       const line = part(shapes.cylinder(0.0026, 0.0026, 1, 7).translate(0, 0.5, 0), m.thread, g);
       line.castShadow = false;
       line.userData.drawsAlone = true;
@@ -365,7 +365,8 @@ export class Crossbow {
     const fetch = after < 0 ? a?.fetch ?? 1 : 1;
     const loaded = fetch < 1 && (st.nocked ?? 0) > 0;
     const t = after >= 0 ? after : fetch < 1 ? fetch : -1;
-    const count = fired && since < 0.55 ? 0 : after >= 0 ? 1 : a?.arrows ?? 1;
+    // (the box feeds the next one under its lid: laid on the rail, a whole bolt popped up before his eyes at each shot)
+    const count = fired ? 0 : after >= 0 ? 1 : a?.arrows ?? 1;
     const empty = st.nocked === 0 && a?.draw === undefined;
     const reach = ease(t, 0.07, 0.21) * (1 - ease(t, SEAT, 0.995));
     const shoulder = ease(t, PULL, TAKE) * (1 - ease(t, CLEAR, SEAT));

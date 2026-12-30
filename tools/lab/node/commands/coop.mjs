@@ -46,6 +46,7 @@ export default {
         'hero-fire',
         'colossus',
         'crossbow',
+        'limp',
         'marks',
         'raised',
         'stumble',
@@ -134,6 +135,8 @@ export default {
         "colossus alone (a warrior): the guest's Colossus Form in the run's countdown, grown to its size on " +
         'both games, a step of his striking a husk once on the host, the shell crumbling on both (its canary the ' +
         "host's copy dealing its step itself); " +
+        "limp alone (a ranger): a husk the guest's full draw strikes in the leg limping on both games, and in " +
+        'the shoulder slowed on both (its canary one nobody shot); ' +
         "stumble alone (a warrior): a husk the guest's Maul sends off its balance, as far and stunned on both " +
         'games (its canary one nobody threw); ' +
         'turnabout alone (a warrior): a husk the guest seizes with one Sword and an empty hand, his hand on it, its ' +
