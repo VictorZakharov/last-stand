@@ -18,7 +18,8 @@ export default {
       const dir = session.outFor('forge-film');
       mkdirSync(dir, { recursive: true });
       await side.page.exposeFunction('__forgeFrame', (station, index, jpeg) => {
-        if (!['hammer', 'grind', 'pack', 'order', 'wheel', 'meet'].includes(station) || !Number.isSafeInteger(index)) throw new Error('Invalid forge frame');
+        const validStation = ['hammer', 'grind', 'pack', 'order', 'wheel', 'meet'].includes(station);
+        if (!validStation || !Number.isSafeInteger(index)) throw new Error('Invalid forge frame');
         if (index % 240 === 0) console.log('Forge ' + station + ' frame ' + index);
         const file = (side.filePrefix ?? '') + station + '-' + String(index).padStart(4, '0') + '.jpg';
         writeFileSync(join(dir, file), Buffer.from(jpeg, 'base64'));

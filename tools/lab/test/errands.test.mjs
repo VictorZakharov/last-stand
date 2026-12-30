@@ -130,7 +130,10 @@ test('the smith steps between rack and trestles without pivoting on planted feet
       const start = smith.at.yaw;
       for (let k = 0; k < 8; k++) {
         smith.dt = STEP;
-        if (walk.next(STEP).done) { settled++; break; }
+        if (walk.next(STEP).done) {
+          settled++;
+          break;
+        }
       }
       turns += Math.abs(smith.at.yaw - start);
       fastest = Math.max(fastest, Math.abs(smith.at.yaw - start) / dt);
