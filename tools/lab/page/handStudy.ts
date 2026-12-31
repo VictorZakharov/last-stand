@@ -9,7 +9,8 @@ import { canvasOf, ctx2d, pbrMaterialMaps } from '../../../src/core/textures';
 
 /** Refine the existing Mage surface without replacing its pores, tendons, UVs or weights.
  * Work in the rest frames so the thumb and nail move together through the curl. */
-export function refinedHand(hand: Hand, thumbStudy = false) {
+export function refinedHand(hand: Hand, version: 'refined' | 'thumb' | 'anatomy') {
+  const thumbStudy = version !== 'refined';
   const skin = hand.bareSkin!;
   const frames = [...hand.f, hand.thumb].map((d, i) => {
     const local = new Mat4().multiplyMatrices(skin.skeleton.boneInverses[2 + 3 * i], skin.bindMatrix);
@@ -36,6 +37,7 @@ export function refinedHand(hand: Hand, thumbStudy = false) {
           p.z += 0.0024 * saddle * ramp(p.z, -0.008, 0.004);
           const pad = soft((p.x + hand.s * 0.035) / 0.017) * soft((p.y + 0.05) / 0.026);
           p.z -= 0.002 * pad * ramp(p.z, -0.004, -0.019);
+          if (version === 'anatomy') thenar(p, hand.s);
         } else {
           p.y += 0.002 * web;
           p.z -= (p.z + 0.004) * 0.14 * web;
@@ -65,6 +67,7 @@ export function refinedHand(hand: Hand, thumbStudy = false) {
           p.z -= 0.00044 * joint * ramp(p.z, 0, width * 0.65);
         }
         if (digit === 4) {
+          if (version === 'anatomy') thumbContour(p, len[1], len[2]);
           if (thumbStudy) thumbProfile(p, len[1], len[2], hand.s, nail);
           p.y -= 0.005 * ramp(t, 0.002, len[1]);
         }
@@ -114,6 +117,43 @@ function roundWeb(g: Geometry, side: number, thumbStudy: boolean) {
 const sq = (x: number) => x * x;
 const soft = (x: number) => Math.exp(-x * x);
 const ramp = (x: number, a: number, b: number) => smooth(clamp((x - a) / (b - a), 0, 1));
+
+// Fan the muscle from the heel of the palm to the thumb's first knuckle.
+// The inner edge is a curved valley, not a straight line across the palm.
+function thenar(p: Vec3, side: number) {
+  const x = -side * p.x, y = -p.y;
+  const along = ramp(y, 0.009, 0.075);
+  const palm = ramp(p.z, -0.003, -0.018);
+  const belly = soft((x - 0.018 - 0.021 * along) / 0.019) * soft((y - 0.043) / 0.027);
+  const fold = soft((x - 0.009 - 0.025 * along ** 3) / 0.0045) * soft((y - 0.048) / 0.029);
+  p.z += palm * (0.00125 * fold - 0.004 * belly);
+  const base = soft((x - 0.049) / 0.016) * soft((y - 0.058) / 0.018);
+  p.x -= side * 0.0038 * base;
+  p.z += 0.0018 * base * ramp(p.z, -0.007, 0.004);
+}
+
+// Shape the thumb in the proximal bone frame. Carry the nail through the same
+// arc as the skin. Keep the knuckle broad, pinch in just below it and flatten
+// the distal pad on the side that bears against the index.
+function thumbContour(p: Vec3, joint: number, tip: number) {
+  const t = -p.y, u = (t - joint) / tip;
+  const free = ramp(t, 0.003, 0.022);
+  const neck = soft((u + 0.48) / 0.36);
+  const head = soft((u + 0.05) / 0.22);
+  const pulp = soft((u - 0.52) / 0.32);
+  const end = ramp(u, 0.05, 0.86);
+  p.x *= 1 + free * (0.045 * head - 0.034 * neck + 0.036 * pulp - 0.085 * end);
+  p.z *= 1 - free * (0.092 * neck + 0.135 * end);
+  if (p.z < 0) {
+    const crease = soft((u - 0.04 + 0.06 * sq(p.x / 0.01)) / 0.075);
+    p.z += ramp(p.z, 0, -0.008) * (0.0013 * crease - 0.0011 * pulp);
+  }
+  // Flex the proximal shaft toward the fingers and ease back over the IP joint.
+  const flex = 0.22 * free, extend = 0.21 * ramp(u, -0.22, 0.32);
+  const offset = Math.max(0, t - joint);
+  p.y += p.z * (extend - flex);
+  p.z += offset * extend - (t - 0.009) * flex;
+}
 
 // Local -Y runs along the thumb, +Z through its nail. Turn the whole distal
 // cross section so the nail stays seated and the pulp faces the index.

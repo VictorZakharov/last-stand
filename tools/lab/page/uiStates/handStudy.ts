@@ -21,13 +21,13 @@ const STATE: Steps = {
     await openHeroes(lab);
     const source = hallSlots().find(slot => slot.id === 'mage')?.hero?.player.model.hands?.R;
     if (!source) throw new Error('Missing Mage rig');
-    for (const style of ['current', 'study', 'refined', 'thumb']) {
+    for (const style of ['current', 'study', 'refined', 'thumb', 'anatomy'] as const) {
       const scene = studio(true), wrist = new Node();
       scene.add(wrist);
       const hand = handLike(source, wrist);
       bare(hand, true);
       if (style === 'study') handStudy(hand);
-      if (style === 'refined' || style === 'thumb') refinedHand(hand, style === 'thumb');
+      if (style !== 'current' && style !== 'study') refinedHand(hand, style);
       wrist.rotation.z = Math.PI;
       wrist.visible = !asked.canary || style === 'current';
       for (const pose of ['open', 'relaxed', 'curl']) {
@@ -40,6 +40,7 @@ const STATE: Steps = {
         });
         const { tiles, least } = await shoot(lab, scene, [
           shot('back', [0, 0, 1]), shot('palm', [0, 0, -1]), shot('quarter', [-0.85, 0.22, 1]),
+          shot('side', [-1, 0.08, -0.35]),
         ]);
         if (least < 0.01) problems.push(missing.name);
         pictures.push({ label: style + '-' + pose, tiles, notes: [] });
