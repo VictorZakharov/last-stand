@@ -91,7 +91,8 @@ export function pwa(): Plugin {
         // WebGL2 fallback bundle `assets/bulwark-webgl*` stays out of install precaching and is cached on demand
         // only on devices that fall back to it, guaranteeing 0 KB extra download for WebGPU users; and a skill's recorded
         // sounds, `assets/sfx-`, fetched as a hero first has the skill: `src/core/clips.ts`)
-        // The gallery and the social card (share.jpg) are never needed to play.
+        // The gallery, hover films and the social card (share.jpg) are never needed to play.
+        .filter((f) => !f.endsWith('.mp4'))
         .filter((f) => !f.endsWith('.map') && !f.endsWith('.jpg') && !f.includes('-thumb-') && f !== NOT_FOUND && f !== VERSION
           && !f.startsWith('assets/gear-') && !f.startsWith('assets/portrait-') && !f.startsWith('assets/foe-') && !f.startsWith('assets/bulwark-webgl') && !MUSIC.test(f)
           && !HEADS.test(f) && !castle.includes(f)).sort();
@@ -99,7 +100,7 @@ export function pwa(): Plugin {
       for (const name of publicFiles) {
         if (files.includes(name)) hash.update(readFileSync(join(publicDir, name)));
       }
-      for (const name of ['index.html', 'play.html']) {
+      for (const name of ['index.html', 'heroes.html', 'play.html']) {
         const html = bundle[name];
         if (html && 'source' in html) hash.update(html.source);
       }
@@ -162,6 +163,7 @@ self.addEventListener('fetch', (e) => {
   // OAuth's return window must never bootstrap the game, even if the network drops on the way back.
   const route = url.pathname.slice(SCOPE.length);
   const fallback = route === 'google-signin.html' ? './google-signin.html'
+    : route === 'heroes.html' ? './heroes.html'
     : route === 'play' || route === 'play.html' ? './play.html' : './';
   e.respondWith(req.mode === 'navigate' ? page(e, fallback) : file(req));
 });

@@ -99,6 +99,15 @@ npm run pose -- --room library --views telescope --as first                # thr
 The pictures go to `out/` (`<name>.jpg`, `<name>.mp4`). The sides: front, left, right, back, above, and `eyes` (his own,
 for strikes). `--every s` pictures a moment every so often, `--high px` sets a picture's height.
 
+## Home page portraits
+
+Run `npm run build` once for the sky. Then use
+`npm run pose -- tools/pose/motions/card-warrior.json --views card --film` for `out/hero-warrior.mp4`.
+The Mage and Ranger inherit the same track from the Warrior. Each key gives the time in seconds, then
+head yaw, pitch, roll and chest turn in degrees. The game supplies the idle and blink. Use
+`--views front,left,right` to inspect the motion, and `npm run lab -- landing --film` to see it on the
+page after copying the clips to `docs/screenshots` and rebuilding.
+
 ## A motion's file
 
 Metres and seconds. Sat, his hips are at the middle; he faces +z, his left is +x. `motions/` has some to start from.

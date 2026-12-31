@@ -112,6 +112,19 @@ test("the preview's build gets every script it imports past the root's .dockerig
   assert.deepEqual(imported.filter((path) => !letIn.includes(path)), []);
 });
 
+test('the preview includes every home page screenshot and changes to them deploy Pages', () => {
+  const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+  const images = [...read('index.html').matchAll(/src="\/(docs\/screenshots\/[^"]+)"/g)].map(m => m[1]);
+  const preview = [...read('.dockerignore').matchAll(/^!(docs\/screenshots\/.+)$/gm)].map(m => m[1]);
+  const deploy = [...read('.github/workflows/deploy-pages.yml').matchAll(/- '(docs\/screenshots\/[^']+)'/g)]
+    .map(m => m[1]);
+  assert.ok(images.length, 'found the home page screenshots');
+  for (const path of images) {
+    assert.ok(preview.some(glob => posix.matchesGlob(path, glob)), path + ' missing in the preview');
+    assert.ok(deploy.some(glob => posix.matchesGlob(path, glob)), path + ' missing from Pages paths');
+  }
+});
+
 test('the real images: every one Dokci builds is read, and holds what it runs', () => {
   assert.ok(COMPOSE_FILES.length >= 2);
   assert.deepEqual(allProblems(), []);

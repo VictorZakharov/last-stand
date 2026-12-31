@@ -1,4 +1,4 @@
-// Verifies that both pages only reference assets that resolve correctly
+// Verifies that all pages only reference assets that resolve correctly
 // when served from a GitHub Pages subpath. PAGES_BASE (a commit's folder, e.g.
 // /pr-preview/pr-3/1edf3c2/ on last-stand.cc) is required for preview builds;
 // production builds use relative ('./') paths.
@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const base = process.env.PAGES_BASE || './';
-for (const page of ['index.html', 'play.html']) {
+for (const page of ['index.html', 'heroes.html', 'play.html']) {
   const html = readFileSync(join(repositoryRoot, 'dist', page), 'utf8');
   const references = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((match) => match[1]);
   const local = references.filter((reference) => !/^(data:|https?:|#)/.test(reference));

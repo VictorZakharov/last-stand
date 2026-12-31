@@ -9,10 +9,20 @@ including 175% zoom with 125% OS scaling in `zoom-175.jpg`.
 worker over a previous cache with an old logo, check the current logo and read both navigation responses
 offline, including the app's start URL. `lab pwa` checks game loads.
 
+Use `npm run lab -- landing --heroes` to check the stills against each film's opening frame, the background
+smoke, every link to the Heroes guide, its class tabs, combo links, reload and Back. It saves the guide at
+desktop, tablet and two phone sizes and the smoke across the banner in `out/landing`. The lab checks the
+artwork and controls against the smoke's stacking order. It compares particle travel with and without mouse
+strokes, then reads the smoke as it rises after the last stroke (`smoke.png`, `smoke-lifted.png`). It counts the entries
+that fit on one screen and checks the skill grid and base figures stay above the fold on desktop. Add
+`--film` to record a hover loop and fade for each guide portrait in `guide-portraits-loading.mp4`.
+
 The lab reports the approximate first download at nginx's gzip level, excluding music and on-demand art.
 `out/landing/landing.jpg` is the 1200 × 630 masthead for the root link. After a change to the scene,
 review it and copy it to `docs/screenshots/landing.jpg`. The next build gives it a content-hashed URL.
-`--film` records the real-time cursor, parallax and Play zoom into the built game's inline loading scene
+`--film` records one loop per hero and the return to each still portrait in `portraits-loading.mp4`.
+It checks for playback after a quick pass across all three cards and for unwanted loads on touch and with reduced motion.
+It also records the real-time cursor, parallax and Play zoom into the built game's inline loading scene
 in `out/landing/landing-loading.mp4`, the phone launch in `phone-loading.mp4` and gallery and skill navigation
 in `gallery-loading.mp4`. Only the game module is held back at launch. For just the touch swipes, taps and the
 two transitions without recording, run `npm run lab -- landing --launch`. This delays the loading artwork by

@@ -1,5 +1,7 @@
 // The public home page. Keep the engine, player storage, and heartbeat out of this entry.
-import { installMagic } from './landingMagic';
+import { installParallax } from './landingParallax';
+import { hoverPortrait } from './landingPortrait';
+import { installSmoke } from './landingSmoke';
 import { installGallery } from './landingGallery';
 
 declare const __DEV_TOOLS__: boolean;
@@ -51,11 +53,12 @@ const skillRows = new IntersectionObserver(entries => {
 
 // Let the browser handle touch momentum and trackpad scrolling. Mouse drags use the same
 // scroll position, with a short projection of release velocity before snapping to a skill.
-for (const card of document.querySelectorAll('.classes article')) {
+for (const card of document.querySelectorAll<HTMLElement>('.classes article')) {
+  hoverPortrait(card);
   const row = card.querySelector<HTMLElement>('.skills')!;
   skillRows.observe(row);
   const strip = row.querySelector<HTMLElement>('.skill-strip')!;
-  const skills = [...strip.querySelectorAll('button')];
+  const skills = [...strip.querySelectorAll('a')];
   const back = row.querySelector<HTMLButtonElement>('.back')!;
   const forward = row.querySelector<HTMLButtonElement>('.forward')!;
   const effect = card.querySelector('.effect')!;
@@ -63,14 +66,14 @@ for (const card of document.querySelectorAll('.classes article')) {
   const pitch = () => strip.getBoundingClientRect().width / 3;
   const clamp = (index: number) => Math.max(0, Math.min(last, index));
   let first = 0;
-  let selected: HTMLButtonElement;
+  let selected: HTMLAnchorElement;
   let drag: { x: number; left: number; t: number; lastX: number; speed: number } | undefined;
 
-  function select(skill: HTMLButtonElement): void {
+  function select(skill: HTMLAnchorElement): void {
     if (selected === skill) return;
-    selected?.setAttribute('aria-pressed', 'false');
+    if (selected) selected.dataset.active = 'false';
     selected = skill;
-    selected.setAttribute('aria-pressed', 'true');
+    selected.dataset.active = 'true';
     const name = document.createElement('strong');
     name.textContent = skill.ariaLabel;
     effect.replaceChildren(name, skill.dataset.effect!);
@@ -89,7 +92,7 @@ for (const card of document.querySelectorAll('.classes article')) {
   }
   visible(0);
   for (const skill of skills) {
-    skill.onclick = () => select(skill);
+    skill.onfocus = () => select(skill);
     skill.onpointermove = event => {
       if (event.pointerType === 'mouse' && !drag && Math.abs(strip.scrollLeft - first * pitch()) < 1) select(skill);
     };
@@ -114,7 +117,12 @@ for (const card of document.querySelectorAll('.classes article')) {
       settle = window.setTimeout(finishScroll, 100);
     };
   }
+  let dragged = false;
+  strip.onclick = event => {
+    if (dragged && event.detail) event.preventDefault();
+  };
   strip.onpointerdown = event => {
+    dragged = false;
     if (event.pointerType !== 'mouse' || event.button !== 0) return;
     drag = { x: event.clientX, lastX: event.clientX, t: event.timeStamp, left: strip.scrollLeft, speed: 0 };
     (event.target as Element).setPointerCapture(event.pointerId);
@@ -123,6 +131,7 @@ for (const card of document.querySelectorAll('.classes article')) {
     if (!drag || event.pointerType !== 'mouse') return;
     if (Math.abs(drag.x - event.clientX) < 5 && !strip.classList.contains('dragging')) return;
     strip.setPointerCapture(event.pointerId);
+    dragged = true;
     strip.classList.add('dragging');
     strip.scrollLeft = drag.left + drag.x - event.clientX;
     const dt = event.timeStamp - drag.t;
@@ -210,7 +219,8 @@ guide.onclick = event => {
 };
 
 installGallery(get('#gallery'), [...document.querySelectorAll<HTMLButtonElement>('.shots button')]);
-installMagic(get('.hero'), get('.company'));
+installParallax(get('.hero'), get('.company'));
+installSmoke();
 
 // Leave navigation to the link. Where supported, the browser moves our crest directly onto
 // the real loader in /play, keeping the rest of the page visible while the document arrives.

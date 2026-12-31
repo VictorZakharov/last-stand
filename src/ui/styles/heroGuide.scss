@@ -1,0 +1,345 @@
+@use 'theme' as *;
+
+.hero-guide {
+  --light: #91dfff;
+  --hue: 187deg;
+  --tint: #123251;
+  [data-tab="mage"] { --light: #91dfff; --hue: 187deg; --tint: #123251; }
+  &[data-theme="warrior"], [data-tab="warrior"] { --light: #ffbf76; --hue: -8deg; --tint: #512008; }
+  &[data-theme="ranger"], [data-tab="ranger"] { --light: #bde991; --hue: 87deg; --tint: #1a3817; }
+  background: radial-gradient(ellipse at 20% 18%, var(--tint), transparent 54%), #0c0909;
+  min-height: 100svh;
+  .book-bar, main { width: min(94%, 1620px); margin-inline: auto; }
+  .book-bar {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    font: 700 17px $font-display;
+    color: $accent;
+  }
+  .home, .hero-tabs, .hero-tabs a { display: flex; align-items: center; gap: 10px; }
+  .home { justify-self: start; }
+  .brand { height: 48px; }
+  .play { width: 128px; min-height: 44px; font-size: 16px; justify-self: end; }
+  .hero-tabs {
+    gap: clamp(6px, 1vw, 18px);
+    a {
+      position: relative;
+      min-height: clamp(60px, 8.6svh, 78px);
+      justify-content: center;
+      text-shadow: 0 2px 4px #070406;
+      &::before {
+        content: '';
+        position: absolute;
+        inset: auto 0 0;
+        height: 2px;
+        background: linear-gradient(90deg, transparent, var(--light) 32% 68%, transparent);
+        opacity: .32;
+      }
+      &:is([aria-current], :hover, :focus-visible) {
+        color: #fff3d8;
+        background: radial-gradient(ellipse at bottom, var(--tint), transparent 78%);
+        &::before { opacity: 1; }
+        .medallion { box-shadow: 0 0 14px -3px var(--light); }
+      }
+      &[aria-current]::after {
+        content: '';
+        position: absolute;
+        bottom: -6px;
+        width: 10px;
+        height: 10px;
+        rotate: 45deg;
+        background: linear-gradient(135deg, white, var(--light) 45%, var(--tint));
+        border: 1px solid $accent;
+        box-shadow: 0 0 0 2px #130b05, 0 0 12px var(--light);
+      }
+    }
+    .medallion, small { display: none; }
+  }
+  @media (min-width: 801px) {
+    .hero-tabs a {
+      isolation: isolate;
+      width: clamp(148px, 15vw, 232px);
+      gap: clamp(11px, 1vw, 18px);
+      font-size: clamp(17px, 1.38vw, 23px);
+      background: radial-gradient(ellipse at bottom, color-mix(in srgb, var(--tint) 48%, transparent), transparent 80%);
+      // Echo the arc behind the matching hero, with the lettering in its dark centre.
+      .tab-label::before {
+        content: '';
+        position: absolute;
+        z-index: -1;
+        inset: 0;
+        background: url('./sky.svg') center 38% / 108% auto no-repeat;
+        filter: hue-rotate(var(--hue)) saturate(.9);
+        mask-image: linear-gradient(90deg, transparent, black 18% 82%, transparent);
+        opacity: .24;
+      }
+      &:is([aria-current], :hover, :focus-visible) .tab-label::before { opacity: .57; }
+      small {
+        display: block;
+        margin-top: 3px;
+        font: 500 12px/1.1 $font-body;
+        letter-spacing: .17em;
+      }
+    }
+    .hero-tabs .medallion {
+      display: block;
+      position: relative;
+      flex: none;
+      width: clamp(46px, min(6.9svh, 5.2vw), 62px);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      overflow: hidden;
+      background: linear-gradient(145deg, $accent, #7b4720 28%, var(--light) 53%, #7b4720 76%, $accent);
+      &::before {
+        content: '';
+        position: absolute;
+        inset: 2px;
+        border-radius: inherit;
+        background: radial-gradient(var(--light), var(--tint) 62%, #0b0707);
+      }
+      img {
+        position: absolute;
+        width: 163%;
+        height: auto;
+        left: -31.5%;
+        top: -20%;
+        clip-path: circle(28% at 50% 43%);
+      }
+    }
+  }
+  section:not([hidden]) {
+    display: grid;
+    grid-template-columns: 23% 27% minmax(0, 1fr);
+    gap: clamp(18px, 1.75vw, 32px);
+    align-items: start;
+    padding: clamp(16px, 10svh - 52px, 56px) 0 14px;
+  }
+  small, dt {
+    color: var(--light);
+    text-transform: uppercase;
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: .12em;
+  }
+  .hero-bio { text-align: center; }
+  .skill-book, summary, .read-advice, .steps { position: relative; z-index: 2; }
+  .painting {
+    margin-inline: -8%;
+    mask-image: radial-gradient(ellipse at 50% 50%, black 44%, transparent 71%);
+  }
+  .hero-title { position: relative; margin-top: -12%; text-shadow: 0 3px 7px black, 0 0 14px black; }
+  h1 { width: auto; aspect-ratio: auto; font: 700 clamp(34px, 3.1vw, 54px)/1.16 $font-display; color: #ffedbf; }
+  .tagline { font-size: clamp(18px, 1.4vw, 22px); line-height: 1.25; margin: 10px auto 15px; text-wrap: balance; }
+  .traits {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 11px 8%;
+    margin: 0 auto;
+    padding: 14px 4%;
+    border-block: 1px solid $frame-dark;
+    dt { color: $ink; }
+    dd { display: flex; gap: 4px; margin: 4px 0 0; transform: skewX(-18deg); }
+    i { height: 6px; background: #382e28; flex: 1; }
+    .lit { background: var(--light); box-shadow: 0 0 9px var(--tint); }
+  }
+  summary { padding-block: 11px; color: $accent; font-family: $font-display; cursor: $cursor-hand; }
+  details p, li { text-align: left; margin-bottom: 10px; }
+  .read-advice { display: none; }
+  @media (min-width: 1100px) {
+    .hero-bio details { display: none; }
+    .read-advice {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 11px;
+      font: 700 18px/1.45 $font-display;
+      color: $accent;
+      &:is(:hover, :focus-visible) { color: var(--light); }
+    }
+  }
+  h2 { margin-bottom: 20px; font-size: 22px; text-transform: uppercase; }
+  .skill-list {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: clamp(14px, 2.6svh, 26px);
+    a {
+      width: calc(100% / var(--grid));
+      padding-inline: 2px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      font-size: clamp(13px, 1.08vw, 17px);
+      text-align: center;
+      line-height: 1.05;
+      text-wrap: balance;
+    }
+    [aria-current] .skill-icon::after {
+      content: '';
+      position: absolute;
+      left: calc(50% - 4px);
+      bottom: -6px;
+      width: 8px;
+      height: 8px;
+      rotate: 45deg;
+      background: var(--light);
+    }
+    [aria-current], a:hover, a:focus-visible {
+      color: var(--light);
+      .skill-icon {
+        border-color: var(--light);
+        box-shadow: 0 0 0 2px #130b05, 0 0 0 3px var(--light), 0 0 19px color-mix(in srgb, var(--light) 52%, transparent);
+      }
+    }
+  }
+  .skill-icon {
+    position: relative;
+    display: block;
+    flex-shrink: 0;
+    width: min(77%, clamp(54px, 9svh, 78px));
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 1px solid $frame;
+    background-size: var(--sheet-size);
+    background-repeat: no-repeat;
+    background-origin: content-box;
+    background-clip: content-box;
+    box-shadow: 0 0 0 2px #090603;
+  }
+  .skill-detail, .play-advice {
+    border: 1px solid $frame;
+    background: radial-gradient(ellipse at 0 0, var(--tint), transparent 63%), #100d0b;
+    box-shadow: inset 0 0 26px #050302aa, 0 10px 36px #0006;
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 6px;
+      border: 1px solid #d7a56540;
+      background:
+        linear-gradient(135deg, $accent 5px, transparent 5px) top left,
+        linear-gradient(225deg, $accent 5px, transparent 5px) top right,
+        linear-gradient(45deg, $accent 5px, transparent 5px) bottom left,
+        linear-gradient(315deg, $accent 5px, transparent 5px) bottom right;
+      background-size: 16px 16px;
+      background-repeat: no-repeat;
+      pointer-events: none;
+    }
+  }
+  .play-advice {
+    width: min(92vw, 960px);
+    max-height: 92svh;
+    padding: 22px 34px 30px;
+    text-align: left;
+    font-size: clamp(17px, 2.55svh, 20px);
+    line-height: 1.36;
+    &[open] { display: flex; flex-direction: column; }
+    h2 { gap: 14px; margin: 0 38px 16px; font-size: 1.35em; color: #ffedbf; }
+    img { width: 52px; height: 52px; border: 1px solid var(--light); border-radius: 50%; }
+    .close { top: 12px; right: 12px; background: transparent; color: $accent; }
+    .close:hover { color: var(--light); }
+    .advice { overflow: auto; overscroll-behavior: contain; scrollbar-color: $frame transparent; }
+    p { padding-bottom: 16px; border-bottom: 1px solid $frame-dark; font-size: 1.06em; }
+    ul { margin-top: 18px; columns: 20em 2; column-gap: 2em; list-style: none; padding: 0; }
+    li { break-inside: avoid; padding-left: 1.1em; position: relative; }
+    li::before {
+      content: '';
+      position: absolute;
+      left: 2px;
+      top: .48em;
+      width: .36em;
+      height: .36em;
+      rotate: 45deg;
+      background: var(--light);
+    }
+  }
+  .skill-detail {
+    position: relative;
+    padding: clamp(18px, 2.6svh, 30px);
+    font-size: clamp(16px, min(1.2vw, 2.3svh), 19px);
+    line-height: 1.3;
+    p { margin-top: 6px; }
+    h3 { color: #ffedbf; font: 700 clamp(25px, 2.1vw, 36px)/1.15 $font-display; }
+    h4 { font: 700 17px $font-display; color: $accent; margin: 0; }
+    .skill-title {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 10px;
+      .skill-icon { width: clamp(54px, 8.5svh, 78px); border-color: var(--light); box-shadow: 0 0 20px var(--tint); }
+    }
+    .figures {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 5%;
+      border-block: 1px solid $frame-dark;
+      margin: 10px 0;
+      padding: 7px 0;
+      dt { color: #ceb998; font-size: 12px; }
+      dd { margin: 0; color: #fff2d9; }
+    }
+    .divider { display: flex; gap: 14px; align-items: center; margin-top: 14px; }
+    .divider::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, $frame, transparent); }
+    .combo { margin-top: 10px; display: flex; align-items: center; flex-wrap: wrap; gap: 5px 18px; }
+    .combo h4 { font: 500 1em $font-body; color: var(--light); }
+    .combo p { flex-basis: 100%; margin: 0; }
+    .steps, .steps a { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+    .steps { color: $accent; font-size: .94em; }
+    .steps a:hover { text-decoration: underline; }
+    .steps .skill-icon { width: 25px; }
+  }
+  // A short desktop window still has room for the longest combat notes beside the skill grid.
+  @media (min-width: 1100px) and (max-height: 740px) {
+    section:not([hidden]) { padding-bottom: 10px; }
+    .skill-detail {
+      line-height: 1.25;
+      p + p { margin-top: 4px; }
+      .skill-title .skill-icon { width: 54px; }
+      .divider { margin-top: 10px; }
+      .combo { margin-top: 8px; }
+    }
+  }
+  @media (max-width: 1099px) {
+    section:not([hidden]) { grid-template-columns: 38% minmax(0, 1fr); grid-template-rows: auto 1fr; }
+    .skill-detail { grid-area: 1 / 2 / span 2; font-size: 17px; }
+    .hero-bio { display: grid; grid-template-columns: 36% 1fr; align-items: center; }
+    .hero-title { margin: 0; }
+    .hero-title small { font-size: 12px; }
+    h1 { font-size: clamp(26px, 3vw, 34px); }
+    .tagline, .traits { display: none; }
+    .hero-bio:has(details[open]) {
+      .tagline, .traits { grid-column: 1 / -1; order: 1; }
+      .tagline { display: block; }
+      .traits { display: grid; width: 100%; }
+    }
+    details { grid-column: 1 / -1; }
+    summary { padding-block: 5px; font-size: 15px; }
+  }
+  @media (max-width: 800px) {
+    main { max-width: 640px; }
+    section:not([hidden]) { display: block; padding-top: 14px; }
+    .book-bar { font-size: 14px; }
+    .hero-tabs a { min-height: 60px; padding-inline: 8px; }
+    .home .brand { display: none; }
+    .play { width: 86px; min-height: 40px; font-size: 14px; }
+    h1 { font-size: clamp(27px, 7.5vw, 40px); }
+    h2 { font-size: 18px; margin: 8px 0 13px; }
+    .skill-list { row-gap: 12px; }
+    .skill-list a { width: calc(100% / var(--columns)); min-height: 44px; justify-content: center; }
+    .skill-list a span:last-child { display: none; }
+    .skill-list .skill-icon { width: min(90%, 52px); }
+    .skill-detail { margin-top: 16px; padding: 18px; }
+    .skill-detail .skill-title { gap: 14px; }
+    .skill-detail .skill-title .skill-icon { width: 58px; }
+  }
+  @media (max-width: 540px) {
+    .book-bar { width: 96%; }
+    .hero-tabs { gap: 1px; }
+    .hero-tabs a { padding-inline: 5px; font-size: clamp(12px, 3.2vw, 15px); min-height: 54px; }
+    .play { width: clamp(58px, 20vw, 80px); font-size: 12px; text-align: center; }
+  }
+  @media (max-width: 375px) {
+    .skill-list a { width: calc(100% / min(6, var(--columns))); }
+  }
+}

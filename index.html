@@ -51,6 +51,10 @@
     <symbol id="blades" viewBox="0 0 48 48">
       <path d="m7 6 9 3 21 24-4 4L9 15Z M29 40l11-11m-5 6 8 8M27 17l6-8 9-3-3 9-8 7M18 26l-7 7 4 4 7-7m-3 10L8 29m5 6-8 8"/>
     </symbol>
+    <symbol id="castle" viewBox="0 0 48 48">
+      <path d="M4 42h40M6 42V19l-2-3V9h4v4h4V9h4v7l-2 3v23m20 0V19l-2-3V9h4v4h4V9h4v7l-2 3v23M6 19h8m20 0h8"/>
+      <path d="M14 25h20M18 25V14l6-7 6 7v11M24 7V2l6 2-6 2M20 42v-7a4 4 0 0 1 8 0v7M10 24v5m28-5v5M24 16v5"/>
+    </symbol>
     <symbol id="party" viewBox="0 0 48 48">
       <circle cx="24" cy="15" r="7"/><path d="M11 40v-3a13 13 0 0 1 26 0v3zM13 14a6 6 0 1 0 0 12A10 10 0 0 0 3 36h4m28-22a6 6 0 1 1 0 12 10 10 0 0 1 10 10h-4"/>
     </symbol>
@@ -155,7 +159,10 @@
       <h2>Meet the heroes</h2>
       <div class="classes">
         <article class="mage">
-          <div class="painting" aria-hidden="true"><div class="portrait"></div></div>
+          <div class="painting" aria-hidden="true">
+            <img src="/docs/screenshots/hero-mage.webp" width="768" height="768" loading="lazy" fetchpriority="low" alt="" />
+            <video src="/docs/screenshots/hero-mage.mp4" preload="none" muted playsinline loop></video>
+          </div>
           <h3>Mage</h3>
           <p class="role">Spellcasting</p>
           <div class="skills" role="group" aria-label="Mage skills">
@@ -164,7 +171,10 @@
           <p class="effect" aria-live="polite"></p>
         </article>
         <article class="warrior">
-          <div class="painting" aria-hidden="true"><div class="portrait"></div></div>
+          <div class="painting" aria-hidden="true">
+            <img src="/docs/screenshots/hero-warrior.webp" width="768" height="768" loading="lazy" fetchpriority="low" alt="" />
+            <video src="/docs/screenshots/hero-warrior.mp4" preload="none" muted playsinline loop></video>
+          </div>
           <h3>Warrior</h3>
           <p class="role">Close combat</p>
           <div class="skills" role="group" aria-label="Warrior skills">
@@ -173,7 +183,10 @@
           <p class="effect" aria-live="polite"></p>
         </article>
         <article class="ranger">
-          <div class="painting" aria-hidden="true"><div class="portrait"></div></div>
+          <div class="painting" aria-hidden="true">
+            <img src="/docs/screenshots/hero-ranger.webp" width="768" height="768" loading="lazy" fetchpriority="low" alt="" />
+            <video src="/docs/screenshots/hero-ranger.mp4" preload="none" muted playsinline loop></video>
+          </div>
           <h3>Ranger</h3>
           <p class="role">Archery</p>
           <div class="skills" role="group" aria-label="Ranger skills">
@@ -188,6 +201,11 @@
       <h2>What’s new</h2>
       <ul id="news">
         <li>
+          <svg aria-hidden="true"><use href="#castle"/></svg>
+          <div><h3>Highwarden Castle (Beta)</h3>
+          <p>Walk the walls and explore the keep from the cellars to the roof. Turn on Castle under Beta features in Settings, then step through the blue arch in the village.</p></div>
+        </li>
+        <li>
           <svg aria-hidden="true"><use href="#key"/></svg>
           <div><h3>New skills await in the Trials</h3>
           <p>Find the Sunken Key to open the Trials. Overcome them to unlock new abilities for your hero.</p></div>
@@ -199,8 +217,8 @@
         </li>
         <li>
           <svg aria-hidden="true"><use href="#party"/></svg>
-          <div><h3>Eight friends, one village</h3>
-          <p>Gather up to eight players in one room. Split into groups of four for a fight, then meet back at the tavern for four-player chess.</p></div>
+          <div><h3>64 players, one village</h3>
+          <p>Gather up to 64 players in Wardenhollow. Fight in parties of up to four, then meet back at the tavern for four-player chess. Rooms with more than eight players are experimental.</p></div>
         </li>
       </ul>
       <a class="play" href="./play">Play now</a>

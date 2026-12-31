@@ -16,6 +16,7 @@ export default {
     + 'two hair colours compared on the hair, the brows and the beard (the cheeks left alone), and a '
     + 'look picked kept in the profile: tools/lab/out/herolooks/sheet.png',
   options: {
+    cards: { kind: 'switch', help: 'export the three home page portraits with transparent backgrounds' },
     classes: { kind: 'list', usage: 'a,b', help: 'the heroes (warrior, mage, ranger by default)' },
     jewelry: { kind: 'switch', help: 'compare the worn Mage necklaces and rings with their actual inventory icons' },
     brims: {
@@ -44,6 +45,7 @@ export default {
   },
   each(side, options) {
     return side.command('herolooks', {
+      cards: Boolean(options.cards),
       classes: options.classes,
       brims: Boolean(options.brims),
       orb: Boolean(options.orb),
@@ -57,6 +59,7 @@ export default {
     });
   },
   finish(results, options, session) {
+    if (options.cards) return writeCards(results, session.outFor('herolooks'));
     if (options.orb || options.lantern) {
       const dir = join(session.outFor('herolooks'), options.orb ? 'orb' : 'lantern');
       mkdirSync(dir, { recursive: true });
@@ -72,3 +75,19 @@ export default {
   problemsOf: problemsIn,
   pictures: picturePairs,
 };
+
+/** Save each transparent studio shot at twice the width of a desktop card. */
+async function writeCards(results, dir) {
+  const { createCanvas, loadImage } = await import('@napi-rs/canvas');
+  mkdirSync(dir, { recursive: true });
+  for (const [side, result] of results) {
+    for (const { label, tiles } of result.moments) {
+      const shot = await loadImage(Buffer.from(tiles[0].png.split(',')[1], 'base64'));
+      const card = createCanvas(768, 768);
+      card.getContext('2d').drawImage(shot, 0, 0, card.width, card.height);
+      const name = (side.filePrefix ?? '') + 'hero-' + label + '.webp';
+      writeFileSync(join(dir, name), card.encodeSync('webp', 92));
+    }
+  }
+  return results.map(([side, result]) => side.name + ' ' + asText(result)).join('\n') + '\ncards: ' + dir;
+}

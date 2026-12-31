@@ -26,7 +26,8 @@ function headerLinksFit() {
     const box = link.getBoundingClientRect();
     const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
     return box.width >= 44 && box.height >= 44 && box.left >= 0 && box.right <= innerWidth
-      && link.querySelector('svg')?.getBoundingClientRect().width > 0 && link.contains(hit);
+      && link.querySelector('svg')?.getBoundingClientRect().width > 0 && link.contains(hit)
+      && getComputedStyle(hit).cursor.endsWith(' 11 2, pointer');
   });
 }
 
@@ -66,7 +67,8 @@ async function offlineRoutes(page, url) {
     }
   });
   const tab = await context.newPage();
-  const routes = [[url, 'id="overview"'], [start + '?net=local', 'id="loading"']];
+  const routes = [[url, 'id="overview"'], [url + 'heroes.html', 'data-skill="tempest"'],
+    [start + '?net=local', 'id="loading"']];
   for (const [address, marker] of routes) {
     const response = await tab.goto(address, { waitUntil: 'commit', timeout: 8000 });
     if (!response.fromServiceWorker() || !response.ok() || !(await response.text()).includes(marker)) {
@@ -77,6 +79,8 @@ async function offlineRoutes(page, url) {
       await checkFonts(tab, 'offline');
     }
   }
+  // The response is all we need here. Close the offline tab before it boots the game during browser shutdown.
+  await tab.close();
   console.log('Offline home and installed game returned their own pages.');
 }
 
@@ -84,6 +88,7 @@ async function offlineRoutes(page, url) {
 function installSize() {
   const dist = join(REPO, 'dist');
   const files = JSON.parse(readFileSync(join(dist, 'sw.js'), 'utf8').match(/^const FILES = (.*);$/m)[1]);
+  if (files.some(file => file.endsWith('.mp4'))) throw Error('Hover film in the offline install');
   const bytes = files.reduce((total, file) => {
     const data = readFileSync(join(dist, file === './' ? 'index.html' : file));
     return total + (/\.(css|js|html|json|webmanifest|svg)$/.test(file) ? gzipSync(data, { level: 1 }) : data).length;
@@ -98,9 +103,12 @@ async function cover(page, folder) {
     header, .intro > :not(h1, .genre) { display: none }
     .hero, .scene { height: 630px }
     .scene { width: 100%; padding: 94px 0 0 36px }
-    .company { width: 76%; left: 37%; bottom: -10% }
-    .genre { font-size: 19px }
+    .company { width: 76%; left: 37%; bottom: -10%; translate: none }
+    .intro h1 { width: 100% }
+    .genre { font-size: 19px; margin-top: calc(5% + 18px); letter-spacing: .13em }
   ` });
+  if ((await page.locator('.company').boundingBox()).x < 400)
+    throw Error('The social preview put the heroes behind the logo');
   await page.screenshot({ path: join(folder, 'landing.jpg'), quality: 92 });
   await style.evaluate((sheet) => sheet.remove());
 }
@@ -164,6 +172,310 @@ async function recordGallery(page, folder) {
   await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
 }
 
+// At normal speed, let each hero turn, blink and loop once. Leaving freezes the frame for the fade.
+async function recordPortraits(page, folder, guide = false) {
+  const { startFilm } = await import('../../../stalls/film.mjs');
+  const { writeLoading } = await import('../loadingFilm.mjs');
+  const cards = page.locator(guide ? 'main' : '.classes');
+  await page.mouse.move(8, 280);
+  if (!guide) await cards.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await cards.evaluate(el => Promise.all([...el.querySelectorAll('img')].map(img => img.decode())));
+  const recording = await startFilm(page, { full: true });
+  await wait(350);
+  for (const card of await cards.locator(guide ? '[data-hero]' : 'article').all()) {
+    if (guide) {
+      const hero = await card.getAttribute('data-hero');
+      await page.locator(`[data-tab="${hero}"]`).click();
+      await card.waitFor();
+    }
+    const face = card.locator('.painting');
+    const { x, y, width, height } = await face.boundingBox();
+    const film = face.locator('video');
+    await page.mouse.move(x + width * .72, y + height * .56, { steps: 12 });
+    await page.waitForFunction(
+      video => video.error || (video.currentTime > .4 && getComputedStyle(video).opacity === '1'),
+      await film.elementHandle(), { timeout: 3500 });
+    const duration = await film.evaluate(video => {
+      if (video.error) throw Error(video.src + ': ' + video.error.message);
+      if (video.paused || !video.loop || !video.muted || document.querySelectorAll('video.playing').length !== 1)
+        throw Error('Expected just the hovered portrait to play');
+      return video.duration;
+    });
+    await wait(duration * 1000);
+    await page.mouse.move(x + width * .72, y - 28, { steps: 7 });
+    await wait(85);
+    await film.evaluate(video => {
+      const opacity = Number(getComputedStyle(video).opacity);
+      if (!video.paused || opacity <= 0 || opacity >= 1) throw Error('Expected a paused frame fading out');
+    });
+    await wait(345);
+    if (!await film.evaluate(video => video.paused && getComputedStyle(video).opacity === '0'))
+      throw Error('Expected the original still on exit');
+  }
+  const frames = await recording.stop();
+  const filePrefix = guide ? 'guide-portraits-' : 'portraits-';
+  console.log(await writeLoading([[{ filePrefix }, { frames }]], folder));
+  if (guide) return;
+  for (const face of await cards.locator('.painting').all()) await face.hover();
+  await page.mouse.move(8, 280);
+  await wait(400);
+  if (await cards.locator('video').evaluateAll(all => all.some(v => !v.paused || v.classList.contains('playing'))))
+    throw Error('A portrait kept playing after a quick pass');
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+}
+
+// Compare the actual first frame with the still at its CSS crop. Exclude the translucent edges and sky.
+// The Mage and Ranger used to enter at 108% because the studio kept the rig's original scale.
+async function checkFraming(face) {
+  await face.hover();
+  const film = face.locator('video');
+  await film.evaluate(async video => {
+    await video.play();
+    video.pause();
+    await new Promise(resolve => {
+      video.addEventListener('seeked', resolve, { once: true });
+      video.currentTime = 0;
+    });
+  });
+  const errors = await face.evaluate(async el => {
+    const still = el.querySelector('img'), clip = el.querySelector('video');
+    await still.decode();
+    const frame = el.getBoundingClientRect(), box = still.getBoundingClientRect();
+    const canvas = document.createElement('canvas');
+    canvas.width = 320;
+    canvas.height = 224;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const pixels = () => ctx.getImageData(120, 42, 80, 90).data;
+    ctx.drawImage(clip, 0, 0, 320, 224);
+    const first = pixels();
+    return [1, .96, 1.04, 1.08].map(scale => {
+      const width = box.width * 320 / frame.width * scale;
+      const top = (box.top - frame.top) * 224 / frame.height;
+      ctx.drawImage(still, 160 - width / 2, 130 + (top - 130) * scale, width, width);
+      const other = pixels();
+      let error = 0;
+      for (let i = 0; i < first.length; i++) error += Math.abs(first[i] - other[i]);
+      return Math.round(error / first.length * 100) / 100;
+    });
+  });
+  console.log('Face differences at 100%, 96%, 104% and 108%:', errors);
+  if (Math.min(...errors.slice(1)) <= errors[0]) throw Error('Hover changes portrait size');
+}
+
+// Exercise the same anchors as a visitor, then measure the whole entry and the parts needed to pick a skill.
+async function checkEntries(links) {
+  window.scrollTo(0, 0);
+  const longer = [];
+  for (const [href, label] of links) {
+    if (!href.startsWith(location.origin + location.pathname + '#')) throw Error(href);
+    if (location.href !== href) {
+      const changed = new Promise(resolve => window.addEventListener('hashchange', resolve, { once: true }));
+      location.href = href;
+      await changed;
+    }
+    const page = document.querySelector('[data-hero]:not([hidden])');
+    const card = page.querySelector('[data-skill]:not([hidden])');
+    const link = page.querySelector('[data-pick][aria-current]');
+    if (card.querySelector('h3').textContent !== label || link.href !== href ||
+        !card.querySelector('p').textContent || document.documentElement.scrollWidth > innerWidth)
+      throw Error('Broken skill in the guide: ' + label);
+    if (innerWidth < 1100) continue;
+    const bottom = selector => Math.ceil(page.querySelector(selector).getBoundingClientRect().bottom + scrollY);
+    const stats = bottom('[data-skill]:not([hidden]) .figures');
+    if (Math.max(stats, bottom('.hero-bio'), bottom('.skill-list')) > innerHeight)
+      throw Error(`${label} stats or hero controls below the fold at ${innerWidth}: ${stats}`);
+    if (document.documentElement.scrollHeight > innerHeight)
+      longer.push(label + ' +' + (document.documentElement.scrollHeight - innerHeight));
+    if (card.dataset.skill === 'arrowRain' && innerWidth >= 1440 && document.documentElement.scrollHeight > innerHeight)
+      throw Error('Hailfletch should fit with both combos at ' + innerWidth);
+  }
+  return longer;
+}
+
+// The same puffs rise on both sides. Stir just one grid repeatedly. A static picture, or depositing
+// extra smoke along the pointer path, cannot pass by changing more pixels.
+async function checkFlow() {
+  const { makeWake } = await import('../../../../src/landingWake.ts');
+  const { seededRandom } = await import('../coop.mjs');
+  const still = makeWake(960, 600, seededRandom(7)), stirred = makeWake(960, 600, seededRandom(7));
+  let travel = 0;
+  for (let frame = 0; frame < 180; frame++) {
+    if (frame < 90) stirred.inject(180 + frame % 30 * 20, 300, 20, 0);
+    still.step(1 / 30);
+    stirred.step(1 / 30);
+    for (let i = 0; i < stirred.particles.length; i += 4) {
+      if (stirred.particles[i + 3] !== still.particles[i + 3]) throw Error('The mouse changed smoke emission');
+      const right = stirred.cell * (stirred.particles[i] - still.particles[i]);
+      travel = Math.max(travel, right);
+    }
+  }
+  if (!Number.isFinite(travel) || travel < 30) throw Error('The smoke particles did not follow the mouse');
+  console.log('Particle travel with three strokes vs idle:', Math.round(travel), 'px');
+}
+
+// Read the same density buffer the renderer lights. Check the visible smoke, including after the mouse rests.
+function readSmoke(canvas) {
+  const gl = canvas.getContext('webgl2');
+  const { width, height } = canvas;
+  const pixels = new Uint8Array(width * height * 4);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+  if (gl.getError()) throw Error('The smoke renderer reported a WebGL error');
+  let total = 0, change = 0, peak = 0;
+  for (let i = 3; i < pixels.length; i += 4) {
+    total += pixels[i];
+    peak = Math.max(peak, pixels[i]);
+    if (canvas.previous) change += Math.abs(pixels[i] - canvas.previous[i]);
+  }
+  canvas.previous = pixels;
+  return { mean: total / (width * height), peak, change: change / (width * height) };
+}
+
+// Check the actual stacking order across parent contexts. Enable hit testing only for this read.
+function checkLayers(canvas, { art, controls }) {
+  if (getComputedStyle(canvas).pointerEvents !== 'none') throw Error('Smoke takes clicks');
+  const y = scrollY;
+  canvas.style.pointerEvents = 'auto';
+  for (const selector of [...art, ...controls]) {
+    const el = document.querySelector(selector);
+    el.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const box = el.getBoundingClientRect();
+    const pointer = el.style.pointerEvents;
+    el.style.pointerEvents = 'auto';
+    const stack = document.elementsFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    el.style.pointerEvents = pointer;
+    const above = stack.indexOf(el) < stack.indexOf(canvas);
+    if (!stack.includes(canvas) || !stack.includes(el) || above !== controls.includes(selector))
+      throw Error('Wrong side of the smoke: ' + selector);
+  }
+  canvas.style.pointerEvents = '';
+  scrollTo({ top: y, behavior: 'instant' });
+}
+
+/** Follow an actual home skill, then check every destination against the class and skill shown. */
+async function checkHeroes(page, url, folder, film) {
+  await checkFlow();
+  page.setDefaultTimeout(5000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route('**/traces/online', route =>
+    route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { online: 7 } }));
+  await page.goto(url);
+  const skills = await page.locator('[data-effect]').evaluateAll(all => all.map(a => [a.href, a.ariaLabel]));
+  if (!skills.length || new Set(skills.map(([href]) => href)).size !== skills.length)
+    throw Error('Expected distinct skill links');
+  await page.evaluate(() => document.fonts.ready);
+  const layer = page.locator('canvas.smoke');
+  await layer.waitFor();
+  await wait(350);
+  const initial = await layer.evaluate(readSmoke);
+  await page.mouse.move(84, 300);
+  await page.mouse.move(1240, 360, { steps: 40 });
+  await wait(180);
+  const stirred = await layer.evaluate(readSmoke);
+  await page.screenshot({ path: join(folder, 'smoke.png') });
+  await wait(3050);
+  const lifted = await layer.evaluate(readSmoke);
+  await page.screenshot({ path: join(folder, 'smoke-lifted.png') });
+  console.log('Smoke at rest, stirred and rising:', initial, stirred, lifted);
+  if (initial.peak < 15 || stirred.change < .1 || lifted.change < .5 || lifted.mean > 50)
+    throw Error('Smoke is missing, static or obscuring the page');
+  await layer.evaluate(checkLayers, {
+    art: ['.intro h1 img', '.company .portrait.warrior', '.classes .warrior .painting'],
+    controls: ['header .socials a', '.intro .play', '#guide', '.free button', '.shots button',
+      '.classes .warrior .skills', 'footer a'],
+  });
+  for (const face of await page.locator('.classes .painting').all()) await checkFraming(face);
+  await page.locator('.warrior [data-effect]').first().click();
+  await page.waitForURL(url + 'heroes.html#warrior/tempest');
+  await page.locator('[data-skill="tempest"]:visible').waitFor();
+  const guide = page.locator('[data-hero]:visible');
+  await page.evaluate(() => document.fonts.ready);
+  await layer.evaluate(checkLayers, {
+    art: ['[data-hero="warrior"] .painting'],
+    controls: ['[data-tab="warrior"]', '[data-hero="warrior"] .read-advice', '[data-pick="tempest"]',
+      '[data-skill="tempest"] .steps a'],
+  });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await guide.locator('.painting').hover();
+  await page.mouse.move(4, 200);
+  if (await page.locator('video').evaluateAll(all => all.length !== 3 || all.some(v => v.readyState || !v.paused)))
+    throw Error('Expected three unloaded guide portraits with reduced motion');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  for (const [width, height] of [[1440, 690], [960, 760], [801, 840], [390, 844], [320, 640]]) {
+    await page.setViewportSize({ width, height });
+    if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth))
+      throw Error('Guide overflow at ' + width);
+    const tabs = page.locator('[data-tab]');
+    if (!await tabs.evaluateAll(links => links.every(link => {
+      const count = document.querySelectorAll('[data-hero="' + link.dataset.tab + '"] [data-pick]').length;
+      const box = link.getBoundingClientRect(), label = link.querySelector('.tab-label').getBoundingClientRect();
+      const fits = link.scrollWidth <= link.clientWidth && label.top >= box.top && label.bottom <= box.bottom;
+      return fits && link.querySelector('small').textContent === count + ' skills';
+    }))) throw Error('Class selector clipped or skill count wrong at ' + width);
+    if (width === 1440) await page.locator('header').screenshot({ path: join(folder, 'hero-tabs.png') });
+    await page.screenshot({ path: join(folder, 'heroes-' + width + '.png'), fullPage: true });
+    if (width === 390) {
+      await guide.locator('summary').click();
+      await guide.locator('details .advice li').last().waitFor();
+      await guide.locator('summary').click();
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 690 });
+  if (film) {
+    const clear = await page.evaluateHandle(recordCursor, true);
+    await recordPortraits(page, folder, true);
+    await clear.evaluate(stop => stop());
+  }
+  for (const hero of ['warrior', 'ranger', 'mage']) {
+    await page.locator(`[data-tab="${hero}"]`).click();
+    const face = page.locator(`[data-hero="${hero}"] .painting`);
+    await face.waitFor();
+    await page.screenshot({ path: join(folder, 'heroes-' + hero + '-desktop.png'), fullPage: true });
+    const hash = page.url();
+    const open = guide.locator('.read-advice');
+    const panel = guide.locator('dialog');
+    await open.click();
+    await panel.locator('.advice li').last().waitFor();
+    const fits = await panel.evaluate(el => {
+      const notes = el.querySelector('.advice');
+      const box = el.getBoundingClientRect();
+      return box.width > innerWidth / 2 && box.top >= 0 && box.bottom <= innerHeight &&
+        notes.scrollWidth <= notes.clientWidth && notes.scrollHeight <= notes.clientHeight;
+    });
+    if (!fits) throw Error('How to play does not fit on desktop: ' + hero);
+    await page.screenshot({ path: join(folder, 'tips-' + hero + '.png') });
+    if (hero === 'warrior') await page.keyboard.press('Escape');
+    else await panel.locator('.close').click();
+    await panel.waitFor({ state: 'hidden' });
+    if (page.url() !== hash || !await open.evaluate(el => document.activeElement === el))
+      throw Error('Closing How to play lost the skill or keyboard focus');
+    await checkFraming(face);
+  }
+  await guide.locator('[data-pick="starfall"]').click();
+  await page.reload();
+  await guide.getByRole('heading', { name: 'Starfall' }).waitFor();
+  await page.locator('[data-tab="ranger"]').click();
+  await guide.locator('[data-pick="arrowRain"]').click();
+  await guide.getByRole('heading', { name: 'Hailfletch' }).waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: join(folder, 'heroes-ranger.png'), fullPage: true });
+  await guide.locator('.steps a').first().click();
+  await page.goBack();
+  await guide.getByRole('heading', { name: 'Hailfletch' }).waitFor();
+  const sizes = [[320, 640], [390, 844], [960, 760], [1280, 650], [1440, 690], [1454, 697], [1818, 871]];
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    const beyond = await page.evaluate(checkEntries, skills);
+    if (width >= 1100) {
+      const count = skills.length - beyond.length;
+      console.log(`${width} × ${height}: ${count}/${skills.length} fit. Longer:`, beyond.join(', '));
+    }
+  }
+  await page.locator('.home').click();
+  await page.waitForURL(url + '#heroes');
+  console.log(skills.length + ' skill links, hero tabs, reload, combos and return home passed');
+}
+
 async function checkTouch(page) {
   const cdp = await page.context().newCDPSession(page);
   const swipe = async (target, distance) => {
@@ -179,18 +491,20 @@ async function checkTouch(page) {
   const row = page.locator('.warrior .skills');
   const strip = row.locator('.skill-strip');
   const names = await row.locator('[data-effect]').evaluateAll(all => all.map(el => el.ariaLabel));
-  const chosen = () => row.locator('[aria-pressed="true"]').getAttribute('aria-label');
+  const chosen = () => row.locator('[data-active="true"]').getAttribute('aria-label');
   await row.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
-  await row.locator('[data-effect]').nth(2).tap();
-  await row.locator(`[aria-pressed="true"][aria-label="${names[2]}"]`).waitFor({ timeout: 1200 });
   await swipe(strip, -180);
   await wait(500);
   if (names.indexOf(await chosen()) < 3) throw Error('Swiping left did not reveal new Warrior skills');
   await swipe(strip, 180);
   await wait(500);
   if (await chosen() !== names[0]) throw Error('Right swipe did not return to the first Warrior skill');
+  if (await page.locator('.classes video').evaluateAll(all => all.some(video => !video.paused || video.readyState)))
+    throw Error('Touching the skills loaded a hover film');
   await row.locator('[data-effect]').nth(1).tap();
-  await row.locator(`[aria-pressed="true"][aria-label="${names[1]}"]`).waitFor({ timeout: 1200 });
+  await page.getByRole('heading', { name: names[1], exact: true }).waitFor();
+  await page.goBack();
+  await page.locator('.warrior .skills').waitFor();
   await page
     .locator('.shots button')
     .first()
@@ -208,6 +522,28 @@ async function checkTouch(page) {
   await cdp.detach();
   await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
   console.log('Touch swipes in both directions and skill tap passed');
+}
+
+// The screencast omits the OS pointer, so put its actual art at the same hotspot in the film.
+function recordCursor(keepOnClick) {
+  const events = new AbortController();
+  const arrow = document.createElement('div');
+  arrow.style.cssText = 'position:fixed;z-index:8;width:32px;height:32px;pointer-events:none';
+  document.body.append(arrow);
+  document.addEventListener('pointermove', event => {
+    const cursor = getComputedStyle(event.target).cursor.match(/^(url\(.*\)) (\d+) (\d+),/);
+    arrow.hidden = !cursor;
+    if (!cursor) return;
+    arrow.style.left = event.clientX - Number(cursor[2]) + 'px';
+    arrow.style.top = event.clientY - Number(cursor[3]) + 'px';
+    arrow.style.backgroundImage = cursor[1];
+  }, { signal: events.signal });
+  const stop = () => {
+    events.abort();
+    arrow.remove();
+  };
+  if (!keepOnClick) document.addEventListener('click', stop, { once: true });
+  return stop;
 }
 
 async function filmVisit(page, url, folder, phone, launchOnly = false) {
@@ -237,21 +573,21 @@ async function filmVisit(page, url, folder, phone, launchOnly = false) {
   await page.goto(url);
   await page.evaluate(() => document.fonts.ready);
   if (phone) await checkTouch(page);
+  if (await page.evaluate(() => performance.getEntriesByType('resource').some(entry => entry.name.endsWith('.mp4'))))
+    throw Error('Downloaded a portrait before the first hover');
   if (!phone && !launchOnly) await recordGallery(page, folder);
-  // The screencast omits the OS pointer, so put its actual art at the same hotspot in the film.
-  await page.evaluate(() => {
-    const arrow = document.createElement('div');
-    arrow.style.cssText = 'position:fixed;z-index:8;width:32px;height:32px;pointer-events:none';
-    document.body.append(arrow);
-    document.addEventListener('pointermove', event => {
-      arrow.style.left = event.clientX - 3 + 'px';
-      arrow.style.top = event.clientY - 2 + 'px';
-      arrow.style.background = event.target.closest('a,button') ? 'var(--cursor-hand-art)' : 'var(--cursor-art)';
-    });
-    document.addEventListener('click', () => arrow.remove(), { once: true });
-  });
+  await page.evaluate(recordCursor, false);
+  if (!phone && !launchOnly) await recordPortraits(page, folder);
   const recording = launchOnly ? null : await startFilm(page, { full: true });
-  if (!phone) await page.mouse.move(650, 470);
+  if (!phone && !launchOnly) {
+    await page.mouse.move(300, 120);
+    for (const link of await page.locator('header .socials a').all()) {
+      const box = await link.boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 20 });
+      await wait(450);
+    }
+    await page.mouse.move(300, 120, { steps: 20 });
+  }
   const start = Date.now();
   while (!phone && !launchOnly && Date.now() - start < 4000) {
     const t = (Date.now() - start) * Math.PI / 2000;
@@ -259,14 +595,14 @@ async function filmVisit(page, url, folder, phone, launchOnly = false) {
     await wait(16);
   }
   if (!phone) await page.hover('.intro .play');
-  await wait(500);
+  await wait(!phone && !launchOnly ? 3400 : 500);
   if (
     !phone &&
     !launchOnly &&
-    (!(await page.locator('.wake').count()) ||
+    (await page.locator('.magic, .wake').count() || await page.locator('canvas.smoke').count() !== 1 ||
       !(await page.locator('.company').evaluate(el => el.style.getPropertyValue('--dx'))))
   ) {
-    throw Error('Mouse moved without a wake or parallax');
+    throw Error('Expected background smoke and banner parallax without a mouse trail');
   }
   // Films end on the real inline scene. The focused launch check also starts the game.
   if (!launchOnly)
@@ -396,6 +732,15 @@ async function checkHome(page, url, { canary, film }) {
     }
   });
   await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(async () => {
+    const hand = getComputedStyle(document.querySelector('header .socials a')).cursor;
+    const image = new Image();
+    image.src = hand.match(/^url\("(.*)"\)/)?.[1] ?? '';
+    await image.decode();
+    if (image.naturalWidth !== 32 || image.naturalHeight !== 32) throw Error('Missing pointing hand');
+    const cards = document.querySelectorAll('.classes .painting img');
+    if (new Set(Array.from(cards, card => card.src)).size !== 3) throw Error('Expected three hero portraits');
+  });
   await page.evaluate(() => Promise.all([...document.images].filter((image) => image.src).map((image) => {
     image.loading = 'eager';
     return image.decode();
@@ -433,7 +778,7 @@ async function checkHome(page, url, { canary, film }) {
   await page.click('#gallery .next');
   await page.locator('#gallery[open] img[aria-hidden="false"][alt*="fountain"]').waitFor();
   await page.keyboard.press('Escape');
-  await page.click('.mage [aria-label="Starfall"]');
+  await page.hover('.mage [aria-label="Starfall"]');
   await page.locator('.mage .effect').getByText('Starfall').waitFor();
   for (const hero of ['mage', 'warrior', 'ranger']) {
     const row = page.locator('.' + hero + ' .skills');
@@ -449,7 +794,7 @@ async function checkHome(page, url, { canary, film }) {
     await row.locator('.back').click();
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Home');
-    await row.locator('[aria-pressed="true"][aria-label="' + labels[0] + '"]').waitFor();
+    await row.locator('[data-active="true"][aria-label="' + labels[0] + '"]').waitFor();
   }
   await page.mouse.move(0, 0);
   await page.focus('[aria-describedby="install"]');
@@ -457,11 +802,18 @@ async function checkHome(page, url, { canary, film }) {
   await page.locator('#account').waitFor();
   await page.keyboard.press('Escape');
   await page.locator('#account').waitFor({ state: 'hidden' });
-  if (await page.locator('.wake').count()) failures.push('magic trail with reduced motion');
+  if (await page.locator('.smoke, .magic, .wake').count()) failures.push('mouse effects with reduced motion');
   await page.click('#guide');
   await page.locator('#instructions[open] a.play').waitFor();
   await page.click('#instructions .close');
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.locator('.classes').screenshot({ path: join(folder, 'classes.png') });
+  await page.hover('.warrior .painting');
+  const films = page.locator('.classes video');
+  if (await films.evaluateAll(all => all.length !== 3 || all.some(v => !v.paused || v.readyState)))
+    failures.push('Expected three unloaded portraits with reduced motion');
+  await page.locator('#news li:has(use[href="#castle"])').screenshot({ path: join(folder, 'castle.png') });
+  await page.locator('#news li:has(use[href="#party"])').screenshot({ path: join(folder, 'village.png') });
   await page.evaluate(() => scrollTo(0, 0));
   await page.locator('.shots button').first().click();
   const full = page.locator('#gallery img[aria-hidden="false"]');
@@ -564,6 +916,7 @@ export default {
   options: {
     canary: { kind: 'switch', help: 'break the main play link and require the check to catch it' },
     film: { kind: 'switch', help: 'record pointer movement and the transition to the game loader at normal speed' },
+    heroes: { kind: 'switch', help: 'follow the skill links and picture the guide and smoke' },
     fonts: {
       kind: 'switch',
       help: 'check the opening screen with font downloads blocked, comparing lab pwa’s previous build if present',
@@ -575,9 +928,19 @@ export default {
     const { StaticHost } = await import('../staticHost.mjs');
     const host = new StaticHost('/last-stand/');
     host.serve(join(REPO, 'dist'));
-    const browser = await launchBrowser({ nativeNavigation: true });
+    // After a film on Windows, Edge exited but Playwright stalled removing its temporary profile.
+    // Keep the browser profile as the lab's sessions do. Each visit still gets a fresh context.
+    const profile = (options.film || options.heroes) && process.platform === 'win32'
+      ? join(OUT, 'profiles', 'landing-film') : null;
+    const browser = await launchBrowser({ nativeNavigation: true, profile });
     try {
       const url = await host.start();
+      if (options.heroes) {
+        const folder = join(OUT, 'landing');
+        mkdirSync(folder, { recursive: true });
+        await checkHeroes(await browser.newPage({ reducedMotion: 'no-preference' }), url, folder, options.film);
+        return 0;
+      }
       if (options.fonts) {
         await fontVisit(browser, url, 'local');
         const previous = join(OUT, 'pwa', 'from');
@@ -592,7 +955,11 @@ export default {
         return 0;
       }
       const context = await browser.newContext({ reducedMotion: 'reduce' });
-      return await checkHome(await context.newPage(), url, options);
+      try {
+        return await checkHome(await context.newPage(), url, options);
+      } finally {
+        await context.close();
+      }
     } finally {
       await browser.close();
       await host.close();
