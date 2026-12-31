@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { browserModules, generated, sourceProblems } from '../engine-source.mjs';
+import { browserModules, generated, sourceProblems, wholePose } from '../engine-source.mjs';
 import {
   callsOf, callsProblems, changeProblems, contentsProblems, GROWTH_ALLOWED, PACKAGES, packageFiles, PKG, PKG_WEBGL,
   rendererStampProblems, sizeOf, sizeProblems, STAMP, STAMP_WEBGL, stampProblems, typesOf, wasmOf,
@@ -162,6 +162,24 @@ test('only generated release artifacts belong under approved file names', () => 
   }
   const mapped = readFileSync(glue, 'utf8') + '\n//# sourceMappingURL=data:application/json;base64,e30=';
   assert.ok(!generated(glue, Buffer.from(mapped)));
+});
+
+test('the whole pose API belongs to exactly one of the two Wasm modules', () => {
+  const all = new Set(['scriptpose_new', 'scriptpose_fork', 'scriptpose_pose', 'scriptpose_run',
+    'scriptpose_snapshot', 'scriptpose_restore', '__wbg_scriptpose_free']);
+  const empty = new Set();
+  assert.ok(wholePose(empty, all));
+  assert.ok(wholePose(all, empty));
+  assert.ok(!wholePose(empty, empty));
+  assert.ok(!wholePose(all, all));
+  for (const name of all) {
+    const missing = new Set(all);
+    missing.delete(name);
+    assert.ok(!wholePose(missing, empty), name);
+    assert.ok(!wholePose(empty, missing), name);
+    assert.ok(!wholePose(missing, new Set([name])), name);
+    assert.ok(!wholePose(new Set([name]), all), name);
+  }
 });
 
 test('the generated browser binding carries two stripped release Wasm modules and no source substitute', () => {
