@@ -8,13 +8,16 @@ interface Report extends Flat {
   t: number; vx: number; vz: number; mv?: Intent;
 }
 
-export const LEAD = 40; // ms ahead of the combat copy
+/** Borrow part of the measured playout reserve. On a quiet link, stop predicting a whole
+ *  turn ahead of the newest report. Under jitter draw on the extra buffered states first. */
+export function visualLead(behind: number): number {
+  return Math.min(46, 24 + behind / 3);
+}
 const HORIZON = 50; // predict at most three more 60 Hz steps of acceleration
-const LATE = 70;
-const HOLD = LEAD + PAST_NEWEST;
+const LATE = 85;
 const LIMIT = 0.45; // m, even at a sprint
-const EASE = 0.09; // seconds to absorb a revised prediction
-const STEER = 0.012; // soften a change in velocity when new input revises several predicted frames
+const EASE = 0.12; // seconds to absorb a revised prediction
+const STEER = 0.009; // soften a change in velocity when new input revises several predicted frames
 const MAX_SPEED = 20;
 
 /** Sample at render cadence, even if the next ordinary position report isn't due yet. */
@@ -47,16 +50,20 @@ export class HeroMotion {
   private readonly shown = { x: 0, z: 0 };
   private readonly velocity = { x: 0, z: 0 };
   private time = NaN;
+  private pushingOff = false;
 
   reset(): undefined {
     this.time = NaN;
+    this.pushingOff = false;
+    this.goal.x = this.goal.z = 0;
     return undefined;
   }
 
-  sample(track: Track<Report>, at: number, combat: Flat): Flat | undefined {
-    const time = at + LEAD;
+  sample(track: Track<Report>, at: number, combat: Flat, behind: number): Flat | undefined {
+    const lead = visualLead(behind);
+    const time = at + lead;
     const r = track.dataAt(time);
-    if (!r || time < r.t || time - r.t >= HOLD) return this.reset();
+    if (!r || time < r.t || at - r.t >= PAST_NEWEST) return this.reset();
     // The next action is already in the lookahead window. Let combat reach the last walking
     // position instead of rewinding the model or starting that action early.
     if (r.mv === undefined && r.t > at && this.time >= at && this.time <= time && track.dataAt(at)?.mv) {
@@ -77,20 +84,25 @@ export class HeroMotion {
       this.shown.x = combat.x;
       this.shown.z = combat.z;
       this.velocity.x = this.velocity.z = 0;
+      this.goal.x = this.goal.z = 0;
       this.time = time;
       return undefined;
     }
     v.x = r.vx;
     v.z = r.vz;
+    // A reversal crosses zero velocity too. Only a released stick arms the push from rest.
+    if (!this.goal.x && !this.goal.z) this.pushingOff = true;
     this.goal.x = gx / 100;
     this.goal.z = gz / 100;
     // A start below 1 m/s can use up to one extra step for a few millimetres of travel. As
     // speed builds, shorten forward acceleration to avoid overshooting a release. Only do
     // this within about six degrees of the current heading. Turns and braking need full grip.
     const speed2 = v.x * v.x + v.z * v.z;
-    const straight = Math.abs(gx * v.z - gz * v.x) < 0.1 * (gx * v.x + gz * v.z);
+    const along = gx * v.x + gz * v.z;
+    const straight = Math.abs(gx * v.z - gz * v.x) < 0.1 * along;
     const horizon = straight ? HORIZON / (1 + speed2) : HORIZON;
-    const age = time - r.t + (straight ? (1000 / 60) * Math.max(0, 1 - speed2) : 0);
+    if (speed2 >= 1 || along < 0) this.pushingOff = false;
+    const age = time - r.t + (this.pushingOff && straight ? (1000 / 60) * (1 - speed2) : 0);
     predictMotion(v, this.goal, Math.min(age, horizon) / 1000, this.projected, heavy === 1 ? WEIGHTY : QUICK);
     // Stop accelerating after the prediction horizon. A late packet must not snap the model
     // back a whole lead in one frame. Coast and give the offset back before the track holds.
@@ -100,12 +112,13 @@ export class HeroMotion {
     const speed = this.velocity;
     if (dt >= 0 && dt < 0.1) {
       const starting = speed.x * speed.x + speed.z * speed.z < 0.04 && (gx !== 0 || gz !== 0);
-      const turn = starting ? 1 : 1 - Math.exp(-dt / STEER);
+      const braking = gx === 0 && gz === 0;
+      const turn = starting || braking ? 1 : 1 - Math.exp(-dt / STEER);
       speed.x += (v.x - speed.x) * turn;
       speed.z += (v.z - speed.z) * turn;
       const dx = this.shown.x + speed.x * dt - x, dz = this.shown.z + speed.z * dt - z;
       if (dx * dx + dz * dz < LIMIT * LIMIT) {
-        const keep = Math.exp(-dt / EASE);
+        const keep = Math.exp(-dt / (this.pushingOff && straight ? 0.05 : EASE));
         x += dx * keep;
         z += dz * keep;
       }
@@ -117,7 +130,7 @@ export class HeroMotion {
     const dx = x - combat.x, dz = z - combat.z;
     const distance2 = dx * dx + dz * dz;
     if (!(distance2 < 1)) return this.reset();
-    const fade = Math.max(0, time - r.t - LATE) / (HOLD - LATE);
+    const fade = Math.max(0, time - r.t - LATE) / (lead + PAST_NEWEST - LATE);
     const scale = (1 - fade * fade) * (distance2 > LIMIT * LIMIT ? LIMIT / Math.sqrt(distance2) : 1);
     this.shown.x = combat.x + dx * scale;
     this.shown.z = combat.z + dz * scale;

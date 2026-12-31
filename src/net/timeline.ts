@@ -424,6 +424,12 @@ export class Playout<T> {
     this.items.push({ t, item });
   }
 
+  /** Read only the next event, never skipping a hit, cancellation or other intervening event. */
+  upcoming(t: number, ahead: number): Readonly<{ t: number; item: T }> | undefined {
+    const next = this.items[0];
+    return next && next.t > t && next.t <= t + ahead ? next : undefined;
+  }
+
   /** The events whose time is at or before `t`, in the order they came. */
   due(t: number): T[] {
     let count = 0;

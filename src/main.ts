@@ -208,7 +208,7 @@ import { patchBuild } from './platform';
 import { bankKeeper, launchRoom } from './net/transport';
 import { fightServer, serverFightTold } from './net/fightServer';
 import { showInProgress } from './ui/screens/inProgress/inProgress';
-import { initSession, invitedRoom, waitingForFight, readyingAfresh, sendInRun, sendReadying, sendLook, sendLobby, sendStart, sendFight, syncAway, updateSession, playSession, partnerInRun, sendDuelStart, duelOverAtRack } from './net/session';
+import { initSession, invitedRoom, waitingForFight, readyingAfresh, sendInRun, sendReadying, sendLook, sendLobby, sendStart, sendFight, syncAway, reportLocalHero, updateSession, playSession, partnerInRun, sendDuelStart, duelOverAtRack } from './net/session';
 import { isCoop, isGuest, isHost, fightGuest, fightHost, runsOthersFight, simulates } from './net/role';
 import { updateChat } from './ui/chat';
 import { updateHouseMarks } from './ui/houseMarks';
@@ -1843,7 +1843,11 @@ function update(dt: number, draw = true): void {
   // frame's position. The room update runs after both hands have been posed.
   if (G.arena.room) { stepGlides(dt); stepFourCarry(); stepChessFar(); }
   aiHeroesFrame(dt);
-  for (const p of G.players) p.update(dt, draw);
+  let reported = false;
+  for (const p of G.players) {
+    p.update(dt, draw);
+    if (p === G.player) reported = reportLocalHero(dt);
+  }
   perfLap('player');
   if (draw) {
     updateHall(dt);
@@ -1874,7 +1878,7 @@ function update(dt: number, draw = true): void {
   updatePingInput(dt, G.mode === 'run' ? !G.menuOpen : menuStowed() && !savesOpen() && !hallOpen() && !G.menuOpen);
   perfLap('enemies');
   const beforeScreens = import.meta.env.DEV && G.arena.room === 'castle' ? perfClock.now() : 0;
-  updateSession(dt, G.player.raising);
+  updateSession(dt, reported);
   // (a Versus fight: possession and the foes waited for are ruled by the game that simulates it, whoever plays there)
   versusTick();
   musterTick();
