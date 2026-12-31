@@ -54,7 +54,19 @@ test('corrections are eased, bounded and discarded on stale, incompatible or dis
     assert.equal(hero.sample(bad, 75, combat), undefined);
   }
   assert.ok(hero.sample(one([1500, 0], 15), 100, combat)!.x <= 0.45);
-  assert.equal(hero.sample(one([0, 0]), 200, combat), undefined);
+  assert.equal(hero.sample(one([0, 0]), 250, combat), undefined);
   assert.equal(hero.sample(one([0, 0]), 20, combat), undefined);
   assert.equal(hero.sample(one([0, 0], 0, -0.2), 50, combat)!.x, -0.2);
+});
+
+test('one missed packet at a sprint never removes the entire lead in one frame', () => {
+  const hero = new HeroMotion(), track = one([600, 0], 6);
+  let last = 0;
+  for (let i = 0; i < 11; i++) {
+    const combat = { x: i * 0.1, z: 0 };
+    const x = (hero.sample(track, 100 + i * frame, combat) ?? combat).x;
+    if (i) assert.ok(Math.abs(x - last) <= 0.11, `jump at frame ${i}`);
+    last = x;
+  }
+  assert.equal(last, 1);
 });

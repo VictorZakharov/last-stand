@@ -9,6 +9,12 @@ Compare the same seed, display cadence and link on both builds. This is the lab'
 including simulated transit and playout. It excludes hardware input polling, real Internet routing, GPU
 presentation and panel scanout. Use `seats` for actual relay and worker load and `fightservice` for deployment.
 
+Pair `response` with `walk` to draw the zigzags and circles and measure their visible roots as well. Compare
+the per-direction RMS velocity error (m/s, smaller is smoother) after aligning the two paths by whole frames,
+alongside path error, largest move and input delay. `response` also times the partner's combat position and
+reports its largest separation from the visible model. `shoot` keeps the host and guest running for two seconds
+after the last input, so arrows in flight and their damage reports can finish. Each impact gives both frame numbers.
+
 `coop --scenarios outline-battle --pictures` puts two heroes in the Crypt with 72 attacking husks.
 The guest chooses white. The host looks at the guest over the shoulder, in first person and from above
 at close zoom. For each view the lab checks that foes block at least two body points, no prop blocks any,

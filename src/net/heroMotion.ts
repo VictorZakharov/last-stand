@@ -10,6 +10,7 @@ interface Report extends Flat {
 
 const LEAD = 60; // ms ahead of the combat copy
 const HORIZON = 70; // ms after the latest known steering
+const HOLD = LEAD + 150; // the combat clock stops 150 ms beyond its newest report
 const LIMIT = 0.45; // m, even at a sprint
 const EASE = 0.08; // seconds to absorb a revised prediction
 const MAX_SPEED = 20;
@@ -52,7 +53,8 @@ export class HeroMotion {
   sample(track: Track<Report>, at: number, combat: Flat): Flat | undefined {
     const time = at + LEAD;
     const r = track.dataAt(time);
-    if (!r || !Array.isArray(r.mv) || time < r.t || time - r.t > HORIZON) return this.reset();
+    if (!r || !Array.isArray(r.mv) || time < r.t || time - r.t >= HOLD) return this.reset();
+    const age = time - r.t;
     const [gx, gz, heavy] = r.mv;
     if (!Number.isInteger(gx) || !Number.isInteger(gz) || Math.abs(gx) > MAX_SPEED * 100 ||
         Math.abs(gz) > MAX_SPEED * 100 || !Number.isFinite(r.vx) || !Number.isFinite(r.vz) ||
@@ -63,8 +65,11 @@ export class HeroMotion {
     v.z = r.vz;
     this.goal.x = gx / 100;
     this.goal.z = gz / 100;
-    predictMotion(v, this.goal, (time - r.t) / 1000, this.projected, heavy === 1 ? WEIGHTY : QUICK);
-    let x = r.x + delta.x, z = r.z + delta.z;
+    predictMotion(v, this.goal, Math.min(age, HORIZON) / 1000, this.projected, heavy === 1 ? WEIGHTY : QUICK);
+    // Stop accelerating after the prediction horizon. A late packet must not snap the model
+    // back a whole lead in one frame. Coast and give the offset back before the track holds.
+    const coast = Math.max(0, age - HORIZON);
+    let x = r.x + delta.x + v.x * coast / 1000, z = r.z + delta.z + v.z * coast / 1000;
     const dt = (time - this.time) / 1000;
     if (dt >= 0 && dt < 0.1) {
       const dx = this.shown.x + v.x * dt - x, dz = this.shown.z + v.z * dt - z;
@@ -78,7 +83,8 @@ export class HeroMotion {
     const dx = x - combat.x, dz = z - combat.z;
     const distance2 = dx * dx + dz * dz;
     if (!(distance2 < 1)) return this.reset();
-    const scale = distance2 > LIMIT * LIMIT ? LIMIT / Math.sqrt(distance2) : 1;
+    const fade = coast / (HOLD - HORIZON);
+    const scale = (1 - fade * fade) * (distance2 > LIMIT * LIMIT ? LIMIT / Math.sqrt(distance2) : 1);
     this.shown.x = combat.x + dx * scale;
     this.shown.z = combat.z + dz * scale;
     this.time = time;
