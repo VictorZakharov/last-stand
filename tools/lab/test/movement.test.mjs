@@ -16,12 +16,13 @@ test('walk a flight in either direction and run past a kerb or a single drop', (
       assert.equal(stairPace(goal, pos, footing, x => x > 0 ? height : 0), false);
       assert.equal(goal.x, 6.2 * sign);
     }
-    for (const [tread, rise] of [[0.2, 0.2], [0.36, 0.24], [0.4, 0.2]]) {
+    for (const [tread, rise] of [[0.2, 0.2], [2.9 / 12, 0.2], [0.36, 0.24], [0.4, 0.2]]) {
       for (let edge = 0; edge < tread; edge += 0.02) {
         const goal = { x: 0, z: sign * 6.2 };
         const floor = (_x, z) => Math.floor((z + edge) / tread) * rise;
         assert.ok(stairPace(goal, pos, footing, floor));
         assert.ok(goal.z * sign > 0 && goal.z * sign < 2);
+        if (tread < 0.25) assert.ok(goal.z * sign < 0.8);
         const careful = { x: 0, z: sign * 0.5 };
         stairPace(careful, pos, footing, floor);
         assert.equal(careful.z, sign * 0.5);

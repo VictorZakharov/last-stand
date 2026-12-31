@@ -99,7 +99,11 @@ export function stairPace(goal: Flat, pos: Flat, footing: Footing, height: (x: n
     }
     if (i - at <= 2 && rise * last > 0) {
       const left = Math.max(0, (at - 1) * step);
-      const pace = rise > 0 ? 1.1 : 1.06;
+      // The short loft treads take about two thirds of a hall step.
+      // Estimate the grade across both samples so one tall riser is
+      // insufficient to switch to the slower climb.
+      const steep = Math.abs(rise + last) > 0.68 * (i - at + 1) * step;
+      const pace = steep ? 0.73 : rise > 0 ? 1.1 : 1.06;
       const factor = Math.min(1, paceToStop(left, footing, pace) / speed);
       goal.x *= factor;
       goal.z *= factor;
