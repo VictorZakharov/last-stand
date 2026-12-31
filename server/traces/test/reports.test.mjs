@@ -228,18 +228,25 @@ test('takes so many a day from every address together', async () => {
   await startWith();
 });
 
-test('keeps its reports across a start, and drops them after their days and the oldest past the disk\'s cap', async () => {
+test('keeps its reports across a start, and drops them after their days and the oldest past the disk\'s cap', async (t) => {
   // (a folder of its own: no report of the tests before)
   const folder = join(DATA, 'disk-cap');
   // (each report some 2.4 KB, its picture most of it: three fit, a fourth pushes the oldest out)
   const picture = jpeg(640, 360, 2000);
   await startWith({ DATA: folder, REPORT_DISK_MAX: String(3 * (picture.length + 400)) });
+  // Reports in the same millisecond sort by their random codes. Give each a distinct time so the oldest is known.
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
   const codes = [];
-  for (let i = 0; i < 4; i++) codes.push((await (await send(report({ picture: picture.toString('base64') }))).json()).code);
+  for (let i = 0; i < 4; i++) {
+    const sent = await send(report({ picture: picture.toString('base64') }));
+    assert.equal(sent.status, 201);
+    codes.push((await sent.json()).code);
+    t.mock.timers.tick(1);
+  }
+  const kept = [codes[3], codes[2], codes[1]];
   const { reports, diskBytes, diskMax } = await (await read('/traces/reports')).json();
   assert.ok(diskBytes <= diskMax, `${diskBytes} B kept over ${diskMax}`);
-  assert.ok(!reports.some((r) => r.code === codes[0]), 'the oldest was kept');
-  assert.equal(reports[0].code, codes[3]);
+  assert.deepEqual(reports.map((r) => r.code), kept);
   assert.equal((await read(`/traces/reports/${codes[0]}.jpg`)).status, 404);
   // (a report 91 days old, kept as a file as the service did before its database: taken in and dropped as it starts)
   const old = { code: 'OLD0-0000', at: new Date(Date.now() - 91 * 86_400_000).toISOString(), kind: 'other',
@@ -247,7 +254,7 @@ test('keeps its reports across a start, and drops them after their days and the 
   writeFileSync(join(folder, 'reports', 'OLD0-0000.json'), JSON.stringify(old));
   await startWith({ DATA: folder });
   const after = await (await read('/traces/reports')).json();
-  assert.ok(after.reports.some((r) => r.code === codes[3]), 'a report was lost across the start');
+  assert.deepEqual(after.reports.map((r) => r.code), kept);
   assert.ok(!readdirSync(join(folder, 'reports')).includes('OLD0-0000.json'), "the old report's file was kept");
   assert.ok(!after.reports.some((r) => r.code === 'OLD0-0000'), 'the old report was kept');
   assert.equal(after.keepDays, 90);
