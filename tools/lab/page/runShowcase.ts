@@ -203,7 +203,7 @@ async function releases(lab: Lab, take: RunTake): Promise<Report> {
     hero.place(new Vec3(lane.at[0], 0, lane.at[1]), lane.facing);
     turnBy(lane.facing - Math.PI - cameraYaw() + (side ? Math.PI / 2 : 0));
     settleCamera(hero.pos);
-    const controls = new CleaveInputs(name, false, true);
+    const controls = new CleaveInputs(weapon === 'Sword' ? 'Sheathed sword' : name, false, true);
     const arms = new ArmJumps(lab);
     let braking: Carriage | undefined;
     const release = side ? 90 : 107;
@@ -241,7 +241,7 @@ async function releases(lab: Lab, take: RunTake): Promise<Report> {
       + `least lean ${least.toFixed(1)} deg, peak recoil ${(100 * retreat).toFixed(1)} cm/tick at +${peak}`,
       braking!.course());
     if (speed < 3 || final > 0.15) problems.push(`${name}: did not run to a stop`);
-    if (least < -2 || retreat > 0.055) problems.push(`${name}: backward lurch during release`);
+    if (least < 0 || retreat > 0.055) problems.push(`${name}: backward lurch during release`);
     problems.push(...arms.popped().map(line => `${name}: ${line}`));
   }
   return { text: lines.join('\n'), moments, problems };
