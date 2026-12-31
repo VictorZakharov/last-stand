@@ -82,6 +82,11 @@ export const KEEP_FOLK: readonly CastleFolk[] = [
     { at: [-11.95, -8.24], facing: NORTH + 0.43, deed: 'survey', secs: 9 },
     { at: [-13.37, -8.55], facing: NORTH + 0.67, deed: 'warm', secs: 8 },
     { at: [-11.95, -8.24], facing: NORTH + 0.43, deed: 'stand', secs: 4 },
+    // Leave the sword on its saddles before stepping over to the order book.
+    { at: [-11.4, -6.55], facing: SOUTH, deed: 'stand', secs: 0.25 },
+    // Keep west of the mending table, leaving the east hooks to the watch.
+    { at: [-9.93, -10.91], facing: NORTH - 0.47, deed: 'stand', secs: 5.6, via: [[-10.52, -9.96]] },
+    { at: [-12.025, -6.46], facing: SOUTH, deed: 'stand', secs: 12 },
   ] },
 ];
 

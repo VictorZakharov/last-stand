@@ -6,8 +6,8 @@ import { GATE, inFrame, type Frame } from '../../data/castlePlan';
 import { Attribute, Geometry, Node, Vec3 } from '../../engine/api/index.ts';
 import { SAND_TILE, sandTint, TILE } from './earthworks';
 import { Laid } from './eased';
-import { PASSAGE } from './gate';
-import { foot } from './land';
+import { BRIDGE, PASSAGE } from './gate';
+import { FLAGS_END, foot } from './land';
 import type { CastleMats } from './mats';
 import { sheet } from './pass/sheet';
 import { water } from './pass/water';
@@ -19,7 +19,9 @@ import { COBBLED, floorOf, isBuilt, isSanded, LAID, SAND } from './wardWays';
 /** The ways' cobbles under the gatehouse: its passage is paved from side to side. */
 const PASSAGE_ROWS: readonly Row[] = Array.from({ length: 20 }, (_, k) => Array.from({ length: 10 }, (_, column) => {
   const share = column / 9;
-  return { at: [GATE.x + (share - 0.5) * (PASSAGE.half * 2 + 0.1), GATE.z - GATE.deep - 0.4 + (k / 19) * (GATE.deep * 2 + 4)] as const, edge: Math.abs(share * 2 - 1) };
+  const start = GATE.z - GATE.deep - 0.4, stop = BRIDGE.centre - FLAGS_END;
+  return { at: [GATE.x + (share - 0.5) * (PASSAGE.half * 2 + 0.1), start + (k / 19) * (stop - start)] as const,
+    edge: Math.abs(share * 2 - 1) };
 }));
 
 /** The ground: the trodden earth, its cobbled ways, the recruits' sand, a wet patch by the trough, and the hill outside

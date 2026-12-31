@@ -186,11 +186,14 @@ export function* tableSteps(yard: Yard): Generator<void> {
   rolls(plans, mats, 0.05, 0, 0.42, 3, 0.4);
   stand(yard, plans);
   yield;
-  const cover = here.at('awning', 0, -0.5);
+  // Bring the front edge out over Isolde at the open book, keeping the
+  // rear posts on the same stones behind her chair.
+  const cover = here.at('awning', 0, -0.23);
+  cover.scale.z = 1.2;
   awning(cover, mats);
   for (const side of [-1, 1]) {
     here.keepOff(side * 1.8, -1.85, 0.1, 2.5);
-    here.keepOff(side * 1.8, 0.45, 0.1, 2.2);
+    here.keepOff(side * 1.8, 0.91, 0.1, 2.2);
   }
   walkedPast(cover);
   yield;

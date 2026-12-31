@@ -58,6 +58,12 @@ function limbLine(st: BowStyle, bend: number, out: Float64Array): Float64Array {
   return out;
 }
 
+/** The resting string position for the road archer's unadorned recurve.
+ * A server can place his nock without building the flexible limb meshes. */
+export function recurveBrace(): number {
+  return -limbLine(RECURVE, 0, new Float64Array(2 * (SEG + 1)))[SEG * 2 + 1];
+}
+
 /** `g` (made non-indexed) painted one colour, scaled by `shade` (of its local position) if given */
 function paint(g: Geometry, c: number, shade?: (p: Vec3) => number): Geometry {
   const out = g.index ? g.toNonIndexed() : g, col = new Color(c), n = out.attributes.position.count, a = new Float32Array(n * 3), p = new Vec3();

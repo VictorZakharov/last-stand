@@ -5,6 +5,7 @@ import { villageCardOf } from '../../../src/ui/villageCard';
 import { HOUSE_OBJECTS } from '../../../src/data/houses';
 import { Vec3 } from './sceneApi.ts';
 import type { Lab, Pictured, Report } from './lab';
+import { untilInRealTime } from './villageWaits';
 
 /** The preview on a real reload, before any lab placement can hide a bad village start. */
 export async function checkTableSpawn(lab: Lab, canary: boolean): Promise<Report> {
@@ -38,7 +39,11 @@ export async function checkTableSpawn(lab: Lab, canary: boolean): Promise<Report
 /** Stand at the table as after a run, open it with E and choose Custom Battle. */
 export async function openCustomBattle(lab: Lab): Promise<void> {
   backToWarTable(G.player.slot);
-  await lab.until(() => G.arena.room === 'records', 900, 'the Homestead never opened');
+  // Room meshes and their workers advance on the browser clock, independently
+  // of the stepped simulation. Let those tasks run even on a cold boot.
+  if (!await untilInRealTime(lab, () => G.arena.room === 'records', 1800)) {
+    throw new Error('The Homestead never opened in ' + G.mode + ' (room ' + G.arena.room + ')');
+  }
   await lab.step(15);
   await lab.step(1, () => ({ keys: ['e'] }));
   await lab.until(() => villageCardOf()?.use === 'warTable', 90, 'E never opened the War Table');

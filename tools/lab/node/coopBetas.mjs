@@ -15,8 +15,9 @@ const OPENS_IN = 3600;
 const WHY_LOCKED = ['Locked in a party', 'The host\'s choice'];
 
 const onOff = (on) => (on ? 'on' : 'off');
-const saidOf = ({ on, own, lit, menu, locked, why, room }) => `castle ${onOff(on)} (his own choice ${onOff(own)}), `
-  + `its arch ${lit ? 'lit' : 'dark'}, its menu ${menu}${locked ? `, locked ("${why}")` : ''}, `
+const saidOf = ({ on, own, open, menu, locked, why, room }) => `castle ${onOff(on)} (his own choice ${onOff(own)}), `
+  + (open === null ? '' : `gate ${open ? 'open' : 'shut'}, `)
+  + `its menu ${menu}${locked ? `, locked ("${why}")` : ''}, `
   + `he's in ${room ?? 'the village'}`;
 
 /** Plays it on `pair` (its room open already). Returns the problems found, its lines added to `lines`. */
@@ -32,7 +33,7 @@ export async function betasTogether(pair, callPage, lines, { tags, canary = fals
       const { on, room = null, locked } = wanted[at];
       const wrong = [];
       if (seen.on !== on || seen.menu !== onOff(on)) wrong.push(`it should be ${onOff(on)}`);
-      if (seen.room === null && seen.lit !== on) wrong.push(`its arch is ${seen.lit ? 'lit' : 'dark'}`);
+      if (seen.room === null && seen.open !== on) wrong.push(`its gate is ${seen.open ? 'open' : 'shut'}`);
       if (seen.locked !== locked) wrong.push(`its switch ${seen.locked ? 'can\'t' : 'can'} be changed`);
       const why = locked ? WHY_LOCKED[at] : '';
       if (seen.why !== why) wrong.push(`its menu says "${seen.why}" beside it, not "${why}"`);

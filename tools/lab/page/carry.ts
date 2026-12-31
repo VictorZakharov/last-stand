@@ -8,7 +8,7 @@
 import { Mesh, Node, Sphere, Vec3 } from './sceneApi.ts';
 import type { Lab } from './lab';
 import type { Bow } from '../../../src/entities/models/bow';
-import { measureBody, breaches } from '../../../src/entities/models/anatomy';
+import { measureBody, breaches, drawnHand } from '../../../src/entities/models/anatomy';
 import { G } from '../../../src/state';
 import { BakedBody, addCrossings, crossingsAlong, isUnder, segmentDistance, type Crossing } from './geometry';
 import { bowOf } from './ranger';
@@ -56,7 +56,7 @@ interface FrameMeasure {
   upperArm: number;
   /** the bow arm's elbow off the bow's plane, cm */
   elbowSide: number;
-  /** the bow arm's joints past their ranges, degrees past */
+  /** the bow arm's joints and the draw shoulder past their ranges, degrees past */
   pastRange: Record<string, number>;
   /** a canary's planted fault was measured in this frame */
   planted: boolean;
@@ -98,6 +98,7 @@ export interface CarryReport {
 
 /** Ranger setup and movements to check for bow contact. */
 export interface CarryOptions {
+  picture?: (frame: number) => void;
   canary?: boolean;
   /** list every frame with a clip */
   frames?: boolean;
@@ -115,10 +116,10 @@ function isHeldArrow(object: Node): boolean {
 }
 
 /** Measures one frame as it would be drawn. */
-class CarryMeasure {
+export class CarryMeasure {
   private readonly body: BakedBody;
 
-  constructor(private readonly lab: Lab, private readonly bow: Bow) {
+  constructor(private readonly lab: Pick<Lab, 'model' | 'joints'>, private readonly bow: Bow) {
     const away = (mesh: Mesh) => isUnder(mesh, bow.group) || isHeldArrow(mesh);
     this.body = new BakedBody(lab.model.root, lab.joints, (mesh) => !away(mesh));
   }
@@ -170,9 +171,12 @@ class CarryMeasure {
     };
 
     const pastRange: Record<string, number> = {};
-    for (const breach of breaches(measureBody(joints), 0)) {
-      if (/L\./.test(breach.name) && /shoulder|elbow|forearm|wrist/.test(breach.name)) {
-        pastRange[breach.name] = Math.round(breach.by);
+    // The wrist bends to the visible fist on the handle, not its unturned attachment joint.
+    const hands = { L: drawnHand(joints.handL), R: drawnHand(joints.handR) };
+    for (const breach of breaches(measureBody(joints, hands), 0)) {
+      const bowArm = /L\./.test(breach.name) && /shoulder|elbow|forearm|wrist/.test(breach.name);
+      if (breach.name === 'shoulderR.excess' || bowArm) {
+        pastRange[breach.name] = Math.round(breach.by * 100) / 100;
       }
     }
 
@@ -225,6 +229,7 @@ export async function carry(lab: Lab, options: CarryOptions = {}): Promise<Carry
     const undo = canary.plant(frame, phase);
     rows.push(measure.measure(phase, undo !== null));
     undo?.();
+    if (frame % 2 === 0) options.picture?.(frame);
     frame++;
   };
 

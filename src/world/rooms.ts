@@ -634,6 +634,7 @@ function shell(g: Node, M: Mats, id: RoomId, wall: Wall): Pick<Build, 'sides' | 
     } else if (w.door && i > 0) {
       door = buildDoor(mats, {
         wide: DOOR.half * 2, high: DOOR.high, leafZ: -0.12, hinge: 1, face: 'back', style: HOUSES[id].door, frame: true, lining: 0.03, deep: t,
+        courier: id === 'records',
       }, 3 + ROOM_IDS.indexOf(id));
       // (Odo's swings as his swords are carried in: world/shopDoor.ts `swingRoomDoor`)
       if (id === 'merchant' && door.leaf) { door.leaf.name = SHOP_LEAF; door.leaf.traverse((o) => { o.userData.noMerge = true; }); }
@@ -781,7 +782,7 @@ export function rug(g: Node, M: Mats, x: number, z: number, w: number, d: number
  *  written is lettering (a board, a page, a plate, a tag), drawn by the engine at the screen's own pixels whatever the
  *  scene's (core/lettered.ts); a `picture` is a painting or a cloth with none, drawn as the scene is. */
 export interface Writing { mesh: Mesh; write(draw: (cx: CanvasRenderingContext2D, w: number, h: number) => void): void }
-export function writing(M: Mats, w: number, h: number, pw: number, ph: number, picture = false): Writing {
+export function writing(M: Pick<Mats, 'paper'>, w: number, h: number, pw: number, ph: number, picture = false): Writing {
   const c = canvasOf(w, h), texture = textureFromCanvas(c);
   texture.anisotropy = 4;
   const m = M.paper.clone();

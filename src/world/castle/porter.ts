@@ -13,6 +13,7 @@ import { porterGrip, type Contact } from './porterGrip';
 import { porterMill } from './porterMill';
 import { visitorAngle } from './sentry';
 import { Treads } from './treads';
+import { wardTalk } from './wardTalk';
 
 export { CASK_RADIUS, type Load } from './porterCargo';
 
@@ -50,6 +51,8 @@ export interface Portage {
   blocked: boolean;
   floor?: number;
   crew?: readonly PorterMark[];
+  /** Seconds after the bell on the stores hatch. */
+  call?: { x: number; y: number; z: number; age: number };
   /** The second bearer steers the catch pan on the scale. */
   catcher?: { handle: Node; grip: number };
   /** Lift hands before extending over the tyres at the cart. */
@@ -87,7 +90,7 @@ export function porterMark(load: Load, x: number, z: number, yaw: number, index:
   return { x: x + side * c * 0.92 - back * s, z: z - side * s * 0.92 - back * c, yaw: yaw - side * Math.PI / 2 };
 }
 
-function bearer(body: Body, index: number, mill?: ReturnType<typeof porterMill>) {
+function bearer(body: Body, index: number, chat: ReturnType<typeof wardTalk>, mill?: ReturnType<typeof porterMill>) {
   const { root } = body;
   const hands = porterGrip(body);
   const footing = porterFooting(body);
@@ -106,6 +109,7 @@ function bearer(body: Body, index: number, mill?: ReturnType<typeof porterMill>)
     const grips = work ? mill?.handles : pan ? { L: pan.handle } : goods?.handles[index];
     if (!job || mark?.absent || (!mark && !grips)) {
       root.visible = false;
+      chat.step(dt, false);
       placed = false;
       return;
     }
@@ -150,14 +154,25 @@ function bearer(body: Body, index: number, mill?: ReturnType<typeof porterMill>)
     const other = mark?.watching ? job.crew?.[1 - index] : undefined;
     const follow = other && !other.absent && !grip
       ? visitorAngle(other.x - x, other.z - z, other.floor - floor, yaw) : null;
-    if (waiting > 2 && follow === null) {
+    if (waiting > 2 && follow === null && !job.call) {
       const watch = (waiting - 2) / (index ? 13.3 : 15.7);
       const glance = (watch % 1) * 12 - (index ? 4 : 1);
       const attention = smooth(clamp(glance * 1.4, 0, 1)) * smooth(clamp(2.16 - glance, 0, 1));
       doing.glance += (Math.floor(watch + index) % 2 ? -0.31 : 0.26) * attention;
       doing.nod += 0.058 * attention;
     }
-    if (work && grip) {
+    if (job.call && !grip) {
+      const { age, x, y, z } = job.call;
+      const delay = age - (index ? 0.16 : 0.38);
+      const partner = job.crew![1 - index];
+      if (delay <= 0) doing.look = null;
+      else if (delay < 1.34) doing.look = eyes.set(x, y, z);
+      else {
+        doing.look = eyes.set(partner.x, partner.floor + 1.56, partner.z);
+        doing.nod = 0.11 * Math.sin(Math.PI * clamp((delay - 1.51) / 0.59, 0, 1));
+      }
+    }
+    else if (work && grip) {
       doing.lean = (0.221 - 0.063 * Math.cos(work.angle)) * bending;
       doing.turn = -0.074 * Math.sin(work.angle) * grip;
       doing.look = eyes.set(x + 0.2, floor + 1, z - 0.49);
@@ -178,7 +193,10 @@ function bearer(body: Body, index: number, mill?: ReturnType<typeof porterMill>)
     if (!mark?.stairs) stairs = undefined;
     doing.stair = mark?.stairs ? (stairs ??= new Treads(body.gait.legs.measureFeet())) : undefined;
     root.userData.householdStair = !!mark?.stairs;
-    body.pose(dt, t, doing);
+    // Only when waiting with both hands free. The crew call, the next
+    // approach and either end of a lift take precedence over conversation.
+    chat.step(dt, waiting > 0.65 && !job.call && !mark?.stairs && !mark?.ready && !work && !pan && !mark?.watching);
+    chat.pose(dt, t, doing);
     if (!doing.stair) footing(dt, reset);
     hands.pose(grip ? grips : undefined, grip, lift, !work && !!job.overWheel, !!work);
   }
@@ -208,7 +226,9 @@ export function* porters(parent: Node, mats: CastleMats, station: keyof typeof P
     keepApart(body.root);
     parent.add(body.root);
     const mill = station === 'ward' ? porterMill(parent, mats, carriers.length) : undefined;
-    carriers.push(bearer(body, carriers.length, mill));
+    const room = station === 'ward' ? 'castle' : station === 'cellar' ? 'castleCellars' : 'castleKeep';
+    const chat = wardTalk(body, id, { room, role: 'porter', post: carriers.length });
+    carriers.push(bearer(body, carriers.length, chat, mill));
     yield;
   }
   const contacts = porterContact(parent, carriers, station === 'ward');

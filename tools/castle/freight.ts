@@ -9,6 +9,7 @@ import type { Obstacle } from '../../src/types';
 import type { Body } from '../../src/world/castle/folk';
 import { freight, LIP, TUB } from '../../src/world/castle/freight';
 import { CART } from '../../src/world/castle/freightCart';
+import { hitchAt } from '../../src/world/castle/freightHitch';
 import { DELIVERY } from '../../src/world/castle/freightRoute';
 import { grille } from '../../src/world/castle/gate';
 import { castleMats } from '../../src/world/castle/mats';
@@ -53,14 +54,15 @@ export async function freightCheck(hz = 30) {
   const { donkey, driver } = root.userData.draft as { donkey: Donkey; driver: Body };
   const realYard = gateYard(mats, obstacles, driver, hz);
   const gait = freightGait(driver, donkey, hz);
-  const tack = harness(root, bed, donkey, driver);
+  const tack = harness(root, bed, donkey, driver, hz);
   const { hands, j } = driver;
   const knot = root.getObjectByName('halter knot')!;
   const grip = root.getObjectByName('drover grip')!;
   const keeper = root.getObjectByName('rolled keeper')!;
   const tub = yard.getObjectByName('donkey tub')!;
   const head = donkey.bone('head');
-  const tracked = [head, grip, j.ankleL, j.ankleR, bed, keeper];
+  const tracked = [head, grip, j.ankleL, j.ankleR, bed, keeper,
+    root.getObjectByName('hitch loop')!, bed.getObjectByName('hitch pin')!];
   const reference = tracked.map(() => V());
   let replay = 0, shots = 0;
   const tugs = [-1, 1].map(s => shaftLoop(donkey, bed, driver, s));
@@ -69,11 +71,14 @@ export async function freightCheck(hz = 30) {
   const v = V(), w = V(), dir = V(), last = V();
   const measured: string[] = [], faults: string[] = [];
   let screened = 0, traversed = 0, cover = Infinity, headroom = Infinity;
-  let frames = 0, drinks = 0, checked = 0;
+  let frames = 0, drinks = 0, checked = 0, held = 0;
   let missed = 0, loose = 0, strap = 0, gap = 0, wet = 0, drift = 0, high = 0;
   let bent = 0, fastest = 0, when = 0, worst = 0, minCurl = Infinity;
   let air = 0, wheelAt = 0, shaft = 0, shaftAt = 0;
-  const limits = [[DELIVERY.begins, 72], [117, 126], [155, 168], [317, DELIVERY.gone]] as const;
+  // Full approach, tie, inspections and recovery. Also seek into each long
+  // wait to catch a line that falls off its post on an unobserved arrival.
+  const limits = [[DELIVERY.begins, 72], [80, 83], [117, 126], [155, 168],
+    [209, 211], [269, 271], [317, DELIVERY.gone]];
   for (const [from, end] of limits) {
     for (let i = from * hz; i < end * hz; i++) {
       const t = i / hz;
@@ -90,7 +95,8 @@ export async function freightCheck(hz = 30) {
       traffic.step(t, 1 / hz);
       realYard.step(t);
       gait.step(t, i === from * hz);
-      tack.step(t);
+      const hitch = hitchAt(t);
+      tack.step(t, hitch);
       rollers.step(t);
       stops.step(t);
       ruts.step(i);
@@ -120,9 +126,12 @@ export async function freightCheck(hz = 30) {
         }
       }
       last.copy(v);
-      const one = fistOn(hands.L, grip, 0.011 / driver.root.scale.x);
-      gap = Math.max(gap, Math.hypot(one.off, one.along));
-      minCurl = Math.min(minCurl, one.curl);
+      if (hitch.release === 0) {
+        held++;
+        const one = fistOn(hands.L, grip, 0.011 / driver.root.scale.x);
+        gap = Math.max(gap, Math.hypot(one.off, one.along));
+        minCurl = Math.min(minCurl, one.curl);
+      }
       const phase = t - (t < 200 ? 64 : 319);
       if (phase >= 1.26 && phase <= 3.54) {
         checked++;
@@ -164,14 +173,17 @@ export async function freightCheck(hz = 30) {
       }
     }
   }
-  measured.push(`Lead ${frames} frames, knot ${mm(loose)}, fist ${mm(gap)}, keeper ${checked} frames ${mm(strap)}`);
+  measured.push(`Lead ${frames} frames, knot ${mm(loose)}, fist ${held} frames ${mm(gap)}, `
+    + `keeper ${checked} frames ${mm(strap)}`);
   measured.push(`Wrist ${(bent * 180 / Math.PI).toFixed(1)}° at ${worst.toFixed(2)}, curl ${minCurl.toFixed(2)}`);
   measured.push(`Lip ${drinks} frames, ${missed} misses, air ${mm(high)}, depth ${mm(wet)}, offset ${mm(drift)}`);
   measured.push(`Tug offset ${mm(shaft)} at ${shaftAt.toFixed(2)}, tyre ${mm(air)} at ${wheelAt.toFixed(2)}`);
   measured.push(`Halter speed ${fastest.toFixed(2)} m/s at ${when.toFixed(2)}`);
   measured.push(`Camera redraw ${shots} samples, drift ${mm(replay)}`);
   if (!shots || replay > 1e-5) faults.push('Repeat draw shifted the supply train');
-  if (!(frames >= 160 * hz && checked >= 4 * hz && drinks >= 6 * hz)) faults.push('Short supply run');
+  if (!(frames >= 160 * hz && held >= 160 * hz && checked >= 4 * hz && drinks >= 6 * hz)) {
+    faults.push('Short supply run');
+  }
   if (!(gap < 0.002 && loose < 0.002 && strap < 0.004 && minCurl > 0.5)) faults.push('Missed harness grip');
   if (!(bent < 0.75 && fastest < 2.7)) faults.push('Abrupt movement of drover or halter');
   if (!(shaft < 0.009 && air < 0.025)) faults.push('Dragged wheel or detached shaft');

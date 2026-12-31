@@ -49,6 +49,12 @@ export class Sentry extends Passage {
   }
 }
 
+/** Stay abreast of the landing post until clear of the projecting stone pier. */
+function aroundPier(post: Stop): WardSpot[] {
+  const [x, z] = post.at;
+  return [[Math.sign(x) * 0.95, z]];
+}
+
 /** The inner gate relieves one keep post at a time. At night
  * the new watch takes over the occupied side before the old watch stands down.
  * Only the pause is timed. A visitor can delay either man's walk indefinitely. */
@@ -112,8 +118,10 @@ export class DoorWatch {
         // The door keeps its reservation while it shuts, but somebody
         // already out on the landing can walk on with the same stride.
         if (onward) {
-          if (walker instanceof Sentry) walker.go(onward, this.phase === 'gate' ? [...this.route].reverse() : undefined);
-          else walker.finished = true;
+          if (walker instanceof Sentry) {
+            const route = this.phase === 'gate' ? [...this.route].reverse() : this.phase === 'join' ? aroundPier(onward) : undefined;
+            walker.go(onward, route);
+          } else walker.finished = true;
         }
       }
       this.open = Math.max(0, this.open - dt / 1.05);
@@ -190,10 +198,12 @@ export class DoorWatch {
         return;
       }
       if (off === asleep && (off !== null || this.elapsed < 150)) return;
-      if (asleep && !doorClear) return;
+      // The returning patrol owns the landing even before it is close
+      // enough to join WardQueue. Leave the current watch in place.
+      if (asleep && (!doorClear || !stairsClear)) return;
       if (off && !asleep) {
         this.outgoing = off;
-        off.go(door);
+        off.go(door, aroundPier(off.target));
         this.phase = 'leave';
         return;
       }
@@ -236,10 +246,8 @@ export class DoorWatch {
       incoming.nod = dip(this.elapsed);
       outgoing.nod = dip(this.elapsed - 0.52);
       if (this.elapsed < 1.4) return;
-      const [x, z] = this.post.at;
-      // Walk straight onto the outer stair. A diagonal to the door cuts the
-      // corner of the arch pier behind the sentry.
-      if (this.night) outgoing.go(door, [[Math.sign(x) * 0.95, z]]);
+      const [x] = this.post.at;
+      if (this.night) outgoing.go(door, aroundPier(this.post));
       // Stay on one line down the flight. The last approach waypoint is on
       // level paving where the outgoing guard can turn towards the gate.
       else outgoing.go({ ...door, at: [Math.sign(x) * 2.2, this.route.at(-1)![1]], facing: 0 });
@@ -248,7 +256,14 @@ export class DoorWatch {
     } else if (this.phase === 'pass') {
       if (!outgoing.arrived) return;
       incoming.go(this.post);
-      if (!this.night) outgoing.go(this.gatePost, [...this.route].reverse());
+      if (!this.night) {
+        const back = [...this.route].reverse();
+        // Both guards descend on the outside. Only the one on the far
+        // side needs to cross the centre of the paving to reach the gate.
+        const x = outgoing.target.at[0];
+        if (back.length > 1 && (back[0][0] - x) * (back[1][0] - x) < 0) back.shift();
+        outgoing.go(this.gatePost, back);
+      }
       this.phase = 'settle';
     } else {
       if (this.phase !== 'leave' && !incoming.arrived) return;

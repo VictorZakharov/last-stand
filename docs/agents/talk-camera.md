@@ -32,8 +32,11 @@ One of the village's folk talked to: `src/game/talkCam.ts` (the flight and the s
   draw half of them each way with no smoothing on a phone, and close up his hair was steps and his spectacles dots. So
   is a scene of his in his room (the medallion, the key, Bertram's welcome). Only the scene's targets change size, no
   shader. Where the frames fall under 55 a second (or under 0.8 of what the device had before, where that was fewer) it
-  tries three quarters, then the level's own, and remembers for the visit. Auto judges nothing meanwhile. A Resolution
-  the player chose is left alone, and so is a game of chess, which goes on for many minutes.
+  tries three quarters, then the level's own, and remembers for the visit. Auto judges nothing meanwhile.
+  Below 24 fps over the last eight frames, skip the extra pixels for that shot. Three successive frames
+  below 15 fps during a shot give the budget back to Auto straight away. At 5 fps the old relative
+  target was only 4 fps and a full-resolution escort could hold Auto off for the whole road.
+  A Resolution the player chose is left alone, and so is a game of chess, which goes on for many minutes.
 
 What holds it: `npm run talk` (each talk on six screens, no game booted: `tools/talk/README.md`) reads his head against
 the edges and the words, at rest and with the wheel all the way in; `npm run lab -- talk` the flight; `lab keeperwelcome`,

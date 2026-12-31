@@ -13,6 +13,7 @@ import { scrubAt } from './cover';
 import { LAND, landHigh } from './lie';
 import { noiseAt } from './noise';
 import { gateShows, pieceAt } from './sowing';
+import { roadGroups } from './roadJoin';
 
 type Tone = readonly [red: number, green: number, blue: number];
 /** a bush: how high its dome is to its width, its cards and how wide each is (its width 1), its leaves' colour at its foot and its
@@ -127,10 +128,16 @@ function grown({ rise, cards, card, foot, crown, flower, flowers }: Bush, seed: 
   return made;
 }
 
-/** The scrub to be planted under `parent`: what the gate shows of it, and the rest. */
-export function scrub(parent: Node): { shown(): Generator<void>; rest(): Generator<void> } {
+/** The same varieties grow on the road below the pass. */
+export function scrubKit() {
   const sprays = asLeaves(new LitMaterial({ map: sprayTexture(), alphaTest: 0.45, roughness: 0.92, vertexColors: true }));
   const shapes = BUSHES.map((bush, kind) => grown(bush, 811 + kind));
+  return { sprays, shapes };
+}
+
+/** The scrub to be planted under `parent`: what the gate shows of it, and the rest. */
+export function scrub(parent: Node): { shown(): Generator<void>; rest(): Generator<void> } {
+  const { sprays, shapes } = scrubKit();
   // The view through the gate depends on the patch, not on each of
   // the 9,409 candidate spots in both passes.
   const visible = Array.from({ length: PATCHES }, (_, patch) => gateShows(patch, PATCHES));
@@ -160,8 +167,7 @@ function* plant(parent: Node, sprays: LitMaterial, shapes: readonly Geometry[], 
   }
   const tint = new Color();
   for (const [kind, shape] of shapes.entries()) {
-    for (const [patch, mine] of stands[kind].entries()) {
-      if (!mine.length) continue;
+    for (const [patch, rows] of stands[kind].entries()) for (const [mine, pass] of roadGroups(rows)) {
       yield;
       // (a plain level draws the first of them alone: dealt over the whole patch, not a side of it at a time)
       const dealt = mulberry(7200 + kind * PATCHES + patch);
@@ -175,6 +181,7 @@ function* plant(parent: Node, sprays: LitMaterial, shapes: readonly Geometry[], 
         mesh.setColorAt(k, tint.setScalar(0.8 + tone * 0.4));
       });
       mesh.name = `pass scrub ${kind} ${patch}`;
+      if (pass) mesh.userData.roadPart = false;
       mesh.castShadow = mesh.receiveShadow = false;
       parent.add(...asGrass(...cullInCells(mesh, eachInstance)));
       asClutter(mesh);

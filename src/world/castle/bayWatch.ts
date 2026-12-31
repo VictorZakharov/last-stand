@@ -15,6 +15,7 @@ import type { CastleMats } from './mats';
 import { HANDLE_RADIUS } from './porterCargo';
 import { porterGrip } from './porterGrip';
 import { BAY } from './unload';
+import { postTalk } from './postTalk';
 
 const V = (x: number, y: number, z: number) => new Vec3(x, y, z);
 const reach = 1.345, level = 1.13, half = 0.063;
@@ -99,6 +100,7 @@ export function* bayWatch(parent: Node, mats: CastleMats): Seating<{
   keepApart(frame);
   yield;
   const body = yield* folkSteps('guard', undefined, 3);
+  const chat = postTalk(body, 'receiving');
   body.root.name = 'receiving watch';
   body.root.position.set(WEST_POST - 0.632, COURT, BAY.bar + 0.532);
   body.root.rotation.y = Math.PI / 2;
@@ -117,7 +119,8 @@ export function* bayWatch(parent: Node, mats: CastleMats): Seating<{
       const watching = !crank && !fraction && visitor(body.root, point);
       doing.glance = watching ? 0 : 0.085 * Math.sin(0.66 * t) * Math.max(0, Math.cos(t * 0.49));
       doing.lean = 0.035 * crank + 0.144 * fraction;
-      body.pose(dt, t, doing, false);
+      chat.step(dt, !crank && !fraction);
+      chat.pose(dt, t, doing, false);
       hands.pose(crank ? handle : undefined, crank, 1, false);
     },
   };

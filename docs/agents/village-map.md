@@ -6,6 +6,18 @@ unfolds as a real sheet, and how the hero holds it through his eyes. Read this b
 `villageMapNames.ts`, `villageMapPaper.ts`, `villageMapFold.ts`, `villageMapLeaves.ts`, `villageMapZoom.ts`, `entities/heldMap.ts` or `entities/models/sheetHold.ts`. How the names are laid clear of each other,
 the walk with it open and its flat sheet drawn by the kit are `src/ui/AGENTS.md`'s.
 
+## Highwarden Road
+
+M opens on the local detail of either settlement, or the full map on the road between them. The gate, the waymarks and
+the player's arrow all use `roadMap.ts` to turn the road onto the sheet. Its ends meet the village arch and
+the castle's bridge. The castle painting uses the ward plan and the village detail still uses the minimap's
+painter. The village's names only start walks when the hero is there.
+
+Zoom changes the painting on the existing eight leaves. Include the page in the paint key on each panel
+and on the kit picture. Reusing a picture by size alone can keep the previous painting under the new names.
+`npm run lab -- wagon --map` follows the two joins metre by metre and opens both details in the game.
+Use `--screen 844x390@3` for touch controls.
+
 ## The sheet
 
 - **Painted as the minimap is** (`villageMapArt.ts`, on the sheet every large map shares, `mapSheetArt.ts`): the

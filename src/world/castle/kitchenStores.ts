@@ -2,11 +2,13 @@
 import { PLACES } from '../../data/castle';
 import { Vec3, type Node } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
+import { walkedPast } from '../solids';
 import { breadOven } from './breadOven';
 import { cabbage, cheese, ham, herbs, loaf, onions } from './food';
 import { board, fine, framed } from './joinery';
 import { add, nook, pole, stand, type Yard } from './kit';
 import type { CastleMats } from './mats';
+import { leanTo } from './roofing';
 import { barrel, openSack, sack } from './stores';
 import { basket, bent, jug, mug } from './wares';
 import { workbench } from './workbench';
@@ -50,7 +52,15 @@ export function* kitchenStores(yard: Yard): Generator<void> {
   yield;
   stand(yard, table);
   yield;
-  const stores = nook(yard, PLACES.stores).at('stores', 1.6, 1.2, Math.PI / 2);
+  const shed = nook(yard, PLACES.stores);
+  // The slate roof shown on the ward map. Keep the open bay beside the
+  // sacks for the cook and both uprights inside the cart's turning circle.
+  const roof = shed.at('kitchen store roof', 0, 0);
+  leanTo(roof, mats, 5.8, 2.2, 'slates', 2);
+  walkedPast(roof);
+  for (const side of [-1, 1]) shed.keepOff(side * 2.75, 2.05, 0.12, 2.55);
+  yield;
+  const stores = shed.at('stores', 1.6, 1.2, Math.PI / 2);
   barrel(stores, mats, 0.2, -0.5);
   barrel(stores, mats, 0.35, 0.3, 0.92);
   barrel(stores, mats, -0.4, -0.05, 0.85);

@@ -25,8 +25,8 @@ function fillChronicle(c: ChronicleRecords): ChronicleRecords {
   return c;
 }
 
-/** Whether what the local hero does now counts: in a run that isn't the training grounds, his hero still in it. */
-const counting = (): boolean => G.mode === 'run' && !!G.run && !G.run.training && G.player.inRun;
+/** The Chronicle counts wave runs alone. Duels, like training, must leave the hero's records untouched. */
+const counting = (): boolean => G.mode === 'run' && !!G.run && !G.run.training && !G.run.duel && G.player.inRun;
 
 /** The local hero cast skill `impl` in a run. */
 export function countCast(impl: string): void {

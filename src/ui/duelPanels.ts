@@ -8,7 +8,7 @@ import { Panel, onFrame } from './kit/panel';
 import { pressable, shownBox, standIn, type PressState } from './kit/press';
 import { input } from '../core/input';
 import { uiScales } from './scale';
-import type { Shadow, TextStyle } from './overlay/paint';
+import { measure, type Shadow, type TextStyle } from './overlay/paint';
 import { shownOnPage } from './kit/shownOnPage';
 import { cachedId } from './domCache';
 import { HUD_INSET, HUD_KEY } from './hudLook';
@@ -36,7 +36,7 @@ const SCORE_TOP = 22;
 const MIDDLE = 96;
 const SCORE_WIDEST = 620;
 const SCORE_SHARE = 0.74;
-const NAMES_DOWN = 12;
+const NAMES_DOWN = 24;
 const MIDDLE_DOWN = 62;
 /** the result's top (a share of the window), its widest (css px) and its share of the window at most, its padding,
  *  its outline */
@@ -77,6 +77,15 @@ function unscaled(style: TextStyle): TextStyle {
 /** The page's `selector` text. */
 const textOf = (page: HTMLElement, selector: string): string => page.querySelector(selector)?.textContent ?? '';
 
+/** Keep both ends of a team name visible. The panel widths are HUD-scaled
+ *  but the original lettering was always 19 CSS pixels, even on phones. */
+function fitted(text: string, style: TextStyle, cssWidth: number): TextStyle {
+  const normal = unscaled(style);
+  const room = Math.max(1, cssWidth - 4) / uiScales.hud;
+  const width = measure(text, normal).w;
+  return width <= room ? normal : { ...normal, size: normal.size * room / width };
+}
+
 function makeScore(page: HTMLElement): Score {
   const root = new Panel(null, {
     position: 'absolute', inset: [SCORE_TOP, 0, 'auto', 0], alignItems: 'center', direction: 'column',
@@ -90,8 +99,17 @@ function makeScore(page: HTMLElement): Score {
   const right = new Panel(row, { grow: 1, basis: 0, direction: 'row', justify: 'start', padding: [NAMES_DOWN, 0, 0, 0],
     overflow: 'hidden' });
   standIn(page, row);
+  function team(parent: Panel, selector: string, border: string) {
+    // World bars cross this strip when the opponents approach from offscreen.
+    const strip = new Panel(parent, { padding: [3, 9], border: 1, shrink: 0 }, {
+      fill: ['#231d19', '#0e0c0c'], border, radius: 4,
+    });
+    const words = new Panel(strip, { shrink: 0 });
+    standIn(page.querySelector(selector)!, words);
+    return words;
+  }
   return {
-    root, a: new Panel(left, { shrink: 0 }), b: new Panel(right, { shrink: 0 }), points: new Panel(middle),
+    root, a: team(left, '.ds-a', '#95664e'), b: team(right, '.ds-b', '#516f91'), points: new Panel(middle),
     note: new Panel(middle),
   };
 }
@@ -138,9 +156,14 @@ function followScore(): void {
   score.root.show(shows);
   if (!shows) return;
   const k = uiScales.hud;
-  score.root.inside[0].style({ width: Math.min(innerWidth * SCORE_SHARE, SCORE_WIDEST * k) / k });
-  score.a.say(textOf(page, '.ds-a'), unscaled(SIDE_A));
-  score.b.say(textOf(page, '.ds-b'), unscaled(SIDE_B));
+  const wide = Math.min(innerWidth * SCORE_SHARE, SCORE_WIDEST * k);
+  score.root.inside[0].style({ width: wide / k });
+  const a = textOf(page, '.ds-a'), b = textOf(page, '.ds-b');
+  const room = (wide - MIDDLE * k) / 2 - 20 * k;
+  const styleA = fitted(a, SIDE_A, room), styleB = fitted(b, SIDE_B, room);
+  const size = Math.min(styleA.size, styleB.size);
+  score.a.say(a, { ...styleA, size });
+  score.b.say(b, { ...styleB, size });
   score.points.say(textOf(page, '.ds-points'), unscaled(POINTS));
   score.note.say(textOf(page, '.ds-note'), unscaled(NOTE));
 }
@@ -175,13 +198,15 @@ function followResult(): void {
   const lost = page.dataset.outcome === 'lost';
   const title = lost ? { ...TITLE, color: TITLE_LOST } : TITLE;
   result.title.say(textOf(page, '.dr-title'), unscaled(short ? { ...title, size: 30 } : title));
-  result.who.style({ margin: [gap(4), 0, 0, 0] }).say(textOf(page, '.dr-who'), unscaled(WHO));
+  const who = textOf(page, '.dr-who');
+  result.who.style({ margin: [gap(4), 0, 0, 0] }).say(who, fitted(who, WHO, wide - 46));
   result.score.style({ margin: [gap(6), 0, 0, 0] }).say(textOf(page, '.dr-score'),
     unscaled(short ? { ...RESULT, size: 22 } : RESULT));
   result.note.style({ margin: [gap(8), 0, 0, 0] }).say(textOf(page, '.dr-note'), unscaled(RESULT_NOTE), 'center');
   result.note.style({ alignSelf: 'stretch' });
   result.foot.style({ direction: short ? 'row' : 'column', gap: short ? px(14) : 0, margin: [gap(12), 0, 0, 0] });
-  result.back.say(textOf(page, '.dr-back'), unscaled(BACK_IN));
+  const countdown = textOf(page, '.dr-back');
+  result.back.say(countdown, fitted(countdown, BACK_IN, wide - 46 - (short ? 138 : 0)));
   const tall = input.touchMode ? NOW_TALL_TOUCH : NOW_TALL;
   result.now.style({
     margin: [short ? 0 : px(10), 0, 0, 0], minWidth: px(short ? NOW_WIDE_SHORT : NOW_WIDE), height: px(tall),

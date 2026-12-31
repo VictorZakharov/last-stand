@@ -49,7 +49,7 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly, view }: Cast
   const { standAt } = await import('../decorStand');
   const { villageObject, objectNear, holdShare, labelSays } = await import('../../../../src/game/village');
   const { FOLK_THERE } = await import('../../../../src/data/castle');
-  const { HOUSES } = await import('../../../../src/data/houses');
+  const { HOUSES, insideOf } = await import('../../../../src/data/houses');
   const { G } = await import('../../../../src/state');
   const { breaches, drawnHand, measureBody, ROM } = await import('../../../../src/entities/models/anatomy');
   const lines = [innerWidth + 'x' + innerHeight + '@' + devicePixelRatio];
@@ -79,11 +79,13 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly, view }: Cast
     }
     return { text: lines.join('\n'), problems };
   }
-  // Read the actual prompt geometry at 60 Hz. The old 24-step fill repeats widths.
-  await approach('castleArch');
+  // The open road has no hold prompt. Keep testing the actual door holds at the keep.
   const arch = villageObject('castleArch')!;
+  if (arch.use !== 'enter' || arch.into !== 'wagon') throw Error('Castle arch must lead to Highwarden Road');
+  await standAt(lab, ...arch.stand, Math.atan2(0.8, -0.6));
   const { FINISH_TIMED, PIECES_TIMED, PIECES_NAMED } = await import('../../../../src/world/houses');
-  const { roomOpeningNow } = await import('../../../../src/game/rooms');
+  const { enterRoom, roomHere, roomOpeningNow } = await import('../../../../src/game/rooms');
+  const { wagonTrip } = await import('../../../../src/game/wagon');
   const { PIPELINES, PIPELINES_ASKED } = await import('../../../../src/engine/pipelinesAside');
   const browser = window.__labClock;
   const { behindFrame, buildingSoon } = await import('../../../../src/game/behind');
@@ -161,12 +163,12 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly, view }: Cast
     return now;
   }
   const { roomBuildShare, wardWork } = await import('../../../../src/world/roomMarks');
-  const samples: { held: number; fill: number }[] = [];
+  const prompt = () => objectNear()?.id === arch.id || labelSays(arch).shown || holdShare() > 0;
   let longest = 0;
   for (let frame = 0; frame < 45; frame++) {
     const start = window.__labClock.realNow();
     await lab.step(1, () => ({ keys: ['e'] }));
-    samples.push({ held: holdShare(), fill: labelSays(arch).fill });
+    if (prompt() || roomOpeningNow() || G.arena.room) throw Error('Holding E activated the open arch');
     record(browser.realNow() - start);
     // Let the worker replies arrive while the player is holding the key.
     await window.__labClock.realFrame();
@@ -174,17 +176,10 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly, view }: Cast
     gaps.push(browser.realNow() - start);
   }
   reportFrames('Arch');
-  const widths = new Set(samples.map(s => s.fill)).size;
-  lines.push('E at the arch: ' + widths + ' distinct widths in ' + samples.length + ' frames, longest gap '
-    + longest.toFixed(1) + ' ms, scenery ' + ((roomBuildShare.get('castle') ?? 0) * 100) + '%');
-  const follows = (values: typeof samples) => values.every(({ held, fill }, i) =>
-    held > (values[i - 1]?.held ?? 0) && Math.abs(held - fill) <= 0.0001);
-  if (!follows(samples)) problems.push('Arch prompt did not follow E continuously');
-  if (canary && follows(samples.map(s => ({ ...s, fill: Math.round(s.fill * 24) / 24 })))) {
-    problems.push('Missed the old 24-step arch prompt');
-  }
+  lines.push('E at the arch: no prompt or action, longest gap '
+    + longest.toFixed(1) + ' ms, road scenery ' + ((roomBuildShare.get('wagon') ?? 0) * 100) + '%');
   await lab.step(2);
-  if (holdShare() || labelSays(arch).fill || G.arena.room) problems.push('Releasing E did not cancel entry');
+  if (prompt() || G.arena.room) problems.push('Releasing E activated the open road');
   await showTouchControls(lab);
 
   async function approach(id: string) {
@@ -351,18 +346,21 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly, view }: Cast
         + G.player.pos.toArray().map(part => part.toFixed(1)).join(', '));
       lines.push('Keep approach frames ' + frames + ', built ' + G.arena.roomIsBuilt(room) +
         ', uploaded ' + roomHanded(room) + ', ready ' + roomReady(room));
-    } else await approach(door);
+    } else if (door !== 'castleArch') await approach(door);
     const use = document.querySelector('#touch-village .tv-use')?.getBoundingClientRect();
-    if (!use?.width && door !== 'keepDoor') throw new Error('No touch Use at ' + door);
+    if (door === 'castleArch' && use?.width) throw Error('Touch Use offered at the open arch');
+    if (!use?.width && door !== 'keepDoor' && door !== 'castleArch') throw new Error('No touch Use at ' + door);
     const at = use?.width && !(key && door === 'keepDoor') ? { x: use.left + use.width / 2, y: use.top
       + use.height / 2 } : null;
-    const arrived = () => (G.arena.room ?? null) === room;
+    const destination = door === 'castleArch' ? 'wagon' : room;
+    const arrived = () => roomHere() === destination;
     if (at && door !== 'keepDoor') {
+      const from = roomHere();
       await lab.touchDown(at);
       await lab.step(4);
       await lab.touchUp();
       await lab.step(12);
-      if (arrived()) throw new Error('A short tap took the player through ' + door);
+      if (roomHere() !== from || roomOpeningNow()) throw new Error('A short tap started entry through ' + door);
     }
     const prebuilt = room && G.arena.roomIsBuilt(room);
     const asked = PIPELINES_ASKED.length;
@@ -386,15 +384,30 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly, view }: Cast
         ', nearest ' + objectNear()?.id + ', first gap ' + gaps[0] + ' ms');
       if (gaps.length > 1) lines.push('Keep gaps after first frame max ms ' + Math.max(...gaps.slice(1)).toFixed(1));
       reportFrames('Keep hold');
-    } else await lab.step(58);
+    } else if (door === 'castleArch') await (await import('../publicRoad')).takePublicRoad(lab);
+    else await lab.step(58);
     if (at) await lab.touchUp();
     if (!await untilInRealTime(lab, arrived, 3000)) throw new Error('Could not enter through ' + door);
     if (door === 'castleArch') {
+      await lab.step(1);
+      const trip = wagonTrip();
+      if (!trip || trip.escort || trip.phase !== 'escort') {
+        throw Error('Castle arch did not start the public road on foot');
+      }
+      lines.push('castleArch to wagon on foot (ms) ' + Math.round(browser.realNow() - held));
+      // The wagon lab plays the road and bridge. Keep the same ward starting line for the timed walk to the keep.
+      G.player.walkTo = null;
+      const began = browser.realNow();
+      enterRoom('castle');
+      if (!await untilInRealTime(lab, () => roomHere() === room, 3000)) throw Error('Could not enter the ward');
+      const ward = insideOf(room);
+      if (Math.hypot(G.player.pos.x - ward.x, G.player.pos.z - ward.z) > 0.1) throw Error('Wrong ward starting point');
+      lines.push('Direct ward entry (ms) ' + Math.round(browser.realNow() - began));
       const prefix = 'room castle: ';
       const marks = performance.getEntriesByType('mark').filter(m => m.name.startsWith(prefix));
       const opening = marks.find(m => m.name === prefix + 'its bar asked for');
       if (!prebuilt && !opening) problems.push('Missing ward opening time');
-      const start = opening?.startTime ?? held;
+      const start = opening?.startTime ?? began;
       lines.push('Ward from bar request (ms) ' + marks.map(m => m.name.slice(prefix.length) + ' '
         + Math.round(m.startTime - start)).join(', '));
       // These used to be twenty unmeasured steps before the walk. At the
@@ -460,7 +473,7 @@ async function route(lab: Lab, { canary, entry, key, furnitureOnly, view }: Cast
       lines.push('Keep from hold (ms) ' + phases.map(m => m.name.slice(prefix.length) + ' '
         + Math.round(m.startTime - held)).join(', '));
     }
-    lines.push(door + ' to ' + (room ?? 'village'));
+    if (door !== 'castleArch') lines.push(door + ' to ' + (room ?? 'village'));
     if (!room) break;
     const house = HOUSES[room];
     const speakers = (house.objects?.(house.half) ?? []).filter(o => o.use === 'talk');

@@ -1,8 +1,7 @@
 // Highwarden, the castle over the village (world/castle/ builds it, data/houses/castle.ts makes a place of it): its
 // ward's plan and the folk who live there. Its story: Wardenhollow is the hollow its wardens watched over. The Marshal,
 // whose medallion the War Table gives, rode out of its gate and hasn't come back; her castellan keeps the castle and
-// the watch-fire burns till she does. A slide took the pass road, so till it's dug out the way up is a Wayfarer's
-// Arch: the one on the village's green is temporary (data/places/castle.ts says how to take it down).
+// the watch-fire burns till she does. The wagon road leads here from Wardenhollow's east gate.
 //
 // Its plan (the ring of walls, the two courts, the keep) is data/castlePlan.ts: x east, z south, y up from the lower ward.
 
@@ -36,8 +35,7 @@ export const ARRIVE = ((): { x: number; z: number; facing: number } => {
   return { x, z, facing: ARCH.turn };
 })();
 
-/** The village's arch: on the green east of the square, facing it (rad about y: its front to -x). */
-export const VILLAGE_ARCH = { x: 13.6, z: 3, facing: -Math.PI / 2 };
+export { VILLAGE_ARCH } from './villageGrown';
 
 const standing = (x: number, z: number, turn = 0): Frame => ({ x, z, turn });
 /** What stands in the ward, each by its own frame: its middle and the way it faces, or where its back is to the wall. */
@@ -224,7 +222,12 @@ export const CASTLE_HANDS: readonly Hand[] = [
   ] },
   // the walls, and the gatehouse's roof
   ...WATCH.map(([nth, along]) => post(onWatch(nth, along), WALLS.walk)),
-  post(standing(GATE.x, GATE.z + 2.6), WALLS.top),
+  // The east drum archer shares this watch. Stop short of the drum
+  // itself, close enough to exchange news without calling across the roof.
+  { livery: 'guard', up: WALLS.top, round: [
+    { at: [GATE.x, GATE.z + 2.6], facing: SOUTH, deed: 'guard', secs: 46 },
+    { at: [GATE.x + 2.6, GATE.z + 2.6], facing: 0.5, deed: 'guard', secs: 13 },
+  ] },
   ...LOOKOUTS.map((frame) => post(frame, WALLS.top, true)),
   ...[-1, 1].map((side) => post(standing(GATE.x + side * GATE.drum.apart, GATE.drum.z + 1.1, side * 0.4), WALLS.top, true)),
   // the keep's roof, and its open turrets

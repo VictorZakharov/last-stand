@@ -3,8 +3,8 @@ import { Vec3, type Node } from '../../engine/api/index.ts';
 import { clamp, smooth, TAU } from '../../util';
 import { keepApart } from '../rooms';
 import type { Body, Doing } from './folk';
-import { restOn } from './handwork';
 import { board, framed } from './joinery';
+import { kitchenHand } from './kitchenHand';
 import type { CastleMats } from './mats';
 
 const up = new Vec3(0, 1, 0);
@@ -43,9 +43,11 @@ export class TableService {
   private readonly fingers = new Vec3();
   private readonly wrist = new Vec3();
   private press = 0;
+  private readonly pressWith: ReturnType<typeof kitchenHand>;
   occupied = false;
 
-  constructor(room: Node) {
+  constructor(room: Node, body: Body) {
+    this.pressWith = kitchenHand(body.hands.R);
     this.table = room.getObjectByName('west setting')!;
     this.plate = room.getObjectByName('east trencher')!;
   }
@@ -96,7 +98,10 @@ export class TableService {
     const scale = body.root.scale.x * body.hands.R.vis.scale.x;
     wrist.copy(surface.at).addScaledVector(fingers, -(0.135 + 0.029 * transfer) * scale).y += 0.043 * scale;
     doing.right = body.root.worldToLocal(wrist).lerp(start, 1 - reach);
-    wrist.y += 0.093 * Math.sin(Math.PI * reach);
+    // Round the near side of the jug as the fingers come up to the linen.
+    const arc = Math.sin(Math.PI * reach);
+    wrist.y += 0.093 * arc;
+    wrist.x -= 0.047 * arc;
     doing.lean = 0.48 * transfer;
     doing.turn = 0.27 * present - 0.12 * transfer;
     doing.look = surface.at;
@@ -118,7 +123,7 @@ export class TableService {
   }
 
   hands(body: Body): void {
-    if (this.press) restOn(body.hands.R, this.fingers, this.surface, this.press);
+    this.pressWith(this.fingers, this.surface, this.press);
     if (this.carrying) body.hands.R.vis.localToWorld(this.centre.set(0, -0.135, -0.043));
   }
 }

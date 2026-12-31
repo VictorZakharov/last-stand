@@ -9,10 +9,31 @@ own recordings each time, in some 30 s.
 
 ```bash
 npm run lips -- make                                 # every track made anew, its times checked, then written
+npm run lips -- script                               # export dialogue and speaker identities into tools/lips/out/
 npm run lips -- picture hollis/quest,bertram/ale1    # what it heard: the sounds over the recording's pitches, the mouth under
 npm run lips:test                                    # the tracks are of today's recordings and scripts (in the PR checks)
 npm run talk -- --say hollis/quest                   # the line said to the camera, his voice in the film (tools/talk)
 ```
+
+## Recording script
+
+`npm run lips -- script [folder]` writes `lines.json` and `speakers.json`. Each line lists the runtime actor ID, role,
+female flag, exact caption and dialogue kind. Each speaker has line and word counts plus a name where available.
+The same named character can have a talk card and a street identity. Match those by role and name. Keep different
+people in the same job separate, including the two villagers and the four carters.
+
+The list covers street dialogue, Odo’s order and wagon lines and missing takes for the nine Castle speakers.
+It tests story roles, rooms, time, weather and exclusions. It deliberately includes potential partners in a
+room even when their current patrols seldom cross. Existing classic Castle recordings are skipped by caption.
+Rebuild after changing a character, an assignment or a line. A player’s prompts and receipt facts stay silent.
+The export checks the game’s URL lookup for every request. `missing.json` lists the readings that still need audio.
+
+To package recorded sessions, run `node path/to/tools/lips/street.mjs sessions.json` in the private recording
+folder with ffmpeg on PATH. Use an array of sessions, each with a local `wav` filename, `role` and ordered `rows`.
+Each row gives the exact `text`, `start` and `end` in seconds and an optional speaker override in `role`.
+For a change of register or speed across a session, supply optional `pitch` and `pace` ratios (both default to 1).
+The splitter keeps existing MP3s. Set `STREET_OUT` to stage new takes outside the game while reviewing them.
+Listen at any reported noisy boundary and verify new takes before publishing.
 
 ## A new recording
 

@@ -11,6 +11,12 @@ export type AutoPace = Pick<typeof AUTO_QUALITY, 'window' | 'keepWindow' | 'retr
 export const judgedOver = (trying: boolean, pace: AutoPace = AUTO_QUALITY): number =>
   trying ? pace.keepWindow : pace.window;
 
+/** A warm-up may cost the CPU several frames. Only sustained GPU pressure merits a temporary lower preset. */
+export function warmGpuOverload(shownMs: number, gpuMs: number, readings: number): boolean {
+  return readings >= AUTO_QUALITY.gpuFrames && shownMs > 1000 / 25
+    && gpuMs > 1000 / 30 && gpuMs > shownMs * AUTO_QUALITY.gpuRoom;
+}
+
 /** The play (s) before the level a step down left is tried again, the `tries`-th time this visit (0: the first):
  *  `retry`, twice that each time after, and no more (Infinity) once that passes `retryMost`. A device that can't hold
  *  the level spends a trial's settle and quick window there a few times, fewer and fewer; one that can comes back

@@ -8,6 +8,14 @@ Each skill's behaviour, registered by its `impl` name in `index.ts` (`SKILL_IMPL
 
 The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
 
+- **Practice duels.** `standRivals` gives every fighter a stand-in, including the attacker. Check
+  `e.struckBy(player)` before choosing contacts, showing impact effects or consuming a shot. Otherwise
+  Wrath picks the attacker's own body at zero range. `hitEnemy` rejects damage too late to retarget.
+  Use `e.foeOf(player)` instead for deliberate locks like Pounce, so a co-op partner can still take a stray
+  shot without becoming a target. Stormcall taps allow partners with friendly fire enabled, so both the
+  snap and the landing check `struckBy`. Power Strike filters before promising hits or drawing previews.
+  See `tools/castle/test/duelTargets.test.ts`.
+
 See [Trials and skill notes](../../../docs/agents/trials-modules.md#skills) for the skill list by class, the retired skills and the Colossus Form guide.
 
 - **Shared:** `potion.ts` (the healing draught), `ale.ts` (the tavern's ale: a cast every hero knows off his bar, `Player.skillOf`, cast by the keeper's mug reaching him, `Player.drinkAle`; `still`, he stands through its 5 s whatever is pressed and nothing is cast over it, whatever his casting speed; drunk by the draught's move with its own beats and a mug, `models/flask.ts`, the `ale` flag on the action; it grants nothing), `readiness.ts` (a held skill's preview while a release would cast nothing).

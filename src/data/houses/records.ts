@@ -5,7 +5,7 @@
 import type { House } from '../houses';
 
 declare module '../village' {
-  interface VillageUses { delivery: true }
+  interface VillageUses { delivery: true; deliveryBook: true }
 }
 
 // Inside the entrance's existing keep-clear area, beside the centre aisle.
@@ -55,6 +55,10 @@ export const HOUSE: House = {
   // (what it keeps is kept: studded and locked)
   door: 'studded',
   objects: ([rx, rz]) => [
+    // Approach the existing open book from the end of the desk, clear of the stool.
+    { id: 'deliveryBook', use: 'deliveryBook', at: [rx - .65, 0], reach: 1.65,
+      stand: [rx - 1.35, 1.06], floor: 0, label: 1.18, tall: .94,
+      name: 'Delivery book', verb: 'Read deliveries', away: () => true },
     { id: 'odoDelivery', use: 'delivery', at: [HOME_DELIVERY.x, HOME_DELIVERY.z], reach: 1.12,
       stand: [HOME_DELIVERY.x + 1, HOME_DELIVERY.z], floor: 0, label: 1.12, tall: .75,
       name: 'Furniture delivery', verb: 'Collect furniture', away: () => true },

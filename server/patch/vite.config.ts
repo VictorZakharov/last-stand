@@ -84,7 +84,10 @@ function savedClosures(): Plugin {
 }
 
 export default mergeConfig(fight, {
-  plugins: [simulation(), omitPresentation(), quietEffects(), roomRoles(), unnamedLeftOut(), savedClosures(), weighed(), roomModule()],
+  plugins: [
+    simulation(), omitPresentation(true, false, { arenaOnly: true }), quietEffects(), roomRoles(), unnamedLeftOut(),
+    savedClosures(), weighed(), roomModule(),
+  ],
   resolve: { alias: { './stumpPool': resolve(import.meta.dirname, '../fight/stumps.ts') } },
   define: {
     'import.meta.env.PATCH_ROOM': 'true',

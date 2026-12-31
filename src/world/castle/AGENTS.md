@@ -96,7 +96,7 @@ match that level of detail here"). What each rule below was learned from is a pi
   through the stroke with `npm run castle -- motion` and `npm run castle -- --keep motion`.
   A guard signalling across his body needs room in front of the breastplate. Limit his reach across and
   up separately from its depth in chest space. A length limit alone let the elbow fold through 160°.
-  Alder's shears close on the new shoots above the 42 cm edging. Keep both hands on the same stroke
+  Alder's shears (`shears.ts`, shared with Alys) close above the 42 cm edging. Keep both hands on one stroke
   through the cut. Independent wrist offsets separated the handles and rolled his hands over when
   checking the hinge. Solve the two tilted grips in body space before closing the fingers once.
   At `ARCH_WORK` he stands 90 cm back from the near post and cuts the climber at two heights.
@@ -120,6 +120,7 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `archLanding.ts`: the flags the arch stands on, square to its wall, with the path run up to their sill. On the bare earth, the
   path run in under its feet, it read as left there by chance (from the owner: "needs polish in portal placement"). A stall by
   the path leaves it 1.5 m.
+- `armourExchange.ts` follows [the armoury and stock notes](../../../docs/agents/highwarden-road.md#the-bridge-and-stores).
 - `armouryPieces.ts`, `armouryWalls.ts`, `armouryWork.ts`: the armoury's things, its walls and the armourer's work.
   Its harnesses are `suits.ts`.
 - `armouryWalls.ts`, `ridersPlaces.ts`: the nine riders' pegs are **bare**. A mark on the board where each
@@ -157,10 +158,9 @@ match that level of detail here"). What each rule below was learned from is a pi
   its chairs the room's height (`Seat.floor` is in world units): left at 0 they were looked for on the hall's floor, and
   nobody could sit down to a game. `lab chessdemo --chairs`.
 - `castleRoof.ts`, `roofHatch.ts`, `roofWalk.ts`: the roof he walks and its stair, in the keep's note (`innerCut.ts`' bullet).
-- `bread.ts` follows the changing ellipsoid under the baker's hands. Only the keep has this bench.
-  Both fists follow the same eased roller. Easing each wrist again in `folk.ts` left them 11 mm behind.
-  Store the pin on the front hooks. On top of the bench it intersected both wrists as the baker kneaded,
-  and at the far edge he couldn't reach it. Finish putting it away before leaving at half past nine.
+- `bread.ts` follows the dough ellipsoid. Both fists follow one roller. Easing the wrists again cost 11 mm.
+  Return the pin to the front hooks before 9:30. On the bench it caught both wrists, beyond it was out of reach.
+  `kitchenHand.ts` eases the fingers too. Check bench, ladle and napkin with `bakerHands.test.ts`.
 - `breadOven.ts`, `kitchenYard.ts`, `forge.ts`, `smithy.ts`, `hearths.ts`: a fire's flames are kept under what's over it
   (`buildFire`'s `clearance`), and its own coals inside its bowl's width. Coals are `coalBed` or `bowlOfCoals`, not
   balls. A flue in the wall's own stone reads as a hole: it's another stone or it's capped. What's smoothed on by hand is one
@@ -192,12 +192,11 @@ match that level of detail here"). What each rule below was learned from is a pi
   20 Hz beyond 20 m in view, 8 Hz beyond 10 m outside it. Measure from both hero and camera.
   Hammers and tethers need their attachments updated every frame.
   Carry elapsed time to the next sample. Keep the first pose and any close view immediate.
-- `company.ts`: whoever is walking or working in one place; `FOLK_NOW` is where each speaker stands now, so talking to
-  one who has walked on goes to them. Heads are made by workers, waited on a body at a time.
+- `company.ts`: `FOLK_NOW` follows each speaker. Await worker-built heads one body at a time.
 - `company.ts`: a post is stood clear of what's furnished after it. `check` looks for anything in one (from the owner: "why is
   this guard stuck in geometry", in a bed's edge).
-- `company.ts` uses `setAloft` in the keep, ending on the hero's floor. A temporary `onStorey` leaves the leg
-  solver's cached relief unchanged. Four folk downstairs took no steps under the gallery. The page and guard belong under
+- `company.ts` poses the other floor first in `onStorey`. Key `rustLegs.ts` by floor too so downstairs feet
+  move under the gallery without `setAloft` resending worker grids. The page and guard belong under
   `shell.storey`, so they disappear with the bridge. The walls' watch stands on the walk, a floor he comes up to.
 - `company.ts` keeps the sentries and Joss quiet at their stops. A glance follows a nearby hero in front,
   in sight and at their height. The road patrol still walks its round. The signal drills run only when
@@ -222,12 +221,11 @@ match that level of detail here"). What each rule below was learned from is a pi
   stretches meet each is mitred to the corner's half angle: butted, a wedge of sky stood between them.
 - `delivery.ts`: read [the delivery notes](../../../docs/agents/castle-supply.md) before changing the
   team, gate, loads, cellar, kitchen stock or water crossing. All follow `supplyRound` when the bar is held.
-- `dress.ts`, `tailoring.ts`, `limbwear.ts`, `headwear.ts`, `looks.ts`: one skinned mesh a material a body. Who wears what is
-  data in `looks.ts`. The archers go light (`Look.light`: a quilted jack, leather bracers, a coif), plate is the gates' and the
-  walls' (from the owner: "archers on towers are unlikely to wear heavy body armor, logically").
-  Both mail and long cloth sleeves have separate upper and lower sections meeting at the rounded elbow. At 480×300 the detail ladder reduced one tapered tube to a sheet from the
-  shoulder to the wrist. Check `watch cuff archer` at 480×300, and `--task "Admit the provisioner" doer`
-  for the bent arm. The mail closes over the glove and elbow and the plates overlap above it.
+- `dress.ts`, `tailoring.ts`, `limbwear.ts`, `headwear.ts`, `looks.ts`: `Dress.hang` binds one skin per material
+  to the wearer's root for culling (1.5 m pose slack, 8 m shadow). In `looks.ts` gate and wall guards wear plate,
+  archers a quilted jack, leather bracers and coif (`Look.light`). Split mail and long sleeves at the rounded elbow.
+  At 480×300 a single tube flattened to a sheet. Check `watch cuff archer` at 480×300 and
+  `--task "Admit the provisioner" doer` for the bent arm. Mail covers the glove and elbow, plates overlap above.
 - `earthworks.ts`, `groundwork.ts`, `turf.ts`, `gardenGround.ts`: the ground is one sheet tinted by what happens on it, and
   turf ends in blades: sheets narrow and upright, thinning to nothing. Laid flat they read as paint. One sheet every 15 cm
   read from standing as combs set on green earth: by the cook's fire up to ten stand at a spot (`Sward.sheets`), narrower each, 2 elsewhere,
@@ -341,6 +339,7 @@ match that level of detail here"). What each rule below was learned from is a pi
   is [`pass/`](pass/AGENTS.md)'s.
 - `lighter.ts`: a hand is sculpted for a hero's own eyes, 12,500 triangles; the folk's are thinned to about a fifth, once,
   and shared (the ward went from 1,017,000 triangles to 728,000, the keep from 555,000 to 427,000).
+  Bound each attached skin on its own node so culling respects bare and gloved visibility.
 - `linen.ts` takes the hands to the turning hem in the linen passage. Leave the near edge hanging over the rim
   so the fingers can reach under it. The underside becomes the top as the cloth folds. Keep it shut after the
   crease until Nell returns, then let her lift it back herself.
@@ -381,6 +380,7 @@ match that level of detail here"). What each rule below was learned from is a pi
   Marks before the click are negative. Without that option the direct click gets no unfolding time.
 - `provisions.ts`: what dresses the ward: the traders' stalls (`stalls.ts`) and flower tubs use its solids. The planting
   uses the garden's materials in a separate batch so butterflies stay in the garden.
+- `quartermaster.ts` uses [the weighing and dispatch schedule](../../../docs/agents/highwarden-road.md#the-bridge-and-stores).
 - `quill.ts` places the index and thumb on opposite sides of the shaft, with the middle finger below.
   Isolde releases the pen once its tip settles in the ink. Perrin carries his with him. Rotate the grip
   with the body on the walk and check the plume as well as the nib on the way to the window.
@@ -464,6 +464,7 @@ match that level of detail here"). What each rule below was learned from is a pi
   of the pinch changes. The press restores each starting height, so no ridge accumulates on later visits.
 - `sentry.ts`: the inner gate relieves alternate landing posts by day. Keep the route west of the fire
   and descend on the outside of the stair. Cutting diagonally from the post to the door clips the pier.
+  Use the same pier waypoint at dawn and curfew as during the overnight exchange.
   Advance on arrival, including the turn, so a blocked guard waits. At two
   the old watch waits for its relief before returning to the door. Wait for the crossing to finish before
   closing either leaf and change visibility only behind the closed doors. The walls keep their own hours.
@@ -494,16 +495,12 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `suits.ts`, `warden.ts`: one harness in two stuffs: the wardens' marble and the suits' steel (`inSteel` swaps the materials).
 - `stonework.ts`, `wallwork.ts`, `towers.ts`: a moulding is run along an `archLine`, a wall's stones are one size
   whichever way it's long.
+- `stormCover.ts`: keep home turns across showers, retry a miss after 1.5 s and yield to shifts. Wait for the blades to close before clipping and for `!FIST.airborne` (the glove rises early). See `wardShelter.test.ts`.
 - `surfaces.ts`: the cloth, grain, rugs, illuminated sheets and charts are shared repeatable maps.
   Paint the chair velvet with the other ward maps. Its grain needs a pixel readback, expensive at the desk's first appearance.
   A sheet needs the whole UV square, so use a box directly (the kit's block repeats by metre). A cut-out picture keeps
   clear of its square's edges, or it wraps and a line stands along the far side.
-- `swordWork.ts` seats the hilt before posing the right hand. The blade runs along +Y from the grip and
-  its upper face is +Z. Keep the point clear of the knee on the walk. By the brazier stand off to one side
-  of the light, which is at face height. Keep the tip at least 20 cm below the hilt when oiling.
-  Unfold the cloth before lifting it, then return it to the belt between passes.
-  Aim the index from its knuckle to `riderPeg` in the keep frame. Keeping the palm normal vertical left
-  every finger pointing along the horizontal, below all nine places.
+- `swordWork.ts` follows [the grip and clearance notes](../../../docs/agents/highwarden-road.md#the-bridge-and-stores).
 - `tableService.ts` uses the open planks beside the runner. Keep the red cup back from the end.
   The one napkin travels from the pitcher arm to the working palm and back. Fold its ends underneath
   before it touches the oak. Check both the lowest hem and the fingertip contact throughout each wipe.
@@ -530,6 +527,9 @@ match that level of detail here"). What each rule below was learned from is a pi
 - `volume.ts` uses an upright book from the fourth shelf beneath the east window. `workingVolume` separates
   its existing matrix and colour before batching the row. The index draws it by the recessed paper, then
   the middle finger presses the rounded spine. The quill stays in his right hand throughout the visit.
+- `wagonStage.ts` uses [the bridge handover](../../../docs/agents/highwarden-road.md#the-bridge-and-stores) for the escort.
+  At the east gate the room origin changes under the team. Keep the donkey's planted hooves and both ends of
+  every swing in the same frame as its bones. `wagonHooves.test.ts` compares all four with an uninterrupted walk.
 - `walkPath.ts`: stamp obstacles first. Test walls on visited cells. `Wall.clearInterior` uses the shortest
   chord minus padded boxes. Close the outer row. Check both neighbours even on diagonal shortcuts.
   Compare costs at grid precision to avoid requeueing equivalent diagonals.
@@ -563,6 +563,8 @@ match that level of detail here"). What each rule below was learned from is a pi
   `npm run castle -- culls` checks 118 views against the full draw.
   Merged all round, the woods were in every view: `mergeApart` them by the way they lie. A margin for what stirs pushed
   boxes into the wall and culled nothing: give it to what stirs alone.
+- `wardTalk.ts`: yield to authored talks, handoffs and stairs. Keep grips on the job clock.
+  Both standalone floors need `floorId`.
 - `wardWays.ts`: what the ward's ground is at a spot. A way's points are moved with what stands by it: the dyer's stall stood in
   the path to the arch.
 - `wares.ts`, `bound.ts`, `stores.ts`, `food.ts`, `papers.ts`, `records.ts`, `woollens.ts`: the small things every room shares. Look here

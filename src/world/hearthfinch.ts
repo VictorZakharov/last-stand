@@ -36,16 +36,25 @@ function stretch(n: number): { hops: number[]; notes: Note[] } {
 /** The bill and sound share one clock, so a momentary stall can't leave a loop singing after the hero walks away. */
 export function finchFlight(parts: FinchParts, quiet: () => boolean): Updater {
   const { feet, body, head, eyes, bill, tail, crest, wings } = parts;
-  const source = new Vec3();
+  const source = new Vec3(), ears = new Vec3();
   let of = NaN, now = stretch(0), before = NaN;
   // Distance from the listener, independent of zoom. The ears follow the camera
   // as it orbits. The perch itself is under a wall frame in room coordinates.
   function sound(kind: 'wings' | 'feet' | 'chirp', pitch = 0, span = 0.16, bend = 1): void {
     if (G.arena.room !== 'tavern' || !G.player || document.hidden || quiet()) return;
     feet.getWorldPosition(source);
-    const dx = source.x - G.player.pos.x, dz = source.z - G.player.pos.z;
+    // The floor above the cage shares the same flat navigation point.
+    // Hear each note from the hero's actual head, including in a loft bed.
+    const listener = G.player.model.joints?.head;
+    if (listener) listener.getWorldPosition(ears);
+    else {
+      ears.copy(G.player.obj.position);
+      ears.y += 1.56;
+    }
+    source.sub(ears);
     const m = G.camera.matrixWorld.elements;
-    hearthfinch.sing(kind, Math.hypot(dx, dz), dx * m[0] + dz * m[2], pitch, span, bend);
+    const right = source.x * m[0] + source.y * m[1] + source.z * m[2];
+    hearthfinch.sing(kind, source.length(), right, pitch, span, bend);
   }
   return () => {
     const dt = placeLife.lived, whole = placeLife.time, n = Math.floor(whole / STRETCH), t = whole - n * STRETCH;

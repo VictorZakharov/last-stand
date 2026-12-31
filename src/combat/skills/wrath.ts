@@ -105,7 +105,8 @@ function before(player: Player, def: Def): Enemy | null {
   queryFoeRadius(player.pos.x, player.pos.z, def.range, foes);
   for (let i = 0; i < foes.length; i++) {
     const e = foes[i];
-    if (!e.alive || e.spawning) continue;
+    // In a practice duel the attacking hero has his own stand-in at distance zero.
+    if (!e.alive || e.spawning || !e.struckBy(player)) continue;
     const dx = e.pos.x - player.pos.x, dz = e.pos.z - player.pos.z, d = Math.hypot(dx, dz);
     if (d > def.range + e.radius || d >= bd) continue;
     const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - player.facing), Math.cos(Math.atan2(dx, dz) - player.facing)));
@@ -119,15 +120,16 @@ function before(player: Player, def: Def): Enemy | null {
 const landsAt = ({ pos, facing }: Player): Vec3 => new Vec3(pos.x + Math.sin(facing) * LANDS, 0, pos.z + Math.cos(facing) * LANDS);
 
 /** Everyone the slam takes in round `at`. */
-function foesRound(at: Vec3, radius: number): Enemy[] {
+function foesRound(player: Player, at: Vec3, radius: number): Enemy[] {
   const near: Enemy[] = [];
   queryFoeRadius(at.x, at.z, radius, near);
-  return near.filter((foe) => foe.alive && Math.hypot(foe.pos.x - at.x, foe.pos.z - at.z) <= radius + foe.radius);
+  return near.filter((foe) => foe.alive && foe.struckBy(player)
+    && Math.hypot(foe.pos.x - at.x, foe.pos.z - at.z) <= radius + foe.radius);
 }
 
 /** Those it will strike outlined as it gathers, and a slam's round on the ground, as a Power Strike shows its own. */
 function showLanding(player: Player, def: Def, form: number): void {
-  const first = before(player, def), at = landsAt(player), round = form ? foesRound(at, def.radius) : [];
+  const first = before(player, def), at = landsAt(player), round = form ? foesRound(player, at, def.radius) : [];
   const struck = first && !round.includes(first) ? [first, ...round] : round;
   if (struck.length) outlineTargets(struck, 1);
   if (form) showGround({ ground: roundGround(at, def.radius), targets: struck, tint: RAGE }, 1, () => null);
@@ -191,7 +193,9 @@ const skill: InstantSkill = {
       return;
     }
     if (first) strike(first, def.knock, -0.2);
-    for (const foe of foesRound(at, def.radius)) strike(foe, form === 2 ? def.knock * 1.5 : def.knock * 0.6, form === 2 ? 0.6 : -0.2);
+    for (const foe of foesRound(player, at, def.radius)) {
+      strike(foe, form === 2 ? def.knock * 1.5 : def.knock * 0.6, form === 2 ? 0.6 : -0.2);
+    }
     hurtPropsIn(player, at.x, at.z, def.radius, PROP_DAMAGE.zone);
     const hot = heatOf(heat);
     floorBreaks(player, at, def.radius * (form === 2 ? 1.25 : 0.95), form === 2);

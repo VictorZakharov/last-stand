@@ -196,7 +196,7 @@ async function saidAll(browser, address, recordings) {
   for (const scene of new Set(recordings.map((one) => one.scene))) {
     const { page, errors } = await openStage(browser, address, 'desktop', SCENES[scene]);
     for (const recording of recordings.filter((one) => one.scene === scene)) {
-      const said = await filmSaid(page, recording, OUT);
+      const said = await inTime(page, errors, filmSaid(page, recording, OUT), 2 * MOST);
       console.log(`${relative(ROOT, said.file)}: `
         + `${said.inTalk ? 'as in his talk' : 'no line of his talk, its take\'s mood'}`);
       faults += sayFaults([...said.faults, ...errors.splice(0)]);

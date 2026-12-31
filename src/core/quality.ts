@@ -27,7 +27,7 @@ import { G } from '../state';
 import { on } from '../events';
 import { QUALITY, QUALITY_ORDER, AUTO_QUALITY, LEVEL_COST, type QualityLevel, type QualityPreset, type QualitySetting } from '../data/quality';
 import { screenPixels, setBloomShare, setRenderQuality, setShadowInTurns } from './renderer';
-import { comeBackTo, freshDip, judgedOver, reached, retryWait, screenShrank } from './autoPace.ts';
+import { comeBackTo, freshDip, judgedOver, reached, retryWait, screenShrank, warmGpuOverload } from './autoPace.ts';
 import { setParticleShare } from '../fx/particles';
 import { setMarksMost } from '../fx/marks';
 import { setFlameSteps } from '../world/fire';
@@ -315,6 +315,7 @@ function atBottomNow(dt: number): void {
 
 /** The window started again, both paths. */
 function restart(): void {
+  clearWarmPressure();
   frames = time = 0;
   quick.length = 0;
   quickTime = 0;
@@ -627,8 +628,8 @@ export function applyShadowDetail(root: Node): void {
 }
 
 /**
- * Each frame a warm-up runs behind the lobby or under the fight's loading bar (game/warm.ts `isWarming`), in place of
- * `sampleQuality`: its frames are the warm-up's, not the device's (compiled cold behind the lobby, a return drew 3
+ * Each frame under the loading bar or compiling shaders, in place of `sampleQuality`. The visible lobby uses
+ * `warmingRelief` for background preparation. Never train on loading (compiled cold behind the lobby, a return drew 3
  * frames a second, and Auto would have halved the pixels for good). Sampling starts again a settle after.
  */
 export function holdQuality(): string | null {
@@ -815,16 +816,50 @@ function fastJumpUp(dt: number, warming: boolean): string | null {
   return `jumping to ${level} (the GPU ${gpu.toFixed(1)} ms at ${from}; trying ${level})`;
 }
 
+// A village can stay playable for minutes while it prepares the next fight. Ignore CPU stalls as before,
+// but let sustained GPU overload lower the live preset without writing a slower level for the next boot.
+const warmShown: number[] = [];
+const warmGpu: number[] = [];
+let warmTime = 0;
+
+function clearWarmPressure(): void {
+  warmTime = warmShown.length = warmGpu.length = 0;
+}
+
+function warmingRelief(dt: number): string | null {
+  if (!inVillage() || hall || atBottom()) return null;
+  if (warmTime) warmGpu.push(...gpuQuick);
+  warmShown.push(dt);
+  warmTime += dt;
+  if (warmTime < AUTO_QUALITY.quickWindow
+    || (warmGpu.length < AUTO_QUALITY.gpuFrames && warmTime < 2 * AUTO_QUALITY.quickWindow)) return null;
+  const gpu = warmGpu.length ? median(warmGpu) : 0;
+  const overloaded = warmGpuOverload(1000 * median(warmShown), gpu, Math.min(warmShown.length, warmGpu.length));
+  clearWarmPressure();
+  if (!overloaded) return null;
+  const from = level;
+  const to = jumpTarget(from, gpu, Math.max(30, autoTarget()));
+  if (reached(to, from)) return null;
+  trialFrom = null;
+  jumpTrial = jumpMissed = aboveNext = false;
+  comeBack = comeBackTo(from, comeBack);
+  retryIn = retryWait(retries.get(comeBack) ?? 0);
+  apply(to);
+  return `temporary ${to} during village preparation (${gpu.toFixed(1)} ms of GPU at ${from})`;
+}
+
 /** Feed the real (unclamped) frame delta each frame while the game is running. Returns Auto's step, if it took one
  *  (`low`), for the performance trace to mark. */
 export function sampleQuality(dt: number, warming = false): string | null {
   if (setting !== 'auto') return null;
   // (a step decided in this fight waits for its end, nothing judged meanwhile)
   if (held !== null) return heldNow();
+  if (warmTime && (!warming || dt > AUTO_QUALITY.longestFrame)) clearWarmPressure();
   if (dt > AUTO_QUALITY.longestFrame) return null;   // tab switch, breakpoint: not a performance signal
   if (warming) {
+    const relief = warmingRelief(dt);
     holdStepDown();
-    return fastJumpUp(dt, true);
+    return relief ?? fastJumpUp(dt, true);
   }
   if (settle > 0) {
     // let a level change take effect first (the GPU's frames still coming back drawn at the level before), while
@@ -854,7 +889,16 @@ export function sampleQuality(dt: number, warming = false): string | null {
     aheadTime += dt;
     // (read no longer where no GPU time has come by then: nothing to judge it by)
     const unknown = aheadFrames.length >= 2 * AUTO_QUALITY.gpuFrames && !gpuAhead.length;
-    if (unknown || aheadTime >= AUTO_QUALITY.roomWindow) {
+    const measured = unknown || aheadTime >= AUTO_QUALITY.roomWindow;
+    // At 5 fps the first second cannot supply eight GPU timestamps. Trying a higher level
+    // just because the sample is short costs another settle and trial at even fewer frames.
+    // Let the regular quick check below judge a sustained shortfall at the current level.
+    if (measured && gpuAhead.length < AUTO_QUALITY.gpuFrames && aheadFrames.length >= 3
+      && 1 / median([...aheadFrames]) < Math.min(15, autoTarget() * AUTO_QUALITY.farBelow)) {
+      aboveNext = false;
+      aheadFrames.length = gpuAhead.length = 0;
+      aheadTime = 0;
+    } else if (measured) {
       if (AUTO_QUALITY.jump && !noJump) {
         if (gpuAhead.length >= AUTO_QUALITY.gpuFrames) return jumpNow();
         // (no GPU times: no jump this visit, a level at a time as ever)

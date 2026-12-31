@@ -13,20 +13,20 @@ import {
 } from '../data/decor';
 import { villageObject } from './village';
 import { saveProfile } from '../loot/profile';
+import { askingTag } from '../loot/wagon';
 import { shopDecor, whileShopShown } from '../world/shopDecor';
 import { tellCurios } from '../world/curiosBuilt';
 import { onMessages } from '../net/messages';
 import { isHost, isGuest } from '../net/role';
 import { sendControl, sendPeer } from '../net/session';
 import { stockOf } from '../loot/curioLot';
+import { setShopClock, shopNow } from './shopClock';
+export { shopNow };
 export { stockOf };
 
 /** how long the shop may go unshown between two frames and the hero still be counted in it (s) */
 const AWAY_FROM = 0.5;
 
-/** the clock the day is read by (ms since the epoch): the browser's, or a harness's held one */
-let clock: () => number = () => Date.now();
-export const shopNow = (): number => Math.floor(clock());
 /** the host's day, while this game is a guest that has heard it (null: its own) */
 let hostDay: number | null = null;
 /** the day the shop was last stocked for, and the game time it was last shown (s) */
@@ -36,10 +36,10 @@ let stockedDay: number | null = null, lastShown = -Infinity;
 export const dayOf = (now: number): number => Math.floor(now / RESTOCK_EVERY);
 
 /** The day the shop shows now: the host's in co-op, else this game's own. */
-export const shopDay = (): number => hostDay ?? dayOf(clock());
+export const shopDay = (): number => hostDay ?? dayOf(shopNow());
 
 /** How long till the next day's lot is set out (ms), by this game's clock. */
-export const msToNewLot = (): number => RESTOCK_EVERY - (clock() % RESTOCK_EVERY);
+export const msToNewLot = (): number => RESTOCK_EVERY - (shopNow() % RESTOCK_EVERY);
 
 /** The spots the hero in play has bought from on day `day`. */
 function soldOn(day: number): readonly number[] {
@@ -55,7 +55,7 @@ export function shopShows(): (DecorId | null)[] {
 
 /** Spot `i` shown with `id` (or bare), and its object named for it. */
 function stock(i: number, id: DecorId | null): void {
-  shopDecor()?.show(i, id);
+  shopDecor()?.show(i, id, id ? askingTag(G.profile, DECOR[id]) : undefined);
   const o = villageObject(`shopDecor${i}`);
   if (o && id) {
     o.name = DECOR[id].name;
@@ -84,7 +84,7 @@ export function soldFrom(i: number, alreadySaved = false): void {
 /** For a harness (tools/lab): the clock the day is read by held at `now` (ms; null: the browser's again), the shop
  *  stocked again for it. */
 export function holdShopClock(now: number | null): void {
-  clock = now === null ? () => Date.now() : () => now;
+  setShopClock(now);
   stockShop();
 }
 
@@ -121,7 +121,7 @@ whileShopShown(() => {
 
 // (co-op: a guest asks the host's day as it comes in, and the host answers it alone)
 onMessages(['odoDay?'], (_m, from) => {
-  if (isHost()) sendPeer({ t: 'odoDay', day: dayOf(clock()) }, from);
+  if (isHost()) sendPeer({ t: 'odoDay', day: dayOf(shopNow()) }, from);
 });
 onMessages(['odoDay'], (m) => {
   if (isGuest() && typeof m.day === 'number' && Number.isSafeInteger(m.day)) heardHostDay(m.day);

@@ -516,7 +516,7 @@ const SETTLED_STILL = 0.15;
 const TURN_ACCEL = 10, TURN_EASE = 5;
 /** a small turn (rad) one way as he walks, within so long (s) of a turn the other way faster than `from` (rad/s), is made
  *  no faster than `most`: curving off to the bar and called to a mug, he swung right and at once left again */
-const TURN_AGAIN = { small: 0.5, within: 0.7, from: 1, most: 0.7 };
+const TURN_AGAIN = { small: 0.5, within: 0.7, stride: 0.5, from: 1, most: 0.7 };
 /** how much nearer his way's end counts as progress (m), how often he looks for a hero on his way (s), and how far
  *  ahead along it (m) */
 const STUCK_PROGRESS = 0.1, STUCK_LOOK_EVERY = 0.5, STUCK_AHEAD = 1.2;
@@ -2998,7 +2998,10 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     if (KEEPER_PIVOT.on && still && turning) return pivotTurn(want, dt);
     if (!still) pivot = null;
     if (!still && footwork) footwork = null;
-    const d = angleTo(want), again = walking && Math.abs(d) < TURN_AGAIN.small && clock - swungAt[d > 0 ? 0 : 1] < TURN_AGAIN.within;
+    // The second bend round a table can become a large turn before the
+    // planted foot releases. Ease the reversal for that first stride too.
+    const d = angleTo(want), since = clock - swungAt[d > 0 ? 0 : 1];
+    const again = walking && since < (Math.abs(d) < TURN_AGAIN.small ? TURN_AGAIN.within : TURN_AGAIN.stride);
     const rate = again ? TURN_AGAIN.most : walking ? WALK.turn : TURN_ON_SPOT * feetCaughtUp();
     const wantV = clamp(d * TURN_EASE, -rate, rate);
     turnV += clamp(wantV - turnV, -TURN_ACCEL * dt, TURN_ACCEL * dt);
@@ -3426,6 +3429,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     const order = mine && service.forMug(mine.id);
     if (order && mine) return seatedDrink(hero, mine, order, dt);
     // (a mug come into his hand by the host's word: his drink begun, held at the lift until he picks)
+    if (k < 0 && drinking === -2 && mine) return; // still waiting for the host to confirm set-down
     if (k < 0 && drinking < 0 && mine && mine.full > 0.5) {
       if (hero.drinkAle(takenFrom ?? hero.pos.clone(), mine.brew)) {
         drinking = mine.id;
@@ -3434,9 +3438,10 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
       return;
     }
     if (k < 0) {
-      // (his drink cut short with the mug still full in his hand, by a stagger or a run: put down where he is)
-      if (drinking >= 0 && mine?.id === drinking && mine.full > 0.5) putDown(hero, false);
-      drinking = -1;
+      // A stagger or a run can also interrupt the final sip. Leaving the
+      // empty mug in the hero's hand blocks every further drink.
+      if (drinking >= 0 && mine?.id === drinking) putDown(hero, false);
+      else drinking = -1;
       choosing = false;
       drinkChoice.shown = false;
       return;
@@ -3508,7 +3513,8 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     drinkChoice.shown = false;
     if (stand) hero.standDown();
     said(`mug ${id} put down ${leaving ? 'leaving' : ''} to ${down.x.toFixed(2)}, ${down.z.toFixed(2)} at ${down.y.toFixed(2)}${isGuest() ? ', asked of the host' : ''}`);
-    tell({ t: 'tv?', a: 'down', id, ...down, full }, () => ledger.move(id, down.y === BAR.top ? { at: 'bar', x: down.x, z: down.z } : { at: 'table', ...down }, { full, dirty: false, held: false }));
+    tell({ t: 'tv?', a: 'down', id, ...down, full }, () =>
+      service.putBack(id, down.y === BAR.top ? { at: 'bar', x: down.x, z: down.z } : { at: 'table', ...down }, full));
   }
   /** the last few takes and put-downs on this game, as they went (the lab's co-op tavern reads them) */
   let downSaid = '';
@@ -3549,7 +3555,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     offerSaid = `none free (room ${G.arena.room}, casting ${!!hero?.casting}, drinking ${drinking})`;
     if (hero && takeFree()) {
       const at = room(hero.pos), point = pointerNow();
-      const waiting = ledger.mugs.filter((m) => !service.forMug(m.id) && (m.place.at === 'bar' || m.place.at === 'table') && m.full > 0.5 && sliding?.id !== m.id);
+      const waiting = waitingNow();
       // (the one the pointer is on, the mouse's from above or the crosshair through the eyes and over the shoulder,
       // within a room's length; then within his reach it's his to take by E, and further off a click walks him to it)
       if (point) pointedAt = mugAt(point.x, point.y, waiting, POINTED_MOST);
@@ -3586,7 +3592,8 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     takeMug(offered);
   }
   /** whether this game's hero is free to take a mug up: in the tavern, not drinking, none in his hand */
-  const takeFree = (): boolean => !!G.player && G.arena.room === 'tavern' && !storeyApart(false) && !G.player.casting && drinking < 0
+  const takeFree = (): boolean => !!G.player && G.arena.room === 'tavern' && !storeyApart(false)
+    && !G.player.chessPose && !G.player.casting && drinking === -1
     && !ledger.mugs.some((m) => m.place.at === 'hero' && m.place.who === myId());
   /** mug `id` taken up: asked of the host, who rules who took it first (`takeFor`) */
   function takeMug(id: number): void {
@@ -3618,7 +3625,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
   }
   // (a click or a tap on a waiting mug takes it, within reach, or walks him to it to take it: "Or you can just click
   // on the cup to grab it", Kenneth's round 4; the press is the mug's, never his walk's or a blow's)
-  const waitingNow = () => ledger.mugs.filter((m) => (m.place.at === 'bar' || m.place.at === 'table') && m.full > 0.5 && sliding?.id !== m.id);
+  const waitingNow = () => service.waiting(sliding?.id);
   /** where a press is on the page: the crosshair's, the screen's middle, in the close views (the pointer locked) */
   const pressAt = (x: number, y: number) => (input.centerAim ? { x: innerWidth / 2, y: innerHeight / 2 } : { x, y });
   claimPointWhen((x, y) => {
@@ -3660,10 +3667,8 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
   const pickedFrom = new Map<number, Extract<MugPlace, { at: 'bar' | 'table' }>>();
   /** mug `id` into hero `who`'s hand if it still waits full on a top (the host's word: the first to ask has it) */
   function takeFor(id: number, who: string): void {
-    const m = ledger.get(id);
-    if (!m || service.forMug(id) || (m.place.at !== 'bar' && m.place.at !== 'table') || m.full <= 0.5) return;
-    if (who !== myId()) pickedFrom.set(id, m.place);
-    ledger.move(id, { at: 'hero', who }, { full: m.full, held: true, for: who });
+    const from = service.take(id, who, sliding?.id);
+    if (from && who !== myId()) pickedFrom.set(id, from);
   }
 
   function guestLeft(id: string): void {
@@ -3797,7 +3802,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
         const y = Number(m.y), place = y === BAR.top ? { at: 'bar' as const, x: Number(m.x), z: Number(m.z) } : { at: 'table' as const, x: Number(m.x), z: Number(m.z), y };
         // (put down undrunk: full and clean, for any hero to take up; drunk, empty and the keeper's to clear)
         const full = m.full === undefined ? 0.03 : Number(m.full);
-        ledger.move(id, place, { full, dirty: full <= 0.5, held: false });
+        service.putBack(id, place, full);
         pickedFrom.delete(id);
       }
       return;
@@ -4229,25 +4234,27 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     },
     always(dt) {
       if (!keeper) return;
-      if (offDuty('bertram')) {
+      const away = offDuty('bertram');
+      if (away) {
         clothGoesAlong();
         // (away at a game of chess: his place at his work kept told, for one who comes in meanwhile)
-        if (!isGuest()) tellGuests(dt);
-        else if (guestFrame) [me.x, me.z, me.facing] = guestFrame.me;
-        return;
+        if (isGuest() && guestFrame) [me.x, me.z, me.facing] = guestFrame.me;
+      } else {
+        if (isGuest()) followHost(dt);
+        else tick(dt);
+        keeper.root.position.set(me.x, 0, me.z);
+        keeper.root.rotation.y = me.facing;
+        unposed += dt;
       }
-      if (isGuest()) followHost(dt);
-      else tick(dt);
-      keeper.root.position.set(me.x, 0, me.z);
-      keeper.root.rotation.y = me.facing;
-      unposed += dt;
       if (G.arena.room !== 'tavern') unseen = true;
+      // A partner can finish their drink while Bertram plays. Keep
+      // only the prop hidden by his chess visit out of the mug redraw.
       slideOn(dt);
       offerMug();
       myDrink(dt);
       partnersDrink(dt);
       for (const settle of settling.values()) settle.t += dt;
-      for (const m of ledger.mugs) drawMug(m);
+      for (const m of ledger.mugs) if (!away || m.id !== inHand) drawMug(m);
       tellGuests(dt);
     },
     keeper: () => keeper,

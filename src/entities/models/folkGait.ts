@@ -170,6 +170,10 @@ export class FolkGait {
   /** foot `i`'s place standing (its root's frame: x to its left, z ahead, the way it points, rad), or null: where the
    *  gait puts it */
   stance(i: number, x: number | null, z = 0, yaw = 0): void {
+    // An unchanged stance leaves the split intact. Repeating it would send the same
+    // request to Bulwark and copy out both feet and the stride plan on every frame.
+    const { stand, syaw } = this.legs.feet[i];
+    if (stand && stand.x === x && stand.z === z && syaw === yaw) return;
     this.legs.stance(i, x, z, yaw);
   }
 
@@ -178,8 +182,8 @@ export class FolkGait {
    *  them to; or walking, where the gait puts them. */
   standOrWalk(standing: boolean): void {
     if (standing) {
-      this.legs.stance(0, FOLK_STANCE_HALF, 0, 0);
-      this.legs.stance(1, -FOLK_STANCE_HALF, 0, 0);
+      this.stance(0, FOLK_STANCE_HALF);
+      this.stance(1, -FOLK_STANCE_HALF);
     } else for (const i of [0, 1]) if (this.legs.feet[i].stand) this.legs.stance(i, null);
   }
 

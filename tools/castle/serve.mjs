@@ -2,7 +2,7 @@
 // Kept up, a run reads again only the files changed since the last and finds its maps made, seconds where a run on its
 // own spends most of a minute coming up on a busy machine.
 import { createServer as createHttp } from 'node:http';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { createInterface } from 'node:readline';
 import { Readable } from 'node:stream';
 import { createServer } from 'vite';
@@ -14,14 +14,17 @@ import { OUT, ROOT, runOnce } from './runs.mjs';
 const PAGE_PORT = 5195;
 const ASK_PORT = 5300 + ([...ROOT.toLowerCase()].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 600, 7));
 /** what's never watched: what the tools write, and what isn't the page's */
-const UNWATCHED = ['**/out/**', '**/.tmp/**', '**/.git/**', '**/dist/**', '**/docs/**', '**/server/**'];
+// Ignore generated directories inside this checkout. An absolute **/.tmp/**
+// also matched the checkout itself when it lived under .tmp/worktrees.
+const UNWATCHED = new Set(['out', '.tmp', '.git', 'dist', 'docs', 'server']);
+const unwatched = path => relative(ROOT, path).split(/[\\/]/).some(dir => UNWATCHED.has(dir));
 
 /** The dev server, its files watched where it's kept up, and the browser on a profile kept from run to run, its maps
  *  with it (a second beside it has a fresh one). */
 export async function broughtUp(watched) {
   const server = await createServer({
     root: ROOT, logLevel: 'error', cacheDir: join(OUT, 'vite'),
-    server: { port: PAGE_PORT, hmr: false, watch: watched ? { ignored: UNWATCHED } : null, forwardConsole: false },
+    server: { port: PAGE_PORT, hmr: false, watch: watched ? { ignored: unwatched } : null, forwardConsole: false },
   });
   await server.listen();
   const browser = await launchBrowser({ profile: join(OUT, 'profile'), contextOptions: { deviceScaleFactor: 1 } });

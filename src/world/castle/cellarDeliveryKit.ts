@@ -4,7 +4,8 @@ import { InstancedMesh, Mat4, Node, Vec3 } from '../../engine/api/index.ts';
 import { sphere, torus } from '../../engine/api/shapes/index.ts';
 import type { Obstacle } from '../../types';
 import { keepApart, mergeRoom } from '../rooms';
-import { BINS, palletAt, RAIL } from './cellarDeliveryPath';
+import { BINS, palletAt, RAIL, type Run } from './cellarDeliveryPath';
+import { reserveDrawer } from './cellarDrawer';
 import { GOODS, type Goods } from './dayBook';
 import { board, framed, stud } from './joinery';
 import { add, pole } from './kit';
@@ -98,6 +99,7 @@ export function channel(parent: Node, m: CastleMats, obstacles: Obstacle[]) {
  * kitchen measure still in the rack, oldest at the left. */
 export function racks(parent: Node, m: CastleMats, obstacles: Obstacle[]) {
   const dials = new Map<Goods, InstancedMesh>();
+  const drawers = new Map<Goods, ReturnType<typeof reserveDrawer>>();
   const matrix = new Mat4();
   for (const load of GOODS) {
     const { x } = BINS[load];
@@ -118,12 +120,7 @@ export function racks(parent: Node, m: CastleMats, obstacles: Obstacle[]) {
       obstacles.push({ x: x + width * 0.23 * side, z, r: chest ? 0.316 : 0.24, h: RAIL.high, aloft: false });
     }
     for (const y of [0.219, RAIL.high - 0.055]) board(node, width, 0.055, d, 0, y, 0, m.planks);
-    board(node, width - 0.14, 0.36, d - 0.088, 0, 0.274, -0.019, m.darkWood);
-    for (let i = 0; i < 2; i++) {
-      board(node, width - 0.176, 0.12, 0.039, 0, 0.281 + i * 0.123, d / 2 - 0.032, m.planks);
-      add(node, torus(0.024, 0.005, 5, 12), m.iron, 0, 0.331 + i * 0.123, d / 2 - 0.002);
-      stud(node, 0, 0.355 + i * 0.123, d / 2 - 0.013, 0.021, m.copper);
-    }
+    drawers.set(load, reserveDrawer(node, m, load, width, d));
     for (const sign of [-1, 1]) {
       board(node, 0.025, 0.082, 0.056, sign * 0.222, 0.53, d / 2 - 0.048, m.timber);
     }
@@ -139,12 +136,17 @@ export function racks(parent: Node, m: CastleMats, obstacles: Obstacle[]) {
     node.add(levels);
     dials.set(load, levels);
   }
-  return (load: Goods, count: number) => {
+  function count(load: Goods, count: number) {
+    drawers.get(load)!.stock(count);
     const row = dials.get(load)!;
     for (let k = 0; k < row.count; k++) {
       const x = -0.201 + k % 16 * 0.021 + (k < count ? 0 : 0.085);
       row.setMatrixAt(k, matrix.makeTranslation(x, k < 16 ? 0.553 : 0.597, 0));
     }
     row.instanceMatrix.needsUpdate = true;
-  };
+  }
+  function wind(run?: Run) {
+    for (const load of GOODS) drawers.get(load)!.wind(run?.load === load ? run.u : -1);
+  }
+  return { count, wind };
 }

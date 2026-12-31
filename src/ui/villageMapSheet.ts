@@ -213,6 +213,20 @@ const MAP: Sheet = [
       cut: handsOnMap() } })) },
   // the names, faded in once it lies flat, painted before
   { at: '.vm-names, .vm-you', look: () => ({ opacity: whileOnItsWay(namesOf), keepsTexts: true }) },
+  { at: '.vm-zoom', box: { display: 'none' } },
+  { at: '.vm-settlement', box: { display: 'none' } },
+  { at: '#vmap.flat .vm-settlement:not([hidden])', flex: true, hits: true, box: element => {
+    const b = nameBox(element);
+    return { display: 'flex', position: 'absolute', inset: [lobbyPx(b.top), 'auto', 'auto', lobbyPx(b.left)],
+      width: lobbyPx(b.w), height: lobbyPx(b.h) };
+  }, look: { fill: 'transparent', border: 'transparent' }, hover: { look: { fill: 'transparent' } } },
+  { at: '#vmap.flat .vm-zoom:not([hidden])', flex: true, hits: true, box: element => {
+    const b = nameBox(element);
+    return { display: 'flex', position: 'absolute', inset: [lobbyPx(b.top), 'auto', 'auto', lobbyPx(b.left)],
+      width: lobbyPx(b.w), height: lobbyPx(b.h), border: 1, alignItems: 'center', justify: 'center' };
+  }, look: { fill: '#3d2618', border: '#e6bd78', radius: 4, shadow: { blur: 5, y: 2, color: 'rgba(20,10,4,.65)' } },
+  text: { face: 'display', weight: 700, size: 16, color: '#ffe5a6', align: 'center', whole: true },
+  hover: { look: { fill: '#633b1d' } } },
   {
     at: '.vm-name',
     flex: true,
@@ -259,6 +273,7 @@ const MAP: Sheet = [
     text: { face: 'display', weight: 700, size: 9, spacing: 0.27, color: '#cfe6ff', align: 'center', whole: true } },
   { at: '.vm-inside[hidden]', box: { display: 'none' } },
   // the hero's arrow, faint over a level he isn't on
+  { at: '.vm-you[hidden]', box: { display: 'none' } },
   { at: '.vm-you.elsewhere', look: () => ({ opacity: 0.4 * whileOnItsWay(namesOf), keepsTexts: true }) },
   { at: '.vm-you', box: (element) => {
     const you = youOf(element);

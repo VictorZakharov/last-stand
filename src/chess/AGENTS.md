@@ -32,6 +32,7 @@ Follow the [root instructions](../../AGENTS.md). Keep the rules free of the engi
 - `stakes.ts` validates optional bag items and curios with `stakeProblem`. Lock the items through `stakeLocked` in `loot/trade.ts`. Apply a settlement only to the class and save slot that staked it, with fresh IDs for incoming gear.
 - `taken.ts` derives captures from the position including promotions. Keep the table’s destination order in sync so a capture goes straight into its final slot before the attacker lands.
 - `villagers.ts` owns venues, fixed opponents and prize tiers. Bertram awards Epic gear in the tavern, Odo Legendary in the shop and Hollis Ascendant in the library. Dialogue, board, guide and settlement all read the same prize field. Use `CHESS_WALK_PACE` only on the approach. Duties resume after standing and walking back.
+- `visitorWalk.ts` moves Odo and Bertram between their work and a chess chair. Turn into a bend while still following both clear segments with the feet. Spend any stride left on the next leg. Keep the turn-first limit when a player cancels during the approach. Carrying pace into the reversed route moved them backwards at over 1 m/s. Hollis follows his own book and chair routine.
 
 ## Integration
 

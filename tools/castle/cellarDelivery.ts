@@ -1,6 +1,6 @@
 // Replay each handover on its real rig and compare the cargo to the handholds,
 // the sliding pallets and the stationary racks. Include both directions.
-import { type InstancedMesh, Mat4, Node, Vec3, World } from '../../src/engine/api/index.ts';
+import { type InstancedMesh, Mat4, Node, Raycaster, Vec3, World } from '../../src/engine/api/index.ts';
 import { preloadHands } from '../../src/entities/models/hands';
 import { G } from '../../src/state';
 import type { Obstacle } from '../../src/types';
@@ -8,7 +8,7 @@ import { larderRun } from '../../src/world/castle/cellarDelivery';
 import { kitchenLift } from '../../src/world/castle/cellarDeliveryLift';
 import { BINS, carryInside, putAway, RAIL } from '../../src/world/castle/cellarDeliveryPath';
 import { LIFT, SERVE } from '../../src/world/castle/cellarDeliveryService';
-import { COOK, dayBook, GOODS, ISSUE, type Goods } from '../../src/world/castle/dayBook';
+import { COOK, dayBook, DISPATCH, GOODS, ISSUE, TRANSFER, type Goods } from '../../src/world/castle/dayBook';
 import type { Body } from '../../src/world/castle/folk';
 import { castleMats } from '../../src/world/castle/mats';
 import type { Portage, Porters } from '../../src/world/castle/porter';
@@ -171,6 +171,86 @@ function tally(station: Node, load: Goods) {
   return count;
 }
 
+/** Read both the actual packages and their stoppers/ties. Shoot through the
+ * four corners of the opening to catch a short or wrongly anchored blind. */
+function reserveCheck(station: Node) {
+  const ray = new Raycaster(), at = new Vec3(), matrix = new Mat4();
+  const front = new Vec3(0, 0, 1), down = new Vec3(0, -1, 0);
+  const seen = new Set<string>(), failures = new Set<string>();
+  let cover = 0, clearance = 0, supported = 0, gap = 0, uncovered = false, floated = false;
+  function check(load: Goods) {
+    const body = station.getObjectByName('reserve ' + load + ' 0') as InstancedMesh;
+    const cap = station.getObjectByName('reserve ' + load + ' 1') as InstancedMesh;
+    const cloth = station.getObjectByName('reserve blind ' + load)!;
+    const x = load === 'chest' ? 0.424 : 0.219;
+    function covered() {
+      cloth.updateWorldMatrix(true, false);
+      for (const dx of [-x, x]) for (const y of [0.28, 0.476]) {
+        cloth.parent!.localToWorld(at.set(dx, y, 0.35));
+        ray.set(at, front);
+        if (!cloth.visible || !ray.intersectObject(cloth).length) return false;
+      }
+      return true;
+    }
+    const vertices = body.geometry.attributes.position;
+    let bottom = Infinity;
+    for (let v = 0; v < vertices.count; v++) bottom = Math.min(bottom, vertices.getY(v));
+    function miss(i: number) {
+      body.getMatrixAt(i, matrix);
+      body.localToWorld(at.set(0, bottom, 0).applyMatrix4(matrix));
+      const seat = at.y;
+      at.y += 0.012;
+      ray.set(at, down);
+      const hit = ray.intersectObject(station).find(point => point.object !== body && point.object !== cap);
+      return Math.abs((hit?.point.y ?? Infinity) - seat);
+    }
+    return (u: number, count: number, out: boolean) => {
+      if ([body, cap].some(piece => piece.count !== count || piece.visible !== (count > 0)
+        || count > piece.instanceMatrix.count)) failures.add('Inventory ' + load);
+      const near = Math.abs(u - TRANSFER.rack);
+      if (near < 0.1) {
+        if (!covered()) failures.add('Uncovered ' + load);
+        cover++;
+        if (!uncovered) {
+          const height = cloth.scale.y;
+          cloth.scale.y = 0.6;
+          uncovered = !covered();
+          cloth.scale.y = height;
+          cloth.updateWorldMatrix(true, false);
+        }
+      } else if (near > 0.91 && near < 1 && count) {
+        if (covered() || cloth.scale.y > 0.1) failures.add('Closed ' + load);
+        clearance++;
+        const key = load + (out ? ' issue' : ' receipt') + (u < TRANSFER.rack ? ' low' : ' high');
+        if (seen.has(key)) return;
+        seen.add(key);
+        station.updateWorldMatrix(true, true);
+        for (let i = 0; i < count; i++) {
+          gap = Math.max(gap, miss(i));
+          supported++;
+        }
+        if (!floated) {
+          body.position.y += 0.02;
+          floated = miss(0) > 0.019;
+          body.position.y -= 0.02;
+          body.updateWorldMatrix(true, false);
+        }
+      }
+    };
+  }
+  const sample = { chest: check('chest'), sack: check('sack'), barrel: check('barrel'), basket: check('basket') };
+  return {
+    sample,
+    report(measured: string[], faults: string[]) {
+      measured.push('Reserves ' + seen.size + '/16, ' + supported + ' seats, gap ' + (gap * 1000).toFixed(2)
+        + ' mm, blind ' + cover + ' closed, ' + clearance + ' open');
+      if (!uncovered || !floated || !cover || !clearance || seen.size !== 16 || gap > 0.001)
+        failures.add('Reserve drawer');
+      faults.push(...failures);
+    },
+  };
+}
+
 /** Four receipts, a rejected load replaced from reserve, four issues and
  * all four kitchen deliveries. Seek each receipt independently. */
 export async function cellarDeliveryCheck(hz = 30) {
@@ -180,8 +260,11 @@ export async function cellarDeliveryCheck(hz = 30) {
   const mats = castleMats(true);
   const stops: Obstacle[] = [];
   const room = await open(larderRun(new Node(), mats, stops));
+  const bell = room.station.getObjectByName('stores bell')!;
+  let stroke = 0, answered = 0;
   const pallet = room.station.getObjectByName('larder pallet')!;
   const tracks = palletBearings(room.station, pallet);
+  const reserves = reserveCheck(room.station);
   const seats = parcelSeat();
   const shutter = shutterCheck('cellar', room.station, room.station.getObjectByName('stores shutter')!,
     pallet, RAIL.from, RAIL.z);
@@ -209,6 +292,10 @@ export async function cellarDeliveryCheck(hz = 30) {
     for (let i = -5 * hz; i <= until * hz; i++) {
       G.time = t + i / hz;
       const run = room.step(i === -5 * hz ? 0 : 1 / hz, index, G.time);
+      if (G.time >= DISPATCH && G.time < DISPATCH + 2.85) {
+        stroke = Math.max(stroke, Math.abs(bell.rotation.z));
+        if (room.team.crew.every(p => p.visible && p.userData.task === 'Answer the stores bell')) answered++;
+      } else if (bell.rotation.z) throw Error('Stores bell rang outside dispatch');
       shutter.sample(run && room.team.cargo[run.load]);
       if (run?.load === 'chest' && run.u <= 6 && i % 3 === 0) tracks.sample();
       if (!run) {
@@ -216,6 +303,12 @@ export async function cellarDeliveryCheck(hz = 30) {
         continue;
       }
       const rack = BINS[run.load];
+      if (Math.abs(run.u - TRANSFER.rack) <= 1) {
+        const inventory = run.out
+          ? (run.u <= TRANSFER.rack ? closing : stocked)
+          : (run.u >= TRANSFER.rack ? stocked : opening);
+        reserves.sample[run.load](run.u, inventory[run.load].stored, run.out);
+      }
       // Compare with the actual height above the rack on both sides of
       // touchdown, allowing the exact frame of contact to fall either way.
       if (run.u > 6 && run.u < 9 && Math.abs(run.u - 7.73) > 0.01) {
@@ -250,9 +343,12 @@ export async function cellarDeliveryCheck(hz = 30) {
     if (tally(room.station, load) !== expected[load].stored) faults.push(load + ' count');
   }
   measured.push('Racks ' + counted + ' readings, ' + wrong + ' wrong');
+  reserves.report(measured, faults);
   if (!counted || wrong) faults.push('Tally changed away from rack');
   cellar.report('Cellar', 60, measured, faults);
   tracks.report(measured, faults);
+  measured.push('Dispatch bell ' + stroke.toFixed(2) + ' rad, both porters answered ' + answered + ' frames');
+  if (stroke < 0.32 || answered < 2.8 * hz) faults.push('Missed the stores call');
   shutter.report(measured, faults);
   const walls: Obstacle[] = [];
   const upper = await open(kitchenLift(new Node(), mats, walls));

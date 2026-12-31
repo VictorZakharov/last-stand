@@ -19,6 +19,7 @@ import { HANDLE_RADIUS } from './porterCargo';
 import { porterContact } from './porterContact';
 import { porterGrip } from './porterGrip';
 import { watchTurn } from './sentry';
+import { postTalk } from './postTalk';
 
 const x = -1.41, z = INSIDE.z - 0.53, level = 1.13, lintel = 2.72;
 const pin = 0.184;
@@ -104,6 +105,7 @@ export function* hallWatch(parent: Node, mats: CastleMats, obstacles: Obstacle[]
   const shaft = yield* overhead(south, mats, west, east);
   yield;
   const body = yield* folkSteps('guard', undefined, HALL_WATCH_POST);
+  const chat = postTalk(body, 'hall');
   yield;
   body.root.name = 'hall door watch';
   const foot = body.root.position.set(x - 0.5, 0, z - 0.638);
@@ -152,7 +154,8 @@ export function* hallWatch(parent: Node, mats: CastleMats, obstacles: Obstacle[]
     doing.look = steps ? look : visitor(body.root, look);
     doing.glance = doing.look ? 0 : watchTurn(t, 13.6);
     doing.lean = 0.035 * ease(hold) + 0.144 * fraction;
-    body.pose(dt, t, doing, false);
+    chat.step(dt, !steps && !angle);
+    chat.pose(dt, t, doing, false);
     // The ordinary sentry rests his right gauntlet on a spear. Here
     // both elbows hang a little clear of the sword belt and skirt.
     body.j.shoulderR.rotation.z -= 0.082;

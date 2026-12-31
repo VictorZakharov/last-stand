@@ -38,17 +38,28 @@ export function seatPointed(ray: Ray, seats: readonly Seat[], from: Vec3, reach:
     for (const target of seat.outline) {
       _met.length = 0;
       _pointer.intersectObject(target.root, true, _met);
-      const ofSeat = (each: Hit) => target.instance === undefined || each.instanceId === target.instance;
+      // A high rail can hide the nearer seat under the pointer. If only
+      // the rail is out of reach, offer the matching spot on the plank.
+      // Keep that same point for E's reach check a frame later.
+      let x = 0, z = 0;
+      const backed = seat.faces && !seatsOne(seat);
+      const ofSeat = (each: Hit) => {
+        if (target.instance !== undefined && each.instanceId !== target.instance) return false;
+        ({ x, z } = each.point);
+        if (!backed || Math.hypot(x - from.x, z - from.z) <= reach) return true;
+        ({ cx: x, cz: z } = nearestOn(seat, x, z));
+        return Math.hypot(x - from.x, z - from.z) <= reach;
+      };
       const hit = _met.find((each) => ofSeat(each) && !each.object.userData.fireFlames) ?? _met.find(ofSeat);
       if (!hit) continue;
       const away = hit.distance + (hit.object.userData.fireFlames ? BEHIND_ALL : 0);
       if (away >= nearest) continue;
-      if (Math.hypot(hit.point.x - from.x, hit.point.z - from.z) > reach) continue;
+      if (Math.hypot(x - from.x, z - from.z) > reach) continue;
       nearest = away;
       pointedNow.seat = seat;
-      pointedNow.x = hit.point.x;
+      pointedNow.x = x;
       pointedNow.y = hit.point.y;
-      pointedNow.z = hit.point.z;
+      pointedNow.z = z;
     }
   }
   return nearest < Infinity ? pointedNow : null;

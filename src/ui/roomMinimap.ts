@@ -10,6 +10,10 @@
 // camera each time the minimap is drawn (minimapGpu.ts), the hero's arrow over it.
 import { HOUSES, roomAt, roomsOfScene, sceneBounds, type RoomId } from '../data/houses';
 import { LOFT } from '../data/houses/home';
+import { paintRoad } from './roadMapArt';
+import { villageCentre } from './roadMap';
+import { drawVillagePlan } from './villageMinimap';
+import { mottleGround } from './villageMinimapDetail';
 import { inOwnHouseRoom } from '../game/home';
 import { canvasOf, readCtx2d } from '../core/textures';
 import { G } from '../state';
@@ -18,9 +22,28 @@ import { PROP_LOOK, tone } from './minimapPropKit';
 import { mulberry } from '../util';
 import { roomShot, roomShotRevision, type RoomShots, type Storey } from './roomShot';
 
-/** Whether room `room` shows the minimap: the Homestead's two (the other houses' rooms show its column's cards
- *  alone, ui/hud.ts). */
-export const roomMapped = (room: RoomId | null): room is RoomId => !!room && inOwnHouseRoom(room);
+/** Only the road uses the regional drawing in the HUD. The Homestead
+ * keeps its floor plans and other settlements keep their existing HUD. */
+export const roomMapped = (room: RoomId | null): room is RoomId =>
+  room === 'wagon' || !!room && inOwnHouseRoom(room);
+
+let regional: HTMLCanvasElement | undefined;
+const route = { x: 148, z: 130, diameter: 328 };
+function routePlan() {
+  if (regional) return regional;
+  const px = 656, s = px / route.diameter;
+  regional = canvasOf(px, px);
+  const g = readCtx2d(regional);
+  g.translate(px / 2 - route.x * s, px / 2 - route.z * s);
+  g.save();
+  g.translate(villageCentre[0] * s, villageCentre[1] * s);
+  mottleGround(g, s, 320, () => g.beginPath());
+  drawVillagePlan(g, s);
+  g.restore();
+  g.scale(s, s);
+  paintRoad(g, 'region');
+  return regional;
+}
 
 /** the ground outside the house, the floors' planks, the walls and their ink, the loft's deck */
 const LOOK = {
@@ -49,6 +72,7 @@ const FADE_TO = 0.85;
 
 /** The scene `room` is in: its middle (m) and its pixels a metre on a minimap `width` px across. */
 export function roomFrame(room: RoomId, width: number): { x: number; z: number; scale: number } {
+  if (room === 'wagon') return { x: route.x, z: route.z, scale: width / route.diameter };
   const bounds = sceneBounds(room);
   const halfX = (bounds.x1 - bounds.x0) / 2 + WALL;
   const halfZ = (bounds.z1 - bounds.z0) / 2 + WALL;
@@ -88,6 +112,10 @@ let drawnFor = '';
 
 /** Draws room `room`'s scene on the minimap round the origin (`c` turned with the camera), `width` px across. */
 export function drawRoomOnMinimap(c: CanvasRenderingContext2D, room: RoomId, width: number): void {
+  if (room === 'wagon') {
+    c.drawImage(routePlan(), -width / 2, -width / 2, width, width);
+    return;
+  }
   const px = sharpPixels(c, width);
   const frame = roomFrame(room, width);
   const shots = roomShot(room, frame.x, frame.z, width / 2 / frame.scale);

@@ -621,7 +621,7 @@ const skill: ChannelSkill<LanceState> = {
       queryFoeRay(from.x, from.z, _dir.x * len, _dir.z * len, w * 0.5, _lanceFoes);
       for (let i = 0; i < _lanceFoes.length; i++) {
         const e = _lanceFoes[i];
-        if (!e.alive) continue;
+        if (!e.alive || !e.struckBy(player)) continue;
         const ex = e.pos.x - from.x, ez = e.pos.z - from.z;
         const proj = ex * _dir.x + ez * _dir.z;
         if (proj < 0 || proj > len + e.radius) continue;

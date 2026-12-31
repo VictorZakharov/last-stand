@@ -6,7 +6,8 @@
 // into the sun's and the lamps' maps as it did; where the mesh's geometry is swapped (a level's simple trees) or
 // `clusters.on` is 0, it's drawn as it was.
 import type { Engine } from './pkg/bulwark';
-import { Mat4, type Geometry, type InstancedMesh, type Material, type Node } from './api/index.ts';
+import type { Geometry, InstancedMesh, Material, Node } from './api/index.ts';
+import { ClusterRows, OUT_OF_SIGHT } from './clusterRows';
 import { HIDDEN_LAYER } from '../core/layers';
 import { tunable } from '../core/tuning';
 import { perfClock } from '../core/perfClock';
@@ -19,12 +20,10 @@ import { TUNE } from './globals';
  *  pixels of the scene's height; `cut`: 0 leaves the cut unasked while they're hidden (a lab canary's: they vanish) */
 export const CLUSTERS = tunable('clusters', { on: 1, px: 0.25, cut: 1 });
 
-/** a thing's row as the engine keeps it (`ObjectRow`: its model, tint, extra and own numbers) */
-const ROW_FLOATS = 32;
-
 /** What's kept of a mesh drawn as clusters. */
 interface Entry {
   mesh: InstancedMesh;
+  rows: ClusterRows;
   /** the geometry the mesh had as it was named: drawn as clusters only while the mesh still draws it */
   geometry: Geometry;
   /** the geometry its clusters are made of: the same, or a finer one of the same shape */
@@ -59,6 +58,7 @@ const state = { height: 1080, cutMs: 0 };
  *  the same shape to make them of, its own then what's drawn where there are no clusters, and what casts. */
 export function drawAsClusters(mesh: InstancedMesh, finest: Geometry = mesh.geometry): void {
   entries.push({
+    rows: new ClusterRows(),
     mesh, geometry: mesh.geometry, finest, layers: mesh.layers.mask, id: 0, making: false, failed: '', on: false,
     drawn: false, warmed: false, pipelines: 'unasked', clusters: 0, levels: [], madeMs: 0, workMs: 0, handedMs: 0,
   });
@@ -137,6 +137,7 @@ export function clusteredCut(engine: Engine, globals: Float32Array, world: Node 
     }
     const material = materialId(entry.mesh.material as Material);
     if (!material) continue;
+    entry.rows.sync(engine, entry.id, entry.mesh);
     view ??= viewOf(globals);
     engine.cut_pulled(entry.id, material, view);
     entry.warmed = true;
@@ -157,21 +158,19 @@ function viewOf(globals: Float32Array): Float32Array {
   return view;
 }
 
-/** One instance where no camera and no sun sees it: a hundred kilometres under the world. */
-const OUT_OF_SIGHT = rowAt(new Mat4().makeTranslation(0, -1e5, 0));
-
 /** `entry`'s pipelines asked for by a frame that cuts it out of sight, its rows put right after (the engine asks for them as
  *  it first draws a cut, and what's cut casts the sun's shadow: cut where it stands, the castle's rocks would have
  *  shaded the village). Whether this frame is that one: those after it wait for them. */
 function askAhead(engine: Engine, entry: Entry, view: Float32Array, materialId: (material: Material) => number): boolean {
   if (entry.pipelines === 'asked') {
-    if (entry.drawn) engine.set_pulled_rows(entry.id, rowsOf(entry.mesh));
+    if (entry.drawn) entry.rows.sync(engine, entry.id, entry.mesh);
     if (PIPELINES.compiling === 0) entry.pipelines = 'come';
     return false;
   }
   const material = CLUSTERS.on > 0 && CLUSTERS.cut > 0 ? materialId(entry.mesh.material as Material) : 0;
   if (!material) return false;
   engine.set_pulled_rows(entry.id, OUT_OF_SIGHT);
+  entry.rows.invalidate();
   engine.cut_pulled(entry.id, material, view);
   entry.pipelines = 'asked';
   entry.drawn = true;
@@ -210,7 +209,7 @@ function make(engine: Engine, entry: Entry): void {
       return;
     }
     engine.add_pulled_tests(id, made.tests);
-    engine.set_pulled_rows(id, rowsOf(entry.mesh));
+    entry.rows.sync(engine, id, entry.mesh);
     entry.handedMs = perfClock.now() - handing;
     entry.id = id;
     entry.clusters = made.tests.length / 16;
@@ -219,27 +218,4 @@ function make(engine: Engine, entry: Entry): void {
     entry.failed = error instanceof Error ? error.message : String(error);
     console.error('clusters:', entry.mesh.name, entry.failed);
   }).finally(() => { entry.making = false; });
-}
-
-const scratchInstance = new Mat4(), scratchModel = new Mat4();
-
-/** Every instance of `mesh` as a row: its matrix in the world, its tint, no bones, its light as its material's. */
-function rowsOf(mesh: InstancedMesh): Float32Array {
-  const rows = new Float32Array(mesh.count * ROW_FLOATS);
-  const instances = mesh.instanceMatrix.array, tints = mesh.instanceColor?.array;
-  for (let i = 0; i < mesh.count; i++) {
-    scratchInstance.fromArray(instances, i * 16);
-    scratchModel.multiplyMatrices(mesh.matrixWorld, scratchInstance);
-    rows.set(rowAt(scratchModel, tints?.slice(i * 3, i * 3 + 3)), i * ROW_FLOATS);
-  }
-  return rows;
-}
-
-/** One instance's row. */
-function rowAt(model: Mat4, tint: ArrayLike<number> = [1, 1, 1]): Float32Array {
-  const row = new Float32Array(ROW_FLOATS);
-  row.set(model.elements);
-  row.set([tint[0], tint[1], tint[2], 1], 16);
-  row.set([-1, 0, 1, 0], 20);
-  return row;
 }

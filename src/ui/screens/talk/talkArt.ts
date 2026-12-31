@@ -1,6 +1,5 @@
 // The talk's screen as painted (`talkSheet.ts` lays it out): the ink behind its words, feathered into the room, the
-// banners pinned over what he offers and a tally's gems. The metal is the menus' own (`bookArt.ts`), and the lit row and
-// the order button the war table's (`warTableTrim.ts`).
+// banners pinned over what he offers, the question plates and a tally's gems.
 import { metal } from '../../bookArt';
 import type { Painted } from '../../kit/sheet';
 
@@ -47,6 +46,77 @@ export function footShade(): Painted {
 
 /** how tall a banner's pointed foot is (px) */
 export const FOOT = 13;
+
+/** The shallow cut corners follow the larger order button without clipping its neighbour's hit area. */
+function plate(x: number, y: number, w: number, h: number, r: number): Path2D {
+  const path = new Path2D();
+  path.moveTo(x + r, y);
+  path.lineTo(x + w - r, y);
+  path.lineTo(x + w, y + r);
+  path.lineTo(x + w, y + h - r);
+  path.lineTo(x + w - r, y + h);
+  path.lineTo(x + r, y + h);
+  path.lineTo(x, y + h - r);
+  path.lineTo(x, y + r);
+  path.closePath();
+  return path;
+}
+
+/** One backdrop per state and size. Text and shortcuts remain live kit labels. */
+export function question(element: Element, w: number, h: number, touch: boolean): Painted {
+  const leave = element.classList.contains('leave');
+  const lit = !touch && element.classList.contains('focus');
+  const heard = element.classList.contains('heard');
+  const key = `talk question ${w}x${h} ${lit} ${leave} ${touch} ${heard}`;
+  return { key, shared: true, paint(c) {
+    const mid = h / 2;
+    const brass = lit ? '#ffdd91' : leave || heard ? '#968365' : '#c8a56a';
+    const edge = plate(1, 3, w - 2, h - 6, 6);
+    c.save();
+    c.fillStyle = filled(c.createLinearGradient(0, 3, 0, h - 3), lit
+      ? [[0, '#514326'], [0.48, '#352b20'], [1, '#211d19']]
+      : [[0, '#24303a'], [0.5, '#161f29'], [1, '#0c1119']]);
+    c.globalAlpha = leave && !lit ? 0.45 : 0.97;
+    c.fill(edge);
+    c.lineWidth = lit ? 1.7 : 1;
+    c.strokeStyle = filled(c.createLinearGradient(0, 0, w, 0),
+      [[0, brass], [0.22, lit ? '#d39a45' : '#786348'], [0.73, lit ? '#c28c43' : '#514435'], [1, brass]]);
+    c.stroke(edge);
+    c.lineWidth = 1;
+    c.strokeStyle = lit ? '#9a713f' : 'rgba(226,211,169,.1)';
+    c.stroke(plate(4, 6, w - 8, h - 12, 4));
+    c.globalAlpha = 1;
+    c.strokeStyle = brass;
+    c.fillStyle = brass;
+    if (leave) {
+      c.save();
+      c.translate(15, mid);
+      c.lineWidth = 1.8;
+      c.lineCap = 'round';
+      c.lineJoin = 'round';
+      c.stroke(new Path2D('M5 -4L0 1L5 6M0 1H11Q15 1 15 -3V-6'));
+      c.restore();
+    } else {
+      // A tiny lozenge and two hairlines set in the left edge.
+      c.save();
+      c.translate(5, mid);
+      c.fill(new Path2D('M0 -5L3.5 0L0 5L-3.5 0Z'));
+      c.stroke(new Path2D('M0 -5V-10M0 5V10'));
+      c.restore();
+    }
+    if (!touch) {
+      const socket = plate(w - 33, mid - 12, 24, 24, 4);
+      c.fillStyle = lit ? '#ffd58c' : '#0c1017';
+      c.fill(socket);
+      c.stroke(socket);
+    } else if (!leave) {
+      c.translate(w - 14, mid);
+      c.lineWidth = 1.5;
+      c.stroke(new Path2D('M-3 -5L2 0L-3 5'));
+    }
+    c.restore();
+  } };
+}
 
 /** A banner over what it offers: dark enamel in a metal rim with a pointed foot, lit while it's the one chosen. */
 export function banner(element: Element, w: number, h: number, tip = w / 2): Painted {

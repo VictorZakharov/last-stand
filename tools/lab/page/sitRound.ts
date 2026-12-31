@@ -4,12 +4,15 @@
 // outlined, presses E and follows him: sat whole, or where he stopped and why (his sit given up, got no nearer the
 // spot he walks to, never let close enough to it).
 import { G } from '../../../src/state';
+import { measureBody, ROM } from '../../../src/entities/models/anatomy';
 import { SIT } from '../../../src/entities/sitting';
 import { outlinedLook } from '../../../src/ui/overlay/outline';
 import { seatSpot, seatSpotAt, SIT_REACH, type Seat, type SeatSpot } from '../../../src/world/seats';
 import type { Fixture, Lab, Report } from './lab';
 import type { Node } from './sceneApi.ts';
-import { clearOfProps, satWhole, seatLit, seatMiddle, showPlace, standAt, within, type SeatCase } from './sit';
+import {
+  clearOfProps, satWhole, seatLit, seatMiddle, showPlace, standAt, whyUnlit, within, type SeatCase,
+} from './sit';
 import { undrawn } from './unposed';
 
 const RATE = 60;
@@ -42,6 +45,8 @@ interface Tried {
   said: string;
 }
 
+type WatchHip = (angle: number, where: string) => void;
+
 /** Every seat of each kind asked, from all round it (`canary`: past flames that count as solid, a log must be lost). */
 export async function sitRound(lab: Lab, cases: readonly SeatCase[], fixture: Fixture, canary: boolean)
   : Promise<Report> {
@@ -56,16 +61,26 @@ export async function sitRound(lab: Lab, cases: readonly SeatCase[], fixture: Fi
     const seats = G.arena.seats.filter((seat) => kindOf(picked) === 'backed'
       ? seat === picked : kindOf(seat) === kindOf(picked));
     const tried: Tried[] = [];
+    let inward = 0, worst = '';
     for (const [i, seat] of seats.entries()) {
       for (let way = 0; way < WAYS; way++) {
         for (const off of offsOf(seat)) {
           // (nothing is read off a frame: drawn, the three logs' 71 starts took over eight minutes)
-          const result = await undrawn(() => tryFrom(lab, c, seat, way, off, fixture));
+          const result = await undrawn(() => tryFrom(lab, c, seat, way, off, fixture, (angle, where) => {
+            if (angle >= inward) return;
+            inward = angle;
+            worst = `${where} from ${way * 360 / WAYS}° at ${off} m`;
+          }));
           if (result) tried.push({ seat: i, way, off, ...result });
         }
       }
     }
     const failed = tried.filter((t) => !t.sat);
+    if (worst) {
+      const hip = `${c.name} hip adduction ${(-inward).toFixed(1)}° at ${worst}`;
+      text.push(hip);
+      if (inward < ROM['hip.abduction'][0] - (kindOf(picked) === 'backed' ? 0 : 5)) problems.push(hip);
+    }
     text.push(`  ${c.name}: ${seats.length} seats, sat from ${tried.length - failed.length} of ${tried.length} starts`);
     for (const t of failed) {
       const where = `${c.name} ${t.seat + 1}, from ${(t.way * 360 / WAYS).toFixed(0)}° ${t.off} m off`;
@@ -125,11 +140,16 @@ function kindOf(seat: Seat | undefined): string {
 /** Set off `off` from the seat's middle on its `way`'th side, facing it, and asked to sit by E: none where he can't
  *  stand there or the seat has no spot at all. Where his own side has none (another prop or the wall in the way), E
  *  sits him on its far side, and he has to go round it. */
-async function tryFrom(lab: Lab, c: SeatCase, seat: Seat, way: number, off: number, fixture: Fixture)
+async function tryFrom(lab: Lab, c: SeatCase, seat: Seat, way: number, off: number, fixture: Fixture, hip: WatchHip)
   : Promise<{ sat: boolean; said: string } | null> {
   const lit = await pointedFrom(lab, c, seat, way, off, fixture);
   if (lit === null) return null;
-  if (!lit) return { sat: false, said: `never outlined, ${outlinedInstead()}` };
+  if (!lit) {
+    const { x, z } = lab.player.pos;
+    const where = `${x.toFixed(2)},${z.toFixed(2)}`;
+    const said = `never outlined, ${outlinedInstead()}, ${whyUnlit(lab.player, seat)} at ${where}`;
+    return { sat: false, said };
+  }
   const { player } = lab;
   const farSide = !seatSpot(seat, player.pos.x, player.pos.z, player.radius);
   await lab.step(1, () => ({ keys: ['e'] }));
@@ -137,7 +157,7 @@ async function tryFrom(lab: Lab, c: SeatCase, seat: Seat, way: number, off: numb
   // he was free to sit)
   const going = await within(lab, () => player.sitting.walking || player.sitting.placed, Math.round(SIT.asked * RATE));
   if (!going) return { sat: false, said: 'E set him off to nothing' };
-  const result = await followed(lab);
+  const result = await followed(lab, hip);
   return farSide ? { ...result, said: `${result.said}, his own side taken` } : result;
 }
 
@@ -146,8 +166,19 @@ async function pointedFrom(lab: Lab, c: SeatCase, seat: Seat, way: number, off: 
   : Promise<boolean | null> {
   const mx = (seat.ax + seat.bx) / 2, mz = (seat.az + seat.bz) / 2;
   const angle = way / WAYS * Math.PI * 2;
-  const x = mx + Math.sin(angle) * off, z = mz + Math.cos(angle) * off;
+  let x = mx + Math.sin(angle) * off, z = mz + Math.cos(angle) * off;
   if (!clearOfProps(x, z)) return null;
+  // roomOut tests the outer boundary of a free layout. A start inside
+  // furniture with a polygon outline gets pushed out of reach on frame
+  // one. Keep the same bearing, standing just short of the obstruction.
+  const fits = () => G.arena.wall.standsIn(x, z, lab.player.radius, 0.001);
+  if (!fits()) {
+    for (let d = off - 0.05; d > 1 && !fits(); d -= 0.05) {
+      x = mx + Math.sin(angle) * d;
+      z = mz + Math.cos(angle) * d;
+    }
+    if (!fits() || !clearOfProps(x, z)) return null;
+  }
   await standAt(lab, c, fixture, [x, z], Math.atan2(mx - x, mz - z));
   const { player } = lab;
   if (!seatSpotAt(seat, mx, mz, player.pos, player.radius)) return null;
@@ -174,12 +205,18 @@ interface LastSeen {
 }
 
 /** Followed from E until he's sat whole, gives up or runs out of time. */
-async function followed(lab: Lab): Promise<{ sat: boolean; said: string }> {
+async function followed(lab: Lab, hip: WatchHip): Promise<{ sat: boolean; said: string }> {
   const sitting = lab.player.sitting as unknown as SitInside;
   let last: LastSeen | null = null;
   const path: string[] = [];
   const asked = sitting.spot;
   for (let frame = 0; frame < SAT_BY * RATE; frame++) {
+    // The hero can cut across his planted foot rounding the end of a bench.
+    const rig = lab.player.model.joints;
+    if (rig && (sitting.phase === 'walk' || sitting.phase === 'turn')) {
+      const angles = measureBody(rig);
+      for (const side of ['L', 'R']) hip(angles[`hip${side}.abduction`], `${sitting.phase} ${side} frame ${frame}`);
+    }
     if (satWhole(lab.player.sitting.pose)) return { sat: true, said: `sat in ${(frame / RATE).toFixed(1)} s` };
     if (sitting.phase === null) return { sat: false, said: `gave up ${stoppedAt(last)}; ${wayOf(path, asked)}` };
     last = seen(lab, sitting);

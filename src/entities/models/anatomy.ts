@@ -362,6 +362,9 @@ export function watchBody(j: Joints, action: string, tol = 5): void {
     reported.add(key);
     // (a foot: how high its ankle is, the rig's units)
     const foot = b.name.startsWith('ankle') ? `, its ankle ${j.root.worldToLocal(j[b.name.slice(0, 6) as 'ankleL'].getWorldPosition(new Vec3())).y.toFixed(2)} up` : '';
-    console.warn(`anatomy: ${b.name} ${b.value.toFixed(0)} deg, outside ${b.min}..${b.max}, during ${action}${foot} (models/anatomy.ts)`);
+    // Identical poses can be reached in several rooms in one run. Include
+    // the floor height to distinguish a bad step from a bad level change.
+    const at = j.root.getWorldPosition(new Vec3()).toArray().map(v => v.toFixed(2)).join(',');
+    console.warn(`anatomy: ${b.name} ${b.value.toFixed(0)} deg, outside ${b.min}..${b.max}, during ${action}${foot} at ${at} (models/anatomy.ts)`);
   }
 }

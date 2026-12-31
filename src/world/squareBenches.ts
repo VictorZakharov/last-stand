@@ -7,10 +7,11 @@ import { SETTLE } from '../data/joinery';
 import { geometryOfProp, laidProp } from './propRows';
 import type { Seat } from './seats';
 
-// Follow each bend of the curb so both back feet stay on the cobbles, clear of the signpost to the east.
+// Face the fountain from the two gaps either side of the carriage road.
+// The library approach and the Crypt lane both need the southern mouth clear.
 const places = [
-  { x: -5.22, z: 5.87, yaw: 2.42 },
-  { x: 7.23, z: 1.44, yaw: -1.99 },
+  { x: 3.06, z: 5.57, yaw: -2.64 },
+  { x: 3.15, z: -5.32, yaw: -0.54 },
 ] as const;
 
 export function squareBenches(scene: Node, oak: Material, obstacles: Obstacle[]): Seat[] {

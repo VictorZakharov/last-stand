@@ -131,7 +131,8 @@ function comeDown(at: Vec3, dir: Vec3, high: number): void {
 /** The foe it would leap onto for the aim at `target`: the one the aim is on, else the nearest the aim's point, within
  *  `range` of him. */
 function quarry(player: Player, def: Def, target: Vec3): Enemy | null {
-  const within = (e: Enemy) => e.alive && !e.spawning && Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) <= def.range + e.radius;
+  const within = (e: Enemy) => e.alive && !e.spawning && e.foeOf(player)
+    && Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) <= def.range + e.radius;
   const on = player.local ? player.aimFoe : null;
   if (on && within(on)) return on;
   let best: Enemy | null = null, bd = NEAR_AIM;
@@ -151,11 +152,11 @@ function quarry(player: Player, def: Def, target: Vec3): Enemy | null {
 const ROLLS = { first: 0.045, each: 0.035 };
 
 /** Everyone before him come down at (`x`, `z`) along `dir`, how far off each is and the way out to it. */
-function foesBefore(x: number, z: number, dir: Pick<Vec3, 'x' | 'z'>): { foe: Enemy; far: number; out: Vec3 }[] {
+function foesBefore(player: Player, x: number, z: number, dir: Pick<Vec3, 'x' | 'z'>): { foe: Enemy; far: number; out: Vec3 }[] {
   const { reach, arc } = POUNCE.fells, near: Enemy[] = [];
   queryFoeRadius(x, z, reach, near);
   return near.flatMap((foe) => {
-    if (!foe.alive || foe.spawning) return [];
+    if (!foe.alive || foe.spawning || !foe.struckBy(player)) return [];
     const dx = foe.pos.x - x, dz = foe.pos.z - z, far = Math.hypot(dx, dz) || 1;
     if (far - foe.radius > reach || (dx * dir.x + dz * dir.z) / far < Math.cos(arc / 2)) return [];
     return [{ foe, far, out: new Vec3(dx / far, 0, dz / far) }];
@@ -165,7 +166,7 @@ function foesBefore(x: number, z: number, dir: Pick<Vec3, 'x' | 'z'>): { foe: En
 /** Everyone before him as he lands at `at`, along `dir`, the way he leapt (`POUNCE.fells`): those he can throw knocked down, each out from
  *  him, a bigger one stunned for `pin` s, and a boss made to drop what it was doing by a `long` leap. */
 function fellBefore(player: Player, at: { x: number; z: number }, dir: Vec3, long: boolean): void {
-  for (const { foe, far, out } of foesBefore(at.x, at.z, dir)) {
+  for (const { foe, far, out } of foesBefore(player, at.x, at.z, dir)) {
     if (foe.hero) continue;
     if (foe.boss) {
       if (!long) continue;
@@ -206,7 +207,8 @@ function showLeap(player: Player, def: Def, target: Vec3 | null, dt: number): vo
   const far = Math.max(0.6, go), to = { x: from.x + dir.x * go, z: from.z + dir.z * go };
   const long = !!foe && awayFrom(player, foe) >= POUNCE.far;
   // (as `fellBefore` takes them: an elite stands, and a boss too under a short leap)
-  const before = near || !foe ? [] : foesBefore(to.x, to.z, dir).map((one) => one.foe).filter((one) => one === foe || (!one.hero && (!one.boss || long)));
+  const before = near || !foe ? [] : foesBefore(player, to.x, to.z, dir).map((one) => one.foe)
+    .filter((one) => one === foe || (!one.hero && (!one.boss || long)));
   // (said once, over the nearest of them: over each, the words ran into one another)
   const small = before.filter((one) => isLight(player, one)), felled = small.length > 1 ? `Knockdown ×${small.length}` : 'Knockdown';
   preview.show(player, def, {

@@ -39,7 +39,7 @@ export function leadClearance(donkey: Donkey, driver: Body, rope: Node[], end: N
   }
   const points = [...jaw, ...sample.values()];
   const { j } = driver;
-  const parts = [...rope, end].map(node => ({ node, line: new Line3(new Vec3(), new Vec3()) }));
+  const parts = [...rope, grip, end].map(node => ({ node, line: new Line3(new Vec3(), new Vec3()) }));
   const face = clearance('Halter to face'), arm = clearance('Sleeve to face');
   const thigh = clearance('Lead to thigh'), staff = clearance('Drover to face');
   const loose = clearance('Free end to leg'), apron = clearance('Lead to coat');
@@ -47,7 +47,7 @@ export function leadClearance(donkey: Donkey, driver: Body, rope: Node[], end: N
   const fore = new Line3(new Vec3(), new Vec3()), waist = new Line3(new Vec3(), new Vec3());
   const hip = new Vec3(), knee = new Vec3();
   return {
-    step(t: number) {
+    step(t: number, free: boolean) {
       for (const { node, line } of parts) {
         node.localToWorld(line.start.set(0, -0.5, 0));
         node.localToWorld(line.end.set(0, 0.5, 0));
@@ -56,7 +56,8 @@ export function leadClearance(donkey: Donkey, driver: Body, rope: Node[], end: N
       j.elbowL.getWorldPosition(fore.end);
       j.hips.getWorldPosition(waist.start);
       j.chest.getWorldPosition(waist.end);
-      grip.getWorldPosition(knuckle);
+      // The grip stays on the cart while the merchant moves independently.
+      (free ? driver.hands.L.f[1].j[0] : grip).getWorldPosition(knuckle);
       const pose = skin.poser();
       const highest = Math.max(...parts.map(({ line }) => Math.max(line.start.y, line.end.y))) + 0.1;
       for (const i of points) {

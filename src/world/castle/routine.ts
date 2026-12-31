@@ -12,6 +12,7 @@ import { JOBS, type Action, type Job } from './jobs';
 import { perform, signalPath } from './movement';
 import { WASH } from './pailWater';
 import { NAPKIN } from './serving';
+import { raisedCut } from './shears';
 import { WATCH, type WatchTask } from './watch';
 
 const tools: Partial<Record<Action, Deed>> = {
@@ -144,15 +145,7 @@ export class Routine {
       // On the trellis cut from the side. Keep the two wrists at the
       // same level and follow a stem upwards before changing height.
       this.onArch = this.focus = true;
-      const beat = Math.sin(this.elapsed * 4.8);
-      const gap = 0.116 + 0.034 * beat;
-      const drift = 0.064 * Math.sin(this.elapsed * 1.1);
-      const y = 1.1 + 0.115 * Math.sin(this.u * Math.PI) * (action === 'snip' ? -1 : 1);
-      doing.right = this.r.set(drift - gap, y, 0.388);
-      doing.left = this.l.set(drift + gap, y, 0.388);
-      doing.lean = 0.11;
-      doing.turn = 0.09 * drift;
-      this.gaze.set(drift, y, 0.86);
+      raisedCut(doing, this.l, this.r, this.gaze, this.elapsed, this.u, action === 'snip');
       return 'prune';
     }
     const deed = tools[action];

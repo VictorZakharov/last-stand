@@ -3,6 +3,8 @@
 import { recording as bertramRecording, type BertramLine } from '../../src/audio/bertram/poses';
 import { recording as hollisRecording, type HollisLine } from '../../src/audio/hollis';
 import type { SpeechPose } from '../../src/audio/hollis/poses';
+import { castleRecording } from '../../src/audio/castle';
+import { lineName } from '../../src/audio/castle/line';
 import { feltIn, type Voice } from '../../src/audio/lips';
 import { recording as odoRecording, type OdoLine } from '../../src/audio/odo/poses';
 import type { Recording } from '../../src/audio/speech';
@@ -12,6 +14,7 @@ import { loadPeople } from '../../src/engine/people';
 
 const RECORDINGS: Record<Voice, (line: string) => Recording> = {
   bertram: (line) => bertramRecording(line as BertramLine),
+  castle: (line) => castleRecording(line)!,
   hollis: (line) => hollisRecording(line as HollisLine),
   odo: (line) => odoRecording(line as OdoLine),
 };
@@ -37,6 +40,10 @@ function lineOf(speaker: string, id: string, spoken: ReadonlySet<string>, hero: 
   if (take) return take[1];
   let best = { share: SAME, text: null as string | null };
   for (const node of Object.values(SPEAKERS[speaker].nodes)) {
+    for (const line of [...node.says, ...node.again ?? []]) {
+      const text = said(line, hero);
+      if (lineName(speaker, text) === id) return text;
+    }
     const text = node.says.map((line) => said(line, hero)).join(' ');
     const words = wordSet(wordsOf(text));
     const shared = [...words].filter((word) => spoken.has(word)).length;

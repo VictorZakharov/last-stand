@@ -1,7 +1,6 @@
 // `lab castleswitch`: the castle, a beta (src/core/betaFeatures.ts), switched on and off with the game going on (from
-// the owner: "why do we need to reload the game to show the castle portal ?"). At its arch on the green, dark while
-// it's off: used, it says he has to opt in and where in the menu that is, and switched on there it lights at once and
-// takes him through. Switched off within the castle, from each of its places, he's back in the village before the arch.
+// the owner: "why do we need to reload the game to show the castle portal ?"). The shut gate explains how to opt in.
+// Once it opens, walking through needs no interaction. Switched off within the castle, he's back before the gate.
 // A player new to it is asked once whether to try it, and one who has it on told once, on a card at the top of the
 // screen he plays on under. Then switched over and over: as much in the scene, in the page and on the GPU after it as
 // before, no pipeline first asked for in play, no slow frame.
@@ -24,7 +23,7 @@ import { dialog, dialogOpen } from '../../../src/ui/dialogs';
 import { drawnAt } from '../../../src/ui/kit/press';
 import { chessOpen } from '../../../src/ui/screens/chess/chess';
 import type { RoomId } from '../../../src/data/houses';
-import { buildArch } from '../../../src/world/castle/arch';
+import { gatehouse } from '../../../src/world/places/castle';
 import { type Geometry, LitMaterial, type Mesh, Node, Vec3 } from './sceneApi.ts';
 import { askOpponent } from './chessReactions';
 import { asFrame } from './clipFrame';
@@ -32,6 +31,7 @@ import { standAt } from './decorStand';
 import { heldNow, megabytes, sumOf } from './gpuHeld';
 import { middleOf, screenArea, type Lab, type Pictured, type Report } from './lab';
 import { goInto } from './roomsEntered';
+import { gateOpen, roadGate } from './roadGate';
 import { toVillage } from './village';
 
 type Part = 'arch' | 'within' | 'board' | 'told' | 'under' | 'over';
@@ -79,11 +79,6 @@ async function pressNotice(lab: Lab, at: '.bn-yes' | '.bn-no'): Promise<void> {
   await lab.step(2);
 }
 
-const archNode = (): Node => G.scene.getObjectByName("wayfarer's arch")!;
-
-/** Whether the arch's swirl is drawn. */
-const lit = (): boolean => archNode().getObjectByName('arch swirl')?.visible ?? false;
-
 /** The arch on screen, a little round it. */
 function archArea() {
   const { x, z } = VILLAGE_ARCH;
@@ -93,9 +88,10 @@ function archArea() {
 
 /** How long the arch takes to build, by the browser's clock (ms): one more of it, out of the scene. */
 function archBuildMs(): number {
-  const mats = { timber: new LitMaterial(), iron: new LitMaterial() };
+  const wood = new LitMaterial();
+  const M = { freeTimber: wood, freePlanks: wood, logs: wood, iron: new LitMaterial() };
   const began = window.__labClock.realNow();
-  buildArch(new Node(), mats, ['Highwarden', 'till the road is dug'], []);
+  gatehouse({ scene: new Node(), M, updaters: [] });
   return window.__labClock.realNow() - began;
 }
 
@@ -161,7 +157,7 @@ export async function castleSwitch(lab: Lab, { canary, film, parts }: CastleSwit
     }
   };
 
-  /** At the dark arch: used, switched on on its card, lit. */
+  /** Press E at the shut gate, then enable the castle from its card. */
   const atTheArch = async (): Promise<void> => {
     const takes = archBuildMs();
     said(`the arch is built in ${takes.toFixed(1)} ms`, takes > ARCH_MS && `past ${ARCH_MS} ms of every player's boot`);
@@ -169,12 +165,12 @@ export async function castleSwitch(lab: Lab, { canary, film, parts }: CastleSwit
     await stored('off', true);
     await atArch();
     const arch = villageObject('castleArch')!;
-    said('off: the arch stands dark', lit() && 'its swirl is lit');
+    said('off: the gate is shut', gateOpen() && 'both leaves open');
     const label = (): string => labelSays(arch).says;
     const tries = (): boolean => /\bTry\b/.test(label());
     said(`off: its label "${label()}"`, !tries() && 'it offers the way in');
     said('off: in reach', objectNear()?.id !== arch.id && `${objectNear()?.id ?? 'nothing'} is`);
-    await picture('dark');
+    await picture('shut');
     // (filmed at a reader's pace: the arch looked at, the card read, the pointer on its button before it's pressed)
     await frames(film ? 60 : 20);
     await frames(2, ['e']);
@@ -182,7 +178,7 @@ export async function castleSwitch(lab: Lab, { canary, film, parts }: CastleSwit
     const told = noticeSays();
     said(`off: used, it says "${told?.words ?? ''}"`, !told ? 'no card came'
       : !/Settings > Beta features > Castle/.test(told.words) && 'not where it is switched on');
-    await picture('dark arch used', true);
+    await picture('shut gate used', true);
     if (canary) await pressNotice(lab, '.bn-no');
     else if (told) {
       if (film) await lab.mouseTo(middleOf(document.querySelector('#beta-notice .bn-yes')!));
@@ -190,10 +186,10 @@ export async function castleSwitch(lab: Lab, { canary, film, parts }: CastleSwit
       await pressNotice(lab, '.bn-yes');
     }
     await frames(EASED);
-    said('switched on on the card: the arch lights', !(betaOn('castle') && lit()) && 'it stays dark');
+    said('switched on from the card: the gate opens', !(betaOn('castle') && gateOpen()) && 'it stays shut');
     said('switched on: kept', localStorage.getItem(ENTRY) !== 'on' && 'nothing is stored');
-    said(`switched on: its label "${label()}"`, tries() && 'it offers no way in');
-    await picture('lit');
+    said('switched on: open road', (labelSays(arch).shown || objectNear()?.id === arch.id) && 'still a door');
+    await picture('open');
     await frames(film ? 45 : 0);
     if (film) return;
     // (another tab of the game: it writes the choice, and this one hears of it)
@@ -201,8 +197,8 @@ export async function castleSwitch(lab: Lab, { canary, film, parts }: CastleSwit
       localStorage.setItem(ENTRY, side);
       if (!canary) dispatchEvent(new StorageEvent('storage', { key: ENTRY, newValue: side }));
       await lab.step(EASED);
-      const wrong = lit() !== (side === 'on');
-      const did = side === 'on' ? 'lights' : 'goes dark';
+      const wrong = gateOpen() !== (side === 'on');
+      const did = side === 'on' ? 'opens' : 'closes';
       said(`switched ${side} in another tab: the arch ${did}`, wrong && 'it does not');
     }
   };
@@ -219,7 +215,7 @@ export async function castleSwitch(lab: Lab, { canary, film, parts }: CastleSwit
     const off = Math.hypot(G.player.pos.x - VILLAGE_ARCH.x, G.player.pos.z - VILLAGE_ARCH.z);
     said(`switched off ${where}: back before the arch`, room ? `he's in ${room} still`
       : G.arena.place !== 'village' ? `he's in ${G.arena.place}` : off > BESIDE && `${off.toFixed(1)} m from it`);
-    said(`switched off ${where}: the arch dark`, lit() && 'it is lit');
+    said(`switched off ${where}: the gate shut`, gateOpen() && 'it is open');
     const left = leftUp?.();
     if (left !== undefined) said(`switched off ${where}: nothing of the board stays up`, !!left && `${left} still up`);
     await lab.step(1, () => ({ keys: ['w'] }));
@@ -459,7 +455,7 @@ export async function castleSwitch(lab: Lab, { canary, film, parts }: CastleSwit
       if (wrong && !canary) problems.push(`switched ${k + 1} times: it isn't as it was last switched`);
     }
     await lab.step(EASED);
-    const planted = canary ? archNode().clone() : null;
+    const planted = canary ? roadGate().clone() : null;
     if (planted) G.scene.add(planted);
     const after = counts();
     planted?.removeFromParent();
@@ -471,7 +467,7 @@ export async function castleSwitch(lab: Lab, { canary, film, parts }: CastleSwit
     if (after.bytes > before.bytes * 1.01) problems.push('switched: more is held on the GPU');
     said('switched: no pipeline first asked for in play', PIPELINES.late > late && `${PIPELINES.late - late} were`);
     said(`switched: no frame past ${SLOW_MS} ms`, slowest > SLOW_MS && `one took ${slowest.toFixed(0)}`);
-    said('switched: the arch lit again', !lit() && 'it is dark');
+    said('switched: the gate open again', !gateOpen() && 'it is shut');
   };
 
   await toVillage(lab);
@@ -495,7 +491,7 @@ export async function castleSwitch(lab: Lab, { canary, film, parts }: CastleSwit
   }
   if (!canary) return { text: lines.join('\n'), problems, moments };
   const plants: [Part, string][] = [
-    ['arch', 'the arch lights'], ['within', 'back before the arch'], ['within', 'its ward let go'],
+    ['arch', 'the gate opens'], ['within', 'back before the arch'], ['within', 'its ward let go'],
     ['board', 'nothing of the board stays up'], ['told', 'told, isn\'t again'], ['under', 'it\'s no dialog'],
     ['under', 'the mouse looks'], ['under', 'Escape pauses'], ['over', 'something is left'],
   ];

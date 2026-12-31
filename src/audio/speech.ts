@@ -1,4 +1,4 @@
-import { audioContext, effectsOutput } from '../core/audio';
+import { audioContext, effectsOutput, volumeSettings } from '../core/audio';
 import type { CastleSpeaker } from '../data/castle';
 import type { RoomId } from '../data/houses';
 import { feelingsOf, moodAt, wordsOf, type Feeling, type Mood } from '../data/moods';
@@ -6,6 +6,7 @@ import { type Node, Vec3 } from '../engine/api/index.ts';
 import { on } from '../events';
 import { G } from '../state';
 import { castleHeads } from '../world/castle/talking';
+import { dialogueReader } from './dialogueReader';
 import { rest, type SpeechPose } from './hollis/poses';
 import { feltIn, type Said } from './lips';
 import { decode, type AudioFiles } from './recording';
@@ -50,6 +51,7 @@ let space: VoiceRoom | null = null;
 
 // A new room may already have started its greeting in another listener.
 on('roomShown', room => {
+  dialogueReader.stop();
   // (a goodbye said to the end is heard through the door behind the hero, fainter)
   if (current?.line.lasts && current.sound && !room) {
     current.sound.gain.gain.setTargetAtTime(0.5, current.sound.source.context.currentTime, 0.15);
@@ -70,6 +72,8 @@ export function speaksFrom(who: Speaker, head: () => Node | null): void { heads[
 
 /** Match the scene or a recording URL, including a queued chess response. */
 export const speaking = (sceneOrUrl?: string): boolean =>
+  (sceneOrUrl === undefined || sceneOrUrl === 'shop') && dialogueReader.active('shop') ||
+  (sceneOrUrl === undefined || sceneOrUrl === 'talk') && dialogueReader.active('talk') ||
   !!current && (sceneOrUrl === undefined || current.scene === sceneOrUrl ||
     current.line.url === sceneOrUrl || current.after?.url === sceneOrUrl);
 
@@ -78,6 +82,7 @@ export const speaking = (sceneOrUrl?: string): boolean =>
  *  the pace of a man mid-sentence for good, his mugs never cleared (#1689). */
 export function addressing(who: Speaker): boolean {
   if (STAGED.speaker) return STAGED.speaker === who;
+  if (who === 'odo' && dialogueReader.counterPose()) return true;
   const sound = current?.speaker === who && current.sound;
   if (!sound || sound.source.context.state !== 'running') return false;
   const now = sound.source.context.currentTime;
@@ -118,6 +123,10 @@ function placeVoice(space: VoiceRoom, who: Speaker, start: boolean): void {
 
 /** A frame of whoever speaks here: where his voice comes from, and how he looks. */
 export function stepVoice(dt: number): void {
+  if (dialogueReader.active('street') || dialogueReader.active('talk') || dialogueReader.active('shop')) {
+    const { master, effects } = volumeSettings();
+    if (!master || !effects || G.paused) dialogueReader.stop();
+  }
   if (space && current?.sound) placeVoice(space, current.speaker, false);
   feel(dt);
 }
@@ -168,10 +177,13 @@ function moodHeard(told: NonNullable<typeof telling>, of: Said, seconds: number)
 
 export function speechPose(who: Speaker = 'scholar'): SpeechPose {
   const s = current?.speaker === who && current.sound;
-  return s ? current!.line.said.pose(s.source.context.currentTime - s.at) : rest;
+  if (s) return current!.line.said.pose(s.source.context.currentTime - s.at);
+  return who === 'odo' ? dialogueReader.counterPose() ?? rest : rest;
 }
 
 export function hush(scene?: Scene): void {
+  if (!scene) dialogueReader.stop();
+  else if (scene === 'talk' || scene === 'shop') dialogueReader.stop(scene);
   if (!current || (scene && current.scene !== scene)) return;
   const { sound, abort } = current;
   current = null;

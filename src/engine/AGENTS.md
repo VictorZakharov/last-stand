@@ -88,6 +88,9 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md).
   geometry. Small or unusual layouts still work through the ordinary upload.
 - `ahead.ts` requests room layer variants at handover on WebGL2. The first live scene walk otherwise ran synchronous `ready_material_layers` work inside the render span after the engine timer had stopped. WebGPU keeps its late requests. Keep the live scene walk and the `ROOMS.ready` gate for both.
 - `draws.ts` can replace a skinned draw's mesh in place when the only changes in `underOf` are the mesh and its identical shadow ID. A separate caster, range, group, changed bindings or tape capture needs the full record path.
+- `clusterRows.ts` records the world transform used to upload static instances. At either road crossing the
+  village or castle parent moves. Refresh the rows before cutting the visible batch, including after a warm-up
+  that installed one dummy row. Compare matrices, as updating a frozen parent can dirty an unchanged transform.
 - `draws.ts` watches shared parts through Bulwark's `UseWatch` binding. Replacing an instance
   buffer must notify even at equal versions. Count crossing zero changes the draw, while a tint or
   matrix upload can reuse its set id. Every input must notify, or explicitly request polling in

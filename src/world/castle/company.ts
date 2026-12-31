@@ -11,10 +11,11 @@ import { COURT, FRONT, FRONT_FOOT, KEEP_FLOOR, STEP } from '../../data/castlePla
 import { Box3, Color, Frustum, Mat4, Node, Vec3 } from '../../engine/api/index.ts';
 import { particles } from '../../fx/particles';
 import { hourNow } from '../../game/clock';
+import { weather } from '../../game/weatherState';
 import { G } from '../../state';
 import type { Obstacle } from '../../types';
 import { clamp, damp, rand } from '../../util';
-import { groundHeight, onStorey, setAloft, standsAloft, upperFloor } from '../ground';
+import { groundHeight, onStorey, standsAloft, upperFloor } from '../ground';
 import { visitor } from './visitor';
 import { keepApart } from '../rooms';
 import { wayTo } from '../walkPath';
@@ -41,17 +42,21 @@ import { mealAt } from './kitchenIssue';
 import { Linen } from './linen';
 import type { CastleMats } from './mats';
 import { Orders } from './orders';
+import { porterFooting } from './porterFooting';
 import { Register } from './register';
 import { Routine } from './routine';
 import { DoorWatch, Sentry, watchTurn, type Passage } from './sentry';
 import { HallService, NAPKIN, PITCHER } from './serving';
 import { SwordWork } from './swordWork';
+import { shelterRoute } from './stormCover';
+import { StoresBook } from './storesBook';
 import { castleBodies, castleHeads, castleTalk } from './talking';
 import { ToolRest } from './toolRest';
 import { APPROACH, FORK, RACK } from './toolStations';
 import { wetSteps } from './wetSteps';
 import { Treads } from './treads';
 import { FOOT_Z } from './wardQueue';
+import { wardTalk } from './wardTalk';
 import { YOKE } from './yoke';
 import { WaterRun } from './waterRun';
 import { yokeTraffic } from './yokeTraffic';
@@ -64,6 +69,8 @@ export interface Built {
   swing?: (open: number) => void;
   hallDoor?: HallDoor;
   storey?: Node;
+  /** The upper rooms and cellars both use the whole room as their storey. */
+  floorId?: 'castleHigh' | 'castleCellars';
   horses?: Horse[];
   dough?: Node;
   linen?: Node;
@@ -149,6 +156,9 @@ class Walker {
   private readonly palms?: [PalmTurn, PalmTurn];
   private readonly register?: Register;
   private readonly sword?: SwordWork;
+  private readonly book?: StoresBook;
+  private readonly benchFeet?: ReturnType<typeof porterFooting>;
+  private alongBench = 0;
   private readonly hammer?: Node;
   private readonly rest?: ToolRest | Register['stand'];
   private readonly prints?: ReturnType<typeof wetSteps>;
@@ -158,6 +168,8 @@ class Walker {
   private breakTime = 0;
   private returningYoke = false;
   private detour: (Stop & { backwards?: boolean })[] = [];
+  private shelter?: ReturnType<typeof shelterRoute>;
+  private shelterRetry = 0;
   private asleep = false;
   private post?: Obstacle;
   private stop = 0;
@@ -176,6 +188,7 @@ class Walker {
   constructor(readonly body: Body, readonly id: CastleSpeaker | Livery, private round: readonly Stop[],
     readonly up: number, private readonly carried: Carry | null, start: number, private readonly built: Built,
     private readonly second: boolean, private readonly tools: Node[], private readonly routine: Routine, private readonly bow: boolean,
+    private readonly chat: ReturnType<typeof wardTalk>,
     private readonly orders?: Orders, private readonly gallery?: GalleryService, private readonly tether?: Jess) {
     const [first] = round;
     this.level = up;
@@ -215,6 +228,10 @@ class Walker {
     body.root.rotation.y = this.facing;
     if (id === 'smith' || id === 'gardener' || id === 'quartermaster' || id === 'carrier') {
       this.rest = new ToolRest(body, built.group, built.mats, first, id);
+      if (id === 'quartermaster') {
+        this.book = new StoresBook(body, built.group, built.mats);
+        this.benchFeet = porterFooting(body);
+      }
       if (id === 'carrier') {
         for (const side of [-1, 1]) built.obstacles.push({
           x: RACK.at[0] + FORK.post, z: RACK.at[1] + side * FORK.side, r: 0.19, h: FORK.y, aloft: false,
@@ -272,6 +289,7 @@ class Walker {
       : next === 'supper' ? supperSpot(this.id)! : home;
     const facing = inside ? Math.sign(x) * Math.PI / 2 : Math.atan2(PLACES.fire.x - x, PLACES.fire.z - z);
     this.shift = next;
+    this.alongBench = 0;
     if (this.id === 'falconer') {
       FIST.held = false;
       FIST.whistle = 0;
@@ -286,6 +304,19 @@ class Walker {
     }
     this.stop = 0;
     this.detour = [];
+    this.shelter = undefined;
+    this.shelterRetry = 0;
+    // The gatehouse patrol changes watch up on the roof. It has no
+    // connection to the shift walking through the keep's front door.
+    if (this.up && !inside && this.round.length > 1) {
+      this.present(next === 'work');
+      this.walking = false;
+      this.done = this.speed = 0;
+      [this.at.x, this.at.z] = this.round[0].at;
+      this.facing = this.round[0].facing;
+      this.body.gait.place();
+      return;
+    }
     // Fixed sentries are relieved at the post.
     if (this.round.length === 1 || first) {
       this.present(next !== 'sleep');
@@ -341,7 +372,7 @@ class Walker {
     }
     this.circuit?.use(dt);
     const speaks = this.id in FOLK_NOW;
-    const talked = castleTalk.with === this.id;
+    const addressed = castleTalk.with === this.id;
     const { sentry } = this;
     const next = sentry ? (sentry.awake ? 'work' : 'sleep') : duty(this.id, hour, this.second);
     if (sentry && !sentry.awake) {
@@ -349,7 +380,7 @@ class Walker {
       this.facing = 0;
     }
     const hall = this.round.length > 1 ? this.built.hallDoor : undefined;
-    const door = this.round.length > 1 ? watch ?? hall : undefined;
+    const door = this.round.length > 1 && !this.up ? watch ?? hall : hall;
     const landing = hall ? HALL_STEP : LANDING;
     if (this.passage?.finished) {
       this.passage = undefined;
@@ -375,8 +406,19 @@ class Walker {
     if (this.id === 'carrier') this.delivering = delivering && !this.circuit?.away && this.stop === 2
       && (this.walking || this.done < this.round[2].secs / 3);
     const handsFull = delivering || this.returningYoke || grooming || hawking || this.routine.loaded || this.sword?.occupied || this.linen?.occupied
-      || this.linen?.recovering || this.bread?.occupied || this.kettle?.occupied
+      || this.book?.occupied || this.linen?.recovering || this.bread?.occupied || this.kettle?.occupied
       || this.keys?.occupied || this.register?.occupied || this.orders?.occupied || this.service?.occupied || this.gallery?.occupied;
+    // The shared conversation cannot hold up a relief, a delivery or a
+    // door. A passer-by can get a brief answer during work without freezing
+    // a load, a ladle or a swinging hammer in mid-air.
+    // A tool put away for supper is no longer a handoff in progress.
+    const occupied = !!(handsFull || this.orders?.attending || this.routine.action
+      || rest && !rest.carrying && this.shift === 'work');
+    const ready = !this.asleep && this.shift === next && next !== 'sleep' && !this.passage && !this.changingFloors
+      && (!rest?.closing || !!this.shelter && rest.packed) && (!sentry || sentry.arrived && !sentry.route && !watch?.changing)
+      && (!this.walking || !this.detour.length && !this.shelter && !this.great && !this.yoke);
+    const chatting = this.chat.step(dt, ready, occupied || this.walking);
+    const talked = addressed || chatting && !occupied;
     if (next !== 'work' && this.breakTime && rest?.packed) this.breakTime = 0;
     const leaving = this.shift === 'work' && next !== 'work' && rest && !rest.packed;
     // Finish the current sheet before supper. From the shelves, follow the
@@ -399,11 +441,13 @@ class Walker {
       this.walking = true;
       rest.closing = true;
     }
-    if (this.breakTime && rest?.packed && !talked) {
+    const shower = !!this.built.horses && weather.shelter && next === 'work' && this.shift === 'work';
+    if (this.breakTime && rest?.packed && !talked && !shower) {
       this.breakTime = next === 'work' ? Math.max(0, this.breakTime - dt) : 0;
       if (!this.breakTime) rest.closing = false;
     }
-    if (!leaving && (this.shift !== next || rest?.closing && !this.breakTime) && !talked && !this.passage && !handsFull
+    const filing = !!this.book && this.shift === 'work' && this.stop >= 4;
+    if (!leaving && (this.shift !== next || rest?.closing && !this.shelter && !filing && !this.breakTime) && !talked && !this.passage && !handsFull
         && !this.changingFloors && !watch?.stairs.has(at)) {
       if (door && this.asleep) {
         if (Math.hypot(heroAt.x - landing.at[0], heroAt.z - landing.at[1]) < HERO.stops) return;
@@ -418,16 +462,17 @@ class Walker {
       }
     }
     if (this.asleep) return;
-    const handling = this.shift === 'work' && rest && !rest.carrying;
+    if (filing && this.stop === 4 && !this.walking) rest!.closing = true;
+    const handling = this.shift === 'work' && rest && !rest.carrying && !(filing && rest.packed);
     const near = Math.hypot(heroAt.x - at.x, heroAt.z - at.z);
-    // Wall sentries have a single fixed post. Sample their idle motions at
+    // Wall sentries spend most of their time at a post. Sample their idle motions at
     // different phases from afar, keeping attendance and close views live.
-    if (this.up && !this.built.storey && this.id === 'guard' && this.round.length === 1) {
+    if (this.up && !this.built.storey && this.id === 'guard') {
       const eye = G.camera?.position;
       const rate = eye && (!body.root.visible || !watchInView(body.root.position)) ? 4 : 12;
       const tick = Math.floor(t * rate + this.watchOffset % 1);
       if (this.watchRate === rate && this.lastWatchTick === tick && near > 14 && eye && Math.hypot(eye.x - at.x, eye.z - at.z) > 14
-        && !this.walking && !sentry?.route && !this.detour.length && !talked && !body.root.userData.rehearse && dt > 0) {
+        && !this.walking && !sentry?.route && !this.detour.length && !talked && !chatting && !body.root.userData.rehearse && dt > 0) {
         this.unposed += dt;
         return;
       }
@@ -439,7 +484,51 @@ class Walker {
     const clearDoor = hall && at.z > 10 && Math.abs(at.x) < 1.2;
     const travelling = this.changingFloors;
     const yielding = this.great && hall?.west(at, travelling || !!this.gallery);
-    const waits = speaks && (talked || (!travelling && !this.passage && this.shift !== 'sleep' && !clearDoor && near < HERO.waits));
+    // Finish a stroke and let Needle land. If another shower catches a
+    // return walk, keep the remaining corners back to the original job.
+    const home = this.shelter?.home === this.detour;
+    const garden = this.id === 'gardener';
+    this.shelterRetry = shower ? Math.max(0, this.shelterRetry - dt) : 0;
+    if (shower && (!this.shelter || home) && !this.shelterRetry && dt > 0 && this.round.length > 1
+      && (!rest || garden && (rest.carrying || rest.packed)) && !this.passage && (!this.detour.length || home)
+      && !talked && (!handsFull || garden && rest instanceof ToolRest && rest.shearsClosed)
+      && !this.orders?.attending && !travelling
+      && (!this.tether || FIST.held && !FIST.airborne)) {
+      const shelter = shelterRoute(this.id, at.x, at.z, this.walking);
+      if (shelter === null) this.shelterRetry = 1.5;
+      else if (shelter) {
+        if (home) shelter.home.push(...this.detour);
+        this.shelter = shelter;
+        if (garden && rest && !rest.packed) {
+          // Clip the closed shears to the apron before taking the first step.
+          rest.closing = true;
+          this.detour = [{ at: [at.x, at.z], facing: this.facing, deed: 'stand', secs: Infinity }];
+        } else this.detour = shelter.out;
+        this.walking = true;
+        this.done = 0;
+      }
+    }
+    if (this.shelter && !talked && !this.walking && next === 'work' && (!garden || rest?.packed)) {
+      if (!shower && this.detour === this.shelter.out) {
+        this.detour = this.shelter.home;
+        this.walking = true;
+        this.done = 0;
+      } else if (garden && rest && this.detour !== this.shelter.out && !home && shower) {
+        this.detour = this.shelter.out;
+        this.walking = true;
+      } else if (!shower) {
+        if (garden && rest) {
+          rest.closing = false;
+          // A brief shower can end during the transfer to the clip.
+          if (!home) {
+            this.detour = [];
+            this.walking = true;
+          }
+        }
+        this.shelter = undefined;
+      }
+    }
+    const waits = talked || (speaks && !this.shelter && !travelling && !this.passage && this.shift !== 'sleep' && !clearDoor && near < HERO.waits);
     if (sentry?.route) {
       for (const at of sentry.route) this.detour.push({ at, facing: 0, deed: 'stand', secs: 0 });
       sentry.route = undefined;
@@ -449,12 +538,15 @@ class Walker {
       (this.shift === 'sleep' ? stop.secs === Infinity : stop === STAIR_FOOT);
     const leavingArch = sentry ? watch?.leavingArch(sentry) : this.passage && this.shift !== 'sleep';
     if (sentry && !sentry.arrived && (at.x !== stop.at[0] || at.z !== stop.at[1])) this.walking = true;
+    const across = this.walking ? this.alongBench : 0;
+    const firstStep = !this.speed;
     let wanted = 0, face = stop.facing;
     if (this.walking) {
       const dx = stop.at[0] - at.x, dz = stop.at[1] - at.z;
       const left = Math.hypot(dx, dz);
       const way = Math.atan2(dx, dz);
-      const rounding = (travelling && at.z < FOOT + 1.35 && at.x >= -5.9)
+      const rounding = !!this.shelter || (filing && rest?.packed) || (travelling && at.z < FOOT + 1.35 && at.x >= -5.9)
+        || (sentry && stop === this.detour[0] && stop.at[1] >= FRONT.wall && stop.at[1] < FRONT.edge)
         || (this.treads && Math.hypot(at.x, at.z - FOOT_Z) < 1.04);
       const corner = rounding && stop === this.detour[0] && !stop.secs;
       const queued = !this.passage && (hall && this.shift === 'sleep' && stop.secs === Infinity && hall.wait(at, left, dt)
@@ -492,7 +584,7 @@ class Walker {
         // Step back from the pipes before swinging the yoke round. The gait and obstacle
         // checks still need the direction of travel, even when it is behind his shoulders.
         const backing = stop === this.detour[0] && this.detour[0].backwards;
-        face = backing ? stop.facing : way;
+        face = across ? stop.facing + 0.12 * across : backing ? stop.facing : way;
         if (corner) {
           const next = this.detour[1] ?? sentry?.target ?? this.round[this.stop];
           face = stairTurn(way, left, stop.at, next.at);
@@ -513,14 +605,17 @@ class Walker {
         // for a turn onto the stair, without coming to a stop on the paving.
         const approach = leavingArch ? 0.72 : corner || (this.treads || this.great) && !sentry && !stop.secs ? 0.46 : 0.12;
         const nearStair = travelling && at.z < FOOT + 1.1;
-        const pace = backing ? 0.62 : nearStair ? 0.72 : steps && sentry ? 0.74 : PACE.walk;
+        // Trade the two pivots for a slower sideways walk. Preserve the
+        // writing start and the longer return to the sword saddles.
+        const pace = across ? (across < 0 ? 0.45 : 0.34) : backing ? 0.62 : nearStair ? 0.72 : steps && sentry ? 0.74
+          : this.shelter && shower ? 1.4 + 0.1 * this.poseOffset : PACE.walk;
         if ((turned || rounding && this.speed > 0.28) && !waits && !blocked)
           wanted = Math.min(turned ? pace : 0.43, approach + left * 2.2);
         else if (waits) face = Math.atan2(heroAt.x - at.x, heroAt.z - at.z);
       }
       // A visitor can halt this step outright. Let FolkGait settle from the
       // actual stop rather than driving its cycle with a second, coasting speed.
-      this.speed = talked || blocked ? 0 : damp(this.speed, wanted, PACE.ease, dt);
+      this.speed = addressed || blocked ? 0 : damp(this.speed, wanted, PACE.ease, dt);
       const step = Math.min(this.speed * dt, left);
       if (left > 1e-4) {
         at.x += (dx / left) * step;
@@ -545,7 +640,9 @@ class Walker {
       if (!talked && !handling && !this.linen?.recovering && Math.abs(between(this.facing, face)) < 0.35) this.done += dt;
       const giveWay = this.id === 'carrier' && this.shift === 'work' && this.done >= stop.secs &&
         (stop.deed === 'draw' || stop.deed === 'stand' && !this.circuit?.away) && waterWait(hour, stop.deed === 'draw');
-      if (this.done >= stop.secs && !talked && this.round.length > 1 && !waits && !giveWay && !closingDesk) {
+      // Maud can stay by her forge, Isolde at her sheltered desk.
+      const underRoof = shower && (this.id === 'smith' && this.stop === 1 || this.id === 'castellan' && this.stop === 0);
+      if (this.done >= stop.secs && !underRoof && !talked && this.round.length > 1 && !waits && !giveWay && !closingDesk) {
         if (stop.via) for (const at of stop.via) {
           const backwards = stop.deed === 'draw' && at === stop.via[0];
           this.detour.push({ at, deed: 'stand', facing: stop.facing, secs: 0, backwards });
@@ -554,7 +651,7 @@ class Walker {
           this.returningYoke = this.circuit.away;
           this.round = this.circuit.dispatch(hour);
           const restFor = this.circuit.trips % 3 === 0 ? 13 + 3 * (this.circuit.trips % 4) : 0;
-          const pause = Math.max(restFor, this.circuit.waitForSpace);
+          const pause = Math.max(restFor, this.circuit.waitForSpace, shower ? 1 : 0);
           if (pause && next === 'work') {
             // Set down the empty beam in both forks and actually rest the shoulders.
             this.detour.push(APPROACH, RACK);
@@ -563,7 +660,22 @@ class Walker {
             this.breakTime = pause;
           }
         }
+        // Only step sideways on a direct trip along this bench. An
+        // inspection round goes via the opposite wall and needs a turn.
+        if (this.book) this.alongBench = this.stop === 6 ? 1 : 0;
         this.stop = (this.stop + 1) % this.round.length;
+        if (this.book && this.shift === 'work') {
+          if (this.stop === 4 && !this.book.due(hour)) this.stop = 0;
+          if (this.stop === 5) {
+            if (this.book.inspection(hour)) {
+              this.detour.push({ at: this.round[5].via![0], facing: 0, deed: 'stand', secs: 0 });
+            } else {
+              this.stop = 6;
+              this.alongBench = -1;
+            }
+          }
+          if (this.stop === 0 && next === 'work') rest!.closing = false;
+        }
         this.walking = true;
       }
     }
@@ -573,12 +685,22 @@ class Walker {
     // Linen has its own lay-down and pickup on interruption. Keep rigid tools in
     // the working pose while the speaker looks up, including a blade mid-stroke.
     const desk = this.shift === 'work' && (this.orders?.attending || (!!this.register && !!this.routine.action));
-    const holding = talked && (handling || this.routine.loaded || this.sword?.occupied || desk
+    const holding = talked && (handling || this.routine.loaded || this.sword?.occupied || this.book?.occupied || desk
       || this.keys?.occupied || hawking || grooming);
-    if (talked && !holding) {
+    if (addressed && !holding) {
       const seenBy = G.talkEye ?? heroAt;
       face = Math.atan2(seenBy.x - at.x, seenBy.z - at.z);
-    }
+    } else if (chatting && !occupied && !holding && this.id === 'guard' && this.chat.listener) {
+      // A visitor on the wall walk approaches from behind. Keep the post,
+      // turn just enough to meet their eyes, and leave the last part to the
+      // neck. Measure from the current stance so crossing behind the archer
+      // doesn't reverse the pivot as the bearing passes through ±π.
+      const visitor = this.chat.listener;
+      const offset = between(this.facing, Math.atan2(visitor.x - at.x, visitor.z - at.z));
+      // A patrol keeps the walking flag while paused. Settle the last
+      // stride before pivoting, without waiting for the next stop.
+      face = this.speed > 0.14 ? this.facing : this.facing + offset - clamp(offset, -0.58, 0.58);
+    } else if (chatting && this.walking && !occupied) face = this.facing;
     // Give the trailing foot time to come round during a turn on the spot.
     const turn = damp(0, between(this.facing, face), PACE.turn, dt);
     if (!this.yoke?.blocked(heroAt, undefined, between(this.facing, face))) {
@@ -606,7 +728,11 @@ class Walker {
     if (sentry && this.post) {
       this.post.x = at.x;
       this.post.z = at.z;
-      if (!leavingArch) sentry.arrived = !this.walking && Math.abs(between(this.facing, stop.facing)) < 0.09;
+      // A planted sentry turning to answer is still on post. A relief
+      // revokes the cue before the next walk or turn to take up duty.
+      if (!leavingArch && !chatting) {
+        sentry.arrived = !this.walking && Math.abs(between(this.facing, stop.facing)) < 0.09;
+      }
     }
     doing.speed = this.speed;
     doing.goal = this.goal;
@@ -639,7 +765,7 @@ class Walker {
       const rate = POSED.always || distance <= 10 || crossing || this.passage || !eye ? 0
         : !watchInView(body.root.position) ? 8 : distance > 20 ? 20 : 0;
       const tick = Math.floor(t * rate + this.poseOffset);
-      if (rate && !talked && !handling && dt > 0 && !body.root.userData.rehearse && previous === routine.name &&
+      if (rate && !talked && !chatting && !handling && dt > 0 && !body.root.userData.rehearse && previous === routine.name &&
           this.watchRate === rate && this.lastWatchTick === tick) {
         this.unposed += dt;
         this.yoke?.sync();
@@ -722,13 +848,21 @@ class Walker {
       else if (rest.packed) doing.left = doing.right = null;
     }
     if (this.sword && rest!.held) this.sword.reach(body, routine, doing);
+    this.book?.reach(routine, doing, hour);
+    if (this.book && busy && this.stop === 5) this.book.checkRack(doing, this.done);
+    if (across && !talked && !waits) {
+      // Let the feet follow the velocity, while he looks down at the
+      // next tool rather than out along the aisle.
+      doing.look = this.lookAt.set(stop.at[0] - 0.14, y + 0.95, stop.at[1] + 0.46);
+      doing.turn = 0.15 * across * Math.min(1, this.speed * 3);
+    }
     if (holding) doing.look = G.talkEye ?? this.lookAt.set(heroAt.x, this.high() + FACE, heroAt.z);
     this.kettle?.reach(body, routine, doing, dt);
     if (this.bread && routine.action === 'season') this.kettle?.season(body, routine.u, doing);
     // The last turn onto the landing can outlast the crossing phase.
     doing.stair = crossing || (sentry && (at.z < FRONT.edge - 0.56 || at.z > FRONT_FOOT + 0.62))
       ? this.treads : great;
-    if (watching && !talked && !holding && this.built.horses && !this.walking) {
+    if (watching && !talked && !holding && !this.keys?.occupied && !sentry?.partner && this.built.horses && !this.walking) {
       const trip = caravanRound(hourNow());
       if (trip.open) {
         const watchingCart = passingLoad(trip.time, body, this.lookAt);
@@ -738,7 +872,18 @@ class Walker {
         }
       }
     }
-    body.pose(dt, t + this.up, doing, true);
+    if (this.built.horses && weather.rain > 0 && !talked && !handsFull && !holding && !handling && !doing.gripped &&
+        !routine.action && !crossing && !this.passage && (this.walking || !this.shelter && !this.orders && !this.hammer)) {
+      // A sentry lowers his chin into the gust but retains his grip.
+      const wind = weather.gust * Math.cos(this.facing);
+      doing.nod = (doing.nod ?? 0) + weather.rain * (0.094 + 0.085 * Math.abs(wind));
+      if (!this.carried && !doing.left && !doing.right) {
+        doing.roll = (doing.roll ?? 0) + 0.05 * wind * weather.rain;
+        doing.lean += 0.07 * weather.rain * Math.min(1, this.speed);
+      }
+    }
+    this.chat.pose(dt, t + this.up, doing);
+    if (across) this.benchFeet!(dt, dt <= 0 || firstStep);
     this.prints?.(dt, routine.action === 'lift');
     // These jobs already pose both hands in their grip solver every work frame.
     if (folding) this.linen!.hands(body, routine);
@@ -762,6 +907,7 @@ class Walker {
     if (this.sword) {
       if (rest!.held) this.sword.hands(body);
       else this.sword.belt(body);
+      this.book?.hands();
     }
     this.keys?.fasten(body);
     if (this.palms && (this.register || this.orders)) {
@@ -922,7 +1068,7 @@ export class Company {
   }
 
   /** one body built and stood in the place, what it carries in its hands */
-  private *one(id: CastleSpeaker | Livery, round: readonly Stop[], up: number, start: number, nth = 0, bow = false): Seating {
+  private *one(id: CastleSpeaker | Livery, round: readonly Stop[], up: number, start: number, nth = 0, bow = false, name?: string): Seating {
     const post = postOf(id, round[0].at[0], up, round.length > 1, !!this.built.storey);
     const body = yield* folkSteps(id, undefined, bow ? ARCHERS_POST : post);
     body.root.name = `castle ${id}`;
@@ -941,8 +1087,10 @@ export class Company {
     const tools = mounts.flatMap((node) => node.children).filter((node) => !worn.has(node));
     // Wren keeps the strap on her cuff when she leaves Needle on the block.
     const tether = id === 'falconer' ? new Jess(body, this.built.mats) : undefined;
+    const room = this.built.floorId ?? (this.built.storey ? 'castleKeep' : 'castle');
+    const chat = wardTalk(body, id, { room, role: bow ? 'archer' : id, post: nth, name });
     const walker = new Walker(body, id, round, up, carried, start, this.built, second, tools,
-      new Routine(id, post, !!this.built.storey), bow, orders, gallery, tether);
+      new Routine(id, post, !!this.built.storey), bow, chat, orders, gallery, tether);
     this.joins(body, up ? this.built.storey : undefined);
     this.walkers.push(walker);
     this.lastStep = -Infinity;
@@ -958,8 +1106,8 @@ export class Company {
   }
 
   /** one of the castle's own, there to be talked to from then on */
-  private *speaker({ id, round, up = 0 }: CastleFolk): Seating {
-    yield* this.one(id, round, up, 0);
+  private *speaker({ id, name, round, up = 0 }: CastleFolk): Seating {
+    yield* this.one(id, round, up, 0, 0, false, name);
     FOLK_THERE.add(id);
   }
 
@@ -1022,19 +1170,15 @@ export class Company {
         if (walker.above === up) walker.update(dt, t, watched, hour, this.watch);
       }
     };
-    // The keep stacks two sets of walking routes at different heights. A temporary
-    // onStorey lookup doesn't update the floor cached by the engine's leg solver.
+    // Solve the opposite floor first. The leg solver tracks its temporary floor
+    // independently, so the player's own worker keeps its copy of the ground.
     if (this.built.storey) {
       for (const walker of this.walkers) walker.chooseFloor();
-      try {
-        setAloft(!above);
-        floor(!above);
-      } finally {
-        setAloft(above);
-      }
+      onStorey(!above, () => floor(!above));
       floor(above);
     } else {
-      // The ward's upper sentries never leave their posts. Only the yard has walkers.
+      // The gatehouse watch walks on a level roof. The ward still uses
+      // its own relief for the lower procession.
       this.wardView();
       onStorey(false, () => floor(false));
       onStorey(true, () => floor(true));

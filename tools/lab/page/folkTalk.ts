@@ -7,25 +7,31 @@
 // and check that only its follow-up label changes.
 // It reads the page alone past opening the talk, so it runs on a tree whose lines still come one by one, for its
 // pictures beside this one's. `--canary` holds the replies back, which must be found.
-import { boxOf, realWait, type Lab, type Pictured, type Report } from './lab';
+import { boxOf, middleOf, realWait, type Lab, type Pictured, type Report } from './lab';
 import { G } from '../../../src/state';
+import { heldHour, holdHour } from '../../../src/game/clock';
+import { weather, WeatherState } from '../../../src/game/weatherState';
 import { questOf, questRemaining } from '../../../src/game/hollisQuest';
 import { aloftAt, setAloft } from '../../../src/world/ground';
 import { shopDecor } from '../../../src/world/shopDecor';
 import { SPEAKERS } from '../../../src/data/talk';
-import { villageObject } from '../../../src/game/village';
-import { enterRoom } from '../../../src/game/rooms';
+import { dilemmas } from '../../../src/data/neighbourDilemmas';
+import { goTo, objectNear, spotToUse, villageObject } from '../../../src/game/village';
+import { followSpeaker } from '../../../src/game/followSpeaker';
+import { goInto } from './decorStand';
 import { askAbout, shopShows } from '../../../src/game/decorShop';
 import { talkNode, talkOpen } from '../../../src/ui/screens/talk/talk';
+import { leaveLeftOut } from '../../../src/ui/screens/talk/talkLayout';
 import { toVillage } from './village';
 import { stand, useByE, viewAs } from './houses';
 import { builtFirst } from './roomsEntered';
+import { canvasOf, readOpaque } from './pixels';
+import { undrawn } from './unposed';
 import { touchMode } from './uiTouch';
-import { goTo } from '../../../src/game/village';
 import type { RoomId } from '../../../src/data/houses';
 
 /** Conversation setup for checking the village speakers. */
-export interface FolkTalkOptions { canary: boolean; touch: boolean }
+export interface FolkTalkOptions { canary: boolean; touch: boolean; resident?: string; film?: boolean }
 
 /** the most frames from E to the replies (the card's own fade) */
 const AT_ONCE = 3;
@@ -97,6 +103,8 @@ async function shown(lab: Lab, name: string, frames: number, touch: boolean, out
     out.problems.push(`folktalk: ${name}'s × is ${close.height.toFixed(0)} css px (a finger's ${FINGER_PX})`);
   for (const b of replies()) {
     const r = boxOf(b);
+    // On short touch screens the close button above replaces just this row.
+    if (!r.height && b.classList.contains('leave') && leaveLeftOut() && close.height >= FINGER_PX) continue;
     if (!within(r)) out.problems.push(`folktalk: ${name}'s reply "${words(b)}" leaves the window`);
     if (r.left < close.right && r.right > close.left && r.top < close.bottom - 0.5 && r.bottom > close.top) {
       out.problems.push(`folktalk: ${name}'s reply "${words(b)}" lies under the ×`);
@@ -179,9 +187,93 @@ async function untilOffered(lab: Lab): Promise<number> {
   return frames;
 }
 
+async function residentAdvice(lab: Lab, f: Folk, { film, touch }: FolkTalkOptions,
+  moments: Pictured[], problems: string[]) {
+  const issue = dilemmas[f.id];
+  const select = (b: Element) => touch ? lab.tap(middleOf(b)) : lab.clickOn(b);
+  const rect = { left: 0, top: 0, width: innerWidth, height: innerHeight };
+  let frame = 0, visit = 1;
+  async function hold(n: number) {
+    if (!film) {
+      await undrawn(() => lab.step(n - 3));
+      return lab.step(3);
+    }
+    for (let i = 0; i < n; i += 3) {
+      await lab.step(3);
+      const c = canvasOf(readOpaque(rect));
+      const tile = { view: 'screen', width: c.width, height: c.height, png: c.toDataURL('image/jpeg', 0.93) };
+      moments.push({ label: f.id + visit + '-' + frame++, notes: [], tiles: [tile] });
+    }
+  }
+  async function check(node: string, line?: string) {
+    if (node !== talkNode()) throw Error('Expected ' + node + ', got ' + talkNode() + ': ' + offered());
+    if (line && !says().join(' ').includes(line)) problems.push(node + ': wrong reply ' + says().join(' '));
+    if (touch && !document.body.classList.contains('touch')) problems.push(node + ': lost touch controls');
+    for (const issue of apartProblems()) problems.push(node + ': ' + issue);
+    for (const b of replies()) {
+      const r = boxOf(b);
+      if (!r.height && b.classList.contains('leave') && leaveLeftOut()) continue;
+      if (touch && r.height < FINGER_PX) problems.push(node + ': small touch target ' + words(b));
+      if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) {
+        problems.push(node + ': reply outside the screen: ' + words(b));
+      }
+    }
+    if (!film) moments.push(await lab.screen(f.id + '-' + node));
+  }
+  for (visit = 1; visit <= 2; visit++) {
+    const him = villageObject(f.id)!;
+    if (visit === 2) {
+      await stand(lab, spotToUse(him), Math.PI);
+      await hold(45);
+    }
+    await useByE(lab, him, problems);
+    if (!talkOpen()) {
+      moments.push(await lab.screen(f.id + '-miss'));
+      problems.push('Could not speak to ' + f.name + ' on visit ' + visit + ' at ' + him.at.join(',') +
+        ' from ' + G.player.obj.position.toArray().join(',') + ' in ' + G.arena.room);
+      return;
+    }
+    await hold(film ? (visit === 1 ? 396 : 234) : 108);
+    await check(visit === 1 ? 'hello' : 'returnVisit');
+    const label = visit === 1 ? 'Something on your mind?' : 'How did it go?';
+    const button = replies().find(b => words(b) === label);
+    if (!button) throw Error(label + ' missing from ' + offered());
+    await select(button);
+    if (visit === 1) {
+      await hold(film ? Math.max(240, issue.ask.length * 3.5) : 60);
+      await check('concern', issue.ask);
+      const suggestion = replies().find(b => words(b) === issue.answers[1].label);
+      if (!suggestion) throw Error('The second suggestion is missing: ' + offered());
+      await select(suggestion);
+    }
+    const line = visit === 1 ? issue.answers[1].reply : issue.answers[1].recall;
+    await hold(film ? Math.max(240, line.length * 3.5) : 60);
+    await check(visit === 1 ? 'suggestRight' : 'outcome', line);
+    if (touch) await select(document.querySelector('#talk .tk-close')!);
+    else await lab.step(1, () => ({ keys: ['escape'] }));
+    await hold(105);
+    if (talkOpen()) problems.push('The card stayed open after Escape');
+  }
+}
+
 /** Talk to the villagers and check their presentation. */
 export async function folkTalk(lab: Lab, options: FolkTalkOptions): Promise<Report> {
-  await toVillage(lab);
+  // A cold run follows the local clock. At four in the morning Bram
+  // is asleep, and the player cannot ask for the ledger at his bench.
+  const was = heldHour();
+  const savedWeather = { ...weather };
+  try {
+    holdHour(12);
+    await toVillage(lab);
+    holdHour(12);
+    return await visitResidents(lab, options);
+  } finally {
+    holdHour(was);
+    Object.assign(weather, savedWeather);
+  }
+}
+
+async function visitResidents(lab: Lab, options: FolkTalkOptions): Promise<Report> {
   lab.drawing = true;
   const lines: string[] = [];
   const out = { text: '', problems: [] as string[], moments: [] as Pictured[] };
@@ -190,34 +282,96 @@ export async function folkTalk(lab: Lab, options: FolkTalkOptions): Promise<Repo
     await touchMode(lab);
     goTo(G.player.pos.x, G.player.pos.z);
   }
-  for (const f of FOLK) {
+  const list = options.resident ? FOLK.filter(f => f.name === options.resident && dilemmas[f.id]) : FOLK;
+  if (!list.length) throw Error('Unknown resident: ' + options.resident);
+  for (const f of list) {
+    // Exercise the final stop on the rotunda approach every full visit.
+    // On a short single-resident film leave the outdoor routine alone.
+    if (f.id === 'gardener' && !options.resident) Object.assign(weather, new WeatherState());
     // Reset each conversation to its first ordinary card.
     delete G.profile.talk;
     // Time the ordinary card here. The first conversation and the transition to it are in keeperwelcome.
     if (f.id === 'keeper') G.profile.talk = { keeper: { visits: 1, heard: ['start'] } };
     Object.assign(G.profile.records, { runs: 3, bestWave: f.wave, banked: 1, bestReached: {} });
     if (G.arena.room !== f.room) {
+      G.player.walkTo = null;
       await builtFirst(lab, f.room);
-      enterRoom(f.room);
+      // The library now waits on work from the room builder. Let the
+      // browser deliver its messages as the other house checks do.
+      await goInto(lab, f.room);
     }
-    await lab.until(() => G.arena.room === f.room, 600, `${f.room} never opened`);
     await lab.step(30);
     const rounds = G.arena.rooms.library?.rounds?.();
     if (rounds && f.room === 'library') rounds.hold = true;
     const him = villageObject(f.id)!;
-    // (on the floor they're met on: one of the keep's is up its stairs)
+    // Choose a route from the floor the hero is actually on. Only switch floors at placement.
+    // Starting upstairs at the chronicler's coordinates can put the hero in the guests' furniture.
+    const at = f.room === 'castleKeep' || f.room === 'castle' ? spotToUse(him) : him.stand;
     setAloft(aloftAt(him.floor ?? 0));
-    await stand(lab, him.stand, Math.PI);
-    await lab.step(180);
+    if (f.room === 'castleKeep') {
+      const { breaches, measureBody } = await import('../../../src/entities/models/anatomy');
+      const hero = G.player, model = hero.model, animate = model.animate;
+      let checked = 0, worst = '', peak = 0;
+      model.animate = function(state) {
+        animate.call(this, state);
+        if (!model.joints || state.dead >= 0) return;
+        model.root.updateMatrixWorld(true);
+        const angles = measureBody(model.joints);
+        checked++;
+        for (const b of breaches(angles, 5)) {
+          if (!/^(hip|knee|ankle)/.test(b.name) || b.by <= peak) continue;
+          peak = b.by;
+          worst = b.name + ' ' + b.value.toFixed(1) + '° at tick ' + checked;
+        }
+      };
+      try { await stand(lab, at, Math.PI); }
+      finally { model.animate = animate; }
+      const shift = Math.hypot(hero.pos.x - at[0], hero.pos.z - at[1]);
+      const label = f.name + ' at ' + at.map(v => v.toFixed(2)).join(',');
+      lines.push(label + ': ' + checked + ' standing poses, shifted ' + (shift * 100).toFixed(1) + ' cm');
+      if (!checked) out.problems.push(label + ': no poses after changing floor');
+      if (worst) out.problems.push(label + ': ' + worst);
+      if (shift > 0.05) out.problems.push(label + ': pushed ' + shift.toFixed(2) + ' m while standing');
+    } else await stand(lab, at, Math.PI);
+    if (f.id === 'gardener' && !options.resident) weather.restore({ time: 161, wet: 0.3, next: 180 });
+    await undrawn(() => lab.step(162));
+    await lab.step(18);
     await realWait(50);
+    // Alder can cross the garden for shelter. Odo can be taking the
+    // duster from the far end of his counter, beyond reach from the centre.
+    // Follow the speaker just as goUse does, then press E.
+    if (f.id === 'gardener' || f.id === 'shopCounter') {
+      let from: [number, number] | undefined, steps = 0;
+      await undrawn(async () => {
+        while (steps < 60 * 14 && objectNear() !== him) {
+          const p = G.player;
+          if (!from || !p.walkTo || followSpeaker(p.pos, p.walkTo, from, him.at, him.reach)) {
+            from = [...him.at];
+            goTo(...spotToUse(him));
+          }
+          await lab.step(3);
+          steps += 3;
+        }
+      });
+      G.player.walkTo = null;
+      const goal = G.player.pos;
+      lines.push(f.name + ' approach: ' + steps + ' ticks, target ' + him.at.map(v => v.toFixed(1)).join(', ') +
+        ', distance ' + Math.hypot(him.at[0] - goal.x, him.at[1] - goal.z).toFixed(3));
+    }
     const quest = questOf();
     Object.assign(quest, { started: !!f.pages, done: !!f.done, collected: [] });
     if (f.pages) quest.collected = questRemaining().slice(f.pages === 'some' ? 6 : 0);
     if (f.soldOut) shopShows().forEach((_, i) => shopDecor()?.show(i, null));
     if (f.curio) askAbout(shopShows().findIndex((d) => d !== null));
+    if (options.resident) {
+      await residentAdvice(lab, f, options, out.moments, out.problems);
+      if (!out.problems.length) lines.push(f.name + ': offered advice, heard the answer and recalled it on returning');
+      continue;
+    }
     await useByE(lab, him, out.problems);
     if (!talkOpen()) {
-      out.problems.push(`folktalk: E at ${f.name} opened no talk`);
+      out.problems.push(`folktalk: E at ${f.name} (${him.at}) from ${G.player.pos.toArray()} opened no talk`);
+      out.moments.push(await lab.screen(f.name + '-miss'));
       continue;
     }
     const hold = options.canary ? document.querySelector<HTMLElement>('#talk .tk-replies') : null;
@@ -232,10 +386,12 @@ export async function folkTalk(lab: Lab, options: FolkTalkOptions): Promise<Repo
     }
     if (hold) hold.replaceChildren(...held);
     // (the camera flown to him)
-    await lab.step(FLOWN);
+    await undrawn(() => lab.step(FLOWN - 12));
+    await lab.step(12);
     await shown(lab, f.name, waited, options.touch, out, lines);
     await lab.step(1, () => ({ keys: ['escape'] }));
-    await lab.step(FLOWN);
+    await undrawn(() => lab.step(FLOWN - 6));
+    await lab.step(6);
   }
   const unlisted = Object.keys(SPEAKERS).filter((id) => !FOLK.some((f) => f.id === id));
   if (unlisted.length) out.problems.push(`folktalk: not talked to: ${unlisted.join(', ')}`);

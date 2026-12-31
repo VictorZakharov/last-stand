@@ -6,7 +6,7 @@ import type { collectDecor } from '../../../src/world/castle/decorWorker.ts';
 test('keep worker transfers the hall, hearths and upper rooms with their collision data', async () => {
   // Resolve the same extensionless imports and import.meta.env as the game.
   const vite = await createServer({
-    configFile: false, server: { middlewareMode: true, hmr: false, watch: null },
+    configFile: false, server: { middlewareMode: true, ws: false, hmr: false, watch: null },
     optimizeDeps: { noDiscovery: true }, appType: 'custom',
   });
   try {
@@ -47,7 +47,16 @@ test('keep worker transfers the hall, hearths and upper rooms with their collisi
 
 test('a transferred guard uniform and helm match the locally skinned mesh', async () => {
   const vite = await createServer({
-    configFile: false, server: { middlewareMode: true, hmr: false, watch: null },
+    plugins: [{
+      name: 'hands-without-skin-paint',
+      enforce: 'pre',
+      transform(code, id) {
+        // This geometry test runs without a canvas. Keep the actual sculpt,
+        // rig and bare/gloved switches, skipping only skin texture generation.
+        if (id.endsWith('/models/hands.ts')) return code.replace('wrinkled(m.material as LitMaterial)', 'void 0');
+      },
+    }],
+    configFile: false, server: { middlewareMode: true, ws: false, hmr: false, watch: null },
     optimizeDeps: { noDiscovery: true }, appType: 'custom',
   });
   try {
@@ -67,6 +76,9 @@ test('a transferred guard uniform and helm match the locally skinned mesh', asyn
     const { dressTrunk } = await load('tailoring');
     const { dressLimbs } = await load('limbwear');
     const { dressHelm } = await load('headwear');
+    const { lighten } = await load('lighter');
+    type Hands = typeof import('../../../src/entities/models/hands.ts');
+    const { buildHand, bare } = await vite.ssrLoadModule('/src/entities/models/hands.ts') as Hands;
     const plain = new LitMaterial();
     const materials = { cloth: plain, metal: plain, skin: plain };
     for (const post of [0, ARCHERS_POST]) {
@@ -81,6 +93,20 @@ test('a transferred guard uniform and helm match the locally skinned mesh', asyn
         return { j, dress };
       };
       const local = make(), worker = make();
+      const hand = buildHand(local.j.handL, 1, plain, plain, 1.05, plain);
+      lighten(hand.vis);
+      for (const slot of [hand.skin, hand.bareSkin!, hand.glove, hand.nails]) {
+        assert.ok(slot.userData.drawnOn === slot);
+        slot.geometry.computeBoundingSphere();
+        const bounds = slot.geometry.boundingSphere!;
+        const extra = slot.castShadow ? 8 : 0;
+        assert.ok(bounds.center.length() + bounds.radius + extra < slot.userData.reach);
+        assert.ok(slot.userData.reach <= 0.5 + extra);
+      }
+      bare(hand, true);
+      assert.ok(hand.bareSkin!.visible && !hand.glove.visible);
+      bare(hand, false);
+      assert.ok(!hand.bareSkin!.visible && hand.glove.visible);
       const cut = structuredClone(worker.dress.cut(worker.j));
       const j = rig();
       const live = new Dress(j.root);
@@ -97,6 +123,15 @@ test('a transferred guard uniform and helm match the locally skinned mesh', asyn
       for (const [i, mesh] of expected.entries()) {
         const shape = got[i].geometry;
         assert.equal(got[i].name, mesh.name);
+        // Both paths must hand Bulwark a moving, bounded body. Leaving a
+        // skin without a root means drawing it even behind the camera.
+        assert.ok(mesh.userData.drawnOn === local.j.root);
+        assert.ok(got[i].userData.drawnOn === j.root);
+        shape.computeBoundingSphere();
+        const sphere = shape.boundingSphere!;
+        const extent = sphere.center.length() + sphere.radius;
+        assert.ok(got[i].userData.reach > extent + 8, 'whole outfit and its shadow');
+        assert.ok(got[i].userData.reach < 12, 'finite near-body bound');
         assert.deepEqual(shape.index!.array, mesh.geometry.index!.array);
         for (const [name, attr] of Object.entries(mesh.geometry.attributes)) {
           assert.deepEqual(shape.attributes[name].array, attr.array, name);
@@ -110,7 +145,7 @@ test('a transferred guard uniform and helm match the locally skinned mesh', asyn
 
 test('a wall of books matches the separate covers and pages, including a tilted volume', async () => {
   const vite = await createServer({
-    configFile: false, server: { middlewareMode: true, hmr: false, watch: null },
+    configFile: false, server: { middlewareMode: true, ws: false, hmr: false, watch: null },
     optimizeDeps: { noDiscovery: true }, appType: 'custom',
   });
   try {

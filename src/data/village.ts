@@ -2,11 +2,12 @@
 // its places is, and what each object the hero uses does. x is east, z south (the top view looks north, -z, up the
 // screen); heights are over the village's ground. It's laid out as a hamlet grows, not on a grid: its palisade wanders
 // round it, its roads wind, its cottages stand each its own way, and its two ways out are places of their own, the
-// crypt's sunken entrance north-east and a grove of the Thornwood south-west, each with its portal before it.
+// crypt's sunken entrance south and a grove of the Thornwood south-west, each with its portal before it.
 import type { BetaFeature } from '../core/betaFeatures';
 import type { BiomeId } from './biomes';
 import type { RoomId } from './houses';
-import { grown } from './villageGrown';
+import { atGate, grown } from './villageGrown';
+import { PAVED_APRON } from './wagon';
 
 export { grown, GROWN } from './villageGrown';
 
@@ -153,14 +154,25 @@ export const YARD_DUMMIES: readonly Spot[] = [yardToWorld(-4.5, 2.55), yardToWor
  *  strike them (#754: turned to the village's middle, as a foe faces the arena's, they stood diagonally across it) */
 export const YARD_DUMMY_FACING = YARD.turn + Math.PI;
 
-/** The palisade's line round the village, a closed curve through these points (clockwise from the east), and where
- *  its two ways out open in it (the middles of the gaps) and how wide (m). */
-export const PALISADE_LINE: readonly Spot[] = ([
-  [29.5, -3], [28.5, 7], [27.5, 15.5], [24, 25.5], [14, 31.5], [2, 32], [-7, 28], [-13, 23.5], [-20.5, 19],
-  [-27.5, 8], [-26.5, -1], [-29.5, -9], [-25, -16.5], [-17.5, -21], [-11.5, -28], [-10.5, -36.5], [-1.5, -38.5], [7.5, -36.5], [9.5, -28.5],
+// Expand only the two gate greens. Keep the south-west span straight for the river arch in Village Life.
+const SOUTH_GATE: Spot = [-8.4, 30.6];
+const WOOD_GATE: Spot = [-26.8, 14.8];
+/** The palisade's line round the village, a closed curve through these points clockwise from the east. */
+export const PALISADE_LINE: readonly Spot[] = [
+  ...([
+  [29.5, -3], [28.5, 7], [27.5, 15.5], [24, 25.5], [14, 31.5], [2, 33], [-4, 32.6], SOUTH_GATE,
+  [-12.1, 27.6], [-13.08, 24.62],
+  [-16.09, 23.44], [-18.70, 21.97], [-21.28, 20.49], [-24.8, 18.4], WOOD_GATE,
+  [-27.5, 8], [-26.5, -1], [-29.5, -9], [-32, -21],
+  ] as const).map(grown),
+  // The northern ridge next to the Hall of Heroes, in world metres.
+  [-40, -42], [-30, -52], [-18, -52], [-12, -44],
+  ...([
+  [-1.5, -38.5], [7.5, -36.5], [9.5, -28.5],
   [16.5, -23.5],
   [22, -18], [27, -10],
-] as const).map(grown);
+  ] as const).map(grown),
+];
 export const GAP_HALF = 4.2;
 
 /** A way out of the village: the gap in the palisade it opens from, the way it leads out (a unit vector), and where
@@ -169,9 +181,9 @@ export interface Entrance { gap: Spot; out: Spot; portalOut: number }
 const unit = (x: number, z: number): Spot => [x / Math.hypot(x, z), z / Math.hypot(x, z)];
 export const ENTRANCES: Record<BiomeId, Entrance> = {
   // down into the crypt: a walled court, the portal at its far end before the crypt's sunken door
-  crypt: { gap: grown([24.5, -14]), out: unit(0.85, -0.53), portalOut: 5.2 },
+  crypt: { gap: grown(SOUTH_GATE), out: unit(-0.58, 1), portalOut: 5.2 },
   // into the Thornwood: a path into a grove, the portal between two of its roots
-  forest: { gap: grown([-24.3, 13.2]), out: unit(-0.85, 0.53), portalOut: 6.5 },
+  forest: { gap: grown(WOOD_GATE), out: unit(-0.85, 0.53), portalOut: 6.5 },
 };
 
 /** How far inside its gap a hero back through a way's portal comes out (m): at 3.3 m out of the portal, under its
@@ -195,11 +207,19 @@ export function portalPlace(id: BiomeId): { x: number; z: number; facing: number
   };
 }
 
+/** A party arriving together can walk the same straight stretch in either direction through the south gate. */
+const burialLane = (out: number): Spot => {
+  const e = ENTRANCES.crypt;
+  return [e.gap[0] + e.out[0] * out, e.gap[1] + e.out[1] * out];
+};
+
 /** The roads, cobbled, each a winding line from the square (its points) and its width (m): to each way out, to the
  *  hall's stair, to the yard's gate. */
-export const ROADS: readonly { points: readonly Spot[]; width: number }[] = [
-  { points: ([[5.2, -0.8], [10.5, -2.4], [16, -5.6], [21, -10.6], [24.7, -14.1], [27.5, -15.8]] as const).map(grown), width: 3.2 },
-  { points: ([[-5.2, 0.9], [-10.5, 2.4], [-15.5, 5.1], [-20.5, 9.6], [-24.4, 13.3], [-27.5, 15.2]] as const).map(grown), width: 3.0 },
+export const ROADS: readonly { points: readonly Spot[]; width: number; fork?: boolean }[] = [
+  // The wagon follows this centreline through the arch, beyond the stockade.
+  { points: [[5.2, -0.8], grown([10.5, -2.4]), grown([16, -5.6]), atGate(0, 6), atGate(0, 0),
+    atGate(0, -PAVED_APRON)], width: 4.2 },
+  { points: ([[-5.2, 0.9], [-10.5, 2.4], [-15.5, 5.1], [-20.5, 9.6], [-24.4, 13.3], WOOD_GATE, [-29.3, 16.36]] as const).map(grown), width: 3.0 },
   // (straight out of the square up the stair's middle and on under it, as wide as the stair and a hair more, each curb
   // ending square against its cheek: narrower, the curbs ran on in front of the steps' ends, "curb would never
   // transition into stairs"; coming in aslant, one curb struck its cheek on a skew and the other lay along its foot)
@@ -208,6 +228,9 @@ export const ROADS: readonly { points: readonly Spot[]; width: number }[] = [
   // last 1.6 m, its inner edge folded back and its curb doubled over into slivers, "lets fix curb near training area")
   { points: [[5.23, 3.52], [5.91, 3.98], [6.58, 4.43], [7.13, 5.01], [7.51, 5.71], [7.7, 6.49],
     yardToWorld(YARD.gateAt, -YARD.halfZ - 1.5), yardToWorld(YARD.gateAt, -YARD.halfZ)], width: 2.6 },
+  // The south lane skirts the training yard and straightens into the burial court.
+  { points: [[0, 5.5], [-0.75, 10], [-2.45, 15.8], [-3.98, 21], [-4.15, 25.4],
+    burialLane(-EXIT_IN), ENTRANCES.crypt.gap, burialLane(2.4)], width: 2.9 },
 ];
 
 /** The cottages: each one's middle, the way its door faces (rad about y: 0 faces +z) and its size (1 a cottage, under
@@ -242,11 +265,14 @@ const plots: Cottage[] = [
   ...([
   // (this one, the next but two and the house of records moved apart, each a street from the next: `GROWN`)
   { x: -23.2, z: -6.6, facing: 0.62, size: 0.85, path: [[-21.0, -3.8], [-19.0, 0.8], [-17.8, 5.6]] },
-  { x: -16.5, z: -15.2, facing: 0.75, size: 0.7 },
-  { x: -15.6, z: 15.6, facing: Math.PI - 0.35, size: 0.9, path: [[-14.8, 12.8], [-15.6, 9.8], [-17.0, 7.0]] },
-  // (this one and the next but one moved aside for the training yard grown half again, its sides near them)
-  // The library path turns in front of the step. Its old bend was inside the tower footing.
-  { x: -7.8, z: 19.0, facing: Math.PI + 0.42, size: 1, path: [[-8.35, 14.9], [-2.8, 11.6], [1.4, 7.2]] },
+  { x: -23, z: -17, facing: 0.75, size: 0.7 },
+  ] as Cottage[]).map(grownCottage),
+  // World metres keep Odo's doorstep and the donkey's unloading space fixed as the village grows.
+  { x: -16.367901, z: 22.965814, facing: Math.PI - 0.53, size: 0.9, path: [[-14.172, 18.896], [-11.188, 13.33], [-4.31, 6.816]] },
+  // The northern ridge. Follow the lane between the houses down to the Thornwood road.
+  { x: -22, z: -42, facing: 0.36, size: 1, loft: 0.3, path: [[-20.5, -38], [-18.6, -32], [-18.5, -25], [-17, -18.4],
+    [-20, -13], [-22.4, -7], [-22.8, -0.9], [-20, 5.7], [-18.8, 6.6]] },
+  ...([
   // (the tavern, a storey over its ground floor: world/tavernHouse.ts)
   { x: 19.2, z: 1.4, facing: Math.PI - 0.1, size: 1, loft: 1.25, path: [[19.0, -1.2], [18.6, -4.0], [18.0, -7.2]] },
   { x: 23.2, z: 8.4, facing: -2.3, size: 0.8, path: [[22.4, 6.4], [23.4, 1.5], [22.8, -3.6], [22.0, -7.4]] },
@@ -266,7 +292,7 @@ else plots[vacant] = forgePlot;
 export const COTTAGES: readonly Cottage[] = plots;
 
 /** the campfire's middle */
-export const CAMPFIRE: Spot = grown([-9.2, 10.4]);
+export const CAMPFIRE: Spot = [-18.9, 12];
 /** the campfire's seat logs: where round it (rad), how far out, their radii, length, their middles' height and the
  *  seat's along them. Bedded into the ground (#756, from play: "Adjust Campfire Logs to Sit More Naturally in the
  *  Ground Instead of Appearing to Float": radii 0.26 to 0.28 on a middle 0.26 up met the ground along one line):

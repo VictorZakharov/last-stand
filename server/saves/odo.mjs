@@ -3,7 +3,7 @@
 import { randomBytes } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { verifiedReward } from '../fight/reward.mjs';
-import { CUT, RARITY_VALUE, VALUE_PER_LEVEL } from '../../src/data/merchant.ts';
+import { CUT, RARITY_VALUE, VALUE_PER_LEVEL, wagonTicks } from '../../src/data/merchant.ts';
 import { DECOR, RESTOCK_EVERY } from '../../src/data/decor.ts';
 import { CATALOGUE, CURIO_DELIVERY_MS, DELIVERY_MS } from '../../src/furniture/data/joinery.ts';
 import { furnitureLot } from '../../src/furniture/data/furnitureLot.ts';
@@ -183,6 +183,11 @@ export function order(save, request, token, now, limit) {
     p.furnitureOrders = { ...p.furnitureOrders, [target]: now + DELIVERY_MS };
   } else return bad;
 
+  // Only the saved slot's completion flag, never a price or rate from the
+  // order. Apply once even if more than one hero brought a wagon home.
+  if (price && heroes.some(id => (id === hero ? p : readHero(save, id)?.p)?.questWagon?.done === true)) {
+    price = wagonTicks(price);
+  }
   // Unverified gear can cover a shortfall, but can never generate change.
   if (!confirmed && offered >= price) return bad;
   const next = book.balance + (verified ? offered : Math.min(offered, price)) - price;

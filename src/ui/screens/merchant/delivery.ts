@@ -6,6 +6,7 @@ import { CATALOGUE } from '../../../furniture/data/joinery';
 import { sameScene } from '../../../data/houses';
 import { HOME_DELIVERY } from '../../../data/houses/records';
 import { visiting } from '../../../game/home';
+import { parcelAtHome } from '../../../game/homeCourier';
 import { shopNow } from '../../../game/decorShop';
 import { villageObject } from '../../../game/village';
 import { villageUse } from '../../../game/villageUses';
@@ -59,7 +60,7 @@ function refresh(returned = false): void {
   object.tall = cases.reduce((h, box) => h + CASE_STEP * box.scale, 0) * HOME_DELIVERY.scale;
   object.label = object.tall + .34;
   next = Math.min(Infinity, ...deadlines.filter(at => at > now));
-  if (atHome()) showShipment(G.arena.roomOf('records'), cases, !reducedMotion());
+  if (atHome()) showShipment(G.arena.roomOf('records'), cases, !reducedMotion(), parcelAtHome());
   else leaveShipment();
 }
 

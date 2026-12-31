@@ -4,6 +4,7 @@ import { HALL, INSIDE, KEEP_PLACES } from '../../data/castleKeep';
 import { KEEP_ROOMS } from '../../data/castleRooms';
 import { Node } from '../../engine/api/index.ts';
 import { armourBench, brazier, spearRack } from './armouryPieces';
+import { ISSUE_RACK, issueRack } from './armouryRack';
 import { canopy } from './canopy';
 import { dresser } from './casework';
 import { candleRing, hallBench, laidTable, marshalsSeat, servingPieces } from './hallPieces';
@@ -63,7 +64,8 @@ export function kitchenDresser(yard: Yard): void {
 export function* armouryStock(yard: Yard, shell: Pick<Shell, 'sides'>): Generator<void> {
   const { mats } = yard;
   const north = -INSIDE.z;
-  stood(yard, 'spear rack', -8.6, north, 0, (node) => spearRack(node, mats, 3.0, 11));
+  stood(yard, 'watch rack', ISSUE_RACK.x, ISSUE_RACK.z, 0, issueRack);
+  stood(yard, 'spear rack', -7.43, north, 0, (node) => spearRack(node, mats, 0.78, 3));
   // (the garrison's shields on the wall, and the riders' nine places under them)
   const wall = new Node();
   const [places] = KEEP_PLACES.ridersPlaces;

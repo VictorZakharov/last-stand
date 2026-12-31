@@ -5,6 +5,17 @@ import {
   clearOfTeam, DELIVERY, droverAt, freightAt, gateHeight, openGate, TUB, wheelTravel,
 } from '../../../src/world/castle/freightRoute.ts';
 
+test('the drover eases into the outward bend without snapping across a path sample', () => {
+  const hz = 240;
+  let last = droverAt(DELIVERY.leaves).yaw;
+  for (let i = 1; i <= 4 * hz; i++) {
+    const t = DELIVERY.leaves + i / hz;
+    const yaw = droverAt(t).yaw;
+    assert.ok(Math.abs(yaw - last) * hz < 6, 'steering jumped at ' + t);
+    last = yaw;
+  }
+});
+
 test('the train parks square, with no travel or steering until the unloading is over', () => {
   const at = freightAt(DELIVERY.arrives);
   assert.ok(Math.abs(at.x - DELIVERY.x) < 1e-8);

@@ -14,8 +14,9 @@ import { watchShown } from './kitShown';
 export const windowShare = (share: number): { w: number; h: number } =>
   ({ w: (innerWidth * share) / uiScales.ui, h: (innerHeight * share) / uiScales.ui });
 
-/** a finger's height on touch (css px) as px of the lobby's scale */
-export const finger = (css: number): number => css / uiScales.ui;
+/** Mirrored sheets register this callback even when imported through the
+ * talk stage first. Read the scale only when laying out a panel. */
+export function finger(css: number): number { return css / uiScales.ui; }
 
 /** A box held to the window's share (`max-width: calc(94vw / var(--ui))`, and its height). */
 function heldToWindow(): PanelStyle {

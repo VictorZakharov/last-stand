@@ -4,6 +4,7 @@
 // dodge projectiles they cannot see").
 import { G } from '../state';
 import { AI_HERO } from '../data/aiHeroes';
+import { sideOf } from '../game/duelSides';
 import { DANGERS, insideOf } from '../combat/dangers';
 import type { Projectile } from '../combat/projectiles';
 import { lineClear } from '../world/navigation';
@@ -50,7 +51,9 @@ export class HeroDangers {
     const seen = Math.cos(AI_HERO.sight);
     const flights: Flight[] = [];
     for (const shot of G.projectiles) {
-      if (!shot.hostile || !shot.alive) continue;
+      if (!shot.alive) continue;
+      // Practice uses ordinary hero projectiles, which aren't marked hostile.
+      if (!shot.hostile && !(G.run?.duel?.practice && shot.by && sideOf(shot.by) !== sideOf(this.hero))) continue;
       const dx = shot.pos.x - pos.x, dz = shot.pos.z - pos.z, far = Math.hypot(dx, dz) || 1;
       if (far > shot.speed * ahead + 2) continue;
       if ((dx * Math.sin(facing) + dz * Math.cos(facing)) / far < seen) continue;
@@ -91,7 +94,7 @@ export class HeroDangers {
     const { pos } = this.hero;
     const { ahead, beside, wall } = AI_HERO.dodge;
     const x = pos.x + way.x * pace * ahead, z = pos.z + way.z * pace * ahead;
-    const near = G.enemies.some((e) => e.alive && !e.ally && Math.hypot(e.pos.x - x, e.pos.z - z) < e.radius + 1.5);
+    const near = G.enemies.some((e) => e.alive && e.foeOf(this.hero) && Math.hypot(e.pos.x - x, e.pos.z - z) < e.radius + 1.5);
     const walled = Math.hypot(x, z) > Math.max(G.arena.radius - 1.5, Math.hypot(pos.x, pos.z));
     return (near ? beside : 0) + (walled ? wall : 0);
   }

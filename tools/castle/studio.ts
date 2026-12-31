@@ -51,7 +51,7 @@ import { freightCheck } from './freight';
 import { deliveryCheck } from './delivery';
 import { cellarDeliveryCheck } from './cellarDelivery';
 import { caravanRound } from '../../src/world/castle/bayQueue';
-import { freightAt } from '../../src/world/castle/freightRoute';
+import { droverAt, freightAt } from '../../src/world/castle/freightRoute';
 import { easeIn, loadAt } from '../../src/world/castle/unload';
 
 /** What the ward is asked to be: its hour, how long its day has run (s), where the hero stands, who he talks to. */
@@ -473,6 +473,14 @@ function viewOf(name: string): View {
     const y = groundAt(x, z);
     return { from: [x, y + 1.69, z + 2.6], to: [x, y + 1.39, z], fov: 32 };
   }
+  if (!INSIDE && name === 'waylead') {
+    const time = caravanRound(hourNow()).time;
+    const { x, z } = droverAt(time);
+    const angle = freightAt(time).yaw + 0.43;
+    const y = groundAt(x, z);
+    return { from: [x + 1.4 * Math.sin(angle), y + 1.52, z + 1.4 * Math.cos(angle)],
+      to: [x, y + 1.02, z], fov: 43 };
+  }
   if (!INSIDE && name === 'cartwalk') {
     // centre of the team, without spinning with the cart on the hairpin.
     const { time } = caravanRound(hourNow());
@@ -677,7 +685,8 @@ const castleStudio = {
   porters: (names: string[]) => portersCheck(sampleRate(names),
     names.includes('tailoring'), names.includes('attachments')),
   freight: (names: string[]) => freightCheck(sampleRate(names)),
-  delivery: (names: string[]) => (names.includes('cellar') ? cellarDeliveryCheck : deliveryCheck)(sampleRate(names)),
+  delivery: (names: string[]) => names.includes('cellar') ? cellarDeliveryCheck(sampleRate(names))
+    : deliveryCheck(sampleRate(names), names.includes('lead')),
   counts, instances, check, pieces, costs,
   get unknown() {
     return interruption && interruption.until === undefined

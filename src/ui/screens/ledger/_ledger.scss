@@ -1,0 +1,51 @@
+// The engine uses the matching ruled paper and a wax seal in ledgerSheet.ts.
+@use 'theme' as *;
+.modal-box.qm-book { display: flex; flex-direction: column; width: 842px; max-height: min(94vh, 700px);
+  padding: 21px 30px 18px 48px; gap: 10px; color: #37291b; border: 6px solid #4f2d1d;
+  background: linear-gradient(90deg, #a27743, #eedbb0 6%, #f7ebcd 52%, #f2e2bc 96%, #dbbe8a); }
+.qm-head, .qm-tabs, .qm-foot { display: flex; align-items: center; gap: 12px; flex: none; }
+.qm-seal { width: 58px; height: 58px; }
+.qm-mast, .qm-body { display: flex; flex: 1; flex-direction: column; gap: 2px; text-align: left; }
+.qm-place { font-weight: 700; color: #8b2819; font-size: 15px; text-transform: uppercase; letter-spacing: 1.6px; }
+.qm-title { font: 700 31px $font-display; }
+.qm-book button { background: none; border: 0; min-height: max(42px, calc(32px / var(--ui))); padding: 5px 6px;
+  font: 700 17px $font-display; color: #664c33; cursor: pointer; }
+.touch .qm-book button { min-height: max(42px, calc(40px / var(--ui))); }
+.qm-book .qm-close { width: 42px; font-size: 25px; border: 1px solid #865e3880; color: #8b2819; }
+.qm-tabs { gap: 0; border-block: 1px solid #977852; }
+.qm-tabs button { flex: 1; }
+.qm-tabs .primary { background: #713124; color: #fff0c8; }
+.qm-paper { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; overflow: auto;
+  text-align: left; font-size: 19px; line-height: 1.23; color: #292b30; padding-right: 8px; }
+.qm-paper > * { flex: none; }
+.qm-row, .qm-line { display: flex; align-items: center; padding: 5px 6px; border-bottom: 1px solid #74431c45; }
+.qm-item { display: flex; flex-direction: column; flex: 1.65; }
+.qm-figure { flex: 1; font-size: 20px; text-align: center; font-weight: 600; }
+.qm-warn, .qm-stamp, .qm-time { color: #8b2819; font-weight: 700; }
+.qm-warn { background: #8b28191d; }
+.qm-key, .qm-section { color: #664c33; font-weight: 700; font-size: 17px; }
+.qm-key .qm-figure { font-size: 16px; }
+.qm-section { padding: 5px 6px; text-transform: uppercase; letter-spacing: 1.5px; font-size: 15px; }
+.qm-name { font-weight: 700; }
+.qm-day, .qm-unit { font-size: 15px; color: #664c33; }
+.qm-gloss { padding: 12px 6px 5px; font-size: 17px; color: #664c33; font-style: italic; }
+.qm-line { gap: 10px; padding: 13px 6px; }
+.qm-stamp { width: 92px; flex: none; font-size: 20px; }
+.qm-next { background: #9b622718; }
+.qm-arrivals .qm-stamp { font-size: 24px; }
+.qm-note { font-size: 18px; color: #664c33; font-style: italic; }
+.qm-foot { border-top: 1px solid #977852; padding-top: 8px; }
+.qm-time { font-size: 18px; }
+.qm-task { text-align: left; font-size: 17px; color: #664c33; }
+@media (max-height: 520px), (max-width: 454px) {
+  .modal-box.qm-book { padding: 9px 12px 8px 24px; gap: 5px; }
+  .qm-seal { display: none; }
+  .qm-line { padding: 8px 6px; }
+}
+@media (max-width: 454px) {
+  .qm-key .qm-item { display: none; }
+  .qm-title { font-size: 22px; }
+  .qm-row { flex-wrap: wrap; padding: 6px; }
+  .qm-item { flex-basis: 100%; flex-direction: row; gap: 8px; align-items: baseline; }
+  .qm-key .qm-figure { font-size: 14px; }
+}

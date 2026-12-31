@@ -26,6 +26,7 @@ import { registerCull } from './culls';
 import { wholeView } from '../core/wholeView';
 import { sceneSize } from '../core/renderer';
 import { G } from '../state';
+import { weather } from '../game/weatherState';
 import { BLADE_ROOM } from './meadowSolids';
 
 /** The rings: each cell's size (m), how far out it's drawn (m) and the segments along each blade. */
@@ -557,7 +558,8 @@ export function buildMeadow(mask: MeadowMask, maskTexture: Texture, updaters: Up
       // (a pixel's width a metre off the camera: signed negative only while a harness canary disables AA)
       const px = 2 / (camera.projectionMatrix.elements[5] * viewHigh.value);
       oneNow.pixel = subpixelHeld.value > 0.5 ? -px : px;
-      oneNow.wind = windWild.value;
+      // Keep ordinary breezes and the lab's wild-wind reference unchanged.
+      oneNow.wind = windWild.value === 1 ? 1 + Math.abs(weather.gust) * 2.8 : windWild.value;
       if (one) {
         u.uBand.value.set(one.from, one.from, one.to, one.to);
         u.uS.value = Math.ceil((Math.ceil((one.to * 2) / u.uCell.value) + 1) / TILES);

@@ -132,6 +132,7 @@ function fullProfile(cls: ClassDef): FullProfile {
     })),
     questHollis: { started: true, collected: shuffled(PARCHMENTS).map(({ id }) => id), done: true },
     questChallenges: { done: true },
+    questWagon: { done: true },
     questTrials: { started: true, found: true, touched: true, done: true, key: true, open: true, woke: true },
     trialSkills: cls.skills.map(({ impl }) => impl),
     insights: {

@@ -18,6 +18,7 @@ import type { Obstacle } from '../types';
 import { CAMPFIRE, PORTAL_AT, PORTAL_NEAR, VILLAGE_OBJECTS, type VillageObject } from '../data/village';
 import type { Destination } from '../data/doorWays';
 import { inVillageYard } from './yardBounds';
+import { updateHomeCourier } from './homeCourier';
 import { HOUSE_OBJECTS, HOUSES, sameScene, type RoomId } from '../data/houses';
 import { roomAtDoor, roomsNear, roomWhileGoing, roomWhileHeld } from './roomsAhead';
 import { parchmentObjects, parchmentShown } from './hollisQuest';
@@ -47,6 +48,7 @@ import { invitations, visiting } from './home';
 import { journeying, journeyTo, journeyUses, pauseJourney, spotOf, stepJourney, wayBy } from './journey';
 import { asleep, tallNow, useNowOf, verbOf } from './villageUses';
 import { keepWithHim } from './folkPlaces';
+import { followSpeaker } from './followSpeaker';
 import { aimScore, type Upright } from './useAim';
 import { seatMet, seatPointed, seatStands, SIT_REACH, type Seat } from '../world/seats';
 import { chairsAt } from '../world/chessTable';
@@ -470,9 +472,8 @@ function objectAt(x: number, y: number): VillageObject | null {
   return objectAlong(ray.ray);
 }
 
-/** where what he walks to stood as he set off, and how far it may go before he's sent after it (m) */
+/** Where the speaker stood when the player started this approach. */
 let goingAt: readonly [number, number] = [0, 0];
-const GONE_ON = 0.5;
 /** `o` used now if the hero is near it, else walked to and used as he gets there (`after`: it's walked on since he was
  *  sent to it). */
 export function goUse(o: VillageObject, after = false): void {
@@ -498,8 +499,13 @@ export function spotToUse(o: VillageObject): [number, number] {
   if (o.use === 'hourglass') return [...o.stand];
   const p = G.player, floor = floorAt(o), up = aloftAt(floor);
   let best: [number, number] = [o.stand[0], o.stand[1]];
-  // (one who has walked off is out of reach from the place he's usually met at)
-  const reached = Math.hypot(best[0] - o.at[0], best[1] - o.at[1]) < o.reach;
+  // A worker on a different floor uses a distant point to choose a side to meet the hero on.
+  // Nell's preferred spot can then be inside her table. A route to the nearest open cell
+  // does not mean the exact final position can hold the hero.
+  const byWorker = o.use === 'talk';
+  let clear = !byWorker || (Math.abs(onStorey(up, () => groundHeight(best[0], best[1])) - floor) <= LEVEL
+    && stands(best[0], best[1], p.radius, up));
+  const reached = clear && Math.hypot(best[0] - o.at[0], best[1] - o.at[1]) < o.reach;
   let bestWay = reached ? walkLength(p.pos.x, p.pos.z, best[0], best[1], p.radius, floor) : Infinity;
   for (let spot = 0; spot < REACH_SPOTS; spot++) {
     const round = (spot / REACH_SPOTS) * Math.PI * 2;
@@ -508,7 +514,8 @@ export function spotToUse(o: VillageObject): [number, number] {
     // (read on its floor where the place has two: under the loft, the floor up there isn't the room's)
     if (Math.abs(onStorey(up, () => groundHeight(x, z)) - floor) > LEVEL || !stands(x, z, p.radius, up)) continue;
     const way = walkLength(p.pos.x, p.pos.z, x, z, p.radius, floor);
-    if (way < bestWay) {
+    if (!clear || way < bestWay) {
+      clear = true;
       best = [x, z];
       bestWay = way;
     }
@@ -775,6 +782,7 @@ export function tellSight(dt: number): void {
 /** The village's frame: what the hero is near and may use, his walk to an object, his casting (the yard alone), the
  *  names over the objects; nothing while the lobby isn't up. */
 export function updateVillage(dt = 0): void {
+  updateHomeCourier(dt);
   lightLamps(dt);
   stepForge(dt);
   tellSight(dt);
@@ -815,7 +823,7 @@ export function updateVillage(dt = 0): void {
     steering = false;
   } else steerByClick();
   // (whoever he walks to talk to walks too: gone after)
-  if (going?.use === 'talk' && p.walkTo && Math.hypot(going.at[0] - goingAt[0], going.at[1] - goingAt[1]) > GONE_ON) goUse(going, true);
+  if (going?.use === 'talk' && p.walkTo && followSpeaker(p.pos, p.walkTo, goingAt, going.at, going.reach)) goUse(going, true);
   if (!p.walkTo) going = null;
   stepJourney(dt, going, goUse);
   // (a house he walks to go into built on the way, as a held door builds it: the map's way in, or its door clicked

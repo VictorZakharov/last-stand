@@ -340,7 +340,7 @@ interface Built {
  */
 function fightParts(): Part[] {
   // (a boss's are warmed at its wave, its code loaded then: game/bossReady.ts)
-  const ids = (Object.keys(ENEMIES) as EnemyId[]).filter((id) => !ENEMIES[id].dummy && !isLazyFoe(id));
+  const ids = (Object.keys(ENEMIES) as EnemyId[]).filter((id) => !ENEMIES[id].dummy && !ENEMIES[id].questOnly && !isLazyFoe(id));
   const foes = ids.map(foePart);
   const shots: Part = {
     name: 'shots',

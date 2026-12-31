@@ -17,7 +17,7 @@ import { ENEMIES, type EnemyId } from '../data/enemies';
 import { RARITIES } from '../data/items';
 import { peekProfile } from '../loot/profile';
 import { saveSlot } from '../loot/saveSlots';
-import { faceCamera, holdZoom, setZoom, settleCamera, topEyeFarthest, updateCamera, viewMode } from '../core/renderer';
+import { faceCamera, holdZoom, setZoom, settleCamera, shiftOutdoorOrigin, topEyeFarthest, updateCamera, viewMode } from '../core/renderer';
 import { HERO_RADIUS } from '../entities/player';
 import { resolveWorld } from '../world/collision';
 import { groundHeight, setAloft, upperSeen } from '../world/ground';
@@ -63,7 +63,7 @@ declare module '../events' {
     /** a room come into (`from`: the room he was in, null from the village) */
     roomEntered: [id: RoomId, from: RoomId | null];
     /** a room left for the village (`quiet`: a run's start or a party's spawn takes him out, not its way out) */
-    roomLeft: [id: RoomId, quiet: boolean];
+    roomLeft: [id: RoomId, quiet: boolean, viaRoad?: boolean];
   }
 }
 
@@ -110,6 +110,20 @@ export const ROOM_ZOOM = { least: 0.24, most: 0.36 };
  *  that wall's ghost (from play: "have the cam zoom in so that you cant see through the back wall, you can if you want,
  *  but thats for the user to zoom out for") */
 export const ROOM_BOOM = 1.6;
+
+/** Cross a shared outdoor edge. The same displacement is applied to
+ * every live target. Never reset the gait, heading, zoom or follow spring. */
+export function crossRoad(to: 'wagon' | 'castle' | null, dx: number, dz: number) {
+  const from = roomHere();
+  const p = G.player;
+  G.arena.showRoom(to);
+  p.shiftOutdoorOrigin(dx, dz);
+  shiftOutdoorOrigin(dx, dz);
+  showFoes(!to);
+  told(to);
+  if (to) emit('roomEntered', to, from);
+  else if (from) emit('roomLeft', from, true, true);
+}
 
 /** The hero put at `at`, facing `facing`, the camera behind him there at once. */
 export function placeHero(at: Landing): void {
@@ -397,6 +411,12 @@ function withRoom(id: RoomId, go: () => void): void {
   const coming = roomComing(id, true, furnished);
   if (coming) void coming.then(furnished, (error: unknown) => cannotOpen(id, error));
   else furnished();
+}
+
+/** The public road shares village boot and the escort's own room promise.
+ *  Unlike readyEveryRoom, this never pins the interiors of other houses. */
+export async function readyHighroad(): Promise<void> {
+  if (offered(HOUSES.wagon)) await roomComing('wagon', false);
 }
 
 /** Every house's room built and readied, its folk seated, no bar, and every room kept (the lab's boot, which readies

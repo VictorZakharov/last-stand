@@ -1,6 +1,6 @@
 # `tools/lips`
 
-The recordings' sounds in time (`README.md`): `lips.mjs` the command, `cli.ts` its two verbs.
+The recordings' sounds in time (`README.md`): `lips.mjs` the command, `cli.ts` its verbs.
 
 The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' [tools/AGENTS.md](../AGENTS.md).
 
@@ -14,6 +14,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   recordings must agree best where they are (at most 20 ms off), the key's scene's words are held to where the voice's
   maker said they begin (60 ms in the middle; some of its times are 0.2 s off by the recording itself), and every
   sound put 100 ms late must be told.
+- `make castle` times the named speakers whose exact captions have matching takes. It trains on that corpus alone
+  so changing a line at Highwarden leaves the other villagers' mouths alone. `make` still fits the village.
 - A click inside a word (the shutting of a "k") was once heard as a chuckle and cut the word in two: a laugh is looked
   for only between words (`chuckled` in `track.ts`). The tests count each track's words.
 - `script.ts` and `scenes.ts` use WebM for dialogue timing and filmed speech. Both encodings share
@@ -24,3 +26,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   left Hollis's lips flat on “you have” in `ruinsSeen`. Keep both ends of the word fixed.
 - `words.txt` is sorted, British (an r only before a vowel), and holds only words the villagers say.
 - The recordings are the owner's and Kenneth's: never send one to a service to be transcribed.
+- `lines.ts` walks the conversation choices and writes one recording request per actor and caption.
+  Keep `cast.ts` aligned with new street actor registrations. `npm run lips -- script` reads the actual castle duty
+  lists and merchant names. The tool's type check includes the game for its profile and actor types.
+- `street.mjs` looks for quiet cuts between timestamped lines and levels each reply separately. Keep private
+  session manifests and originals outside the asset tree. Run `script` again to find uncovered lines.

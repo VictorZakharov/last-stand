@@ -1,12 +1,15 @@
 // An outer watchman stays on the bridge side of the bars. He can inspect
 // the load without admitting the driver or crossing the lane of the cart.
 import { visitor } from './visitor';
+import { WALLS } from '../../data/castlePlan';
 import { Node, Vec3 } from '../../engine/api/index.ts';
 import { poseHand } from '../../entities/models/hands';
 import { clamp, smooth } from '../../util';
 import { keepApart } from '../rooms';
 import type { Body } from './folk';
 import { DELIVERY, droverAt, freightAt } from './freightRoute';
+import { onGatehouse } from './gateView';
+import { postTalk } from './postTalk';
 
 export const WATCHMAN = { x: 8.91, z: 30.95 };
 const ease = (u: number) => smooth(clamp(u, 0, 1));
@@ -21,6 +24,12 @@ export function passingLoad(t: number, body: Body, eye: Vec3) {
   const dx = p.ax - at.x, dz = p.az - at.z;
   const d = Math.hypot(dx, dz);
   if (d > 7.8 || Math.abs(at.y) > 9) return null;
+  // Test the line from eye to cargo where it crosses the roof plane.
+  // A hidden load must not take priority over a visitor up on the walk.
+  if (at.y === WALLS.top && onGatehouse(at.x, at.z)) {
+    const edge = 1.6 / (WALLS.top + 1.6 - 1.17);
+    if (onGatehouse(at.x + dx * edge, at.z + dz * edge)) return null;
+  }
   const yaw = body.root.rotation.y;
   const angle = Math.atan2(dx, dz) - yaw;
   const a = Math.atan2(Math.sin(angle), Math.cos(angle));
@@ -32,6 +41,7 @@ export function passingLoad(t: number, body: Body, eye: Vec3) {
 
 export function passWatch(parent: Node, body: Body) {
   const { root } = body;
+  const chat = postTalk(body, 'bridge');
   root.name = 'bridge watch';
   root.position.set(WATCHMAN.x, 0, WATCHMAN.z);
   root.rotation.y = -1.07;
@@ -54,7 +64,8 @@ export function passWatch(parent: Node, body: Body) {
     // He indicates the bed, hears the answer, then signals up to the winch.
     right.set(-0.31 - ask * 0.17 + wave * 0.08,
       0.96 + 0.29 * ask + 0.78 * wave, 0.07 + ask * 0.26 + wave * 0.31);
-    body.pose(dt, clock, { speed: 0, goal: null, look, right, left: null,
+    chat.step(dt, t < -23 || t > -9.8);
+    chat.pose(dt, clock, { speed: 0, goal: null, look, right, left: null,
       turn: 0.19 * examine - 0.27 * wave, lean: 0.025 + 0.075 * examine,
       nod: 0.11 * answer - wave * 0.21 });
     poseHand(body.hands.L, 0.39, 0.08);

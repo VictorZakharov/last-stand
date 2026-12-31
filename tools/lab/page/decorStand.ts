@@ -39,14 +39,17 @@ export async function goInto(lab: Lab, id: RoomId): Promise<void> {
   if (G.arena.room) leaveRoom();
   await lab.step(2);
   enterRoom(id);
+  // The outer ward builds its people and uploads its grounds in parallel.
+  // A cold run with a busy renderer can still be seating them at 600 frames.
+  const limit = id === 'castle' ? 2 * DOOR_FRAMES : DOOR_FRAMES;
   // (the browser let go each frame: the Homestead's door waits for the
   // furniture's worker, furniture/world/furnitureWorker.ts,
   // whose messages never come while frames are stepped back to back)
-  for (let frame = 0; frame < DOOR_FRAMES && G.arena.room !== id; frame++) {
+  for (let frame = 0; frame < limit && G.arena.room !== id; frame++) {
     await lab.step(1);
     await window.__labClock.realFrame();
   }
-  if (G.arena.room !== id) throw new Error(`lab: ${id} never opened (not within ${DOOR_FRAMES} frames)`);
+  if (G.arena.room !== id) throw new Error(`lab: ${id} never opened (not within ${limit} frames)`);
   await lab.step(SETTLE);
 }
 

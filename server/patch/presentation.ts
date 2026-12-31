@@ -34,6 +34,9 @@ replaceWith('heroLooks.ts', [
   'game/drinkChoice', 'game/hollisQuest', 'game/hourglass', 'game/keyTakers', 'loot/earnedSkills', 'net/heroColour',
   'perf/recorder', 'ui/dialogs', 'ui/kit/motion', 'world/walkPath', 'world/wordwatchSeats',
 ]);
+replaceWith('highwayLooks.ts', [
+  'entities/models/highwayGear', 'entities/models/highwayHeads', 'entities/models/highwayWeapons',
+]);
 replaceWith('skillLooks.ts', [
   'core/eyesEffects', 'core/sounds/snarebloom', 'data/heroColours',
   'engine/looks/noiseTable', 'entities/models/scarecrow', 'fx/aimLaser', 'fx/castMarker',
@@ -133,7 +136,7 @@ export async function measureCourt(plugins: Plugin[] = [], define: Record<string
 
 /** Use the same surface adapters in the room and its geometry comparison.
  * Model measurement runs in serve mode and needs real materials. */
-export function omitPresentation(combat = true, checkSurfaces = false): Plugin {
+export function omitPresentation(combat = true, checkSurfaces = false, { arenaOnly = false } = {}): Plugin {
   return {
     name: 'patch-presentation',
     enforce: 'pre',
@@ -164,6 +167,12 @@ export function omitPresentation(combat = true, checkSurfaces = false): Plugin {
       }
       const swap = swaps.get(source);
       if (swap) return `export * from ${JSON.stringify(swap)};`;
+      // Keep the roster and wire IDs. Only skip the road-only model and AI registrations in arena rooms.
+      if (arenaOnly && source.endsWith('/src/entities/allFoes.ts')) {
+        const glob = "'./foes/*.ts'";
+        if (!code.includes(glob)) this.error('Check how allFoes.ts registers the arena foes');
+        return code.replace(glob, "['./foes/*.ts', '!./foes/highwaymen.ts', '!./foes/roadWolf.ts']");
+      }
       if (source.endsWith('/@dgreenheck/ez-tree/src/lib/presets/index.js')) return arenaPresets(code);
       // Compute the shared version once at build time. Rooms don't need the list of protocol changes.
       if (source.endsWith('/src/net/protocol.ts')) return `export const PROTOCOL = ${PROTOCOL};`;
@@ -174,6 +183,8 @@ export function omitPresentation(combat = true, checkSurfaces = false): Plugin {
       if (source.endsWith('/src/world/crypt.ts')) return swapped(code, id, 'court.ts', 'buildHeadstoneGeo', 'gable');
       if (source.endsWith('/src/entities/models/ik.ts')) return legsUnplanted(code, id);
       if (source.endsWith('/src/entities/models/bow.ts')) return arrowsUnmade(code, id);
+      if (source.endsWith('/src/entities/models/highwayBow.ts')) return swapped(code, id, 'roadBow.ts', 'roadBow');
+      if (source.endsWith('/src/entities/models/hands.ts')) return swapped(code, id, 'hands.ts', 'buildHand');
       if (source.endsWith('/src/entities/models/beltSkull.ts')) code = skullsUnmade(code, id);
       code = bodyAlone(code, id, combat) ?? code;
       const fields = source.includes('/src/data/foes/') ? ['note', 'trophy']

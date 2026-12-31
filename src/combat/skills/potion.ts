@@ -18,7 +18,11 @@ const skill: InstantSkill = {
     sfx.draught();
     // (in a duel a hero has `PVP.draughts` a round: past them, the next one's wait is the round's; game/duel.ts)
     const duel = G.run?.duel;
-    if (duel && player.local && ++duel.drunk >= PVP.draughts) player.cooldowns.set('potion', PVP.roundTime);
+    if (duel && player.driven) {
+      const count = (duel.drunk.get(player.slot) ?? 0) + 1;
+      duel.drunk.set(player.slot, count);
+      if (count >= PVP.draughts) player.cooldowns.set('potion', PVP.roundTime);
+    }
     if (import.meta.env?.FIGHT_SERVER) return;
     // through the eyes a swirl round the body starts at the camera, where particles fade out: the motes
     // rise in a wider ring, where they're seen, and the light shines from ahead (Player.lightAhead)

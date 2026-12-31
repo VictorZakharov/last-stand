@@ -38,6 +38,11 @@ function hook({ j }: Body, pad: boolean): Vec3 {
 
 function handling({ action, duration, u }: Routine): number {
   const seconds = Math.min(u, 1 - u) * duration;
+  // The pad follows a walk. Both wrists need a quarter second to leave
+  // their swing before taking the tools. Keep the first sweep at 0.625 s.
+  if (action === 'brush' && u < 0.5) {
+    return seconds < 0.25 ? 0.27 * seconds / 0.25 : 0.27 + 0.73 * (seconds - 0.25) / 0.375;
+  }
   return seconds / (action === 'groom' ? 1 : action === 'brush' ? 0.625 : 0.76);
 }
 

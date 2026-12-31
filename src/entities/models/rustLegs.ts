@@ -6,7 +6,7 @@ import type { Node } from '../../engine/api/index.ts';
 import type { Legs } from '../../engine/pkg/bulwark';
 import { rustCalls } from '../../engine/rustCalls';
 import { tunable } from '../../core/tuning';
-import { GROUND_EDGES, GROUND_LEVELS, reliefNow, reliefStamp } from '../../world/ground';
+import { GROUND_EDGES, GROUND_LEVELS, reliefNow, reliefStamp, standsAloft } from '../../world/ground';
 import type { Footing } from '../movement';
 import type { Joints } from './rig';
 
@@ -42,11 +42,14 @@ const FREED = new FinalizationRegistry<Legs>((legs) => legs.free());
 
 /** the floor's relief as last handed to the engine (`reliefStamp`), -1 none yet */
 let groundSent = -1;
+let upperSent = false;
 
 /** The floor handed to the engine where it changed since. */
 function sendGround(): void {
-  const stamp = reliefStamp();
-  if (stamp === groundSent) return;
+  // A temporary onStorey pass can pose people on a different floor without
+  // changing the player's ground stamp or invalidating other workers' copies.
+  const stamp = reliefStamp(), upper = standsAloft();
+  if (stamp === groundSent && upper === upperSent) return;
   const calls = rustCalls();
   if (!calls) return;
   const relief = reliefNow();
@@ -58,6 +61,7 @@ function sendGround(): void {
   calls.legs_ground(levels, Float64Array.from(GROUND_EDGES), heights, relief?.half ?? 0,
     relief?.cell ?? 0, relief?.n ?? 0, true);
   groundSent = stamp;
+  upperSent = upper;
 }
 
 /** The nodes from `root` on the ways down to `wanted`, depth first, each with its parent's index. */

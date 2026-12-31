@@ -25,6 +25,10 @@ function chessNote(id: Villager): string {
 /** What a talk knows as it's had: whether this is the first meeting, and whether a node was heard (in an earlier talk
  *  or this one). */
 export interface TalkContext {
+  /** Odo offers this only while the road is open and no escort is waiting. */
+  canEscort?: boolean;
+  /** The earliest undelivered case in this household, refreshed while Odo speaks. */
+  delivery?: { order: { key: string; kind: 'curio' | 'furniture'; name: string }; minutes: number };
   first: boolean;
   heard: (node: string) => boolean;
   /** Hollis's hunt (game/hollisQuest.ts, told by ui/talk.ts: data stays pure) */
@@ -63,7 +67,7 @@ export type Said = string | ((c: TalkContext) => string);
  *  ui/screens/artifact/handOver.ts); `trade`, Odo's trade opened; `curios`, his curios of the day listed; `buyCurio`,
  *  the curio asked about shown to buy (ui/screens/decor). `furniture` opens Odo’s catalogue.
  *  `trials` starts the quest under the ruins. */
-export type TalkAct = BrewId | 'buyCurio' | 'challengeReward' | 'chessHere' | 'curios' | 'furniture' | 'quest' | 'reward' | 'trade' | 'trials';
+export type TalkAct = BrewId | 'buyCurio' | 'challengeReward' | 'chessHere' | 'curios' | 'furniture' | 'ledger' | 'quest' | 'reward' | 'trade' | 'trials' | 'wagon';
 /** A reply the hero can pick: what he says, the node it leads to (none: the talk ends), when it's offered, what it
  *  does, and whether it's the quest's own (shown with its mark: ui/talk.ts). One with a `note` is a thing to choose
  *  (a beer): its name over what it gives, three to a row. One that's `chat` is a thing to ask about, under the rest. */
@@ -384,10 +388,12 @@ const ODO_REPLIES: TalkReply[] = [
   { text: 'Today’s curios', note: 'What stands on his spots', order: 'See today’s curios', to: null, act: 'curios', when: (c) => !c.curio && c.curiosLeft > 0 },
   { text: 'Swap gear', note: 'Your gear for his', to: null, act: 'trade' },
   { text: 'Furniture', note: 'Order for your home', order: 'Order furniture', to: null, act: 'furniture', when: c => !c.curio },
+  { text: 'The Last Wagon', to: 'wagon', chat: true, quest: true, when: c => !!c.canEscort && !c.curio },
   ask('Yourself', 'self'),
   ask('The village', 'village'),
   ask('How curios work', 'wares'),
   ask('Chess', 'chess'),
+  { text: 'Why the wait?', to: 'delivery', chat: true, when: c => !!c.delivery },
 ];
 export const ODO: Speaker = {
   id: 'shopCounter',
@@ -410,6 +416,22 @@ export const ODO: Speaker = {
       village: '{thoughtful}Good people, plain shelves. {warm}Hollis has books, Bertram has beer, {proud}and I have everything worth looking at.',
       wares: '{proud}A fresh lot every day. {warm}What you buy goes to your homestead, to stand where you like.',
     }),
+    delivery: {
+      says: [({ delivery }) => {
+        if (delivery?.minutes === 1) return '{warm}Nearly there! Our pack donkey brings it from the warehouse to your Homestead. Check the delivery book on the east desk at home.';
+        if (delivery?.order.kind === 'furniture') return '{thoughtful}We pack the furniture at the warehouse. {warm}A pack donkey takes it to your Homestead. The delivery book’s on the east desk at home.';
+        return '{warm}I keep the stock at my warehouse. We wrap each curio for the pack donkey to take to your Homestead. See the delivery book on the east desk at home.';
+      }],
+      fact: ({ delivery: d }) => d ? d.order.name + ' · ' + (d.minutes === 1 ? 'Due within a minute' : 'Due within ' + d.minutes + ' min') : '',
+      replies: ODO_REPLIES,
+    },
+    wagon: {
+      says: ['{worried}My friend Rowan needs a guard for the road to Highwarden. He’s carrying medicine for the keep. {warm}Can you meet us by the east gate?'],
+      replies: [
+        { text: 'Escort Rowan', note: '15% off merchant goods', to: null, act: 'wagon', quest: true },
+        { text: 'Another time', to: 'start', chat: true },
+      ],
+    },
     chess: {
       says: ['{proud}Gold and silver on blue stone. My finest set. {curious}Shall we play a game here?'],
       replies: [

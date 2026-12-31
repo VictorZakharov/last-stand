@@ -9,6 +9,7 @@ import type { Body, Doing } from './folk';
 import { block, pole } from './kit';
 import type { CastleMats } from './mats';
 import type { Routine } from './routine';
+import { APRON_PITCH, HANDLE, SHEARS_CRANK } from './shears';
 import { tongBearing } from './smithTools';
 import { FORK, PAD, RACK } from './toolStations';
 import { bent } from './wares';
@@ -17,10 +18,7 @@ const ease = (v: number) => smooth(clamp(v, 0, 1));
 const V = (x: number, y: number, z: number) => new Vec3(x, y, z);
 const up = V(0, 1, 0);
 const hammer = V(-0.25, -0.732, 1).normalize();
-/** Hang the points out over the hem, clear of his knees. */
-export const APRON_PITCH = 1.31;
-/** Distance to either palm (m) and the handle spread with blades shut (rad). */
-export const HANDLE = 0.18, SHEARS_CRANK = 0.715;
+export { APRON_PITCH, HANDLE, SHEARS_CRANK };
 /** The left forearm's bearing as Maud seats the tongs. */
 export const TONG_ELBOW = V(-0.11, 0.1, -1).normalize();
 const across = V(1, 0, 0);
@@ -41,7 +39,7 @@ interface Hold {
 }
 
 /** An iron rest rising from the anvil block, with a lip each side of the handle. */
-function fork(holder: Node, mats: CastleMats, wide: number, along: number): void {
+function fork(holder: Node, mats: Pick<CastleMats, 'iron'>, wide: number, along: number): void {
   const from = V(0, along, 0).applyQuaternion(holder.quaternion).add(holder.position);
   const down = V(0, -1, 0).projectOnPlane(up.clone().applyQuaternion(holder.quaternion)).normalize();
   const out = new Vec3().crossVectors(down, up.clone().applyQuaternion(holder.quaternion)).normalize();
@@ -61,7 +59,8 @@ export class ToolRest {
   private progress = 0;
   closing = false;
 
-  constructor(private readonly body: Body, group: Node, mats: CastleMats, first: Stop,
+  constructor(private readonly body: Body, group: Node,
+    mats: Pick<CastleMats, 'timber' | 'iron' | 'leather' | 'planks'>, first: Pick<Stop, 'facing'>,
     private readonly job: 'smith' | 'gardener' | 'carrier' | 'quartermaster') {
     const { root, hands, j } = body;
     const slot = (parent: Node, at: Vec3, angle: Quat) => {
@@ -142,12 +141,29 @@ export class ToolRest {
   get packed(): boolean { return this.progress === 1; }
   get carrying(): boolean { return this.progress === 0 && !this.closing; }
   get held(): boolean { return this.progress < 0.61; }
+  get fraction(): number { return this.progress; }
+  // Both halves pivot symmetrically. Let the gardener complete one bite
+  // before leaving a bed, without waiting for the whole pruning routine.
+  get shearsClosed(): boolean {
+    const blade = this.shears?.getObjectByName('shears blade');
+    return !!blade && Math.abs(blade.rotation.y) <= SHEARS_CRANK;
+  }
+
+  /** A late arrival can first see the tool on either side of the handoff. */
+  seek(progress: number): void {
+    this.progress = clamp(progress, 0, 1);
+    this.mount();
+  }
+
+  advance(dt: number): void {
+    const seconds = this.job === 'quartermaster' || this.job === 'carrier' ? 3.6 : 2.1;
+    this.seek(this.progress + (this.closing ? dt : -dt) / seconds);
+  }
 
   /** A first visit at supper or after dark finds the tools already put away. */
   leave(): void {
-    this.progress = 1;
     this.closing = false;
-    this.mount();
+    this.seek(1);
   }
 
   private mount(): void {
@@ -164,11 +180,11 @@ export class ToolRest {
   }
 
   /** Reach for both handles before removing them. Reverse the path on leaving. */
-  reach(doing: Doing, routine: Routine, dt: number): void {
+  reach(doing: Doing, routine: Pick<Routine, 'putAway'>, dt: number): void {
     const { root } = this.body;
     const blade = this.job === 'quartermaster', beam = this.job === 'carrier';
-    const t = this.progress = clamp(this.progress + (this.closing ? 1 : -1) * dt / (blade || beam ? 3.6 : 2.1), 0, 1);
-    this.mount();
+    if (dt) this.advance(dt);
+    const t = this.progress;
     const lay = ease((t - 0.19) / 0.37);
     routine.putAway = lay;
     const clear = ease((t - 0.68) / (beam ? 0.102 : 0.15));

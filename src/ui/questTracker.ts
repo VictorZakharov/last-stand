@@ -18,6 +18,8 @@ import { HOLLIS_QUEST } from '../data/quests/hollis';
 import { TRIALS_QUEST } from '../data/sunkenTrials';
 import { ruinsOpen, trialsFound, trialsOf, trialsStarted } from '../game/trialsQuest';
 import { G } from '../state';
+import { wagonPending, wagonTrip } from '../game/wagon';
+import { WAGON_HEALTH } from '../game/wagonTrip';
 import { initQuestPanel } from './questPanel';
 import { readCookie, writeCookie } from '../core/cookies';
 
@@ -29,7 +31,8 @@ export const QUEST_FOLD = { dead: false };
 let root: HTMLElement, title: HTMLElement, count: HTMLElement, hint: HTMLElement, next: HTMLElement, doneLine: HTMLElement;
 let shown = false;
 /** the quest the card shows: the hunt, the Trials' or none */
-type Shows = 'hunt' | 'trials' | null;
+type Shows = 'hunt' | 'trials' | 'wagon' | null;
+let lastEscort = '';
 let showing: Shows = null;
 let fold: HTMLButtonElement;
 
@@ -40,6 +43,8 @@ const wanted = (): boolean => shows() !== null;
 /** which quest the card shows now (the hunt first), out of a run and in the village or its houses alone */
 function shows(): Shows {
   if (G.mode === 'run' || G.arena?.place !== 'village') return null;
+  // Public travel uses the same encounter simulation but never takes over a quest card.
+  if (wagonTrip()?.escort || wagonPending()) return 'wagon';
   if (questStarted() && !questDone()) return 'hunt';
   if (trialsStarted() && !trialsOf().touched) return 'trials';
   return null;
@@ -49,8 +54,37 @@ function render(): void {
   refreshParchments(parchmentShown);
   refreshCirclet(visitedHome()?.circlet ?? questDone());
   showing = shows();
+  delete root.dataset.wagonHealth;
   if (!showing) { setShown(false); return; }
   setShown(true);
+  if (showing === 'wagon') {
+    const trip = wagonTrip();
+    lastEscort = escortKey();
+    if (!trip) {
+      title.textContent = 'The Last Wagon';
+      count.textContent = 'Wardenhollow';
+      hint.textContent = 'Meet Rowan at the east gate.';
+      next.textContent = 'East of the fountain.';
+      doneLine.textContent = '';
+      root.dataset.short = 'Meet Rowan';
+      root.classList.remove('done', 'found');
+      return;
+    }
+    title.textContent = 'The Last Wagon';
+    const failed = trip.phase === 'lost';
+    const hp = `${trip.health} / ${WAGON_HEALTH} HP`;
+    root.dataset.wagonHealth = String(trip.health / WAGON_HEALTH);
+    count.textContent = hp;
+    hint.textContent = failed ? 'Escort failed. Talk to Odo to try again.'
+      : trip.waiting ? 'Catch up to Rowan.'
+      : trip.phase === 'arrival' ? 'Enter the main gate.'
+      : trip.phase === 'ambush' ? 'Protect the wagon!' : 'Guard Rowan’s wagon.';
+    next.textContent = failed ? '' : 'Reward · 15% off in shops';
+    doneLine.textContent = '';
+    root.dataset.short = failed ? 'Escort failed' : `Wagon · ${trip.health} HP`;
+    root.classList.remove('done', 'found');
+    return;
+  }
   if (showing === 'trials') { renderTrials(); return; }
   const n = questCount(), need = questNeed(), found = questFound();
   title.textContent = `Quest: ${HOLLIS_QUEST.title}`;
@@ -122,6 +156,11 @@ export function initQuestTracker(): void {
 export function updateQuestTracker(_visible: boolean): void {
   refreshParchments(parchmentShown);
   refreshCirclet(visitedHome()?.circlet ?? questDone());
-  if (shows() === showing && wanted() === shown) return;
+  if (shows() === showing && wanted() === shown && (showing !== 'wagon' || lastEscort === escortKey())) return;
   render();
+}
+
+function escortKey() {
+  const trip = wagonTrip();
+  return trip ? [trip.phase, trip.health, trip.waiting].join('/') : '';
 }

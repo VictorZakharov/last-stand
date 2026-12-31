@@ -176,7 +176,8 @@ export function cullAcross(ward: Node, kept: ReadonlySet<Node>, whole: () => boo
     for (const part of parts) ask(part, inGarden);
   };
   addFrameCull((camera: Camera) => {
-    if (!ward.visible || !ward.parent) return showHidden;
+    // The adjoining road translates the whole castle. These wall planes and cones are in ward space.
+    if (!ward.visible || !ward.parent || ward.position.z !== 0) return showHidden;
     leftOut.length = 0;
     if (off || !whole() || isDrawingStill()) return showHidden;
     camera.getWorldPosition(_eye);

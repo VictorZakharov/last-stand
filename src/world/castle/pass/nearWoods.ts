@@ -13,6 +13,7 @@ import { strewnPastWalls } from '../pastWalls';
 import { FIRS, growFir } from './firs';
 import { nearTrees, type Stood } from './planted';
 import { frondTexture } from './treePictures';
+import { roadGroups } from './roadJoin';
 
 /** the village's kinds of tree, and how its wood's crowns are thinned */
 const LEAFY = [0, 1, 2];
@@ -42,16 +43,19 @@ export function* nearWoods(parent: Node, prepared?: Stood[]): Generator<void> {
     const grown = growTree(TREE_KINDS[kind]);
     yield;
     const rind = new LitMaterial({ ...pbrMaterialMaps(bark(), TREE_KINDS[kind].bark, 1.6), color: 0xd8c8b0 });
-    const trunks = stand(new InstancedMesh(grown.bark, rind, mine.length), mine);
-    trunks.name = `pass trees' bark: ${TREE_KINDS[kind].preset}`;
-    drawAsClusters(trunks);
-    const crowns = stand(new InstancedMesh(thinnedLeaves(grown.leaves, CROWN.keep, CROWN.grow, k + 11), leaves, mine.length),
-      mine, LEAF_LOOK.leafy);
-    crowns.name = `pass trees' leaves: ${TREE_KINDS[kind].preset}`;
-    const [drawnTrunks, drawnCrowns]: Mesh[][] = [cullInCells(trunks, eachInstance), cullInCells(crowns, eachInstance)];
-    parent.add(...asTree(...drawnTrunks, ...drawnCrowns));
-    strewnPastWalls([trunks, crowns]);
-    simpleTree(grown, drawnTrunks, drawnCrowns);
+    const canopy = thinnedLeaves(grown.leaves, CROWN.keep, CROWN.grow, k + 11);
+    for (const [row, pass] of roadGroups(mine)) {
+      const trunks = stand(new InstancedMesh(grown.bark, rind, row.length), row);
+      trunks.name = `pass trees' bark: ${TREE_KINDS[kind].preset}`;
+      drawAsClusters(trunks);
+      const crowns = stand(new InstancedMesh(canopy, leaves, row.length), row, LEAF_LOOK.leafy);
+      crowns.name = `pass trees' leaves: ${TREE_KINDS[kind].preset}`;
+      if (pass) trunks.userData.roadPart = crowns.userData.roadPart = false;
+      const [drawnTrunks, drawnCrowns]: Mesh[][] = [cullInCells(trunks, eachInstance), cullInCells(crowns, eachInstance)];
+      parent.add(...asTree(...drawnTrunks, ...drawnCrowns));
+      strewnPastWalls([trunks, crowns]);
+      simpleTree(grown, drawnTrunks, drawnCrowns);
+    }
     yield;
   }
   const needles = asLeaves(new LitMaterial({ map: frondTexture(), alphaTest: 0.42, side: DoubleSide, roughness: 0.9 }));
@@ -61,12 +65,15 @@ export function* nearWoods(parent: Node, prepared?: Stood[]): Generator<void> {
     const mine = trees.filter((tree) => tree.fir && tree.kind === k);
     if (!mine.length) continue;
     const { bark: trunk, boughs } = growFir(shape);
-    const trunks = stand(new InstancedMesh(trunk, rind, mine.length), mine);
-    trunks.name = `pass firs' bark ${k}`;
-    const crowns = stand(new InstancedMesh(boughs, needles, mine.length), mine, LEAF_LOOK.fir);
-    crowns.name = `pass firs' boughs ${k}`;
-    parent.add(...asTree(...cullInCells(trunks, eachInstance), ...cullInCells(crowns, eachInstance)));
-    strewnPastWalls([trunks, crowns]);
+    for (const [row, pass] of roadGroups(mine)) {
+      const trunks = stand(new InstancedMesh(trunk, rind, row.length), row);
+      trunks.name = `pass firs' bark ${k}`;
+      const crowns = stand(new InstancedMesh(boughs, needles, row.length), row, LEAF_LOOK.fir);
+      crowns.name = `pass firs' boughs ${k}`;
+      if (pass) trunks.userData.roadPart = crowns.userData.roadPart = false;
+      parent.add(...asTree(...cullInCells(trunks, eachInstance), ...cullInCells(crowns, eachInstance)));
+      strewnPastWalls([trunks, crowns]);
+    }
     yield;
   }
 }

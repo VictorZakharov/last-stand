@@ -10,12 +10,13 @@ import { PLAYERS, villagerFor, offDuty, onErrand } from '../../../chess/villager
 import { requestGame } from '../chess/visit';
 import { banner } from '../../hud';
 import { said, SPEAKERS, type Speaker, type TalkAct, type TalkContext, type TalkReply } from '../../../data/talk';
-import { sfx } from '../../../core/audio';
+import { sfx, volumeSettings } from '../../../core/audio';
 import { hush, reply, speak } from '../../../audio/hollis';
 import { nextTake, serve, tell } from '../../../audio/bertram';
 import { answer } from '../../../audio/odo';
 import { castleReply } from '../../../audio/castle';
-import { tells } from '../../../audio/speech';
+import { speaking, tells } from '../../../audio/speech';
+import { dialogueReader } from '../../../audio/dialogueReader';
 import { wordsOf } from '../../../data/moods';
 import { BREW_IDS, type BrewId } from '../../../data/tavern';
 import { wasPressed } from '../../../core/input';
@@ -28,6 +29,7 @@ import { scholarTalk } from '../../../world/houses/library';
 import { headingHome } from '../../../world/chessVisit';
 import { keeperTalk } from '../../../world/tavernKeeper';
 import { welcomeKeeper } from './keeperWelcome';
+import { refreshOrder } from './odoDelivery';
 import { closedFrom, villageObject } from '../../../game/village';
 import { screen } from '../../screenKit';
 import { lightReply, repliesAt, writeLines, writeReplies, writeSpeaker } from './talkCard';
@@ -47,9 +49,12 @@ import { acceptTrials, ruinsOpen, trialsAvailable, trialsFound, trialsStarted } 
 import { hollisAwaits } from '../../sealedDoorMark';
 import { idOpen, showId } from '../../domCache';
 import { curiosLeft, takeAsked } from '../../../game/decorShop';
-import { DECOR, rarityCount, type DecorId } from '../../../data/decor';
+import { DECOR, type DecorId } from '../../../data/decor';
+import { askingTag } from '../../../loot/wagon';
 import { odoTrades } from '../../../entities/models/merchant';
 import { showMerchant } from '../merchant/merchant';
+import { showLedger } from '../ledger/ledger';
+import { acceptWagon, canEscort } from '../../../game/wagon';
 import { showCurioCard, showCurioList, showFurnitureList } from '../decor/decor';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document): T => root.querySelector<T>(s)!;
@@ -137,9 +142,11 @@ export function openTalk(id: string, replayGift?: () => void): void {
   // (Odo: the curio asked about at its stand, if one was, and how many of the day's still stand)
   curioAsked = id === 'shopCounter' ? takeAsked() : null;
   if (id === 'shopCounter') {
+    context.canEscort = canEscort();
     context.curiosLeft = curiosLeft();
     const def = curioAsked ? DECOR[curioAsked.id] : null;
-    context.curio = def ? { name: def.name, price: rarityCount(def.cost[0], def.cost[1]) } : null;
+    context.curio = def ? { name: def.name, price: askingTag(G.profile, def) } : null;
+    refreshOrder(context, speaker.start(context));
   }
   if (replay) {
     context.questFound = context.questAvailable = context.challengeDone = false;
@@ -195,6 +202,7 @@ function frame(): void {
   mugs?.step(G.dt);
   if (mugs?.done) mugs = null;
   if (talkLeft()) closeTalk();
+  if (speaker?.id === 'shopCounter') updateDelivery();
   if (!welcome) return;
   if (G.mode !== 'menu' || G.arena.room !== 'tavern') closeTalk();
   else if (welcome.done()) finishWelcome();
@@ -224,7 +232,7 @@ export function talkKeys(): void {
   const enter = wasPressed('enter') || wasPressed('numpadenter') || wasPressed('space');
   if (welcome) return;
   if (!replies.length) { if (enter) closeTalk(); return; }
-  for (let i = 0; i < replies.length && i < 9; i++) if (wasPressed(String(i + 1))) { pick(i); return; }
+  for (let i = 0; i < replies.length && i < 10; i++) if (wasPressed(String((i + 1) % 10))) { pick(i); return; }
   if (wasPressed('arrowdown') || wasPressed('arrowright')) setFocus((focus + 1) % replies.length);
   else if (wasPressed('arrowup') || wasPressed('arrowleft')) setFocus((focus + replies.length - 1) % replies.length);
   else if (enter) pick(focus);
@@ -263,8 +271,11 @@ function go(to: string): void {
   // (his face goes by the moods marked in his words: data/moods.ts)
   tells(VOICES[speaker.id] ?? 'scholar', lines.join(' '));
   replies = repliesAt(n, context).filter((r) => !replay || r.act === 'challengeReward' || r.leave);
-  if (!before) memory.heard.push(to);
-  if (!replay && (!before || take)) saveProfile(G.profile);
+  // A shipment is a live inquiry. Asking about it doesn't mark future cases as heard.
+  if (speaker.id !== 'shopCounter' || to !== 'delivery') {
+    if (!before) memory.heard.push(to);
+    if (!replay && (!before || take)) saveProfile(G.profile);
+  }
   writeLines($('#talk'), lines.map(wordsOf), n.fact ? said(n.fact, context) : null, n.tally?.(context) ?? null);
   offer();
   spoke();
@@ -272,6 +283,10 @@ function go(to: string): void {
   else if (speaker.id === 'shopCounter') answer(to, context.curiosLeft);
   else if (take) tell(take[0]);
   else castleReply(speaker.id, lines[0]);
+  if (!speaking()) {
+    const female = ['castellan', 'housekeeper', 'smith', 'falconer'].includes(speaker.id);
+    dialogueReader.read('talk', speaker.id, female, lines.map(wordsOf).join(' '), volumeSettings());
+  }
 }
 
 /** The replies laid out (talkCard.ts), the first (or `TalkReply.first`) in the keys' focus. A question answered before is shown so, but not a
@@ -297,9 +312,41 @@ function setFocus(i: number): void {
   lightReply($('#talk'), i);
 }
 
+// A handoff can happen while the question or its answer is on screen. Refresh
+// the card without replaying the shop greeting or interrupting another topic.
+function updateDelivery(): void {
+  if (!context || !speaker) return;
+  const previous = context.delivery;
+  const next = refreshOrder(context, node);
+  if (!next) return;
+  const n = speaker.nodes[next];
+  if (node === 'delivery') {
+    if (previous?.order.key !== context.delivery?.order.key) {
+      hush('talk');
+      tells('odo', null);
+      node = next;
+      const known = context;
+      writeLines($('#talk'), n.says.map(s => wordsOf(said(s, known))), n.fact ? said(n.fact, context) : null, null);
+    } else if (n.fact) {
+      // Update the estimate without cutting Odo off in mid-sentence.
+      $('#talk .tk-says .fact').textContent = said(n.fact, context);
+    }
+  }
+  if (!!previous === !!context.delivery) return;
+  const selected = replies[focus];
+  replies = repliesAt(n, context);
+  offer();
+  const index = replies.indexOf(selected);
+  if (index >= 0) setFocus(index);
+}
+
 function pick(i: number): void {
   const r = replies[i];
   if (!r) return;
+  if (r.to === 'delivery' && speaker?.id === 'shopCounter') {
+    updateDelivery();
+    if (!context?.delivery) return;
+  }
   sfx.click();
   // (the key handed over: the talk closed and the key's scene played, once for the player: game/keyScene.ts)
   if (r.act === 'trials' && keySceneWanted()) {
@@ -349,6 +396,7 @@ function acted(act: TalkAct): void {
     }
   }
   if (act === 'quest') acceptQuest();
+  if (act === 'wagon') acceptWagon();
   if (act === 'trials') acceptTrials();
   // (the circlet taken: the hunt done, and the artifact's card told by `questCompleted`, ui/screens/artifact)
   if (act === 'reward') claimReward();
@@ -356,6 +404,7 @@ function acted(act: TalkAct): void {
   if (act === 'challengeReward') startHandOver();
   // (Odo's: his trade, his curios of the day, or the one asked about to buy: ui/screens/merchant, ui/screens/decor)
   if (act === 'trade') showMerchant(true);
+  if (act === 'ledger') showLedger();
   if (act === 'curios') showCurioList();
   if (act === 'furniture') showFurnitureList();
   if (act === 'buyCurio' && curioAsked) showCurioCard(curioAsked.spot);

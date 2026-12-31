@@ -6,8 +6,8 @@ import { CLASSES, CLASS_IDS } from '../../src/data/classes';
 import { Vec3, type Node } from '../../src/engine/api/index.ts';
 import { MODELS } from '../../src/entities/models/index';
 import { basesFor, gearOf, isTwoHanded, makeItem } from '../../src/loot/items';
-import type { AnimState, ClassDef, Item } from '../../src/types';
-import { HERO_BODIES } from './heroBodies.ts';
+import type { AnimState, ClassDef, Item, Model } from '../../src/types';
+import { HERO_BODIES, heroBodies } from './heroBodies.ts';
 
 type Place = number[];
 type Action = NonNullable<AnimState['action']>;
@@ -32,8 +32,7 @@ function weapons(cls: ClassDef): Item[] {
     .filter(item => !offhand || !isTwoHanded(item, cls));
 }
 
-function measure(id: string): HeroPlaces {
-  const model = MODELS[id]();
+function measure(id: string, model: Model, arms: Item[]): HeroPlaces {
   let clock = 0;
   const pose = (action: Partial<Action> | null) => {
     clock += STEP;
@@ -55,7 +54,7 @@ function measure(id: string): HeroPlaces {
   };
   const cls = CLASSES[id], tips: HeroPlaces['tips'] = {}, palms: HeroPlaces['palms'] = {};
   const offhand = cls.starterGear.some((gear) => gear.slot === 'offhand') && makeItem({ slot: 'offhand', rarity: 'rare', ilvl: 5, cls });
-  for (const weapon of weapons(cls)) {
+  for (const weapon of arms) {
     model.setGear?.(gearOf(cls, { weapon, ...(offhand && { offhand }) }));
     settle();
     palms[weapon.base] = placeOf(model.palm!);
@@ -66,5 +65,7 @@ function measure(id: string): HeroPlaces {
 }
 
 export const heroes = CLASS_IDS;
-export const inGame = Object.fromEntries(CLASS_IDS.map((id) => [id, measure(id)]));
-export const onServer = HERO_BODIES;
+// Fit both bodies with the same weapons in the same order, including switches to and from the crossbow.
+const arms = Object.fromEntries(CLASS_IDS.map(id => [id, weapons(CLASSES[id])]));
+export const inGame = Object.fromEntries(CLASS_IDS.map(id => [id, measure(id, MODELS[id](), arms[id])]));
+export const onServer = Object.fromEntries(Object.entries(heroBodies).map(([id, build]) => [id, measure(id, build(), arms[id])]));

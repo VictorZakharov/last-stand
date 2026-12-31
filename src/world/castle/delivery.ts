@@ -6,7 +6,7 @@ import { Quat, Vec3 } from '../../engine/api/index.ts';
 import { hourNow } from '../../game/clock';
 import { G } from '../../state';
 import { armouryFreight } from './armouryFreight';
-import { caravanRound, closedFor, returningToYard } from './bayQueue';
+import { caravanRound, closedFor, returningToYard, visibleFreight } from './bayQueue';
 import { barStops, bayWatch, EAST_POST, WEST_POST } from './bayWatch';
 import type { Built, Seating } from './company';
 import { GOODS, type Goods } from './dayBook';
@@ -120,6 +120,6 @@ export function* receivingDay(built: Built, door?: DoorWatch): Seating<Receiving
     if (shift && !shift.ready && returningToYard()) shift.rejoin();
     const round = caravanRound(hour, blocked, shift && !shift.ready ? 'awaitCrew' : waterBrake);
     const marks = shift?.update(dt, hour, closedFor(round));
-    step(dt, round.index, round.open && !marks ? round.time : DELIVERY.gone, G.time, marks, shift?.moving);
+    step(dt, round.index, visibleFreight(round, !marks), G.time, marks, shift?.moving);
   };
 }

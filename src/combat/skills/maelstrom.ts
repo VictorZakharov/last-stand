@@ -139,7 +139,8 @@ const skill: InstantSkill = {
           queryFoeRadius(pos.x, pos.z, def.radius, _hitFoes);
           for (let i = 0; i < _hitFoes.length; i++) {
             const e = _hitFoes[i];
-            if (e.alive && Math.hypot(e.pos.x - pos.x, e.pos.z - pos.z) < def.radius + e.radius) _inside.push(e);
+            if (!e.alive || !e.struckBy(player)) continue;
+            if (Math.hypot(e.pos.x - pos.x, e.pos.z - pos.z) < def.radius + e.radius) _inside.push(e);
           }
           _hitFoes.length = 0;
           hurtPropsIn(player, pos.x, pos.z, def.radius, PROP_DAMAGE.zone * TICK);

@@ -60,6 +60,9 @@ export class Talks {
   /** A frame of this game's own hero's talk with him, `open` or not; `word`: a plain value the others should know of it
    *  (how many lines he's said), told as it changes. */
   keep(open: boolean, word?: string | number): void {
+    // The room calls now() only on the lead. Retire its list here on
+    // losing the role, before fresh messages reach a returning lead.
+    if (!placeLife.leads && this.led) this.forgetLead();
     const due = open && (word !== this.word || Math.abs(placeLife.time - this.toldAt) > TOLD_EVERY);
     if (open === this.open && !due) return;
     this.open = open;
@@ -79,12 +82,13 @@ export class Talks {
   /** Who talks to him now, the first of them ('' no one), as the lead has it; `was`: as it was last said, which a game
    *  that has just come to lead goes on from. */
   now(was: string): string {
-    if (!placeLife.leads) { this.led = false; return was; }
+    if (!placeLife.leads) { this.forgetLead(); return was; }
     if (!this.led) {
       this.led = true;
-      this.till.clear();
-      if (was) this.till.set(was, placeLife.time + OVER_AFTER);
-      if (this.open) this.till.set(idHere(placeLife.me), placeLife.time + OVER_AFTER);
+      // A partner can already have opened or closed a talk in the
+      // interval between the handover and this room's first pose.
+      if (was && was !== idHere(placeLife.me) && !this.words.has(was)) this.till.set(was, placeLife.time + OVER_AFTER);
+      if (this.open) this.said(placeLife.me, { talk: true, word: this.word });
     }
     const heroes = heroesHere();
     for (const [who, till] of this.till) {
@@ -97,10 +101,15 @@ export class Talks {
   /** What `who` last said of his talk with him. */
   wordOf<T>(who: string): T | undefined { return this.words.get(who) as T | undefined; }
 
-  clear(): void {
+  private forgetLead(): void {
     this.till.clear();
     this.words.clear();
-    this.open = this.led = false;
+    this.led = false;
+  }
+
+  clear(): void {
+    this.forgetLead();
+    this.open = false;
     this.toldAt = -Infinity;
   }
 }

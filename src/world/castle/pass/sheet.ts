@@ -10,6 +10,7 @@ import { put } from '../wallwork';
 import { woodsAt } from './cover';
 import type { Beside } from './lines';
 import { eased } from './noise';
+import { cutHighland } from './roadJoin';
 import { dugAt, EDGE, inTarn, LAND, landHigh, roadBy, slidAt, stream, TARN } from './lie';
 
 /** how many corners round and how many out, and in how many pieces round: those behind him aren't drawn */
@@ -111,15 +112,21 @@ export function* sheet(parent: Node, mats: CastleMats): Generator<void> {
         else faces.push(four[0], four[3], four[1], four[1], four[3], four[2]);
       }
     }
-    const made = new Geometry();
-    made.setAttribute('position', new Attribute(own.position, 3));
-    made.setAttribute('normal', new Attribute(own.normal, 3));
-    made.setAttribute('uv', new Attribute(own.uv, 2));
-    made.setAttribute('color', new Attribute(own.color, 4));
-    made.setIndex(new Attribute(new Uint32Array(faces), 1));
-    const node = piece(parent, 'land');
-    node.userData.mergeApart = true;
-    put(node, made, mats.highland, 0, 0, 0).castShadow = false;
+    const cut = cutHighland(own, faces);
+    const place = (surface: typeof own & { faces: number[] }, joined?: boolean) => {
+      const made = new Geometry();
+      made.setAttribute('position', new Attribute(surface.position, 3));
+      made.setAttribute('normal', new Attribute(surface.normal, 3));
+      made.setAttribute('uv', new Attribute(surface.uv, 2));
+      made.setAttribute('color', new Attribute(surface.color, 4));
+      made.setIndex(new Attribute(new Uint32Array(surface.faces), 1));
+      const node = piece(parent, 'land');
+      node.userData.mergeApart = true;
+      if (joined !== undefined) node.userData.roadPart = joined;
+      put(node, made, mats.highland, 0, 0, 0).castShadow = false;
+    };
+    place({ ...own, faces }, cut ? false : undefined);
+    if (cut) place(cut, true);
   }
 }
 

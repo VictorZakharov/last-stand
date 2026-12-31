@@ -155,6 +155,9 @@ const quartermaster: Schedule = [
   [['Warm the sword hand', 'warm', 0.21, ['rise', 'close', 'pullL', 'spread', 'tuck']],
     ['Inspect the sword in firelight', 'sight', 0.35, ['highL', 'right', 'cockR', 'highR', 'left']]],
   [['Test the balance', 'weigh', 0.21, ['lift', 'downL', 'pullL', 'cockL', 'rise']]],
+  [],
+  [],
+  [['Sign the stores order', 'write', 0, ['peer', 'downR', 'followR', 'nod']]],
 ];
 
 const smith: Schedule = [

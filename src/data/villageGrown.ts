@@ -21,3 +21,11 @@ export function grown([x, z]: readonly [number, number]): Spot {
   return [x * share, z * share];
 }
 
+/** Wardenhollow's east gate, facing back down the carriage road to the fountain. */
+const [x, z] = grown([24.5, -14]);
+export const VILLAGE_ARCH = { x, z, facing: Math.atan2(-0.8, 0.6) };
+
+/** Across the arch from left to right, and back into the village from its threshold. */
+export const atGate = (across: number, inside: number): Spot =>
+  [x + 0.6 * across - 0.8 * inside, z + 0.8 * across + 0.6 * inside];
+

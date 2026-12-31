@@ -6,6 +6,21 @@ import { FOOT_Z, WardQueue } from '../../../src/world/castle/wardQueue.ts';
 
 const landing = FRONT.wall + 1.15;
 
+test('a visitor holding the stair queue at its outer edge leaves a stride for every follower', () => {
+  const queue = new WardQueue();
+  const crew = [6.93, 7.87, 8.81].map(x => ({ x, z: FOOT_Z }));
+  for (const [i, who] of crew.entries()) assert.equal(queue.wait(who, true, false, 0.1), i > 0);
+  // A separate approach across the yard is still free to join later.
+  const separate = { x: -7.7, z: FOOT_Z };
+  assert.ok(!queue.wait(separate, true, false, 0.1));
+  assert.ok(!queue.has(separate));
+  crew[0].x -= 0.3;
+  assert.ok(!queue.wait(crew[1], true, false, 0.1));
+  assert.ok(queue.wait(crew[2], true, false, 0.1));
+  for (const who of crew) queue.clear(who);
+  assert.equal(queue.busy, false);
+});
+
 test('matching approaches leave space through a held climb and clear in order', () => {
   for (const hz of [4, 15, 30, 60]) {
     const queue = new WardQueue(), dt = 1 / hz;

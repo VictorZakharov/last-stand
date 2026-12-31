@@ -4,9 +4,9 @@ import { addressing, hush } from '../audio/speech';
 import { clamp, damp } from '../util';
 import { Box3, Mesh, Quat, Vec3 } from '../engine/api/index.ts';
 import type { SatOn } from '../entities/models/person/worn';
-import { CHESS_WALK_PACE, PLAYERS, setAway, type Villager } from '../chess/villagers';
+import { PLAYERS, setAway, type Villager } from '../chess/villagers';
+import { VisitorWalk } from '../chess/visitorWalk';
 import { G } from '../state';
-import { WALK, TURN_ON_SPOT } from '../data/tavern';
 import { resetPose } from '../entities/models/rig';
 import { sitPose } from '../entities/models/sit';
 import { boardWorld, chessSpot, chessTable } from './chessTable';
@@ -85,7 +85,7 @@ function visit(id: Villager, side: Colour, mine: boolean) {
   // degrees at an ankle in that frame, `lab legturns --moves chessBertram`)
   const gait = player?.gait;
   let settled: SatOn | undefined;
-  let elapsed = 0, sit = 0, pace = 0, progress = 0, returning = false;
+  let elapsed = 0, sit = 0, progress = 0, returning = false;
   // (how far ahead of his hips his feet stand: Odo's stay put as he sits back and draws his chair in)
   let foot = odo ? 0 : SAT_FOOT;
   const feet = new Vec3(), feetWere = new Vec3();
@@ -96,7 +96,7 @@ function visit(id: Villager, side: Colour, mine: boolean) {
   // Turning just the middle Euler angle then turns him the other way.
   const facing = new Vec3(0, 0, 1).applyQuaternion(rotation);
   const workYaw = Math.atan2(facing.x, facing.z);
-  let heading = workYaw;
+  const walk = new VisitorWalk(workYaw);
   let greeted = false, glance = 0, tilt = 0;
   const listener = new Vec3();
   const forward = new Vec3(Math.sin(yaw), 0, Math.cos(yaw));
@@ -125,13 +125,6 @@ function visit(id: Villager, side: Colour, mine: boolean) {
       route.length = 0;
       route.push(...walkPath(at.x, at.z, position.x, position.z, 0.24));
     }
-  }
-  function turn(to: number, dt: number) {
-    const by = to - heading;
-    const angle = Math.atan2(Math.sin(by), Math.cos(by));
-    const limit = (pace > 0.1 ? WALK.turn : TURN_ON_SPOT) * dt;
-    heading += Math.max(-limit, Math.min(limit, angle));
-    return Math.abs(angle);
   }
   function update(dt: number, thinking = false, worried = false) {
     if (dt <= 0) return;
@@ -176,27 +169,15 @@ function visit(id: Villager, side: Colour, mine: boolean) {
       if (returning && progress > 0) {
         progress = Math.max(0, progress - dt / (odo ? ROUND_CHAIR.takes[1] * ODO_SITS : 1.1));
       } else if (route.length) {
-        const [x, z] = route[0], dx = x - root.position.x, dz = z - root.position.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist < (route.length > 1 ? 0.1 : 0.012)) route.shift();
-        else {
-          const off = turn(Math.atan2(dx, dz), dt);
-          const target = Math.min(WALK.speed * (returning ? 1 : CHESS_WALK_PACE), route.length > 1 ? Infinity : Math.sqrt(2 * WALK.accel * dist))
-            * Math.max(0, Math.cos(off));
-          pace += Math.max(-1.5 * WALK.accel * dt, Math.min(WALK.accel * dt, target - pace));
-          speed = Math.min(pace, dist / dt);
-          root.position.x += speed * dt * dx / dist;
-          root.position.z += speed * dt * dz / dist;
-        }
+        speed = walk.step(root.position, route, dt, returning);
       } else {
-        pace = 0;
-        if (progress > 0 || turn(returning ? workYaw : chairFacing(spot!, 0), dt) < 0.08) {
+        if (progress > 0 || walk.turn(returning ? workYaw : chairFacing(spot!, 0), dt) < 0.08) {
           if (returning) return true;
           progress = Math.min(1, progress + dt / (odo ? ROUND_CHAIR.takes[0] * ODO_SITS : ONTO_STOOL.takes));
         }
       }
       if (progress > 0 || rising) {
-        heading = chairFacing(spot!, progress);
+        walk.heading = chairFacing(spot!, progress);
         const place = seatPlace(spot!, edge, progress);
         sit = place.down;
         feetWere.copy(root.position).addScaledVector(forward, foot);
@@ -212,6 +193,7 @@ function visit(id: Villager, side: Colour, mine: boolean) {
       }
       // The four-player setup can use Bertram's stool as soon as he is clear of it.
       if (keeper && returning && !progress) spot!.seat.reserved = false;
+      const { heading } = walk;
       root.rotation.set(0, heading, 0);
       // Use the keeper's own arms, stride and foot planting, as on his rounds with a mug.
       if (keeper && !sit) {

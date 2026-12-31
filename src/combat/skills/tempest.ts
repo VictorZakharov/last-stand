@@ -93,7 +93,7 @@ function strikePassed(player: Player, def: Def, st: TempestState, head: number, 
   queryFoeRadius(p.x, p.z, def.radius, _tempestFoes);
   for (const e of _tempestFoes) {
     const x = e.pos.x - p.x, z = e.pos.z - p.z;
-    if (!e.alive || Math.hypot(x, z) > def.radius + e.radius) continue;
+    if (!e.alive || !e.struckBy(player) || Math.hypot(x, z) > def.radius + e.radius) continue;
     const at = Math.atan2(x, z), last = st.struck.get(e), since = last === undefined ? 0 : st.turn - last;
     const past = (((head - at) % TICK_TURN) + TICK_TURN) % TICK_TURN;
     if (since < OWED && (past >= turned || (last !== undefined && since < TICK_TURN / 2))) continue;

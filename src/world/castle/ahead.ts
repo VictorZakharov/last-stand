@@ -2,17 +2,18 @@
 // off the page, the ward's as the hero comes by its arch (world/roomLives/castle.ts) and the keep's as he
 // approaches it (life.ts), in the order they're stood.
 import { readyMap } from '../../core/textures';
-import { CASTLE_FOLK, CASTLE_HANDS, type CastleSpeaker, type Livery } from '../../data/castle';
+import { CASTLE_FOLK, CASTLE_HANDS } from '../../data/castle';
 import { GARDEN_FOLK } from '../../data/castleGarden';
 import { KEEP_FOLK, KEEP_HANDS } from '../../data/castleKeep';
 import { readyFolk } from './folk';
+import type { Role } from './looks';
 import { marbleAhead } from './marble';
 import { paintAhead } from './surfaceMaps';
 
 /** Leave room for the scenery, paint, ground and clothes workers that run during the walk. */
 const atOnce = (): number => Math.min(4, Math.max(2, Math.floor(((navigator.hardwareConcurrency || 4) - 4) / 2)));
 
-async function made(ids: readonly (CastleSpeaker | Livery)[]): Promise<void> {
+async function made(ids: readonly Role[]): Promise<void> {
   const left = [...new Set(ids)];
   const next = async (_: unknown, lane: number): Promise<void> => {
     // Spread the first module loads across the walk. Refill each lane immediately thereafter.
@@ -38,7 +39,7 @@ export function wardAhead(): Promise<void> {
     // The receiving crew also wear two portraits shared with the keep.
     // Avoid waiting for the indoor queue after the driver is seated.
     ward = made([...CASTLE_HANDS.map(({ livery }) => livery), ...[...CASTLE_FOLK, ...GARDEN_FOLK].map(({ id }) => id),
-      'quartermaster', 'chronicler']);
+      'rowan', 'quartermaster', 'chronicler']);
     void ward.catch(() => { ward = null; });
   }
   return ward;

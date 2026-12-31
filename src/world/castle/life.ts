@@ -16,6 +16,7 @@ import { buildBirds } from './birds';
 import { Company, type Built, type Seating } from './company';
 import { receivingDay, type ReceivingDay } from './delivery';
 import { folkSteps, type Body } from './folk';
+import { onGatehouse } from './gateView';
 import { buildHorses } from './horse';
 import { PRACTICE } from './outfit';
 import { Sparring } from './spar';
@@ -26,7 +27,7 @@ export interface CastleLife {
   firstStances(): Generator<void>;
   update(dt: number, t: number): void;
   /** who's on duty up on the walls and the roof shown, the roof's not from `over` it */
-  showGuards(over?: boolean): void;
+  showGuards(over?: boolean, throughGate?: boolean): void;
   seatFolk(whole?: boolean): Seating;
 }
 
@@ -43,12 +44,17 @@ export function* castleLife(built: Built, perches: readonly Vec3[]): Generator<v
   const company = new Company({ ...built, horses });
   let sparring: Sparring | null = null;
   let deliver: ReceivingDay | undefined;
-  let fromOver = false;
-  const showGuards = (over = fromOver): void => {
+  let fromOver = false, passage = false;
+  const showGuards = (over = fromOver, throughGate = passage): void => {
     fromOver = over;
+    passage = throughGate;
     const hour = hourNow();
     for (const { body: { root }, second } of company.raised) {
-      root.visible = duty('guard', hour, second) === 'work' && !(fromOver && root.position.y > KEEP_ROOF - 0.5);
+      // Both flanking drums share the vault's cut. Leaving their archers
+      // behind put a pair of boots across the camera on the walk inside.
+      const { x, y, z } = root.position;
+      const overPassage = passage && onGatehouse(x, z);
+      root.visible = duty('guard', hour, second) === 'work' && !overPassage && !(fromOver && y > KEEP_ROOF - 0.5);
     }
   };
 

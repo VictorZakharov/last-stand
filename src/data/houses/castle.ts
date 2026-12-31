@@ -1,6 +1,6 @@
 // Highwarden's ward as a place walked into (data/castle.ts: its plan and folk; built by world/houses/castle.ts), a
-// room as a house's is, but open to the sky and reached by the Wayfarer's Arch on the village's green
-// (data/places/castle.ts). Built only as it's first asked for (`later`). Read by data/houses.ts with every other
+// room as a house's is, but open to the sky. The forest road meets its bridge. The blue arch leads home.
+// Built only as it's first asked for (`later`). Read by data/houses.ts with every other
 // house's file in this folder: its place in `ROOM_IDS` is on the wire (net/protocol.ts' `castle-1`).
 import type { House } from '../houses';
 import { GARDEN, GARDEN_FOLK } from '../castleGarden';

@@ -22,10 +22,11 @@ const CUT = { x: 0.3, y: 0.22, width: 0.4, height: 0.44 };
 export function recordingsOf(names) {
   return names.split(',').map((name) => {
     const [voice, id] = name.split('/');
-    if (!SAID_IN[voice]) throw new Error(`talk: no voice ${voice} (${Object.keys(SAID_IN).join(', ')})`);
+    const scene = voice === 'castle' ? id?.split('-')[0] : SAID_IN[voice];
+    if (!scene) throw new Error(`talk: no voice ${voice} (${Object.keys(SAID_IN).join(', ')}, castle)`);
     const line = scriptOf(voice).find((one) => one.id === id);
     if (!line) throw new Error(`talk: ${voice} has no recording ${id} (src/audio/${voice}/AGENTS.md lists them)`);
-    return { voice, id, line, scene: SAID_IN[voice] };
+    return { voice, id, line, scene };
   });
 }
 
@@ -37,6 +38,10 @@ export async function filmSaid(page, { voice, id, line, scene }, folder) {
   const words = line.words.map(({ word }) => word);
   const spoke = await page.evaluate((args) => window.talkStage.say(...args), [scene, voice, id, words.join(' ')]);
   const file = join(folder, `say-${voice}-${id}.mp4`);
+  // A fault on the first pose leaves no frames to encode. Keep the
+  // stage's diagnosis rather than replacing it with an encoder error.
+  if (spoke.faults.length) throw Error(spoke.faults.join(', '));
+  if (!spoke.pictures.length) throw Error('No frames for ' + id);
   joined(spoke.pictures, file, { sound: line.path, after: spoke.before });
   const track = readTracks(voice)[id];
   if (track) writeFileSync(`${file.slice(0, -4)}.png`, await sheetOf(spoke, soundsIn(track), words));

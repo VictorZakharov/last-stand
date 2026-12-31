@@ -248,7 +248,9 @@ export class Projectile {
     this.onExpire = o.onExpire;
     this.onProp = o.onProp;
     this.tip = o.tip ?? 0;
-    this.edge = o.edge ?? 28;
+    // The road starts 139 m from its origin. A village bolt or arrow fired
+    // there must live long enough to hit something, on either side of a raid.
+    this.edge = G.arena.room === 'wagon' ? G.arena.radius : o.edge ?? 28;
     this.by = o.hostile ? undefined : o.by;
     this.judged = o.judged ?? new Set();
     this.color = o.color ?? 0xffffff;
@@ -508,7 +510,7 @@ export class Projectile {
     const aim = this.aimedAt;
     if (aim) {
       const dx = aim.pos.x - this.pos.x, dz = aim.pos.z - this.pos.z;
-      if (aim.alive && !aim.ally && !aim.invulnerable && !this.ignore.has(aim) && dx * fwd.x + dz * fwd.z > 0) {
+      if (aim.alive && aim.foeOf(this.by) && !aim.invulnerable && !this.ignore.has(aim) && dx * fwd.x + dz * fwd.z > 0) {
         // Fly straight until it comes within normal seeking range. Intervening
         // bodies still intercept the shot and evasion can still break the lock.
         return dx * dx + dz * dz < 49 ? aim : null;
@@ -518,7 +520,7 @@ export class Projectile {
     const count = queryFoeBox(this.pos.x - 7, this.pos.z - 7, this.pos.x + 7, this.pos.z + 7, _nearFoes);
     for (let i = 0; i < count; i++) {
       const e = _nearFoes[i];
-      if (!e.alive || e.ally || e.invulnerable || this.ignore.has(e)) continue;
+      if (!e.alive || !e.foeOf(this.by) || e.invulnerable || this.ignore.has(e)) continue;
       const dx = e.pos.x - this.pos.x, dz = e.pos.z - this.pos.z;
       const d = dx * dx + dz * dz;
       if (d < bd && dx * fwd.x + dz * fwd.z > 0) { bd = d; best = e; }

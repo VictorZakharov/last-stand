@@ -17,7 +17,7 @@ import { unshaken } from '../colossusState';
 import { dealsDamage } from '../../net/role';
 
 function inReach(p: Player, e: Enemy, reach: number): boolean {
-  return e.alive && !e.spawning && !e.invulnerable && !e.buried && !e.ally && e.struckBy(p)
+  return e.alive && !e.spawning && !e.invulnerable && !e.buried && e.foeOf(p)
     && !e.carried && !e.tossed && !yardAimBlocked(e.pos.x, e.pos.z)
     && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) <= reach + e.radius
     && lineClear(p.pos.x, p.pos.z, e.pos.x, e.pos.z, 0, 1);

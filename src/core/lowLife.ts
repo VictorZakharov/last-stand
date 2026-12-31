@@ -5,6 +5,7 @@
 import { G } from '../state';
 import { setLowLife } from './renderer';
 import { damp } from '../util';
+import { practicePartner } from '../game/duelSides';
 
 /** Health under this share of the most starts to show, and shows fully at nothing */
 export const LOW_FROM = 0.5;
@@ -22,7 +23,7 @@ export const lowOf = (share: number): number => Math.min(1, Math.max(0, (LOW_FRO
 /** The local hero's Health as a share of his most, in a run (down or fallen: nothing; out of it: all). */
 function lifeShare(): number {
   const p = G.player;
-  if (G.mode !== 'run' || !p.inRun) return 1;
+  if (G.mode !== 'run' || !p.inRun || practicePartner()) return 1;
   return p.alive ? p.healthNow / p.healthCap : 0;
 }
 

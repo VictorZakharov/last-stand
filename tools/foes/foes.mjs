@@ -30,6 +30,7 @@ const SAVED = 900;
 /** a foe's own module outside its folder of sculpts, where it isn't named as it is */
 const MODELS = {
   barkhulk: 'treant', bellwarden: 'bellWarden', colossus: 'brute', sentinel: 'deepstone', thornheart: 'treant',
+  brigand: 'highwaymen', outlaw: 'highwaymen',
   twinreliquary: 'twins', twinslab: 'twins',
 };
 
@@ -45,6 +46,7 @@ const FOES = readdirSync(SCULPTS, { withFileTypes: true })
   .map(({ name }) => name);
 /** the village's folk (folk.ts), pictured only where they're asked for by name */
 const FOLK = ['keeper', 'scholar'];
+const ROAD = ['brigand', 'outlaw'];
 
 /** The command line: the foes named, and its switches (README.md). */
 function readArguments(words) {
@@ -62,20 +64,21 @@ function readArguments(words) {
   };
   for (let k = 0; k < words.length; k++) {
     if (words[k] === '--watch') asked.watch = true;
-    else if (['--parts', '--webgl2'].includes(words[k])) asked[words[k].slice(2)] = true;
+    else if (['--parts', '--webgl2', '--grip'].includes(words[k])) asked[words[k].slice(2)] = true;
     else if (['--refs', '--before', '--table'].includes(words[k])) asked[words[k].slice(2)] = resolve(words[++k]);
     else if (words[k] === '--without') asked.without = words[++k].split(',');
     else if (words[k] === '--act') asked.acts = words[++k].split(',');
     else if (words[k] === '--close') asked.close = words[++k].split(',').map(Number);
     else if (words[k] === 'bosses') asked.foes.push(...BOSSES);
-    else if ([...FOES, ...BOSSES, ...FOLK].includes(words[k])) asked.foes.push(words[k]);
+    else if ([...FOES, ...BOSSES, ...FOLK, ...ROAD].includes(words[k])) asked.foes.push(words[k]);
     else {
       const known = `foes: ${FOES.join(', ')}; bosses: ${BOSSES.join(', ')}; `
-        + `folk: ${FOLK.join(', ')}`;
+        + `folk: ${FOLK.join(', ')}; road: ${ROAD.join(', ')}`;
       throw new Error(`foes: no foe or option "${words[k]}" (${known}; the options: README.md)`);
     }
   }
-  if (!asked.foes.length) asked.foes = FOES;
+  if (!asked.foes.length) asked.foes = asked.grip ? ROAD : FOES;
+  if (asked.grip && asked.foes.some((foe) => !ROAD.includes(foe))) throw new Error('--grip needs a highwayman');
   return asked;
 }
 
@@ -115,15 +118,20 @@ async function openStudio({ foes, watch, webgl2 }) {
 }
 
 /** Foe `foe` pictured, its pictures and sheets written, and said in a few lines. */
-async function pictureFoe({ page, errors }, foe, { refs, parts, webgl2, without, acts, close }) {
+async function pictureFoe({ page, errors }, foe, { refs, parts, webgl2, without, acts, close, grip }) {
   const out = webgl2 ? OUT_WEBGL2 : OUT;
   const began = performance.now();
   const read = await Promise.race([
-    page.evaluate(([kind, asked]) => window.foeStudio.picture(kind, asked), [foe, { without, acts, close }]),
+    page.evaluate(([kind, asked]) => window.foeStudio.picture(kind, asked), [foe, { without, acts, close, grip }]),
     new Promise((_, fail) => {
       setTimeout(() => fail(new Error(`${foe}: no picture after ${MOST / 1000} s`)), MOST).unref();
     }),
   ]).catch((error) => { throw new Error([error.message, ...errors].join('\n')); });
+  if (grip) {
+    if (!read.road || read.road.startsWith('FAULT')) throw new Error(`${foe}: ${read.road ?? 'no grip measured'}`);
+    console.log(`${foe}: ${read.road}`);
+    return;
+  }
   const filesOf = (urls) => Object.fromEntries(Object.entries(urls)
     .map(([view, url]) => [view, Buffer.from(url.slice(url.indexOf(',') + 1), 'base64')]));
   const pictures = filesOf(read.pictures);
@@ -158,9 +166,11 @@ async function pictureFoe({ page, errors }, foe, { refs, parts, webgl2, without,
   for (const { name, faults } of read.pieces) {
     if (faults.length) console.log(`  FAULT ${name}: ${faults.join('; ')}`);
   }
+  if (read.road) console.log(`  ${read.road}`);
   for (const line of outlines) console.log(`  ${line}`);
   console.log(`  ${sheets.map((file) => relative(ROOT, file)).join('  ')}`);
   if (read.apart.length) throw new Error(`${foe}'s fall differs from the keyframes: ${read.apart[0]}`);
+  if (read.road?.startsWith('FAULT')) throw new Error(`${foe}: check the weapon grip`);
 }
 
 const saidHole = ({ at, edge }) => `at ${at.map((v) => v.toFixed(2)).join(' ')}, ${(edge * 100).toFixed(1)} cm round`;

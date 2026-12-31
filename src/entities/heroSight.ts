@@ -3,6 +3,7 @@
 import { G } from '../state';
 import { AI_HERO } from '../data/aiHeroes';
 import { BOSS_AI } from '../data/enemies';
+import { sideOf } from '../game/duelSides';
 import type { Body } from '../combat/blowReach';
 import type { Enemy } from './enemy';
 import type { Player } from './player';
@@ -10,26 +11,27 @@ import type { Player } from './player';
 /** A spot on the floor, or a way over it. */
 export interface Spot { x: number; z: number }
 
-/** Whether a hero fights `e` at all: alive, and no stand-in, ally or training dummy. */
-export const fightable = (e: Enemy): boolean => e.alive && !e.standIn && !e.ally && !e.def.dummy;
+/** Only a War Table duel turns an opposing hero into a target for the brain. */
+export const fightable = (e: Enemy, by?: Player): boolean => e.alive && !e.def.dummy
+  && (G.run?.duel?.practice ? !!e.standIn && e.foeOf(by) : !e.standIn && !e.ally);
 
 /** What a foe is worth to an area or a beam, in foes: a boss stands alone, but has a crowd's Health. */
 const worthOf = (e: Enemy): number => (e.boss ? AI_HERO.bossWorth : 1);
 
 /** What an area of `radius` put down at `at` is worth: the foes it takes, a boss as `worthOf` has it. */
-export function areaWorth(at: Spot, radius: number): number {
+export function areaWorth(at: Spot, radius: number, by?: Player): number {
   let worth = 0;
   for (const e of G.enemies) {
-    if (fightable(e) && Math.hypot(e.pos.x - at.x, e.pos.z - at.z) <= radius + e.radius) worth += worthOf(e);
+    if (fightable(e, by) && Math.hypot(e.pos.x - at.x, e.pos.z - at.z) <= radius + e.radius) worth += worthOf(e);
   }
   return worth;
 }
 
 /** The foes an area of `radius` put down at `at` takes. */
-export function foesRound(at: Spot, radius: number): number {
+export function foesRound(at: Spot, radius: number, by?: Player): number {
   let count = 0;
   for (const e of G.enemies) {
-    if (fightable(e) && Math.hypot(e.pos.x - at.x, e.pos.z - at.z) <= radius + e.radius) count++;
+    if (fightable(e, by) && Math.hypot(e.pos.x - at.x, e.pos.z - at.z) <= radius + e.radius) count++;
   }
   return count;
 }
@@ -68,7 +70,7 @@ export class HeroSight {
   nearestTo(x: number, z: number): number {
     let least = Infinity;
     for (const e of G.enemies) {
-      if (!fightable(e)) continue;
+      if (!fightable(e, this.hero)) continue;
       const dx = e.pos.x - x, dz = e.pos.z - z;
       if (Math.abs(dx) < least && Math.abs(dz) < least) least = Math.min(least, Math.hypot(dx, dz));
     }
@@ -78,13 +80,13 @@ export class HeroSight {
   /** Whether a foe is too near a ranged hero: within `AI_HERO.tooNear`, or for a boss he fights from its slam's reach
    *  (`close`), `AI_HERO.slammer.tooNear`. */
   crowded(close: boolean): boolean {
-    return G.enemies.some((e) => fightable(e)
+    return G.enemies.some((e) => fightable(e, this.hero)
       && this.distanceTo(e) < (close && volleysAfar(e) ? AI_HERO.slammer.tooNear : AI_HERO.tooNear));
   }
 
   foesWithin(m: number): number {
     let n = 0;
-    for (const e of G.enemies) if (fightable(e) && this.distanceTo(e) < m) n++;
+    for (const e of G.enemies) if (fightable(e, this.hero) && this.distanceTo(e) < m) n++;
     return n;
   }
 
@@ -97,7 +99,7 @@ export class HeroSight {
     const wayZ = (foe.pos.z - p.pos.z) / far;
     let worth = 0;
     for (const e of G.enemies) {
-      if (!fightable(e)) continue;
+      if (!fightable(e, this.hero)) continue;
       const dx = e.pos.x - p.pos.x;
       const dz = e.pos.z - p.pos.z;
       const along = dx * wayX + dz * wayZ;
@@ -110,7 +112,7 @@ export class HeroSight {
   /** Whether a foe who shoots has him in its reach. */
   inShotsReach(): boolean {
     for (const e of G.enemies) {
-      if (fightable(e) && this.distanceTo(e) <= shotsReachOf(e)) return true;
+      if (fightable(e, this.hero) && this.distanceTo(e) <= shotsReachOf(e)) return true;
     }
     return false;
   }
@@ -121,6 +123,18 @@ export class HeroSight {
     const p = this.hero;
     const lookX = Math.sin(p.facing);
     const lookZ = Math.cos(p.facing);
+    if (G.run?.duel?.practice) {
+      // A visible melee windup pointed at this hero, never an unseen button press.
+      for (const q of G.players) {
+        const c = q.casting, def = c?.skill.def;
+        if (!q.active || !c || c.fired || !def?.arc || !def.range || sideOf(q) === sideOf(p)) continue;
+        const dx = q.pos.x - p.pos.x, dz = q.pos.z - p.pos.z, far = Math.hypot(dx, dz) || 1;
+        if (far > def.range + p.radius || c.fireAt - c.t > AI_HERO.guardFor) continue;
+        if ((dx * lookX + dz * lookZ) / far < Math.cos(AI_HERO.sight)) continue;
+        if (-(dx * Math.sin(q.facing) + dz * Math.cos(q.facing)) / far >= Math.cos(def.arc / 2)) return true;
+      }
+      return false;
+    }
     for (const e of G.enemies) {
       const a = e.action;
       if (!e.alive || !a || e.target !== p || (a.name !== 'attack' && a.name !== 'slam')) continue;
@@ -143,7 +157,7 @@ export class HeroSight {
     let awayX = 0;
     let awayZ = 0;
     for (const e of G.enemies) {
-      if (!fightable(e)) continue;
+      if (!fightable(e, this.hero)) continue;
       const dx = p.pos.x - e.pos.x;
       const dz = p.pos.z - e.pos.z;
       const far = Math.hypot(dx, dz) || 1;

@@ -61,6 +61,10 @@ function route(points: Spot[], facing: number) {
     p.drag = Math.hypot(1, 1.9 * turn) + 0.08 * smooth(clamp(narrow / 2, 0, 1));
     if (k) p.cost = previous.cost + (p.d - previous.d) * (p.drag + previous.drag) / 2;
   }
+  function steering(i: number) {
+    const start = line[Math.max(0, i - 7)], end = line[Math.min(last, i + 7)];
+    return (end.yaw - start.yaw) / (end.d - start.d);
+  }
   return {
     cost: line[last].cost, length: distance,
     at(travel: number) {
@@ -73,8 +77,11 @@ function route(points: Spot[], facing: number) {
       const a = line[lo], b = line[hi], u = clamp((travel - a.cost) / (b.cost - a.cost), 0, 1);
       const yaw = a.yaw + (b.yaw - a.yaw) * u;
       const x = a.x + (b.x - a.x) * u, z = a.z + (b.z - a.z) * u;
-      const start = line[Math.max(0, lo - 5)], end = line[Math.min(line.length - 1, hi + 5)];
-      const curve = (end.yaw - start.yaw) / (end.d - start.d);
+      // The drover's shoulders follow the tangent ahead of the axle. A
+      // per-segment curvature snapped the hand across the first outward
+      // bend whenever a frame stepped over two sample boundaries.
+      const before = steering(lo), after = steering(hi);
+      const curve = before + u * (after - before);
       const d = a.d + (b.d - a.d) * u, drag = a.drag + (b.drag - a.drag) * u;
       return { d, drag, x: x + DRAW * Math.sin(yaw), z: z + DRAW * Math.cos(yaw), yaw, curve, ax: x, az: z };
     },
@@ -134,18 +141,21 @@ export function gateHeight(t: number, height: number, dt: number, occupied: bool
   return dt > 0 ? Math.max(scheduled, height - dt * 1.7) : scheduled;
 }
 
-/** Face the clerk during both exchanges, keeping the left hand on
- * the halter. Away from the stop follow the tangent at the feet. */
+/** Face the clerk during each exchange and stay turned to read the receipt. */
 export function droverAt(t: number, p = freightAt(t)) {
   const stop = ease((t - arrives + 0.4) / 1.8) * ease((leaves - t) / 1.8);
-  const paper = ease((t - 52) / 2) * ease((62 - t) / 2) + ease((t - 305) / 2) * ease((315 - t) / 2);
-  const side = 0.56 + stop * 0.158, forward = 0.58 - stop * 0.235;
+  const paper = ease((t - 52.34) / 1.66) * ease((62 - t) / 2) + ease((t - 305) / 2) * ease((317 - t) / 2);
+  // After checking the keeper, take a short step off the shaft. There
+  // must be room to turn either elbow past the pin and the hanging lead.
+  // Come back to the original mark before the clerk hands over the bill.
+  const rest = ease((t - 70) / 0.68) * ease((303 - t) / 0.68);
+  const side = 0.56 + stop * 0.158 + rest * 0.16, forward = 0.58 - stop * 0.235;
   const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
   const x = p.x + side * c + forward * s, z = p.z - side * s + forward * c;
   const turn = Math.atan2(2.18 * p.curve, 1 - p.curve * side);
   const explain = ease((t - inspection + 0.32) / 1.4) * ease((admitted - t) / 1.52);
   const yaw = p.yaw - 1.57 * stop - 1.372 * paper + turn - 0.83 * explain;
-  return { x, z, yaw, stop, paper, explain };
+  return { x, z, yaw, stop, paper, explain, rest };
 }
 
 let laneSamples: Spot[] | undefined;

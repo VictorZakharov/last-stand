@@ -72,7 +72,7 @@ export function cullPastWalls(ward: Node, whole: () => boolean): void {
   const isHidden = (box: Box3): boolean => !_view.intersectsBox(box) || (wallsHide(box, _eye) && !boxThroughDoor(box));
   let woods: Node | undefined;
   addFrameCull((camera: Camera) => {
-    if (!ward.visible || !ward.parent || off || !whole() || isDrawingStill()) return showHidden;
+    if (!ward.visible || !ward.parent || ward.position.z !== 0 || off || !whole() || isDrawingStill()) return showHidden;
     woods ??= ward.getObjectByName('near woods');
     camera.getWorldPosition(_eye);
     if (!woods) return showHidden;

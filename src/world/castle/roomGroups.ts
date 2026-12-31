@@ -17,6 +17,8 @@ import { openSack } from './stores';
 import { basket, chamberstick, CUP, jug, shield, sword, vessel } from './wares';
 
 const EAST = Math.PI / 2, WEST = -Math.PI / 2;
+// Leave the aisle between the crank and the long side of the mending table open.
+export const SCOUR = [-11.72, -10.13, WEST] as const;
 const HALF_PI = Math.PI / 2;
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 
@@ -85,7 +87,7 @@ export function* groupsBelow(yard: Yard): Generator<void, void, undefined> {
   // --- the armoury: a saddle being mended, a mat inside the door ---
   stood(yard, 'saddle horse', -9.3, -4.95, 0.5, saddleHorse);
   stood(yard, 'planishing stump', -12.75, -10.6, 0.4, planishing);
-  stood(yard, 'scouring barrel', -11.1, -10.0, -0.2, scouringBarrel);
+  stood(yard, 'scouring barrel', ...SCOUR, scouringBarrel);
   passed(yard, 'rush mat', -7.75, -6.05, 0, (node, mats) => rushMat(node, mats, 1.7, 1.05));
   stood(yard, 'the mending table', -9.5, -8.75, EAST, mendingTable);
   passed(yard, "the mender's stool", -8.75, -8.45, 0, (node, mats) => stool(node, mats, 0, 0));

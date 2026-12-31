@@ -6,7 +6,7 @@
 // hall of heroes stands, a building its door opens on the heroes' room (the stash's chest right of its door); the yard
 // south-east, fenced, its dummies the only place skills are cast; a campfire, the chronicle's lectern across the door
 // from the chest, a notice board. Its two ways out are places of their own beyond gaps in the palisade (world/villageWays.ts): the crypt's
-// walled court and sunken door north-east, the Thornwood's grove south-west, each with its portal. Grass grows wherever
+// walled court and sunken door south, the Thornwood's grove south-west, each with its portal. Grass grows wherever
 // nothing's built or trodden (world/meadow.ts, its mask painted from the plan). Its floor has levels (the terrace and
 // the hall's dais: world/ground.ts's relief, and no arena's dais), reached by stairs alone: each ledge is faced by a wall a body is kept
 // off (world/wall.ts outlines), so feet climb the steps one by one; its wall is what's built (`wallShape` 'free'). Its
@@ -42,6 +42,7 @@ import { buildHourSky, dayness } from './villageSky';
 import { passingRain } from './showers';
 import { catchRain } from './rainSurfaces';
 import { weatherNow } from './villageWeather';
+import { weather } from '../game/weatherState';
 import { forgeToWorld, FRAME } from '../data/forge';
 export { NOON, VILLAGE_ENV, lookAt, villageDaylight } from './villageLook';
 import { BIOME_IDS, type BiomeId } from '../data/biomes';
@@ -54,7 +55,7 @@ import type { FadesWhole } from '../core/seeThrough';
 import { particles, col } from '../fx/particles';
 import { mulberry, rand, TAU } from '../util';
 import { bannerGeo, buildBrazier } from './crypt';
-import { placeShelterOpenings, type ShelterOpening } from '../core/lamps';
+import { LAMPS_MOST, placeShelterOpenings, type ShelterOpening } from '../core/lamps';
 import { keepNearOff } from '../core/nearPosts';
 import { sortAsOne } from './sortAsOne';
 import { CLASSES, CLASS_IDS } from '../data/classes/index';
@@ -69,7 +70,7 @@ import { hoardTemplateOf } from './hoardTemplate';
 import { CURB, curbLines, roadEdges, squareOutline, type CurbRun } from './villageCurbs';
 import {
   buildVillageMeadowMask, LEAVES_FAR, LEAVES_NEAR, VILLAGE_KINDS, VILLAGE_LAMPS, villageTreeSpots,
-  type TreeSpot,
+  villageRoadCut, type TreeSpot,
 } from './villageMaskData';
 import {
   applyPrebuiltVillagePropsSteps, takePrebuiltVillageGround, takePrebuiltVillageMaps, villagePropsPending,
@@ -102,7 +103,7 @@ import type { PlaceKit } from './placeKit';
 import { buildPlacesSteps } from './places';
 import { buildVillageParchments } from './parchments';
 import { CRACK, STAIR, stairHole } from '../data/sunkenTrials';
-import { groundDisk } from './groundDisk';
+import { villageFloor } from './groundDisk';
 import { buildDoor, doorSign } from './door';
 import { shopDoorBuilt } from './shopDoor';
 import { doorIronMaterial, doorLeafMaterial } from './doorLook';
@@ -114,13 +115,14 @@ import { piece, standing, walkedPast } from './solids';
 import { fireRing } from './fireRing';
 import { torchFire } from './torchFire';
 import { seeVillageTrees } from './villageTreesSeen';
+import { rainExposed } from './wetSlate';
 import { candleDish, flameGeometry, taperWax, taperWick } from './candleKit';
 import type { Relief } from './ground';
 import type { Obstacle } from '../types';
 
 
 /** the relief's grid: a 10 cm cell over the whole village, so a step's edge is sharp under a foot */
-// (to the grown village's crypt court, 41 m east, and its palisade round the hall's back, 46 m north: data/village.ts
+// (to the grown village's crypt court, 38 m south, and its palisade round the hall's back, 46 m north: data/village.ts
 // `GROWN`)
 const RELIEF = { cell: 0.1, half: 47 };
 /** a step's run (m): with `STEP_RISE`, a stair a man climbs a step a stride */
@@ -388,7 +390,7 @@ export interface Mats {
   /** what a house of its own look is dressed in (world/houseKit.ts) */
   house: HouseMats;
   hallGlass: LitMaterial;
-  glass: LitMaterial; paper: Material; pagesLeft: Material; pagesRight: Material; pagesEdge: Material; ribbon: Material;
+  glass: LitMaterial; paper: LitMaterial; pagesLeft: Material; pagesRight: Material; pagesEdge: Material; ribbon: Material;
   binding: Material; brass: Material; lining: Material; liningInside: Material; wax: Material;
   gold: Material; coin: LitMaterial; gilt: LitMaterial; pearl: Material; gem: Material;
   lockBrass: LitMaterial;
@@ -439,7 +441,7 @@ function* makeMatsSteps(pools: LanternPools, field: RainField): Generator<void, 
     timber: new LitMaterial({ ...pbrMaterialMaps(wood(), 1, 1), color: 0x5a4030, userData: { grained: true } }),
     planks: new LitMaterial({ ...pbrMaterialMaps(wood(), 1, 1), color: 0x8a6a4a, userData: { grained: true } }),
     logs: new LitMaterial({ ...pbrMaterialMaps(bark(), [1, 2], 1.4), color: 0x8a7a6a }),
-    roof: new LitMaterial({ ...pbrMaterialMaps(slate(33, 2, 2), 1, 1.3), color: 0x6a6870 }),
+    roof: rainExposed(new LitMaterial({ ...pbrMaterialMaps(slate(33, 2, 2), 1, 1.3), color: 0x6a6870 })),
     iron: new LitMaterial({ color: 0x2a2a2e, metalness: 0.9, roughness: 0.7 }),
     // (lit from within by night: its glow is a uniform the hour sets, `daylight`)
     // (its panes' glass and leads, lit from within by their own picture: `windowPanes`)
@@ -611,6 +613,9 @@ function* makeMatsSteps(pools: LanternPools, field: RainField): Generator<void, 
  * between two yields reads what a later piece builds; the pieces draw their random numbers in the same order.
  */
 export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown>, Village, undefined> {
+  // Grow the two residents' faces while their street is being built, outside the prebuild worker.
+  let neighbours!: Awaited<ReturnType<typeof import('./villageStorm').prepareNeighbours>>;
+  const portraits = import('./villageStorm').then(m => m.prepareNeighbours()).then(build => { neighbours = build; });
   let rng = mulberry(9001);
   const obstacles: Obstacle[] = [];
   const updaters: Updater[] = [];
@@ -737,14 +742,18 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
   // (the places of their own, world/places/: the weapons rack; before the lamps, which keep off what stands)
   const placesFrom = scene.children.length;
   const hours: PlaceKit['hours'] = [];
-  yield* buildPlacesSteps({ scene, wall, M, obstacles, updaters, chimneys, hours, raise: (...box) => levels.paint(...box) });
+  yield* buildPlacesSteps({ scene, wall, M, obstacles, updaters, movesInShadows, chimneys, hours, raise: (...box) => levels.paint(...box) });
   markStill(scene, placesFrom);
   // (the second's light is the forge's fire's, world/places/forge.ts: the village has 10, and every lit program is made for that)
   const stair = [-1, 1].map((s) => buildLamp(scene, TERRACE.x + s * LAMPS.x, LAMPS.z, M, obstacles, s < 0));
   for (const { light } of stair) if (light) lights.push(light);
   // (the stair's lamps lit as the street lamps are, and casting as they do: lit by a point light of their own, dim
   // and never casting, the hero by one cast "no shadows FROM LIGHT, only from moon")
-  const lamps = [...stair, ...stillBuilt(scene, () => [...buildStreetLamps(scene, M, obstacles), ...buildYardLamps(scene, M, obstacles)])];
+  const streetCount = LAMPS_MOST - stair.length - hall.dais.length - hall.torches.length - hall.porch.length
+    - YARD_DRESSING.lamps.length;
+  const lamps = [...stair, ...stillBuilt(scene, () => [
+    ...buildStreetLamps(scene, M, obstacles, streetCount), ...buildYardLamps(scene, M, obstacles),
+  ])];
   const lanterns = lamps.map(({ lantern }) => lantern);
   pools.place(lanterns);
   updaters.push(lampDust(lanterns, pools));
@@ -774,6 +783,8 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
   updaters.push(sky.update);
   updaters.push(chimneySmoke());
   updaters.push(portalMotes());
+  yield portraits;
+  updaters.push(yield* neighbours(scene));
 
   let candleLit = 0, candleNear = false;
   const homeRig = chestRig(lid);
@@ -811,7 +822,7 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
     look: { ...lookAt(18), env: VILLAGE_ENV },
     rainAt: shower.rainAt,
     listenToRain(hero, insideHour) {
-      shower.listen(hero, insideHour === undefined ? undefined : weatherNow(insideHour).rain);
+      shower.listen(hero, insideHour === undefined ? undefined : Math.max(weather.rain, weatherNow(insideHour).rain));
     },
     obstacles,
     wall,
@@ -845,10 +856,12 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
     setCandleNear(near) { candleNear = near; },
     setChestFull(full) { homeRig.full = full; hallRig.full = full; },
     daylight(hour, look) {
-      const { cloud, rain, wet, fill } = weatherNow(hour);
+      const forecast = weatherNow(hour);
+      const cloud = Math.max(forecast.cloud, weather.cloud);
       Object.assign(look, lookAt(hour, cloud));
       sky.set(hour, look, cloud);
-      shower.set(rain, dayness(hour), wet, fill);
+      shower.set(Math.max(forecast.rain, weather.rain), dayness(hour), Math.max(forecast.wet, weather.wet),
+        forecast.fill, weather.driving);
       // On the western side the near crowns still catch direct sun as the square falls into shadow.
       leaves.color.copy(eveningLeaves).lerp(dayLeaves, dayness(hour));
       pools.night = 1 - Maths.smoothstep(sunHeight(hour), 0.01, 0.46);
@@ -912,12 +925,10 @@ const CAMPFIRE_LIGHT = { soft: 40, webglSoft: 58, by: 1.5 };
 function buildGround(scene: Node, M: Mats, mask: MaskUniforms, pools: LanternPools): void {
   const earth = meadowGround(new LitMaterial({ ...pbrMaterialMaps(soil(), 90, 1.1), color: 0xe0c8a4 }), mask, pools);
   // (cut where the ruins' sunken stair goes down: world/places/ruins.ts builds it in the hole)
-  const ground = new Mesh(groundDisk(220, 96, [stairHole()]), earth);
-  ground.receiveShadow = true;
-  scene.add(ground);
+  villageFloor(scene, earth, stairHole(), villageRoadCut());
   // The square and roads share both scales of stone, even across intersections.
   scene.add(flatPatch(squareOutline(), M.cobbles, 0.012));
-  roadLines.forEach((road, k) => scene.add(roadStrip(road.line, road.width, M.cobbles, k)));
+  roadLines.forEach(road => scene.add(roadStrip(road.line, road.width, M.cobbles, road.fork)));
   // (in the stone that stands free, no part of a house: a house's part, a kerb under a roof's ghost was one of its
   // layers and not the nearest, and went from under it)
   scene.add(curbs(M.freeCoping));
@@ -1019,12 +1030,30 @@ function flatPatch(points: readonly Spot[], m: Material, y: number): Mesh {
   return mesh;
 }
 
-/** A road along `line` (points every 0.4 m), `width` m wide, its edges wandering a little either side (each road its
- *  own, `seed`). */
-function roadStrip(line: readonly Spot[], width: number, m: Material, seed: number): Mesh {
+/** A road along `line` (points every 0.4 m). The dispatch bay joins the main lane. */
+function roadStrip(line: readonly Spot[], width: number, m: Material, fork = false): Mesh {
   const positions: number[] = [], index: number[] = [];
   const [left, right] = roadEdges(line, width);
   line.forEach((_, i) => {
+    // Beyond the timber gate the last courses crumble into the dirt.
+    // Keep the two edges against their curbs, wear deeper gaps between them.
+    if (line === roadLines[0].line && i >= line.length - 3) {
+      if (i !== line.length - 1) return;
+      const pieces = 32;
+      const rng = mulberry(801);
+      for (let j = 0; j <= pieces; j++) {
+        const t = j / pieces;
+        const x = left[i][0] * (1 - t) + right[i][0] * t;
+        const z = left[i][1] * (1 - t) + right[i][1] * t;
+        const tail = j === 0 || j === pieces ? 0 :
+          0.4 * Math.sin(t * Math.PI * 5) + 0.21 * Math.sin(t * Math.PI * 2) + (rng() - 0.5) * 0.58;
+        const v = positions.length / 3;
+        positions.push(left[i - 3][0] * (1 - t) + right[i - 3][0] * t, 0,
+          left[i - 3][1] * (1 - t) + right[i - 3][1] * t, x + tail * 0.8, 0, z - tail * 0.6);
+        if (j) index.push(v - 2, v, v - 1, v, v + 1, v - 1);
+      }
+      return;
+    }
     positions.push(left[i][0], 0, left[i][1], right[i][0], 0, right[i][1]);
     if (i > 0) {
       const a = (i - 1) * 2;
@@ -1037,7 +1066,8 @@ function roadStrip(line: readonly Spot[], width: number, m: Material, seed: numb
   worldUVs(g, COBBLE_SPAN);
   g.computeVertexNormals();
   const mesh = new Mesh(g, m);
-  mesh.position.y = 0.016;
+  // The dispatch bay overlaps the carriage road. Roads clear the court's flags at 0.014.
+  mesh.position.y = fork ? 0.018 : 0.016;
   mesh.receiveShadow = true;
   return mesh;
 }
@@ -1287,7 +1317,8 @@ function* buildHallSteps(scene: Node, wall: Wall, levels: Levels, M: Mats, obsta
   scene.add(beam);
   const roof = hallRoof(scene, M, y0 + eaves, back, front);
   dressHallFront(roof, beam, frontWall, M.coping, ROOF.rise, DOOR.frame);
-  fadesWhole(roof, 'hallRoof');
+  const ghostSlate = fadesWhole(roof, 'hallRoof').get(M.roof);
+  if (ghostSlate) rainExposed(ghostSlate as LitMaterial);
   // (the doorway first, its frame and leaves, a kind of their own that never goes whole: the wall's pass leaves
   // them be. From play, "completely thinning the wall works for walls without entrance... but if there is a gap...
   // it needs to be hinted at")
@@ -2256,7 +2287,23 @@ function buildCottage(scene: Node, wall: Wall, M: Mats, c: Cottage, rng: () => n
   // (the walls carried up past their plate into the slopes: stopped at the plate, a band under each eave opened into
   // the empty roof and out the other side, the sky seen through it from beside the house, "should not be able to peek
   // under house roof"; `lab village --only eavesClosed`)
-  const body = block(g, w, h - 0.5 + roofAtWall, d, 0, 0.5, 0, M.plaster, 0.47);
+  const house = ROOM_IDS.find((id) => HOUSES[id].cottage === COTTAGES.indexOf(c) && !HOUSES[id].within);
+  const recess = house === 'records' ? 1.65 : 0;
+  const body = block(g, w, h - 0.5 + roofAtWall, d - recess, 0, 0.5, -recess / 2, M.plaster, 0.47);
+  const cheeks: Mesh[] = [];
+  if (recess) {
+    // Leave a deep, lined opening for the porter. Preserve the full collision
+    // face either side of it, and the usual E interaction at the threshold.
+    const span = (w - HOUSE_DOOR.wide) / 2, top = HOUSE_DOOR.sill + HOMESTEAD_CLEAR;
+    const depth = (d - recess) / 2;
+    for (const side of [-1, 1]) {
+      cheeks.push(block(g, span, h - .5 + roofAtWall, recess, side * (w - span) / 2, .5, depth, M.plaster, .47));
+      block(g, .014, top - .5, recess, side * .496, .5, depth, M.timber);
+    }
+    block(g, 1, h - top + roofAtWall, recess, 0, top, depth, M.plaster, .47);
+    block(g, 1, .16, recess, 0, .5, depth, M.planks);
+    block(g, 1, top - .5, .03, 0, .5, d / 2 - recess + .02, M.timber);
+  }
   cottageTrim(g, M, block, h, rise, wing);
   // the frame: posts at the corners and between, a sill and a plate along each face
   for (const sx of [-1, -0.33, 0.33, 1]) for (const sz of [-1, 1]) block(g, 0.18, h - 0.51, 0.06, sx * (w / 2 - 0.09), 0.5, sz * (d / 2 + 0.02), M.timber);
@@ -2307,7 +2354,6 @@ function buildCottage(scene: Node, wall: Wall, M: Mats, c: Cottage, rng: () => n
   }
   // the door and two windows on its face (+z, as it's turned), lit within by night: each its panes set in a timber
   // casing, a sill under it; a house walked into has a door of its own, its name over it
-  const house = ROOM_IDS.find((id) => HOUSES[id].cottage === COTTAGES.indexOf(c) && !HOUSES[id].within);
   if (house) houseDoor(g, M, house, d / 2);
   else if (!wing) block(g, 1.0, 1.9, 0.08, 0, 0.5, d / 2 + 0.04, M.planks);
   for (const sx of wing ? [] : [-1, 1]) {
@@ -2362,6 +2408,7 @@ function buildCottage(scene: Node, wall: Wall, M: Mats, c: Cottage, rng: () => n
   // (its door's steps walked past, their outline in the village's floor: the merge takes their meshes)
   for (const steps of g.children) if (steps.userData.climbed) walkedPast(steps, scene);
   wall.add(body, true, 'wall', true);
+  for (const cheek of cheeks) wall.add(cheek, true, 'wall', true);
   for (const part of [...roofParts, ...chimney.parts]) wall.add(part, true, 'beyond');
 }
 
@@ -2433,6 +2480,7 @@ function chimneyStack(g: Node, M: Mats, h: number, rise: number): { stack: Mesh;
  *  swings out (rad); its sign sits on the head, under the eave (higher, a camera over the shoulder saw the eave's
  *  underside where its name was) */
 const HOUSE_DOOR = { wide: 1.0, high: 1.72, head: 0.1, sill: 0.66, frameOut: 0.2 };
+const HOMESTEAD_CLEAR = 1.96;
 /** the two stone steps up to a house's door from the ground to its sill's foot (the footing's top), each one's
  *  height, how far out it reaches past the footing and its width (m): with none, the door stood on the plinth over
  *  the grass with no way up to it (from play, "improve door outside of all houses") */
@@ -2452,9 +2500,11 @@ function houseDoor(g: Node, M: Mats, id: RoomId, face: number, signAt?: { y: num
   const leaf = seeThrough(M.doorLeaf.clone(), 'built'), iron = seeThrough(M.doorIron.clone(), 'built');
   glowingDoor(`${id}Door`, leaf, iron);
   const door = buildDoor({ frame: M.timber, leaf, iron }, {
-    wide: HOUSE_DOOR.wide, high: HOUSE_DOOR.high, leafZ: 0.03, hinge: -1, face: 'front', style: HOUSES[id].door,
+    wide: HOUSE_DOOR.wide, high: id === 'records' ? HOMESTEAD_CLEAR : HOUSE_DOOR.high,
+    leafZ: 0.03, hinge: -1, face: 'front', style: HOUSES[id].door,
     head: HOUSE_DOOR.head,
     frameOut: HOUSE_DOOR.frameOut,
+    courier: id === 'records',
     frame: true,
   }, HOUSES[id].cottage! + 11);
   door.group.position.set(0, HOUSE_DOOR.sill, face);
@@ -2464,7 +2514,8 @@ function houseDoor(g: Node, M: Mats, id: RoomId, face: number, signAt?: { y: num
   // hair under the footing's: no two of their faces lie in one plane)
   const foot = face + 0.1;
   const steps = piece(g, 'door steps');
-  const { wide, rise, lower, upper } = DOOR_STEPS;
+  // The sill overhangs the top stone. Leave room for a whole boot below it.
+  const { wide, rise, lower, upper } = id === 'records' ? { ...DOOR_STEPS, lower: .72, upper: .43 } : DOOR_STEPS;
   if (stone) {
     const b = new Blocks(steps);
     doorstep(b, M.ruinStone, wide[0], rise, lower, 0, foot + lower, stone);
@@ -2848,7 +2899,8 @@ function lampPost(scene: Node, x: number, z: number, turn: number, M: Mats, obst
  * (from play: "its dark so we need lights in the village"), and their lanterns, where the lit shaders' lamps light
  * (`core/lamps.ts`, game/village.ts `lightLamps`), each with where its post stands.
  */
-function buildStreetLamps(scene: Node, M: Mats, obstacles: Obstacle[]): { lantern: Vec3; post: [number, number] }[] {
+function buildStreetLamps(scene: Node, M: Mats, obstacles: Obstacle[], limit: number):
+  { lantern: Vec3; post: [number, number] }[] {
   const spots: { x: number; z: number; turn: number }[] = [];
   // (the stair's lamps, hung by `buildLamp` with their lights, are lamps too)
   const lamps: Spot[] = [-1, 1].map((s) => [TERRACE.x + s * LAMPS.x, LAMPS.z]);
@@ -2862,13 +2914,14 @@ function buildStreetLamps(scene: Node, M: Mats, obstacles: Obstacle[]): { lanter
     && lamps.every(([lx, lz]) => Math.hypot(lx - x, lz - z) > STREET.apart);
   const clear = (x: number, z: number): boolean => clearButCurbs(x, z) && offCurbs(x, z);
   const place = (x: number, z: number, turn: number): boolean => {
-    if (!clear(x, z)) return false;
+    if (spots.length >= limit || !clear(x, z)) return false;
     spots.push({ x, z, turn });
     lamps.push([x, z]);
     return true;
   };
-  for (const { line, width } of roadLines) {
-    if (line.length < 2) continue;
+  for (const { line, width, fork } of roadLines) {
+    // The dispatch bay shares the carriage road's lamp.
+    if (fork || line.length < 2) continue;
     let along = STREET.first, side = 1, walked = 0;
     for (let k = 1; k < line.length; k++) {
       const [x0, z0] = line[k - 1], [x1, z1] = line[k];

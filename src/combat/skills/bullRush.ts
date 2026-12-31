@@ -123,7 +123,8 @@ function runAhead(player: Player, def: Def, way: { x: number; z: number }, cours
   queryFoeRadius(from.x, from.z, most + REACH, near);
   const across = (foe: Enemy): number => (foe.pos.x - from.x) * way.z - (foe.pos.z - from.z) * way.x;
   const along = (foe: Enemy): number => (foe.pos.x - from.x) * way.x + (foe.pos.z - from.z) * way.z;
-  let left = near.filter((foe) => foe.alive && !foe.spawning), far = 0, carried = 0, pace = 1;
+  let left = near.filter((foe) => foe.alive && !foe.spawning && foe.struckBy(player));
+  let far = 0, carried = 0, pace = 1;
   for (let run = 0; run < most && pace > 0; run += AHEAD) {
     far = Math.min(most, far + AHEAD * pace);
     const at = course.at(far);
@@ -136,7 +137,8 @@ function runAhead(player: Player, def: Def, way: { x: number; z: number }, cours
     for (const foe of now) {
       met.push(foe);
       if (foe.boss) pace = 0;
-      else if (!foe.def.dummy) {
+      // A rival takes a shove but never rides the charge (Rival.carry).
+      else if (!foe.def.dummy && !foe.standIn) {
         riding.push(foe);
         if (def.ram) carried += heftOf(def.ram, foe, false);
       }
@@ -249,7 +251,7 @@ const skill: InstantSkill = {
       queryFoeBox(minX, minZ, maxX, maxZ, _rushFoes);
       for (let i = 0; i < _rushFoes.length; i++) {
         const e = _rushFoes[i];
-        if (!e.alive || hit.has(e)) continue;
+        if (!e.alive || hit.has(e) || !e.struckBy(player)) continue;
         const near = Math.hypot(e.pos.x - p.x, e.pos.z - p.z) <= REACH + e.radius;
         if (!near && !touchesAny(e, riding, touch)) continue;
         hit.add(e);

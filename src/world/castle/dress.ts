@@ -165,6 +165,11 @@ export class Dress {
       mesh.name = `castle ${stuff}`;
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.frustumCulled = false;
+      // A skin alone has no moving bound in Bulwark. Bind all outfits to
+      // their own feet, including the crew behind the castle gate. As for
+      // heroes, reserve room for the pose and a shadow cast into the view.
+      mesh.userData.drawnOn = this.root;
+      mesh.userData.reach = 2.3 + 1.5 + 8;
       this.root.add(mesh);
       mesh.updateWorldMatrix(true, false);
       mesh.bind(skeleton);

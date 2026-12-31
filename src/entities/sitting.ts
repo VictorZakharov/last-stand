@@ -453,11 +453,20 @@ export class Sitting {
     const seat = s.seat.circles;
     // Beds and movable stools have a fixed walk target, including the final short step.
     // Follow the floor planner to that point. Local steering also sees props on the floor below.
+    const face = s.seat.faces;
+    const bench = face && (s.seat.ax !== s.seat.bx || s.seat.az !== s.seat.bz);
+    // Once abreast of the open side, walk diagonally to the sitting mark.
+    // Chasing the point half a metre in front first made the planted leg
+    // cross far under the body as he doubled back to the plank.
+    if (bench && this.approach.length && (me.pos.x - s.fx) * face.x + (me.pos.z - s.fz) * face.z >= 0
+      && clearBut(me.pos.x, me.pos.z, s.fx, s.fz, me.radius, seat)) this.approach.length = 0;
     while (this.approach.length) {
       const [x, z] = this.approach[0];
-      if (((s.seat.stool || (s.seat.tap && s.seat.bed)) && this.approach.length === 1) || Math.hypot(x - me.pos.x, z - me.pos.z) > 0.16) {
+      const distance = Math.hypot(x - me.pos.x, z - me.pos.z);
+      if (((s.seat.stool || (s.seat.tap && s.seat.bed)) && this.approach.length === 1) || distance > 0.16) {
         this.towards.set(x, 0, z);
-        goal.set(x - me.pos.x, 0, z - me.pos.z).normalize().multiplyScalar(v);
+        const pace = bench ? Math.min(v, 1.53, 0.44 + 1.7 * distance) : v;
+        goal.set(x - me.pos.x, 0, z - me.pos.z).normalize().multiplyScalar(pace);
         return;
       }
       this.approach.shift();

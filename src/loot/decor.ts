@@ -10,7 +10,8 @@ import {
   AUTO_PLACE, CURIO_WORTH, DECOR, DECOR_IDS, DISPLAY_MOST, DISPLAY_SPOTS, SPOT_IDS, type DecorId, type SpotId,
   type SpotOn,
 } from '../data/decor';
-import { RARITY_VALUE, VALUE_PER_LEVEL } from '../data/merchant';
+import { VALUE_PER_LEVEL } from '../data/merchant';
+import { askingPrice } from './wagon';
 import { peekProfile, saveProfile } from './profile';
 import { onPr1666, previewCurios, previewFurniture } from './pr1666Home';
 import { saveSlot } from './saveSlots';
@@ -326,7 +327,7 @@ export function payFor(p: Profile, id: DecorId): Item[] {
 }
 
 export function offerFor(p: Profile, price: number): Item[] {
-  const asked = price - creditOf(p) - 1e-6;
+  const asked = askingPrice(p, price) - creditOf(p) - 1e-6;
   const picked: Item[] = [];
   let total = 0;
   for (const it of payableFor(p)) {
@@ -371,23 +372,20 @@ export function storedDesigns(p: Profile): Design[] {
   return designs.filter(id => orders[id] === 0 && position(layout, id).stored);
 }
 
-/** A stored piece returns its price on either page of Odo's shop. */
-export function designCredit(id: Design, scale: 'curio' | 'gear' = 'curio'): number {
-  const [count, rarity] = CATALOGUE[id].cost;
-  return scale === 'gear' ? count * RARITY_VALUE[rarity] : CATALOGUE[id].price;
-}
+/** Cap trade-ins at the slot's own replacement price on every tab. */
+export const designCredit = (p: Profile, id: Design): number => askingPrice(p, CATALOGUE[id].price);
 
-export function furniturePayment(p: Profile, ids: readonly string[], scale: 'curio' | 'gear' = 'curio') {
+export function furniturePayment(p: Profile, ids: readonly string[]) {
   const pieces = ids.some(id => id.startsWith('furniture:'))
     ? storedDesigns(p).filter(id => ids.includes(homeKey(id)) && !tradeLocked.has(homeKey(id))) : [];
-  return { pieces, credit: pieces.reduce((sum, id) => sum + designCredit(id, scale), 0) };
+  return { pieces, credit: pieces.reduce((sum, id) => sum + designCredit(p, id), 0) };
 }
 
 function takePayment(p: Profile, price: number, ids: readonly string[]): boolean {
   const unique = new Set(ids);
   const given = payableFor(p).filter((it) => unique.has(it.id));
   const used = furniturePayment(p, ids);
-  const payment = quote(p, price, worthOf(given) + used.credit, ids);
+  const payment = quote(p, askingPrice(p, price), worthOf(given) + used.credit, ids);
   if (unique.size !== ids.length || given.length + used.pieces.length !== unique.size || payment.remote || !payment.valid) return false;
   exchangeFurniture(p, saveSlot(), used.pieces, []);
   p.inventory = p.inventory.filter((it) => !unique.has(it.id));

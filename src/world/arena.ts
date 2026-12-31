@@ -38,7 +38,7 @@ import { sceneSteps, stepsOf, type BuildSteps, type RoomBuild } from './houses';
 import { type Room } from './rooms';
 import { aimSun, arenaLights, readyRoom, setLookColours, shadowCameraFor } from './arenaRig';
 import { disposeGeometries } from '../entities/models/rig';
-import { sceneOf } from '../data/houses';
+import { HOUSES, sceneOf } from '../data/houses';
 import type { RoomId } from '../data/houses';
 import { restoreProps, state as propState } from './destructible';
 import { emit } from '../events';
@@ -371,8 +371,43 @@ export async function buildArena(scene: World, renderer: GameScreen) {
   let hallShown = false;
   /** the house's room standing in the village's stead, if one does (`showRoom`) */
   let room: RoomId | null = null;
+  // The long road is offset from (0,0). Leave a full cast beyond either
+  // end. Its own walk grid and walls still bound movement and collisions.
+  const roadRadius = Math.hypot(...HOUSES.wagon.half) + ARENA.radius;
   /** what's drawn now in the place's stead, or the place */
   const shownGroup = (): Node => (room ? rooms[room]!.group : hallShown ? hallGroup : placeOf(shown).group);
+  // The adjoining stretch of Highwarden Road shares the outdoor view.
+  // Only the player's current stretch owns collisions and simulation.
+  let adjoining: Node | undefined;
+  let hiddenSky: Node | undefined;
+  function beside(group?: Node, x = 0, z = 0) {
+    if (adjoining !== group) {
+      // Two groups can be visible. The translated one must never own
+      // the active room's lights, cached volume or lamp shadow casters.
+      if (adjoining) adjoining.userData.roadBackdrop = false;
+      if (group) group.userData.roadBackdrop = true;
+      // A second dome would draw over the horizon with a stale hour.
+      if (hiddenSky) hiddenSky.visible = true;
+      hiddenSky = group?.getObjectByName('Outdoor sky');
+      if (hiddenSky) hiddenSky.visible = false;
+      adjoining?.userData.joinedRoad?.(false);
+      shownGroup().userData.joinedRoad?.(!!group);
+      group?.userData.joinedRoad?.(true);
+    }
+    if (adjoining && adjoining !== group) {
+      adjoining.position.set(0, 0, 0);
+      adjoining.updateMatrix();
+      adjoining.visible = adjoining === shownGroup();
+    }
+    adjoining = group;
+    if (group) {
+      if (group.position.x !== x || group.position.z !== z) {
+        group.position.set(x, 0, z);
+        group.updateMatrix();
+      }
+      group.visible = true;
+    }
+  }
   /** Every place's group built, the hall's room and the houses' rooms: what may stand where the player is. */
   const everyPlace = (): Node[] => [
     ...Object.values(places).map((place) => place!.group), hallGroup, ...scenes.map((r) => r.group),
@@ -384,7 +419,7 @@ export async function buildArena(scene: World, renderer: GameScreen) {
    */
   function placesWrong(): string[] {
     const want = shownGroup();
-    const wrong = everyPlace().filter((group) => group.visible !== (group === want));
+    const wrong = everyPlace().filter((group) => group.visible !== (group === want || group === adjoining));
     return wrong.map((group) => `${group.name || 'a room'} ${group.visible ? 'shown' : 'hidden'}`);
   }
   /** the last wrong state said (dev builds: each said once, as it comes) */
@@ -497,11 +532,12 @@ export async function buildArena(scene: World, renderer: GameScreen) {
     /** the wall as drawn, which bodies walk up to and what flies meets (`world/wall.ts`) */
     get wall() { return room ? rooms[room]!.wall : active.wall; },
     moon,
-    radius: ARENA.radius,
+    get radius() { return room === 'wagon' ? roadRadius : ARENA.radius; },
     groundHeight,
     setBiome,
     /** The village shown (the lobby), or the run's biome (`on` false). Each has as many lights, so it compiles nothing. */
     showVillage(on: boolean) {
+      beside();
       // (a run's start takes the hero out of a house's room: the run's biome shown in its stead at once)
       if (!on && room) {
         rooms[room]!.group.visible = false;
@@ -516,6 +552,7 @@ export async function buildArena(scene: World, renderer: GameScreen) {
     /** The hall of heroes' room shown in the place's stead (`on`), or the place back: its plinths the floor's relief,
      *  its look the scene's. Its lights are as many as a place's, so the switch compiles nothing. */
     showHall(on: boolean) {
+      beside();
       hallShown = on;
       if (!on) { show(shown); return; }
       for (const k of Object.keys(places) as PlaceId[]) placeOf(k).group.visible = false;
@@ -532,6 +569,7 @@ export async function buildArena(scene: World, renderer: GameScreen) {
      *  the scene's, its wall and circles what bodies meet. Its lights are as many as a place's, so it compiles nothing. */
     showRoom(id: RoomId | null) {
       if (id === room) return;
+      beside();
       // (walked from one room of a house into the other: one scene, nothing shown or hidden, the same floor and look)
       const next = id ? rooms[id] : null;
       if (id && !next) throw new Error(`arena: the ${id}'s room shown before it's built (roomBuild)`);
@@ -578,7 +616,7 @@ export async function buildArena(scene: World, renderer: GameScreen) {
     /** the village's own places, the hall of heroes' room and the houses' with it: what no fight draws */
     villagePlaces: new Set<Node>([villageGroup, hallGroup, ...roomGroups]) as ReadonlySet<Node>,
     /** what stands where the player is now: a house's room, the hall of heroes' room or the place shown */
-    shownGroup,
+    shownGroup, beside,
     /** what's wrong with which places are shown, read as the frame would draw them (none: the shown one alone) */
     placesWrong,
     /** whether biome `id` is built (a run's biome is built as a run first needs it) */
@@ -610,6 +648,10 @@ export async function buildArena(scene: World, renderer: GameScreen) {
       placeLife.enter(shown !== 'village' || hallShown ? '' : room ? sceneOf(room) : 'village');
       placeLife.step(dt, draw);
       if (!draw) return;
+      if (G.camera) {
+        adjoining?.userData.roadDetail?.(G.camera.position);
+        if (room === 'wagon') shownGroup().userData.roadDetail?.(G.camera.position);
+      }
       if (room) {
         const { byHour } = rooms[room]!;
         rooms[room]!.update(dt, t);
@@ -622,7 +664,8 @@ export async function buildArena(scene: World, renderer: GameScreen) {
       }
       // Interiors have their own scene and don't draw the outdoor sky. Keep listening to its clock.
       const outside = shown === 'village' && !room && !hallShown;
-      village.listenToRain(outside ? G.player : undefined, shown === 'village' && !outside ? hour : undefined);
+      const indoors = shown === 'village' && !outside && room !== 'wagon' && room !== 'castle';
+      village.listenToRain(outside ? G.player : undefined, indoors ? hour : undefined);
       // (the still shadows of its warmest lights, drawn again when what stands in it changed: shown, broken, rolled)
       // (a house's scene by its own room: walked from one of its rooms into the other, nothing it stands changed)
       const now = (room && sceneOf(room)) ?? (hallShown ? 'hall' : shown);

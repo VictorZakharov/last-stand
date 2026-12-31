@@ -98,6 +98,22 @@ test('the page can finish at the shelf and get back through the west passage bef
   assert.equal(door.west(page, true), false);
 });
 
+test('a line stalled at the edge of the hall keeps the next two workers from walking into it', () => {
+  const door = new HallDoor(), front = {}, second = {}, last = {};
+  assert.ok(!door.wait(front, 6.73, 0.1));
+  assert.ok(door.wait(second, 7.55, 0.1));
+  assert.ok(door.wait(last, 8.37, 0.1));
+  assert.ok(!door.wait({}, 12, 0.1));
+  door.cancel(front);
+  assert.ok(!door.wait(second, 7.55, 0.1));
+  assert.ok(door.wait(last, 8.37, 0.1));
+  assert.ok(!door.wait(second, 7.25, 0.1));
+  assert.ok(!door.wait(last, 8.37, 0.1));
+  door.cancel(second);
+  door.cancel(last);
+  assert.ok(door.admit(HALL_STEP, true));
+});
+
 test('the front of a six person line must move before a follower steps forward', () => {
   const door = new HallDoor(), people = Array.from({ length: 6 }, () => ({}));
   assert.ok(!door.wait(people[0], 0.71, 0.25));

@@ -3,7 +3,7 @@
 // road the Marshal rode out by and the merchant comes in by, behind a ridge, round the garden, over the stream and up the far
 // side; and the pass road, which forks off it down and away to the south till the slide that took it this spring. Heights are
 // the lower ward's (m). Plain numbers, for a worker.
-import { alongLine, COURT, type Spot } from '../../../data/castlePlan.ts';
+import { alongLine, COURT, DITCH, type Spot } from '../../../data/castlePlan.ts';
 import { valueNoise3 } from '../../../core/patterns.ts';
 import { depthIn } from '../plots.ts';
 import { PASS_ROAD as WAY_IN } from '../wayIn.ts';
@@ -18,10 +18,7 @@ export const EDGE = 244;
 /** how far out the crag's top is level, for what stands on it, and how far on from there it's rolling in full (m) */
 const LEVEL = 50, ROLLS = 26;
 /** the ditch's middle line, how far each side of it its banks go, and how deep it's dug (m) */
-export const DITCH = {
-  line: [[-33, 23], [-16, 31.6], [-2, 38], [7, 39.6], [16, 38], [27, 31], [38, 14], [50, 6], [61, 2.6], [74, -10]] as readonly Spot[],
-  half: 5.2, deep: 3.4,
-};
+export { DITCH };
 /** the level ground on top of the crag: past its edge it falls away, sheer on the north and the west, and by a long green
  *  slope the way the roads go down */
 const TOP: readonly Spot[] = [[-41, -8], [-42.5, -41], [-31, -60], [-12, -63], [8, -64], [30, -60.5], [40, -49], [54, -44.5], [66, -40], [78, -30], [84, -10],

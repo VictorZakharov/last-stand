@@ -99,7 +99,8 @@ export function writingGrip(writer: Node, pen: Node) {
       measured.push(`Quill tripod ${count} frames, pad error ${gap.toFixed(4)} at ${where}, feather step ${
         step.toFixed(3)} at ${when}`);
       if (count < 90 || gap > 0.004 || !isFinite(gap)) faults.push('Loose quill grip');
-      if (writer.name === 'castle castellan' && step > 0.055) faults.push('Quill jumped during pickup or return');
+      if (['castle castellan', 'castle quartermaster'].includes(writer.name) && step > 0.055)
+        faults.push('Quill jumped during pickup or return');
     },
   };
 }

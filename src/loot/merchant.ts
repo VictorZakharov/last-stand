@@ -1,6 +1,7 @@
 // Odo accepts banked inventory gear for store credit or a purchase. Change
 // stays with this hero across stock rotations. Nothing unbanked is traded.
-import { creditOf, quote } from './storeCredit';
+import { creditOf, quote, showValue } from './storeCredit';
+import { askingPrice } from './wagon';
 import { CLASSES } from '../data/classes/index';
 import { saveSlot } from './saveSlots';
 import { exchangeFurniture, furniturePayment } from './decor';
@@ -22,8 +23,9 @@ export const takes = (item: Item): boolean => (TRADED as readonly string[]).incl
 export const worth = (item: Item): number => (takes(item) ? RARITY_VALUE[item.rarity as TradedRarity] : 0)
   * (1 + VALUE_PER_LEVEL * Math.max(0, item.ilvl - 1));
 
-/** What he asks for a piece of his stock: its worth and his cut. */
-export const price = (item: Item): number => worth(item) * CUT;
+/** Without a buyer, the undiscounted list price used to balance loot. */
+export const price = (item: Item, p?: Profile): number =>
+  p ? askingPrice(p, worth(item) * CUT) : worth(item) * CUT;
 
 /** The item level his stock comes at: the best wave the hero has reached in any battleground. */
 const stockLevel = (p: Profile): number => Math.max(1, ...Object.values(p.records.bestReached).map((w) => w ?? 1));
@@ -59,7 +61,7 @@ function freshStock(p: Profile): Item[] {
     if (i >= 2) {
       let next = TRADED[TRADED.indexOf(sold) + 1];
       while (next && TRADED.indexOf(next) <= TRADED.indexOf(cap)
-        && RARITY_VALUE[next] * (1 + VALUE_PER_LEVEL * (ilvl - 1)) * CUT <= carried * AFFORD_SHARE) {
+        && askingPrice(p, RARITY_VALUE[next] * (1 + VALUE_PER_LEVEL * (ilvl - 1)) * CUT) <= carried * AFFORD_SHARE) {
         sold = next;
         next = TRADED[TRADED.indexOf(sold) + 1];
       }
@@ -86,10 +88,10 @@ export function stockOf(p: Profile): Item[] {
 /** `ids` from the inventory offered for his piece `wanted` (what he doesn't take counts for nothing and isn't given). */
 export function offer(p: Profile, wanted: Item, ids: readonly string[]) {
   const given = p.inventory.filter((it) => ids.includes(it.id) && takes(it) && !tradeLocked.has(it.id));
-  const furniture = furniturePayment(p, ids, 'gear');
+  const furniture = furniturePayment(p, ids);
   const full = p.inventory.length - given.length >= RUN.stores.inventory;
   const total = given.reduce((sum, it) => sum + worth(it), furniture.credit);
-  const asked = price(wanted);
+  const asked = price(wanted, p);
   const payment = quote(p, asked, total, ids);
   return { given, furniture, full, payment, worth: total + payment.applied, price: asked, enough: !full && payment.valid };
 }
@@ -120,7 +122,7 @@ export function fewestFor(p: Profile, wanted: Item): string[] {
   const rank = (it: Item): number => TRADED.indexOf(it.rarity as TradedRarity);
   const pieces = p.inventory.filter(it => takes(it) && !tradeLocked.has(it.id) && rank(it) < rank(wanted))
     .sort((a, b) => worth(b) - worth(a));
-  const asked = price(wanted) - creditOf(p) - 1e-6;
+  const asked = price(wanted, p) - creditOf(p) - 1e-6;
   if (asked <= 0) return [];
   const total = (items: Item[]): number => items.reduce((sum, it) => sum + worth(it), 0);
   const picked: Item[] = [];
@@ -144,16 +146,16 @@ export function fewestFor(p: Profile, wanted: Item): string[] {
  *  of that lesser gear together worth less than his price. */
 export function fillReason(p: Profile, wanted: Item | null): string | null {
   if (!wanted) return 'Choose one of his wares first: Auto-fill picks the gear to pay for it.';
-  if (creditOf(p) >= price(wanted) - 1e-6) return null;
+  const asked = price(wanted, p);
+  if (creditOf(p) >= asked - 1e-6) return null;
   const taken = p.inventory.filter(it => takes(it) && !tradeLocked.has(it.id));
   if (!taken.length) return 'Nothing in your inventory he takes: bank some gear first.';
   const rank = (it: Item): number => TRADED.indexOf(it.rarity as TradedRarity);
   const lesser = taken.filter((it) => rank(it) < rank(wanted));
   if (!lesser.length) return `You have no gear of a lower rarity than ${wanted.name} for Auto-fill to offer: pick pieces by hand, or choose a cheaper ware.`;
   const have = creditOf(p) + lesser.reduce((sum, it) => sum + worth(it), 0);
-  if (have < price(wanted) - 1e-6) {
-    const f = (v: number): string => (v >= 100 ? String(Math.round(v)) : String(Math.round(v * 10) / 10));
-    return `Not enough: all your lesser gear is worth ${f(have)} of his ${f(price(wanted))}. It's all offered; add more by hand or choose a cheaper ware.`;
+  if (have < asked - 1e-6) {
+    return `Not enough: all your lesser gear is worth ${showValue(have)} of his ${showValue(asked)}. It's all offered; add more by hand or choose a cheaper ware.`;
   }
   return null;
 }

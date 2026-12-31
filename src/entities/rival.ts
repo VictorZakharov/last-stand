@@ -29,7 +29,9 @@ export interface RivalHooks {
   open(): boolean;
   /** whether `by` is on his side (its shots pass him by) */
   friend(rival: Rival, by: Player): boolean;
-  dealt(to: Player, hit: RivalHit): void;
+  dealt(to: Player, hit: RivalHit, by?: Player): void;
+  /** The local hero's team in solo practice, targets only for the opposing bots. */
+  ourSide?: boolean;
   /** a partner in a co-op run, not a duel's opponent (`Enemy.ally`): no bar over him, his hits told at their whole
    *  worth (his own game takes its room's share of them, game/friendlyFire.ts) */
   ally?: boolean;
@@ -115,7 +117,8 @@ export class Rival extends Enemy {
     this.pos.set(p.pos.x, 0, p.pos.z);
     this.obj.position.copy(p.obj.position);
     this.facing = this.targetFacing = p.facing;
-    this.vel.set(p.remote.vx, 0, p.remote.vz);
+    if (p.driven) this.vel.copy(p.vel);
+    else this.vel.set(p.remote.vx, 0, p.remote.vz);
     this.knock.set(0, 0, 0);
     this.alive = p.active;
     this.invulnerable = !this.hooks.open();
@@ -143,11 +146,15 @@ export class Rival extends Enemy {
   override update(_dt: number): boolean {
     if (!this.hooks.stands(this)) return false;
     this.follow();
-    if (!this.hooks.ally) this.paintBar();
+    if (!this.ally) this.paintBar();
     return true;
   }
 
-  override get ally(): boolean { return !!this.hooks.ally; }
+  override get ally(): boolean { return !!(this.hooks.ally || this.hooks.ourSide); }
+
+  override foeOf(by?: Player): boolean {
+    return by ? !this.hooks.ally && this.struckBy(by) : !this.ally;
+  }
 
   /** His hero's body: his own column is never drawn, and outlined it showed nothing round him (a duel's target). */
   override get shownBody(): Node { return this.player.obj; }
@@ -156,23 +163,23 @@ export class Rival extends Enemy {
 
   /** A hero's share of the hit, told to his own game: his life here is his reports'. */
   override takeDamage(amount: number, info: DamageInfo = {}): number {
-    if (!this.struck) return 0;
+    if (!this.struck || !this.struckBy(info.by)) return 0;
     const dealt = this.hooks.ally ? amount : amount * PVP.damage;
     this.hooks.dealt(this.player, {
       amount: dealt, type: info.type ?? 'physical', crit: !!info.crit, knock: info.knock, from: info.from, chill: info.chill, freeze: info.freeze,
-    });
+    }, info.by);
     return dealt;
   }
 
-  override daze(seconds: number): void {
-    if (this.struck) this.hooks.dealt(this.player, { amount: 0, type: 'physical', crit: false, daze: seconds });
+  override daze(seconds: number, by?: Player): void {
+    if (this.struck && this.struckBy(by)) this.hooks.dealt(this.player, { amount: 0, type: 'physical', crit: false, daze: seconds }, by);
   }
 
   /** A charge shoves a hero aside and dazes him, it doesn't carry him: he is his own game's to move. */
-  override carry(_by: Player, way: XZ, seconds: number): void {
-    if (!this.struck || G.time - this.shovedAt < SHOVE_GAP) return;
+  override carry(by: Player, way: XZ, seconds: number): void {
+    if (!this.struck || !this.struckBy(by) || G.time - this.shovedAt < SHOVE_GAP) return;
     this.shovedAt = G.time;
-    this.hooks.dealt(this.player, { amount: 0, type: 'physical', crit: false, shove: { x: way.x, z: way.z }, daze: seconds });
+    this.hooks.dealt(this.player, { amount: 0, type: 'physical', crit: false, shove: { x: way.x, z: way.z }, daze: seconds }, by);
   }
 
   override evade(): void {}

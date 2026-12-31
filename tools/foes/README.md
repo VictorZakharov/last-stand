@@ -8,6 +8,8 @@ look is judged by, beside main's and a reference, and the table a PR shows them 
 npm run foes                                          # every foe pictured, a sheet of its body and one of its head
 npm run foes -- brute --watch                         # one foe, pictured again on each save (4 to 14 s a round)
 npm run foes -- brute --parts                         # each piece's triangles and the time it takes to sculpt
+npm run foes -- brigand outlaw --act attack           # The Last Wagon, at each attack's in-game timing
+npm run foes -- --grip                                # check both highwaymen's weapon contact at 60 Hz without pictures
 npm run foes -- mossback --without moss,stones        # those pieces left out: which piece is that stray patch?
 npm run foes -- colossus --act slam,walk,die          # its moments through each, a strip an action (`open`: its weak spot; with `--close`, of that spot)
 npm run foes -- cantor --close 0.4,5.8,0.6,0.5        # a close look: the point (m, at its size) and how wide

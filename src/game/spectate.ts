@@ -10,6 +10,7 @@ import { G } from '../state';
 import { ARENA, CAMERA } from '../data/balance';
 import { input, isDown, wasPressed } from '../core/input';
 import { cameraYaw, turnBy, viewMode } from '../core/renderer';
+import { FALL_HOLD, practicePartner } from './duelSides';
 import type { Player } from '../entities/player';
 
 /** how fast the free camera flies (m/s) and the keys turn the view (rad/s), and the height it looks from (m) */
@@ -30,6 +31,7 @@ export interface Watch {
 let watched: Player | null = null;
 let free = false;
 const freeAt = new Vec3();
+const across = new Vec3();
 
 /** Out of the run and watching it: the local player out while it goes on. */
 export const spectating = (): boolean => G.mode === 'run' && !!G.run && !G.player.inRun;
@@ -105,6 +107,18 @@ function fly(dt: number): void {
 export function updateSpectate(dt: number, keys: boolean): Watch | null {
   if (!spectating()) {
     if (watched || free) endSpectate();
+    // A fallen practice fighter is still in the match. Follow only their
+    // teammate, with no free camera or inputs carried into the next round.
+    const ally = practicePartner();
+    if (ally) {
+      const mode = viewMode();
+      // In a close view cut straight across, never fly through the scenery.
+      // Keep the eye above the other hero's helmet in first person.
+      if (mode === 'first') return { player: null, pos: ally.pos, height: ally.model.height + 0.75 };
+      const t = mode === 'top' ? Math.min(1, (G.player.deadT - FALL_HOLD) / 0.8) : 1;
+      const pos = t === 1 ? ally.pos : across.lerpVectors(G.player.pos, ally.pos, t * t * (3 - 2 * t));
+      return { player: ally, pos, height: ally.model.height };
+    }
     return null;
   }
   if (keys && !input.mouse.overUI) {

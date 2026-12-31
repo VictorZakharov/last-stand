@@ -9,6 +9,10 @@ import { lampsKey, lampsStanding, type StreetLamps } from './villageMinimapLamps
 import { drawnOutside } from './sheetAside';
 import type { SheetAsk } from './sheetTold';
 import { VIEW, wardenhollow } from './villageMapPlan';
+import { mapViews, villageCentre } from './roadMap';
+import { paintRoad } from './roadMapArt';
+import { drawVillagePlan } from './villageMinimap';
+import { mottleGround, warmMinimapTilesSteps } from './villageMinimapDetail';
 import { villageSpot } from './villageSpots';
 
 export { VIEW };
@@ -34,3 +38,25 @@ export const VILLAGE_SHEET: PlaceSheet = {
 
 /** A point of the world (x, z) as a share of the sheet across and down. */
 export const toSheet = (x: number, z: number): Spot => onSheet(VIEW, x, z);
+
+/** Both settlements and the road between them, drawn as shapes on the same folding sheet. */
+export const ROAD_SHEET: PlaceSheet = {
+  id: 'wagon', title: 'Highwarden Road', view: mapViews.region, indoors: false,
+  at: (x, z) => [x, z],
+  names: () => [],
+  spotAt: () => null,
+  drawnFrom: VILLAGE_SHEET.drawnFrom,
+  painted: () => ({
+    title: 'Highwarden Road', view: mapViews.region,
+    * paint(c, metre) {
+      yield* warmMinimapTilesSteps();
+      c.save();
+      c.setTransform(1, 0, 0, 1, villageCentre[0] * metre, villageCentre[1] * metre);
+      mottleGround(c, metre, 320, () => c.beginPath());
+      drawVillagePlan(c, metre);
+      c.restore();
+      yield;
+      paintRoad(c, 'region');
+    },
+  }),
+};

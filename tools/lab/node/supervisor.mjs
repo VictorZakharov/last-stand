@@ -15,8 +15,13 @@ const SERVER_ENTRY = join(LAB, 'node', 'serverProcess.mjs');
 const CODE_SETTLE_MS = 300;
 
 /** Sends the server a message, if it can still hear one (it may be on its way out). */
-function tell(child, message) {
-  if (child.connected) child.send(message);
+export function tell(child, message) {
+  if (!child.connected) return;
+  // The child can close its pipe between that check and the write.
+  // Without a callback Node emits 'error' and kills the supervisor.
+  child.send(message, (error) => {
+    if (error && error.code !== 'EPIPE' && error.code !== 'ERR_IPC_CHANNEL_CLOSED') throw error;
+  });
 }
 
 function log(message) {
@@ -58,7 +63,7 @@ export function supervise() {
   const codeChanged = () => {
     clearTimeout(settling);
     settling = setTimeout(() => {
-      if (next === 'stop') return;
+      if (next !== 'wait') return;
       if (codeStamp() === started) return;
       if (!child) return start();
       next = 'start';

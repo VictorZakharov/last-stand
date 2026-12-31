@@ -224,7 +224,7 @@ export function headFit(body: Body, id: Role, measured: string[], faults: string
 export async function otherHats(measured: string[], faults: string[]) {
   const variants = [['cook', 1], ['carrier', PORTER_POST.kitchen], ['quartermaster', PORTER_POST.kitchen],
     ['quartermaster', PORTER_POST.cellar], ['guard', ARCHERS_POST], ['chronicler', SUPPLY_POST],
-    ['stablehand', SUPPLY_POST], ['carrier', PORTER_POST.cellar]] as const;
+    ['rowan', SUPPLY_POST], ['carrier', PORTER_POST.cellar]] as const;
   for (const [id, post] of variants) {
     const steps = folkSteps(id, undefined, post);
     let next = steps.next();

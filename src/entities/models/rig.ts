@@ -695,12 +695,12 @@ function shortenStep(j: Joints, thigh: Node, knee: Node, ankle: Node, footH: num
   clampAnkle(ankle.quaternion, left, false);
 }
 
-export function groundFeet(j: Joints, footH: number): void {
+export function groundFeet(j: Joints, footH: number, rollOff = false): void {
   const root = j.root;
   root.updateMatrixWorld(true);
   // The village and interiors have their own relief, without the arena's dais.
   const legs = IK_ON && reliefNow()?.dais === false ? root.userData.legs as LegIK | undefined : undefined;
-  const landings = legs && ROM_ON && upperFloor()?.landings?.length;
+  const landings = legs && ROM_ON && (rollOff || upperFloor()?.landings?.length);
   for (const [thigh, knee, ankle] of [[j.thighL, j.kneeL, j.ankleL], [j.thighR, j.kneeR, j.ankleR]] as const) {
     if (legs) shortenStep(j, thigh, knee, ankle, footH, legs);
     // the floor under the foot, in the root's frame (the dais's step stands above the floor round it: measured from the

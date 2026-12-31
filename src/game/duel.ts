@@ -23,6 +23,8 @@ import { fightGuest, readying } from '../net/role';
 import { floatText } from '../ui/floaters';
 import { sfx } from '../core/audio';
 import { onMessages } from '../net/messages';
+import { sideOf } from './duelSides';
+export { sideOf };
 
 /** A player's part in a duel: on the first side, on the second, or watching. */
 export type DuelPart = 0 | 1 | 'watch';
@@ -158,23 +160,33 @@ export type DuelPhase = 'count' | 'fight' | 'between' | 'done';
 
 export interface DuelState {
   setup: DuelSetup;
+  /** A solo War Table match. Every fighter, including the other side, is driven here. */
+  practice: boolean;
   score: [number, number];
   /** the round counted in or fought (0: the first not yet called, the host waiting for a guest still readying) */
   round: number;
   phase: DuelPhase;
   /** seconds left of the phase */
   timer: number;
-  /** host: when the fallen are counted (`PVP.trade` after a fall; -1: no one fell) */
+  /** Host: when to judge a wiped side after allowing a trade. -1 while both sides still stand. */
   judgeAt: number;
   /** who took the last round, and the match */
   last: Side | 'draw' | null;
   winner: Side | null;
-  /** the draughts the local hero drank this round (combat/skills/potion.ts counts them) */
-  drunk: number;
+  /** the draughts each hero driven here drank this round (combat/skills/potion.ts counts them) */
+  drunk: Map<number, number>;
 }
 
+// Only aiDuel.ts supplies these callbacks. A network setup never has them,
+// and the headless round referee needn't import the hero drivers or their models.
+interface Practice { seat(): void; dismiss(): void }
+const practice = new WeakMap<DuelSetup, Practice>();
+export function registerPractice(setup: DuelSetup, hooks: Practice): void { practice.set(setup, hooks); }
+export const isAiDuel = (setup: DuelSetup): boolean => practice.has(setup);
+
 export const newDuel = (setup: DuelSetup): DuelState => ({
-  setup, score: [0, 0], round: 0, phase: 'count', timer: PVP.countdown, judgeAt: -1, last: null, winner: null, drunk: 0,
+  setup, practice: isAiDuel(setup), score: [0, 0], round: 0, phase: 'count', timer: PVP.countdown, judgeAt: -1,
+  last: null, winner: null, drunk: new Map(),
 });
 
 /** The duel being fought, if one is. */
@@ -223,12 +235,6 @@ let ui: DuelUI;
 export function initDuel(hooks: DuelUI): void { ui = hooks; }
 
 // --- sides -----------------------------------------------------------------------------------------
-/** The side `p` fights on, or null: watching, or no duel. */
-export function sideOf(p: Player, d: DuelState | null = duelOn()): Side | null {
-  const part = d?.setup.parts.find(([slot]) => slot === p.slot)?.[1];
-  return part === 0 || part === 1 ? part : null;
-}
-
 /** The fighters of `side` in the room, by slot. */
 export const fighters = (d: DuelState, side: Side): Player[] =>
   G.players.filter((p) => sideOf(p, d) === side).sort((a, b) => a.slot - b.slot);
@@ -282,7 +288,7 @@ function standAll(d: DuelState): void {
       p.place(at, facing);
       Object.assign(p.remote, { x: at.x, z: at.z, vx: 0, vz: 0, f: facing });
       if (p.local) ui.face(facing);
-      else if (!spawnsOfOld) {
+      else if (!p.driven && !spawnsOfOld) {
         held.set(p, at);
         p.show(false);
       }
@@ -294,7 +300,11 @@ function standAll(d: DuelState): void {
     p.out = 'banked';
     p.show(false);
   }
-  G.player.truce = true;
+  truce(true);
+}
+
+function truce(on: boolean): void {
+  for (const p of G.players) if (p.driven) p.truce = on;
 }
 
 /** the partners' copies hidden as a round is called, each with the gate his own game puts him at */
@@ -332,7 +342,8 @@ function round(d: DuelState, n: number, score: [number, number]): void {
   d.phase = 'count';
   d.timer = PVP.countdown;
   d.judgeAt = -1;
-  d.drunk = 0;
+  d.drunk.clear();
+  taken.clear();
   // The dedicated referee has only hero copies. It needs their falls and life shares, never gates or rivals.
   if (!ui) {
     for (const p of G.players) { p.reset(); p.life = p.stats.maxLife; }
@@ -343,7 +354,8 @@ function round(d: DuelState, n: number, score: [number, number]): void {
   ui.waiting(null);
   standRivals(d);
   sfx.waveClear();
-  ui.banner(`Round ${n}`, score[0] + score[1] ? `${score[0]} : ${score[1]}` : `First to ${d.setup.wins}`);
+  // Practice announces each phase inside the scoreboard (duelHud.ts), clear of the rival's bar.
+  if (!d.practice) ui.banner(`Round ${n}`, score[0] + score[1] ? `${score[0]} : ${score[1]}` : `First to ${d.setup.wins}`);
 }
 
 function fight(d: DuelState, n: number): void {
@@ -351,10 +363,10 @@ function fight(d: DuelState, n: number): void {
   d.phase = 'fight';
   d.timer = PVP.roundTime;
   if (!ui) return;
-  G.player.truce = false;
+  truce(false);
   showHeld(true);
   sfx.waveStart();
-  ui.banner('Fight');
+  if (!d.practice) ui.banner('Fight');
 }
 
 function won(d: DuelState, n: number, side: Side | 'draw', score: [number, number]): void {
@@ -364,8 +376,12 @@ function won(d: DuelState, n: number, side: Side | 'draw', score: [number, numbe
   d.score = score;
   d.last = side;
   if (!ui) return;
-  G.player.truce = true;
-  ui.banner(side === 'draw' ? 'A draw' : `${sideName(d, side)} ${fighters(d, side).length > 1 ? 'take' : 'takes'} the round`, `${score[0]} : ${score[1]}`);
+  truce(true);
+  if (!d.practice) {
+    const title = side === 'draw' ? 'A draw'
+      : `${sideName(d, side)} ${fighters(d, side).length > 1 ? 'take' : 'takes'} the round`;
+    ui.banner(title, `${score[0]} : ${score[1]}`);
+  }
 }
 
 function end(d: DuelState, winner: Side, score: [number, number]): void {
@@ -375,7 +391,7 @@ function end(d: DuelState, winner: Side, score: [number, number]): void {
   d.score = score;
   d.winner = winner;
   if (!ui) return;
-  G.player.truce = true;
+  truce(true);
   clearFight();
   ui.result(d);
 }
@@ -383,7 +399,7 @@ function end(d: DuelState, winner: Side, score: [number, number]): void {
 /** A guest: the host's word of the duel's turn (`DuelNet`), by its name. */
 export function duelWord(m: Record<string, unknown>): void {
   const d = duelOn();
-  if (!d || !fightGuest()) return;
+  if (!d || d.practice || !fightGuest()) return;
   const score = (Array.isArray(m.score) ? m.score.map(Number) : d.score) as [number, number];
   const n = Number(m.n);
   if (m.t === 'dround') round(d, n, score);
@@ -395,25 +411,33 @@ export function duelWord(m: Record<string, unknown>): void {
 // --- the host's ruling -----------------------------------------------------------------------------
 function hostRound(d: DuelState, n: number): void {
   round(d, n, d.score);
-  net?.round(n, d.score);
+  if (!d.practice) net?.round(n, d.score);
 }
 
 function hostWon(d: DuelState, side: Side | 'draw'): void {
   const score: [number, number] = [d.score[0] + (side === 0 ? 1 : 0), d.score[1] + (side === 1 ? 1 : 0)];
   won(d, d.round, side, score);
-  net?.won(d.round, side, score);
+  if (!d.practice) net?.won(d.round, side, score);
 }
 
-function hostEnd(d: DuelState, winner: Side): void {
+/** The deciding point stands even while the last round's banner is still up. */
+export function winnerByScore(d: DuelState): Side | null {
+  return d.score[0] >= d.setup.wins ? 0 : d.score[1] >= d.setup.wins ? 1 : null;
+}
+
+function hostEnd(d: DuelState, fallback: Side): void {
+  const winner = winnerByScore(d) ?? fallback;
   end(d, winner, d.score);
-  net?.end(winner, d.score);
+  if (!d.practice) net?.end(winner, d.score);
 }
 
-/** A hero fell in the duel (`playerDied`, on every game): the host counts the fallen a moment later, so two who
- *  fell together draw. */
-export function duelFall(_p: Player): void {
+/** Start the trade window when a side loses its last fighter. In doubles
+ * the first partner down must not use up the survivor's time to trade. */
+export function duelFall(p: Player): void {
   const d = duelOn();
-  if (d && !fightGuest() && d.phase === 'fight' && d.judgeAt < 0) d.judgeAt = G.time + PVP.trade;
+  if (!d || fightGuest() || d.phase !== 'fight' || d.judgeAt >= 0) return;
+  const side = sideOf(p, d);
+  if (side !== null && !fighters(d, side).some(q => q.alive)) d.judgeAt = G.time + PVP.trade;
 }
 
 /** Host: a guest left the duel from its pause menu: its side gives the match up (a watcher just leaves). */
@@ -457,9 +481,11 @@ export function updateDuel(dt: number): void {
   }
   if (d.phase === 'count' && d.timer <= 0) {
     fight(d, d.round);
-    net?.fight(d.round);
+    if (!d.practice) net?.fight(d.round);
   } else if (d.phase === 'fight') {
     const standing = ([0, 1] as const).map((side) => fighters(d, side).some((p) => p.alive));
+    // The surviving partner may disconnect without a playerDied event.
+    if (d.judgeAt < 0 && (!standing[0] || !standing[1])) d.judgeAt = G.time + PVP.trade;
     if (d.judgeAt >= 0 && G.time >= d.judgeAt) {
       d.judgeAt = -1;
       if (!standing[0] || !standing[1]) hostWon(d, standing[0] ? 0 : standing[1] ? 1 : 'draw');
@@ -469,7 +495,7 @@ export function updateDuel(dt: number): void {
       hostWon(d, Math.abs(a - b) < 0.005 ? 'draw' : a > b ? 0 : 1);
     }
   } else if (d.phase === 'between' && d.timer <= 0) {
-    const leader = d.score[0] >= d.setup.wins ? 0 : d.score[1] >= d.setup.wins ? 1 : null;
+    const leader = winnerByScore(d);
     if (leader !== null) hostEnd(d, leader);
     else hostRound(d, d.round + 1);
   }
@@ -479,6 +505,11 @@ export function updateDuel(dt: number): void {
 export function leaveDuel(): void {
   held.clear();
   ui.waiting(null);
+  const d = duelOn();
+  if (d?.practice) {
+    practice.get(d.setup)?.dismiss();
+    practice.delete(d.setup);
+  }
   for (const p of G.players) {
     p.truce = false;
     if (!p.gearless) continue;
@@ -495,13 +526,14 @@ export function leaveDuel(): void {
  *  middle for a couple seconds, include spectators"), the screen held over it till that round is called. */
 export function enterDuel(d: DuelState): void {
   if (!ui) return;
+  practice.get(d.setup)?.seat();
   for (const p of G.players) {
     p.gearless = !d.setup.gear;
     p.recomputeStats(p.equipped);
   }
   if (spawnsOfOld) {
     for (const p of G.players) p.reset();
-    G.player.truce = true;
+    truce(true);
   } else {
     standAll(d);
     ui.waiting(inShare());
@@ -518,16 +550,18 @@ let spawnsOfOld = false;
 export function holdOldSpawns(on: boolean): void { spawnsOfOld = on; }
 
 // --- rivals and hits -------------------------------------------------------------------------------
-/** The local hero's rivals standing among the foes: one for each fighter of the other side, none for a watcher. */
+/** A target for each opponent of a hero driven here. In practice the bots also
+ *  need targets on our side, hidden from our aim assist and enemy bars. */
 function standRivals(d: DuelState): void {
   const mine = sideOf(G.player, d);
   if (mine === null) return;
-  for (const p of fighters(d, other(mine))) {
+  for (const p of d.practice ? G.players : fighters(d, other(mine))) {
     if (G.enemies.some((e) => e instanceof Rival && e.player === p)) continue;
     G.enemies.push(new Rival(p, ui.name(p), {
       stands: (rival) => duelOn() === d && d.phase !== 'done' && G.players.includes(rival.player),
       open: () => d.phase === 'fight',
       friend: (rival, by) => sideOf(by, d) === sideOf(rival.player, d),
+      ourSide: sideOf(p, d) === mine,
       dealt,
     }));
   }
@@ -538,14 +572,20 @@ const outgoing = new Map<number, { to: Player; rows: number[][] }>();
 const r2 = (v: number): number => Math.round(v * 100) / 100;
 
 /** A skill of the local hero's struck a rival: told to the rival's own game with where he stood here as it struck. */
-function dealt(to: Player, hit: RivalHit): void {
-  let out = outgoing.get(to.slot);
-  if (!out) outgoing.set(to.slot, (out = { to, rows: [] }));
-  const from = hit.from ?? G.player.pos;
-  out.rows.push([
+function dealt(to: Player, hit: RivalHit, by?: Player): void {
+  const from = hit.from ?? (by ?? G.player).pos;
+  const row = [
     r2(hit.amount), DAMAGE_TYPES.indexOf(hit.type), hit.crit ? 1 : 0, r2(hit.knock ?? 0), r2(from.x), r2(from.z),
     r2(hit.chill ?? 0), r2(hit.freeze ?? 0), r2(hit.daze ?? 0), r2(hit.shove?.x ?? 0), r2(hit.shove?.z ?? 0), r2(to.pos.x), r2(to.pos.z),
-  ]);
+  ];
+  const d = duelOn();
+  if (d?.practice) {
+    if (by?.driven && to.driven) adjudicate(by, to, d.round, [row]);
+    return;
+  }
+  let out = outgoing.get(to.slot);
+  if (!out) outgoing.set(to.slot, (out = { to, rows: [] }));
+  out.rows.push(row);
 }
 
 function sendHits(d: DuelState): void {
@@ -553,8 +593,8 @@ function sendHits(d: DuelState): void {
   outgoing.clear();
 }
 
-/** what each rival's hits took of the local hero's life within the second running, by the rival's slot */
-const taken = new Map<number, { since: number; share: number }>();
+/** Independent damage limits per attacker and defender, including both pairs of a 2v2. */
+const taken = new Map<string, { since: number; share: number }>();
 
 /**
  * A rival's hits on the local hero, as its game judged them (rows as `dealt` makes them), worked out here: none out of
@@ -565,7 +605,11 @@ const taken = new Map<number, { since: number; share: number }>();
 onMessages(['pvp'], (m, _from, by) => { if (by) duelHits(by, Number(m.n), m.rows); });
 
 export function duelHits(by: Player, n: number, rows: unknown): void {
-  const d = duelOn(), me = G.player;
+  if (!duelOn()?.practice) adjudicate(by, G.player, n, rows);
+}
+
+function adjudicate(by: Player, me: Player, n: number, rows: unknown): void {
+  const d = duelOn();
   if (!d || d.phase !== 'fight' || n !== d.round || !Array.isArray(rows)) return;
   const mine = sideOf(me, d), theirs = sideOf(by, d);
   if (mine === null || theirs === null || mine === theirs) return;
@@ -580,8 +624,9 @@ export function duelHits(by: Player, n: number, rows: unknown): void {
     const from = new Vec3(fromX, 0, fromZ);
     if (amount > 0) {
       const most = me.stats.maxLife * PVP.hitMost;
-      let budget = taken.get(by.slot);
-      if (!budget || G.time - budget.since >= 1) taken.set(by.slot, (budget = { since: G.time, share: 0 }));
+      const pair = by.slot + ':' + me.slot;
+      let budget = taken.get(pair);
+      if (!budget || G.time - budget.since >= 1) taken.set(pair, (budget = { since: G.time, share: 0 }));
       const held = Math.max(0, Math.min(amount, most, most * 2 - budget.share));
       budget.share += held;
       if (held <= 0) continue;

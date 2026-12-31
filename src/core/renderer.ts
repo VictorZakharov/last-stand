@@ -917,6 +917,14 @@ export function setViewShift(x: number, y: number, cut = false): void {
   if (cut) { shift.x = x; shift.y = y; }
 }
 
+/** Shift the outdoor origin without changing the player's view or follow lag. */
+export function shiftOutdoorOrigin(dx: number, dz: number): void {
+  for (const v of [rig.focus, rig.fromPos, G.camera.position, stage.pos, stage.look, staged.at]) {
+    v.x += dx;
+    v.z += dz;
+  }
+}
+
 /** The camera's follow, zoom, turn and shake brought to rest at once, on `focus`: tools/lab sets a run up again with
  *  the camera where it would have come to rest, whatever ran before it (the aim follows the camera: gliding back
  *  from where the last run ended, it left a run's arms a frame or two elsewhere past a range). */
@@ -1110,7 +1118,9 @@ function onStage(cam: PerspectiveCamera, shot: Shot, dt: number): void {
   stageMoved(cam, dt);
   if (shot.ease) flyTo(shot, shot.ease, dt);
   else {
-    const k = 1 - Math.exp(-(shot.glide ?? STAGE_GLIDE) * dt);
+    // An instant cut also applies on a room's zero-time placement frame.
+    // Infinity * 0 would otherwise poison the camera for the rest of the shot.
+    const k = shot.glide === Infinity ? 1 : 1 - Math.exp(-(shot.glide ?? STAGE_GLIDE) * dt);
     stage.pos.lerp(shot.pos, k);
     stage.look.lerp(shot.look, k);
     stage.fov += (shot.fov - stage.fov) * k;

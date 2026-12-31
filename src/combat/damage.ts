@@ -143,13 +143,13 @@ export function setSparSink(fn: typeof sparSink): void { sparSink = fn; }
 /** A damage number over an enemy (a headshot's and a backstab's larger, labelled so). */
 export function damageNumber(enemy: Enemy, amount: number, crit: boolean, type: DamageType, head = false, back = false): void {
   const p = enemy.pos, kind = back ? 'back' : head ? 'head' : crit ? 'crit' : 'dmg';
-  floatText(p.x, enemy.height * 0.9 + 0.3, p.z, Math.round(amount), kind, NUMBER_COLORS[type]);
+  floatText(p.x, enemy.worldY + enemy.height * 0.9 + 0.3, p.z, Math.round(amount), kind, NUMBER_COLORS[type]);
 }
 
 /** Hit an enemy with a skill. Returns damage dealt (0 for a partner's skill, which its own game deals). On a co-op
  *  guest the foe is a copy: the hit shows on it at once (its life, a kill) and goes to the host, which deals it. */
 export function hitEnemy(enemy: Enemy, base: number, opts: HitOpts): number {
-  if (!enemy.alive || enemy.invulnerable || !dealsDamage(opts.by)) return 0;
+  if (!enemy.alive || enemy.invulnerable || !dealsDamage(opts.by) || !enemy.struckBy(opts.by)) return 0;
   // (the yard's fence holds harm: nothing past its fade band takes damage from a lobby cast)
   if (yardBinds() && !yardHarmAt(enemy.pos.x, enemy.pos.z)) return 0;
   const type: DamageType = opts.type ?? 'arcane';
@@ -177,14 +177,17 @@ export function hitEnemy(enemy: Enemy, base: number, opts: HitOpts): number {
   // (a duel's rival is no foe of the host's: its hits go to the hero it stands for, entities/rival.ts)
   // The host calls takeDamage too. Send the roll before armour or Glass Cannon, so each applies only once.
   if (!enemy.standIn) dealtSink?.(enemy, { amount: dealt, roll: amount, crit, type, knock, from, chill: opts.chill, freeze: opts.freeze, fling });
-  logSink?.({ dealt: true, skill: opts.skill, foe: enemy, amount: dealt, type, crit, kill: !enemy.alive, head, back });
-  if (!enemy.ally) countDealt(dealt, !enemy.alive);
+  // Bots are driven here too, but their hits do not belong in our hero's numbers or log.
+  if (by.local) {
+    logSink?.({ dealt: true, skill: opts.skill, foe: enemy, amount: dealt, type, crit, kill: !enemy.alive, head, back });
+    if (!enemy.ally) countDealt(dealt, !enemy.alive);
+  }
   // (what he dealt it uses up his Insight of it, and the foe is met: game/insights.ts)
   if (dealt > 0) insightStruck(by, enemy, dealt);
   // everyone sees their own numbers (a rival's is the struck hero's own, as his game worked the hit out)
   if (!opts.unnumbered && (!opts.silent || crit) && !enemy.standIn) damageNumber(enemy, dealt, crit, type, head, back);
   // (a partner struck by friendly fire feeds none of it: game/friendlyFire.ts)
-  if (enemy.ally) return dealt;
+  if (!enemy.foeOf(by)) return dealt;
   if (by.stats.leech > 0 && by.alive) by.heal(dealt * by.stats.leech / 100, true);
   // (the warrior's Frenzy: its decay waits again, and its stacks heal back their share)
   landed(by, dealt, !opts.skill.holdsNoFrenzy);
@@ -197,7 +200,7 @@ export function hitEnemy(enemy: Enemy, base: number, opts: HitOpts): number {
 export function dazeEnemy(enemy: Enemy, seconds: number, by: Player, turn = 0): void {
   if (!enemy.alive || !dealsDamage(by)) return;
   if (yardBinds() && !yardHarmAt(enemy.pos.x, enemy.pos.z)) return;
-  enemy.daze(seconds);
+  enemy.daze(seconds, by);
   if (turn) enemy.twist(turn);
   if (!enemy.standIn) dealtSink?.(enemy, { amount: 0, crit: false, type: 'arcane', daze: seconds, turn });
 }
@@ -207,7 +210,10 @@ export function dazeEnemy(enemy: Enemy, seconds: number, by: Player, turn = 0): 
 export function interruptEnemy(enemy: Enemy, by: Player): void {
   if (!enemy.alive || !dealsDamage(by)) return;
   if (yardBinds() && !yardHarmAt(enemy.pos.x, enemy.pos.z)) return;
-  if (enemy.action) floatText(enemy.pos.x, Math.min(3, enemy.height * 0.9 + 0.6), enemy.pos.z, 'Interrupted', 'called', '#ffd27a');
+  if (enemy.action) {
+    const y = enemy.worldY + Math.min(3, enemy.height * 0.9 + 0.6);
+    floatText(enemy.pos.x, y, enemy.pos.z, 'Interrupted', 'called', '#ffd27a');
+  }
   enemy.breakOff();
   if (!enemy.standIn) dealtSink?.(enemy, { amount: 0, crit: false, type: 'physical', daze: -1 });
 }
@@ -217,7 +223,7 @@ export function interruptEnemy(enemy: Enemy, by: Player): void {
 export function throwOffBalance(enemy: Enemy, way: XZ, metres: number, seconds: number, by: Player, turn = 0): void {
   if (!enemy.alive || !dealsDamage(by)) return;
   if (yardBinds() && !yardHarmAt(enemy.pos.x, enemy.pos.z)) return;
-  if (seconds) enemy.daze(seconds);
+  if (seconds) enemy.daze(seconds, by);
   if (turn) enemy.twist(turn);
   if (metres > 0) enemy.stumble(way, metres);
   if (!enemy.standIn) dealtSink?.(enemy, { amount: 0, crit: false, type: 'physical', daze: seconds, turn, stumble: { way, metres } });
@@ -292,7 +298,7 @@ export function hurtPlayer(
     : attack === 'strike' || attack === 'bolt' ? 'light' : undefined;
   const r = p.takeDamage(amount * (1 - reduce / 100) * (1 + p.snaredShare), type, from, blow);
   if (r && r.taken > 0) by?.foe?.revealOnDamage();
-  if (r) logSink?.({ dealt: false, by, type, armor: amount * reduce / 100, r });
+  if (r && p.local) logSink?.({ dealt: false, by, type, armor: amount * reduce / 100, r });
   // (a blow that reached him builds a stack of his Frenzy whatever it dealt, blocked, warded or none: combat/frenzy.ts)
   if (r) struck(p, by?.attack);
   return r?.taken ?? 0;
@@ -301,10 +307,10 @@ export function hurtPlayer(
 /** A rival's hit on the local hero in a duel (game/duel.ts), as his own game works it out: his armour or resistance,
  *  then his block and ward (`Player.takeDamage`). Null: it didn't land (he's down, or guarded). */
 export function hurtByRival(p: Player, amount: number, type: DamageType, from: Vec3 | null): HitResult | null {
-  if (!p.active || !p.local) return null;
+  if (!p.active || !p.driven) return null;
   const s = p.stats;
   const reduce = type === 'physical' ? s.armor : s.resist;
   const r = p.takeDamage(amount * (1 - reduce / 100), type, from);
-  if (r) logSink?.({ dealt: false, by: null, type, armor: amount * reduce / 100, r });
+  if (r && p.local) logSink?.({ dealt: false, by: null, type, armor: amount * reduce / 100, r });
   return r;
 }
