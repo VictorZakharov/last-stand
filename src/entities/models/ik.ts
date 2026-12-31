@@ -2492,7 +2492,7 @@ export class LegIK {
     if (f.state === 'swing' && speed > 0.5) this.swingInHipFrame(g, f, runner);
     // (back out to its own side over the first half of its swing: at once, a foot leaving from across the pelvis's
     // middle jumped 19 cm sideways in its first frame up)
-    this.keepToSide(f.pos, smooth(f.t * 2));
+    this.keepToSide(f.pos, smooth(f.t * 2), GAP + this.turnTrack());
     // (and passes the other leg a little further out, as it comes in to land: in a line all the way, it would brush
     // the other ankle)
     if (f.state === 'swing') this.keepToSide(f.pos, Math.sin(Math.PI * f.t), SWING_GAP);
@@ -2676,7 +2676,7 @@ export class LegIK {
     }
     if (this.moving && !resting) this.drawToTrack(g, f.B);
     const backs = (this.runner?.backApart ?? 0) * this.runsBack(g);
-    this.keepToSide(f.B, 1, resting ? EDGE_GAP : Math.max(GAP + this.bracedOut(), backs));
+    this.keepToSide(f.B, 1, resting ? EDGE_GAP : Math.max(GAP + Math.max(this.bracedOut(), this.turnTrack()), backs));
     if (this.moving) f.landShift = damp(f.landShift, this.offRiser(g, f, i, landYaw), 20, g.dt);
     // (a stopping body's stride lands on its landing, as far from the hip as that is now, not as far ahead of where
     // the hip will be: the hips come back over the body as its lean comes off, and the foot aimed by them landed 15 to
@@ -3204,6 +3204,14 @@ export class LegIK {
     if (speed < 1e-3 || sent < 1e-3) return 0;
     const against = Math.max(0, -(this.vNow.x * this.goal.x + this.vNow.z * this.goal.z) / (speed * sent));
     return BRACED_OUT * Math.max(0, 1 - this.footing.brake / QUICK.brake) * against * Math.min(1, speed / BRACED_SPEED);
+  }
+
+  /** A tight corner carries the lifted boot inward with the bank. Open the
+   * next stride during recovery, leaving the boot on the ground fixed. */
+  private turnTrack(): number {
+    const form = this.runner;
+    if (!form?.curveTrack || !this.facesWay) return 0;
+    return form.curveTrack * smooth(Math.abs(this.curveLeans) / form.curveMost);
   }
 
   /** Moves a moving foot's landing `q` in towards the pelvis's middle to a walk's or a run's track, if it is further

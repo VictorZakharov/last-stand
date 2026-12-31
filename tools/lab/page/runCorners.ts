@@ -6,32 +6,47 @@ import { bootOf, leastMoved, placed } from './bootSlip';
 import { CleaveInputs } from './cleaveInputs';
 import { capture } from './cleaveShowcase';
 import type { Lab, Pictured, Report } from './lab';
-import { clearLane, waysOf } from './lanes';
+import { laneClear, waysOf } from './lanes';
 import type { RunTake } from './runShowcase';
 import { Vec3 } from './sceneApi';
 
 const cm = (m: number) => (100 * m).toFixed(1);
 const height = (p: Vec3) => p.y - groundHeight(p.x, p.z);
 
+// Leave enough room beyond the turn for the full braking distance too.
+function course(sign: number, run: number) {
+  const reach = { long: 11, wide: 2.4 };
+  for (let x = -16; x <= 16; x += 2) for (let z = -16; z <= 16; z += 2) {
+    for (let i = 0; i < 12; i++) {
+      const facing = i * Math.PI / 6;
+      if (!laneClear([x, z], facing, reach)) continue;
+      const { forward } = waysOf(facing);
+      const corner = new Vec3(x, 0, z).addScaledVector(forward, run * 6.2 / 60);
+      if (laneClear([corner.x, corner.z], facing + sign * Math.PI / 2, reach)) return { x, z, facing, forward };
+    }
+  }
+  throw Error('no clear corner');
+}
+
 /** Read left minus right on the moving body's lateral axis, in both directions, on either support. */
 export async function runCorners(lab: Lab, take: RunTake): Promise<Report> {
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
   await lab.showOn({ width: 960, height: 540, ratio: 1 });
   await lab.setup({ view: 'third', tune: take.tune, gear: 'twoHanded', weapon: 'Greataxe', wear: [] });
-  const lane = clearLane([-14, 14], 0, { long: 15, wide: 8 });
   const hero = lab.player, j = hero.model.joints!, ik = j.root.userData.legs as LegIK;
-  const forward = waysOf(lane.facing).forward;
   for (const [gear, weapon] of [['twoHanded', 'Greataxe'], ['oneHanded', 'Sword']] as const) {
     lab.wield({ gear, weapon, wear: [] });
     const controls = new CleaveInputs(gear === 'twoHanded' ? weapon : 'Sheathed sword', false, true);
     const feet = [j.ankleL, j.ankleR].map(ankle => bootOf(ankle, j.root));
     for (const key of ['a', 'd']) for (const run of [68, 76, 84, 92]) {
-      hero.place(new Vec3(lane.at[0], 0, lane.at[1]), lane.facing);
+      const sign = key === 'a' ? 1 : -1;
+      const lane = course(sign, run), { forward } = lane;
+      hero.place(new Vec3(lane.x, 0, lane.z), lane.facing);
       turnBy(lane.facing - Math.PI - cameraYaw());
       settleCamera(hero.pos);
       await lab.step(30);
       let ankle = Infinity, knee = Infinity, hip = Infinity, crossed = 0, slide = 0, air = 0, most = 0;
-      let start = 0, end = 0, at = '';
+      let start = 0, end = 0, turn = 0, at = '';
       const previous = feet.map(() => ({ points: [] as Vec3[], slip: 0, down: false }));
       const label = weapon + ' ' + key + run;
       for (let t = -run; t < 114; t++) {
@@ -46,7 +61,10 @@ export async function runCorners(lab: Lab, take: RunTake): Promise<Report> {
         if (t < -1 || t >= 60) continue;
         const speed = hero.pos.distanceTo(before) * 60;
         if (t === -1) start = speed;
-        if (t === 59) end = speed;
+        if (t === 59) {
+          end = speed;
+          turn = hero.pos.clone().sub(before).normalize().dot(waysOf(lane.facing).left) * sign;
+        }
         j.root.updateWorldMatrix(true, true);
         const { left } = waysOf(hero.facing);
         const pelvis = j.hips.getWorldPosition(new Vec3());
@@ -74,10 +92,9 @@ export async function runCorners(lab: Lab, take: RunTake): Promise<Report> {
         air = down ? 0 : air + 1;
         most = Math.max(most, air);
       }
-      const turn = Math.sin(hero.facing - lane.facing) * (key === 'a' ? 1 : -1);
       lines.push(`${label} gap ${cm(ankle)} knees ${cm(knee)} inward ${cm(-hip)} crossed ${crossed} `
         + `slip ${cm(slide)} air ${most} worst ${at}`);
-      if (turn < 0.95 || start < 5.4 || end < 5.4) problems.push(label + ' missed turn');
+      if (turn < 0.95 || start < 5.4 || end < 5.4) problems.push(`${label} missed turn ${turn} ${start} ${end}`);
       if (ankle < -0.02 || knee < 0) problems.push(label + ' crossed');
       if (slide > 0.03 || most > 12) problems.push(label + ' lost support');
     }
