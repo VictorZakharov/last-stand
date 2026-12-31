@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { QUICK, WEIGHTY, stepVelocity } from '../entities/movement.ts';
 import { HeroMotion, LEAD, Steering, type Intent } from './heroMotion.ts';
-import { Track } from './timeline.ts';
+import { COMBAT_HZ, ReportClock, Track } from './timeline.ts';
 
 const frame = 1000 / 60;
 const one = (mv?: Intent, vx = 0, x = 0) => {
@@ -26,6 +26,19 @@ test('steering changes can go out between ordinary reports, repeated input and s
   assert.equal(sender.changed({ x: 0.001, z: 0 }), false);
   assert.ok(sender.changed(null));
   assert.equal(sender.sent(null, false), undefined);
+});
+
+test('a 144 Hz client sends a press and release immediately without repeating them every frame', () => {
+  const clock = new ReportClock(COMBAT_HZ), sender = new Steering(), sent = [];
+  for (let i = 0; i < 144; i++) {
+    const goal = { x: i >= 1 && i < 4 ? 6 : 0, z: 0 };
+    if (clock.due(1 / 144) || sender.changed(goal)) {
+      sender.sent(goal, false);
+      sent.push(i);
+    }
+  }
+  assert.deepEqual(sent.slice(0, 5), [0, 1, 3, 4, 5]);
+  assert.equal(sent.length, 62);
 });
 
 test('starts, braking and reversals follow the sender physics without touching the combat track', () => {
@@ -59,6 +72,20 @@ test('corrections are eased, bounded and discarded on stale, incompatible or dis
   assert.equal(hero.sample(one([0, 0]), 250, combat), undefined);
   assert.equal(hero.sample(one([0, 0]), 20, combat), undefined);
   assert.equal(hero.sample(one([0, 0], 0, -0.2), 100, combat)!.x, -0.2);
+});
+
+test('a future cast must not make the model step backwards as combat catches up', () => {
+  const hero = new HeroMotion(), track = one([600, 0], 6);
+  const cast = { x: 0.3, z: 0, t: 150, f: 0, vx: 0, vz: 0 };
+  track.add(cast.t, cast, cast);
+  let last = 0;
+  for (let i = 0; i <= 3; i++) {
+    const combat = { x: i * 0.1, z: 0 };
+    const x = (hero.sample(track, 100 + i * frame, combat) ?? combat).x;
+    assert.ok(x >= last, `stepped back from ${last} to ${x}`);
+    last = x;
+  }
+  assert.equal(last, 3 * 0.1);
 });
 
 test('one missed packet at a sprint never removes the entire lead in one frame', () => {

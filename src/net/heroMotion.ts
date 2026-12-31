@@ -56,7 +56,14 @@ export class HeroMotion {
   sample(track: Track<Report>, at: number, combat: Flat): Flat | undefined {
     const time = at + LEAD;
     const r = track.dataAt(time);
-    if (!r || !Array.isArray(r.mv) || time < r.t || time - r.t >= HOLD) return this.reset();
+    if (!r || time < r.t || time - r.t >= HOLD) return this.reset();
+    // The next action is already in the lookahead window. Let combat reach the last walking
+    // position instead of rewinding the model or starting that action early.
+    if (r.mv === undefined && r.t > at && this.time >= at && this.time <= time && track.dataAt(at)?.mv) {
+      const dx = this.shown.x - combat.x, dz = this.shown.z - combat.z;
+      if (dx * dx + dz * dz <= LIMIT * LIMIT) return this.shown;
+    }
+    if (!Array.isArray(r.mv)) return this.reset();
     const age = time - r.t;
     const [gx, gz, heavy] = r.mv;
     if (!Number.isInteger(gx) || !Number.isInteger(gz) || Math.abs(gx) > MAX_SPEED * 100 ||

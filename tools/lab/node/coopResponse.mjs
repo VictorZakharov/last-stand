@@ -38,14 +38,16 @@ export function describeResponse(host, guest, frameMs) {
   const problem = a.length !== PRESSES || b.length !== PRESSES || !times[0] ? 'missing a drawn response' : null;
   // The same movement on the copy used for combat. Moving the render clock must never advance hits.
   const sim = s => s.partner;
-  const positions = responses(host, guest, frameMs, sim).concat(responses(guest, host, frameMs, sim)).sort((x, y) => x - y);
+  const positions = responses(host, guest, frameMs, sim)
+    .concat(responses(guest, host, frameMs, sim)).sort((x, y) => x - y);
   const median = Math.round(positions[Math.ceil(positions.length / 2) - 1]);
   const split = host.concat(guest).reduce((max, s) => {
     const p = s.response.root, q = s.partner;
     return p && q ? Math.max(max, Math.hypot(p[0] - q[0], p[1] - q[1])) : max;
   }, 0);
   return {
-    line: line + `\n  combat position: ${positions.length} starts, ${median} ms median, max visual offset ${Math.round(split * 100)} cm`,
+    line: line + `\n  combat position: ${positions.length} starts, ${median} ms median, ` +
+      `max visual offset ${Math.round(split * 100)} cm`,
     problem: problem ?? (positions.length !== 2 * PRESSES ? 'missing a combat position' : null),
   };
 }
