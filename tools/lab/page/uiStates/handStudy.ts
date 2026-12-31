@@ -27,17 +27,18 @@ const STATE: Steps = {
       const hand = handLike(source, wrist);
       bare(hand, true);
       if (style === 'study') handStudy(hand);
+      wrist.rotation.z = Math.PI;
       wrist.visible = !asked.canary || style === 'current';
       for (const pose of ['open', 'relaxed', 'curl']) {
         poseHand(hand, pose === 'open' ? 0 : 0.76, pose === 'open' ? 0.53 : 0.1);
         if (pose === 'relaxed') relaxHand(hand);
         wrist.updateMatrixWorld(true);
-        const frame = new Box3(new Vec3(-0.066, -0.207, -0.04), new Vec3(0.086, 0.009, 0.025));
+        const frame = new Box3(new Vec3(-0.092, -0.009, -0.04), new Vec3(0.069, 0.207, 0.025));
         const shot = (name: string, from: Vec3Tuple) => ({
-          name, camera: cameraOn(frame, from, [0, -1, 0], 14),
+          name, camera: cameraOn(frame, from, [0, 1, 0], 14),
         });
         const { tiles, least } = await shoot(lab, scene, [
-          shot('back', [0, 0, 1]), shot('palm', [0, 0, -1]), shot('quarter', [0.85, -0.22, 1]),
+          shot('back', [0, 0, 1]), shot('palm', [0, 0, -1]), shot('quarter', [-0.85, 0.22, 1]),
         ]);
         if (least < 0.01) problems.push(missing.name);
         pictures.push({ label: style + '-' + pose, tiles, notes: [] });

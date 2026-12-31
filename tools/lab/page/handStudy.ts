@@ -15,14 +15,23 @@ const ramp = (x: number, a: number, b: number) => smooth(clamp((x - a) / (b - a)
 function palm(x: number, y: number, z: number) {
   const t = -y;
   const flare = ramp(t, 3, 78);
-  const half = 28 + flare * 17;
-  const depth = 17.6 - 3.6 * flare;
+  const half = 28 + flare * 16;
+  const root = ramp(t, 48, 104);
+  const depth = 17.6 - 3.6 * flare - 5.6 * root;
   const u = (x + 3 * Math.sin(t / 31)) / half;
-  const bow = 4.2 * flare * (1 - 1.9 * u * u);
-  const v = (z - bow) / depth;
-  const end = Math.max(0, t - 89 + sq((x - 6) / 14) - 0.07 * x) / 21;
+  const bow = 1.9 * flare * (1 - 2 * u * u);
+  let ridge = 0;
+  if (z > 0 && t > 12) {
+    for (const axis of [-34, -11, 11, 34]) {
+      const off = x - axis * (0.51 + 0.49 * ramp(t, 12, 98));
+      ridge += (0.76 * soft(off / 4.4) * soft((t - 64) / 28)
+        + 2.1 * soft(off / 10) * soft((t - 94 + sq((axis - 8) / 13)) / 14));
+    }
+  }
+  const v = (z - bow) / (depth + ridge);
+  const end = Math.max(0, t - 82 + sq((x - 6) / 14) - 0.07 * x) / 24;
   const heel = Math.max(0, 4 - t) / 13;
-  const oval = (Math.pow(sq(u * u) + sq(v * v) + sq(end * end) + sq(heel * heel), 0.25) - 1) * depth;
+  const oval = (Math.cbrt(Math.abs(u ** 3) + Math.abs(v ** 3) + end ** 3 + heel ** 3) - 1) * depth;
   const mound = (Math.sqrt(sq((x - 22 - 0.31 * (t - 39)) / 20) + sq((t - 39) / 35)
     + sq((z + 11) / 16)) - 1) * 16;
   const outer = (Math.sqrt(sq((x + 24) / 16) + sq((t - 46) / 40) + sq((z + 8) / 14)) - 1) * 14;
@@ -47,7 +56,7 @@ function digit(frame: Mat4, lengths: number[], width: number, thumb: boolean) {
     const v = e[2] * x + e[6] * y + e[10] * z + e[14];
     const r = size(t);
     const side = v > 0 ? 0.84 - 0.13 * ramp(t, end - c, end - 6) : 0.94 + 0.09 * soft((t - end + 9) / 8);
-    const cap = Math.max(0, t - end + tip, -t);
+    const cap = Math.max(0, t - end + tip, -t - (thumb ? 0 : 9));
     return Math.sqrt(sq(u) + sq(v / side) + sq(cap * r / tip)) - r;
   }
   return { field, local, world, a, b, c, end, width, tip, size };
@@ -62,16 +71,16 @@ function plates(fingers: Finger[]) {
     const first = pos.length / 3;
     for (let row = 0; row <= 14; row++) for (let slot = 0; slot <= 16; slot++) {
       const u = slot / 8 - 1, v = row / 14;
-      const x = u * f.width * 0.56 * (0.86 + 0.14 * Math.sin(v * Math.PI));
-      const t = f.end - (i === 4 ? 17 : 14) + v * (i === 4 ? 14 : 11.5) + sq(u) * (2 - 3.2 * v);
+      const x = u * f.width * 0.59 * (0.84 + 0.16 * Math.sin(v * Math.PI));
+      const t = f.end - (i === 4 ? 18 : 15) + v * (i === 4 ? 15 : 12.5) + sq(u) * (2 - 3.2 * v);
       const r = f.size(t), cap = Math.max(0, t - f.end + f.tip);
       const z = Math.sqrt(Math.max(0, sq(r) - sq(x) - sq(cap * r / f.tip)))
         * (0.84 - 0.13 * ramp(t, f.end - f.c, f.end - 6));
       const border = Math.min(1 - Math.abs(u), v * 2, (1 - v) * 3);
-      const at = new Vec3(x, -t, z + 0.43 - 0.95 * soft(border / 0.125)).applyMatrix4(f.world);
+      const at = new Vec3(x, -t, z + 0.29 - 0.52 * soft(border / 0.11)).applyMatrix4(f.world);
       pos.push(at.x / 1000, at.y / 1000, at.z / 1000);
       const moon = soft((v - 0.17) / 0.09) * (1 - u * u), edge = ramp(v, 0.87, 0.97);
-      const fold = 1 - 0.34 * soft(border / 0.16);
+      const fold = 1 - 0.16 * soft(border / 0.13);
       col.push(fold, fold * (0.78 + 0.18 * moon + 0.3 * edge), fold * (0.76 + 0.16 * moon + 0.29 * edge));
       joints.push(3 * i + 3, 0, 0, 0);
       weights.push(1, 0, 0, 0);
@@ -120,15 +129,16 @@ function maps(fingers: Finger[]) {
     [-23, 9, -11, 13, 6, 8, 25, 10],
   ]) {
     const p = line.map((v, i) => i % 2 ? v : v + 204.8);
-    fold(p, 0.39);
-    fold(p.map(v => v + random() * 1.4), 0.18);
+    fold(p, 0.13);
+    fold(p.map(v => v + random() * 1.4), 0.065);
   }
-  for (const f of fingers) for (const t of [f.a, f.a + f.b]) {
+  for (const f of fingers.slice(0, 4)) for (const t of [f.a, f.a + f.b]) {
     const at = new Vec3(0, -t, 0).applyMatrix4(f.world);
     for (const chart of [0, 204.8]) for (let j = -2; j <= 2; j++) {
+      if (chart && Math.abs(j) > 1) continue;
       const x = chart + at.x, y = -at.y + j * 1.16, w = (0.44 + random() * 0.34) * f.width;
       fold([x - w, y, x - 2, y + random() * 2, x + 3, y - 1, x + w, y + random() - 0.5],
-        (chart ? 0.47 : 0.33) * (1 - Math.abs(j) * 0.33));
+        (chart ? 0.29 : 0.18) * (1 - Math.abs(j) * 0.37));
     }
   }
   for (const g of [color, gloss, relief]) g.resetTransform();
@@ -153,7 +163,7 @@ export function handStudy(hand: Hand) {
   const field = (x: number, y: number, z: number) => {
     let d = palm(x, y, z);
     for (let i = 0; i < 5; i++) {
-      const blend = i === 4 ? 10 : 2 + 9 * ramp(-y, 121, 92);
+      const blend = i === 4 ? 11 : 2 + 11 * ramp(-y, 118, 85);
       d = smin(d, fingers[i].field(x, y, z), blend);
     }
     return d;
@@ -179,7 +189,9 @@ export function handStudy(hand: Hand) {
     const pad = ramp(normals[i * 3 + 2], 0.1, -0.7);
     const vein = soft((x - 6 - 0.16 * y - 3 * Math.sin(y / 13)) / 2.4)
       * soft((y + 45) / 32) * (1 - pad);
-    const light = 1 + 0.065 * pad + 0.022 * Math.cos(x * 0.63 + z) * Math.sin(y * 0.52);
+    const knuckle = soft((t + 4) / 13) * soft(f.local(x, y, z).x / 11);
+    const light = 1 + 0.1 * pad + 0.036 * Math.cos(x * 0.63 + z) * Math.sin(y * 0.52)
+      + 0.026 * Math.cos(x * 0.19 + y * 0.23) - 0.09 * knuckle;
     colors.set([light * (1 + 0.05 * flush - 0.14 * vein), light * (1 - 0.12 * flush),
       light * (1 - 0.1 * flush + 0.025 * vein)], i * 3);
   }
@@ -211,6 +223,6 @@ export function handStudy(hand: Hand) {
   skin.roughness = 0.7;
   hand.nails.geometry = plates(fingers);
   const nail = hand.nails.material as LitMaterial;
-  nail.color.copy(skin.color).multiplyScalar(1.14);
+  nail.color.copy(skin.color).multiplyScalar(1.35);
   nail.roughness = 0.45;
 }
