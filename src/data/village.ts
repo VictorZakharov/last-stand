@@ -270,8 +270,8 @@ const plots: Cottage[] = [
   { x: 16.4, z: 2.1, facing: Math.PI - 0.1, size: 1, loft: 1.25, path: [[16.2, -0.7], [15.6, -3.2], [15.3, -4.4]] },
   // Kiln End, at the little forest's edge, its path round behind the training yard.
   { x: 8.9, z: 26.8, facing: Math.PI + 0.1, size: 0.8, path: [[8.7, 24.4], [3.4, 24.0], [-2.6, 21.6], [-3.9, 14.3]] },
-  // Pippin House, north of the tavern.
-  { x: 20.65, z: -18.1, facing: -0.35, size: 0.9, path: [[19.55, -15.4], [18.6, -12.3], [17.6, -7.6]] },
+  // Pippin House, north of the tavern. The path meets the forge lane after clearing both roofs.
+  { x: 21.15, z: -18.1, facing: -0.35, size: 0.9, path: [[20.05, -15.4], [18.85, -12.3], [17.6, -7.6]] },
   ] as Cottage[]).map(grownCottage),
   // (index 8: the living room's wing behind the house of records)
   wingBehind(RECORDS_COTTAGE, 0, LIVING_WING.size, LIVING_WING.loft),
@@ -279,13 +279,10 @@ const plots: Cottage[] = [
   { x: -28.2, z: -5.6, facing: 3.05, size: 0.76 },
 ];
 
-// Reuse the vacant shell here on the original map. On the river map the residents
-// have a separate plot. Never shift a room's index to accommodate an outdoor workshop.
-const forgePlot = grownCottage({ x: 14.6, z: -17.4, facing: -0.35, size: 0.9,
-  path: [[13.6, -14.6], [15.8, -11.4], [17.6, -7.6]], open: true });
-const vacant = plots.findIndex(c => c.x === forgePlot.x && c.z === forgePlot.z);
-if (vacant < 0) plots.push(forgePlot);
-else plots[vacant] = forgePlot;
+// The forge, trestles, hay crib and pickup marks (swordPickup.ts) share world metres.
+// Keep the workshop on its original foundation. Only the lane's junction follows the expanded road.
+plots.push({ x: 16.964442, z: -20.217897, facing: -0.35, size: 0.9, open: true,
+  path: [[15.637, -16.787], [18.128, -13.08], grown([17.6, -7.6])] });
 export const COTTAGES: readonly Cottage[] = plots;
 
 /** the campfire's middle */
