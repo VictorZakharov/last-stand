@@ -13,6 +13,35 @@ type Side = typeof sides[number];
 const ease = (x: number, a: number, b: number) => smooth(clamp((x - a) / (b - a), 0, 1));
 const turn = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
+/** Remember angular velocity even across a held weapon switching from carry to idle.
+ * Approach a big correction at a rate that leaves time to brake before reaching it. */
+export class CarryThrough {
+  private readonly chain;
+  private readonly step = new Quat();
+  private readonly wish = new Quat();
+  private readonly still = new Quat();
+  constructor(j: Joints) {
+    this.chain = [j.shoulderL, j.elbowL, j.shoulderR, j.elbowR, j.neck, j.head, j.chest, j.spine]
+      .map(node => ({ node, previous: node.quaternion.clone(), velocity: new Quat() }));
+  }
+  follow(dt: number) {
+    if (dt <= 0) return;
+    const limit = 185 * dt * dt;
+    for (const { node, previous, velocity } of this.chain) {
+      const q = node.quaternion;
+      this.step.copy(previous).invert().multiply(q);
+      if (velocity.angleTo(this.step) > limit) {
+        const left = this.still.angleTo(this.step);
+        const speed = Math.min(7.5 * dt, Math.sqrt(limit * left));
+        this.wish.copy(this.still).rotateTowards(this.step, speed);
+        velocity.rotateTowards(this.wish, limit);
+        q.copy(previous).multiply(velocity).normalize();
+      } else velocity.copy(this.step);
+      previous.copy(q);
+    }
+  }
+}
+
 class Boot {
   readonly at = new Vec3();
   readonly rotation = new Quat();
@@ -27,9 +56,11 @@ class Boot {
   time = 0;
   duration = 0;
   planted = 0;
+  idle = false;
   yaw = 0;
   constructor(readonly side: Side, readonly shape: FootShape) { this.sign = side === 'L' ? 1 : -1; }
-  lift(duration: number) {
+  lift(duration: number, idle = false) {
+    this.idle = idle;
     this.from.copy(this.at);
     this.lifted.copy(this.rotation);
     this.duration = duration;
@@ -146,7 +177,7 @@ export class StrideRecovery {
       target.addScaledVector(velocity, Math.min(0.24, remaining + 0.043));
       target.y = this.ground(target.x, target.z) + shape.sole * scale;
       boot.aim.setFromAxisAngle(up, yaw + sign * 0.11);
-      if (this.still > 0) {
+      if (this.still && (!boot.duration || boot.idle)) {
         target.copy(boot.native);
         boot.aim.copy(boot.nativeTurn);
       }
@@ -157,7 +188,7 @@ export class StrideRecovery {
       if (desire > need) { need = desire; next = boot; }
     }
     const swing = boots.find(boot => boot.duration);
-    if (next && (!swing || swing.duration - swing.time <= 0.076 * running)) next.lift(duration);
+    if (next && (!swing || swing.duration - swing.time <= 0.076 * running)) next.lift(duration, this.still > 0);
     for (const boot of boots) {
       if (!boot.duration) continue;
       boot.time += dt;
@@ -166,7 +197,7 @@ export class StrideRecovery {
       const k = smooth(t);
       boot.at.copy(boot.from).lerp(boot.target, k);
       boot.rotation.copy(boot.lifted).slerp(boot.aim, k);
-      const high = Math.min(0.085 + 0.05 * running, 0.049 + boot.from.distanceTo(boot.target) * 0.24);
+      const high = Math.min(0.067 + 0.058 * running, 0.035 + boot.from.distanceTo(boot.target) * 0.24);
       boot.at.y = Math.max(boot.at.y, this.floor(boot)) + high * Math.sin(Math.PI * t) ** 1.3 * ease(boot.duration, 0.05, 0.15);
       if (t === 1) {
         boot.duration = 0;
@@ -200,9 +231,17 @@ export class StrideRecovery {
         reachArm(thigh, knee, j.P.thighL, j.P.shinL, j.hips.worldToLocal(target.clone()), pole, -1);
         ankle.quaternion.copy(knee.getWorldQuaternion(new Quat()).invert().multiply(angle));
         if (!clampAnkle(ankle.quaternion, side === 'L', true)) break;
-        // Keep the toe on its original path when the shin goes past the ankle's range.
+        // Roll about a planted toe. In the air the ankle leads instead. Pivoting about
+        // an airborne toe made his knee pop when the leg folded furthest.
         ankle.getWorldQuaternion(angle);
-        target.copy(toe).sub(pivot.clone().applyQuaternion(angle));
+        const tip = pivot.clone().applyQuaternion(angle);
+        if (!boot.duration) target.copy(toe).sub(tip);
+        else {
+          const floor = this.ground(target.x, target.z);
+          const clear = Math.min(0.025, Math.max(0, at.y - this.floor(boot)));
+          if (target.y + tip.y >= floor + clear) break;
+          target.y = floor + clear - tip.y;
+        }
       }
       const contact = contacts[i];
       contact.state = boot.duration ? 'timed' : 'plant';

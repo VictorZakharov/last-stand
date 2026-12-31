@@ -8,7 +8,7 @@ import { clampAnkle } from './anatomy';
 import { jointLoad, payloadOf } from './armLoad';
 import type { FootShape, LegIK } from './ik';
 import { reachArm, type Joints } from './rig';
-import { StrideRecovery } from './strideRecovery';
+import { CarryThrough, StrideRecovery } from './strideRecovery';
 
 const STOP = tunable('warriorStop', { on: 1, shieldKg: 2.6, follow: 0.34, lift: 0.125, interval: 12 });
 const UP = new Vec3(0, 1, 0), X = new Vec3(1, 0, 0);
@@ -375,6 +375,7 @@ export class WarriorStop {
   private running = false;
   private active?: Catch;
   private recovery?: StrideRecovery;
+  private carry?: CarryThrough;
   private lastLoad?: StopLoad;
   private readonly goal = new Vec3();
   private yaw = 0;
@@ -382,6 +383,7 @@ export class WarriorStop {
 
   reset() {
     this.active = this.recovery = this.lastLoad = undefined;
+    this.carry = undefined;
     this.ready = this.running = false;
     this.goal.set(0, 0, 0);
   }
@@ -418,6 +420,7 @@ export class WarriorStop {
       }
     } else if (this.active && !this.active.advance(dt, this.here, this.facing, released)) this.active = undefined;
     this.was.copy(this.here);
+    this.carry ??= new CarryThrough(j);
     this.goal.copy(goal);
     this.yaw = yaw;
     this.ready = true;
@@ -428,5 +431,6 @@ export class WarriorStop {
   apply(dt: number) {
     this.active?.apply(this.here, dt);
     this.recovery?.apply(this.here, this.yaw, dt, this.running);
+    this.carry?.follow(dt);
   }
 }
