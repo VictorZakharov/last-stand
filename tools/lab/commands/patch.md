@@ -10,6 +10,9 @@ The cold recovery process reads the same build.
 With `--poses`, the lab decodes distinct checkpoints after timing. Each kind shows the number of
 saved pose scripts over the number of enemy bodies, counting a body once per checkpoint.
 The numerator must be zero on current builds. Compare an older bundle with `--built`.
+The same report ranks the eight largest layouts in the checkpoint with the most fields.
+Each row contributes its top-level cells after its tag. A reference counts once in the parent.
+The referenced object contributes its own row. These counts measure traversal work.
 
 One hero and 63 mob players join a room, or with `--groups 2` four heroes and 28 mob players in each arena at once.
 With `--ai` all 64 are mob players, against four Expert AI heroes a group that the server plays.
@@ -57,7 +60,9 @@ npm run lab -- patch --docker --cpus 1 --full --unseen --recover --poses --deadl
 
 `--deadlines` fails if any combat tick spends more than 1/30 second in the handlers, including all
 incoming packets and the room step. Count the first tick, snapshot capture and publication, and
-any pauses during those calls. The first second is excluded only from the separate rolling combat peak.
+any pauses during those calls. Count separately how many late ticks also used more than a tick's
+budget of handler CPU. A tick still fails on elapsed time alone. The first second is excluded only
+from the separate rolling combat peak.
 The clock excludes generating the players' packets, checking delivery and waiting between steps.
 Initial loading and cold recovery timings are separate from the combat deadline.
 
@@ -82,6 +87,9 @@ npm run lab -- patch --docker --cpus 1 --full --unseen --recover --poses --built
 ```
 
 Repeat in reverse order on shared machines. Each full 20-second run requires 20 checkpoints in each arena.
+Also run with `--seconds 60 --deadlines` to catch state retained across the wave. Expired slam warnings
+once pushed the Crypt over budget on captures 58 and 59 after three clean 20-second runs. Use the
+reported continuous stretch to tell how long all four heroes and all 64 controls stayed live together.
 Read the per-call save CPU separately from combat tick CPU and elapsed time. The lab sums the emitted
 peer's capture and encoding CPU for each save, and times each advance of its restore iterator. Total recovery
 includes cold room initialization, arena building and input replay too. At 20 saves, nearest-rank p99 is the maximum.

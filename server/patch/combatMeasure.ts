@@ -2,6 +2,9 @@
 // Load through the native fight's swaps so no browser or graphics device is needed.
 import '../../src/headless/page';
 import { G } from '../../src/state';
+import { DANGERS, forgetDanger, groundHurts } from '../../src/combat/dangers';
+import { Enemy } from '../../src/entities/enemy';
+import { fx } from '../../src/entities/enemyAI';
 import { PerspectiveCamera, Vec3, World } from '../../src/engine/api/index.ts';
 import { mulberry } from '../../src/util';
 import {
@@ -46,6 +49,43 @@ export function combatTrace() {
     return { pictures, scheduled, events, cosmeticRolls, live: effectCount() };
   } finally {
     Math.random = random;
+    clearEffects();
+  }
+}
+
+/** Play the real warning and interruption paths. Only the page owns a ring. */
+export function slamTrace() {
+  const was = G.time, count = G.enemies.length;
+  const make = (id: number): Enemy => Object.assign(Object.create(Enemy.prototype), {
+    id, alive: true, spawning: 0, dazed: 0, def: {},
+  });
+  const a = make(1), b = make(2);
+  G.enemies.push(a, b);
+  try {
+    // Enough expired rings to expose a list that grows for the attacker's whole life.
+    for (let i = 0; i < 30; i++) {
+      G.time++;
+      fx('tele', a.id, 0, 0, 2, 0.5, 0xff3020);
+      updateEffects(1);
+    }
+    G.time++;
+    for (const foe of [a, b, a]) fx('tele', foe.id, 0, 0, 2, 1, 0xff3020);
+    groundHurts(0, 0, 0, 0, 2, 3);
+    const hooks = a.onDazed.length + a.onDeath.length;
+    const rings = DANGERS.filter(d => d.ring).length;
+    const owners = () => DANGERS.map(d => d.slam ?? 'ground');
+    const before = owners();
+    a.daze(2);
+    updateEffects(0.1);
+    const remaining = effectCount();
+    const after = owners();
+    b.breakOff();
+    updateEffects(0.1);
+    return { hooks, rings, before, after, remaining, last: owners(), end: effectCount() };
+  } finally {
+    G.time = was;
+    G.enemies.length = count;
+    forgetDanger();
     clearEffects();
   }
 }

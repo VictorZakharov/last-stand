@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PatchLoad, poseCounts, TICK_RATE } from '../node/patchLoad.mjs';
+import { PatchLoad, checkpointRows, poseCounts, TICK_RATE } from '../node/patchLoad.mjs';
 
 function room(t, party = { heroes: 1, mobs: 63 }) {
   const date = Date.now, now = performance.now;
@@ -136,4 +136,13 @@ test('checkpoint pose counts catch an old script snapshot and ignore hero bodies
   ];
   assert.equal(poseCounts([[shapes, rows]]), 'husk 1/2');
   assert.equal(poseCounts([]), 'no foes');
+});
+
+test('a large checkpoint is ranked by cell count, including its foes and ordinary lists', () => {
+  const small = [[], [['a'], ['a'], ['a'], ['a']]];
+  const shapes = [[0, 'ownModel', 'type'], [0, 'x']];
+  const largest = [shapes, [[0, [1], 'imp'], [0, [2], 'imp'], ['a', 8, 9, 10], [1, 0]]];
+  assert.equal(checkpointRows([largest, small]),
+    '4 rows, 8 cells. Largest layouts (rows/cells): foe 2/4, a 1/3, x 1/1');
+  assert.equal(checkpointRows([]), undefined);
 });

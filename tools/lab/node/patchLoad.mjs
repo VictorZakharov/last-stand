@@ -327,3 +327,29 @@ export function poseCounts(points) {
   }
   return [...counts].map(([kind, ns]) => kind + ' ' + ns.join('/')).join(', ') || 'no foes';
 }
+
+/** Which layouts account for the most fields in the largest checkpoint? Count top-level
+ * cells after decoding. Row references count once and their targets get their own rows. */
+export function checkpointRows(points) {
+  let most;
+  for (const [shapes, rows] of points) {
+    const cells = rows.reduce((n, row) => n + row.length - 1, 0);
+    if (!most || cells > most.cells) most = { shapes, rows, cells };
+  }
+  if (!most) return;
+  const counts = new Map();
+  for (const row of most.rows) {
+    const tag = row[0];
+    const count = counts.get(tag) ?? { rows: 0, cells: 0 };
+    count.rows++;
+    count.cells += row.length - 1;
+    counts.set(tag, count);
+  }
+  const layouts = [...counts].sort((a, b) => b[1].cells - a[1].cells).slice(0, 8)
+    .map(([tag, count]) => {
+      const keys = most.shapes[tag];
+      const name = keys?.includes('ownModel') ? 'foe' : keys ? keys.slice(1, 5).join('/') : tag;
+      return (name || 'empty') + ' ' + count.rows + '/' + count.cells;
+    });
+  return most.rows.length + ' rows, ' + most.cells + ' cells. Largest layouts (rows/cells): ' + layouts.join(', ');
+}

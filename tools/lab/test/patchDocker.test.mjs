@@ -69,6 +69,10 @@ test('the deadline counts the first tick, captures and commits, even below the t
   const ticks = Array.from({ length: 600 }, () => ({ ms: period }));
   assert.equal(timing(ticks, period).late, 0);
   ticks[0].ms += 0.0001;
+  ticks[0].input = 5;
+  ticks[0].work = period - 4;
+  ticks[1].input = 1;
+  ticks[1].work = period - 1;
   for (let i = 1; i <= 10; i++) ticks[i].ms = period + i;
   ticks[9].phase = 'capture';
   ticks[10].wrote = true;
@@ -76,6 +80,7 @@ test('the deadline counts the first tick, captures and commits, even below the t
   assert.equal(result.most, period + 10);
   assert.equal(result.p99, period + 4);
   assert.equal(result.late, 11);
+  assert.equal(result.lateCpu, 1);
   assert.equal(result.lateWrites, 1);
   assert.equal(result.lateCaptures, 1);
   assert.equal(result.slow.length, 8);
