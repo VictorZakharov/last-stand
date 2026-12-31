@@ -16,6 +16,9 @@ const STATE: Steps = {
   async open(lab) {
     frames.length = problems.length = 0;
     const { cls } = G.player;
+    if (cls.id === 'mage') {
+      G.profile.equipped.weapon = makeItem({ cls, slot: 'weapon', base: 'Staff', school: 'arcane' });
+    }
     if (cls.id === 'warrior') {
       const gear = G.profile.equipped;
       gear.weapon = makeItem({ cls, slot: 'weapon', base: 'Greatsword' });
@@ -25,7 +28,7 @@ const STATE: Steps = {
     await openHeroes(lab);
     await lab.reduceMotion(false);
     const focus = hallFocus(), hero = hallSlots()[focus].hero!;
-    if (cls.id === 'mage' && !hero.player.gear.weapon) throw new Error('Missing staff');
+    if (cls.id === 'mage' && hero.player.gear.bases?.weapon !== 'Staff') throw new Error('Missing staff');
     if (cls.id === 'warrior' && !hero.player.gear.twoHanded) throw new Error('Missing two-handed strike');
     const at = { x: 385, y: 330 };
     const film = async (n: number) => {
