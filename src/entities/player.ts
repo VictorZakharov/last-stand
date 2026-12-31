@@ -2903,6 +2903,14 @@ export class Player {
       return;
     }
     this.tellLegs();
+    // The legs meet fixed marks. Bring the arm swing into opposition with
+    // those contacts gradually, whatever foot led onto the first step.
+    const stair = this.model.joints?.root.userData.stairPass;
+    if (stair && !action && !this.eyes) {
+      const target = (stair.s + 0.58) * Math.PI;
+      const advance = angleDamp(this.phase, target, 12, dt) - this.phase;
+      this.phase += stair.weight * Math.max(-5 * dt, Math.min(5 * dt, advance));
+    }
     // (a co-op partner posed one frame in a few as he's seen from afar or not at all, at Very low one in
     // `poseEvery` at least, the time between given to that one, the copies taking turns by their place; where he stands and
     // faces above every frame: `posePace.ts`. The local hero and the hall's are posed every frame)

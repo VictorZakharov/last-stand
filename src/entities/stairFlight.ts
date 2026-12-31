@@ -73,9 +73,11 @@ export function onFlight(f: Flight, pos: Flat, velocity: Flat, facing: number) {
     * ease((along + 1.06) / 0.8) * ease((end + 0.92 - along) / 0.78);
   if (weight <= 0) return;
   const s = along / (f.run * (down ? 1 : 2)) + 0.34;
-  // Blend the grade into each landing over a tread on either side.
+  // Blend the grade into the landings. With an even number of risers
+  // the last double step plants right at the crest, so round less there.
   // The foot marks stay fixed on the sharp edge.
-  const ramp = (x: number) => x <= -1 ? 0 : x >= 1 ? x : (x + 1) ** 2 / 4;
+  const radius = !down && f.count % 2 === 0 ? 0.5 : 1;
+  const ramp = (x: number) => x <= -radius ? 0 : x >= radius ? x : (x + radius) ** 2 / (4 * radius);
   const y = f.low + (ramp(z / f.run) - ramp(z / f.run - f.count)) * f.rise;
   return { f, down, dir, s, z: along, y, weight };
 }
