@@ -50,6 +50,8 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   builders in the package after closure capture. The Patch player still draws them.
   The Twins' flight, fuse and poison timers also run here. Compare their hits, stuns, warnings and
   interruptions against the drawn attack. No skull, canvas or throw log belongs in a checkpoint.
+  The Rootmother's branches and Sentinel's stone still travel for the same time. Compare impact,
+  obstruction and bramble damage with and without the models. A blocked throw leaves no hazard.
 - `compare.mjs` plays two builds at the same fights, every boss, a crowd and AI parties in both arenas, and fails where
   one says anything the other doesn't: `node server/patch/compare.mjs <other>/fight.js` (under a minute; `--canary`),
   for a change that should alter nothing. For the other side, build an older `server/patch` in a folder beside this one.
@@ -256,6 +258,9 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
 - `surfaces.ts` keeps side, transparency, blending and alpha test for the wall queries. Give each
   effect its own uniforms for the callbacks that still advance them across a save. The cast origins
   and physical contacts still use the real scene transforms.
+- `swingMeasure.ts` drives a Warrior through a real tap on the server. Check foes in reach,
+  behind him, beyond his reach and behind cover. Running this on a page with a posed sword
+  concealed the missing server hits. Compare the full fights separately when changing damage.
 - `unnamed.ts` drops the class methods whose name stands nowhere else in the file (145 of the engine's, 11 KB): a
   bundler keeps every method of a class it keeps. A method called by a name put together from pieces would be lost, so
   write such a name whole somewhere.
