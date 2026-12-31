@@ -1439,6 +1439,10 @@ export class Player {
           ? stairsAhead(this.pos, this.goal, this.footing, G.arena.room, standsAloft()) : undefined;
         this.onStairs = this.flight ? paceOnFlight(this.flight, this.pos, this.goal, this.footing)
           : stairPace(this.goal, this.pos, this.footing, groundHeight);
+      } else if (this.flight?.clear(this.pos.z)) {
+        // Momentum can carry him past the edge after the key is released.
+        this.flight = undefined;
+        this.onStairs = false;
       }
     }
     this.slowForWall(this.goal, directed);

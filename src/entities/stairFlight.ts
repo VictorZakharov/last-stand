@@ -6,10 +6,19 @@ import { STEP_RISE, TERRACE } from '../data/village';
 import { clamp, smooth } from '../util';
 import { paceToStop, stoppingRoom, type Flat, type Footing } from './movement';
 
+// Once the hips cross the last edge, finish the trailing boot's swing.
+// Keep sole clearance just long enough for the heel to follow.
+const SWING_OUT = 0.34;
+const HEEL_OUT = 0.46;
+
 function flight(x: number, half: number, start: number, up: number, low: number,
   count: number, run: number, rise: number) {
   const surface = (z: number) => low + rise * clamp(Math.ceil((z - start) * up / run), 0, count);
-  return { x, half, start, up, low, count, run, rise, surface };
+  const clear = (z: number) => {
+    const along = (z - start) * up;
+    return along < -HEEL_OUT || along > (count - 1) * run + HEEL_OUT;
+  };
+  return { x, half, start, up, low, count, run, rise, surface, clear };
 }
 
 const hall = flight(TERRACE.x, TERRACE.stairHalf, TERRACE.stairFoot, -1, 0,
@@ -33,7 +42,7 @@ export function stairsAhead(pos: Flat, goal: Flat, footing: Footing, room: strin
     const past = z - (f.count - 1) * f.run;
     const down = goal.z * f.up < 0;
     const distance = down ? past : -z;
-    if (distance > look || (down ? -z : past) > 1.25) continue;
+    if (distance > look || (down ? -z : past) > HEEL_OUT) continue;
     const x = pos.x + goal.x * Math.max(0, distance) / Math.abs(goal.z);
     if (Math.abs(x - f.x) > f.half) continue;
     if (room && pos.z < LOFT.front && !aloft) continue;
@@ -49,7 +58,10 @@ export function paceOnFlight(f: Flight, pos: Flat, goal: Flat, footing: Footing)
   const past = z - (f.count - 1) * f.run;
   const distance = down ? past : -z;
   const leaving = down ? -z : past;
-  const left = Math.max(distance - 0.48, leaving - 0.32, 0);
+  // Resume normal acceleration immediately, while the last foot is still
+  // rolling off. Only the approach needs a braking distance.
+  if (leaving >= 0) return true;
+  const left = Math.max(distance - 0.48, 0);
   const pace = f.run * (down ? 4.8 : 8);
   const factor = Math.min(1, paceToStop(left, footing, pace) / Math.abs(goal.z));
   goal.x *= factor;
@@ -66,11 +78,11 @@ export function onFlight(f: Flight, pos: Flat, velocity: Flat, facing: number) {
   const dir = down ? -f.up : f.up;
   const z = (pos.z - f.start) * f.up + f.run / 2;
   const along = down ? f.count * f.run - z : z;
-  const end = f.count * f.run;
+  const past = along - (f.count - 0.5) * f.run;
   const pace = f.run * (down ? 4.8 : 8);
   const weight = ease((Math.abs(velocity.z) / pace - 0.12) / 0.74)
     * ease((dir * Math.cos(facing) - 0.72) / 0.24)
-    * ease((along + 1.06) / 0.8) * ease((end + 0.92 - along) / 0.78);
+    * ease((along + 1.06) / 0.8) * ease((SWING_OUT - past) / (SWING_OUT - (down ? 0.4 : 0.2) * f.run));
   if (weight <= 0) return;
   const s = along / (f.run * (down ? 1 : 2)) + 0.34;
   // Blend the grade into the landings. With an even number of risers
