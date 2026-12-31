@@ -16,16 +16,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
-      - name: Check out PR head
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-
       - name: Fail on merge commits in PR range
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
+          # Keep the complete ancestry of both tips. Counting parents needs no trees or working copy.
+          git init -q
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --no-tags --filter=tree:0 origin "$BASE" "$HEAD"
           merges=$(git rev-list --merges --count "$BASE..$HEAD")
           if [ "$merges" -ne 0 ]; then
             echo "::error::PR branch contains $merges merge commit(s). Rebase onto main instead: git fetch origin && git rebase origin/main"
