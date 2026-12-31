@@ -314,6 +314,10 @@ class Closures {
   roots(): Record<'lets' | 'values' | 'holders', [string, string][]> {
     const lets: [string, string][] = [], values: [string, string][] = [], holders: [string, string][] = [];
     for (const [name, binding] of this.names.top) {
+      // Dropping the last method that used a class or a table can leave its
+      // declaration behind. Never pin it by adding its first read here.
+      // An initializer with effects still runs in place.
+      if (!binding.uses.length) continue;
       const module = this.moduleOf(binding.at.start);
       if (LEFT_OUT[module]?.includes(name.replace(/\$\d+$/, ''))) continue;
       if (binding.uses.some((use) => use.written && use.within)) {

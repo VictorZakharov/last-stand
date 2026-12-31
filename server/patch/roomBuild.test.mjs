@@ -16,16 +16,21 @@ test('a recovery root needs an identity, a direct call alone needs none', () => 
   const { code } = liftClosures(`var simulation = (function(exports) {
     // src/entities/actor.ts
     function Body() {}
+    const paint = { tint: 42 };
+    const Face = class { draw() { return 42; } };
+    const registration = later();
     function hit() {}
     function step() { hit(); }
     const run = () => step();
     function later() { run(); }
     const timers = [later, new Body()];
+    exports.timers = timers;
     return exports;
   })({});`);
   const roots = code.slice(code.lastIndexOf('bindFight('));
   assert.match(roots, /\[Body, later\],\s*\[timers\]/);
-  assert.doesNotMatch(roots, /\b(?:hit|step|run)\b/);
+  assert.doesNotMatch(roots, /\b(?:hit|step|run|Face|paint|registration)\b/);
+  assert.match(code, /registration = later\(\)/);
 });
 
 test('discarded looks preserve rolls, observed values, unrelated calls and shadows', () => {
