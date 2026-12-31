@@ -86,7 +86,7 @@ const MOVES = { head: 8, hand: 0.15 };
 export const LOOKED = { at: 25, away: 35 };
 /** where the hero stands to talk to him as the player is pictured doing it (the room's frame): beside his table on its
  *  right, a step back, so the camera behind him sees the scholar's face ahead and to the left, within his reach */
-export const SEEN_FROM: [number, number] = [-1.6, 2.4];
+export const SEEN_FROM: [number, number] = [SCHOLAR_DESK.x + 1.3, SCHOLAR_DESK.z + 1.8];
 /** the canary's page: its spine this much lower (m), about where it was when it lifted from under the blocks */
 const LOWERED = 0.01;
 /** how far a fingertip's pad may sink into what it rests on (m) */
@@ -264,7 +264,7 @@ function tipsSunk(s: Scholar): { depth: number; finger: string } {
 
 /** His loop posed through, a frame at a time, from its start past its wrap: the most any joint turned in a frame and
  *  where, the turn across the wrap, and how far his head turned and each hand went. */
-function walkLoop(s: Scholar, canary: boolean): { lines: string[]; problems: string[]; caught: boolean } {
+export function walkLoop(s: Scholar, canary: boolean): { lines: string[]; problems: string[]; caught: boolean } {
   const joints = jointsOf(s), head = s.head, hands = joints.filter((j) => j.userData.drawnHand);
   const before = joints.map((j) => j.quaternion.clone()), was = new Quat();
   s.loopAt = SCHOLAR_LOOP - 4;

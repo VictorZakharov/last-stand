@@ -55,9 +55,11 @@ const PLACED_WITHIN = 0.3;
 const KEPT_IN = 0.1;
 /** Clear lanes (x, m) to the back wall. Both Homestead walks pass under the west end of the loft.
  *  Odo's west aisle ends between his crate and a curio stand. Pass the east end of the counter. */
-const LANES: Partial<Record<RoomId, number>> = { home: -2.95, records: -3.2, tavern: 2.2, library: -1.45, merchant: 2.67 };
-/** how far from its back wall's face a walk down its lane may stop (m; the library's cases stand out from the wall,
- *  and so does what's by the tavern's chimney) */
+const LANES: Partial<Record<RoomId, number>> = { home: -2.95, records: -3.2, tavern: 2.2, library: -2.44, merchant: 2.67 };
+/** where a lane starts (z), where none is clear all the way from the door: the library's, past its reading tables and
+ *  between two of the gallery's posts (from the door he slid round a table and met a post dead on) */
+const LANE_FROM: Partial<Record<RoomId, number>> = { library: -1.7 };
+/** how far from its back wall's face a walk down its lane may stop (m): the library's cases stand out from the wall */
 const BACK_STOP: Partial<Record<RoomId, number>> = { home: 0.85, records: 0.85, tavern: 1.0, library: 1.45, merchant: 0.85 };
 /** the houses of the village, timber rooms of the kit's, each come into by a door of its own: the stone chamber under
  *  the ruins and the Deep behind it are `lab trials`', Highwarden's ward and keep `lab castle`'s and `npm run castle`'s */
@@ -489,7 +491,7 @@ async function visit(lab: Lab, id: RoomId, view: ViewMode, plants: Plants, momen
     problems.push(...zoomed.problems);
   }
   // (walked at the back wall down a lane clear of what stands in the room: held in by it)
-  await stand(lab, [LANES[id] ?? 0, G.player.pos.z], Math.PI);
+  await stand(lab, [LANES[id] ?? 0, LANE_FROM[id] ?? G.player.pos.z], Math.PI);
   const from = G.player.pos.z;
   await lab.step(WALK, () => ({ keys: ['w'] }));
   // The open edge of the Hall of Records is inside the house. Only the far exterior wall stops a walk.

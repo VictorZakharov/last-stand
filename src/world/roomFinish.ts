@@ -173,7 +173,7 @@ function* finishPreparedSteps(id: RoomId, b: Build, prepared: Prepared, extra: P
         // lower ceiling lay dark over the lower half of the screen with the camera drawn out over it, from Victor's
         // review of #1076, "also here a thinning bug")
         const ceiling = SIDE_NAMES[i] === 'ceiling';
-        const ghosted = close && past && !ceiling;
+        const ghosted = close && past && !ceiling && !s.gone;
         s.group.visible = !past || ghosted;
         for (const object of against[i] ?? []) object.visible = s.group.visible;
         ghosts.sides[i].toward = ghosted ? 1 : 0;

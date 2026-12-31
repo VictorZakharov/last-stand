@@ -255,13 +255,18 @@ export function sculptSide(s: number, build: HandBuild = PLAIN, closed = false):
   return sculptedSide(s, build, closed).shape;
 }
 
-/** `sculptSide`'s shape with the hand it was sculpted on, posed as it was (the hand reference reads its joints:
- *  `tools/handref`). */
-export function sculptedSide(s: number, build: HandBuild = PLAIN, closed = false): { shape: HandGeometries; hand: Hand } {
+/** A side's hand by its joints alone, nothing sculpted on it: what a pose is read from. */
+export function jointedSide(s: number, build: HandBuild = PLAIN): Hand {
   const vis = new Node();
   const f = FINGERS.map((spec) => digitOn(vis, s, spec, build));
   const thumb = digitOn(vis, s, THUMB, build);
-  const hand = { vis, f, thumb, s, build } as Hand;
+  return { vis, f, thumb, s, build } as Hand;
+}
+
+/** `sculptSide`'s shape with the hand it was sculpted on, posed as it was (the hand reference reads its joints:
+ *  `tools/handref`). */
+export function sculptedSide(s: number, build: HandBuild = PLAIN, closed = false): { shape: HandGeometries; hand: Hand } {
+  const hand = jointedSide(s, build);
   return { shape: sculptAfresh(hand, closed), hand };
 }
 
@@ -520,28 +525,42 @@ export function poseHand(h: HandJoints, curl: number, spread: number, point = 0,
  * its first two bones to reach round (a tome of 75 mm) has them straight at the corner and the last turned down onto the
  * face, its pad at the top of the near board (laid along the face from there, it stood 18 mm into the book). Each
  * finger is curled till its own pad lies on the far face (one curl for all, the little finger stood off the board as
- * the middle one pressed into it).
+ * the middle one pressed into it). `open` swings the thumb whole at its root off the near face (rad), as a hand lets go
+ * (opened by a thicker book's hold instead, its last bone went 5 mm into the board before it left it). `round` brings
+ * the thumb from the near face round to the end itself (`RoundEnd`).
  */
-export function pinch(h: HandJoints, board: number, thick: number, end: number): void {
+export function pinch(h: HandJoints, board: number, thick: number, end: number, open = 0, round: RoundEnd = {}): void {
+  const { spine = 0, slant = 0, at = 0, over = THUMB_OVER } = round;
   layFlat(h, board);
-  const k = h.vis.scale.x, t = h.thumb, root = t.j[0].position;
+  const k = h.vis.scale.x, t = h.thumb, root = t.j[0].position, [a, b] = t.len;
+  // (round to the end itself: its last bone turned out along the end first, under the board yet, then all of it up beside
+  // the end's middle, near straight along it, wide of both on its way. Up at once, it went through the board's corner)
+  const turns = clamp(spine * 2, 0, 1), rises = Maths.smoothstep(spine, 0.5, 1), out = Math.sign(root.x);
   // (where it goes round: past the end by its own round and a hair, at the near face's level, its pad on it)
-  const z = -(board + thick) / k - t.r, corner = _x.set(root.x, -end / k + t.r + THUMB_OVER, z);
+  const wide = (THUMB_ROUND.wide - Math.max(0, thick - THUMB_ROUND.thick) * THUMB_ROUND.less) * Math.sin(Math.PI * spine), under = -(board + thick) / k - t.r - wide;
+  // (the end where the thumb is, slanting across the hand: taken as far down the hand there as at its middle, his tip was
+  // 3 mm in under a book, all of him beside its spine, and nothing held it)
+  const ends = -end / k - (Math.abs(root.x) - at / k) * Math.tan(slant);
+  const clear = wide + (t.r + over * (1 - rises)) / Math.cos(slant);
+  const corner = _x.set(root.x, ends + clear, under + rises * (thick / 2 / k + t.r + wide)), alongEnd = _fc.set(out * Math.cos(slant), -Math.sin(slant), 0);
+  const from = _y.copy(corner).sub(root), back = from.dot(alongEnd), reach = THUMB_ALONG * (a + b);
+  corner.addScaledVector(alongEnd, rises * (Math.sqrt(Math.max(0, back * back - from.lengthSq() + reach * reach)) - back));
   // (its middle knuckle where its first bone from the root and its second to the corner meet, bowed away from the end:
   // the end on the inside of its curl, as round a handle)
-  const [a, b] = t.len, gap = _z.copy(corner).sub(root), d = gap.length();
+  const gap = _z.copy(corner).sub(root), d = gap.length(), way = _d.copy(gap).divideScalar(d);
   const along = clamp((d * d + a * a - b * b) / (2 * d), -a, a);
-  let off = Math.sqrt(Math.max(0, a * a - along * along));
-  const side = _s.set(0, -gap.z, gap.y).normalize(), spine = _u.set(root.x, -end / k, -(board + thick / 2) / k);
-  const knuckle = _y.copy(root).addScaledVector(gap, along / d);
-  if (_d.copy(knuckle).addScaledVector(side, off).distanceTo(spine) < _d.copy(knuckle).addScaledVector(side, -off).distanceTo(spine)) off *= -1;
-  knuckle.addScaledVector(side, off);
-  const ways = [_fa.copy(knuckle).sub(root), _fb.copy(corner).sub(knuckle), _fc.set(0, -1, 0)], turned = _q.identity();
+  const off = Math.sqrt(Math.max(0, a * a - along * along)), middle = _u.set(root.x, ends, -(board + thick / 2) / k);
+  const bow = _s.copy(root).addScaledVector(way, along).sub(middle);
+  bow.addScaledVector(way, -bow.dot(way)).normalize();
+  const knuckle = _y.copy(root).addScaledVector(way, along).addScaledVector(bow, off);
+  // (its last bone square in from the end, along the near face)
+  const last = _fd.set(-out * Math.sin(slant), -Math.cos(slant), 0), ways = [_fa.copy(knuckle).sub(root), _fb.copy(corner).sub(knuckle), last], turned = _q.identity();
   if (d > a + b) {
     // (short of the corner: the last bone from where the second ends down onto the near face, as far as it reaches)
-    const end2 = _y.copy(root).addScaledVector(gap, (a + b) / d), across = clamp((z - end2.z) / t.len[2], -1, 1);
-    ways[2].set(0, -Math.sqrt(1 - across * across), across);
+    const end2 = _y.copy(root).addScaledVector(gap, (a + b) / d), across = clamp((corner.z - end2.z) / t.len[2], -1, 1);
+    last.multiplyScalar(Math.sqrt(1 - across * across)).setComponent(2, across);
   }
+  last.multiplyScalar(Math.cos(turns * Math.PI / 2)).addScaledVector(alongEnd, Math.sin(turns * Math.PI / 2));
   // (each bone swung the least way from where `poseHand` has it to its way, its roll about its length kept: turned
   // from straight down the hand, it lost the rest thumb's roll, and from the open book's hold to a pinch it turned
   // half round about its length, 10 degrees a frame, its nail to the book)
@@ -552,7 +571,30 @@ export function pinch(h: HandJoints, board: number, thick: number, end: number):
     t.j[n].quaternion.copy(turned).invert().multiply(want);
     turned.copy(want);
   });
+  // (off the near face, or straight back off the end)
+  if (open) t.j[0].quaternion.premultiply(_q.setFromAxisAngle(_u.set(1 - rises, 0, rises * out), open));
 }
+/** how far off a book a thumb goes at most on its way from under it to its end (m): kept to its faces, it was 5 mm in
+ *  one, a hand being a few frames behind its hold; 7 mm off them, once it went far enough under one to bear it, it was
+ *  7 mm in it still, and 12 mm off, 3 mm in the shortest as he took it up. Past `thick`, it's that much `less` for each
+ *  metre more: round a tome of 70 mm 12 mm off, his thumb at its full stretch, its middle joint snapped 24 degrees over a
+ *  sixtieth of the way (at 14 mm it snaps round one of 45) */
+const THUMB_ROUND = tunable('thumbRound', { wide: 0.013, thick: 0.05, less: 0.2 });
+/** A pinching thumb's way from under a book round to its end (`pinch`): a book that lies on another has no room for a
+ *  thumb under it. */
+export interface RoundEnd {
+  /** how much of the way round it is (0 under the board, 1 along the end) */
+  spine?: number;
+  /** how far the fingers slant from square to the end toward the thumb's side (rad), which the thumb along the end leans
+   *  back from: square to the fingers, its tip stood 47 mm off the spine */
+  slant?: number;
+  /** how far across the hand from its middle the end's place down it is given (m) */
+  at?: number;
+  /** how far past the end its second bone ends, its own round aside (m): the less, the more of its last is under */
+  over?: number;
+}
+/** how near straight a thumb lies along the end of a book it holds by it (a share of its first two bones' length) */
+const THUMB_ALONG = 0.95;
 /** how far a pinching hand's fingers curl (`poseHand`'s): near straight, lying along the board */
 const PINCH_CURL = 0.04;
 /**
@@ -1440,7 +1482,7 @@ export function strainHand(h: Hand, spread: number, hook: number, t = 0, twitch 
 
 const _d = new Vec3(), _u = new Vec3(), _s = new Vec3(), _x = new Vec3(), _y = new Vec3(), _z = new Vec3();
 const _m = new Mat4(), _q = new Quat(), _q2 = new Quat();
-const _fa = new Vec3(), _fb = new Vec3(), _fc = new Vec3();
+const _fa = new Vec3(), _fb = new Vec3(), _fc = new Vec3(), _fd = new Vec3();
 /** how far a hand may hold a handle diagonally across its palm (rad, either way: `hold`'s slant) */
 export const SLANT = 0.44;
 /** where a held handle's axis runs across the hand (its own space): against the lower palm and the knuckles */

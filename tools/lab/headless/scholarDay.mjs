@@ -4,6 +4,7 @@
 // drawn, a talk or a hero in his way.
 import { gameHost } from './host.mjs';
 import { startEngine } from './engine.mjs';
+import { LateComer } from './lateComer.mjs';
 import { BeatJumps, FeetWatch, LegTrail } from './legTrail.mjs';
 import { FRAME_S, seatFolk, stageRoom } from './stage.mjs';
 import { seededRandom } from '../node/seededRandom.mjs';
@@ -18,14 +19,17 @@ const HANGS_IN = 30;
 const READS = 240;
 /** the most frames a round takes (`--legs`) */
 const ROUND_FRAMES = 6000;
-/** the rounds, in the order `lab scholar` asks them; `uneven` is a browse on frames of uneven lengths. (`grips`, asked
- *  for by name: a book taken at every spot of the cases, its lowest and its highest, `lab scholar --grips`'s sweep;
+/** the rounds, in the order `lab scholar` asks them; `uneven` is a browse on frames of uneven lengths, and `loop` his
+ *  reading at his table, all 64 seconds of it, last, as it leaves his place in it changed. (`grips`, asked for by
+ *  name: a book taken at every spot of the cases, its lowest and its highest, `lab scholar --grips`'s sweep;
  *  `spots`: a browse from each, his hands and his book against the room's furniture) */
-export const ROUNDS = ['browse', 'keep', 'restock', 'tidy', 'globe', 'uneven'];
+export const ROUNDS = ['browse', 'keep', 'restock', 'tidy', 'globe', 'uneven', 'loop'];
 /** the canary's faults, planted in turn, each set over the one before it: his feet left to wait till their places are
- *  30 cm off and then going all the way in 0.1 s, however far, and that put back; his hands held off his thighs, and
- *  that put back; then his legs shown at once where his gait has them, its snaps with them; his feet dragged along by
- *  his pose, no step taken; and his soles' height forgotten as he sits (`calmLegs.ts`) */
+ *  30 cm off and then going all the way in 0.1 s, however far, and that put back; his coat's lengths gone over once a
+ *  step, too seldom to hold it, and it as fast as it's thrown (`coatCloth.ts`), and his hands held off his thighs, and
+ *  those put back; then his legs shown at once where his gait has them, its snaps with them; his feet dragged along by
+ *  his pose, no step taken; his soles' height forgotten as he sits (`calmLegs.ts`); his coat not kept off his legs, its
+ *  cord let stand off it, and it held out round a seat wider than it's cut, and he turning about as fast as he likes */
 const CANARY = [{
   'calmSteps.at': [0.3], 'calmSteps.settles': [0.3], 'calmSteps.time': [0.1],
   'calmSteps.away': [0], 'calmSteps.turns': [0],
@@ -37,6 +41,8 @@ const CANARY = [{
   'scholarOnThighs.over': [0.028],
   'scholarCalm.feet': [1000], 'scholarCalm.body': [1000], 'scholarCalm.soft': [0], 'scholarCalm.shoe': [0],
   'calmSteps.at': [0], 'calmSteps.settles': [0], 'calmSteps.time': [0.001],
+  'coatClothBody.knee': [0], 'coatClothBody.shin': [0], 'coatClothDrawn.boot': [0], 'coatClothCord.off': [0.02],
+  'coatClothBody.seat': [0.125], 'scholarTurn.most': [9],
 }];
 /** what each of them must be found by */
 const FOUND_BY = {
@@ -45,6 +51,7 @@ const FOUND_BY = {
   'a sole in the floor': /in the floor/,
   'a hand hung in the air': /neither hand/,
   'a foot flung': /as it steps/,
+  'a spin on the spot': /turns about/,
 };
 
 /** The library staged with him sat in it, and what steps it. `day`: which of his days: he seeds it by the page's
@@ -63,7 +70,8 @@ async function hisLibrary(tunes, day) {
   seededRandom();
   for (let drawn = 0; drawn < day; drawn++) Math.random();
   await seatFolk(host, room);
-  G.player.place(room.group.localToWorld(new api.Vec3(AWAY[0], 0, AWAY[1])), Math.PI);
+  const away = room.group.localToWorld(new api.Vec3(AWAY[0], 0, AWAY[1]));
+  G.player.place(away, Math.PI);
   const step = () => {
     G.time += FRAME_S;
     // (his rounds go on by the place's own time, stepped before its room as the arena does: unstepped, he sat on)
@@ -72,7 +80,20 @@ async function hisLibrary(tunes, day) {
   };
   // (his coat hung before he's read, as it has before a player sees him: read at once, it was through his table)
   for (let frame = 0; frame < HANGS_IN; frame++) step();
-  return { host, step, scholar: room.folk(), rounds: room.rounds() };
+  return { host, step, scholar: room.folk(), rounds: room.rounds(), group: room.group, away };
+}
+
+/** A book of the shelves kept on his table's stack, nothing judged: what a restock played first in a room has to
+ * shelve. */
+function bookKept(step, scholar, rounds, atShelf) {
+  rounds.hold = false;
+  rounds.begin('keep');
+  const kept = () => rounds.gaps > 0 && scholar.act.sit >= 1 && rounds.doing === 'reading at his table';
+  for (let f = 0; f < ROUND_FRAMES && !kept(); f++) {
+    step();
+    atShelf.note(rounds.doing);
+  }
+  rounds.hold = true;
 }
 
 /** What his rounds and his pose take of a frame: sat reading, and through a round, sat and up apart. */
@@ -122,17 +143,17 @@ function missedByCanary(problems, say) {
 
 /** The followed rounds `names` (all by default): each said in a line, the problems of all of them returned. `tries`:
  *  the same rounds once for each of these sets of tunable values, one after another in the one room. `day`: which of
- *  his days (`hisLibrary`). `canary`: his
+ *  his days (`hisLibrary`). `share`: the grips' share of the spots (`gripsSwept`). `canary`: his
  *  legs' easing and his steps taken away, which must be caught (the problems are then what it missed). */
 export async function scholarDay(options) {
   const { names = ROUNDS, trail = false, justLegs = false, tunes = {}, canary = false, say = console.log } = options;
   // (the sweep of his spots plants a stand of its own, and answers for it)
   const sweepAlone = names.length === 1 && names[0] === 'spots';
-  const { tries = canary && !sweepAlone ? CANARY : [{}], day = 0 } = options;
-  const { host, step, scholar, rounds } = await hisLibrary(tunes, day);
+  const { tries = canary && !sweepAlone ? CANARY : [{}], day = 0, share } = options;
+  const { host, step, scholar, rounds, group, away } = await hisLibrary(tunes, day);
   const measure = await host.load('/tools/lab/page/scholarRounds.ts');
   const { follow, gripsSwept, jumpsOf, lineOf, problemsOf, UNEVEN } = measure;
-  const { jointsOf } = await host.load('/tools/lab/page/scholar.ts');
+  const { jointsOf, walkLoop } = await host.load('/tools/lab/page/scholar.ts');
   const { handOverCoat } = await host.load('/tools/lab/page/scholarPalms.ts');
   const jumps = justLegs ? new BeatJumps(scholar, rounds, jointsOf(scholar)) : null;
   const legs = trail ? new LegTrail(scholar, rounds) : null;
@@ -151,6 +172,10 @@ export async function scholarDay(options) {
     picture: () => null,
   };
   const problems = [];
+  // (a hero stood where he shelves his book: he waits, and goes on as the hero steps off)
+  const { HeroAtShelf } = await host.load('/tools/lab/page/scholarWaits.ts');
+  const atShelf = new HeroAtShelf(scholar, away);
+  const late = justLegs || canary ? null : new LateComer(rounds, group);
   try {
     for (const [at, set] of tries.entries()) {
       for (const [path, numbers] of Object.entries(set)) globalThis.__tune(path, numbers);
@@ -160,9 +185,19 @@ export async function scholarDay(options) {
         rounds.hold = true;
         for (let f = 0; f < SITS_IN && scholar.act.sit < 1; f++) step();
         step();
+        if (name === 'restock' && !rounds.gaps) bookKept(step, scholar, rounds, atShelf);
+        if (name === 'loop') {
+          if (justLegs) continue;
+          const read = walkLoop(scholar, false);
+          problems.push(...read.problems.map((problem) => `loop: ${problem}`));
+          say(`his reading: ${read.lines.join('\n  ')}`);
+          if (tries.length > 1) say(read.problems.map((problem) => `  ${problem}`).join('\n'));
+          say(`-- loop: ${((performance.now() - began) / 1000).toFixed(0)} s`);
+          continue;
+        }
         if (name === 'grips') {
           if (justLegs) continue;
-          const swept = await gripsSwept(lab, scholar, rounds);
+          const swept = await gripsSwept(lab, scholar, rounds, share);
           problems.push(...swept.problems);
           say([...swept.lines, ...(tries.length > 1 ? swept.problems : [])].join('\n'));
           say(`-- grips: ${((performance.now() - began) / 1000).toFixed(0)} s`);
@@ -170,7 +205,8 @@ export async function scholarDay(options) {
         }
         if (name === 'spots') {
           const { spotsSwept } = await host.load('/tools/lab/page/scholarSpots.ts');
-          const swept = await spotsSwept({ step: async (count) => { for (let i = 0; i < count; i++) step(); } }, scholar, rounds, canary);
+          const swept = await spotsSwept({ step: async (count) => { for (let i = 0; i < count; i++) step(); } },
+            scholar, rounds, canary);
           problems.push(...swept.problems);
           say(`${swept.lines.join('\n')}\n-- spots: ${((performance.now() - began) / 1000).toFixed(0)} s`);
           continue;
@@ -201,15 +237,23 @@ export async function scholarDay(options) {
           continue;
         }
         feet.start();
-        const round = await follow(lab, scholar, rounds, false, undefined, uneven ? UNEVEN : undefined);
+        const each = { keep: () => atShelf.note(rounds.doing), restock: () => atShelf.frame(rounds.doing) }[name];
+        const round = await follow(lab, scholar, rounds, false, each, uneven ? UNEVEN : undefined);
         // (a joint's turn a frame is judged on the game's frames alone: a frame of 50 ms turns it three times as far)
         const found = [...(uneven ? jumpsOf(name, round) : problemsOf(name, round)), ...feet.problems(name)];
+        if (name === 'restock') {
+          found.push(...atShelf.problems());
+          say(atShelf.line());
+        }
         problems.push(...found);
         say(`${lineOf(name, round)}\n${feet.line()}\n-- ${name}: ${((performance.now() - began) / 1000).toFixed(0)} s`);
         if (tries.length > 1) say(found.map((problem) => `  ${problem}`).join('\n'));
         if (legs) say(legs.take().join('\n'));
       }
     }
+    const told = late?.read();
+    if (told) say(told.line);
+    problems.push(...told?.problems ?? []);
   } finally {
     await host.close();
   }

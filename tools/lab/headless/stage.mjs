@@ -12,6 +12,7 @@ export const FRAME_S = 17067 / 1024 / 1000;
 function standInHero(api) {
   const root = new api.Node();
   return {
+    local: true,
     pos: new api.Vec3(),
     facing: 0,
     inScene: true,

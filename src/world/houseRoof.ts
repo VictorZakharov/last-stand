@@ -1,8 +1,9 @@
 // A house's roof laid tile by tile over the cottage's two slopes (`COTTAGE`, which its room, its sight and
 // `eavesClosed` read): the slabs that cast and are flown into, the tiles on them, the boards up its verges and along its
 // eaves, its ridge, and the wall under each end. What else a house's roof carries (a gable, a tower) is its own file's.
-import { Outline, Vec3, type Mesh } from '../engine/api/index.ts';
+import { Attribute, Color, Geometry, Outline, Vec3, type Mesh } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
+import { mulberry } from '../util';
 import { COTTAGE } from './villagePlan';
 import { layTiles, ridgeTiles, type Blocks, type HouseMats, type Slope, type Tiling } from './houseKit';
 
@@ -64,4 +65,40 @@ export function gableEnds(b: Blocks, H: HouseMats, h: number, rise: number, tone
     mesh.castShadow = false;
     dress(b.at(s * (w / 2 + 0.04), 0, 0, s * Math.PI / 2), s);
   }
+}
+
+/** A round roof: its eave's radius and its height (m), its tiles (`Tiling`, a tile's width at the eave). */
+export interface ConeRoof { radius: number; high: number; tiling: Tiling }
+
+/** A round roof's tiles as one geometry, its eave's middle at the origin: courses of fewer tiles as it narrows. */
+export function layCone(roof: ConeRoof, seed: number): Geometry {
+  const { radius, high, tiling } = roof, rng = mulberry(seed), slope = Math.hypot(radius, high), tone = new Color();
+  const positions: number[] = [], normals: number[] = [], uvs: number[] = [], colours: number[] = [];
+  const point = (angle: number, along: number, lift: number, shade: number, down: boolean): void => {
+    const share = along / slope, sin = Math.sin(angle), cos = Math.cos(angle), out = high / slope, up = radius / slope;
+    const r = radius * (1 - share) + lift * out;
+    positions.push(sin * r, high * share + lift * up, cos * r);
+    normals.push(...(down ? [sin * 0.5, -0.86, cos * 0.5] : [sin * out, up, cos * out]));
+    uvs.push(angle * radius * 0.9, along * 0.9);
+    colours.push(tone.r * shade, tone.g * shade, tone.b * shade);
+  };
+  const rows = Math.floor(slope / tiling.course);
+  for (let row = 0; row < rows; row++) {
+    const foot = row * tiling.course, top = Math.min(slope, foot + tiling.course * 1.12);
+    const count = Math.max(6, Math.round(Math.PI * 2 * radius * (1 - foot / slope) / tiling.wide)), wide = Math.PI * 2 / count;
+    for (let k = 0; k < count; k++) {
+      const a = (k + (row % 2) / 2) * wide + 0.006, c = a + wide - 0.012, low = foot - rng() * 0.03;
+      const lift = tiling.thick * (0.85 + rng() * 0.5), shade = 0.82 + rng() * 0.3;
+      tone.set(tiling.tones[Math.floor(rng() * tiling.tones.length)]);
+      const face: [number, number, number, number][] = [[a, low, lift, shade], [c, low, lift, shade], [c, top, 0.004, shade * 0.55], [a, top, 0.004, shade * 0.55]];
+      for (const i of [0, 1, 2, 0, 2, 3]) point(...face[i], false);
+      for (const [angle, out] of [[a, lift], [a, 0], [c, 0], [a, lift], [c, 0], [c, lift]]) point(angle, low, out, shade * 0.42, true);
+    }
+  }
+  const g = new Geometry();
+  g.setAttribute('position', new Attribute(new Float32Array(positions), 3));
+  g.setAttribute('normal', new Attribute(new Float32Array(normals), 3));
+  g.setAttribute('uv', new Attribute(new Float32Array(uvs), 2));
+  g.setAttribute('color', new Attribute(new Float32Array(colours), 3));
+  return g;
 }

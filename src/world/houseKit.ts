@@ -25,7 +25,7 @@ export interface HouseMats {
 export interface OutsideMats { house: HouseMats; doorIron: Material; lantern: Material; lanternIron: Material }
 /** A house of a look of its own as built: what bodies and the camera meet, what's flown into, where it smokes, and where its name hangs if not over the door (m up, and out from the wall). */
 export interface Outside {
-  walls: Mesh[]; roof: Mesh[]; smoke: Vec3; sign?: { y: number; out: number };
+  walls: Mesh[]; roof: Mesh[]; smoke?: Vec3; sign?: { y: number; out: number };
   /** its doorsteps' stones' colours: its own walls' */
   steps: readonly number[];
 }

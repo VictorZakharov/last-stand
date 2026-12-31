@@ -55,6 +55,7 @@ export const moss: typeof Textures.moss = recipe;
 export const needles: typeof Textures.needles = recipe;
 export const rock: typeof Textures.rock = recipe;
 export const rootWood: typeof Textures.rootWood = recipe;
+export const skin: typeof Textures.skin = recipe;
 export const slate: typeof Textures.slate = recipe;
 export const soil: typeof Textures.soil = recipe;
 export const wood: typeof Textures.wood = recipe;

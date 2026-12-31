@@ -3,7 +3,8 @@
 // its map let go of on the GPU while another room is shown.
 import type { Mesh, Node } from '../engine/api/index.ts';
 import { on } from '../events';
-import { CHART_NAME, KNOWN_LANDS, knownLands, letChartGo } from './knownLands';
+import { CHART_NAME, chartMap, KNOWN_LANDS, knownLands } from './knownLands';
+import { letMapGo, mapAgain } from './mapLetGo';
 import { writingOf, type Writing } from './rooms';
 
 const FILE = new URL('./pictures/known-lands.webp', import.meta.url).href;
@@ -45,5 +46,6 @@ export function liveKnownLands(g: Node): void {
 
 on('roomShown', (room) => {
   if (room === 'library' && !knownLands.pictured) knownLands.shownBare = true;
-  if (room !== 'library') letChartGo();
+  if (room === 'library') mapAgain(chartMap());
+  else letMapGo(chartMap());
 });
