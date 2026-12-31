@@ -131,6 +131,7 @@ The beds' rest (`bedRest.ts`) is the Homestead furniture's, in [`src/furniture/`
   (`legsReach` on his root). A dressed ranger's bowstring went through his boot on a log (`lab sit --class ranger --seats log`).
 - `stairFlight.ts` and `models/stairRun.ts` use actual treads on the hall, ruins and loft stairs. Collision
   smooths them. Take two up, one down. On reversal keep the toe behind the riser until it clears.
+  Release the speed limit at the last edge. Counting risers behind him restarted the climb on flat ground.
   Check with `lab runfilm --class warrior --stairs`.
 - `swarmCoreBridge.ts` assigns dense field ids from navigation's save keys. Resolve the field after choosing a target and checking engagement range. Send a new field before taking the step's views, as growing Wasm memory detaches them. Send each target's current position even if the field's directions are unchanged. `lab crossing` checks two targets and two size classes in the same step.
 - `swarmCoreBridge.ts`: the kept swarm spaces a crowd by a share of each pair's overlap a pass (`swarmSpace.share`,

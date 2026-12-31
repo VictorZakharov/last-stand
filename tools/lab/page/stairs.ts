@@ -79,7 +79,7 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
     const end = to + (through ? 2.4 * dir : 0);
     const exitDir = reverse ? -dir : dir;
     const exit = down !== reverse ? foot : foot + exitDir * (count - 1) * tread;
-    let crossed = 0, lastStair = 0, lastPose = 0, speedOut = 0, speedFar = 0;
+    let crossed = 0, lastStair = 0, lastPose = 0, speedOut = 0, speedFar = 0, flatAir = 0;
     const level = (z: number) => {
       const n = Math.ceil((z - foot) * Math.sign(top - bottom) / tread - 1e-6);
       return (name === 'sunken' ? -height : 0) + Math.max(0, Math.min(count, n)) * height / count;
@@ -176,8 +176,13 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
         closest = Math.min(closest, hip.distanceTo(a));
       }
       air = clearance > 0.02 ? air + 1 : 0;
-      if (air > flight) slow = f;
-      flight = Math.max(flight, air);
+      // On the extended section of flat road a full run at 6 m/s has
+      // about 0.15 s of flight between contacts (ik.ts, RUN_CONTACT).
+      if (through && past > 1.4) flatAir = Math.max(flatAir, air);
+      else if (air > flight) {
+        slow = f;
+        flight = air;
+      }
       gap = Math.max(gap, clearance);
       const picture = down ? name === 'sunken' && [24, 36, 48, 60].includes(f) : [32, 44, 55, 69, 93].includes(f);
       if (!reverse && options.pictures && picture) {
@@ -209,7 +214,11 @@ export async function walkStairs(lab: Lab, options: StairOptions): Promise<Repor
       lines.push(`${label} landing: last stair pose ${lastPose.toFixed(2)} m, stair mode ${lastStair.toFixed(2)} m, `
         + `speed after 0.1 s ${speedOut.toFixed(2)} m/s` + (through ? `, run-out ${speedFar.toFixed(2)} m/s` : ''));
       if (crossed < 7 || lastPose > 0.36 || lastStair > 0.5) problems.push(label + ' late return to flat ground');
-      if (through && speedFar < 5) problems.push(label + ' still braking on the landing');
+      if (through) {
+        lines.push(`${label} flat run airborne ${flatAir} frames`);
+        if (speedFar < 5 || speedOut < tread * (down ? 4.8 : 8) + 0.5) problems.push(label + ' slow on landing');
+        if (flatAir > 11) problems.push(label + ' excessive flight on flat ground');
+      }
       lines.push(`${label} contacts ${marks.size}, stance travel ${(slip * 1000).toFixed(1)} mm/frame`
         + ` at ${slippedAt.toFixed(2)}, return ${back}`);
       if (reverse && back < 10) problems.push(label + ' never ran back');

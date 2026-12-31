@@ -9,7 +9,7 @@ import { paceToStop, stoppingRoom, type Flat, type Footing } from './movement';
 // Once the hips cross the last edge, finish the trailing boot's swing.
 // Keep sole clearance just long enough for the heel to follow.
 const SWING_OUT = 0.34;
-const HEEL_OUT = 0.46;
+const HEEL_OUT = 0.39;
 
 function flight(x: number, half: number, start: number, up: number, low: number,
   count: number, run: number, rise: number) {
