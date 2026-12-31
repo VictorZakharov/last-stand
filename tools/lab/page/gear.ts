@@ -17,6 +17,7 @@ export interface GearTier {
   ilvl: number;
 }
 
+/** Class and equipment settings for testing complete gear sets. */
 export interface GearOptions {
   tiers: GearTier[];
   /** the sets rolled for each class at each tier */

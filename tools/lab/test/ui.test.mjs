@@ -18,7 +18,11 @@ const { PictureHold } = await import('../node/pictureHold.mjs');
 /** A report as a state's page function returns one, with the pictures a film's takes (`filmed`). */
 function reportOf(state) {
   const moments = Array.from({ length: filmed.get(state) ?? 0 }, (_, i) => {
-    return { label: `${state}-${i}`, tiles: [{ view: 'screen', png: `data:image/png;base64,${pictureText(state, i)}` }], notes: [] };
+    return {
+      label: `${state}-${i}`,
+      tiles: [{ view: 'screen', png: `data:image/png;base64,${pictureText(state, i)}` }],
+      notes: [],
+    };
   });
   return { text: `${state}: shown`, problems: [], moments };
 }

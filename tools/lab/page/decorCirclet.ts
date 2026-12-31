@@ -38,7 +38,8 @@ export async function circletRead(lab: Lab, f: Findings, box: HTMLElement, canar
   const kept = G.profile.questHollis;
   G.profile.questHollis = { started: true, collected: kept?.collected ?? [], done: !canary };
   try {
-    // (the list drawn again with the hunt done: stepped to another spot and back, as showing the same one draws nothing)
+    // (the list drawn again with the hunt done: stepped to another spot
+    // and back, as showing the same one draws nothing)
     showSpotAt(SPOT_IDS.find((other) => other !== spot)!);
     showSpotAt(spot);
     await lab.step(SETTLE);
@@ -54,7 +55,9 @@ export async function circletRead(lab: Lab, f: Findings, box: HTMLElement, canar
     const stored = hollisMoveBonus();
     revealOf(card);
     await lab.step(2);
-    f.moments.push(await lab.screen('decor-circlet-list', ['the hunt done: the circlet in the list'], '#curio-spot .cs-box'));
+    f.moments.push(
+      await lab.screen('decor-circlet-list', ['the hunt done: the circlet in the list'], '#curio-spot .cs-box')
+    );
     await lab.clickOn(card);
     await lab.step(2);
     await lab.clickOn(box.querySelector<HTMLButtonElement>('.cs-place')!);

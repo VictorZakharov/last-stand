@@ -23,6 +23,7 @@ import {
 } from './spawnWaves';
 import { PACED_WAVES, paceWave, pacedLine } from './spawnPace';
 
+/** Wave setup for observing enemy arrivals. */
 export interface SpawnsOptions {
   fixture: Fixture;
   biomes: BiomeId[];

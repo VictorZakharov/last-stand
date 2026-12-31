@@ -5,6 +5,7 @@ import { setLogSink } from '../../../src/combat/damage';
 import { bindKnown, pressing, skillNamed } from './cast';
 import { buildHotbar } from '../../../src/ui/hud';
 
+/** Fixture and fault settings for the Seeker flight check. */
 export interface FlightOptions { fixture: Fixture; canary: boolean; film: boolean }
 
 /** Cast at empty ground, then watch the actual damage log and the rendered arrow.

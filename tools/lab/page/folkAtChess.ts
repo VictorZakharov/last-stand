@@ -51,8 +51,12 @@ async function watched(lab: Lab, him: Player, said: string, problems: string[]):
   const away = him.worn['fromCamera']();
   him.worn.real!.seenFrom(away);
   const due = shown(him);
-  if (drawn !== due) problems.push(`${said} is drawn in his ${drawn} head at his board, ${away.toFixed(1)} m off, where his ${due} one is due`);
-  return `${said} at his board: ${blinks} blinks in ${(WATCHED / 60).toFixed(0)} s, his ${drawn} head drawn from ${away.toFixed(1)} m`;
+  if (drawn !== due)
+    problems.push(
+      `${said} is drawn in his ${drawn} head at his board, ${away.toFixed(1)} m off, where his ${due} one is due`
+    );
+  return `${said} at his board: ${blinks} blinks in ${(WATCHED / 60).toFixed(0)} s, his ${drawn} head drawn from ` +
+    `${away.toFixed(1)} m`;
 }
 
 /** `him` stepped as the game steps him, and counted: what's given back puts it as it was and says how often he was
@@ -66,7 +70,12 @@ function counted(him: Player, canary: boolean): () => { steps: number; twice: nu
     steps++;
     if (!canary) frame.call(him.worn, dt);
   };
-  him.worn.frame = canary ? (dt) => { once(dt); once(dt); } : once;
+  him.worn.frame = canary
+    ? dt => {
+        once(dt);
+        once(dt);
+      }
+    : once;
   return () => {
     him.worn.frame = frame;
     return { steps, twice };
@@ -92,7 +101,12 @@ export async function folkAtChess(lab: Lab, options: FolkHeadsOptions): Promise<
     const found: string[] = [];
     lines.push(await watched(lab, him, said, found));
     const { steps, twice } = count();
-    if (twice) found.push(`${said} is stepped twice in ${twice} frames of ${steps - twice}: his blinks and what hangs on him go at double speed`);
+    if (twice)
+      found.push(
+        `${said} is stepped twice in ${twice} frames of ${
+          steps - twice
+        }: his blinks and what hangs on him go at double speed`
+      );
     if (!options.canary) problems.push(...found);
     else if (found.length < 3) problems.push(`the canary: ${said}'s face left as it was, stepped twice, went unseen`);
     closeMatch();

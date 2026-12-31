@@ -19,6 +19,7 @@ import { reportNowSent } from './reportNow';
 import { slowAskHeld } from './slowAskHeld';
 import { perfClock } from '../../../src/ui/perfHud';
 
+/** Workload for measuring the background performance recorder. */
 export interface RecorderOptions {
   /** frames played and timed */
   frames: number;
@@ -173,11 +174,14 @@ async function traceNow(send: string, canary: boolean): Promise<{ lines: string[
   const casts = trace.header.marks.filter(([, text]) => text.startsWith('cast')).length;
   const timedOnGpu = [...trace.columns.gpu].filter((ms) => ms >= 0).length;
   const lines = [
-    `  the trace: ${trace.header.frames} frames, ${names.length} columns (${stages.length} stages, ${parts.length} GPU `
-      + `parts), ${trace.header.marks.length} marks (${casts} casts), ${Math.round(packed.length / 1024)} KB packed, `
-      + `${Math.round(gzipped.length / 1024)} KB gzipped, made in ${took.toFixed(1)} ms (its snapshot `
-      + `${snapshotMs.toFixed(1)}); ${timedOnGpu} frames timed whole on the GPU (few or none here: the lab's frames `
-      + `run back to back without a yield, and the queries come back only after one); the detector: ${verdict.slow ? `slow (${verdict.why})` : 'not slow'}`,
+    `  the trace: ${trace.header.frames} frames, ${names.length} columns (${stages.length} stages, ${
+      parts.length
+    } GPU ` +
+      `parts), ${trace.header.marks.length} marks (${casts} casts), ${Math.round(packed.length / 1024)} KB packed, ` +
+      `${Math.round(gzipped.length / 1024)} KB gzipped, made in ${took.toFixed(1)} ms (its snapshot ` +
+      `${snapshotMs.toFixed(1)}); ${timedOnGpu} frames timed whole on the GPU (few or none here: the lab's frames ` +
+      `run back to back without a yield, and the queries come back only after one); the detector: ` +
+      `${verdict.slow ? `slow (${verdict.why})` : 'not slow'}`,
     '  as lab trace reports it:',
     ...traceReport(trace).slice(0, REPORT_LINES).map((line) => `    ${line}`),
   ];
@@ -191,8 +195,10 @@ async function traceNow(send: string, canary: boolean): Promise<{ lines: string[
   if (!stages.length) problems.push('the trace holds no update stage');
   if (!casts) problems.push('the trace marks no cast, though the hero attacked throughout');
   const slowFrame = slowFrameMarked(trace);
-  lines.push(`  a frame's render made ${SLOW_RENDER_MS} ms slower: ${slowFrame ? `marked "${slowFrame}"` : 'not marked'}`);
-  if (!slowFrame) problems.push('the trace doesn\'t name the slow frame\'s render in its marks');
+  lines.push(
+    `  a frame's render made ${SLOW_RENDER_MS} ms slower: ${slowFrame ? `marked "${slowFrame}"` : 'not marked'}`
+  );
+  if (!slowFrame) problems.push("the trace doesn't name the slow frame's render in its marks");
   if (!(trace.header.frames > 0)) problems.push('the trace holds no frame');
   problems.push(...countsKept(trace.header.columns));
   if (!canary) return { lines, problems };
@@ -262,6 +268,7 @@ async function bootTail(lab: Lab, tailMs: number): Promise<{ lines: string[]; pr
   }
 }
 
+/** Measure the frame cost of keeping the recorder active. */
 export async function recorderCost(lab: Lab, options: RecorderOptions): Promise<Report> {
   // (first, in the village the page booted into)
   const hold = await slowAskHeld(lab);
@@ -269,8 +276,12 @@ export async function recorderCost(lab: Lab, options: RecorderOptions): Promise<
   await lab.setup({});
   await foesAhead(lab, G.arena.biome, FOES);
   const fight = costLine('the recorder', await timedFight(lab, options.frames));
-  const lines = ['the always-on performance recorder, the basic attack held into the foes, every frame drawn:', fight.line,
-    ...hold.lines, ...away.lines];
+  const lines = [
+    'the always-on performance recorder, the basic attack held into the foes, every frame drawn:',
+    fight.line,
+    ...hold.lines,
+    ...away.lines,
+  ];
   const problems: string[] = [...hold.problems, ...away.problems];
   if (fight.mean > BUDGET_MS) problems.push(`the recorder took ${fight.mean.toFixed(3)} ms a frame, over ${BUDGET_MS}`);
   await slowRenderFrame(lab);
@@ -299,6 +310,12 @@ export async function recorderCost(lab: Lab, options: RecorderOptions): Promise<
     restore();
   }
   const caught = planted.mean > BUDGET_MS;
-  lines.push(planted.line, `  canary: ${caught ? 'the slower recording caught' : 'the slower recording went unseen'}`);
-  return { text: lines.join('\n'), problems: caught ? problems : [...problems, 'canary: the slower recording went unseen'] };
+  lines.push(
+    planted.line,
+    `  canary: ${caught ? 'the slower recording caught' : 'the slower recording went unseen'}`
+  );
+  return {
+    text: lines.join('\n'),
+    problems: caught ? problems : [...problems, 'canary: the slower recording went unseen'],
+  };
 }

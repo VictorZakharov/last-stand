@@ -69,7 +69,11 @@ export function pagesMarkup(): PageMarkup[] {
 /** The pages' markup as a line, the costliest few named. */
 export function markupLine(pages: PageMarkup[], listed: number): string {
   const costliest = [...pages].sort((a, b) => b.made + b.inserted - (a.made + a.inserted)).slice(0, listed);
-  const said = costliest.map((page) => `${page.name} made ${page.made.toFixed(1)} ms, parsed ${page.parsed.toFixed(1)}`
-    + ` ms, put in the page ${page.inserted.toFixed(1)} ms (${page.elements} elements, ${Math.round(page.chars / 1000)}k characters)`);
+  const said = costliest.map(
+    page =>
+      `${page.name} made ${page.made.toFixed(1)} ms, parsed ${page.parsed.toFixed(1)}` +
+      ` ms, put in the page ${page.inserted.toFixed(1)} ms (${page.elements} elements, ` +
+      `${Math.round(page.chars / 1000)}k characters)`
+  );
   return `the pages' markup, the costliest: ${said.join('; ')}`;
 }

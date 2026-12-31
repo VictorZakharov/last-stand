@@ -1,6 +1,7 @@
 // tools/lab `odo`'s read of Odo's hands as drawn: every point of a hand's skin and nails, in the shop's frame, for the
 // checks of what his hands meet (his ledger, `odoLedger.ts`; the jars, the scale and the gems' bowl, `odoTouch.ts`).
-// They are his own body's (entities/models/person/dressed.ts), blended as it draws them. The scholar's read of his book (`bookHold.ts`) reads knuckles and tips as rounds as thick as each finger: a
+// They are his own body's (entities/models/person/dressed.ts), blended as it draws them. The scholar's read of
+// his book (`bookHold.ts`) reads knuckles and tips as rounds as thick as each finger: a
 // round's foot stands past a bent tip's pad by up to 9 mm, and read so a hand lying on the pages read as into them.
 import { Mat4, Node, SkinnedMesh, Vec3 } from './sceneApi.ts';
 import type { Odo } from '../../../src/entities/models/merchant';
@@ -91,7 +92,8 @@ export function legSkin(odo: Odo): HandPoint[] {
   return points;
 }
 
-/** Every point of his own body's hand on `side` as it's drawn (world), its nails with it; none while he wears no body. */
+/** Every point of his own body's hand on `side` as it's drawn (world), its
+ * nails with it; none while he wears no body. */
 function bodysHand(odo: Odo, side: 'L' | 'R'): HandPoint[] {
   const points: HandPoint[] = [], body = odo.worn.real?.body;
   if (!body) return points;

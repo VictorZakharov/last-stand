@@ -28,6 +28,7 @@ import { atLevel, folkIn, heldStripOf, moveCamera, placesOf, standFor, tileOf } 
 import { groupOf, openPlace, WALK_FRAMES, WALK_STEP, type Place, type Walk } from './sparklePlaces';
 import { lumaOf, thinOf } from './thinPixels';
 
+/** Places to inspect for details near the pixel size. */
 export interface ShimmerOptions {
   canary: boolean;
   /** the quality levels each walk is read at (High alone by default) */

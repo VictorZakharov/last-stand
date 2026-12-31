@@ -212,7 +212,8 @@ export async function bloomOnLow(lab: Lab, canary: boolean): Promise<LightsCheck
     await viewBy(lab, 'top');
   }
   if (mostAdded <= 0) throw new Error('lab: village: bloom adds no light anywhere it was read');
-  const asked = `${made.length} pipelines asked for by the bloom's switches${made.length ? `: ${made.join('; ')}` : ''}`;
+  const asked = `${made.length} pipelines asked for by the bloom's switches` +
+    `${made.length ? `: ${made.join('; ')}` : ''}`;
   lines.push(asked);
   if (made.length && !canary) problems.push(`bloomOnLow: ${asked}`);
   return { lines, problems, caught: canary ? caught : null, moments };

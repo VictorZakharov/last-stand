@@ -42,7 +42,8 @@ function pieces(): { name: string; at: Spot }[] {
   ];
 }
 
-/** The spots aimed at on a piece: its middle, and the side of it by the fence it stands along (or each, in a corner). */
+/** The spots aimed at on a piece: its middle, and the side of it by the
+ * fence it stands along (or each, in a corner). */
 function aimsAt([x, z]: Spot): Spot[] {
   const byX = YARD.halfX - Math.abs(x), byZ = YARD.halfZ - Math.abs(z);
   const aims: Spot[] = [[x, z]];

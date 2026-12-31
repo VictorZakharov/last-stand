@@ -3,7 +3,8 @@
 // or bunched in his fist (or tucked at his hip), and the bunch never hangs down into a top where none of it shows.
 // Read off what's drawn: the spread rag's scale, the bunch's visibility and its box against each top under it. It's
 // held, too: its top where his fingers or his palm are (a reviewer saw it hang in the air under his open hand). And
-// his other hand as he wipes the bar standing (the same round: "his left hand pressed flat on the bar beside a cask, the
+// his other hand as he wipes the bar standing (the same round: "his left
+// hand pressed flat on the bar beside a cask, the
 // pose stiff"): at his side, no higher over his hips than it hangs.
 import { Box3, boundsOf, Node, Vec3 } from './sceneApi.ts';
 import { BACK, BAR } from '../../../src/data/tavern';
@@ -73,7 +74,10 @@ export class RagWatch {
   readonly freeHand = new Worst();
   private readonly hands: [Vec3, Vec3] = [new Vec3(), new Vec3()];
   /** by step wiping a top: its frames read, and those with the rag spread */
-  private readonly wipes = new Map<string, { frames: number; spread: number; settled: number; settledSpread: number }>();
+  private readonly wipes = new Map<
+    string,
+    { frames: number; spread: number; settled: number; settledSpread: number }
+  >();
 
   /** the step read last, and how long it's been read (s) */
   private stepWas = '';
@@ -85,7 +89,8 @@ export class RagWatch {
     this.tuckedWas = null;
   }
 
-  /** his hand against the rag's place at his belt, the frame it changes over: sent up beside the bar and not down to his
+  /** his hand against the rag's place at his belt, the frame it changes
+   * over: sent up beside the bar and not down to his
    *  belt, the rag was in it in mid-air and his hand jumped 5.5 cm in a frame (#1689) */
   private readBelt(keeper: Keeper, doing: string): void {
     const was = this.tuckedWas, now = keeper.ragTucked;
@@ -127,7 +132,8 @@ export class RagWatch {
     const wiping = step.startsWith('wipe') || step === 'attend';
     const scrap = wiping && keeper.rag.visible && !keeper.ragTucked && keeper.rag.scale.y < RAG_SHOWN_LEAST;
     if (!keeper.rag.visible || scrap) {
-      if (!this.gone) this.goneAt = `${doing}${scrap ? `, its bunch a scrap gathered to ${keeper.rag.scale.y.toFixed(2)}` : ''}`;
+      if (!this.gone)
+        this.goneAt = `${doing}${scrap ? `, its bunch a scrap gathered to ${keeper.rag.scale.y.toFixed(2)}` : ''}`;
       this.gone++;
       return;
     }
@@ -149,9 +155,23 @@ export class RagWatch {
       const hidden = Math.min(top.top, high) - low;
       if (hidden < RAG_SUNK_LEAST) continue;
       const share = Math.min(1, (top.top - low) / (high - low));
-      this.sunk.see(share, () => `${(share * 100).toFixed(0)}% of it in the ${top.name}'s top, its fist `
-        + `${((fist - top.top) * 100).toFixed(1)} cm over it and ${(pastEdge(top, fist === at.y ? at.x : room.worldToLocal(keeper.rag.getWorldPosition(new Vec3())).x, room.worldToLocal(keeper.rag.getWorldPosition(new Vec3())).z) * 100).toFixed(1)} cm past its edge, `
-        + `gathered to ${keeper.rag.scale.y.toFixed(2)}, in his ${keeper.ragTucked ? 'apron' : 'hand'}, ${doing}`);
+      this.sunk.see(
+        share,
+        () =>
+          `${(share * 100).toFixed(0)}% of it in the ${top.name}'s top, its fist ` +
+          `${
+            ((fist - top.top) * 100).toFixed(1)
+          } cm over it and ${
+            (
+              pastEdge(
+                top,
+                fist === at.y ? at.x : room.worldToLocal(keeper.rag.getWorldPosition(new Vec3())).x,
+                room.worldToLocal(keeper.rag.getWorldPosition(new Vec3())).z
+              ) * 100
+            ).toFixed(1)
+          } cm past its edge, ` +
+          `gathered to ${keeper.rag.scale.y.toFixed(2)}, in his ${keeper.ragTucked ? 'apron' : 'hand'}, ${doing}`
+      );
     }
   }
 
@@ -174,10 +194,14 @@ export class RagWatch {
   heldProblems(): string[] {
     const out: string[] = [];
     if (this.belt.value > RAG_BELT_MOST) {
-      out.push(`his rag: it changed over with his hand ${(this.belt.value * 100).toFixed(1)} cm off his belt (${this.belt.at})`);
+      out.push(
+        `his rag: it changed over with his hand ${(this.belt.value * 100).toFixed(1)} cm off his belt (${this.belt.at})`
+      );
     }
     if (this.offHand.value > RAG_OFF_HAND_MOST) {
-      out.push(`his rag: it hung in the air ${(this.offHand.value * 100).toFixed(1)} cm off his hand (${this.offHand.at})`);
+      out.push(
+        `his rag: it hung in the air ${(this.offHand.value * 100).toFixed(1)} cm off his hand (${this.offHand.at})`
+      );
     }
     if (this.sunk.value > RAG_SUNK_MOST) out.push(`his rag: its bunch hung into a top out of sight: ${this.sunk.at}`);
     return out;
@@ -189,7 +213,8 @@ export class RagWatch {
     if (!this.bunched) out.push('his rag: never read in his fist');
     if (this.gone) out.push(`his rag: not seen anywhere for ${this.gone} frames, first: ${this.goneAt}`);
     if (!this.standingWipes) out.push('his wipe standing: never read');
-    if (this.freeHand.value > FREE_HAND_MOST) out.push(`his wipe standing: his free hand was held up on the bar: ${this.freeHand.at}`);
+    if (this.freeHand.value > FREE_HAND_MOST)
+      out.push(`his wipe standing: his free hand was held up on the bar: ${this.freeHand.at}`);
     return out;
   }
 
@@ -197,11 +222,20 @@ export class RagWatch {
     const sunk = this.sunk.value === -Infinity ? 'never over a top' : `at most ${(this.sunk.value * 100).toFixed(0)}% `
       + `of it in a top (${this.sunk.at})`;
     const hand = this.freeHand.value === -Infinity ? '-' : `${(this.freeHand.value * 100).toFixed(0)} cm`;
-    return `his rag: spread ${this.spread} frames, in his fist ${this.bunched}, nowhere ${this.gone}; its bunch ${sunk}, `
-      + `at most ${(this.offHand.value * 100).toFixed(1)} cm off the hand it's in (${this.offHand.at}); `
-      + `it changed over with his hand at most ${(this.belt.value * 100).toFixed(1)} cm off his belt (${this.belt.at}); `
-      + `wiping the bar standing (${this.standingWipes} frames) his free hand at most ${hand} over his hips; spread `
-      + [...this.wipes].map(([step, w]) => `${(w.spread / w.frames * 100).toFixed(0)}% of ${step} `
-        + `(${(w.settledSpread / Math.max(1, w.settled) * 100).toFixed(0)}% after its first ${HOLD_BLEND} s)`).join(', ');
+    return (
+      `his rag: spread ${this.spread} frames, in his fist ${this.bunched}, nowhere ${this.gone}; its bunch ${sunk}, ` +
+      `at most ${(this.offHand.value * 100).toFixed(1)} cm off the hand it's in (${this.offHand.at}); ` +
+      `it changed over with his hand at most ${(this.belt.value * 100).toFixed(1)} cm off his belt (${
+        this.belt.at
+      }); ` +
+      `wiping the bar standing (${this.standingWipes} frames) his free hand at most ${hand} over his hips; spread ` +
+      [...this.wipes]
+        .map(
+          ([step, w]) =>
+            `${((w.spread / w.frames) * 100).toFixed(0)}% of ${step} ` +
+            `(${((w.settledSpread / Math.max(1, w.settled)) * 100).toFixed(0)}% after its first ${HOLD_BLEND} s)`
+        )
+        .join(', ')
+    );
   }
 }

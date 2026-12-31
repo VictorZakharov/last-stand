@@ -23,7 +23,8 @@ const emblems = [['.wr-icon', '.wr-pendant'], ['#war-feature', '.wf-crest']] as 
 const picture = (selector: string) => drawnFor(document.querySelector(selector)!)?.inside[0]?.said;
 const centre = (selector: string) => middleOf(document.querySelector(selector)!);
 const pin = (id: string) => document.getElementById(id)!.click();
-const inView = (selector: string) => boxOf(document.querySelector(selector)!).bottom <= boxOf(document.querySelector('.vc-window')!).bottom + 1;
+const inView = (selector: string) =>
+  boxOf(document.querySelector(selector)!).bottom <= boxOf(document.querySelector('.vc-window')!).bottom + 1;
 
 const STATE: Steps = {
   order: 249,
@@ -139,7 +140,10 @@ const STATE: Steps = {
           last = y;
           bounds().forEach((x, j) => {
             const delta = Math.abs(x - before[j]);
-            if (delta > shift) { shift = delta; moved = anchors[Math.floor(j / 4)]; }
+            if (delta > shift) {
+              shift = delta;
+              moved = anchors[Math.floor(j / 4)];
+            }
           });
         }
         if ((boxOf(rows).width > 0) !== open) found.problems.push(label + ' hover did not toggle records');
@@ -193,7 +197,8 @@ const STATE: Steps = {
     document.querySelector<HTMLButtonElement>('.war-chal[data-c="armoured"]')!.click();
     resetBadges();
     await lab.step(3);
-    if (begin.disabled || warChallenge() !== 'armoured') found.problems.push('Choosing a challenge did not enable Begin');
+    if (begin.disabled || warChallenge() !== 'armoured')
+      found.problems.push('Choosing a challenge did not enable Begin');
     await checkBoardHover('Best time', false);
     const rulesShown = () => {
       const rules = boxOf(document.querySelector('#war-lines')!);
@@ -212,11 +217,21 @@ const STATE: Steps = {
       const title = boxOf(badge.querySelector('.wf-name, #war-best')!);
       const note = boxOf(badge.querySelector('.wf-line, #war-best')!);
       const gutter = frame.width * 0.12;
-      if (title.top < frame.top + frame.height * 0.14 || note.bottom > frame.bottom - frame.height * 0.14
-        || (id === 'war-feature' && title.bottom > note.top) || Math.abs(title.left - note.left) > 1 || title.left <= art.right
-        || Math.max(title.right, note.right) > frame.right - gutter) found.problems.push(id + ' text outside the badge inset');
+      if (
+        title.top < frame.top + frame.height * 0.14 ||
+        note.bottom > frame.bottom - frame.height * 0.14 ||
+        (id === 'war-feature' && title.bottom > note.top) ||
+        Math.abs(title.left - note.left) > 1 ||
+        title.left <= art.right ||
+        Math.max(title.right, note.right) > frame.right - gutter
+      )
+        found.problems.push(id + ' text outside the badge inset');
     }
-    for (const [id, list] of [['war-feature', '#war-chals'], ['war-record', '#war-rows'], ['war-reward', '.wr-details']]) {
+    for (const [id, list] of [
+      ['war-feature', '#war-chals'],
+      ['war-record', '#war-rows'],
+      ['war-reward', '.wr-details'],
+    ]) {
       const visible = () => boxOf(document.querySelector(list)!).width > 0;
       await lab.mouseTo(centre('#' + id));
       await lab.step(4);
@@ -238,7 +253,8 @@ const STATE: Steps = {
       if (id === original) await lab.tap(at);
       else await lab.click(at);
       await lab.step(4);
-      if (G.arena.biome !== id || !document.querySelector(selector + '.active')) found.problems.push(`Cannot select ${id} on map`);
+      if (G.arena.biome !== id || !document.querySelector(selector + '.active'))
+        found.problems.push(`Cannot select ${id} on map`);
     }
     // (the tap left the page in touch mode, where the rules' two buttons are a finger tall: measured so, the first
     // challenge's rules stood 6.7 px off every later one's, the mouse having taken the page out of it meanwhile)
@@ -250,7 +266,8 @@ const STATE: Steps = {
     const key = trialKey('unseen', G.arena.biome);
     const trialsBefore = G.profile.records.trials!;
     G.profile.records.trials = { ...trialsBefore, [key]: [{ ...trialsBefore[key][0], t: 3714.7 }] };
-    if (seedTableRecords() || G.profile.records.trials[key][0].t !== 3714.7) found.problems.push('War Table seed replaced a time');
+    if (seedTableRecords() || G.profile.records.trials[key][0].t !== 3714.7)
+      found.problems.push('War Table seed replaced a time');
     for (const mode of ['survival', 'gauntlet', 'custom', 'challenge'] as const) {
       document.querySelector<HTMLButtonElement>(`.war-mode[data-m="${mode}"]`)!.click();
       await lab.step(3);
@@ -273,7 +290,14 @@ const STATE: Steps = {
     }
     // A longer rule used to push the entire bottom-anchored card up under the pointer.
     const first = warChallenge()!;
-    const anchors = ['#vcard', '#war-chals', '#opt-biome', '#war-lines', '#war-lines .wh-line:last-child', '#btn-start'];
+    const anchors = [
+      '#vcard',
+      '#war-chals',
+      '#opt-biome',
+      '#war-lines',
+      '#war-lines .wh-line:last-child',
+      '#btn-start',
+    ];
     const top = (selector: string): number => boxOf(document.querySelector(selector)!).top;
     const initial = anchors.map(top);
     const shifts = anchors.map(() => 0);
@@ -297,7 +321,8 @@ const STATE: Steps = {
       if (!inView(panel)) continue;
       await lab.mouseTo(centre(panel));
       await lab.step(2);
-      if (!initialPicture || initialPicture !== picture(art)) found.problems.push(`War Table ${art} not still with reduced motion`);
+      if (!initialPicture || initialPicture !== picture(art))
+        found.problems.push(`War Table ${art} not still with reduced motion`);
       await lab.mouseTo(centre('#war-modes'));
     }
     await lab.reduceMotion(false);
@@ -309,7 +334,8 @@ const STATE: Steps = {
         await lab.step(8);
         const mid = controls();
         await lab.step(14);
-        if (mid <= 0 || mid >= 1 || controls() !== target) found.problems.push('Map controls did not fade to ' + target);
+        if (mid <= 0 || mid >= 1 || controls() !== target)
+          found.problems.push('Map controls did not fade to ' + target);
         const hit = elementAt(badge.x, badge.y);
         if (!target && hit?.closest('#war-feature')) found.problems.push('A faded badge caught the pointer');
       }
@@ -330,7 +356,8 @@ const STATE: Steps = {
       await lab.step(2);
       const during = activeOpacity();
       await lab.step(14);
-      if (!during || during >= 1 || activeOpacity() !== 1) found.problems.push('War Table selection did not fade in and settle');
+      if (!during || during >= 1 || activeOpacity() !== 1)
+        found.problems.push('War Table selection did not fade in and settle');
       const frame = () => boxOf(document.querySelector('#vcard')!);
       // A settled screen misses the work on a click and as a new panel fades in. Measure
       // those separately with the browser's clock, leaving the animation on the lab clock.
@@ -386,13 +413,22 @@ const STATE: Steps = {
       const time = boxOf(chip.querySelector('.wc-best')!);
       if (chip.classList.contains('done')) {
         const clock = boxOf(chip.querySelector('.wc-clock')!);
-        if (!time.width || title.height > icon.height * 1.5 || hint.height > icon.height || time.left <= Math.max(title.right, hint.right)
-          || time.right > outer.right || clock.width < 1 || clock.left <= time.left || clock.right > time.right + 0.5
-          || Math.abs(time.top + time.height / 2 - words.top - words.height / 2) > 1) {
+        if (
+          !time.width ||
+          title.height > icon.height * 1.5 ||
+          hint.height > icon.height ||
+          time.left <= Math.max(title.right, hint.right) ||
+          time.right > outer.right ||
+          clock.width < 1 ||
+          clock.left <= time.left ||
+          clock.right > time.right + 0.5 ||
+          Math.abs(time.top + time.height / 2 - words.top - words.height / 2) > 1
+        ) {
           found.problems.push(`War Table best time misplaced for ${chip.getAttribute('data-c')}`);
         }
       } else if (time.width) found.problems.push('War Table showed a time for an uncleared challenge');
-      if (!hint.height || Math.abs(hint.left - title.left) > 1) found.problems.push('War Table lost or misaligned a challenge hint');
+      if (!hint.height || Math.abs(hint.left - title.left) > 1)
+        found.problems.push('War Table lost or misaligned a challenge hint');
       if (Math.abs(icon.top + icon.height / 2 - title.top - title.height / 2) > 1) {
         found.problems.push('War Table challenge icon is off its title line');
       }
@@ -425,15 +461,27 @@ const STATE: Steps = {
     try {
       for (const n of [0, 1, 5, CHALLENGE_IDS.length]) {
         G.profile.questChallenges = { done: n > 1 };
-        G.profile.records.trials = Object.fromEntries(CHALLENGE_IDS.slice(0, n).map((id) => [trialKey(id, G.arena.biome), sample]));
+        G.profile.records.trials = Object.fromEntries(
+          CHALLENGE_IDS.slice(0, n).map(id => [trialKey(id, G.arena.biome), sample])
+        );
         renderLobbyOptions();
         await lab.step(4);
         const reward = document.getElementById('war-reward')!;
         const counter = reward.querySelector('.wr-count')!.textContent;
         const charge = reward.querySelector('.wr-line')!.textContent;
         const next = reward.querySelector('.wr-next')!.textContent;
-        const expected = !n ? 'unlock' : n === 1 ? 'Hollis' : n === CHALLENGE_IDS.length ? 'Fully charged' : 'new clear';
-        if (counter !== `${n} / ${CHALLENGE_IDS.length}` || !charge?.includes(`+${Math.max(1, n)}%`) || !next?.includes(expected)) {
+        const expected = !n
+          ? 'unlock'
+          : n === 1
+            ? 'Hollis'
+            : n === CHALLENGE_IDS.length
+              ? 'Fully charged'
+              : 'new clear';
+        if (
+          counter !== `${n} / ${CHALLENGE_IDS.length}` ||
+          !charge?.includes(`+${Math.max(1, n)}%`) ||
+          !next?.includes(expected)
+        ) {
           found.problems.push(`War Table reward is wrong at ${n} clears`);
         }
       }
@@ -451,12 +499,14 @@ const STATE: Steps = {
         if (!inView(panel)) continue;
         const at = centre(panel === '#war-feature' ? '.wf-name' : '.wr-icon');
         const target = elementAt(at.x, at.y);
-        if (!target?.closest(panel)) found.problems.push(`War Table ${panel} at ${at.x},${at.y} hit ${target?.id}.${target?.className}`);
+        if (!target?.closest(panel))
+          found.problems.push(`War Table ${panel} at ${at.x},${at.y} hit ${target?.id}.${target?.className}`);
         await lab.tap(at);
         await lab.step(4);
         const tapped = picture(art);
         await lab.step(3);
-        if (!tapped || tapped === picture(art)) found.problems.push(`War Table ${art} ignored a tap at ${at.x},${at.y}`);
+        if (!tapped || tapped === picture(art))
+          found.problems.push(`War Table ${art} ignored a tap at ${at.x},${at.y}`);
         finishMotion();
         await lab.step(2);
       }

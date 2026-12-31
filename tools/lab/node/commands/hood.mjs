@@ -25,8 +25,9 @@ function hoodReferences(path) {
   const references = {};
   for (const [view, mark] of Object.entries(marks)) {
     if (!HOOD_VIEWS.includes(view)) throw labError(`hood --ref: a view of ${HOOD_VIEWS.join(', ')}, not ${view}`);
-    const shares = (pair) => Array.isArray(pair) && pair.length === 2 && pair.every((n) => n >= 0 && n <= 1);
-    if (!shares(mark.eyes) || !shares(mark.chin)) throw labError(`hood --ref: ${view}'s eyes and chin as [x, y] shares`);
+    const shares = pair => Array.isArray(pair) && pair.length === 2 && pair.every(n => n >= 0 && n <= 1);
+    if (!shares(mark.eyes) || !shares(mark.chin))
+      throw labError(`hood --ref: ${view}'s eyes and chin as [x, y] shares`);
     const picture = resolve(dirname(file), mark.picture);
     references[view] = { url: pictureUrl(picture, 'hood --ref'), eyes: mark.eyes, chin: mark.chin };
   }

@@ -46,6 +46,7 @@ function hostTagShown(): string {
   return session.peers.get(session.hostId)?.tag ?? '';
 }
 
+/** Read the local party state when the host leaves. */
 export function hostLeavesState(): HostLeavesState {
   // (a partner's stand-in for friendly fire stands among the foes, game/friendlyFire.ts: no foe of the fight's)
   const standing = G.enemies.filter((foe) => foe.alive && !foe.standIn);

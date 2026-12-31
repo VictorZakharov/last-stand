@@ -156,7 +156,8 @@ export class SitJerks {
       .sort((a, b) => b.size - a.size)
       .slice(0, LISTED)
       .map((jerk) => `      his ${jerk.name} ${(jerk.size * 100).toFixed(1)} cm (${jerk.at})`);
-    const head = `    by the ${name}, the worst change of move in a frame, cm (frames over ${JERK_FROM * 100}): ${said}`;
+    const head = `    by the ${name}, the worst change of move in a frame, cm (frames over ${JERK_FROM * 100}): ` +
+      `${said}`;
     return [head, ...worst, ...this.traceWorst()].join('\n');
   }
 
@@ -183,9 +184,15 @@ export class SitJerks {
     const faults = this.jerks.filter((jerk) => jerk.size >= mostOf(jerk.name));
     if (!faults.length) return '';
     const worst = faults.reduce((a, b) => (b.size > a.size ? b : a));
-    return `sit: by the ${name}, a hand, an elbow or the weapon jerked over ${(JERK_MOST * 100).toFixed(0)} cm a frame, or a leg ${LEG_JERK_MOST * 100}, `
-      + `${faults.length} times (from ${faults[0].at}; the worst, his ${worst.name}, `
-      + `${(worst.size * 100).toFixed(1)} cm, ${worst.at})`;
+    return (
+      `sit: by the ${name}, a hand, an elbow or the weapon jerked over ${
+        (JERK_MOST * 100).toFixed(0)
+      } cm a frame, or a leg ${
+        LEG_JERK_MOST * 100
+      }, ` +
+      `${faults.length} times (from ${faults[0].at}; the worst, his ${worst.name}, ` +
+      `${(worst.size * 100).toFixed(1)} cm, ${worst.at})`
+    );
   }
 
   /** The point that jerked the most. */

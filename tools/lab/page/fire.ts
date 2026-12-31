@@ -42,6 +42,7 @@ import { seeHoleEnd } from '../../../src/core/seeThrough';
 import { drawLookOf, partAt, readyLook } from './looks';
 import { drawnWhole } from './gpuTurns';
 
+/** Biome and view settings for inspecting flames. */
 export interface FireOptions {
   biome: BiomeId;
   /** how long the fire is read for (s) */
@@ -942,7 +943,8 @@ export async function fire(lab: Lab, options: FireOptions): Promise<Report> {
     problems.push(`${biome}: from beside it the flames' box is face-on: no hole's end across its faces alone`);
   }
   const logs = logsIn(G.arena.groupOf(G.arena.biome), fire);
-  const overLogs = flames && logs.length && knowsLogs(flames) ? await readFromAbove(lab, fire, flames, logs, canary) : null;
+  const overLogs =
+    flames && logs.length && knowsLogs(flames) ? await readFromAbove(lab, fire, flames, logs, canary) : null;
   if (overLogs) {
     const found = logsFound(overLogs, canary);
     lines.push(found.line);

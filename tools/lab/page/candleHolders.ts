@@ -96,11 +96,13 @@ export function readHeld(held: readonly Held[], lines: string[], problems: strin
     const off = stick.min.y - table.max.y;
     const tipped = sizeOf(stick).y - STICK.rim;
     const seat = taper.min.y - (stick.min.y + STICK.floor);
-    const loose = STICK.bore - (Math.max(sizeOf(taper).x, sizeOf(taper).z) / 2 + offAxis(taper,
-      ...centreOf(stick)));
-    lines.push(`${where}: its stick ${(off * 1000).toFixed(1)} mm off the table's top, ${(tipped * 1000).toFixed(1)} mm `
-      + `over its height; its taper ${(seat * 1000).toFixed(1)} mm off the socket's floor, `
-      + `${(loose * 1000).toFixed(1)} mm inside the bore; ${wax.length} pieces of wax in its dish`);
+    const loose =
+      STICK.bore - (Math.max(sizeOf(taper).x, sizeOf(taper).z) / 2 + offAxis(taper, ...centreOf(stick)));
+    lines.push(
+      `${where}: its stick ${(off * 1000).toFixed(1)} mm off the table's top, ${(tipped * 1000).toFixed(1)} mm ` +
+        `over its height; its taper ${(seat * 1000).toFixed(1)} mm off the socket's floor, ` +
+        `${(loose * 1000).toFixed(1)} mm inside the bore; ${wax.length} pieces of wax in its dish`
+    );
     if (Math.abs(off) > FLAT) {
       problems.push(`${where}: its stick stands ${(Math.abs(off) * 100).toFixed(1)} cm ${off > 0 ? 'over' : 'into'} `
         + 'the table');

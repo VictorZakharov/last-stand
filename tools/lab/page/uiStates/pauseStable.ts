@@ -51,7 +51,8 @@ const STATE: Steps = {
               : !wide ? '' : el.closest('#opt-hdr') ? ' (not in this browser)'
                 : el.closest('#opt-quality') ? ' (Very low)' : ' (100%)';
           }
-          for (const el of buttons) el.classList.toggle('active', wide ? !el.previousElementSibling : !el.nextElementSibling);
+          for (const el of buttons)
+            el.classList.toggle('active', wide ? !el.previousElementSibling : !el.nextElementSibling);
           for (let frame = 0; frame < 4; frame++) {
             await lab.step(1);
             if (wide && frame === 3) {
@@ -74,8 +75,10 @@ const STATE: Steps = {
         for (const el of buttons) el.classList.toggle('active', active.includes(el));
         if (advanced) advanced.open = !!open;
       }
-      lines.push('  ' + page + ' control layout, ' + controls.length + ' measured, max change ' + worst + ' px ' + offender);
-      if (worst > .1) problems.push(shift.name + ' ' + offender + ' by ' + worst + ' px');
+      lines.push(
+        '  ' + page + ' control layout, ' + controls.length + ' measured, max change ' + worst + ' px ' + offender
+      );
+      if (worst > 0.1) problems.push(shift.name + ' ' + offender + ' by ' + worst + ' px');
     }
     pauseTab('performance');
     await lab.step(4);

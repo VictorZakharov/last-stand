@@ -125,7 +125,9 @@ const VIEWS = [
 /** The room's meshes by the start of their names. */
 function meshes(name: string): Mesh[] {
   const found: Mesh[] = [];
-  G.arena.shownGroup().traverse((o: Node) => { if ((o as Mesh).isMesh && o.name.startsWith(name)) found.push(o as Mesh); });
+  G.arena.shownGroup().traverse((o: Node) => {
+    if ((o as Mesh).isMesh && o.name.startsWith(name)) found.push(o as Mesh);
+  });
   return found;
 }
 
@@ -158,9 +160,11 @@ function shownNow(): Shown {
     fall: fade('fall'), seam: fade('seam'), crack: parts.crack?.scale.x ?? 0,
   };
 }
-const said = (s: Shown): string => `${s.shardsLying}/${SHARDS} shards lying, ${s.shardsUp} in orbit, beam `
-  + `${s.beam.toFixed(3)}, the Wardens' top ${s.statuesTop.toFixed(1)} m, the towers' ${s.towersTop.toFixed(1)} m `
-  + `(the water ${-DROP} m), fall ${s.fall.toFixed(2)}, seam ${s.seam.toFixed(2)}, the roof's cleft ${s.crack.toFixed(2)}`;
+const said = (s: Shown): string =>
+  `${s.shardsLying}/${SHARDS} shards lying, ${s.shardsUp} in orbit, beam ` +
+  `${s.beam.toFixed(3)}, the Wardens' top ${s.statuesTop.toFixed(1)} m, the towers' ${s.towersTop.toFixed(1)} m ` +
+  `(the water ${-DROP} m), fall ${s.fall.toFixed(2)}, seam ${s.seam.toFixed(2)}, the roof's cleft ` +
+  `${s.crack.toFixed(2)}`;
 
 /** What of the chamber is awake while it should sleep. */
 function awakeIn(s: Shown): string[] {
@@ -251,7 +255,9 @@ async function tricks(lab: Lab, lines: string[], problems: string[]): Promise<Pi
     await lab.until(() => trickNow?.trick === trick, TRICK_COMES, `lab: the stone never played its ${trick}`);
     await lab.step(TRICK_SEEN);
     const now = trickNow;
-    lines.push(`the stone asked for its ${trick}: ${now ? `${now.trick} at ${(now.share * 100).toFixed(0)}%` : 'none'}`);
+    lines.push(
+      `the stone asked for its ${trick}: ${now ? `${now.trick} at ${(now.share * 100).toFixed(0)}%` : 'none'}`
+    );
     if (now?.trick !== trick) problems.push(`the stone asked for its ${trick} played ${now?.trick ?? 'nothing'}`);
     shots.push(await lab.screen(`chamberwake-trick-${trick}`, [`the stone's ${trick}`]));
     await lab.step(200);
@@ -304,9 +310,11 @@ async function smoothnessNow(lab: Lab): Promise<Smoothness> {
 /** The shards' places as drawn (the world). */
 /** Shard `k` as drawn. */
 const shardOf = (k: number): Mesh => meshes(`shard ${k}`)[0]!;
-const shardsAt = (): Vec3[] => Array.from({ length: SHARDS }, (_v, k) => meshes(`shard ${k}`)[0]!.getWorldPosition(new Vec3()));
+const shardsAt = (): Vec3[] =>
+  Array.from({ length: SHARDS }, (_v, k) => meshes(`shard ${k}`)[0]!.getWorldPosition(new Vec3()));
 
-/** How the dance reads at its two moments: how many shards are off their heap just after the beam, how many round him. */
+/** How the dance reads at its two moments: how many shards are off their
+ * heap just after the beam, how many round him. */
 async function danceRead(lab: Lab): Promise<{ off: number; round: number }> {
   holdChamberWake(BURST.at - 2);
   await lab.step(4);
@@ -483,7 +491,12 @@ export async function chamberWake(lab: Lab, options: ChamberWakeOptions): Promis
       const glyphs = meshes('warden 0 glyph').map(m => (m.material as { opacity: number }).opacity);
       const lit = glyphs.filter(k => k > 0.1).length;
       lines.push(`${t} s, ${lit} of ${glyphs.length} glyphs lit`);
-      if (glyphs.length !== 5 || (t <= 18.7 && lit) || (t === 19.7 && (!lit || lit === 5)) || (t === 21.4 && lit !== 5)) {
+      if (
+        glyphs.length !== 5 ||
+        (t <= 18.7 && lit) ||
+        (t === 19.7 && (!lit || lit === 5)) ||
+        (t === 21.4 && lit !== 5)
+      ) {
         problems.push(`the inscription lit out of sequence at ${t} s`);
       }
       const crystal = meshes('floor crystals').find((m) => m.name === 'floor crystals');
@@ -512,8 +525,9 @@ export async function chamberWake(lab: Lab, options: ChamberWakeOptions): Promis
       if (frame === 45 || frame === 150) moments.push(await lab.screen(`return-${hero.cls.id}-${frame}`, []));
     }
     lines.push(`${hero.cls.id} equipment returned ${raised.toFixed(2)} s after the last shot`);
-    if (hero.cls.id === 'warrior') moments.push(...await pictured(lab, 'awake'));
-    if (raised < CHAMBER_WAKING.back || raised > 2.5) problems.push('equipment failed to return after the camera settled');
+    if (hero.cls.id === 'warrior') moments.push(...(await pictured(lab, 'awake')));
+    if (raised < CHAMBER_WAKING.back || raised > 2.5)
+      problems.push('equipment failed to return after the camera settled');
     return { text: lines.join('\n'), problems, moments };
   }
   if (MOTION.some((canary) => canary === options.canary)) return motionCanary(lab, options.canary as MotionCanary);
@@ -526,7 +540,9 @@ export async function chamberWake(lab: Lab, options: ChamberWakeOptions): Promis
   lines.push(`asleep: ${said(asleep)}`);
   const woke = awakeIn(asleep);
   if (options.canary === 'asleep') {
-    lines.push(`canary: the chamber drawn awake while asleep: ${woke.length ? `caught (${woke.join(', ')})` : 'missed'}`);
+    lines.push(
+      `canary: the chamber drawn awake while asleep: ${woke.length ? `caught (${woke.join(', ')})` : 'missed'}`
+    );
     if (!woke.length) problems.push('canary: an asleep chamber drawn awake went unseen');
     return { text: lines.join('\n'), problems, moments };
   }
@@ -540,8 +556,11 @@ export async function chamberWake(lab: Lab, options: ChamberWakeOptions): Promis
   const first = await beamFirstAt(lab);
   BEAM.at = beamAt;
   const off = first === null ? Infinity : first - SONG_HIT;
-  const firstSaid = first === null ? 'never' : `at ${first.toFixed(4)} s, ${(off * 1000).toFixed(1)} ms from the hit`;
-  lines.push(`the beam's first frame: ${firstSaid} (the song's hit ${SONG_HIT} s, one frame ${(FRAME * 1000).toFixed(1)} ms)`);
+  const firstSaid =
+    first === null ? 'never' : `at ${first.toFixed(4)} s, ${(off * 1000).toFixed(1)} ms from the hit`;
+  lines.push(
+    `the beam's first frame: ${firstSaid} (the song's hit ${SONG_HIT} s, one frame ${(FRAME * 1000).toFixed(1)} ms)`
+  );
   if (options.canary === 'beam') {
     const caught = Math.abs(off) > FRAME;
     lines.push(`canary: the beam moved ${BEAM_SHIFT * 1000} ms off the hit: ${caught ? 'caught' : 'missed'}`);
@@ -566,8 +585,11 @@ export async function chamberWake(lab: Lab, options: ChamberWakeOptions): Promis
   // --- the shots, each at its middle ---
   lines.push('the shots:');
   SHOTS.forEach((shot, k) => {
-    const end = shotEnd(k, false), long = end - shot.at;
-    lines.push(`  ${k + 1}. ${shot.at.toFixed(1)}-${end.toFixed(1)} s (${long.toFixed(1)} s, ${shot.song}): ${shot.what}`);
+    const end = shotEnd(k, false),
+      long = end - shot.at;
+    lines.push(
+      `  ${k + 1}. ${shot.at.toFixed(1)}-${end.toFixed(1)} s (${long.toFixed(1)} s, ${shot.song}): ${shot.what}`
+    );
     if (long > LONGEST_SHOT) problems.push(`shot ${k + 1} lasts ${long.toFixed(1)} s`);
   });
   if (SHOTS.length < 12) problems.push(`only ${SHOTS.length} shots`);

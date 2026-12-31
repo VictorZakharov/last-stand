@@ -102,7 +102,9 @@ export class FightServers {
         lines.push(`servers: ${server.self} runs ${held?.runs ?? 0} run(s), wave ${held?.wave}, `
           + `${held?.heroes.length ?? 0} heroes, ${held?.foes ?? 0} foes, ${held?.hits ?? 0} hit rows`);
         if (held?.heroes.length !== members.length) {
-          problems.push(`servers: ${server.self} holds ${held?.heroes.length ?? 0} heroes, its group ${members.length}`);
+          problems.push(
+            `servers: ${server.self} holds ${held?.heroes.length ?? 0} heroes, its group ${members.length}`
+          );
         }
       }
     }

@@ -100,7 +100,11 @@ async function triedAt(lab: Lab, wave: number, canary: boolean, moments: Picture
   settleCamera(G.player.pos);
   await lab.step(SETTLE);
   // (the canary: the lock says the other state's words)
-  if (canary) lockRoom('trials', () => { saySealed(want === 'hollis' ? 'wave' : 'hollis'); return '\u0000handled'; });
+  if (canary)
+    lockRoom('trials', () => {
+      saySealed(want === 'hollis' ? 'wave' : 'hollis');
+      return '\u0000handled';
+    });
   const floatsBefore = floatersShown();
   await lab.step(HOLD, () => ({ keys: ['e'] }));
   const floated = floatersShown() - floatsBefore;
@@ -172,7 +176,8 @@ async function triedAt(lab: Lab, wave: number, canary: boolean, moments: Picture
     openTalk('scholar');
     await lab.step(3);
     const first = talkOffered()[0];
-    if (first?.to !== 'key' || !String(first.text).includes('Sunken Door')) problems.push('Hollis did not offer the key first');
+    if (first?.to !== 'key' || !String(first.text).includes('Sunken Door'))
+      problems.push('Hollis did not offer the key first');
     moments.push(await lab.screen('sealeddoor-reply', ['the door tried, the key offered first']));
     closeTalk();
     trialsOf().started = true;

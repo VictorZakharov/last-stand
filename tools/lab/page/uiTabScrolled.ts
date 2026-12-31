@@ -75,6 +75,7 @@ export async function openTabScrolled(lab: Lab): Promise<void> {
   await lab.step(SETTLE_FRAMES);
 }
 
+/** Reset the pause menu after checking a scrolled tab. */
 export function closeTabScrolled(): void {
   unplant?.();
   unplant = null;
@@ -103,9 +104,14 @@ async function endsAtItsLastRow(lab: Lab, tab: PauseTab): Promise<{ line: string
   const { last } = rowsOf(tab);
   const blank = view.bottom - last.bottom;
   const most = FOOT_ROOM * uiScales[panel.scaled] + SLACK_PX;
-  const said = `${tab} scrolled to its end (${scrolled.toFixed(0)} px): ${blank.toFixed(0)} px blank under its last row`;
+  const said = `${tab} scrolled to its end (${scrolled.toFixed(0)} px): ${
+    blank.toFixed(0)
+  } px blank under its last row`;
   const over = blank > most;
-  return { line: `  ${said}`, problem: over ? `pauseTabScrolled: blank room: ${said}, at most ${most.toFixed(0)}` : undefined };
+  return {
+    line: `  ${said}`,
+    problem: over ? `pauseTabScrolled: blank room: ${said}, at most ${most.toFixed(0)}` : undefined,
+  };
 }
 
 /** Each tab chosen after the one before was scrolled to its end: shown from its top, and ending at its last row. */

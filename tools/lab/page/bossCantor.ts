@@ -58,7 +58,9 @@ export async function cantorLook(lab: Lab, cantor: Enemy, lines: string[], probl
   try {
     // (views by the hero: he faces it, so `back` is its front and `front` its back)
     const whole = { at: spot.clone().setY(LOOK_Y), distance: LOOK_FROM };
-    moments.push(lab.picture('Cantor front and back', ['back', 'front'], ['the Cantor from its front and its back'], whole));
+    moments.push(
+      lab.picture('Cantor front and back', ['back', 'front'], ['the Cantor from its front and its back'], whole)
+    );
     moments.push(lab.picture('Cantor sides', ['left', 'right'], ['the Cantor from both sides'], whole));
     moments.push(lab.picture('Cantor skull', ['back', 'left', 'right'], ['its skull close: its face and both sides'],
       { at: skullOf(cantor), distance: SKULL_FROM }));
@@ -67,6 +69,7 @@ export async function cantorLook(lab: Lab, cantor: Enemy, lines: string[], probl
   }
   const count = trianglesOf(cantor.model.root);
   lines.push(`cantorLook: the Cantor draws ${count} triangles (at most ${CANTOR_TRIANGLES})`);
-  if (count > CANTOR_TRIANGLES) problems.push(`cantorLook: the Cantor's model draws ${count} triangles, over ${CANTOR_TRIANGLES}`);
+  if (count > CANTOR_TRIANGLES)
+    problems.push(`cantorLook: the Cantor's model draws ${count} triangles, over ${CANTOR_TRIANGLES}`);
   return moments;
 }

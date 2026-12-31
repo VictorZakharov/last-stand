@@ -2,7 +2,8 @@
 // is still like a catapult and rotates its axis. It looks unnatural", then "make a floating bell"). It hangs in the air
 // from its crown and swings as a pendulum about its crown's one axis, building and dying away with its weight, and it
 // never spins about its own upright. Read off the bell's own joint as its crowd draws it (models/bellWarden.ts
-// `userData.bell`, under `userData.hover`), frame by frame through a toll at the hero: the bell's turn about its crown's
+// `userData.bell`, under `userData.hover`), frame by frame through a toll
+// at the hero: the bell's turn about its crown's
 // axis, its turn off that axis, its swing's angular acceleration (a catapult's fling is a jolt: a pendulum's is its
 // swing times its rate squared), and the whole body's turn about the upright while it tolls (none: it hangs still to
 // toll); pictured from its side as it goes. `--canary` swings it as a catapult (four times as far).
@@ -46,14 +47,19 @@ function readBell(boss: Enemy): Read {
 /** The largest second difference of a series over the frame's time (per second squared). */
 function mostJolt(values: number[]): number {
   let most = 0;
-  for (let i = 1; i < values.length - 1; i++) most = Math.max(most, Math.abs(values[i + 1] - 2 * values[i] + values[i - 1]) * FPS * FPS);
+  for (let i = 1; i < values.length - 1; i++)
+    most = Math.max(most, Math.abs(values[i + 1] - 2 * values[i] + values[i - 1]) * FPS * FPS);
   return most;
 }
 
 /** The largest change of an angle a frame, per second. */
 function mostTurn(values: number[]): number {
   let most = 0;
-  for (let i = 1; i < values.length; i++) most = Math.max(most, Math.abs(Math.atan2(Math.sin(values[i] - values[i - 1]), Math.cos(values[i] - values[i - 1]))) * FPS);
+  for (let i = 1; i < values.length; i++)
+    most = Math.max(
+      most,
+      Math.abs(Math.atan2(Math.sin(values[i] - values[i - 1]), Math.cos(values[i] - values[i - 1]))) * FPS
+    );
   return most;
 }
 
@@ -97,20 +103,35 @@ async function toll(lab: Lab, boss: Enemy, lines: string[], problems: string[]):
     if (shots.length && read.share >= shots[0]) {
       const share = shots.shift()!;
       const at = boss.pos.clone().setY(3);
-      moments.push(lab.picture(`swing toll ${share.toFixed(2)}`, ['left'], [`the toll at ${share.toFixed(2)} of its action, from its side`], { at, distance: SEEN_FROM }));
+      moments.push(
+        lab.picture(
+          `swing toll ${share.toFixed(2)}`,
+          ['left'],
+          [`the toll at ${share.toFixed(2)} of its action, from its side`],
+          { at, distance: SEEN_FROM }
+        )
+      );
     }
   }
   const swings = reads.map((read) => read.swing);
   const off = Math.max(...reads.map((read) => read.off)) * 180 / Math.PI;
   const jolt = mostJolt(swings);
-  const turn = mostTurn(reads.map((read) => read.facing));
-  const back = Math.min(...swings), forth = Math.max(...swings);
-  lines.push(`swing: a toll over ${reads.length} frames: the bell from ${fixed(deg(back))} to ${fixed(deg(forth))} degrees about its crown, `
-    + `${fixed(off, 2)} degrees off its axis at most, its swing's jolt ${fixed(jolt)} rad/s², the body turning ${fixed(turn, 3)} rad/s`);
+  const turn = mostTurn(reads.map(read => read.facing));
+  const back = Math.min(...swings),
+    forth = Math.max(...swings);
+  lines.push(
+    `swing: a toll over ${reads.length} frames: the bell from ${fixed(deg(back))} to ${
+      fixed(deg(forth))
+    } degrees about its crown, ` +
+      `${fixed(off, 2)} degrees off its axis at most, its swing's jolt ${fixed(jolt)} rad/s², the body turning ` +
+      `${fixed(turn, 3)} rad/s`
+  );
   if (reads.length < 10) problems.push(`swing: the toll lasted ${reads.length} frames`);
   if (off > OFF_AXIS_MOST) problems.push(`swing: the bell turned ${fixed(off, 2)} degrees off its crown's axis`);
-  if (jolt > JOLT_MOST) problems.push(`swing: the bell's swing jolted ${fixed(jolt)} rad/s², a catapult's fling, over ${JOLT_MOST}`);
-  if (turn > TOLL_TURN_MOST) problems.push(`swing: the body turned ${fixed(turn, 3)} rad/s as it tolled, over ${TOLL_TURN_MOST}`);
+  if (jolt > JOLT_MOST)
+    problems.push(`swing: the bell's swing jolted ${fixed(jolt)} rad/s², a catapult's fling, over ${JOLT_MOST}`);
+  if (turn > TOLL_TURN_MOST)
+    problems.push(`swing: the body turned ${fixed(turn, 3)} rad/s as it tolled, over ${TOLL_TURN_MOST}`);
   return moments;
 }
 

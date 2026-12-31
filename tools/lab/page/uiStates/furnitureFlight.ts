@@ -88,6 +88,7 @@ async function visit(lab: Lab, id: Pavilion, film: boolean, lines: string[]) {
     feet.getWorldPosition(new Vec3()).distanceTo(start) > .16) throw new Error('Missed flight: ' + lines.at(-1));
 }
 
+/** Follow the lantern as it leaves its perch. */
 export async function lantern(lab: Lab, film: boolean) {
   stageCamera(null, true);
   writeHome({ lantern: spot });
@@ -113,12 +114,17 @@ export async function lantern(lab: Lab, film: boolean) {
   }
 }
 
+/** Build UI steps for moving furniture in the specified order. */
 export function flights({ film, order }: { film: boolean; order: number }): Steps {
   return furnitureState({
     order, screen: '800x450@1',
     async run(lab, found) {
       const next = document.querySelector<HTMLElement>('#decor-buy .db-next')!;
-      for (let i = 0; i < 4 && !document.querySelector('.db-card .db-action') && !next.classList.contains('hidden'); i++) {
+      for (
+        let i = 0;
+        i < 4 && !document.querySelector('.db-card .db-action') && !next.classList.contains('hidden');
+        i++
+      ) {
         await lab.clickOn(next);
         await waitCards(lab);
       }
@@ -128,7 +134,9 @@ export function flights({ film, order }: { film: boolean; order: number }): Step
         await lab.step(8);
       }
       await shot(lab, 'flight-shop');
-      const dismiss = everyFrame(lab, () => document.querySelector<HTMLButtonElement>('#perf-ask.asking .pa-later')?.click());
+      const dismiss = everyFrame(lab, () =>
+        document.querySelector<HTMLButtonElement>('#perf-ask.asking .pa-later')?.click()
+      );
       try {
         await inHome(lab, async () => {
           for (const id of birds) {

@@ -57,7 +57,8 @@ const SLIVERS = { count: 4, wide: 0.006, off: 0.1 };
 const SETTLE = 4;
 /** `lit`'s even light: a white ambient light's strength, as a soft overcast day lights a thing all round */
 const EVEN_LIGHT = 1.6;
-/** where the hero waits out of the pictures, outside (m aside of the door, out from it) and inside (the room's frame) */
+/** where the hero waits out of the pictures, outside (m aside of the door,
+ * out from it) and inside (the room's frame) */
 const HERO_ASIDE = 4.5;
 
 /** One side of a door: where its leaf's middle is, the way out of its face, and how its patch's corners are laid. */
@@ -198,7 +199,14 @@ export function wholeDoor(door: DoorSide): Vec3[] {
   const foot = door.corners[0].clone().addScaledVector(along, PATCH.half).setY(door.corners[0].y - PATCH.foot - 0.15);
   const reach = 1.0;
   const high = 2.75;
-  return [-1, 1].flatMap((s) => [0, high].map((up) => foot.clone().addScaledVector(along, s * reach).setY(foot.y + up)));
+  return [-1, 1].flatMap(s =>
+    [0, high].map(up =>
+      foot
+        .clone()
+        .addScaledVector(along, s * reach)
+        .setY(foot.y + up)
+    )
+  );
 }
 
 /** What `doors` read: a line a door's side, its problems, its pictures, and whether its canary was caught. */

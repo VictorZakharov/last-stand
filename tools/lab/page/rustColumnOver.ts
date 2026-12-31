@@ -135,7 +135,8 @@ async function readColumn(lab: Lab): Promise<[number[], Pictured]> {
 
 const percents = (lefts: number[]): string => lefts.map((left) => Math.round(left * 100)).join(' ');
 
-/** The column over him held to a ghost all the way up (pictured as played where it isn't), and its canary: by its hole round him (`rust.columnsWhole`
+/** The column over him held to a ghost all the way up (pictured as played where it isn't),
+ * and its canary: by its hole round him (`rust.columnsWhole`
  *  0), its shaft gone at his height and its capital whole, which must read as heights that differ. */
 export async function columnOverHim(lab: Lab): Promise<[Checked, Pictured[]]> {
   const [lefts, pictured] = await readColumn(lab);
@@ -151,7 +152,8 @@ export async function columnOverHim(lab: Lab): Promise<[Checked, Pictured[]]> {
   try {
     const [holed] = await readColumn(lab);
     const holedDiffer = holed.length ? Math.max(...holed) - Math.min(...holed) : 0;
-    if (holedDiffer < CANARY_DIFFER) wrong.push(`canary: by its hole round him its heights read alike (${percents(holed)})`);
+    if (holedDiffer < CANARY_DIFFER)
+      wrong.push(`canary: by its hole round him its heights read alike (${percents(holed)})`);
   } finally {
     RUST.tune.columnsWhole = 1;
   }

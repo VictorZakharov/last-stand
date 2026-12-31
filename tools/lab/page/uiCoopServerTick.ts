@@ -12,6 +12,7 @@ export const TICK_CANARY: Planted = { name: 'ticking Dedicated server moved', wh
 
 /** The old page has no kit to plant the shift in. */
 let planted = false;
+/** Include the dedicated server toggle faults in the UI checks. */
 export function tickCanaries(others: Planted[]): Planted[] {
   return planted ? [...others, TICK_CANARY] : others;
 }

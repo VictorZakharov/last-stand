@@ -19,6 +19,7 @@ import {
 } from './handoverServer';
 import type { Fixture, Lab, Report } from './lab';
 
+/** Network conditions for handing over an active fight. */
 export interface HandoverOptions {
   fixture: Fixture;
   /** The fight handed on as it was before, which every case must catch. */

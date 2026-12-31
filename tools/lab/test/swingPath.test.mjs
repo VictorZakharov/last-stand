@@ -13,7 +13,8 @@ const UP = new Vec3(0, 1, 0);
 const LET_GO = 0.077;
 
 /** A swing's steps: the grip swept round the pivot across the view, its elbow hung below the line to it, and turned
- *  over to above it from `flipAt` on (a share, or never); the lower grip `lowerPast(share)` past the other arm's reach. */
+ *  over to above it from `flipAt` on (a share, or never); the lower grip
+ * `lowerPast(share)` past the other arm's reach. */
 function stepsOf({ flipAt = 2, lowerPast = () => -0.1 } = {}) {
   return pathShares().map((share) => {
     const angle = (share - 0.5) * Math.PI;

@@ -1,6 +1,7 @@
 // tools/lab ui `talk` and `talkTouch`: the talk with the library's Brother Hollis (src/ui/talk.ts) at each screen size,
 // on the briefing of his hunt for a hero past wave 10 (the most he says), by
-// the mouse's screen and on touch, in his library. The screen and every reply within the window, each reply the element at its
+// the mouse's screen and on touch, in his library. The screen and every reply
+// within the window, each reply the element at its
 // middle, his name and words shown; on touch each reply a finger's height. Its canary makes the talk twice the
 // window's height, which must be found.
 import { closeTalk, openTalk } from '../../../src/ui/screens/talk/talk';
@@ -33,7 +34,8 @@ export async function portraitWaited(lab: Lab, id: FolkId = 'scholar'): Promise<
   void portrait(id);
   let frames = 0;
   while (!portraitMade(id)) {
-    if (window.__labClock.realNow() > giveUp) throw new Error(`lab: his portrait was never made (${PORTRAIT_MS / 1000} s)`);
+    if (window.__labClock.realNow() > giveUp)
+      throw new Error(`lab: his portrait was never made (${PORTRAIT_MS / 1000} s)`);
     await lab.step(1);
     await realWait(5);
     frames++;
@@ -53,12 +55,16 @@ export async function openTalkState(lab: Lab, touch: boolean): Promise<void> {
   enterRoom('library');
   await lab.until(() => G.arena.room === 'library', ROOM_FRAMES, 'the library never opened');
   delete G.profile.talk;
-  Object.assign(G.profile.records, { runs: Math.max(1, G.profile.records.runs), bestWave: Math.max(10, G.profile.records.bestWave) });
+  Object.assign(G.profile.records, {
+    runs: Math.max(1, G.profile.records.runs),
+    bestWave: Math.max(10, G.profile.records.bestWave),
+  });
   openTalk('scholar');
   // (the camera flown to him)
   await lab.step(FLOWN);
 }
 
+/** Close the villager conversation fixture. */
 export function closeTalkState(): void {
   closeTalk();
   leaveRoom();
@@ -77,11 +83,17 @@ export async function talkShown(state: string, canary: boolean, lab: Lab): Promi
 
 function laidOut(state: string, touch: boolean): TouchFound {
   const problems: string[] = [];
-  const within = (r: DOMRect) => r.width > 0 && r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
+  const within = (r: DOMRect) =>
+    r.width > 0 && r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
   const box = boxOf(document.querySelector('#talk .tk-box')!);
-  if (!within(box)) problems.push(`${state}: ${TALK_CANARY.name} (${box.left.toFixed(0)},${box.top.toFixed(0)} to ${box.right.toFixed(0)},${box.bottom.toFixed(0)})`);
+  if (!within(box))
+    problems.push(
+      `${state}: ${TALK_CANARY.name} (${box.left.toFixed(0)},${box.top.toFixed(0)} to ${box.right.toFixed(0)},` +
+      `${box.bottom.toFixed(0)})`
+    );
   for (const what of ['.tk-name', '.tk-says']) {
-    if (!within(boxOf(document.querySelector(`#talk ${what}`)!))) problems.push(`${state}: ${what} isn't shown within the window`);
+    if (!within(boxOf(document.querySelector(`#talk ${what}`)!)))
+      problems.push(`${state}: ${what} isn't shown within the window`);
   }
   // (a phone held sideways has the × for its way out, Leave drawn nowhere)
   const replies = [...document.querySelectorAll<HTMLElement>('#talk .tk-reply')]
@@ -99,10 +111,16 @@ function laidOut(state: string, touch: boolean): TouchFound {
     else if (elementUnder(r.left + r.width / 2, r.top + r.height / 2)?.closest('.tk-reply') !== b) {
       problems.push(`${state}: the reply "${name}" isn't the element at its middle`);
     }
-    if (touch && r.height < FINGER_PX) problems.push(`${state}: the reply "${name}" is ${r.height.toFixed(0)} css px tall (a finger's ${FINGER_PX})`);
+    if (touch && r.height < FINGER_PX)
+      problems.push(
+        `${state}: the reply "${name}" is ${r.height.toFixed(0)} css px tall (a finger's ${FINGER_PX})`
+      );
   }
   if (!replies.length) problems.push(`${state}: no reply offered to a hero with the hunt to take`);
-  const lines = [`  the screen ${box.width.toFixed(0)}x${box.height.toFixed(0)} css px at ${box.left.toFixed(0)},${box.top.toFixed(0)}, `
-    + `${replies.length} replies, the shortest ${shortest.toFixed(0)} css px tall`];
+  const lines = [
+    `  the screen ${box.width.toFixed(0)}x${box.height.toFixed(0)} css px at ${box.left.toFixed(0)},` +
+    `${box.top.toFixed(0)}, ` +
+      `${replies.length} replies, the shortest ${shortest.toFixed(0)} css px tall`,
+  ];
   return { lines, problems };
 }

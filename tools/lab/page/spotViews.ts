@@ -9,7 +9,18 @@
 // so every spot at every screen costs seconds. The shots of the spots it names are pictured, and `--pictures` pictures
 // every spot at 1920x1080. Under each ledger stack, nothing of the room may stand above the floor (`spotGround.ts`).
 // `--canary` stands a box between the first spot and its camera and a slab under the first stack, each to be caught.
-import { Box3, Material, Mesh, NormalBlending, Node, Raycaster, UnlitMaterial, Vec3, boundsOf, shapes } from './sceneApi.ts';
+import {
+  Box3,
+  Material,
+  Mesh,
+  NormalBlending,
+  Node,
+  Raycaster,
+  UnlitMaterial,
+  Vec3,
+  boundsOf,
+  shapes,
+} from './sceneApi.ts';
 import { boxOf, type Lab, type Pictured, type Report } from './lab';
 import { G } from '../../../src/state';
 import {
@@ -30,6 +41,7 @@ import { SCREENS } from './decorMenuText';
 import { plantUnderStack, underStacks } from './spotGround';
 import { standingSpots } from './standingSpots';
 
+/** Display spots and dialog views to inspect in the player’s home. */
 export interface SpotViewsOptions {
   /** stand a box between the first spot and its camera, which must be caught */
   canary?: boolean;
@@ -191,7 +203,8 @@ function viewOf(spot: SpotId, id: DecorId, chunks: Mesh[], caster: Raycaster, sc
       seen.by.add(nameOf(hit.object as Mesh));
     }
     const at = projected(point, shot.pos, shot.look, shot.fov);
-    const inside = at.ahead && at.x > MARGIN && at.x < open.right - MARGIN && at.y > MARGIN && at.y < open.foot - MARGIN;
+    const inside =
+      at.ahead && at.x > MARGIN && at.x < open.right - MARGIN && at.y > MARGIN && at.y < open.foot - MARGIN;
     if (!inside) seen.off++;
   }
   return seen;
@@ -233,7 +246,9 @@ async function pictureShot(lab: Lab, spot: SpotId, id: DecorId, why: string): Pr
   showHomeDecor(new Map([[spot, id]]), false);
   stageCamera(spotShot(spot, id, innerWidth / innerHeight, coveredNow()), true);
   await lab.step(PICTURE_SETTLE);
-  return lab.screen(`spotview-${spot}-${id}-${innerWidth}x${innerHeight}`, [`${DISPLAY_SPOTS[spot].name} with the ${id}: ${why}`]);
+  return lab.screen(`spotview-${spot}-${id}-${innerWidth}x${innerHeight}`, [
+    `${DISPLAY_SPOTS[spot].name} with the ${id}: ${why}`,
+  ]);
 }
 
 /** A line for a view with something wrong in it. */
@@ -308,12 +323,19 @@ export async function spotViews(lab: Lab, options: SpotViewsOptions): Promise<Re
   G.profile.decor = kept.decor;
   G.profile.decorShown = kept.decorShown;
   showHomeDecor(arrangementOf(G.profile));
-  lines.push(`tested on each spot: the tallest and the widest curio (${[...new Set([...tested.values()].flat())].join(', ')})`);
+  lines.push(
+    `tested on each spot: the tallest and the widest curio (${[...new Set([...tested.values()].flat())].join(', ')})`
+  );
   if (!options.canary) return { text: lines.join('\n'), problems, moments };
-  const caught = problems.some((p) => p.startsWith(first) && p.includes('the canary\'s box'));
-  const slabCaught = problems.some((p) => p.includes('the canary\'s slab'));
-  lines.push(`canary: a box between ${first} and its camera ${caught ? 'caught' : 'missed'}, a slab under the first `
-    + `stack ${slabCaught ? 'caught' : 'missed'}`);
-  const missed = [...(caught ? [] : ['the canary\'s box went unseen']), ...(slabCaught ? [] : ['the canary\'s slab went unseen'])];
+  const caught = problems.some(p => p.startsWith(first) && p.includes("the canary's box"));
+  const slabCaught = problems.some(p => p.includes("the canary's slab"));
+  lines.push(
+    `canary: a box between ${first} and its camera ${caught ? 'caught' : 'missed'}, a slab under the first ` +
+      `stack ${slabCaught ? 'caught' : 'missed'}`
+  );
+  const missed = [
+    ...(caught ? [] : ["the canary's box went unseen"]),
+    ...(slabCaught ? [] : ["the canary's slab went unseen"]),
+  ];
   return { text: lines.join('\n'), problems: missed, moments };
 }

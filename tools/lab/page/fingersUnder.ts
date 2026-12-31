@@ -94,7 +94,8 @@ function digitsOf(hand: Hand): [string, Digit][] {
   return [...fingers, ['thumb', hand.thumb]];
 }
 
-/** How deep a digit's lowest ball (each joint and its tip, at its radius) is under the ground (m; less than 0 above). */
+/** How deep a digit's lowest ball (each joint and its tip, at its radius)
+ * is under the ground (m; less than 0 above). */
 function digitDepth(digit: Digit): number {
   const joints = digit.j.map((joint) => ballDepth(joint, _tipAt.set(0, 0, 0), digit.r));
   const last = digit.j[digit.j.length - 1];

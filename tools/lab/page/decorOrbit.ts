@@ -154,7 +154,9 @@ function twoRoomMaterials(): [LitMaterial, LitMaterial] {
   const apart = (a: LitMaterial, b: LitMaterial): number =>
     Math.abs(a.color.r - b.color.r) + Math.abs(a.color.g - b.color.g) + Math.abs(a.color.b - b.color.b);
   const first = found[0];
-  const second = found.slice(1).reduce((best, material) => (apart(first, material) > apart(first, best) ? material : best));
+  const second = found
+    .slice(1)
+    .reduce((best, material) => (apart(first, material) > apart(first, best) ? material : best));
   return [first, second];
 }
 
@@ -212,7 +214,8 @@ function orbitPictured(lab: Lab, id: DecorId, spot: SpotId, at: Vec3, facing: nu
   builtRoom('home').cutAway(at.clone().addScaledVector(from(0, top.pitch), top.distance));
   const close = { at, distance: 1.2, fov: 30 };
   const aims: Parameters<typeof shot>[3] = {};
-  for (const view of views) aims[`from the ${view.name}`] = { at, from: from(0, view.pitch), distance: view.distance, fov: view.fov };
+  for (const view of views)
+    aims[`from the ${view.name}`] = { at, from: from(0, view.pitch), distance: view.distance, fov: view.fov };
   for (const deg of [0, 1, 2]) aims[`close, ${deg} deg`] = { ...close, from: from(deg, SHOULDER.pitch) };
   return shot(lab, `orbit-${id}-${spot}`, [`${DECOR[id].name} on ${spot}, turned as the view turns`], aims);
 }
@@ -225,7 +228,8 @@ function filmTile(frame: Canvas, view: string): Tile {
     for (let x = 0; x < image.width; x++) {
       const from = ((frame.height - 1 - Math.floor(y / scale)) * frame.width + Math.floor(x / scale)) * 4;
       const to = (y * image.width + x) * 4;
-      for (let channel = 0; channel < 3; channel++) image.data[to + channel] = Math.min(255, frame.pixels[from + channel] * 255);
+      for (let channel = 0; channel < 3; channel++)
+        image.data[to + channel] = Math.min(255, frame.pixels[from + channel] * 255);
       image.data[to + 3] = 255;
     }
   }
@@ -243,8 +247,12 @@ function partsRead(lab: Lab, piece: Node, at: Vec3, facing: number, view: View):
     const { flicker, pixels } = turnedRound(lab, piece, at, facing, view, STEP_DEG, mesh);
     const material = mesh.material as LitMaterial;
     const colour = material.color ? `#${material.color.getHexString()}` : 'unlit';
-    return { flicker, said: `${mesh.name || `mesh ${k}`} (${colour}, ${(material as { roughness?: number }).roughness ?? '-'} rough) `
-      + `${(flicker * 100).toFixed(2)}% of ${pixels} px` };
+    return {
+      flicker,
+      said:
+        `${mesh.name || `mesh ${k}`} (${colour}, ${(material as { roughness?: number }).roughness ?? '-'} rough) ` +
+        `${(flicker * 100).toFixed(2)}% of ${pixels} px`,
+    };
   });
   return read.sort((a, b) => b.flicker - a.flicker).map((part) => part.said).join(', ');
 }
@@ -274,8 +282,13 @@ async function orbitAt(lab: Lab, id: DecorId, spot: SpotId, views: View[], canar
       const turned = turnedRound(lab, shown.piece, at, facing, view, STEP_DEG, shown.piece, film, frames);
       reads.push({ id, spot, view: view.name, ...turned, still });
       if (moments && view === views[0]) {
-        moments.push({ label: `orbit-film-${id}-${spot}`, notes: [`${DECOR[id].name} on ${spot} from the top, a degree a frame, `
-          + `each pixel ${FILM.enlarged} times`], tiles: film.map((frame, k) => filmTile(frame, `${k} deg`)) });
+        moments.push({
+          label: `orbit-film-${id}-${spot}`,
+          notes: [
+            `${DECOR[id].name} on ${spot} from the top, a degree a frame, ` + `each pixel ${FILM.enlarged} times`,
+          ],
+          tiles: film.map((frame, k) => filmTile(frame, `${k} deg`)),
+        });
       }
     }
     if (moments) {
@@ -299,7 +312,11 @@ const said = (read: OrbitRead): string =>
 export async function piecesOrbited(lab: Lab, f: Findings, ids: readonly DecorId[], canary: boolean): Promise<void> {
   await goInto(lab, 'home');
   const views: View[] = [await topView(lab), { name: 'shoulder', ...SHOULDER, fov: G.camera.fov }];
-  f.lines.push(`the room's top view: ${views[0].distance.toFixed(2)} m off, ${(views[0].pitch * 180 / Math.PI).toFixed(0)} deg down`);
+  f.lines.push(
+    `the room's top view: ${views[0].distance.toFixed(2)} m off, ${
+      ((views[0].pitch * 180) / Math.PI).toFixed(0)
+    } deg down`
+  );
   // (a few pieces on a spot of every kind; the whole pool on the kinds most stand on, each also on its own spot)
   const spots = ids.length <= FEW ? spotsOfEachKind() : WIDE_SPOTS;
   const reads: OrbitRead[] = [];
@@ -316,8 +333,10 @@ export async function piecesOrbited(lab: Lab, f: Findings, ids: readonly DecorId
     const plated = await orbitAt(lab, ids[0], spots[0], views, true, f.moments);
     const alone = reads.filter((read) => read.id === ids[0] && read.spot === spots[0]);
     const caught = plated.some((read, k) => read.flicker > alone[k].flicker + MORE);
-    f.lines.push(`canary: the ${ids[0]} on ${spots[0]} with two plates fighting on its top: ${plated.map(said).join(', ')}`);
-    if (!caught) f.problems.push('canary: the plates fighting on a piece\'s top went unseen');
+    f.lines.push(
+      `canary: the ${ids[0]} on ${spots[0]} with two plates fighting on its top: ${plated.map(said).join(', ')}`
+    );
+    if (!caught) f.problems.push("canary: the plates fighting on a piece's top went unseen");
   }
   showHomeDecor(new Map());
   const worst = [...reads].sort((a, b) => b.flicker - a.flicker);

@@ -71,7 +71,8 @@ const TALLER_BY = 0.5;
 /** how low the camera must stay while the ceiling's drawn (m: its ridge beam's underside, world/rooms.ts; over it,
  *  a beam came between it and him and cut his head off, Victor's review) */
 const UNDER_BEAMS = HOUSES.home.high - RIDGE_UNDER;
-/** the loft's floor's underside, its joists' (m: world/homeLoft.ts `FLOOR`), which the camera under it must stay under */
+/** the loft's floor's underside, its joists' (m: world/homeLoft.ts
+ * `FLOOR`), which the camera under it must stay under */
 const UNDERSIDE = LOFT.top - 0.06 - 0.18;
 /** how near the camera may come to the middle of his head over the shoulder (m: a head's half and a hand) */
 const HEAD_CLEAR = 0.3;
@@ -131,8 +132,13 @@ const near = (at: Vec3, [x, z]: readonly [number, number]): boolean => Math.hypo
 /** the walks, from the room up onto the loft and along it, and at each edge */
 const WALKS: readonly Walk[] = [
   {
-    name: 'up the stair from the room', from: [STAIR_X, FOOT + 0.9], facing: Math.PI, to: [STAIR_X, ON_LOFT], toFloor: TOP,
-    stair: true, ends: (at) => (at.z < FRONT - 0.2 && onLoft(at) ? null : 'never came up onto the loft'),
+    name: 'up the stair from the room',
+    from: [STAIR_X, FOOT + 0.9],
+    facing: Math.PI,
+    to: [STAIR_X, ON_LOFT],
+    toFloor: TOP,
+    stair: true,
+    ends: at => (at.z < FRONT - 0.2 && onLoft(at) ? null : 'never came up onto the loft'),
   },
   {
     name: 'along the loft to its middle', from: [STAIR_X, ON_LOFT], up: true, facing: Math.PI / 2, to: [1.2, ON_LOFT],
@@ -159,8 +165,12 @@ const WALKS: readonly Walk[] = [
     ends: (at) => (near(at, [TABLE_GAP[0], -0.5]) && onRoom(at) ? null : 'never came between the table and the stair'),
   },
   {
-    name: 'onto the stair\'s head from under the loft', from: [STAIR_X, -2.4], facing: 0, to: [STAIR_X, 0.5], straight: true,
-    ends: (at) => (at.z <= FRONT - KEPT && onRoom(at) ? null : 'came up onto the stair from under it'),
+    name: "onto the stair's head from under the loft",
+    from: [STAIR_X, -2.4],
+    facing: 0,
+    to: [STAIR_X, 0.5],
+    straight: true,
+    ends: at => (at.z <= FRONT - KEPT && onRoom(at) ? null : 'came up onto the stair from under it'),
   },
   {
     name: 'off the stair\'s west side', from: [STAIR_X, -0.2], facing: -Math.PI / 2, to: [-4.3, -0.2], straight: true,
@@ -260,19 +270,35 @@ function floorRead(): Read {
   const loftAt: [number, number][] = [[0, -2.5], [3.5, -3.3], [X0 + 0.2, -3.4], [HX - 0.2, FRONT - 0.1]];
   const up = onStorey(true, () => heightsAt(loftAt));
   const under = onStorey(false, () => heightsAt(loftAt));
-  const down = heightsAt([[0, 0], [0, FRONT + 0.15], [X0 - 0.3, -2.5], [X1 + 0.3, 0.5]]);
-  const stepsOn = (aloft: boolean): number[] => onStorey(aloft, () =>
-    Array.from({ length: LOFT.stair.steps }, (_, k) => groundHeight(STAIR_X, FOOT - (k + 0.5) * RUN)));
-  const steps = stepsOn(false), stepsUp = stepsOn(true);
-  if (up.some((h) => Math.abs(h - TOP) > 1e-3)) problems.push(`the loft's floor reads ${up.map(m)} where it's ${TOP}`);
-  if (under.some((h) => Math.abs(h) > 1e-3)) problems.push(`the floor under the loft reads ${under.map(m)} where it's 0`);
-  if (down.some((h) => Math.abs(h) > 1e-3)) problems.push(`the room's floor reads ${down.map(m)} where it's 0`);
-  [steps, stepsUp].forEach((list, floor) => list.forEach((h, k) => {
-    const should = (k + 1) * RISE;
-    if (Math.abs(h - should) > 1e-3) problems.push(`step ${k + 1} reads ${m(h)} m where it's ${m(should)} (${floor ? 'from the loft' : 'from the room'})`);
-  }));
-  const line = `the floor: the loft's ${up.map(m).join(', ')}, under it ${under.map(m).join(', ')}, `
-    + `the room's ${down.map(m).join(', ')}, the steps ${steps.map(m).join(' ')}`;
+  const down = heightsAt([
+    [0, 0],
+    [0, FRONT + 0.15],
+    [X0 - 0.3, -2.5],
+    [X1 + 0.3, 0.5],
+  ]);
+  const stepsOn = (aloft: boolean): number[] =>
+    onStorey(aloft, () =>
+      Array.from({ length: LOFT.stair.steps }, (_, k) => groundHeight(STAIR_X, FOOT - (k + 0.5) * RUN))
+    );
+  const steps = stepsOn(false),
+    stepsUp = stepsOn(true);
+  if (up.some(h => Math.abs(h - TOP) > 1e-3))
+    problems.push(`the loft's floor reads ${up.map(m)} where it's ${TOP}`);
+  if (under.some(h => Math.abs(h) > 1e-3))
+    problems.push(`the floor under the loft reads ${under.map(m)} where it's 0`);
+  if (down.some(h => Math.abs(h) > 1e-3)) problems.push(`the room's floor reads ${down.map(m)} where it's 0`);
+  [steps, stepsUp].forEach((list, floor) =>
+    list.forEach((h, k) => {
+      const should = (k + 1) * RISE;
+      if (Math.abs(h - should) > 1e-3)
+        problems.push(
+          `step ${k + 1} reads ${m(h)} m where it's ${m(should)} (${floor ? 'from the loft' : 'from the room'})`
+        );
+    })
+  );
+  const line =
+    `the floor: the loft's ${up.map(m).join(', ')}, under it ${under.map(m).join(', ')}, ` +
+    `the room's ${down.map(m).join(', ')}, the steps ${steps.map(m).join(' ')}`;
   return { lines: [line], problems };
 }
 
@@ -299,9 +325,13 @@ function openRead(blocked?: Obstacle): Read {
   try {
     for (const o of OPEN) {
       const open = standsThere(o.at[0], o.at[1], HERO_RADIUS, false);
-      read.lines.push(`the open floor ${o.name} (${m(o.at[0])}, ${m(o.at[1])}): ${open ? 'a body stands there' : 'blocked'}`);
-      if (!open) read.problems.push(`the open floor ${o.name} is blocked to a body with the walk planner's margin: `
-        + nearestThing(o.at));
+      read.lines.push(
+        `the open floor ${o.name} (${m(o.at[0])}, ${m(o.at[1])}): ${open ? 'a body stands there' : 'blocked'}`
+      );
+      if (!open)
+        read.problems.push(
+          `the open floor ${o.name} is blocked to a body with the walk planner's margin: ` + nearestThing(o.at)
+        );
     }
   } finally {
     if (blocked) G.arena.obstacles.splice(G.arena.obstacles.indexOf(blocked), 1);
@@ -349,9 +379,12 @@ async function walked(lab: Lab, w: Walk, pushOff: boolean): Promise<Read> {
   if (wrong) problems.push(`${w.name}: ${wrong} (at ${m(at.x)}, ${m(at.y)}, ${m(at.z)})`);
   const settledOff = Math.abs(at.y - groundHeight(at.x, at.z));
   if (settledOff > 0.02) problems.push(`${w.name}: stood ${m(settledOff)} m off the floor under him at its end`);
-  if (w.stair && jerk > ACROSS_JERK) problems.push(`${w.name}: the camera jerked ${m(jerk)} m across the view in a frame`);
-  const line = `${w.name}: ended at ${m(at.x)}, ${m(at.y)} up, ${m(at.z)}; at worst ${m(off)} m `
-    + `off the floor under him on the way (at z ${m(worstAt)})${w.stair ? `; the camera across the view ${m(jerk)} m a frame at most` : ''}`;
+  if (w.stair && jerk > ACROSS_JERK)
+    problems.push(`${w.name}: the camera jerked ${m(jerk)} m across the view in a frame`);
+  const line =
+    `${w.name}: ended at ${m(at.x)}, ${m(at.y)} up, ${m(at.z)}; at worst ${m(off)} m ` +
+    `off the floor under him on the way (at z ${m(worstAt)})` +
+    `${w.stair ? `; the camera across the view ${m(jerk)} m a frame at most` : ''}`;
   return { lines: [line], problems };
 }
 
@@ -449,7 +482,8 @@ async function inside(lab: Lab): Promise<Pictured[]> {
   moments.push(await shot(lab, 'loft: halfway up the stair'));
   await standSeen(lab, [TABLE_GAP[0], 0.9], Math.PI, LOOK_AT_BED);
   moments.push(await shot(lab, 'loft: between the round table and the stair, over his shoulder'));
-  // (at the stash's chest, its lid up beside the stair's rail and the posts, as Kenneth saw it: "it goes through a wood beam")
+  // (at the stash's chest, its lid up beside the stair's rail and the posts,
+  // as Kenneth saw it: "it goes through a wood beam")
   await standSeen(lab, HOME_CHEST.stand, Math.PI, LOOK_AT_BED);
   moments.push(await shot(lab, 'loft: at the stash chest, lid open, over his shoulder'));
   await standSeen(lab, [-1.0, -2.45], -Math.PI / 2);
@@ -491,11 +525,13 @@ async function inside(lab: Lab): Promise<Pictured[]> {
   return moments;
 }
 
-/** how far the stash's chest, lid open, must stand off every post, beam and the stair's cheek and rail (m): a hand's width
+/** how far the stash's chest, lid open, must stand off every post, beam and
+ * the stair's cheek and rail (m): a hand's width
  *  that shows as air from the camera, where 0.03 read as touching */
 const CHEST_AIR = 0.08;
 
-/** The stash's chest and what's round it: its whole box with the lid swung open (`HOME_CHEST_BOX`: the box, and the lid back
+/** The stash's chest and what's round it: its whole box with the lid swung
+ * open (`HOME_CHEST_BOX`: the box, and the lid back
  *  over its hinge and up) read against every post and the stair's cheek and rail of the loft (`loftSolids`): no solid's
  *  box may meet it or come within `CHEST_AIR` of it (from Kenneth, twice: its end through the wood beam on its left).
  *  `shift` moves the chest along x, the canary's fault (back where it was, through the stair's rail). */
@@ -513,9 +549,18 @@ function stashClear(shift: number): Read {
     // (the gap along x between the two boxes, negative where they meet)
     const gap = Math.max(solid.x0 - box.x1, box.x0 - solid.x1);
     least = Math.min(least, gap);
-    if (gap < CHEST_AIR) problems.push(`stash chest, lid open, ${gap < 0 ? 'in' : 'only ' + gap.toFixed(2) + ' m off'} the ${solid.name}`);
+    if (gap < CHEST_AIR)
+      problems.push(
+        `stash chest, lid open, ${gap < 0 ? 'in' : 'only ' + gap.toFixed(2) + ' m off'} the ${solid.name}`
+      );
   }
-  lines.push(`stash chest, lid open: ${least === Infinity ? 'clear of every post and the stair' : least.toFixed(2) + ' m off the nearest post, cheek or rail'}`);
+  lines.push(
+    `stash chest, lid open: ${
+      least === Infinity
+        ? 'clear of every post and the stair'
+        : least.toFixed(2) + ' m off the nearest post, cheek or rail'
+    }`
+  );
   return { lines, problems };
 }
 
@@ -582,7 +627,10 @@ export async function loft(lab: Lab, options: LoftOptions): Promise<Report> {
   const problems = reads.flatMap((read) => read.problems);
   if (!options.canary) return { text: lines.join('\n'), problems, moments };
   const caught = await canaries(lab);
-  lines.push(`canaries: ${caught.filter(Boolean).length} of ${caught.length} caught (${caught.map((c) => (c ? 'yes' : 'NO')).join(' ')})`);
+  lines.push(
+    `canaries: ${caught.filter(Boolean).length} of ${caught.length} caught (` +
+    `${caught.map(c => (c ? 'yes' : 'NO')).join(' ')})`
+  );
   const missed = caught.includes(false) ? ['canary: a planted fault went unseen'] : [];
   return { text: lines.join('\n'), problems: missed, moments };
 }

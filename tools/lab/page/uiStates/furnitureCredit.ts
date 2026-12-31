@@ -6,7 +6,14 @@ import { CATALOGUE } from '../../../../src/furniture/data/joinery';
 import { holdShopClock, shopDay, shopNow, shopShows } from '../../../../src/game/decorShop';
 import { makeItem } from '../../../../src/loot/items';
 import { price, stockOf, worth } from '../../../../src/loot/merchant';
-import { bankReceipt, cloudCredit, linkByUpload, signOut, signUpWithPasskey, syncNow } from '../../../../src/loot/cloud';
+import {
+  bankReceipt,
+  cloudCredit,
+  linkByUpload,
+  signOut,
+  signUpWithPasskey,
+  syncNow,
+} from '../../../../src/loot/cloud';
 import { worthOf } from '../../../../src/loot/decor';
 import { peekProfile, saveProfile } from '../../../../src/loot/profile';
 import { saveSlot } from '../../../../src/loot/saveSlots';
@@ -26,7 +33,8 @@ const steps = furnitureState({
     const p = G.profile;
     const credit = el('.mc-tab[data-tab=credit]') as HTMLButtonElement;
     if (!credit.disabled || creditOf(p)) throw new Error('Local save has access to credit');
-    if (!new URL(location.href).searchParams.get('server')?.startsWith('http://127.0.0.1:')) throw new Error('Missing lab saves service');
+    if (!new URL(location.href).searchParams.get('server')?.startsWith('http://127.0.0.1:'))
+      throw new Error('Missing lab saves service');
     p.merchant = undefined;
     p.inventory = Array.from({ length: RUN.stores.inventory }, () =>
       makeItem({ rarity: 'legendary', ilvl: 40, cls: G.player.cls }));
@@ -84,8 +92,10 @@ const steps = furnitureState({
     if (price(ware) > balance) throw new Error(`the bank's ${balance} of credit pays for no ware (${price(ware)})`);
     await shot('credit-gear');
     await click('.mc-tab[data-tab=credit]');
-    if (drawnAt(el('.mc-want'))?.h || !drawnAt(el('.mc-balance'))?.h) throw new Error('Missing dedicated credit page');
-    if (document.querySelectorAll('.mc-stash .mc-item').length !== 2) throw new Error('Unverified gear in deposit list');
+    if (drawnAt(el('.mc-want'))?.h || !drawnAt(el('.mc-balance'))?.h)
+      throw new Error('Missing dedicated credit page');
+    if (document.querySelectorAll('.mc-stash .mc-item').length !== 2)
+      throw new Error('Unverified gear in deposit list');
     await click('.mc-stash .mc-item');
     await click('.mc-stash .mc-item:nth-child(2)');
     await shot('credit-deposit');

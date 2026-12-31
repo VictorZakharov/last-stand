@@ -47,9 +47,11 @@ import { PIPELINES } from '../../../src/engine/pipelinesAside';
 /** The encounter's parts: those run by default, those for the eye alone, and `frames`, asked for alone. */
 export type EncounterPart = 'toll' | 'swing' | 'encounter' | 'bars' | 'dive' | 'choir' | 'graves' | 'compiles'
   | 'encounterPictures' | 'cantorLook' | 'film' | 'choirPictures' | 'frames';
+/** Cantor encounter checks available to the boss suite. */
 export const ENCOUNTER_PARTS: EncounterPart[] = [
   'toll', 'swing', 'encounter', 'bars', 'dive', 'choir', 'graves', 'compiles',
 ];
+/** Cantor encounter views recorded for visual review. */
 export const ENCOUNTER_PICTURES: EncounterPart[] = ['encounterPictures', 'cantorLook', 'film', 'choirPictures'];
 
 /** the hero's distance from a guard for a toll near (within its stun) and further off (reached, past its stun) (m) */
@@ -131,19 +133,28 @@ async function toll(lab: Lab, options: BossOptions, lines: string[], problems: s
     const near = await tollAt(lab, options, NEAR, null);
     const warn = ENEMIES.bellwarden.bossKit!.attacks!.toll.warn;
     const warned = near.stunnedAt >= 0 ? secondsOf(near.stunnedAt - near.warnedAt) : -1;
-    lines.push(`toll: near (${NEAR} m): ${near.stunnedAt < 0 ? 'not stunned' : `stunned ${fixed(secondsOf(near.stunnedFor))} s, `
-      + `${fixed(warned)} s after the bell began its swing`}`);
+    lines.push(
+      `toll: near (${NEAR} m): ${
+        near.stunnedAt < 0
+          ? 'not stunned'
+          : `stunned ${fixed(secondsOf(near.stunnedFor))} s, ` + `${fixed(warned)} s after the bell began its swing`
+      }`
+    );
     if (near.warnedAt < 0) problems.push('toll: the bell never tolled');
     if (near.stunnedAt < 0) problems.push(`toll: the hero ${NEAR} m off was never stunned`);
     else {
-      if (Math.abs(secondsOf(near.stunnedFor) - t.stun) > STUN_SLACK) problems.push(`toll: stunned ${fixed(secondsOf(near.stunnedFor))} s, not ${t.stun}`);
-      if (warned < warn) problems.push(`toll: its ring reached him ${fixed(warned)} s into its warning of ${warn} s`);
+      if (Math.abs(secondsOf(near.stunnedFor) - t.stun) > STUN_SLACK)
+        problems.push(`toll: stunned ${fixed(secondsOf(near.stunnedFor))} s, not ${t.stun}`);
+      if (warned < warn)
+        problems.push(`toll: its ring reached him ${fixed(warned)} s into its warning of ${warn} s`);
     }
   } finally {
     t.stunsTo = stunsTo;
   }
   const far = await tollAt(lab, options, FAR, null);
-  lines.push(`toll: far (${FAR} m, reached but faded past ${stunsTo} m): ${far.stunnedAt < 0 ? 'not stunned' : 'stunned'}`);
+  lines.push(
+    `toll: far (${FAR} m, reached but faded past ${stunsTo} m): ${far.stunnedAt < 0 ? 'not stunned' : 'stunned'}`
+  );
   if (far.warnedAt < 0) problems.push('toll: the bell never tolled at the far hero');
   if (far.stunnedAt >= 0) problems.push(`toll: the hero ${FAR} m off was stunned, past where its ring fades`);
   await blocked(lab, options, lines, problems);
@@ -274,10 +285,16 @@ async function encounter(lab: Lab, options: BossOptions, lines: string[], proble
       const hero = G.player;
       if (hero.seized) seizedFrames++;
       // (each stun begun, and how far the nearest guard stood: only a guard tolls in this span)
-      if (hero.stunned && !wasStunned) stunsFrom.push(Math.min(...guards.map((g) => Math.hypot(g.pos.x - hero.pos.x, g.pos.z - hero.pos.z))));
+      if (hero.stunned && !wasStunned)
+        stunsFrom.push(Math.min(...guards.map(g => Math.hypot(g.pos.x - hero.pos.x, g.pos.z - hero.pos.z))));
       wasStunned = hero.stunned;
       moved = Math.max(moved, ...guards.map((guard, i) => guard.pos.distanceTo(rose[i])));
-      turned = Math.max(turned, ...guards.map((guard, i) => Math.abs(Math.atan2(Math.sin(guard.facing - faced[i]), Math.cos(guard.facing - faced[i])))));
+      turned = Math.max(
+        turned,
+        ...guards.map((guard, i) =>
+          Math.abs(Math.atan2(Math.sin(guard.facing - faced[i]), Math.cos(guard.facing - faced[i])))
+        )
+      );
       guards.forEach((guard, i) => {
         ghostsMost[i] = Math.max(ghostsMost[i], ghostsFree(guard.model.root));
         lowestLip[i] = Math.min(lowestLip[i], lipOver(guard));
@@ -291,11 +308,16 @@ async function encounter(lab: Lab, options: BossOptions, lines: string[], proble
     guards[0].takeDamage(guards[0].life - 0.15 * guards[0].maxLife, {});
     await lab.step(3);
     lines.push(`encounter: a guard at 15% of its life in phase ${guards[0].bossPhase}`);
-    if (guards[0].bossPhase !== 0) problems.push(`encounter: a guard entered phase ${guards[0].bossPhase}: a guard keeps its first`);
-    lines.push(`encounter: guards up ${GUARDED_FOR} s: warded ${fixed(wardedFrames / frames, 2)} of the frames, `
-      + `taking ${fixed(wardTaken, 2)} of the damage`);
-    if (wardedFrames < frames - 2) problems.push(`encounter: the Cantor warded ${wardedFrames} of ${frames} frames with its guards up`);
-    if (Math.abs(wardTaken - taken) > 1e-6) problems.push(`encounter: warded, the Cantor took ${fixed(wardTaken, 2)} of the damage, not ${taken}`);
+    if (guards[0].bossPhase !== 0)
+      problems.push(`encounter: a guard entered phase ${guards[0].bossPhase}: a guard keeps its first`);
+    lines.push(
+      `encounter: guards up ${GUARDED_FOR} s: warded ${fixed(wardedFrames / frames, 2)} of the frames, ` +
+        `taking ${fixed(wardTaken, 2)} of the damage`
+    );
+    if (wardedFrames < frames - 2)
+      problems.push(`encounter: the Cantor warded ${wardedFrames} of ${frames} frames with its guards up`);
+    if (Math.abs(wardTaken - taken) > 1e-6)
+      problems.push(`encounter: warded, the Cantor took ${fixed(wardTaken, 2)} of the damage, not ${taken}`);
     for (const guard of guards) guard.takeDamage(guard.life + 1, {});
     let unwarded = 0, bared = 0;
     const afterAt = landed.length;
@@ -313,15 +335,29 @@ async function encounter(lab: Lab, options: BossOptions, lines: string[], proble
     if (casts === 0) problems.push('encounter: the Cantor cast nothing in its fight');
     else if (bared === 0) problems.push('encounter: its heart was never bared after a cast');
     // (each cast's hit lands after a ring of its own laid at least its warning before)
-    const cantorHits = landed.filter((hit) => hit.id === cantor.id);
-    const unwarned = cantorHits.filter((hit) => !rings.some((ring) => ring.id === cantor.id && hit.at - ring.at >= 0.9 && hit.at - ring.at < 3));
-    lines.push(`encounter: ${cantorHits.length} of the Cantor's hits, ${unwarned.length} without a ring before them`);
-    if (unwarned.length) problems.push(`encounter: ${unwarned.length} of the Cantor's hits landed with no ring first`);
-    const tolls = landed.filter((hit) => hit.what === 'toll').length;
+    const cantorHits = landed.filter(hit => hit.id === cantor.id);
+    const unwarned = cantorHits.filter(
+      hit => !rings.some(ring => ring.id === cantor.id && hit.at - ring.at >= 0.9 && hit.at - ring.at < 3)
+    );
+    lines.push(
+      `encounter: ${cantorHits.length} of the Cantor's hits, ${unwarned.length} without a ring before them`
+    );
+    if (unwarned.length)
+      problems.push(`encounter: ${unwarned.length} of the Cantor's hits landed with no ring first`);
+    const tolls = landed.filter(hit => hit.what === 'toll').length;
     const closest = closestHits(landed.slice(0, afterAt));
-    lines.push(`encounter: ${tolls} tolls with the guards up; two bosses' warned hits ${fixed(closest.gap, 2)} s apart at the closest (${closest.pair})`);
+    lines.push(
+      `encounter: ${tolls} tolls with the guards up; two bosses' warned hits ${
+        fixed(closest.gap, 2)
+      } s apart at the closest (${
+        closest.pair
+      })`
+    );
     if (tolls === 0) problems.push('encounter: the guards never tolled');
-    if (closest.gap < CANTOR.beat - BEAT_SLACK) problems.push(`encounter: two bosses' warned hits ${fixed(closest.gap, 2)} s apart, under the beat ${CANTOR.beat} s`);
+    if (closest.gap < CANTOR.beat - BEAT_SLACK)
+      problems.push(
+        `encounter: two bosses' warned hits ${fixed(closest.gap, 2)} s apart, under the beat ${CANTOR.beat} s`
+      );
   } finally {
     ward.taken = planted.taken;
     asGuard.size = planted.size;
@@ -338,9 +374,13 @@ const GUARD_HEIGHT_MOST = 0.5;
 function lesserGuards(cantor: Enemy, guards: Enemy[], lines: string[], problems: string[]): void {
   const tallest = Math.max(...guards.map((guard) => guard.height));
   const share = tallest / cantor.height;
-  lines.push(`encounter: the guards ${fixed(tallest, 2)} m tall against the Cantor's ${fixed(cantor.height, 2)} m (${fixed(share, 2)}), `
-    + `${fixed(guards[0].radius, 2)} m round`);
-  if (share > GUARD_HEIGHT_MOST) problems.push(`encounter: a guard stands ${fixed(share, 2)} of the Cantor's height, over ${GUARD_HEIGHT_MOST}`);
+  lines.push(
+    `encounter: the guards ${fixed(tallest, 2)} m tall against the Cantor's ${fixed(cantor.height, 2)} m (` +
+    `${fixed(share, 2)}), ` +
+      `${fixed(guards[0].radius, 2)} m round`
+  );
+  if (share > GUARD_HEIGHT_MOST)
+    problems.push(`encounter: a guard stands ${fixed(share, 2)} of the Cantor's height, over ${GUARD_HEIGHT_MOST}`);
 }
 
 /** The canary's guards' tolls: rung and stunning as far as a whole bell's would. */
@@ -399,12 +439,17 @@ class DeadRaised {
       times.slice(1).forEach((t, k) => {
         const gap = t - times[k];
         if (gap < raise.every[0] - RAISE_SLACK || gap > raise.every[1] + RAISE_SLACK) {
-          problems.push(`encounter: guard ${i + 1} raised the dead ${gap.toFixed(1)} s after the last, not ${raise.every[0]} to ${raise.every[1]}`);
+          problems.push(
+            `encounter: guard ${i + 1} raised the dead ${gap.toFixed(1)} s after the last, not ${raise.every[0]} to ${
+              raise.every[1]
+            }`
+          );
         }
       });
     });
     lines.push(`encounter: at most ${this.mostAlive} foes up at once, the wave's limit ${most}`);
-    if (this.mostAlive > most) problems.push(`encounter: ${this.mostAlive} foes up at once, past the wave's limit of ${most}`);
+    if (this.mostAlive > most)
+      problems.push(`encounter: ${this.mostAlive} foes up at once, past the wave's limit of ${most}`);
   }
 
   /** After the guards fell: nothing more rose near them. */
@@ -420,18 +465,28 @@ const HOVER_LEAST = 0.15;
 /** Each guard hovering through the fight, a floating bell (from Victor: "can you make bells float?"): its bell's lip
  *  over the floor at every frame (`lowestLip`, the lowest seen); and its one ghost about it through the fight
  *  (`ghostsMost`, the most seen free at once: "ghosts should still be there"). */
-function guardsHover(guards: Enemy[], ghostsMost: number[], lowestLip: number[], lines: string[], problems: string[]): void {
-  lines.push(`encounter: the guards' bells' lips at least ${lowestLip.map((lip) => fixed(lip)).join(', ')} m over the floor; `
-    + `ghosts about each at most: ${ghostsMost.join(', ')}`);
+function guardsHover(
+  guards: Enemy[],
+  ghostsMost: number[],
+  lowestLip: number[],
+  lines: string[],
+  problems: string[]
+): void {
+  lines.push(
+    `encounter: the guards' bells' lips at least ${lowestLip.map(lip => fixed(lip)).join(', ')} m over the floor; ` +
+      `ghosts about each at most: ${ghostsMost.join(', ')}`
+  );
   lowestLip.forEach((lip, i) => {
-    if (lip < HOVER_LEAST) problems.push(`encounter: guard ${i + 1}'s bell came ${fixed(lip)} m over the floor: it hovers`);
+    if (lip < HOVER_LEAST)
+      problems.push(`encounter: guard ${i + 1}'s bell came ${fixed(lip)} m over the floor: it hovers`);
   });
   ghostsMost.forEach((count, i) => {
     if (count !== 1) problems.push(`encounter: guard ${i + 1} had ${count} ghosts about it at most, not its one`);
   });
 }
 
-/** How high a Bell-Warden's bell's lip is over the floor now (m): its crown's joint, less the bell's height as drawn. */
+/** How high a Bell-Warden's bell's lip is over the floor now (m): its
+ * crown's joint, less the bell's height as drawn. */
 function lipOver(guard: Enemy): number {
   const root = guard.model.root;
   root.updateMatrixWorld(true);
@@ -457,19 +512,35 @@ const GUARD_TURNED_MOST = 0.001;
 
 /** The guards stood where they rose through the fight (from play: "They stay stationary"). */
 function guardsStood(moved: number, turned: number, lines: string[], problems: string[]): void {
-  lines.push(`encounter: the guards moved ${fixed(moved, 3)} m at most from where they rose, turned ${fixed(turned, 3)} rad`);
+  lines.push(
+    `encounter: the guards moved ${fixed(moved, 3)} m at most from where they rose, turned ${fixed(turned, 3)} rad`
+  );
   // (a planted bell never turns to follow a hero: turned, it spun on its axis, from Victor "rotates its axis")
-  if (turned > GUARD_TURNED_MOST) problems.push(`encounter: a guard turned ${fixed(turned, 2)} rad from where it rose: it stands`);
-  if (moved > GUARD_MOVED_MOST) problems.push(`encounter: a guard moved ${fixed(moved, 2)} m from where it rose: they stand`);
+  if (turned > GUARD_TURNED_MOST)
+    problems.push(`encounter: a guard turned ${fixed(turned, 2)} rad from where it rose: it stands`);
+  if (moved > GUARD_MOVED_MOST)
+    problems.push(`encounter: a guard moved ${fixed(moved, 2)} m from where it rose: they stand`);
 }
 
 /** The guards' tolls as a lesser bell's: no stun from further than its `stunsTo` (and the hero's body), no seizing. */
-function guardTolls(stunsFrom: number[], seizedFrames: number, stunsTo: number, lines: string[], problems: string[]): void {
+function guardTolls(
+  stunsFrom: number[],
+  seizedFrames: number,
+  stunsTo: number,
+  lines: string[],
+  problems: string[]
+): void {
   const most = stunsTo + G.player.radius + 0.5;
-  const far = stunsFrom.filter((d) => d > most);
-  lines.push(`encounter: ${stunsFrom.length} stuns by the guards' tolls, from ${stunsFrom.map((d) => fixed(d, 1)).join(', ') || 'none'} m; `
-    + `${seizedFrames} frames seized by a ghost`);
-  if (far.length) problems.push(`encounter: a guard's toll stunned the hero from ${fixed(Math.max(...far), 1)} m, past its ${stunsTo} m`);
+  const far = stunsFrom.filter(d => d > most);
+  lines.push(
+    `encounter: ${stunsFrom.length} stuns by the guards' tolls, from ` +
+    `${stunsFrom.map(d => fixed(d, 1)).join(', ') || 'none'} m; ` +
+      `${seizedFrames} frames seized by a ghost`
+  );
+  if (far.length)
+    problems.push(
+      `encounter: a guard's toll stunned the hero from ${fixed(Math.max(...far), 1)} m, past its ${stunsTo} m`
+    );
   if (seizedFrames) problems.push(`encounter: a guard's ghost seized the hero (${seizedFrames} frames)`);
 }
 
@@ -550,9 +621,11 @@ export function encounterTtk(dps: number, first: number, lines: string[]): void 
   const heart = ENEMIES.cantor.bossKit!.weak!.taken;
   const cantorTime = cantor / (dps * (1 + (heart - 1) * CANTOR.bared / CANTOR.every));
   const whole = guards + cantorTime;
-  lines.push(`ttk: the Cantor's encounter at wave 10 (two guards of ${fixed(guard, 0)} life, the Cantor ${fixed(cantor, 0)}): `
-    + `${fixed(guards, 0)} s for the guards, ${fixed(cantorTime, 0)} s for the Cantor, ${fixed(whole, 0)} s in all `
-    + `(${fixed(whole / first, 2)}x the Colossus's)`);
+  lines.push(
+    `ttk: the Cantor's encounter at wave 10 (two guards of ${fixed(guard, 0)} life, the Cantor ${fixed(cantor, 0)}): ` +
+      `${fixed(guards, 0)} s for the guards, ${fixed(cantorTime, 0)} s for the Cantor, ${fixed(whole, 0)} s in all ` +
+      `(${fixed(whole / first, 2)}x the Colossus's)`
+  );
 }
 
 /** `frames`: the frame's time through each of the Crypt's boss waves, in turns (bossFrames.ts). */
@@ -604,7 +677,9 @@ async function encounterPictures(lab: Lab, options: BossOptions, lines: string[]
     const at = cantor.pos.clone().setY(3.6);
     moments.push(lab.picture(label, views, [note], { at, distance: 13 }));
   };
-  const seen = async (label: string, note: string): Promise<void> => { moments.push(await screenClear(lab, label, note)); };
+  const seen = async (label: string, note: string): Promise<void> => {
+    moments.push(await screenClear(lab, label, note));
+  };
   const actUntil = async (foe: Enemy, name: string, share: number): Promise<void> => {
     foe.cd = 0;
     const reached = (): boolean => foe.action?.name === name && foe.action.t / foe.action.dur >= share;
@@ -618,18 +693,51 @@ async function encounterPictures(lab: Lab, options: BossOptions, lines: string[]
   await seen('1 the choir comes', 'the Ossuary Cantor and its two Bell-Wardens, as the player sees it');
   // (the arena from straight above: both guards on the ring walk, across from each other)
   const middle = new Vec3(0, 0, 0);
-  moments.push(lab.picture('0 from above', ['plan'], ['the crypt from above: the two guards on the ring walk, across the arena from each other'], { at: middle, distance: ABOVE }));
-  close('1 the Cantor (close)', 'floating in rotted vestments: a crown of candles, a halo of skulls, a bell for a heart, its crozier and lantern; warded by its guards (the pale shell)', ['front', 'left', 'right', 'back']);
+  moments.push(
+    lab.picture(
+      '0 from above',
+      ['plan'],
+      ['the crypt from above: the two guards on the ring walk, across the arena from each other'],
+      { at: middle, distance: ABOVE }
+    )
+  );
+  close(
+    '1 the Cantor (close)',
+    'floating in rotted vestments: a crown of candles, a halo of skulls, a bell for a heart, its crozier and ' +
+    'lantern; warded by its guards (the pale shell)',
+    ['front', 'left', 'right', 'back']
+  );
   // 1a. a guard beside the hero, for its size against his
   await pictureBeside(lab, moments, guards[1], hero, cantor);
   // (a guard close, hovering where it rose, its ghost about it: from straight above and from its side)
   const hovering = guards[1].pos.clone().setY(1.6);
-  moments.push(lab.picture('1c a guard from above', ['plan'], ['a guard close from straight above: a lesser bell hovering where it rose, its ghost about it'], { at: hovering, distance: GUARD_SEEN_FROM }));
-  moments.push(lab.picture('1d a guard from its side', ['left', 'front'], ['a guard close from its side: a bell hanging in the air, the glow under it, its one ghost'], { at: hovering, distance: GUARD_SEEN_FROM }));
+  moments.push(
+    lab.picture(
+      '1c a guard from above',
+      ['plan'],
+      ['a guard close from straight above: a lesser bell hovering where it rose, its ghost about it'],
+      { at: hovering, distance: GUARD_SEEN_FROM }
+    )
+  );
+  moments.push(
+    lab.picture(
+      '1d a guard from its side',
+      ['left', 'front'],
+      ['a guard close from its side: a bell hanging in the air, the glow under it, its one ghost'],
+      { at: hovering, distance: GUARD_SEEN_FROM }
+    )
+  );
   // (its dead rising round it: its next raising called now, pictured as they climb out of the floor)
   guards[1].brain.raiseAt = G.time;
   await lab.step(DEAD_SEEN_AFTER, keepWhole);
-  moments.push(lab.picture('1e the dead rise round a guard', ['plan'], ['a guard raising the dead round it, as it does every 15 to 20 s while it stands'], { at: hovering, distance: DEAD_SEEN_FROM }));
+  moments.push(
+    lab.picture(
+      '1e the dead rise round a guard',
+      ['plan'],
+      ['a guard raising the dead round it, as it does every 15 to 20 s while it stands'],
+      { at: hovering, distance: DEAD_SEEN_FROM }
+    )
+  );
   // 1b. a guard's toll: its ring rolling out
   await actUntil(guards[0], 'toll', 0.98);
   // (its ring out past the guard's own glow on the floor, short of where it fades; pictured at the guard, which
@@ -639,12 +747,23 @@ async function encounterPictures(lab: Lab, options: BossOptions, lines: string[]
   // under main's engine)
   const tolling = guards[0].pos.clone();
   const lens = G.camera.position.clone().sub(hero.pos).add(tolling);
-  moments.push(await filmedFrom(lab, lens, tolling, '1b a guard tolls', "a guard Bell-Warden's toll, its ring rolling out, as the player sees it"));
+  moments.push(
+    await filmedFrom(
+      lab,
+      lens,
+      tolling,
+      '1b a guard tolls',
+      "a guard Bell-Warden's toll, its ring rolling out, as the player sees it"
+    )
+  );
   guards[0].cd = 99;
   await lab.step(60, keepWhole);
   // 2-3. grave hands: the rings under the hero, then the hands
   await castUntil('graveHands', 0.35);
-  await seen('2 grave hands warning', 'arms raised, chanting: a ring of grave light under the hero, about 1.3 s to step out');
+  await seen(
+    '2 grave hands warning',
+    'arms raised, chanting: a ring of grave light under the hero, about 1.3 s to step out'
+  );
   close('2 arms raised (close)', 'its arms raised over the warning, its jaw open in the chant');
   await castUntil('graveHands', 0.6);
   await lab.step(4, keepWhole);
@@ -656,7 +775,11 @@ async function encounterPictures(lab: Lab, options: BossOptions, lines: string[]
   // 5. its heart bared after a cast
   await castUntil('graveHands', 0.62);
   await lab.step(30, keepWhole);
-  close('5 heart bared (close)', 'after each cast its ribs swing open and its bell-heart is bared for 4.5 s, taking double damage', ['front', 'left']);
+  close(
+    '5 heart bared (close)',
+    'after each cast its ribs swing open and its bell-heart is bared for 4.5 s, taking double damage',
+    ['front', 'left']
+  );
   // 6. phase 2: the dirge
   cantor.takeDamage(cantor.life - 0.5 * cantor.maxLife, {});
   await lab.step(30, keepWhole);
@@ -687,14 +810,22 @@ const BESIDE = 2.4;
 /** The hero stood `BESIDE` off a guard where it rose (it stands: it's never moved), on its side away from the Cantor
  *  (which floats over him otherwise), the two as the player sees them: the lesser bell's size against a man's
  *  (pictured from round them, the props of the arena stood between the camera and them); then back where he stood. */
-async function pictureBeside(lab: Lab, moments: Pictured[], guard: Enemy, hero: typeof G.player, cantor: Enemy): Promise<void> {
+async function pictureBeside(
+  lab: Lab,
+  moments: Pictured[],
+  guard: Enemy,
+  hero: typeof G.player,
+  cantor: Enemy
+): Promise<void> {
   const toHero = guard.pos.clone().sub(cantor.pos).setY(0).normalize();
   const stood = hero.pos.clone();
   hero.pos.copy(guard.pos).addScaledVector(toHero, BESIDE);
   guard.cd = 99;
   // (a few frames for the camera to follow him there)
   await lab.step(FOLLOW_FRAMES);
-  const note = `a guard Bell-Warden beside the hero, ${BESIDE} m apart: a lesser bell, ${fixed(guard.height, 2)} m to its crown`;
+  const note = `a guard Bell-Warden beside the hero, ${BESIDE} m apart: a lesser bell, ${
+    fixed(guard.height, 2)
+  } m to its crown`;
   moments.push(await screenClear(lab, '1a a guard beside the hero', note));
   // (back where he stood, the Cantor in view for the moments after)
   hero.pos.copy(stood);
@@ -736,18 +867,39 @@ export async function encounterPart(
     lab, stand: () => standIn(lab, options.fixture, 'crypt'), canary: options.canary, lines, problems,
   });
   switch (part) {
-    case 'toll': await toll(lab, options, lines, problems); return [];
-    case 'swing': return swing(lab, options, lines, problems);
-    case 'encounter': await encounter(lab, options, lines, problems); return [];
-    case 'bars': await bars(measure()); return [];
-    case 'dive': await dive(measure()); return [];
-    case 'choir': await choir(measure()); return [];
-    case 'graves': await graves(measure()); return [];
-    case 'compiles': await compiles(lab, options, lines, problems); return [];
-    case 'encounterPictures': return encounterPictures(lab, options, lines);
-    case 'cantorLook': return cantorAlone(lab, options, lines, problems);
-    case 'film': return film(lab, options, lines, problems);
-    case 'choirPictures': return choirPictures(measure());
-    case 'frames': await frames(lab, options, lines, problems); return [];
+    case 'toll':
+      await toll(lab, options, lines, problems);
+      return [];
+    case 'swing':
+      return swing(lab, options, lines, problems);
+    case 'encounter':
+      await encounter(lab, options, lines, problems);
+      return [];
+    case 'bars':
+      await bars(measure());
+      return [];
+    case 'dive':
+      await dive(measure());
+      return [];
+    case 'choir':
+      await choir(measure());
+      return [];
+    case 'graves':
+      await graves(measure());
+      return [];
+    case 'compiles':
+      await compiles(lab, options, lines, problems);
+      return [];
+    case 'encounterPictures':
+      return encounterPictures(lab, options, lines);
+    case 'cantorLook':
+      return cantorAlone(lab, options, lines, problems);
+    case 'film':
+      return film(lab, options, lines, problems);
+    case 'choirPictures':
+      return choirPictures(measure());
+    case 'frames':
+      await frames(lab, options, lines, problems);
+      return [];
   }
 }

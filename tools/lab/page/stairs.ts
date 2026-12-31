@@ -14,6 +14,7 @@ import { openRuinsForPage } from '../../../src/game/trialsQuest';
 import { setAloft } from '../../../src/world/ground';
 import { measureBody, ROM } from '../../../src/entities/models/anatomy';
 
+/** Movement setup for checking foot contact on stairs. */
 export interface StairOptions { pictures: boolean; canary: boolean; script: boolean }
 
 /** Walk along z. Read the final skeleton in world space, after both the body and legs have moved. */

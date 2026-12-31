@@ -1,7 +1,8 @@
 // The lab's code a command runs on an A/B's other side (tools/lab), for the key its result is kept under
 // (sideCache.mjs): its page modules (`page/lab.ts`, the page functions its work calls, `page/commands/<fn>.ts`, and
 // what they import or glob in turn: `ui`'s states, `page/uiStates/`), its own module (`node/commands/<name>.mjs`),
-// the parts of `node/commandKit.mjs` it reaches and the modules it imports, how a page boots (`node/side.mjs`) and the scripts every page runs first
+// the parts of `node/commandKit.mjs` it reaches and the modules it imports, how a page
+// boots (`node/side.mjs`) and the scripts every page runs first
 // (`node/browser.mjs`). Keyed on all of `page/` and the lab's tables whole, every lab PR (a measure added, a command's
 // options) ran main's side of every job of a check again.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -31,7 +32,8 @@ const BOOT_FILES = [`${NODE}/side.mjs`];
 /** a top-level declaration, and the name it declares */
 const DECLARATION = /^(?:export\s+)?(?:async\s+)?(?:function\*?\s+|class\s+|const\s+|let\s+)(\w+)/;
 /** a static import or re-export at run time (not `import type`), and its module; or a bare `import '...'` */
-const STATIC_IMPORT = /^\s*(?:import|export)\s+(?!type\s)[^;'"]*?from\s+['"](\.[^'"]+)['"]|^\s*import\s+['"](\.[^'"]+)['"]/gm;
+const STATIC_IMPORT =
+  /^\s*(?:import|export)\s+(?!type\s)[^;'"]*?from\s+['"](\.[^'"]+)['"]|^\s*import\s+['"](\.[^'"]+)['"]/gm;
 /** a dynamic `import('...')`, and its module */
 const DYNAMIC_IMPORT = /\bimport\(\s*['"](\.[^'"]+)['"]\s*\)/g;
 /** a Vite `import.meta.glob('./folder/*.ts')` (with or without its type), and its pattern */

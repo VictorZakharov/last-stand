@@ -24,7 +24,14 @@ import { boxOf, kitDrawsItself } from './lab';
 import { drawnOpacity } from '../../../src/ui/kit/press';
 import type { Lab, Pictured, Report } from './lab';
 import { G } from '../../../src/state';
-import { RARITY_VALUE, RESTOCK_RUNS, STOCK_RARITIES, STOCKED_FROM, TRADED, type TradedRarity } from '../../../src/data/merchant';
+import {
+  RARITY_VALUE,
+  RESTOCK_RUNS,
+  STOCK_RARITIES,
+  STOCKED_FROM,
+  TRADED,
+  type TradedRarity,
+} from '../../../src/data/merchant';
 import { HOUSES, outsideOf } from '../../../src/data/houses';
 import { makeItem } from '../../../src/loot/items';
 import { fewestFor, offer, price, stockedAs, stockOf, takes, trade, worth } from '../../../src/loot/merchant';
@@ -139,7 +146,8 @@ function stepsAre(now: number, waiting: boolean, when: string, lines: string[], 
     + `${stashWaits ? 'waiting' : 'open'} ("${hint}")`);
   if (lit.length !== 1 || lit[0] !== now) problems.push(`${when}: step ${lit.join(',') || 'none'} lit, not ${now}`);
   const doneWanted = Array.from({ length: now - 1 }, (_, i) => i + 1).join(',');
-  if (done.join(',') !== doneWanted) problems.push(`${when}: steps ${done.join(',') || 'none'} ticked, not ${doneWanted || 'none'}`);
+  if (done.join(',') !== doneWanted)
+    problems.push(`${when}: steps ${done.join(',') || 'none'} ticked, not ${doneWanted || 'none'}`);
   if (stashWaits && !waiting) problems.push(`${when}: the stash still waits, dimmed`);
   if (!stashWaits && waiting) problems.push(`${when}: the stash is open with no ware chosen`);
 }
@@ -324,6 +332,7 @@ function odoPictured(lab: Lab): Pictured[] {
   return [close, shoulder];
 }
 
+/** Exercise Odo’s trading controls as a player. */
 export async function merchant(lab: Lab, options: MerchantOptions): Promise<Report> {
   const lines: string[] = [];
   const problems: string[] = [];
@@ -452,8 +461,10 @@ export async function merchant(lab: Lab, options: MerchantOptions): Promise<Repo
   const gone = commons.slice(0, needed).filter((id) => stashIds().includes(id)).length;
   const got = stashIds().includes(epic.id);
   const left = stockOf(G.profile).length;
-  lines.push(`after the trade: ${gone} of the ${needed} given still in the stash, the epic ${got ? 'in' : 'not in'} it, `
-    + `${left} wares left; the stash ${G.profile.inventory.length}`);
+  lines.push(
+    `after the trade: ${gone} of the ${needed} given still in the stash, the epic ${got ? 'in' : 'not in'} it, ` +
+      `${left} wares left; the stash ${G.profile.inventory.length}`
+  );
   if (gone) problems.push(`${gone} of the commons given are still in the stash`);
   if (!got) problems.push('the epic bought is not in the stash');
   if (left !== stock.length - 1) {
@@ -472,8 +483,10 @@ export async function merchant(lab: Lab, options: MerchantOptions): Promise<Repo
   lines.push(`Auto-fill cheapest for his other epic (asks ${price(other).toFixed(2)}): `
     + `${picked.length} pieces (${pickedRarities}), "${element('#merchant .mc-sum').textContent}"`);
   moments.push(await lab.screen('merchant-fewest'));
-  if (picked.length !== fewest.length) problems.push(`Auto-fill cheapest picked ${picked.length} tiles, not ${fewest.length}`);
-  if (picked.some((it) => rankOf(it) >= rankOf(other))) problems.push('Auto-fill cheapest offered an epic for an epic');
+  if (picked.length !== fewest.length)
+    problems.push(`Auto-fill cheapest picked ${picked.length} tiles, not ${fewest.length}`);
+  if (picked.some(it => rankOf(it) >= rankOf(other)))
+    problems.push('Auto-fill cheapest offered an epic for an epic');
   if (!offer(G.profile, other, fewest).enough) problems.push('Auto-fill cheapest gave less than he asks');
   if (picked.length > RARES + 1) {
     problems.push(`Auto-fill cheapest gave ${picked.length} pieces with ${RARES} rares at hand`);

@@ -5,7 +5,8 @@ import { SETS, type SetName, shotOf, stage, VIEWS } from './stage';
 
 const asked = new URLSearchParams(location.search);
 const container = document.querySelector<HTMLElement>('#stage')!;
-if (asked.has('driven')) Object.assign(window, { __stageChess: (set: SetName, fen?: string) => stage(container, set, fen) });
+if (asked.has('driven'))
+  Object.assign(window, { __stageChess: (set: SetName, fen?: string) => stage(container, set, fen) });
 else void look();
 
 async function look(): Promise<void> {
@@ -15,7 +16,10 @@ async function look(): Promise<void> {
   let shot = shotOf('seat'), stale = true;
   addEventListener('keydown', ({ key }) => {
     const view = VIEWS[Number(key) - 1];
-    if (view) { shot = shotOf(view); stale = true; }
+    if (view) {
+      shot = shotOf(view);
+      stale = true;
+    }
   });
   addEventListener('pointermove', (event) => {
     if (!event.buttons) return;
@@ -32,6 +36,9 @@ async function look(): Promise<void> {
   }, { passive: true });
   addEventListener('resize', () => { stale = true; });
   for (;;) {
-    if (stale) { stale = false; await draw(shot); } else await new Promise(requestAnimationFrame);
+    if (stale) {
+      stale = false;
+      await draw(shot);
+    } else await new Promise(requestAnimationFrame);
   }
 }

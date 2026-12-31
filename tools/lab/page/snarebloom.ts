@@ -19,6 +19,7 @@ import { hitEnemy } from '../../../src/combat/damage';
 import { bindKnown, pressing, skillNamed, type BoundSkill } from './cast';
 import { savedHedgeward } from './snarebloomLoadout';
 
+/** Targets and shot setup for Snarebloom Arrow. */
 export interface SnarebloomOptions {
   /** plant the fault the checks must catch: every rooted husk walked on at its pace */
   canary: boolean;

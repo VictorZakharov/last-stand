@@ -20,6 +20,7 @@ import { lateCompiles, programsCompiledInGame } from '../../../src/core/shaders'
 import { bindKnown, holdFor, pressing, skillNamed, type BoundSkill } from './cast';
 import { deathCombo } from './deathCombo';
 
+/** Skill and target setup for capturing deaths. */
 export interface DeathOptions {
   fixture: Fixture;
   /** picture each skill's body that lay deepest under the floor close up, framed on that part, at that frame: its pass
@@ -92,6 +93,7 @@ const ELSEWHERE = new Set(['arrowRain', 'powderhead', 'starfall']);
 
 /** where the hero stands and faces (deg) unless the fixture says: open ground, off the dais, the arena before him */
 export const SPOT: [number, number] = [-11, -12];
+/** Hero facing angle in degrees for death captures. */
 export const FACING = 90;
 /** frames looked at from the press, at most (a storm holds its kills up for its whole time) */
 const MOST_FRAMES = 900;

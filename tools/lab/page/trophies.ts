@@ -159,9 +159,12 @@ function pairsRead(places: TrophyPlaceShown[]): { lines: string[]; problems: str
     }
     const off = Math.abs(left.at.z - right.at.z);
     const facing = -left.out.dot(right.out);
-    lines.push(`${left.place} and ${name}: ${(back - left.at.z).toFixed(2)} and ${(back - right.at.z).toFixed(2)} m `
-      + `toward the back, ${(off * 100).toFixed(1)} cm apart along the room, facing each other ${facing.toFixed(3)}`);
-    if (off > PAIR_OFF) problems.push(`${left.place} and ${name} aren't straight across: ${(off * 100).toFixed(1)} cm apart`);
+    lines.push(
+      `${left.place} and ${name}: ${(back - left.at.z).toFixed(2)} and ${(back - right.at.z).toFixed(2)} m ` +
+        `toward the back, ${(off * 100).toFixed(1)} cm apart along the room, facing each other ${facing.toFixed(3)}`
+    );
+    if (off > PAIR_OFF)
+      problems.push(`${left.place} and ${name} aren't straight across: ${(off * 100).toFixed(1)} cm apart`);
     if (facing < ACROSS) problems.push(`${left.place} and ${name} don't face each other (${facing.toFixed(3)})`);
   }
   return { lines, problems };
@@ -179,7 +182,10 @@ function shieldsPlan(lab: Lab, places: TrophyPlaceShown[]): Pictured {
   const shields = places.filter((p) => p.kind === 'wall');
   const middle = shields.reduce((sum, p) => sum.add(p.at), new Vec3()).multiplyScalar(1 / shields.length);
   middle.y = 0;
-  return lab.picture('trophies-shields-plan', ['plan'], ['the wall shields, two facing two'], { at: middle, distance: 22 });
+  return lab.picture('trophies-shields-plan', ['plan'], ['the wall shields, two facing two'], {
+    at: middle,
+    distance: 22,
+  });
 }
 
 /** A frame's draws and triangles. */
@@ -299,7 +305,8 @@ async function previewHall(lab: Lab, canary: boolean): Promise<Report> {
   await standIn(lab, STANDS.cabinet.at, STANDS.cabinet.facing, 'first');
   moments.push(await lab.screen('preview-cabinet'));
   for (const p of [G.profile, loadProfile(G.profile.classId)]) {
-    if (Object.values(p.records.chronicle?.bosses ?? {}).some(n => n > 0)) problems.push('sample defeats entered the profile');
+    if (Object.values(p.records.chronicle?.bosses ?? {}).some(n => n > 0))
+      problems.push('sample defeats entered the profile');
   }
   return { text: [...places.lines, ...plates.lines].join('\n'), problems, moments };
 }
@@ -421,15 +428,20 @@ export async function trophies(lab: Lab, options: TrophiesOptions): Promise<Repo
   const unlabelled = problems.some((p) => p.includes('beaten with no label'));
   const misnamed = (how: string) => problems.some((p) => p.startsWith(`${how} on `) && p.includes("doesn't name"));
   const found = (seen: boolean) => (seen ? 'found' : 'unseen');
-  const still = problems.some((p) => p.includes('life never ran'));
-  const unpaired = problems.some((p) => p.includes("aren't straight across"));
-  const texted = problems.some((p) => p.startsWith('card text wrong'));
-  const unlit = problems.some((p) => p.startsWith('medallion: 0 stones lit'));
-  const caught = unlit && texted && shown && moved && unlabelled && misnamed('hover') && misnamed('tap') && still && unpaired;
-  lines.push(`canary: ${caught ? 'caught' : 'missed'} (a trophy shown unbeaten: ${found(shown)}; `
-    + `a card whose words are another foe's: ${found(texted)}; one set ${PLANT_OFF * 100} cm off its place: ${found(moved)}; a beaten trophy with no label: `
-    + `${found(unlabelled)}; a card naming another boss on hover: ${found(misnamed('hover'))}, on tap: `
-    + `${found(misnamed('tap'))}; the live trophies held still: ${found(still)}; the medallion's rim put out: ${found(unlit)}; a shield `
-    + `${PAIR_CANARY * 100} cm along the room from its partner: ${found(unpaired)})`);
+  const still = problems.some(p => p.includes('life never ran'));
+  const unpaired = problems.some(p => p.includes("aren't straight across"));
+  const texted = problems.some(p => p.startsWith('card text wrong'));
+  const unlit = problems.some(p => p.startsWith('medallion: 0 stones lit'));
+  const caught =
+    unlit && texted && shown && moved && unlabelled && misnamed('hover') && misnamed('tap') && still && unpaired;
+  lines.push(
+    `canary: ${caught ? 'caught' : 'missed'} (a trophy shown unbeaten: ${found(shown)}; ` +
+      `a card whose words are another foe's: ${found(texted)}; one set ${PLANT_OFF * 100} cm off its place: ` +
+      `${found(moved)}; a beaten trophy with no label: ` +
+      `${found(unlabelled)}; a card naming another boss on hover: ${found(misnamed('hover'))}, on tap: ` +
+      `${found(misnamed('tap'))}; the live trophies held still: ${found(still)}; the medallion's rim put out: ` +
+      `${found(unlit)}; a shield ` +
+      `${PAIR_CANARY * 100} cm along the room from its partner: ${found(unpaired)})`
+  );
   return { text: lines.join('\n'), problems: caught ? [] : ['canary: a planted fault went unseen'], moments };
 }

@@ -9,7 +9,8 @@
 // count inside a solid's skin (a tower, the island, a cluster's own rock, all open only far below), an even count
 // past a shell round the air (the walls and roof: from the air a ray crosses them once more). The faces' winding is
 // never read (the towers' are wound facing in). Three rays vote, climbing at about 45 degrees three ways round: a
-// ray straight up ran along the towers' near upright facets, and their wobbles flipped its count deep in the air. Its canary lifts one tower shaft out along itself till its foot is `CANARY_LIFT` m out of the rock:
+// ray straight up ran along the towers' near upright facets, and their wobbles flipped its count deep in the
+// air. Its canary lifts one tower shaft out along itself till its foot is `CANARY_LIFT` m out of the rock:
 // it must be found.
 import { Vec3, type Geometry } from './sceneApi.ts';
 import { CRYSTALS_GROWN, type Grown } from '../../../src/world/trials/crystals';
@@ -70,7 +71,12 @@ export class Faces {
     let count = 0;
     for (let tri = 0; tri < this.across.length / 4; tri++) {
       const box = tri * 4;
-      if (this.across[box] > x1 || this.across[box + 1] < x0 || this.across[box + 2] > z1 || this.across[box + 3] < z0) {
+      if (
+        this.across[box] > x1 ||
+        this.across[box + 1] < x0 ||
+        this.across[box + 2] > z1 ||
+        this.across[box + 3] < z0
+      ) {
         continue;
       }
       const t = this.cross(tri, p, up);
@@ -182,7 +188,14 @@ function lifted(rock: Rock, shaft: Shaft, by: number): void {
 }
 
 /** A kind's tally: its shafts, those with a foot in the air and running into rock, the worst of each. */
-interface Tally { shafts: number; floating: number; stabbing: number; dented: number; worstGap: number; worstStab: number }
+interface Tally {
+  shafts: number;
+  floating: number;
+  stabbing: number;
+  dented: number;
+  worstGap: number;
+  worstStab: number;
+}
 
 /** `judgement` added to `tally`. */
 function counted(tally: Tally, judgement: Judged): void {
@@ -207,7 +220,14 @@ export function crystalsChecked(canary: boolean): CrystalsFound {
   let planted = canary, caught = false;
   for (const grown of CRYSTALS_GROWN) {
     const rock = rockOf(grown);
-    const tally = tallies.get(grown.kind) ?? { shafts: 0, floating: 0, stabbing: 0, dented: 0, worstGap: 0, worstStab: 0 };
+    const tally = tallies.get(grown.kind) ?? {
+      shafts: 0,
+      floating: 0,
+      stabbing: 0,
+      dented: 0,
+      worstGap: 0,
+      worstStab: 0,
+    };
     tallies.set(grown.kind, tally);
     for (const g of grown.shafts) {
       const shaft = shaftOf(g), plant = planted && grown.kind === 'tower crystals';
@@ -226,7 +246,12 @@ export function crystalsChecked(canary: boolean): CrystalsFound {
     if (tally.floating) problems.push(`${kind}: ${tally.floating} shafts with a foot in the air`);
     if (tally.stabbing) problems.push(`${kind}: ${tally.stabbing} shafts running into rock`);
   }
-  if (!CRYSTALS_GROWN.length) problems.push('crystals: none recorded as the room was built (a dev build records them)');
-  if (canary) lines.push(`canary, a tower shaft lifted out till its foot is ${CANARY_LIFT} m out of the rock: ${caught ? 'caught' : 'missed'}`);
+  if (!CRYSTALS_GROWN.length)
+    problems.push('crystals: none recorded as the room was built (a dev build records them)');
+  if (canary)
+    lines.push(
+      `canary, a tower shaft lifted out till its foot is ${CANARY_LIFT} m out of the rock: ` +
+      `${caught ? 'caught' : 'missed'}`
+    );
   return { lines, problems: canary ? [] : problems, caught };
 }

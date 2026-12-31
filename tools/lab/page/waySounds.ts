@@ -129,8 +129,11 @@ async function skippedCut(lab: Lab, seen: Seen, lines: string[], problems: strin
   await realWait(CUT_WAIT);
   const left = suck ? suck.gain.gain.value : null;
   const playingOn = waySoundsPlaying();
-  lines.push(`the rise skipped as he's drawn in: the suck ${suck ? `cut ${suck.cut}, its gain ${left?.toFixed(3)}` : 'never played'}, `
-    + `${playingOn} of the way's sounds playing on`);
+  lines.push(
+    `the rise skipped as he's drawn in: the suck ` +
+    `${suck ? `cut ${suck.cut}, its gain ${left?.toFixed(3)}` : 'never played'}, ` +
+      `${playingOn} of the way's sounds playing on`
+  );
   if (!suck) problems.push('the skip: the suck never played to be cut');
   else if (!suck.cut || (left ?? 1) > 0.001) problems.push('the skip: the suck went on');
   if (playingOn) problems.push(`the skip: ${playingOn} of the way's sounds played on`);
@@ -215,6 +218,8 @@ export async function waySounds(lab: Lab, options: WaySoundOptions): Promise<Rep
   if (!options.canary) return { text: lines.join('\n'), problems };
   const late = problems.filter((problem) => problem.includes('ms off')).length;
   const caught = late === reads.length && reads.length === 4;
-  lines.push(`canary (every mark 250 ms late): ${caught ? 'caught on every moment' : `caught on ${late} of ${reads.length}`}`);
+  lines.push(
+    `canary (every mark 250 ms late): ${caught ? 'caught on every moment' : `caught on ${late} of ${reads.length}`}`
+  );
   return { text: lines.join('\n'), problems: caught ? [] : [...problems, 'canary: a late mark went unseen'] };
 }

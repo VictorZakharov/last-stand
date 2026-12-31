@@ -74,7 +74,8 @@ export async function piecesSetOut(lab: Lab, f: Findings, ids: readonly DecorId[
     const spot = DECOR[id].spot;
     showHomeDecor(new Map([[spot, id]]));
     await lab.step(SETTLE);
-    // (the curios menu's picture of it made and finished (ui/guide/portraits.ts's `finished`, as a player opens the menu): it frees what its model holds that isn't marked
+    // (the curios menu's picture of it made and finished (ui/guide/portraits.ts's `finished`, as a player opens
+    // the menu): it frees what its model holds that isn't marked
     // shared, under the piece standing in the room: the circlet drew as a green blob, from Kenneth)
     const made = curioPiece(id);
     if (made) disposeGeometries(made);

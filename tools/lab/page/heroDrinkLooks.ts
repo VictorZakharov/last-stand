@@ -47,9 +47,14 @@ export async function heroDrinkLooks(lab: Lab, tv: TavernKeeper, problems: strin
   keeps();
   if (!lit) problems.push('hero drink: the stool was never outlined before E');
   if (!sat) problems.push('hero drink: E on a stool with a mug never sat him');
-  if (lost) problems.push(`hero drink: E on a stool with a mug: the mug wasn't kept held and undrunk as he sat (${lost})`);
+  if (lost)
+    problems.push(`hero drink: E on a stool with a mug: the mug wasn't kept held and undrunk as he sat (${lost})`);
   const said = lost ? `the mug NOT kept: ${lost}` : 'the mug still in his hand, held, undrunk';
-  out.push(await lab.screen('42-sat-with-a-mug', [`E on a bar stool with a mug in hand: ${sat ? 'sat' : 'NOT sat'}, ${said}`]));
+  out.push(
+    await lab.screen('42-sat-with-a-mug', [
+      `E on a bar stool with a mug in hand: ${sat ? 'sat' : 'NOT sat'}, ${said}`,
+    ])
+  );
   // (close on the hand holding it: the drink's hand, his right as the ranger)
   out.push(lab.picture('42-sat-with-a-mug-close', ['front', 'left'], [`sat with his mug, close on its hand: ${said}`],
     { focus: 'handR', distance: 1.3 }));
@@ -67,7 +72,14 @@ export async function heroDrinkLooks(lab: Lab, tv: TavernKeeper, problems: strin
   else {
     drinkChoice.choose('drink');
     for (let f = 0; f < 60; f++) await lab.step(1, () => ({ keys: ['w'] }));
-    out.push(lab.picture('43-walking-drinking', ['left', 'front'], ['walking at half his pace as he drinks, the mug at his lips'], { focus: 'head', distance: 2.2 }));
+    out.push(
+      lab.picture(
+        '43-walking-drinking',
+        ['left', 'front'],
+        ['walking at half his pace as he drinks, the mug at his lips'],
+        { focus: 'head', distance: 2.2 }
+      )
+    );
     for (let f = 0; f < 50; f++) await lab.step(1, () => ({ keys: ['w'] }));
     out.push(await lab.screen('43-walking-drinking-top', ['walking as he drinks, from above']));
     await framesUntil(lab, () => G.player.casting === null, 600);

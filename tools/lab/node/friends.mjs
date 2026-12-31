@@ -101,9 +101,14 @@ async function until(games, done, what) {
     const states = await Promise.all(games.map((game) => game.state()));
     if (done(...states)) return states;
     if (Date.now() - start > STEP_MS) {
-      const said = states.map((s, i) => `${games[i].name}: ${s.session}${s.open ? ', dialog open' : ''}, invites ${
-        s.invites.join(', ') || 'none'}, rows ${
-        s.rows.map((r) => `${r.section}/${r.name}[${r.acts.join(',')}]`).join(' ') || 'none'}${s.note ? `, "${s.note}"` : ''}`);
+      const said = states.map(
+        (s, i) =>
+          `${games[i].name}: ${s.session}${s.open ? ', dialog open' : ''}, invites ${
+            s.invites.join(', ') || 'none'
+          }, rows ${
+            s.rows.map(r => `${r.section}/${r.name}[${r.acts.join(',')}]`).join(' ') || 'none'
+          }${s.note ? `, "${s.note}"` : ''}`
+      );
       throw labError(`friends: ${what} (${said.join('; ')})`);
     }
     await pause(READ_MS);
@@ -130,8 +135,11 @@ async function nothingShifted(asked, asker, askedBefore, askerBefore, found) {
   const [askedAfter, askerAfter] = [await laidOut(asked), await laidOut(asker)];
   const tabsMoved = askedBefore.tabs.some((left, i) => Math.abs(left - askedAfter.tabs[i]) > 0.5);
   const lineMoved = Math.abs(askerBefore.meTop - askerAfter.meTop) > 0.5;
-  found.say(`as the request came: ${asked.name}'s tabs ${tabsMoved ? 'moved' : 'stayed'}, `
-    + `${asker.name}'s own code ${lineMoved ? `moved ${(askerAfter.meTop - askerBefore.meTop).toFixed(1)} px` : 'stayed'}`);
+  found.say(
+    `as the request came: ${asked.name}'s tabs ${tabsMoved ? 'moved' : 'stayed'}, ` +
+      `${asker.name}'s own code ` +
+      `${lineMoved ? `moved ${(askerAfter.meTop - askerBefore.meTop).toFixed(1)} px` : 'stayed'}`
+  );
   found.expect(!tabsMoved, `${asked.name}'s tabs moved as the Friends tab's count came`, 'layoutShift');
   found.expect(!lineMoved, `${asker.name}'s own code's line moved as the request's note came`, 'layoutShift');
 }
@@ -179,7 +187,8 @@ async function signUpAll(games, relayUrl, savesUrl) {
   for (const game of games) {
     await game.call('friendsUse', { server: relayUrl.replace(/^http/, 'ws'), saves: savesUrl, tag: game.name });
     codes[game.name] = await game.call('friendsSignUp');
-    if (!/^[0-9A-Z]{8}$/.test(codes[game.name])) throw labError(`friends: ${game.name} has no friend code after signing up`);
+    if (!/^[0-9A-Z]{8}$/.test(codes[game.name]))
+      throw labError(`friends: ${game.name} has no friend code after signing up`);
   }
   return codes;
 }
@@ -198,7 +207,11 @@ async function rendered(game) {
 async function fieldHolds(game, found, what, want, focused) {
   const typing = await game.call('friendsTyping');
   found.say(`${what}: the field holds "${typing.value}"${typing.focused ? ', focused' : ''}`);
-  found.expect(typing.value === want, `${what}, the friend code field holds "${typing.value}", not "${want}"`, 'typedLost');
+  found.expect(
+    typing.value === want,
+    `${what}, the friend code field holds "${typing.value}", not "${want}"`,
+    'typedLost'
+  );
   if (focused) found.expect(typing.focused, `${what}, the friend code field lost the focus`, 'typedLost');
   return typing;
 }
@@ -294,7 +307,11 @@ async function tapCode(game, code, found, dir) {
     + `${after.caret}, not its end`, 'phoneTypingLost');
   await picture(game, dir, '1d-code-tapped', found);
   await game.call('friendsTapSend');
-  await until([game], (state) => state.note.startsWith('Request sent'), `${game.name}'s tapped Send request sent nothing`);
+  await until(
+    [game],
+    state => state.note.startsWith('Request sent'),
+    `${game.name}'s tapped Send request sent nothing`
+  );
   await fieldHolds(game, found, 'sent by a tap', '', false);
 }
 
@@ -388,7 +405,9 @@ async function onlineNotice(games, found, dir) {
   await flicker(brannoch, ysolde);
   await brannoch.call('roomsStep', { frames: 3 });
   const again = await brannoch.state();
-  found.say(`Ysolde flickered: Brannoch ${again.toastKind === 'online' ? `told again, "${again.toast}"` : 'told nothing'}`);
+  found.say(
+    `Ysolde flickered: Brannoch ${again.toastKind === 'online' ? `told again, "${again.toast}"` : 'told nothing'}`
+  );
   found.expect(again.toastKind !== 'online', 'a friend who flickers is told of again', 'onlineRepeat');
   await ysolde.call('friendsOpenTab');
 }
@@ -398,7 +417,11 @@ async function joinFromList(games, found, dir) {
   const [brannoch, ysolde] = games;
   await brannoch.call('friendsRoomTick', { on: true });
   await brannoch.call('roomsCreate', { tag: 'Brannoch', ...ROOM });
-  const [hosting] = await until([brannoch], (b) => b.session === 'hosting' && b.roomCode, 'Brannoch\'s room never opened');
+  const [hosting] = await until(
+    [brannoch],
+    b => b.session === 'hosting' && b.roomCode,
+    "Brannoch's room never opened"
+  );
   const code = hosting.roomCode;
   const [seen] = await until([ysolde], (y) => rowOf(y, 'Online', 'Brannoch')?.acts.includes('join'),
     'Ysolde\'s list never showed Brannoch\'s room with Join');
@@ -576,7 +599,9 @@ async function hiddenRoom(games, code, found, dir, befriended) {
     return friend?.busy || (friend?.room && friend.room !== code);
   }, 'Ysolde never heard Brannoch was in another room');
   const row = rowOf(seen, 'Online', 'Brannoch');
-  found.say(`a room kept from friends: Ysolde's list says "${row?.line}"${row?.acts.includes('join') ? ' with Join' : ''}`);
+  found.say(
+    `a room kept from friends: Ysolde's list says "${row?.line}"${row?.acts.includes('join') ? ' with Join' : ''}`
+  );
   // (her list now holds rows with other buttons, Brannoch's Remove alone and Pell's Invite and Remove: the picture
   // whose columns most need checking)
   const pellOut = (y) => rowOf(y, 'Online', PELL)?.acts.includes('invite');

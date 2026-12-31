@@ -107,6 +107,7 @@ function actorOf(id: Villager) {
   return folk.joints;
 }
 
+/** Movements used to check leg turns on characters other than the hero. */
 export const OTHERS: LegMove[] = [
   { name: 'wake', begin: beginWake },
   { name: 'chessBertram', begin: (lab) => beginVisit(lab, 'bertram') },

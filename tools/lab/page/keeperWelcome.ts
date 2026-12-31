@@ -19,7 +19,8 @@ import { headDrawn } from './headDrawn';
 import { HeadRoom } from './headRoom';
 import { closeTalk, welcomePrompt as skip, talkAnswerable, talkOpen } from '../../../src/ui/screens/talk/talk';
 
-/** How the greeting's lens widens on a narrow screen (src/ui/screens/talk/keeperWelcome.ts), where the commit has it. */
+/** How the greeting's lens widens on a narrow screen
+ * (src/ui/screens/talk/keeperWelcome.ts), where the commit has it. */
 interface Greeting { GREETING_WIDE?: { least: number } }
 const GREETING = import.meta.glob<Greeting>('../../../src/ui/screens/talk/keeperWelcome.ts', { eager: true });
 const GREETING_WIDE = Object.values(GREETING)[0]?.GREETING_WIDE;
@@ -181,7 +182,8 @@ export async function meetKeeper(lab: Lab, options: { canary: boolean; film: boo
       const [at, speaking] = poses[pose++];
       const open = mouth(), read = `${at} s: his mouth ${open.toFixed(2)} open`;
       lines.push(read);
-      if (speaking ? open < MOUTH.speaks : open > MOUTH.silent) problems.push(`${read}, ${speaking ? 'speaking' : 'silent'}`);
+      if (speaking ? open < MOUTH.speaks : open > MOUTH.silent)
+        problems.push(`${read}, ${speaking ? 'speaking' : 'silent'}`);
     }
     const cue = KEEPER_WELCOME.lines[seen];
     if (cue && G.time - start >= cue.at + 0.65) {

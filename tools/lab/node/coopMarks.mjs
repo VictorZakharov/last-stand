@@ -35,7 +35,8 @@ export async function marksOnBothScreens(pair, call, lines, { canary }) {
   const roles = ['the host', 'the guest'];
   await call(host, 'coopMarksReady', { shift: canary ? CANARY_SHIFT : 0 });
   const { key } = await call(guest, 'coopMarksReady', { shift: 0 });
-  const seen = () => Promise.all(pair.pages.map((page, index) => call(page, 'coopMarksSeen', { guestIsMe: index === 1 })));
+  const seen = () =>
+    Promise.all(pair.pages.map((page, index) => call(page, 'coopMarksSeen', { guestIsMe: index === 1 })));
   const before = await seen();
   await call(guest, 'coopHold', { frame: { keys: [key] } });
   await pair.run(PRESS_FRAMES);
@@ -53,7 +54,9 @@ export async function marksOnBothScreens(pair, call, lines, { canary }) {
     const mark = now.marks[now.marks.length - 1];
     const off = apart(mark, now.guest);
     const east = mark.x - now.guest.x;
-    lines.push(`${role}'s game: the guest's frost ${off.toFixed(2)} m from where it shows him (${east.toFixed(2)} m east)`);
+    lines.push(
+      `${role}'s game: the guest's frost ${off.toFixed(2)} m from where it shows him (${east.toFixed(2)} m east)`
+    );
     if (canary && index === 0) {
       canaryRead = east;
       continue;

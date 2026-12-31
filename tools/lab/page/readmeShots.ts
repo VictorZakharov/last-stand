@@ -37,6 +37,7 @@ export const SHOTS = [
   'village', 'hall', 'dusk', 'castle', 'keep', 'kitchen', 'armoury', 'gallery', 'home', 'bertram',
   'forest', 'party', 'stag', 'twins', 'crossbow', 'versus', 'deep', 'chess',
 ] as const;
+/** Named screenshot used in the README or on the home page. */
 export type ShotName = (typeof SHOTS)[number];
 
 /** `lab readme`'s options. */
@@ -225,6 +226,7 @@ async function fought(lab: Lab, label: ShotName, fight: Fight): Promise<Pictured
 
 /** The skill a class's fight shows, by class. */
 const SHOWN_SKILL: Record<string, string> = { mage: 'Starfall', warrior: 'Rending Cleave', ranger: 'Briarflight' };
+/** Choose the showcase skill for the current class. */
 export const shownSkill = (): string => SHOWN_SKILL[G.player.cls.id] ?? G.player.cls.skills[0].name;
 /** how each is cast for its picture: frames held, and frames from letting go to the picture (Starfall's crystals
  *  landing, the cleave's blow struck, the fan in flight) */
@@ -233,6 +235,7 @@ const SHOWN_CAST: Record<string, { held: number; after: number }> = {
   warrior: { held: 20, after: 0 },
   ranger: { held: 45, after: 6 },
 };
+/** Get the hold and follow-up frame counts for the showcase cast. */
 export const shownCast = (): { held: number; after: number } => SHOWN_CAST[G.player.cls.id] ?? { held: 20, after: 0 };
 
 /** The Thornwood over the shoulder. */

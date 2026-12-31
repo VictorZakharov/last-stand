@@ -19,6 +19,7 @@ import { G } from '../../../src/state';
 import { AdditiveBlending, BackSide, Mesh, shapes, UnlitMaterial } from './sceneApi.ts';
 import { readCookie, writeCookie } from '../../../src/core/cookies';
 
+/** Resolution settings to verify against the drawn frame. */
 export interface ResolutionOptions {
   /** the scene lowered to the level's share after every switch, a choice overridden as a cap would: caught */
   canary?: boolean;
@@ -181,6 +182,7 @@ function keptAcrossBoots(own: ResolutionApi, problems: string[]): string[] {
   return lines;
 }
 
+/** Compare the selected resolution with the actual render size. */
 export async function resolution(lab: Lab, options: ResolutionOptions): Promise<Report> {
   const problems: string[] = [];
   const lines: string[] = [];

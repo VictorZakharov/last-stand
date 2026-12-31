@@ -11,7 +11,12 @@ const REAL_STEP_MS = 5;
  * Frames run, the page given real time between them, until `done` or `frames` of them have run; whether it came.
  * `each` is called after every frame (a measure read as it waits).
  */
-export async function untilInRealTime(lab: Lab, done: () => boolean, frames: number, each?: () => void): Promise<boolean> {
+export async function untilInRealTime(
+  lab: Lab,
+  done: () => boolean,
+  frames: number,
+  each?: () => void
+): Promise<boolean> {
   for (let frame = 0; frame < frames && !done(); frame++) {
     await lab.step(1);
     each?.();

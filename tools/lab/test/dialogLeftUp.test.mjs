@@ -6,7 +6,14 @@ import { dialogLeftUp } from '../page/dialogLeftUp.ts';
 /** The game's dialogs, one of them up or none, and how often they were put away. */
 const dialogs = (up) => {
   const state = { up, closed: 0 };
-  return { state, open: () => state.up, close: () => { state.up = false; state.closed++; } };
+  return {
+    state,
+    open: () => state.up,
+    close: () => {
+      state.up = false;
+      state.closed++;
+    },
+  };
 };
 
 test('a state that closes with a dialog up is named, and the dialog put away for the next', () => {

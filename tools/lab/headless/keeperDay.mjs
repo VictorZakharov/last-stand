@@ -14,11 +14,25 @@ import { FRAME_S, seatFolk, stageRoom } from './stage.mjs';
 const COMES_IN = 1500, WORKS_IN = 900, CLEAR_IN = 2400;
 /** the frames a hero stands at the bar before he asks for his first ale */
 const WAITS_FOR = 240;
-/** a reading that only says nothing was there to read: a part with no wipe has no rag spread, and that's no fault of his */
+/** a reading that only says nothing was there to read: a part with no wipe
+ * has no rag spread, and that's no fault of his */
 const NOTHING_READ = /never (read|walked at his pace|seen laid on a top)/;
 /** the readings said after each part */
-const SAID = ['limbs', 'lean', 'tools', 'carry', 'handsClear', 'flatHands', 'broomApron', 'reachWait', 'rag', 'wrists', 'grips'];
-/** the frames he's given at his stand before the day: made with his arms hanging, he takes them in as he stands there */
+const SAID = [
+  'limbs',
+  'lean',
+  'tools',
+  'carry',
+  'handsClear',
+  'flatHands',
+  'broomApron',
+  'reachWait',
+  'rag',
+  'wrists',
+  'grips',
+];
+/** the frames he's given at his stand before the day: made with his arms
+ * hanging, he takes them in as he stands there */
 const SETTLES_IN = 60;
 /** he's read as drawn, his clothes against the room's every triangle, one frame in so many (14 ms a reading) */
 const DRAWN_EVERY = 8;
@@ -28,9 +42,14 @@ const DRAWN_NEARER = 0.2;
 const BY_THE_DOOR = [0.3, 2.9, 0];
 /** where along the bar a hero is served (room z) */
 const STOOD_AT = [-1.6, 0.4, 1];
-/** talked to about his work: how many times, at which tasks, the frames of a talk's flight in and out, and how far off the
+/** talked to about his work: how many times, at which tasks, the frames of
+ * a talk's flight in and out, and how far off the
  *  picture's middle his face may be (of half of it) */
-const TALKS = 30, TALKED_AT = ['sweep', 'longTable', 'stoke', 'plates', 'wipeBar'], FLOWN_IN = 100, FLOWN_OUT = 90, IN_PICTURE = 0.85;
+const TALKS = 30,
+  TALKED_AT = ['sweep', 'longTable', 'stoke', 'plates', 'wipeBar'],
+  FLOWN_IN = 100,
+  FLOWN_OUT = 90,
+  IN_PICTURE = 0.85;
 
 /** His room staged, him in it and the watch on him: what the parts drive. */
 async function keepersRoom() {
@@ -49,7 +68,19 @@ async function keepersRoom() {
   const drawn = new DrawnClear();
   const stand = (x, z, facing) => G.player.place(room.group.localToWorld(new api.Vec3(x, 0, z)), facing);
   stand(...BY_THE_DOOR);
-  return { host, room, G, api, tv, watch, drawn, stand, atBar: [BAR.x - BAR.half - 0.45, -0.4, Math.PI / 2], BAR, mugs: MUG_COUNT };
+  return {
+    host,
+    room,
+    G,
+    api,
+    tv,
+    watch,
+    drawn,
+    stand,
+    atBar: [BAR.x - BAR.half - 0.45, -0.4, Math.PI / 2],
+    BAR,
+    mugs: MUG_COUNT,
+  };
 }
 
 /** The day stepped a frame at a time, the watch reading each. */
@@ -136,7 +167,8 @@ class Day {
     this.room.serveAle(this.G.player);
     const came = () => waiting() > before, asked = this.problems.length;
     await this.until(within, came, `${said} never came in ${(within * FRAME_S).toFixed(0)} s`);
-    // (a late one waited for all the same: taken for the next ale, it left the last one full on a bar said to be drunk up)
+    // (a late one waited for all the same: taken for the next ale, it left
+    // the last one full on a bar said to be drunk up)
     if (this.problems.length > asked) await this.frames(CLEAR_IN, came);
     await this.frames(120);
   }
@@ -217,7 +249,11 @@ const PARTS = {
   async clear(day) {
     const apart = (day.BAR.to - day.BAR.from - 0.6) / (day.mugs - 1);
     for (const { id } of day.tv.mugs.mugs) {
-      day.tv.mugs.move(id, { at: 'bar', x: day.BAR.x - 0.1, z: day.BAR.from + 0.3 + id * apart }, { full: 0.03, dirty: true });
+      day.tv.mugs.move(
+        id,
+        { at: 'bar', x: day.BAR.x - 0.1, z: day.BAR.from + 0.3 + id * apart },
+        { full: 0.03, dirty: true }
+      );
     }
     await day.until(CLEAR_IN * day.mugs, day.allShelved, 'clear: his mugs never all came back to the shelf');
     day.lines.push(`clear: ${JSON.stringify(day.tv.mugs.counts())} after ${(day.frame / 60).toFixed(0)} s`);
@@ -276,7 +312,8 @@ const PARTS = {
     }
     await day.framesUnread(1);
     await day.serveOne('all dirty: the ale', CLEAR_IN);
-    for (const mug of mugs.mugs) if (mug.place.at === 'bar') mugs.move(mug.id, { at: 'shelf', slot: mug.id }, { full: 0, dirty: false });
+    for (const mug of mugs.mugs)
+      if (mug.place.at === 'bar') mugs.move(mug.id, { at: 'shelf', slot: mug.id }, { full: 0, dirty: false });
     await day.framesUnread(1);
     day.lines.push(`all dirty: one of ${day.mugs} mugs washed and served`);
   },
@@ -305,14 +342,16 @@ const PARTS = {
     if (!canary) day.problems.push(...slid.problems);
     else {
       for (const fault of ['flung', 'into the keg', 'into the first']) {
-        if (!slid.problems.some((problem) => problem.includes(fault))) day.problems.push(`slides canary: a mug ${fault} went unseen`);
+        if (!slid.problems.some(problem => problem.includes(fault)))
+          day.problems.push(`slides canary: a mug ${fault} went unseen`);
       }
     }
   },
   async calledback(day, canary) {
     const { calledBack } = await day.host.load('/tools/lab/page/keeperCalledBack.ts');
     const { KEEPER_EDGE } = await day.host.load('/src/world/keeperEdge.ts');
-    // (the canary's: his hand hanging by his belt lifted over the bar's edge, and his rag not waiting for it, as they were)
+    // (the canary's: his hand hanging by his belt lifted over the bar's
+    // edge, and his rag not waiting for it, as they were)
     KEEPER_EDGE.fromBelow = KEEPER_EDGE.ragEarly = canary;
     day.stand(...day.atBar);
     day.take(await calledBack(day.tv, day.frames, () => {
@@ -324,13 +363,15 @@ const PARTS = {
       day.room.serveAle(day.G.player);
     }));
     KEEPER_EDGE.fromBelow = KEEPER_EDGE.ragEarly = false;
-    const inTheAir = day.watch.rag.heldProblems().some((problem) => problem.includes('it changed over'));
-    if (canary && !inTheAir) day.problems.push('called back canary: his rag taken with his hand off his belt went unseen');
+    const inTheAir = day.watch.rag.heldProblems().some(problem => problem.includes('it changed over'));
+    if (canary && !inTheAir)
+      day.problems.push('called back canary: his rag taken with his hand off his belt went unseen');
     // (the canary's: his hand brought down onto the mug by the back of his fist, never near enough, as it was)
     KEEPER_EDGE.byKnuckles = canary;
     await day.clearBar('called back: an ale');
     KEEPER_EDGE.byKnuckles = false;
-    if (canary && !day.watch.reachWait.problems().length) day.problems.push('called back canary: his hand held over the mug went unseen');
+    if (canary && !day.watch.reachWait.problems().length)
+      day.problems.push('called back canary: his hand held over the mug went unseen');
   },
   // (called to a game of chess all through his work: his cloth goes with him, or was left spread on the bar)
   async chesscloth(day, canary) {
@@ -348,7 +389,8 @@ const PARTS = {
     const { ALE_WAITS_MOST } = await day.host.load('/tools/lab/page/keeperAleWaits.ts');
     for (const z of STOOD_AT) {
       day.stand(day.atBar[0], z, day.atBar[2]);
-      // (after another part he's asked at the plates' shelf, the far end from the tap: 19 s, which failed the 15 of an ale
+      // (after another part he's asked at the plates' shelf, the far end
+      // from the tap: 19 s, which failed the 15 of an ale
       // asked for at the bar)
       await day.serveOne(`reaches: the ale at ${z}`, ALE_WAITS_MOST / FRAME_S);
     }
@@ -372,7 +414,13 @@ const PARTS = {
   // (talked to wherever he is, by the talk's own camera, an ale asked for in every third: #1760)
   async talks(day, canary) {
     const { talkedTo } = await day.host.load('/tools/lab/page/keeperTalkedTo.ts');
-    day.take(await talkedTo(day, { talks: TALKS, tasks: TALKED_AT, flownIn: FLOWN_IN, flownOut: FLOWN_OUT, inPicture: IN_PICTURE }, canary));
+    day.take(
+      await talkedTo(
+        day,
+        { talks: TALKS, tasks: TALKED_AT, flownIn: FLOWN_IN, flownOut: FLOWN_OUT, inPicture: IN_PICTURE },
+        canary
+      )
+    );
   },
   // (his hand let go of the bar on a fast screen: 360 frames a second left his arm stuck out, #1760)
   async fastscreen(day, canary) {
@@ -397,12 +445,19 @@ const PARTS = {
   async sweepoff(day, canary) {
     const { sweepsOff } = await day.host.load('/tools/lab/page/keeperSweepOff.ts');
     const { limbs, gait, choreHands, turnWait, tools } = day.watch;
-    day.take(await sweepsOff(day.tv, {
-      frames: day.frames,
-      forget: () => day.watch.forget(),
-      said: () => [limbs.said(), gait.said(), choreHands.said(), tools.said()],
-      problems: () => [limbs, gait, turnWait, tools].flatMap((part) => part.problems()).concat(choreHands.sweepProblems()),
-    }, canary));
+    day.take(
+      await sweepsOff(
+        day.tv,
+        {
+          frames: day.frames,
+          forget: () => day.watch.forget(),
+          said: () => [limbs.said(), gait.said(), choreHands.said(), tools.said()],
+          problems: () =>
+            [limbs, gait, turnWait, tools].flatMap(part => part.problems()).concat(choreHands.sweepProblems()),
+        },
+        canary
+      )
+    );
   },
   // (the bar's cask and the poker come to from his other work: his day comes to each from one place alone)
   async starts(day, canary) {
@@ -451,7 +506,8 @@ const PARTS = {
     FOLK_PLACED.asLastStood = false;
     if (canary && !sank()) day.problems.push('seen canary: his feet set to a turn he was last seen in went unseen');
   },
-  // (what one hero alone at a steady rate never meets: late frames, his last resort with a tool in his hand, no mug left)
+  // (what one hero alone at a steady rate never meets: late frames, his
+  // last resort with a tool in his hand, no mug left)
   async awry(day, canary) {
     const { awry } = await day.host.load('/tools/lab/page/keeperAwry.ts');
     day.take(await awry(day.tv, {
@@ -486,9 +542,30 @@ const PARTS = {
     Object.assign(day.G, { player, players });
   },
 };
+/** Parts of the keeper’s day selectable from the command line. */
 export const DAY_PARTS = Object.keys(PARTS);
 /** the parts with a planted fault of their own: with `--canary` the watch's other findings are the plant's */
-const PLANTED = new Set(['tasks', 'hops', 'alewaits', 'round', 'turnback', 'sweepoff', 'calledback', 'chesscloth', 'brokenoff', 'brokenoffmore', 'takes', 'starts', 'offcask', 'seen', 'slides', 'talks', 'fastscreen', 'awry', 'drawn']);
+const PLANTED = new Set([
+  'tasks',
+  'hops',
+  'alewaits',
+  'round',
+  'turnback',
+  'sweepoff',
+  'calledback',
+  'chesscloth',
+  'brokenoff',
+  'brokenoffmore',
+  'takes',
+  'starts',
+  'offcask',
+  'seen',
+  'slides',
+  'talks',
+  'fastscreen',
+  'awry',
+  'drawn',
+]);
 
 /** The bar's and the back counter's tops (room m), as a hand's trail reads them. */
 async function counters(host) {

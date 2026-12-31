@@ -33,6 +33,7 @@ const FRAMES_A_SECOND = 60;
 /** how many of a move's snaps are named */
 const NAMED = 6;
 
+/** Movement settings for checking the hero’s leg rotation. */
 export interface LegTurnsOptions {
   fixture: Fixture;
   /** the moves read, by name (all of the hero's when none is given) */

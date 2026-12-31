@@ -14,7 +14,8 @@ import { type Checked, blocksShift, failed, passed, pictureIn } from './rustPixe
 
 /** the least the air must move the frame's blocks on average (of 255), and how many times two frames alike differ:
  *  a thin haze moves every block a little, under the step a shadow's check counts (0.6% of blocks counted so). It
- *  moves them 0.61 with the contact shade held out and the eye held, two frames alike 0.09, the level's cells none 0.17 */
+ *  moves them 0.61 with the contact shade held out and the eye held, two
+ * frames alike 0.09, the level's cells none 0.17 */
 const AIR_LEAST = 0.35;
 const OVER_NOISE = 4;
 /** the most the air may raise the frame's mean light at this stand, as a share of it without the air: x0.994 now, the

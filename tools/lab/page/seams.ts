@@ -5,10 +5,12 @@
 // pieces are there as drawn: a seam open by more than `GAP_FROM` is a problem. From play: "there is currently a hole
 // where the armpit area is... visible when the archer does any movement for drawing a bow or shooting it" (the coat's
 // armhole kept to the chest under the shoulder joint and the sleeve's top went up with the arm: 5 cm of forest seen
-// through the coat behind the drawing arm). The canary moves one sewn piece's points a centimetre for a frame's measure.
+// through the coat behind the drawing arm). The canary moves one sewn
+// piece's points a centimetre for a frame's measure.
 // A seam sewn shut can still show as a line where the light breaks across it: each piece shaded by normals of its own,
 // the two at a shared point turned apart (the warrior's sleeve's top ring, its normals its own faces' alone, met the
-// gambeson's, the surface's own, up to tens of degrees apart round the shoulder). So each seam's points are also read as
+// gambeson's, the surface's own, up to tens of degrees apart round the
+// shoulder). So each seam's points are also read as
 // built for how far apart the pieces' normals there are turned: more than `SHADE_FROM` is a problem.
 import { Geometry, Mat3, Maths, SkinnedMesh, Vec3 } from './sceneApi.ts';
 import { SKILL_KEYS } from '../../../src/loot/loadout';
@@ -90,7 +92,8 @@ function bendAt(place: number[], points: { mesh: number; vertex: number }[], mes
   }
   const normals = [...byGeometry.values()].filter((n) => n.lengthSq() > 1e-12).map((n) => n.normalize());
   let widest = 0;
-  for (let a = 0; a < normals.length; a++) for (let b = a + 1; b < normals.length; b++) widest = Math.max(widest, normals[a].angleTo(normals[b]));
+  for (let a = 0; a < normals.length; a++)
+    for (let b = a + 1; b < normals.length; b++) widest = Math.max(widest, normals[a].angleTo(normals[b]));
   return Maths.radToDeg(widest);
 }
 
@@ -100,7 +103,11 @@ function builtPoints(meshes: SkinnedMesh[]): { mesh: number; vertex: number; at:
   meshes.forEach((mesh, index) => {
     const position = mesh.geometry.attributes.position;
     for (let vertex = 0; vertex < position.count; vertex++) {
-      points.push({ mesh: index, vertex, at: new Vec3().fromBufferAttribute(position, vertex).applyMatrix4(mesh.bindMatrix) });
+      points.push({
+        mesh: index,
+        vertex,
+        at: new Vec3().fromBufferAttribute(position, vertex).applyMatrix4(mesh.bindMatrix),
+      });
     }
   });
   return points;
@@ -183,8 +190,11 @@ function findSeams(lab: Lab): { seams: Seam[]; pieces: Piece[] } {
     }
     const sewn = new Set([...kept.values()].map((index) => meshes[points[index].mesh].geometry));
     if (sewn.size < 2) continue;
-    const ends = [...kept.values()].map((index) => ({ piece: pieceOf(points[index].mesh), vertex: points[index].vertex }));
-    const name = [...new Set(ends.map((end) => end.piece.label))].sort().join(' to ');
+    const ends = [...kept.values()].map(index => ({
+      piece: pieceOf(points[index].mesh),
+      vertex: points[index].vertex,
+    }));
+    const name = [...new Set(ends.map(end => end.piece.label))].sort().join(' to ');
     let seam = seams.get(name);
     if (!seam) {
       seam = { name, stitches: [], worst: 0, worstIn: '' };
@@ -224,6 +234,7 @@ function plantMove(mesh: SkinnedMesh, metres: number): () => void {
   return () => move(-shift);
 }
 
+/** Follow the hero’s clothing seams through a movement. */
 export async function seams(lab: Lab, options: SeamsOptions): Promise<Report> {
   // (in a run, where he's armed: left in the village's lobby, he cast only where its start had put him in the yard,
   // and the mage, put elsewhere, never attacked)
@@ -235,7 +246,8 @@ export async function seams(lab: Lab, options: SeamsOptions): Promise<Report> {
   lines.push(`${found.length} seams between skinned pieces, ${stitches} points sewn`);
   if (stitches === 0) {
     const hero = G.player.cls.id;
-    if (SEWN.includes(hero)) problems.push(`no seam found on the ${hero}, whose sleeves are set in: nothing was measured`);
+    if (SEWN.includes(hero))
+      problems.push(`no seam found on the ${hero}, whose sleeves are set in: nothing was measured`);
     if (options.canary) problems.push('the canary has no seam to open');
     return { text: lines.join('\n'), problems };
   }
@@ -260,7 +272,11 @@ export async function seams(lab: Lab, options: SeamsOptions): Promise<Report> {
   // the canary first, read apart from the seams' own worsts: the piece with the most stitches moved for one measure
   let planted = -1;
   const canaryPiece = pieces.reduce((most, piece) => {
-    const count = (each: Piece) => found.reduce((sum, seam) => sum + seam.stitches.filter((stitch) => stitch.ends.some((end) => end.piece === each)).length, 0);
+    const count = (each: Piece) =>
+      found.reduce(
+        (sum, seam) => sum + seam.stitches.filter(stitch => stitch.ends.some(end => end.piece === each)).length,
+        0
+      );
     return count(piece) > count(most) ? piece : most;
   });
   await lab.step(CANARY_FRAME);
@@ -306,12 +322,21 @@ export async function seams(lab: Lab, options: SeamsOptions): Promise<Report> {
   };
   for (const seam of options.each ? sorted : sorted.slice(0, 4)) {
     const bend = bends(seam);
-    lines.push(`  ${seam.name} (${seam.stitches.length} points): at most ${mm(seam.worst)} mm apart${seam.worstIn ? ` (${seam.worstIn})` : ''}; its normals turned apart up to ${bend.worst.toFixed(1)}° (median ${bend.median.toFixed(1)}°)`);
+    lines.push(
+      `  ${seam.name} (${seam.stitches.length} points): at most ${mm(seam.worst)} mm apart${
+        seam.worstIn ? ` (${seam.worstIn})` : ''
+      }; its normals turned apart up to ${
+        bend.worst.toFixed(1)
+      }° (median ${
+        bend.median.toFixed(1)
+      }°)`
+    );
   }
   for (const seam of sorted) {
     if (seam.worst > GAP_FROM) problems.push(`the seam ${seam.name} opens ${mm(seam.worst)} mm (${seam.worstIn})`);
     const bend = bends(seam).worst;
-    if (bend > SHADE_FROM) problems.push(`the seam ${seam.name} shades as a line: its pieces' normals turned ${bend.toFixed(1)}° apart`);
+    if (bend > SHADE_FROM)
+      problems.push(`the seam ${seam.name} shades as a line: its pieces' normals turned ${bend.toFixed(1)}° apart`);
   }
   if (options.canary) {
     lines.push(`canary: ${canaryPiece.label} moved ${mm(CANARY_MOVE)} mm, its seams read ${mm(planted)} mm apart`);

@@ -50,7 +50,8 @@ export class FlaskMoves {
     if (this.frames < 2) return '';
     const elbow = `its arm's elbow at most ${(this.elbow.by * 100).toFixed(1)} cm a frame (frame ${this.elbow.at})`;
     const turned = Maths.radToDeg(this.turn.by).toFixed(0);
-    return `the flask out on ${this.frames} frames: ${elbow}, the flask turned at most ${turned}° (frame ${this.turn.at})`;
+    return `the flask out on ${this.frames} frames: ${elbow}, the flask turned at most ${turned}° (frame ` +
+      `${this.turn.at})`;
   }
 
   /** The canary: the elbow moved `CANARY_MOVE` between two frames must read as the fastest move. False if it wasn't,

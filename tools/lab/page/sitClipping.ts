@@ -15,7 +15,8 @@ const SPACING = 0.012;
 const SHIELD_SPACING = 0.03;
 /** how deep a point may lie in him before it counts (m): cloth and leather give that much under a weight */
 const SINKS = 0.012;
-/** and in what he sits on (m: a log's top is read as a level one, which its round sides fall away from; a mace's flanges
+/** and in what he sits on (m: a log's top is read as a level one, which
+ * its round sides fall away from; a mace's flanges
  *  lean 3.3 cm into it for two frames) */
 const SEAT_GIVES = 0.035;
 /** how many of a piece's points one is read of against the seat */
@@ -49,7 +50,8 @@ interface Cut {
 
 const _a = new Vec3(), _b = new Vec3(), _c = new Vec3();
 
-/** Points no more than `spacing` (m) apart over a mesh's triangles, in its own frame (`scale`: its size in the world). */
+/** Points no more than `spacing` (m) apart over a mesh's triangles, in its
+ * own frame (`scale`: its size in the world). */
 function surfacePoints(mesh: Mesh, scale: number, spacing: number): Vec3[] {
   const { position } = mesh.geometry.attributes;
   const { index } = mesh.geometry;
@@ -188,7 +190,11 @@ function depthBehind(p: Vec3, triangles: number[], bone: Line3): number {
   bone.closestPointToPoint(p, true, _to);
   const out = new Ray(p.clone(), p.clone().sub(_to).normalize());
   for (let i = 0; i < triangles.length; i += 9) {
-    const corners = [_a.fromArray(triangles, i), _b.fromArray(triangles, i + 3), _c.fromArray(triangles, i + 6)] as const;
+    const corners = [
+      _a.fromArray(triangles, i),
+      _b.fromArray(triangles, i + 3),
+      _c.fromArray(triangles, i + 6),
+    ] as const;
     if (out.intersectTriangle(...corners, false, _to)) return nearest;
   }
   return 0;
@@ -217,7 +223,11 @@ function legsOf(j: Lab['joints']): Leg[] {
     const which = side === 'L' ? 'left' : 'right';
     const [thigh, knee, ankle] = [j[`thigh${side}`], j[`knee${side}`], j[`ankle${side}`]];
     return [
-      { part: `his ${which} foot`, ends: (): [Vec3, Vec3] => [at(ankle, -0.035, -0.04), at(ankle, -0.035, 0.15)], within: LEG_WITHIN },
+      {
+        part: `his ${which} foot`,
+        ends: (): [Vec3, Vec3] => [at(ankle, -0.035, -0.04), at(ankle, -0.035, 0.15)],
+        within: LEG_WITHIN,
+      },
       { part: `his ${which} shin`, ends: (): [Vec3, Vec3] => [at(knee), at(ankle)], within: LEG_WITHIN },
       { part: `his ${which} thigh`, ends: (): [Vec3, Vec3] => [at(thigh), at(knee)], within: LEG_WITHIN },
     ];
@@ -274,14 +284,17 @@ export class SitClipping {
     const pieces = (this.pieces ?? []).map(({ name, parts }) => {
       const points = parts.reduce((sum, part) => sum + part.points.length, 0);
       const room = this.room.get(name);
-      return `${name} (${points} points${room ? `, ${(room.least * 100).toFixed(1)} cm off his shield at the least, ${room.at}` : ''})`;
+      return `${name} (${points} points` +
+        `${room ? `, ${(room.least * 100).toFixed(1)} cm off his shield at the least, ${room.at}` : ''})`;
     });
     return `his ${pieces.join(', ')} against ${this.body.length} meshes of his body`;
   }
 
   /** What cut into what, the deepest first, as words. */
   problems(): string[] {
-    return [...this.cuts.values()].sort((a, b) => b.depth - a.depth).map((cut) => `${describeCut(cut)}, on ${cut.frames} frames read`);
+    return [...this.cuts.values()]
+      .sort((a, b) => b.depth - a.depth)
+      .map(cut => `${describeCut(cut)}, on ${cut.frames} frames read`);
   }
 
   /** The canary: what he holds moved to the middle of his left thigh must read as in it. True if it does. */
@@ -306,14 +319,21 @@ export class SitClipping {
     this.shield = roots.find((node) => node.name === 'shield' && node.visible) ?? null;
     const scale = joints.root.scale.x;
     this.legs = legsOf(joints);
-    this.body = bodyMeshes(model.root, [joints.shoulderL, joints.shoulderR, ...roots])
-      .filter((mesh) => this.nearLegs(mesh));
-    return roots.filter((root) => root.visible).map((root) => ({
-      name: root === this.shield ? 'shield' : isUnder(root, joints.handL) ? 'left weapon' : 'weapon',
-      root,
-      parts: shownMeshes(root).map((mesh) => ({ mesh, points: surfacePoints(mesh, scale, root === this.shield ? SHIELD_SPACING : SPACING) })),
-    })).filter((piece) => piece.parts.length > 0)
-      .map((piece) => ({ ...piece, placed: piece.parts.flatMap(({ points }) => points.map(() => new Vec3())) }));
+    this.body = bodyMeshes(model.root, [joints.shoulderL, joints.shoulderR, ...roots]).filter(mesh =>
+      this.nearLegs(mesh)
+    );
+    return roots
+      .filter(root => root.visible)
+      .map(root => ({
+        name: root === this.shield ? 'shield' : isUnder(root, joints.handL) ? 'left weapon' : 'weapon',
+        root,
+        parts: shownMeshes(root).map(mesh => ({
+          mesh,
+          points: surfacePoints(mesh, scale, root === this.shield ? SHIELD_SPACING : SPACING),
+        })),
+      }))
+      .filter(piece => piece.parts.length > 0)
+      .map(piece => ({ ...piece, placed: piece.parts.flatMap(({ points }) => points.map(() => new Vec3())) }));
   }
 
   /** Whether any of `mesh` lies within a leg's reach now: only such are read. */

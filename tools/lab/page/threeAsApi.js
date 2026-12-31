@@ -14,24 +14,37 @@ export { mergeGeometries, mergeVertices };
 
 // (the maths)
 export const Vec2 = THREE.Vector2;
+/** Three-component vector used for scene positions and directions. */
 export const Vec3 = THREE.Vector3;
+/** Four-component vector for homogeneous coordinates. */
 export const Vec4 = THREE.Vector4;
+/** Quaternion representation of a scene rotation. */
 export const Quat = THREE.Quaternion;
+/** Three-by-three matrix for transforming directions. */
 export const Mat3 = THREE.Matrix3;
+/** Four-by-four matrix for scene transforms. */
 export const Mat4 = THREE.Matrix4;
+/** Scalar math helpers from the legacy renderer. */
 export const Maths = THREE.MathUtils;
+/** Encode a number as a half-precision float. */
 export const toHalfFloat = THREE.DataUtils.toHalfFloat;
+/** Decode a half-precision float into a number. */
 export const fromHalfFloat = THREE.DataUtils.fromHalfFloat;
 
 // (the scene)
 export const Node = THREE.Object3D;
+/** Root scene containing the objects to render. */
 export const World = THREE.Scene;
+/** Camera with a constant scale at every depth. */
 export const OrthoCamera = THREE.OrthographicCamera;
 
 // (geometry)
 export const Geometry = THREE.BufferGeometry;
+/** Per-vertex data backed by a typed buffer. */
 export const Attribute = THREE.BufferAttribute;
+/** Buffer values shared by vertices of the same instance. */
 export const InstancedAttribute = THREE.InstancedBufferAttribute;
+/** Geometry that supplies per-instance attributes. */
 export const InstancedGeometry = THREE.InstancedBufferGeometry;
 
 /** A float attribute of `values`, `itemSize` a vertex (the API's `floats`). */
@@ -61,7 +74,11 @@ export function growByNode(box, node, precise = false) {
 
 // (materials and textures)
 export const LitMaterial = THREE.MeshStandardMaterial;
+/** Basic mesh material unaffected by scene lighting. */
 export const UnlitMaterial = THREE.MeshBasicMaterial;
+/** Material with custom vertex and fragment shaders. */
 export const LookMaterial = THREE.ShaderMaterial;
+/** Basic material for drawing lines. */
 export const LineMaterial = THREE.LineBasicMaterial;
+/** Texture sampled in three dimensions. */
 export const VolumeTexture = THREE.Data3DTexture;

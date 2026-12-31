@@ -1,7 +1,8 @@
 // What `lab keeperday --parts awry` drives and reads: the moments of his day that one hero alone in the room, played at
 // a steady rate, never meets. Each was found by reading his code, not by a run of it (#1689): in a party a late frame's
 // time is stepped undrawn, and read as time nobody was there, it threw him a second and a half ahead before the hero's
-// eyes; put back at his stand with a tool in his hand, the tool hung in the air metres from its corner; and asked for an
+// eyes; put back at his stand with a tool in his hand, the tool hung in
+// the air metres from its corner; and asked for an
 // ale with every mug out, he broke his work off and began it again every frame.
 import { Box3, Mesh, Vec3, type Node } from './sceneApi.ts';
 import { KEEPER_CALLS, KEEPER_SEEN, KEEPER_STUCK, KEEPER_TOOLS } from '../../../src/world/tavernKeeper';
@@ -10,7 +11,8 @@ import { KEEPER_FIST_SEAT } from '../../../src/entities/models/keeper';
 import { BACK, BAR } from '../../../src/data/tavern';
 import { ROOM_TASKS } from './keeperTasksWhole';
 
-/** how often a frame comes late, how late (frames stepped undrawn), how far apart, and how long he's let settle after */
+/** how often a frame comes late, how late (frames stepped undrawn), how
+ * far apart, and how long he's let settle after */
 const LATE = { times: 12, by: 24, apart: 150, settles: 45 };
 /** the most he may go in the one frame drawn after them (m: three times his walk's) */
 const LEAP_MOST = 0.08;
@@ -59,13 +61,53 @@ export async function awry(tv: TavernKeeper, drives: AwryDrives, canary: boolean
   const found: Awry = { lines: [], problems: [] };
   const room = tv.keeper()!.root.parent!;
   for (const [, name] of TOOLS) leant.set(name, boxOf(room.getObjectByName(name)!).getCenter(new Vec3()));
-  const parts: [string, (tv: TavernKeeper, drives: AwryDrives, found: Awry) => Promise<void>, (on: boolean) => void][] = [
-    ['thrown ahead', lateFrames, (on) => { KEEPER_SEEN.byTime = on; }],
-    ['from where it leant', putBackHolding, (on) => { KEEPER_STUCK.leansInHand = on; }],
-    ['off the floor', putBackHolding, (on) => { KEEPER_TOOLS.hovers = on; }],
-    ['used unseen', putAwayUnseen, (on) => { KEEPER_FIST_SEAT.seatsDropped = on; }],
-    ['drawn again', drawnAgain, (on) => { KEEPER_SEEN.cold = on; }],
-    ['with every mug out', everyMugOut, (on) => { KEEPER_CALLS.unservedBreaks = on; }],
+  const parts: [
+    string,
+    (tv: TavernKeeper, drives: AwryDrives, found: Awry) => Promise<void>,
+    (on: boolean) => void,
+  ][] = [
+    [
+      'thrown ahead',
+      lateFrames,
+      on => {
+        KEEPER_SEEN.byTime = on;
+      },
+    ],
+    [
+      'from where it leant',
+      putBackHolding,
+      on => {
+        KEEPER_STUCK.leansInHand = on;
+      },
+    ],
+    [
+      'off the floor',
+      putBackHolding,
+      on => {
+        KEEPER_TOOLS.hovers = on;
+      },
+    ],
+    [
+      'used unseen',
+      putAwayUnseen,
+      on => {
+        KEEPER_FIST_SEAT.seatsDropped = on;
+      },
+    ],
+    [
+      'drawn again',
+      drawnAgain,
+      on => {
+        KEEPER_SEEN.cold = on;
+      },
+    ],
+    [
+      'with every mug out',
+      everyMugOut,
+      on => {
+        KEEPER_CALLS.unservedBreaks = on;
+      },
+    ],
   ];
   for (const [fault, part, plant] of canary ? parts : parts.filter(([, part], i) => parts[i - 1]?.[1] !== part)) {
     const one: Awry = { lines: [], problems: [] };
@@ -100,8 +142,10 @@ async function lateFrames(tv: TavernKeeper, drives: AwryDrives, found: Awry): Pr
     most = went;
     mostAt = `${tv.doing().job}: ${tv.doing().step}`;
   }
-  found.lines.push(`awry: ${LATE.times} frames ${(LATE.by / 60).toFixed(1)} s late, ${walking} of them as he walked: he went `
-    + `${(most * 100).toFixed(1)} cm at the most in the frame drawn after one`);
+  found.lines.push(
+    `awry: ${LATE.times} frames ${(LATE.by / 60).toFixed(1)} s late, ${walking} of them as he walked: he went ` +
+      `${(most * 100).toFixed(1)} cm at the most in the frame drawn after one`
+  );
   if (!walking) found.problems.push('awry: no frame came late as he walked');
   if (most > LEAP_MOST) {
     found.problems.push(`awry: thrown ahead ${(most * 100).toFixed(0)} cm by a late frame (${mostAt})`);
@@ -166,11 +210,17 @@ async function drawnAgain(tv: TavernKeeper, drives: AwryDrives, found: Awry): Pr
     moments[moment] = (moments[moment] ?? 0) + 1;
     await drives.frames(HITCH.watched, readAside);
   }
-  const said = Object.entries(moments).map(([moment, times]) => `${times} ${moment}`).join(', ');
-  found.lines.push(`awry: drawn again ${HITCH.times} times after a hitch: ${said}; his body at most ${cm(most)} cm to a side of `
-    + `his feet, ${mostAt}`);
+  const said = Object.entries(moments)
+    .map(([moment, times]) => `${times} ${moment}`)
+    .join(', ');
+  found.lines.push(
+    `awry: drawn again ${HITCH.times} times after a hitch: ${said}; his body at most ${cm(most)} cm to a side of ` +
+      `his feet, ${mostAt}`
+  );
   if (most > ASIDE_MOST) {
-    found.problems.push(`awry: drawn again after a hitch, his body stood ${cm(most)} cm to a side of his feet, ${mostAt}`);
+    found.problems.push(
+      `awry: drawn again after a hitch, his body stood ${cm(most)} cm to a side of his feet, ${mostAt}`
+    );
   }
 }
 
@@ -205,7 +255,8 @@ function boxOf(tool: Node): Box3 {
   tool.traverse((part) => {
     if (!(part instanceof Mesh)) return;
     const { position } = part.geometry.attributes;
-    for (let i = 0; i < position.count; i++) box.expandByPoint(part.localToWorld(point.fromBufferAttribute(position, i)));
+    for (let i = 0; i < position.count; i++)
+      box.expandByPoint(part.localToWorld(point.fromBufferAttribute(position, i)));
   });
   return box;
 }
@@ -231,8 +282,10 @@ async function everyMugOut(tv: TavernKeeper, drives: AwryDrives, found: Awry): P
     [jobWas, stepWas] = [job, step];
     return false;
   });
-  found.lines.push(`awry: with every mug out and an ale asked for, ${jobs} jobs in ${ALL_OUT.watched / 60} s, the longest `
-    + `step ${(longest / 60).toFixed(1)} s (${longestStep})`);
+  found.lines.push(
+    `awry: with every mug out and an ale asked for, ${jobs} jobs in ${ALL_OUT.watched / 60} s, the longest ` +
+      `step ${(longest / 60).toFixed(1)} s (${longestStep})`
+  );
   if (jobs > ALL_OUT.jobsMost || longest > ALL_OUT.stepMost) {
     found.problems.push(`awry: with every mug out he ${jobs > ALL_OUT.jobsMost ? `set out on ${jobs} jobs`
       : `stood ${(longest / 60).toFixed(0)} s at ${longestStep}`}`);
@@ -241,8 +294,9 @@ async function everyMugOut(tv: TavernKeeper, drives: AwryDrives, found: Awry): P
   for (const { id } of mugs.slice(1)) tv.mugs.move(id, { at: 'shelf', slot: id }, { full: 0, dirty: false });
   tv.mugs.move(mugs[0].id, { at: 'shelf', slot: mugs[0].id }, { full: 0, dirty: false });
   drives.forget();
-  const poured = () => mugs.some((mug) => mug.place.at === 'bar' && mug.full > 0.5);
-  if (await drives.frames(COMES_IN, poured) < 0) found.problems.push('awry: the ale asked for with every mug out never came');
+  const poured = () => mugs.some(mug => mug.place.at === 'bar' && mug.full > 0.5);
+  if ((await drives.frames(COMES_IN, poured)) < 0)
+    found.problems.push('awry: the ale asked for with every mug out never came');
   for (const { id, place } of mugs) {
     if (place.at === 'bar') tv.mugs.move(id, { at: 'shelf', slot: id }, { full: 0, dirty: false });
   }

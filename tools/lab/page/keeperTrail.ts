@@ -39,8 +39,10 @@ export class KeeperTrail {
       const kind = goal.flat ? 'flat' : goal.held ? 'held' : goal.grip ? 'grip' : goal.cup ? 'cup' : 'open';
       return `${side} ${cmOf(keeper, hands[i])} to ${goal.carried ? 'carried' : cmOf(keeper, goal.at)} ${kind}`;
     });
-    this.frames.push(`[${this.frame} z${(root.z * 100).toFixed(0)} f${keeper.root.rotation.y.toFixed(2)} ${said.join(', ')}, `
-      + `rag ${keeper.ragTucked ? 'at his belt' : 'in hand'}]`);
+    this.frames.push(
+      `[${this.frame} z${(root.z * 100).toFixed(0)} f${keeper.root.rotation.y.toFixed(2)} ${said.join(', ')}, ` +
+        `rag ${keeper.ragTucked ? 'at his belt' : 'in hand'}]`
+    );
     if (this.frames.length > FRAMES_KEPT) this.frames.shift();
   }
 

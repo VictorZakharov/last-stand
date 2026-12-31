@@ -30,6 +30,7 @@ import { highlightIn, judge, judgedLine, LEAST_LIGHT, onCanvas, sparkles, type J
 import { groupOf, openPlace, PLACE_LABELS, PLACES, WALK_FRAMES, WALK_STEP, type Place,
   type Walk } from './sparklePlaces';
 
+/** Surfaces and camera paths for inspecting highlights. */
 export interface SparkleOptions {
   canary: boolean;
   /** the quality levels each walk is read at (High alone by default) */

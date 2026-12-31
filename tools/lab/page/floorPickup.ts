@@ -12,6 +12,7 @@ import { makeItem } from '../../../src/loot/items';
 import type { Fixture, Lab, Pictured, Report } from './lab';
 import type { Item } from '../../../src/types';
 
+/** Bag conditions for picking up an item from the village floor. */
 export interface FloorPickupOptions {
   fixture: Fixture;
   /** take the item out of the stash once it's there, which must be caught */
@@ -61,7 +62,9 @@ export async function floorPickup(lab: Lab, options: FloorPickupOptions): Promis
   p.inventory = itemsOf(10);
   p.stash = itemsOf(10);
   let taken = await takeUp(lab, crown);
-  lines.push(`bag with room: bag ${p.inventory.length}, stash ${p.stash.length}, floor ${taken.after} (was ${taken.before})`);
+  lines.push(
+    `bag with room: bag ${p.inventory.length}, stash ${p.stash.length}, floor ${taken.after} (was ${taken.before})`
+  );
   if (!has(p.inventory) || has(p.stash)) problems.push('bag with room: the item did not go to the bag alone');
 
   // the bag full, the stash with room: it goes to the stash, said plainly
@@ -70,7 +73,8 @@ export async function floorPickup(lab: Lab, options: FloorPickupOptions): Promis
   taken = await takeUp(lab, crown, moments);
   if (options.canary) p.stash = p.stash.filter((it) => looksOf(it) !== crownLooks);
   lines.push(`bag full, stash with room: bag ${p.inventory.length}, stash ${p.stash.length}, floor ${taken.after}`);
-  if (!has(p.stash)) problems.push('bag full, stash with room: the item is not in the stash, with its stats as they were');
+  if (!has(p.stash))
+    problems.push('bag full, stash with room: the item is not in the stash, with its stats as they were');
   if (p.inventory.length !== RUN.stores.inventory) problems.push('bag full: the bag changed');
   if (taken.after !== taken.before) problems.push('bag full, stash with room: the item is still on the floor');
 
@@ -78,7 +82,9 @@ export async function floorPickup(lab: Lab, options: FloorPickupOptions): Promis
   p.inventory = itemsOf(RUN.stores.inventory);
   p.stash = itemsOf(RUN.stores.stash);
   taken = await takeUp(lab, crown);
-  lines.push(`both full: bag ${p.inventory.length}, stash ${p.stash.length}, floor ${taken.after} (was ${taken.before})`);
+  lines.push(
+    `both full: bag ${p.inventory.length}, stash ${p.stash.length}, floor ${taken.after} (was ${taken.before})`
+  );
   if (has(p.inventory) || has(p.stash)) problems.push('both full: the item was stored anyway');
   if (taken.after !== taken.before + 1) problems.push('both full: the item did not stay on the floor');
 

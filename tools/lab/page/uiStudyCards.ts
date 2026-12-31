@@ -1,4 +1,5 @@
-// `lab ui`'s `studyCards` state (src/ui/topMiddle.ts): the small cards that come by themselves at the top's middle, each
+// `lab ui`'s `studyCards` state (src/ui/topMiddle.ts): the small cards
+// that come by themselves at the top's middle, each
 // shown while a study's tracker stands there: every one must show whole inside the window and over none of the tracker,
 // whose Read and Stop a click then reaches. From `lab insights`: the prompt to send a performance report came over the
 // tracker on a slow PC, and the click on Read went to the prompt. Its canary has the cards take no heed of the tracker.

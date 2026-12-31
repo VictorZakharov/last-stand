@@ -26,6 +26,7 @@ import { filmFoe } from './foeFilm';
 import { bytesOf, countsOf, shoot, studio, type Shot } from './studio';
 import { readOpaque, canvasOf } from './pixels';
 
+/** Lighting and framing for the isolated enemy model. */
 export interface FoeLookOptions {
   /** the foes pictured, by id (the regular ones by default) */
   foes: string[];

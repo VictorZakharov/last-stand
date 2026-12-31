@@ -9,7 +9,8 @@
 // every tag. Walking onto an item takes nothing with autopickup off and takes it with it on; Z turns it over. Its
 // canaries: pick up all taking one item alone, the inventory's room never counted, autopickup taking with it off, the
 // plate opened by its title alone, and pick up all opening the pile. From his review of #1135 ("autopickup state needs
-// to be shown somewhere, that its active, with tooltip on mouse hover"): with it on, its mark stands in the village's bottom
+// to be shown somewhere, that its active, with tooltip on mouse hover"):
+// with it on, its mark stands in the village's bottom
 // left corner, and in the yard's practice, which has a skill bar, where the status row stands by it, saying what it
 // does as the mouse rests on it and as a finger taps it, nothing else on the HUD moved; off, it's gone. Canary: the
 // mark never shown. One item thrown, a click on its shard, off its name, takes it (#908: "clicking on gear should
@@ -18,7 +19,16 @@
 import { G } from '../../../../src/state';
 import { makeItem } from '../../../../src/loot/items';
 import { RUN } from '../../../../src/data/balance';
-import { clearGround, FLOOR_PLANTS, floorPlate, floorShards, floorTagsShown, groundDrops, setFloorTags, throwItem } from '../../../../src/game/groundItems';
+import {
+  clearGround,
+  FLOOR_PLANTS,
+  floorPlate,
+  floorShards,
+  floorTagsShown,
+  groundDrops,
+  setFloorTags,
+  throwItem,
+} from '../../../../src/game/groundItems';
 import { autoPickup, setAutoPickup } from '../../../../src/game/floorAuto';
 import { AUTO_MARK_PLANTS } from '../../../../src/ui/autoPickupMark';
 import { tooltipBox } from '../../../../src/ui/tooltip';
@@ -59,7 +69,8 @@ const RARITIES: RarityId[] = ['common', 'magic', 'rare', 'epic', 'legendary', 'a
 let kept: Item[] = [];
 
 /** An item his class can use, of the \`i\`th rarity in turn. */
-const itemFor = (i: number): Item => makeItem({ slot: SLOTS[i % SLOTS.length], rarity: RARITIES[i % RARITIES.length], ilvl: 12, cls: G.player.cls });
+const itemFor = (i: number): Item =>
+  makeItem({ slot: SLOTS[i % SLOTS.length], rarity: RARITIES[i % RARITIES.length], ilvl: 12, cls: G.player.cls });
 
 /** \`count\` items thrown round him, landed. */
 async function throwPile(lab: Lab, count: number): Promise<void> {
@@ -115,7 +126,8 @@ function bodyPoints(): { where: string; x: number; y: number }[] {
   ];
 }
 
-/** The area round the plate, and the card beside it if one shows, for a close-up of them (css px, inside the window). */
+/** The area round the plate, and the card beside it if one shows, for a
+ * close-up of them (css px, inside the window). */
 function closeUp(): Clip | undefined {
   const plate = floorPlate();
   if (!plate) return undefined;
@@ -156,7 +168,11 @@ async function checkTakeAll(lab: Lab, tally: Tally): Promise<void> {
   inventoryWithRoom(RUN.stores.inventory);
   await throwPile(lab, PILE);
   const at = iconAt();
-  tally.expect(!!at, `${PILE} drops fold to a plate with a pick up all icon`, `no plate's pick up all icon over ${PILE} drops`);
+  tally.expect(
+    !!at,
+    `${PILE} drops fold to a plate with a pick up all icon`,
+    `no plate's pick up all icon over ${PILE} drops`
+  );
   if (!at) return;
   await hoverAt(lab, at.x, at.y);
   tally.expect(!!tooltipBox(), 'pick up all hovered says what it does', 'pick up all hovered showed no tooltip');
@@ -174,9 +190,17 @@ async function checkShard(lab: Lab, tally: Tally): Promise<void> {
   await throwPile(lab, 1);
   const [shard] = floorShards();
   const [tag] = floorTagsShown();
-  if (!shard || !tag) { tally.problems.push('floorPickup: no shard and tag shown for one item thrown'); return; }
-  const b = tag.box, onTag = shard.at.x >= b.x && shard.at.x <= b.x + b.w && shard.at.y >= b.y && shard.at.y <= b.y + b.h;
-  tally.expect(!onTag, 'one item thrown: its shard lies off its tag', 'one item thrown: its shard lies under its own tag');
+  if (!shard || !tag) {
+    tally.problems.push('floorPickup: no shard and tag shown for one item thrown');
+    return;
+  }
+  const b = tag.box,
+    onTag = shard.at.x >= b.x && shard.at.x <= b.x + b.w && shard.at.y >= b.y && shard.at.y <= b.y + b.h;
+  tally.expect(
+    !onTag,
+    'one item thrown: its shard lies off its tag',
+    'one item thrown: its shard lies under its own tag'
+  );
   await pressAt(lab, shard.at.x, shard.at.y, 'mouse');
   await hoverAt(lab, 2, 2);
   const left = groundDrops().length;
@@ -190,14 +214,27 @@ async function checkFull(lab: Lab, tally: Tally): Promise<void> {
   await throwPile(lab, PILE);
   const best = groundDrops().map((d) => RARITIES.indexOf(d.item.rarity)).sort((a, b) => b - a).slice(0, ROOM);
   const at = iconAt();
-  if (!at) { tally.problems.push('floorPickup: no plate to pick up from with the inventory nearly full'); return; }
+  if (!at) {
+    tally.problems.push('floorPickup: no plate to pick up from with the inventory nearly full');
+    return;
+  }
   await pressAt(lab, at.x, at.y, 'mouse');
   const left = groundDrops().length, held = G.profile.inventory.length;
   tally.expect(held === RUN.stores.inventory && left === PILE - ROOM,
     `room for ${ROOM}: ${ROOM} taken, ${PILE - ROOM} left on the floor`,
-    `room for ${ROOM}: the inventory holds ${held} of ${RUN.stores.inventory} and ${left} are left of ${PILE}, taken ${PLANT_ROOM}`);
-  const takenBest = G.profile.inventory.slice(0, ROOM).map((it) => RARITIES.indexOf(it.rarity)).sort((a, b) => b - a);
-  tally.expect(takenBest.join() === best.join(), 'the best taken first', `taken ${takenBest.join()} where the best were ${best.join()}`);
+    `room for ${ROOM}: the inventory holds ${held} of ${RUN.stores.inventory} and ${left} are left of ${PILE}, taken ${
+      PLANT_ROOM
+    }`
+  );
+  const takenBest = G.profile.inventory
+    .slice(0, ROOM)
+    .map(it => RARITIES.indexOf(it.rarity))
+    .sort((a, b) => b - a);
+  tally.expect(
+    takenBest.join() === best.join(),
+    'the best taken first',
+    `taken ${takenBest.join()} where the best were ${best.join()}`
+  );
 }
 
 /** On touch: pick up all's first tap says what it does and takes nothing, the second takes the pile; a tap on the
@@ -206,17 +243,31 @@ async function checkTouch(lab: Lab, tally: Tally): Promise<void> {
   inventoryWithRoom(RUN.stores.inventory);
   await throwPile(lab, PILE);
   const at = iconAt();
-  if (!at) { tally.problems.push('floorPickup: no plate to tap'); return; }
+  if (!at) {
+    tally.problems.push('floorPickup: no plate to tap');
+    return;
+  }
   await pressAt(lab, at.x, at.y, 'touch');
-  tally.expect(!!tooltipBox() && groundDrops().length === PILE, 'a first tap on pick up all says what it does, taking nothing',
-    `a first tap on pick up all ${tooltipBox() ? '' : 'showed nothing and '}left ${groundDrops().length} of ${PILE}`);
+  tally.expect(
+    !!tooltipBox() && groundDrops().length === PILE,
+    'a first tap on pick up all says what it does, taking nothing',
+    `a first tap on pick up all ${tooltipBox() ? '' : 'showed nothing and '}left ${groundDrops().length} of ${PILE}`
+  );
   await pressAt(lab, at.x, at.y, 'touch');
-  tally.expect(groundDrops().length === 0, 'a second tap takes the pile', `a second tap left ${groundDrops().length} items ${PLANT_ONE}`);
+  tally.expect(
+    groundDrops().length === 0,
+    'a second tap takes the pile',
+    `a second tap left ${groundDrops().length} items ${PLANT_ONE}`
+  );
   await throwPile(lab, PILE);
   const [end] = bodyPoints();
   if (end) await pressAt(lab, end.x, end.y, 'touch');
-  tally.expect(floorTagsShown().length === PILE && !floorPlate(), 'a tap on the plate\'s right end shows every tag, the plate gone',
-    `a tap on the plate's right end showed ${floorTagsShown().length} tags of ${PILE}, ${floorPlate() ? PLANT_TITLE : 'the plate gone'}`);
+  tally.expect(
+    floorTagsShown().length === PILE && !floorPlate(),
+    "a tap on the plate's right end shows every tag, the plate gone",
+    `a tap on the plate's right end showed ${floorTagsShown().length} tags of ${PILE}, ` +
+    `${floorPlate() ? PLANT_TITLE : 'the plate gone'}`
+  );
 }
 
 /** The plate has its pick up all alone; hovered off it, its body is lit with the hand shown, and a click anywhere on
@@ -226,7 +277,10 @@ async function checkBody(lab: Lab, tally: Tally): Promise<void> {
   for (const point of [0, 1]) {
     await throwPile(lab, PILE);
     const at = bodyPoints()[point];
-    if (!at) { tally.problems.push('floorPickup: no plate to click'); return; }
+    if (!at) {
+      tally.problems.push('floorPickup: no plate to click');
+      return;
+    }
     if (point === 0) {
       const plate = floorPlate()!;
       tally.expect(!('expand' in plate), 'the plate has no expand icon', 'the plate still has an expand icon');
@@ -238,8 +292,12 @@ async function checkBody(lab: Lab, tally: Tally): Promise<void> {
     }
     await pressAt(lab, at.x, at.y, 'mouse');
     await hoverAt(lab, 2, 2);
-    tally.expect(floorTagsShown().length === PILE && !floorPlate(), `a click on ${at.where} shows every tag, the plate gone`,
-      `a click on the plate's body (${at.where}) showed ${floorTagsShown().length} tags of ${PILE}, ${floorPlate() ? PLANT_TITLE : 'the plate gone'}`);
+    tally.expect(
+      floorTagsShown().length === PILE && !floorPlate(),
+      `a click on ${at.where} shows every tag, the plate gone`,
+      `a click on the plate's body (${at.where}) showed ${floorTagsShown().length} tags of ${PILE}, ` +
+      `${floorPlate() ? PLANT_TITLE : 'the plate gone'}`
+    );
   }
 }
 
@@ -248,12 +306,19 @@ async function checkTakeKeepsFolded(lab: Lab, tally: Tally): Promise<void> {
   inventoryWithRoom(0);
   await throwPile(lab, PILE);
   const at = iconAt();
-  if (!at) { tally.problems.push('floorPickup: no plate to pick up from with the inventory full'); return; }
+  if (!at) {
+    tally.problems.push('floorPickup: no plate to pick up from with the inventory full');
+    return;
+  }
   await pressAt(lab, at.x, at.y, 'mouse');
   await hoverAt(lab, 2, 2);
   const folded = !!floorPlate() && floorTagsShown().length === 0;
-  tally.expect(groundDrops().length === PILE && folded, 'no room: pick up all takes nothing and the pile stays folded',
-    `no room: ${groundDrops().length} of ${PILE} left and ${floorTagsShown().length} tags shown, ${folded ? 'folded' : PLANT_OPENS}`);
+  tally.expect(
+    groundDrops().length === PILE && folded,
+    'no room: pick up all takes nothing and the pile stays folded',
+    `no room: ${groundDrops().length} of ${PILE} left and ${floorTagsShown().length} tags shown, ` +
+    `${folded ? 'folded' : PLANT_OPENS}`
+  );
 }
 
 /** Autopickup's mark in the status row, or null where none is laid out. */
@@ -306,7 +371,9 @@ async function checkMarkOn(lab: Lab, tally: Tally, before: string): Promise<void
   tally.expect(hovered.includes('Autopickup on') && hovered.includes('Press Z to turn off'),
     'the mark hovered says autopickup is on and Z turns it off', `the mark hovered said "${hovered}"`);
   await hoverAt(lab, 2, 2);
-  mark.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', clientX: at.x, clientY: at.y }));
+  mark.dispatchEvent(
+    new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', clientX: at.x, clientY: at.y })
+  );
   await lab.step(1);
   mark.click();
   await lab.step(SETTLE);
@@ -391,12 +458,16 @@ async function markPictures(lab: Lab): Promise<Pictured[]> {
   out.push(await screenClear(lab, 'floorPickup autopickup mark hovered close up', markCloseUp()));
   await hoverAt(lab, 2, 2);
   // (a finger's tap: touch mode lays the row out where a finger has it, so the mark is found again there)
-  document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', clientX: 2, clientY: 2 }));
+  document.body.dispatchEvent(
+    new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', clientX: 2, clientY: 2 })
+  );
   await lab.step(SETTLE);
   const touched = autoMark();
   if (touched) {
     const spot = middleOf(touched);
-    touched.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', clientX: spot.x, clientY: spot.y }));
+    touched.dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', clientX: spot.x, clientY: spot.y })
+    );
     await lab.step(1);
     touched.click();
     await lab.step(SETTLE);

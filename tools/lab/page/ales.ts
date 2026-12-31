@@ -55,6 +55,7 @@ async function mugPictures(lab: Lab): Promise<Pictured['tiles']> {
   return (await shoot(lab, scene, shots)).tiles;
 }
 
+/** Compare the three tavern beers as served. */
 export async function ales(lab: Lab, options: { canary: boolean }): Promise<Report> {
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
   Object.assign(aleBoost, { brew: 'ale', waiting: false, waves: 0 });
@@ -96,7 +97,11 @@ export async function ales(lab: Lab, options: { canary: boolean }): Promise<Repo
   // (away from Bertram for them: his E Talk label is drawn over whatever the engine draws)
   await stand(lab, [him.stand[0] - 3, him.stand[1]], Math.PI / 2);
   await lab.step(3);
-  moments.push({ label: 'mugs', tiles: await mugPictures(lab), notes: [BREW_IDS.map((b) => BREWS[b].def.name).join(', ')] });
+  moments.push({
+    label: 'mugs',
+    tiles: await mugPictures(lab),
+    notes: [BREW_IDS.map(b => BREWS[b].def.name).join(', ')],
+  });
 
   // --- each ordered on his card by its key and drunk in turn: its own mug, taking the last one's place ---
   for (const [i, brew] of BREW_IDS.entries()) {
@@ -135,7 +140,8 @@ export async function ales(lab: Lab, options: { canary: boolean }): Promise<Repo
   await lab.step(30);
   const last = BREW_IDS[BREW_IDS.length - 1];
   lines.push(`run began with ${aleBoost.waves} waves of ${aleBoost.brew}`);
-  if (aleBoost.brew !== last || aleBoost.waves !== BREWS[last].waves) problems.push('the run didn\'t take the last beer');
+  if (aleBoost.brew !== last || aleBoost.waves !== BREWS[last].waves)
+    problems.push("the run didn't take the last beer");
 
   const figures = async (brew: BrewId | null): Promise<Figures> => {
     Object.assign(aleBoost, { brew: brew ?? 'ale', waiting: false, waves: brew ? BREWS[brew].waves : 0 });
@@ -172,7 +178,8 @@ export async function ales(lab: Lab, options: { canary: boolean }): Promise<Repo
     const wrong = gains.filter((g) => Math.abs(g.gain - (g.k === RAISES[brew] ? 0.05 : 0)) > SLACK);
     if (options.canary) {
       if (!wrong.length) problems.push(`canary: ${BREWS[brew].def.name} left out went unseen`);
-    } else for (const g of wrong) problems.push(`${BREWS[brew].def.name}: ${g.k} changed ${(g.gain * 100).toFixed(2)}%`);
+    } else
+      for (const g of wrong) problems.push(`${BREWS[brew].def.name}: ${g.k} changed ${(g.gain * 100).toFixed(2)}%`);
   }
   return { text: lines.join('\n'), problems, moments };
 }

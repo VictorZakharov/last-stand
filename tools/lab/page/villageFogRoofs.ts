@@ -1,7 +1,9 @@
 // `lab village`'s fog of what he can't see under the cottages' roofs and eaves, from above (split from
-// `villageFog.ts`). `fogUnderRoofs`: past a cottage's back wall, seen through its roof's ghost, the ground lies in the fog
+// `villageFog.ts`). `fogUnderRoofs`: past a cottage's back wall, seen
+// through its roof's ghost, the ground lies in the fog
 // (`canary` holds the fog off). `roofShowsWhatHeSees`: the ground he does see, seen through a roof, isn't fogged
-// (`canary` reads his sight off where he stands). `fogUnderEaves`: the ground under a side eave past the wall lies in the
+// (`canary` reads his sight off where he stands). `fogUnderEaves`: the
+// ground under a side eave past the wall lies in the
 // fog as all round it does (`canary` holds the fog off).
 import { CustomBlending, Hit, Mesh, Raycaster, Vec3 } from './sceneApi.ts';
 import { rayChunks } from './rayChunks';

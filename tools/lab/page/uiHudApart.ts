@@ -162,8 +162,9 @@ function apartFound(): Found {
     return `  ${named(part)}: ${boxText(at)}`;
   });
   const problems = overlapsOf(shown);
-  if (!shown.some(({ part }) => part.id === 'decision')) problems.push('hudApart: the choice after a wave isn\'t shown');
-  if (!shown.some(({ part }) => part.id === 'perf')) problems.push('hudApart: the performance overlay isn\'t shown');
+  if (!shown.some(({ part }) => part.id === 'decision'))
+    problems.push("hudApart: the choice after a wave isn't shown");
+  if (!shown.some(({ part }) => part.id === 'perf')) problems.push("hudApart: the performance overlay isn't shown");
   return { lines, problems };
 }
 

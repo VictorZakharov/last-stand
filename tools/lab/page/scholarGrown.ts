@@ -1,6 +1,7 @@
 // `lab scholar --grown`: Brother Hollis in the head grown for him (src/entities/models/person/worn.ts), in all he's
 // drawn in: by themselves the lab's pages grow him in the coarsest alone, so a command that looks at him close asks
-// here (`grownOn`). Read: that the page doesn't stand still as the finer ones are put on him, that he's drawn coarser as
+// here (`grownOn`). Read: that the page doesn't stand still as the finer
+// ones are put on him, that he's drawn coarser as
 // he's drawn small, that he blinks, that his talk reaches his lips, that his head weighs no more than its budget,
 // and that nothing is compiled as he's drawn.
 import { Mesh, Vec3 } from './sceneApi.ts';

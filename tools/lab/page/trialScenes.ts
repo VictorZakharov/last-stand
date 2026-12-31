@@ -5,7 +5,8 @@
 // camera is smooth (`cutsceneCamera.ts`: no sudden turn or pan), it ends by itself at its length with the panels back,
 // the hero free and the quest taken; skipped by E held it ends within the hold; once seen, a second hero (his quest
 // forgotten) is handed the key by the talk as before, with no scene; forgotten, it plays again.
-// The victory scene: the trial begun and won; the scene follows the win, its captions (the skill's own line among them),
+// The victory scene: the trial begun and won; the scene follows the win,
+// its captions (the skill's own line among them),
 // the camera smooth, the Deep's way out reading Ascend, the way back after it; skipped by E held it ends and the way
 // back begins. Each is pictured at its shots. `--canary` leaves the cuts unmarked: both must be caught.
 import { HeadRoom } from './headRoom';
@@ -63,7 +64,8 @@ const realNow = (): number => window.__labClock.realNow();
 
 const MOST = 1700, SETTLE = 30;
 /** the key scene's shots pictured (s) and the victory's */
-const KEY_PICTURES = [1.5, 1.7, 1.9, 2.4, 4.4, 5, 6.3, 7.4, 8.0, 8.7, 11.4, 13.2, 13.9, 16.0, 18.3, 21.0], VICTORY_PICTURES = [1.95, 3.6, 4.84, 5.88, 7.3, 9.15];
+const KEY_PICTURES = [1.5, 1.7, 1.9, 2.4, 4.4, 5, 6.3, 7.4, 8.0, 8.7, 11.4, 13.2, 13.9, 16.0, 18.3, 21.0],
+  VICTORY_PICTURES = [1.95, 3.6, 4.84, 5.88, 7.3, 9.15];
 
 /** Measure the nearest metal along the fingers from the wrist. Include the
  * compass points beyond the rim, but skip the glow's billboard. */
@@ -126,33 +128,57 @@ async function read(lab: Lab, playing: () => boolean, keyOf: () => boolean, how 
   const said = new Set<string>();
   let keyFrames = 0, hidden = false, slowest = 0, slowestAt = 0, last = realNow(), count = 0;
   const late0 = PIPELINES.late;
-  const frames = await cameraFrames(lab, () => {
-    const now = realNow();
-    if (stalling && count === 300) while (realNow() - now < STALL) { /* held */ }
-    const took = realNow() - last;
-    if (count > 0 && took > slowest) { slowest = took; slowestAt = count / 60; }
-    count++;
-    const line = captionSaid();
-    if (line) said.add(line);
-    if (keyOf()) keyFrames++;
-    if (playing()) hidden ||= hiddenNow().length > 0;
-    last = realNow();
-    return playing() || !viewSettled();
-  }, MOST, how);
+  const frames = await cameraFrames(
+    lab,
+    () => {
+      const now = realNow();
+      if (stalling && count === 300)
+        while (realNow() - now < STALL) {
+          /* held */
+        }
+      const took = realNow() - last;
+      if (count > 0 && took > slowest) {
+        slowest = took;
+        slowestAt = count / 60;
+      }
+      count++;
+      const line = captionSaid();
+      if (line) said.add(line);
+      if (keyOf()) keyFrames++;
+      if (playing()) hidden ||= hiddenNow().length > 0;
+      last = realNow();
+      return playing() || !viewSettled();
+    },
+    MOST,
+    how
+  );
   return {
-    motion: cameraMotion(frames), said, keyFrames, hidden, seconds: frames.length / 60, slowest, slowestAt, late: PIPELINES.late - late0,
+    motion: cameraMotion(frames),
+    said,
+    keyFrames,
+    hidden,
+    seconds: frames.length / 60,
+    slowest,
+    slowestAt,
+    late: PIPELINES.late - late0,
   };
 }
 
 /** What a scene's frames cost: none over `FRAME_MOST`, no pipeline first asked for while it played. */
 function frameLine(name: string, play: Played, problems: string[]): string {
-  if (play.slowest > FRAME_MOST) problems.push(`${name}: a frame took ${play.slowest.toFixed(0)} ms at ${play.slowestAt.toFixed(1)} s (over ${FRAME_MOST})`);
+  if (play.slowest > FRAME_MOST)
+    problems.push(
+      `${name}: a frame took ${play.slowest.toFixed(0)} ms at ${play.slowestAt.toFixed(1)} s (over ${FRAME_MOST})`
+    );
   if (play.late > 0) problems.push(`${name}: ${play.late} pipeline(s) first asked for while it played (late)`);
-  return `  frames: the longest ${play.slowest.toFixed(0)} ms (at ${play.slowestAt.toFixed(1)} s), ${play.late} late pipelines`;
+  return `  frames: the longest ${play.slowest.toFixed(0)} ms (at ${play.slowestAt.toFixed(1)} s), ${
+    play.late
+  } late pipelines`;
 }
 
 /** The key scene's captions all seen, in a list of what was said. */
-const unseen = (said: Set<string>, lines: readonly { text: string }[]): string[] => lines.map((l) => l.text).filter((t) => !said.has(t));
+const unseen = (said: Set<string>, lines: readonly { text: string }[]): string[] =>
+  lines.map(l => l.text).filter(t => !said.has(t));
 
 /** how the key scene's lens widens on a narrow screen, where the commit has it */
 const KEY_WIDE = Object.values(
@@ -183,7 +209,10 @@ async function keyScene(lab: Lab, seen: Seen, canary: boolean, stall: boolean): 
   let keyReady = !!ready(), frames = 0;
   const headRoom = new HeadRoom((shape) => Math.max(1, (KEY_WIDE?.least ?? 0) / shape));
   await lab.step(1);
-  if (!keyScenePlaying()) { problems.push('key: Hollis\'s reply began no scene'); return; }
+  if (!keyScenePlaying()) {
+    problems.push("key: Hollis's reply began no scene");
+    return;
+  }
   if (talkOpen()) problems.push('key: the card stayed up under the scene');
   stalling = stall;
   const play = await read(lab, keyScenePlaying, () => {
@@ -199,16 +228,32 @@ async function keyScene(lab: Lab, seen: Seen, canary: boolean, stall: boolean): 
   }, { keys: () => ({ keys: [] }) });
   stalling = false;
   headRoom.tell('the key scene', lines, problems);
-  lines.push(`  opening wrist drift L/R ${drift.map(d => (d * 1000).toFixed(1)).join('/')} mm, iron key ready: ${keyReady}`);
-  if (!keyReady || hands.length !== 2 || Math.max(...drift) > 0.02) problems.push('key: Hollis or the iron key settled into place after the cut');
-  if (stall) { lines.push(`canary: a ${STALL} ms stall ${play.slowest > FRAME_MOST ? 'seen' : 'missed'} (${play.slowest.toFixed(0)} ms)`); if (play.slowest <= FRAME_MOST) problems.push('canary: the key scene\'s stall went unseen'); await holdToSkip(lab, keyScenePlaying); await lab.step(150); return; }
+  lines.push(
+    `  opening wrist drift L/R ${drift.map(d => (d * 1000).toFixed(1)).join('/')} mm, iron key ready: ${keyReady}`
+  );
+  if (!keyReady || hands.length !== 2 || Math.max(...drift) > 0.02)
+    problems.push('key: Hollis or the iron key settled into place after the cut');
+  if (stall) {
+    lines.push(
+      `canary: a ${STALL} ms stall ${play.slowest > FRAME_MOST ? 'seen' : 'missed'} (${play.slowest.toFixed(0)} ms)`
+    );
+    if (play.slowest <= FRAME_MOST) problems.push("canary: the key scene's stall went unseen");
+    await holdToSkip(lab, keyScenePlaying);
+    await lab.step(150);
+    return;
+  }
   lines.push(`key scene: ${play.seconds.toFixed(1)} s; ${cameraSaid(play.motion)}`);
   const wrong = cameraWrong('key scene', play.motion);
-  if (canary) { seen.lines.push(`canary: unmarked cuts ${wrong.length ? `caught (${wrong.length})` : 'missed'}`); if (!wrong.length) problems.push('canary: the key scene\'s unmarked cuts went unseen'); return; }
+  if (canary) {
+    seen.lines.push(`canary: unmarked cuts ${wrong.length ? `caught (${wrong.length})` : 'missed'}`);
+    if (!wrong.length) problems.push("canary: the key scene's unmarked cuts went unseen");
+    return;
+  }
   problems.push(...wrong);
   play.late = PIPELINES.late - lateBefore;
   lines.push(frameLine('key', play, problems));
-  if (Math.abs(play.seconds - KEY_SCENE.for) > 4) problems.push(`key: it ran ${play.seconds.toFixed(1)} s, not about ${KEY_SCENE.for}`);
+  if (Math.abs(play.seconds - KEY_SCENE.for) > 4)
+    problems.push(`key: it ran ${play.seconds.toFixed(1)} s, not about ${KEY_SCENE.for}`);
   const missing = unseen(play.said, KEY_CAPTIONS);
   if (missing.length) problems.push(`key: captions never shown: ${missing.join(' | ')}`);
   if (play.keyFrames < 120) problems.push(`key: the key was drawn ${play.keyFrames} frames only`);
@@ -218,7 +263,10 @@ async function keyScene(lab: Lab, seen: Seen, canary: boolean, stall: boolean): 
   if (G.player.seized) problems.push('key: the hero is still held after it');
   if (!trialsOf().started || !trialsOf().key) problems.push('key: the quest was not taken up');
   if (!discovered('key')) problems.push('key: the scene was not marked seen');
-  lines.push(`  captions ${play.said.size}/${KEY_CAPTIONS.length}, key drawn ${play.keyFrames} frames, quest taken: ${trialsOf().started}`);
+  lines.push(
+    `  captions ${play.said.size}/${KEY_CAPTIONS.length}, key drawn ${play.keyFrames} frames, quest taken: ` +
+    `${trialsOf().started}`
+  );
   if (!said || said.open > MOUTH.shut) problems.push('key: no scholar, or his mouth left open');
   // Read his mouth at the first vowel, rounded "you", and the pause.
   // A still face and a mouth left moving in silence must both fail.
@@ -249,10 +297,15 @@ async function keyScene(lab: Lab, seen: Seen, canary: boolean, stall: boolean): 
         const key = cache.plain.localToWorld(new Vec3(0.111, -0.01, 0)).project(G.camera);
         const gap = Math.hypot((tips[1].x - key.x) * G.camera.aspect, tips[1].y - key.y) / 2;
         lines.push(`  reach: right index to key ${(100 * gap).toFixed(1)}% of frame height`);
-        if (!tips.every(v => Math.max(Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)) < 1)
-          || tips[0].x >= tips[1].x || gap > 0.2) problems.push('key: hero did not reach for the iron key with both hands in view');
+        if (
+          !tips.every(v => Math.max(Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)) < 1) ||
+          tips[0].x >= tips[1].x ||
+          gap > 0.2
+        )
+          problems.push('key: hero did not reach for the iron key with both hands in view');
       }
-      if (t === 1.9 && G.player.model.root.position.length() > 0.1) problems.push('key: hero still at the camera after the cut');
+      if (t === 1.9 && G.player.model.root.position.length() > 0.1)
+        problems.push('key: hero still at the camera after the cut');
       if (t <= 8.7) {
         const hand = builtRoom('library').folk!()!.hands[1];
         const bow = hand.vis.worldToLocal(cache.plain.getWorldPosition(new Vec3()));
@@ -260,10 +313,13 @@ async function keyScene(lab: Lab, seen: Seen, canary: boolean, stall: boolean): 
         if (t >= 7.4) lines.push(`  key bow at ${t}s: ${(gap * 1000).toFixed(1)} mm from grip`);
         if (gap > 0.018) problems.push(`key: bow left the grip at ${t}s`);
       }
-      if (t < 8.8 && (!cache.plain.visible || keyShown() || cache.slab.position.x !== shut.x)) problems.push('key: wrong key or open stone before the turn');
+      if (t < 8.8 && (!cache.plain.visible || keyShown() || cache.slab.position.x !== shut.x))
+        problems.push('key: wrong key or open stone before the turn');
       if (t === 8.7 && Math.abs(cache.latch.rotation.z) < 1.5) problems.push('key: plain key failed to turn');
-      if (t === 11.4 && (!keyShown() || cache.slab.position.x - shut.x < 0.46)) problems.push('key: hidden compartment stayed shut');
-      if (t > 14.3 && (cache.plain.visible || scholarTalk.atFire || !cache.slab.position.equals(shut))) problems.push('key: hearth left open');
+      if (t === 11.4 && (!keyShown() || cache.slab.position.x - shut.x < 0.46))
+        problems.push('key: hidden compartment stayed shut');
+      if (t > 14.3 && (cache.plain.visible || scholarTalk.atFire || !cache.slab.position.equals(shut)))
+        problems.push('key: hearth left open');
     }
     if (said && (t === 1.9 || t === 2.4 || t === 4.4 || t === 5)) {
       const { open, moves } = said, round = moves[MOUTH.rounds];
@@ -278,11 +334,16 @@ async function keyScene(lab: Lab, seen: Seen, canary: boolean, stall: boolean): 
     if (t !== 11.4 && t !== KEY_PICTURES.at(-1)) continue;
     holdKeyScene(null);
     const skip = await holdToSkip(lab, keyScenePlaying);
-    if (cache && shut && (cache.plain.visible || !cache.slab.position.equals(shut) || scholarTalk.atFire)) problems.push('key: skip left the cache open');
+    if (cache && shut && (cache.plain.visible || !cache.slab.position.equals(shut) || scholarTalk.atFire))
+      problems.push('key: skip left the cache open');
     if (!skip.ended) problems.push('key: E held did not end it');
     await lab.step(120);
     if (said && said.open > MOUTH.shut) problems.push('key: his mouth left open on skip');
-    if (t === 11.4) { await inLibrary(lab); takeTheKey(); await lab.step(2); }
+    if (t === 11.4) {
+      await inLibrary(lab);
+      takeTheKey();
+      await lab.step(2);
+    }
   }
   // (skipped by E held)
   await inLibrary(lab);
@@ -290,7 +351,8 @@ async function keyScene(lab: Lab, seen: Seen, canary: boolean, stall: boolean): 
   // The hold completes during the reach, before the cut to Hollis.
   await lab.step(30);
   const skip = await holdToSkip(lab, keyScenePlaying);
-  if (G.player.model.root.position.length() > 0.1) problems.push('key: hero stayed at the camera after skipping the reach');
+  if (G.player.model.root.position.length() > 0.1)
+    problems.push('key: hero stayed at the camera after skipping the reach');
   lines.push(`  skipped by E held: ${skip.frames} frames, prompt ${skip.promptShown ? 'shown' : 'never shown'}`);
   if (!skip.ended) problems.push('key: E held did not skip it');
   if (!skip.promptShown) problems.push('key: no skip prompt was drawn');
@@ -301,8 +363,10 @@ async function keyScene(lab: Lab, seen: Seen, canary: boolean, stall: boolean): 
   takeTheKey();
   await lab.step(30);
   const again = keyScenePlaying();
-  lines.push(`  a second hero: ${again ? 'the scene played again' : 'no scene, handed the key by the talk'} (node ${talkNode()})`);
-  if (again) problems.push('key: it played again for the player\'s second hero');
+  lines.push(
+    `  a second hero: ${again ? 'the scene played again' : 'no scene, handed the key by the talk'} (node ${talkNode()})`
+  );
+  if (again) problems.push("key: it played again for the player's second hero");
   if (!trialsOf().started) problems.push('key: the second hero was not handed the key');
   closeTalk();
   // (forgotten, it plays again)
@@ -324,20 +388,36 @@ async function victory(lab: Lab, seen: Seen, canary: boolean, stall: boolean): P
   await intoChamber(lab);
   if (!await begun(lab, seen)) return;
   const lateBefore = PIPELINES.late;
-  if (!winTrialNow()) { problems.push('victory: the fight could not be won'); return; }
+  if (!winTrialNow()) {
+    problems.push('victory: the fight could not be won');
+    return;
+  }
   await lab.step(SETTLE * 4, kept);
   const out = villageObject('trialsDeepOut');
   const started = victoryPlaying();
   const grant = victoryCaptions()[0]?.text;
   const verbWas = out?.verb;
-  if (!started) { problems.push('victory: no scene followed the win'); return; }
+  if (!started) {
+    problems.push('victory: no scene followed the win');
+    return;
+  }
   stalling = stall;
   const play = await read(lab, () => victoryPlaying(), () => false, { keys: kept });
   stalling = false;
-  if (stall) { lines.push(`canary: a ${STALL} ms stall ${play.slowest > FRAME_MOST ? 'seen' : 'missed'} (${play.slowest.toFixed(0)} ms)`); if (play.slowest <= FRAME_MOST) problems.push('canary: the victory scene\'s stall went unseen'); return; }
+  if (stall) {
+    lines.push(
+      `canary: a ${STALL} ms stall ${play.slowest > FRAME_MOST ? 'seen' : 'missed'} (${play.slowest.toFixed(0)} ms)`
+    );
+    if (play.slowest <= FRAME_MOST) problems.push("canary: the victory scene's stall went unseen");
+    return;
+  }
   lines.push(`victory scene: ${play.seconds.toFixed(1)} s from its start; ${cameraSaid(play.motion)}`);
   const wrong = cameraWrong('victory scene', play.motion);
-  if (canary) { lines.push(`canary: unmarked cuts ${wrong.length ? `caught (${wrong.length})` : 'missed'}`); if (!wrong.length) problems.push('canary: the victory scene\'s unmarked cuts went unseen'); return; }
+  if (canary) {
+    lines.push(`canary: unmarked cuts ${wrong.length ? `caught (${wrong.length})` : 'missed'}`);
+    if (!wrong.length) problems.push("canary: the victory scene's unmarked cuts went unseen");
+    return;
+  }
   problems.push(...wrong);
   play.late = PIPELINES.late - lateBefore;
   lines.push(frameLine('victory', play, problems));
@@ -362,10 +442,19 @@ async function victory(lab: Lab, seen: Seen, canary: boolean, stall: boolean): P
     holdVictory(null);
     const skip = await holdToSkip(lab, () => victoryPlaying(), kept);
     if (!skip.ended) problems.push('victory: E held did not skip it');
-    if (t === VICTORY_PICTURES[0]) lines.push(`  skipped by E held: ${skip.frames} frames, prompt ${skip.promptShown ? 'shown' : 'never shown'}`);
+    if (t === VICTORY_PICTURES[0])
+      lines.push(
+        `  skipped by E held: ${skip.frames} frames, prompt ${skip.promptShown ? 'shown' : 'never shown'}`
+      );
     await lab.step(SETTLE, kept);
-    if (!trialUnderway() && G.arena.room !== 'trials') problems.push('victory: skipped, the way back did not begin');
-    await lab.until(() => G.arena.room === 'trials' && !wayStep(), 900, 'victory skipped: the way back never finished', kept);
+    if (!trialUnderway() && G.arena.room !== 'trials')
+      problems.push('victory: skipped, the way back did not begin');
+    await lab.until(
+      () => G.arena.room === 'trials' && !wayStep(),
+      900,
+      'victory skipped: the way back never finished',
+      kept
+    );
     await backInChamber(lab, seen, 'victory skipped, the way back');
   }
 }
@@ -373,7 +462,10 @@ async function victory(lab: Lab, seen: Seen, canary: boolean, stall: boolean): P
 /** The skill earned's card (it shows a moment after he's back) read through and put away, as a player does. */
 async function putAwayEarned(lab: Lab): Promise<void> {
   await lab.step(100, kept);
-  for (let n = 0; n < 3 && skillEarnedOpen(); n++) { nextSkillEarned(); await lab.step(10, kept); }
+  for (let n = 0; n < 3 && skillEarnedOpen(); n++) {
+    nextSkillEarned();
+    await lab.step(10, kept);
+  }
 }
 
 /** The preview's shortcuts as its page runs them (`?pr1130Trials&go=key`, `go=win`): each plays its scene by itself. */
@@ -384,7 +476,11 @@ async function seeds(lab: Lab, seen: Seen): Promise<void> {
     if (G.arena.room) leaveRoom(true);
     await toVillage(lab);
     goAsLoadedWith('key');
-    await lab.until(() => keyScenePlaying(), 1500, 'seed key: no scene came', kept).catch((e: Error) => { problems.push(String(e.message)); });
+    await lab
+      .until(() => keyScenePlaying(), 1500, 'seed key: no scene came', kept)
+      .catch((e: Error) => {
+        problems.push(String(e.message));
+      });
     lines.push(`seed ?go=key: ${keyScenePlaying() ? `the scene plays in ${String(G.arena.room)}` : 'no scene'}`);
     if (keyScenePlaying() && G.arena.room !== 'library') problems.push('seed key: it played outside the library');
     await holdToSkip(lab, keyScenePlaying);
@@ -392,10 +488,16 @@ async function seeds(lab: Lab, seen: Seen): Promise<void> {
     if (G.arena.room) leaveRoom(true);
     await toVillage(lab);
     goAsLoadedWith('win');
-    await lab.until(() => victoryPlaying(), 2400, 'seed win: no victory scene came', kept).catch((e: Error) => { problems.push(String(e.message)); });
+    await lab
+      .until(() => victoryPlaying(), 2400, 'seed win: no victory scene came', kept)
+      .catch((e: Error) => {
+        problems.push(String(e.message));
+      });
     lines.push(`seed ?go=win: ${victoryPlaying() ? 'the victory scene plays' : 'no scene'}`);
     await holdToSkip(lab, () => victoryPlaying(), kept);
-    await lab.until(() => G.arena.room === 'trials' && !wayStep(), 900, 'seed win: the way back never finished', kept).catch(() => {});
+    await lab
+      .until(() => G.arena.room === 'trials' && !wayStep(), 900, 'seed win: the way back never finished', kept)
+      .catch(() => {});
   } finally {
     goAsLoadedWith(null);
     history.replaceState(null, '', location.pathname);
@@ -434,11 +536,16 @@ async function filmKey(lab: Lab, seen: Seen): Promise<void> {
     for (let i = 0; i < frames; i++) {
       lab.drawing = true;
       await lab.step(1);
-      if (i < KEY_SCENE.for * 30 && !keyScenePlaying()) throw new Error(`Hollis scene ended at frame ${i} of ${frames}`);
+      if (i < KEY_SCENE.for * 30 && !keyScenePlaying())
+        throw new Error(`Hollis scene ended at frame ${i} of ${frames}`);
       const { left, top, width, height } = frameRect();
       ctx.drawImage(drawnCanvas(), left, top, width, height, 0, 0, canvas.width, canvas.height);
       const png = canvas.toDataURL('image/jpeg', 0.93);
-      seen.moments.push({ label: `key-${i}`, notes: [], tiles: [{ view: 'screen', png, width: canvas.width, height: canvas.height }] });
+      seen.moments.push({
+        label: `key-${i}`,
+        notes: [],
+        tiles: [{ view: 'screen', png, width: canvas.width, height: canvas.height }],
+      });
       said.add(captionSaid());
       lab.drawing = false;
       await lab.step(1);
@@ -466,8 +573,11 @@ async function film(lab: Lab, seen: Seen): Promise<void> {
   await lab.step(SETTLE * 2);
   await toVillage(lab);
   await intoChamber(lab);
-  if (!await begun(lab, seen)) return;
-  if (!winTrialNow()) { seen.problems.push('film: the fight could not be won'); return; }
+  if (!(await begun(lab, seen))) return;
+  if (!winTrialNow()) {
+    seen.problems.push('film: the fight could not be won');
+    return;
+  }
   await lab.until(() => victoryPlaying(), 400, 'film: the victory scene never began', kept);
   await filmHighlight(lab, 'victory', seen);
 }
@@ -504,14 +614,18 @@ async function filmGift(lab: Lab, seen: Seen, boss: Enemy): Promise<void> {
         await window.__labProgress?.('Guardian and gift frame ' + i);
       }
     }
-    if (!started || tail < 10 || !said || boss.alive || boss.corpse) seen.problems.push('missing collapse, caption or end of skill scene');
-  } finally { lab.drawing = drawing; }
+    if (!started || tail < 10 || !said || boss.alive || boss.corpse)
+      seen.problems.push('missing collapse, caption or end of skill scene');
+  } finally {
+    lab.drawing = drawing;
+  }
 }
 
 /** Both scenes read. */
 export async function trialScenes(lab: Lab, options: TrialScenesOptions): Promise<Report> {
   await toVillage(lab);
-  if (!builtRoom('trials') || !builtRoom('library')) return { text: 'no trials room built', problems: ['no trials room built'] };
+  if (!builtRoom('trials') || !builtRoom('library'))
+    return { text: 'no trials room built', problems: ['no trials room built'] };
   await lab.reduceMotion(false);
   const seen: Seen = { lines: [], problems: [], moments: [] as Pictured[] };
   if (options.eyes) {
@@ -598,7 +712,8 @@ export async function trialScenes(lab: Lab, options: TrialScenesOptions): Promis
           if (i % 2) seen.moments.push(await lab.screen(`landing-${i}`));
         }
         const back = await holdToSkip(lab, () => !!wayStep(), kept);
-        if (!back.ended || !back.promptShown || trialsOpen()) seen.problems.push('holding E failed to skip the return cleanly');
+        if (!back.ended || !back.promptShown || trialsOpen())
+          seen.problems.push('holding E failed to skip the return cleanly');
         seen.lines.push(`return skip: ${back.frames} frames, menu ${trialsOpen() ? 'open' : 'closed'}`);
       } else seen.problems.push('the Trial did not reach the gift');
       return { text: seen.lines.join('\n'), problems: seen.problems, moments: seen.moments };

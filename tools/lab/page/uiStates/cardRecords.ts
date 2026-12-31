@@ -1,4 +1,5 @@
-// `lab ui`'s `cardRecords` state (`../uiKit.ts` `Steps`): the village's card on the great ledger's pages (`../uiVillageCard.ts`).
+// `lab ui`'s `cardRecords` state (`../uiKit.ts` `Steps`): the village's card on
+// the great ledger's pages (`../uiVillageCard.ts`).
 import { cardCanary, cardChecked, closeCard, openCard } from '../uiVillageCard';
 import type { Steps } from '../uiKit';
 

@@ -15,7 +15,8 @@ test('thousands of distinct, legible words for the hearth table', () => {
   }
   assert.equal(new Set(WORDS).size, WORDS.length);
   assert.ok(WORDS.every(w => /^[a-z]{2,11}$/.test(w)));
-  for (const w of ['car', 'truck', 'train', 'radio', 'phone', 'laser', 'computer', 'airplane']) assert.ok(!WORDS.includes(w));
+  for (const w of ['car', 'truck', 'train', 'radio', 'phone', 'laser', 'computer', 'airplane'])
+    assert.ok(!WORDS.includes(w));
   for (let n = 1; n <= 4; n++) assert.equal(new Set(game(n).cards.map(c => c.word)).size, 25);
 });
 const pick = (d, seal) => ({ kind: 'pick', index: d.cards.findIndex(c => !c.shown && c.seal === seal) });

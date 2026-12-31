@@ -37,15 +37,24 @@ export async function carryLooks(lab: Lab, tv: TavernKeeper, keeper: Keeper): Pr
   const seats = new SeatWatch(benchesOf(room), []);
   const { reach, braced, seconds } = await collected(lab, tv, keeper, id, seats);
   if (reach < 0) {
-    problems.push(`pick reach: he never came to collect the mug from the long table (${tv.doing().job}: ${tv.doing().step})`);
+    problems.push(
+      `pick reach: he never came to collect the mug from the long table (${tv.doing().job}: ${tv.doing().step})`
+    );
     return { lines, problems, moments };
   }
-  lines.push(`pick reach: the long table's mug by its bench collected from ${(reach * 100).toFixed(0)} cm away, his free hand ${braced.said}`);
+  lines.push(
+    `pick reach: the long table's mug by its bench collected from ${(reach * 100).toFixed(0)} cm away, his free hand ${
+      braced.said
+    }`
+  );
   lines.push(`pick reach: ${seconds.toFixed(2)} s from the start of the reach to the grip`);
   // Allow half a second to settle after his one-second lean. Waiting for the back of his
   // fist to touch the mug held him still until the 2.5 s timeout.
   if (seconds > 1.5) problems.push(`pick reach: he took ${seconds.toFixed(2)} s to close his hand on the mug`);
-  if (reach > PICK_REACH_MOST) problems.push(`pick reach: he bent over the table collecting a mug: it was ${(reach * 100).toFixed(0)} cm from him`);
+  if (reach > PICK_REACH_MOST)
+    problems.push(
+      `pick reach: he bent over the table collecting a mug: it was ${(reach * 100).toFixed(0)} cm from him`
+    );
   if (!braced.on) problems.push(`pick reach: his free hand hung collecting a mug from a table: ${braced.said}`);
   moments.push({
     label: '53-bench',
@@ -53,8 +62,18 @@ export async function carryLooks(lab: Lab, tv: TavernKeeper, keeper: Keeper): Pr
     notes: ['His stance, knees and bracing hand as he takes the mug'],
   });
   // (at Victor's angle: from over his left shoulder and above, looking down onto the table; and from his sides)
-  moments.push(shot(lab, keeper, '53-collect', ['back', 'left', 'right'], 'collecting the mug from the long table by its bench, '
-    + 'from behind him and his sides (Victor\'s picture was from behind his left shoulder)', 'chest', 2.6));
+  moments.push(
+    shot(
+      lab,
+      keeper,
+      '53-collect',
+      ['back', 'left', 'right'],
+      'collecting the mug from the long table by its bench, ' +
+        "from behind him and his sides (Victor's picture was from behind his left shoulder)",
+      'chest',
+      2.6
+    )
+  );
   // (his walk with it, read and pictured)
   const watch = new CarryWatch();
   const front: Tile[] = [], side: Tile[] = [];
@@ -71,8 +90,14 @@ export async function carryLooks(lab: Lab, tv: TavernKeeper, keeper: Keeper): Pr
     front.push(...frame(lab, keeper, ['front'], when));
     side.push(...frame(lab, keeper, ['left'], when));
   }
-  moments.push({ label: '54-carry-front', tiles: front, notes: [`walking with the mug, from before him: his apron over his `
-    + `legs and his free hand, a frame every ${(EVERY / RATE).toFixed(2)} s`] });
+  moments.push({
+    label: '54-carry-front',
+    tiles: front,
+    notes: [
+      `walking with the mug, from before him: his apron over his ` +
+        `legs and his free hand, a frame every ${(EVERY / RATE).toFixed(2)} s`,
+    ],
+  });
   moments.push({ label: '54-carry-side', tiles: side, notes: ['the same, from his left'] });
   if (!Number.isFinite(seats.deepest)) problems.push('pick reach: no bench clearance measured');
   else if (seats.deepest > INTO_SEAT_MOST) problems.push(`pick reach: ${seats.at}`);
@@ -82,9 +107,15 @@ export async function carryLooks(lab: Lab, tv: TavernKeeper, keeper: Keeper): Pr
   // (the canary: collected from where he stood before, beyond the bench, it must read too far)
   await settleWith(lab, tv, id);
   KEEPER_PICKUP.pickBentOver = true;
-  const planted = await collected(lab, tv, keeper, id).finally(() => { KEEPER_PICKUP.pickBentOver = false; });
-  lines.push(`pick reach (canary): collected as before, ${(planted.reach * 100).toFixed(0)} cm away, his free hand ${planted.braced.said}`);
-  if (!(planted.reach > PICK_REACH_MOST)) problems.push('canary: expected to see him take the mug from too far away');
+  const planted = await collected(lab, tv, keeper, id).finally(() => {
+    KEEPER_PICKUP.pickBentOver = false;
+  });
+  lines.push(
+    `pick reach (canary): collected as before, ${(planted.reach * 100).toFixed(0)} cm away, his free hand ` +
+    `${planted.braced.said}`
+  );
+  if (!(planted.reach > PICK_REACH_MOST))
+    problems.push('canary: expected to see him take the mug from too far away');
   if (planted.braced.on) problems.push('canary: his hanging free hand went unseen');
   await settleWith(lab, tv, id);
   return { lines, problems, moments };
@@ -110,14 +141,22 @@ async function collected(lab: Lab, tv: TavernKeeper, keeper: Keeper, id: number,
     const feetAway = Math.hypot(MUG_AT.x - stance.x, MUG_AT.z - stance.z);
     const hands: [Vec3, Vec3] = [new Vec3(), new Vec3()];
     keeper.hands(hands);
-    const hand = room.worldToLocal(hands[1]), over = hand.y - TABLES.longTable.top;
-    const past = Math.max(Math.abs(hand.x - TABLES.longTable.x) - TABLES.longTable.hx, Math.abs(hand.z - TABLES.longTable.z) - TABLES.longTable.hz);
+    const hand = room.worldToLocal(hands[1]),
+      over = hand.y - TABLES.longTable.top;
+    const past = Math.max(
+      Math.abs(hand.x - TABLES.longTable.x) - TABLES.longTable.hx,
+      Math.abs(hand.z - TABLES.longTable.z) - TABLES.longTable.hz
+    );
     const on = over > -0.02 && over < BRACE_OVER_MOST && past < 0.02;
     return {
       reach: Math.hypot(MUG_AT.x - me.x, MUG_AT.z - me.z),
       seconds: reaching / RATE,
-      braced: { on, said: `${(over * 100).toFixed(0)} cm over the table's top and ${(past * 100).toFixed(0)} cm past its edge`
-        + `${on ? ', on it' : ''}, stance ${(feetAway * 100).toFixed(0)} cm from the mug` },
+      braced: {
+        on,
+        said:
+          `${(over * 100).toFixed(0)} cm over the table's top and ${(past * 100).toFixed(0)} cm past its edge` +
+          `${on ? ', on it' : ''}, stance ${(feetAway * 100).toFixed(0)} cm from the mug`,
+      },
     };
   }
   return { reach: -1, seconds: 0, braced: { on: false, said: 'never read' } };
@@ -126,7 +165,8 @@ async function collected(lab: Lab, tv: TavernKeeper, keeper: Keeper, id: number,
 /** Mug `id` back on its shelf, clean, and him at his work again (his walk with it let go) */
 async function settleWith(lab: Lab, tv: TavernKeeper, id: number): Promise<void> {
   for (let f = 0; f < SETTLE_IN && tv.mugs.get(id).place.at !== 'shelf'; f++) await lab.step(1);
-  if (tv.mugs.get(id).place.at !== 'shelf') tv.mugs.move(id, { at: 'shelf', slot: id }, { full: 0, dirty: false, held: false });
+  if (tv.mugs.get(id).place.at !== 'shelf')
+    tv.mugs.move(id, { at: 'shelf', slot: id }, { full: 0, dirty: false, held: false });
 }
 
 /** how long a mug collected is given to be washed and shelved before the next (frames) */

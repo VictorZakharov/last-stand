@@ -31,7 +31,8 @@ const ROUND: Spot[] = [[0, 0], [HIDDEN_BY, 0], [-HIDDEN_BY, 0], [0, HIDDEN_BY], 
 /** how far out from a wall he stands (m), and where along each side (shares of its half length) */
 const OUT = 0.6;
 const ALONG = [-0.5, 0.5];
-/** the frames he's given to settle, and the least of the green of what he can't see the fog must take: softened by #755,
+/** the frames he's given to settle, and the least of the green of what he
+ * can't see the fog must take: softened by #755,
  *  fogged grass still reads greener than red or blue, so the share taken is read (the engine took 33% at the least;
  *  `sightBlacksOut` asks an unseen place for a third of its warmth) */
 const SETTLE = 60;
@@ -46,6 +47,7 @@ const MOST_GREENER = 0.1;
 /** where the grass before him is read, out from him and aside (m), and the least of it that must read green: he
  *  sees it, through the hole of the wall he stands at (from play, "this grass should be green right ?") */
 const BEFORE_HIM = { out: [1, 1.5, 2, 2.5], aside: [-1, -0.5, 0, 0.5, 1] };
+/** Minimum green coverage required before the cottage fog check. */
 export const LEAST_GREEN_BEFORE = 0.6;
 
 /** Whether `p` lies within `c`'s walls: on one side of all four, going round. */

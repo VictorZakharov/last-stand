@@ -21,6 +21,7 @@ const FOES = { role: 'Foes', mark: 'foes' };
 const WATCHING = 'Watching';
 /** what the problems of each canary say (each must be caught by them) */
 export const ROLES_CANARY = 'named the foe player';
+/** Fault label for the defeated player’s view. */
 export const GHOST_CANARY = 'the ghost\'s view';
 
 /** The party's frames on both games read, held to the guest's side. Returns the problems. */

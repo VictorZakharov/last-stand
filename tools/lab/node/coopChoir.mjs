@@ -64,9 +64,12 @@ function judgeRing(host, guest, lines) {
   const radii = here.byAge.map(([age, radius]) => Math.abs(radius - radiusAt(there.byAge, age)));
   const widest = Math.max(...radii);
   const least = Math.min(...here.byAge.map(([, radius]) => radius));
-  lines.push(`the ring: on both screens ${apart.toFixed(3)} m apart, its radius at most ${widest.toFixed(3)} m apart `
-    + `at one age over ${here.byAge.length} frames (it tightened to ${least.toFixed(2)} m), shown ${there.span.toFixed(2)} s `
-    + `on the host's and ${here.span.toFixed(2)} s on the guest's`);
+  lines.push(
+    `the ring: on both screens ${apart.toFixed(3)} m apart, its radius at most ${widest.toFixed(3)} m apart ` +
+      `at one age over ${here.byAge.length} frames (it tightened to ${least.toFixed(2)} m), shown ` +
+      `${there.span.toFixed(2)} s ` +
+      `on the host's and ${here.span.toFixed(2)} s on the guest's`
+  );
   const problems = [];
   if (apart > APART) problems.push(`the ring stood ${apart.toFixed(2)} m apart on the two screens`);
   if (widest > APART) problems.push(`the ring's radius was ${widest.toFixed(2)} m apart at one age`);
@@ -78,13 +81,16 @@ function judgeRing(host, guest, lines) {
 function judgeStones(host, guest, warned, lines) {
   const there = host[host.length - 1]?.stones ?? [];
   const here = guest[guest.length - 1]?.stones ?? [];
-  const nearest = here.map((stone) => Math.min(...there.map((other) => Math.hypot(other.x - stone.x, other.z - stone.z))));
+  const nearest = here.map(stone =>
+    Math.min(...there.map(other => Math.hypot(other.x - stone.x, other.z - stone.z)))
+  );
   const farthest = nearest.length ? Math.max(...nearest) : 0;
   lines.push(`the stones: ${warned} warned by the host; ${there.length} standing on the host's screen, `
     + `${here.length} on the guest's, the farthest ${farthest.toFixed(3)} m from the host's nearest`);
   const problems = [];
-  if (!warned || !there.length) problems.push('no stone rose on the host\'s screen');
-  if (there.length !== here.length) problems.push(`${there.length} stones on the host's screen, ${here.length} on the guest's`);
+  if (!warned || !there.length) problems.push("no stone rose on the host's screen");
+  if (there.length !== here.length)
+    problems.push(`${there.length} stones on the host's screen, ${here.length} on the guest's`);
   if (farthest > APART) problems.push(`a stone stood ${farthest.toFixed(2)} m off its spot on the guest's screen`);
   return problems;
 }

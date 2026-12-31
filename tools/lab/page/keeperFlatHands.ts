@@ -1,6 +1,8 @@
-// What `lab tavern` and `lab keeperday` read of the keeper's hand laid flat on a top (his palm on his rag as he wipes, the
+// What `lab tavern` and `lab keeperday` read of the keeper's hand laid flat
+// on a top (his palm on his rag as he wipes, the
 // other he leans on): how far over the top its palm and its fingertips are, by their skin. The other
-// readings hold his hands out of the tops alone, and both his hands hung 4 cm over the long table he wiped and leant on,
+// readings hold his hands out of the tops alone, and both his hands hung 4
+// cm over the long table he wiped and leant on,
 // his cloth lying under neither, seen only by a reviewer (#1750).
 import { Vec3, type Node } from './sceneApi.ts';
 import type { Keeper } from '../../../src/entities/models/keeper';
@@ -67,7 +69,9 @@ export class FlatHands {
   }
 
   private readLying(room: Node, hand: Keeper['handBones'][number], name: string, lies: Lying, doing: string): void {
-    const tips = hand.f.map((finger) => this.over(room, finger.j[finger.j.length - 1], finger.len[finger.j.length - 1], finger.r));
+    const tips = hand.f.map(finger =>
+      this.over(room, finger.j[finger.j.length - 1], finger.len[finger.j.length - 1], finger.r)
+    );
     room.worldToLocal(hand.vis.localToWorld(this.at.copy(PALM)));
     const palm = this.at.y - topAt(this.at);
     // (a finger past the top's edge has nothing under it)
@@ -99,7 +103,13 @@ export class FlatHands {
     const worst = (worsts: Map<string, Worst>) => [...worsts.values()].sort((a, b) => b.value - a.value)[0];
     const palm = worst(this.palms), tips = worst(this.tips);
     if (!palm || !tips) return 'his hands laid flat: none';
-    return `his hands laid flat (${this.frames} frames): the palm at most ${(palm.value * 100).toFixed(1)} cm over the top (${palm.at}); `
-      + `the nearest fingertip ${(tips.value * 100).toFixed(1)} cm (${tips.at})`;
+    return (
+      `his hands laid flat (${this.frames} frames): the palm at most ${
+        (palm.value * 100).toFixed(1)
+      } cm over the top (${
+        palm.at
+      }); ` +
+      `the nearest fingertip ${(tips.value * 100).toFixed(1)} cm (${tips.at})`
+    );
   }
 }

@@ -102,7 +102,8 @@ export function sideLane(): Lane {
         const way = new Vec3(Math.sin(b), 0, Math.cos(b)), across = new Vec3(way.z, 0, -way.x);
         const stag = hero.clone().addScaledVector(way, -AWAY);
         if (!clearAlong(stag, way, AWAY)) continue;
-        if (clearAlong(stag, across, SIDE_CLEAR) && clearAlong(stag, across.negate(), SIDE_CLEAR)) return { hero, stag, way };
+        if (clearAlong(stag, across, SIDE_CLEAR) && clearAlong(stag, across.negate(), SIDE_CLEAR))
+          return { hero, stag, way };
       }
     }
   }
@@ -207,9 +208,16 @@ export async function noting<T>(hurts: Hurt[], frameOf: () => number, body: () =
 }
 
 /** Each of fx `name`'s plays while `body` runs, its arguments. */
-async function watching<T>(name: 'chargeLane' | 'stagCrash' | 'ember', seen: number[][], body: () => Promise<T>): Promise<T> {
+async function watching<T>(
+  name: 'chargeLane' | 'stagCrash' | 'ember',
+  seen: number[][],
+  body: () => Promise<T>
+): Promise<T> {
   const was = FX[name] as (...args: number[]) => void;
-  (FX as unknown as Record<string, unknown>)[name] = (...args: number[]) => { seen.push(args); was(...args); };
+  (FX as unknown as Record<string, unknown>)[name] = (...args: number[]) => {
+    seen.push(args);
+    was(...args);
+  };
   try {
     return await body();
   } finally {
@@ -220,47 +228,96 @@ async function watching<T>(name: 'chargeLane' | 'stagCrash' | 'ember', seen: num
 /** What a charge did: when it began to paw and set off, its lane, how far it ran, whether it crashed (and into what),
  *  its stun and its weak window. */
 interface ChargeCase {
-  pawedAt: number; setOffAt: number; ranTo: number; lanes: number[][]; crashes: number[][];
-  stunned: number; weakFor: number; taken: number; hurts: Hurt[]; run: { ox: number; oz: number; dx: number; dz: number } | null;
+  pawedAt: number;
+  setOffAt: number;
+  ranTo: number;
+  lanes: number[][];
+  crashes: number[][];
+  stunned: number;
+  weakFor: number;
+  taken: number;
+  hurts: Hurt[];
+  run: { ox: number; oz: number; dx: number; dz: number } | null;
 }
 
 /** The stag let charge once at the hero on `lane`, `held` the frame's input (a shield raised): what came of it. */
-async function chargeOn(lab: Lab, options: BossOptions, lane: Lane, held: SkillKey | null, dodge = false): Promise<ChargeCase> {
+async function chargeOn(
+  lab: Lab,
+  options: BossOptions,
+  lane: Lane,
+  held: SkillKey | null,
+  dodge = false
+): Promise<ChargeCase> {
   return charged(lab, await onLane(lab, options, lane), held, dodge);
 }
 
 /** `boss`'s charge at the hero, followed to its end. */
 async function charged(lab: Lab, boss: Enemy, held: SkillKey | null, dodge: boolean): Promise<ChargeCase> {
   const hero = G.player;
-  const result: ChargeCase = { pawedAt: -1, setOffAt: -1, ranTo: 0, lanes: [], crashes: [], stunned: 0, weakFor: 0, taken: 1, hurts: [], run: null };
+  const result: ChargeCase = {
+    pawedAt: -1,
+    setOffAt: -1,
+    ranTo: 0,
+    lanes: [],
+    crashes: [],
+    stunned: 0,
+    weakFor: 0,
+    taken: 1,
+    hurts: [],
+    run: null,
+  };
   let frame = 0;
   boss.dazed = 0;
   boss.cd = 0;
   boss.brain.chargeT = 0;
   const aim = boss.pos.clone().setY(1.5);
-  await noting(result.hurts, () => frame, () => watching('chargeLane', result.lanes, () => watching('stagCrash', result.crashes,
-    () => lab.step(CHARGE_FRAMES, () => {
-      hero.facing = Math.atan2(boss.pos.x - hero.pos.x, boss.pos.z - hero.pos.z);
-      return held ? pressing(held, aim, true) : { aim };
-    }, (f) => {
-      frame = f + 1;
-      const run = RUNS.get(boss);
-      if (result.pawedAt < 0 && (boss.action?.name === 'charge' || boss.action?.name === 'again')) result.pawedAt = frame;
-      if (run && result.setOffAt < 0) {
-        result.setOffAt = frame;
-        result.run = { ...run };
-        // (stepped out of its lane as it sets off: it runs on past him)
-        if (dodge) hero.place(hero.pos.clone().add(new Vec3(run.dz, 0, -run.dx).multiplyScalar(ROOM + 1.6)), hero.facing);
-      }
-      if (run) result.ranTo = Math.max(result.ranTo, (boss.pos.x - run.ox) * run.dx + (boss.pos.z - run.oz) * run.dz);
-      // (one charge read: its wheel-round into another held off, which `stagPhase2` reads)
-      if (run) boss.brain.again = 99;
-      if (result.crashes.length && boss.dazed > 0) result.stunned++;
-      if (boss.weak > 0) { result.weakFor++; result.taken = Math.max(result.taken, damageTaken(boss)); }
-      // (one charge followed: after it, nothing more from it)
-      if (result.setOffAt >= 0 && !run) boss.brain.chargeT = 99;
-      boss.cd = Math.max(boss.cd, boss.action ? 0 : (result.setOffAt >= 0 && !run ? 99 : 0));
-    }))));
+  await noting(
+    result.hurts,
+    () => frame,
+    () =>
+      watching('chargeLane', result.lanes, () =>
+        watching('stagCrash', result.crashes, () =>
+          lab.step(
+            CHARGE_FRAMES,
+            () => {
+              hero.facing = Math.atan2(boss.pos.x - hero.pos.x, boss.pos.z - hero.pos.z);
+              return held ? pressing(held, aim, true) : { aim };
+            },
+            f => {
+              frame = f + 1;
+              const run = RUNS.get(boss);
+              if (result.pawedAt < 0 && (boss.action?.name === 'charge' || boss.action?.name === 'again'))
+                result.pawedAt = frame;
+              if (run && result.setOffAt < 0) {
+                result.setOffAt = frame;
+                result.run = { ...run };
+                // (stepped out of its lane as it sets off: it runs on past him)
+                if (dodge)
+                  hero.place(
+                    hero.pos.clone().add(new Vec3(run.dz, 0, -run.dx).multiplyScalar(ROOM + 1.6)),
+                    hero.facing
+                  );
+              }
+              if (run)
+                result.ranTo = Math.max(
+                  result.ranTo,
+                  (boss.pos.x - run.ox) * run.dx + (boss.pos.z - run.oz) * run.dz
+                );
+              // (one charge read: its wheel-round into another held off, which `stagPhase2` reads)
+              if (run) boss.brain.again = 99;
+              if (result.crashes.length && boss.dazed > 0) result.stunned++;
+              if (boss.weak > 0) {
+                result.weakFor++;
+                result.taken = Math.max(result.taken, damageTaken(boss));
+              }
+              // (one charge followed: after it, nothing more from it)
+              if (result.setOffAt >= 0 && !run) boss.brain.chargeT = 99;
+              boss.cd = Math.max(boss.cd, boss.action ? 0 : result.setOffAt >= 0 && !run ? 99 : 0);
+            }
+          )
+        )
+      )
+  );
   return result;
 }
 
@@ -277,20 +334,29 @@ export async function stagCharge(lab: Lab, options: BossOptions, lines: string[]
   try {
     const c = await chargeOn(lab, options, lane, null);
     const warn = ENEMIES.stag.bossKit!.attacks!.charge.warn;
-    const wantAngle = Math.atan2(lane.way.x, lane.way.z), wantLength = Math.min(STAG.charge.most, Math.max(STAG.charge.least, AWAY + STAG.charge.over));
+    const wantAngle = Math.atan2(lane.way.x, lane.way.z),
+      wantLength = Math.min(STAG.charge.most, Math.max(STAG.charge.least, AWAY + STAG.charge.over));
     const shown = c.lanes[0];
-    const gores = c.hurts.filter((h) => h.frame >= c.setOffAt && h.type === 'fire');
-    lines.push(`stagCharge: pawed at ${c.pawedAt}, set off ${c.setOffAt - c.pawedAt} frames on (its warning ${warn * FPS}), `
-      + `ran ${fixed(c.ranTo)} m of ${fixed(wantLength)}, ${c.crashes.length ? 'crashed' : 'met nothing'}, gored the hero ${gores.length} time(s)`);
+    const gores = c.hurts.filter(h => h.frame >= c.setOffAt && h.type === 'fire');
+    lines.push(
+      `stagCharge: pawed at ${c.pawedAt}, set off ${c.setOffAt - c.pawedAt} frames on (its warning ${warn * FPS}), ` +
+        `ran ${fixed(c.ranTo)} m of ${fixed(wantLength)}, ${
+          c.crashes.length ? 'crashed' : 'met nothing'
+        }, gored the hero ${
+          gores.length
+        } time(s)`
+    );
     if (!shown) problems.push('stagCharge: no lane was burnt onto the floor');
     else {
       const off = Math.abs(Math.atan2(Math.sin(shown[3] - wantAngle), Math.cos(shown[3] - wantAngle)));
       lines.push(`stagCharge: its lane ${fixed(shown[4])} m long, ${fixed(off, 3)} rad off the way to the hero`);
       if (off > 0.05) problems.push(`stagCharge: its lane pointed ${fixed(off, 3)} rad off the hero`);
-      if (Math.abs(shown[4] - wantLength) > 0.05) problems.push(`stagCharge: its lane ran ${fixed(shown[4])} m, not ${fixed(wantLength)}`);
+      if (Math.abs(shown[4] - wantLength) > 0.05)
+        problems.push(`stagCharge: its lane ran ${fixed(shown[4])} m, not ${fixed(wantLength)}`);
     }
     if (c.setOffAt < 0) problems.push('stagCharge: it never set off');
-    else if (Math.abs(c.setOffAt - c.pawedAt - warn * FPS) > SET_OFF_SLACK) problems.push(`stagCharge: it set off ${c.setOffAt - c.pawedAt} frames into its warning of ${warn * FPS}`);
+    else if (Math.abs(c.setOffAt - c.pawedAt - warn * FPS) > SET_OFF_SLACK)
+      problems.push(`stagCharge: it set off ${c.setOffAt - c.pawedAt} frames into its warning of ${warn * FPS}`);
     if (c.crashes.length) problems.push('stagCharge: a charge in the open crashed');
     if (c.ranTo < wantLength - 0.6) problems.push(`stagCharge: it ran ${fixed(c.ranTo)} m of its ${fixed(wantLength)}`);
     if (gores.length !== 1) problems.push(`stagCharge: the hero in its lane was gored ${gores.length} times, not once`);
@@ -300,11 +366,15 @@ export async function stagCharge(lab: Lab, options: BossOptions, lines: string[]
   }
 }
 
-/** Its fire after the charge `c`: laid along the way it ran, the hero put in it burnt once a tick, gone after its life. */
+/** Its fire after the charge `c`: laid along the way it ran, the hero put
+ * in it burnt once a tick, gone after its life. */
 async function fireCase(lab: Lab, c: ChargeCase, lines: string[], problems: string[]): Promise<void> {
   const laid = FIRES.reduce((sum, f) => sum + Math.hypot(f.x1 - f.x0, f.z1 - f.z0), 0);
-  lines.push(`stagCharge: fire laid along ${fixed(laid)} m of the ${fixed(c.ranTo)} it ran, in ${FIRES.length} pieces`);
-  if (laid < c.ranTo * 0.85) problems.push(`stagCharge: its fire lay along ${fixed(laid)} m of the ${fixed(c.ranTo)} it ran`);
+  lines.push(
+    `stagCharge: fire laid along ${fixed(laid)} m of the ${fixed(c.ranTo)} it ran, in ${FIRES.length} pieces`
+  );
+  if (laid < c.ranTo * 0.85)
+    problems.push(`stagCharge: its fire lay along ${fixed(laid)} m of the ${fixed(c.ranTo)} it ran`);
   const run = c.run;
   if (!run || !FIRES.length) return;
   const hero = G.player, mid = c.ranTo * 0.5;
@@ -312,13 +382,26 @@ async function fireCase(lab: Lab, c: ChargeCase, lines: string[], problems: stri
   hero.place(at, hero.facing);
   const hurts: Hurt[] = [];
   let frame = 0;
-  await noting(hurts, () => frame, () => lab.step(BURN_HOLD * FPS, () => ({}), (f) => {
-    frame = f + 1;
-    hero.place(at, hero.facing);
-  }));
-  const burns = hurts.filter((h) => h.type === 'fire').length, want = BURN_HOLD / STAG.fire.tick;
-  lines.push(`stagCharge: the hero stood in its fire ${BURN_HOLD} s: burnt ${burns} times (a burn every ${STAG.fire.tick} s)`);
-  if (Math.abs(burns - want) > BURN_SLACK) problems.push(`stagCharge: in its fire ${BURN_HOLD} s the hero was burnt ${burns} times, not about ${want}`);
+  await noting(
+    hurts,
+    () => frame,
+    () =>
+      lab.step(
+        BURN_HOLD * FPS,
+        () => ({}),
+        f => {
+          frame = f + 1;
+          hero.place(at, hero.facing);
+        }
+      )
+  );
+  const burns = hurts.filter(h => h.type === 'fire').length,
+    want = BURN_HOLD / STAG.fire.tick;
+  lines.push(
+    `stagCharge: the hero stood in its fire ${BURN_HOLD} s: burnt ${burns} times (a burn every ${STAG.fire.tick} s)`
+  );
+  if (Math.abs(burns - want) > BURN_SLACK)
+    problems.push(`stagCharge: in its fire ${BURN_HOLD} s the hero was burnt ${burns} times, not about ${want}`);
   const life = STAG.fire.life;
   hero.place(at.clone().addScaledVector(new Vec3(run.dz, 0, -run.dx), 6), hero.facing);
   await lab.step(Math.round(life * FPS));
@@ -371,16 +454,36 @@ function propLine({ prop, stag }: Lane, { run }: ChargeCase): string {
 }
 
 /** A charge `c` meant to crash into `what` (`how`): its stun, its window and its hurt to the hero, judged. */
-function crashProblems(what: string, how: number, c: ChargeCase, stun: number, lines: string[], problems: string[]): void {
-  const crash = c.crashes[0], gores = c.hurts.filter((h) => h.frame >= c.setOffAt && h.type === 'fire').length;
+function crashProblems(
+  what: string,
+  how: number,
+  c: ChargeCase,
+  stun: number,
+  lines: string[],
+  problems: string[]
+): void {
+  const crash = c.crashes[0],
+    gores = c.hurts.filter(h => h.frame >= c.setOffAt && h.type === 'fire').length;
   const into = crash ? (['a prop', 'the wall', 'a shield'][crash[3]] ?? '?') : 'nothing';
-  lines.push(`stagCrash: at a hero before ${what}: ran ${fixed(c.ranTo)} m, crashed into ${into}, stunned `
-    + `${fixed(secondsOf(c.stunned))} s, ${fixed(secondsOf(c.weakFor))} s at ${c.taken}x damage, gored him ${gores} time(s)`);
-  if (c.setOffAt < 0) { problems.push(`stagCrash: it never charged at the hero before ${what}`); return; }
-  if (!crash) { problems.push(`stagCrash: a charge at the hero before ${what} never crashed`); return; }
+  lines.push(
+    `stagCrash: at a hero before ${what}: ran ${fixed(c.ranTo)} m, crashed into ${into}, stunned ` +
+      `${fixed(secondsOf(c.stunned))} s, ${fixed(secondsOf(c.weakFor))} s at ${c.taken}x damage, gored him ${
+        gores
+      } time(s)`
+  );
+  if (c.setOffAt < 0) {
+    problems.push(`stagCrash: it never charged at the hero before ${what}`);
+    return;
+  }
+  if (!crash) {
+    problems.push(`stagCrash: a charge at the hero before ${what} never crashed`);
+    return;
+  }
   if (crash[3] !== how) problems.push(`stagCrash: a charge at the hero before ${what} crashed into ${into}`);
-  if (Math.abs(secondsOf(c.stunned) - stun) > STUN_SLACK) problems.push(`stagCrash: stunned ${fixed(secondsOf(c.stunned))} s by ${what}, not ${stun}`);
-  if (Math.abs(secondsOf(c.weakFor) - stun) > STUN_SLACK) problems.push(`stagCrash: open ${fixed(secondsOf(c.weakFor))} s after ${what}, not ${stun}`);
+  if (Math.abs(secondsOf(c.stunned) - stun) > STUN_SLACK)
+    problems.push(`stagCrash: stunned ${fixed(secondsOf(c.stunned))} s by ${what}, not ${stun}`);
+  if (Math.abs(secondsOf(c.weakFor) - stun) > STUN_SLACK)
+    problems.push(`stagCrash: open ${fixed(secondsOf(c.weakFor))} s after ${what}, not ${stun}`);
   const taken = ENEMIES.stag.bossKit!.weak!.taken;
   if (c.taken !== taken) problems.push(`stagCrash: took ${c.taken}x through its stun, not ${taken}x`);
   if (gores) problems.push(`stagCrash: the hero before ${what} was gored`);
@@ -401,36 +504,62 @@ export async function stagPhase2(lab: Lab, options: BossOptions, lines: string[]
     boss.takeDamage(boss.life - LATE * boss.maxLife, {});
     await lab.step(2);
     lines.push(`stagPhase2: at ${fixed(LATE * 100, 0)}% of its life, phase ${boss.bossPhase + 1}`);
-    if (boss.bossPhase !== 1) problems.push(`stagPhase2: at ${fixed(LATE * 100, 0)}% of its life it was in phase ${boss.bossPhase + 1}`);
-    const lanes: number[][] = [], embers: number[][] = [];
-    let firstRunEnd = -1, againAt = -1, frame = 0, running = false;
+    if (boss.bossPhase !== 1)
+      problems.push(`stagPhase2: at ${fixed(LATE * 100, 0)}% of its life it was in phase ${boss.bossPhase + 1}`);
+    const lanes: number[][] = [],
+      embers: number[][] = [];
+    let firstRunEnd = -1,
+      againAt = -1,
+      frame = 0,
+      running = false;
     const longest = { life: 0 };
     const fireWas = FX.fire as (...args: number[]) => void;
-    (FX as unknown as Record<string, unknown>).fire = (...args: number[]) => { longest.life = Math.max(longest.life, args[5]); fireWas(...args); };
+    (FX as unknown as Record<string, unknown>).fire = (...args: number[]) => {
+      longest.life = Math.max(longest.life, args[5]);
+      fireWas(...args);
+    };
     try {
       boss.dazed = 0;
       boss.cd = 0;
       boss.brain.chargeT = 0;
-      await watching('chargeLane', lanes, () => watching('ember', embers, () => lab.step(EMBERS_HOLD * FPS, () => ({}), (f) => {
-        frame = f + 1;
-        const run = RUNS.get(boss);
-        if (running && !run && firstRunEnd < 0) firstRunEnd = frame;
-        running = !!run;
-        if (againAt < 0 && boss.action?.name === 'again') againAt = frame;
-        // (after its second, no third: the embers are what's followed)
-        if (lanes.length >= 2 && !run && boss.action?.name !== 'again') boss.brain.chargeT = 99;
-      })));
+      await watching('chargeLane', lanes, () =>
+        watching('ember', embers, () =>
+          lab.step(
+            EMBERS_HOLD * FPS,
+            () => ({}),
+            f => {
+              frame = f + 1;
+              const run = RUNS.get(boss);
+              if (running && !run && firstRunEnd < 0) firstRunEnd = frame;
+              running = !!run;
+              if (againAt < 0 && boss.action?.name === 'again') againAt = frame;
+              // (after its second, no third: the embers are what's followed)
+              if (lanes.length >= 2 && !run && boss.action?.name !== 'again') boss.brain.chargeT = 99;
+            }
+          )
+        )
+      );
     } finally {
       (FX as unknown as Record<string, unknown>).fire = fireWas;
     }
-    const want = STAG.embers, wanted = Math.floor((EMBERS_HOLD - 1.2) / want.every) * want.count;
-    lines.push(`stagPhase2: ${lanes.length} charges, the second pawed ${againAt < 0 ? 'never' : `${fixed(secondsOf(againAt - firstRunEnd))} s after the first ran out`}, `
-      + `its fire ${fixed(longest.life, 1)} s, ${embers.length} embers in ${EMBERS_HOLD} s`);
-    if (lanes.length < 2 || againAt < 0) problems.push('stagPhase2: a charge that met nothing was never followed by another');
-    else if (secondsOf(againAt - firstRunEnd) > 0.2) problems.push(`stagPhase2: its second charge came ${fixed(secondsOf(againAt - firstRunEnd))} s after the first`);
-    if (Math.abs(longest.life - STAG.fire.late) > 0.01) problems.push(`stagPhase2: its fire lasted ${longest.life} s, not ${STAG.fire.late}`);
-    if (embers.length < wanted) problems.push(`stagPhase2: ${embers.length} embers fell in ${EMBERS_HOLD} s, under ${wanted}`);
-    const far = embers.filter((e) => Math.hypot(e[1] - G.player.pos.x, e[2] - G.player.pos.z) > want.spread + 8);
+    const want = STAG.embers,
+      wanted = Math.floor((EMBERS_HOLD - 1.2) / want.every) * want.count;
+    lines.push(
+      `stagPhase2: ${lanes.length} charges, the second pawed ` +
+      `${againAt < 0 ? 'never' : `${fixed(secondsOf(againAt - firstRunEnd))} s after the first ran out`}, ` +
+        `its fire ${fixed(longest.life, 1)} s, ${embers.length} embers in ${EMBERS_HOLD} s`
+    );
+    if (lanes.length < 2 || againAt < 0)
+      problems.push('stagPhase2: a charge that met nothing was never followed by another');
+    else if (secondsOf(againAt - firstRunEnd) > 0.2)
+      problems.push(
+        `stagPhase2: its second charge came ${fixed(secondsOf(againAt - firstRunEnd))} s after the first`
+      );
+    if (Math.abs(longest.life - STAG.fire.late) > 0.01)
+      problems.push(`stagPhase2: its fire lasted ${longest.life} s, not ${STAG.fire.late}`);
+    if (embers.length < wanted)
+      problems.push(`stagPhase2: ${embers.length} embers fell in ${EMBERS_HOLD} s, under ${wanted}`);
+    const far = embers.filter(e => Math.hypot(e[1] - G.player.pos.x, e[2] - G.player.pos.z) > want.spread + 8);
     if (far.length) problems.push(`stagPhase2: ${far.length} embers fell far from every hero`);
   } finally {
     kit.phases[1].below = share;
@@ -475,7 +604,15 @@ async function tossOn(lab: Lab, options: BossOptions, lane: Lane, step: TossStep
   const boss = await closeTo(lab, options, lane);
   const hero = G.player;
   const result: TossCase = {
-    warnedAt: -1, seizedAt: -1, from: hero.pos.clone(), to: null, hurts: [], highest: 0, flight: 0, airborne: 0, airHit: -1,
+    warnedAt: -1,
+    seizedAt: -1,
+    from: hero.pos.clone(),
+    to: null,
+    hurts: [],
+    highest: 0,
+    flight: 0,
+    airborne: 0,
+    airHit: -1,
   };
   let frame = 0, flying = false;
   boss.dazed = 0;
@@ -548,19 +685,29 @@ export async function stagToss(lab: Lab, options: BossOptions, lines: string[], 
           + `up to ${fixed(c.highest)} m high, thrown ${fixed(carried)} m`;
       const hurt = landed.length ? ` (${fixed(landed[0].amount, 0)})` : '';
       lines.push(`stagToss: ${what}: warned at ${c.warnedAt}, ${how}, hurt ${landed.length} time(s)${hurt}`);
-      if (c.warnedAt < 0) { problems.push(`stagToss: ${what}: it never began a toss at a hero before it`); continue; }
+      if (c.warnedAt < 0) {
+        problems.push(`stagToss: ${what}: it never began a toss at a hero before it`);
+        continue;
+      }
       if (dodge || held) {
         if (c.seizedAt >= 0) problems.push(`stagToss: ${what}: the hero was tossed`);
         if (landed.length) problems.push(`stagToss: ${what}: the hero was hurt`);
         continue;
       }
-      if (c.seizedAt < 0) { problems.push(`stagToss: ${what}: the hero before it was never tossed`); continue; }
+      if (c.seizedAt < 0) {
+        problems.push(`stagToss: ${what}: the hero before it was never tossed`);
+        continue;
+      }
       const late = c.seizedAt - c.warnedAt;
       if (Math.abs(late - warn * FPS) > SET_OFF_SLACK) {
         problems.push(`stagToss: ${what}: tossed ${late} frames into its warning of ${warn * FPS}`);
       }
-      if (!c.to) { problems.push(`stagToss: ${what}: the hero never landed`); continue; }
-      if (landed.length !== 1) problems.push(`stagToss: ${what}: hurt ${landed.length} times, not once as he landed`);
+      if (!c.to) {
+        problems.push(`stagToss: ${what}: the hero never landed`);
+        continue;
+      }
+      if (landed.length !== 1)
+        problems.push(`stagToss: ${what}: hurt ${landed.length} times, not once as he landed`);
       if (c.highest < 3) problems.push(`stagToss: ${what}: thrown no more than ${fixed(c.highest)} m up`);
       if (what === 'in the open' && carried < TOSSED_LEAST) {
         problems.push(`stagToss: in the open the hero was thrown ${fixed(carried)} m, under ${TOSSED_LEAST}`);
@@ -569,13 +716,17 @@ export async function stagToss(lab: Lab, options: BossOptions, lines: string[], 
       if (by > 0) problems.push(`stagToss: ${what}: he landed ${fixed(by)} m past the wall`);
       if (inObstacle(c.to, G.player.radius * 0.8)) problems.push(`stagToss: ${what}: he landed in a prop`);
       if (what === 'before a prop') {
-        const prop = lane.prop!, along = (at: Vec3): number => (at.x - prop.x) * lane.way.x + (at.z - prop.z) * lane.way.z;
+        const prop = lane.prop!,
+          along = (at: Vec3): number => (at.x - prop.x) * lane.way.x + (at.z - prop.z) * lane.way.z;
         lines.push(`stagToss: before a prop: landed ${fixed(-along(c.to) - prop.r)} m short of its circle`);
         if (along(c.to) > -prop.r) problems.push('stagToss: before a prop: he was thrown through it');
       }
-      lines.push(`stagToss: ${what}: airborne ${c.airborne} of the ${c.flight} frames he flew, a hit of ${AIR_HIT} sent `
-        + `at him in the air dealt ${fixed(Math.max(0, c.airHit), 0)}`);
-      if (c.airborne < c.flight) problems.push(`stagToss: ${what}: not airborne ${c.flight - c.airborne} frames of his flight`);
+      lines.push(
+        `stagToss: ${what}: airborne ${c.airborne} of the ${c.flight} frames he flew, a hit of ${AIR_HIT} sent ` +
+          `at him in the air dealt ${fixed(Math.max(0, c.airHit), 0)}`
+      );
+      if (c.airborne < c.flight)
+        problems.push(`stagToss: ${what}: not airborne ${c.flight - c.airborne} frames of his flight`);
       if (c.airHit > 0) problems.push(`stagToss: ${what}: a hit landed on him in the air (${fixed(c.airHit, 0)})`);
     }
   } finally {
@@ -627,7 +778,8 @@ export async function stagClose(lab: Lab, options: BossOptions, lines: string[],
     // (the toss every third attack)
     if (made.toss < 1) problems.push(`stagClose: no toss in ${CLOSE_HOLD} s up close`);
     const blows = made.gore + made.stamp;
-    if (blows < CLOSE_EACH) problems.push(`stagClose: ${blows} gores and stamps in ${CLOSE_HOLD} s up close, under ${CLOSE_EACH}`);
+    if (blows < CLOSE_EACH)
+      problems.push(`stagClose: ${blows} gores and stamps in ${CLOSE_HOLD} s up close, under ${CLOSE_EACH}`);
   } finally {
     STAG.close.rest = rest;
   }
@@ -667,7 +819,14 @@ export async function stagCompiles(lab: Lab, options: BossOptions): Promise<numb
     fx('stagCrash', boss.id, x, z, CRASH.prop, -1, 1);
     fx('bossWeak', boss.id, 1);
     fx('bossPhase', boss.id, 1);
-    await lab.step(60, () => ({}), () => { boss.cd = 99; boss.brain.chargeT = 99; });
+    await lab.step(
+      60,
+      () => ({}),
+      () => {
+        boss.cd = 99;
+        boss.brain.chargeT = 99;
+      }
+    );
     if (options.canary) await drawOdd(lab, boss.pos);
     await lab.step(4);
     return PIPELINES.made - before;
@@ -702,8 +861,9 @@ export function stagTtkLines(dps: number): string[] {
   const stag = ENEMIES.stag.life * SCALING.life(15);
   const plain = stagTimeToKill(stag, dps, false), crashing = stagTimeToKill(stag, dps, true);
   return [
-    `ttk: the Stag of Ash at wave 15 (${fixed(stag, 0)} life): ${fixed(plain, 0)} s struck throughout `
-      + `(${fixed(plain / root, 2)}x the Rootmother's), ${fixed(crashing, 0)} s with every charge crashed (${fixed(crashing / root, 2)}x)`,
+    `ttk: the Stag of Ash at wave 15 (${fixed(stag, 0)} life): ${fixed(plain, 0)} s struck throughout ` +
+      `(${fixed(plain / root, 2)}x the Rootmother's), ${fixed(crashing, 0)} s with every charge crashed (` +
+      `${fixed(crashing / root, 2)}x)`,
   ];
 }
 
@@ -717,7 +877,12 @@ const STAG_TRIANGLES = 55_000;
  * shoulder, close up from each side and its head, pawing with its lane burning, galloping with its fire behind it,
  * crashed and reeling, its second phase with its embers falling, its fall; its triangles beside the other bosses'.
  */
-export async function stagPictures(lab: Lab, options: BossOptions, lines: string[], problems: string[]): Promise<Pictured[]> {
+export async function stagPictures(
+  lab: Lab,
+  options: BossOptions,
+  lines: string[],
+  problems: string[]
+): Promise<Pictured[]> {
   await standIn(lab, options.fixture, 'forest');
   const moments: Pictured[] = [];
   const lane = openLane();
@@ -726,7 +891,12 @@ export async function stagPictures(lab: Lab, options: BossOptions, lines: string
   // (the Thornwood without it timed first, from the game's own view above, the view its fight is timed in)
   await lab.setup({ ...options.fixture, at: [lane.hero.x, lane.hero.z], facing: Math.atan2(-lane.way.x, -lane.way.z) });
   const without = await timeFrames(lab);
-  await lab.setup({ ...options.fixture, at: [lane.hero.x, lane.hero.z], facing: Math.atan2(-lane.way.x, -lane.way.z), view: 'third' });
+  await lab.setup({
+    ...options.fixture,
+    at: [lane.hero.x, lane.hero.z],
+    facing: Math.atan2(-lane.way.x, -lane.way.z),
+    view: 'third',
+  });
   const first = lab.spawnFoe('stag', lane.stag.clone());
   lab.letWavesCome();
   await lab.until(() => first.spawning <= 0, RISE_FRAMES, 'the Stag of Ash never rose');
@@ -735,12 +905,21 @@ export async function stagPictures(lab: Lab, options: BossOptions, lines: string
   await lab.step(20);
   await seen('1 over the shoulder', 'the Stag of Ash as the player meets it over his shoulder');
   const boss = await onLane(lab, options, lane);
-  const close = (label: string, note: string, views: ('back' | 'left' | 'right' | 'above' | 'front')[], up: number, distance: number,
-    at = boss.pos): void => {
+  const close = (
+    label: string,
+    note: string,
+    views: ('back' | 'left' | 'right' | 'above' | 'front')[],
+    up: number,
+    distance: number,
+    at = boss.pos
+  ): void => {
     moments.push(lab.picture(label, views, [note], { at: at.clone().setY(up), distance }));
   };
   await lab.step(30);
-  await seen('2 from above', 'the game\'s own view: a huge stag of charred wood, embers in its cracks, antlers burning');
+  await seen(
+    '2 from above',
+    "the game's own view: a huge stag of charred wood, embers in its cracks, antlers burning"
+  );
   close('3 whole', 'its whole, from before it, each side and above', ['back', 'left', 'right', 'above'], 3.4, 15);
   const head = boss.pos.clone().add(new Vec3(Math.sin(boss.facing), 0, Math.cos(boss.facing)).multiplyScalar(2.6));
   close('4 its head', 'its head and burning antlers', ['back', 'left'], 5.6, 5, head);
@@ -756,7 +935,14 @@ export async function stagPictures(lab: Lab, options: BossOptions, lines: string
   await seen('6 charging', 'it charges along its lane, fire left burning behind it');
   close('6 charging (close)', 'galloping, its fire laid behind it', ['left', 'above'], 3, 14);
   await lab.until(() => !RUNS.has(boss), CHARGE_FRAMES, 'it never stopped');
-  await lab.step(20, () => ({}), () => { boss.brain.chargeT = 99; boss.cd = 99; });
+  await lab.step(
+    20,
+    () => ({}),
+    () => {
+      boss.brain.chargeT = 99;
+      boss.cd = 99;
+    }
+  );
   await seen('7 its fire', 'its fire burns on the floor for 8 s');
   // a crash into the wall
   const wall = wallLane();
@@ -770,12 +956,26 @@ export async function stagPictures(lab: Lab, options: BossOptions, lines: string
   close('8 crashed (close)', 'reeling, its head hung', ['left', 'back'], 3, 11, crashed.pos);
   // phase 2
   crashed.takeDamage(crashed.life - LATE * crashed.maxLife, {});
-  await lab.step(40, () => ({}), () => { crashed.brain.chargeT = 99; crashed.cd = 99; });
+  await lab.step(
+    40,
+    () => ({}),
+    () => {
+      crashed.brain.chargeT = 99;
+      crashed.cd = 99;
+    }
+  );
   await seen('9 phase 2', 'under half its life: the ash takes fire, it charges twice, embers fall');
   // (its stun let run out first: its window's aura over the frame hid the embers' rings)
   await lab.until(() => crashed.weak <= 0, CHARGE_FRAMES, 'its stun never ended', () => ({}));
   crashed.brain.emberT = 0;
-  await lab.step(50, () => ({}), () => { crashed.brain.chargeT = 99; crashed.cd = 99; });
+  await lab.step(
+    50,
+    () => ({}),
+    () => {
+      crashed.brain.chargeT = 99;
+      crashed.cd = 99;
+    }
+  );
   await seen('10 embers', 'embers fall round the heroes, a ring where each lands');
   // (its fight's cost to the frame at its busiest: it charging and breathing, its fire, embers falling and the most
   // wood its breath may set alight burning, against the Thornwood without it)
@@ -797,7 +997,8 @@ export async function stagPictures(lab: Lab, options: BossOptions, lines: string
 
 /**
  * Its toss for the eye (`stagMoves`, asked for alone), step by step: its head down scraping the earth, the hero up on
- * its antlers, thrown, landed. (Its gallop is `stagStridePictures`'s, along a lane: its stride is keyed to the ground it
+ * its antlers, thrown, landed. (Its gallop is `stagStridePictures`'s,
+ * along a lane: its stride is keyed to the ground it
  * covers, so galloping in place, as this part once pictured it, it stands still.)
  */
 export async function stagMoves(lab: Lab, options: BossOptions): Promise<Pictured[]> {
@@ -814,11 +1015,18 @@ export async function stagMoves(lab: Lab, options: BossOptions): Promise<Picture
   tosser.cd = 0;
   // (its third close attack is the toss where he stands before it: its turn set for it)
   tosser.brain.closeN = 2;
-  const hold = (): void => { tosser.brain.chargeT = 99; };
-  await lab.until(() => tosser.action?.name === 'toss' && tosser.action.t > 0.4, CHARGE_FRAMES, 'it never tossed', () => {
-    hold();
-    return {};
-  });
+  const hold = (): void => {
+    tosser.brain.chargeT = 99;
+  };
+  await lab.until(
+    () => tosser.action?.name === 'toss' && tosser.action.t > 0.4,
+    CHARGE_FRAMES,
+    'it never tossed',
+    () => {
+      hold();
+      return {};
+    }
+  );
   side('toss 1 scraping', 'its head dropped, its antlers scraping the earth: step aside', tosser, 17);
   await lab.until(() => tossed !== null, CHARGE_FRAMES, 'the hero was never tossed', () => {
     hold();

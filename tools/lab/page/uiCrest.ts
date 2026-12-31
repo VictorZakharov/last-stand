@@ -7,6 +7,7 @@ import type { Lab } from './lab';
 const CREST_FRAMES = 60 * 14;
 const CREST_STEP = 30;
 
+/** Wait for the village title before inspecting overlay positions. */
 export async function waitForCrest(lab: Lab): Promise<void> {
   for (let frame = 0; crestNow().state !== 'gone'; frame += CREST_STEP) {
     if (frame >= CREST_FRAMES) throw new Error('lab: the village crest never faded');

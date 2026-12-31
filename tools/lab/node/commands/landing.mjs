@@ -42,7 +42,8 @@ async function offlineRoutes(page, url) {
     if (!icons.some(icon => icon.purpose === 'maskable' && icon.sizes === '512x512')) throw Error('No maskable icon');
     for (const size of [180, 192, 512]) {
       const name = 'sword-' + size + '.png';
-      if (size !== 180 && !icons.some(icon => icon.src === name && icon.purpose === 'any')) throw Error('Missing ' + name);
+      if (size !== 180 && !icons.some(icon => icon.src === name && icon.purpose === 'any'))
+        throw Error('Missing ' + name);
       const url = new URL(name, response.url);
       if (size === 180 && touch !== url.href) throw Error('Incorrect Apple touch icon');
       const image = await createImageBitmap(await (await fetch(url)).blob());
@@ -176,7 +177,10 @@ async function checkTouch(page) {
   if (await chosen() !== names[0]) throw Error('Right swipe did not return to the first Warrior skill');
   await row.locator('[data-effect]').nth(1).tap();
   await row.locator(`[aria-pressed="true"][aria-label="${names[1]}"]`).waitFor({ timeout: 1200 });
-  await page.locator('.shots button').first().evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await page
+    .locator('.shots button')
+    .first()
+    .evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await page.tap('.shots button');
   await wait(380);
   const gallery = page.locator('#gallery');
@@ -242,15 +246,22 @@ async function filmVisit(page, url, folder, phone, launchOnly = false) {
   }
   if (!phone) await page.hover('.intro .play');
   await wait(500);
-  if (!phone && !launchOnly && (!await page.locator('.wake').count() || !await page.locator('.company').evaluate(el => el.style.getPropertyValue('--dx')))) {
+  if (
+    !phone &&
+    !launchOnly &&
+    (!(await page.locator('.wake').count()) ||
+      !(await page.locator('.company').evaluate(el => el.style.getPropertyValue('--dx'))))
+  ) {
     throw Error('Mouse moved without a wake or parallax');
   }
   // Films end on the real inline scene. The focused launch check also starts the game.
-  if (!launchOnly) await page.route('**/assets/*.js', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
-  if (launchOnly) await page.route('**/loading-shield.webp', async route => {
-    await wait(550);
-    await route.continue();
-  });
+  if (!launchOnly)
+    await page.route('**/assets/*.js', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
+  if (launchOnly)
+    await page.route('**/loading-shield.webp', async route => {
+      await wait(550);
+      await route.continue();
+    });
   if (phone) await page.tap('.intro .play');
   else await page.click('.intro .play', { noWaitAfter: true });
   await page.waitForURL(url + 'play');
@@ -273,7 +284,8 @@ async function filmVisit(page, url, folder, phone, launchOnly = false) {
   if (!launch.includes('ld-arrive') || !launch.some(name => name.includes('launch-crest'))) {
     throw Error('Did not animate the crest across navigation');
   }
-  if (!launchOnly) console.log(await writeLoading([[{ filePrefix: phone ? 'phone-' : 'landing-' }, { frames }]], folder));
+  if (!launchOnly)
+    console.log(await writeLoading([[{ filePrefix: phone ? 'phone-' : 'landing-' }, { frames }]], folder));
 }
 
 async function checkZoom(browser, url, folder) {
@@ -282,7 +294,9 @@ async function checkZoom(browser, url, folder) {
     [1097, 548, 1.75], [1280, 620, 2], [844, 390, 2], [1440, 720, 1.25]]) {
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor, reducedMotion: 'reduce' });
     try {
-      await page.route('**/traces/online', route => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { online: 7 } }));
+      await page.route('**/traces/online', route =>
+        route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { online: 7 } })
+      );
       await page.goto(url);
       await page.evaluate(() => document.fonts.ready);
       const gap = await page.evaluate(() => {
@@ -469,7 +483,9 @@ async function launches(browser, url, launchOnly) {
   for (const phone of [true, false]) {
     const tab = await browser.newPage({ hasTouch: phone, isMobile: phone });
     tab.setDefaultTimeout(12000);
-    await tab.route('**/traces/online', route => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { online: 7 } }));
+    await tab.route('**/traces/online', route =>
+      route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { online: 7 } })
+    );
     await filmVisit(tab, url, join(OUT, 'landing'), phone, launchOnly);
     await tab.close();
   }
@@ -487,7 +503,9 @@ async function fontVisit(browser, url, label) {
     requests.push(address);
     return address.startsWith(url) ? route.continue() : route.abort();
   });
-  await page.route('**/traces/online', route => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { online: 7 } }));
+  await page.route('**/traces/online', route =>
+    route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { online: 7 } })
+  );
   await page.goto(url);
   await page.getByText('7 online').waitFor();
   await checkFonts(page, label);
@@ -507,7 +525,11 @@ async function checkFonts(page, label) {
   await session.send('DOM.enable');
   await session.send('CSS.enable');
   const { root } = await session.send('DOM.getDocument');
-  const checks = [['.genre', 'Cinzel-Bold'], ['.pitch', 'AlegreyaSans-Regular'], ['#online strong', 'AlegreyaSans-Medium']];
+  const checks = [
+    ['.genre', 'Cinzel-Bold'],
+    ['.pitch', 'AlegreyaSans-Regular'],
+    ['#online strong', 'AlegreyaSans-Medium'],
+  ];
   for (const [selector, face] of checks) {
     const { nodeId } = await session.send('DOM.querySelector', { nodeId: root.nodeId, selector });
     const { fonts } = await session.send('CSS.getPlatformFontsForNode', { nodeId });
@@ -526,7 +548,10 @@ export default {
   options: {
     canary: { kind: 'switch', help: 'break the main play link and require the check to catch it' },
     film: { kind: 'switch', help: 'record pointer movement and the transition to the game loader at normal speed' },
-    fonts: { kind: 'switch', help: 'check the opening screen with font downloads blocked, comparing lab pwa’s previous build if present' },
+    fonts: {
+      kind: 'switch',
+      help: 'check the opening screen with font downloads blocked, comparing lab pwa’s previous build if present',
+    },
     launch: { kind: 'switch', help: 'only check the shared crest animation into the game loader' },
   },
   async run(options) {

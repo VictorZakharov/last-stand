@@ -1,6 +1,7 @@
 // What `lab tavern` reads of the keeper's walk each frame (page/tavern.ts's `Watch`), and of his ways about the room:
 // his feet never across each other nor striking, his knees bent through his walk (in his stance and more in his swing),
-// no stop on a way to turn and set off again, no whole-body turn left and right as he walks, and the floor he walks clear
+// no stop on a way to turn and set off again, no whole-body turn left and
+// right as he walks, and the floor he walks clear
 // of every stool and table (the ways he plans: keeperWays.ts). From
 // Kenneth's round 3 of #704: "his leg is basically straight in the walking animation", "when he turns, his feet end up
 // crossing each other... They just hit each other", "he does a bunch of these turns where he stops walking and looks
@@ -17,16 +18,19 @@ import { furniture, type Circle } from './keeperWays';
 // (both feet planted, his footprints: a swinging foot passes the planted one close in every step, a hero's too, whose
 // footprints `lab gait` holds 10 to 15 cm apart across the way, nearly in a line)
 export const FEET_ACROSS_LEAST = 0.02, FEET_LEAST = 0.1;
-/** the furthest a planted foot may turn on its ball in a frame as he turns about where he stands (degrees: his hips turn
+/** the furthest a planted foot may turn on its ball in a frame as he turns
+ * about where he stands (degrees: his hips turn
  *  9 at their quickest, and the foot goes round after them) */
 export const FOOT_SWINGS_MOST = 15;
 /** the least his knees bend walking at his pace: the standing leg's on average, and the swinging leg's at its most
  *  (degrees: a walker's knee takes his weight a little bent and folds to clear the toes) */
 export const STANCE_KNEE_LEAST = 7, SWING_KNEE_LEAST = 38;
-/** the least his hips stand over the floor as he walks (m), by how fast he goes (m/s): 0.97 standing, 0.89 at a stride's
+/** the least his hips stand over the floor as he walks (m), by how fast he
+ * goes (m/s): 0.97 standing, 0.89 at a stride's
  *  ends at 1.45 m/s, and 0.871 at his fastest, a cider carried 10 m to the round table, on `main` too: a longer stride
  *  is a lower one (judged by the fastest he went in the stride he's in: slowing for a bend from 1.6 m/s, he ends it
- *  at 1.27 with the stride he began). Set off on the wrong foot, a boot was left 70 cm behind him and they sank to 0.77, #1689 */
+ *  at 1.27 with the stride he began). Set off on the wrong foot, a boot was
+ * left 70 cm behind him and they sank to 0.77, #1689 */
 export const HIPS_LEAST = { slow: 0.88, fast: 0.86, from: 1.5, to: 1.6 };
 const hipsLeast = (pace: number) => {
   const share = Math.min(1, Math.max(0, (pace - HIPS_LEAST.from) / (HIPS_LEAST.to - HIPS_LEAST.from)));
@@ -158,21 +162,28 @@ export class GaitWatch {
     // (each ankle across and along him, his facing's frame: how his feet stood)
     const inHim = (v: Vec3) => {
       const dx = v.x - at.x, dz = v.z - at.z;
-      return `${((dx * Math.cos(yaw) - dz * Math.sin(yaw)) * 100).toFixed(0)},${((dx * Math.sin(yaw) + dz * Math.cos(yaw)) * 100).toFixed(0)}`;
+      return `${((dx * Math.cos(yaw) - dz * Math.sin(yaw)) * 100).toFixed(0)},` +
+        `${((dx * Math.sin(yaw) + dz * Math.cos(yaw)) * 100).toFixed(0)}`;
     };
-    const where = `at ${at.x.toFixed(2)}, ${at.z.toFixed(2)}, his body going ${going.toFixed(2)} m/s, his ankles across,along `
-      + `him (cm) ${inHim(this.a)} and ${inHim(this.b)}`;
+    const where =
+      `at ${at.x.toFixed(2)}, ${at.z.toFixed(2)}, his body going ${going.toFixed(2)} m/s, his ankles across,along ` +
+      `him (cm) ${inHim(this.a)} and ${inHim(this.b)}`;
     this.rootWas.copy(at);
     const heading = travel ?? pelvisHeading(keeper, room);
     const across = (this.a.x - this.b.x) * Math.cos(heading) - (this.a.z - this.b.z) * Math.sin(heading);
     const bothDown = keeper.legs.feet.every((foot) => foot.state === 'plant');
     const apart = Math.hypot(this.a.x - this.b.x, this.a.z - this.b.z);
-    // (standing and turning on the spot, where his feet crossed: a walking stride is nearly in a line, a hero's too, and
+    // (standing and turning on the spot, where his feet crossed: a walking
+    // stride is nearly in a line, a hero's too, and
     // on a curve the line from one footprint to the next runs a few cm across his way, pictured as an ordinary stride)
     if (bothDown && travel === null) {
       const was = this.across.value;
-      this.across.see(-across, () => `${doing}, his footprints ${(across * 100).toFixed(1)} cm apart across him, ${where}`
-        + (across < FEET_ACROSS_LEAST ? `, ${tv.doing().where}` : ''));
+      this.across.see(
+        -across,
+        () =>
+          `${doing}, his footprints ${(across * 100).toFixed(1)} cm apart across him, ${where}` +
+          (across < FEET_ACROSS_LEAST ? `, ${tv.doing().where}` : '')
+      );
       this.newWorst = this.across.value > was && across < FEET_ACROSS_LEAST;
       this.near.see(-apart, () => `${doing}, his planted ankles ${(apart * 100).toFixed(1)} cm apart, ${where}`);
     }
@@ -191,20 +202,27 @@ export class GaitWatch {
       this.stanceFrames++;
       this.swing.see(Math.max(...knees), () => doing);
       const hips = keeper.root.worldToLocal(keeper.joints.hips.getWorldPosition(this.d)).y;
-      const least = hipsLeast(Math.max(...this.paces)), said = () => `${hips.toFixed(3)} m over the floor, ${doing}, ${where}, at least ${least.toFixed(2)}`;
+      const least = hipsLeast(Math.max(...this.paces)),
+        said = () => `${hips.toFixed(3)} m over the floor, ${doing}, ${where}, at least ${least.toFixed(2)}`;
       this.hips.see(-hips, said);
       this.sunk.see(least - hips, said);
     }
     // --- stops on a way: at pace, stopped a while, still on the same walk ---
     const walking = /walk|way/.test(tv.doing().step);
     const walk = walking ? `${tv.doing().job}: ${tv.doing().step}` : '';
-    if (walk !== this.walkWas) { this.wasAtPace = false; this.stoppedFor = 0; }
+    if (walk !== this.walkWas) {
+      this.wasAtPace = false;
+      this.stoppedFor = 0;
+    }
     this.walkWas = walk;
     if (walking) {
       if (speed > AT_PACE) {
         // (not a stop to turn back: his way turned behind him, he brakes and turns on the spot, round 9)
         const back = this.offAtPace > TURNING_BACK;
-        if (this.stoppedFor >= STOP_FRAMES && this.wasAtPace && !back) { this.stops++; this.stopAt ||= doing; }
+        if (this.stoppedFor >= STOP_FRAMES && this.wasAtPace && !back) {
+          this.stops++;
+          this.stopAt ||= doing;
+        }
         this.wasAtPace = true;
         this.stoppedFor = 0;
         const off = tv.doing().asked - tv.doing().facing;
@@ -221,8 +239,18 @@ export class GaitWatch {
       // (while walking on: turned on the spot as he comes to his place, after curving in the other way, is his arrival)
       if (walking && speed > 0.3 && Math.abs(rate) > TURNING) {
         const sign = Math.sign(rate);
-        if (this.lastTurn && sign !== this.lastTurn && this.frame - this.lastTurnFrame < ZIGZAG_WITHIN) { this.zigzags++; this.zigzagAt ||= `${doing} at ${keeper.root.position.x.toFixed(2)}, ${keeper.root.position.z.toFixed(2)}, speed ${speed.toFixed(2)}, its turns (rad/s) ${this.rates.map((r) => r.toFixed(1)).join(' ')}`; }
-        if (sign !== this.lastTurn || this.frame - this.lastTurnFrame < ZIGZAG_WITHIN) this.lastTurnFrame = this.frame;
+        if (this.lastTurn && sign !== this.lastTurn && this.frame - this.lastTurnFrame < ZIGZAG_WITHIN) {
+          this.zigzags++;
+          this.zigzagAt ||= `${doing} at ${keeper.root.position.x.toFixed(2)}, ${
+            keeper.root.position.z.toFixed(2)
+          }, speed ${
+            speed.toFixed(2)
+          }, its turns (rad/s) ${
+            this.rates.map(r => r.toFixed(1)).join(' ')
+          }`;
+        }
+        if (sign !== this.lastTurn || this.frame - this.lastTurnFrame < ZIGZAG_WITHIN)
+          this.lastTurnFrame = this.frame;
         this.lastTurn = sign;
       }
     }
@@ -231,7 +259,16 @@ export class GaitWatch {
     if (walking && speed > 0.1) {
       this.circles ??= furniture(seats);
       const at = room.worldToLocal(keeper.root.getWorldPosition(this.a));
-      for (const c of this.circles) this.walked.see(-(Math.hypot(at.x - c.x, at.z - c.z) - c.r), () => `${doing}, his middle ${(Math.hypot(at.x - c.x, at.z - c.z) - c.r).toFixed(2)} m from ${c.name}'s edge at ${at.x.toFixed(2)}, ${at.z.toFixed(2)}`);
+      for (const c of this.circles)
+        this.walked.see(
+          -(Math.hypot(at.x - c.x, at.z - c.z) - c.r),
+          () =>
+            `${doing}, his middle ${(Math.hypot(at.x - c.x, at.z - c.z) - c.r).toFixed(2)} m from ${c.name}'s edge at ${
+              at.x.toFixed(2)
+            }, ${
+              at.z.toFixed(2)
+            }`
+        );
     }
   }
 
@@ -246,8 +283,15 @@ export class GaitWatch {
     if (this.swung.value > FOOT_SWINGS_MOST) {
       out.push(`a planted foot of his swung round in a frame: ${this.swung.at} (at most ${FOOT_SWINGS_MOST}°)`);
     }
-    if (this.stanceFrames && this.stanceKnee() < STANCE_KNEE_LEAST) out.push(`his standing knee was straight walking (${this.stanceKnee().toFixed(1)}° on average, at least ${STANCE_KNEE_LEAST})`);
-    if (this.stanceFrames && this.swing.value < SWING_KNEE_LEAST) out.push(`his swinging knee hardly bent walking (${this.swing.value.toFixed(0)}° at most, at least ${SWING_KNEE_LEAST})`);
+    if (this.stanceFrames && this.stanceKnee() < STANCE_KNEE_LEAST)
+      out.push(
+        `his standing knee was straight walking (${this.stanceKnee().toFixed(1)}° on average, at least ` +
+        `${STANCE_KNEE_LEAST})`
+      );
+    if (this.stanceFrames && this.swing.value < SWING_KNEE_LEAST)
+      out.push(
+        `his swinging knee hardly bent walking (${this.swing.value.toFixed(0)}° at most, at least ${SWING_KNEE_LEAST})`
+      );
     if (this.sunk.value > 0) out.push(`his hips sank as he walked: ${this.sunk.at}`);
     if (!this.stanceFrames) out.push('he never walked at his pace');
     if (this.stops) out.push(`he stopped on his way ${this.stops} times (first: ${this.stopAt})`);
@@ -257,10 +301,18 @@ export class GaitWatch {
   }
 
   said(): string {
-    return `his walk: his feet at least ${(-this.across.value * 100).toFixed(1)} cm apart across him (${this.across.at}) and `
-      + `${(-this.near.value * 100).toFixed(1)} cm apart at all; a planted foot turned at most ${Math.max(0, this.swung.value).toFixed(0)}° in a frame (${this.swung.at}); his knees walking ${this.stanceKnee().toFixed(1)}° standing on average, `
-      + `${this.swing.value.toFixed(0)}° swinging at most; his hips at least ${(-this.hips.value).toFixed(2)} m up; ${this.stops} stops and ${this.zigzags} left-right turns on his ways; `
-      + `turned on the spot at up to ${this.spotTurn.toFixed(1)} rad/s (a half turn in ${(Math.PI / Math.max(this.spotTurn, 1e-3)).toFixed(1)} s); `
-      + `his middle at least ${(-this.walked.value).toFixed(2)} m from a stool's or table's edge (${this.walked.at})`;
+    return (
+      `his walk: his feet at least ${(-this.across.value * 100).toFixed(1)} cm apart across him (${
+        this.across.at
+      }) and ` +
+      `${(-this.near.value * 100).toFixed(1)} cm apart at all; a planted foot turned at most ` +
+      `${Math.max(0, this.swung.value).toFixed(0)}° in a frame (${this.swung.at}); his knees walking ` +
+      `${this.stanceKnee().toFixed(1)}° standing on average, ` +
+      `${this.swing.value.toFixed(0)}° swinging at most; his hips at least ${(-this.hips.value).toFixed(2)} m up; ` +
+      `${this.stops} stops and ${this.zigzags} left-right turns on his ways; ` +
+      `turned on the spot at up to ${this.spotTurn.toFixed(1)} rad/s (a half turn in ` +
+      `${(Math.PI / Math.max(this.spotTurn, 1e-3)).toFixed(1)} s); ` +
+      `his middle at least ${(-this.walked.value).toFixed(2)} m from a stool's or table's edge (${this.walked.at})`
+    );
   }
 }

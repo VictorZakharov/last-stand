@@ -12,6 +12,7 @@ import { cameraYaw } from '../../../src/core/renderer';
 import { TAU } from '../../../src/util';
 import { WALL_R } from '../../../src/world/props';
 
+/** Movement setup for following the arena perimeter. */
 export interface RimOptions {
   /** the biomes walked (every one by default) */
   biomes?: BiomeId[];

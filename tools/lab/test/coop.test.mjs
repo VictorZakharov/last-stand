@@ -181,17 +181,37 @@ test('two in one colour, a free pick passed over, or a partner shown otherwise, 
   assert.equal(judgeColours(older, tags, [null, null, null]), null);
 });
 
-test('a ping previewed while held, made as meant and shown on both screens passes; one unpreviewed, lost or drawn off the minimap is caught', async () => {
+test('a ping previewed while held, made as meant and shown on both screens passes; one unpreviewed, lost or ' +
+  'drawn off the minimap is caught', async () => {
   const { judgePings } = await import('../node/coopPings.mjs');
-  const planned = [{ by: 'guest', kind: 'spot', at: [4, 2], how: 'Left Shift let go on the floor', frame: 0, near: 0.3 }];
-  const ping = (age, map = [4, 2]) => ({ slot: 1, kind: 'spot', x: 4, z: 2, r: 0.9, foe: null, age, pin: true, ring: true, map });
-  const frames = 90, let_go = 20;
+  const planned = [
+    { by: 'guest', kind: 'spot', at: [4, 2], how: 'Left Shift let go on the floor', frame: 0, near: 0.3 },
+  ];
+  const ping = (age, map = [4, 2]) => ({
+    slot: 1,
+    kind: 'spot',
+    x: 4,
+    z: 2,
+    r: 0.9,
+    foe: null,
+    age,
+    pin: true,
+    ring: true,
+    map,
+  });
+  const frames = 90,
+    let_go = 20;
   const preview = { kind: 'spot', x: 4, z: 2, pin: true, ring: true };
-  const guestOf = (previewed) => Array.from({ length: frames }, (_, f) => ({
-    slot: 1, pings: f >= let_go ? [ping((f - let_go) / 60)] : [], preview: f < let_go && previewed ? preview : null, ...(f ? {} : { planned }),
-  }));
+  const guestOf = previewed =>
+    Array.from({ length: frames }, (_, f) => ({
+      slot: 1,
+      pings: f >= let_go ? [ping((f - let_go) / 60)] : [],
+      preview: f < let_go && previewed ? preview : null,
+      ...(f ? {} : { planned }),
+    }));
   const guest = guestOf(true);
-  const shown = (from, map) => Array.from({ length: frames }, (_, f) => ({ slot: 0, pings: f >= from ? [ping((f - from) / 60, map)] : [] }));
+  const shown = (from, map) =>
+    Array.from({ length: frames }, (_, f) => ({ slot: 0, pings: f >= from ? [ping((f - from) / 60, map)] : [] }));
   const good = judgePings({ host: shown(40), guest, frameMs: 1000 / 60 });
   assert.deepEqual(good.problems, []);
   const unpreviewed = judgePings({ host: shown(40), guest: guestOf(false), frameMs: 1000 / 60 });
@@ -204,10 +224,12 @@ test('a ping previewed while held, made as meant and shown on both screens passe
   assert.ok(off.problems.some((p) => p.includes("the host's minimap drew it")));
 });
 
-test('a partner\'s ping held at the screen\'s edge in first person is found there, one in the middle or over the minimap is not', async () => {
+test("a partner's ping held at the screen's edge in first person is found there, one in the middle or over the " +
+  "minimap is not", async () => {
   const { firstPersonEdge } = await import('../node/coopPings.mjs');
   const view = { mode: 'first', settled: true, screen: [1920, 1080], minimap: [1640, 40, 1900, 300] };
-  const frames = (head) => Array.from({ length: 40 }, () => ({ view, pings: [{ slot: 0, pin: true, edge: true, head }] }));
+  const frames = head =>
+    Array.from({ length: 40 }, () => ({ view, pings: [{ slot: 0, pin: true, edge: true, head }] }));
   const atEdge = firstPersonEdge(frames([60, 540]), 1);
   assert.equal(atEdge.frames, 40);
   assert.ok(atEdge.farthest < 0.16);
@@ -216,35 +238,50 @@ test('a partner\'s ping held at the screen\'s edge in first person is found ther
   assert.equal(firstPersonEdge(frames([60, 540]), 0).frames, 0, 'its own pings are not its partner\'s');
 });
 
-test('a held ping\'s preview moving from the floor onto a foe is seen, and one that never left the floor is not', async () => {
+test("a held ping's preview moving from the floor onto a foe is seen, and one that never left the floor is " +
+  "not", async () => {
   const { previewMoved } = await import('../node/coopPings.mjs');
   const p = { from: [11, 25], at: [12, 15] };
-  const floor = { kind: 'spot', x: 11, z: 25, pin: true, ring: true }, foe = { kind: 'foe', x: 12, z: 15, pin: true, ring: true };
-  const held = (second) => Array.from({ length: 40 }, (_, f) => ({ preview: f < 20 ? floor : second }));
+  const floor = { kind: 'spot', x: 11, z: 25, pin: true, ring: true },
+    foe = { kind: 'foe', x: 12, z: 15, pin: true, ring: true };
+  const held = second => Array.from({ length: 40 }, (_, f) => ({ preview: f < 20 ? floor : second }));
   assert.equal(previewMoved(held(foe), { from: 40 }, p), true);
   assert.equal(previewMoved(held(floor), { from: 40 }, p), false);
 });
 
-test('a chat line shown on both screens as typed passes; one lost, read as markup, or Esc that pauses is caught', async () => {
+test('a chat line shown on both screens as typed passes; one lost, read as markup, or Esc that pauses is ' +
+  'caught', async () => {
   const { judgeChat } = await import('../node/coopChat.mjs');
   const said = [{ by: 'guest', frame: 0, text: 'Hi <b>x</b>' }];
   const escAt = { open: 20, esc: 25 };
-  const line = (text) => ({ name: 'Guest', text });
-  const screen = (from, text, more = {}) => Array.from({ length: 40 }, (_, f) => ({
-    chat: { lines: f >= from ? [line(text)] : [], open: f >= escAt.open && f <= escAt.esc, focused: f >= escAt.open && f <= escAt.esc, menuOpen: false, ...more },
-    ...(f ? {} : { said, escAt }),
-  }));
+  const line = text => ({ name: 'Guest', text });
+  const screen = (from, text, more = {}) =>
+    Array.from({ length: 40 }, (_, f) => ({
+      chat: {
+        lines: f >= from ? [line(text)] : [],
+        open: f >= escAt.open && f <= escAt.esc,
+        focused: f >= escAt.open && f <= escAt.esc,
+        menuOpen: false,
+        ...more,
+      },
+      ...(f ? {} : { said, escAt }),
+    }));
   const good = judgeChat({ host: screen(10, 'Hi <b>x</b>'), guest: screen(2, 'Hi <b>x</b>'), frameMs: 1000 / 60 });
   assert.deepEqual(good.problems, []);
   const lost = judgeChat({ host: screen(99, 'Hi <b>x</b>'), guest: screen(2, 'Hi <b>x</b>'), frameMs: 1000 / 60 });
   assert.ok(lost.problems.some((p) => p.includes("never on the host's screen")));
   const markup = judgeChat({ host: screen(10, 'Hi x'), guest: screen(2, 'Hi <b>x</b>'), frameMs: 1000 / 60 });
-  assert.ok(markup.problems.some((p) => p.includes("never on the host's screen as typed")));
-  const paused = judgeChat({ host: screen(10, 'Hi <b>x</b>'), guest: screen(2, 'Hi <b>x</b>', { menuOpen: true }), frameMs: 1000 / 60 });
-  assert.ok(paused.problems.some((p) => p.includes('opened the pause menu')));
+  assert.ok(markup.problems.some(p => p.includes("never on the host's screen as typed")));
+  const paused = judgeChat({
+    host: screen(10, 'Hi <b>x</b>'),
+    guest: screen(2, 'Hi <b>x</b>', { menuOpen: true }),
+    frameMs: 1000 / 60,
+  });
+  assert.ok(paused.problems.some(p => p.includes('opened the pause menu')));
 });
 
-test('a guest\'s copy that goes soon after the host\'s foe is found going; one that stands to the end is found left', async () => {
+test("a guest's copy that goes soon after the host's foe is found going; one that stands to the end is found " +
+  "left", async () => {
   const { judgeGhosts } = await import('../node/coopJudge.mjs');
   const foes = (until, end) => Array.from({ length: end }, (_, f) => ({ foes: f <= until ? [{ id: 7 }] : [] }));
   const host = foes(60, 240);

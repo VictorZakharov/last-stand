@@ -4,7 +4,8 @@
 // still: when the charge met it, how long it rode before the hero and how near his body, how it was let go (thrown,
 // how high and how far, or shoved on) and where it ended against where he stopped. A foe never met, one met and left
 // standing, one carried inside him, one that ended behind him or beside him, a living foe left unthrown, an elite
-// thrown and a boss moved at all are problems. (Thrown off the line as it was met, a foe the charge ran on past ended behind him
+// thrown and a boss moved at all are problems. (Thrown off the line as it was
+// met, a foe the charge ran on past ended behind him
 // as he stopped.) Its blows with a shield and without are `rushBonus.ts`'s.
 import { Vec3 } from './sceneApi.ts';
 import { screenArea, type Fixture, type Lab, type Pictured, type Report } from './lab';
@@ -24,8 +25,10 @@ import { throughOf } from './rushThrough';
  *  with a shield and without (#398), and the packs it's rammed through: what it carries and the stun it leaves him
  *  in (`rushStun.ts`, #397, #560), and Bloodrush, which goes through what it meets (`rushThrough.ts`). */
 export const RUSH_SCENARIOS = ['sets', 'casts', 'bonus', 'stun', 'through'] as const;
+/** One arrangement of enemies in the path of Bull Rush. */
 export type RushScenario = typeof RUSH_SCENARIOS[number];
 
+/** Charge setup for following enemies swept up by Bull Rush. */
 export interface RushOptions {
   fixture: Fixture;
   pictures: boolean;

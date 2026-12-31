@@ -33,6 +33,7 @@ const MAX_AGE = 600;
 /** A file's ETag: its content's hash. */
 const etagOf = (body) => `"${createHash('sha1').update(body).digest('hex')}"`;
 
+/** Serve a production build locally for service worker checks. */
 export class StaticHost {
   /** `base`: the path the build is served under (`/last-stand/`, as Pages has it) */
   constructor(base) {

@@ -30,11 +30,22 @@ import { pauseAtTable } from './tablePause';
 import { writeHome } from '../../../src/game/rooms';
 import { villageObject } from '../../../src/game/village';
 import { SEAT, seatSpot } from '../../../src/world/seats';
-import { fillStools, homeSetKept, selectWatch, tableSeat, watchRoom, watchTable } from '../../../src/world/wordwatchSeats';
+import {
+  fillStools,
+  homeSetKept,
+  selectWatch,
+  tableSeat,
+  watchRoom,
+  watchTable,
+} from '../../../src/world/wordwatchSeats';
 
 async function layouts(lab: Lab, problems: string[], moments: Pictured[], canary: boolean): Promise<void> {
   const was = { width: innerWidth, height: innerHeight, ratio: devicePixelRatio };
-  const sizes = [...SCREENS.map(s => s.screen), { width: 384, height: 832, ratio: 3 }, { width: 360, height: 740, ratio: 3 }];
+  const sizes = [
+    ...SCREENS.map(s => s.screen),
+    { width: 384, height: 832, ratio: 3 },
+    { width: 360, height: 740, ratio: 3 },
+  ];
   await lab.reduceMotion(true);
   for (const size of sizes) {
     await lab.showOn(size);
@@ -124,7 +135,9 @@ async function layouts(lab: Lab, problems: string[], moments: Pictured[], canary
 
 function checkDeals(canary: boolean, problems: string[]): void {
   for (const size of [2, 3, 4, 5, 6, 7, 8]) {
-    const seats = ['Ash', 'Oak', 'Pine', 'Yew', 'Maple', 'Elm', 'Birch', 'Fir'].slice(0, size).map(name => ({ id: name, name }));
+    const seats = ['Ash', 'Oak', 'Pine', 'Yew', 'Maple', 'Elm', 'Birch', 'Fir']
+      .slice(0, size)
+      .map(name => ({ id: name, name }));
     const d = deal(seats);
     if (new Set(d.cards.map(c => c.word)).size !== 25) problems.push('Duplicate word');
     for (const [i, seat] of seats.entries()) {
@@ -183,8 +196,13 @@ function checkTable(playing: boolean, problems: string[], when: string, canary =
   }
 }
 
-export async function watch(lab: Lab, options: { service: boolean; late?: number; film: boolean; canary: boolean }): Promise<Report> {
-  const problems: string[] = [], moments: Pictured[] = [];
+/** Play the practice deal and compare what each recipient receives. */
+export async function watch(
+  lab: Lab,
+  options: { service: boolean; late?: number; film: boolean; canary: boolean }
+): Promise<Report> {
+  const problems: string[] = [],
+    moments: Pictured[] = [];
   checkDeals(options.canary, problems);
   const home = G.arena.room === 'home';
   if (!home) {
@@ -213,7 +231,11 @@ export async function watch(lab: Lab, options: { service: boolean; late?: number
       const { left, top, width, height } = frameRect();
       ctx.drawImage(drawnCanvas(), left, top, width, height, 0, 0, canvas.width, canvas.height);
       const png = canvas.toDataURL('image/png');
-      moments.push({ label: (options.service ? 'service-' : 'wordwatch-') + moments.length, notes: [], tiles: [{ view: 'screen', png, width: canvas.width, height: canvas.height }] });
+      moments.push({
+        label: (options.service ? 'service-' : 'wordwatch-') + moments.length,
+        notes: [],
+        tiles: [{ view: 'screen', png, width: canvas.width, height: canvas.height }],
+      });
       if (moments.length % 20 === 0) await window.__labClock.realFrame();
     }
   }
@@ -232,17 +254,38 @@ export async function watch(lab: Lab, options: { service: boolean; late?: number
   const cheers: number[] = [], strikes: number[] = [], waves: number[] = [];
   const hums: number[] = [], nods: number[] = [], shakes: number[] = [];
   try {
-    watchSounds.hover = () => { cues.push('hover'); return original.hover(); };
-    watchSounds.pick = () => { cues.push('pick'); return original.pick(); };
+    watchSounds.hover = () => {
+      cues.push('hover');
+      return original.hover();
+    };
+    watchSounds.pick = () => {
+      cues.push('pick');
+      return original.pick();
+    };
     watchSounds.reveal = (correct, crow) => {
       cues.push(crow ? 'crow' : correct ? 'right' : 'wrong');
       return original.reveal(correct, crow);
     };
-    emoteSounds.clap = (near, strike) => { strikes.push(strike ?? -1); return sounds.clap(near, strike); };
-    emoteSounds.cheer = (near, take) => { cheers.push(take ?? -1); return sounds.cheer(near, take); };
-    emoteSounds.nod = (near, take) => { nods.push(take ?? -1); return sounds.nod(near, take); };
-    emoteSounds.shake = (near, take) => { shakes.push(take ?? -1); return sounds.shake(near, take); };
-    emoteSounds.think = (near, take) => { hums.push(take ?? -1); return sounds.think(near, take); };
+    emoteSounds.clap = (near, strike) => {
+      strikes.push(strike ?? -1);
+      return sounds.clap(near, strike);
+    };
+    emoteSounds.cheer = (near, take) => {
+      cheers.push(take ?? -1);
+      return sounds.cheer(near, take);
+    };
+    emoteSounds.nod = (near, take) => {
+      nods.push(take ?? -1);
+      return sounds.nod(near, take);
+    };
+    emoteSounds.shake = (near, take) => {
+      shakes.push(take ?? -1);
+      return sounds.shake(near, take);
+    };
+    emoteSounds.think = (near, take) => {
+      hums.push(take ?? -1);
+      return sounds.think(near, take);
+    };
     emoteSounds.wave = (near, take) => {
       waves.push(take ?? -1);
       // Play the first greeting normally. Muted replays use the deterministic gesture clock
@@ -342,7 +385,8 @@ export async function watch(lab: Lab, options: { service: boolean; late?: number
           return limbs;
         };
       };
-      const guestArms = arms(guest, hands.L, hands.R), keeperArms = arms(server, keeper.handBones[0], keeper.handBones[1]);
+      const guestArms = arms(guest, hands.L, hands.R),
+        keeperArms = arms(server, keeper.handBones[0], keeper.handBones[1]);
       const joints = [
         ['chest', .17], ['hips', .17], ['kneeL', .09], ['kneeR', .09], ['elbowL', .065], ['elbowR', .065],
         ['handL', .065], ['handR', .065], ['shoulderL', .065], ['shoulderR', .065],
@@ -443,16 +487,31 @@ export async function watch(lab: Lab, options: { service: boolean; late?: number
             }
           }
           if (i >= 2 && min < (clearance.get(key) ?? Infinity)) {
-            const at = keep.keeper()!.root.position, turned = keep.keeper()!.root.rotation.y;
-            closestHand.set(key, `${keep.doing().step} ${label}, he at ${at.x.toFixed(2)}, ${at.z.toFixed(2)} facing ${turned.toFixed(2)}, `
-              + `his hand ${lowest.x.toFixed(2)}, ${lowest.y.toFixed(2)}, ${lowest.z.toFixed(2)} off the table's middle, `
-              + `${keep.body()[i === 2 ? 'left' : 'right'] ? 'at work' : 'hanging free'}`);
+            const at = keep.keeper()!.root.position,
+              turned = keep.keeper()!.root.rotation.y;
+            closestHand.set(
+              key,
+              `${keep.doing().step} ${label}, he at ${at.x.toFixed(2)}, ${at.z.toFixed(2)} facing ` +
+              `${turned.toFixed(2)}, ` +
+                `his hand ${lowest.x.toFixed(2)}, ${lowest.y.toFixed(2)}, ${
+                  lowest.z.toFixed(2)
+                } off the table's middle, ` +
+                `${keep.body()[i === 2 ? 'left' : 'right'] ? 'at work' : 'hanging free'}`
+            );
           }
           if (i < 2 && min < (clearance.get(key) ?? Infinity)) {
             const { casting: cast, sitting, cls } = G.player;
-            closestHand.set(key, `${since} frames in, the ${cls.id}'s, ${lowest.x.toFixed(2)}, ${lowest.y.toFixed(2)}, ${lowest.z.toFixed(2)} off `
-              + `the table's middle, ${cast ? `${cast.skill.def.name} at ${cast.t.toFixed(2)} of ${cast.dur.toFixed(2)} s` : 'casting nothing'}, `
-              + (sitting.sat ? 'sat' : 'not sat'));
+            closestHand.set(
+              key,
+              `${since} frames in, the ${cls.id}'s, ${lowest.x.toFixed(2)}, ${lowest.y.toFixed(2)}, ` +
+              `${lowest.z.toFixed(2)} off ` +
+                `the table's middle, ${
+                  cast
+                    ? `${cast.skill.def.name} at ${cast.t.toFixed(2)} of ${cast.dur.toFixed(2)} s`
+                    : 'casting nothing'
+                }, ` +
+                (sitting.sat ? 'sat' : 'not sat')
+            );
           }
           clearance.set(key, min);
         }
@@ -469,7 +528,10 @@ export async function watch(lab: Lab, options: { service: boolean; late?: number
           problems.push('Turned away from table');
         const next = keep.mugAt(id);
         const gap = last.distanceTo(next);
-        if (gap > worst) { worst = gap; at = phase + ' to ' + here(); }
+        if (gap > worst) {
+          worst = gap;
+          at = phase + ' to ' + here();
+        }
         last = next;
         phase = here() ?? 'cleared';
       };
@@ -490,15 +552,17 @@ export async function watch(lab: Lab, options: { service: boolean; late?: number
         const normal = new Map(clearance);
         center.y += .2;
         measure();
-        center.y -= .2;
-        if (!['Served L', 'Served R'].some(key => clearance.get(key)! < -.003)) problems.push('Missed the raised table canary');
+        center.y -= 0.2;
+        if (!['Served L', 'Served R'].some(key => clearance.get(key)! < -0.003))
+          problems.push('Missed the raised table canary');
         clearance.clear();
         for (const [key, d] of normal) clearance.set(key, d);
       }
       const spot = keep.mugAt(id);
       const across = Math.abs((spot.x - center.x) * Math.cos(facing) - (spot.z - center.z) * Math.sin(facing));
       const onRim = Math.hypot(spot.x - center.x, spot.z - center.z);
-      if (across < .33 || onRim > r - .05) problems.push('Unsafe mug position, sideways ' + across + ', radius ' + onRim);
+      if (across < 0.33 || onRim > r - 0.05)
+        problems.push('Unsafe mug position, sideways ' + across + ', radius ' + onRim);
       const miss = releaseAt.distanceTo(spot);
       if (!lowering || lowering > 35 || delivery > 60) problems.push('Slow or missing mug delivery');
       if (seconds > 18) problems.push('Order took ' + seconds.toFixed(2) + ' s');
@@ -531,39 +595,86 @@ export async function watch(lab: Lab, options: { service: boolean; late?: number
       await lab.clickOn(part('down'));
       await waitFor(() => here() === 'Served', 180, 'Full cup did not return');
       await take(12, 'down');
-      if (mug.full < .95 || mug.dirty || spot.distanceTo(keep.mugAt(id)) > .005 || aleBoost.waiting) problems.push('Put down consumed or moved the drink');
+      if (mug.full < 0.95 || mug.dirty || spot.distanceTo(keep.mugAt(id)) > 0.005 || aleBoost.waiting)
+        problems.push('Put down consumed or moved the drink');
       await grab('held-again');
       await lab.clickOn(part('sip'));
       await take(18, 'sip');
       await waitFor(() => here() === 'Empty', 360, 'No empty mug');
       await take(12, 'empty');
-      if (!aleBoost.waiting || aleBoost.brew !== 'cider' || !mug.dirty || !G.player.sitting.sat) problems.push('Drink did not finish seated');
+      if (!aleBoost.waiting || aleBoost.brew !== 'cider' || !mug.dirty || !G.player.sitting.sat)
+        problems.push('Drink did not finish seated');
       await waitFor(() => mug.place.at === 'keeper', 3000, 'Bertram missed pickup');
       await take(26, 'collect');
       if (here() || !G.player.sitting.guided || !G.player.sitting.sat) problems.push('Seat lost after pickup');
-      if (worst > .12) problems.push('Mug jumped ' + worst.toFixed(3) + ' m ' + at);
-      const gaps = 'Mug ' + Math.round(across * 1000) + ' mm sideways. Keeper clearance over ' + nearFrames + ' frames, guest ' + Math.round(playerGap * 1000)
-        + ' mm (' + nearest + '), pickup ' + collecting + ' frames, table ' + Math.round(tableGap * 1000)
-        + ' mm (' + nearestTable + ')';
+      if (worst > 0.12) problems.push('Mug jumped ' + worst.toFixed(3) + ' m ' + at);
+      const gaps =
+        'Mug ' +
+        Math.round(across * 1000) +
+        ' mm sideways. Keeper clearance over ' +
+        nearFrames +
+        ' frames, guest ' +
+        Math.round(playerGap * 1000) +
+        ' mm (' +
+        nearest +
+        '), pickup ' +
+        collecting +
+        ' frames, table ' +
+        Math.round(tableGap * 1000) +
+        ' mm (' +
+        nearestTable +
+        ')';
       if (!nearFrames || playerGap < 0 || tableGap < 0) problems.push(gaps);
       const report = [...clearance].map(([key, d]) => key + ' ' + Math.round(d * 1000) + ' mm');
       for (const phase of ['Served', 'Holding', 'Returning', 'Drinking', 'Empty']) {
         if (!clearance.has(phase + ' L')) problems.push('No hand samples during ' + phase);
       }
       for (const [key, d] of clearance) {
-        if (d < -.003) problems.push(key + ' hand through tabletop ' + (closestHand.get(key) ?? '') + ' by ' + Math.round(-d * 1000) + ' mm');
+        if (d < -0.003)
+          problems.push(
+            key + ' hand through tabletop ' + (closestHand.get(key) ?? '') + ' by ' + Math.round(-d * 1000) + ' mm'
+          );
       }
-      return { text: 'Cider ' + id + ' served, lifted twice, set down full, drunk, collected. Largest step ' +
-        Math.round(worst * 1000) + ' mm ' + at + '\nCarrying for ' + walking + ' frames, largest wrist / elbow step ' +
-        Math.round(wrist * 1000) + ' / ' + Math.round(elbow * 1000) + ' mm\nHis time from the order (s): ' + spent + '\nOrder to table ' +
-        seconds.toFixed(2) + ' s. Delivery at 60 Hz: ' +
-        lowering + ' frames to contact, ' + delivery + ' including release, ' + Math.round(miss * 1000) +
-        ' mm from rest\n' + gaps + '\nTable clearance: ' + report.join(', '), problems, moments };
+      return {
+        text:
+          'Cider ' +
+          id +
+          ' served, lifted twice, set down full, drunk, collected. Largest step ' +
+          Math.round(worst * 1000) +
+          ' mm ' +
+          at +
+          '\nCarrying for ' +
+          walking +
+          ' frames, largest wrist / elbow step ' +
+          Math.round(wrist * 1000) +
+          ' / ' +
+          Math.round(elbow * 1000) +
+          ' mm\nHis time from the order (s): ' +
+          spent +
+          '\nOrder to table ' +
+          seconds.toFixed(2) +
+          ' s. Delivery at 60 Hz: ' +
+          lowering +
+          ' frames to contact, ' +
+          delivery +
+          ' including release, ' +
+          Math.round(miss * 1000) +
+          ' mm from rest\n' +
+          gaps +
+          '\nTable clearance: ' +
+          report.join(', '),
+        problems,
+        moments,
+      };
     }
     const clue = part('turn').textContent!.split('·')[1]?.split('×')[0].trim().toLowerCase();
     const words = FAMILIES.find(f => f[0].toLowerCase() === clue);
     if (!clue || !words) throw Error('No Wisp clue at the table');
-    if (part('flash').classList.contains('hidden') || part('amount').textContent !== '× 2' || !part('giver').textContent?.includes('Your turn'))
+    if (
+      part('flash').classList.contains('hidden') ||
+      part('amount').textContent !== '× 2' ||
+      !part('giver').textContent?.includes('Your turn')
+    )
       problems.push('Missing first clue popup');
     const targets = cells().filter(c => words.includes(c.ariaLabel!));
     if (targets.length !== 2) throw Error('Wisp did not name two cards');
@@ -611,8 +722,16 @@ export async function watch(lab: Lab, options: { service: boolean; late?: number
       if (cues.filter(c => c !== 'hover').join() !== 'pick,' + outcome) problems.push('Wrong card cues: ' + cues);
       reaches.push('Slot ' + slot + ' · ' + cues.join(' → '));
       checkSlot = undefined;
-      if (drift > .0001) problems.push('Card left slot ' + slot + ' by ' + Math.round(drift * 1000) + ' mm');
-      reaches.push('Slot ' + slot + ' · drift ' + Math.round(drift * 1000) + ' mm · fingertip ' + Math.round(miss * 1000) + ' mm');
+      if (drift > 0.0001) problems.push('Card left slot ' + slot + ' by ' + Math.round(drift * 1000) + ' mm');
+      reaches.push(
+        'Slot ' +
+          slot +
+          ' · drift ' +
+          Math.round(drift * 1000) +
+          ' mm · fingertip ' +
+          Math.round(miss * 1000) +
+          ' mm'
+      );
       if (G.player.chessPose) problems.push('Reach still owns the seated pose');
       if (!card.ariaLabel?.includes(index < 2 ? 'Sun, revealed' : ', revealed')) problems.push('Word missed by click');
       // Either extra reach can hit the single Crow. Deal again for the remaining checks.
@@ -660,11 +779,13 @@ export async function watch(lab: Lab, options: { service: boolean; late?: number
         throw Error('Missing Wordwatch reactions for ' + id);
       await lab.clickOn(buttons[i]);
       await take(23, id);
-      if (emotePlaying() !== id || !part('look').classList.contains('active')) problems.push('No Room preview for ' + id);
+      if (emotePlaying() !== id || !part('look').classList.contains('active'))
+        problems.push('No Room preview for ' + id);
       const manual = id === 'shake' && !options.film;
       if (manual) await lab.clickOn(part('angle'));
       await take(id === 'think' ? 54 : 46);
-      if (!part(manual ? 'angle' : 'board').classList.contains('active') || emotePlaying()) problems.push('Wrong view after ' + id);
+      if (!part(manual ? 'angle' : 'board').classList.contains('active') || emotePlaying())
+        problems.push('Wrong view after ' + id);
       if (manual) await lab.clickOn(part('board'));
     }
     if (strikes.join() !== '0,1,2,3,4,5,6' || hums.join() !== '0' || cheers.join() !== '0')
@@ -729,7 +850,14 @@ export async function watch(lab: Lab, options: { service: boolean; late?: number
 
   }
   checkTable(false, problems, 'after leaving');
-  return { text: watchRoom() + ' · Checked 2–8 seats, private views, turns, two Wisp picks and all six reactions.\n' + reaches.join('\n'), problems, moments };
+  return {
+    text:
+      watchRoom() +
+      ' · Checked 2–8 seats, private views, turns, two Wisp picks and all six reactions.\n' +
+      reaches.join('\n'),
+    problems,
+    moments,
+  };
 }
 
 async function checkInvites(lab: Lab, moments: Pictured[]) {
@@ -790,7 +918,11 @@ async function findSet(lab: Lab) {
   stageCamera({ pos: new Vec3(x + 1.1, 2.85, z + 2.2), look: new Vec3(x, .55, z), fov: 46 }, true);
 }
 
-export async function homeWatch(lab: Lab, options: { film: boolean; canary: boolean; reactions?: boolean }): Promise<Report> {
+/** Play Wordwatch at home and optionally record the table. */
+export async function homeWatch(
+  lab: Lab,
+  options: { film: boolean; canary: boolean; reactions?: boolean }
+): Promise<Report> {
   await lab.abandonRun();
   const moments: Pictured[] = [];
   if (!options.film && !options.reactions) await checkInvites(lab, moments);

@@ -49,7 +49,8 @@ export function legsThroughCanary(joints: Joints): string {
   return `${depth >= CANARY_DEEP ? 'caught' : 'missed'}: ${read}`;
 }
 
-/** a cloth's points where they are in the world, and how deep each is in the leg it's deepest in: kept to be written over */
+/** a cloth's points where they are in the world, and how deep each is in the
+ * leg it's deepest in: kept to be written over */
 let points = new Float64Array(0);
 let depths = new Float64Array(0);
 
@@ -84,7 +85,8 @@ function readPoints(skirt: Followed, legs: LegPart[]): void {
 
 const pointAt = (into: Vec3, i: number): Vec3 => into.set(points[i * 3], points[i * 3 + 1], points[i * 3 + 2]);
 
-/** A skirt's deepest point in any leg: each triangle's corners, its edges' middles and its middle. A depth changes by no
+/** A skirt's deepest point in any leg: each triangle's corners, its edges'
+ * middles and its middle. A depth changes by no
  *  more than the way between two points, so a triangle none of whose points can pass the deepest yet isn't read. */
 function deepestOf(skirt: Followed, legs: LegPart[]): LegThrough | null {
   const index = skirt.geometry.getIndex()!;

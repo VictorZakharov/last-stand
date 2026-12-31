@@ -1,6 +1,7 @@
 // What Brother Hollis's hands bear on as he sits down and gets up (`lab scholarday`): his palms on his thighs, over the
 // coat his own body wears, or on his chair's seat. Both hung beside him while he was off his chair with nothing under
-// him, which was seen in pictures alone. How deep a hand is in his coat is `follow`'s own reading (`page/scholarPalms.ts`).
+// him, which was seen in pictures alone. How deep a hand is in his coat is
+// `follow`'s own reading (`page/scholarPalms.ts`).
 
 /** his palm's middle from his wrist, and how far its skin is off it the way it faces (his hand's frame, m) */
 const PALM = { down: 0.085, skin: 0.024 };

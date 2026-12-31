@@ -30,6 +30,7 @@ import { shadowProbe } from './chairFieldShadow';
 import { goInto } from './decorStand';
 import { faultsSoFar } from '../../../src/engine/said';
 
+/** Room setup and probes for the chair field. */
 export interface ChairFieldCommand {
   frames: number;
   /** the largest error drawn in pixels, 0: the page's own */
@@ -72,6 +73,7 @@ function views(): View[] {
   ];
 }
 
+/** Check movement and placement in the chair field. */
 export async function chairField(lab: Lab, command: ChairFieldCommand): Promise<Report> {
   for (const [path, values] of Object.entries(command.tune)) window.__tune?.(path, values);
   CHAIR_FIELD.mostPixels = command.px;

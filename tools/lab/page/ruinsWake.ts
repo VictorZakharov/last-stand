@@ -51,7 +51,14 @@ import { archWhole } from './archWhole';
 import { handsClose, type HandMoment } from './sceneHands';
 import { keyOnPalm } from './keyOnPalm';
 import {
-  heroSubject, LEAST_SEEN, shotFrame, shotFrameSaid, shotFramesCanary, shotFrameWrong, type ShotSubject, type ShotToRead,
+  heroSubject,
+  LEAST_SEEN,
+  shotFrame,
+  shotFrameSaid,
+  shotFramesCanary,
+  shotFrameWrong,
+  type ShotSubject,
+  type ShotToRead,
 } from './shotFrames';
 import { BREAK_SHOT, breakCanary, breakCheck } from './sealBreak';
 import { LOCK_SHOT, sealCanary, sealCheck } from './sealLit';
@@ -189,7 +196,9 @@ async function keySeen(lab: Lab, lines: string[], problems: string[]): Promise<v
     const at = drawnAt(key);
     const near = seen.near === 'hero' ? G.player.pos.clone().setY(G.player.pos.y + 1.2) : world(LOCK);
     const off = at.distanceTo(near);
-    lines.push(`the key at ${seen.at} s: ${key.visible ? 'shown' : 'hidden'}, ${off.toFixed(2)} m from the ${seen.near}`);
+    lines.push(
+      `the key at ${seen.at} s: ${key.visible ? 'shown' : 'hidden'}, ${off.toFixed(2)} m from the ${seen.near}`
+    );
     if (!key.visible || off > seen.within) problems.push(`the key at ${seen.at} s isn't by the ${seen.near}`);
   }
 }
@@ -500,6 +509,7 @@ async function shotsAlone(lab: Lab, api: TrialsQuestApi, shots: readonly number[
   return { text: lines.join('\n'), problems, moments };
 }
 
+/** Check when the ruins behind the hall become active. */
 export async function ruinsWake(lab: Lab, options: RuinsWakeOptions): Promise<Report> {
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
   const api = quest(), stair = RUINS_WAKE.stair;

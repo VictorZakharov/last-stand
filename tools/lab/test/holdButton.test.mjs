@@ -1,5 +1,6 @@
 // A button held to confirm (src/ui/holdButton.ts, the pause menu's Abandon run): a whole hold acts however late its
-// timer fires, a short one never does, one let go runs back and a press soon after goes on from there, and a menu closed
+// timer fires, a short one never does, one let go runs back and a press
+// soon after goes on from there, and a menu closed
 // lets it go.
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -52,7 +53,10 @@ beforeEach(() => {
   clock = 0;
   HOLD_CLOCK.now = () => clock;
   globalThis.window = Object.assign(new EventTarget(), {
-    setTimeout: (run, ms) => { timers.set(++lastTimer, { run, due: clock + ms }); return lastTimer; },
+    setTimeout: (run, ms) => {
+      timers.set(++lastTimer, { run, due: clock + ms });
+      return lastTimer;
+    },
   });
   globalThis.clearTimeout = (id) => { timers.delete(id); };
 });

@@ -43,7 +43,12 @@ const BEFORE = [
   'savageFists', 'pounce', 'rampage', 'bloodrush', 'wrath', 'unchained',
 ];
 /** each key's default before it, as the armed and bare-handed loadouts had them */
-const DEFAULTS: Partial<Record<SkillKey, string>> = { '1': 'tempest', '2': 'bullRush', '3': 'powerStrike', '4': 'ironBellow' };
+const DEFAULTS: Partial<Record<SkillKey, string>> = {
+  '1': 'tempest',
+  '2': 'bullRush',
+  '3': 'powerStrike',
+  '4': 'ironBellow',
+};
 /** frames of the lab's clock a second */
 const FPS = 60;
 /** s walked each way, forward and back */
@@ -148,19 +153,31 @@ async function walkSteps(lab: Lab, hero: Player, check: Check): Promise<string> 
   let last = hero.colossus!.stepAt;
   const noteStep = (): void => {
     const at = hero.colossus?.stepAt ?? last;
-    if (at !== last) { times.push(at); last = at; }
+    if (at !== last) {
+      times.push(at);
+      last = at;
+    }
   };
   // (there and back, so he ends where he stood, out in the open for the slam's picture)
   await lab.step(Math.round(WALK_EACH_WAY * FPS), () => ({ keys: ['w'] }), noteStep);
   await lab.step(Math.round(WALK_EACH_WAY * FPS), () => ({ keys: ['s'] }), noteStep);
   check(times.length >= 1, `2.5 s walked in the form took ${times.length} steps`);
   const gaps = times.slice(1).map((t, i) => t - times[i]);
-  check(gaps.every((g) => g >= COLOSSUS.stepEvery - 1e-6), `steps came ${gaps.map((g) => g.toFixed(2)).join(', ')} s apart`);
+  check(
+    gaps.every(g => g >= COLOSSUS.stepEvery - 1e-6),
+    `steps came ${gaps.map(g => g.toFixed(2)).join(', ')} s apart`
+  );
   return `walked 2.5 s: ${times.length} steps, ${gaps.length ? Math.min(...gaps).toFixed(2) : '-'} s apart at least`;
 }
 
 /** The moment pictured as the player sees it, when asked. */
-async function shoot(lab: Lab, options: ColossusFormOptions, moments: Pictured[], label: string, notes: string[] = []): Promise<void> {
+async function shoot(
+  lab: Lab,
+  options: ColossusFormOptions,
+  moments: Pictured[],
+  label: string,
+  notes: string[] = []
+): Promise<void> {
   if (options.pictures) moments.push(await lab.screen(label, notes));
 }
 
@@ -184,31 +201,60 @@ async function checkForm(lab: Lab, options: ColossusFormOptions, check: Check, m
   const base = options.canary === 'size' ? plain.scale : f.base;
   // (its growth: never past its size, and there within its time and a frame)
   const growth: number[] = [];
-  await lab.step(Math.round((COLOSSUS.grow + 0.1) * FPS), () => ({}), () => growth.push(hero.model.root.scale.x / base));
+  await lab.step(
+    Math.round((COLOSSUS.grow + 0.1) * FPS),
+    () => ({}),
+    () => growth.push(hero.model.root.scale.x / base)
+  );
   const grown = hero.model.root.scale.x / base;
   check(Math.abs(grown - COLOSSUS.scale) < 1e-3, `grown ${grown.toFixed(3)} times his size, not ${COLOSSUS.scale}`);
-  const halfway = growth[Math.round(COLOSSUS.grow * FPS / 2) - 1];
-  check(halfway > 1.2 && halfway < COLOSSUS.scale - 0.2, `halfway through its growth he was ${halfway.toFixed(2)} times`);
-  check(growth.every((g, i) => i === 0 || g >= growth[i - 1] - 1e-9), 'his size fell as he grew');
+  const halfway = growth[Math.round((COLOSSUS.grow * FPS) / 2) - 1];
+  check(
+    halfway > 1.2 && halfway < COLOSSUS.scale - 0.2,
+    `halfway through its growth he was ${halfway.toFixed(2)} times`
+  );
+  check(
+    growth.every((g, i) => i === 0 || g >= growth[i - 1] - 1e-9),
+    'his size fell as he grew'
+  );
   // (the camera's boom eased out after him)
   await shoot(lab, options, moments, 'eruption');
   await lab.step(45);
   await shoot(lab, options, moments, 'grown: third person', [`${grown.toFixed(2)} times his size`]);
   if (options.pictures) {
-    moments.push(lab.picture('grown armour', ['front', 'left', 'back'], ['the whole form'], { focus: 'hips', distance: 9.4 }));
-    moments.push(lab.picture('grown helm', ['front', 'leftHigh'], ['the visor and shoulders'], { focus: 'neck', distance: 4.6 }));
+    moments.push(
+      lab.picture('grown armour', ['front', 'left', 'back'], ['the whole form'], { focus: 'hips', distance: 9.4 })
+    );
+    moments.push(
+      lab.picture('grown helm', ['front', 'leftHigh'], ['the visor and shoulders'], {
+        focus: 'neck',
+        distance: 4.6,
+      })
+    );
   }
   // (what it changes)
   check(hero.healthCap === hero.stats.maxLife * 2 && f.health === hero.stats.maxLife, 'missing extra Health bar');
   const taken = blowTaken(hero);
-  check(Math.abs(taken / plain.taken - COLOSSUS.taken) < 0.02, `a blow took ${(taken / plain.taken).toFixed(2)} of it out of the form`);
+  check(
+    Math.abs(taken / plain.taken - COLOSSUS.taken) < 0.02,
+    `a blow took ${(taken / plain.taken).toFixed(2)} of it out of the form`
+  );
   check(!stuns(hero), 'a stun took in the form');
   const blow = hero.skillAt(BLOW_KEY)!;
-  check(blow.def.range === (plain.range ?? 0) * COLOSSUS.slamReach || plain.range === undefined, `its blow reached ${blow.def.range}`);
-  check(blow.def.damage === (plain.damage ?? 0) * COLOSSUS.slamDamage || plain.damage === undefined, `its blow dealt ${blow.def.damage}`);
+  check(
+    blow.def.range === (plain.range ?? 0) * COLOSSUS.slamReach || plain.range === undefined,
+    `its blow reached ${blow.def.range}`
+  );
+  check(
+    blow.def.damage === (plain.damage ?? 0) * COLOSSUS.slamDamage || plain.damage === undefined,
+    `its blow dealt ${blow.def.damage}`
+  );
   const boundIn = hitMost(hero, foe);
-  check(Math.abs(boundIn / plain.bound - COLOSSUS.slamDamage) < 1e-9,
-    `a host's bound on his hits ${(boundIn / plain.bound).toFixed(3)} times his own in the form, not ${COLOSSUS.slamDamage}`);
+  check(
+    Math.abs(boundIn / plain.bound - COLOSSUS.slamDamage) < 1e-9,
+    `a host's bound on his hits ${(boundIn / plain.bound).toFixed(3)} times his own in the form, not ` +
+    `${COLOSSUS.slamDamage}`
+  );
   await lab.step(FADE_FRAMES);
   check(boomScaleNow() > 1.5, `the camera's boom ${boomScaleNow().toFixed(2)} times its own in the form`);
   const step = await stepOnHusk(lab, hero, check);
@@ -234,8 +280,11 @@ async function checkForm(lab: Lab, options: ColossusFormOptions, check: Check, m
   await lab.step(1);
   const after = readPlain(hero, foe);
   check(after.scale === plain.scale, `his size after it ${after.scale} against ${plain.scale} before`);
-  check(after.range === plain.range && after.damage === plain.damage && after.castTime === plain.castTime,
-    `his blow after it ${after.range} m, ${after.damage}, ${after.castTime} s; before ${plain.range}, ${plain.damage}, ${plain.castTime}`);
+  check(
+    after.range === plain.range && after.damage === plain.damage && after.castTime === plain.castTime,
+    `his blow after it ${after.range} m, ${after.damage}, ${after.castTime} s; before ${plain.range}, ` +
+    `${plain.damage}, ${plain.castTime}`
+  );
   check(after.taken === plain.taken, `a blow after it took ${after.taken}, before ${plain.taken}`);
   check(after.boom === plain.boom, `the boom's scale after it ${after.boom}`);
   check(after.bound === plain.bound, `a host's bound on his hits after it ${after.bound}, before ${plain.bound}`);
@@ -243,12 +292,18 @@ async function checkForm(lab: Lab, options: ColossusFormOptions, check: Check, m
   const late2 = PIPELINES.late - late;
   check(late2 === 0, `${late2} pipelines first asked for in the form`);
   return [
-    `grown ${grown.toFixed(2)}x in ${COLOSSUS.grow} s (halfway ${halfway.toFixed(2)}x); a blow taken x${(taken / plain.taken).toFixed(2)}; `
-      + `no stun; its blow ${blow.def.range ?? '-'} m, ${blow.def.damage ?? '-'}`,
-    `a host's bound on his hits: ${(boundIn / plain.bound).toFixed(2)}x his own in the form, his own before and `
-      + `${COLOSSUS.heardFor} s after`,
-    step, walked,
-    `lasted ${lasted.toFixed(2)} s to its last crumb; after it: size, blow, blow taken, camera and stun as before; late pipelines ${late2}`,
+    `grown ${grown.toFixed(2)}x in ${COLOSSUS.grow} s (halfway ${halfway.toFixed(2)}x); a blow taken x` +
+    `${(taken / plain.taken).toFixed(2)}; ` +
+      `no stun; its blow ${blow.def.range ?? '-'} m, ${blow.def.damage ?? '-'}`,
+    `a host's bound on his hits: ${(boundIn / plain.bound).toFixed(2)}x his own in the form, his own before and ` +
+      `${COLOSSUS.heardFor} s after`,
+    step,
+    walked,
+    `lasted ${
+      lasted.toFixed(2)
+    } s to its last crumb; after it: size, blow, blow taken, camera and stun as before; late pipelines ${
+      late2
+    }`,
   ];
 }
 
@@ -272,14 +327,20 @@ async function checkEyes(lab: Lab, options: ColossusFormOptions, check: Check, m
     check(Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && p.z < 1, `guard knuckle off screen at ${position}`);
     return position;
   });
-  check(hero.tryCast(hero.skillAt('mouse0')!, 'mouse0', hero.pos.clone().add(new Vec3(0, 0, 3))), 'first person grab refused');
+  check(
+    hero.tryCast(hero.skillAt('mouse0')!, 'mouse0', hero.pos.clone().add(new Vec3(0, 0, 3))),
+    'first person grab refused'
+  );
   await lab.step(13);
   await shoot(lab, options, moments, 'grip: first person');
   const ends = hero.colossus!.until;
   await lab.until(() => G.time >= ends + COLOSSUS.shrink * 0.4, 12 * FPS, 'the form never ended');
   await shoot(lab, options, moments, 'its end: first person');
   await lab.until(() => !hero.colossus, 2 * FPS, 'the form never finished ending');
-  check(hero.model.root.scale.x === before, `through his eyes his size after it ${hero.model.root.scale.x} against ${before}`);
+  check(
+    hero.model.root.scale.x === before,
+    `through his eyes his size after it ${hero.model.root.scale.x} against ${before}`
+  );
   return `through his eyes ${k.toFixed(2)}x, guard knuckles at ${guard.join(' and ')}, back to his own`;
 }
 
@@ -294,7 +355,10 @@ async function checkMoves(lab: Lab, options: ColossusFormOptions, check: Check, 
   const other = lab.spawnFoe('husk', at(-2, 0), { maxLife: 10000 });
   const foes = [husk, brute, other];
   await lab.until(() => foes.every(e => !e.spawning), 240, 'giant attack foes never rose');
-  for (const e of foes) { e.cd = 99; e.daze(6); }
+  for (const e of foes) {
+    e.cd = 99;
+    e.daze(6);
+  }
   cast(hero, check);
   await lab.step(48);
   const grip = hero.skillAt('mouse0')!, quake = hero.skillAt('mouse2')!;
@@ -307,12 +371,19 @@ async function checkMoves(lab: Lab, options: ColossusFormOptions, check: Check, 
   const knuckles = hero.model.hands!.R.f[0].j[0];
   await lab.step(13, () => ({ aim }));
   const open = knuckles.quaternion.clone();
-  if (options.pictures) moments.push(lab.picture('molten reach', ['front', 'right', 'left', 'below'], ['grip opening'], { focus: 'handR', distance: 3.4 }));
+  if (options.pictures)
+    moments.push(
+      lab.picture('molten reach', ['front', 'right', 'left', 'below'], ['grip opening'], {
+        focus: 'handR',
+        distance: 3.4,
+      })
+    );
   await lab.step(14, () => ({ aim }));
   check(open.angleTo(knuckles.quaternion) > 0.35, 'grab never curled the index finger');
   check((husk.carried?.grip?.lift ?? 0) > 0.5, 'small foe never lifted');
   await shoot(lab, options, moments, 'giant grip');
-  if (options.pictures) moments.push(lab.picture('giant lift', ['left'], ['hand and captive'], { focus: 'hips', distance: 11 }));
+  if (options.pictures)
+    moments.push(lab.picture('giant lift', ['left'], ['hand and captive'], { focus: 'hips', distance: 11 }));
   await lab.step(19, () => ({ aim }));
   check(!!husk.tossed && husk.life < husk.maxLife, 'no throw or damage');
   await shoot(lab, options, moments, 'giant throw');
@@ -320,7 +391,10 @@ async function checkMoves(lab: Lab, options: ColossusFormOptions, check: Check, 
   brute.pos.copy(at(2, 0));
   check(hero.tryCast(grip, 'mouse0', aim), 'repeat attack refused');
   await lab.step(28, () => ({ aim }));
-  check(!brute.carried && !brute.tossed && brute.knock.x > 0 && brute.life < brute.maxLife, 'brute was not punched back');
+  check(
+    !brute.carried && !brute.tossed && brute.knock.x > 0 && brute.life < brute.maxLife,
+    'brute was not punched back'
+  );
   await lab.step(28);
   brute.pos.copy(at(0, 6));
   husk.pos.copy(at(0, -6));
@@ -328,7 +402,13 @@ async function checkMoves(lab: Lab, options: ColossusFormOptions, check: Check, 
   other.dazed = 0;
   check(hero.tryCast(quake, 'mouse2', aim), 'quake refused');
   await lab.step(36, () => ({ aim }));
-  if (options.pictures) moments.push(lab.picture('faultbreaker fists', ['front', 'rightHigh', 'below'], ['closed gauntlets'], { focus: 'handR', distance: 4.8 }));
+  if (options.pictures)
+    moments.push(
+      lab.picture('faultbreaker fists', ['front', 'rightHigh', 'below'], ['closed gauntlets'], {
+        focus: 'handR',
+        distance: 4.8,
+      })
+    );
   await lab.step(12, () => ({ aim }));
   await shoot(lab, options, moments, 'molten slam');
   check(!!other.tossed && other.tossed.vx < 0, 'slam did not launch a small foe outwards');
@@ -344,8 +424,12 @@ async function checkMoves(lab: Lab, options: ColossusFormOptions, check: Check, 
   hero.takeDamage(hp * 1.5, 'physical', behind);
   check(hero.life === hp && Math.abs(hero.healthNow - hp * 1.1) < 0.01, 'first hit bypassed the armour');
   hero.takeDamage(hp * 0.5, 'physical', behind);
-  check(hero.alive && hero.healthNow === hero.life && Math.abs(hero.life - hp * 0.8) < 0.01, 'incorrect damage after armour broke');
-  return `small foe thrown, heavy foe punched back, slam launched and stunned. ${hp * 2} raw damage left ${hero.healthNow} of ${hp} Health`;
+  check(
+    hero.alive && hero.healthNow === hero.life && Math.abs(hero.life - hp * 0.8) < 0.01,
+    'incorrect damage after armour broke'
+  );
+  return `small foe thrown, heavy foe punched back, slam launched and stunned. ${hp * 2} raw damage left ` +
+    `${hero.healthNow} of ${hp} Health`;
 }
 
 async function checkYard(lab: Lab, check: Check): Promise<string> {
@@ -403,7 +487,11 @@ async function filmForm(lab: Lab, fixture: Fixture): Promise<Report> {
   for (let i = 0; i < 165; i++) {
     const key = moves.get(i);
     if (key && !hero.tryCast(hero.skillAt(key)!, key, aim)) problems.push(`frame ${i}: refused ${key}`);
-    await lab.step(1, () => ({ aim, sight: view === 'first' ? aim : undefined, keys: i > 110 && i < 145 ? ['w'] : [] }));
+    await lab.step(1, () => ({
+      aim,
+      sight: view === 'first' ? aim : undefined,
+      keys: i > 110 && i < 145 ? ['w'] : [],
+    }));
     // screen advances the second tick of each pair.
     moments.push(await lab.screen(`colossus${view}-${i}`));
     if (i < 81) {
@@ -411,7 +499,8 @@ async function filmForm(lab: Lab, fixture: Fixture): Promise<Report> {
       thrown ||= pack.some(e => !!e.tossed);
     } else if (i > 101 && i < 129) slammed ||= pack.filter(e => e.tossed).length >= 2;
   }
-  if (!hero.colossus || !lifted || !thrown || !slammed) problems.push(`form ${!!hero.colossus}, lift ${lifted}, throw ${thrown}, slam ${slammed}`);
+  if (!hero.colossus || !lifted || !thrown || !slammed)
+    problems.push(`form ${!!hero.colossus}, lift ${lifted}, throw ${thrown}, slam ${slammed}`);
   return { text: `${view} Colossus fight`, problems, moments };
 }
 

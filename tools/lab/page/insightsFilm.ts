@@ -65,7 +65,8 @@ export function turnedTo<T>(facing: number, picture: () => T): T {
 
 /** The study under way from its walk through its first book's put-back, the game's own walk sent to each lit
  *  book: over his shoulder and from his side close, every 0.25 s from his look along the shelf on (`FROM_BEAT`, as
- *  Hollis's film starts), and the screen as the player sees it over the shoulder as each beat begins (a page holding some 140 of the screen's
+ *  Hollis's film starts), and the screen as the player sees it over the shoulder as
+ * each beat begins (a page holding some 140 of the screen's
  *  pictures ran out of memory and reloaded, the ranger's every time). */
 export async function filmStudy(lab: Lab, who: string): Promise<Pictured[]> {
   const moments: Pictured[] = [];

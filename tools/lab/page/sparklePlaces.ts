@@ -15,6 +15,7 @@ import { builtRoom } from './roomFrame';
 
 /** each walk's frames, and how far the camera goes a frame (m): a walk's pace at 60 frames a second */
 export const WALK_FRAMES = 90;
+/** Step size along each highlight inspection path. */
 export const WALK_STEP = 0.04;
 /** how far back a strafe starts, so that it passes its stand at its middle (m) */
 const HALF_STRAFE = (WALK_FRAMES * WALK_STEP) / 2;

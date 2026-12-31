@@ -44,7 +44,14 @@ const OPENING = Object.values(import.meta.glob<{ OPENING_TIMED?: OpeningTimed }>
 
 /** the build's finish under the bar as last timed (`FINISH_TIMED` in src/world/houses.ts, where the commit has it) */
 /** a build's finish as timed (ms): its waits on promises, each, its pieces, and the frames it paused for */
-interface FinishTimed { waitedMs: number; waits: number; builtMs: number; pausedMs: number; pauses: number; each?: number[] }
+interface FinishTimed {
+  waitedMs: number;
+  waits: number;
+  builtMs: number;
+  pausedMs: number;
+  pauses: number;
+  each?: number[];
+}
 const FINISH = (houseBuilds as { FINISH_TIMED?: FinishTimed }).FINISH_TIMED;
 
 /** House `id`'s opening by its phases, in a line (each phase's own time, the browser's clock), or none. */
@@ -335,7 +342,8 @@ async function walkHouses(found: Found, lab: Lab): Promise<void> {
     }
     // (the browser's own time: said in a problem alone, a line must read the same on every run)
     const longest = Math.max(0, ...timed);
-    if (longest > PIECE_MOST_MS) found.problems.push(`${HOUSES[id].name}: a piece of its build held the page ${Math.round(longest)} ms`);
+    if (longest > PIECE_MOST_MS)
+      found.problems.push(`${HOUSES[id].name}: a piece of its build held the page ${Math.round(longest)} ms`);
     leaveRoom();
     const leftTo = G.arena.room;
     await awayInVillage(lab);

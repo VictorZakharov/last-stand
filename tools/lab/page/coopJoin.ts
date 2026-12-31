@@ -39,7 +39,9 @@ export interface JoinSeen { frames: number; asRunBegan: boolean | null }
 const bar = (): HTMLElement | null => document.getElementById('readying');
 const shownNow = (): boolean => {
   const el = bar();
-  return !!el && el.classList.contains('on') && el.classList.contains('join') && getComputedStyle(el).display !== 'none';
+  return (
+    !!el && el.classList.contains('on') && el.classList.contains('join') && getComputedStyle(el).display !== 'none'
+  );
 };
 
 let seen: JoinSeen = { frames: 0, asRunBegan: null };
@@ -62,6 +64,7 @@ export function coopJoinAfresh(): void {
   lastShown = shownNow();
 }
 
+/** Collect the recorded join progress on this page. */
 export const coopJoinSeen = (): JoinSeen => ({ ...seen });
 
 /** A page element's name for a report line: its id, else its tag and first class. */
@@ -116,6 +119,7 @@ function coverAtMiddle(el: HTMLElement): string {
   return hitLayer > own ? `the engine's panel ${hit} on layer ${hitLayer}, over the bar's ${own}` : '';
 }
 
+/** Read the current joining and waiting indicators. */
 export function joinNow(): JoinState {
   const el = bar();
   const shown = shownNow();

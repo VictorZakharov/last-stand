@@ -1,5 +1,7 @@
-// A contact sheet: pictures in a grid, each captioned, written as one PNG (`node tools/lab/node/contactSheet.mjs out.png cols width a.png b.png ...`).
-// Used by `lab biomeintro`'s pictures, to read a scene's frames side by side (the root's Workflow: pictures to compare stand side by side).
+// A contact sheet: pictures in a grid, each captioned, written as one PNG (`node
+// tools/lab/node/contactSheet.mjs out.png cols width a.png b.png ...`).
+// Used by `lab biomeintro`'s pictures, to read a scene's frames side by side (the
+// root's Workflow: pictures to compare stand side by side).
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { writeFileSync } from 'node:fs';
 import { basename } from 'node:path';

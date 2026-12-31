@@ -1,4 +1,5 @@
-// tools/lab ui `contributors` and `contributorsTouch`: the village's contributors' board (src/data/places/contributors.ts)
+// tools/lab ui `contributors` and `contributorsTouch`: the village's
+// contributors' board (src/data/places/contributors.ts)
 // inspected as a player does it, stood at its stand and E pressed (on touch, the page in touch mode first), its window
 // (src/ui/screens/contributors/) checked at each screen size: within the window, a card for every contributor in
 // data/contributors.ts, each card's links opened in a new tab with rel="noopener noreferrer" to an https address, and
@@ -24,10 +25,12 @@ export const BOX_CANARY: Planted = {
   name: 'the contributors\' window leaves the window',
   what: 'the box twice the window\'s height',
 };
+/** Planted fault in the contributor link attributes. */
 export const REL_CANARY: Planted = {
   name: 'opens without rel="noopener noreferrer"',
   what: 'the first link\'s rel taken off',
 };
+/** Planted fault in the contributor portrait. */
 export const FACE_CANARY: Planted = {
   name: 'shows no picture',
   what: 'the first face\'s picture made one that can\'t be read',
@@ -116,7 +119,8 @@ async function controlsReached(lab: Lab, state: string, touch: boolean, box: DOM
     else if (elementUnder(r.left + r.width / 2, r.top + r.height / 2)?.closest('a, button') !== control) {
       problems.push(`${state}: "${name}" isn't the element at its middle`);
     }
-    if (touch && r.height < FINGER_PX) problems.push(`${state}: "${name}" is ${r.height.toFixed(0)} css px tall (${FINGER_PX})`);
+    if (touch && r.height < FINGER_PX)
+      problems.push(`${state}: "${name}" is ${r.height.toFixed(0)} css px tall (${FINGER_PX})`);
   }
   return { problems, lowest };
 }
@@ -219,12 +223,23 @@ export async function contributorsPictures(lab: Lab): Promise<Pictured[]> {
   shots.push(await lab.screen('contributors-board-top', ['the board from above, its back to the camera']));
   // (its close-ups with him further back, out of the camera's way: their views turn by his facing, `back` looking
   // past him at its face)
-  const fx = BOARD.x + ((sx - BOARD.x) / away) * HERO_OUT_OF_SHOT, fz = BOARD.z + ((sz - BOARD.z) / away) * HERO_OUT_OF_SHOT;
+  const fx = BOARD.x + ((sx - BOARD.x) / away) * HERO_OUT_OF_SHOT,
+    fz = BOARD.z + ((sz - BOARD.z) / away) * HERO_OUT_OF_SHOT;
   await standAt(lab, [fx, fz], towardBoard(fx, fz));
-  shots.push(lab.picture('contributors-board', ['plan', 'back'], ['the board from above, north up, and its face'],
-    { at: new Vec3(BOARD.x, BOARD_MIDDLE, BOARD.z), distance: BOARD_SEEN_FROM }));
-  shots.push(lab.picture('contributors-board-wide', ['leftHigh', 'rightHigh'], ['where it stands, beside the crypt road, from behind either side'],
-    { at: new Vec3(BOARD.x, BOARD_MIDDLE, BOARD.z), distance: BOARD_SEEN_WIDE }));
+  shots.push(
+    lab.picture('contributors-board', ['plan', 'back'], ['the board from above, north up, and its face'], {
+      at: new Vec3(BOARD.x, BOARD_MIDDLE, BOARD.z),
+      distance: BOARD_SEEN_FROM,
+    })
+  );
+  shots.push(
+    lab.picture(
+      'contributors-board-wide',
+      ['leftHigh', 'rightHigh'],
+      ['where it stands, beside the crypt road, from behind either side'],
+      { at: new Vec3(BOARD.x, BOARD_MIDDLE, BOARD.z), distance: BOARD_SEEN_WIDE }
+    )
+  );
   // (from a slant either side: he stands out that way, the close-up looking past him at the board's face)
   for (const side of [-1, 1]) {
     const turn = Math.atan2(sx - BOARD.x, sz - BOARD.z) + side * SLANT;
@@ -232,7 +247,9 @@ export async function contributorsPictures(lab: Lab): Promise<Pictured[]> {
     const oz = BOARD.z + Math.cos(turn) * HERO_OUT_OF_SHOT;
     await standAt(lab, [ox, oz], towardBoard(ox, oz));
     const label = side < 0 ? 'contributors-board-slant-left' : 'contributors-board-slant-right';
-    const note = `the board's face from ${Math.round((SLANT * 180) / Math.PI)} degrees round, as one walking past sees it`;
+    const note = `the board's face from ${
+      Math.round((SLANT * 180) / Math.PI)
+    } degrees round, as one walking past sees it`;
     shots.push(lab.picture(label, ['back'], [note],
       { at: new Vec3(BOARD.x, BOARD_MIDDLE, BOARD.z), distance: BOARD_SEEN_FROM }));
   }

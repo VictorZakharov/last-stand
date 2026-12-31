@@ -18,6 +18,7 @@ import { inObstacle } from '../../../src/world/collision';
 import { groundHeight } from '../../../src/world/arena';
 import { canaryCaught, describeHeld, heldProblems, holdThroughCooldown, meshReader } from './heldCooldown';
 
+/** Conditions for checking the mage’s blink. */
 export interface BlinkOptions {
   fixture: Fixture;
   /** the moments of the open-ground and daze scenarios pictured as the player sees them */

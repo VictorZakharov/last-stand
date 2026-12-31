@@ -1,4 +1,5 @@
-// tools/lab fire's cost: what a fire's flames take of the GPU close up, where they fill much of the screen (the top-down
+// tools/lab fire's cost: what a fire's flames take of the GPU close up,
+// where they fill much of the screen (the top-down
 // view's few pixels of them cost less than the timer's noise), the frame timed with the flames drawn and without, in
 // turns (`gpuTurns.ts`). Its canary draws the flames four times over, which must read as more.
 import { Node } from './sceneApi.ts';
@@ -20,6 +21,7 @@ export interface FlameCost {
 
 /** the flames drawn this many times over by the canary, and how many times the flames' own cost it must read */
 const CANARY_TIMES = 4;
+/** Minimum cost increase required to detect the planted fire fault. */
 export const CANARY_COST_LEAST = 2;
 
 /** The frame's median time on the GPU with `turn` given true and false, in turns (it's left true); null where the

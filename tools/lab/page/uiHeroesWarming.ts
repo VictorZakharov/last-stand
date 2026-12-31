@@ -44,8 +44,10 @@ function coldRead(canary: boolean): { lines: string[]; problems: string[] } {
   const problems: string[] = [];
   if (canary) for (const id of CLASS_IDS) if (id !== own) tabOf(id).classList.remove('cold');
   for (const hero of heroesRead()) {
-    const said = hero.id === own ? 'the lobby\'s own' : `${Math.round(hero.share * 100)}% warm`;
-    lines.push(`  ${hero.id} (${said}): ${hero.drawn ? 'standing' : 'off his plinth'}, ${hero.bar ? 'a bar' : 'no bar'}`);
+    const said = hero.id === own ? "the lobby's own" : `${Math.round(hero.share * 100)}% warm`;
+    lines.push(
+      `  ${hero.id} (${said}): ${hero.drawn ? 'standing' : 'off his plinth'}, ${hero.bar ? 'a bar' : 'no bar'}`
+    );
     if (hero.id === own) {
       if (!hero.drawn) problems.push(`heroesWarming: the lobby's own ${hero.id} isn't standing`);
       if (hero.bar) problems.push(`heroesWarming: the lobby's own ${hero.id} has a bar on his tab`);
@@ -84,10 +86,12 @@ export async function openHeroesWarming(lab: Lab): Promise<void> {
   await lab.step(1);
   cold.lines.push(`  chosen while cold: the screen ${heroSelectOpen() ? 'stays open' : 'closed'}`);
   if (!heroSelectOpen()) cold.problems.push('heroesWarming: a cold hero was chosen, the screen closed');
-  if (!choice.textContent?.includes('Queued')) cold.problems.push('heroesWarming: clicking the percentage did not show a queued choice');
+  if (!choice.textContent?.includes('Queued'))
+    cold.problems.push('heroesWarming: clicking the percentage did not show a queued choice');
   // Going back to the original hero cancels the outstanding choice, even as the other hero arrives.
   tabOf(G.player.cls.id).click();
-  if (choice.textContent?.includes('Queued')) cold.problems.push('heroesWarming: the choice still says queued after changing focus');
+  if (choice.textContent?.includes('Queued'))
+    cold.problems.push('heroesWarming: the choice still says queued after changing focus');
   markWarm('heroes');
   await lab.step(SHOW_FRAMES);
 }

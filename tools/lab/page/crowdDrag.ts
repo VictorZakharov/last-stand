@@ -35,8 +35,10 @@ const [loadSwarm] = Object.values(import.meta.glob<typeof import('../../../src/e
 /** The scenarios, in the order they run. */
 export const DRAG_SCENARIOS = ['open', 'walk', 'spin', 'bulk', 'energy', 'knock', 'follow', 'blob', 'around',
   'bodies', 'stray', 'cost', 'wasm'] as const;
+/** One route through a crowd of enemies. */
 export type DragScenario = (typeof DRAG_SCENARIOS)[number];
 
+/** Movement and crowd settings for the drag check. */
 export interface DragOptions {
   scenarios: DragScenario[];
   /** plant a fault for each check, which it must catch */

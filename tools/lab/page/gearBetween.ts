@@ -21,6 +21,7 @@ import { loadProfile, saveProfile } from '../../../src/loot/profile';
 import type { Fixture, Lab, Report } from './lab';
 import type { Item } from '../../../src/types';
 
+/** Inventory setup for changing equipment between waves. */
 export interface GearBetweenOptions {
   fixture: Fixture;
   /** put the item thrown before the bank back in his inventory, which must be caught */
@@ -95,10 +96,13 @@ async function equipKeepsLife(lab: Lab, found: Found): Promise<void> {
   const after = G.player.life / G.player.stats.maxLife;
   lab.lifeShare = 1;
   await lab.step(SETTLE);
-  const worn = Object.values(G.profile.equipped).some((it) => it?.id === item.id);
-  found.lines.push(`  ${item.slot} equipped by a click: ${worn ? 'worn' : 'not worn'}, health ${pct(before)} to ${pct(after)}`);
+  const worn = Object.values(G.profile.equipped).some(it => it?.id === item.id);
+  found.lines.push(
+    `  ${item.slot} equipped by a click: ${worn ? 'worn' : 'not worn'}, health ${pct(before)} to ${pct(after)}`
+  );
   if (!worn) found.problems.push(`a click on a ${item.slot} between waves equipped nothing`);
-  if (Math.abs(after - before) > 0.01) found.problems.push(`equipping between waves healed him (${pct(before)} to ${pct(after)})`);
+  if (Math.abs(after - before) > 0.01)
+    found.problems.push(`equipping between waves healed him (${pct(before)} to ${pct(after)})`);
 }
 
 /** An item of his inventory thrown by a Shift-click: out of his inventory and on the battleground's floor. */

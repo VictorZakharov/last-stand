@@ -19,6 +19,7 @@ import { boxOf, middleOf, type Clip, type Fixture, type Lab, type PagePoint, typ
 import { cellShown, closeChest, DRAG_STEPS, FOLLOW_FRAMES, gridsNow, openChest, panelsClip } from './storeDrag';
 import type { Item, Slot } from '../../../src/types';
 
+/** Input settings for lifting a dragged item. */
 export interface DragLiftOptions {
   fixture: Fixture;
   /** The lift switched off, which every drag step must catch. */
@@ -408,7 +409,8 @@ function wornClip(slot: Element): Clip {
   return { ...panels, y: top, height: panels.y + panels.height - top };
 }
 
-/** A pick-up off the floor with the inventory full: into the empty slot it fits; with that slot filled, into the stash. */
+/** A pick-up off the floor with the inventory full: into the empty slot it
+ * fits; with that slot filled, into the stash. */
 async function pickUps(lab: Lab, problems: string[]): Promise<string> {
   const lines: string[] = [];
   for (const slotFree of [true, false]) {
@@ -441,6 +443,7 @@ async function pickUps(lab: Lab, problems: string[]): Promise<string> {
 /** the steps the lift alone passes, each of which the canary must fail (a drop's swap passes without it) */
 const DRAG_STEPS_NAMED = ['hover a row', 'hover back', 'worn over a full inventory', 'worn compared'];
 
+/** Follow the dragged item from pickup through release. */
 export async function dragLifts(lab: Lab, options: DragLiftOptions): Promise<Report> {
   await lab.setup(options.fixture);
   // (the set-up starts a run: the chest is the village's)

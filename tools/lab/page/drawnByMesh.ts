@@ -56,7 +56,8 @@ const NAMED = 12;
 
 /**
  * What changed between `before` and `after` (`drawnByMesh`), a line a mesh, the most triangles moved first: one shown
- * since, one hidden or gone since, one drawing more or fewer triangles, one that casts a shadow since or no longer does.
+ * since, one hidden or gone since, one drawing more or fewer triangles,
+ * one that casts a shadow since or no longer does.
  * Meshes of one name and one change are summed. None: the game's side holds the same meshes to draw.
  */
 export function drawnApart(before: Map<Node, DrawnMesh>, after: Map<Node, DrawnMesh>, named = NAMED): string[] {
@@ -73,8 +74,13 @@ export function drawnApart(before: Map<Node, DrawnMesh>, after: Map<Node, DrawnM
       add(`${now.name}: shown since`, now.triangles);
       continue;
     }
-    if (now.triangles !== was.triangles) add(`${now.name}: triangles ${was.triangles} to ${now.triangles}`, now.triangles - was.triangles);
-    if (now.casts !== was.casts) add(`${now.name}: ${now.casts ? 'casts a shadow since' : 'no longer casts a shadow'}`, now.casts ? now.triangles : -now.triangles);
+    if (now.triangles !== was.triangles)
+      add(`${now.name}: triangles ${was.triangles} to ${now.triangles}`, now.triangles - was.triangles);
+    if (now.casts !== was.casts)
+      add(
+        `${now.name}: ${now.casts ? 'casts a shadow since' : 'no longer casts a shadow'}`,
+        now.casts ? now.triangles : -now.triangles
+      );
   }
   for (const [node, was] of before) if (!after.has(node)) add(`${was.name}: hidden or gone since`, -was.triangles);
   const rows = [...changes].sort((a, b) => Math.abs(b[1].moved) - Math.abs(a[1].moved) || a[0].localeCompare(b[0]));

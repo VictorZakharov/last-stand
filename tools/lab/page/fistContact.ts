@@ -42,8 +42,12 @@ function skinSamples(hand: Hand): Sample[] {
   return Array.from({ length: position.count }, (_, i) => {
     p.fromBufferAttribute(position, i);
     const pivot = frames[skinIndex.getX(i)].turn;
-    real.set(0, 0, 0, 0); dual.set(0, 0, 0, 0);
-    let scale = 0, total = 0, heaviest = 0, on = 0;
+    real.set(0, 0, 0, 0);
+    dual.set(0, 0, 0, 0);
+    let scale = 0,
+      total = 0,
+      heaviest = 0,
+      on = 0;
     for (let n = 0; n < 4; n++) {
       const weight = skinWeight.getComponent(i, n), bone = skinIndex.getComponent(i, n);
       if (weight <= 0) continue;
@@ -53,10 +57,14 @@ function skinSamples(hand: Hand): Sample[] {
       dual.addScaledVector(part.set(frame.dual.x, frame.dual.y, frame.dual.z, frame.dual.w), share);
       scale += frame.scale * weight;
       total += weight;
-      if (weight > heaviest) { heaviest = weight; on = bone; }
+      if (weight > heaviest) {
+        heaviest = weight;
+        on = bone;
+      }
     }
     const unit = 1 / real.length();
-    real.multiplyScalar(unit); dual.multiplyScalar(unit);
+    real.multiplyScalar(unit);
+    dual.multiplyScalar(unit);
     turn.set(real.x, real.y, real.z, real.w);
     shift.set(dual.x, dual.y, dual.z, dual.w).multiply(turn.conjugate());
     const at = p.clone().applyMatrix4(mesh.bindMatrix).multiplyScalar(scale / total)
@@ -131,7 +139,10 @@ function sunkInto(points: Vec3[], triangles: Triangle[], bones: Line3[]): number
     let least = Infinity;
     for (const triangle of triangles) {
       const distance = triangle.closestPointToPoint(point, near).distanceToSquared(point);
-      if (distance < least) { least = distance; best.copy(near); }
+      if (distance < least) {
+        least = distance;
+        best.copy(near);
+      }
     }
     if (axisDistance(point) < axisDistance(best)) deepest = Math.max(deepest, Math.sqrt(least));
   }

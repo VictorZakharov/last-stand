@@ -1,6 +1,9 @@
-// What `lab keeperday --parts starts` drives of the keeper: the bar wiped past its cask and the poker fetched, each from
-// several of his other work, so begun from either end of the bar and at another beat of his stroke or another way to the
-// fire. His day comes to each from one place alone: every hero's whole `lab tavern` met a towel 2 cm in the cask's stand
+// What `lab keeperday --parts starts` drives of the keeper: the bar wiped
+// past its cask and the poker fetched, each from
+// several of his other work, so begun from either end of the bar and at
+// another beat of his stroke or another way to the
+// fire. His day comes to each from one place alone: every hero's whole
+// `lab tavern` met a towel 2 cm in the cask's stand
 // and a hand pulled back 5 cm in a frame from the poker, where each task by itself was clean (#1689). The day's watch
 // reads every frame of it.
 import type { TavernKeeper } from '../../../src/world/tavernKeeper';

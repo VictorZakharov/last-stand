@@ -58,7 +58,8 @@ function piecesOf(who: string, from: number): string {
   const sum = worked.reduce((total, p) => total + p.ms, 0);
   // (each with when it began, from the page's opening or its compile's end: where a late picture waited)
   const each = worked.map((p) => `${p.what.slice(who.length + 2)} ${p.ms.toFixed(0)} at ${(p.at - from).toFixed(0)}`);
-  return `${worked.length} pieces, ${sum.toFixed(0)} ms in all (${each.join(', ')}); its compile waited ${waited.toFixed(0)} ms`;
+  return `${worked.length} pieces, ${sum.toFixed(0)} ms in all (${each.join(', ')}); its compile waited ` +
+    `${waited.toFixed(0)} ms`;
 }
 
 /**
@@ -107,7 +108,8 @@ export async function guideOpen(lab: Lab, options: GuideOptions): Promise<Report
     await lab.step(1);
     await window.__labClock.realFrame();
   }
-  if (document.getElementById('guide')?.classList.contains('hidden') === false) throw new Error('lab: guide: it was open before G');
+  if (document.getElementById('guide')?.classList.contains('hidden') === false)
+    throw new Error('lab: guide: it was open before G');
   // (a first visit's: no picture made yet, and the lobby's own building held, as the fight's warm-up holds it)
   const most = behind.BEHIND.most;
   behind.BEHIND.most = 0;
@@ -116,8 +118,14 @@ export async function guideOpen(lab: Lab, options: GuideOptions): Promise<Report
 
   // (the page's long tasks over the walk, each with when it began by the browser's clock)
   const tasks: Moment[] = [];
-  const observer = new PerformanceObserver((list) => {
-    for (const e of list.getEntries()) tasks.push({ what: 'a long task of the page\'s', ms: e.duration, from: e.startTime, to: e.startTime + e.duration });
+  const observer = new PerformanceObserver(list => {
+    for (const e of list.getEntries())
+      tasks.push({
+        what: "a long task of the page's",
+        ms: e.duration,
+        from: e.startTime,
+        to: e.startTime + e.duration,
+      });
   });
   observer.observe({ type: 'longtask', buffered: false });
   const frames: Moment[] = [];
@@ -144,13 +152,16 @@ export async function guideOpen(lab: Lab, options: GuideOptions): Promise<Report
     await timed('G pressed: the guide opening', () => ({ keys: ['g'] }));
     const opened = frames[0].from!;
     let allDrawn = Infinity;
-    const drawn = (): void => { if (allDrawn === Infinity && !portraits.portraitsLeft().length) allDrawn = realNow() - opened; };
+    const drawn = (): void => {
+      if (allDrawn === Infinity && !portraits.portraitsLeft().length) allDrawn = realNow() - opened;
+    };
     if (canary === 'stall') {
       const start = realNow();
       portraits.remakeAllNow();
       frames.push({ what: 'canary: every picture made again at once', ms: realNow() - start });
     }
-    if (document.getElementById('guide')?.classList.contains('hidden') !== false) throw new Error('lab: guide: G never opened it');
+    if (document.getElementById('guide')?.classList.contains('hidden') !== false)
+      throw new Error('lab: guide: G never opened it');
     for (let i = 0; i < 5 || !pageUp(); i++) {
       if (i >= MOST_TURNING) throw new Error('lab: guide: the initial page never appeared');
       await timed(`frame ${i + 1} after the opening`);
@@ -168,7 +179,8 @@ export async function guideOpen(lab: Lab, options: GuideOptions): Promise<Report
         // (it turns, unless the player asked for less motion: the lab's page may)
         const ring = getComputedStyle(place, '::after');
         const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (ring.content === 'none' || parseFloat(ring.width) < 6 || (!still && ring.animationName !== 'gd-spin')) bare.add(place.dataset.foe!);
+        if (ring.content === 'none' || parseFloat(ring.width) < 6 || (!still && ring.animationName !== 'gd-spin'))
+          bare.add(place.dataset.foe!);
       }
     };
     // A turn keeps the previous list on screen until the new section is ready. Check the selected controls
@@ -263,34 +275,108 @@ export async function guideOpen(lab: Lab, options: GuideOptions): Promise<Report
       if (by) t.what = `a long task of the page's, ${t.from! <= by.to! ? 'in' : 'after'} "${by.what}"`;
     }
     const all = [...frames, ...tasks].sort((a, b) => b.ms - a.ms);
-    const slowestPieces = portraits.portraitPieces.filter((p) => !p.waited).sort((a, b) => b.ms - a.ms).slice(0, 5);
-    const compiles = portraits.portraitPieces.filter((p) => p.waited).map((p) => p.ms);
-    const slowCompiles = portraits.portraitPieces.filter((p) => p.waited).sort((a, b) => b.ms - a.ms).slice(0, 3).map((p) => `${p.what.split(':')[0]} ${(p.ms / 1000).toFixed(1)} s`).join(', ');
+    const slowestPieces = portraits.portraitPieces
+      .filter(p => !p.waited)
+      .sort((a, b) => b.ms - a.ms)
+      .slice(0, 5);
+    const compiles = portraits.portraitPieces.filter(p => p.waited).map(p => p.ms);
+    const slowCompiles = portraits.portraitPieces
+      .filter(p => p.waited)
+      .sort((a, b) => b.ms - a.ms)
+      .slice(0, 3)
+      .map(p => `${p.what.split(':')[0]} ${(p.ms / 1000).toFixed(1)} s`)
+      .join(', ');
     const longest = all[0] ?? { what: 'nothing', ms: 0 };
     const lines = [
-      `the guide opened by G and walked through ${pages} pages; ${made} pictures made, ${left} still waiting after ${waited} frames${left ? ` (${waitingFor.join(', ')}; ${portraits.portraitState()})` : ''}`,
+      `the guide opened by G and walked through ${pages} pages; ${made} pictures made, ${left} still waiting after ` +
+      `${waited} frames${left ? ` (${waitingFor.join(', ')}; ${portraits.portraitState()})` : ''}`,
       notDrawn.length
-        ? `every foe's, boss's and hero's picture drawn: no, ${notDrawn.length} not drawn ${((realNow() - opened) / 1000).toFixed(1)} s after G (${notDrawn.join(', ')}), at most ${PICTURES_MS / 1000} s`
-        : `every foe's, boss's and hero's picture drawn ${(allDrawn / 1000).toFixed(2)} s after G, none made before it and the lobby's own building held; at most ${PICTURES_MS / 1000} s`,
-      `each page's own picture drawn after its opening (or its compile's end, if later): slowest ${slowest ? `${slowest.who} ${Number.isFinite(slowest.ms) ? `${slowest.ms.toFixed(0)} ms` : 'never'}` : '(none)'}, at most ${SHOWN_MS} ms${lateShown.length ? `; late: ${lateShown.map((s) => `${s.who} ${Number.isFinite(s.ms) ? `${s.ms.toFixed(0)} ms` : 'never'}`).join(', ')}` : ''} (${shown.map((s) => `${s.who} ${Number.isFinite(s.ms) ? s.ms.toFixed(0) : 'never'}${s.compiling ? ` after ${(s.compiling / 1000).toFixed(1)} s of its compile` : ''}`).join(', ')})`,
-      `places seen waiting for their picture: ${waitingSeen}, ${bare.size ? `without a spinner: ${[...bare].join(', ')}` : 'each with its spinner'}`,
-      `the opening's longest frame ${opening.toFixed(1)} ms; the walk's longest moment ${longest.ms.toFixed(1)} ms (${longest.what}), at most ${MOST_MS}`,
-      `the longest: ${all.slice(0, LISTED).map((m) => `${m.what} ${m.ms.toFixed(1)} ms`).join('; ')}`,
-      `long tasks of the page's: ${tasks.length}${before.length ? ` (and ${before.length} begun before G, the lobby's own: ${before.map((t) => `${t.ms.toFixed(0)} ms`).join(', ')})` : ''}; pipelines first asked for in play: ${linked}${linkedWhat ? ` (${linkedWhat})` : ''}`
-        + `${aheadWhat ? `; asked behind the lobby, ahead of their need (not judged): ${aheadWhat}` : ''}`,
-      `the browser's compiles of the pictures, waited for: ${compiles.length ? `${compiles.length}, ${Math.min(...compiles).toFixed(0)} to ${Math.max(...compiles).toFixed(0)} ms, ${compiles.reduce((a, b) => a + b, 0).toFixed(0)} ms in all (the longest: ${slowCompiles})` : 'none'}`,
-      `the pictures' renderer made in ${portraits.portraitPieces.find((p) => p.what === 'the renderer made')?.ms.toFixed(1) ?? '(not this walk)'} ms; their slowest pieces: ${slowestPieces.map((p) => `${p.what} ${p.ms.toFixed(1)} ms`).join('; ') || 'none'}`,
-      ...lateShown.map((s) => `  ${s.who}, late: ${piecesOf(s.who, s.from)}`),
+        ? `every foe's, boss's and hero's picture drawn: no, ${notDrawn.length} not drawn ` +
+          `${((realNow() - opened) / 1000).toFixed(1)} s after G (${notDrawn.join(', ')}), at most ` +
+          `${PICTURES_MS / 1000} s`
+        : `every foe's, boss's and hero's picture drawn ${
+          (allDrawn / 1000).toFixed(2)
+        } s after G, none made before it and the lobby's own building held; at most ${
+          PICTURES_MS / 1000
+        } s`,
+      `each page's own picture drawn after its opening (or its compile's end, if later): slowest ${
+        slowest ? `${slowest.who} ${
+          Number.isFinite(slowest.ms) ? `${slowest.ms.toFixed(0)} ms` : 'never'
+        }` : '(none)'
+      }, at most ${SHOWN_MS} ms${
+        lateShown.length ? `; late: ${
+          lateShown.map(s => `${s.who} ${
+            Number.isFinite(s.ms) ? `${s.ms.toFixed(0)} ms` : 'never'
+          }`).join(', ')
+        }` : ''
+      } (${
+        shown.map(s => `${s.who} ${
+          Number.isFinite(s.ms) ? s.ms.toFixed(0) : 'never'
+        }${
+          s.compiling ? ` after ${
+            (s.compiling / 1000).toFixed(1)
+          } s of its compile` : ''
+        }`).join(', ')
+      })`,
+      `places seen waiting for their picture: ${waitingSeen}, ` +
+      `${bare.size ? `without a spinner: ${[...bare].join(', ')}` : 'each with its spinner'}`,
+      `the opening's longest frame ${opening.toFixed(1)} ms; the walk's longest moment ${longest.ms.toFixed(1)} ms (${
+        longest.what
+      }), at most ${
+        MOST_MS
+      }`,
+      `the longest: ${all
+        .slice(0, LISTED)
+        .map(m => `${m.what} ${m.ms.toFixed(1)} ms`)
+        .join('; ')}`,
+      `long tasks of the page's: ${tasks.length}${
+        before.length ? ` (and ${before.length} begun before G, the lobby's own: ${
+          before.map(t => `${t.ms.toFixed(0)} ms`).join(', ')
+        })` : ''
+      }; pipelines first asked for in play: ${linked}${
+        linkedWhat ? ` (${linkedWhat})` : ''
+      }` +
+        `${aheadWhat ? `; asked behind the lobby, ahead of their need (not judged): ${aheadWhat}` : ''}`,
+      `the browser's compiles of the pictures, waited for: ${
+        compiles.length ? `${compiles.length}, ${
+          Math.min(...compiles).toFixed(0)
+        } to ${
+          Math.max(...compiles).toFixed(0)
+        } ms, ${
+          compiles.reduce((a, b) => a + b, 0).toFixed(0)
+        } ms in all (the longest: ${slowCompiles})` : 'none'
+      }`,
+      `the pictures' renderer made in ${
+        portraits.portraitPieces.find(p => p.what === 'the renderer made')?.ms.toFixed(1) ?? '(not this walk)'
+      } ms; their slowest pieces: ${
+        slowestPieces.map(p => `${p.what} ${p.ms.toFixed(1)} ms`).join('; ') || 'none'
+      }`,
+      ...lateShown.map(s => `  ${s.who}, late: ${piecesOf(s.who, s.from)}`),
     ];
     const slow = longest.ms > MOST_MS;
     const late = allDrawn > PICTURES_MS;
     if (canary === 'stall') {
-      return { text: [...lines, 'canary: every picture made at once as the guide opened'].join('\n'), problems: slow ? [] : ['the pictures made at once were missed'] };
+      return {
+        text: [...lines, 'canary: every picture made at once as the guide opened'].join('\n'),
+        problems: slow ? [] : ['the pictures made at once were missed'],
+      };
     }
     if (canary === 'slow') {
-      return { text: [...lines, 'canary: the pictures made behind the lobby alone, not while the guide is open'].join('\n'), problems: late && lateShown.length ? [] : ['the pictures not made while the guide is open were missed'] };
+      return {
+        text: [...lines, 'canary: the pictures made behind the lobby alone, not while the guide is open'].join(
+          '\n'
+        ),
+        problems: late && lateShown.length ? [] : ['the pictures not made while the guide is open were missed'],
+      };
     }
-    const problems = [late ? lines[1] : '', lateShown.length ? lines[2] : '', bare.size || !waitingSeen ? lines[3] : '', slow ? lines[4] : '', linked ? lines[6] : '', left ? lines[0] : ''].filter(Boolean);
+    const problems = [
+      late ? lines[1] : '',
+      lateShown.length ? lines[2] : '',
+      bare.size || !waitingSeen ? lines[3] : '',
+      slow ? lines[4] : '',
+      linked ? lines[6] : '',
+      left ? lines[0] : '',
+    ].filter(Boolean);
     drawEveryFrame(true);
     const moments = await showEntries(lab, options.show ?? [], listed, problems);
     if (!notDrawn.length) await checkReopening(lab, problems);

@@ -162,7 +162,8 @@ export async function rootThreat(lab: Lab, options: BossOptions, lines: string[]
     }
     lines.push(`rootThreat: ${move}: ${row.join(', ')}`);
     lines.push(`rootThreat: ${move}: what she did, ${did.join('; ')}`);
-    if (options.canary && landed > 0) problems.push(`rootThreat: ${move}: ${fixed(landed * 100, 0)}% landed with her damage taken away`);
+    if (options.canary && landed > 0)
+      problems.push(`rootThreat: ${move}: ${fixed(landed * 100, 0)}% landed with her damage taken away`);
   }
   if (options.canary) problems.push('rootThreat: canary: her damage taken away');
 }

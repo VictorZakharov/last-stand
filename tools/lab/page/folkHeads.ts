@@ -1,6 +1,8 @@
 // `lab folkheads`: Bertram behind his bar and Odo in his shop, each in the head grown for him
-// (src/entities/models/person/): pictured close from each side in every fineness and whole, his skin read for holes, his
-// head against his shoulders, Odo's hat on it, and what he weighs. (Brother Hollis's, at his table and with his scenes, is
+// (src/entities/models/person/): pictured close from each side in every
+// fineness and whole, his skin read for holes, his
+// head against his shoulders, Odo's hat on it, and what he weighs. (Brother
+// Hollis's, at his table and with his scenes, is
 // `lab scholar --grown`.)
 import { Mesh, Vec3 } from './sceneApi.ts';
 import type { Node } from './sceneApi.ts';
@@ -17,12 +19,28 @@ import { G } from '../../../src/state';
 import { headsAcross, takeWhole, type Whole } from './wholeFolk';
 import { wearGrown } from './wearGrown';
 
+/** Villagers and angles to inspect for head and collar fit. */
 export interface FolkHeadsOptions {
-  canary: boolean; cost: boolean; chess: boolean; bodies: boolean; work: boolean; slow: 'late' | 'refused' | null; who: Who | null; sizes: number[];
+  canary: boolean;
+  cost: boolean;
+  chess: boolean;
+  bodies: boolean;
+  work: boolean;
+  slow: 'late' | 'refused' | null;
+  who: Who | null;
+  sizes: number[];
 }
 
 /** One of them, stood in his room. */
-interface Folk { said: string; root: Node; neck: Node; joint: Node; worn: Worn; shoulders: [Node, Node]; walled?: boolean }
+interface Folk {
+  said: string;
+  root: Node;
+  neck: Node;
+  joint: Node;
+  worn: Worn;
+  shoulders: [Node, Node];
+  walled?: boolean;
+}
 
 const MEGABYTE = 1024 * 1024;
 /** Odo's hat: its brim, its crown and its band; how many points its brim's inner edge is (its surface's first row), its
@@ -33,7 +51,8 @@ const HAT = {
   overEyes: [0.03, 0.06], air: 0.016, raised: 0.035, through: 0.001,
 };
 /** how many of his head's heights his shoulders may be apart, from joint to joint (some 1.8 in life; 2.5 on their first
- *  heads, which read as too small in play, and 2.2 on the Bertram the owner chose), and what the canary's head is of his */
+ *  heads, which read as too small in play, and 2.2 on the Bertram the owner
+ * chose), and what the canary's head is of his */
 const ACROSS = { least: 1.7, most: 2.3, small: 0.75 };
 
 const millimetres = (metres: number): string => `${(metres * 1000).toFixed(0)} mm`;
@@ -60,7 +79,8 @@ function level(him: Folk): void {
   him.worn?.real?.body?.frame(0);
 }
 
-/** how squarely he's turned to the hero before he's pictured whole (the cosine), and how long he's waited for (frames) */
+/** how squarely he's turned to the hero before he's pictured whole (the
+ * cosine), and how long he's waited for (frames) */
 const TURNED = { to: 0.7, waited: 1500 };
 
 /** Till his work has him turned to the hero, the room behind the camera: bent to his shelf, he had it in the wall. */
@@ -105,23 +125,39 @@ function hatSaid(him: Folk, problems: string[], raised = 0, seen?: (point: Vec3)
   raise(raised);
   // (read in his head's own frame, whose size is his)
   const seat = hatSeat({ joint, brim, edge: HAT.edge, crown, rings: HAT.rings, band, turn: HAT.turn, ...grown });
-  const [overEyes, through, air, room] = [seat.overEyes, seat.through, seat.air, seat.room].map((metres) => metres * scale);
+  const [overEyes, through, air, room] = [seat.overEyes, seat.through, seat.air, seat.room].map(
+    metres => metres * scale
+  );
   raise(-raised);
   if (seat.point && through > HAT.through) seen?.(joint.localToWorld(seat.point.clone()));
   const [low, high] = HAT.overEyes;
   if (overEyes < low || overEyes > high) problems.push(`${said}'s hat is ${millimetres(overEyes)} over his eyes`);
   if (air > HAT.air) problems.push(`${said}'s hat floats: ${millimetres(air)} of air between its brim and him`);
-  if (through > HAT.through) problems.push(`${said}'s brow or skull comes ${millimetres(through)} out over his hat's brim, ${seat.at}° round`);
+  if (through > HAT.through)
+    problems.push(
+      `${said}'s brow or skull comes ${millimetres(through)} out over his hat's brim, ${seat.at}° round`
+    );
   if (room < 0) problems.push(`the top of ${said}'s head comes ${millimetres(-room)} through his hat's crown`);
-  return `${said}'s hat: its brim ${millimetres(overEyes)} over his eyes, at most ${millimetres(air)} of air between it and him, `
-    + `his skin ${through ? `${millimetres(through)} out over it, ${seat.at}° round` : 'all under it'}, ${millimetres(room)} over the top of his head`;
+  return (
+    `${said}'s hat: its brim ${millimetres(overEyes)} over his eyes, at most ${
+      millimetres(air)
+    } of air between it and him, ` +
+    `his skin ${through ? `${millimetres(through)} out over it, ${seat.at}° round` : 'all under it'}, ` +
+    `${millimetres(room)} over the top of his head`
+  );
 }
 
 /** Whether his head suits his body, his shoulders `heads` of its heights apart. */
 function sizeJudged({ said }: Folk, heads: number, problems: string[]): void {
   const { least, most } = ACROSS;
-  if (heads > most) problems.push(`${said}'s head is too small for his body: his shoulders are ${heads.toFixed(2)} of its heights apart`);
-  if (heads < least) problems.push(`${said}'s head is too large for his body: his shoulders are ${heads.toFixed(2)} of its heights apart`);
+  if (heads > most)
+    problems.push(
+      `${said}'s head is too small for his body: his shoulders are ${heads.toFixed(2)} of its heights apart`
+    );
+  if (heads < least)
+    problems.push(
+      `${said}'s head is too large for his body: his shoulders are ${heads.toFixed(2)} of its heights apart`
+    );
 }
 
 /** Him whole, his head against his shoulders, and in each of `sizes` times it, for choosing one. */
@@ -133,7 +169,8 @@ function wholeSaid(lab: Lab, him: Folk, sizes: number[], moments: Pictured[], pr
     takeWhole(lab, him, `x${size}`, moments);
     const { heads, head, across } = headsAcross(whole);
     if (size === 1) sizeJudged(him, heads, problems);
-    return `${size === 1 ? 'as he is' : `x${size}`} ${heads.toFixed(2)} (${(across * 100).toFixed(0)} cm by ${(head * 100).toFixed(1)})`;
+    return `${size === 1 ? 'as he is' : `x${size}`} ${heads.toFixed(2)} (${(across * 100).toFixed(0)} cm by ` +
+      `${(head * 100).toFixed(1)})`;
   });
   joint.scale.setScalar(was);
   return `${him.said}'s shoulders in his head's heights: ${said.join(', ')}`;
@@ -150,7 +187,11 @@ function canaries(him: Folk, problems: string[]): string {
     },
     'head made small': (found) => {
       joint.scale.setScalar(was * ACROSS.small);
-      sizeJudged(him, headsAcross({ root, joint, shoulders, skin: grownOf(him, / skin$/)[0], eyes: grownOf(him, / eye$/) }).heads, found);
+      sizeJudged(
+        him,
+        headsAcross({ root, joint, shoulders, skin: grownOf(him, / skin$/)[0], eyes: grownOf(him, / eye$/) }).heads,
+        found
+      );
       joint.scale.setScalar(was);
     },
     ...(joint.getObjectByName(HAT.pieces[0]) ? {
@@ -215,8 +256,14 @@ export async function folkHeads(lab: Lab, options: FolkHeadsOptions): Promise<Re
     await turnedToHero(lab, him);
     level(him);
     lines.push(wholeSaid(lab, him, options.sizes, own, problems));
-    const hat = hatSaid(him, problems, 0, (point) => own.push(lab.picture('hat-worst', ['back', 'left', 'right', 'front'],
-      ['where his skin comes out over his brim'], { at: point, distance: 0.45 })));
+    const hat = hatSaid(him, problems, 0, point =>
+      own.push(
+        lab.picture('hat-worst', ['back', 'left', 'right', 'front'], ['where his skin comes out over his brim'], {
+          at: point,
+          distance: 0.45,
+        })
+      )
+    );
     if (hat) lines.push(hat);
     moments.push(...own.map((moment) => ({ ...moment, label: `${who}-${moment.label}` })));
   }

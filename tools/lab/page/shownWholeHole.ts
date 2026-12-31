@@ -2,7 +2,8 @@
 // weren't there yet, never a hole. A picture of the village once came out with its road black: the road lies a finger
 // over the grass, the engine draws every solid thing's depth first, by a small pipeline made in a moment, and its
 // shading after, by the lit shader's whole; with the shading left out, the depth alone hid the grass and nothing was
-// drawn there. A slab laid on the ground as the road is, of a look no other thing has, has its shading held back here, its
+// drawn there. A slab laid on the ground as the road is, of a look no other
+// thing has, has its shading held back here, its
 // depth let through, and its pixels are held to the ground's.
 import { screenArea, type Lab, type Pictured } from './lab';
 import { G } from '../../../src/state';

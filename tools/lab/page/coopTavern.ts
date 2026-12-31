@@ -115,12 +115,31 @@ export interface TavernSeen {
   downSaid: string;
 }
 
+/** Read the tavern state to compare across party members. */
 export function coopTavernSeen(): TavernSeen {
   const tv = G.arena.rooms.tavern?.tavern?.();
-  const c = G.player.casting, drinking = c?.skill.def.ale ? c.t / c.dur : -1;
-  if (!tv) return { places: 'none', clean: 0, sum: 0, count: MUG_COUNT, drinking, myMug: -1, partnerDrinking: false, waiting: -1, choosing: false, partnerHolding: false, doing: '', downable: false, at: '', downSaid: '' };
+  const c = G.player.casting,
+    drinking = c?.skill.def.ale ? c.t / c.dur : -1;
+  if (!tv)
+    return {
+      places: 'none',
+      clean: 0,
+      sum: 0,
+      count: MUG_COUNT,
+      drinking,
+      myMug: -1,
+      partnerDrinking: false,
+      waiting: -1,
+      choosing: false,
+      partnerHolding: false,
+      doing: '',
+      downable: false,
+      at: '',
+      downSaid: '',
+    };
   const me = selfId();
-  // (where a mug is, said alike on both games: a hero's hand by whether it's this game's or not, the bar's place to a cm)
+  // (where a mug is, said alike on both games: a hero's hand by whether
+  // it's this game's or not, the bar's place to a cm)
   const place = (m: (typeof tv.mugs.mugs)[number]) => {
     const p = m.place;
     if (p.at === 'hero') return 'hero';
@@ -131,11 +150,26 @@ export function coopTavernSeen(): TavernSeen {
   const mine = tv.mugs.mugs.find((m) => m.place.at === 'hero' && m.place.who === me);
   const partners = G.players.filter((p) => !p.local);
   return {
-    places: tv.mugs.mugs.map(place).join(' '), clean: counts.clean, sum: counts.total, count: MUG_COUNT, drinking,
-    waiting: waitingMug(tv), choosing: choosingAle(), downable: drinkChoice.downable, downSaid: tv.doing().downSaid,
-    at: (() => { const p = builtRoom('tavern').group.worldToLocal(G.player.pos.clone()); return `${p.x.toFixed(2)}, ${p.z.toFixed(2)}`; })(),
-    partnerHolding: tv.mugs.mugs.some((m) => m.place.at === 'hero' && m.place.who !== me && !!m.held),
-    doing: `${tv.doing().job}: ${tv.doing().step} at ${tv.keeper()?.root.position.x.toFixed(2)},${tv.keeper()?.root.position.z.toFixed(2)} facing ${tv.keeper()?.root.rotation.y.toFixed(2)}`, myMug: mine?.id ?? -1, partnerDrinking: partners.some((p) => !!p.casting?.skill.def.ale) || partnersInTavern().some((p) => !!p.player.casting?.skill.def.ale),
+    places: tv.mugs.mugs.map(place).join(' '),
+    clean: counts.clean,
+    sum: counts.total,
+    count: MUG_COUNT,
+    drinking,
+    waiting: waitingMug(tv),
+    choosing: choosingAle(),
+    downable: drinkChoice.downable,
+    downSaid: tv.doing().downSaid,
+    at: (() => {
+      const p = builtRoom('tavern').group.worldToLocal(G.player.pos.clone());
+      return `${p.x.toFixed(2)}, ${p.z.toFixed(2)}`;
+    })(),
+    partnerHolding: tv.mugs.mugs.some(m => m.place.at === 'hero' && m.place.who !== me && !!m.held),
+    doing: `${tv.doing().job}: ${tv.doing().step} at ${tv.keeper()?.root.position.x.toFixed(2)},` +
+      `${tv.keeper()?.root.position.z.toFixed(2)} facing ${tv.keeper()?.root.rotation.y.toFixed(2)}`,
+    myMug: mine?.id ?? -1,
+    partnerDrinking:
+      partners.some(p => !!p.casting?.skill.def.ale) ||
+      partnersInTavern().some(p => !!p.player.casting?.skill.def.ale),
   };
 }
 

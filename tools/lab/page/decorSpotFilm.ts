@@ -86,9 +86,15 @@ function moveRead(f: Findings, room: Room, what: string, frames: Filmed[]): Move
   const turn = fastestTurn(frames.map((frame) => frame.camera), frames.map((frame) => frame.ahead));
   const met = clearance(room, frames);
   const percent = (share: number): string => `${(share * 100).toFixed(3)}%`;
-  const ends = `(${[frames[0]!.camera, frames.at(-1)!.camera].map((at) => [at.x, at.y, at.z].map((v) => v.toFixed(2)).join(', ')).join(' to ')})`;
-  f.lines.push(`${what} ${ends}: its kick ${percent(moved.kick)} (the point ahead ${percent(ahead.kick)}), its fastest turn `
-    + `${turn.toFixed(2)} degrees a frame${met.length ? `; ${met.join(', ')}` : ', clear of the room'}`);
+  const ends = `(${
+    [frames[0]!.camera, frames.at(-1)!.camera]
+      .map(at => [at.x, at.y, at.z].map(v => v.toFixed(2)).join(', '))
+      .join(' to ')
+  })`;
+  f.lines.push(
+    `${what} ${ends}: its kick ${percent(moved.kick)} (the point ahead ${percent(ahead.kick)}), its fastest turn ` +
+      `${turn.toFixed(2)} degrees a frame${met.length ? `; ${met.join(', ')}` : ', clear of the room'}`
+  );
   const kicked = Math.max(moved.kick, ahead.kick) > KICK_MOST;
   const turned = turn > TURN_MOST;
   const problems: string[] = [];
@@ -106,7 +112,8 @@ function roomNow(): Room {
 /** Every step round the room's spots back to the first by `key` (D clockwise, A the other way: each pair flown the
  *  other way round may take another way), then the close, each read; what each found. */
 async function roundRead(lab: Lab, f: Findings, reader: FilmReader, key = 'd'): Promise<MoveRead[]> {
-  if (!await reader.opened(lab)) return [{ kicked: false, turned: false, met: [], problems: ['the card never opened'] }];
+  if (!(await reader.opened(lab)))
+    return [{ kicked: false, turned: false, met: [], problems: ['the card never opened'] }];
   const room = roomNow();
   const reads: MoveRead[] = [];
   for (let step = 0; step < ROUND_MOST; step++) {

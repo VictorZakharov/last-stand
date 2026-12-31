@@ -37,6 +37,7 @@ import type { WeaponStyle } from '../../../src/types';
  *  way back to the guard after a forehand or a backhand. */
 type Trunk = 'rest' | 'row' | 'back' | 'foreOut' | 'backOut';
 
+/** First-person swing and pose settings. */
 export interface SwingOptions {
   fixture: Fixture;
   /** the swing, by its name in `SWINGS_NAMED` (oneFore, oneBack, twoRest, twoFore, twoBack...), or `all` */

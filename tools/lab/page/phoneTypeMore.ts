@@ -95,7 +95,8 @@ async function badgeRead(lab: Lab, canary: MoreCanary, found: PhoneTypeFound): P
     // (its words as wide as the page lays them: drawn narrower, they were cut or wrapped)
     const laid = who.getBoundingClientRect().width;
     found.lines.push(`  its words drawn ${drawn.w.toFixed(1)} px wide, laid out ${laid.toFixed(1)} on the page`);
-    if (drawn.w < laid - 2) found.problems.push(`badge: its words drawn ${drawn.w.toFixed(1)} px wide, cut from ${laid.toFixed(1)}`);
+    if (drawn.w < laid - 2)
+      found.problems.push(`badge: its words drawn ${drawn.w.toFixed(1)} px wide, cut from ${laid.toFixed(1)}`);
     if (shown !== WAITING) found.problems.push(`badge: says "${shown}", not "${WAITING}"`);
     if (lines > 1.5) found.problems.push(`badge: "${shown}" drawn on ${Math.round(lines)} lines`);
   } finally {

@@ -33,13 +33,19 @@ function track(node: Node) {
     step(i: number) {
       node.getWorldPosition(next).sub(p);
       const change = next.distanceTo(v) * 1000;
-      if (i > 1 && change > peak) { peak = change; when = i; }
+      if (i > 1 && change > peak) {
+        peak = change;
+        when = i;
+      }
       p.add(next);
       v.copy(next);
       node.getWorldQuaternion(turn);
       const angle = turn.angleTo(q) * 180 / Math.PI;
       q.copy(turn);
-      if (angle > spin) { spin = angle; at = i; }
+      if (angle > spin) {
+        spin = angle;
+        at = i;
+      }
     },
     within: (mm: number, degrees: number) => peak <= mm && spin <= degrees,
     report: () => `peak change in step ${peak.toFixed(1)}mm@${when}, turn ${spin.toFixed(1)}deg@${at}`,
@@ -62,7 +68,8 @@ function wristsPast() {
   };
 }
 
-/** The hourglass used as a player does in each view (or `only` one), his hands, his joints and its sand read as he turns
+/** The hourglass used as a player does in each view (or `only` one), his
+ * hands, his joints and its sand read as he turns
  *  it; `film`: his walk up to it and the flip as a clip. */
 export async function turnHourglass(lab: Lab, canary: boolean, film = false, only?: GlassView): Promise<Report> {
   const moments: Pictured[] = [], problems: string[] = [], lines: string[] = [];
@@ -102,10 +109,19 @@ export async function turnHourglass(lab: Lab, canary: boolean, film = false, onl
       problems.push(`${view}: never picked up the hourglass`);
       continue;
     }
-    let missed = 0, raised = 0, grips = 0;
-    const j = hero.model.joints!, hands = hero.model.hands!;
-    const motion = { camera: track(G.camera), glass: track(glass.pivot), right: track(hands.R.vis), left: track(hands.L.vis),
-      elbowR: track(j.elbowR), elbowL: track(j.elbowL) };
+    let missed = 0,
+      raised = 0,
+      grips = 0;
+    const j = hero.model.joints!,
+      hands = hero.model.hands!;
+    const motion = {
+      camera: track(G.camera),
+      glass: track(glass.pivot),
+      right: track(hands.R.vis),
+      left: track(hands.L.vis),
+      elbowR: track(j.elbowR),
+      elbowL: track(j.elbowL),
+    };
     const wrists = wristsPast();
     for (let i = 1; i <= 270; i++) {
       await lab.step(1);
@@ -126,15 +142,25 @@ export async function turnHourglass(lab: Lab, canary: boolean, film = false, onl
         if (grip.curl > 0.4) grips++;
         if ([48, 82, 95, 108, 141].includes(i)) {
           const pos = glass.pivot.getWorldPosition(new Vec3()).project(G.camera);
-          lines.push(`${i}: gap ${(gap * 1000).toFixed(1)} mm, curl ${grip.curl.toFixed(2)}, on screen ${pos.x.toFixed(2)}, ${pos.y.toFixed(2)}`);
+          lines.push(
+            `${i}: gap ${(gap * 1000).toFixed(1)} mm, curl ${grip.curl.toFixed(2)}, on screen ${pos.x.toFixed(2)}, ` +
+            `${pos.y.toFixed(2)}`
+          );
           if (!(Math.abs(pos.x) <= 0.93 && Math.abs(pos.y) <= 0.93)) problems.push(`${view}: glass outside view`);
           if (!film) moments.push(await lab.screenNow(`glass-${view}-${i}`));
         }
       }
     }
     problems.push(...wrists.report(view));
-    lines.push(`${view}: missed by ${(missed * 1000).toFixed(1)} mm, held ${grips} frames, lift ${raised.toFixed(2)}, sand ${before.toFixed(2)} to ${glass.left.toFixed(2)}`);
-    lines.push(Object.entries(motion).map(([key, m]) => key + ' ' + m.report()).join(', '));
+    lines.push(
+      `${view}: missed by ${(missed * 1000).toFixed(1)} mm, held ${grips} frames, lift ${raised.toFixed(2)}, sand ` +
+      `${before.toFixed(2)} to ${glass.left.toFixed(2)}`
+    );
+    lines.push(
+      Object.entries(motion)
+        .map(([key, m]) => key + ' ' + m.report())
+        .join(', ')
+    );
     // At 60 Hz the old release spun the wrist by 179 degrees in a single frame
     // and the first-person arms jumped almost half a metre on camera return.
     for (const key of ['left', 'right', 'elbowR', 'elbowL'] as const) {
@@ -143,7 +169,11 @@ export async function turnHourglass(lab: Lab, canary: boolean, film = false, onl
     if (!motion.camera.within(30, 4)) problems.push(`${view}: camera jumped`);
     if (!motion.glass.within(2, 5)) problems.push(`${view}: glass jumped`);
     if (!(missed < 0.015 && raised > 0.24 && grips === 98)) problems.push(`${view}: missed grip`);
-    if (flippingGlass() || glass.inverted === direction || glass.pivot.getWorldPosition(new Vec3()).distanceTo(home) > 0.001)
+    if (
+      flippingGlass() ||
+      glass.inverted === direction ||
+      glass.pivot.getWorldPosition(new Vec3()).distanceTo(home) > 0.001
+    )
       problems.push(`${view}: failed to return inverted`);
     if (Math.abs(1 - before - glass.left) > 0.05) problems.push(`${view}: lost sand`);
     const pouring = glass.left;

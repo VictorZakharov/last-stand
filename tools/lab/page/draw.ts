@@ -25,6 +25,7 @@ import {
   type CrosshairFrames, type ShotFrames,
 } from './crosshair';
 
+/** Class and shot settings for testing drawn attacks. */
 export interface DrawOptions {
   /** the set-up, its view among it */
   fixture: Fixture;

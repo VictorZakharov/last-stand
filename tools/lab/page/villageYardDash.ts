@@ -128,6 +128,8 @@ export async function dashKeptInYard(lab: Lab, canary: boolean): Promise<Checked
     `yard dashes at ${SLOW_FRAMES} frames a second: ${ends.length - out.length} of ${ends.length} ended inside the `
       + `fence (the yard's frame, half sides ${YARD.halfX} by ${YARD.halfZ}): ${ends.map(place).join('; ')}`,
   ];
-  const problems = out.map((end) => `yard dashes: the ${end.side} dash went through the fence, ending at ${place(end)}`);
+  const problems = out.map(
+    end => `yard dashes: the ${end.side} dash went through the fence, ending at ${place(end)}`
+  );
   return { lines, problems: canary ? [] : problems, caught: canary ? out.length > 0 : null };
 }

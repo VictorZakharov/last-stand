@@ -54,9 +54,11 @@ export async function overCanvasCleared(lab: Lab): Promise<Checked> {
     overFrame.labels = () => send(false);
     const canary = magenta(await outlined(lab, FIRST, 1, 'the canary: handed over as none')) - before;
     overFrame.labels = send;
-    if (first < SHOWN_LEAST) return failed(`the hero's outline showed in ${first} pixels: none was drawn over the frame`);
-    if (!leftOut) return failed('with the hero outlined three\'s canvas is laid over the frame');
-    if (after > first / 20) return failed(`${after} of the first outline's ${first} pixels are left under the next frame's`);
+    if (first < SHOWN_LEAST)
+      return failed(`the hero's outline showed in ${first} pixels: none was drawn over the frame`);
+    if (!leftOut) return failed("with the hero outlined three's canvas is laid over the frame");
+    if (after > first / 20)
+      return failed(`${after} of the first outline's ${first} pixels are left under the next frame's`);
     if (gone > first / 20) return failed(`${gone} of the outline's ${first} pixels are left once it's let go`);
     if (canary > first / 2) return failed(`the canary: none handed to the engine, ${canary} pixels still showed`);
     return passed(`the hero outlined by the engine in ${first} pixels; ${after} left under `

@@ -38,7 +38,8 @@ function wiring(problems: string[]): string[] {
     const cls = CLASSES[id as keyof typeof CLASSES];
     const def = cls?.skills.find((s) => s.impl === impl);
     if (!def) problems.push(`${id}'s Trial skill ${impl} is not among its skills`);
-    return `${id}: ${impl} ${def ? `wired (${def.name}, key ${def.key})` : 'missing (not among its skills in this tree)'}`;
+    return `${id}: ${impl} ` +
+      `${def ? `wired (${def.name}, key ${def.key})` : 'missing (not among its skills in this tree)'}`;
   });
 }
 
@@ -124,9 +125,10 @@ export async function trialReward(lab: Lab, options: TrialRewardOptions): Promis
   // (his class's own skill; where it's missing, a stand-in: the last skill listed on key 3)
   const own = cls.skills.find((s) => s.impl === real);
   const key = own?.key ?? '3';
-  const standIn = own ?? cls.skills.filter((s) => s.key === key).pop();
-  const other = cls.skills.find((s) => s.key !== key && s.key !== 'q' && p.usable(s));
-  if (!standIn || !other) return { text: lines.join('\n'), problems: [`${cls.id}: no skill on key ${key} to stand in`] };
+  const standIn = own ?? cls.skills.filter(s => s.key === key).pop();
+  const other = cls.skills.find(s => s.key !== key && s.key !== 'q' && p.usable(s));
+  if (!standIn || !other)
+    return { text: lines.join('\n'), problems: [`${cls.id}: no skill on key ${key} to stand in`] };
   const heard: Earned[] = [];
   const off = on('skillEarned', (got) => heard.push(got));
   table[cls.id] = standIn.impl;
@@ -136,7 +138,8 @@ export async function trialReward(lab: Lab, options: TrialRewardOptions): Promis
     const rows = document.querySelectorAll('#trials .tr-row');
     for (const entry of rows) {
       const art = entry.querySelector<HTMLElement>('.tr-icon')?.dataset.art;
-      if (!art || !artPicture(art)?.naturalWidth) problems.push(`missing skill icon for ${entry.querySelector('.tr-class')?.textContent}`);
+      if (!art || !artPicture(art)?.naturalWidth)
+        problems.push(`missing skill icon for ${entry.querySelector('.tr-class')?.textContent}`);
     }
     const row = document.querySelector('#trials .tr-row.current');
     const result = row?.querySelector('.tr-result')?.textContent;
@@ -156,9 +159,12 @@ export async function trialReward(lab: Lab, options: TrialRewardOptions): Promis
     const onKey = p.skillAt(key)?.def.impl ?? null;
     p.bind(key, standIn.impl);
     const bound = p.skillAt(key)?.def.impl === standIn.impl;
-    lines.push(`${cls.id}, ${standIn.impl} on ${key}: before a win in his book ${inBook}, on ${key} `
-      + `${onKey ?? 'nothing'}, a binding took it ${bound}`);
-    if (inBook || onKey === standIn.impl || bound) problems.push(`before a win ${standIn.impl} was his (book ${inBook}, key ${onKey}, bound ${bound})`);
+    lines.push(
+      `${cls.id}, ${standIn.impl} on ${key}: before a win in his book ${inBook}, on ${key} ` +
+        `${onKey ?? 'nothing'}, a binding took it ${bound}`
+    );
+    if (inBook || onKey === standIn.impl || bound)
+      problems.push(`before a win ${standIn.impl} was his (book ${inBook}, key ${onKey}, bound ${bound})`);
     p.bind(key, other.impl);
     await lab.step(2);
     // the win
@@ -169,11 +175,16 @@ export async function trialReward(lab: Lab, options: TrialRewardOptions): Promis
     const cookie = loadLoadout(cls, p.gear)[key];
     const nowOn = p.skillAt(key)?.def.impl ?? null;
     const displacedKept = p.known.has(other.impl) && !p.locked(other.impl);
-    lines.push(`won: earned ${got?.def.impl ?? 'nothing'} on ${got?.key ?? '-'}, displacing ${got?.displaced?.impl ?? 'nothing'}; `
-      + `on ${key} now ${nowOn}, saved loadout ${cookie}, saved profile ${JSON.stringify(saved.trialSkills ?? [])}, `
-      + `${other.impl} still his ${displacedKept}`);
-    if (got?.def.impl !== standIn.impl) problems.push(`the win earned ${got?.def.impl ?? 'nothing'}, not ${standIn.impl}`);
-    if (got && got.displaced?.impl !== other.impl) problems.push(`the earning said it displaced ${got.displaced?.impl}, not ${other.impl}`);
+    lines.push(
+      `won: earned ${got?.def.impl ?? 'nothing'} on ${got?.key ?? '-'}, displacing ` +
+      `${got?.displaced?.impl ?? 'nothing'}; ` +
+        `on ${key} now ${nowOn}, saved loadout ${cookie}, saved profile ${JSON.stringify(saved.trialSkills ?? [])}, ` +
+        `${other.impl} still his ${displacedKept}`
+    );
+    if (got?.def.impl !== standIn.impl)
+      problems.push(`the win earned ${got?.def.impl ?? 'nothing'}, not ${standIn.impl}`);
+    if (got && got.displaced?.impl !== other.impl)
+      problems.push(`the earning said it displaced ${got.displaced?.impl}, not ${other.impl}`);
     if (nowOn !== standIn.impl) problems.push(`after the win ${key} fires ${nowOn}, not ${standIn.impl}`);
     if (cookie !== standIn.impl) problems.push(`the saved loadout has ${cookie} on ${key}`);
     if (!saved.trialSkills?.includes(standIn.impl)) problems.push('the saved profile has not earned it');
@@ -192,7 +203,8 @@ export async function trialReward(lab: Lab, options: TrialRewardOptions): Promis
     const second = skillEarnedStep();
     nextSkillEarned();
     lines.push(`Next: step ${second}; Got it: ${skillEarnedStep() === 0 ? 'put away' : 'still up'}`);
-    if (shownAt >= 0 && (second !== 2 || skillEarnedStep() !== 0)) problems.push('its steps went wrong: Next or Got it');
+    if (shownAt >= 0 && (second !== 2 || skillEarnedStep() !== 0))
+      problems.push('its steps went wrong: Next or Got it');
     checkRoster(true);
     // a second win
     wonTrial();
@@ -208,7 +220,12 @@ export async function trialReward(lab: Lab, options: TrialRewardOptions): Promis
       const restored = loadProfile(cls.id);
       const custom = loadLoadout(cls, p.gear)['2'];
       lines.push(`former Moonleap save: ${earnedSkills(restored)} on custom key 2: ${custom}`);
-      if (!earnedSkills(old).includes(real) || earnedSkills(restored).join() !== real || custom !== real || p.known.has('moonleap'))
+      if (
+        !earnedSkills(old).includes(real) ||
+        earnedSkills(restored).join() !== real ||
+        custom !== real ||
+        p.known.has('moonleap')
+      )
         problems.push('the retired skill or its binding did not migrate');
     }
     if (!options.canary) checkPreview(lines, problems);

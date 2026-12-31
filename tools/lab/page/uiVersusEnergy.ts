@@ -69,10 +69,14 @@ export async function energyShown(lab: Lab, foe: Enemy, canary: boolean): Promis
     const made = makeMove(foe, BLINK, aimOpen(foe)) !== null;
     await lab.step(2);
     const after = energyOf(foe);
-    found.lines.push(`versus energy: full ${full}, Blink costs ${cost}, after it ${after.toFixed(1)} (orb ${orbReads()})`);
-    if (!full.startsWith(`${FOE_ENERGY.pool} `)) found.problems.push(`versus: the orb read ${full} as the foe was taken, not full`);
+    found.lines.push(
+      `versus energy: full ${full}, Blink costs ${cost}, after it ${after.toFixed(1)} (orb ${orbReads()})`
+    );
+    if (!full.startsWith(`${FOE_ENERGY.pool} `))
+      found.problems.push(`versus: the orb read ${full} as the foe was taken, not full`);
     if (!made) found.problems.push(`versus: the Blink was never made (${why || 'no spot'})`);
-    else if (after > FOE_ENERGY.pool - cost + 1) found.problems.push(`versus: the Blink cost nothing (${after.toFixed(1)} left)`);
+    else if (after > FOE_ENERGY.pool - cost + 1)
+      found.problems.push(`versus: the Blink cost nothing (${after.toFixed(1)} left)`);
     await stepUntil(lab, () => moveIn(foe, BLINK) <= 0 && !foe.action, WAIT_FRAMES);
     setEnergy(foe, 0);
     await lab.step(2);
@@ -80,9 +84,11 @@ export async function energyShown(lab: Lab, foe: Enemy, canary: boolean): Promis
     const time = G.time;
     const refused = makeMove(foe, BLINK, aimOpen(foe)) === null;
     await lab.step(REFUSED_FRAMES);
-    found.lines.push(`versus energy: at none, the slot ${short ? 'dimmed' : 'lit'}, a press ${refused ? 'refused' : 'made'}`
-      + ` (orb ${orbReads()} after ${(G.time - time).toFixed(2)} s)`);
-    if (!short) found.problems.push('versus: the Blink\'s slot wasn\'t dimmed at no energy');
+    found.lines.push(
+      `versus energy: at none, the slot ${short ? 'dimmed' : 'lit'}, a press ${refused ? 'refused' : 'made'}` +
+        ` (orb ${orbReads()} after ${(G.time - time).toFixed(2)} s)`
+    );
+    if (!short) found.problems.push("versus: the Blink's slot wasn't dimmed at no energy");
     if (!refused) found.problems.push(`versus: ${ENERGY_CANARY.name}`);
   } finally {
     unplant();

@@ -3,7 +3,8 @@
 // (`noCapture` in `node/browser.mjs`: it would take the window), so the page's request is stood in for by a spy of the
 // check's own, which counts each ask and takes or refuses it as a browser would. Checked: a manual Fullscreen control
 // owns its press and click without a second automatic ask; a finger's press asks
-// nothing and its lift asks, a mouse's press asks; refused, the next gesture asks again; taken, the prompt shows, within
+// nothing and its lift asks, a mouse's press asks; refused, the next
+// gesture asks again; taken, the prompt shows, within
 // the window, and is gone after its time; Back to window clicked keeps the choice in its cookie, and the page doesn't
 // ask on the next visit; the prompt stands over the loading screen (its first click asks too). Its canary loses the
 // cookie before that visit, which must be caught asking again.
@@ -83,7 +84,10 @@ async function manualControlOwnsPress(spy: FullScreenSpy, lines: string[], probl
     ['btn-fullscreen', 'pointerdown', 'mouse'], ['btn-full', 'pointerup', 'touch'],
   ] as const) {
     const button = document.getElementById(id);
-    if (!button) { problems.push(`autoFull: no manual ${id} control`); continue; }
+    if (!button) {
+      problems.push(`autoFull: no manual ${id} control`);
+      continue;
+    }
     armAutoFullScreen(true);
     const before = spy.asks;
     button.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType }));
@@ -139,7 +143,9 @@ async function fingerAsks(lab: Lab, spy: FullScreenSpy, lines: string[], problem
   await lab.touchUp();
   await settle();
   const onLift = spy.asks - before - onPress;
-  lines.push(`  a finger: asked ${onPress} as it went down, ${onLift} as it lifted; refused, armed again ${autoFullArmed()}`);
+  lines.push(
+    `  a finger: asked ${onPress} as it went down, ${onLift} as it lifted; refused, armed again ${autoFullArmed()}`
+  );
   if (onPress !== 0) problems.push(`autoFull: a finger's press asked for full screen ${onPress} times`);
   if (onLift !== 1) problems.push(`autoFull: a finger's lift asked for full screen ${onLift} times`);
   if (!autoFullArmed()) problems.push('autoFull: refused, the next gesture would not ask again');
@@ -266,7 +272,8 @@ async function escKept(lab: Lab, canary: boolean, lines: string[], problems: str
     spy.lockable = false;
     const tookOpens = await leftOpens(lab, spy, () => spy.change(null), canary);
     lines.push(`  left on the browser's Esc (no lock): the pause menu opened ${tookOpens}`);
-    if (!tookOpens) problems.push(`autoFull: ${ESC_CANARY.name}, the browser's Esc left full screen and opened nothing`);
+    if (!tookOpens)
+      problems.push(`autoFull: ${ESC_CANARY.name}, the browser's Esc left full screen and opened nothing`);
     const pageOpens = await leftOpens(lab, spy, leaveFullScreen, false);
     lines.push(`  left by the page (Fullscreen, Back to window): the pause menu opened ${pageOpens}`);
     if (pageOpens) problems.push('autoFull: left by the page, the pause menu opened');

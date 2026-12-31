@@ -38,8 +38,10 @@ function placeSeen(wanted: number, tried: Vec3[] = []): Vec3 | null {
     for (let turn = 0; turn < RING.turns; turn++) {
       const angle = (turn / RING.turns) * Math.PI * 2;
       const place = new Vec3(hero.x + Math.cos(angle) * far, hero.y + GLOW.up, hero.z + Math.sin(angle) * far);
-      const around = [0, RING.clear, -RING.clear].flatMap((dx) => [0, RING.clear, -RING.clear].map((dz) => seenShareAt(place.x + dx, place.z + dz)));
-      if (!around.every((seen) => Math.abs(seen - wanted) < 0.01)) continue;
+      const around = [0, RING.clear, -RING.clear].flatMap(dx =>
+        [0, RING.clear, -RING.clear].map(dz => seenShareAt(place.x + dx, place.z + dz))
+      );
+      if (!around.every(seen => Math.abs(seen - wanted) < 0.01)) continue;
       const onScreen = place.clone().project(G.camera);
       const within = Math.abs(onScreen.x) < EDGE && Math.abs(onScreen.y) < EDGE && onScreen.z < 1;
       if (within && !tried.some((other) => other.distanceTo(place) < APART)) return place;
@@ -62,7 +64,15 @@ function hangGlow(place: Vec3): void {
   for (let i = 0; i < GLOW.count; i++) {
     // (half its life gone: past its fade in, whole at once)
     particles.glow.spawn({
-      x: place.x, y: place.y, z: place.z, life: 2e4, age: 1e4, size: GLOW.wide, sizeEnd: GLOW.wide, color, colorEnd: color,
+      x: place.x,
+      y: place.y,
+      z: place.z,
+      life: 2e4,
+      age: 1e4,
+      size: GLOW.wide,
+      sizeEnd: GLOW.wide,
+      color,
+      colorEnd: color,
     });
   }
 }

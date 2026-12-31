@@ -18,7 +18,8 @@ const LOAD_CANARY: Planted = { name: 'Lost the whole plan', what: 'a failing pla
 /** The card table out in a new home and in plans saved before it could move, clear of every other piece (from play:
  *  "table going through another table"), and a seat with no room in front said without refusing the piece. */
 function readCardTable(found: Found): void {
-  if (problem({}) || position({}, 'wordwatch').stored) found.problems.push('A new home has no card table: ' + problem({}));
+  if (problem({}) || position({}, 'wordwatch').stored)
+    found.problems.push('A new home has no card table: ' + problem({}));
   if (hints({}).length) found.problems.push('A new home already has: ' + hints({}).join(', '));
   const plans: Layout[] = [
     { drawers: { x: 4.34, z: -2.3, turn: 0, stored: true } },
@@ -36,8 +37,12 @@ function readCardTable(found: Found): void {
       found.lines.push(`card table beside ${Object.keys(plan).join()}: ${at.x}, ${at.z}`);
     }
   }
-  const desk = position({}, 'reading'), stool = position({}, 'stool');
-  const tight: Layout = { round: { x: stool.x - .75, z: stool.z, turn: 0 }, wordwatch: { x: 0, z: 4.5, turn: 0, stored: true } };
+  const desk = position({}, 'reading'),
+    stool = position({}, 'stool');
+  const tight: Layout = {
+    round: { x: stool.x - 0.75, z: stool.z, turn: 0 },
+    wordwatch: { x: 0, z: 4.5, turn: 0, stored: true },
+  };
   if (problem(tight)) found.problems.push('A seat with no room refused a table: ' + problem(tight));
   if (!hints(tight).some((hint) => hint.includes('Reading stool'))) found.problems.push('No hint for the seat shut in');
   if (!problem({ round: { x: desk.x, z: desk.z, turn: 0 } })) found.problems.push('A table stood inside the desk');

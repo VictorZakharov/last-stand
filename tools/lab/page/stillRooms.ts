@@ -135,7 +135,9 @@ async function eachLight(lights: readonly PointLight[]): Promise<{ lines: string
       const kept = baked / whole;
       const judged = whole >= LIGHT_LEAST;
       const said = judged ? `x${kept.toFixed(2)}` : 'too little in view to judge';
-      lines.push(`    ${named(lights[at])}: ${(whole * 1e4).toFixed(1)} whole, ${(baked * 1e4).toFixed(1)} baked, ${said}`);
+      lines.push(
+        `    ${named(lights[at])}: ${(whole * 1e4).toFixed(1)} whole, ${(baked * 1e4).toFixed(1)} baked, ${said}`
+      );
       if (judged && Math.abs(kept - 1) > LIGHT_OFF) problems.push(`${named(lights[at])}: baked it adds ${said}`);
     }
   } finally {
@@ -144,6 +146,7 @@ async function eachLight(lights: readonly PointLight[]): Promise<{ lines: string
   return { lines, problems };
 }
 
+/** Inspect the room lighting baked for plain quality levels. */
 export async function stillRooms(lab: Lab, command: { canary: boolean }): Promise<Report> {
   await standAt(lab, { biome: 'forest', view: 'top', village: true, heroes: true, hour: HOUR });
   quality.useQuality('verylow');

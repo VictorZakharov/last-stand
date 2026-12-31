@@ -14,6 +14,7 @@ import mage from '../../../src/data/classes/mage';
 import { threadHeal } from '../../../src/combat/skills/lifethread';
 import { setOffWave } from './spawnWaves';
 
+/** Wave and hero settings for measuring incoming damage. */
 export interface TakenOptions {
   fixture: Fixture;
   biomes: BiomeId[];
@@ -143,7 +144,8 @@ function waveLine(read: WaveRead): string {
     + `foes standing; his own most Health ${whole(read.maxLife)}`;
 }
 
-/** The beam's heal a second beside the waves: at each hero's Health and healer's All Damage, unramped and at its most. */
+/** The beam's heal a second beside the waves: at each hero's Health and
+ * healer's All Damage, unramped and at its most. */
 function beamLines(): string[] {
   const def = mage.skills.find((skill) => skill.impl === 'lifethread');
   if (!def) return ['no Lifethread in the mage\'s skills'];

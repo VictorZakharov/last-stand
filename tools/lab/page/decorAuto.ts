@@ -54,7 +54,8 @@ function lineOf(id: DecorId): HTMLElement {
 }
 
 /** Whether `r` lies within the window. */
-const inWindow = (r: DOMRect): boolean => r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
+const inWindow = (r: DOMRect): boolean =>
+  r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
 
 /** How much of a picture is drawn (a share of its pixels not clear). */
 function drawnShare(pic: HTMLCanvasElement): number {
@@ -105,13 +106,17 @@ async function pictureRead(lab: Lab, f: Findings, canary: boolean): Promise<void
   const pic = portraitMade(`curio:${PICTURED}`);
   const share = pic ? drawnShare(pic) : 0;
   const box = boxOf(peekCard());
-  f.lines.push(`the ${PICTURED} pointed at in the list: its picture ${shown ? 'shown' : 'not shown'} after ${frames} frames, `
-    + `${Math.round(share * 100)}% of it drawn, ${box && inWindow(box) ? 'inside' : 'outside'} the window`);
+  f.lines.push(
+    `the ${PICTURED} pointed at in the list: its picture ${shown ? 'shown' : 'not shown'} after ${frames} frames, ` +
+      `${Math.round(share * 100)}% of it drawn, ${box && inWindow(box) ? 'inside' : 'outside'} the window`
+  );
   if (!shown || !img()?.src) f.problems.push(`no picture by the ${PICTURED} pointed at in the curios menu`);
   else if (share < 0.05) f.problems.push(`the ${PICTURED}'s picture is ${Math.round(share * 100)}% drawn`);
   if (shown && box && !inWindow(box)) f.problems.push('the curio\'s picture leaves the window');
   await lab.step(2);
-  f.moments.push(await lab.screen('decor-menu-picture', [`the ${DECOR[PICTURED].name} pointed at: its picture beside it`]));
+  f.moments.push(
+    await lab.screen('decor-menu-picture', [`the ${DECOR[PICTURED].name} pointed at: its picture beside it`])
+  );
   await lab.mouseTo({ x: 2, y: 2 });
   await lab.step(2);
   if (!peekCard().classList.contains('hidden')) {
@@ -164,13 +169,18 @@ async function autoButtonRead(lab: Lab, f: Findings, canary: boolean): Promise<v
   const box = boxAt('.cu-box');
   const title = boxAt('.sm-title');
   const lists = boxAt('.cu-cols');
-  const inWindow = button.left >= 0 && button.top >= 0 && button.right <= innerWidth && button.bottom <= innerHeight;
-  const inBox = button.left >= box.left && button.right <= box.right && button.top >= box.top && button.bottom <= box.bottom;
+  const inWindow =
+    button.left >= 0 && button.top >= 0 && button.right <= innerWidth && button.bottom <= innerHeight;
+  const inBox =
+    button.left >= box.left && button.right <= box.right && button.top >= box.top && button.bottom <= box.bottom;
   const leftSide = button.right <= box.left + box.width / 2 && button.right <= title.left;
   const inRow = auto.closest('.cu-row') !== null;
-  f.lines.push(`Auto-place at ${Math.round(button.left - box.left)},${Math.round(button.top - box.top)} in the menu, `
-    + `${Math.round(button.width)} by ${Math.round(button.height)} px (the title from ${Math.round(title.left - box.left)}, `
-    + `the lists from ${Math.round(lists.top - box.top)} down)`);
+  f.lines.push(
+    `Auto-place at ${Math.round(button.left - box.left)},${Math.round(button.top - box.top)} in the menu, ` +
+      `${Math.round(button.width)} by ${Math.round(button.height)} px (the title from ` +
+      `${Math.round(title.left - box.left)}, ` +
+      `the lists from ${Math.round(lists.top - box.top)} down)`
+  );
   if (!inWindow || !inBox) f.problems.push('Auto-place stands outside the window or the menu');
   if (!leftSide || button.bottom > lists.top) f.problems.push('Auto-place isn\'t at the menu\'s top left');
   if (overlap(button, title) || overlap(button, lists)) f.problems.push('Auto-place covers the title or the lists');
@@ -186,8 +196,11 @@ async function autoRead(lab: Lab, f: Findings, canary: boolean): Promise<void> {
   const auto = menu().querySelector<HTMLButtonElement>('.cu-auto')!;
   if (all.checked) await lab.clickOn(all);
   await lab.step(2);
-  const none = [...menu().querySelectorAll<HTMLInputElement>('.cu-tick input')].every((box) => !box.checked);
-  f.lines.push(`the heading's All untick: every curio unticked ${none ? 'yes' : 'no'}, Auto-place ${auto.disabled ? 'held off' : 'open'}`);
+  const none = [...menu().querySelectorAll<HTMLInputElement>('.cu-tick input')].every(box => !box.checked);
+  f.lines.push(
+    `the heading's All untick: every curio unticked ${none ? 'yes' : 'no'}, Auto-place ` +
+    `${auto.disabled ? 'held off' : 'open'}`
+  );
   if (!none) f.problems.push('the All tick left curios ticked');
   if (!auto.disabled) f.problems.push('Auto-place is open with no curio ticked');
   await lab.clickOn(all);
@@ -216,16 +229,24 @@ async function autoRead(lab: Lab, f: Findings, canary: boolean): Promise<void> {
   const tickedCopies = DECOR_IDS.filter((id) => id !== UNTICKED).reduce((sum, id) => sum + (copies.get(id) ?? 0), 0);
   const want = Math.min(tickedCopies, AUTO_PLACE.spots.length);
   const crowded = crowdedPairs(spots);
-  const off = spots.filter((s) => !AUTO_PLACE.spots.includes(s));
-  const unshown = [...placed].filter(([spot, id]) => {
-    const p = homeDecor().find((piece) => piece.id === id);
-    return !p || p.spot !== spot || !p.piece.visible;
-  }).map(([, id]) => id);
-  const on = (kind: string): number => spots.filter((s) => DISPLAY_SPOTS[s].on === kind).length;
-  f.lines.push(`Auto-place with ${ticked} ticked (the ${UNTICKED} not): ${placed.size} set out (${on('bookcase')} on the bookcases, `
-    + `${on('caseShelf')} among their books, `
-    + `${on('table')} on the table, ${on('mantel')} over the fire, ${on('shelf')} on the shelf, ${on('desk')} on the desk, `
-    + `${on('stack')} on the ledgers), side by side: ${crowded.join(', ') || 'none'}; said "${said()}"`);
+  const off = spots.filter(s => !AUTO_PLACE.spots.includes(s));
+  const unshown = [...placed]
+    .filter(([spot, id]) => {
+      const p = homeDecor().find(piece => piece.id === id);
+      return !p || p.spot !== spot || !p.piece.visible;
+    })
+    .map(([, id]) => id);
+  const on = (kind: string): number => spots.filter(s => DISPLAY_SPOTS[s].on === kind).length;
+  f.lines.push(
+    `Auto-place with ${ticked} ticked (the ${UNTICKED} not): ${placed.size} set out (${
+      on('bookcase')
+    } on the bookcases, ` +
+      `${on('caseShelf')} among their books, ` +
+      `${on('table')} on the table, ${on('mantel')} over the fire, ${on('shelf')} on the shelf, ${
+        on('desk')
+      } on the desk, ` +
+      `${on('stack')} on the ledgers), side by side: ${crowded.join(', ') || 'none'}; said "${said()}"`
+  );
   f.lines.push(`  ${[...placed].map(([spot, id]) => `${id} on ${spot}`).join(', ')}`);
   if (placed.size !== want) f.problems.push(`Auto-place set out ${placed.size} curios, not ${want}`);
   if ([...placed.values()].includes(UNTICKED)) f.problems.push(`Auto-place set out the ${UNTICKED} left unticked`);
@@ -235,16 +256,20 @@ async function autoRead(lab: Lab, f: Findings, canary: boolean): Promise<void> {
   if (crowded.length) f.problems.push(`Auto-place set curios side by side: ${crowded.join(', ')}`);
   if (off.length) f.problems.push(`Auto-place used spots not its own: ${off.join(', ')}`);
   if (unshown.length) f.problems.push(`curios Auto-placed aren't shown on their spots: ${unshown.join(', ')}`);
-  if (!on('bookcase') || !on('table') || on('mantel') < 2) f.problems.push('Auto-place left the bookcases, the table or the mantel bare');
-  if (!on('caseShelf')) f.problems.push('Auto-place set nothing among the bookcases\' books');
+  if (!on('bookcase') || !on('table') || on('mantel') < 2)
+    f.problems.push('Auto-place left the bookcases, the table or the mantel bare');
+  if (!on('caseShelf')) f.problems.push("Auto-place set nothing among the bookcases' books");
   const moved = boxAt('.cu-box');
   if (Math.abs(moved.width - size.width) > 1 || Math.abs(moved.height - size.height) > 1) {
     f.problems.push('the curios menu changed its size with Auto-place');
   }
-  f.moments.push(await lab.screen('decor-menu-auto', ['the menu after Auto-place, the signet ring unticked'], '#curios .cu-box'));
+  f.moments.push(
+    await lab.screen('decor-menu-auto', ['the menu after Auto-place, the signet ring unticked'], '#curios .cu-box')
+  );
 }
 
-/** Out of the menu, a curio on the mantel pointed at from above: its name alone shows. The canary points at the wall. */
+/** Out of the menu, a curio on the mantel pointed at from above: its name
+ * alone shows. The canary points at the wall. */
 async function nameRead(lab: Lab, f: Findings, canary: boolean): Promise<void> {
   const id = arrangementOf(G.profile).get(NAMED_SPOT);
   const piece = homeDecor().find((p) => p.id === id)?.piece;
@@ -273,7 +298,8 @@ async function nameRead(lab: Lab, f: Findings, canary: boolean): Promise<void> {
   f.lines.push(`the ${id} on the ${NAMED_SPOT} pointed at from above: ${named ? `"${words}"` : 'no name'}`
     + (box ? `, ${Math.round(box.width)} by ${Math.round(box.height)} px` : '') + ` (${trophyCardShown().said})`);
   if (named !== id) f.problems.push(`pointed at, the ${id} showed no name`);
-  else if (words !== DECOR[id].name) f.problems.push(`pointed at, the ${id}'s card says "${words}", not its name alone`);
+  else if (words !== DECOR[id].name)
+    f.problems.push(`pointed at, the ${id}'s card says "${words}", not its name alone`);
   f.moments.push(await lab.screen('decor-world-name', [`the ${DECOR[id].name} pointed at: its name`]));
   lab.aim.copy(was);
   await lab.mouseTo({ x: 2, y: 2 });

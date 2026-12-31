@@ -1,5 +1,6 @@
 // What `lab keeperday --parts takes` reads of a hero sat at the tavern's round table: his mug taken up and put down
-// again and again, held for longer and shorter and taken again sooner and later. For one frame the arm's solver gave his
+// again and again, held for longer and shorter and taken again sooner and
+// later. For one frame the arm's solver gave his
 // wrist quite another turn about the mug, 94 degrees off, and in 6 takes of 56 it was as his fingers passed the table's
 // top, 5 cm through it (#1689): `lab wordwatch --service`, two takes a run, saw it in one run and not in the next.
 import { TABLES } from '../../../src/data/tavern';
@@ -22,7 +23,8 @@ const DEGREES = 180 / Math.PI;
 
 type Frames = (most: number, done?: () => boolean) => Promise<number>;
 
-/** The hero's drinking hand read a frame at a time: its lowest finger over the table's top, and its turn since the last. */
+/** The hero's drinking hand read a frame at a time: its lowest finger over
+ * the table's top, and its turn since the last. */
 class DrinkingHand {
   lowest = Infinity;
   turned = 0;
@@ -70,7 +72,8 @@ export async function seatedTakes(hero: Player, room: Room, frames: Frames, cana
   const problems: string[] = [], eased = SEATED_TAKE.eases;
   const cupIs = (state: CupState) => () => tv.cupState() === state;
   const until = async (most: number, done: () => boolean, said: string) => {
-    if (await frames(most, done) < 0) problems.push(`takes: ${said} (${tv.cupState() ?? 'no cup'}, he ${tv.doing().step})`);
+    if ((await frames(most, done)) < 0)
+      problems.push(`takes: ${said} (${tv.cupState() ?? 'no cup'}, he ${tv.doing().step})`);
   };
   fillStools([{ chair: 0, id: 'solo' }]);
   const spot = seatSpot(tableSeat(0)!, x, z, hero.radius)!;
@@ -112,7 +115,10 @@ export async function seatedTakes(hero: Player, room: Room, frames: Frames, cana
     if (!jumped) problems.push('takes canary: his wrist given another turn about the mug for a frame went unseen');
   } else {
     if (jumped) problems.push(`takes: his drinking hand turned ${turned} in a frame, over ${TURNS}`);
-    if (through) problems.push(`takes: his fingers went through the table's top in ${through} of ${takes} takes, to ${lowest}`);
+    if (through)
+      problems.push(
+        `takes: his fingers went through the table's top in ${through} of ${takes} takes, to ${lowest}`
+      );
   }
   const line = `a mug taken up sat, ${takes} times: his fingers at least ${lowest} over the top, `
     + `his hand's turn at most ${turned} in a frame`;

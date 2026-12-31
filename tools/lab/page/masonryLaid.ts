@@ -55,7 +55,8 @@ const FLUSH = { out: 0.008, back: 0.035 } as const;
 const IN_FRONT = 0.09;
 /** how much of a wall may read open before it's a fault (cm²: a crease between two triangles) */
 const TOLERANCE = 8;
-/** how much of it may be broken through before it's a fault (cm²: the tunnel's walls meet the arch's rim in a sliver) */
+/** how much of it may be broken through before it's a fault (cm²: the
+ * tunnel's walls meet the arch's rim in a sliver) */
 const THROUGH = 40;
 /** the share of a stone's face that may read out of its place, or back of it, before the stone is (its worn edges
  *  and the rock heaped against it read so at their rims: a stone set out or back reads so over most of its face) */
@@ -292,14 +293,15 @@ function wallRead(wall: Masonry.LaidWall, mesh: Node): { lines: string[]; faults
   const layout = masonry.readLayout(wall), face = readFace(wall, mesh), faults: string[] = [];
   const cm = (v: number): string => v.toFixed(0);
   const lines = [
-    `${wall.name}: ${layout.stones} stones laid, overlapping ${cm(layout.overlap)} cm²`
-      + `${layout.overlapAt ? ` (most: ${layout.overlapAt})` : ''}, ${layout.holes} cm² of holes wider than a joint`
-      + `${layout.holeAt ? ` (first at ${layout.holeAt.map((v) => v.toFixed(2)).join(', ')})` : ''}`,
-    `  as drawn, ${face.rays} rays: flush ${cm(face.flush)} cm², open ${cm(face.open)}`
-      + `${face.openAt ? ` (${face.openAt})` : ''}, standing out ${cm(face.out)}${face.outAt ? ` (${face.outAt})` : ''}`
-      + `, sunk ${cm(face.sunk)}${face.sunkAt ? ` (${face.sunkAt})` : ''}, behind rock heaped before it ${cm(face.hidden)}`,
-    `  broken through by other things: ${cm(face.through)} cm²`
-      + `${face.throughBy ? ` (${face.throughBy}; first at ${face.throughAt})` : ''}`,
+    `${wall.name}: ${layout.stones} stones laid, overlapping ${cm(layout.overlap)} cm²` +
+      `${layout.overlapAt ? ` (most: ${layout.overlapAt})` : ''}, ${layout.holes} cm² of holes wider than a joint` +
+      `${layout.holeAt ? ` (first at ${layout.holeAt.map(v => v.toFixed(2)).join(', ')})` : ''}`,
+    `  as drawn, ${face.rays} rays: flush ${cm(face.flush)} cm², open ${cm(face.open)}` +
+      `${face.openAt ? ` (${face.openAt})` : ''}, standing out ${cm(face.out)}${face.outAt ? ` (${face.outAt})` : ''}` +
+      `, sunk ${cm(face.sunk)}${face.sunkAt ? ` (${face.sunkAt})` : ''}, behind rock heaped before it ` +
+      `${cm(face.hidden)}`,
+    `  broken through by other things: ${cm(face.through)} cm²` +
+      `${face.throughBy ? ` (${face.throughBy}; first at ${face.throughAt})` : ''}`,
   ];
   if (face.through > THROUGH) faults.push(`${cm(face.through)} cm² of its face is broken through (${face.throughBy})`);
   if (layout.overlap > 0) faults.push(`its stones overlap by ${cm(layout.overlap)} cm²`);

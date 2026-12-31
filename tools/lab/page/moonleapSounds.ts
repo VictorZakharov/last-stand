@@ -48,7 +48,8 @@ export class ClipTap {
   private readonly stop: Stop;
 
   constructor() {
-    for (const [name, clip] of Object.entries(MOON_CLIPS)) if (clip.buffer) this.names.set(clip.buffer, name as ClipName);
+    for (const [name, clip] of Object.entries(MOON_CLIPS))
+      if (clip.buffer) this.names.set(clip.buffer, name as ClipName);
     const prototype = AudioBufferSourceNode.prototype;
     this.start = prototype.start;
     this.stop = prototype.stop;
@@ -154,19 +155,26 @@ export function soundProblems(tap: ClipTap, moments: LeapMoments): string[] {
     problems.push(`the float stopped ${((float.stopped - moments.landed) * 1000).toFixed(0)} ms off her landing`);
   }
   const looses = tap.of('loose');
-  if (looses.length !== moments.loosed) problems.push(`${looses.length} looses heard for ${moments.loosed} moon arrows`);
-  if (looses.some((heard) => Math.abs(heard.rate - 1) > STRAY + 1e-6)) problems.push('a loose strayed past 4% in pitch');
-  if (looses.length > 2 && new Set(looses.map((heard) => heard.rate.toFixed(4))).size === 1) {
+  if (looses.length !== moments.loosed)
+    problems.push(`${looses.length} looses heard for ${moments.loosed} moon arrows`);
+  if (looses.some(heard => Math.abs(heard.rate - 1) > STRAY + 1e-6))
+    problems.push('a loose strayed past 4% in pitch');
+  if (looses.length > 2 && new Set(looses.map(heard => heard.rate.toFixed(4))).size === 1) {
     problems.push('every loose at one pitch');
   }
   const marks = tap.of('mark').length;
-  if (marks === 0 || marks !== moments.marks) problems.push(`the mark heard ${marks} times as it settled ${moments.marks}`);
+  if (marks === 0 || marks !== moments.marks)
+    problems.push(`the mark heard ${marks} times as it settled ${moments.marks}`);
   const onset = MOON_CLIPS.headshot.buffer ? onsetOf(MOON_CLIPS.headshot.buffer) : 0;
   if (tap.of('headshot').length !== moments.heads.length) {
     problems.push(`${tap.of('headshot').length} headshots heard for ${moments.heads.length} dealt`);
   }
-  const late = headshotOffs(tap, moments.heads, onset).filter((off) => Math.abs(off) > ONE_FRAME);
-  if (late.length) problems.push(`${late.length} headshots heard off their hit's frame (by ${late.map((off) => `${Math.round(off * 1000)} ms`).join(', ')})`);
+  const late = headshotOffs(tap, moments.heads, onset).filter(off => Math.abs(off) > ONE_FRAME);
+  if (late.length)
+    problems.push(
+      `${late.length} headshots heard off their hit's frame (by ` +
+      `${late.map(off => `${Math.round(off * 1000)} ms`).join(', ')})`
+    );
   return problems;
 }
 

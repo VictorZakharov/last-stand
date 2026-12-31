@@ -45,7 +45,12 @@ export function crossesRoom(from: readonly [number, number], to: readonly [numbe
 
 /** How much of a cover is left at a pixel of three frames (as played, nothing thinned, the houses hidden): null
  *  where nothing covers the ground. */
-function leftAt(played: Uint8ClampedArray, whole: Uint8ClampedArray, bare: Uint8ClampedArray, at: number): number | null {
+function leftAt(
+  played: Uint8ClampedArray,
+  whole: Uint8ClampedArray,
+  bare: Uint8ClampedArray,
+  at: number
+): number | null {
   let apart = 0;
   let along = 0;
   let span = 0;

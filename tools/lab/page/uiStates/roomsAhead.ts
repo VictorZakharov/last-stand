@@ -10,7 +10,8 @@
 //   in (a chess set across the room is drawn from fewer triangles, world/chessFar.ts: let go as last drawn, the whole
 //   set's 109 thousand stayed on the GPU).
 // `--canary` plants each fault: rooms built wherever he stands (`ROOMS_AHEAD.anywhere`), a hold that builds nothing
-// (`on` off), the hold's leftovers built in one task (`whole`, read on a cold boot, where there's a build left: the lab's
+// (`on` off), the hold's leftovers built in one task (`whole`, read on a
+// cold boot, where there's a build left: the lab's
 // warm one readies every room ahead), a box of a blending of its own in the room once he's in, and nothing let go.
 // A commit without on-demand rooms says so in a line and reads nothing.
 import type { RoomId } from '../../../../src/data/houses';
@@ -50,7 +51,8 @@ const HOLD_MOST = 1800;
 const INSIDE_FRAMES = 30;
 /** rounds of frames given to the fewer triangles the room asks for, at most */
 const DETAIL_ROUNDS = 60;
-/** the longest the browser may be held between two frames as a room opens (ms): a piece is a section of the house, the tavern's 75 at most */
+/** the longest the browser may be held between two frames as a room opens (ms): a piece
+ * is a section of the house, the tavern's 75 at most */
 const WAIT_MOST_MS = 250;
 /** a frame's wait of the browser's own, for the bar's slices and the compiles */
 const FRAME_MS = 16;
@@ -120,7 +122,8 @@ async function drawnWhole(lab: Lab): Promise<Drawn> {
   return drawn;
 }
 
-/** What it's drawn from besides, noted in `drawn`, once the fewer triangles it asked for are made (its chess set's, held
+/** What it's drawn from besides, noted in `drawn`, once the fewer
+ * triangles it asked for are made (its chess set's, held
  *  to them by the caller till he's left). */
 async function noteFewer(lab: Lab, drawn: Drawn): Promise<void> {
   const before = [...drawn.met.values()].filter((name) => name === 'chess set').length;

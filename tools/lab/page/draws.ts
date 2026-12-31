@@ -34,6 +34,7 @@ import { GHOST_COUNT_LAYER } from '../../../src/core/layers';
 import { standIn } from './light';
 import { PIPELINES } from '../../../src/engine/pipelinesAside';
 
+/** Frame settings for identifying the sources of draw calls. */
 export interface DrawsOptions {
   fixture: Fixture;
   /** how many foes stand before the hero (38 by default, the most a wave keeps alive; 0: none) */
@@ -288,7 +289,9 @@ const ALL_PASSES: Pass[] = ['ghosts', 'scene', 'arms', 'shadow', 'other'];
 /** A part's row: its triangles in all, in the scene and in the shadow maps. */
 function weightRow([part, weight]: [string, Record<Pass, number>]): string {
   const all = Math.round(sumOf(weight, ALL_PASSES));
-  return `  ${String(all).padStart(8)}  ${part}  (${Math.round(weight.scene)} scene, ${Math.round(weight.shadow)} shadow)`;
+  return `  ${String(all).padStart(8)}  ${part}  (${Math.round(weight.scene)} scene, ${
+    Math.round(weight.shadow)
+  } shadow)`;
 }
 
 /** A sum over `passes` of a record by pass. */
@@ -635,6 +638,7 @@ export async function inVillage(lab: Lab, [x, z]: readonly [number, number], fac
   faceCamera(facing);
 }
 
+/** Group a frame’s draw calls by their source. */
 export async function draws(lab: Lab, options: DrawsOptions): Promise<Report> {
   if (options.village) return villageDraws(lab, options);
   const count = options.count ?? 38;

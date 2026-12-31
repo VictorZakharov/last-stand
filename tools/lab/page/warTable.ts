@@ -97,7 +97,11 @@ function checkPace(lab: Lab, check: (ok: boolean, problem: string) => void, time
 }
 
 /** Check the rules on live foes and the reward on the lab's own save slot. */
-export async function checkWarTable(lab: Lab, check: (ok: boolean, problem: string) => void, moments: Pictured[]): Promise<void> {
+export async function checkWarTable(
+  lab: Lab,
+  check: (ok: boolean, problem: string) => void,
+  moments: Pictured[]
+): Promise<void> {
   hideSummary();
   for (const options of [{ trial: 'survival' }, { trial: 'gauntlet' }, { trial: 'gauntlet', challenge: 'sight' },
     { knobs: usualKnobs() }]) {

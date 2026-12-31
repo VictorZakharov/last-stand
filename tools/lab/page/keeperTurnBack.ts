@@ -13,7 +13,8 @@ export const TURN_BACK_MOST = 0.15;
 /** the least pace he's called back at (m/s), and the least way he's walked before (m: out round the bar's end into
  *  the room, where the stools are; called back sooner, he was still behind the bar, the tap a step on) */
 const CALLED_AT = 0.8, WALKED_LEAST = 3;
-/** the least of his way still ahead of him as he's called back (m: half a metre from the hearth he finished his walk) */
+/** the least of his way still ahead of him as he's called back (m: half a
+ * metre from the hearth he finished his walk) */
 const AHEAD_LEAST = 1;
 /** the frames given him to finish what he's at (a mug the hero drank from is cleared, washed and shelved first), to
  *  set off at his pace, and to turn back once called */
@@ -54,9 +55,15 @@ export async function turnBack(step: () => Promise<void>, tv: TavernKeeper, keep
   }
   if (!walking) {
     const doing = tv.doing();
-    return { lines: [], problems: [`turn back: sent to the hearth, he never walked at his pace (${doing.job}: ${doing.step})`] };
+    return {
+      lines: [],
+      problems: [`turn back: sent to the hearth, he never walked at his pace (${doing.job}: ${doing.step})`],
+    };
   }
-  const turnedAt = inRoom(keeper), where = `${turnedAt.x.toFixed(2)}, ${turnedAt.z.toFixed(2)}`, heading = tv.doing().facing, pace = tv.doing().speed;
+  const turnedAt = inRoom(keeper),
+    where = `${turnedAt.x.toFixed(2)}, ${turnedAt.z.toFixed(2)}`,
+    heading = tv.doing().facing,
+    pace = tv.doing().speed;
   const ahead = new Vec3(Math.sin(heading), 0, Math.cos(heading));
   callBack();
   let most = 0, back = false;
@@ -66,10 +73,14 @@ export async function turnBack(step: () => Promise<void>, tv: TavernKeeper, keep
     back = on < -0.05;
     await step();
   }
-  const went = `called back at ${where} walking at ${pace.toFixed(2)} m/s, he went on ${(most * 100).toFixed(0)} cm along his way `
-    + `before he came back (${tv.doing().job}: ${tv.doing().step})`;
+  const went =
+    `called back at ${where} walking at ${pace.toFixed(2)} m/s, he went on ${
+      (most * 100).toFixed(0)
+    } cm along his way ` +
+    `before he came back (${tv.doing().job}: ${tv.doing().step})`;
   const problems: string[] = [];
   if (!back) problems.push(`turn back: called back walking, he never came back (${went})`);
-  else if (most > TURN_BACK_MOST) problems.push(`turn back: turned back walking in a loop: ${went}, at most ${TURN_BACK_MOST * 100}`);
+  else if (most > TURN_BACK_MOST)
+    problems.push(`turn back: turned back walking in a loop: ${went}, at most ${TURN_BACK_MOST * 100}`);
   return { lines: [`turn back: ${went}`], problems };
 }

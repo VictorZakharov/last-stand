@@ -1,4 +1,5 @@
-// tools/lab `talk`'s look at the folk's portraits as their cards show them (src/ui/guide/folkPortraits.ts): each made as
+// tools/lab `talk`'s look at the folk's portraits as their cards show them
+// (src/ui/guide/folkPortraits.ts): each made as
 // the game makes it, pictured side by side, and its colour read over the oval's middle, where his face is: how
 // saturated it is and how much of it is blown to white, each held to the other folk's (from play, of Bertram's: "looks
 // oversaturated or burnt: orange skin and hair, blown-out highlights, flat"). Its canary burns a picture's colours.
@@ -22,9 +23,13 @@ const LIT = 0.12;
 export interface PortraitLook { saturation: number; blown: number; light: number }
 
 /** Each of `folk`'s portraits made, read and pictured; `burnt`: the canary's, one picture's colours burnt first. */
-export async function portraitsSeen(lab: Lab, folk: ReadonlyArray<readonly [FolkId, string]>, burnt: FolkId | null = null)
-  : Promise<{ lines: string[]; problems: string[]; moment: Pictured }> {
-  const looks = new Map<FolkId, PortraitLook>(), tiles: Tile[] = [];
+export async function portraitsSeen(
+  lab: Lab,
+  folk: ReadonlyArray<readonly [FolkId, string]>,
+  burnt: FolkId | null = null
+): Promise<{ lines: string[]; problems: string[]; moment: Pictured }> {
+  const looks = new Map<FolkId, PortraitLook>(),
+    tiles: Tile[] = [];
   for (const [id] of folk) {
     await portraitWaited(lab, id);
     const picture = await portrait(id);
@@ -45,10 +50,15 @@ export async function portraitsSeen(lab: Lab, folk: ReadonlyArray<readonly [Folk
     lines.push(`${name}'s portrait: saturation ${look.saturation.toFixed(2)} (${times.toFixed(2)}x the others'), `
       + `${(look.blown * 100).toFixed(1)}% blown, light ${look.light.toFixed(2)}`);
     if (times > PORTRAIT_LOOK_MOST.saturation) {
-      problems.push(`${name}'s portrait is ${times.toFixed(2)}x as saturated as the others' (at most ${PORTRAIT_LOOK_MOST.saturation})`);
+      problems.push(
+        `${name}'s portrait is ${times.toFixed(2)}x as saturated as the others' (at most ` +
+        `${PORTRAIT_LOOK_MOST.saturation})`
+      );
     }
     if (look.blown > PORTRAIT_LOOK_MOST.blown) {
-      problems.push(`${name}'s portrait is ${(look.blown * 100).toFixed(1)}% blown (at most ${PORTRAIT_LOOK_MOST.blown * 100}%)`);
+      problems.push(
+        `${name}'s portrait is ${(look.blown * 100).toFixed(1)}% blown (at most ${PORTRAIT_LOOK_MOST.blown * 100}%)`
+      );
     }
   }
   const moment = { label: 'talk-folk-portraits', tiles, notes: ['the folk\'s portraits as their cards show them'] };

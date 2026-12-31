@@ -63,7 +63,8 @@ export function musicLine(where: string, id: TrackId, problems: string[]): strin
 export function villageMusicLine(problems: string[]): string {
   const fetched = caveFetched();
   if (fetched.length) problems.push(`the cave's music fetched before the way down: ${fetched.join(', ')}`);
-  return `the music in the village: the cave's tracks ${fetched.length ? `fetched (${fetched.join(', ')})` : 'unfetched'}`;
+  return `the music in the village: the cave's tracks ` +
+    `${fetched.length ? `fetched (${fetched.join(', ')})` : 'unfetched'}`;
 }
 
 /** The canary: the chamber read for the Deep's track, which must be told wrong. */

@@ -58,10 +58,15 @@ export function piecesSharing(f: Findings, canary: boolean): void {
       + 'as its picture finished (mark them `userData.shared`)');
   }
   f.lines.push(`curios: no geometry shared between two builds is freed by a picture finishing (${sharing} freed)`);
-  if (canary && sharedFreed(...plantedPair()).length) f.lines.push('canary: a shared geometry unmarked was freed (found)');
+  if (canary && sharedFreed(...plantedPair()).length)
+    f.lines.push('canary: a shared geometry unmarked was freed (found)');
 }
 
 /** Whether the shared geometries' planted fault was caught. */
 export function sharedCanaries(f: Findings): Record<string, boolean> {
-  return { 'a shared geometry freed by a picture': f.lines.some((line) => line.includes('a shared geometry unmarked was freed')) };
+  return {
+    'a shared geometry freed by a picture': f.lines.some(line =>
+      line.includes('a shared geometry unmarked was freed')
+    ),
+  };
 }

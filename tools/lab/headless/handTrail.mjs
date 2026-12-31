@@ -1,5 +1,7 @@
-// `lab keeperday --trail left|right`: one of the keeper's hands frame by frame round the first time in each of his steps
-// it goes into the bar or the back counter, or comes up close against his chest: where it is, how low its fingers hang and where it's sent. The watch says
+// `lab keeperday --trail left|right`: one of the keeper's hands frame by
+// frame round the first time in each of his steps
+// it goes into the bar or the back counter, or comes up close against his chest: where it is, how low its
+// fingers hang and where it's sent. The watch says
 // how far in it went and where; this says how it came there, which is what a fix is made from.
 
 /** the frames kept before a hand goes in, and followed after it */
@@ -19,7 +21,8 @@ export class HandTrail {
   shown = new Set();
   after = 0;
 
-  /** @param {{ side: 'left' | 'right', tops: { x: number, y: number, hx: number, hz: number, z: number }[], Vec3: any }} how */
+  /** @param {{ side: 'left' | 'right', tops: { x: number, y: number, hx:
+   * number, hz: number, z: number }[], Vec3: any }} how */
   constructor({ side, tops, Vec3 }) {
     this.side = side;
     this.tops = tops;
@@ -29,12 +32,24 @@ export class HandTrail {
   read(tv) {
     const keeper = tv.keeper(), room = keeper.root.parent, i = this.side === 'left' ? 0 : 1;
     const place = (node, along = 0) => room.worldToLocal(node.localToWorld(this.at.set(0, -along, 0))).clone();
-    const hand = keeper.handBones[i], wrist = place(i ? keeper.joints.handR : keeper.joints.handL);
-    const tips = hand.f.map((finger) => place(finger.j.at(-1), finger.len.at(-1)));
-    const { job, step } = tv.doing(), goal = tv.body()[this.side], doing = `${job}: ${step}`;
-    const depth = Math.max(...tips.flatMap((tip) => this.tops.map((top) => this.depthInto(tip, top))));
-    this.frames.push({ doing, wrist, low: Math.min(...tips.map((tip) => tip.y)), depth, goal: goal && this.goalOf(goal, room), root: keeper.root });
-    this.frames.at(-1).stands = [keeper.root.position.x, keeper.root.position.z, keeper.root.rotation.y].map((v) => v.toFixed(2)).join(' ');
+    const hand = keeper.handBones[i],
+      wrist = place(i ? keeper.joints.handR : keeper.joints.handL);
+    const tips = hand.f.map(finger => place(finger.j.at(-1), finger.len.at(-1)));
+    const { job, step } = tv.doing(),
+      goal = tv.body()[this.side],
+      doing = `${job}: ${step}`;
+    const depth = Math.max(...tips.flatMap(tip => this.tops.map(top => this.depthInto(tip, top))));
+    this.frames.push({
+      doing,
+      wrist,
+      low: Math.min(...tips.map(tip => tip.y)),
+      depth,
+      goal: goal && this.goalOf(goal, room),
+      root: keeper.root,
+    });
+    this.frames.at(-1).stands = [keeper.root.position.x, keeper.root.position.z, keeper.root.rotation.y]
+      .map(v => v.toFixed(2))
+      .join(' ');
     if (this.after) {
       this.after--;
       this.say(this.frames.at(-1), this.after);
@@ -62,6 +77,9 @@ export class HandTrail {
 
   say(frame, n) {
     if (n % SAID_EVERY) return;
-    console.log(`  ${frame.wrist.toArray().map(cm).join(' ')} | ${cm(frame.low)} ${cm(frame.depth)} | ${frame.goal ?? 'hangs'} | ${frame.stands} ${frame.doing}`);
+    console.log(
+      `  ${frame.wrist.toArray().map(cm).join(' ')} | ${cm(frame.low)} ${cm(frame.depth)} | ` +
+      `${frame.goal ?? 'hangs'} | ${frame.stands} ${frame.doing}`
+    );
   }
 }

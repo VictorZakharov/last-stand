@@ -47,7 +47,8 @@ export function inviteState(): InviteState {
   };
 }
 
-/** One of the invitation's buttons clicked by the mouse (`invite`, `cancel`, `unmake`, `accept`, `refuse`, `kick`, the badge's `draw` and `clear`): the panel
+/** One of the invitation's buttons clicked by the mouse (`invite`, `cancel`, `unmake`, `accept`, `refuse`,
+ * `kick`, the badge's `draw` and `clear`): the panel
  *  opened first for its own. */
 export async function invitePress(lab: Lab, { what }: { what: string }): Promise<void> {
   const inPanel = what === 'invite' || what === 'cancel' || what === 'unmake';
@@ -77,7 +78,10 @@ export async function inviteStep(lab: Lab, { frames, drawn }: { frames: number; 
 
 /** How much a picture an agent was sent shows: its size as decoded, and how far its pixels' brightness ranges
  *  (0 to 255: a blank frame's is 0). */
-export async function invitePictureStats(_lab: Lab, { type, data }: { type: string; data: string }): Promise<{ width: number; height: number; range: number }> {
+export async function invitePictureStats(
+  _lab: Lab,
+  { type, data }: { type: string; data: string }
+): Promise<{ width: number; height: number; range: number }> {
   const blob = await (await fetch(`data:${type};base64,${data}`)).blob();
   const image = await createImageBitmap(blob);
   const canvas = document.createElement('canvas');
@@ -110,10 +114,16 @@ async function pixelsOf(type: string, data: string): Promise<ImageData> {
 }
 
 /** The share of two pictures' middles (the middle third each way, where a placed camera looks) whose pixels differ. */
-export async function invitePictureDiff(_lab: Lab, { type, a, b }: { type: string; a: string; b: string }): Promise<number> {
-  const one = await pixelsOf(type, a), other = await pixelsOf(type, b);
-  if (one.width !== other.width || one.height !== other.height) throw new Error('lab: invite: two pictures of two sizes');
-  let changed = 0, count = 0;
+export async function invitePictureDiff(
+  _lab: Lab,
+  { type, a, b }: { type: string; a: string; b: string }
+): Promise<number> {
+  const one = await pixelsOf(type, a),
+    other = await pixelsOf(type, b);
+  if (one.width !== other.width || one.height !== other.height)
+    throw new Error('lab: invite: two pictures of two sizes');
+  let changed = 0,
+    count = 0;
   for (let y = Math.floor(one.height / 3); y < (one.height * 2) / 3; y++) {
     for (let x = Math.floor(one.width / 3); x < (one.width * 2) / 3; x++) {
       const i = (y * one.width + x) * 4;
@@ -144,7 +154,10 @@ async function frameShown(lab: Lab): Promise<ImageData> {
  * picture asked for and waiting (`inviteApartAsked`). `leak`, the canary: the game's camera left where the agent's
  * stood as its picture was handed over, so the frame's own draw is from there.
  */
-export async function inviteFrameBeside(lab: Lab, { leak }: { leak: boolean }): Promise<{ changed: number; taken: boolean }> {
+export async function inviteFrameBeside(
+  lab: Lab,
+  { leak }: { leak: boolean }
+): Promise<{ changed: number; taken: boolean }> {
   const asked = frameApart.take;
   if (!asked) throw new Error('lab: invite: no picture from a camera of its own is waiting');
   const frozen = time.frozen;

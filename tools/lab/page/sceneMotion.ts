@@ -37,6 +37,7 @@ export async function smoothnessOf(lab: Lab, thing: () => Node): Promise<Smoothn
   return { mean, judder: mean > 1e-6 ? worst / mean : 0, frames: steps.length };
 }
 
+/** Summarise motion smoothness for a cutscene report. */
 export const smoothSaid = (s: Smoothness): string =>
   `mean step ${(s.mean * 100).toFixed(2)} cm a frame, worst second difference ${(s.judder * 100).toFixed(0)}% of it `
   + `over ${s.frames} frames (at most ${JUDDER_MOST * 100}%)`;

@@ -3,7 +3,8 @@
 // step height (`floor + 0.4`), sinking the camera underneath the 1.6 m terrace/portico floor or behind its lip and
 // cutting him off. Checks every stair/facing/pitch/boom combination plus the hall dais edge so the camera stays clear
 // above any floor under it and along its boom, stays steady over real frames, and keeps his head whole in frame.
-// `--canary` ignores elevated floors (`holdCameraFloorHeroOnly`) and verifies both under-floor and lip-blocked spots fail.
+// `--canary` ignores elevated floors (`holdCameraFloorHeroOnly`) and
+// verifies both under-floor and lip-blocked spots fail.
 import { Vec3 } from './sceneApi.ts';
 import type { Lab, Pictured } from './lab';
 import { G } from '../../../src/state';
@@ -108,7 +109,12 @@ function runSweep(): FloorSweep {
         for (const down of PITCHES) {
           for (const boom of BOOMS) {
             settleSpot(x, z, facing, down, boom);
-            recordSpot(read, x, z, `(${x.toFixed(1)}, ${z.toFixed(1)}) facing ${facing.toFixed(2)} down ${down.toFixed(2)}`);
+            recordSpot(
+              read,
+              x,
+              z,
+              `(${x.toFixed(1)}, ${z.toFixed(1)}) facing ${facing.toFixed(2)} down ${down.toFixed(2)}`
+            );
           }
         }
       }
@@ -155,7 +161,8 @@ export async function cameraOverFloors(lab: Lab, canary: boolean): Promise<Light
         const clear = cam.y - groundHeight(cam.x, cam.z);
         const head = new Vec3(sample.x, y + G.player.model.height, sample.z).project(G.camera);
         const inFrame = Math.abs(head.x) <= 1 && Math.abs(head.y) <= 1;
-        const msg = `${sample.label}: clear ${clear.toFixed(2)} m, moved ${moved.toFixed(3)} m, crown ${inFrame ? 'in' : 'out'}`;
+        const msg = `${sample.label}: clear ${clear.toFixed(2)} m, moved ${moved.toFixed(3)} m, crown ` +
+          `${inFrame ? 'in' : 'out'}`;
         lines.push(msg);
         if (clear < LEAST_CLEAR || moved > MOST_A_FRAME || !inFrame) problems.push(msg);
         moments.push(await lab.screen(sample.label, [`clear ${clear.toFixed(2)} m`]));

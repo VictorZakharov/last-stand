@@ -22,6 +22,7 @@ import {
   ClipTap, clipsIn, plantSoundFaults, soundProblems, soundsLine, SOUND_FAULTS, type LeapMoments,
 } from './moonleapSounds';
 
+/** Cast and landing setup for the ranger’s Moonleap. */
 export interface MoonleapOptions {
   fixture: Fixture;
   /** the leap pictured as the player sees it: a strip of its moments and the mark close up */
@@ -294,7 +295,10 @@ async function followLeap(lab: Lab, options: MoonleapOptions, fault: Fault, foll
         result.moments.push(lab.picture(`leap at ${Math.round(at * 100)}%`, hero.eyes ? ['eyes'] : ['top', 'third']));
         // (the float's middle as the player sees it, in the run's view and the page's UI over it: the mark)
         if (at === BLOWS_AT) {
-          if (!hero.eyes) result.moments.push(lab.picture('moonlit bow', ['leftHigh', 'rightHigh'], [], { focus: 'hips', distance: 6 }));
+          if (!hero.eyes)
+            result.moments.push(
+              lab.picture('moonlit bow', ['leftHigh', 'rightHigh'], [], { focus: 'hips', distance: 6 })
+            );
           result.moments.push(await lab.screen('the float on screen'));
           result.moments.push(await lab.screen('the skill bar in the float', [], barMiddle()));
         }
@@ -365,15 +369,24 @@ export async function moonleap(lab: Lab, options: MoonleapOptions): Promise<Repo
       new Vec3(SPOT[0], found.landing.y, SPOT[1])).toFixed(1)} m from where she sprang (her reach ${range} m)`,
     `the mark over a husk ${found.marked} frames of the float`,
     `bow lit ${found.bowLit}, trail visible ${found.wake}, light remaining after landing ${found.lightLeft}`,
-    `moon arrows loosed ${found.loosed}, plain arrows while moon arrows were owed ${found.plain}, headshots ${found.heads}`,
+    `moon arrows loosed ${found.loosed}, plain arrows while moon arrows were owed ${found.plain}, headshots ` +
+    `${found.heads}`,
     `halfway: a husk's strike took ${found.strike.toFixed(0)}, a bolt ${found.bolt.toFixed(0)}`,
     soundsLine(found.tap, found.times),
   ];
   if (!options.canary) return { text: text.join('\n'), problems: missed, moments: found.moments };
   // (the canaries: each fault a leap plants must be among what the checks name)
   const judged = (leapt: Leap) => leapProblems(leapt, { ...options, canary: false }, range, duration);
-  const aloft = caughtBy(judged(await leap(lab, options, 'aloft')), ['strike landed', 'mark never showed', 'plain arrows'], 'her aloft state taken');
-  const sounds = caughtBy(judged(await leap(lab, options, 'sounds')), SOUND_FAULTS, 'the sounds\' faults');
+  const aloft = caughtBy(
+    judged(await leap(lab, options, 'aloft')),
+    ['strike landed', 'mark never showed', 'plain arrows'],
+    'her aloft state taken'
+  );
+  const sounds = caughtBy(judged(await leap(lab, options, 'sounds')), SOUND_FAULTS, "the sounds' faults");
   text.push(aloft.line, sounds.line);
-  return { text: text.join('\n'), problems: [...missed, ...aloft.problems, ...sounds.problems], moments: found.moments };
+  return {
+    text: text.join('\n'),
+    problems: [...missed, ...aloft.problems, ...sounds.problems],
+    moments: found.moments,
+  };
 }

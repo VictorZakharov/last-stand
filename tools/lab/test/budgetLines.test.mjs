@@ -46,5 +46,8 @@ test('the line says each thing\'s reading without it and its drop, the cast\'s t
 
 test('a frame no one thing lowers says so', () => {
   const steady = { whole: 90, without: [{ name: 'hero mage', value: 90 }], castsOwn: { value: 95, count: 1 } };
-  assert.match(breakdownLine(SIXTEENTH, steady, 80), /without no one thing lowers it; without the cast's 1 things together 95 \(\+5\)/);
+  assert.match(
+    breakdownLine(SIXTEENTH, steady, 80),
+    /without no one thing lowers it; without the cast's 1 things together 95 \(\+5\)/
+  );
 });

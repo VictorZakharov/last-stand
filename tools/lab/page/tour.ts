@@ -93,7 +93,10 @@ interface StandRead {
 /** The hero before cottage `cottage`'s door, facing it, seen over his shoulder. */
 async function atDoor(lab: Lab, cottage: Cottage): Promise<void> {
   const [doorX, doorZ] = doorOf(cottage);
-  const out: [number, number] = [doorX + Math.sin(cottage.facing) * DOOR_OUT, doorZ + Math.cos(cottage.facing) * DOOR_OUT];
+  const out: [number, number] = [
+    doorX + Math.sin(cottage.facing) * DOOR_OUT,
+    doorZ + Math.cos(cottage.facing) * DOOR_OUT,
+  ];
   await standAt(lab, { biome: G.arena.biome, view: 'third', village: true, hour: HOUR, at: out });
   // (turned to the door where he stands: `inVillage` again would leave a run already left, its Escape opening the
   // lobby's pause menu, which the next stand's set-up couldn't get past)
@@ -194,7 +197,9 @@ function stands(): Stand[] {
     { name: 'hero selection, the hero in focus outlined', go: heroOutlined },
     { name: 'the hall from above, after hero selection', go: afterHeroSelect },
   ];
-  COTTAGES.forEach((cottage, index) => list.push({ name: `cottage ${index}'s door`, go: (lab) => atDoor(lab, cottage) }));
+  COTTAGES.forEach((cottage, index) =>
+    list.push({ name: `cottage ${index}'s door`, go: lab => atDoor(lab, cottage) })
+  );
   for (const house of Object.values(HOUSES)) {
     // (a room built only as it's first needed and not built: main's side of an A/B builds the Guardian's Deep only as
     // its trial begins, and the lab's boot readies it from #1502 on)

@@ -171,7 +171,14 @@ const WARM_STALL_MS = 30_000;
  * `noOpus`, a browser whose decoder refuses Opus from the page's first script (`opusRefused.mjs`: Safari's before
  * 17.4), so the music meets it as it boots.
  */
-export const LAB_BOOT = Object.freeze({ quality: null, cold: false, first: false, hdr: false, noOpus: false, webgl2: false });
+export const LAB_BOOT = Object.freeze({
+  quality: null,
+  cold: false,
+  first: false,
+  hdr: false,
+  noOpus: false,
+  webgl2: false,
+});
 
 /** the cookie that chose the village while it was a beta a player opted into: the game reads none now, and it is set
  *  for an `--ab` side from before the village was the only lobby, whose page boots the village by it */
@@ -522,7 +529,8 @@ async function insetsOf(devtools, insets) {
 async function keyOf(page, type, key) {
   const devtools = await devtoolsOf(page);
   // (`keyRepeat`: the keyboard's own repeat of a key held, a keydown the page sees with `repeat` set)
-  if (type === 'keyRepeat') await devtools.send('Input.dispatchKeyEvent', { type: 'keyDown', autoRepeat: true, ...keyFields(key) });
+  if (type === 'keyRepeat')
+    await devtools.send('Input.dispatchKeyEvent', { type: 'keyDown', autoRepeat: true, ...keyFields(key) });
   else await devtools.send('Input.dispatchKeyEvent', { type, ...keyFields(key) });
 }
 
@@ -594,6 +602,7 @@ function labPageStamp() {
   return stampOf(['tools/lab/page']);
 }
 
+/** Serve and drive one checkout in a lab comparison. */
 export class Side {
   /**
    * @param name what reports call it
@@ -971,10 +980,12 @@ export class Side {
     // (a probe's `lab.touch`: a finger on the touch controls, which no scripted input reaches)
     await page.exposeFunction('__labTouch', (type, points) => touchOf(page, type, points));
     // (a probe's `lab.click` and `lab.press`: the browser's own handling of a click and a key, its focus with them)
-    const mouse = (type, x, y, deltaY, button, buttons, ctrl) => mouseOf(page, type, x, y, deltaY, button, buttons, ctrl);
+    const mouse = (type, x, y, deltaY, button, buttons, ctrl) =>
+      mouseOf(page, type, x, y, deltaY, button, buttons, ctrl);
     await page.exposeFunction('__labMouse', mouse);
     await page.exposeFunction('__labKey', (type, key) => keyOf(page, type, key));
-    // (a probe's `lab.type`: text put in the focused field as a paste or a phone's keyboard puts it, its input events too)
+    // (a probe's `lab.type`: text put in the focused field as a paste or a
+    // phone's keyboard puts it, its input events too)
     await page.exposeFunction('__labText', (text) => textOf(page, text));
     // (a probe's `lab.compose`: a word a phone's keyboard is still making, shown in the field and not yet committed)
     await page.exposeFunction('__labCompose', (text) => composeOf(page, text));

@@ -59,7 +59,9 @@ export async function stripCanary(lab: Lab): Promise<StripCanaryRead> {
     let plantedPictures: Pictured[];
     [planted, plantedPictures] = await stripPixels(lab);
     if (planted <= STRIP_MOST) {
-      problems.push(`canary: a room's walls read by their terrace's floor, only ${planted} pixels read opened past the room`);
+      problems.push(
+        `canary: a room's walls read by their terrace's floor, only ${planted} pixels read opened past the room`
+      );
       moments.push(...plantedPictures);
     }
   } finally {

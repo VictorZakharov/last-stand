@@ -56,8 +56,9 @@ export async function medallionLit(lab: Lab, stand: () => Promise<void>, moments
     const medallion = medallionPlaced();
     if (!medallion) return { lines, problems: [`medallion: given, with ${clears} cleared, it isn't on its easel`] };
     if (canary) {
-      medallion.traverse((part) => {
-        if (part instanceof Mesh && (part.material as Material).name === 'medallion rim') part.geometry.setDrawRange(0, 0);
+      medallion.traverse(part => {
+        if (part instanceof Mesh && (part.material as Material).name === 'medallion rim')
+          part.geometry.setDrawRange(0, 0);
       });
     }
     const { lit, ruby } = lightsOf(medallion);

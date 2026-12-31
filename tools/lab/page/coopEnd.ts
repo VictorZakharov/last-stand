@@ -375,7 +375,8 @@ const CANARY_NAME = 'Watching '.repeat(60);
 /**
  * The watching bar fitted on `BAR_SCREENS[index]`, the page put on it (`coopBarBack` puts it back), with `canary` a
  * name wider than the window, which must be found past it, and the bar placed with no heed of the touch buttons along
- * the top right (`WATCH_PLACE.clearsButtons`), which must be found lying over them. The engine draws the bar (ui/downedPanels.ts
+ * the top right (`WATCH_PLACE.clearsButtons`), which must be found lying over
+ * them. The engine draws the bar (ui/downedPanels.ts
  * `followWatch`) from the page's texts alone: a canary padding the page's bar, as it did before, was never drawn.
  */
 export async function coopBarFit(lab: Lab, { index, canary = false }: { index: number; canary?: boolean }):

@@ -17,6 +17,7 @@ const BLINK_FRAMES = 3;
 /** frames read for the blinks after the pictures (a picture is 1 frame, the read a frame each) */
 const READ_FRAMES = 60;
 
+/** Recording of the crowd after it reaches the hero. */
 export interface Film {
   moments: Pictured[];
   lines: string[];

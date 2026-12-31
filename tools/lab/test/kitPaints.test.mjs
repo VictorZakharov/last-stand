@@ -12,7 +12,9 @@ globalThis.kitPaintsTest = clock;
 const STAND_INS = {
   '../../core/perfClock': 'export const perfClock = { now: () => globalThis.kitPaintsTest.now };',
   '../../core/tuning': 'export const tunable = (_name, defs) => defs;',
-  '../scale': 'export const SCALE_FITS = { get fitted() { return globalThis.kitPaintsTest.fitted; } }; export const sizeMoving = () => globalThis.kitPaintsTest.moving;',
+  '../scale':
+    'export const SCALE_FITS = { get fitted() { return globalThis.kitPaintsTest.fitted; } }; export const ' +
+    'sizeMoving = () => globalThis.kitPaintsTest.moving;',
   '../domCache': 'export const takeKeptWrites = () => {};',
 };
 registerHooks({

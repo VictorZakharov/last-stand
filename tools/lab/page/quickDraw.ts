@@ -15,6 +15,7 @@ import type { SkillDef } from '../../../src/types';
 import { G } from '../../../src/state';
 import { bindKnown, skillNamed } from './cast';
 
+/** Input settings for Nockshot’s quick arrows. */
 export interface QuickDrawOptions {
   weapon?: string;
   film?: boolean;

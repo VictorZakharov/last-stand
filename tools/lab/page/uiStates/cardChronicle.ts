@@ -1,4 +1,5 @@
-// `lab ui`'s `cardChronicle` state (`../uiKit.ts` `Steps`): the village's card on the chronicle's: the records and the save slots (`../uiVillageCard.ts`).
+// `lab ui`'s `cardChronicle` state (`../uiKit.ts` `Steps`): the village's card on the chronicle's: the records
+// and the save slots (`../uiVillageCard.ts`).
 import { cardCanary, cardChecked, closeCard, openCard } from '../uiVillageCard';
 import type { Steps } from '../uiKit';
 

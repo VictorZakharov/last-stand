@@ -27,6 +27,7 @@ import { goInto, goOut } from './decorStand';
 import type { Lab, Report } from './lab';
 import type { Profile } from '../../../src/types';
 
+/** Save slot conditions for checking curio persistence. */
 export interface CurioSavesOptions {
   /** put back one step's stored save as it was before its keeping, which must be caught */
   canary?: boolean;
@@ -165,8 +166,9 @@ class Steps {
 
 /** Curio `id` bought by the hero in play as the buying card buys it: the least of his gear that pays. */
 function buy(steps: Steps, id: DecorId): void {
-  const pay = payFor(G.profile, id).map((item) => item.id);
-  if (!buyDecor(G.profile, id, pay, Date.now())) throw new Error(`curiosave: ${id} couldn't be bought (${pay.length} pieces)`);
+  const pay = payFor(G.profile, id).map(item => item.id);
+  if (!buyDecor(G.profile, id, pay, Date.now()))
+    throw new Error(`curiosave: ${id} couldn't be bought (${pay.length} pieces)`);
   collectDelivery(G.profile, Infinity);
   steps.keep(arrangementOf(G.profile));
 }
@@ -242,7 +244,9 @@ async function clickWhenShown(lab: Lab, selector: string): Promise<void> {
  *  old, this page's storage). */
 function heardFromAnotherTab(key: string, oldValue: string | null): void {
   const newValue = localStorage.getItem(key);
-  dispatchEvent(new StorageEvent('storage', { key, oldValue, newValue, storageArea: localStorage, url: location.href }));
+  dispatchEvent(
+    new StorageEvent('storage', { key, oldValue, newValue, storageArea: localStorage, url: location.href })
+  );
 }
 
 /** Another tab of the game writing hero `id`'s save with curio `id` bought there and set out on a free spot. */
@@ -286,7 +290,9 @@ async function houseShows(lab: Lab, steps: Steps, name: string): Promise<void> {
   const shown = shownInHouse();
   steps.lines.push(`${name}: the house dressed with ${wordsOf(shown)}`);
   if (!sameMap(shown, steps.kept.shown)) {
-    steps.problems.push(`${name}: walked in, the house is dressed with ${wordsOf(shown)}, kept ${wordsOf(steps.kept.shown)}`);
+    steps.problems.push(
+      `${name}: walked in, the house is dressed with ${wordsOf(shown)}, kept ${wordsOf(steps.kept.shown)}`
+    );
   }
   await goOut(lab);
 }
@@ -306,7 +312,9 @@ export async function curioSaves(lab: Lab, options: CurioSavesOptions): Promise<
 
   await steps.step('bought', () => buy(steps, a));
   await steps.step('bought another', () => buy(steps, b));
-  await steps.step('moved', () => arrange(steps, placed(arrangementOf(G.profile), a, freeSpot(arrangementOf(G.profile)))));
+  await steps.step('moved', () =>
+    arrange(steps, placed(arrangementOf(G.profile), a, freeSpot(arrangementOf(G.profile))))
+  );
   await steps.step('put away', () => arrange(steps, placed(arrangementOf(G.profile), b, null)));
   await houseShows(lab, steps, 'house after putting away');
   await steps.step(`switched to the ${second}`, () => pickHero(lab, second));
@@ -314,7 +322,9 @@ export async function curioSaves(lab: Lab, options: CurioSavesOptions): Promise<
     giveGear(12);
     buy(steps, c);
   });
-  await steps.step(`moved by the ${second}`, () => arrange(steps, placed(arrangementOf(G.profile), a, freeSpot(arrangementOf(G.profile)))));
+  await steps.step(`moved by the ${second}`, () =>
+    arrange(steps, placed(arrangementOf(G.profile), a, freeSpot(arrangementOf(G.profile))))
+  );
   await steps.step(`switched back to the ${first}`, () => pickHero(lab, first));
   await houseShows(lab, steps, 'house after switching back');
   await steps.step('auto-placed', () => arrange(steps, autoPlaced([...slotCopies(G.profile).keys()])));

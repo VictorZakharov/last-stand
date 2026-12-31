@@ -116,7 +116,8 @@ export function endSideView(): void {
 }
 
 /** The crop kept for a strip: a box round the path from `from` `span` m along `way`, `reach` m before and after it,
- *  `DEPTH` m across and `high` m up, as the camera held at the side sees it (read once the camera has drawn a frame from there). */
+ *  `DEPTH` m across and `high` m up, as the camera held at the side sees it
+ * (read once the camera has drawn a frame from there). */
 export function sideClip(from: Vec3, way: Vec3, span: number, reach: number, high: number): Clip {
   const across = new Vec3(way.z, 0, -way.x).normalize();
   const points: Vec3[] = [];

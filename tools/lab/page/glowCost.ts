@@ -32,6 +32,7 @@ import { meshName } from './seen';
 /** the scenes: the hero alone in each view, a party of four close up, the hall of heroes, a fight */
 export type GlowScene = 'top' | 'third' | 'first' | 'party' | 'hall' | 'fight';
 
+/** Rendering setup for timing rarity glow on equipped gear. */
 export interface GlowCostOptions {
   scene: GlowScene;
   biome: BiomeId;
@@ -281,8 +282,10 @@ function apartIn(a: Canvas, b: Canvas): Apart {
     box.bottom = Math.min(box.bottom, y);
     box.top = Math.max(box.top, y);
   }
-  const where = apart ? `across ${box.left.toFixed(2)} to ${box.right.toFixed(2)} of the screen, ${box.bottom.toFixed(2)} to `
-    + `${box.top.toFixed(2)} up it, by up to ${Math.round(most * 255)} levels` : 'nowhere';
+  const where = apart
+    ? `across ${box.left.toFixed(2)} to ${box.right.toFixed(2)} of the screen, ${box.bottom.toFixed(2)} to ` +
+      `${box.top.toFixed(2)} up it, by up to ${Math.round(most * 255)} levels`
+    : 'nowhere';
   return { share: apart / (a.pixels.length / 4), where };
 }
 
@@ -318,8 +321,13 @@ function cpuInTurns(change: (on: boolean) => void, draw: () => void): CpuCost {
   const middle = (values: number[]): number => [...values].sort((x, y) => x - y)[Math.floor(values.length / 2)];
   const apart = times.on.map((on, round) => on - times.off[round]);
   const takes = middle(apart);
-  const spread = middle(apart.map((value) => Math.abs(value - takes)));
-  return { on: middle(times.on), off: middle(times.off), takes, error: (1.2533 * 1.4826 * spread) / Math.sqrt(apart.length) };
+  const spread = middle(apart.map(value => Math.abs(value - takes)));
+  return {
+    on: middle(times.on),
+    off: middle(times.off),
+    takes,
+    error: (1.2533 * 1.4826 * spread) / Math.sqrt(apart.length),
+  };
 }
 
 /** Three's work on a frame (ms) with the glow and another way, what that way saves and how far that may be off. */
@@ -351,8 +359,10 @@ export async function glowCost(lab: Lab, command: GlowCostOptions): Promise<Repo
   useQuality(level);
   const staged = await stage(lab, command);
   const size = renderer.sceneSize(new Vec2());
-  const name = `${scene} (${biome}, ${QUALITY[level].label}, ${staged.heroes.length} hero${staged.heroes.length > 1 ? 'es' : ''} `
-    + `in ${rarity} gear, the scene ${size.x}x${size.y}, ${(size.x * size.y / 1e6).toFixed(2)} Mpx)`;
+  const name =
+    `${scene} (${biome}, ${QUALITY[level].label}, ${staged.heroes.length} hero` +
+    `${staged.heroes.length > 1 ? 'es' : ''} ` +
+    `in ${rarity} gear, the scene ${size.x}x${size.y}, ${((size.x * size.y) / 1e6).toFixed(2)} Mpx)`;
   const dress = (worn: RarityId | null): void => {
     for (const hero of staged.heroes) hero.model.setGear?.(gearAt(hero.gear, worn));
   };
@@ -392,7 +402,8 @@ export async function glowCost(lab: Lab, command: GlowCostOptions): Promise<Repo
       frames[way] = drawFrame(lab);
       counts[way] = drawsOf();
     }
-    // (plain gear read again beside the last: what's still being made of a hero just dressed lands as the browser is let
+    // (plain gear read again beside the last: what's still being made of a
+    // hero just dressed lands as the browser is let
     // go, and held to the first reading, 0.05% of the frame over the shoulder read as the materials')
     draws('plain');
     await drawnWhole(draw);
@@ -440,9 +451,24 @@ export async function glowCost(lab: Lab, command: GlowCostOptions): Promise<Repo
       lines.push(`  the frame's work on the CPU${command.cpu > 1 ? `, the CPU slowed ${command.cpu} times` : ''}:`);
       if (command.cpu > 1) await lab.throttle(command.cpu);
       try {
-        lines.push(cpuLine('on plain gear', cpuInTurns((on) => draws(on ? 'on' : 'plain'), draw)));
-        lines.push(cpuLine('plain gear in the kit\'s own materials', cpuInTurns((on) => draws(on ? 'on' : 'own'), draw)));
-        lines.push(cpuLine('nothing changed (the noise)', cpuInTurns(() => {}, draw)));
+        lines.push(
+          cpuLine(
+            'on plain gear',
+            cpuInTurns(on => draws(on ? 'on' : 'plain'), draw)
+          )
+        );
+        lines.push(
+          cpuLine(
+            "plain gear in the kit's own materials",
+            cpuInTurns(on => draws(on ? 'on' : 'own'), draw)
+          )
+        );
+        lines.push(
+          cpuLine(
+            'nothing changed (the noise)',
+            cpuInTurns(() => {}, draw)
+          )
+        );
       } finally {
         if (command.cpu > 1) await lab.throttle(1);
       }

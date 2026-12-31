@@ -33,6 +33,7 @@ const BAR_SETTLES = 40;
 const ORB_LEAST = 45;
 /** the canaries' plants: a problem's words must hold each one's name */
 export const GEAR_BAR_CANARY = { name: 'bar left under the bag', what: 'the bar left in the window\'s middle' };
+/** Planted fault in the orbs shown beside the open inventory. */
 export const GEAR_ORBS_CANARY = { name: 'orbs aren\'t drawn', what: 'the bar\'s orbs left out' };
 
 /** Whether the bar's row reaches an orb's room past its keys at each end: the orbs have no element of the page's,

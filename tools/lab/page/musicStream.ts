@@ -16,6 +16,7 @@ import { FetchLog, hrefOf } from './fetchLog';
 import { forgetMusicBytes } from '../../../src/core/musicBytes';
 import { WHOLE_TRACKS as WHOLE } from '../../../src/core/music';
 
+/** Playback conditions for checking streamed music. */
 export interface MusicStreamOptions {
   tracks: TrackId[];
   /** plant faults the checks must catch */
@@ -51,7 +52,8 @@ const CANARY_LATE = 37;
 /** the rate the chunks are decoded at for their joins (their own: none resampled) */
 const JOIN_RATE = 48000;
 /** non-zero start time (s) for the WebAudio fader check: lands joins a fraction of a sample past integer frames, as a
- *  live AudioContext does minutes into a session, exposing any GainNode left at its default value (1) before startWhen */
+ *  live AudioContext does minutes into a session, exposing any GainNode
+ * left at its default value (1) before startWhen */
 const FADER_BASE_S = 1.37 + 1e-13;
 /** how many consecutive chunks the WebAudio fader check renders, its constant DC signal, and the largest gain error */
 const FADER_CHUNKS = 5;
@@ -126,7 +128,8 @@ async function faderLine(chunks: Chunks): Promise<{ line: string; clean: boolean
   }
   const clean = worst <= FADER_ERROR_MOST;
   return {
-    line: `WebAudio fader over ${joins.length} joins: max gain error ${(worst / FADER_DC).toFixed(4)}: ${clean ? 'clean' : 'click'}`,
+    line: `WebAudio fader over ${joins.length} joins: max gain error ${(worst / FADER_DC).toFixed(4)}: ` +
+      `${clean ? 'clean' : 'click'}`,
     clean,
   };
 }

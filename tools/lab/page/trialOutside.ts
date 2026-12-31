@@ -239,7 +239,10 @@ function looksOut(hit: Hit): boolean {
 }
 
 /** The stands read in room `id`: its middle, before its stone where it has one, and round the island. */
-export function standsIn(id: RoomId, stoneStand: readonly [number, number] | null): { name: string; at: [number, number] }[] {
+export function standsIn(
+  id: RoomId,
+  stoneStand: readonly [number, number] | null
+): { name: string; at: [number, number] }[] {
   const { wall } = builtRoom(id);
   const stands: { name: string; at: [number, number] }[] = [{ name: 'the middle', at: [0, 0] }];
   if (stoneStand) stands.push({ name: 'before the stone', at: [stoneStand[0], stoneStand[1]] });

@@ -31,7 +31,8 @@ export async function blankCanvas(lab: Lab, bridge: Bridge): Promise<Checked> {
     G.scene.remove(card);
     map.dispose();
   }
-  if (bridge.stats.draws < 10) return failed(`after a blank canvas as a map the engine drew ${bridge.stats.draws} things`);
+  if (bridge.stats.draws < 10)
+    return failed(`after a blank canvas as a map the engine drew ${bridge.stats.draws} things`);
   return passed('a canvas nothing has drawn on is taken as a map');
 }
 
@@ -74,12 +75,16 @@ export async function mapPaintedLate(lab: Lab, bridge: Bridge): Promise<Checked>
     if (first < 1) return failed('a map on a blank canvas was never handed to the engine');
     paint(PAINTED_WIDE);
     const again = await mapsTakenOver(lab, bridge, 3);
-    if (again !== 1) return failed(`a map painted after it was handed over was handed over ${again} times more, not once`);
+    if (again !== 1)
+      return failed(`a map painted after it was handed over was handed over ${again} times more, not once`);
     RUST.tune.mapsBySize = 0;
     paint(PAINTED_WIDE * 2);
     const canary = await mapsTakenOver(lab, bridge, 3);
-    if (canary !== 0) return failed('the canary: with maps kept whatever their size, a repainted one was still handed over');
-    return passed('a map painted after the engine first met it is handed over again, once (the canary: kept as it was)');
+    if (canary !== 0)
+      return failed('the canary: with maps kept whatever their size, a repainted one was still handed over');
+    return passed(
+      'a map painted after the engine first met it is handed over again, once (the canary: kept as it was)'
+    );
   } finally {
     RUST.tune.mapsBySize = 1;
     lab.drawing = drawing;
@@ -103,8 +108,9 @@ const LEADS = 40;
 function cardOnPage(card: Mesh): { x: number; y: number; width: number; height: number } {
   const middle = card.getWorldPosition(new Vec3()).project(G.camera);
   const edge = card.localToWorld(new Vec3(CARD.side / 6, 0, 0)).project(G.camera);
-  const half = Math.max(2, Math.abs(edge.x - middle.x) * innerWidth / 2);
-  const x = ((middle.x + 1) / 2) * innerWidth, y = ((1 - middle.y) / 2) * innerHeight;
+  const half = Math.max(2, (Math.abs(edge.x - middle.x) * innerWidth) / 2);
+  const x = ((middle.x + 1) / 2) * innerWidth,
+    y = ((1 - middle.y) / 2) * innerHeight;
   const side = Math.round(half * 2);
   return { x: Math.round(x - half), y: Math.round(y - half), width: side, height: side };
 }
@@ -118,7 +124,7 @@ async function cardReads(lab: Lab, card: Mesh, label: string): Promise<string> {
   const { data } = await pictureIn(lab, area, label);
   const sum = [0, 0, 0];
   for (let at = 0; at < data.length; at += 4) for (let c = 0; c < 3; c++) sum[c] += data[at + c];
-  const mean = sum.map((total) => total / (data.length / 4));
+  const mean = sum.map(total => total / (data.length / 4));
   const names = ['red', 'green', 'blue'];
   const most = mean.indexOf(Math.max(...mean));
   const others = mean.filter((_, c) => c !== most);
@@ -136,7 +142,8 @@ async function drawnReady(lab: Lab): Promise<void> {
     const unready = PIPELINES.unready;
     await lab.step(3);
     if (PIPELINES.unready === unready && !PIPELINES.compiling) return;
-    if (window.__labClock.realNow() - began > COMPILE_MS) throw new Error(`lab: rustMaps: still compiling after ${COMPILE_MS} ms`);
+    if (window.__labClock.realNow() - began > COMPILE_MS)
+      throw new Error(`lab: rustMaps: still compiling after ${COMPILE_MS} ms`);
     await window.__labClock.realFrame();
   }
 }
@@ -147,7 +154,7 @@ function numbersUnderTaken(map: Texture): Texture[] {
   const { maps } = RUST.bridge as unknown as { maps: { textureId(texture: Texture): number } };
   const own = maps.textureId(map);
   const taken: Texture[] = [];
-  for (let id = 0; id < own;) {
+  for (let id = 0; id < own; ) {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 1;
     const filler = new CanvasTexture(canvas);
@@ -163,7 +170,10 @@ type ReadUntil = (want: 'red' | 'green' | 'blue' | 'none', name: string) => Prom
 /** A card of `material` held before the camera while `read` runs; with materials kept by map ids alone (`byIds`)
  *  from the card's first frame. */
 async function beforeTheCamera<Read>(
-  lab: Lab, material: Material, byIds: boolean, read: (readUntil: ReadUntil) => Promise<Read>,
+  lab: Lab,
+  material: Material,
+  byIds: boolean,
+  read: (readUntil: ReadUntil) => Promise<Read>
 ): Promise<Read> {
   const card = new Mesh(shapes.plane(CARD.side, CARD.side), material);
   // (set before the camera before every frame: early in a run the camera still eases in, and a card set once was
@@ -208,8 +218,14 @@ function fill(canvas: HTMLCanvasElement, colour: string): void {
 
 /** What a card shows as its map is first written and then written again after the engine drew it (`again`'s colour),
  *  each read as the player sees it; with materials kept by map ids alone (`byIds`) from the card's first frame. */
-async function writtenTwice(lab: Lab, again: string, byIds: boolean, label: string): Promise<{
-  first: string; then: string;
+async function writtenTwice(
+  lab: Lab,
+  again: string,
+  byIds: boolean,
+  label: string
+): Promise<{
+  first: string;
+  then: string;
 }> {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 32;
@@ -220,7 +236,7 @@ async function writtenTwice(lab: Lab, again: string, byIds: boolean, label: stri
   };
   write(WRITTEN.first);
   try {
-    return await beforeTheCamera(lab, new UnlitMaterial({ map }), byIds, async (readUntil) => {
+    return await beforeTheCamera(lab, new UnlitMaterial({ map }), byIds, async readUntil => {
       const first = await readUntil('red', `rustcheck-map-${label}-first`);
       write(again);
       const names: Record<string, 'green' | 'blue'> = { [WRITTEN.again]: 'green', [WRITTEN.canary]: 'blue' };
@@ -278,11 +294,14 @@ const LIT_BY_ITSELF = (map: Texture) => ({ map, emissiveMap: map, emissive: 0xff
 /** The materials with a look a card is tried on: the kit's, which look-alikes share (a hero's face, a foe's hide), and
  *  a look of its own with `map` as its material's or as the look's (the village's ground). */
 const LOOKS: { name: string; material: (map: Texture) => Material }[] = [
-  { name: 'the kit\'s look', material: (map) => createKit().std(LIT_BY_ITSELF(map)) },
-  { name: 'a look of its own', material: (map) => rustLook(new LitMaterial(LIT_BY_ITSELF(map)), ownLook('base', PLAIN_HOOKS)) },
+  { name: "the kit's look", material: map => createKit().std(LIT_BY_ITSELF(map)) },
   {
-    name: 'a look\'s own map',
-    material: (map) => rustLook(new LitMaterial(), { ...ownLook('extra', OWN_MAP_HOOKS), maps: [map] }),
+    name: 'a look of its own',
+    material: map => rustLook(new LitMaterial(LIT_BY_ITSELF(map)), ownLook('base', PLAIN_HOOKS)),
+  },
+  {
+    name: "a look's own map",
+    material: map => rustLook(new LitMaterial(), { ...ownLook('extra', OWN_MAP_HOOKS), maps: [map] }),
   },
 ];
 
@@ -292,15 +311,21 @@ function ownLook(name: string, hooks: string): RustLook {
 
 /** What a card of `material` reads once its map, handed over on a blank canvas a pixel wide, is painted green as the
  *  loading workers' maps are: its canvas sized and written, its texture told nothing. */
-async function paintedLate(lab: Lab, made: (map: Texture) => Material, byIds: boolean, label: string): Promise<{
-  blank: string; then: string;
+async function paintedLate(
+  lab: Lab,
+  made: (map: Texture) => Material,
+  byIds: boolean,
+  label: string
+): Promise<{
+  blank: string;
+  then: string;
 }> {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = BLANK_WIDE;
   const map = new CanvasTexture(canvas);
   let taken: Texture[] = [];
   try {
-    return await beforeTheCamera(lab, made(map), byIds, async (readUntil) => {
+    return await beforeTheCamera(lab, made(map), byIds, async readUntil => {
       const blank = await readUntil('none', `rustcheck-late-${label}-blank`);
       taken = numbersUnderTaken(map);
       canvas.width = canvas.height = PAINTED_WIDE;
@@ -330,9 +355,14 @@ export async function lookPaintedLate(lab: Lab): Promise<Checked[]> {
       const held = await paintedLate(lab, material, false, label);
       const canary = await paintedLate(lab, material, true, `${label}-canary`);
       if (held.blank === 'green') checks.push(failed(`${name}: its blank map read green: the check reads nothing`));
-      else if (held.then !== 'green') checks.push(failed(`${name}: a map painted after it was handed over read ${held.then}, not green`));
-      else if (canary.then === 'green') checks.push(failed(`${name}: the canary, kept by map ids alone, still read as painted`));
-      else checks.push(passed(`${name}: a map handed over blank and painted after reads as painted (the canary: ${canary.then})`));
+      else if (held.then !== 'green')
+        checks.push(failed(`${name}: a map painted after it was handed over read ${held.then}, not green`));
+      else if (canary.then === 'green')
+        checks.push(failed(`${name}: the canary, kept by map ids alone, still read as painted`));
+      else
+        checks.push(
+          passed(`${name}: a map handed over blank and painted after reads as painted (the canary: ${canary.then})`)
+        );
     }
     return checks;
   } finally {
@@ -343,7 +373,7 @@ export async function lookPaintedLate(lab: Lab): Promise<Checked[]> {
 /** The maps of their own of the looks shown here (`RustLook.maps`): the village's ground's, its paving's. */
 function looksOwnMaps(): Texture[] {
   const maps = new Set<Texture>();
-  G.scene.traverseVisible((object) => {
+  G.scene.traverseVisible(object => {
     const mesh = object as Mesh;
     if (!mesh.isMesh || Array.isArray(mesh.material)) return;
     const look = lookOf(mesh.material);
@@ -374,12 +404,16 @@ export async function lookTakesItsMapAgain(lab: Lab, bridge: Bridge): Promise<Ch
     await lab.step(2);
     marked(maps);
     const taken = await mapsTakenOver(lab, bridge, 3);
-    if (taken < 1) return failed(`${maps.length} of the looks' own maps were marked changed and the engine took none again`);
+    if (taken < 1)
+      return failed(`${maps.length} of the looks' own maps were marked changed and the engine took none again`);
     RUST.tune.looksByMaps = 0;
     marked(maps);
     const canary = await mapsTakenOver(lab, bridge, 3);
-    if (canary !== 0) return failed(`the canary: with looks asked as first met alone, ${canary} of their maps were still taken`);
-    return passed(`a look's own map marked changed is taken again (${taken} of ${maps.length} here; the canary: none)`);
+    if (canary !== 0)
+      return failed(`the canary: with looks asked as first met alone, ${canary} of their maps were still taken`);
+    return passed(
+      `a look's own map marked changed is taken again (${taken} of ${maps.length} here; the canary: none)`
+    );
   } finally {
     // (the canary left the looks with their maps as they were: asked again, they're taken)
     RUST.tune.looksByMaps = 1;

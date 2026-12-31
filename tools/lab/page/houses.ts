@@ -1,5 +1,6 @@
 // `lab houses`: the village's houses walked into and out of as a player does (`src/game/rooms.ts`, the rooms in
-// `src/world/rooms.ts`, the library's in `src/world/houses/library.ts`): stood at each cottage's door, its name the object
+// `src/world/rooms.ts`, the library's in `src/world/houses/library.ts`):
+// stood at each cottage's door, its name the object
 // near and E taking him in; inside, the village hidden and the room shown, the yard's dummies gone from it, no program
 // compiled, the walls the camera stands outside of cut away from above and none through the close views (the camera
 // kept inside them), a walk at the back wall held in; the house of records' trophies shown for the bosses beaten
@@ -14,7 +15,16 @@ import { boxOf } from './lab';
 import { plantLayout } from './kitPlant';
 import type { Lab, Pictured, Report } from './lab';
 import { G } from '../../../src/state';
-import { doorHouse, HOUSES, ROOM_IDS, insideOf, outsideOf, roomAt, sceneBounds, type RoomId } from '../../../src/data/houses';
+import {
+  doorHouse,
+  HOUSES,
+  ROOM_IDS,
+  insideOf,
+  outsideOf,
+  roomAt,
+  sceneBounds,
+  type RoomId,
+} from '../../../src/data/houses';
 import { objectNear, villageObject } from '../../../src/game/village';
 import { chronicleOf } from '../../../src/game/chronicle';
 import { writeRecords } from '../../../src/game/rooms';
@@ -47,6 +57,7 @@ export interface HousesOptions {
 
 /** the frames a stand settles for, the most frames a door may take to open (a warm-up's bar), and a walk's frames */
 const SETTLE = 15;
+/** Frame count used when following a door transition. */
 export const DOOR_FRAMES = 600;
 const WALK = 150;
 /** how far a hero may come out from where he's put, coming in or going out (m) */
@@ -55,14 +66,27 @@ const PLACED_WITHIN = 0.3;
 const KEPT_IN = 0.1;
 /** Clear lanes (x, m) to the back wall. Both Homestead walks pass under the west end of the loft.
  *  Odo's west aisle ends between his crate and a curio stand. Pass the east end of the counter. */
-const LANES: Partial<Record<RoomId, number>> = { home: -2.95, records: -3.2, tavern: 2.2, library: -2.44, merchant: 2.67 };
+const LANES: Partial<Record<RoomId, number>> = {
+  home: -2.95,
+  records: -3.2,
+  tavern: 2.2,
+  library: -2.44,
+  merchant: 2.67,
+};
 /** where a lane starts (z), where none is clear all the way from the door: the library's, past its reading tables and
  *  between two of the gallery's posts (from the door he slid round a table and met a post dead on) */
 const LANE_FROM: Partial<Record<RoomId, number>> = { library: -1.7 };
 /** how far from its back wall's face a walk down its lane may stop (m): the library's cases stand out from the wall */
-const BACK_STOP: Partial<Record<RoomId, number>> = { home: 0.85, records: 0.85, tavern: 1.0, library: 1.45, merchant: 0.85 };
+const BACK_STOP: Partial<Record<RoomId, number>> = {
+  home: 0.85,
+  records: 0.85,
+  tavern: 1.0,
+  library: 1.45,
+  merchant: 0.85,
+};
 /** the houses of the village, timber rooms of the kit's, each come into by a door of its own: the stone chamber under
- *  the ruins and the Deep behind it are `lab trials`', Highwarden's ward and keep `lab castle`'s and `npm run castle`'s */
+ *  the ruins and the Deep behind it are `lab trials`', Highwarden's ward
+ * and keep `lab castle`'s and `npm run castle`'s */
 const KIT_ROOMS: readonly RoomId[] = ROOM_IDS.filter((id) => !HOUSES[id].way && !HOUSES[id].from);
 /** how far a yard dummy may stand from its spot after a visit (m): the lobby's foes stand in the village's frame, and
  *  kept in the room's walls as he stood inside, they were shoved into its corner by the fountain and left there */
@@ -228,8 +252,12 @@ const cutAway = ownCutNow;
 function cutAwayProblems(id: RoomId, view: ViewMode): string[] {
   const cut = cutAway(id);
   const fixtures = roomGroup(id).children.filter(child => child.name === 'chandelier');
-  const wrongFixtures = fixtures.filter(f => f.visible !== (view !== 'top') || !f.children.some(child => (child as Mesh).isMesh));
-  const lighting = wrongFixtures.length ? [`${id} in ${view}: chandelier visibility wrong or hardware merged into the room`] : [];
+  const wrongFixtures = fixtures.filter(
+    f => f.visible !== (view !== 'top') || !f.children.some(child => (child as Mesh).isMesh)
+  );
+  const lighting = wrongFixtures.length
+    ? [`${id} in ${view}: chandelier visibility wrong or hardware merged into the room`]
+    : [];
   if (view === 'top') {
     const missing = ['front', 'ceiling'].filter((name) => !cut.includes(name));
     const wrong = cut.filter((name) => name === 'back');
@@ -344,7 +372,11 @@ async function codexProblems(lab: Lab, moments: Pictured[]): Promise<string[]> {
 /** Brother Hollis talked to by E at his table: seated, the talk card up within the window with what he says and any
  *  replies, and Esc ending it. `plant`:
  *  the card made wider than the window, which must be found (returned as `caught`). */
-async function scholarProblems(lab: Lab, moments: Pictured[], plant: boolean): Promise<{ problems: string[]; caught: boolean }> {
+async function scholarProblems(
+  lab: Lab,
+  moments: Pictured[],
+  plant: boolean
+): Promise<{ problems: string[]; caught: boolean }> {
   const problems: string[] = [];
   const room = builtRoom('library');
   if (!room.folk?.()) problems.push('the library has no scholar seated');
@@ -362,8 +394,11 @@ async function scholarProblems(lab: Lab, moments: Pictured[], plant: boolean): P
   const unplant = plant ? await plantLayout(lab, box, { width: innerWidth * 2 }) : null;
   await lab.step(3);
   if (card.classList.contains('hidden')) problems.push('E at the scholar opened no talk');
-  const within = (r: DOMRect) => r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
-  const outside = (what: string, r: DOMRect) => `${what} leaves the window: ${r.left.toFixed(0)},${r.top.toFixed(0)} to ${r.right.toFixed(0)},${r.bottom.toFixed(0)}`;
+  const within = (r: DOMRect) =>
+    r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
+  const outside = (what: string, r: DOMRect) =>
+    `${what} leaves the window: ${r.left.toFixed(0)},${r.top.toFixed(0)} to ${r.right.toFixed(0)},` +
+    `${r.bottom.toFixed(0)}`;
   const boxAt = boxOf(box);
   const caught = plant && !within(boxAt);
   if (!within(boxAt) && !plant) problems.push(outside('the talk card', boxAt));
@@ -435,7 +470,8 @@ async function visit(lab: Lab, id: RoomId, view: ViewMode, plants: Plants, momen
   const into = insideOf(id);
   const placed = Math.hypot(G.player.pos.x - into.x, G.player.pos.z - into.z);
   // (a room within another's is walked into through its open doorway, where he comes out by it: `throughDoorway`)
-  if (!within && placed > PLACED_WITHIN) problems.push(`${id}: he came in ${placed.toFixed(2)} m from the door's inside`);
+  if (!within && placed > PLACED_WITHIN)
+    problems.push(`${id}: he came in ${placed.toFixed(2)} m from the door's inside`);
   if (villageShown()) problems.push(`${id}: the village is drawn inside the room`);
   if (!roomShown(id)) problems.push(`${id}: the room isn't shown`);
   const seenFoes = G.enemies.filter((e) => e.model.kit.u.uDissolve.value < 1).length;
@@ -473,7 +509,8 @@ async function visit(lab: Lab, id: RoomId, view: ViewMode, plants: Plants, momen
     }));
   }
   if (id === 'library' && view === 'third') {
-    // (the name board and banner's feet clear of the wainscot's rail, close enough to judge what the player met in #990)
+    // (the name board and banner's feet clear of the wainscot's rail,
+    // close enough to judge what the player met in #990)
     moments.push(lab.picture('houses-library-boards', ['back'], [], {
       at: new Vec3(0, 1.35, -4.1), distance: 3,
     }));
@@ -484,7 +521,8 @@ async function visit(lab: Lab, id: RoomId, view: ViewMode, plants: Plants, momen
     lines.push(boomed.line);
     problems.push(...boomed.problems);
   }
-  // (from above, the wheel turned out and in as far as it goes, before any card opens over the room: the zoom kept to the room's)
+  // (from above, the wheel turned out and in as far as it goes, before any card
+  // opens over the room: the zoom kept to the room's)
   const zoomed = view === 'top' ? await zoomInRoom(lab, id, moments, canary) : null;
   if (zoomed) {
     lines.push(zoomed.line);
@@ -543,7 +581,8 @@ async function visit(lab: Lab, id: RoomId, view: ViewMode, plants: Plants, momen
   const outAt = Math.hypot(G.player.pos.x - out.x, G.player.pos.z - out.z);
   if (outAt > PLACED_WITHIN) problems.push(`${id}: he came out ${outAt.toFixed(2)} m from before its door`);
   if (!villageShown()) problems.push(`${id}: out of it, the village isn't shown`);
-  // (planted for this read alone, no frame drawn with it: the arena's own check says such a frame an error of the page's)
+  // (planted for this read alone, no frame drawn with it: the arena's own
+  // check says such a frame an error of the page's)
   if (canary) builtRoom(id).group.visible = true;
   const leftShown = roomShown(id);
   if (canary) builtRoom(id).group.visible = false;
@@ -572,7 +611,8 @@ async function visit(lab: Lab, id: RoomId, view: ViewMode, plants: Plants, momen
 const TOUCH = 0.01;
 /** how far the canary lifts a chandelier (m: its wheel's candles into the beam over it, as they stood before) */
 const LIFTED = 0.25;
-/** the wainscot rail's top up a room's wall (m): the wainscot's 1.05 plus its rail's 0.07 (`shell` in world/rooms.ts) */
+/** the wainscot rail's top up a room's wall (m): the wainscot's 1.05 plus
+ * its rail's 0.07 (`shell` in world/rooms.ts) */
 const RAIL_TOP = 1.12;
 /** how far under the ceiling a cross beam's underside is (m: `CROSS_UNDER` in world/rooms.ts) */
 const BEAM_UNDER = 0.26;
@@ -628,9 +668,12 @@ function fixturesClear(canary: boolean): { lines: string[]; problems: string[]; 
       through += parts.filter((part) => beams.some((beam) => beam.intersectsBox(part))).length;
     }
     const note = lifted ? ' (lifted: the canary)' : '';
-    lines.push(`fixtures: the ${id}'s ${fixtures.length} chandelier(s), ${through} part(s) into the ceiling's beams${note}`);
+    lines.push(
+      `fixtures: the ${id}'s ${fixtures.length} chandelier(s), ${through} part(s) into the ceiling's beams${note}`
+    );
     if (lifted) caught = through > 0;
-    else if (through) problems.push(`fixtures: the ${id}'s chandelier runs into the ceiling's beams (${through} parts)`);
+    else if (through)
+      problems.push(`fixtures: the ${id}'s chandelier runs into the ceiling's beams (${through} parts)`);
   }
   // (the tavern's sign against the same beams: absent on a commit before it was named, so an A/B's main side skips it)
   const sign = builtRoom('tavern').group.getObjectByName('tavern-sign');
@@ -664,21 +707,33 @@ function fixturesClear(canary: boolean): { lines: string[]; problems: string[]; 
     const beams = partBoxes(ceiling).map((box) => shrunk(box, TOUCH));
     const through = parts.filter((part) => beams.some((beam) => beam.intersectsBox(part))).length;
     // (the wainscot's rail tops out 1.12 m up the wall, the beams' undersides at the room's height less 0.26)
-    const foot = Math.min(...parts.map((part) => part.min.y));
-    const head = Math.max(...parts.map((part) => part.max.y));
-    const under = foot < RAIL_TOP + TOUCH, over = head > HOUSES.library.high - BEAM_UNDER - TOUCH;
-    lines.push(`fixtures: the library's boards ${through} part(s) into the ceiling's beams, foot at ${foot.toFixed(2)} m, head at ${head.toFixed(2)} m`
-      + `${canary ? ' (sunk: the canary)' : ''}`);
+    const foot = Math.min(...parts.map(part => part.min.y));
+    const head = Math.max(...parts.map(part => part.max.y));
+    const under = foot < RAIL_TOP + TOUCH,
+      over = head > HOUSES.library.high - BEAM_UNDER - TOUCH;
+    lines.push(
+      `fixtures: the library's boards ${through} part(s) into the ceiling's beams, foot at ${
+        foot.toFixed(2)
+      } m, head at ${
+        head.toFixed(2)
+      } m` +
+        `${canary ? ' (sunk: the canary)' : ''}`
+    );
     if (canary) boardsCaught = under;
     else {
       if (through) problems.push(`fixtures: the library's boards run into the ceiling's beams (${through} parts)`);
-      if (under) problems.push(`fixtures: the library's boards hang into the wainscot's rail (foot at ${foot.toFixed(2)} m)`);
-      if (over) problems.push(`fixtures: the library's boards run into the ceiling's beams (head at ${head.toFixed(2)} m)`);
+      if (under)
+        problems.push(
+          `fixtures: the library's boards hang into the wainscot's rail (foot at ${foot.toFixed(2)} m)`
+        );
+      if (over)
+        problems.push(`fixtures: the library's boards run into the ceiling's beams (head at ${head.toFixed(2)} m)`);
     }
   } else if (canary) boardsCaught = false;
   return { lines, problems, caught: caught && signCaught && boardsCaught };
 }
 
+/** Walk through village entrances and check the rooms on both sides. */
 export async function houses(lab: Lab, options: HousesOptions): Promise<Report> {
   await toVillage(lab);
   if (!G.arena.rooms) return { text: 'no houses: the lobby is not the village', problems: ['no rooms built'] };
@@ -724,15 +779,23 @@ export async function houses(lab: Lab, options: HousesOptions): Promise<Report> 
     ...spawned.flatMap((s) => s.problems)];
   if (!options.canary) return { text: lines.join('\n'), problems, moments };
   const talked = visits.find((v, i) => VISITS[i].id === 'library' && VISITS[i].view === 'third');
-  const framed = visits[VISITS.findIndex((at) => at.id === FRAMED)];
-  const caught = visits[0].caught === true && framed.caught === true && talked?.caught === true && fixtures.caught
-    && plaster.caught;
-  lines.push(`canary: ${caught ? 'caught' : 'missed'} (the dummies kept in the room's `
-    + 'walls, the room left drawn going out, a tap through a door made a press, the zoom '
-    + `let go in a room: ${visits[0].caught ? 'found' : 'unseen'}; `
-    + `a sheet in the front door's frame: ${framed.caught ? 'found' : 'unseen'}; `
-    + `the scholar's talk card wider than the window and the library's camera read out past its front wall: ${talked?.caught ? 'found' : 'unseen'}; `
-    + `a chandelier lifted, the tavern sign returned and the library boards sunk into their beams and rail: ${fixtures.caught ? 'found' : 'unseen'}; `
-    + `a plaster face slid along its wall and one tinted, in every room: ${plaster.caught ? 'found' : 'unseen'})`);
+  const framed = visits[VISITS.findIndex(at => at.id === FRAMED)];
+  const caught =
+    visits[0].caught === true &&
+    framed.caught === true &&
+    talked?.caught === true &&
+    fixtures.caught &&
+    plaster.caught;
+  lines.push(
+    `canary: ${caught ? 'caught' : 'missed'} (the dummies kept in the room's ` +
+      'walls, the room left drawn going out, a tap through a door made a press, the zoom ' +
+      `let go in a room: ${visits[0].caught ? 'found' : 'unseen'}; ` +
+      `a sheet in the front door's frame: ${framed.caught ? 'found' : 'unseen'}; ` +
+      `the scholar's talk card wider than the window and the library's camera read out past its front wall: ` +
+      `${talked?.caught ? 'found' : 'unseen'}; ` +
+      `a chandelier lifted, the tavern sign returned and the library boards sunk into their beams and rail: ` +
+      `${fixtures.caught ? 'found' : 'unseen'}; ` +
+      `a plaster face slid along its wall and one tinted, in every room: ${plaster.caught ? 'found' : 'unseen'})`
+  );
   return { text: lines.join('\n'), problems: caught ? [] : ['canary: a planted fault went unseen'], moments };
 }

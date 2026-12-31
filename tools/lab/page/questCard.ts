@@ -68,7 +68,8 @@ export async function cardOnScreen(lab: Lab, hideForCanary = false): Promise<Car
 export function cardLine(where: string, card: CardSeen): string {
   const box = card.box;
   const at = box ? ` at ${Math.round(box.x)},${Math.round(box.y)} ${Math.round(box.w)}x${Math.round(box.h)}` : '';
-  return `card ${where}: ${card.seen ? 'drawn' : 'NOT DRAWN'} (${card.changed} pixels of the frame changed, ${card.moving} by the world alone${at})`;
+  return `card ${where}: ${card.seen ? 'drawn' : 'NOT DRAWN'} (${card.changed} pixels of the frame changed, ` +
+    `${card.moving} by the world alone${at})`;
 }
 
 /** What's wrong with the card's reading where it must show: none when it's seen, the canary's own when it's planted

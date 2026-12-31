@@ -3,7 +3,8 @@
 // grass"). Low spreads the blades twice as far apart, each twice as wide (`grassSpread`, `setGrassSpread` in
 // meadow.ts): the vertices the grass shades a frame are counted on each level, those its rings list at the share of
 // blades the engine's pass keeps (Bulwark's gpu/placed.rs: counted as listed, they read the blades it drops too, Low
-// 191% of High from above), and Low must shade at most a third of High's; the switch, there and back, must compile no program.
+// 191% of High from above), and Low must shade at most a third of High's; the
+// switch, there and back, must compile no program.
 // Very low spreads them four times as far (from play, a laptop's integrated GPU at 5 frames a second over the shoulder
 // with a sixteenth of its pixels drawn: the grass was 296k of the frame's 534k triangles) and must shade at most a
 // tenth of High's. Each is pictured. `canary` leaves the blades as close as High's on Low, which must be found.

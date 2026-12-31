@@ -43,7 +43,8 @@ function noted(id: number, what: string): void {
 }
 
 /** A look's call said: with its picture's place in the atlas or without one. */
-const lookSaid = (look: Float32Array): string => (Number.isNaN(look[18]) ? 'no picture' : `picture ${look[18].toFixed(3)}`);
+const lookSaid = (look: Float32Array): string =>
+  Number.isNaN(look[18]) ? 'no picture' : `picture ${look[18].toFixed(3)}`;
 
 /** the handles whose calls are noted */
 const watched = new WeakSet<object>();
@@ -115,7 +116,11 @@ export function staleLooks(selector: string): { texts: number; stale: string[] }
     texts++;
     const now = lookFloats(panel.fullLook(), uiScales[panel.scaled]);
     const differs = apartAt(now, last);
-    if (differs.length) stale.push(`panel ${panel.id} "${panel.said.slice(0, 40)}" (${differs.slice(0, 4).join(', ')}; its calls: ${history.get(panel.id)?.join(', ')})`);
+    if (differs.length)
+      stale.push(
+        `panel ${panel.id} "${panel.said.slice(0, 40)}" (${differs.slice(0, 4).join(', ')}; its calls: ` +
+        `${history.get(panel.id)?.join(', ')})`
+      );
   }
   return { texts, stale: stale.slice(0, SAID_MOST).concat(stale.length > SAID_MOST ? ['...'] : []) };
 }

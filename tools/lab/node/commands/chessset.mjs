@@ -9,7 +9,8 @@ import { labError } from '../errors.mjs';
 const SETS = ['tavern', 'odo', 'hollis', 'home', 'four'];
 const VIEWS = ['seat', 'top', 'side', 'white', 'black', 'knights', 'corner'];
 const PAGE = 'tools/lab/page/chessset';
-/** how much brighter (of 255) bloom must make a block of pixels for it to count as glow, and the most of a view's blocks
+/** how much brighter (of 255) bloom must make a block of pixels for it to
+ * count as glow, and the most of a view's blocks
  *  that may, in thousandths; a block's side in pixels (the grade's film grain moves a pixel by more than that alone) */
 const GLOW = { least: 2, most: 8, block: 8 };
 /** how a set drawn from fewer triangles is judged: the parts of the board (blocks of `block` pixels a side) whose
@@ -40,18 +41,27 @@ async function serve(root) {
 }
 
 /** The brightness of each block of a PNG's pixels (`GLOW.block`), by the browser's own reading of it. */
-const lumaOf = (page, png, size = GLOW.block) => page.evaluate(async ([bytes, block]) => {
-  const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${bytes}`)).blob());
-  const canvas = new OffscreenCanvas(picture.width, picture.height), context = canvas.getContext('2d');
-  context.drawImage(picture, 0, 0);
-  const { data } = context.getImageData(0, 0, picture.width, picture.height);
-  const wide = Math.ceil(picture.width / block), sums = new Array(wide * Math.ceil(picture.height / block)).fill(0);
-  for (let i = 0; i < data.length; i += 4) {
-    const pixel = i / 4, x = pixel % picture.width, y = Math.floor(pixel / picture.width);
-    sums[Math.floor(y / block) * wide + Math.floor(x / block)] += data[i] * 0.2126 + data[i + 1] * 0.7152 + data[i + 2] * 0.0722;
-  }
-  return sums.map((sum) => sum / block ** 2);
-}, [png.toString('base64'), size]);
+const lumaOf = (page, png, size = GLOW.block) =>
+  page.evaluate(
+    async ([bytes, block]) => {
+      const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${bytes}`)).blob());
+      const canvas = new OffscreenCanvas(picture.width, picture.height),
+        context = canvas.getContext('2d');
+      context.drawImage(picture, 0, 0);
+      const { data } = context.getImageData(0, 0, picture.width, picture.height);
+      const wide = Math.ceil(picture.width / block),
+        sums = new Array(wide * Math.ceil(picture.height / block)).fill(0);
+      for (let i = 0; i < data.length; i += 4) {
+        const pixel = i / 4,
+          x = pixel % picture.width,
+          y = Math.floor(pixel / picture.width);
+        sums[Math.floor(y / block) * wide + Math.floor(x / block)] +=
+          data[i] * 0.2126 + data[i + 1] * 0.7152 + data[i + 2] * 0.0722;
+      }
+      return sums.map(sum => sum / block ** 2);
+    },
+    [png.toString('base64'), size]
+  );
 
 /** One set on a page of its own, stood and ready to draw. */
 class ChessPage {
@@ -60,10 +70,19 @@ class ChessPage {
     const page = await context.newPage(), errors = [];
     page.on('pageerror', (error) => errors.push(String(error?.stack ?? error)));
     const renderer = options.webgpu ? 'webgpu' : 'webgl2';
-    await page.goto(`${server.resolvedUrls.local[0]}${PAGE}/index.html?driven&renderer=${renderer}`, { timeout: 120_000 });
+    await page.goto(`${server.resolvedUrls.local[0]}${PAGE}/index.html?driven&renderer=${renderer}`, {
+      timeout: 120_000,
+    });
     const ready = page.waitForFunction(() => window.__stageChess, null, { timeout: 120_000 });
-    await ready.catch(() => { throw labError(`chessset: its page never loaded\n${errors.join('\n')}`); });
-    await page.evaluate(async ([name, fen]) => { window.__set = await window.__stageChess(name, fen); }, [set, options.fen]);
+    await ready.catch(() => {
+      throw labError(`chessset: its page never loaded\n${errors.join('\n')}`);
+    });
+    await page.evaluate(
+      async ([name, fen]) => {
+        window.__set = await window.__stageChess(name, fen);
+      },
+      [set, options.fen]
+    );
     if (options.canary) await page.evaluate(() => window.__set.glow());
     return new ChessPage(context, page);
   }
@@ -84,7 +103,10 @@ class ChessPage {
     const lit = await lumaOf(this.page, await this.picture(view));
     await this.page.evaluate(() => window.__set.bloom(false));
     const plain = await lumaOf(this.page, await this.picture(view));
-    await this.page.evaluate(() => { window.__set.bloom(true); window.__set.round(true); });
+    await this.page.evaluate(() => {
+      window.__set.bloom(true);
+      window.__set.round(true);
+    });
     return (lit.filter((luma, i) => luma - plain[i] >= GLOW.least).length / lit.length) * 1000;
   }
 
@@ -163,20 +185,38 @@ function report(results) {
 
 /** `lab chessset`, as the command line reads it and runs it (node/commands/AGENTS.md). */
 export default {
-  summary: "the chess sets alone (Bertram's, Odo's, Hollis's, the Homestead's, the four-player tray), with their room's "
-    + 'own lights, the game\'s engine, grade and bloom, and no game booted: pictures in seconds, on WebGL2, on a '
-    + 'machine with no GPU too; `--open` keeps a page of it up to look round in',
-  help: "the chess sets alone, lit by their own room's lights and drawn by the game's engine, grade and bloom at High "
-    + "with no game booted: a picture a view in out/chessset, and how much of the set glows; --ab beside another "
-    + "commit's; --open for a page to look round in",
+  summary:
+    "the chess sets alone (Bertram's, Odo's, Hollis's, the Homestead's, the four-player tray), with their room's " +
+    "own lights, the game's engine, grade and bloom, and no game booted: pictures in seconds, on WebGL2, on a " +
+    'machine with no GPU too; `--open` keeps a page of it up to look round in',
+  help:
+    "the chess sets alone, lit by their own room's lights and drawn by the game's engine, grade and bloom at High " +
+    'with no game booted: a picture a view in out/chessset, and how much of the set glows; --ab beside another ' +
+    "commit's; --open for a page to look round in",
   options: {
     set: { kind: 'list', choices: SETS, usage: SETS.join(','), help: 'the sets drawn (all of them)' },
-    views: { kind: 'list', choices: VIEWS, usage: VIEWS.join(','), help: "the views: the chess screen's seat, top and side, and close ones (seat,top,white)" },
+    views: {
+      kind: 'list',
+      choices: VIEWS,
+      usage: VIEWS.join(','),
+      help: "the views: the chess screen's seat, top and side, and close ones (seat,top,white)",
+    },
     fen: { kind: 'text', usage: '"r1bqk2r/..."', help: 'the position the pieces stand in (the start)' },
     size: { kind: 'screen', usage: 'WxH[@ratio]', help: 'the size of a picture (1600x900)' },
-    ab: { kind: 'ref', usage: '[=ref]', help: "draw another commit's sets too (origin/main), through this tree's page" },
-    webgpu: { kind: 'switch', help: 'draw on WebGPU, as most players do, and not on WebGL2 (a machine with no GPU takes minutes)' },
-    open: { kind: 'switch', help: 'serve the page and say its address, till Ctrl+C: 1 to 7 a view each, drag to turn, wheel to come nearer, ?set= another set' },
+    ab: {
+      kind: 'ref',
+      usage: '[=ref]',
+      help: "draw another commit's sets too (origin/main), through this tree's page",
+    },
+    webgpu: {
+      kind: 'switch',
+      help: 'draw on WebGPU, as most players do, and not on WebGL2 (a machine with no GPU takes minutes)',
+    },
+    open: {
+      kind: 'switch',
+      help: 'serve the page and say its address, till Ctrl+C: 1 to 7 a view each, drag to turn, wheel to come ' +
+        'nearer, ?set= another set',
+    },
     canary: {
       kind: 'switch',
       help: "light the board's jewels from within, as they once were, and draw the set from fewer triangles at the "
@@ -184,11 +224,21 @@ export default {
     },
   },
   async run(asked) {
-    const options = { ...asked, views: asked.views ?? ['seat', 'top', 'white'], size: asked.size ?? { width: 1600, height: 900 } };
-    const server = await serve(REPO), servers = [server];
+    const options = {
+      ...asked,
+      views: asked.views ?? ['seat', 'top', 'white'],
+      size: asked.size ?? { width: 1600, height: 900 },
+    };
+    const server = await serve(REPO),
+      servers = [server];
     if (options.open) {
-      console.log(`${server.resolvedUrls.local[0]}${PAGE}/index.html?set=${options.set?.[0] ?? 'tavern'}&renderer=${options.webgpu ? 'webgpu' : 'webgl2'}`);
-      await new Promise((resolve) => { process.once('SIGINT', resolve); });
+      console.log(
+        `${server.resolvedUrls.local[0]}${PAGE}/index.html?set=${options.set?.[0] ?? 'tavern'}&renderer=` +
+        `${options.webgpu ? 'webgpu' : 'webgl2'}`
+      );
+      await new Promise(resolve => {
+        process.once('SIGINT', resolve);
+      });
       await server.close();
       return 0;
     }

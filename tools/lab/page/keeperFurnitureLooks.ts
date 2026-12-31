@@ -29,13 +29,28 @@ interface Moment {
 
 const CASK_Z = PLACES.tap.z + 0.34;
 const MOMENTS: readonly Moment[] = [
-  { label: '63-sweep-by-stools', note: 'sweeping past the bar stools (Kenneth\'s round 8, "the broom and parts of him pass through the bar stools")', task: 'sweep', step: 'sweep', views: ['above', 'right'] },
   {
-    label: '64-wipe-round-cask', note: 'the bar wiped where the cask lies on it ("his hand and cloth go in under the barrel")',
-    task: 'wipeBar', step: 'wipe bar', views: ['above', 'right'],
-    ready: (keeper) => Math.abs(keeper.root.position.z - CASK_Z) < BY_CASK,
+    label: '63-sweep-by-stools',
+    note: 'sweeping past the bar stools (Kenneth\'s round 8, "the broom and parts of him pass through the bar stools")',
+    task: 'sweep',
+    step: 'sweep',
+    views: ['above', 'right'],
   },
-  { label: '65-plates-clear-of-kegs', note: 'the plates\' shelf looked at, clear of the kegs on their rack ("his right leg and hip inside the barrel")', task: 'plates', step: 'study plates', views: ['above', 'right'] },
+  {
+    label: '64-wipe-round-cask',
+    note: 'the bar wiped where the cask lies on it ("his hand and cloth go in under the barrel")',
+    task: 'wipeBar',
+    step: 'wipe bar',
+    views: ['above', 'right'],
+    ready: keeper => Math.abs(keeper.root.position.z - CASK_Z) < BY_CASK,
+  },
+  {
+    label: '65-plates-clear-of-kegs',
+    note: 'the plates\' shelf looked at, clear of the kegs on their rack ("his right leg and hip inside the barrel")',
+    task: 'plates',
+    step: 'study plates',
+    views: ['above', 'right'],
+  },
 ];
 
 /** What it gives `lab tavern`. */
@@ -84,7 +99,9 @@ function strip(lab: Lab, keeper: Keeper, views: ViewName[], when: string): Tile[
   const facing = G.player.facing;
   G.player.facing = keeper.root.rotation.y;
   lab.model.root.visible = false;
-  const tiles = lab.capture(views, { at, distance: DISTANCE }).map((tile) => ({ ...tile, view: `${when} ${tile.view}` }));
+  const tiles = lab
+    .capture(views, { at, distance: DISTANCE })
+    .map(tile => ({ ...tile, view: `${when} ${tile.view}` }));
   lab.model.root.visible = true;
   G.player.facing = facing;
   return tiles;

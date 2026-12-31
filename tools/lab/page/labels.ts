@@ -20,6 +20,7 @@ const GIVEN_BACK = 0.05;
 /** the frames the tag has to be drawn in once there's room */
 const DRAWN_WITHIN = 3;
 
+/** Atlas conditions for testing world labels. */
 export interface LabelsOptions {
   /** plant faults the measure must catch: no filler given back, so the tag can't be drawn, and the atlas packed again
    *  on a coarser screen at that screen's size, whatever its labels were painted at */
@@ -68,6 +69,7 @@ async function fillAtlas(lab: Lab): Promise<{ fillers: Label[]; full: boolean }>
   return { fillers, full: false };
 }
 
+/** Check how world labels behave when the atlas fills. */
 export async function labels(lab: Lab, options: LabelsOptions): Promise<Report> {
   const problems: string[] = [];
   const { fillers, full } = await fillingOnPurpose(() => fillAtlas(lab));

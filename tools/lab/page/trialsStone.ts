@@ -2,7 +2,8 @@
 // Stone's light read off the engine's frame as it comes and goes (brighter than the cavern round it, its glow rising
 // and falling over its slow pulse, never faster than the 1.5 flashes a second the root's rules allow), the frame's cost
 // as he stands in the chamber, and the stone's card opened by E: within the window, Escape putting it away (its Begin
-// begins the trial's fight: `lab trialfight` presses it). Its canaries: the stone's group hidden (no light of its own left to read) and the
+// begins the trial's fight: `lab trialfight` presses it). Its canaries: the stone's
+// group hidden (no light of its own left to read) and the
 // card made wider than the window.
 import { Vec3, type Node } from './sceneApi.ts';
 import { boxOf, type Lab, type Pictured } from './lab';
@@ -159,8 +160,8 @@ async function frameCost(lab: Lab): Promise<{ mean: number; worst: number }> {
 }
 
 /** Whether `r` lies within the window. */
-const withinWindow = (r: DOMRect): boolean => r.width > 0 && r.height > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth
-  && r.bottom <= innerHeight;
+const withinWindow = (r: DOMRect): boolean =>
+  r.width > 0 && r.height > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
 
 /** The stone's card opened by E and checked; with `plant`, made wider than the window first (its canary). */
 async function cardProblems(lab: Lab, moments: Pictured[], plant: boolean): Promise<{ lines: string[];

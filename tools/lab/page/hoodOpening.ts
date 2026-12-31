@@ -17,6 +17,7 @@ import type { Lab } from './lab';
 import { frameRect } from '../../../src/core/renderer';
 import { studioPicture } from './studio';
 
+/** Angle for viewing the hood opening around the face. */
 export type OpeningView = 'front' | 'left';
 
 /** Where the face is in a picture (px, down from its top) and its unit `E` (px). */
@@ -400,11 +401,18 @@ function strays(view: OpeningView, ours: Opening, theirs: Opening, problems: str
   const slack = view === 'left' ? SHOWN_SLACK : RIM_SLACK;
   if (worst && Math.abs(worst.ours - worst.theirs) > slack) {
     const off = worst.ours - worst.theirs;
-    const how = view === 'left'
-      ? `the face shows ${Math.abs(off).toFixed(2)} E ${off > 0 ? 'more' : 'less'} ahead of its rim than the reference's`
-      : `its opening ${Math.abs(off).toFixed(2)} E ${off > 0 ? 'wider' : 'narrower'} either side than the reference's`;
-    problems.push(`hood: from ${view === 'left' ? 'his left' : 'the front'} ${how} at ${worst.up.toFixed(1)} E `
-      + `over the eyes (${worst.ours.toFixed(2)}, the reference's ${worst.theirs.toFixed(2)})`);
+    const how =
+      view === 'left'
+        ? `the face shows ${Math.abs(off).toFixed(2)} E ${
+          off > 0 ? 'more' : 'less'
+        } ahead of its rim than the reference's`
+        : `its opening ${Math.abs(off).toFixed(2)} E ${
+          off > 0 ? 'wider' : 'narrower'
+        } either side than the reference's`;
+    problems.push(
+      `hood: from ${view === 'left' ? 'his left' : 'the front'} ${how} at ${worst.up.toFixed(1)} E ` +
+        `over the eyes (${worst.ours.toFixed(2)}, the reference's ${worst.theirs.toFixed(2)})`
+    );
   }
   if (ours.face < theirs.face * LEAST_FACE) {
     problems.push(`hood: from ${view === 'left' ? 'his left' : 'the front'} it shows `

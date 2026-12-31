@@ -12,7 +12,10 @@ export default {
     + 'Auto decides a step, then wins the wave: no level may switch while it is fought, and the step must come once '
     + 'it is won',
   options: {
-    canary: { kind: 'switch', help: 'Auto let switch any time, as before the hold: the switch mid-wave must be caught' },
+    canary: {
+      kind: 'switch',
+      help: 'Auto let switch any time, as before the hold: the switch mid-wave must be caught',
+    },
     ...SETUP_OPTIONS,
     ...COMMON_OPTIONS,
   },

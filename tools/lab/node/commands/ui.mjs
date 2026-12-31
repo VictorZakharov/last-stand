@@ -130,54 +130,57 @@ export default {
     'gpu-worker': { kind: 'switch', help: 'draw WebGPU on the dedicated Bulwark worker' },
     resize: {
       kind: 'screenList', usage: 'WxH[@ratio],...',
-      help: 'reopen each selected state at each size on one page, keeping the same game (use --screens for two fresh boots)',
+      help: 'reopen each selected state at each size on one page, keeping the same game (use --screens for two ' +
+        'fresh boots)',
     },
     states: {
       kind: 'list',
       usage: 'a,b',
       choices: UI_STATES,
-      help: 'the states (every one by default; `furniture*` every state starting so): lobby, tooltip, glow (the stash\'s items lit for a hovered item\'s '
-        + 'slot, pictured at set moments of its loops, each of which must animate only what the compositor moves), '
-        + 'loading (the loading screen put back over the lobby: its GitHub link within the window, over no other '
-        + 'control; help and pause check theirs too), '
-        + 'help, saves, heroes (the hero selection screen opened by Change hero: the hero in focus in the room '
-        + 'its panel leaves, its parts within the window and none over another, the hero beside clicked into focus, '
-        + 'Esc back to the lobby), readying (the fight\'s loading bar over the lobby: within the window, its label '
-        + 'on a line), readyingHeroes (Change hero clicked with the heroes\' programs cold: the bar says it readies '
-        + 'the heroes), clicked (the crypt\'s portal card left by its Leave clicked and a key pressed after it: '
-        + 'where the focus went), views (the lobby\'s camera switched through its views from the training yard: '
-        + 'the labels over the dummies against their anchors), '
-        + 'behindProps (a column planted between the camera and each dummy\'s label: '
-        + 'every label hidden behind it, every one shown with it gone; the canary plants it aside), sitHint (the '
-        + 'mouse rested on the nearest seat: the hint E Sit shown within the window, gone once it leaves; the canary '
-        + 'hides it), run (the HUD '
-        + 'with a hurt foe\'s bar and damage numbers), '
-        + 'scores, perf, perfMini (the performance overlay\'s Mini pressed in the pause menu: the frame rate '
-        + 'and its graph alone, then Full and Off), perfLow (the overlay at 64, 12.5 and 4 frames a second, whole '
-        + 'and mini, pictured, every line of its words drawn at its own width; the canary narrows the frame '
-        + 'rate\'s box), perfGraph (the overlay\'s frame rate and graph scale read '
-        + 'after every frame of its first 5 s, never far over the frames\' own rate; the canary runs a burst of '
-        + 'frames 1 ms apart), decision, decisionWaves (the choice after waves 1 to 999, a boss\'s '
-        + 'among them: its buttons inside its frame, as wide and as tall as each other at every wave; the canary '
-        + 'narrows it past readable words), pause, summary, '
-        + 'skillTips (each skill\'s tooltip on the hotbar opened by the '
-        + 'mouse, within the window; the tallest pictured; skillTipsTouch: the lobby\'s by a finger\'s tap), log '
-        + '(the battle log with hits dealt and taken: every '
-        + 'line shown, within the screen, over nothing of the HUD), logLobby (the same over the lobby, clear of its '
-        + 'panels), pauseLobby (the pause menu in the village: its time of day shown, holding the hour it is '
-        + 'moved to and giving the clock back at Auto; none in the pause menu of a run), '
-        + 'logTouch (the same in touch mode: clear of the touch HUD, touches let through), hudTouch (the touch '
-        + 'HUD\'s top corners at the screen\'s edges, none of its corners\' controls over another; --insets for a '
-        + 'phone\'s cutout), decisionTouch (the choice after a wave in touch mode: on a short screen within its top '
-        + '30%, its buttons a finger\'s height), sheetTouch (a stash shield\'s sheet opened by a tap, its card '
-        + 'beside the worn one\'s: its buttons within the window and the sheet), litTouch (a worn item pressed long: '
-        + 'the stash items that fit its slot lit until a tap elsewhere), buttonsTouch and buttonsRunTouch '
-        + '(every touch button shown in the lobby, its practice and a run: nothing over its middle, and a '
-        + 'finger\'s tap there does what it\'s for; the canary lays a clear sheet over the pause button), '
-        + 'bugReport and bugReportTouch (the bug report\'s form opened from the pause menu, by the mouse in the '
-        + 'lobby and a finger over a run: within the window, each control found, a report made of it and sent '
-        + 'to a reports service of the lab\'s own, failed once and sent again, then read back; the canary makes '
-        + 'its box twice the window\'s height and drops the report\'s picture on its way)',
+      help:
+        "the states (every one by default; `furniture*` every state starting so): lobby, tooltip, glow (the " +
+        "stash's items lit for a hovered item's " +
+        'slot, pictured at set moments of its loops, each of which must animate only what the compositor moves), ' +
+        'loading (the loading screen put back over the lobby: its GitHub link within the window, over no other ' +
+        'control; help and pause check theirs too), ' +
+        'help, saves, heroes (the hero selection screen opened by Change hero: the hero in focus in the room ' +
+        'its panel leaves, its parts within the window and none over another, the hero beside clicked into focus, ' +
+        "Esc back to the lobby), readying (the fight's loading bar over the lobby: within the window, its label " +
+        "on a line), readyingHeroes (Change hero clicked with the heroes' programs cold: the bar says it readies " +
+        "the heroes), clicked (the crypt's portal card left by its Leave clicked and a key pressed after it: " +
+        "where the focus went), views (the lobby's camera switched through its views from the training yard: " +
+        'the labels over the dummies against their anchors), ' +
+        "behindProps (a column planted between the camera and each dummy's label: " +
+        'every label hidden behind it, every one shown with it gone; the canary plants it aside), sitHint (the ' +
+        'mouse rested on the nearest seat: the hint E Sit shown within the window, gone once it leaves; the canary ' +
+        'hides it), run (the HUD ' +
+        "with a hurt foe's bar and damage numbers), " +
+        "scores, perf, perfMini (the performance overlay's Mini pressed in the pause menu: the frame rate " +
+        'and its graph alone, then Full and Off), perfLow (the overlay at 64, 12.5 and 4 frames a second, whole ' +
+        'and mini, pictured, every line of its words drawn at its own width; the canary narrows the frame ' +
+        "rate's box), perfGraph (the overlay's frame rate and graph scale read " +
+        "after every frame of its first 5 s, never far over the frames' own rate; the canary runs a burst of " +
+        "frames 1 ms apart), decision, decisionWaves (the choice after waves 1 to 999, a boss's " +
+        'among them: its buttons inside its frame, as wide and as tall as each other at every wave; the canary ' +
+        'narrows it past readable words), pause, summary, ' +
+        "skillTips (each skill's tooltip on the hotbar opened by the " +
+        "mouse, within the window; the tallest pictured; skillTipsTouch: the lobby's by a finger's tap), log " +
+        '(the battle log with hits dealt and taken: every ' +
+        'line shown, within the screen, over nothing of the HUD), logLobby (the same over the lobby, clear of its ' +
+        'panels), pauseLobby (the pause menu in the village: its time of day shown, holding the hour it is ' +
+        'moved to and giving the clock back at Auto; none in the pause menu of a run), ' +
+        'logTouch (the same in touch mode: clear of the touch HUD, touches let through), hudTouch (the touch ' +
+        "HUD's top corners at the screen's edges, none of its corners' controls over another; --insets for a " +
+        "phone's cutout), decisionTouch (the choice after a wave in touch mode: on a short screen within its top " +
+        "30%, its buttons a finger's height), sheetTouch (a stash shield's sheet opened by a tap, its card " +
+        "beside the worn one's: its buttons within the window and the sheet), litTouch (a worn item pressed long: " +
+        'the stash items that fit its slot lit until a tap elsewhere), buttonsTouch and buttonsRunTouch ' +
+        '(every touch button shown in the lobby, its practice and a run: nothing over its middle, and a ' +
+        "finger's tap there does what it's for; the canary lays a clear sheet over the pause button), " +
+        "bugReport and bugReportTouch (the bug report's form opened from the pause menu, by the mouse in the " +
+        'lobby and a finger over a run: within the window, each control found, a report made of it and sent ' +
+        "to a reports service of the lab's own, failed once and sent again, then read back; the canary makes " +
+        "its box twice the window's height and drops the report's picture on its way)",
     },
     houses: {
       kind: 'list',

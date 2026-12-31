@@ -1,4 +1,5 @@
-// A traces service of the lab's own (server/traces), for `lab recorder`, `lab profile` and `lab ui`'s bug report: started
+// A traces service of the lab's own (server/traces), for `lab recorder`,
+// `lab profile` and `lab ui`'s bug report: started
 // on a free port for the page's origin alone, with a token made for it, what it's sent kept in
 // tools/lab/out/traces-service. The page sends the trace it packed there as the game sends one (src/perf/upload.ts: a
 // plain cross-origin POST), or the bug report's form its report (src/ui/bugReportSend.ts), and the lab reads it back
@@ -147,9 +148,11 @@ function reportProblems(sent, kept) {
   const problems = [];
   if (kept.report.kind !== sent.kind) problems.push(`the report came back as ${kept.report.kind}, not ${sent.kind}`);
   if (kept.report.text.length !== sent.textLength) problems.push('the report came back with other text');
-  if (!kept.report.facts.some((fact) => fact.startsWith('Build: '))) problems.push('the report came back without its facts');
+  if (!kept.report.facts.some(fact => fact.startsWith('Build: ')))
+    problems.push('the report came back without its facts');
   if (sent.pictureBytes && !kept.picture) problems.push(PICTURE_LOST);
-  else if (kept.picture && kept.picture.length !== sent.pictureBytes) problems.push('the report\'s picture came back changed');
+  else if (kept.picture && kept.picture.length !== sent.pictureBytes)
+    problems.push("the report's picture came back changed");
   return problems;
 }
 
@@ -160,7 +163,8 @@ function reportProblems(sent, kept) {
  */
 export async function checkReportSent(result, service, canary) {
   const match = REPORT_LINE.exec(result.text);
-  if (!match) return { ...result, problems: [...result.problems, 'the bug report was never sent to the reports service'] };
+  if (!match)
+    return { ...result, problems: [...result.problems, 'the bug report was never sent to the reports service'] };
   const [, code, kind, textLength, pictureBytes] = match;
   const sent = { kind, textLength: Number(textLength), pictureBytes: Number(pictureBytes) };
   const kept = await service.readReport(code);

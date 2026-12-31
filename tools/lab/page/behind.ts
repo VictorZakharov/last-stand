@@ -264,17 +264,25 @@ async function watchMenu(lab: Lab, mode: Choice) {
       body = document.body.className;
       lines.push(`    body at ${frame}: ${body}`);
     }
-    lines.push(`  ${frame} (${lastFrameMs().toFixed(1)} ms, longest part ${peak.name} ${peak.ms.toFixed(1)}): `
-      + `${work ? work.calls - last.calls : '?'} menu renders (${writes}), `
-      + `bag sheet ${ms.toFixed(2)} ms, ${sent} changes, slowest sheet ${panel} ${longest.toFixed(1)} ms, `
-      + `all sheets ${sheets.toFixed(1)}, visibility ${visibility.toFixed(1)} ms\n`
-      + `    bag nodes ${followed} followed, ${matched} matched, ${removed} removed, `
-      + `${unfinished ? 'unfinished' : 'complete'}\n`
-      + `    stages (ms) ${stages}, scene removal ${remove.lap().toFixed(1)}, player updates ${player.lap().toFixed(1)}, `
-      + 'place/write/engine ' + [stats.placeMs, stats.walkMs, stats.engineMs].map(ms => ms.toFixed(1)).join('/'));
-    lines.push(`    inside bridge (ms) place ${place.lap().toFixed(1)} (${bridge.stage.count.written} locals), `
-      + `records ${draws.lap().toFixed(1)}, bodies ${bodies.lap().toFixed(1)}`);
-    const artwork = [...costs].sort((a, b) => b[1] - a[1]).slice(0, 5)
+    lines.push(
+      `  ${frame} (${lastFrameMs().toFixed(1)} ms, longest part ${peak.name} ${peak.ms.toFixed(1)}): ` +
+        `${work ? work.calls - last.calls : '?'} menu renders (${writes}), ` +
+        `bag sheet ${ms.toFixed(2)} ms, ${sent} changes, slowest sheet ${panel} ${longest.toFixed(1)} ms, ` +
+        `all sheets ${sheets.toFixed(1)}, visibility ${visibility.toFixed(1)} ms\n` +
+        `    bag nodes ${followed} followed, ${matched} matched, ${removed} removed, ` +
+        `${unfinished ? 'unfinished' : 'complete'}\n` +
+        `    stages (ms) ${stages}, scene removal ${remove.lap().toFixed(1)}, player updates ` +
+        `${player.lap().toFixed(1)}, ` +
+        'place/write/engine ' +
+        [stats.placeMs, stats.walkMs, stats.engineMs].map(ms => ms.toFixed(1)).join('/')
+    );
+    lines.push(
+      `    inside bridge (ms) place ${place.lap().toFixed(1)} (${bridge.stage.count.written} locals), ` +
+        `records ${draws.lap().toFixed(1)}, bodies ${bodies.lap().toFixed(1)}`
+    );
+    const artwork = [...costs]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
       .map(([key, cost]) => `${key} ${cost.toFixed(1)}`);
     if (pictures || checks.length) {
       lines.push(`    visibility checks (ms) ${checks.join(', ') || '-'}, ${pictures} pictures in `
@@ -623,15 +631,20 @@ async function hallWait(lab: Lab, canary: boolean): Promise<{ lines: string[]; p
     await lab.step(1, () => ({ keys: ['e'] }));
     await lab.step(1);
     await lab.step(1, () => ({ keys: ['e'] }));
-    if (!hall.hallOpen() || hall.hallSlots() === abandoned) throw new Error('lab: behind: Back did not replace the opening');
+    if (!hall.hallOpen() || hall.hallSlots() === abandoned)
+      throw new Error('lab: behind: Back did not replace the opening');
     const target = hall.hallSlots().find(slot => !slot.hero && slot.id !== G.player.cls.id);
     if (!target) throw new Error('lab: behind: no empty alternate plinth on reopen');
     const tab = document.querySelector<HTMLButtonElement>(`.hs-tabs [data-c="${target.id}"]`)!;
     if (hall.hallSlots()[hall.hallFocus()] !== target) tab.click();
     tab.click();
     if (!hall.hallOpen()) throw new Error('lab: behind: play bypassed an unfinished model');
-    for (let i = 0; i < MOST_FRAMES && hall.hallOpen(); i++) { await lab.step(1); await realWait(5); }
-    if (G.player.cls.id !== target.id || hall.hallOpen()) throw new Error('lab: behind: the queued choice did not complete');
+    for (let i = 0; i < MOST_FRAMES && hall.hallOpen(); i++) {
+      await lab.step(1);
+      await realWait(5);
+    }
+    if (G.player.cls.id !== target.id || hall.hallOpen())
+      throw new Error('lab: behind: the queued choice did not complete');
     lines.push(`Back and reopen during preparation: queued play entered the village as ${target.id}`);
   } finally { perfClock.now = clock; }
   return { lines, problems };
@@ -665,9 +678,14 @@ async function measureHeroes(lab: Lab, options: BehindOptions): Promise<Report> 
     return handoff(lab, !!options.strict, canary, !!options.threads);
   }
   if (options.pick || options.selection) {
-    const { picked, menu, rendered } = await builtByChoosing(lab, canary, options.selection ? 'selection' : 'immediate');
-    const choice = `${G.player.cls.id}: ${picked.kept} kept, ${picked.made} made, `
-      + `${picked.pieces + picked.merged + picked.shadows} bytes of geometry excluding shared index lists`;
+    const { picked, menu, rendered } = await builtByChoosing(
+      lab,
+      canary,
+      options.selection ? 'selection' : 'immediate'
+    );
+    const choice =
+      `${G.player.cls.id}: ${picked.kept} kept, ${picked.made} made, ` +
+      `${picked.pieces + picked.merged + picked.shadows} bytes of geometry excluding shared index lists`;
     const fresh = !!(picked.made || picked.pieces || picked.merged || picked.shadows);
     const problems = fresh === canary ? [] : [choice];
     if (rendered) problems.push(menu.find(line => line.startsWith('  pick '))!);
@@ -694,7 +712,9 @@ async function measureHeroes(lab: Lab, options: BehindOptions): Promise<Report> 
     `the slowest pieces: ${slowestOf(building)}`,
     `then the hall's opening built ${opening} heroes, the ${G.player.cls.id} chosen in it ${choosing}`,
     `shared hero lights stayed in the scene; the first lobby draw compiled ${programs} programs`,
-    `Back after a detail change: longest background build ${changed.longest.toFixed(1)} ms (at most ${MOST_MS}); repeated opening completed`,
+    `Back after a detail change: longest background build ${changed.longest.toFixed(1)} ms (at most ${
+      MOST_MS
+    }); repeated opening completed`,
     `the slowest pieces after it: ${slowestOf(changed)}`,
   ];
   const unopened = guideMadeUnopened();

@@ -12,7 +12,8 @@ while (back.includes(0) && load.ticks.length < 900 && load.room.memory.fights) {
   await load.tick();
   for (const [i, group] of load.groups.entries()) {
     if (group.ready && !back[i]) back[i] = load.ticks.length;
-    if (!group.ready) assert.equal(group.worlds.length + group.aiWords.length, 0, 'recovery leaked historical combat events');
+    if (!group.ready)
+      assert.equal(group.worlds.length + group.aiWords.length, 0, 'recovery leaked historical combat events');
   }
 }
 for (const group of load.groups) assert.deepEqual(group.notices, ['fight-recovering', 'fight-resumed']);

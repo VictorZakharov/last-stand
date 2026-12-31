@@ -39,18 +39,52 @@ import { fx, setFxSink } from '../../../src/entities/enemyAI';
 import { startNextWave } from '../../../src/game/run';
 import { inObstacle } from '../../../src/world/collision';
 import { lineClear } from '../../../src/world/navigation';
-import { femur, forearm, humerus, jaw, pelvis, scapula, skull, sternum, tibia, twinSkull } from '../../../src/entities/models/ossuary';
+import {
+  femur,
+  forearm,
+  humerus,
+  jaw,
+  pelvis,
+  scapula,
+  skull,
+  sternum,
+  tibia,
+  twinSkull,
+} from '../../../src/entities/models/ossuary';
 import { PIPELINES_ASKED } from '../../../src/engine/pipelinesAside';
 import { SKULLS_THROWN, SKULL_KINDS, skullFlight } from '../../../src/entities/twinSkulls';
 import { eitherSide, haulFilmed, haulsMet } from './twinsHaul';
 import { belt, beltPictures, bomb, cost, inherit, poison } from './twinsBelt';
 
 /** The parts the command runs, in order. */
-export type TwinsPart = 'waves' | 'fight' | 'haul' | 'belt' | 'bomb' | 'poison' | 'inherit' | 'compiles' | 'cost' | 'pictures' | 'look'
-  | 'beltPictures' | 'haulFilm';
+export type TwinsPart =
+  | 'waves'
+  | 'fight'
+  | 'haul'
+  | 'belt'
+  | 'bomb'
+  | 'poison'
+  | 'inherit'
+  | 'compiles'
+  | 'cost'
+  | 'pictures'
+  | 'look'
+  | 'beltPictures'
+  | 'haulFilm';
 /** the parts run by default: the pictures are asked for alone */
-export const TWINS_PARTS: TwinsPart[] = ['waves', 'fight', 'haul', 'belt', 'bomb', 'poison', 'inherit', 'compiles', 'cost'];
+export const TWINS_PARTS: TwinsPart[] = [
+  'waves',
+  'fight',
+  'haul',
+  'belt',
+  'bomb',
+  'poison',
+  'inherit',
+  'compiles',
+  'cost',
+];
 
+/** Encounter setup for the Ossuary Twins. */
 export interface TwinsOptions {
   fixture: Fixture;
   /** the parts to run (all but the pictures by default) */
@@ -136,7 +170,8 @@ export const keepWhole = (): Record<string, never> => {
 const twinsOn = (biome: BiomeId, wave: number): boolean =>
   biome === 'crypt' && wave >= FIRST_WAVE && (wave - FIRST_WAVE) % EVERY === 0;
 
-/** What wave `wave` of `biome` should send: the Twins on theirs, else its ladder's next rung and that rung's guards (the
+/** What wave `wave` of `biome` should send: the Twins on theirs, else its
+ * ladder's next rung and that rung's guards (the
  *  Cantor's two Bell-Wardens), the ladder going on only at the boss waves the Twins don't hold. */
 function wantedOf(biome: BiomeId, wave: number): EnemyId[] {
   if (twinsOn(biome, wave)) return ['twinslab', 'twinreliquary'];
@@ -177,14 +212,19 @@ async function judgeWaves(lab: Lab, biome: BiomeId, lines: string[], problems: s
     const wanted = wantedOf(biome, wave);
     met.push(`${wave} ${sent.bosses.join('+') || 'none'}`);
     if (sent.bosses.join() !== wanted.join()) {
-      problems.push(`waves: ${biome} wave ${wave}: the run sent [${sent.bosses.join(', ')}], not [${wanted.join(', ')}]`);
+      problems.push(
+        `waves: ${biome} wave ${wave}: the run sent [${sent.bosses.join(', ')}], not [${wanted.join(', ')}]`
+      );
     }
     const boss = bossOfWave(biome, wave);
     if (boss && !sent.banner.includes(boss.banner)) {
-      problems.push(`waves: ${biome} wave ${wave}: the banner said "${sent.banner}", not its boss's line "${boss.banner}"`);
+      problems.push(
+        `waves: ${biome} wave ${wave}: the banner said "${sent.banner}", not its boss's line "${boss.banner}"`
+      );
     }
     const named = nameOf(biome, wanted);
-    if (boss?.short !== named) problems.push(`waves: ${biome} wave ${wave}: the Continue button would name ${boss?.short}`);
+    if (boss?.short !== named)
+      problems.push(`waves: ${biome} wave ${wave}: the Continue button would name ${boss?.short}`);
   }
   lines.push(`waves: ${biome}: ${met.join(', ')}`);
 }
@@ -204,9 +244,12 @@ async function twinsCome(lab: Lab, lines: string[], problems: string[]): Promise
   await lab.until(() => risen().length >= 2, COME_FRAMES, 'the Twins never both rose', keepWhole);
   const [a, b] = risen();
   const apart = Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z);
-  lines.push(`waves: crypt wave ${FIRST_WAVE} let come: ${a.type} and ${b.type} risen ${fixed(apart, 1)} m apart `
-    + `(their chain's reach ${TWINS.chain.max} m)`);
-  if (apart >= TWINS.chain.max) problems.push(`waves: the Twins rose ${fixed(apart, 1)} m apart, past their chain's reach`);
+  lines.push(
+    `waves: crypt wave ${FIRST_WAVE} let come: ${a.type} and ${b.type} risen ${fixed(apart, 1)} m apart ` +
+      `(their chain's reach ${TWINS.chain.max} m)`
+  );
+  if (apart >= TWINS.chain.max)
+    problems.push(`waves: the Twins rose ${fixed(apart, 1)} m apart, past their chain's reach`);
 }
 
 /** Each battleground's boss waves, then the Twins let come. */
@@ -248,7 +291,8 @@ async function shared(lab: Lab, options: TwinsOptions, lines: string[], problems
     if (Math.abs(slab.life - reliquary.life) > 1) {
       problems.push(`fight: their lives parted (${fixed(slab.life, 0)} against ${fixed(reliquary.life, 0)})`);
     }
-    if (Math.abs(left - 0.8) > 0.01) problems.push(`fight: two tenths taken left ${fixed(left)} of the pair's life, not 0.80`);
+    if (Math.abs(left - 0.8) > 0.01)
+      problems.push(`fight: two tenths taken left ${fixed(left)} of the pair's life, not 0.80`);
   } finally {
     def.shares = partner;
   }
@@ -283,11 +327,14 @@ async function chain(lab: Lab, options: TwinsOptions, lines: string[], problems:
       hero.takeDamage = takeDamage;
     }
     const now = apart();
-    lines.push(`fight: ${fixed(was, 1)} m apart, the hero between them: ${snaps} snaps, the hero hurt ${fixed(hurt, 0)}, `
-      + `${fixed(now, 1)} m apart after`);
+    lines.push(
+      `fight: ${fixed(was, 1)} m apart, the hero between them: ${snaps} snaps, the hero hurt ${fixed(hurt, 0)}, ` +
+        `${fixed(now, 1)} m apart after`
+    );
     if (snaps === 0) problems.push('fight: the chain never snapped past its reach');
     if (hurt <= 0) problems.push('fight: the chain swept through the hero and hurt him not at all');
-    if (now > was - 2) problems.push(`fight: the snap dragged them only from ${fixed(was, 1)} to ${fixed(now, 1)} m apart`);
+    if (now > was - 2)
+      problems.push(`fight: the snap dragged them only from ${fixed(was, 1)} to ${fixed(now, 1)} m apart`);
   } finally {
     TWINS.chain.max = reach;
   }
@@ -306,12 +353,19 @@ async function collapse(lab: Lab, options: TwinsOptions, lines: string[], proble
       await lab.step(1);
     }
     await lab.step(30);
-    const fell = [slab, reliquary].filter((twin) => !twin.alive).map((twin) => twin.type);
-    lines.push(`fight: Slab took ${fixed(slab.taken / slab.maxLife)}, Reliquary ${fixed(reliquary.taken / reliquary.maxLife)}: `
-      + `fallen [${fell.join(', ')}], Reliquary's phase ${reliquary.bossPhase}, its life ${fixed(reliquary.life / reliquary.maxLife)}`);
-    if (fell.join() !== 'twinslab') problems.push(`fight: at half [${fell.join(', ')}] fell, not Slab alone (who took more)`);
+    const fell = [slab, reliquary].filter(twin => !twin.alive).map(twin => twin.type);
+    lines.push(
+      `fight: Slab took ${fixed(slab.taken / slab.maxLife)}, Reliquary ${
+        fixed(reliquary.taken / reliquary.maxLife)
+      }: ` +
+        `fallen [${fell.join(', ')}], Reliquary's phase ${reliquary.bossPhase}, its life ` +
+        `${fixed(reliquary.life / reliquary.maxLife)}`
+    );
+    if (fell.join() !== 'twinslab')
+      problems.push(`fight: at half [${fell.join(', ')}] fell, not Slab alone (who took more)`);
     else if (!slab.noSpoils) problems.push('fight: the twin that collapsed at half would pay its spoils');
-    if (reliquary.alive && reliquary.bossPhase < 1) problems.push('fight: the twin left standing never took its brother\'s power');
+    if (reliquary.alive && reliquary.bossPhase < 1)
+      problems.push("fight: the twin left standing never took its brother's power");
   } finally {
     hooks.hurt = hurt;
   }
@@ -334,10 +388,14 @@ async function mend(lab: Lab, options: TwinsOptions, lines: string[], problems: 
     const before = reliquary.life;
     await lab.until(() => reliquary.action?.name !== 'mend', 4 * FPS, 'the mend never ended', keepWhole);
     const raised = (reliquary.life - before) / reliquary.maxLife;
-    lines.push(`fight: a mend raised the pair's life by ${fixed(raised, 3)} of it (its heal ${heal}); `
-      + `Slab ${fixed(slab.life / slab.maxLife, 3)}`);
-    if (raised < heal * (1 - MEND_MOST_OFF)) problems.push(`fight: a mend raised the pair's life by ${fixed(raised, 3)}, not ${heal}`);
-    if (Math.abs(slab.life - reliquary.life) > 1) problems.push('fight: the mend healed Reliquary alone, not the pair');
+    lines.push(
+      `fight: a mend raised the pair's life by ${fixed(raised, 3)} of it (its heal ${heal}); ` +
+        `Slab ${fixed(slab.life / slab.maxLife, 3)}`
+    );
+    if (raised < heal * (1 - MEND_MOST_OFF))
+      problems.push(`fight: a mend raised the pair's life by ${fixed(raised, 3)}, not ${heal}`);
+    if (Math.abs(slab.life - reliquary.life) > 1)
+      problems.push('fight: the mend healed Reliquary alone, not the pair');
     // the next, stunned a second into its channel
     await untilMend(lab, reliquary);
     await lab.step(FPS, keepWhole);
@@ -391,11 +449,32 @@ async function compiles(lab: Lab, options: TwinsOptions, lines: string[], proble
     fx('twinMended', reliquary.id, slab.id);
     fx('bossPhase', reliquary.id, 1);
     // (the belt skulls: a bomb lying out its fuse to its blast, a poison cloud)
-    fx('beltSkull', slab.id, SKULL_KINDS.indexOf('bomb'), slab.pos.x, 3, slab.pos.z, hero.x + 6, hero.z, skullFlight(6), 0);
+    fx(
+      'beltSkull',
+      slab.id,
+      SKULL_KINDS.indexOf('bomb'),
+      slab.pos.x,
+      3,
+      slab.pos.z,
+      hero.x + 6,
+      hero.z,
+      skullFlight(6),
+      0
+    );
     // (its own record held: the log keeps the last 16 alone)
     const thrownBomb = SKULLS_THROWN.at(-1)!;
-    fx('beltSkull', reliquary.id, SKULL_KINDS.indexOf('poison'), reliquary.pos.x, 3, reliquary.pos.z, hero.x - 3, hero.z,
-      skullFlight(6), 0);
+    fx(
+      'beltSkull',
+      reliquary.id,
+      SKULL_KINDS.indexOf('poison'),
+      reliquary.pos.x,
+      3,
+      reliquary.pos.z,
+      hero.x - 3,
+      hero.z,
+      skullFlight(6),
+      0
+    );
     await lab.until(() => !!thrownBomb.blast, 5 * FPS, 'the bomb never burst');
     if (options.canary) {
       // (a blending, side and depth no other material has together: the engine's pipelines are set apart by those,
@@ -416,8 +495,12 @@ async function compiles(lab: Lab, options: TwinsOptions, lines: string[], proble
     }
     await framesLetGo(lab, 60);
     const compiled = PIPELINES_ASKED.length - before;
-    lines.push(`compiles: ${compiled} programs compiled drawing the chain's snap, a volley, a charge, a slam, a mend, a phase, `
-      + 'a bomb thrown, lying and bursting and a poison cloud');
+    lines.push(
+      `compiles: ${
+        compiled
+      } programs compiled drawing the chain's snap, a volley, a charge, a slam, a mend, a phase, ` +
+        'a bomb thrown, lying and bursting and a poison cloud'
+    );
     if (compiled > 0) problems.push(`compiles: ${compiled} programs compiled in the Twins' fight`);
   } finally {
     lab.drawing = drawing;
@@ -483,7 +566,10 @@ async function pictures(lab: Lab, options: TwinsOptions, lines: string[]): Promi
     const way = new Vec3(reliquary.pos.x - slab.pos.x, 0, reliquary.pos.z - slab.pos.z).normalize();
     reliquary.pos.copy(slab.pos).addScaledVector(way, TWINS.chain.max + 2);
     await lab.step(3, keepWhole);
-    seen('6 the chain snaps', 'drifted too far apart: the chain snaps tight, dragging them together, hurting anyone between');
+    seen(
+      '6 the chain snaps',
+      'drifted too far apart: the chain snaps tight, dragging them together, hurting anyone between'
+    );
     await lab.step(60, keepWhole);
     slab.takeDamage(slab.maxLife * 0.2, {});
     slab.brain.hitAt = G.time - 10;
@@ -492,7 +578,10 @@ async function pictures(lab: Lab, options: TwinsOptions, lines: string[]): Promi
     reliquary.cancelAction();
     slab.takeDamage(slab.life - slab.maxLife * 0.45, {});
     await lab.step(50, keepWhole);
-    seen('8 Slab collapses', 'at half the one that took more collapses; Reliquary takes up the slab: faster, his brother\'s slam too');
+    seen(
+      '8 Slab collapses',
+      "at half the one that took more collapses; Reliquary takes up the slab: faster, his brother's slam too"
+    );
     // (on its inner side: it walks round the hero, and before it may be the wall)
     G.player.pos.copy(reliquary.pos).addScaledVector(reliquary.pos.clone().setY(0).normalize(), -4);
     // (a turn his fallen brother had claimed would have it back off out of the slam's reach)
@@ -561,10 +650,17 @@ function bonesTriangles(): string {
   const thick = 0.17;
   const hip = 0.464;
   const bones: [string, Geometry][] = [
-    ['heavy skull', twinSkull(0.0092, 'heavy')], ['long skull', twinSkull(0.0092, 'long')], ['jaw', jaw(0.0082)],
-    ['small skull', skull(0.019)], ['small jaw', jaw(0.016)],
-    ['pelvis', pelvis(hip)], ['scapula', scapula(span * 0.44)], ['sternum', sternum(span * 0.38)],
-    ['femur', femur(1.05, thick * 0.55)], ['tibia', tibia(0.82, thick * 0.52)], ['humerus', humerus(1.25, thick * 0.48)],
+    ['heavy skull', twinSkull(0.0092, 'heavy')],
+    ['long skull', twinSkull(0.0092, 'long')],
+    ['jaw', jaw(0.0082)],
+    ['small skull', skull(0.019)],
+    ['small jaw', jaw(0.016)],
+    ['pelvis', pelvis(hip)],
+    ['scapula', scapula(span * 0.44)],
+    ['sternum', sternum(span * 0.38)],
+    ['femur', femur(1.05, thick * 0.55)],
+    ['tibia', tibia(0.82, thick * 0.52)],
+    ['humerus', humerus(1.25, thick * 0.48)],
     ['forearm', forearm(1.15, thick * 0.41)],
   ];
   const listed = bones.map(([name, geometry]) => `${name} ${Math.round(trianglesIn(geometry))}`).join(', ');
@@ -627,22 +723,32 @@ async function look(lab: Lab, options: TwinsOptions, lines: string[], problems: 
       G.player.facing = Math.atan2(who.pos.x - G.player.pos.x, who.pos.z - G.player.pos.z);
       // (views by the hero: he faces it, so `back` is its front, `front` its back)
       const whole = { at: who.pos.clone().setY(LOOK_Y), distance: LOOK_FROM };
-      moments.push(lab.picture(`${name} front and back`, ['back', 'front'], [`${name} from its front and its back`], whole));
+      moments.push(
+        lab.picture(`${name} front and back`, ['back', 'front'], [`${name} from its front and its back`], whole)
+      );
       moments.push(lab.picture(`${name} sides`, ['left', 'right'], [`${name} from both sides`], whole));
       moments.push(lab.picture(`${name} skull`, ['back', 'left', 'right'], [`${name}'s skull, its face and both sides`],
         { at: skullOf(who), distance: SKULL_FROM }));
       const casket = who.model.root.userData.casket as Node | undefined;
       if (casket) {
-        moments.push(lab.picture(`${name}'s casket`, ['back', 'left'], [`the casket ${name} holds, its skulls circling it`],
-          { at: casket.getWorldPosition(new Vec3()), distance: CASKET_FROM }));
+        moments.push(
+          lab.picture(`${name}'s casket`, ['back', 'left'], [`the casket ${name} holds, its skulls circling it`], {
+            at: casket.getWorldPosition(new Vec3()),
+            distance: CASKET_FROM,
+          })
+        );
       }
       for (const twin of [who, other]) {
         sighted(twin);
         twin.dazed = 1e4;
       }
       const count = trianglesOf(who.model.root);
-      lines.push(`look: ${name} draws ${count} triangles (at most ${TWIN_TRIANGLES}); the most: ${trianglesByMesh(who.model.root, 10)}`);
-      if (count > TWIN_TRIANGLES) problems.push(`look: ${name}'s model draws ${count} triangles, over ${TWIN_TRIANGLES}`);
+      lines.push(
+        `look: ${name} draws ${count} triangles (at most ${TWIN_TRIANGLES}); the most: ` +
+        `${trianglesByMesh(who.model.root, 10)}`
+      );
+      if (count > TWIN_TRIANGLES)
+        problems.push(`look: ${name}'s model draws ${count} triangles, over ${TWIN_TRIANGLES}`);
     }
   } finally {
     lab.drawing = drawing;
@@ -690,8 +796,14 @@ export async function twins(lab: Lab, options: TwinsOptions): Promise<Report> {
   }
   if (!options.canary) return { text: lines.join('\n'), problems, moments };
   lines.push(`canary: ${problems.length} faults caught`);
-  const judged = parts.filter((part) => part !== 'pictures' && part !== 'look' && part !== 'beltPictures' && part !== 'haulFilm'
-    && part !== 'cost');
-  const missed = judged.filter((part) => !problems.some((problem) => problem.startsWith(`${part}:`)));
-  return { text: lines.join('\n'), problems: missed.map((part) => `canary: the ${part} part's planted fault went uncaught`), moments };
+  const judged = parts.filter(
+    part =>
+      part !== 'pictures' && part !== 'look' && part !== 'beltPictures' && part !== 'haulFilm' && part !== 'cost'
+  );
+  const missed = judged.filter(part => !problems.some(problem => problem.startsWith(`${part}:`)));
+  return {
+    text: lines.join('\n'),
+    problems: missed.map(part => `canary: the ${part} part's planted fault went uncaught`),
+    moments,
+  };
 }

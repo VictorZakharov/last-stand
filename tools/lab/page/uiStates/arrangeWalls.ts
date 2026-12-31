@@ -34,7 +34,8 @@ const STATE: Steps = {
     if (edges.length !== 6) found.problems.push('Expected four downstairs edges and two beside the loft');
     for (const id of cases) {
       const piece = furnitureNode(id);
-      if (!piece.visible || !piece.getObjectByName('Furnish bookcase back')) found.problems.push(id + ' missing its back');
+      if (!piece.visible || !piece.getObjectByName('Furnish bookcase back'))
+        found.problems.push(id + ' missing its back');
     }
     const drawing = lab.drawing;
     pictures.length = 0;
@@ -102,7 +103,8 @@ const STATE: Steps = {
       const angle = hall.rotation.y;
       button('rotate').click();
       await lab.step(20);
-      if (back?.parent !== hall || angle === hall.rotation.y) found.problems.push('Hall bookcase did not turn with its back');
+      if (back?.parent !== hall || angle === hall.rotation.y)
+        found.problems.push('Hall bookcase did not turn with its back');
       button('put').click();
       if (hall.visible) found.problems.push('Stored hall bookcase still visible');
       button('undo').click();

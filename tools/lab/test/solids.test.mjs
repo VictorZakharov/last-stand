@@ -15,7 +15,8 @@ function boxCorners(x, z, w, d, yaw) {
 }
 
 /** Whether every point is inside one of the circles (within a hair). */
-const covered = (points, circles) => points.every((p) => circles.some((c) => Math.hypot(p.x - c.x, p.z - c.z) <= c.r + 1e-9));
+const covered = (points, circles) =>
+  points.every(p => circles.some(c => Math.hypot(p.x - c.x, p.z - c.z) <= c.r + 1e-9));
 
 test('the hull of a box and points inside it is the box\'s corners', () => {
   const corners = boxCorners(0, 0, 2, 1, 0);

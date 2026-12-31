@@ -39,10 +39,21 @@ export async function walkRead(lab: Lab, task: Task, frames: number, every = 10)
     await lab.step(1);
     if (f % every) continue;
     s.root.getWorldPosition(at);
-    const way = at.clone().sub(was), head = new Vec3(0, 0, 1).transformDirection(s.root.getObjectByName('scholar head')!.matrixWorld);
+    const way = at.clone().sub(was),
+      head = new Vec3(0, 0, 1).transformDirection(s.root.getObjectByName('scholar head')!.matrixWorld);
     const body = new Vec3(0, 0, 1).transformDirection(s.root.matrixWorld);
     const look = s.act.look ? s.act.look.clone().sub(at) : null;
-    out.push(`${f} ${rounds.doing} walk ${s.act.walk.toFixed(2)} speed ${(way.length() * 60).toFixed(2)} way ${deg(way)} body ${deg(body)} head ${deg(head)} look ${look ? deg(look) : '-'}`);
+    out.push(
+      `${f} ${rounds.doing} walk ${s.act.walk.toFixed(2)} speed ${(way.length() * 60).toFixed(2)} way ${
+        deg(way)
+      } body ${
+        deg(body)
+      } head ${
+        deg(head)
+      } look ${
+        look ? deg(look) : '-'
+      }`
+    );
   }
   rounds.hold = true;
   return out;
@@ -50,7 +61,13 @@ export async function walkRead(lab: Lab, task: Task, frames: number, every = 10)
 
 /** `task` begun and followed `frames` frames: each frame a joint named `joint` turned more than `most` degrees, with
  *  his beat, his hands' reaches and grip, listed. */
-export async function jumpsRead(lab: Lab, task: Task, frames: number, joint = 'scholar handR', most = 6): Promise<string[]> {
+export async function jumpsRead(
+  lab: Lab,
+  task: Task,
+  frames: number,
+  joint = 'scholar handR',
+  most = 6
+): Promise<string[]> {
   const room = builtRoom('library');
   const s = room.folk!()!, rounds = room.rounds!()!;
   const o = s.root.getObjectByName(joint)!;
@@ -61,7 +78,14 @@ export async function jumpsRead(lab: Lab, task: Task, frames: number, joint = 's
     was.copy(o.quaternion);
     await lab.step(1);
     const d = Maths.radToDeg(was.angleTo(o.quaternion));
-    if (d > most) out.push(`${f} ${rounds.doing}: ${d.toFixed(1)} deg, reach ${s.act.reachL.toFixed(2)}/${s.act.reachR.toFixed(2)} grip ${s.act.grip.toFixed(2)} sit ${s.act.sit.toFixed(2)}`);
+    if (d > most)
+      out.push(
+        `${f} ${rounds.doing}: ${d.toFixed(1)} deg, reach ${s.act.reachL.toFixed(2)}/${s.act.reachR.toFixed(2)} grip ${
+          s.act.grip.toFixed(2)
+        } sit ${
+          s.act.sit.toFixed(2)
+        }`
+      );
   }
   rounds.hold = true;
   return out;
@@ -81,9 +105,14 @@ export async function allJumps(lab: Lab, task: Task, frames: number, most = 15):
   for (let f = 0; f < frames; f++) {
     joints.forEach((o, i) => before[i].copy(o.quaternion));
     await lab.step(1);
-    const moved = joints.map((o, i) => [o.name || `(${o.parent?.name})`, Maths.radToDeg(before[i].angleTo(o.quaternion))] as const)
+    const moved = joints
+      .map((o, i) => [o.name || `(${o.parent?.name})`, Maths.radToDeg(before[i].angleTo(o.quaternion))] as const)
       .filter(([, d]) => d > most);
-    if (moved.length) out.push(`${f} ${rounds.doing}: ${moved.map(([n, d]) => `${n} ${d.toFixed(0)}`).join(', ')}; reachR ${s.act.reachR.toFixed(2)}`);
+    if (moved.length)
+      out.push(
+        `${f} ${rounds.doing}: ${moved.map(([n, d]) => `${n} ${d.toFixed(0)}`).join(', ')}; reachR ` +
+        `${s.act.reachR.toFixed(2)}`
+      );
   }
   rounds.hold = true;
   return out;
@@ -108,7 +137,11 @@ export async function headRead(lab: Lab, task: Task, frames: number, most = 12, 
     const head = flat(new Vec3(0, 0, 1).transformDirection(s.root.getObjectByName('scholar head')!.matrixWorld));
     const off = Maths.radToDeg(head.angleTo(way)), bodyOff = Maths.radToDeg(body.angleTo(way));
     const look = s.act.look ? flat(s.act.look.clone().sub(at)) : null;
-    if (bodyOff < straight && off > most) out.push(`${f} ${rounds.doing}: head ${off.toFixed(0)} off, body ${bodyOff.toFixed(0)}, look ${look ? Maths.radToDeg(look.angleTo(way)).toFixed(0) : '-'} off, walk ${s.act.walk.toFixed(2)}`);
+    if (bodyOff < straight && off > most)
+      out.push(
+        `${f} ${rounds.doing}: head ${off.toFixed(0)} off, body ${bodyOff.toFixed(0)}, look ` +
+        `${look ? Maths.radToDeg(look.angleTo(way)).toFixed(0) : '-'} off, walk ${s.act.walk.toFixed(2)}`
+      );
   }
   rounds.hold = true;
   return out;
@@ -127,9 +160,22 @@ export async function handJumps(lab: Lab, times: number, most = 12): Promise<str
     for (let f = 0; f < 3000; f++) {
       was.copy(hand.quaternion);
       await lab.step(1);
-      const d = Maths.radToDeg(was.angleTo(hand.quaternion)), a = s.act.handR;
-      const inv = s.root.matrixWorld.clone().invert(), rot = new Mat4().extractRotation(inv);
-      if (d > most) out.push(`${n}/${f} ${rounds.doing}: ${d.toFixed(0)} deg; reach ${s.act.reachR.toFixed(2)}; aim ${a ? `${v(a.at.clone().applyMatrix4(inv))} palm ${v(a.palm.clone().applyMatrix4(rot))} fingers ${v(a.fingers.clone().applyMatrix4(rot))}` : '-'}`);
+      const d = Maths.radToDeg(was.angleTo(hand.quaternion)),
+        a = s.act.handR;
+      const inv = s.root.matrixWorld.clone().invert(),
+        rot = new Mat4().extractRotation(inv);
+      if (d > most)
+        out.push(
+          `${n}/${f} ${rounds.doing}: ${d.toFixed(0)} deg; reach ${s.act.reachR.toFixed(2)}; aim ${
+            a ? `${
+              v(a.at.clone().applyMatrix4(inv))
+            } palm ${
+              v(a.palm.clone().applyMatrix4(rot))
+            } fingers ${
+              v(a.fingers.clone().applyMatrix4(rot))
+            }` : '-'
+          }`
+        );
       if (f > 30 && rounds.doing === 'reading at his table' && s.act.sit >= 1) break;
     }
   }
@@ -156,7 +202,15 @@ export async function costRead(lab: Lab, task: Task, frames: number): Promise<st
   rounds.hold = true;
   const sum = (a: number[]) => {
     const o = [...a].sort((x, y) => x - y);
-    return o.length ? `${(o.reduce((t, v) => t + v, 0) / o.length).toFixed(2)} mean, ${o[Math.floor(o.length * 0.95)].toFixed(2)} at the 95th, ${o[o.length - 1].toFixed(2)} slowest (${o.length} frames)` : 'none';
+    return o.length
+      ? `${(o.reduce((t, v) => t + v, 0) / o.length).toFixed(2)} mean, ${
+        o[Math.floor(o.length * 0.95)].toFixed(2)
+      } at the 95th, ${
+        o[o.length - 1].toFixed(2)
+      } slowest (${
+        o.length
+      } frames)`
+      : 'none';
   };
   return `sat: ${sum(sat)}; on his feet: ${sum(up)}`;
 }
@@ -166,12 +220,19 @@ export async function costRead(lab: Lab, task: Task, frames: number): Promise<st
  *  hero turned as he faces (the lab's close views are the hero's) and stood back by the door. */
 export async function toBeat(lab: Lab, task: Task | null, beat: string, after = 20, sit = -1): Promise<string> {
   const room = builtRoom('library');
-  const s = room.folk!()!, rounds = room.rounds!()!;
-  if (task) { rounds.hold = false; rounds.begin(task); }
+  const s = room.folk!()!,
+    rounds = room.rounds!()!;
+  if (task) {
+    rounds.hold = false;
+    rounds.begin(task);
+  }
   let into = 0;
   for (let f = 0; f < 6000; f++) {
     await lab.step(1);
-    if (rounds.doing !== beat) { into = 0; continue; }
+    if (rounds.doing !== beat) {
+      into = 0;
+      continue;
+    }
     into++;
     if (sit >= 0 ? Math.abs(s.act.sit - sit) < 0.03 : into >= after) break;
   }
@@ -187,14 +248,22 @@ let hidden: Node[] = [];
  *  but for him, what he holds and the floor (a flat mesh as wide as the room); `studio(lab, false)` shows it again. */
 export function studio(lab: Lab, on = true): string {
   void lab;
-  if (!on) { for (const o of hidden) o.visible = true; const n = hidden.length; hidden = []; return `shown again: ${n}`; }
-  const room = builtRoom('library'), s = room.folk!()!;
+  if (!on) {
+    for (const o of hidden) o.visible = true;
+    const n = hidden.length;
+    hidden = [];
+    return `shown again: ${n}`;
+  }
+  const room = builtRoom('library'),
+    s = room.folk!()!;
   const keep = new Set<Node>();
   s.root.traverse((o) => keep.add(o));
   for (let p: Node | null = s.root; p; p = p.parent) keep.add(p);
-  for (const name of ['library held book', 'library open held book', 'library dusting cloth']) room.group.getObjectByName(name)?.traverse((o) => keep.add(o));
-  const box = new Box3(), size = new Vec3();
-  room.group.traverse((o) => {
+  for (const name of ['library held book', 'library open held book', 'library dusting cloth'])
+    room.group.getObjectByName(name)?.traverse(o => keep.add(o));
+  const box = new Box3(),
+    size = new Vec3();
+  room.group.traverse(o => {
     const m = o as Mesh;
     if (!m.isMesh || keep.has(m) || !m.visible) return;
     boundsOf(m, box).getSize(size);
@@ -227,7 +296,8 @@ export async function eyesOn(lab: Lab, ahead: number, aside: number, high = 1.0)
   rounds.update = update;
   lab.drawing = drawing;
   void high;
-  return `the hero at ${stood.x.toFixed(2)},${stood.z.toFixed(2)} facing him (${G.player.pos.distanceTo(at).toFixed(2)} m)`;
+  return `the hero at ${stood.x.toFixed(2)},${stood.z.toFixed(2)} facing him (` +
+    `${G.player.pos.distanceTo(at).toFixed(2)} m)`;
 }
 
 /** What the library costs to draw, from where the hero stands by its door, through his eyes: the game renderer's draw
@@ -238,7 +308,11 @@ export async function roomCost(lab: Lab): Promise<string> {
   G.player.place(new Vec3(1.6, 0, 2.5).applyMatrix4(room.group.matrixWorld), Math.PI);
   const drawing = lab.drawing;
   lab.drawing = true;
-  const info = G.renderer.info as unknown as { autoReset: boolean; reset(): void; render: { calls: number; triangles: number } };
+  const info = G.renderer.info as unknown as {
+    autoReset: boolean;
+    reset(): void;
+    render: { calls: number; triangles: number };
+  };
   const auto = info.autoReset;
   await lab.step(5);
   info.autoReset = false;
@@ -257,7 +331,13 @@ export async function roomCost(lab: Lab): Promise<string> {
     tris += one * (m.isInstancedMesh ? m.count : 1);
     meshes++;
   });
-  return `draws ${calls} (the renderer's${triangles ? `, triangles ${triangles}` : ''}); the room's meshes ${meshes}, their triangles ${Math.round(tris)}; books on the shelves ${books}`;
+  return `draws ${calls} (the renderer's${triangles ? `, triangles ${triangles}` : ''}); the room's meshes ${
+    meshes
+  }, their triangles ${
+    Math.round(tris)
+  }; books on the shelves ${
+    books
+  }`;
 }
 
 /** The shelf's book he has out now against the one in his hands: its instance's matrix (its scale), its colour and the
@@ -270,7 +350,13 @@ export function outRead(lab: Lab): string {
   out.mesh.getMatrixAt(out.index, m);
   m.decompose(new Vec3(), new Quat(), size);
   out.mesh.getColorAt(out.index, c);
-  const held = G.scene.getObjectByName('library held book') as Mesh, [cover] = held.material as LitMaterial[];
-  return `instance ${out.index} of ${out.mesh.name} (count ${out.mesh.count}): scale ${size.toArray().map((v) => v.toFixed(3))}, matrix[0..3] ${Array.from(m.elements.slice(0, 4)).map((v) => v.toFixed(3))}; `
-    + `colour ${c.getHexString()} held ${cover.color.getHexString()}; map same ${cover.map === (out.mesh.material as LitMaterial).map}`;
+  const held = G.scene.getObjectByName('library held book') as Mesh,
+    [cover] = held.material as LitMaterial[];
+  return (
+    `instance ${out.index} of ${out.mesh.name} (count ${out.mesh.count}): scale ` +
+    `${size.toArray().map(v => v.toFixed(3))}, matrix[0..3] ` +
+    `${Array.from(m.elements.slice(0, 4)).map(v => v.toFixed(3))}; ` +
+    `colour ${c.getHexString()} held ${cover.color.getHexString()}; map same ` +
+    `${cover.map === (out.mesh.material as LitMaterial).map}`
+  );
 }

@@ -104,7 +104,8 @@ export class WeaponBody {
   }
 }
 
-/** The canary: the weapon's grip moved to the middle of the left thigh or head for one measure, and back. Returns how deep
+/** The canary: the weapon's grip moved to the middle of the left thigh or
+ * head for one measure, and back. Returns how deep
  *  it read (m; none held, 0). */
 export function bodyCanary(lab: Lab, head = false): number {
   const grip = lab.model.tip?.parent;
@@ -143,7 +144,8 @@ export function intoLegs(lab: Lab, piece: Node): { depth: number; part: string; 
   return deepestInto(lab, '', piece, legsOf(lab)).deepest ?? undefined;
 }
 
-/** The legs (capsules round their bones, at their drawn radii) and the head, neck and trunk (the anatomy's solids), in the world. */
+/** The legs (capsules round their bones, at their drawn radii) and the head, neck
+ * and trunk (the anatomy's solids), in the world. */
 function partsOf(lab: Lab): Part[] {
   const j = lab.joints;
   j.root.updateMatrixWorld(true);

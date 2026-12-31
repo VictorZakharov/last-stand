@@ -343,7 +343,13 @@ function countHits(dummy: Enemy | undefined): { hits: () => number; done: () => 
 
 /** `def` cast at `target` on its key from where it is cast at it, and followed. `canary`: every frame's aim pinned
  *  to the yard's middle. */
-export async function castAt(lab: Lab, def: SkillDef, key: SkillKey, target: Target, canary: boolean): Promise<Outcome> {
+export async function castAt(
+  lab: Lab,
+  def: SkillDef,
+  key: SkillKey,
+  target: Target,
+  canary: boolean
+): Promise<Outcome> {
   const hero = G.player;
   clearUp(hero);
   const stand = standFor(def, target);

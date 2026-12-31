@@ -59,8 +59,9 @@ export async function campfireUsedUpClose(lab: Lab, canary: boolean): Promise<Li
   history.replaceState(null, '', `${location.pathname}?net=local`);
   try {
     const { seatLit, opened, sat, prompt } = await useFacingFire(lab);
-    const line = `over the shoulder, the crosshair on the fire: its floor ${seatLit ? 'outlined to sit on' : 'left alone'}, `
-      + `E ${opened ? 'opened Play together' : sat ? 'sat him down' : 'did nothing'}`;
+    const line =
+      `over the shoulder, the crosshair on the fire: its floor ${seatLit ? 'outlined to sit on' : 'left alone'}, ` +
+      `E ${opened ? 'opened Play together' : sat ? 'sat him down' : 'did nothing'}`;
     if (canary) return { lines: [line], problems: [], caught: seatLit && !opened, moments: [prompt] };
     const fine = !seatLit && opened;
     return { lines: [line], problems: fine ? [] : [line], caught: null, moments: [prompt] };
@@ -106,15 +107,22 @@ const FAR_OFF = 5;
 
 /** Stood `FAR_OFF` off the campfire, from above with the cursor on the fire: whether the fire's floor was
  *  outlined to sit on, and what E did. */
-async function useFarFromAbove(lab: Lab): Promise<{ seatLit: boolean; opened: boolean; walked: boolean; prompt: Pictured }> {
+async function useFarFromAbove(
+  lab: Lab
+): Promise<{ seatLit: boolean; opened: boolean; walked: boolean; prompt: Pictured }> {
   const fire = villageObject('campfire');
   if (!fire) throw new Error('lab: village: no campfire to stand by');
   const [fx, fz] = fire.at;
   const r = G.player.radius;
   let sx = fx, sz = fz + FAR_OFF, found = false;
   for (let a = 0; a < Math.PI * 2 && !found; a += Math.PI / 8) {
-    const x = fx + Math.sin(a) * FAR_OFF, z = fz + Math.cos(a) * FAR_OFF;
-    if (stands(x, z, r)) { sx = x; sz = z; found = true; }
+    const x = fx + Math.sin(a) * FAR_OFF,
+      z = fz + Math.cos(a) * FAR_OFF;
+    if (stands(x, z, r)) {
+      sx = x;
+      sz = z;
+      found = true;
+    }
   }
   if (!found) throw new Error('lab: village: no clear floor far off the campfire');
   G.player.walkTo = null;

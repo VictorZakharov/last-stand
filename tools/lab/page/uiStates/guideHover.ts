@@ -29,7 +29,8 @@ const STATE: Steps = {
         await lab.step(4);
         const moving = light(target);
         await lab.step(14);
-        if (!(moving > 0 && moving < 1 && light(target) === 1)) problems.push(missing.name + ' ' + target.className + ' ' + moving + ' to ' + light(target));
+        if (!(moving > 0 && moving < 1 && light(target) === 1))
+          problems.push(missing.name + ' ' + target.className + ' ' + moving + ' to ' + light(target));
         await lab.mouseTo(away);
         await lab.step(14);
         if (light(target) !== 0) problems.push('hover stuck ' + target.className);

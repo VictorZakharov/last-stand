@@ -21,6 +21,7 @@ const HEADINGS = ['Server', 'Partners'];
 
 /** the canary's heading and what plants it */
 const CANARY_WORDS = 'Canary heading';
+/** Faults planted in the network overlay. */
 export const NET_PLANTED: Planted[] = [{ name: CANARY_WORDS, what: 'heading said by a panel as wide as the overlay' }];
 
 /** A line of words as drawn: what it says, its own width and its drawn one (px of the overlay's layout). */

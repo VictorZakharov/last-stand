@@ -6,7 +6,8 @@
 // And every blended stand-in for a solid thing drawn there (a ghost, a fade's copy) must be drawn the nearest of its
 // layers alone (`inLayers`, the engine's `ONE_LAYER`: blended whole, the arch's ghost from above along the tunnel was
 // a stack of glass panes, "also wth is this?"). Where the rock is cut by the houses' rule (`ROCK_COVER`), there's
-// no ghost of it from above: each of its parts drawn must be drawn by the engine as the rule draws a cover (`RULES_GHOST`),
+// no ghost of it from above: each of its parts drawn must be drawn by the
+// engine as the rule draws a cover (`RULES_GHOST`),
 // whose ghost is the nearest layer alone by the rule's own way. Its canaries: the room cut from the camera's own eye
 // (`ROOM_CUT`), the engine's layers off (`TUNE.oneLayer`, where a ghost was read) and the houses' rule off
 // (`TUNE.houseRule`, where a cover was), each of which must be caught.

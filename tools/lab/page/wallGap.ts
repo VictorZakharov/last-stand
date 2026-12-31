@@ -16,6 +16,7 @@ import { WALL_R } from '../../../src/world/props';
 import { pastWall } from '../../../src/world/edge';
 import { drawnInShadowsOnly } from '../../../src/world/culling';
 
+/** Approach setup for measuring clearance from a wall. */
 export interface WallOptions {
   /** the biomes walked (every one by default) */
   biomes?: BiomeId[];
@@ -37,7 +38,8 @@ const STILL_FRAMES = 10;
 /** a walk that never stops: its way said every TRACE_EVERY frames, the last TRACE_KEPT of them */
 const TRACE_EVERY = 50;
 const TRACE_KEPT = 8;
-/** the heights the gap is read at (m: above the grass, a hip, a head), and the ways across his walk (rad either side) */
+/** the heights the gap is read at (m: above the grass, a hip, a head), and
+ * the ways across his walk (rad either side) */
 const HEIGHTS = [0.6, 1.1, 1.6];
 const ACROSS = (75 * Math.PI) / 180;
 const ACROSS_STEPS = 15;

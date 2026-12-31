@@ -114,9 +114,13 @@ async function reportsCounted(pair, lines) {
 /** The guest on the foes' side, the host through a portal alone: the guest along as its mob team, grey. Returns the
  *  problems, none if the run began as it should. */
 async function intoTheRun(pair, call, lines) {
-  const [hostSeen, guestSeen] = await Promise.all(pair.pageParties().map((page) => step(call, page, { step: 'seen' })));
-  lines.push(`the room: Versus on the host's game ${hostSeen.on ? 'yes' : 'no'}, told the guest's ${guestSeen.on ? 'yes' : 'no'}`);
-  if (!hostSeen.on || !guestSeen.on) return ['versus: the room wasn\'t Versus on every game'];
+  const [hostSeen, guestSeen] = await Promise.all(
+    pair.pageParties().map(page => step(call, page, { step: 'seen' }))
+  );
+  lines.push(
+    `the room: Versus on the host's game ${hostSeen.on ? 'yes' : 'no'}, told the guest's ${guestSeen.on ? 'yes' : 'no'}`
+  );
+  if (!hostSeen.on || !guestSeen.on) return ["versus: the room wasn't Versus on every game"];
   await step(call, pair.guest, { step: 'side', side: 'mob' });
   await pair.run(SETTLE_FRAMES);
   await step(call, pair.host, { step: 'portal' });
@@ -155,11 +159,15 @@ async function possessFoe(pair, call, lines, tags) {
     + `"${named(guestSeen)}" on its own; the world ${guestSeen.grey.toFixed(2)} grey; `
     + `its moves ${guestSeen.moves.join(', ')}, the bar's slots ${names.join(', ') || 'none'}`);
   const problems = [];
-  if (named(hostSeen) !== tags[1]) problems.push(`versus: the host's game named the foe's player "${named(hostSeen)}"`);
-  if (named(guestSeen) !== tags[1]) problems.push(`versus: the guest's game named its own foe's player "${named(guestSeen)}"`);
-  if (guestSeen.grey > GREY.gone) problems.push(`versus: the possessed foe's world stayed ${guestSeen.grey.toFixed(2)} grey`);
+  if (named(hostSeen) !== tags[1])
+    problems.push(`versus: the host's game named the foe's player "${named(hostSeen)}"`);
+  if (named(guestSeen) !== tags[1])
+    problems.push(`versus: the guest's game named its own foe's player "${named(guestSeen)}"`);
+  if (guestSeen.grey > GREY.gone)
+    problems.push(`versus: the possessed foe's world stayed ${guestSeen.grey.toFixed(2)} grey`);
   if (!guestSeen.moves.length) problems.push(`versus: the ${asked.name} had no moves`);
-  if (names.join('|') !== guestSeen.moves.join('|')) problems.push('versus: the bar\'s slots weren\'t the foe\'s moves');
+  if (names.join('|') !== guestSeen.moves.join('|'))
+    problems.push("versus: the bar's slots weren't the foe's moves");
   return { foe: asked, problems };
 }
 
@@ -215,17 +223,22 @@ async function steersAtOnce(pair, call, lines, foe, { canary }) {
   const [ownEnd, hostEnd] = [own.at(-1), host.at(-1)];
   const apart = ownEnd && hostEnd ? Math.hypot(ownEnd.x - hostEnd.x, ownEnd.z - hostEnd.z) : Infinity;
   const jump = mostJump(own);
-  const said = (frame) => (frame < 0 ? 'never' : `after ${frame} frames`);
-  lines.push(`the guest steered its ${foe.name} ${STEER.frames} frames: it walked on its own screen ${said(guestFirst)}, `
-    + `on the host's ${said(hostFirst)}; stood still, ${(apart * 100).toFixed(0)} cm apart on the two screens, its most `
-    + `in a frame on its own ${(jump * 100).toFixed(0)} cm`);
+  const said = frame => (frame < 0 ? 'never' : `after ${frame} frames`);
+  lines.push(
+    `the guest steered its ${foe.name} ${STEER.frames} frames: it walked on its own screen ${said(guestFirst)}, ` +
+      `on the host's ${said(hostFirst)}; stood still, ${(apart * 100).toFixed(0)}` +
+      ` cm apart on the two screens, its most ` +
+      `in a frame on its own ${(jump * 100).toFixed(0)} cm`
+  );
   const problems = [];
   if (guestFirst < 0 || guestFirst > LEAD.frames) {
     problems.push(`versus: the possessed foe ${LEAD_CANARY} ${said(guestFirst)} on his screen`);
   }
-  if (hostFirst < 0) problems.push('versus: the host\'s game never walked the steered foe');
-  if (apart > LEAD.apart) problems.push(`versus: the steered foe stood ${(apart * 100).toFixed(0)} cm apart on the two screens`);
-  if (jump > LEAD.jump) problems.push(`versus: the steered foe jumped ${(jump * 100).toFixed(0)} cm in a frame on its player's screen`);
+  if (hostFirst < 0) problems.push("versus: the host's game never walked the steered foe");
+  if (apart > LEAD.apart)
+    problems.push(`versus: the steered foe stood ${(apart * 100).toFixed(0)} cm apart on the two screens`);
+  if (jump > LEAD.jump)
+    problems.push(`versus: the steered foe jumped ${(jump * 100).toFixed(0)} cm in a frame on its player's screen`);
   return problems;
 }
 
@@ -278,13 +291,20 @@ async function letsGo(pair, call, lines, foe) {
   await step(call, pair.guest, { step: 'letGo' });
   const free = await untilGuest(pair, call, (seen) => seen.foe < 0 && !seen.possessed.length, STEP_FRAMES, 10);
   await pair.run(SETTLE_FRAMES);
-  const [hostSeen, guestSeen] = await Promise.all(pair.pageParties().map((page) => step(call, page, { step: 'seen' })));
-  lines.push(`the guest let go of the ${foe.name}: ${free.met ? 'free' : 'still playing it'}, the host's game `
-    + `${hostSeen.possessed.length ? 'still has it possessed' : 'has it free'}, the world ${guestSeen.grey.toFixed(2)} grey`);
+  const [hostSeen, guestSeen] = await Promise.all(
+    pair.pageParties().map(page => step(call, page, { step: 'seen' }))
+  );
+  lines.push(
+    `the guest let go of the ${foe.name}: ${free.met ? 'free' : 'still playing it'}, the host's game ` +
+      `${hostSeen.possessed.length ? 'still has it possessed' : 'has it free'}, the world ` +
+      `${guestSeen.grey.toFixed(2)} grey`
+  );
   const problems = [];
   if (!free.met) problems.push('versus: the guest let go and still played its foe');
-  if (hostSeen.possessed.length) problems.push('versus: the host\'s game kept the foe possessed after it was let go');
-  if (guestSeen.grey < GREY.full) problems.push(`versus: the free camera's world came back ${guestSeen.grey.toFixed(2)} grey`);
+  if (hostSeen.possessed.length)
+    problems.push("versus: the host's game kept the foe possessed after it was let go");
+  if (guestSeen.grey < GREY.full)
+    problems.push(`versus: the free camera's world came back ${guestSeen.grey.toFixed(2)} grey`);
   return problems;
 }
 

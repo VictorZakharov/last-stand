@@ -31,6 +31,7 @@ export function carriedParts(hero: typeof G.player): number {
   return count;
 }
 
+/** Follow the camera to the War Table and back through player input. */
 export async function tableFlight(lab: Lab, canary: boolean, film = false): Promise<Report> {
   const moments: Pictured[] = [], problems: string[] = [], lines: string[] = [];
   const table = HOUSE_OBJECTS.find(o => o.id === 'warTable')!;
@@ -61,14 +62,17 @@ export async function tableFlight(lab: Lab, canary: boolean, film = false): Prom
   if (!cameraStaged() || villageCardOf()?.use !== 'warTable') problems.push('E missed the table');
   const emptyHands = carriedParts(hero);
   if (emptyHands || (hero.gear.weapon && !armed)) problems.push('Could not verify the hero put down carried gear');
-  if (halfway.distanceTo(start) < 0.1 || halfway.distanceTo(G.camera.position) < 0.1) problems.push('Camera cut on approach');
+  if (halfway.distanceTo(start) < 0.1 || halfway.distanceTo(G.camera.position) < 0.1)
+    problems.push('Camera cut on approach');
   const markers = markersOverFlags(canary ? innerWidth : 0);
   lines.push(...markers.lines);
   problems.push(...markers.problems);
   const begin = document.querySelector<HTMLButtonElement>('#btn-start')!;
-  if (!begin.disabled || warChallenge() || boxOf(document.querySelector('#war-chals')!).width) problems.push('Challenge picked or open on arrival');
+  if (!begin.disabled || warChallenge() || boxOf(document.querySelector('#war-chals')!).width)
+    problems.push('Challenge picked or open on arrival');
   const badge = document.querySelector('#war-feature')!;
-  if (begin.textContent !== 'Select a challenge' || !badge.classList.contains('needs-choice')) problems.push('Missing challenge hint');
+  if (begin.textContent !== 'Select a challenge' || !badge.classList.contains('needs-choice'))
+    problems.push('Missing challenge hint');
   const map = { x: innerWidth * 0.49, y: innerHeight * 0.48 };
   const fov = G.camera.fov;
   const initialForest = centre('#opt-biome [data-b="forest"]');
@@ -77,7 +81,8 @@ export async function tableFlight(lab: Lab, canary: boolean, film = false): Prom
   if (!engineCanvas()?.style.cursor.includes('zoom-in')) problems.push('Missing magnifier over the map');
   if (tooltipBox()) problems.push('Zoom hint appeared before two seconds');
   await play(50);
-  if (!tooltipBox() || !document.getElementById('tooltip')?.textContent?.includes('Scroll up')) problems.push('No zoom hint after two seconds');
+  if (!tooltipBox() || !document.getElementById('tooltip')?.textContent?.includes('Scroll up'))
+    problems.push('No zoom hint after two seconds');
   await lab.wheel(map, -180);
   await play(28);
   const close = G.camera.fov;
@@ -136,7 +141,8 @@ export async function tableFlight(lab: Lab, canary: boolean, film = false): Prom
       const rotated = G.camera.position.clone();
       await lab.mouseTo(map);
       await play(6);
-      if (start.distanceTo(rotated) < 0.1 || rotated.distanceTo(G.camera.position) > 0.001) problems.push('Orbit missed or kept turning after release');
+      if (start.distanceTo(rotated) < 0.1 || rotated.distanceTo(G.camera.position) > 0.001)
+        problems.push('Orbit missed or kept turning after release');
     }
     for (let i = 0; i < 4; i++) await lab.wheel(map, 212);
     await play(24);
@@ -158,8 +164,11 @@ export async function tableFlight(lab: Lab, canary: boolean, film = false): Prom
   await lab.mouseUp(drag(18));
   await play(9);
   const released = focus();
-  lines.push(`Pan: ${(released.x - beforeDrag.x).toFixed(3)} m across, ${(released.z - beforeDrag.z).toFixed(3)} m down`);
-  if (released.x < beforeDrag.x + 0.06 || released.z < beforeDrag.z + 0.02) problems.push('Map did not follow the drag');
+  lines.push(
+    `Pan: ${(released.x - beforeDrag.x).toFixed(3)} m across, ${(released.z - beforeDrag.z).toFixed(3)} m down`
+  );
+  if (released.x < beforeDrag.x + 0.06 || released.z < beforeDrag.z + 0.02)
+    problems.push('Map did not follow the drag');
   await lab.mouseTo(map);
   await play(6);
   if (released.distanceTo(focus()) > 0.001) problems.push('Map kept dragging after release');
@@ -247,8 +256,15 @@ export async function tableFlight(lab: Lab, canary: boolean, film = false): Prom
       }
       if (sign > 0 && last < base * 8) problems.push('Mixed wheel and drag missed the close view');
     }
-    lines.push(`Wheel + drag: worst scale reversal ${(100 * reverse).toFixed(2)}%, speed change ${(100 * jump).toFixed(2)}%, tilt change ${angularJump.toFixed(2)}°/frame²`);
-    if (reverse > 0.001 || jump > 0.016 || angularJump > 0.25 || Math.abs(last / base - 1) > 0.002) problems.push('Wheel and drag shook the camera');
+    lines.push(
+      `Wheel + drag: worst scale reversal ${(100 * reverse).toFixed(2)}%, speed change ${
+        (100 * jump).toFixed(2)
+      }%, tilt change ${
+        angularJump.toFixed(2)
+      }°/frame²`
+    );
+    if (reverse > 0.001 || jump > 0.016 || angularJump > 0.25 || Math.abs(last / base - 1) > 0.002)
+      problems.push('Wheel and drag shook the camera');
     // At the near edge a free tilt to 45 degrees put the lens inside the warrior's hair.
     const low = { x: map.x, y: map.y + innerHeight * 0.18 };
     const start = G.camera.position.clone();
@@ -306,7 +322,8 @@ export async function tableFlight(lab: Lab, canary: boolean, film = false): Prom
   await lab.click(chip);
   await play(15);
   if (warChallenge() !== 'glass' || begin.disabled) problems.push('Could not choose a challenge from the badge');
-  if (begin.textContent !== 'Begin the Challenge' || badge.classList.contains('needs-choice')) problems.push('Hint remained after choosing');
+  if (begin.textContent !== 'Begin the Challenge' || badge.classList.contains('needs-choice'))
+    problems.push('Hint remained after choosing');
   await lab.mouseTo(centre('#war-modes'));
   await play(20);
   await lab.click(centre('#opt-biome [data-b="forest"]'));
@@ -325,10 +342,12 @@ export async function tableFlight(lab: Lab, canary: boolean, film = false): Prom
     await play(1);
     returning++;
   }
-  if (!returning || !viewSettled() || early || carriedParts(hero) !== armed) problems.push('Gear must return on the last camera frame');
+  if (!returning || !viewSettled() || early || carriedParts(hero) !== armed)
+    problems.push('Gear must return on the last camera frame');
   lines.push(`Hands clear for ${returning} return frames. Equipped at rest: ${carriedParts(hero)}`);
   await play(Math.max(12, 96 - returning));
-  if (cameraStaged() || !hero.obj.visible || hero.idle || villageCardOf()) problems.push('The table kept the hero or camera');
+  if (cameraStaged() || !hero.obj.visible || hero.idle || villageCardOf())
+    problems.push('The table kept the hero or camera');
   if (heroHidden) problems.push('The hero disappeared while planning');
   lines.push(`Carried parts: ${armed} → ${emptyHands} → ${carriedParts(hero)}`);
   if (carriedParts(hero) !== armed) problems.push('Carried gear did not return');
@@ -362,8 +381,11 @@ export async function tableFlight(lab: Lab, canary: boolean, film = false): Prom
         spin = Math.max(spin, Math.abs(Math.atan2(dir.x, -dir.z)));
       }
       const moved = Math.hypot(hero.pos.x - stood.x, hero.pos.z - stood.z);
-      lines.push(`At ${x.toFixed(2)},${z.toFixed(2)}: ${gap.toFixed(3)} m clearance through ${(spin * 180 / Math.PI).toFixed(1)}°, the hero `
-        + `${hero.obj.visible ? 'shown' : 'hidden'}, ${moved.toFixed(3)} m from where he was stood`);
+      lines.push(
+        `At ${x.toFixed(2)},${z.toFixed(2)}: ${gap.toFixed(3)} m clearance through ` +
+        `${((spin * 180) / Math.PI).toFixed(1)}°, the hero ` +
+          `${hero.obj.visible ? 'shown' : 'hidden'}, ${moved.toFixed(3)} m from where he was stood`
+      );
       if (spin < 1 || gap < 0.32 || !hero.obj.visible || moved > 0.01)
         problems.push('Camera or hero misplaced on side ' + side);
       await lab.reduceMotion(true);

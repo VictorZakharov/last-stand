@@ -1,4 +1,5 @@
-// tools/lab ui `heroes`, the panel's pages: the hero card, his look, his equipment and his attributes, each a tab of the panel
+// tools/lab ui `heroes`, the panel's pages: the hero card, his look, his
+// equipment and his attributes, each a tab of the panel
 // (src/ui/heroSelect.ts). Checked: each tab clicked shows its page alone; the equipment the hero in focus's (each
 // slot's item his in the hall, his stash's count), an item's card shown as the mouse comes over it (a tap on touch),
 // and nothing of it to be moved (no slot or stash item draggable, a click on one leaving his gear as it was); his
@@ -168,8 +169,10 @@ async function lookPage(lab: Lab, screen: HTMLElement): Promise<Found> {
   const looks = looksOf(CLASSES[hero.id].model);
   const presets = [...page.querySelectorAll<HTMLElement>('.hl-preset')];
   const swatches = [...page.querySelectorAll<HTMLElement>('.hl-swatch')];
-  if (presets.length !== looks.length) problems.push(`heroes: the look page shows ${presets.length} looks, the ${hero.id} has ${looks.length}`);
-  if (swatches.length !== HAIR_COLOURS.length + 1) problems.push(`heroes: the look page shows ${swatches.length} hair colours`);
+  if (presets.length !== looks.length)
+    problems.push(`heroes: the look page shows ${presets.length} looks, the ${hero.id} has ${looks.length}`);
+  if (swatches.length !== HAIR_COLOURS.length + 1)
+    problems.push(`heroes: the look page shows ${swatches.length} hair colours`);
   const panel = boxOf(screen.querySelector('.hs-panel')!);
   const outside = [...presets, ...swatches].filter((button) => {
     const box = boxOf(button);
@@ -190,7 +193,9 @@ async function lookPage(lab: Lab, screen: HTMLElement): Promise<Found> {
   const shownLook = `${now.preset}, ${now.hair ?? 'own hair'}`;
   if (!built) problems.push(`heroes: the ${hero.id}'s look picked never built`);
   else if (now.preset !== other?.dataset.look || now.hair !== PICKED_HAIR) {
-    problems.push(`heroes: picked ${other?.dataset.look}, ${PICKED_HAIR}; the hall's ${hero.id} stands in ${shownLook}`);
+    problems.push(
+      `heroes: picked ${other?.dataset.look}, ${PICKED_HAIR}; the hall's ${hero.id} stands in ${shownLook}`
+    );
   }
   const marked = page.querySelector('.hl-preset[aria-checked="true"]')?.getAttribute('data-look');
   if (marked !== now.preset) problems.push(`heroes: the look page marks ${marked}, the hero wears ${now.preset}`);
@@ -200,8 +205,10 @@ async function lookPage(lab: Lab, screen: HTMLElement): Promise<Found> {
   const ownHair = page.querySelector<HTMLElement>(`.hl-swatch[data-hair="${was.hair ?? ''}"]`);
   if (ownHair) await press(lab, ownHair);
   await restyled(lab, hero.id);
-  const lines = [`  his look: ${presets.length} looks, ${swatches.length} hair colours, ${outside.length} past the panel; `
-    + `picked ${shownLook} (${built ? 'built' : 'never built'}); then ${was.preset}, ${was.hair ?? 'own hair'} again`];
+  const lines = [
+    `  his look: ${presets.length} looks, ${swatches.length} hair colours, ${outside.length} past the panel; ` +
+      `picked ${shownLook} (${built ? 'built' : 'never built'}); then ${was.preset}, ${was.hair ?? 'own hair'} again`,
+  ];
   return { lines, problems };
 }
 

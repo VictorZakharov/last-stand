@@ -116,7 +116,8 @@ const anyFight = (now: FightNow): boolean => now.foes > 0 || now.on || now.music
 
 /** The fight's parts as a line. */
 const said = (now: FightNow): string =>
-  `${now.foes} foes (${now.awake} awake), the fight ${now.on ? 'on' : 'off'}, the Deep's music ${now.music ? 'wanted' : 'not'}`;
+  `${now.foes} foes (${now.awake} awake), the fight ${now.on ? 'on' : 'off'}, the Deep's music ` +
+  `${now.music ? 'wanted' : 'not'}`;
 
 /** Whether he has arrived: in the Deep and the way done. Since round 24 the way ends still black and the intro
  *  lights the screen on its first shot (game/trialIntro.ts), so the guardians it shows stand as the black lifts: the
@@ -267,8 +268,12 @@ export async function trialBegin(lab: Lab, options: TrialBeginOptions): Promise<
     lines.push(await leftByWayBack(lab, problems));
     lines.push(await deepWithoutBegin(lab, problems));
     await round('begun again');
-    const again = G.enemies.filter((e) => trialFoe(e) && e.alive);
-    lines.push(`begun again: ${again.length} guardians, ${again.filter((e) => e.def === ENEMIES.deepstone).length} Deepstone Guardians`);
+    const again = G.enemies.filter(e => trialFoe(e) && e.alive);
+    lines.push(
+      `begun again: ${again.length} guardians, ${
+        again.filter(e => e.def === ENEMIES.deepstone).length
+      } Deepstone Guardians`
+    );
   } finally {
     await lab.reduceMotion(true);
   }

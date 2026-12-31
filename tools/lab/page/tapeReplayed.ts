@@ -38,7 +38,8 @@ export async function tapeReplayed(tape: Blob, frame: { objects: number; draws: 
         + `drew ${drawn.objects} objects in ${drawn.draws} draws, the frame ${frame.objects} in ${frame.draws}`,
     ];
     const problems: string[] = [];
-    if (unknown > 0) problems.push(`the tape's frame names ${unknown} records' meshes, materials or sets it never handed over`);
+    if (unknown > 0)
+      problems.push(`the tape's frame names ${unknown} records' meshes, materials or sets it never handed over`);
     if (drawn.objects < frame.objects * LEAST_SHARE) {
       problems.push(`the tape's replay drew ${drawn.objects} objects of the frame's ${frame.objects} `
         + `(under ${LEAST_SHARE * 100}%): the tape misses what the frame drew`);

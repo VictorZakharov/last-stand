@@ -13,9 +13,11 @@ import type { Lab } from './lab';
 import { plantLayout } from './kitPlant';
 import type { Found } from './uiKit';
 
+/** Fault used to test the partner inspection view. */
 export const INSPECT_CANARY = {
   name: 'the inspect window leaves the window', what: 'the box moved down past the window\'s foot',
 };
+/** Fault affecting the friend request control. */
 export const ASK_CANARY = { name: 'the ask to be friends lies over the inspect window', what: 'the ask shown over it' };
 /** how far into the window's corner a tap lands to put the page in touch mode (css px: on its padding), and the
  *  frames after it */

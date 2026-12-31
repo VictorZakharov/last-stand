@@ -24,6 +24,7 @@ import type { Item, Slot } from '../../../src/types';
  *  of a cell (`SAY_FULL` off). */
 export type WearCanary = 'swaps' | 'silent';
 
+/** Inventory setup for exchanging worn items. */
 export interface WearSwapsOptions {
   fixture: Fixture;
   /** A fault planted, which its step must catch. */
@@ -163,6 +164,7 @@ const CANARIES: Record<WearCanary, string> = {
 /** The step each canary must fail. */
 const caughtBy = (canary: WearCanary): Step => STEPS.find((step) => (canary === 'swaps' ? step.to : step.says))!;
 
+/** Drag equipment on and off with no spare inventory cell. */
 export async function wearSwaps(lab: Lab, options: WearSwapsOptions): Promise<Report> {
   await lab.setup(options.fixture);
   if (G.player.cls.id !== 'warrior') throw new Error('wearswaps needs --class warrior (its two-handers and shields)');

@@ -1,4 +1,5 @@
-// `lab ui`'s `cardPortal` state (`../uiKit.ts` `Steps`): the village's card on a portal's: its starting wave and Enter (`../uiVillageCard.ts`).
+// `lab ui`'s `cardPortal` state (`../uiKit.ts` `Steps`): the village's card on a
+// portal's: its starting wave and Enter (`../uiVillageCard.ts`).
 import { cardChecked, closeCard, openCard, portalCanary } from '../uiVillageCard';
 import type { Steps } from '../uiKit';
 

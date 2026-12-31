@@ -1,4 +1,5 @@
-// `boss --parts encounter`'s first measure: where the Ossuary Cantor's guards rise, as the run sends them on the Crypt's
+// `boss --parts encounter`'s first measure: where the Ossuary Cantor's
+// guards rise, as the run sends them on the Crypt's
 // wave 10 (data/biomes.ts `BossRung.guards.at`, game/run.ts `spawnGroup`). From play: "the bells should spawn in the
 // same spots, across from each other on the map, symmetrically, on a path". The wave is set off twice, each time
 // from its countdown as the game sets one off: both times the guards must rise at the same two spots, each the
@@ -86,11 +87,15 @@ function judge(tries: Vec3[][], lines: string[], problems: string[]): void {
   const [first] = tries;
   const said = first.map((spot) => `(${spot.x.toFixed(2)}, ${spot.z.toFixed(2)})`).join(' and ');
   lines.push(`encounter: the guards rose at ${said}, ${tries.length} tries`);
-  const apart = Math.max(...tries.slice(1).map((spots) => furthestApart(first, spots)));
-  if (apart > SAME_MOST) problems.push(`encounter: the guards rose ${apart.toFixed(2)} m from the first try's spots: the same each time`);
+  const apart = Math.max(...tries.slice(1).map(spots => furthestApart(first, spots)));
+  if (apart > SAME_MOST)
+    problems.push(
+      `encounter: the guards rose ${apart.toFixed(2)} m from the first try's spots: the same each time`
+    );
   const mirror = first[0].clone().add(first[1]).length();
   lines.push(`encounter: the spots ${mirror.toFixed(3)} m off each other's mirror through the middle`);
-  if (mirror > MIRROR_MOST) problems.push(`encounter: the guards' spots stand ${mirror.toFixed(2)} m off each other's mirror`);
+  if (mirror > MIRROR_MOST)
+    problems.push(`encounter: the guards' spots stand ${mirror.toFixed(2)} m off each other's mirror`);
   first.forEach((spot, i) => judgeSpot(spot, i, lines, problems));
 }
 
@@ -106,12 +111,20 @@ function judgeSpot(spot: Vec3, i: number, lines: string[], problems: string[]): 
   const paved = onWalks(spot);
   const room = Math.min(...G.arena.obstacles.map((o) => Math.hypot(o.x - spot.x, o.z - spot.z) - o.r)) - radius;
   const angle = Math.atan2(spot.z, spot.x);
-  const offGate = Math.min(...GATE_ANGLES.map((gate) => Math.abs(Math.atan2(Math.sin(angle - gate), Math.cos(angle - gate)))));
-  lines.push(`encounter: guard ${i + 1} ${paved ? 'on the paving' : 'off the paving'}, ${room.toFixed(2)} m clear of the props, `
-    + `${(offGate * 180 / Math.PI).toFixed(0)} degrees off the nearest gate`);
+  const offGate = Math.min(
+    ...GATE_ANGLES.map(gate => Math.abs(Math.atan2(Math.sin(angle - gate), Math.cos(angle - gate))))
+  );
+  lines.push(
+    `encounter: guard ${i + 1} ${paved ? 'on the paving' : 'off the paving'}, ${
+      room.toFixed(2)
+    } m clear of the props, ` +
+      `${((offGate * 180) / Math.PI).toFixed(0)} degrees off the nearest gate`
+  );
   if (!paved) problems.push(`encounter: guard ${i + 1} rose off the paving`);
-  if (room < ROOM_LEAST) problems.push(`encounter: guard ${i + 1} rose ${room.toFixed(2)} m from a prop, under ${ROOM_LEAST} m`);
-  if (offGate < GATE_ANGLE_LEAST) problems.push(`encounter: guard ${i + 1} rose ${(offGate * 180 / Math.PI).toFixed(0)} degrees off a gate`);
+  if (room < ROOM_LEAST)
+    problems.push(`encounter: guard ${i + 1} rose ${room.toFixed(2)} m from a prop, under ${ROOM_LEAST} m`);
+  if (offGate < GATE_ANGLE_LEAST)
+    problems.push(`encounter: guard ${i + 1} rose ${((offGate * 180) / Math.PI).toFixed(0)} degrees off a gate`);
 }
 
 /** Whether a ray straight down at `spot` meets the crypt's walks. */

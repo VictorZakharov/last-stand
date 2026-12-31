@@ -1,4 +1,5 @@
-// What a hero does with his weapon by a fire (tools/lab `sit`): the owner's "he briefly puts his two handed sword in fire",
+// What a hero does with his weapon by a fire (tools/lab `sit`): the owner's
+// "he briefly puts his two handed sword in fire",
 // and of what he's laid down, "floating parallel to ground, also moving as he moves".
 // `FireClear` reads his weapon against the fire every frame. `LaidStill` reads a weapon the game says he's let go of
 // (`userData.laid`) against where it first lay.
@@ -22,7 +23,8 @@ const CANARY_BY = 0.2;
  *  lay on the stones, lit by the flames, "on screen it reads as the weapon put in or against the fire" */
 const RING_CLEAR = 0.15;
 
-/** the top of the Thornwood's campfire over the floor (m): its flames 1.5 m, 0.22 of that more at their tallest puff, on
+/** the top of the Thornwood's campfire over the floor (m): its flames 1.5
+ * m, 0.22 of that more at their tallest puff, on
  *  a bed at 0.03 (`forest.ts`, `PUFF_SLOW` and `PUFF_QUICK` in `world/fire.ts`); a blade higher passes over it */
 const FLAMES_TOP = 1.86;
 /** how high over the floor the fire's ring of stones reaches, with room for the weapon's own width (m): a point of it
@@ -87,7 +89,8 @@ export function shieldRimOver(lab: Lab): number | null {
   return boundsOf(shield, _box, true).min.y - lab.player.pos.y;
 }
 
-/** A shield's rim sat by a fire as words, or none if it rests on the floor (from play: a shield in mid-air beside him). */
+/** A shield's rim sat by a fire as words, or none if it rests on the floor
+ * (from play: a shield in mid-air beside him). */
 export function describeShieldRim(rim: number | null, name: string): string {
   if (rim === null || Math.abs(rim) <= RIM_MOST) return '';
   const where = rim > 0 ? 'over' : 'under';
@@ -103,7 +106,8 @@ export class FireClear {
   /** the nearest a point of it lay to the ring while let go of on the floor (m, less than 0 inside it), and where */
   private laidGap = Infinity;
   private laidAt = '';
-  /** the nearest a point of it low over the floor came to the ring at any moment (m, less than 0 inside it), and where */
+  /** the nearest a point of it low over the floor came to the ring at any
+   * moment (m, less than 0 inside it), and where */
   private lowGap = Infinity;
   private lowAt = '';
 
@@ -180,7 +184,9 @@ export class FireClear {
   summaryTouch(name: string): string {
     if (this.lowGap === Infinity) return '';
     const gap = (this.lowGap * 100).toFixed(0);
-    return `    by the ${name}, his weapon low over the floor ${gap} cm outside the fire's ring of stones at the nearest`;
+    return `    by the ${name}, his weapon low over the floor ${
+      gap
+    } cm outside the fire's ring of stones at the nearest`;
   }
 
   /** The weapon touching the ring of stones (or within them) as a fault, or none. */
@@ -215,7 +221,9 @@ export class FireClear {
   /** How near what he laid down lay to the ring, as words, or none if he laid nothing down there. */
   summaryRing(name: string): string {
     if (this.laidGap === Infinity) return '';
-    return `    by the ${name}, what he laid down ${(this.laidGap * 100).toFixed(0)} cm outside the fire's ring of stones`;
+    return `    by the ${name}, what he laid down ${
+      (this.laidGap * 100).toFixed(0)
+    } cm outside the fire's ring of stones`;
   }
 
   /** What he laid down on or by the ring of stones as a fault, or none. */
@@ -230,7 +238,8 @@ export class FireClear {
   describe(name: string): string {
     if (this.frames === 0) return '';
     const deepest = (this.deepest * 100).toFixed(0);
-    return `sit: by the ${name}, his weapon in the flames on ${this.frames} frames, ${deepest} cm into them (${this.at})`;
+    return `sit: by the ${name}, his weapon in the flames on ${this.frames} frames, ${deepest} cm into them (` +
+      `${this.at})`;
   }
 
   private flames(): number {

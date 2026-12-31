@@ -31,6 +31,7 @@ const onDenseScreen = (): boolean => window.devicePixelRatio > 1;
 const CANARY_NEEDS_DENSE = 'the canary needs a dense screen, where a level draws one sample a pixel '
   + '(--screen 1280x720@3): on this one nothing is drawn straight onto the screen, fitted at once or not';
 
+/** Quality levels and resolution settings to switch between. */
 export interface LevelSwitchOptions {
   /** the stops in turn, the first where the page starts (it was booted at its level) */
   stops?: string[];
@@ -150,11 +151,16 @@ async function switchTo(lab: Lab, stop: Stop, pictures: Pictured[] | null, prema
   return done;
 }
 
-const lineOf = (from: Stop, done: Switched, timed: boolean): string => `${nameOf(from)} -> `
-  + `${nameOf(done.stop)}: ${done.leftOut} draws left out over ${done.framesLeftOut} of ${done.frames} frames, ${done.late} pipelines `
-  + 'first asked for in play'
-  + (timed ? `; drawn whole after ${Math.round(done.realMs)} ms, its longest frame ${Math.round(done.longestMs)} ms` : '');
+const lineOf = (from: Stop, done: Switched, timed: boolean): string =>
+  `${nameOf(from)} -> ` +
+  `${nameOf(done.stop)}: ${done.leftOut} draws left out over ${done.framesLeftOut} of ${done.frames} frames, ` +
+  `${done.late} pipelines ` +
+  'first asked for in play' +
+  (timed
+    ? `; drawn whole after ${Math.round(done.realMs)} ms, its longest frame ${Math.round(done.longestMs)} ms`
+    : '');
 
+/** Observe a change of quality level and its effect on rendering. */
 export async function measureLevelSwitch(lab: Lab, options: LevelSwitchOptions): Promise<Report> {
   const stops = (options.stops?.length ? options.stops : ['verylow', 'high']).map(stopOf);
   const problems: string[] = [];

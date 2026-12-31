@@ -13,17 +13,20 @@ export const WRUNG_MOST = 12;
 /** and for how long either may be so, on end (frames) */
 const PAST_FOR = 6;
 
-/** how far back a hand planted flat bends with his weight on it (degrees), as in a push-up: past what it bends itself */
+/** how far back a hand planted flat bends with his weight on it (degrees),
+ * as in a push-up: past what it bends itself */
 const LEANT_ON = -85;
 
-/** A wrist as it's drawn: its two bends (degrees; flexed towards the palm, and towards the thumb) and its forearm's turn
+/** A wrist as it's drawn: its two bends (degrees; flexed towards the palm,
+ * and towards the thumb) and its forearm's turn
  *  (0 the thumb up, 90 the palm down), how far the worse of the bends is past its range, and how far the turn is. */
 export interface WristRead { flexion: number; radial: number; pronation: number; past: number; wrung: number }
 
 const forearm = new Quat();
 const hand = new Quat();
 
-/** How `keeper`'s left (0) or right (1) hand is bent on its forearm now, a fist's range narrower than an open hand's. */
+/** How `keeper`'s left (0) or right (1) hand is bent on its forearm now, a
+ * fist's range narrower than an open hand's. */
 export function wristOf(keeper: Keeper, side: number, goal: HandGoal | null): WristRead {
   const { elbowL, elbowR } = keeper.joints;
   const elbow = side ? elbowR : elbowL;

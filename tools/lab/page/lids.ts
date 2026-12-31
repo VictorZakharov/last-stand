@@ -1,11 +1,13 @@
 // A villager's blinks through a scripted scene: how many, how long shut, and the longest he stares between two.
 
-/** a lid this far down is shut, and under the second it's open again (a share of the way). Lids lowered over eyes on his
+/** a lid this far down is shut, and under the second it's open again (a
+ * share of the way). Lids lowered over eyes on his
  *  page stand up to 0.8 down (`lids` in person/worn.ts): counted as shut, a look down read as a blink of 1.9 s */
 const SHUT = { over: 0.9, under: 0.82 };
 /** what a man on screen does: how long he may stare, and how long a blink may last (s) */
 const MOST = { stare: 9, shut: 0.4 };
 
+/** Eyelid readings collected during a scripted scene. */
 export class Lids {
   private readonly blinks: { from: number; to: number }[] = [];
   private shut = false;

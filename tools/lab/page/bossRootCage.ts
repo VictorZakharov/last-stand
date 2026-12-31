@@ -114,7 +114,10 @@ function nearestRoot(x: number, z: number): Root | null {
 async function herHits<T>(times: number[], body: () => Promise<T>): Promise<T> {
   const was = HER_HITS.map((name) => FX[name] as (...args: number[]) => void);
   HER_HITS.forEach((name, i) => {
-    (FX as unknown as Record<string, unknown>)[name] = (...args: number[]) => { times.push(G.time); was[i](...args); };
+    (FX as unknown as Record<string, unknown>)[name] = (...args: number[]) => {
+      times.push(G.time);
+      was[i](...args);
+    };
   });
   try {
     return await body();
@@ -195,7 +198,10 @@ async function oneCase(lab: Lab, options: { fixture: object; canary?: boolean },
   /** Walking out through the gap between two roots nearest his way out (the line most likely to let him by). */
   const pushing = (log: CageLog): Frame => {
     const gap = gapToward(Math.atan2(way.x, way.z));
-    const at = { x: log.x + Math.sin(gap) * (C.radius + BLINK_PAST), z: log.z + Math.cos(gap) * (C.radius + BLINK_PAST) };
+    const at = {
+      x: log.x + Math.sin(gap) * (C.radius + BLINK_PAST),
+      z: log.z + Math.cos(gap) * (C.radius + BLINK_PAST),
+    };
     return { stick: stickToward(at.x - hero.pos.x, at.z - hero.pos.z) };
   };
   /** One root broken by his game's hits, then walked out through its gap. */
@@ -260,7 +266,8 @@ async function oneCase(lab: Lab, options: { fixture: object; canary?: boolean },
     if (!log) return;
     result.log = log;
     noteStrokes(log);
-    if (log.shutAt >= 0 && result.outAfter < 0 && pastRing(log) > OUT) result.outAfter = Math.round((G.time - log.shutAt) * FPS);
+    if (log.shutAt >= 0 && result.outAfter < 0 && pastRing(log) > OUT)
+      result.outAfter = Math.round((G.time - log.shutAt) * FPS);
     if (log.blowAt >= 0 && Number.isNaN(result.outAtBlow)) result.outAtBlow = pastRing(log);
   };
   /** The frames run at once, or one at a time with their pictures. */
@@ -335,8 +342,10 @@ function judge(c: CageCase, standingHurt: number, lines: string[], problems: str
     + (c.loosedAt.length ? `, let go at ${c.loosedAt.map((t) => fixed(t, 2)).join(', ')} s` : '')
     + (c.struckAt.length ? `, the root struck at ${c.struckAt.map((t) => fixed(t, 2)).join(', ')} s` : ''));
   const kit = ENEMIES.rootmother.bossKit!.attacks!;
-  if (Math.abs(warned - kit.cage.warn) > 0.05) problems.push(`${part}: warned ${fixed(warned, 2)} s, not ${kit.cage.warn}`);
-  if (Math.abs(blowAfter - kit.crush.warn) > 0.1) problems.push(`${part}: its blow ${fixed(blowAfter, 2)} s after it shut`);
+  if (Math.abs(warned - kit.cage.warn) > 0.05)
+    problems.push(`${part}: warned ${fixed(warned, 2)} s, not ${kit.cage.warn}`);
+  if (Math.abs(blowAfter - kit.crush.warn) > 0.1)
+    problems.push(`${part}: its blow ${fixed(blowAfter, 2)} s after it shut`);
   const escaped = c.how === 'walking out' || c.how === 'a root broken' || c.how === 'his way out';
   if (escaped && !(c.outAtBlow > 0)) problems.push(`${part}: still in the cage as her blow came`);
   if (escaped && crush > 0) problems.push(`${part}: hurt ${fixed(crush, 0)} by her blow, out of the cage`);
@@ -344,15 +353,21 @@ function judge(c: CageCase, standingHurt: number, lines: string[], problems: str
   if (c.how === 'from outside' && c.rootLife !== 0) {
     problems.push(`${part}: the root struck from outside left ${fixed(c.rootLife, 1)} of its ${C.hits}`);
   }
-  if ((c.how === 'standing' || c.how === 'pushing') && !(crush > 0)) problems.push(`${part}: her blow never hurt him in the cage`);
-  if (c.how === 'his shield') lines.push(`${part}: hurt ${fixed(crush, 0)} of standing's ${fixed(standingHurt, 0)}`);
+  if ((c.how === 'standing' || c.how === 'pushing') && !(crush > 0))
+    problems.push(`${part}: her blow never hurt him in the cage`);
+  if (c.how === 'his shield')
+    lines.push(`${part}: hurt ${fixed(crush, 0)} of standing's ${fixed(standingHurt, 0)}`);
   if (c.how === 'his shield' && !(crush < standingHurt * SHIELD_MOST)) {
-    problems.push(`${part}: hurt ${fixed(crush, 0)} of standing's ${fixed(standingHurt, 0)}: his shield took little of it`);
+    problems.push(
+      `${part}: hurt ${fixed(crush, 0)} of standing's ${fixed(standingHurt, 0)}: his shield took little of it`
+    );
   }
   if (c.how === 'standing') {
-    if (log.endedAt < 0 || Math.abs(log.endedAt - log.shutAt - C.life) > 0.1) problems.push(`${part}: it never withered on time`);
-    const near = c.others.filter((t) => Math.abs(t - log.shutAt) < C.gap || Math.abs(t - log.blowAt) < C.gap);
-    if (near.length) problems.push(`${part}: ${near.length} of her other hits within ${C.gap} s of its shut or its blow`);
+    if (log.endedAt < 0 || Math.abs(log.endedAt - log.shutAt - C.life) > 0.1)
+      problems.push(`${part}: it never withered on time`);
+    const near = c.others.filter(t => Math.abs(t - log.shutAt) < C.gap || Math.abs(t - log.blowAt) < C.gap);
+    if (near.length)
+      problems.push(`${part}: ${near.length} of her other hits within ${C.gap} s of its shut or its blow`);
     if (c.made > 0) problems.push(`${part}: ${c.made} pipelines made`);
   }
 }
@@ -392,8 +407,16 @@ export async function rootCage(lab: Lab, options: { fixture: object; canary?: bo
       const c = await oneCase(lab, options, how);
       if (how === 'standing') standingHurt = blowHurt(c);
       judge(c, standingHurt, lines, problems);
-      if (how === 'his way out' && G.player.cls.id === 'ranger') await rangerLeads(lab, options, c, lines, problems);
-      if (how === 'standing') lines.push(`rootCage: standing: her other hits at ${c.others.map((t) => fixed(t - (c.log?.shutAt ?? 0), 1)).join(', ') || 'none'} s from its shut; ${c.made} pipelines made`);
+      if (how === 'his way out' && G.player.cls.id === 'ranger')
+        await rangerLeads(lab, options, c, lines, problems);
+      if (how === 'standing')
+        lines.push(
+          `rootCage: standing: her other hits at ${
+            c.others.map(t => fixed(t - (c.log?.shutAt ?? 0), 1)).join(', ') || 'none'
+          } s from its shut; ${
+            c.made
+          } pipelines made`
+        );
     }
   } finally {
     C.rootR = rootR;
@@ -439,7 +462,12 @@ function roundCage(x: number, z: number, reach: number): Clip {
 
 /** Pictures at the moments `at` (s from the cage's warning, its shut or its blow, each as `from` names), as the game's
  *  camera shows the cage. */
-function seenAt(lab: Lab, moments: Pictured[], name: string, at: { from: 'warned' | 'shut' | 'blow'; t: number; note: string }[]): Shoot {
+function seenAt(
+  lab: Lab,
+  moments: Pictured[],
+  name: string,
+  at: { from: 'warned' | 'shut' | 'blow'; t: number; note: string }[]
+): Shoot {
   let next = 0;
   return async (log) => {
     // (never ended early: a case left with its cage standing leaves the next one none)
@@ -476,10 +504,14 @@ export async function rootCagePictures(lab: Lab, options: { fixture: object }, l
       if (log.shutAt < 0) return false;
       const since = Math.round((G.time - log.shutAt) * FPS);
       if (shot < BURST_SHOTS && since === shot * BURST_EVERY) {
-        moments.push(await lab.screen(`burst ${shot + 1}`, [`the roots from the side, ${since} frames after it shut`], clip));
+        moments.push(
+          await lab.screen(`burst ${shot + 1}`, [`the roots from the side, ${since} frames after it shut`], clip)
+        );
         shot++;
       }
-      const toBlow = Math.round((G.time - log.shutAt - (ENEMIES.rootmother.bossKit!.attacks!.crush.warn - BLOW_FROM)) * FPS);
+      const toBlow = Math.round(
+        (G.time - log.shutAt - (ENEMIES.rootmother.bossKit!.attacks!.crush.warn - BLOW_FROM)) * FPS
+      );
       if (blowShot < BLOW_SHOTS && toBlow === blowShot * BLOW_EVERY) {
         const note = `her great root from the side, ${fixed(BLOW_FROM - toBlow / FPS, 2)} s before it lands`;
         moments.push(await lab.screen(`blow side ${blowShot + 1}`, [note], clip));

@@ -31,6 +31,7 @@ import type { Found, Steps } from './uiKit';
 /** A state pictured: the name of its module in `uiStates/` (node/commands/ui.mjs lists them in their `order`). */
 export type UiState = string;
 
+/** Screens, input modes and interface states to exercise. */
 export interface UiOptions {
   state: UiState;
   /** HDR forced on first, as on a display in HDR mode (the pause menu then shows its levels) */

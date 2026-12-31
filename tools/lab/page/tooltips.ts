@@ -26,6 +26,7 @@ import type { Enemy } from '../../../src/entities/enemy';
 import type { Vec3 } from './sceneApi.ts';
 import { gearsOf } from './gears';
 
+/** Skills to compare against the damage shown in their tooltips. */
 export interface TooltipsOptions {
   fixture: Fixture;
   /** the skills cast: their keys, behaviours or names (every one dealing damage the hero can use when none) */

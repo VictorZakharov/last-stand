@@ -5,7 +5,8 @@ import type { TavernKeeper } from '../../../src/world/tavernKeeper';
 import type { Keeper } from '../../../src/entities/models/keeper';
 import { Worst } from './keeperKit';
 
-/** collecting a mug from a table: the most his body may be from the mug as he takes it (m, across the floor: from beyond
+/** collecting a mug from a table: the most his body may be from the mug as
+ * he takes it (m, across the floor: from beyond
  *  the long table's bench, some 0.9 m, he bent right over it, Victor's review of #1062) */
 export const PICK_REACH_MOST = 0.75;
 
@@ -36,11 +37,16 @@ export class PickReachWatch {
     const me = room.worldToLocal(keeper.joints.hips.getWorldPosition(this.v));
     this.picks++;
     const reach = Math.hypot(took.x - me.x, took.z - me.z);
-    this.reach.see(reach, () => `the mug ${(reach * 100).toFixed(0)} cm from his body across the floor as he took it, ${doing}`);
+    this.reach.see(
+      reach,
+      () => `the mug ${(reach * 100).toFixed(0)} cm from his body across the floor as he took it, ${doing}`
+    );
   }
 
   problems(): string[] {
-    return this.reach.value > PICK_REACH_MOST ? [`pick reach: he bent over the table collecting a mug: ${this.reach.at}`] : [];
+    return this.reach.value > PICK_REACH_MOST
+      ? [`pick reach: he bent over the table collecting a mug: ${this.reach.at}`]
+      : [];
   }
 
   said(): string {

@@ -91,8 +91,9 @@ export async function promptLoadingChecked(lab: Lab, canary: boolean): Promise<F
   pictures = [];
   const page = await overLoading(lab, canary);
   const engine = await overGame(lab);
-  const said = `gold over ${(page * 100).toFixed(1)}% of it over the loading screen, ${(engine * 100).toFixed(1)}% over `
-    + 'the game';
+  const said =
+    `gold over ${(page * 100).toFixed(1)}% of it over the loading screen, ${(engine * 100).toFixed(1)}% over ` +
+    'the game';
   const problems: string[] = [];
   if (engine < 0.05) problems.push(`fullPromptLoading: the engine's own badge shows no gold: ${said}`);
   if (Math.abs(page - engine) > engine * GOLD_OFF) {
@@ -101,6 +102,7 @@ export async function promptLoadingChecked(lab: Lab, canary: boolean): Promise<F
   return { lines: [`  the badge: ${said}`], problems };
 }
 
+/** Collect views of the fullscreen prompt over loading. */
 export const promptPictures = (): Pictured[] => pictures;
 
 /** The prompt put away, its badge's planted look taken off. */

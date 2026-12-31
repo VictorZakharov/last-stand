@@ -127,6 +127,7 @@ export function overLine(held: OverHeld): { line: string; problem: string | null
   if (held.direct && held.againDraws > 0) {
     return { line, problem: `${REDRAWN}: ${held.againDraws} draws in a second frame over a still scene (${line})` };
   }
-  if (held.over === 0) return { line, problem: `no frame was drawn over the kept scene as the UI changed (${held.why})` };
+  if (held.over === 0)
+    return { line, problem: `no frame was drawn over the kept scene as the UI changed (${held.why})` };
   return { line, problem: null };
 }

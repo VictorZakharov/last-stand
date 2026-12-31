@@ -23,6 +23,7 @@ import { hideTooltip } from '../../../src/ui/tooltip';
 import { inObstacle } from '../../../src/world/collision';
 import { element, showTouchControls, slide } from './touchStick';
 
+/** Touch input setup for tapping and dragging skill buttons. */
 export interface TapOptions {
   fixture: Fixture;
   /** plant faults the checks must catch: a movement skill tapped with the stick let go and the hero turned to the

@@ -28,7 +28,8 @@ const ASKED: Record<Fineness, number> = { near: Infinity, middle: (SHOWN_FROM.ne
 /** the furthest the camera stands from his face (m): further, his room's wall stands between them, so it takes a
  *  wider lens instead */
 const FURTHEST = 3;
-/** how much of the world the picture holds, his head and beard and little else (m), and how large it's shown (css px) */
+/** how much of the world the picture holds, his head and beard and little
+ * else (m), and how large it's shown (css px) */
 const HELD = 0.3;
 const SHOWN = 420;
 /** how much brighter or darker he may turn, and how far apart the two may be (a share of his own light) */
@@ -38,7 +39,8 @@ const MOST = { light: 0.04, apart: 0.16 };
 function lookAt(face: Vec3, ahead: Vec3, pixels: number): void {
   const { camera } = G;
   const away = Math.min(FURTHEST, pointScale() / pixels);
-  camera.fov = (2 * Math.atan((Math.tan((camera.fov * Math.PI) / 360) * pointScale()) / (pixels * away)) * 180) / Math.PI;
+  camera.fov =
+    (2 * Math.atan((Math.tan((camera.fov * Math.PI) / 360) * pointScale()) / (pixels * away)) * 180) / Math.PI;
   camera.updateProjectionMatrix();
   camera.position.copy(face).addScaledVector(ahead, away);
   camera.lookAt(face);
@@ -109,7 +111,11 @@ export function changesSaid(
     if (Math.abs(turns - 1) > MOST.light) problems.push(`he turns ×${turns.toFixed(3)} as bright, ${what}`);
     if (apart > MOST.apart) problems.push(`his two are ${(100 * apart).toFixed(1)}% apart, ${what}`);
     if (!canary) {
-      moments.push({ label: `grown-${from}-to-${to}`, notes: [what], tiles: [tileOf(from, finer), tileOf(to, coarser)] });
+      moments.push({
+        label: `grown-${from}-to-${to}`,
+        notes: [what],
+        tiles: [tileOf(from, finer), tileOf(to, coarser)],
+      });
     }
     return `${what}: ×${turns.toFixed(3)} as bright, ${(100 * apart).toFixed(1)}% apart`;
   });

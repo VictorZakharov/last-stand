@@ -118,7 +118,9 @@ function whereMet(capsule: Capsule, rocks: readonly Rock[]): string {
 
 /** Every grown shaft as a capsule, a cluster's index each. */
 function capsulesGrown(): Capsule[] {
-  return CRYSTALS_GROWN.flatMap((grown, cluster) => grown.shafts.map((g) => capsuleOf(shaftOf(g), cluster, grown.kind)));
+  return CRYSTALS_GROWN.flatMap((grown, cluster) =>
+    grown.shafts.map(g => capsuleOf(shaftOf(g), cluster, grown.kind))
+  );
 }
 
 /** Pairs of shafts of different clusters reaching into each other, and the deepest (m). */

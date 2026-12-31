@@ -18,6 +18,7 @@ import {
   centroidOf, decibels, levelsOf, loudestOf, mono, peakOf, shareAbove, spectrumOf, tonalPeak, wavBytes,
 } from './soundMeasure';
 
+/** Effects and capture settings for rendering sound files. */
 export interface SoundOptions {
   /** the scenes rendered, by name (`SCENES`), or any sound of the game's played once */
   sounds: string[];
@@ -111,8 +112,16 @@ function cleaveCues(heft: number): Cue[] {
 
 /** Steel Tempest held `TEMPEST_HELD` s and let go, its blades biting every 0.4 s. */
 function tempestCues(heft: number): Cue[] {
-  const bites = Array.from({ length: 6 }, (_, bite) => ({ at: 0.4 + bite * 0.4, sound: ['tempestBite'], args: [heft] }));
-  return [{ at: 0, sound: ['tempest'], args: [TEMPEST_TURNS[heft], heft], keep: 'spin' }, ...bites, { at: TEMPEST_HELD, stop: 'spin' }];
+  const bites = Array.from({ length: 6 }, (_, bite) => ({
+    at: 0.4 + bite * 0.4,
+    sound: ['tempestBite'],
+    args: [heft],
+  }));
+  return [
+    { at: 0, sound: ['tempest'], args: [TEMPEST_TURNS[heft], heft], keep: 'spin' },
+    ...bites,
+    { at: TEMPEST_HELD, stop: 'spin' },
+  ];
 }
 
 /** Savage Fists' pace at full Frenzy against none: 5% quicker a stack (`FRENZY.haste`) */
@@ -147,8 +156,16 @@ const WARRIOR: Record<string, Scene> = {
       { at: 2.1, sound: ['guardBreak'] },
     ],
   },
-  tempest: { what: `Steel Tempest held ${TEMPEST_HELD} s with a one-hander, biting, and let go`, cues: tempestCues(1), held: [1, TEMPEST_HELD] },
-  tempestGreat: { what: `Steel Tempest held ${TEMPEST_HELD} s with a great weapon, biting, and let go`, cues: tempestCues(2), held: [1, TEMPEST_HELD] },
+  tempest: {
+    what: `Steel Tempest held ${TEMPEST_HELD} s with a one-hander, biting, and let go`,
+    cues: tempestCues(1),
+    held: [1, TEMPEST_HELD],
+  },
+  tempestGreat: {
+    what: `Steel Tempest held ${TEMPEST_HELD} s with a great weapon, biting, and let go`,
+    cues: tempestCues(2),
+    held: [1, TEMPEST_HELD],
+  },
   bullRush: {
     what: 'Bull Rush: the brace, the push-off, two footfalls, a foe met, the stop',
     cues: [
@@ -228,7 +245,13 @@ const RELOADED = 0.7;
 /** A drawn shot's cues from `at`: the bow drawn `draw` s (`heavy`: a sheaf or a lancewood shaft) and held `held` s
  *  more at full (its glint as it comes there), then `loose` played and the next arrow nocked. An older game drew in
  *  silence and nocked in silence. Returns the cues and when it's loosed. */
-function drawnShot(at: number, pace: { draw: number; after: number }, heavy: number, held: number, loose: Cue): { cues: Cue[]; loosed: number } {
+function drawnShot(
+  at: number,
+  pace: { draw: number; after: number },
+  heavy: number,
+  held: number,
+  loose: Cue
+): { cues: Cue[]; loosed: number } {
   const loosed = at + pace.draw + held;
   const cues: Cue[] = [
     { at, sound: ['bowDraw'], args: [pace.draw, heavy], keep: `draw${at}`, optional: true },
@@ -242,11 +265,16 @@ function drawnShot(at: number, pace: { draw: number; after: number }, heavy: num
 
 /** Nockshot held to full and let go three times: into a foe twice, then into the ground. */
 function nockshotCues(): Cue[] {
-  return [0, 1, 2].flatMap((shot) => {
-    const { cues, loosed } = drawnShot(shot * (NOCK.draw + 0.3 + NOCK.after), NOCK, 0, 0.3, { at: 0, sound: ['bow'], args: [1] });
-    const lands: Cue = shot < 2
-      ? { at: loosed + ARROW_FLIGHT, sound: ['arrowHit', 'boltHit'], args: [1] }
-      : { at: loosed + ARROW_FLIGHT * 1.6, sound: ['arrowLand'], args: ['earth'], optional: true };
+  return [0, 1, 2].flatMap(shot => {
+    const { cues, loosed } = drawnShot(shot * (NOCK.draw + 0.3 + NOCK.after), NOCK, 0, 0.3, {
+      at: 0,
+      sound: ['bow'],
+      args: [1],
+    });
+    const lands: Cue =
+      shot < 2
+        ? { at: loosed + ARROW_FLIGHT, sound: ['arrowHit', 'boltHit'], args: [1] }
+        : { at: loosed + ARROW_FLIGHT * 1.6, sound: ['arrowLand'], args: ['earth'], optional: true };
     return [...cues, lands];
   });
 }
@@ -296,8 +324,14 @@ function volleyCues(at: number): Cue[] {
 const HAIL_PACE = HAIL.draw + HAIL.after;
 
 const RANGER: Record<string, Scene> = {
-  nockshot: { what: 'Nockshot held to full and let go three times: two into a foe, one into the ground', cues: nockshotCues() },
-  nockshotQuick: { what: 'Nockshot loosed at its least draw four times: into the ground, a foe, a log, off a stone', cues: nockshotQuickCues() },
+  nockshot: {
+    what: 'Nockshot held to full and let go three times: two into a foe, one into the ground',
+    cues: nockshotCues(),
+  },
+  nockshotQuick: {
+    what: 'Nockshot loosed at its least draw four times: into the ground, a foe, a log, off a stone',
+    cues: nockshotQuickCues(),
+  },
   nockshotHeld: {
     what: 'Nockshot drawn and held at full for 4 s, then loosed into a foe',
     cues: [
@@ -324,7 +358,11 @@ const RANGER: Record<string, Scene> = {
   lancewood: {
     what: 'Lancewood Shot drawn to full and loosed: through three foes and into a tree',
     cues: (() => {
-      const { cues, loosed } = drawnShot(0, LANCEWOOD, 1, 0.3, { at: 0, sound: ['lancewood', 'pierce'], args: [1, true] });
+      const { cues, loosed } = drawnShot(0, LANCEWOOD, 1, 0.3, {
+        at: 0,
+        sound: ['lancewood', 'pierce'],
+        args: [1, true],
+      });
       return [
         ...cues,
         { at: loosed + 0.14, sound: ['arrowHit', 'boltHit'], args: [1.3, true] },
@@ -349,7 +387,8 @@ const RANGER: Record<string, Scene> = {
     cues: [0, 1, 2].flatMap((volley) => volleyCues(volley * HAIL_PACE)),
   },
   rangerMany: {
-    what: 'the loudest a ranger gets: two in co-op, one holding Hailfletch as the other looses Briarflight and a full Lancewood Shot into the same pack',
+    what: 'the loudest a ranger gets: two in co-op, one holding Hailfletch as the other looses Briarflight and ' +
+      'a full Lancewood Shot into the same pack',
     cues: [
       ...[0, 1].flatMap((volley) => volleyCues(volley * HAIL_PACE)),
       { at: HAIL.draw + HAIL.rise + HAIL.fall - 0.25, sound: ['fan', 'bow'], args: [1] },
@@ -366,7 +405,10 @@ const RANGER: Record<string, Scene> = {
     what: `the Strawman raised, struck by a pack for ${STRAW.stands} s, and sinking back`,
     cues: [
       { at: 0, sound: ['straw'], args: [STRAW.rise] },
-      ...Array.from({ length: 11 }, (_, blow): Cue => ({ at: 0.7 + blow * 0.21 + (blow % 3) * 0.04, sound: ['strawHit', 'thud'] })),
+      ...Array.from(
+        { length: 11 },
+        (_, blow): Cue => ({ at: 0.7 + blow * 0.21 + (blow % 3) * 0.04, sound: ['strawHit', 'thud'] })
+      ),
       { at: STRAW.stands, sound: ['strawSink'], args: [STRAW.sink], optional: true },
     ],
   },
@@ -385,7 +427,9 @@ const RANGER: Record<string, Scene> = {
   },
   arrowLands: {
     what: 'an arrow into the ground, into wood and into water, each twice',
-    cues: ['earth', 'earth', 'wood', 'wood', 'water', 'water'].map((into, i): Cue => ({ at: i * 0.6, sound: ['arrowLand'], args: [into], optional: true })),
+    cues: ['earth', 'earth', 'wood', 'wood', 'water', 'water'].map(
+      (into, i): Cue => ({ at: i * 0.6, sound: ['arrowLand'], args: [into], optional: true })
+    ),
   },
 };
 
@@ -528,7 +572,8 @@ const SCENES: Record<string, Scene> = {
     ],
   },
   deepstoneLeft: {
-    what: 'the Deepstone Guardian\'s gathering never stopped: it must end by itself (the Void Lance\'s it took never did)',
+    what: "the Deepstone Guardian's gathering never stopped: it must end by itself (the Void Lance's it took " +
+      "never did)",
     cues: [
       { at: 0, sound: ['deepstone.charge'], args: [DEEPSTONE_WARN], keep: 'charge' },
       { at: DEEPSTONE_WARN, stop: 'never kept', optional: true },
@@ -619,46 +664,56 @@ type Play = (...args: unknown[]) => unknown;
 
 /** A scene by its name: one of `SCENES`, or a sound of the game's played once. */
 function sceneFor(name: string): Scene {
-  if (name === 'hearthfinch') return {
-    what: 'Pip calling one metre left, one metre right, four metres away and beyond earshot, then hopping',
-    most: -32,
-    cues: [
-      { at: 0, sound: ['hearthfinch.sing'], args: ['chirp', 1, -1] },
-      { at: 0.6, sound: ['hearthfinch.sing'], args: ['chirp', 1, 1] },
-      { at: 1.2, sound: ['hearthfinch.sing'], args: ['chirp', 4, 4] },
-      { at: 1.8, sound: ['hearthfinch.sing'], args: ['chirp', 7, 7] },
-      { at: 2.4, sound: ['hearthfinch.sing'], args: ['wings', 0.75, -0.28] },
-      { at: 2.72, sound: ['hearthfinch.sing'], args: ['feet', 0.75, -0.16] },
-      { at: 3.35, sound: ['hearthfinch.sing'], args: ['chirp', 0.9, 0.22, 1460, 0.138, 0.79] },
-      { at: 3.59, sound: ['hearthfinch.sing'], args: ['chirp', 0.9, 0.22, 1580, 0.155, 1.32] },
-      { at: 3.84, sound: ['hearthfinch.sing'], args: ['chirp', 0.9, 0.22, 1670, 0.175, 0.83] },
-    ],
-  };
-  if (name === 'spinet') return {
-    what: 'Für Elise, first phrase on the Homestead spinet',
-    cues: [], duration: 17,
-    async score(c) { playSpinet(c, c.destination).advance(14.5); },
-  };
-  if (name === 'hollis') return {
-    what: 'Hollis, the Sunken Key and the library strings',
-    cues: [
-      { at: HEARTH.click, sound: ['trialScenes.latch'] },
-      { at: HEARTH.opens, sound: ['rubble.shut'] },
-      { at: HEARTH.lifts, sound: ['trialScenes.keyRise'] },
-      { at: KEY_AT.drifts[1], sound: ['trialScenes.keySettle'] },
-    ],
-    async score(c) {
-      for (const stem of HOLLIS_STEMS) {
-        const buffer = await c.decodeAudioData(await (await fetch(stem.url)).arrayBuffer());
-        if (stem.output === effectsOutput) { playClip(buffer, { gain: stem.gain, wet: 0 }); continue; }
-        const source = c.createBufferSource(), level = c.createGain();
-        source.buffer = buffer;
-        level.gain.value = stem.gain;
-        source.connect(level).connect(c.destination);
-        source.start(0);
-      }
-    },
-  };
+  if (name === 'hearthfinch')
+    return {
+      what: 'Pip calling one metre left, one metre right, four metres away and beyond earshot, then hopping',
+      most: -32,
+      cues: [
+        { at: 0, sound: ['hearthfinch.sing'], args: ['chirp', 1, -1] },
+        { at: 0.6, sound: ['hearthfinch.sing'], args: ['chirp', 1, 1] },
+        { at: 1.2, sound: ['hearthfinch.sing'], args: ['chirp', 4, 4] },
+        { at: 1.8, sound: ['hearthfinch.sing'], args: ['chirp', 7, 7] },
+        { at: 2.4, sound: ['hearthfinch.sing'], args: ['wings', 0.75, -0.28] },
+        { at: 2.72, sound: ['hearthfinch.sing'], args: ['feet', 0.75, -0.16] },
+        { at: 3.35, sound: ['hearthfinch.sing'], args: ['chirp', 0.9, 0.22, 1460, 0.138, 0.79] },
+        { at: 3.59, sound: ['hearthfinch.sing'], args: ['chirp', 0.9, 0.22, 1580, 0.155, 1.32] },
+        { at: 3.84, sound: ['hearthfinch.sing'], args: ['chirp', 0.9, 0.22, 1670, 0.175, 0.83] },
+      ],
+    };
+  if (name === 'spinet')
+    return {
+      what: 'Für Elise, first phrase on the Homestead spinet',
+      cues: [],
+      duration: 17,
+      async score(c) {
+        playSpinet(c, c.destination).advance(14.5);
+      },
+    };
+  if (name === 'hollis')
+    return {
+      what: 'Hollis, the Sunken Key and the library strings',
+      cues: [
+        { at: HEARTH.click, sound: ['trialScenes.latch'] },
+        { at: HEARTH.opens, sound: ['rubble.shut'] },
+        { at: HEARTH.lifts, sound: ['trialScenes.keyRise'] },
+        { at: KEY_AT.drifts[1], sound: ['trialScenes.keySettle'] },
+      ],
+      async score(c) {
+        for (const stem of HOLLIS_STEMS) {
+          const buffer = await c.decodeAudioData(await (await fetch(stem.url)).arrayBuffer());
+          if (stem.output === effectsOutput) {
+            playClip(buffer, { gain: stem.gain, wet: 0 });
+            continue;
+          }
+          const source = c.createBufferSource(),
+            level = c.createGain();
+          source.buffer = buffer;
+          level.gain.value = stem.gain;
+          source.connect(level).connect(c.destination);
+          source.start(0);
+        }
+      },
+    };
   return SCENES[name] ?? { what: `${name} played once`, cues: [{ at: 0, sound: [name] }] };
 }
 
@@ -717,7 +772,9 @@ async function clipsFetched(): Promise<void> {
   for (const module of Object.values(modules)) {
     for (const value of Object.values(module as Record<string, unknown>)) {
       if (!value || typeof value !== 'object') continue;
-      clips.push(...Object.values(value as Record<string, unknown>).filter((each): each is Clip => each instanceof Clip));
+      clips.push(
+        ...Object.values(value as Record<string, unknown>).filter((each): each is Clip => each instanceof Clip)
+      );
     }
   }
   await Promise.all(clips.map((clip) => clip.want()));
@@ -872,10 +929,14 @@ async function oldStepCanary(lines: string[], problems: string[]): Promise<void>
     return;
   }
   step.old = true;
-  const planted = await measureScene('guardianWalk', false).finally(() => { step.old = false; });
-  const caught = planted.problems.some((problem) => problem.includes('too loud under the music'));
-  lines.push(`canary (the Guardian's footfall as round 22's, ${planted.lines[1].trim()}): ${caught ? 'caught' : 'missed'}`);
-  if (!caught) problems.push('canary: the Guardian\'s old footfall read as quiet under the music');
+  const planted = await measureScene('guardianWalk', false).finally(() => {
+    step.old = false;
+  });
+  const caught = planted.problems.some(problem => problem.includes('too loud under the music'));
+  lines.push(
+    `canary (the Guardian's footfall as round 22's, ${planted.lines[1].trim()}): ${caught ? 'caught' : 'missed'}`
+  );
+  if (!caught) problems.push("canary: the Guardian's old footfall read as quiet under the music");
 }
 
 /** `lab sound`: each scene rendered, measured and written as a WAV; with a canary, the first again with its faults. */

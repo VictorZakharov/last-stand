@@ -29,6 +29,7 @@ export function ownCutNow(id: RoomId): string[] {
  *  built rooms alone, as both sides of an A/B have them. */
 export function builtRoom(id: RoomId): Room {
   const room = (G.arena.rooms as Partial<Record<RoomId, Room>>)[id];
-  if (!room) throw new Error(`lab: the ${id}'s room isn't built (src/game/roomsAhead.ts builds it as its door is held)`);
+  if (!room)
+    throw new Error(`lab: the ${id}'s room isn't built (src/game/roomsAhead.ts builds it as its door is held)`);
   return room;
 }

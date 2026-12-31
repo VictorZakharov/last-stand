@@ -45,7 +45,15 @@ export async function takeWays(lab: Lab, tv: TavernKeeper, run: Stepper,
   /** the choice up, then put down again (F): whether it came */
   const chosenThenDown = async (way: string): Promise<boolean> => {
     const chosen = await until(CHOSEN_IN, choosingAle);
-    lines.push(`taken ${way}: ${chosen < 0 ? `NOT taken (offered ${tv.doing().offered}; talk ${document.querySelector('#talk:not(.hidden)') ? 'open' : 'shut'}; casting ${G.player.casting?.skill.def.name ?? 'nothing'})` : `the choice up in ${chosen} frames`}`);
+    lines.push(
+      `taken ${way}: ${
+        chosen < 0 ? `NOT taken (offered ${tv.doing().offered}; talk ${
+          document.querySelector('#talk:not(.hidden)') ? 'open' : 'shut'
+        }; casting ${
+          G.player.casting?.skill.def.name ?? 'nothing'
+        })` : `the choice up in ${chosen} frames`
+      }`
+    );
     if (chosen < 0) {
       problems.push(`the mug was never taken ${way}`);
       return false;
@@ -64,7 +72,10 @@ export async function takeWays(lab: Lab, tv: TavernKeeper, run: Stepper,
   room.serveAle?.(G.player);
   if (await until(SERVED_IN, () => waitingMug(tv) >= 0) < 0) {
     const d = tv.doing();
-    return { lines: [`taking it every way: never served (${d.job}: ${d.step}; ${d.where})`], problems: ['taking it every way: no mug served'] };
+    return {
+      lines: [`taking it every way: never served (${d.job}: ${d.step}; ${d.where})`],
+      problems: ['taking it every way: no mug served'],
+    };
   }
   const id = waitingMug(tv), place = () => tv.mugs.get(id).place as { at: string; x: number; z: number };
 
@@ -98,7 +109,10 @@ export async function takeWays(lab: Lab, tv: TavernKeeper, run: Stepper,
   await run(20, () => ({ aim: away() }));
   await lab.click(mugOnPage(tv, id));
   const walked = await until(WALKED_IN, choosingAle, () => ({ aim: mugAt(id) }));
-  lines.push(`taken by a click from ${(G.player.pos.distanceTo(from) + 0).toFixed(1)} m walked: ${walked < 0 ? 'NOT taken' : `in ${(walked / 60).toFixed(1)} s`}`);
+  lines.push(
+    `taken by a click from ${(G.player.pos.distanceTo(from) + 0).toFixed(1)} m walked: ` +
+    `${walked < 0 ? 'NOT taken' : `in ${(walked / 60).toFixed(1)} s`}`
+  );
   plant('click', false);
   if (walked < 0) {
     problems.push('the mug was never taken by a click from across the room');
@@ -112,8 +126,12 @@ export async function takeWays(lab: Lab, tv: TavernKeeper, run: Stepper,
   const carriedFrom = G.player.pos.clone();
   await run(60, () => ({ keys: ['s'], aim: away() }));
   await run(40, () => ({ keys: ['a'], aim: away() }));
-  const carried = G.player.pos.distanceTo(carriedFrom), inHand = tv.mugs.get(id).place.at === 'hero';
-  lines.push(`carried: walked ${carried.toFixed(2)} m with it, ${inHand && choosingAle() ? 'still in his hand' : 'NOT in his hand'}`);
+  const carried = G.player.pos.distanceTo(carriedFrom),
+    inHand = tv.mugs.get(id).place.at === 'hero';
+  lines.push(
+    `carried: walked ${carried.toFixed(2)} m with it, ` +
+    `${inHand && choosingAle() ? 'still in his hand' : 'NOT in his hand'}`
+  );
   if (carried < CARRIED_LEAST) problems.push(`with the mug in his hand he couldn't walk (${carried.toFixed(2)} m)`);
   if (!inHand || !choosingAle()) problems.push('walking with the mug, he lost it');
 
@@ -127,10 +145,14 @@ export async function takeWays(lab: Lab, tv: TavernKeeper, run: Stepper,
   await run(29, () => ({}));
   const back = tv.mugs.get(id), counts = tv.mugs.counts();
   const lost = back.place.at !== 'hero' && !choosingAle() && !G.player.casting?.skill.def.ale;
-  lines.push(`out of the door: the mug ${lost ? `back on the ${back.place.at}, ${back.full > 0.5 ? 'full' : 'empty'}` : 'STILL in his hand'}, `
-    + `${counts.total} of ${MUG_COUNT} mugs counted`);
+  lines.push(
+    `out of the door: the mug ` +
+    `${lost ? `back on the ${back.place.at}, ${back.full > 0.5 ? 'full' : 'empty'}` : 'STILL in his hand'}, ` +
+      `${counts.total} of ${MUG_COUNT} mugs counted`
+  );
   if (!lost) problems.push('leaving the tavern, he kept the mug (lost at the door)');
   plant('door', false);
-  if (counts.total !== MUG_COUNT) problems.push(`leaving the tavern with a mug, the mugs counted ${counts.total}, not ${MUG_COUNT}`);
+  if (counts.total !== MUG_COUNT)
+    problems.push(`leaving the tavern with a mug, the mugs counted ${counts.total}, not ${MUG_COUNT}`);
   return { lines, problems };
 }

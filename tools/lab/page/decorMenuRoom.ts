@@ -64,7 +64,13 @@ async function outOfReach(lab: Lab, shown: Map<SpotId, HTMLElement>): Promise<Sp
 
 /** The room read as the menu shows it now (its room's tab shown), `size` naming the screen; `touch`, played by a
  *  finger. `canary` lays the second marker on the first (put back after). */
-export async function menuRoomRead(lab: Lab, f: Findings, size: string, touch: boolean, canary: boolean): Promise<void> {
+export async function menuRoomRead(
+  lab: Lab,
+  f: Findings,
+  size: string,
+  touch: boolean,
+  canary: boolean
+): Promise<void> {
   const shown = markers();
   const missing = standingSpots().filter((spot) => !shown.has(spot));
   const list = [...shown];

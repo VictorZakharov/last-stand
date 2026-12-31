@@ -1,4 +1,5 @@
-// `lab folkheads --cost`: what Bertram behind his bar, Odo in his shop and Hollis at his table cost, each in the head and
+// `lab folkheads --cost`: what Bertram behind his bar, Odo in his shop and
+// Hollis at his table cost, each in the head and
 // body grown for him, where the tree has them: what they're drawn with and hold, each one's pose a frame, and what each
 // adds to his room's frame (`personCost.ts`). With `--ab`, beside main's.
 import type { Lab, Report } from './lab';

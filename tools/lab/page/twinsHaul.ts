@@ -87,7 +87,10 @@ async function haulMet(lab: Lab, slab: Enemy, reliquary: Enemy, answer: Answer, 
 }
 
 /** `haulFilm`: a haul at a hero who stands, on the player's screen, for `--parts haulFilm`'s clip. */
-export async function haulFilmed(lab: Lab, { slab, reliquary }: { slab: Enemy; reliquary: Enemy }): Promise<Pictured[]> {
+export async function haulFilmed(
+  lab: Lab,
+  { slab, reliquary }: { slab: Enemy; reliquary: Enemy }
+): Promise<Pictured[]> {
   const frames: Pictured[] = [];
   const whole = (): Record<string, never> => {
     G.player.life = G.player.stats.maxLife;

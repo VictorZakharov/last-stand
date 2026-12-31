@@ -54,6 +54,7 @@ interface Least { over: number; overAt: number; beside: number; besideAt: number
 
 const percent = (share: number): string => `${(share * 100).toFixed(0)}%`;
 
+/** Clearance between a villager’s head and the screen edges. */
 export class HeadRoom {
   private readonly least: Least[] = SHAPES.map(() => ({ over: Infinity, overAt: 0, beside: Infinity, besideAt: 0 }));
 
@@ -80,9 +81,12 @@ export class HeadRoom {
   /** What was read, a line a shape, and what's wrong with it; `scene` names it. */
   tell(scene: string, lines: string[], problems: string[]): void {
     this.least.forEach((least, i) => {
-      const line = `${scene}: his head on a screen ${SHAPES[i].toFixed(2)} wide: ${percent(least.over)} from the top or `
-        + `foot at ${least.overAt.toFixed(1)} s, ${percent(least.beside)} from a side at ${least.besideAt.toFixed(1)} s, `
-        + 'at the least';
+      const line =
+        `${scene}: his head on a screen ${SHAPES[i].toFixed(2)} wide: ${percent(least.over)} from the top or ` +
+        `foot at ${least.overAt.toFixed(1)} s, ${percent(least.beside)} from a side at ${
+          least.besideAt.toFixed(1)
+        } s, ` +
+        'at the least';
       lines.push(line);
       if (least.over < CLEAR.over || least.beside < CLEAR.beside) problems.push(line);
     });

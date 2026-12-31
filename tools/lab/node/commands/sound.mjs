@@ -35,20 +35,23 @@ function textWithWavs(results, dir) {
 
 /** `lab sound`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
-  summary: 'a skill\'s sounds rendered offline as the game plays them and written as WAV files to listen to '
-    + '(Splintering Bolt held and its bursts, Void Lance\'s portal, beam and release, or any sound of the game\'s '
-    + '(sfx\'s, or a module\'s of src/core/sounds by `<module>.<name>`: `parchment.pickup`) played once: each one\'s peak, loudest half second, level over time, brightness (centroid, share above 2 kHz), '
-    + 'share above 150 Hz, most tonal peak, the nodes it made, its silence at its end)',
-  help: 'the sounds of a skill as the player hears them, rendered offline as the game plays them (the same '
-    + 'master, compressor and hall) and written as WAV files in tools/lab/out/sound: bolt (Splintering Bolt held, '
-    + 'each bolt bursting on a foe and its splits on others), boltMiss (one striking nothing), lance (Void Lance: '
-    + 'its portal, the beam held and let go), lanceEarly (let go before the beam), or any sound of the game by '
-    + 'its name in sfx (bow, swing...) or a module\'s of src/core/sounds by <module>.<name> (parchment.pickup), '
-    + 'played once. Each one: its peak, loudest half second, level every tenth '
-    + 'of a second, share above 150 Hz, most tonal peak and the nodes it made; a sample not a number, a clip, a '
-    + 'note standing 15 dB over its noise in a scene of a spell and a sound still playing at its end are '
-    + 'problems (bolt,boltMiss,lance,lanceEarly by default; --ab only against a commit with src/core/audio.ts '
-    + '`playInto`)',
+  summary:
+    "a skill's sounds rendered offline as the game plays them and written as WAV files to listen to " +
+    "(Splintering Bolt held and its bursts, Void Lance's portal, beam and release, or any sound of the game's " +
+    "(sfx's, or a module's of src/core/sounds by `<module>.<name>`: `parchment.pickup`) played once: each one's " +
+    "peak, loudest half second, level over time, brightness (centroid, share above 2 kHz), " +
+    'share above 150 Hz, most tonal peak, the nodes it made, its silence at its end)',
+  help:
+    'the sounds of a skill as the player hears them, rendered offline as the game plays them (the same ' +
+    'master, compressor and hall) and written as WAV files in tools/lab/out/sound: bolt (Splintering Bolt held, ' +
+    'each bolt bursting on a foe and its splits on others), boltMiss (one striking nothing), lance (Void Lance: ' +
+    'its portal, the beam held and let go), lanceEarly (let go before the beam), or any sound of the game by ' +
+    "its name in sfx (bow, swing...) or a module's of src/core/sounds by <module>.<name> (parchment.pickup), " +
+    'played once. Each one: its peak, loudest half second, level every tenth ' +
+    'of a second, share above 150 Hz, most tonal peak and the nodes it made; a sample not a number, a clip, a ' +
+    'note standing 15 dB over its noise in a scene of a spell and a sound still playing at its end are ' +
+    'problems (bolt,boltMiss,lance,lanceEarly by default; --ab only against a commit with src/core/audio.ts ' +
+    '`playInto`)',
   argument: 'sounds',
   mayOmit: true,
   options: {

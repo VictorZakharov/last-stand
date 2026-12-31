@@ -37,15 +37,32 @@ export default {
     + 'the back, above and its head close, then stood in its battleground as the player sees it from above, over the '
     + 'shoulder and through the eyes, with what it is drawn with: tools/lab/out/foelook/',
   options: {
-    foes: { kind: 'list', usage: 'husk,imp', help: 'the foes pictured, by id (every regular one by '
-      + 'default; the bosses on a regular foe\'s rig, colossus and thornheart, where named)' },
-    shots: { kind: 'list', usage: SHOTS.join(','), help: 'which pictures: the studio\'s, the player\'s views, and '
-      + 'what its copies in a crowd are drawn from, near and far, a material a row (all three by default), or a '
-      + 'film alone: it comes at the hero, strikes, is killed and dissolves '
-      + '(out/foelook/film/<foe>.mp4)' },
-    ref: { kind: 'text', usage: 'folder', help: 'a folder of references, <foe>-<view>.png, set in a row under ours' },
-    clay: { kind: 'switch', help: 'the studio\'s drawn in one grey, for its form alone' },
-    parts: { kind: 'switch', help: 'its triangles by part too: each piece by the joint it hangs from and its material' },
+    foes: {
+      kind: 'list',
+      usage: 'husk,imp',
+      help:
+        'the foes pictured, by id (every regular one by ' +
+        "default; the bosses on a regular foe's rig, colossus and thornheart, where named)",
+    },
+    shots: {
+      kind: 'list',
+      usage: SHOTS.join(','),
+      help:
+        "which pictures: the studio's, the player's views, and " +
+        'what its copies in a crowd are drawn from, near and far, a material a row (all three by default), or a ' +
+        'film alone: it comes at the hero, strikes, is killed and dissolves ' +
+        '(out/foelook/film/<foe>.mp4)',
+    },
+    ref: {
+      kind: 'text',
+      usage: 'folder',
+      help: 'a folder of references, <foe>-<view>.png, set in a row under ours',
+    },
+    clay: { kind: 'switch', help: "the studio's drawn in one grey, for its form alone" },
+    parts: {
+      kind: 'switch',
+      help: 'its triangles by part too: each piece by the joint it hangs from and its material',
+    },
     files: { kind: 'switch', help: 'every picture a file of its own at its full size, and no sheet' },
     quick: { kind: 'switch', help: 'booted cold, no warm-up waited for: a round while a model is shaped (studio)' },
     canary: { kind: 'switch', help: 'an empty studio and nothing hidden as played: neither may read as a foe drawn' },

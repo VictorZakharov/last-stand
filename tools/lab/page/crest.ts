@@ -148,7 +148,12 @@ interface Blow {
 
 /** The crest put back up as `blow` says (the lobby left and entered again; at the boot, found as it finds it), then
  *  blown; its lines added, with the frames the engine drew it in. */
-async function blowAs(lab: Lab, blow: Blow, lines: string[], problems: string[]): Promise<{ now: CrestNow | null; frames: number }> {
+async function blowAs(
+  lab: Lab,
+  blow: Blow,
+  lines: string[],
+  problems: string[]
+): Promise<{ now: CrestNow | null; frames: number }> {
   setQuality(blow.level);
   await lab.reduceMotion(blow.still === true);
   if (blow.slow) localStorage.setItem(SLOW_KEY, LAB_SLOW);

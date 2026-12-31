@@ -31,7 +31,9 @@ const diag = (): HTMLElement => document.querySelector<HTMLElement>('#diag')!;
 
 /** A partner's frame as `tagFor` writes it: no portrait, the name and class over the bar at 70%. */
 function partnerMarkup(name: string, cls: string): string {
-  const heading = `<div class="pf-heading"><span class="pf-name">${name}</span><span class="pf-class">${cls}</span></div>`;
+  const heading = `<div class="pf-heading"><span class="pf-name">${name}</span><span class="pf-class">${
+    cls
+  }</span></div>`;
   const bar = '<div class="pf-bar"><div class="pf-fill" style="width:70%"></div><div class="pf-mend"></div></div>';
   const content = `<div class="pf-content">${heading}${bar}<div class="pf-state"></div></div>`;
   return `<span class="pf-portrait" hidden></span>${content}<div class="pf-plus">+</div>`;
@@ -58,6 +60,7 @@ function pinToCorner(): void {
   for (const name of OFFSETS) style.setProperty(name, '0px');
 }
 
+/** Restore the party display after the performance check. */
 export function closePerfParty(): void {
   for (const frame of party().querySelectorAll('.lab-party')) frame.remove();
   perfHud.setPerfHudSize('off', false);
@@ -70,16 +73,23 @@ export function closePerfParty(): void {
 export function perfPartyChecked(): PerfPartyFound {
   const problems: string[] = [];
   const panel = boxOf(overlay());
-  const frames = [...party().querySelectorAll<HTMLElement>('.pf')].filter((frame) => frame.checkVisibility());
-  if (frames.length < PARTNERS.length) problems.push(`perfParty: ${frames.length} party frames shown, not ${PARTNERS.length}`);
-  if (!overlay().checkVisibility()) problems.push('perfParty: the overlay isn\'t shown');
+  const frames = [...party().querySelectorAll<HTMLElement>('.pf')].filter(frame => frame.checkVisibility());
+  if (frames.length < PARTNERS.length)
+    problems.push(`perfParty: ${frames.length} party frames shown, not ${PARTNERS.length}`);
+  if (!overlay().checkVisibility()) problems.push("perfParty: the overlay isn't shown");
   let gap = Infinity;
   for (const frame of frames) {
     // (where the engine draws it, `src/ui/partyPanel.ts`: the page's is out of sight)
     const box = boxOf(frame);
-    const apart = Math.max(box.left - panel.right, panel.left - box.right, box.top - panel.bottom, panel.top - box.bottom);
+    const apart = Math.max(
+      box.left - panel.right,
+      panel.left - box.right,
+      box.top - panel.bottom,
+      panel.top - box.bottom
+    );
     gap = Math.min(gap, apart);
-    if (apart < 0) problems.push(`perfParty: the overlay lies over a partner's frame (${Math.round(-apart)} px into it)`);
+    if (apart < 0)
+      problems.push(`perfParty: the overlay lies over a partner's frame (${Math.round(-apart)} px into it)`);
   }
   const outside = panel.left < 0 || panel.top < 0 || panel.right > innerWidth || panel.bottom > innerHeight;
   if (outside) problems.push('perfParty: the overlay reaches past the window');

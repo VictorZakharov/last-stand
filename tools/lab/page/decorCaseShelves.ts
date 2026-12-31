@@ -83,13 +83,18 @@ async function everyCurioTried(lab: Lab, f: Findings): Promise<void> {
     const fit = fitOf(id, TRIED_ON);
     least = Math.min(least, fit.head);
     if (Math.abs(fit.off) > ON_SHELF || fit.head < HEAD_ROOM || !fit.inside) {
-      misfits.push(`${id} (${(fit.off * 1000).toFixed(1)} mm off, ${(fit.head * 100).toFixed(1)} cm under the shelf over it`
-        + `${fit.inside ? '' : ', out of the case'})`);
+      misfits.push(
+        `${id} (${(fit.off * 1000).toFixed(1)} mm off, ${(fit.head * 100).toFixed(1)} cm under the shelf over it` +
+          `${fit.inside ? '' : ', out of the case'})`
+      );
     }
   }
   await lab.step(1);
-  f.lines.push(`every curio on ${TRIED_ON}: ${DECOR_IDS.length - misfits.length} of ${DECOR_IDS.length} fit, the `
-    + `tallest ${(least * 100).toFixed(1)} cm under the shelf over it${misfits.length ? `; not: ${misfits.join(', ')}` : ''}`);
+  f.lines.push(
+    `every curio on ${TRIED_ON}: ${DECOR_IDS.length - misfits.length} of ${DECOR_IDS.length} fit, the ` +
+      `tallest ${(least * 100).toFixed(1)} cm under the shelf over it` +
+      `${misfits.length ? `; not: ${misfits.join(', ')}` : ''}`
+  );
   for (const misfit of misfits) f.problems.push(`a curio doesn't fit a bookcase's shelf: ${misfit}`);
 }
 
@@ -171,8 +176,10 @@ export async function caseShelvesRead(lab: Lab, f: Findings, canary: boolean): P
 /** Whether each planted fault was caught. */
 export function caseShelvesCanaries(f: Findings): Record<string, boolean> {
   return {
-    'a spot\'s books left under its piece': f.problems.some((p) => p.includes('books still stand on case-')),
-    'a piece on a bookcase\'s shelf twice its size': f.problems.some((p) => p.includes('reaches into the shelf over it')),
+    "a spot's books left under its piece": f.problems.some(p => p.includes('books still stand on case-')),
+    "a piece on a bookcase's shelf twice its size": f.problems.some(p =>
+      p.includes('reaches into the shelf over it')
+    ),
   };
 }
 

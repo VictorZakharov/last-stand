@@ -20,7 +20,10 @@ const STATE: Steps = {
     closeVillageHud();
   },
   check: (canary, lab) => zoomRound(lab, canary, false, 'minimapZoom', ASIDE),
-  pictures: async (lab) => [...await zoomPictures(lab, 'minimapZoom', ASIDE), ...await placePictures(lab, 'minimapZoom')],
+  pictures: async lab => [
+    ...(await zoomPictures(lab, 'minimapZoom', ASIDE)),
+    ...(await placePictures(lab, 'minimapZoom')),
+  ],
   canary: caught(ZOOM_DEAD_CANARY, ZOOM_JUMPS_CANARY, ZOOM_UNFOLLOWED_CANARY, ZOOM_SQUARE_CANARY),
 };
 export default STATE;

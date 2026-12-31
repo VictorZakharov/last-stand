@@ -122,7 +122,8 @@ function browserFrames() {
 }
 
 /** A tape's file as the bridge hands it on (`Tape.blob`): its parts, read in the task that made it, and a `Blob` of
- *  them made only if anything asks for one. Made each frame, the blob's copy of every tape was 2.5 s of a village check. */
+ *  them made only if anything asks for one. Made each frame, the blob's
+ * copy of every tape was 2.5 s of a village check. */
 class TapeFile {
   constructor(parts) {
     this.parts = parts;

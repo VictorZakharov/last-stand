@@ -90,7 +90,8 @@ const CASTS: Record<string, CastMove[]> = {
 
 /** the seats every hero sits on for it: a log his feet hang from, a low stone, and the floor by a fire */
 const SEATS = ['log', 'stone', 'fire'];
-/** and the seats drawn up to a chessboard, which he steps back from as he rises: the tavern's stool, which stands still,
+/** and the seats drawn up to a chessboard, which he steps back from as he
+ * rises: the tavern's stool, which stands still,
  *  and the library's chair, which slides */
 const AT_BOARDS = [
   { name: 'sitBoardStool', room: 'tavern', pick: (seat: Seat) => Boolean(seat.entry && !seat.entry.slide) },

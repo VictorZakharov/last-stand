@@ -14,6 +14,12 @@ export async function range(lab: Lab, command: RangeOptions): Promise<Report> {
   const { range: rangeRound, missedRangeCanary, lettingGo, bladeAcross, slowPose } = await import('../range');
   const report = await rangeRound(lab, command);
   // (an arm held at its stops is said, not failed, until the poses every hero is pinned in are fixed: #307)
-  const problems = [...missedRangeCanary(report), ...lettingGo(report), ...bladeAcross(report), ...slowPose(report), ...report.staffHits];
+  const problems = [
+    ...missedRangeCanary(report),
+    ...lettingGo(report),
+    ...bladeAcross(report),
+    ...slowPose(report),
+    ...report.staffHits,
+  ];
   return { text: report.lines.join('\n'), problems, moments: report.moments };
 }

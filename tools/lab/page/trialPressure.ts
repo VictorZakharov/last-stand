@@ -61,10 +61,16 @@ async function shield(lab: Lab, boss: Enemy, seen: Seen): Promise<void> {
     p.stats.block = 0;
     const before = p.life;
     await lab.step(26, () => ({ aim: boss.pos }));
-    if (p.shieldRaised || !beam() || reach() <= 0 || p.life >= before) seen.problems.push('Lowered shield still protected the Warrior');
+    if (p.shieldRaised || !beam() || reach() <= 0 || p.life >= before)
+      seen.problems.push('Lowered shield still protected the Warrior');
     seen.moments.push(await lab.screenNow('beam-lowered'));
-    seen.lines.push(`Beam past chest: raised ${guarded.toFixed(2)} m, back turned ${rear.toFixed(2)} m, lowered ${reach().toFixed(2)} m`);
-  } finally { p.stats.block = chance; }
+    seen.lines.push(
+      `Beam past chest: raised ${guarded.toFixed(2)} m, back turned ${rear.toFixed(2)} m, lowered ` +
+      `${reach().toFixed(2)} m`
+    );
+  } finally {
+    p.stats.block = chance;
+  }
   await lab.until(() => !beam(), 180, 'Beam did not finish');
   p.life = p.stats.maxLife;
   p.energy = p.stats.maxEnergy;
@@ -72,6 +78,7 @@ async function shield(lab: Lab, boss: Enemy, seen: Seen): Promise<void> {
   Object.assign(boss.brain, { close: 0, turn: -1, blows: 0 });
 }
 
+/** Measure combat pressure after the Sentinels with entry-level gear. */
 export async function trialPressure(lab: Lab, canary: boolean): Promise<Report> {
   const seen: Seen = { lines: [], problems: [], moments: [] };
   const { lines, problems, moments } = seen;
@@ -109,10 +116,14 @@ export async function trialPressure(lab: Lab, canary: boolean): Promise<Report> 
     });
     await lab.step(1, () => ({ aim: boss.pos, m0: key === 'mouse0', m2: key === 'mouse2', keys: key ? [key] : [] }));
   }
-  lines.push(`${p.cls.id} after ${(G.time - start).toFixed(1)} s, ${near}/${frames} frames close: `
-    + `hero ${Math.round(p.life)}/${p.stats.maxLife}, Guardian ${Math.round(boss.life)}/${Math.round(boss.maxLife)}; `
-    + `${[...casts].join(', ')} against ${[...moves].join(', ')}`);
-  if (!casts.size || !moves.size || boss.life >= boss.maxLife || near < frames / 2) problems.push('Close fight not exercised');
-  if (p.alive !== canary) problems.push(canary ? 'Guardian defeated the invulnerable hero' : 'Standing still survived the Guardian');
+  lines.push(
+    `${p.cls.id} after ${(G.time - start).toFixed(1)} s, ${near}/${frames} frames close: ` +
+      `hero ${Math.round(p.life)}/${p.stats.maxLife}, Guardian ${Math.round(boss.life)}/${Math.round(boss.maxLife)}; ` +
+      `${[...casts].join(', ')} against ${[...moves].join(', ')}`
+  );
+  if (!casts.size || !moves.size || boss.life >= boss.maxLife || near < frames / 2)
+    problems.push('Close fight not exercised');
+  if (p.alive !== canary)
+    problems.push(canary ? 'Guardian defeated the invulnerable hero' : 'Standing still survived the Guardian');
   return { text: lines.join('\n'), problems, moments };
 }

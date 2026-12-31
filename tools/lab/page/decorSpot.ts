@@ -48,7 +48,8 @@ const STEP_FLIGHT = 40;
 const box = (): HTMLElement => document.querySelector<HTMLElement>('#curio-spot .cs-box')!;
 const open = (): boolean => !document.getElementById('curio-spot')!.classList.contains('hidden');
 const textOf = (sel: string): string => box().querySelector(sel)?.textContent ?? '';
-const cardOf = (id: DecorId): HTMLButtonElement => box().querySelector<HTMLButtonElement>(`.cs-item[data-curio="${id}"]`)!;
+const cardOf = (id: DecorId): HTMLButtonElement =>
+  box().querySelector<HTMLButtonElement>(`.cs-item[data-curio="${id}"]`)!;
 const button = (sel: string): HTMLButtonElement => box().querySelector<HTMLButtonElement>(sel)!;
 const arranged = (): string => JSON.stringify([...arrangementOf(G.profile)]);
 
@@ -159,8 +160,10 @@ function acrossScreen(spot: SpotId): number | null {
   return ndc.z < 1 ? ((ndc.x + 1) / 2) * innerWidth : null;
 }
 
-/** Whether a step from `a` to `b` goes between the loft and the room's floor (the camera moves down or up, not across) */
-const changesFloor = (a: SpotId, b: SpotId): boolean => (DISPLAY_SPOTS[a].at[1] > LOFT.top) !== (DISPLAY_SPOTS[b].at[1] > LOFT.top);
+/** Whether a step from `a` to `b` goes between the loft and the room's
+ * floor (the camera moves down or up, not across) */
+const changesFloor = (a: SpotId, b: SpotId): boolean =>
+  DISPLAY_SPOTS[a].at[1] > LOFT.top !== DISPLAY_SPOTS[b].at[1] > LOFT.top;
 
 /** Every spot in the room stepped through by the Right arrow from the one open, round to it again: the spots it
  *  showed, in turn, and how many steps went left on the screen (each read the frame after its press, the camera
@@ -203,8 +206,10 @@ async function usedByE(lab: Lab, f: Findings, spot: SpotId, stepped: Set<string>
   if (came && !stepped.size) {
     stepped.add('room');
     const { seen, leftward } = await steppedThrough(lab);
-    const each = standingSpots().every((other) => seen.filter((one) => one === other).length === 1);
-    f.lines.push(`the arrows round the room from ${wanted}: ${seen.join(', ')}; ${leftward.length} step(s) left on screen`);
+    const each = standingSpots().every(other => seen.filter(one => one === other).length === 1);
+    f.lines.push(
+      `the arrows round the room from ${wanted}: ${seen.join(', ')}; ${leftward.length} step(s) left on screen`
+    );
     if (!each || seen[seen.length - 1] !== wanted) {
       f.problems.push(`the arrows didn't step through each spot in the room once (${seen.join(', ')})`);
     }
@@ -255,7 +260,10 @@ async function everySpotUsed(lab: Lab, f: Findings): Promise<void> {
   for (const spot of spots) {
     if (spotObjectId(spot) === `curioSpot-${spot}` && !await walkedTo(lab, spot)) unwalked.push(spot);
   }
-  f.lines.push(`every spot's object clicked from the room's middle: ${unwalked.length ? `not walked to: ${unwalked.join(', ')}` : 'each walked to'}`);
+  f.lines.push(
+    `every spot's object clicked from the room's middle: ` +
+    `${unwalked.length ? `not walked to: ${unwalked.join(', ')}` : 'each walked to'}`
+  );
 }
 
 /** The spot's dialog read through a filled spot's inspect, a replace, a swap, a put away and a place. */
@@ -292,9 +300,12 @@ async function movesRead(lab: Lab, f: Findings, ids: DecorId[], canary: boolean)
   const replace = await chooseThenPlace(lab, third);
   const afterReplace = arrangementOf(G.profile);
   const firstStored = ![...afterReplace.values()].includes(first);
-  f.lines.push(`the ${third} chosen: "${replace.word}", "${replace.line}"; pressed: ${SPOT} holds `
-    + `${afterReplace.get(SPOT) ?? 'nothing'}, the ${first} ${firstStored ? 'in storage' : 'still out'}`);
-  if (replace.word !== 'Replace') f.problems.push(`a stored curio onto a filled spot says "${replace.word}", not Replace`);
+  f.lines.push(
+    `the ${third} chosen: "${replace.word}", "${replace.line}"; pressed: ${SPOT} holds ` +
+      `${afterReplace.get(SPOT) ?? 'nothing'}, the ${first} ${firstStored ? 'in storage' : 'still out'}`
+  );
+  if (replace.word !== 'Replace')
+    f.problems.push(`a stored curio onto a filled spot says "${replace.word}", not Replace`);
   if (!replace.line.includes(DECOR[first].name) || !replace.line.includes(DECOR[third].name)) {
     f.problems.push(`the line before a replace doesn't name both curios: "${replace.line}"`);
   }
@@ -308,7 +319,8 @@ async function movesRead(lab: Lab, f: Findings, ids: DecorId[], canary: boolean)
   f.lines.push(`the ${second} (on ${OTHER}) chosen: "${swap.word}"; pressed: ${SPOT} holds `
     + `${afterSwap.get(SPOT) ?? 'nothing'}, ${OTHER} ${afterSwap.get(OTHER) ?? 'nothing'}`);
   if (swap.word !== 'Swap') f.problems.push(`a curio from another spot says "${swap.word}", not Swap`);
-  if (afterSwap.get(SPOT) !== second || afterSwap.get(OTHER) !== third) f.problems.push('Swap didn\'t change the two over');
+  if (afterSwap.get(SPOT) !== second || afterSwap.get(OTHER) !== third)
+    f.problems.push("Swap didn't change the two over");
   // (Put away: the spot empty, its object saying Place a curio; then a curio placed there)
   await lab.clickOn(button('.cs-store'));
   await lab.step(SETTLE);
@@ -321,10 +333,17 @@ async function movesRead(lab: Lab, f: Findings, ids: DecorId[], canary: boolean)
   const empty = placesOf();
   f.moments.push(await lab.screen('decor-spot-empty', [`${SPOT} emptied`], '#curio-spot .cs-box'));
   const place = await chooseThenPlace(lab, fourth);
-  f.lines.push(`the ${fourth} chosen: "${place.word}"; pressed: ${SPOT} holds ${arrangementOf(G.profile).get(SPOT) ?? 'nothing'}`);
-  if (place.word !== 'Place here') f.problems.push(`a curio onto an empty spot says "${place.word}", not Place here`);
-  if (arrangementOf(G.profile).get(SPOT) !== fourth) f.problems.push(`Place here didn't put the ${fourth} on ${SPOT}`);
-  const shifts = [...shifted(placed, empty, 'as the spot was emptied'), ...shifted(placed, placesOf(), 'by the end')];
+  f.lines.push(
+    `the ${fourth} chosen: "${place.word}"; pressed: ${SPOT} holds ${arrangementOf(G.profile).get(SPOT) ?? 'nothing'}`
+  );
+  if (place.word !== 'Place here')
+    f.problems.push(`a curio onto an empty spot says "${place.word}", not Place here`);
+  if (arrangementOf(G.profile).get(SPOT) !== fourth)
+    f.problems.push(`Place here didn't put the ${fourth} on ${SPOT}`);
+  const shifts = [
+    ...shifted(placed, empty, 'as the spot was emptied'),
+    ...shifted(placed, placesOf(), 'by the end'),
+  ];
   f.lines.push(`the box and its parts through it all: ${shifts.length ? 'moved' : 'kept their places'}`);
   f.problems.push(...shifts);
   if (canary) button('.cs-place').style.minWidth = '';
@@ -334,7 +353,10 @@ async function movesRead(lab: Lab, f: Findings, ids: DecorId[], canary: boolean)
 /** Why the box or a part of it leaves the window, a name in a card is cut, or a card is short of a finger, if so. */
 function fitProblems(touch: boolean): string[] {
   const out: string[] = [];
-  for (const element of [box(), ...box().querySelectorAll<HTMLElement>('.cs-top, .cs-head, .cs-pieces, .cs-said, .btn, .link')]) {
+  for (const element of [
+    box(),
+    ...box().querySelectorAll<HTMLElement>('.cs-top, .cs-head, .cs-pieces, .cs-said, .btn, .link'),
+  ]) {
     const at = boxOf(element);
     if (at.left < -SLACK || at.top < -SLACK || at.right > innerWidth + SLACK || at.bottom > innerHeight + SLACK) {
       out.push(`${element.className.split(' ')[0] || 'its box'} leaves the window`);
@@ -376,8 +398,11 @@ async function screensRead(lab: Lab, f: Findings, ids: DecorId[]): Promise<void>
       tapped = cardOf(ids[2]).classList.contains('picked') ? ', a card chosen by a tap' : ', a tap chose nothing';
       // (what the finger met there named, so a miss says what took it)
       const met = elementUnder(at.left + at.width / 2, at.top + at.height / 2);
-      const metSaid = met ? `${met.tagName.toLowerCase()}${met.id ? '#' + met.id : ''}.${[...met.classList].join('.')}` : 'nothing';
-      if (!tapped.includes('chosen')) f.problems.push(`the spot's dialog at ${size}: a tap on a card chose nothing (met ${metSaid})`);
+      const metSaid = met
+        ? `${met.tagName.toLowerCase()}${met.id ? '#' + met.id : ''}.${[...met.classList].join('.')}`
+        : 'nothing';
+      if (!tapped.includes('chosen'))
+        f.problems.push(`the spot's dialog at ${size}: a tap on a card chose nothing (met ${metSaid})`);
     }
     const problems = fitProblems(touch);
     f.lines.push(`the spot's dialog at ${size}${touch ? ' by touch' : ''}: ${problems.length} problems${tapped}`);

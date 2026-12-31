@@ -1,4 +1,5 @@
-// `lab scholar`: the library's Brother Hollis (`src/entities/models/scholar.ts`, seated by `src/world/houses/library.ts`) as
+// `lab scholar`: the library's Brother Hollis
+// (`src/entities/models/scholar.ts`, seated by `src/world/houses/library.ts`) as
 // a player meets him. Walked into the library by its door; then his reading loop posed a frame at a time through the
 // whole of it, the wrap included, as the game poses it: every joint's turn a frame (a snap is one turned further in a
 // frame than his moves ever turn one) and how far his head and his page-turning hand move over it (a loop that never
@@ -34,6 +35,7 @@ import { gripsSwept, roundsChecked, tasksFollowed } from './scholarRounds';
 import { INTO_BOOK_MOST, PAGE_FACING, bookRead, intoBook, pageFacing, turnedRound } from './bookHold';
 import { builtRoom } from './roomFrame';
 
+/** Library setup for observing Brother Hollis. */
 export interface ScholarOptions {
   /** the views of the close-ups (`front,left,right,back,above` by default) */
   views?: string[];
@@ -61,7 +63,8 @@ export interface ScholarOptions {
 /** the room's leather (`rooms.ts`): a book drawn in it is a box of the old kind */
 const OLD_BOOK = 'room leather';
 
-/** The room's books: how many are drawn as the shelves' model (the instances of its covers' meshes), and how many of its
+/** The room's books: how many are drawn as the shelves' model (the
+ * instances of its covers' meshes), and how many of its
  *  meshes are drawn in the leather the old boxes were (merged or not). */
 function roomBooks(group: Node): { model: number; boxes: number } {
   let model = 0, boxes = 0;
@@ -106,11 +109,18 @@ const PINCH = 0.88;
 /** a page turn of his loop (s, from and to: `BEATS.turnA` in the model) */
 const BEATS_TURN = [20, 24.5] as const;
 /** what's pictured at each point of the loop */
-const BEATS: readonly [number, string][] = [[5, 'reading'], [12.2, 'musing'], [22.4, 'turning a page'], [34, 'stroking his beard'],
-  [45, 'pushing his spectacles up'], [52, 'leaning in']];
+const BEATS: readonly [number, string][] = [
+  [5, 'reading'],
+  [12.2, 'musing'],
+  [22.4, 'turning a page'],
+  [34, 'stroking his beard'],
+  [45, 'pushing his spectacles up'],
+  [52, 'leaning in'],
+];
 
 /** The bones of the body grown for him, no joints of his: each is told where his own joints have it, in his root's
- *  frame, so a finger's turn there is its whole arm's. His cloth's cells are among them: in a crease one turns half round
+ *  frame, so a finger's turn there is its whole arm's. His cloth's cells
+ * are among them: in a crease one turns half round
  *  in a frame, where nothing of it shows (his rise looked at frame by frame), and how far they go is read by Bulwark's
  *  `lab people --taped`. */
 const GROWN_BONE = /^dressed/;
@@ -148,7 +158,10 @@ function pageUnder(s: Scholar): { depth: number; share: number; overLeft: number
       most = Math.max(most, -over);
       if (h === 1) overLeft = Math.max(overLeft ?? -Infinity, over);
     }
-    if (most > 0) { under++; depth = Math.max(depth, most); }
+    if (most > 0) {
+      under++;
+      depth = Math.max(depth, most);
+    }
   }
   return { depth, share: under / at.count, overLeft };
 }
@@ -181,9 +194,11 @@ export function handPoints(s: Scholar): Vec3[][] {
     body.skinOfHand(arm).flatMap(({ bone, at }) => at.map((point) => point.clone().applyMatrix4(bone.matrixWorld))));
 }
 
-/** The page he turns, as laid now, against each hand (its points, `handPoints`): how far the page cuts into it (m, 0 for
+/** The page he turns, as laid now, against each hand (its points,
+ * `handPoints`): how far the page cuts into it (m, 0 for
  *  none: a hand with points more than `THROUGH_HAND` on both sides of the page, over the page and short of the strip by
- *  its edge where he pinches it). The page's section across it, from the spine to the edge, is the same all along it. */
+ *  its edge where he pinches it). The page's section across it, from the
+ * spine to the edge, is the same all along it. */
 function pageThroughHands(s: Scholar, hands: Vec3[][]): number[] {
   const page = s.page, frame = page.parent!, at = page.geometry.attributes.position, half = s.book.shape.depth / 2;
   s.root.updateMatrixWorld(true);
@@ -204,7 +219,11 @@ function pageThroughHands(s: Scholar, hands: Vec3[][]): number[] {
         const u = Math.max(0, Math.min(1, p.clone().sub(section[k]).dot(d) / d.lengthSq()));
         foot.copy(section[k]).addScaledVector(d, u);
         const dist = foot.distanceTo(p);
-        if (dist < best) { best = dist; side = Math.sign(d.x * (p.y - foot.y) - d.y * (p.x - foot.x)); along = (k + u) / (section.length - 1); }
+        if (dist < best) {
+          best = dist;
+          side = Math.sign(d.x * (p.y - foot.y) - d.y * (p.x - foot.x));
+          along = (k + u) / (section.length - 1);
+        }
       }
       // (beyond the page's spine or edge, or in the strip he pinches, it's not through it)
       if (along <= 0 || along >= PINCH || best > 0.05) continue;
@@ -223,7 +242,8 @@ function fromEdge(s: Scholar): number {
   for (let i = 0; i < at.count; i++) far = Math.max(far, Math.hypot(at.getX(i), at.getY(i)));
   const edge: Vec3[] = [];
   for (let i = 0; i < at.count; i++) {
-    if (Math.hypot(at.getX(i), at.getY(i)) > far - 0.002) edge.push(p.fromBufferAttribute(at, i).applyMatrix4(s.page.matrixWorld).clone());
+    if (Math.hypot(at.getX(i), at.getY(i)) > far - 0.002)
+      edge.push(p.fromBufferAttribute(at, i).applyMatrix4(s.page.matrixWorld).clone());
   }
   const hand = s.hands[1];
   let near = Infinity;
@@ -256,7 +276,10 @@ function tipsSunk(s: Scholar): { depth: number; finger: string } {
       }
       q.copy(tip).applyMatrix4(rootInverse);
       if (sunk === -Infinity && q.x > x0 && q.x < x1 && q.z > z0 && q.z < z1) sunk = top - (q.y - r);
-      if (sunk > depth) { depth = sunk; finger = `${h ? 'right' : 'left'} ${d === hand.f.length ? 'thumb' : `finger ${d + 1}`}`; }
+      if (sunk > depth) {
+        depth = sunk;
+        finger = `${h ? 'right' : 'left'} ${d === hand.f.length ? 'thumb' : `finger ${d + 1}`}`;
+      }
     }
   }
   return { depth, finger };
@@ -294,98 +317,200 @@ export function walkLoop(s: Scholar, canary: boolean): { lines: string[]; proble
   for (let f = 0; f < frames; f++) {
     const t = s.loopAt;
     // (the canary's snap: his loop jumped on 20 s at once, half way)
-    if (canary && f === frames >> 1) { s.loopAt = t + 20; snapped = true; }
+    if (canary && f === frames >> 1) {
+      s.loopAt = t + 20;
+      snapped = true;
+    }
     s.update(FRAME, null, false);
     let most = 0, which = '';
     joints.forEach((j, i) => {
       was.copy(before[i]);
       const turn = Maths.radToDeg(was.angleTo(j.quaternion));
-      if (turn > most) { most = turn; which = j.name || `joint ${i}`; }
+      if (turn > most) {
+        most = turn;
+        which = j.name || `joint ${i}`;
+      }
       before[i].copy(j.quaternion);
     });
     const crossed = s.loopAt < t;
     if (crossed && !snapped) wrap = Math.max(wrap, most);
-    if (most > worst) { worst = most; worstAt = `${which} at ${t.toFixed(2)} s`; }
+    if (most > worst) {
+      worst = most;
+      worstAt = `${which} at ${t.toFixed(2)} s`;
+    }
     const yaw = new Euler().setFromQuaternion(head.getWorldQuaternion(new Quat()), 'YXZ');
-    headTurn.min = Math.min(headTurn.min, yaw.x); headTurn.max = Math.max(headTurn.max, yaw.x);
-    hands.forEach((h, i) => { h.getWorldPosition(handAt); handWent[i] = Math.max(handWent[i], handAt.distanceTo(handFrom[i])); });
+    headTurn.min = Math.min(headTurn.min, yaw.x);
+    headTurn.max = Math.max(headTurn.max, yaw.x);
+    hands.forEach((h, i) => {
+      h.getWorldPosition(handAt);
+      handWent[i] = Math.max(handWent[i], handAt.distanceTo(handFrom[i]));
+    });
     if (tableBook) {
       const into = intoBook(s, tableBook);
-      if (into.fingers > bookFingers) { bookFingers = into.fingers; bookAt = `${into.fat} at ${t.toFixed(2)} s`; }
+      if (into.fingers > bookFingers) {
+        bookFingers = into.fingers;
+        bookAt = `${into.fat} at ${t.toFixed(2)} s`;
+      }
       const facing = pageFacing(s, s.book.prints);
-      pageAway = Math.min(pageAway, facing.away); pageRight = Math.min(pageRight, facing.right);
+      pageAway = Math.min(pageAway, facing.away);
+      pageRight = Math.min(pageRight, facing.right);
       if (canary && f === frames >> 2) {
         const turned = turnedRound(tableBook, () => pageFacing(s, s.book.prints));
-        plantedAway = turned.away; plantedRight = turned.right;
+        plantedAway = turned.away;
+        plantedRight = turned.right;
       }
     }
     // (the page he turns against the blocks, and his fingertips against what they rest on)
     if (s.page.visible) {
       pageFrames++;
       const under = pageUnder(s);
-      if (under.depth > pageDeepest) { pageDeepest = under.depth; pageShare = under.share; pageAt = `${t.toFixed(2)} s`; }
+      if (under.depth > pageDeepest) {
+        pageDeepest = under.depth;
+        pageShare = under.share;
+        pageAt = `${t.toFixed(2)} s`;
+      }
       lastOverLeft = under.overLeft;
       const cut = pageThroughHands(s, handPoints(s));
       for (const [h, depth] of cut.entries()) {
-        if (depth > cutDeepest) { cutDeepest = depth; cutAt = `${h ? 'right' : 'left'} hand at ${t.toFixed(2)} s`; }
+        if (depth > cutDeepest) {
+          cutDeepest = depth;
+          cutAt = `${h ? 'right' : 'left'} hand at ${t.toFixed(2)} s`;
+        }
       }
       // (his fingers on its edge while it's fully in his hand)
       if (s.holding > 0.95) {
         heldFrames++;
         const from = fromEdge(s);
-        if (from > edgeFar) { edgeFar = from; edgeAt = `${t.toFixed(2)} s`; }
+        if (from > edgeFar) {
+          edgeFar = from;
+          edgeAt = `${t.toFixed(2)} s`;
+        }
       }
     } else if (wasShown && lastOverLeft !== null) landings.push(lastOverLeft);
     wasShown = s.page.visible;
     // (him against his table's top, read four times a second)
     if (f % 15 === 0) {
       const table = intoTable(s);
-      if (table.into > tableInto) { tableInto = table.into; tableAt = `${table.what} at ${t.toFixed(2)} s`; }
+      if (table.into > tableInto) {
+        tableInto = table.into;
+        tableAt = `${table.what} at ${t.toFixed(2)} s`;
+      }
       const [out] = tableOut || f % 30 ? [] : outThroughTop(s);
       if (out) tableOut = `${outSaid(out)} at ${t.toFixed(2)} s`;
     }
     const sunk = tipsSunk(s);
-    if (sunk.depth > tipDeepest) { tipDeepest = sunk.depth; tipAt = `${sunk.finger} at ${t.toFixed(2)} s`; }
+    if (sunk.depth > tipDeepest) {
+      tipDeepest = sunk.depth;
+      tipAt = `${sunk.finger} at ${t.toFixed(2)} s`;
+    }
   }
   const headDeg = Maths.radToDeg(headTurn.max - headTurn.min);
-  const lines = [`loop: ${SCHOLAR_LOOP} s posed at 60 a second; the most a joint turned in a frame ${worst.toFixed(2)}° (${worstAt}), `
-    + `across the wrap ${wrap.toFixed(2)}°; his head's pitch over it ${headDeg.toFixed(1)}°, his hands went ${handWent.map((d) => d.toFixed(2)).join(' and ')} m (the left first)`,
-    `the page he turns, over ${pageFrames} frames: ${pageDeepest > 0 ? `under the page blocks by ${(pageDeepest * 1000).toFixed(1)} mm at the deepest, ${(pageShare * 100).toFixed(0)}% of it under them then (${pageAt})` : 'never under the page blocks'}`,
-    `his fingertips: ${tipDeepest > 0 ? `sunk ${(tipDeepest * 1000).toFixed(1)} mm at the deepest (${tipAt})` : 'never sunk into the book or the table'}`,
-    `the page landing: ${landings.length ? landings.map((h) => `${(h * 1000).toFixed(1)} mm`).join(', ') : 'never'} over the left half's print at each turn's last frame`,
-    `his fingers on its edge while he holds it (${heldFrames} frames): ${(edgeFar * 100).toFixed(1)} cm from it at the farthest (${edgeAt})`,
-    `the page against his hands: ${cutDeepest > 0 ? `through one by ${(cutDeepest * 1000).toFixed(1)} mm at the deepest (${cutAt})` : 'never through either'}`,
+  const lines = [
+    `loop: ${SCHOLAR_LOOP} s posed at 60 a second; the most a joint turned in a frame ${worst.toFixed(2)}° (` +
+    `${worstAt}), ` +
+      `across the wrap ${wrap.toFixed(2)}°; his head's pitch over it ${headDeg.toFixed(1)}°, his hands went ` +
+      `${handWent.map(d => d.toFixed(2)).join(' and ')} m (the left first)`,
+    `the page he turns, over ${pageFrames} frames: ${
+      pageDeepest > 0 ? `under the page blocks by ${
+        (pageDeepest * 1000).toFixed(1)
+      } mm at the deepest, ${
+        (pageShare * 100).toFixed(0)
+      }% of it under them then (${pageAt})` : 'never under the page blocks'
+    }`,
+    `his fingertips: ${
+      tipDeepest > 0 ? `sunk ${
+        (tipDeepest * 1000).toFixed(1)
+      } mm at the deepest (${tipAt})` : 'never sunk into the book or the table'
+    }`,
+    `the page landing: ${
+      landings.length ? landings.map(h => `${(h * 1000).toFixed(1)} mm`).join(', ') : 'never'
+    } over the left half's print at each turn's last frame`,
+    `his fingers on its edge while he holds it (${heldFrames} frames): ${
+      (edgeFar * 100).toFixed(1)
+    } cm from it at the farthest (${
+      edgeAt
+    })`,
+    `the page against his hands: ${
+      cutDeepest > 0 ? `through one by ${
+        (cutDeepest * 1000).toFixed(1)
+      } mm at the deepest (${cutAt})` : 'never through either'
+    }`,
   ];
   const problems: string[] = [];
   const caught = canary && worst > SNAP;
-  lines.push(`his fingers in his table's book: ${(bookFingers * 1000).toFixed(1)} mm at the deepest${bookAt ? ` (${bookAt})` : ''}`);
-  if (bookFingers > INTO_BOOK_MOST) problems.push(`his fingers ${(bookFingers * 1000).toFixed(1)} mm into his table's book, ${bookAt} (at most ${INTO_BOOK_MOST * 1000})`);
-  lines.push(`his table's book's pages: their tops at least ${pageAway.toFixed(2)} along his forward, their lines ${pageRight.toFixed(2)} along his right`);
-  lines.push(`${(tableInto * 1000).toFixed(0)} mm of him into his table's top at most${tableAt ? ` (${tableAt})` : ''}, ${tableOut || 'nothing of him'} out through its upper face`);
-  if (pageAway < PAGE_FACING.away || pageRight < PAGE_FACING.right) problems.push(`his table's book reads wrong to him: its pages' tops ${pageAway.toFixed(2)} along his forward (at least ${PAGE_FACING.away}), their lines ${pageRight.toFixed(2)} along his right (at least ${PAGE_FACING.right}: "Fix upside down book")`);
+  lines.push(
+    `his fingers in his table's book: ${(bookFingers * 1000).toFixed(1)} mm at the deepest` +
+    `${bookAt ? ` (${bookAt})` : ''}`
+  );
+  if (bookFingers > INTO_BOOK_MOST)
+    problems.push(
+      `his fingers ${(bookFingers * 1000).toFixed(1)} mm into his table's book, ${bookAt} (at most ` +
+      `${INTO_BOOK_MOST * 1000})`
+    );
+  lines.push(
+    `his table's book's pages: their tops at least ${pageAway.toFixed(2)} along his forward, their lines ` +
+    `${pageRight.toFixed(2)} along his right`
+  );
+  lines.push(
+    `${(tableInto * 1000).toFixed(0)} mm of him into his table's top at most${tableAt ? ` (${tableAt})` : ''}, ` +
+    `${tableOut || 'nothing of him'} out through its upper face`
+  );
+  if (pageAway < PAGE_FACING.away || pageRight < PAGE_FACING.right)
+    problems.push(
+      `his table's book reads wrong to him: its pages' tops ${pageAway.toFixed(2)} along his forward (at least ${
+        PAGE_FACING.away
+      }), their lines ${
+        pageRight.toFixed(2)
+      } along his right (at least ${
+        PAGE_FACING.right
+      }: "Fix upside down book")`
+    );
   if (canary) {
     const caughtRound = plantedAway < PAGE_FACING.away || plantedRight < PAGE_FACING.right;
-    lines.push(`canary: his table's book turned half round ${caughtRound ? 'found' : 'unseen'} (its pages' tops ${plantedAway.toFixed(2)} along his forward)`);
-    if (!caughtRound) problems.push('the canary\'s table book turned round went unseen');
+    lines.push(
+      `canary: his table's book turned half round ${caughtRound ? 'found' : 'unseen'} (its pages' tops ` +
+      `${plantedAway.toFixed(2)} along his forward)`
+    );
+    if (!caughtRound) problems.push("the canary's table book turned round went unseen");
   }
-  if (canary) lines.push(`canary: his loop jumped 20 s at once ${caught ? 'found' : 'unseen'} (${worst.toFixed(0)}° in a frame)`);
-  if (!canary && worst > SNAP) problems.push(`a snap in his loop: ${worstAt} turned ${worst.toFixed(1)}° in a frame (most ${SNAP})`);
+  if (canary)
+    lines.push(
+      `canary: his loop jumped 20 s at once ${caught ? 'found' : 'unseen'} (${worst.toFixed(0)}° in a frame)`
+    );
+  if (!canary && worst > SNAP)
+    problems.push(`a snap in his loop: ${worstAt} turned ${worst.toFixed(1)}° in a frame (most ${SNAP})`);
   if (wrap > SNAP) problems.push(`his loop snaps at its wrap: ${wrap.toFixed(1)}° in a frame`);
   if (!pageFrames) problems.push('the page he turns was never shown over the loop');
-  if (pageDeepest > 0 && !canary) problems.push(`the page he turns goes under the book's page blocks: ${(pageDeepest * 1000).toFixed(1)} mm, ${(pageShare * 100).toFixed(0)}% of it (${pageAt})`);
-  if (tipDeepest > SINK) problems.push(`his fingertips sink into what they rest on: ${(tipDeepest * 1000).toFixed(1)} mm (${tipAt})`);
-  if (landings.length < 2) problems.push(`the page landed ${landings.length} times over the loop, not at each of its 2 turns`);
-  for (const h of landings) if (h > LANDED || h < 0) problems.push(`the page doesn't land flat on the left half: ${(h * 1000).toFixed(1)} mm over its print`);
+  if (pageDeepest > 0 && !canary)
+    problems.push(
+      `the page he turns goes under the book's page blocks: ${(pageDeepest * 1000).toFixed(1)} mm, ` +
+      `${(pageShare * 100).toFixed(0)}% of it (${pageAt})`
+    );
+  if (tipDeepest > SINK)
+    problems.push(`his fingertips sink into what they rest on: ${(tipDeepest * 1000).toFixed(1)} mm (${tipAt})`);
+  if (landings.length < 2)
+    problems.push(`the page landed ${landings.length} times over the loop, not at each of its 2 turns`);
+  for (const h of landings)
+    if (h > LANDED || h < 0)
+      problems.push(`the page doesn't land flat on the left half: ${(h * 1000).toFixed(1)} mm over its print`);
   if (!heldFrames) problems.push('he never had the page in hand');
-  if (edgeFar > AT_EDGE) problems.push(`he holds the page away from its edge: his fingers ${(edgeFar * 100).toFixed(1)} cm from it (${edgeAt})`);
-  if (cutDeepest > 0) problems.push(`the page goes through his hand: ${(cutDeepest * 1000).toFixed(1)} mm (${cutAt})`);
+  if (edgeFar > AT_EDGE)
+    problems.push(
+      `he holds the page away from its edge: his fingers ${(edgeFar * 100).toFixed(1)} cm from it (${edgeAt})`
+    );
+  if (cutDeepest > 0)
+    problems.push(`the page goes through his hand: ${(cutDeepest * 1000).toFixed(1)} mm (${cutAt})`);
   if (tableOut) problems.push(`he comes out through his table's upper face: ${tableOut}`);
   // (the canary's other fault: a table 5 cm lower, which he must be found out through at rest)
   if (canary) {
     s.loopAt = 5;
     s.update(0, null, false);
     const lapOut = outThroughTop(s, TABLE_LOWERED);
-    lines.push(`canary: against a table ${TABLE_LOWERED * 100} cm lower ${lapOut.map(outSaid).join('; ') || 'nothing of him'} comes out through its top`);
+    lines.push(
+      `canary: against a table ${TABLE_LOWERED * 100} cm lower ${
+        lapOut.map(outSaid).join('; ') || 'nothing of him'
+      } comes out through its top`
+    );
     // (a page turned from a spine 1 cm lower, half way through lifting)
     const pivot = s.page.parent!;
     pivot.position.y -= LOWERED;
@@ -394,12 +519,17 @@ export function walkLoop(s: Scholar, canary: boolean): { lines: string[]; proble
     s.update(0, null, false);
     const lowered = pageUnder(s);
     pivot.position.y += LOWERED;
-    lines.push(`canary: a page turned from a spine ${LOWERED * 100} cm lower is under the blocks by ${(lowered.depth * 1000).toFixed(1)} mm`);
+    lines.push(
+      `canary: a page turned from a spine ${LOWERED * 100} cm lower is under the blocks by ` +
+      `${(lowered.depth * 1000).toFixed(1)} mm`
+    );
     // (the prints drawn back from the spine)
     for (const printed of s.book.prints) printed.position.x += DRAWN_BACK;
     const drawn = spineGaps(s);
     for (const printed of s.book.prints) printed.position.x -= DRAWN_BACK;
-    lines.push(`canary: prints drawn ${DRAWN_BACK * 100} cm back stop ${(drawn.print * 1000).toFixed(1)} mm short of the spine`);
+    lines.push(
+      `canary: prints drawn ${DRAWN_BACK * 100} cm back stop ${(drawn.print * 1000).toFixed(1)} mm short of the spine`
+    );
     // (the page landing on his left hand as it rests: his hand read at rest, the page as it comes down)
     s.loopAt = 5;
     s.update(0, null, false);
@@ -415,9 +545,13 @@ export function walkLoop(s: Scholar, canary: boolean): { lines: string[]; proble
     return { lines, problems, caught: caught && lapOut.length > 0 && lowered.depth > 0 && drawn.print > SPINE_GAP
       && landedOn > 0 };
   }
-  if (headDeg < MOVES.head) problems.push(`his head hardly moves over the loop: ${headDeg.toFixed(1)}° (at least ${MOVES.head})`);
+  if (headDeg < MOVES.head)
+    problems.push(`his head hardly moves over the loop: ${headDeg.toFixed(1)}° (at least ${MOVES.head})`);
   for (const [i, went] of handWent.entries()) {
-    if (went < MOVES.hand) problems.push(`his ${i ? 'right' : 'left'} hand hardly moves over the loop: ${went.toFixed(2)} m (at least ${MOVES.hand})`);
+    if (went < MOVES.hand)
+      problems.push(
+        `his ${i ? 'right' : 'left'} hand hardly moves over the loop: ${went.toFixed(2)} m (at least ${MOVES.hand})`
+      );
   }
   return { lines, problems, caught };
 }
@@ -426,7 +560,8 @@ export function walkLoop(s: Scholar, canary: boolean): { lines: string[]; proble
 export function offHero(s: Scholar): number {
   const { head } = s;
   s.root.updateMatrixWorld(true);
-  const from = head.getWorldPosition(new Vec3()), facing = new Vec3(0, 0, 1).applyQuaternion(head.getWorldQuaternion(new Quat()));
+  const from = head.getWorldPosition(new Vec3()),
+    facing = new Vec3(0, 0, 1).applyQuaternion(head.getWorldQuaternion(new Quat()));
   const to = (G.talkEye?.clone() ?? G.player.pos.clone().setY(G.player.pos.y + 1.55)).sub(from).normalize();
   return Maths.radToDeg(facing.angleTo(to));
 }
@@ -447,7 +582,12 @@ async function coatMet(lab: Lab, s: Scholar): Promise<{ lines: string[]; problem
       inBy = out.inBy;
       worst = outSaid(out);
       const edge = s.root.parent!.localToWorld(new Vec3(0, 0.8, 0.3));
-      moments.push(lab.picture(`scholar-met-${frame}`, ['front', 'left', 'above'], [`${frame} frames on: ${worst}`], { at: edge, distance: 1.4 }));
+      moments.push(
+        lab.picture(`scholar-met-${frame}`, ['front', 'left', 'above'], [`${frame} frames on: ${worst}`], {
+          at: edge,
+          distance: 1.4,
+        })
+      );
     }
     await lab.step(MET.every);
   }
@@ -459,7 +599,8 @@ async function coatMet(lab: Lab, s: Scholar): Promise<{ lines: string[]; problem
 /** how long he's moved up to a point of his loop before it's pictured (s) */
 const SETTLED = 1.5;
 
-/** Him pictured at `beats` of his loop from each side, the hero by the door facing as he does; and what of him comes out
+/** Him pictured at `beats` of his loop from each side, the hero by the
+ * door facing as he does; and what of him comes out
  *  through the upper face of his table then. */
 async function loopPictured(lab: Lab, s: Scholar, beats: readonly (readonly [number, string])[], asked?: string[]):
   Promise<{ lines: string[]; moments: Pictured[] }> {
@@ -479,18 +620,51 @@ async function loopPictured(lab: Lab, s: Scholar, beats: readonly (readonly [num
     // (come to as he moves, so his clothes hang as they do in play)
     s.loopAt = Math.max(0, t - SETTLED);
     for (let frame = Math.round((t - s.loopAt) / FRAME); frame > 0; frame--) s.update(FRAME, null, false);
-    lines.push(`${what}: out through his table's upper face: ${outThroughTop(s).map(outSaid).join('; ') || 'nothing'}`);
-    moments.push(lab.picture(`scholar-${what.replace(/\s+/g, '-')}`, views, [`${what} (${t} s of ${SCHOLAR_LOOP})`], { at: chest, distance: 1.7 }));
-    moments.push(lab.picture(`scholar-${what.replace(/\s+/g, '-')}-face`, ['front', 'left'], [`${what}: his face`], { at: face, distance: 0.75 }));
-    moments.push(lab.picture(`scholar-${what.replace(/\s+/g, '-')}-arms`, ['front', 'left', 'right'], [`${what}: his arms on the table`], { at: arms, distance: 1.1 }));
+    lines.push(
+      `${what}: out through his table's upper face: ${outThroughTop(s).map(outSaid).join('; ') || 'nothing'}`
+    );
+    moments.push(
+      lab.picture(`scholar-${what.replace(/\s+/g, '-')}`, views, [`${what} (${t} s of ${SCHOLAR_LOOP})`], {
+        at: chest,
+        distance: 1.7,
+      })
+    );
+    moments.push(
+      lab.picture(`scholar-${what.replace(/\s+/g, '-')}-face`, ['front', 'left'], [`${what}: his face`], {
+        at: face,
+        distance: 0.75,
+      })
+    );
+    moments.push(
+      lab.picture(
+        `scholar-${what.replace(/\s+/g, '-')}-arms`,
+        ['front', 'left', 'right'],
+        [`${what}: his arms on the table`],
+        { at: arms, distance: 1.1 }
+      )
+    );
     // (his left forearm close, from his left and ahead: where his quill stood up through its sleeve, from play)
     const elbowL = s.root.getObjectByName('scholar elbowL')!.getWorldPosition(new Vec3());
     const forearm = s.root.getObjectByName('scholar handL')!.getWorldPosition(new Vec3()).lerp(elbowL, 0.5);
-    moments.push(lab.picture(`scholar-${what.replace(/\s+/g, '-')}-forearm`, ['left', 'front'], [`${what}: his left forearm close`], { at: forearm, distance: 0.6 }));
+    moments.push(
+      lab.picture(
+        `scholar-${what.replace(/\s+/g, '-')}-forearm`,
+        ['left', 'front'],
+        [`${what}: his left forearm close`],
+        { at: forearm, distance: 0.6 }
+      )
+    );
     // (and from above ahead of him, as a player standing at his table looks down at it: the close-ups turn with the
     // hero's facing, so the hero turned round makes their view from above and behind one from above and ahead)
     G.player.place(placed, turn + Math.PI);
-    moments.push(lab.picture(`scholar-${what.replace(/\s+/g, '-')}-table`, ['above'], [`${what}: his book from above, ahead of him`], { at: book, distance: 0.8 }));
+    moments.push(
+      lab.picture(
+        `scholar-${what.replace(/\s+/g, '-')}-table`,
+        ['above'],
+        [`${what}: his book from above, ahead of him`],
+        { at: book, distance: 0.8 }
+      )
+    );
     G.player.place(placed, turn);
   }
   return { lines, moments };
@@ -549,13 +723,23 @@ export async function scholar(lab: Lab, options: ScholarOptions): Promise<Report
     return { text: [...lines, ...pictured.lines].join('\n'), problems, moments: [...moments, ...pictured.moments] };
   }
   let triangles = 0;
-  s.root.traverse((o) => { const m = o as Mesh; if (m.isMesh && m.visible) triangles += (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3; });
+  s.root.traverse(o => {
+    const m = o as Mesh;
+    if (m.isMesh && m.visible) triangles += (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3;
+  });
   lines.push(`Brother Hollis seated, ${Math.round(triangles / 1000)}k triangles`);
 
   // --- every book in the room the shelves' model: none a leather box, as the stacks on the floor were ---
   const books = roomBooks(room.group);
-  lines.push(`the room's books: ${books.model} drawn as the shelves' model; ${books.boxes} meshes of the old leather boxes`);
-  if (books.boxes) problems.push(`the library has ${books.boxes} meshes of leather book boxes (from play: "These models are not same as books on shelves")`);
+  lines.push(
+    `the room's books: ${books.model} drawn as the shelves' model; ${books.boxes} meshes of the old leather boxes`
+  );
+  if (books.boxes)
+    problems.push(
+      `the library has ${
+        books.boxes
+      } meshes of leather book boxes (from play: "These models are not same as books on shelves")`
+    );
   if (options.canary) {
     const old = new Mesh(shapes.box(0.3, 0.055, 0.24), new LitMaterial({ name: OLD_BOOK }));
     room.group.add(old);
@@ -567,9 +751,17 @@ export async function scholar(lab: Lab, options: ScholarOptions): Promise<Report
 
   // --- the book: its printed pages to the spine, its halves meeting there ---
   const gaps = spineGaps(s);
-  lines.push(`the book: its prints stop ${(gaps.print * 1000).toFixed(1)} mm short of the spine, its halves ${(gaps.halves * 1000).toFixed(1)} mm apart at it`);
-  if (gaps.print > SPINE_GAP) problems.push(`the book's printed pages stop ${(gaps.print * 1000).toFixed(1)} mm short of the spine (at most ${SPINE_GAP * 1000})`);
-  if (gaps.halves > SPINE_GAP) problems.push(`the book's halves stand ${(gaps.halves * 1000).toFixed(1)} mm apart at the spine`);
+  lines.push(
+    `the book: its prints stop ${(gaps.print * 1000).toFixed(1)} mm short of the spine, its halves ` +
+    `${(gaps.halves * 1000).toFixed(1)} mm apart at it`
+  );
+  if (gaps.print > SPINE_GAP)
+    problems.push(
+      `the book's printed pages stop ${(gaps.print * 1000).toFixed(1)} mm short of the spine (at most ` +
+      `${SPINE_GAP * 1000})`
+    );
+  if (gaps.halves > SPINE_GAP)
+    problems.push(`the book's halves stand ${(gaps.halves * 1000).toFixed(1)} mm apart at the spine`);
 
   // --- the loop, posed through ---
   const loop = walkLoop(s, options.canary);
@@ -595,9 +787,13 @@ export async function scholar(lab: Lab, options: ScholarOptions): Promise<Report
   await stand(lab, [0, -2.2], 0);
   await lab.step(300);
   const away = offHero(s);
-  lines.push(`a hero come near: his face ${glanced.toFixed(0)}° off him; walked off and 5 s on, ${away.toFixed(0)}° off him`);
-  if (glanced > LOOKED.at) problems.push(`he never looked up at a hero come near: his face ${glanced.toFixed(0)}° off him`);
-  if (away < LOOKED.away) problems.push(`he kept looking at the hero after he walked off: ${away.toFixed(0)}° off him`);
+  lines.push(
+    `a hero come near: his face ${glanced.toFixed(0)}° off him; walked off and 5 s on, ${away.toFixed(0)}° off him`
+  );
+  if (glanced > LOOKED.at)
+    problems.push(`he never looked up at a hero come near: his face ${glanced.toFixed(0)}° off him`);
+  if (away < LOOKED.away)
+    problems.push(`he kept looking at the hero after he walked off: ${away.toFixed(0)}° off him`);
 
   // --- talked to: held in his eye (stood beside his table, the over the shoulder camera looking past him: it looks
   // down the room, to its back wall, whichever way the hero faces) ---

@@ -75,15 +75,17 @@ function heroWrongs(classId: string): string[] {
     const held = p.inventory.filter((it) => it.rarity === rarity).length;
     if (held !== Math.min(count, RUN.stores.inventory)) wrongs.push(`${held} ${rarity}, not ${count}`);
   }
-  if (p.inventory.some((it) => !takes(it))) wrongs.push('a piece Odo will not take');
-  if (p.inventory.some((it) => !honest(it, classId))) wrongs.push('a piece past what play could roll');
-  if ((p.records.bestReached.crypt ?? 0) < STOCKED_FROM.legendary) wrongs.push('no wave reached where he sells a legendary');
-  const legendary = stockOf(p).find((it) => it.rarity === 'legendary');
+  if (p.inventory.some(it => !takes(it))) wrongs.push('a piece Odo will not take');
+  if (p.inventory.some(it => !honest(it, classId))) wrongs.push('a piece past what play could roll');
+  if ((p.records.bestReached.crypt ?? 0) < STOCKED_FROM.legendary)
+    wrongs.push('no wave reached where he sells a legendary');
+  const legendary = stockOf(p).find(it => it.rarity === 'legendary');
   if (!legendary) return [...wrongs, 'no legendary in his stock'];
   const withEpics = fewestFor(p, legendary);
   if (!offer(p, legendary, withEpics).enough) wrongs.push('his legendary not bought with the lesser gear');
-  const ascendant = p.inventory.find((it) => it.rarity === 'ascendant');
-  if (!ascendant || !offer(p, legendary, [ascendant.id]).enough) wrongs.push('his legendary not bought with an ascendant');
+  const ascendant = p.inventory.find(it => it.rarity === 'ascendant');
+  if (!ascendant || !offer(p, legendary, [ascendant.id]).enough)
+    wrongs.push('his legendary not bought with an ascendant');
   return wrongs;
 }
 
@@ -112,7 +114,9 @@ export function previewGear(canary: boolean, lines: string[], problems: string[]
     if (seededHere) problems.push('PR 1025\'s gear seeded on the lab\'s page, unasked');
     for (const classId of CLASS_IDS) {
       const wrongs = heroWrongs(classId);
-      lines.push(`PR 1025's gear, the ${classId}: ${wrongs.length ? wrongs.join('; ') : 'a trade each way within reach'}`);
+      lines.push(
+        `PR 1025's gear, the ${classId}: ${wrongs.length ? wrongs.join('; ') : 'a trade each way within reach'}`
+      );
       for (const wrong of wrongs) problems.push(`PR 1025's gear, the ${classId}: ${wrong}`);
     }
   } finally {

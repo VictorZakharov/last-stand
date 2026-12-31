@@ -30,6 +30,7 @@ function overlapsOf(near: readonly Enemy[]): number[] {
   });
 }
 
+/** Frame-to-frame motion readings for approaching enemies. */
 export interface Jitter {
   frame(): void;
   lines(): string[];
@@ -50,6 +51,7 @@ function walksNow(foe: Enemy): boolean {
   return Math.hypot(foe.vel.x, foe.vel.z) / Math.max(foe.speed, 1e-3) > WALK_FROM;
 }
 
+/** Track motion discontinuities as the crowd closes in. */
 export function watchJitter(foes: readonly Enemy[]): Jitter {
   const seen = new Map<Enemy, Watched>();
   let steps = 0;

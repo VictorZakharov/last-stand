@@ -51,7 +51,8 @@ export default {
       const dir = session.outFor('music');
       mkdirSync(dir, { recursive: true });
       for (const [turn, result] of results) {
-        if (result.clip) writeFileSync(join(dir, turn.filePrefix + 'odo-walk.webm'), Buffer.from(result.clip, 'base64'));
+        if (result.clip)
+          writeFileSync(join(dir, turn.filePrefix + 'odo-walk.webm'), Buffer.from(result.clip, 'base64'));
       }
     }
     return results.map(([turn, result]) => turn.name + '\n' + asText(result)).join('\n\n');

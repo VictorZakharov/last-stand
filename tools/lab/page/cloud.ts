@@ -150,7 +150,8 @@ export function cloudCold(): void {
 
 /** Those programs warm again, once this call has answered: a pick they held builds another class's hero at once, and
  *  the browser let go of the promise of the call that set it off meanwhile ("Promise was collected", which Playwright
- *  says as "Execution context was destroyed"), so the canary's `slots` stopped there and nothing after it was played. */
+ *  says as "Execution context was destroyed"), so the canary's `slots`
+ * stopped there and nothing after it was played. */
 export function cloudWarmAgain(): void {
   setTimeout(() => { for (const need of SLOT_NEEDS) markWarm(need); }, 0);
 }
@@ -186,6 +187,7 @@ export interface SlotPlay {
   tags: string[];
 }
 
+/** Read the current slot’s play state for the cloud comparison. */
 export function cloudSlotPlay(): SlotPlay {
   return {
     slot: saveSlot(),
@@ -313,7 +315,8 @@ export function cloudSeenGiven(): string {
   try {
     localStorage.removeItem(SEEN_PER_SLOT);
     for (const key of slot2) localStorage.removeItem(key);
-    if (localStorage.getItem(hero2) === null) localStorage.setItem(hero2, localStorage.getItem(profileEntry('mage')) ?? '{}');
+    if (localStorage.getItem(hero2) === null)
+      localStorage.setItem(hero2, localStorage.getItem(profileEntry('mage')) ?? '{}');
     const perSlot = (slotData as { seenPerSlot?: () => void }).seenPerSlot;
     perSlot?.();
     const given = slot2.map((key) => localStorage.getItem(key));
@@ -407,8 +410,12 @@ export async function cloudIntoHouse(): Promise<void> {
 
 /** The curios the house shows (`id@spot`, sorted), where he stands in it; throws outside it. */
 export function cloudHouseCurios(): string[] {
-  if (G.arena.room !== 'home') throw new Error(`lab: cloud: the house's curios read in ${G.arena.room ?? 'the village'}`);
-  return homeDecor().filter((piece) => piece.shown).map((piece) => `${piece.id}@${piece.spot}`).sort();
+  if (G.arena.room !== 'home')
+    throw new Error(`lab: cloud: the house's curios read in ${G.arena.room ?? 'the village'}`);
+  return homeDecor()
+    .filter(piece => piece.shown)
+    .map(piece => `${piece.id}@${piece.spot}`)
+    .sort();
 }
 
 /** The save slots screen closed, as its Back closes it: the lobby as the player plays it. */
@@ -544,6 +551,7 @@ export interface CloudState {
   toast: { shown: boolean; text: string; whole: boolean };
 }
 
+/** Snapshot the device’s cloud save state. */
 export function cloudState(): CloudState {
   const shown = cloud.cloudStatus();
   const box = document.getElementById('cloud-dialog')!;
@@ -645,8 +653,10 @@ const SETTLE_MOST = 20;
 
 /** Every box of the save slots screen's bar and the cloud's dialog where it's drawn, as one line of numbers. */
 function drawnBoxesNow(): string {
-  const elements = [...document.querySelectorAll('#saves .sv-cloud *, #cloud-dialog .modal-box *, #save-delete .modal-box *')];
-  return elements.map((element) => placeText(boxOf(element))).join(' ');
+  const elements = [
+    ...document.querySelectorAll('#saves .sv-cloud *, #cloud-dialog .modal-box *, #save-delete .modal-box *'),
+  ];
+  return elements.map(element => placeText(boxOf(element))).join(' ');
 }
 
 /** A box's place and size to a tenth of a px. */
@@ -673,8 +683,10 @@ async function settledFrames(): Promise<void> {
 
 /** The saves moving between the slots now (src/ui/saves.ts `glide`): each pane's own move and the cloud mark's, a
  *  falling pane's too (a stylesheet's transitions, a button's under the mouse, are none). */
-const paneMoves = (): Animation[] => [...document.querySelectorAll('#saves .sv-pane, #saves .sv-cloud-mark')]
-  .flatMap((pane) => pane.getAnimations()).filter((move) => !(move instanceof CSSTransition) && move.playState !== 'finished');
+const paneMoves = (): Animation[] =>
+  [...document.querySelectorAll('#saves .sv-pane, #saves .sv-cloud-mark')]
+    .flatMap(pane => pane.getAnimations())
+    .filter(move => !(move instanceof CSSTransition) && move.playState !== 'finished');
 
 /** how long the panes are given to set off after what moves them (a sync comes between), ms */
 const SET_OFF_MS = 15_000;
@@ -692,7 +704,10 @@ export async function cloudPlaces(): Promise<number[]> {
  *  (`2 from 1`; `places`: `cloudPlaces` before), none where no pane moves in `SET_OFF_MS`. Each pane is read where it's
  *  drawn. */
 export async function cloudMovesHeld(places: number[]): Promise<string[]> {
-  for (let waited = 0; waited < SET_OFF_MS && !paneMoves().length; waited += 5) await new Promise((done) => { setTimeout(done, 5); });
+  for (let waited = 0; waited < SET_OFF_MS && !paneMoves().length; waited += 5)
+    await new Promise(done => {
+      setTimeout(done, 5);
+    });
   await cloudMoveTo(0);
   return [1, 2, 3].flatMap((slot) => {
     const pane = document.querySelector(`#saves .sv-pane[data-slot="${slot}"]`)!;
@@ -732,7 +747,8 @@ export async function cloudMenusDrawn(): Promise<number> {
   return beside.flatMap((panel) => panel.inside).filter((panel) => panel.seen).length;
 }
 
-/** The offer of a second way into the account opened (production alone makes it, src/ui/cloudSaves.ts `offerBackup`). */
+/** The offer of a second way into the account opened (production alone
+ * makes it, src/ui/cloudSaves.ts `offerBackup`). */
 export const cloudBackupOffer = (): void => dialogBackup();
 
 /** The bar and, if open, the dialog held to the window: each part within it and over no other. */

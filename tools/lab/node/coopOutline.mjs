@@ -25,8 +25,10 @@ export async function partnerInBattle(pair, lines, { canary, pictures }) {
     return state.foes.filter((foe) => foe.alive && !foe.rising).length;
   });
   const battle = await read();
-  lines.push(`battle: ${counts.join('/')} standing foes on host/guest, host lost ${Math.round(before.life - battle.life)} life`);
-  if (counts.some((n) => n !== start.wave.length)) problems.push('outline: the swarm did not reach both players');
+  lines.push(
+    `battle: ${counts.join('/')} standing foes on host/guest, host lost ${Math.round(before.life - battle.life)} life`
+  );
+  if (counts.some(n => n !== start.wave.length)) problems.push('outline: the swarm did not reach both players');
   if (battle.life >= before.life) problems.push('outline: the swarm never hurt the host');
   if (battle.dye !== 'white') problems.push('outline: the host never received the guest’s white dye');
 
@@ -67,7 +69,9 @@ export async function partnerInBattle(pair, lines, { canary, pictures }) {
 export async function partnerOutlined(pair, callPage, lines, { canary = false, pictures = false }) {
   const problems = [];
   const [host, guest] = pair.pages;
-  const picture = async (name) => { if (pictures) lines.push(`pictured ${(await pair.picture(`outline-${name}`)).join(', ')}`); };
+  const picture = async name => {
+    if (pictures) lines.push(`pictured ${(await pair.picture(`outline-${name}`)).join(', ')}`);
+  };
   const staged = await callPage(host, 'coopOutlineStand', { who: 'watcher' });
   if (!staged.prop) return [...problems, 'outline: the village has no prop to hide behind'];
   await pair.run(30);
@@ -78,7 +82,10 @@ export async function partnerOutlined(pair, callPage, lines, { canary = false, p
   await callPage(guest, 'coopOutlineStand', { who: 'seen', camera });
   await pair.run(HEARD_FRAMES);
   let seen = await read();
-  lines.push(`partner in plain view: outlined ${seen.slots.length ? seen.slots.join(',') : 'no one'} (points hidden ${seen.hiddenPoints.join(',')})`);
+  lines.push(
+    `partner in plain view: outlined ${seen.slots.length ? seen.slots.join(',') : 'no one'} (points hidden ` +
+    `${seen.hiddenPoints.join(',')})`
+  );
   if (seen.slots.length) problems.push('outline: a partner in plain view is outlined');
   lines.push('host: ' + await callPage(host, 'coopOutlineWhere'));
   lines.push('guest: ' + await callPage(guest, 'coopOutlineWhere'));
@@ -88,9 +95,13 @@ export async function partnerOutlined(pair, callPage, lines, { canary = false, p
   await pair.run(HEARD_FRAMES);
   seen = await read();
   const top = Math.max(0, ...seen.strengths);
-  lines.push(`partner behind the prop: outlined ${seen.slots.length ? seen.slots.join(',') : 'no one'}, strength ${top.toFixed(2)}, colour #${seen.color.toString(16)}`);
+  lines.push(
+    `partner behind the prop: outlined ${seen.slots.length ? seen.slots.join(',') : 'no one'}, strength ` +
+    `${top.toFixed(2)}, colour #${seen.color.toString(16)}`
+  );
   if (!seen.slots.length) problems.push('outline: a partner behind a prop is not outlined');
-  else if (top < 0.95) problems.push(`outline: the partner behind the prop is outlined at ${top.toFixed(2)}, not in full`);
+  else if (top < 0.95)
+    problems.push(`outline: the partner behind the prop is outlined at ${top.toFixed(2)}, not in full`);
   await picture('hidden');
 
   // a foe between the camera and a partner in the open hides him as a prop does
@@ -100,7 +111,10 @@ export async function partnerOutlined(pair, callPage, lines, { canary = false, p
   await callPage(host, 'coopOutlineFoe', { at: { x: Number(at[1]), z: Number(at[2]) } });
   await pair.run(HEARD_FRAMES);
   seen = await read();
-  lines.push(`partner behind a foe: outlined ${seen.slots.length ? seen.slots.join(',') : 'no one'} (points hidden ${seen.hiddenPoints.join(',')})`);
+  lines.push(
+    `partner behind a foe: outlined ${seen.slots.length ? seen.slots.join(',') : 'no one'} (points hidden ` +
+    `${seen.hiddenPoints.join(',')})`
+  );
   if (!seen.slots.length) problems.push('outline: a partner behind a foe is not outlined');
   await picture('behind-foe');
   await callPage(host, 'coopOutlineFoe', { at: null });

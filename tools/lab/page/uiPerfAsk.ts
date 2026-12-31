@@ -86,6 +86,7 @@ export async function openPerfAskWindow(lab: Lab): Promise<void> {
   await lab.step(1);
 }
 
+/** Dismiss the performance report prompt window. */
 export function closePerfAskWindow(): void {
   closeGuide();
   closePerfAsk();
@@ -112,6 +113,7 @@ export async function perfAskUnderWindow(canary: boolean, lab: Lab): Promise<Ask
   return { lines: [line], problems };
 }
 
+/** Clean up the performance report request fixture. */
 export function closePerfAsk(): void {
   putAway();
   if (G.run) closeDecision();
@@ -135,7 +137,9 @@ export function screenClear(lab: Lab, label: string, around?: Clip): Promise<Pic
 function askFound(state: string): AskFound {
   const box = boxOf('#perf-ask');
   if (!box) return { lines: [], problems: [`${state}: the prompt isn't shown`] };
-  const lines = [`  the prompt: ${box.width.toFixed(0)}x${box.height.toFixed(0)} px, from ${box.top.toFixed(0)} px down`];
+  const lines = [
+    `  the prompt: ${box.width.toFixed(0)}x${box.height.toFixed(0)} px, from ${box.top.toFixed(0)} px down`,
+  ];
   const problems: string[] = [];
   if (box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight) {
     problems.push(`${state}: the prompt reaches past the window`);
@@ -153,9 +157,11 @@ function askFound(state: string): AskFound {
       problems.push(`${state}: the button "${shownLabel}" has its words drawn ${spill.toFixed(0)} px past its edge`);
     }
     if (!inside(drawn, box)) problems.push(`${state}: the button "${shownLabel}" reaches past the prompt`);
-    if (touch && height < BUTTON_PX) problems.push(`${state}: "${label}" is ${height.toFixed(1)} px tall (${BUTTON_PX} at least)`);
+    if (touch && height < BUTTON_PX)
+      problems.push(`${state}: "${label}" is ${height.toFixed(1)} px tall (${BUTTON_PX} at least)`);
   }
-  if (!document.querySelector('#perf-ask .pa-size')?.textContent?.endsWith('KB')) problems.push(`${state}: no size said`);
+  if (!document.querySelector('#perf-ask .pa-size')?.textContent?.endsWith('KB'))
+    problems.push(`${state}: no size said`);
   for (const selector of AROUND) {
     const other = boxOf(selector);
     if (other && overlap(box, other)) problems.push(`${state}: the prompt lies over ${selector}`);

@@ -20,6 +20,7 @@ import { goUse, villageObject } from '../../../src/game/village';
 import { groundHeight } from '../../../src/world/ground';
 import { holdFor, pressing } from './cast';
 
+/** Skill setup for comparing casts in the lobby and in a run. */
 export interface PracticeOptions {
   /** the run begun in practice played again with free casting planted, which must be caught */
   canary: boolean;
@@ -332,8 +333,12 @@ export async function practice(lab: Lab, options: PracticeOptions): Promise<Repo
   await toggleStowed(lab, true);
   add(await playCase(lab, 'practice', 'counted'));
   const started = await hiddenStart(lab);
-  lines.push(`the stowed lobby's Enter the Arena, unseen: ${started.length ? `started a run by ${started.join(' and by ')}` : 'starts nothing'}`);
-  if (started.length) problems.push(`the stowed lobby's Enter the Arena started a run by ${started.join(' and by ')}`);
+  lines.push(
+    `the stowed lobby's Enter the Arena, unseen: ` +
+    `${started.length ? `started a run by ${started.join(' and by ')}` : 'starts nothing'}`
+  );
+  if (started.length)
+    problems.push(`the stowed lobby's Enter the Arena started a run by ${started.join(' and by ')}`);
   await toggleStowed(lab, false);
   add(await playCase(lab, 'the lobby again, after practice', 'counted'));
   const said = lab.player.unarmedSaid;

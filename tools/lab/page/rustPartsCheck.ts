@@ -48,7 +48,8 @@ export const brokenDownSameFrame = (lab: Lab, bridge: Bridge): Promise<Checked> 
 async function brokenDown(lab: Lab, bridge: Bridge): Promise<Checked> {
   const canvas = document.getElementById('rust-canvas') as HTMLCanvasElement;
   const levels = bridge.levels;
-  if (levels.gpuClock().reads === 0) return passed('a frame broken down by its parts: not checked, the browser gives no timestamps');
+  if (levels.gpuClock().reads === 0)
+    return passed('a frame broken down by its parts: not checked, the browser gives no timestamps');
   const paused = G.paused;
   G.paused = true;
   try {
@@ -62,12 +63,17 @@ async function brokenDown(lab: Lab, bridge: Bridge): Promise<Checked> {
     const before = levels.breakdown().reads;
     const broken = drawnNow(canvas);
     const came = await waitedWhile(() => levels.breakdown().reads === before);
-    if (!came) return failed('the frame drawn with its parts asked for was never broken down: no part\'s time came back');
+    if (!came)
+      return failed("the frame drawn with its parts asked for was never broken down: no part's time came back");
     const { passes, ms } = levels.breakdown();
     const apart = apartShare(whole, broken);
-    if (passes < PASSES_LEAST) return failed(`a frame broken down was drawn in ${passes} passes (${PASSES_LEAST} at least)`);
-    if (apart > STILL_SHARE) return failed(`a frame broken down by its parts differs from the frame as it is: ${percent(apart)}`
-      + ` (two frames as it is, one after the other: ${percent(still)})`);
+    if (passes < PASSES_LEAST)
+      return failed(`a frame broken down was drawn in ${passes} passes (${PASSES_LEAST} at least)`);
+    if (apart > STILL_SHARE)
+      return failed(
+        `a frame broken down by its parts differs from the frame as it is: ${percent(apart)}` +
+          ` (two frames as it is, one after the other: ${percent(still)})`
+      );
     const sum = ms.reduce((all, part) => all + part, 0);
     return passed(`a frame broken down by its parts, ${passes} passes adding up to ${sum.toFixed(2)} ms, is the frame `
       + `as it is (${percent(apart)} of its pixels apart)`);

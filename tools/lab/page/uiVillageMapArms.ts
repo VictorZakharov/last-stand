@@ -21,7 +21,8 @@ export const VILLAGE_MAP_ARMS_CANARY = {
   what: 'a ring hung before his eyes, the world seen through it',
 };
 
-/** the frames into the unfolding his arms are read at (counted past his arms' swing, `SWING_FRAMES`: his hands on the sheet from 20 past it, `uiVillageMapHeld.ts`), and
+/** the frames into the unfolding his arms are read at (counted past his arms' swing, `SWING_FRAMES`: his hands
+ * on the sheet from 20 past it, `uiVillageMapHeld.ts`), and
  *  frames for the map to fold away first */
 const READ_AT = [36, 54, 80].map((frame) => SWING_FRAMES + frame);
 const FOLDED = SWING_FRAMES + 80;

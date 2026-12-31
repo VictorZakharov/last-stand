@@ -41,7 +41,10 @@ export function drawState(): DrawState {
 const MOVES = 12;
 
 /** A stroke drawn by the mouse: pressed at `from`, moved to `to` and let go (css px). */
-export async function drawStroke(lab: Lab, { from, to }: { from: [number, number]; to: [number, number] }): Promise<void> {
+export async function drawStroke(
+  lab: Lab,
+  { from, to }: { from: [number, number]; to: [number, number] }
+): Promise<void> {
   await lab.mouseDown({ x: from[0], y: from[1] });
   for (let move = 1; move <= MOVES; move++) {
     const along = move / MOVES;
@@ -62,7 +65,13 @@ const RED = { least: 200, othersMost: 110 };
  *  are the drawing's red. */
 export async function redAlong(
   _lab: Lab,
-  { type, data, from, to, reach }: { type: string; data: string; from: [number, number]; to: [number, number]; reach: number },
+  {
+    type,
+    data,
+    from,
+    to,
+    reach,
+  }: { type: string; data: string; from: [number, number]; to: [number, number]; reach: number }
 ): Promise<number> {
   const image = await createImageBitmap(await (await fetch(`data:${type};base64,${data}`)).blob());
   const canvas = document.createElement('canvas');
@@ -77,7 +86,10 @@ export async function redAlong(
   let red = 0;
   for (let y = 0; y < canvas.height; y++) {
     for (let x = 0; x < canvas.width; x++) {
-      const along = Math.min(1, Math.max(0, ((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / (length * length)));
+      const along = Math.min(
+        1,
+        Math.max(0, ((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / (length * length))
+      );
       const away = Math.hypot(x - (a[0] + (b[0] - a[0]) * along), y - (a[1] + (b[1] - a[1]) * along));
       if (away > reach) continue;
       const at = (y * canvas.width + x) * 4;

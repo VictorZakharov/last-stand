@@ -12,7 +12,9 @@ import { bootStallSummary, keepBootStall, keepPlayStall, longFrameLabel } from '
 
 /** what a trace's header says beside its frames, for these tests */
 const HEADER = {
-  at: '2026-11-06T12:00:00.000Z', build: { bundle: 'index-abc.js', commit: 'abc1234', pr: 12 }, page: '/?renderer=webgpu',
+  at: '2026-11-06T12:00:00.000Z',
+  build: { bundle: 'index-abc.js', commit: 'abc1234', pr: 12 },
+  page: '/?renderer=webgpu',
   reason: { scene: 'fight', why: 'low', refreshHz: 60, bootMs: 9000, bootDownloadMs: 3000, firstVisit: true },
   device: { gpu: 'Test GPU', cores: 8, touch: true, window: '844x390', dpr: 3, ua: 'test', jsBenchMs: 4 },
   settings: { quality: 'low', setting: 'auto', budgetPx: 518400, msaa: 0, shadowMap: 1024 },
@@ -21,10 +23,25 @@ const HEADER = {
 };
 
 test('a manual recording is described as an explicit capture, including paused/menu time', () => {
-  const trace = decodeTrace(encodeTrace({ ...HEADER, reason: { scene: 'lobby', why: 'manual', tookMs: 12_500 },
-    columns: [{ name: 'interval', kind: 'ms' }, { name: 'state', kind: 'u8' }] }, 2,
-  { interval: [16.67, 16.67], state: [STATE.paused | STATE.menu, STATE.paused | STATE.menu] }));
-  assert.ok(traceReport(trace).some(line => line.includes('recorded on demand for 12.5 s, including menus and paused frames')));
+  const trace = decodeTrace(
+    encodeTrace(
+      {
+        ...HEADER,
+        reason: { scene: 'lobby', why: 'manual', tookMs: 12_500 },
+        columns: [
+          { name: 'interval', kind: 'ms' },
+          { name: 'state', kind: 'u8' },
+        ],
+      },
+      2,
+      { interval: [16.67, 16.67], state: [STATE.paused | STATE.menu, STATE.paused | STATE.menu] }
+    )
+  );
+  assert.ok(
+    traceReport(trace).some(line =>
+      line.includes('recorded on demand for 12.5 s, including menus and paused frames')
+    )
+  );
 });
 
 test('the last minute sent from the pause menu says so, with what the detector had found', () => {
@@ -34,7 +51,10 @@ test('the last minute sent from the pause menu says so, with what the detector h
     columns: [{ name: 'interval', kind: 'ms' }, { name: 'state', kind: 'u8' }] }, 2,
   { interval: [6.94, 6.94], state: [STATE.paused | STATE.menu, STATE.paused | STATE.menu] }));
   const said = traceReport(trace).find(line => line.startsWith('Sent because:'));
-  assert.match(said, /lobby, the player sent the last minute from the pause menu \(the detector had found nothing slow\)/);
+  assert.match(
+    said,
+    /lobby, the player sent the last minute from the pause menu \(the detector had found nothing slow\)/
+  );
   assert.match(said, /1% low 143 fps/);
 });
 
@@ -51,16 +71,30 @@ const frames = (seconds, ms, state = 0) => Array.from({ length: Math.round((seco
 
 /** A ring of `rows` ([interval, state]) as the recorder holds them. */
 function ring(rows) {
-  return { interval: rows.map((r) => r[0]), state: rows.map((r) => r[1]), start: 0, count: rows.length, size: rows.length };
+  return {
+    interval: rows.map(r => r[0]),
+    state: rows.map(r => r[1]),
+    start: 0,
+    count: rows.length,
+    size: rows.length,
+  };
 }
 
-test('a trace packs and reads back: times to a fiftieth of a ms, longer ones exactly, counts and bits as they were', () => {
+test('a trace packs and reads back: times to a fiftieth of a ms, longer ones exactly, counts and bits as they ' +
+  'were', () => {
   const columns = {
     interval: [16.67, 2000.5, 8.333, NONE],
     tris: [0, 123456, 4e6, 7],
     state: [0, STATE.fighting | STATE.readying, 255, STATE.run],
   };
-  const header = { ...HEADER, columns: [{ name: 'interval', kind: 'ms' }, { name: 'tris', kind: 'n32' }, { name: 'state', kind: 'u8' }] };
+  const header = {
+    ...HEADER,
+    columns: [
+      { name: 'interval', kind: 'ms' },
+      { name: 'tris', kind: 'n32' },
+      { name: 'state', kind: 'u8' },
+    ],
+  };
   const bytes = encodeTrace(header, 4, columns);
   const trace = decodeTrace(bytes);
   assert.deepEqual([...trace.columns.interval], [16.68, 2000.5, 8.34, NONE]);
@@ -110,7 +144,8 @@ test('long-frame script labels omit origins, paths and private query values', ()
   assert.equal(longFrameLabel('Window.requestAnimationFrame', 'frame', ''), 'Window.requestAnimationFrame frame');
 });
 
-test('a time in a byte comes back within 4%, under its floor as 0, none as none, as changes alike; the text once', () => {
+test('a time in a byte comes back within 4%, under its floor as 0, none as none, as changes alike; the text ' +
+  'once', () => {
   const lg = [0, 0.013, 0.06, 0.4, 1.5, 33.3, 199, 5000, NONE];
   const header = {
     ...HEADER,
@@ -208,14 +243,21 @@ function plantedTrace() {
   return encodeTrace(header, interval.length, { interval, cpu, state });
 }
 
-test('the report names the planted slow second worst, with the cast before it, and the command to play it again', () => {
+test('the report names the planted slow second worst, with the cast before it, and the command to play it ' +
+  'again', () => {
   const text = reportOf(gzipSync(plantedTrace()), 'TEST-CODE');
   const lines = text.split('\n');
   const worst = lines.findIndex((line) => line.startsWith('Worst stretches'));
   assert.match(lines[worst + 1], /^ {2}12\.0 s-13\.0 s: 10 frames, ours 90\.0 ms/);
   assert.match(lines[worst + 2], /11\.5 s cast maelstrom/);
   assert.match(text, /the longest 80: FrameRequestCallback frame index\.js/);
-  assert.match(text, /Play it again in the lab: npm run lab -- perf maelstrom --class mage --biome forest --screen 844x390@3 --quality low@518400 --throttle 4/);
+  assert.match(
+    text,
+    new RegExp(
+      'Play it again in the lab: npm run lab -- perf maelstrom --class mage --biome forest ' +
+      '--screen 844x390@3 --quality low@518400 --throttle 4'
+    )
+  );
   assert.match(lines[0], /trace TEST-CODE .*build abc1234 \(PR #12\)/);
   assert.equal(replayCommand(decodeTrace(plantedTrace())).startsWith('npm run lab -- perf maelstrom'), true);
   assert.ok(traceReport(decodeTrace(plantedTrace())).length > 20);
@@ -232,7 +274,8 @@ test('the env file and the command line', () => {
 
 test('a zero-frame boot-failure fault trace decodes and formats without -Infinity', () => {
   const fault = [
-    'the device: no WebGPU adapter (asked high-performance; secureContext yes; compatibility none; fallback none; webgl ARM / Mali-G57)',
+    'the device: no WebGPU adapter (asked high-performance; secureContext yes; compatibility none; fallback ' +
+    'none; webgl ARM / Mali-G57)',
     '1. the engine did not start: No suitable graphics adapter found; webgpu found no adapters',
   ].join('\n');
   const header = {

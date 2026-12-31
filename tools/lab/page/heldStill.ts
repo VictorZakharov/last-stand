@@ -11,6 +11,7 @@ import { seenNow } from './seen';
 
 /** how many frames it's held still for, and how far a channel may be off from the first (of 255) */
 export const STILL_FRAMES = 12;
+/** Quality levels sampled repeatedly at a fixed instant. */
 export const STILL_LEVELS = 2;
 /** What nobody sees of a view held still: so few pixels off by more than that, none of them by more than so many
  *  levels (of 255). His hair's crossing cards read 1 to 8 pixels, by 3 or 4 levels, on two GPUs, and his beard's edge
@@ -63,7 +64,9 @@ export function stillClose(before: ImageData, { apart, furthest }: Still): Tile[
   const rows = apart.at.map((pixel) => Math.floor(pixel / before.width));
   const [left, right, top, bottom] = [Math.min(...columns), Math.max(...columns), Math.min(...rows), Math.max(...rows)];
   const across = Math.max(CLOSE_LEAST, right - left + CLOSE_ROUND * 2, bottom - top + CLOSE_ROUND * 2);
-  const from = [(left + right - across) / 2, (top + bottom - across) / 2].map((place) => Math.max(0, Math.round(place)));
+  const from = [(left + right - across) / 2, (top + bottom - across) / 2].map(place =>
+    Math.max(0, Math.round(place))
+  );
   const marked = new ImageData(new Uint8ClampedArray(before.data), before.width, before.height);
   for (const pixel of apart.at) marked.data.set([255, 0, 255, 255], pixel * 4);
   const said = `${apart.at.length} pixels, by up to ${apart.most} levels`;

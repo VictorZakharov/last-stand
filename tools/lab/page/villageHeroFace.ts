@@ -1,6 +1,7 @@
 // `lab village`'s face by a light at midnight (from play, "when standing near portal, blinding light on face",
 // "blinding light from street light"): the hero stood before each portal, at its stand and half way to its sheet, and
-// under the street lamps, the frame over the shoulder drawn and the blown-out share of the pixels round his head read. A gate's
+// under the street lamps, the frame over the shoulder drawn and the blown-out
+// share of the pixels round his head read. A gate's
 // light stood at head height, a hand's breadth from a face, and a lamp's over his head fell by the square of a short
 // way. `canary` puts the nearest light by his head, unsoftened, which must be found.
 import { Vec3 } from './sceneApi.ts';

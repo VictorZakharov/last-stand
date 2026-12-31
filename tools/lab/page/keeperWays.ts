@@ -1,7 +1,8 @@
 // The keeper's ways about the tavern as his planner draws them, for `lab tavern`: from six of his places to each of the
 // others, the shortest and round either side of the straight line, each clear of every stool and table; and wherever
 // something stands between two places (no way along the straight line) with the floor open on both sides of it, planned
-// round the one side and round the other (from play: "vary his route, sometimes clockwise and sometimes counter-clockwise", Kenneth's round 9).
+// round the one side and round the other (from play: "vary his route, sometimes
+// clockwise and sometimes counter-clockwise", Kenneth's round 9).
 import type { Point } from '../../../src/world/tavernNav';
 import type { TavernKeeper } from '../../../src/world/tavernKeeper';
 import type { Seat } from '../../../src/world/seats';
@@ -179,10 +180,16 @@ export function plannedWays(tv: TavernKeeper, seats: readonly Seat[]): Found {
       }
     }
   }
-  lines.push(`his ways planned: ${ways} of ${STARTS.length * (STARTS.length - 1) * 3} (each the shortest, round its left `
-    + `and round its right), their middles at least ${worst.toFixed(2)} m from a stool's or table's edge (${worstAt}); `
-    + `of the ${long.length} of ${ROUND_FROM} m or more, ${open.length} have something between and the floor open both `
-    + `sides of it, ${open.length - oneSided.length} of them planned round both`);
+  lines.push(
+    `his ways planned: ${ways} of ${STARTS.length * (STARTS.length - 1) * 3} (each the shortest, round its left ` +
+      `and round its right), their middles at least ${worst.toFixed(2)} m from a stool's or table's edge (${
+        worstAt
+      }); ` +
+      `of the ${long.length} of ${ROUND_FROM} m or more, ${
+        open.length
+      } have something between and the floor open both ` +
+      `sides of it, ${open.length - oneSided.length} of them planned round both`
+  );
   if (worst < PLANNED_CLEAR) {
     problems.push(`a way planned passes ${worst.toFixed(2)} m from ${worstAt} (at least ${PLANNED_CLEAR})`);
   }

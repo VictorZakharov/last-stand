@@ -131,8 +131,10 @@ function visitProblems(device: Device, v: Visit): string[] {
   const problems: string[] = [];
   v.back.forEach((s, i) => {
     if (s <= BACK_MOST_S) return;
-    problems.push(`${device.label}: Auto ${TOO_SLOW} dip ${i + 1} ${Number.isFinite(s) ? `${s.toFixed(1)} s` : 'never'}, `
-      + `over ${BACK_MOST_S}`);
+    problems.push(
+      `${device.label}: Auto ${TOO_SLOW} dip ${i + 1} ${Number.isFinite(s) ? `${s.toFixed(1)} s` : 'never'}, ` +
+        `over ${BACK_MOST_S}`
+    );
   });
   if (v.fell) problems.push(`${device.label}: Auto went below ${device.holds} ${v.fell} times once back`);
   if (v.end !== device.holds || v.kept !== device.holds) {

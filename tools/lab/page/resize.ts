@@ -52,7 +52,8 @@ const MOST_SETS = 2;
 /** frames stepped for a size to stand: the blood mask is painted again once one has held 250 ms */
 const STAND_FRAMES = 20;
 
-/** The window's size and `screen` bounds played by the page: what the game reads as its `innerWidth`, `innerHeight` and `screen`. */
+/** The window's size and `screen` bounds played by the page: what the game reads
+ * as its `innerWidth`, `innerHeight` and `screen`. */
 class PlayedWindow {
   private size: WindowSize = { width: window.innerWidth, height: window.innerHeight };
   private screenSize: WindowSize = { width: window.innerWidth, height: window.innerHeight };
@@ -194,8 +195,10 @@ function median(values: number[]): number {
 function costLine(label: string, costs: ResizeCost[]): string {
   const ms = (pick: (cost: ResizeCost) => number): string => median(costs.map(pick)).toFixed(1);
   const most = (pick: (cost: ResizeCost) => number): number => Math.max(...costs.map(pick));
-  return `${label}: the event ${ms((c) => c.event)} ms, the frame after ${ms((c) => c.frame)} ms `
-    + `(the drawing buffer's sets ${ms((c) => c.reshapeTime)}); the drawing buffer set ${most((c) => c.reshapes)} times`;
+  return (
+    `${label}: the event ${ms(c => c.event)} ms, the frame after ${ms(c => c.frame)} ms ` +
+    `(the drawing buffer's sets ${ms(c => c.reshapeTime)}); the drawing buffer set ${most(c => c.reshapes)} times`
+  );
 }
 
 /** What a resize's rounds did wrong: the drawing buffer set more than once a side, or left unfitted. */

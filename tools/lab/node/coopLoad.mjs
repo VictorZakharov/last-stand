@@ -126,7 +126,9 @@ export class Traffic {
   }
 
   countKind(packet, bytes) {
-    const kind = packet.data?.expedition ? `${kindOf({ ch: packet.ch, data: packet.data.packet })} (group)` : kindOf(packet);
+    const kind = packet.data?.expedition
+      ? `${kindOf({ ch: packet.ch, data: packet.data.packet })} (group)`
+      : kindOf(packet);
     const tally = this.kinds.get(kind) ?? { msgs: 0, bytes: 0 };
     tally.msgs++;
     tally.bytes += bytes;

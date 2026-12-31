@@ -302,7 +302,15 @@ function ghostsShown(): string {
     geometry.computeBoundingBox();
     const box = geometry.boundingBox;
     const triangles = geometry.getAttribute('position').count / 3;
-    const span = box ? `y ${box.min.y.toFixed(1)} to ${box.max.y.toFixed(1)}, x ${box.min.x.toFixed(1)} to ${box.max.x.toFixed(1)}, z ${box.min.z.toFixed(1)} to ${box.max.z.toFixed(1)}` : 'no box';
+    const span = box
+      ? `y ${box.min.y.toFixed(1)} to ${box.max.y.toFixed(1)}, x ${box.min.x.toFixed(1)} to ${
+        box.max.x.toFixed(1)
+      }, z ${
+        box.min.z.toFixed(1)
+      } to ${
+        box.max.z.toFixed(1)
+      }`
+      : 'no box';
     shown.push(`${mesh.name.replace(' ghost', '')} (${triangles} triangles, ${span})`);
   });
   return shown.length === 0 ? 'no wall ghost shown' : `ghosts shown: ${shown.join(', ')}`;
@@ -331,7 +339,12 @@ const MAIN_MOST = 1.3;
 
 /** By the stone over his shoulder, the view taken up above: the cut's fades read (`trialFades.ts`), and with
  *  `canary` read again with everything cut at once, which must be caught. */
-async function fadesJudged(lab: Lab, stoneStand: readonly [number, number], canary: boolean, out: Gathered): Promise<void> {
+async function fadesJudged(
+  lab: Lab,
+  stoneStand: readonly [number, number],
+  canary: boolean,
+  out: Gathered
+): Promise<void> {
   const read = async (what: string): Promise<string[]> => {
     await lab.useView('third');
     await stand(lab, stoneStand, Math.PI);

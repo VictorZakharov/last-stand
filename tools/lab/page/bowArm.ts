@@ -143,9 +143,16 @@ export async function measureBowArm(lab: Lab, options: BowArmOptions): Promise<R
     if (options.pictures) pictureNow(label);
   };
   /** a point 12 m off, turned `yaw` from ahead and raised `pitch` (rad) */
-  const toward = (yaw: number, pitch: number): Vec3 => lab.player.pos.clone().add(new Vec3(
-    Math.sin(facing + yaw) * Math.cos(pitch) * 12, 1.5 + Math.sin(pitch) * 12, Math.cos(facing + yaw) * Math.cos(pitch) * 12,
-  ));
+  const toward = (yaw: number, pitch: number): Vec3 =>
+    lab.player.pos
+      .clone()
+      .add(
+        new Vec3(
+          Math.sin(facing + yaw) * Math.cos(pitch) * 12,
+          1.5 + Math.sin(pitch) * 12,
+          Math.cos(facing + yaw) * Math.cos(pitch) * 12
+        )
+      );
   const ahead = (): Frame => ({ aim: toward(0, 0), sight: toward(0, 0) });
 
   await viewBy(lab, 'first');
@@ -212,7 +219,8 @@ export async function measureBowArm(lab: Lab, options: BowArmOptions): Promise<R
     return { text: lines.join('\n'), problems, moments };
   }
   for (const m of moves) {
-    if (m.wrongBow) problems.push(`${m.name}: the bow arm came in from the right in ${m.wrongBow} of ${m.frames} frames`);
+    if (m.wrongBow)
+      problems.push(`${m.name}: the bow arm came in from the right in ${m.wrongBow} of ${m.frames} frames`);
     if (m.wrongDraw) problems.push(`${m.name}: the drawing arm came in from the left in ${m.wrongDraw} frames`);
     if (m.shoulder) problems.push(`${m.name}: the bow arm's shoulder was in the frame in ${m.shoulder} frames`);
     if (m.bend > BEND_MOST) problems.push(`${m.name}: the bow wrist bent ${m.bend.toFixed(0)} deg`);

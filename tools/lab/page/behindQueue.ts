@@ -16,7 +16,8 @@ export const GUIDE_WAIT_MS = 60000;
  *  shards side by side on the lent laptop: the hall's mage still building after 1500) */
 const HEROES_WAIT_MS = 45000;
 
-/** the frames in a row with nothing to build that end the wait: the queue takes up the spares a few frames after the last
+/** the frames in a row with nothing to build that end the wait: the queue
+ * takes up the spares a few frames after the last
  *  hero of the plinths is built */
 const QUIET_FRAMES = 60;
 

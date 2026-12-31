@@ -149,7 +149,10 @@ export async function portraits(lab: Lab, options: PortraitOptions): Promise<Rep
   const first = portraitIds(classId)[0];
   check(portraitOf(G.player) === first, 'selecting a portrait did not keep it');
   const preview = document.querySelector<HTMLImageElement>('#coop summary .party-portrait');
-  check(Boolean(preview?.src) && !preview!.classList.contains('outline'), 'selected portrait did not appear in the preview');
+  check(
+    Boolean(preview?.src) && !preview!.classList.contains('outline'),
+    'selected portrait did not appear in the preview'
+  );
 
   // Exercise the partner rendering path too, and verify clearing removes the image instead of loading a default.
   const partner = { local: false, cls: { id: classId } } as Player;

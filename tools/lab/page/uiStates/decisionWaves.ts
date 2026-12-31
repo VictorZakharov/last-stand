@@ -65,10 +65,14 @@ function read(wave: number, heights: number[] | null, found: Found, tag = ''): n
   }
   const [bank, cont] = drawn.buttons;
   const name = `after wave ${wave}${tag}`;
-  found.lines.push(`  ${name}: "${bank.label}" | "${cont.label}" (${cont.stake}), sizes ${bank.labelSize ?? 15}`
-    + ` / ${cont.labelSize ?? 15} px`);
-  found.lines.push(`    the choice ${across1(drawn.box)}, its room ${drawn.inner ? across1(drawn.inner) : 'none'}, the buttons `
-    + `${bank.box ? across1(bank.box) : 'none'} and ${cont.box ? across1(cont.box) : 'none'}`);
+  found.lines.push(
+    `  ${name}: "${bank.label}" | "${cont.label}" (${cont.stake}), sizes ${bank.labelSize ?? 15}` +
+      ` / ${cont.labelSize ?? 15} px`
+  );
+  found.lines.push(
+    `    the choice ${across1(drawn.box)}, its room ${drawn.inner ? across1(drawn.inner) : 'none'}, the buttons ` +
+      `${bank.box ? across1(bank.box) : 'none'} and ${cont.box ? across1(cont.box) : 'none'}`
+  );
   const room = drawn.inner ?? drawn.box;
   for (const b of drawn.buttons) {
     if (!b.box) continue;
@@ -91,7 +95,9 @@ function read(wave: number, heights: number[] | null, found: Found, tag = ''): n
   }
   if (!bank.box || !cont.box) return heights;
   if (Math.abs(bank.box.w - cont.box.w) > 1) {
-    found.problems.push(`decisionWaves ${name}: the buttons aren't as wide (${Math.round(bank.box.w)} and ${Math.round(cont.box.w)} px)`);
+    found.problems.push(
+      `decisionWaves ${name}: the buttons aren't as wide (${Math.round(bank.box.w)} and ${Math.round(cont.box.w)} px)`
+    );
   }
   if (Math.abs(bank.box.y - cont.box.y) > 1 || Math.abs(bank.box.h - cont.box.h) > 1) {
     found.problems.push(`decisionWaves ${name}: the buttons don't line up (top ${bank.box.y} and ${cont.box.y}, `
@@ -99,7 +105,9 @@ function read(wave: number, heights: number[] | null, found: Found, tag = ''): n
   }
   const now = [bank.box.h, cont.box.h, drawn.box.h];
   if (heights && now.some((h, i) => Math.abs(h - heights[i]) > 1)) {
-    found.problems.push(`decisionWaves ${name}: the choice's height moved (${heights.join(', ')} to ${now.join(', ')})`);
+    found.problems.push(
+      `decisionWaves ${name}: the choice's height moved (${heights.join(', ')} to ${now.join(', ')})`
+    );
   }
   return heights ?? now;
 }

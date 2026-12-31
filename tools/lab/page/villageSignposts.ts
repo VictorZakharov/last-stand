@@ -3,7 +3,8 @@
 // within a few degrees; each post stands off the paving and its curb, off the footpaths, clear of what else stands
 // (the lamps, the trees, the benches); and each arm can be read from the paving near it: a spot on a road or the
 // square within reach from which its face is turned toward the eye, its letters tall enough over the shoulder. Pictured
-// from each post's best spot at noon, and from afar in the game's own view at noon, dusk and midnight. `canary` turns one arm a quarter round and stands a post on a road's middle,
+// from each post's best spot at noon, and from afar in the game's own view at noon, dusk and midnight. `canary`
+// turns one arm a quarter round and stands a post on a road's middle,
 // both of which must be found.
 import { Vec3 } from './sceneApi.ts';
 import { screenArea, type Lab, type Pictured } from './lab';
@@ -71,7 +72,8 @@ function standsWrong(post: Signpost): string[] {
   for (const o of G.arena.obstacles) {
     if (o === own) continue;
     const apart = Math.hypot(o.x - x, o.z - z) - o.r - (own?.r ?? 0);
-    if (apart < ROOM) wrong.push(`stands ${apart.toFixed(2)} m from what else stands at ${o.x.toFixed(1)},${o.z.toFixed(1)}`);
+    if (apart < ROOM)
+      wrong.push(`stands ${apart.toFixed(2)} m from what else stands at ${o.x.toFixed(1)},${o.z.toFixed(1)}`);
   }
   if (!own) wrong.push('keeps no body off it');
   return wrong;
@@ -130,22 +132,36 @@ export async function signpostsReadable(lab: Lab, canary: boolean): Promise<Ligh
       const to = arm.post.arms.find((a) => a.name === arm.name)!.to;
       const off = pointsOff(arm, to);
       const read = readFrom(arm);
-      const where = read ? `read best from ${read.at[0].toFixed(1)},${read.at[1].toFixed(1)}, ${(read.square * 100).toFixed(0)}% square, its letters ${read.tall.toFixed(0)} px` : 'no paving near it';
-      lines.push(`  ${arm.name} (post ${arm.post.at.join(',')}): points ${(off * 180 / Math.PI).toFixed(1)} deg off; ${where}`);
+      const where = read
+        ? `read best from ${read.at[0].toFixed(1)},${read.at[1].toFixed(1)}, ${
+          (read.square * 100).toFixed(0)
+        }% square, its letters ${
+          read.tall.toFixed(0)
+        } px`
+        : 'no paving near it';
+      lines.push(
+        `  ${arm.name} (post ${arm.post.at.join(',')}): points ${((off * 180) / Math.PI).toFixed(1)} deg off; ${where}`
+      );
       if (arm === turned) {
         caughtTurn = off > POINTS_WITHIN;
         continue;
       }
-      if (off > POINTS_WITHIN) problems.push(`signposts: "${arm.name}" points ${(off * 180 / Math.PI).toFixed(0)} deg off its way`);
-      if (!read || read.square < SQUARE_ENOUGH) problems.push(`signposts: "${arm.name}" is read from no paving near it face on`);
-      else if (read.tall < TALL_ENOUGH) problems.push(`signposts: "${arm.name}"'s letters stand ${read.tall.toFixed(0)} px tall at best`);
+      if (off > POINTS_WITHIN)
+        problems.push(`signposts: "${arm.name}" points ${((off * 180) / Math.PI).toFixed(0)} deg off its way`);
+      if (!read || read.square < SQUARE_ENOUGH)
+        problems.push(`signposts: "${arm.name}" is read from no paving near it face on`);
+      else if (read.tall < TALL_ENOUGH)
+        problems.push(`signposts: "${arm.name}"'s letters stand ${read.tall.toFixed(0)} px tall at best`);
     }
   } finally {
     if (turned) turnArm(turned, -Math.PI / 2);
   }
   if (canary) {
     const caught = caughtTurn && caughtRoad;
-    lines.push(`canary: an arm turned a quarter round ${caughtTurn ? 'caught' : 'missed'}, a post in a road ${caughtRoad ? 'caught' : 'missed'}`);
+    lines.push(
+      `canary: an arm turned a quarter round ${caughtTurn ? 'caught' : 'missed'}, a post in a road ` +
+      `${caughtRoad ? 'caught' : 'missed'}`
+    );
     return { lines, problems: [], caught, moments: [] };
   }
   const moments = await pictured(lab);
@@ -190,12 +206,24 @@ async function fromAfar(lab: Lab): Promise<Pictured[]> {
       G.player.walkTo = null;
       G.player.place(new Vec3(spot[0], groundHeight(spot[0], spot[1]), spot[1]), look);
       await lab.step(SETTLE);
-      moments.push(await lab.screen(`signpost at ${post.at.join(',')} from afar, ${when}`, [`${AFAR} m off, the game's view`]));
+      moments.push(
+        await lab.screen(`signpost at ${post.at.join(',')} from afar, ${when}`, [`${AFAR} m off, the game's view`])
+      );
       // (and round the post alone, at the screen's own pixels: the sheet shows a whole screen at half its size)
-      const round = [post.at[0] - AROUND, post.at[0] + AROUND].flatMap((x) => [0, POST_TOP].flatMap((y) =>
-        [post.at[1] - AROUND, post.at[1] + AROUND].map((z) => new Vec3(x, groundHeight(post.at[0], post.at[1]) + y, z))));
-      moments.push(await lab.screen(`signpost at ${post.at.join(',')} from afar, ${when}, close`, ['the same frame, round the post'],
-        screenArea(round)));
+      const round = [post.at[0] - AROUND, post.at[0] + AROUND].flatMap(x =>
+        [0, POST_TOP].flatMap(y =>
+          [post.at[1] - AROUND, post.at[1] + AROUND].map(
+            z => new Vec3(x, groundHeight(post.at[0], post.at[1]) + y, z)
+          )
+        )
+      );
+      moments.push(
+        await lab.screen(
+          `signpost at ${post.at.join(',')} from afar, ${when}, close`,
+          ['the same frame, round the post'],
+          screenArea(round)
+        )
+      );
     }
   }
   return moments;

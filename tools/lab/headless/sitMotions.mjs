@@ -25,10 +25,13 @@ function readShare(asked) {
     const share = fork(fileURLToPath(new URL('./sitMotionsShare.mjs', import.meta.url)), [JSON.stringify(asked)], {
       silent: true,
     });
-    const problems = [], plans = [];
-    let read = 0, said = '';
-    share.stderr.on('data', (data) => {
-      said += data; if (process.env.SHOW) process.stderr.write(data);
+    const problems = [],
+      plans = [];
+    let read = 0,
+      said = '';
+    share.stderr.on('data', data => {
+      said += data;
+      if (process.env.SHOW) process.stderr.write(data);
     });
     share.on('message', ({ line, wrong, plan }) => {
       if (plan) {

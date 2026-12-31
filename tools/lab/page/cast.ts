@@ -39,6 +39,7 @@ import { TUNE } from '../../../src/engine/globals';
  *  ball's light, read under the strobe, was given the strobe's change). */
 export type CanaryPlant = 'strobe' | 'glare';
 
+/** Skill and hero setup for a frame-by-frame cast. */
 export interface CastOptions {
   /** the skill: its key (`3`), its behaviour (`maelstrom`) or its name */
   skill: string;
@@ -352,7 +353,8 @@ function standStill(seconds: number): void {
   for (const foe of G.enemies) foe.rooted = Math.max(foe.rooted, seconds + 0.1);
 }
 
-/** the foe a skill that needs one is aimed at: the nearest whose body is at least this far off (m). One stood against him, over
+/** the foe a skill that needs one is aimed at: the nearest whose body is at
+ * least this far off (m). One stood against him, over
  *  the shoulder the crosshair turned onto it passed beside its body and Pounce had no target */
 const FOE_LEAST = 3;
 

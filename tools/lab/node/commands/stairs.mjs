@@ -4,7 +4,8 @@ import { COMMON_OPTIONS } from '../optionKit.mjs';
 
 export default {
   help: 'check both legs on the Sunken Stair, hall and loft',
-  summary: 'walk up and down the Sunken Stair, hall and loft, checking knee and heel height throughout (commands/stairs.md)',
+  summary:
+    'walk up and down the Sunken Stair, hall and loft, checking knee and heel height throughout (commands/stairs.md)',
   options: {
     ...COMMON_OPTIONS,
     class: { ...COMMON_OPTIONS.class, default: 'ranger' },

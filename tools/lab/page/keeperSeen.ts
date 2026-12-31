@@ -6,14 +6,16 @@ import type { TavernKeeper } from '../../../src/world/tavernKeeper';
 import { ROOM_TASKS } from './keeperTasksWhole';
 
 /** how often he's walked in on, how long he's left alone before each (frames: the least, and how far apart they are,
- *  off any beat of his work's), and how long he's watched then (the bar's wipe for some strokes of it: its pace is judged
+ *  off any beat of his work's), and how long he's watched then (the bar's
+ * wipe for some strokes of it: its pace is judged
  *  on the average, and cut off as his cloth came down it read 16 cm a second where a whole wipe goes 54) */
 const TIMES = 60, ALONE = { least: 40, more: 131, most: 700 }, WATCHED = { any: 100, wipe: 300 };
 
 /** last seen as he turns on the spot by the long table, the turn this far through (%), then walked in on as he comes
  *  round the bar's end to wipe it, this long after (frames: the first, the last and how far apart they are) */
 const TURNING = { from: 50, to: 70 }, ROUND_THE_BAR = { first: 430, last: 474, step: 11, watched: 45 };
-/** the furthest he may be from his stand by the long table's end (m), and how long he's given to come to his turn there */
+/** the furthest he may be from his stand by the long table's end (m), and
+ * how long he's given to come to his turn there */
 const BY_THE_TABLE = 3.4, COMES_TO_TURN = 900;
 
 /** What it gives `lab keeperday`. */

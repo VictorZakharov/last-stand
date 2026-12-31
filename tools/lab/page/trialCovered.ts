@@ -178,7 +178,8 @@ export function coverStands(
 ): { name: string; at: [number, number] }[] {
   const stands = standsIn(id, stoneStand);
   if (mouth === null) return stands;
-  for (const across of [-4, 0, 4]) stands.push({ name: `before the mouth, ${across} m across`, at: [across, mouth - 3] });
+  for (const across of [-4, 0, 4])
+    stands.push({ name: `before the mouth, ${across} m across`, at: [across, mouth - 3] });
   return stands;
 }
 

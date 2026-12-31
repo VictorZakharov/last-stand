@@ -25,6 +25,7 @@ declare global {
   }
 }
 
+/** Wave setup for checking automatic quality changes. */
 export interface AutoWaveOptions {
   fixture: Fixture;
   /** Auto let switch any time, as before the hold: a switch mid-wave must be caught */
@@ -78,7 +79,10 @@ const BETWEEN_MOST = 1500;
  */
 async function backUpBetweenWaves(lab: Lab, lines: string[], problems: string[]): Promise<void> {
   const run = G.run!;
-  if (run.phase !== 'cleared') { problems.push('between the waves: the choice after the wave was never up'); return; }
+  if (run.phase !== 'cleared') {
+    problems.push('between the waves: the choice after the wave was never up');
+    return;
+  }
   const down = quality.qualityLevel();
   let tried: QualityLevel | null = null;
   for (let f = 0; f < BETWEEN_MOST && !tried && run.phase === 'cleared'; f++) {
@@ -86,8 +90,13 @@ async function backUpBetweenWaves(lab: Lab, lines: string[], problems: string[])
     await lab.step(1);
     if (quality.autoTrying() && quality.qualityLevel() !== down) tried = quality.qualityLevel();
   }
-  lines.push(tried ? `between the waves: a trial of ${tried} from ${down}` : `between the waves: nothing tried from ${down}`);
-  if (!tried) { problems.push(`Auto never tried back up from ${down} between the waves`); return; }
+  lines.push(
+    tried ? `between the waves: a trial of ${tried} from ${down}` : `between the waves: nothing tried from ${down}`
+  );
+  if (!tried) {
+    problems.push(`Auto never tried back up from ${down} between the waves`);
+    return;
+  }
   continueRun();
   await lab.until(() => run.phase === 'countdown', WAIT, 'autowave: the next wave\'s countdown never began');
   await lab.step(1);
@@ -121,6 +130,7 @@ async function trialIntoARun(lab: Lab, options: AutoWaveOptions, lines: string[]
   }
 }
 
+/** Check that automatic quality stays fixed during combat. */
 export async function measureAutoWave(lab: Lab, options: AutoWaveOptions): Promise<Report> {
   await lab.setup(options.fixture);
   const clock = window.__labClock;

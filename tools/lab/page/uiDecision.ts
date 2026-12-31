@@ -22,6 +22,7 @@ const PANEL = Object.values(import.meta.glob<DecisionPanel>('../../../src/ui/dec
 /** a label's size (px of the HUD's layout), and the least it may be drawn at to fit its half of the row (#1095): one
  *  drawn smaller is what wrapped on the page */
 const LABEL_SIZE = 15;
+/** Minimum readable size of the post-wave choice labels. */
 export const LEAST_LABEL_SIZE = 13.5;
 
 /** What the check found: lines for its report, and its problems. */

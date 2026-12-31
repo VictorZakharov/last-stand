@@ -5,6 +5,7 @@ import { SKIP_HOLD, type holdToSkip } from '../../../src/ui/holdToSkip';
 
 type Prompt = ReturnType<typeof holdToSkip>;
 
+/** Check the rendered prompt and its progress track. */
 export function checkPrompt(prompt: Prompt | undefined, text: DOMRect, problems: string[]): void {
   const box = prompt?.root.rect();
   if (!prompt?.root.seen || !box || box.w < 40 || box.h < 20 || box.x < innerWidth / 2 - box.w / 2 ||

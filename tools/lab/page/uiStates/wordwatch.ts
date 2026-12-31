@@ -6,15 +6,19 @@ import { caught, type Steps } from '../uiKit';
 import { G } from '../../../../src/state';
 import { checkTableMusic, pauseAtTable } from '../uiTablePause';
 
+/** List the playable cells of the Wordwatch table. */
 export const cells = () => [...document.querySelectorAll<HTMLButtonElement>('#wordwatch .ww-card')];
+/** Find a named element of the Wordwatch interface. */
 export const part = (id: string) => document.querySelector<HTMLElement>('#wordwatch .ww-' + id)!;
 
+/** Move the hero into reach of the tavern table. */
 export async function approach(lab: Lab): Promise<void> {
   await goInto(lab, 'tavern');
   const table = villageObject('wordwatch')!;
   await standAt(lab, ...table.stand, Math.PI / 2);
 }
 
+/** Use the village table to take a seat. */
 export function sitDown(): void { goUse(villageObject(G.arena.room === 'home' ? 'homeWordwatch' : 'wordwatch')!); }
 
 const STATE: Steps = {
@@ -46,8 +50,15 @@ const STATE: Steps = {
     if (cards.some(c => c.ariaLabel?.includes(','))) problems.push('Hidden seal visible');
     for (const c of cards) {
       const b = boxOf(c);
-      if (b.width < 1 || b.height < 1 || b.left < -1 || b.right > innerWidth + 1 ||
-          b.top < boxOf(part('top')).bottom - 1 || b.bottom > boxOf(part('bottom')).top + 1) problems.push('Grid outside table');
+      if (
+        b.width < 1 ||
+        b.height < 1 ||
+        b.left < -1 ||
+        b.right > innerWidth + 1 ||
+        b.top < boxOf(part('top')).bottom - 1 ||
+        b.bottom > boxOf(part('bottom')).top + 1
+      )
+        problems.push('Grid outside table');
     }
     await lab.tap(middleOf(cards[12]));
     await lab.step(8);

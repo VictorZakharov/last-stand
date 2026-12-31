@@ -58,7 +58,8 @@ class RoomFaces {
   private take(mesh: Mesh, placed: Mat4): void {
     const { position } = mesh.geometry.attributes, index = mesh.geometry.index;
     const corners = index ? index.count : position.count;
-    const corner = (k: number) => new Vec3().fromBufferAttribute(position, index ? index.getX(k) : k).applyMatrix4(placed);
+    const corner = (k: number) =>
+      new Vec3().fromBufferAttribute(position, index ? index.getX(k) : k).applyMatrix4(placed);
     for (let k = 0; k + 2 < corners; k += 3) {
       const a = corner(k), b = corner(k + 1), c = corner(k + 2);
       if (Math.max(a.y, b.y, c.y) < OVER_FLOOR) continue;
@@ -117,9 +118,15 @@ export class DrawnClear {
     const arms = [[j.shoulderL, j.elbowL, j.handL], [j.shoulderR, j.elbowR, j.handR]].map((bones) => bones.map(at));
     const middle = (i: number) => legs[0][i].clone().add(legs[1][i]).multiplyScalar(0.5);
     const trunk = [middle(2), middle(1), middle(0), at(j.neck)];
-    // (each part's points against the line of its own bones; what hangs before him, his apron's skirt, against his middle)
+    // (each part's points against the line of its own bones; what hangs
+    // before him, his apron's skirt, against his middle)
     const lines: Record<WornPart, Vec3[]> = {
-      'left leg': legs[0], 'right leg': legs[1], 'left sleeve': arms[0], 'right sleeve': arms[1], body: trunk, hangs: trunk,
+      'left leg': legs[0],
+      'right leg': legs[1],
+      'left sleeve': arms[0],
+      'right sleeve': arms[1],
+      body: trunk,
+      hangs: trunk,
     };
     for (const point of wornPoints(keeper.worn, POINTS_EVERY)) this.readPoint(point, room, lines[point.part], doing);
   }
@@ -134,7 +141,10 @@ export class DrawnClear {
   take(): { lines: string[]; problems: string[] } {
     const parts = [...this.worst].sort(([, a], [, b]) => b.depth - a.depth);
     const said = ([part, { depth, into, at, doing }]: [string, Drawn]) =>
-      `${part} ${(depth * 100).toFixed(1)} cm into ${into} at ${at.toArray().map((v) => v.toFixed(2)).join(', ')}, ${doing}`;
+      `${part} ${(depth * 100).toFixed(1)} cm into ${into} at ${at
+        .toArray()
+        .map(v => v.toFixed(2))
+        .join(', ')}, ${doing}`;
     const lines = [`as drawn, ${this.frames} frames: ${parts.length ? said(parts[0]) : 'clear of the room'}`];
     const most = (part: string): number => (part === SAID.hangs ? HEM_INTO_MOST : INTO_MOST);
     const tooDeep = ([part, { depth }]: [string, Drawn]): boolean => depth > most(part);

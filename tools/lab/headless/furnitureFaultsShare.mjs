@@ -51,7 +51,11 @@ function square(x, y, z, look) {
 /** Whether a part planted clear over the design, and two squares in one plane there, are found. */
 function plantedIn(triangles) {
   const top = triangles.reduce((most, { corners }) => Math.max(most, corners[1], corners[4], corners[7]), 0);
-  const planted = [...triangles, ...square(0, top + 0.03, 0, 'planted'), ...square(0.01, top + 0.03, 0.01, 'planted too')];
+  const planted = [
+    ...triangles,
+    ...square(0, top + 0.03, 0, 'planted'),
+    ...square(0.01, top + 0.03, 0.01, 'planted too'),
+  ];
   const isPlanted = ({ looks }) => looks.includes('planted');
   return { floats: floating(planted).some(isPlanted), flickers: flickering(planted).some(isPlanted) };
 }

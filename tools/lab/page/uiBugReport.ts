@@ -125,7 +125,10 @@ function standIn(): void {
   failNext = false;
   dropPicture = false;
   realOpen = window.open;
-  window.open = (url) => { opened.push(String(url)); return null; };
+  window.open = url => {
+    opened.push(String(url));
+    return null;
+  };
   realWrite = navigator.clipboard.writeText.bind(navigator.clipboard);
   navigator.clipboard.writeText = async (text) => { copied.push(text); };
   realFetch = window.fetch;
@@ -212,6 +215,7 @@ function plantCover(): void {
   document.body.appendChild(cover);
 }
 
+/** Dismiss the bug report fixture after inspection. */
 export function closeBugReportState(): void {
   part('.br-box').style.minHeight = '';
   document.getElementById(COVER_ID)?.remove();
@@ -283,17 +287,25 @@ function formFound(state: State): BugReportFound {
   const scrolls = more > 1;
   if (scrolls) problems.push(`${state}: the form scrolls (${more.toFixed(1)} px more than it shows)`);
   problems.push(...coveredForm(state));
-  for (const kind of REPORT_KINDS) problems.push(...reachable(kindButton(kind.id), `the kind ${kind.label}`, state));
-  for (const [selector, name] of CONTROLS) problems.push(...reachable(root().querySelector<HTMLElement>(selector), name, state));
+  for (const kind of REPORT_KINDS)
+    problems.push(...reachable(kindButton(kind.id), `the kind ${kind.label}`, state));
+  for (const [selector, name] of CONTROLS)
+    problems.push(...reachable(root().querySelector<HTMLElement>(selector), name, state));
   const shot = bugReportShot();
   if (!shot) problems.push(`${state}: no picture of the game was taken`);
-  else if (Math.max(shot.width, shot.height) > BUG_REPORT.shotSide) problems.push(`${state}: the picture is ${shot.width}x${shot.height}, over ${BUG_REPORT.shotSide} px`);
-  else if (shot.bytes > BUG_REPORT.mostShotBytes) problems.push(`${state}: the picture is ${shot.bytes} bytes, over the server's ${BUG_REPORT.mostShotBytes}`);
+  else if (Math.max(shot.width, shot.height) > BUG_REPORT.shotSide)
+    problems.push(`${state}: the picture is ${shot.width}x${shot.height}, over ${BUG_REPORT.shotSide} px`);
+  else if (shot.bytes > BUG_REPORT.mostShotBytes)
+    problems.push(`${state}: the picture is ${shot.bytes} bytes, over the server's ${BUG_REPORT.mostShotBytes}`);
   // (a frame of the game is never a flat colour: a JPEG this small is a blank canvas's)
   else if (shot.bytes < BLANK_BYTES) problems.push(`${state}: the picture is blank (${shot.bytes} bytes)`);
   const lines = [
-    `  the form ${share(at.width, innerWidth)}% of the window's width, ${share(at.height, innerHeight)}% of its height, `
-      + `${scrolls ? 'scrolling' : 'not scrolling'}; ${REPORT_KINDS.length} kinds and ${CONTROLS.length} controls looked for`,
+    `  the form ${share(at.width, innerWidth)}% of the window's width, ${
+      share(at.height, innerHeight)
+    }% of its height, ` +
+      `${scrolls ? 'scrolling' : 'not scrolling'}; ${REPORT_KINDS.length} kinds and ${
+        CONTROLS.length
+      } controls looked for`,
     `  the picture: ${shot ? `${shot.width}x${shot.height}, ${Math.round(shot.bytes / 1024)} KB` : 'none'}`,
   ];
   return { lines, problems };
@@ -310,14 +322,20 @@ function boxScale(): number {
 /** On touch: every kind and button a finger's height, every field's text large enough not to be zoomed into. */
 function fingerSizes(state: State): BugReportFound {
   const problems: string[] = [];
-  const kinds = REPORT_KINDS.map((kind) => boxOf(kindButton(kind.id)).height);
-  const buttons = ['#br-cancel', '#br-copy', '#br-send'].map((s) => boxOf(part(s)).height);
-  const texts = ['#br-text', '#br-expected'].map((s) => parseFloat(getComputedStyle(part(s)).fontSize) * boxScale());
-  if (Math.min(...kinds) < FINGER.kind - 0.5) problems.push(`${state}: a kind is ${Math.min(...kinds).toFixed(1)} css px tall, under ${FINGER.kind}`);
-  if (Math.min(...buttons) < FINGER.button - 0.5) problems.push(`${state}: a button is ${Math.min(...buttons).toFixed(1)} css px tall, under ${FINGER.button}`);
-  if (Math.min(...texts) < FINGER.text - 0.05) problems.push(`${state}: a field's text is ${Math.min(...texts).toFixed(1)} css px, under ${FINGER.text}`);
-  const lines = [`  on touch: kinds ${Math.min(...kinds).toFixed(0)} css px tall at least, buttons ${Math.min(...buttons).toFixed(0)}, `
-    + `fields' text ${Math.min(...texts).toFixed(1)}`];
+  const kinds = REPORT_KINDS.map(kind => boxOf(kindButton(kind.id)).height);
+  const buttons = ['#br-cancel', '#br-copy', '#br-send'].map(s => boxOf(part(s)).height);
+  const texts = ['#br-text', '#br-expected'].map(s => parseFloat(getComputedStyle(part(s)).fontSize) * boxScale());
+  if (Math.min(...kinds) < FINGER.kind - 0.5)
+    problems.push(`${state}: a kind is ${Math.min(...kinds).toFixed(1)} css px tall, under ${FINGER.kind}`);
+  if (Math.min(...buttons) < FINGER.button - 0.5)
+    problems.push(`${state}: a button is ${Math.min(...buttons).toFixed(1)} css px tall, under ${FINGER.button}`);
+  if (Math.min(...texts) < FINGER.text - 0.05)
+    problems.push(`${state}: a field's text is ${Math.min(...texts).toFixed(1)} css px, under ${FINGER.text}`);
+  const lines = [
+    `  on touch: kinds ${Math.min(...kinds).toFixed(0)} css px tall at least, buttons ` +
+    `${Math.min(...buttons).toFixed(0)}, ` +
+      `fields' text ${Math.min(...texts).toFixed(1)}`,
+  ];
   return { lines, problems };
 }
 
@@ -326,8 +344,11 @@ async function fillIn(lab: Lab, state: State): Promise<BugReportFound> {
   const problems: string[] = [];
   const kind = REPORT_KINDS.find((k) => k.id === PICKED[state])!;
   await pressOn(lab, state, kindButton(kind.id));
-  const marked = [...root().querySelectorAll('.br-kind[aria-checked="true"]')].map((b) => (b as HTMLElement).dataset.kind);
-  if (marked.length !== 1 || marked[0] !== kind.id) problems.push(`${state}: ${kind.label} pressed, marked: ${marked.join(', ') || 'none'}`);
+  const marked = [...root().querySelectorAll('.br-kind[aria-checked="true"]')].map(
+    b => (b as HTMLElement).dataset.kind
+  );
+  if (marked.length !== 1 || marked[0] !== kind.id)
+    problems.push(`${state}: ${kind.label} pressed, marked: ${marked.join(', ') || 'none'}`);
   if (part('.br-hint').textContent !== kind.hint) problems.push(`${state}: the kind's hint isn't shown`);
   const field = part<HTMLTextAreaElement>('#br-text');
   await pressOn(lab, state, field);
@@ -340,8 +361,11 @@ async function fillIn(lab: Lab, state: State): Promise<BugReportFound> {
   type(TYPED);
   if (field.value !== TYPED) problems.push(`${state}: typing into What happened left "${field.value}"`);
   await lab.step(1);
-  const lines = [`  ${kind.label} ${state === 'bugReport' ? 'clicked' : 'tapped'}: marked ${marked.join(', ') || 'none'}; `
-    + `the field ${focused ? 'focused' : 'not focused'}, ${KEY.code} in it ${taken ? 'reached the game' : 'kept from the game'}`];
+  const lines = [
+    `  ${kind.label} ${state === 'bugReport' ? 'clicked' : 'tapped'}: marked ${marked.join(', ') || 'none'}; ` +
+      `the field ${focused ? 'focused' : 'not focused'}, ${KEY.code} in it ` +
+      `${taken ? 'reached the game' : 'kept from the game'}`,
+  ];
   return { lines, problems };
 }
 
@@ -366,7 +390,9 @@ async function sendTwice(lab: Lab, state: State): Promise<BugReportFound> {
   if (!said) problems.push(`${state}: a send the server failed wasn't said to have failed`);
   if (!kept) problems.push(`${state}: a failed send didn't keep the form as it was`);
   if (!again) problems.push(`${state}: after a failed send, Send doesn't offer to try again`);
-  pictures.push(await lab.screen(`${state}-failed`, ['Send failed by the server: said, the form kept'], '#bug-report .br-box'));
+  pictures.push(
+    await lab.screen(`${state}-failed`, ['Send failed by the server: said, the form kept'], '#bug-report .br-box')
+  );
   await pressOn(lab, state, part('#br-send'));
   const sent = await until(lab, () => !part('.br-done').classList.contains('hidden'));
   const code = /report ([0-9A-Z]{4}-[0-9A-Z]{4})/.exec(part('.br-done-text').textContent ?? '')?.[1];
@@ -375,8 +401,9 @@ async function sendTwice(lab: Lab, state: State): Promise<BugReportFound> {
   if (offHost.length) problems.push(`${state}: a report was posted to ${offHost.join(', ')}, not the lab's service`);
   const shot = bugReportShot();
   const lines = [
-    `  Send failed by the server: ${said ? 'said' : 'not said'}, the form ${kept ? 'kept' : 'lost'}, `
-      + `${again ? 'Try again offered' : 'no Try again'}; ${posted.length} posts, all to the lab's service: ${!offHost.length}`,
+    `  Send failed by the server: ${said ? 'said' : 'not said'}, the form ${kept ? 'kept' : 'lost'}, ` +
+      `${again ? 'Try again offered' : 'no Try again'}; ${posted.length} posts, all to the lab's service: ` +
+      `${!offHost.length}`,
     // (the node side reads this line's code back from the service and holds what came to it: tracesService.mjs)
     code ? `  sent to the reports service: ${code}, kind ${PICKED[state]}, what happened ${TYPED.length} characters, `
       + `picture ${shot?.bytes ?? 0} bytes` : '  sent to the reports service: nothing',
@@ -407,7 +434,13 @@ async function reportMade(lab: Lab, canary: boolean): Promise<BugReportFound> {
   await pressOn(lab, state, part('#br-expected'));
   type(EXPECTED);
   await lab.step(1);
-  pictures.push(await lab.screen('bugReport-filled', ['a kind picked, what happened and what was expected typed'], '#bug-report .br-box'));
+  pictures.push(
+    await lab.screen(
+      'bugReport-filled',
+      ['a kind picked, what happened and what was expected typed'],
+      '#bug-report .br-box'
+    )
+  );
   const text = await wholeReport(lab, state, 'bugReport-whole');
   problems.push(...coveredForm(state));
   for (const needed of ['About: Looks wrong', TYPED, EXPECTED, 'Where: the ', 'Build: ', 'Graphics: ', 'Browser: ']) {
@@ -423,7 +456,9 @@ async function reportMade(lab: Lab, canary: boolean): Promise<BugReportFound> {
   const doneText = part('.br-done-text');
   const said = doneText.textContent ?? '';
   doneText.textContent = said.replace(/[0-9A-Z]{4}-[0-9A-Z]{4}/, 'ABCD-1234');
-  pictures.push(await lab.screen('bugReport-done', ['after Send: the report\'s code (a placeholder)'], '#bug-report .br-box'));
+  pictures.push(
+    await lab.screen('bugReport-done', ["after Send: the report's code (a placeholder)"], '#bug-report .br-box')
+  );
   doneText.textContent = said;
   await pressOn(lab, state, part('#br-close'));
   const back = !bugReportOpen() && !G.menuOpen && !G.paused;
@@ -444,7 +479,8 @@ async function reportMade(lab: Lab, canary: boolean): Promise<BugReportFound> {
   copied = [];
   await pressOn(lab, state, part('#br-copy'));
   const copiedText = copied[0] ?? '';
-  if (!copiedText.includes(TYPED) || !copiedText.includes('Where: ')) problems.push(`${state}: Copy report copied "${copiedText.slice(0, 60)}"`);
+  if (!copiedText.includes(TYPED) || !copiedText.includes('Where: '))
+    problems.push(`${state}: Copy report copied "${copiedText.slice(0, 60)}"`);
   problems.push(...reachable(part('#br-shot-copy'), 'Copy picture', state));
   lines.push(
     `  the game ${held ? 'held' : 'going on'} under the form; an empty form's Send ${refused ? 'refused' : 'taken'}`,
@@ -468,11 +504,18 @@ async function reportByTouch(lab: Lab, canary: boolean): Promise<BugReportFound>
   part('#br-text').blur();
   root().classList.remove('typing');
   await lab.step(PRESS_FRAMES);
-  pictures.push(await lab.screen('bugReportTouch-filled', ['over a run on touch: a kind tapped, what happened typed'], '#bug-report .br-box'));
+  pictures.push(
+    await lab.screen(
+      'bugReportTouch-filled',
+      ['over a run on touch: a kind tapped, what happened typed'],
+      '#bug-report .br-box'
+    )
+  );
   const text = await wholeReport(lab, state, null);
   const problems = [...found.problems, ...sizes.problems, ...filled.problems];
   const where = /^Where: (.*)$/m.exec(text)?.[1] ?? '';
-  if (!/^a (training )?run, wave \d+/.test(where)) problems.push(`${state}: the report says the player was in "${where}", not a run`);
+  if (!/^a (training )?run, wave \d+/.test(where))
+    problems.push(`${state}: the report says the player was in "${where}", not a run`);
   if (!text.includes('touch')) problems.push(`${state}: the report doesn't say the game is played by touch`);
   return { lines: [...found.lines, ...sizes.lines, ...filled.lines, `  the report: Where: ${where}`], problems };
 }

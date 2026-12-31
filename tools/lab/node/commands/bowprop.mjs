@@ -4,15 +4,18 @@ import { COMMON_OPTIONS } from '../optionKit.mjs';
 
 /** `lab bowprop`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
-  summary: 'the ranger drawing at a prop he stands against, his bow\'s end in it (each biome, each kind of prop, 0.25 '
-    + 'and 0.5 m off it: the nocked arrow, the bow\'s tip and the hero must not turn back frame after frame; the '
-    + 'point the pose aims from within 5 cm of the arrow drawn level; the aim preview stopped by the prop, never '
-    + 'through it; `--canary` aims the pose from the arrow as posed, #317)',
-  help: 'the ranger drawing at a prop he stands against, his bow\'s end in it (#317): in each biome against one prop '
-    + 'of each kind, 0.25 and 0.5 m off it, the shot held on a point on the prop from above, the mouse over it; '
-    + 'the nocked arrow, the bow\'s tip and the hero each turning back on their last frame\'s move more than 3 times over the hold '
-    + 'flicker, and are problems; first, the point the pose aims from held within 5 cm of the arrow drawn level '
-    + '(--class ranger; pictures in tools/lab/out/bowprop)',
+  summary:
+    "the ranger drawing at a prop he stands against, his bow's end in it (each biome, each kind of prop, 0.25 " +
+    "and 0.5 m off it: the nocked arrow, the bow's tip and the hero must not turn back frame after frame; the " +
+    'point the pose aims from within 5 cm of the arrow drawn level; the aim preview stopped by the prop, never ' +
+    'through it; `--canary` aims the pose from the arrow as posed, #317)',
+  help:
+    "the ranger drawing at a prop he stands against, his bow's end in it (#317): in each biome against one prop " +
+    'of each kind, 0.25 and 0.5 m off it, the shot held on a point on the prop from above, the mouse over it; ' +
+    "the nocked arrow, the bow's tip and the hero each turning back on their last frame's move more than 3 " +
+    "times over the hold " +
+    'flicker, and are problems; first, the point the pose aims from held within 5 cm of the arrow drawn level ' +
+    '(--class ranger; pictures in tools/lab/out/bowprop)',
   options: {
     biomes: {
       kind: 'list',

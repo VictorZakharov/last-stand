@@ -17,10 +17,15 @@ export const FLOATS = {
 };
 
 /** What a design is built from, or read by: a change to any has them read again. */
-const READS = /^(src\/furniture\/(world\/joinery|data\/joinery)|tools\/lab\/(node\/modelFaults|headless\/(furnitureFaults|looseDrawn)))/;
+const READS = new RegExp(
+  '^(src/furniture/(world/joinery|data/joinery)|' +
+  'tools/lab/(node/modelFaults|headless/(furnitureFaults|looseDrawn)))'
+);
 
-const changedSince = (ref) => execFileSync('git', ['diff', '--name-only', `${ref}...HEAD`], { cwd: ROOT, encoding: 'utf8' })
-  .split(/\r?\n/).filter((file) => READS.test(file));
+const changedSince = ref =>
+  execFileSync('git', ['diff', '--name-only', `${ref}...HEAD`], { cwd: ROOT, encoding: 'utf8' })
+    .split(/\r?\n/)
+    .filter(file => READS.test(file));
 
 /** A share of the designs read in a process of its own. */
 function readShare(share, options) {
@@ -65,10 +70,19 @@ export async function furnitureFaults(options) {
   const lines = [`${designs.length} designs read in ${seconds} s`];
   if (options.canary) {
     const missed = designs.filter(({ planted }) => !planted.floats || !planted.flickers);
-    lines.push(`canary: a floating part and a flickering surface planted in each, both caught in ${
-      designs.length - missed.length} of ${designs.length}`);
-    return { lines, problems: missed.map(({ id, planted }) =>
-      `canary missed in ${id}:${planted.floats ? '' : ' the floating part'}${planted.flickers ? '' : ' the flicker'}`) };
+    lines.push(
+      `canary: a floating part and a flickering surface planted in each, both caught in ${
+        designs.length - missed.length
+      } of ${designs.length}`
+    );
+    return {
+      lines,
+      problems: missed.map(
+        ({ id, planted }) =>
+          `canary missed in ${id}:${planted.floats ? '' : ' the floating part'}` +
+          `${planted.flickers ? '' : ' the flicker'}`
+      ),
+    };
   }
   for (const { id, loose } of designs) {
     if (FLOATS[id] && loose.length) lines.push(`  ${id}: ${loose.length} parts float on purpose (${FLOATS[id]})`);

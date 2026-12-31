@@ -14,6 +14,7 @@ import { WAR_TABLE } from '../../../src/world/warTable';
 import { Vec3 } from './sceneApi.ts';
 import { stand } from './houses';
 
+/** Approach the War Table map from its short ends and find the reward. */
 export async function tableApproach(lab: Lab, canary: boolean): Promise<Report> {
   const moments: Pictured[] = [], problems: string[] = [], lines: string[] = [];
   const [x, z] = HOUSE_OBJECTS.find(o => o.id === 'warTable')!.at;

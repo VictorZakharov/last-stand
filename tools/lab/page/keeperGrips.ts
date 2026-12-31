@@ -1,6 +1,9 @@
-// What `lab tavern`, `lab keeperday` and the pose studio read of the keeper's hands round what he holds, off his joints as
-// drawn: how deep a finger goes into the handle, and how far a finger or his thumb stands off it. His wrists and his fists'
-// places were read before, and a review of the pictures still found his little finger loose and the broom through the web
+// What `lab tavern`, `lab keeperday` and the pose studio read of the
+// keeper's hands round what he holds, off his joints as
+// drawn: how deep a finger goes into the handle, and how far a finger or
+// his thumb stands off it. His wrists and his fists'
+// places were read before, and a review of the pictures still found his
+// little finger loose and the broom through the web
 // of his thumb (#1750).
 import { Vec3, type Node } from './sceneApi.ts';
 import { fistAxisLocal, type Digit, type HandJoints } from '../../../src/entities/models/hands';
@@ -26,7 +29,8 @@ const SAYS: Record<Reading, string> = {
 /** A thing in a hand: the line down its middle (`from`, and `way` along it, the world's) and its radius there (m). */
 export interface Handle { from: Vec3; way: Vec3; r: number }
 
-/** The handle a hand is closed round now, or null: nothing held, his hand not there yet, or only his rag in it (a bunched
+/** The handle a hand is closed round now, or null: nothing held, his hand
+ * not there yet, or only his rag in it (a bunched
  *  cloth has no line to go through, and gives). */
 function handleOf(hand: HandJoints, goal: HandGoal | null, rag: Node): Handle | null {
   // (nor an open hand still on its way: there's nothing in it yet)
@@ -80,7 +84,8 @@ function segmentsOf(digit: Digit, scale: number): { points: Vec3[]; thick: numbe
   return { points, thick: TAPER.map((share) => digit.r * share * scale) };
 }
 
-/** How `handle` runs through a hand: its slant across the palm, and how far it stands out of the palm's plane, which a fist
+/** How `handle` runs through a hand: its slant across the palm, and how far
+ * it stands out of the palm's plane, which a fist
  *  is never closed for (degrees). */
 function liesIn(hand: HandJoints, handle: Handle): string {
   const way = handle.way.clone().transformDirection(hand.vis.matrixWorld.clone().invert());
@@ -98,19 +103,28 @@ function stretched({ joints }: Keeper, side: number): string {
   return `his arm ${(shoulder.distanceTo(hand) / whole * 100).toFixed(0)}% stretched`;
 }
 
-/** How near a hand is to where it's sent, whether it carries what's there, how far its little finger is curled, and where he
+/** How near a hand is to where it's sent, whether it carries what's there,
+ * how far its little finger is curled, and where he
  *  stands: a fault of one of his rounds alone is found again by them. */
 function standsSo(keeper: Keeper, hand: HandJoints, goal: HandGoal, r: number): string {
   const { position } = keeper.root;
   const short = hand.vis.localToWorld(fistAxisLocal(hand, r, new Vec3())).sub(goal.at);
-  const curled = hand.f[3].j.reduce((sum, joint) => sum + 2 * Math.acos(Math.min(1, Math.abs(joint.quaternion.w))), 0);
-  return `${(short.length() * 100).toFixed(1)} cm from where it's sent, ${(short.y * 100).toFixed(1)} over it, `
-    + `${goal.carried ? 'carrying it, ' : ''}${goal.onWay ? `${(goal.onWay * 100).toFixed(0)} cm on its way, ` : ''}`
-    + `its little finger curled ${(curled * 180 / Math.PI).toFixed(0)}°, he at ${position.x.toFixed(2)}, ${position.z.toFixed(2)}`;
+  const curled = hand.f[3].j.reduce(
+    (sum, joint) => sum + 2 * Math.acos(Math.min(1, Math.abs(joint.quaternion.w))),
+    0
+  );
+  return (
+    `${(short.length() * 100).toFixed(1)} cm from where it's sent, ${(short.y * 100).toFixed(1)} over it, ` +
+    `${goal.carried ? 'carrying it, ' : ''}${goal.onWay ? `${(goal.onWay * 100).toFixed(0)} cm on its way, ` : ''}` +
+    `its little finger curled ${((curled * 180) / Math.PI).toFixed(0)}°, he at ${position.x.toFixed(2)}, ` +
+    `${position.z.toFixed(2)}`
+  );
 }
 
-/** What one hand does wrong round `handle` (mm): its deepest finger, its loosest, and its thumb's gap to the handle or to
- *  a finger, and which digit is the `deepest`. A finger curled past a thin handle onto the palm is closed, not loose. */
+/** What one hand does wrong round `handle` (mm): its deepest finger, its
+ * loosest, and its thumb's gap to the handle or to
+ *  a finger, and which digit is the `deepest`. A finger curled past a thin
+ * handle onto the palm is closed, not loose. */
 export function readHand(hand: HandJoints, handle: Handle): Record<Reading, number> & { deepest: string } {
   const scale = hand.vis.scale.x;
   const fingers = hand.f.map((finger) => segmentsOf(finger, scale));
@@ -134,8 +148,14 @@ export function readHand(hand: HandJoints, handle: Handle): Record<Reading, numb
   }
   // (its root's segment lies in the hand's own flesh)
   sinks('thumb', [Infinity, gapTo(thumb, 1), gapTo(thumb, 2)]);
-  const toFingers = fingers.flatMap((finger) => [0, 1, 2].map((n) =>
-    between(thumb.points[2], thumb.points[3], finger.points[n], finger.points[n + 1]) - thumb.thick[2] - finger.thick[n]));
+  const toFingers = fingers.flatMap(finger =>
+    [0, 1, 2].map(
+      n =>
+        between(thumb.points[2], thumb.points[3], finger.points[n], finger.points[n + 1]) -
+        thumb.thick[2] -
+        finger.thick[n]
+    )
+  );
   const off = Math.max(0, Math.min(gapTo(thumb, 2), ...toFingers));
   return { sunk: sunk * MM, deepest, loose: Math.max(0, loose) * MM, thumb: off * MM };
 }
@@ -172,7 +192,8 @@ export class GripsSound {
       this.round++;
       const { sunk, deepest, loose, thumb } = readHand(hand, handle);
       const goal = (side ? body.right : body.left)!;
-      const how = () => `the handle ${liesIn(hand, handle)}, ${stretched(keeper, side)}, ${standsSo(keeper, hand, goal, handle.r)}`;
+      const how = () =>
+        `the handle ${liesIn(hand, handle)}, ${stretched(keeper, side)}, ${standsSo(keeper, hand, goal, handle.r)}`;
       this.keep('sunk', `${name} hand, ${doing}`, sunk, () => `${deepest}, ${how()}`);
       this.keep('loose', `${name} hand's fingers, ${doing}`, loose, how);
       this.keep('thumb', `${name} thumb, ${doing}`, thumb, how);
@@ -185,7 +206,8 @@ export class GripsSound {
     if (worst.run === 1) worst.since = this.time;
     if (worst.run > worst.longest) {
       worst.longest = worst.run;
-      worst.went = `${(this.time - worst.since).toFixed(2)} s of the game's time, ${value.toFixed(1)} mm at its end${how ? `; ${how()}` : ''}`;
+      worst.went = `${(this.time - worst.since).toFixed(2)} s of the game's time, ${value.toFixed(1)} mm at its end` +
+        `${how ? `; ${how()}` : ''}`;
     }
     if (value > worst.value) Object.assign(worst, { value, how: how ? `; ${how()}` : '' });
     this.steps[reading].set(key, worst);
@@ -195,9 +217,13 @@ export class GripsSound {
   said(): string {
     const worst = (Object.keys(GRIP_MOST) as Reading[]).map((reading) => {
       const [first] = this.worstOf(reading);
-      return first ? `${first[1].value.toFixed(1)} mm ${SAYS[reading]} at most (${first[0]})` : `never ${SAYS[reading]}`;
+      return first
+        ? `${first[1].value.toFixed(1)} mm ${SAYS[reading]} at most (${first[0]})`
+        : `never ${SAYS[reading]}`;
     });
-    return `his grips, ${this.round} hand-frames round a handle: ${worst.join('; ')}; ${SOLVED_LATE.size} solved as he held them`;
+    return `his grips, ${this.round} hand-frames round a handle: ${worst.join('; ')}; ${
+      SOLVED_LATE.size
+    } solved as he held them`;
   }
 
   /** The steps past what's let, the furthest first: a line each. */
@@ -208,9 +234,12 @@ export class GripsSound {
   }
 
   problems(): string[] {
-    const long = (Object.keys(GRIP_MOST) as Reading[]).flatMap((reading) =>
-      this.worstOf(reading).filter(([, step]) => step.longest > PAST_FOR).map((step) => `his grip: ${lineOf(reading, step)}; as long as ${step[1].went}`));
-    const late = [...SOLVED_LATE].map((key) => `his grip: solved as he held it, not as he was built: ${key}`);
+    const long = (Object.keys(GRIP_MOST) as Reading[]).flatMap(reading =>
+      this.worstOf(reading)
+        .filter(([, step]) => step.longest > PAST_FOR)
+        .map(step => `his grip: ${lineOf(reading, step)}; as long as ${step[1].went}`)
+    );
+    const late = [...SOLVED_LATE].map(key => `his grip: solved as he held it, not as he was built: ${key}`);
     return [...long, ...late];
   }
 

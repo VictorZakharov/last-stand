@@ -1,5 +1,6 @@
 // `lab odo`: Odo's day in his shop as a player meets it (`src/entities/models/odoLife.ts`, posed by `merchant.ts`, his
-// shop `src/world/houses/merchant.ts`). The hero walks in with Odo dusting his shelves: he must set the duster down, walk to his
+// shop `src/world/houses/merchant.ts`). The hero walks in with Odo dusting his
+// shelves: he must set the duster down, walk to his
 // desk and greet the hero, looking at him, within `GREET_WITHIN`. The hero stays by the door; Odo goes back to work
 // within `BACK_WITHIN`, and each of his tasks is taken up in turn and pictured at its heart (a jar lifted and set on
 // the shelf, the shelves dusted, the dagger turned in his hands, the coin held up to his eye, a line written), with a
@@ -7,7 +8,8 @@
 // does, folkGait.ts) must stay where it stands (`SLIP`: he never slides), no program may be compiled, and his update
 // must cost no more than `COST` a frame by the browser's own clock (its figure is in the glance's notes: a line of the
 // report must read the same on every run). `--canary` sets his feet afresh under him every frame, dragged along under
-// his moving body, which the slip must catch. At his desk, each way of waiting held and a line written, no point of his hands
+// his moving body, which the slip must catch. At his desk, each way of
+// waiting held and a line written, no point of his hands
 // may go into his open ledger (`odoLedger.ts`, #1068); `--ledger` reads that alone, its canary his hands sunk into it.
 import { Maths, Mesh, Node, Quat, Vec3 } from './sceneApi.ts';
 import type { Lab, Pictured, Report } from './lab';
@@ -115,8 +117,12 @@ const HELD_STEADY = 20;
 /** what his hands and the duster are read against */
 type Touched = 'jar' | 'crate' | 'legs' | 'scale' | 'bowl' | 'stick';
 const TOUCHED: Record<Touched, string> = {
-  jar: 'his hand into a jar', crate: 'his hand into the crate', legs: 'his legs into the crate', scale: 'his hand into the scale', bowl: 'his hand into the gems\' tray',
-  stick: 'the duster\'s stick into a shelf',
+  jar: 'his hand into a jar',
+  crate: 'his hand into the crate',
+  legs: 'his legs into the crate',
+  scale: 'his hand into the scale',
+  bowl: "his hand into the gems' tray",
+  stick: "the duster's stick into a shelf",
 };
 /** the canary's plant: the jars and the scale read this much wider (m), the gems' tray's velvet this much higher (his
  *  hand comes no lower over it than 3.4 cm, taking a stone by its top: 1.5 and 3 cm higher reached nothing), the
@@ -243,7 +249,10 @@ function touch(lab: Lab, odo: Odo, seen: Watch, canary: boolean): void {
     deeper(kept, into.depth, `${life.now}, ${into.at}; ${hands}`);
     if (canary || into.depth < before + 0.003) return;
     const notes = [`${TOUCHED[what]} by ${mm(into.depth)} mm (${life.now}, ${into.at})`];
-    const framing = what === 'legs' ? { joint: 'kneeR', distance: 1.6 } : { joint: what === 'jar' ? 'odo handL' : 'odo handR', distance: what === 'stick' ? 1.1 : 0.6 };
+    const framing =
+      what === 'legs'
+        ? { joint: 'kneeR', distance: 1.6 }
+        : { joint: what === 'jar' ? 'odo handL' : 'odo handR', distance: what === 'stick' ? 1.1 : 0.6 };
     const atCrate = what === 'jar' || what === 'crate' || what === 'legs';
     const sides = what === 'stick' || atCrate ? [OVER_RIGHT, RIGHT, LEFT] : [FRONT, SIDE];
     kept.worst = pictureOdo(lab, odo, `odo-into-${what}`, sides, notes, framing);
@@ -255,8 +264,10 @@ function touch(lab: Lab, odo: Odo, seen: Watch, canary: boolean): void {
         read('jar', intoJar(odo, jar, skinOf(hand), wide('jar')));
       }
     }
-    const { crates } = shop.stock, lid = crates[1];
-    if (near(hand, new Vec3(lid.x, lid.y + lid.h, lid.z))) read('crate', intoCrates(crates, skinOf(hand), wide('crate')));
+    const { crates } = shop.stock,
+      lid = crates[1];
+    if (near(hand, new Vec3(lid.x, lid.y + lid.h, lid.z)))
+      read('crate', intoCrates(crates, skinOf(hand), wide('crate')));
     if (near(hand, shop.scale.drums[0].at)) read('scale', intoScale(shop.scale, skinOf(hand), wide('scale')));
     if (near(hand, shop.bowl.at)) read('bowl', intoBowl(shop.bowl, skinOf(hand), wide('bowl')));
   }
@@ -526,19 +537,32 @@ const HEARTS: Heart[] = [
   {
     task: 'write', at: (o) => o.life.doing.quill, wait: 2.5, sides: [FRONT, SIDE],
     notes: 'writing in his ledger',
-    closeUps: [{
-      label: 'odo-pen', sides: [FRONT, SIDE, ABOVE], framing: { joint: 'odo handL', distance: 0.55 },
-      notes: 'his hand on the pen, writing',
-    }, {
-      label: 'odo-tailoring', sides: [SIDE, { ...BEHIND, below: true, name: 'low behind' }],
-      framing: { joint: 'odo hips', distance: 1.45 }, notes: 'waistcoat, belt and breeches as he bends',
-    }, {
-      label: 'odo-counter', sides: [{ angle: 0, name: 'across the desk' }, FRONT, { angle: -0.7, name: 'from his right' }],
-      framing: { joint: 'odo neck', distance: 1.95 }, notes: 'how his hat, face and collar read together',
-    }, {
-      label: 'odo-profile', sides: [{ ...FRONT, below: true, name: 'under the brim' }, SIDE, { angle: -0.3, name: 'from his right' }],
-      framing: { joint: 'odo head', lift: 0.1, distance: 0.94 }, notes: 'his brow, cheeks and chin as he looks down',
-    }],
+    closeUps: [
+      {
+        label: 'odo-pen',
+        sides: [FRONT, SIDE, ABOVE],
+        framing: { joint: 'odo handL', distance: 0.55 },
+        notes: 'his hand on the pen, writing',
+      },
+      {
+        label: 'odo-tailoring',
+        sides: [SIDE, { ...BEHIND, below: true, name: 'low behind' }],
+        framing: { joint: 'odo hips', distance: 1.45 },
+        notes: 'waistcoat, belt and breeches as he bends',
+      },
+      {
+        label: 'odo-counter',
+        sides: [{ angle: 0, name: 'across the desk' }, FRONT, { angle: -0.7, name: 'from his right' }],
+        framing: { joint: 'odo neck', distance: 1.95 },
+        notes: 'how his hat, face and collar read together',
+      },
+      {
+        label: 'odo-profile',
+        sides: [{ ...FRONT, below: true, name: 'under the brim' }, SIDE, { angle: -0.3, name: 'from his right' }],
+        framing: { joint: 'odo head', lift: 0.1, distance: 0.94 },
+        notes: 'his brow, cheeks and chin as he looks down',
+      },
+    ],
   },
 ];
 
@@ -707,7 +731,10 @@ async function coinPass(
     if (taking && transfer >= 0 && i - transfer >= COIN_LIFT * FPS) break;
     await lab.step(1);
   }
-  lines.push(`coin ${label}: ${samples} poses, peak bend ${peak.toFixed(1)} deg, at contact ${contact.toFixed(1)} deg, gap ${mm(gap)} mm`);
+  lines.push(
+    `coin ${label}: ${samples} poses, peak bend ${peak.toFixed(1)} deg, at contact ${contact.toFixed(1)} deg, gap ` +
+    `${mm(gap)} mm`
+  );
   if (transfer < 0 || !samples || (!taking && d.pinch)) problems.push('coin ' + label + ': incomplete transfer');
   if (peak > 50 || contact > 35 || gap > 0.01) problems.push('coin ' + label + ': bent wrist or missed the stack');
   moments.push({ label: 'odo-coin-' + label, tiles, notes: ['right wrist, frame and bend in degrees'] });
@@ -805,7 +832,12 @@ function judge(seen: Watch, compiled: number, lines: string[], problems: string[
   if (stocked) judgePosture(seen.posture, lines, problems);
   if (seen.slip > SLIP) problems.push(`a planted foot slid ${mm(seen.slip)} mm in a frame (${seen.slipAt})`);
   if (compiled) problems.push(`${compiled} programs compiled in the shop`);
-  const spent = ([['his pose', seen.costs, COST.pose], ['his own body', seen.bodies, COST.body]] as const).map(([what, costs, most]) => {
+  const spent = (
+    [
+      ['his pose', seen.costs, COST.pose],
+      ['his own body', seen.bodies, COST.body],
+    ] as const
+  ).map(([what, costs, most]) => {
     const sorted = [...costs].sort((a, b) => a - b);
     const mean = sorted.reduce((sum, cost) => sum + cost, 0) / Math.max(1, sorted.length);
     const p90 = sorted[Math.floor(sorted.length * 0.9)] ?? 0;
@@ -829,7 +861,8 @@ async function motion(lab: Lab, odo: Odo, canary: boolean): Promise<Report> {
   const hands = [j.handL, j.handR];
   const local = (o: Node) => root.worldToLocal(o.getWorldPosition(new Vec3()));
   const turn = (o: Node) => root.getWorldQuaternion(new Quat()).invert().multiply(o.getWorldQuaternion(new Quat()));
-  const grip = () => duster.held === 'R' && duster.obj.parent === j.handR && duster.obj.position.distanceTo(duster.grip.pos) < 0.001;
+  const grip = () =>
+    duster.held === 'R' && duster.obj.parent === j.handR && duster.obj.position.distanceTo(duster.grip.pos) < 0.001;
   let scale = 0;
   let fastest = 0;
   let caught = false;
@@ -839,15 +872,30 @@ async function motion(lab: Lab, odo: Odo, canary: boolean): Promise<Report> {
     life.asked = task;
     G.arena.showRoom('merchant');
     const d = life.doing;
-    const active = task === 'dust' ? grip() : task === 'stock' ? life.shop.stock.jars.some(t => t.obj.parent === j.handL)
-      : task === 'inspect' ? life.shop.blade.dagger.obj.parent === j.handR : task === 'weigh' ? d.coin || d.gem : d.quill;
-    if (life.arrivals !== before + 1 || life.now !== task || !active) problems.push(`${task}: missing first pose or prop`);
+    const active =
+      task === 'dust'
+        ? grip()
+        : task === 'stock'
+          ? life.shop.stock.jars.some(t => t.obj.parent === j.handL)
+          : task === 'inspect'
+            ? life.shop.blade.dagger.obj.parent === j.handR
+            : task === 'weigh'
+              ? d.coin || d.gem
+              : d.quill;
+    if (life.arrivals !== before + 1 || life.now !== task || !active)
+      problems.push(`${task}: missing first pose or prop`);
     const name = d.gem ? 'gem' : d.coin ? 'coin' : task;
     const sides = task === 'dust' ? [OVER_RIGHT, RIGHT] : task === 'stock' ? [LEFT, FRONT] : [FRONT, SIDE];
-    moments.push(pictureOdo(lab, odo, 'odo-entry-' + name, sides, ['before the first step'], { point: new Vec3(0, 1.38, 0.18), distance: 3.7 }));
+    moments.push(
+      pictureOdo(lab, odo, 'odo-entry-' + name, sides, ['before the first step'], {
+        point: new Vec3(0, 1.38, 0.18),
+        distance: 3.7,
+      })
+    );
     if (task === 'dust') {
       const at = local(duster.obj);
-      if (!await faceRead('odo') || !grip() || at.distanceTo(local(duster.obj)) > 0.001) problems.push('portrait disturbed his duster');
+      if (!(await faceRead('odo')) || !grip() || at.distanceTo(local(duster.obj)) > 0.001)
+        problems.push('portrait disturbed his duster');
     }
     const last = hands.map(local), turns = hands.map(turn);
     const lastDuster = local(duster.obj);
@@ -866,7 +914,9 @@ async function motion(lab: Lab, odo: Odo, canary: boolean): Promise<Report> {
       for (const [i, hand] of hands.entries()) {
         const at = local(hand), q = turn(hand);
         if (canary && task === 'dust' && !samples && i === 1) at.y -= 0.4;
-        const when = () => `${life.now} ${i ? 'R' : 'L'} #${samples} dt=${elapsed.toFixed(3)}, ${last[i].toArray().map(x => x.toFixed(2))} to ${at.toArray().map(x => x.toFixed(2))}`;
+        const when = () =>
+          `${life.now} ${i ? 'R' : 'L'} #${samples} dt=${elapsed.toFixed(3)}, ` +
+          `${last[i].toArray().map(x => x.toFixed(2))} to ${at.toArray().map(x => x.toFixed(2))}`;
         if (at.distanceTo(last[i]) / elapsed > moved) peak = when();
         if (q.angleTo(turns[i]) / elapsed > twist) turnPeak = when();
         moved = Math.max(moved, at.distanceTo(last[i]) / elapsed);
@@ -887,30 +937,56 @@ async function motion(lab: Lab, odo: Odo, canary: boolean): Promise<Report> {
       if (await stepUntil(lab, () => waving, 13) < 0) problems.push(name + ': missed greeting ' + handsAimed(odo));
       await lab.step(12);
       if (task === 'dust') {
-        moments.push(pictureOdo(lab, odo, 'odo-wave', [FRONT, SIDE], ['greeting'], { point: new Vec3(0, 1.32, 0.18), distance: 3.6 }));
+        moments.push(
+          pictureOdo(lab, odo, 'odo-wave', [FRONT, SIDE], ['greeting'], {
+            point: new Vec3(0, 1.32, 0.18),
+            distance: 3.6,
+          })
+        );
         const front = life.shop.counter.front;
         standInShop(front.x, front.z, Math.PI);
         for (const way of WAYS) {
           life.holdWaiting = way;
           if (await stepUntil(lab, () => life.waiting === way, 9) < 0) problems.push('missed ' + way);
           await lab.step(2 * FPS);
-          moments.push(pictureOdo(lab, odo, 'odo-wait-' + way, [FRONT, SIDE], [way], { point: new Vec3(0, 1.32, 0.18), distance: 3.6 }));
+          moments.push(
+            pictureOdo(lab, odo, 'odo-wait-' + way, [FRONT, SIDE], [way], {
+              point: new Vec3(0, 1.32, 0.18),
+              distance: 3.6,
+            })
+          );
         }
         life.holdWaiting = null;
-        if (duster.obj.parent !== root.parent || duster.obj.position.distanceTo(duster.home.pos) > 0.002) problems.push('duster left out');
+        if (duster.obj.parent !== root.parent || duster.obj.position.distanceTo(duster.home.pos) > 0.002)
+          problems.push('duster left out');
       }
-    } finally { odo.update = update; }
-    lines.push(`${name}: ${samples} poses, peak wrist ${moved.toFixed(2)} m/s, ${twist.toFixed(1)} rad/s, greeting and rest bend ${bent.toFixed(1)} deg`);
-    if (moved > 4 || twist > 13 || bent > 50 || !samples) problems.push(name + ': wrist jump or excessive bend, peak ' + peak + ', turn ' + turnPeak);
+    } finally {
+      odo.update = update;
+    }
+    lines.push(
+      `${name}: ${samples} poses, peak wrist ${moved.toFixed(2)} m/s, ${
+        twist.toFixed(1)
+      } rad/s, greeting and rest bend ${
+        bent.toFixed(1)
+      } deg`
+    );
+    if (moved > 4 || twist > 13 || bent > 50 || !samples)
+      problems.push(name + ': wrist jump or excessive bend, peak ' + peak + ', turn ' + turnPeak);
     if (task === 'dust' && moved > 4) caught = true;
   }
   lines.push('duster in hand: peak ' + fastest.toFixed(2) + ' m/s');
   if (fastest < 0.15 || fastest > 4) problems.push('duster frozen or jumped in hand');
   lines.push('greeting and rest, right hand into scale: ' + mm(scale) + ' mm');
   if (scale > TOUCH_MOST) problems.push('his right hand went into the scale');
-  return canaryJudged({ text: lines.join('\n'), problems, moments }, canary, caught, 'right wrist dropped 40 cm on entry');
+  return canaryJudged(
+    { text: lines.join('\n'), problems, moments },
+    canary,
+    caught,
+    'right wrist dropped 40 cm on entry'
+  );
 }
 
+/** Observe Odo’s routine in the shop. */
 export async function odo(lab: Lab, options: OdoOptions): Promise<Report> {
   heldFor = 0;
   const lines: string[] = [];

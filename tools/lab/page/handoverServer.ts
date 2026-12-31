@@ -6,17 +6,23 @@ import { bossOfWave } from '../../../src/data/biomes';
 import type { EnemyId } from '../../../src/data/enemies';
 import { itemsOf } from './bankFull';
 
+/** Server event delivered during a simulated handover. */
 export type WorldEvent = NonNullable<WorldMessage['x']>[number];
 type Count = { kills: number; remaining: number };
 
 /** the wave fought, and the server's clock as this game shows it and as it speaks last */
 export const WAVE = 5;
+/** Time of the visible server sample in milliseconds. */
 export const SHOWN_MS = 1000;
+/** Time of the final server sample in milliseconds. */
 export const LAST_MS = 1150;
 /** the foes the server has standing, the two it fells last, the one it adds then, and a boss's number */
 export const FOE: EnemyId = 'husk';
+/** Enemy IDs alive before the handover. */
 export const STANDING = [9001, 9002, 9003, 9004];
+/** Enemies that die during the handover. */
 export const FELLED = STANDING.slice(0, 2);
+/** ID of the enemy arriving late in the handover. */
 export const LATE = 9005;
 const BOSS = 9006;
 const FOE_LIFE = 5000;
@@ -36,7 +42,9 @@ function placeOf(id: number): { x: number; z: number } {
 const spawnOf = (id: number, type: EnemyId, name: string): WorldEvent => ({
   k: 'spawn', id, ty: type, h: 0, n: name, ...placeOf(id), f: 0, ml: FOE_LIFE, w: WAVE, tr: 0,
 });
+/** Build a Husk spawn event for the given enemy ID. */
 export const spawn = (id: number): WorldEvent => spawnOf(id, FOE, 'Husk');
+/** Build a death event for the given enemy ID. */
 export const fall = (id: number): WorldEvent => ({ k: 'die', id });
 const cleared: WorldEvent = { k: 'clear' };
 

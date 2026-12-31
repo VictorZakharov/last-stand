@@ -227,7 +227,11 @@ async function link(run) {
   // (slot 2 holds a mage: played at once as the cloud save where a mage is on show, `lab cloud --class mage`)
   const mageOnShow = (await a.call('cloudInPlay')).classId === 'mage';
   if (mageOnShow) await a.call('cloudCold');
-  const moved = await a.moves(() => a.click('#cloud-dialog .cd-slot[data-slot="2"]'), run.pictures && FILMS, 'slot-2-chosen');
+  const moved = await a.moves(
+    () => a.click('#cloud-dialog .cd-slot[data-slot="2"]'),
+    run.pictures && FILMS,
+    'slot-2-chosen'
+  );
   expect(problems, 'the saves seen moving as slot 2 is chosen', moved, '1 from 2, 2 from 1, 3 from 3');
   const synced = await a.until((state) => state.linked && state.status === 'synced', 'synced slot 1 as the cloud save');
   run.token = synced.token;
@@ -259,7 +263,11 @@ async function link(run) {
     && (state.lastSync > synced.lastSync || Date.now() - began > GONE_UP_MS), 'synced the hero it plays');
   await a.settle();
   await accountMenu(run, problems);
-  const lines = [`the saves moved: slot ${moved}`, `A's slots: ${slotsText(slots)}`, `the service holds ${kept} (${Object.keys(save).join(', ')})`];
+  const lines = [
+    `the saves moved: slot ${moved}`,
+    `A's slots: ${slotsText(slots)}`,
+    `the service holds ${kept} (${Object.keys(save).join(', ')})`,
+  ];
   return { lines, problems };
 }
 
@@ -520,7 +528,8 @@ async function readUntil(read, test, ms) {
 
 /**
  * `settings`: A turns its music down, filters its hero's stash and switches the castle off, saving no hero after. The
- * service must have them with no sync asked for, and B, once synced, must play them with nothing opened again: the volume
+ * service must have them with no sync asked for, and B, once synced, must
+ * play them with nothing opened again: the volume
  * heard, the slider at it, its stash filtered, the castle off in its menu and in its village. `--canary` takes
  * the volumes out of B's downloads.
  */
@@ -560,8 +569,11 @@ async function settings(run) {
   const castleText = (castle) => (castle ? `, castle ${castle.on ? 'on' : 'off'}` : '');
   const text = ({ music, slider, filtered, castle }) =>
     `music ${music}, slider ${slider}, stash ${filtered ? '' : 'not '}filtered${castleText(castle)}`;
-  const lines = [`A set the music to ${MUSIC_SET} and filtered its ${classId}'s stash: the service has ${kept.music}, ${kept.filter}`,
-    `B before: ${text(before)}; after its sync: ${text(after)}`];
+  const lines = [
+    `A set the music to ${MUSIC_SET} and filtered its ${classId}'s stash: the service has ${kept.music}, ` +
+    `${kept.filter}`,
+    `B before: ${text(before)}; after its sync: ${text(after)}`,
+  ];
   return { lines, problems };
 }
 
@@ -587,7 +599,8 @@ async function choiceCutOff(away, fate) {
   if (!/could not be reached/.test(told.dialog.text)) problems.push(`never told why: "${oneLine(told.dialog.text)}"`);
   await away.click('#cloud-dialog .dc-buttons button', 'Choose again');
   const asked = await away.until(asksWhich, 'was asked again which to keep');
-  if (!fate.test(asked.dialog.text)) problems.push(`asked again, it never says ${fate}: "${oneLine(asked.dialog.text)}"`);
+  if (!fate.test(asked.dialog.text))
+    problems.push(`asked again, it never says ${fate}: "${oneLine(asked.dialog.text)}"`);
   await away.offline(false);
   return problems;
 }
@@ -595,7 +608,8 @@ async function choiceCutOff(away, fate) {
 /**
  * A hero changed on both devices while `away` was offline, the change on `home` synced first; `away` comes back and
  * syncs: it must be asked, the dialog saying where its own copy goes (`fate`), and keeps the cloud's, its own then seen
- * going there (`lands`). With `cut`, its first choice can't go up (`choiceCutOff`). Returns the dialog's state and the lines and problems.
+ * going there (`lands`). With `cut`, its first choice can't go up (`choiceCutOff`).
+ * Returns the dialog's state and the lines and problems.
  */
 async function conflictOn(run, { home, away, classId, tags, fate, label, cut = false, lands = '' }) {
   const problems = [];
@@ -622,11 +636,17 @@ async function conflictOn(run, { home, away, classId, tags, fate, label, cut = f
   if (hoverLit) {
     // the dialog focuses its first button as it opens, previewing its side
     expect(problems, 'this device side lit focused', JSON.stringify(await litNow()), '["here"]');
-    await away.hover('#cloud-dialog .dc-buttons button', 'Keep the cloud\'s');
-    await away.until((state) => (state.dialog.lit ?? []).join() === 'cloud', 'lit the cloud side hovering its Keep button');
-    await hoverShot(run, away, `${label}-hover`, 'Keep the cloud\'s');
-    await away.hover('#cloud-dialog .dc-buttons button', 'Keep this device\'s');
-    await away.until((state) => (state.dialog.lit ?? []).join() === 'here', 'lit this device\'s side hovering its Keep button');
+    await away.hover('#cloud-dialog .dc-buttons button', "Keep the cloud's");
+    await away.until(
+      state => (state.dialog.lit ?? []).join() === 'cloud',
+      'lit the cloud side hovering its Keep button'
+    );
+    await hoverShot(run, away, `${label}-hover`, "Keep the cloud's");
+    await away.hover('#cloud-dialog .dc-buttons button', "Keep this device's");
+    await away.until(
+      state => (state.dialog.lit ?? []).join() === 'here',
+      "lit this device's side hovering its Keep button"
+    );
     await away.click('#cloud-dialog .cd-side[data-keep="here"]');
     await away.until((state) => (state.dialog.lit ?? []).join() === 'here', 'lit this device\'s side tapped');
   }
@@ -674,8 +694,13 @@ async function overwritten(run) {
     listed.parts[mage].version = known;
     await route.fulfill({ response: answer, json: listed });
   });
-  await b.context.route(`${service.url}/saves/save/${mage}`, (route) => route.continue(route.request().method() === 'PUT'
-    ? { headers: { ...route.request().headers(), 'x-save-base': String(version) } } : {}));
+  await b.context.route(`${service.url}/saves/save/${mage}`, route =>
+    route.continue(
+      route.request().method() === 'PUT'
+        ? { headers: { ...route.request().headers(), 'x-save-base': String(version) } }
+        : {}
+    )
+  );
   await b.call('cloudAddItem', { classId: 'mage', tag: 'B-over' });
   await b.syncNow();
   const problems = await writtenOver(run, 'mage', stood);
@@ -698,8 +723,16 @@ async function conflict(run) {
   const wantedB = '1: mage[A-edit,A2-mage] warrior[A2-warrior] | 2: ranger[B1-ranger] | 3: warrior[B2-warrior]';
   expect(problems, 'B\'s slots after keeping the cloud\'s mage', slotsText(bSlots), wantedB);
   await a.syncNow();
-  const onA = await conflictOn(run, { home: b, away: a, classId: 'warrior',
-    tags: { home: 'B-edit', away: 'A-edit' }, fate: /goes to slot 3/, label: 'conflict-spare', cut: true, lands: '3 from 1' });
+  const onA = await conflictOn(run, {
+    home: b,
+    away: a,
+    classId: 'warrior',
+    tags: { home: 'B-edit', away: 'A-edit' },
+    fate: /goes to slot 3/,
+    label: 'conflict-spare',
+    cut: true,
+    lands: '3 from 1',
+  });
   problems.push(...onA.problems);
   const aSlots = await a.slots();
   const wantedA = '1: mage[A-edit,A2-mage] warrior[A2-warrior,B-edit] | 2: mage[A1-mage] '
@@ -854,7 +887,8 @@ async function expired(run) {
     await b.context.unroute(`${service.url}/saves/save`, refuse);
   }
   expect(problems, 'B after its session was refused', state.status, 'signedOut');
-  if (!state.toast.shown) problems.push(`the lobby never said it: B shows "${state.message}" on the save slots bar alone`);
+  if (!state.toast.shown)
+    problems.push(`the lobby never said it: B shows "${state.message}" on the save slots bar alone`);
   else if (!/signed out/i.test(state.toast.text)) problems.push(`the lobby's card says "${state.toast.text}"`);
   if (state.toast.shown && !state.toast.whole) problems.push('the lobby\'s card reaches past the window');
   if (state.toast.shown) problems.push(...await toastShots(run));
@@ -869,7 +903,8 @@ async function signInByCode(run, device) {
   await device.until((state) => state.dialog.open, 'asked for a sign-in code');
   await device.page.locator('#cloud-dialog .cd-code').fill(await run.service.signInCode(run.token), { force: true });
   await device.click('#cloud-dialog .dc-buttons .primary');
-  const asked = (state) => state.dialog.open && state.identity.session?.via === 'code' && !/code/.test(state.dialog.title);
+  const asked = state =>
+    state.dialog.open && state.identity.session?.via === 'code' && !/code/.test(state.dialog.title);
   return (await device.until(asked, 'answered the sign-in code')).dialog;
 }
 
@@ -887,7 +922,8 @@ async function deleted(run) {
   // (pictured while slot 1 is the one played: the most the dialog ever says)
   await b.click('#saves .sv-pane[data-slot="1"] .sv-del');
   const said = await b.page.evaluate(() => document.querySelector('#save-delete .sd-what').innerText);
-  if (!/deleted on your other devices too/.test(said)) problems.push(`the delete never says other devices lose it: "${said}"`);
+  if (!/deleted on your other devices too/.test(said))
+    problems.push(`the delete never says other devices lose it: "${said}"`);
   await shoot(run, b, 'delete-cloud-slot');
   await b.click('#save-delete .sd-cancel');
   await pickSlot(b, 2);
@@ -928,7 +964,8 @@ async function toastShots(run) {
     await b.devtools.send('Emulation.setDeviceMetricsOverride', metrics);
     await b.settle();
     const { toast } = await b.state();
-    if (!toast.shown || !toast.whole) problems.push(`the lobby's card at ${screen.name}: shown ${toast.shown}, whole ${toast.whole}`);
+    if (!toast.shown || !toast.whole)
+      problems.push(`the lobby's card at ${screen.name}: shown ${toast.shown}, whole ${toast.whole}`);
     if (!run.pictures) continue;
     const { data } = await b.devtools.send('Page.captureScreenshot', { format: 'png' });
     writeFileSync(join(PICTURES, `trouble-${screen.name}.png`), Buffer.from(data, 'base64'));

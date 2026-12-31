@@ -60,6 +60,7 @@ type StagPart = 'stagCharge' | 'stagCrash' | 'stagPhase2' | 'stagToss' | 'stagCl
 type PicturePart = 'rootPictures' | 'rootLook' | 'rootBurrowPictures' | 'branchPictures' | 'rootCost'
   | 'rootCagePictures' | 'comboPictures' | 'podPictures' | 'stagPictures' | 'stagMoves' | 'stagStridePictures'
   | 'stagStrideCost' | 'stagAttackPictures' | 'stagCost';
+/** One selectable part of the boss suite. */
 export type BossPart = 'ladder' | 'stand' | 'ttk' | EncounterPart | RootPart | StagPart | PicturePart;
 // (`compiles` is one part for every boss: the encounter's, the Rootmother's and the Stag's, after them all)
 export const BOSS_PARTS: BossPart[] = [
@@ -74,6 +75,7 @@ const PICTURE_PARTS: BossPart[] = [
   'stagStrideCost', 'stagAttackPictures', 'stagCost',
 ];
 
+/** Fight setup and boss checks to run. */
 export interface BossOptions {
   fixture: Fixture;
   /** the parts to run (all by default) */
@@ -160,7 +162,10 @@ async function ladder(lab: Lab, options: BossOptions, lines: string[], problems:
   const crypt = BIOMES.crypt.bosses;
   // (the ladders as they ship, before the canary slips the Thornwood's first boss onto the Crypt's: turned round, a
   // ladder of one rung was the same, and its canary went unseen)
-  const shipped = Object.fromEntries(BIOME_IDS.map((biome) => [biome, [...BIOMES[biome].bosses]])) as Record<BiomeId, BossRung[]>;
+  const shipped = Object.fromEntries(BIOME_IDS.map(biome => [biome, [...BIOMES[biome].bosses]])) as Record<
+    BiomeId,
+    BossRung[]
+  >;
   if (options.canary) crypt.push(BIOMES.forest.bosses[0]);
   try {
     for (const biome of BIOME_IDS) {
@@ -172,16 +177,25 @@ async function ladder(lab: Lab, options: BossOptions, lines: string[], problems:
         const wave = WAVES.bossEvery * (rung + 1);
         const sent = await bossOfWaveSent(lab, wave);
         const ladderOf = shipped[biome];
-        const wanted: { id: EnemyId; banner: string; short: string; guards?: BossRung['guards'] } = exceptionOn(biome, wave)
-          ?? ladderOf[held++ % ladderOf.length];
+        const wanted: { id: EnemyId; banner: string; short: string; guards?: BossRung['guards'] } =
+          exceptionOn(biome, wave) ?? ladderOf[held++ % ladderOf.length];
         met.push(`wave ${wave} ${sent.boss ?? 'none'}`);
-        if (sent.boss !== wanted.id) problems.push(`${biome} wave ${wave}: the run sent ${sent.boss ?? 'no boss'}, its schedule's is ${wanted.id}`);
+        if (sent.boss !== wanted.id)
+          problems.push(
+            `${biome} wave ${wave}: the run sent ${sent.boss ?? 'no boss'}, its schedule's is ${wanted.id}`
+          );
         const guards = Array.from({ length: wanted.guards?.count ?? 0 }, () => wanted.guards!.id);
         if (sent.guards.join() !== guards.join()) {
-          problems.push(`${biome} wave ${wave}: the run sent guards [${sent.guards.join(', ')}], its schedule's are [${guards.join(', ')}]`);
+          problems.push(
+            `${biome} wave ${wave}: the run sent guards [${sent.guards.join(', ')}], its schedule's are [` +
+            `${guards.join(', ')}]`
+          );
         }
         if (guards.length) met[met.length - 1] += ` with ${guards.length} ${guards[0]}`;
-        if (!sent.banner.includes(wanted.banner)) problems.push(`${biome} wave ${wave}: the banner said "${sent.banner}", not its boss's line "${wanted.banner}"`);
+        if (!sent.banner.includes(wanted.banner))
+          problems.push(
+            `${biome} wave ${wave}: the banner said "${sent.banner}", not its boss's line "${wanted.banner}"`
+          );
         const label = bossOfWave(biome, wave)?.short;
         if (label !== wanted.short) problems.push(`${biome} wave ${wave}: the Continue button would name ${label}`);
       }
@@ -194,7 +208,10 @@ async function ladder(lab: Lab, options: BossOptions, lines: string[], problems:
 
 /** Wave `wave` set off from its countdown as the game begins one (`startNextWave`: its banner put up), then let
  *  start: the boss its run holds for it, and the banner's line. */
-async function bossOfWaveSent(lab: Lab, wave: number): Promise<{ boss: EnemyId | undefined; guards: EnemyId[]; banner: string }> {
+async function bossOfWaveSent(
+  lab: Lab,
+  wave: number
+): Promise<{ boss: EnemyId | undefined; guards: EnemyId[]; banner: string }> {
   const run = G.run!;
   run.wave = wave;
   startNextWave();
@@ -240,10 +257,14 @@ async function stand(lab: Lab, options: BossOptions, lines: string[], problems: 
   hero.walkTo = null;
   const gave = Math.hypot(boss.pos.x - from.x, boss.pos.z - from.z);
   const reach = boss.radius + hero.radius;
-  lines.push(`stand: walked into it ${PRESS_FOR} s: it gave ${fixed(gave)} m, the hero came within ${fixed(nearest)} m of `
-    + `its middle (its body and his ${fixed(reach)})`);
-  if (nearest > reach + 0.3) problems.push(`stand: the hero never reached it (${fixed(nearest)} m from its middle)`);
-  if (nearest < reach - 0.2) problems.push(`stand: the hero walked into it, ${fixed(reach - nearest)} m inside its body`);
+  lines.push(
+    `stand: walked into it ${PRESS_FOR} s: it gave ${fixed(gave)} m, the hero came within ${fixed(nearest)} m of ` +
+      `its middle (its body and his ${fixed(reach)})`
+  );
+  if (nearest > reach + 0.3)
+    problems.push(`stand: the hero never reached it (${fixed(nearest)} m from its middle)`);
+  if (nearest < reach - 0.2)
+    problems.push(`stand: the hero walked into it, ${fixed(reach - nearest)} m inside its body`);
   if (gave > GIVES_MOST) problems.push(`stand: walked into, it gave way ${fixed(gave)} m (at most ${GIVES_MOST})`);
 }
 
@@ -282,7 +303,9 @@ async function ttk(lab: Lab, options: BossOptions, lines: string[], problems: st
     return;
   }
   const colossus = ENEMIES.colossus.life * SCALING.life(5);
-  lines.push(`ttk: ${cls}: ${fixed(dps, 0)} damage a second with ${G.player.skillAt('mouse0')!.def.name} and the starting gear`);
+  lines.push(
+    `ttk: ${cls}: ${fixed(dps, 0)} damage a second with ${G.player.skillAt('mouse0')!.def.name} and the starting gear`
+  );
   lines.push(`ttk: the Colossus at wave 5 (${fixed(colossus, 0)} life): ${fixed(colossus / dps, 0)} s`);
   encounterTtk(dps, colossus / dps, lines);
   lines.push(...rootTtkLines(dps));
@@ -375,6 +398,9 @@ export async function boss(lab: Lab, options: BossOptions): Promise<Report> {
 
 /** With the canary: the parts whose planted fault went uncaught (each part's problems name it). */
 function canaryMissed(parts: BossPart[], problems: string[]): string[] {
-  const missed = parts.filter((part) => !problems.some((problem) => problem.startsWith(`${part}:`) || (part === 'ladder' && problem.includes(' wave '))));
-  return missed.map((part) => `canary: the ${part} part's planted fault went uncaught`);
+  const missed = parts.filter(
+    part =>
+      !problems.some(problem => problem.startsWith(`${part}:`) || (part === 'ladder' && problem.includes(' wave ')))
+  );
+  return missed.map(part => `canary: the ${part} part's planted fault went uncaught`);
 }

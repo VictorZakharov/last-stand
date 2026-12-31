@@ -40,7 +40,11 @@ export async function podPictures(lab: Lab, options: BossOptions, lines: string[
   const small = await podAt(lab, 'seedpod', middle.clone().addScaledVector(across, -APART / 2));
   const great = await podAt(lab, 'bigpod', middle.clone().addScaledVector(across, APART / 2));
   await lab.step(30);
-  moments.push(await lab.screen('pods side by side', ['a small seed pod (left) and a great pod (right), as the player sees them']));
+  moments.push(
+    await lab.screen('pods side by side', [
+      'a small seed pod (left) and a great pod (right), as the player sees them',
+    ])
+  );
   small.die();
   // (the great pod brought to a moment before its burst: its ripening's own wait is too long for a picture)
   great.brain.ripe = ROOTMOTHER.seeds.great.hatch - BEFORE_BURST;

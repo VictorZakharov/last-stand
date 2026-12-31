@@ -112,13 +112,19 @@ export async function opening(lab: Lab, options: { film: boolean; canary: boolea
     mark('saved');
     await play(34);
     const saved = () => get('.ch-public').textContent?.includes('Rapid 1472');
-    if (!saved() || (options.link ? localStorage.getItem(key) !== null : !localStorage.getItem(key)?.includes('rook_42'))) {
+    if (
+      !saved() ||
+      (options.link ? localStorage.getItem(key) !== null : !localStorage.getItem(key)?.includes('rook_42'))
+    ) {
       throw new Error('Rating not saved in the expected place');
     }
     await click('.ch-close');
     mark('leave');
     await play(35);
-    if (options.canary) { localStorage.removeItem(key); link.linked = null; }
+    if (options.canary) {
+      localStorage.removeItem(key);
+      link.linked = null;
+    }
     useOf(board.use).use(board);
     mark('reopen');
     if (options.link) await realWait(30);

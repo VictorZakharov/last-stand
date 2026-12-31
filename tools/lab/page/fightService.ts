@@ -42,6 +42,7 @@ export interface FightServiceState {
   events: string[];
 }
 
+/** Read the fight service state on the current client. */
 export function fightServiceState(): FightServiceState {
   // (a partner's stand-in for friendly fire stands among the foes, game/friendlyFire.ts: no foe of the fight's)
   const standing = G.enemies.filter((foe) => foe.alive && !foe.standIn);
@@ -87,7 +88,10 @@ let forger: WebSocket | null = null;
 
 /** A bare socket into room `code` on `server` as peer `id`, saying it's the fight server in its hello to everyone
  *  (on), or it gone (off). Resolves once it's said it, or gone. */
-export async function fightServiceForge(_lab: Lab, forge: { server: string; code: string; id: string; on: boolean }): Promise<void> {
+export async function fightServiceForge(
+  _lab: Lab,
+  forge: { server: string; code: string; id: string; on: boolean }
+): Promise<void> {
   if (!forge.on) {
     const leaving = forger;
     forger = null;
@@ -102,7 +106,11 @@ export async function fightServiceForge(_lab: Lab, forge: { server: string; code
   forger = socket;
   await new Promise<void>((resolve, reject) => {
     socket.addEventListener('message', () => resolve(), { once: true });
-    socket.addEventListener('close', () => reject(new Error('lab: fightservice: the relay turned the forger away')), { once: true });
+    socket.addEventListener(
+      'close',
+      () => reject(new Error('lab: fightservice: the relay turned the forger away')),
+      { once: true }
+    );
   });
   socket.send(JSON.stringify({ ch: 'hello', d: { v: PROTOCOL, fs: 1 } }));
 }

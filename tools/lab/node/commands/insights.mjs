@@ -4,15 +4,19 @@ import { COMMON_OPTIONS } from '../optionKit.mjs';
 
 /** `lab insights`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
-  summary: 'The library\'s Insights (#964): the scroll shelf pointed out on a first visit and plain once used (kept in '
-    + 'the profile), the bonus on the foe studied alone, its budget drained by the damage dealt that foe alone and '
-    + 'ended at zero, its bar and its figure on hover or a tap alone, '
-    + 'five on at most, two to four partners\' books never one table; a study by real input (E at the scroll shelf, a '
-    + 'foe met open and an unmet one and an unbeaten boss shut, each lit book walked to and read, the leave prompt up '
-    + 'on a key and gone with none), its Insight on, a second study left by F keeping nothing, the shelf\'s menu on '
-    + 'Study as it opens, its tabs by key, tap and arrow at one size, a switch flipped, the guide page\'s facts; pictured as the player sees each; `--canary` plants every fault.',
-  help: 'the library\'s Insights played through: the bonus, the budget and its bars, the cap, the partners\' books, a study by '
-    + 'real input with its leave prompt, the shelf\'s menu and its tabs, and the guide page',
+  summary:
+    "The library's Insights (#964): the scroll shelf pointed out on a first visit and plain once used (kept in " +
+    'the profile), the bonus on the foe studied alone, its budget drained by the damage dealt that foe alone and ' +
+    'ended at zero, its bar and its figure on hover or a tap alone, ' +
+    "five on at most, two to four partners' books never one table; a study by real input (E at the scroll shelf, a " +
+    'foe met open and an unmet one and an unbeaten boss shut, each lit book walked to and read, the leave prompt up ' +
+    "on a key and gone with none), its Insight on, a second study left by F keeping nothing, the shelf's menu on " +
+    "Study as it opens, its tabs by key, tap and arrow at one size, a switch flipped, the guide page's facts; " +
+    "pictured as the player sees each; `--canary` plants every fault.",
+  help:
+    "the library's Insights played through: the bonus, the budget and its bars, the cap, the partners' books, a " +
+    "study by " +
+    "real input with its leave prompt, the shelf's menu and its tabs, and the guide page",
   options: {
     pose: {
       kind: 'switch',

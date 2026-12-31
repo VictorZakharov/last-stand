@@ -89,8 +89,13 @@ function fromLine(p: Vec3, ward: Ward): number {
 }
 
 /** The case run: its lines and problems, and its pictures. */
-export async function debris(lab: Lab, c: DebrisCase): Promise<{ lines: string[]; problems: string[]; moments: Pictured[] }> {
-  const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
+export async function debris(
+  lab: Lab,
+  c: DebrisCase
+): Promise<{ lines: string[]; problems: string[]; moments: Pictured[] }> {
+  const lines: string[] = [],
+    problems: string[] = [],
+    moments: Pictured[] = [];
   // --- the yard's spot, the wall raised a few metres before him ---
   const [x, z] = yardToWorld(0, -2);
   lab.player.walkTo = null;
@@ -107,7 +112,10 @@ export async function debris(lab: Lab, c: DebrisCase): Promise<{ lines: string[]
   // --- watched from the break on ---
   const said: string[] = [];
   const consoleError = console.error;
-  console.error = (...parts: unknown[]) => { said.push(parts.map(String).join(' ')); consoleError(...parts); };
+  console.error = (...parts: unknown[]) => {
+    said.push(parts.map(String).join(' '));
+    consoleError(...parts);
+  };
   const bridge = RUST.bridge;
   const undrawnBefore = new Set(bridge ? [...bridge.skipped.keys()] : []);
   const undrawnNew = new Set<string>();
@@ -146,11 +154,26 @@ export async function debris(lab: Lab, c: DebrisCase): Promise<{ lines: string[]
     + `${goneAt < 0 ? 'some still lying' : `all gone ${(goneAt / 60).toFixed(1)} s after it broke`}; `
     + `the frame's draws ${drawsStanding} with it standing, ${drawsDown} with its pieces down`);
   if (most > MOST_PIECES) problems.push(`debris: a broken wall left ${most} pieces (at most ${MOST_PIECES})`);
-  if (thickest > STAKE_THICK) problems.push(`debris: a piece ${cm(thickest)} thick, thicker than a stake (${cm(STAKE_THICK)}): ${thickestIs}, seen on frames ${bigFrames.slice(0, 6).join(', ')}${bigFrames.length > 6 ? ` and ${bigFrames.length - 6} more` : ''}`);
-  if (longest > STAKE_LONG) problems.push(`debris: a piece ${cm(longest)} long, longer than a stake (${cm(STAKE_LONG)})`);
-  if (farthest > MOST_FROM_LINE) problems.push(`debris: a piece came to rest ${farthest.toFixed(2)} m from the wall (at most ${MOST_FROM_LINE})`);
-  if (goneAt < 0 || goneAt > GONE_IN * 60) problems.push(`debris: its pieces still lay ${GONE_IN} s after it broke`);
-  if (!most) problems.push('debris: the broken wall left nothing at all (its pieces not drawn, or the break not seen)');
+  if (thickest > STAKE_THICK)
+    problems.push(
+      `debris: a piece ${cm(thickest)} thick, thicker than a stake (${cm(STAKE_THICK)}): ${
+        thickestIs
+      }, seen on frames ${
+        bigFrames.slice(0, 6).join(', ')
+      }${
+        bigFrames.length > 6 ? ` and ${bigFrames.length - 6} more` : ''
+      }`
+    );
+  if (longest > STAKE_LONG)
+    problems.push(`debris: a piece ${cm(longest)} long, longer than a stake (${cm(STAKE_LONG)})`);
+  if (farthest > MOST_FROM_LINE)
+    problems.push(
+      `debris: a piece came to rest ${farthest.toFixed(2)} m from the wall (at most ${MOST_FROM_LINE})`
+    );
+  if (goneAt < 0 || goneAt > GONE_IN * 60)
+    problems.push(`debris: its pieces still lay ${GONE_IN} s after it broke`);
+  if (!most)
+    problems.push('debris: the broken wall left nothing at all (its pieces not drawn, or the break not seen)');
   if (said.length) problems.push(`debris: the renderer said while it fell: ${said.slice(0, 3).join(' | ')}`);
   if (undrawnNew.size) problems.push(`debris: the engine left undrawn: ${[...undrawnNew].join(', ')}`);
   if (!bridge) problems.push('debris: no engine to draw it (RUST.bridge)');

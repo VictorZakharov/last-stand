@@ -8,6 +8,7 @@ import { webGpuPixels } from './pixels';
 import { boxOf, type Lab, type Pictured, type Report } from './lab';
 import { frameRect } from '../../../src/core/renderer';
 
+/** Frame pacing and recording settings for holding Abandon run. */
 export interface HoldFilmOptions {
   hand: Hand;
   frameMs: number;
@@ -72,6 +73,7 @@ function framesOf(shots: Shot[], rate: number): Pictured[] {
   return frames;
 }
 
+/** Film the hold interaction at a reduced frame rate. */
 export async function holdFilm(
   lab: Lab, { hand, frameMs, busy, rate, label, hint }: HoldFilmOptions,
 ): Promise<Report> {

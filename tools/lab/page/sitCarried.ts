@@ -47,6 +47,7 @@ const RETURNED_MOST = 10;
 /** how far a held piece may turn in the hand holding it while it's held (degrees), and slide in it (m): a loose
  *  grip's give */
 export const IN_HAND_MOST = 20;
+/** Maximum allowed slide of a carried item during the sit. */
 export const SLID_MOST = 0.05;
 /** a frame's turn (degrees) or slide (m) in the hand under this is the grip's own fitting, and isn't counted: added
  *  up, a weapon held still in the hand read 830 degrees and 23 m over a walk to a log and a sit */
@@ -222,7 +223,8 @@ export class Carried {
   }
 
   /** Each piece the pose moved (held at some frame, or taken from where it hangs), and what it did: its mesh that
-   *  went furthest on its own, and its worst jump. A piece worn on a strap (`userData.wornOnStrap` on it or over it: the
+   *  went furthest on its own, and its worst jump. A piece worn on a strap
+   * (`userData.wornOnStrap` on it or over it: the
    *  ranger's quiver, tipped back off the floor as he sits) swings there with no hand on it, and is judged by its
    *  jumps alone. */
   findings(): CarriedFinding[] {
@@ -253,9 +255,11 @@ export class Carried {
  * before `each` takes it). Each frame adds the lesser of its move in the world and its move in the hand's frame: a
  * piece moved with the hand moves in the world alone, and a palm moved over a piece that stands still moves in the
  * hand's frame alone (a palm going onto a pommel), but a piece turned or pulled through the fist does both. Its slide
- * is its own middle's (its group's origin): its corners' went round with its turn. Let go of, it's taken afresh. A piece
+ * is its own middle's (its group's origin): its corners' went round with
+ * its turn. Let go of, it's taken afresh. A piece
  * turning on its own mount (a staff's crystal, `userData.sitAnimated`) is passed over, and so is a two-hander tipped
- * upright on its far end on the ground as his hand turns round it (`userData.tipping`), the one turn in his hand there is.
+ * upright on its far end on the ground as his hand turns round it
+ * (`userData.tipping`), the one turn in his hand there is.
  */
 function followInHand(each: Followed, held: boolean, quaternion: Quat, frame: string): void {
   const { mesh, joint, group } = each.part;
@@ -503,7 +507,8 @@ function pieceBox(group: Node): Box3 {
 }
 
 /** The pieces a palm is on now: of those hung from a hand, any whose mesh a palm is within `HELD_WITHIN` of; a piece
- *  strapped to the forearm (`userData.strapped`, a shield) the wrist or the forearm's middle too. (A shield on a forearm
+ *  strapped to the forearm (`userData.strapped`, a shield) the wrist or
+ * the forearm's middle too. (A shield on a forearm
  *  resting on his knee, the palm turned down off it, read "moved 50 cm with no hand on it", following the arm.) */
 function heldPieces(lab: Lab, parts: Part[]): Set<Node> {
   const palms = palmsOf(lab);

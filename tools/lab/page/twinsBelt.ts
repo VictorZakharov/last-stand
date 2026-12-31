@@ -38,7 +38,14 @@ import { telegraphShare } from '../../../src/entities/bossKit';
 import { inObstacle } from '../../../src/world/collision';
 import { lineClear } from '../../../src/world/navigation';
 import { costInTurns, sure } from './gpuTurns';
-import { BOMB_HOLD, SKULLS_THROWN, SKULL_KINDS, skullFlight, type SkullKind, type SkullThrown } from '../../../src/entities/twinSkulls';
+import {
+  BOMB_HOLD,
+  SKULLS_THROWN,
+  SKULL_KINDS,
+  skullFlight,
+  type SkullKind,
+  type SkullThrown,
+} from '../../../src/entities/twinSkulls';
 import { keepWhole, pairAt, standIn } from './twins';
 import { faceCamera, saveCamera, setView, type ViewMode } from '../../../src/core/renderer';
 import { beltSkullMesh, beltSkullTriangles } from '../../../src/entities/models/beltSkull';
@@ -125,7 +132,8 @@ function beltShown(twins: Enemy[], mismatches: string[]): void {
     for (const kind of SKULL_KINDS) {
       const held = heldBy(twin, kind);
       const shown = shownOn(twin, kind);
-      if (held !== shown) mismatches.push(`${twin.type} ${kind}: ${shown} shown, ${held} held at ${fixed(G.time, 1)} s`);
+      if (held !== shown)
+        mismatches.push(`${twin.type} ${kind}: ${shown} shown, ${held} held at ${fixed(G.time, 1)} s`);
     }
   }
 }
@@ -140,8 +148,9 @@ async function beltFight(lab: Lab): Promise<{ throws: Map<number, Throws>; misma
   const mismatches: string[] = [];
   const hits: Hit[] = [];
   SKULLS_THROWN.length = 0;
-  setFxSink((name) => {
-    if (name === 'slam' || name === 'twinCharge' || name === 'skullVolley') hits.push({ t: G.time, what: name, holds: 0 });
+  setFxSink(name => {
+    if (name === 'slam' || name === 'twinCharge' || name === 'skullVolley')
+      hits.push({ t: G.time, what: name, holds: 0 });
   });
   try {
     const frames = BELT_FIGHT * FPS;
@@ -164,7 +173,11 @@ async function beltFight(lab: Lab): Promise<{ throws: Map<number, Throws>; misma
     mine.out.push(thrown.gone ?? Infinity);
     const t = thrown.kind === 'bomb' ? thrown.blast?.t : thrown.landed?.t;
     const bomb = thrown.kind === 'bomb';
-    hits.push({ t: t ?? Infinity, what: `${thrown.kind} ${bomb ? 'blast' : 'landing'}`, holds: bomb ? SHIPPED.stun : 0 });
+    hits.push({
+      t: t ?? Infinity,
+      what: `${thrown.kind} ${bomb ? 'blast' : 'landing'}`,
+      holds: bomb ? SHIPPED.stun : 0,
+    });
   }
   return { throws, mismatches, hits };
 }
@@ -173,11 +186,14 @@ async function beltFight(lab: Lab): Promise<{ throws: Map<number, Throws>; misma
  *  (it landed as it was thrown) and draws black boxes through the bloom. */
 function judgeFlights(lines: string[], problems: string[]): void {
   const finite = (...values: number[]): boolean => values.every(Number.isFinite);
-  const bad = SKULLS_THROWN.filter((s) => !finite(s.from.x, s.from.z, s.flight, s.to.x, s.to.z));
-  const early = SKULLS_THROWN.filter((s) => s.landed && Math.abs(s.landed.t - s.at - s.flight) > FUSE_SLACK);
-  const flights = SKULLS_THROWN.map((s) => s.flight);
-  lines.push(`belt: ${SKULLS_THROWN.length} throws, ${bad.length} with a start or flight not finite, `
-    + `${early.length} landing off their flight (flights ${fixed(Math.min(...flights))} to ${fixed(Math.max(...flights))} s)`);
+  const bad = SKULLS_THROWN.filter(s => !finite(s.from.x, s.from.z, s.flight, s.to.x, s.to.z));
+  const early = SKULLS_THROWN.filter(s => s.landed && Math.abs(s.landed.t - s.at - s.flight) > FUSE_SLACK);
+  const flights = SKULLS_THROWN.map(s => s.flight);
+  lines.push(
+    `belt: ${SKULLS_THROWN.length} throws, ${bad.length} with a start or flight not finite, ` +
+      `${early.length} landing off their flight (flights ${fixed(Math.min(...flights))} to ` +
+      `${fixed(Math.max(...flights))} s)`
+  );
   if (bad.length) problems.push(`belt: ${bad.length} throws had a start or flight that wasn't finite`);
   if (early.length) problems.push(`belt: ${early.length} throws landed off their flight's time`);
 }
@@ -186,12 +202,18 @@ function judgeFlights(lines: string[], problems: string[]): void {
 function judgeThrows(name: string, mine: Throws, lines: string[], problems: string[]): void {
   const gaps = mine.at.slice(1).map((at, i) => at - mine.at[i]);
   const early = mine.at.slice(1).filter((at, i) => at < mine.out[i]);
-  lines.push(`belt: ${name} threw ${mine.at.length} (at ${mine.at.map((t) => fixed(t, 1)).join(', ')} s), `
-    + `the least gap ${gaps.length ? fixed(Math.min(...gaps), 1) : '-'} s`);
-  if (mine.at.length > SHIPPED.skulls) problems.push(`belt: ${name} threw ${mine.at.length}, past its belt's ${SHIPPED.skulls}`);
-  if (mine.at.length < SHIPPED.skulls) problems.push(`belt: ${name} threw only ${mine.at.length} of ${SHIPPED.skulls}`);
-  if (gaps.some((gap) => gap < SHIPPED.every - FUSE_SLACK)) {
-    problems.push(`belt: ${name} threw again ${fixed(Math.min(...gaps), 1)} s after its last, inside its ${SHIPPED.every} s`);
+  lines.push(
+    `belt: ${name} threw ${mine.at.length} (at ${mine.at.map(t => fixed(t, 1)).join(', ')} s), ` +
+      `the least gap ${gaps.length ? fixed(Math.min(...gaps), 1) : '-'} s`
+  );
+  if (mine.at.length > SHIPPED.skulls)
+    problems.push(`belt: ${name} threw ${mine.at.length}, past its belt's ${SHIPPED.skulls}`);
+  if (mine.at.length < SHIPPED.skulls)
+    problems.push(`belt: ${name} threw only ${mine.at.length} of ${SHIPPED.skulls}`);
+  if (gaps.some(gap => gap < SHIPPED.every - FUSE_SLACK)) {
+    problems.push(
+      `belt: ${name} threw again ${fixed(Math.min(...gaps), 1)} s after its last, inside its ${SHIPPED.every} s`
+    );
   }
   if (early.length) problems.push(`belt: ${name} threw ${early.length} while its last was still out`);
 }
@@ -206,11 +228,15 @@ function judgeBeat(hits: Hit[], lines: string[], problems: string[]): void {
     const gap = sorted[i].t - (sorted[i - 1].t + sorted[i - 1].holds);
     if (gap >= least) continue;
     least = gap;
-    pair = `${sorted[i - 1].what} at ${fixed(sorted[i - 1].t, 2)} s and ${sorted[i].what} at ${fixed(sorted[i].t, 2)} s`;
+    pair = `${sorted[i - 1].what} at ${fixed(sorted[i - 1].t, 2)} s and ${sorted[i].what} at ` +
+      `${fixed(sorted[i].t, 2)} s`;
   }
-  lines.push(`belt: ${sorted.length} warned hits of the pair, the closest two ${fixed(least)} s apart, a bomb's from `
-    + `its stun's end (${pair}; their beat ${SHIPPED.beat} s)`);
-  if (least < SHIPPED.beat - BEAT_SLACK) problems.push(`belt: two of the pair's warned hits came ${fixed(least)} s apart (${pair})`);
+  lines.push(
+    `belt: ${sorted.length} warned hits of the pair, the closest two ${fixed(least)} s apart, a bomb's from ` +
+      `its stun's end (${pair}; their beat ${SHIPPED.beat} s)`
+  );
+  if (least < SHIPPED.beat - BEAT_SLACK)
+    problems.push(`belt: two of the pair's warned hits came ${fixed(least)} s apart (${pair})`);
 }
 
 /** `belt`: the pair's throws through a fight, its models' ropes against its belts, and their warned hits' beat. */
@@ -228,7 +254,8 @@ export async function belt(lab: Lab, options: TwinsOptions, lines: string[], pro
     judgeThrows('Reliquary', reliquaryThrows, lines, problems);
     judgeFlights(lines, problems);
     lines.push(`belt: the ropes against the belts, read every 10 frames: ${mismatches.length} apart`);
-    if (mismatches.length) problems.push(`belt: a model's rope showed other than its belt (${mismatches.slice(0, 3).join('; ')})`);
+    if (mismatches.length)
+      problems.push(`belt: a model's rope showed other than its belt (${mismatches.slice(0, 3).join('; ')})`);
     judgeBeat(hits, lines, problems);
   } finally {
     TWINS.belt.skulls = SHIPPED.skulls;
@@ -271,7 +298,8 @@ class Lying {
   /** The skull judged: lying where it landed every frame its effect lasted. */
   judge(part: string, label: string, lines: string[], problems: string[]): void {
     lines.push(`${part}: ${label}: its skull lay where it landed ${this.laid} of ${this.frames} frames`);
-    if (!this.frames || this.laid < this.frames) problems.push(`${part}: ${label}: its skull lying ${this.laid} of ${this.frames} frames`);
+    if (!this.frames || this.laid < this.frames)
+      problems.push(`${part}: ${label}: its skull lying ${this.laid} of ${this.frames} frames`);
   }
 }
 
@@ -303,9 +331,12 @@ function judgeLanding(blast: Blast, lines: string[], problems: string[]): void {
   const ring = thrown.ring.position;
   const off = Math.hypot(thrown.landed!.x - ring.x, thrown.landed!.z - ring.z);
   const fuse = thrown.blast!.t - thrown.landed!.t;
-  lines.push(`bomb: landed ${fixed(off, 3)} m from its ring, burst ${fixed(fuse)} s after (its fuse ${SHIPPED.fuse} s)`);
+  lines.push(
+    `bomb: landed ${fixed(off, 3)} m from its ring, burst ${fixed(fuse)} s after (its fuse ${SHIPPED.fuse} s)`
+  );
   if (off > 0.05) problems.push(`bomb: it landed ${fixed(off, 2)} m off its ring`);
-  if (Math.abs(fuse - SHIPPED.fuse) > FUSE_SLACK) problems.push(`bomb: it burst ${fixed(fuse)} s after landing, not ${SHIPPED.fuse}`);
+  if (Math.abs(fuse - SHIPPED.fuse) > FUSE_SLACK)
+    problems.push(`bomb: it burst ${fixed(fuse)} s after landing, not ${SHIPPED.fuse}`);
 }
 
 /** The blast's hold on the hero standing still: hurt once, stunned its stun's seconds where he stands. */
@@ -314,8 +345,10 @@ function judgeStun(label: string, blast: Blast, lines: string[], problems: strin
   const moved = Math.hypot(to.x - from.x, to.z - from.z);
   const struck = thrown.struck.at(-1);
   const held = blast.stunFor;
-  lines.push(`bomb: ${label}: hurt ${blast.hurts.length} time(s), stunned ${fixed(held)} s (its stun ${SHIPPED.stun} s), `
-    + `moved ${fixed(moved)} m`);
+  lines.push(
+    `bomb: ${label}: hurt ${blast.hurts.length} time(s), stunned ${fixed(held)} s (its stun ${SHIPPED.stun} s), ` +
+      `moved ${fixed(moved)} m`
+  );
   if (blast.hurts.length !== 1) problems.push(`bomb: ${label}: hurt ${blast.hurts.length} times by one blast`);
   if (!struck?.stunned || Math.abs(held - SHIPPED.stun) > STUN_SLACK) {
     problems.push(`bomb: ${label}: stunned ${fixed(held)} s, not ${SHIPPED.stun}`);
@@ -366,7 +399,12 @@ async function cloudThroughStun(lab: Lab, slab: Enemy, reliquary: Enemy): Promis
 async function shieldedBlast(lab: Lab, options: TwinsOptions): Promise<{ stunned: boolean; shielded: boolean } | null> {
   if (G.player.cls.id !== 'warrior') return null;
   await standIn(lab, options.fixture, 'crypt');
-  await lab.setup({ ...options.fixture, gear: 'shield', at: [G.player.pos.x, G.player.pos.z], facing: G.player.facing });
+  await lab.setup({
+    ...options.fixture,
+    gear: 'shield',
+    at: [G.player.pos.x, G.player.pos.z],
+    facing: G.player.facing,
+  });
   const { slab } = await pairAt(lab, 14, false);
   const ahead = new Vec3(Math.sin(G.player.facing), 0, Math.cos(G.player.facing)).multiplyScalar(1.5);
   const at = G.player.pos.clone().add(ahead);
@@ -402,10 +440,13 @@ export async function bomb(lab: Lab, options: TwinsOptions, lines: string[], pro
     const pairs = await bombsInRest(lab, slab);
     const restLeft = SHIPPED.stun + SHIPPED.rest - (pairs.second.blast!.t - pairs.first.blast!.t);
     const twice = Boolean(pairs.second.struck.at(-1)?.stunned);
-    lines.push(`bomb: a second bursting ${fixed(restLeft)} s before the first stun's rest was out: hurt `
-      + `${pairs.second.struck.length} time(s), stunned again: ${twice}`);
-    if (twice) problems.push('bomb: a second bomb stunned him again within the first\'s rest');
-    if (restLeft <= 0 || !pairs.second.struck.length) problems.push('bomb: the second bomb missed the rest, so it judged nothing');
+    lines.push(
+      `bomb: a second bursting ${fixed(restLeft)} s before the first stun's rest was out: hurt ` +
+        `${pairs.second.struck.length} time(s), stunned again: ${twice}`
+    );
+    if (twice) problems.push("bomb: a second bomb stunned him again within the first's rest");
+    if (restLeft <= 0 || !pairs.second.struck.length)
+      problems.push('bomb: the second bomb missed the rest, so it judged nothing');
     // a cloud on him through a stun
     await standIn(lab, options.fixture, 'crypt');
     const pair = await pairAt(lab, 14, false);
@@ -418,16 +459,20 @@ export async function bomb(lab: Lab, options: TwinsOptions, lines: string[], pro
     if (!shield) lines.push('bomb: a raised shield: this hero has none (`--class warrior`)');
     else {
       lines.push(`bomb: a raised shield turned to it: took it ${shield.shielded}, stunned ${shield.stunned}`);
-      if (!shield.shielded || shield.stunned) problems.push('bomb: a raised shield turned to the blast let the stun through');
+      if (!shield.shielded || shield.stunned)
+        problems.push('bomb: a raised shield turned to the blast let the stun through');
     }
     // stepped out of its glow as it lies
     await standIn(lab, options.fixture, 'crypt');
     const { slab: again } = await pairAt(lab, 14, false);
     const stepOut = new Vec3(TWINS.bomb.radius + 2, 0, 0);
     const dodged = await bombBeside(lab, again, side.clone().multiplyScalar(-0.5), stepOut);
-    lines.push(`bomb: stepped ${fixed(stepOut.x, 1)} m out of its glow as it lay: hurt ${dodged.hurts.length} time(s), `
-      + `stunned: ${G.player.stunned}`);
-    if (dodged.hurts.length || dodged.thrown.struck.length) problems.push('bomb: it hurt a hero who stepped out of it before it burst');
+    lines.push(
+      `bomb: stepped ${fixed(stepOut.x, 1)} m out of its glow as it lay: hurt ${dodged.hurts.length} time(s), ` +
+        `stunned: ${G.player.stunned}`
+    );
+    if (dodged.hurts.length || dodged.thrown.struck.length)
+      problems.push('bomb: it hurt a hero who stepped out of it before it burst');
   } finally {
     TWINS.bomb.stun = SHIPPED.stun;
     TWINS.bomb.rest = SHIPPED.rest;
@@ -465,16 +510,21 @@ export async function poison(lab: Lab, options: TwinsOptions, lines: string[], p
     const { reliquary } = await pairAt(lab, 14, false);
     const edge = SHIPPED.radius + G.player.radius + 0.3;
     const outside = await cloudOff(lab, reliquary, edge);
-    lines.push(`poison: a cloud ${fixed(edge, 2)} m off, its edge ${SHIPPED.radius} m: hurt ${outside.hurts.length} time(s)`);
+    lines.push(
+      `poison: a cloud ${fixed(edge, 2)} m off, its edge ${SHIPPED.radius} m: hurt ${outside.hurts.length} time(s)`
+    );
     if (outside.hurts.length) problems.push('poison: a cloud hurt a hero outside its edge');
     const inside = await cloudOff(lab, reliquary, 0, options.canary);
     inside.lay.judge('poison', 'through its cloud', lines, problems);
     const ticks = Math.floor(TWINS.poison.life / TWINS.poison.every);
     const most = Math.max(0, ...inside.hurts) / G.player.stats.maxLife;
     const lasted = inside.thrown.gone! - inside.thrown.landed!.t;
-    lines.push(`poison: a cloud on him: hurt ${inside.hurts.length} times (${ticks} ticks in its ${TWINS.poison.life} s), `
-      + `the most ${fixed(most, 3)} of his life a tick, gone ${fixed(lasted)} s after landing`);
-    if (Math.abs(inside.hurts.length - ticks) > 1) problems.push(`poison: ${inside.hurts.length} ticks, not ${ticks}`);
+    lines.push(
+      `poison: a cloud on him: hurt ${inside.hurts.length} times (${ticks} ticks in its ${TWINS.poison.life} s), ` +
+        `the most ${fixed(most, 3)} of his life a tick, gone ${fixed(lasted)} s after landing`
+    );
+    if (Math.abs(inside.hurts.length - ticks) > 1)
+      problems.push(`poison: ${inside.hurts.length} ticks, not ${ticks}`);
     if (most > TICK_MOST) problems.push(`poison: a tick took ${fixed(most, 3)} of his life, a burst not a tick`);
     if (Math.abs(lasted - TWINS.poison.life) > FUSE_SLACK) problems.push(`poison: the cloud lasted ${fixed(lasted)} s`);
   } finally {
@@ -505,7 +555,8 @@ export async function inherit(lab: Lab, options: TwinsOptions, lines: string[], 
   lines.push(`inherit: Slab had ${left} bombs left as he fell; Reliquary holds ${bombs} bombs and ${poisons} poison, `
     + `its ropes show ${shown}`);
   if (slab.alive) problems.push('inherit: Slab never collapsed');
-  if (bombs !== left || poisons !== SHIPPED.skulls) problems.push(`inherit: Reliquary holds ${bombs} bombs and ${poisons} poison`);
+  if (bombs !== left || poisons !== SHIPPED.skulls)
+    problems.push(`inherit: Reliquary holds ${bombs} bombs and ${poisons} poison`);
   if (shownOn(reliquary, 'bomb') !== bombs || shownOn(reliquary, 'poison') !== poisons) {
     problems.push(`inherit: Reliquary's ropes show ${shown}, not its belt`);
   }
@@ -573,10 +624,13 @@ async function gpuCost(lab: Lab, slab: Enemy, reliquary: Enemy, lines: string[],
     lines.push('cost: the GPU\'s time not read (the engine gives no timestamps here)');
     return;
   }
-  lines.push(`cost: the GPU's frame by the engine's clock, ${cost.renders} frames a side: ${fixed(cost.off)} ms with `
-    + `no skull out, ${fixed(cost.on)} with ${theirs.length} of their meshes (2 skulls, their glows): `
-    + `${fixed(cost.takes)} ± ${fixed(cost.error)} ms`);
-  if (sure(cost) && cost.takes > GPU_MOST) problems.push(`cost: the skulls out took ${fixed(cost.takes)} ms of the GPU`);
+  lines.push(
+    `cost: the GPU's frame by the engine's clock, ${cost.renders} frames a side: ${fixed(cost.off)} ms with ` +
+      `no skull out, ${fixed(cost.on)} with ${theirs.length} of their meshes (2 skulls, their glows): ` +
+      `${fixed(cost.takes)} ± ${fixed(cost.error)} ms`
+  );
+  if (sure(cost) && cost.takes > GPU_MOST)
+    problems.push(`cost: the skulls out took ${fixed(cost.takes)} ms of the GPU`);
 }
 
 // --- pictures ---------------------------------------------------------------------------------------------
@@ -602,7 +656,14 @@ async function skullShots(lab: Lab, lines: string[]): Promise<Pictured[]> {
   skull.rotation.y = facing + Math.PI;
   G.scene.add(skull);
   const light = { x: at.x - ahead.x * 0.8, y: at.y + LONE_LIGHT.above, z: at.z - ahead.z * 0.8 };
-  flash({ color: LONE_LIGHT.color, intensity: LONE_LIGHT.intensity, distance: LONE_LIGHT.distance, life: 0.2, hold: 30, pos: light });
+  flash({
+    color: LONE_LIGHT.color,
+    intensity: LONE_LIGHT.intensity,
+    distance: LONE_LIGHT.distance,
+    life: 0.2,
+    hold: 30,
+    pos: light,
+  });
   lines.push(`belt skull: ${beltSkullTriangles()} triangles (its skull, jaw, two eyes and ring)`);
   const moments: Pictured[] = [];
   try {
@@ -662,14 +723,16 @@ const QUARTER = 0.75;
  *  between the side camera and him, and every picture was its back; within the chain's reach, so the chain holds */
 const BROTHER_BEHIND = 5;
 
-/** A throw from the side: Slab made to throw at the hero, pictured at its unhook, wind-up, release, flight and landing. */
+/** A throw from the side: Slab made to throw at the hero, pictured at its
+ * unhook, wind-up, release, flight and landing. */
 async function throwStrip(lab: Lab, slab: Enemy, reliquary: Enemy): Promise<Pictured[]> {
   const behind = new Vec3(slab.pos.x - G.player.pos.x, 0, slab.pos.z - G.player.pos.z).normalize();
   reliquary.pos.copy(slab.pos).addScaledVector(behind, BROTHER_BEHIND);
   reliquary.dazed = 1e4;
   const moments: Pictured[] = [];
   const share = (): number => (slab.action ? slab.action.t / slab.action.dur : -1);
-  // (each view turned as the hero faces: turned on Slab first, `left` sees his throwing arm from the side of his throw's line)
+  // (each view turned as the hero faces: turned on Slab first, `left` sees
+  // his throwing arm from the side of his throw's line)
   const side = (label: string, note: string): void => {
     G.player.facing = Math.atan2(slab.pos.x - G.player.pos.x, slab.pos.z - G.player.pos.z);
     moments.push(lab.picture(label, ['left'], [note], { at: slab.pos.clone().setY(2.8), distance: 12 }));
@@ -777,7 +840,11 @@ async function floorShots(lab: Lab, options: TwinsOptions): Promise<Pictured[]> 
       await lab.step(3, keepWhole);
       moments.push(await lab.screen(`3b blast (${view})`, ['its blast: a soft swell, a few large shards']));
       await lab.step(20, keepWhole);
-      moments.push(await lab.screen(`3c stunned (${view})`, [`the hero stunned ${TWINS.bomb.stun} s where he stood, stars over his head`]));
+      moments.push(
+        await lab.screen(`3c stunned (${view})`, [
+          `the hero stunned ${TWINS.bomb.stun} s where he stood, stars over his head`,
+        ])
+      );
       await lab.until(() => !G.player.stunned, 3 * FPS, 'the stun never ended', keepWhole);
       G.player.pos.copy(home);
       await lab.step(2, keepWhole);
@@ -785,8 +852,17 @@ async function floorShots(lab: Lab, options: TwinsOptions): Promise<Pictured[]> 
       const poison = throwAt(reliquary, 'poison', cloudAt.x, cloudAt.z, 0);
       await lab.until(() => !!poison.landed, 3 * FPS, 'the poison never landed', keepWhole);
       await lab.step(FPS, keepWhole);
-      moments.push(await lab.screen(`4 poison cloud (${view})`, ['the poison skull in its cloud, its gas out of its eyes and jaw']));
-      await lab.until(() => poison.gone !== undefined, (TWINS.poison.life + 1) * FPS, 'the cloud never went', keepWhole);
+      moments.push(
+        await lab.screen(`4 poison cloud (${view})`, [
+          'the poison skull in its cloud, its gas out of its eyes and jaw',
+        ])
+      );
+      await lab.until(
+        () => poison.gone !== undefined,
+        (TWINS.poison.life + 1) * FPS,
+        'the cloud never went',
+        keepWhole
+      );
     }
   } finally {
     setView('top');
@@ -804,6 +880,10 @@ async function survivorShot(lab: Lab, slab: Enemy, reliquary: Enemy): Promise<Pi
   await lab.step(60, keepWhole);
   const hip = new Vec3(reliquary.pos.x, reliquary.height * 0.36, reliquary.pos.z);
   G.player.facing = Math.atan2(reliquary.pos.x - G.player.pos.x, reliquary.pos.z - G.player.pos.z);
-  return lab.picture('5 the survivor\'s belts', ['back', 'right'], ['Reliquary alone, its own poison and its brother\'s bombs'],
-    { at: hip, distance: 5 });
+  return lab.picture(
+    "5 the survivor's belts",
+    ['back', 'right'],
+    ["Reliquary alone, its own poison and its brother's bombs"],
+    { at: hip, distance: 5 }
+  );
 }

@@ -48,6 +48,7 @@ function drawnIn(lab: Lab, seat: Seat): boolean {
   return down && seat.entry?.slide?.position.z === 0;
 }
 
+/** Request for a high-backed chess chair check. */
 export interface ChairAsked {
   /** pictured, or only read */
   pictured: boolean;

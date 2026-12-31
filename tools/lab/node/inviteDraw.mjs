@@ -87,15 +87,21 @@ async function drawnOnFullScreen(game, found, dir) {
   }
   const back = await page(game, 'screenNow');
   const same = back.width === was.width && back.height === was.height && back.ratio === was.ratio;
-  found.expect(same, `the screen after the full screen's stroke is ${JSON.stringify(back)}, was ${JSON.stringify(was)}`);
+  found.expect(
+    same,
+    `the screen after the full screen's stroke is ${JSON.stringify(back)}, was ${JSON.stringify(was)}`
+  );
 }
 
 /** Drawing turned on, a stroke drawn, read by `look` and seen in a picture; cleared; one more left for the kick. */
 export async function drawnForTheAgent(game, found, link, dir) {
   await game.press('draw');
   const on = await page(game, 'drawState');
-  found.say(`draw: the badge's button reads "${on.button}", the canvas ${on.on ? 'takes the pointer' : 'does NOT take the pointer'}`);
-  found.expect(on.on && on.button === 'Drawing', 'the badge\'s Draw didn\'t turn drawing on');
+  found.say(
+    `draw: the badge's button reads "${on.button}", the canvas ` +
+    `${on.on ? 'takes the pointer' : 'does NOT take the pointer'}`
+  );
+  found.expect(on.on && on.button === 'Drawing', "the badge's Draw didn't turn drawing on");
 
   const [width, height] = on.screen;
   const from = [Math.round(FROM[0] * width), Math.round(FROM[1] * height)];
@@ -103,28 +109,52 @@ export async function drawnForTheAgent(game, found, link, dir) {
   await page(game, 'drawStroke', { from, to });
   const seen = await game.whileStepping(link.step('look'));
   const stroke = seen.drawn?.[0];
-  found.say(`look: ${seen.drawn?.length ?? 'no'} stroke(s), the first's box ${JSON.stringify(stroke?.box)} of ${stroke?.points} points, `
-    + `drawn from ${from} to ${to}; under its end ${stroke?.end ? stroke.end.object : 'nothing'}`);
+  found.say(
+    `look: ${seen.drawn?.length ?? 'no'} stroke(s), the first's box ${JSON.stringify(stroke?.box)} of ` +
+    `${stroke?.points} points, ` +
+      `drawn from ${from} to ${to}; under its end ${stroke?.end ? stroke.end.object : 'nothing'}`
+  );
   found.expect(seen.drawn?.length === 1, `look lists ${seen.drawn?.length} strokes after one was drawn`);
   const wanted = [from[0], from[1], to[0], to[1]];
   const boxed = stroke && stroke.box.every((edge, i) => Math.abs(edge - wanted[i]) <= BOX_SLACK);
-  found.expect(Boolean(boxed), `the stroke's box in look is ${JSON.stringify(stroke?.box)}, drawn at ${JSON.stringify(wanted)}`);
-  found.expect(Boolean(stroke && 'middle' in stroke && 'end' in stroke), 'look says nothing of what is under the stroke');
+  found.expect(
+    Boolean(boxed),
+    `the stroke's box in look is ${JSON.stringify(stroke?.box)}, drawn at ${JSON.stringify(wanted)}`
+  );
+  found.expect(
+    Boolean(stroke && 'middle' in stroke && 'end' in stroke),
+    'look says nothing of what is under the stroke'
+  );
 
   // (the canary: the picture asked for plain, which the check must catch)
-  const shown = await game.whileStepping(link.step('picture', { side: SIDE, format: 'png', plain: found.canary }), true);
+  const shown = await game.whileStepping(
+    link.step('picture', { side: SIDE, format: 'png', plain: found.canary }),
+    true
+  );
   const plain = await game.whileStepping(link.step('picture', { side: SIDE, format: 'png', plain: true }), true);
   writeFileSync(join(dir, '3b-drawn.png'), Buffer.from(shown.data, 'base64'));
   const red = { shown: await redOf(game, shown), plain: await redOf(game, plain) };
-  found.say(`picture: ${red.shown} of the drawing's red pixels along the stroke (it says ${shown.drawn} drawn), `
-    + `${red.plain} asked for plain (it says ${plain.drawn})`);
-  found.expect(red.shown >= RED_LEAST && shown.drawn === 1, `the picture of his view has ${red.shown} red pixels along the stroke`, 'plain');
-  found.expect(red.plain < RED_LEAST / 4 && plain.drawn === 0, `a picture asked for plain has ${red.plain} red pixels along the stroke`);
+  found.say(
+    `picture: ${red.shown} of the drawing's red pixels along the stroke (it says ${shown.drawn} drawn), ` +
+      `${red.plain} asked for plain (it says ${plain.drawn})`
+  );
+  found.expect(
+    red.shown >= RED_LEAST && shown.drawn === 1,
+    `the picture of his view has ${red.shown} red pixels along the stroke`,
+    'plain'
+  );
+  found.expect(
+    red.plain < RED_LEAST / 4 && plain.drawn === 0,
+    `a picture asked for plain has ${red.plain} red pixels along the stroke`
+  );
 
   await game.press('clear');
   const cleared = await game.whileStepping(link.step('look'));
   const afterClear = await page(game, 'drawState');
-  found.say(`clear: look lists ${cleared.drawn?.length} strokes, Clear ${afterClear.clear ? 'still offered' : 'gone'}, drawing ${afterClear.on ? 'on' : 'off'}`);
+  found.say(
+    `clear: look lists ${cleared.drawn?.length} strokes, Clear ${afterClear.clear ? 'still offered' : 'gone'}` +
+    `, drawing ${afterClear.on ? 'on' : 'off'}`
+  );
   found.expect(cleared.drawn?.length === 0 && !afterClear.clear, 'Clear left a stroke, or its button');
 
   await page(game, 'drawKey', { code: 'F6' });
@@ -148,6 +178,8 @@ export async function drawnForTheAgent(game, found, link, dir) {
 /** After the kick: drawing off, nothing of it left on screen. */
 export async function drawingEnded(game, found) {
   const state = await page(game, 'drawState');
-  found.say(`after the kick: drawing ${state.on ? 'still on' : 'off'}, its canvas ${state.shown ? 'still shown' : 'hidden'}`);
+  found.say(
+    `after the kick: drawing ${state.on ? 'still on' : 'off'}, its canvas ${state.shown ? 'still shown' : 'hidden'}`
+  );
   found.expect(!state.on && !state.shown, 'the drawing outlived the agent');
 }

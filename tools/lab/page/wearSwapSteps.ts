@@ -16,6 +16,7 @@ export const PIECES = {
   helm: ['head', 'Helm'],
   otherHelm: ['head', 'Greathelm'],
 } as const satisfies Record<string, readonly [Slot, string]>;
+/** Warrior equipment selected for a drag step. */
 export type Piece = keyof typeof PIECES;
 
 /** An end of a drag or a click: an equipment slot, or the inventory's target cell. */
@@ -52,6 +53,7 @@ export interface Step {
 /** a warrior's sword and shield worn */
 const SWORD_AND_SHIELD = { weapon: 'sword', offhand: 'shield' } as const;
 
+/** Order of equipment changes with a full inventory. */
 export const STEPS: Step[] = [
   {
     name: 'a worn helm dragged onto a stored helm, the inventory full: the two change places',

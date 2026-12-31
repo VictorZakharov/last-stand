@@ -231,10 +231,15 @@ export function gpuHeld() {
       return result;
     };
   };
-  keep('createTexture', 'texture', (descriptor) => {
-    const size = Array.isArray(descriptor.size) ? descriptor.size : [descriptor.size.width,
-      descriptor.size.height ?? 1, descriptor.size.depthOrArrayLayers ?? 1];
-    return { label: descriptor.label ?? '', what: `${size.join('x')} ${descriptor.format}`, bytes: bytesOf(descriptor) };
+  keep('createTexture', 'texture', descriptor => {
+    const size = Array.isArray(descriptor.size)
+      ? descriptor.size
+      : [descriptor.size.width, descriptor.size.height ?? 1, descriptor.size.depthOrArrayLayers ?? 1];
+    return {
+      label: descriptor.label ?? '',
+      what: `${size.join('x')} ${descriptor.format}`,
+      bytes: bytesOf(descriptor),
+    };
   });
   keep('createBuffer', 'buffer', (descriptor) => ({ label: descriptor.label ?? '', what: 'buffer',
     bytes: descriptor.size ?? 0 }));

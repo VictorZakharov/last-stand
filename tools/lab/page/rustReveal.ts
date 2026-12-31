@@ -65,7 +65,8 @@ async function waitsForItsPipelines(lab: Lab): Promise<Checked> {
     await lab.step(SETTLE_FRAMES);
     const after = await pixelsIn(lab, undefined, 'reveal: its pipelines ready');
     const back = apartShare(whole, after);
-    if (!asked) return failed('the frame asked for no new pipeline with the depth drawn first switched: nothing to hold');
+    if (!asked)
+      return failed('the frame asked for no new pipeline with the depth drawn first switched: nothing to hold');
     if (!unready || leftOut < LEFT_OUT_SHARE) {
       return failed(`the canary: with ${asked} new pipelines held back the frame set ${unready} unready and changed `
         + `${percent(leftOut)} of its pixels, as if nothing were left out`);
@@ -94,7 +95,12 @@ function revealAsBooted(): string {
 
 /** A box before the hero of a blending, side and depth no other material has together: a pipeline of its own. */
 export function boxOfItsOwn(): Mesh {
-  const material = new UnlitMaterial({ color: 0x00ffff, blending: AdditiveBlending, side: DoubleSide, depthWrite: true });
+  const material = new UnlitMaterial({
+    color: 0x00ffff,
+    blending: AdditiveBlending,
+    side: DoubleSide,
+    depthWrite: true,
+  });
   const box = new Mesh(shapes.box(0.5, 0.5, 0.5), material);
   const way = new Vec3(Math.sin(G.player.facing), 0, Math.cos(G.player.facing));
   box.position.copy(G.player.pos).addScaledVector(way, 2).setY(0.5);

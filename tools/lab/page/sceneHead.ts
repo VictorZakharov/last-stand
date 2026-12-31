@@ -100,6 +100,7 @@ function rollOf(): number {
 /** frames a jump to the read's first moment is given to be posed */
 const JUMP_POSED = 2;
 
+/** Track head rotation through a scripted scene. */
 export async function headTurns(lab: Lab, hold: (t: number) => void, from: number, to: number): Promise<HeadTurns> {
   const read: HeadTurns = {
     most: 0, mostAt: from, fastest: 0, fastestAt: from, roll: 0, rollAt: from, gearShown: 0, gearFirstAt: -1, frames: 0,

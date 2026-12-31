@@ -1,7 +1,8 @@
 // `lab rust --blended`: what the profiler takes out as "what's blended: smoke, glows, effects" (the shown meshes
 // with a see-through material that aren't cut out, flames or particles), by kind: how many, how the engine draws
 // each (solid with what's opaque, or blended), how many are in view, and how much of the screen their triangles cover,
-// summed, each cut to the screen (2.0: twice the screen's pixels shaded; an instanced mesh's by its box). A phone's profile had 237 of them at 41% of its
+// summed, each cut to the screen (2.0: twice the screen's pixels shaded; an instanced mesh's by its box). A
+// phone's profile had 237 of them at 41% of its
 // frame (TPRV-JMH7) with nothing saying what they were: counted before anything is built for them.
 import {
   AdditiveBlending, Box3, Camera, DoubleSide, Frustum, InstancedMesh, Mat4, Material, Mesh, Node, Sphere, Vec3, World,
@@ -126,7 +127,14 @@ export function blendedSaid(scene: World, camera: Camera): string[] {
     const mesh = object as Mesh;
     if (!countedBlended(mesh) || !mesh.layers.test(camera.layers)) return;
     const seen = inView(mesh, frustum);
-    const drawn = [...new Set([mesh.material].flat().filter((material) => material.transparent).map(drawnAs))].join('+');
+    const drawn = [
+      ...new Set(
+        [mesh.material]
+          .flat()
+          .filter(material => material.transparent)
+          .map(drawnAs)
+      ),
+    ].join('+');
     add(byDraw, drawn, mesh, seen);
     const materials = [...new Set([mesh.material].flat().map((material) => material.name || material.type))];
     const sees = [mesh.material].flat().map((material) => (material as { seeThrough?: SeeThrough }).seeThrough);
@@ -135,9 +143,10 @@ export function blendedSaid(scene: World, camera: Camera): string[] {
     add(kinds, `${drawn}: ${nameOf(mesh)} (${said})`, mesh, seen);
   });
   const line = ([key, kind]: [string, Kind]): string =>
-    `    ${kind.meshes} x ${key}: ${kind.inView} in view, their triangles ${kind.cover.toFixed(2)} of the screen, `
-    + `${Math.round(kind.triangles)} triangles`;
-  const byCover = (a: [string, Kind], b: [string, Kind]): number => b[1].cover - a[1].cover || b[1].meshes - a[1].meshes;
+    `    ${kind.meshes} x ${key}: ${kind.inView} in view, their triangles ${kind.cover.toFixed(2)} of the screen, ` +
+    `${Math.round(kind.triangles)} triangles`;
+  const byCover = (a: [string, Kind], b: [string, Kind]): number =>
+    b[1].cover - a[1].cover || b[1].meshes - a[1].meshes;
   const all = [...byDraw.values()].reduce((sum, kind) => sum + kind.meshes, 0);
   return [
     `  what the profiler takes out as blended: ${all} shown meshes, by how the engine draws them:`,

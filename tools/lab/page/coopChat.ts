@@ -1,6 +1,7 @@
 // `lab coop`'s `chat` scenario (page/coop.ts plays it, node/coopChat.mjs judges it): the guest opens the chat with
 // Enter and says a line holding markup; the host answers, and later says one longer than a message may be; the guest
-// says seven in a breath (more than the burst lets through); then the guest opens the box and shuts it with Esc. Each game records the
+// says seven in a breath (more than the burst lets through); then the guest opens
+// the box and shuts it with Esc. Each game records the
 // chat's lines as its page shows them (each line's name and text, as text), whether its box is open and whether its
 // pause menu is.
 import { G } from '../../../src/state';
@@ -61,12 +62,18 @@ export function chatInput(role: 'host' | 'guest', frame: number): Frame {
   // (Alt pressed and let go in the open box, as a real key on its field: the game must have it held)
   // (read at once: the lab sets the held keys afresh each frame from what its frames hold)
   if (role === 'guest' && frame === ESC_AT.alt && field()) {
-    field()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Alt', code: 'AltLeft', bubbles: true, cancelable: true }));
+    field()!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Alt', code: 'AltLeft', bubbles: true, cancelable: true })
+    );
     altReached = isDown('altleft');
-    field()!.dispatchEvent(new KeyboardEvent('keyup', { key: 'Alt', code: 'AltLeft', bubbles: true, cancelable: true }));
+    field()!.dispatchEvent(
+      new KeyboardEvent('keyup', { key: 'Alt', code: 'AltLeft', bubbles: true, cancelable: true })
+    );
   }
   if (role === 'guest' && frame === ESC_AT.esc && field()) {
-    field()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+    field()!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })
+    );
   }
   return {};
 }
@@ -75,8 +82,16 @@ export function chatInput(role: 'host' | 'guest', frame: number): Frame {
 export interface ShownLine { name: string | null; text: string }
 
 /** The chat as this page shows it this frame: its lines, whether its box is open, and the pause menu's state. */
-export interface ChatSample { lines: ShownLine[]; open: boolean; focused: boolean; menuOpen: boolean; idle?: boolean; alt?: boolean }
+export interface ChatSample {
+  lines: ShownLine[];
+  open: boolean;
+  focused: boolean;
+  menuOpen: boolean;
+  idle?: boolean;
+  alt?: boolean;
+}
 
+/** Read the chat state for comparison with the partner’s page. */
 export function chatNow(): ChatSample {
   const lines = [...(box()?.querySelectorAll<HTMLElement>('.chat-line') ?? [])].map((line) => {
     // (`Name: text`: the name's element holds `Name:`)

@@ -125,8 +125,12 @@ export async function versusShown(canary: boolean, lab: Lab): Promise<Found> {
   if (!status.startsWith('Playing')) found.problems.push('versus: the status line didn\'t say what\'s played');
   const painted = slotsPainted();
   const missing = artMissing();
-  found.lines.push(`versus: ${painted} of ${shown.length} slots painted, every move\'s icon ${missing.length ? `but ${missing.join(', ')}` : 'there'}`);
-  if (!canary && painted !== moves.length) found.problems.push(`versus: ${moves.length - painted} of the witch\'s moves shown with no icon`);
+  found.lines.push(
+    `versus: ${painted} of ${shown.length} slots painted, every move\'s icon ` +
+    `${missing.length ? `but ${missing.join(', ')}` : 'there'}`
+  );
+  if (!canary && painted !== moves.length)
+    found.problems.push(`versus: ${moves.length - painted} of the witch\'s moves shown with no icon`);
   if (missing.length) found.problems.push(`versus: moves named with no icon: ${missing.join(', ')}`);
   return found;
 }

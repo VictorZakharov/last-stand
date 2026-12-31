@@ -4,7 +4,8 @@
 // storage; each one shown rests on its spot's top by its lowest point, its middle on the spot's, within the spot's
 // share of the top, furniture under every corner of it (rays down at its corners meet the top, nothing else first),
 // every part of it on another down to its holder, none in another and none near a trophy's place. The menu opened by E
-// at the curios lectern: a curio from storage put on a spot sends what was there to storage, kept in the profile as saved
+// at the curios lectern: a curio from storage put on a spot sends what was
+// there to storage, kept in the profile as saved
 // and shown in the room; a curio from storage onto an empty spot with the most shown is refused and said; Put away
 // stores one. Pictured: the room from above, the mantel, each bookcase's top and the desk walking up and from above,
 // the menu, each piece shown close up.
@@ -145,9 +146,13 @@ function pieceRead(f: Findings, p: HomePiece, spot: SpotId, trophyAt: Vec3[]): B
   const hanging = hangingParts(p.id);
   const nearest = Math.min(...trophyAt.map((t) => t.distanceTo(middle)));
   const cm = (m: number): string => (m * 100).toFixed(1);
-  f.lines.push(`${p.id} on ${spot}: ${(off * 1000).toFixed(1)} mm off its top, reaching ${cm(along)} cm along it and `
-    + `${cm(deep)} into it of the spot's ${cm(at.room[0] / 2)} and ${cm(at.room[1] / 2)}, ${onTop} of 5 rays on the top, `
-    + `${hanging} parts hanging, ${nearest.toFixed(2)} m from a trophy`);
+  f.lines.push(
+    `${p.id} on ${spot}: ${(off * 1000).toFixed(1)} mm off its top, reaching ${cm(along)} cm along it and ` +
+      `${cm(deep)} into it of the spot's ${cm(at.room[0] / 2)} and ${cm(at.room[1] / 2)}, ${
+        onTop
+      } of 5 rays on the top, ` +
+      `${hanging} parts hanging, ${nearest.toFixed(2)} m from a trophy`
+  );
   if (Math.abs(off) > ON_SPOT) f.problems.push(`the ${p.id} stands ${(off * 1000).toFixed(1)} mm off its spot`);
   const square = Math.abs(Math.sin(at.turn * 2)) < 0.05;
   const [shareAlong, shareDeep] = square ? [at.room[0] / 2, at.room[1] / 2]
@@ -222,7 +227,9 @@ const WALKED_UP: Record<string, { stand: [number, number]; at: [number, number] 
 async function walkedUp(lab: Lab, f: Findings, state: string): Promise<void> {
   for (const [name, { stand, at }] of Object.entries(WALKED_UP)) {
     await standAt(lab, stand[0], stand[1], Math.atan2(at[0] - stand[0], at[1] - stand[1]), 'third');
-    f.moments.push(await lab.screen(`decor-records-third-${name}-${state}`, [`walking up to the ${name}, over the shoulder`]));
+    f.moments.push(
+      await lab.screen(`decor-records-third-${name}-${state}`, [`walking up to the ${name}, over the shoulder`])
+    );
   }
 }
 
@@ -262,9 +269,16 @@ function lecternsPictured(lab: Lab, f: Findings): void {
     const back = new Vec3(reader[0] - at[0], 0, reader[1] - at[2]).normalize();
     aims[`${name} over the shoulder`] = { at: new Vec3(...at), from: back.clone().setY(0.75), distance: 1.5, fov: 45 };
     aims[`${name} from his eyes`] = { at: new Vec3(...at), from: back.clone().setY(0.55), distance: 0.9, fov: 40 };
-    aims[`${name} from above`] = { at: new Vec3(...at), from: back.clone().multiplyScalar(0.3).setY(1), distance: 1.3, fov: 40 };
+    aims[`${name} from above`] = {
+      at: new Vec3(...at),
+      from: back.clone().multiplyScalar(0.3).setY(1),
+      distance: 1.3,
+      fov: 40,
+    };
   }
-  f.moments.push(shot(lab, 'decor-lecterns', ['the curios lectern and the great ledger: the open books, as read'], aims));
+  f.moments.push(
+    shot(lab, 'decor-lecterns', ['the curios lectern and the great ledger: the open books, as read'], aims)
+  );
 }
 
 /** Each piece shown close up, framed on its middle from before it and from over it, turned as it stands. */
@@ -376,7 +390,10 @@ async function dragRead(lab: Lab, f: Findings, canary: boolean): Promise<void> {
   const from = middleOf(cardOf(other));
   await lab.mouseDown(from);
   for (let i = 1; i <= DRAG_MOVES; i++) {
-    await lab.mouseTo({ x: from.x + (corner.x - from.x) * i / DRAG_MOVES, y: from.y + (corner.y - from.y) * i / DRAG_MOVES });
+    await lab.mouseTo({
+      x: from.x + ((corner.x - from.x) * i) / DRAG_MOVES,
+      y: from.y + ((corner.y - from.y) * i) / DRAG_MOVES,
+    });
     await lab.step(1);
   }
   await lab.mouseUp(corner);
@@ -422,11 +439,15 @@ async function chooseFirstRead(lab: Lab, f: Findings, canary: boolean, size: DOM
   const lit = glow.getAnimations().some((a) => a.playState === 'running');
   const stepNow = menu().querySelector('.cu-col-pieces')!.classList.contains('now');
   const moved = JSON.stringify([...arrangementOf(G.profile)]) !== before;
-  f.lines.push(`the menu: ${empty}'s marker clicked with no curio chosen: said "${said()}", the curios' cards `
-    + `${lit ? 'lit' : 'not lit'}, step 1 ${stepNow ? 'lit' : 'not lit'}, ${moved ? 'the arrangement changed' : 'nothing moved'}`);
-  if (!/choose a curio first/i.test(said())) f.problems.push(`a spot clicked first didn't ask for a curio: "${said()}"`);
-  if (!lit) f.problems.push('a spot clicked first left the curios\' column unlit');
-  if (!stepNow) f.problems.push('the curios\' step isn\'t lit with none chosen');
+  f.lines.push(
+    `the menu: ${empty}'s marker clicked with no curio chosen: said "${said()}", the curios' cards ` +
+      `${lit ? 'lit' : 'not lit'}, step 1 ${stepNow ? 'lit' : 'not lit'}, ` +
+      `${moved ? 'the arrangement changed' : 'nothing moved'}`
+  );
+  if (!/choose a curio first/i.test(said()))
+    f.problems.push(`a spot clicked first didn't ask for a curio: "${said()}"`);
+  if (!lit) f.problems.push("a spot clicked first left the curios' column unlit");
+  if (!stepNow) f.problems.push("the curios' step isn't lit with none chosen");
   if (moved) f.problems.push('an empty spot clicked with no curio chosen changed the arrangement');
   const box = boxOf(menu().querySelector('.cu-box')!);
   if (Math.abs(box.width - size.width) > 1 || Math.abs(box.height - size.height) > 1) {
@@ -522,12 +543,16 @@ async function menuUsed(lab: Lab, f: Findings, canary: boolean): Promise<void> {
     saveProfile(G.profile);
   }
   const saved = arrangementOf(loadProfile(G.profile.classId));
-  const shownPiece = homeDecor().find((p) => p.id === piece)!;
-  f.lines.push(`the menu: the ${piece} put on ${first.held} (the ${before} there to storage): saved there `
-    + `${saved.get(first.held) === piece ? 'yes' : 'no'}, shown there ${shownPiece.spot === first.held ? 'yes' : 'no'}, `
-    + `said "${said()}"`);
+  const shownPiece = homeDecor().find(p => p.id === piece)!;
+  f.lines.push(
+    `the menu: the ${piece} put on ${first.held} (the ${before} there to storage): saved there ` +
+      `${saved.get(first.held) === piece ? 'yes' : 'no'}, shown there ` +
+      `${shownPiece.spot === first.held ? 'yes' : 'no'}, ` +
+      `said "${said()}"`
+  );
   if (saved.get(first.held) !== piece) f.problems.push(`the menu's move of the ${piece} wasn't saved`);
-  if (shownPiece.spot !== first.held || !shownPiece.piece.visible) f.problems.push(`the ${piece} moved isn't shown there`);
+  if (shownPiece.spot !== first.held || !shownPiece.piece.visible)
+    f.problems.push(`the ${piece} moved isn't shown there`);
   if ([...saved.values()].includes(before)) f.problems.push(`the ${before} moved off its spot wasn't put away`);
   await dragRead(lab, f, canary);
   // (the most shown: a stored curio onto an empty spot is refused)
@@ -547,7 +572,9 @@ async function menuUsed(lab: Lab, f: Findings, canary: boolean): Promise<void> {
   await lab.clickOn(menu().querySelector<HTMLElement>('.cu-store')!);
   await lab.step(SETTLE);
   const stored = !arrangementOf(G.profile).has(awaySpot);
-  f.lines.push(`Put away the ${away}: ${stored ? 'in storage' : 'still shown'}, ${arrangementOf(G.profile).size} shown`);
+  f.lines.push(
+    `Put away the ${away}: ${stored ? 'in storage' : 'still shown'}, ${arrangementOf(G.profile).size} shown`
+  );
   if (!stored) f.problems.push(`Put away left the ${away} shown`);
   const moved = boxOf(menu().querySelector('.cu-box')!);
   if (Math.abs(moved.width - size.width) > 1 || Math.abs(moved.height - size.height) > 1) {
@@ -559,7 +586,8 @@ async function menuUsed(lab: Lab, f: Findings, canary: boolean): Promise<void> {
   if (menuShown()) f.problems.push('Done left the curios menu up');
 }
 
-/** The new furniture read (the shelf's books, the walk round the table), dressed with pieces and pictured, then bare. */
+/** The new furniture read (the shelf's books, the walk round the table),
+ * dressed with pieces and pictured, then bare. */
 async function furnitureOut(lab: Lab, f: Findings, canary: boolean): Promise<void> {
   await furnitureDressed(lab, f, canary);
   furniturePictured(lab, f, 'dressed', NEW_FURNITURE);
@@ -645,7 +673,8 @@ export function recordsCanaries(f: Findings): Record<string, boolean> {
 }
 
 /** Each piece of the pool alone on a spot of the house of records (a grand one in the table's middle, the rest on the
- *  mantel), close up from before it, from three-quarters, from its side and from over it, and from a player's distance: for looking at a model, the checks left out. */
+ *  mantel), close up from before it, from three-quarters, from its side and from over it, and from a player's
+ * distance: for looking at a model, the checks left out. */
 export async function piecesSheet(lab: Lab, f: Findings, ids: readonly DecorId[] = DECOR_IDS): Promise<void> {
   await goInto(lab, 'home');
   await lab.step(SETTLE);

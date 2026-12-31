@@ -27,7 +27,10 @@ export function readEnvFile(text) {
 
 function settings(options) {
   const file = existsSync(ENV_FILE) ? readEnvFile(readFileSync(ENV_FILE, 'utf8')) : {};
-  const server = (options.server ?? process.env.TRACES_SERVER ?? file.TRACES_SERVER ?? DEFAULT_SERVER).replace(/\/+$/, '');
+  const server = (options.server ?? process.env.TRACES_SERVER ?? file.TRACES_SERVER ?? DEFAULT_SERVER).replace(
+    /\/+$/,
+    ''
+  );
   const token = process.env.TRACES_TOKEN ?? file.TRACES_TOKEN ?? '';
   return { server, token };
 }
@@ -113,7 +116,9 @@ export async function runTrace(options) {
   }
   let code = options._[0]?.toUpperCase();
   if (!code && options.build) {
-    const { traces } = await (await get(`/traces?${new URLSearchParams({ build: options.build, limit: '1' })}`, where)).json();
+    const { traces } = await (
+      await get(`/traces?${new URLSearchParams({ build: options.build, limit: '1' })}`, where)
+    ).json();
     if (!traces.length) throw labError(`no trace kept from ${options.build}`);
     code = traces[0].code;
   }

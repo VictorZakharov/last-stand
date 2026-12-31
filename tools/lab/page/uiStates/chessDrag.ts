@@ -31,7 +31,8 @@ const STATE: Steps = {
       }
       mouse(end);
       await lab.until(() => !piecesMoving(), 100, 'Cancelled drag never returned');
-      if (game.last || pawn.position.distanceTo(start) > 0.0001) throw new Error(end + ' off board changed the position');
+      if (game.last || pawn.position.distanceTo(start) > 0.0001)
+        throw new Error(end + ' off board changed the position');
       await lab.step(36);
     }
     // Two short clicks, then a drag released before the hand has reached the piece.
@@ -83,12 +84,17 @@ const STATE: Steps = {
     }
     document.querySelector<HTMLElement>('#chess [data-view="top"]')!.click();
     await lab.step(65);
-    for (const [king, rook, end, inner, notation] of [['e1', 'h1', 'g1', 'f1', 'O-O'], ['e8', 'a8', 'c8', 'd8', 'O-O-O']]) {
-      const k = pieceOn(squareAt(king)), r = pieceOn(squareAt(rook));
+    for (const [king, rook, end, inner, notation] of [
+      ['e1', 'h1', 'g1', 'f1', 'O-O'],
+      ['e8', 'a8', 'c8', 'd8', 'O-O-O'],
+    ]) {
+      const k = pieceOn(squareAt(king)),
+        r = pieceOn(squareAt(rook));
       const count: number = game.moves.length;
       mouse('pointerdown', king);
       await lab.step(3);
-      if (!document.querySelector('#chess .ch-said')?.textContent?.includes('Castle')) throw new Error('Missing castle hint for ' + king);
+      if (!document.querySelector('#chess .ch-said')?.textContent?.includes('Castle'))
+        throw new Error('Missing castle hint for ' + king);
       if (king === 'e1') {
         mouse('pointermove', rook);
         await lab.step(56);

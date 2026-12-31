@@ -72,9 +72,13 @@ async function backTogether(pair, call, lines, { tags, what, shot = null }) {
     if (state.mode !== 'menu') continue;
     if (state.hidden) problems.push(`${what}: ${tags[index]}'s lobby doesn't show its partner`);
     else if (state.apart > TOGETHER_M) {
-      problems.push(`${what}: on ${tags[index]}'s screen the heroes stand ${state.apart.toFixed(1)} m apart in the lobby`);
+      problems.push(
+        `${what}: on ${tags[index]}'s screen the heroes stand ${state.apart.toFixed(1)} m apart in the lobby`
+      );
     } else if (state.apart < LEAST_APART_M) {
-      problems.push(`${what}: on ${tags[index]}'s screen the heroes stand in one another in the lobby (${state.apart.toFixed(1)} m)`);
+      problems.push(
+        `${what}: on ${tags[index]}'s screen the heroes stand in one another in the lobby (${state.apart.toFixed(1)} m)`
+      );
     }
   }
   for (const [index, state] of states.entries()) {
@@ -130,7 +134,11 @@ async function partyFalls(pair, call, lines, { tags, pictures }) {
   const down = await waitFor(pair, (states) => states[1].down && states[0].partnersDown === 1, STEP_FRAMES);
   if (!down.met) return ['the guest struck down was never down on both games'];
   await call(host, 'coopFall');
-  return backTogether(pair, call, lines, { tags, what: 'the whole party fallen', shot: pictures ? 'party-fallen' : null });
+  return backTogether(pair, call, lines, {
+    tags,
+    what: 'the whole party fallen',
+    shot: pictures ? 'party-fallen' : null,
+  });
 }
 
 /**
@@ -153,13 +161,17 @@ async function joinsMidRun(pair, call, lines, { tags, late, pictures }) {
   const joined = await waitFor(pair, inTheRoom, STEP_FRAMES);
   const [hostIn, guestIn, waiting] = await pair.run(SETTLE_FRAMES);
   const fightGoesOn = hostIn.mode === 'run' && guestIn.mode === 'run' && !hostIn.out && !guestIn.out;
-  const waits = waiting.mode === 'menu' ? `waits in the lobby, ${waiting.hidden} of its partners away` : 'is in the run';
-  lines.push(`${late.tag} joining in the middle of a run: ${joined.met ? 'let in' : waiting.status}, ${waits}; `
-    + `the run ${fightGoesOn ? 'goes on' : 'stopped'} for ${tags.join(' and ')}`);
+  const waits =
+    waiting.mode === 'menu' ? `waits in the lobby, ${waiting.hidden} of its partners away` : 'is in the run';
+  lines.push(
+    `${late.tag} joining in the middle of a run: ${joined.met ? 'let in' : waiting.status}, ${waits}; ` +
+      `the run ${fightGoesOn ? 'goes on' : 'stopped'} for ${tags.join(' and ')}`
+  );
   if (pictures) await picture(pair, call, lines, 'joined-mid-run');
   if (!joined.met) return [`${late.tag}, joining in the middle of a run, was never in the room on every game`];
   const problems = [];
-  if (!fightGoesOn) problems.push(`the run stopped for ${tags.join(' and ')} as ${late.tag} joined in the middle of it`);
+  if (!fightGoesOn)
+    problems.push(`the run stopped for ${tags.join(' and ')} as ${late.tag} joined in the middle of it`);
   if (waiting.mode !== 'menu') problems.push(`${late.tag}, joining in the middle of a run, was put in it`);
   await call(host, 'coopLeaveRun');
   const fallen = await waitFor(pair, (states) => states[0].summary, STEP_FRAMES);
@@ -168,13 +180,20 @@ async function joinsMidRun(pair, call, lines, { tags, late, pictures }) {
   const back = await waitFor(pair, (states) => states.every((state) => state.mode === 'menu'), STEP_FRAMES);
   const states = await pair.run(SETTLE_FRAMES);
   const names = [...tags, late.tag];
-  const said = states.map((state, index) => (state.mode === 'menu'
-    ? `${names[index]} in the lobby, ${everyone - state.hidden} of its partners shown` : `${names[index]} still in the run`));
-  lines.push(`the run ${late.tag} waited for left by ${tags.join(' and ')}, with nothing clicked: ${said.join('; ')}`);
+  const said = states.map((state, index) =>
+    state.mode === 'menu'
+      ? `${names[index]} in the lobby, ${everyone - state.hidden} of its partners shown`
+      : `${names[index]} still in the run`
+  );
+  lines.push(
+    `the run ${late.tag} waited for left by ${tags.join(' and ')}, with nothing clicked: ${said.join('; ')}`
+  );
   if (!back.met) problems.push(`the run ${late.tag} waited for: not every game went back to the lobby by itself`);
   for (const [index, state] of states.entries()) {
     if (state.mode === 'menu' && state.hidden) {
-      problems.push(`the run ${late.tag} waited for: ${names[index]}'s lobby doesn't show ${state.hidden} of its partners`);
+      problems.push(
+        `the run ${late.tag} waited for: ${names[index]}'s lobby doesn't show ${state.hidden} of its partners`
+      );
     }
     if (state.summary) await call(pair.pages[index], 'coopSummaryDone');
   }

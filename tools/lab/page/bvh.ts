@@ -7,7 +7,8 @@
 // Unlike the mixer, a moment at the clip's very end is its last frame (looped, the mixer had it as its first).
 import { Quat, Vec3 } from './sceneApi.ts';
 
-/** A joint of the clip's skeleton: an end site is a joint with no channels named `ENDSITE`, as three's loader names it. */
+/** A joint of the clip's skeleton: an end site is a joint with no channels
+ * named `ENDSITE`, as three's loader names it. */
 export interface BvhJoint {
   name: string;
   /** its parent's index among the joints, -1 for the root */

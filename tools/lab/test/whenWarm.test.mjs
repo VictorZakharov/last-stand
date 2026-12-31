@@ -1,4 +1,5 @@
-// What a press waits for before it goes ahead (src/game/warm.ts `whenWarm`): the programs it needs, worked out from what
+// What a press waits for before it goes ahead (src/game/warm.ts
+// `whenWarm`): the programs it needs, worked out from what
 // was pressed where that turns on it (a save slot: nothing for a hero of the class on show, #576).
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';

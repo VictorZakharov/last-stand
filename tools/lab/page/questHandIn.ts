@@ -74,7 +74,9 @@ export async function cardIndoors(lab: Lab, canary: boolean): Promise<Found> {
   if (!G.arena.room) out.problems.push('quest: the card indoors read outside a house');
   out.problems.push(...cardProblems('inside a house', card, canary));
   if (canary) wrap.style.display = '';
-  out.moments.push(await lab.screen('quest-card-indoors', [`inside the ${G.arena.room}: the hunt's card under the room`]));
+  out.moments.push(
+    await lab.screen('quest-card-indoors', [`inside the ${G.arena.room}: the hunt's card under the room`])
+  );
   return out;
 }
 
@@ -91,7 +93,8 @@ async function cardInRun(lab: Lab, where: string, canary: boolean): Promise<{ li
   return { line: `card in ${where}: ${shown ? 'SHOWN' : 'hidden'}`, problems };
 }
 
-/** The hunt under way, the card in a battleground's run and in a custom battle: hidden in both, and shown again back in the village. Its canary forces the
+/** The hunt under way, the card in a battleground's run and in a custom battle: hidden in both, and shown again
+ * back in the village. Its canary forces the
  *  card on in each run. Pictured: the run's HUD without it. */
 export async function cardOutOfRuns(lab: Lab, canary: boolean): Promise<Found> {
   const out = found();
@@ -141,7 +144,8 @@ export async function notCompleteYet(lab: Lab, hq: HollisQuestApi, canary: boole
   if (hq.questDone()) out.problems.push('quest: done as the tenth page was taken, before the hand-in');
   if (!hq.questFound()) out.problems.push('quest: every page taken but the hunt doesn’t wait on Hollis');
   out.lines.push(`hand-in mark: ${marked ? `shown "${mark!.says}"` : 'NOT shown'}`);
-  if (!marked) out.problems.push(`quest: no hand-in marker over the library with all ten found${canary ? ' (canary)' : ''}`);
+  if (!marked)
+    out.problems.push(`quest: no hand-in marker over the library with all ten found${canary ? ' (canary)' : ''}`);
   else {
     if (!mark!.says.includes('Hollis')) out.problems.push('quest: the hand-in marker names nothing of Hollis');
     if (canary) out.problems.push('quest: the hand-in marker still shown with its label removed (canary missed)');
@@ -150,7 +154,8 @@ export async function notCompleteYet(lab: Lab, hq: HollisQuestApi, canary: boole
   out.lines.push(cardLine('with all ten found', onScreen));
   out.problems.push(...cardProblems('as the tenth page was taken', onScreen, false));
   if (!textOf('#quest .q-count').includes('10 of 10')) out.problems.push('quest: the card doesn’t count 10 of 10');
-  if (!textOf('#quest .q-next').includes('Hollis')) out.problems.push('quest: the card doesn’t send him back to Hollis');
+  if (!textOf('#quest .q-next').includes('Hollis'))
+    out.problems.push('quest: the card doesn’t send him back to Hollis');
   if (/complete/i.test(card) || artifact) {
     out.problems.push(`quest: "complete" said before the hand-in${canary ? ' (canary)' : ''}`);
   } else if (canary) out.problems.push('quest: "complete" before the hand-in went unseen (canary missed)');
@@ -186,14 +191,17 @@ function onHisPalm(gift: Node, folk: Node, hero: Vec3, lines: string[]): string[
   lines.push(`  on his palm: ${rest.lowest === Infinity ? 'nothing of his hand under it' : restLine(rest)}`
     + `; its band ${deg(tilt)} off level, its front ${deg(turned)} off the way to the hero`);
   const wrong: string[] = [];
-  if (rest.lowest === Infinity || rest.lowest > ON_PALM.touch) wrong.push('quest: the circlet isn’t on Hollis’s palm');
-  if (rest.sunk > ON_PALM.sunk) wrong.push(`quest: the circlet is sunk ${(rest.sunk * 1000).toFixed(0)} mm into his hand`);
+  if (rest.lowest === Infinity || rest.lowest > ON_PALM.touch)
+    wrong.push('quest: the circlet isn’t on Hollis’s palm');
+  if (rest.sunk > ON_PALM.sunk)
+    wrong.push(`quest: the circlet is sunk ${(rest.sunk * 1000).toFixed(0)} mm into his hand`);
   if (tilt > ON_PALM.level) wrong.push(`quest: the circlet on his palm leans ${deg(tilt)} off level`);
   if (turned > ON_PALM.facing) wrong.push(`quest: the circlet’s front is turned ${deg(turned)} from the hero`);
   return wrong;
 }
 
-/** The hand-in at Hollis's table: his talk opening on it, his hand out with the circlet hanging from it, taken, the artifact's
+/** The hand-in at Hollis's table: his talk opening on it, his hand out with
+ * the circlet hanging from it, taken, the artifact's
  *  card (what it does, where it stands, the quest complete), and only then the hunt done. The circlet lies on his
  *  palm, its front toward the hero (from play, hung from his fingers: "can't even see it properly", "He should hold it
  *  in his palm, and make sure the front is visible"). Its canary turns the circlet half round and lifts it off his
@@ -208,12 +216,15 @@ export async function handIn(lab: Lab, hq: HollisQuestApi, canary: boolean): Pro
   const talkMark = talkMarkOf?.();
   const talkShown = !!talkMark && talkMark.label.shown && !!talkMark.label.slot;
   out.lines.push(`hand-in talk mark: ${talkShown ? `shown "${talkMark!.says}"` : 'NOT shown'}`);
-  if (!talkShown) out.problems.push(`quest: no hand-in talk mark over Hollis with all ten found${canary ? ' (canary)' : ''}`);
+  if (!talkShown)
+    out.problems.push(`quest: no hand-in talk mark over Hollis with all ten found${canary ? ' (canary)' : ''}`);
   else {
     if (!talkMark!.says.includes('Hollis')) out.problems.push('quest: the hand-in talk mark names nothing of Hollis');
     if (canary) out.problems.push('quest: the hand-in talk mark still shown with its label removed (canary missed)');
   }
-  out.moments.push(await lab.screen('quest-handin-talk-mark', ['all ten found: the talk mark over Hollis in the library']));
+  out.moments.push(
+    await lab.screen('quest-handin-talk-mark', ['all ten found: the talk mark over Hollis in the library'])
+  );
   // (held at his table, where he's talked to across it, so each run is the same)
   const room = builtRoom('library');
   const rounds = room.rounds?.();
@@ -235,7 +246,10 @@ export async function handIn(lab: Lab, hq: HollisQuestApi, canary: boolean): Pro
   await lab.step(20);
   const gift = room.group.getObjectByName('library circlet');
   const folk = room.folk?.()?.root;
-  out.lines.push(`hand-in: his arm out ${((rounds?.offered ?? 0) * 100).toFixed(0)}%, the circlet ${gift?.visible ? 'on his hand' : 'NOT shown'}`);
+  out.lines.push(
+    `hand-in: his arm out ${((rounds?.offered ?? 0) * 100).toFixed(0)}%, the circlet ` +
+    `${gift?.visible ? 'on his hand' : 'NOT shown'}`
+  );
   if (!gift?.visible || !folk) out.problems.push('quest: no circlet in Hollis’s hand as he gives it');
   else {
     if (canary) {
@@ -245,7 +259,8 @@ export async function handIn(lab: Lab, hq: HollisQuestApi, canary: boolean): Pro
     const wrong = onHisPalm(gift, folk, G.talkEye ?? G.player.pos, out.lines);
     const tagged = canary ? wrong.map((p) => `${p} (canary)`) : wrong;
     out.problems.push(...tagged);
-    if (canary && wrong.length < 2) out.problems.push('quest: the circlet turned and lifted off his palm went unseen (canary missed)');
+    if (canary && wrong.length < 2)
+      out.problems.push('quest: the circlet turned and lifted off his palm went unseen (canary missed)');
     if (canary) {
       gift.position.y -= CANARY_LIFT;
       gift.rotateY(Math.PI);
@@ -273,8 +288,17 @@ export async function handIn(lab: Lab, hq: HollisQuestApi, canary: boolean): Pro
   const cardText = card?.textContent ?? '';
   out.lines.push(`artifact card: ${drawn(card) ? 'shown' : 'NOT shown'}; done ${hq.questDone()}`);
   if (!drawn(card)) out.problems.push('quest: no artifact card as the circlet is taken');
-  for (const want of ['Hollis’s Circlet', '2%', 'every hero', 'homestead', 'not for wearing', 'Take it to the records', 'Quest complete']) {
-    if (!cardText.toLowerCase().includes(want.toLowerCase())) out.problems.push(`quest: the artifact card never says "${want}"`);
+  for (const want of [
+    'Hollis’s Circlet',
+    '2%',
+    'every hero',
+    'homestead',
+    'not for wearing',
+    'Take it to the records',
+    'Quest complete',
+  ]) {
+    if (!cardText.toLowerCase().includes(want.toLowerCase()))
+      out.problems.push(`quest: the artifact card never says "${want}"`);
   }
   if (!hq.questDone()) out.problems.push('quest: the circlet taken but the hunt not done');
   if (drawn(quest())) out.problems.push('quest: the hunt’s card still shown once it’s done');
@@ -310,7 +334,14 @@ export async function circletOnItsCushion(lab: Lab): Promise<Found> {
   const [sx, sz] = [at.x + toHero.x * 1.3, at.z + toHero.z * 1.3];
   await stand(lab, [sx, sz], Math.atan2(at.x - sx, at.z - sz));
   await lab.step(10);
-  out.moments.push(lab.picture('quest-circlet', ['back', 'above'], ['done: Hollis’s Circlet on its cushion'], { at, distance: 0.7 }));
-  out.moments.push(lab.picture('quest-circlet-room', ['above'], ['the circlet among the trophies’ stands'], { at, distance: 1.4 }));
+  out.moments.push(
+    lab.picture('quest-circlet', ['back', 'above'], ['done: Hollis’s Circlet on its cushion'], {
+      at,
+      distance: 0.7,
+    })
+  );
+  out.moments.push(
+    lab.picture('quest-circlet-room', ['above'], ['the circlet among the trophies’ stands'], { at, distance: 1.4 })
+  );
   return out;
 }

@@ -44,7 +44,10 @@ const STATE: Steps = {
       };
       get('.ch-save').click();
       await settle();
-      if (!get('.ch-public').textContent?.includes('Rapid 1472') || !localStorage.getItem(key)) throw new Error('Rating missing: ' + get('.ch-profile').textContent + ' storage: ' + localStorage.getItem(key));
+      if (!get('.ch-public').textContent?.includes('Rapid 1472') || !localStorage.getItem(key))
+        throw new Error(
+          'Rating missing: ' + get('.ch-profile').textContent + ' storage: ' + localStorage.getItem(key)
+        );
       shots.push(await lab.screen('chess-rating-picker'));
       get('.ch-ratings').click();
       for (const [name, expected] of [['missing', 'not found'], ['offline', 'connection']]) {
@@ -56,7 +59,8 @@ const STATE: Steps = {
         }
       }
       get('.ch-remove').click();
-      if (localStorage.getItem(key) || get('.ch-public').textContent?.includes('1472')) throw new Error('Remove failed');
+      if (localStorage.getItem(key) || get('.ch-public').textContent?.includes('1472'))
+        throw new Error('Remove failed');
       get('.ch-ratings').click();
       field.value = 'rook_42';
       field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
@@ -65,8 +69,13 @@ const STATE: Steps = {
       await lab.until(() => G.player.sitting.sat, 1200, 'Practice chair was never taken');
       await lab.step(SETTLE);
       const bar = get('.ch-us').textContent ?? '';
-      if (!bar.includes('Last Stand ' + local) || !bar.includes('Chess.com Rapid 1472') ||
-          get('.ch-them').textContent?.includes('Chess.com') || myRating().rating !== local) throw new Error('Wrong ratings ' + bar);
+      if (
+        !bar.includes('Last Stand ' + local) ||
+        !bar.includes('Chess.com Rapid 1472') ||
+        get('.ch-them').textContent?.includes('Chess.com') ||
+        myRating().rating !== local
+      )
+        throw new Error('Wrong ratings ' + bar);
     } finally {
       window.fetch = original;
       if (old === null) localStorage.removeItem(key);

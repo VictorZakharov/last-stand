@@ -64,7 +64,8 @@ export class WeaponSeat {
 }
 
 /** The canary: `piece` moved, by its corner nearest its middle, to `into` m under the seat's top at its middle for one
- *  read, and back. Returns how deep it read (m). (Moved by its grip, an axe hung on his back lay clear of the stone.) */
+ *  read, and back. Returns how deep it read (m). (Moved by its grip, an
+ * axe hung on his back lay clear of the stone.) */
 export function seatCanary(seat: Seat, piece: Node, into: number): number {
   const was = piece.position.clone();
   const x = (seat.ax + seat.bx) / 2, z = (seat.az + seat.bz) / 2;

@@ -28,6 +28,7 @@ import {
 import { movesAt, phaseLines, phasePicture, phaseProblems, phaseRead, type PhaseAt } from './upscalePhase';
 import { specksLine, specksOf, specksProblems, type SpecksRead } from './upscaleSpecks';
 
+/** Scene and resolution settings for the upscale comparison. */
 export interface UpscaleOptions {
   biome: BiomeId;
   view: ViewMode;
@@ -299,6 +300,7 @@ function problemsAt(share: number, filtered: Laid, cubic: Laid, coarse: Laid, in
   return problems;
 }
 
+/** Inspect the scene after rendering at a fraction of screen resolution. */
 export async function upscale(lab: Lab, options: UpscaleOptions): Promise<Report> {
   for (const [path, values] of Object.entries(options.tune)) window.__tune?.(path, values);
   await standAt(lab, { ...options, at: options.room ? undefined : options.at });

@@ -44,7 +44,10 @@ async function check(canary: boolean, lab: Lab): Promise<Found> {
     const button = document.querySelector(`#skill-earned ${step.button}`);
     const tall = button ? boxOf(button).height : 0;
     lines.push(`${step.card.named}: its button ${tall.toFixed(0)} css px tall`);
-    if (tall < FINGER_PX) problems.push(`skillEarnedTouch: ${step.card.named}'s button is ${tall.toFixed(0)} css px tall (${FINGER_PX})`);
+    if (tall < FINGER_PX)
+      problems.push(
+        `skillEarnedTouch: ${step.card.named}'s button is ${tall.toFixed(0)} css px tall (${FINGER_PX})`
+      );
     for (const selector of step.words) {
       const words = document.querySelector(`#skill-earned ${selector}`)?.textContent ?? '';
       if (MOUSE_WORDS.test(words)) problems.push(`skillEarnedTouch: "${words}" says the mouse's keys`);

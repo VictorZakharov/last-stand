@@ -282,7 +282,8 @@ export function shapeOf(legs: LegIK): number[] | null {
 /**
  * The tape: `MAGIC`; the ground (its levels and edges as f64, then 1 and its relief's half, cell (f64), n, dais (u32)
  * and heights (f32), or 0); the rigs (each: its nodes' count, each node's parent as i32, its named joints (u32), the
- * thigh and shin (f64), 1 if it was first seen as made (u32), and 1 and its feet's shapes (6 f64) or 0); then the calls (each: its rig, kind and its
+ * thigh and shin (f64), 1 if it was first seen as made (u32), and 1 and its feet's shapes
+ * (6 f64) or 0); then the calls (each: its rig, kind and its
  * arguments' count (u32), the arguments, what it gave back (f64), and for a call that reads the joints the state
  * before and after: the root's matrix and each node's 14 numbers, as f64).
  */
@@ -350,7 +351,8 @@ async function walkAmongFoes(lab: Lab, frames: number): Promise<void> {
   await lab.step(frames, () => ({}));
 }
 
-/** `lab range`'s scenarios walked, where a joint went past its range, for the engine's `legs --past` to try a change. */
+/** `lab range`'s scenarios walked, where a joint went past its range, for
+ * the engine's `legs --past` to try a change. */
 async function walkScenarios(lab: Lab, scenarios: string[]): Promise<void> {
   for (const name of scenarios) {
     await lab.setup({ at: [0, 12], facing: 0 });

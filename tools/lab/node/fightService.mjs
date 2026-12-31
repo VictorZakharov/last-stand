@@ -210,21 +210,31 @@ async function admitted(games, found, relay, service) {
   await host.call('fightServiceCreate', { tag: TAGS.host, ...ROOM, server: true });
   const asked = await until(games, (h) => h.session === 'hosting' && h.server !== '' && h.answer === 'yes');
   const [opened] = asked.states;
-  found.say(`a room for two with Dedicated server ticked: the service ${opened.answer === 'yes' ? 'took it' : `said "${opened.answer}"`}, `
-    + `its server ${opened.server ? 'in the room' : 'never came'}; the room's view: "${opened.kindLine}"`);
+  found.say(
+    `a room for two with Dedicated server ticked: the service ` +
+    `${opened.answer === 'yes' ? 'took it' : `said "${opened.answer}"`}, ` +
+      `its server ${opened.server ? 'in the room' : 'never came'}; the room's view: "${opened.kindLine}"`
+  );
   if (!asked.met) throw labError(`fightservice: the service never took the room (${opened.answer || 'no answer'})`);
   found.expect(opened.kindLine.includes('Fights run on our server'), `the room's view says "${opened.kindLine}"`);
   await host.call('fightServiceForge', { server: relay.ws, code: opened.code, id: FORGER, on: true });
   await settle(games, SETTLE_MS);
   const forged = await host.state();
-  found.say(`a player's socket saying it's the server: the host's game holds ${forged.server === FORGER ? 'it' : 'the real one'}`);
-  found.expect(forged.server !== FORGER, 'the host took a player\'s socket for the fight server');
+  found.say(
+    `a player's socket saying it's the server: the host's game holds ` +
+    `${forged.server === FORGER ? 'it' : 'the real one'}`
+  );
+  found.expect(forged.server !== FORGER, "the host took a player's socket for the fight server");
   await host.call('fightServiceForge', { on: false });
   await guest.rooms('roomsJoinCode', { tag: TAGS.guest, code: opened.code });
   const joined = await until(games, (h, g) => (g.session === 'joined' && h.partners === 1) || g.session === 'failed');
   const [, guestIn] = joined.states;
   found.say(`the guest into the room for two with the server in it: ${guestIn.session}`);
-  found.expect(guestIn.session === 'joined', 'the guest was turned away from a room for two holding its server', 'counted');
+  found.expect(
+    guestIn.session === 'joined',
+    'the guest was turned away from a room for two holding its server',
+    'counted'
+  );
   if (guestIn.session !== 'joined') {
     await bothLeave(games);
     return;
@@ -235,10 +245,19 @@ async function admitted(games, found, relay, service) {
   const shows = (state, name) => `${name} a ${state.role} of the server's fight (${state.onServer ? 'on' : 'off'} it), `
     + `${state.foes} foes, ${state.copies} of them copies${state.own.length ? ` (own: ${state.own.join(', ')})` : ''}`;
   found.say(`a run started: ${shows(hostRun, 'the host')}; ${shows(guestRun, 'the guest')}`);
-  found.expect(fought.met, 'the run\'s foes never came on both games');
-  for (const [state, name] of [[hostRun, 'host'], [guestRun, 'guest']]) {
-    found.expect(state.onServer && state.role === 'guest', `the ${name}'s game isn't the server fight's guest (${state.role})`);
-    found.expect(state.copies === state.foes, `the ${name}'s game has ${state.foes - state.copies} foes of its own`);
+  found.expect(fought.met, "the run's foes never came on both games");
+  for (const [state, name] of [
+    [hostRun, 'host'],
+    [guestRun, 'guest'],
+  ]) {
+    found.expect(
+      state.onServer && state.role === 'guest',
+      `the ${name}'s game isn't the server fight's guest (${state.role})`
+    );
+    found.expect(
+      state.copies === state.foes,
+      `the ${name}'s game has ${state.foes - state.copies} foes of its own`
+    );
   }
   await eventsCounted(games, found, 'admitted', ['asked', 'taken', 'run-server']);
   await bothLeave(games);
@@ -269,7 +288,11 @@ async function openFront(to) {
 function lateHi(ws, code, origin) {
   return new Promise((resolve) => {
     const socket = new WebSocket(`${ws}/room/last-stand-coop-1/${code}?id=${LATE}`, { headers: { origin } });
-    const done = (peers) => { clearTimeout(late); resolve(peers); socket.close(1000); };
+    const done = peers => {
+      clearTimeout(late);
+      resolve(peers);
+      socket.close(1000);
+    };
     const late = setTimeout(() => done(null), SETTLE_MS * 2);
     socket.addEventListener('message', (event) => {
       const m = JSON.parse(String(event.data));

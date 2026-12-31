@@ -99,7 +99,9 @@ export async function runSeats({ seats, modes, seconds, ping, jitter, canary, in
   if (canary) {
     // (by its losses alone: a run failed for a busy PC would hide a count that sees none)
     const caught = runs.every(({ result }) => result?.lost > 0);
-    console.log(caught ? 'Canary caught: every run counted its losses.' : 'FAILED: a run lost messages and counted none');
+    console.log(
+      caught ? 'Canary caught: every run counted its losses.' : 'FAILED: a run lost messages and counted none'
+    );
     return caught ? 0 : 1;
   }
   return failed ? 1 : 0;

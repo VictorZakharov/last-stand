@@ -21,6 +21,7 @@ import { openPanels, panelsOpen } from '../../../src/ui/menus';
 import { setVillageMap } from '../../../src/ui/villageMap';
 import { showTouchControls } from './touchStick';
 
+/** Touch controls and hold settings for the long-press check. */
 export interface LongPressOptions {
   fixture: Fixture;
   /** plant the faults the checks must catch: the first skill button's text made selectable (its long press then
@@ -168,7 +169,8 @@ function unplant(elements: HTMLElement[]): void {
 /** The hero stood in the village's training yard, the page in touch mode, the touch controls shown. */
 async function inTheYard(lab: Lab): Promise<boolean> {
   if (G.arena.place !== 'village' || G.mode !== 'menu') return false;
-  if (!document.body.classList.contains('touch')) await lab.tap({ x: innerWidth * TAP_AT.x, y: innerHeight * TAP_AT.y });
+  if (!document.body.classList.contains('touch'))
+    await lab.tap({ x: innerWidth * TAP_AT.x, y: innerHeight * TAP_AT.y });
   const [x, z] = yardToWorld(0, 0);
   lab.player.walkTo = null;
   lab.player.place(new Vec3(x, groundHeight(x, z), z), 0);
@@ -186,6 +188,7 @@ function caughtOf(problems: string[]): string[] {
   return missed;
 }
 
+/** Exercise sustained touches on the game controls. */
 export async function longPress(lab: Lab, options: LongPressOptions): Promise<Report> {
   const lines = [`the ${G.player.cls.id}, each control held ${HOLD_MS} ms and its long press's menu event sent`];
   const places: string[] = [];

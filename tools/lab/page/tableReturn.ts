@@ -8,6 +8,7 @@ import { tableCover } from '../../../src/ui/warTableTransition';
 import { openCustomBattle } from './customBattle';
 import { middleOf, realWait, type Lab, type Pictured, type Report } from './lab';
 
+/** Start at the War Table and verify the return after the run. */
 export async function tableReturn(lab: Lab, canary: boolean, film = false): Promise<Report> {
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
   const inBattle = () => G.mode === 'run';
@@ -54,7 +55,8 @@ export async function tableReturn(lab: Lab, canary: boolean, film = false): Prom
     await click('#btn-start');
     await measure(route, 'run');
     const battle = G.run;
-    if (!inBattle() || !battle?.training || battle.phase !== 'countdown') throw new Error(route + ': no War Table countdown');
+    if (!inBattle() || !battle?.training || battle.phase !== 'countdown')
+      throw new Error(route + ': no War Table countdown');
     if (battle.timer < RUN.countdown - 0.05) problems.push(route + ': countdown lost time during the fade');
     if (route === 'win') moments.push(await lab.screenNow('battle'));
     const remaining = battle.timer;
@@ -75,7 +77,8 @@ export async function tableReturn(lab: Lab, canary: boolean, film = false): Prom
       await click('#btn-summary');
     }
     await measure(route, 'menu');
-    if (inBattle() || G.arena.room !== 'records' || G.run || tableCover()) throw new Error(route + ': no return to the table');
+    if (inBattle() || G.arena.room !== 'records' || G.run || tableCover())
+      throw new Error(route + ': no return to the table');
     if (route === 'win') moments.push(await lab.screenNow('homestead'));
   }
   await lab.reduceMotion(reduced);

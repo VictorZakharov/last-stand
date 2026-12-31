@@ -12,6 +12,7 @@ import { on } from '../../../src/events';
 import { SKILL_KEYS } from '../../../src/loot/loadout';
 import type { SkillKey } from '../../../src/types';
 
+/** Pointer positions for testing skill keys over interface controls. */
 export interface KeysOverUiOptions {
   fixture: Fixture;
   canary?: boolean;
@@ -103,7 +104,9 @@ export async function keysOverUi(lab: Lab, options: KeysOverUiOptions): Promise<
     }
     if (overWorld) keyboardCast++;
     if (overWorld !== overUI) {
-      problems.push(`${key} (${skill}) ${said(overUI)} with the pointer over the UI, ${said(overWorld)} over the world`);
+      problems.push(
+        `${key} (${skill}) ${said(overUI)} with the pointer over the UI, ${said(overWorld)} over the world`
+      );
     }
   }
   // (and a real press on a slot of the skill bar, which has no action of its own: the world's)

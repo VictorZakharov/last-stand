@@ -13,6 +13,7 @@ import type { BiomeId } from '../../../src/data/biomes';
 import { standIn } from './light';
 import { costInTurns, type Turns, type TurnsCost } from './gpuTurns';
 
+/** Rendering setup for timing environment lookups. */
 export interface EnvCostOptions {
   biome: BiomeId;
   view: renderer.ViewMode;

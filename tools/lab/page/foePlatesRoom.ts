@@ -3,7 +3,8 @@
 // eyes and over the shoulder. Read there: its sharpness, the plate's texels to each of the screen's pixels it covers
 // (under one, the screen asks for more than the plate has, and it's drawn blurred), and its words, the title and the
 // parts' names, by their size in the screen's own pixels and their contrast as drawn (the ink's against the
-// parchment's, read off the engine's frame). Its canary writes the plate at the old hand-drawn plate's size, 600 by 700, which
+// parchment's, read off the engine's frame). Its canary writes the plate at
+// the old hand-drawn plate's size, 600 by 700, which
 // must read under a texel a pixel on a screen of 2160 px or more.
 import { Mesh, Vec3 } from './sceneApi.ts';
 import type { Lab, Pictured } from './lab';
@@ -237,14 +238,22 @@ async function readOld(lab: Lab, foe: EnemyId): Promise<string[]> {
 
 /** The plate read in the library for each of `FOES`, through the eyes and over the shoulder, pictured as the player
  *  sees it; with the canary, again at the old size. */
-export async function platesInRoom(lab: Lab, canary: boolean, lines: string[], problems: string[]): Promise<Pictured[]> {
+export async function platesInRoom(
+  lab: Lab,
+  canary: boolean,
+  lines: string[],
+  problems: string[]
+): Promise<Pictured[]> {
   const moments: Pictured[] = [];
   await atTheShelf(lab);
   const canvas = plateMap().image as HTMLCanvasElement;
   const bytes = PLATE_SIZE.w * PLATE_SIZE.h * 4;
-  lines.push(`the plate in the library: its canvas ${canvas.width}x${canvas.height}, ${(bytes / 2 ** 20).toFixed(1)} MB `
-    + `on the GPU, ${(bytes * 4 / 3 / 2 ** 20).toFixed(1)} MB with its mip levels; one plate, written again a foe`);
-  if (canvas.width !== PLATE_SIZE.w || canvas.height !== PLATE_SIZE.h) problems.push('the plate is not its own size');
+  lines.push(
+    `the plate in the library: its canvas ${canvas.width}x${canvas.height}, ${(bytes / 2 ** 20).toFixed(1)} MB ` +
+      `on the GPU, ${((bytes * 4) / 3 / 2 ** 20).toFixed(1)} MB with its mip levels; one plate, written again a foe`
+  );
+  if (canvas.width !== PLATE_SIZE.w || canvas.height !== PLATE_SIZE.h)
+    problems.push('the plate is not its own size');
   for (const view of ['first', 'third'] as const) {
     await intoView(lab, view);
     // (over the shoulder, the camera pulled in as far as the wheel takes it, as one reads by it)

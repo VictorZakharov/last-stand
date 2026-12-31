@@ -74,7 +74,14 @@ const STATE: Steps = {
     const began = performance.now();
     // (both stores full, as the player's were: the subtitle at its longest, its red line over the list)
     const bag = longBag();
-    showSummary({ outcome: 'banked', wave: WAVE, score: 9_390, kills: 127, bag, bank: { inventory: 40, stash: 40, discarded: STASH_OVER } });
+    showSummary({
+      outcome: 'banked',
+      wave: WAVE,
+      score: 9_390,
+      kills: 127,
+      bag,
+      bank: { inventory: 40, stash: 40, discarded: STASH_OVER },
+    });
     chipCount = document.querySelectorAll('#summary .sm-items .chip').length;
     // (no input at all: the player who waited)
     await lab.until(() => {

@@ -92,7 +92,8 @@ function judged(who: string, hands: Across[], problems: string[]): string {
     + `${right.share.toFixed(2)} (${right.side}); 0.5 is the half's middle, ${apart.toFixed(2)} apart`;
 }
 
-/** Each of `hands` (left, right) across `open`, read every few frames over the read, page turns (`turning`) left out. */
+/** Each of `hands` (left, right) across `open`, read every few frames over
+ * the read, page turns (`turning`) left out. */
 async function readOver(lab: Lab, hands: () => HandJoints[], open: Node,
   turning: () => boolean): Promise<Across[]> {
   const reads: Across[][] = [];

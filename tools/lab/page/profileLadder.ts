@@ -156,7 +156,8 @@ function pausedProblems(ladder: ShownLadder): string[] {
     return ['ladder canary: its way drawn twice was never read between its drawings'];
   }
   const problems: string[] = [];
-  const { still, sent } = paused.between;  if (sent < PAUSED_WAY.work) {
+  const { still, sent } = paused.between;
+  if (sent < PAUSED_WAY.work) {
     problems.push(`ladder canary: its two drawings were sent ${sent.toFixed(1)} ms apart, under its work`);
   }
   // (a GPU slower than the canary's work is still at the first as the second reaches it: nothing to catch there)
@@ -169,7 +170,9 @@ function pausedProblems(ladder: ShownLadder): string[] {
   }
   const told = steps.unseenOf(ladder).find((found) => found.of === PAUSED_WAY.of);
   if (!told || told.unseen !== null) {
-    problems.push(`ladder canary: the page's wait between its drawings read as ${told?.unseen} ms of the GPU's own work`);
+    problems.push(
+      `ladder canary: the page's wait between its drawings read as ${told?.unseen} ms of the GPU's own work`
+    );
   }
   return problems;
 }

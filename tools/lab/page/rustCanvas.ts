@@ -71,7 +71,8 @@ async function plainCanvas(gpu: Gpu, powerPreference: string | undefined): Promi
   flat?.drawImage(canvas as unknown as CanvasImageSource, 0, 0, 1, 1);
   const pixel = flat?.getImageData(0, 0, 1, 1).data ?? [];
   device.destroy();
-  return `${asked} (${adapter.info?.vendor ?? '?'} ${adapter.info?.architecture ?? '?'}): ${Array.from(pixel).join(' ')}`;
+  return `${asked} (${adapter.info?.vendor ?? '?'} ${adapter.info?.architecture ?? '?'}): ` +
+    `${Array.from(pixel).join(' ')}`;
 }
 
 /** What the browser's own WebGL draws with (its compositor's GPU, as near as a page can ask), and a WebGL canvas
@@ -126,8 +127,10 @@ export function canvasSaid(canvas: HTMLCanvasElement): { lines: string[]; proble
   lines.push(`  the engine's canvas as the page reads it: its brightest colour ${read.brightest} of 255, its alpha `
     + `${read.alphaLeast} to ${read.alphaMost}, ${(read.drawn * 100).toFixed(0)}% of its pixels with any colour`);
   if (read.brightest === 0) {
-    problems.push(`the engine's canvas is empty as the page reads it (its alpha ${read.alphaLeast} to ${read.alphaMost}): `
-      + 'nothing of the frame reaches the screen');
+    problems.push(
+      `the engine's canvas is empty as the page reads it (its alpha ${read.alphaLeast} to ${read.alphaMost}): ` +
+        'nothing of the frame reaches the screen'
+    );
   }
   return { lines, problems };
 }

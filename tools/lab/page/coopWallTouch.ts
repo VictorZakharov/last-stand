@@ -88,6 +88,7 @@ export interface WallTouchSeen {
   hero: { across: number; along: number };
 }
 
+/** Read the client’s view of contact with the wall. */
 export function coopWallTouchSeen(): WallTouchSeen {
   const walls = wards.map((ward) => {
     const [across, along] = village.worldToYard((ward.ax + ward.bx) / 2, (ward.az + ward.bz) / 2);

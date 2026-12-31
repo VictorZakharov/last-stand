@@ -457,11 +457,13 @@ function describeStaffs(host, guest) {
     + `healed ${Math.round(healed)} under the guest's beam, from ${Math.round(low)}; its frame on the guest's `
     + `screen showed it healed for ${marked} frames`;
   const problems = [];
-  if (!here.size) problems.push('the guest\'s fire staff set no foe alight on its own screen');
-  if (both < here.size) problems.push(`${here.size - both} foes alight on the guest's screen never showed alight on the host's`);
-  if (hurt <= 0) problems.push('the guest\'s fire took no life off the foes on the host\'s screen');
-  if (healed < STAFFS_HEALED) problems.push(`the host healed ${Math.round(healed)} under the guest's beam, under ${STAFFS_HEALED}`);
-  if (!marked) problems.push('the host\'s frame on the guest\'s screen never showed it healed');
+  if (!here.size) problems.push("the guest's fire staff set no foe alight on its own screen");
+  if (both < here.size)
+    problems.push(`${here.size - both} foes alight on the guest's screen never showed alight on the host's`);
+  if (hurt <= 0) problems.push("the guest's fire took no life off the foes on the host's screen");
+  if (healed < STAFFS_HEALED)
+    problems.push(`the host healed ${Math.round(healed)} under the guest's beam, under ${STAFFS_HEALED}`);
+  if (!marked) problems.push("the host's frame on the guest's screen never showed it healed");
   return { line, problems };
 }
 
@@ -505,17 +507,25 @@ function describeWall(host, guest, frameMs) {
   }
   const here = guest[firstHere].wall, there = host[firstThere].wall;
   const apart = Math.hypot(here.x - there.x, here.z - there.z);
-  const lowest = Math.min(...host.filter((sample) => sample.wall).map((sample) => sample.wall.life));
-  const endHere = guest[lastWallFrame(guest)].wall.life, endThere = host[lastWallFrame(host)].wall.life;
-  const standsHere = Boolean(guest[guest.length - 1].wall), standsThere = Boolean(host[host.length - 1].wall);
-  const line = `wall: raised on the guest's screen, on the host's ${ms(firstThere - firstHere, frameMs)} later, `
-    + `${apart.toFixed(2)} m apart; its life on the host's ${there.max} to ${Math.round(lowest)} at least; its last life `
-    + `${Math.round(endHere)} on the guest's, ${Math.round(endThere)} on the host's; standing at the end on the guest's `
-    + `${standsHere ? 'yes' : 'NO'}, on the host's ${standsThere ? 'yes' : 'NO'}`;
+  const lowest = Math.min(...host.filter(sample => sample.wall).map(sample => sample.wall.life));
+  const endHere = guest[lastWallFrame(guest)].wall.life,
+    endThere = host[lastWallFrame(host)].wall.life;
+  const standsHere = Boolean(guest[guest.length - 1].wall),
+    standsThere = Boolean(host[host.length - 1].wall);
+  const line =
+    `wall: raised on the guest's screen, on the host's ${ms(firstThere - firstHere, frameMs)} later, ` +
+    `${apart.toFixed(2)} m apart; its life on the host's ${there.max} to ${Math.round(lowest)}` +
+    ` at least; its last life ` +
+    `${Math.round(endHere)} on the guest's, ${Math.round(endThere)}` +
+    ` on the host's; standing at the end on the guest's ` +
+    `${standsHere ? 'yes' : 'NO'}, on the host's ${standsThere ? 'yes' : 'NO'}`;
   if (apart > WALL_APART) problems.push(`the wall stood ${apart.toFixed(2)} m apart on the two screens`);
-  if (lowest < there.max) problems.push(`the Sporecaller's bolts wore the wall (to ${Math.round(lowest)}): they fly over it`);
+  if (lowest < there.max)
+    problems.push(`the Sporecaller's bolts wore the wall (to ${Math.round(lowest)}): they fly over it`);
   if (!endedAlike(host, guest, Math.max(1, firstThere - firstHere))) {
-    problems.push(`the wall's life ended ${Math.round(endHere)} on the guest's, a life the host's never showed as it went`);
+    problems.push(
+      `the wall's life ended ${Math.round(endHere)} on the guest's, a life the host's never showed as it went`
+    );
   }
   if (!standsHere || !standsThere) problems.push('the wall went by itself on one of the screens before the end');
   return { line, problems };
@@ -866,7 +876,8 @@ const LYING_READ = 1.2;
 
 /** For each skull come down on a screen, in order, the frames a skull's mesh of its kind lay at its spot there over
  *  its own life from the sample it landed in (by place alone, a bomb lying on a cloud's spot counted for the poison
- *  skull, 480 frames of its 360; and over the whole run, two bombs on one spot each counted the other's, 240 of 120). */
+ *  skull, 480 frames of its 360; and over the whole run, two bombs on one
+ * spot each counted the other's, 240 of 120). */
 function lyingFrames(samples, landed) {
   const liesAt = (skull) => (at) => at.kind === skull.kind && Math.hypot(at.x - skull.x, at.z - skull.z) < LYING_NEAR;
   return landed.map((skull) => {
@@ -884,7 +895,8 @@ function lyingFrames(samples, landed) {
  */
 function describeBelt(host, guest) {
   // (each skull with the sample it landed in, where its lying is read from)
-  const landedOn = (samples) => samples.flatMap((sample, i) => (sample.belt?.landed ?? []).map((skull) => ({ ...skull, sample: i })));
+  const landedOn = samples =>
+    samples.flatMap((sample, i) => (sample.belt?.landed ?? []).map(skull => ({ ...skull, sample: i })));
   const hostLanded = landedOn(host);
   const guestLanded = landedOn(guest);
   const apart = guestLanded.map((skull, i) => {
@@ -908,7 +920,8 @@ function describeBelt(host, guest) {
     problems.push(`${guestLanded.length} skulls on the guest's screen, ${hostLanded.length} on the host's`);
   }
   if (most > LANDED_APART) problems.push(`a skull came down ${cm(most)} apart on the two screens`);
-  if (hostBelts !== guestBelts) problems.push(`the belts ended apart: the host's ${hostBelts}, the guest's ${guestBelts}`);
+  if (hostBelts !== guestBelts)
+    problems.push(`the belts ended apart: the host's ${hostBelts}, the guest's ${guestBelts}`);
   if (!hurtsOf(guest)) problems.push('no skull hurt the guest standing in them');
   if (hurtsOf(host)) problems.push(`the host, far off, was hurt ${hurtsOf(host)} times by the skulls`);
   const lying = [lyingFrames(host, hostLanded), lyingFrames(guest, guestLanded)];
@@ -917,23 +930,33 @@ function describeBelt(host, guest) {
     + `on the guest's [${shown(lying[1])}]`;
   guestLanded.forEach((skull, i) => {
     const wanted = (skull.kind === 'bomb' ? BELT_LIES.bomb : BELT_LIES.poison) * LYING_SHARE;
-    for (const [screen, frames] of [['host', lying[0][i]], ['guest', lying[1][i]]]) {
-      if (frames !== null && (frames ?? 0) < wanted) problems.push(`a ${skull.kind} skull lying ${frames ?? 0} frames on the ${screen}'s screen, not ${Math.round(wanted)}`);
+    for (const [screen, frames] of [
+      ['host', lying[0][i]],
+      ['guest', lying[1][i]],
+    ]) {
+      if (frames !== null && (frames ?? 0) < wanted)
+        problems.push(
+          `a ${skull.kind} skull lying ${frames ?? 0} frames on the ${screen}'s screen, not ${Math.round(wanted)}`
+        );
     }
   });
   const bombs = guestLanded.filter((skull) => skull.kind === 'bomb').length;
   const stuns = stunsOf(host, guest);
   const wantedHeld = bombs * STUN_FRAMES * STUN_SHARE;
-  const line3 = `belt: ${bombs} bomb(s) on the guest: stunned ${stuns.guestOwn} frames on his own screen, his copy `
-    + `${stuns.hostCopy} on the host's (each stun ${STUN_FRAMES}); the host stunned ${stuns.hostOwn}; hurt `
-    + `${stuns.heldBy.length} times while held`;
-  if (bombs && stuns.guestOwn < wantedHeld) problems.push(`the guest stunned ${stuns.guestOwn} frames by ${bombs} bomb(s)`);
+  const line3 =
+    `belt: ${bombs} bomb(s) on the guest: stunned ${stuns.guestOwn} frames on his own screen, his copy ` +
+    `${stuns.hostCopy} on the host's (each stun ${STUN_FRAMES}); the host stunned ${stuns.hostOwn}; hurt ` +
+    `${stuns.heldBy.length} times while held`;
+  if (bombs && stuns.guestOwn < wantedHeld)
+    problems.push(`the guest stunned ${stuns.guestOwn} frames by ${bombs} bomb(s)`);
   if (stuns.hostCopy < stuns.guestOwn * STUN_SHARE) {
     problems.push(`the guest's copy stunned ${stuns.hostCopy} frames on the host's screen, his own ${stuns.guestOwn}`);
   }
   if (stuns.hostOwn) problems.push(`the host, far off, stunned ${stuns.hostOwn} frames`);
   if (stuns.heldBy.length) {
-    problems.push(`the guest hurt ${stuns.heldBy.length} times while a stun held him (${[...new Set(stuns.heldBy)].join(', ')})`);
+    problems.push(
+      `the guest hurt ${stuns.heldBy.length} times while a stun held him (${[...new Set(stuns.heldBy)].join(', ')})`
+    );
   }
   return { line: `${line}\n  ${line2}\n  ${line3}`, problems };
 }
@@ -947,7 +970,9 @@ function describeRootmother(host, guest) {
   const onHost = allHost.filter(({ frame }) => frame < host.length - LANDED_LAG);
   const apart = onGuest.map(({ at }) => Math.min(Infinity, ...onHost.map((other) => distance(at, other.at))));
   const most = apart.length ? Math.max(...apart) : 0;
-  const hurt = onGuest.filter(({ at, frame }) => distance(at, guest[frame].self) < ROOT_AT_FEET && hurtNear(guest, frame, LANDED_HURT));
+  const hurt = onGuest.filter(
+    ({ at, frame }) => distance(at, guest[frame].self) < ROOT_AT_FEET && hurtNear(guest, frame, LANDED_HURT)
+  );
   const atFeet = onGuest.filter(({ at, frame }) => distance(at, guest[frame].self) < ROOT_AT_FEET);
   const hostHurt = host.some((sample, frame) => frame > 0 && host[frame - 1].life - sample.life > LIFE_DROP);
   const line = `the Rootmother's branches: ${onGuest.length} came down on the guest's screen, ${onHost.length} on the `
@@ -1071,14 +1096,17 @@ function describeRootBurrow(host, guest) {
     if (own.depth >= deepest && !own.proof) openHost++;
     if (copy.depth >= deepest && !copy.proof) openGuest++;
   }
-  const line = `the burrow: her sink seen on the guest's screen ${lag} frames after the host's; her rise spot `
-    + `${cm(apart)} apart on the two screens; her depth apart by more than ${DEPTH_APART} m ${off} of ${compared} `
-    + `frames (the guest's lagged); open to hits wholly under ${openHost} frames on the host's, ${openGuest} on the guest's`;
+  const line =
+    `the burrow: her sink seen on the guest's screen ${lag} frames after the host's; her rise spot ` +
+    `${cm(apart)} apart on the two screens; her depth apart by more than ${DEPTH_APART} m ${off} of ${compared} ` +
+    `frames (the guest's lagged); open to hits wholly under ${openHost} frames on the host's, ${openGuest}` +
+    ` on the guest's`;
   const problems = [];
   if (lag < 0 || lag > SINK_LAG) problems.push(`her sink ${lag} frames apart on the two screens`);
   if (!(apart <= RISE_APART)) problems.push(`her rise spot ${cm(apart)} apart on the two screens`);
   if (off > compared * 0.05) problems.push(`her depth apart on the two screens ${off} of ${compared} frames`);
-  if (openHost || openGuest) problems.push(`open to hits wholly under: the host's ${openHost}, the guest's ${openGuest} frames`);
+  if (openHost || openGuest)
+    problems.push(`open to hits wholly under: the host's ${openHost}, the guest's ${openGuest} frames`);
   return { line, problems };
 }
 
@@ -1147,14 +1175,22 @@ export function judgeGhosts(host, guest) {
 function describeGhosts(host, guest, frameMs) {
   const { foes } = judgeGhosts(host, guest);
   const problems = [];
-  const said = foes.map((foe) => {
-    const after = (foe.guest - foe.host) * frameMs / 1000;
-    if (foe.left) problems.push(`foe ${foe.id} still stood on the guest's screen at the end, gone from the host's ${(((guest.length - 1) - foe.host) * frameMs / 1000).toFixed(1)} s before`);
-    else if (after > GHOST_SLACK) problems.push(`foe ${foe.id} stood on the guest's screen ${after.toFixed(2)} s after the host's went`);
+  const said = foes.map(foe => {
+    const after = ((foe.guest - foe.host) * frameMs) / 1000;
+    if (foe.left)
+      problems.push(
+        `foe ${foe.id} still stood on the guest's screen at the end, gone from the host's ` +
+        `${(((guest.length - 1 - foe.host) * frameMs) / 1000).toFixed(1)} s before`
+      );
+    else if (after > GHOST_SLACK)
+      problems.push(`foe ${foe.id} stood on the guest's screen ${after.toFixed(2)} s after the host's went`);
     return `${foe.id} ${foe.left ? 'never went' : `went ${after.toFixed(2)} s after`}`;
   });
-  if (!foes.length) problems.push('no foe stood on the host\'s screen');
-  return { line: `copies whose deaths' reports were lost, on the guest's screen after the host's foe went: ${said.join(', ')}`, problems };
+  if (!foes.length) problems.push("no foe stood on the host's screen");
+  return {
+    line: `copies whose deaths' reports were lost, on the guest's screen after the host's foe went: ${said.join(', ')}`,
+    problems,
+  };
 }
 
 /** how long a risen foe may go undrawn on a screen before it's a problem (s): a frame or two of hand-over */
@@ -1208,6 +1244,7 @@ function describeDrawnFoes(host, guest, frameMs) {
   return { line, problems };
 }
 
+/** Compare host and guest observations against the scenario’s expectations. */
 export function judgeScenario({ name, about, host, guest, frameMs }) {
   const lines = [`${name} (${about})`];
   const problems = [];

@@ -60,7 +60,10 @@ async function vaultTrack() {
   try {
     const fx = vaultSounds();
     for (const t of [VAULT.cover.at, VAULT.dial, VAULT.door.at, VAULT.lift.at]) {
-      void offline.suspend(t).then(() => { fx.play(t); return offline.resume(); });
+      void offline.suspend(t).then(() => {
+        fx.play(t);
+        return offline.resume();
+      });
     }
     const audio = await offline.startRendering();
     for (const { at, duration } of [VAULT.door, VAULT.lift]) {
@@ -120,8 +123,14 @@ const SILENT: readonly string[] = ['keeper', 'chuckleEnd', 'quiet'];
 const FACE = { lids: 0.5, laughing: 0.65, shut: 0.04, open: 0.35 };
 
 /** What is wrong with his face at the moment `name`. */
-function faceWrong(name: string, { open, blink }: { open: number; blink: number }, blinking: boolean, lines: string[]): string[] {
-  const line = `${name}: mouth ${open.toFixed(2)} open, lids ${blink.toFixed(2)} down`, wrong: string[] = [];
+function faceWrong(
+  name: string,
+  { open, blink }: { open: number; blink: number },
+  blinking: boolean,
+  lines: string[]
+): string[] {
+  const line = `${name}: mouth ${open.toFixed(2)} open, lids ${blink.toFixed(2)} down`,
+    wrong: string[] = [];
   lines.push(line);
   const lowest = name.startsWith('chuckle') ? FACE.laughing : FACE.lids;
   if (blink > lowest && !blinking) wrong.push(`${line}: his eyes are nearly shut, and he isn't blinking`);
@@ -133,8 +142,15 @@ function faceWrong(name: string, { open, blink }: { open: number; blink: number 
 
 /** Walk through the real claim, from the hidden vault to the final energy bonus. `finest`: him in all he's drawn in
  *  close to on High, as a film of him should be (else the coarsest, which the lab's pages grow by themselves). */
-export async function medallionGift(lab: Lab, count: number, canary: boolean,
-  film = false, skip = false, preview = false, finest = false): Promise<Report & { score?: string; dialogue?: string; vaultFx?: string; frames?: string[] }> {
+export async function medallionGift(
+  lab: Lab,
+  count: number,
+  canary: boolean,
+  film = false,
+  skip = false,
+  preview = false,
+  finest = false
+): Promise<Report & { score?: string; dialogue?: string; vaultFx?: string; frames?: string[] }> {
   if (!Number.isInteger(count) || count < 1 || count > CHALLENGE_IDS.length) {
     throw new Error('Choose a valid number of clears');
   }
@@ -178,7 +194,8 @@ export async function medallionGift(lab: Lab, count: number, canary: boolean,
   const eyes: Node[] = [];
   scholar.head.traverse(part => {
     if (part.name === 'eye') eyes.push(part);
-    if ((part as Mesh).isMesh && part.castShadow) problems.push(`moving head in the room's static shadow: ${part.name}`);
+    if ((part as Mesh).isMesh && part.castShadow)
+      problems.push(`moving head in the room's static shadow: ${part.name}`);
   });
   if (gift.visible || vault.visible) problems.push('vault or gift shown before acceptance');
   const snap = async (name: string) => {
@@ -198,11 +215,32 @@ export async function medallionGift(lab: Lab, count: number, canary: boolean,
   // (his face's: the vowel of "forty", the silence after "winters", the chuckle and the silence after it, the "a" of
   // "medallion", the vowel of "light" and the silence after his last word, each heard in his recording)
   const shots = [
-    ['forty', 680], ['keeper', 1830], ['ledger', 2500], ['lock', 4100], ['twist', 4680],
-    ['unlocked', 5170], ['pull', 5300], ['swing', 5690], ['tip', 5900], ['vault', 7060], ['chuckle', 7440], ['chuckleEnd', 8030],
-    ['reach', 8900], ['medallion', 10610], ['palms', 10900], ['push', 12300], ['dark', 13700],
-    ['spark', 14850], ['close', 18600], ['blessing', 20800], ['take', 23160],
-    ['extend', 23500], ['offered', 24030], ['give', 24700], ['light', 25330], ['quiet', 25800],
+    ['forty', 680],
+    ['keeper', 1830],
+    ['ledger', 2500],
+    ['lock', 4100],
+    ['twist', 4680],
+    ['unlocked', 5170],
+    ['pull', 5300],
+    ['swing', 5690],
+    ['tip', 5900],
+    ['vault', 7060],
+    ['chuckle', 7440],
+    ['chuckleEnd', 8030],
+    ['reach', 8900],
+    ['medallion', 10610],
+    ['palms', 10900],
+    ['push', 12300],
+    ['dark', 13700],
+    ['spark', 14850],
+    ['close', 18600],
+    ['blessing', 20800],
+    ['take', 23160],
+    ['extend', 23500],
+    ['offered', 24030],
+    ['give', 24700],
+    ['light', 25330],
+    ['quiet', 25800],
   ] as const;
   const overlay = document.getElementById('hollis-scene')!;
   const words = overlay.querySelector('[aria-live]')!;
@@ -272,7 +310,13 @@ export async function medallionGift(lab: Lab, count: number, canary: boolean,
           if (local.y < -0.03 && local.y > -0.085 && Math.abs(local.x) < 0.03) pad = Math.max(pad, p.y);
         }
         const gap = -19 - pad, through = high + 19;
-        const contact = `${name} ${hand.name}: palm gap ${gap.toFixed(1)}, skin through base ${through.toFixed(1)}, centre ${centre.x.toFixed(1)}/${centre.z.toFixed(1)} mm`;
+        const contact = `${name} ${hand.name}: palm gap ${gap.toFixed(1)}, skin through base ${
+          through.toFixed(1)
+        }, centre ${
+          centre.x.toFixed(1)
+        }/${
+          centre.z.toFixed(1)
+        } mm`;
         if (name === 'reach' || name === 'give') lines.push(contact);
         if (gap > 3 || through > 5 || Math.abs(centre.z) > 12 || Math.abs(centre.x) > (name === 'reach' ? 70 : 57))
           problems.push(contact);
@@ -305,7 +349,8 @@ export async function medallionGift(lab: Lab, count: number, canary: boolean,
     if (time <= 5170 && door.rotation.x !== 0) problems.push('door opened before the wheel turned');
     if (name === 'lock' && wheel.rotation.y !== 0) problems.push('wheel turned before the grip');
     if (FACED.includes(name)) problems.push(...faceWrong(name, scholar.worn.face, lids.blinking, lines));
-    if (['forty', 'keeper', 'chuckle', 'chuckleEnd'].includes(name)) headRoom.read(headDrawn(scholar.head, scholar.worn), time / 1000);
+    if (['forty', 'keeper', 'chuckle', 'chuckleEnd'].includes(name))
+      headRoom.read(headDrawn(scholar.head, scholar.worn), time / 1000);
     if (name === 'chuckle' || name === 'take' || name === 'give') {
       if (eyes.length !== 2) throw new Error('missing eyes');
       for (const eye of eyes) {

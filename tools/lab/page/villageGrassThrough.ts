@@ -8,7 +8,8 @@
 // solid under `SOLID_RANGE` over ground the grass grows on (the meadow's mask, as the blades read it), the map must
 // hold a solid there no higher than the ray met. What comes to the forge's lawn after the grass is grown, the spare
 // crates and the hay crib its donkey's crew brings, is read once they're there. Pictured close to at noon by those, a
-// seat log, a street lamp and the notice board, the grass growing up to each, and the campfire's ring of stones close to by day and by night. `canary` takes one prop out of the map,
+// seat log, a street lamp and the notice board, the grass growing up to each, and the campfire's ring of stones
+// close to by day and by night. `canary` takes one prop out of the map,
 // which must be found.
 import {
   Box3, DataTexture, InstancedMesh, Mat4, Mesh, Node, Raycaster, SkinnedMesh, Texture, Vec2, Vec3,
@@ -204,7 +205,8 @@ function drawnSolid(mesh: Mesh): boolean {
 }
 
 /** What's built in the village as the grass's map is made of it, low enough to meet: shown, opaque meshes standing
- *  still but the meadow's own, each instance of an instanced one a mesh of its own, the merged ones cut into chunks for rays. */
+ *  still but the meadow's own, each instance of an instanced one a mesh of its
+ * own, the merged ones cut into chunks for rays. */
 function builtMeshes(): Mesh[] {
   const village = G.arena.village!;
   const plain: Mesh[] = [];
@@ -214,7 +216,12 @@ function builtMeshes(): Mesh[] {
     const mesh = object as Mesh;
     if (!mesh.isMesh || !mesh.geometry?.attributes.position || !drawnSolid(mesh)) return;
     // (what moves stands nowhere for good: the heroes, the yard's dummies, the chest's lid)
-    if ((mesh as SkinnedMesh).isSkinnedMesh || mesh.layers.isEnabled(CROWD_LAYER) || mesh.layers.isEnabled(HERO_SHADOW_LAYER)) return;
+    if (
+      (mesh as SkinnedMesh).isSkinnedMesh ||
+      mesh.layers.isEnabled(CROWD_LAYER) ||
+      mesh.layers.isEnabled(HERO_SHADOW_LAYER)
+    )
+      return;
     for (let up: Node | null = mesh; up; up = up.parent) {
       if (up === village.meadow) return;
     }
@@ -276,7 +283,9 @@ function pointsUnder(maps: Maps, feet: Foot[], meshes: Mesh[]): Under[] {
         if (Math.hypot(x - foot.x, z - foot.z) > foot.r) continue;
         if (maskAt(maps, x, z) <= ROOTS_FROM) continue;
         ray.set(from.set(x, RAY_FROM, z), down);
-        const hits = ray.intersectObjects(near, false).filter((hit) => hit.point.y > GROUND_UP && hit.point.y < SOLID_RANGE());
+        const hits = ray
+          .intersectObjects(near, false)
+          .filter(hit => hit.point.y > GROUND_UP && hit.point.y < SOLID_RANGE());
         if (!hits.length) continue;
         const lowest = hits.reduce((a, b) => (a.point.y < b.point.y ? a : b));
         under.push({ x, z, met: lowest.point.y, foot, by: meshName(lowest.object as Mesh), hit: lowest });
@@ -343,7 +352,9 @@ function withoutFoot(maps: Maps, foot: Foot): Maps {
 /** The spots pictured close to: what the forge's crew brought, a seat log, the street lamp nearest the campfire and the
  *  notice board. */
 function picturedSpots(later: Foot[] = []): { label: string; at: Vec3 }[] {
-  const lamps = G.arena.village!.obstacles.filter((o) => Math.abs(o.h - LAMPS.high) < 1e-6 && Math.abs(o.r - 0.35) < 1e-6);
+  const lamps = G.arena.village!.obstacles.filter(
+    o => Math.abs(o.h - LAMPS.high) < 1e-6 && Math.abs(o.r - 0.35) < 1e-6
+  );
   const fire = new Vec2(CAMPFIRE[0], CAMPFIRE[1]);
   const away = (o: { x: number; z: number }): number => fire.distanceTo(new Vec2(o.x, o.z));
   const nearest = lamps.sort((a, b) => away(a) - away(b))[0];
@@ -371,7 +382,9 @@ async function pictures(lab: Lab, later: Foot[] = []): Promise<Pictured[]> {
   for (const hour of STONES_AT) {
     holdHour(hour);
     await lab.step(2);
-    moments.push(lab.picture(`the campfire's stones at ${hour}h`, ['above', 'plan'], [], { at: stones, distance: STONES_FROM }));
+    moments.push(
+      lab.picture(`the campfire's stones at ${hour}h`, ['above', 'plan'], [], { at: stones, distance: STONES_FROM })
+    );
   }
   // (each seat log close to and low, from the grass's side, by night and by day: a review's own angle, its foot where
   // the grass held flat under it flickered against the ground)
@@ -383,7 +396,12 @@ async function pictures(lab: Lab, later: Foot[] = []): Promise<Pictured[]> {
       // review's did; on the fire's side the ground is bare)
       lab.player.facing = Math.atan2(Math.cos(angle), Math.sin(angle));
       const log = new Vec3(CAMPFIRE[0] + Math.cos(angle) * 2.2, 0.1, CAMPFIRE[1] + Math.sin(angle) * 2.2);
-      moments.push(lab.picture(`seat log ${k + 1}'s foot, low, at ${hour}h`, ['front', 'above'], [], { at: log, distance: LOW_FROM }));
+      moments.push(
+        lab.picture(`seat log ${k + 1}'s foot, low, at ${hour}h`, ['front', 'above'], [], {
+          at: log,
+          distance: LOW_FROM,
+        })
+      );
     });
   }
   lab.player.facing = facing;
@@ -404,8 +422,9 @@ function stands(): { what: string; x: number; z: number; lookX: number; lookZ: n
     lookX: CAMPFIRE[0] + Math.cos(angle) * 2.2,
     lookZ: CAMPFIRE[1] + Math.sin(angle) * 2.2,
   }));
-  const lamp = picturedSpots().find((spot) => spot.label === 'a street lamp');
-  if (lamp) out.push({ what: 'a street lamp', x: lamp.at.x + STAND_OFF, z: lamp.at.z, lookX: lamp.at.x, lookZ: lamp.at.z });
+  const lamp = picturedSpots().find(spot => spot.label === 'a street lamp');
+  if (lamp)
+    out.push({ what: 'a street lamp', x: lamp.at.x + STAND_OFF, z: lamp.at.z, lookX: lamp.at.x, lookZ: lamp.at.z });
   out.push({
     what: 'the notice board',
     x: NOTICE.x + Math.sin(NOTICE.facing) * 1.6,
@@ -473,8 +492,13 @@ export async function grassNotThroughProps(lab: Lab, canary: boolean): Promise<L
   if (G.arena.place !== 'village') throw new Error('lab: village: not in the village');
   const loaded = await gameModules();
   if (!loaded) {
-    const alone = [...await seatLogsSeen(lab), ...await pictures(lab)];
-    return { lines: ['no map of what stands on the grass on this commit: pictures alone'], problems: [], caught: null, moments: alone };
+    const alone = [...(await seatLogsSeen(lab)), ...(await pictures(lab))];
+    return {
+      lines: ['no map of what stands on the grass on this commit: pictures alone'],
+      problems: [],
+      caught: null,
+      moments: alone,
+    };
   }
   game = loaded;
   const maps = readMaps();

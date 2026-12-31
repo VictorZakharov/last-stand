@@ -32,6 +32,7 @@ import { thread, threadCanary } from './staffsThread';
 import { holdingAll, pressing } from './cast';
 import { foeKind } from './death';
 
+/** Staff schools and views for the mage’s weapon check. */
 export interface StaffsOptions {
   fixture: Fixture;
   /** the charge mark pictured as the player sees it */
@@ -45,7 +46,8 @@ export interface StaffsOptions {
 const HELD_STILL = 999;
 const SPARE_LIFE = 1e6;
 
-/** Whether the page hides the browser's cursor under a charge's: its root's flag (main's class, an A/B's other side). */
+/** Whether the page hides the browser's cursor under a charge's: its
+ * root's flag (main's class, an A/B's other side). */
 function browserCursorHidden(): boolean {
   const root = document.documentElement;
   return root.hasAttribute('data-kit-charging') || root.classList.contains('charging');

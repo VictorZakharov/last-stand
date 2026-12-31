@@ -1,4 +1,5 @@
-// `lab ui`'s `guideTips` state (`../uiKit.ts` `Steps`): the guide's the tips' loot page and its table (`../uiGuidePages.ts`).
+// `lab ui`'s `guideTips` state (`../uiKit.ts` `Steps`): the guide's the tips'
+// loot page and its table (`../uiGuidePages.ts`).
 import {
   closeGuidePage, GUIDE_PAGE_CANARY, guidePagePictures, guidePageShown, openGuideOn,
 } from '../uiGuidePages';

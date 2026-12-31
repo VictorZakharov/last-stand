@@ -1,7 +1,9 @@
-// The Deepstone Guardian's beam as wide as it hurts (`lab trialfight`'s; round 18, Kenneth of 366.png: "lasers narrower and
+// The Deepstone Guardian's beam as wide as it hurts (`lab trialfight`'s;
+// round 18, Kenneth of 366.png: "lasers narrower and
 // dimmer, the telegraph matches the hit width"): a beam begun at the hero, its warning's lane read once its aim is
 // locked and its glow read as it burns, each as drawn (the meshes' widths the engine is handed), held to the width the
-// beam hurts (`DEEPSTONE.beam.width`), and its haze and core to within it or just past it. The beam's look is the game's
+// beam hurts (`DEEPSTONE.beam.width`), and its haze and core to within it
+// or just past it. The beam's look is the game's
 // own module's (`src/entities/deepstone.ts`), reached through its namespace: an A/B's commit before has no `BEAM_LOOK`.
 import type { Lab } from './lab';
 import type { Node } from './sceneApi.ts';

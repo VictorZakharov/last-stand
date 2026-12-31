@@ -36,7 +36,10 @@ export default {
     plain: { kind: 'switch', help: 'light each side for reference, without magical glows or staff rings' },
     finest: { kind: 'switch', help: 'his grown head in its finest (without it, in its coarsest)' },
     hands: { kind: 'switch', help: 'his hands close up in place of the rest, each from four sides' },
-    parts: { kind: 'switch', help: 'his triangles by part too: each shown mesh by the joint it hangs from and its material' },
+    parts: {
+      kind: 'switch',
+      help: 'his triangles by part too: each shown mesh by the joint it hangs from and its material',
+    },
     ...SETUP_OPTIONS,
     ...COMMON_OPTIONS,
   },

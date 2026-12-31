@@ -13,8 +13,14 @@ export async function checkTableSpawn(lab: Lab, canary: boolean): Promise<Report
   const inspect = (where: string): void => {
     const distance = Math.hypot(G.player.pos.x - table.stand[0], G.player.pos.z - table.stand[1]);
     const hero = new Vec3(G.player.pos.x, 1, G.player.pos.z).project(G.camera);
-    lines.push(`${where}: ${G.arena.room}, ${distance.toFixed(2)} m from stand, hero at ${hero.x.toFixed(2)}, ${hero.y.toFixed(2)}`);
-    if (G.arena.room !== 'records' || !(distance < 0.25 && Math.abs(hero.x) < 0.7 && Math.abs(hero.y) < 0.7 && Math.abs(hero.z) <= 1))
+    lines.push(
+      `${where}: ${G.arena.room}, ${distance.toFixed(2)} m from stand, hero at ${hero.x.toFixed(2)}, ` +
+      `${hero.y.toFixed(2)}`
+    );
+    if (
+      G.arena.room !== 'records' ||
+      !(distance < 0.25 && Math.abs(hero.x) < 0.7 && Math.abs(hero.y) < 0.7 && Math.abs(hero.z) <= 1)
+    )
       problems.push(`${where}: preview opened away from the War Table`);
   };
   await lab.step(1);

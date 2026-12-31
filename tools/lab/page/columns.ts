@@ -7,6 +7,7 @@ import { Attribute, Geometry, Maths, Mesh, Triangle, Vec3 } from './sceneApi.ts'
 import type { Lab, Report } from './lab';
 import { G } from '../../../src/state';
 
+/** Settings for sampling generated crypt columns. */
 export interface ColumnsOptions {
   /** the runs' seeds the columns are rolled from, each in turn (1 to 12 by default) */
   seeds?: number[];
@@ -89,6 +90,7 @@ function plantHole(mesh: Mesh): void {
   }
 }
 
+/** Check the broken columns across repeated crypt builds. */
 export async function columnsCheck(_lab: Lab, options: ColumnsOptions): Promise<Report> {
   const lines: string[] = [];
   const problems: string[] = [];

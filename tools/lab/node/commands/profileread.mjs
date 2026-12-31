@@ -30,13 +30,17 @@ function windowOf(profile, options, profileWithin) {
 
 /** `lab profileread`, run by the command line itself: no page, no server. */
 export default {
-  summary: 'a profile `--profile` kept (`tools/lab/out/profile/<command>-<side>.cpuprofile`) read again: its busiest '
-    + 'functions, `--within` one function alone, `--against` another kept profile laid beside it function by '
-    + 'function, `--callers` who calls a function and `--callees` what it calls, by the time under each, `--tree` all it called in turn (from `--least` ms), '
-    + '`--from`, `--to` and `--after` a window of it alone (a phase of a run: a cast, from the first sample in the skill on); in a second, where asking '
-    + 'again of a run took the run again (places by where they ran: no source maps)',
-  help: 'a kept profile read again, with no page: `--within <function>` its time in that function alone, '
-    + '`--against <file>` the two profiles\' totals compared, function by function',
+  summary:
+    'a profile `--profile` kept (`tools/lab/out/profile/<command>-<side>.cpuprofile`) read again: its busiest ' +
+    'functions, `--within` one function alone, `--against` another kept profile laid beside it function by ' +
+    'function, `--callers` who calls a function and `--callees` what it calls, by the time under each, `--tree` ' +
+    'all it called in turn (from `--least` ms), ' +
+    '`--from`, `--to` and `--after` a window of it alone (a phase of a run: a cast, from the first sample in ' +
+    'the skill on); in a second, where asking ' +
+    'again of a run took the run again (places by where they ran: no source maps)',
+  help:
+    'a kept profile read again, with no page: `--within <function>` its time in that function alone, ' +
+    "`--against <file>` the two profiles' totals compared, function by function",
   argument: 'file',
   options: {
     within: {

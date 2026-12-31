@@ -36,7 +36,8 @@ const STATE: Steps = {
       await lab.mouseTo({ x: (b.x + a.x) / 2, y: a.y });
       await lab.step(3);
       const middle = position();
-      if (Math.abs(middle - .5) > .06 || !other.classList.contains('active')) problems.push('drag did not follow pointer');
+      if (Math.abs(middle - 0.5) > 0.06 || !other.classList.contains('active'))
+        problems.push('drag did not follow pointer');
       await lab.mouseTo(a);
       await lab.mouseUp(a);
       await lab.step(15);

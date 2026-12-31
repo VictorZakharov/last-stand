@@ -43,10 +43,12 @@ import { builtRoom } from './roomFrame';
 import { goInto, outOfRooms } from './roomsEntered';
 import { workerIfAsked } from './workerAsked';
 
-/** the world's overlays' hook: `labels` (the engine draws them), or three's `draw` in a tree before #973 (an A/B's other commit) */
+/** the world's overlays' hook: `labels` (the engine draws them), or three's
+ * `draw` in a tree before #973 (an A/B's other commit) */
 const OVER = overFrame as unknown as Record<'labels' | 'draw', (...args: unknown[]) => void>;
 const OVER_KEY: 'labels' | 'draw' = 'labels' in overFrame ? 'labels' : 'draw';
 
+/** Controls and views to exercise in photo mode. */
 export interface PhotoOptions {
   /** plant the faults the checks must catch: the page's UI shown, the world's overlays drawn, the hero left undrawn */
   canary?: boolean;
@@ -146,7 +148,8 @@ async function cameraRoom(lab: Lab, where: string, village: boolean): Promise<Fo
   await lab.step(1);
   const problems: string[] = [];
   if (village && flew < FLIES_FAR - 1) problems.push(`${where}: the camera was held ${flew.toFixed(1)} m from him`);
-  if (low > COMES_LOW) problems.push(`${where}: Q brought the camera no lower than ${low.toFixed(2)} m over the ground`);
+  if (low > COMES_LOW)
+    problems.push(`${where}: Q brought the camera no lower than ${low.toFixed(2)} m over the ground`);
   const far = village ? `kept ${flew.toFixed(1)} m out, ` : '';
   return { lines: [`${where}: ${far}Q brought it ${low.toFixed(2)} m over the ground`], problems };
 }
@@ -285,12 +288,14 @@ async function lookSet(lab: Lab, where: string, hourSettable: boolean): Promise<
   const u = gradeUniforms();
   const newPrograms = programsCompiledInGame() - compiled;
   const problems: string[] = [];
-  if (Math.abs(u.uContrast.value - CONTRAST) > 1e-6) problems.push(`${where}: the contrast slider set ${u.uContrast.value}`);
+  if (Math.abs(u.uContrast.value - CONTRAST) > 1e-6)
+    problems.push(`${where}: the contrast slider set ${u.uContrast.value}`);
   // (greyed out while the engine's grade draws no look of its own, `GRADE_LOOK_DRAWN`: a click on it then does nothing)
   const mixed = GRADE_LOOK_DRAWN ? 1 : 0;
   if (u.uFilterMix.value !== mixed) problems.push(`${where}: the Cinematic filter mixed in ${u.uFilterMix.value}`);
   const greyed = document.querySelector<HTMLButtonElement>('#photo [data-filter="cinematic"]')!.disabled;
-  if (greyed === GRADE_LOOK_DRAWN) problems.push(`${where}: the filters ${greyed ? 'greyed out' : 'to be clicked'} here`);
+  if (greyed === GRADE_LOOK_DRAWN)
+    problems.push(`${where}: the filters ${greyed ? 'greyed out' : 'to be clicked'} here`);
   if (newPrograms) problems.push(`${where}: the look compiled ${newPrograms} programs`);
   if (hour.disabled === hourSettable) {
     problems.push(`${where}: the time of day ${hour.disabled ? 'greyed out' : 'settable'} here`);
@@ -423,7 +428,9 @@ async function heroHiddenAndShown(lab: Lab, where: string, before: HeroDrawn, ca
   const problems: string[] = [];
   if (!hidden) problems.push(`${where}: Hide hero left a mesh of his drawn`);
   if (!gone) {
-    problems.push(`${where}: Hide hero left ${left.pixels} pixels of him drawn, ${left.places.join(', ') || 'no place'}`);
+    problems.push(
+      `${where}: Hide hero left ${left.pixels} pixels of him drawn, ${left.places.join(', ') || 'no place'}`
+    );
   }
   if (!shownAgain) problems.push(`${where}: unticked, a mesh of his stayed hidden`);
   const putBack = canary ? leaveUndrawn() : null;
@@ -465,7 +472,10 @@ async function fromPauseMenu(lab: Lab, where: string): Promise<Found> {
   const left = await leftByEsc(lab, where, true);
   await lab.press('Escape');
   await lab.step(READ_FRAMES);
-  return { lines: [`${where}: opened from the pause menu's button`, ...left.lines], problems: [...problems, ...left.problems] };
+  return {
+    lines: [`${where}: opened from the pause menu's button`, ...left.lines],
+    problems: [...problems, ...left.problems],
+  };
 }
 
 /** how far from him the fight's one foe stands (m) */
@@ -491,7 +501,10 @@ async function notInAFight(lab: Lab, where: string): Promise<Found> {
     await lab.step(READ_FRAMES);
     const closedByFight = !photoOn();
     // (left open, P would close it: closed first, so the press is read as one to open it)
-    if (!closedByFight) { await lab.press('Escape'); await lab.step(READ_FRAMES); }
+    if (!closedByFight) {
+      await lab.press('Escape');
+      await lab.step(READ_FRAMES);
+    }
     await lab.press('KeyP');
     await lab.step(READ_FRAMES);
     const openedInFight = photoOn();
@@ -507,8 +520,10 @@ async function notInAFight(lab: Lab, where: string): Promise<Found> {
     if (openedInFight) problems.push(`${where}: P opened photo mode during a fight`);
     if (!pauseShown) problems.push(`${where}: Esc opened no pause menu during the fight`);
     else if (!disabled) problems.push(`${where}: the pause menu's Photo mode button is enabled during a fight`);
-    const said = `${where}: open before the wave, ${closedByFight ? 'closed' : 'LEFT OPEN'} as the fight began; during it P`
-      + ` ${openedInFight ? 'OPENED it' : 'opened nothing'}, the pause menu's button ${disabled ? 'disabled' : 'ENABLED'}`;
+    const said =
+      `${where}: open before the wave, ${closedByFight ? 'closed' : 'LEFT OPEN'} as the fight began; during it P` +
+      ` ${openedInFight ? 'OPENED it' : 'opened nothing'}, the pause menu's button ` +
+      `${disabled ? 'disabled' : 'ENABLED'}`;
     return { lines: [said], problems };
   } finally {
     lab.beforeFrame.splice(lab.beforeFrame.indexOf(hold), 1);
@@ -572,7 +587,8 @@ async function inHouse(lab: Lab, id: RoomId): Promise<Found & { moment: Pictured
     problems.push(`${where}: the camera stood ${eyeOut.toFixed(1)} m beyond the walls`);
   }
   const cut = builtRoom(id).cutNow();
-  if (eyeOut > 0 && cut.length === 0 && !NO_WALLS_CUT.has(id)) problems.push(`${where}: no wall cut away with the camera beyond them`);
+  if (eyeOut > 0 && cut.length === 0 && !NO_WALLS_CUT.has(id))
+    problems.push(`${where}: no wall cut away with the camera beyond them`);
   const moment = await lab.screen(`house-${id}`, ['photo mode in a house, the camera beyond its walls']);
   await lab.press('Escape');
   await lab.step(READ_FRAMES);

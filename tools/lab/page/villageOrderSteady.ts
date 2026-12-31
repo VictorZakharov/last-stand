@@ -328,7 +328,8 @@ function plinthsAndShafts(meshes: Mesh[]): [Mesh | undefined, Mesh | undefined] 
 
 /** The pixels the room's shafts and its plinths share where they first blend beside a column and down the hall's
  *  aisle, the far plinths seen through the ghost of a near shaft (at the play report's stand main's near plane cut the
- *  column away, #948): it throws where none reach `LEAST_SHARED`, as the pixel test that keeps a flip would keep none. Beside a
+ *  column away, #948): it throws where none reach `LEAST_SHARED`, as the pixel
+ * test that keeps a flip would keep none. Beside a
  *  column first, which hides him there and is a ghost: with each column's whole pixels' depth written before it's
  *  shaded (Bulwark's `UNDER_LAYERS`), whole parts share no pixel, and the aisle's 1981 were a plinth over a whole
  *  shaft. */
@@ -349,7 +350,9 @@ async function pixelTestInAisle(lab: Lab): Promise<{ shared: number; where: stri
       }
     }
   }
-  throw new Error('the pixel test found no pixel the room’s shafts and plinths share beside a column or down the aisle');
+  throw new Error(
+    'the pixel test found no pixel the room’s shafts and plinths share beside a column or down the aisle'
+  );
 }
 
 /** The room's shafts given their own sphere again, as merged (the canary): their padding's six vertices taken off a

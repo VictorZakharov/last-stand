@@ -48,6 +48,7 @@ export function coopStandUp(): void {
 /** Whether this game's hero is sat whole, and how far down its partners' copies are (the share their games report). */
 export interface SeatsSeen { sat: boolean; partners: number[] }
 
+/** Read occupied seats as shown on this page. */
 export function coopSeatsSeen(): SeatsSeen {
   const pose = G.player.sitting.pose;
   const partners = G.players.filter((p) => !p.local).map((p) => p.remote.sit.w);
@@ -60,7 +61,10 @@ export interface SeatPointed { lit: boolean; why: string }
 /** Seat `index` pointed at by this game's hero as a cursor over its middle points: whether it's outlined for him to
  *  sit on. `canary`: the partners' reported sits taken away first (as a game that never read them), which must leave
  *  it outlined. */
-export function coopPointAtSeat(_lab: Lab, { index, canary = false }: { index: number; canary?: boolean }): SeatPointed {
+export function coopPointAtSeat(
+  _lab: Lab,
+  { index, canary = false }: { index: number; canary?: boolean }
+): SeatPointed {
   if (canary) for (const p of G.players) if (!p.local) p.remote.sit.w = p.remote.sit.before = 0;
   const seat = seatOf(index);
   const x = (seat.ax + seat.bx) / 2, z = (seat.az + seat.bz) / 2;

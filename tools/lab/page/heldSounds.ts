@@ -66,7 +66,8 @@ export async function checkHeldSounds(lab: Lab, canary: boolean): Promise<Report
     const when = canary ? 'with the cast held on' : 'once the effects were cleared';
     lines.push(`${impl}: ${read.during} voice(s) held as it charged, ${read.after} still held ${when}`);
     if (read.during < 1) problems.push(`${impl}: its charge held no voice, so nothing here was measured`);
-    if (!canary && read.after > 0) problems.push(`${impl}: ${read.after} voice(s) played on after the effects were cleared`);
+    if (!canary && read.after > 0)
+      problems.push(`${impl}: ${read.after} voice(s) played on after the effects were cleared`);
     if (canary && read.after > 0) caught = true;
   }
   if (canary && !caught) problems.push('canary: a charge held on was not seen still playing');

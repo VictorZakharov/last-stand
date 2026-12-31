@@ -211,7 +211,8 @@ export class MapsWatch {
       if (!map) return;
       const now = this.pictures.get(map);
       if (now === undefined) wrong.push({ on, slot: SLOTS[slot], id: map, why: 'its picture let go' });
-      else if (now !== made.pictures[slot]) wrong.push({ on, slot: SLOTS[slot], id: map, why: 'made with another picture' });
+      else if (now !== made.pictures[slot])
+        wrong.push({ on, slot: SLOTS[slot], id: map, why: 'made with another picture' });
     });
     return wrong;
   }

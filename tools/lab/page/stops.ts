@@ -123,11 +123,17 @@ export const STOP_SCENARIOS = SCENARIOS.map((scenario) => scenario.name);
 
 /** A scenario's runs let go on every frame from its earliest to its latest, in place of a few of them. */
 function everyFrame(runs: StopRun[]): StopRun[] {
-  const counts = runs.map((run) => run.frames);
-  const least = Math.min(...counts), most = Math.max(...counts);
-  const named = (run: StopRun, count: number) => ({ ...run, frames: count, name: run.name.replace(/\d+$/, String(count)) });
-  return runs.filter((run) => run.frames === least)
-    .flatMap((run) => Array.from({ length: most - least + 1 }, (_, at) => named(run, least + at)));
+  const counts = runs.map(run => run.frames);
+  const least = Math.min(...counts),
+    most = Math.max(...counts);
+  const named = (run: StopRun, count: number) => ({
+    ...run,
+    frames: count,
+    name: run.name.replace(/\d+$/, String(count)),
+  });
+  return runs
+    .filter(run => run.frames === least)
+    .flatMap(run => Array.from({ length: most - least + 1 }, (_, at) => named(run, least + at)));
 }
 
 /** What `lab stops` is asked for. */

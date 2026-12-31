@@ -98,15 +98,23 @@ declare global {
     /** a finger's touch sent by the browser as a touch screen's (`tools/lab/node/side.mjs`) */
     __labTouch?: (type: TouchType, points: Finger[]) => Promise<void>;
     /** the mouse sent by the browser as a mouse's (`tools/lab/node/side.mjs`), at css px (its wheel `deltaY` px) */
-    __labMouse?: (type: MouseType, x: number, y: number, deltaY?: number, button?: MouseButton, buttons?: number, ctrl?: boolean) =>
-      Promise<void>;
+    __labMouse?: (
+      type: MouseType,
+      x: number,
+      y: number,
+      deltaY?: number,
+      button?: MouseButton,
+      buttons?: number,
+      ctrl?: boolean
+    ) => Promise<void>;
     /** the input's events told to the lab before the page's own listeners (`tools/lab/node/inputScripts.mjs`) */
     __labHeardFirst?: Set<(event: Event) => void>;
     /** the pointer lock the page plays in the lab's browser, while `on` (`tools/lab/node/browser.mjs` `noCapture`) */
     __labLock?: { on: boolean; late: boolean; held: number };
     /** a key sent by the browser as a keyboard's (`tools/lab/node/side.mjs`), by its code */
     __labKey?: (type: KeyType, code: string) => Promise<void>;
-    /** text put in the focused field by the browser, as a paste or a phone's keyboard commits it (`tools/lab/node/side.mjs`) */
+    /** text put in the focused field by the browser, as a paste or a phone's
+     * keyboard commits it (`tools/lab/node/side.mjs`) */
     __labText?: (text: string) => Promise<void>;
     /** a word a phone's keyboard is making in the focused field, not yet committed (`tools/lab/node/side.mjs`) */
     __labCompose?: (text: string) => Promise<void>;
@@ -502,10 +510,27 @@ export interface PageMemory {
 
 /** the armour a hero can be seen wearing (`Gear`'s flags) */
 const ARMOUR = ['helm', 'chest', 'hands'] as const;
+/** Armour preset available to a lab fixture. */
 export type Armour = (typeof ARMOUR)[number];
 
 /** The pictures the lab can take: the game's own views, or a close-up from round the hero. */
-export const VIEW_NAMES = ['lobby', 'top', 'third', 'eyes', 'front', 'quarter', 'left', 'right', 'back', 'above', 'below', 'plan', 'leftHigh', 'rightHigh'] as const;
+export const VIEW_NAMES = [
+  'lobby',
+  'top',
+  'third',
+  'eyes',
+  'front',
+  'quarter',
+  'left',
+  'right',
+  'back',
+  'above',
+  'below',
+  'plan',
+  'leftHigh',
+  'rightHigh',
+] as const;
+/** Camera view selectable by a lab capture. */
 export type ViewName = (typeof VIEW_NAMES)[number];
 
 /** A moment pictured (`Lab.picture`): its label, its pictures, and notes to read beside them. */
@@ -609,6 +634,7 @@ export interface Drawn {
   shown?: number[][];
 }
 
+/** Settings for capturing the current game view. */
 export interface CaptureOptions {
   /** Keep the live game camera and full viewport for motion clips in the current view. */
   fullFrame?: boolean;
@@ -633,10 +659,13 @@ const AIM_AHEAD = 20;
 /** The lab's hold on the game in this page. */
 /** The game's steps between frames as a dev build hands them (`window.__dev`, main.ts), where the tree has them: the
  *  step itself and its page timer's hold. */
-export function devSteps(): { stepBetweenFrames?: (now: number) => void; holdTicks?: (on: boolean) => void } | undefined {
+export function devSteps():
+  | { stepBetweenFrames?: (now: number) => void; holdTicks?: (on: boolean) => void }
+  | undefined {
   return (window as unknown as { __dev?: ReturnType<typeof devSteps> }).__dev;
 }
 
+/** Clock, input, fixture and capture controls available to page measures. */
 export class Lab {
   /** the anatomy warnings the page logged, since the session last read them (its errors the session sees itself) */
   readonly warnings: string[] = [];
@@ -655,7 +684,8 @@ export class Lab {
   framed: (() => boolean) | null = null;
   /** whether the game's tick steps it between the frames `framed` leaves out (off: a canary's, its frames alone) */
   ticksBetween = true;
-  /** every set-up of this command builds the hero afresh (`Fixture.fresh`): a check's, on a page its jobs before ran on */
+  /** every set-up of this command builds the hero afresh (`Fixture.fresh`):
+   * a check's, on a page its jobs before ran on */
   afresh = false;
   /** the page's cookies and storage as the boot left them, put back as a command that builds its heroes afresh begins
    *  (`storeAgain`) */
@@ -1505,7 +1535,8 @@ export class Lab {
    * it's given taking the word's place. No frame runs.
    */
   async compose(text: string): Promise<void> {
-    if (!window.__labCompose) throw new Error('lab: compose: this page has no keyboard composing (opened by an older lab)');
+    if (!window.__labCompose)
+      throw new Error('lab: compose: this page has no keyboard composing (opened by an older lab)');
     await window.__labCompose(text);
   }
 
@@ -1615,7 +1646,13 @@ export class Lab {
     await window.__labClock.realFrame();
   }
 
-  private async sendMouse(type: MouseType, at: PagePoint, deltaY = 0, button: MouseButton = 'left', ctrl = false): Promise<void> {
+  private async sendMouse(
+    type: MouseType,
+    at: PagePoint,
+    deltaY = 0,
+    button: MouseButton = 'left',
+    ctrl = false
+  ): Promise<void> {
     if (!window.__labMouse) throw new Error('lab: click: this page has no mouse (opened by an older lab)');
     const ours = (event: Event) => event instanceof WheelEvent || (event as PointerEvent).pointerType === 'mouse';
     // (where it went said: a point off the window is never sent on, and the error named nothing to find it by)
@@ -1785,7 +1822,12 @@ export class Lab {
     camera.updateMatrixWorld();
     // (the props stand whole: their dissolve round the hero is the game views')
     updateSeeThrough(centre.x, centre.y, centre.z, 0, 0);
-    return { centreX: innerWidth / 2, centreY: innerHeight / 2, width: innerHeight * (closeUp.wide ? WIDE_CROP : 0.6), height: innerHeight };
+    return {
+      centreX: innerWidth / 2,
+      centreY: innerHeight / 2,
+      width: innerHeight * (closeUp.wide ? WIDE_CROP : 0.6),
+      height: innerHeight,
+    };
   }
 
   /** the game's camera straight down onto `centre` from `distance`, north (-z) up the picture; the crop a square */
@@ -1987,7 +2029,8 @@ function holdTheWave(kept: Set<Enemy>): void {
   run.timer = Infinity;
 }
 
-/** The run held at the choice after a wave: its foes cleared as the countdown's hold clears them, its phase `cleared`. */
+/** The run held at the choice after a wave: its foes cleared as the
+ * countdown's hold clears them, its phase `cleared`. */
 function holdTheChoice(kept: Set<Enemy>): void {
   holdTheWave(kept);
   if (G.run) G.run.phase = 'cleared';
@@ -2016,6 +2059,7 @@ const STILL_FRAME = Object.values(
   import.meta.glob<{ STILL: { on: boolean } }>('../../../src/core/stillFrame.ts', { eager: true }),
 )[0];
 
+/** Toggle the page’s shadow detail override when supported by the game. */
 export function detailOnPage(onPage: boolean): void {
   (shadowDetail as { detailOnPage?: (onPage: boolean) => void }).detailOnPage?.(onPage);
 }

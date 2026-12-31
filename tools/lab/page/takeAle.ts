@@ -51,12 +51,20 @@ export function mugOnPage(tv: TavernKeeper, id: number): { x: number; y: number 
 /** what the game offered as the last take's E was pressed (said where a take fails) */
 export let lastOffer = '';
 
-export async function takeMug(lab: Lab, tv: TavernKeeper, id = waitingMug(tv), run: Stepper = labSteps(lab)): Promise<boolean> {
+/** Pick up a mug and drink the selected ale. */
+export async function takeMug(
+  lab: Lab,
+  tv: TavernKeeper,
+  id = waitingMug(tv),
+  run: Stepper = labSteps(lab)
+): Promise<boolean> {
   if (id < 0) return false;
   // (the talk that asked for it put away first, as a player does: open, its card took the pointer over the bar)
   if (document.querySelector('#talk:not(.hidden)')) await run(1, () => ({ keys: ['escape'], aim: tv.mugAt(id) }));
   await run(SETTLE, () => ({ aim: tv.mugAt(id) }));
-  lastOffer = `offered ${tv.doing().offered} as E was pressed, the mouse at ${input.mouse.x.toFixed(0)},${input.mouse.y.toFixed(0)}, ray ${cursorRay() ? 'some' : 'none'}, aim ${input.aim ? 'set' : 'none'}, room ${G.arena.room}`;
+  lastOffer = `offered ${tv.doing().offered} as E was pressed, the mouse at ${input.mouse.x.toFixed(0)},` +
+    `${input.mouse.y.toFixed(0)}, ray ${cursorRay() ? 'some' : 'none'}, aim ${input.aim ? 'set' : 'none'}, room ` +
+    `${G.arena.room}`;
   await run(1, () => ({ keys: ['e'], aim: tv.mugAt(id) }));
   return true;
 }

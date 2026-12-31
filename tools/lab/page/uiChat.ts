@@ -61,7 +61,11 @@ function letGo(id: string): void {
 /** A line as the game writes it. */
 function lineElement(line: (typeof LINES)[number]): HTMLElement {
   const row = document.createElement('div');
-  row.className = line.aside ? 'chat-line aside lab-chat' : line.name ? 'chat-line lab-chat' : 'chat-line note lab-chat';
+  row.className = line.aside
+    ? 'chat-line aside lab-chat'
+    : line.name
+      ? 'chat-line lab-chat'
+      : 'chat-line note lab-chat';
   if (line.name) {
     const name = document.createElement('span');
     name.className = 'chat-name';

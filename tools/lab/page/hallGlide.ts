@@ -30,6 +30,7 @@ function wallLight({ data, width, height }: ImageData): number {
   return light / (4 * r * r);
 }
 
+/** Follow the camera into the hall of heroes. */
 export async function glide(lab: Lab, options: { film: boolean; canary: boolean }): Promise<Report> {
   await lab.reduceMotion(false);
   holdHour(14);

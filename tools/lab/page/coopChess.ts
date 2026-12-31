@@ -57,12 +57,38 @@ function takeShortWeapons(): void {
   }
 }
 
-type Action = 'short'
-  | 'think' | 'nod' | 'shake' | 'cheer' | 'invite' | 'accept' | 'ready' | 'move' | 'resign' | 'leave' | 'read' | 'guests' | 'visit'
-  | 'teams' | 'free' | 'hard' | 'expert' | 'inviteAll' | 'pawn';
+type Action =
+  | 'short'
+  | 'think'
+  | 'nod'
+  | 'shake'
+  | 'cheer'
+  | 'invite'
+  | 'accept'
+  | 'ready'
+  | 'move'
+  | 'resign'
+  | 'leave'
+  | 'read'
+  | 'guests'
+  | 'visit'
+  | 'teams'
+  | 'free'
+  | 'hard'
+  | 'expert'
+  | 'inviteAll'
+  | 'pawn';
 type FilmAction = 'setup' | 'open' | 'choose' | 'hold' | 'drop' | 'room' | 'seat' | 'top';
-interface Drag { event: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel'; x: number; rank: number }
-export function coopChess(_lab: Lab, { action, drag, from, to }: { action: Action | FilmAction | 'observe'; drag?: Drag; from?: string; to?: string }) {
+interface Drag {
+  event: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel';
+  x: number;
+  rank: number;
+}
+/** Perform one multiplayer chess action through the board or invitation. */
+export function coopChess(
+  _lab: Lab,
+  { action, drag, from, to }: { action: Action | FilmAction | 'observe'; drag?: Drag; from?: string; to?: string }
+) {
   const press = (selector: string) => document.querySelector<HTMLButtonElement>('#chess ' + selector)?.click();
   if (action === 'setup') {
     // The two lab pages are disposable. Avoid a slow-load survey over the match.
@@ -94,7 +120,9 @@ export function coopChess(_lab: Lab, { action, drag, from, to }: { action: Actio
     useOf('chess').use(villageObject('chessTable')!);
     press('[data-mode="four"]');
     const mode = action === 'teams' ? 'Teams of two' : 'Free-for-all';
-    [...document.querySelectorAll<HTMLButtonElement>('#chess .ch-card')].find(b => b.textContent?.includes(mode))?.click();
+    [...document.querySelectorAll<HTMLButtonElement>('#chess .ch-card')]
+      .find(b => b.textContent?.includes(mode))
+      ?.click();
   }
   if (action === 'inviteAll') {
     for (const card of document.querySelectorAll<HTMLButtonElement>('#chess .ch-card')) {
@@ -126,7 +154,10 @@ export function coopChess(_lab: Lab, { action, drag, from, to }: { action: Actio
     press('[data-emote="' + action + '"]');
   }
   if (action === 'move') moveMatch(squareAt('e2'), squareAt('e4'));
-  if (action === 'resign') { press('.ch-b2'); press('.ch-b2'); }
+  if (action === 'resign') {
+    press('.ch-b2');
+    press('.ch-b2');
+  }
   if (action === 'leave') press('.ch-close');
   const m = chessMatch(), f = fourMatch();
   if (drag) {
@@ -139,10 +170,18 @@ export function coopChess(_lab: Lab, { action, drag, from, to }: { action: Actio
     at.addScaledVector(across, drag.x).addScaledVector(ahead, drag.rank);
     if (drag.event === 'pointerdown') at.y += .012;
     at.project(G.camera);
-    document.querySelector('#rust-canvas')!.dispatchEvent(new PointerEvent(drag.event, {
-      pointerId: 11, isPrimary: true, bubbles: true, pointerType: f ? 'touch' : 'mouse', button: 0,
-      buttons: drag.event === 'pointerup' ? 0 : 1, clientX: (1 + at.x) * innerWidth / 2, clientY: (1 - at.y) * innerHeight / 2,
-    }));
+    document.querySelector('#rust-canvas')!.dispatchEvent(
+      new PointerEvent(drag.event, {
+        pointerId: 11,
+        isPrimary: true,
+        bubbles: true,
+        pointerType: f ? 'touch' : 'mouse',
+        button: 0,
+        buttons: drag.event === 'pointerup' ? 0 : 1,
+        clientX: ((1 + at.x) * innerWidth) / 2,
+        clientY: ((1 - at.y) * innerHeight) / 2,
+      })
+    );
   }
   if (action === 'observe') {
     const board = chessTable()!.board;
@@ -174,10 +213,16 @@ export function coopChess(_lab: Lab, { action, drag, from, to }: { action: Actio
     modal: document.querySelector('.modal:not(.hidden):not(#chess)')?.id,
     cards: [...document.querySelectorAll('#chess .ch-card')].map(b => b.textContent),
     seated: !!f && G.player.sitting.sat && fourSeats()[f.mine] === G.player.sitting.seat,
-    joined: f?.players.filter(Boolean).length, teams: f?.game.teams, slider: !!slider,
-    wisps: [...document.querySelectorAll('#chess .ch-person')].map(b => b.textContent).filter(s => s?.startsWith('Wisp · ')),
-    position: f?.game.board.map(p => p ? p.side + p.kind : '-').join(''),
-    history: m?.game.sans.join(' '), ending: m?.game.ending, playingPartner: !!m?.with && !m.ghost,
+    joined: f?.players.filter(Boolean).length,
+    teams: f?.game.teams,
+    slider: !!slider,
+    wisps: [...document.querySelectorAll('#chess .ch-person')]
+      .map(b => b.textContent)
+      .filter(s => s?.startsWith('Wisp · ')),
+    position: f?.game.board.map(p => (p ? p.side + p.kind : '-')).join(''),
+    history: m?.game.sans.join(' '),
+    ending: m?.game.ending,
+    playingPartner: !!m?.with && !m.ghost,
     reactions: [G.player, peer].map(p => p && emotePlayingOf(p)),
     cheering, phase: m?.phase, side: m?.me, venue: m?.venue, moves: m?.game.moves.length, moving: piecesMoving(),
     sat: G.player.sitting.sat && m?.me && G.player.sitting.seat === chessTable()?.seats[m.me],

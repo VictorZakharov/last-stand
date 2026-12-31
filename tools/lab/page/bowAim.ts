@@ -1,7 +1,8 @@
 // `lab bowaim`: whether the aim, the line drawn for a shot and the arrow agree. Each of the ranger's drawn shots is
 // drawn over things in the training yard (the quintain's hanging sack and shield, the straw targets and the gap between
 // them, the pell, a bale, the grass near and far) in each view, or over the floor and the props of a battleground, and
-// loosed. Read on the screen as it was drawn, in pixels: from the crosshair (the pointer, from above) to the line's end,
+// loosed. Read on the screen as it was drawn, in pixels: from the
+// crosshair (the pointer, from above) to the line's end,
 // and to where the arrow really stopped. From play: "Aim not accurate ... Aim should be with mouse when in brids eye
 // view". From above a shot may rightly be stopped on its way to the pointer: there the way it leaves is read against
 // the way from the bow to the pointer's spot, and the line's end against the arrow. `canary` turns the drawn line
@@ -99,7 +100,12 @@ function yardCases(): Case[] {
     { name: 'straw target, 3 m', from: ground(face - 3, bz), at: over(face, bz, 1.15) },
     { name: 'straw target, 8 m', from: ground(face - 8, bz + 1), at: over(face, bz, 1.15) },
     { name: 'straw target from the side', from: ground(face - 5, bz - 3), at: over(face, bz, 1.15) },
-    { name: 'gap between the targets', from: ground(face - 6, between), at: over(YARD.halfX, between, 1.45), views: close },
+    {
+      name: 'gap between the targets',
+      from: ground(face - 6, between),
+      at: over(YARD.halfX, between, 1.45),
+      views: close,
+    },
     { name: 'pell, 4 m', from: ground(px + 0.6, pz - 4), at: over(px, pz - 0.16, 1.2) },
     { name: 'straw bale, 5 m', from: ground(4, 5.4), at: over(8.45, 6.5, 0.7) },
     { name: 'grass, 3 m', from: ground(0, -4), at: ground(1.5, -1.4) },
@@ -118,14 +124,17 @@ function clearLine(off: number): { from: Vec3; at: Vec3 } | null {
     for (const turn of [0.5, -0.5, 0.8, -0.8]) {
       const way = new Vec3(-Math.cos(angle + turn), 0, -Math.sin(angle + turn));
       const at = from.clone().addScaledVector(way, off);
-      const level = [0, 0.25, 0.5, 0.75, 1].every((share) => groundHeight(from.x + way.x * off * share, from.z + way.z * off * share) === 0);
-      if (level && G.arena.obstacles.every((o) => offLine(o, from, at) > o.r + 1)) return { from, at };
+      const level = [0, 0.25, 0.5, 0.75, 1].every(
+        share => groundHeight(from.x + way.x * off * share, from.z + way.z * off * share) === 0
+      );
+      if (level && G.arena.obstacles.every(o => offLine(o, from, at) > o.r + 1)) return { from, at };
     }
   }
   return null;
 }
 
-/** What is aimed at in a battleground: its floor near and far, and the nearest props that stand clear, from 4 m and 9 m. */
+/** What is aimed at in a battleground: its floor near and far, and the
+ * nearest props that stand clear, from 4 m and 9 m. */
 function arenaCases(): Case[] {
   const cases: Case[] = [];
   for (const off of [3, 10, 18]) {
@@ -141,7 +150,12 @@ function arenaCases(): Case[] {
     const clear = G.arena.obstacles.every((other) => other === o || offLine(other, stand, o) > other.r + 0.8);
     if (!clear) continue;
     const up = groundHeight(o.x, o.z) + Math.min(o.h * 0.5, 1.2);
-    cases.push({ name: `prop at ${o.x.toFixed(0)}, ${o.z.toFixed(0)}, ${off} m`, from: stand, at: new Vec3(o.x, up, o.z), round: o.r });
+    cases.push({
+      name: `prop at ${o.x.toFixed(0)}, ${o.z.toFixed(0)}, ${off} m`,
+      from: stand,
+      at: new Vec3(o.x, up, o.z),
+      round: o.r,
+    });
   }
   return cases;
 }
@@ -165,7 +179,8 @@ function pixel(at: Vec3 | Vec2, camera?: Camera): Vec2 {
 /** The way from `a` to `b` across the floor (rad). */
 const heading = (a: Vec3, b: Vec3): number => Math.atan2(b.x - a.x, b.z - a.z);
 /** The angle between two ways (degrees). */
-const between = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) * 180 / Math.PI;
+const between = (a: number, b: number): number =>
+  (Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) * 180) / Math.PI;
 
 /** One shot, as it was read. */
 interface Reading {
@@ -192,11 +207,20 @@ function turnedAside(paths: readonly { pts: Vec3[]; end: Vec3 | null }[]): { pts
 /** Where a stuck arrow met what it's stuck in: its point, less how far that went in. */
 function contactOf(arrow: { p: Vec3; tip: Vec3; mode: string }): Vec3 {
   const way = arrow.tip.clone().sub(arrow.p).normalize();
-  return arrow.tip.clone().addScaledVector(way, -(arrow.mode === 'body' ? SINK.body : arrow.mode === 'ground' ? SINK.ground : SINK.prop));
+  return arrow.tip
+    .clone()
+    .addScaledVector(way, -(arrow.mode === 'body' ? SINK.body : arrow.mode === 'ground' ? SINK.ground : SINK.prop));
 }
 
-/** The arrow of `shots` followed until it's gone: where its point stopped (an arrow that sticks is read as it's stuck). */
-async function landingOf(lab: Lab, aim: Vec3, middle: number, before: Set<unknown>, film: () => Promise<void>): Promise<Vec3 | null> {
+/** The arrow of `shots` followed until it's gone: where its point stopped
+ * (an arrow that sticks is read as it's stuck). */
+async function landingOf(
+  lab: Lab,
+  aim: Vec3,
+  middle: number,
+  before: Set<unknown>,
+  film: () => Promise<void>
+): Promise<Vec3 | null> {
   const flying = new Set(G.projectiles);
   const spent = new Set(spentPoints().map((arrow) => arrow.p));
   await lab.step(1, () => letGo(aim));
@@ -213,7 +237,9 @@ async function landingOf(lab: Lab, aim: Vec3, middle: number, before: Set<unknow
   // (its own, on its line: a neighbour of the fan's may stick where this one is stopped by the fence)
   const way = shot.vel.clone().normalize();
   const offItsLine = (at: Vec3) => at.clone().sub(tip).cross(way).length();
-  const stuck = spentPoints().find((arrow) => !spent.has(arrow.p) && arrow.tip.distanceTo(tip) < 2.5 && offItsLine(arrow.tip) < 0.12);
+  const stuck = spentPoints().find(
+    arrow => !spent.has(arrow.p) && arrow.tip.distanceTo(tip) < 2.5 && offItsLine(arrow.tip) < 0.12
+  );
   if (stuck) return contactOf(stuck);
   // (stopped by the fence: its middle was put where its point met it)
   return last.add(shot.vel.clone().setLength(ARROW / 2));
@@ -227,14 +253,22 @@ function drawnShots(wanted: string[]): Bow[] {
   const bows: Bow[] = [];
   for (const key of SKILL_KEYS) {
     const def = G.player.skillAt(key)?.def;
-    if (!def?.draw || bows.some((bow) => bow.def.impl === def.impl)) continue;
-    if (!names.length || names.includes(def.impl.toLowerCase()) || names.includes(def.name.toLowerCase())) bows.push({ key, def });
+    if (!def?.draw || bows.some(bow => bow.def.impl === def.impl)) continue;
+    if (!names.length || names.includes(def.impl.toLowerCase()) || names.includes(def.name.toLowerCase()))
+      bows.push({ key, def });
   }
   return bows;
 }
 
 /** One shot drawn over `test`, read and loosed. */
-async function shoot(lab: Lab, bow: Bow, test: Case, view: ViewMode, options: BowAimOptions, moments: Pictured[]): Promise<Reading | null> {
+async function shoot(
+  lab: Lab,
+  bow: Bow,
+  test: Case,
+  view: ViewMode,
+  options: BowAimOptions,
+  moments: Pictured[]
+): Promise<Reading | null> {
   const hero = G.player;
   let filmed = 0;
   const film = async (): Promise<void> => {
@@ -251,9 +285,17 @@ async function shoot(lab: Lab, bow: Bow, test: Case, view: ViewMode, options: Bo
   const before = new Set<unknown>(G.projectiles);
   await drawAt(lab, test.at, bow.key);
   // (a few frames more, held: the body has turned to its aim)
-  const held = () => ({ ...letGo(test.at), m0: bow.key === 'mouse0', m2: bow.key === 'mouse2', keys: bow.key.startsWith('mouse') ? [] : [bow.key] });
+  const held = () => ({
+    ...letGo(test.at),
+    m0: bow.key === 'mouse0',
+    m2: bow.key === 'mouse2',
+    keys: bow.key.startsWith('mouse') ? [] : [bow.key],
+  });
   await lab.step(12, held);
-  for (let f = 0; options.film && f < FILM_HOLD; f++) { await lab.step(1, held); await film(); }
+  for (let f = 0; options.film && f < FILM_HOLD; f++) {
+    await lab.step(1, held);
+    await film();
+  }
   if (options.canary) showLaser(turnedAside(laserPaths()));
   const paths = laserPaths();
   if (hero.casting?.skill.def.impl !== bow.def.impl || hero.casting.fired) return null;
@@ -267,7 +309,10 @@ async function shoot(lab: Lab, bow: Bow, test: Case, view: ViewMode, options: Bo
   if (options.pictures) moments.push(await lab.screenNow(`${view}: ${test.name}, ${bow.def.name}`));
   const landed = await landingOf(lab, test.at, middle, before, film);
   if (!landed) return null;
-  for (let f = 0; options.film && f < TRAIL_FADES; f++) { await lab.step(1, () => letGo(test.at)); await film(); }
+  for (let f = 0; options.film && f < TRAIL_FADES; f++) {
+    await lab.step(1, () => letGo(test.at));
+    await film();
+  }
   if (options.pictures) {
     // (its trail and the line faded: they hid where it stands)
     await lab.step(TRAIL_FADES, () => letGo(test.at));
@@ -285,7 +330,8 @@ async function shoot(lab: Lab, bow: Bow, test: Case, view: ViewMode, options: Bo
 /** Whether a shot from above was stopped before what it was aimed at: only its way is held to the pointer then. */
 const stops = (view: ViewMode, test: Case): boolean => view === 'top' && test.name.includes('past');
 
-/** Whether a shot from above ended in the near face of the thick prop the pointer is on, going straight at it: the pointer
+/** Whether a shot from above ended in the near face of the thick prop the
+ * pointer is on, going straight at it: the pointer
  *  lies on the prop's top or back, 20 to 33 px from the face its arrow can reach (the same on main). */
 const inItsFace = (view: ViewMode, test: Case, reading: Reading): boolean => view === 'top' && test.round !== undefined
   && reading.short <= test.round && reading.turned <= TURNED;
@@ -297,7 +343,8 @@ function faults(reading: Reading, view: ViewMode, stopped: boolean): string[] {
   if (!stopped && reading.line > most) wrong.push(`the line ends ${reading.line.toFixed(0)} px off the aim`);
   if (!stopped && reading.arrow > most) wrong.push(`the arrow stops ${reading.arrow.toFixed(0)} px off the aim`);
   if (reading.apart > APART) wrong.push(`the arrow stops ${reading.apart.toFixed(0)} px off the line's end`);
-  if (stopped && reading.turned > TURNED) wrong.push(`the shot leaves ${reading.turned.toFixed(1)} degrees off the pointer`);
+  if (stopped && reading.turned > TURNED)
+    wrong.push(`the shot leaves ${reading.turned.toFixed(1)} degrees off the pointer`);
   return wrong;
 }
 
@@ -312,9 +359,11 @@ export async function measureBowAim(lab: Lab, options: BowAimOptions): Promise<R
       && Math.hypot(foe.pos.x - x, foe.pos.z - z) < 0.3)), 200, 'the yard\'s dummies never rose');
   }
   const bows = drawnShots(options.skills);
-  if (!bows.length) throw new Error(`lab: bowaim: no drawn shot of the ${G.player.cls.id}'s named ${options.skills.join(', ')}`);
-  const cases = (options.arena ? arenaCases() : yardCases())
-    .filter((test) => !options.only.length || options.only.some((part) => test.name.includes(part)));
+  if (!bows.length)
+    throw new Error(`lab: bowaim: no drawn shot of the ${G.player.cls.id}'s named ${options.skills.join(', ')}`);
+  const cases = (options.arena ? arenaCases() : yardCases()).filter(
+    test => !options.only.length || options.only.some(part => test.name.includes(part))
+  );
   const lines: string[] = [];
   const problems: string[] = [];
   const moments: Pictured[] = [];
@@ -323,23 +372,36 @@ export async function measureBowAim(lab: Lab, options: BowAimOptions): Promise<R
   for (const view of options.views) {
     await lab.useView(view);
     for (const bow of bows) {
-      lines.push(`${view}, ${bow.def.name}: px from the aim to the line's end, to the arrow; between the two; degrees off the aim`);
+      lines.push(
+        `${view}, ${
+          bow.def.name
+        }: px from the aim to the line's end, to the arrow; between the two; degrees off the aim`
+      );
       for (const test of cases) {
         if (test.views && !test.views.includes(view)) continue;
         const name = `${view}, ${bow.def.name} at the ${test.name}`;
         const reading = await shoot(lab, bow, test, view, options, moments);
-        if (!reading) { problems.push(`${name}: no line or no arrow`); continue; }
+        if (!reading) {
+          problems.push(`${name}: no line or no arrow`);
+          continue;
+        }
         const wrong = faults(reading, view, stops(view, test) || inItsFace(view, test, reading));
         read++;
         if (wrong.length) caught++;
-        lines.push(`  ${test.name.padEnd(28)} ${[reading.line, reading.arrow, reading.apart].map((px) => px.toFixed(1).padStart(7)).join(' ')}`
-          + ` ${reading.turned.toFixed(2).padStart(6)}${test.round ? `  ${reading.short.toFixed(2)} m from its middle, ${test.round.toFixed(2)} round` : ''}${wrong.length ? '  <' : ''}`);
-        if (!options.canary) problems.push(...wrong.map((what) => `${name}: ${what}`));
+        lines.push(
+          `  ${test.name.padEnd(28)} ` +
+          `${[reading.line, reading.arrow, reading.apart].map(px => px.toFixed(1).padStart(7)).join(' ')}` +
+            ` ${reading.turned.toFixed(2).padStart(6)}` +
+            `${test.round ? `  ${reading.short.toFixed(2)} m from its middle, ${test.round.toFixed(2)} round` : ''}` +
+            `${wrong.length ? '  <' : ''}`
+        );
+        if (!options.canary) problems.push(...wrong.map(what => `${name}: ${what}`));
       }
     }
   }
   lines.push(`${read - caught} of ${read} agree`);
-  if (options.canary && caught < read) problems.push(`canary: the line turned aside passed ${read - caught} of ${read} readings`);
+  if (options.canary && caught < read)
+    problems.push(`canary: the line turned aside passed ${read - caught} of ${read} readings`);
   if (!options.arena) toggleMenuStowed(false);
   return { text: lines.join('\n'), problems, moments };
 }

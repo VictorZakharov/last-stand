@@ -68,7 +68,13 @@ function mugSpots(): MugSpot[] {
       }
       for (const end of [-1, 1]) {
         const way = end < 0 ? 'north' : 'south';
-        spots.push({ top, x: top.x, z: top.z + end * (top.hz - IN_FROM_EDGE), name: `its ${way} end`, id: `${top.name}-${way}` });
+        spots.push({
+          top,
+          x: top.x,
+          z: top.z + end * (top.hz - IN_FROM_EDGE),
+          name: `its ${way} end`,
+          id: `${top.name}-${way}`,
+        });
       }
     } else {
       const reach = top.r! - IN_FROM_EDGE - 0.02;
@@ -96,7 +102,11 @@ export function benchesOf(room: Node): Bench[] {
       box.union(own);
     });
     const middle = room.worldToLocal(o.getWorldPosition(new Vec3()));
-    benches.push({ at: `${middle.x.toFixed(2)}, ${middle.z.toFixed(2)}`, toLocal: fromWorld.multiply(room.matrixWorld), box });
+    benches.push({
+      at: `${middle.x.toFixed(2)}, ${middle.z.toFixed(2)}`,
+      toLocal: fromWorld.multiply(room.matrixWorld),
+      box,
+    });
   });
   return benches;
 }
@@ -140,7 +150,11 @@ export class SeatWatch {
       }
       for (const stool of this.stools) {
         const into = part.r - outsideStool(this.point, stool);
-        this.see(into, () => `his ${part.joint} ${depth(into)} the stool at ${stool.x.toFixed(2)}, ${stool.z.toFixed(2)}, ${doing}`);
+        this.see(
+          into,
+          () =>
+            `his ${part.joint} ${depth(into)} the stool at ${stool.x.toFixed(2)}, ${stool.z.toFixed(2)}, ${doing}`
+        );
       }
     }
   }
@@ -161,14 +175,23 @@ export async function pickups(lab: Lab, tv: TavernKeeper, keeper: Keeper, step: 
   const room = keeper.root.parent!;
   const benches = benchesOf(room), { stools } = furnitureOf(room);
   if (!benches.length || !stools.length) {
-    return { lines, problems: [`pickups: the seats weren't found to read him against (${benches.length} benches, ${stools.length} stools)`], moments };
+    return {
+      lines,
+      problems: [
+        `pickups: the seats weren't found to read him against (${benches.length} benches, ${stools.length} stools)`,
+      ],
+      moments,
+    };
   }
   let worst = -Infinity, worstAt = '', braced = 0;
   const spots = mugSpots().filter((spot) => !only || only.includes(spot.id));
   for (const spot of spots) {
     const where = `the ${spot.top.name} at ${spot.x.toFixed(2)}, ${spot.z.toFixed(2)} (${spot.name})`;
-    const id = tv.mugs.mugs.find((m) => m.place.at === 'shelf')?.id;
-    if (id === undefined) { problems.push('pickups: no clean mug on the shelf to leave on a table'); break; }
+    const id = tv.mugs.mugs.find(m => m.place.at === 'shelf')?.id;
+    if (id === undefined) {
+      problems.push('pickups: no clean mug on the shelf to leave on a table');
+      break;
+    }
     tv.mugs.move(id, { at: 'table', x: spot.x, z: spot.z, y: spot.top.top }, { full: 0.03, dirty: true });
     forget();
     const watch = new SeatWatch(benches, stools);
@@ -186,30 +209,55 @@ export async function pickups(lab: Lab, tv: TavernKeeper, keeper: Keeper, step: 
       // (a hand planted, not one only held clear of the table's edge as he leans past it)
       if (right?.at && !right.cup) {
         braced++;
-        // (where his right hand is against where it's laid, how high over it, and how far out from his middle it's laid,
+        // (where his right hand is against where it's laid, how high over
+        // it, and how far out from his middle it's laid,
         // in the room)
-        const laid = room.worldToLocal(right.at.clone()), middle = keeper.root.position;
-        const off = hands[1].distanceTo(right.at), over = room.worldToLocal(hands[1].clone()).y - laid.y;
-        const out = Math.hypot(laid.x - middle.x, laid.z - middle.z), most = out >= PLANTED_FAR ? PLANTED_OFF_FAR : PLANTED_OFF_MOST;
-        hand = `his right hand planted ${right.flat ? 'flat' : 'as a fist'} on the table ${cm(out)} out, ${cm(off)} off `
-          + `where it's laid (of ${cm(most)}), ${cm(over)} over it, his hands ${cm(apart)} apart`;
-        if (!right.flat) problems.push(`pickups: leaning on the table at ${where}, his planted hand isn't laid flat`);
-        if (off > most) problems.push(`pickups: leaning on the table at ${where}, his planted hand is ${cm(off)} off where it's laid`);
-        if (apart < HANDS_APART_LEAST) problems.push(`pickups: leaning on the table at ${where}, his hands are ${cm(apart)} apart, going to the mug together`);
+        const laid = room.worldToLocal(right.at.clone()),
+          middle = keeper.root.position;
+        const off = hands[1].distanceTo(right.at),
+          over = room.worldToLocal(hands[1].clone()).y - laid.y;
+        const out = Math.hypot(laid.x - middle.x, laid.z - middle.z),
+          most = out >= PLANTED_FAR ? PLANTED_OFF_FAR : PLANTED_OFF_MOST;
+        hand =
+          `his right hand planted ${right.flat ? 'flat' : 'as a fist'} on the table ${cm(out)} out, ${cm(off)} off ` +
+          `where it's laid (of ${cm(most)}), ${cm(over)} over it, his hands ${cm(apart)} apart`;
+        if (!right.flat)
+          problems.push(`pickups: leaning on the table at ${where}, his planted hand isn't laid flat`);
+        if (off > most)
+          problems.push(
+            `pickups: leaning on the table at ${where}, his planted hand is ${cm(off)} off where it's laid`
+          );
+        if (apart < HANDS_APART_LEAST)
+          problems.push(
+            `pickups: leaning on the table at ${where}, his hands are ${cm(apart)} apart, going to the mug together`
+          );
       } else hand = `no hand planted, his hands ${cm(apart)} apart`;
-      moments.push({ label: `pickup-${spot.top.name}-${moments.length + 1}`, tiles: [...fromAbove(lab, keeper), ...fromHisSides(lab, keeper)],
-        notes: [`taking up a mug at ${where}, ${hand}`] });
+      moments.push({
+        label: `pickup-${spot.top.name}-${moments.length + 1}`,
+        tiles: [...fromAbove(lab, keeper), ...fromHisSides(lab, keeper)],
+        notes: [`taking up a mug at ${where}, ${hand}`],
+      });
     }
     for (let f = 0; f < SHELVED_IN && tv.mugs.get(id).place.at !== 'shelf'; f++) {
       await step();
       watch.read(keeper, room, doing());
     }
-    const deepest = watch.deepest > 0 ? `${cm(watch.deepest)} into a seat (${watch.at})` : `clear of every seat by ${cm(-watch.deepest)}`;
-    lines.push(`pickups: a mug at ${where}: ${took < 0 ? 'NEVER collected' : `collected in ${(took / 60).toFixed(1)} s, ${hand}`}; his body ${deepest}`);
+    const deepest =
+      watch.deepest > 0
+        ? `${cm(watch.deepest)} into a seat (${watch.at})`
+        : `clear of every seat by ${cm(-watch.deepest)}`;
+    lines.push(
+      `pickups: a mug at ${where}: ` +
+      `${took < 0 ? 'NEVER collected' : `collected in ${(took / 60).toFixed(1)} s, ${hand}`}; his body ${deepest}`
+    );
     if (took < 0) problems.push(`pickups: a mug at ${where} was never collected (${doing()})`);
-    if (tv.mugs.get(id).place.at !== 'shelf') problems.push(`pickups: the mug from ${where} was never shelved (${doing()})`);
+    if (tv.mugs.get(id).place.at !== 'shelf')
+      problems.push(`pickups: the mug from ${where} was never shelved (${doing()})`);
     if (watch.deepest > INTO_SEAT_MOST) problems.push(`pickups: collecting a mug at ${where}, ${watch.at}`);
-    if (watch.deepest > worst) { worst = watch.deepest; worstAt = `${where}: ${watch.at}`; }
+    if (watch.deepest > worst) {
+      worst = watch.deepest;
+      worstAt = `${where}: ${watch.at}`;
+    }
   }
   lines.push(`pickups: ${spots.length} pickups, his right hand planted at ${braced}; his body at its deepest `
     + `${worst > 0 ? `${cm(worst)} into a seat` : `${cm(-worst)} clear of every seat`} (${worstAt})`);
@@ -219,22 +267,30 @@ export async function pickups(lab: Lab, tv: TavernKeeper, keeper: Keeper, step: 
 /** how far a camera may stand from (x, z) along (dx, dz) inside the tavern's walls (room m) */
 function roomAlong(x: number, z: number, dx: number, dz: number): number {
   const [hx, hz] = HOUSES.tavern.half;
-  const reach = (from: number, way: number, half: number) => (Math.abs(way) < 1e-6 ? Infinity : ((way > 0 ? half : -half) - from) / way);
+  const reach = (from: number, way: number, half: number) =>
+    Math.abs(way) < 1e-6 ? Infinity : ((way > 0 ? half : -half) - from) / way;
   return Math.min(reach(x, dx, hx - SEEN_IN), reach(z, dz, hz - SEEN_IN));
 }
 
 /** him from whichever side has the more room, 45 degrees down, his feet, the bench and the table's edge in the frame,
  *  the hero hidden */
 export function fromAbove(lab: Lab, keeper: Keeper): Tile[] {
-  const turn = keeper.root.rotation.y, mine = keeper.root.position, facing = G.player.facing;
-  const left = { x: Math.cos(turn), z: -Math.sin(turn) }, ahead = { x: Math.sin(turn), z: Math.cos(turn) };
-  const toLeft = roomAlong(mine.x, mine.z, left.x, left.z), toRight = roomAlong(mine.x, mine.z, -left.x, -left.z);
-  const view = toLeft >= toRight ? 'leftHigh' : 'rightHigh', distance = Math.min(HIGH_FARTHEST, Math.max(toLeft, toRight));
+  const turn = keeper.root.rotation.y,
+    mine = keeper.root.position,
+    facing = G.player.facing;
+  const left = { x: Math.cos(turn), z: -Math.sin(turn) },
+    ahead = { x: Math.sin(turn), z: Math.cos(turn) };
+  const toLeft = roomAlong(mine.x, mine.z, left.x, left.z),
+    toRight = roomAlong(mine.x, mine.z, -left.x, -left.z);
+  const view = toLeft >= toRight ? 'leftHigh' : 'rightHigh',
+    distance = Math.min(HIGH_FARTHEST, Math.max(toLeft, toRight));
   const room = keeper.root.parent!;
   const at = room.localToWorld(new Vec3(mine.x + ahead.x * HIGH_AHEAD, HIGH_AT, mine.z + ahead.z * HIGH_AHEAD));
   G.player.facing = turn;
   lab.model.root.visible = false;
-  const tiles = lab.capture([view], { at, distance }).map((tile) => ({ ...tile, view: `${view}, 45 degrees down, ${distance.toFixed(1)} m` }));
+  const tiles = lab
+    .capture([view], { at, distance })
+    .map(tile => ({ ...tile, view: `${view}, 45 degrees down, ${distance.toFixed(1)} m` }));
   lab.model.root.visible = true;
   G.player.facing = facing;
   return tiles;
@@ -253,7 +309,9 @@ export function fromHisSides(lab: Lab, keeper: Keeper): Tile[] {
   for (const [view, side] of [['left', 1], ['right', -1]] as const) {
     const room = roomAlong(mine.x, mine.z, left.x * side, left.z * side);
     const distance = Math.max(SEEN_NEAREST, Math.min(SEEN_FARTHEST, room));
-    tiles.push(...lab.capture([view], { at, distance }).map((tile) => ({ ...tile, view: `${view}, ${distance.toFixed(1)} m` })));
+    tiles.push(
+      ...lab.capture([view], { at, distance }).map(tile => ({ ...tile, view: `${view}, ${distance.toFixed(1)} m` }))
+    );
   }
   lab.model.root.visible = true;
   G.player.facing = facing;

@@ -10,6 +10,7 @@ import type { Frame } from './lab';
 
 /** the frames (after the scenario settled) the guest's page is hidden from and shown again at */
 export const AFK_HIDDEN_AT = 60;
+/** Frame at which the absent player’s page becomes visible again. */
 export const AFK_SHOWN_AT = 240;
 
 /** what each game's page samples of the name tags in `afk`: the height of each player's, local and partner */

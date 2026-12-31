@@ -188,6 +188,7 @@ async function deepTimed(lab: Lab, options: TrialsCostOptions, lines: string[], 
   await timeStands(lab, DEEP_STANDS, options, lines, problems);
 }
 
+/** Time the GPU work in the Stone Chamber from the player’s view. */
 export async function trialsCost(lab: Lab, options: TrialsCostOptions): Promise<Report> {
   await toVillage(lab);
   if (!builtRoom('trials')) return { text: 'no stone chamber in this tree', problems: ['no trials room built'] };

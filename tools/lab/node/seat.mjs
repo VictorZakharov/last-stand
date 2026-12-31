@@ -8,6 +8,7 @@ const { WebSocket } = createRequire(new URL('../../../server/relay/package.json'
 
 /** the protocol's app id the game's rooms are kept under (src/net/transport.ts `APP`) */
 const APP = 'last-stand-coop-1';
+/** Browser origin presented to the relay by the simulated seat. */
 export const ORIGIN = 'http://localhost:5199';
 /** how long a socket has to be let in (ms) */
 const OPEN_MS = 10_000;

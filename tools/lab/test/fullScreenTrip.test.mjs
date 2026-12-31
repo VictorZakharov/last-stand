@@ -23,24 +23,42 @@ function fixture({ fullscreen = true, denied = false, exitDenied = false, deferr
         document.fullscreenElement = this;
         document.dispatchEvent(new Event('fullscreenchange'));
       };
-      if (deferred) return new Promise((resolve) => { complete = () => { enter(); resolve(); }; });
+      if (deferred)
+        return new Promise(resolve => {
+          complete = () => {
+            enter();
+            resolve();
+          };
+        });
       enter();
       return Promise.resolve();
     }
   }
   class Keyboard extends Event {
-    constructor(key) { super('keydown'); this.key = key; }
+    constructor(key) {
+      super('keydown');
+      this.key = key;
+    }
   }
   class Pointer extends Event {
-    constructor(type, pointerType) { super(type); this.pointerType = pointerType; }
+    constructor(type, pointerType) {
+      super(type);
+      this.pointerType = pointerType;
+    }
   }
   const root = new Element();
   document.fullscreenElement = fullscreen ? root : null;
   window.focus = () => {};
   const add = window.addEventListener.bind(window);
   const remove = window.removeEventListener.bind(window);
-  window.addEventListener = (type, fn, options) => { listeners.set(type, fn); add(type, fn, options); };
-  window.removeEventListener = (type, fn, options) => { listeners.delete(type); remove(type, fn, options); };
+  window.addEventListener = (type, fn, options) => {
+    listeners.set(type, fn);
+    add(type, fn, options);
+  };
+  window.removeEventListener = (type, fn, options) => {
+    listeners.delete(type);
+    remove(type, fn, options);
+  };
   const begin = runInNewContext(`let previousTrip = null; (${fullScreenTrip.toString()})`, {
     document, window, Element, KeyboardEvent: Keyboard, PointerEvent: Pointer,
   });
@@ -55,7 +73,12 @@ function fixture({ fullscreen = true, denied = false, exitDenied = false, deferr
     counts: () => ({ requests, exits, resumes }), permit: () => { denied = false; },
     key: (key) => window.dispatchEvent(new Keyboard(key)),
     pointer: (type, kind) => window.dispatchEvent(new Pointer(type, kind)),
-    manual: () => { const target = new Element(); target.manual = true; listeners.get('pointerdown')({ target }); } };
+    manual: () => {
+      const target = new Element();
+      target.manual = true;
+      listeners.get('pointerdown')({ target });
+    },
+  };
 }
 
 test('exits before opening and restores the same fullscreen element exactly once on completion', async () => {

@@ -13,6 +13,7 @@ const NEAR = 0.004;
 /** the side of the picture round the light (CSS px): the disc is under a degree across, the glow tens of them */
 const SIDE = 420;
 
+/** Sky lighting sampled with the camera facing the key light. */
 export interface SkyLight {
   /** how far off the middle of the view the light was left (rad) */
   off: number;
@@ -63,10 +64,12 @@ export async function turnToSkyLight(lab: Lab): Promise<SkyLight | null> {
 
 /** What the report says of it, and the problem if the camera never got there. */
 export function skyLightLines(sky: SkyLight | null): { line: string; problems: string[] } {
-  if (!sky) return { line: '  the sky\'s light: the scene has none', problems: ['--skylight: the scene has no key light'] };
-  const degrees = (rad: number): string => `${(rad * 180 / Math.PI).toFixed(1)}°`;
-  const line = `  the camera turned to the sky's light, ${degrees(sky.high)} over the horizon: left ${degrees(sky.off)} `
-    + 'off the middle of the picture';
+  if (!sky)
+    return { line: "  the sky's light: the scene has none", problems: ['--skylight: the scene has no key light'] };
+  const degrees = (rad: number): string => `${((rad * 180) / Math.PI).toFixed(1)}°`;
+  const line =
+    `  the camera turned to the sky's light, ${degrees(sky.high)} over the horizon: left ${degrees(sky.off)} ` +
+    'off the middle of the picture';
   const problems = sky.off < NEAR * 4 ? [] : [`--skylight: the camera was left ${degrees(sky.off)} off the light`];
   return { line, problems };
 }

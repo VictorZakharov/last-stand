@@ -13,6 +13,7 @@ import { boxOf, type Fixture, type Lab, type PagePoint, type Pictured, type Repo
 import { showTouchControls, slide } from './touchStick';
 import { dragsOverlay } from './perfDrag';
 
+/** Touch starting positions for activating the movement stick. */
 export interface TouchPadOptions {
   fixture: Fixture;
   /** plant a fault the measure must catch: a clear sheet laid over the move area's lower left quarter */
@@ -35,7 +36,8 @@ const OVERLAY_FRAMES = 4;
 /** what a finger may never be put on: it would act (pause, open a page, cast) */
 const BUTTONS = 'button, a, input, select, .slot, [role="button"], #btn-pause, #btn-full, #btn-scores';
 /** the most room a button in the move area may take, as a square's side (css px): a finger's button and some (the
- *  touch HUD's are 44); a larger one (the performance overlay, a button the whole panel round) takes the stick's room */
+ *  touch HUD's are 44); a larger one (the performance overlay, a button
+ * the whole panel round) takes the stick's room */
 const BUTTON_MOST = 72;
 
 /** What a point of the grid gave. */

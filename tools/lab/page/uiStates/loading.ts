@@ -18,6 +18,7 @@ let shown: HTMLElement | null = null;
 const pictures: Pictured[] = [];
 const layouts = [[1024, 700], [1920, 1080], [844, 390], [384, 832], [360, 740], [1180, 820], [820, 1180]];
 
+/** Show the loading screen for layout inspection. */
 export async function openLoading(): Promise<void> {
   pictures.length = 0;
   shown = await servedLoading();
@@ -36,6 +37,7 @@ export async function openLoading(): Promise<void> {
   document.documentElement.classList.add('fonts-ready');
 }
 
+/** Restore the page after the loading screen check. */
 export function closeLoading(): void {
   shown?.remove();
   document.body.classList.add('loaded');

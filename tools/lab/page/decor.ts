@@ -3,7 +3,8 @@
 // `src/world/homeDecor.ts`). A hero carrying commons, magics and a legendary he doesn't take walks into the
 // shop: every spot shows a piece, none twice. E opens a close-up. Talk to Odo sends him to the counter.
 // Buy takes the least of what he carries that pays, the inventory charged that much and no more, the
-// piece his and saved, the spot bare and not to be used. Out of the shop and back a little before the spot's restock: still
+// piece his and saved, the spot bare and not to be used. Out of the shop
+// and back a little before the spot's restock: still
 // bare; out and back past it: stocked, with a piece the slot doesn't own. The house of records' half (its display
 // spots on the room's own furniture, the placement menu) is `decorRecords.ts`. No pipeline is made in either room;
 // each is counted and pictured. `--canary` plants a fault in each check, which it must catch.
@@ -12,7 +13,16 @@ import { boxOf, type Lab, type Report } from './lab';
 import { G } from '../../../src/state';
 import { cameraStaged } from '../../../src/core/renderer';
 import {
-  CURIO_WORTH, DECOR, DECOR_IDS, priceTag, rarityCount, SHOP_SPOT_DEFS, SHOP_SPOTS, shopSpotTop, type CurioRarity, type DecorId,
+  CURIO_WORTH,
+  DECOR,
+  DECOR_IDS,
+  priceTag,
+  rarityCount,
+  SHOP_SPOT_DEFS,
+  SHOP_SPOTS,
+  shopSpotTop,
+  type CurioRarity,
+  type DecorId,
 } from '../../../src/data/decor';
 import { makeItem } from '../../../src/loot/items';
 import { loadProfile, saveProfile } from '../../../src/loot/profile';
@@ -117,9 +127,13 @@ function shopStocked(f: Findings, canary: boolean): void {
   // (a paper tag by each piece shown, saying its price as the card does; none by a bare spot)
   if (canary) shopDecor()!.tagAt(0).visible = false;
   const tagged = shows.filter((id, i) => !!id && shopDecor()!.tagAt(i).visible).length;
-  f.lines.push(`price tags: ${tagged} of ${shows.filter(Boolean).length} pieces tagged (${shows.map((id) => (id ? priceTag(id) : '-')).join(', ')})`);
+  f.lines.push(
+    `price tags: ${tagged} of ${shows.filter(Boolean).length} pieces tagged (` +
+    `${shows.map(id => (id ? priceTag(id) : '-')).join(', ')})`
+  );
   shows.forEach((id, i) => {
-    if (!!id !== shopDecor()!.tagAt(i).visible) f.problems.push(`spot ${i}'s price tag is ${id ? 'missing' : 'shown bare'}`);
+    if (!!id !== shopDecor()!.tagAt(i).visible)
+      f.problems.push(`spot ${i}'s price tag is ${id ? 'missing' : 'shown bare'}`);
   });
   if (canary) shopDecor()!.tagAt(0).visible = true;
 }
@@ -193,7 +207,8 @@ async function tabbed(lab: Lab, f: Findings): Promise<void> {
     const box = boxOf(document.querySelector('#merchant .mc-box')!);
     return `${box.width.toFixed(0)}x${box.height.toFixed(0)} at ${box.top.toFixed(0)}`;
   };
-  const tab = (name: string): HTMLElement => document.querySelector<HTMLElement>(`#merchant .mc-tab[data-tab="${name}"]`)!;
+  const tab = (name: string): HTMLElement =>
+    document.querySelector<HTMLElement>(`#merchant .mc-tab[data-tab="${name}"]`)!;
   const said = card().querySelector('.db-restock')?.textContent ?? '';
   const credit = (): string => {
     const line = document.querySelector<HTMLElement>('#merchant .mc-sub')!;
@@ -211,11 +226,14 @@ async function tabbed(lab: Lab, f: Findings): Promise<void> {
   await lab.step(SETTLE);
   sizes.push(size());
   credits.push(credit());
-  f.lines.push(`the tabs: "${said}"; Gear ${gear ? 'shows the trade' : 'shows no trade'}, `
-    + `Curios ${cardShown() ? 'back' : 'not back'}; the window ${sizes.join(', ')}`);
-  if (!/^New curios in \d/.test(said)) f.problems.push(`the curios' page says "${said}", not how long till the next lot`);
-  if (credits.some((says) => !says.startsWith('Store credit'))) {
-    f.problems.push(`his store credit isn't said on every tab: ${credits.map((says) => `"${says}"`).join(', ')}`);
+  f.lines.push(
+    `the tabs: "${said}"; Gear ${gear ? 'shows the trade' : 'shows no trade'}, ` +
+      `Curios ${cardShown() ? 'back' : 'not back'}; the window ${sizes.join(', ')}`
+  );
+  if (!/^New curios in \d/.test(said))
+    f.problems.push(`the curios' page says "${said}", not how long till the next lot`);
+  if (credits.some(says => !says.startsWith('Store credit'))) {
+    f.problems.push(`his store credit isn't said on every tab: ${credits.map(says => `"${says}"`).join(', ')}`);
   }
   if (!gear || !cardShown()) f.problems.push('the window\'s tabs don\'t turn between Gear and Curios');
   if (new Set(sizes).size !== 1) f.problems.push(`the window moves as its tabs turn: ${sizes.join(', ')}`);
@@ -236,7 +254,8 @@ async function listFromTalk(lab: Lab, f: Findings): Promise<void> {
   const shows = shopShows(), lot = stockOf(shopDay());
   const paid = cards.filter(c => c.classList.contains('db-paid')).length;
   f.lines.push(`Today’s curios: ${cards.length} cards, ${paid} paid, ${shows.filter(Boolean).length} on stands`);
-  if (!cardShown() || cards.length !== SHOP_SPOTS) f.problems.push(`the curios' list shows ${cards.length} of ${SHOP_SPOTS} pieces`);
+  if (!cardShown() || cards.length !== SHOP_SPOTS)
+    f.problems.push(`the curios' list shows ${cards.length} of ${SHOP_SPOTS} pieces`);
   for (const [spot, c] of cards.entries()) {
     if (Number(c.dataset.spot) !== spot || c.querySelector('.db-cname')?.textContent !== DECOR[lot[spot]]?.name
       || c.classList.contains('db-paid') !== !shows[spot]) f.problems.push(`wrong curio or receipt at spot ${spot}`);
@@ -339,7 +358,8 @@ function inventoryCharged(f: Findings, before: string[], pay: Item[], id: DecorI
   const saved = loadProfile(G.profile.classId);
   if (!Object.values(decorLoot.curioOrdersOf?.(saved) ?? {}).some(o => o.id === id && o.at === TODAY + 120000))
     f.problems.push('The two-minute order was not saved');
-  if (saved.inventory.some((it) => gone.includes(it.id))) f.problems.push('the inventory saved still holds what was paid');
+  if (saved.inventory.some(it => gone.includes(it.id)))
+    f.problems.push('the inventory saved still holds what was paid');
 }
 
 /** The spot sold read bare, its object away, and nothing to use there. */
@@ -366,8 +386,10 @@ const commonsBeside = (rarity: CurioRarity): number => Math.min(COMMONS_BESIDE, 
 /**
  * Gear of the rarity a piece is priced in pays it, its tag's count exactly (from play, Kenneth's: "not everything
  * should cost legendaries"; any gear may pay): at the second spot, with twice the piece's count of its rarity in the
- * inventory and a few commons, the card's own pick is exactly its count of that rarity and "Price covered"; the rest of them picked
- * by hand, it warns that local barter gives no change. Buy takes those picked and keeps the commons. The tag in the shop says the same
+ * inventory and a few commons, the card's own pick is exactly its count of that
+ * rarity and "Price covered"; the rest of them picked
+ * by hand, it warns that local barter gives no change. Buy takes those picked and
+ * keeps the commons. The tag in the shop says the same
  * count (`priceTag`). `canary` hands the gear back after the sale. (The pieces were all priced in legendaries once.)
  */
 async function rarityPays(lab: Lab, f: Findings, canary: boolean): Promise<void> {
@@ -394,14 +416,19 @@ async function rarityPays(lab: Lab, f: Findings, canary: boolean): Promise<void>
     return;
   }
   const auto = pickedIds();
-  const autoLegendaries = auto.filter((pick) => legendaries.some((it) => it.id === pick)).length;
-  f.lines.push(`${rarityCount(count * 2, rarity)} and ${beside} commons, the ${id} asking ${DECOR[id].price} (${priceTag(id)}): the `
-    + `card picks ${auto.length} pieces, ${autoLegendaries} of them ${rarity}`);
+  const autoLegendaries = auto.filter(pick => legendaries.some(it => it.id === pick)).length;
+  f.lines.push(
+    `${rarityCount(count * 2, rarity)} and ${beside} commons, the ${id} asking ${DECOR[id].price} (${
+      priceTag(id)
+    }): the ` +
+      `card picks ${auto.length} pieces, ${autoLegendaries} of them ${rarity}`
+  );
   if (autoLegendaries !== count || auto.length !== count) {
     f.problems.push(`the card picked ${autoLegendaries} ${rarity} of ${auto.length} for a price of ${priceTag(id)}`);
   }
   const enough = card().querySelector('.db-need')?.textContent ?? '';
-  if (!/Price covered/.test(enough)) f.problems.push(`${priceTag(id)} for a price of ${priceTag(id)}: the card says "${enough}"`);
+  if (!/Price covered/.test(enough))
+    f.problems.push(`${priceTag(id)} for a price of ${priceTag(id)}: the card says "${enough}"`);
   for (const it of legendaries) if (!auto.includes(it.id)) await lab.clickOn(tileIn(it.id)!);
   await lab.step(2);
   const note = card().querySelector('.db-need')?.textContent ?? '';
@@ -409,8 +436,13 @@ async function rarityPays(lab: Lab, f: Findings, canary: boolean): Promise<void>
   if (!/no change/.test(note)) f.problems.push(`given far over his price, the card says "${note}"`);
   await lab.mouseTo({ x: 2, y: 2 });
   await lab.step(2);
-  f.moments.push(await lab.screen('decor-card-legendary', ['gear of its rarity picked by hand, local barter gives no change'],
-    '#decor-buy .db-box'));
+  f.moments.push(
+    await lab.screen(
+      'decor-card-legendary',
+      ['gear of its rarity picked by hand, local barter gives no change'],
+      '#decor-buy .db-box'
+    )
+  );
   await lab.clickOn(card().querySelector<HTMLElement>('.db-buy')!);
   await lab.step(SETTLE);
   if (canary) G.profile.inventory.push(...legendaries);
@@ -483,14 +515,22 @@ const SHOP_FURNITURE: Record<string, readonly number[]> = {
 function shopSpotsPictured(lab: Lab, f: Findings): void {
   for (const [name, spots] of Object.entries(SHOP_FURNITURE)) {
     const mean = (pick: (i: number) => number): number => spots.reduce((sum, i) => sum + pick(i), 0) / spots.length;
-    const at = new Vec3(mean((i) => SHOP_SPOT_DEFS[i].at[0]), mean((i) => SHOP_SPOT_DEFS[i].at[1]) + 0.1,
-      mean((i) => SHOP_SPOT_DEFS[i].at[2]));
-    const way = new Vec3(mean((i) => SHOP_SPOT_DEFS[i].stand[0]) - at.x, 0, mean((i) => SHOP_SPOT_DEFS[i].stand[1]) - at.z)
-      .normalize();
-    f.moments.push(shot(lab, `decor-shop-${name.replace(' ', '-')}`, [`Odo's ${name}, its ${spots.length} spots`], {
-      'walking up': { at, ...WALK_UP, from: way.clone().setY(WALK_UP.from.y) },
-      'from above': { at, ...OVER, from: way.clone().multiplyScalar(OVER.from.z).setY(OVER.from.y) },
-    }));
+    const at = new Vec3(
+      mean(i => SHOP_SPOT_DEFS[i].at[0]),
+      mean(i => SHOP_SPOT_DEFS[i].at[1]) + 0.1,
+      mean(i => SHOP_SPOT_DEFS[i].at[2])
+    );
+    const way = new Vec3(
+      mean(i => SHOP_SPOT_DEFS[i].stand[0]) - at.x,
+      0,
+      mean(i => SHOP_SPOT_DEFS[i].stand[1]) - at.z
+    ).normalize();
+    f.moments.push(
+      shot(lab, `decor-shop-${name.replace(' ', '-')}`, [`Odo's ${name}, its ${spots.length} spots`], {
+        'walking up': { at, ...WALK_UP, from: way.clone().setY(WALK_UP.from.y) },
+        'from above': { at, ...OVER, from: way.clone().multiplyScalar(OVER.from.z).setY(OVER.from.y) },
+      })
+    );
   }
 }
 
@@ -620,8 +660,14 @@ export async function decor(lab: Lab, options: DecorOptions): Promise<Report> {
   await lab.step(SETTLE);
   shopStocked(f, options.canary);
   shopStandsRead(f, options.canary);
-  placesReached(lab, f, 'merchant', SHOP_SPOT_DEFS.map((spot, i) => ({ name: `spot ${i} (${spot.on})`, at: spot.stand })),
-    options.canary, 'decor-shop-walk');
+  placesReached(
+    lab,
+    f,
+    'merchant',
+    SHOP_SPOT_DEFS.map((spot, i) => ({ name: `spot ${i} (${spot.on})`, at: spot.stand })),
+    options.canary,
+    'decor-shop-walk'
+  );
   const shop = countedFrame(lab);
   f.lines.push(`the shop from where he stands: ${shop.draws} draws and ${shop.triangles} triangles`);
   await standAt(lab, 0, 0.8, Math.PI, 'top');

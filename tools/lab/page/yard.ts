@@ -17,6 +17,7 @@ import type { Enemy } from '../../../src/entities/enemy';
 import type { Player } from '../../../src/entities/player';
 import type { SkillDef, SkillKey } from '../../../src/types';
 
+/** Gear and skills to exercise in the training yard. */
 export interface YardOptions {
   /** the hero as the set-up makes him (his gear), dressed so again in the village */
   fixture: Fixture;
@@ -122,7 +123,8 @@ class Tally {
       this.outside(name, outcome);
       return;
     }
-    if (!outcome.cast && !outcome.needsFoe) this.problems.push(`${name} from ${outcome.stood.toFixed(1)} m: it was never cast`);
+    if (!outcome.cast && !outcome.needsFoe)
+      this.problems.push(`${name} from ${outcome.stood.toFixed(1)} m: it was never cast`);
     if (target.dummy && this.hurts) {
       this.aimedAt++;
       if (outcome.struck) this.struck++;
@@ -186,8 +188,11 @@ export async function measureYard(lab: Lab, options: YardOptions): Promise<Repor
   const standing = dummies();
   await lab.until(() => standing.every((dummy) => !dummy.invulnerable), 150, 'the dummies never became targetable');
   const skills = castable(hero, options.skills);
-  if (!skills.length) throw new Error(`lab: yard: the ${hero.cls.id} has no skill named ${options.skills.join(', ')}`);
-  const lines: string[] = [`the ${hero.cls.id}, his weapons held ${weaponStyle(hero.cls, hero.gear) ?? 'as his class holds them'}:`];
+  if (!skills.length)
+    throw new Error(`lab: yard: the ${hero.cls.id} has no skill named ${options.skills.join(', ')}`);
+  const lines: string[] = [
+    `the ${hero.cls.id}, his weapons held ${weaponStyle(hero.cls, hero.gear) ?? 'as his class holds them'}:`,
+  ];
   const problems: string[] = [];
   const moments: Pictured[] = [];
   let landingsRead = 0;

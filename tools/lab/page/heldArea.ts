@@ -193,7 +193,13 @@ interface Lying {
 
 /** The highest floor within `NEAR` of (x, z) along either axis. */
 function highestNear(x: number, z: number): number {
-  const heights = [[0, 0], [NEAR, 0], [-NEAR, 0], [0, NEAR], [0, -NEAR]].map(([dx, dz]) => groundHeight(x + dx, z + dz));
+  const heights = [
+    [0, 0],
+    [NEAR, 0],
+    [-NEAR, 0],
+    [0, NEAR],
+    [0, -NEAR],
+  ].map(([dx, dz]) => groundHeight(x + dx, z + dz));
   return Math.max(...heights);
 }
 
@@ -247,10 +253,13 @@ function noteLying(lying: Lying, point: Vec3): void {
  *  levels, or the round measured nothing. */
 function lyingFaults(lying: Lying, across = false): string[] {
   const faults: string[] = [];
-  if (across && lying.marks.length && lying.levels.size < 2) faults.push('its marks lay on one level alone, not across the step (the round measured nothing)');
+  if (across && lying.marks.length && lying.levels.size < 2)
+    faults.push('its marks lay on one level alone, not across the step (the round measured nothing)');
   const cm = (m: number) => `${(m * 100).toFixed(1)} cm`;
-  if (lying.under) faults.push(`${lying.under} points of its marks under the floor (the worst ${cm(lying.worstUnder)})`);
-  if (lying.standing) faults.push(`${lying.standing} points standing off the floor (the worst ${cm(lying.worstAbove)})`);
+  if (lying.under)
+    faults.push(`${lying.under} points of its marks under the floor (the worst ${cm(lying.worstUnder)})`);
+  if (lying.standing)
+    faults.push(`${lying.standing} points standing off the floor (the worst ${cm(lying.worstAbove)})`);
   return faults;
 }
 

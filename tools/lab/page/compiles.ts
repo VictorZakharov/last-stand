@@ -30,6 +30,7 @@ import { standIn } from './light';
 import { medianOf } from './gpuTurns';
 import { setOffWave } from './spawnWaves';
 
+/** Scenes and actions to compare against the boot warm-up. */
 export interface CompilesOptions {
   biomes: BiomeId[];
   view: ViewMode;
@@ -317,6 +318,7 @@ async function switchClass(lab: Lab, id: string): Promise<Report> {
   return { text: text.join('\n'), problems };
 }
 
+/** Report pipelines first requested after warm-up. */
 export async function compiles(lab: Lab, options: CompilesOptions): Promise<Report> {
   const drawing = lab.drawing;
   // (drawn: a pipeline is asked for as a thing is first drawn)

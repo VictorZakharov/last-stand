@@ -5,8 +5,10 @@ import { COMMON_OPTIONS } from '../optionKit.mjs';
 /** The game's daylight against the old noon, with optional alternative palettes. */
 export default {
   help: 'compare village daylight from above and over the shoulder at noon',
-  summary: 'the village at noon from above and over the shoulder, against the old light on the same frame. '
-    + 'Checks mean brightness and reports near-white pixels. --palettes adds seven tints, --twilight records dawn and dusk, --canary checks a dim noon and a time jump.',
+  summary:
+    'the village at noon from above and over the shoulder, against the old light on the same frame. ' +
+    'Checks mean brightness and reports near-white pixels. --palettes adds seven tints, --twilight records dawn ' +
+    'and dusk, --canary checks a dim noon and a time jump.',
   options: {
     palettes: { kind: 'switch', help: 'picture the alternative daylight palettes as well' },
     twilight: { kind: 'switch', help: 'record matching sun and moon sequences at 16 frames per village hour' },

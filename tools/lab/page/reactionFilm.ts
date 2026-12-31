@@ -37,6 +37,7 @@ async function mix(cues: Cue[], length: number) {
   }
 }
 
+/** Film a seated reaction with its sounds on the lab clock. */
 export async function reactionFilm(lab: Lab): Promise<Report & { films: Film[]; fps: number }> {
   const films: Film[] = [], problems: string[] = [];
   const sounds = { ...emoteSounds }, drawing = lab.drawing;
@@ -74,7 +75,10 @@ export async function reactionFilm(lab: Lab): Promise<Report & { films: Film[]; 
       const length = Math.ceil((emoteOf(id)!.lasts! + .53) * FPS);
       for (let frame = 0; frame < length; frame++) {
         frames.push(filmFrame(lab, aim, true));
-        await lab.step(60 / FPS, () => { tick++; return {}; });
+        await lab.step(60 / FPS, () => {
+          tick++;
+          return {};
+        });
         const { moved, open } = measure();
         if (moved > .1 || open > .05) moving++;
         largestGap = Math.max(largestGap, open);

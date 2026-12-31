@@ -29,7 +29,8 @@ function stashMoved(f: Findings, canary: boolean): void {
   if (canary) outdoors.push('chest');
   const inside = HOUSE_OBJECTS.filter((o) => o.use === 'stash').map((o) => `${o.id} in ${o.room}`);
   f.lines.push(`the stash: ${inside.join(', ') || 'in no house'}; out of doors: ${outdoors.join(', ') || 'none'}`);
-  if (chest?.room !== 'home') f.problems.push(`the stash's chest stands in ${chest?.room ?? 'the village'}, not the house`);
+  if (chest?.room !== 'home')
+    f.problems.push(`the stash's chest stands in ${chest?.room ?? 'the village'}, not the house`);
   if (outdoors.length) f.problems.push(`a stash still stands out of doors (${outdoors.join(', ')})`);
 }
 

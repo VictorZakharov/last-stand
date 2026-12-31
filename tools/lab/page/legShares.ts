@@ -11,6 +11,7 @@ import { Vec3, type Node } from './sceneApi.ts';
 
 /** the leg's joints read, by the rig's names, the left's first */
 export const LEG_JOINTS = ['thighL', 'kneeL', 'ankleL', 'thighR', 'kneeR', 'ankleR'] as const;
+/** Leg joint tracked through each frame of a movement. */
 export type LegJoint = (typeof LEG_JOINTS)[number];
 
 /** which leg a joint is of (0 left, 1 right) */

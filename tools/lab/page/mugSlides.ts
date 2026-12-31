@@ -89,7 +89,8 @@ export async function mugSlides(tv: TavernKeeper, { frames, stand, serve, forget
     if (await frames(CLEARS, taken) < 0) problems.push(`${where}: its empty mug was never taken up`);
     // (washed and stood back before the next: taken out of his hands, he served no more)
     await frames(CLEARS, () => tv.mugs.get(id).place.at === 'shelf');
-    if (drawn > INTO_MOST) problems.push(`${where}: drawn in, it went ${(drawn * 100).toFixed(1)} cm into the keg or a cup`);
+    if (drawn > INTO_MOST)
+      problems.push(`${where}: drawn in, it went ${(drawn * 100).toFixed(1)} cm into the keg or a cup`);
   }
   return { lines, problems };
 }
@@ -129,6 +130,10 @@ export async function secondAles(tv: TavernKeeper, { frames, stand, serve, forge
     for (const mug of onBar()) tv.mugs.move(mug.id, { at: 'shelf', slot: mug.id }, { full: 0, dirty: false });
     forget();
   }
-  const lines = [`slides: ${SECOND_AT.length} second ales, ${(-deepest * 100).toFixed(1)} cm clear of the first at the least (at ${deepestAt})`];
+  const lines = [
+    `slides: ${SECOND_AT.length} second ales, ${(-deepest * 100).toFixed(1)} cm clear of the first at the least (at ${
+      deepestAt
+    })`,
+  ];
   return { lines, problems };
 }

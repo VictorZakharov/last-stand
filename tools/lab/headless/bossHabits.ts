@@ -23,6 +23,7 @@ import type { MortalStage } from './aiStand';
  *  and off as it winds up; and two who answer what they see: `leaves` stands close and walks out of a ring, `turns`
  *  runs round it and turns back as each fan leaves its hand. */
 export const HABITS = ['still', 'runs', 'weaves', 'hovers', 'leaves', 'turns'] as const;
+/** Player behaviour repeated during a boss fight. */
 export type Habit = typeof HABITS[number];
 
 /** A boss, where it fights and the habit that meets it. */
@@ -39,7 +40,13 @@ export interface HabitJob {
 
 /** What landed on him, its slams and fans begun, the longest he had to walk out of a ring (m), and how
  *  far from him each led fan's aim was as its bolts reached it (m). */
-export interface Met { slams: number; bolts: number; slamsBegun: number; fansBegun: number; deepest: number; missed: number[];
+export interface Met {
+  slams: number;
+  bolts: number;
+  slamsBegun: number;
+  fansBegun: number;
+  deepest: number;
+  missed: number[];
   /** every hit by the attack that dealt it, and every attack begun */
   landed: Record<string, number>; begun: Record<string, number>;
   /** how far he walked in all (m) */
@@ -128,7 +135,8 @@ function wayOut(hero: Player, now: number): { x: number; z: number } | null {
   return best;
 }
 
-/** His way out of a corner: held up by something for `HELD.after` s, he turns back the way he came for `HELD.back` s. */
+/** His way out of a corner: held up by something for `HELD.after` s, he
+ * turns back the way he came for `HELD.back` s. */
 class Unstuck {
   private readonly was = new Vec3();
   private held = 0;
@@ -168,7 +176,14 @@ class Walk {
   constructor(private readonly habit: Habit, private readonly first: boolean) {}
 
   /** `way`, round the props, and turned back where something holds him up. */
-  walk(hero: Player, boss: Enemy, now: number, clock: number, fans: number, thrownAt: number): { x: number; z: number } {
+  walk(
+    hero: Player,
+    boss: Enemy,
+    now: number,
+    clock: number,
+    fans: number,
+    thrownAt: number
+  ): { x: number; z: number } {
     const wanted = roundProps(hero, this.way(hero, boss, now, clock, fans, thrownAt));
     const { way, turned } = this.unstuck.way(hero, wanted, now);
     if (turned) this.side = -this.side;
@@ -176,7 +191,14 @@ class Walk {
   }
 
   /** The way he'd walk at `now` (s into the fight), `fans` thrown so far, the last at `thrownAt`. */
-  private way(hero: Player, boss: Enemy, now: number, clock: number, fans: number, thrownAt: number): { x: number; z: number } {
+  private way(
+    hero: Player,
+    boss: Enemy,
+    now: number,
+    clock: number,
+    fans: number,
+    thrownAt: number
+  ): { x: number; z: number } {
     const { habit } = this;
     if (habit === 'weaves' && now >= this.turnAt) {
       this.turnAt += WEAVES_EVERY;
@@ -192,7 +214,8 @@ class Walk {
     }
     if (habit === 'still') return { x: 0, z: 0 };
     const moves = habit === 'runs' || habit === 'weaves' || habit === 'turns';
-    const winding = habit === 'hovers' && (!this.first || boss.action?.name === 'slam') && (boss.action?.t ?? 0) >= REACTS;
+    const winding =
+      habit === 'hovers' && (!this.first || boss.action?.name === 'slam') && (boss.action?.t ?? 0) >= REACTS;
     if (winding) return offWall(hero, wayTo(boss.pos.x, boss.pos.z, hero.pos.x, hero.pos.z));
     // (inside a choir's ring, as anyone keeps: outside it the ground hurts)
     const most = ringsShown[0] ? ringsShown[0].radius - IN_CHOIR : Infinity;
@@ -217,7 +240,17 @@ export async function meet(stage: MortalStage, clock: () => number, job: HabitJo
   if (job.phase) enterPhase(boss, job.phase);
   // (no helpers: what lands is its own)
   boss.brain.summonT = NEVER;
-  const met: Met = { slams: 0, bolts: 0, slamsBegun: 0, fansBegun: 0, deepest: 0, missed: [], landed: {}, begun: {}, walked: 0 };
+  const met: Met = {
+    slams: 0,
+    bolts: 0,
+    slamsBegun: 0,
+    fansBegun: 0,
+    deepest: 0,
+    missed: [],
+    landed: {},
+    begun: {},
+    walked: 0,
+  };
   const was = hero.pos.clone();
   const count = (sums: Record<string, number>, name: string): void => {
     sums[name] = (sums[name] ?? 0) + 1;

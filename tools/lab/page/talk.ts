@@ -1,4 +1,5 @@
-// tools/lab `talk`: the talks with the library's Brother Hollis and with Odo, as a player has them (src/ui/screens/talk,
+// tools/lab `talk`: the talks with the library's Brother Hollis and with
+// Odo, as a player has them (src/ui/screens/talk,
 // what they say in src/data/talk.ts). Walked into the library and up to his table, E opens Hollis's talk for a hero who
 // has never fought: what he says is up as the card opens, with nothing to click or wait through, a nod to it, and his
 // face turned up to the hero; there's nothing to pick, and Enter ends it. Past wave 10 it opens on his hunt's briefing
@@ -48,6 +49,7 @@ import { pressClose } from './talkClose';
 import { builtRoom } from './roomFrame';
 import { checkCastleVoices, checkVoiceRooms } from './voiceRoom';
 
+/** Speaker and view settings for inspecting conversations. */
 export interface TalkOptions {
   canary: boolean;
   /** how voices ring in the rooms alone */
@@ -104,7 +106,10 @@ async function drawnMiddle(lab: Lab, e: Element): Promise<PagePoint> {
   if (e.closest('.kit-mirror')) await lab.step(3);
   return middle(e);
 }
-const middle = (e: Element): PagePoint => { const r = boxOf(e); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+const middle = (e: Element): PagePoint => {
+  const r = boxOf(e);
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+};
 
 /** What a node showed: its lines and replies as read the frame it opened, its nods, and how far off the hero his face
  *  once he's had time to look up. */
@@ -124,19 +129,23 @@ function shownProblems(r: Shown): string[] {
   const problems: string[] = [];
   if (!r.lines) problems.push(`talk: "${r.node}" opened with nothing said`);
   if (r.nods !== 1) problems.push(`talk: "${r.node}": ${r.nods} nods (1)`);
-  if (r.facing > LOOKED.at) problems.push(`talk: at "${r.node}" his face is ${r.facing.toFixed(0)}° off the hero (at most ${LOOKED.at})`);
+  if (r.facing > LOOKED.at)
+    problems.push(`talk: at "${r.node}" his face is ${r.facing.toFixed(0)}° off the hero (at most ${LOOKED.at})`);
   return problems;
 }
 
 /** A node's showing as a line of the report. */
 const shownLine = (r: Shown): string =>
-  `"${r.node}": ${r.lines} lines and ${r.replies} replies as it opened, ${r.nods} nod, his face ${r.facing.toFixed(0)}° off the hero`;
+  `"${r.node}": ${r.lines} lines and ${r.replies} replies as it opened, ${r.nods} nod, his face ` +
+  `${r.facing.toFixed(0)}° off the hero`;
 
 /** The card and each reply within the window, and each reply the element at its middle. */
 function layoutProblems(state: string): string[] {
   const problems: string[] = [];
-  const within = (r: DOMRect) => r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
-  const at = (r: DOMRect) => `${r.left.toFixed(0)},${r.top.toFixed(0)} to ${r.right.toFixed(0)},${r.bottom.toFixed(0)}`;
+  const within = (r: DOMRect) =>
+    r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
+  const at = (r: DOMRect) =>
+    `${r.left.toFixed(0)},${r.top.toFixed(0)} to ${r.right.toFixed(0)},${r.bottom.toFixed(0)}`;
   const box = boxOf(card());
   if (!within(box)) problems.push(`talk (${state}): the card leaves the window: ${at(box)}`);
   for (const b of replyButtons()) {
@@ -144,21 +153,31 @@ function layoutProblems(state: string): string[] {
     const name = b.querySelector('.tx')?.textContent ?? '';
     if (!within(r)) problems.push(`talk (${state}): the reply "${name}" leaves the window: ${at(r)}`);
     const { x, y } = middle(b);
-    if (within(r) && elementUnder(x, y)?.closest('.tk-reply') !== b) problems.push(`talk (${state}): the reply "${name}" isn't the element at its middle`);
+    if (within(r) && elementUnder(x, y)?.closest('.tk-reply') !== b)
+      problems.push(`talk (${state}): the reply "${name}" isn't the element at its middle`);
   }
   // (the numbers read 1, 2, 3... as the buttons are drawn, row by row: a card once read 1, 5, 6 over 2, 3, 4, and the
   // keys' focus, counted among the buttons as drawn, lit another than the one pressed)
   const drawn = numbersAsDrawn();
-  if (drawn.some((key, i) => key !== String(i + 1))) problems.push(`talk (${state}): the replies are numbered ${drawn.join(', ')} as drawn, not in order`);
+  if (drawn.some((key, i) => key !== String(i + 1)))
+    problems.push(`talk (${state}): the replies are numbered ${drawn.join(', ')} as drawn, not in order`);
   return problems;
 }
 
 /** The replies offered, as the report names them (asked ones marked). */
-const offered = (): string => replyButtons().map((b) => `${b.querySelector('.k')?.textContent}. ${b.querySelector('.tx')?.textContent}${b.classList.contains('asked') ? ' (asked)' : ''}`).join(' | ');
+const offered = (): string =>
+  replyButtons()
+    .map(
+      b =>
+        `${b.querySelector('.k')?.textContent}. ${b.querySelector('.tx')?.textContent}` +
+        `${b.classList.contains('asked') ? ' (asked)' : ''}`
+    )
+    .join(' | ');
 
 /** The reply whose text is `text`, or a problem. */
 function replyNamed(text: string, problems: string[]): HTMLButtonElement | null {
-  const b = replyButtons().find((r) => (r.querySelector('.nm') ?? r.querySelector('.tx'))?.textContent === text) ?? null;
+  const b =
+    replyButtons().find(r => (r.querySelector('.nm') ?? r.querySelector('.tx'))?.textContent === text) ?? null;
   if (!b) problems.push(`talk: no reply "${text}" offered at "${talkNode()}" (${offered()})`);
   return b;
 }
@@ -170,7 +189,8 @@ function faceOf(): Vec3 {
 }
 
 /** one of the villagers' faces (`Expression` in entities/models/person/worn.ts): how far his mouth is open at least as
- *  he speaks and at most once he has stopped, and the frames it's given to fall shut; which of its moves his brows and his
+ *  he speaks and at most once he has stopped, and the frames it's given to
+ * fall shut; which of its moves his brows and his
  *  rounded lips are, how much higher his brows go on a word he leans on, and how round his lips are in an "oo"; and the
  *  frames his face is given to settle in what it's told */
 const FACE = { speaks: 0.05, shut: 0.05, falls: 20, browsUp: 4, rounds: 8, raised: 0.15, round: 0.25, settles: 30 };
@@ -212,7 +232,8 @@ async function checkSpeech(s: Scholar, lines: string[], problems: string[], cana
       expression = Math.max(expression, Math.abs(p.brow));
       poses.add(portraitIndex(p));
     }
-    if (peak < 0.35 || expression < 0.25 || pose(buffer.duration + 0.1).open > 0.02) problems.push('talk: missing articulation on ' + line);
+    if (peak < 0.35 || expression < 0.25 || pose(buffer.duration + 0.1).open > 0.02)
+      problems.push('talk: missing articulation on ' + line);
     if (line === 'mate' && (pose(0.27).open < 0.45 || pose(0.43).open || pose(0.54).open < 0.3)) {
       problems.push('talk: lips do not meet between the two vowels of checkmate');
     }
@@ -226,7 +247,11 @@ async function checkSpeech(s: Scholar, lines: string[], problems: string[], cana
       const good = settled(s, canary ? { ...pose(2.45), brow: 0, accent: 0 } : pose(2.45)).moves[FACE.browsUp];
       const move = settled(s, canary ? { ...pose(2.8), mouth: new Float32Array(7) } : pose(2.8)).moves[FACE.rounds];
       const plain = settled(s, rest).moves[FACE.browsUp];
-      lines.push(`Hollis's face: brows up ${good.toFixed(2)} on "good" (${plain.toFixed(2)} silent), lips ${move.toFixed(2)} round on "move"`);
+      lines.push(
+        `Hollis's face: brows up ${good.toFixed(2)} on "good" (${plain.toFixed(2)} silent), lips ${
+          move.toFixed(2)
+        } round on "move"`
+      );
       if (good < plain + FACE.raised) problems.push('talk: missing raised brows on good');
       if (move < FACE.round) problems.push('talk: missing rounded lips on move');
     }
@@ -256,12 +281,20 @@ const HOVERED = '5';
 
 /** The reply buttons as drawn, each by its number: the banners across the room, then the rest row by row. */
 function numbersAsDrawn(): string[] {
-  const drawn = (buttons: HTMLButtonElement[], across: boolean): string[] => buttons
-    .map((b) => ({ key: b.querySelector('.k')?.textContent ?? '', at: boxOf(b) }))
-    .sort((a, b) => (across ? 0 : Math.round(a.at.top) - Math.round(b.at.top)) || a.at.left - b.at.left)
-    .map((each) => each.key);
-  const replies = replyButtons(), offers = replies.filter((b) => !b.classList.contains('chat'));
-  return [...drawn(offers, innerWidth > innerHeight), ...drawn(replies.filter((b) => b.classList.contains('chat')), false)];
+  const drawn = (buttons: HTMLButtonElement[], across: boolean): string[] =>
+    buttons
+      .map(b => ({ key: b.querySelector('.k')?.textContent ?? '', at: boxOf(b) }))
+      .sort((a, b) => (across ? 0 : Math.round(a.at.top) - Math.round(b.at.top)) || a.at.left - b.at.left)
+      .map(each => each.key);
+  const replies = replyButtons(),
+    offers = replies.filter(b => !b.classList.contains('chat'));
+  return [
+    ...drawn(offers, innerWidth > innerHeight),
+    ...drawn(
+      replies.filter(b => b.classList.contains('chat')),
+      false
+    ),
+  ];
 }
 
 /** The number of the reply the card shows lit (its keys' focus, as a hover shows it), or none. */
@@ -270,7 +303,11 @@ const litNumber = (): string =>
 
 /** Hollis's card past wave 15: the Trials' replies offered, every number in order as drawn, and the mouse over the
  *  reply numbered `HOVERED` lighting that one; pictured, then put away. */
-async function hollisTrials(lab: Lab, him: VillageObject, problems: string[]): Promise<{ lines: string[]; moment: Pictured }> {
+async function hollisTrials(
+  lab: Lab,
+  him: VillageObject,
+  problems: string[]
+): Promise<{ lines: string[]; moment: Pictured }> {
   const lines: string[] = [];
   nodded = scholarTalk.lines;
   await useByE(lab, him, problems);
@@ -290,7 +327,9 @@ async function hollisTrials(lab: Lab, him: VillageObject, problems: string[]): P
     lines.push(`  the mouse over reply ${HOVERED}: reply ${lit} lit`);
     if (lit !== HOVERED) problems.push(`talk: the mouse over reply ${HOVERED} lit reply ${lit}`);
   }
-  const moment = await lab.screen('talk-hollis-trials', [`past wave ${TRIALS_SEEN}: the Trials' replies, the mouse over ${HOVERED}`]);
+  const moment = await lab.screen('talk-hollis-trials', [
+    `past wave ${TRIALS_SEEN}: the Trials' replies, the mouse over ${HOVERED}`,
+  ]);
   await lab.step(1, () => ({ keys: ['escape'] }));
   await lab.step(5);
   return { lines, moment };
@@ -314,22 +353,26 @@ async function checkRecordings<T extends string>(lab: Lab, who: 'odo' | 'bertram
       expression = Math.max(expression, Math.abs(pose.brow));
       poses.add(portraitIndex(pose));
     }
-    if (peak < 0.35 || expression < 0.25 || read(buffer.duration + 0.1).open > 0.02) problems.push(who + ': missing articulation on ' + id);
+    if (peak < 0.35 || expression < 0.25 || read(buffer.duration + 0.1).open > 0.02)
+      problems.push(who + ': missing articulation on ' + id);
   }
-  if (urls.size !== ids.length || ids.length <= 40 || poses.size !== portraitPoses.length) problems.push(who + ': missing lines or expressions');
+  if (urls.size !== ids.length || ids.length <= 40 || poses.size !== portraitPoses.length)
+    problems.push(who + ': missing lines or expressions');
   await portraitWaited(lab, who);
   const tiles = portraitPoses.flatMap((_, i) => {
     const pic = speakingPhoto(who, i);
     return pic ? [{ view: String(i), png: pic.toDataURL(), width: pic.width, height: pic.height }] : [];
   });
-  if (new Set(tiles.map(t => t.png)).size !== portraitPoses.length) problems.push(who + ': duplicate or missing lip shapes');
+  if (new Set(tiles.map(t => t.png)).size !== portraitPoses.length)
+    problems.push(who + ': duplicate or missing lip shapes');
   moments.push({ label: 'talk-' + who + '-syllables', tiles, notes: [who + ' at rest and speaking'] });
   return poses.size;
 }
 
 /**
  * Frames stepped until `done`, `most` at most, for a line of `who`'s to be heard and seen on him. A line begun and not
- * heard yet is waited for first in the browser's own time, no frame stepped: its recording is still fetched and decoded,
+ * heard yet is waited for first in the browser's own time, no frame
+ * stepped: its recording is still fetched and decoded,
  * which on a busy PC took longer than all the frames given (Odo read as silent with nothing wrong).
  */
 async function untilSpoken(lab: Lab, who: 'odo' | 'bertram', most: number, done: () => boolean): Promise<void> {
@@ -375,7 +418,8 @@ async function bertramVoice(lab: Lab, problems: string[], lines: string[], momen
     }
     closeTalk();
     await lab.step(1);
-    if (speechPose('bertram') !== rest || !await falls(lab, keeper)) problems.push('Bertram kept talking after closing');
+    if (speechPose('bertram') !== rest || !(await falls(lab, keeper)))
+      problems.push('Bertram kept talking after closing');
   }
   openTalk('keeper');
   replyButtons()[0].click();
@@ -384,13 +428,24 @@ async function bertramVoice(lab: Lab, problems: string[], lines: string[], momen
   leaveRoom();
   if (speaking() || speechPose('bertram') !== rest) problems.push('Bertram kept answering the order outside');
   await lab.step(1);
-  if (greetings.size !== 4 || replies.size !== 12) problems.push('Bertram repeated a greeting, story or invitation');
-  lines.push(`Bertram: ${bertramLines.length} clips, ${poses} poses, ${greetings.size} greetings and ${replies.size} different replies`);
+  if (greetings.size !== 4 || replies.size !== 12)
+    problems.push('Bertram repeated a greeting, story or invitation');
+  lines.push(
+    `Bertram: ${bertramLines.length} clips, ${poses} poses, ${greetings.size} greetings and ${
+      replies.size
+    } different replies`
+  );
 }
 
 /** The first greeting is automatic. Check the actual shop rig and a reply after his hands are free,
  *  plus every recording (including the chess reactions) against its own decoded audio clock. */
-async function odoVoice(lab: Lab, problems: string[], lines: string[], moments: Pictured[], canary: boolean): Promise<void> {
+async function odoVoice(
+  lab: Lab,
+  problems: string[],
+  lines: string[],
+  moments: Pictured[],
+  canary: boolean
+): Promise<void> {
   const o = builtRoom('merchant').odo?.()!;
   const moving = () => speaks(o) && speechPose('scholar') === rest;
   await untilSpoken(lab, 'odo', 50, () => !!moving());
@@ -442,7 +497,10 @@ async function odoPicked(lab: Lab): Promise<{ lines: string[]; problems: string[
     await useByE(lab, odo, problems);
     await lab.step(10);
     problems.push(...layoutProblems(`Odo, by the ${way}`));
-    const want = way === 'mouse' ? { reply: 'Swap gear', screen: 'merchant' } : { reply: 'Today’s curios', screen: 'decor-buy' };
+    const want =
+      way === 'mouse'
+        ? { reply: 'Swap gear', screen: 'merchant' }
+        : { reply: 'Today’s curios', screen: 'decor-buy' };
     const button = replyNamed(want.reply, problems);
     if (!button) break;
     if (way === 'mouse') await lab.clickOn(button);
@@ -468,7 +526,8 @@ async function odoPicked(lab: Lab): Promise<{ lines: string[]; problems: string[
   return { lines, problems };
 }
 
-/** Odo's trade opened before his portrait is made, its first try failing: a spinner in its oval, then his face, and never
+/** Odo's trade opened before his portrait is made, its first try failing:
+ * a spinner in its oval, then his face, and never
  *  a drawing (from play: a card showed a cartoon of him where his picture came back empty). */
 async function latePortrait(lab: Lab, lines: string[], problems: string[]): Promise<void> {
   forgetPortrait('odo');
@@ -487,12 +546,15 @@ async function latePortrait(lab: Lab, lines: string[], problems: string[]): Prom
   const failedOnce = portraitPlant.failNext === null;
   portraitPlant.failNext = null;
   const faced = oval.classList.contains('pictured');
-  lines.push(`Odo's trade opened before his portrait was made, its first try failing: ${spun ? 'a spinner' : 'no spinner'}, `
-    + `${faced ? `his face after ${came} frames` : `no face in ${PORTRAIT_MS / 1000} s`}`);
+  lines.push(
+    `Odo's trade opened before his portrait was made, its first try failing: ${spun ? 'a spinner' : 'no spinner'}, ` +
+      `${faced ? `his face after ${came} frames` : `no face in ${PORTRAIT_MS / 1000} s`}`
+  );
   if (!failedOnce) problems.push('talk: the planted failure of his portrait was never tried');
   if (!spun) problems.push('talk: no spinner in the oval while his portrait was made');
   if (drawing) problems.push('talk: a drawing shown in the oval in place of his portrait');
-  if (!faced) problems.push(`talk: his portrait never came after a failed try (${PORTRAIT_MS / 1000} s; ${portraitState()})`);
+  if (!faced)
+    problems.push(`talk: his portrait never came after a failed try (${PORTRAIT_MS / 1000} s; ${portraitState()})`);
   showMerchant(false);
   await lab.step(5);
 }
@@ -676,7 +738,11 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     parts.begin('a first meeting');
     nodded = scholarTalk.lines;
     await useByE(lab, him, problems);
-    if (!talkOpen()) return { text: 'E at his table opened no talk', problems: [...problems, 'talk: E at his table opened no talk'] };
+    if (!talkOpen())
+      return {
+        text: 'E at his table opened no talk',
+        problems: [...problems, 'talk: E at his table opened no talk'],
+      };
     if (talkNode() !== 'none') problems.push(`talk: a hero who never fought began at "${talkNode()}", not "none"`);
     // (the canary: his words taken from the card as it opens, which must be found, then put back)
     const said = document.querySelector('#talk .tk-says')!;
@@ -693,7 +759,10 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     let peak = 0;
     const say = s.say;
     try {
-      if (options.canary) { say(rest); s.say = () => {}; }
+      if (options.canary) {
+        say(rest);
+        s.say = () => {};
+      }
       for (let i = 0; i < 75 && (peak < 0.65 || poses.size < 3); i++) {
         await lab.step(1);
         if (speaks(s)) {
@@ -702,21 +771,32 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
         }
         await realWait(16);
       }
-    } finally { s.say = say; }
-    lines.push(`Hollis speaking: his mouth ${peak.toFixed(2)} open at most, ${poses.size} poses of it, audio ${audioContext()?.state}`);
+    } finally {
+      s.say = say;
+    }
+    lines.push(
+      `Hollis speaking: his mouth ${peak.toFixed(2)} open at most, ${poses.size} poses of it, audio ` +
+      `${audioContext()?.state}`
+    );
     if (peak < 0.45 || poses.size < 2) problems.push('talk: his first line did not move his mouth');
     const views = ['rest', 's', 'eh', 'ah', 'oo', 'ee', 'oh', 'serious'];
     const tiles = portraitPoses.flatMap((_, i) => {
       const pic = scholarPhoto(i);
       return pic ? [{ view: views[i], png: pic.toDataURL(), width: pic.width, height: pic.height }] : [];
     });
-    if (tiles.length !== portraitPoses.length || new Set(tiles.map(t => t.png)).size !== tiles.length) problems.push('talk: missing or identical mouth poses');
+    if (tiles.length !== portraitPoses.length || new Set(tiles.map(t => t.png)).size !== tiles.length)
+      problems.push('talk: missing or identical mouth poses');
     if (tiles.length) moments.push({ label: 'talk-syllables', tiles, notes: ['Hollis at rest and speaking'] });
     lines.push(`his portrait: made ${waited} frames after he was stood by`);
     if (options.canary) unplant = await plantLayout(lab, card(), { down: innerHeight });
     const open = await frameCost(lab);
     moments.push(await lab.screen('talk-first-meeting', ['a first meeting: his line, up with the card']));
-    moments.push(lab.picture('talk-hollis-looks-up', ['back', 'right'], ['talked to: looked up from his book at the hero'], { at: faceOf(), distance: 0.9 }));
+    moments.push(
+      lab.picture('talk-hollis-looks-up', ['back', 'right'], ['talked to: looked up from his book at the hero'], {
+        at: faceOf(),
+        distance: 0.9,
+      })
+    );
     const nose = s.head.localToWorld(toGroup(0, 78, 96));
     const facing = G.player.facing;
     try {
@@ -727,7 +807,10 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
         moments.push(lab.picture('talk-nose-' + views[i], ['front', 'right', 'left'],
           ['Hollis under the spectacles'], { at: nose, distance: 0.44 }));
       }
-    } finally { G.player.facing = facing; s.say(speechPose()); }
+    } finally {
+      G.player.facing = facing;
+      s.say(speechPose());
+    }
     if (options.canary) {
       problems.push(...layoutProblems('canary'));
       await unplant?.();
@@ -753,7 +836,12 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     await checkSpeech(s, lines, problems, options.canary);
     await lab.step(240);
     const away = offHero(s);
-    moments.push(lab.picture('talk-hollis-reads-again', ['back', 'right'], ['4 s after: back at his book'], { at: faceOf(), distance: 0.9 }));
+    moments.push(
+      lab.picture('talk-hollis-reads-again', ['back', 'right'], ['4 s after: back at his book'], {
+        at: faceOf(),
+        distance: 0.9,
+      })
+    );
     lines.push(`left by Escape: closed, and 4 s on his face ${away.toFixed(0)}° off the hero (back to his book)`);
     if (away < LOOKED.away) problems.push(`talk: 4 s after he still looked at the hero (${away.toFixed(0)}°)`);
 
@@ -785,7 +873,8 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
       if (!button) break;
       await lab.tap(await drawnMiddle(lab, button));
       await lab.step(5);
-      if (talkNode() !== topic || !saysText().toLowerCase().includes(word)) problems.push('talk: wrong story for ' + question);
+      if (talkNode() !== topic || !saysText().toLowerCase().includes(word))
+        problems.push('talk: wrong story for ' + question);
       if (topic === 'chess') replyNamed('Play Hollis', problems);
       problems.push(...layoutProblems(topic));
       moments.push(await lab.screen('talk-' + topic, [question]));
@@ -803,7 +892,8 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     if (talkOpen()) problems.push('talk: the hunt tapped left the talk open');
 
     // --- past wave 15: the Trials' replies with the hunt's and the chat's, numbered as drawn, and the mouse over the
-    // fifth lighting the fifth (Kenneth, in a preview: his card drew 1, 5, 6 over 2, 3, 4, and a hover on 5 lit another)
+    // fifth lighting the fifth (Kenneth, in a preview: his card drew 1, 5,
+    // 6 over 2, 3, 4, and a hover on 5 lit another)
     Object.assign(G.profile.records, { bestWave: TRIALS_SEEN });
     const trials = await hollisTrials(lab, him, problems);
     lines.push(...trials.lines);
@@ -821,9 +911,12 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
 
     const compiled = G.renderer.info.programs!.length - programs;
     lines.push(`the game's renderer compiled ${compiled} programs over the talk`);
-    if (compiled) problems.push(`talk: the game's renderer compiled ${compiled} programs over the talk (none may be)`);
-    const cost = `the frame with the card up: ${open.mean.toFixed(1)} ms mean, ${open.worst.toFixed(1)} slowest; without it `
-      + `${closed.mean.toFixed(1)} ms, ${closed.worst.toFixed(1)} (a game frame and a browser frame each, ${COST_FRAMES} of them)`;
+    if (compiled)
+      problems.push(`talk: the game's renderer compiled ${compiled} programs over the talk (none may be)`);
+    const cost =
+      `the frame with the card up: ${open.mean.toFixed(1)} ms mean, ${open.worst.toFixed(1)} slowest; without it ` +
+      `${closed.mean.toFixed(1)} ms, ${closed.worst.toFixed(1)} (a game frame and a browser frame each, ` +
+      `${COST_FRAMES} of them)`;
     lines.push(cost);
     parts.begin('leaving the library');
     // (each of the folk's portraits looking into the camera: Brother Hollis's, then Odo's once his shop is built)
@@ -859,7 +952,10 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
     enterRoom('tavern');
     await lab.until(() => G.arena.room === 'tavern', 600, 'the tavern never reopened');
     await checkExit(lab, 'tavern', problems, lines, options.canary);
-    for (const f of faces) { lines.push(f.line); problems.push(...f.problems); }
+    for (const f of faces) {
+      lines.push(f.line);
+      problems.push(...f.problems);
+    }
     parts.begin('their pictures side by side');
     // (their pictures as the cards show them, side by side, each one's colour held to the others')
     const folkNames = [['scholar', 'Brother Hollis'], ['odo', 'Odo'], ['bertram', 'Bertram']] as const;
@@ -880,13 +976,20 @@ export async function talk(lab: Lab, options: TalkOptions): Promise<Report> {
       }
     }
     if (options.canary) {
-      const caught = { late: problems.some((p) => p.includes('opened with nothing said')),
-        silent: problems.some((p) => p.includes('did not move his mouth')),
-        leave: problems.some((p) => p.includes('(canary)') && p.includes('leaves the window')),
-        close: problems.some((p) => p.includes('× clicked left the talk open')) };
-      lines.push(`canary: nothing said as the card opens ${caught.late ? 'caught' : 'went unseen'}; the card off the window ${caught.leave ? 'caught' : 'went unseen'}; the ×'s old hit order ${caught.close ? 'caught' : 'went unseen'}`);
-      const missed = [...(caught.late ? [] : ['talk: the canary\'s missing words went unseen']), ...(caught.leave ? [] : ['talk: the canary\'s card off the window went unseen']),
-        ...(caught.close ? [] : ['talk: the canary\'s old hit order for the × went unseen']),
+      const caught = {
+        late: problems.some(p => p.includes('opened with nothing said')),
+        silent: problems.some(p => p.includes('did not move his mouth')),
+        leave: problems.some(p => p.includes('(canary)') && p.includes('leaves the window')),
+        close: problems.some(p => p.includes('× clicked left the talk open')),
+      };
+      lines.push(
+        `canary: nothing said as the card opens ${caught.late ? 'caught' : 'went unseen'}; the card off the window ` +
+        `${caught.leave ? 'caught' : 'went unseen'}; the ×'s old hit order ${caught.close ? 'caught' : 'went unseen'}`
+      );
+      const missed = [
+        ...(caught.late ? [] : ["talk: the canary's missing words went unseen"]),
+        ...(caught.leave ? [] : ["talk: the canary's card off the window went unseen"]),
+        ...(caught.close ? [] : ["talk: the canary's old hit order for the × went unseen"]),
         ...(caught.silent ? [] : ['talk: the frozen jaw went unseen']),
         ...(problems.some(p => p.includes('Odo: silent face')) ? [] : ['talk: the silent merchant went unseen']),
         ...(problems.some(p => p.includes('missing rounded lips')) ? [] : ['talk: unrounded lips went unseen']),

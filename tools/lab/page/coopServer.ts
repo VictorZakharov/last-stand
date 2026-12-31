@@ -1,4 +1,5 @@
-// `lab coop --scenarios server`'s page side (node/coopServer.mjs): the host wanting its runs' fights on our server, what
+// `lab coop --scenarios server`'s page side (node/coopServer.mjs): the
+// host wanting its runs' fights on our server, what
 // a game knows of the server, and its hero striking at the foe nearest him while the server's fight goes on; then
 // the guest's hero falls and the host's raises him, the server ruling the raise (#1140).
 import { Vec3 } from './sceneApi.ts';
@@ -39,6 +40,7 @@ export function coopWantServer(_lab: Lab, { on }: { on: boolean }): void {
   fightServer.wanted = on;
 }
 
+/** Collect the local observations for the server check. */
 export function coopServerSeen(): ServerSeen {
   // (a partner's stand-in for friendly fire is no foe: game/friendlyFire.ts)
   const standing = G.enemies.filter((foe) => foe.alive && !foe.standIn);

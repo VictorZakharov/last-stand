@@ -18,6 +18,7 @@ const SHOWN_FRAMES = 3;
 const LONG_LABEL = 'Reset to the loaded scene and everything else besides '.repeat(3).trim();
 /** the canary's problems */
 export const SPILL_CANARY: Planted = { name: 'drawn past its edge', what: 'a button\'s label too long for it' };
+/** Fault in the developer panel’s open list. */
 export const LIST_CANARY: Planted = { name: 'opened no list', what: 'a dropdown\'s click opening nothing' };
 /** whether a dropdown's click is let open its list (the canary stops it) */
 export const DEV_LIST = { opens: true };
@@ -103,23 +104,32 @@ async function dropdownWorks(lab: Lab, state: string): Promise<Found> {
   await lab.step(SHOWN_FRAMES);
   const list = document.getElementById('alt-select');
   if (!list || altSelectOf() !== select) {
-    return { lines: ['  the dropdown\'s click opened no list'], problems: [`${state}: the dropdown's click opened no list`] };
+    return {
+      lines: ["  the dropdown's click opened no list"],
+      problems: [`${state}: the dropdown's click opened no list`],
+    };
   }
   const listBox = boxOf(list);
   const selectBox = boxOf(select);
-  lines.push(`  its list: ${select.options.length} options, ${listBox.width.toFixed(0)}x${listBox.height.toFixed(0)} px `
-    + `${listBox.top >= selectBox.bottom - 0.5 ? 'under' : 'over'} it`);
+  lines.push(
+    `  its list: ${select.options.length} options, ${listBox.width.toFixed(0)}x${listBox.height.toFixed(0)} px ` +
+      `${listBox.top >= selectBox.bottom - 0.5 ? 'under' : 'over'} it`
+  );
   if (!drawnSeen(list)) problems.push(`${state}: the dropdown's list isn't drawn`);
-  if (!inside(listBox, new DOMRect(0, 0, innerWidth, innerHeight))) problems.push(`${state}: its list reaches past the window`);
-  const other = [...list.querySelectorAll<HTMLElement>('[data-option]')]
-    .find((option) => select.options[Number(option.dataset.option)].value !== before && drawnSeen(option));
+  if (!inside(listBox, new DOMRect(0, 0, innerWidth, innerHeight)))
+    problems.push(`${state}: its list reaches past the window`);
+  const other = [...list.querySelectorAll<HTMLElement>('[data-option]')].find(
+    option => select.options[Number(option.dataset.option)].value !== before && drawnSeen(option)
+  );
   if (!other) return { lines, problems: [...problems, `${state}: no other option drawn in its list`] };
   let changed = false;
   select.addEventListener('change', () => { changed = true; }, { once: true });
   await lab.clickOn(other);
   await lab.step(SHOWN_FRAMES);
-  lines.push(`  an option clicked: the value ${before} to ${select.value}, ${changed ? 'its change heard' : 'no change'}, `
-    + `the list ${document.getElementById('alt-select') ? 'still open' : 'shut'}`);
+  lines.push(
+    `  an option clicked: the value ${before} to ${select.value}, ${changed ? 'its change heard' : 'no change'}, ` +
+      `the list ${document.getElementById('alt-select') ? 'still open' : 'shut'}`
+  );
   if (select.value === before || !changed) problems.push(`${state}: a click on an option chose nothing`);
   if (document.getElementById('alt-select')) problems.push(`${state}: the list stayed open after its choice`);
   // (put back as it was)

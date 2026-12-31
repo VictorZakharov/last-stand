@@ -22,7 +22,8 @@ export default {
   check(options) {
     options.cold = true;
   },
-  each: (side, options) => side.command('houseBar', { canary: Boolean(options.canary), picture: Boolean(options.picture) }),
+  each: (side, options) =>
+    side.command('houseBar', { canary: Boolean(options.canary), picture: Boolean(options.picture) }),
   finish: (results, options, session) => textWithPictureFiles(results, session.outFor('housebar')),
   textOf: asText,
   pictures: picturePairs,

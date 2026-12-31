@@ -20,6 +20,7 @@ async function bank(key, nonce, hero) {
   } finally { await worker.terminate(); }
 }
 
+/** Run a credit check with a local saves service and virtual passkey. */
 export async function withCredit(side, check) {
   await buildFight();
   const key = randomBytes(32).toString('hex');

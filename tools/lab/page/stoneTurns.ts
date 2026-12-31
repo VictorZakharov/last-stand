@@ -64,7 +64,8 @@ export function turnsLost(turns: StoneTurns): void {
   turns.was.clear();
 }
 
-/** `speed` (rad a second) of thing `key`, a turn of kind `what`, noted at `when`: its fastest and its sharpest change. */
+/** `speed` (rad a second) of thing `key`, a turn of kind `what`, noted at
+ * `when`: its fastest and its sharpest change. */
 function note(turns: StoneTurns, what: string, key: string, speed: number, when: string): void {
   const read = turns.reads.get(what) ?? { what, fastest: 0, fastestAt: '', sharpest: 0, sharpestAt: '' };
   turns.reads.set(what, read);
@@ -101,7 +102,13 @@ function readOrbit(turns: StoneTurns, key: string, at: Vec3, middle: Vec3, when:
   const angle = Math.atan2(x, z);
   if (last && Math.hypot(last.x - middle.x, last.z - middle.z) >= ORBIT_NEAR) {
     const wasAngle = Math.atan2(last.x - middle.x, last.z - middle.z);
-    note(turns, 'a shard\'s orbit', key, apart(angle, wasAngle) / FRAME, `${when}, ${Math.hypot(x, z).toFixed(2)} m out`);
+    note(
+      turns,
+      "a shard's orbit",
+      key,
+      apart(angle, wasAngle) / FRAME,
+      `${when}, ${Math.hypot(x, z).toFixed(2)} m out`
+    );
   } else was.speed = null;
 }
 
@@ -142,7 +149,8 @@ export function turnsWrong(way: string, turns: StoneTurns, most: number,
   const wrong: string[] = [];
   for (const r of turns.reads.values()) {
     if (!judged(r.what)) continue;
-    if (r.fastest > most * CAP_SLACK) wrong.push(`${way}: ${r.what} went ${r.fastest.toFixed(2)} rad/s, over ${most} (${r.fastestAt})`);
+    if (r.fastest > most * CAP_SLACK)
+      wrong.push(`${way}: ${r.what} went ${r.fastest.toFixed(2)} rad/s, over ${most} (${r.fastestAt})`);
     if (r.sharpest > EASE_MOST) {
       wrong.push(`${way}: ${r.what} changed speed ${r.sharpest.toFixed(2)} rad/s in a frame, over ${EASE_MOST} `
         + `(${r.sharpestAt})`);

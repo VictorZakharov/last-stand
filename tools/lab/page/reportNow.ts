@@ -81,6 +81,7 @@ async function hiddenWhileRecording(lab: Lab): Promise<boolean> {
   return hidden && hiddenInReview && shown('btn-report-now');
 }
 
+/** Check what Send last minute submitted from the pause menu. */
 export async function reportNowSent(lab: Lab, server: string, canary: boolean): Promise<Report> {
   const problems: string[] = [];
   const lines: string[] = [];
@@ -117,7 +118,8 @@ export async function reportNowSent(lab: Lab, server: string, canary: boolean): 
     }
     await lab.clickOn(button('btn-report-now'));
     await waited(lab, () => note().startsWith('Could not send'), 'the refused send was not reported');
-    if (button('btn-report-now').disabled || !shown('btn-report-now')) problems.push('a refused send could not be tried again');
+    if (button('btn-report-now').disabled || !shown('btn-report-now'))
+      problems.push('a refused send could not be tried again');
     await lab.clickOn(button('btn-report-now'));
     await waited(lab, () => note().startsWith('Report sent.'), 'the second press never sent the report');
     const code = /Code: ([A-Z0-9-]+)/.exec(note())?.[1];

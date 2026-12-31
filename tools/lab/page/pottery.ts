@@ -12,6 +12,7 @@ import { toVillage } from './village';
 import { qualityLevel, useQuality } from '../../../src/core/quality';
 import { builtRoom } from './roomFrame';
 
+/** Shelf setup for inspecting the tavern pottery. */
 export interface PotteryOptions {
   canary: boolean;
 }
@@ -237,6 +238,7 @@ async function pictured(lab: Lab): Promise<Pictured[]> {
   return moments;
 }
 
+/** Inspect the pots on the tavern shelves in isolation. */
 export async function pottery(lab: Lab, options: PotteryOptions): Promise<Report> {
   await toVillage(lab);
   lab.drawing = true;

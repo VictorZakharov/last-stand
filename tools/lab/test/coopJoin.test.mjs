@@ -45,11 +45,21 @@ test('a guest in its run, its bar drawn as it began and gone now, passes', () =>
 
 test('a bar never shown, not drawn as the run began, or left up are each found', () => {
   const host = state({ line: 'Waiting for Guest…', cards: { Guest: 'Readying 100%' } });
-  const never = judgeJoined({ host, guest: state({}), guestTag: 'Guest', seen: { frames: 0, asRunBegan: false }, what: 'warm' });
-  assert.ok(never.problems.some((problem) => problem.includes('never showed')));
+  const never = judgeJoined({
+    host,
+    guest: state({}),
+    guestTag: 'Guest',
+    seen: { frames: 0, asRunBegan: false },
+    what: 'warm',
+  });
+  assert.ok(never.problems.some(problem => problem.includes('never showed')));
   assert.equal(never.problems.length, 3);
   const late = judgeJoined({
-    host: state({}), guest: state({ shown: true }), guestTag: 'Guest', seen: { frames: 2, asRunBegan: false }, what: 'cold',
+    host: state({}),
+    guest: state({ shown: true }),
+    guestTag: 'Guest',
+    seen: { frames: 2, asRunBegan: false },
+    what: 'cold',
   });
   assert.equal(late.problems.length, 2);
 });

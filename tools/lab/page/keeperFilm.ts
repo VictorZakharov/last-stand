@@ -14,12 +14,20 @@ import { framesUntil } from './keeperKit';
 const RATE = 60, EVERY = 2;
 interface Film extends Report { frames: string[]; fps: number }
 
-export async function keeperFilm(lab: Lab, tv: TavernKeeper, keeper: Keeper, action: 'barWipe' | 'carry' | 'turn'): Promise<Film> {
-  const frames: string[] = [], fps = RATE / EVERY;
-  const room = keeper.root.parent!, wipe = action === 'barWipe';
-  const at = room.localToWorld(wipe
-    ? new Vec3(PLACES.tap.x - 0.24, 1.24, PLACES.tap.z)
-    : new Vec3(MUG_AT.x + 0.78, 0.85, MUG_AT.z + 0.08));
+/** Record the keeper at normal speed from a fixed tavern camera. */
+export async function keeperFilm(
+  lab: Lab,
+  tv: TavernKeeper,
+  keeper: Keeper,
+  action: 'barWipe' | 'carry' | 'turn'
+): Promise<Film> {
+  const frames: string[] = [],
+    fps = RATE / EVERY;
+  const room = keeper.root.parent!,
+    wipe = action === 'barWipe';
+  const at = room.localToWorld(
+    wipe ? new Vec3(PLACES.tap.x - 0.24, 1.24, PLACES.tap.z) : new Vec3(MUG_AT.x + 0.78, 0.85, MUG_AT.z + 0.08)
+  );
   const result = (problem?: string): Film => ({
     text: `${action}: ${frames.length} frames at ${fps} fps (${(frames.length / fps).toFixed(2)} s)`,
     problems: problem ? [problem] : [], frames, fps,
@@ -31,7 +39,10 @@ export async function keeperFilm(lab: Lab, tv: TavernKeeper, keeper: Keeper, act
       const turn = action === 'turn';
       G.player.facing = turn ? 0.48 : PLACES.tap.facing + (wipe ? -0.6 : 0.13);
       if (turn) keeper.root.getWorldPosition(at).setY(0.97);
-      const [shot] = lab.drawn([turn ? 'right' : wipe ? 'leftHigh' : 'rightHigh'], { at, distance: turn ? 4.3 : wipe ? 1.78 : 2.32 });
+      const [shot] = lab.drawn([turn ? 'right' : wipe ? 'leftHigh' : 'rightHigh'], {
+        at,
+        distance: turn ? 4.3 : wipe ? 1.78 : 2.32,
+      });
       frames.push(shot.canvas.toDataURL('image/jpeg', 0.94).split(',')[1]);
     } finally {
       G.player.facing = facing;
@@ -88,7 +99,8 @@ export async function keeperFilm(lab: Lab, tv: TavernKeeper, keeper: Keeper, act
     await lab.step(1);
     const state = tv.doing();
     if (state.step === 'collect') collecting = true;
-    if (!collecting && Math.hypot(keeper.root.position.x - MUG_AT.x, keeper.root.position.z - MUG_AT.z) > 1.55) continue;
+    if (!collecting && Math.hypot(keeper.root.position.x - MUG_AT.x, keeper.root.position.z - MUG_AT.z) > 1.55)
+      continue;
     if (filmed++ % EVERY === 0) record();
     if (collecting && tv.mugs.get(id).place.at === 'keeper') {
       took = true;

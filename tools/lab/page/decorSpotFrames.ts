@@ -180,7 +180,9 @@ export async function framesRead(lab: Lab, f: Findings, canary: boolean): Promis
       return;
     }
     const found = caught(problems);
-    f.lines.push(`canaries: the stall ${found.stall ? 'caught' : 'missed'}, the drop ${found.drop ? 'caught' : 'missed'}`);
+    f.lines.push(
+      `canaries: the stall ${found.stall ? 'caught' : 'missed'}, the drop ${found.drop ? 'caught' : 'missed'}`
+    );
     if (!found.stall || !found.drop) f.problems.push('canary: a planted fault went unseen');
   } finally {
     await lab.reduceMotion(true);

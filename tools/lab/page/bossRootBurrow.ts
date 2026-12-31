@@ -97,8 +97,13 @@ async function oneBurrow(lab: Lab, options: BossOptions): Promise<BurrowCase> {
   const made = PIPELINES.made;
   const hitsAt: number[] = [];
   const fxTable = FX as unknown as Record<string, (...a: number[]) => void>;
-  const own = HITS.map((name) => fxTable[name]);
-  HITS.forEach((name, i) => { fxTable[name] = (...a: number[]) => { hitsAt.push(G.time); own[i](...a); }; });
+  const own = HITS.map(name => fxTable[name]);
+  HITS.forEach((name, i) => {
+    fxTable[name] = (...a: number[]) => {
+      hitsAt.push(G.time);
+      own[i](...a);
+    };
+  });
   let last = boss.pos.clone();
   try {
     await lab.step(CASE_FRAMES, () => {
@@ -145,15 +150,24 @@ function judge(part: string, c: BurrowCase, lines: string[], problems: string[])
   const warned = log.riseAt - log.warnedAt;
   const ring = Math.hypot(log.toX - log.heroX, log.toZ - log.heroZ);
   const under = log.riseAt - log.startedAt;
-  lines.push(`${part}: went under ${fixed(B.sink, 1)} s, travelled ${fixed(log.travel, 2)} s `
-    + `(${fixed(Math.hypot(log.toX - log.fromX, log.toZ - log.fromZ), 1)} m), its rise warned ${fixed(warned, 2)} s at `
-    + `its spot, rose ${fixed(ring, 2)} m from the hero; ${fixed(under, 2)} s from her sink to her rise, `
-    + `${fixed(log.roseAt - log.startedAt, 2)} s in all`);
-  lines.push(`${part}: moved ${fixed(c.moved, 2)} m, ${fixed(c.movedAbove, 3)} m of it with any of her over the floor; `
-    + `her top ${fixed(c.firstMoveTop, 2)} m over the floor as she first moved; struck-proof `
-    + `${c.underFrames - c.openUnder} of ${c.underFrames} frames from half under to her rise; ${c.hitsUnder} of her hits landed meanwhile; `
-    + `${c.made} pipelines made`);
-  if (c.movedAbove > MOVED_ABOVE) problems.push(`${part}: moved ${fixed(c.movedAbove, 2)} m with her over the floor`);
+  lines.push(
+    `${part}: went under ${fixed(B.sink, 1)} s, travelled ${fixed(log.travel, 2)} s ` +
+      `(${fixed(Math.hypot(log.toX - log.fromX, log.toZ - log.fromZ), 1)} m), its rise warned ${
+        fixed(warned, 2)
+      } s at ` +
+      `its spot, rose ${fixed(ring, 2)} m from the hero; ${fixed(under, 2)} s from her sink to her rise, ` +
+      `${fixed(log.roseAt - log.startedAt, 2)} s in all`
+  );
+  lines.push(
+    `${part}: moved ${fixed(c.moved, 2)} m, ${fixed(c.movedAbove, 3)} m of it with any of her over the floor; ` +
+      `her top ${fixed(c.firstMoveTop, 2)} m over the floor as she first moved; struck-proof ` +
+      `${c.underFrames - c.openUnder} of ${c.underFrames} frames from half under to her rise; ${
+        c.hitsUnder
+      } of her hits landed meanwhile; ` +
+      `${c.made} pipelines made`
+  );
+  if (c.movedAbove > MOVED_ABOVE)
+    problems.push(`${part}: moved ${fixed(c.movedAbove, 2)} m with her over the floor`);
   if (!(c.firstMoveTop < 0)) {
     problems.push(`${part}: first moved with her top ${fixed(c.firstMoveTop, 2)} m over the floor`);
   }

@@ -1,4 +1,5 @@
-// A hero's two weapons through each other as he sits (tools/lab `sit`). From play, of two swords crossed on his lap on a
+// A hero's two weapons through each other as he sits (tools/lab `sit`).
+// From play, of two swords crossed on his lap on a
 // column, "this is messed up": the blades passed through each other where they crossed. `BladesApart` reads each
 // frame the line down the middle of each hand's blade (its largest shown mesh, along its longest side), and how near
 // the two come.
@@ -81,8 +82,10 @@ export class BladesApart {
   describe(name: string): string {
     if (this.frames === 0) return '';
     const nearest = (this.nearest * 100).toFixed(1);
-    return `sit: by the ${name}, his two weapons through each other on ${this.frames} frames, their middles ${nearest} cm `
-      + `apart (${this.at})`;
+    return (
+      `sit: by the ${name}, his two weapons through each other on ${this.frames} frames, their middles ${nearest} cm ` +
+      `apart (${this.at})`
+    );
   }
 }
 
@@ -94,7 +97,8 @@ function linesOf(lab: Lab): [Line, Line] | null {
   return right && left ? [right, left] : null;
 }
 
-/** The largest mesh shown under `hand` that's no skin (the hand's own), along its longest side, or null if it's short. */
+/** The largest mesh shown under `hand` that's no skin (the hand's own),
+ * along its longest side, or null if it's short. */
 function bladeOf(hand: Node): Line | null {
   let best: Line | null = null;
   let longest = 0;

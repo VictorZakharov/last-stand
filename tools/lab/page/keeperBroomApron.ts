@@ -1,6 +1,8 @@
 // What `lab tavern` and `lab keeperday` read of the broom's head against the keeper's apron, while he has it in hand:
-// how far any point of the apron's skirt, as it hangs on his own body (`drawnClothes.ts`), is inside the straw. The broom was read against his body as a stick alone
-// (`LimbsClear`), so its head, 24 cm wide at its foot, went through the skirt over his bent knees as he stood it up from
+// how far any point of the apron's skirt, as it hangs on his own body (`drawnClothes.ts`), is inside the straw.
+// The broom was read against his body as a stick alone
+// (`LimbsClear`), so its head, 24 cm wide at its foot, went through the
+// skirt over his bent knees as he stood it up from
 // a sweep, and only a reviewer of `lab tavern --film sweepOff` saw it (#1689).
 import type { Node, Vec3 } from './sceneApi.ts';
 import type { Keeper } from '../../../src/entities/models/keeper';

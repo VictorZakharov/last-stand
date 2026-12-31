@@ -126,7 +126,8 @@
 // (336), from above 490 (298 and 320), as #1463 made 27 pieces movable, each kept apart from the room's merge
 // (`movable` in furniture/world/furnitureKit.ts): a piece merged within itself pays a draw a material, the chess
 // set, the chest, the stools and an ordered piece a draw a mesh. (The still pieces are laid as one since, 12 to 30
-// draws fewer: furniture/world/furnitureAsOne.ts, and the two rooms' entries read again.) The tavern 23 to 51 draws more (its finch, bread and joinery, #1505; the four-in-a-row
+// draws fewer: furniture/world/furnitureAsOne.ts, and the two rooms' entries read again.) The tavern 23 to 51
+// draws more (its finch, bread and joinery, #1505; the four-in-a-row
 // board, #1534; the Wordwatch, #1504 and #1519; the stools kept apart, 0e406297d), the shop 8 to 26 (the curios'
 // rotation, #1554 and #1617; the packing crates kept apart, #1463), the Trials from above 19 (the walls seen
 // through, #1518), and out of doors on Very low up to 44 (the hall's front, #1541, the fountain's stone, #1511, the
@@ -136,13 +137,15 @@
 // triangles in these views. These include the original twelve Very low readings and views that were already over
 // budget before #1637 refreshed the village counts. Read with the yard's first dressing, 4 draws more and 262 triangles
 // fewer than what stands there now.
-// With the hall's floor, side walls and room merged apart so they can leave the frame (#1670), the view from above reads
+// With the hall's floor, side walls and room merged apart so they can
+// leave the frame (#1670), the view from above reads
 // 9 draws more before cottage 7 and on the way back from the crypt, and 20 to 45 fewer behind and beside the hall.
 
 // Every entry read again on 2026-12-24, each the larger of two runs (the lent 4080 and 3060 laptops), after 49 stood
 // over their budgets on main: the Trials' ruins behind the hall grown from 72 to 90 thousand triangles and the
 // Guardian's Deep's floor, walls and altar (#1696), the yard's dressing (#1668), the hall's braziers and the finer
-// chess sets (#1713). Most of what was over showed no pixel, and is left out now (docs/agents/village-culls.md): all 224
+// chess sets (#1713). Most of what was over showed no pixel, and is left
+// out now (docs/agents/village-culls.md): all 224
 // readings together drew 71.0 million triangles by their budgets and 67.6 now, 73 of them 5% or more under theirs.
 // Raised past 5%: the square facing 45, 7 draws (it looks over the training yard, whose dressing is drawn in cells: 8
 // draws for 5). Before cottages 0, 2 and 8, 18 to 31 thousand triangles: the shrine's corner of the ruins, one cell of

@@ -143,7 +143,10 @@ async function watchChange(lab: Lab, target: Screen, restored: boolean): Promise
   CanvasRenderingContext2D.prototype.drawImage = function (
     this: CanvasRenderingContext2D, image: CanvasImageSource, ...args: number[]
   ): void {
-    if (image instanceof HTMLImageElement && (image.src.includes('logo-metal') || image.src.includes('logo-glow-blur'))) {
+    if (
+      image instanceof HTMLImageElement &&
+      (image.src.includes('logo-metal') || image.src.includes('logo-glow-blur'))
+    ) {
       watched.svgFilters++;
     }
     Reflect.apply(draw2d, this, [image, ...args]);
@@ -257,7 +260,9 @@ function problemsOf(name: string, watched: Watched, matchedMost: number, whole =
       + `(${SHARPENED_MOST} at the most, the rest drawn stretched till the frames after)`);
   }
   if (watched.svgFilters > 0) {
-    problems.push(`${name}: ran filtered SVG draws (${watched.svgFilters}) on resize instead of drawing a cached bitmap`);
+    problems.push(
+      `${name}: ran filtered SVG draws (${watched.svgFilters}) on resize instead of drawing a cached bitmap`
+    );
   }
   return problems;
 }

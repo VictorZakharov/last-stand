@@ -43,8 +43,9 @@ export default {
     moves: {
       kind: 'list',
       usage: 'charge,sitLog',
-      help: '`legturns`\' moves in place of the walk (the hero\'s lunges, leaps and sits): his legs handed over between '
-        + 'his pose and the leg IK and back, which no walk does',
+      help:
+        "`legturns`' moves in place of the walk (the hero's lunges, leaps and sits): his legs handed over between " +
+        'his pose and the leg IK and back, which no walk does',
     },
     canary: {
       kind: 'switch',

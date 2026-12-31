@@ -23,6 +23,7 @@ import { cellShown, closeChest, dragTo, FOLLOW_FRAMES, gridsNow, openChest, pane
   type StoreName } from './storeDrag';
 import type { Item, RarityId } from '../../../src/types';
 
+/** Inventory and stash layout for checking item positions. */
 export interface StoreCellsOptions {
   fixture: Fixture;
   /** Draw the grids sorted by rarity again, which the first move must catch. */
@@ -168,16 +169,20 @@ async function sendBack(lab: Lab, problems: string[]): Promise<string> {
   cell.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, shiftKey: true }));
   await lab.step(FOLLOW_FRAMES);
   const after = await gridsNow(lab);
-  if (!G.profile.inventory.some((it) => it.id === id)) throw new Error('storecells: the Shift-right-click moved nothing');
+  if (!G.profile.inventory.some(it => it.id === id))
+    throw new Error('storecells: the Shift-right-click moved nothing');
   judgeStill('a Shift-right-click to the inventory', before, after, new Set([id]), problems);
   const expected = firstFree(before.inventory);
   const landed = after.inventory.indexOf(id);
   if (landed !== expected) {
     problems.push(`a Shift-right-click to the inventory: it stands in cell ${landed}, not the first free, ${expected}`);
   }
-  if (after.stash[SENT_BACK_CELL] !== null) problems.push('a Shift-right-click to the inventory: its stash cell was filled');
-  return `sent ${rarityOf(id)} from stash cell ${SENT_BACK_CELL} back: in inventory cell ${landed}, `
-    + `${countShifted(before, after, id)} others moved`;
+  if (after.stash[SENT_BACK_CELL] !== null)
+    problems.push('a Shift-right-click to the inventory: its stash cell was filled');
+  return (
+    `sent ${rarityOf(id)} from stash cell ${SENT_BACK_CELL} back: in inventory cell ${landed}, ` +
+    `${countShifted(before, after, id)} others moved`
+  );
 }
 
 /** The hero loaded again from his save: every item in its cell. */
@@ -227,20 +232,27 @@ async function bankIntoFull(lab: Lab, problems: string[]): Promise<string> {
   saveProfile(profile);
   G.profile = loadProfile(profile.classId);
   const before = await gridsNow(lab);
-  const spoil = { ...makeItem({ slot: 'chest', rarity: 'ultimate', cls: G.player.cls, ilvl: 5 }), id: 'lab-cells-spoil' };
+  const spoil = {
+    ...makeItem({ slot: 'chest', rarity: 'ultimate', cls: G.player.cls, ilvl: 5 }),
+    id: 'lab-cells-spoil',
+  };
   const weakestStore: StoreName = 'inventory';
   const weakestCell = before[weakestStore].indexOf(weakest.id);
   const placed = bankItems(G.profile, [spoil]);
   const after = await gridsNow(lab);
   const kept = new Set([...G.profile.inventory, ...G.profile.stash].map((it) => it.id));
   if (placed.discarded !== 1 || kept.has(weakest.id) || !kept.has(spoil.id)) {
-    problems.push(`a bank into full stores: let go ${placed.discarded}, the weakest ${kept.has(weakest.id) ? 'kept' : 'gone'}, `
-      + `the spoil ${kept.has(spoil.id) ? 'kept' : 'gone'}`);
+    problems.push(
+      `a bank into full stores: let go ${placed.discarded}, the weakest ${kept.has(weakest.id) ? 'kept' : 'gone'}, ` +
+        `the spoil ${kept.has(spoil.id) ? 'kept' : 'gone'}`
+    );
   }
   judgeStill('a bank into full stores', before, after, new Set([weakest.id, spoil.id]), problems);
   const landed = after[weakestStore].indexOf(spoil.id);
   if (landed !== weakestCell) {
-    problems.push(`a bank into full stores: the spoil stands in ${weakestStore} cell ${landed}, not the freed ${weakestCell}`);
+    problems.push(
+      `a bank into full stores: the spoil stands in ${weakestStore} cell ${landed}, not the freed ${weakestCell}`
+    );
   }
   return `banked an ultimate into 40/40: the weakest (${weakest.rarity}, ${weakestStore} cell ${weakestCell}) let go, `
     + `the spoil in ${weakestStore} cell ${landed}, ${countShifted(before, after, spoil.id, weakest.id)} others moved`;

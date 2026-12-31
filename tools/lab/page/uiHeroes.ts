@@ -361,6 +361,7 @@ export function addHeroPicture(picture: Pictured): void {
   labelPictures.push(picture);
 }
 
+/** Collect pictures of the hero selection labels. */
 export function heroLabelPictures(): Pictured[] {
   const pictures = labelPictures;
   labelPictures = [];
@@ -388,7 +389,8 @@ async function labelColoured(lab: Lab, choice: HTMLElement, id: string, canary: 
   return { lines: [`  the label on the ${id} in ${colour} (his: ${wanted})`], problems };
 }
 
-/** The save slot under the title clicked, as a player clicks it to switch slots (`canary`: held off first): the save slots over the screen; then Esc, the save slots gone and the screen still up. */
+/** The save slot under the title clicked, as a player clicks it to switch slots (`canary`: held off first): the
+ * save slots over the screen; then Esc, the save slots gone and the screen still up. */
 async function slotOpens(lab: Lab, screen: HTMLElement, canary: boolean): Promise<Found> {
   const slot = screen.querySelector<HTMLButtonElement>('.hs-slot');
   const saves = document.getElementById('saves');

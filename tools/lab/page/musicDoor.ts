@@ -70,7 +70,9 @@ export class DoorWatch {
     if (before.playing && !track.playing && track.decoded) pauses.push({ at: track.at, back: null });
     const open = pauses.at(-1);
     if (!track.playing && open && open.back === null && Math.abs(track.at - open.at) > HELD) {
-      this.problems.push(`${track.id} paused at ${open.at.toFixed(3)} s moved to ${track.at.toFixed(3)} s while stopped`);
+      this.problems.push(
+        `${track.id} paused at ${open.at.toFixed(3)} s moved to ${track.at.toFixed(3)} s while stopped`
+      );
     }
   }
 

@@ -18,7 +18,16 @@ import { heroShare, isReadying, readyingLabel, chill, heroWarming, isWarm, markW
 import { hasSavedClass } from '../../../src/loot/profile';
 import { heroSelectEatsClicks, heroSelectOpen, openHeroSelect } from '../../../src/ui/heroSelect';
 import { behindFrame, buildingBehind } from '../../../src/game/behind';
-import { boxOf, detailOnPage, elementUnder, realWait, type Lab, type PagePoint, type Pictured, type Report } from './lab';
+import {
+  boxOf,
+  detailOnPage,
+  elementUnder,
+  realWait,
+  type Lab,
+  type PagePoint,
+  type Pictured,
+  type Report,
+} from './lab';
 import { Player } from '../../../src/entities/player';
 import { ownColour, savedColour, saveColour } from '../../../src/net/heroColour';
 import { landscapeAsked, uprightPhone } from '../../../src/ui/landscape';
@@ -31,6 +40,7 @@ import { columnsNow } from '../../../src/ui/whatsNewColumns';
 import { threadMark } from './callbacks';
 import { bufferWritesSoFar, textureWritesSoFar, uploadsBetween } from './uploads';
 
+/** First-visit setup for choosing a hero. */
 export interface HeroPickOptions {
   returning?: boolean;
   startup?: boolean;
@@ -190,9 +200,12 @@ function problemsOf(picked: Pick): string[] {
   if (!picked.lobbyShown) problems.push(`${said}: the lobby not shown`);
   if (picked.clicked) problems.push(`${said}: its click reached ${picked.clicked}`);
   if (picked.built) problems.push(`${said}: built ${picked.built} complete hero bodies inside the picking event`);
-  if (picked.colour !== 'gold') problems.push(`${said}: lost the chosen colour on the cached hero (${picked.colour})`);
-  if (picked.upright && !picked.upright.held) problems.push(`${said} upright: the village shown before the phone turned`);
-  if (picked.upright && !picked.upright.noticeShown) problems.push(`${said} upright: no turn notice over the window`);
+  if (picked.colour !== 'gold')
+    problems.push(`${said}: lost the chosen colour on the cached hero (${picked.colour})`);
+  if (picked.upright && !picked.upright.held)
+    problems.push(`${said} upright: the village shown before the phone turned`);
+  if (picked.upright && !picked.upright.noticeShown)
+    problems.push(`${said} upright: no turn notice over the window`);
   return problems;
 }
 
@@ -201,8 +214,11 @@ function lineOf(picked: Pick): string {
   const at = `${Math.round(picked.at.x)},${Math.round(picked.at.y)}`;
   const where = picked.screenOpen ? 'the hero selection screen' : picked.mode === 'menu' ? 'the lobby' : picked.mode;
   const run = picked.runStarted ? 'a run started' : picked.waiting ? `"${picked.waiting}" waiting` : 'no run';
-  const line = `${picked.pointer} on the ${picked.hero} at ${at} (the lobby's ${picked.under} under it): in ${where}, `
-    + `${run}, its click reached ${picked.clicked ?? 'nothing outside the screen'}, ${picked.built} bodies built in the pick`;
+  const line =
+    `${picked.pointer} on the ${picked.hero} at ${at} (the lobby's ${picked.under} under it): in ${where}, ` +
+    `${run}, its click reached ${picked.clicked ?? 'nothing outside the screen'}, ${
+      picked.built
+    } bodies built in the pick`;
   return picked.upright ? `${line}; ${uprightLine(picked.upright)}` : line;
 }
 
@@ -227,7 +243,10 @@ async function coldNavigation(lab: Lab): Promise<string> {
     chill('heroes');
     for (const [model, share] of progress) heroWarming(model, model === cold.player.cls.model ? 0.5 : share);
   };
-  if (!unfinished) { hold(); lab.beforeFrame.push(hold); }
+  if (!unfinished) {
+    hold();
+    lab.beforeFrame.push(hold);
+  }
   try {
     const tab = document.querySelector<HTMLButtonElement>(`#heroes .hs-tabs [data-c="${cold.id}"]`)!;
     tab.click();
@@ -271,7 +290,9 @@ function heroesAmiss(): string[] {
   for (const o of G.scene.children) {
     if (!o.name.startsWith('hero ') || !o.visible) continue;
     drawn.setFromMatrixPosition(o.matrixWorld);
-    const where = `drawn at ${drawn.x.toFixed(1)}, ${drawn.z.toFixed(1)}, ${Math.hypot(drawn.x, drawn.z).toFixed(1)} m from the fountain`;
+    const where = `drawn at ${drawn.x.toFixed(1)}, ${drawn.z.toFixed(1)}, ${
+      Math.hypot(drawn.x, drawn.z).toFixed(1)
+    } m from the fountain`;
     if (!owned.has(o)) amiss.push(`${o.name} in the scene, no one's (${where})`);
     else if (drawn.distanceTo(o.position) > DRAWN_OFF_MOST) {
       amiss.push(`${o.name} ${where}, standing at ${o.position.x.toFixed(1)}, ${o.position.z.toFixed(1)}`);
@@ -290,8 +311,12 @@ async function fountainPictured(lab: Lab, frame: number): Promise<Pictured> {
   cam.lookAt(FOUNTAIN_SHOT.at);
   cam.updateMatrixWorld();
   try {
-    const who = heroesStanding().map((p) => p.cls.id).join(' and the ');
-    return await lab.screen('heropick-quick-fountain', [`frame ${frame}: the fountain as the ${who} first stand on the dais of the village's hall, 31 m off`]);
+    const who = heroesStanding()
+      .map(p => p.cls.id)
+      .join(' and the ');
+    return await lab.screen('heropick-quick-fountain', [
+      `frame ${frame}: the fountain as the ${who} first stand on the dais of the village's hall, 31 m off`,
+    ]);
   } finally {
     cam.position.copy(was.at);
     cam.quaternion.copy(was.turn);
@@ -312,8 +337,11 @@ const QUICK = { frames: 3000, throttle: 12, viewEvery: 40 };
  * village's hall's dais meanwhile, or nothing was measured. `canary` holds a hero on the dais drawn where the hall of
  * heroes' room had him, as the fault did, which must be found.
  */
-async function quickPick(lab: Lab, canary: boolean): Promise<{ lines: string[]; problems: string[]; moments: Pictured[] }> {
-  const others = hallHeroes().filter((h) => h.id !== G.player.cls.id);
+async function quickPick(
+  lab: Lab,
+  canary: boolean
+): Promise<{ lines: string[]; problems: string[]; moments: Pictured[] }> {
+  const others = hallHeroes().filter(h => h.id !== G.player.cls.id);
   // Fast or prebooted pages can already have both playable copies. Exercise
   // the hidden-at-pick case there too, releasing readiness after the click.
   const held = isWarm('heroes');
@@ -350,7 +378,8 @@ async function quickPick(lab: Lab, canary: boolean): Promise<{ lines: string[]; 
       for (const line of heroesAmiss()) if (!amiss.has(line)) amiss.set(line, frames);
       // (the fountain pictured as the others first stand on the dais, from beside it and a little above, as the
       // player's screenshot had it: where they're drawn)
-      if (!moments.length && heroesStanding().length === others.length) moments.push(await fountainPictured(lab, frames));
+      if (!moments.length && heroesStanding().length === others.length)
+        moments.push(await fountainPictured(lab, frames));
       await lab.step(1);
       await realWait(2);
     }
@@ -359,18 +388,26 @@ async function quickPick(lab: Lab, canary: boolean): Promise<{ lines: string[]; 
     await lab.throttle(1);
   }
   const lines = [
-    `quick pick of the ${G.player.cls.id}, ${held ? 'readiness held until pick' : 'still warming'} (hidden on their plinths): `
-      + `${coldAtPick.join(', ') || 'none'}; ${frames} frames followed at ${QUICK.throttle}x slower CPU, the view `
-      + `changed every ${QUICK.viewEvery}; on the village's hall's dais meanwhile: ${[...onDais].join(', ') || 'none'}`,
+    `quick pick of the ${G.player.cls.id}, ${
+      held ? 'readiness held until pick' : 'still warming'
+    } (hidden on their plinths): ` +
+      `${coldAtPick.join(', ') || 'none'}; ${frames} frames followed at ${QUICK.throttle}x slower CPU, the view ` +
+      `changed every ${QUICK.viewEvery}; on the village's hall's dais meanwhile: ${[...onDais].join(', ') || 'none'}`,
     `heroes drawn amiss: ${[...amiss].map(([line, at]) => `${line} (frame ${at})`).join('; ') || 'none'}`,
   ];
-  const problems = [...amiss.keys()].map((line) => `heropick --quick: ${line}`);
-  if (!coldAtPick.length) problems.push('heropick --quick: the other heroes were warm at the pick (nothing raced it)');
-  if (!onDais.size) problems.push('heropick --quick: no hero came to stand on the dais of the village\'s hall (nothing measured)');
+  const problems = [...amiss.keys()].map(line => `heropick --quick: ${line}`);
+  if (!coldAtPick.length)
+    problems.push('heropick --quick: the other heroes were warm at the pick (nothing raced it)');
+  if (!onDais.size)
+    problems.push("heropick --quick: no hero came to stand on the dais of the village's hall (nothing measured)");
   if (canary) {
     lines.push(`canary: the ${planted || 'nobody'} on the dais drawn on the fountain`);
-    if (!planted || !problems.some((line) => line.includes(`hero ${planted} drawn`))) {
-      return { lines, problems: ['heropick --quick: the canary (a dais hero drawn on the fountain) was missed'], moments };
+    if (!planted || !problems.some(line => line.includes(`hero ${planted} drawn`))) {
+      return {
+        lines,
+        problems: ['heropick --quick: the canary (a dais hero drawn on the fountain) was missed'],
+        moments,
+      };
     }
     return { lines, problems: [], moments };
   }
@@ -459,8 +496,12 @@ export async function heroPick(lab: Lab, options: HeroPickOptions): Promise<Repo
     if (!reveal.detail.includes(player.cls.id) && !mark) throw new Error('lab: heropick: no arrival for ' + model);
     return model + ' ' + Math.round(delay) + ' ms';
   });
-  const readiness = 'playable after reveal: ' + appeared.join(', ') + '\n' + `${alternate.id}: ${waiting ? 'ready by ' + elapsed + ' ms from first input' : 'already ready at first input'}`
-    + (isWarm('heroes') ? ', all classes ready' : ', other preparation still running');
+  const readiness =
+    'playable after reveal: ' +
+    appeared.join(', ') +
+    '\n' +
+    `${alternate.id}: ${waiting ? 'ready by ' + elapsed + ' ms from first input' : 'already ready at first input'}` +
+    (isWarm('heroes') ? ', all classes ready' : ', other preparation still running');
   await lab.step(1);
   if (!alternate.player.obj.visible) throw new Error('lab: heropick: ready hero still hidden');
   document.querySelector<HTMLButtonElement>(`#heroes .hs-tabs [data-c="${alternate.id}"]`)!.click();
@@ -486,7 +527,13 @@ export async function heroPick(lab: Lab, options: HeroPickOptions): Promise<Repo
   }
   const found = picks.flatMap(problemsOf);
   const colours = picks.map(picked => picked.colour ?? 'original').join(', ');
-  const lines = [paused, navigation, readiness, ...picks.map(lineOf), `colour picked after spare preparation: Gold; worn: ${colours}`];
+  const lines = [
+    paused,
+    navigation,
+    readiness,
+    ...picks.map(lineOf),
+    `colour picked after spare preparation: Gold; worn: ${colours}`,
+  ];
   if (!canary) {
     await lab.keyDown('KeyW');
     if (!input.down.has('w')) found.push('heropick: lobby keyboard did not receive W after choosing a hero');
@@ -502,8 +549,10 @@ export async function heroPick(lab: Lab, options: HeroPickOptions): Promise<Repo
   const moments = picks.flatMap(picked => picked.upright?.pictured ?? []);
   if (!canary) return { text: lines.join('\n'), problems: found, moments };
   const missed: string[] = [];
-  if (!found.some(problem => problem.includes('lost the chosen colour'))) missed.push('heropick: the lost-colour canary was missed');
-  if (!found.some(problem => problem.includes('complete hero bodies'))) missed.push('heropick: the missing-spare canary was missed');
+  if (!found.some(problem => problem.includes('lost the chosen colour')))
+    missed.push('heropick: the lost-colour canary was missed');
+  if (!found.some(problem => problem.includes('complete hero bodies')))
+    missed.push('heropick: the missing-spare canary was missed');
   // (upright, the turn notice is under the finger as its click comes, never the lobby: the click-through canary has
   // nothing to reach there, and the notice taken off is the upright pick's own)
   const upright = picks[0].upright !== null;
@@ -539,7 +588,16 @@ async function firstVillage(lab: Lab, canary: boolean, returning = false): Promi
   const lines: string[] = [], problems: string[] = [];
   const hero = returning ? G.player.cls.id : hallSlots()[hallFocus()].id;
   const start = realNow();
-  const samples: Record<string, number[]> = { CPU: [], update: [], render: [], place: [], walk: [], engine: [], panels: [], other: [] };
+  const samples: Record<string, number[]> = {
+    CPU: [],
+    update: [],
+    render: [],
+    place: [],
+    walk: [],
+    engine: [],
+    panels: [],
+    other: [],
+  };
   const slow: { frame: number; ms: number; detail: string }[] = [];
   let unready = 0;
   lab.drawing = true;
@@ -643,7 +701,9 @@ async function firstVillage(lab: Lab, canary: boolean, returning = false): Promi
       const last = sorted(values.slice(-120))[59]?.toFixed(2);
       sorted(values);
       const at = (p: number) => values[Math.ceil(values.length * p) - 1]?.toFixed(2);
-      lines.push(`${name} ms: median ${at(0.5)}, p95 ${at(0.95)}, max ${at(1)}, first/last 120 medians ${first}/${last}`);
+      lines.push(
+        `${name} ms: median ${at(0.5)}, p95 ${at(0.95)}, max ${at(1)}, first/last 120 medians ${first}/${last}`
+      );
     }
     // Warm-up work is exempt from PIPELINES.late even when it starts after the reveal.
     // The report string now starts with "pooled" and may end with shader constants.
@@ -658,7 +718,10 @@ async function firstVillage(lab: Lab, canary: boolean, returning = false): Promi
     });
     if (!pools.length) problems.push('no plain double-sided pool pipelines observed');
     const late = pools.filter((p, i) => !p.booting || (canary && i === 0));
-    lines.push(`${unready} frames missing draws, plain double-sided pool: ${pools.length - late.length} at boot, ${late.length} later`);
+    lines.push(
+      `${unready} frames missing draws, plain double-sided pool: ${pools.length - late.length} at boot, ` +
+      `${late.length} later`
+    );
     if (unready) problems.push('incomplete village draws');
     if (canary && !late.length) problems.push('missed the delayed pool pipeline');
     if (!canary) for (const p of late) problems.push('pool requested after boot: ' + p.what);

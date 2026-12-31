@@ -11,8 +11,11 @@ const MEAN_RISE_MOST = 50;
 const CELL_MOST = 150;
 const BRIGHT_MOST = 0.05;
 
+/** Format a time in seconds for a cast budget report. */
 export const seconds = (at: number): string => `${at.toFixed(2)} s`;
+/** Format a fraction as a percentage of the budget. */
 export const percent = (share: number): string => `${(share * 100).toFixed(1)}%`;
+/** Round a budget reading to whole units for display. */
 export const whole = (value: number): string => value.toFixed(0);
 const brightestCell = (frame: FrameCells): number => Math.max(...frame.cellMeans);
 const brightestIndex = (frame: FrameCells): number => frame.cellMeans.indexOf(brightestCell(frame));
@@ -32,6 +35,7 @@ export interface Measure {
   readAt?: (worst: FrameCells) => (frame: FrameCells) => number;
 }
 
+/** Frame readings compared against each cast’s light budget. */
 export const MEASURES: Measure[] = [
   {
     name: 'the frame\'s mean',

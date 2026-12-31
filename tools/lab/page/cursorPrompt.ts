@@ -87,7 +87,8 @@ export async function promptPart(lab: Lab, views: ViewMode[], held: WorldHeld): 
     lines.push(`  over its Not now: the cursor lit ${yes(found.lit)}`);
     lines.push(`  its click: the prompt put away ${yes(found.putAway)}`);
     if (!found.lit) problems.push(`${view}: the cursor over the prompt's Not now isn't lit`);
-    if (!found.putAway) problems.push(`${view}: ${held.label} held, the click on Not now left the prompt: it ${PROMPT_CANARY}`);
+    if (!found.putAway)
+      problems.push(`${view}: ${held.label} held, the click on Not now left the prompt: it ${PROMPT_CANARY}`);
   }
   // (out of the lock, top-down: the game lets go of it itself)
   await toView(lab, 'top');

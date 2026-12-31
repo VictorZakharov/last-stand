@@ -10,7 +10,8 @@ const pick = (n: number) => document.querySelector<HTMLButtonElement>(`#coop .co
 const server = () => document.querySelector<HTMLInputElement>('#coop-room-server')!;
 const tickWidth = () => drawnFor(server())?.inside[0]?.rect()?.w ?? 0;
 const note = () => document.querySelector<HTMLElement>('#coop .coop-summary .coop-exp')!;
-const mode = (versus: boolean) => document.querySelector<HTMLElement>(`#coop .coop-mode[data-versus="${Number(versus)}"]`)!.click();
+const mode = (versus: boolean) =>
+  document.querySelector<HTMLElement>(`#coop .coop-mode[data-versus="${Number(versus)}"]`)!.click();
 let before = 0;
 const pictures: Pictured[] = [];
 let pulseProblem = '';

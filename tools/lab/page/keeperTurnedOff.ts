@@ -1,4 +1,5 @@
-// What `lab keeperday --parts hops` reads of the keeper's planted foot as he turns off at a walk's end: it stands as his
+// What `lab keeperday --parts hops` reads of the keeper's planted foot as
+// he turns off at a walk's end: it stands as his
 // last stride left it, turned along his way, and goes round on its ball after his hips. His legs kept it so turned till
 // its place moved in his own frame, half way round, and then swung it 33 degrees and its ankle 9 to 11 cm in one frame,
 // 9.8 cm from the other boot at the nearest. Which walks end on such a foot goes by their length, so twenty are walked:
@@ -30,18 +31,34 @@ export async function turnedOff(tv: TavernKeeper, frames: Frames, canary: boolea
   } finally {
     KEEPER_TURNS.leadsPlanted = false;
   }
-  const swung = `${gait.swung.value.toFixed(0)}° in a frame (${gait.swung.at})`, over = gait.swung.value > FOOT_SWINGS_MOST;
+  const swung = `${gait.swung.value.toFixed(0)}° in a frame (${gait.swung.at})`,
+    over = gait.swung.value > FOOT_SWINGS_MOST;
   if (canary) {
     if (over) return { lines: [`turned off canary: caught a planted foot swung ${swung}`], problems };
-    return { lines: [], problems: [...problems, 'turned off canary: a planted foot swung round in a frame went unseen'] };
+    return {
+      lines: [],
+      problems: [...problems, 'turned off canary: a planted foot swung round in a frame went unseen'],
+    };
   }
-  if (over) problems.push(`turned off at a walk's end, a planted foot swung ${swung}, at most ${FOOT_SWINGS_MOST}°`);
-  return { lines: [`turned off at the end of ${WALKS.count * 2} walks: a planted foot turned at most ${swung}`], problems };
+  if (over)
+    problems.push(`turned off at a walk's end, a planted foot swung ${swung}, at most ${FOOT_SWINGS_MOST}°`);
+  return {
+    lines: [`turned off at the end of ${WALKS.count * 2} walks: a planted foot turned at most ${swung}`],
+    problems,
+  };
 }
 
 /** One walk of `long` m along the room from `START`, turned by `turn` at its end: what went wrong with it, or null. */
-async function walkAndTurn(tv: TavernKeeper, frames: Frames, gait: GaitWatch, long: number, turn: number): Promise<string | null> {
-  const keeper = tv.keeper()!, seats = builtRoom('tavern').seats, waits = () => tv.doing().step === 'hop wait';
+async function walkAndTurn(
+  tv: TavernKeeper,
+  frames: Frames,
+  gait: GaitWatch,
+  long: number,
+  turn: number
+): Promise<string | null> {
+  const keeper = tv.keeper()!,
+    seats = builtRoom('tavern').seats,
+    waits = () => tv.doing().step === 'hop wait';
   const name = `a walk of ${long.toFixed(1)} m turned to his ${turn > 0 ? 'left' : 'right'}`;
   tv.hop(START);
   if (await frames(WALK_IN, waits) < 0) return `turned off: he never came to the start of ${name}`;

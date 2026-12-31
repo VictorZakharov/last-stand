@@ -104,13 +104,18 @@ async function popupOnEveryScreen(pair, call, lines, { joiner, wave, pictures })
 /** Each game's view of the watcher once he watches (`seen` by page, the joiner's last). Returns the problems. */
 function judgeWatching(seen, watching, tags, lines) {
   const [hostSeen, guestSeen, joinerSeen] = seen;
-  const other = (each) => `out ${each.watcherOut || 'no: in the run'}, ${each.watcherShown ? 'shown' : 'unseen'}, `
-    + `${each.inRun} heroes in the run`;
-  lines.push(`the joiner spectating: out ${joinerSeen.out || 'no'}, ${watching.spectating ? 'watching' : 'not watching'} `
-    + `slot ${watching.watched}, the watching bar ${watching.bar ? 'up' : 'down'}; on ${tags[0]}'s game ${other(hostSeen)}; `
-    + `on ${tags[1]}'s ${other(guestSeen)}`);
+  const other = each =>
+    `out ${each.watcherOut || 'no: in the run'}, ${each.watcherShown ? 'shown' : 'unseen'}, ` +
+    `${each.inRun} heroes in the run`;
+  lines.push(
+    `the joiner spectating: out ${joinerSeen.out || 'no'}, ${watching.spectating ? 'watching' : 'not watching'} ` +
+      `slot ${watching.watched}, the watching bar ${watching.bar ? 'up' : 'down'}; on ${tags[0]}'s game ` +
+      `${other(hostSeen)}; ` +
+      `on ${tags[1]}'s ${other(guestSeen)}`
+  );
   const problems = [];
-  if (joinerSeen.out !== 'watching') problems.push(`watch-join: the joiner's hero was out "${joinerSeen.out}", not watching`);
+  if (joinerSeen.out !== 'watching')
+    problems.push(`watch-join: the joiner's hero was out "${joinerSeen.out}", not watching`);
   if (!watching.spectating || watching.watched < 0) problems.push('watch-join: the joiner watched no partner');
   if (!watching.bar) problems.push('watch-join: the joiner\'s watching bar was down');
   for (const [index, each] of [hostSeen, guestSeen].entries()) {
@@ -120,7 +125,8 @@ function judgeWatching(seen, watching, tags, lines) {
     if (each.watcherShown) {
       problems.push(`watch-join: ${tags[index]}'s game ${WATCH_CANARY}, showing his hero in the arena`);
     }
-    if (each.out) problems.push(`watch-join: ${tags[index]} was put out of the run as the joiner watched (${each.out})`);
+    if (each.out)
+      problems.push(`watch-join: ${tags[index]} was put out of the run as the joiner watched (${each.out})`);
   }
   return problems;
 }
@@ -132,8 +138,10 @@ function judgeButton(seen, screen, lines) {
     return [`watch-join: at ${screen} ${BUTTON_CANARY} after Stay in the village`];
   }
   const by = seen.touch ? 'by touch' : `by the mouse, its key ${seen.keyShown ? 'shown' : 'hidden'}`;
-  lines.push(`the Spectate button at ${screen}: "${seen.text}", ${seen.inside ? 'inside the window' : 'past its edge'}, `
-    + `${seen.pressable ? 'pressable' : 'covered'}, over ${seen.over.join(', ') || 'nothing'}, ${by}`);
+  lines.push(
+    `the Spectate button at ${screen}: "${seen.text}", ${seen.inside ? 'inside the window' : 'past its edge'}, ` +
+      `${seen.pressable ? 'pressable' : 'covered'}, over ${seen.over.join(', ') || 'nothing'}, ${by}`
+  );
   const problems = [];
   const at = (what) => `watch-join: at ${screen} the Spectate button ${what}`;
   if (!seen.inside) problems.push(at('lay past the window\'s edge'));
@@ -178,8 +186,12 @@ async function everyoneBack(pair, call, lines, { tags, joiner }) {
   const left = await waitFor(pair, (states) => states[2].mode === 'menu', STEP_FRAMES);
   await pair.run(SETTLE_FRAMES);
   const again = await call(joiner, 'coopSpectateButton');
-  lines.push(`the joiner back in the village as the run goes on: the Spectate button ${again.shown ? 'there again' : 'gone'}`);
-  const problems = again.shown ? [] : ['watch-join: the Spectate button wasn\'t there again after leaving the watch'];
+  lines.push(
+    `the joiner back in the village as the run goes on: the Spectate button ${again.shown ? 'there again' : 'gone'}`
+  );
+  const problems = again.shown
+    ? []
+    : ["watch-join: the Spectate button wasn't there again after leaving the watch"];
   await call(host, 'coopLeaveRun');
   const fallen = await waitFor(pair, (states) => states[0].summary, STEP_FRAMES);
   if (fallen.met) await call(host, 'coopSummaryDone');
@@ -192,10 +204,13 @@ async function everyoneBack(pair, call, lines, { tags, joiner }) {
   await pair.run(pair.turnFrames);
   const popup = await call(joiner, 'coopInProgress');
   const after = await call(joiner, 'coopSpectateButton');
-  lines.push(`the joiner left watching: ${left.met ? 'back in the village' : 'still in the run'}; `
-    + `then the run left by ${tags.join(' and ')}: ${back.met ? 'every game back in the village' : 'not every game back'}, `
-    + `the Spectate button ${after.shown ? 'still up' : 'gone'}`);
-  if (after.shown) problems.push('watch-join: the Spectate button stayed up after the party\'s run was over');
+  lines.push(
+    `the joiner left watching: ${left.met ? 'back in the village' : 'still in the run'}; ` +
+      `then the run left by ${tags.join(' and ')}: ` +
+      `${back.met ? 'every game back in the village' : 'not every game back'}, ` +
+      `the Spectate button ${after.shown ? 'still up' : 'gone'}`
+  );
+  if (after.shown) problems.push("watch-join: the Spectate button stayed up after the party's run was over");
   if (!left.met) problems.push('watch-join: the joiner leaving the run he watched never got back to the village');
   if (!back.met) problems.push('watch-join: not every game went back to the village after the watched run');
   if (popup.shown) problems.push('watch-join: the popup showed again back in the village');
@@ -231,8 +246,9 @@ export async function joinsToWatch(pair, call, lines, { tags, late, canary = fal
   problems.push(...await buttonOnScreens(pair, call, lines, { joiner, pictures, canary }));
   if (canary) await call(joiner, 'coopWatchUnsaid', { on: true });
   await call(joiner, 'coopSpectateKey');
-  const watches = await waitFor(pair, (states) => states[2].mode === 'run', STEP_FRAMES);
-  if (!watches.met) return [...problems, 'watch-join: the Spectate button\'s key pressed, and the joiner never entered the run'];
+  const watches = await waitFor(pair, states => states[2].mode === 'run', STEP_FRAMES);
+  if (!watches.met)
+    return [...problems, "watch-join: the Spectate button's key pressed, and the joiner never entered the run"];
   const gone = await call(joiner, 'coopSpectateButton');
   if (gone.shown) problems.push('watch-join: the Spectate button stayed up while the joiner watched');
   await pair.run(SETTLE_FRAMES);

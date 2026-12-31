@@ -84,6 +84,7 @@ export function openPause(tab: PauseTab, canary: boolean): void {
   if (planted) planted.style.minHeight = `${(CANARY_WINDOWS * innerHeight) / boxScale()}px`;
 }
 
+/** Dismiss the pause menu after the controls check. */
 export function closePause(): void {
   if (planted) planted.style.minHeight = '';
   planted = null;
@@ -123,7 +124,8 @@ export function openPauseProfiled(canary: boolean): void {
   document.querySelector('#btn-recording')!.classList.add('hidden');
   // (none on a commit from before Send last minute: an A/B's other side)
   document.querySelector('#btn-report-now')?.classList.add('hidden');
-  document.querySelector('#recording-note')!.textContent = '59.9 s recorded, 512.0 KB. Send when ready; automatic reports are paused.';
+  document.querySelector('#recording-note')!.textContent =
+    '59.9 s recorded, 512.0 KB. Send when ready; automatic reports are paused.';
 }
 
 /** The profile's results put away again, and the menu closed. */
@@ -160,6 +162,7 @@ export function openProfiling(canary: boolean): void {
   if (canary) document.querySelector<HTMLElement>('#pause')!.style.setProperty('visibility', 'visible', 'important');
 }
 
+/** Close the profiling view and restore the menu state. */
 export function closeProfiling(): void {
   document.querySelector<HTMLElement>('#pause')!.style.removeProperty('visibility');
   document.body.classList.remove('profiling');
@@ -203,6 +206,7 @@ export async function openPauseAbandon(lab: Lab, canary: boolean): Promise<void>
   clickHinted = abandonButton().classList.contains('hinting');
 }
 
+/** Dismiss the abandon interaction and its pause menu. */
 export function closePauseAbandon(): void {
   abandonButton().dataset.holdMs = String(ABANDON_HOLD_MS);
   showPause(false);
@@ -226,7 +230,10 @@ export async function pauseAbandonChecked(lab: Lab, canary: boolean): Promise<Pa
   const held = await abandonHeld(lab);
   const lines = [...words.lines, ...held.lines], problems = [...words.problems, ...held.problems];
   if (!clickHinted) problems.unshift('pauseAbandon: a click said nothing about holding');
-  return { lines: [`  a click: stayed, saying ${clickHinted ? `"${button.dataset.hint}"` : 'nothing'}`, ...lines], problems };
+  return {
+    lines: [`  a click: stayed, saying ${clickHinted ? `"${button.dataset.hint}"` : 'nothing'}`, ...lines],
+    problems,
+  };
 }
 
 /** the problem the volume canary must raise */
@@ -350,8 +357,9 @@ function playersPauseShown(tab: PauseTab): PauseFound {
   const overlapping = tab === 'performance' && shown ? partsOverlapping(shown) : [];
   for (const pair of overlapping) problems.push(`pause, ${tab}: ${pair} (${APART})`);
   const lines = [
-    `  ${tab} tab: the menu ${share(rect.height, innerHeight)}% of the window's height, `
-      + `${share(rect.width, innerWidth)}% of its width, ${scroll > ROUNDING_PX ? `scrolling ${scroll.toFixed(0)} px` : 'no scrolling'}`,
+    `  ${tab} tab: the menu ${share(rect.height, innerHeight)}% of the window's height, ` +
+      `${share(rect.width, innerWidth)}% of its width, ` +
+      `${scroll > ROUNDING_PX ? `scrolling ${scroll.toFixed(0)} px` : 'no scrolling'}`,
   ];
   return { lines, problems };
 }
@@ -388,15 +396,19 @@ async function wheelPicked(lab: Lab, picker: HTMLElement, found: PauseFound): Pr
   else await lab.click(at);
   const worn = savedColour();
   const wheels = typeof worn === 'string' && worn.startsWith('#');
-  if (!wheels || G.player.colour !== worn) found.problems.push(`settings: the wheel's pick was not saved and worn (${worn})`);
-  if (!open.classList.contains('cc-worn')) found.problems.push('settings: the wheel button not lit with its colour');
+  if (!wheels || G.player.colour !== worn)
+    found.problems.push(`settings: the wheel's pick was not saved and worn (${worn})`);
+  if (!open.classList.contains('cc-worn'))
+    found.problems.push('settings: the wheel button not lit with its colour');
   const shell = picker.closest<HTMLElement>('.modal-box');
   const menu = shell ? boxOf(shell) : undefined;
   const panel = boxOf(picker.querySelector<HTMLElement>('.cc-wheel')!);
   if (menu && (panel.bottom > menu.bottom || panel.right > menu.right)) {
     found.problems.push('settings: the colour wheel reaches past the menu');
   }
-  found.lines.push(`  colour wheel: opened, ${wheels ? `${worn} picked on its disc, saved and worn` : 'nothing picked'}`);
+  found.lines.push(
+    `  colour wheel: opened, ${wheels ? `${worn} picked on its disc, saved and worn` : 'nothing picked'}`
+  );
   if (touch) await lab.tap(middleOf(open));
   else await lab.clickOn(open);
 }

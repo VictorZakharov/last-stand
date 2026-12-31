@@ -58,7 +58,8 @@ class FloorSlides {
   }
 }
 
-/** How deep each of his shoes stands in the floor, read by the points of the shoes his own body wears, and how far apart
+/** How deep each of his shoes stands in the floor, read by the points of
+ * the shoes his own body wears, and how far apart
  *  his ankles are. */
 export class FeetOnFloor {
   constructor(scholar) {
@@ -122,7 +123,8 @@ class FeetSpeed {
   }
 }
 
-/** the most a shoe of his may stand in the floor, and slide along it in one go as it stands on it (m), and the fastest a
+/** the most a shoe of his may stand in the floor, and slide along it in
+ * one go as it stands on it (m), and the fastest a
  *  foot of his may go as he sits down or gets up (m/s) */
 const FEET_MOST = { sunk: 0.01, slid: 0.08, step: FOOT_FASTEST };
 
@@ -188,7 +190,8 @@ export class FeetWatch {
   }
 }
 
-/** The points of the shoe on his foot `side` ('L', 'R') that can be its lowest as it tips (the ankle's frame): its lowest
+/** The points of the shoe on his foot `side` ('L', 'R') that can be its
+ * lowest as it tips (the ankle's frame): its lowest
  *  vertex seen from each of a fan of ways, tipped up to 60 degrees each way. */
 function soleOf(scholar, ankle, side) {
   const points = [];

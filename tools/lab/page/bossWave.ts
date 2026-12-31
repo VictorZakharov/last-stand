@@ -182,7 +182,8 @@ async function drawEncounter(lab: Lab, bosses: ReturnType<typeof standing>): Pro
 const CANARY_FRAMES = 30;
 
 /**
- * The canary's second: a box of a material nothing else draws (a program key of its own) before the hero, as an unwarmed
+ * The canary's second: a box of a material nothing else draws (a program
+ * key of its own) before the hero, as an unwarmed
  * boss's own would be, found compiled (a crowd's body may share every program with the foes warmed already, so the box
  * stands for a boss's own material: the Twins spawned unwarmed compiled nothing new).
  */

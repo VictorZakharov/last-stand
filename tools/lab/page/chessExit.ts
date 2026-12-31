@@ -13,6 +13,7 @@ import { realWait, type Lab } from './lab';
 import { toVillage } from './village';
 import { recordWalk } from './walkClip';
 
+/** Record the end of a chess game with speech and effects in sync. */
 export async function filmExit(lab: Lab, id: Villager, canary: boolean) {
   const { name, home } = PLAYERS[id];
   const who = id === 'hollis' ? 'scholar' : id;

@@ -22,7 +22,8 @@ const STATE: Steps = {
     const width = (label.rect()?.w ?? 0) / uiScales.ui;
     const own = label.wordsWide ?? 0;
     found.lines.push('  empty log drawn ' + width + ' px for ' + own + ' px of text');
-    if (!label.seen || !own || label.said !== 'No hits yet' || Math.abs(width - own) > 2) found.problems.push(stretched.name);
+    if (!label.seen || !own || label.said !== 'No hits yet' || Math.abs(width - own) > 2)
+      found.problems.push(stretched.name);
     if (canary) label.style({ alignSelf: 'start' });
     return found;
   },

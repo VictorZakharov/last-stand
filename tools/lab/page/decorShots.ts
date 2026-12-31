@@ -73,7 +73,11 @@ function aimed(aim: Aim): () => void {
 
 /** The frame drawn from `aim` with `node` shown and then hidden (the hero hidden throughout), each drawn steady: the
  *  pixels that differ are the node's (and its shadow's, which a reading tells apart by their being darker shown). */
-export function shownAndHidden(lab: Lab, aim: Aim, node: { visible: boolean }): { shown: ImageData; hidden: ImageData } {
+export function shownAndHidden(
+  lab: Lab,
+  aim: Aim,
+  node: { visible: boolean }
+): { shown: ImageData; hidden: ImageData } {
   const hero = G.player.obj.visible;
   const was = node.visible;
   G.player.obj.visible = false;

@@ -23,14 +23,31 @@ export const CAMERA_MOST = {
 /** One frame's camera, and the hero's facing (null while the stone swallows him, spinning as he shrinks: an
  *  effect, not a turn of his). */
 export const cameraCanary = { unmarked: false };
-export interface CameraFrame { edit: number; t: number; pos: Vec3; fwd: Vec3; fov: number; dark: number; facing: number | null }
+/** Camera sample at one time within a cutscene edit. */
+export interface CameraFrame {
+  edit: number;
+  t: number;
+  pos: Vec3;
+  fwd: Vec3;
+  fov: number;
+  dark: number;
+  facing: number | null;
+}
 
 /** The camera of the frame just drawn. */
 function frameNow(): CameraFrame {
   const cam = G.camera;
   const fwd = new Vec3(0, 0, -1).applyQuaternion(cam.quaternion).normalize();
   const facing = G.player.shrink > 0 ? null : G.player.facing;
-  return { edit: cameraCanary.unmarked ? 0 : sceneCut, t: G.time, pos: cam.position.clone(), fwd, fov: cam.fov, dark: frameDarkened(), facing };
+  return {
+    edit: cameraCanary.unmarked ? 0 : sceneCut,
+    t: G.time,
+    pos: cam.position.clone(),
+    fwd,
+    fov: cam.fov,
+    dark: frameDarkened(),
+    facing,
+  };
 }
 
 /** How a scene's frames are stepped: the keys held each frame, and whether the browser is let go between frames
@@ -92,14 +109,24 @@ function longest(values: (Vec3 | null)[]): { most: number; at: number } {
   let most = 0, at = 0;
   values.forEach((v, i) => {
     const length = v?.length() ?? 0;
-    if (length > most) { most = length; at = i; }
+    if (length > most) {
+      most = length;
+      at = i;
+    }
   });
   return { most, at };
 }
 
 /** The fastest of `rates` (°/s) at moments `apart` s or more apart, `count` of them. */
-function peaksOf(rates: (Vec3 | null)[], when: (i: number) => number, count = 3, apart = 1): { at: number; turn: number }[] {
-  const all = rates.map((v, i) => ({ at: when(i + 1), turn: (v?.length() ?? 0) * DEG })).sort((a, b) => b.turn - a.turn);
+function peaksOf(
+  rates: (Vec3 | null)[],
+  when: (i: number) => number,
+  count = 3,
+  apart = 1
+): { at: number; turn: number }[] {
+  const all = rates
+    .map((v, i) => ({ at: when(i + 1), turn: (v?.length() ?? 0) * DEG }))
+    .sort((a, b) => b.turn - a.turn);
   const kept: { at: number; turn: number }[] = [];
   for (const peak of all) {
     if (kept.length >= count) break;
@@ -119,7 +146,8 @@ export function cameraMotion(frames: CameraFrame[]): CameraMotion {
     dts.push(dt);
     if (a.edit !== b.edit || a.dark >= CAMERA_MOST.dark || b.dark >= CAMERA_MOST.dark || dt <= 0) {
       if (a.edit !== b.edit || (b.dark >= CAMERA_MOST.dark && a.dark < CAMERA_MOST.dark)) cuts++;
-      turns.push(null); moves.push(null);
+      turns.push(null);
+      moves.push(null);
       continue;
     }
     const turn = turnOf(a.fwd, b.fwd), move = b.pos.clone().sub(a.pos);

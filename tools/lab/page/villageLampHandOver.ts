@@ -56,10 +56,13 @@ export async function lampHandOverByFaces(lab: Lab, canary: boolean): Promise<Li
     const still = sumOf(frames, (frame) => frame.still);
     const movers = sumOf(frames, (frame) => frame.movers);
     const changed = leftAgainstDrawnAgain(lab);
-    const line = `he came to other lamps at midnight: ${still} faces of the lamps' maps of what stands still drawn `
-      + `over ${frames.length} frames, ${movers} of his shadow by them; the most a frame drew ${busiest.scene} draws in the `
-      + `scene and ${Math.round(busiest.triangles / 1000)}k triangles; after it the frame against all drawn again `
-      + `${(changed * 100).toFixed(2)}% changed`;
+    const line =
+      `he came to other lamps at midnight: ${still} faces of the lamps' maps of what stands still drawn ` +
+      `over ${frames.length} frames, ${movers} of his shadow by them; the most a frame drew ${
+        busiest.scene
+      } draws in the ` +
+      `scene and ${Math.round(busiest.triangles / 1000)}k triangles; after it the frame against all drawn again ` +
+      `${(changed * 100).toFixed(2)}% changed`;
     if (canary) return { lines: [line], problems: [], caught: still > 0, moments: [] };
     const problems: string[] = [];
     if (movers === 0) problems.push(`${line}: his shadow by his new lamps never drawn (the measure's own)`);

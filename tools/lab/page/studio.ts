@@ -2,7 +2,18 @@
 // backdrop, a sky light and two lamps, a camera framing what's pictured, and its pictures read back with the share of
 // each the thing covers.
 import {
-  Box3, Camera, Color, DirectionalLight, Geometry, HemisphereLight, Maths, Mesh, Node, PerspectiveCamera, Vec3, Vec3Tuple,
+  Box3,
+  Camera,
+  Color,
+  DirectionalLight,
+  Geometry,
+  HemisphereLight,
+  Maths,
+  Mesh,
+  Node,
+  PerspectiveCamera,
+  Vec3,
+  Vec3Tuple,
   World,
 } from './sceneApi.ts';
 import type { Lab, Tile } from './lab';

@@ -28,7 +28,8 @@ export class PictureHold {
     this.count = 0;
   }
 
-  /** `moment` with its tiles' pictures put on disk: each tile reads as before, its `png` read back as it's asked for. */
+  /** `moment` with its tiles' pictures put on disk: each tile reads as
+   * before, its `png` read back as it's asked for. */
   take(moment) {
     return { ...moment, tiles: moment.tiles.map((tile) => this.held(tile)) };
   }

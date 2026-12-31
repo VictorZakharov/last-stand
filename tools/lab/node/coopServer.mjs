@@ -120,11 +120,15 @@ async function fightTheWave(pair, call, server, lines, tags) {
   if (!started.met) return ['server: the run never started on every game'];
   const standing = (seen, state) => state?.phase === 'fighting' && state.foes > 0;
   const came = await untilServer(pair, call, server, standing, STEP_FRAMES * 2);
-  if (!came.met) return [`server: no wave of foes came on the server (${server.last?.phase}, ${server.last?.foes} foes)`];
+  if (!came.met)
+    return [`server: no wave of foes came on the server (${server.last?.phase}, ${server.last?.foes} foes)`];
   const [hostSeen] = came.seen;
-  lines.push(`the run begun: the server's ${server.last.runs} run, its wave ${server.last.wave} of `
-    + `${server.last.foes} foes; the host's game a ${hostSeen.role} of the fight`);
-  if (hostSeen.role !== 'guest') problems.push(`server: the host's game is the fight's ${hostSeen.role}, not its guest`);
+  lines.push(
+    `the run begun: the server's ${server.last.runs} run, its wave ${server.last.wave} of ` +
+      `${server.last.foes} foes; the host's game a ${hostSeen.role} of the fight`
+  );
+  if (hostSeen.role !== 'guest')
+    problems.push(`server: the host's game is the fight's ${hostSeen.role}, not its guest`);
   for (const page of pair.pageParties()) await call(page, 'coopServerStrike', { on: true });
   await pair.run(STRIKE_FRAMES);
   for (const page of pair.pageParties()) await call(page, 'coopServerStrike', { on: false });

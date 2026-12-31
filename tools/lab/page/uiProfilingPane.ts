@@ -82,8 +82,11 @@ export async function profilingPaneSteady(lab: Lab, canary: boolean): Promise<Pa
     longest = Math.max(longest, lines);
     if (lines > LINES_MOST) problems.push(`profiling: "${name.slice(0, 40)}..." ${PANE_CANARY.name} ${lines} lines`);
   }
-  if (moved > MOVED_MOST) problems.push(`profiling: the bar or Cancel moved ${moved.toFixed(1)} px as the part changed`);
-  const lines = [`  ${names.length} parts' lines shown: the bar and Cancel moved ${moved.toFixed(1)} px at most, `
-    + `the longest line ${longest} lines (${LINES_MOST} held)`];
+  if (moved > MOVED_MOST)
+    problems.push(`profiling: the bar or Cancel moved ${moved.toFixed(1)} px as the part changed`);
+  const lines = [
+    `  ${names.length} parts' lines shown: the bar and Cancel moved ${moved.toFixed(1)} px at most, ` +
+      `the longest line ${longest} lines (${LINES_MOST} held)`,
+  ];
   return { lines, problems };
 }

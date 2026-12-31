@@ -1,9 +1,11 @@
 // tools/lab `scholar --moments`: Brother Hollis pictured close at each beat of each of his tasks, as a pose is judged:
 // looked at first, measured after (src/entities/models/AGENTS.md). Each task begun from his table in turn (a browse, a
 // keep, a restock, a dusting, a row squared, the globe turned); `AT` frames into each beat he's pictured by the game's
-// own camera through the hero's eyes (its walls cut away as in play) from before him and to the room's side of him, and as he gets up and sits
+// own camera through the hero's eyes (its walls cut away as in play) from before him
+// and to the room's side of him, and as he gets up and sits
 // down, mid-way. And close up, lit, by the lab's own views turned as he faces: first his page turn at four moments; in
-// the browse his walk from his side and before him (his head and his shoes), a strip of five as he gets up and as he sits
+// the browse his walk from his side and before him (his head and his
+// shoes), a strip of five as he gets up and as he sits
 // down, a book taken by its spine, the book he holds and the one he reads, and what he wears from round him and at his
 // belt. From play: "walking animation
 // needs improvement... very robotic like movements... that's not how you grab a book".
@@ -22,7 +24,9 @@ import { builtRoom } from './roomFrame';
 
 /** the tasks pictured, in order */
 // (dusting only while his data has it)
-const TASKS: Task[] = (['browse', 'keep', 'restock', 'dust', 'tidy', 'globe'] as Task[]).filter((t) => t !== 'dust' || SCHOLAR_DOES.dust);
+const TASKS: Task[] = (['browse', 'keep', 'restock', 'dust', 'tidy', 'globe'] as Task[]).filter(
+  t => t !== 'dust' || SCHOLAR_DOES.dust
+);
 /** how many frames into a beat he's pictured, and the most frames a task is followed for */
 const AT = 30;
 const TASK_MOST = 6000;
@@ -72,8 +76,17 @@ async function pictureHim(lab: Lab, s: Scholar, label: string, note: string, spo
 
 /** Him close up, lit, by the lab's views (`views`, turned as he faces: `front` before him), framed on `at` (world)
  *  from `distance` m; the hero turned as he faces for it, and back after. */
-function closeHim(lab: Lab, s: Scholar, label: string, note: string, views: ViewName[], at: Vec3, distance: number): Pictured {
-  const hero = G.player, wasFacing = hero.facing;
+function closeHim(
+  lab: Lab,
+  s: Scholar,
+  label: string,
+  note: string,
+  views: ViewName[],
+  at: Vec3,
+  distance: number
+): Pictured {
+  const hero = G.player,
+    wasFacing = hero.facing;
   const f = new Vec3(0, 0, 1).applyQuaternion(s.root.getWorldQuaternion(new Quat())).setY(0).normalize();
   hero.place(hero.pos.clone(), Math.atan2(f.x, f.z));
   s.root.updateMatrixWorld(true);
@@ -82,13 +95,18 @@ function closeHim(lab: Lab, s: Scholar, label: string, note: string, views: View
   return shot;
 }
 /** `close` taken with the room's walls and furniture hidden for it (the floor, him and what he holds kept, and with
- *  `shelves` its shelved books): at a case or by a wall, the views behind him stood inside them, and their pictures were black */
+ *  `shelves` its shelved books): at a case or by a wall, the views behind him
+ * stood inside them, and their pictures were black */
 function inTheOpen(s: Scholar, close: () => Pictured, shelves = false): Pictured {
-  const room = builtRoom('library'), keep = new Set<Node>(), hidden: Node[] = [];
-  s.root.traverse((o) => keep.add(o));
-  for (const name of ['library held book', 'library open held book', 'library dusting cloth', 'library globe']) room.group.getObjectByName(name)?.traverse((o) => keep.add(o));
-  const box = new Box3(), size = new Vec3();
-  room.group.traverse((o) => {
+  const room = builtRoom('library'),
+    keep = new Set<Node>(),
+    hidden: Node[] = [];
+  s.root.traverse(o => keep.add(o));
+  for (const name of ['library held book', 'library open held book', 'library dusting cloth', 'library globe'])
+    room.group.getObjectByName(name)?.traverse(o => keep.add(o));
+  const box = new Box3(),
+    size = new Vec3();
+  room.group.traverse(o => {
     const m = o as Mesh;
     if (!m.isMesh || keep.has(m) || !m.visible || (shelves && (m as InstancedMesh).isInstancedMesh)) return;
     boundsOf(m, box).getSize(size);
@@ -159,21 +177,56 @@ export async function scholarMoments(lab: Lab, outfit = false, only?: string[]):
       s.root.rotation.y = turn;
       G.player.place(G.player.pos.clone(), facing);
     }
-    return { text: 'Brother Hollis standing, head to toe, shirt and lapel close-ups, collar while reading', problems, moments };
+    return {
+      text: 'Brother Hollis standing, head to toe, shirt and lapel close-ups, collar while reading',
+      problems,
+      moments,
+    };
   }
-  // (sat at his book: his neck and shoulders from behind and above, as a player standing behind him sees it, and from before him; his
+  // (sat at his book: his neck and shoulders from behind and above, as a player
+  // standing behind him sees it, and from before him; his
   // table's stack from its spines' side)
   rounds.hold = true;
   s.loopAt = 10;
   await lab.step(1);
-  moments.push(closeHim(lab, s, 'shoulders-sat', 'his neck and shoulders sat at his book: from behind, above and before him', ['back', 'above', 'front'], overHim(s, 1.05), FAR.belt));
+  moments.push(
+    closeHim(
+      lab,
+      s,
+      'shoulders-sat',
+      'his neck and shoulders sat at his book: from behind, above and before him',
+      ['back', 'above', 'front'],
+      overHim(s, 1.05),
+      FAR.belt
+    )
+  );
   const stackAt = placeOf(room.group.getObjectByName('scholar desk books')!);
-  moments.push(closeHim(lab, s, 'table-books', "the books on his table, from their spines' side", ['front', 'right'], stackAt, FAR.book * 0.75));
+  moments.push(
+    closeHim(
+      lab,
+      s,
+      'table-books',
+      "the books on his table, from their spines' side",
+      ['front', 'right'],
+      stackAt,
+      FAR.book * 0.75
+    )
+  );
   // (his page turn, close: as he takes the page, lifts it, lets it go, and it falls over)
   for (const t of PAGE_TURN) {
     s.loopAt = t;
     await lab.step(1);
-    moments.push(closeHim(lab, s, `page-turn-${t}`, `turning a page, ${t} s into his loop`, ['front', 'right'], s.root.localToWorld(s.book.spine.clone()), FAR.book * 1.3));
+    moments.push(
+      closeHim(
+        lab,
+        s,
+        `page-turn-${t}`,
+        `turning a page, ${t} s into his loop`,
+        ['front', 'right'],
+        s.root.localToWorld(s.book.spine.clone()),
+        FAR.book * 1.3
+      )
+    );
   }
   for (const task of TASKS.filter((one) => !only || only.includes(one))) {
     rounds.hold = false;
@@ -184,38 +237,165 @@ export async function scholarMoments(lab: Lab, outfit = false, only?: string[]):
     for (; frames < TASK_MOST; frames++) {
       await lab.step(1);
       const doing = rounds.doing;
-      if (doing !== beat) { beat = doing; into = 0; beats.push(doing); }
+      if (doing !== beat) {
+        beat = doing;
+        into = 0;
+        beats.push(doing);
+      }
       into++;
       if (doing !== 'reading at his table') left = true;
       // (getting up and sitting down: mid-way, as his weight comes off the seat and onto it)
-      if (risen < 0 && s.act.sit < 0.55 && s.act.sit > 0.05) { risen = frames; moments.push(await pictureHim(lab, s, `${task}-getting-up`, `${task}: getting up, sit ${s.act.sit.toFixed(2)}`)); }
-      if (sitting < 0 && doing === 'going back to his table' && s.act.sit > 0.45 && s.act.sit < 0.95) { sitting = frames; moments.push(await pictureHim(lab, s, `${task}-sitting-down`, `${task}: sitting down, sit ${s.act.sit.toFixed(2)}`)); }
+      if (risen < 0 && s.act.sit < 0.55 && s.act.sit > 0.05) {
+        risen = frames;
+        moments.push(
+          await pictureHim(lab, s, `${task}-getting-up`, `${task}: getting up, sit ${s.act.sit.toFixed(2)}`)
+        );
+      }
+      if (sitting < 0 && doing === 'going back to his table' && s.act.sit > 0.45 && s.act.sit < 0.95) {
+        sitting = frames;
+        moments.push(
+          await pictureHim(lab, s, `${task}-sitting-down`, `${task}: sitting down, sit ${s.act.sit.toFixed(2)}`)
+        );
+      }
       if (into === AT && doing !== 'reading at his table' && !doing.startsWith('getting up')) {
-        moments.push(await pictureHim(lab, s, `${task}-${doing.replace(/[^a-z]+/g, '-')}`, `${task}: ${doing}, ${AT} frames in`));
+        moments.push(
+          await pictureHim(
+            lab,
+            s,
+            `${task}-${doing.replace(/[^a-z]+/g, '-')}`,
+            `${task}: ${doing}, ${AT} frames in`
+          )
+        );
       }
       // (the browse's close-ups)
       if (more) {
         if (doing.startsWith('getting up') && up < STRIP.length && s.act.sit <= STRIP[up]) {
-          moments.push(closeHim(lab, s, `strip-getting-up-${up + 1}`, `getting up, sit ${s.act.sit.toFixed(2)}`, ['left'], overHim(s, 0.8), FAR.body)); up++;
+          moments.push(
+            closeHim(
+              lab,
+              s,
+              `strip-getting-up-${up + 1}`,
+              `getting up, sit ${s.act.sit.toFixed(2)}`,
+              ['left'],
+              overHim(s, 0.8),
+              FAR.body
+            )
+          );
+          up++;
         }
-        if (doing === 'going back to his table' && down < STRIP.length && s.act.sit > 0 && s.act.sit >= 1 - STRIP[down]) {
-          moments.push(closeHim(lab, s, `strip-sitting-down-${down + 1}`, `sitting down, sit ${s.act.sit.toFixed(2)}`, ['left'], overHim(s, 0.8), FAR.body)); down++;
+        if (
+          doing === 'going back to his table' &&
+          down < STRIP.length &&
+          s.act.sit > 0 &&
+          s.act.sit >= 1 - STRIP[down]
+        ) {
+          moments.push(
+            closeHim(
+              lab,
+              s,
+              `strip-sitting-down-${down + 1}`,
+              `sitting down, sit ${s.act.sit.toFixed(2)}`,
+              ['left'],
+              overHim(s, 0.8),
+              FAR.body
+            )
+          );
+          down++;
         }
-        if (doing === 'going back to his table' && s.act.walk > 0.5 && (into === 50 || into === 65 || into === 80)) {
-          moments.push(inTheOpen(s, () => closeHim(lab, s, `walk-${into}`, 'walking, from round him: his head ahead, his shoes', ['left', 'right', 'front', 'back'], overHim(s, 0.85), FAR.body)));
+        if (
+          doing === 'going back to his table' &&
+          s.act.walk > 0.5 &&
+          (into === 50 || into === 65 || into === 80)
+        ) {
+          moments.push(
+            inTheOpen(s, () =>
+              closeHim(
+                lab,
+                s,
+                `walk-${into}`,
+                'walking, from round him: his head ahead, his shoes',
+                ['left', 'right', 'front', 'back'],
+                overHim(s, 0.85),
+                FAR.body
+              )
+            )
+          );
         }
         if (doing === 'taking a book from the shelf' && into === 75) {
-          moments.push(inTheOpen(s, () => closeHim(lab, s, 'taking-close', 'taking a book by its spine (the case round it hidden)', ['left', 'right'], placeOf(s.root.getObjectByName('scholar handR')!), FAR.book * 1.3), true));
+          moments.push(
+            inTheOpen(
+              s,
+              () =>
+                closeHim(
+                  lab,
+                  s,
+                  'taking-close',
+                  'taking a book by its spine (the case round it hidden)',
+                  ['left', 'right'],
+                  placeOf(s.root.getObjectByName('scholar handR')!),
+                  FAR.book * 1.3
+                ),
+              true
+            )
+          );
         }
         if (doing === 'looking a book over' && into === 40 && rounds.carried) {
-          moments.push(inTheOpen(s, () => closeHim(lab, s, 'book-close', 'the book he holds: its boards, its spine and bands, its pages', ['above', 'left', 'right'], placeOf(rounds.carried!), FAR.book)));
+          moments.push(
+            inTheOpen(s, () =>
+              closeHim(
+                lab,
+                s,
+                'book-close',
+                'the book he holds: its boards, its spine and bands, its pages',
+                ['above', 'left', 'right'],
+                placeOf(rounds.carried!),
+                FAR.book
+              )
+            )
+          );
         }
         if (doing === 'reading a book standing' && into === 40) {
-          moments.push(inTheOpen(s, () => closeHim(lab, s, 'reading-close', 'the book he reads, open: its pages, its ribbon', ['above', 'right', 'left'], placeOf(G.scene.getObjectByName('library open held book')!), FAR.book)));
+          moments.push(
+            inTheOpen(s, () =>
+              closeHim(
+                lab,
+                s,
+                'reading-close',
+                'the book he reads, open: its pages, its ribbon',
+                ['above', 'right', 'left'],
+                placeOf(G.scene.getObjectByName('library open held book')!),
+                FAR.book
+              )
+            )
+          );
         }
         if (doing === 'opening a book' && into === 10) {
-          moments.push(inTheOpen(s, () => closeHim(lab, s, 'outfit', 'what he wears, from round him', ['front', 'left', 'back', 'right'], overHim(s, 0.95), FAR.body * 0.95)));
-          moments.push(inTheOpen(s, () => closeHim(lab, s, 'outfit-belt', 'at his belt: the girdle book, the beads and medallion, the keys', ['front', 'right', 'left'], overHim(s, 0.95), FAR.belt)));
+          moments.push(
+            inTheOpen(s, () =>
+              closeHim(
+                lab,
+                s,
+                'outfit',
+                'what he wears, from round him',
+                ['front', 'left', 'back', 'right'],
+                overHim(s, 0.95),
+                FAR.body * 0.95
+              )
+            )
+          );
+          moments.push(
+            inTheOpen(s, () =>
+              closeHim(
+                lab,
+                s,
+                'outfit-belt',
+                'at his belt: the girdle book, the beads and medallion, the keys',
+                ['front', 'right', 'left'],
+                overHim(s, 0.95),
+                FAR.belt
+              )
+            )
+          );
         }
       }
       if (left && doing === 'reading at his table') break;

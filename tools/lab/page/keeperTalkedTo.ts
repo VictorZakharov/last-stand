@@ -1,5 +1,7 @@
-// What `lab keeperday --parts talks` reads: the keeper talked to again and again wherever his work has him, by the talk's
-// own camera (game/talkCam.ts): he stays, his face is in the picture, the hero is out of it and comes back after. Then a game of
+// What `lab keeperday --parts talks` reads: the keeper talked to again and
+// again wherever his work has him, by the talk's
+// own camera (game/talkCam.ts): he stays, his face is in the picture, the hero
+// is out of it and comes back after. Then a game of
 // chess called off: on his way back to work E is on him, not on his empty place.
 import { Vec3 } from './sceneApi.ts';
 import { G } from '../../../src/state';
@@ -32,11 +34,26 @@ interface Day {
 }
 interface Asked { talks: number; tasks: string[]; flownIn: number; flownOut: number; inPicture: number }
 
-export async function talkedTo(day: Day, asked: Asked, canary: boolean): Promise<{ lines: string[]; problems: string[] }> {
-  const { tv, room } = day, problems: string[] = [];
-  const him = HOUSE_OBJECTS.find((o) => o.id === 'keeper')!, at = tv.keeper()!.root.position;
-  let shown = true, away = 0;
-  Object.assign(G.player, { show: (on: boolean) => { shown = on; }, vel: new Vec3(), walkTo: null, idle: false });
+/** Interrupt the keeper with conversations during his working day. */
+export async function talkedTo(
+  day: Day,
+  asked: Asked,
+  canary: boolean
+): Promise<{ lines: string[]; problems: string[] }> {
+  const { tv, room } = day,
+    problems: string[] = [];
+  const him = HOUSE_OBJECTS.find(o => o.id === 'keeper')!,
+    at = tv.keeper()!.root.position;
+  let shown = true,
+    away = 0;
+  Object.assign(G.player, {
+    show: (on: boolean) => {
+      shown = on;
+    },
+    vel: new Vec3(),
+    walkTo: null,
+    idle: false,
+  });
   const run = async (frames: number): Promise<void> => {
     for (let f = 0; f < frames; f++) {
       await day.framesUnread(1);
@@ -51,14 +68,23 @@ export async function talkedTo(day: Day, asked: Asked, canary: boolean): Promise
   for (let k = 0; k < asked.talks; k++) {
     tv.setTask(asked.tasks[k % asked.tasks.length]);
     await run(WORKS.least + (k % WORKS.turns) * WORKS.more);
-    const { job, step } = tv.doing(), met = at.clone(), off = OFF.near + (k % OFF.steps) * OFF.step;
-    const wrong = (what: string): void => { problems.push(`talked to at ${job}: ${step}, ${met.x.toFixed(2)}, ${met.z.toFixed(2)}: ${what}`); };
-    day.stand(Math.min(FLOOR.x, at.x + Math.sin(k * ROUND) * off), Math.min(FLOOR.z, at.z + Math.cos(k * ROUND) * off), 0);
+    const { job, step } = tv.doing(),
+      met = at.clone(),
+      off = OFF.near + (k % OFF.steps) * OFF.step;
+    const wrong = (what: string): void => {
+      problems.push(`talked to at ${job}: ${step}, ${met.x.toFixed(2)}, ${met.z.toFixed(2)}: ${what}`);
+    };
+    day.stand(
+      Math.min(FLOOR.x, at.x + Math.sin(k * ROUND) * off),
+      Math.min(FLOOR.z, at.z + Math.cos(k * ROUND) * off),
+      0
+    );
     keeperTalk.talking = true;
     frameTalk(him);
     await run(asked.flownIn);
     if (Math.hypot(at.x - him.stand[0], at.z - him.stand[1]) > 1.5) away++;
-    if (Math.hypot(at.x - met.x, at.z - met.z) > STAYS_WITHIN) wrong(`he went on to ${at.x.toFixed(2)}, ${at.z.toFixed(2)}`);
+    if (Math.hypot(at.x - met.x, at.z - met.z) > STAYS_WITHIN)
+      wrong(`he went on to ${at.x.toFixed(2)}, ${at.z.toFixed(2)}`);
     if (shown) wrong('the hero stood in the picture');
     const face = room.group.localToWorld(new Vec3(at.x, FACE_HIGH, at.z)).project(G.camera);
     if (Math.max(Math.abs(face.x), Math.abs(face.y)) > asked.inPicture) wrong('his face was out of the picture');
@@ -82,11 +108,22 @@ export async function talkedTo(day: Day, asked: Asked, canary: boolean): Promise
     back++;
     apart = Math.max(apart, Math.hypot(at.x - him.at[0], at.z - him.at[1]));
   }
-  if (visiting()) { problems.push('chess: he never came back to work'); endVisit(); }
+  if (visiting()) {
+    problems.push('chess: he never came back to work');
+    endVisit();
+  }
   if (!back) problems.push('chess: his way back was never seen');
   if (apart > 0.1) problems.push(`chess: E was ${apart.toFixed(2)} m off him on his way back`);
   if (!away) problems.push('talks: he was never talked to away from the bar');
-  const lines = [`talks: ${asked.talks} about his work, ${away} away from his stand; ${back} frames back from chess, E ${apart.toFixed(2)} m off him at most; ${problems.length} wrong`];
+  const lines = [
+    `talks: ${asked.talks} about his work, ${away} away from his stand; ${back} frames back from chess, E ` +
+    `${apart.toFixed(2)} m off him at most; ${problems.length} wrong`,
+  ];
   if (!canary) return { lines, problems };
-  return { lines, problems: problems.some((one) => one.includes('went on')) ? [] : ['talks canary: him walking on as he was talked to went unseen'] };
+  return {
+    lines,
+    problems: problems.some(one => one.includes('went on'))
+      ? []
+      : ['talks canary: him walking on as he was talked to went unseen'],
+  };
 }

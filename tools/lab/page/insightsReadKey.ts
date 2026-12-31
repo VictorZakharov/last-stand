@@ -4,7 +4,8 @@
 // taken up, its marker saying E Read and the tracker's button Read. Then E, as the player presses it: the book taken
 // up and read, the tracker's bar rising as he reads and its button saying Interrupt. E again: the book put back
 // unread, the study still on that book, lit again, the bar back where it was. Last the tracker's Read pressed, a
-// finger's way with no E: the book taken up, and read through (`insightsReadThrough.ts`). Its canaries (`studyPlant.readsItself`, `putIgnored`): the book taken up as he comes
+// finger's way with no E: the book taken up, and read through (`insightsReadThrough.ts`). Its canaries
+// (`studyPlant.readsItself`, `putIgnored`): the book taken up as he comes
 // to it, and E with a book up doing nothing.
 import { elementUnder, middleOf, type Lab, type Pictured } from './lab';
 import {

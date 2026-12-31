@@ -54,8 +54,9 @@ export function judgeJoined({ host, guest, guestTag, seen, what }) {
   const card = host.join.cards[guestTag] ?? 'missing';
   const asBegan = seen.asRunBegan === null ? 'no run began' : seen.asRunBegan ? 'shown' : 'not shown';
   const lines = [
-    `the guest in (${what}): its bar shown ${seen.frames} frames, as its run began ${asBegan}, now ${describeBar(guest.join)}; `
-      + `the host's frame of ${guestTag} "${card}"`,
+    `the guest in (${what}): its bar shown ${seen.frames} frames, as its run began ${asBegan}, now ` +
+    `${describeBar(guest.join)}; ` +
+      `the host's frame of ${guestTag} "${card}"`,
   ];
   const problems = [];
   if (seen.frames === 0) problems.push(`coop: ${JOIN_CANARY} never showed for a ${what} start`);

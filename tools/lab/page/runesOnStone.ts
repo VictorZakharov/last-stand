@@ -124,7 +124,8 @@ function offStone(point: Vec3, normal: Vec3, stone: MeshBoxes, caster: Raycaster
     const hits = caster.intersectObjects(stone.along(from, way, CAST.reach), false);
     if (!hits.length) continue;
     const off = hits[0].distance - CAST.from;
-    if (best === null || Math.abs(off) < Math.abs(best.off)) best = { off, on: hits[0].object.name || 'a mesh unnamed' };
+    if (best === null || Math.abs(off) < Math.abs(best.off))
+      best = { off, on: hits[0].object.name || 'a mesh unnamed' };
   }
   return best;
 }
@@ -240,25 +241,36 @@ export async function runesOnStone(lab: Lab, options: RunesOptions): Promise<Rep
     marks.updateMatrixWorld(true);
     const triangles = trianglesOf(marks);
     const box = { min: new Vec3(Infinity, Infinity, Infinity), max: new Vec3(-Infinity, -Infinity, -Infinity) };
-    for (const t of triangles) for (const c of t.corners) {
-      box.min.min(c);
-      box.max.max(c);
-    }
-    const place = planted.includes(marks) ? placeOf(found.find((mesh) => mesh.name === 'stair glyphs')!) : placeOf(marks);
+    for (const t of triangles)
+      for (const c of t.corners) {
+        box.min.min(c);
+        box.max.max(c);
+      }
+    const place = planted.includes(marks)
+      ? placeOf(found.find(mesh => mesh.name === 'stair glyphs')!)
+      : placeOf(marks);
     const stone = stoneNear(marks, place, box);
     const reads = runesOf(triangles).map((rune) => readRune(rune, stone, caster));
     const faulty = reads.filter((read) => read.bad > 0);
     const points = reads.reduce((sum, read) => sum + read.points, 0);
-    const worst = reads.reduce((most, read) => Math.max(most, read.worst === null ? Infinity : Math.abs(read.worst)), 0);
-    lines.push(`${marks.name}: ${reads.length} runes, ${points} points read, ${faulty.length} off their stone; the `
-      + `furthest ${worst === Infinity ? 'over no stone' : `${(worst * 1000).toFixed(1)} mm`} from it`);
+    const worst = reads.reduce(
+      (most, read) => Math.max(most, read.worst === null ? Infinity : Math.abs(read.worst)),
+      0
+    );
+    lines.push(
+      `${marks.name}: ${reads.length} runes, ${points} points read, ${faulty.length} off their stone; the ` +
+        `furthest ${worst === Infinity ? 'over no stone' : `${(worst * 1000).toFixed(1)} mm`} from it`
+    );
     for (const read of faulty.slice(0, 12)) {
       lines.push(`  at ${where(read.middle)}: ${read.bad} of ${read.points} points, ${worstWords(read)}`);
     }
     if (!planted.includes(marks) && faulty.length) {
-      problems.push(`runes: ${faulty.length} of the ${reads.length} runes of "${marks.name}" aren't whole on their stone`);
+      problems.push(
+        `runes: ${faulty.length} of the ${reads.length} runes of "${marks.name}" aren't whole on their stone`
+      );
     }
-    if (planted.includes(marks) && !faulty.length) problems.push(`runes: the canary "${marks.name}" read as on its stone`);
+    if (planted.includes(marks) && !faulty.length)
+      problems.push(`runes: the canary "${marks.name}" read as on its stone`);
   }
   for (const mesh of planted) {
     mesh.removeFromParent();

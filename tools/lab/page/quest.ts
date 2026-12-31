@@ -25,6 +25,7 @@ import { cardFolds, cardLaidOut, cardOpened, cardSteady, pictureFolded } from '.
 import { questCardDrawn } from '../../../src/ui/questPanel';
 import { replyButtons, replyKey, replyText, replyWith } from './talkReplies';
 
+/** Setup for Hollis’s lost parchment hunt. */
 export interface QuestOptions {
   canary: boolean;
   /** the quest panel alone, at this screen: taken up, laid out, folded and opened, and out of doors after a page */
@@ -47,6 +48,7 @@ async function finishReveal(lab: Lab): Promise<boolean> {
   return talkAnswerable();
 }
 
+/** Play the parchment quest through to hand-in. */
 export async function quest(lab: Lab, options: QuestOptions): Promise<Report> {
   const lines: string[] = [];
   const problems: string[] = [];
@@ -138,7 +140,8 @@ export async function quest(lab: Lab, options: QuestOptions): Promise<Report> {
   const speedBefore = G.player.stats.moveSpeed;
   lines.push(`tracker: ${trackerShown() ? 'shown' : 'HIDDEN'} ("${trackerCount()}")`);
   if (!trackerShown()) problems.push('quest: no side-panel tracker once taken up');
-  if (!trackerCount().includes('0 of 10')) problems.push(`quest: the tracker counts "${trackerCount()}", not "0 of 10"`);
+  if (!trackerCount().includes('0 of 10'))
+    problems.push(`quest: the tracker counts "${trackerCount()}", not "0 of 10"`);
   {
     // (read off the frame: the page's card is out of sight, and read there it passed while no player saw it)
     const card = await cardOnScreen(lab, options.canary);
@@ -176,7 +179,10 @@ export async function quest(lab: Lab, options: QuestOptions): Promise<Report> {
     }
     await lab.step(10);
     const o = villageObject(`parchment-${spot.id}`);
-    if (!o) { problems.push(`quest: no village object for the ${spot.id} page`); continue; }
+    if (!o) {
+      problems.push(`quest: no village object for the ${spot.id} page`);
+      continue;
+    }
     // (stood by it facing it, as a player comes up to take it)
     await stand(lab, o.stand, Math.atan2(o.at[0] - o.stand[0], o.at[1] - o.stand[1]));
     await lab.step(5);
@@ -198,8 +204,14 @@ export async function quest(lab: Lab, options: QuestOptions): Promise<Report> {
       if (lifted) page.position.y -= 0.03;
     }
     // (pictured where it lies, before E takes it: after, its hunt hides it)
-    moments.push(lab.picture(`quest-page-${spot.id}`, ['third'], [`page at ${spot.hint}: ${taken + 1} of ${hq.spots.length}`],
-      { at: new Vec3(spot.at[0], 1, spot.at[1]), distance: 2.2 }));
+    moments.push(
+      lab.picture(
+        `quest-page-${spot.id}`,
+        ['third'],
+        [`page at ${spot.hint}: ${taken + 1} of ${hq.spots.length}`],
+        { at: new Vec3(spot.at[0], 1, spot.at[1]), distance: 2.2 }
+      )
+    );
     if (spot.id === 'notice') {
       // (as the player comes on it from the road beside the board, where the page lay hidden in the grass before)
       const [x, z] = NOTICE_SEEN_FROM;

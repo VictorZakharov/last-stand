@@ -6,6 +6,7 @@ import { boxOf, seenOf, type Lab } from './lab';
 import { closeSavesHeroes, openSavesHeroes } from './uiSavesHeroes';
 import type { Found } from './uiKit';
 
+/** Fault used to check the save deletion buttons. */
 export const SAVE_DELETE_CANARY = { name: 'the button stays held off', what: 'KEEP typed in place of DELETE' };
 
 /** the frames the UI kit is given to draw what changed */

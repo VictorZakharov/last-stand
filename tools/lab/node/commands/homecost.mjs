@@ -1,6 +1,8 @@
 // CPU costs of Arrange Home and saved layouts. Run without a GPU or a browser.
 export default {
-  summary: 'Homestead placement checks and saved layout reads, CPU time per operation on a starter home (commands/homecost.md)',
+  summary:
+    'Homestead placement checks and saved layout reads, CPU time per operation on a starter home ' +
+    '(commands/homecost.md)',
   help: 'time a short rug drag and a saved layout read, with a wall crossing as a negative check',
   options: {},
   async run() {

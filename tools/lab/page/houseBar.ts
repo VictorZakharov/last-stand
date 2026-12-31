@@ -7,6 +7,7 @@ import { boxOf, realWait } from './lab';
 import type { Lab, Pictured, Report } from './lab';
 import { toVillage } from './village';
 
+/** Capture and fault settings for first entry into a house. */
 export interface HouseBarOptions { canary: boolean; picture: boolean }
 
 /** the houses whose folk are built as they're first walked into */
@@ -28,6 +29,7 @@ function drawn(): number | null {
   return across ? boxOf(fill).width / across : null;
 }
 
+/** Check the loading bar on first entry into occupied houses. */
 export async function houseBar(lab: Lab, { canary, picture }: HouseBarOptions): Promise<Report> {
   await toVillage(lab);
   const lines: string[] = [];
@@ -52,7 +54,8 @@ export async function houseBar(lab: Lab, { canary, picture }: HouseBarOptions): 
       if (share !== null) seen.push(share);
       // (the first house pictured with its bar part way; the canary's, empty, at the same point of its wait)
       const partWay = canary ? seen.length === 15 : share !== null && share > 0.2 && share < 0.9;
-      if (picture && !moments.length && partWay) moments.push(await lab.screen(`${id} bar ${canary ? 'empty' : 'filling'}`));
+      if (picture && !moments.length && partWay)
+        moments.push(await lab.screen(`${id} bar ${canary ? 'empty' : 'filling'}`));
       if (frames * FRAME_MS > MOST_MS) throw new Error(`lab: ${id} never opened`);
     }
     const reached = Math.max(0, ...seen);

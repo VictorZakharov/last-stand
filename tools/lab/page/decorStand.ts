@@ -17,7 +17,14 @@ export const SETTLE = 12;
 const DOOR_FRAMES = 600;
 
 /** The hero put at (x, z) of the room he's in, facing `facing`, in `view`, and let settle. */
-export async function standAt(lab: Lab, x: number, z: number, facing: number, view?: ViewMode, floor = 0): Promise<void> {
+export async function standAt(
+  lab: Lab,
+  x: number,
+  z: number,
+  facing: number,
+  view?: ViewMode,
+  floor = 0
+): Promise<void> {
   if (view && viewMode() !== view) await viewBy(lab, view);
   G.player.walkTo = null;
   // (on the floor `floor` high: Homestead's loft over the room's, world/ground.ts)
@@ -32,7 +39,8 @@ export async function goInto(lab: Lab, id: RoomId): Promise<void> {
   if (G.arena.room) leaveRoom();
   await lab.step(2);
   enterRoom(id);
-  // (the browser let go each frame: the Homestead's door waits for the furniture's worker, furniture/world/furnitureWorker.ts,
+  // (the browser let go each frame: the Homestead's door waits for the
+  // furniture's worker, furniture/world/furnitureWorker.ts,
   // whose messages never come while frames are stepped back to back)
   for (let frame = 0; frame < DOOR_FRAMES && G.arena.room !== id; frame++) {
     await lab.step(1);

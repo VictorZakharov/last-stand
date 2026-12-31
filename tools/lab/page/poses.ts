@@ -4,7 +4,8 @@
 // last bit of each number; each move's digest is a line. So a change made to cost less is shown to pose him exactly as
 // before by an A/B's digest lines agreeing (`--ab`), and its gain by the time lines beside them: his model's `animate`
 // timed each frame by the browser's clock. A clip or range measure's lines agree for changes far past the last bit,
-// and a gait's later strides go elsewhere after one bit (`check`'s offsets), so neither showed a speed-up kept the pose.
+// and a gait's later strides go elsewhere after one bit (`check`'s
+// offsets), so neither showed a speed-up kept the pose.
 // The canary moves one number of the last frame by its last bit, and the digest must change. `--lobby` makes the moves
 // in the lobby, the run abandoned for it: in co-op a hero's update cost about 30% more there than in a run (`coop`).
 import { Attribute, DynamicDrawUsage, Mesh, Node } from './sceneApi.ts';

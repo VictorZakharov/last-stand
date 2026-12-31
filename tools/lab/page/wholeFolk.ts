@@ -10,7 +10,8 @@ import { canvasOf, readOpaque } from './pixels';
 /** the ways he's looked at: how far round from straight ahead (degrees), and how far over that the eye stands (m): from
  *  above and behind as well, as a hero walking up to him has him, his hat seen whole */
 const VIEWS = { front: [0, 0], 'three-quarter': [40, 0], above: [205, 1.7] } as const;
-/** how far off the camera stands, how high on him it looks and how much of him it holds (m), how large it's shown (css px) */
+/** how far off the camera stands, how high on him it looks and how much of
+ * him it holds (m), how large it's shown (css px) */
 const STANDS = { away: 2.2, under: 0.25, held: 1.3, shown: 720 };
 
 /** Who's looked at: his root and his head's joint; `walled`: a wall is behind him, so not from there. */
@@ -21,7 +22,8 @@ export interface Whole extends Stood { shoulders: [Node, Node]; skin: Mesh; eyes
 
 function look({ root, joint }: Stood, degrees: number, over: number): void {
   root.updateWorldMatrix(true, true);
-  const turn = (degrees * Math.PI) / 180, ahead = new Vec3(Math.sin(turn), 0, Math.cos(turn)).transformDirection(root.matrixWorld);
+  const turn = (degrees * Math.PI) / 180,
+    ahead = new Vec3(Math.sin(turn), 0, Math.cos(turn)).transformDirection(root.matrixWorld);
   const at = joint.getWorldPosition(new Vec3()).add(new Vec3(0, -STANDS.under, 0));
   const { camera } = G;
   camera.fov = (2 * Math.atan(STANDS.held / 2 / STANDS.away) * 180) / Math.PI;
@@ -70,9 +72,13 @@ function heights(mesh: Mesh, neck: Node): [number, number] {
  *  twice what's over his eyes, which are half way up a head: his jaw can't be told from his neck in one skin. */
 export function headsAcross({ joint, shoulders, skin, eyes }: Whole): { heads: number; head: number; across: number } {
   joint.updateWorldMatrix(true, true);
-  const [left, right] = shoulders.map((shoulder) => shoulder.getWorldPosition(new Vec3()));
-  const neck = joint.parent!, [, top] = heights(skin, neck);
-  const level = eyes.map((eye) => heights(eye, neck)).reduce((sum, [low, high]) => sum + (low + high) / 2 / eyes.length, 0);
-  const across = left.distanceTo(right), head = 2 * (top - level) * neck.getWorldScale(new Vec3()).y;
+  const [left, right] = shoulders.map(shoulder => shoulder.getWorldPosition(new Vec3()));
+  const neck = joint.parent!,
+    [, top] = heights(skin, neck);
+  const level = eyes
+    .map(eye => heights(eye, neck))
+    .reduce((sum, [low, high]) => sum + (low + high) / 2 / eyes.length, 0);
+  const across = left.distanceTo(right),
+    head = 2 * (top - level) * neck.getWorldScale(new Vec3()).y;
   return { heads: across / head, head, across };
 }

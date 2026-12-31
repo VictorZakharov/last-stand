@@ -32,6 +32,7 @@ export function coopIntoCave(): void {
   enterRoom('trials');
 }
 
+/** Enter the specified house with the local player. */
 export function coopEnterHouse(_lab: Lab, { id }: { id: RoomId }): void {
   enterRoom(id);
 }
@@ -56,9 +57,12 @@ export function coopFaceHouse(_lab: Lab, { id }: { id: RoomId }): void {
  *  (who it's drawn for) and the village map's line under the house's name. */
 export interface HouseSeen { drawn: boolean; says: string; minimap: string[]; map: string }
 
+/** Read what this client sees in the selected house. */
 export function coopHouseSeen(_lab: Lab, { id }: { id: RoomId }): HouseSeen {
   const mark = houseMarkOf(id);
-  const map = [...document.querySelectorAll<HTMLElement>('.vm-name.occupied .vm-inside')].map((e) => e.textContent).join(' | ');
+  const map = [...document.querySelectorAll<HTMLElement>('.vm-name.occupied .vm-inside')]
+    .map(e => e.textContent)
+    .join(' | ');
   return {
     drawn: !!mark && mark.label.shown && !!mark.label.slot,
     says: mark?.says ?? '',
@@ -88,6 +92,7 @@ export interface HousePartyState {
   status: string;
 }
 
+/** Snapshot party membership during a house transition. */
 export function coopHousePartyState(): HousePartyState {
   const partners = G.players.filter((player) => !player.local);
   return {
@@ -135,7 +140,8 @@ export interface YardSeen {
 /** how far round the yard's middle a particle or a light counts as the yard's (m): past its fence and over it */
 const YARD_REACH = 12;
 
-/** Whether (x, z) is the yard's, by `YARD_REACH` round its middle (the rooms stand at the world's middle, well off it). */
+/** Whether (x, z) is the yard's, by `YARD_REACH` round its middle (the
+ * rooms stand at the world's middle, well off it). */
 const byTheYard = (x: number, z: number): boolean => Math.hypot(x - YARD.x, z - YARD.z) < YARD_REACH;
 
 /** How many of a particle pool's live particles were born by the yard (the engine moves them on the GPU). */
@@ -146,6 +152,7 @@ function particlesByYard(pool: typeof particles.glow): number {
   return near;
 }
 
+/** Read the training yard from the current client. */
 export function coopYardSeen(): YardSeen {
   return {
     room: G.arena.room,

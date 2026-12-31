@@ -34,7 +34,10 @@ const STATE: Steps = {
       } else if (!asked.canary) await escape();
       lines.push('Pause at frame ' + frames.length);
       await film(1);
-      if (!G.menuOpen || !G.paused) { problems.push(missing.name); return; }
+      if (!G.menuOpen || !G.paused) {
+        problems.push(missing.name);
+        return;
+      }
       const time = G.time;
       await film(22);
       const resume = document.getElementById('btn-resume')!;

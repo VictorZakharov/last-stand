@@ -59,7 +59,8 @@ const PLANT_FRAMES = 2;
 const within = (inner: DOMRect, outer: DOMRect): boolean => inner.left >= outer.left - 0.5
   && inner.right <= outer.right + 0.5 && inner.top >= outer.top - 0.5 && inner.bottom <= outer.bottom + 0.5;
 
-/** how far down from the selector's top its brass is looked for (css px), and the least of its light over a key that the
+/** how far down from the selector's top its brass is looked for (css px),
+ * and the least of its light over a key that the
  *  value between the keys must show too */
 const FRAME_DEEP = 3;
 const FRAME_KEPT = 0.6;
@@ -87,7 +88,10 @@ function frameChecked(lab: Lab, canary: boolean): Found {
   const [onKey, onValue] = over.map((light) => light.toFixed(0));
   const lines = [`  the selector's frame: ${onKey} of 255 over a key, ${onValue} over the wave`];
   const broken = over[1] < over[0] * FRAME_KEPT;
-  return { lines, problems: broken ? [`card portal: the selector's frame is broken over the wave (${onValue} of ${onKey})`] : [] };
+  return {
+    lines,
+    problems: broken ? [`card portal: the selector's frame is broken over the wave (${onValue} of ${onKey})`] : [],
+  };
 }
 
 /** The card within the window, its title and its page's control shown. */
@@ -124,7 +128,10 @@ export async function cardChecked(lab: Lab, page: CardPage, canary: boolean): Pr
       if (!r || r.w < 1) continue;
       const childBox = new DOMRect(r.x, r.y, r.w, r.h);
       if (!within(childBox, btnBox)) {
-        problems.push(`card ${page}: button "${button.textContent?.trim()}" text (${boxWords(childBox)}) overflows its button (${boxWords(btnBox)})`);
+        problems.push(
+          `card ${page}: button "${button.textContent?.trim()}" text (${boxWords(childBox)}) overflows its button (` +
+          `${boxWords(btnBox)})`
+        );
       }
     }
   }
@@ -138,5 +145,10 @@ export async function cardChecked(lab: Lab, page: CardPage, canary: boolean): Pr
 
 /** What the canary must raise; a portal's, its selector's frame read off the frame too. */
 const HIDDEN = { name: 'shown', what: 'the page\'s control hidden' };
+/** Check that a hidden village card is detected. */
 export const cardCanary = caught(HIDDEN);
-export const portalCanary = caught(HIDDEN, { name: 'frame is broken', what: 'the selector read where it has no frame' });
+/** Check the planted faults specific to portal cards. */
+export const portalCanary = caught(HIDDEN, {
+  name: 'frame is broken',
+  what: 'the selector read where it has no frame',
+});

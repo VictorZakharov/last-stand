@@ -109,7 +109,8 @@ export async function hoardShowsStash(lab: Lab, canary: boolean): Promise<Lights
   return { lines: [line], problems, caught: null, moments: [] };
 }
 
-/** the most draws the chest may take (35 as it's built, 18 of them its hoard's; each part a draw of its own it was 90) */
+/** the most draws the chest may take (35 as it's built, 18 of them its
+ * hoard's; each part a draw of its own it was 90) */
 const CHEST_DRAWS_MOST = 40;
 /** the parts the canary adds to the chest's box, each a draw of its own */
 const CANARY_PARTS = 12;

@@ -10,6 +10,7 @@ const FRAMES = 180;
 const keyAt = (frame: number) => frame < 36 ? 'd' : frame < 84 ? 'a' : frame < 116 ? 'w' : '';
 const peak = (xs: number[]) => Math.max(...xs.map(Math.abs));
 
+/** Measure the HUD liquid as the hero turns and stops. */
 export async function measureLiquid(lab: Lab, options: { film: boolean; canary: boolean }): Promise<Report> {
   await lab.setup({});
   const moments: Pictured[] = [], problems: string[] = [], lines: string[] = [];
@@ -57,7 +58,8 @@ export async function measureLiquid(lab: Lab, options: { film: boolean; canary: 
         });
       });
       if (quiet && sensed) problems.push(`${preset} sampled motion`);
-      if (quiet && work.painted.some(key => key === 'water-a' || key === 'water-b')) problems.push(`${preset} painted live water`);
+      if (quiet && work.painted.some(key => key === 'water-a' || key === 'water-b'))
+        problems.push(`${preset} painted live water`);
       if (!quiet && !options.canary && senses && !sensed) problems.push(`${preset} did not resume sensing`);
       if (!work.sent || !waves) problems.push('orb motion readings unavailable');
       const range = (i: number, a: number, b: number) => samples.slice(a, b).map(row => row[i] ?? 0);
@@ -72,8 +74,16 @@ export async function measureLiquid(lab: Lab, options: { film: boolean; canary: 
           problems.push('no wave on turn');
         }
       }
-      lines.push(`${preset}: ${FRAMES} frames, entire HUD bar tick ${(work.tickMs / FRAMES).toFixed(4)} ms/frame CPU, `
-        + `paint ${(work.paintMs / FRAMES).toFixed(4)} ms/frame CPU, ${work.sent} updates, ${work.painted.length} paints, roll ${peak(range(0, 0, 84)).toFixed(2)}, pitch ${peak(range(1, 84, 140)).toFixed(2)}`);
+      lines.push(
+        `${preset}: ${FRAMES} frames, entire HUD bar tick ${(work.tickMs / FRAMES).toFixed(4)} ms/frame CPU, ` +
+          `paint ${(work.paintMs / FRAMES).toFixed(4)} ms/frame CPU, ${work.sent} updates, ${
+            work.painted.length
+          } paints, roll ${
+            peak(range(0, 0, 84)).toFixed(2)
+          }, pitch ${
+            peak(range(1, 84, 140)).toFixed(2)
+          }`
+      );
     }
     if (!options.canary) {
       setQuality('high');
@@ -138,5 +148,9 @@ export async function measureLiquid(lab: Lab, options: { film: boolean; canary: 
     if (!problems.includes('no wave on turn')) problems.push('still canary missed');
     else lines.push('still canary caught');
   }
-  return { text: lines.join('\n'), problems: problems.filter(p => !options.canary || p !== 'no wave on turn'), moments };
+  return {
+    text: lines.join('\n'),
+    problems: problems.filter(p => !options.canary || p !== 'no wave on turn'),
+    moments,
+  };
 }

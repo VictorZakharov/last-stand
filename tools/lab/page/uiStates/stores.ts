@@ -2,7 +2,8 @@
 // full (40 carried, 39 in the chest: the most a layout holds), as the owner asked for them: "lets have inventory AND
 // stash, 40 slots each". Both grids must be drawn inside the bag's panel at every screen, neither on the other, each
 // at least a row of cells tall; by I alone the stash must not show. Shift-right-click transfers between the stores;
-// right-click swaps an item with equipped gear even when the source store is full. Its canary pushes the stash's grid down out of the panel, which must be
+// right-click swaps an item with equipped gear even when the source store is full. Its canary
+// pushes the stash's grid down out of the panel, which must be
 // found. Every box is read where it's drawn (`boxOf`, `seenOf`): the engine draws the panel, the page's out of sight.
 import { readCookie } from '../../../../src/core/cookies';
 import { G } from '../../../../src/state';
@@ -37,7 +38,11 @@ let unplant: (() => Promise<void>) | null = null;
 /** `count` items, every slot and rarity among them, ids marked as the state's. */
 function stocked(count: number, tag: string, rarity?: RarityId): Item[] {
   return Array.from({ length: count }, (_, index) => ({
-    ...makeItem({ slot: SLOTS[index % SLOTS.length], rarity: rarity ?? RARITIES[index % RARITIES.length].id, cls: G.player.cls }),
+    ...makeItem({
+      slot: SLOTS[index % SLOTS.length],
+      rarity: rarity ?? RARITIES[index % RARITIES.length].id,
+      cls: G.player.cls,
+    }),
     id: `lab-${tag}-${index}`,
   }));
 }
@@ -82,7 +87,9 @@ async function rightClick(lab: Lab, item: Item, shiftKey = false): Promise<void>
     const at = middleOf(cell);
     const point = { x: Math.round(at.x), y: Math.round(at.y) };
     if (!cell.contains(elementUnder(point.x, point.y))) {
-      throw new Error(`stores: ${item.id} cannot receive a right-click at ${point.x},${point.y} in ${innerWidth}×${innerHeight}`);
+      throw new Error(
+        `stores: ${item.id} cannot receive a right-click at ${point.x},${point.y} in ${innerWidth}×${innerHeight}`
+      );
     }
     await lab.clickWith(point, 'right');
   }
@@ -208,7 +215,10 @@ const STATE: Steps = {
   async close(lab) {
     await unplant?.();
     unplant = null;
-    if (kept) { Object.assign(G.profile, kept); saveProfile(G.profile); }
+    if (kept) {
+      Object.assign(G.profile, kept);
+      saveProfile(G.profile);
+    }
     kept = null;
     renderMenu();
     if (railTurned) document.querySelector<HTMLElement>('#lobby-rail [data-lt="hero"]')?.click();
@@ -231,7 +241,9 @@ const STATE: Steps = {
         const tiles = new Set<string>();
         for (const base of bases) {
           const item = G.profile.inventory.find(it => it.base === base);
-          const tile = item && document.querySelector(`#inventory [data-item="${item.id}"] svg[data-art]`)?.getAttribute('data-art');
+          const tile =
+            item &&
+            document.querySelector(`#inventory [data-item="${item.id}"] svg[data-art]`)?.getAttribute('data-art');
           if (tile) tiles.add(tile);
         }
         lines.push(`  painted bow tiles: ${tiles.size} of ${bases.length}`);
@@ -266,8 +278,10 @@ const STATE: Steps = {
     const keptAtFirst = RUN.stores.stash - 1;
     lines.push(`  stores: Shift-right-clicked across ${there.join('/')}, and back ${back.join('/')}`);
     if (there[0] !== carriedAtFirst - 1 || there[1] !== keptAtFirst + 1) {
-      problems.push(`stores: Shift-right-click at the chest didn't move an item to the stash (${there.join('/')} after, `
-        + `${carriedAtFirst}/${keptAtFirst} before)`);
+      problems.push(
+        `stores: Shift-right-click at the chest didn't move an item to the stash (${there.join('/')} after, ` +
+          `${carriedAtFirst}/${keptAtFirst} before)`
+      );
     }
     if (back[0] !== carriedAtFirst || back[1] !== keptAtFirst) {
       problems.push(`stores: Shift-right-click didn't move it back (${back.join('/')})`);

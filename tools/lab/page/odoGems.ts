@@ -11,7 +11,15 @@ import { outsideOf } from '../../../src/data/houses';
 import { enterRoom } from '../../../src/game/rooms';
 import { groundHeight } from '../../../src/world/ground';
 import { CAMERA } from '../../../src/data/balance';
-import { faceCamera, holdAdaptation, lookBy, setView, setZoom, viewMode, type ViewMode } from '../../../src/core/renderer';
+import {
+  faceCamera,
+  holdAdaptation,
+  lookBy,
+  setView,
+  setZoom,
+  viewMode,
+  type ViewMode,
+} from '../../../src/core/renderer';
 import type { Odo } from '../../../src/entities/models/merchant';
 import { drawFrame, type Canvas } from './light';
 import { drawnWhole } from './gpuTurns';
@@ -396,7 +404,12 @@ async function pictureBowl(lab: Lab, odo: Odo, label: string, notes: string[]): 
     try {
       await frameNow(lab);
       const stones = canvasOf(readOpaque(aroundOnScreen(at, STONES_CROP)));
-      tiles.push({ view: 'the stones', png: stones.toDataURL('image/png'), width: stones.width, height: stones.height });
+      tiles.push({
+        view: 'the stones',
+        png: stones.toDataURL('image/png'),
+        width: stones.width,
+        height: stones.height,
+      });
     } finally {
       undo();
     }

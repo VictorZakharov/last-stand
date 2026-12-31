@@ -70,7 +70,9 @@ async function keptAgainstWhole(lab: Lab, [x, z]: Spot, canary: boolean, counts:
     const full = bridge.stats.shadowTriangles;
     counts.push(`${cached}/${full}`);
     if (full <= 0 || cached >= full * 0.6) {
-      throw new Error(`lab: village: expected cached then full sun shadow at ${x},${z}, saw ${cached}/${full} triangles`);
+      throw new Error(
+        `lab: village: expected cached then full sun shadow at ${x},${z}, saw ${cached}/${full} triangles`
+      );
     }
     return changedShare(kept, whole);
   } finally {

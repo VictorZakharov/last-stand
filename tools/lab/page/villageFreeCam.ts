@@ -56,7 +56,10 @@ function stands(): Stand[] {
   const out = COTTAGE.d / 2 * cottage.size + OUT_OF_WALL;
   return [
     { name: 'in the hall', at: [TERRACE.x, HALL.door - IN_FROM_DOOR] },
-    { name: 'behind a cottage', at: [cottage.x - Math.sin(cottage.facing) * out, cottage.z - Math.cos(cottage.facing) * out] },
+    {
+      name: 'behind a cottage',
+      at: [cottage.x - Math.sin(cottage.facing) * out, cottage.z - Math.cos(cottage.facing) * out],
+    },
   ];
 }
 
@@ -169,15 +172,24 @@ export async function freeCamWhole(lab: Lab, canary: boolean): Promise<LightsChe
         await lab.step(1);
         const grass = farGrass(lab, him);
         const percent = (share: number): string => `${(share * 100).toFixed(2)}%`;
-        lines.push(`the hero ${stand.name}: ${percent(high)} of the frame thinned or fogged from high up, ${percent(low)} `
-          + `from low over him; grass on ${percent(grass.share)} of the meadow ${FAR} m and more from him (${grass.read} pixels)`);
-        for (const [from, share] of [['high up', high], ['low over him', low]] as const) {
-          if (share > MOST_THINNED) problems.push(`the hero ${stand.name}, from ${from}: ${percent(share)} of the frame thinned or fogged`);
+        lines.push(
+          `the hero ${stand.name}: ${percent(high)} of the frame thinned or fogged from high up, ${percent(low)} ` +
+            `from low over him; grass on ${percent(grass.share)} of the meadow ${FAR} m and more from him (` +
+            `${grass.read} pixels)`
+        );
+        for (const [from, share] of [
+          ['high up', high],
+          ['low over him', low],
+        ] as const) {
+          if (share > MOST_THINNED)
+            problems.push(`the hero ${stand.name}, from ${from}: ${percent(share)} of the frame thinned or fogged`);
         }
         if (grass.read >= FEWEST) {
           grassRead = true;
           if (grass.share < LEAST_GRASS) {
-            problems.push(`the hero ${stand.name}: grass on ${percent(grass.share)} of the meadow ${FAR} m and more from him`);
+            problems.push(
+              `the hero ${stand.name}: grass on ${percent(grass.share)} of the meadow ${FAR} m and more from him`
+            );
           }
         }
       } finally {

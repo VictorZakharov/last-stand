@@ -98,13 +98,18 @@ export async function folkAtWork(lab: Lab, options: FolkHeadsOptions): Promise<R
     for (const job of jobs) await watched(lab, who, job, him, options.canary, seen);
     G.player.obj.visible = true;
     moments.push(...seen.moments);
-    lines.push(`${who} at ${jobs.join(', ')}: his hips at ${(100 * seen.lowest).toFixed(0)}% of their height at the lowest, `
-      + `down in ${seen.down} frames, his clothes told of a chair in ${seen.told}`);
+    lines.push(
+      `${who} at ${jobs.join(', ')}: his hips at ${(100 * seen.lowest).toFixed(0)}% of their height at the lowest, ` +
+        `down in ${seen.down} frames, his clothes told of a chair in ${seen.told}`
+    );
     const found = seen.told > 0;
     if (!seen.down && who === LOWERS_HIMSELF) problems.push(`${who} never lowered himself: nothing was read`);
-    if (options.canary && !found && seen.down) problems.push(`the canary: a chair put under ${who} at work went unseen`);
+    if (options.canary && !found && seen.down)
+      problems.push(`the canary: a chair put under ${who} at work went unseen`);
     if (!options.canary && found) {
-      problems.push(`${who}'s clothes are told of a chair he hasn't got, in ${seen.told} frames of ${[...seen.jobs].join(', ')}`);
+      problems.push(
+        `${who}'s clothes are told of a chair he hasn't got, in ${seen.told} frames of ${[...seen.jobs].join(', ')}`
+      );
     }
   }
   return { text: lines.join('\n'), problems, moments };

@@ -23,7 +23,8 @@ function nearestWall(x: number, z: number): { wall: string; off: number } {
   return walls.reduce((a, b) => (b.off < a.off ? b : a));
 }
 
-/** Each reading table by a wall, its distance said (no book is read at one: Hollis takes his from the shelves); the canary stands one in the
+/** Each reading table by a wall, its distance said (no book is read at one: Hollis
+ * takes his from the shelves); the canary stands one in the
  *  room's middle, where Kenneth found one. */
 export function tablesBySides(lines: string[], problems: string[], canary: boolean): void {
   const spots = study.spots.map((spot) => ({ x: spot.x, z: spot.z }));

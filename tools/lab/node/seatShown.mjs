@@ -17,6 +17,7 @@ class Copy {
   drawn = false;
 }
 
+/** Track the positions a seat would display for the other actors. */
 export class Shown {
   /** by partner: his clock and his copy */
   partners = new Map();

@@ -47,7 +47,8 @@ const SHEET_STRIDE = 3;
 const SHEET_CHANGE = 0.025;
 
 /** A stand of his and what stands past him there; `noColumns`: the hall's columns are taken out of both frames, as they
- *  stand over the walls read; `inHall`: in the hall, what the house rule opens there by design is too (`OPENED_IN_HALL`),
+ *  stand over the walls read; `inHall`: in the hall, what the house rule
+ * opens there by design is too (`OPENED_IN_HALL`),
  *  so the walls across the room and what hangs on them are what's read. */
 interface Stand {
   name: string;
@@ -144,7 +145,8 @@ function stands(): Stand[] {
 }
 
 /** The meshes drawn in `kinds` taken out of the frame: each kind found by its one value on a material
- *  (`material.seeThrough`), read off the scene, as an A/B's other commit has the same. Returns what shows them again. */
+ *  (`material.seeThrough`), read off the scene, as an A/B's other commit
+ * has the same. Returns what shows them again. */
 function kindsHidden(kinds: readonly string[]): () => void {
   const values = new Set<unknown>(kinds.map((kind) => seeValue(kind as Parameters<typeof seeValue>[0])));
   const hidden: Node[] = [];
@@ -364,6 +366,7 @@ const COLUMN_READ_UP = 1;
  *  round him: where its top is, how far out of its middle it's read, in how many steps a side; how far the frame may
  *  change on it (of 0..1: a level or so of the GPU's rounding). */
 const CAPITAL_Z = -24.6;
+/** Height of the column capital used for visibility checks. */
 export const CAPITAL_TOP = 7.6;
 const GRANITE_COLOUR = 0xc8c4c0;
 const CAPITAL_STAND_Z = -21.7;

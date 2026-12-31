@@ -153,10 +153,17 @@ export function intoCrates(crates: CrateOf[], points: HandPoint[], wider = 0): I
     return Math.min(aside, ahead, crate.y + crate.h - at.y, at.y - crate.y) + wider;
   };
   const cm = (m: number) => (m * 100).toFixed(0);
-  return deepestOf(points, (at) => Math.max(...crates.map((crate) => inside(crate, at))), (at) => {
-    const low = crates[0], high = crates.at(-1)!;
-    return ` (${cm(high.y + high.h - at.y)} cm under the lid, ${cm(at.x - low.x)},${cm(at.z - low.z)} cm from its middle)`;
-  });
+  return deepestOf(
+    points,
+    at => Math.max(...crates.map(crate => inside(crate, at))),
+    at => {
+      const low = crates[0],
+        high = crates.at(-1)!;
+      return ` (${cm(high.y + high.h - at.y)} cm under the lid, ${cm(at.x - low.x)},${
+        cm(at.z - low.z)
+      } cm from its middle)`;
+    }
+  );
 }
 
 /** How far his duster's stick goes into the shelves (`boards`, the shop's frame), each read `wider` than it is. */

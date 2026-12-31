@@ -63,7 +63,8 @@ interface HandRead {
   windows: number[];
 }
 
-/** His shown meshes that aren't his arms' or hands' (the clothes and the body a hand may go into), with their labels. */
+/** His shown meshes that aren't his arms' or hands' (the clothes and the
+ * body a hand may go into), with their labels. */
 function clothesOf(root: Node, label: (mesh: Mesh) => string): { mesh: Mesh; label: string }[] {
   const found: { mesh: Mesh; label: string }[] = [];
   root.traverse((node) => {
@@ -123,7 +124,8 @@ const RAY_WAYS = [new Vec3(0.83, 0.31, 0.47), new Vec3(-0.41, 0.73, 0.55), new V
 
 /** Whether `point` is inside a closed mesh placed as `placed`: an odd count of its faces met along most of
  *  `RAY_WAYS`. The nearest face's facing alone says so wrongly near an edge or a corner, where the face it finds turns
- *  away from the point while the point is outside (the mage's fingers read 30 cm into his hip's pouch, hanging by it). */
+ *  away from the point while the point is outside (the mage's fingers read
+ * 30 cm into his hip's pouch, hanging by it). */
 function isInside(point: Vec3, placed: Float32Array, index: ArrayLike<number> | undefined, corners: number): boolean {
   const a = new Vec3(), b = new Vec3(), c = new Vec3(), met = new Vec3();
   let odd = 0;
@@ -142,7 +144,8 @@ function isInside(point: Vec3, placed: Float32Array, index: ArrayLike<number> | 
   return odd * 2 > RAY_WAYS.length;
 }
 
-/** How far each point stands out of the nearest surface of the clothes (m, under it negative), and what it's nearest. */
+/** How far each point stands out of the nearest surface of the clothes (m,
+ * under it negative), and what it's nearest. */
 function roomOf(points: Vec3[], clothes: { mesh: Mesh; label: string }[]): { room: number; mesh: string }[] {
   const best = points.map(() => ({ distance: Infinity, room: Infinity, mesh: '' }));
   const triangle = new Triangle(), near = new Vec3(), normal = new Vec3();
@@ -239,13 +242,18 @@ async function readWalk(
 function judged(side: 'L' | 'R', read: HandRead, lines: string[], problems: string[]): void {
   const name = side === 'L' ? 'his left hand' : 'his right hand';
   const room = (read.least * 100).toFixed(1);
-  lines.push(`${name}: ${room} cm from his clothes at the least (its ${read.point}, ${read.mesh}, at ${read.at.toFixed(2)} s);`
-    + ` its fingers curled ${read.curlLeast.toFixed(2)} to ${read.curlMost.toFixed(2)}`);
-  const cm = read.windows.map((least) => (least * 100).toFixed(1)).join(' ');
+  lines.push(
+    `${name}: ${room} cm from his clothes at the least (its ${read.point}, ${read.mesh}, at ${read.at.toFixed(2)} s);` +
+      ` its fingers curled ${read.curlLeast.toFixed(2)} to ${read.curlMost.toFixed(2)}`
+  );
+  const cm = read.windows.map(least => (least * 100).toFixed(1)).join(' ');
   lines.push(`  ${name}'s least room every ${READ.window} s from ${READ.from} s (cm): ${cm}`);
-  if (read.least < CLEAR) problems.push(`${name}: ${room} cm from his clothes (${read.mesh}, at ${read.at.toFixed(2)} s)`);
+  if (read.least < CLEAR)
+    problems.push(`${name}: ${room} cm from his clothes (${read.mesh}, at ${read.at.toFixed(2)} s)`);
   if (read.curlLeast < RELAXED.least || read.curlMost > RELAXED.most) {
-    problems.push(`${name}: its fingers curled ${read.curlLeast.toFixed(2)} to ${read.curlMost.toFixed(2)}, not relaxed`);
+    problems.push(
+      `${name}: its fingers curled ${read.curlLeast.toFixed(2)} to ${read.curlMost.toFixed(2)}, not relaxed`
+    );
   }
 }
 

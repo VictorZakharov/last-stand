@@ -16,6 +16,7 @@ import { ENEMIES } from '../../../src/data/enemies';
 import * as rain from '../../../src/combat/skills/arrowRain';
 import { bindKnown, pressing, skillNamed, type BoundSkill } from './cast';
 
+/** Boss placement for measuring Hailfletch. */
 export interface RainBossOptions {
   /** the bosses, by id (every boss when empty) */
   foes: string[];

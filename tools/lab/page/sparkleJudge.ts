@@ -16,6 +16,7 @@ export const LEAST_LIGHT = 1;
  *  level, a highlight sliding off a bottle's edge or behind its label. At Low and Very low (no point light's shine,
  *  the baked light's alone) three bottles blinked 3 times at a flicker of 0.15 to 0.2, as many on main */
 export const FLICKER_MOST = 0.5;
+/** Maximum number of tolerated highlight interruptions. */
 export const BLINKS_MOST = 4;
 /** a blink: a frame's light over this many times both its neighbours', and by at least `BLINK_LEAST` (a pixel's
  *  white, halved) and `BLINK_SHARE` of the thing's mean light: by half a pixel's white alone, a brass rim of

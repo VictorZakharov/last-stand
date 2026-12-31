@@ -21,6 +21,7 @@ import { readOpaque } from './pixels';
 import { faultsSoFar } from '../../../src/engine/said';
 import type { InstancedMesh } from '../../../src/engine/api/index.ts';
 
+/** Static mesh setup for testing virtual clusters. */
 export interface OwnClustersCommand {
   frames: number;
   rounds: number;
@@ -99,6 +100,7 @@ function changed(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
   return differ / (a.length / 4);
 }
 
+/** Inspect how the engine clusters the game’s static meshes. */
 export async function ownClusters(lab: Lab, command: OwnClustersCommand): Promise<Report> {
   for (const [path, values] of Object.entries(command.tune)) window.__tune?.(path, values);
   if (command.level) quality.useQuality(command.level as QualityLevel);

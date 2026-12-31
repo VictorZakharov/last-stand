@@ -45,9 +45,11 @@ function jobsOf(options, fights) {
 
 /** `lab bosshabits`, run by the command line itself: the fights built for Node, no browser, no lab server. */
 export default {
-  summary: 'how every boss meets a player\'s habits, in Node: standing still, running round '
-    + 'them, weaving, hovering at a slam\'s edge, and the two who answer what they see; the hits landed a '
-    + 'minute, by attack; fails where a habit goes unpunished or a blow can\'t be dodged (in full: commands/bosshabits.md)',
+  summary:
+    "how every boss meets a player's habits, in Node: standing still, running round " +
+    "them, weaving, hovering at a slam's edge, and the two who answer what they see; the hits landed a " +
+    "minute, by attack; fails where a habit goes unpunished or a blow can't be dodged (in full: " +
+    "commands/bosshabits.md)",
   help: 'what each boss lands on each habit of a player, and whether what they do can be dodged',
   options: {
     classes: { kind: 'list', usage: 'a,b', choices: HEROES, help: 'the heroes walked (all three by default)' },
@@ -66,8 +68,14 @@ export default {
       const file = await buildAiFights(folder);
       const fights = await import(pathToFileURL(file).href);
       const jobs = jobsOf(options, fights);
-      const results = await playShared(file, jobs, options.workers ?? Math.min(WORKERS, Math.ceil(availableParallelism() / 2)));
-      const { lines, problems } = habitsRead(jobs.map(({ habit, hero }, index) => ({ ...habit, hero, ...results[index][0] })));
+      const results = await playShared(
+        file,
+        jobs,
+        options.workers ?? Math.min(WORKERS, Math.ceil(availableParallelism() / 2))
+      );
+      const { lines, problems } = habitsRead(
+        jobs.map(({ habit, hero }, index) => ({ ...habit, hero, ...results[index][0] }))
+      );
       const missed = fights.copyMissed();
       lines.push(`a dedicated server's copy, running: read ${missed.toFixed(1)} m off where it will be`);
       if (missed > COPY_MISSED) problems.push(`a server's copy is read ${missed.toFixed(1)} m off where it will be`);

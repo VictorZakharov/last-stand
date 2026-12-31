@@ -1,8 +1,10 @@
 // What `lab tavern` and `lab keeperday` read of the broom and the poker in the keeper's hand: how far either swings,
 // and how far it turns about its own stick, from one frame to the next, against him. A broom's head is flat, so turned
-// round its stick it goes from edge on to broadside. Carried upright its lean is a few degrees at most, and with its roll
+// round its stick it goes from edge on to broadside. Carried upright its
+// lean is a few degrees at most, and with its roll
 // taken from the way it leaned, a lean gone from one side of upright to the other turned the head half round, again and
-// again as he walked (#1689, seen in `lab tavern --film sweepOff` alone: every measure of where the broom was had passed).
+// again as he walked (#1689, seen in `lab tavern --film sweepOff` alone:
+// every measure of where the broom was had passed).
 import { Node, Quat, Vec3 } from './sceneApi.ts';
 import type { Keeper } from '../../../src/entities/models/keeper';
 import { Worst } from './keeperKit';
@@ -81,7 +83,13 @@ export class ToolRoll {
       const tool = room.getObjectByName(name);
       const inHand = !!tool && [keeper.joints.handL, keeper.joints.handR].some((hand) => tool.parent === hand);
       if (tool) this.readLeap(name, tool, room, inHand, `${said}, ${doing}`);
-      if (tool) this.readFoot(name as keyof typeof TOOLS, tool, room, `${said} ${inHand ? 'in his hand' : 'put away'}, ${doing}`);
+      if (tool)
+        this.readFoot(
+          name as keyof typeof TOOLS,
+          tool,
+          room,
+          `${said} ${inHand ? 'in his hand' : 'put away'}, ${doing}`
+        );
       if (!inHand) {
         this.was.delete(name);
         this.turns.delete(name);
@@ -111,7 +119,10 @@ export class ToolRoll {
     this.lay.set(name, { held, points });
     if (!was || (held && was.held)) return;
     const moved = Math.max(...points.map((at, i) => at.distanceTo(was.points[i])));
-    this.leap.see(moved, () => `${said}, ${held ? 'taken' : was.held ? 'let go' : 'put away'}: ${(moved * 100).toFixed(1)} cm`);
+    this.leap.see(
+      moved,
+      () => `${said}, ${held ? 'taken' : was.held ? 'let go' : 'put away'}: ${(moved * 100).toFixed(1)} cm`
+    );
   }
 
   /** How far a tool's foot is into the floor. */
@@ -129,7 +140,15 @@ export class ToolRoll {
       room.worldToLocal(tool.localToWorld(at.set(0, along, 0)));
       for (const solid of met) {
         const into = depthInto(at, STICK_R, solid);
-        if (into > 0) worst.see(into, () => `${said} ${(into * 100).toFixed(1)} cm into ${solid.name} at ${at.toArray().map((n) => n.toFixed(2)).join(', ')}`);
+        if (into > 0)
+          worst.see(
+            into,
+            () =>
+              `${said} ${(into * 100).toFixed(1)} cm into ${solid.name} at ${at
+                .toArray()
+                .map(n => n.toFixed(2))
+                .join(', ')}`
+          );
       }
     }
   }
@@ -140,7 +159,9 @@ export class ToolRoll {
     if (this.stone.value > TOOL_INTO_MOST) out.push(`a tool in his hand went into the stone: ${this.stone.at}`);
     if (this.sunk.value > TOOL_FLOOR_MOST) out.push(`a tool went into the floor: ${this.sunk.at}`);
     if (this.leap.value > TOOL_LEAP_MOST) {
-      out.push(`a tool leapt as his hand took it or let it go: ${this.leap.at} in a frame (at most ${TOOL_LEAP_MOST * 100})`);
+      out.push(
+        `a tool leapt as his hand took it or let it go: ${this.leap.at} in a frame (at most ${TOOL_LEAP_MOST * 100})`
+      );
     }
     if (this.worst.value > TOOL_ROLL_MOST) {
       out.push(`a tool turned round its stick in a frame: ${this.worst.at} (at most ${TOOL_ROLL_MOST})`);

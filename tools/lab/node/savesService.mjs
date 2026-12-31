@@ -13,7 +13,8 @@ const DATA = join(OUT, 'saves-service');
 
 /**
  * Starts the service for `origin` (with the canary's `faults`, server/saves/friends.mjs, if any); resolves to its
- * address (`url`), a way to read a site's save back (`readSave`), to have a sign-in code (`signInCode`) and to close it.
+ * address (`url`), a way to read a site's save back (`readSave`), to have
+ * a sign-in code (`signInCode`) and to close it.
  */
 export async function startSavesService(origin, faults = {}, fightToken = '') {
   const { start } = await import('../../../server/saves/saves.mjs');
@@ -21,7 +22,15 @@ export async function startSavesService(origin, faults = {}, fightToken = '') {
   // (writes allowed far past the service's own limits: `cloud` plays hours of two devices' saves in a minute, and its
   // pages are unpaced to match, page/cloud.ts `cloudUnpaced`; the pace is src/loot/cloudPace.test.ts's)
   const writes = { WRITES_PER_HOUR: '100000', WRITES_PER_10_MIN: '100000', WRITES_PER_MINUTE: '100000' };
-  const settings = { DATA, ORIGINS: origin, PRODUCTION: origin, RP_IDS: 'localhost', GITHUB_REPO: '', FIGHT_TOKEN: fightToken, ...writes };
+  const settings = {
+    DATA,
+    ORIGINS: origin,
+    PRODUCTION: origin,
+    RP_IDS: 'localhost',
+    GITHUB_REPO: '',
+    FIGHT_TOKEN: fightToken,
+    ...writes,
+  };
   const server = await start(0, settings, { faults });
   const url = `http://127.0.0.1:${server.address().port}`;
   return {
@@ -42,7 +51,10 @@ export async function startSavesService(origin, faults = {}, fightToken = '') {
     /** A sign-in code of the account `token` reaches, as Sign in elsewhere makes it. */
     async signInCode(token) {
       const headers = { authorization: `Bearer ${token}`, origin };
-      const answer = await answerOf(await fetch(`${url}/saves/link-code`, { method: 'POST', headers }), 'a sign-in code');
+      const answer = await answerOf(
+        await fetch(`${url}/saves/link-code`, { method: 'POST', headers }),
+        'a sign-in code'
+      );
       return (await answer.json()).code;
     },
     close() {

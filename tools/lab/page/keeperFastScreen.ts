@@ -23,6 +23,7 @@ interface Day {
   stand(x: number, z: number, facing: number): void;
 }
 
+/** Check the keeper’s response to a quick interruption. */
 export function fastScreen(day: Day, canary: boolean): { lines: string[]; problems: string[] } {
   const { tv, room } = day, him = tv.keeper()!, problems: string[] = [], read: string[] = [];
   const shoulder = new Vec3(), hands: [Vec3, Vec3] = [new Vec3(), new Vec3()];
@@ -37,7 +38,10 @@ export function fastScreen(day: Day, canary: boolean): { lines: string[]; proble
     him.hands(hands);
     return [him.joints.shoulderL, him.joints.shoulderR].some((joint, i) => {
       joint.getWorldPosition(shoulder);
-      return Math.hypot(shoulder.x - hands[i].x, shoulder.z - hands[i].z) > OUT.flat && shoulder.y - hands[i].y < OUT.below;
+      return (
+        Math.hypot(shoulder.x - hands[i].x, shoulder.z - hands[i].z) > OUT.flat &&
+        shoulder.y - hands[i].y < OUT.below
+      );
     });
   };
   // (the canary's: the share an arm may go found to 1/128 alone, as it was)
@@ -73,10 +77,21 @@ export function fastScreen(day: Day, canary: boolean): { lines: string[]; proble
     }
     endVisit();
     read.push(`${longest.toFixed(2)} s at ${rate}`);
-    if (longest > OUT.most) problems.push(`fast screen: his arm stayed out ${longest.toFixed(1)} s as he walked off, at ${rate} frames a second`);
+    if (longest > OUT.most)
+      problems.push(
+        `fast screen: his arm stayed out ${longest.toFixed(1)} s as he walked off, at ${rate} frames a second`
+      );
   }
   KEEPER_STEADY.coarse = KEEPER_CALLS.servedCalls = false;
-  const lines = [`fast screen: he came to the bar in ${cameBy}`, `fast screen: an arm out as he walks off the bar, ${read.join(', ')} frames a second`];
+  const lines = [
+    `fast screen: he came to the bar in ${cameBy}`,
+    `fast screen: an arm out as he walks off the bar, ${read.join(', ')} frames a second`,
+  ];
   if (!canary) return { lines, problems };
-  return { lines, problems: problems.some((one) => one.includes('stayed out')) ? [] : ['fast screen canary: his stuck arm went unseen'] };
+  return {
+    lines,
+    problems: problems.some(one => one.includes('stayed out'))
+      ? []
+      : ['fast screen canary: his stuck arm went unseen'],
+  };
 }

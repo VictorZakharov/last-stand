@@ -223,7 +223,8 @@ export async function heroesStillAsOne(lab: Lab, canary: boolean): Promise<Light
         if (canary) continue;
         const at = `the hall's still heroes, ${stand.name}, at ${hour}:00`;
         if (merged === 0) problems.push(`${at}: they weren't merged (${asLeft})`);
-        else if (saved < FEWEST_SAVED) problems.push(`${at}: merged, they're ${saved} draws fewer, not ${FEWEST_SAVED}`);
+        else if (saved < FEWEST_SAVED)
+          problems.push(`${at}: merged, they're ${saved} draws fewer, not ${FEWEST_SAVED}`);
         if (seen > MOST_CHANGED) problems.push(`${at}: the frame changed`);
         if (close > MOST_CHANGED) problems.push(`${at}: they changed, close`);
       }

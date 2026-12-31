@@ -33,6 +33,7 @@ import { passTargetLines } from './passTargets';
 /** the most frames a switch of the lit shaders' making is waited for before the frame is timed */
 const SWITCH_FRAMES = 1200;
 
+/** Frame and sampling settings for timing GPU passes. */
 export interface PassesCommand {
   biome: BiomeId;
   view: ViewMode;
@@ -200,6 +201,7 @@ function noQuestions(): void {
   document.querySelector<HTMLButtonElement>('#perf-ask:not(.hidden) .pa-later')?.click();
 }
 
+/** Report the GPU time spent in each render pass. */
 export async function gpuPasses(lab: Lab, command: PassesCommand): Promise<Report> {
   noQuestions();
   for (const [path, values] of Object.entries(command.tune)) window.__tune?.(path, values);

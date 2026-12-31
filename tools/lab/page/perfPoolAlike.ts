@@ -56,7 +56,8 @@ function switchEveryHero(): void {
 export async function poolAlike(lab: Lab): Promise<PoolAlike> {
   const was = { pool: HERO_CLUSTERS.on, ladder: HERO_LADDER.on };
   const bridge = RUST.bridge;
-  if (!bridge) return { share: 0, floor: 0, poolFloor: 0, pictured: [], problems: ['the pool alike: no engine to draw with'] };
+  if (!bridge)
+    return { share: 0, floor: 0, poolFloor: 0, pictured: [], problems: ['the pool alike: no engine to draw with'] };
   try {
     bridge.setPoolPixels(FINEST);
     // (the ladder off for both drawings: with it on, the pieces drawn apart stood on their rungs in the pool's

@@ -1,4 +1,5 @@
-// `lab village --only wallFurnitureCut` (#748: "bookshelves, furniture, and other objects placed against or behind walls
+// `lab village --only wallFurnitureCut` (#748: "bookshelves, furniture,
+// and other objects placed against or behind walls
 // should not be visible through the walls" from above): every room, the camera put outside each of its four walls in
 // turn (2 m past it, high over the room as the view from above is), and what stands against each wall (`againstWall`
 // in world/rooms.ts, gathered as "against the <side> wall") shown exactly while its wall is. (A lantern's light on such
@@ -54,11 +55,15 @@ export function wallFurnitureCut(canary: boolean): Checked {
       const wallCut = ownCutNow(id).includes(side);
       if (wallCut) cut.push(side);
       if (holder && holder.visible === wallCut) {
-        problems.push(`wall furniture: ${id}'s things against its ${side} wall ${wallCut ? 'shown with it cut' : 'hidden'}`);
+        problems.push(
+          `wall furniture: ${id}'s things against its ${side} wall ${wallCut ? 'shown with it cut' : 'hidden'}`
+        );
       }
     }
     room.showAll();
-    lines.push(`wall furniture: ${id}, walls cut in turn ${cut.join(', ') || 'none'}, what stands against each going with it`);
+    lines.push(
+      `wall furniture: ${id}, walls cut in turn ${cut.join(', ') || 'none'}, what stands against each going with it`
+    );
   }
   if (!canary) return { lines, problems, caught: null };
   return { lines, problems: [], caught: problems.some((problem) => problem.includes('shown with it cut')) };

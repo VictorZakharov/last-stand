@@ -37,8 +37,12 @@ export function cornersOf(node: Node): Vec3[] {
 
 /** A browse from every spot he can walk to, his hands and his book read every other frame he's up. With `canary`, a
  *  stand where he reads at the first of them, which must be found. */
-export async function spotsSwept(lab: { step(count: number): Promise<unknown> }, s: Scholar, rounds: Rounds, canary = false):
-  Promise<{ lines: string[]; problems: string[] }> {
+export async function spotsSwept(
+  lab: { step(count: number): Promise<unknown> },
+  s: Scholar,
+  rounds: Rounds,
+  canary = false
+): Promise<{ lines: string[]; problems: string[] }> {
   const lines: string[] = [];
   const problems: string[] = [];
   const obstacles: Obstacle[] = G.arena.obstacles.filter((obstacle) => obstacle !== rounds.body);
@@ -72,9 +76,10 @@ export async function spotsSwept(lab: { step(count: number): Promise<unknown> },
         const feet = s.root.getWorldPosition(new Vec3());
         stood = `${feet.x.toFixed(2)}, ${feet.z.toFixed(2)}`;
       }
-      const said = `spot ${at}: his hands and book ${(deepest.into * 100).toFixed(1)} cm into ${deepest.what || 'nothing'}`
-        + (deepest.what ? `, ${when} (stood at ${stood})` : '')
-        + `, ${(ladder * 100).toFixed(1)} cm nearer the ladder than its margin${ladderAt ? `, ${ladderAt}` : ''}`;
+      const said =
+        `spot ${at}: his hands and book ${(deepest.into * 100).toFixed(1)} cm into ${deepest.what || 'nothing'}` +
+        (deepest.what ? `, ${when} (stood at ${stood})` : '') +
+        `, ${(ladder * 100).toFixed(1)} cm nearer the ladder than its margin${ladderAt ? `, ${ladderAt}` : ''}`;
       lines.push(said);
       if (deepest.into > FURNITURE_INTO_MOST || ladder > LADDER_INTO_MOST) {
         problems.push(`${said} (at most ${FURNITURE_INTO_MOST * 100} and ${LADDER_INTO_MOST * 100})`);

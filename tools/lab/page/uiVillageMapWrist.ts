@@ -93,7 +93,8 @@ interface Carried {
 /** `bare`'s points each as drawn and as its hand alone carries it. A point drawn is the sum of its bones' carrying of
  *  it by its weights, read before the mesh's own matrix, which through his eyes puts his arms in the arms' view and
  *  not where his joints are; the hand's carrying is the drawn hand's frame as the last bare joint was bound (the
- *  hand's whole turn on the wrist joint), and a point's height is read off where the hand carries it, in the hand's frame there (which runs down its
+ *  hand's whole turn on the wrist joint), and a point's height is read off where the hand
+ * carries it, in the hand's frame there (which runs down its
  *  -y), so the fault being read doesn't move it. */
 function carriedPoints(bare: BareMesh): Carried {
   const { mesh, last } = bare;

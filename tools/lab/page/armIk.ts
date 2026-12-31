@@ -106,7 +106,9 @@ export async function armIk(lab: Lab, options: ArmIkOptions): Promise<Report> {
   lines.push(`${calls} solves, the engine's and the script's ${verdict} (within ${SAME_WITHIN})`);
   if (ARM_CHECK.first) lines.push(`first apart: ${ARM_CHECK.first}`);
   // (each call starts the engine from the script's memory: the two left alone drift apart by rounding fed back)
-  lines.push(`each call from the script's memory; the two had drifted at most ${ARM_CHECK.drift.toExponential(2)} apart`);
+  lines.push(
+    `each call from the script's memory; the two had drifted at most ${ARM_CHECK.drift.toExponential(2)} apart`
+  );
   if (ARM_CHECK.unlike > 0 && !options.canary) {
     const where = ARM_CHECK.unlikeIn;
     problems.push(`the engine's memory kept another thing than the script's in ${ARM_CHECK.unlike} calls (${where})`);

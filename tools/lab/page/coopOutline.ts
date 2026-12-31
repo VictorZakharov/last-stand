@@ -21,7 +21,8 @@ function prop() {
 }
 
 /** where each stands: the watcher (the host) 4.5 m from the prop on its +z side looking at it; the hidden partner 1.6 m
- *  behind the prop as the watcher's camera sees it, the seen one 3 m to its side (`camera`: the watcher's, as it settled) */
+ *  behind the prop as the watcher's camera sees it, the seen one 3 m to its
+ * side (`camera`: the watcher's, as it settled) */
 function spot(who: 'watcher' | 'hidden' | 'seen', camera?: { x: number; z: number }): { x: number; z: number } {
   const o = prop()!;
   if (who === 'watcher') return { x: o.x, z: o.z + 4.5 };
@@ -38,14 +39,20 @@ function stand(at: { x: number; z: number }, facing: number): void {
 }
 
 /** This game's hero put at `who`'s spot; the watcher's camera behind him looking at the prop. */
-export function coopOutlineStand(_lab: Lab, { who, camera }: { who: 'watcher' | 'hidden' | 'seen'; camera?: { x: number; z: number } }): { prop: { x: number; z: number; r: number; h: number } | null; camera: { x: number; z: number } } {
+export function coopOutlineStand(
+  _lab: Lab,
+  { who, camera }: { who: 'watcher' | 'hidden' | 'seen'; camera?: { x: number; z: number } }
+): { prop: { x: number; z: number; r: number; h: number } | null; camera: { x: number; z: number } } {
   const o = prop();
   const eye = { x: G.camera.position.x, z: G.camera.position.z };
   if (!o) return { prop: null, camera: eye };
   const at = spot(who, camera);
   const facing = who === 'watcher' ? Math.PI : 0;
   stand(at, facing);
-  if (who === 'watcher') { faceCamera(facing); settleCamera(G.player.pos); }
+  if (who === 'watcher') {
+    faceCamera(facing);
+    settleCamera(G.player.pos);
+  }
   return { prop: { x: o.x, z: o.z, r: o.r, h: o.h }, camera: { x: G.camera.position.x, z: G.camera.position.z } };
 }
 
@@ -60,8 +67,16 @@ export function coopOutlineBattle(_lab: Lab, { aim }: { aim?: boolean }) {
     settleCamera(G.player.pos);
   }
   const { x, z } = partner.pos;
-  const prop = PARTY_OUTLINE.samples.some((h) => behindProp(new Vec3(x, groundHeight(x, z) + h, z)));
-  return { ...partyOutlined(), prop, slot: partner.slot, dye: partner.colour, sent: outlineSent(), life: G.player.life, view: viewMode() };
+  const prop = PARTY_OUTLINE.samples.some(h => behindProp(new Vec3(x, groundHeight(x, z) + h, z)));
+  return {
+    ...partyOutlined(),
+    prop,
+    slot: partner.slot,
+    dye: partner.colour,
+    sent: outlineSent(),
+    life: G.player.life,
+    view: viewMode(),
+  };
 }
 
 /** This game's Outline hidden partners setting. */
@@ -75,20 +90,33 @@ export function coopOutlineSeen(): ReturnType<typeof partyOutlined> & { partners
   return { ...partyOutlined(), partners: G.players.filter((p) => !p.local).map((p) => p.slot) };
 }
 
-/** Where the camera and each partner stand on this game, and the props nearest the line between them (for a failure's line). */
+/** Where the camera and each partner stand on this game, and the props nearest
+ * the line between them (for a failure's line). */
 export function coopOutlineWhere(): string {
   const eye = G.camera.position;
-  return `engine asked: ${JSON.stringify(outlineSent())}; this hero (${G.player.pos.x.toFixed(1)},${G.player.pos.z.toFixed(1)}); ` + G.players.filter((p) => !p.local).map((p) => {
-    const near = G.arena.obstacles
-      .map((o) => ({ o, d: Math.hypot(o.x - (eye.x + p.pos.x) / 2, o.z - (eye.z + p.pos.z) / 2) }))
-      .sort((a, b) => a.d - b.d).slice(0, 2)
-      .map(({ o }) => `(${o.x.toFixed(1)},${o.z.toFixed(1)} r${o.r.toFixed(1)} h${o.h.toFixed(1)})`);
-    return `slot ${p.slot} at (${p.pos.x.toFixed(1)},${p.pos.z.toFixed(1)}), camera (${eye.x.toFixed(1)},${eye.y.toFixed(1)},${eye.z.toFixed(1)}), props ${near.join(' ')}`;
-  }).join('; ');
+  return (
+    `engine asked: ${JSON.stringify(outlineSent())}; this hero (${G.player.pos.x.toFixed(1)},` +
+    `${G.player.pos.z.toFixed(1)}); ` +
+    G.players
+      .filter(p => !p.local)
+      .map(p => {
+        const near = G.arena.obstacles
+          .map(o => ({ o, d: Math.hypot(o.x - (eye.x + p.pos.x) / 2, o.z - (eye.z + p.pos.z) / 2) }))
+          .sort((a, b) => a.d - b.d)
+          .slice(0, 2)
+          .map(({ o }) => `(${o.x.toFixed(1)},${o.z.toFixed(1)} r${o.r.toFixed(1)} h${o.h.toFixed(1)})`);
+        return `slot ${p.slot} at (${p.pos.x.toFixed(1)},${p.pos.z.toFixed(1)}), camera (${eye.x.toFixed(1)},` +
+          `${eye.y.toFixed(1)},${eye.z.toFixed(1)}), props ${near.join(' ')}`;
+      })
+      .join('; ')
+  );
 }
 
 /** What one frame's party outline costs on this game (ms, by the browser's own clock), over `calls` frames. */
-export function coopOutlineCost(_lab: Lab, { calls }: { calls: number }): { ms: number; obstacles: number; foes: number } {
+export function coopOutlineCost(
+  _lab: Lab,
+  { calls }: { calls: number }
+): { ms: number; obstacles: number; foes: number } {
   const clock = (globalThis as unknown as { __labClock?: { realNow: () => number } }).__labClock;
   const now = clock ? () => clock.realNow() : () => performance.now();
   const from = now();
@@ -96,7 +124,8 @@ export function coopOutlineCost(_lab: Lab, { calls }: { calls: number }): { ms: 
   return { ms: (now() - from) / calls, obstacles: G.arena.obstacles.length, foes: G.enemies.length };
 }
 
-/** A stand-still foe put on the watcher's line to the point `at`, 1.3 m from it toward the camera; none: the foes taken away. */
+/** A stand-still foe put on the watcher's line to the point `at`, 1.3 m from
+ * it toward the camera; none: the foes taken away. */
 export function coopOutlineFoe(_lab: Lab, { at }: { at: { x: number; z: number } | null }): void {
   for (const e of G.enemies.splice(0)) e.obj.removeFromParent();
   if (!at) return;

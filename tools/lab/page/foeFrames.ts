@@ -16,6 +16,7 @@ export interface Frame {
   hand?: [number, number, number, number];
 }
 
+/** Studio camera presets shared by the foe portrait checks. */
 export const FRAMES: Record<string, Frame> = {
   husk: { wide: 1.15, high: 1.9, head: [1.66, 0.3], headSize: 0.46, hand: [0.24, 0.84, 0.36, 0.36] },
   imp: { wide: 1.1, high: 1.5, head: [1.04, 0.22], headSize: 0.62 },

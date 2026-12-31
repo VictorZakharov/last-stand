@@ -87,8 +87,10 @@ export async function crowdClosedIn(lab: Lab, kind: EnemyId, count: number): Pro
     const places = Math.max(1, Math.floor(2 * Math.PI * radius / room));
     const turned = Math.floor(ring / rings) * Math.PI / places;
     for (let place = 0; place < places && foes.length < count; place++) {
-      const way = place / places * 2 * Math.PI + turned;
-      foes.push(lab.spawnFoe(kind, hero.pos.clone().add(new Vec3(Math.sin(way), 0, Math.cos(way)).multiplyScalar(radius))));
+      const way = (place / places) * 2 * Math.PI + turned;
+      foes.push(
+        lab.spawnFoe(kind, hero.pos.clone().add(new Vec3(Math.sin(way), 0, Math.cos(way)).multiplyScalar(radius)))
+      );
     }
   }
   const back = heroUnhurt();

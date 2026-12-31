@@ -20,11 +20,22 @@ registerHooks({
   },
 });
 const {
-  ElbowSwing, KEEPER_REACHES, KEEPER_WRISTS, easeHand, elbowNear, flatWithin, leanNear, leansFrom, slantFor, turnWithin, wayWithin,
+  ElbowSwing,
+  KEEPER_REACHES,
+  KEEPER_WRISTS,
+  easeHand,
+  elbowNear,
+  flatWithin,
+  leanNear,
+  leansFrom,
+  slantFor,
+  turnWithin,
+  wayWithin,
 } = await import('../../../src/entities/models/keeperWrist.ts');
 
 const DEGREES = 180 / Math.PI;
-const near = (read, wanted, slack, what) => assert.ok(Math.abs(read - wanted) <= slack, `${what}: ${read}, not ${wanted}`);
+const near = (read, wanted, slack, what) =>
+  assert.ok(Math.abs(read - wanted) <= slack, `${what}: ${read}, not ${wanted}`);
 
 /** a hand's length, towards its wrist */
 const UP = new Vec3(0, 1, 0);
@@ -104,7 +115,8 @@ test('a hand rolled over between two holds bends no further than the two', () =>
 });
 
 test('a hand let go of a high tap turns back the way its forearm goes, never by the half turn none makes', () => {
-  // (turned over by the roll from how it hangs: 0 there, the palm back; a quarter to the thumb up; a half to the palm out)
+  // (turned over by the roll from how it hangs: 0 there, the palm back; a
+  // quarter to the thumb up; a half to the palm out)
   for (const [left, way] of [[false, -1], [true, 1]]) {
     const rolled = (degrees) => new Quat().setFromAxisAngle(UP, (way * degrees) / DEGREES);
     const hand = rolled(209);

@@ -32,7 +32,9 @@ class Driver {
   parallel = true;
 
   getExtension(name) {
-    return this.parallel && name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: COMPLETION_STATUS } : null;
+    return this.parallel && name === 'KHR_parallel_shader_compile'
+      ? { COMPLETION_STATUS_KHR: COMPLETION_STATUS }
+      : null;
   }
 
   isContextLost() { return false; }
@@ -179,7 +181,8 @@ test('a draw with a program still linking is left out, the others drawn', async 
   assert.equal(gl.said.at(-1), 'drawArrays slow');
 });
 
-test('a place handed out before the link sets the uniform after it, and the last value set before it is kept', async () => {
+test('a place handed out before the link sets the uniform after it, and the last value set before it is ' +
+  'kept', async () => {
   const { gl, aside } = setUp();
   const program = programOf('lit');
   gl.linkProgram(program);
@@ -215,7 +218,10 @@ test('a program whose result is kept is waited for as it is drawn with', () => {
 
 test('a program the driver refuses is said with its words and never drawn with', async () => {
   const { gl, aside, counts } = setUp();
-  const broken = programOf('broken', { log: 'Fragment shader is not compiled.', shaderLog: "ERROR: 0:3: 'x' : syntax" });
+  const broken = programOf('broken', {
+    log: 'Fragment shader is not compiled.',
+    shaderLog: "ERROR: 0:3: 'x' : syntax",
+  });
   const shader = makeAsTheEngine(gl, broken);
   broken.finished = true;
   await linkedDownTo(aside, 0);
