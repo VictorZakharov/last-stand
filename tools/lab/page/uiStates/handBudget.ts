@@ -2,7 +2,7 @@ import { caught, type Steps } from '../uiKit';
 import { unchanged } from '../handBudget';
 import hands, { showHands } from './heroHands';
 
-const state: Steps = {
+const STATE: Steps = {
   ...hands,
   order: 67,
   whenNamed: true,
@@ -10,4 +10,4 @@ const state: Steps = {
   open: lab => showHands(lab, true),
   canary: caught(unchanged),
 };
-export default state;
+export default STATE;
