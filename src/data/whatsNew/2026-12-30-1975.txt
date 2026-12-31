@@ -1,0 +1,1 @@
+Fewer loading screen freezes while the village lights up.
