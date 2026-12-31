@@ -14,7 +14,7 @@ import { countHits, type StruckBySkill } from './aiHeroHits';
 export interface FightStage {
   /** the hero set up afresh, his Health held from now on */
   begin: () => Promise<Player>;
-  spawnFoe: (kind: EnemyId, at: Vec3, wave: number) => Enemy;
+  spawnFoe: (kind: EnemyId, at: Vec3, wave: number, id?: number) => Enemy;
   /** `count` frames: `before` ahead of each, `after` once it's done */
   step: (count: number, before: () => void, after: () => void) => Promise<unknown>;
   until: (done: () => boolean, limit: number, what: string) => Promise<unknown>;
@@ -102,7 +102,9 @@ export async function ringOfFoes(
   for (let index = 0; index < ring.foes; index++) {
     const turn = by + (index / ring.foes) * Math.PI * 2;
     const at = new Vec3(x + Math.sin(turn) * ring.far, 0, z + Math.cos(turn) * ring.far);
-    foes.push(stage.spawnFoe(kinds[index % kinds.length], at, ring.wave));
+    // Bull Rush varies each throw by the foe's id. The ring is the whole wave.
+    // Counting up across fights gave each level a different throw on the same seed.
+    foes.push(stage.spawnFoe(kinds[index % kinds.length], at, ring.wave, index + 1));
   }
   await stage.until(() => {
     tape?.frame(hero, foes);

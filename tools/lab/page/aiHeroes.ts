@@ -57,7 +57,7 @@ function pageStage(lab: Lab, options: AiHeroesOptions, at: [number, number]): Fi
       await lab.setup({ ...options.fixture, at });
       return lab.player;
     },
-    spawnFoe: (kind, where, wave) => lab.spawnFoe(kind, where, { wave }),
+    spawnFoe: (kind, where, wave, id) => lab.spawnFoe(kind, where, { wave, id }),
     step: (count, before, after) => lab.step(count, () => {
       before();
       return {};
